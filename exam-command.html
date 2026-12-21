@@ -1356,14 +1356,14 @@
 <script src="./exam-command-results-view.js?v=20261216-committee-overrides-1"></script>
 <script src="./exam-command-management-view.js?v=20261219-teacher-release-groups-2"></script>
 <script src="./exam-command-dialog-views.js?v=20261217-cross-day-exchange-2"></script>
-<script src="./exam-command-cloud.js?v=20261221-independent-reserve-api-1"></script>
+<script src="./exam-command-cloud.js?v=20261221-independent-floor-monitor-api-1"></script>
 <script src="./exam-command-distribution-manager.js?v=20261221-daily-free-candidates-1"></script>
 <script src="./exam-command-interactive-editor.js?v=20261221-hours-order-release-scope-2"></script>
 <script src="./exam-command-special-committee.js?v=20261218-special-session-overlap-3"></script>
-<script src="./exam-command-floor-monitor-manager.js?v=20261221-daily-free-candidates-1"></script>
+<script src="./exam-command-floor-monitor-manager.js?v=20261221-floor-monitor-legacy-subject-key-1"></script>
 <script src="./exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1"></script>
 <script src="./exam-command-print-gates.js?v=20261214-unconditional-print-2"></script>
-<script src="./exam-command-print-center.js?v=20261221-daily-duty-side-by-side-2"></script>
+<script src="./exam-command-print-center.js?v=20261221-signature-page-fill-1"></script>
 <script>
     // =========================================================================
     // MODULE 3: Application State & Storage Manager
@@ -2233,7 +2233,7 @@
     // complete school snapshot merely to prove that the official state is unchanged.
     const examOfficialStateIdentityKeys = [
       'examSchedule', 'examStages', 'monitorCountByStageDate', 'monitorNationalityByStageDate',
-      'floorMonitorAssignments', 'floorMonitorSubjectLabels', 'g11Selection',
+      'g11Selection',
       'g11CommitteeSubjects', 'g11ClassSettings', 'teachers',
       'teacherDirectorySubjectOverrides', 'enableGradingRelease', 'gradingReleasePolicy',
       'gradingReleaseDecisions', 'standbyRequiredPerPeriod', 'grade12DedicatedTeacherIds', 'sharedMonitoringGroups',
@@ -2280,10 +2280,17 @@
     // Only the explicit editor save action may promote live in-memory edits
     // into the persisted workspace payload.
     let examInteractiveDraftSaveAuthorized = false;
+    // An explicit date-only schedule save is also allowed to refresh the active
+    // workspace snapshot. Keep it separate from interactive-editor save consent.
+    let examScheduleDraftSaveAuthorized = false;
     const cloneExamSnapshot = value => value == null ? value : JSON.parse(JSON.stringify(value));
     const examCoreWithoutReserve = value => {
       const core = cloneExamSnapshot(value);
-      if (core && typeof core === 'object') delete core.reserveTeacherAssignments;
+      if (core && typeof core === 'object') {
+        delete core.reserveTeacherAssignments;
+        delete core.floorMonitorAssignments;
+        delete core.floorMonitorSubjectLabels;
+      }
       return core;
     };
     const examWorkspaceWithoutReserve = value => {
@@ -2344,6 +2351,125 @@
         return bTime - aTime || a.priority - b.priority;
       });
       return candidates[0]?.rows || [];
+    }
+
+    function validIndependentFloorMonitorAssignments(value, schedule = state.examSchedule, teacherPayload = state.teachers) {
+      if (value === undefined || value === null) return true;
+      if (!Array.isArray(value) || value.length > 2000) return false;
+      const activePeriods = new Set();
+      (Array.isArray(schedule) ? schedule : []).forEach(exam => {
+        if (!exam || typeof exam !== 'object' || Array.isArray(exam) || typeof exam.date !== 'string') return;
+        const periodValue = getExamPeriodId(exam);
+        if (periodValue) activePeriods.add(exam.date.slice(0, 10).replace(/-/g, '/') + '|' + String(periodValue));
+      });
+      const directoryIds = new Set([...(teacherPayload?.omani || []), ...(teacherPayload?.expat || [])]
+        .map(teacher => String(teacher?.id || '')).filter(Boolean));
+      const seen = new Set(), seenActiveTeacherDays = new Set();
+      return value.every(item => {
+        if (!item || typeof item !== 'object' || Array.isArray(item) ||
+            typeof item.date !== 'string' || !/^\d{4}\/\d{2}\/\d{2}$/.test(item.date) ||
+            typeof item.periodId !== 'string' || !item.periodId.trim() || item.periodId.length > 64 ||
+            typeof item.teacherId !== 'string' || !item.teacherId.trim() || item.teacherId.length > 256 ||
+            (item.subjectKey !== undefined && (typeof item.subjectKey !== 'string' ||
+              !item.subjectKey.trim() || item.subjectKey.length > 120)) ||
+            (item.manualOnly === true && (typeof item.displayName !== 'string' ||
+              !item.displayName.trim() || item.displayName.trim().length > 160 ||
+              !item.teacherId.startsWith('manual-floor:'))) ||
+            (item.manualOnly !== true && item.displayName !== undefined)) return false;
+        const [year, month, day] = item.date.split('/').map(Number);
+        const parsedDate = new Date(Date.UTC(year, month - 1, day));
+        if (parsedDate.getUTCFullYear() !== year || parsedDate.getUTCMonth() !== month - 1 ||
+            parsedDate.getUTCDate() !== day) return false;
+        const key = item.date + '|' + item.periodId + '|' + item.teacherId;
+        const teacherDay = item.date + '|' + item.teacherId;
+        const activeDuty = activePeriods.has(item.date + '|' + item.periodId) && directoryIds.has(item.teacherId);
+        if (seen.has(key) || (activeDuty && seenActiveTeacherDays.has(teacherDay))) return false;
+        seen.add(key);
+        if (activeDuty) seenActiveTeacherDays.add(teacherDay);
+        return true;
+      });
+    }
+    function validIndependentFloorMonitorSubjectLabels(value) {
+      if (value === undefined || value === null) return true;
+      if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).length > 3000) return false;
+      return Object.entries(value).every(([key, label]) => {
+        if (typeof key !== 'string' || key.length > 220 ||
+            !/^\d{4}\/\d{2}\/\d{2}\|[^|]{1,64}\|[^|]{1,120}$/.test(key) ||
+            typeof label !== 'string' || !label.trim() || label.trim().length > 160) return false;
+        const [year, month, day] = key.split('|')[0].split('/').map(Number);
+        const parsedDate = new Date(Date.UTC(year, month - 1, day));
+        return parsedDate.getUTCFullYear() === year && parsedDate.getUTCMonth() === month - 1 &&
+          parsedDate.getUTCDate() === day;
+      });
+    }
+    function legacyFloorMonitorLedgerFromEnvelope(payload) {
+      const candidates = [];
+      const add = (workspace, priority) => {
+        const core = workspace && typeof workspace === 'object' && workspace.payload &&
+          typeof workspace.payload === 'object' ? workspace.payload : workspace;
+        const legacyPins = core?.standbyManualByPeriod && typeof core.standbyManualByPeriod === 'object' &&
+          !Array.isArray(core.standbyManualByPeriod) ? core.standbyManualByPeriod : {};
+        if (!Array.isArray(core?.floorMonitorAssignments) &&
+            !(core?.floorMonitorSubjectLabels && typeof core.floorMonitorSubjectLabels === 'object') &&
+            !Object.keys(legacyPins).length) return;
+        const assignments = Array.isArray(core.floorMonitorAssignments)
+          ? cloneExamSnapshot(core.floorMonitorAssignments) : [];
+        const seen = new Set(assignments.map(item => [
+          String(item?.date || '').replace(/-/g, '/'),
+          String(item?.periodId || ''), String(item?.teacherId || '')
+        ].join('|')));
+        const activePeriods = new Set((Array.isArray(core?.examSchedule) ? core.examSchedule : [])
+          .filter(exam => exam && typeof exam === 'object' && typeof exam.date === 'string')
+          .map(exam => {
+            const period = getExamPeriodId(exam);
+            return period ? String(exam.date).slice(0, 10).replace(/-/g, '/') + '|' + String(period) : '';
+          }).filter(Boolean));
+        const directoryIds = new Set([
+          ...(Array.isArray(core?.teachers?.omani) ? core.teachers.omani : []),
+          ...(Array.isArray(core?.teachers?.expat) ? core.teachers.expat : [])
+        ].map(teacher => String(teacher?.id || '')).filter(Boolean));
+        const activeTeacherDays = new Set(assignments.filter(item =>
+          activePeriods.has(String(item?.date || '').replace(/-/g, '/') + '|' + String(item?.periodId || '')) &&
+          directoryIds.has(String(item?.teacherId || ''))
+        ).map(item => String(item.date).replace(/-/g, '/') + '|' + String(item.teacherId || '')));
+        Object.entries(legacyPins).forEach(([rawKey, ids]) => {
+          const splitAt = rawKey.lastIndexOf('|');
+          if (splitAt <= 0 || !Array.isArray(ids)) return;
+          const date = rawKey.slice(0, splitAt).replace(/-/g, '/');
+          const periodId = rawKey.slice(splitAt + 1);
+          if (!/^\d{4}\/\d{2}\/\d{2}$/.test(date) || !periodId || periodId.length > 64) return;
+          ids.forEach(value => {
+            const teacherId = typeof value === 'string' ? value : '';
+            const key = [date, periodId, teacherId].join('|');
+            const teacherDay = date + '|' + teacherId;
+            if (!teacherId || teacherId.length > 256 || seen.has(key)) return;
+            const isActiveRosterDuty = activePeriods.has(date + '|' + periodId) && directoryIds.has(teacherId);
+            if (isActiveRosterDuty && activeTeacherDays.has(teacherDay)) return;
+            assignments.push({ date, periodId, teacherId });
+            seen.add(key);
+            if (isActiveRosterDuty) activeTeacherDays.add(teacherDay);
+          });
+        });
+        candidates.push({
+          assignments,
+          subjectLabels: core.floorMonitorSubjectLabels && typeof core.floorMonitorSubjectLabels === 'object' &&
+            !Array.isArray(core.floorMonitorSubjectLabels) ? core.floorMonitorSubjectLabels : {},
+          updatedAt: Date.parse(String(workspace?.updatedAt || '')),
+          priority
+        });
+      };
+      add(payload.workspace, 1);
+      add(payload.officialEditWorkspace, 0);
+      add(payload.officialSnapshot, 2);
+      (Array.isArray(payload.recoveryWorkspaces) ? payload.recoveryWorkspaces : []).forEach(record =>
+        add(record?.workspace, 3)
+      );
+      candidates.sort((a,b) => {
+        const aTime = Number.isFinite(a.updatedAt) ? a.updatedAt : -Infinity;
+        const bTime = Number.isFinite(b.updatedAt) ? b.updatedAt : -Infinity;
+        return bTime - aTime || a.priority - b.priority;
+      });
+      return candidates[0] || { assignments:[], subjectLabels:{} };
     }
     const getExamWorkspaceForMode = mode => mode === 'edit'
       ? examDistributionWorkspace.officialEditWorkspace
@@ -2418,15 +2544,30 @@
     const hydrateExamCoreOriginal = StorageManager.hydrate.bind(StorageManager);
     StorageManager.serializeCore = () => {
       const core = serializeExamCore();
-      // Independent reserve records are never part of an official or draft
-      // distribution snapshot.
+      // Independent reserve and floor-monitor ledgers are never part of an official
+      // distribution snapshot or a distribution workspace.
       delete core.reserveTeacherAssignments;
+      delete core.floorMonitorAssignments;
+      delete core.floorMonitorSubjectLabels;
       return core;
     };
     StorageManager.hydrateCore = (payload, options = {}) => {
+      const preserveIndependentLedgers = options.preserveIndependentLedgers !== false;
+      const hydrateOptions = { ...options, updateRollbackAnchor: false };
+      delete hydrateOptions.preserveIndependentLedgers;
       const independentReserve = cloneExamSnapshot(state.reserveTeacherAssignments || []);
-      const hydrated = hydrateExamCoreOriginal(payload, { ...options, updateRollbackAnchor: false });
-      if (hydrated) state.reserveTeacherAssignments = independentReserve;
+      const independentFloorAssignments = cloneExamSnapshot(state.floorMonitorAssignments || []);
+      const independentFloorLabels = cloneExamSnapshot(state.floorMonitorSubjectLabels || {});
+      const hydrated = hydrateExamCoreOriginal(payload, hydrateOptions);
+      // Most workspace switches hydrate only the committee core and must keep
+      // the independent ledgers exactly as they were. Full imports and legacy
+      // migrations explicitly opt out so the imported floor/reserve data and
+      // standbyManualByPeriod conversion are not overwritten by stale memory.
+      if (hydrated && preserveIndependentLedgers) {
+        state.reserveTeacherAssignments = independentReserve;
+        state.floorMonitorAssignments = independentFloorAssignments;
+        state.floorMonitorSubjectLabels = independentFloorLabels;
+      }
       return hydrated;
     };
 
@@ -2436,7 +2577,7 @@
       if (examDistributionWorkspace.activeMode && activeWorkspace &&
           examDistributionWorkspace.officialReadDepth === 0 &&
           (window.ExamInteractiveAssignmentEditor?.hasUnsavedChanges !== true ||
-            examInteractiveDraftSaveAuthorized)) {
+            examInteractiveDraftSaveAuthorized || examScheduleDraftSaveAuthorized)) {
         activeWorkspace.payload = cloneExamSnapshot(current);
         activeWorkspace.updatedAt = new Date().toISOString();
       }
@@ -2450,7 +2591,9 @@
         workspace: examWorkspaceWithoutReserve(examDistributionWorkspace.workspace),
         officialEditWorkspace: examWorkspaceWithoutReserve(examDistributionWorkspace.officialEditWorkspace),
         recoveryWorkspaces,
-        reserveTeacherAssignments: cloneExamSnapshot(state.reserveTeacherAssignments || [])
+        reserveTeacherAssignments: cloneExamSnapshot(state.reserveTeacherAssignments || []),
+        floorMonitorAssignments: cloneExamSnapshot(state.floorMonitorAssignments || []),
+        floorMonitorSubjectLabels: cloneExamSnapshot(state.floorMonitorSubjectLabels || {})
       };
     };
 
@@ -2476,9 +2619,28 @@
           : legacyReserveAssignmentsFromEnvelope({
               ...payload, workspace, officialEditWorkspace
             });
-        if (!validIndependentReserveAssignments(independentReserve)) return false;
-        if (!StorageManager.hydrateCore(payload.officialSnapshot, options)) return false;
+        const legacyFloorLedger = legacyFloorMonitorLedgerFromEnvelope({
+          ...payload, workspace, officialEditWorkspace
+        });
+        const independentFloorAssignments = Array.isArray(payload.floorMonitorAssignments)
+          ? payload.floorMonitorAssignments : legacyFloorLedger.assignments;
+        const independentFloorLabels = payload.floorMonitorSubjectLabels &&
+          typeof payload.floorMonitorSubjectLabels === 'object' && !Array.isArray(payload.floorMonitorSubjectLabels)
+          ? payload.floorMonitorSubjectLabels : legacyFloorLedger.subjectLabels;
+        if (!validIndependentReserveAssignments(independentReserve) ||
+            !validIndependentFloorMonitorAssignments(independentFloorAssignments,
+              payload.officialSnapshot.examSchedule, payload.officialSnapshot.teachers) ||
+            !validIndependentFloorMonitorSubjectLabels(independentFloorLabels)) return false;
+        // A schema-v8 envelope owns its root ledgers, while older v8 archives
+        // may still carry the values inside a workspace/snapshot. Let the core
+        // hydrator process legacy standbyManualByPeriod, then install the
+        // resolved envelope ledger below.
+        if (!StorageManager.hydrateCore(payload.officialSnapshot, {
+          ...options, preserveIndependentLedgers: false
+        })) return false;
         state.reserveTeacherAssignments = cloneExamSnapshot(independentReserve);
+        state.floorMonitorAssignments = cloneExamSnapshot(independentFloorAssignments);
+        state.floorMonitorSubjectLabels = cloneExamSnapshot(independentFloorLabels);
         examDistributionWorkspace.officialSnapshot = examCoreWithoutReserve(payload.officialSnapshot);
         examDistributionWorkspace.workspace = examWorkspaceWithoutReserve(workspace);
         examDistributionWorkspace.officialEditWorkspace = examWorkspaceWithoutReserve(officialEditWorkspace);
@@ -2490,10 +2652,16 @@
       } else {
         if (!payload || ![5, 6, 7].includes(Number(payload.schemaVersion)) ||
             !validIndependentReserveAssignments(payload.reserveTeacherAssignments) ||
-            !StorageManager.hydrateCore(payload, options)) return false;
+            !validIndependentFloorMonitorAssignments(payload.floorMonitorAssignments || [], payload.examSchedule, payload.teachers) ||
+            !validIndependentFloorMonitorSubjectLabels(payload.floorMonitorSubjectLabels || {}) ||
+            !StorageManager.hydrateCore(payload, { ...options, preserveIndependentLedgers: false })) return false;
         state.reserveTeacherAssignments = cloneExamSnapshot(
           Array.isArray(payload.reserveTeacherAssignments) ? payload.reserveTeacherAssignments : []
         );
+        // hydrateCore ran the original v5-v7 compatibility migrations. Keep
+        // its newly imported floor ledger, including orphaned legacy pins.
+        if (!validIndependentFloorMonitorAssignments(state.floorMonitorAssignments, payload.examSchedule, payload.teachers) ||
+            !validIndependentFloorMonitorSubjectLabels(state.floorMonitorSubjectLabels)) return false;
         // Legacy cloud/local data is migrated as official only. It cannot become
         // an active draft merely because it came from browser recovery storage.
         examDistributionWorkspace.officialSnapshot = Number(payload.schemaVersion) === 7
@@ -5427,7 +5595,25 @@
           !nextGroupByCommitteeUid.has(String(committee.uid))
         )) return assignment;
         const target = newPeriodGroups.find(group => group.key === [...targetGroups][0]);
-        return target ? { ...assignment, date: target.date, periodId: target.periodId } : assignment;
+        if (!target) return assignment;
+        // Older floor-monitor rows may not have a subject key. If the moved
+        // period contains exactly one actual subject, attach its normalized
+        // key while migrating the date; ambiguous multi-subject periods stay
+        // untouched for the administrator's legacy-record review.
+        const periodSubjects = [...new Set(oldGroup.committees
+          .map(committee => String(committee.subject || '').normalize('NFKC')
+            .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+            .replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+            .replace(/\s+/g, ' ').trim().toLocaleLowerCase('ar').slice(0, 120))
+          .filter(Boolean))];
+        const inferredSubjectKey = assignment.subjectKey ||
+          (periodSubjects.length === 1 ? periodSubjects[0] : '');
+        return {
+          ...assignment,
+          date:target.date,
+          periodId:target.periodId,
+          ...(inferredSubjectKey ? { subjectKey:inferredSubjectKey } : {})
+        };
       });
       const seenFloorAssignments = new Set();
       state.floorMonitorAssignments = migratedFloorAssignments.filter(assignment => {
@@ -5437,6 +5623,28 @@
         seenFloorAssignments.add(key);
         return true;
       });
+      const migratedFloorSubjectLabels = { ...(state.floorMonitorSubjectLabels || {}) };
+      Object.entries({ ...(state.floorMonitorSubjectLabels || {}) }).forEach(([key, label]) => {
+        const [date, periodId, subjectKey] = String(key).split('|');
+        if (!date || !periodId || !subjectKey) return;
+        const oldGroup = oldPeriodGroups.find(group =>
+          group.key === String(date).replace(/-/g, '/') + '|' + String(periodId)
+        );
+        if (!oldGroup || !oldGroup.committees.length) return;
+        const targetGroups = new Set(oldGroup.committees.map(committee =>
+          nextGroupByCommitteeUid.get(String(committee.uid))?.key || ''
+        ).filter(Boolean));
+        if (targetGroups.size !== 1 || oldGroup.committees.some(committee =>
+          !nextGroupByCommitteeUid.has(String(committee.uid))
+        )) return;
+        const target = newPeriodGroups.find(group => group.key === [...targetGroups][0]);
+        if (!target) return;
+        const nextKey = target.date + '|' + target.periodId + '|' + subjectKey;
+        if (nextKey === key) return;
+        delete migratedFloorSubjectLabels[key];
+        migratedFloorSubjectLabels[nextKey] = label;
+      });
+      state.floorMonitorSubjectLabels = migratedFloorSubjectLabels;
 
       recomputeDerivedState();
       // A date-only move must preserve assignments, but it must never leave an
@@ -5447,7 +5655,15 @@
       state.distributionDirty = previousDirty || movedAssignmentsNeedReview;
       state.lockedCommittees = previousLocks;
       logAudit('تغيير تاريخ اختبار', 'تم نقل موعد الاختبار مع إبقاء معرفات اللجان ومراقبيها وإعدادات الشعب دون إعادة توزيع آلي.');
-      if (!StorageManager.save()) return false;
+      // Saving the timetable is an explicit admin action. Allow this narrowly
+      // scoped save to refresh the current workspace even when the interactive
+      // editor has a pending UI snapshot; the committee seats themselves are
+      // rebound from the persisted rows above and are not reallocated here.
+      let scheduleSaved = false;
+      examScheduleDraftSaveAuthorized = true;
+      try { scheduleSaved = StorageManager.save() === true; }
+      finally { examScheduleDraftSaveAuthorized = false; }
+      if (!scheduleSaved) return false;
       scheduleEditorBaseline = JSON.stringify({
         examSchedule: state.examSchedule,
         examStages: state.examStages,
@@ -6959,9 +7175,37 @@
             return;
           }
           // Preserve newer fields omitted by an older backup, including any
-          // current assignments and distribution timestamp not present in v5.
-          const mergedCore = { ...previousCore, ...importedCore };
-          if (!StorageManager.hydrateCore(mergedCore, { skipReleaseOptimization: true })) {
+          // current assignments, independent ledgers and distribution timestamp.
+          // A schema-v8 backup owns the root ledgers; older v8 files may still
+          // carry them inside a workspace, which the compatibility readers resolve.
+          const independentSource = Number(parsed?.schemaVersion) === 8 ? parsed : importedCore;
+          const importedLegacyFloorLedger = Number(parsed?.schemaVersion) === 8
+            ? legacyFloorMonitorLedgerFromEnvelope(parsed) : null;
+          const importedLegacyReserve = Number(parsed?.schemaVersion) === 8
+            ? legacyReserveAssignmentsFromEnvelope(parsed) : null;
+          const mergedCore = {
+            ...previousCore,
+            ...importedCore,
+            reserveTeacherAssignments: Array.isArray(independentSource?.reserveTeacherAssignments)
+              ? independentSource.reserveTeacherAssignments
+              : (Array.isArray(importedLegacyReserve) && importedLegacyReserve.length
+                ? importedLegacyReserve : cloneExamSnapshot(state.reserveTeacherAssignments || [])),
+            floorMonitorAssignments: Array.isArray(independentSource?.floorMonitorAssignments)
+              ? independentSource.floorMonitorAssignments
+              : (Array.isArray(importedLegacyFloorLedger?.assignments) && importedLegacyFloorLedger.assignments.length
+                ? importedLegacyFloorLedger.assignments : cloneExamSnapshot(state.floorMonitorAssignments || [])),
+            floorMonitorSubjectLabels: independentSource?.floorMonitorSubjectLabels &&
+              typeof independentSource.floorMonitorSubjectLabels === 'object' &&
+              !Array.isArray(independentSource.floorMonitorSubjectLabels)
+              ? independentSource.floorMonitorSubjectLabels
+              : (importedLegacyFloorLedger?.subjectLabels &&
+                Object.keys(importedLegacyFloorLedger.subjectLabels).length
+                ? importedLegacyFloorLedger.subjectLabels : cloneExamSnapshot(state.floorMonitorSubjectLabels || {}))
+          };
+          if (!StorageManager.hydrateCore(mergedCore, {
+            skipReleaseOptimization: true,
+            preserveIndependentLedgers: false
+          })) {
             showToast('هيكل ملف النسخة الاحتياطية غير مكتمل', 'error');
             return;
           }

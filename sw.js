@@ -1,6 +1,6 @@
 // 2026-12-20: merge latest main safeguards with full-cohort correction, matrix and draft-safe editor.
 // 2026-12-15: remove the two legacy general reports; retain the five independent official print outputs.
-const CACHE_NAME = 'abudujana-app-v367';
+const CACHE_NAME = 'abudujana-app-v371';
 const APP_SHELL = [
   './',
   './index.html',
@@ -31,7 +31,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-rules.js?v=20261221-manager-selected-release-dates-1',
   './exam-command-viewer.js?v=20261216-committee-overrides-1',
   './exam-command-reports.js?v=20261218-grade12-paid-print-1',
-  './exam-command-print-center.js?v=20261221-daily-duty-side-by-side-2',
+  './exam-command-print-center.js?v=20261221-signature-page-fill-1',
   './assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-500-normal.woff2?v=20261218-noto-local-1',
   './assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-600-normal.woff2?v=20261218-noto-local-1',
   './assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-700-normal.woff2?v=20261218-noto-local-1',
@@ -47,15 +47,15 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-results-view.js?v=20261216-committee-overrides-1',
   './exam-command-management-view.js?v=20261219-teacher-release-groups-2',
   './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2',
-  './exam-command-cloud.js?v=20261221-independent-reserve-api-1',
+  './exam-command-cloud.js?v=20261221-independent-floor-monitor-api-1',
   './exam-command-print-gates.js?v=20261214-unconditional-print-2',
   './exam-command-distribution-manager.js?v=20261221-daily-free-candidates-1',
   './exam-command-interactive-editor.js?v=20261221-hours-order-release-scope-2',
-  './exam-command-floor-monitor-manager.js?v=20261221-daily-free-candidates-1',
+  './exam-command-floor-monitor-manager.js?v=20261221-floor-monitor-legacy-subject-key-1',
   './exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1',
   './exam-command-special-committee.js?v=20261218-special-session-overlap-3'
 ];
-const RUNTIME_CACHE = 'abudujana-static-v231';
+const RUNTIME_CACHE = 'abudujana-static-v235';
 function fetchWithTimeout(request, timeoutMs = 7000) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);

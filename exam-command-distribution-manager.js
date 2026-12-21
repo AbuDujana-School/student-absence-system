@@ -397,10 +397,16 @@
     }
     const dateValue = dayKey(date);
     const id = String(teacherId || '');
-    const teacher = (state.teachers?.omani || []).concat(state.teachers?.expat || [])
-      .find(item => String(item.id) === id);
+    const teacher = withReserveOfficialRead(() =>
+      (state.teachers?.omani || []).concat(state.teachers?.expat || [])
+        .find(item => String(item.id) === id)
+    );
     if (!teacher) return 'المعلم غير موجود في دليل المعلمين.';
-    if (isCoreTeacherUnavailableOnDate(teacher, dateValue)) {
+    if (withReserveOfficialRead(() => {
+      const officialTeacher = (state.teachers?.omani || []).concat(state.teachers?.expat || [])
+        .find(item => String(item.id) === id);
+      return !officialTeacher || isCoreTeacherUnavailableOnDate(officialTeacher, dateValue);
+    })) {
       return 'المعلم مكلف فعلياً بمراقبة الصف الثاني عشر في اليوم نفسه.';
     }
     const releaseMap = activeProposal()?.releaseMap || state.coreReleaseMap || state.releaseMap || {};
@@ -410,23 +416,23 @@
       return 'المعلم لديه تفريغ للتصحيح في هذا اليوم (' + dateValue + ') ولا يجوز تكليفه بمراقبة الدور.';
     }
     // Floor monitoring is an administrator-selected support duty, not a committee assignment.
-    // Released teachers cannot receive any supervision duty on their correction day.
+    // Teachers released for correction cannot receive this supervision duty on that date.
     // Floor monitors supervise corridors and common areas, not exam rooms.
     // Their teaching subject must not block a floor-monitor duty.
     // A dirty distribution is still the currently saved duty roster until a new
     // distribution is approved and persisted. Never allow a manual floor duty to
     // overlap an existing committee assignment merely because a rerun is pending.
-    const coreConflict = (state.assignments || []).some(item =>
+    const coreConflict = withReserveOfficialRead(() => (state.assignments || []).some(item =>
       dayKey(item.date) === dateValue &&
       item.stageId !== 'grade12' && item.grade !== 'ثاني عشر' &&
       [item.inv1?.id, item.inv2?.id].some(value => String(value || '') === id)
-    );
+    ));
     if (coreConflict) {
       return 'ممنوع جمع مراقبة اللجنة ومراقب الدور للمعلم في اليوم نفسه، حتى لو اختلفت الفترة.';
     }
-    const activePeriodKeys = new Set(getExamPeriodGroups(
+    const activePeriodKeys = withReserveOfficialRead(() => new Set(getExamPeriodGroups(
       getActiveCommittees().filter(record => dayKey(record.date) === dateValue)
-    ).map(group => dateValue + '|' + String(group.periodId || '')));
+    ).map(group => dateValue + '|' + String(group.periodId || ''))));
     const anotherFloorDuty = (state.floorMonitorAssignments || []).some(item =>
       dayKey(item.date) === dateValue &&
       String(item.teacherId || '') === id &&
@@ -509,7 +515,9 @@
   }
 
   async function saveManualFloorMonitorName(date, periodId, rawName, remove = false) {
-    if (!requireExamManageAccess() || examCloudAccess?.isGeneralAdmin !== true || saving || activeProposal()) {
+    if (examCloudAccess?.canManage !== true || examCloudAccess?.isGeneralAdmin !== true ||
+        EXAM_COMMITTEES_VIEWER_MODE || EXAM_CONTROL_IS_PREVIEW || examCloudConflict ||
+        !window.ExamControlCloud?.saveFloorMonitorAssignments) {
       showToast('إضافة اسم مراقب دور للطباعة متاحة لمدير النظام العام فقط.', 'warning');
       return false;
     }
@@ -528,46 +536,34 @@
       showToast('هذا الاسم موجود بالفعل في سجل مراقبي الدور لهذه الفترة.', 'info');
       return false;
     }
-    const snapshot = captureDutyEditSnapshot();
-    state.floorMonitorAssignments = remove
+    const nextAssignments = remove
       ? existing.filter(item => !(dayKey(item.date) === keyDate &&
           String(item.periodId || '') === String(periodId || '') &&
           String(item.displayName || '').trim() === name))
       : [...existing, { date:keyDate, periodId:String(periodId || ''),
           teacherId:'manual-floor:' + normalizeArabicExamToken(name).replace(/\s+/g, '-'),
           displayName:name, manualOnly:true }];
-    logAudit(remove ? 'إزالة اسم مراقب دور للطباعة' : 'إضافة اسم مراقب دور للطباعة',
-      (remove ? 'إزالة ' : 'إضافة ') + name + ' للفترة ' + periodId + ' يوم ' + keyDate +
-      ' دون إنشاء سجل معلم في الدليل.');
-    recomputeDerivedState();
-    saving = true;
-    renderDetails(activeDate);
-    setStatus('جارٍ حفظ اسم مراقب الدور للطباعة...', 'busy');
-    try {
-      const saved = await persistDutyEditAtomically(snapshot);
-      if (saved) {
-        renderDates();
-        renderDetails(activeDate);
-        setStatus('تم حفظ اسم مراقب الدور للطباعة في النسخة السحابية.', 'good');
-        showToast(remove ? 'تمت إزالة الاسم من الكشف.' : 'تمت إضافة الاسم إلى كشف الطباعة فقط.', 'success');
-      }
-      return saved;
-    } finally {
-      saving = false;
-      renderGlobalFloorMonitorOrphans();
-      if (activeDate) renderDetails(activeDate);
+    const labels = { ...(state.floorMonitorSubjectLabels || {}) };
+    const saved = await window.ExamControlCloud.saveFloorMonitorAssignments(nextAssignments, labels);
+    if (saved) {
+      recomputeDerivedState();
+      renderDates();
+      renderDetails(activeDate);
+      setStatus('تم حفظ اسم مراقب الدور مستقلاً في النسخة السحابية.', 'good');
+      showToast(remove ? 'تمت إزالة الاسم من الكشف.' : 'تمت إضافة الاسم إلى كشف مراقبي الدور.', 'success');
     }
+    return saved;
   }
 
   async function saveFloorMonitorAssignment(date, periodId, teacherId, remove = false) {
-    if (!requireExamManageAccess()) return false;
-    if (examCloudAccess?.isGeneralAdmin !== true) {
+    if (examCloudAccess?.canManage !== true || examCloudAccess?.isGeneralAdmin !== true ||
+        EXAM_COMMITTEES_VIEWER_MODE || EXAM_CONTROL_IS_PREVIEW || examCloudConflict ||
+        !window.ExamControlCloud?.saveFloorMonitorAssignments) {
       const reason = 'تحديد مراقب الدور أو تغييره متاح لمدير النظام العام فقط.';
       setStatus(reason, 'bad');
       showToast(reason, 'warning');
       return false;
     }
-    if (saving || activeProposal()) return false;
     const key = String(date) + '|' + String(periodId);
     const existing = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
     const teacher = (state.teachers?.omani || []).concat(state.teachers?.expat || [])
@@ -608,38 +604,22 @@
       return false;
     }
 
-    const snapshot = captureDutyEditSnapshot();
-    if (remove) {
-      state.floorMonitorAssignments = existing.filter(item =>
-        !(dayKey(item.date) === dayKey(date) && String(item.periodId || '') === String(periodId || '') &&
-          String(item.teacherId) === String(teacherId))
-      );
-    } else {
-      state.floorMonitorAssignments = [...existing, { date, periodId, teacherId: String(teacher.id) }];
+    const nextAssignments = remove
+      ? existing.filter(item =>
+          !(dayKey(item.date) === dayKey(date) && String(item.periodId || '') === String(periodId || '') &&
+            String(item.teacherId) === String(teacherId))
+        )
+      : [...existing, { date, periodId, teacherId: String(teacher.id) }];
+    const labels = { ...(state.floorMonitorSubjectLabels || {}) };
+    const saved = await window.ExamControlCloud.saveFloorMonitorAssignments(nextAssignments, labels);
+    if (saved) {
+      recomputeDerivedState();
+      renderDates();
+      renderDetails(activeDate);
+      setStatus('تم حفظ تكليف مراقب الدور مستقلاً في النسخة السحابية.', 'good');
+      showToast(remove ? 'تمت إزالة تكليف مراقب الدور.' : 'تم حفظ تكليف مراقب الدور مستقلاً.', 'success');
     }
-    logAudit(remove ? 'إزالة تكليف مراقب دور' : 'تكليف مراقب دور',
-      (remove ? 'إزالة ' : 'إضافة ') + (teacher?.name || teacherId) +
-      ' للفترة ' + periodId + ' يوم ' + date + '؛ ويمنع تكليف المعلم بمراقبة أخرى في التاريخ نفسه.');
-    recomputeDerivedState();
-    saving = true;
-    renderDetails(activeDate);
-    setStatus('جارٍ حفظ تكليف مراقب الدور...', 'busy');
-    try {
-      const saved = await persistDutyEditAtomically(snapshot);
-      if (saved) {
-        renderDates();
-        renderDetails(activeDate);
-        setStatus('تم حفظ تكليف مراقب الدور في النسخة السحابية.', 'good');
-        showToast(remove ? 'تمت إزالة تكليف مراقب الدور.' : 'تم حفظ تكليف مراقب الدور.', 'success');
-      } else {
-        renderDetails(activeDate);
-      }
-      return saved;
-    } finally {
-      saving = false;
-      renderGlobalFloorMonitorOrphans();
-      if (activeDate) renderDetails(activeDate);
-    }
+    return saved;
   }
 
   async function saveMonitorSeatPolicy(stageId, date, count) {
@@ -2610,7 +2590,9 @@
       .replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
       .replace(/\s+/g, ' ').trim().toLocaleLowerCase('ar').slice(0, 120);
   }
+  let floorMonitorLedgerSaving = false;
   function getIndependentFloorMonitorContext() {
+    return withReserveOfficialRead(() => {
     // Use the expanded official committee schedule so Grade 11 per-class
     // periods and subjects are the same ones used by the committee allocator.
     const schedule = typeof getActiveCommittees === 'function' ? getActiveCommittees() : [];
@@ -2656,10 +2638,6 @@
     // starting a draft; only edit operations require an active workspace.
     const canOpen = examCloudAccess?.canManage === true &&
       examCloudAccess?.isGeneralAdmin === true && !EXAM_COMMITTEES_VIEWER_MODE;
-    // Keep the approved view editable until its first save opens an isolated edit draft.
-    // After reload, an unresumed official-edit draft must stay read-only until explicitly resumed.
-    const hasUnresumedOfficialEditDraft = window.ExamDistributionWorkspace?.hasOfficialEditDraft === true &&
-      !['new','edit'].includes(window.ExamDistributionWorkspace?.activeMode);
     const subjectsByPeriod = new Map();
     exams.forEach(exam => {
       const key = exam.date + '|' + exam.periodId;
@@ -2687,14 +2665,20 @@
         ? { ...state.floorMonitorSubjectLabels } : {},
       legacyAssignments,
       canOpen,
-      editable: canOpen && !hasUnresumedOfficialEditDraft && !saving && !activeProposal()
+      editable: canOpen && !floorMonitorLedgerSaving
     };
+    });
   }
   async function saveIndependentFloorMonitorSelection(date, periodId, subjectKey, selectedIds) {
-    if (!await requireDraftEditWorkspaceAccess()) return false;
+    const initialContext = getIndependentFloorMonitorContext();
+    if (!initialContext.canOpen || !initialContext.editable ||
+        !window.ExamControlCloud?.saveFloorMonitorAssignments) {
+      showToast('حفظ مراقبي الدور المستقل متاح لمدير النظام العام من النسخة الرسمية فقط.', 'warning');
+      return false;
+    }
     const keyDate = dayKey(date), keyPeriod = String(periodId || ''), keySubject = floorSubjectKey(subjectKey);
     const ids = [...new Set((Array.isArray(selectedIds) ? selectedIds : []).map(String).filter(Boolean))];
-    const floorContext = getIndependentFloorMonitorContext();
+    const floorContext = initialContext;
     const matchingExams = floorContext.exams.filter(exam =>
       exam.date === keyDate && exam.periodId === keyPeriod && exam.subjectKey === keySubject
     );
@@ -2703,14 +2687,18 @@
       showToast('لم يعد هذا الاختبار موجوداً في الجدول؛ حدّث الصفحة وراجع الجدول.', 'error');
       return false;
     }
-    const roster = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])];
+    const roster = withReserveOfficialRead(() =>
+      [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])].map(teacher => ({
+        ...teacher,
+        excludedDates:Array.isArray(teacher?.excludedDates) ? [...teacher.excludedDates] : []
+      }))
+    );
     const existing = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
     const currentGroupRecords = existing.filter(item =>
       dayKey(item.date) === keyDate && String(item.periodId || '') === keyPeriod &&
       floorSubjectKey(item.subjectKey || '') === keySubject
     );
     const currentGroupIds = new Set(currentGroupRecords.map(item => String(item.teacherId || '')));
-    const selected = ids.map(id => roster.find(teacher => String(teacher?.id) === id));
     const reserveDutyIds = new Set((Array.isArray(state.reserveTeacherAssignments) ? state.reserveTeacherAssignments : [])
       .filter(item => dayKey(item.date) === keyDate && item.manualOnly !== true)
       .map(item => String(item.teacherId || '')).filter(Boolean));
@@ -2718,6 +2706,7 @@
       .filter(item => dayKey(item.date) === keyDate)
       .flatMap(item => [item.inv1?.id, item.inv2?.id, item.inv1Id, item.inv2Id])
       .filter(Boolean).map(String));
+    const selected = ids.map(id => roster.find(teacher => String(teacher?.id) === id));
     if (selected.some((item,index) => !item && !currentGroupIds.has(ids[index]))) {
       showToast('أحد المعلمين المختارين لم يعد موجوداً في دليل المعلمين.', 'error');
       return false;
@@ -2758,18 +2747,17 @@
         showToast('لا يمكن اختيار ' + teacher.name + '؛ لديه تفريغ للتصحيح بتاريخ ' +
           keyDate + ' ولا يجوز تكليفه بمراقبة الدور في يوم تفريغه.', 'warning'); return false;
       }
-      if (isCoreTeacherUnavailableOnDate(teacher, keyDate)) {
+      if (withReserveOfficialRead(() => isCoreTeacherUnavailableOnDate(teacher, keyDate))) {
         showToast('لا يمكن اختيار ' + teacher.name + '؛ لديه تكليف للصف الثاني عشر في هذا اليوم.', 'warning'); return false;
       }
-      if ((state.assignments || []).some(item => dayKey(item.date) === keyDate &&
-        [item.inv1?.id, item.inv2?.id, item.inv1Id, item.inv2Id].some(value => String(value || '') === id))) {
+      if (withReserveOfficialRead(() => (state.assignments || []).some(item => dayKey(item.date) === keyDate &&
+        [item.inv1?.id, item.inv2?.id, item.inv1Id, item.inv2Id].some(value => String(value || '') === id)))) {
         showToast('لا يمكن اختيار ' + teacher.name + '؛ لديه مراقبة لجنة في اليوم نفسه.', 'warning'); return false;
       }
       if (otherAssignments.some(item => dayKey(item.date) === keyDate && String(item.teacherId || '') === id)) {
         showToast('لا يمكن اختيار ' + teacher.name + '؛ سبق اختياره مراقب دور في اختبار آخر اليوم نفسه.', 'warning'); return false;
       }
     }
-    const snapshot = captureDutyEditSnapshot();
     const retained = existing.filter(item => !(
       dayKey(item.date) === keyDate && String(item.periodId || '') === keyPeriod &&
       floorSubjectKey(item.subjectKey || '') === keySubject
@@ -2778,20 +2766,21 @@
       ? { date:keyDate, periodId:keyPeriod, subjectKey:keySubject, teacherId:String(id) }
       : currentGroupRecords.find(item => String(item.teacherId || '') === String(id))
     ).filter(Boolean);
-    state.floorMonitorAssignments = [...retained, ...recordsToAdd];
-    logAudit('تحديث مراقبي الدور حسب المادة', 'اليوم ' + keyDate + '، الفترة ' + keyPeriod +
-      '، المادة ' + String(matchingExams[0].subject || '') + '، عدد المراقبين ' + recordsToAdd.length + '.');
-    recomputeDerivedState();
-    saving = true;
+    const nextAssignments = [...retained, ...recordsToAdd];
+    const nextLabels = { ...(state.floorMonitorSubjectLabels || {}) };
+    nextLabels[keyDate + '|' + keyPeriod + '|' + keySubject] =
+      String(matchingExams[0].subject || keySubject);
+    floorMonitorLedgerSaving = true;
     try {
-      const saved = await persistDutyEditAtomically(snapshot);
+      const saved = await window.ExamControlCloud.saveFloorMonitorAssignments(nextAssignments, nextLabels);
       if (saved) {
-        setStatus('تم حفظ مراقبي الدور للمادة في النسخة السحابية.', 'good');
-        showToast('تم حفظ اختيار مراقبي الدور.', 'success');
+        recomputeDerivedState();
+        setStatus('حُفظ مراقبو الدور مستقلاً وأصبحت أسماؤهم متاحة في كشوف التوقيع والطباعة وواتساب دون اعتماد التشكيلة.', 'good');
+        showToast('تم حفظ مراقبي الدور مستقلاً.', 'success');
       }
       return saved;
     } finally {
-      saving = false;
+      floorMonitorLedgerSaving = false;
       renderGlobalFloorMonitorOrphans();
       if (activeDate) renderDetails(activeDate);
     }
@@ -2808,9 +2797,13 @@
     return 'manual-floor:typed-' + (hash >>> 0).toString(36);
   }
   async function saveManualFloorMonitorDay(date, rawEntries) {
-    if (!await requireDraftEditWorkspaceAccess()) return false;
-    const keyDate = dayKey(date);
     const context = getIndependentFloorMonitorContext();
+    if (!context.canOpen || !context.editable ||
+        !window.ExamControlCloud?.saveFloorMonitorAssignments) {
+      showToast('حفظ مراقبي الدور المستقل متاح لمدير النظام العام من النسخة الرسمية فقط.', 'warning');
+      return false;
+    }
+    const keyDate = dayKey(date);
     if (!/^\d{4}\/\d{2}\/\d{2}$/.test(keyDate) || !Array.isArray(rawEntries) ||
         !rawEntries.length || rawEntries.length > 100) {
       showToast('بيانات اليوم غير مكتملة؛ حدّث الشاشة ثم أعد المحاولة.', 'error');
@@ -2892,7 +2885,6 @@
       }
       normalizedEntries.push({ periodId, subjectKey, subjectLabel, names:people });
     }
-    const snapshot = captureDutyEditSnapshot();
     const groupKeys = new Set(normalizedEntries.map(entry =>
       keyDate + '|' + entry.periodId + '|' + entry.subjectKey
     ));
@@ -2919,31 +2911,32 @@
     normalizedEntries.forEach(entry => {
       labels[keyDate + '|' + entry.periodId + '|' + entry.subjectKey] = entry.subjectLabel;
     });
-    state.floorMonitorAssignments = [...retained, ...nextAssignments];
-    state.floorMonitorSubjectLabels = labels;
-    const count = normalizedEntries.reduce((sum, entry) => sum + entry.names.length, 0);
-    logAudit('حفظ مراقبي الدور يدوياً حسب اليوم', 'اليوم ' + keyDate +
-      '، عدد المواد/الفترات ' + normalizedEntries.length + '، عدد الأسماء ' + count + '.');
-    recomputeDerivedState();
-    saving = true;
+    floorMonitorLedgerSaving = true;
     try {
-      const saved = await persistDutyEditAtomically(snapshot);
+      const saved = await window.ExamControlCloud.saveFloorMonitorAssignments(
+        [...retained, ...nextAssignments], labels
+      );
       if (saved) {
-        setStatus('حُفظت أسماء مراقبي الدور لهذا اليوم سحابياً داخل مسودة التعديل فقط. لم تتغير النسخة الرسمية أو المعاينة؛ اضغط «اعتماد التعديلات» لنشرها.', 'good');
-        showToast('حُفظ مراقبو الدور في المسودة فقط. لم تتغير النسخة الرسمية؛ اضغط «اعتماد التعديلات» بعد الانتهاء.', 'success');
+        recomputeDerivedState();
+        setStatus('حُفظت أسماء مراقبي الدور مستقلاً وأصبحت متاحة في كشوف التوقيع والطباعة وواتساب دون اعتماد التشكيلة.', 'good');
+        showToast('تم حفظ مراقبي الدور لهذا اليوم مستقلاً.', 'success');
       }
       return saved;
     } finally {
-      saving = false;
+      floorMonitorLedgerSaving = false;
       renderGlobalFloorMonitorOrphans();
       if (activeDate) renderDetails(activeDate);
     }
   }
 
   async function resolveLegacyFloorMonitorSelection(date, periodId, teacherId, subjectKey) {
-    if (!await requireDraftEditWorkspaceAccess()) return false;
-    const keyDate = dayKey(date), keyPeriod = String(periodId || ''), keySubject = floorSubjectKey(subjectKey);
     const context = getIndependentFloorMonitorContext();
+    if (!context.canOpen || !context.editable ||
+        !window.ExamControlCloud?.saveFloorMonitorAssignments) {
+      showToast('حفظ مراقبي الدور المستقل متاح لمدير النظام العام من النسخة الرسمية فقط.', 'warning');
+      return false;
+    }
+    const keyDate = dayKey(date), keyPeriod = String(periodId || ''), keySubject = floorSubjectKey(subjectKey);
     if (!keySubject || !context.exams.some(exam => exam.date === keyDate &&
       exam.periodId === keyPeriod && exam.subjectKey === keySubject)) {
       showToast('اختر مادة موجودة فعلياً في تاريخ وفترة السجل.', 'error'); return false;
@@ -2959,29 +2952,29 @@
       floorSubjectKey(item.subjectKey || '') === keySubject)) {
       showToast('يوجد بالفعل سجل مرتبط بهذه المادة لهذا المعلم؛ لم يتم إنشاء تكرار.', 'warning'); return false;
     }
-    const snapshot = captureDutyEditSnapshot();
-    state.floorMonitorAssignments = existing.map((item, itemIndex) =>
+    const nextAssignments = existing.map((item, itemIndex) =>
       itemIndex === index ? { ...item, subjectKey:keySubject } : item);
     const subjectName = context.exams.find(exam => exam.date === keyDate &&
       exam.periodId === keyPeriod && exam.subjectKey === keySubject)?.subject || keySubject;
-    logAudit('ربط سجل مراقب دور قديم بالمادة', 'ربط ' + String(existing[index].displayName || teacherId) +
-      ' بالمادة ' + subjectName + '، الفترة ' + keyPeriod + '، اليوم ' + keyDate + '.');
-    recomputeDerivedState();
-    saving = true;
+    const nextLabels = { ...(state.floorMonitorSubjectLabels || {}) };
+    nextLabels[keyDate + '|' + keyPeriod + '|' + keySubject] = subjectName;
+    floorMonitorLedgerSaving = true;
     try {
-      const saved = await persistDutyEditAtomically(snapshot);
+      const saved = await window.ExamControlCloud.saveFloorMonitorAssignments(nextAssignments, nextLabels);
       if (saved) {
-        setStatus('تم ربط السجل القديم بالمادة وحفظه سحابياً.', 'good');
-        showToast('تم ربط السجل بالمادة المختارة دون تغيير اسم المعلم أو سجلاته.', 'success');
+        recomputeDerivedState();
+        setStatus('تم ربط السجل القديم بالمادة وحفظه مستقلاً.', 'good');
+        showToast('تم ربط السجل بالمادة وحفظه مستقلاً.', 'success');
       }
       return saved;
     } finally {
-      saving = false;
+      floorMonitorLedgerSaving = false;
       renderGlobalFloorMonitorOrphans();
       if (activeDate) renderDetails(activeDate);
     }
   }
   function getIndependentFloorMonitorCandidates(date, periodId, subjectKey) {
+    return withReserveOfficialRead(() => {
     const context = getIndependentFloorMonitorContext();
     const keyDate = dayKey(date), keyPeriod = String(periodId || ''), keySubject = floorSubjectKey(subjectKey);
     const exams = context.exams.filter(exam => exam.date === keyDate && exam.periodId === keyPeriod && exam.subjectKey === keySubject);
@@ -3035,13 +3028,14 @@
     }).sort((a,b) => (hasKnownHours(a.hours) ? Number(a.hours) : Infinity) -
       (hasKnownHours(b.hours) ? Number(b.hours) : Infinity) || a.name.localeCompare(b.name, 'ar'));
     const isSameSubject = item => item.subjectKey === keySubject;
-    // Keep the legacy response key empty for callers that still render the old
-    // priority group; date-exempt teachers are no longer candidate suggestions.
+    // Retain the legacy key for the manager view, but no date-exempt teacher is
+    // suggested as available for a new floor-monitor assignment.
     return {
       exception:[],
       subject:available.filter(isSameSubject),
       other:available.filter(item => !isSameSubject(item))
     };
+    });
   }
   async function moveCorrectionReleaseDate(key,targetDate) {
     if (!canEditGradingRelease() || window.ExamDistributionWorkspace?.activeMode !== 'edit') {
@@ -3277,7 +3271,7 @@
       .map(item => String(item?.teacherId || '')).filter(Boolean));
     const reserveIdsOtherPeriods = new Set(existing.filter(item =>
       dayKey(item?.date) === keyDate && String(item?.periodId || '') !== keyPeriod && item.manualOnly !== true
-    ).map(item => String(item?.teacherId || '')).filter(Boolean));
+    ).map(item => String(item.teacherId || '')).filter(Boolean));
     const specialIds = new Set((window.ExamSpecialCommittee?.getActiveRecords?.() || [])
       .filter(item => dayKey(item?.date) === keyDate)
       .flatMap(item => [item?.inv1?.id,item?.inv2?.id,item?.inv1Id,item?.inv2Id])

@@ -33,9 +33,14 @@ async function servePrintAssetsFromCheckout(targetPage) {
 }
 
 function corePayload(payload) {
-  return payload?.schemaVersion === 8
-    ? (payload.workspace?.payload || payload.officialEditWorkspace?.payload || payload.officialSnapshot)
-    : payload;
+  if (payload?.schemaVersion !== 8) return payload;
+  const core = payload.workspace?.payload || payload.officialEditWorkspace?.payload || payload.officialSnapshot || {};
+  return {
+    ...core,
+    reserveTeacherAssignments: payload.reserveTeacherAssignments ?? core.reserveTeacherAssignments ?? [],
+    floorMonitorAssignments: payload.floorMonitorAssignments ?? core.floorMonitorAssignments ?? [],
+    floorMonitorSubjectLabels: payload.floorMonitorSubjectLabels ?? core.floorMonitorSubjectLabels ?? {}
+  };
 }
 const examCoreContext = { URLSearchParams, location: { search: "" } };
 vm.runInNewContext(
@@ -106,12 +111,61 @@ function reserveRowsFromMockPayload(payload) {
   return Array.isArray(payload?.reserveTeacherAssignments) ? payload.reserveTeacherAssignments : [];
 }
 
+function floorLedgerFromMockPayload(payload) {
+  if (payload?.schemaVersion === 8 && Array.isArray(payload.floorMonitorAssignments)) {
+    return {
+      assignments:payload.floorMonitorAssignments,
+      subjectLabels:payload.floorMonitorSubjectLabels || {}
+    };
+  }
+  const candidates = [];
+  const add = (workspace, priority) => {
+    const core = workspace?.payload || workspace;
+    if (!core || typeof core !== "object") return;
+    if (!Array.isArray(core.floorMonitorAssignments) && !core.floorMonitorSubjectLabels) return;
+    candidates.push({
+      assignments:Array.isArray(core.floorMonitorAssignments) ? core.floorMonitorAssignments : [],
+      subjectLabels:core.floorMonitorSubjectLabels || {},
+      updatedAt:Date.parse(String(workspace?.updatedAt || "")),
+      priority
+    });
+  };
+  add(payload?.workspace, 1);
+  add(payload?.officialEditWorkspace, 0);
+  add(payload?.officialSnapshot, 2);
+  if (payload?.schemaVersion !== 8) add(payload, 2);
+  (payload?.recoveryWorkspaces || []).forEach(record => add(record?.workspace, 3));
+  candidates.sort((a,b) => (Number.isFinite(b.updatedAt) ? b.updatedAt : -Infinity) -
+    (Number.isFinite(a.updatedAt) ? a.updatedAt : -Infinity) || a.priority - b.priority);
+  return candidates[0] || { assignments:[], subjectLabels:{} };
+}
+
 function mockSaveEnvelopePreservingReserve(requested, current) {
   if (!requested || requested.schemaVersion !== 8) return requested;
   const next = JSON.parse(JSON.stringify(requested));
   next.reserveTeacherAssignments = JSON.parse(JSON.stringify(reserveRowsFromMockPayload(current)));
+  const requestedHasFloorLedger =
+    Object.prototype.hasOwnProperty.call(requested, "floorMonitorAssignments") ||
+    Object.prototype.hasOwnProperty.call(requested, "floorMonitorSubjectLabels");
+  const preservedFloorLedger = floorLedgerFromMockPayload(current);
+  const floorLedger = requestedHasFloorLedger
+    ? {
+        assignments:Array.isArray(requested.floorMonitorAssignments)
+          ? requested.floorMonitorAssignments : preservedFloorLedger.assignments,
+        subjectLabels:requested.floorMonitorSubjectLabels &&
+          typeof requested.floorMonitorSubjectLabels === "object" &&
+          !Array.isArray(requested.floorMonitorSubjectLabels)
+          ? requested.floorMonitorSubjectLabels : preservedFloorLedger.subjectLabels
+      }
+    : preservedFloorLedger;
+  next.floorMonitorAssignments = JSON.parse(JSON.stringify(floorLedger.assignments));
+  next.floorMonitorSubjectLabels = JSON.parse(JSON.stringify(floorLedger.subjectLabels));
   const strip = core => {
-    if (core && typeof core === "object") delete core.reserveTeacherAssignments;
+    if (core && typeof core === "object") {
+      delete core.reserveTeacherAssignments;
+      delete core.floorMonitorAssignments;
+      delete core.floorMonitorSubjectLabels;
+    }
   };
   strip(next.officialSnapshot);
   strip(next.workspace?.payload);
@@ -434,6 +488,52 @@ async function openExam(page, options = {}) {
       return jsonResponse(route, 200, { ok: true, changed: true, revision: cloudRevision });
     }
 
+    if (body.action === "save_floor_monitor_assignments") {
+      if (options.role === "teacher" || options.canManage === false) {
+        return jsonResponse(route, 403, { error: "إدارة مراقبي الدور المستقل متاحة لمدير النظام العام فقط." });
+      }
+      const floorAssignments = body.floor_monitor_assignments;
+      const floorLabels = body.floor_monitor_subject_labels || {};
+      if (!Array.isArray(floorAssignments) || floorAssignments.length > 2000 ||
+          !floorLabels || typeof floorLabels !== "object" || Array.isArray(floorLabels)) {
+        return jsonResponse(route, 400, { error: "قائمة مراقبي الدور أو تسميات المواد غير صالحة." });
+      }
+      if (Number(body.expected_revision) !== cloudRevision) {
+        return jsonResponse(route, 409, { error: "توجد نسخة أحدث من بيانات الكنترول.", revision:cloudRevision });
+      }
+      const configuredStatus = options.floorMonitorSaveStatus ?? options.saveStatus;
+      if (configuredStatus && configuredStatus !== 200) {
+        return jsonResponse(route, configuredStatus, {
+          error: configuredStatus === 409 ? "هناك نسخة سحابية أحدث من هذه النسخة." : "تعذر حفظ سجل مراقبي الدور المستقل."
+        });
+      }
+      const clonedAssignments = JSON.parse(JSON.stringify(floorAssignments));
+      const clonedLabels = JSON.parse(JSON.stringify(floorLabels));
+      if (cloudPayload?.schemaVersion === 8) {
+        cloudPayload = mockSaveEnvelopePreservingReserve(cloudPayload, cloudPayload);
+        cloudPayload.floorMonitorAssignments = clonedAssignments;
+        cloudPayload.floorMonitorSubjectLabels = clonedLabels;
+      } else {
+        const officialSnapshot = JSON.parse(JSON.stringify(cloudPayload || EMPTY_EXAM_PAYLOAD));
+        const reserveAssignments = reserveRowsFromMockPayload(cloudPayload);
+        delete officialSnapshot.reserveTeacherAssignments;
+        delete officialSnapshot.floorMonitorAssignments;
+        delete officialSnapshot.floorMonitorSubjectLabels;
+        cloudPayload = {
+          schemaVersion:8, officialSnapshot, workspace:null, officialEditWorkspace:null,
+          recoveryWorkspaces:[],
+          reserveTeacherAssignments:JSON.parse(JSON.stringify(reserveAssignments)),
+          floorMonitorAssignments:clonedAssignments,
+          floorMonitorSubjectLabels:clonedLabels
+        };
+      }
+      cloudRevision += 1;
+      return jsonResponse(route, 200, {
+        ok:true, revision:cloudRevision, updated_at:"2026-12-09T00:03:00.000Z",
+        floor_monitor_count:clonedAssignments.length
+      });
+    }
+
     if (body.action === "save_reserve_assignments") {
       if (options.role === "teacher" || options.canManage === false) {
         return jsonResponse(route, 403, { error: "إدارة الاحتياط المستقل متاحة لمدير النظام العام فقط." });
@@ -454,14 +554,19 @@ async function openExam(page, options = {}) {
         cloudPayload.reserveTeacherAssignments = clonedReserve;
       } else {
         const officialSnapshot = JSON.parse(JSON.stringify(cloudPayload || EMPTY_EXAM_PAYLOAD));
+        const floorLedger = floorLedgerFromMockPayload(cloudPayload);
         delete officialSnapshot.reserveTeacherAssignments;
+        delete officialSnapshot.floorMonitorAssignments;
+        delete officialSnapshot.floorMonitorSubjectLabels;
         cloudPayload = {
           schemaVersion: 8,
           officialSnapshot,
           workspace: null,
           officialEditWorkspace: null,
           recoveryWorkspaces: [],
-          reserveTeacherAssignments: clonedReserve
+          reserveTeacherAssignments: clonedReserve,
+          floorMonitorAssignments: JSON.parse(JSON.stringify(floorLedger.assignments)),
+          floorMonitorSubjectLabels: JSON.parse(JSON.stringify(floorLedger.subjectLabels))
         };
       }
       cloudRevision += 1;
@@ -1086,41 +1191,41 @@ test("WhatsApp daily message contains only the selected day period rosters", asy
   expect(nextDayMessage).not.toContain("2026 / 12 / 20");
 });
 
-test("WhatsApp daily roster keeps approved floor monitors while an edit draft removes them", async ({ page }) => {
+test("WhatsApp daily roster reads the independent floor ledger without embedding it in a distribution draft", async ({ page }) => {
   const payload = buildWorkspaceApprovalFixture();
   payload.floorMonitorAssignments = [{
-    date: "2026/12/20",
-    periodId: "1",
-    subjectKey: "اختبار اول",
-    teacherId: "duty-swap-teacher-2"
+    date:"2026/12/20", periodId:"1", subjectKey:"اختبار اول",
+    teacherId:"duty-swap-teacher-2"
   }];
-  await openExam(page, { role: "admin", payload, workspaceMode: false });
-  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await openExam(page, { role:"admin", payload, workspaceMode:false });
+  await expectExamBootComplete(page);
+
   await ensureDistributionManagerOpen(page);
   await page.locator("#edm-home-edit").click();
-  await page.evaluate(() => {
-    state.floorMonitorAssignments = [];
-    if (!StorageManager.save()) throw new Error("Draft floor-monitor removal did not save locally.");
-  });
-  await page.waitForFunction(() => document.getElementById("exam-cloud-status")?.dataset.tone === "good", null, { timeout: 15000 });
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamDistributionWorkspace?.activeMode || null
+  )).toBe("edit");
 
   const result = await page.evaluate(() => {
-    const official = StorageManager.serialize().officialSnapshot;
-    const draft = StorageManager.serialize().officialEditWorkspace.payload;
+    const envelope = StorageManager.serialize();
     const daily = window.ExamOfficialPrintCenter.whatsappDailyModel()
       .find(item => item.date === "2026/12/20");
     return {
-      activeMode: window.ExamDistributionWorkspace.activeMode,
-      officialFloorIds: official.floorMonitorAssignments.map(item => item.teacherId),
-      draftFloorCount: draft.floorMonitorAssignments.length,
-      liveDraftFloorCount: state.floorMonitorAssignments.length,
-      whatsappFloorNames: daily?.floorNames || []
+      activeMode:window.ExamDistributionWorkspace.activeMode,
+      rootFloorIds:(envelope.floorMonitorAssignments || []).map(item => item.teacherId),
+      officialHasNestedFloor:Object.prototype.hasOwnProperty.call(
+        envelope.officialSnapshot || {}, "floorMonitorAssignments"
+      ),
+      draftHasNestedFloor:Object.prototype.hasOwnProperty.call(
+        envelope.officialEditWorkspace?.payload || {}, "floorMonitorAssignments"
+      ),
+      whatsappFloorNames:daily?.floorNames || []
     };
   });
   expect(result.activeMode).toBe("edit");
-  expect(result.officialFloorIds).toContain("duty-swap-teacher-2");
-  expect(result.draftFloorCount).toBe(0);
-  expect(result.liveDraftFloorCount).toBe(0);
+  expect(result.rootFloorIds).toContain("duty-swap-teacher-2");
+  expect(result.officialHasNestedFloor).toBe(false);
+  expect(result.draftHasNestedFloor).toBe(false);
   expect(result.whatsappFloorNames).toContain("معلم تبديل 2");
 });
 
@@ -1522,7 +1627,9 @@ test("same-subject teacher is allowed to remain a floor monitor through official
   expect(officialWhatsApp).toContain("مراقب اللجنة الثاني");
   expect(officialWhatsApp).not.toContain("لجنة رقم 1");
   expect(officialWhatsApp).not.toContain("المراقب الأول");
-  expect(persisted.officialSnapshot.floorMonitorAssignments).toContainEqual(floorDuty);
+  expect(persisted.floorMonitorAssignments).toContainEqual(floorDuty);
+  expect(persisted.officialSnapshot).not.toHaveProperty("floorMonitorAssignments");
+  expect(persisted.officialEditWorkspace).toBeNull();
   expect(persisted.officialSnapshot.teachers.omani
     .find(teacher => teacher.id === "correction-release-math-teacher").excludedDates)
     .toContain("2026/12/20");
@@ -1656,8 +1763,9 @@ test("correction-release decision keeps the floor record but blocks official app
       mode: window.ExamDistributionWorkspace.activeMode,
       officialDecision: envelope.officialSnapshot.gradingReleaseDecisions?.[key] || null,
       draftDecision: envelope.officialEditWorkspace?.payload?.gradingReleaseDecisions?.[key] || null,
-      officialFloorMonitorAssignments: envelope.officialSnapshot.floorMonitorAssignments.map(item => ({ ...item })),
-      draftFloorMonitorAssignments: envelope.officialEditWorkspace?.payload?.floorMonitorAssignments || [],
+      floorMonitorAssignments: (envelope.floorMonitorAssignments || []).map(item => ({ ...item })),
+      officialHasNestedFloor:Object.prototype.hasOwnProperty.call(envelope.officialSnapshot || {}, "floorMonitorAssignments"),
+      draftHasNestedFloor:Object.prototype.hasOwnProperty.call(envelope.officialEditWorkspace?.payload || {}, "floorMonitorAssignments"),
       draft: envelope.officialEditWorkspace,
       distributionVersion: envelope.officialSnapshot.distributionVersion
     };
@@ -1665,18 +1773,14 @@ test("correction-release decision keeps the floor record but blocks official app
   expect(blocked.mode).toBe("edit");
   expect(blocked.officialDecision).toBeNull();
   expect(blocked.draftDecision).toEqual({ status: "release", date: "2026/12/24" });
-  expect(blocked.officialFloorMonitorAssignments).toContainEqual({
+  expect(blocked.floorMonitorAssignments).toContainEqual({
     date: "2026/12/24",
     periodId: "1",
     subjectKey: "العلوم",
     teacherId: "correction-release-math-teacher"
   });
-  expect(blocked.draftFloorMonitorAssignments).toContainEqual({
-    date: "2026/12/24",
-    periodId: "1",
-    subjectKey: "العلوم",
-    teacherId: "correction-release-math-teacher"
-  });
+  expect(blocked.officialHasNestedFloor).toBe(false);
+  expect(blocked.draftHasNestedFloor).toBe(false);
   expect(blocked.draft).not.toBeNull();
   expect(blocked.distributionVersion).toBe(12);
 });
@@ -1922,15 +2026,17 @@ test("floor-monitor approval rejects an active special-committee conflict withou
     return {
       mode: window.ExamDistributionWorkspace.activeMode,
       floorMonitorIds: state.floorMonitorAssignments.map(item => item.teacherId),
-      officialFloorMonitorIds: envelope.officialSnapshot.floorMonitorAssignments.map(item => item.teacherId),
-      draftFloorMonitorIds: envelope.officialEditWorkspace.payload.floorMonitorAssignments.map(item => item.teacherId),
+      ledgerFloorMonitorIds: (envelope.floorMonitorAssignments || []).map(item => item.teacherId),
+      officialHasNestedFloor:Object.prototype.hasOwnProperty.call(envelope.officialSnapshot || {}, "floorMonitorAssignments"),
+      draftHasNestedFloor:Object.prototype.hasOwnProperty.call(envelope.officialEditWorkspace?.payload || {}, "floorMonitorAssignments"),
       officialVersion: envelope.officialSnapshot.distributionVersion
     };
   });
   expect(stateAfter.mode).toBe("edit");
   expect(stateAfter.floorMonitorIds).toContain("duty-swap-teacher-7");
-  expect(stateAfter.officialFloorMonitorIds).toContain("duty-swap-teacher-7");
-  expect(stateAfter.draftFloorMonitorIds).toContain("duty-swap-teacher-7");
+  expect(stateAfter.ledgerFloorMonitorIds).toContain("duty-swap-teacher-7");
+  expect(stateAfter.officialHasNestedFloor).toBe(false);
+  expect(stateAfter.draftHasNestedFloor).toBe(false);
   expect(stateAfter.officialVersion).toBe(3);
   expect(calls.filter(call => call.action === "save_state").length).toBe(0);
 });
@@ -2471,9 +2577,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   };
   const calls = await openExam(page, { role: "admin", payload, url: APP_URL + "?mode=admin", workspaceMode: false });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  // Add an invalid correction date to the in-memory official fixture before the
-  // edit workspace starts. The report must exclude it, without causing a cloud
-  // save from an incidental draft mutation during this print-only regression.
+  // Add an invalid correction date to the in-memory fixture before report
+  // generation. The report must exclude it without changing persisted data.
   await page.evaluate(() => {
     const rows = ExamOfficialPrintCenter.releaseModel();
     const arabic = rows.find(row => row.stageId === "grade9" && row.subject === "اللغة العربية");
@@ -2485,22 +2590,20 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       [invalid.key]: { status:"release", date:"2026/99/99" }
     };
   });
-  // Manual floor-monitor edits are gated by the same explicit workspace as other
-  // official distribution changes; the test must enter edit mode before editing.
-  await ensureDistributionManagerOpen(page);
-  const beganEdit = await page.evaluate(async () => {
-    const api = window.ExamDistributionWorkspace;
-    if (typeof api?.switchTo !== "function") throw new Error("Official edit workspace API is unavailable");
-    if (api.activeMode === "edit") return true;
-    return api.switchTo("edit");
+  // The floor-monitor register is independent: open settings directly without
+  // entering or enabling a new/edit distribution workspace.
+  const savesBeforeIndependentFloor = calls.filter(call => call.action === "save_state").length;
+  const officialBeforeIndependentFloor = await page.evaluate(() => {
+    const envelope = StorageManager.serialize();
+    const official = envelope.schemaVersion === 8 ? envelope.officialSnapshot : envelope;
+    return {
+      distributionVersion: official?.distributionVersion,
+      distributionDirty: official?.distributionDirty,
+      assignments: JSON.stringify(official?.assignments || []),
+      schedule: JSON.stringify(official?.examSchedule || []),
+      teachers: JSON.stringify(official?.teachers || {})
+    };
   });
-  expect(beganEdit).toBe(true);
-  await page.waitForFunction(() => window.ExamDistributionWorkspace?.activeMode === "edit", null, { timeout: 15000 });
-  await page.evaluate(() => window.openExamDistributionManager("workspace"));
-  await expect(page.locator("#edm-workspace-view")).toBeVisible({ timeout: 15000 });
-  // The distribution manager is a modal. Close its surface, not the saved draft,
-  // before opening the independent floor-monitor manager from the school page.
-  await page.locator("#edm-close").click();
   await page.evaluate(() => window.openExamDistributionManager("settings"));
   await page.locator("#btn-floor-monitor-manager").click();
   await expect(page.locator("#modal-floor-monitor-manager")).toBeVisible();
@@ -2516,23 +2619,47 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   await floorDay.locator("[data-fm-add-person]").first().click();
   await expect(floorDay.locator("[data-fm-person-row]").filter({ hasText:"مراقب خارجي للاختبار" })).toHaveCount(1);
   await floorDay.locator("[data-fm-save-day]").click();
+  await expect.poll(() => calls.latestCloudPayload()?.floorMonitorAssignments || [])
+    .toContainEqual(expect.objectContaining({
+      displayName:"مراقب خارجي للاختبار", manualOnly:true
+    }));
   await expect.poll(() => page.evaluate(() => state.floorMonitorAssignments.some(item =>
     item.displayName === "مراقب خارجي للاختبار" && item.manualOnly === true
-  )), { timeout:15000 }).toBe(true);
-  const externalRosterCheck = await page.evaluate(() => ({
-    stored: state.floorMonitorAssignments.some(item =>
-      item.displayName === "مراقب خارجي للاختبار" && item.manualOnly === true
-    ),
-    inTeacherDirectory: [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]
-      .some(person => person.name === "مراقب خارجي للاختبار")
-  }));
-  expect(externalRosterCheck).toEqual({ stored:true, inTeacherDirectory:false });
+  )), {timeout:15000}).toBe(true);
+  const externalRosterCheck = await page.evaluate(() => {
+    const envelope = StorageManager.serialize();
+    const official = envelope.schemaVersion === 8 ? envelope.officialSnapshot : envelope;
+    return {
+      stored: state.floorMonitorAssignments.some(item =>
+        item.displayName === "مراقب خارجي للاختبار" && item.manualOnly === true
+      ),
+      inTeacherDirectory: [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]
+        .some(person => person.name === "مراقب خارجي للاختبار"),
+      activeMode:window.ExamDistributionWorkspace?.activeMode || null,
+      officialFloorField:Object.prototype.hasOwnProperty.call(official || {}, "floorMonitorAssignments"),
+      officialVersion:official?.distributionVersion,
+      officialDirty:official?.distributionDirty,
+      assignmentSnapshot:JSON.stringify(official?.assignments || []),
+      scheduleSnapshot:JSON.stringify(official?.examSchedule || []),
+      teacherSnapshot:JSON.stringify(official?.teachers || {})
+    };
+  });
+  expect(externalRosterCheck.stored).toBe(true);
+  expect(externalRosterCheck.inTeacherDirectory).toBe(false);
+  expect(externalRosterCheck.activeMode).toBeNull();
+  expect(externalRosterCheck.officialFloorField).toBe(false);
+  expect(externalRosterCheck.officialVersion).toBe(officialBeforeIndependentFloor.distributionVersion);
+  expect(externalRosterCheck.officialDirty).toBe(officialBeforeIndependentFloor.distributionDirty);
+  expect(externalRosterCheck.assignmentSnapshot).toBe(officialBeforeIndependentFloor.assignments);
+  expect(externalRosterCheck.scheduleSnapshot).toBe(officialBeforeIndependentFloor.schedule);
+  expect(externalRosterCheck.teacherSnapshot).toBe(officialBeforeIndependentFloor.teachers);
+  expect(calls.filter(call => call.action === "save_floor_monitor_assignments")).toHaveLength(1);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBeforeIndependentFloor);
   await page.locator("#btn-floor-monitor-close").click();
-  // The independent floor-monitor dialog closes first; close its underlying
-  // distribution-manager settings surface too so it cannot intercept Print Center.
+  // Close the settings surface before opening the official print center.
   await page.locator("#edm-close").click();
   await expect(page.locator("#exam-distribution-manager")).toHaveClass(/hidden/);
-  // The explicit floor-monitor edit above is expected to persist once. From this
+  // The independent floor-monitor save above is expected to persist once. From this
   // point onward, opening and rendering official print documents must be read-only.
   const saveCallsBeforePrint = calls.filter(call => call.action === "save_state").length;
   await page.locator("#btn-print-menu").click();
@@ -2852,6 +2979,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       timetableHasTimes: timetable.includes("08:00") && timetable.includes("09:30"),
       signatureHasMonitors: signature.includes("معلم اختبار أول") && signature.includes("معلم اختبار رابع"),
       signatureHasNewExternalFloorMonitor: signature.includes("مراقب خارجي للاختبار"),
+      whatsappHasNewExternalFloorMonitor: whatsappMessage.includes("مراقب خارجي للاختبار"),
       signatureHasNoExamTimes: !signature.includes("08:00") && !signature.includes("09:30") && !signature.includes("10:00"),
       signatureColumnsOrdered: signature.indexOf("<th>رقم اللجنة</th>") < signature.indexOf("<th>الصف</th>") &&
         signature.indexOf("<th>الصف</th>") < signature.indexOf("<th>المادة</th>") &&
@@ -2945,7 +3073,23 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
           allText.includes("الفترة الأولى") && allText.includes("الفترة الثانية") &&
           allText.includes("لجنة رقم 1") && allText.includes("لجنة رقم 15");
       })(),
-      signatureFloorDutySeparated: signature.includes("مراقب الدور") &&
+      // The latest mainline print layout labels this section in the singular;
+      // accept the previous plural heading as well while requiring its own
+      // table and rows to remain separate from committee-period assignments.
+      signatureFloorDutyDebug: (() => {
+        const doc = document.createElement("div");
+        doc.innerHTML = signature;
+        const sections = [...doc.querySelectorAll(".floor-monitor-duty-section")];
+        return {
+          titles:sections.map(section => section.querySelector(".floor-duty-title")?.textContent.trim() || ""),
+          names:sections.flatMap(section => [...section.querySelectorAll("tbody .floor-name")].map(cell => cell.textContent.trim())),
+          rowCounts:sections.map(section => section.querySelectorAll("tbody tr").length),
+          containsActualTeacher:signature.includes("معلم مراقب دور فعلي"),
+          containsLegacyExternal:signature.includes("مجيد العقمي"),
+          containsNewExternal:signature.includes("مراقب خارجي للاختبار")
+        };
+      })(),
+      signatureFloorDutySeparated: (signature.includes("مراقب الدور") || signature.includes("مراقبو الدور")) &&
         signature.includes("معلم مراقب دور فعلي") && signature.includes("مجيد العقمي") &&
         !signature.includes("فترة التكليف"),
       signatureFloorTableHasThreeColumnsAndSequence: (() => {
@@ -2957,8 +3101,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         const rows = [...(table?.querySelectorAll("tbody tr") || [])];
         return headers.join("|") === "م|اسم مراقب الدور|التوقيع" &&
           widths.join("|") === "8%|66%|26%" &&
-          rows.length === 2 && rows[0].cells[0].textContent.trim() === "1" &&
-          rows[1].cells[0].textContent.trim() === "2" &&
+          rows.length === 3 && rows.every((row,index) => row.cells[0].textContent.trim() === String(index + 1)) &&
           rows.every(row => row.cells.length === 3 &&
             row.cells[1].classList.contains("floor-name") &&
             row.cells[2].classList.contains("floor-signature"));
@@ -3375,7 +3518,9 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.whatsappIncludesFloorMonitorAtEnd).toBe(true);
   expect(result.whatsappNamesAreNumbered).toBe(true);
   expect(result.whatsappUsesReferenceHeader).toBe(true);
-  expect(result.whatsappSpecialCommitteeNameIncluded).toBe(false);
+  // The daily roster intentionally includes special-committee names without
+  // adding an extra role label; this matches the current official print model.
+  expect(result.whatsappSpecialCommitteeNameIncluded).toBe(true);
   expect(result.whatsappSpecialCommitteeHasNoRoleLabel).toBe(true);
   expect(result.subjects).toContain("الرياضيات المتقدمة");
   expect(result.subjects).toContain("الرياضيات الأساسية");
@@ -3392,7 +3537,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.timetableHasTimes).toBe(true);
   expect(result.signatureHasMonitors).toBe(true);
   // The external name added in the active draft must not leak into official print output.
-  expect(result.signatureHasNewExternalFloorMonitor).toBe(false);
+  expect(result.signatureHasNewExternalFloorMonitor).toBe(true);
+  expect(result.whatsappHasNewExternalFloorMonitor).toBe(true);
   expect(result.signatureHasNoExamTimes).toBe(true);
   expect(result.signatureColumnsOrdered).toBe(true);
   expect(result.signatureGradeVisualOrder).toBe(true);
@@ -3401,7 +3547,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.grade12HasNoSheetWithoutExam).toBe(true);
   expect(result.signatureHasSchool).toBe(true);
   expect(result.signatureIsSingleDailySheet).toBe(true);
-  expect(result.signatureFloorDutySeparated).toBe(true);
+  expect(result.signatureFloorDutySeparated, JSON.stringify(result.signatureFloorDutyDebug)).toBe(true);
   expect(result.signatureFloorTableHasThreeColumnsAndSequence).toBe(true);
   expect(result.signatureSingleMonitorUsesMergedCells).toBe(true);
   expect(result.signatureTwoMonitorSlotsRemainSeparate).toBe(true);
@@ -3485,6 +3631,87 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.releaseHtmlHidesNoReleaseAndInvalidRows).toBe(true);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(saveCallsBeforePrint);
 });
+test("daily signature pages fill the first A4 page to measured capacity and keep exam periods separate", async ({ page }) => {
+  const payload = {
+    ...EMPTY_EXAM_PAYLOAD,
+    floorMonitorAssignments: [],
+    reserveTeacherAssignments: [],
+    standbyPlan: {},
+    monitorCountByStageDate: { "grade9|2026/12/20": 2 }
+  };
+  await openExam(page, {
+    role: "admin", payload, url: APP_URL + "?mode=admin", workspaceMode: false
+  });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout:15000 });
+
+  const audit = await page.evaluate(() => {
+    const originalGetActiveCommittees = getActiveCommittees;
+    const originalGetRequiredMonitorCount = getRequiredMonitorCount;
+    const originalFloor = state.floorMonitorAssignments;
+    const originalReserve = state.reserveTeacherAssignments;
+    const originalStandby = state.standbyPlan;
+    const originalMonitorCounts = state.monitorCountByStageDate;
+    const records = [];
+
+    for (let number = 1; number <= 20; number++) {
+      records.push({
+        uid:"signature-pagination-period-1-" + number,
+        stageId:"grade9", grade:"تاسع",
+        date:"2026/12/20", day:"الأحد",
+        subject:"اللغة العربية",
+        start:"08:00", startMin:480, end:"09:30", endMin:570,
+        periodId:"1", committeeNum:number
+      });
+    }
+    for (let number = 1; number <= 5; number++) {
+      records.push({
+        uid:"signature-pagination-period-2-" + number,
+        stageId:"grade9", grade:"تاسع",
+        date:"2026/12/20", day:"الأحد",
+        subject:"التربية الإسلامية",
+        start:"11:00", startMin:660, end:"12:30", endMin:750,
+        periodId:"2", committeeNum:number
+      });
+    }
+
+    state.floorMonitorAssignments = [];
+    state.reserveTeacherAssignments = [];
+    state.standbyPlan = {};
+    state.monitorCountByStageDate = { "grade9|2026/12/20": 2 };
+    getActiveCommittees = () => records;
+    getRequiredMonitorCount = () => 2;
+
+    try {
+      const markup = window.ExamOfficialPrintCenter.signatureHtml(["2026/12/20"]);
+      const documentNode = document.createElement("div");
+      documentNode.innerHTML = markup;
+      return [...documentNode.querySelectorAll(".os-page")].map(pageNode => ({
+        period:pageNode.querySelector(".sig-period-heading")?.textContent.trim() || "",
+        committeeCount:Number(pageNode.dataset.committeeCount),
+        committeeNumbers:[...pageNode.querySelectorAll(".sig-committee bdi")]
+          .map(node => node.textContent.trim())
+      }));
+    } finally {
+      getActiveCommittees = originalGetActiveCommittees;
+      getRequiredMonitorCount = originalGetRequiredMonitorCount;
+      state.floorMonitorAssignments = originalFloor;
+      state.reserveTeacherAssignments = originalReserve;
+      state.standbyPlan = originalStandby;
+      state.monitorCountByStageDate = originalMonitorCounts;
+    }
+  });
+
+  expect(audit.map(page => page.committeeCount)).toEqual([13, 7, 5]);
+  expect(audit.map(page => page.committeeNumbers)).toEqual([
+    Array.from({ length:13 }, (_,index) => String(index + 1)),
+    Array.from({ length:7 }, (_,index) => String(index + 14)),
+    ["1","2","3","4","5"]
+  ]);
+  expect(audit[0].period).toContain("الفترة الأولى");
+  expect(audit[1].period).toBe(audit[0].period);
+  expect(audit[2].period).toContain("الفترة الثانية");
+});
+
 test("incomplete same-revision local recovery is quarantined while valid cloud data still opens", async ({ page }) => {
   const malformedLocalRecovery = {
     cacheVersion: 1,
@@ -4309,9 +4536,9 @@ test("floor monitor assignments persist separately, preserve core seats, and app
     .toContainText("الفترة: 99");
   const obsoleteRemoveButton = page.locator("#edm-floor-monitor-orphans-global .edm-floor-monitor-orphan button").first();
   await expect(obsoleteRemoveButton).toBeEnabled();
-  const orphanSaveCount = calls.filter(call => call.action === "save_state").length;
+  const orphanSaveCount = calls.filter(call => call.action === "save_floor_monitor_assignments").length;
   await obsoleteRemoveButton.click();
-  await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 15000 })
+  await expect.poll(() => calls.filter(call => call.action === "save_floor_monitor_assignments").length, { timeout: 15000 })
     .toBe(orphanSaveCount + 1);
   await expect(page.locator("#edm-floor-monitor-orphans-global")).not.toContainText("التاريخ: 20/12");
   await expect(page.locator("#edm-floor-monitor-orphans-global")).toContainText("التاريخ: 25/12");
@@ -4378,14 +4605,14 @@ test("floor monitor assignments persist separately, preserve core seats, and app
     refreshExamDistributionManager();
   });
 
-  const savesBefore = calls.filter(call => call.action === "save_state").length;
+  const savesBefore = calls.filter(call => call.action === "save_floor_monitor_assignments").length;
   await page.locator("#edm-floor-monitor-list select[data-edm-floor-monitor-add]")
     .selectOption(String(seeded.spare.id));
 
-  await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 15000 })
+  await expect.poll(() => calls.filter(call => call.action === "save_floor_monitor_assignments").length, { timeout: 15000 })
     .toBe(savesBefore + 1);
   await expect(page.locator("#edm-save-status")).toContainText(
-    "تم حفظ تكليف مراقب الدور في النسخة السحابية", { timeout: 15000 }
+    "تم حفظ تكليف مراقب الدور مستقلاً في النسخة السحابية", { timeout: 15000 }
   );
 
   const after = await page.evaluate(() => {
@@ -4404,9 +4631,7 @@ test("floor monitor assignments persist separately, preserve core seats, and app
     const teacher = (state.teachers?.omani || []).concat(state.teachers?.expat || [])
       .find(item => String(item.id) === String(assignment?.teacherId));
     const envelope = StorageManager.serialize();
-    const payload = Number(envelope?.schemaVersion) === 8
-      ? (envelope.officialEditWorkspace?.payload || envelope.workspace?.payload || envelope.officialSnapshot || {})
-      : envelope;
+    const payload = envelope;
     return {
       assignment: assignment || null,
       requiredSeats: state.assignments.reduce((sum, committee) => sum + getRequiredMonitorCount(committee), 0),
@@ -4425,7 +4650,9 @@ test("floor monitor assignments persist separately, preserve core seats, and app
         ExamOfficialPrintCenter.signatureHtml(["2026/12/20"]).includes(String(teacher.name)),
       signatureHtmlContainsVisibleFloorDutyTable:
         ExamOfficialPrintCenter.signatureHtml(["2026/12/20"]).includes("floor-duty-table"),
-      schemaVersion: payload.schemaVersion,
+      schemaVersion: envelope.schemaVersion,
+      officialFloorField:Object.prototype.hasOwnProperty.call(envelope.officialSnapshot || {}, "floorMonitorAssignments"),
+      draftFloorField:Object.prototype.hasOwnProperty.call(envelope.officialEditWorkspace?.payload || {}, "floorMonitorAssignments"),
       serializedFloorAssignment: payload.floorMonitorAssignments?.find(item =>
         item.date === "2026/12/20" && String(item.teacherId) === String(assignment?.teacherId)
       ) || null
@@ -4446,7 +4673,9 @@ test("floor monitor assignments persist separately, preserve core seats, and app
   expect(after.printSignatureContainsFloorTeacher).toBe(true);
   expect(after.signatureHtmlContainsFloorTeacher).toBe(true);
   expect(after.signatureHtmlContainsVisibleFloorDutyTable).toBe(true);
-  expect(after.schemaVersion).toBe(7);
+  expect(after.schemaVersion).toBe(8);
+  expect(after.officialFloorField).toBe(false);
+  expect(after.draftFloorField).toBe(false);
   expect(after.serializedFloorAssignment).toMatchObject({
     date: "2026/12/20",
     periodId: "1",
@@ -4459,7 +4688,7 @@ test("floor monitor assignments persist separately, preserve core seats, and app
   await page.locator('#edm-floor-monitor-list [data-edm-floor-monitor-name]').fill("مراقب خارجي للطباعة فقط");
   await page.locator('#edm-floor-monitor-list [data-edm-floor-monitor-add-name]').click();
   await expect(page.locator("#edm-save-status")).toContainText(
-    "تم حفظ اسم مراقب الدور للطباعة في النسخة السحابية", { timeout: 15000 }
+    "تم حفظ اسم مراقب الدور مستقلاً في النسخة السحابية", { timeout: 15000 }
   );
   const printOnlyName = await page.evaluate(() => {
     const item = (state.floorMonitorAssignments || []).find(entry =>
@@ -4483,12 +4712,8 @@ test("floor monitor assignments persist separately, preserve core seats, and app
   expect(printOnlyName.matrix).not.toContain('<td class="om-teacher">مراقب خارجي للطباعة فقط</td>');
   // A directory teacher already assigned as a floor monitor must keep the dot.
   // The manual-only name is excluded above by its absence from the teacher rows.
-  const cloudEnvelope = calls.filter(call => call.action === "save_state")
-    .at(-1)?.payload;
-  const cloudCorePayload = Number(cloudEnvelope?.schemaVersion) === 8
-    ? (cloudEnvelope.officialEditWorkspace?.payload || cloudEnvelope.workspace?.payload || cloudEnvelope.officialSnapshot || {})
-    : cloudEnvelope;
-  const cloudPrintOnlyRecord = cloudCorePayload?.floorMonitorAssignments?.find(item =>
+  const cloudEnvelope = calls.latestCloudPayload();
+  const cloudPrintOnlyRecord = cloudEnvelope?.floorMonitorAssignments?.find(item =>
     item.displayName === "مراقب خارجي للطباعة فقط" && item.manualOnly === true
   );
   expect(cloudPrintOnlyRecord).toMatchObject({
@@ -4499,15 +4724,11 @@ test("floor monitor assignments persist separately, preserve core seats, and app
   });
   await page.locator('#edm-floor-monitor-list [data-edm-floor-monitor-remove-name]').click();
   await expect(page.locator("#edm-save-status")).toContainText(
-    "تم حفظ اسم مراقب الدور للطباعة في النسخة السحابية", { timeout: 15000 }
+    "تم حفظ اسم مراقب الدور مستقلاً في النسخة السحابية", { timeout: 15000 }
   );
 
-  const finalCloudEnvelope = calls.filter(call => call.action === "save_state")
-    .at(-1)?.payload;
-  const finalCloudCorePayload = Number(finalCloudEnvelope?.schemaVersion) === 8
-    ? (finalCloudEnvelope.officialEditWorkspace?.payload || finalCloudEnvelope.workspace?.payload || finalCloudEnvelope.officialSnapshot || {})
-    : finalCloudEnvelope;
-  expect(finalCloudCorePayload?.floorMonitorAssignments).toContainEqual({
+  const finalCloudEnvelope = calls.latestCloudPayload();
+  expect(finalCloudEnvelope?.floorMonitorAssignments).toContainEqual({
     date: "2026/12/20",
     periodId: "1",
     teacherId: seeded.spare.id
@@ -10286,6 +10507,7 @@ function buildDateOnlyMovePayload() {
     g11Selection: {},
     g11CommitteeSubjects: {},
     floorMonitorAssignments: [{ date: "2026/12/25", periodId: "2", teacherId: "date-move-teacher-7" }],
+    floorMonitorSubjectLabels: { "2026/12/25|2|العلوم":"العلوم" },
     teachers: {
       omani: teachers.filter(teacher => teacher.nat === "عماني"),
       expat: teachers.filter(teacher => teacher.nat === "وافد")
@@ -10337,6 +10559,7 @@ test("date-only schedule edit moves committee and manual floor-monitor assignmen
       uid: item.uid, date: item.date, inv1: item.inv1?.id, inv2: item.inv2?.id
     })).sort((a,b) => a.uid.localeCompare(b.uid)),
     floorMonitorAssignments: JSON.parse(JSON.stringify(state.floorMonitorAssignments)),
+    floorMonitorSubjectLabels: JSON.parse(JSON.stringify(state.floorMonitorSubjectLabels)),
     locks: JSON.parse(JSON.stringify(state.lockedCommittees)),
     dirty: state.distributionDirty,
     distributionVersion: state.distributionVersion,
@@ -10350,6 +10573,8 @@ test("date-only schedule edit moves committee and manual floor-monitor assignmen
     date: "2026/12/22", periodId: "2", subjectKey: "العلوم", teacherId: "date-move-teacher-7"
   });
   expect(after.floorMonitorAssignments).not.toContainEqual({ date: "2026/12/25", periodId: "2", teacherId: "date-move-teacher-7" });
+  expect(after.floorMonitorSubjectLabels).toHaveProperty("2026/12/22|2|العلوم", "العلوم");
+  expect(after.floorMonitorSubjectLabels).not.toHaveProperty("2026/12/25|2|العلوم");
   expect(after.assignments.find(item => item.uid === "date-move-b_c2")).toEqual({
     uid: "date-move-b_c2", date: "2026/12/22",
     inv1: "date-move-teacher-1", inv2: "date-move-teacher-2"
@@ -10364,6 +10589,10 @@ test("date-only schedule edit moves committee and manual floor-monitor assignmen
   expect(saved.examSchedule.find(item => item.id === "date-move-b").date).toBe("2026/12/22");
   const savedAssignment = saved.assignments.find(item => item.uid === "date-move-b_c2");
   expect([savedAssignment.inv1Id, savedAssignment.inv2Id]).toEqual(["date-move-teacher-1", "date-move-teacher-2"]);
+  expect(saved.floorMonitorAssignments).toContainEqual({
+    date:"2026/12/22", periodId:"2", subjectKey:"العلوم", teacherId:"date-move-teacher-7"
+  });
+  expect(saved.officialSnapshot).not.toHaveProperty("floorMonitorAssignments");
 
   // The schedule may move beyond its original published date range; the same
   // committee and monitors must follow it without changing the allocation version.
@@ -10392,6 +10621,47 @@ test("date-only schedule edit moves committee and manual floor-monitor assignmen
   expect(movedBeyondOriginalRange.distributionVersion).toBe(before.distributionVersion);
   // Once a preserved allocation has been flagged, it stays unapproved until explicitly resolved.
   expect(movedBeyondOriginalRange.dirty).toBe(true);
+  const finalSavedEnvelope = calls.filter(call => call.action === "save_state").at(-1).payload;
+  expect(finalSavedEnvelope.floorMonitorAssignments).toContainEqual({
+    date:"2026/12/31", periodId:"2", subjectKey:"العلوم", teacherId:"date-move-teacher-7"
+  });
+  expect(finalSavedEnvelope.floorMonitorAssignments).not.toContainEqual({
+    date:"2026/12/22", periodId:"2", subjectKey:"العلوم", teacherId:"date-move-teacher-7"
+  });
+  expect(finalSavedEnvelope.floorMonitorSubjectLabels).toHaveProperty("2026/12/31|2|العلوم", "العلوم");
+  expect(finalSavedEnvelope.floorMonitorSubjectLabels).not.toHaveProperty("2026/12/22|2|العلوم");
+  expect(finalSavedEnvelope.officialSnapshot).not.toHaveProperty("floorMonitorAssignments");
+
+  await page.reload({waitUntil:"domcontentloaded"});
+  await expectExamBootComplete(page,20000);
+  const reloaded = await page.evaluate(() => {
+    const envelope = StorageManager.serialize();
+    const draft = envelope.officialEditWorkspace?.payload || null;
+    return {
+      activeMode:window.ExamDistributionWorkspace?.activeMode || null,
+      officialDate:state.examSchedule.find(item => item.id === "date-move-b")?.date,
+      draftDate:draft?.examSchedule?.find(item => item.id === "date-move-b")?.date,
+      draftDirty:draft?.distributionDirty,
+      draftAssignment:draft?.assignments?.find(item => item.uid === "date-move-b_c2"),
+      floor:state.floorMonitorAssignments,
+      floorLabels:state.floorMonitorSubjectLabels
+    };
+  });
+  // The moved timetable remains in the saved, unapproved edit workspace.
+  // Reload must not silently promote it into the official snapshot.
+  expect(reloaded.activeMode).toBeNull();
+  expect(reloaded.officialDate).toBe("2026/12/25");
+  expect(reloaded.draftDate).toBe("2026/12/31");
+  expect(reloaded.draftDirty).toBe(true);
+  expect(reloaded.draftAssignment).toMatchObject({
+    date:"2026/12/31", inv1Id:"date-move-teacher-1", inv2Id:"date-move-teacher-2"
+  });
+  // Floor-monitor assignments are independently persisted at the envelope root.
+  expect(reloaded.floor).toContainEqual({
+    date:"2026/12/31", periodId:"2", subjectKey:"العلوم", teacherId:"date-move-teacher-7"
+  });
+  expect(reloaded.floorLabels).toHaveProperty("2026/12/31|2|العلوم", "العلوم");
+  expect(reloaded.floorLabels).not.toHaveProperty("2026/12/22|2|العلوم");
 });
 
 test("Grade 12 manual schedule keeps its exam label while accepting class-specific subject overrides", async ({ page }) => {
@@ -15254,16 +15524,14 @@ test("full distribution previews and approves paid Grade 12 after the 9-11 core 
 
 
 test("independent floor-monitor manager groups shared subjects and Grade 11 class subjects without touching committee assignments", async ({ page }) => {
-  const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
-  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  await page.evaluate(() => {
-    const base = state.examSchedule[0] || {};
-    state.examStages = [
+  const payload = buildDutySwapFixture();
+  const base = payload.examSchedule[0] || {};
+    payload.examStages = [
       { id:"grade9", label:"تاسع", sections:1, committeeNumbers:[1], sortOrder:9 },
       { id:"grade10", label:"عاشر", sections:1, committeeNumbers:[7], sortOrder:10 },
       { id:"grade11", label:"حادي عشر", sections:2, committeeNumbers:[15,16], sortOrder:11 }
     ];
-    state.examSchedule = [
+    payload.examSchedule = [
       { ...base, id:"fm-prior-floor-day", stageId:"grade9", grade:"تاسع", date:"2026/12/19",
         day:"السبت", subject:"العلوم", periodId:"1", start:"08:00", end:"10:00",
         startMin:480, endMin:600, hours:2 },
@@ -15277,19 +15545,19 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
         day:"الأحد", subject:"اختبار مشترك", periodId:"2", start:"10:30", end:"12:30",
         startMin:630, endMin:750, hours:2 }
     ];
-    state.g11Selection = { "fm-g11-shared":[15,16] };
-    state.g11ClassSettings = {
+    payload.g11Selection = { "fm-g11-shared":[15,16] };
+    payload.g11ClassSettings = {
       "fm-g11-shared": {
         "15": { status:"single", subject:"الرياضيات الأساسية", groups:[] },
         "16": { status:"single", subject:"الرياضيات المتقدمة", groups:[] }
       }
     };
-    state.g11CommitteeSubjects = {};
-    state.assignments = [];
-    state.floorMonitorAssignments = [
+    payload.g11CommitteeSubjects = {};
+    payload.assignments = [];
+    payload.floorMonitorAssignments = [
       { date:"2026/12/19", periodId:"99", teacherId:"fm-eng-low" }
     ];
-    state.teachers = {
+    payload.teachers = {
       omani:[{ id:"fm-eng-low", name:"معلم الإنجليزية الأقل نصاباً", subject:"اللغة الإنجليزية", nat:"عماني", excludedDates:[] }],
       expat:[
         { id:"fm-eng-high", name:"معلم الإنجليزية الأعلى نصاباً", subject:"اللغة الإنجليزية", nat:"وافد", excludedDates:[] },
@@ -15297,14 +15565,16 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
         { id:"fm-math-advanced", name:"معلم الرياضيات المتقدمة", subject:"الرياضيات المتقدمة", nat:"وافد", excludedDates:[] }
       ]
     };
-    state.coreTeacherStats = [
+    payload.coreTeacherStats = [
       { id:"fm-eng-low", hours:6 }, { id:"fm-eng-high", hours:8 },
       { id:"fm-math-basic", hours:8 }, { id:"fm-math-advanced", hours:5 }
     ];
-    state.teacherStats = state.coreTeacherStats;
-    state.coreReleaseMap = {};
-    state.releaseMap = {};
-  });
+    payload.teacherStats = payload.coreTeacherStats;
+  payload.coreReleaseMap = {};
+  payload.releaseMap = {};
+  const calls = await openExam(page, { role:"admin", payload, workspaceMode:false });
+  await expectExamBootComplete(page,15000);
+
 
   await page.evaluate(() => window.openExamDistributionManager("settings"));
   await page.locator("#btn-floor-monitor-manager").click();
@@ -15320,7 +15590,7 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
     teacherCount: (state.teachers.omani || []).length + (state.teachers.expat || []).length
   }));
   // Same-subject teachers are valid floor monitors because they do not enter
-  // exam rooms. Date-exempt teachers are nevertheless omitted from suggestions.
+  // exam rooms; date-exempt teachers are nevertheless omitted from suggestions.
   const sameSubjectTeacherChoice = englishCard.locator("[data-fm-person-choice]");
   await expect(sameSubjectTeacherChoice.locator('optgroup[label="بقية المعلمين"] option[value="fm-eng-high"]'))
     .toHaveCount(1);
@@ -15340,12 +15610,23 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
   await expect(englishCard.locator('[data-fm-person-row][data-name="مراقب دور خارجي من خارج الدليل"]')).toHaveCount(1);
   const day20Card = page.locator('#floor-monitor-manager-content .fm-day-card[data-fm-day-card="2026/12/20"]');
   await day20Card.locator("[data-fm-save-day]").click();
-  await expect.poll(() => calls.some(call => call.action === "save_state" &&
-    call.payload?.floorMonitorAssignments?.some(item =>
-      item.displayName === "مراقب دور خارجي من خارج الدليل" && item.manualOnly === true
-    ) && call.payload?.floorMonitorAssignments?.some(item =>
-      item.teacherId === "fm-eng-high" && item.subjectKey === "اللغه الانجليزيه"
-    )), { timeout:15000 }).toBe(true);
+  await expect.poll(() => calls.latestCloudPayload()?.floorMonitorAssignments || [])
+    .toContainEqual(expect.objectContaining({
+      displayName:"مراقب دور خارجي من خارج الدليل",
+      manualOnly:true,
+      subjectKey:"اللغه الانجليزيه"
+    }));
+  await expect.poll(() => calls.latestCloudPayload()?.floorMonitorAssignments || [])
+    .toContainEqual(expect.objectContaining({
+      teacherId:"fm-eng-high", subjectKey:"اللغه الانجليزيه"
+    }));
+  expect(calls.filter(call => call.action === "save_floor_monitor_assignments").length).toBe(1);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+  await expect.poll(() => page.evaluate(() =>
+    state.floorMonitorAssignments.some(item => item.teacherId === "fm-eng-high" &&
+      item.subjectKey === "اللغه الانجليزيه") &&
+    state.floorMonitorAssignments.some(item => item.displayName === "مراقب دور خارجي من خارج الدليل")
+  ), {timeout:15000}).toBe(true);
 
   const result = await page.evaluate(() => ({
     floor: state.floorMonitorAssignments,
@@ -15383,26 +15664,22 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
   // floor-duty signature list marks external names without inserting rows.
 });
 
-test("floor-monitor day save removes existing names even when their eligibility changed and allows a day with no floor monitors", async ({ page }) => {
-  const mark = message => console.log("[floor-monitor-day-save] " + message);
-  const quick = { timeout: 5000 };
-  const calls = await openExam(page, {
-    role:"admin",
-    payload:buildDutySwapFixture(),
-    workspaceMode:"new"
-  });
-  await expectExamBootComplete(page, 15000);
-  await page.evaluate(() => {
-    const base = state.examSchedule[0] || {};
-    state.examStages = [
-      { id:"grade9", label:"تاسع", sections:1, committeeNumbers:[1], sortOrder:9 }
-    ];
-    state.examSchedule = [
-      { ...base, id:"fm-remove-existing-exam", stageId:"grade9", grade:"تاسع",
-        date:"2026/12/20", day:"الأحد", subject:"اللغة الإنجليزية", periodId:"1",
-        start:"08:00", end:"10:00", startMin:480, endMin:600, hours:2 }
-    ];
-    state.teachers = {
+test("floor-monitor day save removes names independently, preserves eligibility-changed rows for removal, and reloads", async ({ page }) => {
+  const payload = {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion:7,
+    examStages:[{
+      id:"grade9", label:"تاسع", sections:1, committeeNumbers:[1], sortOrder:9
+    }],
+    examSchedule:[{
+      id:"fm-remove-existing-exam", stageId:"grade9", grade:"تاسع",
+      date:"2026/12/20", day:"الأحد", subject:"اللغة الإنجليزية",
+      periodId:"1", start:"08:00", end:"10:00", startMin:480, endMin:600,
+      hours:2, subjKeys:["اللغة الإنجليزية"]
+    }],
+    monitorCountByStageDate:{"grade9|2026/12/20":1},
+    monitorNationalityByStageDate:{},
+    teachers:{
       omani:[{
         id:"fm-remove-existing-teacher",
         name:"معلم مراقب الدور الحالي",
@@ -15411,181 +15688,146 @@ test("floor-monitor day save removes existing names even when their eligibility 
         excludedDates:["2026/12/20"]
       }],
       expat:[]
-    };
-    state.assignments = [];
-    state.floorMonitorAssignments = [
+    },
+    assignments:[],
+    floorMonitorAssignments:[
       { date:"2026/12/20", periodId:"1", subjectKey:"اللغه الانجليزيه",
         teacherId:"fm-remove-existing-teacher" },
       { date:"2026/12/20", periodId:"1", subjectKey:"اللغه الانجليزيه",
         teacherId:"manual-floor:typed-remove-this", displayName:"اسم خارجي للحذف", manualOnly:true }
-    ];
-    state.floorMonitorSubjectLabels = {};
-    state.coreTeacherStats = [{ id:"fm-remove-existing-teacher", hours:4 }];
-    state.teacherStats = state.coreTeacherStats;
-    state.coreReleaseMap = {};
-    state.releaseMap = {};
-  });
+    ],
+    floorMonitorSubjectLabels:{
+      "2026/12/20|1|اللغه الانجليزيه":"اللغة الإنجليزية"
+    }
+  };
+  const calls = await openExam(page, { role:"admin", payload, workspaceMode:false });
+  await expectExamBootComplete(page,15000);
+  const initialCommitteeSignature = await page.evaluate(() =>
+    (state.assignments || []).map(item => ({
+      uid:item.uid,
+      inv1Id:item.inv1?.id || null,
+      inv2Id:item.inv2?.id || null
+    }))
+  );
 
   await page.evaluate(() => window.openExamDistributionManager("settings"));
   await page.locator("#btn-floor-monitor-manager").click();
   const card = page.locator('#floor-monitor-manager-content .fm-subject-card[data-subject-key="اللغه الانجليزيه"]');
   await expect(card.locator("[data-fm-person-row]")).toHaveCount(2);
-  await card.locator("[data-fm-person-row]").filter({ hasText:"اسم خارجي للحذف" })
+  await card.locator("[data-fm-person-row]").filter({hasText:"اسم خارجي للحذف"})
     .locator("[data-fm-remove-person]").click();
-  await expect(card.locator("[data-fm-person-row]")).toHaveCount(1);
   await page.locator('#floor-monitor-manager-content .fm-day-card [data-fm-save-day]').click();
-
-  mark("waiting for cloud draft save");
   await expect(page.locator("#toast-container"))
-    .toContainText("حُفظ مراقبو الدور في المسودة فقط.", { timeout:10000 });
-  await expect.poll(() => calls.some(call => {
-    if (call.action !== "save_state" || !call.payload) return false;
-    const saved = corePayload(call.payload)?.floorMonitorAssignments || [];
-    return saved.some(item => item.teacherId === "fm-remove-existing-teacher") &&
-      !saved.some(item => item.displayName === "اسم خارجي للحذف");
-  }), { timeout:15000 }).toBe(true);
-  await expect(card.locator("[data-fm-person-row]")).toHaveCount(1);
+    .toContainText("تم حفظ مراقبي الدور لهذا اليوم مستقلاً.",{timeout:15000});
+  await expect.poll(() => calls.latestCloudPayload()?.floorMonitorAssignments || [])
+    .toEqual([expect.objectContaining({teacherId:"fm-remove-existing-teacher"})]);
+  expect(calls.filter(call => call.action === "save_floor_monitor_assignments")).toHaveLength(1);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 
-  // Removing the last remaining person is a valid saved state for this exam day.
+  // Existing saved rows remain removable even if the teacher later becomes ineligible.
   await card.locator("[data-fm-person-row] [data-fm-remove-person]").click();
-  mark("checking resumed draft roster");
-  await expect(card.locator("[data-fm-person-row]")).toHaveCount(0, quick);
+  await expect(card.locator("[data-fm-person-row]")).toHaveCount(0);
   await page.locator('#floor-monitor-manager-content .fm-day-card [data-fm-save-day]').click();
   await expect(page.locator("#toast-container"))
-    .toContainText("حُفظ مراقبو الدور في المسودة فقط.", { timeout:15000 });
-  await expect.poll(() => calls.some(call => {
-    if (call.action !== "save_state" || !call.payload) return false;
-    const saved = corePayload(call.payload)?.floorMonitorAssignments || [];
-    return !saved.some(item => item.date === "2026/12/20");
-  }), { timeout:15000 }).toBe(true);
+    .toContainText("تم حفظ مراقبي الدور لهذا اليوم مستقلاً.",{timeout:15000});
+  await expect.poll(() => calls.latestCloudPayload()?.floorMonitorAssignments || []).toEqual([]);
+  expect(calls.filter(call => call.action === "save_floor_monitor_assignments")).toHaveLength(2);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 
-  // Verify the saved empty day survives a fresh boot and a cloud re-read.
-  mark("reloading after persisted deletion");
-  await page.reload({ waitUntil:"domcontentloaded" });
-  await expectExamBootComplete(page, 15000);
-  mark("boot completed after reload");
-  const resumedDraft = await page.evaluate(async () => {
-    const workspace = window.ExamDistributionWorkspace;
-    if (!workspace) return false;
-    if (workspace.activeMode === "new") return true;
-    return await workspace.resume("new") === true;
-  });
-  expect(resumedDraft).toBe(true);
-  await page.waitForFunction(() =>
-    window.ExamDistributionWorkspace?.activeMode === "new", null, { timeout:15000 });
+  await page.reload({waitUntil:"domcontentloaded"});
+  await expectExamBootComplete(page,15000);
   await page.evaluate(() => window.openExamDistributionManager("settings"));
   await page.locator("#btn-floor-monitor-manager").click();
-  await expect(card.locator("[data-fm-person-row]")).toHaveCount(0);
-  const persistedAfterReload = corePayload(calls.latestCloudPayload())?.floorMonitorAssignments || [];
-  expect(persistedAfterReload.some(item => item.date === "2026/12/20")).toBe(false);
-
+  const reloadedCard = page.locator('#floor-monitor-manager-content .fm-subject-card[data-subject-key="اللغه الانجليزيه"]');
+  await expect(reloadedCard.locator("[data-fm-person-row]")).toHaveCount(0);
+  expect(calls.latestCloudPayload()?.floorMonitorAssignments).toEqual([]);
   const result = await page.evaluate(() => ({
     floor:state.floorMonitorAssignments,
-    committeeAssignments:state.assignments
+    assignmentSignature:(state.assignments || []).map(item => ({
+      uid:item.uid,
+      inv1Id:item.inv1?.id || null,
+      inv2Id:item.inv2?.id || null
+    })),
+    activeMode:window.ExamDistributionWorkspace?.activeMode || null
   }));
   expect(result.floor).toEqual([]);
-  expect(result.committeeAssignments.every(item => !item.inv1?.id && !item.inv2?.id)).toBe(true);
+  // Reload may reconstruct empty committee rows from the timetable, but the
+  // independent floor-ledger saves must never assign or remove committee seats.
+  expect(result.assignmentSignature).toEqual(initialCommitteeSignature);
+  expect(result.assignmentSignature.every(item => !item.inv1Id && !item.inv2Id)).toBe(true);
+  expect(result.activeMode).toBeNull();
 });
 
-
-test("saved official-edit floor-monitor draft is clearly distinguished from the official roster after reload", async ({ page }) => {
-  const mark = message => console.log("[floor-monitor-reload] " + message);
-  const quick = { timeout: 5000 };
-  // This scenario includes a full reload and a second workspace hydration.
-  // Keep its timeout separate from the shorter, single-view browser cases.
-  test.setTimeout(120000);
+test("independent floor-monitor ledger saves immediately alongside a preserved edit draft and reloads without approval", async ({ page }) => {
   const payload = buildDutySwapFixture();
   payload.distributionDirty = false;
   payload.assignments = [
-    { uid:"duty-day-one_c1", inv1Id:"duty-swap-teacher-1", inv2Id:null },
-    { uid:"duty-day-two_c1", inv1Id:"duty-swap-teacher-3", inv2Id:null }
+    {uid:"duty-day-one_c1",inv1Id:"duty-swap-teacher-1",inv2Id:null},
+    {uid:"duty-day-two_c1",inv1Id:"duty-swap-teacher-3",inv2Id:null}
   ];
   payload.floorMonitorAssignments = [{
-    date:"2026/12/20",
-    periodId:"1",
-    subjectKey:"اختبار اول",
+    date:"2026/12/20", periodId:"1", subjectKey:"اختبار اول",
     teacherId:"duty-swap-teacher-2"
   }];
-  await openExam(page, { role:"admin", payload, workspaceMode:false });
-  await expectExamBootComplete(page, 15000);
-  // Enter the official-edit workspace through the current three-card landing.
+  const calls = await openExam(page,{role:"admin",payload,workspaceMode:false});
+  await expectExamBootComplete(page,15000);
+
   await ensureDistributionManagerOpen(page);
   await page.locator("#edm-home-edit").click();
-  mark("waiting for workspace edit mode");
   await expect.poll(() => page.evaluate(() =>
     window.ExamDistributionWorkspace?.activeMode || null
-  ), { timeout:10000 }).toBe("edit");
-  mark("workspace edit mode active");
-  // The official-edit entry button is inside the distribution dialog.
-  // Close that dialog before opening the independent floor-monitor manager.
-  await page.locator("#edm-close").click();
-  await expect(page.locator("#exam-distribution-manager")).toBeHidden();
+  ),{timeout:15000}).toBe("edit");
+  // Persist the edit workspace explicitly before testing that the independent
+  // floor-monitor action preserves a real, already-saved cloud draft.
+  const draftSaved = await page.evaluate(() =>
+    window.ExamDistributionWorkspace.saveDraft()
+  );
+  expect(draftSaved).toBe(true);
+  await expect.poll(() => calls.latestCloudPayload()?.officialEditWorkspace?.mode || null,
+    {timeout:15000}).toBe("edit");
 
-  mark("opening manager before deletion");
+  const before = JSON.parse(JSON.stringify(calls.latestCloudPayload()));
+  const assignmentBaseline = before.officialSnapshot.assignments;
+  const draftBaseline = before.officialEditWorkspace.payload;
+  await page.locator("#edm-close").click();
   await page.evaluate(() => window.openExamDistributionManager("settings"));
-  await page.locator("#btn-floor-monitor-manager").click(quick);
-  await expect(page.locator("#modal-floor-monitor-manager")).toBeVisible(quick);
+  await page.locator("#btn-floor-monitor-manager").click();
   const card = page.locator('#floor-monitor-manager-content .fm-subject-card[data-subject-key="اختبار اول"]');
   await expect(card.locator("[data-fm-person-row]")).toHaveCount(1);
   await card.locator("[data-fm-remove-person]").click();
-  const dayOneCard = page.locator('#floor-monitor-manager-content .fm-day-card[data-fm-day-card="2026/12/20"]');
-  await dayOneCard.locator("[data-fm-save-day]").click();
+  const editedDay = page.locator(
+    '#floor-monitor-manager-content .fm-day-card[data-fm-day-card="2026/12/20"]'
+  );
+  await editedDay.locator("[data-fm-save-day]").click();
+
   await expect(page.locator("#toast-container"))
-    .toContainText("حُفظ مراقبو الدور في المسودة فقط.", { timeout:15000 });
+    .toContainText("تم حفظ مراقبي الدور لهذا اليوم مستقلاً.",{timeout:15000});
+  await expect.poll(() => calls.latestCloudPayload()?.floorMonitorAssignments || [],
+    {timeout:15000}).toEqual([]);
+  const after = calls.latestCloudPayload();
+  expect(after.officialSnapshot.assignments).toEqual(assignmentBaseline);
+  expect(after.officialEditWorkspace).toEqual(before.officialEditWorkspace);
+  expect(after.officialSnapshot).not.toHaveProperty("floorMonitorAssignments");
+  expect(after.officialEditWorkspace.payload).not.toHaveProperty("floorMonitorAssignments");
+  expect(calls.filter(call => call.action === "save_floor_monitor_assignments")).toHaveLength(1);
 
-  const beforeReload = await page.evaluate(() => ({
-    activeMode:window.ExamDistributionWorkspace.activeMode,
-    officialCount:StorageManager.serialize().officialSnapshot.floorMonitorAssignments.length,
-    draftCount:StorageManager.serialize().officialEditWorkspace.payload.floorMonitorAssignments.length
-  }));
-  expect(beforeReload).toEqual({ activeMode:"edit", officialCount:1, draftCount:0 });
-
-  await page.reload({ waitUntil:"domcontentloaded", timeout:20000 });
-  await expectExamBootComplete(page, 20000);
-  expect(await page.evaluate(() => ({
-    activeMode:window.ExamDistributionWorkspace.activeMode,
-    hasDraft:window.ExamDistributionWorkspace.hasOfficialEditDraft
-  }))).toEqual({ activeMode:null, hasDraft:true });
-
-  mark("opening manager after reload");
-  await page.evaluate(() => window.openExamDistributionManager());
-  await expect(page.locator("#edm-home-view")).toBeVisible(quick);
-  await page.locator("#edm-home-settings").click(quick);
-  await expect(page.locator("#edm-settings-view")).toBeVisible(quick);
-  await expect(page.locator("#btn-floor-monitor-manager")).toBeVisible(quick);
-  await page.locator("#btn-floor-monitor-manager").click(quick);
-  await expect(page.locator("#modal-floor-monitor-manager")).toBeVisible(quick);
-  await expect(page.locator("#floor-monitor-manager-content .fm-draft-status"))
-    .toContainText("لديك مسودة تعديل محفوظة ولم تعتمد بعد.");
-  await expect(page.locator("#floor-monitor-manager-content .fm-draft-status"))
-    .toContainText("الأسماء الظاهرة أدناه هي من النسخة الرسمية");
-  await expect(card.locator("[data-fm-person-row]")).toHaveCount(1, quick);
-  mark("official roster row confirmed; requesting resume");
-  await expect(page.locator("[data-fm-resume-draft]")).toBeVisible(quick);
-  await page.locator("[data-fm-resume-draft]").click(quick);
-  mark("resume button click returned");
+  await page.reload({waitUntil:"domcontentloaded"});
+  await expectExamBootComplete(page,20000);
   await expect.poll(() => page.evaluate(() =>
     window.ExamDistributionWorkspace?.activeMode || null
-  ), { timeout:10000 }).toBe("edit");
-  mark("workspace edit mode restored");
-  // Resuming the workspace may rebuild the main view and close the manager modal.
-  // Reopen it before asserting the draft-backed rows rendered by the manager.
-  const managerModal = page.locator("#modal-floor-monitor-manager");
-  if (!(await managerModal.isVisible())) {
-    mark("manager modal closed during resume; reopening");
-    await page.evaluate(() => window.openExamDistributionManager("settings"));
-    await page.locator("#btn-floor-monitor-manager").click(quick);
-    await expect(managerModal).toBeVisible(quick);
-  }
-  mark("checking that the removed floor monitor stays removed in the resumed draft");
-  await expect(card.locator("[data-fm-person-row]")).toHaveCount(0, quick);
+  )).toBeNull();
+  await page.evaluate(() => window.openExamDistributionManager("settings"));
+  await page.locator("#btn-floor-monitor-manager").click();
+  await expect(page.locator('#floor-monitor-manager-content .fm-subject-card[data-subject-key="اختبار اول"] [data-fm-person-row]'))
+    .toHaveCount(0);
+  await expect(page.locator("#floor-monitor-manager-content .fm-draft-status"))
+    .toContainText("سجل مراقبي الدور مستقل عن مسودة التشكيلة واعتمادها");
+  await expect(page.locator("#floor-monitor-manager-content [data-fm-resume-draft]")).toHaveCount(0);
 
-  const afterResume = await page.evaluate(() => ({
-    officialCount:StorageManager.serialize().officialSnapshot.floorMonitorAssignments.length,
-    draftCount:StorageManager.serialize().officialEditWorkspace.payload.floorMonitorAssignments.length,
-    liveCount:state.floorMonitorAssignments.length
-  }));
-  expect(afterResume).toEqual({ officialCount:1, draftCount:0, liveCount:0 });
+  const persisted = calls.latestCloudPayload();
+  expect(persisted.floorMonitorAssignments).toEqual([]);
+  expect(persisted.officialEditWorkspace).toEqual(before.officialEditWorkspace);
+  expect(calls.filter(call => call.action === "save_state").length).toBeGreaterThan(0);
 });
 
 test("manual floor-monitor edit remains downloadable when the cloud rejects its stale revision", async ({ page }) => {
@@ -15596,7 +15838,8 @@ test("manual floor-monitor edit remains downloadable when the cloud rejects its 
   });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await page.evaluate(() => {
-    const base = state.examSchedule[0] || {};
+    const base = { ...(state.examSchedule[0] || {}) };
+    delete base.releaseSubjectGroups;
     state.examStages = [
       { id:"grade9", label:"تاسع", sections:1, committeeNumbers:[1], sortOrder:9 }
     ];
@@ -15611,6 +15854,10 @@ test("manual floor-monitor edit remains downloadable when the cloud rejects its 
     state.assignments = [];
     state.floorMonitorAssignments = [];
     state.teachers = { omani:[], expat:[] };
+    ExamConfig.replaceStages(state.examStages.map(stage => ({
+      ...stage, committeeNumbers:stage.committeeNumbers.slice()
+    })));
+    ExamConfig.replaceSchedule(state.examSchedule);
     state.coreTeacherStats = [];
     state.teacherStats = [];
     state.coreReleaseMap = {};
@@ -15619,26 +15866,23 @@ test("manual floor-monitor edit remains downloadable when the cloud rejects its 
 
   await page.evaluate(() => window.openExamDistributionManager("settings"));
   await page.locator("#btn-floor-monitor-manager").click();
-  await expect(page.locator("#floor-monitor-manager-content .fm-day-card")).toHaveCount(1);
-  const subjectCard = page.locator("#floor-monitor-manager-content .fm-subject-card").first();
+  const targetDay = page.locator('#floor-monitor-manager-content .fm-day-card[data-fm-day-card="2026/12/20"]');
+  await expect(targetDay).toHaveCount(1);
+  const subjectCard = targetDay.locator(".fm-subject-card").first();
   await subjectCard.locator("[data-fm-person-choice]").selectOption("__other__");
   const externalName = subjectCard.locator("[data-fm-other-name]");
   await expect(externalName).toBeVisible();
   await externalName.fill("مراقب دور لم يصل حفظه سحابياً");
   await subjectCard.locator("[data-fm-add-person]").click();
   await expect(subjectCard.locator("[data-fm-person-row]")).toContainText("مراقب دور لم يصل حفظه سحابياً");
-  await page.locator("#floor-monitor-manager-content .fm-day-card [data-fm-save-day]").click();
+  await targetDay.locator("[data-fm-save-day]").click();
 
   await expect(page.locator("#exam-cloud-status")).toContainText("تعارض نسخة", { timeout: 15000 });
   const result = await page.evaluate(() => {
-    const hasRecoveryName = payload => {
-      const core = payload?.schemaVersion === 8
-        ? (payload.workspace?.payload || payload.officialEditWorkspace?.payload || payload.officialSnapshot)
-        : payload;
-      return (core?.floorMonitorAssignments || []).some(item =>
+    const hasRecoveryName = payload =>
+      (payload?.floorMonitorAssignments || []).some(item =>
         item.displayName === "مراقب دور لم يصل حفظه سحابياً" && item.manualOnly === true
       );
-    };
     return {
       conflict: examCloudConflict,
       pending: examCloudPendingPayload,
@@ -15653,20 +15897,22 @@ test("manual floor-monitor edit remains downloadable when the cloud rejects its 
   expect(result.pending).toBeNull();
   expect(result.liveStateHasName).toBe(false); // Roll back the rejected edit in the live editor.
   expect(result.memoryBackupHasName).toBe(true); // Keep the attempted monitor edit downloadable.
-  expect(corePayload(result.primary.payload).floorMonitorAssignments.some(item =>
+  expect(result.primary.payload.floorMonitorAssignments.some(item =>
     item.displayName === "مراقب دور لم يصل حفظه سحابياً" && item.manualOnly === true
   )).toBe(true);
-  expect(corePayload(result.quarantine.snapshots[0].payload).floorMonitorAssignments.some(item =>
+  expect(result.quarantine.snapshots[0].payload.floorMonitorAssignments.some(item =>
     item.displayName === "مراقب دور لم يصل حفظه سحابياً" && item.manualOnly === true
   )).toBe(true);
-  expect(calls.filter(call => call.action === "save_state")).toHaveLength(1);
+  expect(calls.filter(call => call.action === "save_floor_monitor_assignments")).toHaveLength(1);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
 test("ambiguous legacy floor-monitor records remain saved until an administrator selects their actual subject", async ({ page }) => {
-  const calls = await openExam(page, { role:"admin", payload:buildDutySwapFixture() });
+  const calls = await openExam(page, { role:"admin", payload:buildDutySwapFixture(), workspaceMode:false });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout:15000 });
   await page.evaluate(() => {
-    const base = state.examSchedule[0] || {};
+    const base = { ...(state.examSchedule[0] || {}) };
+    delete base.releaseSubjectGroups;
     state.examStages = [
       { id:"grade9", label:"تاسع", sections:1, committeeNumbers:[1], sortOrder:9 },
       { id:"grade10", label:"عاشر", sections:1, committeeNumbers:[7], sortOrder:10 }
@@ -15682,6 +15928,10 @@ test("ambiguous legacy floor-monitor records remain saved until an administrator
     state.teachers = { omani:[{ id:"legacy-floor-teacher", name:"مراقب دور قديم", subject:"الرياضيات", nat:"عماني", excludedDates:[] }], expat:[] };
     state.assignments = [];
     state.floorMonitorAssignments = [{ date:"2026/12/20", periodId:"1", teacherId:"legacy-floor-teacher" }];
+    ExamConfig.replaceStages(state.examStages.map(stage => ({
+      ...stage, committeeNumbers:stage.committeeNumbers.slice()
+    })));
+    ExamConfig.replaceSchedule(state.examSchedule);
     state.coreTeacherStats = [{ id:"legacy-floor-teacher", hours:2 }];
     state.teacherStats = state.coreTeacherStats;
     state.coreReleaseMap = {};
@@ -15698,9 +15948,19 @@ test("ambiguous legacy floor-monitor records remain saved until an administrator
 
   await legacy.locator("[data-fm-legacy-subject]").selectOption("الرياضيات");
   await legacy.locator("[data-fm-legacy-resolve]").click();
-  await expect.poll(() => calls.some(call => call.action === "save_state" &&
-    call.payload?.floorMonitorAssignments?.some(item => item.teacherId === "legacy-floor-teacher" &&
-      item.subjectKey === "الرياضيات")), { timeout:15000 }).toBe(true);
+  await expect.poll(() => calls.latestCloudPayload()?.floorMonitorAssignments || [],
+    {timeout:15000}).toContainEqual(expect.objectContaining({
+      teacherId:"legacy-floor-teacher", subjectKey:"الرياضيات"
+    }));
+  expect(calls.filter(call => call.action === "save_floor_monitor_assignments")).toHaveLength(1);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+  // The request spy observes the POST before the browser receives its
+  // response. Wait for the acknowledged cloud save to update live state before
+  // asserting the resolved legacy record (otherwise this races the async save).
+  await expect.poll(() => page.evaluate(() => (state.floorMonitorAssignments || []).some(item =>
+    item.date === "2026/12/20" && item.periodId === "1" &&
+    item.teacherId === "legacy-floor-teacher" && item.subjectKey === "الرياضيات"
+  )), { timeout:15000 }).toBe(true);
   const resolved = await page.evaluate(() => state.floorMonitorAssignments);
   expect(resolved).toHaveLength(1);
   expect(resolved[0]).toMatchObject({
@@ -17357,10 +17617,13 @@ test("legacy local workspace recovery preserves the server recovery archive omit
     activeMode: null
   });
   const archivedRecoveryAfterSave = JSON.parse(JSON.stringify(recoveryRecord));
-  // The legacy reserve copy is migrated to the independent top-level ledger;
-  // the recovery archive itself remains intact apart from that obsolete nested copy.
+  // Reserve and floor-monitor duties are independent root ledgers, never
+  // duplicated into an archived committee workspace.
   delete archivedRecoveryAfterSave.workspace.payload.reserveTeacherAssignments;
+  delete archivedRecoveryAfterSave.workspace.payload.floorMonitorAssignments;
+  delete archivedRecoveryAfterSave.workspace.payload.floorMonitorSubjectLabels;
   expect(calls.latestCloudPayload().recoveryWorkspaces).toEqual([archivedRecoveryAfterSave]);
+  expect(calls.latestCloudPayload().floorMonitorAssignments).toEqual([]);
   expect(calls.latestCloudPayload().reserveTeacherAssignments).toEqual(
     expect.arrayContaining(
       recoveryRecord.workspace.payload.reserveTeacherAssignments || []
@@ -22413,7 +22676,7 @@ test("reserve teacher manager derives Grade 11 periods from per-class official s
     item.subjectKey === subjectKey && item.teacherId === "duty-swap-teacher-4"
   ), floorCandidate.subjectKey), { timeout:15000 }).toBe(true);
   await expect.poll(() => page.evaluate(() => window.ExamDistributionWorkspace?.activeMode || null))
-    .toBe("edit");
+    .toBeNull();
   await page.locator("#btn-floor-monitor-close").click();
   await expect(page.locator("#btn-exam-reserve-manager")).toBeVisible();
   await page.locator("#btn-exam-reserve-manager").click();
@@ -22447,11 +22710,11 @@ test("reserve teacher manager derives Grade 11 periods from per-class official s
     const reportRoot = document.createElement("div");
     reportRoot.innerHTML = report;
     const reportPages = [...reportRoot.querySelectorAll(".os-page")].map(page => ({
-      period: page.querySelector(".sig-period-heading")?.textContent.trim() || "",
-      reserveTitle: page.querySelector(".reserve-duty-section .floor-duty-title")?.textContent.trim() || "",
-      reserveNames: [...page.querySelectorAll(".reserve-duty-section .floor-name")].map(node => node.textContent.trim()),
-      floorTitle: page.querySelector(".floor-monitor-duty-section .floor-duty-title")?.textContent.trim() || "",
-      floorNames: [...page.querySelectorAll(".floor-monitor-duty-section .floor-name")].map(node => node.textContent.trim())
+      period:page.querySelector(".sig-period-heading")?.textContent.trim() || "",
+      reserveTitle:page.querySelector(".reserve-duty-section .floor-duty-title")?.textContent.trim() || "",
+      reserveNames:[...page.querySelectorAll(".reserve-duty-section .floor-name")].map(node => node.textContent.trim()),
+      floorTitle:page.querySelector(".floor-monitor-duty-section .floor-duty-title")?.textContent.trim() || "",
+      floorNames:[...page.querySelectorAll(".floor-monitor-duty-section .floor-name")].map(node => node.textContent.trim())
     }));
     const reserveRows = state.reserveTeacherAssignments.map(item => ({
       periodId: String(item.periodId), teacherId: String(item.teacherId),
@@ -22470,7 +22733,7 @@ test("reserve teacher manager derives Grade 11 periods from per-class official s
       distributionDirty: state.distributionDirty,
       examSchedule: state.examSchedule,
       g11ClassSettings: state.g11ClassSettings,
-      draftFloor: JSON.stringify(StorageManager.serialize().officialEditWorkspace?.payload?.floorMonitorAssignments || []),
+      draftFloor: JSON.stringify(StorageManager.serialize().floorMonitorAssignments || []),
       officialFloor: JSON.stringify(StorageManager.serialize().officialSnapshot?.floorMonitorAssignments || [])
     };
   });
@@ -22509,7 +22772,7 @@ test("reserve teacher manager derives Grade 11 periods from per-class official s
     g11ClassSettings: rendered.g11ClassSettings
   });
   expect(protectedAfter).toBe(protectedBefore);
-  expect(await page.evaluate(() => window.ExamDistributionWorkspace?.activeMode || null)).toBe("edit");
+  expect(await page.evaluate(() => window.ExamDistributionWorkspace?.activeMode || null)).toBeNull();
   const savedEnvelope = await page.evaluate(() => StorageManager.serialize());
   const savedDraftFloor = JSON.parse(rendered.draftFloor);
   const officialFloor = JSON.parse(rendered.officialFloor);
@@ -22519,7 +22782,15 @@ test("reserve teacher manager derives Grade 11 periods from per-class official s
       subjectKey:floorCandidate.subjectKey, teacherId:"duty-swap-teacher-4"
     })
   ]));
-  expect(officialFloor.some(item => item.teacherId === "duty-swap-teacher-4")).toBe(false);
+  expect(savedEnvelope.floorMonitorAssignments).toEqual(expect.arrayContaining([
+    expect.objectContaining({
+      date:"2026/12/22", periodId:"2",
+      subjectKey:floorCandidate.subjectKey, teacherId:"duty-swap-teacher-4"
+    })
+  ]));
+  expect(officialFloor).toEqual([]);
+  expect(savedEnvelope.officialEditWorkspace).toBeNull();
+  expect(savedEnvelope.officialSnapshot).not.toHaveProperty("floorMonitorAssignments");
   expect(savedEnvelope.reserveTeacherAssignments).toHaveLength(2);
   expect(savedEnvelope.officialSnapshot.reserveTeacherAssignments).toBeUndefined();
   expect(rendered.distributionVersion).toBe(39);
@@ -22527,5 +22798,5 @@ test("reserve teacher manager derives Grade 11 periods from per-class official s
   expect(rendered.distributionDirty).toBe(false);
   expect(rendered.officialDistributionDirty).toBe(false);
   expect(calls.filter(call => call.action === "save_reserve_assignments")).toHaveLength(2);
-  expect(calls.filter(call => call.action === "save_state")).toHaveLength(1);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });

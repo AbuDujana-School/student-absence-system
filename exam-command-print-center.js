@@ -1235,52 +1235,69 @@
     return Math.ceil(Math.max(10.2, lines * (fontSize * 0.35278 * 1.2) + 2.4) * 10) / 10;
   }
 
-  function signaturePartitionRows(items, finalCapacityMm, floorReserveMm) {
+  function signaturePartitionRows(items, finalCapacityMm) {
     var count = items.length;
     if (!count) return [];
-    var maxRowsPerPage = 11;
-    var totalHeight = items.reduce(function(total, item) { return total + item.height; }, 0);
-    var minimumPages = Math.ceil(count / maxRowsPerPage);
+
+    // Keep the existing measured A4 row budget and let measured row heights,
+    // rather than an arbitrary committee-count ceiling, decide page capacity.
+    var pageCapacityMm = 238;
     var prefixHeights = [0];
     items.forEach(function(item, index) {
       prefixHeights[index + 1] = prefixHeights[index] + item.height;
     });
-    for (var pageCount = minimumPages; pageCount <= count; pageCount++) {
-      var targetCount = count / pageCount;
-      var targetHeight = (totalHeight + floorReserveMm) / pageCount;
-      var states = Array.from({ length:pageCount + 1 }, function() { return new Array(count + 1).fill(null); });
-      states[0][0] = { cost:0, previous:0 };
-      for (var pageNumber = 1; pageNumber <= pageCount; pageNumber++) {
-        var pageCapacity = pageNumber === pageCount ? finalCapacityMm : 238;
-        for (var endIndex = 1; endIndex <= count; endIndex++) {
-          var best = null;
-          var maxCount = Math.min(maxRowsPerPage, endIndex);
-          for (var rowsOnPage = 1; rowsOnPage <= maxCount; rowsOnPage++) {
-            var startIndex = endIndex - rowsOnPage;
-            var rowsHeight = prefixHeights[endIndex] - prefixHeights[startIndex];
-            if (rowsHeight > pageCapacity + 0.01) break;
-            var previous = states[pageNumber - 1][startIndex];
-            if (!previous) continue;
-            var pageLoad = rowsHeight + (pageNumber === pageCount ? floorReserveMm : 0);
-            var countPenalty = Math.pow(rowsOnPage - targetCount, 2) * 250;
-            var heightPenalty = Math.pow(pageLoad - targetHeight, 2);
-            var cost = previous.cost + countPenalty + heightPenalty;
-            if (!best || cost < best.cost) best = { cost:cost, previous:startIndex };
+
+    // feasible[pagesRemaining][start] means that the remaining suffix can
+    // fit into exactly that many pages, with the duty lists reserved on the
+    // final page only.
+    var feasible = Array.from({ length:count + 1 }, function() {
+      return new Array(count + 1).fill(false);
+    });
+    feasible[0][count] = true;
+
+    for (var pagesRemaining = 1; pagesRemaining <= count; pagesRemaining++) {
+      var capacity = pagesRemaining === 1 ? finalCapacityMm : pageCapacityMm;
+      for (var startIndex = count - pagesRemaining; startIndex >= 0; startIndex--) {
+        var latestEnd = count - (pagesRemaining - 1);
+        for (var endIndex = startIndex + 1; endIndex <= latestEnd; endIndex++) {
+          var rowsHeight = prefixHeights[endIndex] - prefixHeights[startIndex];
+          if (rowsHeight > capacity + 0.01) break;
+          if (feasible[pagesRemaining - 1][endIndex]) {
+            feasible[pagesRemaining][startIndex] = true;
+            break;
           }
-          states[pageNumber][endIndex] = best;
         }
       }
-      if (!states[pageCount][count]) continue;
-      var pages = [], cursor = count;
-      for (var pageIndex = pageCount; pageIndex > 0; pageIndex--) {
-        var state = states[pageIndex][cursor];
-        if (!state) { pages = []; break; }
-        pages.unshift(items.slice(state.previous, cursor));
-        cursor = state.previous;
-      }
-      if (pages.length === pageCount && cursor === 0) return pages;
     }
-    return [];
+
+    // Use the fewest pages that can contain every committee without clipping.
+    var minimumPages = 0;
+    for (var candidate = 1; candidate <= count; candidate++) {
+      if (feasible[candidate][0]) {
+        minimumPages = candidate;
+        break;
+      }
+    }
+    if (!minimumPages) return [];
+
+    // Fill each earlier page as far as its measured height allows, while
+    // preserving a feasible remainder for the next pages. This avoids the
+    // previous equal-distribution behavior that left needless blank space.
+    var pages = [], cursor = 0;
+    for (var remainingPages = minimumPages; remainingPages > 0; remainingPages--) {
+      var pageCapacity = remainingPages === 1 ? finalCapacityMm : pageCapacityMm;
+      var latestEndIndex = count - (remainingPages - 1);
+      var selectedEnd = -1;
+      for (var end = cursor + 1; end <= latestEndIndex; end++) {
+        var pageHeight = prefixHeights[end] - prefixHeights[cursor];
+        if (pageHeight > pageCapacity + 0.01) break;
+        if (feasible[remainingPages - 1][end]) selectedEnd = end;
+      }
+      if (selectedEnd < 0) return [];
+      pages.push(items.slice(cursor, selectedEnd));
+      cursor = selectedEnd;
+    }
+    return cursor === count ? pages : [];
   }
 
   function signaturePages(date,scope,title,periodId,periodHeading,reserveGroupsOverride) {
@@ -1339,7 +1356,7 @@
     var committeeDutyReserveMm = dutiesOnCommitteePage ? dutyReserveMm : 0;
     var finalCapacityMm = pageBodyCapacityMm - committeeDutyReserveMm;
     var committeePages = rowItems.length
-      ? signaturePartitionRows(rowItems, finalCapacityMm, committeeDutyReserveMm) : [];
+      ? signaturePartitionRows(rowItems, finalCapacityMm) : [];
     if (rowItems.length && !committeePages.length) {
       // A large reserve/floor roster must not force a committee row out of its own page.
       dutiesOnCommitteePage = false;
