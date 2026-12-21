@@ -1228,9 +1228,11 @@
     return Math.ceil(height * 10) / 10;
   }
 
-  function signatureFloorRowMetrics(item) {
-    var lines = signatureTextLineCount(item && item.name || '—', 117, 11.5, 600);
-    return Math.ceil(Math.max(10.2, lines * (11.5 * 0.35278 * 1.2) + 2.4) * 10) / 10;
+  function signatureFloorRowMetrics(item, compactReserve) {
+    var fontSize = compactReserve ? 10 : 11.5;
+    var textWidth = compactReserve ? 82 : 117;
+    var lines = signatureTextLineCount(item && item.name || '—', textWidth, fontSize, 600);
+    return Math.ceil(Math.max(10.2, lines * (fontSize * 0.35278 * 1.2) + 2.4) * 10) / 10;
   }
 
   function signaturePartitionRows(items, finalCapacityMm, floorReserveMm) {
@@ -1306,7 +1308,7 @@
         name:val(item.name),serial:item.serial || index + 1,
         periodId:val(item.periodId || periodId),
         periodLabel:val(item.periodLabel || periodHeading),
-        minHeight:signatureFloorRowMetrics(item)
+        minHeight:signatureFloorRowMetrics(item,Array.isArray(reserveGroupsOverride) && reserveGroupsOverride.length > 1)
       };
     });
     var floorItems = model.floorMonitors.filter(function(item) {
@@ -2391,6 +2393,8 @@
       '#'+ROOT_ID+' .os-page .floor-duty-table thead{display:table-header-group!important;}',
       '#'+ROOT_ID+' .os-page .floor-duty-table tr{break-inside:avoid;page-break-inside:avoid;}',
       '#'+ROOT_ID+' .os-page .floor-duty-table th,#'+ROOT_ID+' .os-page .floor-duty-table td{padding:.8mm 1mm;height:8.5mm;}',
+      '#'+ROOT_ID+' .os-page .reserve-duty-table th,#'+ROOT_ID+' .os-page .reserve-duty-table td{font-size:10pt!important;padding:.5mm .6mm!important;height:auto!important;}',
+      '#'+ROOT_ID+' .os-page .reserve-duty-table .floor-name{font-size:10pt!important;white-space:normal;overflow-wrap:anywhere;}',
       '#'+ROOT_ID+' .os-page{break-inside:avoid;page-break-inside:avoid;}',
 
       '#'+ROOT_ID+' .os-page .os-table th{background:#efefef!important;color:#000!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
