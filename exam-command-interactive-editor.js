@@ -1961,8 +1961,6 @@ function renderKpis(rows,computed,validationDeferred=false) {
         }
         const person=rosterTeacher(source.teacherId);
         if(!person)return false;
-        const command={type:'MOVE',operationId:buildMovementOperationId('move-from-storage'),
-          fromSeatId:EngineStorageSeatUnavailable, toSeatId:''};
         // Storage is not a committee seat; it remains on its explicit legacy path.
         const before=makeSnapshot(rowsCache);
         const issue=candidateIssue(person,target,rows,new Set([String(targetUid)]),targetSlot);
@@ -2675,6 +2673,59 @@ function renderKpis(rows,computed,validationDeferred=false) {
       if(button.matches('[data-editor-crossday-cancel]')){
         pendingCrossDayMove=null;root?.querySelector('#edm-ie-cross-day-picker')?.remove();return;
       }
+      if(button.matches('[data-editor-movement-cancel]')||button.matches('[data-editor-movement-cancel]')){
+        pendingMovementChoice=null;pendingMovementCommand=null;
+        root?.querySelector('#edm-ie-movement-choice')?.remove();
+        root?.querySelector('#edm-ie-movement-preview')?.remove();return;
+      }
+      if(button.matches('[data-editor-movement-choice]')){
+        const pending=pendingMovementChoice,choice=String(button.dataset.editorMovementChoice||'');
+        pendingMovementChoice=null;root?.querySelector('#edm-ie-movement-choice')?.remove();
+        if(!pending)return;
+        const engine=window.ExamAssignmentMovementEngine;
+        const fromSeatId=engine.buildCommitteeSeatId(pending.source.fromUid,pending.source.fromSlot);
+        const toSeatId=engine.buildCommitteeSeatId(pending.targetUid,pending.targetSlot);
+        if(choice==='swap'){
+          void commitCommitteeMovement({type:'SWAP',operationId:buildMovementOperationId('swap'),
+            seatIds:[fromSeatId,toSeatId],authorizedSeatIds:[fromSeatId,toSeatId]},'تبديل ثنائي');
+        }else if(choice==='hold'){
+          void commitCommitteeMovement({type:'MOVE',operationId:buildMovementOperationId('move-hold'),
+            fromSeatId,toSeatId,
+            displacedDestination:{kind:'hold',holdId:'held:'+pending.displacedTeacherId},
+            authorizedSeatIds:[fromSeatId,toSeatId]},'نقل مع وجهة حفظ مؤقت صريحة');
+        }
+        return;
+      }
+      if(button.matches('[data-editor-rotation-toggle]')){
+        if(!rotationMode){rotationMode=true;rotationSeatIds=[];selected=null;render();
+          notify('اختر المقاعد بالترتيب الذي تريد تدوير المعلمين وفقه، ثم اعرض المعاينة.','info');}
+        else previewRotation();
+        return;
+      }
+      if(button.matches('[data-editor-rotation-cancel]')){
+        rotationMode=false;rotationSeatIds=[];pendingMovementCommand=null;render();return;
+      }
+      if(button.matches('[data-editor-rotate-seat]')){
+        const id=String(button.dataset.editorRotateSeat||'');
+        const index=rotationSeatIds.indexOf(id);
+        if(index>=0)rotationSeatIds.splice(index,1);
+        else{
+          const engine=window.ExamAssignmentMovementEngine;
+          const seat=committeeMovementSeatCatalog(rowsCache).find(item=>item.seatId===id);
+          if(!seat||!['grade9','grade10','grade11'].includes(seat.stageId)){
+            notify('الصف 12 منفصل عن محرك تدوير الصفوف 9–11.','warning');return;
+          }
+          rotationSeatIds.push(id);
+        }
+        render();return;
+      }
+      if(button.matches('[data-editor-movement-confirm]')){
+        const command=pendingMovementCommand;
+        pendingMovementCommand=null;root?.querySelector('#edm-ie-movement-preview')?.remove();
+        rotationMode=false;rotationSeatIds=[];
+        if(command)void commitCommitteeMovement(command,'تدوير جماعي ذري');
+        return;
+      }
       if(button.matches('[data-editor-crossday-seat]')){
         const pending=pendingCrossDayMove;
         const uid=String(button.dataset.editorCrossdayUid||''),slot=String(button.dataset.editorCrossdaySlot||'');
@@ -3208,6 +3259,8 @@ function renderKpis(rows,computed,validationDeferred=false) {
     render();
   },hasStagedSeats:()=>stagedSeatKeys.size>0,getStagedSeatCount:()=>stagedSeatKeys.size,
   hasTemporaryHeldTeachers:()=>temporaryHoldIds.size>0,getTemporaryHeldTeacherCount:()=>temporaryHoldIds.size,
-  resetState:()=>{temporaryHoldIds.clear();stagedSeatKeys.clear();pendingCrossDayMove=null;pendingFreeDayPlan=null;standbyBasicByTeacherDateCache.clear();standbyPlanCacheKey='';standbyPlanCacheValue=null;dragValidationCache.clear();hasUnsavedChanges=false;derivedStateDirty=false;history=[];selected=null;render();},get hasUnsavedChanges(){return hasUnsavedChanges;},version:'1.3.0'};
+  previewMovement:command=>evaluateCommitteeMovement(command),
+  executeMovement:command=>commitCommitteeMovement(command,'حركة من واجهة محرك التكليفات'),
+  resetState:()=>{temporaryHoldIds.clear();stagedSeatKeys.clear();pendingCrossDayMove=null;pendingFreeDayPlan=null;pendingMovementChoice=null;pendingMovementCommand=null;rotationMode=false;rotationSeatIds=[];movementBusy=false;standbyBasicByTeacherDateCache.clear();standbyPlanCacheKey='';standbyPlanCacheValue=null;dragValidationCache.clear();hasUnsavedChanges=false;derivedStateDirty=false;history=[];selected=null;render();},get hasUnsavedChanges(){return hasUnsavedChanges;},version:'1.3.0'};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
