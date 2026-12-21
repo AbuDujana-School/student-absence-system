@@ -2406,6 +2406,8 @@ test("official print center is available in the administrator control panel", as
   await expect(page.locator('[data-official-print-kind="hours"]').locator("xpath=../..")).toContainText("كشف رصد ساعات المراقبة الفعلية للمعلمين");
   await expect(page.locator('[data-official-print-kind="summary"]').locator("xpath=../..")).toContainText("ملخص جدول الاختبارات واللجان");
   await expect(page.locator('[data-official-print-kind="comprehensive"]').locator("xpath=../..")).toContainText("الكشف الشامل للجان والمراقبين (9–12)");
+  await expect(page.locator('[data-official-word-kind="signature"]')).toHaveText("تحميل Word");
+  await expect(page.locator('[data-official-word-kind="signature"]').locator("xpath=../..")).toContainText("PDF وملف Word قابل للتعديل");
 });
 
 test("official print date range includes every approved correction day in actual-hours output", async ({ page }) => {
@@ -22923,4 +22925,55 @@ test("reserve teacher manager derives Grade 11 periods from per-class official s
   expect(rendered.officialDistributionDirty).toBe(false);
   expect(calls.filter(call => call.action === "save_reserve_assignments")).toHaveLength(2);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
+
+
+test("daily signature Word export downloads an editable DOCX using the selected official date", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  payload.distributionDirty = false;
+  payload.distributionVersion = 1;
+  payload.lastDistributedAt = "2026-12-18T06:00:00.000Z";
+  payload.assignments = [
+    { uid:"duty-day-one_c1", inv1Id:"duty-swap-teacher-1", inv2Id:"duty-swap-teacher-3" }
+  ];
+  payload.monitorCountByStageDate = { "grade9|2026/12/20":2 };
+  payload.reserveTeacherAssignments = [{ date:"2026/12/20", periodId:"1", teacherId:"duty-swap-teacher-4", displayName:"معلم تبديل 4" }];
+  payload.floorMonitorAssignments = [{ date:"2026/12/20", periodId:"1", subjectKey:"اختبار أول", teacherId:"duty-swap-teacher-2" }];
+  payload.floorMonitorSubjectLabels = {};
+  await openExam(page, { role:"admin", payload, workspaceMode:false });
+  await expectExamBootComplete(page);
+  await page.locator("#btn-print-menu").click();
+  await expect(page.locator("#official-print-center-controls")).toBeVisible();
+  await page.locator("#official-print-date-mode").selectOption("single");
+  await page.evaluate(() => window.ExamOfficialPrintCenter.refreshDateOptions());
+  const availableDates = await page.locator("#official-print-date-single option").evaluateAll(options =>
+    options.map(option => option.value).filter(Boolean)
+  );
+  expect(availableDates).toContain("2026/12/20");
+  const selectedDate = "2026/12/20";
+  await page.locator("#official-print-date-single").selectOption(selectedDate);
+  const downloadPromise = page.waitForEvent("download");
+  await page.locator('[data-official-word-kind="signature"]').click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/\.docx$/);
+  const downloadPath = await download.path();
+  expect(downloadPath).toBeTruthy();
+  const bytes = fs.readFileSync(downloadPath);
+  expect(bytes.readUInt32LE(0)).toBe(0x04034b50);
+  const packageText = bytes.toString("utf8");
+  expect(packageText).toContain("word/document.xml");
+  expect(packageText).toContain("word/afchunk.html");
+  expect(packageText).toContain("aFChunk");
+  expect(packageText).toContain("كشف التوقيع على المراقبة");
+  expect(packageText).toContain("رقم اللجنة");
+  expect(packageText).toContain("الاحتياط");
+  expect(packageText).toContain("مراقب الدور");
+  expect(packageText).toContain("معلم تبديل 4");
+  expect(packageText).toContain("معلم تبديل 2");
+  const [year,month,day] = selectedDate.split(/[/-]/);
+  expect(packageText).toContain(`${day}/${month}/${year}`);
+  expect(packageText).toContain("signature-duty-grid");
+  expect(packageText).toContain("Noto Sans Arabic");
+  expect(packageText).toContain("Noto Kufi Arabic");
+  expect(packageText).toContain('dir="rtl"');
 });

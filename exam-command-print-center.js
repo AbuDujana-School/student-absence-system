@@ -1612,6 +1612,285 @@
     return output.join('');
   }
 
+
+  function signatureWordHtml(sourceHtml) {
+    var host = document.createElement('div');
+    host.innerHTML = String(sourceHtml || '');
+    function makeTable(className) {
+      var table = document.createElement('table');
+      table.className = className;
+      table.setAttribute('dir','rtl');
+      table.setAttribute('width','100%');
+      table.setAttribute('cellpadding','0');
+      table.setAttribute('cellspacing','0');
+      table.style.cssText = 'width:100%;border-collapse:collapse;table-layout:fixed;direction:rtl;';
+      var body = document.createElement('tbody');
+      var row = document.createElement('tr');
+      table.appendChild(body); body.appendChild(row);
+      return { table:table, row:row };
+    }
+    function makeCell(node, width, extraStyle) {
+      var cell = document.createElement('td');
+      cell.setAttribute('valign','top');
+      cell.style.cssText = 'width:' + width + ';vertical-align:top;padding:0;' + (extraStyle || '');
+      if (node) cell.appendChild(node);
+      return cell;
+    }
+    function replaceNode(oldNode,newNode) {
+      if (oldNode && oldNode.parentNode) oldNode.parentNode.replaceChild(newNode,oldNode);
+    }
+    Array.from(host.querySelectorAll('.reserve-duty-columns')).forEach(function(container) {
+      var columns = [null,null];
+      Array.from(container.children).forEach(function(child) {
+        var match = String(child.style && child.style.gridColumn || '').match(/[12]/);
+        var slot = match ? Number(match[0]) - 1 : (columns[0] ? 1 : 0);
+        if (columns[slot]) slot = columns[1-slot] ? 1 : 1-slot;
+        columns[slot] = child;
+        if (child.style) child.style.removeProperty('grid-column');
+      });
+      var built = makeTable('reserve-duty-columns sig-word-columns');
+      built.row.appendChild(makeCell(columns[0],'50%','padding-left:1mm;'));
+      built.row.appendChild(makeCell(columns[1],'50%','padding-right:1mm;'));
+      replaceNode(container,built.table);
+    });
+    Array.from(host.querySelectorAll('.signature-duty-grid')).forEach(function(container) {
+      var children = Array.from(container.children);
+      var reserve = children.find(function(child) {
+        return child.classList.contains('reserve-duty-section') || child.classList.contains('reserve-duty-columns');
+      }) || null;
+      var floor = children.find(function(child) {
+        return child.classList.contains('floor-monitor-duty-section');
+      }) || null;
+      var other = children.filter(function(child) { return child !== reserve && child !== floor; });
+      if (!reserve && other.length) reserve = other.shift();
+      if (!floor && other.length) floor = other.shift();
+      var built = makeTable('signature-duty-grid sig-word-duty-grid');
+      built.row.appendChild(makeCell(reserve,'50%','padding-left:1mm;'));
+      built.row.appendChild(makeCell(floor,'50%','padding-right:1mm;'));
+      replaceNode(container,built.table);
+    });
+    Array.from(host.querySelectorAll('.sig-official-header')).forEach(function(header) {
+      var right = header.querySelector('.header-right');
+      var center = header.querySelector('.header-center');
+      var left = header.querySelector('.header-left');
+      var rule = header.querySelector('.sig-double-rule');
+      var built = makeTable('official-header sig-official-header sig-word-header');
+      // Match the final PDF header proportions and typography (right / center / left).
+      built.table.style.cssText += 'height:31mm;border:0;margin:0;';
+      built.row.style.height = '30mm';
+      built.row.appendChild(makeCell(right,'34%','text-align:right;padding-left:1mm;vertical-align:middle;'));
+      built.row.appendChild(makeCell(center,'37%','text-align:center;padding:0 1mm;vertical-align:middle;'));
+      built.row.appendChild(makeCell(left,'29%','text-align:right;padding-right:.4mm;vertical-align:middle;'));
+      // Render the PDF's two-color underline as a real Word table row, not absolute positioning.
+      if (rule) {
+        var ruleRow = document.createElement('tr');
+        ruleRow.style.height = '.93mm';
+        var ruleCell = document.createElement('td');
+        ruleCell.colSpan = 3;
+        ruleCell.style.cssText = 'height:.93mm;padding:0;border:0;line-height:0;';
+        rule.style.cssText += ';position:static!important;display:block!important;width:100%!important;height:.93mm!important;line-height:0!important;';
+        var ruleLines = rule.querySelectorAll('span');
+        if (ruleLines[0]) ruleLines[0].style.cssText += ';display:block!important;width:100%!important;height:.58mm!important;background:#1B365D!important;';
+        if (ruleLines[1]) ruleLines[1].style.cssText += ';display:block!important;width:100%!important;height:.26mm!important;margin-top:.09mm!important;background:#A9863C!important;';
+        ruleCell.appendChild(rule);
+        ruleRow.appendChild(ruleCell);
+        built.table.querySelector('tbody').appendChild(ruleRow);
+      }
+      replaceNode(header,built.table);
+    });
+    Array.from(host.querySelectorAll('bdi')).forEach(function(node) {
+      var span = document.createElement('span');
+      Array.from(node.attributes).forEach(function(attribute) { span.setAttribute(attribute.name,attribute.value); });
+      span.innerHTML = node.innerHTML;
+      span.style.cssText += ';unicode-bidi:bidi-override;white-space:nowrap;';
+      replaceNode(node,span);
+    });
+    // Translate CSS custom-property heights to explicit millimetres for Word's HTML importer.
+    Array.from(host.querySelectorAll('.sig-signature-table tr[data-signature-row-height-mm]')).forEach(function(row) {
+      var rowHeight = Number(row.getAttribute('data-signature-row-height-mm') || 0);
+      if (!(rowHeight > 0)) return;
+      var splitHeight = rowHeight / 2;
+      Array.from(row.querySelectorAll('.split-row')).forEach(function(cell) {
+        cell.style.height = splitHeight.toFixed(2) + 'mm';
+        cell.style.minHeight = splitHeight.toFixed(2) + 'mm';
+      });
+      Array.from(row.querySelectorAll('.sig-single-row')).forEach(function(cell) {
+        cell.style.height = rowHeight.toFixed(2) + 'mm';
+        cell.style.minHeight = rowHeight.toFixed(2) + 'mm';
+      });
+      row.style.height = rowHeight.toFixed(2) + 'mm';
+      row.style.minHeight = rowHeight.toFixed(2) + 'mm';
+    });
+    // Preserve blank signature cells when Word imports HTML; empty block elements may otherwise collapse.
+    Array.from(host.querySelectorAll('.sig-signatures .split-row,.sig-signatures .sig-single-row,.floor-duty-table .floor-signature')).forEach(function(node) {
+      if (!String(node.textContent || '').trim()) node.innerHTML = '&nbsp;';
+    });
+    var pages = Array.from(host.querySelectorAll('.os-page'));
+    pages.forEach(function(page,index) {
+      page.style.height = '279mm';
+      page.style.minHeight = '279mm';
+      page.style.maxHeight = 'none';
+      page.style.width = '100%';
+      page.style.overflow = 'visible';
+      page.style.pageBreakAfter = index < pages.length - 1 ? 'always' : 'auto';
+      page.style.msoPageBreakAfter = index < pages.length - 1 ? 'always' : 'auto';
+    });
+    Array.from(host.querySelectorAll('.sig-signature-table tbody tr,.floor-duty-table tbody tr')).forEach(function(row) {
+      row.style.msoHeightRule = 'at-least';
+      row.style.pageBreakInside = 'avoid';
+    });
+    return host.innerHTML;
+  }
+
+  function buildSignatureWordHtml(reportHtml) {
+    var title = officialDocumentTitle('signature');
+    var marginParts = String(pageMarginFor('signature')).trim().split(/\s+/);
+    var verticalMargin = marginParts[0] || '9mm';
+    var horizontalMargin = marginParts[1] || verticalMargin;
+    var content = signatureWordHtml(reportHtml);
+    var wordOverrides = [
+      'body.exam-official-print-mode{margin:0!important;padding:0!important;background:#fff!important;direction:rtl;}',
+      '#' + ROOT_ID + '{display:block!important;width:100%!important;margin:0!important;padding:0!important;direction:rtl!important;background:#fff!important;}',
+
+      '#' + ROOT_ID + ' .os-page{display:block!important;width:190mm!important;height:279mm!important;min-height:279mm!important;max-height:279mm!important;margin:0!important;padding:0!important;overflow:visible!important;page-break-inside:avoid;mso-page-break-inside:avoid;}',
+      '#' + ROOT_ID + ' .os-page:not(:last-child){page-break-after:always;mso-page-break-after:always;}',
+      '#' + ROOT_ID + ' .os-page table.sig-word-header{display:table!important;width:100%!important;height:31mm!important;position:relative!important;table-layout:fixed!important;border-collapse:collapse!important;border:0!important;margin:0!important;direction:rtl!important;background:#fff!important;}',
+      '#' + ROOT_ID + ' .os-page table.sig-word-header>tbody>tr:first-child{height:30mm!important;}',
+      '#' + ROOT_ID + ' .os-page table.sig-word-header>tbody>tr:last-child{height:.93mm!important;}',
+      '#' + ROOT_ID + ' .os-page table.sig-word-header .sig-double-rule{position:static!important;display:block!important;width:100%!important;height:.93mm!important;line-height:0!important;}',
+      '#' + ROOT_ID + ' .os-page table.sig-word-header .sig-double-rule span{display:block!important;width:100%!important;}',
+      '#' + ROOT_ID + ' .os-page table.sig-word-header .sig-double-rule span:first-child{height:.58mm!important;background:#1B365D!important;}',
+      '#' + ROOT_ID + ' .os-page table.sig-word-header .sig-double-rule span:last-child{height:.26mm!important;margin-top:.09mm!important;background:#A9863C!important;}',
+      '#' + ROOT_ID + ' .os-page table.sig-word-header>tbody>tr>td{display:table-cell!important;vertical-align:middle!important;border:0!important;}',
+      '#' + ROOT_ID + ' .os-page table.sig-word-header .header-right{display:block!important;width:100%!important;flex:none!important;text-align:right!important;direction:rtl!important;white-space:nowrap!important;padding-left:1mm!important;}',
+      '#' + ROOT_ID + ' .os-page table.sig-word-header .header-center{display:block!important;width:100%!important;flex:none!important;min-width:0!important;text-align:center!important;padding:0 1mm!important;border:0!important;background:#fff!important;}',
+      '#' + ROOT_ID + ' .os-page table.sig-word-header .header-left{display:block!important;width:100%!important;flex:none!important;text-align:right!important;direction:rtl!important;padding-right:.4mm!important;white-space:nowrap!important;}',
+      '#' + ROOT_ID + ' .os-page table.signature-duty-grid,#' + ROOT_ID + ' .os-page table.reserve-duty-columns{display:table!important;width:100%!important;table-layout:fixed!important;border-collapse:separate!important;border-spacing:2mm 0!important;direction:rtl!important;margin:2.5mm 0 0!important;}',
+      '#' + ROOT_ID + ' .os-page table.signature-duty-grid>tbody>tr>td,#' + ROOT_ID + ' .os-page table.reserve-duty-columns>tbody>tr>td{display:table-cell!important;width:50%!important;vertical-align:top!important;padding:0!important;}',
+      '#' + ROOT_ID + ' .os-page .floor-duty-section{display:block!important;width:100%!important;min-width:0!important;margin:0!important;break-inside:avoid!important;page-break-inside:avoid!important;}',
+      '#' + ROOT_ID + ' .os-page .floor-duty-title{display:block!important;height:7mm!important;min-height:7mm!important;max-height:7mm!important;line-height:5mm!important;margin:0!important;padding:1mm 3.7mm!important;border:0!important;background:#2B4C7E!important;color:#FFFFFF!important;font-family:"Noto Kufi Arabic","Cairo","Noto Sans Arabic",sans-serif!important;font-size:11pt!important;font-weight:700!important;text-align:center!important;}',
+      '#' + ROOT_ID + ' .os-page .floor-duty-table{display:table!important;width:100%!important;table-layout:fixed!important;border-collapse:collapse!important;margin:0!important;}',
+      '#' + ROOT_ID + ' .os-page .floor-duty-table th{height:7.2mm!important;padding:1px 3px!important;border:1px solid #CBD5E1!important;background:#E8EEF5!important;color:#1B365D!important;font-family:"Noto Kufi Arabic","Cairo","Noto Sans Arabic",sans-serif!important;font-size:10.6pt!important;font-weight:700!important;text-align:center!important;line-height:1.15!important;}',
+      '#' + ROOT_ID + ' .os-page .floor-duty-table td{padding:0!important;border:1px solid #CBD5E1!important;vertical-align:middle!important;}',
+      '#' + ROOT_ID + ' .os-page .sig-invigilators .split-row,#' + ROOT_ID + ' .os-page .sig-signatures .split-row{display:block!important;line-height:1.15!important;padding:.5mm 1mm!important;white-space:normal!important;overflow:visible!important;overflow-wrap:anywhere!important;word-break:normal!important;text-align:right!important;font-family:"Noto Sans Arabic",sans-serif!important;font-size:12.2pt!important;font-weight:600!important;color:#0F172A!important;box-sizing:border-box!important;}',
+      '#' + ROOT_ID + ' .os-page .sig-invigilators .sig-single-row,#' + ROOT_ID + ' .os-page .sig-signatures .sig-single-row{display:block!important;line-height:1.15!important;padding:.7mm 2mm!important;white-space:normal!important;overflow:visible!important;overflow-wrap:anywhere!important;text-align:right!important;font-family:"Noto Sans Arabic",sans-serif!important;font-size:12.2pt!important;font-weight:600!important;color:#0F172A!important;box-sizing:border-box!important;}',
+
+      '#' + ROOT_ID + ' .sig-grade-pair,#' + ROOT_ID + ' .sig-grade-pair span{direction:ltr!important;unicode-bidi:bidi-override!important;white-space:nowrap!important;}',
+      '#' + ROOT_ID + ' .sig-date-value{direction:ltr!important;unicode-bidi:bidi-override!important;white-space:nowrap!important;}',
+
+
+    ].join('');
+    var pageStyle = '<style>@page Section1{size:A4 portrait;margin:' + verticalMargin + ' ' +
+      horizontalMargin + ';mso-page-orientation:portrait;}div.Section1{page:Section1;}</style>';
+    return '<!DOCTYPE html><html lang="ar" dir="rtl" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head>' +
+      '<meta http-equiv="Content-Type" content="text/html; charset=utf-8"><meta charset="utf-8"><title>' + esc(title) + '</title>' +
+      '<!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom><w:DoNotOptimizeForBrowser/><w:Compatibility><w:BreakWrappedTables/><w:SnapToGridInCell/><w:UseAsianBreakRules/></w:Compatibility></w:WordDocument></xml><![endif]-->' +
+      '<style>' + printCss() + wordOverrides + '</style>' + pageStyle + '</head><body class="exam-official-print-mode" dir="rtl"><div class="Section1"><main id="' +
+      ROOT_ID + '" class="official-print-root" dir="rtl">' + content + '</main></div></body></html>';
+  }
+
+  function wordCrc32(bytes) {
+    var crc = 0xFFFFFFFF;
+    for (var i=0; i<bytes.length; i++) {
+      crc ^= bytes[i];
+      for (var bit=0; bit<8; bit++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xEDB88320 : 0);
+    }
+    return (crc ^ 0xFFFFFFFF) >>> 0;
+  }
+  function joinWordBytes(parts) {
+    var length = parts.reduce(function(total,part) { return total + part.length; },0);
+    var output = new Uint8Array(length), offset = 0;
+    parts.forEach(function(part) { output.set(part,offset); offset += part.length; });
+    return output;
+  }
+  function zipWordParts(entries) {
+    var encoder = new TextEncoder(), localParts = [], centralParts = [], offset = 0;
+    entries.forEach(function(entry) {
+      var name = encoder.encode(entry.name), data = encoder.encode(entry.content), crc = wordCrc32(data);
+      var local = new Uint8Array(30 + name.length), localView = new DataView(local.buffer);
+      localView.setUint32(0,0x04034b50,true); localView.setUint16(4,20,true);
+      localView.setUint16(6,0x0800,true); localView.setUint16(8,0,true);
+      localView.setUint16(10,0,true); localView.setUint16(12,33,true);
+      localView.setUint32(14,crc,true); localView.setUint32(18,data.length,true);
+      localView.setUint32(22,data.length,true); localView.setUint16(26,name.length,true);
+      localView.setUint16(28,0,true); local.set(name,30); localParts.push(local,data);
+      var central = new Uint8Array(46 + name.length), centralView = new DataView(central.buffer);
+      centralView.setUint32(0,0x02014b50,true); centralView.setUint16(4,20,true);
+      centralView.setUint16(6,20,true); centralView.setUint16(8,0x0800,true);
+      centralView.setUint16(10,0,true); centralView.setUint16(12,0,true);
+      centralView.setUint16(14,33,true); centralView.setUint32(16,crc,true);
+      centralView.setUint32(20,data.length,true); centralView.setUint32(24,data.length,true);
+      centralView.setUint16(28,name.length,true); centralView.setUint16(30,0,true);
+      centralView.setUint16(32,0,true); centralView.setUint16(34,0,true);
+      centralView.setUint16(36,0,true); centralView.setUint32(38,0,true);
+      centralView.setUint32(42,offset,true); central.set(name,46); centralParts.push(central);
+      offset += local.length + data.length;
+    });
+    var directory = joinWordBytes(centralParts), localData = joinWordBytes(localParts);
+    var end = new Uint8Array(22), view = new DataView(end.buffer);
+    view.setUint32(0,0x06054b50,true); view.setUint16(4,0,true); view.setUint16(6,0,true);
+    view.setUint16(8,entries.length,true); view.setUint16(10,entries.length,true);
+    view.setUint32(12,directory.length,true); view.setUint32(16,localData.length,true);
+    view.setUint16(20,0,true);
+    return joinWordBytes([localData,directory,end]);
+  }
+  function createSignatureDocx(reportHtml) {
+    var html = buildSignatureWordHtml(reportHtml);
+    var types = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+      '<Default Extension="xml" ContentType="application/xml"/><Default Extension="html" ContentType="text/html"/>' +
+      '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>';
+    var rootRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>';
+    var docRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rIdHtml" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/aFChunk" Target="afchunk.html"/></Relationships>';
+    var documentXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+      '<w:body><w:altChunk r:id="rIdHtml"/><w:sectPr><w:pgSz w:w="11906" w:h="16838"/>' +
+      '<w:pgMar w:top="510" w:right="567" w:bottom="510" w:left="567" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr></w:body></w:document>';
+    return zipWordParts([
+      {name:'[Content_Types].xml',content:types},
+      {name:'_rels/.rels',content:rootRels},
+      {name:'word/document.xml',content:documentXml},
+      {name:'word/_rels/document.xml.rels',content:docRels},
+      {name:'word/afchunk.html',content:html}
+    ]);
+  }
+  function downloadSignatureWord(kind) {
+    if (kind !== 'signature') return false;
+    return withPrintDataSnapshot(function() {
+      var dates = printDatesFromControls();
+      if (!dates.length) { notify('لا توجد أيام اختبارات فعلية ضمن نطاق الطباعة المحدد.'); return false; }
+      var access = accessGate('signature');
+      if (!access.ok) { notify(access.message); return false; }
+      if (!canPrintSignatureDates(dates)) return false;
+      try {
+        var html = signatureHtml(dates);
+        if (!html || !String(html).trim()) {
+          notify('لا توجد سجلات فعلية مناسبة لكشف التوقيع في نطاق التاريخ المحدد.');
+          return false;
+        }
+        var bytes = createSignatureDocx(html);
+        var blob = new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+        var url = URL.createObjectURL(blob);
+        var label = dates.length === 1 ? displayDate(dates[0]).replace(/\//g,'-') :
+          displayDate(dates[0]).replace(/\//g,'-') + '_إلى_' + displayDate(dates[dates.length-1]).replace(/\//g,'-');
+        var link = document.createElement('a');
+        link.href = url; link.download = 'كشف التوقيع اليومي_' + label + '.docx';
+        link.style.display = 'none'; document.body.appendChild(link); link.click(); link.remove();
+        root.setTimeout(function() { URL.revokeObjectURL(url); },60000);
+        notify('تم تجهيز ملف Word القابل للتعديل من أحدث البيانات المحفوظة.','success');
+        return true;
+      } catch (error) {
+        notify('تعذر إنشاء ملف Word: ' + val(error && error.message || error),'error');
+        return false;
+      }
+    });
+  }
+
   function releaseModel(dateFilter) {
     if (typeof state === 'undefined' || !state ||
         typeof ConstraintValidator === 'undefined' ||
@@ -3872,7 +4151,7 @@
         '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">' +
           '<div class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">1. جداول الاختبارات لجميع اللجان</strong><small>التاسع والعاشر والحادي عشر، المواد التفصيلية والشعب واللجان والأوقات.</small><div class="mt-2 flex gap-2"><button type="button" data-official-preview-kind="timetable" class="relative z-10 pointer-events-auto touch-manipulation select-none min-h-[44px] min-w-[76px] rounded-lg border-2 border-slate-500 bg-white px-4 py-3 text-sm font-extrabold text-slate-900 shadow-sm active:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700" style="position:relative;z-index:10;pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:rgba(4,120,87,.18)">معاينة</button><button type="button" data-official-print-kind="timetable" class="relative z-10 pointer-events-auto touch-manipulation select-none min-h-[44px] min-w-[76px] rounded-lg border-2 border-slate-800 bg-slate-800 px-4 py-3 text-sm font-extrabold text-white shadow-sm active:bg-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700" style="position:relative;z-index:10;pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:rgba(4,120,87,.18)">طباعة</button></div></div>' +
           '<div class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">2. كشف توزيع المراقبين ومراقبي الدور</strong><small>أسماء المعلمين وتكليفات لجان المراقبة ومراقبو الدور للصفوف 9–12.</small><div class="mt-2 flex gap-2"><button type="button" data-official-preview-kind="matrix" class="relative z-10 pointer-events-auto touch-manipulation select-none min-h-[44px] min-w-[76px] rounded-lg border-2 border-slate-500 bg-white px-4 py-3 text-sm font-extrabold text-slate-900 shadow-sm active:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700" style="position:relative;z-index:10;pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:rgba(4,120,87,.18)">معاينة</button><button type="button" data-official-print-kind="matrix" class="relative z-10 pointer-events-auto touch-manipulation select-none min-h-[44px] min-w-[76px] rounded-lg border-2 border-slate-800 bg-slate-800 px-4 py-3 text-sm font-extrabold text-white shadow-sm active:bg-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700" style="position:relative;z-index:10;pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:rgba(4,120,87,.18)">طباعة</button></div></div>' +
-          '<div class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">3. كشف المراقبة اليومي</strong><small>كشف مستقل لكل يوم وفترة للصفوف 9–11، وكشف مستقل للصف الثاني عشر في أيام وفترات اختباراته الفعلية فقط.</small><div class="mt-2 flex gap-2"><button type="button" data-official-preview-kind="signature" class="relative z-10 pointer-events-auto touch-manipulation select-none min-h-[44px] min-w-[76px] rounded-lg border-2 border-slate-500 bg-white px-4 py-3 text-sm font-extrabold text-slate-900 shadow-sm active:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700" style="position:relative;z-index:10;pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:rgba(4,120,87,.18)">معاينة</button><button type="button" data-official-print-kind="signature" class="relative z-10 pointer-events-auto touch-manipulation select-none min-h-[44px] min-w-[76px] rounded-lg border-2 border-slate-800 bg-slate-800 px-4 py-3 text-sm font-extrabold text-white shadow-sm active:bg-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700" style="position:relative;z-index:10;pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:rgba(4,120,87,.18)">طباعة</button></div></div>' +
+          '<div class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">3. كشف المراقبة اليومي</strong><small>كشف مستقل لكل يوم وفترة للصفوف 9–11، وكشف مستقل للصف الثاني عشر في أيام وفترات اختباراته الفعلية فقط. يتوفر PDF وملف Word قابل للتعديل من التاريخ والبيانات نفسيهما.</small><div class="mt-2 flex flex-wrap gap-2"><button type="button" data-official-preview-kind="signature" class="relative z-10 pointer-events-auto touch-manipulation select-none min-h-[44px] min-w-[76px] rounded-lg border-2 border-slate-500 bg-white px-4 py-3 text-sm font-extrabold text-slate-900 shadow-sm active:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700" style="position:relative;z-index:10;pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:rgba(4,120,87,.18)">معاينة</button><button type="button" data-official-print-kind="signature" class="relative z-10 pointer-events-auto touch-manipulation select-none min-h-[44px] min-w-[76px] rounded-lg border-2 border-slate-800 bg-slate-800 px-4 py-3 text-sm font-extrabold text-white shadow-sm active:bg-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700" style="position:relative;z-index:10;pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:rgba(4,120,87,.18)">طباعة</button><button type="button" data-official-word-kind="signature" class="relative z-10 pointer-events-auto touch-manipulation select-none min-h-[44px] rounded-lg border-2 border-emerald-700 bg-emerald-700 px-3 py-3 text-sm font-extrabold text-white shadow-sm active:bg-emerald-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700" style="position:relative;z-index:10;pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:rgba(4,120,87,.18)">تحميل Word</button></div></div>' +
           '<div class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">4. كشف رصد ساعات المراقبة الفعلية للمعلمين</strong><small>اللجان الفعلية ومددها بالدقائق ومجموع الوقت لكل معلم.</small><div class="mt-2 flex gap-2"><button type="button" data-official-preview-kind="hours" class="relative z-10 pointer-events-auto touch-manipulation select-none min-h-[44px] min-w-[76px] rounded-lg border-2 border-slate-500 bg-white px-4 py-3 text-sm font-extrabold text-slate-900 shadow-sm active:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700" style="position:relative;z-index:10;pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:rgba(4,120,87,.18)">معاينة</button><button type="button" data-official-print-kind="hours" class="relative z-10 pointer-events-auto touch-manipulation select-none min-h-[44px] min-w-[76px] rounded-lg border-2 border-slate-800 bg-slate-800 px-4 py-3 text-sm font-extrabold text-white shadow-sm active:bg-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700" style="position:relative;z-index:10;pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:rgba(4,120,87,.18)">طباعة</button></div></div>' +
           '<div class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">5. الكشف الشامل للجان والمراقبين (9–12)</strong><small>كشف رسمي متعدد الصفحات، يعرض اللجان والصفوف والمواد والأوقات وأسماء المراقبين والتوقيع، ويُبقي الثاني عشر في قسم مستقل.</small><div class="mt-2 flex gap-2"><button type="button" data-official-preview-kind="comprehensive" class="relative z-10 pointer-events-auto touch-manipulation select-none min-h-[44px] min-w-[76px] rounded-lg border-2 border-slate-500 bg-white px-4 py-3 text-sm font-extrabold text-slate-900 shadow-sm active:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700" style="position:relative;z-index:10;pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:rgba(4,120,87,.18)">معاينة</button><button type="button" data-official-print-kind="comprehensive" class="relative z-10 pointer-events-auto touch-manipulation select-none min-h-[44px] min-w-[76px] rounded-lg border-2 border-slate-800 bg-slate-800 px-4 py-3 text-sm font-extrabold text-white shadow-sm active:bg-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700" style="position:relative;z-index:10;pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:rgba(4,120,87,.18)">طباعة</button></div></div>' +
           '<div class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">6. ملخص جدول الاختبارات واللجان حسب الصفوف والفترات</strong><small>كل صف ومادته وفترته وتوقيته واللجان التي تختبر فعلياً.</small><div class="mt-2 flex gap-2"><button type="button" data-official-preview-kind="summary" class="relative z-10 pointer-events-auto touch-manipulation select-none min-h-[44px] min-w-[76px] rounded-lg border-2 border-slate-500 bg-white px-4 py-3 text-sm font-extrabold text-slate-900 shadow-sm active:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700" style="position:relative;z-index:10;pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:rgba(4,120,87,.18)">معاينة</button><button type="button" data-official-print-kind="summary" class="relative z-10 pointer-events-auto touch-manipulation select-none min-h-[44px] min-w-[76px] rounded-lg border-2 border-slate-800 bg-slate-800 px-4 py-3 text-sm font-extrabold text-white shadow-sm active:bg-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700" style="position:relative;z-index:10;pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:rgba(4,120,87,.18)">طباعة</button></div></div>' +
@@ -3909,7 +4188,7 @@
           else notify('تعذر تهيئة تقرير الصف الثاني عشر المستقل.','error');
           return;
         }
-        var target=event.target.closest('[data-official-preview-kind],[data-official-print-kind]');
+        var target=event.target.closest('[data-official-preview-kind],[data-official-print-kind],[data-official-word-kind]');
         if (!target) return;
         // A touch/pen pointerup may already have executed this action. Consume
         // its synthetic click here, but keep normal desktop clicks on the
@@ -3922,10 +4201,12 @@
           return;
         }
         var isPreview = target.hasAttribute('data-official-preview-kind');
-        var kind = target.getAttribute(isPreview ? 'data-official-preview-kind' : 'data-official-print-kind');
-        root.__examPrintCenterLastAction = { kind:kind, action:isPreview ? 'preview' : 'print', source:'section-click', started:true, at:Date.now() };
+        var isWord = target.hasAttribute('data-official-word-kind');
+        var kind = target.getAttribute(isPreview ? 'data-official-preview-kind' :
+          (isWord ? 'data-official-word-kind' : 'data-official-print-kind'));
+        root.__examPrintCenterLastAction = { kind:kind, action:isPreview ? 'preview' : (isWord ? 'word' : 'print'), source:'section-click', started:true, at:Date.now() };
         try {
-          var succeeded = isPreview ? previewOfficial(kind) : printOfficial(kind);
+          var succeeded = isPreview ? previewOfficial(kind) : (isWord ? downloadSignatureWord(kind) : printOfficial(kind));
           root.__examPrintCenterLastAction.succeeded = !!succeeded;
           root.__examPrintCenterLastAction.dialogOpened = !!document.getElementById('official-print-preview-dialog');
           if (!succeeded && !root.__examPrintCenterLastAction.dialogOpened) {
@@ -3988,7 +4269,8 @@
       var grade12Button = target.closest('[data-official-grade12-print]');
       var previewButton = target.closest('[data-official-preview-kind]');
       var printButton = target.closest('[data-official-print-kind]');
-      var actionButton = dayButton || copyButton || openButton || grade12Button || previewButton || printButton;
+      var wordButton = target.closest('[data-official-word-kind]');
+      var actionButton = dayButton || copyButton || openButton || grade12Button || previewButton || printButton || wordButton;
       if (!actionButton) return false;
       // A touch tap can produce pointerup followed by a synthetic click. The
       // capture listener owns both events; suppress the duplicate click here
@@ -4022,6 +4304,10 @@
             var opened = root.open('https://wa.me/?text=' + encodeURIComponent(message), '_blank');
             if (!opened) notify('منع المتصفح فتح واتساب. استخدم «نسخ الرسالة» ثم افتح واتساب يدوياً.', 'error');
           }
+          return true;
+        }
+        if (wordButton) {
+          downloadSignatureWord(wordButton.getAttribute('data-official-word-kind'));
           return true;
         }
         if (grade12Button) {
@@ -4196,7 +4482,7 @@
     timetableModel:timetableModel, timetableHtml:timetableHtml, releaseModel:releaseModel, releaseHtml:releaseHtml,
     whatsappDailyDates:whatsappDailyDates, whatsappDailyModel:whatsappDailyModel, whatsappDailyMessage:whatsappDailyMessage,
     whatsappPeriodNumber:whatsappPeriodNumber, matrixModel:matrixModel,
-    matrixHtml:matrixHtml, signatureModel:signatureModel, signatureHtml:signatureHtml, comprehensiveReportHtml:comprehensiveReportHtml,
+    matrixHtml:matrixHtml, signatureModel:signatureModel, signatureHtml:signatureHtml, downloadSignatureWord:downloadSignatureWord, comprehensiveReportHtml:comprehensiveReportHtml,
     hoursModel:hoursModel, hoursHtml:hoursHtml, summaryModel:summaryModel, summaryHtml:summaryHtml,
     printOfficial:printOfficial, previewOfficial:previewOfficial, refreshDateOptions:refreshDateOptions,
     openCenter:function () { return openSharedCenter(false); }

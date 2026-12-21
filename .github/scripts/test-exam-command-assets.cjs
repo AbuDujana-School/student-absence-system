@@ -91,8 +91,8 @@ const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=
 const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261221-hours-order-release-scope-2';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261221-floor-monitor-legacy-subject-key-1';
 const reserveManagerScriptHref = './exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261221-signature-page-fill-1';
-assert.ok(officialPrintCenterScriptHref.endsWith('20261221-signature-page-fill-1') &&
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261221-signature-word-docx-1';
+assert.ok(officialPrintCenterScriptHref.endsWith('20261221-signature-word-docx-1') &&
   officialPrintCenter.includes("root.addEventListener('touchend',dispatchPrintCenterTouch") &&
   officialPrintCenter.includes("root.addEventListener('pointerup'") &&
   officialPrintCenter.includes("if (officialAction) return;") &&
@@ -102,6 +102,16 @@ assert.ok(officialPrintCenterScriptHref.endsWith('20261221-signature-page-fill-1
   officialPrintCenter.includes("function checkPreviewFrameReady()") &&
   officialPrintCenter.includes("root.setInterval(checkPreviewFrameReady,120)"),
   'The print-center asset must preserve the desktop delegated click path, both mobile touch routes, the top-level print handoff, and safe startup');
+assert.ok(officialPrintCenter.includes('function signatureWordHtml(') &&
+  officialPrintCenter.includes('function createSignatureDocx(') &&
+  officialPrintCenter.includes('function zipWordParts(') &&
+  officialPrintCenter.includes('data-official-word-kind="signature"') &&
+  officialPrintCenter.includes('aFChunk') &&
+  officialPrintCenter.includes("makeCell(right,'34%'") &&
+  officialPrintCenter.includes("makeCell(center,'37%'") &&
+  officialPrintCenter.includes("makeCell(left,'29%'") &&
+  officialPrintCenter.includes('Noto Kufi Arabic'),
+  'The daily signature DOCX must use the final PDF header proportions and Arabic font families.');
 assert.match(officialPrintCenter, /hours: 'كشف رصد ساعات المراقبة الفعلية'/,
   'The hours report must use the exact PDF document title.');
 assert.match(officialPrintCenter, /أيام المراقبة<\/th>/,
@@ -1937,8 +1947,9 @@ assert.ok(officialPrintCenter.includes('function hasTwoExplicitStagePeriods(date
   !officialPrintCenter.slice(officialPrintCenter.indexOf('function matrixHtml('),officialPrintCenter.indexOf('function signatureModel(')).includes('om-reserve-cell'),
   'Grade 12 and saved floor-monitor duties must be integrated by teacher/date; ambiguous manual floor names are not silently duplicated and reserve is not shown as floor duty');
 assert.ok(officialPrintCenter.includes('function canPrintSignatureDates(dates)') &&
-  (officialPrintCenter.match(/!canPrintSignatureDates\(dates\)/g) || []).length === 4,
-  'Preview and direct printing must apply the daily signature approval gate to signature and comprehensive reports for every selected date');
+  (officialPrintCenter.match(/!canPrintSignatureDates\(dates\)/g) || []).length === 5 &&
+  officialPrintCenter.includes('function downloadSignatureWord(kind)'),
+  'Preview, direct printing and the new Word download must validate every selected signature-sheet date');
 assert.ok(officialPrintCenter.includes('function durationMinutes(record)') &&
   officialPrintCenter.includes('function reportDuration(minutes)') &&
   officialPrintCenter.includes('reportDuration(coreMinutes)') &&

@@ -227,6 +227,14 @@ jobs:
             fi
           done
           npx playwright install --with-deps chromium
+      - name: Verify daily signature Word download independently
+        env:
+          EXAM_CONTROL_TEST_ORIGIN: https://abudujana-school.github.io
+          EXAM_CONTROL_TEST_BASE: /student-absence-system/
+        run: >-
+          npx playwright test tests/exam_control_browser.spec.cjs
+          --reporter=line --workers=1
+          --grep "daily signature Word export downloads an editable DOCX"
       - name: Run focused regressions for the previously blocked interfaces
         # Keep resource-heavy browser work isolated: these paths exercise the UI thread directly.
         env:
