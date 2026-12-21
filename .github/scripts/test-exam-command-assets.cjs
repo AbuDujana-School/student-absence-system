@@ -70,7 +70,7 @@ assert.equal((html.match(/function executePrint\(/g) || []).length, 1,
 const stylesheetHref = './exam-command.css?v=20261220-exam-command-palette-final-2';
 const coreScriptHref = './exam-command-core.js?v=20261214-science-directory-1';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
-const rulesScriptHref = './exam-command-rules.js?v=20261220-g11-release-subject-groups-1';
+const rulesScriptHref = './exam-command-rules.js?v=20261221-manager-selected-release-dates-1';
 const viewerScriptHref = './exam-command-viewer.js?v=20261216-committee-overrides-1';
 const reportsScriptHref = './exam-command-reports.js?v=20261218-grade12-paid-print-1';
 const allocationScriptHref = './exam-command-allocation.js?v=20261219-release-independent-fairness-1';
@@ -82,8 +82,8 @@ const managementViewScriptHref = './exam-command-management-view.js?v=20261219-t
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2';
 const cloudScriptHref = './exam-command-cloud.js?v=20261218-permission-workspace-5';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
-const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261221-reserve-release-date-source-2';
-const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261221-hours-order-sticky-1';
+const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261221-reserve-release-manager-selected-4';
+const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261221-hours-order-release-scope-2';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261219-floor-exception-day-5';
 const reserveManagerScriptHref = './exam-command-reserve-manager.js?v=20261221-reserve-compact-1';
 const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261221-reserve-periods-whatsapp-roster-6';
@@ -417,12 +417,20 @@ assert.ok(html.includes('src="' + printGatesScriptHref + '"'),
   'Exam Control must load the versioned print gate calculator');
 assert.equal(html.split(distributionManagerScriptHref).length - 1, 1,
   'Exam Control must load exactly one dedicated distribution manager');
+assert.doesNotMatch(rules, /workingDayOffset\\s*>=\\s*3|ثلاثة أيام عمل كاملة|three complete working days/,
+  'Manual correction releases must not impose the removed three-full-working-day delay.');
+assert.match(rules, /workingDayOffset\\s*>=\\s*0/,
+  'Manual correction releases must allow the first working day after the exam.');
+assert.match(distributionManager, /releaseOffset < 0/,
+  'Both manager save actions must allow the first working day after the exam.');
+assert.doesNotMatch(distributionManager, /releaseOffset < 3|ثلاثة أيام عمل كاملة/,
+  'The release manager must not reintroduce the removed three-day rule.');
 assert.ok(html.includes('src="' + interactiveEditorScriptHref + '"'),
   'Exam Control must load the versioned interactive distribution editor');
 assert.ok(sw.includes("'" + interactiveEditorScriptHref + "'") &&
   sw.includes("'" + officialPrintCenterScriptHref + "'"),
   'The Service Worker must precache the exact versioned editor and print assets loaded by Exam Control');
-assert.match(sw, /const CACHE_NAME = 'abudujana-app-v356';/,
+assert.match(sw, /const CACHE_NAME = 'abudujana-app-v364';/,
   'The app-shell cache must advance when versioned Exam Control assets change');
 assert.ok(html.includes('لجنتين أو أكثر في اليوم نفسه') &&
   html.includes('التوزيع الجديد لا يسمح بهذا الاستثناء'),
@@ -711,12 +719,12 @@ assert.match(rules, /best\.reserveShortage>0[\s\S]*?الاحتياط الأسا�
 
 assert.match(html, /StandbyAllocator: Object\.freeze/);
 assert.match(html, /standbyPlanner\.plan|StandbyAllocator/);
-assert.match(interactiveEditor, /edm-ie-storage\{position:sticky;top:10px;align-self:start;z-index:8;max-height:calc\(100vh - 20px\);overflow:visible/,
-  'The storage side panel must remain sticky beside the matrix while the page scrolls.');
-assert.match(interactiveEditor, /edm-ie-pools\{max-height:calc\(100vh - 310px\);min-height:120px;overflow-y:auto/,
-  'The teacher pools must keep their own viewport-bounded vertical scroll area.');
-assert.match(browserTests, /storageLayout\.position\)\.toBe\('sticky'\)[\s\S]*storageLayout\.poolsOverflowY\)\.toBe\('auto'\)/,
-  'The browser suite must verify sticky storage placement and internal pool scrolling.');
+assert.match(interactiveEditor, /edm-ie-storage\{position:static;top:auto;align-self:start;display:flex;flex-direction:column;width:100%;max-width:245px;height:auto;max-height:none;overflow:visible/,
+  'The storage panel must follow normal page flow and must not cover the committee matrix.');
+assert.match(interactiveEditor, /edm-ie-pools\{max-height:58vh;min-height:120px;overflow-y:auto/,
+  'The teacher pools must keep their own bounded vertical scroll area.');
+assert.match(browserTests, /storageLayout\.position\)\.not\.toBe\('sticky'\)[\s\S]*storageLayout\.poolsOverflowY\)\.toBe\('auto'/,
+  'The browser suite must verify normal-flow storage placement and internal pool scrolling.');
 const dragOverSource = interactiveEditor.slice(
   interactiveEditor.indexOf('function dragOver(event) {'),
   interactiveEditor.indexOf('function dragLeave(event) {')
@@ -1294,9 +1302,9 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v356['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v364['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v224['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v226['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -1698,7 +1706,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v356['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v364['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 
