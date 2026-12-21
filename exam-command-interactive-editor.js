@@ -1322,15 +1322,8 @@ function renderKpis(rows,computed,validationDeferred=false) {
       '@media(max-width:1024px){'+id+' .hours-interactive-header{grid-template-columns:1fr;gap:5px;text-align:center}'+id+' .hours-header-left{align-items:center;text-align:center}'+id+' .hours-sheet-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}'+id+' .hours-sheet-main{grid-template-columns:1fr}'+id+' .edm-ie-storage{position:static;width:100%;max-width:none;height:auto;max-height:none;overflow:visible}'+id+' .edm-ie-staging{position:static;max-height:190px;overflow-y:auto;overflow-x:hidden}'+id+' .edm-ie-pools{max-height:58vh;min-height:120px;overflow-y:auto;overflow-x:hidden}}',
       '@media(max-width:760px){'+id+' .hours-sheet-signatures{width:100%;justify-content:space-between;gap:8px}}'
     );
-    // Keep the storage and temporary-hold controls alongside the visible teacher matrix while the page scrolls.
-    // Teacher pools remain independently scrollable so long rosters do not push the staging tray away.
-    lines.push(
-      id+' .edm-ie-storage{position:sticky;top:10px;align-self:start;z-index:8;max-height:calc(100vh - 20px);overflow:visible}',
-      id+' .edm-ie-staging{max-height:180px;overflow-y:auto;overflow-x:hidden;flex:0 0 auto}',
-      id+' .edm-ie-pools{max-height:calc(100vh - 310px);min-height:120px;overflow-y:auto;overflow-x:hidden}',
-      '@media(max-width:1024px){'+id+' .edm-ie-storage{position:sticky;top:8px;z-index:8;max-height:calc(100vh - 16px);overflow:visible}'+id+' .edm-ie-staging{max-height:160px;overflow-y:auto}'+id+' .edm-ie-pools{max-height:42vh;min-height:120px;overflow-y:auto}}',
-      '@media(max-width:560px){'+id+' .edm-ie-storage{top:6px;max-height:calc(100vh - 12px)}'+id+' .edm-ie-pools{max-height:38vh}}'
-    );
+    // Keep the storage tray in normal document flow and cap its pool area
+    // with the scoped base and responsive rules above.
     const style=document.createElement('style');style.id='edm-ie-style';style.textContent=lines.join('\n');document.head.appendChild(style);
   }
   function render(options={}) {
