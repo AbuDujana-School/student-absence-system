@@ -220,6 +220,32 @@ function validFloorMonitorAssignments(
   });
 }
 
+function validReserveTeacherAssignments(value: unknown): boolean {
+  if (value === undefined || value === null) return true;
+  if (!Array.isArray(value) || value.length > 2000) return false;
+  const seenIds = new Set<string>();
+  const seenNames = new Set<string>();
+  return value.every((item) => {
+    if (!isPlainObject(item) || !validCalendarDate(item.date) ||
+        typeof item.periodId !== "string" || !item.periodId.trim() || item.periodId.length > 64 ||
+        typeof item.teacherId !== "string" || !item.teacherId.trim() || item.teacherId.length > 256 ||
+        typeof item.displayName !== "string" || !item.displayName.trim() || item.displayName.trim().length > 160 ||
+        (item.manualOnly !== undefined && typeof item.manualOnly !== "boolean") ||
+        (item.manualOnly === true && !item.teacherId.startsWith("manual-reserve:")) ||
+        (item.manualOnly !== true && item.teacherId.startsWith("manual-reserve:"))) return false;
+    const identity = item.date + "|" + item.periodId + "|" + item.teacherId;
+    const normalizedName = item.displayName.normalize("NFKC")
+      .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+      .replace(/[إأآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه")
+      .replace(/\s+/g, " ").trim().toLocaleLowerCase("ar");
+    const nameKey = item.date + "|" + item.periodId + "|" + normalizedName;
+    if (seenIds.has(identity) || seenNames.has(nameKey)) return false;
+    seenIds.add(identity);
+    seenNames.add(nameKey);
+    return true;
+  });
+}
+
 function validManualSameDayCommitteeAssignments(
   value: unknown,
   allowManualSameDay: boolean,
@@ -380,6 +406,7 @@ function validExamCorePayload(value: unknown, allowManualSameDayAssignments = fa
   if (!validMonitorCountByStageDate(value.monitorCountByStageDate)) return false;
   if (!validMonitorNationalityByStageDate(value.monitorNationalityByStageDate)) return false;
   if (!validFloorMonitorAssignments(value.floorMonitorAssignments, teachers, value.examSchedule)) return false;
+  if (!validReserveTeacherAssignments(value.reserveTeacherAssignments)) return false;
   if (!validSharedMonitoringGroups(value.sharedMonitoringGroups)) return false;
   if (!validSpecialCommittee(value.specialCommittee)) return false;
   return true;
@@ -524,6 +551,7 @@ const DELEGATED_PROTECTED_SETTINGS = [
   "sharedMonitoringGroups",
   "floorMonitorAssignments",
   "floorMonitorSubjectLabels",
+  "reserveTeacherAssignments",
   "monitorCountByStageDate",
   "monitorNationalityByStageDate",
   // Grade 11 subject/class configuration and teacher classification overrides
@@ -549,6 +577,7 @@ function delegatedProtectedSettingsSignature(value: unknown): string {
     sharedMonitoringGroups: [],
     floorMonitorAssignments: [],
     floorMonitorSubjectLabels: {},
+    reserveTeacherAssignments: [],
     monitorCountByStageDate: {},
     monitorNationalityByStageDate: {},
     g11Selection: {},

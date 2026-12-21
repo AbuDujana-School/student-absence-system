@@ -116,7 +116,7 @@ async function navigate(path) {
   const rulesUrl = scope + './exam-command-rules.js?v=20261220-g11-release-subject-groups-1';
   const viewerUrl = scope + './exam-command-viewer.js?v=20261216-committee-overrides-1';
   const reportsUrl = scope + './exam-command-reports.js?v=20261218-grade12-paid-print-1';
-  const officialPrintCenterUrl = scope + './exam-command-print-center.js?v=20261221-whatsapp-roster-only-2';
+  const officialPrintCenterUrl = scope + './exam-command-print-center.js?v=20261221-reserve-periods-whatsapp-roster-6';
   const localNotoFontUrls = ["./assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-500-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-600-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-700-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-800-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-latin-500-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-latin-600-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-latin-700-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-latin-800-normal.woff2?v=20261218-noto-local-1"].map(url => scope + url);
   const specialCommitteeUrl = scope + './exam-command-special-committee.js?v=20261218-special-session-overlap-3';
   const allocationUrl = scope + './exam-command-allocation.js?v=20261219-release-independent-fairness-1';
@@ -128,9 +128,10 @@ async function navigate(path) {
   const dialogViewsUrl = scope + './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2';
   const cloudUrl = scope + './exam-command-cloud.js?v=20261218-permission-workspace-5';
   const printGatesUrl = scope + './exam-command-print-gates.js?v=20261214-unconditional-print-2';
-  const distributionManagerUrl = scope + './exam-command-distribution-manager.js?v=20261220-biology-legacy-cohort-guard-7';
+  const distributionManagerUrl = scope + './exam-command-distribution-manager.js?v=20261221-reserve-teachers-2';
   const interactiveEditorUrl = scope + './exam-command-interactive-editor.js?v=20261220-floor-rose-matrix-10';
   const floorMonitorManagerUrl = scope + './exam-command-floor-monitor-manager.js?v=20261219-floor-exception-day-5';
+  const reserveManagerUrl = scope + './exam-command-reserve-manager.js?v=20261221-reserve-compact-1';
   const runtimeCacheNameMatch = source.match(/const RUNTIME_CACHE = ['\"]([^'\"]+)['\"]/);
   assert.ok(runtimeCacheNameMatch, 'Service Worker must declare its runtime asset cache name');
   const runtimeCache = await caches.open(runtimeCacheNameMatch[1]);
@@ -160,6 +161,7 @@ async function navigate(path) {
   const precachedDistributionManager = await runtimeCache.match(distributionManagerUrl);
   const precachedInteractiveEditor = await runtimeCache.match(interactiveEditorUrl);
   const precachedFloorMonitorManager = await runtimeCache.match(floorMonitorManagerUrl);
+  const precachedReserveManager = await runtimeCache.match(reserveManagerUrl);
   assert.ok(precachedCss, 'Extracted Exam Control CSS must be precached for offline use');
   assert.ok(precachedDashboardCss, 'Dashboard palette stylesheet must be precached for offline use');
   assert.ok(precachedCore, 'Exam Control core utilities/config must be precached for offline use');
@@ -192,6 +194,7 @@ async function navigate(path) {
   assert.ok(precachedDistributionManager, 'Exam Control distribution manager must be precached for offline use');
   assert.ok(precachedInteractiveEditor, 'Interactive distribution editor must be precached for offline use');
   assert.ok(precachedFloorMonitorManager, 'Independent floor-monitor manager must be precached for offline use');
+  assert.ok(precachedReserveManager, 'Independent reserve-teacher manager must be precached for offline use');
   assert.ok(precachedSpecialCommittee, 'Special committee manager must be precached for offline use');
   assert.equal(await precachedCss.text(), 'network:/student-absence-system/exam-command.css');
   assert.equal(await precachedDashboardCss.text(), 'network:/student-absence-system/pearl-emerald-royale.css');
@@ -212,6 +215,7 @@ async function navigate(path) {
   assert.equal(await precachedDistributionManager.text(), 'network:/student-absence-system/exam-command-distribution-manager.js');
   assert.equal(await precachedInteractiveEditor.text(), 'network:/student-absence-system/exam-command-interactive-editor.js');
   assert.equal(await precachedFloorMonitorManager.text(), 'network:/student-absence-system/exam-command-floor-monitor-manager.js');
+  assert.equal(await precachedReserveManager.text(), 'network:/student-absence-system/exam-command-reserve-manager.js');
   assert.equal(await precachedSpecialCommittee.text(), 'network:/student-absence-system/exam-command-special-committee.js');
 
   failingPaths.add(new URL(cssUrl).pathname);
@@ -233,6 +237,7 @@ async function navigate(path) {
   failingPaths.add(new URL(distributionManagerUrl).pathname);
   failingPaths.add(new URL(interactiveEditorUrl).pathname);
   failingPaths.add(new URL(floorMonitorManagerUrl).pathname);
+  failingPaths.add(new URL(reserveManagerUrl).pathname);
   let cssResponsePromise;
   registered.fetch({
     request: new Request(cssUrl),
@@ -412,6 +417,16 @@ async function navigate(path) {
   const offlineFloorMonitorManager = await floorMonitorManagerResponsePromise;
   assert.equal(offlineFloorMonitorManager.status, 200, 'Independent floor-monitor manager must load from cache offline');
   assert.equal(await offlineFloorMonitorManager.text(), 'network:/student-absence-system/exam-command-floor-monitor-manager.js');
+
+  let reserveManagerResponsePromise;
+  registered.fetch({
+    request: new Request(reserveManagerUrl),
+    respondWith(promise) { reserveManagerResponsePromise = promise; },
+    waitUntil() {}
+  });
+  const offlineReserveManager = await reserveManagerResponsePromise;
+  assert.equal(offlineReserveManager.status, 200, 'Independent reserve-teacher manager must load from cache offline');
+  assert.equal(await offlineReserveManager.text(), 'network:/student-absence-system/exam-command-reserve-manager.js');
 
   let dialogViewsResponsePromise;
   registered.fetch({

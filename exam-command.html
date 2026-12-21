@@ -1321,6 +1321,15 @@
             <p>القاعدة العامة: لا يُسند للمعلم أكثر من تكليف مراقبة واحد في التاريخ نفسه، ولا يتجاوز النظام تعارض التصحيح أو مراقبة الدور أو اللجنة الخاصة أو الصف الثاني عشر. في تعديل التوزيع المعتمد فقط، يستطيع مدير النظام إسناد المعلم إلى لجنتين أو أكثر في اليوم نفسه بشرط توثيق أوقات جميع اللجان وعدم تداخلها؛ ويسجل النظام الاستثناء على كل لجنة مع إعادة التحقق قبل الحفظ والاعتماد. التوزيع الجديد لا يسمح بهذا الاستثناء. وتبقى ساعات ومكافآت الصف الثاني عشر منفصلة في التقارير.</p>
           </div>
         </section>
+        <section id="edm-reserve-settings" class="edm-policy-box" aria-label="إدارة الاحتياط">
+          <div class="edm-floor-settings-copy">
+            <h3>الاحتياط</h3>
+            <p class="edm-policy-hint">اختيار المعلمين المتاحين في اليوم والفترة أو إضافة أسماء يدوياً. تظهر الأسماء في كشف التوقيع اليومي فوق مراقبي الدور، ولا تُعدّل مقاعد اللجان.</p>
+          </div>
+          <button id="btn-exam-reserve-manager" type="button" title="معلمو الاحتياط" aria-label="إدارة معلمي الاحتياط" class="edm-floor-settings-button" aria-haspopup="dialog" aria-controls="modal-exam-reserve-manager">
+            <span aria-hidden="true">＋</span><strong>معلمو الاحتياط</strong><small>اختيار أسماء الاحتياط لليوم والفترة</small>
+          </button>
+        </section>
         <section id="edm-floor-monitor-settings" class="edm-policy-box" aria-label="إدارة مراقبي الدور">
           <div class="edm-floor-settings-copy">
             <h3>مراقبو الدور</h3>
@@ -1348,12 +1357,13 @@
 <script src="./exam-command-management-view.js?v=20261219-teacher-release-groups-2"></script>
 <script src="./exam-command-dialog-views.js?v=20261217-cross-day-exchange-2"></script>
 <script src="./exam-command-cloud.js?v=20261218-permission-workspace-5"></script>
-<script src="./exam-command-distribution-manager.js?v=20261220-biology-legacy-cohort-guard-7"></script>
+<script src="./exam-command-distribution-manager.js?v=20261221-reserve-teachers-2"></script>
 <script src="./exam-command-interactive-editor.js?v=20261220-floor-rose-matrix-10"></script>
 <script src="./exam-command-special-committee.js?v=20261218-special-session-overlap-3"></script>
 <script src="./exam-command-floor-monitor-manager.js?v=20261219-floor-exception-day-5"></script>
+<script src="./exam-command-reserve-manager.js?v=20261221-reserve-compact-1"></script>
 <script src="./exam-command-print-gates.js?v=20261214-unconditional-print-2"></script>
-<script src="./exam-command-print-center.js?v=20261221-whatsapp-roster-only-2"></script>
+<script src="./exam-command-print-center.js?v=20261221-reserve-periods-whatsapp-roster-6"></script>
 <script>
     // =========================================================================
     // MODULE 3: Application State & Storage Manager
@@ -1384,6 +1394,7 @@
       monitorNationalityByStageDate: {},
       floorMonitorAssignments: [],
       floorMonitorSubjectLabels: {},
+      reserveTeacherAssignments: [],
       grade12DedicatedTeacherIds: [],
       sharedMonitoringGroups: [],
       specialCommittee: { enabled: false, monitorCount: 1, stageIds: [], assignments: [] },
@@ -1466,6 +1477,7 @@
           monitorNationalityByStageDate: state.monitorNationalityByStageDate,
           floorMonitorAssignments: state.floorMonitorAssignments,
           floorMonitorSubjectLabels: state.floorMonitorSubjectLabels,
+          reserveTeacherAssignments: state.reserveTeacherAssignments,
           g11Selection: state.g11Selection,
           g11CommitteeSubjects: state.g11CommitteeSubjects,
           g11ClassSettings: state.g11ClassSettings,
@@ -1713,6 +1725,37 @@
               });
             })());
         if (!validFloorMonitorAssignments) return false;
+        const validReserveTeacherAssignments = parsed.reserveTeacherAssignments == null ||
+          (Array.isArray(parsed.reserveTeacherAssignments) && parsed.reserveTeacherAssignments.length <= 2000 &&
+            (() => {
+              const seen = new Set();
+              const seenNames = new Set();
+              return parsed.reserveTeacherAssignments.every(item => {
+                if (!item || typeof item !== 'object' || Array.isArray(item) ||
+                    typeof item.date !== 'string' || !/^\d{4}\/\d{2}\/\d{2}$/.test(item.date) ||
+                    typeof item.periodId !== 'string' || !item.periodId.trim() || item.periodId.length > 64 ||
+                    typeof item.teacherId !== 'string' || !item.teacherId.trim() || item.teacherId.length > 256 ||
+                    typeof item.displayName !== 'string' || !item.displayName.trim() || item.displayName.trim().length > 160 ||
+                    (item.manualOnly !== undefined && typeof item.manualOnly !== 'boolean') ||
+                    (item.manualOnly === true && !item.teacherId.startsWith('manual-reserve:')) ||
+                    (item.manualOnly !== true && item.teacherId.startsWith('manual-reserve:'))) return false;
+                const [year, month, day] = item.date.split('/').map(Number);
+                const parsedDate = new Date(Date.UTC(year, month - 1, day));
+                if (parsedDate.getUTCFullYear() !== year || parsedDate.getUTCMonth() !== month - 1 ||
+                    parsedDate.getUTCDate() !== day) return false;
+                const key = item.date + '|' + item.periodId + '|' + item.teacherId;
+                const normalizedName = item.displayName.normalize('NFKC')
+                  .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+                  .replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+                  .replace(/\s+/g, ' ').trim().toLocaleLowerCase('ar');
+                const nameKey = item.date + '|' + item.periodId + '|' + normalizedName;
+                if (seen.has(key) || seenNames.has(nameKey)) return false;
+                seen.add(key);
+                seenNames.add(nameKey);
+                return true;
+              });
+            })());
+        if (!validReserveTeacherAssignments) return false;
         const validFloorMonitorSubjectLabels = parsed.floorMonitorSubjectLabels == null ||
           (parsed.floorMonitorSubjectLabels && typeof parsed.floorMonitorSubjectLabels === 'object' &&
             !Array.isArray(parsed.floorMonitorSubjectLabels) &&
@@ -1983,6 +2026,15 @@
               ...(item.manualOnly === true ? { displayName:String(item.displayName || '').trim(), manualOnly:true } : {})
             }))
           : [];
+        state.reserveTeacherAssignments = Array.isArray(parsed.reserveTeacherAssignments)
+          ? parsed.reserveTeacherAssignments.map(item => ({
+              date:item.date,
+              periodId:item.periodId,
+              teacherId:item.teacherId,
+              displayName:String(item.displayName || '').trim(),
+              ...(item.manualOnly === true ? {manualOnly:true} : {})
+            }))
+          : [];
         state.floorMonitorSubjectLabels = parsed.floorMonitorSubjectLabels &&
           typeof parsed.floorMonitorSubjectLabels === 'object' && !Array.isArray(parsed.floorMonitorSubjectLabels)
           ? Object.fromEntries(Object.entries(parsed.floorMonitorSubjectLabels).map(([key, label]) =>
@@ -2181,7 +2233,7 @@
     // complete school snapshot merely to prove that the official state is unchanged.
     const examOfficialStateIdentityKeys = [
       'examSchedule', 'examStages', 'monitorCountByStageDate', 'monitorNationalityByStageDate',
-      'floorMonitorAssignments', 'floorMonitorSubjectLabels', 'g11Selection',
+      'floorMonitorAssignments', 'floorMonitorSubjectLabels', 'reserveTeacherAssignments', 'g11Selection',
       'g11CommitteeSubjects', 'g11ClassSettings', 'teachers',
       'teacherDirectorySubjectOverrides', 'enableGradingRelease', 'gradingReleasePolicy',
       'gradingReleaseDecisions', 'standbyRequiredPerPeriod', 'grade12DedicatedTeacherIds', 'sharedMonitoringGroups',
@@ -6794,6 +6846,7 @@
         monitorNationalityByStageDate: JSON.parse(JSON.stringify(state.monitorNationalityByStageDate || {})),
         floorMonitorAssignments: JSON.parse(JSON.stringify(state.floorMonitorAssignments || [])),
         floorMonitorSubjectLabels: JSON.parse(JSON.stringify(state.floorMonitorSubjectLabels || {})),
+        reserveTeacherAssignments: JSON.parse(JSON.stringify(state.reserveTeacherAssignments || [])),
         auditLog: JSON.parse(JSON.stringify(state.auditLog || [])),
         distributionDirty: state.distributionDirty === true,
         dirtyReason: state.dirtyReason || '',
@@ -6811,6 +6864,7 @@
       state.monitorNationalityByStageDate = snapshot.monitorNationalityByStageDate;
       state.floorMonitorAssignments = snapshot.floorMonitorAssignments;
       state.floorMonitorSubjectLabels = snapshot.floorMonitorSubjectLabels || {};
+      state.reserveTeacherAssignments = snapshot.reserveTeacherAssignments || [];
       state.auditLog = snapshot.auditLog;
       state.distributionDirty = snapshot.distributionDirty;
       state.dirtyReason = snapshot.dirtyReason;
@@ -7398,6 +7452,16 @@
     bootExamCloud();
   </script>
 
+  <section id="modal-exam-reserve-manager" class="hidden" role="dialog" aria-modal="true" aria-labelledby="exam-reserve-manager-title">
+    <div class="erm-dialog" dir="rtl">
+      <div class="erm-dialog-head">
+        <div><h2 id="exam-reserve-manager-title">معلمو الاحتياط</h2>
+          <p>اختر اليوم والفترة، ثم حدد المعلمين المتاحين أو أضف أسماء يدوياً.</p></div>
+        <button id="btn-exam-reserve-close" type="button" class="erm-close">إغلاق</button>
+      </div>
+      <div id="exam-reserve-manager-content"><p class="erm-empty">جارٍ تحميل بيانات الاحتياط...</p></div>
+    </div>
+  </section>
   <section id="modal-floor-monitor-manager" class="hidden" role="dialog" aria-modal="true" aria-labelledby="floor-monitor-manager-title">
     <div class="fm-dialog" dir="rtl">
       <div class="fm-dialog-head">

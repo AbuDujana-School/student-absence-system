@@ -313,7 +313,7 @@
     var result = Array.from(people.values());
     if (coreOnly && typeof getCoreDistributionTeacherRoster === 'function') {
       var allowed = new Set(getCoreDistributionTeacherRoster(result.map(function (x) { return x.source; }))
-        .map(function (x) { return val(x.id) || 'name:' + val(x.name).replace(/\\s+/g,' '); }));
+        .map(function (x) { return val(x.id) || 'name:' + val(x.name).replace(/\s+/g,' '); }));
       result = result.filter(function (x) { return allowed.has(x.id || 'name:' + x.name); });
     }
     return result;
@@ -348,7 +348,7 @@
         return typeof item === 'string' ? item : val(item && (item.name || item.label || item.title));
       }).filter(Boolean).join('، ');
       else if (value && typeof value === 'object') value = val(value.name || value.label || value.title || value.value);
-      value = val(value).replace(/\\s+/g,' ');
+      value = val(value).replace(/\s+/g,' ');
       if (value && !/^(غير محدد|غير محدد \\(يراقب الكل\\))$/.test(value)) return value;
     }
     return 'التخصص غير مسجل';
@@ -699,7 +699,7 @@
       duty.assignmentsByStage = byStage;
     });
     function matrixTeacherGroup(teacher) {
-      var subject = teacherSpecialty(teacher).replace(/[\\u064B-\\u065F\\u0670\\u0640]/g,'').replace(/\\s+/g,' ').trim();
+      var subject = teacherSpecialty(teacher).replace(/[\\u064B-\\u065F\\u0670\\u0640]/g,'').replace(/\s+/g,' ').trim();
       if (/اللغة العربية|عربي/.test(subject)) return 0;
       if (/اللغة الإنجليزية|انجليزي|إنجليزي/.test(subject)) return 1;
       if (/الدراسات الاجتماعية|التاريخ|الجغرافيا الاقتصادية|هذا وطني|الحضارة الإسلامية/.test(subject)) return 2;
@@ -1073,6 +1073,30 @@
         floorMonitors.push({ name:person.name, periodId:group.periodId, periodLabel:group.label });
       });
     });
+    var reserveTeachers = [], seenReserveSlots = new Set();
+    (Array.isArray(state.reserveTeacherAssignments) ? state.reserveTeacherAssignments : [])
+      .filter(function (item) {
+        return item && dateKey(item.date) === date &&
+          (periodId === undefined || val(item.periodId) === String(periodId || ''));
+      })
+      .forEach(function (item) {
+        var currentPeriodId = val(item.periodId);
+        var periodRecords = scheduledOnDate.filter(function (record) {
+          return resolvedPeriod(record) === currentPeriodId;
+        });
+        if (!floorPeriodInScope(periodRecords)) return;
+        var teacherId = String(item.teacherId || '');
+        var person = item.displayName
+          ? { id:teacherId || 'manual-reserve:' + String(item.displayName).toLocaleLowerCase('ar'),
+              name:String(item.displayName).trim() }
+          : maps.byId.get(teacherId);
+        if (!person || !val(person.name)) return;
+        var identity = String(person.id || person.name || '').trim();
+        var slotKey = identity + '|' + currentPeriodId;
+        if (!identity || seenReserveSlots.has(slotKey)) return;
+        seenReserveSlots.add(slotKey);
+        reserveTeachers.push({ name:val(person.name), periodId:currentPeriodId });
+      });
     var monitorNames = new Set();
     rows.forEach(function (x) { [x.inv1Key,x.inv2Key].forEach(function (key) { if (val(key)) monitorNames.add(val(key)); }); });
     specialRows.forEach(function (record) {
@@ -1085,6 +1109,7 @@
     return {
       date:date,day:dayName(date,first&&first.day),rows:rows,specialRows:specialRows,
       periodLabel:first && typeof getExamPeriodLabel === 'function' ? val(getExamPeriodLabel(first)) : '',
+      reserveTeachers:reserveTeachers,
       floorMonitors:floorMonitors,
       monitorCount:monitorNames.size,
     };
@@ -1203,9 +1228,11 @@
     return Math.ceil(height * 10) / 10;
   }
 
-  function signatureFloorRowMetrics(item) {
-    var lines = signatureTextLineCount(item && item.name || '—', 117, 11.5, 600);
-    return Math.ceil(Math.max(10.2, lines * (11.5 * 0.35278 * 1.2) + 2.4) * 10) / 10;
+  function signatureFloorRowMetrics(item, compactReserve) {
+    var fontSize = compactReserve ? 10 : 11.5;
+    var textWidth = compactReserve ? 82 : 117;
+    var lines = signatureTextLineCount(item && item.name || '—', textWidth, fontSize, 600);
+    return Math.ceil(Math.max(10.2, lines * (fontSize * 0.35278 * 1.2) + 2.4) * 10) / 10;
   }
 
   function signaturePartitionRows(items, finalCapacityMm, floorReserveMm) {
@@ -1256,7 +1283,7 @@
     return [];
   }
 
-  function signaturePages(date,scope,title,periodId,periodHeading) {
+  function signaturePages(date,scope,title,periodId,periodHeading,reserveGroupsOverride) {
     var model = signatureModel(date,scope,periodId);
     var rowItems = model.rows.map(function(record) {
       return { kind:'committee', record:record, height:signatureRowMetrics(record, false) };
@@ -1264,53 +1291,94 @@
     model.specialRows.forEach(function(record) {
       rowItems.push({ kind:'special', record:record, height:signatureRowMetrics(record, true) });
     });
+    var reserveSource = Array.isArray(reserveGroupsOverride)
+      ? reserveGroupsOverride.reduce(function(all,group) {
+          return all.concat((group.items || []).map(function(item,index) {
+            return Object.assign({},item,{
+              periodId:group.id,periodLabel:group.label,periodOrder:group.order,serial:index + 1,
+              showPeriodLabel:reserveGroupsOverride.length > 1
+            });
+          }));
+        },[])
+      : (model.reserveTeachers || []);
+    var reserveItems = reserveSource.filter(function(item) {
+      return val(item.name) && val(item.name) !== '—';
+    }).map(function(item,index) {
+      return {
+        name:val(item.name),serial:item.serial || index + 1,
+        periodId:val(item.periodId || periodId),
+        periodLabel:val(item.periodLabel || periodHeading),
+        // Preserve the period's column assignment through the height/layout
+        // normalization pass; dropping these fields collapses every group
+        // into column 1 even when the daily sheet has multiple periods.
+        periodOrder:Number(item.periodOrder || 1),
+        showPeriodLabel:item.showPeriodLabel === true,
+        minHeight:signatureFloorRowMetrics(item,Array.isArray(reserveGroupsOverride) && reserveGroupsOverride.length > 1)
+      };
+    });
     var floorItems = model.floorMonitors.filter(function(item) {
       return val(item.name) && val(item.name) !== '—';
     }).map(function(item, index) {
       return { name:val(item.name), serial:index + 1, minHeight:signatureFloorRowMetrics(item) };
     });
-    if (!rowItems.length && !floorItems.length) return '';
+    if (!rowItems.length && !reserveItems.length && !floorItems.length) return '';
 
     var pageBodyCapacityMm = 238;
+    var reserveHeaderReserveMm = reserveItems.length ? 16.85 : 0;
     var floorHeaderReserveMm = floorItems.length ? 16.85 : 0;
-    var floorRowsMinimumMm = floorItems.reduce(function(total, item) { return total + item.minHeight; }, 0);
+    var reserveRowsMinimumMm = reserveItems.reduce(function(total,item) { return total + item.minHeight; },0);
+    var floorRowsMinimumMm = floorItems.reduce(function(total,item) { return total + item.minHeight; },0);
+    var dutyHeaderReserveMm = reserveHeaderReserveMm + floorHeaderReserveMm;
+    var dutyRowsMinimumMm = reserveRowsMinimumMm + floorRowsMinimumMm;
+    var dutyReserveMm = dutyHeaderReserveMm + dutyRowsMinimumMm;
     var smallestCommitteeRow = rowItems.length
       ? Math.min.apply(null, rowItems.map(function(item) { return item.height; })) : 0;
-    var floorOnCommitteePage = !!(rowItems.length && floorItems.length &&
-      floorHeaderReserveMm + floorRowsMinimumMm <= pageBodyCapacityMm - smallestCommitteeRow);
-    var floorReserveMm = floorOnCommitteePage ? floorHeaderReserveMm + floorRowsMinimumMm : 0;
-    var finalCapacityMm = pageBodyCapacityMm - floorReserveMm;
+    var dutiesOnCommitteePage = !!(rowItems.length && dutyReserveMm <= pageBodyCapacityMm - smallestCommitteeRow);
+    var committeeDutyReserveMm = dutiesOnCommitteePage ? dutyReserveMm : 0;
+    var finalCapacityMm = pageBodyCapacityMm - committeeDutyReserveMm;
     var committeePages = rowItems.length
-      ? signaturePartitionRows(rowItems, finalCapacityMm, floorReserveMm) : [];
+      ? signaturePartitionRows(rowItems, finalCapacityMm, committeeDutyReserveMm) : [];
     if (rowItems.length && !committeePages.length) {
-      // A very large floor roster must not force a committee row out of its own page.
-      floorOnCommitteePage = false;
-      floorReserveMm = 0;
+      // A large reserve/floor roster must not force a committee row out of its own page.
+      dutiesOnCommitteePage = false;
+      committeeDutyReserveMm = 0;
       finalCapacityMm = pageBodyCapacityMm;
       committeePages = signaturePartitionRows(rowItems, finalCapacityMm, 0);
     }
     if (rowItems.length && !committeePages.length) {
-      // Keep an unusually long single row intact; the page is allowed to grow rather than clip its text.
+      // Keep an unusually long single row intact; the page may grow rather than clip its text.
       committeePages = rowItems.map(function(item) { return [item]; });
     }
 
+    var reserveOnlyPages = [], combinedDutyOnlyPage = false;
     var floorOnlyPages = [];
-    if (floorItems.length && !floorOnCommitteePage) {
-      var floorCapacityMm = pageBodyCapacityMm - floorHeaderReserveMm;
+    function splitDutyItems(items, headerReserveMm) {
+      var pages = [], capacity = pageBodyCapacityMm - headerReserveMm;
       var currentChunk = [], currentHeight = 0;
-      floorItems.forEach(function(item) {
-        if (currentChunk.length && currentHeight + item.minHeight > floorCapacityMm) {
-          floorOnlyPages.push(currentChunk);
+      items.forEach(function(item) {
+        if (currentChunk.length && currentHeight + item.minHeight > capacity) {
+          pages.push(currentChunk);
           currentChunk = [];
           currentHeight = 0;
         }
         currentChunk.push(item);
         currentHeight += item.minHeight;
       });
-      if (currentChunk.length) floorOnlyPages.push(currentChunk);
+      if (currentChunk.length) pages.push(currentChunk);
+      return pages;
+    }
+    if (!dutiesOnCommitteePage) {
+      // Keep the requested section order. When both sections fit, put them together
+      // on one page; otherwise paginate the reserve section before the floor section.
+      if (reserveItems.length && floorItems.length && dutyReserveMm <= pageBodyCapacityMm) {
+        combinedDutyOnlyPage = true;
+      } else {
+        if (reserveItems.length) reserveOnlyPages = splitDutyItems(reserveItems,reserveHeaderReserveMm);
+        if (floorItems.length) floorOnlyPages = splitDutyItems(floorItems,floorHeaderReserveMm);
+      }
     }
 
-    function distributeFloorHeights(items, availableHeightMm) {
+    function distributeDutyHeights(items, availableHeightMm) {
       if (!items.length) return [];
       var minimumHeight = items.reduce(function(total, item) { return total + item.minHeight; }, 0);
       var extraPerRow = Math.max(0, availableHeightMm - minimumHeight) / items.length;
@@ -1333,6 +1401,38 @@
         '<div class="sig-double-rule"><span></span><span></span></div></header>';
     }
 
+    function reserveSectionHtml(items,heights) {
+      if (!items.length) return '';
+      var groups = new Map();
+      items.forEach(function(item,index) {
+        var key = String(item.periodId || 'default');
+        if (!groups.has(key)) groups.set(key,{label:val(item.periodLabel),order:Number(item.periodOrder || 1),items:[]});
+        groups.get(key).items.push({item:item,height:heights[index] || item.minHeight});
+      });
+      var multiplePeriods = groups.size > 1 || items.some(function(item) { return item.showPeriodLabel === true; });
+      var sections = Array.from(groups.values()).map(function(group) {
+        var rows = group.items.map(function(entry,index) {
+          var item = entry.item, rowHeight = entry.height;
+          return '<tr class="floor-duty-row reserve-duty-row" style="height:' + rowHeight.toFixed(1) +
+            'mm;min-height:' + rowHeight.toFixed(1) + 'mm" data-reserve-row-height-mm="' +
+            rowHeight.toFixed(1) + '"><td class="floor-index"><bdi dir="ltr">' + (index + 1) +
+            '</bdi></td><td class="floor-name">' + esc(item.name) +
+            '</td><td class="floor-signature"></td></tr>';
+        }).join('');
+        var title = multiplePeriods && group.label
+          ? 'الاحتياط — ' + group.label : 'الاحتياط';
+        var gridColumn = multiplePeriods ? ' style="grid-column:' + (group.order === 2 ? '2' : '1') + '"' : '';
+        return '<section class="floor-duty-section reserve-duty-section"' + gridColumn + '><div class="floor-duty-title">' + esc(title) + '</div>' +
+          '<table class="os-table floor-duty-table reserve-duty-table" dir="rtl"><colgroup>' +
+          '<col style="width:8%"><col style="width:66%"><col style="width:26%"></colgroup>' +
+          '<thead><tr><th>م</th><th>اسم الموظف</th><th>التوقيع</th></tr></thead>' +
+          '<tbody>' + rows + '</tbody></table></section>';
+      }).join('');
+      return multiplePeriods
+        ? '<div class="reserve-duty-columns" dir="rtl" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2mm;direction:rtl;align-items:start">' + sections + '</div>'
+        : sections;
+    }
+
     function floorSectionHtml(items, heights) {
       if (!items.length) return '';
       var rows = items.map(function(item, index) {
@@ -1350,24 +1450,26 @@
         '<tbody>' + rows + '</tbody></table></section>';
     }
 
-    function renderPage(pageRows, pageFloors, pageFloorHeights, pageIndex, pageCount, floorOnly) {
-      var rowHeightTotal = pageRows.reduce(function(total, item) { return total + item.height; }, 0);
+    function renderPage(pageRows,pageReserves,pageReserveHeights,pageFloors,pageFloorHeights,pageIndex,pageCount,floorOnly) {
+      var rowHeightTotal = pageRows.reduce(function(total,item) { return total + item.height; },0);
       var averageRowHeight = pageRows.length ? rowHeightTotal / pageRows.length : 0;
-      var floorHeightTotal = pageFloorHeights.reduce(function(total, height) { return total + height; }, 0);
+      var reserveHeightTotal = pageReserveHeights.reduce(function(total,height) { return total + height; },0);
+      var averageReserveHeight = pageReserveHeights.length ? reserveHeightTotal / pageReserveHeights.length : 0;
+      var floorHeightTotal = pageFloorHeights.reduce(function(total,height) { return total + height; },0);
       var averageFloorHeight = pageFloorHeights.length ? floorHeightTotal / pageFloorHeights.length : 0;
-      var body = pageRows.map(function(item, index) {
+      var body = pageRows.map(function(item,index) {
         var record = item.record;
         var firstName = val(record.inv1Name) || '—';
         var hasSecondMonitor = Number(record.requiredMonitorCount || 2) > 1;
         var secondName = val(record.inv2Name) || '—';
-        var names = hasSecondMonitor ? [firstName, secondName] : [firstName];
-        var nameMarkup = names.map(function(name, nameIndex) {
+        var names = hasSecondMonitor ? [firstName,secondName] : [firstName];
+        var nameMarkup = names.map(function(name,nameIndex) {
           var monitorLabel = nameIndex === 0 ? 'المراقب الأول: ' : 'المراقب الثاني: ';
           var rowClass = hasSecondMonitor ? 'split-row' : 'sig-single-row';
           return '<div class="' + rowClass + '" aria-label="' + monitorLabel + esc(name) + '">' +
             esc(name) + '</div>';
         }).join('');
-        var signatureMarkup = names.map(function(name, nameIndex) {
+        var signatureMarkup = names.map(function(name,nameIndex) {
           var monitorLabel = nameIndex === 0 ? 'توقيع المراقب الأول:' : 'توقيع المراقب الثاني:';
           var rowClass = hasSecondMonitor ? 'split-row' : 'sig-single-row sig-single-signature';
           return '<div class="' + rowClass + '" role="img" aria-label="' + monitorLabel + '"></div>';
@@ -1395,10 +1497,12 @@
       var pageBody = '<section class="os-page' + (floorOnly ? ' os-floor-only-page' : '') +
         '" data-signature-page-index="' + (pageIndex + 1) + '" data-signature-page-count="' + pageCount +
         '" data-signature-row-height-mm="' + averageRowHeight.toFixed(1) +
-        '" data-signature-row-max-height-mm="' + (pageRows.length ? Math.max.apply(null, pageRows.map(function(item) { return item.height; })).toFixed(1) : '0') +
+        '" data-signature-row-max-height-mm="' + (pageRows.length ? Math.max.apply(null,pageRows.map(function(item) { return item.height; })).toFixed(1) : '0') +
+        '" data-reserve-row-height-mm="' + averageReserveHeight.toFixed(1) +
         '" data-floor-row-height-mm="' + averageFloorHeight.toFixed(1) +
         '" data-committee-count="' + pageRows.filter(function(item) { return item.kind === 'committee'; }).length +
-        '" data-floor-count="' + pageFloors.length + '" style="--sig-row-height:' + averageRowHeight.toFixed(1) +
+        '" data-reserve-count="' + pageReserves.length + '" data-floor-count="' + pageFloors.length +
+        '" style="--sig-row-height:' + averageRowHeight.toFixed(1) +
         'mm;--sig-floor-row-height:' + averageFloorHeight.toFixed(1) + 'mm;height:279mm;min-height:279mm;max-height:279mm">' +
         headerHtml();
       if (!floorOnly) {
@@ -1408,27 +1512,49 @@
           '<th>رقم اللجنة</th><th>الصف</th><th>المادة</th><th>أسماء المراقبين</th><th>التوقيع</th>' +
           '</tr></thead><tbody>' + body + '</tbody></table>';
       }
-      pageBody += floorSectionHtml(pageFloors, pageFloorHeights) + '</section>';
+      pageBody += reserveSectionHtml(pageReserves,pageReserveHeights) +
+        floorSectionHtml(pageFloors, pageFloorHeights) + '</section>';
       return pageBody;
     }
 
     var renderedPages = [];
-    var totalPages = committeePages.length + floorOnlyPages.length;
-    committeePages.forEach(function(pageRows, pageIndex) {
+    var totalPages = committeePages.length +
+      (dutiesOnCommitteePage ? 0 : (combinedDutyOnlyPage ? 1 : reserveOnlyPages.length + floorOnlyPages.length));
+    committeePages.forEach(function(pageRows,pageIndex) {
       var isLastCommitteePage = pageIndex === committeePages.length - 1;
-      var pageFloors = isLastCommitteePage && floorOnCommitteePage ? floorItems : [];
-      var pageRowsHeight = pageRows.reduce(function(total, item) { return total + item.height; }, 0);
-      var floorAvailableHeight = pageFloors.length
-        ? pageBodyCapacityMm - pageRowsHeight - floorHeaderReserveMm : 0;
-      var floorHeights = distributeFloorHeights(pageFloors, floorAvailableHeight);
-      renderedPages.push(renderPage(pageRows, pageFloors, floorHeights,
-        renderedPages.length, totalPages, false));
+      var pageReserves = isLastCommitteePage && dutiesOnCommitteePage ? reserveItems : [];
+      var pageFloors = isLastCommitteePage && dutiesOnCommitteePage ? floorItems : [];
+      var pageRowsHeight = pageRows.reduce(function(total,item) { return total + item.height; },0);
+      var sectionHeaders = pageReserves.length ? reserveHeaderReserveMm : 0;
+      sectionHeaders += pageFloors.length ? floorHeaderReserveMm : 0;
+      var availableRowsHeight = pageBodyCapacityMm - pageRowsHeight - sectionHeaders;
+      var reserveAvailable = pageReserves.length
+        ? reserveRowsMinimumMm + Math.max(0,availableRowsHeight - reserveRowsMinimumMm - (pageFloors.length ? floorRowsMinimumMm : 0)) : 0;
+      var reserveHeights = distributeDutyHeights(pageReserves,reserveAvailable);
+      var reserveHeightUsed = reserveHeights.reduce(function(total,height) { return total + height; },0);
+      var floorAvailable = pageFloors.length
+        ? Math.max(floorRowsMinimumMm,pageBodyCapacityMm - pageRowsHeight - sectionHeaders - reserveHeightUsed) : 0;
+      var floorHeights = distributeDutyHeights(pageFloors,floorAvailable);
+      renderedPages.push(renderPage(pageRows,pageReserves,reserveHeights,pageFloors,floorHeights,
+        renderedPages.length,totalPages,false));
     });
-    floorOnlyPages.forEach(function(pageFloors) {
-      var floorHeights = distributeFloorHeights(pageFloors, pageBodyCapacityMm - floorHeaderReserveMm);
-      renderedPages.push(renderPage([], pageFloors, floorHeights,
-        renderedPages.length, totalPages, true));
-    });
+    if (combinedDutyOnlyPage) {
+      var reserveOnlyHeights = distributeDutyHeights(reserveItems,reserveRowsMinimumMm);
+      var floorOnlyHeights = distributeDutyHeights(floorItems,floorRowsMinimumMm);
+      renderedPages.push(renderPage([],reserveItems,reserveOnlyHeights,floorItems,floorOnlyHeights,
+        renderedPages.length,totalPages,true));
+    } else {
+      reserveOnlyPages.forEach(function(pageReserves) {
+        var heights = distributeDutyHeights(pageReserves,pageBodyCapacityMm - reserveHeaderReserveMm);
+        renderedPages.push(renderPage([],pageReserves,heights,[],[],
+          renderedPages.length,totalPages,true));
+      });
+      floorOnlyPages.forEach(function(pageFloors) {
+        var heights = distributeDutyHeights(pageFloors,pageBodyCapacityMm - floorHeaderReserveMm);
+        renderedPages.push(renderPage([],[],[],pageFloors,heights,
+          renderedPages.length,totalPages,true));
+      });
+    }
     return renderedPages.join('');
   }
   // Kept as a no-op compatibility hook; the daily sheet no longer prints approval blocks.
@@ -1456,16 +1582,30 @@
         {scope:'grade12',title:'كشف التوقيع على المراقبة — الصف الثاني عشر'}
       ].forEach(function(entry) {
         var periods = signaturePeriods(date,entry.scope);
-        periods.forEach(function(period) {
-          var model = signatureModel(date,entry.scope,period.id);
-          if (!model.rows.length && !model.specialRows.length && !model.floorMonitors.length) return;
-          output.push(signaturePages(date,entry.scope,entry.title,period.id,period.label));
+        var periodModels = periods.map(function(period) {
+          return {period:period,model:signatureModel(date,entry.scope,period.id)};
+        });
+        var dailyReserveGroups = periodModels.map(function(entryModel) {
+          return {
+            id:entryModel.period.id,label:entryModel.period.label,order:periodModels.indexOf(entryModel) + 1,
+            items:(entryModel.model.reserveTeachers || []).filter(function(item) {
+              return val(item.name) && val(item.name) !== '—';
+            })
+          };
+        });
+        periodModels.forEach(function(entryModel,index) {
+          var period = entryModel.period, model = entryModel.model;
+          var includeDailyReserves = index === 0 ? dailyReserveGroups : [];
+          var hasDailyReserves = index === 0 && dailyReserveGroups.some(function(group) { return group.items.length > 0; });
+          if (!model.rows.length && !model.specialRows.length && !model.reserveTeachers.length &&
+              !model.floorMonitors.length && !hasDailyReserves) return;
+          output.push(signaturePages(date,entry.scope,entry.title,period.id,period.label,includeDailyReserves));
         });
         // Preserve a genuine special-duty sheet if a saved special appointment
         // exists without an ordinary exam period for the selected scope.
         if (!periods.length && entry.scope !== 'grade12') {
           var model = signatureModel(date,entry.scope);
-          if (model.specialRows.length || model.floorMonitors.some(function(item){return val(item.name) && val(item.name)!=='—';})) {
+          if (model.specialRows.length || model.reserveTeachers.some(function(item){return val(item.name) && val(item.name)!=='—';}) || model.floorMonitors.some(function(item){return val(item.name) && val(item.name)!=='—';})) {
             output.push(signaturePages(date,entry.scope,entry.title,undefined,''));
           }
         }
@@ -2258,6 +2398,8 @@
       '#'+ROOT_ID+' .os-page .floor-duty-table thead{display:table-header-group!important;}',
       '#'+ROOT_ID+' .os-page .floor-duty-table tr{break-inside:avoid;page-break-inside:avoid;}',
       '#'+ROOT_ID+' .os-page .floor-duty-table th,#'+ROOT_ID+' .os-page .floor-duty-table td{padding:.8mm 1mm;height:8.5mm;}',
+      '#'+ROOT_ID+' .os-page .reserve-duty-table th,#'+ROOT_ID+' .os-page .reserve-duty-table td{font-size:10pt!important;padding:.5mm .6mm!important;height:auto!important;}',
+      '#'+ROOT_ID+' .os-page .reserve-duty-table .floor-name{font-size:10pt!important;white-space:normal;overflow-wrap:anywhere;}',
       '#'+ROOT_ID+' .os-page{break-inside:avoid;page-break-inside:avoid;}',
 
       '#'+ROOT_ID+' .os-page .os-table th{background:#efefef!important;color:#000!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
@@ -2699,6 +2841,8 @@
     if (!scheduledDates.length) {
       scheduledDates = uniqueDates(activeRecords().concat(specialCommitteeRecords()));
     }
+    // WhatsApp day choices are limited to actual exam dates; correction-only
+    // and floor-only dates do not create a standalone exam roster message.
     scheduledDates = Array.from(new Set(scheduledDates.filter(Boolean))).sort();
     return calendarDateSpan(scheduledDates);
   }
@@ -2723,10 +2867,19 @@
   // Read the approved snapshot while an edit/new workspace is active so unsaved
   // floor-monitor changes never leak into messages sent to staff.
   function whatsappDailyModel() {
-    return withPrintDataSnapshot(function () { return whatsappDailyModelFromSnapshot(); });
+    // Reserve lists are independently saved in the active workspace. Capture
+    // that one explicitly before switching to the approved read snapshot so
+    // the daily message includes the saved date/period reserve roster without
+    // exposing any other unapproved committee or floor-monitor edits.
+    var savedReserveAssignments = Array.isArray(state.reserveTeacherAssignments)
+      ? state.reserveTeacherAssignments.map(function (item) { return Object.assign({},item); })
+      : [];
+    return withPrintDataSnapshot(function () {
+      return whatsappDailyModelFromSnapshot(savedReserveAssignments);
+    });
   }
 
-  function whatsappDailyModelFromSnapshot() {
+  function whatsappDailyModelFromSnapshot(reserveAssignmentsOverride) {
     var reportDates = whatsappDailyDatesFromSnapshot();
     var officialDateSet = new Set(reportDates);
     var records = activeRecords().filter(function (record) {
@@ -2737,6 +2890,8 @@
     });
     var assignments = assignmentMap(), maps = mapsForRoster(false);
     var floorSource = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
+    var reserveSource = Array.isArray(reserveAssignmentsOverride) ? reserveAssignmentsOverride :
+      (Array.isArray(state.reserveTeacherAssignments) ? state.reserveTeacherAssignments : []);
     return reportDates.map(function (date) {
       var dayRecords = records.filter(function (record) { return record.date === date; });
       var specialDayRows = specialSource.filter(function (record) { return dateKey(record.date) === date; });
@@ -2923,6 +3078,32 @@
         }
         targetPeriod.floorNames.push(val(person.name));
       });
+      // Reserve teachers are part of the same period roster in WhatsApp.
+      // They are deliberately appended as ordinary names with no reserve label.
+      reserveSource.filter(function (item) {
+        return item && dateKey(item.date) === date;
+      }).forEach(function (item) {
+        var periodId = val(item.periodId);
+        var targetPeriod = periods.find(function (period) {
+          return period.records.some(function (record) {
+            var recordPeriodId = getExamPeriodId(record);
+            return recordPeriodId === periodId || whatsappPeriodNumber(record) === Number(periodId);
+          });
+        });
+        if (!targetPeriod) return;
+        var teacherId = val(item.teacherId);
+        var person = teacherId ? maps.byId.get(teacherId) : null;
+        if (!person && val(item.displayName)) {
+          person = {id:teacherId || ('reserve-name:' + val(item.displayName).toLocaleLowerCase('ar')),
+            name:val(item.displayName)};
+        }
+        var name = val(person && person.name || item.displayName);
+        var key = person ? personKey(person) : '';
+        if (!key && name) key = 'reserve-name:' + name.normalize('NFKC').replace(/\s+/g,' ').trim().toLocaleLowerCase('ar');
+        if (!name || !key || targetPeriod.seenNames.has(key)) return;
+        targetPeriod.seenNames.add(key);
+        targetPeriod.names.push(name);
+      });
       // Correction release is a real teacher assignment for WhatsApp visibility,
       // but it is not an invigilation hour or a committee-monitoring day.
       var correctionEntries = [], correctionSeen = new Set();
@@ -2980,9 +3161,8 @@
   function whatsappDailyMessage(date) {
     var model = whatsappDailyModel().find(function (item) { return item.date === dateKey(date); });
     if (!model) return '';
-    // The WhatsApp text is a compact view of the approved daily roster only.
-    // Committee labels/subjects/roles and correction-release details belong to
-    // their dedicated reports, not to this teacher-facing message.
+    // The message is a daily list of approved period rosters only. Committee
+    // details, correction notes and reserve labels are intentionally omitted.
     var visiblePeriods = model.periods.filter(function (period) {
       return period.number === 1 || period.number === 2;
     });
@@ -2991,8 +3171,12 @@
     var formattedDate = dateParts.length === 3
       ? dateParts[2] + ' / ' + dateParts[1] + ' / ' + dateParts[0]
       : displayDate(model.date);
+    var tomorrow = new Date();
+    tomorrow.setHours(0,0,0,0);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    var titleDay = dateKey(tomorrow) === model.date ? 'غد' : model.day;
     var lines = [
-      '*📋 كشف مراقبي الاختبارات ليوم ' + model.day + '*',
+      '*📋 كشف مراقبي الاختبارات ليوم ' + titleDay + '*',
       '━━━━━━━━━━━━━━',
       '> 📅 *اليوم:* `' + model.day + '`',
       '',
