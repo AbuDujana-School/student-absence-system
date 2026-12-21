@@ -5,6 +5,13 @@
     '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
   }[ch]));
   const keyOf = (date, periodId, subjectKey) => [date, periodId, subjectKey].join('|');
+  // Saved ledgers can contain the human-readable legacy spelling while the
+  // schedule uses its canonical normalized key. Compare both through the same
+  // normalization so a day save cannot silently drop an older assignment.
+  const normalizeSubjectKey = value => String(value || '').normalize('NFKC')
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+    .replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+    .replace(/\s+/g, ' ').trim().toLocaleLowerCase('ar').slice(0, 120);
   const clockLabel = minutes => {
     const value = Number(minutes);
     if (!Number.isFinite(value) || value < 0 || value >= 1440) return '';
@@ -115,7 +122,7 @@
           const key = keyOf(day.date, period.periodId, subject.subjectKey);
           const records = assignments.filter(item =>
             item.date === day.date && String(item.periodId) === period.periodId &&
-            String(item.subjectKey || '') === subject.subjectKey
+            normalizeSubjectKey(item.subjectKey || '') === subject.subjectKey
           );
           const selectedIds = new Set(records.filter(item => item.manualOnly !== true).map(item => String(item.teacherId || '')));
           const selectedRows = records.map(item => {
