@@ -1091,6 +1091,15 @@
               name:String(item.displayName).trim() }
           : maps.byId.get(teacherId);
         if (!person || !val(person.name)) return;
+        // Grade 12 dedicated teachers belong only to the separate paid Grade 12
+        // reports. A shared date/period with Grades 9–11 must not leak them into
+        // the core reserve signature list.
+        var dedicatedGrade12Ids = Array.isArray(state.grade12DedicatedTeacherIds)
+          ? state.grade12DedicatedTeacherIds.map(String) : [];
+        var isGrade12Dedicated = person.grade12Only === true ||
+          dedicatedGrade12Ids.includes(String(teacherId || person.id || '')) ||
+          dedicatedGrade12Ids.includes(String(person.id || ''));
+        if (scope !== 'grade12' && isGrade12Dedicated) return;
         var identity = String(person.id || person.name || '').trim();
         var slotKey = identity + '|' + currentPeriodId;
         if (!identity || seenReserveSlots.has(slotKey)) return;
