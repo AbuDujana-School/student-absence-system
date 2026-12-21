@@ -21450,6 +21450,85 @@ test("assignment movement engine applies SWAP, MOVE and ROTATE across dates and 
   expect(calls.filter(call => call.action === "save_state").length).toBeGreaterThanOrEqual(3);
 });
 
+test("committee-seat movement engine moves a real seat across dates and stages", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  payload.examStages = [
+    {id:"grade9",label:"تاسع",sections:1,committeeNumbers:[1],sortOrder:9,tone:"grade9"},
+    {id:"grade10",label:"عاشر",sections:1,committeeNumbers:[21],sortOrder:10,tone:"grade10"}
+  ];
+  payload.examSchedule = [
+    {id:"cross-seat-grade9",stageId:"grade9",grade:"تاسع",day:"الأحد",
+      date:"2026/12/20",periodId:"1",start:"08:00",end:"10:00",startMin:480,endMin:600,
+      hours:2,subject:"اللغة العربية",subjKeys:["اللغة العربية"]},
+    {id:"cross-seat-grade10",stageId:"grade10",grade:"عاشر",day:"الخميس",
+      date:"2026/12/24",periodId:"1",start:"08:00",end:"10:00",startMin:480,endMin:600,
+      hours:2,subject:"الرياضيات",subjKeys:["الرياضيات"]}
+  ];
+  payload.teachers = {omani:[
+    {id:"cross-seat-source",name:"معلم المصدر",nat:"عماني",subject:"أخصائي",
+      directoryGroup:"specialists",stageIds:["grade9","grade10"],excludedDates:[]},
+    {id:"cross-seat-target",name:"المعلم شاغل الهدف",nat:"عماني",subject:"أخصائي",
+      directoryGroup:"specialists",stageIds:["grade9","grade10"],excludedDates:[]}
+  ],expat:[]};
+  payload.monitorCountByStageDate = {
+    "grade9|2026/12/20":1,"grade10|2026/12/24":1
+  };
+  payload.monitorNationalityByStageDate = {};
+  payload.assignments = [
+    {uid:"cross-seat-grade9_c1",examId:"cross-seat-grade9",stageId:"grade9",grade:"تاسع",
+      committeeNum:1,committeeLabel:"لجنة رقم 1",date:"2026/12/20",day:"الأحد",
+      subject:"اللغة العربية",subjKeys:["اللغة العربية"],periodId:"1",
+      start:"08:00",end:"10:00",startMin:480,endMin:600,hours:2,
+      inv1Id:"cross-seat-source",inv2Id:null},
+    {uid:"cross-seat-grade10_c21",examId:"cross-seat-grade10",stageId:"grade10",grade:"عاشر",
+      committeeNum:21,committeeLabel:"لجنة رقم 21",date:"2026/12/24",day:"الخميس",
+      subject:"الرياضيات",subjKeys:["الرياضيات"],periodId:"1",
+      start:"08:00",end:"10:00",startMin:480,endMin:600,hours:2,
+      inv1Id:"cross-seat-target",inv2Id:null}
+  ];
+  const calls = await openExam(page,{role:"admin",payload,workspaceMode:"edit"});
+  await expectExamBootComplete(page,15000);
+  await page.evaluate(()=>window.openExamDistributionManager());
+  await page.evaluate(()=>window.ExamInteractiveAssignmentEditor.setView("matrix"));
+  const matrix = page.locator("#edm-interactive-editor .edm-ie-matrix");
+  const sourceCard = matrix.locator(
+    'tr[data-editor-matrix-teacher="cross-seat-source"] .matrix-task.committee'
+  ).first();
+  const targetCard = matrix.locator(
+    'tr[data-editor-matrix-teacher="cross-seat-target"] .matrix-task.committee'
+  ).first();
+  await expect(sourceCard).toBeVisible();
+  await expect(targetCard).toBeVisible();
+  await sourceCard.click();
+  await targetCard.click();
+  const dialog = page.locator("#edm-interactive-editor #edm-ie-movement-dialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("2026/12/20");
+  await expect(dialog).toContainText("2026/12/24");
+  await dialog.locator("[data-eame-mode='MOVE']").click();
+  await expect(dialog.locator("#edm-ie-movement-destinations")).toBeVisible();
+  await dialog.locator("[data-eame-displaced='temporary-hold']").click();
+  await expect(dialog.locator("[data-eame-confirm]")).toBeEnabled();
+  await dialog.locator("[data-eame-confirm]").click();
+
+  await expect.poll(()=>calls.latestCloudPayload()?.officialEditWorkspace?.payload?.assignments
+    ?.find(row=>row.uid==="cross-seat-grade10_c21")?.inv1?.id||"",{timeout:15000})
+    .toBe("cross-seat-source");
+  const result = await page.evaluate(()=>({
+    source:state.assignments.find(row=>row.uid==="cross-seat-grade9_c1")?.inv1?.id||"",
+    target:state.assignments.find(row=>row.uid==="cross-seat-grade10_c21")?.inv1?.id||"",
+    holds:window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds,
+    dates:state.examSchedule.map(row=>row.date).sort(),
+    audit:state.auditLog.filter(row=>String(row.details||"").includes("محرك حركات التكليفات")).length
+  }));
+  expect(result.source).toBe("");
+  expect(result.target).toBe("cross-seat-source");
+  expect(result.holds).toEqual(["cross-seat-target"]);
+  expect(result.dates).toEqual(["2026/12/20","2026/12/24"]);
+  expect(result.audit).toBe(1);
+  expect(calls.filter(call=>call.action==="save_state").length).toBeGreaterThan(0);
+});
+
 test("teacher-day matrix colors saved correction release green and actual floor-monitor duty rose red", async ({ page }) => {
   const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
   payload.examStages = [
