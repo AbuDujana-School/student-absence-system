@@ -429,7 +429,7 @@ assert.match(interactiveEditor, /function candidateIssue\([\s\S]*?sameDayRows\.l
   'Manual edit must reject overlapping same-day committee intervals, including nested intervals that do not overlap the immediately preceding interval.');
 assert.match(interactiveEditor, /function refreshManualSameDayOverrides\(rows,\s*teacherIds(?:,[^)]*)?\)[\s\S]*?affectedIds\.has\(id\)[\s\S]*?group\.rows\.length<2[\s\S]*?intervals\.forEach\(item=>item\.row\.manualSameDayAssignmentOverrideTeacherIds\.push\(group\.id\)\)/,
   'Same-day override refresh must preserve markers globally and support scoped validation of only the teachers affected by a move.');
-assert.ok(interactiveEditor.includes('function sortTeachersByActualHours') &&
+assert.ok(interactiveEditor.includes('const sortTeachersByActualHours =') &&
   interactiveEditor.includes('actualHoursForTeacher(b,stats)-actualHoursForTeacher(a,stats)') &&
   interactiveEditor.includes('orderedFiltered=sortTeachersByActualHours(filtered,stats)'),
   'The interactive teacher matrix must use the same descending actual-hours ordering as the official combined hours PDF.');
