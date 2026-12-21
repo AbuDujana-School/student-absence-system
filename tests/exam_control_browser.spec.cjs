@@ -2690,7 +2690,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         committeeCodes: paginationCommitteeCodes,
         allCommitteesExactlyOnce: paginationCommitteeCodes.length === 25 &&
           paginationCommitteeCodes.every((value, index) => value === "9/" + (index + 1)),
-        floorMonitorOnFinalPage: finalPageText.includes("مراقبو الدور") &&
+        floorMonitorOnFinalPage: finalPageText.includes("مراقب الدور") &&
           finalPageText.includes("مراقب دور اختبار التقسيم"),
         floorMonitorPeriodOmitted: !paginationPages.at(-1)?.querySelector(".floor-period") &&
           [...(paginationPages.at(-1)?.querySelectorAll(".floor-duty-table th") || [])]
@@ -3265,7 +3265,9 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.signaturePaginationAudit.rowHeightsMm).toHaveLength(result.signaturePaginationAudit.pageCounts.length);
   expect(result.signaturePaginationAudit.rowHeightsMm.every(height => height >= 20)).toBe(true);
   expect(result.signaturePaginationAudit.floorRowHeightsMm).toHaveLength(result.signaturePaginationAudit.pageCounts.length);
-  expect(result.signaturePaginationAudit.floorRowHeightsMm.at(-1)).toBeGreaterThan(20);
+  // Reserve and floor-monitor duties now share half-width columns, so their compact row height is expected.
+  expect(result.signaturePaginationAudit.floorRowHeightsMm.at(-1)).toBeGreaterThanOrEqual(10.2);
+  expect(result.signaturePaginationAudit.floorRowHeightsMm.at(-1)).toBeLessThan(20);
   expect(result.signaturePaginationAudit.committeeCodes)
     .toEqual(Array.from({ length: 25 }, (_, index) => "9/" + (index + 1)));
   expect(result.signaturePaginationAudit.allCommitteesExactlyOnce).toBe(true);
@@ -22332,13 +22334,22 @@ test("reserve teacher manager derives Grade 11 periods from per-class official s
   const rendered = await page.evaluate(() => {
     const report = window.ExamOfficialPrintCenter.signatureHtml(["2026/12/22"]);
     const message = window.ExamOfficialPrintCenter.whatsappDailyMessage("2026/12/22");
+    const reportRoot = document.createElement("div");
+    reportRoot.innerHTML = report;
+    const reportPages = [...reportRoot.querySelectorAll(".os-page")].map(page => ({
+      period: page.querySelector(".sig-period-heading")?.textContent.trim() || "",
+      reserveTitle: page.querySelector(".reserve-duty-section .floor-duty-title")?.textContent.trim() || "",
+      reserveNames: [...page.querySelectorAll(".reserve-duty-section .floor-name")].map(node => node.textContent.trim()),
+      floorTitle: page.querySelector(".floor-monitor-duty-section .floor-duty-title")?.textContent.trim() || "",
+      floorNames: [...page.querySelectorAll(".floor-monitor-duty-section .floor-name")].map(node => node.textContent.trim())
+    }));
     const reserveRows = state.reserveTeacherAssignments.map(item => ({
       periodId: String(item.periodId), teacherId: String(item.teacherId),
       name: String(item.displayName), manualOnly: item.manualOnly === true
     }));
     const official = StorageManager.serialize().officialSnapshot || {};
     return {
-      report, message, reserveRows,
+      report, reportPages, message, reserveRows,
       officialAssignments: JSON.stringify(official.assignments || []),
       officialLockedCommittees: JSON.stringify(official.lockedCommittees || {}),
       officialDistributionVersion: official.distributionVersion,
@@ -22357,16 +22368,17 @@ test("reserve teacher manager derives Grade 11 periods from per-class official s
     { periodId: "1", teacherId: "duty-swap-teacher-2", name: "معلم تبديل 2", manualOnly: false },
     { periodId: "2", teacherId: "duty-swap-teacher-3", name: "معلم تبديل 3", manualOnly: false }
   ]);
-  expect(rendered.report).toContain("الاحتياط — الفترة الأولى");
-  expect(rendered.report).toContain("الاحتياط — الفترة الثانية");
-  expect(rendered.report).toContain("معلم تبديل 2");
-  expect(rendered.report).toContain("معلم تبديل 3");
-  expect(rendered.report.indexOf("الاحتياط — الفترة الأولى"))
-    .toBeLessThan(rendered.report.indexOf("الاحتياط — الفترة الثانية"));
-  expect(rendered.report.indexOf("معلم تبديل 2"))
-    .toBeLessThan(rendered.report.indexOf("الاحتياط — الفترة الثانية"));
-  expect(rendered.report.indexOf("معلم تبديل 3"))
-    .toBeGreaterThan(rendered.report.indexOf("الاحتياط — الفترة الثانية"));
+  expect(rendered.reportPages).toEqual([
+    {
+      period: "الفترة الأولى", reserveTitle: "الاحتياط",
+      reserveNames: ["معلم تبديل 2"], floorTitle: "", floorNames: []
+    },
+    {
+      period: "الفترة الثانية", reserveTitle: "الاحتياط",
+      reserveNames: ["معلم تبديل 3"], floorTitle: "مراقب الدور",
+      floorNames: [floorCandidate.name]
+    }
+  ]);
   expect(rendered.message).toContain("معلم تبديل 2");
   expect(rendered.message).toContain("معلم تبديل 3");
   expect(rendered.message).toContain("الفترة الأولى");
