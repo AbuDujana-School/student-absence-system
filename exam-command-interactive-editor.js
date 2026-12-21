@@ -2162,6 +2162,10 @@ function renderKpis(rows,computed,validationDeferred=false) {
     return issue;
   }
   function moveMatrixCardAcrossDays(data,targetTeacherId,targetUid,targetSlot) {
+    if(currentMode()==='edit'){
+      notify('تم إيقاف مسار النقل القديم بين خلايا المعلمين مؤقتاً حتى لا يودع مراقبين في الحفظ المؤقت تلقائياً. اختر مقعد لجنة مصدراً ثم بطاقة لجنة هدفاً في المصفوفة.','warning');
+      return false;
+    }
     const issue=matrixCardDropIssue(data,targetTeacherId,
       rowsCache.find(row=>String(row.uid)===String(targetUid))?.date);
     if(issue){notify(issue,'error');return false;}
@@ -2216,6 +2220,10 @@ function renderKpis(rows,computed,validationDeferred=false) {
     return true;
   }
   function moveMatrixCardToTeacher(data,targetTeacherId,targetDate) {
+    if(currentMode()==='edit'){
+      notify('اختر بطاقة لجنة هدفاً محددة بدلاً من خلية المعلم العامة؛ لا يُنقل أي شاغل إلى الحفظ المؤقت دون اختيار صريح.','warning');
+      return false;
+    }
     const issue=matrixCardDropIssue(data,targetTeacherId,targetDate);
     if(issue){notify(issue,'error');return false;}
     const sourceRow=rowsCache.find(row=>String(row.uid)===String(data?.fromUid||''));
@@ -2635,27 +2643,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
   function approve(){if(mode==='proposal')byId('edm-proposal-approve')?.click();else if(mode==='edit')byId('exam-workspace-approve-edit')?.click();}
   function activateMatrixTargetCell(matrixCell) {
     if(!matrixCell||!selected||currentMode()!=='edit')return false;
-    const targetTeacherId=String(matrixCell.dataset.editorTargetTeacher||'');
-    if(targetTeacherId===String(selected.teacherId||'')){
-      selected=null;
-      root?.querySelectorAll('.matrix-task.committee.selected').forEach(item=>{
-        item.classList.remove('selected');item.setAttribute('aria-pressed','false');
-      });
-      notify('أُلغي تحديد بطاقة اللجنة.','info');
-      return true;
-    }
-    const source={...selected};
-    selected=null;
-    const moved=moveMatrixCardToTeacher(source,targetTeacherId,
-      String(matrixCell.dataset.editorTargetDate||''));
-    if(!moved){
-      selected=source;
-      const selectedCard=[...(root?.querySelectorAll('.matrix-task.committee[data-editor-uid][data-editor-slot]')||[])]
-        .find(item=>item.dataset.editorUid===String(source.fromUid||'')&&
-          item.dataset.editorSlot===String(source.fromSlot||''));
-      selectedCard?.classList.add('selected');
-      selectedCard?.setAttribute('aria-pressed','true');
-    }
+    notify('لإتمام حركة آمنة، اختر بطاقة لجنة هدفاً محددة بدلاً من خلية اليوم العامة. اختر المقعد الفعلي حتى لا يُنقل أي معلم إلى الحفظ المؤقت ضمنياً.','info');
     return true;
   }
   function activateMatrixCard(matrixCard) {
@@ -2680,16 +2668,18 @@ function renderKpis(rows,computed,validationDeferred=false) {
         });
         matrixCard.classList.add('selected');
         matrixCard.setAttribute('aria-pressed','true');
-        notify('تم تحديد بطاقة '+(row.committeeLabel||('لجنة '+(row.committeeNum||'')))+
-          ' بدلاً من البطاقة السابقة.','info');
+        notify('تم تحديد بطاقة مصدر جديدة للمعلم نفسه.','info');
         return true;
       }
-      if(!selected.fromUid){
-        move({...selected},uid,slot);
+      if(selected.fromUid){
+        const source={...selected};
+        selected=null;
+        const ok=previewCommitteeMovement(source,uid,slot);
+        if(!ok)selected=source;
         return true;
       }
-      const cell=matrixCard.closest('[data-editor-matrix-drop="true"]');
-      if(cell){activateMatrixTargetCell(cell);return true;}
+      move({...selected},uid,slot);
+      return true;
     }
     selected={teacherId:String(teacher.id),fromUid:uid,fromSlot:slot};
     root?.querySelectorAll('.matrix-task.committee.selected').forEach(item=>{
@@ -2697,8 +2687,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
     });
     matrixCard.classList.add('selected');
     matrixCard.setAttribute('aria-pressed','true');
-    notify('تم تحديد '+teacherName(teacher)+' من '+(row.committeeLabel||('لجنة '+(row.committeeNum||'')))+
-      '. اختر خلية المعلم واليوم الهدف؛ وإذا كان اليوم مختلفاً فستختار لجنة من مقاعد ذلك اليوم.','info');
+    notify('تم تحديد مقعد المصدر. اختر بطاقة لجنة هدفاً لإظهار SWAP أو MOVE؛ ويمكن تحديد ثلاثة مقاعد أو أكثر للتدوير.','info');
     return true;
   }
   function clickHandler(event) {
