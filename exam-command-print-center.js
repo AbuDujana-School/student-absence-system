@@ -313,7 +313,7 @@
     var result = Array.from(people.values());
     if (coreOnly && typeof getCoreDistributionTeacherRoster === 'function') {
       var allowed = new Set(getCoreDistributionTeacherRoster(result.map(function (x) { return x.source; }))
-        .map(function (x) { return val(x.id) || 'name:' + val(x.name).replace(/\\s+/g,' '); }));
+        .map(function (x) { return val(x.id) || 'name:' + val(x.name).replace(/\s+/g,' '); }));
       result = result.filter(function (x) { return allowed.has(x.id || 'name:' + x.name); });
     }
     return result;
@@ -348,7 +348,7 @@
         return typeof item === 'string' ? item : val(item && (item.name || item.label || item.title));
       }).filter(Boolean).join('، ');
       else if (value && typeof value === 'object') value = val(value.name || value.label || value.title || value.value);
-      value = val(value).replace(/\\s+/g,' ');
+      value = val(value).replace(/\s+/g,' ');
       if (value && !/^(غير محدد|غير محدد \\(يراقب الكل\\))$/.test(value)) return value;
     }
     return 'التخصص غير مسجل';
@@ -699,7 +699,7 @@
       duty.assignmentsByStage = byStage;
     });
     function matrixTeacherGroup(teacher) {
-      var subject = teacherSpecialty(teacher).replace(/[\\u064B-\\u065F\\u0670\\u0640]/g,'').replace(/\\s+/g,' ').trim();
+      var subject = teacherSpecialty(teacher).replace(/[\\u064B-\\u065F\\u0670\\u0640]/g,'').replace(/\s+/g,' ').trim();
       if (/اللغة العربية|عربي/.test(subject)) return 0;
       if (/اللغة الإنجليزية|انجليزي|إنجليزي/.test(subject)) return 1;
       if (/الدراسات الاجتماعية|التاريخ|الجغرافيا الاقتصادية|هذا وطني|الحضارة الإسلامية/.test(subject)) return 2;
@@ -3092,7 +3092,7 @@
         }
         var name = val(person && person.name || item.displayName);
         var key = person ? personKey(person) : '';
-        if (!key && name) key = 'reserve-name:' + name.normalize('NFKC').replace(/\\s+/g,' ').trim().toLocaleLowerCase('ar');
+        if (!key && name) key = 'reserve-name:' + name.normalize('NFKC').replace(/\s+/g,' ').trim().toLocaleLowerCase('ar');
         if (!name || !key || targetPeriod.seenNames.has(key)) return;
         targetPeriod.seenNames.add(key);
         targetPeriod.names.push(name);
@@ -3186,13 +3186,13 @@
       lines.push(period.names.length
         ? period.names.map(function (name, nameIndex) {
             return (nameIndex + 1) + '. ' + name;
-          }).join('\\n')
+          }).join('\n')
         : 'لا توجد أسماء مراقبين مسندة في التكليفات المحفوظة.');
     });
     lines.push('');
     lines.push('*والله ولي التوفيق*');
     lines.push('━━━━━━━━━━━━━');
-    return lines.join('\\n');
+    return lines.join('\n');
   }
   function renderWhatsAppDailyControls(preferredDate) {
     var section = document.getElementById('official-print-center-controls');
