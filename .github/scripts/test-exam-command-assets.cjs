@@ -67,7 +67,7 @@ inlineExamScripts.forEach((match, index) => {
 assert.equal((html.match(/function executePrint\(/g) || []).length, 1,
   'Exam Control must define the Grade 12 print route only once');
 
-const stylesheetHref = './exam-command.css?v=20261220-exam-command-palette-final-2';
+const stylesheetHref = './exam-command.css?v=20261221-reserve-toast-layer-1';
 const coreScriptHref = './exam-command-core.js?v=20261214-science-directory-1';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
 const rulesScriptHref = './exam-command-rules.js?v=20261221-manager-selected-release-dates-1';
@@ -1327,7 +1327,7 @@ assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML cl
 
 assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v365['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v227['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v228['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
