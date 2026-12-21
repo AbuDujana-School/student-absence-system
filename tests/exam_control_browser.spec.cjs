@@ -2551,6 +2551,9 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     .toContainEqual(expect.objectContaining({
       displayName:"مراقب خارجي للاختبار", manualOnly:true
     }));
+  await expect.poll(() => page.evaluate(() => state.floorMonitorAssignments.some(item =>
+    item.displayName === "مراقب خارجي للاختبار" && item.manualOnly === true
+  )), {timeout:15000}).toBe(true);
   const externalRosterCheck = await page.evaluate(() => {
     const envelope = StorageManager.serialize();
     const official = envelope.schemaVersion === 8 ? envelope.officialSnapshot : envelope;
