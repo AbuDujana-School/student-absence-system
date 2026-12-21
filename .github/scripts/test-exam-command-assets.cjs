@@ -576,6 +576,7 @@ assert.ok(reserveManager.includes('index += 3') &&
   'Reserve selector must show three names per compact column, accept pasted names and save them together');
 assert.ok(distributionManager.includes('window.ExamReserveManagerAPI') &&
   distributionManager.includes('isCoreTeacherUnavailableOnDate') &&
+  distributionManager.includes('ConstraintValidator.isGradingReleaseDay') &&
   distributionManager.includes('floorMonitorAssignments') &&
   distributionManager.includes('reserveTeacherAssignments'),
   'Reserve candidates must use same-day duty and correction availability checks and persist independently');
