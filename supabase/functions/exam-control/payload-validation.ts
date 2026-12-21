@@ -457,7 +457,7 @@ function validWorkspaceEditorState(value: unknown): boolean {
     for (const rawRecord of value.movementUndoStack) {
       if (!isPlainObject(rawRecord)) return false;
       const record = rawRecord;
-      const recordFields = new Set(["operationId", "type", "deltas", "holdDelta", "createdAt"]);
+      const recordFields = new Set(["operationId", "type", "deltas", "holdDelta", "holdDeltas", "createdAt"]);
       if (Object.keys(record).some(key => !recordFields.has(key)) ||
           typeof record.operationId !== "string" || !record.operationId.trim() ||
           record.operationId.length > 128 || operationIds.has(record.operationId) ||
@@ -475,14 +475,24 @@ function validWorkspaceEditorState(value: unknown): boolean {
             typeof delta.afterTeacherId !== "string" || delta.afterTeacherId.length > 256) return false;
         seatIds.add(delta.seatId);
       }
-      if (record.holdDelta !== undefined && record.holdDelta !== null) {
-        if (!isPlainObject(record.holdDelta)) return false;
-        const hold = record.holdDelta;
-        if (Object.keys(hold).some(key => !["holdId", "teacherId", "fromSeatId", "operationId"].includes(key)) ||
-            typeof hold.holdId !== "string" || !hold.holdId.trim() || hold.holdId.length > 256 ||
-            typeof hold.teacherId !== "string" || !hold.teacherId.trim() || hold.teacherId.length > 256 ||
-            typeof hold.fromSeatId !== "string" || !hold.fromSeatId.trim() || hold.fromSeatId.length > 320 ||
-            typeof hold.operationId !== "string" || hold.operationId !== record.operationId) return false;
+      const validHoldRecord = (rawHold: unknown): boolean => {
+        if (!isPlainObject(rawHold)) return false;
+        const hold = rawHold;
+        return !Object.keys(hold).some(key => !["holdId", "teacherId", "fromSeatId", "operationId"].includes(key)) &&
+          typeof hold.holdId === "string" && !!hold.holdId.trim() && hold.holdId.length <= 256 &&
+          typeof hold.teacherId === "string" && !!hold.teacherId.trim() && hold.teacherId.length <= 256 &&
+          typeof hold.fromSeatId === "string" && !!hold.fromSeatId.trim() && hold.fromSeatId.length <= 320 &&
+          typeof hold.operationId === "string" && hold.operationId === record.operationId;
+      };
+      if (record.holdDelta !== undefined && record.holdDelta !== null && !validHoldRecord(record.holdDelta)) return false;
+      if (record.holdDeltas !== undefined) {
+        if (!Array.isArray(record.holdDeltas) || record.holdDeltas.length > 120 ||
+            !record.holdDeltas.every(validHoldRecord)) return false;
+        const holdIds = new Set<string>();
+        for (const hold of record.holdDeltas) {
+          if (holdIds.has(hold.teacherId)) return false;
+          holdIds.add(hold.teacherId);
+        }
       }
       if (record.createdAt !== undefined &&
           (typeof record.createdAt !== "string" || record.createdAt.length > 40 ||
