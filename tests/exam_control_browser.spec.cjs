@@ -2669,7 +2669,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   // The selector lists all official exam days; sharing stays disabled without saved assignments.
   await expect(page.locator("#official-whatsapp-days [data-wa-date]")).toHaveCount(9);
   await expect(page.locator("[data-wa-open]")).toBeDisabled();
-  const result = await page.evaluate(() => {
+  const result = await page.evaluate(async () => {
     const timetableModel = ExamOfficialPrintCenter.timetableModel();
     const timetable = ExamOfficialPrintCenter.timetableHtml();
     const matrixModel = ExamOfficialPrintCenter.matrixModel();
@@ -2752,6 +2752,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     });
     const originalOmaniRoster = state.teachers.omani;
     const originalStandbyPlan = state.standbyPlan;
+    const originalReserveAssignments = state.reserveTeacherAssignments;
     state.teachers.omani = originalOmaniRoster.concat([{ id:"official-reserve-1", name:"معلم احتياط فعلي" }]);
     state.standbyPlan = { byPeriod: {
       "2026/12/20|2": {
@@ -2759,15 +2760,71 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         additionalTeachers:[{ id:"official-print-6", name:"مرشح احتياط غير معتمد" }]
       }
     }};
-    state.standbyPlan.byPeriod["2026/12/20|2"].teachers.push({ id:"official-print-12-only", name:"معلم ثاني عشر حصري" });
-    state.standbyPlan.byPeriod["2026/12/20|2"].teachers.push({ id:"official-print-5", name:"معلم مراقبة إضافي" });
+    // The official signature sheet reads the separately saved reserve ledger,
+    // not the standby recommendation cache used by other panels.
+    const whatsappWithReserve = ExamOfficialPrintCenter.whatsappDailyMessage("2026/12/20");
+    state.reserveTeacherAssignments = [
+      { date:"2026/12/20", periodId:"2", teacherId:"official-reserve-1" },
+      { date:"2026/12/20", periodId:"2", teacherId:"official-print-12-only" },
+      { date:"2026/12/20", periodId:"2", teacherId:"official-print-5" }
+    ];
     const matrixWithReserveModel = ExamOfficialPrintCenter.matrixModel();
     const matrixWithReserve = ExamOfficialPrintCenter.matrixHtml();
     const signatureWithReserveModel = ExamOfficialPrintCenter.signatureModel("2026/12/20", "core", "2");
     const signatureWithReserve = ExamOfficialPrintCenter.signatureHtml("2026/12/20");
-    const whatsappWithReserve = ExamOfficialPrintCenter.whatsappDailyMessage("2026/12/20");
+    // Verify the actual DOCX package contains the same reserve and floor-monitor
+    // names rendered by the PDF HTML, not merely that the download button works.
+    const originalCreateObjectURL = URL.createObjectURL;
+    const originalAnchorClick = HTMLAnchorElement.prototype.click;
+    // Pin the actual export controls to the exact day whose PDF/Word rows
+    // are being compared; do not depend on whichever range a prior test left.
+    ExamOfficialPrintCenter.refreshDateOptions();
+    const dateMode = document.getElementById("official-print-date-mode");
+    const singleDate = document.getElementById("official-print-date-single");
+    const originalDateControls = {
+      mode:dateMode?.value || "all",
+      single:singleDate?.value || "",
+      from:document.getElementById("official-print-date-from")?.value || "",
+      to:document.getElementById("official-print-date-to")?.value || ""
+    };
+    if (!singleDate || ![...singleDate.options].some(option => option.value === "2026/12/20")) {
+      throw new Error("The Word regression date 2026/12/20 is not available in the official print controls");
+    }
+    dateMode.value = "single";
+    singleDate.value = "2026/12/20";
+    dateMode.dispatchEvent(new Event("change", { bubbles:true }));
+    singleDate.dispatchEvent(new Event("change", { bubbles:true }));
+    let signatureWordXml = "";
+    let signatureWordBlobRead = Promise.resolve();
+    URL.createObjectURL = function(blob) {
+      signatureWordBlobRead = blob.text().then(text => { signatureWordXml = text; });
+      return "blob:signature-word-test";
+    };
+    HTMLAnchorElement.prototype.click = function() {};
+    const signatureWordStarted = ExamOfficialPrintCenter.downloadSignatureWord("signature");
+    await signatureWordBlobRead;
+    URL.createObjectURL = originalCreateObjectURL;
+    HTMLAnchorElement.prototype.click = originalAnchorClick;
+    // Restore the exact print filter to keep the rest of this broad regression
+    // independent of the one-day DOCX capture above.
+    dateMode.value = originalDateControls.mode;
+    dateMode.dispatchEvent(new Event("change", { bubbles:true }));
+    const restoreSelect = (id,value) => {
+      const select = document.getElementById(id);
+      if (select && [...select.options].some(option => option.value === value)) select.value = value;
+    };
+    restoreSelect("official-print-date-single",originalDateControls.single);
+    restoreSelect("official-print-date-from",originalDateControls.from);
+    restoreSelect("official-print-date-to",originalDateControls.to);
+    dateMode.dispatchEvent(new Event("change", { bubbles:true }));
+    document.getElementById("official-print-date-from")?.dispatchEvent(new Event("change", { bubbles:true }));
+    document.getElementById("official-print-date-to")?.dispatchEvent(new Event("change", { bubbles:true }));
+    const signatureWordContainsReserve = signatureWordXml.includes("معلم احتياط فعلي");
+    const signatureWordContainsFloor = signatureWordXml.includes("معلم مراقب دور فعلي") ||
+      signatureWordXml.includes("مجيد العقمي");
     state.teachers.omani = originalOmaniRoster;
     state.standbyPlan = originalStandbyPlan;
+    state.reserveTeacherAssignments = originalReserveAssignments;
     const summaryModel = ExamOfficialPrintCenter.summaryModel();
     const summary = ExamOfficialPrintCenter.summaryHtml();
     const initialReleaseRows = ExamOfficialPrintCenter.releaseModel();
@@ -2942,6 +2999,11 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       whatsappSpecialCommitteeNameIncluded:whatsappSpecialCommitteeMessage.includes("مراقب اللجنة الخاصة"),
       whatsappSpecialCommitteeHasNoRoleLabel:!whatsappSpecialCommitteeMessage.includes("اللجنة الخاصة:"),
       whatsappWithReserve,
+      signatureWordStarted,
+      signatureWordContainsReserve,
+      signatureWordContainsFloor,
+      signatureHtmlContainsReserve:signatureWithReserve.includes("معلم احتياط فعلي"),
+      signatureHtmlContainsFloor:signatureWithReserve.includes("معلم مراقب دور فعلي"),
       whatsappOmitsLegacyReserve: !whatsappWithReserve.includes("معلم احتياط فعلي") &&
         !whatsappWithReserve.includes("الاحتياط:"),
       whatsappReserveSuggestionExcluded: !whatsappWithReserve.includes("مرشح احتياط غير معتمد"),
@@ -3154,9 +3216,11 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         ) !== null;
       })(),
       signatureOmitsEmptyReserveSection: !signature.includes("reserve-signature-section") && !grade12SignatureHtml.includes("reserve-signature-section"),
-      signatureOmitsLegacyReserve: !signatureWithReserve.includes("معلمو الاحتياط") &&
-        !signatureWithReserve.includes("معلم ثاني عشر حصري") &&
-        !Object.hasOwn(signatureWithReserveModel, "reserveNames"),
+      signatureIncludesSavedReserve: signatureWithReserve.includes("معلم احتياط فعلي"),
+      signatureOmitsUnapprovedReserveSuggestion: !signatureWithReserve.includes("مرشح احتياط غير معتمد"),
+      signatureOmitsGrade12OnlyReserve: !signatureWithReserve.includes("معلم ثاني عشر حصري"),
+      signatureOmitsLegacyReserveTitle: !signatureWithReserve.includes("معلمو الاحتياط"),
+      signatureOmitsLegacyReserveNamesProperty: !Object.hasOwn(signatureWithReserveModel, "reserveNames"),
       matrixHasNoLegacyReserve: !matrixWithReserve.includes("om-reserve-cell") &&
         !Object.hasOwn(matrixWithReserveModel.duties.get("id:official-print-12-only|2026/12/20") || {}, "reserve"),
       matrixHasFirstPeriod: matrix.includes('<td class="om-day-cell om-assigned-cell om-ref-committee-cell">'),
@@ -3538,6 +3602,11 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.timetableOmitsGrade12).toBe(true);
   expect(result.timetableHasTimes).toBe(true);
   expect(result.signatureHasMonitors).toBe(true);
+  expect(result.signatureWordStarted).toBe(true);
+  expect(result.signatureHtmlContainsReserve).toBe(true);
+  expect(result.signatureHtmlContainsFloor).toBe(true);
+  expect(result.signatureWordContainsReserve).toBe(true);
+  expect(result.signatureWordContainsFloor).toBe(true);
   // The external name added in the active draft must not leak into official print output.
   expect(result.signatureHasNewExternalFloorMonitor).toBe(true);
   expect(result.whatsappHasNewExternalFloorMonitor).toBe(true);
@@ -3579,7 +3648,19 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.matrixHasReadableFloorMonitor).toBe(true);
   expect(result.matrixHasNoReserveStyles).toBe(true);
   expect(result.matrixHasNoLegacyReserve).toBe(true);
-  expect(result.signatureOmitsLegacyReserve).toBe(true);
+  expect({
+    savedReserve:result.signatureIncludesSavedReserve,
+    unapprovedSuggestionExcluded:result.signatureOmitsUnapprovedReserveSuggestion,
+    grade12OnlyExcluded:result.signatureOmitsGrade12OnlyReserve,
+    legacyTitleExcluded:result.signatureOmitsLegacyReserveTitle,
+    legacyModelPropertyExcluded:result.signatureOmitsLegacyReserveNamesProperty
+  }, JSON.stringify(result)).toEqual({
+    savedReserve:true,
+    unapprovedSuggestionExcluded:true,
+    grade12OnlyExcluded:true,
+    legacyTitleExcluded:true,
+    legacyModelPropertyExcluded:true
+  });
   expect(result.matrixHasVerticalCorrectionStyle).toBe(true);
   expect(result.matrixHasVerticalCommittee).toBe(true);
   expect(result.matrixGradeOrder[0]).toBe("grade9");

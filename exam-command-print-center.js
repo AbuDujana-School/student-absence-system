@@ -1091,6 +1091,15 @@
               name:String(item.displayName).trim() }
           : maps.byId.get(teacherId);
         if (!person || !val(person.name)) return;
+        // Grade 12 dedicated teachers belong only to the separate paid Grade 12
+        // reports. A shared date/period with Grades 9–11 must not leak them into
+        // the core reserve signature list.
+        var dedicatedGrade12Ids = Array.isArray(state.grade12DedicatedTeacherIds)
+          ? state.grade12DedicatedTeacherIds.map(String) : [];
+        var isGrade12Dedicated = person.grade12Only === true ||
+          dedicatedGrade12Ids.includes(String(teacherId || person.id || '')) ||
+          dedicatedGrade12Ids.includes(String(person.id || ''));
+        if (scope !== 'grade12' && isGrade12Dedicated) return;
         var identity = String(person.id || person.name || '').trim();
         var slotKey = identity + '|' + currentPeriodId;
         if (!identity || seenReserveSlots.has(slotKey)) return;
@@ -2115,8 +2124,17 @@
   function signatureWordDutyGrid(page) {
     var grid = page.querySelector('.signature-duty-grid');
     if (!grid) return '';
-    var reserve = grid.querySelector(':scope > .reserve-duty-section, :scope > .reserve-duty-columns');
-    var floor = grid.querySelector(':scope > .floor-monitor-duty-section');
+    // Word generation must not depend on :scope support or a particular
+    // wrapper depth: the PDF renderer may emit either a single reserve section
+    // or a two-period reserve-columns wrapper, followed by the floor section.
+    var directChildren = Array.from(grid.children || []);
+    var reserve = directChildren.find(function (child) {
+      return child.classList && (child.classList.contains('reserve-duty-section') ||
+        child.classList.contains('reserve-duty-columns'));
+    }) || grid.querySelector('.reserve-duty-columns, .reserve-duty-section');
+    var floor = directChildren.find(function (child) {
+      return child.classList && child.classList.contains('floor-monitor-duty-section');
+    }) || grid.querySelector('.floor-monitor-duty-section');
     var width = 5386;
     var reserveContent = reserve
       ? signatureWordDutyContainer(reserve, width, reserve.classList.contains('reserve-duty-columns'))
