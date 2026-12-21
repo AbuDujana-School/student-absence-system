@@ -1722,12 +1722,15 @@ test("subject correction release blocks committee seats and new floor-monitor du
     const teacher = [...state.teachers.omani, ...state.teachers.expat]
       .find(item => item.id === "correction-release-math-teacher");
     const date = "2026/12/24";
+    const initialFloorRows = state.floorMonitorAssignments.map(item => ({ ...item }));
+    state.floorMonitorAssignments = [];
     const candidates = window.ExamFloorMonitorManagerAPI.getCandidates(date, "1", "العلوم");
     const candidateIds = [
       ...(candidates.exception || []),
       ...(candidates.subject || []),
       ...(candidates.other || [])
     ].map(item => String(item.id));
+    state.floorMonitorAssignments = initialFloorRows;
     const releasePlanBefore = ConstraintValidator.buildReleaseMap(state.examSchedule, [teacher]);
     const mathRow = releasePlanBefore.scheduleRows.find(row =>
       row.examId === "correction-release-math-exam" && row.groupId === "math"
