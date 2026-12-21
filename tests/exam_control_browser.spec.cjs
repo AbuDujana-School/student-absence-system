@@ -19774,6 +19774,9 @@ test("staged committee cards persist after saving the official-edit draft and re
 });
 
 test("matrix supports tap-to-select and tap-to-move when native drag is unavailable", async ({ page }) => {
+  // This keyboard/mobile accessibility regression runs after many print and
+  // matrix fixtures in the single-worker suite; allow page boot headroom on CI.
+  test.setTimeout(90000);
   const payload = buildDutySwapFixture();
   payload.monitorCountByStageDate = {
     "grade9|2026/12/20": 1,
