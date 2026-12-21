@@ -24,10 +24,12 @@ on:
       - 'exam-command-allocation.js'
       - 'exam-command-ui-helpers.js'
       - 'exam-command-fairness.js'
+      - 'exam-command-interactive-editor.js'
       - 'exam-control-integration.js'
       - 'index.html'
       - 'sw.js'
       - '.github/scripts/test-exam-committees-view.cjs'
+      - '.github/scripts/test-exam-free-day-auto-cover.cjs'
       - '.github/scripts/test-exam-command-assets.cjs'
       - '.github/scripts/test-sw-navigation.cjs'
       - '.github/workflows/exam-committees-regression.yml'
@@ -55,6 +57,7 @@ on:
       - 'index.html'
       - 'sw.js'
       - '.github/scripts/test-exam-committees-view.cjs'
+      - '.github/scripts/test-exam-free-day-auto-cover.cjs'
       - '.github/scripts/test-exam-command-assets.cjs'
       - '.github/workflows/exam-committees-regression.yml'
 
@@ -90,8 +93,11 @@ jobs:
           node --check exam-command-allocation.js
           node --check exam-command-ui-helpers.js
           node --check exam-command-fairness.js
+          node --check exam-command-interactive-editor.js
           node --check sw.js
+          node --check exam-command-fairness.js
           node --check .github/scripts/test-exam-committees-view.cjs
+          node --check .github/scripts/test-exam-free-day-auto-cover.cjs
       - name: Syntax-check inline JavaScript in HTML
         run: |
           node <<'NODE'
@@ -117,5 +123,7 @@ jobs:
         run: node .github/scripts/test-exam-command-assets.cjs
       - name: Run exam committees regression tests
         run: node .github/scripts/test-exam-committees-view.cjs
+      - name: Run free-day auto-cover safety tests
+        run: node .github/scripts/test-exam-free-day-auto-cover.cjs
       - name: Run special committee external-monitor and print tests
         run: node .github/scripts/test-special-committee-print.cjs
