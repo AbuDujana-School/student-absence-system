@@ -23000,7 +23000,7 @@ test("daily signature Word export includes the 22 December reserve and floor-mon
     "معلم احتياط يوم الثلاثاء 1",
     "معلم احتياط يوم الثلاثاء 2"
   ]);
-  expect(preview.floorNames).toContain("معلم اختبار 111");
+  expect(preview.floorNames, JSON.stringify({ liveLedgerDiagnostics, preview, periodId, subjectKey })).toContain("معلم اختبار 111");
   expect(preview.dutyPages).toBeGreaterThan(0);
   await page.locator("#official-print-preview-dialog [data-preview-close]").click();
   await expect(page.locator("#official-print-preview-dialog")).toHaveCount(0);
