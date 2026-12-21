@@ -1696,6 +1696,10 @@
       span.style.cssText += ';unicode-bidi:bidi-override;white-space:nowrap;';
       replaceNode(node,span);
     });
+    // Preserve blank signature cells when Word imports HTML; empty block elements may otherwise collapse.
+    Array.from(host.querySelectorAll('.sig-signatures .split-row,.sig-signatures .sig-single-row,.floor-duty-table .floor-signature')).forEach(function(node) {
+      if (!String(node.textContent || '').trim()) node.innerHTML = '&nbsp;';
+    });
     var pages = Array.from(host.querySelectorAll('.os-page'));
     pages.forEach(function(page,index) {
       page.style.height = '279mm';
