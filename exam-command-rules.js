@@ -1475,7 +1475,7 @@ const ConstraintValidator = {
       const fixedRows = scheduleRows.filter(row =>
         row.policyLocked && row.status === 'released' && validExamDate(row.releaseDate)
       );
-      const offsets = new Map(manualRows.map(row => [String(row.key), 3]));
+      const offsets = new Map(manualRows.map(row => [String(row.key), 1]));
       const workingDate = (row, offset) =>
         getSchoolWorkingDayDate(row.examDate, offset).replace(/-/g, '/');
 
@@ -1634,7 +1634,7 @@ const ConstraintValidator = {
           const key = String(row.key);
           const currentOffset = offsets.get(key) || 3;
           let best = null;
-          for (const candidateOffset of [4, 5, 6, 7, 8, 9, 10]) {
+          for (const candidateOffset of [2, 3, 4, 5, 6, 7, 8, 9, 10]) {
             if (candidateOffset === currentOffset) continue;
             const candidateOffsets = new Map(offsets);
             candidateOffsets.set(key, candidateOffset);
@@ -1655,7 +1655,7 @@ const ConstraintValidator = {
       }
 
       manualRows.forEach(row => {
-        const offset = offsets.get(String(row.key)) || 3;
+        const offset = offsets.get(String(row.key)) || 1;
         const date = workingDate(row, offset);
         row.recommendedReleaseOffset = offset;
         row.recommendedReleaseDate = date;
