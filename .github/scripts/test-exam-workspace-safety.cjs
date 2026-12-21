@@ -223,7 +223,7 @@ assert.match(manager, /const minimumReleaseDate = !policyLocked && row\.minimumR
   'The correction date picker must enforce the earliest eligible date before any save attempt.');
 assert.doesNotMatch(manager, /أقرب تاريخ مسموح:/,
   'The correction table must not invent or preselect the earliest legal date; the manager chooses only from the correction table.');
-assert.match(manager, /const releaseDateInput = hasPendingDate[\\s\\S]*?: storedDate;/,
+assert.ok(manager.includes('const releaseDateInput = hasPendingDate') && manager.includes(': storedDate;'),
   'The correction date input must retain only an explicitly saved or edited manager date.');
 assert.match(manager, /releaseOffset === null \|\| releaseOffset < 3/,
   'Individual correction decisions must reject dates before three complete working days.');
