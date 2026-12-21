@@ -1675,18 +1675,13 @@
       var left = header.querySelector('.header-left');
       var rule = header.querySelector('.sig-double-rule');
       var built = makeTable('official-header sig-official-header sig-word-header');
-      built.row.appendChild(makeCell(right,'38%','text-align:right;padding:1mm 1.5mm;font-size:8.2pt;'));
-      built.row.appendChild(makeCell(center,'32%','text-align:center;padding:1mm;font-size:9pt;'));
-      built.row.appendChild(makeCell(left,'30%','text-align:right;padding:1mm 1.5mm;font-size:8.2pt;'));
-      if (rule) {
-        var ruleRow = document.createElement('tr');
-        var ruleCell = document.createElement('td');
-        ruleCell.colSpan = 3;
-        ruleCell.style.cssText = 'height:1.5mm;padding:0;border-top:2px double #111;';
-        ruleCell.appendChild(rule);
-        ruleRow.appendChild(ruleCell);
-        built.table.querySelector('tbody').appendChild(ruleRow);
-      }
+      // Match the final PDF header proportions and typography (right / center / left).
+      built.table.style.cssText += 'height:31mm;position:relative;border:0;margin:0;';
+      built.row.appendChild(makeCell(right,'34%','text-align:right;padding-left:1mm;vertical-align:middle;'));
+      built.row.appendChild(makeCell(center,'37%','text-align:center;padding:0 1mm;vertical-align:middle;'));
+      built.row.appendChild(makeCell(left,'29%','text-align:right;padding-right:.4mm;vertical-align:middle;'));
+      // Keep the double navy/gold rule absolutely positioned against the header table.
+      if (rule) built.row.children[1].appendChild(rule);
       replaceNode(header,built.table);
     });
     Array.from(host.querySelectorAll('bdi')).forEach(function(node) {
@@ -1695,6 +1690,22 @@
       span.innerHTML = node.innerHTML;
       span.style.cssText += ';unicode-bidi:bidi-override;white-space:nowrap;';
       replaceNode(node,span);
+    });
+    // Translate CSS custom-property heights to explicit millimetres for Word's HTML importer.
+    Array.from(host.querySelectorAll('.sig-signature-table tr[data-signature-row-height-mm]')).forEach(function(row) {
+      var rowHeight = Number(row.getAttribute('data-signature-row-height-mm') || 0);
+      if (!(rowHeight > 0)) return;
+      var splitHeight = rowHeight / 2;
+      Array.from(row.querySelectorAll('.split-row')).forEach(function(cell) {
+        cell.style.height = splitHeight.toFixed(2) + 'mm';
+        cell.style.minHeight = splitHeight.toFixed(2) + 'mm';
+      });
+      Array.from(row.querySelectorAll('.sig-single-row')).forEach(function(cell) {
+        cell.style.height = rowHeight.toFixed(2) + 'mm';
+        cell.style.minHeight = rowHeight.toFixed(2) + 'mm';
+      });
+      row.style.height = rowHeight.toFixed(2) + 'mm';
+      row.style.minHeight = rowHeight.toFixed(2) + 'mm';
     });
     // Preserve blank signature cells when Word imports HTML; empty block elements may otherwise collapse.
     Array.from(host.querySelectorAll('.sig-signatures .split-row,.sig-signatures .sig-single-row,.floor-duty-table .floor-signature')).forEach(function(node) {
@@ -1726,28 +1737,30 @@
     var wordOverrides = [
       'body.exam-official-print-mode{margin:0!important;padding:0!important;background:#fff!important;direction:rtl;}',
       '#' + ROOT_ID + '{display:block!important;width:100%!important;margin:0!important;padding:0!important;direction:rtl!important;background:#fff!important;}',
-      '#' + ROOT_ID + ',#' + ROOT_ID + ' *{font-family:"Times New Roman",serif!important;mso-bidi-font-family:"Times New Roman"!important;color:#000!important;box-sizing:border-box;}',
-      '#' + ROOT_ID + ' .os-page{display:block!important;width:100%!important;height:279mm!important;min-height:279mm!important;max-height:none!important;margin:0!important;padding:0!important;overflow:visible!important;page-break-inside:avoid;mso-page-break-inside:avoid;}',
+
+      '#' + ROOT_ID + ' .os-page{display:block!important;width:190mm!important;height:279mm!important;min-height:279mm!important;max-height:279mm!important;margin:0!important;padding:0!important;overflow:visible!important;page-break-inside:avoid;mso-page-break-inside:avoid;}',
       '#' + ROOT_ID + ' .os-page:not(:last-child){page-break-after:always;mso-page-break-after:always;}',
-      '#' + ROOT_ID + ' table.sig-word-header{display:table!important;width:100%!important;table-layout:fixed!important;border-collapse:collapse!important;border:1pt solid #111!important;margin:0 0 2.5mm!important;direction:rtl!important;background:#fff!important;}',
+      '#' + ROOT_ID + ' table.sig-word-header{display:table!important;width:100%!important;height:31mm!important;position:relative!important;table-layout:fixed!important;border-collapse:collapse!important;border:0!important;margin:0!important;direction:rtl!important;background:#fff!important;}',
+      '#' + ROOT_ID + ' table.sig-word-header>tbody>tr{height:31mm!important;}',
       '#' + ROOT_ID + ' table.sig-word-header>tbody>tr>td{display:table-cell!important;vertical-align:middle!important;border:0!important;}',
-      '#' + ROOT_ID + ' table.sig-word-header .header-right{display:block!important;width:100%!important;flex:none!important;text-align:right!important;white-space:normal!important;line-height:1.25!important;}',
-      '#' + ROOT_ID + ' table.sig-word-header .header-center{display:block!important;width:100%!important;flex:none!important;text-align:center!important;}',
-      '#' + ROOT_ID + ' table.sig-word-header .header-left{display:block!important;width:100%!important;flex:none!important;text-align:right!important;line-height:1.35!important;}',
+      '#' + ROOT_ID + ' table.sig-word-header .header-right{display:block!important;width:100%!important;flex:none!important;text-align:right!important;direction:rtl!important;white-space:nowrap!important;padding-left:1mm!important;}',
+      '#' + ROOT_ID + ' table.sig-word-header .header-center{display:block!important;width:100%!important;flex:none!important;min-width:0!important;text-align:center!important;padding:0 1mm!important;border:0!important;background:#fff!important;}',
+      '#' + ROOT_ID + ' table.sig-word-header .header-left{display:block!important;width:100%!important;flex:none!important;text-align:right!important;direction:rtl!important;padding-right:.4mm!important;white-space:nowrap!important;}',
       '#' + ROOT_ID + ' table.sig-word-header .sig-double-rule{display:block!important;width:100%!important;height:1mm!important;}',
-      '#' + ROOT_ID + ' table.signature-duty-grid,#' + ROOT_ID + ' table.reserve-duty-columns{display:table!important;width:100%!important;table-layout:fixed!important;border-collapse:separate!important;border-spacing:1.5mm 0!important;direction:rtl!important;margin:2mm 0 0!important;}',
+      '#' + ROOT_ID + ' table.signature-duty-grid,#' + ROOT_ID + ' table.reserve-duty-columns{display:table!important;width:100%!important;table-layout:fixed!important;border-collapse:separate!important;border-spacing:2mm 0!important;direction:rtl!important;margin:2.5mm 0 0!important;}',
       '#' + ROOT_ID + ' table.signature-duty-grid>tbody>tr>td,#' + ROOT_ID + ' table.reserve-duty-columns>tbody>tr>td{display:table-cell!important;width:50%!important;vertical-align:top!important;padding:0!important;}',
       '#' + ROOT_ID + ' .floor-duty-section{display:block!important;width:100%!important;min-width:0!important;margin:0!important;break-inside:avoid!important;page-break-inside:avoid!important;}',
-      '#' + ROOT_ID + ' .floor-duty-title{display:block!important;background:#ececec!important;color:#111!important;border:1px solid #000!important;padding:1mm 2mm!important;font-size:10pt!important;font-weight:800!important;text-align:center!important;}',
+      '#' + ROOT_ID + ' .floor-duty-title{display:block!important;height:7mm!important;min-height:7mm!important;max-height:7mm!important;line-height:5mm!important;margin:0!important;padding:1mm 3.7mm!important;border:0!important;background:#2B4C7E!important;color:#FFFFFF!important;font-family:"Noto Kufi Arabic","Cairo","Noto Sans Arabic",sans-serif!important;font-size:11pt!important;font-weight:700!important;text-align:center!important;}',
       '#' + ROOT_ID + ' .floor-duty-table{display:table!important;width:100%!important;table-layout:fixed!important;border-collapse:collapse!important;margin:0!important;}',
-      '#' + ROOT_ID + ' .floor-duty-table th,#' + ROOT_ID + ' .floor-duty-table td{border:1px solid #64748b!important;padding:.55mm .6mm!important;vertical-align:middle!important;}',
-      '#' + ROOT_ID + ' .sig-invigilators .split-row,#' + ROOT_ID + ' .sig-signatures .split-row{display:block!important;height:4.6mm!important;min-height:4.6mm!important;line-height:1.02!important;padding:.2mm .8mm!important;}',
-      '#' + ROOT_ID + ' .sig-invigilators .sig-single-row{display:block!important;height:11.8mm!important;min-height:11.8mm!important;line-height:1.05!important;text-align:right!important;padding:.3mm .8mm!important;}',
-      '#' + ROOT_ID + ' .sig-signatures .sig-single-row{display:block!important;height:11.8mm!important;min-height:11.8mm!important;line-height:1.05!important;padding:.3mm .8mm!important;}',
+      '#' + ROOT_ID + ' .floor-duty-table th{height:7.2mm!important;padding:1px 3px!important;border:1px solid #CBD5E1!important;background:#E8EEF5!important;color:#1B365D!important;font-family:"Noto Kufi Arabic","Cairo","Noto Sans Arabic",sans-serif!important;font-size:10.6pt!important;font-weight:700!important;text-align:center!important;line-height:1.15!important;}',
+      '#' + ROOT_ID + ' .floor-duty-table td{padding:0!important;border:1px solid #CBD5E1!important;vertical-align:middle!important;}',
+      '#' + ROOT_ID + ' .sig-invigilators .split-row,#' + ROOT_ID + ' .sig-signatures .split-row{display:block!important;line-height:1.15!important;padding:.5mm 1mm!important;white-space:normal!important;overflow:visible!important;overflow-wrap:anywhere!important;word-break:normal!important;text-align:right!important;font-family:"Noto Sans Arabic",sans-serif!important;font-size:12.2pt!important;font-weight:600!important;color:#0F172A!important;box-sizing:border-box!important;}',
+      '#' + ROOT_ID + ' .sig-invigilators .sig-single-row,#' + ROOT_ID + ' .sig-signatures .sig-single-row{display:block!important;line-height:1.15!important;padding:.7mm 2mm!important;white-space:normal!important;overflow:visible!important;overflow-wrap:anywhere!important;text-align:right!important;font-family:"Noto Sans Arabic",sans-serif!important;font-size:12.2pt!important;font-weight:600!important;color:#0F172A!important;box-sizing:border-box!important;}',
+
       '#' + ROOT_ID + ' .sig-grade-pair,#' + ROOT_ID + ' .sig-grade-pair span{direction:ltr!important;unicode-bidi:bidi-override!important;white-space:nowrap!important;}',
       '#' + ROOT_ID + ' .sig-date-value{direction:ltr!important;unicode-bidi:bidi-override!important;white-space:nowrap!important;}',
-      '#' + ROOT_ID + ' .sig-row-even td{background:#f8fafc!important;}',
-      '#' + ROOT_ID + ' .sig-special-label{background:#f1f5f9!important;text-align:center!important;font-weight:800!important;}'
+
+
     ].join('');
     var pageStyle = '<style>@page Section1{size:A4 portrait;margin:' + verticalMargin + ' ' +
       horizontalMargin + ';mso-page-orientation:portrait;}div.Section1{page:Section1;}</style>';
