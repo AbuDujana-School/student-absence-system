@@ -1356,12 +1356,12 @@
 <script src="./exam-command-results-view.js?v=20261216-committee-overrides-1"></script>
 <script src="./exam-command-management-view.js?v=20261219-teacher-release-groups-2"></script>
 <script src="./exam-command-dialog-views.js?v=20261217-cross-day-exchange-2"></script>
-<script src="./exam-command-cloud.js?v=20261218-permission-workspace-5"></script>
-<script src="./exam-command-distribution-manager.js?v=20261221-first-workday-release-2"></script>
+<script src="./exam-command-cloud.js?v=20261221-independent-reserve-api-1"></script>
+<script src="./exam-command-distribution-manager.js?v=20261221-independent-reserve-floor-periods-2"></script>
 <script src="./exam-command-interactive-editor.js?v=20261220-floor-rose-matrix-10"></script>
 <script src="./exam-command-special-committee.js?v=20261218-special-session-overlap-3"></script>
-<script src="./exam-command-floor-monitor-manager.js?v=20261219-floor-exception-day-5"></script>
-<script src="./exam-command-reserve-manager.js?v=20261221-reserve-compact-1"></script>
+<script src="./exam-command-floor-monitor-manager.js?v=20261221-floor-period-times-2"></script>
+<script src="./exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1"></script>
 <script src="./exam-command-print-gates.js?v=20261214-unconditional-print-2"></script>
 <script src="./exam-command-print-center.js?v=20261221-reserve-periods-whatsapp-roster-6"></script>
 <script>
@@ -2233,7 +2233,7 @@
     // complete school snapshot merely to prove that the official state is unchanged.
     const examOfficialStateIdentityKeys = [
       'examSchedule', 'examStages', 'monitorCountByStageDate', 'monitorNationalityByStageDate',
-      'floorMonitorAssignments', 'floorMonitorSubjectLabels', 'reserveTeacherAssignments', 'g11Selection',
+      'floorMonitorAssignments', 'floorMonitorSubjectLabels', 'g11Selection',
       'g11CommitteeSubjects', 'g11ClassSettings', 'teachers',
       'teacherDirectorySubjectOverrides', 'enableGradingRelease', 'gradingReleasePolicy',
       'gradingReleaseDecisions', 'standbyRequiredPerPeriod', 'grade12DedicatedTeacherIds', 'sharedMonitoringGroups',
@@ -2281,6 +2281,15 @@
     // into the persisted workspace payload.
     let examInteractiveDraftSaveAuthorized = false;
     const cloneExamSnapshot = value => value == null ? value : JSON.parse(JSON.stringify(value));
+    const examCoreWithoutReserve = value => {
+      const core = cloneExamSnapshot(value);
+      if (core && typeof core === 'object') delete core.reserveTeacherAssignments;
+      return core;
+    };
+    const examWorkspaceWithoutReserve = value => {
+      if (!value || typeof value !== 'object') return value;
+      return { ...value, payload: examCoreWithoutReserve(value.payload) };
+    };
     const getExamWorkspaceForMode = mode => mode === 'edit'
       ? examDistributionWorkspace.officialEditWorkspace
       : examDistributionWorkspace.workspace;
@@ -2352,9 +2361,19 @@
     }
     const serializeExamCore = StorageManager.serialize.bind(StorageManager);
     const hydrateExamCoreOriginal = StorageManager.hydrate.bind(StorageManager);
-    StorageManager.serializeCore = () => serializeExamCore();
-    StorageManager.hydrateCore = (payload, options = {}) =>
-      hydrateExamCoreOriginal(payload, { ...options, updateRollbackAnchor: false });
+    StorageManager.serializeCore = () => {
+      const core = serializeExamCore();
+      // Reserve appointments are a separately saved ledger, never a distribution
+      // input or an editable part of either official snapshot or draft workspace.
+      delete core.reserveTeacherAssignments;
+      return core;
+    };
+    StorageManager.hydrateCore = (payload, options = {}) => {
+      const independentReserve = cloneExamSnapshot(state.reserveTeacherAssignments || []);
+      const hydrated = hydrateExamCoreOriginal(payload, { ...options, updateRollbackAnchor: false });
+      if (hydrated) state.reserveTeacherAssignments = independentReserve;
+      return hydrated;
+    };
 
     StorageManager.serialize = () => {
       const current = StorageManager.serializeCore();
@@ -2366,12 +2385,17 @@
         activeWorkspace.payload = cloneExamSnapshot(current);
         activeWorkspace.updatedAt = new Date().toISOString();
       }
+      const recoveryWorkspaces = (examDistributionWorkspace.recoveryWorkspaces || []).map(record => {
+        if (!record || typeof record !== 'object') return record;
+        return { ...record, workspace: examWorkspaceWithoutReserve(record.workspace) };
+      });
       return {
         schemaVersion: 8,
-        officialSnapshot: cloneExamSnapshot(examDistributionWorkspace.officialSnapshot || current),
-        workspace: cloneExamSnapshot(examDistributionWorkspace.workspace),
-        officialEditWorkspace: cloneExamSnapshot(examDistributionWorkspace.officialEditWorkspace),
-        recoveryWorkspaces: cloneExamSnapshot(examDistributionWorkspace.recoveryWorkspaces || [])
+        officialSnapshot: examCoreWithoutReserve(examDistributionWorkspace.officialSnapshot || current),
+        workspace: examWorkspaceWithoutReserve(examDistributionWorkspace.workspace),
+        officialEditWorkspace: examWorkspaceWithoutReserve(examDistributionWorkspace.officialEditWorkspace),
+        recoveryWorkspaces: recoveryWorkspaces,
+        reserveTeacherAssignments: cloneExamSnapshot(state.reserveTeacherAssignments || [])
       };
     };
 
@@ -2393,6 +2417,29 @@
             !validExamWorkspaceRecord(officialEditWorkspace, 'edit') ||
             !payload.officialSnapshot || Number(payload.officialSnapshot.schemaVersion) !== 7) return false;
         if (!StorageManager.hydrateCore(payload.officialSnapshot, options)) return false;
+        // Read the new independent ledger; migrate reserve rows embedded in older v8 snapshots.
+        const legacyReserveCandidates = [
+          {
+            rows:payload.workspace?.payload?.reserveTeacherAssignments,
+            updatedAt:Date.parse(String(payload.workspace?.updatedAt || '')),
+            priority:1
+          },
+          {
+            rows:payload.officialEditWorkspace?.payload?.reserveTeacherAssignments,
+            updatedAt:Date.parse(String(payload.officialEditWorkspace?.updatedAt || '')),
+            priority:0
+          },
+          { rows:payload.officialSnapshot.reserveTeacherAssignments, updatedAt:Number.NaN, priority:2 }
+        ].filter(item => Array.isArray(item.rows));
+        legacyReserveCandidates.sort((left,right) => {
+          const leftTime = Number.isFinite(left.updatedAt) ? left.updatedAt : -Infinity;
+          const rightTime = Number.isFinite(right.updatedAt) ? right.updatedAt : -Infinity;
+          return rightTime - leftTime || left.priority - right.priority;
+        });
+        const savedReserve = Array.isArray(payload.reserveTeacherAssignments)
+          ? payload.reserveTeacherAssignments
+          : (legacyReserveCandidates[0]?.rows || []);
+        state.reserveTeacherAssignments = cloneExamSnapshot(savedReserve);
         examDistributionWorkspace.officialSnapshot = cloneExamSnapshot(payload.officialSnapshot);
         examDistributionWorkspace.workspace = cloneExamSnapshot(workspace);
         examDistributionWorkspace.officialEditWorkspace = cloneExamSnapshot(officialEditWorkspace);
@@ -2401,6 +2448,11 @@
       } else {
         if (!payload || ![5, 6, 7].includes(Number(payload.schemaVersion)) ||
             !StorageManager.hydrateCore(payload, options)) return false;
+        // Legacy reserve rows are promoted into the independent in-memory ledger;
+        // the next v8 save stores them beside, not inside, the distribution snapshot.
+        state.reserveTeacherAssignments = cloneExamSnapshot(
+          Array.isArray(payload.reserveTeacherAssignments) ? payload.reserveTeacherAssignments : []
+        );
         // Legacy cloud/local data is migrated as official only. It cannot become
         // an active draft merely because it came from browser recovery storage.
         examDistributionWorkspace.officialSnapshot = Number(payload.schemaVersion) === 7
@@ -6955,7 +7007,6 @@
         monitorNationalityByStageDate: JSON.parse(JSON.stringify(state.monitorNationalityByStageDate || {})),
         floorMonitorAssignments: JSON.parse(JSON.stringify(state.floorMonitorAssignments || [])),
         floorMonitorSubjectLabels: JSON.parse(JSON.stringify(state.floorMonitorSubjectLabels || {})),
-        reserveTeacherAssignments: JSON.parse(JSON.stringify(state.reserveTeacherAssignments || [])),
         auditLog: JSON.parse(JSON.stringify(state.auditLog || [])),
         distributionDirty: state.distributionDirty === true,
         dirtyReason: state.dirtyReason || '',
@@ -6973,7 +7024,6 @@
       state.monitorNationalityByStageDate = snapshot.monitorNationalityByStageDate;
       state.floorMonitorAssignments = snapshot.floorMonitorAssignments;
       state.floorMonitorSubjectLabels = snapshot.floorMonitorSubjectLabels || {};
-      state.reserveTeacherAssignments = snapshot.reserveTeacherAssignments || [];
       state.auditLog = snapshot.auditLog;
       state.distributionDirty = snapshot.distributionDirty;
       state.dirtyReason = snapshot.dirtyReason;
