@@ -635,9 +635,12 @@ async function handle(req: Request): Promise<Response> {
         }
       }
       if (!validExamPayload(savePayload)) return reply(400, { error: "بنية بيانات الكنترول غير صالحة." });
-      const encoded = JSON.stringify(savePayload);
+      // The RPC accepts a plain JSON envelope. Keep that narrowed value for
+      // encoding, authorization checks and the atomic write below.
+      const payloadForSave: Record<string, unknown> = isPlainObject(savePayload) ? savePayload : {};
+      const encoded = JSON.stringify(payloadForSave);
       if (encoded.length > 6_000_000) return reply(413, { error: "حجم بيانات الكنترول يتجاوز الحد المسموح." });
-      const requestedEnvelope = isPlainObject(savePayload) ? savePayload : {};
+      const requestedEnvelope = payloadForSave;
       const requestedPayload = requestedEnvelope.schemaVersion === 8 &&
         isPlainObject(requestedEnvelope.officialSnapshot)
         ? requestedEnvelope.officialSnapshot
@@ -724,7 +727,7 @@ async function handle(req: Request): Promise<Response> {
 
       const { data: saved, error: saveError } = await db.rpc("exam_control_save_state", {
         p_expected_revision: expectedRevision,
-        p_payload: savePayload,
+        p_payload: payloadForSave,
         p_actor: principal.name,
       });
       if (saveError) throw new Error("Unable to save exam-control state");
