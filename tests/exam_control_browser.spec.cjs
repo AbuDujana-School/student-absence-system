@@ -472,6 +472,51 @@ async function openExam(page, options = {}) {
       });
     }
 
+    if (body.action === "save_reserve_assignments") {
+      if (options.role === "teacher" || options.canManage === false) {
+        return jsonResponse(route, 403, { error: "Independent reserve save requires General Admin." });
+      }
+      if (Number(body.expected_revision) !== cloudRevision) {
+        return jsonResponse(route, 409, { error: "Cloud revision conflict.", revision: cloudRevision });
+      }
+      const reserves = Array.isArray(body.reserve_teacher_assignments) ? body.reserve_teacher_assignments : null;
+      if (!reserves) return jsonResponse(route, 400, { error: "Invalid reserve list." });
+      const stripReserve = value => {
+        const core = { ...(value || {}) };
+        delete core.reserveTeacherAssignments;
+        return core;
+      };
+      if (cloudPayload?.schemaVersion === 8) {
+        cloudPayload = {
+          ...cloudPayload,
+          officialSnapshot: stripReserve(cloudPayload.officialSnapshot),
+          workspace: cloudPayload.workspace && cloudPayload.workspace.payload
+            ? { ...cloudPayload.workspace, payload: stripReserve(cloudPayload.workspace.payload) }
+            : cloudPayload.workspace,
+          officialEditWorkspace: cloudPayload.officialEditWorkspace && cloudPayload.officialEditWorkspace.payload
+            ? { ...cloudPayload.officialEditWorkspace, payload: stripReserve(cloudPayload.officialEditWorkspace.payload) }
+            : cloudPayload.officialEditWorkspace,
+          reserveTeacherAssignments: reserves
+        };
+      } else {
+        cloudPayload = {
+          schemaVersion: 8,
+          officialSnapshot: stripReserve(cloudPayload),
+          workspace: null,
+          officialEditWorkspace: null,
+          recoveryWorkspaces: [],
+          reserveTeacherAssignments: reserves
+        };
+      }
+      cloudRevision += 1;
+      return jsonResponse(route, 200, {
+        ok: true,
+        revision: cloudRevision,
+        updated_at: "2026-12-21T12:00:00.000Z",
+        reserve_count: reserves.length
+      });
+    }
+
     if (body.action === "save_state") {
       saveAttempts += 1;
       if (body.payload?.schemaVersion === 8 && body.payload.workspace === null &&
