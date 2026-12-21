@@ -1382,7 +1382,7 @@
       if (!items.length) return '';
       var rows = items.map(function(item,index) {
         var rowHeight = heights[index] || item.minHeight;
-        return '<tr class="reserve-duty-row" style="height:' + rowHeight.toFixed(1) +
+        return '<tr class="floor-duty-row reserve-duty-row" style="height:' + rowHeight.toFixed(1) +
           'mm;min-height:' + rowHeight.toFixed(1) + 'mm" data-reserve-row-height-mm="' +
           rowHeight.toFixed(1) + '"><td class="floor-index"><bdi dir="ltr">' + item.serial +
           '</bdi></td><td class="floor-name">' + esc(item.name) +
@@ -1546,7 +1546,7 @@
         var periods = signaturePeriods(date,entry.scope);
         periods.forEach(function(period) {
           var model = signatureModel(date,entry.scope,period.id);
-          if (!model.rows.length && !model.specialRows.length && !model.floorMonitors.length) return;
+          if (!model.rows.length && !model.specialRows.length && !model.reserveTeachers.length && !model.floorMonitors.length) return;
           output.push(signaturePages(date,entry.scope,entry.title,period.id,period.label));
         });
         // Preserve a genuine special-duty sheet if a saved special appointment
