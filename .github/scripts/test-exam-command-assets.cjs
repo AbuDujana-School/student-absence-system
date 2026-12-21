@@ -80,12 +80,12 @@ const dashboardScriptHref = './exam-command-dashboard.js?v=20261218-render-reuse
 const resultsViewScriptHref = './exam-command-results-view.js?v=20261216-committee-overrides-1';
 const managementViewScriptHref = './exam-command-management-view.js?v=20261219-teacher-release-groups-2';
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2';
-const cloudScriptHref = './exam-command-cloud.js?v=20261218-permission-workspace-5';
+const cloudScriptHref = './exam-command-cloud.js?v=20261221-independent-reserve-api-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
-const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261221-first-workday-release-2';
+const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261221-independent-reserve-floor-periods-1';
 const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261220-floor-rose-matrix-10';
-const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261219-floor-exception-day-5';
-const reserveManagerScriptHref = './exam-command-reserve-manager.js?v=20261221-reserve-compact-1';
+const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261221-floor-period-times-2';
+const reserveManagerScriptHref = './exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1';
 const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261221-reserve-periods-whatsapp-roster-6';
 assert.ok(officialPrintCenterScriptHref.endsWith('20261221-reserve-periods-whatsapp-roster-6') &&
   officialPrintCenter.includes("root.addEventListener('touchend',dispatchPrintCenterTouch") &&
@@ -610,13 +610,37 @@ assert.ok(officialPrintCenter.includes('reserve-duty-columns') &&
 assert.ok(officialPrintCenter.includes('signatureFloorRowMetrics(item,Array.isArray(reserveGroupsOverride) && reserveGroupsOverride.length > 1)') &&
   officialPrintCenter.includes('.reserve-duty-table .floor-name{font-size:10pt!important'),
   'Two-column reserve names must use compact measured row heights to prevent print clipping');
-assert.ok(html.includes('reserveTeacherAssignments: state.reserveTeacherAssignments') &&
-  html.includes('state.reserveTeacherAssignments = Array.isArray(parsed.reserveTeacherAssignments)') &&
-  html.includes('state.reserveTeacherAssignments = snapshot.reserveTeacherAssignments'),
-  'Reserve assignments must survive serialization, hydration and atomic rollback');
+assert.ok(html.includes('reserveTeacherAssignments: cloneExamSnapshot(state.reserveTeacherAssignments || [])') &&
+  html.includes('delete core.reserveTeacherAssignments') &&
+  html.includes('state.reserveTeacherAssignments = cloneExamSnapshot(independentReserve)'),
+  'Reserve assignments must be stored outside official and draft distribution snapshots and restored from the independent envelope field');
+const reserveSaveStart = distributionManager.indexOf('async function saveReserveTeacherSelection');
+const reserveSaveEnd = distributionManager.indexOf('window.ExamDistributionManagerAPI', reserveSaveStart);
+const reserveSaveSource = distributionManager.slice(reserveSaveStart, reserveSaveEnd);
+assert.ok(reserveSaveSource.includes('window.ExamControlCloud.saveReserveAssignments') &&
+  !reserveSaveSource.includes('requireDraftEditWorkspaceAccess') &&
+  !reserveSaveSource.includes('persistDutyEditAtomically'),
+  'Saving reserve names must use the independent cloud action without entering or approving a distribution workspace');
+assert.ok(cloud.includes("examControlRequest('save_reserve_assignments'") &&
+  cloud.includes('reserve_teacher_assignments: normalized') &&
+  cloud.includes('expected_revision: examCloudRevision'),
+  'The reserve client API must save only the independent reserve ledger with a revision guard');
 assert.ok(payloadValidation.includes('validReserveTeacherAssignments') &&
-  payloadValidation.includes('"reserveTeacherAssignments"'),
-  'Cloud payload validation and delegated-edit protection must include reserve assignments');
+  payloadValidation.includes('"reserveTeacherAssignments"') &&
+  payloadValidation.includes('export function validReserveTeacherAssignments'),
+  'Cloud payload validation must validate independent reserve records at the schema-v8 envelope boundary');
+assert.ok(distributionManager.includes('getActiveCommittees()') &&
+  distributionManager.includes('releaseSubjectGroups'),
+  'Floor-monitor period and subject groups must derive from the effective per-class committee schedule');
+const floorContextStart = distributionManager.indexOf('function getIndependentFloorMonitorContext()');
+const floorContextEnd = distributionManager.indexOf('async function saveIndependentFloorMonitorSelection', floorContextStart);
+assert.doesNotMatch(distributionManager.slice(floorContextStart, floorContextEnd), /state\\.examSchedule/,
+  'Floor-monitor context must not read raw Grade 11 schedule rows with missing per-class period settings');
+assert.ok(floorMonitorManager.includes('function clockLabel(minutes)') &&
+  floorMonitorManager.includes('clockLabel(period.startMin)') &&
+  floorMonitorManager.includes('clockLabel(period.endMin)') &&
+  floorMonitorManager.includes('data-fm-period='),
+  'Floor-monitor period cards must display actual start and end times for each effective schedule period.');
 assert.ok(html.includes('id="exam-distribution-manager"') &&
   html.includes('id="edm-date-list"') && html.includes('id="edm-committee-body"') &&
   html.includes('id="edm-auto-run"'),
