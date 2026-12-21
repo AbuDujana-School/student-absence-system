@@ -5541,7 +5541,25 @@
           !nextGroupByCommitteeUid.has(String(committee.uid))
         )) return assignment;
         const target = newPeriodGroups.find(group => group.key === [...targetGroups][0]);
-        return target ? { ...assignment, date: target.date, periodId: target.periodId } : assignment;
+        if (!target) return assignment;
+        // Older floor-monitor rows may not have a subject key. If the moved
+        // period contains exactly one actual subject, attach its normalized
+        // key while migrating the date; ambiguous multi-subject periods stay
+        // untouched for the administrator's legacy-record review.
+        const periodSubjects = [...new Set(oldGroup.committees
+          .map(committee => String(committee.subject || '').normalize('NFKC')
+            .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+            .replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+            .replace(/\s+/g, ' ').trim().toLocaleLowerCase('ar').slice(0, 120))
+          .filter(Boolean))];
+        const inferredSubjectKey = assignment.subjectKey ||
+          (periodSubjects.length === 1 ? periodSubjects[0] : '');
+        return {
+          ...assignment,
+          date:target.date,
+          periodId:target.periodId,
+          ...(inferredSubjectKey ? { subjectKey:inferredSubjectKey } : {})
+        };
       });
       const seenFloorAssignments = new Set();
       state.floorMonitorAssignments = migratedFloorAssignments.filter(assignment => {
