@@ -45,6 +45,7 @@ const specialCommittee = fs.readFileSync('exam-command-special-committee.js', 'u
 const floorMonitorManager = fs.readFileSync('exam-command-floor-monitor-manager.js', 'utf8');
 const reserveManager = fs.readFileSync('exam-command-reserve-manager.js', 'utf8');
 const payloadValidation = fs.readFileSync('supabase/functions/exam-control/payload-validation.ts', 'utf8');
+const edge = fs.readFileSync('supabase/functions/exam-control/index.ts', 'utf8');
 const printGates = fs.readFileSync('exam-command-print-gates.js', 'utf8');
 const officialPrintCenter = fs.readFileSync('exam-command-print-center.js', 'utf8');
 const browserTests = fs.readFileSync('tests/exam_control_browser.spec.cjs', 'utf8');
