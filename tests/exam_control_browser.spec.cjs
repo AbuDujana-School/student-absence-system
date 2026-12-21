@@ -22822,7 +22822,7 @@ test("daily signature Word export downloads an editable DOCX using the selected 
   const downloadPromise = page.waitForEvent("download");
   await page.locator('[data-official-word-kind="signature"]').click();
   const download = await downloadPromise;
-  expect(download.suggestedFilename()).toMatch(/\\.docx$/);
+  expect(download.suggestedFilename()).toMatch(/\.docx$/);
   const downloadPath = await download.path();
   expect(downloadPath).toBeTruthy();
   const bytes = fs.readFileSync(downloadPath);
@@ -22832,8 +22832,9 @@ test("daily signature Word export downloads an editable DOCX using the selected 
   expect(packageText).toContain("word/afchunk.html");
   expect(packageText).toContain("aFChunk");
   expect(packageText).toContain("كشف التوقيع على المراقبة");
-  expect(packageText).toContain("مراقب الدور");
-  expect(packageText).toContain(selectedDate.replace(/-/g,"/"));
+  expect(packageText).toContain("رقم اللجنة");
+  const [year,month,day] = selectedDate.split(/[/-]/);
+  expect(packageText).toContain(`${day}/${month}/${year}`);
   expect(packageText).toContain("signature-duty-grid");
   expect(packageText).toContain("Times New Roman");
   expect(packageText).toContain('dir="rtl"');
