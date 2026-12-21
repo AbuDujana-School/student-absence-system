@@ -21658,6 +21658,10 @@ test("reserve teacher manager saves compact period-specific lists and prints the
   await expectExamBootComplete(page);
   const committeeBefore = await page.evaluate(() => JSON.stringify(state.assignments));
   const floorBefore = await page.evaluate(() => JSON.stringify(state.floorMonitorAssignments));
+  expect(await page.evaluate(() => ({
+    activeMode: window.ExamDistributionWorkspace?.activeMode || null,
+    hasDraft: window.ExamDistributionWorkspace?.hasDraft || false
+  }))).toEqual({ activeMode: null, hasDraft: false });
   await page.evaluate(() => window.openExamDistributionManager("settings"));
   await expect(page.locator("#btn-exam-reserve-manager")).toBeVisible();
   await page.evaluate(() => {
@@ -21719,7 +21723,9 @@ test("reserve teacher manager saves compact period-specific lists and prints the
       .map(match => match[1]);
     return {
       list,
-      serialized:official.officialEditWorkspace?.payload?.reserveTeacherAssignments || [],
+      serialized:official.reserveTeacherAssignments || [],
+      reserveInsideOfficial:official.officialSnapshot?.reserveTeacherAssignments || null,
+      reserveInsideWorkspace:official.officialEditWorkspace?.payload?.reserveTeacherAssignments || null,
       pages,
       sectionTitles,
       report,
@@ -21733,6 +21739,8 @@ test("reserve teacher manager saves compact period-specific lists and prints the
   expect(result.list.filter(item => item.periodId === "2").map(item => item.name))
     .toEqual(["معلم تبديل 5","حمد سعيد"]);
   expect(result.serialized).toHaveLength(5);
+  expect(result.reserveInsideOfficial).toBeNull();
+  expect(result.reserveInsideWorkspace).toBeNull();
   expect(result.whatsappMessage).toContain("معلم تبديل 4");
   expect(result.whatsappMessage).toContain("سالم عبدالله");
   expect(result.whatsappMessage).toContain("راشد حمد");
@@ -21758,6 +21766,22 @@ test("reserve teacher manager saves compact period-specific lists and prints the
   expect(result.pages[0]).toContain("حمد سعيد");
   expect(result.assignments).toBe(committeeBefore);
   expect(result.floor).toBe(floorBefore);
+  expect(await page.evaluate(() => window.ExamDistributionWorkspace?.activeMode || null)).toBe(null);
+  expect(calls.filter(call => call.action === "save_reserve_assignments")).toHaveLength(2);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expectExamBootComplete(page);
+  const afterReload = await page.evaluate(() => ({
+    reserveCount: state.reserveTeacherAssignments.length,
+    report: window.ExamOfficialPrintCenter.signatureHtml(["2026/12/20"]),
+    message: window.ExamOfficialPrintCenter.whatsappDailyMessage("2026/12/20"),
+    workspaceMode: window.ExamDistributionWorkspace?.activeMode || null
+  }));
+  expect(afterReload.reserveCount).toBe(5);
+  expect(afterReload.workspaceMode).toBe(null);
+  expect(afterReload.report).toContain("حمد سعيد");
+  expect(afterReload.message).toContain("حمد سعيد");
 });
 
 test("reserve teacher manager derives Grade 11 periods from per-class official settings without altering approved distribution", async ({ page }) => {
@@ -21831,7 +21855,13 @@ test("reserve teacher manager derives Grade 11 periods from per-class official s
       })).sort((a, b) => a.committeeNum - b.committeeNum),
       periods: (day?.periods || []).map(item => ({
         id: item.id, label: item.label, startMin: item.startMin, endMin: item.endMin
-      }))
+      })),
+      floorPeriods: window.ExamFloorMonitorManagerAPI.getContext().exams
+        .filter(item => item.date === "2026/12/22")
+        .map(item => ({
+          subject: item.subject, periodId: item.periodId,
+          startMin: item.startMin, endMin: item.endMin
+        }))
     };
   });
   expect(projection.active.map(item => item.committeeNum)).toEqual([15, 16, 17, 18, 19, 21]);
@@ -21840,8 +21870,19 @@ test("reserve teacher manager derives Grade 11 periods from per-class official s
     { id: "1", label: "الفترة الأولى", startMin: 480, endMin: 630 },
     { id: "2", label: "الفترة الثانية", startMin: 660, endMin: 780 }
   ]);
+  expect(projection.floorPeriods).toContainEqual({
+    subject: "الجغرافيا الاقتصادية", periodId: "2", startMin: 660, endMin: 780
+  });
 
   await page.evaluate(() => window.openExamDistributionManager("settings"));
+  expect(await page.evaluate(() => window.ExamDistributionWorkspace?.activeMode || null)).toBe(null);
+  await page.locator("#btn-floor-monitor-manager").click();
+  await expect(page.locator("#modal-floor-monitor-manager")).toBeVisible();
+  const floorPeriodTwo = page.locator('.fm-period-card[data-fm-period="2"]');
+  await expect(floorPeriodTwo).toContainText("الفترة الثانية");
+  await expect(floorPeriodTwo).toContainText("11:00–13:00");
+  await expect(floorPeriodTwo).toContainText("الجغرافيا الاقتصادية");
+  await page.locator("#btn-floor-monitor-close").click();
   await expect(page.locator("#btn-exam-reserve-manager")).toBeVisible();
   await page.locator("#btn-exam-reserve-manager").click();
   await expect(page.locator("#modal-exam-reserve-manager")).toBeVisible();
@@ -21924,9 +21965,14 @@ test("reserve teacher manager derives Grade 11 periods from per-class official s
     g11ClassSettings: rendered.g11ClassSettings
   });
   expect(protectedAfter).toBe(protectedBefore);
+  expect(await page.evaluate(() => window.ExamDistributionWorkspace?.activeMode || null)).toBe(null);
+  const savedEnvelope = await page.evaluate(() => StorageManager.serialize());
+  expect(savedEnvelope.reserveTeacherAssignments).toHaveLength(2);
+  expect(savedEnvelope.officialSnapshot.reserveTeacherAssignments).toBeUndefined();
   expect(rendered.distributionVersion).toBe(39);
   expect(rendered.officialDistributionVersion).toBe(39);
   expect(rendered.distributionDirty).toBe(false);
   expect(rendered.officialDistributionDirty).toBe(false);
-  expect(calls.filter(call => call.action === "save_state")).toHaveLength(2);
+  expect(calls.filter(call => call.action === "save_reserve_assignments")).toHaveLength(2);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
