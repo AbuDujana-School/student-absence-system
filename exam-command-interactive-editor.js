@@ -1592,9 +1592,34 @@ function renderKpis(rows,computed,validationDeferred=false) {
         });
         body.insertBefore(nextRow,before||null);
       });
-      // Keep unaffected matching rows in place. Only show the empty-state row
-      // when no teacher remains visible after applying the search-filter delta.
-      if(!body.querySelector('tr[data-editor-matrix-teacher]')){
+
+      // The workload order can change for teachers whose rows were not rebuilt
+      // (for example, after moving a committee from one teacher to another).
+      // Recompute ranks for the complete roster and reorder the existing row
+      // nodes. This preserves unaffected row identity and their event/scroll
+      // state while keeping every visible row in the same actual-hours order
+      // as a full matrix render.
+      const sortedRoster=sortTeachersByActualHours(activeRenderContext.roster||roster(),stats);
+      const orderByTeacher=new Map(sortedRoster.map((teacher,index)=>[
+        String(teacher.id||''),index
+      ]));
+      const liveRows=[...body.querySelectorAll('tr[data-editor-matrix-teacher]')];
+      liveRows.forEach(row=>{
+        const teacherId=String(row.getAttribute('data-editor-matrix-teacher')||'');
+        const order=orderByTeacher.get(teacherId);
+        if(!Number.isFinite(order))return;
+        row.setAttribute('data-editor-matrix-order',String(order));
+        const indexCell=row.querySelector('.matrix-index');
+        if(indexCell)indexCell.textContent=String(order+1);
+      });
+      liveRows.sort((a,b)=>
+        Number(a.getAttribute('data-editor-matrix-order')||Number.MAX_SAFE_INTEGER)-
+        Number(b.getAttribute('data-editor-matrix-order')||Number.MAX_SAFE_INTEGER)
+      );
+      if(liveRows.length){
+        body.querySelectorAll('tr:not([data-editor-matrix-teacher])').forEach(row=>row.remove());
+        liveRows.forEach(row=>body.appendChild(row));
+      }else{
         const emptyRow=document.createElement('tr');
         const cell=document.createElement('td');
         cell.colSpan=matrix.querySelectorAll('thead th').length;
