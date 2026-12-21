@@ -2762,6 +2762,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     }};
     // The official signature sheet reads the separately saved reserve ledger,
     // not the standby recommendation cache used by other panels.
+    const whatsappWithReserve = ExamOfficialPrintCenter.whatsappDailyMessage("2026/12/20");
     state.reserveTeacherAssignments = [
       { date:"2026/12/20", periodId:"2", teacherId:"official-reserve-1" },
       { date:"2026/12/20", periodId:"2", teacherId:"official-print-12-only" },
@@ -2821,7 +2822,6 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     const signatureWordContainsReserve = signatureWordXml.includes("معلم احتياط فعلي");
     const signatureWordContainsFloor = signatureWordXml.includes("معلم مراقب دور فعلي") ||
       signatureWordXml.includes("مجيد العقمي");
-    const whatsappWithReserve = ExamOfficialPrintCenter.whatsappDailyMessage("2026/12/20");
     state.teachers.omani = originalOmaniRoster;
     state.standbyPlan = originalStandbyPlan;
     state.reserveTeacherAssignments = originalReserveAssignments;
