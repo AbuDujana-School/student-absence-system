@@ -3631,6 +3631,87 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.releaseHtmlHidesNoReleaseAndInvalidRows).toBe(true);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(saveCallsBeforePrint);
 });
+test("daily signature pages fill the first A4 page to measured capacity and keep exam periods separate", async ({ page }) => {
+  const payload = {
+    ...EMPTY_EXAM_PAYLOAD,
+    floorMonitorAssignments: [],
+    reserveTeacherAssignments: [],
+    standbyPlan: {},
+    monitorCountByStageDate: { "grade9|2026/12/20": 2 }
+  };
+  await openExam(page, {
+    role: "admin", payload, url: APP_URL + "?mode=admin", workspaceMode: false
+  });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout:15000 });
+
+  const audit = await page.evaluate(() => {
+    const originalGetActiveCommittees = getActiveCommittees;
+    const originalGetRequiredMonitorCount = getRequiredMonitorCount;
+    const originalFloor = state.floorMonitorAssignments;
+    const originalReserve = state.reserveTeacherAssignments;
+    const originalStandby = state.standbyPlan;
+    const originalMonitorCounts = state.monitorCountByStageDate;
+    const records = [];
+
+    for (let number = 1; number <= 20; number++) {
+      records.push({
+        uid:"signature-pagination-period-1-" + number,
+        stageId:"grade9", grade:"تاسع",
+        date:"2026/12/20", day:"الأحد",
+        subject:"اللغة العربية",
+        start:"08:00", startMin:480, end:"09:30", endMin:570,
+        periodId:"1", committeeNum:number
+      });
+    }
+    for (let number = 1; number <= 5; number++) {
+      records.push({
+        uid:"signature-pagination-period-2-" + number,
+        stageId:"grade9", grade:"تاسع",
+        date:"2026/12/20", day:"الأحد",
+        subject:"التربية الإسلامية",
+        start:"11:00", startMin:660, end:"12:30", endMin:750,
+        periodId:"2", committeeNum:number
+      });
+    }
+
+    state.floorMonitorAssignments = [];
+    state.reserveTeacherAssignments = [];
+    state.standbyPlan = {};
+    state.monitorCountByStageDate = { "grade9|2026/12/20": 2 };
+    getActiveCommittees = () => records;
+    getRequiredMonitorCount = () => 2;
+
+    try {
+      const markup = window.ExamOfficialPrintCenter.signatureHtml(["2026/12/20"]);
+      const documentNode = document.createElement("div");
+      documentNode.innerHTML = markup;
+      return [...documentNode.querySelectorAll(".os-page")].map(pageNode => ({
+        period:pageNode.querySelector(".sig-period-heading")?.textContent.trim() || "",
+        committeeCount:Number(pageNode.dataset.committeeCount),
+        committeeNumbers:[...pageNode.querySelectorAll(".sig-committee bdi")]
+          .map(node => node.textContent.trim())
+      }));
+    } finally {
+      getActiveCommittees = originalGetActiveCommittees;
+      getRequiredMonitorCount = originalGetRequiredMonitorCount;
+      state.floorMonitorAssignments = originalFloor;
+      state.reserveTeacherAssignments = originalReserve;
+      state.standbyPlan = originalStandby;
+      state.monitorCountByStageDate = originalMonitorCounts;
+    }
+  });
+
+  expect(audit.map(page => page.committeeCount)).toEqual([13, 7, 5]);
+  expect(audit.map(page => page.committeeNumbers)).toEqual([
+    Array.from({ length:13 }, (_,index) => String(index + 1)),
+    Array.from({ length:7 }, (_,index) => String(index + 14)),
+    ["1","2","3","4","5"]
+  ]);
+  expect(audit[0].period).toContain("الفترة الأولى");
+  expect(audit[1].period).toBe(audit[0].period);
+  expect(audit[2].period).toContain("الفترة الثانية");
+});
+
 test("incomplete same-revision local recovery is quarantined while valid cloud data still opens", async ({ page }) => {
   const malformedLocalRecovery = {
     cacheVersion: 1,
