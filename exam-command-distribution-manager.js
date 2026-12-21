@@ -1356,8 +1356,11 @@
         : (hasPendingDate
           ? 'موعد معدل غير معتمد — راجع التاريخ ثم اعتمد هذا الصف'
           : (row.status === 'invalid'
-            ? 'التاريخ المحفوظ (' + (storedDate || '—') + ') لا يحقق شرط ثلاثة أيام عمل كاملة؛ اختر موعداً من جدول تفريغ المواد.'
-            : (row.statusLabel || '')));
+            ? (row.statusLabel || 'تاريخ التفريغ غير صالح') +
+              (minimumReleaseDate ? ' — أول يوم عمل بعد الاختبار: ' + minimumReleaseDate : '')
+            : (row.status === 'pending' && minimumReleaseDate
+              ? (row.statusLabel || 'لم يحدد المدير قرار التفريغ') + ' — أقرب تاريخ مسموح: ' + minimumReleaseDate
+              : (row.statusLabel || ''))));
       const recommendationDate=row.recommendationAnalyzed&&row.recommendedReleaseDate
         ? String(row.recommendedReleaseDate).replace(/-/g,'/') : '';
       const recommendationMarkup=row.recommendationAnalyzed
@@ -1452,12 +1455,12 @@
       const releaseOffset = row && typeof getSchoolWorkingDayOffset === 'function'
         ? getSchoolWorkingDayOffset(String(row.examDate || ''), date) : null;
       if (!row || row.policyLocked === true || !validDate ||
-          releaseOffset === null || releaseOffset < 3) {
+          releaseOffset === null || releaseOffset < 0) {
         const minimum = row && typeof getSchoolWorkingDayDate === 'function'
-          ? getSchoolWorkingDayDate(String(row.examDate || ''), 3).replace(/-/g, '/') : '';
+          ? getSchoolWorkingDayDate(String(row.examDate || ''), 0).replace(/-/g, '/') : '';
         const message = !validDate
           ? 'أدخل تاريخاً تقويمياً صحيحاً يحدده مدير النظام.'
-          : 'يجب مرور ثلاثة أيام عمل كاملة بعد الاختبار المؤهل؛ أقرب تاريخ مسموح هو '+(minimum||'غير محدد')+'.';
+          : 'اختر يوم عمل بعد الاختبار؛ أقرب تاريخ مسموح هو '+(minimum||'غير محدد')+'.';
         setStatus(message, 'bad');
         showToast('تعذر الاعتماد: ' + message, 'warning');
         return;
@@ -1604,10 +1607,10 @@
       }
       const releaseOffset = typeof getSchoolWorkingDayOffset === 'function'
         ? getSchoolWorkingDayOffset(String(row.examDate || ''), date) : null;
-      if (releaseOffset === null || releaseOffset < 3) {
+      if (releaseOffset === null || releaseOffset < 0) {
         const minimum = typeof getSchoolWorkingDayDate === 'function'
-          ? getSchoolWorkingDayDate(String(row.examDate || ''), 3).replace(/-/g, '/') : '';
-        showToast('يجب مرور ثلاثة أيام عمل كاملة بعد الاختبار المؤهل؛ أقرب تاريخ مسموح هو '+(minimum||'غير محدد')+'.', 'warning');
+          ? getSchoolWorkingDayDate(String(row.examDate || ''), 0).replace(/-/g, '/') : '';
+        showToast('اختر يوم عمل بعد الاختبار؛ أقرب تاريخ مسموح هو '+(minimum||'غير محدد')+'.', 'warning');
         return false;
       }
       decision = { status: 'release', date };
