@@ -15569,14 +15569,10 @@ test("manual floor-monitor edit remains downloadable when the cloud rejects its 
 
   await expect(page.locator("#exam-cloud-status")).toContainText("تعارض نسخة", { timeout: 15000 });
   const result = await page.evaluate(() => {
-    const hasRecoveryName = payload => {
-      const core = payload?.schemaVersion === 8
-        ? (payload.workspace?.payload || payload.officialEditWorkspace?.payload || payload.officialSnapshot)
-        : payload;
-      return (core?.floorMonitorAssignments || []).some(item =>
+    const hasRecoveryName = payload =>
+      (payload?.floorMonitorAssignments || []).some(item =>
         item.displayName === "مراقب دور لم يصل حفظه سحابياً" && item.manualOnly === true
       );
-    };
     return {
       conflict: examCloudConflict,
       pending: examCloudPendingPayload,
@@ -15591,13 +15587,14 @@ test("manual floor-monitor edit remains downloadable when the cloud rejects its 
   expect(result.pending).toBeNull();
   expect(result.liveStateHasName).toBe(false); // Roll back the rejected edit in the live editor.
   expect(result.memoryBackupHasName).toBe(true); // Keep the attempted monitor edit downloadable.
-  expect(corePayload(result.primary.payload).floorMonitorAssignments.some(item =>
+  expect(result.primary.payload.floorMonitorAssignments.some(item =>
     item.displayName === "مراقب دور لم يصل حفظه سحابياً" && item.manualOnly === true
   )).toBe(true);
-  expect(corePayload(result.quarantine.snapshots[0].payload).floorMonitorAssignments.some(item =>
+  expect(result.quarantine.snapshots[0].payload.floorMonitorAssignments.some(item =>
     item.displayName === "مراقب دور لم يصل حفظه سحابياً" && item.manualOnly === true
   )).toBe(true);
-  expect(calls.filter(call => call.action === "save_state")).toHaveLength(1);
+  expect(calls.filter(call => call.action === "save_floor_monitor_assignments")).toHaveLength(1);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
 test("ambiguous legacy floor-monitor records remain saved until an administrator selects their actual subject", async ({ page }) => {
