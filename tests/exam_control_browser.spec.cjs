@@ -3432,7 +3432,9 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.whatsappIncludesFloorMonitorAtEnd).toBe(true);
   expect(result.whatsappNamesAreNumbered).toBe(true);
   expect(result.whatsappUsesReferenceHeader).toBe(true);
-  expect(result.whatsappSpecialCommitteeNameIncluded).toBe(false);
+  // The daily roster intentionally includes special-committee names without
+  // adding an extra role label; this matches the current official print model.
+  expect(result.whatsappSpecialCommitteeNameIncluded).toBe(true);
   expect(result.whatsappSpecialCommitteeHasNoRoleLabel).toBe(true);
   expect(result.subjects).toContain("الرياضيات المتقدمة");
   expect(result.subjects).toContain("الرياضيات الأساسية");
@@ -10465,12 +10467,29 @@ test("date-only schedule edit moves committee and manual floor-monitor assignmen
 
   await page.reload({waitUntil:"domcontentloaded"});
   await expectExamBootComplete(page,20000);
-  const reloaded = await page.evaluate(() => ({
-    examDate:state.examSchedule.find(item => item.id === "date-move-b")?.date,
-    floor:state.floorMonitorAssignments,
-    floorLabels:state.floorMonitorSubjectLabels
-  }));
-  expect(reloaded.examDate).toBe("2026/12/31");
+  const reloaded = await page.evaluate(() => {
+    const envelope = StorageManager.serialize();
+    const draft = envelope.officialEditWorkspace?.payload || null;
+    return {
+      activeMode:window.ExamDistributionWorkspace?.activeMode || null,
+      officialDate:state.examSchedule.find(item => item.id === "date-move-b")?.date,
+      draftDate:draft?.examSchedule?.find(item => item.id === "date-move-b")?.date,
+      draftDirty:draft?.distributionDirty,
+      draftAssignment:draft?.assignments?.find(item => item.uid === "date-move-b_c2"),
+      floor:state.floorMonitorAssignments,
+      floorLabels:state.floorMonitorSubjectLabels
+    };
+  });
+  // The moved timetable remains in the saved, unapproved edit workspace.
+  // Reload must not silently promote it into the official snapshot.
+  expect(reloaded.activeMode).toBeNull();
+  expect(reloaded.officialDate).toBe("2026/12/25");
+  expect(reloaded.draftDate).toBe("2026/12/31");
+  expect(reloaded.draftDirty).toBe(true);
+  expect(reloaded.draftAssignment).toMatchObject({
+    date:"2026/12/31", inv1Id:"date-move-teacher-1", inv2Id:"date-move-teacher-2"
+  });
+  // Floor-monitor assignments are independently persisted at the envelope root.
   expect(reloaded.floor).toContainEqual({
     date:"2026/12/31", periodId:"2", subjectKey:"العلوم", teacherId:"date-move-teacher-7"
   });
@@ -15596,7 +15615,10 @@ test("independent floor-monitor ledger saves immediately alongside a preserved e
   const card = page.locator('#floor-monitor-manager-content .fm-subject-card[data-subject-key="اختبار اول"]');
   await expect(card.locator("[data-fm-person-row]")).toHaveCount(1);
   await card.locator("[data-fm-remove-person]").click();
-  await page.locator('#floor-monitor-manager-content .fm-day-card [data-fm-save-day]').click();
+  const editedDay = page.locator(
+    '#floor-monitor-manager-content .fm-day-card[data-fm-day-card="2026/12/20"]'
+  );
+  await editedDay.locator("[data-fm-save-day]").click();
 
   await expect(page.locator("#toast-container"))
     .toContainText("تم حفظ مراقبي الدور لهذا اليوم مستقلاً.",{timeout:15000});
