@@ -10,6 +10,53 @@ const mk = (seatId, assignedTeacherId, extra = {}) => ({
 const valid = () => true;
 
 {
+  const seats=[mk("a","t1"),mk("b","t2"),mk("unrelated","t3")];
+  const moved=Engine.apply({seats,command:{type:"SWAP",operationId:"undo-swap",
+    seatIds:["a","b"],authorizedSeatIds:["a","b"]},validateAssignment:valid});
+  assert.equal(moved.ok,true);
+  const undone=Engine.undo({seats:moved.seats,command:{
+    type:"UNDO",operationId:"undo-swap-1",inverseOf:"undo-swap",
+    deltas:moved.deltas,authorizedSeatIds:["a","b"]
+  },validateAssignment:valid});
+  assert.equal(undone.ok,true);
+  assert.deepEqual(undone.seats.map(x=>x.assignedTeacherId),["t1","t2","t3"]);
+  assert.deepEqual(undone.changedSeatIds,["a","b"]);
+  assert.equal(undone.audit.inverseOf,"undo-swap");
+}
+
+{
+  const seats=[mk("a","t1"),mk("b","t2"),mk("unrelated","t3")];
+  const moved=Engine.apply({seats,command:{type:"SWAP",operationId:"stale-undo",
+    seatIds:["a","b"],authorizedSeatIds:["a","b"]},validateAssignment:valid});
+  assert.equal(moved.ok,true);
+  const newer=moved.seats.map(seat=>seat.seatId==="unrelated"?{...seat,assignedTeacherId:"t4"}:seat);
+  const undone=Engine.undo({seats:newer,command:{
+    operationId:"undo-stale",inverseOf:"stale-undo",deltas:moved.deltas,
+    authorizedSeatIds:["a","b"]
+  },validateAssignment:valid});
+  assert.equal(undone.ok,true,"an unrelated seat change must not block targeted undo");
+  const changed=moved.seats.map(seat=>seat.seatId==="a"?{...seat,assignedTeacherId:"new-teacher"}:seat);
+  const blocked=Engine.undo({seats:changed,command:{
+    operationId:"undo-stale-seat",inverseOf:"stale-undo",deltas:moved.deltas,
+    authorizedSeatIds:["a","b"]
+  },validateAssignment:valid});
+  assert.equal(blocked.ok,false);
+  assert.equal(blocked.code,"undo-stale-seat");
+}
+
+{
+  const seats=[mk("a","t1"),mk("b","t2"),mk("unrelated","t3")];
+  const moved=Engine.apply({seats,command:{type:"SWAP",operationId:"scope-undo",
+    seatIds:["a","b"],authorizedSeatIds:["a","b"]},validateAssignment:valid});
+  const blocked=Engine.undo({seats:moved.seats,command:{
+    operationId:"undo-scope",inverseOf:"scope-undo",deltas:moved.deltas,
+    authorizedSeatIds:["a","b","unrelated"]
+  },validateAssignment:valid});
+  assert.equal(blocked.ok,false);
+  assert.equal(blocked.code,"unauthorized-seat-delta");
+}
+
+{
   const seats = [mk("a","t1"),mk("b","t2")];
   const result = Engine.apply({seats,command:{type:"SWAP",operationId:"swap-1",seatIds:["a","b"],authorizedSeatIds:["a","b"]},validateAssignment:valid});
   assert.equal(result.ok,true);
