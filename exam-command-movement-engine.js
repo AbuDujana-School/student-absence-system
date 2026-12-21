@@ -247,7 +247,7 @@
       changes:deltas.map(delta=>Object.assign({},delta))
     };
     return {ok:true,operationId,type,seats:nextSeats,changedSeatIds:changedIds,
-      authorizedSeatIds:authorized.slice(),deltas,holdDelta,audit};
+      authorizedSeatIds:authorized.slice(),deltas,holdDelta,holdDeltas:holdDelta?[holdDelta]:[],audit};
   }
 
   function undo(options){
@@ -292,12 +292,16 @@
         if(!result.ok)return result;
       }
     }
+    const holdDeltas=Array.isArray(command.holdDeltas)
+      ?command.holdDeltas.filter(Boolean)
+      :(command.holdDelta?[command.holdDelta]:[]);
     return {
       ok:true,operationId,type:"UNDO",inverseOf:text(command.inverseOf),
       seats:nextSeats,changedSeatIds:ids.slice(),authorizedSeatIds:authorized.slice(),
-      deltas,holdDelta:command.holdDelta||null,
+      deltas,holdDelta:holdDeltas[0]||null,holdDeltas,
       audit:{operationId,type:"UNDO",inverseOf:text(command.inverseOf),
-        seatIds:ids.slice(),changes:deltas.map(delta=>Object.assign({},delta))}
+        seatIds:ids.slice(),changes:deltas.map(delta=>Object.assign({},delta)),
+        holdTeacherIds:holdDeltas.map(item=>text(item.teacherId))}
     };
   }
   return Object.freeze({
