@@ -21552,10 +21552,10 @@ test("reserve teacher manager saves compact period-specific lists and prints the
     startMin:630,
     endMin:750
   });
-  const committeeBefore = JSON.stringify(payload.assignments);
-  const floorBefore = JSON.stringify(payload.floorMonitorAssignments);
   const calls = await openExam(page,{ role:"admin",payload,workspaceMode:false });
   await expectExamBootComplete(page);
+  const committeeBefore = await page.evaluate(() => JSON.stringify(state.assignments));
+  const floorBefore = await page.evaluate(() => JSON.stringify(state.floorMonitorAssignments));
   await page.evaluate(() => window.openExamDistributionManager("settings"));
   await expect(page.locator("#btn-exam-reserve-manager")).toBeVisible();
   await page.locator("#btn-exam-reserve-manager").click();
