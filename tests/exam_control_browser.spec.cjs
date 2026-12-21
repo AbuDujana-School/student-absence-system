@@ -22813,7 +22813,7 @@ test("daily signature Word export downloads an editable DOCX using the selected 
     { uid:"duty-day-one_c1", inv1Id:"duty-swap-teacher-1", inv2Id:"duty-swap-teacher-3" }
   ];
   payload.monitorCountByStageDate = { "grade9|2026/12/20":2 };
-  payload.reserveTeacherAssignments = [{ date:"2026/12/20", periodId:"1", teacherId:"duty-swap-teacher-4" }];
+  payload.reserveTeacherAssignments = [{ date:"2026/12/20", periodId:"1", teacherId:"duty-swap-teacher-4", displayName:"معلم تبديل 4" }];
   payload.floorMonitorAssignments = [{ date:"2026/12/20", periodId:"1", subjectKey:"اختبار أول", teacherId:"duty-swap-teacher-2" }];
   payload.floorMonitorSubjectLabels = {};
   await openExam(page, { role:"admin", payload, workspaceMode:false });
