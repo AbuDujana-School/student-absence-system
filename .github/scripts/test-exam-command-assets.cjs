@@ -88,8 +88,8 @@ const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261217-cross-d
 const cloudScriptHref = './exam-command-cloud.js?v=20261221-independent-floor-monitor-api-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261221-daily-free-candidates-1';
-const interactiveEditorScriptHref = './exam-command-movement-engine.js?v=20261222-movement-engine-1
-./exam-command-interactive-editor.js?v=20261221-free-day-auto-cover-1';
+const movementEngineScriptHref = './exam-command-movement-engine.js?v=20261222-movement-engine-1';
+const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261221-free-day-auto-cover-1';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261221-floor-monitor-legacy-subject-key-1';
 const reserveManagerScriptHref = './exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1';
 const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261221-signature-word-native-2';
@@ -461,9 +461,11 @@ assert.match(distributionManager, /releaseOffset < 0/,
   'Both manager save actions must allow the first working day after the exam.');
 assert.doesNotMatch(distributionManager, /releaseOffset < 3|ثلاثة أيام عمل كاملة/,
   'The release manager must not reintroduce the removed three-day rule.');
-assert.ok(html.includes('src="' + interactiveEditorScriptHref + '"'),
-  'Exam Control must load the versioned interactive distribution editor');
-assert.ok(sw.includes("'" + interactiveEditorScriptHref + "'") &&
+assert.ok(html.includes('src="' + movementEngineScriptHref + '"') &&
+  html.includes('src="' + interactiveEditorScriptHref + '"'),
+  'Exam Control must load the movement engine before the interactive distribution editor');
+assert.ok(sw.includes("'" + movementEngineScriptHref + "'") &&
+  sw.includes("'" + interactiveEditorScriptHref + "'") &&
   sw.includes("'" + officialPrintCenterScriptHref + "'"),
   'The Service Worker must precache the exact versioned editor and print assets loaded by Exam Control');
 assert.match(sw, /const CACHE_NAME = 'abudujana-app-v375';/,
