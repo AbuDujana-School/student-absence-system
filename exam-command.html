@@ -4696,16 +4696,17 @@
       const release = unchangedReleaseInputs && state.releaseMap &&
         typeof state.releaseMap === 'object'
         ? {
-            ok:true,
+            ok:state.gradingReleasePlanOk === true,
             releaseMap:state.releaseMap,
             scheduleRows:Array.isArray(state.gradingReleaseSchedule)
               ? state.gradingReleaseSchedule : [],
-            unresolved:[],
+            unresolved:Array.isArray(state.gradingReleaseUnresolved)
+              ? state.gradingReleaseUnresolved : [],
             reusedUnchangedReleasePlan:true
           }
         : ConstraintValidator.buildReleaseMap(active,
             getCoreDistributionTeacherRoster(roster), {skipRecommendationOptimization:true});
-      if(!release.ok){
+      if(!release.ok && release.reusedUnchangedReleasePlan !== true){
         const releaseDetails = (release.unresolved || []).slice(0,4).map(item => {
           const stageLabel = item.stageLabel ||
             (state.examStages || []).find(stage => String(stage.id) === String(item.stageId))?.label ||
