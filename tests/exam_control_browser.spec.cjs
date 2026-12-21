@@ -949,6 +949,48 @@ test("WhatsApp daily roster derives the complete weekday span from official exam
   expect(result.committeeUids).toContain("wa-future-last_c1");
 });
 
+test("WhatsApp daily message lists both period rosters before committee details", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  payload.examStages = [
+    { id:"grade9", label:"تاسع", sections:1, committeeNumbers:[1], sortOrder:9, tone:"grade9" }
+  ];
+  payload.examSchedule = [
+    { id:"wa-message-morning", stageId:"grade9", grade:"تاسع", day:"الأحد",
+      date:"2026/12/20", periodId:"1", start:"08:00", end:"10:00",
+      startMin:480, endMin:600, hours:2, subject:"اللغة العربية", subjKeys:["اللغة العربية"] },
+    { id:"wa-message-afternoon", stageId:"grade9", grade:"تاسع", day:"الأحد",
+      date:"2026/12/20", periodId:"2", start:"11:00", end:"12:30",
+      startMin:660, endMin:750, hours:1.5, subject:"التربية الإسلامية", subjKeys:["التربية الإسلامية"] }
+  ];
+  payload.monitorCountByStageDate = { "grade9|2026/12/20":2 };
+  payload.monitorNationalityByStageDate = {};
+  payload.assignments = [
+    { uid:"wa-message-morning_c1", inv1Id:"duty-swap-teacher-1", inv2Id:"duty-swap-teacher-2" },
+    { uid:"wa-message-afternoon_c1", inv1Id:"duty-swap-teacher-3", inv2Id:"duty-swap-teacher-4" }
+  ];
+  payload.distributionDirty = false;
+  await openExam(page, { role:"admin", payload, workspaceMode:false });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout:15000 });
+
+  const message = await page.evaluate(() =>
+    window.ExamOfficialPrintCenter.whatsappDailyMessage("2026/12/20")
+  );
+  const firstPeriod = message.indexOf("*1️⃣ مراقبو الفترة الأولى*");
+  const secondPeriod = message.indexOf("*2️⃣ مراقبو الفترة الثانية*");
+  const secondPeriodFirstName = message.indexOf("1. معلم تبديل 3");
+  const committeeDetails = message.indexOf("*تفاصيل اللجان وتكليفات المراقبين:*");
+  expect(firstPeriod).toBeGreaterThanOrEqual(0);
+  expect(secondPeriod).toBeGreaterThan(firstPeriod);
+  expect(message.indexOf("1. معلم تبديل 1")).toBeGreaterThan(firstPeriod);
+  expect(message.indexOf("2. معلم تبديل 2")).toBeGreaterThan(firstPeriod);
+  expect(secondPeriodFirstName).toBeGreaterThan(secondPeriod);
+  expect(message.indexOf("2. معلم تبديل 4")).toBeGreaterThan(secondPeriod);
+  expect(committeeDetails).toBeGreaterThan(secondPeriodFirstName);
+  expect(message).toContain("لجنة رقم 1");
+  expect(message).toContain("المراقب الأول");
+  expect(message).toContain("المراقب الثاني");
+});
+
 test("WhatsApp daily roster keeps approved floor monitors while an edit draft removes them", async ({ page }) => {
   const payload = buildWorkspaceApprovalFixture();
   payload.floorMonitorAssignments = [{
@@ -1908,6 +1950,72 @@ test("official print center is available in the administrator control panel", as
   await expect(page.locator('[data-official-print-kind="hours"]').locator("xpath=../..")).toContainText("كشف رصد ساعات المراقبة الفعلية للمعلمين");
   await expect(page.locator('[data-official-print-kind="summary"]').locator("xpath=../..")).toContainText("ملخص جدول الاختبارات واللجان");
   await expect(page.locator('[data-official-print-kind="comprehensive"]').locator("xpath=../..")).toContainText("الكشف الشامل للجان والمراقبين (9–12)");
+});
+
+test("official print date range includes every approved correction day in actual-hours output", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  payload.distributionDirty = false;
+  await openExam(page, { role:"admin", payload, workspaceMode:false });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout:15000 });
+
+  const releaseDates = ["2026/12/22","2026/12/23","2026/12/27"];
+  await page.evaluate(dates => {
+    const teacher = [...state.teachers.omani,...state.teachers.expat]
+      .find(item => item.id === "duty-swap-teacher-1");
+    if (!teacher) throw new Error("Math teacher fixture is missing.");
+    teacher.subject = "الرياضيات";
+    teacher.directoryGroup = "math";
+    teacher.stageIds = ["grade9"];
+    state.gradingReleaseSchedule = dates.map((date,index) => ({
+      key:"math-multi-release-" + index,
+      status:"released",
+      examDate:"2026/12/20",
+      releaseDate:date,
+      savedReleaseDate:date,
+      groupId:"math",
+      groupLabel:"معلمو الرياضيات",
+      stageId:"grade9",
+      stageIds:["grade9"],
+      stageLabel:"تاسع",
+      stageLabels:["تاسع"],
+      subjectLabel:"الرياضيات",
+      subjectMatchKeys:["الرياضيات"],
+      matchSubjects:["الرياضيات"]
+    }));
+  }, releaseDates);
+
+  await page.locator("#btn-print-menu").click();
+  await expect(page.locator("#modal-print-center")).toBeVisible();
+  await page.evaluate(() => window.ExamOfficialPrintCenter.refreshDateOptions());
+  const availableDates = await page.locator("#official-print-date-from option").evaluateAll(options =>
+    options.map(option => option.value).filter(Boolean)
+  );
+  for (const date of releaseDates) expect(availableDates).toContain(date);
+
+  await page.locator("#official-print-date-mode").selectOption("range");
+  await page.locator("#official-print-date-from").selectOption(releaseDates[0]);
+  await page.locator("#official-print-date-to").selectOption(releaseDates[2]);
+  await page.locator('[data-official-preview-kind="hours"]').click();
+  await expect(page.locator("#official-print-preview-dialog")).toBeVisible();
+  const report = await page.frameLocator('iframe[title="معاينة المستند الرسمي قبل الطباعة"]')
+    .locator("#official-exam-print-root").evaluate(root => {
+      const headers = [...root.querySelectorAll("th.oh-day-head bdi")]
+        .map(node => node.textContent.trim());
+      const teacherRow = [...root.querySelectorAll(".oh-table tbody tr")]
+        .find(row => row.textContent.includes("معلم تبديل 1"));
+      return {
+        headers,
+        correctionCells: teacherRow
+          ? [...teacherRow.querySelectorAll("td")].filter(cell =>
+              cell.classList.contains("oh-correction-day") ||
+              cell.classList.contains("oh-duty-day") && cell.classList.contains("has-correction")
+            ).map(cell => cell.textContent.trim())
+          : []
+      };
+    });
+  expect(report.headers).toEqual(["22/12/2026","23/12/2026","27/12/2026"]);
+  expect(report.correctionCells).toHaveLength(3);
+  expect(report.correctionCells.every(text => text.includes("الرياضيات"))).toBe(true);
 });
 
 test("read-only final-exams viewer opens the same print center without write access", async ({ page }) => {
