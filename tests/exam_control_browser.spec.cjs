@@ -21456,7 +21456,27 @@ test("teacher-day matrix frees a monitor with a fully available cover and preser
     hours: 2,
     subject: "اللغة العربية",
     subjKeys: ["اللغة العربية"]
+  }, {
+    id: "free-day-sports-exam",
+    stageId: "grade9",
+    grade: "تاسع",
+    day: "الخميس",
+    date: "2026/12/17",
+    periodId: "1",
+    start: "08:00",
+    end: "10:00",
+    startMin: 480,
+    endMin: 600,
+    hours: 2,
+    subject: "الرياضة المدرسية",
+    subjKeys: ["الرياضة المدرسية"]
   }];
+  payload.gradingReleaseDecisions = {
+    [JSON.stringify(["grade9", "free-day-sports-exam", "الرياضة المدرسية", "activities-sports"])]: {
+      status: "release",
+      date: "2026/12/20"
+    }
+  };
   payload.teachers = {
     omani: [
       { id: "free-day-source", name: "المعلم المطلوب إفراغه", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] },
@@ -21502,11 +21522,9 @@ test("teacher-day matrix frees a monitor with a fully available cover and preser
   await expectExamBootComplete(page, 15000);
   await page.evaluate(() => window.openExamDistributionManager());
   await page.evaluate(() => {
+    // The release cohort is seeded as a real administrator decision in the
+    // fixture and must survive a derived-state rebuild after the draft save.
     recomputeDerivedState({ skipReleaseOptimization: true });
-    state.coreReleaseMap = {
-      "2026/12/20": new Set(["__release__:activities-sports|grade9|الرياضة المدرسية"])
-    };
-    state.releaseMap = state.coreReleaseMap;
     window.ExamInteractiveAssignmentEditor.setView("matrix");
   });
 
@@ -21536,7 +21554,11 @@ test("teacher-day matrix frees a monitor with a fully available cover and preser
     reserve: (state.reserveTeacherAssignments || []).map(row => [row.teacherId,row.date,row.periodId]),
     floor: (state.floorMonitorAssignments || []).map(row => [row.teacherId,row.date,row.periodId]),
     correctionToken: [...(state.coreReleaseMap?.["2026/12/20"] || [])],
-    examDate: state.examSchedule[0]?.date || "",
+    correctionDecision: state.gradingReleaseDecisions?.[JSON.stringify(["grade9", "free-day-sports-exam", "الرياضة المدرسية", "activities-sports"])] || null,
+    correctionGroupRows: (state.coreGradingReleaseSchedule || []).filter(row =>
+      row.groupId === "activities-sports" && row.examId === "free-day-sports-exam"
+    ).map(row => ({ status: row.status, releaseDate: row.releaseDate, subject: row.subjectLabel })),
+    examDate: state.examSchedule.find(row => row.id === "free-day-paper")?.date || "",
     unsaved: window.ExamInteractiveAssignmentEditor.hasUnsavedChanges
   }));
   expect(afterMove.monitor).toBe("free-day-cover");
@@ -21544,6 +21566,10 @@ test("teacher-day matrix frees a monitor with a fully available cover and preser
   expect(afterMove.reserve).toEqual([["free-day-reserve","2026/12/20","1"]]);
   expect(afterMove.floor).toEqual([["free-day-floor","2026/12/20","1"]]);
   expect(afterMove.correctionToken).toEqual(["__release__:activities-sports|grade9|الرياضة المدرسية"]);
+  expect(afterMove.correctionDecision).toEqual({ status: "release", date: "2026/12/20" });
+  expect(afterMove.correctionGroupRows).toEqual([{
+    status: "released", releaseDate: "2026/12/20", subject: "الرياضة المدرسية"
+  }]);
   expect(afterMove.examDate).toBe("2026/12/20");
   expect(afterMove.unsaved).toBe(false);
 
