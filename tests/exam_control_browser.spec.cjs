@@ -10119,7 +10119,9 @@ function buildDutySwapFixture() {
     excludedDates: []
   }));
   return {
-    ...EMPTY_EXAM_PAYLOAD,
+    // Each fixture owns every nested collection. Shallow-spreading the shared
+    // baseline let earlier tests leak reserve/floor pins into later boot tests.
+    ...structuredClone(EMPTY_EXAM_PAYLOAD),
     schemaVersion: 7,
     examStages: [
       { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
@@ -19458,7 +19460,8 @@ test("interactive actual-hours matrix includes paid Grade 12 duties and adds the
   const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
   payload.examStages = [
     { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" },
-    { id: "grade12", label: "ثاني عشر", sections: 1, committeeNumbers: [1], sortOrder: 12, tone: "grade12" }
+    // Committee numbers are unique across configured stages.
+    { id: "grade12", label: "ثاني عشر", sections: 1, committeeNumbers: [2], sortOrder: 12, tone: "grade12" }
   ];
   payload.examSchedule = [
     { id: "hours-matrix-core", stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2026/12/20",
@@ -19484,7 +19487,7 @@ test("interactive actual-hours matrix includes paid Grade 12 duties and adds the
   payload.monitorNationalityByStageDate = {};
   payload.assignments = [
     { uid: "hours-matrix-core_c1", inv1Id: "hours-matrix-core-teacher", inv2Id: null },
-    { uid: "hours-matrix-paid_c1", inv1Id: "hours-matrix-paid-teacher", inv2Id: null }
+    { uid: "hours-matrix-paid_c2", inv1Id: "hours-matrix-paid-teacher", inv2Id: null }
   ];
   payload.distributionDirty = false;
   payload.distributionVersion = 4;
