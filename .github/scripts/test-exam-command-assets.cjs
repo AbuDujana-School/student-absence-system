@@ -86,14 +86,16 @@ const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=
 const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261221-hours-order-release-scope-2';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261221-floor-monitor-independent-ledger-1';
 const reserveManagerScriptHref = './exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261221-reserve-periods-whatsapp-roster-6';
-assert.ok(officialPrintCenterScriptHref.endsWith('20261221-reserve-periods-whatsapp-roster-6') &&
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261221-preview-readiness-poll-mainline-1';
+assert.ok(officialPrintCenterScriptHref.endsWith('20261221-preview-readiness-poll-mainline-1') &&
   officialPrintCenter.includes("root.addEventListener('touchend',dispatchPrintCenterTouch") &&
   officialPrintCenter.includes("root.addEventListener('pointerup'") &&
   officialPrintCenter.includes("if (officialAction) return;") &&
   officialPrintCenter.includes("source:'section-click'") &&
   officialPrintCenter.includes("printWindow.print()") &&
-  officialPrintCenter.includes("function safeRefreshDateOptions()"),
+  officialPrintCenter.includes("function safeRefreshDateOptions()") &&
+  officialPrintCenter.includes("function checkPreviewFrameReady()") &&
+  officialPrintCenter.includes("root.setInterval(checkPreviewFrameReady,120)"),
   'The print-center asset must preserve the desktop delegated click path, both mobile touch routes, the top-level print handoff, and safe startup');
 assert.match(officialPrintCenter, /hours: 'كشف رصد ساعات المراقبة الفعلية'/,
   'The hours report must use the exact PDF document title.');
