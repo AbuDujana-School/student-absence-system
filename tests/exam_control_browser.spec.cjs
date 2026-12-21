@@ -21724,6 +21724,23 @@ test("assignment movement engine applies explicit SWAP, MOVE and ROTATE only to 
     ?.find(row => row.uid === "movement-paper_c4")?.inv1?.id || "", { timeout: 15000 })
     .toBe("movement-a");
 
+  // A stale preview must be rejected before any save request is issued.
+  await page.locator("#edm-interactive-editor [data-editor-pick-seat='movement-paper_c1|inv1']").click();
+  await page.locator("#edm-interactive-editor [data-editor-pick-seat='movement-paper_c2|inv1']").click();
+  const staleDialog = page.locator("#edm-interactive-editor #edm-ie-movement-dialog");
+  await staleDialog.locator("[data-eame-mode='SWAP']").click();
+  const saveCallsBeforeStale = calls.filter(call => call.action === "save_state").length;
+  await page.evaluate(() => {
+    const currentRevision = window.ExamDistributionWorkspace.revision;
+    Object.defineProperty(window.ExamDistributionWorkspace, "revision", {
+      configurable: true,
+      get: () => currentRevision + 1
+    });
+  });
+  await staleDialog.locator("[data-eame-confirm]").click();
+  await expect(staleDialog).toHaveCount(0);
+  expect(calls.filter(call => call.action === "save_state").length).toBe(saveCallsBeforeStale);
+
   // The paid Grade 12 seat is a hard boundary: it cannot be selected as the target.
   await page.locator("#edm-interactive-editor [data-editor-pick-seat='movement-paper_c1|inv1']").click();
   await page.locator("#edm-interactive-editor [data-editor-pick-seat='movement-g12-paper_c1|inv1']").click();
@@ -21738,6 +21755,12 @@ test("assignment movement engine applies explicit SWAP, MOVE and ROTATE only to 
     schedule: state.examSchedule.map(row => ({ id: row.id, date: row.date, start: row.start, end: row.end })),
     audit: state.auditLog.filter(row => String(row.details || "").includes("محرك حركات التكليفات")).map(row => row.details)
   }));
+  const fixedAfter = afterAll.committeeAssignments.map(row => ({
+    uid: row.uid, examId: row.examId, date: row.date, stageId: row.stageId,
+    committeeNum: row.committeeNum, startMin: row.startMin, endMin: row.endMin,
+    subject: row.subject
+  })).sort((a,b) => a.uid.localeCompare(b.uid));
+  expect(fixedAfter).toEqual([...fixedBefore].sort((a,b) => a.uid.localeCompare(b.uid)));
   expect(afterAll.schedule).toEqual([
     { id: "movement-paper", date: "2026/12/20", start: "08:00", end: "10:00" },
     { id: "movement-g12-paper", date: "2026/12/20", start: "08:00", end: "10:00" }
