@@ -1853,13 +1853,13 @@
     var complexFont = options.complexFont || 'Tahoma';
     var size = Math.max(12, Math.round(Number(options.size || 11.5) * 2));
     var properties = '<w:rFonts w:ascii="' + font + '" w:hAnsi="' + font +
-      '" w:eastAsia="' + font + '" w:cs="' + complexFont + '"/>' +
-      '<w:sz w:val="' + size + '"/><w:szCs w:val="' + size + '"/>' +
-      '<w:lang w:val="ar-OM" w:eastAsia="ar-OM" w:bidi="ar-OM"/>';
+      '" w:eastAsia="' + font + '" w:cs="' + complexFont + '"/>';
     if (options.bold) properties += '<w:b/><w:bCs/>';
     if (options.color) properties += '<w:color w:val="' + options.color + '"/>';
+    properties += '<w:sz w:val="' + size + '"/><w:szCs w:val="' + size + '"/>';
     if (options.rtl === false) properties += '<w:rtl w:val="0"/>';
     else properties += '<w:rtl/>';
+    properties += '<w:lang w:val="ar-OM" w:eastAsia="ar-OM" w:bidi="ar-OM"/>';
     return '<w:r><w:rPr>' + properties + '</w:rPr><w:t xml:space="preserve">' +
       signatureWordXmlEscape(text) + '</w:t></w:r>';
   }
