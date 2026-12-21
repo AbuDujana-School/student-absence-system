@@ -1768,6 +1768,62 @@ test("floor-monitor approval rejects an active special-committee conflict withou
   expect(calls.filter(call => call.action === "save_state").length).toBe(0);
 });
 
+test("committee monitor edits can be approved while an unchanged correction warning remains visible", async ({ page }) => {
+  const payload = buildWorkspaceApprovalFixture();
+  payload.enableGradingRelease = true;
+  payload.examSchedule = payload.examSchedule.map(item => item.id === "duty-day-one"
+    ? { ...item, subject:"الدراسات الاجتماعية", subjKeys:["الدراسات الاجتماعية"] }
+    : item);
+  const releaseKey = JSON.stringify(["grade9","duty-day-one","الدراسات الاجتماعية","social"]);
+  payload.gradingReleaseDecisions = {
+    ...(payload.gradingReleaseDecisions || {}),
+    [releaseKey]: { status:"release", date:"2026/12/20" }
+  };
+  const calls = await openExam(page, { role:"admin", payload, workspaceMode:false });
+  await expectExamBootComplete(page);
+  const before = await page.evaluate(() => ({
+    assignments:StorageManager.serialize().officialSnapshot.assignments,
+    releaseOk:state.gradingReleasePlanOk,
+    unresolved:(state.gradingReleaseUnresolved || []).length
+  }));
+  expect(before.releaseOk).toBe(false);
+  expect(before.unresolved).toBeGreaterThan(0);
+
+  await ensureDistributionManagerOpen(page, { preserveView:true });
+  await page.locator("#edm-home-edit").click();
+  await expect(page.locator("#edm-workspace-view")).toBeVisible({ timeout:15000 });
+  await page.evaluate(() => {
+    const first = state.assignments.find(item => item.uid === "duty-day-one_c1");
+    const replacement = [...state.teachers.omani, ...state.teachers.expat]
+      .find(item => item.id === "duty-swap-teacher-5");
+    first.inv1 = { ...replacement };
+  });
+  await ensureDistributionManagerOpen(page, { preserveView:true });
+  await page.locator("#exam-workspace-approve-edit").click();
+  await expect(page.locator("#exam-workspace-status"))
+    .toContainText("التشكيلة الرسمية معروضة", { timeout:20000 });
+
+  const after = await page.evaluate(key => {
+    const envelope = StorageManager.serialize();
+    const official = envelope.officialSnapshot || {};
+    return {
+      mode:window.ExamDistributionWorkspace.activeMode,
+      assignment:official.assignments.find(item => item.uid === "duty-day-one_c1")?.inv1Id,
+      releaseOk:state.gradingReleasePlanOk,
+      unresolved:(state.gradingReleaseUnresolved || []).length,
+      rowStatus:(state.gradingReleaseSchedule || []).find(item => item.key === key)?.status,
+      draft:envelope.officialEditWorkspace
+    };
+  }, releaseKey);
+  expect(after.mode).toBeNull();
+  expect(after.assignment).toBe("duty-swap-teacher-5");
+  expect(after.releaseOk).toBe(false);
+  expect(after.unresolved).toBeGreaterThan(0);
+  expect(after.rowStatus).toBe("invalid");
+  expect(after.draft).toBeNull();
+  expect(calls.latestCloudPayload().officialEditWorkspace).toBeNull();
+});
+
 test("edit workspace approval publishes the validated draft and closes the workspace", async ({ page }) => {
   const payload = buildWorkspaceApprovalFixture();
   const calls = await openExam(page, { role: "admin", payload, workspaceMode: false });
@@ -1800,6 +1856,97 @@ test("edit workspace approval publishes the validated draft and closes the works
   expect(stateAfter).toEqual({ mode: null, draft: false, official: "duty-swap-teacher-5" });
 });
 
+
+test("reserve-only approval keeps the official committee roster unchanged when legacy correction warnings are unchanged", async ({ page }) => {
+  const payload = buildWorkspaceApprovalFixture();
+  payload.enableGradingRelease = true;
+  payload.examSchedule = payload.examSchedule.map(item => item.id === "duty-day-one"
+    ? { ...item, subject:"الدراسات الاجتماعية", subjKeys:["الدراسات الاجتماعية"] }
+    : item);
+  const releaseKey = JSON.stringify(["grade9","duty-day-one","الدراسات الاجتماعية","social"]);
+  // Keep an unchanged legacy correction decision that the release planner flags.
+  // This is deliberately unrelated to the reserve change being approved.
+  payload.gradingReleaseDecisions = {
+    ...(payload.gradingReleaseDecisions || {}),
+    [releaseKey]: { status:"release", date:"2026/12/20" }
+  };
+  const calls = await openExam(page, { role:"admin", payload, workspaceMode:false });
+  await expectExamBootComplete(page);
+
+  const officialBefore = await page.evaluate(() => {
+    const official = StorageManager.serialize().officialSnapshot || {};
+    const seats = rows => (Array.isArray(rows) ? rows : []).map(item => ({
+      uid:String(item?.uid || ''),
+      inv1Id:String(item?.inv1?.id || item?.inv1Id || ''),
+      inv2Id:String(item?.inv2?.id || item?.inv2Id || ''),
+      inv1Manual:item?.inv1?.externalManual === true ? item.inv1 : (item?.inv1Manual || null),
+      inv2Manual:item?.inv2?.externalManual === true ? item.inv2 : (item?.inv2Manual || null),
+      manualSameDayAssignmentOverrideTeacherIds:Array.isArray(item?.manualSameDayAssignmentOverrideTeacherIds)
+        ? [...item.manualSameDayAssignmentOverrideTeacherIds].map(String).sort() : [],
+      adminManualDutyOverrideTeacherIds:Array.isArray(item?.adminManualDutyOverrideTeacherIds)
+        ? [...item.adminManualDutyOverrideTeacherIds].map(String).sort() : [],
+      dashboardManualOverride:item?.dashboardManualOverride || null
+    })).sort((a,b) => a.uid.localeCompare(b.uid));
+    return {
+      assignments: JSON.stringify(seats(official.assignments)),
+      locks: JSON.stringify(official.lockedCommittees || {}),
+      lastDistributedAt: official.lastDistributedAt,
+      releasePlanOk: state.gradingReleasePlanOk,
+      unresolved: (state.gradingReleaseUnresolved || []).length
+    };
+  });
+  expect(officialBefore.releasePlanOk).toBe(false);
+  expect(officialBefore.unresolved).toBeGreaterThan(0);
+
+  await ensureDistributionManagerOpen(page);
+  await page.locator("#edm-home-edit").click();
+  await expect(page.locator("#edm-workspace-view")).toBeVisible({ timeout:15000 });
+
+  const reserveSaved = await page.evaluate(async () =>
+    window.ExamReserveManagerAPI.save("2026/12/20","1",[],["سالم احتياط"])
+  );
+  expect(reserveSaved).toBe(true);
+  await expect.poll(() => calls.latestCloudPayload()?.officialEditWorkspace?.payload
+    ?.reserveTeacherAssignments?.some(item => item.manualOnly === true && item.displayName === "سالم احتياط"),
+    { timeout:15000 }).toBe(true);
+
+  await page.evaluate(() => window.openExamDistributionManager("workspace"));
+  await expect(page.locator("#edm-workspace-view")).toBeVisible({ timeout:10000 });
+  await page.locator("#exam-workspace-approve-edit").click();
+
+  await expect(page.locator("#exam-workspace-status"))
+    .toContainText("التشكيلة الرسمية معروضة", { timeout:20000 });
+  const officialAfter = calls.latestCloudPayload().officialSnapshot;
+  const officialAfterSeats = (officialAfter.assignments || []).map(item => ({
+    uid:String(item?.uid || ''),
+    inv1Id:String(item?.inv1?.id || item?.inv1Id || ''),
+    inv2Id:String(item?.inv2?.id || item?.inv2Id || ''),
+    inv1Manual:item?.inv1?.externalManual === true ? item.inv1 : (item?.inv1Manual || null),
+    inv2Manual:item?.inv2?.externalManual === true ? item.inv2 : (item?.inv2Manual || null),
+    manualSameDayAssignmentOverrideTeacherIds:Array.isArray(item?.manualSameDayAssignmentOverrideTeacherIds)
+      ? [...item.manualSameDayAssignmentOverrideTeacherIds].map(String).sort() : [],
+    adminManualDutyOverrideTeacherIds:Array.isArray(item?.adminManualDutyOverrideTeacherIds)
+      ? [...item.adminManualDutyOverrideTeacherIds].map(String).sort() : [],
+    dashboardManualOverride:item?.dashboardManualOverride || null
+  })).sort((a,b) => a.uid.localeCompare(b.uid));
+  expect(JSON.stringify(officialAfterSeats)).toBe(officialBefore.assignments);
+  expect(JSON.stringify(officialAfter.lockedCommittees || {})).toBe(officialBefore.locks);
+  expect(officialAfter.lastDistributedAt).toBe(officialBefore.lastDistributedAt);
+  expect(officialAfter.reserveTeacherAssignments).toContainEqual(
+    expect.objectContaining({ manualOnly:true, displayName:"سالم احتياط", date:"2026/12/20", periodId:"1" })
+  );
+  expect(calls.latestCloudPayload().officialEditWorkspace).toBeNull();
+  const releaseWarningAfter = await page.evaluate(key => ({
+    ok:state.gradingReleasePlanOk,
+    unresolved:(state.gradingReleaseUnresolved || []).length,
+    rowStatus:(state.gradingReleaseSchedule || []).find(item => item.key === key)?.status
+  }), releaseKey);
+  // The unrelated reserve save must not erase or relabel the pre-existing
+  // invalid correction decision; it remains visible for a separate fix.
+  expect(releaseWarningAfter.ok).toBe(false);
+  expect(releaseWarningAfter.unresolved).toBeGreaterThan(0);
+  expect(releaseWarningAfter.rowStatus).toBe("invalid");
+});
 
 test("edit workspace approval persists three explicitly marked non-overlapping same-day committee assignments", async ({ page }) => {
   const payload = buildWorkspaceApprovalFixture();
@@ -10905,13 +11052,13 @@ test("correction release is chosen independently for each subject and stage", as
         return selectedPlan.scheduleRows.find(row => row.key === mathBasic.key)?.status === "invalid" &&
           !ConstraintValidator.isGradingReleaseDay(math11, date, selectedPlan.releaseMap);
       };
-      // The current school rule requires three complete working days after the exam.
-      // 11 May is the earliest valid date after the 5 May exam; weekends and
-      // malformed calendar dates must never create a release entitlement.
-      return isReleased("2032/05/11") &&
-        isReleased("2032/05/12") &&
-        isRejected("2032/05/10") &&
-        isRejected("2032/05/14") &&
+      // A manager may choose the first working day after the exam (6 May).
+      // Later working days remain valid; the exam day, Friday, and malformed
+      // calendar dates must never create a release entitlement.
+      return isReleased("2032/05/06") &&
+        isReleased("2032/05/10") &&
+        isRejected("2032/05/05") &&
+        isRejected("2032/05/07") &&
         isRejected("2032/02/30");
     })();
 
