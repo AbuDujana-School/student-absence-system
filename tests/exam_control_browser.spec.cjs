@@ -22843,6 +22843,7 @@ test("daily signature Word export downloads an editable DOCX using the selected 
   const [year,month,day] = selectedDate.split(/[/-]/);
   expect(packageText).toContain(`${day}/${month}/${year}`);
   expect(packageText).toContain("signature-duty-grid");
-  expect(packageText).toContain("Times New Roman");
+  expect(packageText).toContain("Noto Sans Arabic");
+  expect(packageText).toContain("Noto Kufi Arabic");
   expect(packageText).toContain('dir="rtl"');
 });
