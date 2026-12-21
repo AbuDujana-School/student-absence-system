@@ -103,6 +103,9 @@ const assertAuthorizedDiff = (before, after, authorizedSeatIds) => {
   }, rows, 41);
   assert.equal(hold.ok, true);
   assert.deepEqual(Array.from(hold.command.heldTeacherIds), ["B"]);
+  assert.equal(hold.command.sourceSeatId, id(rows, 0));
+  assert.equal(hold.command.targetSeatId, id(rows, 1));
+  assert.equal(hold.command.displacedDestination, "temporary-hold");
   const applied = engine.applyCommand(rows, hold.command, people);
   assert.equal(applied.ok, true);
   assert.equal(assignmentId(applied.rows[0]), null);
@@ -149,6 +152,10 @@ for (const count of [3, 5]) {
       : [...people.slice(1, count).map(person => person.id), people[0].id];
     assert.deepEqual(Array.from(ids), expected);
     assertAuthorizedDiff(rows, applied.rows, seatIds);
+    const tamperedRotation = clone(command.command);
+    tamperedRotation.assignments[0].assignedTeacherId = "A";
+    assert.equal(engine.applyCommand(rows, tamperedRotation, people).ok, false,
+      "ROTATE must reject a mapping which does not match its selected direction");
   }
 }
 
