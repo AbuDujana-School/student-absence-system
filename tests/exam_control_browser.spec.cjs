@@ -1801,6 +1801,63 @@ test("edit workspace approval publishes the validated draft and closes the works
 });
 
 
+test("reserve-only approval keeps the official committee roster unchanged when legacy correction warnings are unchanged", async ({ page }) => {
+  const payload = buildWorkspaceApprovalFixture();
+  payload.examSchedule = payload.examSchedule.map(item => item.id === "duty-day-one"
+    ? { ...item, subject:"الدراسات الاجتماعية", subjKeys:["الدراسات الاجتماعية"] }
+    : item);
+  const releaseKey = JSON.stringify(["grade9","duty-day-one","الدراسات الاجتماعية","social"]);
+  // Keep an unchanged legacy correction decision that the release planner flags.
+  // This is deliberately unrelated to the reserve change being approved.
+  payload.gradingReleaseDecisions = {
+    ...(payload.gradingReleaseDecisions || {}),
+    [releaseKey]: { status:"release", date:"2026/12/20" }
+  };
+  const calls = await openExam(page, { role:"admin", payload, workspaceMode:false });
+  await expectExamBootComplete(page);
+
+  const officialBefore = await page.evaluate(() => {
+    const official = StorageManager.serialize().officialSnapshot || {};
+    return {
+      assignments: JSON.stringify(official.assignments || []),
+      locks: JSON.stringify(official.lockedCommittees || {}),
+      lastDistributedAt: official.lastDistributedAt,
+      version: official.distributionVersion,
+      releasePlanOk: state.gradingReleasePlanOk,
+      unresolved: (state.gradingReleaseUnresolved || []).length
+    };
+  });
+  expect(officialBefore.releasePlanOk).toBe(false);
+  expect(officialBefore.unresolved).toBeGreaterThan(0);
+
+  await ensureDistributionManagerOpen(page);
+  await page.locator("#edm-home-edit").click();
+  await expect(page.locator("#edm-workspace-view")).toBeVisible({ timeout:15000 });
+
+  const reserveSaved = await page.evaluate(async () =>
+    window.ExamReserveManagerAPI.save("2026/12/20","1",[],["سالم احتياط"])
+  );
+  expect(reserveSaved).toBe(true);
+  await expect.poll(() => calls.latestCloudPayload()?.officialEditWorkspace?.payload
+    ?.reserveTeacherAssignments?.some(item => item.manualOnly === true && item.displayName === "سالم احتياط"),
+    { timeout:15000 }).toBe(true);
+
+  await page.evaluate(() => window.openExamDistributionManager("workspace"));
+  await expect(page.locator("#edm-workspace-view")).toBeVisible({ timeout:10000 });
+  await page.locator("#exam-workspace-approve-edit").click();
+
+  await expect(page.locator("#exam-workspace-status"))
+    .toContainText("التشكيلة الرسمية معروضة", { timeout:20000 });
+  const officialAfter = calls.latestCloudPayload().officialSnapshot;
+  expect(JSON.stringify(officialAfter.assignments || [])).toBe(officialBefore.assignments);
+  expect(JSON.stringify(officialAfter.lockedCommittees || {})).toBe(officialBefore.locks);
+  expect(officialAfter.lastDistributedAt).toBe(officialBefore.lastDistributedAt);
+  expect(officialAfter.reserveTeacherAssignments).toContainEqual(
+    expect.objectContaining({ manualOnly:true, displayName:"سالم احتياط", date:"2026/12/20", periodId:"1" })
+  );
+  expect(calls.latestCloudPayload().officialEditWorkspace).toBeNull();
+});
+
 test("edit workspace approval persists three explicitly marked non-overlapping same-day committee assignments", async ({ page }) => {
   const payload = buildWorkspaceApprovalFixture();
   payload.examSchedule = payload.examSchedule.map((exam, index) => index === 1
@@ -13448,6 +13505,7 @@ test("manager-selected correction dates are valid from the first working day aft
         start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2, periodId: "1",
         subject: "الدراسات الاجتماعية", subjKeys: ["الدراسات الاجتماعية"] }
     ],
+    enableGradingRelease: true,
     gradingReleaseDecisions: {
       [key]: { status: "release", date: "2026/12/22" }
     },
@@ -13478,7 +13536,7 @@ test("manager-selected correction dates are valid from the first working day aft
     )
   }));
   expect(initialState.decision).toEqual({ status: "release", date: "2026/12/22" });
-  expect(initialState.releaseDay).toBe(false);
+  expect(initialState.releaseDay).toBe(true);
   expect(calls.some(call => call.action === "save_state")).toBe(false);
 
   // Saving the administrator's selected first-working-day date is accepted.
