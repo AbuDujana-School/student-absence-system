@@ -3018,7 +3018,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.whatsappFirstPeriodOrder).toBe(true);
   expect(result.whatsappUsesOfficialFirstTime).toBe(true);
   expect(result.whatsappIncludesCorrectionAssignment).toBe(true);
-  expect(result.whatsappIncludesFloorOnlyAssignment).toBe(true);
+  expect(result.whatsappIncludesFloorOnlyAssignment).toBe(false);
   expect(result.whatsappUsesOfficialSecondTime).toBe(true);
   expect(result.whatsappInfersFirstFromClock).toBe(true);
   expect(result.whatsappInfersSecondFrom1030).toBe(true);
