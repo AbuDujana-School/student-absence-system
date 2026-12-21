@@ -2434,9 +2434,9 @@ assert.ok(interactiveEditor.includes('const sortTeachersByActualHours =') &&
   interactiveEditor.includes('actualHoursForTeacher(b,stats)-actualHoursForTeacher(a,stats)') &&
   interactiveEditor.includes('orderedFiltered=sortTeachersByActualHours(filtered,stats)'),
   'The interactive teacher matrix must use descending actual-hours ordering.');
-assert.ok(interactiveEditor.includes('edm-ie-storage{position:sticky;top:10px') &&
-  interactiveEditor.includes('edm-ie-pools{max-height:calc(100vh - 310px)'),
-  'The storage tray must stay visible while the teacher pools scroll independently.');
+assert.ok(interactiveEditor.includes('edm-ie-storage{position:static;top:auto') &&
+  interactiveEditor.includes('edm-ie-pools{max-height:58vh;min-height:120px;overflow-y:auto'),
+  'The storage tray must remain in normal page flow while the teacher pools scroll independently.');
 assert.ok(distributionManager.includes('const releaseDateInput = hasPendingDate') &&
   distributionManager.includes(': storedDate;'),
   'The manager must not auto-fill a correction date from the minimum allowed date.');
