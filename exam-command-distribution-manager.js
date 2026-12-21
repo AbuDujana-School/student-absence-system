@@ -3251,7 +3251,7 @@
         !(typeof isCoreTeacherUnavailableOnDate === 'function' &&
           isCoreTeacherUnavailableOnDate(source, keyDate));
       return { ...person, isEligible, isSelected:currentIds.has(id) };
-    }).filter(person => person.isEligible || person.isSelected)
+    }).filter(person => person.isEligible)
       .sort((a,b) => a.name.localeCompare(b.name,'ar'));
   }
 
