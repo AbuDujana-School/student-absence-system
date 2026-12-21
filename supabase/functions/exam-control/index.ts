@@ -465,19 +465,31 @@ async function handle(req: Request): Promise<Response> {
             error: "حساب مدير الاختبارات المفوض لا يستطيع تغيير سجل الاحتياط المستقل.",
           });
         }
-        const currentPayload = currentEnvelope.schemaVersion === 8 && isPlainObject(currentEnvelope.officialSnapshot)
-          ? currentEnvelope.officialSnapshot
-          : currentEnvelope;
+        const currentPayload = stripReserveFromCore(
+          currentEnvelope.schemaVersion === 8 && isPlainObject(currentEnvelope.officialSnapshot)
+            ? currentEnvelope.officialSnapshot
+            : currentEnvelope
+        );
+        const normalizeWorkspaceReserve = (value: unknown): unknown => {
+          if (!isPlainObject(value) || !isPlainObject(value.payload)) return value ?? null;
+          return { ...value, payload: stripReserveFromCore(value.payload) };
+        };
         const currentWorkspace = currentEnvelope.schemaVersion === 8
-          ? currentEnvelope.workspace
+          ? normalizeWorkspaceReserve(currentEnvelope.workspace)
           : null;
         const currentOfficialEditWorkspace = currentEnvelope.schemaVersion === 8
-          ? currentEnvelope.officialEditWorkspace ?? null
+          ? normalizeWorkspaceReserve(currentEnvelope.officialEditWorkspace)
           : null;
+        const currentRecoveryWorkspaces = Array.isArray(currentEnvelope.recoveryWorkspaces)
+          ? currentEnvelope.recoveryWorkspaces.map(record => {
+              if (!isPlainObject(record) || !isPlainObject(record.workspace)) return record;
+              return { ...record, workspace: normalizeWorkspaceReserve(record.workspace) };
+            })
+          : [];
         if (!isDelegatedExamWorkspaceSaveAllowed(
           currentPayload, currentWorkspace, requestedEnvelope, expectedRevision, currentRevision,
           currentOfficialEditWorkspace,
-          currentEnvelope.recoveryWorkspaces ?? []
+          currentRecoveryWorkspaces
         )) {
           return reply(403, {
             error: "الحساب المفوّض يستطيع حفظ مسودة مرتبطة بالنسخة الحالية فقط؛ لا يمكنه تعديل النسخة الرسمية أو اعتمادها.",
