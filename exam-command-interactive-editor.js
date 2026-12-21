@@ -325,7 +325,7 @@
     if(ConstraintValidator.isExcused(teacher,targetDate))
       return 'لدى المعلم استثناء أو إعفاء في هذا التاريخ؛ لا يمكن تجاوزه بتكليف يدوي.';
     if(ConstraintValidator.isGradingReleaseDay(teacher,targetDate,getReleaseMap()))
-      exceptions.push('هذا تاريخ تصحيح للمعلم (ت)');
+      return 'المعلم ضمن مجموعة تصحيح جماعية في هذا التاريخ؛ لا يجوز إسناد فرد منها إلى المراقبة.';
     if(floorDuty(teacher,target))
       exceptions.push('لدى المعلم تكليف مراقب دور في هذا التاريخ');
     // A real special-session time overlap is never overridable. The special
@@ -2034,10 +2034,12 @@ function renderKpis(rows,computed,validationDeferred=false) {
         const targetRows=cloneRows(rowsCache),targetRow=targetRows.find(row=>String(row.uid)===String(targetUid));
         targetRow[targetSlot]=clonePerson(person);targetRow[targetSlot+'Id']=String(person.id);
         setLock(targetRow.uid,targetSlot,person,'edit');
+        history.push(before);if(history.length>40)history.shift();
         const saved=saveRows(targetRows,'edit',before,'إسناد من الحفظ المؤقت إلى '+(targetRow.committeeLabel||targetRow.uid)+' دون إزاحة أي معلم.');
-        if(!saved){restoreMutationState(before);return false;}
+        if(!saved){history.pop();restoreMutationState(before);return false;}
         temporaryHoldIds.delete(String(person.id));
-        void saveDraft();
+        render();
+        notify('تم الإسناد من الحفظ المؤقت إلى المقعد المحدد. احفظ المسودة عند الانتهاء؛ لم يتغير التوزيع الرسمي.','success');
         return true;
       }
       const engine=window.ExamAssignmentMovementEngine;
@@ -2130,7 +2132,8 @@ function renderKpis(rows,computed,validationDeferred=false) {
   function showCrossDayTargetPicker(data,targetTeacherId,targetDate,choices) {
     pendingCrossDayMove={
       data:{kind:'seat',teacherId:String(data?.teacherId||''),fromUid:String(data?.fromUid||''),fromSlot:String(data?.fromSlot||'')},
-      targetTeacherId:String(targetTeacherId||''),targetDate:dateKey(targetDate)
+      targetTeacherId:String(targetTeacherId||''),targetDate:dateKey(targetDate),
+      baseRevision:movementCloudRevision()
     };
     const existing=root?.querySelector('#edm-ie-cross-day-picker');
     existing?.remove();
@@ -2177,8 +2180,6 @@ function renderKpis(rows,computed,validationDeferred=false) {
       if(!sourceRow||!['inv1','inv2'].includes(slot)||String(sourceRow[slot]?.id||'')!==String(data?.teacherId||''))
         issue='تغير موقع بطاقة اللجنة؛ حدّث المصفوفة ثم أعد السحب.';
       else if(!teacher)issue='المعلم الهدف غير موجود في دليل المدرسة.';
-      else if(ConstraintValidator.isGradingReleaseDay(sourceRow[slot],dateKey(sourceRow.date),getReleaseMap()))
-        issue='رُفضت الحركة: المعلم المصدر ضمن مجموعة تصحيح جماعية في هذا اليوم.';
       else if(ConstraintValidator.isGradingReleaseDay(teacher,dateKey(targetDate),getReleaseMap()))
         issue='رُفضت الحركة: المعلم الهدف ضمن مجموعة تصحيح جماعية في هذا اليوم.';
       else if(dateKey(sourceRow.date)!==dateKey(targetDate)){
@@ -2193,7 +2194,10 @@ function renderKpis(rows,computed,validationDeferred=false) {
     dragValidationCache.set(cacheKey,issue);
     return issue;
   }
-  async function moveMatrixCardAcrossDays(data,targetTeacherId,targetUid,targetSlot) {
+  async function moveMatrixCardAcrossDays(data,targetTeacherId,targetUid,targetSlot,baseRevision) {
+    if(baseRevision!==undefined&&Number(baseRevision)!==movementCloudRevision()){
+      notify('تغير إصدار بيانات الكنترول منذ اختيار المقعد؛ أُلغيت الحركة. حدّث ثم أعد الاختيار.','warning');return false;
+    }
     const issue=matrixCardDropIssue(data,targetTeacherId,
       rowsCache.find(row=>String(row.uid)===String(targetUid))?.date);
     if(issue){notify(issue,'error');return false;}
@@ -2213,9 +2217,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
     }
     const previous=clonePerson(sourceRow[sourceSlot]);
     const displaced=clonePerson(targetRow[slot]);
-    if((previous?.id&&ConstraintValidator.isGradingReleaseDay(previous,dateKey(sourceRow.date),getReleaseMap()))||
-       (displaced?.id&&ConstraintValidator.isGradingReleaseDay(displaced,dateKey(targetRow.date),getReleaseMap()))||
-       ConstraintValidator.isGradingReleaseDay(teacher,dateKey(targetRow.date),getReleaseMap())){
+    if(ConstraintValidator.isGradingReleaseDay(teacher,dateKey(targetRow.date),getReleaseMap())){
       notify('رُفض النقل بين اليومين: التصحيح الجماعي لا يسمح بإزاحة عضو منفرد أو تكليفه بالمراقبة.','warning');
       return false;
     }
@@ -2256,7 +2258,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
   }
   function showMatrixReplacementChoice(data,targetTeacherId,targetDate,previous) {
     pendingMatrixReplacement={data:{...data},targetTeacherId:String(targetTeacherId||''),targetDate:dateKey(targetDate),
-      previousTeacherId:String(previous?.id||'')};
+      previousTeacherId:String(previous?.id||''),baseRevision:movementCloudRevision()};
     root?.querySelector('#edm-ie-matrix-replacement-choice')?.remove();
     const teacher=rosterTeacher(targetTeacherId),sourceRow=rowsCache.find(row=>String(row.uid)===String(data?.fromUid||''));
     const markup='<div id="edm-ie-matrix-replacement-choice" style="position:fixed;inset:0;z-index:100001;background:rgba(15,23,42,.62);display:flex;align-items:center;justify-content:center;padding:16px">'+
@@ -2270,7 +2272,10 @@ function renderKpis(rows,computed,validationDeferred=false) {
       '<button type="button" class="btn" data-editor-matrix-replacement-cancel>إلغاء دون تغيير</button></div></section></div>';
     root?.insertAdjacentHTML('beforeend',markup);
   }
-  async function commitMatrixCardToTeacher(data,targetTeacherId,targetDate) {
+  async function commitMatrixCardToTeacher(data,targetTeacherId,targetDate,baseRevision) {
+    if(baseRevision!==undefined&&Number(baseRevision)!==movementCloudRevision()){
+      notify('تغير إصدار بيانات الكنترول منذ المعاينة؛ أُلغيت الحركة. حدّث ثم أعد التأكيد.','warning');return false;
+    }
     const issue=matrixCardDropIssue(data,targetTeacherId,targetDate);
     if(issue){notify(issue,'error');return false;}
     const sourceRow=rowsCache.find(row=>String(row.uid)===String(data?.fromUid||''));
@@ -2279,8 +2284,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
     if(!sourceRow||!teacher||!['inv1','inv2'].includes(slot))return false;
     const previous=clonePerson(sourceRow[slot]);
     if(String(previous?.id||'')===String(teacher.id))return false;
-    if((previous?.id&&ConstraintValidator.isGradingReleaseDay(previous,dateKey(sourceRow.date),getReleaseMap()))||
-       ConstraintValidator.isGradingReleaseDay(teacher,dateKey(targetDate),getReleaseMap())){
+    if(ConstraintValidator.isGradingReleaseDay(teacher,dateKey(targetDate),getReleaseMap())){
       notify('رُفض النقل: لا يمكن تغيير تكليف فرد من مجموعة التصحيح الجماعية.','warning');return false;
     }
     const before=makeSnapshot(rowsCache);
@@ -2304,7 +2308,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
       adminManualDutyOverrideAuditSuffix(teacher,targetSource,manualIssue);
     const saved=saveRows(rows,'edit',before,actionText);
     if(!saved){history.pop();restoreMutationState(before);return false;}
-    const draftSaved=await saveDraft();
+    const draftSaved=await saveDraft({preserveEditorView:true});
     if(!draftSaved)notify('الحركة باقية في المسودة المحلية لكن تعذرت مزامنتها سحابياً؛ أعد الحفظ قبل الاعتماد.','warning');
     return draftSaved;
   }
@@ -2681,12 +2685,11 @@ function renderKpis(rows,computed,validationDeferred=false) {
       const correctionOverrideAllowed=currentMode()==='edit'&&examCloudAccess?.canManage===true&&
         examCloudAccess?.isGeneralAdmin===true&&EXAM_COMMITTEES_VIEWER_MODE!==true;
       const sample=context?.rows===rows?context.rowsByDate.get(day)?.[0]:rows.find(row=>dateKey(row.date)===day);
-      if(correctionDay&&!correctionOverrideAllowed)result={type:'busy',label:'ت — تصحيح'};
+      if(correctionDay)result={type:'busy',label:'تصحيح جماعي — لا يمكن إسناد فرد من المجموعة'};
       else if(sample&&floorDuty(teacher,sample))result=correctionOverrideAllowed
         ?{type:'available-floor-override',label:'مراقبة الدور — استثناء مدير النظام'}
         :{type:'busy',label:'مراقب دور'};
       else if(hasSpecialDutyOverlapOnDate(teacher,day,rows))result={type:'available-special',label:'لجنة خاصة — راعِ الفترة'};
-      else if(correctionDay)result={type:'available-correction',label:'تصحيح (ت) — استثناء مدير النظام'};
       else if(paidElsewhere(rows,id,new Set()))result={type:'available-paid',label:'متاح 9–11 · لديه م مدفوع'};
       else result={type:'available',label:'متاح'};
     }
@@ -2731,16 +2734,17 @@ function renderKpis(rows,computed,validationDeferred=false) {
     return prepareDraftSave()!==false;
   }
   let saveAndApproveBusy=false;
-  async function saveDraft() {
+  async function saveDraft(options={}) {
     if(currentMode()!=='edit'||!hasUnsavedChanges)return false;
     const api=window.ExamDistributionWorkspace;
     if(typeof api?.saveDraft!=='function'){notify('ميزة حفظ المسودة غير متاحة في هذه النسخة.','error');return false;}
     // The workspace persistence API performs the one authoritative draft
     // validation before writing local or cloud state. Avoid validating the
     // same 72-teacher matrix twice on every explicit save.
-    const ok=await api.saveDraft();
+    const ok=await api.saveDraft({preserveEditorView:options?.preserveEditorView===true});
     if(ok){
-      hasUnsavedChanges=false;history=[];render();
+      hasUnsavedChanges=false;history=[];
+      if(options?.preserveEditorView!==true)render();
       notify('حُفظت المسودة. لم يتغير التوزيع الرسمي؛ الاعتماد منفصل.','success');
     } else {
       const prior=String(byId('toast-container')?.textContent||'');
@@ -2937,14 +2941,14 @@ function renderKpis(rows,computed,validationDeferred=false) {
       if(button.matches('[data-editor-matrix-replacement-confirm]')){
         const pending=pendingMatrixReplacement;pendingMatrixReplacement=null;
         root?.querySelector('#edm-ie-matrix-replacement-choice')?.remove();
-        if(pending)void commitMatrixCardToTeacher(pending.data,pending.targetTeacherId,pending.targetDate);
+        if(pending)void commitMatrixCardToTeacher(pending.data,pending.targetTeacherId,pending.targetDate,pending.baseRevision);
         return;
       }
       if(button.matches('[data-editor-crossday-seat]')){
         const pending=pendingCrossDayMove;
         const uid=String(button.dataset.editorCrossdayUid||''),slot=String(button.dataset.editorCrossdaySlot||'');
         pendingCrossDayMove=null;root?.querySelector('#edm-ie-cross-day-picker')?.remove();
-        if(pending)moveMatrixCardAcrossDays(pending.data,pending.targetTeacherId,uid,slot);
+        if(pending)moveMatrixCardAcrossDays(pending.data,pending.targetTeacherId,uid,slot,pending.baseRevision);
         return;
       }
       if(button.matches('[data-editor-view]')){editorView=button.dataset.editorView==='matrix'?'matrix':'board';render();return;}
