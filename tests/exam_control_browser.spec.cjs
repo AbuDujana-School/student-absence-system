@@ -10334,6 +10334,7 @@ function buildDateOnlyMovePayload() {
     g11Selection: {},
     g11CommitteeSubjects: {},
     floorMonitorAssignments: [{ date: "2026/12/25", periodId: "2", teacherId: "date-move-teacher-7" }],
+    floorMonitorSubjectLabels: { "2026/12/25|2|العلوم":"العلوم" },
     teachers: {
       omani: teachers.filter(teacher => teacher.nat === "عماني"),
       expat: teachers.filter(teacher => teacher.nat === "وافد")
@@ -10385,6 +10386,7 @@ test("date-only schedule edit moves committee and manual floor-monitor assignmen
       uid: item.uid, date: item.date, inv1: item.inv1?.id, inv2: item.inv2?.id
     })).sort((a,b) => a.uid.localeCompare(b.uid)),
     floorMonitorAssignments: JSON.parse(JSON.stringify(state.floorMonitorAssignments)),
+    floorMonitorSubjectLabels: JSON.parse(JSON.stringify(state.floorMonitorSubjectLabels)),
     locks: JSON.parse(JSON.stringify(state.lockedCommittees)),
     dirty: state.distributionDirty,
     distributionVersion: state.distributionVersion,
@@ -10398,6 +10400,8 @@ test("date-only schedule edit moves committee and manual floor-monitor assignmen
     date: "2026/12/22", periodId: "2", subjectKey: "العلوم", teacherId: "date-move-teacher-7"
   });
   expect(after.floorMonitorAssignments).not.toContainEqual({ date: "2026/12/25", periodId: "2", teacherId: "date-move-teacher-7" });
+  expect(after.floorMonitorSubjectLabels).toHaveProperty("2026/12/22|2|العلوم", "العلوم");
+  expect(after.floorMonitorSubjectLabels).not.toHaveProperty("2026/12/25|2|العلوم");
   expect(after.assignments.find(item => item.uid === "date-move-b_c2")).toEqual({
     uid: "date-move-b_c2", date: "2026/12/22",
     inv1: "date-move-teacher-1", inv2: "date-move-teacher-2"
@@ -10451,18 +10455,23 @@ test("date-only schedule edit moves committee and manual floor-monitor assignmen
   expect(finalSavedEnvelope.floorMonitorAssignments).not.toContainEqual({
     date:"2026/12/22", periodId:"2", subjectKey:"العلوم", teacherId:"date-move-teacher-7"
   });
+  expect(finalSavedEnvelope.floorMonitorSubjectLabels).toHaveProperty("2026/12/31|2|العلوم", "العلوم");
+  expect(finalSavedEnvelope.floorMonitorSubjectLabels).not.toHaveProperty("2026/12/22|2|العلوم");
   expect(finalSavedEnvelope.officialSnapshot).not.toHaveProperty("floorMonitorAssignments");
 
   await page.reload({waitUntil:"domcontentloaded"});
   await expectExamBootComplete(page,20000);
   const reloaded = await page.evaluate(() => ({
     examDate:state.examSchedule.find(item => item.id === "date-move-b")?.date,
-    floor:state.floorMonitorAssignments
+    floor:state.floorMonitorAssignments,
+    floorLabels:state.floorMonitorSubjectLabels
   }));
   expect(reloaded.examDate).toBe("2026/12/31");
   expect(reloaded.floor).toContainEqual({
     date:"2026/12/31", periodId:"2", subjectKey:"العلوم", teacherId:"date-move-teacher-7"
   });
+  expect(reloaded.floorLabels).toHaveProperty("2026/12/31|2|العلوم", "العلوم");
+  expect(reloaded.floorLabels).not.toHaveProperty("2026/12/22|2|العلوم");
 });
 
 test("Grade 12 manual schedule keeps its exam label while accepting class-specific subject overrides", async ({ page }) => {
