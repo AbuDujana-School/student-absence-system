@@ -3242,15 +3242,12 @@
       .filter(item => dayKey(item?.date) === keyDate)
       .flatMap(item => [item?.inv1?.id,item?.inv2?.id,item?.inv1Id,item?.inv2Id])
       .filter(Boolean).map(String));
-    const otherPeriodReserveIds = new Set(existing.filter(item =>
-      dayKey(item.date) === keyDate && String(item.periodId || '') !== keyPeriod && item.manualOnly !== true
-    ).map(item => String(item.teacherId || '')).filter(Boolean));
     const roster = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])];
     return context.teachers.map(person => {
       const id = String(person.id);
       const source = roster.find(item => String(item?.id || '') === id);
       const isEligible = !!source && !committeeIds.has(id) && !floorIds.has(id) &&
-        !specialIds.has(id) && !otherPeriodReserveIds.has(id) &&
+        !specialIds.has(id) &&
         !(typeof isCoreTeacherUnavailableOnDate === 'function' &&
           isCoreTeacherUnavailableOnDate(source, keyDate));
       return { ...person, isEligible, isSelected:currentIds.has(id) };
@@ -3299,6 +3296,10 @@
       if (!normalized || seenNames.has(normalized)) continue;
       if (name.length < 2) {
         showToast('تأكد من كتابة الاسم كاملاً قبل الحفظ.', 'warning');
+        return false;
+      }
+      if (context.teachers.some(person => reserveNameKey(person.name) === normalized)) {
+        showToast('هذا الاسم موجود في قائمة المعلمين؛ اختره من قائمة الصح بدلاً من إدخاله يدوياً.', 'warning');
         return false;
       }
       seenNames.add(normalized);
