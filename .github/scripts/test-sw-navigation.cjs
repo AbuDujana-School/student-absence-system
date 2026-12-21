@@ -109,7 +109,7 @@ async function navigate(path) {
   assert.ok(installPromise, 'Service Worker install must prepare its precache assets');
   await installPromise;
 
-  const cssUrl = scope + 'exam-command.css?v=20261221-reserve-toast-layer-1';
+  const cssUrl = scope + 'exam-command.css?v=20261220-exam-command-palette-final-2';
   const dashboardCssUrl = scope + 'pearl-emerald-royale.css?v=20261220-dashboard-palette-2';
   const coreUrl = scope + './exam-command-core.js?v=20261214-science-directory-1';
   const dateUtilsUrl = scope + './exam-command-date-utils.js?v=20261212-date-utils-2';
@@ -126,11 +126,11 @@ async function navigate(path) {
   const resultsViewUrl = scope + './exam-command-results-view.js?v=20261216-committee-overrides-1';
   const managementViewUrl = scope + './exam-command-management-view.js?v=20261219-teacher-release-groups-2';
   const dialogViewsUrl = scope + './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2';
-  const cloudUrl = scope + './exam-command-cloud.js?v=20261221-independent-reserve-api-1';
+  const cloudUrl = scope + './exam-command-cloud.js?v=20261221-independent-floor-monitor-api-1';
   const printGatesUrl = scope + './exam-command-print-gates.js?v=20261214-unconditional-print-2';
-  const distributionManagerUrl = scope + './exam-command-distribution-manager.js?v=20261221-release-day-floor-monitor-guard-1';
+  const distributionManagerUrl = scope + './exam-command-distribution-manager.js?v=20261221-floor-monitor-independent-ledger-release-guard-1';
   const interactiveEditorUrl = scope + './exam-command-interactive-editor.js?v=20261221-hours-order-release-scope-2';
-  const floorMonitorManagerUrl = scope + './exam-command-floor-monitor-manager.js?v=20261221-floor-period-times-2';
+  const floorMonitorManagerUrl = scope + './exam-command-floor-monitor-manager.js?v=20261221-floor-monitor-independent-ledger-1';
   const reserveManagerUrl = scope + './exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1';
   const runtimeCacheNameMatch = source.match(/const RUNTIME_CACHE = ['\"]([^'\"]+)['\"]/);
   assert.ok(runtimeCacheNameMatch, 'Service Worker must declare its runtime asset cache name');
