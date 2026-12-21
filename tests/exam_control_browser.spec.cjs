@@ -21246,7 +21246,7 @@ test("teacher-day matrix frees a monitor with a fully available cover and preser
   expect(calls.filter(call => call.action === "save_state").length).toBeGreaterThan(0);
 });
 
-test("assignment movement engine applies explicit SWAP, MOVE and ROTATE only to authorized Grade 9-11 seats", async ({ page }) => {
+test("assignment movement engine applies SWAP, MOVE and ROTATE across dates and grades 9-11 while excluding Grade 12", async ({ page }) => {
   const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
   payload.examStages = [
     { id: "grade9", label: "تاسع", sections: 4, committeeNumbers: [1,2,3,4], sortOrder: 9, tone: "grade9" },
