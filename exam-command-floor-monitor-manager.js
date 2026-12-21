@@ -5,12 +5,12 @@
     '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
   }[ch]));
   const keyOf = (date, periodId, subjectKey) => [date, periodId, subjectKey].join('|');
-  const clockLabel = minutes => {
+  function clockLabel(minutes) {
     const value = Number(minutes);
     if (!Number.isFinite(value) || value < 0 || value >= 1440) return '';
     return String(Math.floor(value / 60)).padStart(2, '0') + ':' +
       String(value % 60).padStart(2, '0');
-  };
+  }
   function api() { return window.ExamFloorMonitorManagerAPI || null; }
   function open() {
     const modal = $('modal-floor-monitor-manager');
