@@ -91,6 +91,36 @@ function jsonResponse(route, status, body) {
   });
 }
 
+function reserveRowsFromMockPayload(payload) {
+  if (payload?.schemaVersion === 8) {
+    if (Array.isArray(payload.reserveTeacherAssignments)) return payload.reserveTeacherAssignments;
+    for (const item of [
+      payload.workspace?.payload?.reserveTeacherAssignments,
+      payload.officialEditWorkspace?.payload?.reserveTeacherAssignments,
+      payload.officialSnapshot?.reserveTeacherAssignments
+    ]) {
+      if (Array.isArray(item)) return item;
+    }
+    return [];
+  }
+  return Array.isArray(payload?.reserveTeacherAssignments) ? payload.reserveTeacherAssignments : [];
+}
+
+function mockSaveEnvelopePreservingReserve(requested, current) {
+  if (!requested || requested.schemaVersion !== 8) return requested;
+  const next = JSON.parse(JSON.stringify(requested));
+  next.reserveTeacherAssignments = JSON.parse(JSON.stringify(reserveRowsFromMockPayload(current)));
+  const strip = core => {
+    if (core && typeof core === "object") delete core.reserveTeacherAssignments;
+  };
+  strip(next.officialSnapshot);
+  strip(next.workspace?.payload);
+  strip(next.officialEditWorkspace?.payload);
+  for (const record of next.recoveryWorkspaces || []) strip(record?.workspace?.payload);
+  return next;
+}
+
+
 function installExamBootDiagnostics() {
   window.__examControlDiagnostics = { requests: [], errors: [] };
   window.__examControlIntervalDelays = [];
@@ -403,6 +433,45 @@ async function openExam(page, options = {}) {
       return jsonResponse(route, 200, { ok: true, changed: true, revision: cloudRevision });
     }
 
+    if (body.action === "save_reserve_assignments") {
+      if (options.role === "teacher" || options.canManage === false) {
+        return jsonResponse(route, 403, { error: "إدارة الاحتياط المستقل متاحة لمدير النظام العام فقط." });
+      }
+      const reserveAssignments = body.reserve_teacher_assignments;
+      if (!Array.isArray(reserveAssignments) || reserveAssignments.length > 2000) {
+        return jsonResponse(route, 400, { error: "قائمة الاحتياط غير صالحة." });
+      }
+      if (Number(body.expected_revision) !== cloudRevision) {
+        return jsonResponse(route, 409, {
+          error: "توجد نسخة أحدث من بيانات الكنترول.",
+          revision: cloudRevision
+        });
+      }
+      const clonedReserve = JSON.parse(JSON.stringify(reserveAssignments));
+      if (cloudPayload?.schemaVersion === 8) {
+        cloudPayload = mockSaveEnvelopePreservingReserve(cloudPayload, cloudPayload);
+        cloudPayload.reserveTeacherAssignments = clonedReserve;
+      } else {
+        const officialSnapshot = JSON.parse(JSON.stringify(cloudPayload || EMPTY_EXAM_PAYLOAD));
+        delete officialSnapshot.reserveTeacherAssignments;
+        cloudPayload = {
+          schemaVersion: 8,
+          officialSnapshot,
+          workspace: null,
+          officialEditWorkspace: null,
+          recoveryWorkspaces: [],
+          reserveTeacherAssignments: clonedReserve
+        };
+      }
+      cloudRevision += 1;
+      return jsonResponse(route, 200, {
+        ok: true,
+        revision: cloudRevision,
+        updated_at: "2026-12-09T00:02:00.000Z",
+        reserve_count: clonedReserve.length
+      });
+    }
+
     if (body.action === "save_state") {
       saveAttempts += 1;
       if (body.payload?.schemaVersion === 8 && body.payload.workspace === null &&
@@ -420,7 +489,7 @@ async function openExam(page, options = {}) {
             revision: 5
           }));
           resolveFirstSaveSuccessfully = () => {
-            cloudPayload = body.payload;
+            cloudPayload = mockSaveEnvelopePreservingReserve(body.payload, cloudPayload);
             cloudRevision = Number(body.expected_revision || cloudRevision) + 1;
             resolve(jsonResponse(route, 200, {
               ok: true,
@@ -440,7 +509,7 @@ async function openExam(page, options = {}) {
           revision: 5
         });
       }
-      cloudPayload = body.payload;
+      cloudPayload = mockSaveEnvelopePreservingReserve(body.payload, cloudPayload);
       cloudRevision = Number(body.expected_revision || cloudRevision) + 1;
       return jsonResponse(route, 200, {
         ok: true,
