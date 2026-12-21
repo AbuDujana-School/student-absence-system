@@ -1362,7 +1362,7 @@
 <script src="./exam-command-dialog-views.js?v=20261217-cross-day-exchange-2"></script>
 <script src="./exam-command-cloud.js?v=20261221-independent-floor-monitor-api-1"></script>
 <script src="./exam-command-distribution-manager.js?v=20261221-daily-free-candidates-1"></script>
-<script src="./exam-command-interactive-editor.js?v=20261221-hours-order-release-scope-2"></script>
+<script src="./exam-command-interactive-editor.js?v=20261221-free-day-auto-cover-1"></script>
 <script src="./exam-command-special-committee.js?v=20261218-special-session-overlap-3"></script>
 <script src="./exam-command-floor-monitor-manager.js?v=20261221-floor-monitor-legacy-subject-key-1"></script>
 <script src="./exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1"></script>
@@ -2330,6 +2330,7 @@
         return true;
       });
     }
+
     function legacyReserveAssignmentsFromEnvelope(payload) {
       const candidates = [];
       const add = (workspace, priority) => {
@@ -3398,7 +3399,13 @@
       const activeSource = committees.length ? committees : getActiveCommittees();
       const coreCommittees = getCoreDistributionCommittees(activeSource);
       const coreRoster = getCoreDistributionTeacherRoster(allTeachers);
-      const coreReleasePlan = ConstraintValidator.buildReleaseMap(coreCommittees, coreRoster, {
+      // Keep every official Grade 9–11 exam in the correction-release projection,
+      // including exams whose committee seats have not been created yet. Passing
+      // the scoped roster keeps Grade 12 strictly outside this map.
+      const coreExamSchedule = (Array.isArray(state.examSchedule) ? state.examSchedule : [])
+        .filter(exam => ['grade9','grade10','grade11'].includes(String(exam?.stageId || '')));
+      const coreReleaseSource = [...coreExamSchedule, ...coreCommittees];
+      const coreReleasePlan = ConstraintValidator.buildReleaseMap(coreReleaseSource, coreRoster, {
         skipRecommendationOptimization: options.skipReleaseOptimization === true
       });
       state.coreReleaseMap = coreReleasePlan.releaseMap;
