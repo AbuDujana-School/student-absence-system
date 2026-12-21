@@ -18124,6 +18124,29 @@ test("interactive editor handles school-size drag-to-storage without rebuilding 
   await expect(editor).toBeVisible({ timeout: 20000 });
 
   await page.evaluate(() => {
+    window.__schoolSizeDragTrace = [];
+    ["pointerdown","pointermove","pointerup","dragstart","dragover","drop","dragend"].forEach(type => {
+      window.addEventListener(type, event => {
+        const target = event.target?.nodeType === 1 ? event.target : event.target?.parentElement;
+        const hit = event.type === "pointerup"
+          ? (document.elementFromPoint(event.clientX, event.clientY) || target) : target;
+        const card = target?.closest?.('[data-editor-drag]');
+        const hitCard = hit?.closest?.('[data-editor-drag]');
+        const pool = hit?.closest?.('[data-editor-pool]');
+        window.__schoolSizeDragTrace.push({
+          type,
+          cardKind: card?.getAttribute("data-editor-drag") || "",
+          cardUid: card?.getAttribute("data-editor-uid") || "",
+          cardSlot: card?.getAttribute("data-editor-slot") || "",
+          hitKind: hitCard?.getAttribute("data-editor-drag") || "",
+          hitUid: hitCard?.getAttribute("data-editor-uid") || "",
+          hitSlot: hitCard?.getAttribute("data-editor-slot") || "",
+          pool: pool?.getAttribute("data-editor-pool") || "",
+          targetText: String(target?.textContent || "").trim().slice(0, 80),
+          hitText: String(hit?.textContent || "").trim().slice(0, 80)
+        });
+      }, true);
+    });
     const original = ConstraintValidator.createFloorMonitorConflictChecker.bind(ConstraintValidator);
     window.__schoolSizeFloorCheckerBuilds = 0;
     ConstraintValidator.createFloorMonitorConflictChecker = (...args) => {
@@ -18162,12 +18185,22 @@ test("interactive editor handles school-size drag-to-storage without rebuilding 
   const source = editor.locator('[data-editor-drag="seat"][data-editor-uid="g9_1_c1"][data-editor-slot="inv1"]');
   const heldPool = editor.locator('[data-editor-pool="held"]');
   await expect(source).toBeVisible();
+  await expect(source).toHaveCount(1);
+  const sourceDom = await source.evaluate(element => ({
+    uid: element.getAttribute("data-editor-uid"),
+    slot: element.getAttribute("data-editor-slot"),
+    text: String(element.textContent || "").trim()
+  }));
   const before = await page.evaluate(() => ({
     teachers: state.teachers.omani.length + state.teachers.expat.length,
-    committees: window.ExamInteractiveAssignmentEditor.getRows().length
+    committees: window.ExamInteractiveAssignmentEditor.getRows().length,
+    sourceAssigned: window.ExamInteractiveAssignmentEditor.getRows()
+      .find(item => item.uid === "g9_1_c1")?.inv1?.id || ""
   }));
   expect(before.teachers).toBe(112);
   expect(before.committees).toBeGreaterThan(150);
+  expect(sourceDom).toMatchObject({ uid: "g9_1_c1", slot: "inv1" });
+  expect(before.sourceAssigned).toBe("print-teacher-1");
 
   const savesBefore = calls.filter(call => call.action === "save_state").length;
   await source.dragTo(heldPool, { timeout: 15000 });
@@ -18182,7 +18215,15 @@ test("interactive editor handles school-size drag-to-storage without rebuilding 
     floorCheckerBuilds: window.__schoolSizeFloorCheckerBuilds,
     fullManagerRefreshes: window.__schoolSizeFullManagerRefreshes,
     fullDashboardRenders: window.__schoolSizeFullDashboardRenders,
-    dropHandlerMs: window.__schoolSizeDropHandlerMs
+    dropHandlerMs: window.__schoolSizeDropHandlerMs,
+    dragTrace: window.__schoolSizeDragTrace
+  }));
+  console.log("[school-size drag trace]", JSON.stringify({
+    sourceDom,
+    beforeAssigned: before.sourceAssigned,
+    dragTrace: after.dragTrace,
+    afterAssigned: after.assigned,
+    held: after.held
   }));
   expect(after.assigned).toBe("");
   expect(after.assignedId).toBe(null);
@@ -18494,6 +18535,9 @@ test("interactive editor unassigned pool only lists teachers eligible on the sel
   const editor = page.locator("#edm-interactive-editor");
   await expect(editor).toBeVisible();
   const pool = editor.locator('[data-editor-pool="unassigned"]');
+  // The default filter intentionally hides busy teachers; inspect every status
+  // before asserting that an own-subject teacher remains visible but disabled.
+  await editor.locator('[data-editor-filter="all"]').click();
 
   // A general System Admin may manually assign a correction-day teacher only in
   // the approved-distribution editor. The exception is visible in the actionable pool.
@@ -19467,9 +19511,18 @@ test("matrix committee drag patches only the source and target teacher rows", as
     )
   );
   expect(preservedUnchangedRow).toBe(true);
-  const orderedTeacherIds = await matrix.locator('tbody tr[data-editor-matrix-teacher]')
-    .evaluateAll(rows => rows.map(row => row.getAttribute('data-editor-matrix-teacher')));
-  expect(orderedTeacherIds).toEqual(orderedTeacherIdsBefore);
+  const orderedRows = await matrix.locator('tbody tr[data-editor-matrix-teacher]')
+    .evaluateAll(rows => rows.map(row => ({
+      id: row.getAttribute('data-editor-matrix-teacher'),
+      order: Number(row.getAttribute('data-editor-matrix-order'))
+    })));
+  const orderedTeacherIds = orderedRows.map(row => row.id);
+  expect(orderedTeacherIds).not.toEqual(orderedTeacherIdsBefore);
+  expect(orderedTeacherIds.indexOf("duty-swap-teacher-5"))
+    .toBeLessThan(orderedTeacherIds.indexOf("duty-swap-teacher-1"));
+  expect(orderedRows.map(row => row.order)).toEqual(
+    orderedRows.map(row => row.order).slice().sort((a, b) => a - b)
+  );
   const assignedTeacher = await page.evaluate(() =>
     state.assignments.find(item => item.uid === "duty-day-one_c1")?.inv1?.id || ""
   );
