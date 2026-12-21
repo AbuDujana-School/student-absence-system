@@ -2867,10 +2867,19 @@
   // Read the approved snapshot while an edit/new workspace is active so unsaved
   // floor-monitor changes never leak into messages sent to staff.
   function whatsappDailyModel() {
-    return withPrintDataSnapshot(function () { return whatsappDailyModelFromSnapshot(); });
+    // Reserve lists are independently saved in the active workspace. Capture
+    // that one explicitly before switching to the approved read snapshot so
+    // the daily message includes the saved date/period reserve roster without
+    // exposing any other unapproved committee or floor-monitor edits.
+    var savedReserveAssignments = Array.isArray(state.reserveTeacherAssignments)
+      ? state.reserveTeacherAssignments.map(function (item) { return Object.assign({},item); })
+      : [];
+    return withPrintDataSnapshot(function () {
+      return whatsappDailyModelFromSnapshot(savedReserveAssignments);
+    });
   }
 
-  function whatsappDailyModelFromSnapshot() {
+  function whatsappDailyModelFromSnapshot(reserveAssignmentsOverride) {
     var reportDates = whatsappDailyDatesFromSnapshot();
     var officialDateSet = new Set(reportDates);
     var records = activeRecords().filter(function (record) {
@@ -2881,7 +2890,8 @@
     });
     var assignments = assignmentMap(), maps = mapsForRoster(false);
     var floorSource = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
-    var reserveSource = Array.isArray(state.reserveTeacherAssignments) ? state.reserveTeacherAssignments : [];
+    var reserveSource = Array.isArray(reserveAssignmentsOverride) ? reserveAssignmentsOverride :
+      (Array.isArray(state.reserveTeacherAssignments) ? state.reserveTeacherAssignments : []);
     return reportDates.map(function (date) {
       var dayRecords = records.filter(function (record) { return record.date === date; });
       var specialDayRows = specialSource.filter(function (record) { return dateKey(record.date) === date; });
