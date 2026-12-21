@@ -429,13 +429,17 @@ assert.match(interactiveEditor, /function candidateIssue\([\s\S]*?sameDayRows\.l
   'Manual edit must reject overlapping same-day committee intervals, including nested intervals that do not overlap the immediately preceding interval.');
 assert.match(interactiveEditor, /function refreshManualSameDayOverrides\(rows,\s*teacherIds(?:,[^)]*)?\)[\s\S]*?affectedIds\.has\(id\)[\s\S]*?group\.rows\.length<2[\s\S]*?intervals\.forEach\(item=>item\.row\.manualSameDayAssignmentOverrideTeacherIds\.push\(group\.id\)\)/,
   'Same-day override refresh must preserve markers globally and support scoped validation of only the teachers affected by a move.');
-assert.match(interactiveEditor, /function sortTeachersByActualHours[\\s\\S]*?actualHoursForTeacher\\(b,stats\\)-actualHoursForTeacher\\(a,stats\\)[\\s\\S]*?orderedFiltered=sortTeachersByActualHours\\(filtered,stats\\)/,
+assert.ok(interactiveEditor.includes('function sortTeachersByActualHours') &&
+  interactiveEditor.includes('actualHoursForTeacher(b,stats)-actualHoursForTeacher(a,stats)') &&
+  interactiveEditor.includes('orderedFiltered=sortTeachersByActualHours(filtered,stats)'),
   'The interactive teacher matrix must use the same descending actual-hours ordering as the official combined hours PDF.');
-assert.match(interactiveEditor, /edm-ie-storage\\{position:sticky;top:10px[\\s\\S]*?edm-ie-pools\\{max-height:calc\\(100vh - 310px\\)/,
+assert.ok(interactiveEditor.includes('edm-ie-storage{position:sticky;top:10px') &&
+  interactiveEditor.includes('edm-ie-pools{max-height:calc(100vh - 310px)'),
   'The storage and temporary-hold panel must remain visible while scrolling and keep its teacher pools independently scrollable.');
-assert.match(distributionManager, /const releaseDateInput = hasPendingDate[\\s\\S]*?: storedDate;/,
+assert.ok(distributionManager.includes('const releaseDateInput = hasPendingDate') &&
+  distributionManager.includes(': storedDate;'),
   'The correction date input must keep only the manager-selected date and must not auto-fill the minimum legal date.');
-assert.match(interactiveEditor, /row\\?\\.releaseScope\\?'\\|'\\+String\\(row\\.releaseScope\\):''/,
+assert.ok(interactiveEditor.includes("row?.releaseScope?'|'+String(row.releaseScope):''"),
   'Teacher-by-day correction cards must retain release-scope tokens so every saved subject release date is shown.');
 assert.match(interactiveEditor, /function crossDayEligibleSeats\([\s\S]*?function showCrossDayTargetPicker\([\s\S]*?function moveMatrixCardAcrossDays\(/,
   'The teacher-day matrix must support cross-date moves by selecting an eligible committee seat on the destination day.');
