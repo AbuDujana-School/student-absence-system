@@ -21631,12 +21631,17 @@ test("reserve teacher manager saves compact period-specific lists and prints the
     .toEqual(["معلم تبديل 5","احتياط الفترة الثانية"]);
   expect(result.serialized).toHaveLength(5);
   expect(result.pages).toHaveLength(2);
-  expect(result.sectionTitles).toEqual(["الاحتياط","مراقبو الدور","الاحتياط","مراقبو الدور"]);
-  for (const pageHtml of result.pages) {
-    expect(pageHtml.indexOf("الاحتياط")).toBeGreaterThanOrEqual(0);
-    expect(pageHtml.indexOf("مراقبو الدور")).toBeGreaterThan(-1);
-    expect(pageHtml.indexOf("الاحتياط")).toBeLessThan(pageHtml.indexOf("مراقبو الدور"));
-  }
+  expect(result.sectionTitles).toEqual([
+    "الاحتياط — الفترة الأولى",
+    "الاحتياط — الفترة الثانية",
+    "مراقبو الدور"
+  ]);
+  expect(result.pages[0]).toContain('class="reserve-duty-columns" dir="rtl"');
+  expect(result.pages[0].indexOf("الاحتياط — الفترة الأولى"))
+    .toBeLessThan(result.pages[0].indexOf("الاحتياط — الفترة الثانية"));
+  expect(result.pages[0].indexOf("الاحتياط — الفترة الثانية"))
+    .toBeLessThan(result.pages[0].indexOf("مراقبو الدور"));
+  expect(result.pages[1]).not.toContain("الاحتياط");
   expect(result.pages[0]).toContain("احتياط خارجي أول");
   expect(result.pages[0]).toContain("احتياط خارجي ثانٍ");
   expect(result.pages[1]).toContain("احتياط الفترة الثانية");
