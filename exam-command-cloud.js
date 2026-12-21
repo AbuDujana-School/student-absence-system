@@ -369,7 +369,7 @@ function queueExamCloudSave(snapshot) {
   examCloudPendingPayload = snapshot;
   examCloudLastError = null;
   setExamCloudStatus('جارٍ حفظ التغييرات...', 'busy');
-  if (examReserveSaveInFlight) return;
+  if (examReserveSaveInFlight || examReserveSavePreparing) return;
   if (examCloudSaveTimer) clearTimeout(examCloudSaveTimer);
   examCloudSaveTimer = setTimeout(() => { flushExamCloudSave(); }, 650);
 }
@@ -477,6 +477,7 @@ function flushExamCloudSave() {
 }
 
 let examReserveSaveInFlight = false;
+let examReserveSavePreparing = false;
 
 async function saveExamReserveAssignments(assignments) {
   if (examCloudAccess?.canManage !== true || examCloudAccess?.isGeneralAdmin !== true ||
@@ -488,8 +489,8 @@ async function saveExamReserveAssignments(assignments) {
     showToast('قائمة الاحتياط غير صالحة أو تجاوزت الحد المسموح.', 'error');
     return false;
   }
-  if (examReserveSaveInFlight) return false;
-  examReserveSaveInFlight = true;
+  if (examReserveSaveInFlight || examReserveSavePreparing) return false;
+  examReserveSavePreparing = true;
   try {
     if (examCloudSaveTimer) {
       clearTimeout(examCloudSaveTimer);
@@ -502,6 +503,9 @@ async function saveExamReserveAssignments(assignments) {
         return false;
       }
     }
+    // Lock ordinary cloud saves only after the earlier queue is fully drained.
+    examReserveSaveInFlight = true;
+    examReserveSavePreparing = false;
     const normalized = JSON.parse(JSON.stringify(assignments));
     const response = await examControlRequest('save_reserve_assignments', {
       expected_revision: examCloudRevision,
@@ -538,6 +542,7 @@ async function saveExamReserveAssignments(assignments) {
     return false;
   } finally {
     examReserveSaveInFlight = false;
+    examReserveSavePreparing = false;
     if (examCloudPendingPayload && !examCloudConflict && !examCloudSaveTimer) {
       examCloudSaveTimer = setTimeout(() => { flushExamCloudSave(); }, 650);
     }
