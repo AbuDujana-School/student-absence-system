@@ -1934,8 +1934,9 @@ assert.ok(officialPrintCenter.includes('function hasTwoExplicitStagePeriods(date
   !officialPrintCenter.slice(officialPrintCenter.indexOf('function matrixHtml('),officialPrintCenter.indexOf('function signatureModel(')).includes('om-reserve-cell'),
   'Grade 12 and saved floor-monitor duties must be integrated by teacher/date; ambiguous manual floor names are not silently duplicated and reserve is not shown as floor duty');
 assert.ok(officialPrintCenter.includes('function canPrintSignatureDates(dates)') &&
-  (officialPrintCenter.match(/!canPrintSignatureDates\(dates\)/g) || []).length === 4,
-  'Preview and direct printing must apply the daily signature approval gate to signature and comprehensive reports for every selected date');
+  (officialPrintCenter.match(/!canPrintSignatureDates\(dates\)/g) || []).length === 5 &&
+  officialPrintCenter.includes('function downloadSignatureWord(kind)'),
+  'Preview, direct printing and the new Word download must validate every selected signature-sheet date');
 assert.ok(officialPrintCenter.includes('function durationMinutes(record)') &&
   officialPrintCenter.includes('function reportDuration(minutes)') &&
   officialPrintCenter.includes('reportDuration(coreMinutes)') &&
