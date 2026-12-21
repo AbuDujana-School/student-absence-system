@@ -1984,11 +1984,14 @@ function renderKpis(rows,computed,validationDeferred=false) {
       .some(item=>dateKey(item?.date)===day&&String(item?.teacherId||'')===id))return false;
     if((Array.isArray(state?.reserveTeacherAssignments)?state.reserveTeacherAssignments:[])
       .some(item=>dateKey(item?.date)===day&&String(item?.teacherId||'')===id&&!item?.manualOnly))return false;
-    const specialRecords=window.ExamSpecialCommittee?.getActiveRecords?.()||
-      window.ExamSpecialCommittee?.getPrintRecords?.()||[];
+    const specialRecords=[
+      ...(window.ExamSpecialCommittee?.getActiveRecords?.()||[]),
+      ...(window.ExamSpecialCommittee?.getPrintRecords?.()||[])
+    ];
     if(specialRecords.some(item=>dateKey(item?.date)===day&&
       [item?.inv1?.id,item?.inv2?.id,item?.inv1Id,item?.inv2Id]
         .some(value=>String(value||'')===id)))return false;
+    if(specialDuties(teacher).some(item=>dateKey(item?.date)===day))return false;
     if(typeof isCoreTeacherUnavailableOnDate==='function'&&isCoreTeacherUnavailableOnDate(teacher,day))return false;
     // Do not accept even an administrator-overridable warning for an automatic
     // cover. Subject, grade, nationality, time and paid-duty rules still apply.
