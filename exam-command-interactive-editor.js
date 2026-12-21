@@ -61,6 +61,19 @@
     };
   });
   const roster = () => [...(state?.teachers?.omani || []), ...(state?.teachers?.expat || [])].filter(item => item?.id);
+  // Match the official actual-hours PDF order: highest workload first, then original directory order.
+  const actualHoursForTeacher = (teacher,stats) => {
+    const stat=stats?.get(String(teacher?.id||''))||{};
+    return (Number(stat.coreHours)||0)+(Number(stat.paidHours)||0);
+  };
+  const sortTeachersByActualHours = (items,stats) => {
+    const sourceOrder=new Map((items||[]).map((teacher,index)=>[String(teacher?.id||''),index]));
+    return (items||[]).slice().sort((a,b)=>
+      actualHoursForTeacher(b,stats)-actualHoursForTeacher(a,stats)||
+      Number(sourceOrder.get(String(a?.id||''))||0)-Number(sourceOrder.get(String(b?.id||''))||0)||
+      teacherName(a).localeCompare(teacherName(b),'ar')
+    );
+  };
   const rosterMap = () => new Map(roster().map(item => [String(item.id),item]));
   const rosterTeacher = id => rosterMap().get(String(id || '')) || null;
   const paid = row => typeof isGrade12CommitteeRecord === 'function'
@@ -715,9 +728,9 @@
     standbyBasicByTeacherDateCache=standbyBasicByTeacherDate;
     if(activeRenderContext?.rows===rows)
       activeRenderContext.standbyBasicByTeacherDate=standbyBasicByTeacherDate;
-    const availableForDay=people.filter(teacher=>
+    const availableForDay=sortTeachersByActualHours(people.filter(teacher=>
       !assignmentsOnDate(rows,teacher.id,storageDay,new Set()).length
-    ).map(teacher=>({teacher,status:statusOnDay(teacher,storageDay,rows)}));
+    ),stats).map(teacher=>({teacher,status:statusOnDay(teacher,storageDay,rows)}));
     const matches=(item,applyAvailabilityFilter=true)=>{
       if(applyAvailabilityFilter&&storageFilter==='available'&&
          !['available','available-paid','available-special','available-correction','available-floor-override'].includes(item.status.type))return false;
@@ -729,7 +742,7 @@
     // teacher may still have another committee or a floor/special duty today;
     // never hide that card behind the "available/busy" filter, or the pending
     // approval blocker would become invisible and impossible to resolve.
-    const held=people.filter(teacher=>temporaryHoldIds.has(String(teacher.id)))
+    const held=sortTeachersByActualHours(people.filter(teacher=>temporaryHoldIds.has(String(teacher.id))),stats)
       .map(teacher=>({teacher,status:statusOnDay(teacher,storageDay,rows)})).filter(item=>matches(item,false));
     const stagedEntries=[...stagedSeatKeys].map(key=>{
       const parsed=parseSeatKey(key);
@@ -860,7 +873,7 @@
       });
     });
 
-    const sortedPeople=allPeople.slice().sort((a,b)=>teacherName(a).localeCompare(teacherName(b),'ar'));
+    const sortedPeople=sortTeachersByActualHours(allPeople,stats);
     const sortedTeacherOrder=new Map(sortedPeople.map((teacher,index)=>[String(teacher.id||''),index]));
     const query=searchQuery.trim().toLocaleLowerCase('ar');
     const filtered=people.filter(teacher=>{
@@ -869,7 +882,8 @@
       return dates.some(date=>(context.assignedByTeacherDate.get(String(teacher.id)+'|'+date)||[])
         .some(row=>('لجنة '+String(row.committeeNum||row.committeeLabel||row.uid)+' '+String(row.subject||''))
           .toLocaleLowerCase('ar').includes(query)));
-    }).sort((a,b)=>teacherName(a).localeCompare(teacherName(b),'ar'));
+    });
+    const orderedFiltered=sortTeachersByActualHours(filtered,stats);
 
     const dayLabel=date=>{
       const parts=String(date||'').split('/').map(Number);
@@ -903,7 +917,7 @@
       '<th class="matrix-total-head">إجمالي<br>الساعات</th></tr></thead>';
 
     const quotaHours=monitoringQuotaHours();
-    const body=filtered.map(teacher=>{
+    const body=orderedFiltered.map(teacher=>{
       const teacherId=String(teacher.id||'');
       const canMoveCorrection=which==='edit'&&
         (correctionRowsByTeacher.get(teacherId)||[]).some(item=>item.policyLocked!==true);
@@ -1306,6 +1320,15 @@ function renderKpis(rows,computed,validationDeferred=false) {
       id+' .edm-ie-matrix .matrix-keyboard-target{inset-inline-start:4px;bottom:4px;width:22px;height:22px}',
       '@media(max-width:1024px){'+id+' .hours-interactive-header{grid-template-columns:1fr;gap:5px;text-align:center}'+id+' .hours-header-left{align-items:center;text-align:center}'+id+' .hours-sheet-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}'+id+' .hours-sheet-main{grid-template-columns:1fr}'+id+' .edm-ie-storage{position:static;width:100%;max-width:none;height:auto;max-height:none;overflow:visible}'+id+' .edm-ie-staging{position:static;max-height:190px;overflow-y:auto;overflow-x:hidden}'+id+' .edm-ie-pools{max-height:58vh;min-height:120px;overflow-y:auto;overflow-x:hidden}}',
       '@media(max-width:760px){'+id+' .hours-sheet-signatures{width:100%;justify-content:space-between;gap:8px}}'
+    );
+    // Keep the storage and temporary-hold controls alongside the visible teacher matrix while the page scrolls.
+    // Teacher pools remain independently scrollable so long rosters do not push the staging tray away.
+    lines.push(
+      id+' .edm-ie-storage{position:sticky;top:10px;align-self:start;z-index:8;max-height:calc(100vh - 20px);overflow:visible}',
+      id+' .edm-ie-staging{max-height:180px;overflow-y:auto;overflow-x:hidden;flex:0 0 auto}',
+      id+' .edm-ie-pools{max-height:calc(100vh - 310px);min-height:120px;overflow-y:auto;overflow-x:hidden}',
+      '@media(max-width:1024px){'+id+' .edm-ie-storage{position:sticky;top:8px;z-index:8;max-height:calc(100vh - 16px);overflow:visible}'+id+' .edm-ie-staging{max-height:160px;overflow-y:auto}'+id+' .edm-ie-pools{max-height:42vh;min-height:120px;overflow-y:auto}}',
+      '@media(max-width:560px){'+id+' .edm-ie-storage{top:6px;max-height:calc(100vh - 12px)}'+id+' .edm-ie-pools{max-height:38vh}}'
     );
     const style=document.createElement('style');style.id='edm-ie-style';style.textContent=lines.join('\n');document.head.appendChild(style);
   }
