@@ -20542,8 +20542,7 @@ test("teacher-day matrix moves a committee duty across dates and stages through 
     scheduleDates: state.examSchedule.map(row => row.date).sort(),
     targetTeacherCell: document.querySelector(
       '#edm-interactive-editor tr[data-editor-matrix-teacher="cross-day-target"] td[data-editor-matrix-date="2026/12/24"]'
-    )?.textContent || ""
-,
+    )?.textContent || "",
     targetOverride: state.assignments.find(row => row.uid === "cross-day-thursday-paper_c2")?.adminManualDutyOverrideTeacherIds || []  }));
   expect(afterMove.sourceSeat).toBe("");
   expect(afterMove.targetSeat).toBe("cross-day-target");
