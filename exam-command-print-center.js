@@ -1676,12 +1676,26 @@
       var rule = header.querySelector('.sig-double-rule');
       var built = makeTable('official-header sig-official-header sig-word-header');
       // Match the final PDF header proportions and typography (right / center / left).
-      built.table.style.cssText += 'height:31mm;position:relative;border:0;margin:0;';
+      built.table.style.cssText += 'height:31mm;border:0;margin:0;';
+      built.row.style.height = '30mm';
       built.row.appendChild(makeCell(right,'34%','text-align:right;padding-left:1mm;vertical-align:middle;'));
       built.row.appendChild(makeCell(center,'37%','text-align:center;padding:0 1mm;vertical-align:middle;'));
       built.row.appendChild(makeCell(left,'29%','text-align:right;padding-right:.4mm;vertical-align:middle;'));
-      // Keep the double navy/gold rule absolutely positioned against the header table.
-      if (rule) built.row.children[1].appendChild(rule);
+      // Render the PDF's two-color underline as a real Word table row, not absolute positioning.
+      if (rule) {
+        var ruleRow = document.createElement('tr');
+        ruleRow.style.height = '.93mm';
+        var ruleCell = document.createElement('td');
+        ruleCell.colSpan = 3;
+        ruleCell.style.cssText = 'height:.93mm;padding:0;border:0;line-height:0;';
+        rule.style.cssText += ';position:static!important;display:block!important;width:100%!important;height:.93mm!important;line-height:0!important;';
+        var ruleLines = rule.querySelectorAll('span');
+        if (ruleLines[0]) ruleLines[0].style.cssText += ';display:block!important;width:100%!important;height:.58mm!important;background:#1B365D!important;';
+        if (ruleLines[1]) ruleLines[1].style.cssText += ';display:block!important;width:100%!important;height:.26mm!important;margin-top:.09mm!important;background:#A9863C!important;';
+        ruleCell.appendChild(rule);
+        ruleRow.appendChild(ruleCell);
+        built.table.querySelector('tbody').appendChild(ruleRow);
+      }
       replaceNode(header,built.table);
     });
     Array.from(host.querySelectorAll('bdi')).forEach(function(node) {
@@ -1741,7 +1755,12 @@
       '#' + ROOT_ID + ' .os-page{display:block!important;width:190mm!important;height:279mm!important;min-height:279mm!important;max-height:279mm!important;margin:0!important;padding:0!important;overflow:visible!important;page-break-inside:avoid;mso-page-break-inside:avoid;}',
       '#' + ROOT_ID + ' .os-page:not(:last-child){page-break-after:always;mso-page-break-after:always;}',
       '#' + ROOT_ID + ' .os-page table.sig-word-header{display:table!important;width:100%!important;height:31mm!important;position:relative!important;table-layout:fixed!important;border-collapse:collapse!important;border:0!important;margin:0!important;direction:rtl!important;background:#fff!important;}',
-      '#' + ROOT_ID + ' .os-page table.sig-word-header>tbody>tr{height:31mm!important;}',
+      '#' + ROOT_ID + ' .os-page table.sig-word-header>tbody>tr:first-child{height:30mm!important;}',
+      '#' + ROOT_ID + ' .os-page table.sig-word-header>tbody>tr:last-child{height:.93mm!important;}',
+      '#' + ROOT_ID + ' .os-page table.sig-word-header .sig-double-rule{position:static!important;display:block!important;width:100%!important;height:.93mm!important;line-height:0!important;}',
+      '#' + ROOT_ID + ' .os-page table.sig-word-header .sig-double-rule span{display:block!important;width:100%!important;}',
+      '#' + ROOT_ID + ' .os-page table.sig-word-header .sig-double-rule span:first-child{height:.58mm!important;background:#1B365D!important;}',
+      '#' + ROOT_ID + ' .os-page table.sig-word-header .sig-double-rule span:last-child{height:.26mm!important;margin-top:.09mm!important;background:#A9863C!important;}',
       '#' + ROOT_ID + ' .os-page table.sig-word-header>tbody>tr>td{display:table-cell!important;vertical-align:middle!important;border:0!important;}',
       '#' + ROOT_ID + ' .os-page table.sig-word-header .header-right{display:block!important;width:100%!important;flex:none!important;text-align:right!important;direction:rtl!important;white-space:nowrap!important;padding-left:1mm!important;}',
       '#' + ROOT_ID + ' .os-page table.sig-word-header .header-center{display:block!important;width:100%!important;flex:none!important;min-width:0!important;text-align:center!important;padding:0 1mm!important;border:0!important;background:#fff!important;}',
