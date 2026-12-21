@@ -21603,7 +21603,7 @@ test("reserve teacher manager saves compact period-specific lists and prints the
   await expect(page.locator(".erm-check-column").first().locator("input[type=checkbox]")).toHaveCount(3);
 
   await page.locator('input[data-reserve-teacher-id="duty-swap-teacher-4"]').check();
-  await page.locator("#erm-manual-names").fill("احتياط خارجي أول\nاحتياط خارجي ثانٍ");
+  await page.locator("#erm-manual-names").fill("سالم عبدالله\nراشد حمد");
   await page.locator("#erm-save-reserve").click();
   await expect.poll(() => page.evaluate(() => state.reserveTeacherAssignments.length), { timeout:15000 }).toBe(3);
 
@@ -21613,7 +21613,7 @@ test("reserve teacher manager saves compact period-specific lists and prints the
     .evaluateAll(inputs => inputs.map(input => input.getAttribute("data-reserve-teacher-id")));
   expect(afternoonIds).toContain("duty-swap-teacher-5");
   await page.locator('input[data-reserve-teacher-id="duty-swap-teacher-5"]').check();
-  await page.locator("#erm-manual-names").fill("احتياط الفترة الثانية");
+  await page.locator("#erm-manual-names").fill("حمد سعيد");
   await page.locator("#erm-save-reserve").click();
   await expect.poll(() => page.evaluate(() => state.reserveTeacherAssignments.length), { timeout:15000 }).toBe(5);
 
@@ -21634,15 +21634,22 @@ test("reserve teacher manager saves compact period-specific lists and prints the
       pages,
       sectionTitles,
       report,
+      whatsappMessage:window.ExamOfficialPrintCenter.whatsappDailyMessage("2026/12/20"),
       assignments:JSON.stringify(state.assignments),
       floor:JSON.stringify(state.floorMonitorAssignments)
     };
   });
   expect(result.list.filter(item => item.periodId === "1").map(item => item.name))
-    .toEqual(["معلم تبديل 4","احتياط خارجي أول","احتياط خارجي ثانٍ"]);
+    .toEqual(["معلم تبديل 4","سالم عبدالله","راشد حمد"]);
   expect(result.list.filter(item => item.periodId === "2").map(item => item.name))
-    .toEqual(["معلم تبديل 5","احتياط الفترة الثانية"]);
+    .toEqual(["معلم تبديل 5","حمد سعيد"]);
   expect(result.serialized).toHaveLength(5);
+  expect(result.whatsappMessage).toContain("معلم تبديل 4");
+  expect(result.whatsappMessage).toContain("سالم عبدالله");
+  expect(result.whatsappMessage).toContain("راشد حمد");
+  expect(result.whatsappMessage).toContain("حمد سعيد");
+  expect(result.whatsappMessage).not.toContain("الاحتياط");
+  expect(result.whatsappMessage).not.toContain("تفاصيل اللجان");
   expect(result.pages).toHaveLength(2);
   expect(result.sectionTitles).toEqual([
     "الاحتياط — الفترة الأولى",
@@ -21657,9 +21664,9 @@ test("reserve teacher manager saves compact period-specific lists and prints the
   expect(result.pages[0].indexOf("الاحتياط — الفترة الثانية"))
     .toBeLessThan(result.pages[0].indexOf("مراقبو الدور"));
   expect(result.pages[1]).not.toContain("الاحتياط");
-  expect(result.pages[0]).toContain("احتياط خارجي أول");
-  expect(result.pages[0]).toContain("احتياط خارجي ثانٍ");
-  expect(result.pages[0]).toContain("احتياط الفترة الثانية");
+  expect(result.pages[0]).toContain("سالم عبدالله");
+  expect(result.pages[0]).toContain("راشد حمد");
+  expect(result.pages[0]).toContain("حمد سعيد");
   expect(result.assignments).toBe(committeeBefore);
   expect(result.floor).toBe(floorBefore);
 });
