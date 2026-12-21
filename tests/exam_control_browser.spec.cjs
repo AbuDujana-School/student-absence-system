@@ -2817,7 +2817,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         committeeCodes: paginationCommitteeCodes,
         allCommitteesExactlyOnce: paginationCommitteeCodes.length === 25 &&
           paginationCommitteeCodes.every((value, index) => value === "9/" + (index + 1)),
-        floorMonitorOnFinalPage: finalPageText.includes("مراقبو الدور") &&
+        floorMonitorOnFinalPage: finalPageText.includes("مراقب الدور") &&
           finalPageText.includes("مراقب دور اختبار التقسيم"),
         floorMonitorPeriodOmitted: !paginationPages.at(-1)?.querySelector(".floor-period") &&
           [...(paginationPages.at(-1)?.querySelectorAll(".floor-duty-table th") || [])]
@@ -3048,7 +3048,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       signatureMonitorFontNoto12: printDocuments.signature.includes('font-size:12.2pt!important;font-weight:600!important;') &&
         printDocuments.signature.includes('font-family:"Noto Sans Arabic",sans-serif!important;'),
       signatureCommitteeNumberNoto: printDocuments.signature.includes('.sig-signature-table .sig-committee{width:15%!important;font-family:"Noto Kufi Arabic","Cairo","Noto Sans Arabic",sans-serif!important;font-size:11.2pt!important;font-weight:700!important;'),
-      signatureFloorNamesNoto: printDocuments.signature.includes('.floor-duty-table .floor-name{width:66%!important;padding:1mm 3mm!important;text-align:right!important;font-family:"Noto Sans Arabic",sans-serif!important;font-size:11.5pt!important;font-weight:600!important;'),
+      signatureFloorNamesNoto: printDocuments.signature.includes('.signature-duty-grid .floor-duty-table .floor-name{width:66%!important;padding:.55mm 1mm!important;font-size:10pt!important;font-weight:600!important;') &&
+        printDocuments.signature.includes('.signature-duty-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;'),
       signatureFloorTitleCenteredAndSerialNarrow: printDocuments.signature.includes('.floor-duty-title{height:7mm!important;min-height:7mm!important;max-height:7mm!important;display:flex!important;align-items:center!important;justify-content:center!important;') &&
         printDocuments.signature.includes('.floor-duty-table .floor-index{width:8%!important;') &&
         !printDocuments.signature.includes('.os-page,.os-page *{font-family:"Times New Roman"'),
@@ -3395,7 +3396,9 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.signaturePaginationAudit.rowHeightsMm).toHaveLength(result.signaturePaginationAudit.pageCounts.length);
   expect(result.signaturePaginationAudit.rowHeightsMm.every(height => height >= 20)).toBe(true);
   expect(result.signaturePaginationAudit.floorRowHeightsMm).toHaveLength(result.signaturePaginationAudit.pageCounts.length);
-  expect(result.signaturePaginationAudit.floorRowHeightsMm.at(-1)).toBeGreaterThan(20);
+  // Reserve and floor-monitor duties now share half-width columns, so compact row heights are expected.
+  expect(result.signaturePaginationAudit.floorRowHeightsMm.at(-1)).toBeGreaterThanOrEqual(10.2);
+  expect(result.signaturePaginationAudit.floorRowHeightsMm.at(-1)).toBeLessThan(20);
   expect(result.signaturePaginationAudit.committeeCodes)
     .toEqual(Array.from({ length: 25 }, (_, index) => "9/" + (index + 1)));
   expect(result.signaturePaginationAudit.allCommitteesExactlyOnce).toBe(true);
