@@ -88,9 +88,6 @@
       return;
     }
     const assignments = context.assignments || [];
-    const workspace = window.ExamDistributionWorkspace || {};
-    const activeMode = workspace.activeMode || null;
-    const hasSavedEditDraft = workspace.hasOfficialEditDraft === true;
     const disabled = !context.editable;
     const legacy = (context.legacyAssignments || []).map(item => {
       const who = item.displayName || context.teachers.find(person => person.id === String(item.teacherId))?.name || 'معلم محفوظ سابقاً';
@@ -183,33 +180,19 @@
         '<header class="fm-day-head"><div><strong>' + esc(day.day || 'يوم الاختبار') +
         '</strong><small>' + esc(day.date) + '</small></div><span>' + periods.length + ' فترة</span></header>' +
         periodCards + '<div class="fm-day-actions">' +
-        '<span>احفظ اليوم كاملاً؛ ويمكن الجمع بين أسماء المعلمين وأسماء «آخر» الخارجية.</span>' +
+        '<span>احفظ تكليفات مراقبي الدور لهذا اليوم مستقلاً؛ ويمكن الجمع بين أسماء المعلمين وأسماء «آخر» الخارجية.</span>' +
         '<button type="button" data-fm-save-day data-date="' + esc(day.date) + '"' +
-        (disabled ? ' disabled' : '') + '>حفظ اليوم في المسودة</button></div></article>';
+        (disabled ? ' disabled' : '') + '>حفظ اليوم مستقلاً</button></div></article>';
     }).join('');
     target.innerHTML = legacyPanel +
-      '<p class="fm-intro">تُعرض الأيام والمواد تلقائياً من جدول الاختبارات. اختر مراقب الدور من دليل المعلمين، أو اختر «آخر» لإضافة اسم خارجي كما تريد ظهوره في الكشف. الاستثناء الفردي للمعلم في هذا التاريخ يمنعه من مقاعد اللجان فقط، ولا يمنع تكليفه مراقب دور ما دام لا يوجد تعارض فعلي مع لجنة أو مهمة مراقبة أخرى. تظهر ملاحظة الاستثناء بجوار اسم المعلم في القائمة. الأسماء الخارجية لا تُضاف إلى دليل المعلمين ولا تدخل في توزيع مراقبي اللجان أو حساب ساعاتهم.</p>' +
+      '<p class="fm-intro">\u062a\u064f\u0639\u0631\u0636 \u0627\u0644\u0623\u064a\u0627\u0645 \u0648\u0627\u0644\u0645\u0648\u0627\u062f \u062a\u0644\u0642\u0627\u0626\u064a\u064b\u0627 \u0645\u0646 \u062c\u062f\u0648\u0644 \u0627\u0644\u0627\u062e\u062a\u0628\u0627\u0631\u0627\u062a. \u0627\u062e\u062a\u0631 \u0645\u0631\u0627\u0642\u0628 \u0627\u0644\u062f\u0648\u0631 \u0645\u0646 \u062f\u0644\u064a\u0644 \u0627\u0644\u0645\u0639\u0644\u0645\u064a\u0646\u060c \u0623\u0648 \u0627\u062e\u062a\u0631 \u00ab\u0622\u062e\u0631\u00bb \u0644\u0625\u0636\u0627\u0641\u0629 \u0627\u0633\u0645 \u062e\u0627\u0631\u062c\u064a. \u0627\u0644\u0627\u0633\u062a\u062b\u0646\u0627\u0621 \u0627\u0644\u0641\u0631\u062f\u064a \u0644\u0644\u0645\u0639\u0644\u0645 \u0641\u064a \u0647\u0630\u0627 \u0627\u0644\u062a\u0627\u0631\u064a\u062e \u064a\u0645\u0646\u0639\u0647 \u0645\u0646 \u0645\u0642\u0627\u0639\u062f \u0627\u0644\u0644\u062c\u0627\u0646 \u0641\u0642\u0637\u060c \u0648\u0644\u0627 \u064a\u0645\u0646\u0639 \u062a\u0643\u0644\u064a\u0641\u0647 \u0645\u0631\u0627\u0642\u0628 \u062f\u0648\u0631 \u0645\u0627 \u062f\u0627\u0645 \u0644\u0627 \u064a\u0648\u062c\u062f \u062a\u0639\u0627\u0631\u0636 \u0641\u0639\u0644\u064a. \u0623\u0645\u0627 \u064a\u0648\u0645 \u0627\u0644\u062a\u0641\u0631\u064a\u063a \u0627\u0644\u0645\u0639\u062a\u0645\u062f \u0644\u0644\u062a\u0635\u062d\u064a\u062d \u0641\u064a\u0645\u0646\u0639 \u0625\u0636\u0627\u0641\u0629 \u062a\u0643\u0644\u064a\u0641 \u0645\u0631\u0627\u0642\u0628 \u062f\u0648\u0631 \u062c\u062f\u064a\u062f\u060c \u0645\u0639 \u0625\u0628\u0642\u0627\u0621 \u0623\u064a \u062a\u0643\u0644\u064a\u0641 \u0645\u062d\u0641\u0648\u0638 \u0633\u0627\u0628\u0642\u064b\u0627 \u0638\u0627\u0647\u0631\u064b\u0627 \u0644\u0644\u0645\u0631\u0627\u062c\u0639\u0629 \u0648\u0627\u0644\u0625\u0632\u0627\u0644\u0629. \u0627\u0644\u0623\u0633\u0645\u0627\u0621 \u0627\u0644\u062e\u0627\u0631\u062c\u064a\u0629 \u0644\u0627 \u062a\u064f\u0636\u0627\u0641 \u0625\u0644\u0649 \u062f\u0644\u064a\u0644 \u0627\u0644\u0645\u0639\u0644\u0645\u064a\u0646 \u0648\u0644\u0627 \u062a\u062f\u062e\u0644 \u0641\u064a \u062a\u0648\u0632\u064a\u0639 \u0645\u0631\u0627\u0642\u0628\u064a \u0627\u0644\u0644\u062c\u0627\u0646 \u0623\u0648 \u062d\u0633\u0627\u0628 \u0633\u0627\u0639\u0627\u062a\u0647\u0645.</p>' +
       cards;
     if (context.editable) {
-      const notice = activeMode === 'edit'
-        ? 'أنت تعدل مسودة التشكيلة الرسمية. زر «حفظ اليوم في المسودة» يحفظ الإضافة أو الحذف سحابياً داخل المسودة فقط؛ لا تتغير الكشوفات الرسمية أو المعاينة حتى تضغط «اعتماد التعديلات» من شريط مساحة العمل أعلى الصفحة.'
-        : activeMode === 'new'
-          ? 'أنت داخل مسودة توزيع جديدة. تغييرات مراقبي الدور تحفظ في المسودة فقط، ولا تصبح رسمية قبل اعتماد التوزيع.'
-          : 'أنت تشاهد التشكيلة الرسمية. أول حفظ يفتح مسودة تعديل رسمية مستقلة؛ تبقى الكشوفات الرسمية كما هي حتى اعتماد التعديلات.';
       target.insertAdjacentHTML('afterbegin',
-        '<p class="fm-draft-status" role="status">' + esc(notice) + '</p>');
-    } else if (hasSavedEditDraft && !activeMode) {
+        '<p class="fm-draft-status" role="status">سجل مراقبي الدور مستقل عن مسودة التشكيلة واعتمادها. اضغط «حفظ اليوم مستقلاً» لتحديث السجلات والطباعة وواتساب مباشرة، دون تغيير اللجان أو اعتماد التوزيع.</p>');
+    } else {
       target.insertAdjacentHTML('afterbegin',
-        '<section class="fm-draft-status" role="status">' +
-        '<strong>لديك مسودة تعديل محفوظة ولم تعتمد بعد.</strong>' +
-        '<p>الأسماء الظاهرة أدناه هي من النسخة الرسمية المعتمدة؛ لذلك قد ترى أسماء حذفتها من المسودة بعد تحديث الصفحة. لم يُفقد حذفك المحفوظ. استأنف المسودة لعرض التغييرات، ثم اضغط «اعتماد التعديلات» لنشرها رسمياً.</p>' +
-        '<button type="button" data-fm-resume-draft>استئناف مسودة التعديل المحفوظة</button>' +
-        '</section>');
-    } else if (!context.editable) {
-      target.insertAdjacentHTML('afterbegin',
-        '<p class="fm-readonly">' +
-        'أنت تشاهد النسخة الرسمية المعتمدة للقراءة فقط. لتمكين التعديل، افتح «تعديل التشكيلة الرسمية» من شريط مساحة العمل أعلى الصفحة، ثم اعتمد التعديلات بعد الانتهاء.' +
-        '</p>');
+        '<p class="fm-readonly">تعذر الحفظ الآن؛ تحقق من اتصال الكنترول وصلاحية مدير النظام ثم أعد المحاولة.</p>');
     }
   }
   document.addEventListener('DOMContentLoaded', () => {
@@ -222,26 +205,6 @@
       if (event.key === 'Escape') close();
     });
     $('floor-monitor-manager-content')?.addEventListener('click', async event => {
-      const resumeDraftButton = event.target.closest('button[data-fm-resume-draft]');
-      if (resumeDraftButton && !resumeDraftButton.disabled) {
-        const workspace = window.ExamDistributionWorkspace;
-        if (!workspace || typeof workspace.resume !== 'function') return;
-        resumeDraftButton.disabled = true;
-        resumeDraftButton.textContent = 'جارٍ استئناف المسودة...';
-        try {
-          const resumed = await workspace.resume('edit');
-          if (resumed) render();
-          else {
-            resumeDraftButton.disabled = false;
-            resumeDraftButton.textContent = 'استئناف مسودة التعديل المحفوظة';
-          }
-        } catch (error) {
-          console.error('Unable to resume saved floor-monitor draft', error);
-          resumeDraftButton.disabled = false;
-          resumeDraftButton.textContent = 'استئناف مسودة التعديل المحفوظة';
-        }
-        return;
-      }
       const removePerson = event.target.closest('button[data-fm-remove-person]');
       if (removePerson) {
         removePerson.closest('[data-fm-person-row]')?.remove();
