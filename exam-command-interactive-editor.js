@@ -2564,9 +2564,12 @@ function renderKpis(rows,computed,validationDeferred=false) {
       const seatById=new Map(catalog.map(seat=>[seat.seatId,seat]));
       for(const delta of structural.deltas){
         const seat=seatById.get(delta.seatId);
+        if(seat)affectedUids.add(String(seat.uid));
+      }
+      for(const delta of structural.deltas){
+        const seat=seatById.get(delta.seatId);
         const row=nextRows.find(candidate=>String(candidate.uid)===String(seat?.uid));
         if(!seat||!row)return false;
-        affectedUids.add(String(seat.uid));
         [delta.beforeTeacherId,delta.afterTeacherId].filter(Boolean).forEach(id=>affectedIds.add(String(id)));
         const teacher=delta.afterTeacherId?rosterTeacher(delta.afterTeacherId):null;
         if(delta.afterTeacherId&&!teacher){
@@ -2595,7 +2598,6 @@ function renderKpis(rows,computed,validationDeferred=false) {
         }
         row[seat.slot]=clonePerson(teacher);
         row[seat.slot+'Id']=teacher?String(teacher.id):null;
-        setLock(row.uid,seat.slot,teacher,'edit');
         markNationalityException(row);
         const assigned=new Set([row.inv1?.id,row.inv2?.id].map(value=>String(value||'')).filter(Boolean));
         row.adminManualDutyOverrideTeacherIds=(Array.isArray(row.adminManualDutyOverrideTeacherIds)
@@ -2606,12 +2608,20 @@ function renderKpis(rows,computed,validationDeferred=false) {
         if(!heldId||!temporaryHoldIds.has(heldId)){
           notify('تعذر التراجع: المعلم الذي نُقل للحفظ المؤقت لم يعد في موضعه المتوقع.','warning');return false;
         }
-        temporaryHoldIds.delete(heldId);
       }
       if(!refreshManualSameDayOverrides(cloneRows(nextRows),[...affectedIds])){
         notify('تعذر التراجع: ستنشأ فترات مراقبة متداخلة؛ لم يتغير أي مقعد.','warning');return false;
       }
       const hadUnsavedBefore=hasUnsavedChanges,derivedDirtyBefore=derivedStateDirty;
+      // Validation above is read-only. Only after every seat and duty passes
+      // do we mutate locks/hold state for the targeted inverse transaction.
+      structural.deltas.forEach(delta=>{
+        const seat=seatById.get(delta.seatId);
+        const row=nextRows.find(candidate=>String(candidate.uid)===String(seat?.uid));
+        const teacher=delta.afterTeacherId?rosterTeacher(delta.afterTeacherId):null;
+        setLock(row.uid,seat.slot,teacher,'edit');
+      });
+      if(item.holdDelta)temporaryHoldIds.delete(String(item.holdDelta.teacherId));
       movementUndoStack=originalStack.slice(0,-1);
       const details='UNDO '+command.operationId+' ← '+item.operationId+'؛ عكس فروقات المقاعد فقط: '+
         structural.deltas.map(delta=>delta.seatId+': '+delta.beforeTeacherId+' ← '+delta.afterTeacherId).join('؛ ');
