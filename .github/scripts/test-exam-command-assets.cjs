@@ -419,10 +419,10 @@ assert.equal(html.split(distributionManagerScriptHref).length - 1, 1,
   'Exam Control must load exactly one dedicated distribution manager');
 assert.doesNotMatch(rules, /workingDayOffset\s*>=\s*3|ثلاثة أيام عمل كاملة|three complete working days/,
   'Manual correction releases must not impose the removed three-full-working-day delay.');
-assert.match(rules, /workingDayOffset\s*>=\s*1/,
-  'Manual correction releases must still be on a working day after the exam.');
-assert.match(distributionManager, /releaseOffset < 1/,
-  'Both manager save actions must use the first working day after the exam as the minimum.');
+assert.match(rules, /workingDayOffset\s*>=\s*0/,
+  'Manual correction releases must allow the first working day after the exam.');
+assert.match(distributionManager, /releaseOffset < 0/,
+  'Both manager save actions must allow the first working day after the exam.');
 assert.doesNotMatch(distributionManager, /releaseOffset < 3|ثلاثة أيام عمل كاملة/,
   'The release manager must not reintroduce the removed three-day rule.');
 assert.ok(html.includes('src="' + interactiveEditorScriptHref + '"'),
