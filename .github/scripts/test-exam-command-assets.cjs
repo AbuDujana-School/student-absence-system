@@ -2446,7 +2446,7 @@ const independentFloorCandidatesStart = distributionManager.indexOf('function ge
 const independentFloorCandidatesEnd = distributionManager.indexOf('async function moveCorrectionReleaseDate(', independentFloorCandidatesStart);
 const independentFloorCandidatesSource = distributionManager.slice(independentFloorCandidatesStart, independentFloorCandidatesEnd);
 const teacherDayAvailabilityStart = distributionManager.indexOf('function hasTeacherDayException(');
-const teacherDayAvailabilityEnd = distributionManager.indexOf('function hasTeacherCorrectionRelease(', teacherDayAvailabilityStart);
+const teacherDayAvailabilityEnd = distributionManager.indexOf('const canEditGradingRelease =', teacherDayAvailabilityStart);
 const teacherDayAvailabilitySource = distributionManager.slice(teacherDayAvailabilityStart, teacherDayAvailabilityEnd);
 const finalFloorApprovalStart = html.indexOf('function getFloorMonitorApprovalViolations(');
 const finalFloorApprovalEnd = html.indexOf('function getInteractiveAssignmentApprovalViolations(', finalFloorApprovalStart);
