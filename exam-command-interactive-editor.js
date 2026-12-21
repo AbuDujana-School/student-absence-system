@@ -1338,6 +1338,8 @@ function renderKpis(rows,computed,validationDeferred=false) {
       id+' .matrix-free-day{align-self:stretch;padding:3px 5px;border:1px solid #f3b5a8;border-radius:6px;background:#fff7f5;color:#9f2d20;font-size:9px;font-weight:950;white-space:nowrap}',
       id+' .matrix-free-day:hover,'+id+' .edm-ie-seat-actions .free-day:hover{background:#fee2e2;border-color:#dc6b55}',
       id+' .edm-ie-seat-actions .free-day{border-color:#f3b5a8;background:#fff7f5;color:#9f2d20}',
+      id+' .edm-ie-seat-actions button[data-editor-rotate-pick],'+id+' .matrix-rotate-pick{border-color:#99c6b5;background:#ecfdf5;color:#065f46;font-weight:950}',
+      id+' .edm-ie-seat-actions button[data-editor-rotate-pick][aria-pressed=true],'+id+' .matrix-rotate-pick[aria-pressed=true]{border-color:#0f766e;background:#0f766e;color:#fff;box-shadow:0 0 0 2px rgba(15,118,110,.16)}',
       id+' .edm-ie-free-day-overlay{position:fixed;inset:0;z-index:100001;display:flex;align-items:center;justify-content:center;padding:14px;background:rgba(8,24,39,.62);backdrop-filter:blur(5px)}',
       id+' .edm-ie-free-day-dialog{width:min(560px,96vw);max-height:86vh;overflow:auto;border:1px solid #c59b27;border-radius:17px;background:#fff;color:#0f2a44;box-shadow:0 24px 80px rgba(0,0,0,.3);padding:17px}',
       id+' .edm-ie-free-day-dialog h3{margin:0 0 6px;font-size:17px;font-weight:950;color:#0f2a44}',
@@ -1795,7 +1797,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
         ?'<p style="margin:6px 0 0;font-weight:800;color:#92400e">سيُنقل '+esc(teacherName(rosterTeacher(pendingMovementCommand.displacedTeacherId)))+' إلى الحفظ المؤقت بناءً على اختيارك الصريح.</p>':'')+
       '</div>';
     const confirm=root?.querySelector('[data-eame-confirm]');
-    if(confirm)confirm.disabled=false;
+    if(confirm){confirm.disabled=false;confirm.style.opacity='1';}
     return true;
   }
   function showMovementChoices(source,target) {
