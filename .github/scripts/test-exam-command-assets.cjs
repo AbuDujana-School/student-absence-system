@@ -138,9 +138,16 @@ assert.ok(distributionManager.includes('class="edm-vacancy-panel"') &&
 assert.ok(css.includes('.edm-vacancy-row') && css.includes('@media(max-width:640px)'),
   'Vacancy navigation must remain usable on narrow mobile screens');
 assert.ok(distributionManager.includes('function hasTeacherDayException') &&
+  distributionManager.includes('ConstraintValidator.isExcused') &&
+  distributionManager.includes('function hasTeacherCorrectionRelease') &&
   distributionManager.includes('!reserveIdsOtherPeriods.has(id)') &&
   distributionManager.includes('!hasTeacherDayException(source, keyDate)'),
-  'Reserve candidates must exclude same-day reserves and teachers with a date exception.');
+  'Reserve candidates must exclude same-day reserves, correction release and date exceptions.');
+assert.ok(distributionManager.includes('if (hasTeacherDayException(teacher, keyDate))') &&
+  distributionManager.includes('hasTeacherCorrectionRelease(teacher, keyDate, releaseMap)'),
+  'Floor-monitor save must revalidate exception and correction-release eligibility.');
+assert.ok(reserveManager.includes('id="erm-manual-names"') && floorMonitorManager.includes('value="__other__"'),
+  'Manual name entry must remain available in both managers.');
 assert.ok(distributionManager.includes('!reserveDutyIds.has(teacher.id)') &&
   distributionManager.includes('!hasTeacherDayException(source, keyDate)'),
   'Floor-monitor candidates must exclude reserve duties and date exceptions.');
