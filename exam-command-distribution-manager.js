@@ -1359,7 +1359,7 @@
             ? (row.statusLabel || 'تاريخ التفريغ غير صالح') +
               (minimumReleaseDate ? ' — أول يوم عمل بعد الاختبار: ' + minimumReleaseDate : '')
             : (row.status === 'pending' && minimumReleaseDate
-              ? (row.statusLabel || 'لم يحدد المدير قرار التفريغ') + ' — أقرب تاريخ مسموح: ' + minimumReleaseDate
+              ? (row.statusLabel || 'لم يحدد المدير قرار التفريغ')
               : (row.statusLabel || ''))));
       const recommendationDate=row.recommendationAnalyzed&&row.recommendedReleaseDate
         ? String(row.recommendedReleaseDate).replace(/-/g,'/') : '';
@@ -1460,7 +1460,7 @@
           ? getSchoolWorkingDayDate(String(row.examDate || ''), 0).replace(/-/g, '/') : '';
         const message = !validDate
           ? 'أدخل تاريخاً تقويمياً صحيحاً يحدده مدير النظام.'
-          : 'اختر يوم عمل بعد الاختبار؛ أقرب تاريخ مسموح هو '+(minimum||'غير محدد')+'.';
+          : 'اختر يوم عمل بعد الاختبار؛ لا يمكن اعتماد تاريخ خارج أيام العمل التالية للاختبار.';
         setStatus(message, 'bad');
         showToast('تعذر الاعتماد: ' + message, 'warning');
         return;
@@ -1610,7 +1610,7 @@
       if (releaseOffset === null || releaseOffset < 0) {
         const minimum = typeof getSchoolWorkingDayDate === 'function'
           ? getSchoolWorkingDayDate(String(row.examDate || ''), 0).replace(/-/g, '/') : '';
-        showToast('اختر يوم عمل بعد الاختبار؛ أقرب تاريخ مسموح هو '+(minimum||'غير محدد')+'.', 'warning');
+        showToast('اختر يوم عمل بعد الاختبار؛ لا يمكن اعتماد تاريخ خارج أيام العمل التالية للاختبار.', 'warning');
         return false;
       }
       decision = { status: 'release', date };
