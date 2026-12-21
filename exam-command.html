@@ -2254,6 +2254,15 @@
     // into the persisted workspace payload.
     let examInteractiveDraftSaveAuthorized = false;
     const cloneExamSnapshot = value => value == null ? value : JSON.parse(JSON.stringify(value));
+    const examCoreWithoutReserve = value => {
+      const core = cloneExamSnapshot(value);
+      if (core && typeof core === 'object') delete core.reserveTeacherAssignments;
+      return core;
+    };
+    const examWorkspaceWithoutReserve = value => {
+      if (!value || typeof value !== 'object') return value;
+      return { ...value, payload: examCoreWithoutReserve(value.payload) };
+    };
     const getExamWorkspaceForMode = mode => mode === 'edit'
       ? examDistributionWorkspace.officialEditWorkspace
       : examDistributionWorkspace.workspace;
@@ -2349,12 +2358,16 @@
         activeWorkspace.payload = cloneExamSnapshot(current);
         activeWorkspace.updatedAt = new Date().toISOString();
       }
+      const recoveryWorkspaces = (examDistributionWorkspace.recoveryWorkspaces || []).map(record => {
+        if (!record || typeof record !== 'object') return record;
+        return { ...record, workspace: examWorkspaceWithoutReserve(record.workspace) };
+      });
       return {
         schemaVersion: 8,
-        officialSnapshot: cloneExamSnapshot(examDistributionWorkspace.officialSnapshot || current),
-        workspace: cloneExamSnapshot(examDistributionWorkspace.workspace),
-        officialEditWorkspace: cloneExamSnapshot(examDistributionWorkspace.officialEditWorkspace),
-        recoveryWorkspaces: cloneExamSnapshot(examDistributionWorkspace.recoveryWorkspaces || []),
+        officialSnapshot: examCoreWithoutReserve(examDistributionWorkspace.officialSnapshot || current),
+        workspace: examWorkspaceWithoutReserve(examDistributionWorkspace.workspace),
+        officialEditWorkspace: examWorkspaceWithoutReserve(examDistributionWorkspace.officialEditWorkspace),
+        recoveryWorkspaces: recoveryWorkspaces,
         reserveTeacherAssignments: cloneExamSnapshot(state.reserveTeacherAssignments || [])
       };
     };
@@ -2380,8 +2393,12 @@
         // Read the new independent ledger; migrate reserve rows embedded in older v8 snapshots.
         const savedReserve = Array.isArray(payload.reserveTeacherAssignments)
           ? payload.reserveTeacherAssignments
-          : (Array.isArray(payload.officialSnapshot.reserveTeacherAssignments)
-            ? payload.officialSnapshot.reserveTeacherAssignments : []);
+          : (Array.isArray(payload.workspace?.payload?.reserveTeacherAssignments)
+            ? payload.workspace.payload.reserveTeacherAssignments
+            : (Array.isArray(payload.officialEditWorkspace?.payload?.reserveTeacherAssignments)
+              ? payload.officialEditWorkspace.payload.reserveTeacherAssignments
+              : (Array.isArray(payload.officialSnapshot.reserveTeacherAssignments)
+                ? payload.officialSnapshot.reserveTeacherAssignments : [])));
         state.reserveTeacherAssignments = cloneExamSnapshot(savedReserve);
         examDistributionWorkspace.officialSnapshot = cloneExamSnapshot(payload.officialSnapshot);
         examDistributionWorkspace.workspace = cloneExamSnapshot(workspace);
