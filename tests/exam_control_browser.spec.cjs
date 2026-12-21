@@ -21250,7 +21250,8 @@ test("assignment movement engine applies explicit SWAP, MOVE and ROTATE only to 
   const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
   payload.examStages = [
     { id: "grade9", label: "تاسع", sections: 4, committeeNumbers: [1,2,3,4], sortOrder: 9, tone: "grade9" },
-    { id: "grade12", label: "ثاني عشر", sections: 1, committeeNumbers: [1], sortOrder: 12, tone: "grade12" }
+    { id: "grade10", label: "عاشر", sections: 1, committeeNumbers: [21], sortOrder: 10, tone: "grade10" },
+    { id: "grade12", label: "ثاني عشر", sections: 1, committeeNumbers: [22], sortOrder: 12, tone: "grade12" }
   ];
   payload.examSchedule = [
     {
@@ -21258,6 +21259,12 @@ test("assignment movement engine applies explicit SWAP, MOVE and ROTATE only to 
       date: "2026/12/20", periodId: "1", start: "08:00", end: "10:00",
       startMin: 480, endMin: 600, hours: 2, subject: "اللغة العربية",
       subjKeys: ["اللغة العربية"]
+    },
+    {
+      id: "movement-grade10-paper", stageId: "grade10", grade: "عاشر", day: "الخميس",
+      date: "2026/12/24", periodId: "1", start: "08:00", end: "10:00",
+      startMin: 480, endMin: 600, hours: 2, subject: "الرياضيات",
+      subjKeys: ["الرياضيات"]
     },
     {
       id: "movement-g12-paper", stageId: "grade12", grade: "ثاني عشر", day: "الأحد",
@@ -21274,7 +21281,7 @@ test("assignment movement engine applies explicit SWAP, MOVE and ROTATE only to 
         nat: "عماني",
         subject: "أخصائي",
         directoryGroup: "specialists",
-        stageIds: ["grade9"],
+        stageIds: ["grade9","grade10"],
         excludedDates: []
       })),
       {
@@ -21287,23 +21294,29 @@ test("assignment movement engine applies explicit SWAP, MOVE and ROTATE only to 
   };
   payload.monitorCountByStageDate = {
     "grade9|2026/12/20": 1,
+    "grade10|2026/12/24": 1,
     "grade12|2026/12/20": 1
   };
   payload.monitorNationalityByStageDate = {};
   payload.assignments = [
     ...["a","b","c","d"].map((letter,index) => ({
-      uid: "movement-paper_c" + (index+1),
-      examId: "movement-paper", stageId: "grade9", grade: "تاسع",
-      committeeNum: index+1, committeeLabel: "لجنة رقم " + (index+1),
-      date: "2026/12/20", day: "الأحد", subject: "اللغة العربية",
-      subjKeys: ["اللغة العربية"], periodId: "1", start: "08:00",
-      end: "10:00", startMin: 480, endMin: 600, hours: 2,
-      inv1Id: "movement-" + letter, inv2Id: null
+      uid: index===3 ? "movement-grade10-paper_c21" : "movement-paper_c" + (index+1),
+      examId: index===3 ? "movement-grade10-paper" : "movement-paper",
+      stageId: index===3 ? "grade10" : "grade9",
+      grade: index===3 ? "عاشر" : "تاسع",
+      committeeNum: index===3 ? 21 : index+1,
+      committeeLabel: "لجنة رقم " + (index===3 ? 21 : index+1),
+      date: index===3 ? "2026/12/24" : "2026/12/20",
+      day: index===3 ? "الخميس" : "الأحد",
+      subject: index===3 ? "الرياضيات" : "اللغة العربية",
+      subjKeys: [index===3 ? "الرياضيات" : "اللغة العربية"],
+      periodId: "1", start: "08:00", end: "10:00", startMin: 480, endMin: 600,
+      hours: 2, inv1Id: "movement-" + letter, inv2Id: null
     })),
     {
-      uid: "movement-g12-paper_c1", examId: "movement-g12-paper",
-      stageId: "grade12", grade: "ثاني عشر", committeeNum: 1,
-      committeeLabel: "لجنة الثاني عشر رقم 1", date: "2026/12/20",
+      uid: "movement-g12-paper_c22", examId: "movement-g12-paper",
+      stageId: "grade12", grade: "ثاني عشر", committeeNum: 22,
+      committeeLabel: "لجنة الثاني عشر رقم 22", date: "2026/12/20",
       day: "الأحد", subject: "اللغة العربية", subjKeys: ["اللغة العربية"],
       periodId: "1", start: "08:00", end: "10:00", startMin: 480,
       endMin: 600, hours: 2, inv1Id: "movement-g12", inv2Id: null
@@ -21355,7 +21368,7 @@ test("assignment movement engine applies explicit SWAP, MOVE and ROTATE only to 
     source: state.assignments.find(row => row.uid === "movement-paper_c2")?.inv1?.id || "",
     target: state.assignments.find(row => row.uid === "movement-paper_c3")?.inv1?.id || "",
     holds: window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds,
-    dates: state.examSchedule.map(row => row.date),
+    dates: state.examSchedule.map(row => row.date).sort(),
     rows: state.assignments.map(row => ({
       uid: row.uid, date: row.date, stageId: row.stageId, committeeNum: row.committeeNum,
       startMin: row.startMin, endMin: row.endMin, subject: row.subject,
@@ -21365,12 +21378,12 @@ test("assignment movement engine applies explicit SWAP, MOVE and ROTATE only to 
   expect(afterMove.source).toBe("");
   expect(afterMove.target).toBe("movement-a");
   expect(afterMove.holds).toContain("movement-c");
-  expect(afterMove.dates).toEqual(["2026/12/20","2026/12/20"]);
+  expect(afterMove.dates).toEqual(["2026/12/20","2026/12/20","2026/12/24"]);
   expect(afterMove.rows.find(row => row.uid === "movement-paper_c2")?.inv1Id).toBe("");
   expect(afterMove.rows.find(row => row.uid === "movement-paper_c3")?.inv1Id).toBe("movement-a");
 
   // ROTATE takes three occupied seats and commits the cycle as one command.
-  for (const uid of ["movement-paper_c1","movement-paper_c3","movement-paper_c4"]) {
+  for (const uid of ["movement-paper_c1","movement-paper_c3","movement-grade10-paper_c21"]) {
     await page.locator("#edm-interactive-editor [data-editor-rotate-pick][data-editor-rotate-uid='" + uid + "'][data-editor-rotate-slot='inv1']").click();
   }
   const rotateButton = page.locator("#edm-interactive-editor [data-editor-rotate-run]");
@@ -21408,7 +21421,7 @@ test("assignment movement engine applies explicit SWAP, MOVE and ROTATE only to 
 
   // The paid Grade 12 seat is a hard boundary: it cannot be selected as the target.
   await page.locator("#edm-interactive-editor [data-editor-pick-seat='movement-paper_c1|inv1']").click();
-  await page.locator("#edm-interactive-editor [data-editor-pick-seat='movement-g12-paper_c1|inv1']").click();
+  await page.locator("#edm-interactive-editor [data-editor-pick-seat='movement-g12-paper_c22|inv1']").click();
   await expect(page.locator("#edm-interactive-editor #edm-ie-movement-dialog")).toHaveCount(0);
 
   const afterAll = await page.evaluate(() => ({
@@ -21428,9 +21441,10 @@ test("assignment movement engine applies explicit SWAP, MOVE and ROTATE only to 
   expect(fixedAfter).toEqual([...fixedBefore].sort((a,b) => a.uid.localeCompare(b.uid)));
   expect(afterAll.schedule).toEqual([
     { id: "movement-paper", date: "2026/12/20", start: "08:00", end: "10:00" },
+    { id: "movement-grade10-paper", date: "2026/12/24", start: "08:00", end: "10:00" },
     { id: "movement-g12-paper", date: "2026/12/20", start: "08:00", end: "10:00" }
   ]);
-  expect(afterAll.committeeAssignments.find(row => row.uid === "movement-g12-paper_c1")?.inv1Id).toBe("movement-g12");
+  expect(afterAll.committeeAssignments.find(row => row.uid === "movement-g12-paper_c22")?.inv1Id).toBe("movement-g12");
   expect(afterAll.audit).toHaveLength(3);
   expect(await page.evaluate(() => window.ExamAssignmentMovementEngine.version)).toBe("1.0.0");
   expect(calls.filter(call => call.action === "save_state").length).toBeGreaterThanOrEqual(3);
