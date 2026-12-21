@@ -2517,7 +2517,7 @@
         (workspace.editorState === undefined || (
           workspace.editorState && typeof workspace.editorState === 'object' &&
           !Array.isArray(workspace.editorState) &&
-          Object.keys(workspace.editorState).every(key => ['temporaryHoldIds','stagedSeatKeys'].includes(key)) &&
+          Object.keys(workspace.editorState).every(key => ['temporaryHoldIds','stagedSeatKeys','movementUndoStack'].includes(key)) &&
           Array.isArray(workspace.editorState.temporaryHoldIds) &&
           workspace.editorState.temporaryHoldIds.length <= 500 &&
           workspace.editorState.temporaryHoldIds.every(id =>
@@ -2528,7 +2528,22 @@
              workspace.editorState.stagedSeatKeys.length <= 1000 &&
              workspace.editorState.stagedSeatKeys.every(key =>
                typeof key === 'string' && /^[^|\r\n]{1,256}\|(inv1|inv2)$/.test(key)) &&
-             new Set(workspace.editorState.stagedSeatKeys).size === workspace.editorState.stagedSeatKeys.length))
+             new Set(workspace.editorState.stagedSeatKeys).size === workspace.editorState.stagedSeatKeys.length)) &&
+          (workspace.editorState.movementUndoStack === undefined ||
+            (Array.isArray(workspace.editorState.movementUndoStack) &&
+             workspace.editorState.movementUndoStack.length <= 20 &&
+             workspace.editorState.movementUndoStack.every(item =>
+               item && typeof item.operationId === 'string' && item.operationId.length <= 128 &&
+               typeof item.type === 'string' && item.type.length <= 32 &&
+               Array.isArray(item.deltas) && item.deltas.length > 0 && item.deltas.length <= 120 &&
+               item.deltas.every(delta => delta && typeof delta.seatId === 'string' && delta.seatId.length <= 320 &&
+                 typeof delta.beforeTeacherId === 'string' && delta.beforeTeacherId.length <= 256 &&
+                 typeof delta.afterTeacherId === 'string' && delta.afterTeacherId.length <= 256) &&
+               (item.holdDelta === null || item.holdDelta === undefined ||
+                 (item.holdDelta && typeof item.holdDelta.teacherId === 'string' &&
+                  item.holdDelta.teacherId.length <= 256 && typeof item.holdDelta.holdId === 'string' &&
+                  item.holdDelta.holdId.length <= 256)) &&
+               (item.createdAt === undefined || (typeof item.createdAt === 'string' && item.createdAt.length <= 40))))
         ))
       );
     }
@@ -3247,6 +3262,8 @@
           examDistributionWorkspace.approving !== true;
       },
       get activeMode() { return examDistributionWorkspace.activeMode; },
+      getCloudRevision() { return Number(examCloudRevision || 0); },
+      get hasCloudConflict() { return examCloudConflict === true; },
       get hasDraft() { return !!examDistributionWorkspace.workspace; },
       get draftMode() { return examDistributionWorkspace.workspace?.mode || null; },
       get hasOfficialEditDraft() { return !!examDistributionWorkspace.officialEditWorkspace; },
