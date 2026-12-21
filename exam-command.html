@@ -1346,7 +1346,7 @@
 
   <script src="./exam-command-core.js?v=20261214-science-directory-1"></script>
 <script src="./exam-command-date-utils.js?v=20261212-date-utils-2"></script>
-<script src="./exam-command-rules.js?v=20261220-g11-release-subject-groups-1"></script>
+<script src="./exam-command-rules.js?v=20261221-manager-selected-release-dates-1"></script>
 <script src="./exam-command-viewer.js?v=20261216-committee-overrides-1"></script>
 <script src="./exam-command-reports.js?v=20261218-grade12-paid-print-1"></script>
 <script src="./exam-command-allocation.js?v=20261219-release-independent-fairness-1"></script>
@@ -1357,7 +1357,7 @@
 <script src="./exam-command-management-view.js?v=20261219-teacher-release-groups-2"></script>
 <script src="./exam-command-dialog-views.js?v=20261217-cross-day-exchange-2"></script>
 <script src="./exam-command-cloud.js?v=20261218-permission-workspace-5"></script>
-<script src="./exam-command-distribution-manager.js?v=20261221-reserve-period-context-1"></script>
+<script src="./exam-command-distribution-manager.js?v=20261221-reserve-rest-manager-release-1"></script>
 <script src="./exam-command-interactive-editor.js?v=20261220-floor-rose-matrix-10"></script>
 <script src="./exam-command-special-committee.js?v=20261218-special-session-overlap-3"></script>
 <script src="./exam-command-floor-monitor-manager.js?v=20261219-floor-exception-day-5"></script>
@@ -4666,9 +4666,27 @@
       const release = ConstraintValidator.buildReleaseMap(active,
         getCoreDistributionTeacherRoster(roster), {skipRecommendationOptimization:true});
       if(!release.ok){
-        const reason='تعذر التحقق من قرارات التفريغ للتصحيح؛ لم يتم اعتماد التعديلات.';
+        const releaseDetails = (release.unresolved || []).slice(0,4).map(item => {
+          const stageLabel = item.stageLabel ||
+            (state.examStages || []).find(stage => String(stage.id) === String(item.stageId))?.label ||
+            item.stageId || 'مرحلة غير محددة';
+          const subjectLabel = item.subjectLabel || item.groupLabel || item.groupId || 'مجموعة تصحيح';
+          const dateText = item.selectedDate
+            ? 'تاريخ التفريغ ' + item.selectedDate
+            : 'تاريخ التفريغ غير محدد';
+          const adjacentText = item.conflictingReleaseDate
+            ? '، والتاريخ المتعارض ' + item.conflictingReleaseDate
+            : '';
+          return subjectLabel + ' — ' + stageLabel +
+            ' — الاختبار ' + (item.examDate || item.date || 'غير محدد') +
+            ' — ' + dateText + adjacentText +
+            ': ' + (item.reason || 'راجع قرار التفريغ');
+        });
+        const reason = releaseDetails.length
+          ? 'تعذر اعتماد التعديلات بسبب استحقاقات التفريغ التالية: ' + releaseDetails.join('؛ ')
+          : 'تعذر التحقق من قرارات التفريغ للتصحيح؛ راجع جدول التفريغ قبل الاعتماد.';
         showToast(reason,'error');
-        return {ok:false,reason};
+        return {ok:false,reason,releaseUnresolved:release.unresolved || []};
       }
       const validation=ConstraintValidator.validateSchedule(committees,release.releaseMap);
       if(!validation.ok){
