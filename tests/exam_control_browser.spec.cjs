@@ -21595,7 +21595,7 @@ test("reserve teacher manager saves compact period-specific lists and prints the
     const report = window.ExamOfficialPrintCenter.signatureHtml(["2026/12/20"]);
     const pageStarts = [...report.matchAll(/<section class="os-page/g)].map(match => match.index);
     const pages = pageStarts.map((start,index) => report.slice(start,pageStarts[index + 1] ?? report.length));
-    const sectionTitles = [...report.matchAll(/<div class="floor-duty-title">([^<]+)<\\/div>/g)]
+    const sectionTitles = [...report.matchAll(/<div class="floor-duty-title">([^<]+)<\/div>/g)]
       .map(match => match[1]);
     return {
       list,
