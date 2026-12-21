@@ -7146,7 +7146,10 @@
     });
 
     document.getElementById('btn-excuse-start-edit').addEventListener('click', async () => {
-      if (!requireExamManageAccess()) return;
+      // Starting a draft must be possible from the official read-only view.
+      // requireExamManageAccess() intentionally requires an already-active draft,
+      // so use the permission-only gate here and keep all edits behind workspace locks.
+      if (!requireExamManagePermission()) return;
       if (examCloudAccess?.isGeneralAdmin !== true || examCloudConflict) {
         showToast('بدء تعديل الاستثناءات متاح لمدير النظام العام بعد اكتمال المزامنة فقط.', 'warning');
         updateTeacherDirectoryWorkspaceAccess();
