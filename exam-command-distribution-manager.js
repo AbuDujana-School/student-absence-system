@@ -3166,8 +3166,180 @@
     return confirmed;
   }
 
+
+  function reserveNameKey(value) {
+    return String(value || '').normalize('NFKC')
+      .replace(/[\\u064B-\\u065F\\u0670\\u0640]/g, '')
+      .replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+      .replace(/\\s+/g, ' ').trim().toLocaleLowerCase('ar').slice(0, 160);
+  }
+
+  function getReserveTeacherContext() {
+    const schedule = Array.isArray(state.examSchedule) ? state.examSchedule : [];
+    const dateMap = new Map();
+    schedule.forEach(exam => {
+      const date = dayKey(exam.date);
+      const periodId = String(getExamPeriodId(exam) || '').trim();
+      if (!date || !periodId) return;
+      if (!dateMap.has(date)) dateMap.set(date, new Map());
+      const periods = dateMap.get(date);
+      if (!periods.has(periodId)) {
+        periods.set(periodId, {
+          id:periodId,
+          label:String(typeof getExamPeriodLabel === 'function'
+            ? getExamPeriodLabel(exam) : ('الفترة ' + periodId) || ('الفترة ' + periodId)),
+          startMin:Number.isFinite(Number(exam.startMin)) ? Number(exam.startMin) : 0
+        });
+      }
+    });
+    const dates = [...dateMap.entries()].sort((a,b) => a[0].localeCompare(b[0])).map(([date, periods]) => ({
+      date,
+      day:String(schedule.find(exam => dayKey(exam.date) === date)?.day || ''),
+      periods:[...periods.values()].sort((a,b) =>
+        a.startMin-b.startMin || String(a.id).localeCompare(String(b.id),'ar'))
+    }));
+    const teachers = [
+      ...(state.teachers?.omani || []),
+      ...(state.teachers?.expat || [])
+    ].filter(teacher => teacher && teacher.id).map(teacher => ({
+      id:String(teacher.id),
+      name:String(teacher.name || '').trim()
+    })).filter(teacher => teacher.name);
+    const canOpen = examCloudAccess?.canManage === true &&
+      examCloudAccess?.isGeneralAdmin === true && !EXAM_COMMITTEES_VIEWER_MODE;
+    const hasUnresumedOfficialEditDraft = window.ExamDistributionWorkspace?.hasOfficialEditDraft === true &&
+      !['new','edit'].includes(window.ExamDistributionWorkspace?.activeMode);
+    return {
+      dates,
+      teachers:canOpen ? teachers : [],
+      assignments:canOpen && Array.isArray(state.reserveTeacherAssignments)
+        ? state.reserveTeacherAssignments.map(item => ({...item})) : [],
+      canOpen,
+      editable:canOpen && !hasUnresumedOfficialEditDraft && !saving && !activeProposal()
+    };
+  }
+
+  function getAvailableReserveTeachers(date, periodId) {
+    const keyDate = dayKey(date), keyPeriod = String(periodId || '').trim();
+    const context = getReserveTeacherContext();
+    if (!context.canOpen || !context.dates.some(day =>
+      day.date === keyDate && day.periods.some(period => period.id === keyPeriod))) return [];
+    const existing = Array.isArray(state.reserveTeacherAssignments) ? state.reserveTeacherAssignments : [];
+    const currentRecords = existing.filter(item =>
+      dayKey(item.date) === keyDate && String(item.periodId || '') === keyPeriod);
+    const currentIds = new Set(currentRecords.filter(item => item.manualOnly !== true)
+      .map(item => String(item.teacherId || '')));
+    const committees = typeof getActiveCommittees === 'function'
+      ? getActiveCommittees() : (Array.isArray(state.assignments) ? state.assignments : []);
+    const committeeIds = new Set((Array.isArray(committees) ? committees : [])
+      .filter(item => dayKey(item?.date) === keyDate)
+      .flatMap(item => [item?.inv1?.id,item?.inv2?.id,item?.inv1Id,item?.inv2Id])
+      .filter(Boolean).map(String));
+    const floorIds = new Set((Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [])
+      .filter(item => dayKey(item?.date) === keyDate)
+      .map(item => String(item?.teacherId || '')).filter(Boolean));
+    const specialIds = new Set((window.ExamSpecialCommittee?.getActiveRecords?.() || [])
+      .filter(item => dayKey(item?.date) === keyDate)
+      .flatMap(item => [item?.inv1?.id,item?.inv2?.id,item?.inv1Id,item?.inv2Id])
+      .filter(Boolean).map(String));
+    const otherPeriodReserveIds = new Set(existing.filter(item =>
+      dayKey(item.date) === keyDate && String(item.periodId || '') !== keyPeriod && item.manualOnly !== true
+    ).map(item => String(item.teacherId || '')).filter(Boolean));
+    const roster = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])];
+    return context.teachers.filter(person => {
+      const id = String(person.id);
+      if (currentIds.has(id)) return true;
+      const source = roster.find(item => String(item?.id || '') === id);
+      if (!source) return false;
+      if (committeeIds.has(id) || floorIds.has(id) || specialIds.has(id) || otherPeriodReserveIds.has(id)) return false;
+      if (typeof isCoreTeacherUnavailableOnDate === 'function' &&
+          isCoreTeacherUnavailableOnDate(source, keyDate)) return false;
+      return true;
+    }).sort((a,b) => a.name.localeCompare(b.name,'ar'));
+  }
+
+  function reserveManualId(date, periodId, name) {
+    const source = [date,periodId,reserveNameKey(name)].join('|');
+    let hash = 2166136261;
+    for (let index=0; index<source.length; index++) {
+      hash ^= source.charCodeAt(index);
+      hash = Math.imul(hash,16777619);
+    }
+    return 'manual-reserve:' + (hash >>> 0).toString(36);
+  }
+
+  async function saveReserveTeacherSelection(date, periodId, selectedIds, manualNames) {
+    if (!await requireDraftEditWorkspaceAccess()) return false;
+    const keyDate = dayKey(date), keyPeriod = String(periodId || '').trim();
+    const context = getReserveTeacherContext();
+    const activeDay = context.dates.find(day => day.date === keyDate);
+    if (!/^\\d{4}\\/\\d{2}\\/\\d{2}$/.test(keyDate) ||
+        !activeDay || !activeDay.periods.some(period => period.id === keyPeriod)) {
+      showToast('اختر يوماً وفترة موجودين في جدول الاختبارات.', 'error');
+      return false;
+    }
+    const ids = [...new Set((Array.isArray(selectedIds) ? selectedIds : [])
+      .map(value => String(value || '').trim()).filter(Boolean))];
+    const selectedNames = [];
+    const available = new Map(getAvailableReserveTeachers(keyDate,keyPeriod).map(person => [person.id,person]));
+    for (const id of ids) {
+      const person = available.get(id);
+      if (!person) {
+        showToast('أحد المعلمين المختارين لم يعد متاحاً في اليوم والفترة المحددين؛ حدّث القائمة.', 'warning');
+        return false;
+      }
+      selectedNames.push({date:keyDate,periodId:keyPeriod,teacherId:id,displayName:person.name,manualOnly:false});
+    }
+    const rawManual = Array.isArray(manualNames) ? manualNames : String(manualNames || '').split(/[\\r\\n,،;؛]+/);
+    const normalizedManual = [];
+    const seenNames = new Set(selectedNames.map(item => reserveNameKey(item.displayName)));
+    for (const raw of rawManual) {
+      const name = String(raw || '').replace(/\\s+/g,' ').trim().slice(0,160);
+      const normalized = reserveNameKey(name);
+      if (!normalized || seenNames.has(normalized)) continue;
+      if (name.length < 2) {
+        showToast('تأكد من كتابة الاسم كاملاً قبل الحفظ.', 'warning');
+        return false;
+      }
+      seenNames.add(normalized);
+      normalizedManual.push({
+        date:keyDate,periodId:keyPeriod,
+        teacherId:reserveManualId(keyDate,keyPeriod,name),
+        displayName:name,manualOnly:true
+      });
+    }
+    if (selectedNames.length + normalizedManual.length > 80) {
+      showToast('الحد الأقصى 80 اسماً للاحتياط في الفترة الواحدة.', 'warning');
+      return false;
+    }
+    const snapshot = captureDutyEditSnapshot();
+    const retained = (Array.isArray(state.reserveTeacherAssignments) ? state.reserveTeacherAssignments : [])
+      .filter(item => !(dayKey(item.date) === keyDate && String(item.periodId || '') === keyPeriod));
+    state.reserveTeacherAssignments = [...retained,...selectedNames,...normalizedManual];
+    logAudit('حفظ معلمي الاحتياط', 'اليوم ' + keyDate + '، الفترة ' + keyPeriod +
+      '، عدد المعلمين ' + (selectedNames.length + normalizedManual.length) + '.');
+    recomputeDerivedState();
+    saving = true;
+    try {
+      const saved = await persistDutyEditAtomically(snapshot);
+      if (saved) {
+        setStatus('حُفظ معلمو الاحتياط في مسودة التعديل. ستظهر أسماؤهم في كشف التوقيع بعد اعتماد التعديلات.', 'good');
+        showToast('تم حفظ معلمي الاحتياط في المسودة.', 'success');
+      }
+      return saved;
+    } finally {
+      saving = false;
+      if (activeDate) renderDetails(activeDate);
+    }
+  }
+
   window.ExamDistributionManagerAPI = {
     moveCorrectionReleaseDate
+  };
+  window.ExamReserveManagerAPI = {
+    getContext:getReserveTeacherContext,
+    getAvailable:getAvailableReserveTeachers,
+    save:saveReserveTeacherSelection
   };
   window.ExamFloorMonitorManagerAPI = {
     getContext:getIndependentFloorMonitorContext,
