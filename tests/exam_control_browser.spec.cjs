@@ -22969,7 +22969,7 @@ test("daily signature Word export downloads an editable DOCX using the selected 
   expect(packageText).toContain("<w:tblLayout w:type=\"fixed\"/>");
   expect(packageText).toContain("<w:bidiVisual/>");
   expect(packageText).toContain("<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"1B365D\"/>");
-  expect(packageText).toContain("w:fill=\"F4F6FA\"");
+  expect(packageText).toContain("w:fill=\"FFFFFF\"");
   expect(packageText).toContain("w:fill=\"E8EEF5\"");
   expect(packageText).toContain("w:color=\"A9863C\"");
   expect(packageText).toContain("<w:pgSz w:w=\"11906\" w:h=\"16838\"/>");
