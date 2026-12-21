@@ -580,7 +580,7 @@ assert.ok(distributionManager.includes('window.ExamReserveManagerAPI') &&
   distributionManager.includes('reserveTeacherAssignments'),
   'Reserve candidates must use same-day duty and correction availability checks and persist independently');
 assert.ok(officialPrintCenter.includes('reserveSectionHtml(pageReserves,pageReserveHeights)') &&
-  officialPrintCenter.includes('floorSectionHtml(pageFloors,pageFloorHeights)') &&
+  officialPrintCenter.includes('floorSectionHtml(pageFloors, pageFloorHeights)') &&
   officialPrintCenter.includes('reserveTeachers:reserveTeachers') &&
   officialPrintCenter.includes('data-reserve-count='),
   'Daily signature PDF must add an independently counted reserve table before the floor-monitor table');
