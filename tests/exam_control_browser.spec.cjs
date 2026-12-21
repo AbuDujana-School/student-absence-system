@@ -2775,6 +2775,18 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     // names rendered by the PDF HTML, not merely that the download button works.
     const originalCreateObjectURL = URL.createObjectURL;
     const originalAnchorClick = HTMLAnchorElement.prototype.click;
+    // Pin the actual export controls to the exact day whose PDF/Word rows
+    // are being compared; do not depend on whichever range a prior test left.
+    ExamOfficialPrintCenter.refreshDateOptions();
+    const dateMode = document.getElementById("official-print-date-mode");
+    const singleDate = document.getElementById("official-print-date-single");
+    if (!singleDate || ![...singleDate.options].some(option => option.value === "2026/12/20")) {
+      throw new Error("The Word regression date 2026/12/20 is not available in the official print controls");
+    }
+    dateMode.value = "single";
+    singleDate.value = "2026/12/20";
+    dateMode.dispatchEvent(new Event("change", { bubbles:true }));
+    singleDate.dispatchEvent(new Event("change", { bubbles:true }));
     let signatureWordXml = "";
     let signatureWordBlobRead = Promise.resolve();
     URL.createObjectURL = function(blob) {
