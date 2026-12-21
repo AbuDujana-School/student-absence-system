@@ -1308,6 +1308,11 @@
         name:val(item.name),serial:item.serial || index + 1,
         periodId:val(item.periodId || periodId),
         periodLabel:val(item.periodLabel || periodHeading),
+        // Preserve the period's column assignment through the height/layout
+        // normalization pass; dropping these fields collapses every group
+        // into column 1 even when the daily sheet has multiple periods.
+        periodOrder:Number(item.periodOrder || 1),
+        showPeriodLabel:item.showPeriodLabel === true,
         minHeight:signatureFloorRowMetrics(item,Array.isArray(reserveGroupsOverride) && reserveGroupsOverride.length > 1)
       };
     });
