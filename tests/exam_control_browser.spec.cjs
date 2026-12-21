@@ -21437,6 +21437,121 @@ test("teacher-day matrix moves a committee duty across dates and stages through 
   expect(calls.filter(call => call.action === "save_state").length).toBeGreaterThan(0);
 });
 
+test("teacher-day matrix frees a monitor with a fully available cover and preserves correction groups and other duties", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  payload.examStages = [
+    { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
+  ];
+  payload.examSchedule = [{
+    id: "free-day-paper",
+    stageId: "grade9",
+    grade: "تاسع",
+    day: "الأحد",
+    date: "2026/12/20",
+    periodId: "1",
+    start: "08:00",
+    end: "10:00",
+    startMin: 480,
+    endMin: 600,
+    hours: 2,
+    subject: "اللغة العربية",
+    subjKeys: ["اللغة العربية"]
+  }];
+  payload.teachers = {
+    omani: [
+      { id: "free-day-source", name: "المعلم المطلوب إفراغه", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] },
+      { id: "free-day-correction-a", name: "معلم التصحيح الأول", nat: "عماني", subject: "الرياضة المدرسية", directoryGroup: "activities-sports", stageIds: ["grade9"], excludedDates: [] },
+      { id: "free-day-correction-b", name: "معلم التصحيح الثاني", nat: "عماني", subject: "الرياضة المدرسية", directoryGroup: "activities-sports", stageIds: ["grade9"], excludedDates: [] },
+      { id: "free-day-exception", name: "معلم لديه استثناء", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: ["2026/12/20"] },
+      { id: "free-day-floor", name: "مراقب الدور", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] },
+      { id: "free-day-reserve", name: "معلم الاحتياط", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] },
+      { id: "free-day-cover", name: "المعلم البديل المتاح", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] }
+    ],
+    expat: []
+  };
+  payload.monitorCountByStageDate = { "grade9|2026/12/20": 1 };
+  payload.monitorNationalityByStageDate = {};
+  payload.floorMonitorAssignments = [
+    { teacherId: "free-day-floor", date: "2026/12/20", periodId: "1", subject: "اللغة العربية" }
+  ];
+  payload.reserveTeacherAssignments = [
+    { teacherId: "free-day-reserve", displayName: "معلم الاحتياط", date: "2026/12/20", periodId: "1", manualOnly: false }
+  ];
+  payload.assignments = [{
+    uid: "free-day-paper_c1",
+    examId: "free-day-paper",
+    stageId: "grade9",
+    grade: "تاسع",
+    committeeNum: 1,
+    committeeLabel: "لجنة رقم 1",
+    date: "2026/12/20",
+    day: "الأحد",
+    subject: "اللغة العربية",
+    subjKeys: ["اللغة العربية"],
+    periodId: "1",
+    start: "08:00",
+    end: "10:00",
+    startMin: 480,
+    endMin: 600,
+    hours: 2,
+    inv1Id: "free-day-source",
+    inv2Id: null
+  }];
+
+  const calls = await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
+  await expectExamBootComplete(page, 15000);
+  await page.evaluate(() => window.openExamDistributionManager());
+  await page.evaluate(() => {
+    recomputeDerivedState({ skipReleaseOptimization: true });
+    state.coreReleaseMap = {
+      "2026/12/20": new Set(["__release__:activities-sports|grade9|الرياضة المدرسية"])
+    };
+    state.releaseMap = state.coreReleaseMap;
+    window.ExamInteractiveAssignmentEditor.setView("matrix");
+  });
+
+  const action = page.locator(
+    '#edm-interactive-editor [data-editor-free-day][data-editor-free-day-uid="free-day-paper_c1"][data-editor-free-day-slot="inv1"]'
+  );
+  await expect(action).toBeVisible();
+  await action.click();
+
+  const dialog = page.locator("#edm-interactive-editor #edm-ie-free-day-confirmation");
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("المعلم المطلوب إفراغه");
+  await expect(dialog).toContainText("المعلم البديل المتاح");
+  await expect(dialog).not.toContainText("معلم التصحيح الأول");
+  await expect(dialog).not.toContainText("معلم التصحيح الثاني");
+  await expect(dialog).not.toContainText("معلم لديه استثناء");
+  await expect(dialog).not.toContainText("مراقب الدور");
+  await expect(dialog).not.toContainText("معلم الاحتياط");
+
+  await dialog.locator("[data-editor-free-day-confirm]").click();
+  const afterMove = await page.evaluate(() => ({
+    monitor: state.assignments.find(row => row.uid === "free-day-paper_c1")?.inv1?.id || "",
+    held: window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds,
+    reserve: (state.reserveTeacherAssignments || []).map(row => [row.teacherId,row.date,row.periodId]),
+    floor: (state.floorMonitorAssignments || []).map(row => [row.teacherId,row.date,row.periodId]),
+    correctionToken: [...(state.coreReleaseMap?.["2026/12/20"] || [])],
+    examDate: state.examSchedule[0]?.date || "",
+    unsaved: window.ExamInteractiveAssignmentEditor.hasUnsavedChanges
+  }));
+  expect(afterMove.monitor).toBe("free-day-cover");
+  expect(afterMove.held).toEqual([]);
+  expect(afterMove.reserve).toEqual([["free-day-reserve","2026/12/20","1"]]);
+  expect(afterMove.floor).toEqual([["free-day-floor","2026/12/20","1"]]);
+  expect(afterMove.correctionToken).toEqual(["__release__:activities-sports|grade9|الرياضة المدرسية"]);
+  expect(afterMove.examDate).toBe("2026/12/20");
+  expect(afterMove.unsaved).toBe(true);
+
+  await page.locator('#edm-interactive-editor [data-editor-save-draft]').click();
+  await expect.poll(() => calls.latestCloudPayload()?.officialEditWorkspace?.payload?.assignments
+    ?.find(row => row.uid === "free-day-paper_c1")?.inv1?.id || "", { timeout: 15000 })
+    .toBe("free-day-cover");
+  await expect(page.locator('[data-editor-save-draft]')).toBeDisabled();
+  expect(calls.filter(call => call.action === "save_state").length).toBeGreaterThan(0);
+});
+
 test("teacher-day matrix colors saved correction release green and actual floor-monitor duty rose red", async ({ page }) => {
   const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
   payload.examStages = [
