@@ -15954,6 +15954,13 @@ test("ambiguous legacy floor-monitor records remain saved until an administrator
     }));
   expect(calls.filter(call => call.action === "save_floor_monitor_assignments")).toHaveLength(1);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+  // The request spy observes the POST before the browser receives its
+  // response. Wait for the acknowledged cloud save to update live state before
+  // asserting the resolved legacy record (otherwise this races the async save).
+  await expect.poll(() => page.evaluate(() => (state.floorMonitorAssignments || []).some(item =>
+    item.date === "2026/12/20" && item.periodId === "1" &&
+    item.teacherId === "legacy-floor-teacher" && item.subjectKey === "الرياضيات"
+  )), { timeout:15000 }).toBe(true);
   const resolved = await page.evaluate(() => state.floorMonitorAssignments);
   expect(resolved).toHaveLength(1);
   expect(resolved[0]).toMatchObject({
