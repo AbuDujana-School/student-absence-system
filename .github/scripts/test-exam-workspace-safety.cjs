@@ -16,9 +16,10 @@ const settingsEnd = manager.indexOf('\n  function renderManager()', settingsStar
 assert.ok(settingsStart >= 0 && settingsEnd > settingsStart,
   'Distribution settings landing handler must be available.');
 const settingsSource = manager.slice(settingsStart, settingsEnd);
-assert.match(settingsSource,
-  /const hasUnresumedOfficialEditDraft = workspace\.hasOfficialEditDraft === true;[\s\S]*if \(!workspace\.activeMode && !hasUnresumedOfficialEditDraft\)/,
-  'Opening settings must not silently resume an unapproved official-edit draft; the administrator must choose Resume Draft explicitly.');
+assert.doesNotMatch(settingsSource, /workspace\.(?:begin|resume|switchTo)\(/,
+  'Opening settings must not create, resume or switch a distribution workspace; reserve management is independent of distribution approval.');
+assert.match(settingsSource, /Settings opens on the approved view[\s\S]*openManager\('settings'\)/,
+  'Settings must open against the approved roster and leave every saved draft untouched until the administrator explicitly resumes it.');
 assert.doesNotMatch(settingsSource, /const hasUnresumedOfficialEditDraft = workspace\.hasDraft/,
   'A saved new-distribution draft must not be confused with an unresumed official-edit draft.');
 const payloadValidation = fs.readFileSync('supabase/functions/exam-control/payload-validation.ts', 'utf8');
@@ -108,8 +109,11 @@ assert.doesNotMatch(html, /async function discardExamDistributionWorkspace|id=["
   'The draft discard implementation and UI control must be absent.');
 
 // Stale edit workspaces are archived durably before a fresh edit is opened.
-assert.match(serializeSource, /recoveryWorkspaces:\s*cloneExamSnapshot/,
-  'The workspace envelope must serialize its bounded recovery archive.');
+assert.match(serializeSource,
+  /const recoveryWorkspaces = \(examDistributionWorkspace\.recoveryWorkspaces \|\| \[\]\)\.map[\s\S]*?workspace: examWorkspaceWithoutReserve\(record\.workspace\)/,
+  'The workspace envelope must preserve each bounded recovery record while removing legacy embedded reserve rows.');
+assert.match(serializeSource, /recoveryWorkspaces,\s*reserveTeacherAssignments:/,
+  'The independent reserve ledger must remain a top-level envelope field beside the recovery archive.');
 assert.match(html, /validExamRecoveryWorkspaceRecord/,
   'Archived recovery records must be validated during hydration.');
 const archiveStart = html.indexOf('async function archiveStaleExamWorkspace(');

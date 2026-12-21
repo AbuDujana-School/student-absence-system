@@ -369,11 +369,17 @@ function queueExamCloudSave(snapshot) {
   examCloudPendingPayload = snapshot;
   examCloudLastError = null;
   setExamCloudStatus('جارٍ حفظ التغييرات...', 'busy');
+  if (examReserveSaveInFlight || examReserveSavePreparing) return;
   if (examCloudSaveTimer) clearTimeout(examCloudSaveTimer);
   examCloudSaveTimer = setTimeout(() => { flushExamCloudSave(); }, 650);
 }
 
 function flushExamCloudSave() {
+  if (examReserveSaveInFlight) {
+    return Promise.resolve({
+      ok: false, busy: true, conflict: examCloudConflict, revision: examCloudRevision
+    });
+  }
   if (examCloudSaving) {
     return examCloudFlushPromise || Promise.resolve({
       ok: false, busy: true, conflict: examCloudConflict, revision: examCloudRevision
@@ -469,6 +475,101 @@ function flushExamCloudSave() {
   examCloudFlushPromise = trackedPromise;
   return trackedPromise;
 }
+
+let examReserveSaveInFlight = false;
+let examReserveSavePreparing = false;
+
+async function saveExamReserveAssignments(assignments) {
+  if (examCloudAccess?.canManage !== true || examCloudAccess?.isGeneralAdmin !== true ||
+      EXAM_COMMITTEES_VIEWER_MODE || EXAM_CONTROL_IS_PREVIEW || examCloudConflict) {
+    showToast('حفظ سجل الاحتياط المستقل متاح لمدير النظام العام من النسخة الرسمية فقط.', 'warning');
+    return false;
+  }
+  if (!Array.isArray(assignments) || assignments.length > 2000) {
+    showToast('قائمة الاحتياط غير صالحة أو تجاوزت الحد المسموح.', 'error');
+    return false;
+  }
+  if (examReserveSaveInFlight || examReserveSavePreparing) return false;
+  examReserveSavePreparing = true;
+  try {
+    if (examCloudSaveTimer) {
+      clearTimeout(examCloudSaveTimer);
+      examCloudSaveTimer = null;
+    }
+    if (examCloudSaving || examCloudPendingPayload) {
+      const flushed = await flushExamCloudSave();
+      if (flushed?.ok !== true || examCloudPendingPayload || examCloudConflict || examCloudLastError) {
+        showToast('لم نحفظ الاحتياط لأن هناك تغييرات أخرى لم يكتمل حفظها. بقيت قائمة الاحتياط كما هي.', 'warning');
+        return false;
+      }
+    }
+    // Lock ordinary cloud saves only after the earlier queue is fully drained.
+    examReserveSaveInFlight = true;
+    examReserveSavePreparing = false;
+    const normalized = JSON.parse(JSON.stringify(assignments));
+    const response = await examControlRequest('save_reserve_assignments', {
+      expected_revision: examCloudRevision,
+      reserve_teacher_assignments: normalized
+    });
+    examCloudRevision = Number(response.revision) || (examCloudRevision + 1);
+    state.reserveTeacherAssignments = normalized;
+    // If an ordinary settings edit was queued while the independent request
+    // was in flight, carry the acknowledged reserve list into that pending
+    // envelope as well; the server still treats the ledger as separately owned.
+    if (examCloudPendingPayload?.schemaVersion === 8) {
+      examCloudPendingPayload = {
+        ...examCloudPendingPayload,
+        reserveTeacherAssignments: normalized
+      };
+    }
+
+    // Update only the independent reserve property in the local recovery envelope.
+    // Do not serialize or rewrite an open distribution workspace as part of this save.
+    const cached = readExamLocalCache();
+    const durableBase = cached?.payload?.schemaVersion === 8
+      ? cached.payload
+      : StorageManager.serialize();
+    const durableEnvelope = {
+      ...durableBase, schemaVersion: 8, reserveTeacherAssignments: normalized
+    };
+    // Preserve a concurrently queued edit as local recovery, but do not mistake
+    // that pending edit for the acknowledged rollback anchor.
+    const recoveryBase = examCloudPendingPayload?.schemaVersion === 8
+      ? examCloudPendingPayload : durableBase;
+    const recoveryEnvelope = {
+      ...recoveryBase, schemaVersion: 8, reserveTeacherAssignments: normalized
+    };
+    const localSaved = writeExamLocalCache(recoveryEnvelope, examCloudRevision);
+    // The server has acknowledged this reserve ledger, so advance the durable
+    // anchor using only the last acknowledged distribution workspace.
+    lastDurableExamSnapshot = JSON.parse(JSON.stringify(durableEnvelope));
+    setExamCloudStatus('تم حفظ الاحتياط مستقلاً • إصدار ' + examCloudRevision, 'good');
+    if (!localSaved) {
+      showToast('حُفظ الاحتياط سحابياً، لكن تعذر تحديث نسخة الاسترداد المحلية على هذا الجهاز.', 'warning');
+    }
+    return true;
+  } catch (error) {
+    if (error?.status === 409) {
+      examCloudConflict = true;
+      examCloudLastError = error;
+      setExamCloudStatus('تعارض نسخة • أعد تحميل الكنترول قبل حفظ الاحتياط', 'bad');
+      showToast('لم نحفظ الاحتياط بسبب وجود نسخة أحدث في جهاز آخر. أعد تحميل صفحة الكنترول ثم راجع القائمة.', 'warning');
+    } else {
+      showToast(error?.message || 'تعذر حفظ سجل الاحتياط المستقل.', 'error');
+    }
+    return false;
+  } finally {
+    examReserveSaveInFlight = false;
+    examReserveSavePreparing = false;
+    if (examCloudPendingPayload && !examCloudConflict && !examCloudSaveTimer) {
+      examCloudSaveTimer = setTimeout(() => { flushExamCloudSave(); }, 650);
+    }
+  }
+}
+
+window.ExamControlCloud = {
+  saveReserveAssignments: saveExamReserveAssignments
+};
 
 async function bootExamCloud() {
   try {

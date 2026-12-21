@@ -220,7 +220,7 @@ function validFloorMonitorAssignments(
   });
 }
 
-function validReserveTeacherAssignments(value: unknown): boolean {
+export function validReserveTeacherAssignments(value: unknown): boolean {
   if (value === undefined || value === null) return true;
   if (!Array.isArray(value) || value.length > 2000) return false;
   const seenIds = new Set<string>();
@@ -231,7 +231,7 @@ function validReserveTeacherAssignments(value: unknown): boolean {
         typeof item.teacherId !== "string" || !item.teacherId.trim() || item.teacherId.length > 256 ||
         typeof item.displayName !== "string" || !item.displayName.trim() || item.displayName.trim().length > 160 ||
         (item.manualOnly !== undefined && typeof item.manualOnly !== "boolean") ||
-        (item.manualOnly === true && !item.teacherId.startsWith("manual-reserve:")) ||
+        (item.manualOnly === true && !/^manual-reserve:[A-Za-z0-9_-]{1,80}$/.test(item.teacherId)) ||
         (item.manualOnly !== true && item.teacherId.startsWith("manual-reserve:"))) return false;
     const identity = item.date + "|" + item.periodId + "|" + item.teacherId;
     const normalizedName = item.displayName.normalize("NFKC")
@@ -499,9 +499,11 @@ export function validExamPayload(value: unknown): value is Record<string, unknow
 
   const envelopeFields = new Set([
     "schemaVersion", "officialSnapshot", "workspace", "officialEditWorkspace", "recoveryWorkspaces",
+    "reserveTeacherAssignments",
   ]);
   if (Object.keys(value).some(key => !envelopeFields.has(key)) ||
-      !validExamCorePayload(value.officialSnapshot, true)) return false;
+      !validExamCorePayload(value.officialSnapshot, true) ||
+      !validReserveTeacherAssignments(value.reserveTeacherAssignments)) return false;
 
   const workspace = value.workspace ?? null;
   const officialEditWorkspace = value.officialEditWorkspace ?? null;

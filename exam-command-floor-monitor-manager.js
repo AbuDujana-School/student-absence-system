@@ -5,6 +5,12 @@
     '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
   }[ch]));
   const keyOf = (date, periodId, subjectKey) => [date, periodId, subjectKey].join('|');
+  const clockLabel = minutes => {
+    const value = Number(minutes);
+    if (!Number.isFinite(value) || value < 0 || value >= 1440) return '';
+    return String(Math.floor(value / 60)).padStart(2, '0') + ':' +
+      String(value % 60).padStart(2, '0');
+  };
   function api() { return window.ExamFloorMonitorManagerAPI || null; }
   function open() {
     const modal = $('modal-floor-monitor-manager');
@@ -62,10 +68,11 @@
       const periodId = String(exam.periodId);
       if (!day.periods.has(periodId)) day.periods.set(periodId, {
         periodId, label:exam.periodLabel || ('الفترة ' + periodId),
-        startMin:exam.startMin, subjects:new Map()
+        startMin:exam.startMin, endMin:exam.endMin, subjects:new Map()
       });
       const period = day.periods.get(periodId);
       period.startMin = Math.min(Number(period.startMin) || Number.MAX_SAFE_INTEGER, Number(exam.startMin) || 0);
+      period.endMin = Math.max(Number(period.endMin) || 0, Number(exam.endMin) || 0);
       if (!period.subjects.has(exam.subjectKey)) {
         period.subjects.set(exam.subjectKey, {
           subjectKey:exam.subjectKey, subject:exam.subject,
@@ -167,8 +174,9 @@
             '<div class="fm-subject-foot"><span class="fm-name-count">' + records.filter(item => item.displayName || item.teacherId).length +
             ' مراقب دور</span></div></article>';
         }).join('');
-        return '<section class="fm-period-card"><header><strong>' + esc(period.label) +
-          '</strong><span>' + subjects.length + ' مادة</span></header><div class="fm-subject-grid">' +
+        const timeRange = [clockLabel(period.startMin), clockLabel(period.endMin)].filter(Boolean).join('–');
+        return '<section class="fm-period-card" data-fm-period="' + esc(period.periodId) + '"><header><strong>' + esc(period.label) +
+          '</strong><span>' + (timeRange ? esc(timeRange) + ' • ' : '') + subjects.length + ' مادة</span></header><div class="fm-subject-grid">' +
           subjectCards + '</div></section>';
       }).join('');
       return '<article class="fm-day-card" data-fm-day-card="' + esc(day.date) + '">' +
