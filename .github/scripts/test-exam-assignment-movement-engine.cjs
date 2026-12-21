@@ -37,7 +37,7 @@ const makeRows = (count = 5) => Array.from({ length: count }, (_, index) => ({
 const id = (rows, index, slot = "inv1") => engine.seatId(rows[index].uid, slot);
 const clone = value => JSON.parse(JSON.stringify(value));
 const assignmentId = (row, slot = "inv1") => row[slot]?.id || null;
-const immutableRows = rows => rows.map(row => {
+const immutableRows = rows => Array.from(rows, row => {
   const copy = { ...row };
   delete copy.inv1; delete copy.inv2; delete copy.inv1Id; delete copy.inv2Id;
   return copy;
@@ -102,7 +102,7 @@ const assertAuthorizedDiff = (before, after, authorizedSeatIds) => {
     displacedDestination: "temporary-hold"
   }, rows, 41);
   assert.equal(hold.ok, true);
-  assert.deepEqual(hold.command.heldTeacherIds, ["B"]);
+  assert.deepEqual(Array.from(hold.command.heldTeacherIds), ["B"]);
   const applied = engine.applyCommand(rows, hold.command, people);
   assert.equal(applied.ok, true);
   assert.equal(assignmentId(applied.rows[0]), null);
