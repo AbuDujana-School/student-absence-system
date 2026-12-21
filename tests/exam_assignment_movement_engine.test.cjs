@@ -108,4 +108,35 @@ const valid = () => true;
   assert.equal(Engine.isCoreCommittee(seats[0]),true);
 }
 
+
+{
+  const seats=[mk("committee-a","teacher-a"),{
+    seatId:"floor-b",type:"floor-monitor",stageId:"grade9",scope:"core-9-11",
+    date:"2026/12/20",periodId:"1",assignedTeacherId:"teacher-b"
+  }];
+  const result=Engine.apply({seats,command:{type:"SWAP",operationId:"committee-floor-swap",seatIds:["committee-a","floor-b"],authorizedSeatIds:["committee-a","floor-b"]},validateAssignment:valid});
+  assert.equal(result.ok,true,"committee and floor-monitor seats can swap only after task eligibility validation");
+  assert.deepEqual(result.seats.map(x=>x.assignedTeacherId),["teacher-b","teacher-a"]);
+}
+
+{
+  const seats=[mk("a","t1"),mk("b","t2")];
+  const command={type:"MOVE",operationId:"immutable-command",fromSeatId:"a",toSeatId:"b",
+    displacedDestination:{kind:"hold",holdId:"hold-safe"},authorizedSeatIds:["a","b"]};
+  const before=structuredClone(command);
+  Engine.apply({seats,command,validateAssignment:valid});
+  assert.deepEqual(command,before,"movement engine must not mutate the submitted command");
+}
+
+{
+  const seats=[mk("a","t1"),mk("b","t2"),{
+    seatId:"r1",type:"reserve",stageId:"grade9",scope:"core-9-11",date:"2026/12/20",
+    periodId:"1",assignedTeacherId:"t3"
+  }];
+  const result=Engine.apply({seats,command:{type:"MOVE",operationId:"occupied-displaced-seat",fromSeatId:"a",toSeatId:"b",
+    displacedDestination:{kind:"seat",seatId:"r1"},authorizedSeatIds:["a","b","r1"]},validateAssignment:valid});
+  assert.equal(result.ok,false);
+  assert.equal(result.code,"displaced-seat-occupied");
+}
+
 console.log("Exam Assignment Movement Engine structural contract tests passed.");
