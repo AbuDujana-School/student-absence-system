@@ -1798,8 +1798,8 @@ test("subject correction release blocks committee seats and new floor-monitor du
     );
     return {
       individualExceptionIsStillRecorded: ConstraintValidator.isExcused(teacher, date),
-      personalExceptionDoesNotBlockFloorCandidates: candidateIds.includes(String(teacher.id)),
-      personalExceptionHasDedicatedPriorityGroup: (candidates.exception || [])
+      personalExceptionBlocksFloorCandidates: !candidateIds.includes(String(teacher.id)),
+      personalExceptionHasNoPriorityCandidateGroup: !(candidates.exception || [])
         .some(item => String(item.id) === String(teacher.id)),
       personalExceptionDoesNotBlockFloorApproval: floorIssuesWithoutRelease.length === 0 &&
         finalFloorIssuesWithoutRelease.length === 0,
@@ -1821,8 +1821,8 @@ test("subject correction release blocks committee seats and new floor-monitor du
 
   expect(result).toEqual({
     individualExceptionIsStillRecorded: true,
-    personalExceptionDoesNotBlockFloorCandidates: true,
-    personalExceptionHasDedicatedPriorityGroup: true,
+    personalExceptionBlocksFloorCandidates: true,
+    personalExceptionHasNoPriorityCandidateGroup: true,
     personalExceptionDoesNotBlockFloorApproval: true,
     sameDayCommitteeAndFloorDutyAreRejected: true,
     correctionReleaseBlocksCommitteeEligibility: true,
@@ -1833,6 +1833,74 @@ test("subject correction release blocks committee seats and new floor-monitor du
     savedFloorAssignmentIsPreserved: true
   });
 });
+test("reserve and floor-monitor suggestions exclude same-day duties, correction release and individual exceptions", async ({ page }) => {
+  const date = "2026/12/20";
+  await openExam(page, { role: "admin", payload: buildDutySwapFixture(), workspaceMode: false });
+  await expectExamBootComplete(page);
+
+  const result = await page.evaluate(date => {
+    const roster = [...state.teachers.omani, ...state.teachers.expat];
+    const teacher = id => roster.find(item => item.id === id);
+    const committeeTeacher = teacher("duty-swap-teacher-1");
+    const floorTeacher = teacher("duty-swap-teacher-2");
+    const reserveTeacher = teacher("duty-swap-teacher-3");
+    const exceptedTeacher = teacher("duty-swap-teacher-4");
+    const releasedTeacher = teacher("duty-swap-teacher-5");
+    const availableTeacher = teacher("duty-swap-teacher-6");
+    if ([committeeTeacher, floorTeacher, reserveTeacher, exceptedTeacher, releasedTeacher, availableTeacher]
+      .some(item => !item)) throw new Error("Daily-availability fixture is incomplete.");
+
+    state.assignments = [{
+      uid: "daily-availability-committee",
+      date,
+      stageId: "grade9",
+      inv1Id: committeeTeacher.id,
+      inv1: { ...committeeTeacher },
+      inv2Id: "",
+      inv2: null
+    }];
+    state.floorMonitorAssignments = [{
+      date, periodId: "1", subjectKey: "مادة أخرى", teacherId: floorTeacher.id
+    }];
+    state.reserveTeacherAssignments = [{
+      date, periodId: "2", teacherId: reserveTeacher.id, manualOnly: false
+    }];
+    exceptedTeacher.excludedDates = [date];
+    releasedTeacher.subject = "اللغة العربية";
+    releasedTeacher.directoryGroup = "arabic";
+    releasedTeacher.stageIds = ["grade9"];
+    const releaseGroup = getTeacherGradingReleaseGroupId(releasedTeacher);
+    const releaseSubject = getTeacherGradingReleaseSubjectKeys(releasedTeacher)[0];
+    const releaseMap = {
+      [date]: new Set(["__release__:" + releaseGroup + "|grade9|" + normalizeTeacherExamSubject(releaseSubject)])
+    };
+    state.coreReleaseMap = releaseMap;
+    state.releaseMap = releaseMap;
+
+    const reserveIds = window.ExamReserveManagerAPI.getAvailable(date, "1").map(item => String(item.id));
+    const floorResult = window.ExamFloorMonitorManagerAPI.getCandidates(date, "1", "اختبار أول");
+    const floorIds = [
+      ...(floorResult.exception || []),
+      ...(floorResult.subject || []),
+      ...(floorResult.other || [])
+    ].map(item => String(item.id));
+    return { reserveIds, floorIds };
+  }, date);
+
+  for (const id of [
+    "duty-swap-teacher-1",
+    "duty-swap-teacher-2",
+    "duty-swap-teacher-3",
+    "duty-swap-teacher-4",
+    "duty-swap-teacher-5"
+  ]) {
+    expect(result.reserveIds).not.toContain(id);
+    expect(result.floorIds).not.toContain(id);
+  }
+  expect(result.reserveIds).toContain("duty-swap-teacher-6");
+  expect(result.floorIds).toContain("duty-swap-teacher-6");
+});
+
 test("floor-monitor approval rejects an active special-committee conflict without publishing the draft", async ({ page }) => {
   const payload = buildWorkspaceApprovalFixture();
   payload.floorMonitorAssignments = [{
@@ -15219,20 +15287,19 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
     state.g11CommitteeSubjects = {};
     state.assignments = [];
     state.floorMonitorAssignments = [
-      { date:"2026/12/19", periodId:"99", teacherId:"fm-eng-low" },
-      { date:"2026/12/19", periodId:"1", subjectKey:"العلوم", teacherId:"fm-eng-high" }
+      { date:"2026/12/19", periodId:"99", teacherId:"fm-eng-low" }
     ];
     state.teachers = {
       omani:[{ id:"fm-eng-low", name:"معلم الإنجليزية الأقل نصاباً", subject:"اللغة الإنجليزية", nat:"عماني", excludedDates:[] }],
       expat:[
-        { id:"fm-eng-high", name:"معلم الإنجليزية الأعلى نصاباً", subject:"اللغة الإنجليزية", nat:"وافد", excludedDates:["2026/12/20"] },
+        { id:"fm-eng-high", name:"معلم الإنجليزية الأعلى نصاباً", subject:"اللغة الإنجليزية", nat:"وافد", excludedDates:[] },
         { id:"fm-math-basic", name:"معلم الرياضيات الأساسية", subject:"الرياضيات الأساسية", nat:"وافد", excludedDates:[] },
         { id:"fm-math-advanced", name:"معلم الرياضيات المتقدمة", subject:"الرياضيات المتقدمة", nat:"وافد", excludedDates:[] }
       ]
     };
     state.coreTeacherStats = [
       { id:"fm-eng-low", hours:6 }, { id:"fm-eng-high", hours:8 },
-      { id:"fm-math-basic", hours:4 }, { id:"fm-math-advanced", hours:5 }
+      { id:"fm-math-basic", hours:8 }, { id:"fm-math-advanced", hours:5 }
     ];
     state.teacherStats = state.coreTeacherStats;
     state.coreReleaseMap = {};
@@ -15253,12 +15320,12 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
     teacherCount: (state.teachers.omani || []).length + (state.teachers.expat || []).length
   }));
   // Same-subject teachers are valid floor monitors because they do not enter
-  // exam rooms. The subject-conflict rule remains specific to committee seats.
+  // exam rooms. Date-exempt teachers are nevertheless omitted from suggestions.
   const sameSubjectTeacherChoice = englishCard.locator("[data-fm-person-choice]");
-  await expect(sameSubjectTeacherChoice.locator('optgroup[label="المعلمون المستثنون لهذا اليوم — متاحون لمراقبة الدور"] option[value="fm-eng-high"]'))
+  await expect(sameSubjectTeacherChoice.locator('optgroup[label="بقية المعلمين"] option[value="fm-eng-high"]'))
     .toHaveCount(1);
   await expect(sameSubjectTeacherChoice.locator('option[value="fm-eng-high"]'))
-    .toContainText("استثناء هذا اليوم");
+    .not.toContainText("استثناء هذا اليوم");
   await sameSubjectTeacherChoice.selectOption("fm-eng-high");
   await englishCard.locator("[data-fm-add-person]").click();
   await expect(englishCard.locator("[data-fm-person-row]"))
@@ -22063,6 +22130,9 @@ test("reserve teacher manager saves compact period-specific lists and prints the
   expect(await page.evaluate(() => window.ExamDistributionWorkspace?.activeMode || null)).toBe(null);
   await expect(page.locator("#btn-exam-reserve-manager")).toBeVisible();
   await page.evaluate(() => {
+    const excludedTeacher = [...state.teachers.omani, ...state.teachers.expat]
+      .find(teacher => teacher.id === "duty-swap-teacher-6");
+    excludedTeacher.excludedDates = ["2026/12/20"];
     const releaseTeacher = [...state.teachers.omani, ...state.teachers.expat]
       .find(teacher => teacher.id === "duty-swap-teacher-9");
     releaseTeacher.subject = "اللغة العربية";
@@ -22091,6 +22161,8 @@ test("reserve teacher manager saves compact period-specific lists and prints the
   expect(availableIds).not.toContain("duty-swap-teacher-2");
   expect(availableIds).not.toContain("duty-swap-teacher-7");
   expect(availableIds).not.toContain("duty-swap-teacher-9");
+  expect(availableIds).not.toContain("duty-swap-teacher-6");
+  await expect(page.locator("#erm-manual-names")).toBeVisible();
   await expect(page.locator(".erm-check-column").first().locator("input[type=checkbox]")).toHaveCount(3);
 
   await page.locator('input[data-reserve-teacher-id="duty-swap-teacher-4"]').check();
@@ -22103,6 +22175,8 @@ test("reserve teacher manager saves compact period-specific lists and prints the
   const afternoonIds = await page.locator("#exam-reserve-manager-content input[data-reserve-teacher-id]")
     .evaluateAll(inputs => inputs.map(input => input.getAttribute("data-reserve-teacher-id")));
   expect(afternoonIds).toContain("duty-swap-teacher-5");
+  expect(afternoonIds).not.toContain("duty-swap-teacher-4");
+  expect(afternoonIds).not.toContain("duty-swap-teacher-6");
   await page.locator('input[data-reserve-teacher-id="duty-swap-teacher-5"]').check();
   await page.locator("#erm-manual-names").fill("حمد سعيد");
   await page.locator("#erm-save-reserve").click();
