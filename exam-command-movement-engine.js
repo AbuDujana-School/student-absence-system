@@ -250,6 +250,56 @@
       authorizedSeatIds:authorized.slice(),deltas,holdDelta,audit};
   }
 
+  function undo(options){
+    options=options||{};
+    const command=options.command||{};
+    const operationId=text(command.operationId);
+    if(!operationId)return failure("operation-id-required","معرّف عملية التراجع مطلوب.");
+    const sourceDeltas=Array.isArray(command.deltas)?command.deltas:[];
+    const authorized=Array.isArray(command.authorizedSeatIds)?command.authorizedSeatIds.map(text):[];
+    if(!sourceDeltas.length||!authorized.length||new Set(authorized).size!==authorized.length||
+       sourceDeltas.some(delta=>!delta||!text(delta.seatId))){
+      return failure("invalid-undo-deltas","بيانات فروقات التراجع أو نطاق المقاعد غير صالحة.");
+    }
+    const ids=sourceDeltas.map(delta=>text(delta.seatId));
+    if(new Set(ids).size!==ids.length||!sameArraySet(ids,authorized))
+      return failure("unauthorized-seat-delta","نطاق التراجع يجب أن يساوي المقاعد المتغيرة في العملية الأصلية فقط.");
+    let indexed;
+    try{indexed=indexSeats(options.seats||[]);}catch(error){return failure("invalid-seat-catalog",error.message);}
+    const rows=indexed.rows,before=indexed.map,next=new Map(rows.map(row=>[row.seatId,Object.assign({},row)]));
+    for(const delta of sourceDeltas){
+      const seat=before.get(text(delta.seatId));
+      if(!seat)return failure("seat-not-found","تعذر العثور على مقعد من مقاعد الحركة الأصلية.");
+      if(text(seat.assignedTeacherId)!==text(delta.afterTeacherId))
+        return failure("undo-stale-seat","تغير أحد المقاعد بعد الحركة الأصلية؛ رُفض التراجع حتى لا يمحو تعديلاً أحدث.");
+      if(isGrade12(seat)||normalizeType(seat.type||seat.taskType)==="correction")
+        return failure("undo-protected-seat","لا يمكن التراجع عن مقعد تابع للصف 12 أو لمجموعة التصحيح الفردية.");
+      next.get(seat.seatId).assignedTeacherId=text(delta.beforeTeacherId);
+    }
+    const nextSeats=rows.map(row=>next.get(row.seatId));
+    const deltas=sourceDeltas.map(delta=>({
+      seatId:text(delta.seatId),
+      beforeTeacherId:text(delta.afterTeacherId),
+      afterTeacherId:text(delta.beforeTeacherId)
+    }));
+    for(const delta of deltas){
+      const original=before.get(delta.seatId),after=next.get(delta.seatId);
+      if(immutableSignature(original)!==immutableSignature(after))
+        return failure("immutable-seat-changed","التراجع حاول تغيير بيانات ثابتة للمقعد.");
+      if(after.assignedTeacherId){
+        const result=validateAssignment(after.assignedTeacherId,after,delta.beforeTeacherId,
+          {type:"UNDO",operationId,inverseOf:text(command.inverseOf)},options);
+        if(!result.ok)return result;
+      }
+    }
+    return {
+      ok:true,operationId,type:"UNDO",inverseOf:text(command.inverseOf),
+      seats:nextSeats,changedSeatIds:ids.slice(),authorizedSeatIds:authorized.slice(),
+      deltas,holdDelta:command.holdDelta||null,
+      audit:{operationId,type:"UNDO",inverseOf:text(command.inverseOf),
+        seatIds:ids.slice(),changes:deltas.map(delta=>Object.assign({},delta))}
+    };
+  }
   return Object.freeze({
     version:"1.0.0",
     buildCommitteeSeatId,
@@ -257,6 +307,7 @@
     isGrade12,
     isCoreCommittee,
     taskCompatibility,
-    apply
+    apply,
+    undo
   });
 });
