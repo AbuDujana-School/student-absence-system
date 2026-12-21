@@ -144,7 +144,20 @@ function mockSaveEnvelopePreservingReserve(requested, current) {
   if (!requested || requested.schemaVersion !== 8) return requested;
   const next = JSON.parse(JSON.stringify(requested));
   next.reserveTeacherAssignments = JSON.parse(JSON.stringify(reserveRowsFromMockPayload(current)));
-  const floorLedger = floorLedgerFromMockPayload(current);
+  const requestedHasFloorLedger =
+    Object.prototype.hasOwnProperty.call(requested, "floorMonitorAssignments") ||
+    Object.prototype.hasOwnProperty.call(requested, "floorMonitorSubjectLabels");
+  const preservedFloorLedger = floorLedgerFromMockPayload(current);
+  const floorLedger = requestedHasFloorLedger
+    ? {
+        assignments:Array.isArray(requested.floorMonitorAssignments)
+          ? requested.floorMonitorAssignments : preservedFloorLedger.assignments,
+        subjectLabels:requested.floorMonitorSubjectLabels &&
+          typeof requested.floorMonitorSubjectLabels === "object" &&
+          !Array.isArray(requested.floorMonitorSubjectLabels)
+          ? requested.floorMonitorSubjectLabels : preservedFloorLedger.subjectLabels
+      }
+    : preservedFloorLedger;
   next.floorMonitorAssignments = JSON.parse(JSON.stringify(floorLedger.assignments));
   next.floorMonitorSubjectLabels = JSON.parse(JSON.stringify(floorLedger.subjectLabels));
   const strip = core => {
