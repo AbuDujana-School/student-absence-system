@@ -1614,7 +1614,9 @@ test("same-subject teacher is allowed to remain a floor monitor through official
   expect(officialWhatsApp).toContain("مراقب اللجنة الثاني");
   expect(officialWhatsApp).not.toContain("لجنة رقم 1");
   expect(officialWhatsApp).not.toContain("المراقب الأول");
-  expect(persisted.officialSnapshot.floorMonitorAssignments).toContainEqual(floorDuty);
+  expect(persisted.floorMonitorAssignments).toContainEqual(floorDuty);
+  expect(persisted.officialSnapshot).not.toHaveProperty("floorMonitorAssignments");
+  expect(persisted.officialEditWorkspace).toBeNull();
   expect(persisted.officialSnapshot.teachers.omani
     .find(teacher => teacher.id === "correction-release-math-teacher").excludedDates)
     .toContain("2026/12/20");
@@ -1748,8 +1750,9 @@ test("correction-release decision keeps the floor record but blocks official app
       mode: window.ExamDistributionWorkspace.activeMode,
       officialDecision: envelope.officialSnapshot.gradingReleaseDecisions?.[key] || null,
       draftDecision: envelope.officialEditWorkspace?.payload?.gradingReleaseDecisions?.[key] || null,
-      officialFloorMonitorAssignments: envelope.officialSnapshot.floorMonitorAssignments.map(item => ({ ...item })),
-      draftFloorMonitorAssignments: envelope.officialEditWorkspace?.payload?.floorMonitorAssignments || [],
+      floorMonitorAssignments: (envelope.floorMonitorAssignments || []).map(item => ({ ...item })),
+      officialHasNestedFloor:Object.prototype.hasOwnProperty.call(envelope.officialSnapshot || {}, "floorMonitorAssignments"),
+      draftHasNestedFloor:Object.prototype.hasOwnProperty.call(envelope.officialEditWorkspace?.payload || {}, "floorMonitorAssignments"),
       draft: envelope.officialEditWorkspace,
       distributionVersion: envelope.officialSnapshot.distributionVersion
     };
@@ -1757,18 +1760,14 @@ test("correction-release decision keeps the floor record but blocks official app
   expect(blocked.mode).toBe("edit");
   expect(blocked.officialDecision).toBeNull();
   expect(blocked.draftDecision).toEqual({ status: "release", date: "2026/12/24" });
-  expect(blocked.officialFloorMonitorAssignments).toContainEqual({
+  expect(blocked.floorMonitorAssignments).toContainEqual({
     date: "2026/12/24",
     periodId: "1",
     subjectKey: "العلوم",
     teacherId: "correction-release-math-teacher"
   });
-  expect(blocked.draftFloorMonitorAssignments).toContainEqual({
-    date: "2026/12/24",
-    periodId: "1",
-    subjectKey: "العلوم",
-    teacherId: "correction-release-math-teacher"
-  });
+  expect(blocked.officialHasNestedFloor).toBe(false);
+  expect(blocked.draftHasNestedFloor).toBe(false);
   expect(blocked.draft).not.toBeNull();
   expect(blocked.distributionVersion).toBe(12);
 });
@@ -1946,15 +1945,17 @@ test("floor-monitor approval rejects an active special-committee conflict withou
     return {
       mode: window.ExamDistributionWorkspace.activeMode,
       floorMonitorIds: state.floorMonitorAssignments.map(item => item.teacherId),
-      officialFloorMonitorIds: envelope.officialSnapshot.floorMonitorAssignments.map(item => item.teacherId),
-      draftFloorMonitorIds: envelope.officialEditWorkspace.payload.floorMonitorAssignments.map(item => item.teacherId),
+      ledgerFloorMonitorIds: (envelope.floorMonitorAssignments || []).map(item => item.teacherId),
+      officialHasNestedFloor:Object.prototype.hasOwnProperty.call(envelope.officialSnapshot || {}, "floorMonitorAssignments"),
+      draftHasNestedFloor:Object.prototype.hasOwnProperty.call(envelope.officialEditWorkspace?.payload || {}, "floorMonitorAssignments"),
       officialVersion: envelope.officialSnapshot.distributionVersion
     };
   });
   expect(stateAfter.mode).toBe("edit");
   expect(stateAfter.floorMonitorIds).toContain("duty-swap-teacher-7");
-  expect(stateAfter.officialFloorMonitorIds).toContain("duty-swap-teacher-7");
-  expect(stateAfter.draftFloorMonitorIds).toContain("duty-swap-teacher-7");
+  expect(stateAfter.ledgerFloorMonitorIds).toContain("duty-swap-teacher-7");
+  expect(stateAfter.officialHasNestedFloor).toBe(false);
+  expect(stateAfter.draftHasNestedFloor).toBe(false);
   expect(stateAfter.officialVersion).toBe(3);
   expect(calls.filter(call => call.action === "save_state").length).toBe(0);
 });
