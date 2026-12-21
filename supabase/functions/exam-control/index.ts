@@ -607,16 +607,30 @@ async function handle(req: Request): Promise<Response> {
             }
             requestedEnvelope = preserved;
           }
-          // Ordinary distribution saves never own the independent reserve list.
-          // Always retain the server's latest list and remove legacy copies from
-          // nested distribution snapshots/workspaces.
+          // Committee/workspace saves do not own the independent reserve list.
+          // Keep the server's latest reserve records, and keep the floor ledger too
+          // unless a general administrator explicitly sends its root-level copy.
+          // The latter is required for a date-only timetable move to migrate the
+          // floor assignments in the same revision-checked save.
           const withIndependentReserve = attachIndependentReserveAssignments(
             requestedEnvelope,
             storedReserveAssignments(currentPayload),
           );
+          const currentFloorLedger = storedFloorMonitorLedger(currentPayload);
+          const suppliedFloorLedger = principal.isGeneralAdmin &&
+            (Object.prototype.hasOwnProperty.call(requestedEnvelope, "floorMonitorAssignments") ||
+              Object.prototype.hasOwnProperty.call(requestedEnvelope, "floorMonitorSubjectLabels"));
+          const floorLedgerForSave = suppliedFloorLedger
+            ? {
+                assignments: Array.isArray(requestedEnvelope.floorMonitorAssignments)
+                  ? requestedEnvelope.floorMonitorAssignments : currentFloorLedger.assignments,
+                subjectLabels: isPlainObject(requestedEnvelope.floorMonitorSubjectLabels)
+                  ? requestedEnvelope.floorMonitorSubjectLabels : currentFloorLedger.subjectLabels,
+              }
+            : currentFloorLedger;
           savePayload = attachIndependentFloorMonitorLedger(
             withIndependentReserve,
-            storedFloorMonitorLedger(currentPayload),
+            floorLedgerForSave,
           );
         }
       }
