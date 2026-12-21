@@ -22807,6 +22807,12 @@ test("reserve teacher manager derives Grade 11 periods from per-class official s
 test("daily signature Word export downloads an editable DOCX using the selected official date", async ({ page }) => {
   const payload = buildDutySwapFixture();
   payload.distributionDirty = false;
+  payload.distributionVersion = 1;
+  payload.lastDistributedAt = "2026-12-18T06:00:00.000Z";
+  payload.assignments = [
+    { uid:"duty-day-one_c1", inv1Id:"duty-swap-teacher-1", inv2Id:"duty-swap-teacher-3" }
+  ];
+  payload.monitorCountByStageDate = { "grade9|2026/12/20":2 };
   payload.reserveTeacherAssignments = [{ date:"2026/12/20", periodId:"1", teacherId:"duty-swap-teacher-4" }];
   payload.floorMonitorAssignments = [{ date:"2026/12/20", periodId:"1", subjectKey:"اختبار أول", teacherId:"duty-swap-teacher-2" }];
   payload.floorMonitorSubjectLabels = {};
