@@ -10412,6 +10412,10 @@ test("date-only schedule edit moves committee and manual floor-monitor assignmen
   expect(saved.examSchedule.find(item => item.id === "date-move-b").date).toBe("2026/12/22");
   const savedAssignment = saved.assignments.find(item => item.uid === "date-move-b_c2");
   expect([savedAssignment.inv1Id, savedAssignment.inv2Id]).toEqual(["date-move-teacher-1", "date-move-teacher-2"]);
+  expect(saved.floorMonitorAssignments).toContainEqual({
+    date:"2026/12/22", periodId:"2", subjectKey:"العلوم", teacherId:"date-move-teacher-7"
+  });
+  expect(saved.officialSnapshot).not.toHaveProperty("floorMonitorAssignments");
 
   // The schedule may move beyond its original published date range; the same
   // committee and monitors must follow it without changing the allocation version.
@@ -10440,6 +10444,25 @@ test("date-only schedule edit moves committee and manual floor-monitor assignmen
   expect(movedBeyondOriginalRange.distributionVersion).toBe(before.distributionVersion);
   // Once a preserved allocation has been flagged, it stays unapproved until explicitly resolved.
   expect(movedBeyondOriginalRange.dirty).toBe(true);
+  const finalSavedEnvelope = calls.filter(call => call.action === "save_state").at(-1).payload;
+  expect(finalSavedEnvelope.floorMonitorAssignments).toContainEqual({
+    date:"2026/12/31", periodId:"2", subjectKey:"العلوم", teacherId:"date-move-teacher-7"
+  });
+  expect(finalSavedEnvelope.floorMonitorAssignments).not.toContainEqual({
+    date:"2026/12/22", periodId:"2", subjectKey:"العلوم", teacherId:"date-move-teacher-7"
+  });
+  expect(finalSavedEnvelope.officialSnapshot).not.toHaveProperty("floorMonitorAssignments");
+
+  await page.reload({waitUntil:"domcontentloaded"});
+  await expectExamBootComplete(page,20000);
+  const reloaded = await page.evaluate(() => ({
+    examDate:state.examSchedule.find(item => item.id === "date-move-b")?.date,
+    floor:state.floorMonitorAssignments
+  }));
+  expect(reloaded.examDate).toBe("2026/12/31");
+  expect(reloaded.floor).toContainEqual({
+    date:"2026/12/31", periodId:"2", subjectKey:"العلوم", teacherId:"date-move-teacher-7"
+  });
 });
 
 test("Grade 12 manual schedule keeps its exam label while accepting class-specific subject overrides", async ({ page }) => {
