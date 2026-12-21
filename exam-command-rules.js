@@ -1314,13 +1314,12 @@ const ConstraintValidator = {
           const workingDayOffset = policy.mode === 'manual'
             ? getSchoolWorkingDayOffset(event.examDate, selectedDate) : null;
           const minimumReleaseDate = policy.mode === 'manual'
-            ? getSchoolWorkingDayDate(event.examDate, 3).replace(/-/g, '/') : '';
-          // Keep the full three-working-day lead time as a hard rule for
-          // every manually chosen release date. Critical-day analysis is
-          // advisory only; it may recommend a date but cannot weaken validation.
+            ? getSchoolWorkingDayDate(event.examDate, 0).replace(/-/g, '/') : '';
+          // The General Admin selects the release date for the whole cohort.
+          // The first working day after the exam is valid; no extra waiting days apply.
           const dateIsValid = decisionStatus !== 'release' ||
             (validExamDate(selectedDate) &&
-              (policy.mode !== 'manual' || (workingDayOffset !== null && workingDayOffset >= 3)));
+              (policy.mode !== 'manual' || (workingDayOffset !== null && workingDayOffset >= 0)));
           // The school has no dedicated Grade 12 sports-teacher release pool.
           // Grade 12 sports remains visible in the schedule but must show zero.
           const teacherCount = group.groupId === 'activities-sports' && event.stageId === 'grade12'
@@ -1361,7 +1360,7 @@ const ConstraintValidator = {
                 ? 'تاريخ التفريغ المحدد غير صالح؛ اختر تاريخاً تقويمياً صحيحاً'
                 : (workingDayOffset === null
                   ? 'يجب أن يكون تاريخ التفريغ بعد الاختبار المؤهل وفي يوم عمل من الأحد إلى الخميس'
-                  : 'يجب مرور ثلاثة أيام عمل كاملة بعد الاختبار المؤهل؛ أقرب تاريخ مسموح هو ' + minimumReleaseDate));
+                  : 'اختر أول يوم عمل بعد الاختبار؛ التاريخ الأدنى هو ' + minimumReleaseDate));
             unresolved.push({
               key, groupId: group.groupId, stageId: event.stageId, examId: event.examId,
               date: event.examDate, selectedDate,
@@ -1950,7 +1949,7 @@ const ConstraintValidator = {
       const examDate=normalizeDate(row.examDate);
       const candidates=dates.filter(date=>{
         const offset=getSchoolWorkingDayOffset(examDate,date);
-        return offset!==null&&offset>=3;
+        return offset!==null&&offset>=0;
       });
       const evaluations=candidates.map(date=>evaluateCandidate(row,date))
         .filter(item=>!item.blocked);
@@ -1969,7 +1968,7 @@ const ConstraintValidator = {
           key:String(row.key),groupId:row.groupId,stageId:row.stageId,
           recommendedReleaseDate:'',shortage:null,reserveShortage:null,
           available:0,required:0,reserveRequired:null,reserveAvailable:null,
-          reason:'لا يوجد يوم اختبار لاحق مستوفٍ لشرط ثلاثة أيام عمل كاملة، أو أن جميع الأيام المتاحة تتعارض مع تثبيت يدوي غير صالح.'
+          reason:'لا يوجد يوم عمل تالٍ للاختبار ضمن نطاق الجدول، أو أن جميع الأيام المتاحة تتعارض مع تثبيت يدوي غير صالح.'
         });
         continue;
       }
