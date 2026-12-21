@@ -1228,3 +1228,46 @@ Deno.test("validates the persisted primary standby count without requiring a sch
     assert(!validExamPayload(payload), "Malformed or out-of-range standby counts must be rejected.");
   }
 });
+
+
+Deno.test("validates reserve teacher names independently by exam date and period", () => {
+  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  payload.reserveTeacherAssignments = [
+    {
+      date:"2026/12/20", periodId:"1", teacherId:"teacher-reserve-1",
+      displayName:"أحمد سالم", manualOnly:false,
+    },
+    {
+      date:"2026/12/20", periodId:"2", teacherId:"manual-reserve:abc123",
+      displayName:"معلم احتياط خارجي", manualOnly:true,
+    },
+  ];
+  assert(validExamPayload(payload),
+    "Directory and manual reserve entries must be accepted in separate periods.");
+
+  const duplicateIdentity = structuredClone(payload);
+  (duplicateIdentity.reserveTeacherAssignments as Array<Record<string,unknown>>).push({
+    date:"2026/12/20", periodId:"1", teacherId:"teacher-reserve-1",
+    displayName:"أحمد سالم", manualOnly:false,
+  });
+  assert(!validExamPayload(duplicateIdentity),
+    "The same reserve teacher cannot be duplicated in one date and period.");
+
+  const duplicateNormalizedName = structuredClone(payload);
+  (duplicateNormalizedName.reserveTeacherAssignments as Array<Record<string,unknown>>).push({
+    date:"2026/12/20", periodId:"1", teacherId:"teacher-reserve-2",
+    displayName:"احمد سالم", manualOnly:false,
+  });
+  assert(!validExamPayload(duplicateNormalizedName),
+    "Equivalent Arabic spellings of the same reserve name must be deduplicated.");
+
+  const invalidManualId = structuredClone(payload);
+  (invalidManualId.reserveTeacherAssignments as Array<Record<string,unknown>>)[1].teacherId = "teacher-reserve-manual";
+  assert(!validExamPayload(invalidManualId),
+    "A manually entered reserve name must use its dedicated manual-reserve identity.");
+
+  const invalidDate = structuredClone(payload);
+  (invalidDate.reserveTeacherAssignments as Array<Record<string,unknown>>)[0].date = "2026/02/31";
+  assert(!validExamPayload(invalidDate),
+    "Reserve assignments must use a real calendar date.");
+});
