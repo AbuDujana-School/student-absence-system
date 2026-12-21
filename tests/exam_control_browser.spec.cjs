@@ -21240,7 +21240,7 @@ test("teacher-day matrix frees a monitor with a fully available cover and preser
   expect(afterMove.unsaved).toBe(false);
 
   await expect.poll(() => calls.latestCloudPayload()?.officialEditWorkspace?.payload?.assignments
-    ?.find(row => row.uid === "free-day-paper_c1")?.inv1?.id || "", { timeout: 15000 })
+    ?.find(row => row.uid === "free-day-paper_c1")?.inv1Id || "", { timeout: 15000 })
     .toBe("free-day-cover");
   await expect(page.locator('[data-editor-save-draft]')).toBeDisabled();
   expect(calls.filter(call => call.action === "save_state").length).toBeGreaterThan(0);
@@ -21345,10 +21345,10 @@ test("assignment movement engine applies SWAP, MOVE and ROTATE across dates and 
   await expect(swapDialog.locator("[data-eame-confirm]")).toBeEnabled();
   await swapDialog.locator("[data-eame-confirm]").click();
   await expect.poll(() => calls.latestCloudPayload()?.officialEditWorkspace?.payload?.assignments
-    ?.find(row => row.uid === "movement-paper_c1")?.inv1?.id || "", { timeout: 15000 })
+    ?.find(row => row.uid === "movement-paper_c1")?.inv1Id || "", { timeout: 15000 })
     .toBe("movement-b");
   await expect.poll(() => calls.latestCloudPayload()?.officialEditWorkspace?.payload?.assignments
-    ?.find(row => row.uid === "movement-paper_c2")?.inv1?.id || "", { timeout: 15000 })
+    ?.find(row => row.uid === "movement-paper_c2")?.inv1Id || "", { timeout: 15000 })
     .toBe("movement-a");
 
   // MOVE requires an explicit destination for the displaced monitor.
@@ -21362,7 +21362,7 @@ test("assignment movement engine applies SWAP, MOVE and ROTATE across dates and 
   await expect(moveDialog.locator("[data-eame-confirm]")).toBeEnabled();
   await moveDialog.locator("[data-eame-confirm]").click();
   await expect.poll(() => calls.latestCloudPayload()?.officialEditWorkspace?.payload?.assignments
-    ?.find(row => row.uid === "movement-paper_c3")?.inv1?.id || "", { timeout: 15000 })
+    ?.find(row => row.uid === "movement-paper_c3")?.inv1Id || "", { timeout: 15000 })
     .toBe("movement-a");
   const afterMove = await page.evaluate(() => ({
     source: state.assignments.find(row => row.uid === "movement-paper_c2")?.inv1?.id || "",
@@ -21393,13 +21393,13 @@ test("assignment movement engine applies SWAP, MOVE and ROTATE across dates and 
   await expect(rotateDialog).toBeVisible();
   await rotateDialog.locator("[data-eame-confirm]").click();
   await expect.poll(() => calls.latestCloudPayload()?.officialEditWorkspace?.payload?.assignments
-    ?.find(row => row.uid === "movement-paper_c1")?.inv1?.id || "", { timeout: 15000 })
+    ?.find(row => row.uid === "movement-paper_c1")?.inv1Id || "", { timeout: 15000 })
     .toBe("movement-d");
   await expect.poll(() => calls.latestCloudPayload()?.officialEditWorkspace?.payload?.assignments
-    ?.find(row => row.uid === "movement-paper_c3")?.inv1?.id || "", { timeout: 15000 })
+    ?.find(row => row.uid === "movement-paper_c3")?.inv1Id || "", { timeout: 15000 })
     .toBe("movement-b");
   await expect.poll(() => calls.latestCloudPayload()?.officialEditWorkspace?.payload?.assignments
-    ?.find(row => row.uid === "movement-paper_c4")?.inv1?.id || "", { timeout: 15000 })
+    ?.find(row => row.uid === "movement-paper_c4")?.inv1Id || "", { timeout: 15000 })
     .toBe("movement-a");
 
   // A stale preview must be rejected before any save request is issued.
