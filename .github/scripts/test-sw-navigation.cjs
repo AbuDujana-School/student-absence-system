@@ -194,6 +194,7 @@ async function navigate(path) {
   assert.ok(precachedCloud, 'Exam Control cloud/session module must be precached for offline use');
   assert.ok(precachedPrintGates, 'Exam Control print gate calculator must be precached for offline use');
   assert.ok(precachedDistributionManager, 'Exam Control distribution manager must be precached for offline use');
+  assert.ok(precachedMovementEngine, 'Assignment movement engine must be precached for offline use');
   assert.ok(precachedInteractiveEditor, 'Interactive distribution editor must be precached for offline use');
   assert.ok(precachedFloorMonitorManager, 'Independent floor-monitor manager must be precached for offline use');
   assert.ok(precachedReserveManager, 'Independent reserve-teacher manager must be precached for offline use');
@@ -215,6 +216,7 @@ async function navigate(path) {
   assert.equal(await precachedCloud.text(), 'network:/student-absence-system/exam-command-cloud.js');
   assert.equal(await precachedPrintGates.text(), 'network:/student-absence-system/exam-command-print-gates.js');
   assert.equal(await precachedDistributionManager.text(), 'network:/student-absence-system/exam-command-distribution-manager.js');
+  assert.equal(await precachedMovementEngine.text(), 'network:/student-absence-system/exam-command-assignment-movement-engine.js');
   assert.equal(await precachedInteractiveEditor.text(), 'network:/student-absence-system/exam-command-interactive-editor.js');
   assert.equal(await precachedFloorMonitorManager.text(), 'network:/student-absence-system/exam-command-floor-monitor-manager.js');
   assert.equal(await precachedReserveManager.text(), 'network:/student-absence-system/exam-command-reserve-manager.js');
