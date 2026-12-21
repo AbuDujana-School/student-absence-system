@@ -1230,7 +1230,7 @@
 
   function signatureFloorRowMetrics(item, compactReserve) {
     var fontSize = compactReserve ? 10 : 11.5;
-    var textWidth = compactReserve ? 82 : 117;
+    var textWidth = compactReserve ? 57 : 117;
     var lines = signatureTextLineCount(item && item.name || '—', textWidth, fontSize, 600);
     return Math.ceil(Math.max(10.2, lines * (fontSize * 0.35278 * 1.2) + 2.4) * 10) / 10;
   }
