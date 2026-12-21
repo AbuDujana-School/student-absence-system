@@ -17218,7 +17218,16 @@ test("legacy local workspace recovery preserves the server recovery archive omit
     cloudRevision: 5,
     activeMode: null
   });
-  expect(calls.latestCloudPayload().recoveryWorkspaces).toEqual([recoveryRecord]);
+  const archivedRecoveryAfterSave = JSON.parse(JSON.stringify(recoveryRecord));
+  // The legacy reserve copy is migrated to the independent top-level ledger;
+  // the recovery archive itself remains intact apart from that obsolete nested copy.
+  delete archivedRecoveryAfterSave.workspace.payload.reserveTeacherAssignments;
+  expect(calls.latestCloudPayload().recoveryWorkspaces).toEqual([archivedRecoveryAfterSave]);
+  expect(calls.latestCloudPayload().reserveTeacherAssignments).toEqual(
+    expect.arrayContaining(
+      recoveryRecord.workspace.payload.reserveTeacherAssignments || []
+    )
+  );
   expect(calls.latestCloudPayload().officialEditWorkspace.baseDistributionVersion).toBe(27);
 });
 
@@ -17262,7 +17271,7 @@ test("landing edit card opens an isolated official edit workspace without replac
   ]);
 });
 
-test("settings card opens a protected draft workspace and exposes floor-monitor settings", async ({ page }) => {
+test("settings card opens the approved view without creating a draft and exposes independent reserve/floor settings", async ({ page }) => {
   const payload = buildDutySwapFixture();
   payload.monitorCountByStageDate = {
     "grade9|2026/12/20": 1,
@@ -17282,13 +17291,13 @@ test("settings card opens a protected draft workspace and exposes floor-monitor 
   await page.evaluate(() => window.openExamDistributionManager());
   await expect(page.locator("#edm-home-view")).toBeVisible();
   await page.locator("#edm-home-settings").click();
-  await page.waitForFunction(() =>
-    window.ExamDistributionWorkspace?.activeMode === "edit", null, { timeout: 15000 });
-
   await expect(page.locator("#edm-home-view")).toBeHidden();
   await expect(page.locator("#edm-main-title")).toHaveText("إعدادات التوزيع");
   await expect(page.locator("#edm-settings-view")).toBeVisible();
   await expect(page.locator("#edm-floor-monitor-settings")).toBeVisible();
+  await expect(page.locator("#btn-exam-reserve-manager")).toBeVisible();
+  expect(await page.evaluate(() => window.ExamDistributionWorkspace?.activeMode || null)).toBe(null);
+  expect(await page.evaluate(() => StorageManager.serialize().officialEditWorkspace)).toBeNull();
 
   const official = await page.evaluate(() => {
     const row = StorageManager.serialize().officialSnapshot?.assignments
