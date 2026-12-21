@@ -7,7 +7,7 @@
 
   const SLOT_NAMES=["inv1","inv2"];
   const CORE_STAGES=new Set(["grade9","grade10","grade11","9","10","11"]);
-  const GRADE12_STAGES=new Set(["grade12","12","الثاني عشر","ثاني عشر"]);
+  const GRADE12_STAGES=new Set(["grade12","12","الثاني عشر","ثاني عشر","الصف الثاني عشر","12th"]);
   const TYPE_ALIASES={
     committee:new Set(["committee","committee-monitor","invigilator"]),
     reserve:new Set(["reserve","standby"]),
@@ -90,7 +90,7 @@
     if(!allowed)
       return failure("task-type-incompatible","نوعا التكليف لا يسمحان بهذه الحركة وفق مصفوفة التوافق.");
     if(a==="committee"&&b==="committee"&&
-       !CORE_STAGES.has(stageOf(source))||a==="committee"&&b==="committee"&&!CORE_STAGES.has(stageOf(target)))
+       (!CORE_STAGES.has(stageOf(source))||!CORE_STAGES.has(stageOf(target))))
       return failure("core-stage-only","المحرك الحالي يقبل لجان الصفوف 9–11 فقط.");
     const sourceScope=text(source.scope||source.programScope||"core-9-11");
     const targetScope=text(target.scope||target.programScope||"core-9-11");
