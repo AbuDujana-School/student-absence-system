@@ -1293,7 +1293,8 @@
       ? reserveGroupsOverride.reduce(function(all,group) {
           return all.concat((group.items || []).map(function(item,index) {
             return Object.assign({},item,{
-              periodId:group.id,periodLabel:group.label,serial:index + 1
+              periodId:group.id,periodLabel:group.label,serial:index + 1,
+              showPeriodLabel:reserveGroupsOverride.length > 1
             });
           }));
         },[])
@@ -1401,7 +1402,7 @@
         if (!groups.has(key)) groups.set(key,{label:val(item.periodLabel),items:[]});
         groups.get(key).items.push({item:item,height:heights[index] || item.minHeight});
       });
-      var multiplePeriods = groups.size > 1;
+      var multiplePeriods = groups.size > 1 || items.some(function(item) { return item.showPeriodLabel === true; });
       var sections = Array.from(groups.values()).map(function(group) {
         var rows = group.items.map(function(entry,index) {
           var item = entry.item, rowHeight = entry.height;
@@ -1583,11 +1584,11 @@
               return val(item.name) && val(item.name) !== '—';
             })
           };
-        }).filter(function(group) { return group.items.length > 0; });
+        });
         periodModels.forEach(function(entryModel,index) {
           var period = entryModel.period, model = entryModel.model;
           var includeDailyReserves = index === 0 ? dailyReserveGroups : null;
-          var hasDailyReserves = index === 0 && dailyReserveGroups.length > 0;
+          var hasDailyReserves = index === 0 && dailyReserveGroups.some(function(group) { return group.items.length > 0; });
           if (!model.rows.length && !model.specialRows.length && !model.reserveTeachers.length &&
               !model.floorMonitors.length && !hasDailyReserves) return;
           output.push(signaturePages(date,entry.scope,entry.title,period.id,period.label,includeDailyReserves));
