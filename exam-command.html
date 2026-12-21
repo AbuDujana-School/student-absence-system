@@ -1357,7 +1357,7 @@
 <script src="./exam-command-management-view.js?v=20261219-teacher-release-groups-2"></script>
 <script src="./exam-command-dialog-views.js?v=20261217-cross-day-exchange-2"></script>
 <script src="./exam-command-cloud.js?v=20261221-independent-reserve-api-1"></script>
-<script src="./exam-command-distribution-manager.js?v=20261221-independent-reserve-floor-periods-1"></script>
+<script src="./exam-command-distribution-manager.js?v=20261221-release-day-floor-monitor-guard-1"></script>
 <script src="./exam-command-interactive-editor.js?v=20261221-hours-order-release-scope-2"></script>
 <script src="./exam-command-special-committee.js?v=20261218-special-session-overlap-3"></script>
 <script src="./exam-command-floor-monitor-manager.js?v=20261221-floor-period-times-2"></script>
@@ -4046,6 +4046,8 @@
       const activePeriods = new Map();
       const issues = [];
       const activeCommittees = Array.isArray(committees) ? committees : [];
+      const effectiveReleaseMap = releaseMap || activeProposal()?.releaseMap ||
+        state.coreReleaseMap || state.releaseMap || {};
 
       // Floor-monitor duty is optional and manager-selected. Validate only
       // assignments that actually exist; never demand a monitor for every period.
@@ -4087,6 +4089,12 @@
           }
           if (isTeacherAssignedToGrade12OnDate(teacher.id, period.date)) {
             issues.push('المعلم ' + teacher.name + ' مكلف بمراقبة الصف الثاني عشر في يوم مراقبة الدور ' + period.date + '.');
+          }
+          if (typeof ConstraintValidator !== 'undefined' &&
+              typeof ConstraintValidator.isGradingReleaseDay === 'function' &&
+              ConstraintValidator.isGradingReleaseDay(teacher, period.date, effectiveReleaseMap)) {
+            issues.push('المعلم ' + teacher.name + ' لديه تفريغ للتصحيح بتاريخ ' + period.date +
+              ' ولا يجوز تكليفه بمراقبة الدور في يوم تفريغه.');
           }
           if (options.checkProposedCommitteeConflicts === true) {
             const committeeConflict = (options.proposedCommittees || []).some(item =>
@@ -4338,6 +4346,7 @@
       const teachersById = new Map(roster.map(teacher => [String(teacher?.id || ''), teacher]));
       const schedule = Array.isArray(activeSchedule) ? activeSchedule : [];
       const floorRows = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
+      const effectiveReleaseMap = approvedReleaseMap || state.coreReleaseMap || state.releaseMap || {};
       const normalizeDate = value => String(value || '').slice(0, 10).replace(/-/g, '/');
       const normalizeSubject = value => String(value || '').normalize('NFKC')
         .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
@@ -4349,9 +4358,9 @@
       const assignedTeacherDays = new Set();
 
       // Validate the independent floor-duty ledger as well as committee seats.
-      // Correction-release dates and individual committee exceptions do not block
-      // this optional manual support duty. Real same-day committee, special-duty,
-      // repeated floor-duty and subject conflicts are still checked below.
+      // A correction-release date blocks every supervision duty, including floor monitoring.
+      // Individual committee exceptions do not block this separately selected support duty;
+      // real same-day committee, special-duty and repeated floor-duty conflicts remain checked.
       floorRows.forEach(item => {
         if (!item || item.manualOnly === true) return;
         const teacherId = String(item.teacherId || '');
@@ -4377,6 +4386,11 @@
         if (window.ExamSpecialCommittee?.hasTeacherDutyOnDate?.(teacherId, date)) {
           conflicts.push('المعلم ' + (teacher.name || teacherId) +
             ' مكلف باللجنة الخاصة بتاريخ ' + date + ' ويتعارض مع مراقبة الدور.');
+        }
+        if (typeof ConstraintValidator.isGradingReleaseDay === 'function' &&
+            ConstraintValidator.isGradingReleaseDay(teacher, date, effectiveReleaseMap)) {
+          conflicts.push('المعلم ' + (teacher.name || teacherId) + ' لديه تفريغ للتصحيح بتاريخ ' +
+            date + ' ولا يجوز تكليفه بمراقبة الدور في يوم تفريغه.');
         }
 
         const subjectKey = normalizeSubject(item.subjectKey || '');

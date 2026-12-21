@@ -1616,7 +1616,7 @@ test("correction-release changes from the official view are saved to the edit dr
   expect(approved.draft).toBeNull();
 });
 
-test("correction-release decision preserves a saved manager-selected floor-monitor duty", async ({ page }) => {
+test("correction-release decision keeps the floor record but blocks official approval", async ({ page }) => {
   const payload = buildCorrectionReleaseFixture(true);
   const calls = await openExam(page, {
     role: "admin",
@@ -1647,29 +1647,38 @@ test("correction-release decision preserves a saved manager-selected floor-monit
   await page.locator('[data-tab="home"]').click();
   await ensureDistributionManagerOpen(page, { view: "workspace" });
   await page.locator("#exam-workspace-approve-edit").click();
-  await expect(page.locator("#exam-workspace-status"))
-    .toContainText("التشكيلة الرسمية معروضة", { timeout: 20000 });
+  await expect(page.locator("#toast-container"))
+    .toContainText("تفريغ للتصحيح", { timeout: 15000 });
 
-  const approved = await page.evaluate(key => {
+  const blocked = await page.evaluate(key => {
     const envelope = StorageManager.serialize();
     return {
       mode: window.ExamDistributionWorkspace.activeMode,
       officialDecision: envelope.officialSnapshot.gradingReleaseDecisions?.[key] || null,
-      floorMonitorAssignments: envelope.officialSnapshot.floorMonitorAssignments.map(item => ({ ...item })),
+      draftDecision: envelope.officialEditWorkspace?.payload?.gradingReleaseDecisions?.[key] || null,
+      officialFloorMonitorAssignments: envelope.officialSnapshot.floorMonitorAssignments.map(item => ({ ...item })),
+      draftFloorMonitorAssignments: envelope.officialEditWorkspace?.payload?.floorMonitorAssignments || [],
       draft: envelope.officialEditWorkspace,
       distributionVersion: envelope.officialSnapshot.distributionVersion
     };
   }, key);
-  expect(approved.mode).toBeNull();
-  expect(approved.officialDecision).toEqual({ status: "release", date: "2026/12/24" });
-  expect(approved.floorMonitorAssignments).toContainEqual({
+  expect(blocked.mode).toBe("edit");
+  expect(blocked.officialDecision).toBeNull();
+  expect(blocked.draftDecision).toEqual({ status: "release", date: "2026/12/24" });
+  expect(blocked.officialFloorMonitorAssignments).toContainEqual({
     date: "2026/12/24",
     periodId: "1",
     subjectKey: "العلوم",
     teacherId: "correction-release-math-teacher"
   });
-  expect(approved.draft).toBeNull();
-  expect(approved.distributionVersion).toBe(13);
+  expect(blocked.draftFloorMonitorAssignments).toContainEqual({
+    date: "2026/12/24",
+    periodId: "1",
+    subjectKey: "العلوم",
+    teacherId: "correction-release-math-teacher"
+  });
+  expect(blocked.draft).not.toBeNull();
+  expect(blocked.distributionVersion).toBe(12);
 });
 
 test("teacher department cards show bulk correction-release dates and hide individual exceptions", async ({ page }) => {
@@ -1697,7 +1706,7 @@ test("teacher department cards show bulk correction-release dates and hide indiv
   await expect(tableHeading).not.toContainText(prepared.individualDate);
   await expect(page.locator('#tbody-manage-teachers [data-open-excuse="correction-release-math-teacher"]')).toContainText("استثناء فردي (1)");
 });
-test("subject correction release blocks committee seats but permits manager-selected floor duty", async ({ page }) => {
+test("subject correction release blocks committee seats and new floor-monitor duties", async ({ page }) => {
   const payload = buildCorrectionReleaseFixture(true);
   const mathTeacher = payload.teachers.omani.find(teacher => teacher.id === "correction-release-math-teacher");
   mathTeacher.excludedDates = ["2026/12/24"];
@@ -1713,17 +1722,21 @@ test("subject correction release blocks committee seats but permits manager-sele
     const teacher = [...state.teachers.omani, ...state.teachers.expat]
       .find(item => item.id === "correction-release-math-teacher");
     const date = "2026/12/24";
+    const initialFloorRows = state.floorMonitorAssignments.map(item => ({ ...item }));
+    state.floorMonitorAssignments = [];
     const candidates = window.ExamFloorMonitorManagerAPI.getCandidates(date, "1", "العلوم");
     const candidateIds = [
       ...(candidates.exception || []),
       ...(candidates.subject || []),
       ...(candidates.other || [])
     ].map(item => String(item.id));
+    state.floorMonitorAssignments = initialFloorRows;
     const releasePlanBefore = ConstraintValidator.buildReleaseMap(state.examSchedule, [teacher]);
     const mathRow = releasePlanBefore.scheduleRows.find(row =>
       row.examId === "correction-release-math-exam" && row.groupId === "math"
     );
     if (!mathRow) throw new Error("Math correction-release row was not built.");
+    state.coreReleaseMap = releasePlanBefore.releaseMap;
 
     state.floorMonitorAssignments = [{
       date,
@@ -1753,12 +1766,20 @@ test("subject correction release blocks committee seats but permits manager-sele
 
     state.gradingReleaseDecisions[mathRow.key] = { status: "release", date };
     const releasePlanAfter = ConstraintValidator.buildReleaseMap(state.examSchedule, [teacher]);
+    state.coreReleaseMap = releasePlanAfter.releaseMap;
+
+    // A saved floor row stays present so the administrator can review and remove it.
+    // Test candidate eligibility separately with no existing selected row.
+    const savedFloorRows = state.floorMonitorAssignments.map(item => ({ ...item }));
+    state.floorMonitorAssignments = [];
     const candidatesAfterRelease = window.ExamFloorMonitorManagerAPI.getCandidates(date, "1", "العلوم");
     const candidateIdsAfterRelease = [
       ...(candidatesAfterRelease.exception || []),
       ...(candidatesAfterRelease.subject || []),
       ...(candidatesAfterRelease.other || [])
     ].map(item => String(item.id));
+    state.floorMonitorAssignments = savedFloorRows;
+
     const floorIssuesWithRelease = getFloorMonitorAssignmentIssues(
       getActiveCommittees(), releasePlanAfter.releaseMap
     );
@@ -1772,6 +1793,9 @@ test("subject correction release blocks committee seats but permits manager-sele
     const allocatedIds = allocationOnReleaseDay.ok
       ? allocationOnReleaseDay.committees.flatMap(item => [item.inv1?.id, item.inv2?.id]).filter(Boolean).map(String)
       : [];
+    const hasReleaseConflict = issues => issues.some(issue =>
+      issue.includes("تفريغ للتصحيح") && issue.includes(date)
+    );
     return {
       individualExceptionIsStillRecorded: ConstraintValidator.isExcused(teacher, date),
       personalExceptionDoesNotBlockFloorCandidates: candidateIds.includes(String(teacher.id)),
@@ -1786,9 +1810,12 @@ test("subject correction release blocks committee seats but permits manager-sele
         teacher, date, releasePlanAfter.releaseMap
       ),
       releasedTeacherNotAssignedToCommittee: allocationOnReleaseDay.ok && !allocatedIds.includes(String(teacher.id)),
-      correctionReleaseDoesNotBlockFloorCandidates: candidateIdsAfterRelease.includes(String(teacher.id)),
-      correctionReleaseDoesNotBlockFloorApproval: floorIssuesWithRelease.length === 0 &&
-        finalFloorIssuesWithRelease.length === 0
+      correctionReleaseBlocksNewFloorCandidates: !candidateIdsAfterRelease.includes(String(teacher.id)),
+      correctionReleaseBlocksFloorAssignmentValidation: hasReleaseConflict(floorIssuesWithRelease),
+      correctionReleaseBlocksOfficialApproval: hasReleaseConflict(finalFloorIssuesWithRelease),
+      savedFloorAssignmentIsPreserved: state.floorMonitorAssignments.some(item =>
+        item.date === date && String(item.teacherId) === String(teacher.id)
+      )
     };
   });
 
@@ -1800,8 +1827,10 @@ test("subject correction release blocks committee seats but permits manager-sele
     sameDayCommitteeAndFloorDutyAreRejected: true,
     correctionReleaseBlocksCommitteeEligibility: true,
     releasedTeacherNotAssignedToCommittee: true,
-    correctionReleaseDoesNotBlockFloorCandidates: true,
-    correctionReleaseDoesNotBlockFloorApproval: true
+    correctionReleaseBlocksNewFloorCandidates: true,
+    correctionReleaseBlocksFloorAssignmentValidation: true,
+    correctionReleaseBlocksOfficialApproval: true,
+    savedFloorAssignmentIsPreserved: true
   });
 });
 test("floor-monitor approval rejects an active special-committee conflict without publishing the draft", async ({ page }) => {
