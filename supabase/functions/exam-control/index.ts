@@ -610,12 +610,12 @@ async function handle(req: Request): Promise<Response> {
           // Ordinary distribution saves never own the independent reserve list.
           // Always retain the server's latest list and remove legacy copies from
           // nested distribution snapshots/workspaces.
-          savePayload = attachIndependentReserveAssignments(
+          const withIndependentReserve = attachIndependentReserveAssignments(
             requestedEnvelope,
             storedReserveAssignments(currentPayload),
           );
           savePayload = attachIndependentFloorMonitorLedger(
-            savePayload,
+            withIndependentReserve,
             storedFloorMonitorLedger(currentPayload),
           );
         }
