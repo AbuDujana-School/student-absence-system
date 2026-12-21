@@ -21495,7 +21495,8 @@ test("teacher-day matrix frees a monitor with a fully available cover and preser
     { teacherId: "free-day-floor", date: "2026/12/20", periodId: "1", subject: "اللغة العربية" }
   ];
   payload.reserveTeacherAssignments = [
-    { teacherId: "free-day-reserve", displayName: "معلم الاحتياط", date: "2026/12/20", periodId: "1", manualOnly: false }
+    // A roster-linked manual reserve assignment is still a real same-day duty.
+    { teacherId: "free-day-reserve", displayName: "معلم الاحتياط", date: "2026/12/20", periodId: "1", manualOnly: true }
   ];
   payload.assignments = [{
     uid: "free-day-paper_c1",
