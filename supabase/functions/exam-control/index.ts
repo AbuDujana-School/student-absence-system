@@ -153,27 +153,35 @@ function storedReserveAssignments(payload: unknown): unknown[] {
     // Older clients persisted reserve rows inside whichever workspace was active.
     // Promote the most recently editable envelope copy before falling back to
     // the approved baseline, so an independent save never drops existing names.
-    const candidates = [
-      {
-        rows: isPlainObject(payload.workspace) && isPlainObject(payload.workspace.payload)
-          ? payload.workspace.payload.reserveTeacherAssignments : null,
-        updatedAt: isPlainObject(payload.workspace) ? Date.parse(String(payload.workspace.updatedAt || "")) : Number.NaN,
+    const candidates: Array<{ rows: unknown[]; updatedAt: number; priority: number }> = [];
+    const workspace = isPlainObject(payload.workspace) ? payload.workspace : {};
+    const workspacePayload = isPlainObject(workspace.payload) ? workspace.payload : {};
+    if (Array.isArray(workspacePayload.reserveTeacherAssignments)) {
+      candidates.push({
+        rows: workspacePayload.reserveTeacherAssignments,
+        updatedAt: Date.parse(String(workspace.updatedAt || "")),
         priority: 1,
-      },
-      {
-        rows: isPlainObject(payload.officialEditWorkspace) && isPlainObject(payload.officialEditWorkspace.payload)
-          ? payload.officialEditWorkspace.payload.reserveTeacherAssignments : null,
-        updatedAt: isPlainObject(payload.officialEditWorkspace)
-          ? Date.parse(String(payload.officialEditWorkspace.updatedAt || "")) : Number.NaN,
+      });
+    }
+    const officialEditWorkspace = isPlainObject(payload.officialEditWorkspace)
+      ? payload.officialEditWorkspace : {};
+    const officialEditPayload = isPlainObject(officialEditWorkspace.payload)
+      ? officialEditWorkspace.payload : {};
+    if (Array.isArray(officialEditPayload.reserveTeacherAssignments)) {
+      candidates.push({
+        rows: officialEditPayload.reserveTeacherAssignments,
+        updatedAt: Date.parse(String(officialEditWorkspace.updatedAt || "")),
         priority: 0,
-      },
-      {
-        rows: isPlainObject(payload.officialSnapshot)
-          ? payload.officialSnapshot.reserveTeacherAssignments : null,
+      });
+    }
+    const officialSnapshot = isPlainObject(payload.officialSnapshot) ? payload.officialSnapshot : {};
+    if (Array.isArray(officialSnapshot.reserveTeacherAssignments)) {
+      candidates.push({
+        rows: officialSnapshot.reserveTeacherAssignments,
         updatedAt: Number.NaN,
         priority: 2,
-      },
-    ].filter(item => Array.isArray(item.rows));
+      });
+    }
     candidates.sort((left, right) => {
       const leftTime = Number.isFinite(left.updatedAt) ? left.updatedAt : -Infinity;
       const rightTime = Number.isFinite(right.updatedAt) ? right.updatedAt : -Infinity;
@@ -422,6 +430,11 @@ async function handle(req: Request): Promise<Response> {
       if (!validExamPayload(savePayload)) return reply(400, { error: "بنية بيانات الكنترول غير صالحة." });
       const encoded = JSON.stringify(savePayload);
       if (encoded.length > 6_000_000) return reply(413, { error: "حجم بيانات الكنترول يتجاوز الحد المسموح." });
+      const requestedEnvelope = isPlainObject(savePayload) ? savePayload : {};
+      const requestedPayload = requestedEnvelope.schemaVersion === 8 &&
+        isPlainObject(requestedEnvelope.officialSnapshot)
+        ? requestedEnvelope.officialSnapshot
+        : requestedEnvelope;
       const expectedRevision = body.expected_revision;
       if (typeof expectedRevision !== "number" || !Number.isSafeInteger(expectedRevision) || expectedRevision < 0) {
         return reply(400, { error: "رقم إصدار البيانات غير صالح." });
@@ -455,10 +468,6 @@ async function handle(req: Request): Promise<Response> {
         const currentPayload = currentEnvelope.schemaVersion === 8 && isPlainObject(currentEnvelope.officialSnapshot)
           ? currentEnvelope.officialSnapshot
           : currentEnvelope;
-        const requestedEnvelope = isPlainObject(savePayload) ? savePayload : {};
-        const requestedPayload = requestedEnvelope.schemaVersion === 8 && isPlainObject(requestedEnvelope.officialSnapshot)
-          ? requestedEnvelope.officialSnapshot
-          : requestedEnvelope;
         const currentWorkspace = currentEnvelope.schemaVersion === 8
           ? currentEnvelope.workspace
           : null;
