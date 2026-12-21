@@ -1803,6 +1803,7 @@ test("edit workspace approval publishes the validated draft and closes the works
 
 test("reserve-only approval keeps the official committee roster unchanged when legacy correction warnings are unchanged", async ({ page }) => {
   const payload = buildWorkspaceApprovalFixture();
+  payload.enableGradingRelease = true;
   payload.examSchedule = payload.examSchedule.map(item => item.id === "duty-day-one"
     ? { ...item, subject:"الدراسات الاجتماعية", subjKeys:["الدراسات الاجتماعية"] }
     : item);
