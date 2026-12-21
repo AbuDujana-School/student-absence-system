@@ -1086,42 +1086,50 @@ test("WhatsApp daily message contains only the selected day period rosters", asy
   expect(nextDayMessage).not.toContain("2026 / 12 / 20");
 });
 
-test("WhatsApp daily roster keeps approved floor monitors while an edit draft removes them", async ({ page }) => {
+test("WhatsApp and print read the independent floor-monitor ledger during an open edit workspace", async ({ page }) => {
   const payload = buildWorkspaceApprovalFixture();
   payload.floorMonitorAssignments = [{
-    date: "2026/12/20",
-    periodId: "1",
-    subjectKey: "اختبار اول",
-    teacherId: "duty-swap-teacher-2"
+    date: "2026/12/20", periodId: "1", subjectKey: "اختبار اول", teacherId: "duty-swap-teacher-2"
   }];
-  await openExam(page, { role: "admin", payload, workspaceMode: false });
-  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const calls = await openExam(page, { role: "admin", payload, workspaceMode: false });
+  await expectExamBootComplete(page);
   await ensureDistributionManagerOpen(page);
   await page.locator("#edm-home-edit").click();
-  await page.evaluate(() => {
-    state.floorMonitorAssignments = [];
-    if (!StorageManager.save()) throw new Error("Draft floor-monitor removal did not save locally.");
-  });
-  await page.waitForFunction(() => document.getElementById("exam-cloud-status")?.dataset.tone === "good", null, { timeout: 15000 });
+  await expect.poll(() => page.evaluate(() => window.ExamDistributionWorkspace?.activeMode || null))
+    .toBe("edit");
+  const savesBeforeIndependentChange = calls.filter(call => call.action === "save_state").length;
+  await page.locator("#edm-close").click();
+  await page.evaluate(() => window.openExamDistributionManager("settings"));
+  await page.locator("#btn-floor-monitor-manager").click();
+  const card = page.locator('#floor-monitor-manager-content .fm-subject-card[data-subject-key="اختبار اول"]');
+  await expect(card.locator("[data-fm-person-row]")).toHaveCount(1);
+  await card.locator("[data-fm-person-row] [data-fm-remove-person]").click();
+  await page.locator('#floor-monitor-manager-content .fm-day-card [data-fm-save-day]').click();
+  await expect(page.locator("#toast-container"))
+    .toContainText("تم حفظ مراقبي الدور لهذا اليوم مستقلاً.", { timeout:15000 });
+  await expect.poll(() => calls.latestCloudPayload()?.floorMonitorAssignments || []).toEqual([]);
 
   const result = await page.evaluate(() => {
-    const official = StorageManager.serialize().officialSnapshot;
-    const draft = StorageManager.serialize().officialEditWorkspace.payload;
-    const daily = window.ExamOfficialPrintCenter.whatsappDailyModel()
-      .find(item => item.date === "2026/12/20");
+    const envelope = StorageManager.serialize();
+    const daily = ExamOfficialPrintCenter.whatsappDailyModel().find(item => item.date === "2026/12/20");
+    const signature = ExamOfficialPrintCenter.signatureModel("2026/12/20","grade9","1");
     return {
-      activeMode: window.ExamDistributionWorkspace.activeMode,
-      officialFloorIds: official.floorMonitorAssignments.map(item => item.teacherId),
-      draftFloorCount: draft.floorMonitorAssignments.length,
-      liveDraftFloorCount: state.floorMonitorAssignments.length,
-      whatsappFloorNames: daily?.floorNames || []
+      activeMode:window.ExamDistributionWorkspace.activeMode,
+      floor:envelope.floorMonitorAssignments,
+      officialHasFloor:Object.prototype.hasOwnProperty.call(envelope.officialSnapshot,"floorMonitorAssignments"),
+      draftHasFloor:Object.prototype.hasOwnProperty.call(envelope.officialEditWorkspace.payload,"floorMonitorAssignments"),
+      whatsappFloorNames:daily?.floorNames || [],
+      signatureFloorNames:(signature.floorMonitors || []).map(item => item.name)
     };
   });
   expect(result.activeMode).toBe("edit");
-  expect(result.officialFloorIds).toContain("duty-swap-teacher-2");
-  expect(result.draftFloorCount).toBe(0);
-  expect(result.liveDraftFloorCount).toBe(0);
-  expect(result.whatsappFloorNames).toContain("معلم تبديل 2");
+  expect(result.floor).toEqual([]);
+  expect(result.officialHasFloor).toBe(false);
+  expect(result.draftHasFloor).toBe(false);
+  expect(result.whatsappFloorNames).not.toContain("معلم تبديل 2");
+  expect(result.signatureFloorNames).not.toContain("معلم تبديل 2");
+  expect(calls.filter(call => call.action === "save_floor_monitor_assignments")).toHaveLength(1);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBeforeIndependentChange);
 });
 
 test("edit workspace approval uses optimistic cloud revision and preserves official data on conflict", async ({ page }) => {
@@ -1522,7 +1530,8 @@ test("same-subject teacher is allowed to remain a floor monitor through official
   expect(officialWhatsApp).toContain("مراقب اللجنة الثاني");
   expect(officialWhatsApp).not.toContain("لجنة رقم 1");
   expect(officialWhatsApp).not.toContain("المراقب الأول");
-  expect(persisted.officialSnapshot.floorMonitorAssignments).toContainEqual(floorDuty);
+  expect(persisted.floorMonitorAssignments).toContainEqual(floorDuty);
+  expect(persisted.officialSnapshot.floorMonitorAssignments).toBeUndefined();
   expect(persisted.officialSnapshot.teachers.omani
     .find(teacher => teacher.id === "correction-release-math-teacher").excludedDates)
     .toContain("2026/12/20");
@@ -1655,7 +1664,7 @@ test("correction-release decision preserves a saved manager-selected floor-monit
     return {
       mode: window.ExamDistributionWorkspace.activeMode,
       officialDecision: envelope.officialSnapshot.gradingReleaseDecisions?.[key] || null,
-      floorMonitorAssignments: envelope.officialSnapshot.floorMonitorAssignments.map(item => ({ ...item })),
+      floorMonitorAssignments: envelope.floorMonitorAssignments.map(item => ({ ...item })),
       draft: envelope.officialEditWorkspace,
       distributionVersion: envelope.officialSnapshot.distributionVersion
     };
@@ -1825,15 +1834,15 @@ test("floor-monitor approval rejects an active special-committee conflict withou
     return {
       mode: window.ExamDistributionWorkspace.activeMode,
       floorMonitorIds: state.floorMonitorAssignments.map(item => item.teacherId),
-      officialFloorMonitorIds: envelope.officialSnapshot.floorMonitorAssignments.map(item => item.teacherId),
-      draftFloorMonitorIds: envelope.officialEditWorkspace.payload.floorMonitorAssignments.map(item => item.teacherId),
+      officialFloorMonitorIds: envelope.floorMonitorAssignments.map(item => item.teacherId),
+      draftFloorMonitorCount: envelope.officialEditWorkspace.payload.floorMonitorAssignments?.length || 0,
       officialVersion: envelope.officialSnapshot.distributionVersion
     };
   });
   expect(stateAfter.mode).toBe("edit");
   expect(stateAfter.floorMonitorIds).toContain("duty-swap-teacher-7");
   expect(stateAfter.officialFloorMonitorIds).toContain("duty-swap-teacher-7");
-  expect(stateAfter.draftFloorMonitorIds).toContain("duty-swap-teacher-7");
+  expect(stateAfter.draftFloorMonitorCount).toBe(0);
   expect(stateAfter.officialVersion).toBe(3);
   expect(calls.filter(call => call.action === "save_state").length).toBe(0);
 });
@@ -15365,6 +15374,7 @@ test("independent floor-monitor save remains immediate during an open official-e
     officialVersion:StorageManager.serialize().officialSnapshot.distributionVersion,
     officialDraftRevision:StorageManager.serialize().officialEditWorkspace.baseRevision
   }));
+  const savesBeforeIndependentChange = calls.filter(call => call.action === "save_state").length;
   await page.locator("#edm-close").click();
   await page.evaluate(() => window.openExamDistributionManager("settings"));
   await page.locator("#btn-floor-monitor-manager").click();
@@ -15395,7 +15405,7 @@ test("independent floor-monitor save remains immediate during an open official-e
   expect(afterSave.assignments).toBe(before.assignments);
   expect(afterSave.draftRevision).toBe(before.officialDraftRevision);
   expect(calls.filter(call => call.action === "save_floor_monitor_assignments")).toHaveLength(1);
-  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBeforeIndependentChange);
 
   await page.reload({ waitUntil:"domcontentloaded", timeout:20000 });
   await expectExamBootComplete(page, 20000);

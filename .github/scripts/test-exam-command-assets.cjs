@@ -587,6 +587,28 @@ assert.ok(distributionManager.includes('window.ExamReserveManagerAPI') &&
   distributionManager.includes('floorMonitorAssignments') &&
   distributionManager.includes('reserveTeacherAssignments'),
   'Reserve candidates must use same-day duty and correction availability checks and persist independently');
+const floorSaveStart = distributionManager.indexOf('async function saveManualFloorMonitorDay');
+const floorSaveEnd = distributionManager.indexOf('async function resolveLegacyFloorMonitorSelection', floorSaveStart);
+const floorSaveSource = distributionManager.slice(floorSaveStart, floorSaveEnd);
+const inlineFloorStart = distributionManager.indexOf('async function saveManualFloorMonitorName');
+const inlineFloorEnd = distributionManager.indexOf('async function saveMonitorSeatPolicy', inlineFloorStart);
+const inlineFloorSource = distributionManager.slice(inlineFloorStart, inlineFloorEnd);
+assert.ok(cloud.includes('saveFloorMonitorAssignments: saveExamFloorMonitorAssignments') &&
+  cloud.includes("examControlRequest('save_floor_monitor_assignments'") &&
+  floorSaveSource.includes('window.ExamControlCloud.saveFloorMonitorAssignments') &&
+  !floorSaveSource.includes('persistDutyEditAtomically') &&
+  !floorSaveSource.includes('requireDraftEditWorkspaceAccess') &&
+  inlineFloorSource.includes('window.ExamControlCloud.saveFloorMonitorAssignments') &&
+  !inlineFloorSource.includes('persistDutyEditAtomically') &&
+  floorMonitorManager.includes('حفظ اليوم مستقلاً') &&
+  floorMonitorManager.includes('سجل مراقبي الدور مستقل عن مسودة التشكيلة'),
+  'Floor-monitor manager and in-page controls must save to the independent ledger, not the distribution draft');
+assert.ok(payloadValidation.includes('validIndependentFloorMonitorLedger') &&
+  browserTests.includes('save_floor_monitor_assignments') &&
+  browserTests.includes('independent floor-monitor save remains immediate during an open official-edit workspace'),
+  'Independent floor-monitor persistence must have server validation and browser regression coverage');
+
+
 const reserveContextStart = distributionManager.indexOf('function getReserveTeacherContext()');
 const reserveContextEnd = distributionManager.indexOf('function getAvailableReserveTeachers', reserveContextStart);
 const reserveContextSource = distributionManager.slice(reserveContextStart, reserveContextEnd);
