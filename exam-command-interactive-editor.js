@@ -808,7 +808,8 @@
     if(!source||!date||!groupId||!keys.length||!stages.length)return false;
     const tokens=new Set();
     stages.forEach(stage=>keys.forEach(key=>{
-      if(String(key||'').trim())tokens.add('__release__:'+groupId+'|'+String(stage)+'|'+String(key));
+      if(String(key||'').trim())tokens.add('__release__:'+groupId+'|'+String(stage)+'|'+String(key)+
+        (row?.releaseScope?'|'+String(row.releaseScope):''));
     }));
     return tokens.size>0&&ConstraintValidator.isGradingReleaseDay(source,date,{[date]:tokens});
   }
