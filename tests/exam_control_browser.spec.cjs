@@ -1927,7 +1927,7 @@ test("edit workspace approval publishes the validated draft and closes the works
 });
 
 
-test("reserve-only approval keeps the official committee roster unchanged when legacy correction warnings are unchanged", async ({ page }) => {
+test("independent reserve save survives distribution approval without changing the official committee roster", async ({ page }) => {
   const payload = buildWorkspaceApprovalFixture();
   payload.enableGradingRelease = true;
   payload.examSchedule = payload.examSchedule.map(item => item.id === "duty-day-one"
@@ -1968,18 +1968,28 @@ test("reserve-only approval keeps the official committee roster unchanged when l
   expect(officialBefore.releasePlanOk).toBe(false);
   expect(officialBefore.unresolved).toBeGreaterThan(0);
 
-  await ensureDistributionManagerOpen(page);
-  await page.locator("#edm-home-edit").click();
-  await expect(page.locator("#edm-workspace-view")).toBeVisible({ timeout:15000 });
-
+  // Save reserve directly from approved settings without creating a distribution draft.
+  await page.evaluate(() => window.openExamDistributionManager());
+  await expect(page.locator("#edm-home-view")).toBeVisible();
+  await page.locator("#edm-home-settings").click();
+  await expect(page.locator("#edm-settings-view")).toBeVisible();
+  expect(await page.evaluate(() => window.ExamDistributionWorkspace?.activeMode || null)).toBe(null);
   const reserveSaved = await page.evaluate(async () =>
     window.ExamReserveManagerAPI.save("2026/12/20","1",[],["سالم احتياط"])
   );
   expect(reserveSaved).toBe(true);
-  await expect.poll(() => calls.latestCloudPayload()?.officialEditWorkspace?.payload
-    ?.reserveTeacherAssignments?.some(item => item.manualOnly === true && item.displayName === "سالم احتياط"),
+  await expect.poll(() => calls.latestCloudPayload()?.reserveTeacherAssignments
+    ?.some(item => item.manualOnly === true && item.displayName === "سالم احتياط"),
     { timeout:15000 }).toBe(true);
+  expect(calls.latestCloudPayload()?.officialEditWorkspace).toBeNull();
+  expect(calls.latestCloudPayload()?.officialSnapshot?.reserveTeacherAssignments).toBeUndefined();
+  expect(await page.evaluate(() => window.ExamDistributionWorkspace?.activeMode || null)).toBe(null);
 
+  // A separate distribution approval must preserve the independently saved reserve roster.
+  await page.evaluate(() => window.openExamDistributionManager());
+  await expect(page.locator("#edm-home-view")).toBeVisible();
+  await page.locator("#edm-home-edit").click();
+  await expect(page.locator("#edm-workspace-view")).toBeVisible({ timeout:15000 });
   await page.evaluate(() => window.openExamDistributionManager("workspace"));
   await expect(page.locator("#edm-workspace-view")).toBeVisible({ timeout:10000 });
   await page.locator("#exam-workspace-approve-edit").click();
@@ -2002,7 +2012,8 @@ test("reserve-only approval keeps the official committee roster unchanged when l
   expect(JSON.stringify(officialAfterSeats)).toBe(officialBefore.assignments);
   expect(JSON.stringify(officialAfter.lockedCommittees || {})).toBe(officialBefore.locks);
   expect(officialAfter.lastDistributedAt).toBe(officialBefore.lastDistributedAt);
-  expect(officialAfter.reserveTeacherAssignments).toContainEqual(
+  expect(officialAfter.reserveTeacherAssignments).toBeUndefined();
+  expect(calls.latestCloudPayload().reserveTeacherAssignments).toContainEqual(
     expect.objectContaining({ manualOnly:true, displayName:"سالم احتياط", date:"2026/12/20", periodId:"1" })
   );
   expect(calls.latestCloudPayload().officialEditWorkspace).toBeNull();
@@ -22046,7 +22057,7 @@ test("reserve teacher manager derives Grade 11 periods from per-class official s
   const floorPeriodTwo = page.locator('.fm-period-card[data-fm-period="2"]');
   await expect(floorPeriodTwo).toContainText("الفترة الثانية");
   await expect(floorPeriodTwo).toContainText("11:00–13:00");
-  await expect(floorPeriodTwo).toContainText("الجغرافيا الاقتصادية");
+  await expect(floorPeriodTwo.locator(".fm-subject-name")).toHaveValue("الجغرافيا الاقتصادية");
 
   // Exercise the actual manager workflow: add a floor monitor to the
   // Economic Geography period-2 card and save the day from the modal.
