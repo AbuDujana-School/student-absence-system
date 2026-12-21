@@ -412,6 +412,37 @@ async function openExam(page, options = {}) {
       });
     }
 
+    if (body.action === "save_reserve_assignments") {
+      if (options.role === "teacher") {
+        return jsonResponse(route, 403, { error: "حفظ الاحتياط المستقل متاح لمدير النظام العام فقط." });
+      }
+      const reserveRows = body.reserve_teacher_assignments;
+      if (!Array.isArray(reserveRows)) {
+        return jsonResponse(route, 400, { error: "Invalid reserve roster." });
+      }
+      if (cloudPayload?.schemaVersion === 8) {
+        cloudPayload = { ...cloudPayload, reserveTeacherAssignments: reserveRows };
+      } else {
+        const officialSnapshot = { ...cloudPayload };
+        delete officialSnapshot.reserveTeacherAssignments;
+        cloudPayload = {
+          schemaVersion: 8,
+          officialSnapshot,
+          workspace: null,
+          officialEditWorkspace: null,
+          recoveryWorkspaces: [],
+          reserveTeacherAssignments: reserveRows
+        };
+      }
+      cloudRevision = Number(body.expected_revision || cloudRevision) + 1;
+      return jsonResponse(route, 200, {
+        ok: true,
+        revision: cloudRevision,
+        reserve_count: reserveRows.length,
+        updated_at: "2026-12-09T00:01:00.000Z"
+      });
+    }
+
     if (body.action === "reset_exam_observers") {
       return jsonResponse(route, 403, { error: "تصفير المراقبين يتطلب التحقق من كلمة مرور مدير النظام." });
     }
@@ -21957,6 +21988,192 @@ test("reserve teacher manager saves compact period-specific lists and prints the
   expect(afterReload.workspaceMode).toBe(null);
   expect(afterReload.report).toContain("حمد سعيد");
   expect(afterReload.message).toContain("حمد سعيد");
+});
+
+test("reserve roster saves independently from the approved view and appears in daily print and WhatsApp after reload", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  payload.examStages = [{
+    id:"grade9", label:"تاسع", sections:1, committeeNumbers:[1], sortOrder:9
+  }];
+  payload.examSchedule = [
+    { id:"reserve-period-one", stageId:"grade9", grade:"تاسع", day:"الثلاثاء",
+      date:"2026/12/22", subject:"اللغة العربية", periodId:"1",
+      start:"08:00", end:"10:30", startMin:480, endMin:630, hours:2.5 },
+    { id:"reserve-period-two", stageId:"grade9", grade:"تاسع", day:"الثلاثاء",
+      date:"2026/12/22", subject:"الجغرافيا الاقتصادية", periodId:"2",
+      start:"11:00", end:"13:00", startMin:660, endMin:780, hours:2 }
+  ];
+  payload.assignments = [{
+    uid:"reserve-period-one_c1", inv1Id:"duty-swap-teacher-1", inv2Id:null
+  }];
+  payload.lockedCommittees = { "reserve-period-one_c1":true };
+  payload.distributionDirty = false;
+  payload.distributionVersion = 39;
+  payload.lastDistributedAt = "2026-12-20T05:00:00.000Z";
+  const calls = await openExam(page, { role:"admin", payload, workspaceMode:false });
+  await expectExamBootComplete(page);
+  await expect.poll(() => page.evaluate(() => window.ExamDistributionWorkspace?.activeMode || null))
+    .toBe(null);
+
+  const approvedBefore = await page.evaluate(() => JSON.stringify({
+    assignments:state.assignments,
+    locks:state.lockedCommittees,
+    version:state.distributionVersion,
+    dirty:state.distributionDirty,
+    schedule:state.examSchedule
+  }));
+  await page.evaluate(() => window.openExamDistributionManager("settings"));
+  await expect(page.locator("#btn-exam-reserve-manager")).toBeVisible();
+  await page.locator("#btn-exam-reserve-manager").click();
+  await expect(page.locator("#modal-exam-reserve-manager")).toBeVisible();
+  await expect(page.locator("#erm-save-reserve")).toBeEnabled();
+  await expect(page.locator("#erm-save-note")).toContainText("حفظ مستقل");
+
+  await page.locator("#erm-date").selectOption("2026/12/22");
+  await page.locator("#erm-period").selectOption("1");
+  await page.locator('input[data-reserve-teacher-id="duty-swap-teacher-2"]').check();
+  await page.locator("#erm-manual-names").fill("سالم احتياط الفترة الأولى");
+  await page.locator("#erm-save-reserve").click();
+  await expect.poll(() => calls.filter(call => call.action === "save_reserve_assignments").length)
+    .toBe(1);
+  await expect.poll(() => page.evaluate(() => state.reserveTeacherAssignments.length)).toBe(2);
+  await expect.poll(() => page.evaluate(() => window.ExamDistributionWorkspace?.activeMode || null))
+    .toBe(null);
+
+  await page.locator("#erm-period").selectOption("2");
+  await page.locator('input[data-reserve-teacher-id="duty-swap-teacher-3"]').check();
+  await page.locator("#erm-manual-names").fill("سالم احتياط الفترة الثانية");
+  await page.locator("#erm-save-reserve").click();
+  await expect.poll(() => calls.filter(call => call.action === "save_reserve_assignments").length)
+    .toBe(2);
+  await expect.poll(() => page.evaluate(() => state.reserveTeacherAssignments.length)).toBe(4);
+
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+  expect(calls.filter(call => call.action === "save_reserve_assignments").map(call => call.reserve_teacher_assignments.length))
+    .toEqual([2,4]);
+  expect(calls.latestCloudPayload()?.schemaVersion).toBe(8);
+  expect(calls.latestCloudPayload()?.workspace).toBe(null);
+  expect(calls.latestCloudPayload()?.officialEditWorkspace).toBe(null);
+  expect(calls.latestCloudPayload()?.reserveTeacherAssignments.map(item => item.periodId))
+    .toEqual(["1","1","2","2"]);
+
+  const beforeReload = await page.evaluate(() => ({
+    report:window.ExamOfficialPrintCenter.signatureHtml(["2026/12/22"]),
+    whatsapp:window.ExamOfficialPrintCenter.whatsappDailyMessage("2026/12/22"),
+    approved:JSON.stringify({
+      assignments:state.assignments, locks:state.lockedCommittees,
+      version:state.distributionVersion, dirty:state.distributionDirty,
+      schedule:state.examSchedule
+    })
+  }));
+  expect(beforeReload.report).toContain("سالم احتياط الفترة الأولى");
+  expect(beforeReload.report).toContain("سالم احتياط الفترة الثانية");
+  expect(beforeReload.whatsapp).toContain("سالم احتياط الفترة الأولى");
+  expect(beforeReload.whatsapp).toContain("سالم احتياط الفترة الثانية");
+  expect(beforeReload.whatsapp).toContain("الفترة الأولى");
+  expect(beforeReload.whatsapp).toContain("الفترة الثانية");
+  expect(beforeReload.approved).toBe(approvedBefore);
+
+  await page.reload({ waitUntil:"domcontentloaded" });
+  await expectExamBootComplete(page);
+  await expect.poll(() => page.evaluate(() => window.ExamDistributionWorkspace?.activeMode || null))
+    .toBe(null);
+  const afterReload = await page.evaluate(() => ({
+    reserves:state.reserveTeacherAssignments.map(item => ({
+      date:item.date, periodId:item.periodId, name:item.displayName
+    })),
+    report:window.ExamOfficialPrintCenter.signatureHtml(["2026/12/22"]),
+    whatsapp:window.ExamOfficialPrintCenter.whatsappDailyMessage("2026/12/22"),
+    official:JSON.stringify({
+      assignments:state.assignments, locks:state.lockedCommittees,
+      version:state.distributionVersion, dirty:state.distributionDirty,
+      schedule:state.examSchedule
+    })
+  }));
+  expect(afterReload.reserves.map(item => item.periodId)).toEqual(["1","1","2","2"]);
+  expect(afterReload.report).toContain("سالم احتياط الفترة الأولى");
+  expect(afterReload.report).toContain("سالم احتياط الفترة الثانية");
+  expect(afterReload.whatsapp).toContain("سالم احتياط الفترة الأولى");
+  expect(afterReload.whatsapp).toContain("سالم احتياط الفترة الثانية");
+  expect(afterReload.official).toBe(approvedBefore);
+});
+
+test("Grade 11 split-period floor-monitor manager follows the official effective schedule for Tuesday geography", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  payload.examStages = [{
+    id:"grade11", label:"حادي عشر", sections:7,
+    committeeNumbers:[15,16,17,18,19,20,21], sortOrder:11
+  }];
+  payload.examSchedule = [{
+    id:"g11_4", stageId:"grade11", grade:"حادي عشر", day:"الثلاثاء",
+    date:"2026/12/22", start:"08:00", end:"10:30",
+    startMin:480, endMin:630, hours:2.5, subject:"اختبارات الحادي عشر", periodId:""
+  }];
+  payload.g11Selection = { g11_4:[15,16,17,18,19,20,21] };
+  payload.g11ClassSettings = {
+    g11_4: {
+      15:{ status:"single", subject:"الكيمياء", start:"08:00", end:"10:30", periodId:"1", groups:[] },
+      16:{ status:"single", subject:"الكيمياء", start:"08:00", end:"10:30", periodId:"1", groups:[] },
+      17:{ status:"single", subject:"الكيمياء", start:"08:00", end:"10:30", periodId:"1", groups:[] },
+      18:{ status:"single", subject:"الجغرافيا الاقتصادية", start:"11:00", end:"13:00", periodId:"2", groups:[] },
+      19:{ status:"single", subject:"الجغرافيا الاقتصادية", start:"11:00", end:"13:00", periodId:"2", groups:[] },
+      20:{ status:"none", subject:"", start:"08:00", end:"10:30", periodId:"", groups:[] },
+      21:{ status:"single", subject:"الجغرافيا الاقتصادية", start:"11:00", end:"13:00", periodId:"2", groups:[] }
+    }
+  };
+  payload.assignments = [{
+    uid:"g11_4_c15", inv1Id:"duty-swap-teacher-1", inv2Id:null
+  }];
+  payload.lockedCommittees = {};
+  payload.distributionVersion = 39;
+  payload.distributionDirty = false;
+  const calls = await openExam(page, { role:"admin", payload, workspaceMode:false });
+  await expectExamBootComplete(page);
+
+  const floorProjection = await page.evaluate(() => {
+    const context = window.ExamFloorMonitorManagerAPI.getContext();
+    return context.exams.map(item => ({
+      periodId:item.periodId, subject:item.subject, startMin:item.startMin, endMin:item.endMin
+    })).sort((a,b) => a.startMin-b.startMin || a.subject.localeCompare(b.subject,"ar"));
+  });
+  expect(floorProjection.filter(item => item.periodId === "1").every(item =>
+    item.subject === "الكيمياء" && item.startMin === 480 && item.endMin === 630
+  )).toBe(true);
+  expect(floorProjection.filter(item => item.periodId === "2").every(item =>
+    item.subject === "الجغرافيا الاقتصادية" && item.startMin === 660 && item.endMin === 780
+  )).toBe(true);
+  expect(floorProjection.some(item => item.periodId === "start-480")).toBe(false);
+  expect(floorProjection.some(item => item.subject === "اختبارات الحادي عشر")).toBe(false);
+
+  await page.evaluate(() => window.openExamDistributionManager("settings"));
+  await expect(page.locator("#btn-floor-monitor-manager")).toBeVisible();
+  await page.locator("#btn-floor-monitor-manager").click();
+  await expect(page.locator("#modal-floor-monitor-manager")).toBeVisible();
+  const tuesday = page.locator('#floor-monitor-manager-content [data-fm-day-card="2026/12/22"]');
+  await expect(tuesday).toBeVisible();
+  const periodLabels = await tuesday.locator(".fm-period-card > header strong").allTextContents();
+  expect(periodLabels.some(label => label.includes("الفترة الأولى"))).toBe(true);
+  expect(periodLabels.some(label => label.includes("الفترة الثانية"))).toBe(true);
+  const geography = tuesday.locator('.fm-subject-card[data-subject-key="الجغرافيا الاقتصاديه"]');
+  await expect(geography).toBeVisible();
+  await expect(geography.locator(".fm-subject-name")).toHaveValue("الجغرافيا الاقتصادية");
+  const choice = geography.locator("[data-fm-person-choice]");
+  await choice.selectOption("duty-swap-teacher-2");
+  await geography.locator("[data-fm-add-person]").click();
+  await expect(geography.locator("[data-fm-person-row]")).toContainText("معلم تبديل 2");
+  await tuesday.locator("[data-fm-save-day]").click();
+  await expect.poll(() => calls.some(call => call.action === "save_state" &&
+    call.payload?.officialEditWorkspace?.payload?.floorMonitorAssignments?.some(item =>
+      item.date === "2026/12/22" && item.periodId === "2" &&
+      item.subjectKey === "الجغرافيا الاقتصاديه" && item.teacherId === "duty-swap-teacher-2"
+    )), { timeout:20000 }).toBe(true);
+  const saved = calls.filter(call => call.action === "save_state").at(-1).payload;
+  expect(saved.officialSnapshot?.assignments).toEqual(payload.assignments);
+  expect(saved.officialSnapshot?.distributionVersion).toBe(39);
+  expect(saved.officialSnapshot?.distributionDirty).toBe(false);
+  expect(saved.officialSnapshot?.lockedCommittees).toEqual({});
+  expect(saved.officialSnapshot?.examSchedule).toEqual(payload.examSchedule);
+  expect(calls.filter(call => call.action === "save_reserve_assignments")).toHaveLength(0);
 });
 
 test("reserve teacher manager derives Grade 11 periods from per-class official settings without altering approved distribution", async ({ page }) => {
