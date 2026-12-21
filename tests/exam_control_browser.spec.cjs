@@ -2495,9 +2495,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   };
   const calls = await openExam(page, { role: "admin", payload, url: APP_URL + "?mode=admin", workspaceMode: false });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  // Add an invalid correction date to the in-memory official fixture before the
-  // edit workspace starts. The report must exclude it, without causing a cloud
-  // save from an incidental draft mutation during this print-only regression.
+  // Add an invalid correction date to the in-memory fixture before report
+  // generation. The report must exclude it without changing persisted data.
   await page.evaluate(() => {
     const rows = ExamOfficialPrintCenter.releaseModel();
     const arabic = rows.find(row => row.stageId === "grade9" && row.subject === "اللغة العربية");
@@ -2509,22 +2508,16 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       [invalid.key]: { status:"release", date:"2026/99/99" }
     };
   });
-  // Manual floor-monitor edits are gated by the same explicit workspace as other
-  // official distribution changes; the test must enter edit mode before editing.
-  await ensureDistributionManagerOpen(page);
-  const beganEdit = await page.evaluate(async () => {
-    const api = window.ExamDistributionWorkspace;
-    if (typeof api?.switchTo !== "function") throw new Error("Official edit workspace API is unavailable");
-    if (api.activeMode === "edit") return true;
-    return api.switchTo("edit");
-  });
-  expect(beganEdit).toBe(true);
-  await page.waitForFunction(() => window.ExamDistributionWorkspace?.activeMode === "edit", null, { timeout: 15000 });
-  await page.evaluate(() => window.openExamDistributionManager("workspace"));
-  await expect(page.locator("#edm-workspace-view")).toBeVisible({ timeout: 15000 });
-  // The distribution manager is a modal. Close its surface, not the saved draft,
-  // before opening the independent floor-monitor manager from the school page.
-  await page.locator("#edm-close").click();
+  // The floor-monitor register is independent: open settings directly without
+  // entering or enabling a new/edit distribution workspace.
+  const savesBeforeIndependentFloor = calls.filter(call => call.action === "save_state").length;
+  const officialBeforeIndependentFloor = await page.evaluate(() => ({
+    distributionVersion: state.distributionVersion,
+    distributionDirty: state.distributionDirty,
+    assignments: JSON.stringify(state.assignments || []),
+    schedule: JSON.stringify(state.examSchedule || []),
+    teachers: JSON.stringify(state.teachers || {})
+  }));
   await page.evaluate(() => window.openExamDistributionManager("settings"));
   await page.locator("#btn-floor-monitor-manager").click();
   await expect(page.locator("#modal-floor-monitor-manager")).toBeVisible();
@@ -2540,20 +2533,41 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   await floorDay.locator("[data-fm-add-person]").first().click();
   await expect(floorDay.locator("[data-fm-person-row]").filter({ hasText:"مراقب خارجي للاختبار" })).toHaveCount(1);
   await floorDay.locator("[data-fm-save-day]").click();
-  await expect.poll(() => page.evaluate(() => state.floorMonitorAssignments.some(item =>
-    item.displayName === "مراقب خارجي للاختبار" && item.manualOnly === true
-  )), { timeout:15000 }).toBe(true);
-  const externalRosterCheck = await page.evaluate(() => ({
-    stored: state.floorMonitorAssignments.some(item =>
-      item.displayName === "مراقب خارجي للاختبار" && item.manualOnly === true
-    ),
-    inTeacherDirectory: [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]
-      .some(person => person.name === "مراقب خارجي للاختبار")
-  }));
-  expect(externalRosterCheck).toEqual({ stored:true, inTeacherDirectory:false });
+  await expect.poll(() => calls.latestCloudPayload()?.floorMonitorAssignments || [])
+    .toContainEqual(expect.objectContaining({
+      displayName:"مراقب خارجي للاختبار", manualOnly:true
+    }));
+  const externalRosterCheck = await page.evaluate(() => {
+    const envelope = StorageManager.serialize();
+    const official = envelope.schemaVersion === 8 ? envelope.officialSnapshot : envelope;
+    return {
+      stored: state.floorMonitorAssignments.some(item =>
+        item.displayName === "مراقب خارجي للاختبار" && item.manualOnly === true
+      ),
+      inTeacherDirectory: [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]
+        .some(person => person.name === "مراقب خارجي للاختبار"),
+      activeMode:window.ExamDistributionWorkspace?.activeMode || null,
+      officialFloorField:Object.prototype.hasOwnProperty.call(official || {}, "floorMonitorAssignments"),
+      officialVersion:official?.distributionVersion,
+      officialDirty:official?.distributionDirty,
+      assignmentSnapshot:JSON.stringify(official?.assignments || []),
+      scheduleSnapshot:JSON.stringify(official?.examSchedule || []),
+      teacherSnapshot:JSON.stringify(official?.teachers || {})
+    };
+  });
+  expect(externalRosterCheck.stored).toBe(true);
+  expect(externalRosterCheck.inTeacherDirectory).toBe(false);
+  expect(externalRosterCheck.activeMode).toBeNull();
+  expect(externalRosterCheck.officialFloorField).toBe(false);
+  expect(externalRosterCheck.officialVersion).toBe(officialBeforeIndependentFloor.distributionVersion);
+  expect(externalRosterCheck.officialDirty).toBe(officialBeforeIndependentFloor.distributionDirty);
+  expect(externalRosterCheck.assignmentSnapshot).toBe(officialBeforeIndependentFloor.assignments);
+  expect(externalRosterCheck.scheduleSnapshot).toBe(officialBeforeIndependentFloor.schedule);
+  expect(externalRosterCheck.teacherSnapshot).toBe(officialBeforeIndependentFloor.teachers);
+  expect(calls.filter(call => call.action === "save_floor_monitor_assignments")).toHaveLength(1);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBeforeIndependentFloor);
   await page.locator("#btn-floor-monitor-close").click();
-  // The independent floor-monitor dialog closes first; close its underlying
-  // distribution-manager settings surface too so it cannot intercept Print Center.
+  // Close the settings surface before opening the official print center.
   await page.locator("#edm-close").click();
   await expect(page.locator("#exam-distribution-manager")).toHaveClass(/hidden/);
   // The explicit floor-monitor edit above is expected to persist once. From this
@@ -2876,6 +2890,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       timetableHasTimes: timetable.includes("08:00") && timetable.includes("09:30"),
       signatureHasMonitors: signature.includes("معلم اختبار أول") && signature.includes("معلم اختبار رابع"),
       signatureHasNewExternalFloorMonitor: signature.includes("مراقب خارجي للاختبار"),
+      whatsappHasNewExternalFloorMonitor: whatsappMessage.includes("مراقب خارجي للاختبار"),
       signatureHasNoExamTimes: !signature.includes("08:00") && !signature.includes("09:30") && !signature.includes("10:00"),
       signatureColumnsOrdered: signature.indexOf("<th>رقم اللجنة</th>") < signature.indexOf("<th>الصف</th>") &&
         signature.indexOf("<th>الصف</th>") < signature.indexOf("<th>المادة</th>") &&
@@ -3413,7 +3428,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.timetableHasTimes).toBe(true);
   expect(result.signatureHasMonitors).toBe(true);
   // The external name added in the active draft must not leak into official print output.
-  expect(result.signatureHasNewExternalFloorMonitor).toBe(false);
+  expect(result.signatureHasNewExternalFloorMonitor).toBe(true);
+  expect(result.whatsappHasNewExternalFloorMonitor).toBe(true);
   expect(result.signatureHasNoExamTimes).toBe(true);
   expect(result.signatureColumnsOrdered).toBe(true);
   expect(result.signatureGradeVisualOrder).toBe(true);
