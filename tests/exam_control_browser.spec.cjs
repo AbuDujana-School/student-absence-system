@@ -22376,7 +22376,7 @@ test("reserve teacher manager derives Grade 11 periods from per-class official s
     item.subjectKey === subjectKey && item.teacherId === "duty-swap-teacher-4"
   ), floorCandidate.subjectKey), { timeout:15000 }).toBe(true);
   await expect.poll(() => page.evaluate(() => window.ExamDistributionWorkspace?.activeMode || null))
-    .toBe("edit");
+    .toBeNull();
   await page.locator("#btn-floor-monitor-close").click();
   await expect(page.locator("#btn-exam-reserve-manager")).toBeVisible();
   await page.locator("#btn-exam-reserve-manager").click();
@@ -22462,7 +22462,7 @@ test("reserve teacher manager derives Grade 11 periods from per-class official s
     g11ClassSettings: rendered.g11ClassSettings
   });
   expect(protectedAfter).toBe(protectedBefore);
-  expect(await page.evaluate(() => window.ExamDistributionWorkspace?.activeMode || null)).toBe("edit");
+  expect(await page.evaluate(() => window.ExamDistributionWorkspace?.activeMode || null)).toBeNull();
   const savedEnvelope = await page.evaluate(() => StorageManager.serialize());
   const savedDraftFloor = JSON.parse(rendered.draftFloor);
   const officialFloor = JSON.parse(rendered.officialFloor);
@@ -22472,8 +22472,14 @@ test("reserve teacher manager derives Grade 11 periods from per-class official s
       subjectKey:floorCandidate.subjectKey, teacherId:"duty-swap-teacher-4"
     })
   ]));
+  expect(savedEnvelope.floorMonitorAssignments).toEqual(expect.arrayContaining([
+    expect.objectContaining({
+      date:"2026/12/22", periodId:"2",
+      subjectKey:floorCandidate.subjectKey, teacherId:"duty-swap-teacher-4"
+    })
+  ]));
   expect(officialFloor).toEqual([]);
-  expect(savedEnvelope.officialEditWorkspace.payload).not.toHaveProperty("floorMonitorAssignments");
+  expect(savedEnvelope.officialEditWorkspace).toBeNull();
   expect(savedEnvelope.officialSnapshot).not.toHaveProperty("floorMonitorAssignments");
   expect(savedEnvelope.reserveTeacherAssignments).toHaveLength(2);
   expect(savedEnvelope.officialSnapshot.reserveTeacherAssignments).toBeUndefined();
@@ -22482,5 +22488,5 @@ test("reserve teacher manager derives Grade 11 periods from per-class official s
   expect(rendered.distributionDirty).toBe(false);
   expect(rendered.officialDistributionDirty).toBe(false);
   expect(calls.filter(call => call.action === "save_reserve_assignments")).toHaveLength(2);
-  expect(calls.filter(call => call.action === "save_state")).toHaveLength(1);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
