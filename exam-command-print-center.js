@@ -1590,7 +1590,7 @@
         });
         periodModels.forEach(function(entryModel,index) {
           var period = entryModel.period, model = entryModel.model;
-          var includeDailyReserves = index === 0 ? dailyReserveGroups : null;
+          var includeDailyReserves = index === 0 ? dailyReserveGroups : [];
           var hasDailyReserves = index === 0 && dailyReserveGroups.some(function(group) { return group.items.length > 0; });
           if (!model.rows.length && !model.specialRows.length && !model.reserveTeachers.length &&
               !model.floorMonitors.length && !hasDailyReserves) return;
