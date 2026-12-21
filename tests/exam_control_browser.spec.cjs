@@ -22365,7 +22365,7 @@ test("reserve teacher manager derives Grade 11 periods from per-class official s
       distributionDirty: state.distributionDirty,
       examSchedule: state.examSchedule,
       g11ClassSettings: state.g11ClassSettings,
-      draftFloor: JSON.stringify(StorageManager.serialize().officialEditWorkspace?.payload?.floorMonitorAssignments || []),
+      draftFloor: JSON.stringify(StorageManager.serialize().floorMonitorAssignments || []),
       officialFloor: JSON.stringify(StorageManager.serialize().officialSnapshot?.floorMonitorAssignments || [])
     };
   });
@@ -22413,7 +22413,9 @@ test("reserve teacher manager derives Grade 11 periods from per-class official s
       subjectKey:floorCandidate.subjectKey, teacherId:"duty-swap-teacher-4"
     })
   ]));
-  expect(officialFloor.some(item => item.teacherId === "duty-swap-teacher-4")).toBe(false);
+  expect(officialFloor).toEqual([]);
+  expect(savedEnvelope.officialEditWorkspace.payload).not.toHaveProperty("floorMonitorAssignments");
+  expect(savedEnvelope.officialSnapshot).not.toHaveProperty("floorMonitorAssignments");
   expect(savedEnvelope.reserveTeacherAssignments).toHaveLength(2);
   expect(savedEnvelope.officialSnapshot.reserveTeacherAssignments).toBeUndefined();
   expect(rendered.distributionVersion).toBe(39);
