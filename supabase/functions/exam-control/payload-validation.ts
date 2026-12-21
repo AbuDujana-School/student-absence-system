@@ -425,7 +425,7 @@ export function validIndependentFloorMonitorLedger(
   if (!isPlainObject(subjectLabels) || Object.keys(subjectLabels).length > 3000) return false;
   return Object.entries(subjectLabels).every(([key, label]) =>
     key.length <= 220 &&
-    /^\\d{4}\\/\\d{2}\\/\\d{2}\\|[^|]{1,64}\\|[^|]{1,120}$/.test(key) &&
+    /^\d{4}\/\d{2}\/\d{2}\|[^|]{1,64}\|[^|]{1,120}$/.test(key) &&
     validCalendarDate(key.split("|")[0]) &&
     typeof label === "string" && label.trim().length > 0 && label.trim().length <= 160
   );
