@@ -138,6 +138,23 @@ assert.ok(distributionManager.includes('class="edm-vacancy-panel"') &&
   'Vacant-seat alerts must show committee navigation details and focus the manual second-seat selector');
 assert.ok(css.includes('.edm-vacancy-row') && css.includes('@media(max-width:640px)'),
   'Vacancy navigation must remain usable on narrow mobile screens');
+assert.ok(distributionManager.includes('function hasTeacherDayException') &&
+  distributionManager.includes('ConstraintValidator.isExcused') &&
+  distributionManager.includes('function hasTeacherCorrectionRelease') &&
+  distributionManager.includes('!reserveIdsOtherPeriods.has(id)') &&
+  distributionManager.includes('!hasTeacherDayException(source, keyDate)'),
+  'Reserve candidates must exclude same-day reserves, correction release and date exceptions.');
+assert.ok(distributionManager.includes('if (hasTeacherDayException(teacher, keyDate))') &&
+  distributionManager.includes('hasTeacherCorrectionRelease(teacher, keyDate, releaseMap)'),
+  'Floor-monitor save must revalidate exception and correction-release eligibility.');
+assert.ok(reserveManager.includes('id="erm-manual-names"') && floorMonitorManager.includes('value="__other__"'),
+  'Manual name entry must remain available in both managers.');
+assert.ok(distributionManager.includes('!reserveDutyIds.has(teacher.id)') &&
+  distributionManager.includes('!hasTeacherDayException(source, keyDate)'),
+  'Floor-monitor candidates must exclude reserve duties and date exceptions.');
+assert.ok(floorMonitorManager.includes('استثناء/إعفاء فردي في التاريخ نفسه') &&
+  floorMonitorManager.includes('الأسماء المحفوظة سابقاً ظاهرة'),
+  'Floor-monitor manager must explain strict daily availability while preserving saved rows and manual entries.');
 assert.ok(distributionManager.includes('getRequiredMonitorCount({ stageId, date })'),
   'Per-date and pre-distribution controls must use the same effective seat-count policy');
 const seatPolicySource = rules.match(/function getRequiredMonitorCount\(committee\) \{[\s\S]*?\n\}/);
@@ -2452,6 +2469,9 @@ const independentFloorSaveSource = distributionManager.slice(independentFloorSav
 const independentFloorCandidatesStart = distributionManager.indexOf('function getIndependentFloorMonitorCandidates(');
 const independentFloorCandidatesEnd = distributionManager.indexOf('async function moveCorrectionReleaseDate(', independentFloorCandidatesStart);
 const independentFloorCandidatesSource = distributionManager.slice(independentFloorCandidatesStart, independentFloorCandidatesEnd);
+const teacherDayAvailabilityStart = distributionManager.indexOf('function hasTeacherDayException(');
+const teacherDayAvailabilityEnd = distributionManager.indexOf('const canEditGradingRelease =', teacherDayAvailabilityStart);
+const teacherDayAvailabilitySource = distributionManager.slice(teacherDayAvailabilityStart, teacherDayAvailabilityEnd);
 const finalFloorApprovalStart = html.indexOf('function getFloorMonitorApprovalViolations(');
 const finalFloorApprovalEnd = html.indexOf('function getInteractiveAssignmentApprovalViolations(', finalFloorApprovalStart);
 const finalFloorApprovalSource = html.slice(finalFloorApprovalStart, finalFloorApprovalEnd);
@@ -2478,14 +2498,17 @@ assert.ok(floorConflictStart >= 0 && floorConflictEnd > floorConflictStart &&
   !manualFloorConflictSource.includes('ConstraintValidator.isExcused') &&
   manualFloorConflictSource.includes('ConstraintValidator.isGradingReleaseDay') &&
   independentFloorSaveStart >= 0 && independentFloorSaveEnd > independentFloorSaveStart &&
-  !independentFloorSaveSource.includes('ConstraintValidator.isExcused') &&
-  independentFloorSaveSource.includes('ConstraintValidator.isGradingReleaseDay') &&
+  independentFloorSaveSource.includes('hasTeacherDayException(teacher, keyDate)') &&
+  independentFloorSaveSource.includes('hasTeacherCorrectionRelease(teacher, keyDate, releaseMap)') &&
   independentFloorSaveSource.includes('currentGroupIds.has(id)') &&
   independentFloorCandidatesStart >= 0 && independentFloorCandidatesEnd > independentFloorCandidatesStart &&
-  !independentFloorCandidatesSource.includes('ConstraintValidator.isExcused') &&
-  independentFloorCandidatesSource.includes('ConstraintValidator.isGradingReleaseDay') &&
-  independentFloorCandidatesSource.includes('currentGroupIds.has(teacher.id)'),
-  'New floor-monitor candidates and saves must block correction-release days without treating a personal committee exception as a release; existing selected rows remain preserved for removal');
+  independentFloorCandidatesSource.includes('hasTeacherDayException(source, keyDate)') &&
+  independentFloorCandidatesSource.includes('hasTeacherCorrectionRelease(source, keyDate, releaseMap)') &&
+  independentFloorCandidatesSource.includes('currentGroupIds.has(teacher.id)') &&
+  teacherDayAvailabilityStart >= 0 && teacherDayAvailabilityEnd > teacherDayAvailabilityStart &&
+  teacherDayAvailabilitySource.includes('ConstraintValidator.isExcused') &&
+  teacherDayAvailabilitySource.includes('ConstraintValidator.isGradingReleaseDay'),
+  'New floor-monitor candidates and saves must exclude individual exceptions and correction-release days; existing selected rows remain preserved for removal');
 assert.ok(correctionMoveStart >= 0 && correctionMoveEnd > correctionMoveStart &&
   correctionMoveSource.includes('ConstraintValidator.isGradingReleaseDay(teacher,date,releasePlan.releaseMap)') &&
   correctionMoveSource.includes('floorChecker(teacher,{date})'),
