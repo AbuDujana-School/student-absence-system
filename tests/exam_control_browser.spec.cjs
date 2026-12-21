@@ -10959,13 +10959,13 @@ test("correction release is chosen independently for each subject and stage", as
         return selectedPlan.scheduleRows.find(row => row.key === mathBasic.key)?.status === "invalid" &&
           !ConstraintValidator.isGradingReleaseDay(math11, date, selectedPlan.releaseMap);
       };
-      // The current school rule requires three complete working days after the exam.
-      // 11 May is the earliest valid date after the 5 May exam; weekends and
-      // malformed calendar dates must never create a release entitlement.
-      return isReleased("2032/05/11") &&
-        isReleased("2032/05/12") &&
-        isRejected("2032/05/10") &&
-        isRejected("2032/05/14") &&
+      // A manager may choose the first working day after the exam (6 May).
+      // Later working days remain valid; the exam day, Friday, and malformed
+      // calendar dates must never create a release entitlement.
+      return isReleased("2032/05/06") &&
+        isReleased("2032/05/10") &&
+        isRejected("2032/05/05") &&
+        isRejected("2032/05/07") &&
         isRejected("2032/02/30");
     })();
 
