@@ -446,6 +446,12 @@ async function handle(req: Request): Promise<Response> {
           });
         }
         const currentEnvelope = isPlainObject(current?.payload) ? current.payload : {};
+        if (JSON.stringify(storedReserveAssignments(requestedEnvelope)) !==
+            JSON.stringify(storedReserveAssignments(currentEnvelope))) {
+          return reply(403, {
+            error: "حساب مدير الاختبارات المفوض لا يستطيع تغيير سجل الاحتياط المستقل.",
+          });
+        }
         const currentPayload = currentEnvelope.schemaVersion === 8 && isPlainObject(currentEnvelope.officialSnapshot)
           ? currentEnvelope.officialSnapshot
           : currentEnvelope;
