@@ -1885,7 +1885,7 @@ assert.ok(officialPrintCenter.includes('function whatsappDailyDates()') &&
   officialPrintCenter.includes('var reportDates = whatsappDailyDatesFromSnapshot()') &&
   !officialPrintCenter.includes('2026/12/20') &&
   !officialPrintCenter.includes('2026/12/30') &&
-  officialPrintCenter.includes("'*📋 كشف مراقبي الاختبارات ليوم غد*'") &&
+  officialPrintCenter.includes("'*📋 كشف مراقبي الاختبارات ليوم ' + model.day + '*'") &&
   officialPrintCenter.includes("'> 📅 *اليوم:* `' + model.day + '`'") &&
   officialPrintCenter.includes("'> 🗓 *التاريخ:* `' + formattedDate + '`'") &&
   officialPrintCenter.includes("nameIndex + 1) + '. ' + name") &&
@@ -1899,6 +1899,19 @@ assert.ok(officialPrintCenter.includes('function whatsappDailyDates()') &&
   officialPrintCenter.includes('نسخ الرسالة') &&
   officialPrintCenter.includes('فتح واتساب'),
   'Daily WhatsApp must use the approved numbered format, include floor monitors by period, and retain copy/share actions without an embedded message textarea');
+
+const whatsappMessageSource = officialPrintCenter.slice(
+  officialPrintCenter.indexOf('function whatsappDailyMessage('),
+  officialPrintCenter.indexOf('function renderWhatsAppDailyControls(')
+);
+assert.ok(whatsappMessageSource.includes("var periodDigits = {1:'1️⃣',2:'2️⃣'}") &&
+  whatsappMessageSource.includes('period.names.map') &&
+  !whatsappMessageSource.includes('تفاصيل اللجان') &&
+  !whatsappMessageSource.includes('تكليفات التصحيح') &&
+  !whatsappMessageSource.includes('committeeDetails') &&
+  !whatsappMessageSource.includes('correctionEntries') &&
+  !whatsappMessageSource.includes('مراقبو الدور'),
+  'WhatsApp message must contain only period-based names, times, date and closing text');
 
 
 const printDate1 = '2026/12/20';
