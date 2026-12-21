@@ -1356,12 +1356,12 @@
 <script src="./exam-command-results-view.js?v=20261216-committee-overrides-1"></script>
 <script src="./exam-command-management-view.js?v=20261219-teacher-release-groups-2"></script>
 <script src="./exam-command-dialog-views.js?v=20261217-cross-day-exchange-2"></script>
-<script src="./exam-command-cloud.js?v=20261218-permission-workspace-5"></script>
-<script src="./exam-command-distribution-manager.js?v=20261221-first-workday-release-2"></script>
+<script src="./exam-command-cloud.js?v=20261221-independent-reserve-api-1"></script>
+<script src="./exam-command-distribution-manager.js?v=20261221-independent-reserve-floor-periods-1"></script>
 <script src="./exam-command-interactive-editor.js?v=20261220-floor-rose-matrix-10"></script>
 <script src="./exam-command-special-committee.js?v=20261218-special-session-overlap-3"></script>
-<script src="./exam-command-floor-monitor-manager.js?v=20261219-floor-exception-day-5"></script>
-<script src="./exam-command-reserve-manager.js?v=20261221-reserve-compact-1"></script>
+<script src="./exam-command-floor-monitor-manager.js?v=20261221-floor-period-times-2"></script>
+<script src="./exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1"></script>
 <script src="./exam-command-print-gates.js?v=20261214-unconditional-print-2"></script>
 <script src="./exam-command-print-center.js?v=20261221-reserve-periods-whatsapp-roster-6"></script>
 <script>
@@ -2281,6 +2281,70 @@
     // into the persisted workspace payload.
     let examInteractiveDraftSaveAuthorized = false;
     const cloneExamSnapshot = value => value == null ? value : JSON.parse(JSON.stringify(value));
+    const examCoreWithoutReserve = value => {
+      const core = cloneExamSnapshot(value);
+      if (core && typeof core === 'object') delete core.reserveTeacherAssignments;
+      return core;
+    };
+    const examWorkspaceWithoutReserve = value => {
+      if (!value || typeof value !== 'object') return value;
+      return { ...value, payload: examCoreWithoutReserve(value.payload) };
+    };
+    function validIndependentReserveAssignments(value) {
+      if (value === undefined || value === null) return true;
+      if (!Array.isArray(value) || value.length > 2000) return false;
+      const seenIds = new Set(), seenNames = new Set();
+      return value.every(item => {
+        if (!item || typeof item !== 'object' || Array.isArray(item) ||
+            typeof item.date !== 'string' || !/^\\d{4}\\/\\d{2}\\/\\d{2}$/.test(item.date) ||
+            typeof item.periodId !== 'string' || !item.periodId.trim() || item.periodId.length > 64 ||
+            typeof item.teacherId !== 'string' || !item.teacherId.trim() || item.teacherId.length > 256 ||
+            typeof item.displayName !== 'string' || !item.displayName.trim() || item.displayName.trim().length > 160 ||
+            (item.manualOnly !== undefined && typeof item.manualOnly !== 'boolean') ||
+            (item.manualOnly === true && !/^manual-reserve:[A-Za-z0-9_-]{1,80}$/.test(item.teacherId)) ||
+            (item.manualOnly !== true && item.teacherId.startsWith('manual-reserve:'))) return false;
+        const [year, month, day] = item.date.split('/').map(Number);
+        const parsed = new Date(Date.UTC(year, month - 1, day));
+        if (parsed.getUTCFullYear() !== year || parsed.getUTCMonth() !== month - 1 ||
+            parsed.getUTCDate() !== day) return false;
+        const identity = item.date + '|' + item.periodId + '|' + item.teacherId;
+        const normalizedName = item.displayName.normalize('NFKC')
+          .replace(/[\\u064B-\\u065F\\u0670\\u0640]/g, '')
+          .replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+          .replace(/\\s+/g, ' ').trim().toLocaleLowerCase('ar');
+        const nameKey = item.date + '|' + item.periodId + '|' + normalizedName;
+        if (seenIds.has(identity) || seenNames.has(nameKey)) return false;
+        seenIds.add(identity);
+        seenNames.add(nameKey);
+        return true;
+      });
+    }
+    function legacyReserveAssignmentsFromEnvelope(payload) {
+      const candidates = [];
+      const add = (workspace, priority) => {
+        const core = workspace && typeof workspace === 'object' && workspace.payload &&
+          typeof workspace.payload === 'object' ? workspace.payload : workspace;
+        if (Array.isArray(core?.reserveTeacherAssignments)) {
+          candidates.push({
+            rows: core.reserveTeacherAssignments,
+            updatedAt: Date.parse(String(workspace?.updatedAt || '')),
+            priority
+          });
+        }
+      };
+      add(payload.workspace, 1);
+      add(payload.officialEditWorkspace, 0);
+      add(payload.officialSnapshot, 2);
+      (Array.isArray(payload.recoveryWorkspaces) ? payload.recoveryWorkspaces : []).forEach(record =>
+        add(record?.workspace, 3)
+      );
+      candidates.sort((a, b) => {
+        const aTime = Number.isFinite(a.updatedAt) ? a.updatedAt : -Infinity;
+        const bTime = Number.isFinite(b.updatedAt) ? b.updatedAt : -Infinity;
+        return bTime - aTime || a.priority - b.priority;
+      });
+      return candidates[0]?.rows || [];
+    }
     const getExamWorkspaceForMode = mode => mode === 'edit'
       ? examDistributionWorkspace.officialEditWorkspace
       : examDistributionWorkspace.workspace;
@@ -2352,9 +2416,19 @@
     }
     const serializeExamCore = StorageManager.serialize.bind(StorageManager);
     const hydrateExamCoreOriginal = StorageManager.hydrate.bind(StorageManager);
-    StorageManager.serializeCore = () => serializeExamCore();
-    StorageManager.hydrateCore = (payload, options = {}) =>
-      hydrateExamCoreOriginal(payload, { ...options, updateRollbackAnchor: false });
+    StorageManager.serializeCore = () => {
+      const core = serializeExamCore();
+      // Independent reserve records are never part of an official or draft
+      // distribution snapshot.
+      delete core.reserveTeacherAssignments;
+      return core;
+    };
+    StorageManager.hydrateCore = (payload, options = {}) => {
+      const independentReserve = cloneExamSnapshot(state.reserveTeacherAssignments || []);
+      const hydrated = hydrateExamCoreOriginal(payload, { ...options, updateRollbackAnchor: false });
+      if (hydrated) state.reserveTeacherAssignments = independentReserve;
+      return hydrated;
+    };
 
     StorageManager.serialize = () => {
       const current = StorageManager.serializeCore();
@@ -2366,12 +2440,17 @@
         activeWorkspace.payload = cloneExamSnapshot(current);
         activeWorkspace.updatedAt = new Date().toISOString();
       }
+      const recoveryWorkspaces = (examDistributionWorkspace.recoveryWorkspaces || []).map(record => {
+        if (!record || typeof record !== 'object') return record;
+        return { ...record, workspace: examWorkspaceWithoutReserve(record.workspace) };
+      });
       return {
         schemaVersion: 8,
-        officialSnapshot: cloneExamSnapshot(examDistributionWorkspace.officialSnapshot || current),
-        workspace: cloneExamSnapshot(examDistributionWorkspace.workspace),
-        officialEditWorkspace: cloneExamSnapshot(examDistributionWorkspace.officialEditWorkspace),
-        recoveryWorkspaces: cloneExamSnapshot(examDistributionWorkspace.recoveryWorkspaces || [])
+        officialSnapshot: examCoreWithoutReserve(examDistributionWorkspace.officialSnapshot || current),
+        workspace: examWorkspaceWithoutReserve(examDistributionWorkspace.workspace),
+        officialEditWorkspace: examWorkspaceWithoutReserve(examDistributionWorkspace.officialEditWorkspace),
+        recoveryWorkspaces,
+        reserveTeacherAssignments: cloneExamSnapshot(state.reserveTeacherAssignments || [])
       };
     };
 
@@ -2392,19 +2471,33 @@
         if (!validExamWorkspaceRecord(workspace, 'new') ||
             !validExamWorkspaceRecord(officialEditWorkspace, 'edit') ||
             !payload.officialSnapshot || Number(payload.officialSnapshot.schemaVersion) !== 7) return false;
+        const independentReserve = Array.isArray(payload.reserveTeacherAssignments)
+          ? payload.reserveTeacherAssignments
+          : legacyReserveAssignmentsFromEnvelope({
+              ...payload, workspace, officialEditWorkspace
+            });
+        if (!validIndependentReserveAssignments(independentReserve)) return false;
         if (!StorageManager.hydrateCore(payload.officialSnapshot, options)) return false;
-        examDistributionWorkspace.officialSnapshot = cloneExamSnapshot(payload.officialSnapshot);
-        examDistributionWorkspace.workspace = cloneExamSnapshot(workspace);
-        examDistributionWorkspace.officialEditWorkspace = cloneExamSnapshot(officialEditWorkspace);
-        examDistributionWorkspace.recoveryWorkspaces = cloneExamSnapshot(recoveryWorkspaces);
+        state.reserveTeacherAssignments = cloneExamSnapshot(independentReserve);
+        examDistributionWorkspace.officialSnapshot = examCoreWithoutReserve(payload.officialSnapshot);
+        examDistributionWorkspace.workspace = examWorkspaceWithoutReserve(workspace);
+        examDistributionWorkspace.officialEditWorkspace = examWorkspaceWithoutReserve(officialEditWorkspace);
+        examDistributionWorkspace.recoveryWorkspaces = recoveryWorkspaces.map(record => {
+          if (!record || typeof record !== 'object') return record;
+          return { ...record, workspace: examWorkspaceWithoutReserve(record.workspace) };
+        });
         examDistributionWorkspace.activeMode = null;
       } else {
         if (!payload || ![5, 6, 7].includes(Number(payload.schemaVersion)) ||
+            !validIndependentReserveAssignments(payload.reserveTeacherAssignments) ||
             !StorageManager.hydrateCore(payload, options)) return false;
+        state.reserveTeacherAssignments = cloneExamSnapshot(
+          Array.isArray(payload.reserveTeacherAssignments) ? payload.reserveTeacherAssignments : []
+        );
         // Legacy cloud/local data is migrated as official only. It cannot become
         // an active draft merely because it came from browser recovery storage.
         examDistributionWorkspace.officialSnapshot = Number(payload.schemaVersion) === 7
-          ? cloneExamSnapshot(payload)
+          ? examCoreWithoutReserve(payload)
           : cloneExamSnapshot(StorageManager.serializeCore());
         examDistributionWorkspace.workspace = null;
         examDistributionWorkspace.officialEditWorkspace = null;
@@ -6955,7 +7048,6 @@
         monitorNationalityByStageDate: JSON.parse(JSON.stringify(state.monitorNationalityByStageDate || {})),
         floorMonitorAssignments: JSON.parse(JSON.stringify(state.floorMonitorAssignments || [])),
         floorMonitorSubjectLabels: JSON.parse(JSON.stringify(state.floorMonitorSubjectLabels || {})),
-        reserveTeacherAssignments: JSON.parse(JSON.stringify(state.reserveTeacherAssignments || [])),
         auditLog: JSON.parse(JSON.stringify(state.auditLog || [])),
         distributionDirty: state.distributionDirty === true,
         dirtyReason: state.dirtyReason || '',
@@ -6973,7 +7065,6 @@
       state.monitorNationalityByStageDate = snapshot.monitorNationalityByStageDate;
       state.floorMonitorAssignments = snapshot.floorMonitorAssignments;
       state.floorMonitorSubjectLabels = snapshot.floorMonitorSubjectLabels || {};
-      state.reserveTeacherAssignments = snapshot.reserveTeacherAssignments || [];
       state.auditLog = snapshot.auditLog;
       state.distributionDirty = snapshot.distributionDirty;
       state.dirtyReason = snapshot.dirtyReason;
