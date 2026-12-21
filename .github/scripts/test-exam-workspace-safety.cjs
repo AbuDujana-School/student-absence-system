@@ -109,8 +109,10 @@ assert.doesNotMatch(html, /async function discardExamDistributionWorkspace|id=["
   'The draft discard implementation and UI control must be absent.');
 
 // Stale edit workspaces are archived durably before a fresh edit is opened.
-assert.match(serializeSource, /recoveryWorkspaces:\s*cloneExamSnapshot/,
-  'The workspace envelope must serialize its bounded recovery archive.');
+assert.match(serializeSource, /const recoveryWorkspaces = \(examDistributionWorkspace\.recoveryWorkspaces \|\| \[\]\)\.map\(record => \{/,
+  'The workspace envelope must serialize its bounded recovery archive without carrying reserve rows inside archived distribution snapshots.');
+assert.match(serializeSource, /return \{ \.\.\.record, workspace: examWorkspaceWithoutReserve\(record\.workspace\) \};[\s\S]*?recoveryWorkspaces: recoveryWorkspaces/,
+  'Archived workspaces must retain their metadata while stripping independently saved reserve records from nested distribution payloads.');
 assert.match(html, /validExamRecoveryWorkspaceRecord/,
   'Archived recovery records must be validated during hydration.');
 const archiveStart = html.indexOf('async function archiveStaleExamWorkspace(');
