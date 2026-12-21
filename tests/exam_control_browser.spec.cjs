@@ -13612,13 +13612,20 @@ test("manager-selected correction dates are valid from the first working day aft
     call.payload?.gradingReleaseDecisions?.[key]?.status === "release" &&
     call.payload?.gradingReleaseDecisions?.[key]?.date === "2026/12/22"
   ), { timeout: 15000 }).toBe(true);
+  await expect.poll(() => page.locator("#exam-cloud-status").textContent().then(value =>
+    /تم الحفظ السحابي/.test(value || "")
+  ), { timeout: 15000 }).toBe(true);
 
   await dateInput.fill("2026-12-27");
   await row.locator("[data-edm-release-save]").click();
-  await expect.poll(() => calls.some(call =>
-    call.action === "save_state" &&
-    call.payload?.gradingReleaseDecisions?.[key]?.status === "release" &&
-    call.payload?.gradingReleaseDecisions?.[key]?.date === "2026/12/27"
+  await expect.poll(() => calls.some(call => {
+    if (call.action !== "save_state") return false;
+    const decisions = call.payload?.gradingReleaseDecisions ||
+      call.payload?.officialEditWorkspace?.payload?.gradingReleaseDecisions || {};
+    return decisions[key]?.status === "release" && decisions[key]?.date === "2026/12/27";
+  }), { timeout: 15000 }).toBe(true);
+  await expect.poll(() => page.locator("#exam-cloud-status").textContent().then(value =>
+    /تم الحفظ السحابي/.test(value || "")
   ), { timeout: 15000 }).toBe(true);
   const correctedState = await page.evaluate(() => ({
     date: state.gradingReleaseDecisions?.['["grade9","legacy-social-exam","الدراسات الاجتماعية","social"]']?.date,
