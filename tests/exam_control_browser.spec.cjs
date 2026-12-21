@@ -60,6 +60,7 @@ const EMPTY_EXAM_PAYLOAD = {
       .filter(Boolean)
   )].map(date => ['grade9|' + date, 2])),
   floorMonitorAssignments: [],
+  reserveTeacherAssignments: [],
   g11Selection: { g11_1: [15], g11_3: [16] },
   g11CommitteeSubjects: {
     g11_1: { 15: "الرياضيات الأساسية" },
@@ -21533,4 +21534,90 @@ test("teacher-day matrix drag and drop moves an occupied committee seat into tem
 
   await expect.poll(() => calls.latestCloudPayload()?.officialEditWorkspace?.editorState?.temporaryHoldIds || [],
     { timeout: 15000 }).toContain("duty-swap-teacher-1");
+});
+
+
+test("reserve teacher manager saves compact period-specific lists and prints them above floor monitors", async ({ page }) => {
+  const payload = buildWorkspaceApprovalFixture();
+  payload.floorMonitorAssignments = [{
+    date:"2026/12/20", periodId:"1", teacherId:"duty-swap-teacher-2"
+  }];
+  const morning = payload.examSchedule.find(item => item.date === "2026/12/20");
+  payload.examSchedule.push({
+    ...morning,
+    id:"duty-day-one-period-two",
+    periodId:"2",
+    start:"10:30",
+    end:"12:30",
+    startMin:630,
+    endMin:750
+  });
+  const committeeBefore = JSON.stringify(payload.assignments);
+  const floorBefore = JSON.stringify(payload.floorMonitorAssignments);
+  const calls = await openExam(page,{ role:"admin",payload,workspaceMode:false });
+  await expectExamBootComplete(page);
+  await page.evaluate(() => window.openExamDistributionManager("settings"));
+  await expect(page.locator("#btn-exam-reserve-manager")).toBeVisible();
+  await page.locator("#btn-exam-reserve-manager").click();
+  await expect(page.locator("#modal-exam-reserve-manager")).toBeVisible();
+  await expect(page.locator("#erm-date")).toHaveValue("2026/12/20");
+  await expect(page.locator("#erm-period")).toHaveValue("1");
+
+  const availableIds = await page.locator("#exam-reserve-manager-content input[data-reserve-teacher-id]")
+    .evaluateAll(inputs => inputs.map(input => input.getAttribute("data-reserve-teacher-id")));
+  expect(availableIds).toContain("duty-swap-teacher-4");
+  expect(availableIds).not.toContain("duty-swap-teacher-1");
+  expect(availableIds).not.toContain("duty-swap-teacher-2");
+  expect(availableIds).not.toContain("duty-swap-teacher-7");
+  await expect(page.locator(".erm-check-column").first().locator("input[type=checkbox]")).toHaveCount(3);
+
+  await page.locator('input[data-reserve-teacher-id="duty-swap-teacher-4"]').check();
+  await page.locator("#erm-manual-names").fill("احتياط خارجي أول\nاحتياط خارجي ثانٍ");
+  await page.locator("#erm-save-reserve").click();
+  await expect.poll(() => page.evaluate(() => state.reserveTeacherAssignments.length), { timeout:15000 }).toBe(3);
+
+  await page.locator("#erm-period").selectOption("2");
+  await expect(page.locator("#erm-period")).toHaveValue("2");
+  const afternoonIds = await page.locator("#exam-reserve-manager-content input[data-reserve-teacher-id]")
+    .evaluateAll(inputs => inputs.map(input => input.getAttribute("data-reserve-teacher-id")));
+  expect(afternoonIds).toContain("duty-swap-teacher-5");
+  await page.locator('input[data-reserve-teacher-id="duty-swap-teacher-5"]').check();
+  await page.locator("#erm-manual-names").fill("احتياط الفترة الثانية");
+  await page.locator("#erm-save-reserve").click();
+  await expect.poll(() => page.evaluate(() => state.reserveTeacherAssignments.length), { timeout:15000 }).toBe(5);
+
+  const result = await page.evaluate(() => {
+    const list = state.reserveTeacherAssignments.map(item => ({
+      date:item.date, periodId:item.periodId, teacherId:item.teacherId,
+      name:item.displayName, manualOnly:item.manualOnly === true
+    }));
+    const official = StorageManager.serialize();
+    const report = window.ExamOfficialPrintCenter.signatureHtml(["2026/12/20"]);
+    const pages = [...report.matchAll(/<section class="os-page[^"]*"[^>]*>([\s\S]*?)<\/section>/g)]
+      .map(match => match[1]);
+    return {
+      list,
+      serialized:official.officialEditWorkspace?.payload?.reserveTeacherAssignments || [],
+      pages,
+      report,
+      assignments:JSON.stringify(state.assignments),
+      floor:JSON.stringify(state.floorMonitorAssignments)
+    };
+  });
+  expect(result.list.filter(item => item.periodId === "1").map(item => item.name))
+    .toEqual(["معلم تبديل 4","احتياط خارجي أول","احتياط خارجي ثانٍ"]);
+  expect(result.list.filter(item => item.periodId === "2").map(item => item.name))
+    .toEqual(["معلم تبديل 5","احتياط الفترة الثانية"]);
+  expect(result.serialized).toHaveLength(5);
+  expect(result.pages).toHaveLength(2);
+  for (const pageHtml of result.pages) {
+    expect(pageHtml.indexOf("الاحتياط")).toBeGreaterThanOrEqual(0);
+    expect(pageHtml.indexOf("مراقبو الدور")).toBeGreaterThan(-1);
+    expect(pageHtml.indexOf("الاحتياط")).toBeLessThan(pageHtml.indexOf("مراقبو الدور"));
+  }
+  expect(result.pages[0]).toContain("احتياط خارجي أول");
+  expect(result.pages[0]).toContain("احتياط خارجي ثانٍ");
+  expect(result.pages[1]).toContain("احتياط الفترة الثانية");
+  expect(result.assignments).toBe(committeeBefore);
+  expect(result.floor).toBe(floorBefore);
 });
