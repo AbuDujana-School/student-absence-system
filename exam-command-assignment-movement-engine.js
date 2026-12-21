@@ -132,7 +132,11 @@
         before,
         displacedTeacherId,
         heldTeacherIds,
-        direction
+        direction,
+        sourceSeatId: kind === 'MOVE' ? String(options?.sourceSeatId || '') : '',
+        targetSeatId: kind === 'MOVE' ? String(options?.targetSeatId || '') : '',
+        displacedDestination: kind === 'MOVE' ? String(options?.displacedDestination || '') : '',
+        rotateSeatIds: kind === 'ROTATE' ? (Array.isArray(options?.seatIds) ? options.seatIds.map(String) : []) : []
       }
     };
   }
@@ -207,11 +211,12 @@
           ids.some(id => !authorized.has(id)) || new Set(ids).size !== ids.length ||
           ids.some(id => !beforeMap.get(id)))
         return { ok: false, reason: 'تركيبة أمر ROTATE غير صحيحة.' };
-      ids.forEach((id, i) => {
+      for (let i = 0; i < ids.length; i++) {
+        const id = ids[i];
         const expectedIndex = (i + (command.direction === 'reverse' ? 1 : ids.length - 1)) % ids.length;
         if (changeMap.get(id) !== beforeMap.get(ids[expectedIndex]))
           return { ok: false, reason: 'ترتيب ROTATE لا يطابق القيم المحددة قبل الحركة.' };
-      });
+      }
     } else {
       return { ok: false, reason: 'نوع حركة غير مدعوم.' };
     }
