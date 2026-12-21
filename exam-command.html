@@ -2240,11 +2240,38 @@
       'specialCommittee', 'isDemoMode', 'distributionDirty', 'distributionVersion',
       'lastDistributedAt', 'lockedCommittees', 'auditLog', 'assignments'
     ];
+    const examReleaseValidationKeys = [
+      'examSchedule','examStages','teachers','teacherDirectorySubjectOverrides',
+      'enableGradingRelease','gradingReleasePolicy','gradingReleaseDecisions',
+      'g11Selection','g11CommitteeSubjects','g11ClassSettings','grade12DedicatedTeacherIds'
+    ];
+    const canonicalizeExamReleaseInput = value => {
+      if (Array.isArray(value)) return value.map(canonicalizeExamReleaseInput);
+      if (value && typeof value === 'object') {
+        return Object.keys(value).sort().reduce((result, key) => {
+          result[key] = canonicalizeExamReleaseInput(value[key]);
+          return result;
+        }, {});
+      }
+      return value;
+    };
+    const examReleaseInputSignature = snapshot => JSON.stringify(
+      canonicalizeExamReleaseInput(
+        Object.fromEntries(examReleaseValidationKeys.map(key => [key, snapshot?.[key] ?? null]))
+      )
+    );
     let examOfficialStateIdentity = null;
+    let examOfficialReleaseInputSignature = null;
     function captureExamOfficialStateIdentity() {
       const identity = {};
       examOfficialStateIdentityKeys.forEach(key => { identity[key] = state[key]; });
       examOfficialStateIdentity = identity;
+      // Record a normalized baseline after the official snapshot has hydrated.
+      // Comparing against the raw server object can falsely detect defaults or
+      // legacy schema normalization as user changes in the official edit workspace.
+      if (typeof StorageManager.serializeCore === 'function') {
+        examOfficialReleaseInputSignature = examReleaseInputSignature(StorageManager.serializeCore());
+      }
     }
     function isExamOfficialStateIdentityCurrent() {
       return !!examOfficialStateIdentity &&
@@ -4667,30 +4694,9 @@
       // correction schedule or the manager's release decisions. A change to
       // an actual release input (schedule, stage/class subjects, teacher roster,
       // or decision) still runs the full release validator before approval.
-      const releaseValidationKeys = [
-        'examSchedule','examStages','teachers','teacherDirectorySubjectOverrides',
-        'enableGradingRelease','gradingReleasePolicy','gradingReleaseDecisions',
-        'g11Selection','g11CommitteeSubjects','g11ClassSettings','grade12DedicatedTeacherIds'
-      ];
-      const canonicalizeReleaseValidationValue = value => {
-        if (Array.isArray(value)) return value.map(canonicalizeReleaseValidationValue);
-        if (value && typeof value === 'object') {
-          return Object.keys(value).sort().reduce((result, key) => {
-            result[key] = canonicalizeReleaseValidationValue(value[key]);
-            return result;
-          }, {});
-        }
-        return value;
-      };
-      const releaseValidationSignature = snapshot => JSON.stringify(
-        canonicalizeReleaseValidationValue(
-          Object.fromEntries(releaseValidationKeys.map(key => [key, snapshot?.[key] ?? null]))
-        )
-      );
       const currentCoreSnapshot = StorageManager.serializeCore();
-      const unchangedReleaseInputs = !!examDistributionWorkspace.officialSnapshot &&
-        releaseValidationSignature(currentCoreSnapshot) ===
-          releaseValidationSignature(examDistributionWorkspace.officialSnapshot);
+      const unchangedReleaseInputs = !!examOfficialReleaseInputSignature &&
+        examReleaseInputSignature(currentCoreSnapshot) === examOfficialReleaseInputSignature;
       const release = unchangedReleaseInputs && state.releaseMap &&
         typeof state.releaseMap === 'object'
         ? {
@@ -4795,6 +4801,8 @@
         showToast(committed.error || 'تعذر تأكيد الاعتماد؛ بقيت النسخة الرسمية دون تغيير.','error');
         return {ok:false,reason:committed.error};
       }
+      examOfficialReleaseInputSignature = examReleaseInputSignature(StorageManager.serializeCore());
+      captureExamOfficialStateIdentity();
       showToast('تم اعتماد التعديلات الموضعية بعد فحص اللجان والتعارضات دون تشغيل خوارزمية التوزيع.','success');
       return {ok:true,revision:committed.revision};
     }
