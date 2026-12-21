@@ -599,6 +599,8 @@ function attachFloorMonitorLedgerToLocalEnvelope(envelope, assignments, subjectL
 }
 
 async function saveExamFloorMonitorAssignments(assignments, subjectLabels = {}) {
+  let attemptedAssignmentsForRecovery = null;
+  let attemptedLabelsForRecovery = null;
   if (examCloudAccess?.canManage !== true || examCloudAccess?.isGeneralAdmin !== true ||
       EXAM_COMMITTEES_VIEWER_MODE || EXAM_CONTROL_IS_PREVIEW || examCloudConflict) {
     showToast('حفظ سجل مراقبي الدور المستقل متاح لمدير النظام العام من النسخة الرسمية فقط.', 'warning');
@@ -628,6 +630,8 @@ async function saveExamFloorMonitorAssignments(assignments, subjectLabels = {}) 
     examIndependentLedgerSavePreparing = false;
     const normalizedAssignments = JSON.parse(JSON.stringify(assignments));
     const normalizedLabels = JSON.parse(JSON.stringify(subjectLabels));
+    attemptedAssignmentsForRecovery = normalizedAssignments;
+    attemptedLabelsForRecovery = normalizedLabels;
     const response = await examControlRequest('save_floor_monitor_assignments', {
       expected_revision: examCloudRevision,
       floor_monitor_assignments: normalizedAssignments,
@@ -663,8 +667,37 @@ async function saveExamFloorMonitorAssignments(assignments, subjectLabels = {}) 
     if (error?.status === 409) {
       examCloudConflict = true;
       examCloudLastError = error;
+      // Keep the attempted independent ledger downloadable without promoting it
+      // into live state or retrying it over the newer server revision.
+      try {
+        const cached = readExamLocalCache();
+        const durableBase = cached?.payload?.schemaVersion === 8
+          ? cached.payload : StorageManager.serialize();
+        const recoveryBase = examCloudPendingPayload?.schemaVersion === 8
+          ? examCloudPendingPayload : durableBase;
+        const recoveryEnvelope = attachFloorMonitorLedgerToLocalEnvelope(
+          recoveryBase,
+          attemptedAssignmentsForRecovery || state.floorMonitorAssignments || [],
+          attemptedLabelsForRecovery || state.floorMonitorSubjectLabels || {}
+        );
+        const backup = {
+          cacheVersion:1,
+          baseRevision:examCloudRevision,
+          savedAt:new Date().toISOString(),
+          payload:recoveryEnvelope
+        };
+        examCloudLocalBackup = backup;
+        examCloudPendingPayload = null;
+        const localSaved = writeExamLocalCache(recoveryEnvelope, examCloudRevision);
+        preserveExamLocalBackup(backup);
+        if (!localSaved) {
+          showToast('تعذر تحديث ملف الاسترداد المحلي، لكن بقيت محاولة الحفظ في نسخة الاسترداد القابلة للتنزيل إن أمكن.', 'warning');
+        }
+      } catch (recoveryError) {
+        console.warn('Independent floor-monitor conflict recovery could not be prepared.', recoveryError);
+      }
       setExamCloudStatus('تعارض نسخة • أعد تحميل الكنترول قبل حفظ مراقبي الدور', 'bad');
-      showToast('لم نحفظ مراقبي الدور بسبب وجود نسخة أحدث في جهاز آخر. أعد تحميل صفحة الكنترول ثم راجع القائمة.', 'warning');
+      showToast('لم نحفظ مراقبي الدور بسبب وجود نسخة أحدث في جهاز آخر. حُفظت محاولة التعديل للاسترداد والتنزيل؛ أعد تحميل صفحة الكنترول قبل المتابعة.', 'warning');
     } else {
       showToast(error?.message || 'تعذر حفظ سجل مراقبي الدور المستقل.', 'error');
     }
