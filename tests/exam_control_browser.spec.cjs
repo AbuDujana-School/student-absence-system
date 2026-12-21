@@ -15290,6 +15290,130 @@ test("pre-distribution controls apply one-monitor nationality only to selected r
   ), { timeout: 15000 }).toBe(true);
 });
 
+test("teacher exception save opens an edit draft, confirms cloud persistence, and waits for official approval", async ({ page }) => {
+  const payload = buildWorkspaceApprovalFixture();
+  payload.teachers.omani.find(teacher => teacher.id === "duty-swap-teacher-1")
+    .excludedDates = ["2026/12/22"];
+  payload.examSchedule.push({
+    id: "workspace-tuesday-exam",
+    stageId: "grade9",
+    grade: "تاسع",
+    day: "الثلاثاء",
+    date: "2026/12/22",
+    periodId: "1",
+    start: "08:00",
+    end: "10:00",
+    startMin: 480,
+    endMin: 600,
+    hours: 2,
+    subject: "اختبار ثالث",
+    subjKeys: ["اختبار ثالث"]
+  });
+  payload.assignments.push({
+    uid: "workspace-tuesday-exam_c1",
+    inv1Id: "duty-swap-teacher-5",
+    inv2Id: null
+  });
+  const calls = await openExam(page, { role: "admin", payload, workspaceMode: false });
+  await expectExamBootComplete(page);
+  await page.locator('[data-tab="teachers"]').click();
+  await page.locator('[data-open-excuse="duty-swap-teacher-1"]').click();
+  await expect(page.locator("#modal-excuse")).toBeVisible();
+  const tuesday = page.locator('[data-exc-date="2026/12/22"]');
+  await expect(tuesday).toBeDisabled();
+  await expect(page.locator("#btn-excuse-start-edit")).toBeVisible();
+  await expect(page.locator("#btn-save-excuse")).toBeDisabled();
+
+  await page.locator("#btn-excuse-start-edit").click();
+  await expect.poll(() => page.evaluate(() => window.ExamDistributionWorkspace?.activeMode))
+    .toBe("edit");
+  await expect(tuesday).toBeEnabled();
+  await expect(page.locator("#btn-save-excuse")).toBeEnabled();
+  await tuesday.uncheck();
+  await page.locator("#btn-save-excuse").click();
+
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" &&
+    call.payload?.officialEditWorkspace?.payload?.teachers?.omani
+      ?.find(teacher => teacher.id === "duty-swap-teacher-1")
+      ?.excludedDates?.includes("2026/12/22") === false
+  ), { timeout: 15000 }).toBe(true);
+  await expect(page.locator("#modal-excuse")).toBeHidden();
+  const draftState = await page.evaluate(() => ({
+    mode: window.ExamDistributionWorkspace?.activeMode,
+    dirty: state.distributionDirty,
+    draftDates: state.teachers.omani.find(teacher => teacher.id === "duty-swap-teacher-1")?.excludedDates || [],
+    officialDates: window.ExamDistributionWorkspace.withOfficialRead(() =>
+      state.teachers.omani.find(teacher => teacher.id === "duty-swap-teacher-1")?.excludedDates || [])
+  }));
+  expect(draftState).toMatchObject({
+    mode: "edit", dirty: false, draftDates: [], officialDates: ["2026/12/22"]
+  });
+
+  await page.evaluate(() => window.openExamDistributionManager("workspace"));
+  await expect(page.locator("#edm-workspace-view")).toBeVisible();
+  await expect(page.locator("#exam-workspace-approve-edit")).toBeEnabled();
+  await page.locator("#exam-workspace-approve-edit").click();
+  await expect.poll(() => page.evaluate(() => window.ExamDistributionWorkspace?.activeMode), {
+    timeout: 20000
+  }).toBeNull();
+  const finalDates = await page.evaluate(() =>
+    state.teachers.omani.find(teacher => teacher.id === "duty-swap-teacher-1")?.excludedDates || []
+  );
+  expect(finalDates).toEqual([]);
+  const latest = calls.latestCloudPayload();
+  const official = latest?.officialSnapshot || latest;
+  expect(official?.teachers?.omani?.find(teacher =>
+    teacher.id === "duty-swap-teacher-1")?.excludedDates || []).toEqual([]);
+});
+
+test("teacher exception save keeps the modal open and reports a cloud revision conflict", async ({ page }) => {
+  const payload = buildWorkspaceApprovalFixture();
+  // The exclusion date must exist in the official schedule so the modal renders
+  // its checkbox; this fixture otherwise contains only 20 and 21 December.
+  payload.examSchedule.push({
+    id: "workspace-conflict-exam",
+    stageId: "grade9",
+    grade: "تاسع",
+    day: "الثلاثاء",
+    date: "2026/12/22",
+    periodId: "1",
+    start: "08:00",
+    end: "10:00",
+    startMin: 480,
+    endMin: 600,
+    hours: 2,
+    subject: "اختبار تعارض الحفظ",
+    subjKeys: ["اختبار تعارض الحفظ"]
+  });
+  payload.teachers.omani.find(teacher => teacher.id === "duty-swap-teacher-1")
+    .excludedDates = ["2026/12/22"];
+  const calls = await openExam(page, { role: "admin", payload, workspaceMode: false, saveStatus: 409 });
+  await expectExamBootComplete(page);
+  await page.locator('[data-tab="teachers"]').click();
+  await page.locator('[data-open-excuse="duty-swap-teacher-1"]').click();
+  await page.locator("#btn-excuse-start-edit").click();
+  await expect.poll(() => page.evaluate(() => window.ExamDistributionWorkspace?.activeMode)).toBe("edit");
+  await page.locator('[data-exc-date="2026/12/22"]').uncheck();
+  await page.locator("#btn-save-excuse").click();
+
+  await expect(page.locator("#modal-excuse")).toBeVisible();
+  await expect(page.locator("#excuse-workspace-hint")).toContainText("لم يؤكد الخادم الحفظ");
+  const result = await page.evaluate(() => ({
+    conflict: document.getElementById("exam-cloud-status")?.textContent || "",
+    draftDates: state.teachers.omani.find(teacher => teacher.id === "duty-swap-teacher-1")?.excludedDates || [],
+    officialDates: window.ExamDistributionWorkspace.withOfficialRead(() =>
+      state.teachers.omani.find(teacher => teacher.id === "duty-swap-teacher-1")?.excludedDates || [])
+  }));
+  expect(result.draftDates).toEqual([]);
+  expect(result.officialDates).toEqual(["2026/12/22"]);
+  expect(result.conflict).toContain("تعارض");
+  const latest = calls.latestCloudPayload();
+  const official = latest?.officialSnapshot || latest;
+  expect(official?.teachers?.omani?.find(teacher =>
+    teacher.id === "duty-swap-teacher-1")?.excludedDates || []).toEqual(["2026/12/22"]);
+});
+
 test("bulk monitoring exceptions affect only selected teachers and preserve their prior excluded dates", async ({ page }) => {
   await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });

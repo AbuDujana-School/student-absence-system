@@ -217,7 +217,11 @@
         </div>
         <button id="btn-close-excuse" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1 rounded-xl text-xs font-bold cursor-pointer">إغلاق</button>
       </div>
-      <p class="text-xs text-slate-600">اختر الأيام التي يُعفى فيها المعلم من المراقبة (سيتم تمييز التوزيع لإعادة الاحتساب تلقائياً):</p>
+      <div class="rounded-xl border border-sky-200 bg-sky-50 p-3 space-y-2">
+        <p id="excuse-workspace-hint" class="text-[11px] leading-5 font-semibold text-sky-900" role="status" aria-live="polite">التعديل الرسمي يحتاج إلى فتح مسودة مستقلة أولاً.</p>
+        <button id="btn-excuse-start-edit" type="button" class="rounded-lg bg-sky-800 hover:bg-sky-900 text-white px-3 py-2 text-xs font-extrabold">بدء تعديل التوزيع المعتمد</button>
+      </div>
+      <p class="text-xs text-slate-600">اختر أيام استثناء المعلم من مراقبة اللجان. تُحفظ التغييرات في مسودة أولاً، ولا تُطبق على النسخة الرسمية إلا بعد الاعتماد الصريح.</p>
       <div id="modal-excuse-days" class="grid grid-cols-2 gap-2"></div>
       <div class="flex justify-end gap-2 pt-2 border-t border-slate-200">
         <button id="btn-clear-excuse" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 rounded-xl text-xs font-bold cursor-pointer">مسح الكل</button>
@@ -6015,6 +6019,31 @@
 
     async function readSchoolTeacherDirectory(){let schoolDb=null;try{if(typeof indexedDB.databases!=='function')throw new Error('تعذر التحقق من وجود قاعدة بيانات المدرسة دون إنشائها.');const databases=await indexedDB.databases();if(!databases.some(item=>item.name==='abuDujanaOffline'))throw new Error('لا توجد نسخة محلية من قاعدة بيانات المدرسة.');const database=await new Promise((resolve,reject)=>{const req=indexedDB.open('abuDujanaOffline');req.onupgradeneeded=()=>{try{req.transaction?.abort();}catch(_){}reject(new Error('تغيرت قاعدة بيانات المدرسة أثناء القراءة؛ أُلغيت عملية الفتح لمنع إنشاء قاعدة جديدة.'));};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);req.onblocked=()=>reject(new Error('قاعدة بيانات المدرسة مشغولة'));});try{if(database.objectStoreNames.contains('state')){const row=await new Promise((resolve,reject)=>{const tx=database.transaction('state','readonly'),req=tx.objectStore('state').get('snapshot');req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error);tx.onabort=()=>reject(tx.error);});if(row?.snapshotJson){const snapshot=JSON.parse(row.snapshotJson);schoolDb=snapshot?.db||snapshot;}}}finally{database.close();}}catch(error){console.warn('Read-only school directory lookup failed.',error);}if(!schoolDb){try{const raw=localStorage.getItem('abuDujana_db_v30');if(raw)schoolDb=JSON.parse(raw);}catch(_){}}if(!schoolDb||!Array.isArray(schoolDb.teachers))throw new Error('لم نعثر على نسخة محلية محدثة. افتح تطبيق أبو دجانة وسجّل الدخول وانتظر اكتمال المزامنة ثم أعد الاستيراد من المتصفح نفسه.');const rows=[...(schoolDb.teachers||[])],seen=new Set();return rows.map(row=>{const p=row?.permissions||{},name=String(row?.name||'').trim(),category=String(p.category||row?.category||'').trim(),subjectHint=String(p.subject||p.specialty||p.specialization||p.teachingSubject||row?.subject||row?.specialty||row?.specialization||row?.teachingSubject||'').trim(),hintedDepartment=getTeacherDirectorySubjectClassification(subjectHint),department=(p.admin===true||p.additionalAdmin===true)?{excluded:true}:(hintedDepartment||classifySchoolDepartment([subjectHint,category,name].filter(Boolean).join(' ')));return{name,category,subjectHint,department,nationality:String(row?.nationality||p.nationality||p.nat||'').trim()};}).filter(item=>{const key=normalizeTeacherDirectoryName(item.name);if(!key||seen.has(key)||item.department.excluded)return false;seen.add(key);return true;});}
     async function importSchoolTeacherDirectory(){if(!requireExamManageAccess())return;const button=document.getElementById('btn-import-school-teachers');if(button){button.disabled=true;button.textContent='جارٍ قراءة الأسماء...';}try{const incoming=await readSchoolTeacherDirectory();if(!incoming.length)throw new Error('لم نجد أسماء مؤهلة بعد استبعاد الإدارة والبيانات التجريبية.');const old=[...state.teachers.omani,...state.teachers.expat],oldByName=new Map(old.map(t=>[normalizeTeacherDirectoryName(t.name),t]));const imported=incoming.map(item=>{const nameKey=normalizeTeacherDirectoryName(item.name),previous=oldByName.get(nameKey),fromSchool=/عماني/.test(item.nationality)?'عماني':/وافد|غير عماني|مقيم/.test(item.nationality)?'وافد':'',nat=fromSchool||previous?.nat||'غير محدد',override=state.teacherDirectorySubjectOverrides?.[nameKey],preferredSubject=override||previous?.subject||item.subjectHint||'',preferredDepartment=getTeacherDirectorySubjectClassification(preferredSubject)||item.department,explicit=getTeacherDirectorySubjectClassification(preferredDepartment.subject);if(explicit)state.teacherDirectorySubjectOverrides[nameKey]=explicit.subject;return{...(previous||{}),id:previous?.id||stableSchoolTeacherId(item.name),name:item.name,nat,subject:preferredDepartment.subject||'غير محدد (يراقب الكل)',directoryGroup:preferredDepartment.groupId||'unclassified',directoryGroupLabel:preferredDepartment.groupLabel||'موظفون آخرون',sourceCategory:item.category||'بدون تصنيف',source:'school-directory',nationalityNeedsReview:nat==='غير محدد',classificationNeedsReview:preferredDepartment.groupId==='unclassified'||preferredDepartment.groupId==='science-unclassified',excludedDates:Array.isArray(previous?.excludedDates)?previous.excludedDates:[]};});const names=new Set(imported.map(t=>normalizeTeacherDirectoryName(t.name))),extras=state.isDemoMode?[]:old.filter(t=>!names.has(normalizeTeacherDirectoryName(t.name))).map(t=>t.source==='school-directory'?{...t,directoryGroup:'unclassified',directoryGroupLabel:'غير موجود في آخر استيراد من المدرسة',subject:'غير محدد (يلزم تحديد التخصص)',classificationNeedsReview:true,notInLatestSchoolDirectory:true}:t),merged=[...imported,...extras];state.teachers={omani:merged.filter(t=>t.nat==='عماني'),expat:merged.filter(t=>t.nat!=='عماني')};state.isDemoMode=false;state.selectedTeacherIds.clear();markDistributionDirty('استيراد دليل أسماء المدرسة إلى كنترول الاختبارات');renderAll();const unknown=merged.filter(t=>t.nat==='غير محدد').length,status=document.getElementById('teacher-import-status');if(status){status.classList.remove('hidden');status.textContent=`تم استيراد ${incoming.length} اسماً. ${unknown} جنسية بحاجة إلى تأكيد. استُبعدت الإدارة والبيانات التجريبية؛ جميع التعديلات التالية محلية داخل كنترول الاختبارات فقط.`;}showToast(`تم استيراد ${incoming.length} اسماً. أكّد الجنسيات غير المحددة قبل التوزيع.`,'success');}catch(error){showToast(error.message||'تعذر استيراد دليل المعلمين.','error');}finally{if(button){button.disabled=false;button.textContent='⬇️ استيراد أسماء المدرسة (قراءة فقط)';}}}
+    function updateTeacherExceptionWorkspaceGuidance() {
+      const hint = document.getElementById('excuse-workspace-hint');
+      const startButton = document.getElementById('btn-excuse-start-edit');
+      if (!hint || !startButton) return;
+      const mode = window.ExamDistributionWorkspace?.activeMode || null;
+      const conflicted = examCloudConflict === true;
+      const authorized = examCloudAccess?.canManage === true &&
+        examCloudAccess?.isGeneralAdmin === true && !conflicted;
+      if (conflicted) {
+        hint.textContent = 'لم يؤكد الخادم الحفظ: يوجد تعارض في النسخة السحابية. حُفظت نسخة استرداد محلية، ولم يتغير السجل الرسمي. عالج التعارض قبل المتابعة.';
+      } else if (mode === 'edit') {
+        hint.textContent = 'مسودة تعديل التوزيع المعتمد مفتوحة. بعد حفظ الاستثناء سحابياً، استخدم «حفظ واعتماد التعديلات الرسمية» لتطبيقه على قائمة المرشحين والكشوف.';
+      } else if (mode === 'new') {
+        hint.textContent = 'مسودة توزيع جديد مفتوحة. سيؤثر الاستثناء في المقترح التالي؛ أعد احتساب التوزيع قبل اعتماده.';
+      } else {
+        hint.textContent = 'هذه نافذة عرض فقط خارج مسودة التعديل؛ لذلك لا يمكن حفظ الاستثناء من هنا. ابدأ مسودة تعديل آمنة أولاً.';
+      }
+      startButton.classList.toggle('hidden', !!mode);
+      startButton.disabled = !authorized || !!mode;
+      startButton.setAttribute('aria-disabled', String(startButton.disabled));
+      startButton.textContent = window.ExamDistributionWorkspace?.hasOfficialEditDraft
+        ? 'استئناف تعديل التوزيع المعتمد'
+        : 'بدء تعديل التوزيع المعتمد';
+    }
+
     function updateTeacherDirectoryWorkspaceAccess() {
       const editable = isExamScheduleWorkspaceEditable();
       const notice = document.getElementById('teacher-workspace-notice');
@@ -6061,6 +6090,7 @@
           else control.removeAttribute('aria-disabled');
         }
       });
+      updateTeacherExceptionWorkspaceGuidance();
     }
     
     function refreshExamControlWorkspaceLocks() {
@@ -7005,6 +7035,7 @@
         `).join('')
         : '<p class="text-xs text-slate-500">لا توجد تواريخ اختبارات فعلية مسجلة؛ لا يمكن إنشاء استثناء بتاريخ غير موجود.</p>';
       document.getElementById('modal-excuse').classList.remove('hidden');
+      updateTeacherDirectoryWorkspaceAccess();
     });
 
     // Excuse Modal & Row Handlers
@@ -7030,12 +7061,13 @@
         document.getElementById('modal-excuse-days').innerHTML = actualExamDates.length
           ? actualExamDates.map(item => `
             <label class="flex items-center gap-2 border border-slate-200 rounded-xl p-2 text-xs font-bold cursor-pointer hover:bg-slate-50">
-              <input type="checkbox" data-exc-date="${item.date}" ${exc.includes(item.date) ? 'checked' : ''} ${isExamScheduleWorkspaceEditable() ? '' : 'disabled aria-disabled="true"'} class="accent-rose-600 w-4 h-4" />
+              <input type="checkbox" data-exc-date="${item.date}" ${exc.includes(item.date) ? 'checked' : ''} class="accent-rose-600 w-4 h-4" />
               <span>${SecurityUtils.escapeHtml(item.label)}</span>
             </label>
           `).join('')
           : '<p class="text-xs text-slate-500">لا توجد تواريخ اختبارات فعلية مسجلة؛ لا يمكن إنشاء استثناء بتاريخ غير موجود.</p>';
         document.getElementById('modal-excuse').classList.remove('hidden');
+        updateTeacherDirectoryWorkspaceAccess();
         return;
       }
       const toggleNat = e.target.closest('[data-toggle-nat]');
@@ -7113,32 +7145,144 @@
         if (!requireExamManageAccess()) return; const t=[...state.teachers.omani,...state.teachers.expat].find(x=>x.id===subjSel.dataset.rowSubj);if(t){const group=classifySchoolDepartment(subjSel.value);t.subject=subjSel.value;t.directoryGroup=group.groupId||'unclassified';t.directoryGroupLabel=group.groupLabel||'موظفون آخرون';t.classificationNeedsReview=group.groupId==='unclassified'||group.groupId==='science-unclassified';rememberTeacherDirectorySubjectOverride(t,true);const saved=markDistributionDirty(`تغيير تخصص ${t.name}`);setTeacherDirectorySaveStatus(saved?'تم تسجيل تخصص '+t.name+' محلياً. اضغط زر حفظ تغييرات المعلمين لتأكيده فوراً.':'تعذر حفظ التخصص محلياً؛ راجع حالة التخزين.',saved?'pending':'bad');renderTeachers();} }
     });
 
+    document.getElementById('btn-excuse-start-edit').addEventListener('click', async () => {
+      // Starting a draft must be possible from the official read-only view.
+      // requireExamManageAccess() intentionally requires an already-active draft,
+      // so use the permission-only gate here and keep all edits behind workspace locks.
+      if (!requireExamManagePermission()) return;
+      if (examCloudAccess?.isGeneralAdmin !== true || examCloudConflict) {
+        showToast('بدء تعديل الاستثناءات متاح لمدير النظام العام بعد اكتمال المزامنة فقط.', 'warning');
+        updateTeacherDirectoryWorkspaceAccess();
+        return;
+      }
+      const button = document.getElementById('btn-excuse-start-edit');
+      button.disabled = true;
+      button.textContent = 'جارٍ فتح مسودة التعديل...';
+      try {
+        const started = await window.ExamDistributionWorkspace?.begin?.('edit');
+        if (!started || window.ExamDistributionWorkspace?.activeMode !== 'edit') {
+          updateTeacherDirectoryWorkspaceAccess();
+          showToast('تعذر فتح مسودة تعديل التوزيع المعتمد؛ لم تتغير النسخة الرسمية.', 'warning');
+          return;
+        }
+        updateTeacherDirectoryWorkspaceAccess();
+        showToast('فُتحت مسودة تعديل مستقلة. غيّر أيام الاستثناء ثم احفظها، وبعد الفحص اعتمد التعديلات الرسمية.', 'success');
+      } catch (error) {
+        updateTeacherDirectoryWorkspaceAccess();
+        showToast(error?.message || 'تعذر فتح مسودة تعديل التوزيع المعتمد.', 'error');
+      } finally {
+        updateTeacherExceptionWorkspaceGuidance();
+      }
+    });
+
     document.getElementById('btn-close-excuse').addEventListener('click', () => document.getElementById('modal-excuse').classList.add('hidden'));
     document.getElementById('btn-clear-excuse').addEventListener('click', () => {
       if (!requireExamManageAccess()) return;
       document.querySelectorAll('[data-exc-date]').forEach(cb => { cb.checked = false; });
     });
-    document.getElementById('btn-save-excuse').addEventListener('click', () => {
-      if (!requireExamManageAccess()) return;
+    let teacherExcuseSaveInFlight = false;
+    async function saveTeacherExcuseChanges() {
+      if (!requireExamManageAccess()) return false;
+      if (!isExamScheduleWorkspaceEditable()) {
+        showToast('النافذة في وضع القراءة فقط. ابدأ تعديل التوزيع المعتمد قبل حفظ الاستثناءات.', 'warning');
+        updateTeacherDirectoryWorkspaceAccess();
+        return false;
+      }
+      if (teacherExcuseSaveInFlight) return false;
       const roster = [...state.teachers.omani, ...state.teachers.expat];
-      const targetIds = Array.isArray(state.editingExcuseTeacherIds) && state.editingExcuseTeacherIds.length
-        ? state.editingExcuseTeacherIds : [state.editingExcuseTeacherId].filter(Boolean);
-      const targets = roster.filter(teacher => targetIds.includes(teacher.id));
+      const targetIds = [...new Set((Array.isArray(state.editingExcuseTeacherIds) && state.editingExcuseTeacherIds.length
+        ? state.editingExcuseTeacherIds : [state.editingExcuseTeacherId].filter(Boolean)).map(String))];
+      const targets = roster.filter(teacher => targetIds.includes(String(teacher.id)));
+      if (!targets.length) {
+        showToast('لم يُعثر على المعلم أو المعلمين المحددين؛ لم تُحفظ أي تغييرات.', 'error');
+        return false;
+      }
       const actualDates = new Set((state.examSchedule || []).map(item => dayKey(item.date)).filter(Boolean));
       const selectedDates = [...new Set(Array.from(document.querySelectorAll('[data-exc-date]:checked'))
         .map(cb => dayKey(cb.dataset.excDate)).filter(date => actualDates.has(date)))].sort();
-      targets.forEach(teacher => {
-        teacher.excludedDates = state.editingExcuseBulk
-          ? [...new Set([...(Array.isArray(teacher.excludedDates) ? teacher.excludedDates : []), ...selectedDates])].filter(date => actualDates.has(date)).sort()
-          : selectedDates.slice();
-      });
-      if (targets.length) {
-        markDistributionDirty('تحديث استثناءات المراقبة لـ ' + targets.length + ' معلماً');
-        renderTeachers();
-        showToast('تم حفظ استثناءات المراقبة لـ ' + targets.length + ' معلماً وفق التواريخ الفعلية المحددة.', 'success');
+      const previousDates = new Map(targets.map(teacher => [
+        String(teacher.id),
+        Array.isArray(teacher.excludedDates) ? teacher.excludedDates.slice() : []
+      ]));
+      const previousProposal = state.pendingDistributionProposal;
+      const previousDiagnostics = state.lastOptimizationDiagnostics;
+      const previousAudit = Array.isArray(state.auditLog) ? state.auditLog.slice() : [];
+      const button = document.getElementById('btn-save-excuse');
+      teacherExcuseSaveInFlight = true;
+      if (button) {
+        button.disabled = true;
+        button.textContent = 'جارٍ حفظ الاستثناءات...';
       }
-      document.getElementById('modal-excuse').classList.add('hidden');
-    });
+      try {
+        targets.forEach(teacher => {
+          teacher.excludedDates = state.editingExcuseBulk
+            ? [...new Set([...(Array.isArray(teacher.excludedDates) ? teacher.excludedDates : []), ...selectedDates])]
+                .filter(date => actualDates.has(date)).sort()
+            : selectedDates.slice();
+        });
+        // Teacher exceptions are eligibility inputs, not committee allocation changes.
+        // Keep the update in a draft; official approval revalidates every seat.
+        state.pendingDistributionProposal = null;
+        state.lastOptimizationDiagnostics = null;
+        logAudit('تحديث استثناءات المراقبة',
+          'تحديث الاستثناءات لـ ' + targets.length + ' معلماً: ' +
+          (selectedDates.length ? selectedDates.join('، ') : 'إزالة جميع الأيام المحددة'));
+        if (StorageManager.save() !== true) {
+          targets.forEach(teacher => {
+            teacher.excludedDates = previousDates.get(String(teacher.id)).slice();
+          });
+          state.pendingDistributionProposal = previousProposal;
+          state.lastOptimizationDiagnostics = previousDiagnostics;
+          state.auditLog = previousAudit;
+          renderTeachers();
+          updateTeacherDirectoryWorkspaceAccess();
+          showToast('تعذر حفظ الاستثناء محلياً؛ أُعيدت القيم السابقة ولم يُرسل أي تغيير إلى الخادم.', 'error');
+          return false;
+        }
+
+        const cloudResult = await flushExamCloudSave();
+        const cloudConfirmed = cloudResult?.ok === true &&
+          !examCloudPendingPayload && !examCloudConflict && !examCloudLastError;
+        if (!cloudConfirmed) {
+          const reason = cloudResult?.error || (examCloudConflict
+            ? 'يوجد تعارض في النسخة السحابية.'
+            : 'لم يصل تأكيد الحفظ السحابي.');
+          const hint = document.getElementById('excuse-workspace-hint');
+          if (hint) hint.textContent =
+            'لم يؤكد الخادم الحفظ: ' + reason +
+            ' بقيت مسودة الاسترداد المحلية للمراجعة، ولم يتغير السجل الرسمي.';
+          renderTeachers();
+          updateTeacherDirectoryWorkspaceAccess();
+          showToast('لم يتأكد حفظ الاستثناء سحابياً. احتُفظ بنسخة الاسترداد ولم يتغير السجل الرسمي.', 'error');
+          return false;
+        }
+
+        renderTeachers();
+        const mode = window.ExamDistributionWorkspace?.activeMode;
+        document.getElementById('modal-excuse').classList.add('hidden');
+        showToast(mode === 'edit'
+          ? 'حُفظ الاستثناء سحابياً في مسودة التعديل. استخدم «حفظ واعتماد التعديلات الرسمية» لتطبيقه على قائمة المرشحين والكشوف.'
+          : 'حُفظ الاستثناء سحابياً في مسودة التوزيع الجديد. أعد احتساب المقترح قبل اعتماده.',
+          'success');
+        return true;
+      } catch (error) {
+        const hint = document.getElementById('excuse-workspace-hint');
+        if (hint) hint.textContent =
+          'تعذر تأكيد حفظ الاستثناء: ' + (error?.message || 'خطأ غير معروف') +
+          '. بقيت المسودة للاسترداد ولم يتغير السجل الرسمي.';
+        updateTeacherDirectoryWorkspaceAccess();
+        showToast(error?.message || 'تعذر حفظ الاستثناءات؛ لم يؤكد الخادم الحفظ.', 'error');
+        return false;
+      } finally {
+        teacherExcuseSaveInFlight = false;
+        if (button) {
+          button.disabled = !isExamScheduleWorkspaceEditable() || examCloudConflict === true;
+          button.textContent = 'حفظ الاستثناءات';
+        }
+        updateTeacherDirectoryWorkspaceAccess();
+      }
+    }
+    document.getElementById('btn-save-excuse').addEventListener('click', saveTeacherExcuseChanges);
 
     // Complete JSON Backup & Restore
     document.getElementById('btn-export-json').addEventListener('click', () => {
