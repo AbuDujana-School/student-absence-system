@@ -465,8 +465,7 @@ assert.doesNotMatch(distributionManager, /releaseOffset < 3|ثلاثة أيام 
 assert.ok(html.includes('src="' + movementEngineScriptHref + '"') &&
   html.indexOf(movementEngineScriptHref) < html.indexOf(interactiveEditorScriptHref),
   'The movement command compiler must load before the interactive editor adapter');
-assert.ok(movementEngineScriptHref && movementEngine.includes('function buildCommand') === false &&
-  movementEngine.includes('function buildCommand') === false && movementEngine.includes('buildCommand(type, options, rows, expectedVersion)'),
+assert.ok(movementEngineScriptHref && movementEngine.includes('function buildCommand(type, options, rows, expectedVersion)'),
   'The isolated movement command compiler must expose its versioned command builder');
 assert.ok(html.includes('src="' + interactiveEditorScriptHref + '"'),
   'Exam Control must load the versioned interactive distribution editor');
