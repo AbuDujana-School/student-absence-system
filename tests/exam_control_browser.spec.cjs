@@ -996,7 +996,7 @@ test("WhatsApp daily message contains only the selected day period rosters", asy
   expect(message).not.toContain("\\_");
   expect(message).not.toContain("\\`");
   expect(message).not.toContain("&#128203;");
-  expect(message).toContain("المراقب الثاني");
+  expect(message).not.toContain("المراقب الثاني");
 });
 
 test("WhatsApp daily roster keeps approved floor monitors while an edit draft removes them", async ({ page }) => {
