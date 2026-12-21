@@ -2296,7 +2296,7 @@
       const seenIds = new Set(), seenNames = new Set();
       return value.every(item => {
         if (!item || typeof item !== 'object' || Array.isArray(item) ||
-            typeof item.date !== 'string' || !/^\\d{4}\\/\\d{2}\\/\\d{2}$/.test(item.date) ||
+            typeof item.date !== 'string' || !/^\d{4}\/\d{2}\/\d{2}$/.test(item.date) ||
             typeof item.periodId !== 'string' || !item.periodId.trim() || item.periodId.length > 64 ||
             typeof item.teacherId !== 'string' || !item.teacherId.trim() || item.teacherId.length > 256 ||
             typeof item.displayName !== 'string' || !item.displayName.trim() || item.displayName.trim().length > 160 ||
@@ -2309,9 +2309,9 @@
             parsed.getUTCDate() !== day) return false;
         const identity = item.date + '|' + item.periodId + '|' + item.teacherId;
         const normalizedName = item.displayName.normalize('NFKC')
-          .replace(/[\\u064B-\\u065F\\u0670\\u0640]/g, '')
+          .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
           .replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
-          .replace(/\\s+/g, ' ').trim().toLocaleLowerCase('ar');
+          .replace(/\s+/g, ' ').trim().toLocaleLowerCase('ar');
         const nameKey = item.date + '|' + item.periodId + '|' + normalizedName;
         if (seenIds.has(identity) || seenNames.has(nameKey)) return false;
         seenIds.add(identity);
