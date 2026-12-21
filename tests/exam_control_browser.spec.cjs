@@ -17148,6 +17148,9 @@ test("legacy local workspace recovery preserves the server recovery archive omit
     baseDistributionVersion: 26,
     payload: structuredClone(official)
   };
+  // The old payload contains a reserve property inside its archived core.
+  // New schema-v8 envelopes keep reserve rows in their own top-level ledger.
+  delete archivedWorkspace.payload.reserveTeacherAssignments;
   const recoveryRecord = {
     archivedAt: "2026-12-19T07:00:00.000Z",
     reason: "official-distribution-advanced",
@@ -17252,7 +17255,7 @@ test("landing edit card opens an isolated official edit workspace without replac
   ]);
 });
 
-test("settings card opens a protected draft workspace and exposes floor-monitor settings", async ({ page }) => {
+test("settings card exposes floor-monitor settings without opening a distribution draft", async ({ page }) => {
   const payload = buildDutySwapFixture();
   payload.monitorCountByStageDate = {
     "grade9|2026/12/20": 1,
@@ -17272,13 +17275,19 @@ test("settings card opens a protected draft workspace and exposes floor-monitor 
   await page.evaluate(() => window.openExamDistributionManager());
   await expect(page.locator("#edm-home-view")).toBeVisible();
   await page.locator("#edm-home-settings").click();
-  await page.waitForFunction(() =>
-    window.ExamDistributionWorkspace?.activeMode === "edit", null, { timeout: 15000 });
 
   await expect(page.locator("#edm-home-view")).toBeHidden();
   await expect(page.locator("#edm-main-title")).toHaveText("إعدادات التوزيع");
   await expect(page.locator("#edm-settings-view")).toBeVisible();
   await expect(page.locator("#edm-floor-monitor-settings")).toBeVisible();
+  // Opening settings is read-only with respect to committee distribution.
+  // A floor-monitor save opens its own edit workspace at the point of mutation.
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamDistributionWorkspace?.activeMode || null
+  )).toBe(null);
+  const floorContext = await page.evaluate(() => window.ExamFloorMonitorManagerAPI.getContext());
+  expect(floorContext.canOpen).toBe(true);
+  expect(floorContext.editable).toBe(true);
 
   const official = await page.evaluate(() => {
     const row = StorageManager.serialize().officialSnapshot?.assignments
