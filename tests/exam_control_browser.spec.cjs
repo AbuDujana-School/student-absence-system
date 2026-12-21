@@ -15621,6 +15621,13 @@ test("floor-monitor day save removes names independently, preserves eligibility-
   };
   const calls = await openExam(page, { role:"admin", payload, workspaceMode:false });
   await expectExamBootComplete(page,15000);
+  const initialCommitteeSignature = await page.evaluate(() =>
+    (state.assignments || []).map(item => ({
+      uid:item.uid,
+      inv1Id:item.inv1?.id || null,
+      inv2Id:item.inv2?.id || null
+    }))
+  );
 
   await page.evaluate(() => window.openExamDistributionManager("settings"));
   await page.locator("#btn-floor-monitor-manager").click();
@@ -15655,11 +15662,18 @@ test("floor-monitor day save removes names independently, preserves eligibility-
   expect(calls.latestCloudPayload()?.floorMonitorAssignments).toEqual([]);
   const result = await page.evaluate(() => ({
     floor:state.floorMonitorAssignments,
-    assignments:state.assignments || [],
+    assignmentSignature:(state.assignments || []).map(item => ({
+      uid:item.uid,
+      inv1Id:item.inv1?.id || null,
+      inv2Id:item.inv2?.id || null
+    })),
     activeMode:window.ExamDistributionWorkspace?.activeMode || null
   }));
   expect(result.floor).toEqual([]);
-  expect(result.assignments).toEqual([]);
+  // Reload may reconstruct empty committee rows from the timetable, but the
+  // independent floor-ledger saves must never assign or remove committee seats.
+  expect(result.assignmentSignature).toEqual(initialCommitteeSignature);
+  expect(result.assignmentSignature.every(item => !item.inv1Id && !item.inv2Id)).toBe(true);
   expect(result.activeMode).toBeNull();
 });
 
@@ -15758,6 +15772,10 @@ test("manual floor-monitor edit remains downloadable when the cloud rejects its 
     state.assignments = [];
     state.floorMonitorAssignments = [];
     state.teachers = { omani:[], expat:[] };
+    ExamConfig.replaceStages(state.examStages.map(stage => ({
+      ...stage, committeeNumbers:stage.committeeNumbers.slice()
+    })));
+    ExamConfig.replaceSchedule(state.examSchedule);
     state.coreTeacherStats = [];
     state.teacherStats = [];
     state.coreReleaseMap = {};
@@ -15826,6 +15844,10 @@ test("ambiguous legacy floor-monitor records remain saved until an administrator
     state.teachers = { omani:[{ id:"legacy-floor-teacher", name:"مراقب دور قديم", subject:"الرياضيات", nat:"عماني", excludedDates:[] }], expat:[] };
     state.assignments = [];
     state.floorMonitorAssignments = [{ date:"2026/12/20", periodId:"1", teacherId:"legacy-floor-teacher" }];
+    ExamConfig.replaceStages(state.examStages.map(stage => ({
+      ...stage, committeeNumbers:stage.committeeNumbers.slice()
+    })));
+    ExamConfig.replaceSchedule(state.examSchedule);
     state.coreTeacherStats = [{ id:"legacy-floor-teacher", hours:2 }];
     state.teacherStats = state.coreTeacherStats;
     state.coreReleaseMap = {};
@@ -17504,10 +17526,13 @@ test("legacy local workspace recovery preserves the server recovery archive omit
     activeMode: null
   });
   const archivedRecoveryAfterSave = JSON.parse(JSON.stringify(recoveryRecord));
-  // The legacy reserve copy is migrated to the independent top-level ledger;
-  // the recovery archive itself remains intact apart from that obsolete nested copy.
+  // Reserve and floor-monitor duties are independent root ledgers, never
+  // duplicated into an archived committee workspace.
   delete archivedRecoveryAfterSave.workspace.payload.reserveTeacherAssignments;
+  delete archivedRecoveryAfterSave.workspace.payload.floorMonitorAssignments;
+  delete archivedRecoveryAfterSave.workspace.payload.floorMonitorSubjectLabels;
   expect(calls.latestCloudPayload().recoveryWorkspaces).toEqual([archivedRecoveryAfterSave]);
+  expect(calls.latestCloudPayload().floorMonitorAssignments).toEqual([]);
   expect(calls.latestCloudPayload().reserveTeacherAssignments).toEqual(
     expect.arrayContaining(
       recoveryRecord.workspace.payload.reserveTeacherAssignments || []
