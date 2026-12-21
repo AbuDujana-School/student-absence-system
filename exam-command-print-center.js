@@ -1381,15 +1381,6 @@
       }
     }
 
-    function distributeDutyHeights(items, availableHeightMm) {
-      if (!items.length) return [];
-      var minimumHeight = items.reduce(function(total, item) { return total + item.minHeight; }, 0);
-      var extraPerRow = Math.max(0, availableHeightMm - minimumHeight) / items.length;
-      return items.map(function(item) {
-        return Math.ceil(Math.min(28, item.minHeight + extraPerRow) * 10) / 10;
-      });
-    }
-
     function headerHtml() {
       return '<header class="official-header sig-official-header">' +
         '<div class="header-right" dir="rtl"><span class="sig-header-line">سلطنة عُمان</span>' +
@@ -1536,7 +1527,7 @@
         pageReserves.length ? reserveHeaderReserveMm : 0,
         pageFloors.length ? floorHeaderReserveMm : 0
       );
-      var availableRowsHeight = Math.max(0,pageBodyCapacityMm - pageRowsHeight - sectionHeaders);
+      // Preserve each list's measured compact row height; unused space remains clear.
       // Use the same measured compact row height in both columns. Do not stretch
       // a short list to fill the height of the longer neighboring list.
       var reserveHeights = pageReserves.map(function(item) { return item.minHeight; });
