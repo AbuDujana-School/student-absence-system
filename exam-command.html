@@ -1356,11 +1356,11 @@
 <script src="./exam-command-results-view.js?v=20261216-committee-overrides-1"></script>
 <script src="./exam-command-management-view.js?v=20261219-teacher-release-groups-2"></script>
 <script src="./exam-command-dialog-views.js?v=20261217-cross-day-exchange-2"></script>
-<script src="./exam-command-cloud.js?v=20261221-independent-reserve-api-1"></script>
-<script src="./exam-command-distribution-manager.js?v=20261221-independent-reserve-floor-periods-1"></script>
+<script src="./exam-command-cloud.js?v=20261221-independent-floor-monitor-api-1"></script>
+<script src="./exam-command-distribution-manager.js?v=20261221-independent-floor-monitor-ledger-1"></script>
 <script src="./exam-command-interactive-editor.js?v=20261221-hours-order-release-scope-2"></script>
 <script src="./exam-command-special-committee.js?v=20261218-special-session-overlap-3"></script>
-<script src="./exam-command-floor-monitor-manager.js?v=20261221-floor-period-times-2"></script>
+<script src="./exam-command-floor-monitor-manager.js?v=20261221-floor-monitor-independent-ledger-1"></script>
 <script src="./exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1"></script>
 <script src="./exam-command-print-gates.js?v=20261214-unconditional-print-2"></script>
 <script src="./exam-command-print-center.js?v=20261221-reserve-periods-whatsapp-roster-6"></script>
@@ -2233,7 +2233,7 @@
     // complete school snapshot merely to prove that the official state is unchanged.
     const examOfficialStateIdentityKeys = [
       'examSchedule', 'examStages', 'monitorCountByStageDate', 'monitorNationalityByStageDate',
-      'floorMonitorAssignments', 'floorMonitorSubjectLabels', 'g11Selection',
+      'g11Selection',
       'g11CommitteeSubjects', 'g11ClassSettings', 'teachers',
       'teacherDirectorySubjectOverrides', 'enableGradingRelease', 'gradingReleasePolicy',
       'gradingReleaseDecisions', 'standbyRequiredPerPeriod', 'grade12DedicatedTeacherIds', 'sharedMonitoringGroups',
@@ -2283,7 +2283,11 @@
     const cloneExamSnapshot = value => value == null ? value : JSON.parse(JSON.stringify(value));
     const examCoreWithoutReserve = value => {
       const core = cloneExamSnapshot(value);
-      if (core && typeof core === 'object') delete core.reserveTeacherAssignments;
+      if (core && typeof core === 'object') {
+        delete core.reserveTeacherAssignments;
+        delete core.floorMonitorAssignments;
+        delete core.floorMonitorSubjectLabels;
+      }
       return core;
     };
     const examWorkspaceWithoutReserve = value => {
@@ -2344,6 +2348,84 @@
         return bTime - aTime || a.priority - b.priority;
       });
       return candidates[0]?.rows || [];
+    }
+
+    function validIndependentFloorMonitorAssignments(value, schedule = state.examSchedule, teacherPayload = state.teachers) {
+      if (value === undefined || value === null) return true;
+      if (!Array.isArray(value) || value.length > 2000) return false;
+      const activePeriods = new Set();
+      (Array.isArray(schedule) ? schedule : []).forEach(exam => {
+        if (!exam || typeof exam !== 'object' || Array.isArray(exam) || typeof exam.date !== 'string') return;
+        const periodValue = getExamPeriodId(exam);
+        if (periodValue) activePeriods.add(exam.date.slice(0, 10).replace(/-/g, '/') + '|' + String(periodValue));
+      });
+      const directoryIds = new Set([...(teacherPayload?.omani || []), ...(teacherPayload?.expat || [])]
+        .map(teacher => String(teacher?.id || '')).filter(Boolean));
+      const seen = new Set(), seenActiveTeacherDays = new Set();
+      return value.every(item => {
+        if (!item || typeof item !== 'object' || Array.isArray(item) ||
+            typeof item.date !== 'string' || !/^\\d{4}\\/\\d{2}\\/\\d{2}$/.test(item.date) ||
+            typeof item.periodId !== 'string' || !item.periodId.trim() || item.periodId.length > 64 ||
+            typeof item.teacherId !== 'string' || !item.teacherId.trim() || item.teacherId.length > 256 ||
+            (item.subjectKey !== undefined && (typeof item.subjectKey !== 'string' ||
+              !item.subjectKey.trim() || item.subjectKey.length > 120)) ||
+            (item.manualOnly === true && (typeof item.displayName !== 'string' ||
+              !item.displayName.trim() || item.displayName.trim().length > 160 ||
+              !item.teacherId.startsWith('manual-floor:'))) ||
+            (item.manualOnly !== true && item.displayName !== undefined)) return false;
+        const [year, month, day] = item.date.split('/').map(Number);
+        const parsedDate = new Date(Date.UTC(year, month - 1, day));
+        if (parsedDate.getUTCFullYear() !== year || parsedDate.getUTCMonth() !== month - 1 ||
+            parsedDate.getUTCDate() !== day) return false;
+        const key = item.date + '|' + item.periodId + '|' + item.teacherId;
+        const teacherDay = item.date + '|' + item.teacherId;
+        const activeDuty = activePeriods.has(item.date + '|' + item.periodId) && directoryIds.has(item.teacherId);
+        if (seen.has(key) || (activeDuty && seenActiveTeacherDays.has(teacherDay))) return false;
+        seen.add(key);
+        if (activeDuty) seenActiveTeacherDays.add(teacherDay);
+        return true;
+      });
+    }
+    function validIndependentFloorMonitorSubjectLabels(value) {
+      if (value === undefined || value === null) return true;
+      if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).length > 3000) return false;
+      return Object.entries(value).every(([key, label]) => {
+        if (typeof key !== 'string' || key.length > 220 ||
+            !/^\\d{4}\\/\\d{2}\\/\\d{2}\\|[^|]{1,64}\\|[^|]{1,120}$/.test(key) ||
+            typeof label !== 'string' || !label.trim() || label.trim().length > 160) return false;
+        const [year, month, day] = key.split('|')[0].split('/').map(Number);
+        const parsedDate = new Date(Date.UTC(year, month - 1, day));
+        return parsedDate.getUTCFullYear() === year && parsedDate.getUTCMonth() === month - 1 &&
+          parsedDate.getUTCDate() === day;
+      });
+    }
+    function legacyFloorMonitorLedgerFromEnvelope(payload) {
+      const candidates = [];
+      const add = (workspace, priority) => {
+        const core = workspace && typeof workspace === 'object' && workspace.payload &&
+          typeof workspace.payload === 'object' ? workspace.payload : workspace;
+        if (!Array.isArray(core?.floorMonitorAssignments) &&
+            !(core?.floorMonitorSubjectLabels && typeof core.floorMonitorSubjectLabels === 'object')) return;
+        candidates.push({
+          assignments: Array.isArray(core.floorMonitorAssignments) ? core.floorMonitorAssignments : [],
+          subjectLabels: core.floorMonitorSubjectLabels && typeof core.floorMonitorSubjectLabels === 'object' &&
+            !Array.isArray(core.floorMonitorSubjectLabels) ? core.floorMonitorSubjectLabels : {},
+          updatedAt: Date.parse(String(workspace?.updatedAt || '')),
+          priority
+        });
+      };
+      add(payload.workspace, 1);
+      add(payload.officialEditWorkspace, 0);
+      add(payload.officialSnapshot, 2);
+      (Array.isArray(payload.recoveryWorkspaces) ? payload.recoveryWorkspaces : []).forEach(record =>
+        add(record?.workspace, 3)
+      );
+      candidates.sort((a,b) => {
+        const aTime = Number.isFinite(a.updatedAt) ? a.updatedAt : -Infinity;
+        const bTime = Number.isFinite(b.updatedAt) ? b.updatedAt : -Infinity;
+        return bTime - aTime || a.priority - b.priority;
+      });
+      return candidates[0] || { assignments:[], subjectLabels:{} };
     }
     const getExamWorkspaceForMode = mode => mode === 'edit'
       ? examDistributionWorkspace.officialEditWorkspace
@@ -2418,15 +2500,23 @@
     const hydrateExamCoreOriginal = StorageManager.hydrate.bind(StorageManager);
     StorageManager.serializeCore = () => {
       const core = serializeExamCore();
-      // Independent reserve records are never part of an official or draft
-      // distribution snapshot.
+      // Independent reserve and floor-monitor ledgers are never part of an official
+      // distribution snapshot or a distribution workspace.
       delete core.reserveTeacherAssignments;
+      delete core.floorMonitorAssignments;
+      delete core.floorMonitorSubjectLabels;
       return core;
     };
     StorageManager.hydrateCore = (payload, options = {}) => {
       const independentReserve = cloneExamSnapshot(state.reserveTeacherAssignments || []);
+      const independentFloorAssignments = cloneExamSnapshot(state.floorMonitorAssignments || []);
+      const independentFloorLabels = cloneExamSnapshot(state.floorMonitorSubjectLabels || {});
       const hydrated = hydrateExamCoreOriginal(payload, { ...options, updateRollbackAnchor: false });
-      if (hydrated) state.reserveTeacherAssignments = independentReserve;
+      if (hydrated) {
+        state.reserveTeacherAssignments = independentReserve;
+        state.floorMonitorAssignments = independentFloorAssignments;
+        state.floorMonitorSubjectLabels = independentFloorLabels;
+      }
       return hydrated;
     };
 
@@ -2450,7 +2540,9 @@
         workspace: examWorkspaceWithoutReserve(examDistributionWorkspace.workspace),
         officialEditWorkspace: examWorkspaceWithoutReserve(examDistributionWorkspace.officialEditWorkspace),
         recoveryWorkspaces,
-        reserveTeacherAssignments: cloneExamSnapshot(state.reserveTeacherAssignments || [])
+        reserveTeacherAssignments: cloneExamSnapshot(state.reserveTeacherAssignments || []),
+        floorMonitorAssignments: cloneExamSnapshot(state.floorMonitorAssignments || []),
+        floorMonitorSubjectLabels: cloneExamSnapshot(state.floorMonitorSubjectLabels || {})
       };
     };
 
@@ -2476,9 +2568,22 @@
           : legacyReserveAssignmentsFromEnvelope({
               ...payload, workspace, officialEditWorkspace
             });
-        if (!validIndependentReserveAssignments(independentReserve)) return false;
+        const legacyFloorLedger = legacyFloorMonitorLedgerFromEnvelope({
+          ...payload, workspace, officialEditWorkspace
+        });
+        const independentFloorAssignments = Array.isArray(payload.floorMonitorAssignments)
+          ? payload.floorMonitorAssignments : legacyFloorLedger.assignments;
+        const independentFloorLabels = payload.floorMonitorSubjectLabels &&
+          typeof payload.floorMonitorSubjectLabels === 'object' && !Array.isArray(payload.floorMonitorSubjectLabels)
+          ? payload.floorMonitorSubjectLabels : legacyFloorLedger.subjectLabels;
+        if (!validIndependentReserveAssignments(independentReserve) ||
+            !validIndependentFloorMonitorAssignments(independentFloorAssignments,
+              payload.officialSnapshot.examSchedule, payload.officialSnapshot.teachers) ||
+            !validIndependentFloorMonitorSubjectLabels(independentFloorLabels)) return false;
         if (!StorageManager.hydrateCore(payload.officialSnapshot, options)) return false;
         state.reserveTeacherAssignments = cloneExamSnapshot(independentReserve);
+        state.floorMonitorAssignments = cloneExamSnapshot(independentFloorAssignments);
+        state.floorMonitorSubjectLabels = cloneExamSnapshot(independentFloorLabels);
         examDistributionWorkspace.officialSnapshot = examCoreWithoutReserve(payload.officialSnapshot);
         examDistributionWorkspace.workspace = examWorkspaceWithoutReserve(workspace);
         examDistributionWorkspace.officialEditWorkspace = examWorkspaceWithoutReserve(officialEditWorkspace);
@@ -2494,6 +2599,15 @@
         state.reserveTeacherAssignments = cloneExamSnapshot(
           Array.isArray(payload.reserveTeacherAssignments) ? payload.reserveTeacherAssignments : []
         );
+        state.floorMonitorAssignments = cloneExamSnapshot(
+          Array.isArray(payload.floorMonitorAssignments) ? payload.floorMonitorAssignments : []
+        );
+        state.floorMonitorSubjectLabels = cloneExamSnapshot(
+          payload.floorMonitorSubjectLabels && typeof payload.floorMonitorSubjectLabels === 'object' &&
+            !Array.isArray(payload.floorMonitorSubjectLabels) ? payload.floorMonitorSubjectLabels : {}
+        );
+        if (!validIndependentFloorMonitorAssignments(state.floorMonitorAssignments, payload.examSchedule, payload.teachers) ||
+            !validIndependentFloorMonitorSubjectLabels(state.floorMonitorSubjectLabels)) return false;
         // Legacy cloud/local data is migrated as official only. It cannot become
         // an active draft merely because it came from browser recovery storage.
         examDistributionWorkspace.officialSnapshot = Number(payload.schemaVersion) === 7

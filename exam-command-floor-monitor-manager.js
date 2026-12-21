@@ -88,9 +88,6 @@
       return;
     }
     const assignments = context.assignments || [];
-    const workspace = window.ExamDistributionWorkspace || {};
-    const activeMode = workspace.activeMode || null;
-    const hasSavedEditDraft = workspace.hasOfficialEditDraft === true;
     const disabled = !context.editable;
     const legacy = (context.legacyAssignments || []).map(item => {
       const who = item.displayName || context.teachers.find(person => person.id === String(item.teacherId))?.name || 'معلم محفوظ سابقاً';
@@ -183,33 +180,19 @@
         '<header class="fm-day-head"><div><strong>' + esc(day.day || 'يوم الاختبار') +
         '</strong><small>' + esc(day.date) + '</small></div><span>' + periods.length + ' فترة</span></header>' +
         periodCards + '<div class="fm-day-actions">' +
-        '<span>احفظ اليوم كاملاً؛ ويمكن الجمع بين أسماء المعلمين وأسماء «آخر» الخارجية.</span>' +
+        '<span>احفظ تكليفات مراقبي الدور لهذا اليوم مستقلاً؛ ويمكن الجمع بين أسماء المعلمين وأسماء «آخر» الخارجية.</span>' +
         '<button type="button" data-fm-save-day data-date="' + esc(day.date) + '"' +
-        (disabled ? ' disabled' : '') + '>حفظ اليوم في المسودة</button></div></article>';
+        (disabled ? ' disabled' : '') + '>حفظ اليوم مستقلاً</button></div></article>';
     }).join('');
     target.innerHTML = legacyPanel +
       '<p class="fm-intro">تُعرض الأيام والمواد تلقائياً من جدول الاختبارات. اختر مراقب الدور من دليل المعلمين، أو اختر «آخر» لإضافة اسم خارجي كما تريد ظهوره في الكشف. الاستثناء الفردي للمعلم في هذا التاريخ يمنعه من مقاعد اللجان فقط، ولا يمنع تكليفه مراقب دور ما دام لا يوجد تعارض فعلي مع لجنة أو مهمة مراقبة أخرى. تظهر ملاحظة الاستثناء بجوار اسم المعلم في القائمة. الأسماء الخارجية لا تُضاف إلى دليل المعلمين ولا تدخل في توزيع مراقبي اللجان أو حساب ساعاتهم.</p>' +
       cards;
     if (context.editable) {
-      const notice = activeMode === 'edit'
-        ? 'أنت تعدل مسودة التشكيلة الرسمية. زر «حفظ اليوم في المسودة» يحفظ الإضافة أو الحذف سحابياً داخل المسودة فقط؛ لا تتغير الكشوفات الرسمية أو المعاينة حتى تضغط «اعتماد التعديلات» من شريط مساحة العمل أعلى الصفحة.'
-        : activeMode === 'new'
-          ? 'أنت داخل مسودة توزيع جديدة. تغييرات مراقبي الدور تحفظ في المسودة فقط، ولا تصبح رسمية قبل اعتماد التوزيع.'
-          : 'أنت تشاهد التشكيلة الرسمية. أول حفظ يفتح مسودة تعديل رسمية مستقلة؛ تبقى الكشوفات الرسمية كما هي حتى اعتماد التعديلات.';
       target.insertAdjacentHTML('afterbegin',
-        '<p class="fm-draft-status" role="status">' + esc(notice) + '</p>');
-    } else if (hasSavedEditDraft && !activeMode) {
+        '<p class="fm-draft-status" role="status">سجل مراقبي الدور مستقل عن مسودة التشكيلة واعتمادها. اضغط «حفظ اليوم مستقلاً» لتحديث السجلات والطباعة وواتساب مباشرة، دون تغيير اللجان أو اعتماد التوزيع.</p>');
+    } else {
       target.insertAdjacentHTML('afterbegin',
-        '<section class="fm-draft-status" role="status">' +
-        '<strong>لديك مسودة تعديل محفوظة ولم تعتمد بعد.</strong>' +
-        '<p>الأسماء الظاهرة أدناه هي من النسخة الرسمية المعتمدة؛ لذلك قد ترى أسماء حذفتها من المسودة بعد تحديث الصفحة. لم يُفقد حذفك المحفوظ. استأنف المسودة لعرض التغييرات، ثم اضغط «اعتماد التعديلات» لنشرها رسمياً.</p>' +
-        '<button type="button" data-fm-resume-draft>استئناف مسودة التعديل المحفوظة</button>' +
-        '</section>');
-    } else if (!context.editable) {
-      target.insertAdjacentHTML('afterbegin',
-        '<p class="fm-readonly">' +
-        'أنت تشاهد النسخة الرسمية المعتمدة للقراءة فقط. لتمكين التعديل، افتح «تعديل التشكيلة الرسمية» من شريط مساحة العمل أعلى الصفحة، ثم اعتمد التعديلات بعد الانتهاء.' +
-        '</p>');
+        '<p class="fm-readonly">تعذر الحفظ الآن؛ تحقق من اتصال الكنترول وصلاحية مدير النظام ثم أعد المحاولة.</p>');
     }
   }
   document.addEventListener('DOMContentLoaded', () => {
@@ -222,26 +205,6 @@
       if (event.key === 'Escape') close();
     });
     $('floor-monitor-manager-content')?.addEventListener('click', async event => {
-      const resumeDraftButton = event.target.closest('button[data-fm-resume-draft]');
-      if (resumeDraftButton && !resumeDraftButton.disabled) {
-        const workspace = window.ExamDistributionWorkspace;
-        if (!workspace || typeof workspace.resume !== 'function') return;
-        resumeDraftButton.disabled = true;
-        resumeDraftButton.textContent = 'جارٍ استئناف المسودة...';
-        try {
-          const resumed = await workspace.resume('edit');
-          if (resumed) render();
-          else {
-            resumeDraftButton.disabled = false;
-            resumeDraftButton.textContent = 'استئناف مسودة التعديل المحفوظة';
-          }
-        } catch (error) {
-          console.error('Unable to resume saved floor-monitor draft', error);
-          resumeDraftButton.disabled = false;
-          resumeDraftButton.textContent = 'استئناف مسودة التعديل المحفوظة';
-        }
-        return;
-      }
       const removePerson = event.target.closest('button[data-fm-remove-person]');
       if (removePerson) {
         removePerson.closest('[data-fm-person-row]')?.remove();

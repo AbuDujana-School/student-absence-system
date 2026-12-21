@@ -369,13 +369,13 @@ function queueExamCloudSave(snapshot) {
   examCloudPendingPayload = snapshot;
   examCloudLastError = null;
   setExamCloudStatus('جارٍ حفظ التغييرات...', 'busy');
-  if (examReserveSaveInFlight || examReserveSavePreparing) return;
+  if (examIndependentLedgerSaveInFlight || examIndependentLedgerSavePreparing) return;
   if (examCloudSaveTimer) clearTimeout(examCloudSaveTimer);
   examCloudSaveTimer = setTimeout(() => { flushExamCloudSave(); }, 650);
 }
 
 function flushExamCloudSave() {
-  if (examReserveSaveInFlight) {
+  if (examIndependentLedgerSaveInFlight) {
     return Promise.resolve({
       ok: false, busy: true, conflict: examCloudConflict, revision: examCloudRevision
     });
@@ -476,8 +476,8 @@ function flushExamCloudSave() {
   return trackedPromise;
 }
 
-let examReserveSaveInFlight = false;
-let examReserveSavePreparing = false;
+let examIndependentLedgerSaveInFlight = false;
+let examIndependentLedgerSavePreparing = false;
 
 async function saveExamReserveAssignments(assignments) {
   if (examCloudAccess?.canManage !== true || examCloudAccess?.isGeneralAdmin !== true ||
@@ -489,8 +489,8 @@ async function saveExamReserveAssignments(assignments) {
     showToast('قائمة الاحتياط غير صالحة أو تجاوزت الحد المسموح.', 'error');
     return false;
   }
-  if (examReserveSaveInFlight || examReserveSavePreparing) return false;
-  examReserveSavePreparing = true;
+  if (examIndependentLedgerSaveInFlight || examIndependentLedgerSavePreparing) return false;
+  examIndependentLedgerSavePreparing = true;
   try {
     if (examCloudSaveTimer) {
       clearTimeout(examCloudSaveTimer);
@@ -504,8 +504,8 @@ async function saveExamReserveAssignments(assignments) {
       }
     }
     // Lock ordinary cloud saves only after the earlier queue is fully drained.
-    examReserveSaveInFlight = true;
-    examReserveSavePreparing = false;
+    examIndependentLedgerSaveInFlight = true;
+    examIndependentLedgerSavePreparing = false;
     const normalized = JSON.parse(JSON.stringify(assignments));
     const response = await examControlRequest('save_reserve_assignments', {
       expected_revision: examCloudRevision,
@@ -559,8 +559,119 @@ async function saveExamReserveAssignments(assignments) {
     }
     return false;
   } finally {
-    examReserveSaveInFlight = false;
-    examReserveSavePreparing = false;
+    examIndependentLedgerSaveInFlight = false;
+    examIndependentLedgerSavePreparing = false;
+    if (examCloudPendingPayload && !examCloudConflict && !examCloudSaveTimer) {
+      examCloudSaveTimer = setTimeout(() => { flushExamCloudSave(); }, 650);
+    }
+  }
+}
+
+function attachFloorMonitorLedgerToLocalEnvelope(envelope, assignments, subjectLabels) {
+  const strip = value => {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+    const next = { ...value };
+    delete next.floorMonitorAssignments;
+    delete next.floorMonitorSubjectLabels;
+    return next;
+  };
+  const next = {
+    ...envelope,
+    schemaVersion: 8,
+    floorMonitorAssignments: assignments,
+    floorMonitorSubjectLabels: subjectLabels
+  };
+  if (next.officialSnapshot) next.officialSnapshot = strip(next.officialSnapshot);
+  for (const key of ['workspace','officialEditWorkspace']) {
+    const workspace = next[key];
+    if (workspace && typeof workspace === 'object' && workspace.payload) {
+      next[key] = { ...workspace, payload: strip(workspace.payload) };
+    }
+  }
+  if (Array.isArray(next.recoveryWorkspaces)) {
+    next.recoveryWorkspaces = next.recoveryWorkspaces.map(record => {
+      const workspace = record?.workspace;
+      if (!workspace || typeof workspace !== 'object' || !workspace.payload) return record;
+      return { ...record, workspace: { ...workspace, payload: strip(workspace.payload) } };
+    });
+  }
+  return next;
+}
+
+async function saveExamFloorMonitorAssignments(assignments, subjectLabels = {}) {
+  if (examCloudAccess?.canManage !== true || examCloudAccess?.isGeneralAdmin !== true ||
+      EXAM_COMMITTEES_VIEWER_MODE || EXAM_CONTROL_IS_PREVIEW || examCloudConflict) {
+    showToast('حفظ سجل مراقبي الدور المستقل متاح لمدير النظام العام من النسخة الرسمية فقط.', 'warning');
+    return false;
+  }
+  if (!Array.isArray(assignments) || assignments.length > 2000 ||
+      !subjectLabels || typeof subjectLabels !== 'object' || Array.isArray(subjectLabels) ||
+      Object.keys(subjectLabels).length > 3000) {
+    showToast('قائمة مراقبي الدور أو تسميات المواد غير صالحة.', 'error');
+    return false;
+  }
+  if (examIndependentLedgerSaveInFlight || examIndependentLedgerSavePreparing) return false;
+  examIndependentLedgerSavePreparing = true;
+  try {
+    if (examCloudSaveTimer) {
+      clearTimeout(examCloudSaveTimer);
+      examCloudSaveTimer = null;
+    }
+    if (examCloudSaving || examCloudPendingPayload) {
+      const flushed = await flushExamCloudSave();
+      if (flushed?.ok !== true || examCloudPendingPayload || examCloudConflict || examCloudLastError) {
+        showToast('لم نحفظ مراقبي الدور لأن هناك تغييرات أخرى لم يكتمل حفظها. بقي السجل كما هو.', 'warning');
+        return false;
+      }
+    }
+    examIndependentLedgerSaveInFlight = true;
+    examIndependentLedgerSavePreparing = false;
+    const normalizedAssignments = JSON.parse(JSON.stringify(assignments));
+    const normalizedLabels = JSON.parse(JSON.stringify(subjectLabels));
+    const response = await examControlRequest('save_floor_monitor_assignments', {
+      expected_revision: examCloudRevision,
+      floor_monitor_assignments: normalizedAssignments,
+      floor_monitor_subject_labels: normalizedLabels
+    });
+    examCloudRevision = Number(response.revision) || (examCloudRevision + 1);
+    state.floorMonitorAssignments = normalizedAssignments;
+    state.floorMonitorSubjectLabels = normalizedLabels;
+    if (examCloudPendingPayload?.schemaVersion === 8) {
+      examCloudPendingPayload = attachFloorMonitorLedgerToLocalEnvelope(
+        examCloudPendingPayload, normalizedAssignments, normalizedLabels
+      );
+    }
+    const cached = readExamLocalCache();
+    const durableBase = cached?.payload?.schemaVersion === 8
+      ? cached.payload : StorageManager.serialize();
+    const durableEnvelope = attachFloorMonitorLedgerToLocalEnvelope(
+      durableBase, normalizedAssignments, normalizedLabels
+    );
+    const recoveryBase = examCloudPendingPayload?.schemaVersion === 8
+      ? examCloudPendingPayload : durableBase;
+    const recoveryEnvelope = attachFloorMonitorLedgerToLocalEnvelope(
+      recoveryBase, normalizedAssignments, normalizedLabels
+    );
+    const localSaved = writeExamLocalCache(recoveryEnvelope, examCloudRevision);
+    lastDurableExamSnapshot = JSON.parse(JSON.stringify(durableEnvelope));
+    setExamCloudStatus('تم حفظ مراقبي الدور مستقلاً • إصدار ' + examCloudRevision, 'good');
+    if (!localSaved) {
+      showToast('حُفظ مراقبو الدور سحابياً، لكن تعذر تحديث نسخة الاسترداد المحلية على هذا الجهاز.', 'warning');
+    }
+    return true;
+  } catch (error) {
+    if (error?.status === 409) {
+      examCloudConflict = true;
+      examCloudLastError = error;
+      setExamCloudStatus('تعارض نسخة • أعد تحميل الكنترول قبل حفظ مراقبي الدور', 'bad');
+      showToast('لم نحفظ مراقبي الدور بسبب وجود نسخة أحدث في جهاز آخر. أعد تحميل صفحة الكنترول ثم راجع القائمة.', 'warning');
+    } else {
+      showToast(error?.message || 'تعذر حفظ سجل مراقبي الدور المستقل.', 'error');
+    }
+    return false;
+  } finally {
+    examIndependentLedgerSaveInFlight = false;
+    examIndependentLedgerSavePreparing = false;
     if (examCloudPendingPayload && !examCloudConflict && !examCloudSaveTimer) {
       examCloudSaveTimer = setTimeout(() => { flushExamCloudSave(); }, 650);
     }
@@ -568,7 +679,8 @@ async function saveExamReserveAssignments(assignments) {
 }
 
 window.ExamControlCloud = {
-  saveReserveAssignments: saveExamReserveAssignments
+  saveReserveAssignments: saveExamReserveAssignments,
+  saveFloorMonitorAssignments: saveExamFloorMonitorAssignments
 };
 
 async function bootExamCloud() {

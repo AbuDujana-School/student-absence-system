@@ -15247,48 +15247,55 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
   // floor-duty signature list marks external names without inserting rows.
 });
 
-test("floor-monitor day save removes existing names even when their eligibility changed and allows a day with no floor monitors", async ({ page }) => {
-  const mark = message => console.log("[floor-monitor-day-save] " + message);
-  const quick = { timeout: 5000 };
-  const calls = await openExam(page, {
-    role:"admin",
-    payload:buildDutySwapFixture(),
-    workspaceMode:"new"
-  });
+test("floor-monitor ledger saves independently without any distribution workspace and persists an empty day", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  payload.examStages = [
+    { id:"grade9", label:"تاسع", sections:1, committeeNumbers:[1], sortOrder:9 }
+  ];
+  payload.examSchedule = [{
+    ...(payload.examSchedule?.[0] || {}),
+    id:"fm-independent-save-exam",
+    stageId:"grade9",
+    grade:"تاسع",
+    date:"2026/12/20",
+    day:"الأحد",
+    subject:"اللغة الإنجليزية",
+    periodId:"1",
+    start:"08:00",
+    end:"10:00",
+    startMin:480,
+    endMin:600,
+    hours:2
+  }];
+  payload.teachers = {
+    omani:[{
+      id:"fm-remove-existing-teacher",
+      name:"معلم مراقب الدور الحالي",
+      subject:"اللغة الإنجليزية",
+      nat:"عماني",
+      excludedDates:["2026/12/20"]
+    }],
+    expat:[]
+  };
+  payload.assignments = [];
+  payload.floorMonitorAssignments = [
+    { date:"2026/12/20", periodId:"1", subjectKey:"اللغه الانجليزيه",
+      teacherId:"fm-remove-existing-teacher" },
+    { date:"2026/12/20", periodId:"1", subjectKey:"اللغه الانجليزيه",
+      teacherId:"manual-floor:typed-remove-this", displayName:"اسم خارجي للحذف", manualOnly:true }
+  ];
+  payload.floorMonitorSubjectLabels = {
+    "2026/12/20|1|اللغه الانجليزيه":"اللغة الإنجليزية"
+  };
+  const calls = await openExam(page, { role:"admin", payload, workspaceMode:false });
   await expectExamBootComplete(page, 15000);
-  await page.evaluate(() => {
-    const base = state.examSchedule[0] || {};
-    state.examStages = [
-      { id:"grade9", label:"تاسع", sections:1, committeeNumbers:[1], sortOrder:9 }
-    ];
-    state.examSchedule = [
-      { ...base, id:"fm-remove-existing-exam", stageId:"grade9", grade:"تاسع",
-        date:"2026/12/20", day:"الأحد", subject:"اللغة الإنجليزية", periodId:"1",
-        start:"08:00", end:"10:00", startMin:480, endMin:600, hours:2 }
-    ];
-    state.teachers = {
-      omani:[{
-        id:"fm-remove-existing-teacher",
-        name:"معلم مراقب الدور الحالي",
-        subject:"اللغة الإنجليزية",
-        nat:"عماني",
-        excludedDates:["2026/12/20"]
-      }],
-      expat:[]
-    };
-    state.assignments = [];
-    state.floorMonitorAssignments = [
-      { date:"2026/12/20", periodId:"1", subjectKey:"اللغه الانجليزيه",
-        teacherId:"fm-remove-existing-teacher" },
-      { date:"2026/12/20", periodId:"1", subjectKey:"اللغه الانجليزيه",
-        teacherId:"manual-floor:typed-remove-this", displayName:"اسم خارجي للحذف", manualOnly:true }
-    ];
-    state.floorMonitorSubjectLabels = {};
-    state.coreTeacherStats = [{ id:"fm-remove-existing-teacher", hours:4 }];
-    state.teacherStats = state.coreTeacherStats;
-    state.coreReleaseMap = {};
-    state.releaseMap = {};
-  });
+  const before = await page.evaluate(() => ({
+    activeMode:window.ExamDistributionWorkspace.activeMode,
+    distributionVersion:StorageManager.serialize().officialSnapshot.distributionVersion,
+    assignments:JSON.stringify(StorageManager.serialize().officialSnapshot.assignments || []),
+    locks:JSON.stringify(StorageManager.serialize().officialSnapshot.lockedCommittees || {})
+  }));
+  expect(before.activeMode).toBeNull();
 
   await page.evaluate(() => window.openExamDistributionManager("settings"));
   await page.locator("#btn-floor-monitor-manager").click();
@@ -15296,67 +15303,44 @@ test("floor-monitor day save removes existing names even when their eligibility 
   await expect(card.locator("[data-fm-person-row]")).toHaveCount(2);
   await card.locator("[data-fm-person-row]").filter({ hasText:"اسم خارجي للحذف" })
     .locator("[data-fm-remove-person]").click();
-  await expect(card.locator("[data-fm-person-row]")).toHaveCount(1);
   await page.locator('#floor-monitor-manager-content .fm-day-card [data-fm-save-day]').click();
-
-  mark("waiting for cloud draft save");
   await expect(page.locator("#toast-container"))
-    .toContainText("حُفظ مراقبو الدور في المسودة فقط.", { timeout:10000 });
-  await expect.poll(() => calls.some(call => {
-    if (call.action !== "save_state" || !call.payload) return false;
-    const saved = corePayload(call.payload)?.floorMonitorAssignments || [];
-    return saved.some(item => item.teacherId === "fm-remove-existing-teacher") &&
-      !saved.some(item => item.displayName === "اسم خارجي للحذف");
-  }), { timeout:15000 }).toBe(true);
+    .toContainText("تم حفظ مراقبي الدور لهذا اليوم مستقلاً.", { timeout:15000 });
+  await expect.poll(() => calls.latestCloudPayload()?.floorMonitorAssignments || []).toEqual([
+    expect.objectContaining({ teacherId:"fm-remove-existing-teacher" })
+  ]);
+  expect(calls.filter(call => call.action === "save_floor_monitor_assignments")).toHaveLength(1);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
   await expect(card.locator("[data-fm-person-row]")).toHaveCount(1);
 
-  // Removing the last remaining person is a valid saved state for this exam day.
   await card.locator("[data-fm-person-row] [data-fm-remove-person]").click();
-  mark("checking resumed draft roster");
-  await expect(card.locator("[data-fm-person-row]")).toHaveCount(0, quick);
   await page.locator('#floor-monitor-manager-content .fm-day-card [data-fm-save-day]').click();
   await expect(page.locator("#toast-container"))
-    .toContainText("حُفظ مراقبو الدور في المسودة فقط.", { timeout:15000 });
-  await expect.poll(() => calls.some(call => {
-    if (call.action !== "save_state" || !call.payload) return false;
-    const saved = corePayload(call.payload)?.floorMonitorAssignments || [];
-    return !saved.some(item => item.date === "2026/12/20");
-  }), { timeout:15000 }).toBe(true);
+    .toContainText("تم حفظ مراقبي الدور لهذا اليوم مستقلاً.", { timeout:15000 });
+  await expect.poll(() => calls.latestCloudPayload()?.floorMonitorAssignments || []).toEqual([]);
+  const after = await page.evaluate(() => ({
+    activeMode:window.ExamDistributionWorkspace.activeMode,
+    officialAssignments:JSON.stringify(StorageManager.serialize().officialSnapshot.assignments || []),
+    officialLocks:JSON.stringify(StorageManager.serialize().officialSnapshot.lockedCommittees || {}),
+    distributionVersion:StorageManager.serialize().officialSnapshot.distributionVersion,
+    floor:state.floorMonitorAssignments
+  }));
+  expect(after.activeMode).toBeNull();
+  expect(after.officialAssignments).toBe(before.assignments);
+  expect(after.officialLocks).toBe(before.locks);
+  expect(after.distributionVersion).toBe(before.distributionVersion);
+  expect(after.floor).toEqual([]);
 
-  // Verify the saved empty day survives a fresh boot and a cloud re-read.
-  mark("reloading after persisted deletion");
   await page.reload({ waitUntil:"domcontentloaded" });
   await expectExamBootComplete(page, 15000);
-  mark("boot completed after reload");
-  const resumedDraft = await page.evaluate(async () => {
-    const workspace = window.ExamDistributionWorkspace;
-    if (!workspace) return false;
-    if (workspace.activeMode === "new") return true;
-    return await workspace.resume("new") === true;
-  });
-  expect(resumedDraft).toBe(true);
-  await page.waitForFunction(() =>
-    window.ExamDistributionWorkspace?.activeMode === "new", null, { timeout:15000 });
+  expect(await page.evaluate(() => state.floorMonitorAssignments)).toEqual([]);
   await page.evaluate(() => window.openExamDistributionManager("settings"));
   await page.locator("#btn-floor-monitor-manager").click();
-  await expect(card.locator("[data-fm-person-row]")).toHaveCount(0);
-  const persistedAfterReload = corePayload(calls.latestCloudPayload())?.floorMonitorAssignments || [];
-  expect(persistedAfterReload.some(item => item.date === "2026/12/20")).toBe(false);
-
-  const result = await page.evaluate(() => ({
-    floor:state.floorMonitorAssignments,
-    committeeAssignments:state.assignments
-  }));
-  expect(result.floor).toEqual([]);
-  expect(result.committeeAssignments.every(item => !item.inv1?.id && !item.inv2?.id)).toBe(true);
+  const restoredCard = page.locator('#floor-monitor-manager-content .fm-subject-card[data-subject-key="اللغه الانجليزيه"]');
+  await expect(restoredCard.locator("[data-fm-person-row]")).toHaveCount(0);
 });
 
-
-test("saved official-edit floor-monitor draft is clearly distinguished from the official roster after reload", async ({ page }) => {
-  const mark = message => console.log("[floor-monitor-reload] " + message);
-  const quick = { timeout: 5000 };
-  // This scenario includes a full reload and a second workspace hydration.
-  // Keep its timeout separate from the shorter, single-view browser cases.
+test("independent floor-monitor save remains immediate during an open official-edit workspace and after reload", async ({ page }) => {
   test.setTimeout(120000);
   const payload = buildDutySwapFixture();
   payload.distributionDirty = false;
@@ -15370,160 +15354,100 @@ test("saved official-edit floor-monitor draft is clearly distinguished from the 
     subjectKey:"اختبار اول",
     teacherId:"duty-swap-teacher-2"
   }];
-  await openExam(page, { role:"admin", payload, workspaceMode:false });
+  const calls = await openExam(page, { role:"admin", payload, workspaceMode:false });
   await expectExamBootComplete(page, 15000);
-  // Enter the official-edit workspace through the current three-card landing.
   await ensureDistributionManagerOpen(page);
   await page.locator("#edm-home-edit").click();
-  mark("waiting for workspace edit mode");
-  await expect.poll(() => page.evaluate(() =>
-    window.ExamDistributionWorkspace?.activeMode || null
-  ), { timeout:10000 }).toBe("edit");
-  mark("workspace edit mode active");
-  // The official-edit entry button is inside the distribution dialog.
-  // Close that dialog before opening the independent floor-monitor manager.
+  await expect.poll(() => page.evaluate(() => window.ExamDistributionWorkspace?.activeMode || null))
+    .toBe("edit");
+  const before = await page.evaluate(() => ({
+    assignments:JSON.stringify(state.assignments),
+    officialVersion:StorageManager.serialize().officialSnapshot.distributionVersion,
+    officialDraftRevision:StorageManager.serialize().officialEditWorkspace.baseRevision
+  }));
   await page.locator("#edm-close").click();
-  await expect(page.locator("#exam-distribution-manager")).toBeHidden();
-
-  mark("opening manager before deletion");
   await page.evaluate(() => window.openExamDistributionManager("settings"));
-  await page.locator("#btn-floor-monitor-manager").click(quick);
-  await expect(page.locator("#modal-floor-monitor-manager")).toBeVisible(quick);
+  await page.locator("#btn-floor-monitor-manager").click();
   const card = page.locator('#floor-monitor-manager-content .fm-subject-card[data-subject-key="اختبار اول"]');
   await expect(card.locator("[data-fm-person-row]")).toHaveCount(1);
-  await card.locator("[data-fm-remove-person]").click();
-  const dayOneCard = page.locator('#floor-monitor-manager-content .fm-day-card[data-fm-day-card="2026/12/20"]');
-  await dayOneCard.locator("[data-fm-save-day]").click();
+  await card.locator("[data-fm-person-row] [data-fm-remove-person]").click();
+  await page.locator('#floor-monitor-manager-content .fm-day-card [data-fm-save-day]').click();
   await expect(page.locator("#toast-container"))
-    .toContainText("حُفظ مراقبو الدور في المسودة فقط.", { timeout:15000 });
+    .toContainText("تم حفظ مراقبي الدور لهذا اليوم مستقلاً.", { timeout:15000 });
 
-  const beforeReload = await page.evaluate(() => ({
-    activeMode:window.ExamDistributionWorkspace.activeMode,
-    officialCount:StorageManager.serialize().officialSnapshot.floorMonitorAssignments.length,
-    draftCount:StorageManager.serialize().officialEditWorkspace.payload.floorMonitorAssignments.length
-  }));
-  expect(beforeReload).toEqual({ activeMode:"edit", officialCount:1, draftCount:0 });
+  const afterSave = await page.evaluate(() => {
+    const envelope = StorageManager.serialize();
+    return {
+      mode:window.ExamDistributionWorkspace.activeMode,
+      floor:envelope.floorMonitorAssignments,
+      officialHasFloor:Object.prototype.hasOwnProperty.call(envelope.officialSnapshot,"floorMonitorAssignments"),
+      draftHasFloor:Object.prototype.hasOwnProperty.call(envelope.officialEditWorkspace.payload,"floorMonitorAssignments"),
+      version:envelope.officialSnapshot.distributionVersion,
+      assignments:JSON.stringify(state.assignments),
+      draftRevision:envelope.officialEditWorkspace.baseRevision
+    };
+  });
+  expect(afterSave.mode).toBe("edit");
+  expect(afterSave.floor).toEqual([]);
+  expect(afterSave.officialHasFloor).toBe(false);
+  expect(afterSave.draftHasFloor).toBe(false);
+  expect(afterSave.version).toBe(before.officialVersion);
+  expect(afterSave.assignments).toBe(before.assignments);
+  expect(afterSave.draftRevision).toBe(before.officialDraftRevision);
+  expect(calls.filter(call => call.action === "save_floor_monitor_assignments")).toHaveLength(1);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 
   await page.reload({ waitUntil:"domcontentloaded", timeout:20000 });
   await expectExamBootComplete(page, 20000);
   expect(await page.evaluate(() => ({
     activeMode:window.ExamDistributionWorkspace.activeMode,
-    hasDraft:window.ExamDistributionWorkspace.hasOfficialEditDraft
-  }))).toEqual({ activeMode:null, hasDraft:true });
-
-  mark("opening manager after reload");
-  await page.evaluate(() => window.openExamDistributionManager());
-  await expect(page.locator("#edm-home-view")).toBeVisible(quick);
-  await page.locator("#edm-home-settings").click(quick);
-  await expect(page.locator("#edm-settings-view")).toBeVisible(quick);
-  await expect(page.locator("#btn-floor-monitor-manager")).toBeVisible(quick);
-  await page.locator("#btn-floor-monitor-manager").click(quick);
-  await expect(page.locator("#modal-floor-monitor-manager")).toBeVisible(quick);
-  await expect(page.locator("#floor-monitor-manager-content .fm-draft-status"))
-    .toContainText("لديك مسودة تعديل محفوظة ولم تعتمد بعد.");
-  await expect(page.locator("#floor-monitor-manager-content .fm-draft-status"))
-    .toContainText("الأسماء الظاهرة أدناه هي من النسخة الرسمية");
-  await expect(card.locator("[data-fm-person-row]")).toHaveCount(1, quick);
-  mark("official roster row confirmed; requesting resume");
-  await expect(page.locator("[data-fm-resume-draft]")).toBeVisible(quick);
-  await page.locator("[data-fm-resume-draft]").click(quick);
-  mark("resume button click returned");
-  await expect.poll(() => page.evaluate(() =>
-    window.ExamDistributionWorkspace?.activeMode || null
-  ), { timeout:10000 }).toBe("edit");
-  mark("workspace edit mode restored");
-  // Resuming the workspace may rebuild the main view and close the manager modal.
-  // Reopen it before asserting the draft-backed rows rendered by the manager.
-  const managerModal = page.locator("#modal-floor-monitor-manager");
-  if (!(await managerModal.isVisible())) {
-    mark("manager modal closed during resume; reopening");
-    await page.evaluate(() => window.openExamDistributionManager("settings"));
-    await page.locator("#btn-floor-monitor-manager").click(quick);
-    await expect(managerModal).toBeVisible(quick);
-  }
-  mark("checking that the removed floor monitor stays removed in the resumed draft");
-  await expect(card.locator("[data-fm-person-row]")).toHaveCount(0, quick);
-
-  const afterResume = await page.evaluate(() => ({
-    officialCount:StorageManager.serialize().officialSnapshot.floorMonitorAssignments.length,
-    draftCount:StorageManager.serialize().officialEditWorkspace.payload.floorMonitorAssignments.length,
-    liveCount:state.floorMonitorAssignments.length
-  }));
-  expect(afterResume).toEqual({ officialCount:1, draftCount:0, liveCount:0 });
-});
-
-test("manual floor-monitor edit remains downloadable when the cloud rejects its stale revision", async ({ page }) => {
-  const calls = await openExam(page, {
-    role: "admin",
-    payload: buildDutySwapFixture(),
-    saveStatus: 409
-  });
-  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  await page.evaluate(() => {
-    const base = state.examSchedule[0] || {};
-    state.examStages = [
-      { id:"grade9", label:"تاسع", sections:1, committeeNumbers:[1], sortOrder:9 }
-    ];
-    state.examSchedule = [
-      { ...base, id:"sync-floor-exam", stageId:"grade9", grade:"تاسع", date:"2026/12/20",
-        day:"الأحد", subject:"اللغة الإنجليزية", periodId:"1", start:"08:00", end:"10:00",
-        startMin:480, endMin:600, hours:2 }
-    ];
-    state.g11Selection = {};
-    state.g11ClassSettings = {};
-    state.g11CommitteeSubjects = {};
-    state.assignments = [];
-    state.floorMonitorAssignments = [];
-    state.teachers = { omani:[], expat:[] };
-    state.coreTeacherStats = [];
-    state.teacherStats = [];
-    state.coreReleaseMap = {};
-    state.releaseMap = {};
-  });
-
+    hasDraft:window.ExamDistributionWorkspace.hasOfficialEditDraft,
+    floor:state.floorMonitorAssignments
+  }))).toEqual({ activeMode:null, hasDraft:true, floor:[] });
   await page.evaluate(() => window.openExamDistributionManager("settings"));
   await page.locator("#btn-floor-monitor-manager").click();
-  await expect(page.locator("#floor-monitor-manager-content .fm-day-card")).toHaveCount(1);
+  await expect(page.locator('#floor-monitor-manager-content .fm-subject-card[data-subject-key="اختبار اول"] [data-fm-person-row]'))
+    .toHaveCount(0);
+  await expect(page.locator("[data-fm-resume-draft]")).toHaveCount(0);
+});
+
+test("independent floor-monitor save reports stale revisions without changing the saved ledger", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  payload.examStages = [{ id:"grade9", label:"تاسع", sections:1, committeeNumbers:[1], sortOrder:9 }];
+  payload.examSchedule = [{
+    ...(payload.examSchedule?.[0] || {}),
+    id:"sync-floor-exam", stageId:"grade9", grade:"تاسع", date:"2026/12/20",
+    day:"الأحد", subject:"اللغة الإنجليزية", periodId:"1", start:"08:00", end:"10:00",
+    startMin:480, endMin:600, hours:2
+  }];
+  payload.assignments = [];
+  payload.floorMonitorAssignments = [];
+  payload.floorMonitorSubjectLabels = {};
+  const calls = await openExam(page, {
+    role:"admin", payload, floorMonitorSaveStatus:409
+  });
+  await expectExamBootComplete(page, 15000);
+  await page.evaluate(() => window.openExamDistributionManager("settings"));
+  await page.locator("#btn-floor-monitor-manager").click();
   const subjectCard = page.locator("#floor-monitor-manager-content .fm-subject-card").first();
   await subjectCard.locator("[data-fm-person-choice]").selectOption("__other__");
   const externalName = subjectCard.locator("[data-fm-other-name]");
   await expect(externalName).toBeVisible();
   await externalName.fill("مراقب دور لم يصل حفظه سحابياً");
   await subjectCard.locator("[data-fm-add-person]").click();
-  await expect(subjectCard.locator("[data-fm-person-row]")).toContainText("مراقب دور لم يصل حفظه سحابياً");
   await page.locator("#floor-monitor-manager-content .fm-day-card [data-fm-save-day]").click();
 
-  await expect(page.locator("#exam-cloud-status")).toContainText("تعارض نسخة", { timeout: 15000 });
-  const result = await page.evaluate(() => {
-    const hasRecoveryName = payload => {
-      const core = payload?.schemaVersion === 8
-        ? (payload.workspace?.payload || payload.officialEditWorkspace?.payload || payload.officialSnapshot)
-        : payload;
-      return (core?.floorMonitorAssignments || []).some(item =>
-        item.displayName === "مراقب دور لم يصل حفظه سحابياً" && item.manualOnly === true
-      );
-    };
-    return {
-      conflict: examCloudConflict,
-      pending: examCloudPendingPayload,
-      liveStateHasName: hasRecoveryName(StorageManager.serialize()),
-      memoryBackupHasName: hasRecoveryName(examCloudLocalBackup?.payload),
-      primary: JSON.parse(localStorage.getItem("exam_control_local_cache_v1") || "null"),
-      quarantine: JSON.parse(localStorage.getItem("exam_control_local_quarantined_cache_v1") || "null")
-    };
-  });
-
+  await expect(page.locator("#exam-cloud-status")).toContainText("تعارض نسخة", { timeout:15000 });
+  const result = await page.evaluate(() => ({
+    conflict:examCloudConflict,
+    floor:state.floorMonitorAssignments,
+    saved:StorageManager.serialize().floorMonitorAssignments
+  }));
   expect(result.conflict).toBe(true);
-  expect(result.pending).toBeNull();
-  expect(result.liveStateHasName).toBe(false); // Roll back the rejected edit in the live editor.
-  expect(result.memoryBackupHasName).toBe(true); // Keep the attempted monitor edit downloadable.
-  expect(corePayload(result.primary.payload).floorMonitorAssignments.some(item =>
-    item.displayName === "مراقب دور لم يصل حفظه سحابياً" && item.manualOnly === true
-  )).toBe(true);
-  expect(corePayload(result.quarantine.snapshots[0].payload).floorMonitorAssignments.some(item =>
-    item.displayName === "مراقب دور لم يصل حفظه سحابياً" && item.manualOnly === true
-  )).toBe(true);
-  expect(calls.filter(call => call.action === "save_state")).toHaveLength(1);
+  expect(result.floor).toEqual([]);
+  expect(result.saved).toEqual([]);
+  expect(calls.filter(call => call.action === "save_floor_monitor_assignments")).toHaveLength(1);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
 test("ambiguous legacy floor-monitor records remain saved until an administrator selects their actual subject", async ({ page }) => {
@@ -15562,10 +15486,14 @@ test("ambiguous legacy floor-monitor records remain saved until an administrator
 
   await legacy.locator("[data-fm-legacy-subject]").selectOption("الرياضيات");
   await legacy.locator("[data-fm-legacy-resolve]").click();
-  await expect.poll(() => calls.some(call => call.action === "save_state" &&
-    call.payload?.floorMonitorAssignments?.some(item => item.teacherId === "legacy-floor-teacher" &&
+  await expect.poll(() => calls.some(call => call.action === "save_floor_monitor_assignments" &&
+    call.floor_monitor_assignments?.some(item => item.teacherId === "legacy-floor-teacher" &&
       item.subjectKey === "الرياضيات")), { timeout:15000 }).toBe(true);
   const resolved = await page.evaluate(() => state.floorMonitorAssignments);
+  expect(calls.latestCloudPayload().floorMonitorAssignments).toContainEqual(
+    expect.objectContaining({ teacherId:"legacy-floor-teacher", subjectKey:"الرياضيات" })
+  );
+  expect(calls.latestCloudPayload().officialSnapshot.floorMonitorAssignments).toBeUndefined();
   expect(resolved).toHaveLength(1);
   expect(resolved[0]).toMatchObject({
     date:"2026/12/20", periodId:"1", teacherId:"legacy-floor-teacher", subjectKey:"الرياضيات"

@@ -412,6 +412,25 @@ function validExamCorePayload(value: unknown, allowManualSameDayAssignments = fa
   return true;
 }
 
+export function validIndependentFloorMonitorLedger(
+  assignments: unknown,
+  subjectLabels: unknown,
+  officialSnapshot: unknown,
+): boolean {
+  const snapshot = isPlainObject(officialSnapshot) ? officialSnapshot : {};
+  const teachers = isPlainObject(snapshot.teachers) ? snapshot.teachers : {};
+  const schedule = Array.isArray(snapshot.examSchedule) ? snapshot.examSchedule : [];
+  if (!validFloorMonitorAssignments(assignments ?? [], teachers, schedule)) return false;
+  if (subjectLabels === undefined || subjectLabels === null) return true;
+  if (!isPlainObject(subjectLabels) || Object.keys(subjectLabels).length > 3000) return false;
+  return Object.entries(subjectLabels).every(([key, label]) =>
+    key.length <= 220 &&
+    /^\\d{4}\\/\\d{2}\\/\\d{2}\\|[^|]{1,64}\\|[^|]{1,120}$/.test(key) &&
+    validCalendarDate(key.split("|")[0]) &&
+    typeof label === "string" && label.trim().length > 0 && label.trim().length <= 160
+  );
+}
+
 function validWorkspaceEditorState(value: unknown): boolean {
   if (value === undefined) return true;
   if (!isPlainObject(value)) return false;
@@ -499,11 +518,16 @@ export function validExamPayload(value: unknown): value is Record<string, unknow
 
   const envelopeFields = new Set([
     "schemaVersion", "officialSnapshot", "workspace", "officialEditWorkspace", "recoveryWorkspaces",
-    "reserveTeacherAssignments",
+    "reserveTeacherAssignments", "floorMonitorAssignments", "floorMonitorSubjectLabels",
   ]);
   if (Object.keys(value).some(key => !envelopeFields.has(key)) ||
       !validExamCorePayload(value.officialSnapshot, true) ||
-      !validReserveTeacherAssignments(value.reserveTeacherAssignments)) return false;
+      !validReserveTeacherAssignments(value.reserveTeacherAssignments) ||
+      !validIndependentFloorMonitorLedger(
+        value.floorMonitorAssignments,
+        value.floorMonitorSubjectLabels,
+        value.officialSnapshot,
+      )) return false;
 
   const workspace = value.workspace ?? null;
   const officialEditWorkspace = value.officialEditWorkspace ?? null;

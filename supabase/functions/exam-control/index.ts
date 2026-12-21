@@ -4,6 +4,7 @@ import {
   isDelegatedExamWorkspaceSaveAllowed,
   preserveExamRecoveryArchiveWhenOmitted,
   validExamPayload,
+  validIndependentFloorMonitorLedger,
   validReserveTeacherAssignments,
 } from "./payload-validation.ts";
 
@@ -198,6 +199,95 @@ function stripReserveFromCore(payload: unknown): Record<string, unknown> {
   return core;
 }
 
+function storedFloorMonitorLedger(payload: unknown): {
+  assignments: unknown[];
+  subjectLabels: Record<string, unknown>;
+} {
+  if (!isPlainObject(payload)) return { assignments: [], subjectLabels: {} };
+  if (Array.isArray(payload.floorMonitorAssignments) ||
+      isPlainObject(payload.floorMonitorSubjectLabels)) {
+    return {
+      assignments: Array.isArray(payload.floorMonitorAssignments) ? payload.floorMonitorAssignments : [],
+      subjectLabels: isPlainObject(payload.floorMonitorSubjectLabels) ? payload.floorMonitorSubjectLabels : {},
+    };
+  }
+  const candidates: Array<{
+    assignments: unknown[];
+    subjectLabels: Record<string, unknown>;
+    updatedAt: number;
+    priority: number;
+  }> = [];
+  const add = (workspace: unknown, priority: number) => {
+    const record = isPlainObject(workspace) ? workspace : {};
+    const core = isPlainObject(record.payload) ? record.payload : record;
+    if (!Array.isArray(core.floorMonitorAssignments) &&
+        !isPlainObject(core.floorMonitorSubjectLabels)) return;
+    candidates.push({
+      assignments: Array.isArray(core.floorMonitorAssignments) ? core.floorMonitorAssignments : [],
+      subjectLabels: isPlainObject(core.floorMonitorSubjectLabels) ? core.floorMonitorSubjectLabels : {},
+      updatedAt: Date.parse(String(record.updatedAt || "")),
+      priority,
+    });
+  };
+  add(payload.workspace, 1);
+  add(payload.officialEditWorkspace, 0);
+  add(payload.officialSnapshot, 2);
+  (Array.isArray(payload.recoveryWorkspaces) ? payload.recoveryWorkspaces : []).forEach(record => {
+    if (isPlainObject(record)) add(record.workspace, 3);
+  });
+  if (payload.schemaVersion !== 8) add(payload, 2);
+  candidates.sort((left, right) => {
+    const leftTime = Number.isFinite(left.updatedAt) ? left.updatedAt : -Infinity;
+    const rightTime = Number.isFinite(right.updatedAt) ? right.updatedAt : -Infinity;
+    return rightTime - leftTime || left.priority - right.priority;
+  });
+  return candidates[0]
+    ? { assignments: candidates[0].assignments, subjectLabels: candidates[0].subjectLabels }
+    : { assignments: [], subjectLabels: {} };
+}
+
+function stripFloorMonitorFromCore(payload: unknown): Record<string, unknown> {
+  const core = isPlainObject(payload) ? { ...payload } : {};
+  delete core.floorMonitorAssignments;
+  delete core.floorMonitorSubjectLabels;
+  return core;
+}
+
+function attachIndependentFloorMonitorLedger(
+  envelope: Record<string, unknown>,
+  ledger: { assignments: unknown[]; subjectLabels: Record<string, unknown> },
+): Record<string, unknown> {
+  const next: Record<string, unknown> = {
+    ...envelope,
+    floorMonitorAssignments: ledger.assignments,
+    floorMonitorSubjectLabels: ledger.subjectLabels,
+  };
+  if (isPlainObject(envelope.officialSnapshot)) {
+    next.officialSnapshot = stripFloorMonitorFromCore(envelope.officialSnapshot);
+  }
+  for (const key of ["workspace", "officialEditWorkspace"] as const) {
+    const workspace = envelope[key];
+    if (isPlainObject(workspace) && isPlainObject(workspace.payload)) {
+      next[key] = { ...workspace, payload: stripFloorMonitorFromCore(workspace.payload) };
+    }
+  }
+  if (Array.isArray(envelope.recoveryWorkspaces)) {
+    next.recoveryWorkspaces = envelope.recoveryWorkspaces.map(record => {
+      if (!isPlainObject(record) || !isPlainObject(record.workspace) ||
+          !isPlainObject(record.workspace.payload)) return record;
+      return {
+        ...record,
+        workspace: {
+          ...record.workspace,
+          payload: stripFloorMonitorFromCore(record.workspace.payload),
+        },
+      };
+    });
+  }
+  return next;
+}
+
+
 function attachIndependentReserveAssignments(
   envelope: Record<string, unknown>,
   reserveAssignments: unknown[],
@@ -316,6 +406,98 @@ async function handle(req: Request): Promise<Response> {
       });
     }
 
+    if (body.action === "save_floor_monitor_assignments") {
+      const access = await getAccess(principal);
+      if (!access.can_manage || !access.is_general_admin) {
+        return reply(403, { error: "إدارة سجل مراقبي الدور المستقل متاحة لمدير النظام العام فقط." });
+      }
+      const assignmentsInput: unknown = body.floor_monitor_assignments;
+      const subjectLabelsInput: unknown = body.floor_monitor_subject_labels ?? {};
+      if (!Array.isArray(assignmentsInput) || !isPlainObject(subjectLabelsInput)) {
+        return reply(400, { error: "قائمة مراقبي الدور أو تسميات المواد غير صالحة." });
+      }
+      const expectedRevision = body.expected_revision;
+      if (typeof expectedRevision !== "number" || !Number.isSafeInteger(expectedRevision) || expectedRevision < 0) {
+        return reply(400, { error: "رقم إصدار بيانات الكنترول غير صالح." });
+      }
+      const { data: current, error: currentError } = await db.rpc("exam_control_fetch_state");
+      if (currentError) throw new Error("Unable to read Exam Control before saving its independent floor-monitor roster");
+      const currentRevision = Number(current?.revision || 0);
+      if (currentRevision !== expectedRevision) {
+        return reply(409, {
+          error: "توجد نسخة أحدث من بيانات الكنترول على جهاز آخر. أعد تحميل الصفحة قبل حفظ مراقبي الدور.",
+          revision: currentRevision,
+        });
+      }
+      if (!isPlainObject(current?.payload)) {
+        return reply(409, {
+          error: "لا توجد نسخة كنترول رسمية يمكن ربط سجل مراقبي الدور بها. حدّث الصفحة ثم حاول مجدداً.",
+          revision: currentRevision,
+        });
+      }
+      const currentPayload = current.payload;
+      const currentOfficial = currentPayload.schemaVersion === 8 && isPlainObject(currentPayload.officialSnapshot)
+        ? currentPayload.officialSnapshot : currentPayload;
+      const ledger = {
+        assignments: assignmentsInput,
+        subjectLabels: subjectLabelsInput,
+      };
+      if (!validIndependentFloorMonitorLedger(
+        ledger.assignments, ledger.subjectLabels, currentOfficial
+      )) {
+        return reply(400, { error: "قائمة مراقبي الدور أو تسميات المواد لا تطابق بنية جدول الكنترول." });
+      }
+      let nextEnvelope: Record<string, unknown>;
+      if (currentPayload.schemaVersion === 8) {
+        const reserveEnvelope = attachIndependentReserveAssignments(
+          currentPayload, storedReserveAssignments(currentPayload)
+        );
+        nextEnvelope = attachIndependentFloorMonitorLedger(reserveEnvelope, ledger);
+      } else if (currentPayload.schemaVersion === 7) {
+        nextEnvelope = {
+          schemaVersion: 8,
+          officialSnapshot: stripFloorMonitorFromCore(stripReserveFromCore(currentPayload)),
+          workspace: null,
+          officialEditWorkspace: null,
+          recoveryWorkspaces: [],
+          reserveTeacherAssignments: storedReserveAssignments(currentPayload),
+          floorMonitorAssignments: ledger.assignments,
+          floorMonitorSubjectLabels: ledger.subjectLabels,
+        };
+      } else {
+        return reply(409, {
+          error: "بنية بيانات الكنترول الحالية غير متوافقة مع الحفظ المستقل لمراقبي الدور. لم نغيّر أي بيانات.",
+          revision: currentRevision,
+        });
+      }
+      if (!validExamPayload(nextEnvelope)) {
+        return reply(400, { error: "تعذر التحقق من بيانات الكنترول مع سجل مراقبي الدور الجديد." });
+      }
+      const encoded = JSON.stringify(nextEnvelope);
+      if (encoded.length > 6_000_000) return reply(413, { error: "حجم بيانات الكنترول يتجاوز الحد المسموح." });
+      const { data: saved, error: saveError } = await db.rpc("exam_control_save_state", {
+        p_expected_revision: expectedRevision,
+        p_payload: nextEnvelope,
+        p_actor: principal.name,
+      });
+      if (saveError) throw new Error("Unable to save the independent Exam Control floor-monitor roster");
+      if (saved?.frozen === true) {
+        return reply(423, { error: "قسم الاختبارات مجمّد. لم يتم حفظ مراقبي الدور.", is_frozen: true });
+      }
+      if (saved?.ok !== true) {
+        return reply(409, {
+          error: "تغيّرت نسخة الكنترول أثناء حفظ مراقبي الدور. أعد تحميل الصفحة قبل إعادة المحاولة.",
+          revision: Number(saved?.revision || 0),
+        });
+      }
+      return reply(200, {
+        ok: true,
+        revision: Number(saved.revision),
+        updated_at: saved.updated_at,
+        floor_monitor_count: ledger.assignments.length,
+      });
+    }
+
     if (body.action === "save_reserve_assignments") {
       const access = await getAccess(principal);
       if (!access.can_manage || !access.is_general_admin) {
@@ -399,13 +581,13 @@ async function handle(req: Request): Promise<Response> {
       let currentStateForSave: Record<string, unknown> | null = null;
       if (isPlainObject(savePayload)) {
         const { data: current, error: currentError } = await db.rpc("exam_control_fetch_state");
-        if (currentError) throw new Error("Unable to preserve independent reserve records and Exam Control recovery data");
+        if (currentError) throw new Error("Unable to preserve independent reserve/floor-monitor records and Exam Control recovery data");
         currentStateForSave = isPlainObject(current) ? current : null;
         const currentPayload = isPlainObject(currentStateForSave?.payload)
           ? currentStateForSave.payload : null;
         if (currentPayload?.schemaVersion === 8 && savePayload.schemaVersion !== 8) {
           return reply(409, {
-            error: "هذه الصفحة أقدم من بنية الكنترول الحالية. حدّث الصفحة قبل حفظ أي تعديل حتى لا تفقد سجل الاحتياط المستقل.",
+            error: "هذه الصفحة أقدم من بنية الكنترول الحالية. حدّث الصفحة قبل حفظ أي تعديل حتى لا تفقد سجلات الاحتياط ومراقبي الدور المستقلة.",
             revision: Number(currentStateForSave?.revision || 0),
           });
         }
@@ -424,6 +606,10 @@ async function handle(req: Request): Promise<Response> {
           savePayload = attachIndependentReserveAssignments(
             requestedEnvelope,
             storedReserveAssignments(currentPayload),
+          );
+          savePayload = attachIndependentFloorMonitorLedger(
+            savePayload,
+            storedFloorMonitorLedger(currentPayload),
           );
         }
       }
