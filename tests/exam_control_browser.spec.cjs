@@ -20449,7 +20449,7 @@ test("teacher-day matrix moves a committee duty across dates and stages through 
   ];
   const teachers = [
     { id: "cross-day-source", name: "معلم يوم الأحد", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10"], excludedDates: [] },
-    { id: "cross-day-target", name: "معلم اليوم الهدف", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10"], excludedDates: [] },
+    { id: "cross-day-target", name: "معلم اليوم الهدف", nat: "عماني", subject: "الرياضة المدرسية", directoryGroup: "activities-sports", stageIds: ["grade9", "grade10"], excludedDates: [] },
     { id: "cross-day-displaced", name: "المراقب المزاح", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10"], excludedDates: [] }
   ];
   payload.teachers = { omani: teachers, expat: [] };
@@ -20505,6 +20505,12 @@ test("teacher-day matrix moves a committee duty across dates and stages through 
   await page.evaluate(() => window.openExamDistributionManager());
   await page.evaluate(() => {
     recomputeDerivedState({ skipReleaseOptimization: true });
+    // The target teacher is officially released for correction on the destination day.
+    // General Admin may still assign a committee manually in the approved edit workspace.
+    state.coreReleaseMap = {
+      "2026/12/24": new Set(["__release__:activities-sports|grade10|الرياضة المدرسية"])
+    };
+    state.releaseMap = state.coreReleaseMap;
     window.ExamInteractiveAssignmentEditor.setView("matrix");
   });
 
@@ -20537,7 +20543,8 @@ test("teacher-day matrix moves a committee duty across dates and stages through 
     targetTeacherCell: document.querySelector(
       '#edm-interactive-editor tr[data-editor-matrix-teacher="cross-day-target"] td[data-editor-matrix-date="2026/12/24"]'
     )?.textContent || ""
-  }));
+,
+    targetOverride: state.assignments.find(row => row.uid === "cross-day-thursday-paper_c2")?.adminManualDutyOverrideTeacherIds || []  }));
   expect(afterMove.sourceSeat).toBe("");
   expect(afterMove.targetSeat).toBe("cross-day-target");
   expect(afterMove.heldCount).toBe(2);
@@ -20546,6 +20553,7 @@ test("teacher-day matrix moves a committee duty across dates and stages through 
   expect(afterMove.heldIds).toContain("cross-day-displaced");
   expect(afterMove.scheduleDates).toEqual(["2026/12/20", "2026/12/24"]);
   expect(afterMove.targetTeacherCell).toContain("لجنة رقم 2");
+  expect(afterMove.targetOverride).toContain("cross-day-target");
 
   await expect(page.locator(
     '#edm-interactive-editor [data-editor-pool="held"] [data-editor-teacher="cross-day-source"]'
