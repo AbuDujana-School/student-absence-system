@@ -20630,6 +20630,16 @@ test("teacher-day matrix colors saved correction release green and actual floor-
   await expect(page.locator("#edm-interactive-editor")).toBeVisible();
   await page.evaluate(() => {
     recomputeDerivedState({ skipReleaseOptimization: true });
+    const seed = state.gradingReleaseSchedule.find(row =>
+      row.examId === "matrix-physics-paper" && row.groupId === "science" && row.status === "released"
+    );
+    if (!seed) throw new Error("The approved Physics correction row was not generated.");
+    // Reproduce the real table shape when one specialty has several approved correction dates.
+    state.gradingReleaseSchedule = state.gradingReleaseSchedule.filter(row => row.key !== seed.key).concat(
+      ["2026/12/24", "2026/12/27", "2026/12/28"].map(date => ({
+        ...seed, releaseDate: date, savedReleaseDate: date, status: "released"
+      }))
+    );
     window.ExamInteractiveAssignmentEditor.setView("matrix");
   });
   const matrix = page.locator("#edm-interactive-editor .edm-ie-matrix");
@@ -20640,7 +20650,7 @@ test("teacher-day matrix colors saved correction release green and actual floor-
   ];
   for (const id of correctionTeacherIds) {
     const row = matrix.locator('tr[data-editor-matrix-teacher="' + id + '"]');
-    await expect(row.locator('.matrix-task.correction')).toHaveCount(1);
+    await expect(row.locator('.matrix-task.correction')).toHaveCount(3);
     await expect(row.locator('.matrix-task.correction')).toContainText("تصحيح (ت)");
   }
   const floorRow = matrix.locator('tr[data-editor-matrix-teacher="matrix-floor-teacher"]');
