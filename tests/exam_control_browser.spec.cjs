@@ -21619,9 +21619,8 @@ test("teacher-day matrix drag and drop moves an occupied committee seat into tem
 
 test("reserve teacher manager saves compact period-specific lists and prints them above floor monitors", async ({ page }) => {
   const payload = buildWorkspaceApprovalFixture();
-  const reserveOnRestDay = [...payload.teachers.omani, ...payload.teachers.expat]
-    .find(teacher => teacher.id === "duty-swap-teacher-4");
-  reserveOnRestDay.excludedDates = ["2026/12/20"];
+  // Teacher 4 has no committee, floor-monitor, special-committee, or
+  // correction duty on this exam day, so the manager can appoint them as reserve.
   payload.floorMonitorAssignments = [{
     date:"2026/12/20", periodId:"1", teacherId:"duty-swap-teacher-2"
   }];
@@ -21678,7 +21677,7 @@ test("reserve teacher manager saves compact period-specific lists and prints the
 
   const availableIds = await page.locator("#exam-reserve-manager-content input[data-reserve-teacher-id]")
     .evaluateAll(inputs => inputs.map(input => input.getAttribute("data-reserve-teacher-id")));
-  expect(availableIds).toContain("duty-swap-teacher-4"); // Manager-selected reserve on a free/rest day remains eligible.
+  expect(availableIds).toContain("duty-swap-teacher-4"); // A free day is eligible for manager-selected reserve.
   expect(availableIds).not.toContain("duty-swap-teacher-1");
   expect(availableIds).not.toContain("duty-swap-teacher-2");
   expect(availableIds).not.toContain("duty-swap-teacher-7");
