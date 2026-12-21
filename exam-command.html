@@ -2325,9 +2325,19 @@
     }
     const serializeExamCore = StorageManager.serialize.bind(StorageManager);
     const hydrateExamCoreOriginal = StorageManager.hydrate.bind(StorageManager);
-    StorageManager.serializeCore = () => serializeExamCore();
-    StorageManager.hydrateCore = (payload, options = {}) =>
-      hydrateExamCoreOriginal(payload, { ...options, updateRollbackAnchor: false });
+    StorageManager.serializeCore = () => {
+      const core = serializeExamCore();
+      // Reserve appointments are a separately saved ledger, never a distribution
+      // input or an editable part of either official snapshot or draft workspace.
+      delete core.reserveTeacherAssignments;
+      return core;
+    };
+    StorageManager.hydrateCore = (payload, options = {}) => {
+      const independentReserve = cloneExamSnapshot(state.reserveTeacherAssignments || []);
+      const hydrated = hydrateExamCoreOriginal(payload, { ...options, updateRollbackAnchor: false });
+      if (hydrated) state.reserveTeacherAssignments = independentReserve;
+      return hydrated;
+    };
 
     StorageManager.serialize = () => {
       const current = StorageManager.serializeCore();
@@ -2344,7 +2354,8 @@
         officialSnapshot: cloneExamSnapshot(examDistributionWorkspace.officialSnapshot || current),
         workspace: cloneExamSnapshot(examDistributionWorkspace.workspace),
         officialEditWorkspace: cloneExamSnapshot(examDistributionWorkspace.officialEditWorkspace),
-        recoveryWorkspaces: cloneExamSnapshot(examDistributionWorkspace.recoveryWorkspaces || [])
+        recoveryWorkspaces: cloneExamSnapshot(examDistributionWorkspace.recoveryWorkspaces || []),
+        reserveTeacherAssignments: cloneExamSnapshot(state.reserveTeacherAssignments || [])
       };
     };
 
@@ -2366,6 +2377,12 @@
             !validExamWorkspaceRecord(officialEditWorkspace, 'edit') ||
             !payload.officialSnapshot || Number(payload.officialSnapshot.schemaVersion) !== 7) return false;
         if (!StorageManager.hydrateCore(payload.officialSnapshot, options)) return false;
+        // Read the new independent ledger; migrate reserve rows embedded in older v8 snapshots.
+        const savedReserve = Array.isArray(payload.reserveTeacherAssignments)
+          ? payload.reserveTeacherAssignments
+          : (Array.isArray(payload.officialSnapshot.reserveTeacherAssignments)
+            ? payload.officialSnapshot.reserveTeacherAssignments : []);
+        state.reserveTeacherAssignments = cloneExamSnapshot(savedReserve);
         examDistributionWorkspace.officialSnapshot = cloneExamSnapshot(payload.officialSnapshot);
         examDistributionWorkspace.workspace = cloneExamSnapshot(workspace);
         examDistributionWorkspace.officialEditWorkspace = cloneExamSnapshot(officialEditWorkspace);
@@ -2374,6 +2391,11 @@
       } else {
         if (!payload || ![5, 6, 7].includes(Number(payload.schemaVersion)) ||
             !StorageManager.hydrateCore(payload, options)) return false;
+        // Legacy reserve rows are promoted into the independent in-memory ledger;
+        // the next v8 save stores them beside, not inside, the distribution snapshot.
+        state.reserveTeacherAssignments = cloneExamSnapshot(
+          Array.isArray(payload.reserveTeacherAssignments) ? payload.reserveTeacherAssignments : []
+        );
         // Legacy cloud/local data is migrated as official only. It cannot become
         // an active draft merely because it came from browser recovery storage.
         examDistributionWorkspace.officialSnapshot = Number(payload.schemaVersion) === 7
@@ -6846,7 +6868,6 @@
         monitorNationalityByStageDate: JSON.parse(JSON.stringify(state.monitorNationalityByStageDate || {})),
         floorMonitorAssignments: JSON.parse(JSON.stringify(state.floorMonitorAssignments || [])),
         floorMonitorSubjectLabels: JSON.parse(JSON.stringify(state.floorMonitorSubjectLabels || {})),
-        reserveTeacherAssignments: JSON.parse(JSON.stringify(state.reserveTeacherAssignments || [])),
         auditLog: JSON.parse(JSON.stringify(state.auditLog || [])),
         distributionDirty: state.distributionDirty === true,
         dirtyReason: state.dirtyReason || '',
@@ -6864,7 +6885,6 @@
       state.monitorNationalityByStageDate = snapshot.monitorNationalityByStageDate;
       state.floorMonitorAssignments = snapshot.floorMonitorAssignments;
       state.floorMonitorSubjectLabels = snapshot.floorMonitorSubjectLabels || {};
-      state.reserveTeacherAssignments = snapshot.reserveTeacherAssignments || [];
       state.auditLog = snapshot.auditLog;
       state.distributionDirty = snapshot.distributionDirty;
       state.dirtyReason = snapshot.dirtyReason;
