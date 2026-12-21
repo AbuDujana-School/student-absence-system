@@ -3369,42 +3369,55 @@
       var previewFontsPending = false;
       var previewFontsFinished = false;
       var previewLoadTimer = null;
+      var previewPollTimer = null;
       function clearPreviewLoadTimer() {
         if (previewLoadTimer !== null) {
           root.clearTimeout(previewLoadTimer);
           previewLoadTimer = null;
         }
       }
+      function clearPreviewPollTimer() {
+        if (previewPollTimer !== null) {
+          root.clearInterval(previewPollTimer);
+          previewPollTimer = null;
+        }
+      }
       function closePreviewDialog() {
         clearPreviewLoadTimer();
+        clearPreviewPollTimer();
         if (dialog.isConnected) dialog.remove();
       }
       function failPreview(message) {
         if (previewSettled) return;
         previewSettled = true;
         clearPreviewLoadTimer();
+        clearPreviewPollTimer();
         status.textContent = message;
         status.style.color = '#fecaca';
         printButton.disabled = true;
         notify(message + ' أُغلقت المعاينة لإعادة التفاعل مع مركز الطباعة.','error');
         closePreviewDialog();
       }
-      frame.addEventListener('load',function () {
-        if (previewSettled) return;
+      // Do not rely exclusively on iframe.onload. Some Android WebViews and
+      // embedded Chromium shells can commit srcdoc without delivering that
+      // event to the parent listener. Poll the committed document as a
+      // compatibility fallback; the first about:blank document is ignored
+      // until the report root actually exists.
+      function checkPreviewFrameReady() {
+        if (previewSettled) {
+          clearPreviewPollTimer();
+          return;
+        }
         var previewDocument = null;
-        var previewUrl = '';
-        try {
-          previewDocument = frame.contentDocument;
-          previewUrl = previewDocument && previewDocument.URL || '';
-        } catch (_) {}
-        // An iframe can emit its initial about:blank load before its srcdoc
-        // navigation has committed. That is not a failed report: wait for the
-        // actual embedded document instead of closing the user's print center.
-        if (!previewDocument || previewUrl === 'about:blank' || previewDocument.readyState !== 'complete') return;
+        try { previewDocument = frame.contentDocument; } catch (_) {}
+        if (!previewDocument || previewDocument.readyState !== 'complete') return;
         var renderedRoot = null;
         try { renderedRoot = previewDocument.getElementById(ROOT_ID); } catch (_) {}
-        if (!renderedRoot || !renderedRoot.children.length) {
-          failPreview('تعذر عرض محتوى المعاينة داخل الصفحة.');
+        // The initial empty document and an in-progress srcdoc navigation are
+        // transient states, not a failed report.
+        if (!renderedRoot) return;
+        if (!renderedRoot.children.length) {
+          failPreview('وصلت صفحة المعاينة دون محتوى التقرير.');
           return;
         }
         if (!previewFontsFinished && previewDocument.fonts && previewDocument.fonts.ready) {
@@ -3413,15 +3426,11 @@
             previewDocument.fonts.ready.then(function () {
               previewFontsPending = false;
               previewFontsFinished = true;
-              if (!previewSettled) {
-                try { frame.dispatchEvent(new frame.contentWindow.Event('load')); } catch (_) {}
-              }
+              checkPreviewFrameReady();
             }).catch(function () {
               previewFontsPending = false;
               previewFontsFinished = true;
-              if (!previewSettled) {
-                try { frame.dispatchEvent(new frame.contentWindow.Event('load')); } catch (_) {}
-              }
+              checkPreviewFrameReady();
             });
           }
           return;
@@ -3446,11 +3455,13 @@
         } catch (_) {}
         previewSettled = true;
         clearPreviewLoadTimer();
+        clearPreviewPollTimer();
         status.textContent = 'المعاينة جاهزة';
         status.style.color = '#bbf7d0';
         printButton.disabled = false;
         printButton.style.opacity = '1';
-      });
+      }
+      frame.addEventListener('load',checkPreviewFrameReady);
       frame.addEventListener('error',function () {
         failPreview('حدث خطأ أثناء تحميل المعاينة.');
       },{once:true});
@@ -3522,6 +3533,9 @@
       // The overlay is a normal fixed body child; no native modal APIs are used.
       document.body.appendChild(dialog);
       frame.srcdoc = source;
+      // Readiness polling covers browsers which silently drop iframe load events.
+      previewPollTimer = root.setInterval(checkPreviewFrameReady,120);
+      checkPreviewFrameReady();
       try { dialog.focus({ preventScroll:true }); } catch (_) { try { dialog.focus(); } catch (__) {} }
       // A broken embedded WebView may never dispatch iframe load. Never leave
       // the native modal in the top layer indefinitely: restore the print center.

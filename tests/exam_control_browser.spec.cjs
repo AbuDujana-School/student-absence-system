@@ -6248,6 +6248,35 @@ test("official print center recovers touchend-only Android WebView taps", async 
   await expect(preview).toHaveCount(0);
 });
 
+test("preview readiness fallback succeeds when an embedded browser drops iframe load events", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.clock.setFixedTime(new Date("2026-12-20T04:00:00.000Z"));
+  await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#btn-print-menu").click();
+  await expect(page.locator("#modal-print-center")).toBeVisible();
+
+  // Simulate embedded Chromium/WebView builds that never deliver iframe.onload.
+  // The visible preview must become ready from document-state polling alone.
+  await page.evaluate(() => {
+    const nativeAdd = HTMLIFrameElement.prototype.addEventListener;
+    HTMLIFrameElement.prototype.addEventListener = function (type, listener, options) {
+      if (type === "load" && this.title === "معاينة المستند الرسمي قبل الطباعة") return;
+      return nativeAdd.call(this, type, listener, options);
+    };
+  });
+
+  await page.locator("[data-official-preview-kind=timetable]").click();
+  const dialog = page.locator("#official-print-preview-dialog");
+  await expect(dialog).toBeVisible();
+  await expect(page.locator("[data-preview-status]")).toHaveText("المعاينة جاهزة", { timeout: 12000 });
+  await expect(page.locator("[data-preview-print]")).toBeEnabled();
+  const frame = page.frameLocator('iframe[title="معاينة المستند الرسمي قبل الطباعة"]');
+  await expect(frame.locator("#official-exam-print-root .op-page").first()).toBeVisible();
+  await page.locator("[data-preview-close]").click();
+  await expect(dialog).toHaveCount(0);
+});
+
 test("preview load timeout closes the fixed preview overlay and restores print-center interaction", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.clock.install({ time: new Date("2026-12-20T04:00:00.000Z") });
@@ -6256,13 +6285,20 @@ test("preview load timeout closes the fixed preview overlay and restores print-c
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
 
-  // Simulate an embedded WebView that never reports iframe readiness.
+  // Simulate a broken embedded WebView that never commits the assigned
+  // srcdoc document and therefore remains on its initial empty about:blank page.
+  // Missing load events alone are covered by the polling-recovery regression above.
   await page.evaluate(() => {
-    const nativeAdd = HTMLIFrameElement.prototype.addEventListener;
-    HTMLIFrameElement.prototype.addEventListener = function (type, listener, options) {
-      if (type === "load" && this.title === "معاينة المستند الرسمي قبل الطباعة") return;
-      return nativeAdd.call(this, type, listener, options);
-    };
+    const descriptor = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, "srcdoc");
+    Object.defineProperty(HTMLIFrameElement.prototype, "srcdoc", {
+      configurable: true,
+      enumerable: descriptor.enumerable,
+      get() { return descriptor.get.call(this); },
+      set(value) {
+        if (this.title === "معاينة المستند الرسمي قبل الطباعة") return;
+        descriptor.set.call(this, value);
+      }
+    });
   });
   await page.locator("[data-official-preview-kind=timetable]").click();
   await expect(page.locator("#official-print-preview-dialog")).toBeVisible();
@@ -6272,6 +6308,7 @@ test("preview load timeout closes the fixed preview overlay and restores print-c
   await expect(page.locator("#official-whatsapp-title")).toBeVisible();
   await expect(page.locator("[data-official-preview-kind=timetable]")).toBeVisible();
 });
+
 
 test("all populated official reports preview on a mobile viewport with the full school-size fixture", async ({ page }) => {
   test.setTimeout(120000);
