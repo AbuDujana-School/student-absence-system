@@ -2443,25 +2443,30 @@ assert.ok(uiHelpers.includes('function getTeacherGroupGradingReleaseEntries(') &
   !directoryReleaseProjection.includes('excludedDates'),
   'Teacher department cards and group headings must show approved bulk subject release dates only; individual exclusions stay out of the group projection');
 assert.ok(floorConflictStart >= 0 && floorConflictEnd > floorConflictStart &&
-  !manualFloorConflictSource.includes('ConstraintValidator.isExcused') && !manualFloorConflictSource.includes('ConstraintValidator.isGradingReleaseDay') &&
+  !manualFloorConflictSource.includes('ConstraintValidator.isExcused') &&
+  manualFloorConflictSource.includes('ConstraintValidator.isGradingReleaseDay') &&
   independentFloorSaveStart >= 0 && independentFloorSaveEnd > independentFloorSaveStart &&
-  !independentFloorSaveSource.includes('ConstraintValidator.isExcused') && !independentFloorSaveSource.includes('ConstraintValidator.isGradingReleaseDay') &&
+  !independentFloorSaveSource.includes('ConstraintValidator.isExcused') &&
+  independentFloorSaveSource.includes('ConstraintValidator.isGradingReleaseDay') &&
   independentFloorCandidatesStart >= 0 && independentFloorCandidatesEnd > independentFloorCandidatesStart &&
-  !independentFloorCandidatesSource.includes('ConstraintValidator.isExcused') && !independentFloorCandidatesSource.includes('ConstraintValidator.isGradingReleaseDay') &&
+  !independentFloorCandidatesSource.includes('ConstraintValidator.isExcused') &&
+  independentFloorCandidatesSource.includes('ConstraintValidator.isGradingReleaseDay') &&
   independentFloorCandidatesSource.includes('currentGroupIds.has(teacher.id)'),
-  'Manual floor-monitor candidate, save and conflict paths must allow correction-release teachers while still rejecting other same-day conflicts');
+  'New floor-monitor candidates, saves and conflict messages must block correction-release days without treating a personal committee exception as a release; an existing selected row must stay available for removal');
 assert.ok(correctionMoveStart >= 0 && correctionMoveEnd > correctionMoveStart &&
   correctionMoveSource.includes('ConstraintValidator.isGradingReleaseDay(teacher,date,releasePlan.releaseMap)') &&
   correctionMoveSource.includes('floorChecker(teacher,{date})'),
   'Moving a correction-release date must still revalidate the full teacher cohort against committee and floor-monitor conflicts.');
 assert.ok(floorApprovalStart >= 0 && floorApprovalEnd > floorApprovalStart &&
-  !manualFloorApprovalSource.includes('ConstraintValidator.isExcused') && !manualFloorApprovalSource.includes('ConstraintValidator.isGradingReleaseDay') &&
+  !manualFloorApprovalSource.includes('ConstraintValidator.isExcused') &&
+  manualFloorApprovalSource.includes('ConstraintValidator.isGradingReleaseDay') &&
   finalFloorApprovalStart >= 0 && finalFloorApprovalEnd > finalFloorApprovalStart &&
-  !finalFloorApprovalSource.includes('ConstraintValidator.isExcused') && !finalFloorApprovalSource.includes('ConstraintValidator.isGradingReleaseDay') &&
+  !finalFloorApprovalSource.includes('ConstraintValidator.isExcused') &&
+  finalFloorApprovalSource.includes('ConstraintValidator.isGradingReleaseDay') &&
   finalFloorApprovalSource.includes('hasFloorDuty(person, committee)') &&
   rules.includes('this.isExcused(inv, c.date)') && allocation.includes('!ConstraintValidator.isExcused(teacher, committee.date)') &&
   allocation.includes('!ConstraintValidator.isGradingReleaseDay(teacher, committee.date, releaseMap)'),
-  'Floor duty is an optional manual exception on correction days; committee allocation still rejects unavailable teachers and same-day committee/floor double-booking remains blocked');
+  'Floor-monitor validation and official approval must reject correction-release dates, while personal committee exceptions remain independent and committee allocation still rejects unavailable teachers and same-day committee/floor double-booking');
 console.log('Exam Control external asset and offline stylesheet tests passed.');
 
 
