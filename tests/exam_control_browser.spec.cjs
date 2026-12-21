@@ -2752,6 +2752,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     });
     const originalOmaniRoster = state.teachers.omani;
     const originalStandbyPlan = state.standbyPlan;
+    const originalReserveAssignments = state.reserveTeacherAssignments;
     state.teachers.omani = originalOmaniRoster.concat([{ id:"official-reserve-1", name:"معلم احتياط فعلي" }]);
     state.standbyPlan = { byPeriod: {
       "2026/12/20|2": {
@@ -2759,8 +2760,13 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         additionalTeachers:[{ id:"official-print-6", name:"مرشح احتياط غير معتمد" }]
       }
     }};
-    state.standbyPlan.byPeriod["2026/12/20|2"].teachers.push({ id:"official-print-12-only", name:"معلم ثاني عشر حصري" });
-    state.standbyPlan.byPeriod["2026/12/20|2"].teachers.push({ id:"official-print-5", name:"معلم مراقبة إضافي" });
+    // The official signature sheet reads the separately saved reserve ledger,
+    // not the standby recommendation cache used by other panels.
+    state.reserveTeacherAssignments = [
+      { date:"2026/12/20", periodId:"2", teacherId:"official-reserve-1" },
+      { date:"2026/12/20", periodId:"2", teacherId:"official-print-12-only" },
+      { date:"2026/12/20", periodId:"2", teacherId:"official-print-5" }
+    ];
     const matrixWithReserveModel = ExamOfficialPrintCenter.matrixModel();
     const matrixWithReserve = ExamOfficialPrintCenter.matrixHtml();
     const signatureWithReserveModel = ExamOfficialPrintCenter.signatureModel("2026/12/20", "core", "2");
@@ -2786,6 +2792,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     const whatsappWithReserve = ExamOfficialPrintCenter.whatsappDailyMessage("2026/12/20");
     state.teachers.omani = originalOmaniRoster;
     state.standbyPlan = originalStandbyPlan;
+    state.reserveTeacherAssignments = originalReserveAssignments;
     const summaryModel = ExamOfficialPrintCenter.summaryModel();
     const summary = ExamOfficialPrintCenter.summaryHtml();
     const initialReleaseRows = ExamOfficialPrintCenter.releaseModel();
@@ -2963,6 +2970,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       signatureWordStarted,
       signatureWordContainsReserve,
       signatureWordContainsFloor,
+      signatureHtmlContainsReserve:signatureWithReserve.includes("معلم احتياط فعلي"),
+      signatureHtmlContainsFloor:signatureWithReserve.includes("معلم مراقب دور فعلي"),
       whatsappOmitsLegacyReserve: !whatsappWithReserve.includes("معلم احتياط فعلي") &&
         !whatsappWithReserve.includes("الاحتياط:"),
       whatsappReserveSuggestionExcluded: !whatsappWithReserve.includes("مرشح احتياط غير معتمد"),
@@ -3560,6 +3569,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.timetableHasTimes).toBe(true);
   expect(result.signatureHasMonitors).toBe(true);
   expect(result.signatureWordStarted).toBe(true);
+  expect(result.signatureHtmlContainsReserve).toBe(true);
+  expect(result.signatureHtmlContainsFloor).toBe(true);
   expect(result.signatureWordContainsReserve).toBe(true);
   expect(result.signatureWordContainsFloor).toBe(true);
   // The external name added in the active draft must not leak into official print output.
