@@ -1293,7 +1293,7 @@
       ? reserveGroupsOverride.reduce(function(all,group) {
           return all.concat((group.items || []).map(function(item,index) {
             return Object.assign({},item,{
-              periodId:group.id,periodLabel:group.label,serial:index + 1,
+              periodId:group.id,periodLabel:group.label,periodOrder:group.order,serial:index + 1,
               showPeriodLabel:reserveGroupsOverride.length > 1
             });
           }));
@@ -1399,7 +1399,7 @@
       var groups = new Map();
       items.forEach(function(item,index) {
         var key = String(item.periodId || 'default');
-        if (!groups.has(key)) groups.set(key,{label:val(item.periodLabel),items:[]});
+        if (!groups.has(key)) groups.set(key,{label:val(item.periodLabel),order:Number(item.periodOrder || 1),items:[]});
         groups.get(key).items.push({item:item,height:heights[index] || item.minHeight});
       });
       var multiplePeriods = groups.size > 1 || items.some(function(item) { return item.showPeriodLabel === true; });
@@ -1414,7 +1414,8 @@
         }).join('');
         var title = multiplePeriods && group.label
           ? 'الاحتياط — ' + group.label : 'الاحتياط';
-        return '<section class="floor-duty-section reserve-duty-section"><div class="floor-duty-title">' + esc(title) + '</div>' +
+        var gridColumn = multiplePeriods ? ' style="grid-column:' + (group.order === 2 ? '2' : '1') + '"' : '';
+        return '<section class="floor-duty-section reserve-duty-section"' + gridColumn + '><div class="floor-duty-title">' + esc(title) + '</div>' +
           '<table class="os-table floor-duty-table reserve-duty-table" dir="rtl"><colgroup>' +
           '<col style="width:8%"><col style="width:66%"><col style="width:26%"></colgroup>' +
           '<thead><tr><th>م</th><th>اسم الموظف</th><th>التوقيع</th></tr></thead>' +
@@ -1579,7 +1580,7 @@
         });
         var dailyReserveGroups = periodModels.map(function(entryModel) {
           return {
-            id:entryModel.period.id,label:entryModel.period.label,
+            id:entryModel.period.id,label:entryModel.period.label,order:periodModels.indexOf(entryModel) + 1,
             items:(entryModel.model.reserveTeachers || []).filter(function(item) {
               return val(item.name) && val(item.name) !== '—';
             })
