@@ -399,7 +399,7 @@
       return 'المعلم لديه تفريغ للتصحيح في هذا اليوم (' + dateValue + ') ولا يجوز تكليفه بمراقبة الدور.';
     }
     // Floor monitoring is an administrator-selected support duty, not a committee assignment.
-    // Teachers released for correction may still be selected for this duty manually.
+    // Teachers released for correction cannot receive this supervision duty on that date.
     // Floor monitors supervise corridors and common areas, not exam rooms.
     // Their teaching subject must not block a floor-monitor duty.
     // A dirty distribution is still the currently saved duty roster until a new
