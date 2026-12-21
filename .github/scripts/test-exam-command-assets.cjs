@@ -605,7 +605,9 @@ assert.ok(cloud.includes('saveFloorMonitorAssignments: saveExamFloorMonitorAssig
   'Floor-monitor manager and in-page controls must save to the independent ledger, not the distribution draft');
 assert.ok(payloadValidation.includes('validIndependentFloorMonitorLedger') &&
   browserTests.includes('save_floor_monitor_assignments') &&
-  browserTests.includes('independent floor-monitor save remains immediate during an open official-edit workspace'),
+  browserTests.includes('const savesBeforeIndependentFloor') &&
+  browserTests.includes('activeMode:window.ExamDistributionWorkspace?.activeMode || null') &&
+  browserTests.includes('whatsappHasNewExternalFloorMonitor'),
   'Independent floor-monitor persistence must have server validation and browser regression coverage');
 
 
