@@ -2877,7 +2877,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
           allText.includes("الفترة الأولى") && allText.includes("الفترة الثانية") &&
           allText.includes("لجنة رقم 1") && allText.includes("لجنة رقم 15");
       })(),
-      signatureFloorDutySeparated: signature.includes("مراقبو الدور") &&
+      signatureFloorDutySeparated: signature.includes("مراقب الدور") &&
         signature.includes("معلم مراقب دور فعلي") && signature.includes("مجيد العقمي") &&
         !signature.includes("فترة التكليف"),
       signatureFloorTableHasThreeColumnsAndSequence: (() => {
@@ -2917,7 +2917,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       signatureMonitorFontNoto12: printDocuments.signature.includes('font-size:12.2pt!important;font-weight:600!important;') &&
         printDocuments.signature.includes('font-family:"Noto Sans Arabic",sans-serif!important;'),
       signatureCommitteeNumberNoto: printDocuments.signature.includes('.sig-signature-table .sig-committee{width:15%!important;font-family:"Noto Kufi Arabic","Cairo","Noto Sans Arabic",sans-serif!important;font-size:11.2pt!important;font-weight:700!important;'),
-      signatureFloorNamesNoto: printDocuments.signature.includes('.floor-duty-table .floor-name{width:66%!important;padding:1mm 3mm!important;text-align:right!important;font-family:"Noto Sans Arabic",sans-serif!important;font-size:11.5pt!important;font-weight:600!important;'),
+      signatureFloorNamesNoto: printDocuments.signature.includes('.signature-duty-grid .floor-duty-table .floor-name{width:66%!important;padding:.55mm 1mm!important;font-size:10pt!important;font-weight:600!important;') &&
+        printDocuments.signature.includes('.signature-duty-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;'),
       signatureFloorTitleCenteredAndSerialNarrow: printDocuments.signature.includes('.floor-duty-title{height:7mm!important;min-height:7mm!important;max-height:7mm!important;display:flex!important;align-items:center!important;justify-content:center!important;') &&
         printDocuments.signature.includes('.floor-duty-table .floor-index{width:8%!important;') &&
         !printDocuments.signature.includes('.os-page,.os-page *{font-family:"Times New Roman"'),
@@ -21981,9 +21982,10 @@ test("teacher-day matrix drag and drop moves an occupied committee seat into tem
 
 test("reserve teacher manager saves compact period-specific lists and prints them above floor monitors", async ({ page }) => {
   const payload = buildWorkspaceApprovalFixture();
-  payload.floorMonitorAssignments = [{
-    date:"2026/12/20", periodId:"1", teacherId:"duty-swap-teacher-2"
-  }];
+  payload.floorMonitorAssignments = [
+    { date:"2026/12/20", periodId:"1", teacherId:"duty-swap-teacher-2" },
+    { date:"2026/12/20", periodId:"2", teacherId:"duty-swap-teacher-6" }
+  ];
   // Model the persisted committee row in its fully hydrated shape. The
   // ID-only fixture rows are intentionally sufficient for legacy hydration,
   // but are not a reliable direct input to the reserve availability check
@@ -22078,6 +22080,21 @@ test("reserve teacher manager saves compact period-specific lists and prints the
     const pages = pageStarts.map((start,index) => report.slice(start,pageStarts[index + 1] ?? report.length));
     const sectionTitles = [...report.matchAll(/<div class="floor-duty-title">([^<]+)<\/div>/g)]
       .map(match => match[1]);
+    const documentNode = document.createElement("div");
+    documentNode.innerHTML = report;
+    const pageDutyLists = [...documentNode.querySelectorAll(".os-page")].map(page => {
+      const readList = section => section ? ({
+        numbers:[...section.querySelectorAll("tbody .floor-index")].map(cell => cell.textContent.trim()),
+        names:[...section.querySelectorAll("tbody .floor-name")].map(cell => cell.textContent.trim())
+      }) : null;
+      return {
+        hasSideBySideGrid:!!page.querySelector(".signature-duty-grid"),
+        sectionOrder:[...(page.querySelector(".signature-duty-grid")?.children || [])].map(section =>
+          section.classList.contains("reserve-duty-section") ? "reserve" : "floor"),
+        reserve:readList(page.querySelector(".reserve-duty-section")),
+        floor:readList(page.querySelector(".floor-monitor-duty-section"))
+      };
+    });
     return {
       list,
       serialized:official.reserveTeacherAssignments || [],
@@ -22085,6 +22102,7 @@ test("reserve teacher manager saves compact period-specific lists and prints the
       reserveInsideWorkspace:official.officialEditWorkspace?.payload?.reserveTeacherAssignments || null,
       pages,
       sectionTitles,
+      pageDutyLists,
       report,
       whatsappMessage:window.ExamOfficialPrintCenter.whatsappDailyMessage("2026/12/20"),
       assignments:JSON.stringify(state.assignments),
@@ -22106,21 +22124,33 @@ test("reserve teacher manager saves compact period-specific lists and prints the
   expect(result.whatsappMessage).not.toContain("تفاصيل اللجان");
   expect(result.pages).toHaveLength(2);
   expect(result.sectionTitles).toEqual([
-    "الاحتياط — الفترة الأولى",
-    "الاحتياط — الفترة الثانية",
-    "مراقبو الدور"
+    "الاحتياط",
+    "مراقب الدور",
+    "الاحتياط",
+    "مراقب الدور"
   ]);
-  expect(result.pages[0]).toContain('class="reserve-duty-columns" dir="rtl"');
-  expect(result.pages[0]).toContain('class="floor-duty-section reserve-duty-section" style="grid-column:1"');
-  expect(result.pages[0]).toContain('class="floor-duty-section reserve-duty-section" style="grid-column:2"');
-  expect(result.pages[0].indexOf("الاحتياط — الفترة الأولى"))
-    .toBeLessThan(result.pages[0].indexOf("الاحتياط — الفترة الثانية"));
-  expect(result.pages[0].indexOf("الاحتياط — الفترة الثانية"))
-    .toBeLessThan(result.pages[0].indexOf("مراقبو الدور"));
-  expect(result.pages[1]).not.toContain("الاحتياط");
+  expect(result.pages[0]).toContain('class="signature-duty-grid"');
+  expect(result.pages[1]).toContain('class="signature-duty-grid"');
+  expect(result.sectionTitles.every(title => !title.includes("الفترة الأولى") && !title.includes("الفترة الثانية"))).toBe(true);
+  expect(result.pageDutyLists).toEqual([
+    {
+      hasSideBySideGrid:true,
+      sectionOrder:["reserve","floor"],
+      reserve:{numbers:["1","2","3"],names:["معلم تبديل 4","سالم عبدالله","راشد حمد"]},
+      floor:{numbers:["1"],names:["معلم تبديل 2"]}
+    },
+    {
+      hasSideBySideGrid:true,
+      sectionOrder:["reserve","floor"],
+      reserve:{numbers:["1","2"],names:["معلم تبديل 5","حمد سعيد"]},
+      floor:{numbers:["1"],names:["معلم تبديل 6"]}
+    }
+  ]);
   expect(result.pages[0]).toContain("سالم عبدالله");
   expect(result.pages[0]).toContain("راشد حمد");
-  expect(result.pages[0]).toContain("حمد سعيد");
+  expect(result.pages[0]).not.toContain("حمد سعيد");
+  expect(result.pages[1]).toContain("حمد سعيد");
+  expect(result.pages[1]).toContain("معلم تبديل 6");
   expect(result.assignments).toBe(committeeBefore);
   expect(result.floor).toBe(floorBefore);
   expect(await page.evaluate(() => window.ExamDistributionWorkspace?.activeMode || null)).toBe(null);
