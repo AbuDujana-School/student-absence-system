@@ -2634,10 +2634,29 @@
     return true;
   }
 
+  function availableOfficialPrintDates() {
+    // Print date selectors must cover every official date represented by a
+    // report: exams, special sessions and approved grading-release duties.
+    // Read the same approved snapshot used by the report renderers so a draft
+    // cannot add or remove dates from an official print range.
+    return withPrintDataSnapshot(function () {
+      var records = activeRecords();
+      var special = specialCommitteeRecords();
+      var correctionDates = (Array.isArray(state.gradingReleaseSchedule)
+        ? state.gradingReleaseSchedule : [])
+        .filter(function (row) { return row && row.status === 'released'; })
+        .map(function (row) {
+          return dateKey(row.releaseDate || row.savedReleaseDate || row.date);
+        });
+      return Array.from(new Set(uniqueDates(records).concat(
+        special.map(function (record) { return dateKey(record.date); }),
+        correctionDates
+      ).filter(Boolean))).sort();
+    });
+  }
+
   function printDatesFromControls() {
-    var available = Array.from(new Set(uniqueDates(activeRecords()).concat(
-      specialCommitteeRecords().map(function (record) { return dateKey(record.date); })
-    ))).sort();
+    var available = availableOfficialPrintDates();
     var mode = document.getElementById('official-print-date-mode');
     var selectedMode = mode ? mode.value : 'all';
     if (selectedMode === 'single') {
@@ -2669,7 +2688,7 @@
     var status = document.getElementById('official-print-date-status');
     if (status) status.textContent = dates.length
       ? 'سيُطبّق هذا النطاق على المستندات الرسمية: ' + printDateRangeLabel(dates)
-      : 'اختر تاريخاً صحيحاً أو نطاقاً يحتوي أيام اختبارات مسجلة.';
+      : 'اختر تاريخاً صحيحاً أو نطاقاً يحتوي أيام اختبارات أو تفريغ معتمدة.';
   }
   function whatsappDailyDatesFromSnapshot() {
     // Derive the daily-message window from the active official schedule. Keep
@@ -2990,6 +3009,9 @@
       '> 🗓 *التاريخ:* `' + formattedDate + '`',
       '━━━━━━━━━━━━━━'
     ];
+
+    // First reproduce the requested teacher-facing roster: all period name
+    // lists come before any committee-level detail.
     visiblePeriods.forEach(function (period, index) {
       if (index) lines.push('──────────────');
       lines.push('');
@@ -2997,43 +3019,53 @@
       lines.push('> _⏰ يبدأ الاختبار الساعة:_ *' + period.startLabel + '*');
       lines.push('');
       lines.push(period.names.length
-        ? period.names.map(function (name, nameIndex) { return (nameIndex + 1) + '. ' + name; }).join('\n')
+        ? period.names.map(function (name, nameIndex) {
+            return (nameIndex + 1) + '. ' + name;
+          }).join('\n')
         : 'لا توجد أسماء مراقبين مسندة في التكليفات المحفوظة.');
-      if (period.committeeDetails && period.committeeDetails.length) {
-        lines.push('');
-        lines.push('*تفاصيل اللجان وتكليفات المراقبين:*');
-        period.committeeDetails.forEach(function (item) {
-          var monitorText=item.monitors.map(function (monitor) {
-            return monitor.name+' ('+monitor.role+')';
-          }).join('، ');
-          lines.push('• '+item.label+' — '+item.stage+
-            (item.subject?' · '+item.subject:'')+': '+monitorText);
-        });
-      }
-      if (period.floorNames && period.floorNames.length) {
-        lines.push('مراقبو الدور: '+period.floorNames.join('، '));
-      }
-
     });
+
+    var periodsWithDetails = visiblePeriods.filter(function (period) {
+      return (period.committeeDetails && period.committeeDetails.length) ||
+        (period.floorNames && period.floorNames.length);
+    });
+    if (periodsWithDetails.length) {
+      lines.push('');
+      lines.push('*تفاصيل اللجان وتكليفات المراقبين:*');
+      periodsWithDetails.forEach(function (period) {
+        lines.push('');
+        lines.push('*' + period.label + '*');
+        (period.committeeDetails || []).forEach(function (item) {
+          var monitorText = item.monitors.map(function (monitor) {
+            return monitor.name + ' (' + monitor.role + ')';
+          }).join('، ');
+          lines.push('• ' + item.label + ' — ' + item.stage +
+            (item.subject ? ' · ' + item.subject : '') + ': ' + monitorText);
+        });
+        if (period.floorNames && period.floorNames.length) {
+          lines.push('مراقبو الدور: ' + period.floorNames.join('، '));
+        }
+      });
+    }
+
     if (correctionEntries.length) {
       lines.push('');
       lines.push('*تكليفات التصحيح (ت):*');
-      correctionEntries.forEach(function (item,index) {
-        lines.push((index+1)+'. '+item.name+
-          (item.stage?' — '+item.stage:'')+
-          (item.subject?' · '+item.subject:''));
+      correctionEntries.forEach(function (item, index) {
+        lines.push((index + 1) + '. ' + item.name +
+          (item.stage ? ' — ' + item.stage : '') +
+          (item.subject ? ' · ' + item.subject : ''));
       });
     }
     if (unmatchedFloorNames.length) {
       lines.push('');
-      lines.push('*مراقبو الدور:* '+unmatchedFloorNames.join('، '));
+      lines.push('*مراقبو الدور:* ' + unmatchedFloorNames.join('، '));
     }
     lines.push('');
     lines.push('*والله ولي التوفيق*');
     lines.push('━━━━━━━━━━━━━');
     return lines.join('\n');
   }
-
   function renderWhatsAppDailyControls(preferredDate) {
     var section = document.getElementById('official-print-center-controls');
     if (!section) return;
@@ -3520,9 +3552,7 @@
   function refreshDateOptions() {
     var records = activeRecords();
     var special = specialCommitteeRecords();
-    var dates = Array.from(new Set(uniqueDates(records).concat(special.map(function (record) {
-      return dateKey(record.date);
-    })))).sort();
+    var dates = availableOfficialPrintDates();
     var fields = [
       ['official-print-date-single','اختر يوم الاختبار'],
       ['official-print-date-from','من تاريخ'],
