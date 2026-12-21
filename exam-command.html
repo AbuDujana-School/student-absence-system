@@ -4663,16 +4663,14 @@
         showToast(reason,'error');
         return {ok:false,reason};
       }
-      // A reserve-only or floor-monitor-only change does not rewrite the
-      // correction schedule, decision dates, teacher directory, or committee
-      // subject map. Do not let an unchanged legacy correction warning block
-      // saving those independent duties. Any change to a release source still
-      // runs the complete release validator before official approval.
+      // Committee-seat, reserve, and floor-monitor edits do not rewrite the
+      // correction schedule or the manager's release decisions. A change to
+      // an actual release input (schedule, stage/class subjects, teacher roster,
+      // or decision) still runs the full release validator before approval.
       const releaseValidationKeys = [
-        'examSchedule','examStages','monitorCountByStageDate','assignments',
-        'teachers','teacherDirectorySubjectOverrides','enableGradingRelease',
-        'gradingReleasePolicy','gradingReleaseDecisions','g11Selection',
-        'g11CommitteeSubjects','g11ClassSettings','grade12DedicatedTeacherIds'
+        'examSchedule','examStages','teachers','teacherDirectorySubjectOverrides',
+        'enableGradingRelease','gradingReleasePolicy','gradingReleaseDecisions',
+        'g11Selection','g11CommitteeSubjects','g11ClassSettings','grade12DedicatedTeacherIds'
       ];
       const canonicalizeReleaseValidationValue = value => {
         if (Array.isArray(value)) return value.map(canonicalizeReleaseValidationValue);
