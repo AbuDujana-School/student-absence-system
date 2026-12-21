@@ -490,12 +490,11 @@ assert.deepEqual(interactiveFontSizes, [],
 assert.ok(interactiveEditor.includes("grid-template-columns:minmax(0,1fr)"),
   'Each committee must stack its two monitor seats vertically so names and teacher workload details remain readable');
 assert.ok(interactiveEditor.includes("grid-template-columns:minmax(0,1fr) clamp(224px,17vw,240px)") &&
-  interactiveEditor.includes("edm-ie-storage{position:sticky;top:10px;align-self:start;z-index:8;max-height:calc(100vh - 20px);overflow:visible") &&
-  interactiveEditor.includes("edm-ie-pools{max-height:calc(100vh - 310px);min-height:120px;overflow-y:auto;overflow-x:hidden") &&
+  interactiveEditor.includes("edm-ie-storage{position:static;top:auto;align-self:start;display:flex;flex-direction:column;width:100%;max-width:245px;height:auto;max-height:none;overflow:visible") &&
+  interactiveEditor.includes("edm-ie-pools{max-height:58vh;min-height:120px;overflow-y:auto;overflow-x:hidden") &&
   interactiveEditor.includes("@media(max-width:1024px)") &&
-  interactiveEditor.includes("edm-ie-storage{position:sticky;top:8px;z-index:8;max-height:calc(100vh - 16px);overflow:visible") &&
   interactiveEditor.includes("@media(max-width:560px)"),
-  'The storage tray must remain sticky beside the matrix while long teacher pools scroll independently at desktop, tablet and phone widths.');
+  'The storage tray must remain in normal page flow while long teacher pools scroll independently at desktop, tablet and phone widths.');
 assert.ok(
   interactiveEditor.includes("#0F2A44") &&
   interactiveEditor.includes("#C59B27") &&
