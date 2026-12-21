@@ -154,15 +154,32 @@ function storedReserveAssignments(payload: unknown): unknown[] {
     // Promote the most recently editable envelope copy before falling back to
     // the approved baseline, so an independent save never drops existing names.
     const candidates = [
-      isPlainObject(payload.workspace) && isPlainObject(payload.workspace.payload)
-        ? payload.workspace.payload.reserveTeacherAssignments : null,
-      isPlainObject(payload.officialEditWorkspace) && isPlainObject(payload.officialEditWorkspace.payload)
-        ? payload.officialEditWorkspace.payload.reserveTeacherAssignments : null,
-      isPlainObject(payload.officialSnapshot)
-        ? payload.officialSnapshot.reserveTeacherAssignments : null,
-    ];
-    const saved = candidates.find(Array.isArray);
-    return saved || [];
+      {
+        rows: isPlainObject(payload.workspace) && isPlainObject(payload.workspace.payload)
+          ? payload.workspace.payload.reserveTeacherAssignments : null,
+        updatedAt: isPlainObject(payload.workspace) ? Date.parse(String(payload.workspace.updatedAt || "")) : Number.NaN,
+        priority: 1,
+      },
+      {
+        rows: isPlainObject(payload.officialEditWorkspace) && isPlainObject(payload.officialEditWorkspace.payload)
+          ? payload.officialEditWorkspace.payload.reserveTeacherAssignments : null,
+        updatedAt: isPlainObject(payload.officialEditWorkspace)
+          ? Date.parse(String(payload.officialEditWorkspace.updatedAt || "")) : Number.NaN,
+        priority: 0,
+      },
+      {
+        rows: isPlainObject(payload.officialSnapshot)
+          ? payload.officialSnapshot.reserveTeacherAssignments : null,
+        updatedAt: Number.NaN,
+        priority: 2,
+      },
+    ].filter(item => Array.isArray(item.rows));
+    candidates.sort((left, right) => {
+      const leftTime = Number.isFinite(left.updatedAt) ? left.updatedAt : -Infinity;
+      const rightTime = Number.isFinite(right.updatedAt) ? right.updatedAt : -Infinity;
+      return rightTime - leftTime || left.priority - right.priority;
+    });
+    return candidates[0]?.rows || [];
   }
   return Array.isArray(payload.reserveTeacherAssignments) ? payload.reserveTeacherAssignments : [];
 }
