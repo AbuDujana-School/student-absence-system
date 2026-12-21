@@ -1476,7 +1476,7 @@
           '</tr></thead><tbody>' + body + '</tbody></table>';
       }
       pageBody += reserveSectionHtml(pageReserves,pageReserveHeights) +
-        floorSectionHtml(pageFloors,pageFloorHeights) + '</section>';
+        floorSectionHtml(pageFloors, pageFloorHeights) + '</section>';
       return pageBody;
     }
 
