@@ -21581,6 +21581,173 @@ test("teacher-day matrix frees a monitor with a fully available cover and preser
   expect(calls.filter(call => call.action === "save_state").length).toBeGreaterThan(0);
 });
 
+test("assignment movement engine applies explicit SWAP, MOVE and ROTATE only to authorized Grade 9-11 seats", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  payload.examStages = [
+    { id: "grade9", label: "تاسع", sections: 4, committeeNumbers: [1,2,3,4], sortOrder: 9, tone: "grade9" },
+    { id: "grade12", label: "ثاني عشر", sections: 1, committeeNumbers: [1], sortOrder: 12, tone: "grade12" }
+  ];
+  payload.examSchedule = [
+    {
+      id: "movement-paper", stageId: "grade9", grade: "تاسع", day: "الأحد",
+      date: "2026/12/20", periodId: "1", start: "08:00", end: "10:00",
+      startMin: 480, endMin: 600, hours: 2, subject: "اللغة العربية",
+      subjKeys: ["اللغة العربية"]
+    },
+    {
+      id: "movement-g12-paper", stageId: "grade12", grade: "ثاني عشر", day: "الأحد",
+      date: "2026/12/20", periodId: "1", start: "08:00", end: "10:00",
+      startMin: 480, endMin: 600, hours: 2, subject: "اللغة العربية",
+      subjKeys: ["اللغة العربية"]
+    }
+  ];
+  payload.teachers = {
+    omani: [
+      ...["a","b","c","d"].map(letter => ({
+        id: "movement-" + letter,
+        name: "مراقب " + letter.toUpperCase(),
+        nat: "عماني",
+        subject: "أخصائي",
+        directoryGroup: "specialists",
+        stageIds: ["grade9"],
+        excludedDates: []
+      })),
+      {
+        id: "movement-g12", name: "مراقب الثاني عشر", nat: "عماني",
+        subject: "أخصائي", directoryGroup: "specialists",
+        stageIds: ["grade12"], excludedDates: []
+      }
+    ],
+    expat: []
+  };
+  payload.monitorCountByStageDate = {
+    "grade9|2026/12/20": 1,
+    "grade12|2026/12/20": 1
+  };
+  payload.monitorNationalityByStageDate = {};
+  payload.assignments = [
+    ...["a","b","c","d"].map((letter,index) => ({
+      uid: "movement-paper_c" + (index+1),
+      examId: "movement-paper", stageId: "grade9", grade: "تاسع",
+      committeeNum: index+1, committeeLabel: "لجنة رقم " + (index+1),
+      date: "2026/12/20", day: "الأحد", subject: "اللغة العربية",
+      subjKeys: ["اللغة العربية"], periodId: "1", start: "08:00",
+      end: "10:00", startMin: 480, endMin: 600, hours: 2,
+      inv1Id: "movement-" + letter, inv2Id: null
+    })),
+    {
+      uid: "movement-g12-paper_c1", examId: "movement-g12-paper",
+      stageId: "grade12", grade: "ثاني عشر", committeeNum: 1,
+      committeeLabel: "لجنة الثاني عشر رقم 1", date: "2026/12/20",
+      day: "الأحد", subject: "اللغة العربية", subjKeys: ["اللغة العربية"],
+      periodId: "1", start: "08:00", end: "10:00", startMin: 480,
+      endMin: 600, hours: 2, inv1Id: "movement-g12", inv2Id: null
+    }
+  ];
+  const fixedBefore = payload.assignments.map(row => ({
+    uid: row.uid, examId: row.examId, date: row.date, stageId: row.stageId,
+    committeeNum: row.committeeNum, startMin: row.startMin, endMin: row.endMin,
+    subject: row.subject
+  }));
+
+  const calls = await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
+  await expectExamBootComplete(page, 15000);
+  await page.evaluate(() => window.openExamDistributionManager());
+  await page.evaluate(() => window.ExamInteractiveAssignmentEditor.setView("board"));
+  await expect(page.locator("#edm-interactive-editor [data-editor-pick-seat='movement-paper_c1|inv1']")).toBeVisible();
+
+  // SWAP is explicit: choosing a second occupied seat presents the two command types.
+  await page.locator("#edm-interactive-editor [data-editor-pick-seat='movement-paper_c1|inv1']").click();
+  await page.locator("#edm-interactive-editor [data-editor-pick-seat='movement-paper_c2|inv1']").click();
+  const swapDialog = page.locator("#edm-interactive-editor #edm-ie-movement-dialog");
+  await expect(swapDialog).toBeVisible();
+  await expect(swapDialog.locator("[data-eame-mode='SWAP']")).toContainText("SWAP");
+  await expect(swapDialog.locator("[data-eame-mode='MOVE']")).toContainText("MOVE");
+  await swapDialog.locator("[data-eame-mode='SWAP']").click();
+  await expect(swapDialog.locator("[data-eame-confirm]")).toBeEnabled();
+  await swapDialog.locator("[data-eame-confirm]").click();
+  await expect.poll(() => calls.latestCloudPayload()?.officialEditWorkspace?.payload?.assignments
+    ?.find(row => row.uid === "movement-paper_c1")?.inv1?.id || "", { timeout: 15000 })
+    .toBe("movement-b");
+  await expect.poll(() => calls.latestCloudPayload()?.officialEditWorkspace?.payload?.assignments
+    ?.find(row => row.uid === "movement-paper_c2")?.inv1?.id || "", { timeout: 15000 })
+    .toBe("movement-a");
+
+  // MOVE requires an explicit destination for the displaced monitor.
+  await page.locator("#edm-interactive-editor [data-editor-pick-seat='movement-paper_c2|inv1']").click();
+  await page.locator("#edm-interactive-editor [data-editor-pick-seat='movement-paper_c3|inv1']").click();
+  const moveDialog = page.locator("#edm-interactive-editor #edm-ie-movement-dialog");
+  await moveDialog.locator("[data-eame-mode='MOVE']").click();
+  await expect(moveDialog.locator("#edm-ie-movement-destinations")).toBeVisible();
+  await expect(moveDialog.locator("[data-eame-confirm]")).toBeDisabled();
+  await moveDialog.locator("[data-eame-displaced='temporary-hold']").click();
+  await expect(moveDialog.locator("[data-eame-confirm]")).toBeEnabled();
+  await moveDialog.locator("[data-eame-confirm]").click();
+  await expect.poll(() => calls.latestCloudPayload()?.officialEditWorkspace?.payload?.assignments
+    ?.find(row => row.uid === "movement-paper_c3")?.inv1?.id || "", { timeout: 15000 })
+    .toBe("movement-a");
+  const afterMove = await page.evaluate(() => ({
+    source: state.assignments.find(row => row.uid === "movement-paper_c2")?.inv1?.id || "",
+    target: state.assignments.find(row => row.uid === "movement-paper_c3")?.inv1?.id || "",
+    holds: window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds,
+    dates: state.examSchedule.map(row => row.date),
+    rows: state.assignments.map(row => ({
+      uid: row.uid, date: row.date, stageId: row.stageId, committeeNum: row.committeeNum,
+      startMin: row.startMin, endMin: row.endMin, subject: row.subject,
+      inv1Id: row.inv1?.id || "", inv2Id: row.inv2?.id || ""
+    }))
+  }));
+  expect(afterMove.source).toBe("");
+  expect(afterMove.target).toBe("movement-a");
+  expect(afterMove.holds).toContain("movement-c");
+  expect(afterMove.dates).toEqual(["2026/12/20","2026/12/20"]);
+  expect(afterMove.rows.find(row => row.uid === "movement-paper_c2")?.inv1Id).toBe("");
+  expect(afterMove.rows.find(row => row.uid === "movement-paper_c3")?.inv1Id).toBe("movement-a");
+
+  // ROTATE takes three occupied seats and commits the cycle as one command.
+  for (const uid of ["movement-paper_c1","movement-paper_c3","movement-paper_c4"]) {
+    await page.locator("#edm-interactive-editor [data-editor-rotate-pick][data-editor-rotate-uid='" + uid + "'][data-editor-rotate-slot='inv1']").click();
+  }
+  const rotateButton = page.locator("#edm-interactive-editor [data-editor-rotate-run]");
+  await expect(rotateButton).toContainText("(3)");
+  await rotateButton.click();
+  const rotateDialog = page.locator("#edm-interactive-editor #edm-ie-movement-dialog");
+  await expect(rotateDialog).toBeVisible();
+  await rotateDialog.locator("[data-eame-confirm]").click();
+  await expect.poll(() => calls.latestCloudPayload()?.officialEditWorkspace?.payload?.assignments
+    ?.find(row => row.uid === "movement-paper_c1")?.inv1?.id || "", { timeout: 15000 })
+    .toBe("movement-d");
+  await expect.poll(() => calls.latestCloudPayload()?.officialEditWorkspace?.payload?.assignments
+    ?.find(row => row.uid === "movement-paper_c3")?.inv1?.id || "", { timeout: 15000 })
+    .toBe("movement-b");
+  await expect.poll(() => calls.latestCloudPayload()?.officialEditWorkspace?.payload?.assignments
+    ?.find(row => row.uid === "movement-paper_c4")?.inv1?.id || "", { timeout: 15000 })
+    .toBe("movement-a");
+
+  // The paid Grade 12 seat is a hard boundary: it cannot be selected as the target.
+  await page.locator("#edm-interactive-editor [data-editor-pick-seat='movement-paper_c1|inv1']").click();
+  await page.locator("#edm-interactive-editor [data-editor-pick-seat='movement-g12-paper_c1|inv1']").click();
+  await expect(page.locator("#edm-interactive-editor #edm-ie-movement-dialog")).toHaveCount(0);
+
+  const afterAll = await page.evaluate(() => ({
+    committeeAssignments: state.assignments.map(row => ({
+      uid: row.uid, examId: row.examId, date: row.date, stageId: row.stageId,
+      committeeNum: row.committeeNum, startMin: row.startMin, endMin: row.endMin,
+      subject: row.subject, inv1Id: row.inv1?.id || "", inv2Id: row.inv2?.id || ""
+    })),
+    schedule: state.examSchedule.map(row => ({ id: row.id, date: row.date, start: row.start, end: row.end })),
+    audit: state.auditLog.filter(row => String(row.details || "").includes("محرك حركات التكليفات")).map(row => row.details)
+  }));
+  expect(afterAll.schedule).toEqual([
+    { id: "movement-paper", date: "2026/12/20", start: "08:00", end: "10:00" },
+    { id: "movement-g12-paper", date: "2026/12/20", start: "08:00", end: "10:00" }
+  ]);
+  expect(afterAll.committeeAssignments.find(row => row.uid === "movement-g12-paper_c1")?.inv1Id).toBe("movement-g12");
+  expect(afterAll.audit).toHaveLength(3);
+  expect(await page.evaluate(() => window.ExamAssignmentMovementEngine.version)).toBe("1.0.0");
+  expect(calls.filter(call => call.action === "save_state").length).toBeGreaterThanOrEqual(3);
+});
+
 test("teacher-day matrix colors saved correction release green and actual floor-monitor duty rose red", async ({ page }) => {
   const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
   payload.examStages = [
