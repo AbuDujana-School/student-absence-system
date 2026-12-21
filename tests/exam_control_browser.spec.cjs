@@ -2570,7 +2570,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   // Close the settings surface before opening the official print center.
   await page.locator("#edm-close").click();
   await expect(page.locator("#exam-distribution-manager")).toHaveClass(/hidden/);
-  // The explicit floor-monitor edit above is expected to persist once. From this
+  // The independent floor-monitor save above is expected to persist once. From this
   // point onward, opening and rendering official print documents must be read-only.
   const saveCallsBeforePrint = calls.filter(call => call.action === "save_state").length;
   await page.locator("#btn-print-menu").click();
