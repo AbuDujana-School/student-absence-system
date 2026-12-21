@@ -1178,41 +1178,41 @@ test("WhatsApp daily message contains only the selected day period rosters", asy
   expect(nextDayMessage).not.toContain("2026 / 12 / 20");
 });
 
-test("WhatsApp daily roster keeps approved floor monitors while an edit draft removes them", async ({ page }) => {
+test("WhatsApp daily roster reads the independent floor ledger without embedding it in a distribution draft", async ({ page }) => {
   const payload = buildWorkspaceApprovalFixture();
   payload.floorMonitorAssignments = [{
-    date: "2026/12/20",
-    periodId: "1",
-    subjectKey: "اختبار اول",
-    teacherId: "duty-swap-teacher-2"
+    date:"2026/12/20", periodId:"1", subjectKey:"اختبار اول",
+    teacherId:"duty-swap-teacher-2"
   }];
-  await openExam(page, { role: "admin", payload, workspaceMode: false });
-  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await openExam(page, { role:"admin", payload, workspaceMode:false });
+  await expectExamBootComplete(page);
+
   await ensureDistributionManagerOpen(page);
   await page.locator("#edm-home-edit").click();
-  await page.evaluate(() => {
-    state.floorMonitorAssignments = [];
-    if (!StorageManager.save()) throw new Error("Draft floor-monitor removal did not save locally.");
-  });
-  await page.waitForFunction(() => document.getElementById("exam-cloud-status")?.dataset.tone === "good", null, { timeout: 15000 });
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamDistributionWorkspace?.activeMode || null
+  )).toBe("edit");
 
   const result = await page.evaluate(() => {
-    const official = StorageManager.serialize().officialSnapshot;
-    const draft = StorageManager.serialize().officialEditWorkspace.payload;
+    const envelope = StorageManager.serialize();
     const daily = window.ExamOfficialPrintCenter.whatsappDailyModel()
       .find(item => item.date === "2026/12/20");
     return {
-      activeMode: window.ExamDistributionWorkspace.activeMode,
-      officialFloorIds: official.floorMonitorAssignments.map(item => item.teacherId),
-      draftFloorCount: draft.floorMonitorAssignments.length,
-      liveDraftFloorCount: state.floorMonitorAssignments.length,
-      whatsappFloorNames: daily?.floorNames || []
+      activeMode:window.ExamDistributionWorkspace.activeMode,
+      rootFloorIds:(envelope.floorMonitorAssignments || []).map(item => item.teacherId),
+      officialHasNestedFloor:Object.prototype.hasOwnProperty.call(
+        envelope.officialSnapshot || {}, "floorMonitorAssignments"
+      ),
+      draftHasNestedFloor:Object.prototype.hasOwnProperty.call(
+        envelope.officialEditWorkspace?.payload || {}, "floorMonitorAssignments"
+      ),
+      whatsappFloorNames:daily?.floorNames || []
     };
   });
   expect(result.activeMode).toBe("edit");
-  expect(result.officialFloorIds).toContain("duty-swap-teacher-2");
-  expect(result.draftFloorCount).toBe(0);
-  expect(result.liveDraftFloorCount).toBe(0);
+  expect(result.rootFloorIds).toContain("duty-swap-teacher-2");
+  expect(result.officialHasNestedFloor).toBe(false);
+  expect(result.draftHasNestedFloor).toBe(false);
   expect(result.whatsappFloorNames).toContain("معلم تبديل 2");
 });
 
