@@ -22937,7 +22937,7 @@ test("daily signature Word export includes the 22 December reserve and floor-mon
   );
   expect(grade9Exam, "the official fixture must include a Grade 9 exam on 22 December").toBeTruthy();
   const periodId = String(grade9Exam.periodId || grade9Exam.periodNumber || "1");
-  const subjectKey = String((grade9Exam.subjKeys || [])[0] || grade9Exam.subject || "").trim();
+  const subjectKey = String(grade9Exam.subject || "").trim();
   expect(subjectKey).toBeTruthy();
 
   payload.distributionDirty = false;
