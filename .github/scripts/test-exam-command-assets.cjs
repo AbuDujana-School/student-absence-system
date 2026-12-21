@@ -1847,7 +1847,7 @@ const dailySignatureModelSource = officialPrintCenter.slice(
   officialPrintCenter.indexOf('function signatureGradeHtml(')
 );
 assert.ok(dailySignaturePageSource.includes('function floorSectionHtml(items, heights)') &&
-  dailySignaturePageSource.includes('floorSectionHtml(pageFloors, pageFloorHeights)') &&
+  dailySignaturePageSource.includes('floorSectionHtml(pageFloors,pageFloorHeights)') &&
   dailySignatureModelSource.includes('state.floorMonitorAssignments') &&
   dailySignatureModelSource.includes('floorMonitors.push({ name:person.name') &&
   dailySignaturePageSource.includes('var floorOnlyPages = [];'),
