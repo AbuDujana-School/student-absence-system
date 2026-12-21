@@ -1319,7 +1319,8 @@
     var floorItems = model.floorMonitors.filter(function(item) {
       return val(item.name) && val(item.name) !== '—';
     }).map(function(item, index) {
-      return { name:val(item.name), serial:index + 1, minHeight:signatureFloorRowMetrics(item) };
+      // Keep the floor list at the same compact typography and row scale as reserve.
+      return { name:val(item.name), serial:index + 1, minHeight:signatureFloorRowMetrics(item,true) };
     });
     if (!rowItems.length && !reserveItems.length && !floorItems.length) return '';
 
@@ -1328,8 +1329,10 @@
     var floorHeaderReserveMm = floorItems.length ? 16.85 : 0;
     var reserveRowsMinimumMm = reserveItems.reduce(function(total,item) { return total + item.minHeight; },0);
     var floorRowsMinimumMm = floorItems.reduce(function(total,item) { return total + item.minHeight; },0);
-    var dutyHeaderReserveMm = reserveHeaderReserveMm + floorHeaderReserveMm;
-    var dutyRowsMinimumMm = reserveRowsMinimumMm + floorRowsMinimumMm;
+    // Reserve and floor-monitor lists share one horizontal row; page capacity
+    // is therefore the taller list, not the sum of both lists.
+    var dutyHeaderReserveMm = Math.max(reserveHeaderReserveMm,floorHeaderReserveMm);
+    var dutyRowsMinimumMm = Math.max(reserveRowsMinimumMm,floorRowsMinimumMm);
     var dutyReserveMm = dutyHeaderReserveMm + dutyRowsMinimumMm;
     var smallestCommitteeRow = rowItems.length
       ? Math.min.apply(null, rowItems.map(function(item) { return item.height; })) : 0;
@@ -1415,7 +1418,7 @@
           var item = entry.item, rowHeight = entry.height;
           return '<tr class="floor-duty-row reserve-duty-row" style="height:' + rowHeight.toFixed(1) +
             'mm;min-height:' + rowHeight.toFixed(1) + 'mm" data-reserve-row-height-mm="' +
-            rowHeight.toFixed(1) + '"><td class="floor-index"><bdi dir="ltr">' + (index + 1) +
+            rowHeight.toFixed(1) + '"><td class="floor-index"><bdi dir="ltr">' + (item.serial || (index + 1)) +
             '</bdi></td><td class="floor-name">' + esc(item.name) +
             '</td><td class="floor-signature"></td></tr>';
         }).join('');
@@ -1443,8 +1446,8 @@
           '</bdi></td><td class="floor-name">' + esc(item.name) +
           '</td><td class="floor-signature"></td></tr>';
       }).join('');
-      return '<section class="floor-duty-section"><div class="floor-duty-title">مراقبو الدور</div>' +
-        '<table class="os-table floor-duty-table" dir="rtl"><colgroup>' +
+      return '<section class="floor-duty-section floor-monitor-duty-section"><div class="floor-duty-title">مراقب الدور</div>' +
+        '<table class="os-table floor-duty-table reserve-duty-table" dir="rtl"><colgroup>' +
         '<col style="width:8%"><col style="width:66%"><col style="width:26%"></colgroup>' +
         '<thead><tr><th>م</th><th>اسم مراقب الدور</th><th>التوقيع</th></tr></thead>' +
         '<tbody>' + rows + '</tbody></table></section>';
@@ -1512,8 +1515,12 @@
           '<th>رقم اللجنة</th><th>الصف</th><th>المادة</th><th>أسماء المراقبين</th><th>التوقيع</th>' +
           '</tr></thead><tbody>' + body + '</tbody></table>';
       }
-      pageBody += reserveSectionHtml(pageReserves,pageReserveHeights) +
-        floorSectionHtml(pageFloors, pageFloorHeights) + '</section>';
+      var dutySections = reserveSectionHtml(pageReserves,pageReserveHeights) +
+        floorSectionHtml(pageFloors,pageFloorHeights);
+      if (dutySections) {
+        pageBody += '<div class="signature-duty-grid" dir="rtl">' + dutySections + '</div>';
+      }
+      pageBody += '</section>';
       return pageBody;
     }
 
@@ -1525,32 +1532,31 @@
       var pageReserves = isLastCommitteePage && dutiesOnCommitteePage ? reserveItems : [];
       var pageFloors = isLastCommitteePage && dutiesOnCommitteePage ? floorItems : [];
       var pageRowsHeight = pageRows.reduce(function(total,item) { return total + item.height; },0);
-      var sectionHeaders = pageReserves.length ? reserveHeaderReserveMm : 0;
-      sectionHeaders += pageFloors.length ? floorHeaderReserveMm : 0;
-      var availableRowsHeight = pageBodyCapacityMm - pageRowsHeight - sectionHeaders;
-      var reserveAvailable = pageReserves.length
-        ? reserveRowsMinimumMm + Math.max(0,availableRowsHeight - reserveRowsMinimumMm - (pageFloors.length ? floorRowsMinimumMm : 0)) : 0;
-      var reserveHeights = distributeDutyHeights(pageReserves,reserveAvailable);
-      var reserveHeightUsed = reserveHeights.reduce(function(total,height) { return total + height; },0);
-      var floorAvailable = pageFloors.length
-        ? Math.max(floorRowsMinimumMm,pageBodyCapacityMm - pageRowsHeight - sectionHeaders - reserveHeightUsed) : 0;
-      var floorHeights = distributeDutyHeights(pageFloors,floorAvailable);
+      var sectionHeaders = Math.max(
+        pageReserves.length ? reserveHeaderReserveMm : 0,
+        pageFloors.length ? floorHeaderReserveMm : 0
+      );
+      var availableRowsHeight = Math.max(0,pageBodyCapacityMm - pageRowsHeight - sectionHeaders);
+      // Use the same measured compact row height in both columns. Do not stretch
+      // a short list to fill the height of the longer neighboring list.
+      var reserveHeights = pageReserves.map(function(item) { return item.minHeight; });
+      var floorHeights = pageFloors.map(function(item) { return item.minHeight; });
       renderedPages.push(renderPage(pageRows,pageReserves,reserveHeights,pageFloors,floorHeights,
         renderedPages.length,totalPages,false));
     });
     if (combinedDutyOnlyPage) {
-      var reserveOnlyHeights = distributeDutyHeights(reserveItems,reserveRowsMinimumMm);
-      var floorOnlyHeights = distributeDutyHeights(floorItems,floorRowsMinimumMm);
+      var reserveOnlyHeights = reserveItems.map(function(item) { return item.minHeight; });
+      var floorOnlyHeights = floorItems.map(function(item) { return item.minHeight; });
       renderedPages.push(renderPage([],reserveItems,reserveOnlyHeights,floorItems,floorOnlyHeights,
         renderedPages.length,totalPages,true));
     } else {
       reserveOnlyPages.forEach(function(pageReserves) {
-        var heights = distributeDutyHeights(pageReserves,pageBodyCapacityMm - reserveHeaderReserveMm);
+        var heights = pageReserves.map(function(item) { return item.minHeight; });
         renderedPages.push(renderPage([],pageReserves,heights,[],[],
           renderedPages.length,totalPages,true));
       });
       floorOnlyPages.forEach(function(pageFloors) {
-        var heights = distributeDutyHeights(pageFloors,pageBodyCapacityMm - floorHeaderReserveMm);
+        var heights = pageFloors.map(function(item) { return item.minHeight; });
         renderedPages.push(renderPage([],[],[],pageFloors,heights,
           renderedPages.length,totalPages,true));
       });
@@ -1585,21 +1591,13 @@
         var periodModels = periods.map(function(period) {
           return {period:period,model:signatureModel(date,entry.scope,period.id)};
         });
-        var dailyReserveGroups = periodModels.map(function(entryModel) {
-          return {
-            id:entryModel.period.id,label:entryModel.period.label,order:periodModels.indexOf(entryModel) + 1,
-            items:(entryModel.model.reserveTeachers || []).filter(function(item) {
-              return val(item.name) && val(item.name) !== '—';
-            })
-          };
-        });
-        periodModels.forEach(function(entryModel,index) {
+        periodModels.forEach(function(entryModel) {
           var period = entryModel.period, model = entryModel.model;
-          var includeDailyReserves = index === 0 ? dailyReserveGroups : [];
-          var hasDailyReserves = index === 0 && dailyReserveGroups.some(function(group) { return group.items.length > 0; });
-          if (!model.rows.length && !model.specialRows.length && !model.reserveTeachers.length &&
-              !model.floorMonitors.length && !hasDailyReserves) return;
-          output.push(signaturePages(date,entry.scope,entry.title,period.id,period.label,includeDailyReserves));
+          // Each period page prints only its own reserve and floor-monitor names.
+          // The page header already identifies the period; the two list headings stay concise.
+          if (!model.rows.length && !model.specialRows.length &&
+              !model.reserveTeachers.length && !model.floorMonitors.length) return;
+          output.push(signaturePages(date,entry.scope,entry.title,period.id,period.label));
         });
         // Preserve a genuine special-duty sheet if a saved special appointment
         // exists without an ordinary exam period for the selected scope.
@@ -2722,6 +2720,19 @@
       '#'+ROOT_ID+' .os-page .floor-duty-table .floor-name{width:66%!important;padding:1mm 3mm!important;text-align:right!important;font-family:"Noto Sans Arabic",sans-serif!important;font-size:11.5pt!important;font-weight:600!important;line-height:1.18!important;color:#0F172A!important;white-space:normal!important;overflow-wrap:anywhere!important;}',
       '#'+ROOT_ID+' .os-page .floor-duty-table .floor-signature{width:26%!important;}',
       '#'+ROOT_ID+' .os-page .os-approvals{display:none!important;}#'+ROOT_ID+' .os-page .sig-daily-stats{display:none!important;}',
+      '#'+ROOT_ID+' .os-page .os-approvals{display:none!important;}#'+ROOT_ID+' .os-page .sig-daily-stats{display:none!important;}',
+      '#'+ROOT_ID+' .os-page .signature-duty-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-auto-flow:row!important;align-items:start!important;gap:2mm!important;width:100%!important;margin:2.5mm 0 0!important;direction:rtl!important;flex:0 0 auto!important;min-width:0!important;}',
+      '#'+ROOT_ID+' .os-page .signature-duty-grid>.reserve-duty-section{grid-column:1!important;}#'+ROOT_ID+' .os-page .signature-duty-grid>.floor-monitor-duty-section{grid-column:2!important;}',
+      '#'+ROOT_ID+' .os-page .signature-duty-grid>.floor-duty-section{display:flex!important;flex:0 0 auto!important;flex-direction:column!important;align-self:start!important;width:100%!important;min-width:0!important;height:auto!important;min-height:0!important;margin:0!important;break-inside:avoid!important;page-break-inside:avoid!important;}',
+      '#'+ROOT_ID+' .os-page .signature-duty-grid .floor-duty-title{height:7mm!important;min-height:7mm!important;max-height:7mm!important;display:flex!important;align-items:center!important;justify-content:center!important;margin:0!important;padding:1mm 1mm!important;font-size:10pt!important;font-weight:700!important;text-align:center!important;}',
+      '#'+ROOT_ID+' .os-page .signature-duty-grid .floor-duty-table{display:table!important;flex:0 0 auto!important;width:100%!important;height:auto!important;min-width:0!important;table-layout:fixed!important;margin:0!important;border-collapse:collapse!important;direction:rtl!important;}',
+      '#'+ROOT_ID+' .os-page .signature-duty-grid .floor-duty-table th{height:auto!important;padding:.5mm .6mm!important;font-size:10pt!important;line-height:1.12!important;white-space:normal!important;}',
+      '#'+ROOT_ID+' .os-page .signature-duty-grid .floor-duty-table td{height:auto!important;padding:.55mm .6mm!important;font-size:10pt!important;line-height:1.15!important;vertical-align:middle!important;}',
+      '#'+ROOT_ID+' .os-page .signature-duty-grid .floor-duty-table tr{height:auto!important;min-height:0!important;}',
+      '#'+ROOT_ID+' .os-page .signature-duty-grid .floor-duty-table .floor-index{width:8%!important;padding:.5mm .3mm!important;font-size:10pt!important;font-weight:700!important;text-align:center!important;}',
+      '#'+ROOT_ID+' .os-page .signature-duty-grid .floor-duty-table .floor-name{width:66%!important;padding:.55mm 1mm!important;font-size:10pt!important;font-weight:600!important;line-height:1.15!important;text-align:right!important;white-space:normal!important;overflow-wrap:anywhere!important;}',
+      '#'+ROOT_ID+' .os-page .signature-duty-grid .floor-duty-table .floor-signature{width:26%!important;}',
+      '@media print{#'+ROOT_ID+' .os-page .signature-duty-grid{break-inside:avoid!important;page-break-inside:avoid!important;}#'+ROOT_ID+' .os-page .signature-duty-grid>.floor-duty-section{break-inside:avoid!important;page-break-inside:avoid!important;}}',
       '@media print{#'+ROOT_ID+' .os-page{width:190mm!important;height:279mm!important;min-height:279mm!important;max-height:279mm!important;margin:0!important;padding:0!important;box-shadow:none!important;overflow:hidden!important;break-after:page!important;page-break-after:always!important;}#'+ROOT_ID+' .os-page:last-child{break-after:auto!important;page-break-after:auto!important;}}',
     ].join('');
   }
