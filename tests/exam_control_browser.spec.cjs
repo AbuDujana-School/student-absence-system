@@ -22980,7 +22980,8 @@ test("daily signature Word export downloads an editable DOCX using the selected 
   expect(packageText).toContain("معلم تبديل 4");
   expect(packageText).toContain("معلم تبديل 2");
   const [year,month,day] = selectedDate.split(/[/-]/);
-  expect(packageText).toContain(`${day}/${month}/${year}`);
+  expect(packageText).toContain(`<w:t xml:space="preserve">${day}/${month}/${year}</w:t>`);
+  expect(packageText).not.toContain("&lt;w:r&gt;");
   expect(packageText).toContain("w:tcW");
   expect(packageText).toContain("<w:cantSplit/>");
   expect(packageText).toContain("Noto Sans Arabic");
