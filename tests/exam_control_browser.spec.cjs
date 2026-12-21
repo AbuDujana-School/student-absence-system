@@ -15299,16 +15299,15 @@ test("full distribution previews and approves paid Grade 12 after the 9-11 core 
 
 
 test("independent floor-monitor manager groups shared subjects and Grade 11 class subjects without touching committee assignments", async ({ page }) => {
-  const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
-  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  await page.evaluate(() => {
+  const payload = buildDutySwapFixture();
+  const base = payload.examSchedule[0] || {};
     const base = state.examSchedule[0] || {};
-    state.examStages = [
+    payload.examStages = [
       { id:"grade9", label:"تاسع", sections:1, committeeNumbers:[1], sortOrder:9 },
       { id:"grade10", label:"عاشر", sections:1, committeeNumbers:[7], sortOrder:10 },
       { id:"grade11", label:"حادي عشر", sections:2, committeeNumbers:[15,16], sortOrder:11 }
     ];
-    state.examSchedule = [
+    payload.examSchedule = [
       { ...base, id:"fm-prior-floor-day", stageId:"grade9", grade:"تاسع", date:"2026/12/19",
         day:"السبت", subject:"العلوم", periodId:"1", start:"08:00", end:"10:00",
         startMin:480, endMin:600, hours:2 },
@@ -15322,20 +15321,20 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
         day:"الأحد", subject:"اختبار مشترك", periodId:"2", start:"10:30", end:"12:30",
         startMin:630, endMin:750, hours:2 }
     ];
-    state.g11Selection = { "fm-g11-shared":[15,16] };
-    state.g11ClassSettings = {
+    payload.g11Selection = { "fm-g11-shared":[15,16] };
+    payload.g11ClassSettings = {
       "fm-g11-shared": {
         "15": { status:"single", subject:"الرياضيات الأساسية", groups:[] },
         "16": { status:"single", subject:"الرياضيات المتقدمة", groups:[] }
       }
     };
-    state.g11CommitteeSubjects = {};
-    state.assignments = [];
-    state.floorMonitorAssignments = [
+    payload.g11CommitteeSubjects = {};
+    payload.assignments = [];
+    payload.floorMonitorAssignments = [
       { date:"2026/12/19", periodId:"99", teacherId:"fm-eng-low" },
       { date:"2026/12/19", periodId:"1", subjectKey:"العلوم", teacherId:"fm-eng-high" }
     ];
-    state.teachers = {
+    payload.teachers = {
       omani:[{ id:"fm-eng-low", name:"معلم الإنجليزية الأقل نصاباً", subject:"اللغة الإنجليزية", nat:"عماني", excludedDates:[] }],
       expat:[
         { id:"fm-eng-high", name:"معلم الإنجليزية الأعلى نصاباً", subject:"اللغة الإنجليزية", nat:"وافد", excludedDates:["2026/12/20"] },
@@ -15343,14 +15342,16 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
         { id:"fm-math-advanced", name:"معلم الرياضيات المتقدمة", subject:"الرياضيات المتقدمة", nat:"وافد", excludedDates:[] }
       ]
     };
-    state.coreTeacherStats = [
+    payload.coreTeacherStats = [
       { id:"fm-eng-low", hours:6 }, { id:"fm-eng-high", hours:8 },
       { id:"fm-math-basic", hours:4 }, { id:"fm-math-advanced", hours:5 }
     ];
-    state.teacherStats = state.coreTeacherStats;
-    state.coreReleaseMap = {};
-    state.releaseMap = {};
-  });
+    payload.teacherStats = state.coreTeacherStats;
+  payload.coreReleaseMap = {};
+  payload.releaseMap = {};
+  const calls = await openExam(page, { role:"admin", payload, workspaceMode:false });
+  await expectExamBootComplete(page,15000);
+
 
   await page.evaluate(() => window.openExamDistributionManager("settings"));
   await page.locator("#btn-floor-monitor-manager").click();
