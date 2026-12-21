@@ -1313,7 +1313,7 @@
         // into column 1 even when the daily sheet has multiple periods.
         periodOrder:Number(item.periodOrder || 1),
         showPeriodLabel:item.showPeriodLabel === true,
-        minHeight:signatureFloorRowMetrics(item,Array.isArray(reserveGroupsOverride) && reserveGroupsOverride.length > 1)
+        minHeight:signatureFloorRowMetrics(item,true)
       };
     });
     var floorItems = model.floorMonitors.filter(function(item) {
