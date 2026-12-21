@@ -1530,6 +1530,10 @@ assert.match(html, /const oldPeriodGroups = getExamPeriodGroups\(previousCommitt
   'Date-only transfers must resolve the actual old exam period group');
 assert.match(html, /migratedFloorAssignments[\s\S]*?state\.floorMonitorAssignments = migratedFloorAssignments/,
   'Date-only transfers must preserve manually assigned floor monitors with the moved period');
+assert.match(html, /const inferredSubjectKey = assignment\.subjectKey[\s\S]*?periodSubjects\.length === 1[\s\S]*?subjectKey:inferredSubjectKey/,
+  'A date-only move must attach the single unambiguous subject key to a legacy floor-monitor row without guessing in multi-subject periods');
+assert.match(edge, /const suppliedFloorLedger = principal\.isGeneralAdmin[\s\S]*?attachIndependentFloorMonitorLedger\(\s*withIndependentReserve,\s*floorLedgerForSave/,
+  'A general-admin date-only save may migrate the root-level floor ledger under the same server revision check while other roles retain the server ledger');
 assert.doesNotMatch(html, /temporalFrozenDates|isExamScheduleDateTemporallyFrozen|isExamCommitteeTemporallyFrozen|examEmergency/,
   'The schedule editor must not retain emergency date-freeze behavior');
 assert.doesNotMatch(distributionManager, /temporalFrozenDates|isExamScheduleDateTemporallyFrozen|summary\.frozen/,
