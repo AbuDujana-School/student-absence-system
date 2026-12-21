@@ -1923,15 +1923,17 @@ assert.ok(officialPrintCenter.includes('var floorMonitors = [], floorGroups = ne
   !signatureModelSource.includes('standby') &&
   whatsappModelSource.includes('floorSource.filter') &&
   whatsappModelSource.includes('targetPeriod.floorNames.push') &&
+  whatsappModelSource.includes('reserveSource.filter') &&
+  whatsappModelSource.includes('targetPeriod.names.push(name)') &&
   !whatsappModelSource.includes('standby'),
-  'Official matrix, signature and WhatsApp reports must keep floor-monitor duties separate and contain no reserve/standby assignments');
+  'Official matrix and signature keep floor-monitor duties separate while WhatsApp adds reserve names to the matching period roster without labels');
 
 assert.ok(officialPrintCenter.includes('function whatsappDailyDates()') &&
   officialPrintCenter.includes('uniqueDates(Array.isArray(state.examSchedule) ? state.examSchedule : [])') &&
   officialPrintCenter.includes('var reportDates = whatsappDailyDatesFromSnapshot()') &&
   !officialPrintCenter.includes('2026/12/20') &&
   !officialPrintCenter.includes('2026/12/30') &&
-  officialPrintCenter.includes("'*📋 كشف مراقبي الاختبارات ليوم غد*'") &&
+  officialPrintCenter.includes("'*📋 كشف مراقبي الاختبارات ليوم ' + titleDay + '*'") &&
   officialPrintCenter.includes("'> 📅 *اليوم:* `' + model.day + '`'") &&
   officialPrintCenter.includes("'> 🗓 *التاريخ:* `' + formattedDate + '`'") &&
   officialPrintCenter.includes("nameIndex + 1) + '. ' + name") &&
