@@ -530,15 +530,22 @@ async function handle(req: Request): Promise<Response> {
       const currentPayload = current.payload;
       let nextEnvelope: Record<string, unknown>;
       if (currentPayload.schemaVersion === 8) {
-        nextEnvelope = attachIndependentReserveAssignments(currentPayload, reserveAssignments);
+        const reserveEnvelope = attachIndependentReserveAssignments(currentPayload, reserveAssignments);
+        nextEnvelope = attachIndependentFloorMonitorLedger(
+          reserveEnvelope,
+          storedFloorMonitorLedger(currentPayload),
+        );
       } else if (currentPayload.schemaVersion === 7) {
+        const floorLedger = storedFloorMonitorLedger(currentPayload);
         nextEnvelope = {
           schemaVersion: 8,
-          officialSnapshot: stripReserveFromCore(currentPayload),
+          officialSnapshot: stripFloorMonitorFromCore(stripReserveFromCore(currentPayload)),
           workspace: null,
           officialEditWorkspace: null,
           recoveryWorkspaces: [],
           reserveTeacherAssignments: reserveAssignments,
+          floorMonitorAssignments: floorLedger.assignments,
+          floorMonitorSubjectLabels: floorLedger.subjectLabels,
         };
       } else {
         return reply(409, {

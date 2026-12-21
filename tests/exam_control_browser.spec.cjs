@@ -33,9 +33,14 @@ async function servePrintAssetsFromCheckout(targetPage) {
 }
 
 function corePayload(payload) {
-  return payload?.schemaVersion === 8
-    ? (payload.workspace?.payload || payload.officialEditWorkspace?.payload || payload.officialSnapshot)
-    : payload;
+  if (payload?.schemaVersion !== 8) return payload;
+  const core = payload.workspace?.payload || payload.officialEditWorkspace?.payload || payload.officialSnapshot || {};
+  return {
+    ...core,
+    reserveTeacherAssignments: payload.reserveTeacherAssignments ?? core.reserveTeacherAssignments ?? [],
+    floorMonitorAssignments: payload.floorMonitorAssignments ?? core.floorMonitorAssignments ?? [],
+    floorMonitorSubjectLabels: payload.floorMonitorSubjectLabels ?? core.floorMonitorSubjectLabels ?? {}
+  };
 }
 const examCoreContext = { URLSearchParams, location: { search: "" } };
 vm.runInNewContext(
@@ -105,13 +110,49 @@ function reserveRowsFromMockPayload(payload) {
   }
   return Array.isArray(payload?.reserveTeacherAssignments) ? payload.reserveTeacherAssignments : [];
 }
+function floorLedgerFromMockPayload(payload) {
+  if (payload?.schemaVersion === 8 && Array.isArray(payload.floorMonitorAssignments)) {
+    return {
+      assignments:payload.floorMonitorAssignments,
+      subjectLabels:payload.floorMonitorSubjectLabels || {}
+    };
+  }
+  const candidates = [];
+  const add = (workspace, priority) => {
+    const core = workspace?.payload || workspace;
+    if (!core || typeof core !== "object") return;
+    if (!Array.isArray(core.floorMonitorAssignments) && !core.floorMonitorSubjectLabels) return;
+    candidates.push({
+      assignments:Array.isArray(core.floorMonitorAssignments) ? core.floorMonitorAssignments : [],
+      subjectLabels:core.floorMonitorSubjectLabels || {},
+      updatedAt:Date.parse(String(workspace?.updatedAt || "")),
+      priority
+    });
+  };
+  add(payload?.workspace, 1);
+  add(payload?.officialEditWorkspace, 0);
+  add(payload?.officialSnapshot, 2);
+  if (payload?.schemaVersion !== 8) add(payload, 2);
+  (payload?.recoveryWorkspaces || []).forEach(record => add(record?.workspace, 3));
+  candidates.sort((a,b) => (Number.isFinite(b.updatedAt) ? b.updatedAt : -Infinity) -
+    (Number.isFinite(a.updatedAt) ? a.updatedAt : -Infinity) || a.priority - b.priority);
+  return candidates[0] || { assignments:[], subjectLabels:{} };
+}
+
 
 function mockSaveEnvelopePreservingReserve(requested, current) {
   if (!requested || requested.schemaVersion !== 8) return requested;
   const next = JSON.parse(JSON.stringify(requested));
   next.reserveTeacherAssignments = JSON.parse(JSON.stringify(reserveRowsFromMockPayload(current)));
+  const floorLedger = floorLedgerFromMockPayload(current);
+  next.floorMonitorAssignments = JSON.parse(JSON.stringify(floorLedger.assignments));
+  next.floorMonitorSubjectLabels = JSON.parse(JSON.stringify(floorLedger.subjectLabels));
   const strip = core => {
-    if (core && typeof core === "object") delete core.reserveTeacherAssignments;
+    if (core && typeof core === "object") {
+      delete core.reserveTeacherAssignments;
+      delete core.floorMonitorAssignments;
+      delete core.floorMonitorSubjectLabels;
+    }
   };
   strip(next.officialSnapshot);
   strip(next.workspace?.payload);
@@ -434,6 +475,52 @@ async function openExam(page, options = {}) {
       return jsonResponse(route, 200, { ok: true, changed: true, revision: cloudRevision });
     }
 
+    if (body.action === "save_floor_monitor_assignments") {
+      if (options.role === "teacher" || options.canManage === false) {
+        return jsonResponse(route, 403, { error: "إدارة مراقبي الدور المستقل متاحة لمدير النظام العام فقط." });
+      }
+      const floorAssignments = body.floor_monitor_assignments;
+      const floorLabels = body.floor_monitor_subject_labels || {};
+      if (!Array.isArray(floorAssignments) || floorAssignments.length > 2000 ||
+          !floorLabels || typeof floorLabels !== "object" || Array.isArray(floorLabels)) {
+        return jsonResponse(route, 400, { error: "قائمة مراقبي الدور أو تسميات المواد غير صالحة." });
+      }
+      if (Number(body.expected_revision) !== cloudRevision) {
+        return jsonResponse(route, 409, { error: "توجد نسخة أحدث من بيانات الكنترول.", revision:cloudRevision });
+      }
+      const configuredStatus = options.floorMonitorSaveStatus ?? options.saveStatus;
+      if (configuredStatus && configuredStatus !== 200) {
+        return jsonResponse(route, configuredStatus, {
+          error: configuredStatus === 409 ? "هناك نسخة سحابية أحدث من هذه النسخة." : "تعذر حفظ سجل مراقبي الدور المستقل."
+        });
+      }
+      const clonedAssignments = JSON.parse(JSON.stringify(floorAssignments));
+      const clonedLabels = JSON.parse(JSON.stringify(floorLabels));
+      if (cloudPayload?.schemaVersion === 8) {
+        cloudPayload = mockSaveEnvelopePreservingReserve(cloudPayload, cloudPayload);
+        cloudPayload.floorMonitorAssignments = clonedAssignments;
+        cloudPayload.floorMonitorSubjectLabels = clonedLabels;
+      } else {
+        const officialSnapshot = JSON.parse(JSON.stringify(cloudPayload || EMPTY_EXAM_PAYLOAD));
+        const reserveAssignments = reserveRowsFromMockPayload(cloudPayload);
+        delete officialSnapshot.reserveTeacherAssignments;
+        delete officialSnapshot.floorMonitorAssignments;
+        delete officialSnapshot.floorMonitorSubjectLabels;
+        cloudPayload = {
+          schemaVersion:8, officialSnapshot, workspace:null, officialEditWorkspace:null,
+          recoveryWorkspaces:[],
+          reserveTeacherAssignments:JSON.parse(JSON.stringify(reserveAssignments)),
+          floorMonitorAssignments:clonedAssignments,
+          floorMonitorSubjectLabels:clonedLabels
+        };
+      }
+      cloudRevision += 1;
+      return jsonResponse(route, 200, {
+        ok:true, revision:cloudRevision, updated_at:"2026-12-09T00:03:00.000Z",
+        floor_monitor_count:clonedAssignments.length
+      });
+    }
+
     if (body.action === "save_reserve_assignments") {
       if (options.role === "teacher" || options.canManage === false) {
         return jsonResponse(route, 403, { error: "إدارة الاحتياط المستقل متاحة لمدير النظام العام فقط." });
@@ -454,14 +541,15 @@ async function openExam(page, options = {}) {
         cloudPayload.reserveTeacherAssignments = clonedReserve;
       } else {
         const officialSnapshot = JSON.parse(JSON.stringify(cloudPayload || EMPTY_EXAM_PAYLOAD));
+        const floorLedger = floorLedgerFromMockPayload(cloudPayload);
         delete officialSnapshot.reserveTeacherAssignments;
+        delete officialSnapshot.floorMonitorAssignments;
+        delete officialSnapshot.floorMonitorSubjectLabels;
         cloudPayload = {
-          schemaVersion: 8,
-          officialSnapshot,
-          workspace: null,
-          officialEditWorkspace: null,
-          recoveryWorkspaces: [],
-          reserveTeacherAssignments: clonedReserve
+          schemaVersion:8, officialSnapshot, workspace:null, officialEditWorkspace:null, recoveryWorkspaces:[],
+          reserveTeacherAssignments:clonedReserve,
+          floorMonitorAssignments:JSON.parse(JSON.stringify(floorLedger.assignments)),
+          floorMonitorSubjectLabels:JSON.parse(JSON.stringify(floorLedger.subjectLabels))
         };
       }
       cloudRevision += 1;
@@ -15213,12 +15301,14 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
   await expect(englishCard.locator('[data-fm-person-row][data-name="مراقب دور خارجي من خارج الدليل"]')).toHaveCount(1);
   const day20Card = page.locator('#floor-monitor-manager-content .fm-day-card[data-fm-day-card="2026/12/20"]');
   await day20Card.locator("[data-fm-save-day]").click();
-  await expect.poll(() => calls.some(call => call.action === "save_state" &&
-    call.payload?.floorMonitorAssignments?.some(item =>
+  await expect.poll(() => calls.some(call => call.action === "save_floor_monitor_assignments" &&
+    call.floor_monitor_assignments?.some(item =>
       item.displayName === "مراقب دور خارجي من خارج الدليل" && item.manualOnly === true
-    ) && call.payload?.floorMonitorAssignments?.some(item =>
+    ) && call.floor_monitor_assignments?.some(item =>
       item.teacherId === "fm-eng-high" && item.subjectKey === "اللغه الانجليزيه"
     )), { timeout:15000 }).toBe(true);
+  expect(calls.filter(call => call.action === "save_floor_monitor_assignments")).toHaveLength(1);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 
   const result = await page.evaluate(() => ({
     floor: state.floorMonitorAssignments,
@@ -22180,7 +22270,15 @@ test("reserve teacher manager derives Grade 11 periods from per-class official s
     item.subjectKey === subjectKey && item.teacherId === "duty-swap-teacher-4"
   ), floorCandidate.subjectKey), { timeout:15000 }).toBe(true);
   await expect.poll(() => page.evaluate(() => window.ExamDistributionWorkspace?.activeMode || null))
-    .toBe("edit");
+    .toBe(null);
+  await expect.poll(() => calls.latestCloudPayload()?.floorMonitorAssignments || []).toContainEqual(
+    expect.objectContaining({
+      date:"2026/12/22", periodId:"2",
+      subjectKey:floorCandidate.subjectKey, teacherId:"duty-swap-teacher-4"
+    })
+  );
+  expect(calls.filter(call => call.action === "save_floor_monitor_assignments")).toHaveLength(1);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
   await page.locator("#btn-floor-monitor-close").click();
   await expect(page.locator("#btn-exam-reserve-manager")).toBeVisible();
   await page.locator("#btn-exam-reserve-manager").click();
@@ -22228,8 +22326,10 @@ test("reserve teacher manager derives Grade 11 periods from per-class official s
       distributionDirty: state.distributionDirty,
       examSchedule: state.examSchedule,
       g11ClassSettings: state.g11ClassSettings,
-      draftFloor: JSON.stringify(StorageManager.serialize().officialEditWorkspace?.payload?.floorMonitorAssignments || []),
-      officialFloor: JSON.stringify(StorageManager.serialize().officialSnapshot?.floorMonitorAssignments || [])
+      floorAssignments: JSON.stringify(StorageManager.serialize().floorMonitorAssignments || []),
+      floorLabels: JSON.stringify(StorageManager.serialize().floorMonitorSubjectLabels || {}),
+      workspace: StorageManager.serialize().workspace,
+      officialEditWorkspace: StorageManager.serialize().officialEditWorkspace
     };
   });
   expect(rendered.reserveRows).toEqual([
@@ -22248,6 +22348,7 @@ test("reserve teacher manager derives Grade 11 periods from per-class official s
     .toBeGreaterThan(rendered.report.indexOf("الاحتياط — الفترة الثانية"));
   expect(rendered.message).toContain("معلم تبديل 2");
   expect(rendered.message).toContain("معلم تبديل 3");
+  expect(rendered.message).toContain("معلم تبديل 4");
   expect(rendered.message).toContain("الفترة الأولى");
   expect(rendered.message).toContain("الفترة الثانية");
   expect(rendered.message).not.toContain("الاحتياط");
@@ -22266,17 +22367,22 @@ test("reserve teacher manager derives Grade 11 periods from per-class official s
     g11ClassSettings: rendered.g11ClassSettings
   });
   expect(protectedAfter).toBe(protectedBefore);
-  expect(await page.evaluate(() => window.ExamDistributionWorkspace?.activeMode || null)).toBe("edit");
+  expect(await page.evaluate(() => window.ExamDistributionWorkspace?.activeMode || null)).toBe(null);
   const savedEnvelope = await page.evaluate(() => StorageManager.serialize());
-  const savedDraftFloor = JSON.parse(rendered.draftFloor);
-  const officialFloor = JSON.parse(rendered.officialFloor);
-  expect(savedDraftFloor).toEqual(expect.arrayContaining([
+  const savedFloorLedger = JSON.parse(rendered.floorAssignments);
+  const savedFloorLabels = JSON.parse(rendered.floorLabels);
+  expect(savedFloorLedger).toEqual(expect.arrayContaining([
     expect.objectContaining({
       date:"2026/12/22", periodId:"2",
       subjectKey:floorCandidate.subjectKey, teacherId:"duty-swap-teacher-4"
     })
   ]));
-  expect(officialFloor.some(item => item.teacherId === "duty-swap-teacher-4")).toBe(false);
+  expect(savedFloorLabels["2026/12/22|2|" + floorCandidate.subjectKey]).toBe("الجغرافيا الاقتصادية");
+  expect(savedEnvelope.officialSnapshot.floorMonitorAssignments).toBeUndefined();
+  expect(savedEnvelope.workspace).toBeNull();
+  expect(savedEnvelope.officialEditWorkspace).toBeNull();
+  expect(rendered.report).toContain("معلم تبديل 4");
+  expect(rendered.message).toContain("معلم تبديل 4");
   expect(savedEnvelope.reserveTeacherAssignments).toHaveLength(2);
   expect(savedEnvelope.officialSnapshot.reserveTeacherAssignments).toBeUndefined();
   expect(rendered.distributionVersion).toBe(39);
@@ -22284,5 +22390,6 @@ test("reserve teacher manager derives Grade 11 periods from per-class official s
   expect(rendered.distributionDirty).toBe(false);
   expect(rendered.officialDistributionDirty).toBe(false);
   expect(calls.filter(call => call.action === "save_reserve_assignments")).toHaveLength(2);
-  expect(calls.filter(call => call.action === "save_state")).toHaveLength(1);
+  expect(calls.filter(call => call.action === "save_floor_monitor_assignments")).toHaveLength(1);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });

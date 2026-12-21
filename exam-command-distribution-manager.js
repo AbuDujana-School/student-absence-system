@@ -380,10 +380,16 @@
     }
     const dateValue = dayKey(date);
     const id = String(teacherId || '');
-    const teacher = (state.teachers?.omani || []).concat(state.teachers?.expat || [])
-      .find(item => String(item.id) === id);
+    const teacher = withReserveOfficialRead(() =>
+      (state.teachers?.omani || []).concat(state.teachers?.expat || [])
+        .find(item => String(item.id) === id)
+    );
     if (!teacher) return 'المعلم غير موجود في دليل المعلمين.';
-    if (withReserveOfficialRead(() => isCoreTeacherUnavailableOnDate(teacher, dateValue))) {
+    if (withReserveOfficialRead(() => {
+      const officialTeacher = (state.teachers?.omani || []).concat(state.teachers?.expat || [])
+        .find(item => String(item.id) === id);
+      return !officialTeacher || isCoreTeacherUnavailableOnDate(officialTeacher, dateValue);
+    })) {
       return 'المعلم مكلف فعلياً بمراقبة الصف الثاني عشر في اليوم نفسه.';
     }
     // Floor monitoring is an administrator-selected support duty, not a committee assignment.
@@ -517,6 +523,7 @@
     const labels = { ...(state.floorMonitorSubjectLabels || {}) };
     const saved = await window.ExamControlCloud.saveFloorMonitorAssignments(nextAssignments, labels);
     if (saved) {
+      recomputeDerivedState();
       renderDates();
       renderDetails(activeDate);
       setStatus('تم حفظ اسم مراقب الدور مستقلاً في النسخة السحابية.', 'good');
@@ -583,6 +590,7 @@
     const labels = { ...(state.floorMonitorSubjectLabels || {}) };
     const saved = await window.ExamControlCloud.saveFloorMonitorAssignments(nextAssignments, labels);
     if (saved) {
+      recomputeDerivedState();
       renderDates();
       renderDetails(activeDate);
       setStatus('تم حفظ تكليف مراقب الدور مستقلاً في النسخة السحابية.', 'good');
@@ -2656,7 +2664,12 @@
       showToast('لم يعد هذا الاختبار موجوداً في الجدول؛ حدّث الصفحة وراجع الجدول.', 'error');
       return false;
     }
-    const roster = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])];
+    const roster = withReserveOfficialRead(() =>
+      [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])].map(teacher => ({
+        ...teacher,
+        excludedDates:Array.isArray(teacher?.excludedDates) ? [...teacher.excludedDates] : []
+      }))
+    );
     const existing = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
     const currentGroupRecords = existing.filter(item =>
       dayKey(item.date) === keyDate && String(item.periodId || '') === keyPeriod &&
@@ -2720,6 +2733,7 @@
     try {
       const saved = await window.ExamControlCloud.saveFloorMonitorAssignments(nextAssignments, nextLabels);
       if (saved) {
+        recomputeDerivedState();
         setStatus('حُفظ مراقبو الدور مستقلاً وأصبحت أسماؤهم متاحة في كشوف التوقيع والطباعة وواتساب دون اعتماد التشكيلة.', 'good');
         showToast('تم حفظ مراقبي الدور مستقلاً.', 'success');
       }
@@ -2862,6 +2876,7 @@
         [...retained, ...nextAssignments], labels
       );
       if (saved) {
+        recomputeDerivedState();
         setStatus('حُفظت أسماء مراقبي الدور مستقلاً وأصبحت متاحة في كشوف التوقيع والطباعة وواتساب دون اعتماد التشكيلة.', 'good');
         showToast('تم حفظ مراقبي الدور لهذا اليوم مستقلاً.', 'success');
       }
@@ -2906,6 +2921,7 @@
     try {
       const saved = await window.ExamControlCloud.saveFloorMonitorAssignments(nextAssignments, nextLabels);
       if (saved) {
+        recomputeDerivedState();
         setStatus('تم ربط السجل القديم بالمادة وحفظه مستقلاً.', 'good');
         showToast('تم ربط السجل بالمادة وحفظه مستقلاً.', 'success');
       }
