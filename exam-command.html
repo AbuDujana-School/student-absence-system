@@ -2503,6 +2503,40 @@
       next.push(createExamWorkspaceRecoveryRecord(workspace, supersedingVersion));
       return next.slice(-10);
     }
+    function validMovementUndoStack(value) {
+      if (value === undefined) return true;
+      if (!Array.isArray(value) || value.length > 20) return false;
+      const operationIds = new Set();
+      return value.every(item => {
+        if (!item || typeof item !== 'object' || Array.isArray(item) ||
+            typeof item.operationId !== 'string' || !item.operationId.trim() ||
+            item.operationId.length > 128 || operationIds.has(item.operationId) ||
+            !['SWAP','MOVE','ROTATE'].includes(String(item.type)) ||
+            !Array.isArray(item.deltas) || item.deltas.length < 1 || item.deltas.length > 120) return false;
+        operationIds.add(item.operationId);
+        const seatIds = new Set();
+        const validDeltas = item.deltas.every(delta => {
+          if (!delta || typeof delta !== 'object' || Array.isArray(delta) ||
+              typeof delta.seatId !== 'string' || !delta.seatId.trim() || delta.seatId.length > 320 ||
+              seatIds.has(delta.seatId) ||
+              typeof delta.beforeTeacherId !== 'string' || delta.beforeTeacherId.length > 256 ||
+              typeof delta.afterTeacherId !== 'string' || delta.afterTeacherId.length > 256) return false;
+          seatIds.add(delta.seatId);
+          return true;
+        });
+        const hold = item.holdDelta;
+        const validHold = hold === undefined || hold === null ||
+          (!!hold && typeof hold === 'object' && !Array.isArray(hold) &&
+           typeof hold.teacherId === 'string' && hold.teacherId.length > 0 && hold.teacherId.length <= 256 &&
+           typeof hold.holdId === 'string' && hold.holdId.length > 0 && hold.holdId.length <= 256 &&
+           typeof hold.fromSeatId === 'string' && hold.fromSeatId.length > 0 && hold.fromSeatId.length <= 320 &&
+           hold.operationId === item.operationId);
+        const validDate = item.createdAt === undefined ||
+          (typeof item.createdAt === 'string' && item.createdAt.length <= 40 &&
+           Number.isFinite(Date.parse(item.createdAt)));
+        return validDeltas && validHold && validDate;
+      });
+    }
     function validExamWorkspaceRecord(workspace, expectedMode) {
       return workspace === null || (
         workspace && typeof workspace === 'object' && !Array.isArray(workspace) &&
@@ -2529,21 +2563,7 @@
              workspace.editorState.stagedSeatKeys.every(key =>
                typeof key === 'string' && /^[^|\r\n]{1,256}\|(inv1|inv2)$/.test(key)) &&
              new Set(workspace.editorState.stagedSeatKeys).size === workspace.editorState.stagedSeatKeys.length)) &&
-          (workspace.editorState.movementUndoStack === undefined ||
-            (Array.isArray(workspace.editorState.movementUndoStack) &&
-             workspace.editorState.movementUndoStack.length <= 20 &&
-             workspace.editorState.movementUndoStack.every(item =>
-               item && typeof item.operationId === 'string' && item.operationId.length <= 128 &&
-               typeof item.type === 'string' && item.type.length <= 32 &&
-               Array.isArray(item.deltas) && item.deltas.length > 0 && item.deltas.length <= 120 &&
-               item.deltas.every(delta => delta && typeof delta.seatId === 'string' && delta.seatId.length <= 320 &&
-                 typeof delta.beforeTeacherId === 'string' && delta.beforeTeacherId.length <= 256 &&
-                 typeof delta.afterTeacherId === 'string' && delta.afterTeacherId.length <= 256) &&
-               (item.holdDelta === null || item.holdDelta === undefined ||
-                 (item.holdDelta && typeof item.holdDelta.teacherId === 'string' &&
-                  item.holdDelta.teacherId.length <= 256 && typeof item.holdDelta.holdId === 'string' &&
-                  item.holdDelta.holdId.length <= 256)) &&
-               (item.createdAt === undefined || (typeof item.createdAt === 'string' && item.createdAt.length <= 40))))
+          validMovementUndoStack(workspace.editorState.movementUndoStack)
         ))
       );
     }
