@@ -78,11 +78,15 @@
       return;
     }
     const availability = service.getAvailable(activeDate, activePeriodId) || [];
+    const availableIds = new Set(availability.map(person => String(person.id)));
     const selectedSaved = (context.assignments || []).filter(item =>
       String(item.date || '').replace(/-/g,'/').slice(0,10) === activeDate &&
       String(item.periodId || '') === activePeriodId && item.manualOnly !== true
     ).map(item => String(item.teacherId || ''));
-    if (![...selectedIds].length && selectedSaved.length) selectedIds = new Set(selectedSaved);
+    selectedIds = new Set([...selectedIds].filter(id => availableIds.has(id)));
+    if (!selectedIds.size && selectedSaved.length) {
+      selectedIds = new Set(selectedSaved.filter(id => availableIds.has(id)));
+    }
     const columns = [];
     for (let index = 0; index < availability.length; index += 3) columns.push(availability.slice(index,index + 3));
     const checks = columns.map((column,index) =>
@@ -120,7 +124,8 @@
       '<div class="erm-checklist" dir="rtl">' +
         (checks ? '<div class="erm-check-columns">' + checks + '</div>' : '<p class="erm-empty">لا يوجد معلمون متاحون في هذه الفترة.</p>') +
       '</div>' +
-      '<div class="erm-selection-count" aria-live="polite">المحددون من القائمة: <strong id="erm-selected-count">' + selectedIds.size + '</strong></div>' +
+      '<div class="erm-selection-count" aria-live="polite">المحددون من القائمة: <strong id="erm-selected-count">' + selectedIds.size + '</strong>' +
+      (selectedSaved.length > selectedIds.size ? '<small> تم استبعاد أسماء محفوظة لم تعد متاحة في هذا اليوم والفترة؛ لن تظهر في الكشف بعد حفظ القائمة الحالية.</small>' : '') + '</div>' +
       '<div class="erm-manual-section">' +
         '<label for="erm-manual-names"><strong>إضافة أسماء يدوية</strong><small>اكتب أو الصق عدة أسماء، كل اسم في سطر. يمكن فصل الأسماء بفاصلة أيضاً.</small></label>' +
         '<textarea id="erm-manual-names" rows="4" placeholder="اكتب أو الصق أسماء معلمي الاحتياط هنا...">' + escapeHtml(manualText) + '</textarea>' +
