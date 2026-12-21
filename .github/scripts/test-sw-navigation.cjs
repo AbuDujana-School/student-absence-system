@@ -128,7 +128,7 @@ async function navigate(path) {
   const dialogViewsUrl = scope + './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2';
   const cloudUrl = scope + './exam-command-cloud.js?v=20261218-permission-workspace-5';
   const printGatesUrl = scope + './exam-command-print-gates.js?v=20261214-unconditional-print-2';
-  const distributionManagerUrl = scope + './exam-command-distribution-manager.js?v=20261221-reserve-teachers-2';
+  const distributionManagerUrl = scope + './exam-command-distribution-manager.js?v=20261221-reserve-period-context-1';
   const interactiveEditorUrl = scope + './exam-command-interactive-editor.js?v=20261220-floor-rose-matrix-10';
   const floorMonitorManagerUrl = scope + './exam-command-floor-monitor-manager.js?v=20261219-floor-exception-day-5';
   const reserveManagerUrl = scope + './exam-command-reserve-manager.js?v=20261221-reserve-compact-1';

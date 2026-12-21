@@ -3175,20 +3175,28 @@
   }
 
   function getReserveTeacherContext() {
-    const schedule = Array.isArray(state.examSchedule) ? state.examSchedule : [];
+    // Reserve periods must come from the expanded, effective committee schedule.
+    // Raw Grade 11 exam rows can have an empty periodId even when each class has
+    // an explicit saved period in g11ClassSettings; reading those rows creates
+    // synthetic keys such as start-480 and hides the actual second period.
+    const schedule = typeof getActiveCommittees === 'function'
+      ? getActiveCommittees() : [];
+    const periodGroups = typeof getExamPeriodGroups === 'function'
+      ? getExamPeriodGroups(schedule) : [];
     const dateMap = new Map();
-    schedule.forEach(exam => {
-      const date = dayKey(exam.date);
-      const periodId = String(getExamPeriodId(exam) || '').trim();
+    periodGroups.forEach(group => {
+      const date = dayKey(group.date);
+      const periodId = String(group.periodId || getExamPeriodId(group) || '').trim();
       if (!date || !periodId) return;
       if (!dateMap.has(date)) dateMap.set(date, new Map());
       const periods = dateMap.get(date);
       if (!periods.has(periodId)) {
         periods.set(periodId, {
           id:periodId,
-          label:String(typeof getExamPeriodLabel === 'function'
-            ? getExamPeriodLabel(exam) : ('الفترة ' + periodId) || ('الفترة ' + periodId)),
-          startMin:Number.isFinite(Number(exam.startMin)) ? Number(exam.startMin) : 0
+          label:String(group.label || (typeof getExamPeriodLabel === 'function'
+            ? getExamPeriodLabel(group) : ('الفترة ' + periodId))),
+          startMin:Number.isFinite(Number(group.startMin)) ? Number(group.startMin) : 0,
+          endMin:Number.isFinite(Number(group.endMin)) ? Number(group.endMin) : 0
         });
       }
     });
