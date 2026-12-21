@@ -6028,7 +6028,7 @@
       const authorized = examCloudAccess?.canManage === true &&
         examCloudAccess?.isGeneralAdmin === true && !conflicted;
       if (conflicted) {
-        hint.textContent = 'يوجد تعارض في النسخة السحابية. حُفظت نسخة استرداد محلية، ولم يتغير السجل الرسمي. عالج التعارض قبل المتابعة.';
+        hint.textContent = 'لم يؤكد الخادم الحفظ: يوجد تعارض في النسخة السحابية. حُفظت نسخة استرداد محلية، ولم يتغير السجل الرسمي. عالج التعارض قبل المتابعة.';
       } else if (mode === 'edit') {
         hint.textContent = 'مسودة تعديل التوزيع المعتمد مفتوحة. بعد حفظ الاستثناء سحابياً، استخدم «حفظ واعتماد التعديلات الرسمية» لتطبيقه على قائمة المرشحين والكشوف.';
       } else if (mode === 'new') {
