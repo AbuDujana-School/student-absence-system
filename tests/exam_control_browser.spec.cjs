@@ -18203,7 +18203,33 @@ test("interactive editor handles school-size drag-to-storage without rebuilding 
   expect(before.sourceAssigned).toBe("print-teacher-1");
 
   const savesBefore = calls.filter(call => call.action === "save_state").length;
-  await source.dragTo(heldPool, { timeout: 15000 });
+  // The editor has two independent scroll regions (the long committee board
+  // and the sticky storage pools). Scroll the target into its own pane first,
+  // then bring the source into view and read both current boxes after scrolling.
+  // This avoids dragging from a stale source coordinate after the browser scrolls
+  // the long page to reveal the sticky sidebar.
+  await heldPool.scrollIntoViewIfNeeded();
+  await source.scrollIntoViewIfNeeded();
+  const [sourceBox, heldBox] = await Promise.all([
+    source.boundingBox(),
+    heldPool.boundingBox()
+  ]);
+  expect(sourceBox).not.toBeNull();
+  expect(heldBox).not.toBeNull();
+  const sourceHit = await page.evaluate(({ x, y }) => {
+    const element = document.elementFromPoint(x, y);
+    const card = element?.closest?.('[data-editor-drag="seat"]');
+    return {
+      uid: card?.getAttribute("data-editor-uid") || "",
+      slot: card?.getAttribute("data-editor-slot") || ""
+    };
+  }, { x: sourceBox.x + sourceBox.width / 2, y: sourceBox.y + sourceBox.height / 2 });
+  expect(sourceHit).toEqual({ uid: "g9_1_c1", slot: "inv1" });
+  await page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(sourceBox.x + sourceBox.width / 2 + 12, sourceBox.y + sourceBox.height / 2 + 8, { steps: 2 });
+  await page.mouse.move(heldBox.x + heldBox.width / 2, heldBox.y + heldBox.height / 2, { steps: 12 });
+  await page.mouse.up();
 
   const after = await page.evaluate(() => ({
     assigned: window.ExamInteractiveAssignmentEditor.getRows()
