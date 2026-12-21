@@ -185,12 +185,16 @@ assert.match(editor, /function strictMovementEligibility\(/);
 assert.match(editor, /ConstraintValidator\.isGradingReleaseDay\(teacher,day,getReleaseMap\(\)\)/);
 assert.match(editor, /ConstraintValidator\.isExcused\(teacher,day\)/);
 assert.match(editor, /state\?\.reserveTeacherAssignments/);
-const freeDayEligibilityStart = editor.indexOf("function freeDayReplacementIsEligible(");
-const strictEligibilityStart = editor.indexOf("function strictMovementEligibility(");
-assert.ok(freeDayEligibilityStart >= 0 && strictEligibilityStart > freeDayEligibilityStart);
-const freeDayEligibilitySource = editor.slice(freeDayEligibilityStart, strictEligibilityStart);
-const strictEligibilitySource = editor.slice(strictEligibilityStart,
-  editor.indexOf("async function confirmMovementCommand(", strictEligibilityStart));
+const extractFunction = (source, name) => {
+  const start = source.indexOf("function " + name + "(");
+  assert.ok(start >= 0, "Expected function " + name + " to exist");
+  const tail = source.slice(start + 1);
+  const nextFunctionMatch = /\n  (?:async )?function [A-Za-z0-9_$]+\(/.exec(tail);
+  const end = nextFunctionMatch ? start + 1 + nextFunctionMatch.index : source.length;
+  return source.slice(start, end);
+};
+const freeDayEligibilitySource = extractFunction(editor, "freeDayReplacementIsEligible");
+const strictEligibilitySource = extractFunction(editor, "strictMovementEligibility");
 assert.ok(freeDayEligibilitySource.includes(".some(item=>dateKey(item?.date)===day&&String(item?.teacherId||'')===id))return false;"),
   "A roster-linked manual reserve duty must make a teacher ineligible for CLEAR_DAY cover");
 assert.ok(strictEligibilitySource.includes(".some(item=>dateKey(item?.date)===day&&String(item?.teacherId||'')===id)"),
