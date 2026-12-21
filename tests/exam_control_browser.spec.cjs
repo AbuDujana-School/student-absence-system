@@ -22960,6 +22960,17 @@ test("daily signature Word export includes the 22 December reserve and floor-mon
   await expectExamBootComplete(page);
   await expect.poll(() => page.evaluate(() => window.ExamDistributionWorkspace?.activeMode || ""))
     .not.toBe("");
+  const liveLedgerDiagnostics = await page.evaluate(date => ({
+    mode:window.ExamDistributionWorkspace?.activeMode || "",
+    reserve:state.reserveTeacherAssignments.filter(item => item.date === date),
+    floor:state.floorMonitorAssignments.filter(item => item.date === date),
+    scheduled:getActiveCommittees().filter(record => record.date === date).map(record => ({
+      stageId:record.stageId, periodId:record.periodId || "", startMin:record.startMin,
+      subject:record.subject, uid:record.uid
+    }))
+  }), selectedDate);
+  expect(liveLedgerDiagnostics.reserve, JSON.stringify(liveLedgerDiagnostics)).toHaveLength(2);
+  expect(liveLedgerDiagnostics.floor, JSON.stringify(liveLedgerDiagnostics)).toHaveLength(1);
 
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#official-print-center-controls")).toBeVisible();
