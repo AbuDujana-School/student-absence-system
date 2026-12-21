@@ -3830,7 +3830,7 @@
           '</div><p id="official-print-date-status" class="text-xs font-bold text-slate-700" aria-live="polite"></p>' +
         '</div>' +
         '<section class="rounded-xl border border-emerald-300 bg-emerald-50 p-3 space-y-3" aria-labelledby="official-whatsapp-title">' +
-          '<div><h3 id="official-whatsapp-title" class="text-sm font-black text-emerald-950">واتساب المراقبين غدًا</h3></div>' +
+          '<div><h3 id="official-whatsapp-title" class="text-sm font-black text-emerald-950">رسائل واتساب اليومية</h3></div>' +
           '<div id="official-whatsapp-days" class="flex flex-wrap gap-2" aria-label="أيام رسائل المراقبين"></div>' +
           '<p id="official-whatsapp-status" class="text-xs font-bold text-amber-800" aria-live="polite"></p>' +
 '<div class="flex flex-wrap gap-2"><button type="button" data-wa-copy class="rounded-lg border border-emerald-700 bg-white px-4 py-2 text-xs font-extrabold text-emerald-900 disabled:opacity-40" disabled>نسخ الرسالة</button><button type="button" data-wa-open class="rounded-lg bg-emerald-700 px-4 py-2 text-xs font-extrabold text-white disabled:opacity-40" disabled>فتح واتساب</button></div>' +
