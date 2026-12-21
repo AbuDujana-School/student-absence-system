@@ -1881,8 +1881,9 @@ function renderKpis(rows,computed,validationDeferred=false) {
       const actionText=(actionLabel||plan.result.type)+' — '+description+
         (plan.result.holdDelta?'؛ حُفظ '+teacherName(rosterTeacher(plan.result.holdDelta.teacherId))+' مؤقتاً بناءً على اختيار المدير.':'')+
         (plan.manualExceptions.length?'؛ استثناء جنسية التاسع موثق.':'');
+      history.push(before);if(history.length>40)history.shift();
       const saved=saveRows(plan.rows,'edit',before,actionText);
-      if(!saved){restoreMutationState(before);return false;}
+      if(!saved){history.pop();restoreMutationState(before);return false;}
       // A confirmed movement writes one edit-draft payload immediately. Official
       // approval and publication remain a separate explicit administrator step.
       const draftSaved=await saveDraft();
@@ -2673,7 +2674,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
       if(button.matches('[data-editor-crossday-cancel]')){
         pendingCrossDayMove=null;root?.querySelector('#edm-ie-cross-day-picker')?.remove();return;
       }
-      if(button.matches('[data-editor-movement-cancel]')||button.matches('[data-editor-movement-cancel]')){
+      if(button.matches('[data-editor-movement-cancel]')){
         pendingMovementChoice=null;pendingMovementCommand=null;
         root?.querySelector('#edm-ie-movement-choice')?.remove();
         root?.querySelector('#edm-ie-movement-preview')?.remove();return;
@@ -3261,6 +3262,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
   hasTemporaryHeldTeachers:()=>temporaryHoldIds.size>0,getTemporaryHeldTeacherCount:()=>temporaryHoldIds.size,
   previewMovement:command=>evaluateCommitteeMovement(command),
   executeMovement:command=>commitCommitteeMovement(command,'حركة من واجهة محرك التكليفات'),
+  getMovementSeatIds:()=>committeeMovementSeatCatalog(rowsCache).map(seat=>seat.seatId),
   resetState:()=>{temporaryHoldIds.clear();stagedSeatKeys.clear();pendingCrossDayMove=null;pendingFreeDayPlan=null;pendingMovementChoice=null;pendingMovementCommand=null;rotationMode=false;rotationSeatIds=[];movementBusy=false;standbyBasicByTeacherDateCache.clear();standbyPlanCacheKey='';standbyPlanCacheValue=null;dragValidationCache.clear();hasUnsavedChanges=false;derivedStateDirty=false;history=[];selected=null;render();},get hasUnsavedChanges(){return hasUnsavedChanges;},version:'1.3.0'};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
