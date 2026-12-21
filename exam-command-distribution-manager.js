@@ -1458,9 +1458,9 @@
       const releaseOffset = row && typeof getSchoolWorkingDayOffset === 'function'
         ? getSchoolWorkingDayOffset(String(row.examDate || ''), date) : null;
       if (!row || row.policyLocked === true || !validDate ||
-          releaseOffset === null || releaseOffset < 1) {
+          releaseOffset === null || releaseOffset < 0) {
         const minimum = row && typeof getSchoolWorkingDayDate === 'function'
-          ? getSchoolWorkingDayDate(String(row.examDate || ''), 1).replace(/-/g, '/') : '';
+          ? getSchoolWorkingDayDate(String(row.examDate || ''), 0).replace(/-/g, '/') : '';
         const message = !validDate
           ? 'أدخل تاريخاً تقويمياً صحيحاً يحدده مدير النظام.'
           : 'اختر يوم عمل بعد الاختبار؛ أقرب تاريخ مسموح هو '+(minimum||'غير محدد')+'.';
@@ -1610,9 +1610,9 @@
       }
       const releaseOffset = typeof getSchoolWorkingDayOffset === 'function'
         ? getSchoolWorkingDayOffset(String(row.examDate || ''), date) : null;
-      if (releaseOffset === null || releaseOffset < 1) {
+      if (releaseOffset === null || releaseOffset < 0) {
         const minimum = typeof getSchoolWorkingDayDate === 'function'
-          ? getSchoolWorkingDayDate(String(row.examDate || ''), 1).replace(/-/g, '/') : '';
+          ? getSchoolWorkingDayDate(String(row.examDate || ''), 0).replace(/-/g, '/') : '';
         showToast('اختر يوم عمل بعد الاختبار؛ أقرب تاريخ مسموح هو '+(minimum||'غير محدد')+'.', 'warning');
         return false;
       }
