@@ -223,10 +223,10 @@ assert.match(manager, /const minimumReleaseDate = !policyLocked && row\.minimumR
   'The correction date picker must enforce the earliest eligible date before any save attempt.');
 assert.match(manager, /أقرب تاريخ مسموح: '\s*\+\s*minimumReleaseDate/,
   'The pending release row must tell the administrator the earliest eligible date without saving it.');
-assert.match(manager, /releaseOffset === null \|\| releaseOffset < 3/,
-  'Individual correction decisions must reject dates before three complete working days.');
-assert.match(manager, /releaseOffset === null \|\| releaseOffset < 3/,
-  'Bulk correction dates must reject dates before three complete working days.');
+assert.match(manager, /releaseOffset === null \|\| releaseOffset < 1/,
+  'Individual correction decisions must use the first working day after the exam as the minimum.');
+assert.match(manager, /releaseOffset === null \|\| releaseOffset < 1/,
+  'Bulk correction dates must use the first working day after the exam as the minimum.');
 // Standby planning is independent from committee allocation and is shown in both the proposal and unassigned pool.
 assert.match(html, /StandbyAllocator:\s*Object\.freeze\(/,
   'The engine must expose the independent standby planner.');
