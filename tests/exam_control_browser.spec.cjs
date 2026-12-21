@@ -2765,6 +2765,22 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     const matrixWithReserve = ExamOfficialPrintCenter.matrixHtml();
     const signatureWithReserveModel = ExamOfficialPrintCenter.signatureModel("2026/12/20", "core", "2");
     const signatureWithReserve = ExamOfficialPrintCenter.signatureHtml("2026/12/20");
+    // Verify the actual DOCX package contains the same reserve and floor-monitor
+    // names rendered by the PDF HTML, not merely that the download button works.
+    const originalCreateObjectURL = URL.createObjectURL;
+    const originalAnchorClick = HTMLAnchorElement.prototype.click;
+    let signatureWordXml = "";
+    URL.createObjectURL = function(blob) {
+      return blob.text().then(text => { signatureWordXml = text; return "blob:signature-word-test"; });
+    };
+    HTMLAnchorElement.prototype.click = function() {};
+    const signatureWordStarted = ExamOfficialPrintCenter.downloadSignatureWord("signature");
+    await new Promise(resolve => setTimeout(resolve, 0));
+    URL.createObjectURL = originalCreateObjectURL;
+    HTMLAnchorElement.prototype.click = originalAnchorClick;
+    const signatureWordContainsReserve = signatureWordXml.includes("معلم احتياط فعلي");
+    const signatureWordContainsFloor = signatureWordXml.includes("معلم مراقب دور فعلي") ||
+      signatureWordXml.includes("مجيد العقمي");
     const whatsappWithReserve = ExamOfficialPrintCenter.whatsappDailyMessage("2026/12/20");
     state.teachers.omani = originalOmaniRoster;
     state.standbyPlan = originalStandbyPlan;
