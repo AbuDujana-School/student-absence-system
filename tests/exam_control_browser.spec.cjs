@@ -1866,10 +1866,13 @@ test("reserve and floor-monitor suggestions exclude same-day duties, correction 
       date, periodId: "2", teacherId: reserveTeacher.id, manualOnly: false
     }];
     exceptedTeacher.excludedDates = [date];
+    releasedTeacher.subject = "اللغة العربية";
+    releasedTeacher.directoryGroup = "arabic";
     releasedTeacher.stageIds = ["grade9"];
     const releaseGroup = getTeacherGradingReleaseGroupId(releasedTeacher);
+    const releaseSubject = getTeacherGradingReleaseSubjectKeys(releasedTeacher)[0];
     const releaseMap = {
-      [date]: new Set(["__release__:" + releaseGroup + "|grade9"])
+      [date]: new Set(["__release__:" + releaseGroup + "|grade9|" + normalizeTeacherExamSubject(releaseSubject)])
     };
     state.coreReleaseMap = releaseMap;
     state.releaseMap = releaseMap;
@@ -15281,8 +15284,7 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
     state.g11CommitteeSubjects = {};
     state.assignments = [];
     state.floorMonitorAssignments = [
-      { date:"2026/12/19", periodId:"99", teacherId:"fm-eng-low" },
-      { date:"2026/12/19", periodId:"1", subjectKey:"العلوم", teacherId:"fm-eng-high" }
+      { date:"2026/12/19", periodId:"99", teacherId:"fm-eng-low" }
     ];
     state.teachers = {
       omani:[{ id:"fm-eng-low", name:"معلم الإنجليزية الأقل نصاباً", subject:"اللغة الإنجليزية", nat:"عماني", excludedDates:[] }],
@@ -15294,7 +15296,7 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
     };
     state.coreTeacherStats = [
       { id:"fm-eng-low", hours:6 }, { id:"fm-eng-high", hours:8 },
-      { id:"fm-math-basic", hours:14 }, { id:"fm-math-advanced", hours:5 }
+      { id:"fm-math-basic", hours:8 }, { id:"fm-math-advanced", hours:5 }
     ];
     state.teacherStats = state.coreTeacherStats;
     state.coreReleaseMap = {};
