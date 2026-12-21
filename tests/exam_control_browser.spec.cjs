@@ -21719,7 +21719,15 @@ test("reserve teacher manager derives Grade 11 periods from per-class official s
       21: { status: "single", subject: "الجغرافيا الاقتصادية", start: "11:00", end: "13:00", periodId: "2", groups: [] }
     }
   };
-  payload.assignments = [];
+  // An edit workspace may only be opened when the official snapshot has
+  // an assigned monitor. Keep one existing seat pinned to teacher 1 so the
+  // fixture represents a real approved distribution; teachers 2 and 3 remain
+  // free for the reserve-period save assertions below.
+  payload.assignments = [{
+    uid: "g11_4_c15",
+    inv1Id: "duty-swap-teacher-1",
+    inv2Id: null
+  }];
   payload.lockedCommittees = {};
   payload.distributionVersion = 39;
   payload.distributionDirty = false;
