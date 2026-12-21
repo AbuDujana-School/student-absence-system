@@ -846,7 +846,7 @@ function getSchoolWorkingDayOffset(examDate, releaseDate) {
 
 function getSchoolWorkingDayDate(examDate, offset = 3) {
   const match = /^(\d{4})\/(\d{2})\/(\d{2})$/.exec(String(examDate || '').trim().replace(/-/g, '/'));
-  if (!match || !Number.isInteger(Number(offset)) || Number(offset) < 1 || Number(offset) > 30) return '';
+  if (!match || !Number.isInteger(Number(offset)) || Number(offset) < 0 || Number(offset) > 30) return '';
   const year = Number(match[1]), month = Number(match[2]), day = Number(match[3]);
   const start = Date.UTC(year, month - 1, day);
   const parsed = new Date(start);
@@ -1314,12 +1314,12 @@ const ConstraintValidator = {
           const workingDayOffset = policy.mode === 'manual'
             ? getSchoolWorkingDayOffset(event.examDate, selectedDate) : null;
           const minimumReleaseDate = policy.mode === 'manual'
-            ? getSchoolWorkingDayDate(event.examDate, 1).replace(/-/g, '/') : '';
+            ? getSchoolWorkingDayDate(event.examDate, 0).replace(/-/g, '/') : '';
           // The General Admin selects the whole correction cohort's date.
           // Only the first working day after the exam is the minimum.
           const dateIsValid = decisionStatus !== 'release' ||
             (validExamDate(selectedDate) &&
-              (policy.mode !== 'manual' || (workingDayOffset !== null && workingDayOffset >= 1)));
+              (policy.mode !== 'manual' || (workingDayOffset !== null && workingDayOffset >= 0)));
           // The school has no dedicated Grade 12 sports-teacher release pool.
           // Grade 12 sports remains visible in the schedule but must show zero.
           const teacherCount = group.groupId === 'activities-sports' && event.stageId === 'grade12'
@@ -1475,7 +1475,7 @@ const ConstraintValidator = {
       const fixedRows = scheduleRows.filter(row =>
         row.policyLocked && row.status === 'released' && validExamDate(row.releaseDate)
       );
-      const offsets = new Map(manualRows.map(row => [String(row.key), 1]));
+      const offsets = new Map(manualRows.map(row => [String(row.key), 0]));
       const workingDate = (row, offset) =>
         getSchoolWorkingDayDate(row.examDate, offset).replace(/-/g, '/');
 
@@ -1655,7 +1655,7 @@ const ConstraintValidator = {
       }
 
       manualRows.forEach(row => {
-        const offset = offsets.get(String(row.key)) || 1;
+        const offset = offsets.get(String(row.key)) ?? 0;
         const date = workingDate(row, offset);
         row.recommendedReleaseOffset = offset;
         row.recommendedReleaseDate = date;
