@@ -2958,6 +2958,9 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       whatsappSpecialCommitteeNameIncluded:whatsappSpecialCommitteeMessage.includes("مراقب اللجنة الخاصة"),
       whatsappSpecialCommitteeHasNoRoleLabel:!whatsappSpecialCommitteeMessage.includes("اللجنة الخاصة:"),
       whatsappWithReserve,
+      signatureWordStarted,
+      signatureWordContainsReserve,
+      signatureWordContainsFloor,
       whatsappOmitsLegacyReserve: !whatsappWithReserve.includes("معلم احتياط فعلي") &&
         !whatsappWithReserve.includes("الاحتياط:"),
       whatsappReserveSuggestionExcluded: !whatsappWithReserve.includes("مرشح احتياط غير معتمد"),
@@ -3554,6 +3557,9 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.timetableOmitsGrade12).toBe(true);
   expect(result.timetableHasTimes).toBe(true);
   expect(result.signatureHasMonitors).toBe(true);
+  expect(result.signatureWordStarted).toBe(true);
+  expect(result.signatureWordContainsReserve).toBe(true);
+  expect(result.signatureWordContainsFloor).toBe(true);
   // The external name added in the active draft must not leak into official print output.
   expect(result.signatureHasNewExternalFloorMonitor).toBe(true);
   expect(result.whatsappHasNewExternalFloorMonitor).toBe(true);
