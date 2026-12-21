@@ -33,9 +33,14 @@ async function servePrintAssetsFromCheckout(targetPage) {
 }
 
 function corePayload(payload) {
-  return payload?.schemaVersion === 8
-    ? (payload.workspace?.payload || payload.officialEditWorkspace?.payload || payload.officialSnapshot)
-    : payload;
+  if (payload?.schemaVersion !== 8) return payload;
+  const core = payload.workspace?.payload || payload.officialEditWorkspace?.payload || payload.officialSnapshot || {};
+  return {
+    ...core,
+    reserveTeacherAssignments: payload.reserveTeacherAssignments ?? core.reserveTeacherAssignments ?? [],
+    floorMonitorAssignments: payload.floorMonitorAssignments ?? core.floorMonitorAssignments ?? [],
+    floorMonitorSubjectLabels: payload.floorMonitorSubjectLabels ?? core.floorMonitorSubjectLabels ?? {}
+  };
 }
 const examCoreContext = { URLSearchParams, location: { search: "" } };
 vm.runInNewContext(
@@ -106,12 +111,48 @@ function reserveRowsFromMockPayload(payload) {
   return Array.isArray(payload?.reserveTeacherAssignments) ? payload.reserveTeacherAssignments : [];
 }
 
+function floorLedgerFromMockPayload(payload) {
+  if (payload?.schemaVersion === 8 && Array.isArray(payload.floorMonitorAssignments)) {
+    return {
+      assignments:payload.floorMonitorAssignments,
+      subjectLabels:payload.floorMonitorSubjectLabels || {}
+    };
+  }
+  const candidates = [];
+  const add = (workspace, priority) => {
+    const core = workspace?.payload || workspace;
+    if (!core || typeof core !== "object") return;
+    if (!Array.isArray(core.floorMonitorAssignments) && !core.floorMonitorSubjectLabels) return;
+    candidates.push({
+      assignments:Array.isArray(core.floorMonitorAssignments) ? core.floorMonitorAssignments : [],
+      subjectLabels:core.floorMonitorSubjectLabels || {},
+      updatedAt:Date.parse(String(workspace?.updatedAt || "")),
+      priority
+    });
+  };
+  add(payload?.workspace, 1);
+  add(payload?.officialEditWorkspace, 0);
+  add(payload?.officialSnapshot, 2);
+  if (payload?.schemaVersion !== 8) add(payload, 2);
+  (payload?.recoveryWorkspaces || []).forEach(record => add(record?.workspace, 3));
+  candidates.sort((a,b) => (Number.isFinite(b.updatedAt) ? b.updatedAt : -Infinity) -
+    (Number.isFinite(a.updatedAt) ? a.updatedAt : -Infinity) || a.priority - b.priority);
+  return candidates[0] || { assignments:[], subjectLabels:{} };
+}
+
 function mockSaveEnvelopePreservingReserve(requested, current) {
   if (!requested || requested.schemaVersion !== 8) return requested;
   const next = JSON.parse(JSON.stringify(requested));
   next.reserveTeacherAssignments = JSON.parse(JSON.stringify(reserveRowsFromMockPayload(current)));
+  const floorLedger = floorLedgerFromMockPayload(current);
+  next.floorMonitorAssignments = JSON.parse(JSON.stringify(floorLedger.assignments));
+  next.floorMonitorSubjectLabels = JSON.parse(JSON.stringify(floorLedger.subjectLabels));
   const strip = core => {
-    if (core && typeof core === "object") delete core.reserveTeacherAssignments;
+    if (core && typeof core === "object") {
+      delete core.reserveTeacherAssignments;
+      delete core.floorMonitorAssignments;
+      delete core.floorMonitorSubjectLabels;
+    }
   };
   strip(next.officialSnapshot);
   strip(next.workspace?.payload);
@@ -434,6 +475,52 @@ async function openExam(page, options = {}) {
       return jsonResponse(route, 200, { ok: true, changed: true, revision: cloudRevision });
     }
 
+    if (body.action === "save_floor_monitor_assignments") {
+      if (options.role === "teacher" || options.canManage === false) {
+        return jsonResponse(route, 403, { error: "إدارة مراقبي الدور المستقل متاحة لمدير النظام العام فقط." });
+      }
+      const floorAssignments = body.floor_monitor_assignments;
+      const floorLabels = body.floor_monitor_subject_labels || {};
+      if (!Array.isArray(floorAssignments) || floorAssignments.length > 2000 ||
+          !floorLabels || typeof floorLabels !== "object" || Array.isArray(floorLabels)) {
+        return jsonResponse(route, 400, { error: "قائمة مراقبي الدور أو تسميات المواد غير صالحة." });
+      }
+      if (Number(body.expected_revision) !== cloudRevision) {
+        return jsonResponse(route, 409, { error: "توجد نسخة أحدث من بيانات الكنترول.", revision:cloudRevision });
+      }
+      const configuredStatus = options.floorMonitorSaveStatus ?? options.saveStatus;
+      if (configuredStatus && configuredStatus !== 200) {
+        return jsonResponse(route, configuredStatus, {
+          error: configuredStatus === 409 ? "هناك نسخة سحابية أحدث من هذه النسخة." : "تعذر حفظ سجل مراقبي الدور المستقل."
+        });
+      }
+      const clonedAssignments = JSON.parse(JSON.stringify(floorAssignments));
+      const clonedLabels = JSON.parse(JSON.stringify(floorLabels));
+      if (cloudPayload?.schemaVersion === 8) {
+        cloudPayload = mockSaveEnvelopePreservingReserve(cloudPayload, cloudPayload);
+        cloudPayload.floorMonitorAssignments = clonedAssignments;
+        cloudPayload.floorMonitorSubjectLabels = clonedLabels;
+      } else {
+        const officialSnapshot = JSON.parse(JSON.stringify(cloudPayload || EMPTY_EXAM_PAYLOAD));
+        const reserveAssignments = reserveRowsFromMockPayload(cloudPayload);
+        delete officialSnapshot.reserveTeacherAssignments;
+        delete officialSnapshot.floorMonitorAssignments;
+        delete officialSnapshot.floorMonitorSubjectLabels;
+        cloudPayload = {
+          schemaVersion:8, officialSnapshot, workspace:null, officialEditWorkspace:null,
+          recoveryWorkspaces:[],
+          reserveTeacherAssignments:JSON.parse(JSON.stringify(reserveAssignments)),
+          floorMonitorAssignments:clonedAssignments,
+          floorMonitorSubjectLabels:clonedLabels
+        };
+      }
+      cloudRevision += 1;
+      return jsonResponse(route, 200, {
+        ok:true, revision:cloudRevision, updated_at:"2026-12-09T00:03:00.000Z",
+        floor_monitor_count:clonedAssignments.length
+      });
+    }
+
     if (body.action === "save_reserve_assignments") {
       if (options.role === "teacher" || options.canManage === false) {
         return jsonResponse(route, 403, { error: "إدارة الاحتياط المستقل متاحة لمدير النظام العام فقط." });
@@ -454,14 +541,19 @@ async function openExam(page, options = {}) {
         cloudPayload.reserveTeacherAssignments = clonedReserve;
       } else {
         const officialSnapshot = JSON.parse(JSON.stringify(cloudPayload || EMPTY_EXAM_PAYLOAD));
+        const floorLedger = floorLedgerFromMockPayload(cloudPayload);
         delete officialSnapshot.reserveTeacherAssignments;
+        delete officialSnapshot.floorMonitorAssignments;
+        delete officialSnapshot.floorMonitorSubjectLabels;
         cloudPayload = {
           schemaVersion: 8,
           officialSnapshot,
           workspace: null,
           officialEditWorkspace: null,
           recoveryWorkspaces: [],
-          reserveTeacherAssignments: clonedReserve
+          reserveTeacherAssignments: clonedReserve,
+          floorMonitorAssignments: JSON.parse(JSON.stringify(floorLedger.assignments)),
+          floorMonitorSubjectLabels: JSON.parse(JSON.stringify(floorLedger.subjectLabels))
         };
       }
       cloudRevision += 1;
