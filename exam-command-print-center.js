@@ -2171,13 +2171,16 @@
     var dateLabel = dateOnly ? dateText.replace(dateOnly, '').trim() : dateText;
     var leftContent = signatureWordParagraph(signatureWordText(term), {
       size:9.3, bold:true, color:'0F172A', align:'right', lineSpacing:250
-    }) + signatureWordParagraph(dateLabel, {
-      size:9.3, bold:true, color:'0F172A', align:'right', lineSpacing:250
     });
     if (dateOnly) {
-      leftContent += signatureWordParagraph(signatureWordRun(dateOnly, {
-        size:9.3, bold:true, color:'0F172A', rtl:false
-      }), { align:'right', rtl:true, lineSpacing:250 });
+      leftContent += signatureWordParagraph([
+        signatureWordRun(dateLabel, { size:9.3, bold:true, color:'0F172A', rtl:true }),
+        signatureWordRun(dateOnly, { size:9.3, bold:true, color:'0F172A', rtl:false })
+      ], { align:'right', rtl:true, lineSpacing:250 });
+    } else {
+      leftContent += signatureWordParagraph(dateLabel, {
+        size:9.3, bold:true, color:'0F172A', align:'right', lineSpacing:250
+      });
     }
     var widths = [3663, 3986, 3123];
     var cells = [
