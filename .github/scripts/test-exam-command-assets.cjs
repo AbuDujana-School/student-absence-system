@@ -82,7 +82,7 @@ const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261217-cross-d
 const cloudScriptHref = './exam-command-cloud.js?v=20261218-permission-workspace-5';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261220-biology-legacy-cohort-guard-7';
-const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261220-floor-rose-matrix-10';
+const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261221-hours-order-sticky-1';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261219-floor-exception-day-5';
 const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261221-whatsapp-order-release-days-1';
 assert.ok(officialPrintCenterScriptHref.endsWith('20261221-whatsapp-order-release-days-1') &&
@@ -420,7 +420,7 @@ assert.ok(html.includes('src="' + interactiveEditorScriptHref + '"'),
 assert.ok(sw.includes("'" + interactiveEditorScriptHref + "'") &&
   sw.includes("'" + officialPrintCenterScriptHref + "'"),
   'The Service Worker must precache the exact versioned editor and print assets loaded by Exam Control');
-assert.match(sw, /const CACHE_NAME = 'abudujana-app-v347';/,
+assert.match(sw, /const CACHE_NAME = 'abudujana-app-v348';/,
   'The app-shell cache must advance when versioned Exam Control assets change');
 assert.ok(html.includes('لجنتين أو أكثر في اليوم نفسه') &&
   html.includes('التوزيع الجديد لا يسمح بهذا الاستثناء'),
@@ -429,6 +429,10 @@ assert.match(interactiveEditor, /function candidateIssue\([\s\S]*?sameDayRows\.l
   'Manual edit must reject overlapping same-day committee intervals, including nested intervals that do not overlap the immediately preceding interval.');
 assert.match(interactiveEditor, /function refreshManualSameDayOverrides\(rows,\s*teacherIds(?:,[^)]*)?\)[\s\S]*?affectedIds\.has\(id\)[\s\S]*?group\.rows\.length<2[\s\S]*?intervals\.forEach\(item=>item\.row\.manualSameDayAssignmentOverrideTeacherIds\.push\(group\.id\)\)/,
   'Same-day override refresh must preserve markers globally and support scoped validation of only the teachers affected by a move.');
+assert.match(interactiveEditor, /function sortTeachersByActualHours[\\s\\S]*?actualHoursForTeacher\\(b,stats\\)-actualHoursForTeacher\\(a,stats\\)[\\s\\S]*?orderedFiltered=sortTeachersByActualHours\\(filtered,stats\\)/,
+  'The interactive teacher matrix must use the same descending actual-hours ordering as the official combined hours PDF.');
+assert.match(interactiveEditor, /edm-ie-storage\\{position:sticky;top:10px[\\s\\S]*?edm-ie-pools\\{max-height:calc\\(100vh - 310px\\)/,
+  'The storage and temporary-hold panel must remain visible while scrolling and keep its teacher pools independently scrollable.');
 assert.match(interactiveEditor, /function crossDayEligibleSeats\([\s\S]*?function showCrossDayTargetPicker\([\s\S]*?function moveMatrixCardAcrossDays\(/,
   'The teacher-day matrix must support cross-date moves by selecting an eligible committee seat on the destination day.');
 assert.match(interactiveEditor, /hasTemporaryHeldTeachers:\(\)=>temporaryHoldIds\.size>0[\s\S]*?getTemporaryHeldTeacherCount:\(\)=>temporaryHoldIds\.size/,
@@ -1239,9 +1243,9 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v347['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v348['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v216['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v217['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -1643,7 +1647,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v347['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v348['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 
