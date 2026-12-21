@@ -2448,11 +2448,12 @@ assert.ok(floorConflictStart >= 0 && floorConflictEnd > floorConflictStart &&
   independentFloorSaveStart >= 0 && independentFloorSaveEnd > independentFloorSaveStart &&
   !independentFloorSaveSource.includes('ConstraintValidator.isExcused') &&
   independentFloorSaveSource.includes('ConstraintValidator.isGradingReleaseDay') &&
+  independentFloorSaveSource.includes('currentGroupIds.has(id)') &&
   independentFloorCandidatesStart >= 0 && independentFloorCandidatesEnd > independentFloorCandidatesStart &&
   !independentFloorCandidatesSource.includes('ConstraintValidator.isExcused') &&
   independentFloorCandidatesSource.includes('ConstraintValidator.isGradingReleaseDay') &&
   independentFloorCandidatesSource.includes('currentGroupIds.has(teacher.id)'),
-  'New floor-monitor candidates, saves and conflict messages must block correction-release days without treating a personal committee exception as a release; an existing selected row must stay available for removal');
+  'New floor-monitor candidates and saves must block correction-release days without treating a personal committee exception as a release; existing selected rows remain preserved for removal');
 assert.ok(correctionMoveStart >= 0 && correctionMoveEnd > correctionMoveStart &&
   correctionMoveSource.includes('ConstraintValidator.isGradingReleaseDay(teacher,date,releasePlan.releaseMap)') &&
   correctionMoveSource.includes('floorChecker(teacher,{date})'),
@@ -2466,7 +2467,7 @@ assert.ok(floorApprovalStart >= 0 && floorApprovalEnd > floorApprovalStart &&
   finalFloorApprovalSource.includes('hasFloorDuty(person, committee)') &&
   rules.includes('this.isExcused(inv, c.date)') && allocation.includes('!ConstraintValidator.isExcused(teacher, committee.date)') &&
   allocation.includes('!ConstraintValidator.isGradingReleaseDay(teacher, committee.date, releaseMap)'),
-  'Floor-monitor validation and official approval must reject correction-release dates, while personal committee exceptions remain independent and committee allocation still rejects unavailable teachers and same-day committee/floor double-booking');
+  'Floor-monitor assignment validation and official approval must reject correction-release dates, while personal committee exceptions stay independent and committee allocation rejects unavailable teachers and same-day committee/floor double-booking');
 console.log('Exam Control external asset and offline stylesheet tests passed.');
 
 
