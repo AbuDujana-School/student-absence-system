@@ -497,7 +497,7 @@ assert.match(interactiveEditor, /hasTemporaryHeldTeachers:\(\)=>temporaryHoldIds
 assert.ok(html.includes('hasTemporaryHeldTeachers?.() === true') &&
   distributionManager.includes('hasTemporaryHeldTeachers?.() === true'),
   'Official-edit and new-proposal approval paths must both block when temporary teacher holds remain.');
-assert.ok(browserTests.includes('teacher-day matrix moves a committee duty across dates and stages'),
+assert.ok(browserTests.includes('assignment movement engine applies SWAP, MOVE and ROTATE across dates and grades 9-11 while excluding Grade 12'),
   'A browser regression must cover moving a teacher assignment across dates and stages.');
 assert.ok(browserTests.includes('teacher-day matrix drag and drop moves an occupied committee seat into temporary hold'),
   'A browser regression must cover native drag-and-drop from a committee seat into temporary hold.');
