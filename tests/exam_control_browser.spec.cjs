@@ -1868,10 +1868,11 @@ test("reserve and floor-monitor suggestions exclude same-day duties, correction 
     exceptedTeacher.excludedDates = [date];
     releasedTeacher.stageIds = ["grade9"];
     const releaseGroup = getTeacherGradingReleaseGroupId(releasedTeacher);
-    state.coreReleaseMap = {
+    const releaseMap = {
       [date]: new Set(["__release__:" + releaseGroup + "|grade9"])
     };
-    state.releaseMap = {};
+    state.coreReleaseMap = releaseMap;
+    state.releaseMap = releaseMap;
 
     const reserveIds = window.ExamReserveManagerAPI.getAvailable(date, "1").map(item => String(item.id));
     const floorResult = window.ExamFloorMonitorManagerAPI.getCandidates(date, "1", "اختبار أول");
@@ -15286,14 +15287,14 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
     state.teachers = {
       omani:[{ id:"fm-eng-low", name:"معلم الإنجليزية الأقل نصاباً", subject:"اللغة الإنجليزية", nat:"عماني", excludedDates:[] }],
       expat:[
-        { id:"fm-eng-high", name:"معلم الإنجليزية الأعلى نصاباً", subject:"اللغة الإنجليزية", nat:"وافد", excludedDates:["2026/12/20"] },
+        { id:"fm-eng-high", name:"معلم الإنجليزية الأعلى نصاباً", subject:"اللغة الإنجليزية", nat:"وافد", excludedDates:[] },
         { id:"fm-math-basic", name:"معلم الرياضيات الأساسية", subject:"الرياضيات الأساسية", nat:"وافد", excludedDates:[] },
         { id:"fm-math-advanced", name:"معلم الرياضيات المتقدمة", subject:"الرياضيات المتقدمة", nat:"وافد", excludedDates:[] }
       ]
     };
     state.coreTeacherStats = [
       { id:"fm-eng-low", hours:6 }, { id:"fm-eng-high", hours:8 },
-      { id:"fm-math-basic", hours:4 }, { id:"fm-math-advanced", hours:5 }
+      { id:"fm-math-basic", hours:14 }, { id:"fm-math-advanced", hours:5 }
     ];
     state.teacherStats = state.coreTeacherStats;
     state.coreReleaseMap = {};
@@ -15314,12 +15315,12 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
     teacherCount: (state.teachers.omani || []).length + (state.teachers.expat || []).length
   }));
   // Same-subject teachers are valid floor monitors because they do not enter
-  // exam rooms. The subject-conflict rule remains specific to committee seats.
+  // exam rooms. Date-exempt teachers are nevertheless omitted from suggestions.
   const sameSubjectTeacherChoice = englishCard.locator("[data-fm-person-choice]");
-  await expect(sameSubjectTeacherChoice.locator('optgroup[label="المعلمون المستثنون لهذا اليوم — متاحون لمراقبة الدور"] option[value="fm-eng-high"]'))
+  await expect(sameSubjectTeacherChoice.locator('optgroup[label="بقية المعلمين"] option[value="fm-eng-high"]'))
     .toHaveCount(1);
   await expect(sameSubjectTeacherChoice.locator('option[value="fm-eng-high"]'))
-    .toContainText("استثناء هذا اليوم");
+    .not.toContainText("استثناء هذا اليوم");
   await sameSubjectTeacherChoice.selectOption("fm-eng-high");
   await englishCard.locator("[data-fm-add-person]").click();
   await expect(englishCard.locator("[data-fm-person-row]"))
