@@ -949,7 +949,7 @@ test("WhatsApp daily roster derives the complete weekday span from official exam
   expect(result.committeeUids).toContain("wa-future-last_c1");
 });
 
-test("WhatsApp daily message lists both period rosters before committee details", async ({ page }) => {
+test("WhatsApp daily message contains only the selected day period rosters", async ({ page }) => {
   const payload = buildDutySwapFixture();
   payload.examStages = [
     { id:"grade9", label:"تاسع", sections:1, committeeNumbers:[1], sortOrder:9, tone:"grade9" }
@@ -978,16 +978,19 @@ test("WhatsApp daily message lists both period rosters before committee details"
   const firstPeriod = message.indexOf("*1️⃣ مراقبو الفترة الأولى*");
   const secondPeriod = message.indexOf("*2️⃣ مراقبو الفترة الثانية*");
   const secondPeriodFirstName = message.indexOf("1. معلم تبديل 3");
-  const committeeDetails = message.indexOf("*تفاصيل اللجان وتكليفات المراقبين:*");
   expect(firstPeriod).toBeGreaterThanOrEqual(0);
   expect(secondPeriod).toBeGreaterThan(firstPeriod);
   expect(message.indexOf("1. معلم تبديل 1")).toBeGreaterThan(firstPeriod);
   expect(message.indexOf("2. معلم تبديل 2")).toBeGreaterThan(firstPeriod);
   expect(secondPeriodFirstName).toBeGreaterThan(secondPeriod);
   expect(message.indexOf("2. معلم تبديل 4")).toBeGreaterThan(secondPeriod);
-  expect(committeeDetails).toBeGreaterThan(secondPeriodFirstName);
-  expect(message).toContain("لجنة رقم 1");
-  expect(message).toContain("المراقب الأول");
+  expect(message).toContain("*📋 كشف مراقبي الاختبارات ليوم الأحد*");
+  expect(message).toContain("*والله ولي التوفيق*");
+  expect(message).not.toContain("تفاصيل اللجان");
+  expect(message).not.toContain("لجنة رقم 1");
+  expect(message).not.toContain("المراقب الأول");
+  expect(message).not.toContain("اللغة العربية");
+  expect(message).not.toContain("التربية الإسلامية");
   expect(message).toContain("المراقب الثاني");
 });
 
@@ -1300,10 +1303,10 @@ test("General Admin correction-day committee exception appears in WhatsApp only 
   const WhatsAppBeforeApproval = await page.evaluate(releaseDate =>
     ExamOfficialPrintCenter.whatsappDailyMessage(releaseDate), releaseDate);
   expect(WhatsAppBeforeApproval).toContain("مراقب اللجنة الثاني");
-  const committeeSectionBeforeApproval = WhatsAppBeforeApproval.split("*تكليفات التصحيح (ت):*")[0];
-  expect(committeeSectionBeforeApproval).not.toContain("معلم الرياضيات");
-  expect(WhatsAppBeforeApproval).toContain("*تكليفات التصحيح (ت):*");
-  expect(WhatsAppBeforeApproval).toContain("معلم الرياضيات");
+  expect(WhatsAppBeforeApproval).not.toContain("معلم الرياضيات");
+  expect(WhatsAppBeforeApproval).not.toContain("تكليفات التصحيح");
+  expect(WhatsAppBeforeApproval).not.toContain("لجنة رقم 1");
+  expect(WhatsAppBeforeApproval).not.toContain("المراقب الأول");
 
   await expect(page.locator("[data-editor-save-approve]")).toBeEnabled();
   await page.locator("[data-editor-save-approve]").click();
@@ -1325,8 +1328,8 @@ test("General Admin correction-day committee exception appears in WhatsApp only 
   const officialWhatsApp = await page.evaluate(releaseDate =>
     ExamOfficialPrintCenter.whatsappDailyMessage(releaseDate), releaseDate);
   expect(officialWhatsApp).toContain("معلم الرياضيات");
-  expect(officialWhatsApp).toContain("لجنة رقم 1 (تاسع 1)");
-  expect(officialWhatsApp).toContain("المراقب الأول");
+  expect(officialWhatsApp).not.toContain("لجنة رقم 1");
+  expect(officialWhatsApp).not.toContain("المراقب الأول");
   expect(officialWhatsApp).not.toContain("مراقب اللجنة الثاني");
 });
 
@@ -1425,8 +1428,8 @@ test("same-subject teacher is allowed to remain a floor monitor through official
     ExamOfficialPrintCenter.whatsappDailyMessage("2026/12/20")
   );
   expect(officialWhatsApp).toContain("مراقب اللجنة الثاني");
-  expect(officialWhatsApp).toContain("لجنة رقم 1");
-  expect(officialWhatsApp).toContain("المراقب الأول");
+  expect(officialWhatsApp).not.toContain("لجنة رقم 1");
+  expect(officialWhatsApp).not.toContain("المراقب الأول");
   expect(persisted.officialSnapshot.floorMonitorAssignments).toContainEqual(floorDuty);
   expect(persisted.officialSnapshot.teachers.omani
     .find(teacher => teacher.id === "correction-release-math-teacher").excludedDates)
@@ -2468,16 +2471,16 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       whatsappReserveSuggestionExcluded: !whatsappWithReserve.includes("مرشح احتياط غير معتمد"),
       whatsappFirstPeriodOrder: whatsappMessage.indexOf("الفترة الأولى") < whatsappMessage.indexOf("الفترة الثانية"),
       whatsappUsesOfficialFirstTime: whatsappMessage.includes("8:00"),
-      whatsappIncludesCorrectionAssignment: whatsappCorrectionMessage.includes("تكليفات التصحيح (ت)") &&
-        whatsappCorrectionMessage.includes("معلم اختبار أول"),
-      whatsappIncludesFloorOnlyAssignment: whatsappCorrectionMessage.includes("مراقبو الدور") &&
-        whatsappCorrectionMessage.includes("معلم مراقب دور فعلي"),
+      whatsappIncludesCorrectionAssignment: !whatsappCorrectionMessage.includes("تكليفات التصحيح") &&
+        !whatsappCorrectionMessage.includes("معلم اختبار أول"),
+      whatsappIncludesFloorOnlyAssignment: whatsappCorrectionMessage.includes("معلم مراقب دور فعلي") &&
+        !whatsappCorrectionMessage.includes("مراقبو الدور"),
       whatsappUsesOfficialSecondTime: whatsappMessage.includes("11:00"),
       whatsappInfersFirstFromClock,
       whatsappInfersSecondFrom1030,
       whatsappIncludesFloorMonitorAtEnd: whatsappMessage.indexOf("معلم مراقب دور فعلي") > whatsappMessage.indexOf("معلم اختبار ثانٍ"),
       whatsappNamesAreNumbered: /^\s*1\. /m.test(whatsappMessage.split("مراقبو الفترة الأولى")[1] || ""),
-      whatsappUsesReferenceHeader: whatsappMessage.includes("*📋 كشف مراقبي الاختبارات ليوم غد*") &&
+      whatsappUsesReferenceHeader: whatsappMessage.includes("*📋 كشف مراقبي الاختبارات ليوم الأحد*") &&
         whatsappMessage.includes("> 📅 *اليوم:*") && whatsappMessage.includes("> 🗓 *التاريخ:*") &&
         whatsappMessage.includes("*والله ولي التوفيق*"),
       subjects: timetableModel.map(row => row.subject),
@@ -9812,9 +9815,9 @@ test("Grade 11 grouped subjects keep actual release triggers separate from linke
   expect(whatsappSpecialty.names).toContain("معلم الأحياء");
   expect(whatsappSpecialty.names).not.toContain("معلم الكيمياء");
   expect(whatsappSpecialty.names).not.toContain("معلم العلوم البيئية");
-  expect(whatsappSpecialty.message).toContain("*تكليفات التصحيح (ت):*");
-  expect(whatsappSpecialty.message).toContain("معلم الفيزياء");
-  expect(whatsappSpecialty.message).toContain("معلم الأحياء");
+  expect(whatsappSpecialty.message).not.toContain("تكليفات التصحيح");
+  expect(whatsappSpecialty.message).not.toContain("معلم الفيزياء");
+  expect(whatsappSpecialty.message).not.toContain("معلم الأحياء");
   expect(whatsappSpecialty.message).not.toContain("معلم الكيمياء");
   expect(whatsappSpecialty.message).not.toContain("معلم العلوم البيئية");
 });
