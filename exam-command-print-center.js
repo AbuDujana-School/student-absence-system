@@ -1392,7 +1392,7 @@
       return '<section class="floor-duty-section reserve-duty-section"><div class="floor-duty-title">الاحتياط</div>' +
         '<table class="os-table floor-duty-table reserve-duty-table" dir="rtl"><colgroup>' +
         '<col style="width:8%"><col style="width:66%"><col style="width:26%"></colgroup>' +
-        '<thead><tr><th>م</th><th>اسم المعلم</th><th>التوقيع</th></tr></thead>' +
+        '<thead><tr><th>م</th><th>اسم الموظف</th><th>التوقيع</th></tr></thead>' +
         '<tbody>' + rows + '</tbody></table></section>';
     }
 
