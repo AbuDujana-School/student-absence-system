@@ -19317,7 +19317,7 @@ test("teacher-by-day matrix shows committee duties and leaves no-duty cells whit
   const payload = buildDutySwapFixture();
   payload.monitorCountByStageDate = {
     "grade9|2026/12/20": 1,
-    "grade9|2026/12/21": 1
+    "grade9|2026/12/21": 2
   };
   payload.monitorNationalityByStageDate = {};
   payload.distributionDirty = false;
@@ -19325,7 +19325,7 @@ test("teacher-by-day matrix shows committee duties and leaves no-duty cells whit
   payload.lastDistributedAt = "2026-12-10T06:00:00.000Z";
   payload.assignments = [
     { uid: "duty-day-one_c1", inv1Id: "duty-swap-teacher-1", inv2Id: null },
-    { uid: "duty-day-two_c1", inv1Id: "duty-swap-teacher-3", inv2Id: null }
+    { uid: "duty-day-two_c1", inv1Id: "duty-swap-teacher-3", inv2Id: "duty-swap-teacher-1" }
   ];
   const calls = await openExam(page, {
     role: "admin",
@@ -19340,6 +19340,11 @@ test("teacher-by-day matrix shows committee duties and leaves no-duty cells whit
 
   const matrix = editor.locator(".edm-ie-matrix");
   await expect(matrix).toBeVisible();
+  const sortedTeacherIds = await matrix.locator("tbody tr[data-editor-matrix-teacher]")
+    .evaluateAll(rows => rows.map(row => row.getAttribute("data-editor-matrix-teacher")));
+  expect(sortedTeacherIds.indexOf("duty-swap-teacher-1")).toBeLessThan(sortedTeacherIds.indexOf("duty-swap-teacher-3"));
+  const storagePosition = await editor.locator(".edm-ie-storage").evaluate(element => getComputedStyle(element).position);
+  expect(storagePosition).toBe("sticky");
   await expect(matrix.locator("thead th")).toHaveCount(8);
   const firstTeacher = matrix.locator("tbody tr").filter({ hasText: "معلم تبديل 1" });
   const thirdTeacher = matrix.locator("tbody tr").filter({ hasText: "معلم تبديل 3" });
