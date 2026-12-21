@@ -18179,7 +18179,10 @@ test("interactive editor handles school-size drag-to-storage without rebuilding 
     // Window capture starts timing before the editor's document-level pointerup
     // handler executes the fallback assignment. Native drops remain supported.
     window.addEventListener("pointerup", measureHeldDrop, true);
-    document.addEventListener("drop", measureHeldDrop, true);
+    // The editor intentionally stops propagation after handling a successful
+    // native drop. Capture at window level so the timing probe sees the event
+    // before the editor's document handler consumes it.
+    window.addEventListener("drop", measureHeldDrop, true);
   });
 
   const source = editor.locator('[data-editor-drag="seat"][data-editor-uid="g9_1_c1"][data-editor-slot="inv1"]');
