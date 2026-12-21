@@ -107,7 +107,7 @@ Deno.test("validates independent floor-monitor assignments and subject labels at
       start: "11:00", end: "13:00", startMin: 660, endMin: 780,
     },
   ];
-  const floorMonitorAssignments = [
+  const floorMonitorAssignments: Array<Record<string, unknown>> = [
     {
       date: "2026/12/22", periodId: "2", subjectKey: "الجغرافيا الاقتصاديه",
       teacherId: "floor-ledger-teacher",
@@ -117,7 +117,7 @@ Deno.test("validates independent floor-monitor assignments and subject labels at
       teacherId: "manual-floor:typed-abc123", displayName: "مراقب خارجي", manualOnly: true,
     },
   ];
-  const floorMonitorSubjectLabels = {
+  const floorMonitorSubjectLabels: Record<string, string> = {
     "2026/12/22|2|الجغرافيا الاقتصاديه": "الجغرافيا الاقتصادية",
   };
   const envelope = {
@@ -140,7 +140,8 @@ Deno.test("validates independent floor-monitor assignments and subject labels at
 
   const duplicateTeacher = structuredClone(envelope);
   duplicateTeacher.floorMonitorAssignments.push({
-    date: "2026/12/22", periodId: "1", teacherId: "floor-ledger-teacher",
+    date: "2026/12/22", periodId: "1", subjectKey: "العلوم",
+    teacherId: "floor-ledger-teacher",
   });
   assert(!validExamPayload(duplicateTeacher),
     "A directory teacher must not receive two active floor-monitor periods on one day.");
