@@ -2690,7 +2690,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         committeeCodes: paginationCommitteeCodes,
         allCommitteesExactlyOnce: paginationCommitteeCodes.length === 25 &&
           paginationCommitteeCodes.every((value, index) => value === "9/" + (index + 1)),
-        floorMonitorOnFinalPage: finalPageText.includes("مراقبو الدور") &&
+        floorMonitorOnFinalPage: finalPageText.includes("مراقب الدور") &&
           finalPageText.includes("مراقب دور اختبار التقسيم"),
         floorMonitorPeriodOmitted: !paginationPages.at(-1)?.querySelector(".floor-period") &&
           [...(paginationPages.at(-1)?.querySelectorAll(".floor-duty-table th") || [])]
@@ -2877,7 +2877,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
           allText.includes("الفترة الأولى") && allText.includes("الفترة الثانية") &&
           allText.includes("لجنة رقم 1") && allText.includes("لجنة رقم 15");
       })(),
-      signatureFloorDutySeparated: signature.includes("مراقبو الدور") &&
+      signatureFloorDutySeparated: signature.includes("مراقب الدور") &&
         signature.includes("معلم مراقب دور فعلي") && signature.includes("مجيد العقمي") &&
         !signature.includes("فترة التكليف"),
       signatureFloorTableHasThreeColumnsAndSequence: (() => {
@@ -2917,7 +2917,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       signatureMonitorFontNoto12: printDocuments.signature.includes('font-size:12.2pt!important;font-weight:600!important;') &&
         printDocuments.signature.includes('font-family:"Noto Sans Arabic",sans-serif!important;'),
       signatureCommitteeNumberNoto: printDocuments.signature.includes('.sig-signature-table .sig-committee{width:15%!important;font-family:"Noto Kufi Arabic","Cairo","Noto Sans Arabic",sans-serif!important;font-size:11.2pt!important;font-weight:700!important;'),
-      signatureFloorNamesNoto: printDocuments.signature.includes('.floor-duty-table .floor-name{width:66%!important;padding:1mm 3mm!important;text-align:right!important;font-family:"Noto Sans Arabic",sans-serif!important;font-size:11.5pt!important;font-weight:600!important;'),
+      signatureFloorNamesNoto: printDocuments.signature.includes('.signature-duty-grid .floor-duty-table .floor-name{width:66%!important;padding:.55mm 1mm!important;font-size:10pt!important;font-weight:600!important;') &&
+        printDocuments.signature.includes('.signature-duty-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;'),
       signatureFloorTitleCenteredAndSerialNarrow: printDocuments.signature.includes('.floor-duty-title{height:7mm!important;min-height:7mm!important;max-height:7mm!important;display:flex!important;align-items:center!important;justify-content:center!important;') &&
         printDocuments.signature.includes('.floor-duty-table .floor-index{width:8%!important;') &&
         !printDocuments.signature.includes('.os-page,.os-page *{font-family:"Times New Roman"'),
@@ -3264,7 +3265,9 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.signaturePaginationAudit.rowHeightsMm).toHaveLength(result.signaturePaginationAudit.pageCounts.length);
   expect(result.signaturePaginationAudit.rowHeightsMm.every(height => height >= 20)).toBe(true);
   expect(result.signaturePaginationAudit.floorRowHeightsMm).toHaveLength(result.signaturePaginationAudit.pageCounts.length);
-  expect(result.signaturePaginationAudit.floorRowHeightsMm.at(-1)).toBeGreaterThan(20);
+  // Reserve and floor-monitor duties now share half-width columns, so compact row heights are expected.
+  expect(result.signaturePaginationAudit.floorRowHeightsMm.at(-1)).toBeGreaterThanOrEqual(10.2);
+  expect(result.signaturePaginationAudit.floorRowHeightsMm.at(-1)).toBeLessThan(20);
   expect(result.signaturePaginationAudit.committeeCodes)
     .toEqual(Array.from({ length: 25 }, (_, index) => "9/" + (index + 1)));
   expect(result.signaturePaginationAudit.allCommitteesExactlyOnce).toBe(true);
@@ -22018,9 +22021,10 @@ test("teacher-day matrix drag and drop moves an occupied committee seat into tem
 
 test("reserve teacher manager saves compact period-specific lists and prints them above floor monitors", async ({ page }) => {
   const payload = buildWorkspaceApprovalFixture();
-  payload.floorMonitorAssignments = [{
-    date:"2026/12/20", periodId:"1", teacherId:"duty-swap-teacher-2"
-  }];
+  payload.floorMonitorAssignments = [
+    { date:"2026/12/20", periodId:"1", teacherId:"duty-swap-teacher-2" },
+    { date:"2026/12/20", periodId:"2", teacherId:"duty-swap-teacher-6" }
+  ];
   // Model the persisted committee row in its fully hydrated shape. The
   // ID-only fixture rows are intentionally sufficient for legacy hydration,
   // but are not a reliable direct input to the reserve availability check
@@ -22115,6 +22119,21 @@ test("reserve teacher manager saves compact period-specific lists and prints the
     const pages = pageStarts.map((start,index) => report.slice(start,pageStarts[index + 1] ?? report.length));
     const sectionTitles = [...report.matchAll(/<div class="floor-duty-title">([^<]+)<\/div>/g)]
       .map(match => match[1]);
+    const documentNode = document.createElement("div");
+    documentNode.innerHTML = report;
+    const pageDutyLists = [...documentNode.querySelectorAll(".os-page")].map(page => {
+      const readList = section => section ? ({
+        numbers:[...section.querySelectorAll("tbody .floor-index")].map(cell => cell.textContent.trim()),
+        names:[...section.querySelectorAll("tbody .floor-name")].map(cell => cell.textContent.trim())
+      }) : null;
+      return {
+        hasSideBySideGrid:!!page.querySelector(".signature-duty-grid"),
+        sectionOrder:[...(page.querySelector(".signature-duty-grid")?.children || [])].map(section =>
+          section.classList.contains("reserve-duty-section") ? "reserve" : "floor"),
+        reserve:readList(page.querySelector(".reserve-duty-section")),
+        floor:readList(page.querySelector(".floor-monitor-duty-section"))
+      };
+    });
     return {
       list,
       serialized:official.reserveTeacherAssignments || [],
@@ -22122,6 +22141,7 @@ test("reserve teacher manager saves compact period-specific lists and prints the
       reserveInsideWorkspace:official.officialEditWorkspace?.payload?.reserveTeacherAssignments || null,
       pages,
       sectionTitles,
+      pageDutyLists,
       report,
       whatsappMessage:window.ExamOfficialPrintCenter.whatsappDailyMessage("2026/12/20"),
       assignments:JSON.stringify(state.assignments),
@@ -22143,21 +22163,32 @@ test("reserve teacher manager saves compact period-specific lists and prints the
   expect(result.whatsappMessage).not.toContain("تفاصيل اللجان");
   expect(result.pages).toHaveLength(2);
   expect(result.sectionTitles).toEqual([
-    "الاحتياط — الفترة الأولى",
-    "الاحتياط — الفترة الثانية",
-    "مراقبو الدور"
+    "الاحتياط",
+    "مراقب الدور",
+    "الاحتياط",
+    "مراقب الدور"
   ]);
-  expect(result.pages[0]).toContain('class="reserve-duty-columns" dir="rtl"');
-  expect(result.pages[0]).toContain('class="floor-duty-section reserve-duty-section" style="grid-column:1"');
-  expect(result.pages[0]).toContain('class="floor-duty-section reserve-duty-section" style="grid-column:2"');
-  expect(result.pages[0].indexOf("الاحتياط — الفترة الأولى"))
-    .toBeLessThan(result.pages[0].indexOf("الاحتياط — الفترة الثانية"));
-  expect(result.pages[0].indexOf("الاحتياط — الفترة الثانية"))
-    .toBeLessThan(result.pages[0].indexOf("مراقبو الدور"));
-  expect(result.pages[1]).not.toContain("الاحتياط");
+  expect(result.pages[0]).toContain('class="signature-duty-grid"');
+  expect(result.pages[1]).toContain('class="signature-duty-grid"');
+  expect(result.pageDutyLists).toEqual([
+    {
+      hasSideBySideGrid:true,
+      sectionOrder:["reserve","floor"],
+      reserve:{numbers:["1","2","3"],names:["معلم تبديل 4","سالم عبدالله","راشد حمد"]},
+      floor:{numbers:["1"],names:["معلم تبديل 2"]}
+    },
+    {
+      hasSideBySideGrid:true,
+      sectionOrder:["reserve","floor"],
+      reserve:{numbers:["1","2"],names:["معلم تبديل 5","حمد سعيد"]},
+      floor:{numbers:["1"],names:["معلم تبديل 6"]}
+    }
+  ]);
   expect(result.pages[0]).toContain("سالم عبدالله");
   expect(result.pages[0]).toContain("راشد حمد");
-  expect(result.pages[0]).toContain("حمد سعيد");
+  expect(result.pages[0]).not.toContain("حمد سعيد");
+  expect(result.pages[1]).toContain("حمد سعيد");
+  expect(result.pages[1]).toContain("معلم تبديل 6");
   expect(result.assignments).toBe(committeeBefore);
   expect(result.floor).toBe(floorBefore);
   expect(await page.evaluate(() => window.ExamDistributionWorkspace?.activeMode || null)).toBe(null);
@@ -22339,13 +22370,22 @@ test("reserve teacher manager derives Grade 11 periods from per-class official s
   const rendered = await page.evaluate(() => {
     const report = window.ExamOfficialPrintCenter.signatureHtml(["2026/12/22"]);
     const message = window.ExamOfficialPrintCenter.whatsappDailyMessage("2026/12/22");
+    const reportRoot = document.createElement("div");
+    reportRoot.innerHTML = report;
+    const reportPages = [...reportRoot.querySelectorAll(".os-page")].map(page => ({
+      period: page.querySelector(".sig-period-heading")?.textContent.trim() || "",
+      reserveTitle: page.querySelector(".reserve-duty-section .floor-duty-title")?.textContent.trim() || "",
+      reserveNames: [...page.querySelectorAll(".reserve-duty-section .floor-name")].map(node => node.textContent.trim()),
+      floorTitle: page.querySelector(".floor-monitor-duty-section .floor-duty-title")?.textContent.trim() || "",
+      floorNames: [...page.querySelectorAll(".floor-monitor-duty-section .floor-name")].map(node => node.textContent.trim())
+    }));
     const reserveRows = state.reserveTeacherAssignments.map(item => ({
       periodId: String(item.periodId), teacherId: String(item.teacherId),
       name: String(item.displayName), manualOnly: item.manualOnly === true
     }));
     const official = StorageManager.serialize().officialSnapshot || {};
     return {
-      report, message, reserveRows,
+      report, reportPages, message, reserveRows,
       officialAssignments: JSON.stringify(official.assignments || []),
       officialLockedCommittees: JSON.stringify(official.lockedCommittees || {}),
       officialDistributionVersion: official.distributionVersion,
@@ -22364,16 +22404,17 @@ test("reserve teacher manager derives Grade 11 periods from per-class official s
     { periodId: "1", teacherId: "duty-swap-teacher-2", name: "معلم تبديل 2", manualOnly: false },
     { periodId: "2", teacherId: "duty-swap-teacher-3", name: "معلم تبديل 3", manualOnly: false }
   ]);
-  expect(rendered.report).toContain("الاحتياط — الفترة الأولى");
-  expect(rendered.report).toContain("الاحتياط — الفترة الثانية");
-  expect(rendered.report).toContain("معلم تبديل 2");
-  expect(rendered.report).toContain("معلم تبديل 3");
-  expect(rendered.report.indexOf("الاحتياط — الفترة الأولى"))
-    .toBeLessThan(rendered.report.indexOf("الاحتياط — الفترة الثانية"));
-  expect(rendered.report.indexOf("معلم تبديل 2"))
-    .toBeLessThan(rendered.report.indexOf("الاحتياط — الفترة الثانية"));
-  expect(rendered.report.indexOf("معلم تبديل 3"))
-    .toBeGreaterThan(rendered.report.indexOf("الاحتياط — الفترة الثانية"));
+  expect(rendered.reportPages).toEqual([
+    {
+      period: "الفترة الأولى", reserveTitle: "الاحتياط",
+      reserveNames: ["معلم تبديل 2"], floorTitle: "", floorNames: []
+    },
+    {
+      period: "الفترة الثانية", reserveTitle: "الاحتياط",
+      reserveNames: ["معلم تبديل 3"], floorTitle: "مراقب الدور",
+      floorNames: [floorCandidate.name]
+    }
+  ]);
   expect(rendered.message).toContain("معلم تبديل 2");
   expect(rendered.message).toContain("معلم تبديل 3");
   expect(rendered.message).toContain("الفترة الأولى");
