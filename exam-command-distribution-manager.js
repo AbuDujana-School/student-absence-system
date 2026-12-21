@@ -2704,6 +2704,7 @@
         floorSubjectKey(item.subjectKey || '') === keySubject
       ));
     const currentStats = floorContext.teachers;
+    const releaseMap = activeProposal()?.releaseMap || state.coreReleaseMap || state.releaseMap || {};
     const hasKnownHours = value => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value));
     const highestHours = currentStats.reduce((max, item) => hasKnownHours(item.hours) ? Math.max(max, Number(item.hours)) : max, 0);
     for (let index = 0; index < selected.length; index++) {
@@ -2722,7 +2723,13 @@
       if (previousFloorDays.size && !hasExplicitDayException && teacherHours > highestHours - 5) {
         showToast('لا يمكن تكرار اختيار ' + teacher.name + ' في يوم آخر؛ نصابه لم يعد منخفضاً بما يكفي مقارنة بأعلى نصاب.', 'warning'); return false;
       }
-      // Bulk correction release blocks committee seats, not a manager-selected floor-monitor duty.
+      if (typeof ConstraintValidator !== 'undefined' &&
+          typeof ConstraintValidator.isGradingReleaseDay === 'function' &&
+          ConstraintValidator.isGradingReleaseDay(teacher, keyDate, releaseMap)) {
+        showToast('لا يمكن اختيار ' + teacher.name + '؛ لديه تفريغ للتصحيح بتاريخ ' +
+          keyDate + ' ولا يجوز تكليفه بمراقبة الدور في يوم تفريغه.', 'warning'); return false;
+      }
+      // Individual committee exceptions do not block a separately selected floor duty.
       if (isCoreTeacherUnavailableOnDate(teacher, keyDate)) {
         showToast('لا يمكن اختيار ' + teacher.name + '؛ لديه تكليف للصف الثاني عشر في هذا اليوم.', 'warning'); return false;
       }
