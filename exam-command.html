@@ -5569,6 +5569,28 @@
         seenFloorAssignments.add(key);
         return true;
       });
+      const migratedFloorSubjectLabels = { ...(state.floorMonitorSubjectLabels || {}) };
+      Object.entries({ ...(state.floorMonitorSubjectLabels || {}) }).forEach(([key, label]) => {
+        const [date, periodId, subjectKey] = String(key).split('|');
+        if (!date || !periodId || !subjectKey) return;
+        const oldGroup = oldPeriodGroups.find(group =>
+          group.key === String(date).replace(/-/g, '/') + '|' + String(periodId)
+        );
+        if (!oldGroup || !oldGroup.committees.length) return;
+        const targetGroups = new Set(oldGroup.committees.map(committee =>
+          nextGroupByCommitteeUid.get(String(committee.uid))?.key || ''
+        ).filter(Boolean));
+        if (targetGroups.size !== 1 || oldGroup.committees.some(committee =>
+          !nextGroupByCommitteeUid.has(String(committee.uid))
+        )) return;
+        const target = newPeriodGroups.find(group => group.key === [...targetGroups][0]);
+        if (!target) return;
+        const nextKey = target.date + '|' + target.periodId + '|' + subjectKey;
+        if (nextKey === key) return;
+        delete migratedFloorSubjectLabels[key];
+        migratedFloorSubjectLabels[nextKey] = label;
+      });
+      state.floorMonitorSubjectLabels = migratedFloorSubjectLabels;
 
       recomputeDerivedState();
       // A date-only move must preserve assignments, but it must never leave an
