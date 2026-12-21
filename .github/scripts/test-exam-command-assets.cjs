@@ -109,6 +109,7 @@ assert.ok(officialPrintCenter.includes('function buildNativeSignatureDocx(') &&
   officialPrintCenter.includes('function zipWordParts(') &&
   officialPrintCenter.includes('data-official-word-kind="signature"') &&
   officialPrintCenter.includes('<w:bidiVisual/>') &&
+  officialPrintCenter.includes("row.classList.contains('sig-row-even') ? 'F4F6FA' : 'FFFFFF'") &&
   officialPrintCenter.includes('Noto Kufi Arabic') &&
   !officialPrintCenter.includes('Target="word/afchunk.html"'),
   'The daily signature DOCX must use native editable Word tables with the PDF palette, RTL direction and font families.');
