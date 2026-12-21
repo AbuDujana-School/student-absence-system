@@ -21593,12 +21593,15 @@ test("reserve teacher manager saves compact period-specific lists and prints the
     }));
     const official = StorageManager.serialize();
     const report = window.ExamOfficialPrintCenter.signatureHtml(["2026/12/20"]);
-    const pages = [...report.matchAll(/<section class="os-page[^"]*"[^>]*>([\s\S]*?)<\/section>/g)]
+    const pageStarts = [...report.matchAll(/<section class="os-page/g)].map(match => match.index);
+    const pages = pageStarts.map((start,index) => report.slice(start,pageStarts[index + 1] ?? report.length));
+    const sectionTitles = [...report.matchAll(/<div class="floor-duty-title">([^<]+)<\\/div>/g)]
       .map(match => match[1]);
     return {
       list,
       serialized:official.officialEditWorkspace?.payload?.reserveTeacherAssignments || [],
       pages,
+      sectionTitles,
       report,
       assignments:JSON.stringify(state.assignments),
       floor:JSON.stringify(state.floorMonitorAssignments)
@@ -21610,6 +21613,7 @@ test("reserve teacher manager saves compact period-specific lists and prints the
     .toEqual(["معلم تبديل 5","احتياط الفترة الثانية"]);
   expect(result.serialized).toHaveLength(5);
   expect(result.pages).toHaveLength(2);
+  expect(result.sectionTitles).toEqual(["الاحتياط","مراقبو الدور","الاحتياط","مراقبو الدور"]);
   for (const pageHtml of result.pages) {
     expect(pageHtml.indexOf("الاحتياط")).toBeGreaterThanOrEqual(0);
     expect(pageHtml.indexOf("مراقبو الدور")).toBeGreaterThan(-1);
