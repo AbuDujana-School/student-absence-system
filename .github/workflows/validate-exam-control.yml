@@ -45,6 +45,7 @@ on:
       - "feat/exam-shared-monitor-days-20261217"
       - "feat/exam-special-committee-20261217"
       - "feat/exam-interactive-assignment-editor-20261218"
+      - "fix/exam-editor-hours-order-sticky-release-audit-20261221"
     paths:
       - "exam-command.html"
       - "exam-command.css"
