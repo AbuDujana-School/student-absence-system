@@ -2669,7 +2669,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   // The selector lists all official exam days; sharing stays disabled without saved assignments.
   await expect(page.locator("#official-whatsapp-days [data-wa-date]")).toHaveCount(9);
   await expect(page.locator("[data-wa-open]")).toBeDisabled();
-  const result = await page.evaluate(() => {
+  const result = await page.evaluate(async () => {
     const timetableModel = ExamOfficialPrintCenter.timetableModel();
     const timetable = ExamOfficialPrintCenter.timetableHtml();
     const matrixModel = ExamOfficialPrintCenter.matrixModel();
