@@ -1437,12 +1437,12 @@ assert.match(html, /id="btn-print-menu" type="button" aria-haspopup="dialog"/,
   'The print center button must retain valid dialog semantics');
 assert.ok(assetsMatch[1].includes(floorMonitorManagerScriptHref),
   'Service Worker must precache the independent floor-monitor manager');
-const floorContextStart = distributionManager.indexOf('function getIndependentFloorMonitorContext()');
-const floorContextEnd = distributionManager.indexOf('async function saveIndependentFloorMonitorSelection', floorContextStart);
-const floorContextSource = distributionManager.slice(floorContextStart, floorContextEnd);
-assert.ok(floorContextSource.includes('const canOpen = examCloudAccess?.canManage === true') &&
-  floorContextSource.includes('editable: canOpen && !floorMonitorLedgerSaving') &&
-  !floorContextSource.includes('requireDraftEditWorkspaceAccess'),
+const floorManagerContextStart = distributionManager.indexOf('function getIndependentFloorMonitorContext()');
+const floorManagerContextEnd = distributionManager.indexOf('async function saveIndependentFloorMonitorSelection', floorManagerContextStart);
+const floorManagerContextSource = distributionManager.slice(floorManagerContextStart, floorManagerContextEnd);
+assert.ok(floorManagerContextSource.includes('const canOpen = examCloudAccess?.canManage === true') &&
+  floorManagerContextSource.includes('editable: canOpen && !floorMonitorLedgerSaving') &&
+  !floorManagerContextSource.includes('requireDraftEditWorkspaceAccess'),
   'The general administrator can open and edit the independent floor-monitor register without starting a distribution workspace');
 const distributionTriggerStart = distributionManager.indexOf('async function handleDistributionTrigger');
 const distributionTriggerEnd = distributionManager.indexOf("document.addEventListener('click'", distributionTriggerStart);
