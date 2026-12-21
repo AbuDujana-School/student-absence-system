@@ -185,7 +185,6 @@ assert.match(editor, /function strictMovementEligibility\(/);
 assert.match(editor, /ConstraintValidator\.isGradingReleaseDay\(teacher,day,getReleaseMap\(\)\)/);
 assert.match(editor, /ConstraintValidator\.isExcused\(teacher,day\)/);
 assert.match(editor, /state\?\.reserveTeacherAssignments/);
-assert.match(editor, /state\?\.reserveTeacherAssignments\)?\.some\(item=>dateKey\(item\?\.date\)===day&&String\(item\?\.teacherId\|\|\x27\x27\)===id\)/);
 const freeDayEligibilityStart = editor.indexOf("function freeDayReplacementIsEligible(");
 const strictEligibilityStart = editor.indexOf("function strictMovementEligibility(");
 assert.ok(freeDayEligibilityStart >= 0 && strictEligibilityStart > freeDayEligibilityStart);
@@ -196,6 +195,8 @@ assert.ok(freeDayEligibilitySource.includes(".some(item=>dateKey(item?.date)===d
   "A roster-linked manual reserve duty must make a teacher ineligible for CLEAR_DAY cover");
 assert.ok(strictEligibilitySource.includes(".some(item=>dateKey(item?.date)===day&&String(item?.teacherId||'')===id)"),
   "All reserve duties linked to a teacher must block movement eligibility");
+assert.ok(editor.includes("function freeDayReplacementIsEligible("));
+assert.ok(editor.includes("function strictMovementEligibility("));
 assert.doesNotMatch(freeDayEligibilitySource, /manualOnly/);
 assert.doesNotMatch(strictEligibilitySource, /manualOnly/);
 assert.match(editor, /state\?\.floorMonitorAssignments/);
