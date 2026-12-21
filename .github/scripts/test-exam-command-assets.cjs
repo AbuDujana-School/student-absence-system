@@ -91,8 +91,8 @@ const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=
 const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261221-hours-order-release-scope-2';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261221-floor-monitor-legacy-subject-key-1';
 const reserveManagerScriptHref = './exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261221-signature-page-fill-1';
-assert.ok(officialPrintCenterScriptHref.endsWith('20261221-signature-page-fill-1') &&
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261221-signature-word-docx-1';
+assert.ok(officialPrintCenterScriptHref.endsWith('20261221-signature-word-docx-1') &&
   officialPrintCenter.includes("root.addEventListener('touchend',dispatchPrintCenterTouch") &&
   officialPrintCenter.includes("root.addEventListener('pointerup'") &&
   officialPrintCenter.includes("if (officialAction) return;") &&
@@ -102,6 +102,12 @@ assert.ok(officialPrintCenterScriptHref.endsWith('20261221-signature-page-fill-1
   officialPrintCenter.includes("function checkPreviewFrameReady()") &&
   officialPrintCenter.includes("root.setInterval(checkPreviewFrameReady,120)"),
   'The print-center asset must preserve the desktop delegated click path, both mobile touch routes, the top-level print handoff, and safe startup');
+assert.ok(officialPrintCenter.includes('function signatureWordHtml(') &&
+  officialPrintCenter.includes('function createSignatureDocx(') &&
+  officialPrintCenter.includes('function zipWordParts(') &&
+  officialPrintCenter.includes('data-official-word-kind="signature"') &&
+  officialPrintCenter.includes('aFChunk'),
+  'The daily signature report must offer an editable DOCX export from the same official report model.');
 assert.match(officialPrintCenter, /hours: 'كشف رصد ساعات المراقبة الفعلية'/,
   'The hours report must use the exact PDF document title.');
 assert.match(officialPrintCenter, /أيام المراقبة<\/th>/,
@@ -454,7 +460,7 @@ assert.ok(html.includes('src="' + interactiveEditorScriptHref + '"'),
 assert.ok(sw.includes("'" + interactiveEditorScriptHref + "'") &&
   sw.includes("'" + officialPrintCenterScriptHref + "'"),
   'The Service Worker must precache the exact versioned editor and print assets loaded by Exam Control');
-assert.match(sw, /const CACHE_NAME = 'abudujana-app-v371';/,
+assert.match(sw, /const CACHE_NAME = 'abudujana-app-v372';,
   'The app-shell cache must advance when versioned Exam Control assets change');
 assert.ok(html.includes('لجنتين أو أكثر في اليوم نفسه') &&
   html.includes('التوزيع الجديد لا يسمح بهذا الاستثناء'),
