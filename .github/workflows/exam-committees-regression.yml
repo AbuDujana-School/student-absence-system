@@ -25,11 +25,13 @@ on:
       - 'exam-command-ui-helpers.js'
       - 'exam-command-fairness.js'
       - 'exam-command-interactive-editor.js'
+      - 'exam-command-assignment-movement-engine.js'
       - 'exam-control-integration.js'
       - 'index.html'
       - 'sw.js'
       - '.github/scripts/test-exam-committees-view.cjs'
       - '.github/scripts/test-exam-free-day-auto-cover.cjs'
+      - '.github/scripts/test-exam-assignment-movement-engine.cjs'
       - '.github/scripts/test-exam-command-assets.cjs'
       - '.github/scripts/test-sw-navigation.cjs'
       - '.github/workflows/exam-committees-regression.yml'
@@ -93,7 +95,9 @@ jobs:
           node --check exam-command-allocation.js
           node --check exam-command-ui-helpers.js
           node --check exam-command-fairness.js
+          node --check exam-command-assignment-movement-engine.js
           node --check exam-command-interactive-editor.js
+          node --check .github/scripts/test-exam-assignment-movement-engine.cjs
           node --check sw.js
           node --check exam-command-fairness.js
           node --check .github/scripts/test-exam-committees-view.cjs
@@ -125,5 +129,7 @@ jobs:
         run: node .github/scripts/test-exam-committees-view.cjs
       - name: Run free-day auto-cover safety tests
         run: node .github/scripts/test-exam-free-day-auto-cover.cjs
+      - name: Run assignment movement engine safety tests
+        run: node .github/scripts/test-exam-assignment-movement-engine.cjs
       - name: Run special committee external-monitor and print tests
         run: node .github/scripts/test-special-committee-print.cjs
