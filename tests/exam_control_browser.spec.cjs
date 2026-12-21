@@ -2770,12 +2770,14 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     const originalCreateObjectURL = URL.createObjectURL;
     const originalAnchorClick = HTMLAnchorElement.prototype.click;
     let signatureWordXml = "";
+    let signatureWordBlobRead = Promise.resolve();
     URL.createObjectURL = function(blob) {
-      return blob.text().then(text => { signatureWordXml = text; return "blob:signature-word-test"; });
+      signatureWordBlobRead = blob.text().then(text => { signatureWordXml = text; });
+      return "blob:signature-word-test";
     };
     HTMLAnchorElement.prototype.click = function() {};
     const signatureWordStarted = ExamOfficialPrintCenter.downloadSignatureWord("signature");
-    await new Promise(resolve => setTimeout(resolve, 0));
+    await signatureWordBlobRead;
     URL.createObjectURL = originalCreateObjectURL;
     HTMLAnchorElement.prototype.click = originalAnchorClick;
     const signatureWordContainsReserve = signatureWordXml.includes("معلم احتياط فعلي");
