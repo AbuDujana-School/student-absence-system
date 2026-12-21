@@ -573,12 +573,15 @@
       '" data-editor-slot="'+slot+'"'+(selected?' aria-label="مقعد متاح لإسناد المعلم المحدد"':'')+'><strong>مقعد '+(slot==='inv1'?'الأول':'الثاني')+' شاغر</strong>'+
       '<small>'+(selected?'اضغط هنا لإسناد المعلم المحدد':'اسحب معلماً أو حدده ثم اختر المقعد')+'</small></div>';
     const override=row.dashboardManualOverride?.nationalityOverride===true&&stageKey(row)==='grade9'&&teacherNat(teacher)==='وافد';
+    const rotateId=movementSeatId(row.uid,slot),rotationPicked=rotationSeatIds.includes(rotateId);
+    const rotateButton=which==='edit'&&!paid(row)&&['grade9','grade10','grade11'].includes(stageKey(row))
+      ?'<button type="button" data-editor-rotate-pick data-editor-rotate-uid="'+uid+'" data-editor-rotate-slot="'+slot+'" aria-pressed="'+(rotationPicked?'true':'false')+'">'+(rotationPicked?'إلغاء التدوير':'اختيار للتدوير')+'</button>':'';
     return '<div class="edm-ie-seat occupied'+(override?' override':'')+(selected?' drop-ready':'')+'" data-editor-drop="true" data-editor-uid="'+uid+
       '" data-editor-slot="'+slot+'"><div class="edm-ie-person" '+(editable?'draggable="true" data-editor-drag="seat" data-editor-uid="'+uid+
       '" data-editor-slot="'+slot+'"':'')+'><div><strong>'+esc(teacherName(teacher))+'</strong><small>'+
       esc(teacher.subject||'التخصص غير محدد')+' · '+esc(teacherNat(teacher)||'الجنسية غير مؤكدة')+
       (override?' · <b>استثناء التاسع</b>':'')+'</small></div>'+
-      (editable?'<div class="edm-ie-seat-actions"><button type="button" data-editor-pick-seat="'+uid+'|'+slot+'">نقل</button>'+
+      (editable?'<div class="edm-ie-seat-actions"><button type="button" data-editor-pick-seat="'+uid+'|'+slot+'">حركة</button>'+rotateButton+
       (which==='edit'&&teacher?.externalManual!==true?'<button type="button" class="free-day" data-editor-free-day data-editor-free-day-uid="'+uid+'" data-editor-free-day-slot="'+slot+'" data-editor-free-day-teacher="'+esc(teacher.id)+'">إفراغ اليوم</button>':'')+
       '<button type="button" class="store" data-editor-store="'+uid+'|'+slot+'">نقل للحفظ المؤقت</button></div>':'')+
       '</div>'+teacherMeta(teacher,stats.get(String(teacher.id)),rows)+'</div>';
@@ -909,11 +912,15 @@
         ?'<button type="button" class="matrix-free-day" data-editor-free-day data-editor-free-day-uid="'+esc(row.uid)+
           '" data-editor-free-day-slot="'+slot+'" data-editor-free-day-teacher="'+esc(teacherId)+'" title="استبدال جميع تكليفات هذا المعلم في هذا اليوم ببدلاء متاحين">إفراغ اليوم</button>'
         :'';
+      const rotateId=movementSeatId(row.uid,slot),rotationPicked=rotationSeatIds.includes(rotateId);
+      const rotateAction=which==='edit'&&teacherId&&!paid(row)&&['grade9','grade10','grade11'].includes(stageKey(row))
+        ?'<button type="button" class="matrix-rotate-pick" data-editor-rotate-pick data-editor-rotate-uid="'+esc(row.uid)+
+          '" data-editor-rotate-slot="'+slot+'" aria-pressed="'+(rotationPicked?'true':'false')+'">'+(rotationPicked?'إلغاء التدوير':'تدوير +')+'</button>':'';
       return '<div class="matrix-task-wrap"><'+cardTag+(editable?' type="button"':'')+' class="matrix-task committee '+cardClass+' stage-'+stageKey(row)+(isSelected?' selected':'')+'"'+
         (editable?' draggable="true" tabindex="0" aria-pressed="'+(isSelected?'true':'false')+
           '" data-editor-matrix-select="true" data-editor-drag="seat" data-editor-drop="true" data-editor-uid="'+esc(row.uid)+'" data-editor-slot="'+slot+'"':'')+'>'+
         '<b>'+esc(label)+'</b><span>'+esc(stageName(stageKey(row)))+' · '+esc(row.subject||'المادة غير محددة')+'</span>'+
-        '<small>'+esc(row.start||'')+' – '+esc(row.end||'')+' · '+fmtHours(committeeHours(row))+' س</small></'+cardTag+'>'+freeDayAction+'</div>';
+        '<small>'+esc(row.start||'')+' – '+esc(row.end||'')+' · '+fmtHours(committeeHours(row))+' س</small></'+cardTag+'>'+rotateAction+freeDayAction+'</div>';
     };
     const header='<thead><tr><th class="matrix-index-head">م</th><th class="matrix-teacher-head">اسم المعلم / التخصص</th>'+
       dates.map(date=>{
@@ -1414,6 +1421,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
         (editorView==='matrix'?renderHoursKpis(rowsCache,stats):renderKpis(rowsCache,renderSummary,validationDeferred))+'<div class="tools"><input type="search" data-editor-search placeholder="ابحث باسم المعلم أو اللجنة أو المادة..." value="'+esc(searchQuery)+'"><div class="actions">'+
         '<button type="button" class="btn'+(editorView==='matrix'?' primary':'')+'" data-editor-view="matrix">كشف رصد ساعات المراقبة التفاعلي</button>'+
         '<button type="button" class="btn'+(editorView==='board'?' primary':'')+'" data-editor-view="board">محرر التوزيع التفاعلي (حسب اللجان)</button>'+
+        (mode==='edit'?'<button type="button" class="btn" data-editor-rotate-run'+(rotationSeatIds.length<3?' disabled':'')+'>تدوير المقاعد المحددة ('+rotationSeatIds.length+')</button>':'')+
         '<button type="button" class="btn" data-editor-undo'+(!history.length?' disabled':'')+'>تراجع عن آخر حركة</button>'+
         (mode==='proposal'?'<button type="button" class="btn" data-editor-cancel-proposal'+(discardDisabled?' disabled':'')+'>إلغاء المعاينة</button>':'')+
         (editable?(mode==='edit'
@@ -1477,7 +1485,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
     markNationalityException(row);
     setLock(uid,slot,null,which);
     stagedSeatKeys.add(key);
-    if(which==='edit'&&!refreshManualSameDayOverrides(rows)){
+    if(which==='edit'&&sourceRow&&!refreshManualSameDayOverrides(rows)){
       restoreMutationState(before);
       notify('تعذر تخزين البطاقة؛ يوجد تعارض في التكليفات اليدوية لهذا اليوم.','error');
       return false;
@@ -2696,6 +2704,39 @@ function renderKpis(rows,computed,validationDeferred=false) {
   function clickHandler(event) {
     const button=event.target.closest('button');
     if(button){
+      if(button.matches('[data-eame-cancel]')){closeMovementDialog();render();return;}
+      if(button.matches('[data-eame-mode]')){
+        const mode=String(button.dataset.eameMode||'');
+        if(!pendingMovementIntent)return;
+        if(mode==='SWAP'){
+          pendingMovementIntent.operationType='SWAP';
+          pendingMovementIntent.displacedDestination='';
+          pendingMovementCommand=null;
+          compilePendingMovement();
+          const box=root?.querySelector('#edm-ie-movement-destinations');if(box)box.style.display='none';
+        }else if(mode==='MOVE'){
+          pendingMovementIntent.operationType='MOVE';
+          pendingMovementCommand=null;
+          const box=root?.querySelector('#edm-ie-movement-destinations');if(box)box.style.display='block';
+          const summary=root?.querySelector('#edm-ie-movement-summary');if(summary)summary.innerHTML='';
+          const confirm=root?.querySelector('[data-eame-confirm]');if(confirm)confirm.disabled=true;
+        }
+        return;
+      }
+      if(button.matches('[data-eame-displaced]')){
+        if(!pendingMovementIntent)return;
+        pendingMovementIntent.operationType='MOVE';
+        pendingMovementIntent.displacedDestination=String(button.dataset.eameDisplaced||'');
+        compilePendingMovement();return;
+      }
+      if(button.matches('[data-eame-direction]')){
+        selectMovementDirection(button.dataset.eameDirection);return;
+      }
+      if(button.matches('[data-eame-confirm]')){confirmMovementCommand();return;}
+      if(button.matches('[data-editor-rotate-pick]')){
+        toggleRotationSeat(button.dataset.editorRotateUid,button.dataset.editorRotateSlot);return;
+      }
+      if(button.matches('[data-editor-rotate-run]')){previewRotation();return;}
       if(button.matches('[data-editor-free-day]')){
         previewFreeDay(button.dataset.editorFreeDayUid,button.dataset.editorFreeDaySlot,button.dataset.editorFreeDayTeacher);return;
       }
@@ -3239,6 +3280,6 @@ function renderKpis(rows,computed,validationDeferred=false) {
     render();
   },hasStagedSeats:()=>stagedSeatKeys.size>0,getStagedSeatCount:()=>stagedSeatKeys.size,
   hasTemporaryHeldTeachers:()=>temporaryHoldIds.size>0,getTemporaryHeldTeacherCount:()=>temporaryHoldIds.size,
-  resetState:()=>{temporaryHoldIds.clear();stagedSeatKeys.clear();pendingCrossDayMove=null;pendingFreeDayPlan=null;standbyBasicByTeacherDateCache.clear();standbyPlanCacheKey='';standbyPlanCacheValue=null;dragValidationCache.clear();hasUnsavedChanges=false;derivedStateDirty=false;history=[];selected=null;render();},get hasUnsavedChanges(){return hasUnsavedChanges;},version:'1.3.0'};
+  resetState:()=>{temporaryHoldIds.clear();stagedSeatKeys.clear();pendingCrossDayMove=null;pendingFreeDayPlan=null;pendingMovementIntent=null;pendingMovementCommand=null;rotationSeatIds=[];standbyBasicByTeacherDateCache.clear();standbyPlanCacheKey='';standbyPlanCacheValue=null;dragValidationCache.clear();hasUnsavedChanges=false;derivedStateDirty=false;history=[];selected=null;render();},get hasUnsavedChanges(){return hasUnsavedChanges;},version:'1.3.0'};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
