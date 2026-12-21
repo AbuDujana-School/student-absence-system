@@ -35,6 +35,7 @@ on:
       - ".github/scripts/test-exam-control-authorization.cjs"
       - ".github/scripts/test-exam-committees-view.cjs"
       - ".github/scripts/test-exam-command-assets.cjs"
+      - ".github/scripts/test-exam-free-day-auto-cover.cjs"
       - ".github/scripts/test-exam-workspace-safety.cjs"
       - "tests/exam_control_browser.spec.cjs"
       - "supabase/functions/exam-control/**"
@@ -184,6 +185,7 @@ jobs:
           node --check sw.js
           node .github/scripts/test-sw-navigation.cjs
           node .github/scripts/test-exam-command-assets.cjs
+          node .github/scripts/test-exam-free-day-auto-cover.cjs
           node .github/scripts/test-exam-workspace-safety.cjs
           node .github/scripts/test-exam-readonly.cjs
           node .github/scripts/test-exam-control-authorization.cjs
