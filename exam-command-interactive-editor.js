@@ -1466,6 +1466,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
           afterTeacherId:String(delta.afterTeacherId||'')
         })),
         holdDelta:item.holdDelta?{...item.holdDelta}:null,
+        holdDeltas:(Array.isArray(item.holdDeltas)?item.holdDeltas:[]).map(hold=>({...hold})),
         createdAt:String(item.createdAt||'')
       }))
     };
@@ -1928,6 +1929,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
           afterTeacherId:String(delta.afterTeacherId||'')
         })),
         holdDelta:plan.result.holdDelta?{...plan.result.holdDelta}:null,
+        holdDeltas:(plan.result.holdDeltas|| (plan.result.holdDelta?[plan.result.holdDelta]:[])).map(hold=>({...hold})),
         createdAt:new Date().toISOString()
       };
       movementUndoStack.push(undoRecord);
@@ -2194,6 +2196,43 @@ function renderKpis(rows,computed,validationDeferred=false) {
     dragValidationCache.set(cacheKey,issue);
     return issue;
   }
+  async function persistMatrixSeatMovement(nextRows,before,beforeEditorState,
+      hadUnsavedBefore,derivedDirtyBefore,details,deltas,holds,actionLabel) {
+    const operationId=buildMovementOperationId('matrix-move');
+    const normalizedHolds=(holds||[]).map(item=>({
+      holdId:String(item.holdId||''),teacherId:String(item.teacherId||''),
+      fromSeatId:String(item.fromSeatId||''),operationId
+    }));
+    const record={
+      operationId,type:'MOVE',
+      deltas:deltas.map(delta=>({
+        seatId:String(delta.seatId),beforeTeacherId:String(delta.beforeTeacherId||''),
+        afterTeacherId:String(delta.afterTeacherId||'')
+      })),
+      holdDelta:normalizedHolds[0]||null,
+      holdDeltas:normalizedHolds,
+      createdAt:new Date().toISOString()
+    };
+    history.push(before);if(history.length>40)history.shift();
+    movementUndoStack.push(record);movementUndoStack=movementUndoStack.slice(-20);
+    const saved=saveRows(nextRows,'edit',before,details);
+    if(!saved){
+      history.pop();state.assignments=cloneRows(before.rows);rowsCache=cloneRows(before.rows);
+      restoreMutationState(before);restorePersistentStateSnapshot(beforeEditorState);
+      return false;
+    }
+    const draftSaved=await saveDraft({preserveEditorView:true});
+    if(!draftSaved){
+      history.pop();state.assignments=cloneRows(before.rows);rowsCache=cloneRows(before.rows);
+      restoreMutationState(before);restorePersistentStateSnapshot(beforeEditorState);
+      hasUnsavedChanges=hadUnsavedBefore;derivedStateDirty=derivedDirtyBefore;
+      render();
+      notify('تغير إصدار الكنترول أو تعذر حفظ الحركة سحابياً؛ أُعيدت حالة المحرر السابقة ولم يتغير التوزيع الرسمي. حدّث البيانات وأعد المعاينة.','warning');
+      return false;
+    }
+    notify(actionLabel||'تمت الحركة وحُفظت المسودة.','success');
+    return true;
+  }
   async function moveMatrixCardAcrossDays(data,targetTeacherId,targetUid,targetSlot,baseRevision) {
     if(baseRevision!==undefined&&Number(baseRevision)!==movementCloudRevision()){
       notify('تغير إصدار بيانات الكنترول منذ اختيار المقعد؛ أُلغيت الحركة. حدّث ثم أعد الاختيار.','warning');return false;
@@ -2224,6 +2263,8 @@ function renderKpis(rows,computed,validationDeferred=false) {
     const targetIssue=candidateIssue(teacher,targetRow,rowsCache,new Set([String(targetRow.uid)]),slot);
     if(targetIssue&&!targetIssue.startsWith('استثناء إداري:')){notify(targetIssue,'error');return false;}
     const before=makeSnapshot(rowsCache);
+    const beforeEditorState=getPersistentStateSnapshot();
+    const hadUnsavedBefore=hasUnsavedChanges,derivedDirtyBefore=derivedStateDirty;
     sourceRow[sourceSlot]=null;
     markNationalityException(sourceRow);
     setLock(sourceRow.uid,sourceSlot,null,'edit');
@@ -2239,9 +2280,21 @@ function renderKpis(rows,computed,validationDeferred=false) {
       notify('رُفض النقل؛ توجد أوقات غير موثوقة أو فترات متداخلة لهذا المعلم في اليوم الهدف.','error');
       return false;
     }
-    history.push(before);if(history.length>40)history.shift();
     const sourceLabel=String(sourceRow.committeeLabel||('لجنة '+(sourceRow.committeeNum??'')));
     const targetLabel=String(targetRow.committeeLabel||('لجنة '+(targetRow.committeeNum??'')));
+    const engine=window.ExamAssignmentMovementEngine;
+    const sourceSeatId=engine.buildCommitteeSeatId(sourceRow.uid,sourceSlot);
+    const targetSeatId=engine.buildCommitteeSeatId(targetRow.uid,slot);
+    const deltas=[
+      {seatId:sourceSeatId,beforeTeacherId:String(previous?.id||''),afterTeacherId:''},
+      {seatId:targetSeatId,beforeTeacherId:String(displaced?.id||''),afterTeacherId:String(teacher.id)}
+    ];
+    const holds=[
+      ...(previous?.id&&String(previous.id)!==String(teacher.id)
+        ?[{holdId:'held:'+String(previous.id),teacherId:String(previous.id),fromSeatId:sourceSeatId}]:[]),
+      ...(displaced?.id&&String(displaced.id)!==String(teacher.id)
+        ?[{holdId:'held:'+String(displaced.id),teacherId:String(displaced.id),fromSeatId:targetSeatId}]:[])
+    ];
     const actionText='نقل يدوي بين يومين: إخلاء '+sourceLabel+' بتاريخ '+dateKey(sourceRow.date)+
       ' عن '+teacherName(previous)+'، وإسناد '+teacherName(teacher)+' إلى '+targetLabel+
       ' بتاريخ '+dateKey(targetRow.date)+'.'+
@@ -2249,12 +2302,8 @@ function renderKpis(rows,computed,validationDeferred=false) {
       ' يجب إعادة إسناد كل من في الحفظ المؤقت قبل الاعتماد. '+
       correctionOverrideAuditSuffix(teacher,targetRow.date)+' '+
       adminManualDutyOverrideAuditSuffix(teacher,targetRow,targetIssue);
-    const saved=saveRows(rows,'edit',before,actionText);
-    if(!saved){history.pop();restoreMutationState(before);return false;}
-    notify('تمت الحركة بعد اختيارك الصريح؛ نُقل المراقبون الموضحون إلى الحفظ المؤقت.','success');
-    const draftSaved=await saveDraft();
-    if(!draftSaved)notify('الحركة باقية في المسودة المحلية لكن تعذرت مزامنتها سحابياً؛ أعد حفظ المسودة قبل الاعتماد.','warning');
-    return draftSaved;
+    return persistMatrixSeatMovement(rows,before,beforeEditorState,hadUnsavedBefore,derivedDirtyBefore,
+      actionText,deltas,holds,'تم النقل بين اليومين وحُفظت المسودة مع حفظ المعلمين المزاحين مؤقتاً.');
   }
   function showMatrixReplacementChoice(data,targetTeacherId,targetDate,previous) {
     pendingMatrixReplacement={data:{...data},targetTeacherId:String(targetTeacherId||''),targetDate:dateKey(targetDate),
@@ -2288,6 +2337,8 @@ function renderKpis(rows,computed,validationDeferred=false) {
       notify('رُفض النقل: لا يمكن تغيير تكليف فرد من مجموعة التصحيح الجماعية.','warning');return false;
     }
     const before=makeSnapshot(rowsCache);
+    const beforeEditorState=getPersistentStateSnapshot();
+    const hadUnsavedBefore=hasUnsavedChanges,derivedDirtyBefore=derivedStateDirty;
     const manualIssue=candidateIssue(teacher,sourceRow,rowsCache,new Set([String(sourceRow.uid)]),slot);
     if(manualIssue&&!manualIssue.startsWith('استثناء إداري:')){notify(manualIssue,'error');return false;}
     const rows=cloneRows(rowsCache);
@@ -2302,15 +2353,15 @@ function renderKpis(rows,computed,validationDeferred=false) {
       notify('رُفض النقل؛ تعدد اللجان لا يسمح بتداخل الأوقات أو بأوقات غير مؤكدة.','error');
       return false;
     }
-    history.push(before);if(history.length>40)history.shift();
+    const engine=window.ExamAssignmentMovementEngine;
+    const seatId=engine.buildCommitteeSeatId(targetSource.uid,slot);
+    const deltas=[{seatId,beforeTeacherId:String(previous?.id||''),afterTeacherId:String(teacher.id)}];
+    const holds=previous?.id?[{holdId:'held:'+String(previous.id),teacherId:String(previous.id),fromSeatId:seatId}]:[];
     const actionText='نقل '+(targetSource.committeeLabel||targetSource.uid)+' بتاريخ '+dateKey(targetSource.date)+
       ' من '+teacherName(previous)+' إلى '+teacherName(teacher)+' عبر مصفوفة المعلمين؛ أُرسل السابق إلى الحفظ المؤقت بتأكيد المدير. '+
       adminManualDutyOverrideAuditSuffix(teacher,targetSource,manualIssue);
-    const saved=saveRows(rows,'edit',before,actionText);
-    if(!saved){history.pop();restoreMutationState(before);return false;}
-    const draftSaved=await saveDraft({preserveEditorView:true});
-    if(!draftSaved)notify('الحركة باقية في المسودة المحلية لكن تعذرت مزامنتها سحابياً؛ أعد الحفظ قبل الاعتماد.','warning');
-    return draftSaved;
+    return persistMatrixSeatMovement(rows,before,beforeEditorState,hadUnsavedBefore,derivedDirtyBefore,
+      actionText,deltas,holds,'تم استبدال المراقب وحُفظت المسودة مع تسجيل وجهة المعلم المزاح.');
   }
   function moveMatrixCardToTeacher(data,targetTeacherId,targetDate) {
     const issue=matrixCardDropIssue(data,targetTeacherId,targetDate);
@@ -2556,7 +2607,9 @@ function renderKpis(rows,computed,validationDeferred=false) {
       const command={
         operationId:buildMovementOperationId('undo'),inverseOf:String(item.operationId),
         deltas:item.deltas,authorizedSeatIds:item.deltas.map(delta=>String(delta.seatId)),
-        holdDelta:item.holdDelta||null
+        holdDelta:item.holdDelta||null,
+        holdDeltas:Array.isArray(item.holdDeltas)?item.holdDeltas:
+          (item.holdDelta?[item.holdDelta]:[])
       };
       const structural=engine.undo({seats:catalog,command,validateAssignment:()=>true});
       if(!structural.ok){notify(structural.reason,'warning');return false;}
@@ -2603,10 +2656,12 @@ function renderKpis(rows,computed,validationDeferred=false) {
         row.adminManualDutyOverrideTeacherIds=(Array.isArray(row.adminManualDutyOverrideTeacherIds)
           ?row.adminManualDutyOverrideTeacherIds.map(String):[]).filter(id=>assigned.has(id));
       }
-      if(item.holdDelta){
-        const heldId=String(item.holdDelta.teacherId||'');
+      const undoHoldDeltas=Array.isArray(item.holdDeltas)?item.holdDeltas:
+        (item.holdDelta?[item.holdDelta]:[]);
+      for(const hold of undoHoldDeltas){
+        const heldId=String(hold?.teacherId||'');
         if(!heldId||!temporaryHoldIds.has(heldId)){
-          notify('تعذر التراجع: المعلم الذي نُقل للحفظ المؤقت لم يعد في موضعه المتوقع.','warning');return false;
+          notify('تعذر التراجع: أحد المعلمين المنقولين للحفظ المؤقت لم يعد في موضعه المتوقع.','warning');return false;
         }
       }
       if(!refreshManualSameDayOverrides(cloneRows(nextRows),[...affectedIds])){
@@ -2621,7 +2676,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
         const teacher=delta.afterTeacherId?rosterTeacher(delta.afterTeacherId):null;
         setLock(row.uid,seat.slot,teacher,'edit');
       });
-      if(item.holdDelta)temporaryHoldIds.delete(String(item.holdDelta.teacherId));
+      undoHoldDeltas.forEach(hold=>temporaryHoldIds.delete(String(hold.teacherId)));
       movementUndoStack=originalStack.slice(0,-1);
       const details='UNDO '+command.operationId+' ← '+item.operationId+'؛ عكس فروقات المقاعد فقط: '+
         structural.deltas.map(delta=>delta.seatId+': '+delta.beforeTeacherId+' ← '+delta.afterTeacherId).join('؛ ');
@@ -3496,7 +3551,8 @@ function renderKpis(rows,computed,validationDeferred=false) {
     movementUndoStack=(Array.isArray(value?.movementUndoStack)?value.movementUndoStack:[])
       .filter(item=>item&&typeof item.operationId==='string'&&Array.isArray(item.deltas)&&item.deltas.length>0&&
         item.deltas.length<=120&&item.deltas.every(delta=>typeof delta?.seatId==='string'&&delta.seatId.length<=320&&
-          typeof delta.beforeTeacherId==='string'&&typeof delta.afterTeacherId==='string'))
+          typeof delta.beforeTeacherId==='string'&&typeof delta.afterTeacherId==='string')&&
+        (item.holdDeltas===undefined||(Array.isArray(item.holdDeltas)&&item.holdDeltas.length<=120)))
       .slice(-20);
     render();
   },hasStagedSeats:()=>stagedSeatKeys.size>0,getStagedSeatCount:()=>stagedSeatKeys.size,
