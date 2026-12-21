@@ -21659,7 +21659,7 @@ test("reserve teacher manager saves compact period-specific lists and prints the
   expect(result.pages[1]).not.toContain("الاحتياط");
   expect(result.pages[0]).toContain("احتياط خارجي أول");
   expect(result.pages[0]).toContain("احتياط خارجي ثانٍ");
-  expect(result.pages[1]).toContain("احتياط الفترة الثانية");
+  expect(result.pages[0]).toContain("احتياط الفترة الثانية");
   expect(result.assignments).toBe(committeeBefore);
   expect(result.floor).toBe(floorBefore);
 });
