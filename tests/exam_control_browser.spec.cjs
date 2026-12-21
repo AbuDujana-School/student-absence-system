@@ -21575,7 +21575,7 @@ test("teacher-day matrix frees a monitor with a fully available cover and preser
   expect(afterMove.unsaved).toBe(false);
 
   await expect.poll(() => calls.latestCloudPayload()?.officialEditWorkspace?.payload?.assignments
-    ?.find(row => row.uid === "free-day-paper_c1")?.inv1?.id || "", { timeout: 15000 })
+    ?.find(row => row.uid === "free-day-paper_c1")?.inv1Id || "", { timeout: 15000 })
     .toBe("free-day-cover");
   await expect(page.locator('[data-editor-save-draft]')).toBeDisabled();
   expect(calls.filter(call => call.action === "save_state").length).toBeGreaterThan(0);
