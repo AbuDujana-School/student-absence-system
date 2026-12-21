@@ -434,7 +434,7 @@ export function validIndependentFloorMonitorLedger(
 function validWorkspaceEditorState(value: unknown): boolean {
   if (value === undefined) return true;
   if (!isPlainObject(value)) return false;
-  const allowedFields = new Set(["temporaryHoldIds", "stagedSeatKeys"]);
+  const allowedFields = new Set(["temporaryHoldIds", "stagedSeatKeys", "movementUndoStack"]);
   if (Object.keys(value).some(key => !allowedFields.has(key)) ||
       !Array.isArray(value.temporaryHoldIds) || value.temporaryHoldIds.length > 500) return false;
   const seen = new Set<string>();
@@ -449,6 +449,44 @@ function validWorkspaceEditorState(value: unknown): boolean {
       if (typeof rawKey !== "string" || rawKey.length > 264 ||
           !/^[^|\r\n]{1,256}\|(inv1|inv2)$/.test(rawKey) || stagedSeen.has(rawKey)) return false;
       stagedSeen.add(rawKey);
+    }
+  }
+  if (value.movementUndoStack !== undefined) {
+    if (!Array.isArray(value.movementUndoStack) || value.movementUndoStack.length > 20) return false;
+    const operationIds = new Set<string>();
+    for (const rawRecord of value.movementUndoStack) {
+      if (!isPlainObject(rawRecord)) return false;
+      const record = rawRecord;
+      const recordFields = new Set(["operationId", "type", "deltas", "holdDelta", "createdAt"]);
+      if (Object.keys(record).some(key => !recordFields.has(key)) ||
+          typeof record.operationId !== "string" || !record.operationId.trim() ||
+          record.operationId.length > 128 || operationIds.has(record.operationId) ||
+          !["SWAP", "MOVE", "ROTATE"].includes(String(record.type)) ||
+          !Array.isArray(record.deltas) || record.deltas.length < 1 || record.deltas.length > 120) return false;
+      operationIds.add(record.operationId);
+      const seatIds = new Set<string>();
+      for (const rawDelta of record.deltas) {
+        if (!isPlainObject(rawDelta)) return false;
+        const delta = rawDelta;
+        if (Object.keys(delta).some(key => !["seatId", "beforeTeacherId", "afterTeacherId"].includes(key)) ||
+            typeof delta.seatId !== "string" || !delta.seatId.trim() || delta.seatId.length > 320 ||
+            seatIds.has(delta.seatId) ||
+            typeof delta.beforeTeacherId !== "string" || delta.beforeTeacherId.length > 256 ||
+            typeof delta.afterTeacherId !== "string" || delta.afterTeacherId.length > 256) return false;
+        seatIds.add(delta.seatId);
+      }
+      if (record.holdDelta !== undefined && record.holdDelta !== null) {
+        if (!isPlainObject(record.holdDelta)) return false;
+        const hold = record.holdDelta;
+        if (Object.keys(hold).some(key => !["holdId", "teacherId", "fromSeatId", "operationId"].includes(key)) ||
+            typeof hold.holdId !== "string" || !hold.holdId.trim() || hold.holdId.length > 256 ||
+            typeof hold.teacherId !== "string" || !hold.teacherId.trim() || hold.teacherId.length > 256 ||
+            typeof hold.fromSeatId !== "string" || !hold.fromSeatId.trim() || hold.fromSeatId.length > 320 ||
+            typeof hold.operationId !== "string" || hold.operationId !== record.operationId) return false;
+      }
+      if (record.createdAt !== undefined &&
+          (typeof record.createdAt !== "string" || record.createdAt.length > 40 ||
+           !Number.isFinite(Date.parse(record.createdAt)))) return false;
     }
   }
   return true;
