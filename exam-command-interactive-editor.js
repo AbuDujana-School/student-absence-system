@@ -6,6 +6,7 @@
   let pendingCrossDayMove = null;
   let pendingFreeDayPlan=null;
   let pendingMovementChoice=null,pendingMovementCommand=null,pendingMatrixReplacement=null,movementBusy=false;
+  let movementUndoStack=[];
   let rotationMode=false,rotationSeatIds=[];
   let temporaryHoldIds = new Set();
   // Staged committee seats are kept separately from the teacher hold pool.
@@ -1426,7 +1427,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
         (mode==='edit'&&editorView==='board'?'<button type="button" class="btn'+(rotationMode?' primary':'')+'" data-editor-rotation-toggle'+(rotationMode&&rotationSeatIds.length<3?' disabled':'')+'>'+
           (rotationMode?'معاينة التدوير ('+rotationSeatIds.length+')':'بدء التدوير')+'</button>'+
           (rotationMode?'<button type="button" class="btn" data-editor-rotation-cancel>إلغاء التدوير</button>':''):'')+
-        '<button type="button" class="btn" data-editor-undo'+(!history.length?' disabled':'')+'>تراجع عن آخر حركة</button>'+
+        '<button type="button" class="btn" data-editor-undo'+(!history.length&&!movementUndoStack.length?' disabled':'')+'>تراجع عن آخر حركة</button>'+
         (mode==='proposal'?'<button type="button" class="btn" data-editor-cancel-proposal'+(discardDisabled?' disabled':'')+'>إلغاء المعاينة</button>':'')+
         (editable?(mode==='edit'
           ?'<button type="button" class="btn" data-editor-save-draft'+(!hasUnsavedChanges?' disabled':'')+'>حفظ المسودة فقط</button>'+
@@ -1449,6 +1450,32 @@ function renderKpis(rows,computed,validationDeferred=false) {
     }finally{renderBusy=false;renderFloorDutyChecker=previousFloorDutyChecker;activeRenderContext=null;}
   }
   function notify(message,type){if(typeof showToast==='function')showToast(message,type||'info');}
+  function movementCloudRevision() {
+    const value=window.ExamDistributionWorkspace?.getCloudRevision?.();
+    const revision=Number(value);
+    return Number.isSafeInteger(revision)&&revision>=0?revision:null;
+  }
+  function getPersistentStateSnapshot() {
+    return {
+      temporaryHoldIds:[...temporaryHoldIds],
+      stagedSeatKeys:[...stagedSeatKeys],
+      movementUndoStack:movementUndoStack.map(item=>({
+        operationId:String(item.operationId||''),type:String(item.type||''),
+        deltas:(Array.isArray(item.deltas)?item.deltas:[]).map(delta=>({
+          seatId:String(delta.seatId||''),beforeTeacherId:String(delta.beforeTeacherId||''),
+          afterTeacherId:String(delta.afterTeacherId||'')
+        })),
+        holdDelta:item.holdDelta?{...item.holdDelta}:null,
+        createdAt:String(item.createdAt||'')
+      }))
+    };
+  }
+  function restorePersistentStateSnapshot(value) {
+    temporaryHoldIds=new Set(Array.isArray(value?.temporaryHoldIds)?value.temporaryHoldIds.map(String):[]);
+    stagedSeatKeys=new Set((Array.isArray(value?.stagedSeatKeys)?value.stagedSeatKeys:[])
+      .map(String).filter(key=>parseSeatKey(key)));
+    movementUndoStack=(Array.isArray(value?.movementUndoStack)?value.movementUndoStack:[]).slice(-20);
+  }
   function makeSnapshot(rows){return {rows:cloneRows(rows),locks:JSON.parse(JSON.stringify(state.lockedCommittees||{})),audit:Array.isArray(state.auditLog)?state.auditLog.slice():[],floorMonitorAssignments:JSON.parse(JSON.stringify(state.floorMonitorAssignments||[])),proposalChanges:(state.pendingDistributionProposal?.editorManualChanges||[]).slice(),holds:[...temporaryHoldIds],stagedSeats:[...stagedSeatKeys]};}
   function restoreMutationState(snapshot) {
     if(!snapshot)return;
@@ -1677,7 +1704,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
       const saveButton=panel.querySelector('[data-editor-save-draft]');
       if(saveButton)saveButton.disabled=false;
       const undoButton=panel.querySelector('[data-editor-undo]');
-      if(undoButton)undoButton.disabled=history.length===0;
+      if(undoButton)undoButton.disabled=history.length===0&&movementUndoStack.length===0;
       const approveButton=panel.querySelector('[data-editor-approve]:not([data-editor-save-approve])');
       if(approveButton)approveButton.disabled=true;
       const saveApproveButton=panel.querySelector('[data-editor-save-approve]');
@@ -1837,11 +1864,20 @@ function renderKpis(rows,computed,validationDeferred=false) {
   }
   async function commitCommitteeMovement(command,actionLabel) {
     if(movementBusy)return false;
+    const currentRevision=movementCloudRevision();
+    if(command?.baseRevision!==undefined&&
+       (currentRevision===null||Number(command.baseRevision)!==currentRevision)){
+      notify('تغير إصدار بيانات الكنترول منذ المعاينة؛ رُفضت الحركة دون تغيير المقاعد. حدّث البيانات وأعد المعاينة.','warning');
+      return false;
+    }
     movementBusy=true;
     try{
       const plan=evaluateCommitteeMovement(command);
       if(!plan.ok){notify(plan.reason,'warning');return false;}
       const before=makeSnapshot(rowsCache);
+      const hadUnsavedBefore=hasUnsavedChanges;
+      const derivedDirtyBefore=derivedStateDirty;
+      const beforeEditorState=getPersistentStateSnapshot();
       plan.result.deltas.forEach(delta=>{
         const seat=plan.seatById.get(delta.seatId);
         const row=plan.rows.find(item=>String(item.uid)===String(seat.uid));
@@ -1884,11 +1920,38 @@ function renderKpis(rows,computed,validationDeferred=false) {
       history.push(before);if(history.length>40)history.shift();
       const saved=saveRows(plan.rows,'edit',before,actionText);
       if(!saved){history.pop();restoreMutationState(before);return false;}
+      // Persist only the changed seats as an inverse transaction, not a full table snapshot.
+      const undoRecord={
+        operationId:String(plan.result.operationId),type:String(plan.result.type),
+        deltas:plan.result.deltas.map(delta=>({
+          seatId:String(delta.seatId),beforeTeacherId:String(delta.beforeTeacherId||''),
+          afterTeacherId:String(delta.afterTeacherId||'')
+        })),
+        holdDelta:plan.result.holdDelta?{...plan.result.holdDelta}:null,
+        createdAt:new Date().toISOString()
+      };
+      movementUndoStack.push(undoRecord);
+      movementUndoStack=movementUndoStack.slice(-20);
       // A confirmed movement writes one edit-draft payload immediately. Official
       // approval and publication remain a separate explicit administrator step.
       const draftSaved=await saveDraft();
-      if(!draftSaved)notify('نُفّذت الحركة في المسودة المحلية، لكن تعذر مزامنتها سحابياً؛ بقيت غير معتمدة ويمكن إعادة حفظها.','warning');
-      return draftSaved;
+      if(!draftSaved){
+        movementUndoStack=movementUndoStack.filter(item=>item.operationId!==undoRecord.operationId);
+        history.pop();
+        state.assignments=cloneRows(before.rows);
+        rowsCache=cloneRows(before.rows);
+        restoreMutationState(before);
+        hasUnsavedChanges=hadUnsavedBefore;
+        derivedStateDirty=derivedDirtyBefore;
+        restorePersistentStateSnapshot(beforeEditorState);
+        render();
+        if(window.ExamDistributionWorkspace?.hasCloudConflict===true)
+          notify('تغير الإصدار السحابي أثناء الحفظ؛ أُلغيت الحركة محلياً وبقيت النسخة الرسمية كما هي. حدّث ثم أعد المعاينة.','warning');
+        else
+          notify('لم يتأكد حفظ الحركة سحابياً؛ أُلغيت من المحرر وبقيت النسخة الرسمية كما هي. تحقق من الاتصال ثم أعد المحاولة.','warning');
+        return false;
+      }
+      return true;
     }catch(error){
       notify(error?.message||'تعذر تنفيذ حركة المقاعد؛ لم نعتبرها محفوظة.','error');
       return false;
@@ -1899,7 +1962,8 @@ function renderKpis(rows,computed,validationDeferred=false) {
   }
   function showMovementChoice(source,target) {
     pendingMovementChoice={source:{...source},targetUid:String(target.uid),targetSlot:String(target.slot),
-      sourceTeacherId:String(source.teacherId),displacedTeacherId:String(target.teacherId)};
+      sourceTeacherId:String(source.teacherId),displacedTeacherId:String(target.teacherId),
+      baseRevision:movementCloudRevision()};
     root?.querySelector('#edm-ie-movement-choice')?.remove();
     const fromRow=rowsCache.find(row=>String(row.uid)===String(source.fromUid));
     const toRow=rowsCache.find(row=>String(row.uid)===String(target.uid));
@@ -1921,7 +1985,8 @@ function renderKpis(rows,computed,validationDeferred=false) {
   function previewRotation() {
     if(!rotationMode||rotationSeatIds.length<3)return false;
     const command={type:'ROTATE',operationId:buildMovementOperationId('rotate'),
-      seatIds:rotationSeatIds.slice(),authorizedSeatIds:rotationSeatIds.slice()};
+      seatIds:rotationSeatIds.slice(),authorizedSeatIds:rotationSeatIds.slice(),
+      baseRevision:movementCloudRevision()};
     const plan=evaluateCommitteeMovement(command);
     if(!plan.ok){notify(plan.reason,'warning');return false;}
     pendingMovementCommand=command;
@@ -1985,7 +2050,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
       }
       return commitCommitteeMovement({
         type:'MOVE',operationId:buildMovementOperationId('move'),fromSeatId,toSeatId,
-        authorizedSeatIds:[fromSeatId,toSeatId]
+        authorizedSeatIds:[fromSeatId,toSeatId],baseRevision:movementCloudRevision()
       },'نقل مباشر بين مقعدين');
     }
     // Preserve the proposal-only path until the unified engine is enabled for
@@ -2475,8 +2540,99 @@ function renderKpis(rows,computed,validationDeferred=false) {
     notify('أُعيد المعلم إلى صندوق بلا تكليف. لم يُسند إلى أي لجنة.','success');
     return true;
   }
+  async function undoMovement() {
+    if(movementBusy||!movementUndoStack.length||currentMode()!=='edit')return false;
+    const engine=window.ExamAssignmentMovementEngine;
+    const item=movementUndoStack[movementUndoStack.length-1];
+    if(!engine?.undo||!item?.operationId)return false;
+    movementBusy=true;
+    const before=makeSnapshot(rowsCache),originalStack=movementUndoStack.slice();
+    try{
+      const catalog=committeeMovementSeatCatalog(rowsCache);
+      const command={
+        operationId:buildMovementOperationId('undo'),inverseOf:String(item.operationId),
+        deltas:item.deltas,authorizedSeatIds:item.deltas.map(delta=>String(delta.seatId)),
+        holdDelta:item.holdDelta||null
+      };
+      const structural=engine.undo({seats:catalog,command,validateAssignment:()=>true});
+      if(!structural.ok){notify(structural.reason,'warning');return false;}
+      const nextRows=cloneRows(rowsCache),affectedIds=new Set(),affectedUids=new Set();
+      const seatById=new Map(catalog.map(seat=>[seat.seatId,seat]));
+      for(const delta of structural.deltas){
+        const seat=seatById.get(delta.seatId);
+        const row=nextRows.find(candidate=>String(candidate.uid)===String(seat?.uid));
+        if(!seat||!row)return false;
+        affectedUids.add(String(seat.uid));
+        [delta.beforeTeacherId,delta.afterTeacherId].filter(Boolean).forEach(id=>affectedIds.add(String(id)));
+        const teacher=delta.afterTeacherId?rosterTeacher(delta.afterTeacherId):null;
+        if(delta.afterTeacherId&&!teacher){
+          notify('تعذر التراجع: المعلم الأصلي لم يعد موجوداً في دليل المدرسة.','warning');return false;
+        }
+        const day=dateKey(row.date);
+        if(teacher){
+          if(ConstraintValidator.isGradingReleaseDay(teacher,day,getReleaseMap())){
+            notify('تعذر التراجع: المعلم الأصلي أصبح ضمن مجموعة تصحيح جماعية في '+day+'.','warning');return false;
+          }
+          if(ConstraintValidator.isExcused(teacher,day)||floorDuty(teacher,row)||
+             (Array.isArray(state?.floorMonitorAssignments)?state.floorMonitorAssignments:[])
+               .some(entry=>dateKey(entry?.date)===day&&String(entry?.teacherId||'')===String(teacher.id))||
+             (Array.isArray(state?.reserveTeacherAssignments)?state.reserveTeacherAssignments:[])
+               .some(entry=>dateKey(entry?.date)===day&&String(entry?.teacherId||'')===String(teacher.id))||
+             specialDuty(teacher,row)){
+            notify('تعذر التراجع: المعلم الأصلي لديه تكليف آخر أو استثناء مانع في اليوم نفسه.','warning');return false;
+          }
+          const issue=candidateIssue(teacher,row,nextRows,affectedUids,seat.slot);
+          const allowedNinthException=issue.startsWith('استثناء إداري:')&&
+            /^استثناء إداري: إسناد معلم وافد إلى لجنة الصف التاسع\.$/.test(issue)&&
+            stageKey(row)==='grade9'&&requiredSeats(row)===1;
+          if(issue&&!allowedNinthException){
+            notify('تعذر التراجع: '+teacherName(teacher)+' — '+issue,'warning');return false;
+          }
+        }
+        row[seat.slot]=clonePerson(teacher);
+        row[seat.slot+'Id']=teacher?String(teacher.id):null;
+        setLock(row.uid,seat.slot,teacher,'edit');
+        markNationalityException(row);
+        const assigned=new Set([row.inv1?.id,row.inv2?.id].map(value=>String(value||'')).filter(Boolean));
+        row.adminManualDutyOverrideTeacherIds=(Array.isArray(row.adminManualDutyOverrideTeacherIds)
+          ?row.adminManualDutyOverrideTeacherIds.map(String):[]).filter(id=>assigned.has(id));
+      }
+      if(item.holdDelta){
+        const heldId=String(item.holdDelta.teacherId||'');
+        if(!heldId||!temporaryHoldIds.has(heldId)){
+          notify('تعذر التراجع: المعلم الذي نُقل للحفظ المؤقت لم يعد في موضعه المتوقع.','warning');return false;
+        }
+        temporaryHoldIds.delete(heldId);
+      }
+      if(!refreshManualSameDayOverrides(cloneRows(nextRows),[...affectedIds])){
+        notify('تعذر التراجع: ستنشأ فترات مراقبة متداخلة؛ لم يتغير أي مقعد.','warning');return false;
+      }
+      const hadUnsavedBefore=hasUnsavedChanges,derivedDirtyBefore=derivedStateDirty;
+      movementUndoStack=originalStack.slice(0,-1);
+      const details='UNDO '+command.operationId+' ← '+item.operationId+'؛ عكس فروقات المقاعد فقط: '+
+        structural.deltas.map(delta=>delta.seatId+': '+delta.beforeTeacherId+' ← '+delta.afterTeacherId).join('؛ ');
+      const saved=saveRows(nextRows,'edit',before,details);
+      if(!saved){movementUndoStack=originalStack;restoreMutationState(before);return false;}
+      const draftSaved=await saveDraft();
+      if(!draftSaved){
+        state.assignments=cloneRows(before.rows);rowsCache=cloneRows(before.rows);
+        restoreMutationState(before);movementUndoStack=originalStack;
+        hasUnsavedChanges=hadUnsavedBefore;derivedStateDirty=derivedDirtyBefore;
+        render();
+        notify('لم يتأكد حفظ التراجع سحابياً؛ أُعيدت حالة المحرر السابقة ولم يتغير التوزيع الرسمي.','warning');
+        return false;
+      }
+      notify('تم التراجع عن آخر حركة على المقاعد المتأثرة فقط، وسُجل التراجع كحركة مستقلة.','success');
+      return true;
+    }catch(error){
+      movementUndoStack=originalStack;restoreMutationState(before);
+      notify(error?.message||'تعذر التراجع المحدد؛ لم نعتبر العملية محفوظة.','error');
+      return false;
+    }finally{movementBusy=false;render();}
+  }
   function undo() {
-    const which=currentMode();if(!history.length||!['proposal','edit'].includes(which))return;
+    if(movementUndoStack.length){void undoMovement();return true;}
+    const which=currentMode();if(!history.length||!['proposal','edit'].includes(which))return false;
     const previous=history.pop(),current=makeSnapshot(rowsCache);
     state.lockedCommittees=JSON.parse(JSON.stringify(previous.locks||{}));
     state.floorMonitorAssignments=JSON.parse(JSON.stringify(previous.floorMonitorAssignments||[]));
@@ -2489,6 +2645,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
     notify('تم التراجع عن آخر حركة.','success');
     return true;
   }
+
   function chooseSeat(uid,slot) {
     const row=rowsCache.find(item=>String(item.uid)===String(uid));if(!row?.[slot]?.id)return;
     selected={teacherId:String(row[slot].id),fromUid:String(uid),fromSlot:slot};render();
@@ -2734,12 +2891,13 @@ function renderKpis(rows,computed,validationDeferred=false) {
         const toSeatId=engine.buildCommitteeSeatId(pending.targetUid,pending.targetSlot);
         if(choice==='swap'){
           void commitCommitteeMovement({type:'SWAP',operationId:buildMovementOperationId('swap'),
-            seatIds:[fromSeatId,toSeatId],authorizedSeatIds:[fromSeatId,toSeatId]},'تبديل ثنائي');
+            seatIds:[fromSeatId,toSeatId],authorizedSeatIds:[fromSeatId,toSeatId],
+            baseRevision:pending.baseRevision},'تبديل ثنائي');
         }else if(choice==='hold'){
           void commitCommitteeMovement({type:'MOVE',operationId:buildMovementOperationId('move-hold'),
             fromSeatId,toSeatId,
             displacedDestination:{kind:'hold',holdId:'held:'+pending.displacedTeacherId},
-            authorizedSeatIds:[fromSeatId,toSeatId]},'نقل مع وجهة حفظ مؤقت صريحة');
+            authorizedSeatIds:[fromSeatId,toSeatId],baseRevision:pending.baseRevision},'نقل مع وجهة حفظ مؤقت صريحة');
         }
         return;
       }
@@ -3308,16 +3466,31 @@ function renderKpis(rows,computed,validationDeferred=false) {
   }
   window.ExamInteractiveAssignmentEditor={render,prepareForSave,prepareDraftSave,getMode:currentMode,
   setView:value=>{editorView=value==='matrix'?'matrix':'board';render();return editorView;},
-  getRows:()=>cloneRows(rowsCache),getPersistentState:()=>({temporaryHoldIds:[...temporaryHoldIds],stagedSeatKeys:[...stagedSeatKeys]}),restoreState:value=>{
+  getRows:()=>cloneRows(rowsCache),getPersistentState:()=>({
+    temporaryHoldIds:[...temporaryHoldIds],stagedSeatKeys:[...stagedSeatKeys],
+    movementUndoStack:movementUndoStack.map(item=>({
+      operationId:String(item.operationId||''),type:String(item.type||''),
+      deltas:(Array.isArray(item.deltas)?item.deltas:[]).map(delta=>({
+        seatId:String(delta.seatId||''),beforeTeacherId:String(delta.beforeTeacherId||''),
+        afterTeacherId:String(delta.afterTeacherId||'')
+      })),holdDelta:item.holdDelta?{...item.holdDelta}:null,createdAt:String(item.createdAt||'')
+    }))
+  }),restoreState:value=>{
     temporaryHoldIds=new Set(Array.isArray(value?.temporaryHoldIds)?value.temporaryHoldIds.map(String):[]);
     stagedSeatKeys=new Set((Array.isArray(value?.stagedSeatKeys)?value.stagedSeatKeys:[])
       .map(String).filter(key=>parseSeatKey(key)));
+    movementUndoStack=(Array.isArray(value?.movementUndoStack)?value.movementUndoStack:[])
+      .filter(item=>item&&typeof item.operationId==='string'&&Array.isArray(item.deltas)&&item.deltas.length>0&&
+        item.deltas.length<=120&&item.deltas.every(delta=>typeof delta?.seatId==='string'&&delta.seatId.length<=320&&
+          typeof delta.beforeTeacherId==='string'&&typeof delta.afterTeacherId==='string'))
+      .slice(-20);
     render();
   },hasStagedSeats:()=>stagedSeatKeys.size>0,getStagedSeatCount:()=>stagedSeatKeys.size,
   hasTemporaryHeldTeachers:()=>temporaryHoldIds.size>0,getTemporaryHeldTeacherCount:()=>temporaryHoldIds.size,
   previewMovement:command=>evaluateCommitteeMovement(command),
+  undoLastMovement:()=>undoMovement(),
   executeMovement:command=>commitCommitteeMovement(command,'حركة من واجهة محرك التكليفات'),
   getMovementSeatIds:()=>committeeMovementSeatCatalog(rowsCache).map(seat=>seat.seatId),
-  resetState:()=>{temporaryHoldIds.clear();stagedSeatKeys.clear();pendingCrossDayMove=null;pendingFreeDayPlan=null;pendingMovementChoice=null;pendingMovementCommand=null;pendingMatrixReplacement=null;rotationMode=false;rotationSeatIds=[];movementBusy=false;standbyBasicByTeacherDateCache.clear();standbyPlanCacheKey='';standbyPlanCacheValue=null;dragValidationCache.clear();hasUnsavedChanges=false;derivedStateDirty=false;history=[];selected=null;render();},get hasUnsavedChanges(){return hasUnsavedChanges;},version:'1.3.0'};
+  resetState:()=>{temporaryHoldIds.clear();stagedSeatKeys.clear();pendingCrossDayMove=null;pendingFreeDayPlan=null;pendingMovementChoice=null;pendingMovementCommand=null;pendingMatrixReplacement=null;rotationMode=false;rotationSeatIds=[];movementBusy=false;movementUndoStack=[];standbyBasicByTeacherDateCache.clear();standbyPlanCacheKey='';standbyPlanCacheValue=null;dragValidationCache.clear();hasUnsavedChanges=false;derivedStateDirty=false;history=[];selected=null;render();},get hasUnsavedChanges(){return hasUnsavedChanges;},version:'1.3.0'};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
