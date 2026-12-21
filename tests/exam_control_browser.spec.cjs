@@ -15827,7 +15827,7 @@ test("manual floor-monitor edit remains downloadable when the cloud rejects its 
 });
 
 test("ambiguous legacy floor-monitor records remain saved until an administrator selects their actual subject", async ({ page }) => {
-  const calls = await openExam(page, { role:"admin", payload:buildDutySwapFixture() });
+  const calls = await openExam(page, { role:"admin", payload:buildDutySwapFixture(), workspaceMode:false });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout:15000 });
   await page.evaluate(() => {
     const base = { ...(state.examSchedule[0] || {}) };
