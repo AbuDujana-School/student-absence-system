@@ -220,7 +220,7 @@ function validFloorMonitorAssignments(
   });
 }
 
-function validReserveTeacherAssignments(value: unknown): boolean {
+export function validReserveTeacherAssignments(value: unknown): boolean {
   if (value === undefined || value === null) return true;
   if (!Array.isArray(value) || value.length > 2000) return false;
   const seenIds = new Set<string>();
@@ -499,9 +499,11 @@ export function validExamPayload(value: unknown): value is Record<string, unknow
 
   const envelopeFields = new Set([
     "schemaVersion", "officialSnapshot", "workspace", "officialEditWorkspace", "recoveryWorkspaces",
+    "reserveTeacherAssignments",
   ]);
   if (Object.keys(value).some(key => !envelopeFields.has(key)) ||
-      !validExamCorePayload(value.officialSnapshot, true)) return false;
+      !validExamCorePayload(value.officialSnapshot, true) ||
+      !validReserveTeacherAssignments(value.reserveTeacherAssignments)) return false;
 
   const workspace = value.workspace ?? null;
   const officialEditWorkspace = value.officialEditWorkspace ?? null;
