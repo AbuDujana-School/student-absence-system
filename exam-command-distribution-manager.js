@@ -1338,19 +1338,16 @@
       const storedDate = storedValue ? dayKey(storedValue).replace(/\//g, '-') : '';
       const policyLocked = row.policyLocked === true;
       const canEditRow = canEdit && !policyLocked;
-      const expectedReleaseDate = row.status === 'invalid' && row.minimumReleaseDate
-        ? String(row.minimumReleaseDate).replace(/\//g, '-') : '';
       const minimumReleaseDate = !policyLocked && row.minimumReleaseDate
         ? String(row.minimumReleaseDate).replace(/\//g, '-') : '';
       const maximumReleaseDate = '';
       const releaseKey = String(row.key);
       const hasPendingDate = !policyLocked && pendingReleaseDateEdits.has(releaseKey);
-      // Preserve the exact legacy value for review. The minimum date is
-      // displayed separately and enforced by the save handler; never replace a
-      // previously saved decision in the input without an explicit manager edit.
+      // The correction table is the sole source of the selected date. Keep a saved value for review,
+      // but never auto-fill the minimum legal date or a recommendation as a manager decision.
       const releaseDateInput = hasPendingDate
         ? String(pendingReleaseDateEdits.get(String(row.key)) || '')
-        : (storedDate || expectedReleaseDate);
+        : storedDate;
       const tone = row.status === 'released' ? 'released' :
         (row.status === 'none' ? 'none' : (row.status === 'invalid' ? 'invalid' : 'pending'));
       const saveLabel = row.status === 'released' ? 'تحديث التفريغ' : 'تفريغ';
@@ -1359,12 +1356,8 @@
         : (hasPendingDate
           ? 'موعد معدل غير معتمد — راجع التاريخ ثم اعتمد هذا الصف'
           : (row.status === 'invalid'
-            ? 'التاريخ المحفوظ (' + (storedDate || '—') + ') غير صالح؛ أقرب تاريخ مسموح هو ' +
-              (minimumReleaseDate || 'غير محدد') + '.'
-            : (row.status === 'pending' && minimumReleaseDate
-              ? (row.statusLabel || 'لم يحدد المدير قرار التفريغ') +
-                ' — أقرب تاريخ مسموح: ' + minimumReleaseDate
-              : (row.statusLabel || ''))));
+            ? 'التاريخ المحفوظ (' + (storedDate || '—') + ') لا يحقق شرط ثلاثة أيام عمل كاملة؛ اختر موعداً من جدول تفريغ المواد.'
+            : (row.statusLabel || '')));
       const recommendationDate=row.recommendationAnalyzed&&row.recommendedReleaseDate
         ? String(row.recommendedReleaseDate).replace(/-/g,'/') : '';
       const recommendationMarkup=row.recommendationAnalyzed

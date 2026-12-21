@@ -61,6 +61,19 @@
     };
   });
   const roster = () => [...(state?.teachers?.omani || []), ...(state?.teachers?.expat || [])].filter(item => item?.id);
+  // Match the official actual-hours PDF order: highest workload first, then original directory order.
+  const actualHoursForTeacher = (teacher,stats) => {
+    const stat=stats?.get(String(teacher?.id||''))||{};
+    return (Number(stat.coreHours)||0)+(Number(stat.paidHours)||0);
+  };
+  const sortTeachersByActualHours = (items,stats) => {
+    const sourceOrder=new Map((items||[]).map((teacher,index)=>[String(teacher?.id||''),index]));
+    return (items||[]).slice().sort((a,b)=>
+      actualHoursForTeacher(b,stats)-actualHoursForTeacher(a,stats)||
+      Number(sourceOrder.get(String(a?.id||''))||0)-Number(sourceOrder.get(String(b?.id||''))||0)||
+      teacherName(a).localeCompare(teacherName(b),'ar')
+    );
+  };
   const rosterMap = () => new Map(roster().map(item => [String(item.id),item]));
   const rosterTeacher = id => rosterMap().get(String(id || '')) || null;
   const paid = row => typeof isGrade12CommitteeRecord === 'function'
@@ -715,9 +728,9 @@
     standbyBasicByTeacherDateCache=standbyBasicByTeacherDate;
     if(activeRenderContext?.rows===rows)
       activeRenderContext.standbyBasicByTeacherDate=standbyBasicByTeacherDate;
-    const availableForDay=people.filter(teacher=>
+    const availableForDay=sortTeachersByActualHours(people.filter(teacher=>
       !assignmentsOnDate(rows,teacher.id,storageDay,new Set()).length
-    ).map(teacher=>({teacher,status:statusOnDay(teacher,storageDay,rows)}));
+    ),stats).map(teacher=>({teacher,status:statusOnDay(teacher,storageDay,rows)}));
     const matches=(item,applyAvailabilityFilter=true)=>{
       if(applyAvailabilityFilter&&storageFilter==='available'&&
          !['available','available-paid','available-special','available-correction','available-floor-override'].includes(item.status.type))return false;
@@ -729,7 +742,7 @@
     // teacher may still have another committee or a floor/special duty today;
     // never hide that card behind the "available/busy" filter, or the pending
     // approval blocker would become invisible and impossible to resolve.
-    const held=people.filter(teacher=>temporaryHoldIds.has(String(teacher.id)))
+    const held=sortTeachersByActualHours(people.filter(teacher=>temporaryHoldIds.has(String(teacher.id))),stats)
       .map(teacher=>({teacher,status:statusOnDay(teacher,storageDay,rows)})).filter(item=>matches(item,false));
     const stagedEntries=[...stagedSeatKeys].map(key=>{
       const parsed=parseSeatKey(key);
@@ -795,7 +808,8 @@
     if(!source||!date||!groupId||!keys.length||!stages.length)return false;
     const tokens=new Set();
     stages.forEach(stage=>keys.forEach(key=>{
-      if(String(key||'').trim())tokens.add('__release__:'+groupId+'|'+String(stage)+'|'+String(key));
+      if(String(key||'').trim())tokens.add('__release__:'+groupId+'|'+String(stage)+'|'+String(key)+
+        (row?.releaseScope?'|'+String(row.releaseScope):''));
     }));
     return tokens.size>0&&ConstraintValidator.isGradingReleaseDay(source,date,{[date]:tokens});
   }
@@ -860,7 +874,7 @@
       });
     });
 
-    const sortedPeople=allPeople.slice().sort((a,b)=>teacherName(a).localeCompare(teacherName(b),'ar'));
+    const sortedPeople=sortTeachersByActualHours(allPeople,stats);
     const sortedTeacherOrder=new Map(sortedPeople.map((teacher,index)=>[String(teacher.id||''),index]));
     const query=searchQuery.trim().toLocaleLowerCase('ar');
     const filtered=people.filter(teacher=>{
@@ -869,7 +883,8 @@
       return dates.some(date=>(context.assignedByTeacherDate.get(String(teacher.id)+'|'+date)||[])
         .some(row=>('لجنة '+String(row.committeeNum||row.committeeLabel||row.uid)+' '+String(row.subject||''))
           .toLocaleLowerCase('ar').includes(query)));
-    }).sort((a,b)=>teacherName(a).localeCompare(teacherName(b),'ar'));
+    });
+    const orderedFiltered=sortTeachersByActualHours(filtered,stats);
 
     const dayLabel=date=>{
       const parts=String(date||'').split('/').map(Number);
@@ -903,7 +918,7 @@
       '<th class="matrix-total-head">إجمالي<br>الساعات</th></tr></thead>';
 
     const quotaHours=monitoringQuotaHours();
-    const body=filtered.map(teacher=>{
+    const body=orderedFiltered.map(teacher=>{
       const teacherId=String(teacher.id||'');
       const canMoveCorrection=which==='edit'&&
         (correctionRowsByTeacher.get(teacherId)||[]).some(item=>item.policyLocked!==true);
@@ -1307,6 +1322,15 @@ function renderKpis(rows,computed,validationDeferred=false) {
       '@media(max-width:1024px){'+id+' .hours-interactive-header{grid-template-columns:1fr;gap:5px;text-align:center}'+id+' .hours-header-left{align-items:center;text-align:center}'+id+' .hours-sheet-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}'+id+' .hours-sheet-main{grid-template-columns:1fr}'+id+' .edm-ie-storage{position:static;width:100%;max-width:none;height:auto;max-height:none;overflow:visible}'+id+' .edm-ie-staging{position:static;max-height:190px;overflow-y:auto;overflow-x:hidden}'+id+' .edm-ie-pools{max-height:58vh;min-height:120px;overflow-y:auto;overflow-x:hidden}}',
       '@media(max-width:760px){'+id+' .hours-sheet-signatures{width:100%;justify-content:space-between;gap:8px}}'
     );
+    // Keep the storage and temporary-hold controls alongside the visible teacher matrix while the page scrolls.
+    // Teacher pools remain independently scrollable so long rosters do not push the staging tray away.
+    lines.push(
+      id+' .edm-ie-storage{position:sticky;top:10px;align-self:start;z-index:8;max-height:calc(100vh - 20px);overflow:visible}',
+      id+' .edm-ie-staging{max-height:180px;overflow-y:auto;overflow-x:hidden;flex:0 0 auto}',
+      id+' .edm-ie-pools{max-height:calc(100vh - 310px);min-height:120px;overflow-y:auto;overflow-x:hidden}',
+      '@media(max-width:1024px){'+id+' .edm-ie-storage{position:sticky;top:8px;z-index:8;max-height:calc(100vh - 16px);overflow:visible}'+id+' .edm-ie-staging{max-height:160px;overflow-y:auto}'+id+' .edm-ie-pools{max-height:42vh;min-height:120px;overflow-y:auto}}',
+      '@media(max-width:560px){'+id+' .edm-ie-storage{top:6px;max-height:calc(100vh - 12px)}'+id+' .edm-ie-pools{max-height:38vh}}'
+    );
     const style=document.createElement('style');style.id='edm-ie-style';style.textContent=lines.join('\n');document.head.appendChild(style);
   }
   function render(options={}) {
@@ -1568,9 +1592,34 @@ function renderKpis(rows,computed,validationDeferred=false) {
         });
         body.insertBefore(nextRow,before||null);
       });
-      // Keep unaffected matching rows in place. Only show the empty-state row
-      // when no teacher remains visible after applying the search-filter delta.
-      if(!body.querySelector('tr[data-editor-matrix-teacher]')){
+
+      // The workload order can change for teachers whose rows were not rebuilt
+      // (for example, after moving a committee from one teacher to another).
+      // Recompute ranks for the complete roster and reorder the existing row
+      // nodes. This preserves unaffected row identity and their event/scroll
+      // state while keeping every visible row in the same actual-hours order
+      // as a full matrix render.
+      const sortedRoster=sortTeachersByActualHours(activeRenderContext.roster||roster(),stats);
+      const orderByTeacher=new Map(sortedRoster.map((teacher,index)=>[
+        String(teacher.id||''),index
+      ]));
+      const liveRows=[...body.querySelectorAll('tr[data-editor-matrix-teacher]')];
+      liveRows.forEach(row=>{
+        const teacherId=String(row.getAttribute('data-editor-matrix-teacher')||'');
+        const order=orderByTeacher.get(teacherId);
+        if(!Number.isFinite(order))return;
+        row.setAttribute('data-editor-matrix-order',String(order));
+        const indexCell=row.querySelector('.matrix-index');
+        if(indexCell)indexCell.textContent=String(order+1);
+      });
+      liveRows.sort((a,b)=>
+        Number(a.getAttribute('data-editor-matrix-order')||Number.MAX_SAFE_INTEGER)-
+        Number(b.getAttribute('data-editor-matrix-order')||Number.MAX_SAFE_INTEGER)
+      );
+      if(liveRows.length){
+        body.querySelectorAll('tr:not([data-editor-matrix-teacher])').forEach(row=>row.remove());
+        liveRows.forEach(row=>body.appendChild(row));
+      }else{
         const emptyRow=document.createElement('tr');
         const cell=document.createElement('td');
         cell.colSpan=matrix.querySelectorAll('thead th').length;

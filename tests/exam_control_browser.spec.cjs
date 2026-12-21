@@ -13469,8 +13469,8 @@ test("legacy inclusive release dates stay visible and require explicit correctio
   // Never replace a legacy saved value silently. Show it for review, but do not
   // treat it as an approved release when it fails the current three-full-day rule.
   await expect(dateInput).toHaveValue("2026-12-24");
-  await expect(row).toContainText("التاريخ المحفوظ (2026-12-24) غير صالح");
-  await expect(row).toContainText("2026-12-27");
+  await expect(row).toContainText("التاريخ المحفوظ (2026-12-24) لا يحقق شرط ثلاثة أيام عمل كاملة");
+  await expect(row).not.toContainText("2026-12-27");
   const initialState = await page.evaluate(() => ({
     decision: state.gradingReleaseDecisions?.['["grade9","legacy-social-exam","الدراسات الاجتماعية","social"]'],
     releaseDay: ConstraintValidator.isGradingReleaseDay(
@@ -18145,6 +18145,29 @@ test("interactive editor handles school-size drag-to-storage without rebuilding 
   await expect(editor).toBeVisible({ timeout: 20000 });
 
   await page.evaluate(() => {
+    window.__schoolSizeDragTrace = [];
+    ["pointerdown","pointermove","pointerup","dragstart","dragover","drop","dragend"].forEach(type => {
+      window.addEventListener(type, event => {
+        const target = event.target?.nodeType === 1 ? event.target : event.target?.parentElement;
+        const hit = event.type === "pointerup"
+          ? (document.elementFromPoint(event.clientX, event.clientY) || target) : target;
+        const card = target?.closest?.('[data-editor-drag]');
+        const hitCard = hit?.closest?.('[data-editor-drag]');
+        const pool = hit?.closest?.('[data-editor-pool]');
+        window.__schoolSizeDragTrace.push({
+          type,
+          cardKind: card?.getAttribute("data-editor-drag") || "",
+          cardUid: card?.getAttribute("data-editor-uid") || "",
+          cardSlot: card?.getAttribute("data-editor-slot") || "",
+          hitKind: hitCard?.getAttribute("data-editor-drag") || "",
+          hitUid: hitCard?.getAttribute("data-editor-uid") || "",
+          hitSlot: hitCard?.getAttribute("data-editor-slot") || "",
+          pool: pool?.getAttribute("data-editor-pool") || "",
+          targetText: String(target?.textContent || "").trim().slice(0, 80),
+          hitText: String(hit?.textContent || "").trim().slice(0, 80)
+        });
+      }, true);
+    });
     const original = ConstraintValidator.createFloorMonitorConflictChecker.bind(ConstraintValidator);
     window.__schoolSizeFloorCheckerBuilds = 0;
     ConstraintValidator.createFloorMonitorConflictChecker = (...args) => {
@@ -18177,21 +18200,60 @@ test("interactive editor handles school-size drag-to-storage without rebuilding 
     // Window capture starts timing before the editor's document-level pointerup
     // handler executes the fallback assignment. Native drops remain supported.
     window.addEventListener("pointerup", measureHeldDrop, true);
-    document.addEventListener("drop", measureHeldDrop, true);
+    // The editor intentionally stops propagation after handling a successful
+    // native drop. Capture at window level so the timing probe sees the event
+    // before the editor's document handler consumes it.
+    window.addEventListener("drop", measureHeldDrop, true);
   });
 
   const source = editor.locator('[data-editor-drag="seat"][data-editor-uid="g9_1_c1"][data-editor-slot="inv1"]');
   const heldPool = editor.locator('[data-editor-pool="held"]');
   await expect(source).toBeVisible();
+  await expect(source).toHaveCount(1);
+  const sourceDom = await source.evaluate(element => ({
+    uid: element.getAttribute("data-editor-uid"),
+    slot: element.getAttribute("data-editor-slot"),
+    text: String(element.textContent || "").trim()
+  }));
   const before = await page.evaluate(() => ({
     teachers: state.teachers.omani.length + state.teachers.expat.length,
-    committees: window.ExamInteractiveAssignmentEditor.getRows().length
+    committees: window.ExamInteractiveAssignmentEditor.getRows().length,
+    sourceAssigned: window.ExamInteractiveAssignmentEditor.getRows()
+      .find(item => item.uid === "g9_1_c1")?.inv1?.id || ""
   }));
   expect(before.teachers).toBe(112);
   expect(before.committees).toBeGreaterThan(150);
+  expect(sourceDom).toMatchObject({ uid: "g9_1_c1", slot: "inv1" });
+  expect(before.sourceAssigned).toBe("print-teacher-1");
 
   const savesBefore = calls.filter(call => call.action === "save_state").length;
-  await source.dragTo(heldPool, { timeout: 15000 });
+  // The editor has two independent scroll regions (the long committee board
+  // and the sticky storage pools). Scroll the target into its own pane first,
+  // then bring the source into view and read both current boxes after scrolling.
+  // This avoids dragging from a stale source coordinate after the browser scrolls
+  // the long page to reveal the sticky sidebar.
+  await heldPool.scrollIntoViewIfNeeded();
+  await source.scrollIntoViewIfNeeded();
+  const [sourceBox, heldBox] = await Promise.all([
+    source.boundingBox(),
+    heldPool.boundingBox()
+  ]);
+  expect(sourceBox).not.toBeNull();
+  expect(heldBox).not.toBeNull();
+  const sourceHit = await page.evaluate(({ x, y }) => {
+    const element = document.elementFromPoint(x, y);
+    const card = element?.closest?.('[data-editor-drag="seat"]');
+    return {
+      uid: card?.getAttribute("data-editor-uid") || "",
+      slot: card?.getAttribute("data-editor-slot") || ""
+    };
+  }, { x: sourceBox.x + sourceBox.width / 2, y: sourceBox.y + sourceBox.height / 2 });
+  expect(sourceHit).toEqual({ uid: "g9_1_c1", slot: "inv1" });
+  await page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(sourceBox.x + sourceBox.width / 2 + 12, sourceBox.y + sourceBox.height / 2 + 8, { steps: 2 });
+  await page.mouse.move(heldBox.x + heldBox.width / 2, heldBox.y + heldBox.height / 2, { steps: 12 });
+  await page.mouse.up();
 
   const after = await page.evaluate(() => ({
     assigned: window.ExamInteractiveAssignmentEditor.getRows()
@@ -18203,7 +18265,15 @@ test("interactive editor handles school-size drag-to-storage without rebuilding 
     floorCheckerBuilds: window.__schoolSizeFloorCheckerBuilds,
     fullManagerRefreshes: window.__schoolSizeFullManagerRefreshes,
     fullDashboardRenders: window.__schoolSizeFullDashboardRenders,
-    dropHandlerMs: window.__schoolSizeDropHandlerMs
+    dropHandlerMs: window.__schoolSizeDropHandlerMs,
+    dragTrace: window.__schoolSizeDragTrace
+  }));
+  console.log("[school-size drag trace]", JSON.stringify({
+    sourceDom,
+    beforeAssigned: before.sourceAssigned,
+    dragTrace: after.dragTrace,
+    afterAssigned: after.assigned,
+    held: after.held
   }));
   expect(after.assigned).toBe("");
   expect(after.assignedId).toBe(null);
@@ -18515,6 +18585,9 @@ test("interactive editor unassigned pool only lists teachers eligible on the sel
   const editor = page.locator("#edm-interactive-editor");
   await expect(editor).toBeVisible();
   const pool = editor.locator('[data-editor-pool="unassigned"]');
+  // The default filter intentionally hides busy teachers; inspect every status
+  // before asserting that an own-subject teacher remains visible but disabled.
+  await editor.locator('[data-editor-filter="all"]').click();
 
   // A general System Admin may manually assign a correction-day teacher only in
   // the approved-distribution editor. The exception is visible in the actionable pool.
@@ -19338,7 +19411,7 @@ test("teacher-by-day matrix shows committee duties and leaves no-duty cells whit
   const payload = buildDutySwapFixture();
   payload.monitorCountByStageDate = {
     "grade9|2026/12/20": 1,
-    "grade9|2026/12/21": 1
+    "grade9|2026/12/21": 2
   };
   payload.monitorNationalityByStageDate = {};
   payload.distributionDirty = false;
@@ -19361,6 +19434,11 @@ test("teacher-by-day matrix shows committee duties and leaves no-duty cells whit
 
   const matrix = editor.locator(".edm-ie-matrix");
   await expect(matrix).toBeVisible();
+  const sortedTeacherIds = await matrix.locator("tbody tr[data-editor-matrix-teacher]")
+    .evaluateAll(rows => rows.map(row => row.getAttribute("data-editor-matrix-teacher")));
+  expect(sortedTeacherIds.indexOf("duty-swap-teacher-1")).toBeLessThan(sortedTeacherIds.indexOf("duty-swap-teacher-3"));
+  const storagePosition = await editor.locator(".edm-ie-storage").evaluate(element => getComputedStyle(element).position);
+  expect(storagePosition).toBe("sticky");
   await expect(matrix.locator("thead th")).toHaveCount(8);
   const firstTeacher = matrix.locator("tbody tr").filter({ hasText: "معلم تبديل 1" });
   const thirdTeacher = matrix.locator("tbody tr").filter({ hasText: "معلم تبديل 3" });
@@ -19374,6 +19452,59 @@ test("teacher-by-day matrix shows committee duties and leaves no-duty cells whit
     .evaluate(element => getComputedStyle(element).backgroundColor);
   expect(emptyCellBackground).toBe("rgb(255, 255, 255)");
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
+
+test("interactive actual-hours matrix includes paid Grade 12 duties and adds them to each teacher's total", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  payload.examStages = [
+    { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" },
+    { id: "grade12", label: "ثاني عشر", sections: 1, committeeNumbers: [1], sortOrder: 12, tone: "grade12" }
+  ];
+  payload.examSchedule = [
+    { id: "hours-matrix-core", stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2026/12/20",
+      periodId: "1", start: "08:00", end: "10:00", startMin: 480, endMin: 600,
+      hours: 2, subject: "اللغة العربية", subjKeys: ["اللغة العربية"] },
+    { id: "hours-matrix-paid", stageId: "grade12", grade: "ثاني عشر", day: "الاثنين", date: "2026/12/21",
+      periodId: "1", start: "08:00", end: "10:00", startMin: 480, endMin: 600,
+      hours: 2, subject: "الرياضيات", subjKeys: ["الرياضيات"] }
+  ];
+  payload.teachers = {
+    omani: [
+      { id: "hours-matrix-core-teacher", name: "مراقب التاسع", nat: "عماني", subject: "أخصائي",
+        directoryGroup: "specialists", stageIds: ["grade9", "grade12"], excludedDates: [] },
+      { id: "hours-matrix-paid-teacher", name: "مراقب الثاني عشر", nat: "عماني", subject: "أخصائي",
+        directoryGroup: "specialists", stageIds: ["grade12"], excludedDates: [] }
+    ],
+    expat: []
+  };
+  payload.monitorCountByStageDate = {
+    "grade9|2026/12/20": 1,
+    "grade12|2026/12/21": 1
+  };
+  payload.monitorNationalityByStageDate = {};
+  payload.assignments = [
+    { uid: "hours-matrix-core_c1", inv1Id: "hours-matrix-core-teacher", inv2Id: null },
+    { uid: "hours-matrix-paid_c1", inv1Id: "hours-matrix-paid-teacher", inv2Id: null }
+  ];
+  payload.distributionDirty = false;
+  payload.distributionVersion = 4;
+  payload.lastDistributedAt = "2026-12-10T06:00:00.000Z";
+  await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.evaluate(() => window.openExamDistributionManager());
+  const editor = page.locator("#edm-interactive-editor");
+  await expect(editor).toBeVisible();
+  await editor.locator('[data-editor-view="matrix"]').click();
+  const matrix = editor.locator(".edm-ie-matrix");
+  const paidRow = matrix.locator('tr[data-editor-matrix-teacher="hours-matrix-paid-teacher"]');
+  await expect(paidRow).toBeVisible();
+  await expect(paidRow.locator(".matrix-grade12-mark.is-yes")).toContainText("✓");
+  await expect(paidRow.locator(".matrix-core-total")).toContainText("0");
+  await expect(paidRow.locator(".matrix-total")).toContainText("2");
+  const coreRow = matrix.locator('tr[data-editor-matrix-teacher="hours-matrix-core-teacher"]');
+  await expect(coreRow.locator(".matrix-grade12-mark.is-no")).toBeVisible();
+  await expect(coreRow.locator(".matrix-core-total")).toContainText("2");
+  await expect(coreRow.locator(".matrix-total")).toContainText("2");
 });
 
 test("matrix committee drag patches only the source and target teacher rows", async ({ page }) => {
@@ -19430,9 +19561,18 @@ test("matrix committee drag patches only the source and target teacher rows", as
     )
   );
   expect(preservedUnchangedRow).toBe(true);
-  const orderedTeacherIds = await matrix.locator('tbody tr[data-editor-matrix-teacher]')
-    .evaluateAll(rows => rows.map(row => row.getAttribute('data-editor-matrix-teacher')));
-  expect(orderedTeacherIds).toEqual(orderedTeacherIdsBefore);
+  const orderedRows = await matrix.locator('tbody tr[data-editor-matrix-teacher]')
+    .evaluateAll(rows => rows.map(row => ({
+      id: row.getAttribute('data-editor-matrix-teacher'),
+      order: Number(row.getAttribute('data-editor-matrix-order'))
+    })));
+  const orderedTeacherIds = orderedRows.map(row => row.id);
+  expect(orderedTeacherIds).not.toEqual(orderedTeacherIdsBefore);
+  expect(orderedTeacherIds.indexOf("duty-swap-teacher-5"))
+    .toBeLessThan(orderedTeacherIds.indexOf("duty-swap-teacher-1"));
+  expect(orderedRows.map(row => row.order)).toEqual(
+    orderedRows.map(row => row.order).slice().sort((a, b) => a - b)
+  );
   const assignedTeacher = await page.evaluate(() =>
     state.assignments.find(item => item.uid === "duty-day-one_c1")?.inv1?.id || ""
   );
@@ -20412,7 +20552,7 @@ test("teacher-day matrix moves a committee duty across dates and stages through 
   ];
   const teachers = [
     { id: "cross-day-source", name: "معلم يوم الأحد", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10"], excludedDates: [] },
-    { id: "cross-day-target", name: "معلم اليوم الهدف", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10"], excludedDates: [] },
+    { id: "cross-day-target", name: "معلم اليوم الهدف", nat: "عماني", subject: "الرياضة المدرسية", directoryGroup: "activities-sports", stageIds: ["grade9", "grade10"], excludedDates: [] },
     { id: "cross-day-displaced", name: "المراقب المزاح", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10"], excludedDates: [] }
   ];
   payload.teachers = { omani: teachers, expat: [] };
@@ -20468,6 +20608,12 @@ test("teacher-day matrix moves a committee duty across dates and stages through 
   await page.evaluate(() => window.openExamDistributionManager());
   await page.evaluate(() => {
     recomputeDerivedState({ skipReleaseOptimization: true });
+    // The target teacher is officially released for correction on the destination day.
+    // General Admin may still assign a committee manually in the approved edit workspace.
+    state.coreReleaseMap = {
+      "2026/12/24": new Set(["__release__:activities-sports|grade10|الرياضة المدرسية"])
+    };
+    state.releaseMap = state.coreReleaseMap;
     window.ExamInteractiveAssignmentEditor.setView("matrix");
   });
 
@@ -20499,8 +20645,8 @@ test("teacher-day matrix moves a committee duty across dates and stages through 
     scheduleDates: state.examSchedule.map(row => row.date).sort(),
     targetTeacherCell: document.querySelector(
       '#edm-interactive-editor tr[data-editor-matrix-teacher="cross-day-target"] td[data-editor-matrix-date="2026/12/24"]'
-    )?.textContent || ""
-  }));
+    )?.textContent || "",
+    targetOverride: state.assignments.find(row => row.uid === "cross-day-thursday-paper_c2")?.adminManualDutyOverrideTeacherIds || []  }));
   expect(afterMove.sourceSeat).toBe("");
   expect(afterMove.targetSeat).toBe("cross-day-target");
   expect(afterMove.heldCount).toBe(2);
@@ -20509,6 +20655,7 @@ test("teacher-day matrix moves a committee duty across dates and stages through 
   expect(afterMove.heldIds).toContain("cross-day-displaced");
   expect(afterMove.scheduleDates).toEqual(["2026/12/20", "2026/12/24"]);
   expect(afterMove.targetTeacherCell).toContain("لجنة رقم 2");
+  expect(afterMove.targetOverride).toContain("cross-day-target");
 
   await expect(page.locator(
     '#edm-interactive-editor [data-editor-pool="held"] [data-editor-teacher="cross-day-source"]'
@@ -20646,6 +20793,16 @@ test("teacher-day matrix colors saved correction release green and actual floor-
   await expect(page.locator("#edm-interactive-editor")).toBeVisible();
   await page.evaluate(() => {
     recomputeDerivedState({ skipReleaseOptimization: true });
+    const seed = state.gradingReleaseSchedule.find(row =>
+      row.examId === "matrix-physics-paper" && row.groupId === "science" && row.status === "released"
+    );
+    if (!seed) throw new Error("The approved Physics correction row was not generated.");
+    // Reproduce the real table shape when one specialty has several approved correction dates.
+    state.gradingReleaseSchedule = state.gradingReleaseSchedule.filter(row => row.key !== seed.key).concat(
+      ["2026/12/24", "2026/12/27", "2026/12/28"].map(date => ({
+        ...seed, releaseDate: date, savedReleaseDate: date, status: "released"
+      }))
+    );
     window.ExamInteractiveAssignmentEditor.setView("matrix");
   });
   const matrix = page.locator("#edm-interactive-editor .edm-ie-matrix");
@@ -20656,8 +20813,8 @@ test("teacher-day matrix colors saved correction release green and actual floor-
   ];
   for (const id of correctionTeacherIds) {
     const row = matrix.locator('tr[data-editor-matrix-teacher="' + id + '"]');
-    await expect(row.locator('.matrix-task.correction')).toHaveCount(1);
-    await expect(row.locator('.matrix-task.correction')).toContainText("تصحيح (ت)");
+    await expect(row.locator('.matrix-task.correction')).toHaveCount(3);
+    await expect(row.locator('.matrix-task.correction').first()).toContainText("تصحيح (ت)");
   }
   const floorRow = matrix.locator('tr[data-editor-matrix-teacher="matrix-floor-teacher"]');
   const floorCard = floorRow.locator('.matrix-task.floor');
@@ -21489,7 +21646,7 @@ test("teacher-day matrix drag and drop moves an occupied committee seat into tem
     poolsOverflowY: getComputedStyle(element.querySelector('.edm-ie-pools')).overflowY,
     poolsMaxHeight: getComputedStyle(element.querySelector('.edm-ie-pools')).maxHeight
   }));
-  expect(storageLayout.position).not.toBe('sticky');
+  expect(storageLayout.position).toBe('sticky');
   expect(storageLayout.position).not.toBe('fixed');
   expect(storageLayout.poolsOverflowY).toBe('auto');
   expect(storageLayout.poolsMaxHeight).not.toBe('none');
