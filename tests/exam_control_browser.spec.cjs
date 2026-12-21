@@ -4512,7 +4512,7 @@ test("floor monitor assignments persist separately, preserve core seats, and app
   await page.locator('#edm-floor-monitor-list [data-edm-floor-monitor-name]').fill("مراقب خارجي للطباعة فقط");
   await page.locator('#edm-floor-monitor-list [data-edm-floor-monitor-add-name]').click();
   await expect(page.locator("#edm-save-status")).toContainText(
-    "تم حفظ اسم مراقب الدور للطباعة مستقلاً في النسخة السحابية", { timeout: 15000 }
+    "تم حفظ اسم مراقب الدور مستقلاً في النسخة السحابية", { timeout: 15000 }
   );
   const printOnlyName = await page.evaluate(() => {
     const item = (state.floorMonitorAssignments || []).find(entry =>
@@ -4548,7 +4548,7 @@ test("floor monitor assignments persist separately, preserve core seats, and app
   });
   await page.locator('#edm-floor-monitor-list [data-edm-floor-monitor-remove-name]').click();
   await expect(page.locator("#edm-save-status")).toContainText(
-    "تم حفظ اسم مراقب الدور للطباعة مستقلاً في النسخة السحابية", { timeout: 15000 }
+    "تم حفظ اسم مراقب الدور مستقلاً في النسخة السحابية", { timeout: 15000 }
   );
 
   const finalCloudEnvelope = calls.latestCloudPayload();
