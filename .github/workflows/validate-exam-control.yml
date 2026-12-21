@@ -22,6 +22,7 @@ on:
       - "exam-command-distribution-manager.js"
       - "exam-command-reserve-manager.js"
       - "exam-command-interactive-editor.js"
+      - "exam-command-assignment-movement-engine.js"
       - "exam-command-floor-monitor-manager.js"
       - "exam-command-reserve-manager.js"
       - "exam-command-special-committee.js"
@@ -36,6 +37,7 @@ on:
       - ".github/scripts/test-exam-committees-view.cjs"
       - ".github/scripts/test-exam-command-assets.cjs"
       - ".github/scripts/test-exam-free-day-auto-cover.cjs"
+      - ".github/scripts/test-exam-assignment-movement-engine.cjs"
       - ".github/scripts/test-exam-workspace-safety.cjs"
       - "tests/exam_control_browser.spec.cjs"
       - "supabase/functions/exam-control/**"
@@ -124,7 +126,9 @@ jobs:
           node --check exam-command-reports.js
           node --check exam-command-allocation.js
           node --check exam-command-distribution-manager.js
+          node --check exam-command-assignment-movement-engine.js
           node --check exam-command-interactive-editor.js
+          node --check .github/scripts/test-exam-assignment-movement-engine.cjs
           node --check exam-command-floor-monitor-manager.js
           node --check exam-command-reserve-manager.js
           node --check exam-command-special-committee.js
@@ -186,6 +190,7 @@ jobs:
           node .github/scripts/test-sw-navigation.cjs
           node .github/scripts/test-exam-command-assets.cjs
           node .github/scripts/test-exam-free-day-auto-cover.cjs
+          node .github/scripts/test-exam-assignment-movement-engine.cjs
           node .github/scripts/test-exam-workspace-safety.cjs
           node .github/scripts/test-exam-readonly.cjs
           node .github/scripts/test-exam-control-authorization.cjs
