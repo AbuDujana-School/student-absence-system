@@ -2293,7 +2293,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
     if((Array.isArray(state?.floorMonitorAssignments)?state.floorMonitorAssignments:[])
       .some(item=>dateKey(item?.date)===day&&String(item?.teacherId||'')===id))return false;
     if((Array.isArray(state?.reserveTeacherAssignments)?state.reserveTeacherAssignments:[])
-      .some(item=>dateKey(item?.date)===day&&String(item?.teacherId||'')===id&&!item?.manualOnly))return false;
+      .some(item=>dateKey(item?.date)===day&&String(item?.teacherId||'')===id))return false;
     const specialRecords=[
       ...(window.ExamSpecialCommittee?.getActiveRecords?.()||[]),
       ...(window.ExamSpecialCommittee?.getPrintRecords?.()||[])
