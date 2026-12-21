@@ -21542,6 +21542,19 @@ test("reserve teacher manager saves compact period-specific lists and prints the
   payload.floorMonitorAssignments = [{
     date:"2026/12/20", periodId:"1", teacherId:"duty-swap-teacher-2"
   }];
+  // Model the persisted committee row in its fully hydrated shape. The
+  // ID-only fixture rows are intentionally sufficient for legacy hydration,
+  // but are not a reliable direct input to the reserve availability check
+  // after opening an isolated edit workspace.
+  payload.assignments = payload.assignments.map(item => {
+    const exam = payload.examSchedule.find(entry => item.uid === entry.id + "_c1");
+    const teacher = [...payload.teachers.omani, ...payload.teachers.expat]
+      .find(entry => entry.id === item.inv1Id);
+    return exam && teacher ? {
+      ...exam, ...item, date:exam.date, inv1:{...teacher}, inv1Id:teacher.id,
+      inv2:null, inv2Id:""
+    } : item;
+  });
   const morning = payload.examSchedule.find(item => item.date === "2026/12/20");
   payload.examSchedule.push({
     ...morning,
