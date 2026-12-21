@@ -1487,7 +1487,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
     markNationalityException(row);
     setLock(uid,slot,null,which);
     stagedSeatKeys.add(key);
-    if(which==='edit'&&sourceRow&&!refreshManualSameDayOverrides(rows)){
+    if(which==='edit'&&!refreshManualSameDayOverrides(rows)){
       restoreMutationState(before);
       notify('تعذر تخزين البطاقة؛ يوجد تعارض في التكليفات اليدوية لهذا اليوم.','error');
       return false;
