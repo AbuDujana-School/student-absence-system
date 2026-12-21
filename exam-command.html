@@ -2511,11 +2511,18 @@
       return core;
     };
     StorageManager.hydrateCore = (payload, options = {}) => {
+      const preserveIndependentLedgers = options.preserveIndependentLedgers !== false;
+      const hydrateOptions = { ...options, updateRollbackAnchor: false };
+      delete hydrateOptions.preserveIndependentLedgers;
       const independentReserve = cloneExamSnapshot(state.reserveTeacherAssignments || []);
       const independentFloorAssignments = cloneExamSnapshot(state.floorMonitorAssignments || []);
       const independentFloorLabels = cloneExamSnapshot(state.floorMonitorSubjectLabels || {});
-      const hydrated = hydrateExamCoreOriginal(payload, { ...options, updateRollbackAnchor: false });
-      if (hydrated) {
+      const hydrated = hydrateExamCoreOriginal(payload, hydrateOptions);
+      // Most workspace switches hydrate only the committee core and must keep
+      // the independent ledgers exactly as they were. Full imports and legacy
+      // migrations explicitly opt out so the imported floor/reserve data and
+      // standbyManualByPeriod conversion are not overwritten by stale memory.
+      if (hydrated && preserveIndependentLedgers) {
         state.reserveTeacherAssignments = independentReserve;
         state.floorMonitorAssignments = independentFloorAssignments;
         state.floorMonitorSubjectLabels = independentFloorLabels;
@@ -2598,17 +2605,14 @@
       } else {
         if (!payload || ![5, 6, 7].includes(Number(payload.schemaVersion)) ||
             !validIndependentReserveAssignments(payload.reserveTeacherAssignments) ||
-            !StorageManager.hydrateCore(payload, options)) return false;
+            !validIndependentFloorMonitorAssignments(payload.floorMonitorAssignments || [], payload.examSchedule, payload.teachers) ||
+            !validIndependentFloorMonitorSubjectLabels(payload.floorMonitorSubjectLabels || {}) ||
+            !StorageManager.hydrateCore(payload, { ...options, preserveIndependentLedgers: false })) return false;
         state.reserveTeacherAssignments = cloneExamSnapshot(
           Array.isArray(payload.reserveTeacherAssignments) ? payload.reserveTeacherAssignments : []
         );
-        state.floorMonitorAssignments = cloneExamSnapshot(
-          Array.isArray(payload.floorMonitorAssignments) ? payload.floorMonitorAssignments : []
-        );
-        state.floorMonitorSubjectLabels = cloneExamSnapshot(
-          payload.floorMonitorSubjectLabels && typeof payload.floorMonitorSubjectLabels === 'object' &&
-            !Array.isArray(payload.floorMonitorSubjectLabels) ? payload.floorMonitorSubjectLabels : {}
-        );
+        // hydrateCore ran the original v5-v7 compatibility migrations. Keep
+        // its newly imported floor ledger, including orphaned legacy pins.
         if (!validIndependentFloorMonitorAssignments(state.floorMonitorAssignments, payload.examSchedule, payload.teachers) ||
             !validIndependentFloorMonitorSubjectLabels(state.floorMonitorSubjectLabels)) return false;
         // Legacy cloud/local data is migrated as official only. It cannot become
@@ -7124,9 +7128,37 @@
             return;
           }
           // Preserve newer fields omitted by an older backup, including any
-          // current assignments and distribution timestamp not present in v5.
-          const mergedCore = { ...previousCore, ...importedCore };
-          if (!StorageManager.hydrateCore(mergedCore, { skipReleaseOptimization: true })) {
+          // current assignments, independent ledgers and distribution timestamp.
+          // A schema-v8 backup owns the root ledgers; older v8 files may still
+          // carry them inside a workspace, which the compatibility readers resolve.
+          const independentSource = Number(parsed?.schemaVersion) === 8 ? parsed : importedCore;
+          const importedLegacyFloorLedger = Number(parsed?.schemaVersion) === 8
+            ? legacyFloorMonitorLedgerFromEnvelope(parsed) : null;
+          const importedLegacyReserve = Number(parsed?.schemaVersion) === 8
+            ? legacyReserveAssignmentsFromEnvelope(parsed) : null;
+          const mergedCore = {
+            ...previousCore,
+            ...importedCore,
+            reserveTeacherAssignments: Array.isArray(independentSource?.reserveTeacherAssignments)
+              ? independentSource.reserveTeacherAssignments
+              : (Array.isArray(importedLegacyReserve) && importedLegacyReserve.length
+                ? importedLegacyReserve : cloneExamSnapshot(state.reserveTeacherAssignments || [])),
+            floorMonitorAssignments: Array.isArray(independentSource?.floorMonitorAssignments)
+              ? independentSource.floorMonitorAssignments
+              : (Array.isArray(importedLegacyFloorLedger?.assignments) && importedLegacyFloorLedger.assignments.length
+                ? importedLegacyFloorLedger.assignments : cloneExamSnapshot(state.floorMonitorAssignments || [])),
+            floorMonitorSubjectLabels: independentSource?.floorMonitorSubjectLabels &&
+              typeof independentSource.floorMonitorSubjectLabels === 'object' &&
+              !Array.isArray(independentSource.floorMonitorSubjectLabels)
+              ? independentSource.floorMonitorSubjectLabels
+              : (importedLegacyFloorLedger?.subjectLabels &&
+                Object.keys(importedLegacyFloorLedger.subjectLabels).length
+                ? importedLegacyFloorLedger.subjectLabels : cloneExamSnapshot(state.floorMonitorSubjectLabels || {}))
+          };
+          if (!StorageManager.hydrateCore(mergedCore, {
+            skipReleaseOptimization: true,
+            preserveIndependentLedgers: false
+          })) {
             showToast('هيكل ملف النسخة الاحتياطية غير مكتمل', 'error');
             return;
           }
