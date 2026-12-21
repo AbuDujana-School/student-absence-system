@@ -21565,11 +21565,15 @@ test("reserve teacher manager saves compact period-specific lists and prints the
     releaseTeacher.directoryGroup = "arabic";
     const groupId = getTeacherGradingReleaseGroupId(releaseTeacher);
     const subjectKey = getTeacherGradingReleaseSubjectKeys(releaseTeacher)[0];
-    state.releaseMap = {
-      "2026/12/20": new Set([
-        "__release__:" + groupId + "|grade9|" + normalizeTeacherExamSubject(subjectKey)
-      ])
-    };
+    const releaseMap = { ...(state.releaseMap || {}) };
+    const existingReleaseKeys = releaseMap["2026/12/20"] instanceof Set
+      ? [...releaseMap["2026/12/20"]]
+      : Array.isArray(releaseMap["2026/12/20"]) ? releaseMap["2026/12/20"] : [];
+    existingReleaseKeys.push(
+      "__release__:" + groupId + "|grade9|" + normalizeTeacherExamSubject(subjectKey)
+    );
+    releaseMap["2026/12/20"] = new Set(existingReleaseKeys);
+    state.releaseMap = releaseMap;
   });
   await page.locator("#btn-exam-reserve-manager").click();
   await expect(page.locator("#modal-exam-reserve-manager")).toBeVisible();
