@@ -143,7 +143,10 @@
     if (count) count.textContent = String(selectedIds.size);
   }
 
+  let bound = false;
   function bind() {
+    if (bound) return;
+    bound = true;
     $('btn-exam-reserve-manager')?.addEventListener('click',open);
     $('btn-exam-reserve-close')?.addEventListener('click',close);
     $('modal-exam-reserve-manager')?.addEventListener('click',event => {
@@ -236,6 +239,9 @@
   ].join('');
   document.head.appendChild(style);
 
-  document.addEventListener('DOMContentLoaded',bind,{once:true});
-  if (document.readyState !== 'loading') bind();
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded',bind,{once:true});
+  } else {
+    bind();
+  }
 })();
