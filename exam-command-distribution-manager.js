@@ -3243,11 +3243,18 @@
       .flatMap(item => [item?.inv1?.id,item?.inv2?.id,item?.inv1Id,item?.inv2Id])
       .filter(Boolean).map(String));
     const roster = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])];
+    const releaseMaps = [state.releaseMap, state.coreReleaseMap].filter(map =>
+      map && typeof map === 'object'
+    );
+    const hasCorrectionDuty = teacher =>
+      typeof ConstraintValidator !== 'undefined' &&
+      typeof ConstraintValidator.isGradingReleaseDay === 'function' &&
+      releaseMaps.some(map => ConstraintValidator.isGradingReleaseDay(teacher, keyDate, map));
     return context.teachers.map(person => {
       const id = String(person.id);
       const source = roster.find(item => String(item?.id || '') === id);
       const isEligible = !!source && !committeeIds.has(id) && !floorIds.has(id) &&
-        !specialIds.has(id) &&
+        !specialIds.has(id) && !hasCorrectionDuty(source) &&
         !(typeof isCoreTeacherUnavailableOnDate === 'function' &&
           isCoreTeacherUnavailableOnDate(source, keyDate));
       return { ...person, isEligible, isSelected:currentIds.has(id) };
