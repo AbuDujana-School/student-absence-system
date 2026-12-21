@@ -1,6 +1,6 @@
 // 2026-12-20: merge latest main safeguards with full-cohort correction, matrix and draft-safe editor.
 // 2026-12-15: remove the two legacy general reports; retain the five independent official print outputs.
-const CACHE_NAME = 'abudujana-app-v351';
+const CACHE_NAME = 'abudujana-app-v352';
 const APP_SHELL = [
   './',
   './index.html',
@@ -31,7 +31,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-rules.js?v=20261220-g11-release-subject-groups-1',
   './exam-command-viewer.js?v=20261216-committee-overrides-1',
   './exam-command-reports.js?v=20261218-grade12-paid-print-1',
-  './exam-command-print-center.js?v=20261221-reserve-periods-side-by-side-3',
+  './exam-command-print-center.js?v=20261221-reserve-periods-side-by-side-4',
   './assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-500-normal.woff2?v=20261218-noto-local-1',
   './assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-600-normal.woff2?v=20261218-noto-local-1',
   './assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-700-normal.woff2?v=20261218-noto-local-1',
@@ -55,7 +55,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-reserve-manager.js?v=20261221-reserve-compact-1',
   './exam-command-special-committee.js?v=20261218-special-session-overlap-3'
 ];
-const RUNTIME_CACHE = 'abudujana-static-v220';
+const RUNTIME_CACHE = 'abudujana-static-v221';
 function fetchWithTimeout(request, timeoutMs = 7000) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
