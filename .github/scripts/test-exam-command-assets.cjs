@@ -1971,7 +1971,9 @@ assert.ok(officialPrintCenter.includes('function signatureGradeHtml(') &&
   officialPrintCenter.includes('function signatureTextLineCount(') &&
   officialPrintCenter.includes('function signatureRowMetrics(') &&
   officialPrintCenter.includes('function signaturePartitionRows(') &&
-  officialPrintCenter.includes('var maxRowsPerPage = 11;') &&
+  officialPrintCenter.includes('var pageCapacityMm = 238;') &&
+  officialPrintCenter.includes('feasible[remainingPages - 1][end]') &&
+  officialPrintCenter.includes('var selectedEnd = -1;') &&
   officialPrintCenter.includes('var pageBodyCapacityMm = 238;') &&
   officialPrintCenter.includes('data-signature-row-height-mm=') &&
   officialPrintCenter.includes('data-signature-page-count=') &&
@@ -1983,7 +1985,7 @@ assert.ok(officialPrintCenter.includes('function signatureGradeHtml(') &&
   officialPrintCenter.includes('sig-invigilators{width:34%!important;padding:0!important;text-align:right!important;}') &&
   officialPrintCenter.includes('sig-signatures{width:26%!important;padding:0!important;background-clip:padding-box!important;}') &&
   officialPrintCenter.includes("if (kind === 'signature') return '9mm 10mm';"),
-  'Signature sheet must use the Noto navy/gold design and paginate by content, capacity and committee count');
+  'Signature sheet must use the Noto navy/gold design and fill pages using measured row-height capacity');
 assert.ok(signatureFloorPageSource.includes("if (!rowItems.length && !reserveItems.length && !floorItems.length) return ''") &&
   signatureFloorPageSource.includes('var floorOnlyPages = [];') &&
   signatureFloorPageSource.includes('function floorSectionHtml(items, heights)') &&
