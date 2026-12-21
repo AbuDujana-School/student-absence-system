@@ -846,7 +846,7 @@ function getSchoolWorkingDayOffset(examDate, releaseDate) {
 
 function getSchoolWorkingDayDate(examDate, offset = 3) {
   const match = /^(\d{4})\/(\d{2})\/(\d{2})$/.exec(String(examDate || '').trim().replace(/-/g, '/'));
-  if (!match || !Number.isInteger(Number(offset)) || Number(offset) < 1 || Number(offset) > 30) return '';
+  if (!match || !Number.isInteger(Number(offset)) || Number(offset) < 0 || Number(offset) > 30) return '';
   const year = Number(match[1]), month = Number(match[2]), day = Number(match[3]);
   const start = Date.UTC(year, month - 1, day);
   const parsed = new Date(start);
