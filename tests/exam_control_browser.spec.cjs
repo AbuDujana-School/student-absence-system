@@ -22112,6 +22112,7 @@ test("Grade 11 split-period floor-monitor manager follows the official effective
   payload.g11Selection = { g11_4:[15,16,17,18,19,20,21] };
   payload.g11ClassSettings = {
     g11_4: {
+      _mode:"varied",
       15:{ status:"single", subject:"الكيمياء", start:"08:00", end:"10:30", periodId:"1", groups:[] },
       16:{ status:"single", subject:"الكيمياء", start:"08:00", end:"10:30", periodId:"1", groups:[] },
       17:{ status:"single", subject:"الكيمياء", start:"08:00", end:"10:30", periodId:"1", groups:[] },
@@ -22139,6 +22140,11 @@ test("Grade 11 split-period floor-monitor manager follows the official effective
   expect(floorProjection.filter(item => item.periodId === "1").every(item =>
     item.subject === "الكيمياء" && item.startMin === 480 && item.endMin === 630
   )).toBe(true);
+  expect(floorProjection.filter(item => item.periodId === "1")).toHaveLength(3);
+  expect(floorProjection.filter(item => item.periodId === "1").every(item =>
+    item.subject === "الكيمياء" && item.startMin === 480 && item.endMin === 630
+  )).toBe(true);
+  expect(floorProjection.filter(item => item.periodId === "2")).toHaveLength(3);
   expect(floorProjection.filter(item => item.periodId === "2").every(item =>
     item.subject === "الجغرافيا الاقتصادية" && item.startMin === 660 && item.endMin === 780
   )).toBe(true);
