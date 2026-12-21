@@ -3282,7 +3282,7 @@
       resume: resumeExamDistributionWorkspace,
       switchTo: switchExamDistributionWorkspace,
       pause: pauseExamDistributionWorkspace,
-      saveDraft: async function() {
+      saveDraft: async function(options = {}) {
         const mode = examDistributionWorkspace.activeMode;
         const activeWorkspace = getActiveExamWorkspace();
         if (!['new','edit'].includes(mode) || !activeWorkspace) return false;
@@ -3302,9 +3302,11 @@
         if (examCloudSaveTimer) { clearTimeout(examCloudSaveTimer); examCloudSaveTimer = null; }
         const result = await flushExamCloudSave();
         if (result?.ok !== true) return false;
-        window.refreshExamDistributionManager?.();
-        renderExamDistributionWorkspace();
-        if (typeof renderAll === 'function') renderAll();
+        if (options?.preserveEditorView !== true) {
+          window.refreshExamDistributionManager?.();
+          renderExamDistributionWorkspace();
+          if (typeof renderAll === 'function') renderAll();
+        }
         return true;
       },
       // Draft cancellation is intentionally not exposed in the administrator UI/API.
