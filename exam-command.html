@@ -4731,15 +4731,45 @@
         showToast(reason,'error');
         return {ok:false,reason};
       }
+      const officialAssignments = Array.isArray(examDistributionWorkspace.officialSnapshot?.assignments)
+        ? examDistributionWorkspace.officialSnapshot.assignments : [];
+      const committeeAssignmentSignature = rows => canonicalExamJson(
+        (Array.isArray(rows) ? rows : []).map(item => ({
+          uid:String(item?.uid || ''),
+          date:String(item?.date || ''),
+          startMin:Number.isSafeInteger(item?.startMin) ? item.startMin : null,
+          endMin:Number.isSafeInteger(item?.endMin) ? item.endMin : null,
+          inv1Id:String(item?.inv1?.id || item?.inv1Id || ''),
+          inv2Id:String(item?.inv2?.id || item?.inv2Id || ''),
+          inv1Manual:item?.inv1?.externalManual === true ? item.inv1 : (item?.inv1Manual || null),
+          inv2Manual:item?.inv2?.externalManual === true ? item.inv2 : (item?.inv2Manual || null),
+          manualSameDayAssignmentOverrideTeacherIds:Array.isArray(item?.manualSameDayAssignmentOverrideTeacherIds)
+            ? [...item.manualSameDayAssignmentOverrideTeacherIds].map(String).sort() : [],
+          adminManualDutyOverrideTeacherIds:Array.isArray(item?.adminManualDutyOverrideTeacherIds)
+            ? [...item.adminManualDutyOverrideTeacherIds].map(String).sort() : [],
+          dashboardManualOverride:item?.dashboardManualOverride || null
+        })).sort((a,b) => a.uid.localeCompare(b.uid))
+      );
+      const committeeAssignmentsChanged =
+        committeeAssignmentSignature(committees) !==
+        committeeAssignmentSignature(officialAssignments);
       const previous={version:state.distributionVersion,at:state.lastDistributedAt,
         dirty:state.distributionDirty,audit:Array.isArray(state.auditLog)?state.auditLog.slice():[]};
       state.assignments=committees;
       state.distributionDirty=false;
+      // Advance the snapshot revision to invalidate parallel stale drafts, but
+      // do not rewrite the "last distribution" timestamp when only reserve or
+      // other supporting-duty records changed and every committee seat stayed put.
       state.distributionVersion=Number(state.distributionVersion || 0)+1;
-      state.lastDistributedAt=SecurityUtils.nowStamp();
-      logAudit('اعتماد تعديلات التوزيع الحالي',
-        'اعتمد مدير النظام العام تعديلات موضعية على '+committees.length+
-        ' لجنة دون إعادة تشغيل خوارزمية التوزيع.');
+      state.lastDistributedAt=committeeAssignmentsChanged
+        ? SecurityUtils.nowStamp() : previous.at;
+      logAudit(
+        committeeAssignmentsChanged ? 'اعتماد تعديلات توزيع المراقبة' : 'اعتماد تحديث المهام المساندة للمراقبة',
+        committeeAssignmentsChanged
+          ? 'اعتمد مدير النظام العام تعديلات موضعية على '+committees.length+
+            ' لجنة دون إعادة تشغيل خوارزمية التوزيع.'
+          : 'اعتمد مدير النظام العام تحديث المهام المساندة دون تغيير أي اسم أو مقعد في لجان المراقبة.'
+      );
       recomputeDerivedState({skipReleaseOptimization:true});
       if(!StorageManager.save()){
         state.distributionVersion=previous.version;
