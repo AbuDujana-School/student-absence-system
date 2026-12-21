@@ -150,8 +150,19 @@ function storedReserveAssignments(payload: unknown): unknown[] {
   if (!isPlainObject(payload)) return [];
   if (payload.schemaVersion === 8) {
     if (Array.isArray(payload.reserveTeacherAssignments)) return payload.reserveTeacherAssignments;
-    const official = isPlainObject(payload.officialSnapshot) ? payload.officialSnapshot : {};
-    return Array.isArray(official.reserveTeacherAssignments) ? official.reserveTeacherAssignments : [];
+    // Older clients persisted reserve rows inside whichever workspace was active.
+    // Promote the most recently editable envelope copy before falling back to
+    // the approved baseline, so an independent save never drops existing names.
+    const candidates = [
+      isPlainObject(payload.workspace) && isPlainObject(payload.workspace.payload)
+        ? payload.workspace.payload.reserveTeacherAssignments : null,
+      isPlainObject(payload.officialEditWorkspace) && isPlainObject(payload.officialEditWorkspace.payload)
+        ? payload.officialEditWorkspace.payload.reserveTeacherAssignments : null,
+      isPlainObject(payload.officialSnapshot)
+        ? payload.officialSnapshot.reserveTeacherAssignments : null,
+    ];
+    const saved = candidates.find(Array.isArray);
+    return saved || [];
   }
   return Array.isArray(payload.reserveTeacherAssignments) ? payload.reserveTeacherAssignments : [];
 }
@@ -178,6 +189,19 @@ function attachIndependentReserveAssignments(
     if (isPlainObject(workspace) && isPlainObject(workspace.payload)) {
       next[key] = { ...workspace, payload: stripReserveFromCore(workspace.payload) };
     }
+  }
+  if (Array.isArray(envelope.recoveryWorkspaces)) {
+    next.recoveryWorkspaces = envelope.recoveryWorkspaces.map(record => {
+      if (!isPlainObject(record) || !isPlainObject(record.workspace) ||
+          !isPlainObject(record.workspace.payload)) return record;
+      return {
+        ...record,
+        workspace: {
+          ...record.workspace,
+          payload: stripReserveFromCore(record.workspace.payload),
+        },
+      };
+    });
   }
   return next;
 }
