@@ -1073,6 +1073,30 @@
         floorMonitors.push({ name:person.name, periodId:group.periodId, periodLabel:group.label });
       });
     });
+    var reserveTeachers = [], seenReserveSlots = new Set();
+    (Array.isArray(state.reserveTeacherAssignments) ? state.reserveTeacherAssignments : [])
+      .filter(function (item) {
+        return item && dateKey(item.date) === date &&
+          (periodId === undefined || val(item.periodId) === String(periodId || ''));
+      })
+      .forEach(function (item) {
+        var currentPeriodId = val(item.periodId);
+        var periodRecords = scheduledOnDate.filter(function (record) {
+          return resolvedPeriod(record) === currentPeriodId;
+        });
+        if (!floorPeriodInScope(periodRecords)) return;
+        var teacherId = String(item.teacherId || '');
+        var person = item.displayName
+          ? { id:teacherId || 'manual-reserve:' + String(item.displayName).toLocaleLowerCase('ar'),
+              name:String(item.displayName).trim() }
+          : maps.byId.get(teacherId);
+        if (!person || !val(person.name)) return;
+        var identity = String(person.id || person.name || '').trim();
+        var slotKey = identity + '|' + currentPeriodId;
+        if (!identity || seenReserveSlots.has(slotKey)) return;
+        seenReserveSlots.add(slotKey);
+        reserveTeachers.push({ name:val(person.name), periodId:currentPeriodId });
+      });
     var monitorNames = new Set();
     rows.forEach(function (x) { [x.inv1Key,x.inv2Key].forEach(function (key) { if (val(key)) monitorNames.add(val(key)); }); });
     specialRows.forEach(function (record) {
@@ -1085,6 +1109,7 @@
     return {
       date:date,day:dayName(date,first&&first.day),rows:rows,specialRows:specialRows,
       periodLabel:first && typeof getExamPeriodLabel === 'function' ? val(getExamPeriodLabel(first)) : '',
+      reserveTeachers:reserveTeachers,
       floorMonitors:floorMonitors,
       monitorCount:monitorNames.size,
     };
@@ -1264,53 +1289,73 @@
     model.specialRows.forEach(function(record) {
       rowItems.push({ kind:'special', record:record, height:signatureRowMetrics(record, true) });
     });
+    var reserveItems = (model.reserveTeachers || []).filter(function(item) {
+      return val(item.name) && val(item.name) !== '—';
+    }).map(function(item,index) {
+      return { name:val(item.name), serial:index + 1, minHeight:signatureFloorRowMetrics(item) };
+    });
     var floorItems = model.floorMonitors.filter(function(item) {
       return val(item.name) && val(item.name) !== '—';
     }).map(function(item, index) {
       return { name:val(item.name), serial:index + 1, minHeight:signatureFloorRowMetrics(item) };
     });
-    if (!rowItems.length && !floorItems.length) return '';
+    if (!rowItems.length && !reserveItems.length && !floorItems.length) return '';
 
     var pageBodyCapacityMm = 238;
+    var reserveHeaderReserveMm = reserveItems.length ? 16.85 : 0;
     var floorHeaderReserveMm = floorItems.length ? 16.85 : 0;
-    var floorRowsMinimumMm = floorItems.reduce(function(total, item) { return total + item.minHeight; }, 0);
+    var reserveRowsMinimumMm = reserveItems.reduce(function(total,item) { return total + item.minHeight; },0);
+    var floorRowsMinimumMm = floorItems.reduce(function(total,item) { return total + item.minHeight; },0);
+    var dutyHeaderReserveMm = reserveHeaderReserveMm + floorHeaderReserveMm;
+    var dutyRowsMinimumMm = reserveRowsMinimumMm + floorRowsMinimumMm;
+    var dutyReserveMm = dutyHeaderReserveMm + dutyRowsMinimumMm;
     var smallestCommitteeRow = rowItems.length
       ? Math.min.apply(null, rowItems.map(function(item) { return item.height; })) : 0;
-    var floorOnCommitteePage = !!(rowItems.length && floorItems.length &&
-      floorHeaderReserveMm + floorRowsMinimumMm <= pageBodyCapacityMm - smallestCommitteeRow);
-    var floorReserveMm = floorOnCommitteePage ? floorHeaderReserveMm + floorRowsMinimumMm : 0;
-    var finalCapacityMm = pageBodyCapacityMm - floorReserveMm;
+    var dutiesOnCommitteePage = !!(rowItems.length && dutyReserveMm <= pageBodyCapacityMm - smallestCommitteeRow);
+    var committeeDutyReserveMm = dutiesOnCommitteePage ? dutyReserveMm : 0;
+    var finalCapacityMm = pageBodyCapacityMm - committeeDutyReserveMm;
     var committeePages = rowItems.length
-      ? signaturePartitionRows(rowItems, finalCapacityMm, floorReserveMm) : [];
+      ? signaturePartitionRows(rowItems, finalCapacityMm, committeeDutyReserveMm) : [];
     if (rowItems.length && !committeePages.length) {
-      // A very large floor roster must not force a committee row out of its own page.
-      floorOnCommitteePage = false;
-      floorReserveMm = 0;
+      // A large reserve/floor roster must not force a committee row out of its own page.
+      dutiesOnCommitteePage = false;
+      committeeDutyReserveMm = 0;
       finalCapacityMm = pageBodyCapacityMm;
       committeePages = signaturePartitionRows(rowItems, finalCapacityMm, 0);
     }
     if (rowItems.length && !committeePages.length) {
-      // Keep an unusually long single row intact; the page is allowed to grow rather than clip its text.
+      // Keep an unusually long single row intact; the page may grow rather than clip its text.
       committeePages = rowItems.map(function(item) { return [item]; });
     }
 
-    var floorOnlyPages = [];
-    if (floorItems.length && !floorOnCommitteePage) {
-      var floorCapacityMm = pageBodyCapacityMm - floorHeaderReserveMm;
+    var reserveOnlyPages = [], floorOnlyPages = [], combinedDutyOnlyPage = false;
+    function splitDutyItems(items, headerReserveMm) {
+      var pages = [], capacity = pageBodyCapacityMm - headerReserveMm;
       var currentChunk = [], currentHeight = 0;
-      floorItems.forEach(function(item) {
-        if (currentChunk.length && currentHeight + item.minHeight > floorCapacityMm) {
-          floorOnlyPages.push(currentChunk);
+      items.forEach(function(item) {
+        if (currentChunk.length && currentHeight + item.minHeight > capacity) {
+          pages.push(currentChunk);
           currentChunk = [];
           currentHeight = 0;
         }
         currentChunk.push(item);
         currentHeight += item.minHeight;
       });
-      if (currentChunk.length) floorOnlyPages.push(currentChunk);
+      if (currentChunk.length) pages.push(currentChunk);
+      return pages;
+    }
+    if (!dutiesOnCommitteePage) {
+      // Keep the requested section order. When both sections fit, put them together
+      // on one page; otherwise paginate the reserve section before the floor section.
+      if (reserveItems.length && floorItems.length && dutyReserveMm <= pageBodyCapacityMm) {
+        combinedDutyOnlyPage = true;
+      } else {
+        if (reserveItems.length) reserveOnlyPages = splitDutyItems(reserveItems,reserveHeaderReserveMm);
+        if (floorItems.length) floorOnlyPages = splitDutyItems(floorItems,floorHeaderReserveMm);
+      }
     }
 
-    function distributeFloorHeights(items, availableHeightMm) {
+    function distributeDutyHeights(items, availableHeightMm) {
       if (!items.length) return [];
       var minimumHeight = items.reduce(function(total, item) { return total + item.minHeight; }, 0);
       var extraPerRow = Math.max(0, availableHeightMm - minimumHeight) / items.length;
@@ -1333,6 +1378,23 @@
         '<div class="sig-double-rule"><span></span><span></span></div></header>';
     }
 
+    function reserveSectionHtml(items,heights) {
+      if (!items.length) return '';
+      var rows = items.map(function(item,index) {
+        var rowHeight = heights[index] || item.minHeight;
+        return '<tr class="reserve-duty-row" style="height:' + rowHeight.toFixed(1) +
+          'mm;min-height:' + rowHeight.toFixed(1) + 'mm" data-reserve-row-height-mm="' +
+          rowHeight.toFixed(1) + '"><td class="floor-index"><bdi dir="ltr">' + item.serial +
+          '</bdi></td><td class="floor-name">' + esc(item.name) +
+          '</td><td class="floor-signature"></td></tr>';
+      }).join('');
+      return '<section class="floor-duty-section reserve-duty-section"><div class="floor-duty-title">الاحتياط</div>' +
+        '<table class="os-table floor-duty-table reserve-duty-table" dir="rtl"><colgroup>' +
+        '<col style="width:8%"><col style="width:66%"><col style="width:26%"></colgroup>' +
+        '<thead><tr><th>م</th><th>اسم المعلم</th><th>التوقيع</th></tr></thead>' +
+        '<tbody>' + rows + '</tbody></table></section>';
+    }
+
     function floorSectionHtml(items, heights) {
       if (!items.length) return '';
       var rows = items.map(function(item, index) {
@@ -1350,24 +1412,26 @@
         '<tbody>' + rows + '</tbody></table></section>';
     }
 
-    function renderPage(pageRows, pageFloors, pageFloorHeights, pageIndex, pageCount, floorOnly) {
-      var rowHeightTotal = pageRows.reduce(function(total, item) { return total + item.height; }, 0);
+    function renderPage(pageRows,pageReserves,pageReserveHeights,pageFloors,pageFloorHeights,pageIndex,pageCount,floorOnly) {
+      var rowHeightTotal = pageRows.reduce(function(total,item) { return total + item.height; },0);
       var averageRowHeight = pageRows.length ? rowHeightTotal / pageRows.length : 0;
-      var floorHeightTotal = pageFloorHeights.reduce(function(total, height) { return total + height; }, 0);
+      var reserveHeightTotal = pageReserveHeights.reduce(function(total,height) { return total + height; },0);
+      var averageReserveHeight = pageReserveHeights.length ? reserveHeightTotal / pageReserveHeights.length : 0;
+      var floorHeightTotal = pageFloorHeights.reduce(function(total,height) { return total + height; },0);
       var averageFloorHeight = pageFloorHeights.length ? floorHeightTotal / pageFloorHeights.length : 0;
-      var body = pageRows.map(function(item, index) {
+      var body = pageRows.map(function(item,index) {
         var record = item.record;
         var firstName = val(record.inv1Name) || '—';
         var hasSecondMonitor = Number(record.requiredMonitorCount || 2) > 1;
         var secondName = val(record.inv2Name) || '—';
-        var names = hasSecondMonitor ? [firstName, secondName] : [firstName];
-        var nameMarkup = names.map(function(name, nameIndex) {
+        var names = hasSecondMonitor ? [firstName,secondName] : [firstName];
+        var nameMarkup = names.map(function(name,nameIndex) {
           var monitorLabel = nameIndex === 0 ? 'المراقب الأول: ' : 'المراقب الثاني: ';
           var rowClass = hasSecondMonitor ? 'split-row' : 'sig-single-row';
           return '<div class="' + rowClass + '" aria-label="' + monitorLabel + esc(name) + '">' +
             esc(name) + '</div>';
         }).join('');
-        var signatureMarkup = names.map(function(name, nameIndex) {
+        var signatureMarkup = names.map(function(name,nameIndex) {
           var monitorLabel = nameIndex === 0 ? 'توقيع المراقب الأول:' : 'توقيع المراقب الثاني:';
           var rowClass = hasSecondMonitor ? 'split-row' : 'sig-single-row sig-single-signature';
           return '<div class="' + rowClass + '" role="img" aria-label="' + monitorLabel + '"></div>';
@@ -1395,10 +1459,12 @@
       var pageBody = '<section class="os-page' + (floorOnly ? ' os-floor-only-page' : '') +
         '" data-signature-page-index="' + (pageIndex + 1) + '" data-signature-page-count="' + pageCount +
         '" data-signature-row-height-mm="' + averageRowHeight.toFixed(1) +
-        '" data-signature-row-max-height-mm="' + (pageRows.length ? Math.max.apply(null, pageRows.map(function(item) { return item.height; })).toFixed(1) : '0') +
+        '" data-signature-row-max-height-mm="' + (pageRows.length ? Math.max.apply(null,pageRows.map(function(item) { return item.height; })).toFixed(1) : '0') +
+        '" data-reserve-row-height-mm="' + averageReserveHeight.toFixed(1) +
         '" data-floor-row-height-mm="' + averageFloorHeight.toFixed(1) +
         '" data-committee-count="' + pageRows.filter(function(item) { return item.kind === 'committee'; }).length +
-        '" data-floor-count="' + pageFloors.length + '" style="--sig-row-height:' + averageRowHeight.toFixed(1) +
+        '" data-reserve-count="' + pageReserves.length + '" data-floor-count="' + pageFloors.length +
+        '" style="--sig-row-height:' + averageRowHeight.toFixed(1) +
         'mm;--sig-floor-row-height:' + averageFloorHeight.toFixed(1) + 'mm;height:279mm;min-height:279mm;max-height:279mm">' +
         headerHtml();
       if (!floorOnly) {
@@ -1408,27 +1474,49 @@
           '<th>رقم اللجنة</th><th>الصف</th><th>المادة</th><th>أسماء المراقبين</th><th>التوقيع</th>' +
           '</tr></thead><tbody>' + body + '</tbody></table>';
       }
-      pageBody += floorSectionHtml(pageFloors, pageFloorHeights) + '</section>';
+      pageBody += reserveSectionHtml(pageReserves,pageReserveHeights) +
+        floorSectionHtml(pageFloors,pageFloorHeights) + '</section>';
       return pageBody;
     }
 
     var renderedPages = [];
-    var totalPages = committeePages.length + floorOnlyPages.length;
-    committeePages.forEach(function(pageRows, pageIndex) {
+    var totalPages = committeePages.length +
+      (dutiesOnCommitteePage ? 0 : (combinedDutyOnlyPage ? 1 : reserveOnlyPages.length + floorOnlyPages.length));
+    committeePages.forEach(function(pageRows,pageIndex) {
       var isLastCommitteePage = pageIndex === committeePages.length - 1;
-      var pageFloors = isLastCommitteePage && floorOnCommitteePage ? floorItems : [];
-      var pageRowsHeight = pageRows.reduce(function(total, item) { return total + item.height; }, 0);
-      var floorAvailableHeight = pageFloors.length
-        ? pageBodyCapacityMm - pageRowsHeight - floorHeaderReserveMm : 0;
-      var floorHeights = distributeFloorHeights(pageFloors, floorAvailableHeight);
-      renderedPages.push(renderPage(pageRows, pageFloors, floorHeights,
-        renderedPages.length, totalPages, false));
+      var pageReserves = isLastCommitteePage && dutiesOnCommitteePage ? reserveItems : [];
+      var pageFloors = isLastCommitteePage && dutiesOnCommitteePage ? floorItems : [];
+      var pageRowsHeight = pageRows.reduce(function(total,item) { return total + item.height; },0);
+      var sectionHeaders = pageReserves.length ? reserveHeaderReserveMm : 0;
+      sectionHeaders += pageFloors.length ? floorHeaderReserveMm : 0;
+      var availableRowsHeight = pageBodyCapacityMm - pageRowsHeight - sectionHeaders;
+      var reserveAvailable = pageReserves.length
+        ? reserveRowsMinimumMm + Math.max(0,availableRowsHeight - reserveRowsMinimumMm - (pageFloors.length ? floorRowsMinimumMm : 0)) : 0;
+      var reserveHeights = distributeDutyHeights(pageReserves,reserveAvailable);
+      var reserveHeightUsed = reserveHeights.reduce(function(total,height) { return total + height; },0);
+      var floorAvailable = pageFloors.length
+        ? Math.max(floorRowsMinimumMm,pageBodyCapacityMm - pageRowsHeight - sectionHeaders - reserveHeightUsed) : 0;
+      var floorHeights = distributeDutyHeights(pageFloors,floorAvailable);
+      renderedPages.push(renderPage(pageRows,pageReserves,reserveHeights,pageFloors,floorHeights,
+        renderedPages.length,totalPages,false));
     });
-    floorOnlyPages.forEach(function(pageFloors) {
-      var floorHeights = distributeFloorHeights(pageFloors, pageBodyCapacityMm - floorHeaderReserveMm);
-      renderedPages.push(renderPage([], pageFloors, floorHeights,
-        renderedPages.length, totalPages, true));
-    });
+    if (combinedDutyOnlyPage) {
+      var reserveOnlyHeights = distributeDutyHeights(reserveItems,reserveRowsMinimumMm);
+      var floorOnlyHeights = distributeDutyHeights(floorItems,floorRowsMinimumMm);
+      renderedPages.push(renderPage([],reserveItems,reserveOnlyHeights,floorItems,floorOnlyHeights,
+        renderedPages.length,totalPages,true));
+    } else {
+      reserveOnlyPages.forEach(function(pageReserves) {
+        var heights = distributeDutyHeights(pageReserves,pageBodyCapacityMm - reserveHeaderReserveMm);
+        renderedPages.push(renderPage([],pageReserves,heights,[],[],
+          renderedPages.length,totalPages,true));
+      });
+      floorOnlyPages.forEach(function(pageFloors) {
+        var heights = distributeDutyHeights(pageFloors,pageBodyCapacityMm - floorHeaderReserveMm);
+        renderedPages.push(renderPage([],[],[],pageFloors,heights,
+          renderedPages.length,totalPages,true));
+      });
+    }
     return renderedPages.join('');
   }
   // Kept as a no-op compatibility hook; the daily sheet no longer prints approval blocks.
@@ -1465,7 +1553,7 @@
         // exists without an ordinary exam period for the selected scope.
         if (!periods.length && entry.scope !== 'grade12') {
           var model = signatureModel(date,entry.scope);
-          if (model.specialRows.length || model.floorMonitors.some(function(item){return val(item.name) && val(item.name)!=='—';})) {
+          if (model.specialRows.length || model.reserveTeachers.some(function(item){return val(item.name) && val(item.name)!=='—';}) || model.floorMonitors.some(function(item){return val(item.name) && val(item.name)!=='—';})) {
             output.push(signaturePages(date,entry.scope,entry.title,undefined,''));
           }
         }
