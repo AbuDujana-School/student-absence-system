@@ -3216,9 +3216,11 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         ) !== null;
       })(),
       signatureOmitsEmptyReserveSection: !signature.includes("reserve-signature-section") && !grade12SignatureHtml.includes("reserve-signature-section"),
-      signatureOmitsLegacyReserve: !signatureWithReserve.includes("معلمو الاحتياط") &&
-        !signatureWithReserve.includes("معلم ثاني عشر حصري") &&
-        !Object.hasOwn(signatureWithReserveModel, "reserveNames"),
+      signatureIncludesSavedReserve: signatureWithReserve.includes("معلم احتياط فعلي"),
+      signatureOmitsUnapprovedReserveSuggestion: !signatureWithReserve.includes("مرشح احتياط غير معتمد"),
+      signatureOmitsGrade12OnlyReserve: !signatureWithReserve.includes("معلم ثاني عشر حصري"),
+      signatureOmitsLegacyReserveTitle: !signatureWithReserve.includes("معلمو الاحتياط"),
+      signatureOmitsLegacyReserveNamesProperty: !Object.hasOwn(signatureWithReserveModel, "reserveNames"),
       matrixHasNoLegacyReserve: !matrixWithReserve.includes("om-reserve-cell") &&
         !Object.hasOwn(matrixWithReserveModel.duties.get("id:official-print-12-only|2026/12/20") || {}, "reserve"),
       matrixHasFirstPeriod: matrix.includes('<td class="om-day-cell om-assigned-cell om-ref-committee-cell">'),
@@ -3646,7 +3648,19 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.matrixHasReadableFloorMonitor).toBe(true);
   expect(result.matrixHasNoReserveStyles).toBe(true);
   expect(result.matrixHasNoLegacyReserve).toBe(true);
-  expect(result.signatureOmitsLegacyReserve).toBe(true);
+  expect({
+    savedReserve:result.signatureIncludesSavedReserve,
+    unapprovedSuggestionExcluded:result.signatureOmitsUnapprovedReserveSuggestion,
+    grade12OnlyExcluded:result.signatureOmitsGrade12OnlyReserve,
+    legacyTitleExcluded:result.signatureOmitsLegacyReserveTitle,
+    legacyModelPropertyExcluded:result.signatureOmitsLegacyReserveNamesProperty
+  }, JSON.stringify(result)).toEqual({
+    savedReserve:true,
+    unapprovedSuggestionExcluded:true,
+    grade12OnlyExcluded:true,
+    legacyTitleExcluded:true,
+    legacyModelPropertyExcluded:true
+  });
   expect(result.matrixHasVerticalCorrectionStyle).toBe(true);
   expect(result.matrixHasVerticalCommittee).toBe(true);
   expect(result.matrixGradeOrder[0]).toBe("grade9");
