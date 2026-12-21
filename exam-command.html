@@ -2391,14 +2391,27 @@
             !payload.officialSnapshot || Number(payload.officialSnapshot.schemaVersion) !== 7) return false;
         if (!StorageManager.hydrateCore(payload.officialSnapshot, options)) return false;
         // Read the new independent ledger; migrate reserve rows embedded in older v8 snapshots.
+        const legacyReserveCandidates = [
+          {
+            rows:payload.workspace?.payload?.reserveTeacherAssignments,
+            updatedAt:Date.parse(String(payload.workspace?.updatedAt || '')),
+            priority:1
+          },
+          {
+            rows:payload.officialEditWorkspace?.payload?.reserveTeacherAssignments,
+            updatedAt:Date.parse(String(payload.officialEditWorkspace?.updatedAt || '')),
+            priority:0
+          },
+          { rows:payload.officialSnapshot.reserveTeacherAssignments, updatedAt:Number.NaN, priority:2 }
+        ].filter(item => Array.isArray(item.rows));
+        legacyReserveCandidates.sort((left,right) => {
+          const leftTime = Number.isFinite(left.updatedAt) ? left.updatedAt : -Infinity;
+          const rightTime = Number.isFinite(right.updatedAt) ? right.updatedAt : -Infinity;
+          return rightTime - leftTime || left.priority - right.priority;
+        });
         const savedReserve = Array.isArray(payload.reserveTeacherAssignments)
           ? payload.reserveTeacherAssignments
-          : (Array.isArray(payload.workspace?.payload?.reserveTeacherAssignments)
-            ? payload.workspace.payload.reserveTeacherAssignments
-            : (Array.isArray(payload.officialEditWorkspace?.payload?.reserveTeacherAssignments)
-              ? payload.officialEditWorkspace.payload.reserveTeacherAssignments
-              : (Array.isArray(payload.officialSnapshot.reserveTeacherAssignments)
-                ? payload.officialSnapshot.reserveTeacherAssignments : [])));
+          : (legacyReserveCandidates[0]?.rows || []);
         state.reserveTeacherAssignments = cloneExamSnapshot(savedReserve);
         examDistributionWorkspace.officialSnapshot = cloneExamSnapshot(payload.officialSnapshot);
         examDistributionWorkspace.workspace = cloneExamSnapshot(workspace);
