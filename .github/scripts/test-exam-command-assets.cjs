@@ -84,8 +84,8 @@ const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditi
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261220-biology-legacy-cohort-guard-7';
 const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261220-floor-rose-matrix-10';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261219-floor-exception-day-5';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261220-exam-print-merged-1';
-assert.ok(officialPrintCenterScriptHref.endsWith('20261220-exam-print-merged-1') &&
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261221-whatsapp-order-release-days-1';
+assert.ok(officialPrintCenterScriptHref.endsWith('20261221-whatsapp-order-release-days-1') &&
   officialPrintCenter.includes("root.addEventListener('touchend',dispatchPrintCenterTouch") &&
   officialPrintCenter.includes("root.addEventListener('pointerup'") &&
   officialPrintCenter.includes("if (officialAction) return;") &&
