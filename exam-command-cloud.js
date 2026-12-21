@@ -470,6 +470,78 @@ function flushExamCloudSave() {
   return trackedPromise;
 }
 
+let examReserveSaveInFlight = false;
+
+async function saveExamReserveAssignments(assignments) {
+  if (examCloudAccess?.canManage !== true || examCloudAccess?.isGeneralAdmin !== true ||
+      EXAM_COMMITTEES_VIEWER_MODE || EXAM_CONTROL_IS_PREVIEW || examCloudConflict) {
+    showToast('حفظ سجل الاحتياط المستقل متاح لمدير النظام العام من النسخة الرسمية فقط.', 'warning');
+    return false;
+  }
+  if (!Array.isArray(assignments) || assignments.length > 2000) {
+    showToast('قائمة الاحتياط غير صالحة أو تجاوزت الحد المسموح.', 'error');
+    return false;
+  }
+  if (examReserveSaveInFlight) return false;
+  examReserveSaveInFlight = true;
+  try {
+    if (examCloudSaveTimer) {
+      clearTimeout(examCloudSaveTimer);
+      examCloudSaveTimer = null;
+    }
+    if (examCloudSaving || examCloudPendingPayload) {
+      const flushed = await flushExamCloudSave();
+      if (flushed?.ok !== true || examCloudPendingPayload || examCloudConflict || examCloudLastError) {
+        showToast('لم نحفظ الاحتياط لأن هناك تغييرات أخرى لم يكتمل حفظها. بقيت قائمة الاحتياط كما هي.', 'warning');
+        return false;
+      }
+    }
+    const normalized = JSON.parse(JSON.stringify(assignments));
+    const response = await examControlRequest('save_reserve_assignments', {
+      expected_revision: examCloudRevision,
+      reserve_teacher_assignments: normalized
+    });
+    examCloudRevision = Number(response.revision) || (examCloudRevision + 1);
+    state.reserveTeacherAssignments = normalized;
+
+    // Update only the independent reserve property in the local recovery envelope.
+    // Do not serialize or rewrite an open distribution workspace as part of this save.
+    const cached = readExamLocalCache();
+    let envelope = cached?.payload?.schemaVersion === 8
+      ? cached.payload
+      : StorageManager.serialize();
+    envelope = { ...envelope, schemaVersion: 8, reserveTeacherAssignments: normalized };
+    const localSaved = writeExamLocalCache(envelope, examCloudRevision);
+    if (localSaved) {
+      lastDurableExamSnapshot = JSON.parse(JSON.stringify(envelope));
+    }
+    setExamCloudStatus('تم حفظ الاحتياط مستقلاً • إصدار ' + examCloudRevision, 'good');
+    if (!localSaved) {
+      showToast('حُفظ الاحتياط سحابياً، لكن تعذر تحديث نسخة الاسترداد المحلية على هذا الجهاز.', 'warning');
+    }
+    return true;
+  } catch (error) {
+    if (error?.status === 409) {
+      examCloudConflict = true;
+      examCloudLastError = error;
+      setExamCloudStatus('تعارض نسخة • أعد تحميل الكنترول قبل حفظ الاحتياط', 'bad');
+      showToast('لم نحفظ الاحتياط بسبب وجود نسخة أحدث في جهاز آخر. أعد تحميل صفحة الكنترول ثم راجع القائمة.', 'warning');
+    } else {
+      showToast(error?.message || 'تعذر حفظ سجل الاحتياط المستقل.', 'error');
+    }
+    return false;
+  } finally {
+    examReserveSaveInFlight = false;
+    if (examCloudPendingPayload && !examCloudConflict && !examCloudSaveTimer) {
+      examCloudSaveTimer = setTimeout(() => { flushExamCloudSave(); }, 650);
+    }
+  }
+}
+
+window.ExamControlCloud = {
+  saveReserveAssignments: saveExamReserveAssignments
+};
+
 async function bootExamCloud() {
   try {
     if (EXAM_CONTROL_IS_PREVIEW) {
