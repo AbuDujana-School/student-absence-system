@@ -1975,9 +1975,10 @@ test("reserve-only approval keeps the official committee roster unchanged when l
     window.ExamReserveManagerAPI.save("2026/12/20","1",[],["سالم احتياط"])
   );
   expect(reserveSaved).toBe(true);
-  await expect.poll(() => calls.latestCloudPayload()?.officialEditWorkspace?.payload
-    ?.reserveTeacherAssignments?.some(item => item.manualOnly === true && item.displayName === "سالم احتياط"),
+  await expect.poll(() => calls.latestCloudPayload()?.reserveTeacherAssignments
+    ?.some(item => item.manualOnly === true && item.displayName === "سالم احتياط"),
     { timeout:15000 }).toBe(true);
+  expect(calls.latestCloudPayload()?.officialEditWorkspace?.payload?.reserveTeacherAssignments).toBeUndefined();
 
   await page.evaluate(() => window.openExamDistributionManager("workspace"));
   await expect(page.locator("#edm-workspace-view")).toBeVisible({ timeout:10000 });
@@ -2001,7 +2002,8 @@ test("reserve-only approval keeps the official committee roster unchanged when l
   expect(JSON.stringify(officialAfterSeats)).toBe(officialBefore.assignments);
   expect(JSON.stringify(officialAfter.lockedCommittees || {})).toBe(officialBefore.locks);
   expect(officialAfter.lastDistributedAt).toBe(officialBefore.lastDistributedAt);
-  expect(officialAfter.reserveTeacherAssignments).toContainEqual(
+  expect(officialAfter.reserveTeacherAssignments).toBeUndefined();
+  expect(calls.latestCloudPayload().reserveTeacherAssignments).toContainEqual(
     expect.objectContaining({ manualOnly:true, displayName:"سالم احتياط", date:"2026/12/20", periodId:"1" })
   );
   expect(calls.latestCloudPayload().officialEditWorkspace).toBeNull();
@@ -22045,7 +22047,7 @@ test("reserve teacher manager derives Grade 11 periods from per-class official s
   const floorPeriodTwo = page.locator('.fm-period-card[data-fm-period="2"]');
   await expect(floorPeriodTwo).toContainText("الفترة الثانية");
   await expect(floorPeriodTwo).toContainText("11:00–13:00");
-  await expect(floorPeriodTwo).toContainText("الجغرافيا الاقتصادية");
+  await expect(floorPeriodTwo.locator('input[data-fm-subject]')).toHaveValue("الجغرافيا الاقتصادية");
 
   // Exercise the actual manager workflow: add a floor monitor to the
   // Economic Geography period-2 card and save the day from the modal.
