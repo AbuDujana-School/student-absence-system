@@ -1965,23 +1965,9 @@
       openManager('settings');
       return true;
     }
-    const workspace = window.ExamDistributionWorkspace;
-    if (!workspace) {
-      showToast('مساحة التوزيع غير متاحة في هذه النسخة.', 'error');
-      return false;
-    }
-    // A saved edit/proposal draft must remain explicitly resumable. Opening
-    // settings alone is a read-only step; the independent floor-monitor modal
-    // shows the official roster and offers a separate Resume Draft action.
-    // Only create a new settings workspace when no active or saved workspace exists.
-    const hasUnresumedOfficialEditDraft = workspace.hasOfficialEditDraft === true;
-    if (!workspace.activeMode && !hasUnresumedOfficialEditDraft) {
-      const hasOfficialAssignment = Array.isArray(state.assignments) &&
-        state.assignments.some(item => item?.inv1?.id || item?.inv2?.id || item?.inv1Id || item?.inv2Id);
-      const initialMode = hasOfficialAssignment ? 'edit' : 'new';
-      const opened = await workspace.begin(initialMode);
-      if (opened !== true) return false;
-    }
+    // Settings opens on the approved view. Reserve management is an
+    // independent ledger and must not create or resume a distribution draft.
+    // Floor-monitor edits create their own edit workspace only when saved.
     openManager('settings');
     return true;
   }
@@ -2605,7 +2591,9 @@
       .replace(/\s+/g, ' ').trim().toLocaleLowerCase('ar').slice(0, 120);
   }
   function getIndependentFloorMonitorContext() {
-    const schedule = Array.isArray(state.examSchedule) ? state.examSchedule : [];
+    // Use the expanded official committee schedule so Grade 11 per-class
+    // periods and subjects are the same ones used by the committee allocator.
+    const schedule = typeof getActiveCommittees === 'function' ? getActiveCommittees() : [];
     const teachers = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])].filter(t => t && t.id);
     const assignments = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
     const coreStats = new Map();
@@ -2624,30 +2612,23 @@
         allStats.set(String(item.id), Number(rawHours));
       }
     });
-    const exams = schedule.filter(exam => ['grade9','grade10','grade11'].includes(String(exam.stageId || '')))
-      .flatMap(exam => {
+    const exams = schedule.filter(exam =>
+      ['grade9','grade10','grade11'].includes(String(exam.stageId || ''))
+    ).flatMap(exam => {
       const date = dayKey(exam.date);
       const periodId = String(getExamPeriodId(exam) || '');
       const day = String(exam.day || '');
       const stageId = String(exam.stageId || '');
-      const periodLabel = typeof getExamPeriodLabel === 'function' ? getExamPeriodLabel(exam) : ('الفترة ' + periodId);
-      let subjects = [String(exam.subject || '').trim()];
-      if (stageId === 'grade11') {
-        const examId = String(exam.id || '');
-        const selectedClasses = Array.isArray(state.g11Selection?.[examId]) ? state.g11Selection[examId] : [];
-        const mapped = selectedClasses.flatMap(classNo => {
-          const setting = state.g11ClassSettings?.[examId]?.[classNo];
-          if (setting?.status === 'single' && setting.subject) return [String(setting.subject).trim()];
-          if (Array.isArray(setting?.groups)) return setting.groups.map(group => String(group?.subject || '').trim()).filter(Boolean);
-          const value = state.g11CommitteeSubjects?.[examId]?.[classNo];
-          return value ? [String(value).trim()] : [];
-        }).filter(Boolean);
-        if (mapped.length) subjects = mapped;
-      }
-      subjects = [...new Set(subjects.filter(Boolean))];
-      return subjects.map(subject => ({
-        id:String(exam.id || ''), date, day, periodId, periodLabel:String(periodLabel || ''),
-        subject, subjectKey:floorSubjectKey(subject), stageId, grade:String(exam.grade || ''),
+      const periodLabel = typeof getExamPeriodLabel === 'function'
+        ? getExamPeriodLabel(exam) : ('الفترة ' + periodId);
+      const actualSubjects = Array.isArray(exam.releaseSubjectGroups) && exam.releaseSubjectGroups.length
+        ? exam.releaseSubjectGroups.map(group => String(group?.subject || '').trim()).filter(Boolean)
+        : [String(exam.subject || '').trim()].filter(Boolean);
+      return [...new Set(actualSubjects)].map(subject => ({
+        id:String(exam.examId || exam.id || ''), date, day, periodId,
+        periodLabel:String(periodLabel || ''),
+        subject, subjectKey:floorSubjectKey(subject), stageId,
+        grade:String(exam.grade || ''),
         startMin:Number(exam.startMin), endMin:Number(exam.endMin)
       }));
     }).filter(exam => exam.date && exam.periodId && exam.subjectKey);
@@ -3173,7 +3154,15 @@
       .replace(/\s+/g, ' ').trim().toLocaleLowerCase('ar').slice(0, 160);
   }
 
+  function withReserveOfficialRead(callback) {
+    const workspace = window.ExamDistributionWorkspace;
+    return typeof workspace?.withOfficialRead === 'function'
+      ? workspace.withOfficialRead(callback)
+      : callback();
+  }
+
   function getReserveTeacherContext() {
+    return withReserveOfficialRead(() => {
     // Reserve periods must come from the expanded, effective committee schedule.
     // Raw Grade 11 exam rows can have an empty periodId even when each class has
     // an explicit saved period in g11ClassSettings; reading those rows creates
@@ -3214,19 +3203,19 @@
     })).filter(teacher => teacher.name);
     const canOpen = examCloudAccess?.canManage === true &&
       examCloudAccess?.isGeneralAdmin === true && !EXAM_COMMITTEES_VIEWER_MODE;
-    const hasUnresumedOfficialEditDraft = window.ExamDistributionWorkspace?.hasOfficialEditDraft === true &&
-      !['new','edit'].includes(window.ExamDistributionWorkspace?.activeMode);
     return {
       dates,
       teachers:canOpen ? teachers : [],
       assignments:canOpen && Array.isArray(state.reserveTeacherAssignments)
         ? state.reserveTeacherAssignments.map(item => ({...item})) : [],
       canOpen,
-      editable:canOpen && !hasUnresumedOfficialEditDraft && !saving && !activeProposal()
+      editable:canOpen && !saving
     };
+    });
   }
 
   function getAvailableReserveTeachers(date, periodId) {
+    return withReserveOfficialRead(() => {
     const keyDate = dayKey(date), keyPeriod = String(periodId || '').trim();
     const context = getReserveTeacherContext();
     if (!context.canOpen || !context.dates.some(day =>
@@ -3274,6 +3263,7 @@
       return { ...person, isEligible, isSelected:currentIds.has(id) };
     }).filter(person => person.isEligible)
       .sort((a,b) => a.name.localeCompare(b.name,'ar'));
+    });
   }
 
   function reserveManualId(date, periodId, name) {
@@ -3287,7 +3277,11 @@
   }
 
   async function saveReserveTeacherSelection(date, periodId, selectedIds, manualNames) {
-    if (!await requireDraftEditWorkspaceAccess()) return false;
+    const initialContext = getReserveTeacherContext();
+    if (!initialContext.canOpen || !initialContext.editable || !window.ExamControlCloud?.saveReserveAssignments) {
+      showToast('تعذر فتح سجل الاحتياط المستقل؛ تحقق من صلاحية مدير النظام واتصال الكنترول.', 'warning');
+      return false;
+    }
     const keyDate = dayKey(date), keyPeriod = String(periodId || '').trim();
     const context = getReserveTeacherContext();
     const activeDay = context.dates.find(day => day.date === keyDate);
@@ -3334,19 +3328,15 @@
       showToast('الحد الأقصى 80 اسماً للاحتياط في الفترة الواحدة.', 'warning');
       return false;
     }
-    const snapshot = captureDutyEditSnapshot();
     const retained = (Array.isArray(state.reserveTeacherAssignments) ? state.reserveTeacherAssignments : [])
       .filter(item => !(dayKey(item.date) === keyDate && String(item.periodId || '') === keyPeriod));
-    state.reserveTeacherAssignments = [...retained,...selectedNames,...normalizedManual];
-    logAudit('حفظ معلمي الاحتياط', 'اليوم ' + keyDate + '، الفترة ' + keyPeriod +
-      '، عدد المعلمين ' + (selectedNames.length + normalizedManual.length) + '.');
-    recomputeDerivedState();
+    const nextAssignments = [...retained,...selectedNames,...normalizedManual];
     saving = true;
     try {
-      const saved = await persistDutyEditAtomically(snapshot);
+      const saved = await window.ExamControlCloud.saveReserveAssignments(nextAssignments);
       if (saved) {
-        setStatus('حُفظ معلمو الاحتياط في مسودة التعديل. ستظهر أسماؤهم في كشف التوقيع بعد اعتماد التعديلات.', 'good');
-        showToast('تم حفظ معلمي الاحتياط في المسودة.', 'success');
+        setStatus('حُفظ الاحتياط مستقلاً وظهر في كشف التوقيع اليومي ورسالة واتساب دون اعتماد تعديل التوزيع.', 'good');
+        showToast('تم حفظ الاحتياط مستقلاً، وأصبحت الأسماء متاحة في الكشف وواتساب.', 'success');
       }
       return saved;
     } finally {
