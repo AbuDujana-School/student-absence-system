@@ -147,7 +147,7 @@ for (const count of [3, 5]) {
     const expected = direction === "forward"
       ? [people[count - 1].id, ...people.slice(0, count - 1).map(person => person.id)]
       : [...people.slice(1, count).map(person => person.id), people[0].id];
-    assert.deepEqual(ids, expected);
+    assert.deepEqual(Array.from(ids), expected);
     assertAuthorizedDiff(rows, applied.rows, seatIds);
   }
 }
