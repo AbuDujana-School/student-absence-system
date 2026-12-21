@@ -1834,29 +1834,409 @@
     view.setUint16(20,0,true);
     return joinWordBytes([localData,directory,end]);
   }
+
+  // Build the daily signature report as native WordprocessingML tables.
+  // Word's HTML altChunk importer does not preserve the browser print CSS, so
+  // the DOCX must carry widths, fills, borders, RTL direction and row heights
+  // in the document XML itself.
+  function signatureWordXmlEscape(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function (character) {
+      return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&apos;' }[character];
+    });
+  }
+  function signatureWordTwips(mm) {
+    return Math.max(0, Math.round(Number(mm || 0) * 56.6929133858));
+  }
+  function signatureWordRun(text, options) {
+    options = options || {};
+    var font = options.font || 'Noto Sans Arabic';
+    var complexFont = options.complexFont || 'Tahoma';
+    var size = Math.max(12, Math.round(Number(options.size || 11.5) * 2));
+    var properties = '<w:rFonts w:ascii="' + font + '" w:hAnsi="' + font +
+      '" w:eastAsia="' + font + '" w:cs="' + complexFont + '"/>' +
+      '<w:sz w:val="' + size + '"/><w:szCs w:val="' + size + '"/>' +
+      '<w:lang w:val="ar-OM" w:eastAsia="ar-OM" w:bidi="ar-OM"/>';
+    if (options.bold) properties += '<w:b/><w:bCs/>';
+    if (options.color) properties += '<w:color w:val="' + options.color + '"/>';
+    if (options.rtl === false) properties += '<w:rtl w:val="0"/>';
+    else properties += '<w:rtl/>';
+    return '<w:r><w:rPr>' + properties + '</w:rPr><w:t xml:space="preserve">' +
+      signatureWordXmlEscape(text) + '</w:t></w:r>';
+  }
+  function signatureWordParagraph(runs, options) {
+    options = options || {};
+    var align = options.align || 'right';
+    var spacing = options.lineSpacing || 260;
+    var pPr = '<w:spacing w:before="' + (options.before || 0) + '" w:after="' +
+      (options.after || 0) + '" w:line="' + spacing + '" w:lineRule="exact"/>' +
+      '<w:jc w:val="' + align + '"/>';
+    if (options.rtl !== false) pPr += '<w:bidi/>';
+    if (options.shading) pPr += '<w:shd w:val="clear" w:color="auto" w:fill="' + options.shading + '"/>';
+    if (options.indent) pPr += '<w:ind w:left="' + options.indent + '" w:right="' + options.indent + '"/>';
+    if (options.borders) pPr += '<w:pBdr>' + options.borders + '</w:pBdr>';
+    var content = Array.isArray(runs) ? runs.join('') : signatureWordRun(runs == null ? '' : runs, options);
+    if (!content) content = signatureWordRun('', options);
+    return '<w:p><w:pPr>' + pPr + '</w:pPr>' + content + '</w:p>';
+  }
+  function signatureWordCell(content, width, options) {
+    options = options || {};
+    var properties = '<w:tcW w:w="' + Math.max(1, Math.round(width)) + '" w:type="dxa"/>';
+    if (options.gridSpan) properties += '<w:gridSpan w:val="' + options.gridSpan + '"/>';
+    properties += '<w:vAlign w:val="' + (options.vAlign || 'center') + '"/>';
+    if (options.shading) properties += '<w:shd w:val="clear" w:color="auto" w:fill="' + options.shading + '"/>';
+    if (options.margins) {
+      properties += '<w:tcMar><w:top w:w="' + (options.margins.top || 0) +
+        '" w:type="dxa"/><w:start w:w="' + (options.margins.start || 0) +
+        '" w:type="dxa"/><w:bottom w:w="' + (options.margins.bottom || 0) +
+        '" w:type="dxa"/><w:end w:w="' + (options.margins.end || 0) +
+        '" w:type="dxa"/></w:tcMar>';
+    }
+    if (options.borders) properties += '<w:tcBorders>' + options.borders + '</w:tcBorders>';
+    var body = content || signatureWordParagraph('', { size:8, lineSpacing:180, align:'center' });
+    return '<w:tc><w:tcPr>' + properties + '</w:tcPr>' + body + '</w:tc>';
+  }
+  function signatureWordRow(cells, heightTwips, exact) {
+    var properties = '';
+    if (heightTwips > 0) properties += '<w:trHeight w:val="' + Math.round(heightTwips) +
+      '" w:hRule="' + (exact ? 'exact' : 'atLeast') + '"/>';
+    properties += '<w:cantSplit/>';
+    return '<w:tr><w:trPr>' + properties + '</w:trPr>' + cells.join('') + '</w:tr>';
+  }
+  function signatureWordTable(widths, rows, options) {
+    options = options || {};
+    var total = widths.reduce(function (sum, width) { return sum + width; }, 0);
+    var borders = options.borders === false
+      ? '<w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/>'
+      : '<w:top w:val="single" w:sz="' + (options.outerSize || 8) + '" w:color="' + (options.outerColor || '1B365D') + '"/>' +
+        '<w:left w:val="single" w:sz="' + (options.outerSize || 8) + '" w:color="' + (options.outerColor || '1B365D') + '"/>' +
+        '<w:bottom w:val="single" w:sz="' + (options.outerSize || 8) + '" w:color="' + (options.outerColor || '1B365D') + '"/>' +
+        '<w:right w:val="single" w:sz="' + (options.outerSize || 8) + '" w:color="' + (options.outerColor || '1B365D') + '"/>' +
+        '<w:insideH w:val="single" w:sz="' + (options.innerSize || 6) + '" w:color="' + (options.innerColor || 'CBD5E1') + '"/>' +
+        '<w:insideV w:val="single" w:sz="' + (options.innerSize || 6) + '" w:color="' + (options.innerColor || 'CBD5E1') + '"/>';
+    var tablePr = '<w:tblW w:w="' + total + '" w:type="dxa"/><w:tblLayout w:type="fixed"/>' +
+      '<w:bidiVisual/><w:tblBorders>' + borders + '</w:tblBorders>';
+    if (options.cellMargins) {
+      tablePr += '<w:tblCellMar><w:top w:w="' + (options.cellMargins.top || 0) +
+        '" w:type="dxa"/><w:start w:w="' + (options.cellMargins.start || 0) +
+        '" w:type="dxa"/><w:bottom w:w="' + (options.cellMargins.bottom || 0) +
+        '" w:type="dxa"/><w:end w:w="' + (options.cellMargins.end || 0) +
+        '" w:type="dxa"/></w:tblCellMar>';
+    }
+    if (options.align) tablePr += '<w:jc w:val="' + options.align + '"/>';
+    var grid = widths.map(function (width) {
+      return '<w:gridCol w:w="' + Math.round(width) + '"/>';
+    }).join('');
+    return '<w:tbl><w:tblPr>' + tablePr + '</w:tblPr><w:tblGrid>' + grid +
+      '</w:tblGrid>' + rows.join('') + '</w:tbl>';
+  }
+  function signatureWordText(node) {
+    return String(node && node.textContent || '').replace(/\s+/g, ' ').trim();
+  }
+  function signatureWordRowsFromCell(cell) {
+    if (!cell) return [];
+    var lines = Array.from(cell.querySelectorAll('.split-row,.sig-single-row'));
+    if (lines.length) return lines.map(signatureWordText);
+    var text = signatureWordText(cell);
+    return text ? [text] : [''];
+  }
+  function signatureWordPBorder(color, size) {
+    return '<w:bottom w:val="single" w:sz="' + (size || 5) + '" w:space="0" w:color="' +
+      (color || '94A3B8') + '"/>';
+  }
+  function signatureWordTextCell(node, width, options) {
+    options = options || {};
+    var lines = signatureWordRowsFromCell(node);
+    var paragraphs = lines.map(function (line, index) {
+      var pOptions = {
+        size:options.size || 11.8,
+        bold:!!options.bold,
+        color:options.color || '0F172A',
+        align:options.align || 'center',
+        rtl:options.rtl !== false,
+        lineSpacing:options.lineSpacing || 260,
+        font:options.font || 'Noto Sans Arabic',
+        complexFont:options.complexFont || 'Tahoma'
+      };
+      if (lines.length > 1 && index < lines.length - 1) {
+        pOptions.borders = signatureWordPBorder('94A3B8', 5);
+      }
+      return signatureWordParagraph(line, pOptions);
+    }).join('');
+    return signatureWordCell(paragraphs, width, {
+      shading:options.shading,
+      vAlign:'center',
+      margins:options.margins || { top:35, bottom:35, start:65, end:65 }
+    });
+  }
+  function signatureWordMainTable(page) {
+    var source = page.querySelector('.sig-signature-table');
+    if (!source) return '';
+    var tableWidth = 10772;
+    var widths = [1616, 970, 1724, 3663, 2799];
+    var rows = [];
+    var headingCells = Array.from(source.querySelectorAll('thead th')).map(function (cell, index) {
+      return signatureWordCell(signatureWordParagraph(signatureWordText(cell), {
+        size:11.2, bold:true, color:'FFFFFF', align:'center', font:'Noto Kufi Arabic',
+        lineSpacing:250, rtl:true
+      }), widths[index], {
+        shading:'1B365D', vAlign:'center',
+        margins:{ top:65, bottom:65, start:35, end:35 },
+        borders:'<w:top w:val="single" w:sz="8" w:color="1B365D"/><w:bottom w:val="single" w:sz="8" w:color="1B365D"/><w:left w:val="single" w:sz="5" w:color="CBD5E1"/><w:right w:val="single" w:sz="5" w:color="CBD5E1"/>'
+      });
+    });
+    rows.push(signatureWordRow(headingCells, signatureWordTwips(8), true));
+    Array.from(source.querySelectorAll('tbody tr')).forEach(function (row) {
+      var height = Number(row.getAttribute('data-signature-row-height-mm') || 14.3);
+      var fill = row.classList.contains('sig-row-even') ? 'F4F6FA' : 'FFFFFF';
+      var cells = Array.from(row.children);
+      if (row.classList.contains('special-signature-row')) {
+        var label = cells[0];
+        var labelWidth = widths[0] + widths[1] + widths[2];
+        var nameCell = cells.find(function (cell) { return cell.classList.contains('sig-invigilators'); });
+        var signatureCell = cells.find(function (cell) { return cell.classList.contains('sig-signatures'); });
+        var specialLabel = signatureWordCell(signatureWordParagraph(signatureWordText(label), {
+          size:10.4, bold:true, color:'6B5014', align:'center', font:'Noto Kufi Arabic', lineSpacing:250
+        }), labelWidth, { gridSpan:3, shading:'F6F1E6', vAlign:'center',
+          margins:{ top:40, bottom:40, start:45, end:45 } });
+        var specialNames = signatureWordTextCell(nameCell, widths[3], {
+          size:12.2, align:'right', shading:fill, margins:{ top:20, bottom:20, start:80, end:55 }
+        });
+        var specialSignatures = signatureWordTextCell(signatureCell, widths[4], {
+          size:12, align:'center', shading:fill, margins:{ top:20, bottom:20, start:35, end:35 }
+        });
+        rows.push(signatureWordRow([specialLabel, specialNames, specialSignatures],
+          signatureWordTwips(height), false));
+        return;
+      }
+      var committee = cells.find(function (cell) { return cell.classList.contains('sig-committee'); }) || cells[0];
+      var grade = cells.find(function (cell) { return cell.classList.contains('sig-grade'); }) || cells[1];
+      var subject = cells.find(function (cell) { return cell.classList.contains('sig-subject'); }) || cells[2];
+      var names = cells.find(function (cell) { return cell.classList.contains('sig-invigilators'); }) || cells[3];
+      var signatures = cells.find(function (cell) { return cell.classList.contains('sig-signatures'); }) || cells[4];
+      var codeNode = grade && grade.querySelector('.sig-grade-pair');
+      var gradeText = codeNode ? signatureWordText(codeNode) : signatureWordText(grade);
+      var nameRows = signatureWordRowsFromCell(names);
+      var signatureRows = signatureWordRowsFromCell(signatures);
+      var rowFill = fill;
+      var bodyCells = [
+        signatureWordCell(signatureWordParagraph(signatureWordText(committee), {
+          size:11.2, bold:true, color:'1B365D', align:'center', font:'Noto Kufi Arabic', lineSpacing:270
+        }), widths[0], { shading:rowFill, vAlign:'center', margins:{ top:35, bottom:35, start:40, end:40 } }),
+        signatureWordCell(signatureWordParagraph(gradeText, {
+          size:12, bold:true, color:'1B365D', align:'center', rtl:false, font:'Noto Kufi Arabic', lineSpacing:270
+        }), widths[1], { shading:rowFill, vAlign:'center', margins:{ top:35, bottom:35, start:25, end:25 } }),
+        signatureWordCell(signatureWordParagraph(signatureWordText(subject) || '—', {
+          size:11.8, bold:false, color:'0F172A', align:'center', font:'Noto Sans Arabic', lineSpacing:270
+        }), widths[2], { shading:rowFill, vAlign:'center', margins:{ top:40, bottom:40, start:45, end:45 } }),
+        signatureWordTextCell(names, widths[3], { size:12.2, align:'right', shading:rowFill,
+          margins:{ top:20, bottom:20, start:90, end:55 }, lineSpacing:280 }),
+        signatureWordTextCell(signatures, widths[4], { size:12, align:'center', shading:rowFill,
+          margins:{ top:20, bottom:20, start:35, end:35 }, lineSpacing:280 })
+      ];
+      // The model's measured row height is carried directly into Word.
+      bodyCells.forEach(function (cellXml) { void cellXml; });
+      rows.push(signatureWordRow(bodyCells, signatureWordTwips(height), false));
+    });
+    return signatureWordTable(widths, rows, {
+      outerColor:'1B365D', outerSize:10, innerColor:'CBD5E1', innerSize:6,
+      cellMargins:{ top:25, bottom:25, start:35, end:35 }
+    });
+  }
+  function signatureWordDutySection(section, width) {
+    if (!section) return '';
+    var title = section.querySelector('.floor-duty-title');
+    var titleRows = [signatureWordRow([
+      signatureWordCell(signatureWordParagraph(signatureWordText(title), {
+        size:11, bold:true, color:'FFFFFF', align:'center', font:'Noto Kufi Arabic', lineSpacing:250
+      }), width, { shading:'2B4C7E', vAlign:'center', margins:{ top:45, bottom:45, start:35, end:35 } })
+    ], signatureWordTwips(7), true)];
+    var titleTable = signatureWordTable([width], titleRows, {
+      borders:false, cellMargins:{ top:0, bottom:0, start:0, end:0 }
+    });
+    var source = section.querySelector('.floor-duty-table');
+    if (!source) return titleTable;
+    var widths = [Math.round(width * 0.08), Math.round(width * 0.66), 0];
+    widths[2] = width - widths[0] - widths[1];
+    var rows = [];
+    var headers = Array.from(source.querySelectorAll('thead th')).map(function (cell, index) {
+      return signatureWordCell(signatureWordParagraph(signatureWordText(cell), {
+        size:10.6, bold:true, color:'1B365D', align:'center', font:'Noto Kufi Arabic', lineSpacing:230
+      }), widths[index], { shading:'E8EEF5', vAlign:'center',
+        margins:{ top:40, bottom:40, start:25, end:25 } });
+    });
+    rows.push(signatureWordRow(headers, signatureWordTwips(7.2), true));
+    Array.from(source.querySelectorAll('tbody tr')).forEach(function (row, index) {
+      var cells = Array.from(row.children);
+      var rowHeight = Number(row.getAttribute('data-reserve-row-height-mm') ||
+        row.getAttribute('data-floor-row-height-mm') || 10.2);
+      var fill = index % 2 ? 'F4F6FA' : 'FFFFFF';
+      rows.push(signatureWordRow([
+        signatureWordCell(signatureWordParagraph(signatureWordText(cells[0]), {
+          size:10, bold:false, color:'1B365D', align:'center', font:'Noto Kufi Arabic', rtl:false, lineSpacing:240
+        }), widths[0], { shading:fill, vAlign:'center', margins:{ top:25, bottom:25, start:15, end:15 } }),
+        signatureWordCell(signatureWordParagraph(signatureWordText(cells[1]), {
+          size:section.classList.contains('reserve-duty-section') ? 10 : 11.5,
+          bold:false, color:'0F172A', align:'right', font:'Noto Sans Arabic', lineSpacing:250
+        }), widths[1], { shading:fill, vAlign:'center', margins:{ top:30, bottom:30, start:85, end:55 } }),
+        signatureWordCell(signatureWordParagraph('', {
+          size:8, align:'center', color:'0F172A', lineSpacing:220
+        }), widths[2], { shading:fill, vAlign:'center', margins:{ top:25, bottom:25, start:20, end:20 } })
+      ], signatureWordTwips(rowHeight), false));
+    });
+    var dataTable = signatureWordTable(widths, rows, {
+      outerColor:'1B365D', outerSize:8, innerColor:'CBD5E1', innerSize:6,
+      cellMargins:{ top:15, bottom:15, start:20, end:20 }
+    });
+    return titleTable + dataTable;
+  }
+  function signatureWordDutyContainer(container, width, isReserveColumns) {
+    if (!container) return '';
+    if (isReserveColumns) {
+      var groupWidths = [Math.round(width / 2), Math.floor(width / 2)];
+      var groups = Array.from(container.querySelectorAll(':scope > .reserve-duty-section'));
+      var groupCells = [null, null];
+      groups.forEach(function (section, index) {
+        var match = String(section.getAttribute('style') || '').match(/grid-column\s*:\s*([12])/i);
+        var slot = match ? Number(match[1]) - 1 : (groupCells[0] ? 1 : 0);
+        if (groupCells[slot]) slot = 1 - slot;
+        groupCells[slot] = signatureWordDutySection(section, groupWidths[slot]);
+      });
+      return signatureWordTable(groupWidths, [signatureWordRow([
+        signatureWordCell(groupCells[0] ? '<w:p/>' + groupCells[0] + '<w:p/>' : '<w:p/>', groupWidths[0], {
+          vAlign:'top', margins:{ top:0, bottom:0, start:25, end:25 }
+        }),
+        signatureWordCell(groupCells[1] ? '<w:p/>' + groupCells[1] + '<w:p/>' : '<w:p/>', groupWidths[1], {
+          vAlign:'top', margins:{ top:0, bottom:0, start:25, end:25 }
+        })
+      ], 0, false)], { borders:false, cellMargins:{ top:0, bottom:0, start:0, end:0 } });
+    }
+    return signatureWordDutySection(container, width);
+  }
+  function signatureWordDutyGrid(page) {
+    var grid = page.querySelector('.signature-duty-grid');
+    if (!grid) return '';
+    var reserve = grid.querySelector(':scope > .reserve-duty-section, :scope > .reserve-duty-columns');
+    var floor = grid.querySelector(':scope > .floor-monitor-duty-section');
+    var width = 5386;
+    var reserveContent = reserve
+      ? signatureWordDutyContainer(reserve, width, reserve.classList.contains('reserve-duty-columns'))
+      : '<w:p/>';
+    var floorContent = floor ? signatureWordDutySection(floor, width) : '<w:p/>';
+    return signatureWordTable([5386,5386], [signatureWordRow([
+      signatureWordCell('<w:p/>' + reserveContent + '<w:p/>', 5386, {
+        vAlign:'top', margins:{ top:0, bottom:0, start:30, end:55 }
+      }),
+      signatureWordCell('<w:p/>' + floorContent + '<w:p/>', 5386, {
+        vAlign:'top', margins:{ top:0, bottom:0, start:55, end:30 }
+      })
+    ], 0, false)], { borders:false, cellMargins:{ top:0, bottom:0, start:0, end:0 } });
+  }
+  function signatureWordHeader(page) {
+    var header = page.querySelector('.sig-official-header');
+    if (!header) return '';
+    var right = header.querySelector('.header-right');
+    var center = header.querySelector('.header-center');
+    var left = header.querySelector('.header-left');
+    var rightLines = right ? Array.from(right.querySelectorAll('.sig-header-line,.sig-school-name')) : [];
+    var rightContent = rightLines.map(function (line) {
+      return signatureWordParagraph(signatureWordText(line), {
+        size:line.classList.contains('sig-school-name') ? 9.2 : 10.2,
+        bold:true, color:'1B365D', align:'right', font:'Noto Kufi Arabic',
+        lineSpacing:260
+      });
+    }).join('');
+    var heading = center && center.querySelector('h1');
+    var centerContent = signatureWordParagraph(signatureWordText(heading) || 'كشف التوقيع على المراقبة', {
+      size:15.5, bold:true, color:'1B365D', align:'center', font:'Noto Kufi Arabic', lineSpacing:360
+    });
+    var period = center && center.querySelector('.sig-period-heading');
+    if (period) {
+      var periodText = signatureWordText(period);
+      var periodWidth = 2600;
+      var periodCell = signatureWordCell(signatureWordParagraph(periodText, {
+        size:11, bold:true, color:'6B5014', align:'center', font:'Noto Kufi Arabic', lineSpacing:280
+      }), periodWidth, {
+        shading:'F6F1E6', vAlign:'center', margins:{ top:55, bottom:55, start:80, end:80 },
+        borders:'<w:top w:val="single" w:sz="8" w:color="A9863C"/><w:left w:val="single" w:sz="8" w:color="A9863C"/><w:bottom w:val="single" w:sz="8" w:color="A9863C"/><w:right w:val="single" w:sz="8" w:color="A9863C"/>'
+      });
+      centerContent += signatureWordTable([periodWidth], [signatureWordRow([periodCell], signatureWordTwips(8.5), true)], {
+        borders:false, align:'center', cellMargins:{ top:0, bottom:0, start:0, end:0 }
+      });
+    }
+    var term = left && left.querySelector('.sig-term-line');
+    var dateLine = left && left.querySelector('.sig-date-line');
+    var dateValue = dateLine && dateLine.querySelector('.sig-date-value');
+    var dateText = signatureWordText(dateLine);
+    var dateOnly = dateValue ? signatureWordText(dateValue) : '';
+    var dateLabel = dateOnly ? dateText.replace(dateOnly, '').trim() : dateText;
+    var leftContent = signatureWordParagraph(signatureWordText(term), {
+      size:9.3, bold:true, color:'0F172A', align:'right', lineSpacing:250
+    }) + signatureWordParagraph(dateLabel, {
+      size:9.3, bold:true, color:'0F172A', align:'right', lineSpacing:250
+    });
+    if (dateOnly) {
+      leftContent += signatureWordParagraph(signatureWordRun(dateOnly, {
+        size:9.3, bold:true, color:'0F172A', rtl:false
+      }), { align:'right', rtl:true, lineSpacing:250 });
+    }
+    var widths = [3663, 3986, 3123];
+    var cells = [
+      signatureWordCell(rightContent, widths[0], { vAlign:'center', margins:{ top:0, bottom:0, start:50, end:30 } }),
+      signatureWordCell(centerContent, widths[1], { vAlign:'center', margins:{ top:0, bottom:0, start:20, end:20 } }),
+      signatureWordCell(leftContent, widths[2], { vAlign:'center', margins:{ top:0, bottom:0, start:25, end:45 } })
+    ];
+    var table = signatureWordTable(widths, [signatureWordRow(cells, signatureWordTwips(30), true)], {
+      borders:false, cellMargins:{ top:0, bottom:0, start:0, end:0 }
+    });
+    var navyLine = signatureWordTable([10772], [signatureWordRow([
+      signatureWordCell('<w:p/>', 10772, { shading:'1B365D', vAlign:'center',
+        margins:{ top:0, bottom:0, start:0, end:0 } })
+    ], signatureWordTwips(0.58), true)], { borders:false, cellMargins:{ top:0, bottom:0, start:0, end:0 } });
+    var goldLine = signatureWordTable([10772], [signatureWordRow([
+      signatureWordCell('<w:p/>', 10772, { shading:'A9863C', vAlign:'center',
+        margins:{ top:0, bottom:0, start:0, end:0 } })
+    ], signatureWordTwips(0.26), true)], { borders:false, cellMargins:{ top:0, bottom:0, start:0, end:0 } });
+    return table + navyLine + goldLine;
+  }
+  function buildNativeSignatureDocx(reportHtml) {
+    var host = document.createElement('div');
+    host.innerHTML = String(reportHtml || '');
+    var pages = Array.from(host.querySelectorAll('.os-page'));
+    if (!pages.length) throw new Error('لا توجد صفحات فعلية لتحويلها إلى Word.');
+    var body = pages.map(function (page, index) {
+      var output = '';
+      if (index > 0) {
+        output += '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/></w:pPr><w:r><w:br w:type="page"/></w:r></w:p>';
+      }
+      output += signatureWordHeader(page);
+      var mainTable = signatureWordMainTable(page);
+      if (mainTable) output += mainTable;
+      output += signatureWordDutyGrid(page);
+      return output;
+    }).join('');
+    var documentXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
+      '<w:body>' + body +
+      '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/>' +
+      '<w:pgMar w:top="510" w:right="567" w:bottom="510" w:left="567" w:header="0" w:footer="0" w:gutter="0"/>' +
+      '<w:cols w:space="0"/></w:sectPr></w:body></w:document>';
+    return documentXml;
+  }
+
   function createSignatureDocx(reportHtml) {
-    var html = buildSignatureWordHtml(reportHtml);
+    var documentXml = buildNativeSignatureDocx(reportHtml);
     var types = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
       '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
       '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
-      '<Default Extension="xml" ContentType="application/xml"/><Default Extension="html" ContentType="text/html"/>' +
+      '<Default Extension="xml" ContentType="application/xml"/>' +
       '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>';
     var rootRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
       '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
       '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>';
-    var docRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
-      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
-      '<Relationship Id="rIdHtml" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/aFChunk" Target="afchunk.html"/></Relationships>';
-    var documentXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
-      '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
-      '<w:body><w:altChunk r:id="rIdHtml"/><w:sectPr><w:pgSz w:w="11906" w:h="16838"/>' +
-      '<w:pgMar w:top="510" w:right="567" w:bottom="510" w:left="567" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr></w:body></w:document>';
     return zipWordParts([
       {name:'[Content_Types].xml',content:types},
       {name:'_rels/.rels',content:rootRels},
-      {name:'word/document.xml',content:documentXml},
-      {name:'word/_rels/document.xml.rels',content:docRels},
-      {name:'word/afchunk.html',content:html}
+      {name:'word/document.xml',content:documentXml}
     ]);
   }
   function downloadSignatureWord(kind) {
