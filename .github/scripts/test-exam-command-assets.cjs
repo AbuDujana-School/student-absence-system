@@ -514,7 +514,7 @@ assert.ok(interactiveEditor.includes("event.target.closest('[data-editor-storage
   interactiveEditor.includes("document.addEventListener('drop',event=>") &&
   interactiveEditor.includes("event.stopImmediatePropagation()"),
   'Dragging a committee monitor into the storage pool must release that exact seat');
-const heldPoolPolicy = interactiveEditor.split('const held=people.filter')[1]?.split('const stagedEntries')[0] || '';
+const heldPoolPolicy = interactiveEditor.split('const held=')[1]?.split('const stagedEntries')[0] || '';
 assert.ok(heldPoolPolicy.includes('matches(item,false)') &&
   interactiveEditor.includes('const matches=(item,applyAvailabilityFilter=true)'),
   'Temporary-held teachers must stay visible and recoverable even when another same-day duty makes them busy.');
