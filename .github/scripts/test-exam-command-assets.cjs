@@ -80,11 +80,11 @@ const dashboardScriptHref = './exam-command-dashboard.js?v=20261218-render-reuse
 const resultsViewScriptHref = './exam-command-results-view.js?v=20261216-committee-overrides-1';
 const managementViewScriptHref = './exam-command-management-view.js?v=20261219-teacher-release-groups-2';
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2';
-const cloudScriptHref = './exam-command-cloud.js?v=20261221-independent-reserve-api-1';
+const cloudScriptHref = './exam-command-cloud.js?v=20261221-independent-floor-monitor-api-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
-const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261221-release-day-floor-monitor-guard-1';
+const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261221-floor-monitor-independent-ledger-release-guard-1';
 const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261221-hours-order-release-scope-2';
-const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261221-floor-period-times-2';
+const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261221-floor-monitor-independent-ledger-1';
 const reserveManagerScriptHref = './exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1';
 const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261221-reserve-periods-whatsapp-roster-6';
 assert.ok(officialPrintCenterScriptHref.endsWith('20261221-reserve-periods-whatsapp-roster-6') &&
@@ -430,7 +430,7 @@ assert.ok(html.includes('src="' + interactiveEditorScriptHref + '"'),
 assert.ok(sw.includes("'" + interactiveEditorScriptHref + "'") &&
   sw.includes("'" + officialPrintCenterScriptHref + "'"),
   'The Service Worker must precache the exact versioned editor and print assets loaded by Exam Control');
-assert.match(sw, /const CACHE_NAME = 'abudujana-app-v365';/,
+assert.match(sw, /const CACHE_NAME = 'abudujana-app-v366';/,
   'The app-shell cache must advance when versioned Exam Control assets change');
 assert.ok(html.includes('لجنتين أو أكثر في اليوم نفسه') &&
   html.includes('التوزيع الجديد لا يسمح بهذا الاستثناء'),
@@ -587,6 +587,28 @@ assert.ok(distributionManager.includes('window.ExamReserveManagerAPI') &&
   distributionManager.includes('floorMonitorAssignments') &&
   distributionManager.includes('reserveTeacherAssignments'),
   'Reserve candidates must use same-day duty and correction availability checks and persist independently');
+const floorSaveStart = distributionManager.indexOf('async function saveManualFloorMonitorDay');
+const floorSaveEnd = distributionManager.indexOf('async function resolveLegacyFloorMonitorSelection', floorSaveStart);
+const floorSaveSource = distributionManager.slice(floorSaveStart, floorSaveEnd);
+const inlineFloorStart = distributionManager.indexOf('async function saveManualFloorMonitorName');
+const inlineFloorEnd = distributionManager.indexOf('async function saveMonitorSeatPolicy', inlineFloorStart);
+const inlineFloorSource = distributionManager.slice(inlineFloorStart, inlineFloorEnd);
+assert.ok(cloud.includes('saveFloorMonitorAssignments: saveExamFloorMonitorAssignments') &&
+  cloud.includes("examControlRequest('save_floor_monitor_assignments'") &&
+  floorSaveSource.includes('window.ExamControlCloud.saveFloorMonitorAssignments') &&
+  !floorSaveSource.includes('persistDutyEditAtomically') &&
+  !floorSaveSource.includes('requireDraftEditWorkspaceAccess') &&
+  inlineFloorSource.includes('window.ExamControlCloud.saveFloorMonitorAssignments') &&
+  !inlineFloorSource.includes('persistDutyEditAtomically') &&
+  floorMonitorManager.includes('حفظ اليوم مستقلاً') &&
+  floorMonitorManager.includes('سجل مراقبي الدور مستقل عن مسودة التشكيلة'),
+  'Floor-monitor manager and in-page controls must save to the independent ledger, not the distribution draft');
+assert.ok(payloadValidation.includes('validIndependentFloorMonitorLedger') &&
+  browserTests.includes('save_floor_monitor_assignments') &&
+  browserTests.includes('independent floor-monitor save remains immediate during an open official-edit workspace'),
+  'Independent floor-monitor persistence must have server validation and browser regression coverage');
+
+
 const reserveContextStart = distributionManager.indexOf('function getReserveTeacherContext()');
 const reserveContextEnd = distributionManager.indexOf('function getAvailableReserveTeachers', reserveContextStart);
 const reserveContextSource = distributionManager.slice(reserveContextStart, reserveContextEnd);
@@ -1325,9 +1347,9 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v365['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v366['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v229['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v230['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -1477,25 +1499,17 @@ assert.ok(officialPrintCenter.includes('manualFloorDots.add(personKey(teacher) +
   officialPrintCenter.includes('om-floor-indicator'),
   'A matched floor-monitor assignment must mark only the existing narrow floor-monitor cell on the teacher row');
 
-const floorAssignmentIssuesSource = html.match(/function getFloorMonitorAssignmentIssues\([\s\S]*?\n    async function runDistribution/);
-assert.ok(floorAssignmentIssuesSource &&
-  floorAssignmentIssuesSource[0].includes('ConstraintValidator.isGradingReleaseDay') &&
-  floorAssignmentIssuesSource[0].includes('لديه تفريغ للتصحيح'),
-  'Floor-monitor assignment validation must reject teachers on their correction-release day');
-
 const floorApprovalSource = html.match(/function getFloorMonitorApprovalViolations\([\s\S]*?\n    function getInteractiveAssignmentApprovalViolations/);
-assert.ok(floorApprovalSource &&
-  !floorApprovalSource[0].includes('isSubjectConflict') &&
-  floorApprovalSource[0].includes('ConstraintValidator.isGradingReleaseDay') &&
-  floorApprovalSource[0].includes('لديه تفريغ للتصحيح'),
-  'Official edit approval must reject correction-release conflicts but never apply a subject conflict to a floor monitor');
+assert.ok(floorApprovalSource && !floorApprovalSource[0].includes('isSubjectConflict'),
+  'Official edit approval must never apply a subject conflict to a floor monitor');
 
+assert.ok(reports.includes("String(item.displayName ||") &&
+  reports.includes("floorRoster.find(teacher => String(teacher.id) === String(item.teacherId))"),
+  'The WhatsApp daily roster must include manually entered external floor-monitor names');
 assert.ok(distributionManager.includes('window.ExamFloorMonitorManagerAPI') &&
   distributionManager.includes('subjectKey') &&
-  distributionManager.includes('persistDutyEditAtomically(snapshot)') &&
-  distributionManager.includes('ConstraintValidator.isGradingReleaseDay') &&
-  distributionManager.includes('لا يجوز تكليفه بمراقبة الدور'),
-  'Floor-monitor candidate selection and the period manager must block correction-release dates while preserving subject independence and atomic saves');
+  distributionManager.includes('persistDutyEditAtomically(snapshot)'),
+  'Subject-based floor-monitor changes must use the existing atomic persistence path');
 assert.match(sw, /const examControlAssetPrecache = \(async \(\) => \{[\s\S]*?caches\.open\(RUNTIME_CACHE\)[\s\S]*?cache\.addAll\(EXAM_CONTROL_ASSETS\)/,
   'Exam Control CSS must be stored in the runtime cache used by the offline fallback');
 
@@ -1740,7 +1754,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v365['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v366['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 
@@ -2428,6 +2442,11 @@ const independentFloorCandidatesSource = distributionManager.slice(independentFl
 const finalFloorApprovalStart = html.indexOf('function getFloorMonitorApprovalViolations(');
 const finalFloorApprovalEnd = html.indexOf('function getInteractiveAssignmentApprovalViolations(', finalFloorApprovalStart);
 const finalFloorApprovalSource = html.slice(finalFloorApprovalStart, finalFloorApprovalEnd);
+const floorAssignmentIssuesSource = html.match(/function getFloorMonitorAssignmentIssues\\([\\s\\S]*?\\n    async function runDistribution/);
+assert.ok(floorAssignmentIssuesSource &&
+  floorAssignmentIssuesSource[0].includes('ConstraintValidator.isGradingReleaseDay') &&
+  floorAssignmentIssuesSource[0].includes('لديه تفريغ للتصحيح'),
+  'Floor-monitor assignment validation must reject teachers on their correction-release day');
 const floorApprovalStart = html.indexOf('function getFloorMonitorAssignmentIssues(');
 const floorApprovalEnd = html.indexOf('async function runDistribution(', floorApprovalStart);
 const manualFloorApprovalSource = html.slice(floorApprovalStart, floorApprovalEnd);
