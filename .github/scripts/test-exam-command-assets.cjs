@@ -2466,3 +2466,8 @@ assert.ok(distributionManager.includes('const releaseDateInput = hasPendingDate'
   'The manager must not auto-fill a correction date from the minimum allowed date.');
 assert.ok(interactiveEditor.includes("row?.releaseScope?'|'+String(row.releaseScope):''"),
   'Correction cards must retain release-scope tokens for every saved date.');
+
+const toastLayerMatch = css.match(/#toast-container\s*\{\s*z-index:\s*(\d+)\s*!important;/);
+const reserveModalLayerMatch = reserveManager.match(/#modal-exam-reserve-manager\{[^}]*z-index:(\d+)/);
+assert.ok(toastLayerMatch && reserveModalLayerMatch && Number(toastLayerMatch[1]) > Number(reserveModalLayerMatch[1]),
+  'Reserve manager success and error toasts must render above the reserve modal overlay.');
