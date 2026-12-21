@@ -21690,3 +21690,167 @@ test("reserve teacher manager saves compact period-specific lists and prints the
   expect(result.assignments).toBe(committeeBefore);
   expect(result.floor).toBe(floorBefore);
 });
+
+
+test("reserve teacher manager derives Grade 11 periods from per-class official settings without altering approved distribution", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  payload.examStages = [{
+    id: "grade11", label: "حادي عشر", sections: 7,
+    committeeNumbers: [15, 16, 17, 18, 19, 20, 21],
+    sortOrder: 11, tone: "grade11"
+  }];
+  // Reproduce the production row: the shared exam record has no periodId,
+  // while each active Grade 11 class stores its own explicit period.
+  payload.examSchedule = [{
+    id: "g11_4", stageId: "grade11", grade: "حادي عشر", day: "الثلاثاء",
+    date: "2026/12/22", start: "08:00", end: "10:30",
+    startMin: 480, endMin: 630, hours: 2.5, subject: "اختبارات الحادي عشر",
+    periodId: ""
+  }];
+  payload.g11ClassSettings = {
+    g11_4: {
+      _mode: "varied",
+      15: { status: "single", subject: "الكيمياء", start: "08:00", end: "10:30", periodId: "1", groups: [] },
+      16: { status: "single", subject: "الكيمياء", start: "08:00", end: "10:30", periodId: "1", groups: [] },
+      17: { status: "single", subject: "الكيمياء", start: "08:00", end: "10:30", periodId: "1", groups: [] },
+      18: { status: "single", subject: "الجغرافيا الاقتصادية", start: "11:00", end: "13:00", periodId: "2", groups: [] },
+      19: { status: "single", subject: "الجغرافيا الاقتصادية", start: "11:00", end: "13:00", periodId: "2", groups: [] },
+      20: { status: "none", subject: "", start: "08:00", end: "10:30", periodId: "", groups: [] },
+      21: { status: "single", subject: "الجغرافيا الاقتصادية", start: "11:00", end: "13:00", periodId: "2", groups: [] }
+    }
+  };
+  payload.assignments = [];
+  payload.lockedCommittees = {};
+  payload.distributionVersion = 39;
+  payload.distributionDirty = false;
+  const calls = await openExam(page, { role: "admin", payload, workspaceMode: false });
+  await expectExamBootComplete(page);
+
+  const protectedBefore = await page.evaluate(() => {
+    const official = StorageManager.serialize().officialSnapshot || {};
+    return JSON.stringify({
+      assignments: state.assignments,
+      officialAssignments: official.assignments,
+      lockedCommittees: state.lockedCommittees,
+      officialLockedCommittees: official.lockedCommittees,
+      distributionVersion: state.distributionVersion,
+      officialDistributionVersion: official.distributionVersion,
+      distributionDirty: state.distributionDirty,
+      officialDistributionDirty: official.distributionDirty,
+      examSchedule: state.examSchedule,
+      g11ClassSettings: state.g11ClassSettings
+    });
+  });
+
+  const projection = await page.evaluate(() => {
+    const active = getActiveCommittees();
+    const context = window.ExamReserveManagerAPI.getContext();
+    const day = context.dates.find(item => item.date === "2026/12/22");
+    return {
+      active: active.map(item => ({
+        committeeNum: item.committeeNum,
+        periodId: getExamPeriodId(item),
+        startMin: item.startMin,
+        endMin: item.endMin
+      })).sort((a, b) => a.committeeNum - b.committeeNum),
+      periods: (day?.periods || []).map(item => ({
+        id: item.id, label: item.label, startMin: item.startMin, endMin: item.endMin
+      }))
+    };
+  });
+  expect(projection.active.map(item => item.committeeNum)).toEqual([15, 16, 17, 18, 19, 21]);
+  expect(projection.active.map(item => item.periodId)).toEqual(["1", "1", "1", "2", "2", "2"]);
+  expect(projection.periods).toEqual([
+    { id: "1", label: "الفترة الأولى", startMin: 480, endMin: 630 },
+    { id: "2", label: "الفترة الثانية", startMin: 660, endMin: 780 }
+  ]);
+
+  await page.evaluate(() => window.openExamDistributionManager("settings"));
+  await expect(page.locator("#btn-exam-reserve-manager")).toBeVisible();
+  await page.locator("#btn-exam-reserve-manager").click();
+  await expect(page.locator("#modal-exam-reserve-manager")).toBeVisible();
+  await expect(page.locator("#erm-date")).toHaveValue("2026/12/22");
+  const periodOptions = await page.locator("#erm-period option").evaluateAll(options =>
+    options.map(option => ({ id: option.value, label: option.textContent.trim() }))
+  );
+  expect(periodOptions).toEqual([
+    { id: "1", label: "الفترة الأولى" },
+    { id: "2", label: "الفترة الثانية" }
+  ]);
+
+  // Save one real teacher to each effective period. Same-day duty conflicts
+  // remain globally enforced, so different teachers are selected.
+  await page.locator('input[data-reserve-teacher-id="duty-swap-teacher-2"]').check();
+  await page.locator("#erm-save-reserve").click();
+  await expect.poll(() => page.evaluate(() => state.reserveTeacherAssignments.map(item => item.periodId)))
+    .toEqual(["1"]);
+
+  await page.locator("#erm-period").selectOption("2");
+  await expect(page.locator("#erm-period")).toHaveValue("2");
+  await page.locator('input[data-reserve-teacher-id="duty-swap-teacher-3"]').check();
+  await page.locator("#erm-save-reserve").click();
+  await expect.poll(() => page.evaluate(() => state.reserveTeacherAssignments.map(item => item.periodId)))
+    .toEqual(["1", "2"]);
+
+  const rendered = await page.evaluate(() => {
+    const report = window.ExamOfficialPrintCenter.signatureHtml(["2026/12/22"]);
+    const message = window.ExamOfficialPrintCenter.whatsappDailyMessage("2026/12/22");
+    const reserveRows = state.reserveTeacherAssignments.map(item => ({
+      periodId: String(item.periodId), teacherId: String(item.teacherId),
+      name: String(item.displayName), manualOnly: item.manualOnly === true
+    }));
+    const official = StorageManager.serialize().officialSnapshot || {};
+    return {
+      report, message, reserveRows,
+      officialAssignments: JSON.stringify(official.assignments || []),
+      officialLockedCommittees: JSON.stringify(official.lockedCommittees || {}),
+      officialDistributionVersion: official.distributionVersion,
+      officialDistributionDirty: official.distributionDirty,
+      assignments: JSON.stringify(state.assignments),
+      lockedCommittees: JSON.stringify(state.lockedCommittees),
+      distributionVersion: state.distributionVersion,
+      distributionDirty: state.distributionDirty,
+      examSchedule: JSON.stringify(state.examSchedule),
+      g11ClassSettings: JSON.stringify(state.g11ClassSettings)
+    };
+  });
+  expect(rendered.reserveRows).toEqual([
+    { periodId: "1", teacherId: "duty-swap-teacher-2", name: "معلم تبديل 2", manualOnly: false },
+    { periodId: "2", teacherId: "duty-swap-teacher-3", name: "معلم تبديل 3", manualOnly: false }
+  ]);
+  expect(rendered.report).toContain("الاحتياط — الفترة الأولى");
+  expect(rendered.report).toContain("الاحتياط — الفترة الثانية");
+  expect(rendered.report).toContain("معلم تبديل 2");
+  expect(rendered.report).toContain("معلم تبديل 3");
+  expect(rendered.report.indexOf("الاحتياط — الفترة الأولى"))
+    .toBeLessThan(rendered.report.indexOf("الاحتياط — الفترة الثانية"));
+  expect(rendered.report.indexOf("معلم تبديل 2"))
+    .toBeLessThan(rendered.report.indexOf("الاحتياط — الفترة الثانية"));
+  expect(rendered.report.indexOf("معلم تبديل 3"))
+    .toBeGreaterThan(rendered.report.indexOf("الاحتياط — الفترة الثانية"));
+  expect(rendered.message).toContain("معلم تبديل 2");
+  expect(rendered.message).toContain("معلم تبديل 3");
+  expect(rendered.message).toContain("الفترة الأولى");
+  expect(rendered.message).toContain("الفترة الثانية");
+  expect(rendered.message).not.toContain("الاحتياط");
+  expect(rendered.message).not.toContain("تفاصيل اللجان");
+
+  const protectedAfter = JSON.stringify({
+    assignments: JSON.parse(rendered.assignments),
+    officialAssignments: JSON.parse(rendered.officialAssignments),
+    lockedCommittees: JSON.parse(rendered.lockedCommittees),
+    officialLockedCommittees: JSON.parse(rendered.officialLockedCommittees),
+    distributionVersion: rendered.distributionVersion,
+    officialDistributionVersion: rendered.officialDistributionVersion,
+    distributionDirty: rendered.distributionDirty,
+    officialDistributionDirty: rendered.officialDistributionDirty,
+    examSchedule: rendered.examSchedule,
+    g11ClassSettings: rendered.g11ClassSettings
+  });
+  expect(protectedAfter).toBe(protectedBefore);
+  expect(rendered.distributionVersion).toBe(39);
+  expect(rendered.officialDistributionVersion).toBe(39);
+  expect(rendered.distributionDirty).toBe(false);
+  expect(rendered.officialDistributionDirty).toBe(false);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(2);
+});
