@@ -10904,10 +10904,11 @@ test("correction release is chosen independently for each subject and stage", as
           !ConstraintValidator.isGradingReleaseDay(math11, date, selectedPlan.releaseMap);
       };
       // The General Admin chooses the cohort correction date. The first
-      // working day after the exam is valid; weekend and malformed dates remain invalid.
-      return isReleased("2032/05/09") &&
-        isReleased("2032/05/10") &&
-        isRejected("2032/05/06") &&
+      // working day after the exam (6 May) is valid; weekends and malformed dates remain invalid.
+      return isReleased("2032/05/06") &&
+        isReleased("2032/05/09") &&
+        isRejected("2032/05/05") &&
+        isRejected("2032/05/07") &&
         isRejected("2032/02/30");
     })();
 
