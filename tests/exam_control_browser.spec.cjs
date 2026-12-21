@@ -21558,6 +21558,19 @@ test("reserve teacher manager saves compact period-specific lists and prints the
   const floorBefore = await page.evaluate(() => JSON.stringify(state.floorMonitorAssignments));
   await page.evaluate(() => window.openExamDistributionManager("settings"));
   await expect(page.locator("#btn-exam-reserve-manager")).toBeVisible();
+  await page.evaluate(() => {
+    const releaseTeacher = [...state.teachers.omani, ...state.teachers.expat]
+      .find(teacher => teacher.id === "duty-swap-teacher-9");
+    releaseTeacher.subject = "اللغة العربية";
+    releaseTeacher.directoryGroup = "arabic";
+    const groupId = getTeacherGradingReleaseGroupId(releaseTeacher);
+    const subjectKey = getTeacherGradingReleaseSubjectKeys(releaseTeacher)[0];
+    state.releaseMap = {
+      "2026/12/20": new Set([
+        "__release__:" + groupId + "|grade9|" + normalizeTeacherExamSubject(subjectKey)
+      ])
+    };
+  });
   await page.locator("#btn-exam-reserve-manager").click();
   await expect(page.locator("#modal-exam-reserve-manager")).toBeVisible();
   await expect(page.locator("#erm-date")).toHaveValue("2026/12/20");
@@ -21569,6 +21582,7 @@ test("reserve teacher manager saves compact period-specific lists and prints the
   expect(availableIds).not.toContain("duty-swap-teacher-1");
   expect(availableIds).not.toContain("duty-swap-teacher-2");
   expect(availableIds).not.toContain("duty-swap-teacher-7");
+  expect(availableIds).not.toContain("duty-swap-teacher-9");
   await expect(page.locator(".erm-check-column").first().locator("input[type=checkbox]")).toHaveCount(3);
 
   await page.locator('input[data-reserve-teacher-id="duty-swap-teacher-4"]').check();
