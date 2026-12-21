@@ -51,7 +51,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-print-gates.js?v=20261214-unconditional-print-2',
   './exam-command-distribution-manager.js?v=20261221-independent-reserve-floor-periods-1',
   './exam-command-interactive-editor.js?v=20261220-floor-rose-matrix-10',
-  './exam-command-floor-monitor-manager.js?v=20261221-floor-period-times-1',
+  './exam-command-floor-monitor-manager.js?v=20261221-floor-period-times-2',
   './exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1',
   './exam-command-special-committee.js?v=20261218-special-session-overlap-3'
 ];
