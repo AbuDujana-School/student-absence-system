@@ -513,6 +513,15 @@ async function saveExamReserveAssignments(assignments) {
     });
     examCloudRevision = Number(response.revision) || (examCloudRevision + 1);
     state.reserveTeacherAssignments = normalized;
+    // If an ordinary settings edit was queued while the independent request
+    // was in flight, carry the acknowledged reserve list into that pending
+    // envelope as well; the server still treats the ledger as separately owned.
+    if (examCloudPendingPayload?.schemaVersion === 8) {
+      examCloudPendingPayload = {
+        ...examCloudPendingPayload,
+        reserveTeacherAssignments: normalized
+      };
+    }
 
     // Update only the independent reserve property in the local recovery envelope.
     // Do not serialize or rewrite an open distribution workspace as part of this save.
