@@ -1867,13 +1867,14 @@
     options = options || {};
     var align = options.align || 'right';
     var spacing = options.lineSpacing || 260;
-    var pPr = '<w:spacing w:before="' + (options.before || 0) + '" w:after="' +
-      (options.after || 0) + '" w:line="' + spacing + '" w:lineRule="exact"/>' +
-      '<w:jc w:val="' + align + '"/>';
-    if (options.rtl !== false) pPr += '<w:bidi/>';
-    if (options.shading) pPr += '<w:shd w:val="clear" w:color="auto" w:fill="' + options.shading + '"/>';
-    if (options.indent) pPr += '<w:ind w:left="' + options.indent + '" w:right="' + options.indent + '"/>';
+    var pPr = '';
     if (options.borders) pPr += '<w:pBdr>' + options.borders + '</w:pBdr>';
+    if (options.shading) pPr += '<w:shd w:val="clear" w:color="auto" w:fill="' + options.shading + '"/>';
+    pPr += '<w:spacing w:before="' + (options.before || 0) + '" w:after="' +
+      (options.after || 0) + '" w:line="' + spacing + '" w:lineRule="exact"/>';
+    if (options.indent) pPr += '<w:ind w:left="' + options.indent + '" w:right="' + options.indent + '"/>';
+    pPr += '<w:jc w:val="' + align + '"/>';
+    if (options.rtl !== false) pPr += '<w:bidi/>';
     var content = Array.isArray(runs) ? runs.join('') : signatureWordRun(runs == null ? '' : runs, options);
     if (!content) content = signatureWordRun('', options);
     return '<w:p><w:pPr>' + pPr + '</w:pPr>' + content + '</w:p>';
@@ -1882,7 +1883,7 @@
     options = options || {};
     var properties = '<w:tcW w:w="' + Math.max(1, Math.round(width)) + '" w:type="dxa"/>';
     if (options.gridSpan) properties += '<w:gridSpan w:val="' + options.gridSpan + '"/>';
-    properties += '<w:vAlign w:val="' + (options.vAlign || 'center') + '"/>';
+    if (options.borders) properties += '<w:tcBorders>' + options.borders + '</w:tcBorders>';
     if (options.shading) properties += '<w:shd w:val="clear" w:color="auto" w:fill="' + options.shading + '"/>';
     if (options.margins) {
       properties += '<w:tcMar><w:top w:w="' + (options.margins.top || 0) +
@@ -1891,15 +1892,14 @@
         '" w:type="dxa"/><w:end w:w="' + (options.margins.end || 0) +
         '" w:type="dxa"/></w:tcMar>';
     }
-    if (options.borders) properties += '<w:tcBorders>' + options.borders + '</w:tcBorders>';
+    properties += '<w:vAlign w:val="' + (options.vAlign || 'center') + '"/>';
     var body = content || signatureWordParagraph('', { size:8, lineSpacing:180, align:'center' });
     return '<w:tc><w:tcPr>' + properties + '</w:tcPr>' + body + '</w:tc>';
   }
   function signatureWordRow(cells, heightTwips, exact) {
-    var properties = '';
+    var properties = '<w:cantSplit/>';
     if (heightTwips > 0) properties += '<w:trHeight w:val="' + Math.round(heightTwips) +
       '" w:hRule="' + (exact ? 'exact' : 'atLeast') + '"/>';
-    properties += '<w:cantSplit/>';
     return '<w:tr><w:trPr>' + properties + '</w:trPr>' + cells.join('') + '</w:tr>';
   }
   function signatureWordTable(widths, rows, options) {
@@ -1913,8 +1913,9 @@
         '<w:right w:val="single" w:sz="' + (options.outerSize || 8) + '" w:color="' + (options.outerColor || '1B365D') + '"/>' +
         '<w:insideH w:val="single" w:sz="' + (options.innerSize || 6) + '" w:color="' + (options.innerColor || 'CBD5E1') + '"/>' +
         '<w:insideV w:val="single" w:sz="' + (options.innerSize || 6) + '" w:color="' + (options.innerColor || 'CBD5E1') + '"/>';
-    var tablePr = '<w:tblW w:w="' + total + '" w:type="dxa"/><w:tblLayout w:type="fixed"/>' +
-      '<w:bidiVisual/><w:tblBorders>' + borders + '</w:tblBorders>';
+    var tablePr = '<w:bidiVisual/><w:tblW w:w="' + total + '" w:type="dxa"/>';
+    if (options.align) tablePr += '<w:jc w:val="' + options.align + '"/>';
+    tablePr += '<w:tblLayout w:type="fixed"/><w:tblBorders>' + borders + '</w:tblBorders>';
     if (options.cellMargins) {
       tablePr += '<w:tblCellMar><w:top w:w="' + (options.cellMargins.top || 0) +
         '" w:type="dxa"/><w:start w:w="' + (options.cellMargins.start || 0) +
@@ -1922,7 +1923,6 @@
         '" w:type="dxa"/><w:end w:w="' + (options.cellMargins.end || 0) +
         '" w:type="dxa"/></w:tblCellMar>';
     }
-    if (options.align) tablePr += '<w:jc w:val="' + options.align + '"/>';
     var grid = widths.map(function (width) {
       return '<w:gridCol w:w="' + Math.round(width) + '"/>';
     }).join('');
