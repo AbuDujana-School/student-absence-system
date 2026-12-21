@@ -4,6 +4,7 @@ import {
   isDelegatedExamWorkspaceSaveAllowed,
   preserveExamRecoveryArchiveWhenOmitted,
   validExamPayload,
+  validReserveTeacherAssignments,
 } from "./payload-validation.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -350,7 +351,8 @@ async function handle(req: Request): Promise<Response> {
         const { data: current, error: currentError } = await db.rpc("exam_control_fetch_state");
         if (currentError) throw new Error("Unable to preserve independent reserve records and Exam Control recovery data");
         currentStateForSave = isPlainObject(current) ? current : null;
-        const currentPayload = currentStateForSave?.payload;
+        const currentPayload = isPlainObject(currentStateForSave?.payload)
+          ? currentStateForSave.payload : null;
         if (currentPayload?.schemaVersion === 8 && savePayload.schemaVersion !== 8) {
           return reply(409, {
             error: "هذه الصفحة أقدم من بنية الكنترول الحالية. حدّث الصفحة قبل حفظ أي تعديل حتى لا تفقد سجل الاحتياط المستقل.",
