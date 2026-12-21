@@ -15757,7 +15757,8 @@ test("manual floor-monitor edit remains downloadable when the cloud rejects its 
   });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await page.evaluate(() => {
-    const base = state.examSchedule[0] || {};
+    const base = { ...(state.examSchedule[0] || {}) };
+    delete base.releaseSubjectGroups;
     state.examStages = [
       { id:"grade9", label:"تاسع", sections:1, committeeNumbers:[1], sortOrder:9 }
     ];
@@ -15784,15 +15785,16 @@ test("manual floor-monitor edit remains downloadable when the cloud rejects its 
 
   await page.evaluate(() => window.openExamDistributionManager("settings"));
   await page.locator("#btn-floor-monitor-manager").click();
-  await expect(page.locator("#floor-monitor-manager-content .fm-day-card")).toHaveCount(1);
-  const subjectCard = page.locator("#floor-monitor-manager-content .fm-subject-card").first();
+  const targetDay = page.locator('#floor-monitor-manager-content .fm-day-card[data-fm-day-card="2026/12/20"]');
+  await expect(targetDay).toHaveCount(1);
+  const subjectCard = targetDay.locator(".fm-subject-card").first();
   await subjectCard.locator("[data-fm-person-choice]").selectOption("__other__");
   const externalName = subjectCard.locator("[data-fm-other-name]");
   await expect(externalName).toBeVisible();
   await externalName.fill("مراقب دور لم يصل حفظه سحابياً");
   await subjectCard.locator("[data-fm-add-person]").click();
   await expect(subjectCard.locator("[data-fm-person-row]")).toContainText("مراقب دور لم يصل حفظه سحابياً");
-  await page.locator("#floor-monitor-manager-content .fm-day-card [data-fm-save-day]").click();
+  await targetDay.locator("[data-fm-save-day]").click();
 
   await expect(page.locator("#exam-cloud-status")).toContainText("تعارض نسخة", { timeout: 15000 });
   const result = await page.evaluate(() => {
@@ -15828,7 +15830,8 @@ test("ambiguous legacy floor-monitor records remain saved until an administrator
   const calls = await openExam(page, { role:"admin", payload:buildDutySwapFixture() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout:15000 });
   await page.evaluate(() => {
-    const base = state.examSchedule[0] || {};
+    const base = { ...(state.examSchedule[0] || {}) };
+    delete base.releaseSubjectGroups;
     state.examStages = [
       { id:"grade9", label:"تاسع", sections:1, committeeNumbers:[1], sortOrder:9 },
       { id:"grade10", label:"عاشر", sections:1, committeeNumbers:[7], sortOrder:10 }
