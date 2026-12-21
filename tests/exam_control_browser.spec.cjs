@@ -15335,12 +15335,18 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
   await expect(englishCard.locator('[data-fm-person-row][data-name="مراقب دور خارجي من خارج الدليل"]')).toHaveCount(1);
   const day20Card = page.locator('#floor-monitor-manager-content .fm-day-card[data-fm-day-card="2026/12/20"]');
   await day20Card.locator("[data-fm-save-day]").click();
-  await expect.poll(() => calls.some(call => call.action === "save_state" &&
-    call.payload?.floorMonitorAssignments?.some(item =>
-      item.displayName === "مراقب دور خارجي من خارج الدليل" && item.manualOnly === true
-    ) && call.payload?.floorMonitorAssignments?.some(item =>
-      item.teacherId === "fm-eng-high" && item.subjectKey === "اللغه الانجليزيه"
-    )), { timeout:15000 }).toBe(true);
+  await expect.poll(() => calls.latestCloudPayload()?.floorMonitorAssignments || [])
+    .toContainEqual(expect.objectContaining({
+      displayName:"مراقب دور خارجي من خارج الدليل",
+      manualOnly:true,
+      subjectKey:"اللغه الانجليزيه"
+    }));
+  await expect.poll(() => calls.latestCloudPayload()?.floorMonitorAssignments || [])
+    .toContainEqual(expect.objectContaining({
+      teacherId:"fm-eng-high", subjectKey:"اللغه الانجليزيه"
+    }));
+  expect(calls.filter(call => call.action === "save_floor_monitor_assignments").length).toBe(1);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 
   const result = await page.evaluate(() => ({
     floor: state.floorMonitorAssignments,
