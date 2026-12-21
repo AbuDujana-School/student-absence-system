@@ -4750,12 +4750,13 @@
       }
       const officialAssignments = Array.isArray(examDistributionWorkspace.officialSnapshot?.assignments)
         ? examDistributionWorkspace.officialSnapshot.assignments : [];
+      // Legacy official snapshots may store committee seats in a compact
+      // UID/teacher-ID shape, while the active projection is fully hydrated
+      // with date/time and default flags. Compare the actual seat identity and
+      // manual exceptions, not representation-only hydration fields.
       const committeeAssignmentSignature = rows => canonicalExamJson(
         (Array.isArray(rows) ? rows : []).map(item => ({
           uid:String(item?.uid || ''),
-          date:String(item?.date || ''),
-          startMin:Number.isSafeInteger(item?.startMin) ? item.startMin : null,
-          endMin:Number.isSafeInteger(item?.endMin) ? item.endMin : null,
           inv1Id:String(item?.inv1?.id || item?.inv1Id || ''),
           inv2Id:String(item?.inv2?.id || item?.inv2Id || ''),
           inv1Manual:item?.inv1?.externalManual === true ? item.inv1 : (item?.inv1Manual || null),
@@ -4767,9 +4768,22 @@
           dashboardManualOverride:item?.dashboardManualOverride || null
         })).sort((a,b) => a.uid.localeCompare(b.uid))
       );
+      const officialScheduleSignature = snapshot => canonicalExamJson(
+        (Array.isArray(snapshot?.examSchedule) ? snapshot.examSchedule : []).map(item => ({
+          id:String(item?.id || item?.uid || ''),
+          stageId:String(item?.stageId || item?.grade || ''),
+          date:String(item?.date || ''),
+          startMin:Number.isSafeInteger(item?.startMin) ? item.startMin : null,
+          endMin:Number.isSafeInteger(item?.endMin) ? item.endMin : null,
+          subject:String(item?.subject || ''),
+          periodId:String(item?.periodId || '')
+        })).sort((a,b) => a.id.localeCompare(b.id))
+      );
       const committeeAssignmentsChanged =
         committeeAssignmentSignature(committees) !==
-        committeeAssignmentSignature(officialAssignments);
+          committeeAssignmentSignature(officialAssignments) ||
+        officialScheduleSignature(currentCoreSnapshot) !==
+          officialScheduleSignature(examDistributionWorkspace.officialSnapshot);
       const previous={version:state.distributionVersion,at:state.lastDistributedAt,
         dirty:state.distributionDirty,audit:Array.isArray(state.auditLog)?state.auditLog.slice():[]};
       state.assignments=committees;
