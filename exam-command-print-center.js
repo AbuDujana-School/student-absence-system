@@ -3014,13 +3014,13 @@
       lines.push(period.names.length
         ? period.names.map(function (name, nameIndex) {
             return (nameIndex + 1) + '. ' + name;
-          }).join('\\n')
+          }).join('\n')
         : 'لا توجد أسماء مراقبين مسندة في التكليفات المحفوظة.');
     });
     lines.push('');
     lines.push('*والله ولي التوفيق*');
     lines.push('━━━━━━━━━━━━━');
-    return lines.join('\\n');
+    return lines.join('\n');
   }
   function renderWhatsAppDailyControls(preferredDate) {
     var section = document.getElementById('official-print-center-controls');
