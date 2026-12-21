@@ -5,6 +5,8 @@
   let searchQuery = '', history = [], mode = 'hidden', renderBusy = false, dragPayload = null, hasUnsavedChanges = false, editorView = 'board';
   let pendingCrossDayMove = null;
   let pendingFreeDayPlan=null;
+  let pendingMovementIntent=null, pendingMovementCommand=null;
+  let rotationSeatIds=[];
   let temporaryHoldIds = new Set();
   // Staged committee seats are kept separately from the teacher hold pool.
   // Keys identify a real committee seat; no committee/date data is copied.
@@ -571,12 +573,15 @@
       '" data-editor-slot="'+slot+'"'+(selected?' aria-label="مقعد متاح لإسناد المعلم المحدد"':'')+'><strong>مقعد '+(slot==='inv1'?'الأول':'الثاني')+' شاغر</strong>'+
       '<small>'+(selected?'اضغط هنا لإسناد المعلم المحدد':'اسحب معلماً أو حدده ثم اختر المقعد')+'</small></div>';
     const override=row.dashboardManualOverride?.nationalityOverride===true&&stageKey(row)==='grade9'&&teacherNat(teacher)==='وافد';
+    const rotateId=movementSeatId(row.uid,slot),rotationPicked=rotationSeatIds.includes(rotateId);
+    const rotateButton=which==='edit'&&!paid(row)&&['grade9','grade10','grade11'].includes(stageKey(row))
+      ?'<button type="button" data-editor-rotate-pick data-editor-rotate-uid="'+uid+'" data-editor-rotate-slot="'+slot+'" aria-pressed="'+(rotationPicked?'true':'false')+'">'+(rotationPicked?'إلغاء التدوير':'اختيار للتدوير')+'</button>':'';
     return '<div class="edm-ie-seat occupied'+(override?' override':'')+(selected?' drop-ready':'')+'" data-editor-drop="true" data-editor-uid="'+uid+
       '" data-editor-slot="'+slot+'"><div class="edm-ie-person" '+(editable?'draggable="true" data-editor-drag="seat" data-editor-uid="'+uid+
       '" data-editor-slot="'+slot+'"':'')+'><div><strong>'+esc(teacherName(teacher))+'</strong><small>'+
       esc(teacher.subject||'التخصص غير محدد')+' · '+esc(teacherNat(teacher)||'الجنسية غير مؤكدة')+
       (override?' · <b>استثناء التاسع</b>':'')+'</small></div>'+
-      (editable?'<div class="edm-ie-seat-actions"><button type="button" data-editor-pick-seat="'+uid+'|'+slot+'">نقل</button>'+
+      (editable?'<div class="edm-ie-seat-actions"><button type="button" data-editor-pick-seat="'+uid+'|'+slot+'">حركة</button>'+rotateButton+
       (which==='edit'&&teacher?.externalManual!==true?'<button type="button" class="free-day" data-editor-free-day data-editor-free-day-uid="'+uid+'" data-editor-free-day-slot="'+slot+'" data-editor-free-day-teacher="'+esc(teacher.id)+'">إفراغ اليوم</button>':'')+
       '<button type="button" class="store" data-editor-store="'+uid+'|'+slot+'">نقل للحفظ المؤقت</button></div>':'')+
       '</div>'+teacherMeta(teacher,stats.get(String(teacher.id)),rows)+'</div>';
@@ -907,11 +912,15 @@
         ?'<button type="button" class="matrix-free-day" data-editor-free-day data-editor-free-day-uid="'+esc(row.uid)+
           '" data-editor-free-day-slot="'+slot+'" data-editor-free-day-teacher="'+esc(teacherId)+'" title="استبدال جميع تكليفات هذا المعلم في هذا اليوم ببدلاء متاحين">إفراغ اليوم</button>'
         :'';
+      const rotateId=movementSeatId(row.uid,slot),rotationPicked=rotationSeatIds.includes(rotateId);
+      const rotateAction=which==='edit'&&teacherId&&!paid(row)&&['grade9','grade10','grade11'].includes(stageKey(row))
+        ?'<button type="button" class="matrix-rotate-pick" data-editor-rotate-pick data-editor-rotate-uid="'+esc(row.uid)+
+          '" data-editor-rotate-slot="'+slot+'" aria-pressed="'+(rotationPicked?'true':'false')+'">'+(rotationPicked?'إلغاء التدوير':'تدوير +')+'</button>':'';
       return '<div class="matrix-task-wrap"><'+cardTag+(editable?' type="button"':'')+' class="matrix-task committee '+cardClass+' stage-'+stageKey(row)+(isSelected?' selected':'')+'"'+
         (editable?' draggable="true" tabindex="0" aria-pressed="'+(isSelected?'true':'false')+
           '" data-editor-matrix-select="true" data-editor-drag="seat" data-editor-drop="true" data-editor-uid="'+esc(row.uid)+'" data-editor-slot="'+slot+'"':'')+'>'+
         '<b>'+esc(label)+'</b><span>'+esc(stageName(stageKey(row)))+' · '+esc(row.subject||'المادة غير محددة')+'</span>'+
-        '<small>'+esc(row.start||'')+' – '+esc(row.end||'')+' · '+fmtHours(committeeHours(row))+' س</small></'+cardTag+'>'+freeDayAction+'</div>';
+        '<small>'+esc(row.start||'')+' – '+esc(row.end||'')+' · '+fmtHours(committeeHours(row))+' س</small></'+cardTag+'>'+rotateAction+freeDayAction+'</div>';
     };
     const header='<thead><tr><th class="matrix-index-head">م</th><th class="matrix-teacher-head">اسم المعلم / التخصص</th>'+
       dates.map(date=>{
@@ -1329,6 +1338,8 @@ function renderKpis(rows,computed,validationDeferred=false) {
       id+' .matrix-free-day{align-self:stretch;padding:3px 5px;border:1px solid #f3b5a8;border-radius:6px;background:#fff7f5;color:#9f2d20;font-size:9px;font-weight:950;white-space:nowrap}',
       id+' .matrix-free-day:hover,'+id+' .edm-ie-seat-actions .free-day:hover{background:#fee2e2;border-color:#dc6b55}',
       id+' .edm-ie-seat-actions .free-day{border-color:#f3b5a8;background:#fff7f5;color:#9f2d20}',
+      id+' .edm-ie-seat-actions button[data-editor-rotate-pick],'+id+' .matrix-rotate-pick{border-color:#99c6b5;background:#ecfdf5;color:#065f46;font-weight:950}',
+      id+' .edm-ie-seat-actions button[data-editor-rotate-pick][aria-pressed=true],'+id+' .matrix-rotate-pick[aria-pressed=true]{border-color:#0f766e;background:#0f766e;color:#fff;box-shadow:0 0 0 2px rgba(15,118,110,.16)}',
       id+' .edm-ie-free-day-overlay{position:fixed;inset:0;z-index:100001;display:flex;align-items:center;justify-content:center;padding:14px;background:rgba(8,24,39,.62);backdrop-filter:blur(5px)}',
       id+' .edm-ie-free-day-dialog{width:min(560px,96vw);max-height:86vh;overflow:auto;border:1px solid #c59b27;border-radius:17px;background:#fff;color:#0f2a44;box-shadow:0 24px 80px rgba(0,0,0,.3);padding:17px}',
       id+' .edm-ie-free-day-dialog h3{margin:0 0 6px;font-size:17px;font-weight:950;color:#0f2a44}',
@@ -1412,6 +1423,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
         (editorView==='matrix'?renderHoursKpis(rowsCache,stats):renderKpis(rowsCache,renderSummary,validationDeferred))+'<div class="tools"><input type="search" data-editor-search placeholder="ابحث باسم المعلم أو اللجنة أو المادة..." value="'+esc(searchQuery)+'"><div class="actions">'+
         '<button type="button" class="btn'+(editorView==='matrix'?' primary':'')+'" data-editor-view="matrix">كشف رصد ساعات المراقبة التفاعلي</button>'+
         '<button type="button" class="btn'+(editorView==='board'?' primary':'')+'" data-editor-view="board">محرر التوزيع التفاعلي (حسب اللجان)</button>'+
+        (mode==='edit'?'<button type="button" class="btn" data-editor-rotate-run'+(rotationSeatIds.length<3?' disabled':'')+'>تدوير المقاعد المحددة ('+rotationSeatIds.length+')</button>':'')+
         '<button type="button" class="btn" data-editor-undo'+(!history.length?' disabled':'')+'>تراجع عن آخر حركة</button>'+
         (mode==='proposal'?'<button type="button" class="btn" data-editor-cancel-proposal'+(discardDisabled?' disabled':'')+'>إلغاء المعاينة</button>':'')+
         (editable?(mode==='edit'
@@ -1725,8 +1737,300 @@ function renderKpis(rows,computed,validationDeferred=false) {
     notify('نُفّذت الحركة؛ سيجري الفحص الشامل عند حفظ المسودة، ولم يتغير التوزيع الرسمي.','info');
     return true;
   }
+  function movementRevision() {
+    const value=Number(window.ExamDistributionWorkspace?.revision);
+    return Number.isSafeInteger(value)&&value>=0?value:null;
+  }
+  function movementSeatId(uid,slot) {
+    return window.ExamAssignmentMovementEngine?.seatId?.(uid,slot)||'';
+  }
+  function movementSeatLabel(row,slot) {
+    return (row?.committeeLabel||('لجنة رقم '+String(row?.committeeNum??row?.uid??'')))+
+      ' — '+(slot==='inv1'?'المراقب الأول':'المراقب الثاني')+' — '+dateKey(row?.date);
+  }
+  function movementSeat(uid,slot,rows=rowsCache) {
+    const row=(rows||[]).find(item=>String(item.uid)===String(uid));
+    if(!row||!['inv1','inv2'].includes(String(slot)))return null;
+    return {row,uid:String(uid),slot:String(slot),id:movementSeatId(uid,slot)};
+  }
+  function openMovementDialog(markup) {
+    root?.querySelector('#edm-ie-movement-dialog')?.remove();
+    root?.insertAdjacentHTML('beforeend',
+      '<div id="edm-ie-movement-dialog" role="presentation" style="position:fixed;inset:0;z-index:100010;background:rgba(15,23,42,.62);display:flex;align-items:center;justify-content:center;padding:14px">'+
+      '<section role="dialog" aria-modal="true" aria-labelledby="edm-ie-movement-title" style="width:min(640px,96vw);max-height:88vh;overflow:auto;background:#fff;border:1px solid #cbd5e1;border-radius:17px;padding:18px;box-shadow:0 22px 70px rgba(0,0,0,.3);direction:rtl;color:#0f172a">'+markup+'</section></div>');
+  }
+  function closeMovementDialog() {
+    pendingMovementIntent=null;pendingMovementCommand=null;
+    root?.querySelector('#edm-ie-movement-dialog')?.remove();
+  }
+  function movementCommandOptions(intent) {
+    if(intent.operationType==='SWAP')return {firstSeatId:intent.sourceSeatId,secondSeatId:intent.targetSeatId};
+    if(intent.operationType==='MOVE')return {
+      sourceSeatId:intent.sourceSeatId,targetSeatId:intent.targetSeatId,
+      displacedDestination:intent.displacedDestination||''
+    };
+    return {seatIds:intent.seatIds||[],direction:intent.direction||'forward'};
+  }
+  function compilePendingMovement() {
+    if(!pendingMovementIntent)return false;
+    const revision=movementRevision();
+    if(revision===null){notify('تعذر قراءة إصدار المسودة السحابي؛ لم تُنشأ الحركة.','error');return false;}
+    const engine=window.ExamAssignmentMovementEngine;
+    if(!engine?.buildCommand){notify('محرك حركات التكليفات غير محمل في هذه النسخة.','error');return false;}
+    const result=engine.buildCommand(pendingMovementIntent.operationType,
+      movementCommandOptions(pendingMovementIntent),rowsCache,revision);
+    if(!result?.ok){pendingMovementCommand=null;notify(result?.reason||'تعذر إعداد أمر الحركة.','error');return false;}
+    pendingMovementCommand=result.command;
+    const descriptions=pendingMovementCommand.assignments.map(change=>{
+      const item=(rowsCache||[]).flatMap(row=>['inv1','inv2'].map(slot=>({row,slot,id:movementSeatId(row.uid,slot)})))
+        .find(value=>value.id===change.seatId);
+      const teacher=change.assignedTeacherId?rosterTeacher(change.assignedTeacherId):null;
+      return '<li><strong>'+esc(movementSeatLabel(item?.row,item?.slot))+'</strong>: '+
+        esc(teacher?teacherName(teacher):'مقعد شاغر')+'</li>';
+    }).join('');
+    const summary=root?.querySelector('#edm-ie-movement-summary');
+    if(summary)summary.innerHTML=
+      '<div style="margin-top:10px;padding:10px;border:1px solid #a7f3d0;background:#ecfdf5;border-radius:10px;color:#064e3b">'+
+      '<strong>معاينة '+esc(pendingMovementCommand.operationType)+' · إصدار '+esc(pendingMovementCommand.expectedVersion)+'</strong>'+
+      '<ul style="margin:7px 0 0;padding-right:20px;line-height:1.8">'+descriptions+'</ul>'+
+      (pendingMovementCommand.heldTeacherIds.length
+        ?'<p style="margin:6px 0 0;font-weight:800;color:#92400e">سيُنقل '+esc(teacherName(rosterTeacher(pendingMovementCommand.displacedTeacherId)))+' إلى الحفظ المؤقت بناءً على اختيارك الصريح.</p>':'')+
+      '</div>';
+    const confirm=root?.querySelector('[data-eame-confirm]');
+    if(confirm){confirm.disabled=false;confirm.style.opacity='1';}
+    return true;
+  }
+  function showMovementChoices(source,target) {
+    const occupied=!!target.row[target.slot]?.id;
+    pendingMovementIntent={
+      sourceSeatId:source.id,targetSeatId:target.id,
+      sourceUid:source.uid,sourceSlot:source.slot,targetUid:target.uid,targetSlot:target.slot,
+      sourceTeacherId:String(source.row[source.slot]?.id||''),
+      targetTeacherId:String(target.row[target.slot]?.id||''),
+      operationType:'MOVE',displacedDestination:''
+    };
+    const sourceName=teacherName(source.row[source.slot]);
+    const targetName=target.row[target.slot]?.id?teacherName(target.row[target.slot]):'مقعد شاغر';
+    let options='';
+    if(occupied){
+      options='<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0">'+
+        '<button type="button" data-eame-mode="SWAP" style="padding:11px;border:1px solid #0f766e;border-radius:10px;background:#ecfdf5;color:#065f46;font-weight:900">SWAP — تبديل</button>'+
+        '<button type="button" data-eame-mode="MOVE" style="padding:11px;border:1px solid #64748b;border-radius:10px;background:#f8fafc;color:#0f172a;font-weight:900">MOVE — نقل</button></div>'+
+        '<div id="edm-ie-movement-destinations" style="display:none;padding:10px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc">'+
+        '<strong>حدد وجهة '+esc(targetName)+' صراحةً:</strong><div style="display:grid;gap:7px;margin-top:8px">'+
+        '<button type="button" data-eame-displaced="source-seat" style="padding:9px;border:1px solid #0f766e;border-radius:9px;background:#fff;color:#065f46;font-weight:800">مقعد المصدر الذي سيصبح شاغراً</button>'+
+        '<button type="button" data-eame-displaced="temporary-hold" style="padding:9px;border:1px solid #d97706;border-radius:9px;background:#fff;color:#92400e;font-weight:800">الحفظ المؤقت — باختيار صريح</button></div></div>';
+    }else{
+      options='<p style="margin:10px 0;padding:9px;border:1px solid #a7f3d0;border-radius:9px;background:#ecfdf5;color:#065f46;font-weight:800">المقعد الهدف شاغر؛ ستنتقل إليه مباشرةً وتصبح خانة المصدر شاغرة.</p>';
+      compilePendingMovement();
+    }
+    openMovementDialog(
+      '<h3 id="edm-ie-movement-title" style="font-size:18px;font-weight:900;margin:0 0 8px">تأكيد حركة المقاعد</h3>'+
+      '<p style="font-size:13px;line-height:1.8;color:#334155;margin:0">المصدر: <strong>'+esc(sourceName)+'</strong> في '+esc(movementSeatLabel(source.row,source.slot))+
+      '<br>الهدف: <strong>'+esc(targetName)+'</strong> في '+esc(movementSeatLabel(target.row,target.slot))+'</p>'+
+      options+
+      '<div id="edm-ie-movement-summary"></div>'+
+      '<div style="display:flex;gap:8px;justify-content:flex-start;margin-top:14px">'+
+      '<button type="button" data-eame-confirm disabled style="padding:10px 16px;border:0;border-radius:9px;background:#0f766e;color:#fff;font-weight:900;opacity:.55">تأكيد وحفظ المسودة</button>'+
+      '<button type="button" data-eame-cancel style="padding:10px 16px;border:1px solid #cbd5e1;border-radius:9px;background:#f8fafc;color:#334155;font-weight:800">إلغاء</button></div>'+
+      '<p style="font-size:11px;color:#64748b;margin:10px 0 0">الحركة لا تعتمد التوزيع رسمياً. لا تُغيّر التصحيح الجماعي أو مواعيد الاختبارات أو المقاعد خارج نطاقها.</p>'
+    );
+    if(!occupied)compilePendingMovement();
+  }
+  function previewCommitteeMovement(sourceData,targetUid,targetSlot) {
+    if(currentMode()!=='edit'||examCloudAccess?.canManage!==true||
+       examCloudAccess?.isGeneralAdmin!==true||EXAM_COMMITTEES_VIEWER_MODE===true){
+      notify('محرك الحركات متاح لمدير النظام العام داخل تعديل التوزيع المعتمد فقط.','warning');return false;
+    }
+    const source=movementSeat(sourceData?.fromUid,sourceData?.fromSlot);
+    const target=movementSeat(targetUid,targetSlot);
+    if(!source||!target||source.id===target.id||!source.row[source.slot]?.id){
+      notify('تعذر تحديد مقعد المصدر والهدف؛ حدّث المحرر ثم أعد الاختيار.','warning');return false;
+    }
+    if(String(source.row[source.slot]?.id)!==String(sourceData?.teacherId||'')){
+      notify('تغير شاغل مقعد المصدر بعد تحديده؛ حدّث المعاينة.','warning');return false;
+    }
+    if((source.slot==='inv2'&&requiredSeats(source.row)!==2)||
+       (target.slot==='inv2'&&requiredSeats(target.row)!==2)){
+      notify('أحد المقاعد غير مطلوب وفق إعداد اللجنة الحالي.','warning');return false;
+    }
+    if(paid(source.row)||paid(target.row)||
+       !['grade9','grade10','grade11'].includes(stageKey(source.row))||
+       !['grade9','grade10','grade11'].includes(stageKey(target.row))){
+      notify('الحركة بين مقاعد الصفوف 9–11 فقط؛ الصف 12 محمي بحاجز مستقل.','error');return false;
+    }
+    showMovementChoices(source,target);
+    return true;
+  }
+  function strictMovementEligibility(teacher,target,rows,ignoredUids,slot,authorizedSeatIds) {
+    if(!teacher?.id)return 'المعلم غير موجود في الدليل.';
+    const day=dateKey(target?.date),id=String(teacher.id);
+    if(!['grade9','grade10','grade11'].includes(stageKey(target))||paid(target))
+      return 'لا يجوز إسناد مقعد الصف 12 عبر محرك حركات 9–11.';
+    if(ConstraintValidator.isExcused(teacher,day))return 'لدى المعلم إعفاء أو استثناء مانع في هذا التاريخ.';
+    if(ConstraintValidator.isGradingReleaseDay(teacher,day,getReleaseMap()))
+      return 'المعلم ضمن مجموعة تصحيح في هذا التاريخ؛ لا يسمح بسحبه فردياً.';
+    if((Array.isArray(state?.reserveTeacherAssignments)?state.reserveTeacherAssignments:[])
+      .some(item=>dateKey(item?.date)===day&&String(item?.teacherId||'')===id))
+      return 'لدى المعلم تكليف احتياط فعلي في هذا التاريخ.';
+    if((Array.isArray(state?.floorMonitorAssignments)?state.floorMonitorAssignments:[])
+      .some(item=>dateKey(item?.date)===day&&String(item?.teacherId||'')===id))
+      return 'لدى المعلم تكليف مراقب دور في هذا التاريخ.';
+    if(!teacherCanMonitorExamStage(teacher,target.stageId||target.grade))
+      return 'المعلم غير مؤهل للمرحلة المطلوبة.';
+    const sibling=slot==='inv1'?'inv2':'inv1';
+    const siblingSeatId=movementSeatId(target.uid,sibling);
+    const targetForCheck={...target};
+    if(authorizedSeatIds.has(siblingSeatId))targetForCheck[sibling]=null;
+    const issue=candidateIssue(teacher,targetForCheck,rows,ignoredUids,slot);
+    return issue||'';
+  }
+  async function confirmMovementCommand() {
+    const command=pendingMovementCommand,intent=pendingMovementIntent;
+    if(!command||!intent)return false;
+    const revision=movementRevision();
+    if(revision===null||revision!==command.expectedVersion){
+      closeMovementDialog();
+      notify('تغير إصدار المسودة منذ المعاينة. لم تُنفّذ الحركة؛ حدّث التوزيع وأعد المعاينة.','warning');
+      render();return false;
+    }
+    const engine=window.ExamAssignmentMovementEngine;
+    const rebuilt=engine?.buildCommand?.(intent.operationType,movementCommandOptions(intent),rowsCache,revision);
+    if(!rebuilt?.ok||JSON.stringify(rebuilt.command.before)!==JSON.stringify(command.before)){
+      closeMovementDialog();
+      notify('تغير أحد المقاعد بعد المعاينة. رُفض الحفظ بالكامل؛ أعد المعاينة.','warning');
+      render();return false;
+    }
+    const authorized=new Set(command.authorizedSeatIds);
+    const seatById=new Map();
+    rowsCache.forEach(row=>['inv1','inv2'].forEach(slot=>{
+      seatById.set(movementSeatId(row.uid,slot),{row,slot});
+    }));
+    for(const change of command.assignments){
+      const seat=seatById.get(change.seatId);
+      if(!seat){closeMovementDialog();notify('اختفى مقعد من نطاق الحركة. حدّث المعاينة.','warning');return false;}
+      if(change.assignedTeacherId&&seat.slot==='inv2'&&requiredSeats(seat.row)!==2){
+        closeMovementDialog();notify('المقعد الثاني لم يعد مطلوباً؛ أُلغيت الحركة دون تغيير.','error');return false;
+      }
+    }
+    const applied=engine.applyCommand(rowsCache,command,roster());
+    if(!applied?.ok){
+      closeMovementDialog();notify(applied?.reason||'فشل فحص نطاق المقاعد؛ لم تُحفظ الحركة.','error');return false;
+    }
+    // Validate every assigned teacher against the complete post-operation
+    // matrix, not against the pre-move rows with all selected committees ignored.
+    // This catches duplicate or overlapping duties among ROTATE/SWAP participants.
+    for(const change of command.assignments){
+      if(!change.assignedTeacherId)continue;
+      const seat=seatById.get(change.seatId);
+      const finalRow=applied.rows.find(item=>String(item.uid)===String(seat.row.uid));
+      const teacher=rosterTeacher(change.assignedTeacherId);
+      const issue=strictMovementEligibility(
+        teacher,finalRow,applied.rows,new Set([String(finalRow?.uid||'')]),seat.slot,new Set()
+      );
+      if(issue){
+        closeMovementDialog();notify('رُفضت الحركة بعد فحص التشكيلة الناتجة: '+issue+' لم يتغير أي مقعد.','error');return false;
+      }
+    }
+    for(const row of applied.rows){
+      if(row.inv1?.id&&row.inv2?.id&&String(row.inv1.id)===String(row.inv2.id)){
+        closeMovementDialog();notify('لا يجوز إسناد المعلم نفسه إلى مقعدي اللجنة. لم يتغير التوزيع.','error');return false;
+      }
+    }
+    const before=makeSnapshot(rowsCache);
+    for(const id of command.authorizedSeatIds){
+      const seat=seatById.get(id);
+      const row=applied.rows.find(item=>String(item.uid)===String(seat.row.uid));
+      const assigned=row?.[seat.slot]||null;
+      setLock(seat.row.uid,seat.slot,assigned,'edit');
+    }
+    (command.heldTeacherIds||[]).forEach(id=>temporaryHoldIds.add(String(id)));
+    const actionText='محرك حركات التكليفات '+command.operationType+' ('+command.operationId+'): '+
+      command.assignments.map(change=>{
+        const seat=seatById.get(change.seatId);
+        return movementSeatLabel(seat?.row,seat?.slot)+' ← '+(change.assignedTeacherId
+          ?teacherName(rosterTeacher(change.assignedTeacherId)):'مقعد شاغر');
+      }).join('؛ ')+
+      (command.heldTeacherIds?.length?'؛ حُفظ المعلم المزاح في الحفظ المؤقت باختيار المستخدم.':'')+
+      '؛ المقاعد المصرح بها فقط: '+command.authorizedSeatIds.join(', ')+'.';
+    history.push(before);if(history.length>40)history.shift();
+    closeMovementDialog();selected=null;rotationSeatIds=[];
+    const saved=saveRows(applied.rows,'edit',before,actionText);
+    if(!saved){
+      history.pop();restoreMutationState(before);
+      notify('تعذر تطبيق الحركة؛ أُعيدت الحالة السابقة بالكامل.','error');return false;
+    }
+    const persisted=await saveDraft();
+    if(!persisted){
+      if(examCloudConflict===true){
+        state.assignments=cloneRows(before.rows);
+        restoreMutationState(before);
+        hasUnsavedChanges=false;derivedStateDirty=false;
+        history.pop();render();
+        notify('رفض الخادم الحركة لأن إصدار المسودة أصبح قديماً؛ أُلغيت محلياً وسحابياً بالكامل. حدّث المعاينة قبل إعادة المحاولة.','warning');
+        return false;
+      }
+      notify('نُفذت الحركة في مسودة المحرر، لكن تعذر تأكيد حفظها سحابياً. بقيت غير معتمدة؛ أعد حفظ المسودة قبل المتابعة.','error');
+      return false;
+    }
+    notify('اكتملت حركة '+command.operationType+' وحُفظت المسودة. لم تتغير المقاعد الأخرى أو مواعيد الاختبارات؛ الاعتماد الرسمي منفصل.','success');
+    return true;
+  }
+  function toggleRotationSeat(uid,slot) {
+    const seat=movementSeat(uid,slot);
+    if(currentMode()!=='edit'||!seat?.row?.[slot]?.id)return false;
+    if(paid(seat.row)||!['grade9','grade10','grade11'].includes(stageKey(seat.row))||
+       (slot==='inv2'&&requiredSeats(seat.row)!==2)){
+      notify('التدوير متاح للمقاعد المشغولة في الصفوف 9–11 فقط.','warning');return false;
+    }
+    const index=rotationSeatIds.indexOf(seat.id);
+    if(index>=0)rotationSeatIds.splice(index,1);else rotationSeatIds.push(seat.id);
+    render();return true;
+  }
+  function previewRotation() {
+    const seats=rotationSeatIds.map(id=>{
+      for(const row of rowsCache)for(const slot of ['inv1','inv2'])
+        if(movementSeatId(row.uid,slot)===id)return {row,slot,id};
+      return null;
+    }).filter(Boolean);
+    if(seats.length<3||seats.length!==rotationSeatIds.length){
+      notify('حدد ثلاثة مقاعد مشغولة مختلفة على الأقل.','warning');return false;
+    }
+    if(new Set(seats.map(item=>String(item.row[item.slot]?.id||''))).size!==seats.length){
+      notify('يجب أن يشغل كل مقعد معلم مختلف حتى يكون التدوير واضحاً.','warning');return false;
+    }
+    pendingMovementIntent={operationType:'ROTATE',seatIds:seats.map(item=>item.id),direction:'forward'};
+    openMovementDialog(
+      '<h3 id="edm-ie-movement-title" style="font-size:18px;font-weight:900;margin:0 0 8px">تدوير جماعي ROTATE</h3>'+
+      '<p style="font-size:13px;line-height:1.8;color:#334155">حدد اتجاه الدورة؛ ستنتقل أسماء المعلمين بين المقاعد المحددة فقط كوحدة واحدة.</p>'+
+      '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0">'+
+      '<button type="button" data-eame-direction="forward" style="padding:10px;border:1px solid #0f766e;border-radius:9px;background:#ecfdf5;color:#065f46;font-weight:900">الاتجاه الأول</button>'+
+      '<button type="button" data-eame-direction="reverse" style="padding:10px;border:1px solid #64748b;border-radius:9px;background:#f8fafc;color:#0f172a;font-weight:900">الاتجاه العكسي</button></div>'+
+      '<div id="edm-ie-movement-summary"></div>'+
+      '<div style="display:flex;gap:8px;justify-content:flex-start;margin-top:14px">'+
+      '<button type="button" data-eame-confirm disabled style="padding:10px 16px;border:0;border-radius:9px;background:#0f766e;color:#fff;font-weight:900;opacity:.55">تأكيد التدوير وحفظ المسودة</button>'+
+      '<button type="button" data-eame-cancel style="padding:10px 16px;border:1px solid #cbd5e1;border-radius:9px;background:#f8fafc;color:#334155;font-weight:800">إلغاء</button></div>'+
+      '<p style="font-size:11px;color:#64748b;margin:10px 0 0">لا تتغير بيانات المقعد أو أي تكليف خارج المقاعد المختارة.</p>'
+    );
+    compilePendingMovement();return true;
+  }
+  function selectMovementDirection(direction) {
+    if(!pendingMovementIntent||pendingMovementIntent.operationType!=='ROTATE')return false;
+    pendingMovementIntent.direction=direction==='reverse'?'reverse':'forward';
+    pendingMovementCommand=null;
+    return compilePendingMovement();
+  }
+
   function move(source,targetUid,targetSlot) {
     const which=currentMode();if(!['proposal','edit'].includes(which)||!source?.teacherId)return false;
+    if(which==='edit'&&source?.fromUid){
+      const sourceSeatRow=rowsCache.find(row=>String(row.uid)===String(source.fromUid));
+      const targetSeatRow=rowsCache.find(row=>String(row.uid)===String(targetUid));
+      const coreStages=['grade9','grade10','grade11'];
+      if(sourceSeatRow&&targetSeatRow&&!paid(sourceSeatRow)&&!paid(targetSeatRow)&&
+         coreStages.includes(stageKey(sourceSeatRow))&&coreStages.includes(stageKey(targetSeatRow)))
+        return previewCommitteeMovement(source,targetUid,targetSlot);
+    }
     const rows=cloneRows(rowsCache),target=rows.find(row=>String(row.uid)===String(targetUid));
     if(!target||!['inv1','inv2'].includes(targetSlot))return false;
     if(targetSlot==='inv2'&&requiredSeats(target)!==2){notify('هذه اللجنة لا تتطلب مراقباً ثانياً وفق الإعداد الحالي.','warning');return false;}
@@ -1736,6 +2040,11 @@ function renderKpis(rows,computed,validationDeferred=false) {
     }
     if(source.fromUid===String(targetUid)&&sourceSlot===targetSlot){selected=null;render();return false;}
     const targetPerson=clonePerson(target[targetSlot]);
+    if(which==='edit'&&!sourceRow&&targetPerson?.id&&
+       ['grade9','grade10','grade11'].includes(stageKey(target))&&!paid(target)){
+      notify('المقعد الهدف مشغول. انقل شاغله إلى وجهة محددة صراحةً أولاً، ثم أعد الإسناد؛ لم يُنقل إلى الحفظ المؤقت تلقائياً.','warning');
+      return false;
+    }
     const ignored=new Set([String(targetUid)]);if(source.fromUid)ignored.add(String(source.fromUid));
     const person=rosterTeacher(source.teacherId);if(!person){notify('لم نعثر على المعلم في دليل المدرسة.','error');return false;}
     const before=makeSnapshot(rowsCache);
@@ -1876,6 +2185,10 @@ function renderKpis(rows,computed,validationDeferred=false) {
     return issue;
   }
   function moveMatrixCardAcrossDays(data,targetTeacherId,targetUid,targetSlot) {
+    if(currentMode()==='edit'){
+      notify('تم إيقاف مسار النقل القديم بين خلايا المعلمين مؤقتاً حتى لا يودع مراقبين في الحفظ المؤقت تلقائياً. اختر مقعد لجنة مصدراً ثم بطاقة لجنة هدفاً في المصفوفة.','warning');
+      return false;
+    }
     const issue=matrixCardDropIssue(data,targetTeacherId,
       rowsCache.find(row=>String(row.uid)===String(targetUid))?.date);
     if(issue){notify(issue,'error');return false;}
@@ -1930,6 +2243,10 @@ function renderKpis(rows,computed,validationDeferred=false) {
     return true;
   }
   function moveMatrixCardToTeacher(data,targetTeacherId,targetDate) {
+    if(currentMode()==='edit'){
+      notify('اختر بطاقة لجنة هدفاً محددة بدلاً من خلية المعلم العامة؛ لا يُنقل أي شاغل إلى الحفظ المؤقت دون اختيار صريح.','warning');
+      return false;
+    }
     const issue=matrixCardDropIssue(data,targetTeacherId,targetDate);
     if(issue){notify(issue,'error');return false;}
     const sourceRow=rowsCache.find(row=>String(row.uid)===String(data?.fromUid||''));
@@ -2349,27 +2666,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
   function approve(){if(mode==='proposal')byId('edm-proposal-approve')?.click();else if(mode==='edit')byId('exam-workspace-approve-edit')?.click();}
   function activateMatrixTargetCell(matrixCell) {
     if(!matrixCell||!selected||currentMode()!=='edit')return false;
-    const targetTeacherId=String(matrixCell.dataset.editorTargetTeacher||'');
-    if(targetTeacherId===String(selected.teacherId||'')){
-      selected=null;
-      root?.querySelectorAll('.matrix-task.committee.selected').forEach(item=>{
-        item.classList.remove('selected');item.setAttribute('aria-pressed','false');
-      });
-      notify('أُلغي تحديد بطاقة اللجنة.','info');
-      return true;
-    }
-    const source={...selected};
-    selected=null;
-    const moved=moveMatrixCardToTeacher(source,targetTeacherId,
-      String(matrixCell.dataset.editorTargetDate||''));
-    if(!moved){
-      selected=source;
-      const selectedCard=[...(root?.querySelectorAll('.matrix-task.committee[data-editor-uid][data-editor-slot]')||[])]
-        .find(item=>item.dataset.editorUid===String(source.fromUid||'')&&
-          item.dataset.editorSlot===String(source.fromSlot||''));
-      selectedCard?.classList.add('selected');
-      selectedCard?.setAttribute('aria-pressed','true');
-    }
+    notify('لإتمام حركة آمنة، اختر بطاقة لجنة هدفاً محددة بدلاً من خلية اليوم العامة. اختر المقعد الفعلي حتى لا يُنقل أي معلم إلى الحفظ المؤقت ضمنياً.','info');
     return true;
   }
   function activateMatrixCard(matrixCard) {
@@ -2394,16 +2691,18 @@ function renderKpis(rows,computed,validationDeferred=false) {
         });
         matrixCard.classList.add('selected');
         matrixCard.setAttribute('aria-pressed','true');
-        notify('تم تحديد بطاقة '+(row.committeeLabel||('لجنة '+(row.committeeNum||'')))+
-          ' بدلاً من البطاقة السابقة.','info');
+        notify('تم تحديد بطاقة مصدر جديدة للمعلم نفسه.','info');
         return true;
       }
-      if(!selected.fromUid){
-        move({...selected},uid,slot);
+      if(selected.fromUid){
+        const source={...selected};
+        selected=null;
+        const ok=previewCommitteeMovement(source,uid,slot);
+        if(!ok)selected=source;
         return true;
       }
-      const cell=matrixCard.closest('[data-editor-matrix-drop="true"]');
-      if(cell){activateMatrixTargetCell(cell);return true;}
+      move({...selected},uid,slot);
+      return true;
     }
     selected={teacherId:String(teacher.id),fromUid:uid,fromSlot:slot};
     root?.querySelectorAll('.matrix-task.committee.selected').forEach(item=>{
@@ -2411,13 +2710,45 @@ function renderKpis(rows,computed,validationDeferred=false) {
     });
     matrixCard.classList.add('selected');
     matrixCard.setAttribute('aria-pressed','true');
-    notify('تم تحديد '+teacherName(teacher)+' من '+(row.committeeLabel||('لجنة '+(row.committeeNum||'')))+
-      '. اختر خلية المعلم واليوم الهدف؛ وإذا كان اليوم مختلفاً فستختار لجنة من مقاعد ذلك اليوم.','info');
+    notify('تم تحديد مقعد المصدر. اختر بطاقة لجنة هدفاً لإظهار SWAP أو MOVE؛ ويمكن تحديد ثلاثة مقاعد أو أكثر للتدوير.','info');
     return true;
   }
   function clickHandler(event) {
     const button=event.target.closest('button');
     if(button){
+      if(button.matches('[data-eame-cancel]')){closeMovementDialog();render();return;}
+      if(button.matches('[data-eame-mode]')){
+        const mode=String(button.dataset.eameMode||'');
+        if(!pendingMovementIntent)return;
+        if(mode==='SWAP'){
+          pendingMovementIntent.operationType='SWAP';
+          pendingMovementIntent.displacedDestination='';
+          pendingMovementCommand=null;
+          compilePendingMovement();
+          const box=root?.querySelector('#edm-ie-movement-destinations');if(box)box.style.display='none';
+        }else if(mode==='MOVE'){
+          pendingMovementIntent.operationType='MOVE';
+          pendingMovementCommand=null;
+          const box=root?.querySelector('#edm-ie-movement-destinations');if(box)box.style.display='block';
+          const summary=root?.querySelector('#edm-ie-movement-summary');if(summary)summary.innerHTML='';
+          const confirm=root?.querySelector('[data-eame-confirm]');if(confirm)confirm.disabled=true;
+        }
+        return;
+      }
+      if(button.matches('[data-eame-displaced]')){
+        if(!pendingMovementIntent)return;
+        pendingMovementIntent.operationType='MOVE';
+        pendingMovementIntent.displacedDestination=String(button.dataset.eameDisplaced||'');
+        compilePendingMovement();return;
+      }
+      if(button.matches('[data-eame-direction]')){
+        selectMovementDirection(button.dataset.eameDirection);return;
+      }
+      if(button.matches('[data-eame-confirm]')){confirmMovementCommand();return;}
+      if(button.matches('[data-editor-rotate-pick]')){
+        toggleRotationSeat(button.dataset.editorRotateUid,button.dataset.editorRotateSlot);return;
+      }
+      if(button.matches('[data-editor-rotate-run]')){previewRotation();return;}
       if(button.matches('[data-editor-free-day]')){
         previewFreeDay(button.dataset.editorFreeDayUid,button.dataset.editorFreeDaySlot,button.dataset.editorFreeDayTeacher);return;
       }
@@ -2961,6 +3292,6 @@ function renderKpis(rows,computed,validationDeferred=false) {
     render();
   },hasStagedSeats:()=>stagedSeatKeys.size>0,getStagedSeatCount:()=>stagedSeatKeys.size,
   hasTemporaryHeldTeachers:()=>temporaryHoldIds.size>0,getTemporaryHeldTeacherCount:()=>temporaryHoldIds.size,
-  resetState:()=>{temporaryHoldIds.clear();stagedSeatKeys.clear();pendingCrossDayMove=null;pendingFreeDayPlan=null;standbyBasicByTeacherDateCache.clear();standbyPlanCacheKey='';standbyPlanCacheValue=null;dragValidationCache.clear();hasUnsavedChanges=false;derivedStateDirty=false;history=[];selected=null;render();},get hasUnsavedChanges(){return hasUnsavedChanges;},version:'1.3.0'};
+  resetState:()=>{temporaryHoldIds.clear();stagedSeatKeys.clear();pendingCrossDayMove=null;pendingFreeDayPlan=null;pendingMovementIntent=null;pendingMovementCommand=null;rotationSeatIds=[];standbyBasicByTeacherDateCache.clear();standbyPlanCacheKey='';standbyPlanCacheValue=null;dragValidationCache.clear();hasUnsavedChanges=false;derivedStateDirty=false;history=[];selected=null;render();},get hasUnsavedChanges(){return hasUnsavedChanges;},version:'1.3.0'};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();

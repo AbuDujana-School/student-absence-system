@@ -1530,38 +1530,26 @@ test("General Admin correction-day committee exception appears in WhatsApp only 
   expect(officialWhatsApp).not.toContain("مراقب اللجنة الثاني");
 });
 
-test("same-subject teacher is allowed to remain a floor monitor through official edit approval", async ({ page }) => {
+test("teacher-day matrix cells cannot silently displace a correction-sensitive monitor", async ({ page }) => {
   const payload = buildCorrectionReleaseFixture(false);
-  // A teacher given a personal exception on this date remains eligible for
-  // the manager-selected floor-monitor support duty, not for committee seats.
   payload.teachers.omani.find(teacher => teacher.id === "correction-release-math-teacher")
     .excludedDates = ["2026/12/20"];
   const floorDuty = {
-    date:"2026/12/20",
-    periodId:"1",
-    subjectKey:"الرياضيات",
+    date:"2026/12/20", periodId:"1", subjectKey:"الرياضيات",
     teacherId:"correction-release-math-teacher"
   };
   payload.floorMonitorAssignments = [floorDuty];
   const calls = await openExam(page, {
-    role:"admin",
-    payload,
-    workspaceMode:false,
-    url:APP_URL + "?mode=admin"
+    role:"admin", payload, workspaceMode:false, url:APP_URL + "?mode=admin"
   });
   await expectExamBootComplete(page);
   await ensureDistributionManagerOpen(page);
-  // The landing card now creates the official-edit workspace directly.
   await page.locator("#edm-home-edit").click();
   await expect.poll(() => page.evaluate(() =>
     window.ExamDistributionWorkspace?.activeMode || null
   ), { timeout:15000 }).toBe("edit");
-  await page.evaluate(() => {
-    recomputeDerivedState({ skipReleaseOptimization: true });
-    window.ExamInteractiveAssignmentEditor.setView("matrix");
-  });
+  await page.evaluate(() => window.ExamInteractiveAssignmentEditor.setView("matrix"));
   const matrix = page.locator("#edm-interactive-editor .edm-ie-matrix");
-  await expect(matrix).toBeVisible();
   const sourceCard = matrix.locator(
     'tr[data-editor-matrix-teacher="correction-release-monitor-1"] .matrix-task.committee'
   ).first();
@@ -1570,71 +1558,20 @@ test("same-subject teacher is allowed to remain a floor monitor through official
   );
   await sourceCard.click();
   await targetCell.click();
-  await expect(page.locator(
-    '#edm-interactive-editor [data-editor-pool="held"] [data-editor-teacher="correction-release-monitor-1"] [data-editor-unhold]'
-  )).toBeVisible();
-  await page.locator(
-    '#edm-interactive-editor [data-editor-teacher="correction-release-monitor-1"] [data-editor-unhold]'
-  ).click();
-  await expect(page.locator(
-    '#edm-interactive-editor [data-editor-pool="held"] [data-editor-teacher="correction-release-monitor-1"]'
-  )).toHaveCount(0);
-  await expect(page.locator('[data-editor-save-approve]')).toBeVisible();
-  const combinedApprovalGate = await page.evaluate(() => {
-    const persistent = window.ExamInteractiveAssignmentEditor.getPersistentState();
-    const button = document.querySelector('[data-editor-save-approve]');
-    return {
-      canApprove: window.ExamDistributionWorkspace?.canApproveOfficialEdit,
-      activeMode: window.ExamDistributionWorkspace?.activeMode,
-      cloudTone: document.getElementById("exam-cloud-status")?.dataset.tone || "",
-      cloudStatus: document.getElementById("exam-cloud-status")?.textContent || "",
-      pageButtonDisabled: document.getElementById("exam-workspace-approve-edit")?.disabled,
-      pageButtonHidden: document.getElementById("exam-workspace-approve-edit")?.classList.contains("hidden"),
-      temporaryHoldIds: persistent.temporaryHoldIds,
-      stagedSeatKeys: persistent.stagedSeatKeys,
-      editorButtonDisabled: button?.disabled,
-      editorButtonTitle: button?.title,
-      hasUnsavedChanges: window.ExamInteractiveAssignmentEditor.hasUnsavedChanges
-    };
-  });
-  console.log("[unified approval gate]", combinedApprovalGate);
-  await expect(page.locator('[data-editor-save-approve]')).toBeEnabled();
-  const beforeApproval = await page.evaluate(() => ({
-    draftMonitor: state.assignments.find(item => item.uid === "correction-release-math-exam_c1")?.inv1?.id || "",
-    officialMonitor: StorageManager.serialize().officialSnapshot.assignments
-      .find(item => item.uid === "correction-release-math-exam_c1")?.inv1Id || "",
-    hasUnsaved: window.ExamInteractiveAssignmentEditor.hasUnsavedChanges
+  await expect(page.locator("#toast-container")).toContainText("اختر بطاقة لجنة هدفاً محددة");
+  const unchanged = await page.evaluate(() => ({
+    source: state.assignments.find(item => item.uid === "correction-release-math-exam_c1")?.inv1?.id || "",
+    holds: window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds,
+    hasUnsavedChanges: window.ExamInteractiveAssignmentEditor.hasUnsavedChanges,
+    floor: (state.floorMonitorAssignments || []).map(item => ({
+      date:item.date,periodId:item.periodId,subjectKey:item.subjectKey,teacherId:item.teacherId
+    }))
   }));
-  expect(beforeApproval.draftMonitor).toBe("correction-release-monitor-2");
-  expect(beforeApproval.officialMonitor).toBe("correction-release-monitor-1");
-  expect(beforeApproval.hasUnsaved).toBe(true);
-  const messageBeforeApproval = await page.evaluate(() =>
-    ExamOfficialPrintCenter.whatsappDailyMessage("2026/12/20")
-  );
-  expect(messageBeforeApproval).toContain("مراقب اللجنة الأول");
-  expect(messageBeforeApproval).not.toContain("مراقب اللجنة الثاني");
-  await page.locator('[data-editor-save-approve]').click();
-  await ensureDistributionManagerOpen(page);
-  await expect(page.locator("#exam-workspace-status"))
-    .toContainText("التشكيلة الرسمية معروضة", { timeout:20000 });
-  const persisted = calls.latestCloudPayload();
-  expect(persisted.officialSnapshot.assignments
-    .find(item => item.uid === "correction-release-math-exam_c1").inv1Id)
-    .toBe("correction-release-monitor-2");
-  const officialWhatsApp = await page.evaluate(() =>
-    ExamOfficialPrintCenter.whatsappDailyMessage("2026/12/20")
-  );
-  expect(officialWhatsApp).toContain("مراقب اللجنة الثاني");
-  expect(officialWhatsApp).not.toContain("لجنة رقم 1");
-  expect(officialWhatsApp).not.toContain("المراقب الأول");
-  expect(persisted.floorMonitorAssignments).toContainEqual(floorDuty);
-  expect(persisted.officialSnapshot).not.toHaveProperty("floorMonitorAssignments");
-  expect(persisted.officialEditWorkspace).toBeNull();
-  expect(persisted.officialSnapshot.teachers.omani
-    .find(teacher => teacher.id === "correction-release-math-teacher").excludedDates)
-    .toContain("2026/12/20");
-  expect(persisted.workspace).toBeNull();
-  expect(persisted.officialEditWorkspace).toBeNull();
+  expect(unchanged.source).toBe("correction-release-monitor-1");
+  expect(unchanged.holds).toEqual([]);
+  expect(unchanged.hasUnsavedChanges).toBe(false);
+  expect(unchanged.floor).toEqual([floorDuty]);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
 test("correction-release changes from the official view are saved to the edit draft and published only after approval", async ({ page }) => {
@@ -18221,9 +18158,11 @@ test("interactive editor defers full validation to save and leaves the official 
   await page.waitForTimeout(350);
   await expect(targetSeat).toHaveClass(/drop-ready/);
   await targetSeat.click();
-  await expect(page.locator("#toast-container")).toContainText("نُفّذت الحركة؛ سيجري الفحص الشامل عند حفظ المسودة", { timeout: 5000 });
+  const movementDialog = editor.locator("#edm-ie-movement-dialog");
+  await expect(movementDialog).toBeVisible();
+  await expect(movementDialog.locator("[data-eame-confirm]")).toBeEnabled();
   const savesBeforeFullValidation = calls.filter(call => call.action === "save_state").length;
-  await editor.locator("[data-editor-save-draft]").click();
+  await movementDialog.locator("[data-eame-confirm]").click();
   await expect(page.locator("#toast-container")).toContainText("اختبار تعارض متأخر", { timeout: 5000 });
   const afterBlockedSave = await page.evaluate(() => {
     const official = StorageManager.serialize().officialSnapshot;
@@ -20268,77 +20207,39 @@ test("interactive actual-hours matrix includes paid Grade 12 duties and adds the
   await expect(coreRow.locator(".matrix-total")).toContainText("2");
 });
 
-test("matrix committee drag patches only the source and target teacher rows", async ({ page }) => {
+test("matrix teacher-day drag refuses to move a committee without a specific target seat", async ({ page }) => {
   const payload = buildDutySwapFixture();
-  payload.monitorCountByStageDate = {
-    "grade9|2026/12/20": 1,
-    "grade9|2026/12/21": 1
-  };
+  payload.monitorCountByStageDate = { "grade9|2026/12/20":1, "grade9|2026/12/21":1 };
   payload.monitorNationalityByStageDate = {};
   payload.distributionDirty = false;
   payload.distributionVersion = 5;
   payload.lastDistributedAt = "2026-12-10T06:00:00.000Z";
   payload.assignments = [
-    { uid: "duty-day-one_c1", inv1Id: "duty-swap-teacher-1", inv2Id: null },
-    { uid: "duty-day-two_c1", inv1Id: "duty-swap-teacher-3", inv2Id: null }
+    { uid:"duty-day-one_c1",inv1Id:"duty-swap-teacher-1",inv2Id:null },
+    { uid:"duty-day-two_c1",inv1Id:"duty-swap-teacher-3",inv2Id:null }
   ];
-  const calls = await openExam(page, {
-    role: "admin",
-    payload,
-    workspaceMode: "edit"
-  });
-  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const calls = await openExam(page,{role:"admin",payload,workspaceMode:"edit"});
+  await expectExamBootComplete(page,15000);
   await page.evaluate(() => window.openExamDistributionManager());
   const editor = page.locator("#edm-interactive-editor");
-  await expect(editor).toBeVisible({ timeout: 15000 });
   await editor.locator('[data-editor-view="matrix"]').click();
-
   const matrix = editor.locator(".edm-ie-matrix");
-  const unaffectedRow = matrix.locator('tbody tr[data-editor-matrix-teacher="duty-swap-teacher-3"]');
-  await expect(unaffectedRow).toBeVisible();
-  await page.evaluate(() => {
-    window.__matrixUnaffectedRow = document.querySelector(
-      '#edm-interactive-editor .edm-ie-matrix tr[data-editor-matrix-teacher="duty-swap-teacher-3"]'
-    );
-  });
-  const orderedTeacherIdsBefore = await matrix.locator('tbody tr[data-editor-matrix-teacher]')
-    .evaluateAll(rows => rows.map(row => row.getAttribute('data-editor-matrix-teacher')));
   const sourceRow = matrix.locator('tbody tr[data-editor-matrix-teacher="duty-swap-teacher-1"]');
   const targetRow = matrix.locator('tbody tr[data-editor-matrix-teacher="duty-swap-teacher-5"]');
-  const sourceCard = sourceRow.locator('.matrix-task.committee').first();
-  const targetCell = targetRow.locator('.matrix-cell').first();
-  await installEditorDragTrace(page);
+  const sourceCard = sourceRow.locator(".matrix-task.committee").first();
+  const targetCell = targetRow.locator(".matrix-cell").first();
   await sourceCard.dragTo(targetCell);
-  const matrixTrace = await readEditorDragTrace(page);
-  console.log("[matrix native drag trace]", JSON.stringify(matrixTrace));
-  expect(matrixTrace.some(item => item.type === "pointerdown")).toBe(true);
-  expect(matrixTrace.some(item => item.type === "pointerup")).toBe(true);
-
-  await expect(targetRow.locator('.matrix-task.committee')).toContainText("اختبار أول");
-  await expect(sourceRow.locator('.matrix-empty').first()).toBeVisible();
-  const preservedUnchangedRow = await page.evaluate(() =>
-    window.__matrixUnaffectedRow === document.querySelector(
-      '#edm-interactive-editor .edm-ie-matrix tr[data-editor-matrix-teacher="duty-swap-teacher-3"]'
-    )
-  );
-  expect(preservedUnchangedRow).toBe(true);
-  const orderedRows = await matrix.locator('tbody tr[data-editor-matrix-teacher]')
-    .evaluateAll(rows => rows.map(row => ({
-      id: row.getAttribute('data-editor-matrix-teacher'),
-      order: Number(row.getAttribute('data-editor-matrix-order'))
-    })));
-  const orderedTeacherIds = orderedRows.map(row => row.id);
-  expect(orderedTeacherIds).not.toEqual(orderedTeacherIdsBefore);
-  expect(orderedTeacherIds.indexOf("duty-swap-teacher-5"))
-    .toBeLessThan(orderedTeacherIds.indexOf("duty-swap-teacher-1"));
-  expect(orderedRows.map(row => row.order)).toEqual(
-    orderedRows.map(row => row.order).slice().sort((a, b) => a - b)
-  );
-  const assignedTeacher = await page.evaluate(() =>
-    state.assignments.find(item => item.uid === "duty-day-one_c1")?.inv1?.id || ""
-  );
-  expect(assignedTeacher).toBe("duty-swap-teacher-5");
-  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+  await expect(page.locator("#toast-container")).toContainText("خلية المعلم العامة");
+  const result = await page.evaluate(() => ({
+    first:state.assignments.find(item=>item.uid==="duty-day-one_c1")?.inv1?.id||"",
+    second:state.assignments.find(item=>item.uid==="duty-day-two_c1")?.inv1?.id||"",
+    holds:window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds,
+    dirty:window.ExamInteractiveAssignmentEditor.hasUnsavedChanges
+  }));
+  expect(result).toEqual({
+    first:"duty-swap-teacher-1",second:"duty-swap-teacher-3",holds:[],dirty:false
+  });
+  expect(calls.filter(call=>call.action==="save_state")).toHaveLength(0);
 });
 
 test("staged committee cards persist after saving the official-edit draft and reloading", async ({ page }) => {
@@ -20437,177 +20338,44 @@ test("staged committee cards persist after saving the official-edit draft and re
   });
 });
 
-test("matrix supports tap-to-select and tap-to-move when native drag is unavailable", async ({ page }) => {
+test("matrix keyboard and tap selection require a specific committee-seat destination", async ({ page }) => {
   const payload = buildDutySwapFixture();
-  payload.monitorCountByStageDate = {
-    "grade9|2026/12/20": 1,
-    "grade9|2026/12/21": 1
-  };
+  payload.monitorCountByStageDate = { "grade9|2026/12/20":1, "grade9|2026/12/21":1 };
   payload.monitorNationalityByStageDate = {};
   payload.distributionDirty = false;
   payload.distributionVersion = 5;
   payload.lastDistributedAt = "2026-12-10T06:00:00.000Z";
   payload.assignments = [
-    { uid: "duty-day-one_c1", inv1Id: "duty-swap-teacher-1", inv2Id: null },
-    { uid: "duty-day-two_c1", inv1Id: "duty-swap-teacher-3", inv2Id: null }
+    { uid:"duty-day-one_c1",inv1Id:"duty-swap-teacher-1",inv2Id:null },
+    { uid:"duty-day-two_c1",inv1Id:"duty-swap-teacher-3",inv2Id:null }
   ];
-  const calls = await openExam(page, {
-    role: "admin",
-    payload,
-    workspaceMode: false
-  });
-  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const calls = await openExam(page,{role:"admin",payload,workspaceMode:false});
+  await expectExamBootComplete(page,15000);
   await page.evaluate(() => window.openExamDistributionManager());
-  await expect(page.locator("#edm-home-view")).toBeVisible();
   await page.locator("#edm-home-edit").click();
-  await expect.poll(() => page.evaluate(() =>
-    window.ExamDistributionWorkspace?.activeMode || null
-  ), { timeout: 15000 }).toBe("edit");
   const editor = page.locator("#edm-interactive-editor");
-  await expect(editor).toBeVisible({ timeout: 15000 });
   await editor.locator('[data-editor-view="matrix"]').click();
-
   const matrix = editor.locator(".edm-ie-matrix");
-  const sourceRow = matrix.locator('tbody tr[data-editor-matrix-teacher="duty-swap-teacher-1"]');
-  const targetRow = matrix.locator('tbody tr[data-editor-matrix-teacher="duty-swap-teacher-5"]');
-  const sourceCard = sourceRow.locator('.matrix-task.committee').first();
-  const targetCell = targetRow.locator('td[data-editor-matrix-drop="true"][data-editor-target-date="2026/12/20"] .matrix-keyboard-target');
-
-  await sourceCard.click();
-  await expect(sourceCard).toHaveClass(/selected/);
-  await expect(sourceCard).toHaveAttribute("aria-pressed", "true");
+  const sourceCard = matrix.locator('tr[data-editor-matrix-teacher="duty-swap-teacher-1"] .matrix-task.committee').first();
+  const targetCell = matrix.locator(
+    'td[data-editor-matrix-drop="true"][data-editor-target-teacher="duty-swap-teacher-5"][data-editor-target-date="2026/12/20"]'
+  );
   await sourceCard.focus();
-  await expect.poll(() => sourceCard.evaluate(card => document.activeElement === card)).toBe(true);
-  await page.keyboard.press("Escape");
-  await expect(sourceCard).not.toHaveClass(/selected/);
-  await sourceCard.focus();
-  await expect.poll(() => sourceCard.evaluate(card => document.activeElement === card)).toBe(true);
-  await page.keyboard.press("Space");
-  await expect(sourceCard).toHaveClass(/selected/);
-  await sourceCard.focus();
-  await page.keyboard.press("Escape");
-  await expect(sourceCard).not.toHaveClass(/selected/);
-  await sourceCard.focus();
-  await expect.poll(() => sourceCard.evaluate(card => document.activeElement === card)).toBe(true);
   await page.keyboard.press("Enter");
   await expect(sourceCard).toHaveClass(/selected/);
-  // Complete one move entirely with the keyboard: Enter on the focused source
-  // card, then Enter on the focused destination cell.
-  const targetFocus = await targetCell.evaluate(cell => {
-    cell.focus();
-    const style = getComputedStyle(cell);
-    const ancestors = [];
-    let parent = cell.parentElement;
-    while (parent && ancestors.length < 8) {
-      const parentStyle = getComputedStyle(parent);
-      ancestors.push({
-        tag: parent.tagName,
-        id: parent.id || "",
-        className: typeof parent.className === "string" ? parent.className : "",
-        inert: parent.inert === true,
-        ariaHidden: parent.getAttribute("aria-hidden") || "",
-        display: parentStyle.display,
-        visibility: parentStyle.visibility,
-        contentVisibility: parentStyle.contentVisibility,
-        tabIndex: parent.tabIndex
-      });
-      parent = parent.parentElement;
-    }
-    return {
-      focused: document.activeElement === cell,
-      activeTag: document.activeElement?.tagName || "",
-      activeId: document.activeElement?.id || "",
-      tabIndex: cell.tabIndex,
-      attribute: cell.getAttribute("tabindex"),
-      connected: cell.isConnected,
-      rects: cell.getClientRects().length,
-      rect: (() => {
-        const rect = cell.getBoundingClientRect();
-        return { x:rect.x, y:rect.y, width:rect.width, height:rect.height };
-      })(),
-      display: style.display,
-      visibility: style.visibility,
-      disabled: cell.matches(":disabled"),
-      inertAncestor: !!cell.closest("[inert]"),
-      ariaHiddenAncestor: cell.closest('[aria-hidden="true"]')?.outerHTML.slice(0,180) || "",
-      outerHTML: cell.outerHTML.slice(0,450),
-      targetTeacher: (cell.closest('[data-editor-matrix-drop="true"]') || cell).dataset.editorTargetTeacher || "",
-      targetDate: (cell.closest('[data-editor-matrix-drop="true"]') || cell).dataset.editorTargetDate || "",
-      ancestors
-    };
-  });
-  expect(targetFocus.focused,
-    "Matrix destination cell could not receive keyboard focus: " + JSON.stringify(targetFocus)
-  ).toBe(true);
+  await targetCell.focus();
   await page.keyboard.press("Enter");
-  const keyboardMoveDiagnostic = await page.evaluate(() => {
-    const row = state.assignments.find(item => item.uid === "duty-day-one_c1");
-    const target = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]
-      .find(item => item.id === "duty-swap-teacher-5");
-    const cell = document.querySelector(
-      '#edm-interactive-editor tr[data-editor-matrix-teacher="duty-swap-teacher-5"] ' +
-      '[data-editor-matrix-drop][data-editor-target-date="2026/12/20"]'
-    );
-    return {
-      assignment: row ? {
-        inv1Id: row.inv1?.id || row.inv1Id || "",
-        inv2Id: row.inv2?.id || row.inv2Id || "",
-        date: row.date,
-        stageId: row.stageId,
-        startMin: row.startMin,
-        endMin: row.endMin
-      } : null,
-      targetTeacher: target ? {
-        id: target.id, nat: target.nat, subject: target.subject,
-        stageIds: target.stageIds, stages: target.stages, grades: target.grades,
-        excludedDates: target.excludedDates
-      } : null,
-      targetCell: cell ? {
-        targetTeacher: cell.dataset.editorTargetTeacher,
-        targetDate: cell.dataset.editorTargetDate,
-        tabIndex: cell.tabIndex,
-        focused: document.activeElement === cell
-      } : null,
-      selectedCards: [...document.querySelectorAll('#edm-interactive-editor .matrix-task.committee.selected')]
-        .map(item => ({ uid: item.dataset.editorUid, slot: item.dataset.editorSlot, teacher: item.closest('tr')?.dataset.editorMatrixTeacher })),
-      counts: { ...(state.monitorCountByStageDate || {}) },
-      floorDuties: (state.floorMonitorAssignments || []).map(item => ({ teacherId: item.teacherId, date: item.date })),
-      toast: document.querySelector('#toast-container')?.innerText || "",
-      assignments: (state.assignments || []).map(item => ({
-        uid: item.uid, inv1: item.inv1?.id || item.inv1Id || "", inv2: item.inv2?.id || item.inv2Id || ""
-      }))
-    };
-  });
-  const targetCommitteeCount = await targetRow.locator('.matrix-task.committee').count();
-  expect(targetCommitteeCount,
-    "Keyboard matrix move did not render at target. Diagnostic: " + JSON.stringify(keyboardMoveDiagnostic)
-  ).toBeGreaterThan(0);
-  await expect(targetRow.locator('.matrix-task.committee')).toContainText("اختبار أول");
-  await expect(sourceRow.locator('[data-editor-matrix-date="2026/12/20"] .matrix-empty')).toBeVisible();
-  await expect(editor.locator('.matrix-task.committee.selected')).toHaveCount(0);
-
-  // Complete the second move through pointer/touch selection and a target tap.
-  const secondSourceRow = matrix.locator('tbody tr[data-editor-matrix-teacher="duty-swap-teacher-3"]');
-  const secondSourceCard = secondSourceRow.locator('.matrix-task.committee').first();
-  const secondTargetCell = targetRow.locator('[data-editor-matrix-drop="true"][data-editor-target-date="2026/12/21"]');
-  await secondSourceCard.click();
-  await expect(secondSourceCard).toHaveClass(/selected/);
-  await secondTargetCell.click();
-  await expect(targetRow.locator('.matrix-task.committee')).toHaveCount(2);
-  await expect(targetRow.locator('[data-editor-matrix-date="2026/12/21"] .matrix-task.committee'))
-    .toContainText("اختبار ثانٍ");
-  await expect(secondSourceRow.locator('[data-editor-matrix-date="2026/12/21"] .matrix-empty')).toBeVisible();
-  await expect(editor.locator('.matrix-task.committee.selected')).toHaveCount(0);
-
-  const assignedTeachers = await page.evaluate(() => ({
-    dayOne: state.assignments.find(item => item.uid === "duty-day-one_c1")?.inv1?.id || "",
-    dayTwo: state.assignments.find(item => item.uid === "duty-day-two_c1")?.inv1?.id || ""
+  await expect(page.locator("#toast-container")).toContainText("اختر بطاقة لجنة هدفاً محددة");
+  const result = await page.evaluate(() => ({
+    first:state.assignments.find(item=>item.uid==="duty-day-one_c1")?.inv1?.id||"",
+    second:state.assignments.find(item=>item.uid==="duty-day-two_c1")?.inv1?.id||"",
+    holds:window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds,
+    dirty:window.ExamInteractiveAssignmentEditor.hasUnsavedChanges
   }));
-  expect(assignedTeachers).toEqual({
-    dayOne: "duty-swap-teacher-5",
-    dayTwo: "duty-swap-teacher-5"
+  expect(result).toEqual({
+    first:"duty-swap-teacher-1",second:"duty-swap-teacher-3",holds:[],dirty:false
   });
-  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+  expect(calls.filter(call=>call.action==="save_state")).toHaveLength(0);
 });
 
 test("matrix staging drop accepts, reassigns and returns stored committee seats", async ({ page }) => {
@@ -21273,111 +21041,44 @@ test("manual edit permits three or more non-overlapping same-day committees and 
 });
 
 
-test("teacher-day matrix moves a committee duty across dates and stages through a selected target seat", async ({ page }) => {
+test("cross-day teacher-cell drops are rejected unless the administrator selects a real seat", async ({ page }) => {
   const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
   payload.examStages = [
-    { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" },
-    { id: "grade10", label: "عاشر", sections: 1, committeeNumbers: [2], sortOrder: 10, tone: "grade10" }
+    {id:"grade9",label:"تاسع",sections:1,committeeNumbers:[1],sortOrder:9,tone:"grade9"},
+    {id:"grade10",label:"عاشر",sections:1,committeeNumbers:[2],sortOrder:10,tone:"grade10"}
   ];
   payload.examSchedule = [
-    {
-      id: "cross-day-sunday-paper",
-      stageId: "grade9",
-      grade: "تاسع",
-      day: "الأحد",
-      date: "2026/12/20",
-      periodId: "1",
-      start: "08:00",
-      end: "10:00",
-      startMin: 480,
-      endMin: 600,
-      hours: 2,
-      subject: "اللغة العربية",
-      subjKeys: ["اللغة العربية"]
-    },
-    {
-      id: "cross-day-thursday-paper",
-      stageId: "grade10",
-      grade: "عاشر",
-      day: "الخميس",
-      date: "2026/12/24",
-      periodId: "1",
-      start: "08:00",
-      end: "10:00",
-      startMin: 480,
-      endMin: 600,
-      hours: 2,
-      subject: "الرياضيات",
-      subjKeys: ["الرياضيات"]
-    }
+    {id:"cross-day-sunday-paper",stageId:"grade9",grade:"تاسع",day:"الأحد",
+      date:"2026/12/20",periodId:"1",start:"08:00",end:"10:00",startMin:480,endMin:600,
+      hours:2,subject:"اللغة العربية",subjKeys:["اللغة العربية"]},
+    {id:"cross-day-thursday-paper",stageId:"grade10",grade:"عاشر",day:"الخميس",
+      date:"2026/12/24",periodId:"1",start:"08:00",end:"10:00",startMin:480,endMin:600,
+      hours:2,subject:"الرياضيات",subjKeys:["الرياضيات"]}
   ];
-  const teachers = [
-    { id: "cross-day-source", name: "معلم يوم الأحد", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10"], excludedDates: [] },
-    { id: "cross-day-target", name: "معلم اليوم الهدف", nat: "عماني", subject: "الرياضة المدرسية", directoryGroup: "activities-sports", stageIds: ["grade9", "grade10"], excludedDates: [] },
-    { id: "cross-day-displaced", name: "المراقب المزاح", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10"], excludedDates: [] }
-  ];
-  payload.teachers = { omani: teachers, expat: [] };
-  payload.monitorCountByStageDate = {
-    "grade9|2026/12/20": 1,
-    "grade10|2026/12/24": 1
-  };
+  payload.teachers = {omani:[
+    {id:"cross-day-source",name:"معلم يوم الأحد",nat:"عماني",subject:"أخصائي",
+      directoryGroup:"specialists",stageIds:["grade9","grade10"],excludedDates:[]},
+    {id:"cross-day-target",name:"معلم اليوم الهدف",nat:"عماني",subject:"أخصائي",
+      directoryGroup:"specialists",stageIds:["grade9","grade10"],excludedDates:[]},
+    {id:"cross-day-displaced",name:"المراقب المزاح",nat:"عماني",subject:"أخصائي",
+      directoryGroup:"specialists",stageIds:["grade9","grade10"],excludedDates:[]}
+  ],expat:[]};
+  payload.monitorCountByStageDate = {"grade9|2026/12/20":1,"grade10|2026/12/24":1};
   payload.monitorNationalityByStageDate = {};
   payload.assignments = [
-    {
-      uid: "cross-day-sunday-paper_c1",
-      examId: "cross-day-sunday-paper",
-      stageId: "grade9",
-      grade: "تاسع",
-      committeeNum: 1,
-      committeeLabel: "لجنة رقم 1",
-      date: "2026/12/20",
-      day: "الأحد",
-      subject: "اللغة العربية",
-      subjKeys: ["اللغة العربية"],
-      periodId: "1",
-      start: "08:00",
-      end: "10:00",
-      startMin: 480,
-      endMin: 600,
-      hours: 2,
-      inv1Id: "cross-day-source",
-      inv2Id: null
-    },
-    {
-      uid: "cross-day-thursday-paper_c2",
-      examId: "cross-day-thursday-paper",
-      stageId: "grade10",
-      grade: "عاشر",
-      committeeNum: 2,
-      committeeLabel: "لجنة رقم 2",
-      date: "2026/12/24",
-      day: "الخميس",
-      subject: "الرياضيات",
-      subjKeys: ["الرياضيات"],
-      periodId: "1",
-      start: "08:00",
-      end: "10:00",
-      startMin: 480,
-      endMin: 600,
-      hours: 2,
-      inv1Id: "cross-day-displaced",
-      inv2Id: null
-    }
+    {uid:"cross-day-sunday-paper_c1",examId:"cross-day-sunday-paper",stageId:"grade9",
+      grade:"تاسع",committeeNum:1,committeeLabel:"لجنة رقم 1",date:"2026/12/20",day:"الأحد",
+      subject:"اللغة العربية",subjKeys:["اللغة العربية"],periodId:"1",start:"08:00",end:"10:00",
+      startMin:480,endMin:600,hours:2,inv1Id:"cross-day-source",inv2Id:null},
+    {uid:"cross-day-thursday-paper_c2",examId:"cross-day-thursday-paper",stageId:"grade10",
+      grade:"عاشر",committeeNum:2,committeeLabel:"لجنة رقم 2",date:"2026/12/24",day:"الخميس",
+      subject:"الرياضيات",subjKeys:["الرياضيات"],periodId:"1",start:"08:00",end:"10:00",
+      startMin:480,endMin:600,hours:2,inv1Id:"cross-day-displaced",inv2Id:null}
   ];
-  const calls = await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
-  await expectExamBootComplete(page, 15000);
-  await page.evaluate(() => window.openExamDistributionManager());
-  await page.evaluate(() => {
-    recomputeDerivedState({ skipReleaseOptimization: true });
-    // The target teacher is officially released for correction on the destination day.
-    // General Admin may still assign a committee manually in the approved edit workspace.
-    state.coreReleaseMap = {
-      "2026/12/24": new Set(["__release__:activities-sports|grade10|الرياضة المدرسية"])
-    };
-    state.releaseMap = state.coreReleaseMap;
-    window.ExamInteractiveAssignmentEditor.setView("matrix");
-  });
-
+  const calls = await openExam(page,{role:"admin",payload,workspaceMode:"edit"});
+  await expectExamBootComplete(page,15000);
+  await page.evaluate(()=>window.openExamDistributionManager());
+  await page.evaluate(()=>window.ExamInteractiveAssignmentEditor.setView("matrix"));
   const matrix = page.locator("#edm-interactive-editor .edm-ie-matrix");
   const sourceCard = matrix.locator(
     '[data-editor-drag="seat"][data-editor-uid="cross-day-sunday-paper_c1"][data-editor-slot="inv1"]'
@@ -21385,56 +21086,20 @@ test("teacher-day matrix moves a committee duty across dates and stages through 
   const targetCell = matrix.locator(
     'td[data-editor-matrix-drop="true"][data-editor-target-teacher="cross-day-target"][data-editor-target-date="2026/12/24"]'
   );
-  await expect(sourceCard).toBeVisible();
-  await expect(targetCell).toBeVisible();
   await sourceCard.dragTo(targetCell);
-  const picker = page.locator("#edm-ie-cross-day-picker");
-  await expect(picker).toBeVisible();
-  await expect(picker).toContainText("2026/12/24");
-  await expect(picker).toContainText("لجنة رقم 2");
-  await expect(picker).toContainText("المراقب المزاح");
-  await picker.locator(
-    '[data-editor-crossday-seat][data-editor-crossday-uid="cross-day-thursday-paper_c2"][data-editor-crossday-slot="inv1"]'
-  ).click();
-
-  const afterMove = await page.evaluate(() => ({
-    sourceSeat: state.assignments.find(row => row.uid === "cross-day-sunday-paper_c1")?.inv1?.id || "",
-    targetSeat: state.assignments.find(row => row.uid === "cross-day-thursday-paper_c2")?.inv1?.id || "",
-    heldCount: window.ExamInteractiveAssignmentEditor.getTemporaryHeldTeacherCount(),
-    hasHeld: window.ExamInteractiveAssignmentEditor.hasTemporaryHeldTeachers(),
-    heldIds: window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds,
-    scheduleDates: state.examSchedule.map(row => row.date).sort(),
-    targetTeacherCell: document.querySelector(
-      '#edm-interactive-editor tr[data-editor-matrix-teacher="cross-day-target"] td[data-editor-matrix-date="2026/12/24"]'
-    )?.textContent || "",
-    targetOverride: state.assignments.find(row => row.uid === "cross-day-thursday-paper_c2")?.adminManualDutyOverrideTeacherIds || []  }));
-  expect(afterMove.sourceSeat).toBe("");
-  expect(afterMove.targetSeat).toBe("cross-day-target");
-  expect(afterMove.heldCount).toBe(2);
-  expect(afterMove.hasHeld).toBe(true);
-  expect(afterMove.heldIds).toContain("cross-day-source");
-  expect(afterMove.heldIds).toContain("cross-day-displaced");
-  expect(afterMove.scheduleDates).toEqual(["2026/12/20", "2026/12/24"]);
-  expect(afterMove.targetTeacherCell).toContain("لجنة رقم 2");
-  expect(afterMove.targetOverride).toContain("cross-day-target");
-
-  await expect(page.locator(
-    '#edm-interactive-editor [data-editor-pool="held"] [data-editor-teacher="cross-day-source"]'
-  )).toBeVisible();
-  await expect(page.locator(
-    '#edm-interactive-editor [data-editor-pool="held"] [data-editor-teacher="cross-day-displaced"]'
-  )).toBeVisible();
-
-  await page.locator('[data-editor-save-draft]').click();
-  await expect.poll(() => calls.latestCloudPayload()?.officialEditWorkspace?.editorState?.temporaryHoldIds || [],
-    { timeout: 15000 }).toEqual(expect.arrayContaining(["cross-day-source","cross-day-displaced"]));
-  await expect(page.locator('[data-editor-approve]')).toBeDisabled();
-  const approvalGate = await page.evaluate(() => ({
-    hasHeld: window.ExamInteractiveAssignmentEditor.hasTemporaryHeldTeachers(),
-    heldCount: window.ExamInteractiveAssignmentEditor.getTemporaryHeldTeacherCount()
+  await expect(page.locator("#toast-container")).toContainText("خلية المعلم العامة");
+  const result = await page.evaluate(()=>({
+    source:state.assignments.find(row=>row.uid==="cross-day-sunday-paper_c1")?.inv1?.id||"",
+    target:state.assignments.find(row=>row.uid==="cross-day-thursday-paper_c2")?.inv1?.id||"",
+    holds:window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds,
+    dates:state.examSchedule.map(row=>row.date).sort(),
+    dirty:window.ExamInteractiveAssignmentEditor.hasUnsavedChanges
   }));
-  expect(approvalGate).toEqual({ hasHeld: true, heldCount: 2 });
-  expect(calls.filter(call => call.action === "save_state").length).toBeGreaterThan(0);
+  expect(result).toEqual({
+    source:"cross-day-source",target:"cross-day-displaced",holds:[],
+    dates:["2026/12/20","2026/12/24"],dirty:false
+  });
+  expect(calls.filter(call=>call.action==="save_state")).toHaveLength(0);
 });
 
 test("teacher-day matrix frees a monitor with a fully available cover and preserves correction groups and other duties", async ({ page }) => {
@@ -21579,6 +21244,289 @@ test("teacher-day matrix frees a monitor with a fully available cover and preser
     .toBe("free-day-cover");
   await expect(page.locator('[data-editor-save-draft]')).toBeDisabled();
   expect(calls.filter(call => call.action === "save_state").length).toBeGreaterThan(0);
+});
+
+test("assignment movement engine applies SWAP, MOVE and ROTATE across dates and grades 9-11 while excluding Grade 12", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  payload.examStages = [
+    { id: "grade9", label: "تاسع", sections: 4, committeeNumbers: [1,2,3,4], sortOrder: 9, tone: "grade9" },
+    { id: "grade10", label: "عاشر", sections: 1, committeeNumbers: [21], sortOrder: 10, tone: "grade10" },
+    { id: "grade12", label: "ثاني عشر", sections: 1, committeeNumbers: [22], sortOrder: 12, tone: "grade12" }
+  ];
+  payload.examSchedule = [
+    {
+      id: "movement-paper", stageId: "grade9", grade: "تاسع", day: "الأحد",
+      date: "2026/12/20", periodId: "1", start: "08:00", end: "10:00",
+      startMin: 480, endMin: 600, hours: 2, subject: "اللغة العربية",
+      subjKeys: ["اللغة العربية"]
+    },
+    {
+      id: "movement-grade10-paper", stageId: "grade10", grade: "عاشر", day: "الخميس",
+      date: "2026/12/24", periodId: "1", start: "08:00", end: "10:00",
+      startMin: 480, endMin: 600, hours: 2, subject: "الرياضيات",
+      subjKeys: ["الرياضيات"]
+    },
+    {
+      id: "movement-g12-paper", stageId: "grade12", grade: "ثاني عشر", day: "الأحد",
+      date: "2026/12/20", periodId: "1", start: "08:00", end: "10:00",
+      startMin: 480, endMin: 600, hours: 2, subject: "اللغة العربية",
+      subjKeys: ["اللغة العربية"]
+    }
+  ];
+  payload.teachers = {
+    omani: [
+      ...["a","b","c","d"].map(letter => ({
+        id: "movement-" + letter,
+        name: "مراقب " + letter.toUpperCase(),
+        nat: "عماني",
+        subject: "أخصائي",
+        directoryGroup: "specialists",
+        stageIds: ["grade9","grade10"],
+        excludedDates: []
+      })),
+      {
+        id: "movement-g12", name: "مراقب الثاني عشر", nat: "عماني",
+        subject: "أخصائي", directoryGroup: "specialists",
+        stageIds: ["grade12"], excludedDates: []
+      }
+    ],
+    expat: []
+  };
+  payload.monitorCountByStageDate = {
+    "grade9|2026/12/20": 1,
+    "grade10|2026/12/24": 1,
+    "grade12|2026/12/20": 1
+  };
+  payload.monitorNationalityByStageDate = {};
+  payload.assignments = [
+    ...["a","b","c","d"].map((letter,index) => ({
+      uid: index===3 ? "movement-grade10-paper_c21" : "movement-paper_c" + (index+1),
+      examId: index===3 ? "movement-grade10-paper" : "movement-paper",
+      stageId: index===3 ? "grade10" : "grade9",
+      grade: index===3 ? "عاشر" : "تاسع",
+      committeeNum: index===3 ? 21 : index+1,
+      committeeLabel: "لجنة رقم " + (index===3 ? 21 : index+1),
+      date: index===3 ? "2026/12/24" : "2026/12/20",
+      day: index===3 ? "الخميس" : "الأحد",
+      subject: index===3 ? "الرياضيات" : "اللغة العربية",
+      subjKeys: [index===3 ? "الرياضيات" : "اللغة العربية"],
+      periodId: "1", start: "08:00", end: "10:00", startMin: 480, endMin: 600,
+      hours: 2, inv1Id: "movement-" + letter, inv2Id: null
+    })),
+    {
+      uid: "movement-g12-paper_c22", examId: "movement-g12-paper",
+      stageId: "grade12", grade: "ثاني عشر", committeeNum: 22,
+      committeeLabel: "لجنة الثاني عشر رقم 22", date: "2026/12/20",
+      day: "الأحد", subject: "اللغة العربية", subjKeys: ["اللغة العربية"],
+      periodId: "1", start: "08:00", end: "10:00", startMin: 480,
+      endMin: 600, hours: 2, inv1Id: "movement-g12", inv2Id: null
+    }
+  ];
+  const fixedBefore = payload.assignments.map(row => ({
+    uid: row.uid, examId: row.examId, date: row.date, stageId: row.stageId,
+    committeeNum: row.committeeNum, startMin: row.startMin, endMin: row.endMin,
+    subject: row.subject
+  }));
+
+  const calls = await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
+  await expectExamBootComplete(page, 15000);
+  await page.evaluate(() => window.openExamDistributionManager());
+  await page.evaluate(() => window.ExamInteractiveAssignmentEditor.setView("board"));
+  await expect(page.locator("#edm-interactive-editor [data-editor-pick-seat='movement-paper_c1|inv1']")).toBeVisible();
+
+  // SWAP is explicit: choosing a second occupied seat presents the two command types.
+  await page.locator("#edm-interactive-editor [data-editor-pick-seat='movement-paper_c1|inv1']").click();
+  await page.locator("#edm-interactive-editor [data-editor-pick-seat='movement-paper_c2|inv1']").click();
+  const swapDialog = page.locator("#edm-interactive-editor #edm-ie-movement-dialog");
+  await expect(swapDialog).toBeVisible();
+  await expect(swapDialog.locator("[data-eame-mode='SWAP']")).toContainText("SWAP");
+  await expect(swapDialog.locator("[data-eame-mode='MOVE']")).toContainText("MOVE");
+  await swapDialog.locator("[data-eame-mode='SWAP']").click();
+  await expect(swapDialog.locator("[data-eame-confirm]")).toBeEnabled();
+  await swapDialog.locator("[data-eame-confirm]").click();
+  await expect.poll(() => calls.latestCloudPayload()?.officialEditWorkspace?.payload?.assignments
+    ?.find(row => row.uid === "movement-paper_c1")?.inv1Id || "", { timeout: 15000 })
+    .toBe("movement-b");
+  await expect.poll(() => calls.latestCloudPayload()?.officialEditWorkspace?.payload?.assignments
+    ?.find(row => row.uid === "movement-paper_c2")?.inv1Id || "", { timeout: 15000 })
+    .toBe("movement-a");
+
+  // MOVE requires an explicit destination for the displaced monitor.
+  await page.locator("#edm-interactive-editor [data-editor-pick-seat='movement-paper_c2|inv1']").click();
+  await page.locator("#edm-interactive-editor [data-editor-pick-seat='movement-paper_c3|inv1']").click();
+  const moveDialog = page.locator("#edm-interactive-editor #edm-ie-movement-dialog");
+  await moveDialog.locator("[data-eame-mode='MOVE']").click();
+  await expect(moveDialog.locator("#edm-ie-movement-destinations")).toBeVisible();
+  await expect(moveDialog.locator("[data-eame-confirm]")).toBeDisabled();
+  await moveDialog.locator("[data-eame-displaced='temporary-hold']").click();
+  await expect(moveDialog.locator("[data-eame-confirm]")).toBeEnabled();
+  await moveDialog.locator("[data-eame-confirm]").click();
+  await expect.poll(() => calls.latestCloudPayload()?.officialEditWorkspace?.payload?.assignments
+    ?.find(row => row.uid === "movement-paper_c3")?.inv1Id || "", { timeout: 15000 })
+    .toBe("movement-a");
+  const afterMove = await page.evaluate(() => ({
+    source: state.assignments.find(row => row.uid === "movement-paper_c2")?.inv1?.id || "",
+    target: state.assignments.find(row => row.uid === "movement-paper_c3")?.inv1?.id || "",
+    holds: window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds,
+    dates: state.examSchedule.map(row => row.date).sort(),
+    rows: state.assignments.map(row => ({
+      uid: row.uid, date: row.date, stageId: row.stageId, committeeNum: row.committeeNum,
+      startMin: row.startMin, endMin: row.endMin, subject: row.subject,
+      inv1Id: row.inv1?.id || "", inv2Id: row.inv2?.id || ""
+    }))
+  }));
+  expect(afterMove.source).toBe("");
+  expect(afterMove.target).toBe("movement-a");
+  expect(afterMove.holds).toContain("movement-c");
+  expect(afterMove.dates).toEqual(["2026/12/20","2026/12/20","2026/12/24"]);
+  expect(afterMove.rows.find(row => row.uid === "movement-paper_c2")?.inv1Id).toBe("");
+  expect(afterMove.rows.find(row => row.uid === "movement-paper_c3")?.inv1Id).toBe("movement-a");
+
+  // ROTATE takes three occupied seats and commits the cycle as one command.
+  for (const uid of ["movement-paper_c1","movement-paper_c3","movement-grade10-paper_c21"]) {
+    await page.locator("#edm-interactive-editor [data-editor-rotate-pick][data-editor-rotate-uid='" + uid + "'][data-editor-rotate-slot='inv1']").click();
+  }
+  const rotateButton = page.locator("#edm-interactive-editor [data-editor-rotate-run]");
+  await expect(rotateButton).toContainText("(3)");
+  await rotateButton.click();
+  const rotateDialog = page.locator("#edm-interactive-editor #edm-ie-movement-dialog");
+  await expect(rotateDialog).toBeVisible();
+  await rotateDialog.locator("[data-eame-confirm]").click();
+  await expect.poll(() => calls.latestCloudPayload()?.officialEditWorkspace?.payload?.assignments
+    ?.find(row => row.uid === "movement-paper_c1")?.inv1Id || "", { timeout: 15000 })
+    .toBe("movement-d");
+  await expect.poll(() => calls.latestCloudPayload()?.officialEditWorkspace?.payload?.assignments
+    ?.find(row => row.uid === "movement-paper_c3")?.inv1Id || "", { timeout: 15000 })
+    .toBe("movement-b");
+  await expect.poll(() => calls.latestCloudPayload()?.officialEditWorkspace?.payload?.assignments
+    ?.find(row => row.uid === "movement-paper_c4")?.inv1Id || "", { timeout: 15000 })
+    .toBe("movement-a");
+
+  // A stale preview must be rejected before any save request is issued.
+  await page.locator("#edm-interactive-editor [data-editor-pick-seat='movement-paper_c1|inv1']").click();
+  await page.locator("#edm-interactive-editor [data-editor-pick-seat='movement-paper_c2|inv1']").click();
+  const staleDialog = page.locator("#edm-interactive-editor #edm-ie-movement-dialog");
+  await staleDialog.locator("[data-eame-mode='SWAP']").click();
+  const saveCallsBeforeStale = calls.filter(call => call.action === "save_state").length;
+  await page.evaluate(() => {
+    const currentRevision = window.ExamDistributionWorkspace.revision;
+    Object.defineProperty(window.ExamDistributionWorkspace, "revision", {
+      configurable: true,
+      get: () => currentRevision + 1
+    });
+  });
+  await staleDialog.locator("[data-eame-confirm]").click();
+  await expect(staleDialog).toHaveCount(0);
+  expect(calls.filter(call => call.action === "save_state").length).toBe(saveCallsBeforeStale);
+
+  // The paid Grade 12 seat is a hard boundary: it cannot be selected as the target.
+  await page.locator("#edm-interactive-editor [data-editor-pick-seat='movement-paper_c1|inv1']").click();
+  await page.locator("#edm-interactive-editor [data-editor-pick-seat='movement-g12-paper_c22|inv1']").click();
+  await expect(page.locator("#edm-interactive-editor #edm-ie-movement-dialog")).toHaveCount(0);
+
+  const afterAll = await page.evaluate(() => ({
+    committeeAssignments: state.assignments.map(row => ({
+      uid: row.uid, examId: row.examId, date: row.date, stageId: row.stageId,
+      committeeNum: row.committeeNum, startMin: row.startMin, endMin: row.endMin,
+      subject: row.subject, inv1Id: row.inv1?.id || "", inv2Id: row.inv2?.id || ""
+    })),
+    schedule: state.examSchedule.map(row => ({ id: row.id, date: row.date, start: row.start, end: row.end })),
+    audit: state.auditLog.filter(row => String(row.details || "").includes("محرك حركات التكليفات")).map(row => row.details)
+  }));
+  const fixedAfter = afterAll.committeeAssignments.map(row => ({
+    uid: row.uid, examId: row.examId, date: row.date, stageId: row.stageId,
+    committeeNum: row.committeeNum, startMin: row.startMin, endMin: row.endMin,
+    subject: row.subject
+  })).sort((a,b) => a.uid.localeCompare(b.uid));
+  expect(fixedAfter).toEqual([...fixedBefore].sort((a,b) => a.uid.localeCompare(b.uid)));
+  expect(afterAll.schedule).toEqual([
+    { id: "movement-paper", date: "2026/12/20", start: "08:00", end: "10:00" },
+    { id: "movement-grade10-paper", date: "2026/12/24", start: "08:00", end: "10:00" },
+    { id: "movement-g12-paper", date: "2026/12/20", start: "08:00", end: "10:00" }
+  ]);
+  expect(afterAll.committeeAssignments.find(row => row.uid === "movement-g12-paper_c22")?.inv1Id).toBe("movement-g12");
+  expect(afterAll.audit).toHaveLength(3);
+  expect(await page.evaluate(() => window.ExamAssignmentMovementEngine.version)).toBe("1.0.0");
+  expect(calls.filter(call => call.action === "save_state").length).toBeGreaterThanOrEqual(3);
+});
+
+test("committee-seat movement engine moves a real seat across dates and stages", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  payload.examStages = [
+    {id:"grade9",label:"تاسع",sections:1,committeeNumbers:[1],sortOrder:9,tone:"grade9"},
+    {id:"grade10",label:"عاشر",sections:1,committeeNumbers:[21],sortOrder:10,tone:"grade10"}
+  ];
+  payload.examSchedule = [
+    {id:"cross-seat-grade9",stageId:"grade9",grade:"تاسع",day:"الأحد",
+      date:"2026/12/20",periodId:"1",start:"08:00",end:"10:00",startMin:480,endMin:600,
+      hours:2,subject:"اللغة العربية",subjKeys:["اللغة العربية"]},
+    {id:"cross-seat-grade10",stageId:"grade10",grade:"عاشر",day:"الخميس",
+      date:"2026/12/24",periodId:"1",start:"08:00",end:"10:00",startMin:480,endMin:600,
+      hours:2,subject:"الرياضيات",subjKeys:["الرياضيات"]}
+  ];
+  payload.teachers = {omani:[
+    {id:"cross-seat-source",name:"معلم المصدر",nat:"عماني",subject:"أخصائي",
+      directoryGroup:"specialists",stageIds:["grade9","grade10"],excludedDates:[]},
+    {id:"cross-seat-target",name:"المعلم شاغل الهدف",nat:"عماني",subject:"أخصائي",
+      directoryGroup:"specialists",stageIds:["grade9","grade10"],excludedDates:[]}
+  ],expat:[]};
+  payload.monitorCountByStageDate = {
+    "grade9|2026/12/20":1,"grade10|2026/12/24":1
+  };
+  payload.monitorNationalityByStageDate = {};
+  payload.assignments = [
+    {uid:"cross-seat-grade9_c1",examId:"cross-seat-grade9",stageId:"grade9",grade:"تاسع",
+      committeeNum:1,committeeLabel:"لجنة رقم 1",date:"2026/12/20",day:"الأحد",
+      subject:"اللغة العربية",subjKeys:["اللغة العربية"],periodId:"1",
+      start:"08:00",end:"10:00",startMin:480,endMin:600,hours:2,
+      inv1Id:"cross-seat-source",inv2Id:null},
+    {uid:"cross-seat-grade10_c21",examId:"cross-seat-grade10",stageId:"grade10",grade:"عاشر",
+      committeeNum:21,committeeLabel:"لجنة رقم 21",date:"2026/12/24",day:"الخميس",
+      subject:"الرياضيات",subjKeys:["الرياضيات"],periodId:"1",
+      start:"08:00",end:"10:00",startMin:480,endMin:600,hours:2,
+      inv1Id:"cross-seat-target",inv2Id:null}
+  ];
+  const calls = await openExam(page,{role:"admin",payload,workspaceMode:"edit"});
+  await expectExamBootComplete(page,15000);
+  await page.evaluate(()=>window.openExamDistributionManager());
+  await page.evaluate(()=>window.ExamInteractiveAssignmentEditor.setView("matrix"));
+  const matrix = page.locator("#edm-interactive-editor .edm-ie-matrix");
+  const sourceCard = matrix.locator(
+    'tr[data-editor-matrix-teacher="cross-seat-source"] .matrix-task.committee'
+  ).first();
+  const targetCard = matrix.locator(
+    'tr[data-editor-matrix-teacher="cross-seat-target"] .matrix-task.committee'
+  ).first();
+  await expect(sourceCard).toBeVisible();
+  await expect(targetCard).toBeVisible();
+  await sourceCard.click();
+  await targetCard.click();
+  const dialog = page.locator("#edm-interactive-editor #edm-ie-movement-dialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("2026/12/20");
+  await expect(dialog).toContainText("2026/12/24");
+  await dialog.locator("[data-eame-mode='MOVE']").click();
+  await expect(dialog.locator("#edm-ie-movement-destinations")).toBeVisible();
+  await dialog.locator("[data-eame-displaced='temporary-hold']").click();
+  await expect(dialog.locator("[data-eame-confirm]")).toBeEnabled();
+  await dialog.locator("[data-eame-confirm]").click();
+
+  await expect.poll(()=>calls.latestCloudPayload()?.officialEditWorkspace?.payload?.assignments
+    ?.find(row=>row.uid==="cross-seat-grade10_c21")?.inv1?.id||"",{timeout:15000})
+    .toBe("cross-seat-source");
+  const result = await page.evaluate(()=>({
+    source:state.assignments.find(row=>row.uid==="cross-seat-grade9_c1")?.inv1?.id||"",
+    target:state.assignments.find(row=>row.uid==="cross-seat-grade10_c21")?.inv1?.id||"",
+    holds:window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds,
+    dates:state.examSchedule.map(row=>row.date).sort(),
+    audit:state.auditLog.filter(row=>String(row.details||"").includes("محرك حركات التكليفات")).length
+  }));
+  expect(result.source).toBe("");
+  expect(result.target).toBe("cross-seat-source");
+  expect(result.holds).toEqual(["cross-seat-target"]);
+  expect(result.dates).toEqual(["2026/12/20","2026/12/24"]);
+  expect(result.audit).toBe(1);
+  expect(calls.filter(call=>call.action==="save_state").length).toBeGreaterThan(0);
 });
 
 test("teacher-day matrix colors saved correction release green and actual floor-monitor duty rose red", async ({ page }) => {

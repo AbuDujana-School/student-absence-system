@@ -1362,7 +1362,8 @@
 <script src="./exam-command-dialog-views.js?v=20261217-cross-day-exchange-2"></script>
 <script src="./exam-command-cloud.js?v=20261221-independent-floor-monitor-api-1"></script>
 <script src="./exam-command-distribution-manager.js?v=20261221-daily-free-candidates-1"></script>
-<script src="./exam-command-interactive-editor.js?v=20261221-free-day-auto-cover-1"></script>
+<script src="./exam-command-assignment-movement-engine.js?v=20261221-movement-engine-1"></script>
+<script src="./exam-command-interactive-editor.js?v=20261221-assignment-movement-engine-1"></script>
 <script src="./exam-command-special-committee.js?v=20261218-special-session-overlap-3"></script>
 <script src="./exam-command-floor-monitor-manager.js?v=20261221-floor-monitor-legacy-subject-key-1"></script>
 <script src="./exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1"></script>
@@ -3238,6 +3239,7 @@
     }
 
     window.ExamDistributionWorkspace = {
+      get revision() { return Number(examCloudRevision) || 0; },
       get canApproveOfficialEdit() {
         return examDistributionWorkspace.activeMode === 'edit' &&
           examCloudAccess?.canManage === true &&
@@ -3399,9 +3401,8 @@
       const activeSource = committees.length ? committees : getActiveCommittees();
       const coreCommittees = getCoreDistributionCommittees(activeSource);
       const coreRoster = getCoreDistributionTeacherRoster(allTeachers);
-      // Keep every official Grade 9–11 exam in the correction-release projection,
-      // including exams whose committee seats have not been created yet. Passing
-      // the scoped roster keeps Grade 12 strictly outside this map.
+      // Preserve every scheduled Grade 9–11 correction cohort even before
+      // committee seats have been generated. The core roster keeps Grade 12 out.
       const coreExamSchedule = (Array.isArray(state.examSchedule) ? state.examSchedule : [])
         .filter(exam => ['grade9','grade10','grade11'].includes(String(exam?.stageId || '')));
       const coreReleaseSource = [...coreExamSchedule, ...coreCommittees];
