@@ -21931,11 +21931,6 @@ test("reserve teacher manager derives Grade 11 periods from per-class official s
   await page.locator("#btn-floor-monitor-manager").click();
   await expect(page.locator("#modal-floor-monitor-manager")).toBeVisible();
   const floorPeriodTwo = page.locator('.fm-period-card[data-fm-period="2"]');
-  await page.evaluate(key => { window.__floorMonitorGrade11SubjectKey = key; }, projection.floorPeriods.find(item =>
-    item.subject === "الجغرافيا الاقتصادية" && item.periodId === "2"
-  ) ? (await page.evaluate(() => window.ExamFloorMonitorManagerAPI.getContext().exams.find(item =>
-    item.date === "2026/12/22" && item.periodId === "2" && item.subject === "الجغرافيا الاقتصادية"
-  )?.subjectKey || "")) : "");
   await expect(floorPeriodTwo).toContainText("الفترة الثانية");
   await expect(floorPeriodTwo).toContainText("11:00–13:00");
   await expect(floorPeriodTwo).toContainText("الجغرافيا الاقتصادية");
@@ -21963,11 +21958,10 @@ test("reserve teacher manager derives Grade 11 periods from per-class official s
   await geographyCard.locator("[data-fm-add-person]").click();
   await expect(geographyCard.locator("[data-fm-person-row]")).toContainText(floorCandidate.name);
   await page.locator('.fm-day-card[data-fm-day-card="2026/12/22"] [data-fm-save-day]').click();
-  await expect.poll(() => page.evaluate(() => state.floorMonitorAssignments.some(item =>
+  await expect.poll(() => page.evaluate(subjectKey => state.floorMonitorAssignments.some(item =>
     item.date === "2026/12/22" && item.periodId === "2" &&
-    item.subjectKey === window.__floorMonitorGrade11SubjectKey &&
-    item.teacherId === "duty-swap-teacher-4"
-  )), { timeout:15000 }).toBe(true);
+    item.subjectKey === subjectKey && item.teacherId === "duty-swap-teacher-4"
+  ), floorCandidate.subjectKey), { timeout:15000 }).toBe(true);
   await expect.poll(() => page.evaluate(() => window.ExamDistributionWorkspace?.activeMode || null))
     .toBe("edit");
   await page.locator("#btn-floor-monitor-close").click();
