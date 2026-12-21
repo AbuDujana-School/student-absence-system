@@ -2115,8 +2115,17 @@
   function signatureWordDutyGrid(page) {
     var grid = page.querySelector('.signature-duty-grid');
     if (!grid) return '';
-    var reserve = grid.querySelector(':scope > .reserve-duty-section, :scope > .reserve-duty-columns');
-    var floor = grid.querySelector(':scope > .floor-monitor-duty-section');
+    // Word generation must not depend on :scope support or a particular
+    // wrapper depth: the PDF renderer may emit either a single reserve section
+    // or a two-period reserve-columns wrapper, followed by the floor section.
+    var directChildren = Array.from(grid.children || []);
+    var reserve = directChildren.find(function (child) {
+      return child.classList && (child.classList.contains('reserve-duty-section') ||
+        child.classList.contains('reserve-duty-columns'));
+    }) || grid.querySelector('.reserve-duty-columns, .reserve-duty-section');
+    var floor = directChildren.find(function (child) {
+      return child.classList && child.classList.contains('floor-monitor-duty-section');
+    }) || grid.querySelector('.floor-monitor-duty-section');
     var width = 5386;
     var reserveContent = reserve
       ? signatureWordDutyContainer(reserve, width, reserve.classList.contains('reserve-duty-columns'))
