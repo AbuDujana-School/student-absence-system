@@ -324,6 +324,24 @@ Deno.test("validates persisted temporary-hold editor state in workspace envelope
   };
   assert(!validExamPayload(unsafeHold), "A hold delta must be linked to its movement operation.");
 
+  const multiHold = validEnvelope();
+  (multiHold.workspace as Record<string, unknown>).editorState = {
+    temporaryHoldIds: [], stagedSeatKeys: [],
+    movementUndoStack: [{
+      operationId: "movement-multi-hold", type: "MOVE",
+      deltas: [
+        { seatId: "committee:source:inv1", beforeTeacherId: "teacher-a", afterTeacherId: "" },
+        { seatId: "committee:target:inv1", beforeTeacherId: "teacher-b", afterTeacherId: "teacher-c" },
+      ],
+      holdDelta: null,
+      holdDeltas: [
+        { holdId: "held:teacher-a", teacherId: "teacher-a", fromSeatId: "committee:source:inv1", operationId: "movement-multi-hold" },
+        { holdId: "held:teacher-b", teacherId: "teacher-b", fromSeatId: "committee:target:inv1", operationId: "movement-multi-hold" },
+      ],
+    }],
+  };
+  assert(validExamPayload(multiHold), "A move may explicitly place multiple displaced teachers in temporary hold.");
+
   const unknown = validEnvelope();
   (unknown.workspace.editorState as Record<string, unknown>).untrusted = true;
   assert(!validExamPayload(unknown), "Unknown editor-state properties must be rejected.");
