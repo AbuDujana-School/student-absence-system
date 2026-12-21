@@ -21527,6 +21527,9 @@ test("teacher-day matrix frees a monitor with a fully available cover and preser
   await expect(dialog).not.toContainText("معلم الاحتياط");
 
   await dialog.locator("[data-editor-free-day-confirm]").click();
+  await expect.poll(() => page.evaluate(() =>
+    !window.ExamInteractiveAssignmentEditor.hasUnsavedChanges
+  ), { timeout: 15000 }).toBe(true);
   const afterMove = await page.evaluate(() => ({
     monitor: state.assignments.find(row => row.uid === "free-day-paper_c1")?.inv1?.id || "",
     held: window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds,
@@ -21542,9 +21545,8 @@ test("teacher-day matrix frees a monitor with a fully available cover and preser
   expect(afterMove.floor).toEqual([["free-day-floor","2026/12/20","1"]]);
   expect(afterMove.correctionToken).toEqual(["__release__:activities-sports|grade9|الرياضة المدرسية"]);
   expect(afterMove.examDate).toBe("2026/12/20");
-  expect(afterMove.unsaved).toBe(true);
+  expect(afterMove.unsaved).toBe(false);
 
-  await page.locator('#edm-interactive-editor [data-editor-save-draft]').click();
   await expect.poll(() => calls.latestCloudPayload()?.officialEditWorkspace?.payload?.assignments
     ?.find(row => row.uid === "free-day-paper_c1")?.inv1?.id || "", { timeout: 15000 })
     .toBe("free-day-cover");

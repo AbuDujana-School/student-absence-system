@@ -27,6 +27,8 @@ assert.ok(confirmStart >= 0 && confirmEnd > confirmStart, "free-day save path mu
 const confirm = editor.slice(confirmStart, confirmEnd);
 assert.match(confirm, /saveRows\(rows,'edit',before,actionText\)/,
   "the free-day action must save through the existing edit-draft path");
+assert.match(confirm, /await saveDraft\(\)/,
+  "the second confirmation click must save the edit draft without a third manual save click");
 assert.doesNotMatch(confirm, /temporaryHoldIds\.add|runAutoAllocation|approve\(\)/,
   "free-day coverage must not send teachers to temporary hold, rerun the allocator, or approve silently");
 assert.match(confirm, /لم تُمس مجموعة التصحيح/,

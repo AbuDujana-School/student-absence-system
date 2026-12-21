@@ -2088,7 +2088,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
     return true;
   }
 
-  function confirmFreeDay() {
+  async function confirmFreeDay() {
     const plan=pendingFreeDayPlan;
     if(!plan)return false;
     const latest=buildFreeDayPlan(plan.sourceUid,plan.sourceSlot,plan.sourceTeacherId);
@@ -2143,8 +2143,13 @@ function renderKpis(rows,computed,validationDeferred=false) {
       notify('تعذر حفظ الإفراغ؛ أُعيدت الحالة السابقة دون تغيير.','error');
       return false;
     }
-    notify('تم إفراغ '+plan.sourceTeacherName+' من '+plan.assignments.length+
-      ' مقعد/مقاعد في '+plan.date+' وإسناد بدلاء مؤهلين. لم تتغير بقية التكليفات أو أيام التصحيح الجماعي.','success');
+    const persisted=await saveDraft();
+    if(!persisted){
+      notify('تم تجهيز الإفراغ في المسودة، لكن تعذر حفظه سحابياً. بقيت التغييرات ظاهرة في المسودة؛ أعد المحاولة من «حفظ المسودة».','error');
+      return false;
+    }
+    notify('اكتمل إفراغ '+plan.sourceTeacherName+' من '+plan.assignments.length+
+      ' مقعد/مقاعد في '+plan.date+' وحُفظت المسودة. لم تتغير بقية التكليفات أو أيام التصحيح الجماعي؛ الاعتماد الرسمي ما زال منفصلاً.','success');
     return true;
   }
 
