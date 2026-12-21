@@ -1328,7 +1328,8 @@
       committeePages = rowItems.map(function(item) { return [item]; });
     }
 
-    var reserveOnlyPages = [], floorOnlyPages = [], combinedDutyOnlyPage = false;
+    var reserveOnlyPages = [], combinedDutyOnlyPage = false;
+    var floorOnlyPages = [];
     function splitDutyItems(items, headerReserveMm) {
       var pages = [], capacity = pageBodyCapacityMm - headerReserveMm;
       var currentChunk = [], currentHeight = 0;
