@@ -2525,13 +2525,17 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   // The floor-monitor register is independent: open settings directly without
   // entering or enabling a new/edit distribution workspace.
   const savesBeforeIndependentFloor = calls.filter(call => call.action === "save_state").length;
-  const officialBeforeIndependentFloor = await page.evaluate(() => ({
-    distributionVersion: state.distributionVersion,
-    distributionDirty: state.distributionDirty,
-    assignments: JSON.stringify(state.assignments || []),
-    schedule: JSON.stringify(state.examSchedule || []),
-    teachers: JSON.stringify(state.teachers || {})
-  }));
+  const officialBeforeIndependentFloor = await page.evaluate(() => {
+    const envelope = StorageManager.serialize();
+    const official = envelope.schemaVersion === 8 ? envelope.officialSnapshot : envelope;
+    return {
+      distributionVersion: official?.distributionVersion,
+      distributionDirty: official?.distributionDirty,
+      assignments: JSON.stringify(official?.assignments || []),
+      schedule: JSON.stringify(official?.examSchedule || []),
+      teachers: JSON.stringify(official?.teachers || {})
+    };
+  });
   await page.evaluate(() => window.openExamDistributionManager("settings"));
   await page.locator("#btn-floor-monitor-manager").click();
   await expect(page.locator("#modal-floor-monitor-manager")).toBeVisible();
@@ -15574,6 +15578,12 @@ test("independent floor-monitor ledger saves immediately alongside a preserved e
   await expect.poll(() => page.evaluate(() =>
     window.ExamDistributionWorkspace?.activeMode || null
   ),{timeout:15000}).toBe("edit");
+  // Persist the edit workspace explicitly before testing that the independent
+  // floor-monitor action preserves a real, already-saved cloud draft.
+  const draftSaved = await page.evaluate(() =>
+    window.ExamDistributionWorkspace.saveDraft()
+  );
+  expect(draftSaved).toBe(true);
   await expect.poll(() => calls.latestCloudPayload()?.officialEditWorkspace?.mode || null,
     {timeout:15000}).toBe("edit");
 
