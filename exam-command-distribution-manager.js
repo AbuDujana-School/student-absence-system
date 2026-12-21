@@ -2711,6 +2711,13 @@
     );
     const currentGroupIds = new Set(currentGroupRecords.map(item => String(item.teacherId || '')));
     const selected = ids.map(id => roster.find(teacher => String(teacher?.id) === id));
+    const reserveDutyIds = new Set((Array.isArray(state.reserveTeacherAssignments) ? state.reserveTeacherAssignments : [])
+      .filter(item => dayKey(item.date) === keyDate && item.manualOnly !== true)
+      .map(item => String(item.teacherId || '')).filter(Boolean));
+    const specialDutyIds = new Set((window.ExamSpecialCommittee?.getActiveRecords?.() || [])
+      .filter(item => dayKey(item.date) === keyDate)
+      .flatMap(item => [item.inv1?.id, item.inv2?.id, item.inv1Id, item.inv2Id])
+      .filter(Boolean).map(String));
     if (selected.some((item,index) => !item && !currentGroupIds.has(ids[index]))) {
       showToast('أحد المعلمين المختارين لم يعد موجوداً في دليل المعلمين.', 'error');
       return false;
@@ -2738,6 +2745,12 @@
       if (hasTeacherDayException(teacher, keyDate)) {
         showToast('لا يمكن اختيار ' + teacher.name + '؛ لديه استثناء أو إعفاء في هذا اليوم.', 'warning'); return false;
       }
+      if (reserveDutyIds.has(id)) {
+        showToast('لا يمكن اختيار ' + teacher.name + '؛ هو محفوظ بالفعل ضمن الاحتياط في فترة أخرى من اليوم نفسه.', 'warning'); return false;
+      }
+      if (specialDutyIds.has(id)) {
+        showToast('لا يمكن اختيار ' + teacher.name + '؛ لديه تكليف لجنة خاصة في هذا اليوم.', 'warning'); return false;
+      }
       if (previousFloorDays.size && teacherHours > highestHours - 5) {
         showToast('لا يمكن تكرار اختيار ' + teacher.name + ' في يوم آخر؛ نصابه لم يعد منخفضاً بما يكفي مقارنة بأعلى نصاب.', 'warning'); return false;
       }
@@ -2749,7 +2762,7 @@
         showToast('لا يمكن اختيار ' + teacher.name + '؛ لديه تكليف للصف الثاني عشر في هذا اليوم.', 'warning'); return false;
       }
       if ((state.assignments || []).some(item => dayKey(item.date) === keyDate &&
-        [item.inv1?.id, item.inv2?.id].some(value => String(value || '') === id))) {
+        [item.inv1?.id, item.inv2?.id, item.inv1Id, item.inv2Id].some(value => String(value || '') === id))) {
         showToast('لا يمكن اختيار ' + teacher.name + '؛ لديه مراقبة لجنة في اليوم نفسه.', 'warning'); return false;
       }
       if (otherAssignments.some(item => dayKey(item.date) === keyDate && String(item.teacherId || '') === id)) {
@@ -3006,11 +3019,6 @@
         String(item.teacherId || '') === teacher.id &&
         activeFloorPeriodKeys.has(dayKey(item.date) + '|' + String(item.periodId || ''))
       ).map(item => dayKey(item.date)).filter(value => value && value !== keyDate));
-      const hasExplicitDayException = !!source && Array.isArray(source.excludedDates) &&
-        source.excludedDates.some(value => dayKey(value) === keyDate);
-      // A date-specific exception reserves the teacher for school duty on this date.
-      // Do not hide that teacher behind cross-day floor-duty fairness; true same-day
-      // committee, Grade 12, special-committee and duplicate-duty conflicts still block below.
       const repeatAllowed = !previousFloorDays.size ||
         (hasKnownHours(teacher.hours) && Number(teacher.hours) <= highestHours - 5);
       // Keep teachers already selected for this exact group visible so the
