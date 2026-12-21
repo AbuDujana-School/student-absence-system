@@ -121,6 +121,7 @@ jobs:
           node --check exam-command-distribution-manager.js
           node --check exam-command-interactive-editor.js
           node --check exam-command-floor-monitor-manager.js
+          node --check exam-command-reserve-manager.js
           node --check exam-command-special-committee.js
           node --check exam-command-ui-helpers.js
           node --check exam-command-fairness.js
