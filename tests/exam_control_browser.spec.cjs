@@ -22962,7 +22962,7 @@ test("daily signature Word export downloads an editable DOCX using the selected 
   expect(bytes.readUInt32LE(0)).toBe(0x04034b50);
   const packageText = bytes.toString("utf8");
   expect(packageText).toContain("word/document.xml");
-  expect(packageText).toContain("word/document.xml");
+  expect(packageText).toContain("<w:document");
   expect(packageText).not.toContain("afchunk.html");
   expect(packageText).not.toContain("aFChunk");
   expect(packageText).toContain("<w:tblGrid>");
@@ -22985,5 +22985,5 @@ test("daily signature Word export downloads an editable DOCX using the selected 
   expect(packageText).toContain("<w:cantSplit/>");
   expect(packageText).toContain("Noto Sans Arabic");
   expect(packageText).toContain("Noto Kufi Arabic");
-  expect(packageText).toContain('dir="rtl"');
+  expect(packageText).toContain("<w:rtl/>");
 });
