@@ -277,6 +277,53 @@ Deno.test("validates persisted temporary-hold editor state in workspace envelope
   oversized.workspace.editorState.temporaryHoldIds = Array.from({ length: 501 }, (_, i) => "teacher-" + i);
   assert(!validExamPayload(oversized), "More than 500 temporary-hold IDs must be rejected.");
 
+  const movement = validEnvelope();
+  (movement.workspace as Record<string, unknown>).editorState = {
+    temporaryHoldIds: [],
+    stagedSeatKeys: [],
+    movementUndoStack: [{
+      operationId: "movement-1",
+      type: "SWAP",
+      deltas: [
+        { seatId: "committee:paper-a:inv1", beforeTeacherId: "teacher-1", afterTeacherId: "teacher-2" },
+        { seatId: "committee:paper-b:inv1", beforeTeacherId: "teacher-2", afterTeacherId: "teacher-1" },
+      ],
+      holdDelta: null,
+      createdAt: "2026-12-22T08:00:00.000Z",
+    }],
+  };
+  assert(validExamPayload(movement), "A bounded, seat-targeted movement undo journal must be accepted.");
+
+  const duplicateMovementSeat = validEnvelope();
+  (duplicateMovementSeat.workspace as Record<string, unknown>).editorState = {
+    temporaryHoldIds: [], stagedSeatKeys: [],
+    movementUndoStack: [{
+      operationId: "movement-duplicate",
+      type: "ROTATE",
+      deltas: [
+        { seatId: "committee:paper-a:inv1", beforeTeacherId: "teacher-1", afterTeacherId: "teacher-2" },
+        { seatId: "committee:paper-a:inv1", beforeTeacherId: "teacher-2", afterTeacherId: "teacher-1" },
+      ],
+      holdDelta: null,
+    }],
+  };
+  assert(!validExamPayload(duplicateMovementSeat), "Duplicate seat deltas in an undo journal must be rejected.");
+
+  const unsafeHold = validEnvelope();
+  (unsafeHold.workspace as Record<string, unknown>).editorState = {
+    temporaryHoldIds: [], stagedSeatKeys: [],
+    movementUndoStack: [{
+      operationId: "movement-hold",
+      type: "MOVE",
+      deltas: [
+        { seatId: "committee:paper-a:inv1", beforeTeacherId: "teacher-1", afterTeacherId: "" },
+        { seatId: "committee:paper-b:inv1", beforeTeacherId: "teacher-2", afterTeacherId: "teacher-1" },
+      ],
+      holdDelta: { holdId: "held:teacher-2", teacherId: "teacher-2", fromSeatId: "committee:paper-b:inv1", operationId: "wrong-operation" },
+    }],
+  };
+  assert(!validExamPayload(unsafeHold), "A hold delta must be linked to its movement operation.");
+
   const unknown = validEnvelope();
   (unknown.workspace.editorState as Record<string, unknown>).untrusted = true;
   assert(!validExamPayload(unknown), "Unknown editor-state properties must be rejected.");
