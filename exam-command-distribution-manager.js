@@ -2596,9 +2596,12 @@
       .replace(/\s+/g, ' ').trim().toLocaleLowerCase('ar').slice(0, 120);
   }
   function getIndependentFloorMonitorContext() {
-    // Use the same effective rows as the committee allocator. Raw Grade 11
-    // schedule rows do not carry per-class period IDs or split exam subjects.
-    const schedule = typeof getActiveCommittees === 'function' ? getActiveCommittees() : [];
+    // The floor-monitor editor is a companion to the approved timetable.
+    // Read effective, per-class committee rows from the official snapshot even
+    // while a separate distribution draft is open.
+    const schedule = withReserveOfficialRead(() =>
+      typeof getActiveCommittees === 'function' ? getActiveCommittees() : []
+    );
     const teachers = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])].filter(t => t && t.id);
     const assignments = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
     const coreStats = new Map();
