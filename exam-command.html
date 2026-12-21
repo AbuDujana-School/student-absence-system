@@ -4663,8 +4663,36 @@
         showToast(reason,'error');
         return {ok:false,reason};
       }
-      const release = ConstraintValidator.buildReleaseMap(active,
-        getCoreDistributionTeacherRoster(roster), {skipRecommendationOptimization:true});
+      // A reserve-only or floor-monitor-only change does not rewrite the
+      // correction schedule, decision dates, teacher directory, or committee
+      // subject map. Do not let an unchanged legacy correction warning block
+      // saving those independent duties. Any change to a release source still
+      // runs the complete release validator before official approval.
+      const releaseValidationKeys = [
+        'examSchedule','examStages','monitorCountByStageDate','assignments',
+        'teachers','teacherDirectorySubjectOverrides','enableGradingRelease',
+        'gradingReleasePolicy','gradingReleaseDecisions','g11Selection',
+        'g11CommitteeSubjects','g11ClassSettings','grade12DedicatedTeacherIds'
+      ];
+      const releaseValidationSignature = snapshot => canonicalExamJson(
+        Object.fromEntries(releaseValidationKeys.map(key => [key, snapshot?.[key] ?? null]))
+      );
+      const currentCoreSnapshot = StorageManager.serializeCore();
+      const unchangedReleaseInputs = !!examDistributionWorkspace.officialSnapshot &&
+        releaseValidationSignature(currentCoreSnapshot) ===
+          releaseValidationSignature(examDistributionWorkspace.officialSnapshot);
+      const release = unchangedReleaseInputs && state.releaseMap &&
+        typeof state.releaseMap === 'object'
+        ? {
+            ok:true,
+            releaseMap:state.releaseMap,
+            scheduleRows:Array.isArray(state.gradingReleaseSchedule)
+              ? state.gradingReleaseSchedule : [],
+            unresolved:[],
+            reusedUnchangedReleasePlan:true
+          }
+        : ConstraintValidator.buildReleaseMap(active,
+            getCoreDistributionTeacherRoster(roster), {skipRecommendationOptimization:true});
       if(!release.ok){
         const releaseDetails = (release.unresolved || []).slice(0,4).map(item => {
           const stageLabel = item.stageLabel ||
