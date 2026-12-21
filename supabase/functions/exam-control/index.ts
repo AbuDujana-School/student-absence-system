@@ -296,10 +296,11 @@ async function handle(req: Request): Promise<Response> {
       if (!access.can_manage || !access.is_general_admin) {
         return reply(403, { error: "إدارة سجل الاحتياط المستقل متاحة لمدير النظام العام فقط." });
       }
-      const reserveAssignments = body.reserve_teacher_assignments;
-      if (!validReserveTeacherAssignments(reserveAssignments)) {
+      const reserveInput: unknown = body.reserve_teacher_assignments;
+      if (!Array.isArray(reserveInput) || !validReserveTeacherAssignments(reserveInput)) {
         return reply(400, { error: "قائمة الاحتياط غير صالحة أو تحتوي على بيانات مكررة." });
       }
+      const reserveAssignments: unknown[] = reserveInput;
       const expectedRevision = body.expected_revision;
       if (typeof expectedRevision !== "number" || !Number.isSafeInteger(expectedRevision) || expectedRevision < 0) {
         return reply(400, { error: "رقم إصدار بيانات الكنترول غير صالح." });
@@ -384,14 +385,19 @@ async function handle(req: Request): Promise<Response> {
           });
         }
         if (savePayload.schemaVersion === 8) {
-          if (!Object.prototype.hasOwnProperty.call(savePayload, "recoveryWorkspaces")) {
-            savePayload = preserveExamRecoveryArchiveWhenOmitted(savePayload, currentPayload);
+          let requestedEnvelope: Record<string, unknown> = savePayload;
+          if (!Object.prototype.hasOwnProperty.call(requestedEnvelope, "recoveryWorkspaces")) {
+            const preserved = preserveExamRecoveryArchiveWhenOmitted(requestedEnvelope, currentPayload);
+            if (!isPlainObject(preserved)) {
+              return reply(400, { error: "تعذر الحفاظ على سجل استرداد الكنترول قبل الحفظ." });
+            }
+            requestedEnvelope = preserved;
           }
           // Ordinary distribution saves never own the independent reserve list.
           // Always retain the server's latest list and remove legacy copies from
           // nested distribution snapshots/workspaces.
           savePayload = attachIndependentReserveAssignments(
-            savePayload,
+            requestedEnvelope,
             storedReserveAssignments(currentPayload),
           );
         }
