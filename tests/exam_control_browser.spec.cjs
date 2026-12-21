@@ -9644,7 +9644,7 @@ test("grade eleven no-exam sections, different subjects in one room, and separat
   await expect(page.locator("#daily-summary-list > div").first()).not.toContainText("احتياط");
 });
 
-test("Grade 11 grouped subjects keep actual release triggers separate from linked beneficiaries", async ({ page }) => {
+test("Grade 11 grouped release decisions stay out of the daily WhatsApp roster", async ({ page }) => {
   const payload = buildG11ClassSettingsPayload();
   payload.examStages = [
     { id:"grade11", label:"حادي عشر", sections:1, committeeNumbers:[15], sortOrder:11, tone:"grade11" }
@@ -9822,25 +9822,21 @@ test("Grade 11 grouped subjects keep actual release triggers separate from linke
         subjectMatchKeys:["الفيزياء"],
         releaseScope:"grade11-specialty"
       }];
+      const dates = window.ExamOfficialPrintCenter.whatsappDailyDates();
       const daily = window.ExamOfficialPrintCenter.whatsappDailyModel()
         .find(item => item.date === "2032/05/12");
       return {
-        names:daily?.correctionEntries.map(item => item.name) || [],
+        dateIncluded:dates.includes("2032/05/12"),
+        hasDailyRoster:!!daily,
         message:window.ExamOfficialPrintCenter.whatsappDailyMessage("2032/05/12")
       };
     } finally {
       state.gradingReleaseSchedule = previous;
     }
   });
-  expect(whatsappSpecialty.names).toContain("معلم الفيزياء");
-  expect(whatsappSpecialty.names).toContain("معلم الأحياء");
-  expect(whatsappSpecialty.names).not.toContain("معلم الكيمياء");
-  expect(whatsappSpecialty.names).not.toContain("معلم العلوم البيئية");
-  expect(whatsappSpecialty.message).not.toContain("تكليفات التصحيح");
-  expect(whatsappSpecialty.message).not.toContain("معلم الفيزياء");
-  expect(whatsappSpecialty.message).not.toContain("معلم الأحياء");
-  expect(whatsappSpecialty.message).not.toContain("معلم الكيمياء");
-  expect(whatsappSpecialty.message).not.toContain("معلم العلوم البيئية");
+  expect(whatsappSpecialty.dateIncluded).toBe(false);
+  expect(whatsappSpecialty.hasDailyRoster).toBe(false);
+  expect(whatsappSpecialty.message).toBe("");
 });
 
 test("Grade 12 varied mode stores individual subjects, durations, periods and no-exam sections", async ({ page }) => {
