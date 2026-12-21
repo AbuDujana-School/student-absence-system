@@ -417,9 +417,9 @@ assert.ok(html.includes('src="' + printGatesScriptHref + '"'),
   'Exam Control must load the versioned print gate calculator');
 assert.equal(html.split(distributionManagerScriptHref).length - 1, 1,
   'Exam Control must load exactly one dedicated distribution manager');
-assert.doesNotMatch(rules, /workingDayOffset\\s*>=\\s*3|ثلاثة أيام عمل كاملة|three complete working days/,
+assert.doesNotMatch(rules, /workingDayOffset\s*>=\s*3|ثلاثة أيام عمل كاملة|three complete working days/,
   'Manual correction releases must not impose the removed three-full-working-day delay.');
-assert.match(rules, /workingDayOffset\\s*>=\\s*0/,
+assert.match(rules, /workingDayOffset\s*>=\s*0/,
   'Manual correction releases must allow the first working day after the exam.');
 assert.match(distributionManager, /releaseOffset < 0/,
   'Both manager save actions must allow the first working day after the exam.');
