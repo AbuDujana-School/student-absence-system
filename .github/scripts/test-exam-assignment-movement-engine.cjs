@@ -185,6 +185,8 @@ assert.match(editor, /function strictMovementEligibility\(/);
 assert.match(editor, /ConstraintValidator\.isGradingReleaseDay\(teacher,day,getReleaseMap\(\)\)/);
 assert.match(editor, /ConstraintValidator\.isExcused\(teacher,day\)/);
 assert.match(editor, /state\?\.reserveTeacherAssignments/);
+assert.match(editor, /state\?\.reserveTeacherAssignments\)?\.some\(item=>dateKey\(item\?\.date\)===day&&String\(item\?\.teacherId\|\|\x27\x27\)===id\)/);
+assert.doesNotMatch(editor, /reserveTeacherAssignments[\s\S]{0,220}manualOnly!==true/);
 assert.match(editor, /state\?\.floorMonitorAssignments/);
 assert.match(editor, /function confirmMovementCommand\(\)/);
 assert.match(editor, /revision!==command\.expectedVersion/);
