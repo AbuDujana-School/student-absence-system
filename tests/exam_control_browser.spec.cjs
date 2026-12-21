@@ -15369,6 +15369,23 @@ test("teacher exception save opens an edit draft, confirms cloud persistence, an
 
 test("teacher exception save keeps the modal open and reports a cloud revision conflict", async ({ page }) => {
   const payload = buildWorkspaceApprovalFixture();
+  // The exclusion date must exist in the official schedule so the modal renders
+  // its checkbox; this fixture otherwise contains only 20 and 21 December.
+  payload.examSchedule.push({
+    id: "workspace-conflict-exam",
+    stageId: "grade9",
+    grade: "تاسع",
+    day: "الثلاثاء",
+    date: "2026/12/22",
+    periodId: "1",
+    start: "08:00",
+    end: "10:00",
+    startMin: 480,
+    endMin: 600,
+    hours: 2,
+    subject: "اختبار تعارض الحفظ",
+    subjKeys: ["اختبار تعارض الحفظ"]
+  });
   payload.teachers.omani.find(teacher => teacher.id === "duty-swap-teacher-1")
     .excludedDates = ["2026/12/22"];
   const calls = await openExam(page, { role: "admin", payload, workspaceMode: false, saveStatus: 409 });
