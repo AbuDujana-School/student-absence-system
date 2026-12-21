@@ -1338,18 +1338,16 @@
       const storedDate = storedValue ? dayKey(storedValue).replace(/\//g, '-') : '';
       const policyLocked = row.policyLocked === true;
       const canEditRow = canEdit && !policyLocked;
-      const expectedReleaseDate = row.status === 'invalid' && row.minimumReleaseDate
-        ? String(row.minimumReleaseDate).replace(/\//g, '-') : '';
       const minimumReleaseDate = !policyLocked && row.minimumReleaseDate
         ? String(row.minimumReleaseDate).replace(/\//g, '-') : '';
       const maximumReleaseDate = '';
       const releaseKey = String(row.key);
       const hasPendingDate = !policyLocked && pendingReleaseDateEdits.has(releaseKey);
-      // Preserve the exact saved value for review. The first working day after
-      // the exam is the input minimum; no additional waiting days apply.
+      // The correction table is the sole source of the selected date. Keep a saved value for review,
+      // but never auto-fill the minimum legal date or a recommendation as a manager decision.
       const releaseDateInput = hasPendingDate
         ? String(pendingReleaseDateEdits.get(String(row.key)) || '')
-        : (storedDate || expectedReleaseDate);
+        : storedDate;
       const tone = row.status === 'released' ? 'released' :
         (row.status === 'none' ? 'none' : (row.status === 'invalid' ? 'invalid' : 'pending'));
       const saveLabel = row.status === 'released' ? 'تحديث التفريغ' : 'تفريغ';
@@ -1361,8 +1359,7 @@
             ? (row.statusLabel || 'تاريخ التفريغ غير صالح') +
               (minimumReleaseDate ? ' — أول يوم عمل بعد الاختبار: ' + minimumReleaseDate : '')
             : (row.status === 'pending' && minimumReleaseDate
-              ? (row.statusLabel || 'لم يحدد المدير قرار التفريغ') +
-                ' — أقرب تاريخ مسموح: ' + minimumReleaseDate
+              ? (row.statusLabel || 'لم يحدد المدير قرار التفريغ')
               : (row.statusLabel || ''))));
       const recommendationDate=row.recommendationAnalyzed&&row.recommendedReleaseDate
         ? String(row.recommendedReleaseDate).replace(/-/g,'/') : '';
@@ -1463,7 +1460,7 @@
           ? getSchoolWorkingDayDate(String(row.examDate || ''), 0).replace(/-/g, '/') : '';
         const message = !validDate
           ? 'أدخل تاريخاً تقويمياً صحيحاً يحدده مدير النظام.'
-          : 'اختر يوم عمل بعد الاختبار؛ أقرب تاريخ مسموح هو '+(minimum||'غير محدد')+'.';
+          : 'اختر يوم عمل بعد الاختبار؛ لا يمكن اعتماد تاريخ خارج أيام العمل التالية للاختبار.';
         setStatus(message, 'bad');
         showToast('تعذر الاعتماد: ' + message, 'warning');
         return;
@@ -1613,7 +1610,7 @@
       if (releaseOffset === null || releaseOffset < 0) {
         const minimum = typeof getSchoolWorkingDayDate === 'function'
           ? getSchoolWorkingDayDate(String(row.examDate || ''), 0).replace(/-/g, '/') : '';
-        showToast('اختر يوم عمل بعد الاختبار؛ أقرب تاريخ مسموح هو '+(minimum||'غير محدد')+'.', 'warning');
+        showToast('اختر يوم عمل بعد الاختبار؛ لا يمكن اعتماد تاريخ خارج أيام العمل التالية للاختبار.', 'warning');
         return false;
       }
       decision = { status: 'release', date };

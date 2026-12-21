@@ -1359,12 +1359,11 @@ const ConstraintValidator = {
               : (!validExamDate(selectedDate)
                 ? 'تاريخ التفريغ المحدد غير صالح؛ اختر تاريخاً تقويمياً صحيحاً'
                 : (workingDayOffset === null
-                  ? 'يجب اختيار يوم عمل (الأحد إلى الخميس) بعد الاختبار المؤهل'
-                  : 'يجب أن يكون تاريخ التفريغ بعد يوم الاختبار؛ أقرب تاريخ عمل مسموح هو ' + minimumReleaseDate));
+                  ? 'يجب أن يكون تاريخ التفريغ بعد الاختبار المؤهل وفي يوم عمل من الأحد إلى الخميس'
+                  : 'اختر أول يوم عمل بعد الاختبار؛ التاريخ الأدنى هو ' + minimumReleaseDate));
             unresolved.push({
               key, groupId: group.groupId, stageId: event.stageId, examId: event.examId,
-              date: event.examDate, examDate: event.examDate, selectedDate,
-              subjectLabel, stageLabel: event.stageLabel,
+              date: event.examDate, selectedDate,
               minimumReleaseDate,
               groupLabel: group.groupLabel, reason: statusLabel
             });
@@ -1424,17 +1423,12 @@ const ConstraintValidator = {
         if (gap === 0) {
           rows.filter(row => String(row.releaseDate || '').replace(/-/g, '/') === date).forEach(row => {
             row.status = 'invalid';
-            row.statusLabel = 'تعارض تفريغ المجموعة ' + String(row.groupLabel || row.groupId) +
-              ' للصف ' + String(row.stageLabel || row.stageId) +
-              ' في يومي عمل متتاليين (' + previousDate + ' و' + date +
-              '). اختر تاريخاً آخر لأحد الاستحقاقين.';
+            row.statusLabel = 'لا يسمح بتفريغ المجموعة نفسها في يومي عمل متتاليين؛ اختر يوماً آخر.';
             row.releaseDate = null;
             row.releaseDateLabel = '—';
             unresolved.push({
               key: row.key, groupId: row.groupId, stageId: row.stageId,
-              examId: row.examId, date: row.examDate, examDate: row.examDate,
-              selectedDate: date, conflictingReleaseDate: previousDate,
-              subjectLabel: row.subjectLabel, stageLabel: row.stageLabel,
+              examId: row.examId, date: row.examDate, selectedDate: date,
               minimumReleaseDate: '', groupLabel: row.groupLabel,
               reason: row.statusLabel
             });
@@ -1475,7 +1469,7 @@ const ConstraintValidator = {
       const fixedRows = scheduleRows.filter(row =>
         row.policyLocked && row.status === 'released' && validExamDate(row.releaseDate)
       );
-      const offsets = new Map(manualRows.map(row => [String(row.key), 0]));
+      const offsets = new Map(manualRows.map(row => [String(row.key), 3]));
       const workingDate = (row, offset) =>
         getSchoolWorkingDayDate(row.examDate, offset).replace(/-/g, '/');
 
@@ -1491,7 +1485,7 @@ const ConstraintValidator = {
           });
         };
         fixedRows.forEach(row => add(row.releaseDate, row));
-        manualRows.forEach(row => add(workingDate(row, plan.get(String(row.key)) ?? 0), row));
+        manualRows.forEach(row => add(workingDate(row, plan.get(String(row.key)) || 3), row));
         return map;
       };
 
@@ -1513,7 +1507,7 @@ const ConstraintValidator = {
           });
         };
         fixedRows.forEach(row => recordReleaseLoad(row, row.releaseDate));
-        manualRows.forEach(row => recordReleaseLoad(row, workingDate(row, plan.get(String(row.key)) ?? 0)));
+        manualRows.forEach(row => recordReleaseLoad(row, workingDate(row, plan.get(String(row.key)) || 3)));
         const releaseLoadValues = [...releaseTeacherIdsByDate.values()].map(ids => ids.size);
         const correctionLoadBalance = releaseLoadValues.reduce((sum, count) => sum + count * count, 0);
         const maximumCorrectionLoad = releaseLoadValues.length ? Math.max(...releaseLoadValues) : 0;
@@ -1632,9 +1626,9 @@ const ConstraintValidator = {
         let changed = false;
         for (const row of manualRows) {
           const key = String(row.key);
-          const currentOffset = offsets.get(key) ?? 0;
+          const currentOffset = offsets.get(key) || 3;
           let best = null;
-          for (const candidateOffset of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
+          for (const candidateOffset of [4, 5, 6, 7, 8, 9, 10]) {
             if (candidateOffset === currentOffset) continue;
             const candidateOffsets = new Map(offsets);
             candidateOffsets.set(key, candidateOffset);
@@ -1655,12 +1649,12 @@ const ConstraintValidator = {
       }
 
       manualRows.forEach(row => {
-        const offset = offsets.get(String(row.key)) ?? 0;
+        const offset = offsets.get(String(row.key)) || 3;
         const date = workingDate(row, offset);
         row.recommendedReleaseOffset = offset;
         row.recommendedReleaseDate = date;
-        row.recommendationReason = offset === 0
-          ? 'أول يوم عمل بعد الاختبار'
+        row.recommendationReason = offset === 3
+          ? 'الموعد الأساسي بعد ثلاثة أيام عمل'
           : 'اقتراح ترحيل التفريغ إلى ما بعد اكتمال ' + offset +
             ' أيام عمل لتأمين التغطية؛ التاريخ المقترح ' + date + '، ويعتمده مدير النظام يدوياً.';
         if (current.score > 0) {

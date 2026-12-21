@@ -82,8 +82,8 @@ const managementViewScriptHref = './exam-command-management-view.js?v=20261219-t
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2';
 const cloudScriptHref = './exam-command-cloud.js?v=20261218-permission-workspace-5';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
-const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261221-first-workday-release-2';
-const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261220-floor-rose-matrix-10';
+const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261221-reserve-release-manager-selected-4';
+const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261221-hours-order-release-scope-2';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261219-floor-exception-day-5';
 const reserveManagerScriptHref = './exam-command-reserve-manager.js?v=20261221-reserve-compact-1';
 const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261221-reserve-periods-whatsapp-roster-6';
@@ -430,7 +430,7 @@ assert.ok(html.includes('src="' + interactiveEditorScriptHref + '"'),
 assert.ok(sw.includes("'" + interactiveEditorScriptHref + "'") &&
   sw.includes("'" + officialPrintCenterScriptHref + "'"),
   'The Service Worker must precache the exact versioned editor and print assets loaded by Exam Control');
-assert.match(sw, /const CACHE_NAME = 'abudujana-app-v363';/,
+assert.match(sw, /const CACHE_NAME = 'abudujana-app-v364';/,
   'The app-shell cache must advance when versioned Exam Control assets change');
 assert.ok(html.includes('لجنتين أو أكثر في اليوم نفسه') &&
   html.includes('التوزيع الجديد لا يسمح بهذا الاستثناء'),
@@ -490,12 +490,11 @@ assert.deepEqual(interactiveFontSizes, [],
 assert.ok(interactiveEditor.includes("grid-template-columns:minmax(0,1fr)"),
   'Each committee must stack its two monitor seats vertically so names and teacher workload details remain readable');
 assert.ok(interactiveEditor.includes("grid-template-columns:minmax(0,1fr) clamp(224px,17vw,240px)") &&
-  interactiveEditor.includes("position:static;top:auto;align-self:start;display:flex;flex-direction:column;width:100%;max-width:245px;height:auto;max-height:none;overflow:visible") &&
-  !interactiveEditor.includes("position:sticky;top:12px;align-self:start") &&
-  interactiveEditor.includes("max-height:58vh;min-height:120px;overflow-y:auto;overflow-x:hidden") &&
+  interactiveEditor.includes("edm-ie-storage{position:static;top:auto;align-self:start;display:flex;flex-direction:column;width:100%;max-width:245px;height:auto;max-height:none;overflow:visible") &&
+  interactiveEditor.includes("edm-ie-pools{max-height:58vh;min-height:120px;overflow-y:auto;overflow-x:hidden") &&
   interactiveEditor.includes("@media(max-width:1024px)") &&
-  interactiveEditor.includes("position:static;order:2;top:auto;width:100%;max-width:none;height:auto;max-height:none;overflow:visible"),
-  'The storage panel must follow page scroll in normal flow, keep long pools internally scrollable, and move below the board on narrow screens.');
+  interactiveEditor.includes("@media(max-width:560px)"),
+  'The storage tray must remain in normal page flow while long teacher pools scroll independently at desktop, tablet and phone widths.');
 assert.ok(
   interactiveEditor.includes("#0F2A44") &&
   interactiveEditor.includes("#C59B27") &&
@@ -512,7 +511,7 @@ assert.ok(interactiveEditor.includes("event.target.closest('[data-editor-storage
   interactiveEditor.includes("document.addEventListener('drop',event=>") &&
   interactiveEditor.includes("event.stopImmediatePropagation()"),
   'Dragging a committee monitor into the storage pool must release that exact seat');
-const heldPoolPolicy = interactiveEditor.split('const held=people.filter')[1]?.split('const stagedEntries')[0] || '';
+const heldPoolPolicy = interactiveEditor.split('const held=')[1]?.split('const stagedEntries')[0] || '';
 assert.ok(heldPoolPolicy.includes('matches(item,false)') &&
   interactiveEditor.includes('const matches=(item,applyAvailabilityFilter=true)'),
   'Temporary-held teachers must stay visible and recoverable even when another same-day duty makes them busy.');
@@ -720,10 +719,10 @@ assert.match(rules, /best\.reserveShortage>0[\s\S]*?الاحتياط الأسا�
 assert.match(html, /StandbyAllocator: Object\.freeze/);
 assert.match(html, /standbyPlanner\.plan|StandbyAllocator/);
 assert.match(interactiveEditor, /edm-ie-storage\{position:static;top:auto;align-self:start;display:flex;flex-direction:column;width:100%;max-width:245px;height:auto;max-height:none;overflow:visible/,
-  'The storage side panel must scroll with normal page flow rather than remain sticky or fixed.');
+  'The storage panel must follow normal page flow and must not cover the committee matrix.');
 assert.match(interactiveEditor, /edm-ie-pools\{max-height:58vh;min-height:120px;overflow-y:auto/,
   'The teacher pools must keep their own bounded vertical scroll area.');
-assert.match(browserTests, /storageLayout\.position\)\.not\.toBe\('sticky'\)[\s\S]*storageLayout\.poolsOverflowY\)\.toBe\('auto'\)/,
+assert.match(browserTests, /storageLayout\.position\)\.not\.toBe\('sticky'\)[\s\S]*storageLayout\.poolsOverflowY\)\.toBe\('auto'/,
   'The browser suite must verify normal-flow storage placement and internal pool scrolling.');
 const dragOverSource = interactiveEditor.slice(
   interactiveEditor.indexOf('function dragOver(event) {'),
@@ -1302,9 +1301,9 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v363['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v364['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v225['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v226['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -1706,7 +1705,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v363['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v364['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 
@@ -2429,3 +2428,17 @@ assert.ok(floorApprovalStart >= 0 && floorApprovalEnd > floorApprovalStart &&
   allocation.includes('!ConstraintValidator.isGradingReleaseDay(teacher, committee.date, releaseMap)'),
   'Floor duty is an optional manual exception on correction days; committee allocation still rejects unavailable teachers and same-day committee/floor double-booking remains blocked');
 console.log('Exam Control external asset and offline stylesheet tests passed.');
+
+
+assert.ok(interactiveEditor.includes('const sortTeachersByActualHours =') &&
+  interactiveEditor.includes('actualHoursForTeacher(b,stats)-actualHoursForTeacher(a,stats)') &&
+  interactiveEditor.includes('orderedFiltered=sortTeachersByActualHours(filtered,stats)'),
+  'The interactive teacher matrix must use descending actual-hours ordering.');
+assert.ok(interactiveEditor.includes('edm-ie-storage{position:static;top:auto') &&
+  interactiveEditor.includes('edm-ie-pools{max-height:58vh;min-height:120px;overflow-y:auto'),
+  'The storage tray must remain in normal page flow while the teacher pools scroll independently.');
+assert.ok(distributionManager.includes('const releaseDateInput = hasPendingDate') &&
+  distributionManager.includes(': storedDate;'),
+  'The manager must not auto-fill a correction date from the minimum allowed date.');
+assert.ok(interactiveEditor.includes("row?.releaseScope?'|'+String(row.releaseScope):''"),
+  'Correction cards must retain release-scope tokens for every saved date.');

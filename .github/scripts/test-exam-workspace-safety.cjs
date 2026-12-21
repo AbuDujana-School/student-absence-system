@@ -221,8 +221,10 @@ assert.match(rules, /minimumReleaseDate,\s*releaseDate: status === 'released'/,
   'Every release row, including a pending one, must expose its earliest eligible date.');
 assert.match(manager, /const minimumReleaseDate = !policyLocked && row\.minimumReleaseDate/,
   'The correction date picker must enforce the earliest eligible date before any save attempt.');
-assert.match(manager, /أقرب تاريخ مسموح: '\s*\+\s*minimumReleaseDate/,
-  'The pending release row must tell the administrator the earliest eligible date without saving it.');
+assert.doesNotMatch(manager, /أقرب تاريخ مسموح:/,
+  'The correction table must not invent or preselect the earliest legal date; the manager chooses only from the correction table.');
+assert.ok(manager.includes('const releaseDateInput = hasPendingDate') && manager.includes(': storedDate;'),
+  'The correction date input must retain only an explicitly saved or edited manager date.');
 assert.equal((manager.match(/releaseOffset === null \|\| releaseOffset < 0/g) || []).length, 2,
   'Both individual and bulk correction saves must allow the first working day after the exam.');
 const releaseValidationKeyBlock = (html.match(/const examReleaseValidationKeys = \[([\s\S]*?)\];/) || [])[1] || '';
