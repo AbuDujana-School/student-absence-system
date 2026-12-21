@@ -2841,12 +2841,9 @@
     if (!scheduledDates.length) {
       scheduledDates = uniqueDates(activeRecords().concat(specialCommitteeRecords()));
     }
-    var correctionDates = (Array.isArray(state.gradingReleaseSchedule) ? state.gradingReleaseSchedule : [])
-      .filter(function (row) { return row && row.status === 'released'; })
-      .map(function (row) { return dateKey(row.releaseDate || row.savedReleaseDate || row.date); });
-    var floorDates = (Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [])
-      .map(function (row) { return dateKey(row && row.date); });
-    scheduledDates = Array.from(new Set(scheduledDates.concat(correctionDates,floorDates).filter(Boolean))).sort();
+    // WhatsApp day choices are limited to actual exam dates; correction-only
+    // and floor-only dates do not create a standalone exam roster message.
+    scheduledDates = Array.from(new Set(scheduledDates.filter(Boolean))).sort();
     return calendarDateSpan(scheduledDates);
   }
   function whatsappDailyDates() {
