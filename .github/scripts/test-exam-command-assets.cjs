@@ -601,14 +601,15 @@ assert.ok(officialPrintCenter.includes('reserveSectionHtml(pageReserves,pageRese
   officialPrintCenter.includes('reserveTeachers:reserveTeachers') &&
   officialPrintCenter.includes('data-reserve-count='),
   'Daily signature PDF must add an independently counted reserve table before the floor-monitor table');
-assert.ok(officialPrintCenter.includes('reserve-duty-columns') &&
+assert.ok(officialPrintCenter.includes('signature-duty-grid') &&
   officialPrintCenter.includes('grid-template-columns:repeat(2,minmax(0,1fr))') &&
-  officialPrintCenter.includes('showPeriodLabel') &&
-  officialPrintCenter.includes('var dailyReserveGroups = periodModels.map'),
-  'Daily signature PDF must place first-period reserve on the right and second-period reserve on the left');
-assert.ok(officialPrintCenter.includes('signatureFloorRowMetrics(item,Array.isArray(reserveGroupsOverride) && reserveGroupsOverride.length > 1)') &&
-  officialPrintCenter.includes('.reserve-duty-table .floor-name{font-size:10pt!important'),
-  'Two-column reserve names must use compact measured row heights to prevent print clipping');
+  officialPrintCenter.includes('floor-duty-title">مراقب الدور') &&
+  !officialPrintCenter.includes('var dailyReserveGroups = periodModels.map') &&
+  officialPrintCenter.includes('var periodModels = periods.map'),
+  'Daily signature PDF must put the exact reserve and floor-monitor headings side by side while keeping each period separate');
+assert.ok(officialPrintCenter.includes('signatureFloorRowMetrics(item,true)') &&
+  officialPrintCenter.includes('.signature-duty-grid .floor-duty-table .floor-name{width:66%!important;padding:.55mm 1mm!important;font-size:10pt!important;'),
+  'Reserve and floor-monitor rows must share the compact measured typography and size');
 assert.ok(html.includes('reserveTeacherAssignments: cloneExamSnapshot(state.reserveTeacherAssignments || [])') &&
   html.includes('delete core.reserveTeacherAssignments') &&
   html.includes('state.reserveTeacherAssignments = cloneExamSnapshot(independentReserve)'),
@@ -1940,7 +1941,7 @@ assert.ok(signatureFloorPageSource.includes("if (!rowItems.length && !reserveIte
   signatureHtmlSource.includes("model.floorMonitors.some(function(item){return val(item.name) && val(item.name)!=='—';})"),
   'Floor monitors must remain printable with no committees and overflow onto additional complete pages when needed');
 assert.ok(signatureFloorPageSource.includes('class="floor-duty-title"') &&
-  signatureFloorPageSource.includes('class="os-table floor-duty-table"') &&
+  signatureFloorPageSource.includes('class="os-table floor-duty-table reserve-duty-table"') &&
   !signatureFloorPageSource.includes('<th>الفترة</th>') &&
   !signatureFloorPageSource.includes('class="floor-period"') &&
   signatureFloorPageSource.includes('floorSectionHtml(pageFloors, pageFloorHeights)') &&
