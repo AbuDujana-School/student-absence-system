@@ -1768,6 +1768,62 @@ test("floor-monitor approval rejects an active special-committee conflict withou
   expect(calls.filter(call => call.action === "save_state").length).toBe(0);
 });
 
+test("committee monitor edits can be approved while an unchanged correction warning remains visible", async ({ page }) => {
+  const payload = buildWorkspaceApprovalFixture();
+  payload.enableGradingRelease = true;
+  payload.examSchedule = payload.examSchedule.map(item => item.id === "duty-day-one"
+    ? { ...item, subject:"الدراسات الاجتماعية", subjKeys:["الدراسات الاجتماعية"] }
+    : item);
+  const releaseKey = JSON.stringify(["grade9","duty-day-one","الدراسات الاجتماعية","social"]);
+  payload.gradingReleaseDecisions = {
+    ...(payload.gradingReleaseDecisions || {}),
+    [releaseKey]: { status:"release", date:"2026/12/20" }
+  };
+  const calls = await openExam(page, { role:"admin", payload, workspaceMode:false });
+  await expectExamBootComplete(page);
+  const before = await page.evaluate(() => ({
+    assignments:StorageManager.serialize().officialSnapshot.assignments,
+    releaseOk:state.gradingReleasePlanOk,
+    unresolved:(state.gradingReleaseUnresolved || []).length
+  }));
+  expect(before.releaseOk).toBe(false);
+  expect(before.unresolved).toBeGreaterThan(0);
+
+  await ensureDistributionManagerOpen(page, { preserveView:true });
+  await page.locator("#edm-home-edit").click();
+  await expect(page.locator("#edm-workspace-view")).toBeVisible({ timeout:15000 });
+  await page.evaluate(() => {
+    const first = state.assignments.find(item => item.uid === "duty-day-one_c1");
+    const replacement = [...state.teachers.omani, ...state.teachers.expat]
+      .find(item => item.id === "duty-swap-teacher-5");
+    first.inv1 = { ...replacement };
+  });
+  await ensureDistributionManagerOpen(page, { preserveView:true });
+  await page.locator("#exam-workspace-approve-edit").click();
+  await expect(page.locator("#exam-workspace-status"))
+    .toContainText("التشكيلة الرسمية معروضة", { timeout:20000 });
+
+  const after = await page.evaluate(key => {
+    const envelope = StorageManager.serialize();
+    const official = envelope.officialSnapshot || {};
+    return {
+      mode:window.ExamDistributionWorkspace.activeMode,
+      assignment:official.assignments.find(item => item.uid === "duty-day-one_c1")?.inv1Id,
+      releaseOk:state.gradingReleasePlanOk,
+      unresolved:(state.gradingReleaseUnresolved || []).length,
+      rowStatus:(state.gradingReleaseSchedule || []).find(item => item.key === key)?.status,
+      draft:envelope.officialEditWorkspace
+    };
+  }, releaseKey);
+  expect(after.mode).toBeNull();
+  expect(after.assignment).toBe("duty-swap-teacher-5");
+  expect(after.releaseOk).toBe(false);
+  expect(after.unresolved).toBeGreaterThan(0);
+  expect(after.rowStatus).toBe("invalid");
+  expect(after.draft).toBeNull();
+  expect(calls.latestCloudPayload().officialEditWorkspace).toBeNull();
+});
+
 test("edit workspace approval publishes the validated draft and closes the workspace", async ({ page }) => {
   const payload = buildWorkspaceApprovalFixture();
   const calls = await openExam(page, { role: "admin", payload, workspaceMode: false });
