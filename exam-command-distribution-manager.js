@@ -3229,9 +3229,16 @@
       dayKey(item.date) === keyDate && String(item.periodId || '') === keyPeriod);
     const currentIds = new Set(currentRecords.filter(item => item.manualOnly !== true)
       .map(item => String(item.teacherId || '')));
-    const committees = typeof getActiveCommittees === 'function'
-      ? getActiveCommittees() : (Array.isArray(state.assignments) ? state.assignments : []);
-    const committeeIds = new Set((Array.isArray(committees) ? committees : [])
+    // Union the active projection with the persisted state rows. In isolated
+    // edit workspaces the active projection can be a filtered view; relying
+    // on it alone may omit a real same-day assignment still present in state.
+    const activeCommittees = typeof getActiveCommittees === 'function'
+      ? getActiveCommittees() : [];
+    const committeeSources = [
+      ...(Array.isArray(activeCommittees) ? activeCommittees : []),
+      ...(Array.isArray(state.assignments) ? state.assignments : [])
+    ];
+    const committeeIds = new Set(committeeSources
       .filter(item => dayKey(item?.date) === keyDate)
       .flatMap(item => [item?.inv1?.id,item?.inv2?.id,item?.inv1Id,item?.inv2Id])
       .filter(Boolean).map(String));
