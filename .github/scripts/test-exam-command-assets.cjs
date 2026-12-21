@@ -2374,7 +2374,7 @@ assert.ok(daySignatureHtml.includes('هشام البدوي') &&
   daySignatureHtml.includes('مراقب خارجي مجهول'),
   'Manually typed external floor-monitor names belong on the daily signature sheet only');
 const dailySignatureChecks = {
-  floorTitle: daySignatureHtml.includes('مراقبو الدور'),
+  floorTitle: daySignatureHtml.includes('مراقب الدور'),
   floorTeacher: daySignatureHtml.includes('معلم مراقب دور فعلي'),
   specialMonitor: daySignatureHtml.includes('معلم احتياط قديم'),
   specialTitle: daySignatureHtml.includes('اللجنة الخاصة'),
