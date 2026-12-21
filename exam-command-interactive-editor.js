@@ -1326,7 +1326,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
       id+' .hours-sheet-signatures b{display:block;margin-top:18px;padding-top:4px;border-top:1px solid #94a3b8;color:#64748b;text-align:center;font-size:9px}',
       id+' .matrix-task-wrap{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:stretch;gap:3px;min-width:0}',
       id+' .matrix-task-wrap .matrix-task{width:100%;min-width:0}',
-      id+' .matrix-free-day{align-self:stretch;padding:3px 5px;border:1px solid #f3b5a8;border-radius:6px;background:#fff7f5;color:#9f2d20;font-size:8px;font-weight:950;white-space:nowrap}',
+      id+' .matrix-free-day{align-self:stretch;padding:3px 5px;border:1px solid #f3b5a8;border-radius:6px;background:#fff7f5;color:#9f2d20;font-size:9px;font-weight:950;white-space:nowrap}',
       id+' .matrix-free-day:hover,'+id+' .edm-ie-seat-actions .free-day:hover{background:#fee2e2;border-color:#dc6b55}',
       id+' .edm-ie-seat-actions .free-day{border-color:#f3b5a8;background:#fff7f5;color:#9f2d20}',
       id+' .edm-ie-free-day-overlay{position:fixed;inset:0;z-index:100001;display:flex;align-items:center;justify-content:center;padding:14px;background:rgba(8,24,39,.62);backdrop-filter:blur(5px)}',
