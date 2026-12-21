@@ -636,7 +636,7 @@ const floorContextStart = distributionManager.indexOf('function getIndependentFl
 const floorContextEnd = distributionManager.indexOf('async function saveIndependentFloorMonitorSelection', floorContextStart);
 assert.doesNotMatch(distributionManager.slice(floorContextStart, floorContextEnd), /state\.examSchedule/,
   'Floor-monitor context must not read raw Grade 11 schedule rows with missing per-class period settings');
-assert.ok(floorMonitorManager.includes('function clockLabel(minutes)') &&
+assert.ok(floorMonitorManager.includes('const clockLabel = minutes =>') &&
   floorMonitorManager.includes('clockLabel(period.startMin)') &&
   floorMonitorManager.includes('clockLabel(period.endMin)') &&
   floorMonitorManager.includes('data-fm-period='),
