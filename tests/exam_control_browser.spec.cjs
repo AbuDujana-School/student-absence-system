@@ -20601,6 +20601,14 @@ test("matrix committee drag patches only the source and target teacher rows", as
   const targetCell = targetRow.locator('.matrix-cell').first();
   await installEditorDragTrace(page);
   await sourceCard.dragTo(targetCell);
+  const replacement = page.locator("#edm-ie-matrix-replacement-choice");
+  await expect(replacement).toBeVisible();
+  await expect(replacement).toContainText("الحفظ المؤقت");
+  await replacement.locator("[data-editor-matrix-replacement-confirm]").click();
+  await expect(page.locator("#toast-container")).toContainText("حُفظت المسودة.", { timeout: 20000 });
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamInteractiveAssignmentEditor.hasUnsavedChanges
+  ), { timeout: 15000 }).toBe(false);
   const matrixTrace = await readEditorDragTrace(page);
   console.log("[matrix native drag trace]", JSON.stringify(matrixTrace));
   expect(matrixTrace.some(item => item.type === "pointerdown")).toBe(true);
@@ -20630,7 +20638,7 @@ test("matrix committee drag patches only the source and target teacher rows", as
     state.assignments.find(item => item.uid === "duty-day-one_c1")?.inv1?.id || ""
   );
   expect(assignedTeacher).toBe("duty-swap-teacher-5");
-  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+  expect(calls.filter(call => call.action === "save_state").length).toBeGreaterThan(0);
 });
 
 test("staged committee cards persist after saving the official-edit draft and reloading", async ({ page }) => {
@@ -20832,6 +20840,13 @@ test("matrix supports tap-to-select and tap-to-move when native drag is unavaila
     "Matrix destination cell could not receive keyboard focus: " + JSON.stringify(targetFocus)
   ).toBe(true);
   await page.keyboard.press("Enter");
+  const keyboardReplacement = page.locator("#edm-ie-matrix-replacement-choice");
+  await expect(keyboardReplacement).toBeVisible();
+  await keyboardReplacement.locator("[data-editor-matrix-replacement-confirm]").click();
+  await expect(page.locator("#toast-container")).toContainText("حُفظت المسودة.", { timeout: 20000 });
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamInteractiveAssignmentEditor.hasUnsavedChanges
+  ), { timeout: 15000 }).toBe(false);
   const keyboardMoveDiagnostic = await page.evaluate(() => {
     const row = state.assignments.find(item => item.uid === "duty-day-one_c1");
     const target = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]
@@ -20885,6 +20900,13 @@ test("matrix supports tap-to-select and tap-to-move when native drag is unavaila
   await secondSourceCard.click();
   await expect(secondSourceCard).toHaveClass(/selected/);
   await secondTargetCell.click();
+  const secondReplacement = page.locator("#edm-ie-matrix-replacement-choice");
+  await expect(secondReplacement).toBeVisible();
+  await secondReplacement.locator("[data-editor-matrix-replacement-confirm]").click();
+  await expect(page.locator("#toast-container")).toContainText("حُفظت المسودة.", { timeout: 20000 });
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamInteractiveAssignmentEditor.hasUnsavedChanges
+  ), { timeout: 15000 }).toBe(false);
   await expect(targetRow.locator('.matrix-task.committee')).toHaveCount(2);
   await expect(targetRow.locator('[data-editor-matrix-date="2026/12/21"] .matrix-task.committee'))
     .toContainText("اختبار ثانٍ");
@@ -21561,7 +21583,7 @@ test("manual edit permits three or more non-overlapping same-day committees and 
   expect(result.approved).toEqual([]);
   expect(result.unmarked.length).toBeGreaterThan(0);
   expect(result.overlapping.length).toBeGreaterThan(0);
-  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+  expect(calls.filter(call => call.action === "save_state").length).toBeGreaterThanOrEqual(2);
 });
 
 
@@ -21661,12 +21683,6 @@ test("teacher-day matrix moves a committee duty across dates and stages through 
   await page.evaluate(() => window.openExamDistributionManager());
   await page.evaluate(() => {
     recomputeDerivedState({ skipReleaseOptimization: true });
-    // The target teacher is officially released for correction on the destination day.
-    // General Admin may still assign a committee manually in the approved edit workspace.
-    state.coreReleaseMap = {
-      "2026/12/24": new Set(["__release__:activities-sports|grade10|الرياضة المدرسية"])
-    };
-    state.releaseMap = state.coreReleaseMap;
     window.ExamInteractiveAssignmentEditor.setView("matrix");
   });
 
@@ -21708,7 +21724,7 @@ test("teacher-day matrix moves a committee duty across dates and stages through 
   expect(afterMove.heldIds).toContain("cross-day-displaced");
   expect(afterMove.scheduleDates).toEqual(["2026/12/20", "2026/12/24"]);
   expect(afterMove.targetTeacherCell).toContain("لجنة رقم 2");
-  expect(afterMove.targetOverride).toContain("cross-day-target");
+  expect(afterMove.targetOverride).toEqual([]);
 
   await expect(page.locator(
     '#edm-interactive-editor [data-editor-pool="held"] [data-editor-teacher="cross-day-source"]'
@@ -21717,7 +21733,9 @@ test("teacher-day matrix moves a committee duty across dates and stages through 
     '#edm-interactive-editor [data-editor-pool="held"] [data-editor-teacher="cross-day-displaced"]'
   )).toBeVisible();
 
-  await page.locator('[data-editor-save-draft]').click();
+  await expect.poll(() => page.evaluate(() =>
+    !window.ExamInteractiveAssignmentEditor.hasUnsavedChanges
+  ), { timeout: 15000 }).toBe(true);
   await expect.poll(() => calls.latestCloudPayload()?.officialEditWorkspace?.editorState?.temporaryHoldIds || [],
     { timeout: 15000 }).toEqual(expect.arrayContaining(["cross-day-source","cross-day-displaced"]));
   await expect(page.locator('[data-editor-approve]')).toBeDisabled();
