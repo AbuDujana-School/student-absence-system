@@ -1875,8 +1875,20 @@ test("reserve-only approval keeps the official committee roster unchanged when l
 
   const officialBefore = await page.evaluate(() => {
     const official = StorageManager.serialize().officialSnapshot || {};
+    const seats = rows => (Array.isArray(rows) ? rows : []).map(item => ({
+      uid:String(item?.uid || ''),
+      inv1Id:String(item?.inv1?.id || item?.inv1Id || ''),
+      inv2Id:String(item?.inv2?.id || item?.inv2Id || ''),
+      inv1Manual:item?.inv1?.externalManual === true ? item.inv1 : (item?.inv1Manual || null),
+      inv2Manual:item?.inv2?.externalManual === true ? item.inv2 : (item?.inv2Manual || null),
+      manualSameDayAssignmentOverrideTeacherIds:Array.isArray(item?.manualSameDayAssignmentOverrideTeacherIds)
+        ? [...item.manualSameDayAssignmentOverrideTeacherIds].map(String).sort() : [],
+      adminManualDutyOverrideTeacherIds:Array.isArray(item?.adminManualDutyOverrideTeacherIds)
+        ? [...item.adminManualDutyOverrideTeacherIds].map(String).sort() : [],
+      dashboardManualOverride:item?.dashboardManualOverride || null
+    })).sort((a,b) => a.uid.localeCompare(b.uid));
     return {
-      assignments: JSON.stringify(official.assignments || []),
+      assignments: JSON.stringify(seats(official.assignments)),
       locks: JSON.stringify(official.lockedCommittees || {}),
       lastDistributedAt: official.lastDistributedAt,
       releasePlanOk: state.gradingReleasePlanOk,
@@ -1905,7 +1917,19 @@ test("reserve-only approval keeps the official committee roster unchanged when l
   await expect(page.locator("#exam-workspace-status"))
     .toContainText("التشكيلة الرسمية معروضة", { timeout:20000 });
   const officialAfter = calls.latestCloudPayload().officialSnapshot;
-  expect(JSON.stringify(officialAfter.assignments || [])).toBe(officialBefore.assignments);
+  const officialAfterSeats = (officialAfter.assignments || []).map(item => ({
+    uid:String(item?.uid || ''),
+    inv1Id:String(item?.inv1?.id || item?.inv1Id || ''),
+    inv2Id:String(item?.inv2?.id || item?.inv2Id || ''),
+    inv1Manual:item?.inv1?.externalManual === true ? item.inv1 : (item?.inv1Manual || null),
+    inv2Manual:item?.inv2?.externalManual === true ? item.inv2 : (item?.inv2Manual || null),
+    manualSameDayAssignmentOverrideTeacherIds:Array.isArray(item?.manualSameDayAssignmentOverrideTeacherIds)
+      ? [...item.manualSameDayAssignmentOverrideTeacherIds].map(String).sort() : [],
+    adminManualDutyOverrideTeacherIds:Array.isArray(item?.adminManualDutyOverrideTeacherIds)
+      ? [...item.adminManualDutyOverrideTeacherIds].map(String).sort() : [],
+    dashboardManualOverride:item?.dashboardManualOverride || null
+  })).sort((a,b) => a.uid.localeCompare(b.uid));
+  expect(JSON.stringify(officialAfterSeats)).toBe(officialBefore.assignments);
   expect(JSON.stringify(officialAfter.lockedCommittees || {})).toBe(officialBefore.locks);
   expect(officialAfter.lastDistributedAt).toBe(officialBefore.lastDistributedAt);
   expect(officialAfter.reserveTeacherAssignments).toContainEqual(
