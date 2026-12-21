@@ -846,7 +846,7 @@ function getSchoolWorkingDayOffset(examDate, releaseDate) {
 
 function getSchoolWorkingDayDate(examDate, offset = 3) {
   const match = /^(\d{4})\/(\d{2})\/(\d{2})$/.exec(String(examDate || '').trim().replace(/-/g, '/'));
-  if (!match || !Number.isInteger(Number(offset)) || Number(offset) < 1 || Number(offset) > 30) return '';
+  if (!match || !Number.isInteger(Number(offset)) || Number(offset) < 0 || Number(offset) > 30) return '';
   const year = Number(match[1]), month = Number(match[2]), day = Number(match[3]);
   const start = Date.UTC(year, month - 1, day);
   const parsed = new Date(start);
@@ -1314,13 +1314,12 @@ const ConstraintValidator = {
           const workingDayOffset = policy.mode === 'manual'
             ? getSchoolWorkingDayOffset(event.examDate, selectedDate) : null;
           const minimumReleaseDate = policy.mode === 'manual'
-            ? getSchoolWorkingDayDate(event.examDate, 3).replace(/-/g, '/') : '';
-          // Keep the full three-working-day lead time as a hard rule for
-          // every manually chosen release date. Critical-day analysis is
-          // advisory only; it may recommend a date but cannot weaken validation.
+            ? getSchoolWorkingDayDate(event.examDate, 0).replace(/-/g, '/') : '';
+          // The General Admin selects the release date for the whole cohort.
+          // The first working day after the exam is valid; no extra waiting days apply.
           const dateIsValid = decisionStatus !== 'release' ||
             (validExamDate(selectedDate) &&
-              (policy.mode !== 'manual' || (workingDayOffset !== null && workingDayOffset >= 3)));
+              (policy.mode !== 'manual' || (workingDayOffset !== null && workingDayOffset >= 0)));
           // The school has no dedicated Grade 12 sports-teacher release pool.
           // Grade 12 sports remains visible in the schedule but must show zero.
           const teacherCount = group.groupId === 'activities-sports' && event.stageId === 'grade12'
@@ -1360,11 +1359,12 @@ const ConstraintValidator = {
               : (!validExamDate(selectedDate)
                 ? 'تاريخ التفريغ المحدد غير صالح؛ اختر تاريخاً تقويمياً صحيحاً'
                 : (workingDayOffset === null
-                  ? 'يجب أن يكون تاريخ التفريغ بعد الاختبار المؤهل وفي يوم عمل من الأحد إلى الخميس'
-                  : 'يجب مرور ثلاثة أيام عمل كاملة بعد الاختبار المؤهل؛ أقرب تاريخ مسموح هو ' + minimumReleaseDate));
+                  ? 'يجب اختيار يوم عمل (الأحد إلى الخميس) بعد الاختبار المؤهل'
+                  : 'يجب أن يكون تاريخ التفريغ بعد يوم الاختبار؛ أقرب تاريخ عمل مسموح هو ' + minimumReleaseDate));
             unresolved.push({
               key, groupId: group.groupId, stageId: event.stageId, examId: event.examId,
-              date: event.examDate, selectedDate,
+              date: event.examDate, examDate: event.examDate, selectedDate,
+              subjectLabel, stageLabel: event.stageLabel,
               minimumReleaseDate,
               groupLabel: group.groupLabel, reason: statusLabel
             });
@@ -1424,12 +1424,17 @@ const ConstraintValidator = {
         if (gap === 0) {
           rows.filter(row => String(row.releaseDate || '').replace(/-/g, '/') === date).forEach(row => {
             row.status = 'invalid';
-            row.statusLabel = 'لا يسمح بتفريغ المجموعة نفسها في يومي عمل متتاليين؛ اختر يوماً آخر.';
+            row.statusLabel = 'تعارض تفريغ المجموعة ' + String(row.groupLabel || row.groupId) +
+              ' للصف ' + String(row.stageLabel || row.stageId) +
+              ' في يومي عمل متتاليين (' + previousDate + ' و' + date +
+              '). اختر تاريخاً آخر لأحد الاستحقاقين.';
             row.releaseDate = null;
             row.releaseDateLabel = '—';
             unresolved.push({
               key: row.key, groupId: row.groupId, stageId: row.stageId,
-              examId: row.examId, date: row.examDate, selectedDate: date,
+              examId: row.examId, date: row.examDate, examDate: row.examDate,
+              selectedDate: date, conflictingReleaseDate: previousDate,
+              subjectLabel: row.subjectLabel, stageLabel: row.stageLabel,
               minimumReleaseDate: '', groupLabel: row.groupLabel,
               reason: row.statusLabel
             });
@@ -1470,7 +1475,7 @@ const ConstraintValidator = {
       const fixedRows = scheduleRows.filter(row =>
         row.policyLocked && row.status === 'released' && validExamDate(row.releaseDate)
       );
-      const offsets = new Map(manualRows.map(row => [String(row.key), 3]));
+      const offsets = new Map(manualRows.map(row => [String(row.key), 0]));
       const workingDate = (row, offset) =>
         getSchoolWorkingDayDate(row.examDate, offset).replace(/-/g, '/');
 
@@ -1486,7 +1491,7 @@ const ConstraintValidator = {
           });
         };
         fixedRows.forEach(row => add(row.releaseDate, row));
-        manualRows.forEach(row => add(workingDate(row, plan.get(String(row.key)) || 3), row));
+        manualRows.forEach(row => add(workingDate(row, plan.get(String(row.key)) ?? 0), row));
         return map;
       };
 
@@ -1508,7 +1513,7 @@ const ConstraintValidator = {
           });
         };
         fixedRows.forEach(row => recordReleaseLoad(row, row.releaseDate));
-        manualRows.forEach(row => recordReleaseLoad(row, workingDate(row, plan.get(String(row.key)) || 3)));
+        manualRows.forEach(row => recordReleaseLoad(row, workingDate(row, plan.get(String(row.key)) ?? 0)));
         const releaseLoadValues = [...releaseTeacherIdsByDate.values()].map(ids => ids.size);
         const correctionLoadBalance = releaseLoadValues.reduce((sum, count) => sum + count * count, 0);
         const maximumCorrectionLoad = releaseLoadValues.length ? Math.max(...releaseLoadValues) : 0;
@@ -1627,9 +1632,9 @@ const ConstraintValidator = {
         let changed = false;
         for (const row of manualRows) {
           const key = String(row.key);
-          const currentOffset = offsets.get(key) || 3;
+          const currentOffset = offsets.get(key) ?? 0;
           let best = null;
-          for (const candidateOffset of [4, 5, 6, 7, 8, 9, 10]) {
+          for (const candidateOffset of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
             if (candidateOffset === currentOffset) continue;
             const candidateOffsets = new Map(offsets);
             candidateOffsets.set(key, candidateOffset);
@@ -1650,12 +1655,12 @@ const ConstraintValidator = {
       }
 
       manualRows.forEach(row => {
-        const offset = offsets.get(String(row.key)) || 3;
+        const offset = offsets.get(String(row.key)) ?? 0;
         const date = workingDate(row, offset);
         row.recommendedReleaseOffset = offset;
         row.recommendedReleaseDate = date;
-        row.recommendationReason = offset === 3
-          ? 'الموعد الأساسي بعد ثلاثة أيام عمل'
+        row.recommendationReason = offset === 0
+          ? 'أول يوم عمل بعد الاختبار'
           : 'اقتراح ترحيل التفريغ إلى ما بعد اكتمال ' + offset +
             ' أيام عمل لتأمين التغطية؛ التاريخ المقترح ' + date + '، ويعتمده مدير النظام يدوياً.';
         if (current.score > 0) {
@@ -1950,7 +1955,7 @@ const ConstraintValidator = {
       const examDate=normalizeDate(row.examDate);
       const candidates=dates.filter(date=>{
         const offset=getSchoolWorkingDayOffset(examDate,date);
-        return offset!==null&&offset>=3;
+        return offset!==null&&offset>=0;
       });
       const evaluations=candidates.map(date=>evaluateCandidate(row,date))
         .filter(item=>!item.blocked);
@@ -1969,7 +1974,7 @@ const ConstraintValidator = {
           key:String(row.key),groupId:row.groupId,stageId:row.stageId,
           recommendedReleaseDate:'',shortage:null,reserveShortage:null,
           available:0,required:0,reserveRequired:null,reserveAvailable:null,
-          reason:'لا يوجد يوم اختبار لاحق مستوفٍ لشرط ثلاثة أيام عمل كاملة، أو أن جميع الأيام المتاحة تتعارض مع تثبيت يدوي غير صالح.'
+          reason:'لا يوجد يوم عمل تالٍ للاختبار ضمن نطاق الجدول، أو أن جميع الأيام المتاحة تتعارض مع تثبيت يدوي غير صالح.'
         });
         continue;
       }
