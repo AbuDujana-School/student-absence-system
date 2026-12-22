@@ -3361,6 +3361,25 @@ function renderKpis(rows,computed,validationDeferred=false) {
     // below by refreshManualSameDayOverrides.
     const authorizedRowUids=new Set(command.authorizedSeatIds
       .map(id=>seatById.get(id)?.row?.uid).filter(Boolean).map(String));
+    // Correction release is a cohort obligation: a committee movement may not
+    // remove one member from their correction-day seat, even by putting them
+    // into temporary hold or swapping them into another date.
+    const afterTeacherBySeat=new Map(command.assignments.map(item=>
+      [String(item.seatId),String(item.assignedTeacherId||'')]));
+    for(const entry of command.before||[]){
+      const seat=seatById.get(String(entry.seatId||''));
+      const outgoingId=String(entry.assignedTeacherId||'');
+      if(!seat||!outgoingId||afterTeacherBySeat.get(String(entry.seatId))===outgoingId)continue;
+      const outgoingTeacher=rosterTeacher(outgoingId);
+      if(outgoingTeacher&&ConstraintValidator.isGradingReleaseDay(
+        outgoingTeacher,dateKey(seat.row.date),getReleaseMap()
+      )){
+        closeMovementDialog();
+        notify('رُفضت الحركة؛ لا يسمح بسحبه فردياً من مجموعة التصحيح (ت) في '+
+          dateKey(seat.row.date)+'. لم يتغير التوزيع.','error');
+        return false;
+      }
+    }
     // Displaced teachers enter temporary hold and leave the duty. Validate
     // their identity and authorized source seat, but do not require them to
     // remain eligible for the duty they are explicitly leaving.
