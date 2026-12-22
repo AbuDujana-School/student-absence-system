@@ -10730,8 +10730,15 @@ test("date-only schedule edit moves committee and manual floor-monitor assignmen
   expect(saved.examSchedule.find(item => item.id === "date-move-b").date).toBe("2026/12/22");
   const savedAssignment = saved.assignments.find(item => item.uid === "date-move-b_c2");
   expect([savedAssignment.inv1Id, savedAssignment.inv2Id]).toEqual(["date-move-teacher-1", "date-move-teacher-2"]);
-  expect(saved.floorMonitorAssignments).toContainEqual({
+  expect(saved.officialEditWorkspace?.independentLedgers?.floorMonitorAssignments).toContainEqual({
     date:"2026/12/22", periodId:"2", subjectKey:"العلوم", teacherId:"date-move-teacher-7"
+  });
+  expect(saved.officialEditWorkspace?.independentLedgersBase?.floorMonitorAssignments).toContainEqual({
+    date:"2026/12/25", periodId:"2", teacherId:"date-move-teacher-7"
+  });
+  // The envelope root remains the approved independent ledger until the edit workspace is approved.
+  expect(saved.floorMonitorAssignments).toContainEqual({
+    date:"2026/12/25", periodId:"2", teacherId:"date-move-teacher-7"
   });
   expect(saved.officialSnapshot).not.toHaveProperty("floorMonitorAssignments");
 
@@ -10763,14 +10770,18 @@ test("date-only schedule edit moves committee and manual floor-monitor assignmen
   // Once a preserved allocation has been flagged, it stays unapproved until explicitly resolved.
   expect(movedBeyondOriginalRange.dirty).toBe(true);
   const finalSavedEnvelope = calls.filter(call => call.action === "save_state").at(-1).payload;
-  expect(finalSavedEnvelope.floorMonitorAssignments).toContainEqual({
+  expect(finalSavedEnvelope.officialEditWorkspace?.independentLedgers?.floorMonitorAssignments).toContainEqual({
     date:"2026/12/31", periodId:"2", subjectKey:"العلوم", teacherId:"date-move-teacher-7"
   });
-  expect(finalSavedEnvelope.floorMonitorAssignments).not.toContainEqual({
+  expect(finalSavedEnvelope.officialEditWorkspace?.independentLedgers?.floorMonitorAssignments).not.toContainEqual({
     date:"2026/12/22", periodId:"2", subjectKey:"العلوم", teacherId:"date-move-teacher-7"
   });
-  expect(finalSavedEnvelope.floorMonitorSubjectLabels).toHaveProperty("2026/12/31|2|العلوم", "العلوم");
-  expect(finalSavedEnvelope.floorMonitorSubjectLabels).not.toHaveProperty("2026/12/22|2|العلوم");
+  expect(finalSavedEnvelope.officialEditWorkspace?.independentLedgers?.floorMonitorSubjectLabels).toHaveProperty("2026/12/31|2|العلوم", "العلوم");
+  expect(finalSavedEnvelope.officialEditWorkspace?.independentLedgers?.floorMonitorSubjectLabels).not.toHaveProperty("2026/12/22|2|العلوم");
+  expect(finalSavedEnvelope.floorMonitorAssignments).toContainEqual({
+    date:"2026/12/25", periodId:"2", teacherId:"date-move-teacher-7"
+  });
+  expect(finalSavedEnvelope.floorMonitorSubjectLabels).toHaveProperty("2026/12/25|2|العلوم", "العلوم");
   expect(finalSavedEnvelope.officialSnapshot).not.toHaveProperty("floorMonitorAssignments");
 
   await page.reload({waitUntil:"domcontentloaded"});
@@ -10784,6 +10795,8 @@ test("date-only schedule edit moves committee and manual floor-monitor assignmen
       draftDate:draft?.examSchedule?.find(item => item.id === "date-move-b")?.date,
       draftDirty:draft?.distributionDirty,
       draftAssignment:draft?.assignments?.find(item => item.uid === "date-move-b_c2"),
+      draftFloor:envelope.officialEditWorkspace?.independentLedgers?.floorMonitorAssignments || [],
+      draftFloorLabels:envelope.officialEditWorkspace?.independentLedgers?.floorMonitorSubjectLabels || {},
       floor:state.floorMonitorAssignments,
       floorLabels:state.floorMonitorSubjectLabels
     };
@@ -10797,12 +10810,17 @@ test("date-only schedule edit moves committee and manual floor-monitor assignmen
   expect(reloaded.draftAssignment).toMatchObject({
     date:"2026/12/31", inv1Id:"date-move-teacher-1", inv2Id:"date-move-teacher-2"
   });
-  // Floor-monitor assignments are independently persisted at the envelope root.
-  expect(reloaded.floor).toContainEqual({
+  // The pending edit carries its moved ledgers; the official root remains on the approved date.
+  expect(reloaded.draftFloor).toContainEqual({
     date:"2026/12/31", periodId:"2", subjectKey:"العلوم", teacherId:"date-move-teacher-7"
   });
-  expect(reloaded.floorLabels).toHaveProperty("2026/12/31|2|العلوم", "العلوم");
-  expect(reloaded.floorLabels).not.toHaveProperty("2026/12/22|2|العلوم");
+  expect(reloaded.draftFloorLabels).toHaveProperty("2026/12/31|2|العلوم", "العلوم");
+  expect(reloaded.draftFloorLabels).not.toHaveProperty("2026/12/22|2|العلوم");
+  expect(reloaded.floor).toContainEqual({
+    date:"2026/12/25", periodId:"2", teacherId:"date-move-teacher-7"
+  });
+  expect(reloaded.floorLabels).toHaveProperty("2026/12/25|2|العلوم", "العلوم");
+  expect(reloaded.floorLabels).not.toHaveProperty("2026/12/31|2|العلوم");
 });
 
 test("Grade 12 manual schedule keeps its exam label while accepting class-specific subject overrides", async ({ page }) => {
