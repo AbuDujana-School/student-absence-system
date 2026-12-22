@@ -259,6 +259,7 @@ assert.match(cloud, /saveAssignmentMovementDraft: saveExamAssignmentMovementDraf
 assert.match(browserTests, /body\.action === "save_assignment_movement"/);
 assert.match(browserTests, /atomicWrites\)\.toHaveLength\(6\)/);
 const crossDutyPlanSource = extractFunction(editor, "buildCrossDutyMovementPlan");
+const crossDutyGroupSource = extractFunction(editor, "validateCrossDutyGroup");
 const crossDutyConfirmSource = extractFunction(editor, "confirmCrossDutyMovement");
 const crossDutyUndoSource = extractFunction(editor, "undoCrossDutyMovement");
 assert.match(editor, /function activateDutySource\(/);
@@ -269,6 +270,8 @@ assert.ok(crossDutyMatrixSource.includes('data-editor-duty-type="floor"'));
 assert.match(crossDutyPlanSource, /crossDutyRecordDeltas\('reserve'/);
 assert.match(crossDutyPlanSource, /crossDutyRecordDeltas\('floor'/);
 assert.match(crossDutyPlanSource, /validateCrossDutyGroup\(/);
+assert.match(crossDutyGroupSource, /previousFloorDays\.size/);
+assert.match(crossDutyGroupSource, /highest-5/);
 assert.match(crossDutyPlanSource, /crossDutyTeacherIssue\(/);
 assert.match(crossDutyPlanSource, /displacedDestination==='source-duty'/);
 assert.match(crossDutyPlanSource, /displacedDestination==='temporary-hold'/);
