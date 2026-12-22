@@ -38,5 +38,5 @@ assert.ok(sw.includes("./exam-command-interactive-editor.js?v=20261222-atomic-mo
 assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v382'"));
 assert.ok(sw.includes("const RUNTIME_CACHE = 'abudujana-static-v246'"));
 assert.ok(index.includes('content="2026-12-22-exam-assignment-movement-engine-8"'));
-assert.ok(index.includes('./sw.js?v=20261222-exam-assignment-movement-engine-7'));
+assert.ok(index.includes('./sw.js?v=20261222-exam-assignment-movement-engine-8'));
 console.log("Free-day auto-cover safety guards passed.");
