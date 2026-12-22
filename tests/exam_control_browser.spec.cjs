@@ -18362,6 +18362,17 @@ test("interactive editor allows audited expatriate Grade 9 exception and persist
   await editor.locator('[data-editor-store="duty-day-one_c1|inv1"]').click();
   await editor.locator('[data-editor-pick-storage="duty-swap-teacher-2"]').click();
   await editor.locator('[data-editor-drop="true"][data-editor-uid="duty-day-one_c1"][data-editor-slot="inv1"]').click();
+  // Pool assignment is an explicit preview/confirm transaction; selecting the
+  // destination must not mutate the draft before the administrator confirms it.
+  const assignmentDialog = editor.locator("#edm-ie-movement-dialog");
+  await expect(assignmentDialog).toBeVisible();
+  await expect(assignmentDialog.locator("[data-eame-confirm]")).toBeEnabled();
+  await assignmentDialog.locator("[data-eame-confirm]").click();
+  await expect.poll(()=>calls.latestCloudPayload()?.officialEditWorkspace?.payload?.assignments
+    ?.find(row=>row.uid==="duty-day-one_c1")?.inv1Id||"",{timeout:15000})
+    .toBe("duty-swap-teacher-2");
+  await expect.poll(()=>page.evaluate(()=>window.ExamInteractiveAssignmentEditor.hasUnsavedChanges))
+    .toBe(false);
 
   const draftState = await page.evaluate(() => {
     const row = state.assignments.find(item => item.uid === "duty-day-one_c1");
@@ -22429,7 +22440,9 @@ test("cross-day move to a vacancy requires a completely free monitor on the dest
     await expect(pool.locator('[data-editor-teacher="'+teacherId+'"]')).toContainText("غير متاح لحركات 9–11");
     await expect(pool.locator('[data-editor-teacher="'+teacherId+'"] [data-editor-pick-storage]')).toBeEnabled();
   }
-  await expect(pool.locator('[data-editor-teacher="strict-excused"] [data-editor-pick-storage]')).toBeDisabled();
+  // Teachers with an explicit date exception are excluded from the
+  // available-only pool entirely, rather than shown with an enabled/disabled action.
+  await expect(pool.locator('[data-editor-teacher="strict-excused"]')).toHaveCount(0);
   await expect(pool.locator('[data-editor-teacher="strict-same-day"]')).toHaveCount(0);
   await expect(pool.locator('[data-editor-teacher="strict-free"] [data-editor-pick-storage]')).toBeEnabled();
 
