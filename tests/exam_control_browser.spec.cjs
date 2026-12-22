@@ -21837,7 +21837,7 @@ test("assignment movement engine applies SWAP, MOVE and ROTATE across dates and 
     .toBe("movement-a");
 
   // Targeted Undo reverses exactly the three ROTATE seats, leaves the unrelated fourth seat alone, and writes a new audit entry.
-  const savesBeforeUndo = calls.filter(call => call.action === "save_state").length;
+  const savesBeforeUndo = calls.filter(call => call.action === "save_assignment_movement").length;
   await page.locator("#edm-interactive-editor [data-editor-undo]").click();
   await expect.poll(() => calls.latestCloudPayload()?.officialEditWorkspace?.payload?.assignments
     ?.find(row => row.uid === "movement-paper_c1")?.inv1Id || "", { timeout: 15000 })
@@ -21864,7 +21864,7 @@ test("assignment movement engine applies SWAP, MOVE and ROTATE across dates and 
     holds: ["movement-c"],
     undoAudit: 2
   });
-  expect(calls.filter(call => call.action === "save_state").length).toBe(savesBeforeUndo + 1);
+  expect(calls.filter(call => call.action === "save_assignment_movement").length).toBe(savesBeforeUndo + 1);
 
   // Teacher search promotes matching names without hiding the full roster; badges show simultaneous duties.
   await page.evaluate(() => {
@@ -21910,7 +21910,7 @@ test("assignment movement engine applies SWAP, MOVE and ROTATE across dates and 
   await page.locator("#edm-interactive-editor [data-editor-pick-seat='movement-paper_c3|inv1']").click();
   const staleDialog = page.locator("#edm-interactive-editor #edm-ie-movement-dialog");
   await staleDialog.locator("[data-eame-mode='SWAP']").click();
-  const saveCallsBeforeStale = calls.filter(call => call.action === "save_state").length;
+  const saveCallsBeforeStale = calls.filter(call => call.action === "save_assignment_movement").length;
   await page.evaluate(() => {
     const currentRevision = window.ExamDistributionWorkspace.revision;
     Object.defineProperty(window.ExamDistributionWorkspace, "revision", {
@@ -21920,7 +21920,7 @@ test("assignment movement engine applies SWAP, MOVE and ROTATE across dates and 
   });
   await staleDialog.locator("[data-eame-confirm]").click();
   await expect(staleDialog).toHaveCount(0);
-  expect(calls.filter(call => call.action === "save_state").length).toBe(saveCallsBeforeStale);
+  expect(calls.filter(call => call.action === "save_assignment_movement").length).toBe(saveCallsBeforeStale);
 
   // The paid Grade 12 seat is a hard boundary: it cannot be selected as the target.
   await page.locator("#edm-interactive-editor [data-editor-pick-seat='movement-paper_c1|inv1']").click();
@@ -21952,7 +21952,15 @@ test("assignment movement engine applies SWAP, MOVE and ROTATE across dates and 
   expect(afterAll.audit).toHaveLength(4);
   expect(afterAll.undoAudit).toBe(2);
   expect(await page.evaluate(() => window.ExamAssignmentMovementEngine.version)).toBe("1.0.0");
-  expect(calls.filter(call => call.action === "save_state").length).toBeGreaterThanOrEqual(3);
+  const atomicWrites = calls.filter(call => call.action === "save_assignment_movement");
+  expect(atomicWrites).toHaveLength(6);
+  for (const write of atomicWrites) {
+    expect(write.payload.schemaVersion).toBe(8);
+    expect(Array.isArray(write.payload.reserveTeacherAssignments)).toBe(true);
+    expect(Array.isArray(write.payload.floorMonitorAssignments)).toBe(true);
+    expect(write.payload.floorMonitorSubjectLabels).toBeTruthy();
+  }
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
 test("committee-seat movement engine moves a real seat across dates and stages", async ({ page }) => {
