@@ -2540,12 +2540,14 @@ function renderKpis(rows,computed,validationDeferred=false) {
       return {target,source,teacherId:String(source.teacher.id)};
     });
     const authorizedSeats=new Set(selectedSeatIds);
+    const seatIssueByTaskKey=new Map();
     const validation=withCrossDutyValidationState(rows,reserve,floor,labels,()=>{
       for(const placement of placements){
         const target=placement.target,teacher=placement.source.teacher;
         if(target.kind==='committee'){
           const row=rows.find(item=>String(item.uid)===target.rowUid);
           const issue=strictMovementEligibility(teacher,row,rows,new Set(),target.slot,authorizedSeats);
+          seatIssueByTaskKey.set(target.key,issue||'');
           if(issue&&!issue.startsWith('استثناء إداري:'))
             return 'لا يمكن إسناد '+teacherName(teacher)+' إلى '+crossDutyRotationTaskLabel(target,row)+': '+issue;
         }else{
@@ -2566,13 +2568,13 @@ function renderKpis(rows,computed,validationDeferred=false) {
         const row=rows.find(item=>String(item.uid)===target.rowUid);
         row[target.slot]=clonePerson(teacher);
         row[target.slot+'Id']=String(teacher.id);
-        const issue=strictMovementEligibility(teacher,row,rows,new Set(),target.slot,authorizedSeats);
+        const issue=seatIssueByTaskKey.get(target.key)||'';
         seatChanges.push({
           uid:String(row.uid),slot:target.slot,
           beforeTeacherId:String(tasks.find(item=>item.key===target.key).teacherId),
           afterTeacherId:String(teacher.id)
         });
-        seatIssues.push({uid:String(row.uid),slot:target.slot,issue:issue||''});
+        seatIssues.push({uid:String(row.uid),slot:target.slot,issue});
       }else if(target.kind==='reserve'){
         reserve.push(createCrossDutyRecord(target,teacher));
       }else{
