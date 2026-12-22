@@ -2594,8 +2594,10 @@ console.log('Exam Control external asset and offline stylesheet tests passed.');
 
 assert.ok(interactiveEditor.includes('const sortTeachersByActualHours =') &&
   interactiveEditor.includes('actualHoursForTeacher(b,stats)-actualHoursForTeacher(a,stats)') &&
-  interactiveEditor.includes('orderedFiltered=sortTeachersByActualHours(filtered,stats)'),
-  'The interactive teacher matrix must use descending actual-hours ordering.');
+  interactiveEditor.includes('const baseTeacherOrder=new Map(sortedPeople.map') &&
+  interactiveEditor.includes('const orderedFiltered=people.slice().sort') &&
+  interactiveEditor.includes('Number(baseTeacherOrder.get(aId)??0)-Number(baseTeacherOrder.get(bId)??0)'),
+  'The interactive matrix must preserve descending actual-hours order within the explicit day-status and search-priority groups.');
 assert.ok(interactiveEditor.includes('edm-ie-storage{position:static;top:auto') &&
   interactiveEditor.includes('edm-ie-pools{max-height:58vh;min-height:120px;overflow-y:auto'),
   'The storage tray must remain in normal page flow while the teacher pools scroll independently.');
