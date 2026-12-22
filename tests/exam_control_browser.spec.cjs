@@ -23301,6 +23301,123 @@ test("cross-duty movement atomically swaps a floor monitor with an occupied comm
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
+test("cross-duty rotation atomically rotates three mixed tasks and targeted undo restores only their seats and ledgers", async ({ page }) => {
+  const payload = buildCorrectionReleaseFixture(false);
+  const reserveUnrelated = {
+    id:"cross-rotation-reserve-unrelated",
+    name:"معلم احتياط خارج الدورة",
+    nat:"عماني",subject:"أخصائي",directoryGroup:"specialists",
+    stageIds:["grade9"],excludedDates:[]
+  };
+  const floorTeacher = {
+    id:"cross-rotation-floor-teacher",
+    name:"معلم مراقبة الدور في الدورة",
+    nat:"عماني",subject:"أخصائي",directoryGroup:"specialists",
+    stageIds:["grade9"],excludedDates:[]
+  };
+  payload.teachers.omani.push(reserveUnrelated,floorTeacher);
+  payload.reserveTeacherAssignments = [
+    {date:"2026/12/20",periodId:"1",teacherId:"correction-release-monitor-2",
+      displayName:"مراقب اللجنة الثاني",manualOnly:false},
+    {date:"2026/12/20",periodId:"1",teacherId:reserveUnrelated.id,
+      displayName:reserveUnrelated.name,manualOnly:false}
+  ];
+  payload.floorMonitorAssignments = [{
+    date:"2026/12/20",periodId:"1",subjectKey:"الرياضيات",teacherId:floorTeacher.id
+  }];
+  payload.floorMonitorSubjectLabels = {"2026/12/20|1|الرياضيات":"الرياضيات"};
+  const calls = await openExam(page,{
+    role:"admin",payload,workspaceMode:false,url:APP_URL+"?mode=admin"
+  });
+  await expectExamBootComplete(page);
+  await ensureDistributionManagerOpen(page);
+  await page.locator("#edm-home-edit").click();
+  await expect.poll(()=>page.evaluate(()=>
+    window.ExamDistributionWorkspace?.activeMode||null
+  ),{timeout:15000}).toBe("edit");
+
+  const editor = page.locator("#edm-interactive-editor");
+  await editor.locator('[data-editor-view="matrix"]').click();
+  await editor.locator("[data-editor-day]").selectOption("2026/12/20");
+  await editor.locator("[data-cross-duty-rotation-toggle]").click();
+
+  const committee = editor.locator(
+    'button[data-editor-matrix-select="true"][data-editor-uid="correction-release-math-exam_c1"][data-editor-slot="inv1"]'
+  );
+  const reserve = editor.locator(
+    '[data-editor-duty-source="true"][data-editor-duty-type="reserve"][data-editor-duty-teacher="correction-release-monitor-2"]'
+  );
+  const floor = editor.locator(
+    '[data-editor-duty-source="true"][data-editor-duty-type="floor"][data-editor-duty-teacher="'+floorTeacher.id+'"]'
+  );
+  await expect(committee).toBeVisible();
+  await expect(reserve).toBeVisible();
+  await expect(floor).toBeVisible();
+  await committee.click();
+  await reserve.click();
+  await floor.click();
+  const run = editor.locator("[data-cross-duty-rotation-run]");
+  await expect(run).toBeEnabled();
+  await run.click();
+
+  const dialog = editor.locator("#edm-ie-cross-duty-rotation-dialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator("#edm-ie-cross-duty-rotation-summary")).toContainText(floorTeacher.name);
+  await dialog.locator('[data-cross-duty-rotation-direction="forward"]').click();
+  await expect(dialog.locator("[data-cross-duty-rotation-confirm]")).toBeEnabled();
+  await dialog.locator("[data-cross-duty-rotation-confirm]").click();
+  await expect(dialog).toHaveCount(0);
+
+  const rotated = await expect.poll(()=> {
+    const saved = calls.latestCloudPayload();
+    const draft = saved?.officialEditWorkspace;
+    const row = draft?.payload?.assignments?.find(item=>item.uid==="correction-release-math-exam_c1");
+    const reserveDraft = draft?.independentLedgers?.reserveTeacherAssignments||[];
+    const floorDraft = draft?.independentLedgers?.floorMonitorAssignments||[];
+    return {
+      committee:row?.inv1Id||"",
+      reserveIds:reserveDraft.map(item=>item.teacherId).sort(),
+      floorIds:floorDraft.map(item=>item.teacherId).sort(),
+      officialReserveIds:(saved?.reserveTeacherAssignments||[]).map(item=>item.teacherId).sort(),
+      officialFloorIds:(saved?.floorMonitorAssignments||[]).map(item=>item.teacherId).sort()
+    };
+  },{timeout:15000}).toEqual({
+    committee:floorTeacher.id,
+    reserveIds:["correction-release-monitor-1",reserveUnrelated.id].sort(),
+    floorIds:["correction-release-monitor-2"],
+    officialReserveIds:["correction-release-monitor-2",reserveUnrelated.id].sort(),
+    officialFloorIds:[floorTeacher.id]
+  });
+
+  expect(calls.filter(call=>call.action==="save_assignment_movement")).toHaveLength(1);
+  expect(calls.filter(call=>call.action==="save_state")).toHaveLength(0);
+  const undo = editor.locator("[data-editor-undo]");
+  await expect(undo).toBeEnabled();
+  await undo.click();
+  await expect.poll(()=> {
+    const saved = calls.latestCloudPayload();
+    const draft = saved?.officialEditWorkspace;
+    const row = draft?.payload?.assignments?.find(item=>item.uid==="correction-release-math-exam_c1");
+    const reserveDraft = draft?.independentLedgers?.reserveTeacherAssignments||[];
+    const floorDraft = draft?.independentLedgers?.floorMonitorAssignments||[];
+    return {
+      committee:row?.inv1Id||"",
+      reserveIds:reserveDraft.map(item=>item.teacherId).sort(),
+      floorIds:floorDraft.map(item=>item.teacherId).sort(),
+      officialReserveIds:(saved?.reserveTeacherAssignments||[]).map(item=>item.teacherId).sort(),
+      officialFloorIds:(saved?.floorMonitorAssignments||[]).map(item=>item.teacherId).sort()
+    };
+  },{timeout:15000}).toEqual({
+    committee:"correction-release-monitor-1",
+    reserveIds:["correction-release-monitor-2",reserveUnrelated.id].sort(),
+    floorIds:[floorTeacher.id],
+    officialReserveIds:["correction-release-monitor-2",reserveUnrelated.id].sort(),
+    officialFloorIds:[floorTeacher.id]
+  });
+  expect(calls.filter(call=>call.action==="save_assignment_movement")).toHaveLength(2);
+  expect(calls.filter(call=>call.action==="save_state")).toHaveLength(0);
+});
+
 test("cross-duty draft remains invisible to official signature print and WhatsApp until committee approval promotes both ledgers", async ({ page }) => {
   const payload = buildCorrectionReleaseFixture(false);
   payload.floorMonitorAssignments = [{
