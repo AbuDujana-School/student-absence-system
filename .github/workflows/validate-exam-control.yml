@@ -53,6 +53,7 @@ on:
       - "feat/exam-daily-reserve-teachers-20261221"
       - "feat/exam-independent-reserve-v2-20261221"
       - "fix/exam-editor-hours-order-sticky-release-audit-20261221"
+      - "fix/same-day-duty-swap-nonoverlap-20261222"
     paths:
       - "exam-command.html"
       - "exam-command.css"
