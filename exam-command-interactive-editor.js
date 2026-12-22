@@ -7,6 +7,7 @@
   let pendingFreeDayPlan=null;
   let pendingMovementIntent=null, pendingMovementCommand=null;
   let selectedDutySource=null, pendingCrossDutyMovement=null, crossDutyMovementBusy=false;
+  let crossDutyRotationMode=false, crossDutyRotationSources=[], pendingCrossDutyRotation=null;
   let movementUndoBusy=false;
   let rotationSeatIds=[];
   let temporaryHoldIds = new Set();
@@ -1561,7 +1562,11 @@ function renderKpis(rows,computed,validationDeferred=false) {
         (editorView==='matrix'?renderHoursKpis(rowsCache,stats):renderKpis(rowsCache,renderSummary,validationDeferred))+'<div class="tools"><input type="search" data-editor-search placeholder="ابحث باسم المعلم أو اللجنة أو المادة..." value="'+esc(searchQuery)+'"><div class="actions">'+
         '<button type="button" class="btn'+(editorView==='matrix'?' primary':'')+'" data-editor-view="matrix">كشف رصد ساعات المراقبة التفاعلي</button>'+
         '<button type="button" class="btn'+(editorView==='board'?' primary':'')+'" data-editor-view="board">محرر التوزيع التفاعلي (حسب اللجان)</button>'+
-        (mode==='edit'?'<button type="button" class="btn" data-editor-rotate-run'+(rotationSeatIds.length<3?' disabled':'')+'>تدوير المقاعد المحددة ('+rotationSeatIds.length+')</button>':'')+
+        (mode==='edit'?'<button type="button" class="btn" data-editor-rotate-run'+(rotationSeatIds.length<3?' disabled':'')+'>تدوير مقاعد اللجان ('+rotationSeatIds.length+')</button>':'')+
+        (mode==='edit'&&editorView==='matrix'?'<button type="button" class="btn'+(crossDutyRotationMode?' primary':'')+'" data-cross-duty-rotation-toggle>'+
+          (crossDutyRotationMode?'إلغاء تدوير المهام المختلطة ('+crossDutyRotationSources.length+')':'تحديد تدوير مهام مختلطة')+'</button>'+
+          '<button type="button" class="btn primary" data-cross-duty-rotation-run'+(crossDutyRotationSources.length<3?' disabled':'')+
+          '>معاينة التدوير المختلط ('+crossDutyRotationSources.length+')</button>':'')+
         '<button type="button" class="btn" data-editor-undo'+(!history.length||history[history.length-1]?.undoApplied===true||movementUndoBusy||crossDutyMovementBusy?' disabled':'')+'>تراجع عن آخر حركة</button>'+
         (mode==='proposal'?'<button type="button" class="btn" data-editor-cancel-proposal'+(discardDisabled?' disabled':'')+'>إلغاء المعاينة</button>':'')+
         (editable?(mode==='edit'
@@ -4482,6 +4487,6 @@ function renderKpis(rows,computed,validationDeferred=false) {
     render();
   },hasStagedSeats:()=>stagedSeatKeys.size>0,getStagedSeatCount:()=>stagedSeatKeys.size,
   hasTemporaryHeldTeachers:()=>temporaryHoldIds.size>0,getTemporaryHeldTeacherCount:()=>temporaryHoldIds.size,
-  resetState:()=>{movementUndoBusy=false;selectedDutySource=null;pendingCrossDutyMovement=null;crossDutyMovementBusy=false;temporaryHoldIds.clear();stagedSeatKeys.clear();pendingCrossDayMove=null;pendingFreeDayPlan=null;pendingMovementIntent=null;pendingMovementCommand=null;rotationSeatIds=[];standbyBasicByTeacherDateCache.clear();standbyPlanCacheKey='';standbyPlanCacheValue=null;dragValidationCache.clear();hasUnsavedChanges=false;derivedStateDirty=false;history=[];selected=null;render();},get hasUnsavedChanges(){return hasUnsavedChanges;},version:'1.3.0'};
+  resetState:()=>{movementUndoBusy=false;selectedDutySource=null;pendingCrossDutyMovement=null;crossDutyMovementBusy=false;crossDutyRotationMode=false;crossDutyRotationSources=[];pendingCrossDutyRotation=null;temporaryHoldIds.clear();stagedSeatKeys.clear();pendingCrossDayMove=null;pendingFreeDayPlan=null;pendingMovementIntent=null;pendingMovementCommand=null;rotationSeatIds=[];standbyBasicByTeacherDateCache.clear();standbyPlanCacheKey='';standbyPlanCacheValue=null;dragValidationCache.clear();hasUnsavedChanges=false;derivedStateDirty=false;history=[];selected=null;render();},get hasUnsavedChanges(){return hasUnsavedChanges;},version:'1.3.0'};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
