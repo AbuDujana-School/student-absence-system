@@ -677,7 +677,9 @@ async function handle(req: Request): Promise<Response> {
       const reserveAssignments = requestedEnvelope.reserveTeacherAssignments;
       const floorAssignments = requestedEnvelope.floorMonitorAssignments;
       const floorSubjectLabels = requestedEnvelope.floorMonitorSubjectLabels;
-      if (!validReserveTeacherAssignments(reserveAssignments) ||
+      if (!Array.isArray(reserveAssignments) || !Array.isArray(floorAssignments) ||
+          !isPlainObject(floorSubjectLabels) ||
+          !validReserveTeacherAssignments(reserveAssignments) ||
           !validIndependentFloorMonitorLedger(floorAssignments, floorSubjectLabels, currentOfficial)) {
         return reply(400, { error: "أحد سجلي الاحتياط أو مراقبي الدور غير صالح؛ رُفضت الحزمة كاملة." });
       }
