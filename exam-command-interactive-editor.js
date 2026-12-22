@@ -3696,13 +3696,13 @@ function renderKpis(rows,computed,validationDeferred=false) {
     // The workspace persistence API performs the one authoritative draft
     // validation before writing local or cloud state. Avoid validating the
     // same 72-teacher matrix twice on every explicit save.
-    // A failed atomic cross-duty write remains in the edit draft with its
-    // delta entry intact. A retry through the ordinary Save Draft button must
-    // send the complete committee/reserve/floor envelope through the same
-    // atomic endpoint, never fall back to save_state and silently omit ledgers.
-    const hasPendingCrossDutyMovement=history.some(entry=>entry?.kind==='cross-duty-delta');
+    // A failed atomic movement or undo remains in the edit draft with its delta intact.
+    // Retry cross-duty changes and applied seat-only undos through the same atomic endpoint;
+    // never fall back to save_state or separate the affected assignment records.
+    const hasPendingAtomicMovement=history.some(entry=>
+      entry?.kind==='cross-duty-delta'||(entry?.kind==='movement-delta'&&entry?.undoApplied===true));
     const atomicAssignmentMovement=options?.atomicAssignmentMovement===true||
-      (hasUnsavedChanges&&hasPendingCrossDutyMovement);
+      (hasUnsavedChanges&&hasPendingAtomicMovement);
     const ok=await api.saveDraft({atomicAssignmentMovement});
     if(ok){
       hasUnsavedChanges=false;

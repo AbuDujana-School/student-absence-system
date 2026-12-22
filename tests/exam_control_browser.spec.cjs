@@ -21834,9 +21834,35 @@ test("assignment movement engine applies SWAP, MOVE and ROTATE across dates and 
 
   // A successful cloud save must retain the seat-scoped delta long enough
   // for the explicit Undo action to reverse only those two authorized seats.
+  // Simulate a failed atomic undo write, then verify the ordinary Save Draft
+  // retry continues through the atomic endpoint and does not replay the undo.
   const undoButton = page.locator("#edm-interactive-editor [data-editor-undo]");
   await expect(undoButton).toBeEnabled();
+  const atomicBeforeUndo = calls.filter(call => call.action === "save_assignment_movement").length;
+  const ordinaryBeforeUndo = calls.filter(call => call.action === "save_state").length;
+  calls.rejectNextAssignmentMovementSave();
   await undoButton.click();
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamInteractiveAssignmentEditor.hasUnsavedChanges
+  ), { timeout: 15000 }).toBe(true);
+  const localAfterFailedUndo = await page.evaluate(() => ({
+    first:state.assignments.find(row=>row.uid==="movement-paper_c1")?.inv1?.id||"",
+    second:state.assignments.find(row=>row.uid==="movement-paper_c2")?.inv1?.id||"",
+    unrelated:state.assignments.find(row=>row.uid==="movement-paper_c3")?.inv1?.id||""
+  }));
+  expect(localAfterFailedUndo).toEqual({
+    first:"movement-a",second:"movement-b",unrelated:"movement-c"
+  });
+  await expect(undoButton).toBeDisabled();
+  const retryDraft = page.locator("#edm-interactive-editor [data-editor-save-draft]");
+  await expect(retryDraft).toBeEnabled();
+  await retryDraft.click();
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamInteractiveAssignmentEditor.hasUnsavedChanges
+  ), { timeout: 15000 }).toBe(false);
+  await expect.poll(() => calls.filter(call => call.action === "save_assignment_movement").length,
+    { timeout:15000 }).toBe(atomicBeforeUndo + 2);
+  expect(calls.filter(call => call.action === "save_state").length).toBe(ordinaryBeforeUndo);
   await expect.poll(() => {
     const payload = calls.latestCloudPayload()?.officialEditWorkspace?.payload;
     return {

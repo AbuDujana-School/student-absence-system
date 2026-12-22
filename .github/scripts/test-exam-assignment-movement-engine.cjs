@@ -355,10 +355,10 @@ assert.doesNotMatch(matrixSource, /const filtered=people\.filter/,
 assert.match(matrixSource, /people\.length/,
   "The matrix must report and render the complete teacher directory");
 const draftSaveSource = extractFunction(editor, "saveDraft");
-assert.match(draftSaveSource, /history\.some\(entry=>entry\?\.kind==='cross-duty-delta'\)/,
-  "A failed cross-duty atomic operation must be retried atomically from the ordinary Save Draft button");
-assert.match(draftSaveSource, /hasUnsavedChanges&&hasPendingCrossDutyMovement/,
-  "Atomic retry must be inferred only while a cross-duty draft remains dirty");
+assert.match(draftSaveSource, /history\.some\(entry=>entry\?\.kind==='cross-duty-delta'\|\|\(entry\?\.kind==='movement-delta'&&entry\?\.undoApplied===true\)\)/,
+  "A failed cross-duty write or applied seat-only undo must be retried atomically from Save Draft");
+assert.match(draftSaveSource, /hasUnsavedChanges&&hasPendingAtomicMovement/,
+  "Atomic retry must be limited to a dirty draft with a pending atomic movement or undo");
 assert.match(draftSaveSource, /api\.saveDraft\(\{atomicAssignmentMovement\}\)/);
 assert.match(editor, /if\(!persisted\)\{\s*entry\.undoApplied=true;\s*render\(\)/,
   "A failed undo write must remain a retryable local inverse and not be replayed twice");
