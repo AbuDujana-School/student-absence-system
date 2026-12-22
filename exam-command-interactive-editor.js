@@ -1562,7 +1562,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
         '<button type="button" class="btn'+(editorView==='matrix'?' primary':'')+'" data-editor-view="matrix">كشف رصد ساعات المراقبة التفاعلي</button>'+
         '<button type="button" class="btn'+(editorView==='board'?' primary':'')+'" data-editor-view="board">محرر التوزيع التفاعلي (حسب اللجان)</button>'+
         (mode==='edit'?'<button type="button" class="btn" data-editor-rotate-run'+(rotationSeatIds.length<3?' disabled':'')+'>تدوير المقاعد المحددة ('+rotationSeatIds.length+')</button>':'')+
-        '<button type="button" class="btn" data-editor-undo'+(!history.length?' disabled':'')+'>تراجع عن آخر حركة</button>'+
+        '<button type="button" class="btn" data-editor-undo'+(!history.length||history[history.length-1]?.undoApplied===true?' disabled':'')+'>تراجع عن آخر حركة</button>'+
         (mode==='proposal'?'<button type="button" class="btn" data-editor-cancel-proposal'+(discardDisabled?' disabled':'')+'>إلغاء المعاينة</button>':'')+
         (editable?(mode==='edit'
           ?'<button type="button" class="btn" data-editor-save-draft'+(!hasUnsavedChanges?' disabled':'')+'>حفظ المسودة فقط</button>'+
@@ -1676,6 +1676,10 @@ function renderKpis(rows,computed,validationDeferred=false) {
   }
   async function undoMovementCommand(entry) {
     if(currentMode()!=='edit'||!entry?.command||movementUndoBusy)return false;
+    if(entry.undoApplied===true){
+      notify('عُكست الحركة محلياً لكن حفظ التراجع لم يكتمل؛ استخدم «حفظ المسودة» لإتمام الحفظ دون تكرار التراجع.','warning');
+      return false;
+    }
     // The inverse is seat-scoped; unrelated unsaved rows remain untouched and
     // are included in the same validated draft write after the targeted reversal.
     movementUndoBusy=true;
@@ -1746,12 +1750,14 @@ function renderKpis(rows,computed,validationDeferred=false) {
         notify('رفض الخادم التراجع لأن إصدار المسودة أصبح قديماً. لم يُكتب التراجع فوق النسخة الأحدث؛ حدّث المعاينة.','warning');
         return false;
       }
-      if(history[history.length-1]===entry)history.pop();
-      render();
       if(!persisted){
-        notify('عُكس نطاق المقاعد المحدد في المسودة المحلية، لكن تعذر تأكيد حفظ التراجع سحابياً؛ أعد حفظ المسودة قبل الاعتماد.','warning');
+        entry.undoApplied=true;
+        render();
+        notify('عُكس نطاق المقاعد المحدد محلياً، لكن تعذر حفظ التراجع سحابياً؛ استخدم «حفظ المسودة» لإتمام الحفظ دون إعادة تطبيق التراجع.','warning');
         return false;
       }
+      if(history[history.length-1]===entry)history.pop();
+      render();
       notify('تم التراجع المحدد وحُفظت المسودة؛ بقيت كل المقاعد والتعديلات خارج نطاق الحركة كما هي، وسُجل التراجع في سجل التدقيق.','success');
       return true;
     }catch(error){
@@ -2561,6 +2567,10 @@ function renderKpis(rows,computed,validationDeferred=false) {
   }
   async function undoCrossDutyMovement(entry) {
     if(currentMode()!=='edit'||!entry?.kind||crossDutyMovementBusy)return false;
+    if(entry.undoApplied===true){
+      notify('عُكس النقل محلياً لكن حفظ التراجع لم يكتمل؛ استخدم «حفظ المسودة» لإتمام الحفظ الذري دون تكرار التراجع.','warning');
+      return false;
+    }
     crossDutyMovementBusy=true;
     try{
       const revision=movementRevision();
@@ -2639,11 +2649,14 @@ function renderKpis(rows,computed,validationDeferred=false) {
         restoreMutationState(current);hasUnsavedChanges=false;derivedStateDirty=false;
         render();notify('رفض الخادم التراجع بسبب تعارض إصدار؛ لم تتغير النسخة الأحدث.','warning');return false;
       }
+      if(!persisted){
+        entry.undoApplied=true;
+        render();
+        notify('عُكس النقل محلياً لكن تعذر حفظ التراجع ذرياً؛ استخدم «حفظ المسودة» لإتمام المعاملة دون تكرار التراجع.','warning');
+        return false;
+      }
       if(history[history.length-1]===entry)history.pop();
       render();
-      if(!persisted){
-        notify('عُكس النقل في المسودة المحلية، لكن تعذر حفظ التراجع ذرياً؛ أعد المحاولة قبل الاعتماد.','warning');return false;
-      }
       notify('تم التراجع المحدد عن نقل التكليف وحُفظت المسودة ذرياً.','success');return true;
     }catch(error){
       console.error('Cross-duty movement undo failed:',error);
@@ -3566,6 +3579,10 @@ function renderKpis(rows,computed,validationDeferred=false) {
     const which=currentMode();
     if(!history.length||!['proposal','edit'].includes(which))return;
     const previous=history[history.length-1];
+    if(which==='edit'&&previous?.undoApplied===true){
+      notify('يوجد تراجع محلي بانتظار الحفظ؛ استخدم «حفظ المسودة» قبل طلب تراجع آخر.','warning');
+      return false;
+    }
     if(which==='edit'&&previous?.kind==='movement-delta'){
       undoMovementCommand(previous);
       return true;
@@ -3691,7 +3708,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
       hasUnsavedChanges=false;
       // Preserve only seat-scoped movement deltas across a successful draft save.
       // Legacy full-snapshot undo entries intentionally remain transient.
-      history=history.filter(entry=>['movement-delta','cross-duty-delta'].includes(entry?.kind));
+      history=history.filter(entry=>['movement-delta','cross-duty-delta'].includes(entry?.kind)&&entry?.undoApplied!==true);
       render();
       notify('حُفظت المسودة. لم يتغير التوزيع الرسمي؛ الاعتماد منفصل.','success');
     } else {
