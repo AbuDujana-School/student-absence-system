@@ -3267,7 +3267,13 @@
       resume: resumeExamDistributionWorkspace,
       switchTo: switchExamDistributionWorkspace,
       pause: pauseExamDistributionWorkspace,
-      saveDraft: async function() {
+      saveDraft: async function(options = {}) {
+        const atomicAssignmentMovement = options?.atomicAssignmentMovement === true;
+        if (atomicAssignmentMovement &&
+            typeof window.ExamControlCloud?.saveAssignmentMovementDraft !== 'function') {
+          showToast('مسار الحفظ الذري لحركة التكليفات غير متاح في هذه النسخة؛ لم تُحفظ الحركة.', 'error');
+          return false;
+        }
         const mode = examDistributionWorkspace.activeMode;
         const activeWorkspace = getActiveExamWorkspace();
         if (!['new','edit'].includes(mode) || !activeWorkspace) return false;
@@ -3285,7 +3291,9 @@
         finally { examInteractiveDraftSaveAuthorized = false; }
         if (!localSaved) return false;
         if (examCloudSaveTimer) { clearTimeout(examCloudSaveTimer); examCloudSaveTimer = null; }
-        const result = await flushExamCloudSave();
+        const result = atomicAssignmentMovement
+          ? await window.ExamControlCloud.saveAssignmentMovementDraft()
+          : await flushExamCloudSave();
         if (result?.ok !== true) return false;
         window.refreshExamDistributionManager?.();
         renderExamDistributionWorkspace();
