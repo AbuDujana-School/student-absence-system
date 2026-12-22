@@ -21608,6 +21608,78 @@ test("teacher-day matrix frees a monitor with a fully available cover and preser
   expect(calls.filter(call => call.action === "save_state").length).toBeGreaterThan(0);
 });
 
+test("assigning an available teacher to an occupied committee seat requires an explicit destination", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  payload.examStages = [
+    { id:"grade9", label:"تاسع", sections:1, committeeNumbers:[1], sortOrder:9, tone:"grade9" }
+  ];
+  payload.examSchedule = [{
+    id:"pool-assign-exam", stageId:"grade9", grade:"تاسع", day:"الأحد",
+    date:"2026/12/20", periodId:"1", start:"08:00", end:"10:00",
+    startMin:480, endMin:600, hours:2, subject:"اللغة العربية",
+    subjKeys:["اللغة العربية"]
+  }];
+  const teacher = (id,name) => ({
+    id, name, nat:"عماني", subject:"أخصائي", directoryGroup:"specialists",
+    stageIds:["grade9"], excludedDates:[]
+  });
+  payload.teachers = {
+    omani:[
+      teacher("pool-assign-available","المعلم المتاح"),
+      teacher("pool-assign-current","شاغل المقعد الحالي")
+    ],
+    expat:[]
+  };
+  payload.monitorCountByStageDate = { "grade9|2026/12/20":1 };
+  payload.monitorNationalityByStageDate = {};
+  payload.assignments = [{
+    uid:"pool-assign-exam_c1", examId:"pool-assign-exam", stageId:"grade9",
+    grade:"تاسع", committeeNum:1, committeeLabel:"لجنة رقم 1",
+    date:"2026/12/20", day:"الأحد", subject:"اللغة العربية",
+    subjKeys:["اللغة العربية"], periodId:"1", start:"08:00", end:"10:00",
+    startMin:480, endMin:600, hours:2,
+    inv1Id:"pool-assign-current", inv2Id:null
+  }];
+
+  const calls = await openExam(page,{role:"admin",payload,workspaceMode:"edit"});
+  await expectExamBootComplete(page,15000);
+  await page.evaluate(()=>window.openExamDistributionManager());
+  const editor = page.locator("#edm-interactive-editor");
+  const available = editor.locator('[data-editor-pick-storage="pool-assign-available"]');
+  const occupiedSeat = editor.locator('[data-editor-pick-seat="pool-assign-exam_c1|inv1"]');
+  await expect(available).toBeVisible();
+  await expect(occupiedSeat).toBeVisible();
+  const savesBefore = calls.filter(call=>call.action==="save_state").length;
+
+  await available.click();
+  await occupiedSeat.click();
+  const dialog = editor.locator("#edm-ie-movement-dialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("المعلم المتاح");
+  await expect(dialog).toContainText("شاغل المقعد الحالي");
+  await expect(dialog.locator("[data-eame-confirm]")).toBeDisabled();
+  expect(calls.filter(call=>call.action==="save_state")).toHaveLength(savesBefore);
+
+  await dialog.locator("[data-eame-displaced='temporary-hold']").click();
+  await expect(dialog.locator("[data-eame-confirm]")).toBeEnabled();
+  await expect(dialog.locator("#edm-ie-movement-summary")).toContainText("بناءً على اختيارك الصريح");
+  await dialog.locator("[data-eame-confirm]").click();
+
+  await expect.poll(()=>calls.latestCloudPayload()?.officialEditWorkspace?.payload?.assignments
+    ?.find(row=>row.uid==="pool-assign-exam_c1")?.inv1Id||"",{timeout:15000})
+    .toBe("pool-assign-available");
+  const saved = await page.evaluate(()=>({
+    assigned:state.assignments.find(row=>row.uid==="pool-assign-exam_c1")?.inv1?.id||"",
+    held:window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds,
+    unsaved:window.ExamInteractiveAssignmentEditor.hasUnsavedChanges,
+    audit:state.auditLog.map(row=>String(row.details||"")).join(" ")
+  }));
+  expect(saved.assigned).toBe("pool-assign-available");
+  expect(saved.held).toContain("pool-assign-current");
+  expect(saved.unsaved).toBe(false);
+  expect(saved.audit).toContain("الحفظ المؤقت باختيار المستخدم");
+});
+
 test("assignment movement engine applies SWAP, MOVE and ROTATE across dates and grades 9-11 while excluding Grade 12", async ({ page }) => {
   const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
   payload.examStages = [
