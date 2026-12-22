@@ -19117,6 +19117,13 @@ test("interactive editor supports HTML drag and drop from unassigned storage int
   await expect(source).toBeVisible();
   await expect(target).toContainText("مقعد الأول شاغر");
   await source.dragTo(target);
+  const assignmentDialog = editor.locator("#edm-ie-movement-dialog");
+  await expect(assignmentDialog).toBeVisible();
+  await expect(assignmentDialog.locator("[data-eame-confirm]")).toBeEnabled();
+  await assignmentDialog.locator("[data-eame-confirm]").click();
+  await expect.poll(()=>calls.latestCloudPayload()?.officialEditWorkspace?.payload?.assignments
+    ?.find(row=>row.uid==="duty-day-one_c1")?.inv1Id||"",{timeout:15000})
+    .toBe("duty-swap-teacher-1");
 
   const result = await page.evaluate(() => ({
     assigned: window.ExamInteractiveAssignmentEditor.getRows()
@@ -19131,7 +19138,8 @@ test("interactive editor supports HTML drag and drop from unassigned storage int
   expect(nativeDragCompleted || pointerDragCompleted).toBe(true);
   expect(result.assigned).toBe("duty-swap-teacher-1");
   expect(result.held).toEqual([]);
-  expect(result.unsaved).toBe(true);
+  expect(result.unsaved).toBe(false);
+  expect(calls.filter(call => call.action === "save_assignment_movement")).toHaveLength(1);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
@@ -19707,7 +19715,6 @@ test("interactive editor keeps correction teachers visible but blocks their use 
     corrections: JSON.stringify(state.gradingReleaseDecisions || {})
   }));
   expect(before.teacherId).toBe("");
-  await correction.locator('[data-editor-pick-storage]').click({ trial: true }).catch(() => {});
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBefore);
   expect(calls.filter(call => call.action === "save_assignment_movement")).toHaveLength(atomicBefore);
   const after = await page.evaluate(() => ({
