@@ -421,6 +421,8 @@ assert.ok(moveFunctionSource.includes("Grade 12 remains on its independent paid-
 assert.match(editor, /for\(const heldId of command\.heldTeacherIds\|\|\[\]\)/,
   "A displaced teacher must be checked before being sent to temporary hold");
 const movementConfirmSource = extractFunction(editor, "confirmMovementCommand");
+assert.match(movementConfirmSource, /ConstraintValidator\.isGradingReleaseDay\(\s*outgoingTeacher\s*,\s*dateKey\(seat\.row\.date\),\s*getReleaseMap\(\)\s*\)/,
+  "A teacher on a correction-release cohort date must not be removed from a committee seat individually");
 assert.match(movementConfirmSource, /authorized\.has\(originSeatId\)/,
   "A teacher sent to temporary hold must originate from an explicitly authorized seat");
 assert.doesNotMatch(movementConfirmSource, /strictMovementEligibility\(\s*displacedTeacher/,
