@@ -1701,7 +1701,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
         restoreMutationState(current);
         notify('تعذر تنفيذ التراجع المحدد؛ بقيت الحركة السابقة كما هي.','error');return false;
       }
-      const persisted=await saveDraft();
+      const persisted=await saveDraft({atomicAssignmentMovement:true});
       if(examCloudConflict===true){
         state.assignments=cloneRows(current.rows);
         restoreMutationState(current);
@@ -2331,7 +2331,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
       history.pop();restoreMutationState(before);
       notify('تعذر تطبيق الحركة؛ أُعيدت الحالة السابقة بالكامل.','error');return false;
     }
-    const persisted=await saveDraft();
+    const persisted=await saveDraft({atomicAssignmentMovement:true});
     if(!persisted){
       if(examCloudConflict===true){
         state.assignments=cloneRows(before.rows);
@@ -2839,7 +2839,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
       notify('تعذر حفظ الإفراغ؛ أُعيدت الحالة السابقة دون تغيير.','error');
       return false;
     }
-    const persisted=await saveDraft();
+    const persisted=await saveDraft({atomicAssignmentMovement:true});
     if(!persisted){
       notify('تم تجهيز الإفراغ في المسودة، لكن تعذر حفظه سحابياً. بقيت التغييرات ظاهرة في المسودة؛ أعد المحاولة من «حفظ المسودة».','error');
       return false;
@@ -2985,14 +2985,14 @@ function renderKpis(rows,computed,validationDeferred=false) {
     return prepareDraftSave()!==false;
   }
   let saveAndApproveBusy=false;
-  async function saveDraft() {
+  async function saveDraft(options={}) {
     if(currentMode()!=='edit'||!hasUnsavedChanges)return false;
     const api=window.ExamDistributionWorkspace;
     if(typeof api?.saveDraft!=='function'){notify('ميزة حفظ المسودة غير متاحة في هذه النسخة.','error');return false;}
     // The workspace persistence API performs the one authoritative draft
     // validation before writing local or cloud state. Avoid validating the
     // same 72-teacher matrix twice on every explicit save.
-    const ok=await api.saveDraft();
+    const ok=await api.saveDraft({atomicAssignmentMovement:options?.atomicAssignmentMovement===true});
     if(ok){
       hasUnsavedChanges=false;
       // Preserve only seat-scoped movement deltas across a successful draft save.
