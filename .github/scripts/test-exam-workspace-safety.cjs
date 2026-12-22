@@ -68,7 +68,7 @@ const serializeSource = html.slice(serializeStart, serializeEnd);
 assert.match(serializeSource, /hasUnsavedChanges[\s\S]*examInteractiveDraftSaveAuthorized/,
   'Generic serialization must not copy unsaved editor edits into the durable workspace payload.');
 
-const saveDraftStart = html.indexOf('saveDraft: async function()');
+const saveDraftStart = html.search(/saveDraft:\s*async function\([^)]*\)\s*\{/);
 const saveDraftEnd = html.indexOf('\n      },', saveDraftStart);
 assert.ok(saveDraftStart >= 0 && saveDraftEnd > saveDraftStart,
   'Explicit draft save API must be available.');
