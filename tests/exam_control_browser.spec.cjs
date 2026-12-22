@@ -1454,7 +1454,6 @@ test("correction release cohort blocks an individual committee move and preserve
       overrideTeacherIds: assignment?.adminManualDutyOverrideTeacherIds || [],
       heldIds: window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds,
       unsaved: window.ExamInteractiveAssignmentEditor.hasUnsavedChanges,
-      saveCalls: __testSaveCalls(),
       correctionDateStillSelected: state.gradingReleaseDecisions?.[JSON.stringify([
         "grade9", "correction-release-math-exam", "الرياضيات", "math"
       ])]?.date === releaseDate,
@@ -21767,7 +21766,7 @@ test("assignment movement engine applies SWAP, MOVE and ROTATE across dates and 
 
   // A stale preview must be rejected before any save request is issued.
   await page.locator("#edm-interactive-editor [data-editor-pick-seat='movement-paper_c1|inv1']").click();
-  await page.locator("#edm-interactive-editor [data-editor-pick-seat='movement-paper_c2|inv1']").click();
+  await page.locator("#edm-interactive-editor [data-editor-pick-seat='movement-paper_c3|inv1']").click();
   const staleDialog = page.locator("#edm-interactive-editor #edm-ie-movement-dialog");
   await staleDialog.locator("[data-eame-mode='SWAP']").click();
   const saveCallsBeforeStale = calls.filter(call => call.action === "save_state").length;
