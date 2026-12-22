@@ -212,6 +212,7 @@ for (const count of [3, 5]) {
 // Editor adapter enforces strict cohort/exception/other-duty checks and draft-only persistence.
 assert.match(editor, /function strictMovementEligibility\(/);
 assert.match(editor, /function previewPoolAssignment\(/);
+assert.match(editor, /if\(which===\x27edit\x27&&!sourceRow&&targetPerson\?\.id/);
 assert.match(editor, /operationType:\x27ASSIGN\x27/);
 assert.match(editor, /function movementCommandOptions\(intent\)/);
 assert.match(editor, /refreshManualSameDayOverrides\(applied\.rows,movedTeacherIds\)/);
