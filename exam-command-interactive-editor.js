@@ -754,11 +754,18 @@
       activeRenderContext.standbyBasicByTeacherDate=standbyBasicByTeacherDate;
     const availableForDay=sortTeachersByActualHours(people.filter(teacher=>
       !assignmentsOnDate(rows,teacher.id,storageDay,new Set()).length
-    ),stats).map(teacher=>({teacher,status:statusOnDay(teacher,storageDay,rows)}));
+    ),stats).map(teacher=>{
+      const movementIssue=strictMovementDayIssue(teacher,storageDay,rows);
+      return {
+        teacher,
+        status:statusOnDay(teacher,storageDay,rows),
+        movementIssue,
+        movementEligible:!movementIssue
+      };
+    });
     const matches=(item,applyAvailabilityFilter=true)=>{
-      if(applyAvailabilityFilter&&storageFilter==='available'&&
-         !['available','available-paid','available-special','available-correction','available-floor-override'].includes(item.status.type))return false;
-      if(applyAvailabilityFilter&&storageFilter==='busy'&&item.status.type!=='busy')return false;
+      if(applyAvailabilityFilter&&storageFilter==='available'&&!item.movementEligible)return false;
+      if(applyAvailabilityFilter&&storageFilter==='busy'&&item.movementEligible)return false;
       if(query&&!(''+teacherName(item.teacher)+' '+String(item.teacher.subject||'')).toLocaleLowerCase('ar').includes(query))return false;
       return true;
     };
@@ -779,7 +786,8 @@
     ).filter(matches);
     const renderPerson=(item,isHeld)=>{
       const teacher=item.teacher,stat=stats.get(String(teacher.id));
-      const available=item.status.type!=='busy';
+      const available=!isHeld&&item.movementEligible===true&&
+        strictMovementDayIssue(teacher,storageDay,rows)==='';
       const canUse=available&&(which==='proposal'||which==='edit');
       const statusLabel=item.status.label;
       const isSelected=String(selected?.teacherId||'')===String(teacher.id);
@@ -1723,8 +1731,8 @@ function renderKpis(rows,computed,validationDeferred=false) {
         const issue=strictMovementEligibility(
           teacher,finalRow,applied.rows,authorizedRowUids,seat?.slot,authorized
         );
-        if(issue&&!issue.startsWith('استثناء إداري:')){
-          notify('رُفض التراجع؛ لم يعد إسناد أحد المعلمين متوافقاً مع التصحيح أو الاستثناء أو بقية التكليفات: '+issue,'warning');
+        if(issue){
+          notify('رُفض التراجع؛ لم يعد إسناد أحد المعلمين متاحاً بالكامل في تاريخ المهمة: '+issue,'warning');
           return false;
         }
       }
@@ -1854,7 +1862,10 @@ function renderKpis(rows,computed,validationDeferred=false) {
     else {
       const teacher=rosterTeacher(targetTeacherId);
       if(!teacher)issue='المعلم الهدف غير موجود في دليل المدرسة.';
-      else issue=candidateIssue(teacher,row,rowsCache,new Set(),parsed.slot);
+      else issue=strictMovementEligibility(
+        teacher,row,rowsCache,new Set([String(row.uid)]),parsed.slot,
+        new Set([movementSeatId(row.uid,parsed.slot)])
+      );
     }
     if(dragValidationCache.size>512)dragValidationCache.clear();
     dragValidationCache.set(cacheKey,issue);
@@ -3185,6 +3196,14 @@ function renderKpis(rows,computed,validationDeferred=false) {
     if(targetSlot==='inv2'&&requiredSeats(target.row)!==2){
       notify('المقعد الثاني غير مطلوب في هذه اللجنة.','warning');return false;
     }
+    const strictIssue=strictMovementEligibility(
+      teacher,target.row,rowsCache,new Set([String(target.uid)]),target.slot,
+      new Set([target.id])
+    );
+    if(strictIssue){
+      notify('لا يمكن إسناد المعلم؛ يشترط أن يكون متاحاً بالكامل في يوم اللجنة: '+strictIssue,'warning');
+      return false;
+    }
     const occupied=!!target.row[target.slot]?.id;
     const displaced=occupied?teacherName(target.row[target.slot]):'';
     pendingMovementIntent={
@@ -3242,29 +3261,60 @@ function renderKpis(rows,computed,validationDeferred=false) {
     showMovementChoices(source,target);
     return true;
   }
-  function strictMovementEligibility(teacher,target,rows,ignoredUids,slot,authorizedSeatIds) {
-    if(!teacher?.id)return 'المعلم غير موجود في الدليل.';
-    const day=dateKey(target?.date),id=String(teacher.id);
-    if(!['grade9','grade10','grade11'].includes(stageKey(target))||paid(target))
-      return 'لا يجوز إسناد مقعد الصف 12 عبر محرك حركات 9–11.';
-    if(ConstraintValidator.isExcused(teacher,day))return 'لدى المعلم إعفاء أو استثناء مانع في هذا التاريخ.';
+  function strictMovementDayIssue(teacher,date,rows,ignoredUids=new Set(),target=null,slot='inv1',authorizedSeatIds=new Set()) {
+    const id=String(teacher?.id||''),day=dateKey(date);
+    if(!id||!day)return 'بيانات المعلم أو تاريخ اللجنة غير مكتملة.';
+    if(ConstraintValidator.isExcused(teacher,day))
+      return 'لدى المعلم إعفاء أو استثناء مانع في هذا التاريخ؛ لا يقبل في حركة بديلة.';
     if(ConstraintValidator.isGradingReleaseDay(teacher,day,getReleaseMap()))
-      return 'المعلم ضمن مجموعة تصحيح في هذا التاريخ؛ لا يسمح بسحبه فردياً.';
+      return 'المعلم ضمن مجموعة تصحيح في هذا التاريخ؛ لا يجوز تكليفه بالمراقبة.';
+    if(assignmentsOnDate(rows,id,day,ignoredUids||new Set()).length)
+      return 'لدى المعلم لجنة مراقبة أخرى في اليوم الهدف؛ النقل يشترط خلو اليوم من اللجان.';
     if((Array.isArray(state?.reserveTeacherAssignments)?state.reserveTeacherAssignments:[])
       .some(item=>dateKey(item?.date)===day&&String(item?.teacherId||'')===id))
-      return 'لدى المعلم تكليف احتياط فعلي في هذا التاريخ.';
-    // A General Admin may use the existing explicit, audited floor-duty
-    // exception for a manual seat movement. Automatic free-day cover has a
-    // separate stricter eligibility function and never uses this exception.
-    if(!teacherCanMonitorExamStage(teacher,target.stageId||target.grade))
-      return 'المعلم غير مؤهل للمرحلة المطلوبة.';
-    const sibling=slot==='inv1'?'inv2':'inv1';
-    const siblingSeatId=movementSeatId(target.uid,sibling);
-    const targetForCheck={...target};
-    if(authorizedSeatIds.has(siblingSeatId))targetForCheck[sibling]=null;
-    const issue=candidateIssue(teacher,targetForCheck,rows,ignoredUids,slot);
-    if(issue?.startsWith('استثناء إداري:')&&isGeneralAdminManualEdit())return issue;
-    return issue||'';
+      return 'لدى المعلم تكليف احتياط في هذا التاريخ.';
+    if((Array.isArray(state?.floorMonitorAssignments)?state.floorMonitorAssignments:[])
+      .some(item=>dateKey(item?.date)===day&&String(item?.teacherId||'')===id)||
+       floorDuty(teacher,target||{date:day}))
+      return 'لدى المعلم تكليف مراقبة دور في هذا التاريخ.';
+    if(typeof isTeacherAssignedToGrade12OnDate==='function'&&isTeacherAssignedToGrade12OnDate(id,day))
+      return 'لدى المعلم تكليف مراقبة مدفوع للصف الثاني عشر في هذا التاريخ.';
+    const specialRecords=[
+      ...specialDuties(teacher),
+      ...(window.ExamSpecialCommittee?.getActiveRecords?.()||[]),
+      ...(window.ExamSpecialCommittee?.getPrintRecords?.()||[])
+    ];
+    if(specialRecords.some(item=>dateKey(item?.date)===day&&
+      [item?.inv1Id,item?.inv2Id,item?.inv1?.id,item?.inv2?.id]
+        .some(value=>String(value||'')===id)))
+      return 'لدى المعلم تكليف لجنة خاصة أو لقاء في هذا التاريخ.';
+    if(target){
+      if(!['grade9','grade10','grade11'].includes(stageKey(target))||paid(target))
+        return 'الحركة محصورة بمقاعد الصفوف 9–11؛ الصف 12 خارج هذا المسار.';
+      if(!teacherCanMonitorExamStage(teacher,target.stageId||target.grade))
+        return 'المعلم غير مؤهل للمرحلة المطلوبة.';
+      const sibling=slot==='inv1'?'inv2':'inv1';
+      const siblingSeatId=movementSeatId(target.uid,sibling);
+      if(String(target[sibling]?.id||'')===id&&!authorizedSeatIds.has(siblingSeatId))
+        return 'المعلم يشغل المقعد الآخر في اللجنة نفسها.';
+      const targetForCheck={...target};
+      if(authorizedSeatIds.has(siblingSeatId))targetForCheck[sibling]=null;
+      // Any warning returned by the ordinary validator, including an audited
+      // General Admin override, is a hard block for movement/assignment.
+      const issue=candidateIssue(teacher,targetForCheck,rows,ignoredUids,slot);
+      if(issue)return issue;
+    }else{
+      const scheduledRows=[
+        ...(Array.isArray(rows)?rows:[]),
+        ...(Array.isArray(state?.examSchedule)?state.examSchedule:[])
+      ];
+      if(scheduledRows.some(item=>dateKey(item?.date)===day&&ConstraintValidator.isSubjectConflict(teacher,item)))
+        return 'لدى المعلم اختبار في مادته في هذا التاريخ.';
+    }
+    return '';
+  }
+  function strictMovementEligibility(teacher,target,rows,ignoredUids,slot,authorizedSeatIds) {
+    return strictMovementDayIssue(teacher,target?.date,rows,ignoredUids,target,slot,authorizedSeatIds);
   }
   async function confirmMovementCommand() {
     const command=pendingMovementCommand,intent=pendingMovementIntent;
@@ -3315,20 +3365,14 @@ function renderKpis(rows,computed,validationDeferred=false) {
         ? ['inv1','inv2'].find(slot=>String(origin?.[slot]?.id||'')===String(heldId))
         : '';
       const displacedTeacher=rosterTeacher(heldId);
-      if(!origin||!originSlot||!displacedTeacher){
+      const originSeatId=origin&&originSlot?movementSeatId(origin.uid,originSlot):'';
+      if(!origin||!originSlot||!displacedTeacher||!authorized.has(originSeatId)){
         closeMovementDialog();
-        notify('تعذر التحقق من شاغل المقعد المزاح؛ أُلغيت الحركة دون تعديل.','error');
+        notify('تعذر التحقق من شاغل المقعد المزاح أو نطاقه المصرح؛ أُلغيت الحركة دون تعديل.','error');
         return false;
       }
-      const displacementIssue=strictMovementEligibility(
-        displacedTeacher,origin,rowsCache,authorizedRowUids,originSlot,authorized
-      );
-      if(displacementIssue&&!displacementIssue.startsWith('استثناء إداري:')){
-        closeMovementDialog();
-        notify('رُفضت الحركة؛ لا يجوز إزاحة '+teacherName(displacedTeacher)+
-          ' من مقعده: '+displacementIssue+' لم يتغير التوزيع.','error');
-        return false;
-      }
+      // Temporary hold removes this teacher from the duty; do not require
+      // them to be eligible for the seat they are explicitly leaving.
     }
     const movementValidationIssues=new Map();
     for(const change of command.assignments){
@@ -3339,8 +3383,8 @@ function renderKpis(rows,computed,validationDeferred=false) {
       const issue=strictMovementEligibility(
         teacher,finalRow,applied.rows,authorizedRowUids,seat.slot,authorized
       );
-      if(issue&&!issue.startsWith('استثناء إداري:')){
-        closeMovementDialog();notify('رُفضت الحركة بعد فحص التشكيلة الناتجة: '+issue+' لم يتغير أي مقعد.','error');return false;
+      if(issue){
+        closeMovementDialog();notify('رُفضت الحركة بعد فحص الإتاحة الكاملة: '+issue+' لم يتغير أي مقعد.','error');return false;
       }
       movementValidationIssues.set(change.seatId,issue);
     }
@@ -3474,7 +3518,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
     }
     if(source.fromUid===String(targetUid)&&sourceSlot===targetSlot){selected=null;render();return false;}
     const targetPerson=clonePerson(target[targetSlot]);
-    if(which==='edit'&&!sourceRow&&targetPerson?.id){
+    if(which==='edit'&&!sourceRow){
       const targetStage=stageKey(target);
       if(['grade9','grade10','grade11'].includes(targetStage)&&!paid(target))
         return previewPoolAssignment(source.teacherId,targetUid,targetSlot);
@@ -3547,12 +3591,15 @@ function renderKpis(rows,computed,validationDeferred=false) {
         // is moved to the visible temporary-hold pool and cannot be approved
         // until reassigned or returned.
         if(String(row[slot]?.id||'')===String(teacher.id))return;
-        const candidate=candidateIssue(teacher,row,rowsCache,new Set([String(row.uid)]),slot);
-        if(candidate&&!candidate.startsWith('استثناء إداري:'))return;
+        const candidate=strictMovementEligibility(
+          teacher,row,rowsCache,new Set([String(row.uid)]),slot,
+          new Set([movementSeatId(row.uid,slot)])
+        );
+        if(candidate)return;
         choices.push({
           uid:String(row.uid),slot,row,
           displaced:clonePerson(row[slot]),
-          warning:candidate.startsWith('استثناء إداري:')?candidate:''
+          warning:''
         });
       });
     });
