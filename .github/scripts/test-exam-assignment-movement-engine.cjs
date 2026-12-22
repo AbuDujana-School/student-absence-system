@@ -365,7 +365,8 @@ assert.match(editor, /if\(!persisted\)\{\s*entry\.undoApplied=true;\s*render\(\)
 assert.match(editor, /history=history\.filter\(entry=>\['movement-delta','cross-duty-delta'\]\.includes\(entry\?\.kind\)&&entry\?\.undoApplied!==true\)/);
 assert.match(editor, /entry\.undoApplied=true/);
 assert.match(editor, /previous\?\.undoApplied===true/);
-assert.match(editor, /history\[history\.length-1\]\?\.undoApplied===true\?' disabled':'/);
+assert.match(editor, /history\[history\.length-1\]\?\.undoApplied===true\|\|movementUndoBusy\|\|crossDutyMovementBusy\?' disabled':''/);
+assert.match(editor, /function syncUndoButtonAvailability\(\)/);
 assert.match(editor, /revision!==command\.expectedVersion/);
 assert.match(editor, /await saveDraft\(\)/);
 assert.match(editor, /examCloudConflict===true/);
