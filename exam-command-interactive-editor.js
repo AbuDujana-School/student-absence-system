@@ -2077,6 +2077,555 @@ function renderKpis(rows,computed,validationDeferred=false) {
     };
     return {seatIds:intent.seatIds||[],direction:intent.direction||'forward'};
   }
+  function crossDutyStableJson(value) {
+    const normalize=item=>{
+      if(Array.isArray(item))return item.map(normalize);
+      if(item&&typeof item==='object'){
+        const output={};
+        Object.keys(item).sort().forEach(key=>output[key]=normalize(item[key]));
+        return output;
+      }
+      return item;
+    };
+    return JSON.stringify(normalize(value));
+  }
+  function crossDutyRecordKey(kind,item) {
+    if(kind==='reserve')return dateKey(item?.date)+'|'+String(item?.periodId||'')+'|'+String(item?.teacherId||'');
+    if(kind==='floor')return dateKey(item?.date)+'|'+String(item?.periodId||'')+'|'+
+      String(item?.subjectKey||'')+'|'+String(item?.teacherId||'');
+    return '';
+  }
+  function crossDutyFindRecord(kind,descriptor,rows) {
+    const list=kind==='reserve'?rows:(kind==='floor'?rows:[]);
+    return list.find(item=>crossDutyRecordKey(kind,item)===String(descriptor?.key||''))||null;
+  }
+  function withCrossDutyValidationState(rows,reserve,floor,labels,callback) {
+    const previous={
+      assignments:state.assignments,
+      reserve:state.reserveTeacherAssignments,
+      floor:state.floorMonitorAssignments,
+      labels:state.floorMonitorSubjectLabels
+    };
+    try{
+      state.assignments=cloneRows(rows);
+      state.reserveTeacherAssignments=JSON.parse(JSON.stringify(reserve||[]));
+      state.floorMonitorAssignments=JSON.parse(JSON.stringify(floor||[]));
+      state.floorMonitorSubjectLabels=JSON.parse(JSON.stringify(labels||{}));
+      return callback();
+    }finally{
+      state.assignments=previous.assignments;
+      state.reserveTeacherAssignments=previous.reserve;
+      state.floorMonitorAssignments=previous.floor;
+      state.floorMonitorSubjectLabels=previous.labels;
+    }
+  }
+  function crossDutyTeacherIssue(teacher,date,rows,reserve,floor,ignoredRecordKey='') {
+    const id=String(teacher?.id||''),day=dateKey(date);
+    if(!id||!day)return 'بيانات المعلم أو تاريخ التكليف غير مكتملة.';
+    if(ConstraintValidator.isExcused(teacher,day))return 'لدى المعلم استثناء أو إعفاء في هذا التاريخ.';
+    if(ConstraintValidator.isGradingReleaseDay(teacher,day,getReleaseMap()))
+      return 'المعلم ضمن مجموعة تصحيح في هذا التاريخ؛ لا يسمح بسحبه فردياً.';
+    if(typeof isCoreTeacherUnavailableOnDate==='function'&&isCoreTeacherUnavailableOnDate(teacher,day))
+      return 'لدى المعلم تكليف مدفوع للصف الثاني عشر في هذا التاريخ.';
+    if(assignmentsOnDate(rows,id,day,new Set()).length)
+      return 'لدى المعلم مراقبة لجنة أخرى في هذا التاريخ.';
+    if((reserve||[]).some(item=>String(item.teacherId||'')===id&&dateKey(item.date)===day&&
+      crossDutyRecordKey('reserve',item)!==ignoredRecordKey))
+      return 'لدى المعلم تكليف احتياط آخر في هذا التاريخ.';
+    if((floor||[]).some(item=>String(item.teacherId||'')===id&&dateKey(item.date)===day&&
+      crossDutyRecordKey('floor',item)!==ignoredRecordKey))
+      return 'لدى المعلم مراقبة دور أخرى في هذا التاريخ.';
+    if(specialDuties(teacher).some(item=>dateKey(item.date)===day)||
+       (window.ExamSpecialCommittee?.getActiveRecords?.()||[]).some(item=>dateKey(item.date)===day&&
+        [item?.inv1?.id,item?.inv2?.id,item?.inv1Id,item?.inv2Id].some(value=>String(value||'')===id)))
+      return 'لدى المعلم لجنة خاصة أو لقاء في هذا التاريخ.';
+    return '';
+  }
+  function validateCrossDutyGroup(target,teacher,reserve,floor) {
+    if(!target||!['reserve','floor'].includes(target.kind))return 'حدد وجهة احتياط أو مراقبة دور صحيحة.';
+    const day=dateKey(target.date),period=String(target.periodId||'').trim(),id=String(teacher?.id||'');
+    if(!day||!period||!id)return 'بيانات وجهة التكليف غير مكتملة.';
+    if(target.kind==='reserve'){
+      const context=window.ExamReserveManagerAPI?.getContext?.();
+      if(!context?.canOpen||!context.dates?.some(item=>item.date===day&&
+        (item.periods||[]).some(value=>String(value.id)===period)))
+        return 'فترة الاحتياط الهدف لم تعد موجودة في جدول الاختبارات.';
+      const count=(reserve||[]).filter(item=>dateKey(item.date)===day&&String(item.periodId||'')===period).length;
+      if(count>=80)return 'بلغت قائمة الاحتياط الحد الأقصى لهذه الفترة.';
+      if((reserve||[]).some(item=>dateKey(item.date)===day&&String(item.periodId||'')===period&&
+        String(item.teacherId||'')===id))return 'المعلم موجود بالفعل في مجموعة الاحتياط الهدف.';
+      return '';
+    }
+    const subjectKey=String(target.subjectKey||'').trim();
+    if(!subjectKey)return 'مجموعة مراقبة الدور لا تحتوي مفتاح مادة صالحاً.';
+    const context=window.ExamFloorMonitorManagerAPI?.getContext?.();
+    const exam=(context?.exams||[]).find(item=>item.date===day&&String(item.periodId||'')===period&&
+      String(item.subjectKey||'')===subjectKey);
+    if(!context?.canOpen||!exam)return 'مجموعة مراقبي الدور الهدف لم تعد موجودة في جدول المادة والفترة.';
+    const count=(floor||[]).filter(item=>dateKey(item.date)===day&&String(item.periodId||'')===period&&
+      String(item.subjectKey||'')===subjectKey).length;
+    if(count>=30)return 'بلغت مجموعة مراقبي الدور الحد الأقصى لهذه المادة والفترة.';
+    if((floor||[]).some(item=>dateKey(item.date)===day&&String(item.periodId||'')===period&&
+      String(item.subjectKey||'')===subjectKey&&String(item.teacherId||'')===id))
+      return 'المعلم موجود بالفعل في مجموعة مراقبة الدور الهدف.';
+    return '';
+  }
+  function createCrossDutyRecord(target,teacher) {
+    if(target.kind==='reserve')return {
+      date:dateKey(target.date),periodId:String(target.periodId),
+      teacherId:String(teacher.id),displayName:teacherName(teacher),manualOnly:false
+    };
+    return {
+      date:dateKey(target.date),periodId:String(target.periodId),
+      subjectKey:String(target.subjectKey),teacherId:String(teacher.id)
+    };
+  }
+  function crossDutyRecordDeltas(kind,before,after) {
+    const keyFn=item=>crossDutyRecordKey(kind,item);
+    const beforeMap=new Map((before||[]).map(item=>[keyFn(item),item]));
+    const afterMap=new Map((after||[]).map(item=>[keyFn(item),item]));
+    const keys=new Set([...beforeMap.keys(),...afterMap.keys()]);
+    const deltas=[];
+    for(const key of keys){
+      const oldValue=beforeMap.get(key)||null,newValue=afterMap.get(key)||null;
+      if(crossDutyStableJson(oldValue)!==crossDutyStableJson(newValue))
+        deltas.push({kind,key,before:oldValue?JSON.parse(JSON.stringify(oldValue)):null,
+          after:newValue?JSON.parse(JSON.stringify(newValue)):null});
+    }
+    return deltas;
+  }
+  function crossDutyLabelDeltas(before,after) {
+    const keys=new Set([...Object.keys(before||{}),...Object.keys(after||{})]),deltas=[];
+    for(const key of keys){
+      const oldValue=Object.prototype.hasOwnProperty.call(before||{},key)?before[key]:null;
+      const newValue=Object.prototype.hasOwnProperty.call(after||{},key)?after[key]:null;
+      if(oldValue!==newValue)deltas.push({key,before:oldValue,after:newValue});
+    }
+    return deltas;
+  }
+  function buildCrossDutyMovementPlan(source,target,operationType,displacedDestination) {
+    if(currentMode()!=='edit'||examCloudAccess?.canManage!==true||
+       examCloudAccess?.isGeneralAdmin!==true||EXAM_COMMITTEES_VIEWER_MODE===true)
+      return {ok:false,reason:'النقل بين أنواع التكليفات متاح لمدير النظام العام داخل تعديل التوزيع فقط.'};
+    const revision=movementRevision();
+    if(revision===null||examCloudConflict===true)return {ok:false,reason:'تعذر التحقق من إصدار المسودة السحابي.'};
+    if(!source||!target||source.kind===target.kind&&source.kind==='committee')
+      return {ok:false,reason:'اختر مصدرًا ووجهة من نوعي تكليف مختلفين.'};
+
+    const rows=cloneRows(rowsCache);
+    const reserve=JSON.parse(JSON.stringify(state.reserveTeacherAssignments||[]));
+    const floor=JSON.parse(JSON.stringify(state.floorMonitorAssignments||[]));
+    const labels=JSON.parse(JSON.stringify(state.floorMonitorSubjectLabels||{}));
+    const originalRows=cloneRows(rowsCache);
+    let sourceTeacher=null,sourceRecord=null,sourceRow=null,sourceSlot='';
+    let targetRow=null,targetSlot='',displacedTeacher=null;
+    let sourceRecordKey='',sourceDutyDate='',sourceDutyPeriod='',sourceDutySubject='';
+    if(source.kind==='committee'){
+      sourceSlot=String(source.slot||'');
+      sourceRow=rows.find(item=>String(item.uid)===String(source.uid));
+      if(!sourceRow||!['inv1','inv2'].includes(sourceSlot)||!sourceRow[sourceSlot]?.id||
+         String(sourceRow[sourceSlot].id)!==String(source.teacherId||''))
+        return {ok:false,reason:'تغير شاغل مقعد اللجنة المصدر؛ حدّث المصفوفة وأعد المعاينة.'};
+      if(paid(sourceRow)||!['grade9','grade10','grade11'].includes(stageKey(sourceRow)))
+        return {ok:false,reason:'لا يجوز نقل تكليف الصف الثاني عشر المدفوع إلى سجلات 9–11.'};
+      sourceTeacher=rosterTeacher(source.teacherId);
+      if(!sourceTeacher)return {ok:false,reason:'المعلم المصدر غير موجود في دليل المدرسة.'};
+      sourceDutyDate=dateKey(sourceRow.date);
+      sourceRow[sourceSlot]=null;sourceRow[sourceSlot+'Id']=null;
+    }else if(source.kind==='reserve'){
+      sourceRecord=reserve.find(item=>crossDutyRecordKey('reserve',item)===String(source.key||''));
+      if(!sourceRecord||sourceRecord.manualOnly===true||String(sourceRecord.teacherId||'')!==String(source.teacherId||''))
+        return {ok:false,reason:'سجل الاحتياط المصدر لم يعد موجوداً أو أنه إدخال يدوي غير مرتبط بمعلم.'};
+      sourceRecordKey=crossDutyRecordKey('reserve',sourceRecord);
+      sourceTeacher=rosterTeacher(sourceRecord.teacherId);
+      if(!sourceTeacher)return {ok:false,reason:'المعلم المصدر للاحتياط لم يعد موجوداً في الدليل.'};
+      sourceDutyDate=dateKey(sourceRecord.date);sourceDutyPeriod=String(sourceRecord.periodId||'');
+      reserve.splice(reserve.indexOf(sourceRecord),1);
+    }else if(source.kind==='floor'){
+      sourceRecord=floor.find(item=>crossDutyRecordKey('floor',item)===String(source.key||''));
+      if(!sourceRecord||sourceRecord.manualOnly===true||String(sourceRecord.teacherId||'')!==String(source.teacherId||''))
+        return {ok:false,reason:'سجل مراقب الدور المصدر لم يعد موجوداً أو أنه إدخال يدوي غير مرتبط بمعلم.'};
+      sourceRecordKey=crossDutyRecordKey('floor',sourceRecord);
+      sourceTeacher=rosterTeacher(sourceRecord.teacherId);
+      if(!sourceTeacher)return {ok:false,reason:'المعلم المصدر لمراقبة الدور لم يعد موجوداً في الدليل.'};
+      sourceDutyDate=dateKey(sourceRecord.date);sourceDutyPeriod=String(sourceRecord.periodId||'');
+      sourceDutySubject=String(sourceRecord.subjectKey||'');
+      floor.splice(floor.indexOf(sourceRecord),1);
+    }else return {ok:false,reason:'نوع مصدر التكليف غير مدعوم.'};
+
+    if(target.kind==='committee'){
+      targetSlot=String(target.slot||'');
+      targetRow=rows.find(item=>String(item.uid)===String(target.uid));
+      if(!targetRow||!['inv1','inv2'].includes(targetSlot)||paid(targetRow)||
+         !['grade9','grade10','grade11'].includes(stageKey(targetRow))||
+         targetSlot==='inv2'&&requiredSeats(targetRow)!==2)
+        return {ok:false,reason:'المقعد الهدف غير صالح لمحرك الحركات أو أنه خارج الصفوف 9–11.'};
+      const targetSeatId=movementSeatId(targetRow.uid,targetSlot);
+      if(source.kind==='committee'&&String(source.uid)===String(target.uid)&&sourceSlot===targetSlot)
+        return {ok:false,reason:'اختر مقعدًا آخر غير مقعد المصدر.'};
+      displacedTeacher=targetRow[targetSlot]?.id?rosterTeacher(targetRow[targetSlot].id):null;
+      if(targetRow[targetSlot]?.id&&!['SWAP','MOVE'].includes(operationType))
+        return {ok:false,requiresChoice:true,reason:'المقعد الهدف مشغول؛ اختر تبديلًا أو نقلًا مع تحديد وجهة الشاغل.'};
+      if(targetRow[targetSlot]?.id&&operationType==='MOVE'&&displacedDestination!=='temporary-hold')
+        return {ok:false,requiresChoice:true,reason:'حدد صراحةً هل ينتقل شاغل المقعد إلى الحفظ المؤقت.'};
+      if(operationType==='SWAP'&&source.kind==='committee')
+        return {ok:false,reason:'تبديل لجنة بلجنة يتم من محرك SWAP الأصلي؛ اختر وجهة احتياط أو مراقبة دور لهذا النقل.'};
+      targetRow[targetSlot]=null;targetRow[targetSlot+'Id']=null;
+      const authorized=new Set([targetSeatId]);
+      const ignored=new Set([String(targetRow.uid)]);
+      const validation=withCrossDutyValidationState(rows,reserve,floor,labels,()=>{
+        const issue=strictMovementEligibility(sourceTeacher,targetRow,rows,ignored,targetSlot,authorized);
+        if(issue&&!issue.startsWith('استثناء إداري:'))return {issue};
+        if(displacedTeacher&&operationType==='MOVE'){
+          const displacedIssue=strictMovementEligibility(displacedTeacher,targetRow,rows,ignored,targetSlot,authorized);
+          if(displacedIssue&&!displacedIssue.startsWith('استثناء إداري:'))return {issue:'لا يمكن إزاحة شاغل المقعد إلى الحفظ المؤقت: '+displacedIssue};
+        }
+        return {issue:''};
+      });
+      if(validation.issue)return {ok:false,reason:validation.issue};
+      const sourceIssue=validation.issue||'';
+      targetRow[targetSlot]=clonePerson(sourceTeacher);
+      targetRow[targetSlot+'Id']=String(sourceTeacher.id);
+      markNationalityException(targetRow);
+      markAdminManualDutyOverride(targetRow,sourceTeacher.id,sourceIssue);
+      setLock(targetRow.uid,targetSlot,sourceTeacher,'edit');
+      if(displacedTeacher&&operationType==='SWAP'){
+        if(source.kind==='reserve'){
+          const issue=withCrossDutyValidationState(rows,reserve,floor,labels,()=>
+            crossDutyTeacherIssue(displacedTeacher,sourceDutyDate,rows,reserve,floor));
+          if(issue)return {ok:false,reason:'لا يمكن إسناد شاغل المقعد إلى مجموعة الاحتياط المصدر: '+issue};
+          reserve.push(createCrossDutyRecord({kind:'reserve',date:sourceDutyDate,periodId:sourceDutyPeriod},displacedTeacher));
+        }else{
+          const issue=withCrossDutyValidationState(rows,reserve,floor,labels,()=>
+            crossDutyTeacherIssue(displacedTeacher,sourceDutyDate,rows,reserve,floor));
+          if(issue)return {ok:false,reason:'لا يمكن إسناد شاغل المقعد إلى مجموعة مراقبي الدور المصدر: '+issue};
+          const floorTarget={kind:'floor',date:sourceDutyDate,periodId:sourceDutyPeriod,subjectKey:sourceDutySubject};
+          const groupIssue=validateCrossDutyGroup(floorTarget,displacedTeacher,floor,reserve);
+          if(groupIssue)return {ok:false,reason:groupIssue};
+          floor.push(createCrossDutyRecord(floorTarget,displacedTeacher));
+        }
+      }
+      if(displacedTeacher&&operationType==='MOVE'){
+        if(!displacedTeacher.id)return {ok:false,reason:'تعذر التحقق من شاغل المقعد المزاح.'};
+      }
+      if(displacedTeacher&&operationType==='MOVE')temporaryHoldIds.add(String(displacedTeacher.id));
+    }else if(target.kind==='reserve'||target.kind==='floor'){
+      const groupIssue=validateCrossDutyGroup(target,sourceTeacher,reserve,floor);
+      if(groupIssue)return {ok:false,reason:groupIssue};
+      const issue=withCrossDutyValidationState(rows,reserve,floor,labels,()=>
+        crossDutyTeacherIssue(sourceTeacher,target.date,rows,reserve,floor,sourceRecordKey));
+      if(issue)return {ok:false,reason:issue};
+      if(target.kind==='reserve')reserve.push(createCrossDutyRecord(target,sourceTeacher));
+      else{
+        floor.push(createCrossDutyRecord(target,sourceTeacher));
+        const context=window.ExamFloorMonitorManagerAPI?.getContext?.();
+        const exam=(context?.exams||[]).find(item=>item.date===dateKey(target.date)&&
+          String(item.periodId||'')===String(target.periodId)&&String(item.subjectKey||'')===String(target.subjectKey));
+        const labelKey=dateKey(target.date)+'|'+String(target.periodId)+'|'+String(target.subjectKey);
+        labels[labelKey]=String(labels[labelKey]||exam?.subject||target.subjectKey);
+      }
+    }else return {ok:false,reason:'نوع وجهة التكليف غير مدعوم.'};
+
+    if(source.kind==='committee'){
+      setLock(sourceRow.uid,sourceSlot,null,'edit');
+    }
+    const affectedIds=[sourceTeacher.id,displacedTeacher?.id].filter(Boolean).map(String);
+    const affectedRows=new Set([
+      ...(sourceRow?[String(sourceRow.uid)]:[]),
+      ...(targetRow?[String(targetRow.uid)]:[])
+    ]);
+    if(!refreshManualSameDayOverrides(rows,affectedIds,false,affectedRows))
+      return {ok:false,reason:'تتطلب الحركة تغيير علامة تعارض في صف لجنة خارج نطاق المقاعد المصرح بها؛ رُفضت العملية.'};
+    for(const row of rows){
+      if(row.inv1?.id&&row.inv2?.id&&String(row.inv1.id)===String(row.inv2.id))
+        return {ok:false,reason:'لا يجوز إسناد المعلم نفسه إلى مقعدي اللجنة.'};
+    }
+    const ledgerDeltas=[
+      ...crossDutyRecordDeltas('reserve',state.reserveTeacherAssignments||[],reserve),
+      ...crossDutyRecordDeltas('floor',state.floorMonitorAssignments||[],floor)
+    ];
+    const labelDeltas=crossDutyLabelDeltas(state.floorMonitorSubjectLabels||{},labels);
+    const seatChange=source.kind==='committee'
+      ?{uid:String(sourceRow.uid),slot:sourceSlot,beforeTeacherId:String(source.teacherId),afterTeacherId:''}
+      :target.kind==='committee'
+        ?{uid:String(targetRow.uid),slot:targetSlot,beforeTeacherId:String(displacedTeacher?.id||''),afterTeacherId:String(sourceTeacher.id)}
+        :null;
+    const operationId='cross-duty-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);
+    const audit='نقل نوع تكليف '+String(source.kind)+' → '+String(target.kind)+' ('+operationId+')؛ '+
+      teacherName(sourceTeacher)+' من '+(source.kind==='committee'?movementSeatLabel(sourceRow,sourceSlot):
+        source.kind==='reserve'?'الاحتياط '+sourceDutyDate+' · '+sourceDutyPeriod:
+        'مراقبة الدور '+sourceDutyDate+' · '+sourceDutyPeriod+' · '+sourceDutySubject)+
+      ' إلى '+(target.kind==='committee'?movementSeatLabel(targetRow,targetSlot):
+        target.kind==='reserve'?'الاحتياط '+dateKey(target.date)+' · '+target.periodId:
+        'مراقبة الدور '+dateKey(target.date)+' · '+target.periodId+' · '+target.subjectKey)+
+      (displacedTeacher?'؛ الشاغل السابق '+teacherName(displacedTeacher)+' '+(operationType==='SWAP'?'نُقل إلى مجموعة المصدر.':'نُقل إلى الحفظ المؤقت باختيار صريح.'):'')+
+      '؛ سُجلت الحركة ذرياً في مسودة التعديل.';
+    return {
+      ok:true,revision,operationId,operationType:operationType||'TRANSFER',
+      source:{...source},target:{...target},rows,reserve,floor,labels,
+      sourceTeacherId:String(sourceTeacher.id),displacedTeacherId:String(displacedTeacher?.id||''),
+      heldTeacherIds:displacedTeacher&&operationType==='MOVE'?[String(displacedTeacher.id)]:[],
+      ledgerDeltas,labelDeltas,seatChange,audit
+    };
+  }
+  function closeCrossDutyDialog() {
+    pendingCrossDutyMovement=null;
+    root?.querySelector('#edm-ie-cross-duty-dialog')?.remove();
+  }
+  function compileCrossDutyMovement() {
+    const pending=pendingCrossDutyMovement;
+    if(!pending)return false;
+    const planned=buildCrossDutyMovementPlan(pending.source,pending.target,pending.operationType,pending.displacedDestination);
+    if(!planned.ok){
+      pending.plan=null;
+      const summary=root?.querySelector('#edm-ie-cross-duty-summary');
+      if(summary)summary.innerHTML='<p style="margin:8px 0;padding:9px;border-radius:9px;background:#fff1f2;color:#9f1239">'+esc(planned.reason||'تعذر إعداد الحركة.')+'</p>';
+      const confirm=root?.querySelector('[data-cross-duty-confirm]');
+      if(confirm)confirm.disabled=true;
+      if(planned.requiresChoice&&pending.target.kind==='committee'){
+        const choices=root?.querySelector('#edm-ie-cross-duty-choices');
+        if(choices)choices.style.display='grid';
+      }else if(planned.reason)notify(planned.reason,'warning');
+      return false;
+    }
+    pending.plan=planned;
+    const seat=planned.seatChange;
+    const seatSummary=seat?'مقعد اللجنة '+esc(seat.uid)+' ('+esc(seat.slot)+') ← '+esc(planned.afterTeacherName||planned.sourceTeacherId):'لا يوجد مقعد لجنة ضمن العملية';
+    const ledgerSummary=planned.ledgerDeltas.map(delta=>
+      esc(delta.kind==='reserve'?'الاحتياط':'مراقبة الدور')+' · '+esc(delta.key)+
+      ' · '+(delta.before?'إزالة':'إضافة')+(delta.after?' ثم تحديث':'')
+    ).join('<br>');
+    const summary=root?.querySelector('#edm-ie-cross-duty-summary');
+    if(summary)summary.innerHTML='<div style="margin-top:10px;padding:10px;border:1px solid #a7f3d0;background:#ecfdf5;border-radius:10px;color:#064e3b">'+
+      '<strong>معاينة نقل التكليف</strong><p>'+seatSummary+'</p><p>'+ledgerSummary+'</p>'+
+      '<p>مصدر الحفظ الذري: المسودة + الاحتياط + مراقبو الدور · إصدار '+planned.revision+'</p></div>';
+    const confirm=root?.querySelector('[data-cross-duty-confirm]');
+    if(confirm){confirm.disabled=false;confirm.style.opacity='1';}
+    return true;
+  }
+  function selectCrossDutyMode(mode) {
+    if(!pendingCrossDutyMovement)return false;
+    if(mode==='SWAP'){
+      pendingCrossDutyMovement.operationType='SWAP';
+      pendingCrossDutyMovement.displacedDestination='';
+      const choices=root?.querySelector('#edm-ie-cross-duty-choices');
+      if(choices)choices.style.display='none';
+      return compileCrossDutyMovement();
+    }
+    if(mode==='MOVE'){
+      pendingCrossDutyMovement.operationType='MOVE';
+      pendingCrossDutyMovement.displacedDestination='';
+      pendingCrossDutyMovement.plan=null;
+      const destination=root?.querySelector('#edm-ie-cross-duty-displaced');
+      if(destination)destination.style.display='block';
+      const confirm=root?.querySelector('[data-cross-duty-confirm]');
+      if(confirm)confirm.disabled=true;
+      const summary=root?.querySelector('#edm-ie-cross-duty-summary');
+      if(summary)summary.innerHTML='';
+      return true;
+    }
+    return false;
+  }
+  function selectCrossDutyDisplaced(destination) {
+    if(!pendingCrossDutyMovement||pendingCrossDutyMovement.operationType!=='MOVE'||
+       destination!=='temporary-hold')return false;
+    pendingCrossDutyMovement.displacedDestination=destination;
+    return compileCrossDutyMovement();
+  }
+  function previewCrossDutyMovement(source,target) {
+    if(currentMode()!=='edit'||examCloudAccess?.canManage!==true||
+       examCloudAccess?.isGeneralAdmin!==true||EXAM_COMMITTEES_VIEWER_MODE===true)return false;
+    if(!source||!target||source.kind===target.kind&&source.kind==='committee')return false;
+    const sourceName=teacherName(rosterTeacher(source.teacherId));
+    let choices='',displaced='';
+    if(target.kind==='committee'){
+      const seat=movementSeat(target.uid,target.slot);
+      if(!seat)return false;
+      displaced=seat.row[seat.slot]?.id?teacherName(seat.row[seat.slot]):'';
+      if(displaced){
+        choices='<div id="edm-ie-cross-duty-choices" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0">'+
+          '<button type="button" data-cross-duty-mode="SWAP" style="padding:10px;border:1px solid #0f766e;border-radius:9px;background:#ecfdf5;color:#065f46;font-weight:900">SWAP — تبديل</button>'+
+          '<button type="button" data-cross-duty-mode="MOVE" style="padding:10px;border:1px solid #64748b;border-radius:9px;background:#f8fafc;color:#0f172a;font-weight:900">MOVE — نقل</button></div>'+
+          '<div id="edm-ie-cross-duty-displaced" style="display:none;padding:10px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc">'+
+          '<strong>حدد وجهة '+esc(displaced)+' صراحةً:</strong><button type="button" data-cross-duty-displaced="temporary-hold" style="display:block;margin-top:8px;padding:9px;border:1px solid #d97706;border-radius:9px;background:#fff;color:#92400e;font-weight:900">الحفظ المؤقت</button></div>';
+      }
+    }
+    pendingCrossDutyMovement={source:{...source},target:{...target},
+      operationType:target.kind==='committee'&&displaced?'':'TRANSFER',
+      displacedDestination:'',plan:null};
+    const dialog='<div id="edm-ie-cross-duty-dialog" role="presentation" style="position:fixed;inset:0;z-index:100001;background:rgba(15,23,42,.58);display:flex;align-items:center;justify-content:center;padding:16px">'+
+      '<section role="dialog" aria-modal="true" aria-labelledby="edm-ie-cross-duty-title" style="width:min(620px,96vw);max-height:82vh;overflow:auto;background:#fff;border-radius:16px;padding:18px;box-shadow:0 22px 70px rgba(0,0,0,.28);direction:rtl">'+
+      '<h3 id="edm-ie-cross-duty-title" style="font-size:18px;font-weight:900;margin:0 0 8px">نقل بين أنواع التكليف</h3>'+
+      '<p style="font-size:13px;line-height:1.8;color:#334155">المصدر: <strong>'+esc(sourceName||source.teacherId)+'</strong> · '+esc(source.kind)+
+      '<br>الوجهة: <strong>'+esc(target.kind==='committee'?'لجنة رقم '+String(movementSeat(target.uid,target.slot)?.row?.committeeNum||target.uid):target.kind==='reserve'?'الاحتياط '+target.date+' · '+target.periodId:'مراقبة الدور '+target.date+' · '+target.periodId+' · '+target.subjectKey)+'</strong>'+
+      (displaced?'<br>شاغل المقعد الحالي: <strong>'+esc(displaced)+'</strong>':'')+'</p>'+
+      choices+'<div id="edm-ie-cross-duty-summary"></div>'+
+      '<div style="display:flex;gap:8px;justify-content:flex-start;margin-top:14px">'+
+      '<button type="button" data-cross-duty-confirm disabled style="padding:10px 16px;border:0;border-radius:9px;background:#0f766e;color:#fff;font-weight:900;opacity:.55">تأكيد وحفظ ذري للمسودة والسجلات</button>'+
+      '<button type="button" data-cross-duty-cancel style="padding:10px 16px;border:1px solid #cbd5e1;border-radius:9px;background:#f8fafc;color:#334155;font-weight:800">إلغاء</button></div>'+
+      '<p style="font-size:11px;color:#64748b;margin:10px 0 0">لن يتغير التوزيع الرسمي أو موعد الاختبار. تحفظ الحركة مع سجلي الاحتياط ومراقبي الدور في معاملة واحدة.</p>'+
+      '</section></div>';
+    root?.insertAdjacentHTML('beforeend',dialog);
+    if(!choices)compileCrossDutyMovement();
+    return true;
+  }
+  function captureCrossDutyUndoEntry(plan,before) {
+    const seats=[];
+    if(plan.seatChange){
+      const seatId=movementSeatId(plan.seatChange.uid,plan.seatChange.slot);
+      const pseudoCommand={
+        operationId:plan.operationId,operationType:'MOVE',authorizedSeatIds:[seatId],
+        before:[{seatId,assignedTeacherId:plan.seatChange.beforeTeacherId||null}],
+        assignments:[{seatId,assignedTeacherId:plan.seatChange.afterTeacherId||null}],
+        heldTeacherIds:plan.heldTeacherIds||[]
+      };
+      seats.push(...captureMovementUndoEntry(pseudoCommand,before).seats);
+    }
+    return {
+      kind:'cross-duty-delta',operationId:plan.operationId,
+      source:JSON.parse(JSON.stringify(plan.source)),target:JSON.parse(JSON.stringify(plan.target)),
+      seats,seatChange:plan.seatChange?JSON.parse(JSON.stringify(plan.seatChange)):null,
+      ledgerDeltas:JSON.parse(JSON.stringify(plan.ledgerDeltas||[])),
+      labelDeltas:JSON.parse(JSON.stringify(plan.labelDeltas||[])),
+      newlyHeldTeacherIds:(plan.heldTeacherIds||[]).filter(id=>!(before.holds||[]).map(String).includes(String(id))).map(String)
+    };
+  }
+  function applyCrossDutyLedgerUndo(entry,reserve,floor,labels) {
+    for(const delta of entry.ledgerDeltas||[]){
+      const list=delta.kind==='reserve'?reserve:floor;
+      const keyFn=item=>crossDutyRecordKey(delta.kind,item);
+      const currentIndex=list.findIndex(item=>keyFn(item)===delta.key);
+      const current=currentIndex>=0?list[currentIndex]:null;
+      if(crossDutyStableJson(current)!==crossDutyStableJson(delta.after||null))
+        return 'تغير سجل '+(delta.kind==='reserve'?'الاحتياط':'مراقبي الدور')+' بعد الحركة؛ رُفض التراجع حتى لا يمحو تعديلاً أحدث.';
+      if(currentIndex>=0)list.splice(currentIndex,1);
+      if(delta.before)list.push(JSON.parse(JSON.stringify(delta.before)));
+    }
+    for(const delta of entry.labelDeltas||[]){
+      const current=Object.prototype.hasOwnProperty.call(labels,delta.key)?labels[delta.key]:null;
+      if(current!==delta.after)
+        return 'تغير اسم مادة مراقبة الدور بعد الحركة؛ رُفض التراجع المحدد.';
+      if(delta.before===null||delta.before===undefined)delete labels[delta.key];
+      else labels[delta.key]=delta.before;
+    }
+    return '';
+  }
+  async function undoCrossDutyMovement(entry) {
+    if(currentMode()!=='edit'||!entry?.kind||crossDutyMovementBusy)return false;
+    crossDutyMovementBusy=true;
+    try{
+      const revision=movementRevision();
+      if(revision===null||examCloudConflict===true)return false;
+      const current=makeSnapshot(rowsCache);
+      const rows=cloneRows(rowsCache);
+      const reserve=JSON.parse(JSON.stringify(state.reserveTeacherAssignments||[]));
+      const floor=JSON.parse(JSON.stringify(state.floorMonitorAssignments||[]));
+      const labels=JSON.parse(JSON.stringify(state.floorMonitorSubjectLabels||{}));
+      const ledgerIssue=applyCrossDutyLedgerUndo(entry,reserve,floor,labels);
+      if(ledgerIssue){notify(ledgerIssue,'warning');return false;}
+      if(entry.seatChange){
+        const row=rows.find(item=>String(item.uid)===String(entry.seatChange.uid));
+        const slot=String(entry.seatChange.slot||'');
+        if(!row||!['inv1','inv2'].includes(slot)||
+           String(row[slot]?.id||'')!==String(entry.seatChange.afterTeacherId||'')){
+          notify('تغير مقعد اللجنة المتأثر بعد النقل؛ رُفض التراجع المحدد.','warning');return false;
+        }
+        row[slot]=entry.seatChange.beforeTeacherId?clonePerson(rosterTeacher(entry.seatChange.beforeTeacherId)):null;
+        row[slot+'Id']=entry.seatChange.beforeTeacherId||null;
+        if(entry.seatChange.beforeTeacherId&&!row[slot]){
+          notify('لم يعد المعلم الأصلي موجوداً في الدليل؛ تعذر التراجع.','warning');return false;
+        }
+      }
+      const seatUids=new Set((entry.seats||[]).map(item=>String(item.uid)));
+      const teacherIds=[...new Set([entry.seatChange?.beforeTeacherId,entry.seatChange?.afterTeacherId,
+        ...entry.ledgerDeltas.flatMap(delta=>[delta.before?.teacherId,delta.after?.teacherId])].filter(Boolean).map(String))];
+      const valid=withCrossDutyValidationState(rows,reserve,floor,labels,()=>{
+        if(entry.seatChange?.beforeTeacherId){
+          const row=rows.find(item=>String(item.uid)===String(entry.seatChange.uid));
+          const slot=entry.seatChange.slot,teacher=rosterTeacher(entry.seatChange.beforeTeacherId);
+          const issue=strictMovementEligibility(teacher,row,rows,new Set([String(row.uid)]),slot,
+            new Set([movementSeatId(row.uid,slot)]));
+          if(issue&&!issue.startsWith('استثناء إداري:'))return issue;
+        }
+        return '';
+      });
+      if(valid){notify('رُفض التراجع: '+valid,'warning');return false;}
+      if(entry.seatChange&&!refreshManualSameDayOverrides(rows,teacherIds,false,seatUids)){
+        notify('تتطلب استعادة علامات المقاعد المتأثرة تغيير صف خارج نطاق الحركة؛ رُفض التراجع.','warning');return false;
+      }
+      const before=makeSnapshot(rowsCache);
+      state.reserveTeacherAssignments=reserve;
+      state.floorMonitorAssignments=floor;
+      state.floorMonitorSubjectLabels=labels;
+      restoreMovementUndoMetadata(entry,rows);
+      for(const id of entry.newlyHeldTeacherIds||[])temporaryHoldIds.delete(String(id));
+      const saved=saveRows(rows,'edit',before,'تراجع محدد عن نقل نوع التكليف ('+entry.operationId+'). عُكست سجلات المصدر والوجهة والمقعد المرتبط فقط.');
+      if(!saved){restoreMutationState(before);return false;}
+      const persisted=await saveDraft({atomicAssignmentMovement:true});
+      if(examCloudConflict===true){
+        restoreMutationState(before);hasUnsavedChanges=false;derivedStateDirty=false;
+        render();notify('رفض الخادم التراجع بسبب تعارض إصدار؛ لم تتغير النسخة الأحدث.','warning');return false;
+      }
+      if(history[history.length-1]===entry)history.pop();
+      render();
+      if(!persisted){notify('عُكس النقل في المسودة المحلية، لكن تعذر تأكيد الحفظ الذري؛ أعد المحاولة قبل الاعتماد.','warning');return false;}
+      notify('تم التراجع المحدد عن نقل التكليف وحُفظت المسودة ذرياً.','success');return true;
+    }catch(error){
+      console.error('Cross-duty movement undo failed:',error);
+      notify('تعذر إكمال التراجع المحدد عن نقل التكليف.','error');return false;
+    }finally{crossDutyMovementBusy=false;}
+  }
+  async function confirmCrossDutyMovement() {
+    const pending=pendingCrossDutyMovement,plan=pending?.plan;
+    if(!pending||!plan||crossDutyMovementBusy)return false;
+    crossDutyMovementBusy=true;
+    try{
+      if(movementRevision()!==plan.revision||examCloudConflict===true){
+        closeCrossDutyDialog();notify('تغير إصدار الكنترول منذ المعاينة؛ أُلغيت الحركة. حدّث البيانات وأعد المحاولة.','warning');render();return false;
+      }
+      const rebuilt=buildCrossDutyMovementPlan(pending.source,pending.target,pending.operationType,pending.displacedDestination);
+      if(!rebuilt.ok||crossDutyStableJson(rebuilt.ledgerDeltas)!==crossDutyStableJson(plan.ledgerDeltas)||
+         crossDutyStableJson(rebuilt.seatChange)!==crossDutyStableJson(plan.seatChange)){
+        closeCrossDutyDialog();notify(rebuilt.reason||'تغير أحد سجلات المصدر أو الوجهة بعد المعاينة؛ أُلغيت الحركة.','warning');render();return false;
+      }
+      const before=makeSnapshot(rowsCache);
+      if(rebuilt.seatChange){
+        const row=rebuilt.rows.find(item=>String(item.uid)===String(rebuilt.seatChange.uid));
+        const teacherId=String(rebuilt.seatChange.afterTeacherId||'');
+        if(teacherId){
+          const teacher=rosterTeacher(teacherId);
+          if(!teacher){notify('المعلم الهدف لم يعد موجوداً في الدليل.','error');return false;}
+          markNationalityException(row);
+          markAdminManualDutyOverride(row,teacherId,'');
+          setLock(row.uid,rebuilt.seatChange.slot,teacher,'edit');
+        }else setLock(row.uid,rebuilt.seatChange.slot,null,'edit');
+      }
+      const entry=captureCrossDutyUndoEntry(rebuilt,before);
+      state.reserveTeacherAssignments=rebuilt.reserve;
+      state.floorMonitorAssignments=rebuilt.floor;
+      state.floorMonitorSubjectLabels=rebuilt.labels;
+      for(const id of rebuilt.heldTeacherIds||[])temporaryHoldIds.add(String(id));
+      history.push(entry);if(history.length>40)history.shift();
+      closeCrossDutyDialog();
+      selected=null;selectedDutySource=null;
+      const saved=saveRows(rebuilt.rows,'edit',before,rebuilt.audit);
+      if(!saved){history.pop();restoreMutationState(before);notify('تعذر تنفيذ النقل؛ أُعيدت الحالة السابقة دون تغيير.','error');return false;}
+      const persisted=await saveDraft({atomicAssignmentMovement:true});
+      if(!persisted){
+        if(examCloudConflict===true){
+          restoreMutationState(before);history.pop();hasUnsavedChanges=false;derivedStateDirty=false;render();
+          notify('رفض الخادم نقل التكليف لأن إصدار البيانات أصبح قديماً؛ أُلغيت العملية كاملة وبقيت نسخة الاسترداد منفصلة.','warning');
+          return false;
+        }
+        notify('نُفذت الحركة في مسودة المحرر محلياً، لكن تعذر تأكيد الحفظ الذري. بقيت غير معتمدة؛ أعد المحاولة.','error');
+        return false;
+      }
+      notify('تم نقل التكليف بين '+(rebuilt.source.kind==='committee'?'اللجنة':rebuilt.source.kind==='reserve'?'الاحتياط':'مراقبة الدور')+
+        ' و'+(rebuilt.target.kind==='committee'?'اللجنة':rebuilt.target.kind==='reserve'?'الاحتياط':'مراقبة الدور')+
+        ' وحُفظت المسودة والسجلات المستقلة في معاملة واحدة. الاعتماد الرسمي منفصل.','success');
+      return true;
+    }finally{crossDutyMovementBusy=false;}
+  }
   function compilePendingMovement() {
     if(!pendingMovementIntent)return false;
     const revision=movementRevision();
