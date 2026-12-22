@@ -213,6 +213,9 @@ for (const count of [3, 5]) {
 assert.match(editor, /function strictMovementEligibility\(/);
 assert.match(editor, /function previewPoolAssignment\(/);
 assert.match(editor, /operationType:\x27ASSIGN\x27/);
+assert.match(editor, /function movementCommandOptions\(intent\)/);
+assert.match(editor, /refreshManualSameDayOverrides\(applied\.rows,movedTeacherIds\)/);
+assert.match(editor, /operationType:\x27ASSIGN\x27/);
 assert.match(editor, /refreshManualSameDayOverrides\(applied\.rows,movedTeacherIds\)/);
 assert.match(editor, /ConstraintValidator\.isGradingReleaseDay\(teacher,day,getReleaseMap\(\)\)/);
 assert.match(editor, /ConstraintValidator\.isExcused\(teacher,day\)/);
