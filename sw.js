@@ -1,6 +1,6 @@
 // 2026-12-20: merge latest main safeguards with full-cohort correction, matrix and draft-safe editor.
 // 2026-12-15: remove the two legacy general reports; retain the five independent official print outputs.
-const CACHE_NAME = 'abudujana-app-v378';
+const CACHE_NAME = 'abudujana-app-v379';
 const APP_SHELL = [
   './',
   './index.html',
@@ -50,13 +50,13 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-cloud.js?v=20261221-independent-floor-monitor-api-1',
   './exam-command-print-gates.js?v=20261214-unconditional-print-2',
   './exam-command-distribution-manager.js?v=20261221-daily-free-candidates-1',
-  './exam-command-assignment-movement-engine.js?v=20261222-targeted-undo-3',
-  './exam-command-interactive-editor.js?v=20261222-targeted-undo-3',
+  './exam-command-assignment-movement-engine.js?v=20261222-targeted-undo-4',
+  './exam-command-interactive-editor.js?v=20261222-targeted-undo-4',
   './exam-command-floor-monitor-manager.js?v=20261221-floor-monitor-legacy-subject-key-1',
   './exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1',
   './exam-command-special-committee.js?v=20261218-special-session-overlap-3'
 ];
-const RUNTIME_CACHE = 'abudujana-static-v242';
+const RUNTIME_CACHE = 'abudujana-static-v243';
 function fetchWithTimeout(request, timeoutMs = 7000) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
