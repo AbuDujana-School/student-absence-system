@@ -2502,7 +2502,8 @@ function renderKpis(rows,computed,validationDeferred=false) {
       const id=String(teacher.id);
       if(teacherIds.has(id))return {ok:false,reason:'لا يجوز اختيار المعلم نفسه في أكثر من مهمة ضمن دورة واحدة.'};
       teacherIds.add(id);
-      const normalized={...descriptor,teacherId:id,key:crossDutyRotationTaskKey(descriptor),teacher:clonePerson(teacher),rowUid:row?String(row.uid):''};
+      const normalized={...descriptor,teacherId:id,key:crossDutyRotationTaskKey(descriptor),
+        recordKey:String(descriptor.key||''),teacher:clonePerson(teacher),rowUid:row?String(row.uid):''};
       if(row){normalized.date=dateKey(row.date);normalized.slot=slot;normalized.rowUid=String(row.uid);}
       else{
         normalized.date=dateKey(record.date);
@@ -2522,11 +2523,11 @@ function renderKpis(rows,computed,validationDeferred=false) {
         selectedSeatIds.push(movementSeatId(row.uid,task.slot));
         selectedRowUids.add(String(row.uid));
       }else if(task.kind==='reserve'){
-        const index=reserve.findIndex(item=>crossDutyRecordKey('reserve',item)===task.key);
+        const index=reserve.findIndex(item=>crossDutyRecordKey('reserve',item)===task.recordKey);
         if(index<0)return {ok:false,reason:'تغير سجل الاحتياط قبل إنشاء دورة التدوير.'};
         reserve.splice(index,1);
       }else{
-        const index=floor.findIndex(item=>crossDutyRecordKey('floor',item)===task.key);
+        const index=floor.findIndex(item=>crossDutyRecordKey('floor',item)===task.recordKey);
         if(index<0)return {ok:false,reason:'تغير سجل مراقبة الدور قبل إنشاء دورة التدوير.'};
         floor.splice(index,1);
       }
