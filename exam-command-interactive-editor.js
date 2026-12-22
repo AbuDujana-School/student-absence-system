@@ -2685,6 +2685,9 @@ function renderKpis(rows,computed,validationDeferred=false) {
         closeCrossDutyRotationDialog();notify(rebuilt.reason||'تغير أحد المقاعد أو سجلات التكليف بعد المعاينة؛ أُلغيت الدورة كاملة.','warning');render();return false;
       }
       const before=makeSnapshot(rowsCache);
+      const beforeReserve=JSON.parse(JSON.stringify(state.reserveTeacherAssignments||[]));
+      const beforeFloor=JSON.parse(JSON.stringify(state.floorMonitorAssignments||[]));
+      const beforeLabels=JSON.parse(JSON.stringify(state.floorMonitorSubjectLabels||{}));
       for(const change of rebuilt.seatChanges){
         const row=rebuilt.rows.find(item=>String(item.uid)===String(change.uid));
         if(!row){notify('اختفى مقعد من نطاق الدورة؛ أُلغيت العملية.','warning');return false;}
@@ -2710,12 +2713,18 @@ function renderKpis(rows,computed,validationDeferred=false) {
       const saved=saveRows(rebuilt.rows,'edit',before,rebuilt.audit);
       if(!saved){
         state.assignments=cloneRows(before.rows);history.pop();restoreMutationState(before);
+        state.reserveTeacherAssignments=JSON.parse(JSON.stringify(beforeReserve));
+        state.floorMonitorAssignments=JSON.parse(JSON.stringify(beforeFloor));
+        state.floorMonitorSubjectLabels=JSON.parse(JSON.stringify(beforeLabels));
         notify('تعذر تطبيق دورة التدوير؛ أُعيدت الحالة السابقة.','error');return false;
       }
       const persisted=await saveDraft({atomicAssignmentMovement:true});
       if(!persisted){
         if(examCloudConflict===true){
           state.assignments=cloneRows(before.rows);restoreMutationState(before);history.pop();
+          state.reserveTeacherAssignments=JSON.parse(JSON.stringify(beforeReserve));
+          state.floorMonitorAssignments=JSON.parse(JSON.stringify(beforeFloor));
+          state.floorMonitorSubjectLabels=JSON.parse(JSON.stringify(beforeLabels));
           hasUnsavedChanges=false;derivedStateDirty=false;render();
           notify('رفض الخادم دورة التدوير لتعارض إصدار؛ أُلغيت كل التغييرات محلياً.','warning');return false;
         }
@@ -2899,10 +2908,13 @@ function renderKpis(rows,computed,validationDeferred=false) {
         notify('تعذر التحقق من إصدار المسودة؛ لم يُنفّذ التراجع.','warning');return false;
       }
       const current=makeSnapshot(rowsCache);
+      const currentReserve=JSON.parse(JSON.stringify(state.reserveTeacherAssignments||[]));
+      const currentFloor=JSON.parse(JSON.stringify(state.floorMonitorAssignments||[]));
+      const currentLabels=JSON.parse(JSON.stringify(state.floorMonitorSubjectLabels||{}));
       const rows=cloneRows(rowsCache);
-      const reserve=JSON.parse(JSON.stringify(state.reserveTeacherAssignments||[]));
-      const floor=JSON.parse(JSON.stringify(state.floorMonitorAssignments||[]));
-      const labels=JSON.parse(JSON.stringify(state.floorMonitorSubjectLabels||{}));
+      const reserve=JSON.parse(JSON.stringify(currentReserve));
+      const floor=JSON.parse(JSON.stringify(currentFloor));
+      const labels=JSON.parse(JSON.stringify(currentLabels));
       const ledgerIssue=applyCrossDutyLedgerUndo(entry,reserve,floor,labels);
       if(ledgerIssue){notify(ledgerIssue,'warning');return false;}
       const seatChanges=Array.isArray(entry.seatChanges)?entry.seatChanges:
@@ -2967,11 +2979,21 @@ function renderKpis(rows,computed,validationDeferred=false) {
       restoreMovementUndoMetadata(entry,rows);
       for(const id of entry.newlyHeldTeacherIds||[])temporaryHoldIds.delete(String(id));
       const saved=saveRows(rows,'edit',current,'تراجع محدد عن نقل نوع التكليف ('+entry.operationId+'). عُكست سجلات المصدر والوجهة والمقعد المرتبط فقط.');
-      if(!saved){state.assignments=cloneRows(current.rows);restoreMutationState(current);return false;}
+      if(!saved){
+        state.assignments=cloneRows(current.rows);restoreMutationState(current);
+        state.reserveTeacherAssignments=JSON.parse(JSON.stringify(currentReserve));
+        state.floorMonitorAssignments=JSON.parse(JSON.stringify(currentFloor));
+        state.floorMonitorSubjectLabels=JSON.parse(JSON.stringify(currentLabels));
+        return false;
+      }
       const persisted=await saveDraft({atomicAssignmentMovement:true});
       if(examCloudConflict===true){
         state.assignments=cloneRows(current.rows);
-        restoreMutationState(current);hasUnsavedChanges=false;derivedStateDirty=false;
+        restoreMutationState(current);
+        state.reserveTeacherAssignments=JSON.parse(JSON.stringify(currentReserve));
+        state.floorMonitorAssignments=JSON.parse(JSON.stringify(currentFloor));
+        state.floorMonitorSubjectLabels=JSON.parse(JSON.stringify(currentLabels));
+        hasUnsavedChanges=false;derivedStateDirty=false;
         render();notify('رفض الخادم التراجع بسبب تعارض إصدار؛ لم تتغير النسخة الأحدث.','warning');return false;
       }
       if(!persisted){
