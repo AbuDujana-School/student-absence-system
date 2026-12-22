@@ -12396,6 +12396,68 @@ function buildSameDayDutySwapFixture(overlap = false) {
   return payload;
 }
 
+function buildParallelSameDaySwapFixture() {
+  const payload = buildDutySwapFixture();
+  payload.distributionDirty = false;
+  const sameDay = "2026/12/23";
+  payload.examSchedule = payload.examSchedule.map((exam, index) => ({
+    ...exam,
+    date: sameDay,
+    day: "الأربعاء",
+    start: "08:00",
+    end: "10:00",
+    startMin: 480,
+    endMin: 600,
+    hours: 2,
+    subject: index === 0 ? "اختبار الأربعاء الأول" : "اختبار الأربعاء الثاني",
+    subjKeys: [index === 0 ? "اختبار الأربعاء الأول" : "اختبار الأربعاء الثاني"]
+  }));
+  payload.assignments = [
+    { uid: "duty-day-one_c1", inv1Id: "duty-swap-teacher-1", inv2Id: null },
+    { uid: "duty-day-two_c1", inv1Id: "duty-swap-teacher-3", inv2Id: null }
+  ];
+  payload.lockedCommittees = {
+    "duty-day-one_c1": { inv1Id: "duty-swap-teacher-1", inv2Id: null },
+    "duty-day-two_c1": { inv1Id: "duty-swap-teacher-3", inv2Id: null }
+  };
+  return payload;
+}
+
+test("same-day SWAP allows two parallel committees at the same time", async ({ page }) => {
+  const payload = buildParallelSameDaySwapFixture();
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await ensureDistributionManagerOpen(page, { view: "workspace" });
+  await expect(page.locator("#exam-workspace-status")).toContainText("مسودة تعديل رسمية نشطة");
+  await page.locator("#edm-close").click();
+
+  await page.locator('.nav-tab[data-tab="home"]').click();
+  await page.locator('#tab-home button.stage-card[data-open-stage="grade9"]').click();
+  await page.locator("#stage-exams-grid [data-open-committee]").first().click();
+  await expect(page.locator("#modal-committee")).toBeVisible();
+  await page.locator('#modal-committee [data-day-exchange-pick="1"]').click();
+  await expect(page.locator("#modal-duty-exchange")).toBeVisible();
+
+  const option = page.locator('#modal-duty-exchange-list [data-confirm-duty-exchange][data-exchange-role="1"]');
+  await expect(option).toHaveCount(1);
+  await expect(option).toBeEnabled();
+  await expect(page.locator("#modal-duty-exchange-list")).not.toContainText("تعارض وقتي");
+  await option.click();
+
+  await expect.poll(() => {
+    const saved = calls.filter(call => call.action === "save_state" && call.payload?.schemaVersion === 8)
+      .at(-1)?.payload?.officialEditWorkspace?.payload;
+    if (!saved?.assignments) return false;
+    const first = saved.assignments.find(item => item.uid === "duty-day-one_c1");
+    const second = saved.assignments.find(item => item.uid === "duty-day-two_c1");
+    return first?.inv1Id === "duty-swap-teacher-3" &&
+      second?.inv1Id === "duty-swap-teacher-1";
+  }, { timeout: 15000 }).toBe(true);
+
+  const validation = await page.evaluate(() => state.lastValidation?.ok === true);
+  expect(validation).toBe(true);
+});
+
 test("same-day swap allows a non-overlapping remaining committee duty and records the manager exception", async ({ page }) => {
   const payload = buildSameDayDutySwapFixture(false);
   const calls = await openExam(page, { role: "admin", payload });
