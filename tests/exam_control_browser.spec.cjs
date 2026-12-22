@@ -22467,7 +22467,8 @@ test("cross-day move to a vacancy requires a completely free monitor on the dest
   const atomicBefore = calls.filter(call=>call.action==="save_assignment_movement").length;
   const stateBefore = calls.filter(call=>call.action==="save_state").length;
   await editor.locator("[data-editor-pick-seat='strict-sunday-exam_c1|inv1']").click();
-  await editor.locator("[data-editor-pick-seat='strict-thursday-exam_c21|inv1']").click();
+  // The empty target is a drop/click surface, not an occupied-seat action button.
+  await editor.locator('[data-editor-drop="true"][data-editor-uid="strict-thursday-exam_c21"][data-editor-slot="inv1"]').click();
   const moveDialog = editor.locator("#edm-ie-movement-dialog");
   await expect(moveDialog).toBeVisible();
   await expect(moveDialog).toContainText("2026/12/20");
