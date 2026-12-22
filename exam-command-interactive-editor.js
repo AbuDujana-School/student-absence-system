@@ -6,6 +6,7 @@
   let pendingCrossDayMove = null;
   let pendingFreeDayPlan=null;
   let pendingMovementIntent=null, pendingMovementCommand=null;
+  let selectedDutySource=null, pendingCrossDutyMovement=null, crossDutyMovementBusy=false;
   let movementUndoBusy=false;
   let rotationSeatIds=[];
   let temporaryHoldIds = new Set();
@@ -1041,11 +1042,41 @@
           esc(item.stageLabel||item.grade||'تكليف خاص')+'</span><small>'+
           esc(item.committeeNum||item.committeeLabel||'خاصة')+' · '+esc(item.start||'')+' – '+esc(item.end||'')+'</small></div>'
         ));
-        (floorByTeacherDate.get(key)||[]).forEach(item=>tasks.push(
-          '<div class="matrix-task floor card-supervisor"><b>مراقبة الدور</b><span>'+
-          esc(item.subjectLabel||item.subject||'')+'</span><small>'+
-          esc(item.periodLabel||item.periodId||'')+' · '+esc(item.start||'')+' – '+esc(item.end||'')+'</small></div>'
-        ));
+        (reserveByTeacherDate.get(key)||[]).forEach(item=>{
+          const reserveId=String(item.teacherId||'');
+          const manualOnly=item.manualOnly===true;
+          const reserveName=teacherName(teacher);
+          const reserveSelected=selectedDutySource?.kind==='reserve'&&
+            selectedDutySource.teacherId===reserveId&&selectedDutySource.date===date&&
+            selectedDutySource.periodId===String(item.periodId||'');
+          const reserveTag=which==='edit'&&!manualOnly?'button':'div';
+          tasks.push('<'+reserveTag+(reserveTag==='button'?' type="button"':'')+
+            ' class="matrix-task reserve '+(reserveSelected?'selected':'')+'"'+
+            (reserveTag==='button'?' data-editor-duty-source="true" data-editor-duty-type="reserve"'+
+              ' data-editor-duty-date="'+esc(date)+'" data-editor-duty-period="'+esc(item.periodId)+'"'+
+              ' data-editor-duty-teacher="'+esc(reserveId)+'" tabindex="0"':'')+'>'+
+            '<b>الاحتياط</b><span>'+esc(reserveName)+'</span><small>'+esc(item.periodLabel||item.periodId||'')+
+            (manualOnly?' · إدخال يدوي':' · تكليف محفوظ')+'</small></'+reserveTag+'>');
+        });
+        (floorByTeacherDate.get(key)||[]).forEach(item=>{
+          const floorTeacherId=String(item.teacherId||'');
+          const manualOnly=item.manualOnly===true;
+          const subjectKey=String(item.subjectKey||'');
+          const floorLabel=String(state?.floorMonitorSubjectLabels?.[date+'|'+String(item.periodId||'')+'|'+subjectKey]||
+            item.subjectLabel||item.subject||subjectKey||'');
+          const floorSelected=selectedDutySource?.kind==='floor'&&
+            selectedDutySource.teacherId===floorTeacherId&&selectedDutySource.date===date&&
+            selectedDutySource.periodId===String(item.periodId||'')&&selectedDutySource.subjectKey===subjectKey;
+          const floorTag=which==='edit'&&!manualOnly?'button':'div';
+          tasks.push('<'+floorTag+(floorTag==='button'?' type="button"':'')+
+            ' class="matrix-task floor card-supervisor '+(floorSelected?'selected':'')+'"'+
+            (floorTag==='button'?' data-editor-duty-source="true" data-editor-duty-type="floor"'+
+              ' data-editor-duty-date="'+esc(date)+'" data-editor-duty-period="'+esc(item.periodId)+'"'+
+              ' data-editor-duty-subject="'+esc(subjectKey)+'" data-editor-duty-teacher="'+esc(floorTeacherId)+'" tabindex="0"':'')+'>'+
+            '<b>مراقبة الدور</b><span>'+esc(teacherName(teacher))+' · '+esc(floorLabel)+'</span><small>'+
+            esc(item.periodLabel||item.periodId||'')+' · '+esc(item.start||'')+' – '+esc(item.end||'')+
+            (manualOnly?' · إدخال يدوي':' · تكليف محفوظ')+'</small></'+floorTag+'>');
+        });
         (correctionByTeacherDate.get(key)||[]).forEach(item=>{
           const invalid=item.status==='invalid';
           const movable=which==='edit'&&item.policyLocked!==true;
