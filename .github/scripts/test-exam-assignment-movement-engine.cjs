@@ -9,6 +9,8 @@ const sw = fs.readFileSync("sw.js", "utf8");
 const index = fs.readFileSync("index.html", "utf8");
 const cloud = fs.readFileSync("exam-command-cloud.js", "utf8");
 const edge = fs.readFileSync("supabase/functions/exam-control/index.ts", "utf8");
+const payloadValidator = fs.readFileSync("supabase/functions/exam-control/payload-validation.ts", "utf8");
+const printCenter = fs.readFileSync("exam-command-print-center.js", "utf8");
 const browserTests = fs.readFileSync("tests/exam_control_browser.spec.cjs", "utf8");
 
 const context = { window: {} };
@@ -393,6 +395,26 @@ assert.match(editor, /for\(const heldId of command\.heldTeacherIds\|\|\[\]\)/,
   "A displaced teacher must be checked before being sent to temporary hold");
 assert.match(editor, /strictMovementEligibility\(\s*displacedTeacher\s*,\s*origin\s*,\s*rowsCache\s*,\s*authorizedRowUids\s*,\s*originSlot\s*,\s*authorized\s*\)/,
   "Correction cohorts, explicit exceptions and saved reserve duties must block individual displacement");
+assert.match(html, /activeWorkspace\.independentLedgers = cloneExamIndependentLedgers/);
+assert.match(html, /reserveTeacherAssignments: officialLedgers\.reserveTeacherAssignments/);
+assert.match(html, /independentLedgersBase/);
+assert.match(html, /setLiveExamIndependentLedgers\(getOfficialExamIndependentLedgers\(\)\)/);
+assert.match(html, /const commitLedgers = cloneExamIndependentLedgers/);
+assert.match(html, /canonicalExamJson\(baseLedgers\) !== canonicalExamJson\(getOfficialExamIndependentLedgers\(\)\)/);
+assert.match(edge, /const draftLedgers = currentEditWorkspace\?\.independentLedgers/);
+assert.match(edge, /canonical\(submittedRootLedgers\) !== canonical\(officialRootLedgers\)/);
+assert.match(edge, /official_ledgers_unchanged: true/);
+assert.match(edge, /const isWorkspaceLedgerPromotion = principal\.isGeneralAdmin === true/);
+assert.match(edge, /canonicalExamEnvelope\(draftBaseLedgers\) === canonicalExamEnvelope\(currentOfficialLedgers\)/);
+assert.match(edge, /const hasActiveEditWorkspace = !!currentEditWorkspace/);
+assert.match(edge, /: hasActiveEditWorkspace\s*\? currentFloorLedger/);
+assert.match(payloadValidator, /independentLedgersBase/);
+assert.match(payloadValidator, /validWorkspaceIndependentLedgers\(workspace\.independentLedgers/);
+const printWhatsAppSource = extractFunction(printCenter, "whatsappDailyModel");
+assert.match(printWhatsAppSource, /withPrintDataSnapshot\(function\(\)/);
+assert.ok(printWhatsAppSource.indexOf("withPrintDataSnapshot") < printWhatsAppSource.indexOf("state.reserveTeacherAssignments"),
+  "WhatsApp must snapshot official reserves only after entering the official-read context");
+assert.match(browserTests, /cross-duty draft remains invisible to official signature print and WhatsApp until committee approval promotes both ledgers/);
 assert.match(html, /exam-command-assignment-movement-engine\.js\?v=20261222-cross-duty-movement-4[\s\S]*exam-command-interactive-editor\.js\?v=20261222-cross-duty-movement-4/);
 assert.match(html, /atomicAssignmentMovement/);
 assert.match(html, /saveAssignmentMovementDraft/);
