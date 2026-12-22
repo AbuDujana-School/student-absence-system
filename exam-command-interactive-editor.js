@@ -2369,7 +2369,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
       source:{...source},target:{...target},rows,reserve,floor,labels,
       sourceTeacherId:String(sourceTeacher.id),displacedTeacherId:String(displacedTeacher?.id||''),
       heldTeacherIds:displacedTeacher&&operationType==='MOVE'?[String(displacedTeacher.id)]:[],
-      ledgerDeltas,labelDeltas,seatChange,audit
+      ledgerDeltas,labelDeltas,seatChange,seatIssue:sourceIssue||'',audit
     };
   }
   function closeCrossDutyDialog() {
@@ -2600,7 +2600,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
           const teacher=rosterTeacher(teacherId);
           if(!teacher){notify('المعلم الهدف لم يعد موجوداً في الدليل.','error');return false;}
           markNationalityException(row);
-          markAdminManualDutyOverride(row,teacherId,'');
+          markAdminManualDutyOverride(row,teacherId,rebuilt.seatIssue||'');
           setLock(row.uid,rebuilt.seatChange.slot,teacher,'edit');
         }else setLock(row.uid,rebuilt.seatChange.slot,null,'edit');
       }
