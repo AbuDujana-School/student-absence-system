@@ -19118,6 +19118,10 @@ test("interactive editor supports HTML drag and drop from unassigned storage int
   await expect.poll(()=>calls.latestCloudPayload()?.officialEditWorkspace?.payload?.assignments
     ?.find(row=>row.uid==="duty-day-one_c1")?.inv1Id||"",{timeout:15000})
     .toBe("duty-swap-teacher-1");
+  // The cloud mock records the atomic request before the async editor callback
+  // clears its dirty flag; wait for the complete save transition, not just I/O.
+  await expect.poll(()=>page.evaluate(()=>window.ExamInteractiveAssignmentEditor.hasUnsavedChanges))
+    .toBe(false);
 
   const result = await page.evaluate(() => ({
     assigned: window.ExamInteractiveAssignmentEditor.getRows()
@@ -22350,8 +22354,8 @@ test("committee-seat movement engine moves a real seat across dates and stages",
 test("cross-day move to a vacancy requires a completely free monitor on the destination date", async ({ page }) => {
   const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
   payload.examStages = [
-    {id:"strict-grade9",label:"تاسع",sections:1,committeeNumbers:[1],sortOrder:9,tone:"grade9"},
-    {id:"strict-grade10",label:"عاشر",sections:2,committeeNumbers:[21,22],sortOrder:10,tone:"grade10"}
+    {id:"grade9",label:"تاسع",sections:1,committeeNumbers:[1],sortOrder:9,tone:"grade9"},
+    {id:"grade10",label:"عاشر",sections:2,committeeNumbers:[21,22],sortOrder:10,tone:"grade10"}
   ];
   payload.examSchedule = [
     {id:"strict-sunday-exam",stageId:"grade9",grade:"تاسع",day:"الأحد",
