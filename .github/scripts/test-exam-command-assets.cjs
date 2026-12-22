@@ -472,7 +472,7 @@ assert.ok(html.includes('src="' + interactiveEditorScriptHref + '"'),
 assert.ok(sw.includes("'" + interactiveEditorScriptHref + "'") &&
   sw.includes("'" + officialPrintCenterScriptHref + "'"),
   'The Service Worker must precache the exact versioned editor and print assets loaded by Exam Control');
-assert.match(sw, /const CACHE_NAME = 'abudujana-app-v389';/,
+assert.match(sw, /const CACHE_NAME = 'abudujana-app-v390';/,
   'The app-shell cache must advance when versioned Exam Control assets change');
 assert.ok(html.includes('لجنتين أو أكثر في اليوم نفسه') &&
   html.includes('التوزيع الجديد لا يسمح بهذا الاستثناء'),
@@ -1007,12 +1007,18 @@ for (const helper of ['renderSwapCandidates', 'renderDutyExchangeCandidates']) {
   assert.doesNotMatch(html, new RegExp('function\\s+' + helper + '\\s*\\('),
     'Dialog renderer must not be duplicated in main HTML: ' + helper);
 }
-assert.ok(html.includes("normalizeExamDutyDate(current.date) === normalizeExamDutyDate(other.date) && examDutyTimesOverlap(current, other)") &&
+assert.ok(!html.includes("normalizeExamDutyDate(current.date) === normalizeExamDutyDate(other.date) && examDutyTimesOverlap(current, other)") &&
+  !dialogViews.includes("normalizeExamDutyDate(other.date) === normalizeExamDutyDate(current.date) &&\n            examDutyTimesOverlap(current, other)") &&
+  html.includes("function sameDayCommitteeExchangeIssue(") &&
+  html.includes("const remaining = sourceRows.filter(row =>") &&
+  html.includes("const intervals = [...remaining, committee].map(row =>") &&
+  html.includes("if (item.start < furthestEnd)") &&
+  html.includes("function markSameDayDutyExchangeOverrides(") &&
+  html.includes("markSameDayDutyExchangeOverrides(") &&
   html.includes("isCoreTeacherUnavailableOnDate(teacher, committee.date, releasedUid)") &&
   rules.includes("function isTeacherAssignedToGrade12OnDate(teacherId, date, exceptUid = null)") &&
-  rules.includes("(!exceptUid || String(item.uid || '') !== String(exceptUid))") &&
-  dialogViews.includes("normalizeExamDutyDate(other.date) === normalizeExamDutyDate(current.date) &&\n            examDutyTimesOverlap(current, other)"),
-  'Same-day exchanges must be allowed only for non-overlapping times, and reciprocal Grade 12 eligibility must ignore only the seat being vacated');
+  rules.includes("(!exceptUid || String(item.uid || '') !== String(exceptUid))"),
+  'Atomic same-day exchanges must ignore overlap between the two exchanged seats, while still rejecting overlaps with any remaining same-day committee duty and preserving reciprocal Grade 12 eligibility');
 assert.ok(html.includes('function openSwapModal(') && html.includes('function commitDutyExchange(') &&
   html.includes('function getDutyExchangeEligibilityError(') && html.includes('function openDutyExchangeModal('),
   'Dialog open/commit and final eligibility checks must remain in the main application');
@@ -1435,7 +1441,7 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v389['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v390['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
 assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v253['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
@@ -1850,7 +1856,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v389['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v390['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 

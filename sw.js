@@ -1,6 +1,6 @@
-// 2026-12-20: merge latest main safeguards with full-cohort correction, matrix and draft-safe editor.
+// 2026-12-22: refresh the app shell for same-day non-overlapping committee swaps.
 // 2026-12-15: remove the two legacy general reports; retain the five independent official print outputs.
-const CACHE_NAME = 'abudujana-app-v389';
+const CACHE_NAME = 'abudujana-app-v390';
 const APP_SHELL = [
   './',
   './index.html',

@@ -50,11 +50,6 @@
           const incomingIssue = getDutyExchangeEligibilityError(incoming, current, other.uid, currentPartner);
           const outgoingIssue = getDutyExchangeEligibilityError(outgoing, other, current.uid, otherPartner);
           const issues = [incomingIssue, outgoingIssue].filter(Boolean);
-          const sameDayOverlap = normalizeExamDutyDate(other.date) === normalizeExamDutyDate(current.date) &&
-            examDutyTimesOverlap(current, other);
-          if (sameDayOverlap) {
-            issues.push('تعارض وقتي: فترة اللجنة الأخرى تتداخل مع فترة هذه اللجنة في اليوم نفسه.');
-          }
           const searchable = [otherTeacher.name, other.subject, other.grade, other.date, other.day, other.committeeLabel].join(' ').toLocaleLowerCase('ar');
           if (q && !searchable.includes(q)) return;
           const currentStart = Number(current.startMin);
