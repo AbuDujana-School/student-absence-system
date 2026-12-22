@@ -788,7 +788,7 @@
         ? '<small class="edm-ie-reserve-tag '+(reserveMeta.type==='basic'?'basic':'additional')+'">'+
           (reserveMeta.type==='basic'?'احتياط أساسي':'احتياط إضافي')+' · '+esc(reserveMeta.periods.join('، '))+'</small>'
         : '';
-      return '<article class="edm-ie-storage-person '+(available?'available':'busy')+(isSelected?' selected':'')+(crossRotationPicked?' cross-duty-rotation-selected':'')+'"'+
+      return '<article class="edm-ie-storage-person '+(available?'available':'busy')+(isSelected?' selected':'')+'"'+
         ' data-editor-teacher="'+esc(teacher.id)+'"'+
         (canUse?' draggable="true" data-editor-drag="storage" data-editor-held="'+(isHeld?'true':'false')+'"':'')+'>'+
         '<div><strong>'+esc(teacherName(teacher))+'</strong><small>'+esc(teacher.subject||'التخصص غير محدد')+' · '+
