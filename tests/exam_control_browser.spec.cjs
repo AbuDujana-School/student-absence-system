@@ -23371,7 +23371,29 @@ test("cross-duty movement transfers a committee monitor into reserve and undo re
     monitor:"", sourceCount:1, originalCount:1
   });
 
+  const atomicBeforeUndo = calls.filter(call => call.action === "save_assignment_movement").length;
+  calls.rejectNextAssignmentMovementSave();
   await editor.locator("[data-editor-undo]").click();
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamInteractiveAssignmentEditor.hasUnsavedChanges
+  ), { timeout:15000 }).toBe(true);
+  const localUndo = await page.evaluate(() => ({
+    monitor:state.assignments.find(item=>item.uid==="correction-release-math-exam_c1")?.inv1?.id || "",
+    reserve:(state.reserveTeacherAssignments||[]).map(item=>item.teacherId).sort()
+  }));
+  expect(localUndo).toEqual({
+    monitor:"correction-release-monitor-1",
+    reserve:["correction-release-monitor-2"]
+  });
+  await expect(editor.locator("[data-editor-undo]")).toBeDisabled();
+  const retryDraft = editor.locator("[data-editor-save-draft]");
+  await expect(retryDraft).toBeEnabled();
+  await retryDraft.click();
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamInteractiveAssignmentEditor.hasUnsavedChanges
+  ), { timeout:15000 }).toBe(false);
+  await expect.poll(() => calls.filter(call => call.action === "save_assignment_movement").length,
+    { timeout:15000 }).toBe(atomicBeforeUndo + 2);
   await expect.poll(() => {
     const saved = calls.latestCloudPayload();
     const row = saved?.officialEditWorkspace?.payload?.assignments
@@ -23385,7 +23407,7 @@ test("cross-duty movement transfers a committee monitor into reserve and undo re
   }, { timeout:15000 }).toEqual({
     monitor:"correction-release-monitor-1", sourceCount:0, originalCount:1
   });
-  expect(calls.filter(call => call.action === "save_assignment_movement")).toHaveLength(2);
+  expect(calls.filter(call => call.action === "save_assignment_movement")).toHaveLength(3);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
