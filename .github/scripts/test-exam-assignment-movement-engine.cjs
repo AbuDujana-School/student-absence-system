@@ -354,6 +354,12 @@ assert.doesNotMatch(matrixSource, /const filtered=people\.filter/,
   "Teacher search must never hide directory entries");
 assert.match(matrixSource, /people\.length/,
   "The matrix must report and render the complete teacher directory");
+const draftSaveSource = extractFunction(editor, "saveDraft");
+assert.match(draftSaveSource, /history\.some\(entry=>entry\?\.kind==='cross-duty-delta'\)/,
+  "A failed cross-duty atomic operation must be retried atomically from the ordinary Save Draft button");
+assert.match(draftSaveSource, /hasUnsavedChanges&&hasPendingCrossDutyMovement/,
+  "Atomic retry must be inferred only while a cross-duty draft remains dirty");
+assert.match(draftSaveSource, /api\.saveDraft\(\{atomicAssignmentMovement\}\)/);
 assert.match(editor, /history=history\.filter\(entry=>\['movement-delta','cross-duty-delta'\]\.includes\(entry\?\.kind\)\)/);
 assert.match(editor, /revision!==command\.expectedVersion/);
 assert.match(editor, /await saveDraft\(\)/);
