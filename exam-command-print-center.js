@@ -1030,7 +1030,7 @@
       if (savedDate !== date || !savedPeriodId || !savedSubjectKey || !label ||
           (periodId !== undefined && String(periodId || '') !== savedPeriodId)) return;
       var matchingRecords = scheduledOnDate.filter(function (record) {
-        return val(record.periodId) === savedPeriodId && preciseSubjects(record).some(function (subject) {
+        return resolvedPeriod(record) === savedPeriodId && preciseSubjects(record).some(function (subject) {
           return floorPrintSubjectKey(subject) === floorPrintSubjectKey(savedSubjectKey);
         });
       });
@@ -1044,7 +1044,7 @@
       .forEach(function (item) {
         var currentPeriodId = val(item.periodId);
         var periodRecords = scheduledOnDate.filter(function (record) {
-          return val(record.periodId) === currentPeriodId &&
+          return resolvedPeriod(record) === currentPeriodId &&
             (!item.subjectKey || preciseSubjects(record).some(function (subject) {
               return floorPrintSubjectKey(subject) === floorPrintSubjectKey(item.subjectKey);
             }));
