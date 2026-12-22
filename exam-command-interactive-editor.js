@@ -1582,11 +1582,13 @@ function renderKpis(rows,computed,validationDeferred=false) {
     }finally{renderBusy=false;renderFloorDutyChecker=previousFloorDutyChecker;activeRenderContext=null;}
   }
   function notify(message,type){if(typeof showToast==='function')showToast(message,type||'info');}
-  function makeSnapshot(rows){return {rows:cloneRows(rows),locks:JSON.parse(JSON.stringify(state.lockedCommittees||{})),audit:Array.isArray(state.auditLog)?state.auditLog.slice():[],floorMonitorAssignments:JSON.parse(JSON.stringify(state.floorMonitorAssignments||[])),proposalChanges:(state.pendingDistributionProposal?.editorManualChanges||[]).slice(),holds:[...temporaryHoldIds],stagedSeats:[...stagedSeatKeys]};}
+  function makeSnapshot(rows){return {rows:cloneRows(rows),locks:JSON.parse(JSON.stringify(state.lockedCommittees||{})),audit:Array.isArray(state.auditLog)?state.auditLog.slice():[],reserveTeacherAssignments:JSON.parse(JSON.stringify(state.reserveTeacherAssignments||[])),floorMonitorAssignments:JSON.parse(JSON.stringify(state.floorMonitorAssignments||[])),floorMonitorSubjectLabels:JSON.parse(JSON.stringify(state.floorMonitorSubjectLabels||{})),proposalChanges:(state.pendingDistributionProposal?.editorManualChanges||[]).slice(),holds:[...temporaryHoldIds],stagedSeats:[...stagedSeatKeys]};}
   function restoreMutationState(snapshot) {
     if(!snapshot)return;
     state.lockedCommittees=JSON.parse(JSON.stringify(snapshot.locks||{}));
+    state.reserveTeacherAssignments=JSON.parse(JSON.stringify(snapshot.reserveTeacherAssignments||[]));
     state.floorMonitorAssignments=JSON.parse(JSON.stringify(snapshot.floorMonitorAssignments||[]));
+    state.floorMonitorSubjectLabels=JSON.parse(JSON.stringify(snapshot.floorMonitorSubjectLabels||{}));
     temporaryHoldIds=new Set(snapshot.holds||[]);
     stagedSeatKeys=new Set(snapshot.stagedSeats||[]);
     if(Array.isArray(snapshot.audit))state.auditLog=snapshot.audit.slice();
