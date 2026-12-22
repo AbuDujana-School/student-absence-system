@@ -251,7 +251,10 @@ assert.match(editor, /previewCommitteeMovement\(source,targetUid,targetSlot\)/);
 assert.match(editor, /data-eame-displaced=\"temporary-hold\"/);
 assert.match(editor, /function previewPoolAssignment\(/);
 assert.ok(editor.includes("if(which==='edit'&&!sourceRow&&targetPerson?.id"));
-assert.doesNotMatch(editor, /if\(targetPerson\?\.id&&!sourceRow\)\{temporaryHoldIds\.add/);
+const moveFunctionSource = extractFunction(editor, "move");
+assert.ok(moveFunctionSource.includes("if(which==='edit'&&!sourceRow&&targetPerson?.id)"),
+  "Occupied edit seats must be routed to an explicit destination or rejected");
+assert.ok(moveFunctionSource.includes("لا يمكن إزاحة شاغل هذا المقعد تلقائياً"));
 assert.match(html, /exam-command-assignment-movement-engine\.js\?v=20261221-movement-engine-1[\s\S]*exam-command-interactive-editor\.js\?v=20261221-assignment-movement-engine-1/);
 assert.match(html, /get revision\(\) \{ return Number\(examCloudRevision\) \|\| 0; \}/);
 assert.ok(sw.includes("./exam-command-assignment-movement-engine.js?v=20261221-movement-engine-1"));
