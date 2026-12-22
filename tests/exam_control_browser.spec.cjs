@@ -19393,7 +19393,7 @@ test("interactive editor handles school-size drag-to-storage without rebuilding 
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBefore);
 });
 
-test("general admin can assign monitoring on a floor-duty day with an audited exception", async ({ page }) => {
+test("movement engine blocks a floor-duty teacher even for the General Admin", async ({ page }) => {
   test.setTimeout(60000);
   const payload = buildDutySwapFixture();
   payload.monitorCountByStageDate = {
@@ -19425,27 +19425,12 @@ test("general admin can assign monitoring on a floor-duty day with an audited ex
     '[data-editor-pool="unassigned"] [data-editor-teacher="duty-swap-teacher-3"]'
   );
   await expect(floorTeacher).toContainText("مراقبة الدور — استثناء مدير النظام");
-  await expect(floorTeacher).toHaveAttribute("draggable", "true");
+  await expect(floorTeacher).not.toHaveAttribute("draggable", "true");
   const pickTeacher = editor.locator('[data-editor-pick-storage="duty-swap-teacher-3"]');
-  await expect(pickTeacher).toBeEnabled();
+  await expect(pickTeacher).toBeDisabled();
 
   const savesBefore = calls.filter(call => call.action === "save_state").length;
   const atomicSavesBefore = calls.filter(call => call.action === "save_assignment_movement").length;
-  await pickTeacher.click();
-  await editor.locator('[data-editor-pick-seat="duty-day-two_c1|inv1"]').click();
-  const assignmentDialog = editor.locator("#edm-ie-movement-dialog");
-  await expect(assignmentDialog).toBeVisible();
-  await assignmentDialog.locator('[data-eame-displaced="temporary-hold"]').click();
-  await expect(assignmentDialog.locator("[data-eame-confirm]")).toBeEnabled();
-  await assignmentDialog.locator("[data-eame-confirm]").click();
-  await expect(assignmentDialog).toHaveCount(0);
-  await expect.poll(() => page.evaluate(() =>
-    window.ExamInteractiveAssignmentEditor.hasUnsavedChanges
-  ), { timeout: 15000 }).toBe(false);
-  await expect.poll(() => calls.latestCloudPayload()?.officialEditWorkspace?.payload?.assignments
-    ?.find(item => item.uid === "duty-day-two_c1")?.inv1Id || "", { timeout: 15000 })
-    .toBe("duty-swap-teacher-3");
-
   const result = await page.evaluate(() => {
     const row = state.assignments.find(item => item.uid === "duty-day-two_c1");
     return {
@@ -19455,19 +19440,16 @@ test("general admin can assign monitoring on a floor-duty day with an audited ex
         item.teacherId === "duty-swap-teacher-3" && item.date === "2026/12/21"
       ),
       heldIds: window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds,
-      unsaved: window.ExamInteractiveAssignmentEditor.hasUnsavedChanges,
-      audit: JSON.stringify(state.auditLog || [])
+      unsaved: window.ExamInteractiveAssignmentEditor.hasUnsavedChanges
     };
   });
-  expect(result.assigned).toBe("duty-swap-teacher-3");
-  expect(result.manualOverrideIds).toContain("duty-swap-teacher-3");
+  expect(result.assigned).toBe("duty-swap-teacher-2");
+  expect(result.manualOverrideIds).not.toContain("duty-swap-teacher-3");
   expect(result.floorDutyStillPresent).toBe(true);
-  expect(result.heldIds).toContain("duty-swap-teacher-2");
+  expect(result.heldIds).toEqual([]);
   expect(result.unsaved).toBe(false);
-  expect(result.audit).toContain("استثناء مدير النظام");
-  expect(result.audit).toContain("مراقبة الدور");
-  expect(calls.filter(call => call.action === "save_assignment_movement").length).toBe(atomicSavesBefore + 1);
-  expect(calls.filter(call => call.action === "save_state").length).toBe(savesBefore);
+  expect(calls.filter(call => call.action === "save_assignment_movement")).toHaveLength(atomicSavesBefore);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBefore);
 });
 
 
@@ -19644,7 +19626,7 @@ test("explicit date exception stays unavailable ahead of General Admin floor-dut
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
-test("interactive editor unassigned pool only lists teachers eligible on the selected exam day", async ({ page }) => {
+test("interactive editor keeps correction teachers visible but blocks their use in duty movement", async ({ page }) => {
   test.setTimeout(60000);
   const teachers = [
     { id: "pool-own-subject", name: "معلم الرياضيات", nat: "عماني",
@@ -19704,12 +19686,10 @@ test("interactive editor unassigned pool only lists teachers eligible on the sel
   const editor = page.locator("#edm-interactive-editor");
   await expect(editor).toBeVisible();
   const pool = editor.locator('[data-editor-pool="unassigned"]');
-  // The default filter intentionally hides busy teachers; inspect every status
-  // before asserting that an own-subject teacher remains visible but disabled.
+  // Busy and exception-bearing teachers remain visible for diagnosis, but
+  // neither the pool card nor the command route may turn them into assignments.
   await editor.locator('[data-editor-filter="all"]').click();
 
-  // A general System Admin may manually assign a correction-day teacher only in
-  // the approved-distribution editor. The exception is visible in the actionable pool.
   await expect(pool.locator('[data-editor-teacher="pool-available"]')).toBeVisible();
   const ownSubject = pool.locator('[data-editor-teacher="pool-own-subject"]');
   await expect(ownSubject).toBeVisible();
@@ -19718,25 +19698,26 @@ test("interactive editor unassigned pool only lists teachers eligible on the sel
   const correction = pool.locator('[data-editor-teacher="pool-correction"]');
   await expect(correction).toBeVisible();
   await expect(correction).toContainText("تصحيح (ت) — استثناء مدير النظام");
-  await expect(correction.locator('[data-editor-pick-storage]')).toBeEnabled();
+  await expect(correction.locator('[data-editor-pick-storage]')).toBeDisabled();
 
   const savesBefore = calls.filter(call => call.action === "save_state").length;
-  await correction.locator('[data-editor-pick-storage]').click();
-  await editor.locator('[data-editor-drop="true"][data-editor-uid="pool-own-subject-exam_c1"][data-editor-slot="inv1"]').click();
-  const correctionOverride = await page.evaluate(() => {
-    const row = state.assignments.find(item => item.uid === "pool-own-subject-exam_c1");
-    return {
-      teacherId: row?.inv1?.id || row?.inv1Id || "",
-      overrideIds: row?.adminManualDutyOverrideTeacherIds || [],
-      unsaved: window.ExamInteractiveAssignmentEditor.hasUnsavedChanges,
-      audit: JSON.stringify(state.auditLog || [])
-    };
-  });
-  expect(correctionOverride.teacherId).toBe("pool-correction");
-  expect(correctionOverride.overrideIds).toContain("pool-correction");
-  expect(correctionOverride.unsaved).toBe(true);
-  expect(correctionOverride.audit).toContain("يوم تصحيح");
+  const atomicBefore = calls.filter(call => call.action === "save_assignment_movement").length;
+  const before = await page.evaluate(() => ({
+    teacherId: state.assignments.find(item => item.uid === "pool-own-subject-exam_c1")?.inv1?.id || "",
+    corrections: JSON.stringify(state.gradingReleaseDecisions || {})
+  }));
+  expect(before.teacherId).toBe("");
+  await correction.locator('[data-editor-pick-storage]').click({ trial: true }).catch(() => {});
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBefore);
+  expect(calls.filter(call => call.action === "save_assignment_movement")).toHaveLength(atomicBefore);
+  const after = await page.evaluate(() => ({
+    teacherId: state.assignments.find(item => item.uid === "pool-own-subject-exam_c1")?.inv1?.id || "",
+    overrideIds: state.assignments.find(item => item.uid === "pool-own-subject-exam_c1")?.adminManualDutyOverrideTeacherIds || [],
+    unsaved: window.ExamInteractiveAssignmentEditor.hasUnsavedChanges
+  }));
+  expect(after.teacherId).toBe("");
+  expect(after.overrideIds).not.toContain("pool-correction");
+  expect(after.unsaved).toBe(false);
 });
 
 test("interactive editor includes Grade 12 paid-only teachers on free 9-11 dates", async ({ page }) => {
@@ -22354,6 +22335,129 @@ test("committee-seat movement engine moves a real seat across dates and stages",
   expect(result.audit).toBe(1);
   expect(calls.filter(call=>call.action==="save_assignment_movement").length).toBe(atomicSavesBefore + 1);
   expect(calls.filter(call=>call.action==="save_state").length).toBe(stateSavesBefore);
+});
+
+test("cross-day move to a vacancy requires a completely free monitor on the destination date", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  payload.examStages = [
+    {id:"strict-grade9",label:"تاسع",sections:1,committeeNumbers:[1],sortOrder:9,tone:"grade9"},
+    {id:"strict-grade10",label:"عاشر",sections:2,committeeNumbers:[21,22],sortOrder:10,tone:"grade10"}
+  ];
+  payload.examSchedule = [
+    {id:"strict-sunday-exam",stageId:"grade9",grade:"تاسع",day:"الأحد",
+      date:"2026/12/20",periodId:"1",start:"08:00",end:"10:00",startMin:480,endMin:600,
+      hours:2,subject:"اللغة العربية",subjKeys:["اللغة العربية"]},
+    {id:"strict-thursday-exam",stageId:"grade10",grade:"عاشر",day:"الخميس",
+      date:"2026/12/24",periodId:"1",start:"08:00",end:"10:00",startMin:480,endMin:600,
+      hours:2,subject:"الرياضيات",subjKeys:["الرياضيات"]}
+  ];
+  const teachers = [
+    {id:"strict-correction",name:"معلم ضمن مجموعة التصحيح",nat:"عماني",
+      subject:"الرياضة المدرسية",directoryGroup:"activities-sports",
+      stageIds:["grade9","grade10"],excludedDates:[]},
+    {id:"strict-reserve",name:"معلم احتياط",nat:"عماني",subject:"أخصائي",
+      directoryGroup:"specialists",stageIds:["grade9","grade10"],excludedDates:[]},
+    {id:"strict-floor",name:"مراقب الدور",nat:"وافد",subject:"أخصائي",
+      directoryGroup:"specialists",stageIds:["grade9","grade10"],excludedDates:[]},
+    {id:"strict-excused",name:"معلم معتذر",nat:"عماني",subject:"أخصائي",
+      directoryGroup:"specialists",stageIds:["grade9","grade10"],excludedDates:["2026/12/24"]},
+    {id:"strict-same-day",name:"معلم عليه لجنة أخرى",nat:"وافد",subject:"أخصائي",
+      directoryGroup:"specialists",stageIds:["grade9","grade10"],excludedDates:[]},
+    {id:"strict-free",name:"معلم متاح بالكامل",nat:"عماني",subject:"أخصائي",
+      directoryGroup:"specialists",stageIds:["grade9","grade10"],excludedDates:[]}
+  ];
+  payload.teachers = {
+    omani:teachers.filter(item=>item.nat==="عماني"),
+    expat:teachers.filter(item=>item.nat==="وافد")
+  };
+  payload.monitorCountByStageDate = {
+    "grade9|2026/12/20":1,"grade10|2026/12/24":2
+  };
+  payload.monitorNationalityByStageDate = {};
+  payload.assignments = [
+    {uid:"strict-sunday_c1",examId:"strict-sunday-exam",stageId:"grade9",grade:"تاسع",
+      committeeNum:1,committeeLabel:"لجنة رقم 1",date:"2026/12/20",day:"الأحد",
+      subject:"اللغة العربية",subjKeys:["اللغة العربية"],periodId:"1",
+      start:"08:00",end:"10:00",startMin:480,endMin:600,hours:2,
+      inv1Id:"strict-correction",inv2Id:null},
+    {uid:"strict-thursday_c21",examId:"strict-thursday-exam",stageId:"grade10",grade:"عاشر",
+      committeeNum:21,committeeLabel:"لجنة رقم 21",date:"2026/12/24",day:"الخميس",
+      subject:"الرياضيات",subjKeys:["الرياضيات"],periodId:"1",
+      start:"08:00",end:"10:00",startMin:480,endMin:600,hours:2,
+      inv1Id:null,inv2Id:null},
+    {uid:"strict-thursday_c22",examId:"strict-thursday-exam",stageId:"grade10",grade:"عاشر",
+      committeeNum:22,committeeLabel:"لجنة رقم 22",date:"2026/12/24",day:"الخميس",
+      subject:"الرياضيات",subjKeys:["الرياضيات"],periodId:"1",
+      start:"08:00",end:"10:00",startMin:480,endMin:600,hours:2,
+      inv1Id:"strict-same-day",inv2Id:null}
+  ];
+  const calls = await openExam(page,{role:"admin",payload,workspaceMode:"edit"});
+  await expectExamBootComplete(page,15000);
+  await page.evaluate(()=>{
+    window.openExamDistributionManager();
+    state.coreReleaseMap = {
+      "2026/12/24":new Set(["__release__:activities-sports|grade10|الرياضة المدرسية"])
+    };
+    state.releaseMap = state.coreReleaseMap;
+    state.reserveTeacherAssignments = [
+      {teacherId:"strict-reserve",displayName:"معلم احتياط",date:"2026/12/24",periodId:"1"}
+    ];
+    state.floorMonitorAssignments = [
+      {teacherId:"strict-floor",date:"2026/12/24",periodId:"1",subjectKey:"الرياضيات"}
+    ];
+    window.ExamInteractiveAssignmentEditor.setView("board");
+  });
+  const editor = page.locator("#edm-interactive-editor");
+  await expect(editor).toBeVisible();
+  await editor.locator("[data-editor-day]").selectOption("2026/12/24");
+  const pool = editor.locator('[data-editor-pool="unassigned"]');
+  for (const teacherId of ["strict-correction","strict-reserve","strict-floor","strict-excused"]) {
+    await expect(pool.locator('[data-editor-teacher="'+teacherId+'"] [data-editor-pick-storage]')).toBeDisabled();
+  }
+  await expect(pool.locator('[data-editor-teacher="strict-same-day"]')).toHaveCount(0);
+  await expect(pool.locator('[data-editor-teacher="strict-free"] [data-editor-pick-storage]')).toBeEnabled();
+
+  const atomicBefore = calls.filter(call=>call.action==="save_assignment_movement").length;
+  const stateBefore = calls.filter(call=>call.action==="save_state").length;
+  await editor.locator("[data-editor-pick-seat='strict-sunday_c1|inv1']").click();
+  await editor.locator("[data-editor-pick-seat='strict-thursday_c21|inv1']").click();
+  const moveDialog = editor.locator("#edm-ie-movement-dialog");
+  await expect(moveDialog).toBeVisible();
+  await expect(moveDialog).toContainText("2026/12/20");
+  await expect(moveDialog).toContainText("2026/12/24");
+  await moveDialog.locator("[data-eame-confirm]").click();
+  await expect(moveDialog).toHaveCount(0);
+  await expect(page.locator("#toast-container")).toContainText("مجموعة تصحيح");
+  const afterRejectedMove = await page.evaluate(()=>({
+    source:state.assignments.find(row=>row.uid==="strict-sunday_c1")?.inv1?.id||"",
+    target:state.assignments.find(row=>row.uid==="strict-thursday_c21")?.inv1?.id||"",
+    held:window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds
+  }));
+  expect(afterRejectedMove).toEqual({source:"strict-correction",target:"",held:[]});
+  expect(calls.filter(call=>call.action==="save_assignment_movement")).toHaveLength(atomicBefore);
+  expect(calls.filter(call=>call.action==="save_state")).toHaveLength(stateBefore);
+
+  // A genuinely free teacher can still be assigned to the empty committee seat.
+  await editor.locator('[data-editor-pick-storage="strict-free"]').click();
+  await editor.locator("[data-editor-pick-seat='strict-thursday_c21|inv1']").click();
+  const assignDialog = editor.locator("#edm-ie-movement-dialog");
+  await expect(assignDialog).toBeVisible();
+  await expect(assignDialog.locator("[data-eame-confirm]")).toBeEnabled();
+  await assignDialog.locator("[data-eame-confirm]").click();
+  await expect.poll(()=>calls.latestCloudPayload()?.officialEditWorkspace?.payload?.assignments
+    ?.find(row=>row.uid==="strict-thursday_c21")?.inv1Id||"",{timeout:15000})
+    .toBe("strict-free");
+  expect(calls.filter(call=>call.action==="save_assignment_movement")).toHaveLength(atomicBefore+1);
+  expect(calls.filter(call=>call.action==="save_state")).toHaveLength(stateBefore);
+  const final = await page.evaluate(()=>({
+    source:state.assignments.find(row=>row.uid==="strict-sunday_c1")?.inv1?.id||"",
+    target:state.assignments.find(row=>row.uid==="strict-thursday_c21")?.inv1?.id||"",
+    sameDay:state.assignments.find(row=>row.uid==="strict-thursday_c22")?.inv1?.id||"",
+    held:window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds
+  }));
+  expect(final).toEqual({
+    source:"strict-correction",target:"strict-free",sameDay:"strict-same-day",held:[]
+  });
 });
 
 test("teacher-day matrix colors saved correction release green and actual floor-monitor duty rose red", async ({ page }) => {
