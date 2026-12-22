@@ -21742,6 +21742,33 @@ test("assignment movement engine applies SWAP, MOVE and ROTATE across dates and 
   });
   expect(calls.filter(call => call.action === "save_state").length).toBe(savesBeforeUndo + 1);
 
+  // Teacher search promotes matching names without hiding the full roster; badges show simultaneous duties.
+  await page.evaluate(() => {
+    const teacher = state.teachers.omani.find(item => item.id === "movement-b");
+    teacher.excludedDates = [...(teacher.excludedDates || []), "2026/12/24"];
+    state.reserveTeacherAssignments = [
+      ...(state.reserveTeacherAssignments || []),
+      { teacherId: "movement-b", date: "2026/12/24", periodId: "2", manualOnly: true }
+    ];
+    state.floorMonitorAssignments = [
+      ...(state.floorMonitorAssignments || []),
+      { teacherId: "movement-b", date: "2026/12/24", periodId: "1", subjectLabel: "مراقبة الدور" }
+    ];
+    window.ExamInteractiveAssignmentEditor.setView("matrix");
+  });
+  await page.locator("#edm-interactive-editor [data-editor-search]").fill("مراقب B");
+  await expect(page.locator("#edm-interactive-editor [data-editor-matrix-teacher]")).toHaveCount(5);
+  const directoryRows = page.locator("#edm-interactive-editor [data-editor-matrix-teacher]");
+  await expect(directoryRows.first()).toHaveAttribute("data-editor-matrix-teacher", "movement-b");
+  const teacherBBadges = await page.locator(
+    "#edm-interactive-editor [data-editor-matrix-teacher='movement-b'] .matrix-status-badge"
+  ).allTextContents();
+  expect(teacherBBadges).toEqual(expect.arrayContaining([
+    "احتياط", "مراقب الدور", "لجان", "استثناء/إعفاء", "تعارض"
+  ]));
+  await page.locator("#edm-interactive-editor [data-editor-search]").fill("");
+  await page.evaluate(() => window.ExamInteractiveAssignmentEditor.setView("board"));
+
   // A stale preview must be rejected before any save request is issued.
   await page.locator("#edm-interactive-editor [data-editor-pick-seat='movement-paper_c1|inv1']").click();
   await page.locator("#edm-interactive-editor [data-editor-pick-seat='movement-paper_c3|inv1']").click();
