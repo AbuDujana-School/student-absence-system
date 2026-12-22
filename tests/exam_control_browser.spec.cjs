@@ -23010,7 +23010,7 @@ test("daily signature Word export includes the 22 December reserve and floor-mon
   const downloadPromise = page.waitForEvent("download");
   await page.locator('[data-official-word-kind="signature"]').click();
   const download = await downloadPromise;
-  expect(download.suggestedFilename()).toMatch(/\\.docx$/);
+  expect(download.suggestedFilename()).toMatch(/\.docx$/);
   const downloadPath = await download.path();
   expect(downloadPath).toBeTruthy();
   const packageText = fs.readFileSync(downloadPath).toString("utf8");
