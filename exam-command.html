@@ -7611,6 +7611,41 @@
       recomputeDerivedState();
     }
 
+    function sameDayCommitteeExchangeIssue(teacher, committee, releasedUid) {
+      const teacherId = String(teacher?.id || '');
+      const day = normalizeExamDutyDate(committee?.date);
+      if (!teacherId || !day) return 'تعذر التحقق من تاريخ التكليفات؛ لا يمكن تنفيذ التبادل بأمان.';
+      const sourceRows = Array.isArray(state.assignments)
+        ? state.assignments
+        : (Array.isArray(teacher?.slots) ? teacher.slots : []);
+      const remaining = sourceRows.filter(row =>
+        String(row?.uid || '') !== String(releasedUid || '') &&
+        String(row?.uid || '') !== String(committee?.uid || '') &&
+        normalizeExamDutyDate(row?.date) === day &&
+        [row?.inv1?.id || row?.inv1Id, row?.inv2?.id || row?.inv2Id]
+          .some(value => String(value || '') === teacherId)
+      );
+      if (!remaining.length) return '';
+      const intervals = [...remaining, committee].map(row => ({
+        start: Number(row?.startMin),
+        end: Number(row?.endMin),
+        uid: String(row?.uid || '')
+      })).sort((a, b) => a.start - b.start || a.end - b.end);
+      if (intervals.some(item =>
+        !Number.isFinite(item.start) || !Number.isFinite(item.end) || item.end <= item.start
+      )) {
+        return 'لدى المعلم تكليف مراقبة آخر في اليوم نفسه، وتعذر التحقق من أوقات الفترات بدقة.';
+      }
+      let furthestEnd = -Infinity;
+      for (const item of intervals) {
+        if (item.start < furthestEnd) {
+          return 'لدى المعلم تكليف مراقبة آخر يتداخل زمنياً في اليوم نفسه.';
+        }
+        furthestEnd = Math.max(furthestEnd, item.end);
+      }
+      return '';
+    }
+
     function getMonitorReplacementEligibilityIssues(teacher, committee, releasedUid = null, partner = null) {
       const issues = [];
       if (!teacher || !teacher.id) return ['بيانات المعلم البديل غير متاحة.'];
@@ -7652,11 +7687,22 @@
       if (ConstraintValidator.isGradingReleaseDay(teacher, committee.date, state.releaseMap)) {
         issues.push('هذا يوم تفريغ تصحيح مادة المعلم.');
       }
-      if ((teacher.slots || []).some(slot =>
-        String(slot.uid) !== String(releasedUid || '') &&
-        String(slot.uid) !== String(committee.uid) &&
-        String(slot.date) === String(committee.date)
-      )) issues.push('لدى المعلم تكليف مراقبة آخر في اليوم نفسه.');
+      const sameDayRows = (Array.isArray(state.assignments) ? state.assignments : (teacher.slots || []))
+        .filter(slot =>
+          String(slot.uid) !== String(releasedUid || '') &&
+          String(slot.uid) !== String(committee.uid) &&
+          normalizeExamDutyDate(slot.date) === normalizeExamDutyDate(committee.date) &&
+          [slot.inv1?.id || slot.inv1Id, slot.inv2?.id || slot.inv2Id]
+            .some(value => String(value || '') === teacherId)
+        );
+      if (sameDayRows.length) {
+        if (releasedUid && !isGrade12CommitteeRecord(committee)) {
+          const issue = sameDayCommitteeExchangeIssue(teacher, committee, releasedUid);
+          if (issue) issues.push(issue);
+        } else {
+          issues.push('لدى المعلم تكليف مراقبة آخر في اليوم نفسه.');
+        }
+      }
       if (isGrade12CommitteeRecord(committee) && (state.assignments || []).some(item =>
         String(item.uid) !== String(committee.uid) &&
         String(item.uid) !== String(releasedUid || '') &&
@@ -7819,6 +7865,41 @@
       document.getElementById('modal-duty-exchange').classList.remove('hidden');
     }
 
+    function markSameDayDutyExchangeOverrides(teacherIds, dates) {
+      const rows = Array.isArray(state.assignments) ? state.assignments : [];
+      const dateKeys = new Set((dates || []).map(normalizeExamDutyDate).filter(Boolean));
+      for (const teacherId of [...new Set((teacherIds || []).map(value => String(value || '')).filter(Boolean))]) {
+        for (const day of dateKeys) {
+          const group = rows.filter(row =>
+            !isGrade12CommitteeRecord(row) &&
+            normalizeExamDutyDate(row.date) === day &&
+            [row.inv1?.id || row.inv1Id, row.inv2?.id || row.inv2Id]
+              .some(value => String(value || '') === teacherId)
+          );
+          if (group.length <= 1) continue;
+          const intervals = group.map(row => ({
+            start: Number(row.startMin),
+            end: Number(row.endMin)
+          })).sort((a, b) => a.start - b.start || a.end - b.end);
+          if (intervals.some(item =>
+            !Number.isFinite(item.start) || !Number.isFinite(item.end) || item.end <= item.start
+          )) return false;
+          let furthestEnd = -Infinity;
+          for (const item of intervals) {
+            if (item.start < furthestEnd) return false;
+            furthestEnd = Math.max(furthestEnd, item.end);
+          }
+          group.forEach(row => {
+            const markers = Array.isArray(row.manualSameDayAssignmentOverrideTeacherIds)
+              ? row.manualSameDayAssignmentOverrideTeacherIds.map(String) : [];
+            if (!markers.includes(teacherId)) markers.push(teacherId);
+            row.manualSameDayAssignmentOverrideTeacherIds = [...new Set(markers)];
+          });
+        }
+      }
+      return true;
+    }
+
     async function commitDutyExchange(otherUid, otherRole) {
       if (!requireExamManageAccess()) return;
       if (dutyEditSaving) return;
@@ -7853,6 +7934,15 @@
       else current.inv2 = toTeacherAssignmentRecord(otherTeacher);
       if (Number(otherRole) === 1) other.inv1 = toTeacherAssignmentRecord(currentTeacher);
       else other.inv2 = toTeacherAssignmentRecord(currentTeacher);
+      if (!markSameDayDutyExchangeOverrides(
+        [currentTeacher?.id, otherTeacher?.id],
+        [current.date, other.date]
+      )) {
+        restoreDutyEditSnapshot(snapshot);
+        renderAll();
+        showToast('تعذر التبادل لأن أحد التكليفات في اليوم نفسه يتداخل زمنياً أو يفتقد توقيتاً موثوقاً؛ أُعيدت التكليفات كما كانت.', 'error');
+        return;
+      }
       state.lockedCommittees[current.uid] = { inv1Id: current.inv1?.id || null, inv2Id: current.inv2?.id || null };
       state.lockedCommittees[other.uid] = { inv1Id: other.inv1?.id || null, inv2Id: other.inv2?.id || null };
 
