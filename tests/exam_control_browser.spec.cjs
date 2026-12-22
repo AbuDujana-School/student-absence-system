@@ -22491,7 +22491,7 @@ test("cross-day move to a vacancy requires a completely free monitor on the dest
     ["strict-floor","مراقبة دور"]
   ]) {
     await editor.locator('[data-editor-pick-storage="'+teacherId+'"]').click();
-    await editor.locator("[data-editor-pick-seat='strict-thursday-exam_c21|inv1']").click();
+    await editor.locator('[data-editor-drop="true"][data-editor-uid="strict-thursday-exam_c21"][data-editor-slot="inv1"]').click();
     await expect(editor.locator("#edm-ie-movement-dialog")).toHaveCount(0);
     await expect(page.locator("#toast-container")).toContainText(reason);
   }
@@ -22500,7 +22500,7 @@ test("cross-day move to a vacancy requires a completely free monitor on the dest
 
   // A genuinely free teacher can still be assigned to the empty committee seat.
   await editor.locator('[data-editor-pick-storage="strict-free"]').click();
-  await editor.locator("[data-editor-pick-seat='strict-thursday-exam_c21|inv1']").click();
+  await editor.locator('[data-editor-drop="true"][data-editor-uid="strict-thursday-exam_c21"][data-editor-slot="inv1"]').click();
   const assignDialog = editor.locator("#edm-ie-movement-dialog");
   await expect(assignDialog).toBeVisible();
   await expect(assignDialog.locator("[data-eame-confirm]")).toBeEnabled();
