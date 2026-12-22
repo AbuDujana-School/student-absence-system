@@ -592,6 +592,12 @@ function pauseContext({ unsaved = false, saveOk = true, cloudOk = true } = {}) {
       serialize() { return { schemaVersion:8, marker:'saved-envelope' }; }
     },
     cloneExamSnapshot:clone,
+    getOfficialExamIndependentLedgers:() => ({
+      reserveTeacherAssignments:[],
+      floorMonitorAssignments:[],
+      floorMonitorSubjectLabels:{}
+    }),
+    setLiveExamIndependentLedgers:ledgers => { context.liveLedgers = clone(ledgers); },
     flushExamCloudSave:async () => {
       calls.flush += 1;
       return cloudOk ? { ok:true, revision:18 } : { ok:false, error:'mock cloud failure' };
