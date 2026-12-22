@@ -1430,20 +1430,22 @@ test("correction release cohort blocks an individual committee move and preserve
   await expect.poll(() => page.evaluate(() =>
     window.ExamDistributionWorkspace?.activeMode || null
   ), { timeout: 15000 }).toBe("edit");
-  await page.evaluate(() => window.ExamInteractiveAssignmentEditor.setView("matrix"));
-
-  const matrix = page.locator("#edm-interactive-editor .edm-ie-matrix");
-  const sourceCard = matrix.locator(
-    'tr[data-editor-matrix-teacher="' + oldMonitorId + '"] .matrix-task.committee'
-  ).first();
-  const targetCell = matrix.locator(
-    'td[data-editor-matrix-drop="true"][data-editor-target-teacher="' + mathTeacherId +
-    '"][data-editor-target-date="' + releaseDate + '"]'
+  const editor = page.locator("#edm-interactive-editor");
+  await editor.locator("[data-editor-day]").selectOption(releaseDate);
+  const correctionTeacher = editor.locator(
+    '[data-editor-pool="unassigned"] [data-editor-pick-storage="' + mathTeacherId + '"]'
   );
-  await expect(sourceCard).toBeVisible();
-  await expect(targetCell).toBeVisible();
-  await sourceCard.click();
-  await targetCell.click();
+  await expect(correctionTeacher).toBeVisible();
+  await correctionTeacher.click();
+  await editor.locator('[data-editor-pick-seat="correction-release-science-exam_c1|inv1"]').click();
+
+  const assignmentDialog = editor.locator("#edm-ie-movement-dialog");
+  await expect(assignmentDialog).toBeVisible();
+  await expect(assignmentDialog).toContainText("معلم الرياضيات");
+  await assignmentDialog.locator('[data-eame-displaced="temporary-hold"]').click();
+  await expect(assignmentDialog.locator("[data-eame-confirm]")).toBeEnabled();
+  await assignmentDialog.locator("[data-eame-confirm]").click();
+  await expect(assignmentDialog).toHaveCount(0);
 
   const result = await page.evaluate(({ releaseDate, mathTeacherId, oldMonitorId }) => {
     const assignment = state.assignments.find(item => item.uid === "correction-release-science-exam_c1");
@@ -1457,8 +1459,8 @@ test("correction release cohort blocks an individual committee move and preserve
       correctionDateStillSelected: state.gradingReleaseDecisions?.[JSON.stringify([
         "grade9", "correction-release-math-exam", "الرياضيات", "math"
       ])]?.date === releaseDate,
-      sourceTeacher: oldMonitorId,
-      blockedTeacher: mathTeacherId
+      blockedTeacher: mathTeacherId,
+      currentMonitor: oldMonitorId
     };
   }, { releaseDate, mathTeacherId, oldMonitorId });
   expect(result.draftMonitor).toBe(oldMonitorId);
@@ -1469,6 +1471,7 @@ test("correction release cohort blocks an individual committee move and preserve
   expect(result.correctionDateStillSelected).toBe(true);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
+
 
 test("same-subject teacher is allowed to remain a floor monitor through official edit approval", async ({ page }) => {
   const payload = buildCorrectionReleaseFixture(false);
