@@ -2561,9 +2561,9 @@
         workspace.payload.teachers && Array.isArray(workspace.payload.teachers.omani) &&
         Array.isArray(workspace.payload.teachers.expat) &&
         (workspace.independentLedgers === undefined ||
-          (expectedMode === 'edit' && validWorkspaceIndependentLedgers(workspace.independentLedgers,workspace.payload))) &&
+          validWorkspaceIndependentLedgers(workspace.independentLedgers,workspace.payload)) &&
         (workspace.independentLedgersBase === undefined ||
-          (expectedMode === 'edit' && validWorkspaceIndependentLedgers(workspace.independentLedgersBase,workspace.payload))) &&
+          validWorkspaceIndependentLedgers(workspace.independentLedgersBase,workspace.payload)) &&
         (workspace.editorState === undefined || (
           workspace.editorState && typeof workspace.editorState === 'object' &&
           !Array.isArray(workspace.editorState) &&
