@@ -1431,13 +1431,19 @@ test("correction release cohort blocks an individual committee move and preserve
     window.ExamDistributionWorkspace?.activeMode || null
   ), { timeout: 15000 }).toBe("edit");
   const editor = page.locator("#edm-interactive-editor");
+  await editor.locator('[data-editor-view="matrix"]').click();
   await editor.locator("[data-editor-day]").selectOption(releaseDate);
   const correctionTeacher = editor.locator(
     '[data-editor-pool="unassigned"] [data-editor-pick-storage="' + mathTeacherId + '"]'
   );
+  const targetCard = editor.locator(
+    'tr[data-editor-matrix-teacher="' + oldMonitorId + '"] ' +
+    '.matrix-task.committee[data-editor-uid="correction-release-science-exam_c1"][data-editor-slot="inv1"]'
+  );
   await expect(correctionTeacher).toBeVisible();
+  await expect(targetCard).toBeVisible();
   await correctionTeacher.click();
-  await editor.locator('[data-editor-pick-seat="correction-release-science-exam_c1|inv1"]').click();
+  await targetCard.click();
 
   const assignmentDialog = editor.locator("#edm-ie-movement-dialog");
   await expect(assignmentDialog).toBeVisible();
