@@ -250,7 +250,7 @@ assert.match(editor, /data-eame-displaced="temporary-hold"/);
 assert.match(editor, /previewCommitteeMovement\(source,targetUid,targetSlot\)/);
 assert.match(editor, /data-eame-displaced=\"temporary-hold\"/);
 assert.match(editor, /function previewPoolAssignment\(/);
-assert.match(editor, /if\(which===\\x27edit\\x27&&!sourceRow&&targetPerson\?\.id/);
+assert.ok(editor.includes("if(which==='edit'&&!sourceRow&&targetPerson?.id"));
 assert.doesNotMatch(editor, /if\(targetPerson\?\.id&&!sourceRow\)\{temporaryHoldIds\.add/);
 assert.match(html, /exam-command-assignment-movement-engine\.js\?v=20261221-movement-engine-1[\s\S]*exam-command-interactive-editor\.js\?v=20261221-assignment-movement-engine-1/);
 assert.match(html, /get revision\(\) \{ return Number\(examCloudRevision\) \|\| 0; \}/);
