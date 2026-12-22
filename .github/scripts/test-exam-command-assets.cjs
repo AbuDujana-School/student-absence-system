@@ -710,10 +710,13 @@ assert.ok(officialPrintCenter.includes('signature-duty-grid') &&
 assert.ok(officialPrintCenter.includes('signatureFloorRowMetrics(item,true)') &&
   officialPrintCenter.includes('.signature-duty-grid .floor-duty-table .floor-name{width:66%!important;padding:.55mm 1mm!important;font-size:10pt!important;'),
   'Reserve and floor-monitor rows must share the compact measured typography and size');
-assert.ok(html.includes('reserveTeacherAssignments: cloneExamSnapshot(state.reserveTeacherAssignments || [])') &&
+assert.ok(html.includes('reserveTeacherAssignments: officialLedgers.reserveTeacherAssignments') &&
   html.includes('delete core.reserveTeacherAssignments') &&
-  html.includes('state.reserveTeacherAssignments = cloneExamSnapshot(independentReserve)'),
-  'Reserve assignments must be stored outside official and draft distribution snapshots and restored from the independent envelope field');
+  html.includes('activeWorkspace.independentLedgers = cloneExamIndependentLedgers') &&
+  html.includes('independentLedgersBase') &&
+  html.includes('setLiveExamIndependentLedgers(getOfficialExamIndependentLedgers())') &&
+  html.includes('examDistributionWorkspace.officialLedgers = cloneExamIndependentLedgers'),
+  'Official reserve ledgers must remain at the envelope root while edit-workspace ledger deltas are held separately until approval');
 const reserveSaveStart = distributionManager.indexOf('async function saveReserveTeacherSelection');
 const reserveSaveEnd = distributionManager.indexOf('window.ExamDistributionManagerAPI', reserveSaveStart);
 const reserveSaveSource = distributionManager.slice(reserveSaveStart, reserveSaveEnd);
