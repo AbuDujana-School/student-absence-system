@@ -439,7 +439,7 @@ assert.match(printWhatsAppSource, /withPrintDataSnapshot\(\s*function\s*\(\s*\)/
 assert.ok(printWhatsAppSource.indexOf("withPrintDataSnapshot") < printWhatsAppSource.indexOf("state.reserveTeacherAssignments"),
   "WhatsApp must snapshot official reserves only after entering the official-read context");
 assert.match(browserTests, /cross-duty draft remains invisible to official signature print and WhatsApp until committee approval promotes both ledgers/);
-assert.match(html, /exam-command-assignment-movement-engine\.js\?v=20261222-cross-duty-rotation-1[\s\S]*exam-command-interactive-editor\.js\?v=20261222-cross-duty-rotation-1/);
+assert.match(html, /exam-command-assignment-movement-engine\.js\?v=20261222-cross-duty-rotation-1[\s\S]*exam-command-interactive-editor\.js\?v=20261222-cross-duty-rotation-2/);
 assert.match(html, /atomicAssignmentMovement/);
 assert.match(html, /saveAssignmentMovementDraft/);
 assert.match(html, /get revision\(\) \{ return Number\(examCloudRevision\) \|\| 0; \}/);
