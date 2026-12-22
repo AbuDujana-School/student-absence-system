@@ -266,9 +266,14 @@ assert.match(cloud, /saveAssignmentMovementDraft: saveExamAssignmentMovementDraf
 assert.match(browserTests, /body\.action === "save_assignment_movement"/);
 assert.match(browserTests, /atomicWrites\)\.toHaveLength\(7\)/);
 const crossDutyPlanSource = extractFunction(editor, "buildCrossDutyMovementPlan");
+const crossDutyRotationPlanSource = extractFunction(editor, "buildCrossDutyRotationPlan");
 const crossDutyGroupSource = extractFunction(editor, "validateCrossDutyGroup");
 const crossDutyConfirmSource = extractFunction(editor, "confirmCrossDutyMovement");
 const crossDutyUndoSource = extractFunction(editor, "undoCrossDutyMovement");
+assert.match(editor, /function crossDutySideLedgerIssue\(teacher,date,reserve,floor/);
+assert.match(crossDutyPlanSource, /crossDutySideLedgerIssue\(sourceTeacher,dateKey\(targetRow\.date\),reserve,floor\)/);
+assert.match(crossDutyRotationPlanSource, /crossDutySideLedgerIssue\(teacher,dateKey\(row\?\.date\),reserve,floor\)/);
+assert.match(browserTests, /cross-duty committee transfer blocks a second same-day reserve duty/);
 assert.match(editor, /function activateDutySource\(/);
 const crossDutyMatrixSource = extractFunction(editor, "renderTeacherDayMatrix");
 assert.ok(crossDutyMatrixSource.includes('data-editor-duty-source="true"'));
