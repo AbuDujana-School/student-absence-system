@@ -262,9 +262,10 @@ const crossDutyPlanSource = extractFunction(editor, "buildCrossDutyMovementPlan"
 const crossDutyConfirmSource = extractFunction(editor, "confirmCrossDutyMovement");
 const crossDutyUndoSource = extractFunction(editor, "undoCrossDutyMovement");
 assert.match(editor, /function activateDutySource\(/);
-assert.match(matrixSource, /data-editor-duty-source/);
-assert.match(matrixSource, /data-editor-duty-type=\\"reserve\\"/);
-assert.match(matrixSource, /data-editor-duty-type=\\"floor\\"/);
+const crossDutyMatrixSource = extractFunction(editor, "renderTeacherDayMatrix");
+assert.ok(crossDutyMatrixSource.includes('data-editor-duty-source="true"'));
+assert.ok(crossDutyMatrixSource.includes('data-editor-duty-type="reserve"'));
+assert.ok(crossDutyMatrixSource.includes('data-editor-duty-type="floor"'));
 assert.match(crossDutyPlanSource, /crossDutyRecordDeltas\('reserve'/);
 assert.match(crossDutyPlanSource, /crossDutyRecordDeltas\('floor'/);
 assert.match(crossDutyPlanSource, /validateCrossDutyGroup\(/);
