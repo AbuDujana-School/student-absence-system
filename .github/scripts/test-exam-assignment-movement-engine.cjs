@@ -89,6 +89,35 @@ const assertAuthorizedDiff = (before, after, authorizedSeatIds) => {
     "A command that writes outside the authorized seat set must be rejected");
 }
 
+// Assigning a teacher from the available pool to an occupied seat requires explicit standby.
+{
+  const rows = makeRows(2);
+  const missing = engine.buildCommand("ASSIGN", {
+    targetSeatId: id(rows, 1), assignedTeacherId: "E"
+  }, rows, 23);
+  assert.equal(missing.ok, false);
+  const assignment = engine.buildCommand("ASSIGN", {
+    targetSeatId: id(rows, 1), assignedTeacherId: "E",
+    displacedDestination: "temporary-hold"
+  }, rows, 23);
+  assert.equal(assignment.ok, true);
+  assert.equal(assignment.command.targetSeatId, id(rows, 1));
+  assert.equal(assignment.command.assignedTeacherId, "E");
+  assert.deepEqual(Array.from(assignment.command.heldTeacherIds), ["B"]);
+  const applied = engine.applyCommand(rows, assignment.command, people);
+  assert.equal(applied.ok, true);
+  assert.equal(assignmentId(applied.rows[1]), "E");
+  assert.equal(assignmentId(applied.rows[0]), "A");
+  assertAuthorizedDiff(rows, applied.rows, assignment.command.authorizedSeatIds);
+  const emptyRows = makeRows(2);
+  emptyRows[1].inv1 = null; emptyRows[1].inv1Id = null;
+  const emptyAssignment = engine.buildCommand("ASSIGN", {
+    targetSeatId: id(emptyRows, 1), assignedTeacherId: "E"
+  }, emptyRows, 24);
+  assert.equal(emptyAssignment.ok, true);
+  assert.deepEqual(Array.from(emptyAssignment.command.heldTeacherIds), []);
+}
+
 // An occupied MOVE target cannot be applied until the displaced teacher has an explicit destination.
 {
   const rows = makeRows(2);
@@ -182,6 +211,9 @@ for (const count of [3, 5]) {
 
 // Editor adapter enforces strict cohort/exception/other-duty checks and draft-only persistence.
 assert.match(editor, /function strictMovementEligibility\(/);
+assert.match(editor, /function previewPoolAssignment\(/);
+assert.match(editor, /operationType:\x27ASSIGN\x27/);
+assert.match(editor, /refreshManualSameDayOverrides\(applied\.rows,movedTeacherIds\)/);
 assert.match(editor, /ConstraintValidator\.isGradingReleaseDay\(teacher,day,getReleaseMap\(\)\)/);
 assert.match(editor, /ConstraintValidator\.isExcused\(teacher,day\)/);
 assert.match(editor, /state\?\.reserveTeacherAssignments/);
