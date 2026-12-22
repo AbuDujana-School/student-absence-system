@@ -1432,8 +1432,6 @@ test("correction release cohort blocks an individual committee move and preserve
   ), { timeout: 15000 }).toBe("edit");
   const editor = page.locator("#edm-interactive-editor");
   await editor.locator("[data-editor-day]").selectOption(releaseDate);
-  const editor = page.locator("#edm-interactive-editor");
-  await editor.locator("[data-editor-day]").selectOption(releaseDate);
   const correctionTeacher = editor.locator(
     '[data-editor-pool="unassigned"] [data-editor-pick-storage="' + mathTeacherId + '"]'
   );
