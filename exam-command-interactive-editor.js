@@ -2114,7 +2114,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
     }
     if(source.fromUid===String(targetUid)&&sourceSlot===targetSlot){selected=null;render();return false;}
     const targetPerson=clonePerson(target[targetSlot]);
-    if(which==='edit'&&!sourceRow&&
+    if(which==='edit'&&!sourceRow&&targetPerson?.id&&
        ['grade9','grade10','grade11'].includes(stageKey(target))&&!paid(target)){
       return previewPoolAssignment(source.teacherId,targetUid,targetSlot);
     }
