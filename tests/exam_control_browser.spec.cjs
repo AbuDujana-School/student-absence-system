@@ -23369,6 +23369,86 @@ test("cross-duty MOVE requires choosing the source reserve group or temporary ho
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
+test("cross-duty transfer rejects a teacher in a subject correction-release cohort before any atomic save", async ({ page }) => {
+  const payload = buildCorrectionReleaseFixture(false);
+  const releaseDate = "2026/12/24";
+  const mathKey = JSON.stringify([
+    "grade9", "correction-release-math-exam", "الرياضيات", "math"
+  ]);
+  const mathTeacherId = "correction-release-math-teacher";
+  payload.examSchedule.push({
+    id:"correction-release-science-exam", stageId:"grade9", grade:"تاسع",
+    day:"الخميس", date:releaseDate, periodId:"1", start:"08:00", end:"10:00",
+    startMin:480, endMin:600, hours:2, subject:"العلوم", subjKeys:["العلوم"]
+  });
+  payload.examStages[0].sections = 2;
+  payload.examStages[0].committeeNumbers = [1,2];
+  payload.assignments.push(
+    { uid:"correction-release-science-exam_c1", inv1Id:"correction-release-monitor-1", inv2Id:null },
+    { uid:"correction-release-science-exam_c2", inv1Id:mathTeacherId, inv2Id:null }
+  );
+  payload.monitorCountByStageDate["grade9|" + releaseDate] = 2;
+  payload.gradingReleaseDecisions = {
+    [mathKey]: { status:"release", date:releaseDate }
+  };
+  payload.reserveTeacherAssignments = [{
+    date:releaseDate, periodId:"1",
+    teacherId:"correction-release-monitor-2",
+    displayName:"مراقب اللجنة الثاني", manualOnly:false
+  }];
+  const calls = await openExam(page, {
+    role:"admin", payload, workspaceMode:false, url:APP_URL + "?mode=admin"
+  });
+  await expectExamBootComplete(page);
+  const releaseStatus = await page.evaluate(({ mathKey, releaseDate, mathTeacherId }) => {
+    const teacher = [...state.teachers.omani, ...state.teachers.expat]
+      .find(item => String(item.id) === mathTeacherId);
+    const plan = ConstraintValidator.buildReleaseMap(
+      state.examSchedule, [...state.teachers.omani, ...state.teachers.expat],
+      { skipRecommendationOptimization:true }
+    );
+    return !!teacher && ConstraintValidator.isGradingReleaseDay(teacher, releaseDate, plan.releaseMap);
+  }, { mathKey, releaseDate, mathTeacherId });
+  expect(releaseStatus).toBe(true);
+
+  await ensureDistributionManagerOpen(page);
+  await page.locator("#edm-home-edit").click();
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamDistributionWorkspace?.activeMode || null
+  ), { timeout:15000 }).toBe("edit");
+  const editor = page.locator("#edm-interactive-editor");
+  await editor.locator('[data-editor-view="matrix"]').click();
+  await editor.locator("[data-editor-day]").selectOption(releaseDate);
+  const sourceCommittee = editor.locator(
+    'button[data-editor-matrix-select="true"][data-editor-uid="correction-release-science-exam_c2"]' +
+    '[data-editor-slot="inv1"]'
+  );
+  const targetReserve = editor.locator(
+    '[data-editor-duty-source="true"][data-editor-duty-type="reserve"]' +
+    '[data-editor-duty-teacher="correction-release-monitor-2"]'
+  );
+  await expect(sourceCommittee).toBeVisible();
+  await expect(targetReserve).toBeVisible();
+  await sourceCommittee.click();
+  await targetReserve.click();
+  const dialog = editor.locator("#edm-ie-cross-duty-dialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator("[data-cross-duty-confirm]")).toBeDisabled();
+  await expect(dialog.locator("#edm-ie-cross-duty-summary")).toContainText("مجموعة تصحيح");
+  await dialog.locator("[data-cross-duty-cancel]").click();
+  await expect(dialog).toHaveCount(0);
+
+  const after = await page.evaluate(() => ({
+    committee:state.assignments.find(item=>item.uid==="correction-release-science-exam_c2")?.inv1?.id ||
+      state.assignments.find(item=>item.uid==="correction-release-science-exam_c2")?.inv1Id || "",
+    reserve:(state.reserveTeacherAssignments||[]).map(item=>item.teacherId).sort()
+  }));
+  expect(after.committee).toBe(mathTeacherId);
+  expect(after.reserve).toEqual(["correction-release-monitor-2"]);
+  expect(calls.filter(call=>call.action==="save_assignment_movement")).toHaveLength(0);
+  expect(calls.filter(call=>call.action==="save_state")).toHaveLength(0);
+});
+
 test("reserve teacher manager saves compact period-specific lists and prints them above floor monitors", async ({ page }) => {
   const payload = buildWorkspaceApprovalFixture();
   payload.floorMonitorAssignments = [
