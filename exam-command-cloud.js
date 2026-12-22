@@ -480,6 +480,10 @@ let examIndependentLedgerSaveInFlight = false;
 let examIndependentLedgerSavePreparing = false;
 
 async function saveExamReserveAssignments(assignments) {
+  if (window.ExamDistributionWorkspace?.activeMode) {
+    showToast('احفظ مسودة التوزيع أو أوقفها أولاً قبل تعديل سجل الاحتياط الرسمي المستقل.', 'warning');
+    return false;
+  }
   if (examCloudAccess?.canManage !== true || examCloudAccess?.isGeneralAdmin !== true ||
       EXAM_COMMITTEES_VIEWER_MODE || EXAM_CONTROL_IS_PREVIEW || examCloudConflict) {
     showToast('حفظ سجل الاحتياط المستقل متاح لمدير النظام العام من النسخة الرسمية فقط.', 'warning');
@@ -513,6 +517,11 @@ async function saveExamReserveAssignments(assignments) {
     });
     examCloudRevision = Number(response.revision) || (examCloudRevision + 1);
     state.reserveTeacherAssignments = normalized;
+    window.ExamDistributionWorkspace?.setOfficialIndependentLedgers?.({
+      reserveTeacherAssignments:normalized,
+      floorMonitorAssignments:state.floorMonitorAssignments || [],
+      floorMonitorSubjectLabels:state.floorMonitorSubjectLabels || {}
+    });
     // If an ordinary settings edit was queued while the independent request
     // was in flight, carry the acknowledged reserve list into that pending
     // envelope as well; the server still treats the ledger as separately owned.
@@ -599,6 +608,10 @@ function attachFloorMonitorLedgerToLocalEnvelope(envelope, assignments, subjectL
 }
 
 async function saveExamFloorMonitorAssignments(assignments, subjectLabels = {}) {
+  if (window.ExamDistributionWorkspace?.activeMode) {
+    showToast('احفظ مسودة التوزيع أو أوقفها أولاً قبل تعديل سجل مراقبي الدور الرسمي المستقل.', 'warning');
+    return false;
+  }
   let attemptedAssignmentsForRecovery = null;
   let attemptedLabelsForRecovery = null;
   if (examCloudAccess?.canManage !== true || examCloudAccess?.isGeneralAdmin !== true ||
@@ -640,6 +653,11 @@ async function saveExamFloorMonitorAssignments(assignments, subjectLabels = {}) 
     examCloudRevision = Number(response.revision) || (examCloudRevision + 1);
     state.floorMonitorAssignments = normalizedAssignments;
     state.floorMonitorSubjectLabels = normalizedLabels;
+    window.ExamDistributionWorkspace?.setOfficialIndependentLedgers?.({
+      reserveTeacherAssignments:state.reserveTeacherAssignments || [],
+      floorMonitorAssignments:normalizedAssignments,
+      floorMonitorSubjectLabels:normalizedLabels
+    });
     if (examCloudPendingPayload?.schemaVersion === 8) {
       examCloudPendingPayload = attachFloorMonitorLedgerToLocalEnvelope(
         examCloudPendingPayload, normalizedAssignments, normalizedLabels
