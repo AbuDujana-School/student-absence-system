@@ -261,7 +261,7 @@ assert.ok(moveFunctionSource.includes("Grade 12 remains on its independent paid-
   "Paid Grade 12 editing must remain available separately from the 9–11 movement engine");
 assert.match(editor, /for\(const heldId of command\.heldTeacherIds\|\|\[\]\)/,
   "A displaced teacher must be checked before being sent to temporary hold");
-assert.match(editor, /strictMovementEligibility\(\s*displacedTeacher,origin,rowsCache,authorizedRowUids,originSlot,authorized\)/,
+assert.match(editor, /strictMovementEligibility\(\s*displacedTeacher\s*,\s*origin\s*,\s*rowsCache\s*,\s*authorizedRowUids\s*,\s*originSlot\s*,\s*authorized\s*\)/,
   "Correction cohorts, explicit exceptions and saved reserve duties must block individual displacement");
 assert.match(html, /exam-command-assignment-movement-engine\.js\?v=20261221-movement-engine-1[\s\S]*exam-command-interactive-editor\.js\?v=20261221-assignment-movement-engine-1/);
 assert.match(html, /get revision\(\) \{ return Number\(examCloudRevision\) \|\| 0; \}/);
