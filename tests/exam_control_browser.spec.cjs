@@ -20316,8 +20316,8 @@ test("teacher-by-day matrix shows committee duties and leaves no-duty cells whit
   const storagePosition = await editor.locator(".edm-ie-storage").evaluate(element => getComputedStyle(element).position);
   expect(storagePosition).not.toBe("sticky");
   await expect(matrix.locator("thead th")).toHaveCount(8);
-  const firstTeacher = matrix.locator("tbody tr").filter({ hasText: "معلم تبديل 1" });
-  const thirdTeacher = matrix.locator("tbody tr").filter({ hasText: "معلم تبديل 3" });
+  const firstTeacher = matrix.locator('tbody tr[data-editor-matrix-teacher="duty-swap-teacher-1"]');
+  const thirdTeacher = matrix.locator('tbody tr[data-editor-matrix-teacher="duty-swap-teacher-3"]');
   const firstDayCell = teacher => teacher.locator('.matrix-cell[data-editor-matrix-date="2026/12/20"]');
   const secondDayCell = teacher => teacher.locator('.matrix-cell[data-editor-matrix-date="2026/12/21"]');
   await expect(firstDayCell(firstTeacher).locator(".matrix-task")).toContainText("لجنة");
