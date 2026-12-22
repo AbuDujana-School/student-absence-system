@@ -21644,6 +21644,74 @@ test("assigning an available teacher to an occupied committee seat requires an e
   expect(saved.audit).toContain("الحفظ المؤقت باختيار المستخدم");
 });
 
+test("atomic committee movement save rolls back the whole local action on a cloud revision conflict", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  payload.examStages = [
+    { id:"grade9", label:"تاسع", sections:2, committeeNumbers:[1,2], sortOrder:9, tone:"grade9" }
+  ];
+  payload.examSchedule = [{
+    id:"atomic-movement-paper", stageId:"grade9", grade:"تاسع", day:"الأحد",
+    date:"2026/12/20", periodId:"1", start:"08:00", end:"10:00",
+    startMin:480, endMin:600, hours:2, subject:"اللغة العربية",
+    subjKeys:["اللغة العربية"]
+  }];
+  payload.teachers = { omani:[
+    { id:"atomic-movement-a", name:"مراقب ألف", nat:"عماني", subject:"أخصائي",
+      directoryGroup:"specialists", stageIds:["grade9"], excludedDates:[] },
+    { id:"atomic-movement-b", name:"مراقب باء", nat:"عماني", subject:"أخصائي",
+      directoryGroup:"specialists", stageIds:["grade9"], excludedDates:[] }
+  ], expat:[] };
+  payload.monitorCountByStageDate = { "grade9|2026/12/20":1 };
+  payload.assignments = [
+    { uid:"atomic-movement-paper_c1", examId:"atomic-movement-paper", stageId:"grade9",
+      grade:"تاسع", committeeNum:1, committeeLabel:"لجنة رقم 1", date:"2026/12/20",
+      day:"الأحد", subject:"اللغة العربية", subjKeys:["اللغة العربية"], periodId:"1",
+      start:"08:00", end:"10:00", startMin:480, endMin:600, hours:2,
+      inv1Id:"atomic-movement-a", inv2Id:null },
+    { uid:"atomic-movement-paper_c2", examId:"atomic-movement-paper", stageId:"grade9",
+      grade:"تاسع", committeeNum:2, committeeLabel:"لجنة رقم 2", date:"2026/12/20",
+      day:"الأحد", subject:"اللغة العربية", subjKeys:["اللغة العربية"], periodId:"1",
+      start:"08:00", end:"10:00", startMin:480, endMin:600, hours:2,
+      inv1Id:"atomic-movement-b", inv2Id:null }
+  ];
+  const calls = await openExam(page, {
+    role:"admin", payload, workspaceMode:"edit",
+    assignmentMovementSaveStatus:409
+  });
+  await expectExamBootComplete(page, 15000);
+  await page.evaluate(() => window.openExamDistributionManager());
+  await page.evaluate(() => window.ExamInteractiveAssignmentEditor.setView("board"));
+  await page.locator("#edm-interactive-editor [data-editor-pick-seat='atomic-movement-paper_c1|inv1']").click();
+  await page.locator("#edm-interactive-editor [data-editor-pick-seat='atomic-movement-paper_c2|inv1']").click();
+  const dialog = page.locator("#edm-interactive-editor #edm-ie-movement-dialog");
+  await expect(dialog).toBeVisible();
+  await dialog.locator("[data-eame-mode='SWAP']").click();
+  await dialog.locator("[data-eame-confirm]").click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator("#exam-cloud-status")).toContainText("تعارض نسخة", { timeout:15000 });
+
+  const local = await page.evaluate(() => ({
+    first:state.assignments.find(row=>row.uid==="atomic-movement-paper_c1")?.inv1?.id || "",
+    second:state.assignments.find(row=>row.uid==="atomic-movement-paper_c2")?.inv1?.id || "",
+    dirty:window.ExamInteractiveAssignmentEditor.hasUnsavedChanges,
+    conflict:examCloudConflict,
+    recoverable:!!JSON.parse(localStorage.getItem("exam_control_local_cache_v1")||"null")?.payload,
+    backupVisible:!document.getElementById("btn-exam-download-local-recovery")?.classList.contains("hidden")
+  }));
+  expect(local).toEqual({
+    first:"atomic-movement-a", second:"atomic-movement-b",
+    dirty:false, conflict:true, recoverable:true, backupVisible:true
+  });
+  expect(calls.filter(call=>call.action==="save_assignment_movement")).toHaveLength(1);
+  expect(calls.filter(call=>call.action==="save_state")).toHaveLength(0);
+  const persisted = calls.latestCloudPayload();
+  const persistedCore = persisted?.officialSnapshot || persisted;
+  expect(persistedCore.assignments?.find(row=>row.uid==="atomic-movement-paper_c1")?.inv1Id)
+    .toBe("atomic-movement-a");
+  expect(persistedCore.assignments?.find(row=>row.uid==="atomic-movement-paper_c2")?.inv1Id)
+    .toBe("atomic-movement-b");
+});
+
 test("assignment movement engine applies SWAP, MOVE and ROTATE across dates and grades 9-11 while excluding Grade 12", async ({ page }) => {
   const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
   payload.examStages = [
