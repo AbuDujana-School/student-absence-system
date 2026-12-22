@@ -22399,6 +22399,13 @@ test("cross-day move to a vacancy requires a completely free monitor on the dest
     "grade9|2026/12/20":1,"grade10|2026/12/24":2
   };
   payload.monitorNationalityByStageDate = {};
+  // Mark the fixture as a real approved distribution; otherwise edit mode may
+  // correctly start from an empty baseline and the same-day assignment checks
+  // below would exercise an unrelated, blank workspace.
+  payload.distributionDirty = false;
+  payload.distributionVersion = 7;
+  payload.lastDistributedAt = "2026-12-10T06:00:00.000Z";
+  payload.lockedCommittees = {};
   payload.assignments = [
     {uid:"strict-sunday_c1",examId:"strict-sunday-exam",stageId:"grade9",grade:"تاسع",
       committeeNum:1,committeeLabel:"لجنة رقم 1",date:"2026/12/20",day:"الأحد",
@@ -22434,6 +22441,17 @@ test("cross-day move to a vacancy requires a completely free monitor on the dest
   });
   const editor = page.locator("#edm-interactive-editor");
   await expect(editor).toBeVisible();
+  const initialAssignments = await page.evaluate(() => {
+    const rows = window.ExamInteractiveAssignmentEditor.getRows();
+    return {
+      source: rows.find(row => row.uid === "strict-sunday_c1")?.inv1?.id || "",
+      sameDay: rows.find(row => row.uid === "strict-thursday_c22")?.inv1?.id || ""
+    };
+  });
+  expect(initialAssignments).toEqual({
+    source: "strict-correction",
+    sameDay: "strict-same-day"
+  });
   await editor.locator("[data-editor-day]").selectOption("2026/12/24");
   const pool = editor.locator('[data-editor-pool="unassigned"]');
   for (const teacherId of ["strict-correction","strict-reserve","strict-floor"]) {
