@@ -1376,6 +1376,9 @@ function renderKpis(rows,computed,validationDeferred=false) {
       id+' .edm-ie-matrix .matrix-cell.correction-drop-blocked{outline:2px dashed #dc2626;outline-offset:-4px;background:#fef2f2!important;box-shadow:inset 0 0 0 3px rgba(220,38,38,.1)}',
       id+' .edm-ie-matrix .matrix-cell.correction-drop-blocked:after{content:"لا يمكن التفريغ في يوم عليه تكليف";display:block;margin-top:3px;padding:3px 5px;background:#fee2e2;color:#991b1b;border-radius:4px;font-size:9px;font-weight:900;text-align:center}',
       id+' .matrix-task.floor{background:#fce7f3;border-color:#f9a8d4;color:#9d174d}',
+      id+' .matrix-task.reserve{background:#fef3c7;border-color:#fcd34d;color:#92400e}',
+      id+' .edm-ie-matrix button.matrix-task.reserve,'+id+' .edm-ie-matrix button.matrix-task.floor{appearance:none;-webkit-appearance:none;width:100%;font:inherit;text-align:right;cursor:pointer;touch-action:manipulation}',
+      id+' .matrix-task.reserve.selected,'+id+' .matrix-task.floor.selected{outline:2px solid #0d9488;outline-offset:1px;box-shadow:0 0 0 3px rgba(13,148,136,.13)}',
       id+' .matrix-task.special{background:#e2e8f0;border-color:#cbd5e1;color:#334155}',
       id+' .edm-ie-matrix-legend{display:flex;flex-wrap:wrap;gap:7px;padding:8px 2px;color:#475569;font-size:9px}',
       id+' .edm-ie-matrix-legend span{padding:4px 7px;border:1px solid #dbe3ec;border-radius:6px;background:#fff}',
@@ -2671,13 +2674,21 @@ function renderKpis(rows,computed,validationDeferred=false) {
       if(rebuilt.seatChange){
         const row=rebuilt.rows.find(item=>String(item.uid)===String(rebuilt.seatChange.uid));
         const teacherId=String(rebuilt.seatChange.afterTeacherId||'');
+        const previousTeacherId=String(rebuilt.seatChange.beforeTeacherId||'');
+        if(!row){notify('اختفى صف اللجنة المتأثر؛ أُلغيت الحركة.','warning');return false;}
+        if(previousTeacherId&&Array.isArray(row.adminManualDutyOverrideTeacherIds))
+          row.adminManualDutyOverrideTeacherIds=row.adminManualDutyOverrideTeacherIds
+            .map(String).filter(id=>id!==previousTeacherId);
         if(teacherId){
           const teacher=rosterTeacher(teacherId);
           if(!teacher){notify('المعلم الهدف لم يعد موجوداً في الدليل.','error');return false;}
           markNationalityException(row);
           markAdminManualDutyOverride(row,teacherId,rebuilt.seatIssue||'');
           setLock(row.uid,rebuilt.seatChange.slot,teacher,'edit');
-        }else setLock(row.uid,rebuilt.seatChange.slot,null,'edit');
+        }else{
+          markNationalityException(row);
+          setLock(row.uid,rebuilt.seatChange.slot,null,'edit');
+        }
       }
       const entry=captureCrossDutyUndoEntry(rebuilt,before);
       state.reserveTeacherAssignments=rebuilt.reserve;
