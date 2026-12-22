@@ -215,7 +215,13 @@ assert.match(editor, /function previewPoolAssignment\(/);
 assert.match(editor, /if\(which===\x27edit\x27&&!sourceRow&&targetPerson\?\.id/);
 assert.match(editor, /operationType:\x27ASSIGN\x27/);
 assert.match(editor, /function movementCommandOptions\(intent\)/);
-assert.match(editor, /refreshManualSameDayOverrides\(applied\.rows,movedTeacherIds\)/);
+assert.match(editor, /refreshManualSameDayOverrides\(applied\.rows,affectedTeacherIds,false,authorizedRowUids\)/,
+  "Movement-side same-day metadata must be scoped to the command's authorized rows");
+assert.match(editor, /function refreshManualSameDayOverrides\(rows, teacherIds, allowInvalidExisting=false, authorizedRowUids=null\)/);
+const sameDayRefresh = extractFunction(editor, "refreshManualSameDayOverrides");
+assert.match(sameDayRefresh, /if\(authorizedRows&&!authorizedRows\.has\(String\(row\.uid\|\|''\)\)\)return/);
+assert.match(sameDayRefresh, /const outside=group\.rows\.filter\(item=>!authorizedRows\.has\(String\(item\.uid\|\|''\)\)\)/);
+assert.match(sameDayRefresh, /outside\.some\(item=>!Array\.isArray\(item\.manualSameDayAssignmentOverrideTeacherIds\)/);
 assert.match(editor, /operationType:\x27ASSIGN\x27/);
 assert.match(editor, /refreshManualSameDayOverrides\(applied\.rows,movedTeacherIds\)/);
 assert.match(editor, /ConstraintValidator\.isGradingReleaseDay\(teacher,day,getReleaseMap\(\)\)/);
