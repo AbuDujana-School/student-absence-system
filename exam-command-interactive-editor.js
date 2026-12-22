@@ -2831,21 +2831,32 @@ function renderKpis(rows,computed,validationDeferred=false) {
     return true;
   }
   function captureCrossDutyUndoEntry(plan,before) {
+    const seatChanges=Array.isArray(plan.seatChanges)?plan.seatChanges:
+      (plan.seatChange?[plan.seatChange]:[]);
     const seats=[];
-    if(plan.seatChange){
-      const seatId=movementSeatId(plan.seatChange.uid,plan.seatChange.slot);
+    if(seatChanges.length){
+      const seatIds=seatChanges.map(change=>movementSeatId(change.uid,change.slot));
       const pseudoCommand={
-        operationId:plan.operationId,operationType:'MOVE',authorizedSeatIds:[seatId],
-        before:[{seatId,assignedTeacherId:plan.seatChange.beforeTeacherId||null}],
-        assignments:[{seatId,assignedTeacherId:plan.seatChange.afterTeacherId||null}],
+        operationId:plan.operationId,operationType:seatChanges.length>1?'ROTATE':'MOVE',
+        authorizedSeatIds:seatIds,
+        before:seatChanges.map(change=>({
+          seatId:movementSeatId(change.uid,change.slot),
+          assignedTeacherId:change.beforeTeacherId||null
+        })),
+        assignments:seatChanges.map(change=>({
+          seatId:movementSeatId(change.uid,change.slot),
+          assignedTeacherId:change.afterTeacherId||null
+        })),
         heldTeacherIds:plan.heldTeacherIds||[]
       };
       seats.push(...captureMovementUndoEntry(pseudoCommand,before).seats);
     }
     return {
       kind:'cross-duty-delta',operationId:plan.operationId,
-      source:JSON.parse(JSON.stringify(plan.source)),target:JSON.parse(JSON.stringify(plan.target)),
-      seats,seatChange:plan.seatChange?JSON.parse(JSON.stringify(plan.seatChange)):null,
+      source:plan.source?JSON.parse(JSON.stringify(plan.source)):null,
+      target:plan.target?JSON.parse(JSON.stringify(plan.target)):null,
+      seats,seatChanges:JSON.parse(JSON.stringify(seatChanges)),
+      seatChange:plan.seatChange?JSON.parse(JSON.stringify(plan.seatChange)):null,
       ledgerDeltas:JSON.parse(JSON.stringify(plan.ledgerDeltas||[])),
       labelDeltas:JSON.parse(JSON.stringify(plan.labelDeltas||[])),
       newlyHeldTeacherIds:(plan.heldTeacherIds||[]).filter(id=>!(before.holds||[]).map(String).includes(String(id))).map(String)
