@@ -386,10 +386,13 @@
     }
     return '';
   }
-  function refreshManualSameDayOverrides(rows, teacherIds, allowInvalidExisting=false) {
+  function refreshManualSameDayOverrides(rows, teacherIds, allowInvalidExisting=false, authorizedRowUids=null) {
     const scoped=Array.isArray(teacherIds)&&teacherIds.length>0;
     const affectedIds=new Set((scoped?teacherIds:[]).map(value=>String(value||'')).filter(Boolean));
+    const authorizedRows=authorizedRowUids instanceof Set
+      ? new Set([...authorizedRowUids].map(value=>String(value||''))) : null;
     rows.forEach(row => {
+      if(authorizedRows&&!authorizedRows.has(String(row.uid||'')))return;
       const current=Array.isArray(row.manualSameDayAssignmentOverrideTeacherIds)
         ? row.manualSameDayAssignmentOverrideTeacherIds : [];
       row.manualSameDayAssignmentOverrideTeacherIds=scoped
@@ -420,7 +423,18 @@
         if(allowInvalidExisting)continue;
         return false;
       }
-      intervals.forEach(item=>item.row.manualSameDayAssignmentOverrideTeacherIds.push(group.id));
+      if(authorizedRows){
+        const outside=group.rows.filter(item=>!authorizedRows.has(String(item.uid||'')));
+        if(outside.some(item=>!Array.isArray(item.manualSameDayAssignmentOverrideTeacherIds)||
+          !item.manualSameDayAssignmentOverrideTeacherIds.map(String).includes(group.id)))return false;
+      }
+      group.rows.filter(item=>!authorizedRows||authorizedRows.has(String(item.uid||'')))
+        .forEach(item=>{
+          if(!Array.isArray(item.manualSameDayAssignmentOverrideTeacherIds))
+            item.manualSameDayAssignmentOverrideTeacherIds=[];
+          if(!item.manualSameDayAssignmentOverrideTeacherIds.map(String).includes(group.id))
+            item.manualSameDayAssignmentOverrideTeacherIds.push(group.id);
+        });
     }
     return true;
   }
@@ -2015,9 +2029,11 @@ function renderKpis(rows,computed,validationDeferred=false) {
       }
       movementValidationIssues.set(change.seatId,issue);
     }
-    const movedTeacherIds=[...new Set(command.assignments
-      .map(item=>String(item.assignedTeacherId||'')).filter(Boolean))];
-    if(!refreshManualSameDayOverrides(applied.rows,movedTeacherIds)){
+    const affectedTeacherIds=[...new Set([
+      ...(command.before||[]).map(item=>String(item.assignedTeacherId||'')),
+      ...command.assignments.map(item=>String(item.assignedTeacherId||''))
+    ].filter(Boolean))];
+    if(!refreshManualSameDayOverrides(applied.rows,affectedTeacherIds,false,authorizedRowUids)){
       closeMovementDialog();
       notify('رُفضت الحركة لأن أحد المعلمين أصبح مرتبطاً بلجنتين متداخلتين في اليوم نفسه. لم يتغير أي مقعد.','error');
       return false;
