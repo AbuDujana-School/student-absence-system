@@ -1562,7 +1562,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
         '<button type="button" class="btn'+(editorView==='matrix'?' primary':'')+'" data-editor-view="matrix">كشف رصد ساعات المراقبة التفاعلي</button>'+
         '<button type="button" class="btn'+(editorView==='board'?' primary':'')+'" data-editor-view="board">محرر التوزيع التفاعلي (حسب اللجان)</button>'+
         (mode==='edit'?'<button type="button" class="btn" data-editor-rotate-run'+(rotationSeatIds.length<3?' disabled':'')+'>تدوير المقاعد المحددة ('+rotationSeatIds.length+')</button>':'')+
-        '<button type="button" class="btn" data-editor-undo'+(!history.length||history[history.length-1]?.undoApplied===true?' disabled':'')+'>تراجع عن آخر حركة</button>'+
+        '<button type="button" class="btn" data-editor-undo'+(!history.length||history[history.length-1]?.undoApplied===true||movementUndoBusy||crossDutyMovementBusy?' disabled':'')+'>تراجع عن آخر حركة</button>'+
         (mode==='proposal'?'<button type="button" class="btn" data-editor-cancel-proposal'+(discardDisabled?' disabled':'')+'>إلغاء المعاينة</button>':'')+
         (editable?(mode==='edit'
           ?'<button type="button" class="btn" data-editor-save-draft'+(!hasUnsavedChanges?' disabled':'')+'>حفظ المسودة فقط</button>'+
@@ -1683,6 +1683,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
     // The inverse is seat-scoped; unrelated unsaved rows remain untouched and
     // are included in the same validated draft write after the targeted reversal.
     movementUndoBusy=true;
+    syncUndoButtonAvailability();
     try{
       const revision=movementRevision();
       if(revision===null||examCloudConflict===true){
@@ -1766,6 +1767,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
       return false;
     }finally{
       movementUndoBusy=false;
+      syncUndoButtonAvailability();
     }
   }
   function clearFloorDutyForDate(teacher,date) {
@@ -1985,7 +1987,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
       const saveButton=panel.querySelector('[data-editor-save-draft]');
       if(saveButton)saveButton.disabled=false;
       const undoButton=panel.querySelector('[data-editor-undo]');
-      if(undoButton)undoButton.disabled=history.length===0;
+      if(undoButton)undoButton.disabled=!history.length||history[history.length-1]?.undoApplied===true||movementUndoBusy||crossDutyMovementBusy;
       const approveButton=panel.querySelector('[data-editor-approve]:not([data-editor-save-approve])');
       if(approveButton)approveButton.disabled=true;
       const saveApproveButton=panel.querySelector('[data-editor-save-approve]');
@@ -2572,6 +2574,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
       return false;
     }
     crossDutyMovementBusy=true;
+    syncUndoButtonAvailability();
     try{
       const revision=movementRevision();
       if(revision===null||examCloudConflict===true){
@@ -2661,12 +2664,16 @@ function renderKpis(rows,computed,validationDeferred=false) {
     }catch(error){
       console.error('Cross-duty movement undo failed:',error);
       notify('تعذر إكمال التراجع المحدد عن نقل التكليف.','error');return false;
-    }finally{crossDutyMovementBusy=false;}
+    }finally{
+      crossDutyMovementBusy=false;
+      syncUndoButtonAvailability();
+    }
   }
   async function confirmCrossDutyMovement() {
     const pending=pendingCrossDutyMovement,plan=pending?.plan;
     if(!pending||!plan||crossDutyMovementBusy)return false;
     crossDutyMovementBusy=true;
+    syncUndoButtonAvailability();
     try{
       if(movementRevision()!==plan.revision||examCloudConflict===true){
         closeCrossDutyDialog();notify('تغير إصدار الكنترول منذ المعاينة؛ أُلغيت الحركة. حدّث البيانات وأعد المحاولة.','warning');render();return false;
@@ -2730,7 +2737,10 @@ function renderKpis(rows,computed,validationDeferred=false) {
         ' و'+dutyKindLabel(rebuilt.target.kind)+
         ' وحُفظت المسودة والسجلات المستقلة في معاملة واحدة. الاعتماد الرسمي منفصل.','success');
       return true;
-    }finally{crossDutyMovementBusy=false;}
+    }finally{
+      crossDutyMovementBusy=false;
+      syncUndoButtonAvailability();
+    }
   }
   function compilePendingMovement() {
     if(!pendingMovementIntent)return false;
@@ -3574,6 +3584,11 @@ function renderKpis(rows,computed,validationDeferred=false) {
     if(!ok){history.pop();temporaryHoldIds=new Set(before.holds||[]);return false;}
     notify('أُعيد المعلم إلى صندوق بلا تكليف. لم يُسند إلى أي لجنة.','success');
     return true;
+  }
+  function syncUndoButtonAvailability() {
+    const undoButton=root?.querySelector('[data-editor-undo]');
+    if(undoButton)undoButton.disabled=!history.length||
+      history[history.length-1]?.undoApplied===true||movementUndoBusy||crossDutyMovementBusy;
   }
   function undo() {
     const which=currentMode();

@@ -22062,7 +22062,7 @@ test("assignment movement engine applies SWAP, MOVE and ROTATE across dates and 
   expect(afterAll.undoAudit).toBe(2);
   expect(await page.evaluate(() => window.ExamAssignmentMovementEngine.version)).toBe("1.0.0");
   const atomicWrites = calls.filter(call => call.action === "save_assignment_movement");
-  expect(atomicWrites).toHaveLength(6);
+  expect(atomicWrites).toHaveLength(7);
   for (const write of atomicWrites) {
     expect(write.payload.schemaVersion).toBe(8);
     expect(Array.isArray(write.payload.reserveTeacherAssignments)).toBe(true);
@@ -23246,7 +23246,10 @@ test("cross-duty movement atomically swaps a floor monitor with an occupied comm
     monitor:"correction-release-monitor-2", mathCount:0, displacedCount:1
   });
 
-  await editor.locator("[data-editor-undo]").click();
+  await expect(page.locator("#toast-container")).toContainText("تم نقل التكليف بين مراقبة الدور واللجنة");
+  const undoButton = editor.locator("[data-editor-undo]");
+  await expect(undoButton).toBeEnabled();
+  await undoButton.click();
   await expect.poll(() => {
     const saved = calls.latestCloudPayload();
     const row = saved?.officialEditWorkspace?.payload?.assignments
