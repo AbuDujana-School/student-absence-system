@@ -23697,11 +23697,13 @@ test("generic draft retry keeps a failed cross-duty movement on the atomic save 
       officialOriginalCount:officialReserve.filter(item => item.teacherId === "correction-release-monitor-2").length
     };
   }, { timeout:15000 }).toEqual({
-    monitor:"", sourceCount:1, originalCount:0,
+    monitor:"", sourceCount:1, originalCount:1,
     officialSourceCount:0, officialOriginalCount:1
   });
 });
 
+// Reserve is a multi-teacher group: transferring a committee monitor adds that teacher
+// without removing existing reserve members. Undo removes only the transferred record.
 test("cross-duty movement transfers a committee monitor into reserve and undo restores only that record", async ({ page }) => {
   const payload = buildCorrectionReleaseFixture(false);
   const reserveDuty = {
@@ -23756,7 +23758,7 @@ test("cross-duty movement transfers a committee monitor into reserve and undo re
       officialOriginalCount:officialReserve.filter(item => item.teacherId === "correction-release-monitor-2").length
     };
   }, { timeout:15000 }).toEqual({
-    monitor:"", sourceCount:1, originalCount:0,
+    monitor:"", sourceCount:1, originalCount:1,
     officialSourceCount:0, officialOriginalCount:1
   });
 
