@@ -2216,9 +2216,8 @@ function renderKpis(rows,computed,validationDeferred=false) {
     const reserve=JSON.parse(JSON.stringify(state.reserveTeacherAssignments||[]));
     const floor=JSON.parse(JSON.stringify(state.floorMonitorAssignments||[]));
     const labels=JSON.parse(JSON.stringify(state.floorMonitorSubjectLabels||{}));
-    const originalRows=cloneRows(rowsCache);
     let sourceTeacher=null,sourceRecord=null,sourceRow=null,sourceSlot='';
-    let targetRow=null,targetSlot='',displacedTeacher=null;
+    let targetRow=null,targetSlot='',displacedTeacher=null,seatIssue='';
     let sourceRecordKey='',sourceDutyDate='',sourceDutyPeriod='',sourceDutySubject='';
     if(source.kind==='committee'){
       sourceSlot=String(source.slot||'');
@@ -2284,25 +2283,27 @@ function renderKpis(rows,computed,validationDeferred=false) {
         const issue=strictMovementEligibility(sourceTeacher,targetRow,rows,ignored,targetSlot,authorized);
         if(issue&&!issue.startsWith('استثناء إداري:'))return {issue};
         if(displacedTeacher&&operationType==='MOVE'){
-          const displacedIssue=strictMovementEligibility(displacedTeacher,targetRow,rows,ignored,targetSlot,authorized);
-          if(displacedIssue&&!displacedIssue.startsWith('استثناء إداري:'))
-            return {issue:'لا يمكن إزاحة شاغل المقعد إلى الحفظ المؤقت: '+displacedIssue};
+          const displacedIssue=crossDutyTeacherIssue(displacedTeacher,dateKey(targetRow.date),rows,reserve,floor);
+          if(displacedIssue)return {issue:'لا يمكن إزاحة شاغل المقعد إلى الحفظ المؤقت: '+displacedIssue};
         }
         return {issue:issue||''};
       });
       if(validation.issue&&!validation.issue.startsWith('استثناء إداري:'))return {ok:false,reason:validation.issue};
       const sourceIssue=validation.issue||'';
+      seatIssue=sourceIssue;
       targetRow[targetSlot]=clonePerson(sourceTeacher);
       targetRow[targetSlot+'Id']=String(sourceTeacher.id);
       markNationalityException(targetRow);
       markAdminManualDutyOverride(targetRow,sourceTeacher.id,sourceIssue);
-      setLock(targetRow.uid,targetSlot,sourceTeacher,'edit');
       if(displacedTeacher&&operationType==='SWAP'){
         if(source.kind==='reserve'){
+          const reserveTarget={kind:'reserve',date:sourceDutyDate,periodId:sourceDutyPeriod};
+          const groupIssue=validateCrossDutyGroup(reserveTarget,displacedTeacher,reserve,floor);
+          if(groupIssue)return {ok:false,reason:groupIssue};
           const issue=withCrossDutyValidationState(rows,reserve,floor,labels,()=>
             crossDutyTeacherIssue(displacedTeacher,sourceDutyDate,rows,reserve,floor));
           if(issue)return {ok:false,reason:'لا يمكن إسناد شاغل المقعد إلى مجموعة الاحتياط المصدر: '+issue};
-          reserve.push(createCrossDutyRecord({kind:'reserve',date:sourceDutyDate,periodId:sourceDutyPeriod},displacedTeacher));
+          reserve.push(createCrossDutyRecord(reserveTarget,displacedTeacher));
         }else{
           const issue=withCrossDutyValidationState(rows,reserve,floor,labels,()=>
             crossDutyTeacherIssue(displacedTeacher,sourceDutyDate,rows,reserve,floor));
@@ -2369,7 +2370,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
       source:{...source},target:{...target},rows,reserve,floor,labels,
       sourceTeacherId:String(sourceTeacher.id),displacedTeacherId:String(displacedTeacher?.id||''),
       heldTeacherIds:displacedTeacher&&operationType==='MOVE'?[String(displacedTeacher.id)]:[],
-      ledgerDeltas,labelDeltas,seatChange,seatIssue:sourceIssue||'',audit
+      ledgerDeltas,labelDeltas,seatChange,seatIssue,audit
     };
   }
   function closeCrossDutyDialog() {
