@@ -287,6 +287,7 @@ assert.doesNotMatch(movementUndoSource, /saveRows\(entry\.before\.rows/);
 assert.match(editor, /operationType:'UNDO'/);
 assert.match(editor, /async function undoMovementCommand\(/);
 assert.match(editor, /previous\?\.kind==='movement-delta'/);
+assert.match(editor, /history=history\.filter\(entry=>entry\?\.kind==='movement-delta'\)/);
 assert.match(editor, /revision!==command\.expectedVersion/);
 assert.match(editor, /await saveDraft\(\)/);
 assert.match(editor, /examCloudConflict===true/);
