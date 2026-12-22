@@ -284,7 +284,7 @@ assert.match(movementUndoSource, /strictMovementEligibility\(/);
 assert.match(movementUndoSource, /refreshManualSameDayOverrides\(applied\.rows,affectedTeacherIds,false,authorizedRowUids\)/);
 assert.match(movementUndoSource, /await saveDraft\(\)/);
 assert.doesNotMatch(movementUndoSource, /saveRows\(entry\.before\.rows/);
-assert.match(editor, /operationType:'UNDO'/);
+assert.match(engineSource, /operationType: 'UNDO'/);
 assert.match(editor, /async function undoMovementCommand\(/);
 assert.match(editor, /previous\?\.kind==='movement-delta'/);
 assert.match(editor, /resetState:\(\)=>\{movementUndoBusy=false/);
