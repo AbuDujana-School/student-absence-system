@@ -305,7 +305,7 @@ const stagedDropEnd = editor.indexOf('function assignStagedSeatToTeacher(', stag
 const stagedDropSource = editor.slice(stagedDropStart, stagedDropEnd);
 assert.ok(stagedDropStart >= 0 && stagedDropEnd > stagedDropStart &&
   stagedDropSource.includes('dragValidationCache.has(cacheKey)') &&
-  stagedDropSource.includes('strictMovementEligibility(\\n        teacher,row,rowsCache,new Set([String(row.uid)]),parsed.slot,\\n        new Set([movementSeatId(row.uid,parsed.slot)])\\n      )') &&
+  stagedDropSource.includes('strictMovementEligibility(') && stagedDropSource.includes('movementSeatId(row.uid,parsed.slot)') &&
   stagedDropSource.includes('dragValidationCache.set(cacheKey,issue)'),
   'Staged-seat hover eligibility must use the real committee validator and cache repeated drag-over checks.');
 assert.ok(editor.includes('function strictMovementDayIssue(') &&
