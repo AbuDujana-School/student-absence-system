@@ -293,6 +293,10 @@ assert.match(matrixSource, /const orderedFiltered=people\.slice\(\)\.sort/);
 assert.match(matrixSource, /matrix-status-badge/);
 assert.match(matrixSource, /reserveByTeacherDate/);
 assert.match(matrixSource, /matchedTeacherCount/);
+assert.ok(
+  matrixSource.indexOf("(hasOnFocus('correction')") < matrixSource.indexOf("(hasOnFocus('reserve')"),
+  "Correction, excuse and blocked-conflict statuses must rank after otherwise eligible duty categories"
+);
 assert.doesNotMatch(matrixSource, /const filtered=people\.filter/,
   "Teacher search must never hide directory entries");
 assert.match(matrixSource, /people\.length/,
