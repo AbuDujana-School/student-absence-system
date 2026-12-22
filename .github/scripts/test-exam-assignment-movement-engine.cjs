@@ -322,11 +322,11 @@ assert.match(editor, /strictMovementEligibility\(\s*displacedTeacher\s*,\s*origi
   "Correction cohorts, explicit exceptions and saved reserve duties must block individual displacement");
 assert.match(html, /exam-command-assignment-movement-engine\.js\?v=20261222-targeted-undo-3[\s\S]*exam-command-interactive-editor\.js\?v=20261222-targeted-undo-3/);
 assert.match(html, /get revision\(\) \{ return Number\(examCloudRevision\) \|\| 0; \}/);
-assert.ok(sw.includes("./exam-command-assignment-movement-engine.js?v=20261222-targeted-undo-3"));
-assert.ok(sw.includes("./exam-command-interactive-editor.js?v=20261222-targeted-undo-3"));
-assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v378'"));
-assert.ok(sw.includes("const RUNTIME_CACHE = 'abudujana-static-v242'"));
-assert.ok(index.includes('content="2026-12-22-exam-assignment-movement-engine-4"'));
-assert.ok(index.includes('./sw.js?v=20261222-exam-assignment-movement-engine-4'));
+assert.ok(sw.includes("./exam-command-assignment-movement-engine.js?v=20261222-targeted-undo-4"));
+assert.ok(sw.includes("./exam-command-interactive-editor.js?v=20261222-targeted-undo-4"));
+assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v379'"));
+assert.ok(sw.includes("const RUNTIME_CACHE = 'abudujana-static-v243'"));
+assert.ok(index.includes('content="2026-12-22-exam-assignment-movement-engine-5"'));
+assert.ok(index.includes('./sw.js?v=20261222-exam-assignment-movement-engine-5'));
 
 console.log("Exam assignment movement engine safety tests passed.");
