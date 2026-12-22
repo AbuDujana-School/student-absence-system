@@ -7495,7 +7495,8 @@
       if (!['عماني', 'وافد'].includes(teacher.nat) || teacher.nationalityNeedsReview === true) {
         issues.push('جنسية المعلم غير مؤكدة في دليل المدرسة.');
       }
-      if (teacher.classificationNeedsReview === true ||
+      const hasExplicitSubjectClassification = !!getTeacherDirectorySubjectClassification(teacher.subject);
+      if ((teacher.classificationNeedsReview === true && !hasExplicitSubjectClassification) ||
           String(teacher.subject || '').includes('يلزم تحديد التخصص')) {
         issues.push('تصنيف تخصص المعلم يحتاج إلى استكمال.');
       }

@@ -596,6 +596,7 @@ assert.match(html, /btn-save-committee-override/, 'Manual committee settings mus
 assert.match(html, /btn-clear-committee-override/, 'Managers must be able to restore the original committee policy');
 assert.match(html, /teacher\.nationalityNeedsReview === true/, 'Nationality exceptions must not admit teachers with unverified nationality');
 assert.match(html, /teacher\.classificationNeedsReview === true/, 'Manual candidates must retain subject-classification eligibility checks');
+assert.match(html, /const hasExplicitSubjectClassification = !!getTeacherDirectorySubjectClassification\(teacher\.subject\);[\s\S]*?teacher\.classificationNeedsReview === true && !hasExplicitSubjectClassification/, 'Manual replacement candidates must accept a recognized explicit subject classification even when a legacy review flag remains set');
 assert.match(html, /persistDutyEditAtomically\(snapshot\)/, 'Manual committee changes must use atomic local/cloud persistence');
 assert.match(html, /committee\.inv2 = null/, 'Reducing a committee to one seat must clear only its second seat');
 assert.match(html, /dashboardOverride\.requiredMonitorCount === 1/, 'Candidate nationality policy must follow the effective per-committee seat count');
