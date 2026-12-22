@@ -20485,7 +20485,8 @@ test("matrix committee card selection patches only the source and target teacher
   expect(result.officialDayTwo).toBe("duty-swap-teacher-3");
   expect(result.holds).toEqual([]);
   expect(result.seatIds).toEqual(["duty-day-one_c1","duty-day-two_c1"]);
-  expect(calls.filter(call=>call.action==="save_state").length).toBeGreaterThan(0);
+  expect(calls.filter(call=>call.action==="save_assignment_movement").length).toBeGreaterThan(0);
+  expect(calls.filter(call=>call.action==="save_state")).toHaveLength(0);
 });
 
 test("staged committee cards persist after saving the official-edit draft and reloading", async ({ page }) => {
@@ -20669,7 +20670,8 @@ test("matrix supports tap-to-select and keyboard-to-move between explicit commit
   expect(restored).toEqual({
     dayOne:"duty-swap-teacher-1",dayTwo:"duty-swap-teacher-3",holds:[]
   });
-  expect(calls.filter(call=>call.action==="save_state").length).toBeGreaterThanOrEqual(2);
+  expect(calls.filter(call=>call.action==="save_assignment_movement").length).toBeGreaterThanOrEqual(2);
+  expect(calls.filter(call=>call.action==="save_state")).toHaveLength(0);
 });
 
 test("matrix staging drop accepts, reassigns and returns stored committee seats", async ({ page }) => {
