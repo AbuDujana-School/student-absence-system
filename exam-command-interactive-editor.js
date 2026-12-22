@@ -2841,6 +2841,14 @@ function renderKpis(rows,computed,validationDeferred=false) {
     }
     const persisted=await saveDraft({atomicAssignmentMovement:true});
     if(!persisted){
+      if(examCloudConflict===true){
+        state.assignments=cloneRows(before.rows);
+        restoreMutationState(before);
+        hasUnsavedChanges=false;derivedStateDirty=false;
+        history.pop();render();
+        notify('رفض الخادم الإفراغ لأن إصدار الكنترول أصبح قديماً؛ أُلغيت الحركة محلياً وبقيت نسخة الاسترداد منفصلة. حدّث المعاينة قبل المحاولة مجدداً.','warning');
+        return false;
+      }
       notify('تم تجهيز الإفراغ في المسودة، لكن تعذر حفظه سحابياً. بقيت التغييرات ظاهرة في المسودة؛ أعد المحاولة من «حفظ المسودة».','error');
       return false;
     }
