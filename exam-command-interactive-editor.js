@@ -3304,8 +3304,9 @@ function renderKpis(rows,computed,validationDeferred=false) {
       if(typeof isTeacherAssignedToGrade12OnDate==='function'&&isTeacherAssignedToGrade12OnDate(id,day))
         return 'لدى المعلم تكليف مراقبة مدفوع للصف الثاني عشر في هذا التاريخ.';
       const issue=candidateIssue(teacher,targetForCheck,rows,ignoredUids,slot);
+      // Preserve the explicitly audited Grade 9 nationality exception only;
+      // every other candidate warning remains a hard movement block.
       if(issue&&!isAllowedMovementGrade9NationalityOverride(issue,target))return issue;
-      if(issue)return issue;
     }else{
       const scheduledRows=[
         ...(Array.isArray(rows)?rows:[]),
