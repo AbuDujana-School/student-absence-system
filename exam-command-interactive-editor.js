@@ -764,8 +764,9 @@
       };
     });
     const matches=(item,applyAvailabilityFilter=true)=>{
-      if(applyAvailabilityFilter&&storageFilter==='available'&&!item.movementEligible)return false;
-      if(applyAvailabilityFilter&&storageFilter==='busy'&&item.movementEligible)return false;
+      if(applyAvailabilityFilter&&storageFilter==='available'&&
+         !['available','available-paid','available-special','available-correction','available-floor-override'].includes(item.status.type))return false;
+      if(applyAvailabilityFilter&&storageFilter==='busy'&&item.status.type!=='busy')return false;
       if(query&&!(''+teacherName(item.teacher)+' '+String(item.teacher.subject||'')).toLocaleLowerCase('ar').includes(query))return false;
       return true;
     };
@@ -786,10 +787,11 @@
     ).filter(matches);
     const renderPerson=(item,isHeld)=>{
       const teacher=item.teacher,stat=stats.get(String(teacher.id));
-      const available=!isHeld&&item.movementEligible===true&&
-        strictMovementDayIssue(teacher,storageDay,rows)==='';
+      const available=item.status.type!=='busy';
       const canUse=available&&(which==='proposal'||which==='edit');
-      const statusLabel=item.status.label;
+      const statusLabel=item.movementIssue
+        ?item.status.label+' · غير متاح لحركات 9–11'
+        :item.status.label;
       const isSelected=String(selected?.teacherId||'')===String(teacher.id);
       const reserveMeta=standbyMetaByTeacherDate.get(String(teacher.id)+'|'+storageDay);
       const reserveBadge=reserveMeta
@@ -1731,7 +1733,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
         const issue=strictMovementEligibility(
           teacher,finalRow,applied.rows,authorizedRowUids,seat?.slot,authorized
         );
-        if(issue){
+        if(issue&&!isAllowedMovementGrade9NationalityOverride(issue,finalRow)){
           notify('رُفض التراجع؛ لم يعد إسناد أحد المعلمين متاحاً بالكامل في تاريخ المهمة: '+issue,'warning');
           return false;
         }
@@ -3200,7 +3202,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
       teacher,target.row,rowsCache,new Set([String(target.uid)]),target.slot,
       new Set([target.id])
     );
-    if(strictIssue){
+    if(strictIssue&&!isAllowedMovementGrade9NationalityOverride(strictIssue,target.row)){
       notify('لا يمكن إسناد المعلم؛ يشترط أن يكون متاحاً بالكامل في يوم اللجنة: '+strictIssue,'warning');
       return false;
     }
@@ -3277,8 +3279,6 @@ function renderKpis(rows,computed,validationDeferred=false) {
       .some(item=>dateKey(item?.date)===day&&String(item?.teacherId||'')===id)||
        floorDuty(teacher,target||{date:day}))
       return 'لدى المعلم تكليف مراقبة دور في هذا التاريخ.';
-    if(typeof isTeacherAssignedToGrade12OnDate==='function'&&isTeacherAssignedToGrade12OnDate(id,day))
-      return 'لدى المعلم تكليف مراقبة مدفوع للصف الثاني عشر في هذا التاريخ.';
     const specialRecords=[
       ...specialDuties(teacher),
       ...(window.ExamSpecialCommittee?.getActiveRecords?.()||[]),
@@ -3301,7 +3301,10 @@ function renderKpis(rows,computed,validationDeferred=false) {
       if(authorizedSeatIds.has(siblingSeatId))targetForCheck[sibling]=null;
       // Any warning returned by the ordinary validator, including an audited
       // General Admin override, is a hard block for movement/assignment.
+      if(typeof isTeacherAssignedToGrade12OnDate==='function'&&isTeacherAssignedToGrade12OnDate(id,day))
+        return 'لدى المعلم تكليف مراقبة مدفوع للصف الثاني عشر في هذا التاريخ.';
       const issue=candidateIssue(teacher,targetForCheck,rows,ignoredUids,slot);
+      if(issue&&!isAllowedMovementGrade9NationalityOverride(issue,target))return issue;
       if(issue)return issue;
     }else{
       const scheduledRows=[
@@ -3312,6 +3315,10 @@ function renderKpis(rows,computed,validationDeferred=false) {
         return 'لدى المعلم اختبار في مادته في هذا التاريخ.';
     }
     return '';
+  }
+  function isAllowedMovementGrade9NationalityOverride(issue,target) {
+    return stageKey(target)==='grade9'&&
+      String(issue||'')==='استثناء إداري: إسناد معلم وافد إلى لجنة الصف التاسع.';
   }
   function strictMovementEligibility(teacher,target,rows,ignoredUids,slot,authorizedSeatIds) {
     return strictMovementDayIssue(teacher,target?.date,rows,ignoredUids,target,slot,authorizedSeatIds);
@@ -3354,10 +3361,9 @@ function renderKpis(rows,computed,validationDeferred=false) {
     // below by refreshManualSameDayOverrides.
     const authorizedRowUids=new Set(command.authorizedSeatIds
       .map(id=>seatById.get(id)?.row?.uid).filter(Boolean).map(String));
-    // A MOVE/ASSIGN may place an explicitly displaced monitor into temporary
-    // hold. That is still an individual removal from a real seat, so do not
-    // allow it to bypass a correction cohort, an explicit exception or a
-    // saved reserve duty merely because the teacher is not in the new seats.
+    // Displaced teachers enter temporary hold and leave the duty. Validate
+    // their identity and authorized source seat, but do not require them to
+    // remain eligible for the duty they are explicitly leaving.
     for(const heldId of command.heldTeacherIds||[]){
       const origin=rowsCache.find(row=>['inv1','inv2'].some(slot=>
         String(row?.[slot]?.id||'')===String(heldId)));
@@ -3383,7 +3389,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
       const issue=strictMovementEligibility(
         teacher,finalRow,applied.rows,authorizedRowUids,seat.slot,authorized
       );
-      if(issue){
+      if(issue&&!isAllowedMovementGrade9NationalityOverride(issue,finalRow)){
         closeMovementDialog();notify('رُفضت الحركة بعد فحص الإتاحة الكاملة: '+issue+' لم يتغير أي مقعد.','error');return false;
       }
       movementValidationIssues.set(change.seatId,issue);
@@ -3595,11 +3601,11 @@ function renderKpis(rows,computed,validationDeferred=false) {
           teacher,row,rowsCache,new Set([String(row.uid)]),slot,
           new Set([movementSeatId(row.uid,slot)])
         );
-        if(candidate)return;
+        if(candidate&&!isAllowedMovementGrade9NationalityOverride(candidate,row))return;
         choices.push({
           uid:String(row.uid),slot,row,
           displaced:clonePerson(row[slot]),
-          warning:''
+          warning:candidate||''
         });
       });
     });
