@@ -293,6 +293,7 @@ async function openExam(page, options = {}) {
   let signalFirstSaveStarted = null;
   const firstSaveStarted = new Promise(resolve => { signalFirstSaveStarted = resolve; });
   let rejectNextOfficialCommit = false;
+  let rejectNextAssignmentMovementSave = false;
   // A missed save trigger must fail this test promptly, not hold the entire
   // browser job until its 20-minute workflow timeout.
   calls.waitForHeldFirstSave = (timeoutMs = 15000) => new Promise((resolve, reject) => {
@@ -321,6 +322,7 @@ async function openExam(page, options = {}) {
   };
   calls.currentCloudRevision = () => cloudRevision;
   calls.rejectNextOfficialCommit = () => { rejectNextOfficialCommit = true; };
+  calls.rejectNextAssignmentMovementSave = () => { rejectNextAssignmentMovementSave = true; };
   calls.latestCloudPayload = () => cloudPayload;
   const token = options.withToken === false ? "" : "a".repeat(64);
 
@@ -594,6 +596,12 @@ async function openExam(page, options = {}) {
         return jsonResponse(route, 409, {
           error: "هناك نسخة سحابية أحدث من هذه النسخة.",
           revision: cloudRevision
+        });
+      }
+      if (rejectNextAssignmentMovementSave) {
+        rejectNextAssignmentMovementSave = false;
+        return jsonResponse(route, 500, {
+          error: "تعذر حفظ حركة التكليفات ذرياً؛ يمكن إعادة المحاولة دون فقدان المسودة."
         });
       }
       const configuredStatus = options.assignmentMovementSaveStatus;
@@ -23228,6 +23236,85 @@ test("cross-duty movement atomically swaps a floor monitor with an occupied comm
   });
   expect(calls.filter(call => call.action === "save_assignment_movement")).toHaveLength(2);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
+
+test("generic draft retry keeps a failed cross-duty movement on the atomic save path", async ({ page }) => {
+  const payload = buildCorrectionReleaseFixture(false);
+  payload.reserveTeacherAssignments = [{
+    date:"2026/12/20", periodId:"1",
+    teacherId:"correction-release-monitor-2",
+    displayName:"مراقب اللجنة الثاني", manualOnly:false
+  }];
+  const calls = await openExam(page, {
+    role:"admin", payload, workspaceMode:false, url:APP_URL + "?mode=admin"
+  });
+  await expectExamBootComplete(page);
+  await ensureDistributionManagerOpen(page);
+  await page.locator("#edm-home-edit").click();
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamDistributionWorkspace?.activeMode || null
+  ), { timeout:15000 }).toBe("edit");
+
+  const editor = page.locator("#edm-interactive-editor");
+  await editor.locator('[data-editor-view="matrix"]').click();
+  await editor.locator("[data-editor-day]").selectOption("2026/12/20");
+  const sourceCommittee = editor.locator(
+    'button[data-editor-matrix-select="true"][data-editor-uid="correction-release-math-exam_c1"]' +
+    '[data-editor-slot="inv1"]'
+  );
+  const targetReserve = editor.locator(
+    '[data-editor-duty-source="true"][data-editor-duty-type="reserve"]' +
+    '[data-editor-duty-teacher="correction-release-monitor-2"]'
+  );
+  await expect(sourceCommittee).toBeVisible();
+  await expect(targetReserve).toBeVisible();
+  await sourceCommittee.click();
+  await targetReserve.click();
+
+  const dialog = editor.locator("#edm-ie-cross-duty-dialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator("[data-cross-duty-confirm]")).toBeEnabled();
+  const atomicBefore = calls.filter(call => call.action === "save_assignment_movement").length;
+  const ordinaryBefore = calls.filter(call => call.action === "save_state").length;
+  calls.rejectNextAssignmentMovementSave();
+  await dialog.locator("[data-cross-duty-confirm]").click();
+  await expect(dialog).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamInteractiveAssignmentEditor.hasUnsavedChanges
+  ), { timeout:15000 }).toBe(true);
+
+  const localAfterFailure = await page.evaluate(() => ({
+    committee:state.assignments.find(item=>item.uid==="correction-release-math-exam_c1")?.inv1?.id || "",
+    reserve:(state.reserveTeacherAssignments||[]).map(item=>item.teacherId).sort()
+  }));
+  expect(localAfterFailure.committee).toBe("");
+  expect(localAfterFailure.reserve).toEqual([
+    "correction-release-monitor-1","correction-release-monitor-2"
+  ]);
+
+  const saveDraftButton = editor.locator("[data-editor-save-draft]");
+  await expect(saveDraftButton).toBeEnabled();
+  await saveDraftButton.click();
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamInteractiveAssignmentEditor.hasUnsavedChanges
+  ), { timeout:15000 }).toBe(false);
+  await expect.poll(() => calls.filter(call => call.action === "save_assignment_movement").length,
+    { timeout:15000 }).toBe(atomicBefore + 2);
+  expect(calls.filter(call => call.action === "save_state").length).toBe(ordinaryBefore);
+
+  await expect.poll(() => {
+    const saved = calls.latestCloudPayload();
+    const row = saved?.officialEditWorkspace?.payload?.assignments
+      ?.find(item => item.uid === "correction-release-math-exam_c1");
+    const reserve = saved?.reserveTeacherAssignments || [];
+    return {
+      monitor:row?.inv1Id || "",
+      sourceCount:reserve.filter(item => item.teacherId === "correction-release-monitor-1").length,
+      originalCount:reserve.filter(item => item.teacherId === "correction-release-monitor-2").length
+    };
+  }, { timeout:15000 }).toEqual({
+    monitor:"", sourceCount:1, originalCount:1
+  });
 });
 
 test("cross-duty movement transfers a committee monitor into reserve and undo restores only that record", async ({ page }) => {
