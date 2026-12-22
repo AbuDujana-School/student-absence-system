@@ -310,7 +310,7 @@ assert.match(browserTests, /cross-duty movement transfers a committee monitor in
 assert.match(browserTests, /cross-duty MOVE requires choosing the source reserve group/);
 assert.match(editor, /function strictMovementEligibility\(/);
 assert.match(editor, /function previewPoolAssignment\(/);
-assert.match(editor, /if\(which===\x27edit\x27&&!sourceRow&&targetPerson\?\.id/);
+assert.match(editor, /if\(which===\x27edit\x27&&!sourceRow\)\{/);
 assert.match(editor, /operationType:\x27ASSIGN\x27/);
 assert.match(editor, /function movementCommandOptions\(intent\)/);
 assert.match(editor, /refreshManualSameDayOverrides\(applied\.rows,affectedTeacherIds,false,authorizedRowUids\)/,
