@@ -674,23 +674,51 @@ async function handle(req: Request): Promise<Response> {
         });
       }
 
-      const reserveAssignments = requestedEnvelope.reserveTeacherAssignments;
-      const floorAssignments = requestedEnvelope.floorMonitorAssignments;
-      const floorSubjectLabels = requestedEnvelope.floorMonitorSubjectLabels;
+      const currentReserveAssignments = storedReserveAssignments(currentPayload);
+      const currentFloorLedger = storedFloorMonitorLedger(currentPayload);
+      const draftLedgers = requestedEditWorkspace.independentLedgers;
+      const baseLedgers = requestedEditWorkspace.independentLedgersBase;
+      const reserveAssignments = isPlainObject(draftLedgers)
+        ? draftLedgers.reserveTeacherAssignments : null;
+      const floorAssignments = isPlainObject(draftLedgers)
+        ? draftLedgers.floorMonitorAssignments : null;
+      const floorSubjectLabels = isPlainObject(draftLedgers)
+        ? draftLedgers.floorMonitorSubjectLabels : null;
+      const officialRootLedgers = {
+        reserveTeacherAssignments: currentReserveAssignments,
+        floorMonitorAssignments: currentFloorLedger.assignments,
+        floorMonitorSubjectLabels: currentFloorLedger.subjectLabels,
+      };
+      const submittedRootLedgers = {
+        reserveTeacherAssignments: requestedEnvelope.reserveTeacherAssignments,
+        floorMonitorAssignments: requestedEnvelope.floorMonitorAssignments,
+        floorMonitorSubjectLabels: requestedEnvelope.floorMonitorSubjectLabels,
+      };
+      if (canonical(submittedRootLedgers) !== canonical(officialRootLedgers)) {
+        return reply(403, {
+          error: "حركة التكليفات لا تكتب فوق السجلات الرسمية؛ يجب أن تبقى التغييرات داخل مسودة التعديل حتى اعتمادها.",
+          revision: currentRevision,
+        });
+      }
+      if (!isPlainObject(baseLedgers) || canonical(baseLedgers) !== canonical(officialRootLedgers)) {
+        return reply(409, {
+          error: "تغير سجل الاحتياط أو مراقبي الدور الرسمي بعد فتح المسودة. لم تُحفظ الحركة؛ حدّث المعاينة.",
+          revision: currentRevision,
+        });
+      }
       if (!Array.isArray(reserveAssignments) || !Array.isArray(floorAssignments) ||
           !isPlainObject(floorSubjectLabels) ||
           !validReserveTeacherAssignments(reserveAssignments) ||
-          !validIndependentFloorMonitorLedger(floorAssignments, floorSubjectLabels, currentOfficial)) {
-        return reply(400, { error: "أحد سجلي الاحتياط أو مراقبي الدور غير صالح؛ رُفضت الحزمة كاملة." });
+          !validIndependentFloorMonitorLedger(
+            floorAssignments, floorSubjectLabels, requestedEditWorkspace.payload
+          )) {
+        return reply(400, { error: "أحد سجلي الاحتياط أو مراقبي الدور داخل المسودة غير صالح؛ رُفضت الحزمة كاملة." });
       }
 
-      const withReserve = attachIndependentReserveAssignments(
-        requestedEnvelope, reserveAssignments as unknown[]
-      );
-      const nextEnvelope = attachIndependentFloorMonitorLedger(withReserve, {
-        assignments: floorAssignments as unknown[],
-        subjectLabels: floorSubjectLabels as Record<string, unknown>,
-      });
+      // The atomic write persists the committee workspace and its independent-duty
+      // draft together, but leaves the root official ledgers unchanged. The
+      // approval path promotes both only after the complete committee validation.
+      const nextEnvelope = requestedEnvelope;
       if (!validExamPayload(nextEnvelope)) {
         return reply(400, { error: "تعذر التحقق من حزمة حركة التكليفات الكاملة؛ لم تُحفظ أي قائمة." });
       }
@@ -721,6 +749,7 @@ async function handle(req: Request): Promise<Response> {
         atomic: true,
         reserve_count: reserveAssignments.length,
         floor_monitor_count: floorAssignments.length,
+        official_ledgers_unchanged: true,
       });
     }
 
