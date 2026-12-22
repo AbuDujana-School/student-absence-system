@@ -2225,6 +2225,10 @@
     // envelope. The existing schema-v7 serializer/hydrator remains the core codec.
     let examDistributionWorkspace = {
       officialSnapshot: null,
+      // Root ledgers remain the published/official lists. A workspace keeps
+      // its own independent-ledger draft until committee approval promotes both
+      // parts in the same revision-checked envelope save.
+      officialLedgers: null,
       workspace: null,
       officialEditWorkspace: null,
       recoveryWorkspaces: [],
@@ -2289,6 +2293,32 @@
     // workspace snapshot. Keep it separate from interactive-editor save consent.
     let examScheduleDraftSaveAuthorized = false;
     const cloneExamSnapshot = value => value == null ? value : JSON.parse(JSON.stringify(value));
+    const cloneExamIndependentLedgers = value => ({
+      reserveTeacherAssignments:cloneExamSnapshot(Array.isArray(value?.reserveTeacherAssignments)
+        ? value.reserveTeacherAssignments : []),
+      floorMonitorAssignments:cloneExamSnapshot(Array.isArray(value?.floorMonitorAssignments)
+        ? value.floorMonitorAssignments : []),
+      floorMonitorSubjectLabels:cloneExamSnapshot(value?.floorMonitorSubjectLabels &&
+        typeof value.floorMonitorSubjectLabels === 'object' && !Array.isArray(value.floorMonitorSubjectLabels)
+        ? value.floorMonitorSubjectLabels : {})
+    });
+    const getOfficialExamIndependentLedgers = () =>
+      cloneExamIndependentLedgers(examDistributionWorkspace.officialLedgers || {
+        reserveTeacherAssignments:state.reserveTeacherAssignments,
+        floorMonitorAssignments:state.floorMonitorAssignments,
+        floorMonitorSubjectLabels:state.floorMonitorSubjectLabels
+      });
+    const setLiveExamIndependentLedgers = value => {
+      const ledgers=cloneExamIndependentLedgers(value);
+      state.reserveTeacherAssignments=ledgers.reserveTeacherAssignments;
+      state.floorMonitorAssignments=ledgers.floorMonitorAssignments;
+      state.floorMonitorSubjectLabels=ledgers.floorMonitorSubjectLabels;
+      return ledgers;
+    };
+    const getActiveExamIndependentLedgers = () => {
+      const active=getActiveExamWorkspace();
+      return cloneExamIndependentLedgers(active?.independentLedgers || getOfficialExamIndependentLedgers());
+    };
     const examCoreWithoutReserve = value => {
       const core = cloneExamSnapshot(value);
       if (core && typeof core === 'object') {
@@ -2504,6 +2534,21 @@
       next.push(createExamWorkspaceRecoveryRecord(workspace, supersedingVersion));
       return next.slice(-10);
     }
+    function validWorkspaceIndependentLedgers(value, snapshot) {
+      return !!value && typeof value === 'object' && !Array.isArray(value) &&
+        Object.keys(value).every(key => [
+          'reserveTeacherAssignments','floorMonitorAssignments','floorMonitorSubjectLabels'
+        ].includes(key)) &&
+        Array.isArray(value.reserveTeacherAssignments) &&
+        Array.isArray(value.floorMonitorAssignments) &&
+        value.floorMonitorSubjectLabels && typeof value.floorMonitorSubjectLabels === 'object' &&
+        !Array.isArray(value.floorMonitorSubjectLabels) &&
+        validIndependentReserveAssignments(value.reserveTeacherAssignments) &&
+        validIndependentFloorMonitorAssignments(
+          value.floorMonitorAssignments,snapshot?.examSchedule,snapshot?.teachers
+        ) &&
+        validIndependentFloorMonitorSubjectLabels(value.floorMonitorSubjectLabels);
+    }
     function validExamWorkspaceRecord(workspace, expectedMode) {
       return workspace === null || (
         workspace && typeof workspace === 'object' && !Array.isArray(workspace) &&
@@ -2515,6 +2560,10 @@
         workspace.payload && Number(workspace.payload.schemaVersion) === 7 &&
         workspace.payload.teachers && Array.isArray(workspace.payload.teachers.omani) &&
         Array.isArray(workspace.payload.teachers.expat) &&
+        (workspace.independentLedgers === undefined ||
+          (expectedMode === 'edit' && validWorkspaceIndependentLedgers(workspace.independentLedgers,workspace.payload))) &&
+        (workspace.independentLedgersBase === undefined ||
+          (expectedMode === 'edit' && validWorkspaceIndependentLedgers(workspace.independentLedgersBase,workspace.payload))) &&
         (workspace.editorState === undefined || (
           workspace.editorState && typeof workspace.editorState === 'object' &&
           !Array.isArray(workspace.editorState) &&
@@ -2580,13 +2629,25 @@
     StorageManager.serialize = () => {
       const current = StorageManager.serializeCore();
       const activeWorkspace = getActiveExamWorkspace();
-      if (examDistributionWorkspace.activeMode && activeWorkspace &&
-          examDistributionWorkspace.officialReadDepth === 0 &&
-          (window.ExamInteractiveAssignmentEditor?.hasUnsavedChanges !== true ||
-            examInteractiveDraftSaveAuthorized || examScheduleDraftSaveAuthorized)) {
+      const mayCheckpointActiveWorkspace = examDistributionWorkspace.activeMode && activeWorkspace &&
+        examDistributionWorkspace.officialReadDepth === 0 &&
+        (window.ExamInteractiveAssignmentEditor?.hasUnsavedChanges !== true ||
+          examInteractiveDraftSaveAuthorized || examScheduleDraftSaveAuthorized);
+      if (mayCheckpointActiveWorkspace) {
         activeWorkspace.payload = cloneExamSnapshot(current);
+        if (examDistributionWorkspace.activeMode === 'edit') {
+          activeWorkspace.independentLedgers = cloneExamIndependentLedgers({
+            reserveTeacherAssignments:state.reserveTeacherAssignments,
+            floorMonitorAssignments:state.floorMonitorAssignments,
+            floorMonitorSubjectLabels:state.floorMonitorSubjectLabels
+          });
+          if (!activeWorkspace.independentLedgersBase) {
+            activeWorkspace.independentLedgersBase = getOfficialExamIndependentLedgers();
+          }
+        }
         activeWorkspace.updatedAt = new Date().toISOString();
       }
+      const officialLedgers = getOfficialExamIndependentLedgers();
       const recoveryWorkspaces = (examDistributionWorkspace.recoveryWorkspaces || []).map(record => {
         if (!record || typeof record !== 'object') return record;
         return { ...record, workspace: examWorkspaceWithoutReserve(record.workspace) };
@@ -2597,9 +2658,9 @@
         workspace: examWorkspaceWithoutReserve(examDistributionWorkspace.workspace),
         officialEditWorkspace: examWorkspaceWithoutReserve(examDistributionWorkspace.officialEditWorkspace),
         recoveryWorkspaces,
-        reserveTeacherAssignments: cloneExamSnapshot(state.reserveTeacherAssignments || []),
-        floorMonitorAssignments: cloneExamSnapshot(state.floorMonitorAssignments || []),
-        floorMonitorSubjectLabels: cloneExamSnapshot(state.floorMonitorSubjectLabels || {})
+        reserveTeacherAssignments: officialLedgers.reserveTeacherAssignments,
+        floorMonitorAssignments: officialLedgers.floorMonitorAssignments,
+        floorMonitorSubjectLabels: officialLedgers.floorMonitorSubjectLabels
       };
     };
 
@@ -2647,6 +2708,11 @@
         state.reserveTeacherAssignments = cloneExamSnapshot(independentReserve);
         state.floorMonitorAssignments = cloneExamSnapshot(independentFloorAssignments);
         state.floorMonitorSubjectLabels = cloneExamSnapshot(independentFloorLabels);
+        examDistributionWorkspace.officialLedgers = cloneExamIndependentLedgers({
+          reserveTeacherAssignments:independentReserve,
+          floorMonitorAssignments:independentFloorAssignments,
+          floorMonitorSubjectLabels:independentFloorLabels
+        });
         examDistributionWorkspace.officialSnapshot = examCoreWithoutReserve(payload.officialSnapshot);
         examDistributionWorkspace.workspace = examWorkspaceWithoutReserve(workspace);
         examDistributionWorkspace.officialEditWorkspace = examWorkspaceWithoutReserve(officialEditWorkspace);
@@ -2668,6 +2734,11 @@
         // its newly imported floor ledger, including orphaned legacy pins.
         if (!validIndependentFloorMonitorAssignments(state.floorMonitorAssignments, payload.examSchedule, payload.teachers) ||
             !validIndependentFloorMonitorSubjectLabels(state.floorMonitorSubjectLabels)) return false;
+        examDistributionWorkspace.officialLedgers = cloneExamIndependentLedgers({
+          reserveTeacherAssignments:state.reserveTeacherAssignments,
+          floorMonitorAssignments:state.floorMonitorAssignments,
+          floorMonitorSubjectLabels:state.floorMonitorSubjectLabels
+        });
         // Legacy cloud/local data is migrated as official only. It cannot become
         // an active draft merely because it came from browser recovery storage.
         examDistributionWorkspace.officialSnapshot = Number(payload.schemaVersion) === 7
@@ -2992,13 +3063,16 @@
           draft.lastDistributedAt = null;
         }
         const stamp = new Date().toISOString();
+        const officialLedgersAtOpen = getOfficialExamIndependentLedgers();
         setExamWorkspaceForMode(mode, {
           mode,
           createdAt: stamp,
           updatedAt: stamp,
           baseRevision: examCloudRevision,
           baseDistributionVersion: Number(official.distributionVersion || 0),
-          payload: draft
+          payload: draft,
+          independentLedgers:cloneExamIndependentLedgers(officialLedgersAtOpen),
+          independentLedgersBase:cloneExamIndependentLedgers(officialLedgersAtOpen)
         });
         examDistributionWorkspace.officialSnapshot = cloneExamSnapshot(official);
         // In edit mode, the page is already hydrated from this official
@@ -3015,6 +3089,8 @@
           return false;
         }
         examDistributionWorkspace.activeMode = mode;
+        const activeLedgerDraft = getActiveExamWorkspace()?.independentLedgers || getOfficialExamIndependentLedgers();
+        setLiveExamIndependentLedgers(activeLedgerDraft);
         window.ExamInteractiveAssignmentEditor?.resetState?.();
         state.pendingDistributionProposal = null;
         // hydrateCore() has already rebuilt the derived state for this draft when
@@ -3066,6 +3142,16 @@
         return false;
       }
       examDistributionWorkspace.activeMode = targetMode;
+      if (targetMode === 'edit') {
+        if (!workspace.independentLedgers) {
+          const officialLedgers = getOfficialExamIndependentLedgers();
+          workspace.independentLedgers = cloneExamIndependentLedgers(officialLedgers);
+          workspace.independentLedgersBase = cloneExamIndependentLedgers(officialLedgers);
+        }
+        setLiveExamIndependentLedgers(workspace.independentLedgers);
+      } else {
+        setLiveExamIndependentLedgers(getOfficialExamIndependentLedgers());
+      }
       window.ExamInteractiveAssignmentEditor?.restoreState?.(workspace.editorState || null);
       state.pendingDistributionProposal = null;
       if (!Array.isArray(workspace.payload?.assignments)) {
@@ -3096,6 +3182,7 @@
       }
       const official = cloneExamSnapshot(examDistributionWorkspace.officialSnapshot);
       if (!StorageManager.hydrateCore(official, { skipReleaseOptimization: true })) return false;
+      setLiveExamIndependentLedgers(getOfficialExamIndependentLedgers());
       examDistributionWorkspace.activeMode = null;
       captureExamOfficialStateIdentity();
       state.pendingDistributionProposal = null;
@@ -3115,13 +3202,20 @@
       if (!examDistributionWorkspace.activeMode || !examDistributionWorkspace.officialSnapshot ||
           examDistributionWorkspace.officialReadDepth > 0) return callback();
       const draft = StorageManager.serializeCore();
+      const draftLedgers = cloneExamIndependentLedgers({
+        reserveTeacherAssignments:state.reserveTeacherAssignments,
+        floorMonitorAssignments:state.floorMonitorAssignments,
+        floorMonitorSubjectLabels:state.floorMonitorSubjectLabels
+      });
       const pending = state.pendingDistributionProposal;
       examDistributionWorkspace.officialReadDepth += 1;
       try {
         if (!StorageManager.hydrateCore(examDistributionWorkspace.officialSnapshot, { skipReleaseOptimization:true })) return false;
+        setLiveExamIndependentLedgers(getOfficialExamIndependentLedgers());
         return callback();
       } finally {
         StorageManager.hydrateCore(draft, { skipReleaseOptimization:true });
+        setLiveExamIndependentLedgers(draftLedgers);
         state.pendingDistributionProposal = pending;
         examDistributionWorkspace.officialReadDepth -= 1;
         recomputeDerivedState({ skipReleaseOptimization:true });
@@ -3166,12 +3260,24 @@
         );
         nextOfficialEditWorkspace = null;
       }
+      const commitLedgers = cloneExamIndependentLedgers(
+        activeWorkspace.independentLedgers || getOfficialExamIndependentLedgers()
+      );
+      const baseLedgers = cloneExamIndependentLedgers(
+        activeWorkspace.independentLedgersBase || getOfficialExamIndependentLedgers()
+      );
+      if (canonicalExamJson(baseLedgers) !== canonicalExamJson(getOfficialExamIndependentLedgers())) {
+        return {ok:false,error:'تغير السجل الرسمي للاحتياط أو مراقبي الدور بعد فتح المسودة. أوقفنا الاعتماد حتى لا يكتب فوق تكليف أحدث؛ أغلق المسودة وافتحها من جديد.'};
+      }
       const candidate = {
         schemaVersion:8,
         officialSnapshot:officialCandidate,
         workspace:nextWorkspace,
         officialEditWorkspace:nextOfficialEditWorkspace,
-        recoveryWorkspaces:nextRecoveryWorkspaces.slice(-10)
+        recoveryWorkspaces:nextRecoveryWorkspaces.slice(-10),
+        reserveTeacherAssignments:commitLedgers.reserveTeacherAssignments,
+        floorMonitorAssignments:commitLedgers.floorMonitorAssignments,
+        floorMonitorSubjectLabels:commitLedgers.floorMonitorSubjectLabels
       };
       try {
         const response = await examControlRequest('save_state', {
@@ -3198,6 +3304,8 @@
       examCloudPendingPayload = null;
       examCloudLastError = null;
       examDistributionWorkspace.officialSnapshot = cloneExamSnapshot(officialCandidate);
+      examDistributionWorkspace.officialLedgers = cloneExamIndependentLedgers(commitLedgers);
+      setLiveExamIndependentLedgers(commitLedgers);
       examDistributionWorkspace.workspace = cloneExamSnapshot(candidate.workspace);
       examDistributionWorkspace.officialEditWorkspace = cloneExamSnapshot(candidate.officialEditWorkspace);
       examDistributionWorkspace.recoveryWorkspaces = cloneExamSnapshot(candidate.recoveryWorkspaces);
@@ -3267,6 +3375,13 @@
       resume: resumeExamDistributionWorkspace,
       switchTo: switchExamDistributionWorkspace,
       pause: pauseExamDistributionWorkspace,
+      setOfficialIndependentLedgers: function(value) {
+        if (examDistributionWorkspace.activeMode) return false;
+        const ledgers = cloneExamIndependentLedgers(value);
+        examDistributionWorkspace.officialLedgers = cloneExamIndependentLedgers(ledgers);
+        setLiveExamIndependentLedgers(ledgers);
+        return true;
+      },
       saveDraft: async function(options = {}) {
         const atomicAssignmentMovement = options?.atomicAssignmentMovement === true;
         if (atomicAssignmentMovement &&
