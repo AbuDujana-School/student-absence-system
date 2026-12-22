@@ -2114,9 +2114,11 @@ function renderKpis(rows,computed,validationDeferred=false) {
     }
     if(source.fromUid===String(targetUid)&&sourceSlot===targetSlot){selected=null;render();return false;}
     const targetPerson=clonePerson(target[targetSlot]);
-    if(which==='edit'&&!sourceRow&&targetPerson?.id&&
-       ['grade9','grade10','grade11'].includes(stageKey(target))&&!paid(target)){
-      return previewPoolAssignment(source.teacherId,targetUid,targetSlot);
+    if(which==='edit'&&!sourceRow&&targetPerson?.id){
+      if(['grade9','grade10','grade11'].includes(stageKey(target))&&!paid(target))
+        return previewPoolAssignment(source.teacherId,targetUid,targetSlot);
+      notify('لا يمكن إزاحة شاغل هذا المقعد تلقائياً؛ الصف 12 والمهام خارج 9–11 تبقى مستقلة.','warning');
+      return false;
     }
     const ignored=new Set([String(targetUid)]);if(source.fromUid)ignored.add(String(source.fromUid));
     const person=rosterTeacher(source.teacherId);if(!person){notify('لم نعثر على المعلم في دليل المدرسة.','error');return false;}
