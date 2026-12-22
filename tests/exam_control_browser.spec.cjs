@@ -23394,6 +23394,20 @@ test("cross-duty rotation atomically rotates three mixed tasks and targeted undo
   const undo = editor.locator("[data-editor-undo]");
   await expect(undo).toBeEnabled();
   await undo.click();
+  await page.waitForTimeout(350);
+  console.log("[mixed-duty rotation undo diagnostic]", JSON.stringify({
+    movementSaveCalls:calls.filter(call=>call.action==="save_assignment_movement").length,
+    lastAction:calls[calls.length-1]?.action||"",
+    toast:await page.locator("#toast-container").innerText().catch(()=> ""),
+    local:await page.evaluate(()=>({
+      mode:window.ExamDistributionWorkspace?.activeMode||"",
+      revision:window.ExamDistributionWorkspace?.revision??null,
+      committee:state.assignments.find(item=>item.uid==="correction-release-math-exam_c1")?.inv1?.id||"",
+      reserveIds:(state.reserveTeacherAssignments||[]).map(item=>item.teacherId).sort(),
+      floorIds:(state.floorMonitorAssignments||[]).map(item=>item.teacherId).sort(),
+      unsaved:window.ExamInteractiveAssignmentEditor?.hasUnsavedChanges??null
+    }))
+  }));
   await expect.poll(()=> {
     const saved = calls.latestCloudPayload();
     const draft = saved?.officialEditWorkspace;
