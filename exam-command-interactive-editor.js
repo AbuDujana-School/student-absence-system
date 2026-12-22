@@ -3100,6 +3100,55 @@ function renderKpis(rows,computed,validationDeferred=false) {
     notify('لإتمام حركة آمنة، اختر بطاقة لجنة هدفاً محددة بدلاً من خلية اليوم العامة. اختر المقعد الفعلي حتى لا يُنقل أي معلم إلى الحفظ المؤقت ضمنياً.','info');
     return true;
   }
+  function dutySourceFromButton(button) {
+    const kind=String(button?.dataset?.editorDutyType||'');
+    const date=dateKey(button?.dataset?.editorDutyDate);
+    const periodId=String(button?.dataset?.editorDutyPeriod||'').trim();
+    const teacherId=String(button?.dataset?.editorDutyTeacher||'').trim();
+    if(!['reserve','floor'].includes(kind)||!date||!periodId||!teacherId)return null;
+    if(kind==='reserve')return {
+      kind,date,periodId,teacherId,
+      manualOnly:false,
+      key:date+'|'+periodId+'|'+teacherId
+    };
+    const subjectKey=String(button?.dataset?.editorDutySubject||'').trim();
+    if(!subjectKey)return null;
+    return {
+      kind,date,periodId,subjectKey,teacherId,
+      manualOnly:false,
+      key:date+'|'+periodId+'|'+subjectKey+'|'+teacherId
+    };
+  }
+  function activateDutySource(button) {
+    if(currentMode()!=='edit')return false;
+    const target=dutySourceFromButton(button);
+    if(!target)return false;
+    if(selected?.fromUid){
+      const source={kind:'committee',uid:String(selected.fromUid),slot:String(selected.fromSlot),
+        teacherId:String(selected.teacherId||'')};
+      selected=null;
+      previewCrossDutyMovement(source,target);
+      return true;
+    }
+    if(selectedDutySource){
+      if(selectedDutySource.key===target.key&&selectedDutySource.kind===target.kind){
+        selectedDutySource=null;render();
+        notify('أُلغي تحديد التكليف المستقل.','info');
+        return true;
+      }
+      const source={...selectedDutySource};
+      selectedDutySource=null;
+      previewCrossDutyMovement(source,target);
+      return true;
+    }
+    selected=null;
+    selectedDutySource=target;
+    render();
+    notify('تم تحديد تكليف '+(target.kind==='reserve'?'الاحتياط':'مراقبة الدور')+
+      '. اختر بطاقة لجنة أو تكليفًا مستقلاً آخر لتحديد وجهة النقل.','info');
+    return true;
+  }
+
   function activateMatrixCard(matrixCard) {
     if(!matrixCard||editorView!=='matrix'||currentMode()!=='edit')return false;
     const uid=String(matrixCard.dataset.editorUid||'');
@@ -3107,6 +3156,12 @@ function renderKpis(rows,computed,validationDeferred=false) {
     const row=rowsCache.find(item=>String(item.uid)===uid);
     const teacher=row?.[slot];
     if(!teacher?.id)return false;
+    if(selectedDutySource){
+      const source={...selectedDutySource};
+      selectedDutySource=null;
+      previewCrossDutyMovement(source,{kind:'committee',uid,slot,teacherId:String(teacher.id)});
+      return true;
+    }
     if(selected){
       if(String(selected.fromUid)===uid&&String(selected.fromSlot)===slot){
         selected=null;
@@ -3147,6 +3202,11 @@ function renderKpis(rows,computed,validationDeferred=false) {
   function clickHandler(event) {
     const button=event.target.closest('button');
     if(button){
+      if(button.matches('[data-editor-duty-source]')){activateDutySource(button);return;}
+      if(button.matches('[data-cross-duty-cancel]')){closeCrossDutyDialog();render();return;}
+      if(button.matches('[data-cross-duty-mode]')){selectCrossDutyMode(String(button.dataset.crossDutyMode||''));return;}
+      if(button.matches('[data-cross-duty-displaced]')){selectCrossDutyDisplaced(String(button.dataset.crossDutyDisplaced||''));return;}
+      if(button.matches('[data-cross-duty-confirm]')){confirmCrossDutyMovement();return;}
       if(button.matches('[data-eame-cancel]')){closeMovementDialog();render();return;}
       if(button.matches('[data-eame-mode]')){
         const mode=String(button.dataset.eameMode||'');
@@ -3733,6 +3793,6 @@ function renderKpis(rows,computed,validationDeferred=false) {
     render();
   },hasStagedSeats:()=>stagedSeatKeys.size>0,getStagedSeatCount:()=>stagedSeatKeys.size,
   hasTemporaryHeldTeachers:()=>temporaryHoldIds.size>0,getTemporaryHeldTeacherCount:()=>temporaryHoldIds.size,
-  resetState:()=>{movementUndoBusy=false;temporaryHoldIds.clear();stagedSeatKeys.clear();pendingCrossDayMove=null;pendingFreeDayPlan=null;pendingMovementIntent=null;pendingMovementCommand=null;rotationSeatIds=[];standbyBasicByTeacherDateCache.clear();standbyPlanCacheKey='';standbyPlanCacheValue=null;dragValidationCache.clear();hasUnsavedChanges=false;derivedStateDirty=false;history=[];selected=null;render();},get hasUnsavedChanges(){return hasUnsavedChanges;},version:'1.3.0'};
+  resetState:()=>{movementUndoBusy=false;selectedDutySource=null;pendingCrossDutyMovement=null;crossDutyMovementBusy=false;temporaryHoldIds.clear();stagedSeatKeys.clear();pendingCrossDayMove=null;pendingFreeDayPlan=null;pendingMovementIntent=null;pendingMovementCommand=null;rotationSeatIds=[];standbyBasicByTeacherDateCache.clear();standbyPlanCacheKey='';standbyPlanCacheValue=null;dragValidationCache.clear();hasUnsavedChanges=false;derivedStateDirty=false;history=[];selected=null;render();},get hasUnsavedChanges(){return hasUnsavedChanges;},version:'1.3.0'};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
