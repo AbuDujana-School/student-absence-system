@@ -2797,7 +2797,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
       }
       if(button.matches('[data-eame-displaced]')){
         if(!pendingMovementIntent)return;
-        pendingMovementIntent.operationType='MOVE';
+        if(pendingMovementIntent.operationType!=='ASSIGN')pendingMovementIntent.operationType='MOVE';
         pendingMovementIntent.displacedDestination=String(button.dataset.eameDisplaced||'');
         compilePendingMovement();return;
       }
