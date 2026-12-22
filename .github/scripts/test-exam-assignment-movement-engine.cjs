@@ -287,6 +287,16 @@ assert.doesNotMatch(movementUndoSource, /saveRows\(entry\.before\.rows/);
 assert.match(editor, /operationType:'UNDO'/);
 assert.match(editor, /async function undoMovementCommand\(/);
 assert.match(editor, /previous\?\.kind==='movement-delta'/);
+assert.match(editor, /resetState:\(\)=>\{movementUndoBusy=false/);
+const matrixSource = extractFunction(editor, "renderTeacherDayMatrix");
+assert.match(matrixSource, /const orderedFiltered=people\.slice\(\)\.sort/);
+assert.match(matrixSource, /matrix-status-badge/);
+assert.match(matrixSource, /reserveByTeacherDate/);
+assert.match(matrixSource, /matchedTeacherCount/);
+assert.doesNotMatch(matrixSource, /const filtered=people\.filter/,
+  "Teacher search must never hide directory entries");
+assert.match(matrixSource, /people\.length/,
+  "The matrix must report and render the complete teacher directory");
 assert.match(editor, /history=history\.filter\(entry=>entry\?\.kind==='movement-delta'\)/);
 assert.match(editor, /revision!==command\.expectedVersion/);
 assert.match(editor, /await saveDraft\(\)/);
