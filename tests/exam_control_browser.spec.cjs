@@ -21698,7 +21698,7 @@ test("assignment movement engine applies SWAP, MOVE and ROTATE across dates and 
 
   // SWAP is explicit: choosing a second occupied seat presents the two command types.
   await page.locator("#edm-interactive-editor [data-editor-pick-seat='movement-paper_c1|inv1']").click();
-  await page.locator("#edm-interactive-editor [data-editor-pick-seat='movement-paper_c3|inv1']").click();
+  await page.locator("#edm-interactive-editor [data-editor-pick-seat='movement-paper_c2|inv1']").click();
   const swapDialog = page.locator("#edm-interactive-editor #edm-ie-movement-dialog");
   await expect(swapDialog).toBeVisible();
   await expect(swapDialog.locator("[data-eame-mode='SWAP']")).toContainText("SWAP");
