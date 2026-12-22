@@ -27,16 +27,16 @@ assert.ok(confirmStart >= 0 && confirmEnd > confirmStart, "free-day save path mu
 const confirm = editor.slice(confirmStart, confirmEnd);
 assert.match(confirm, /saveRows\(rows,'edit',before,actionText\)/,
   "the free-day action must save through the existing edit-draft path");
-assert.match(confirm, /await saveDraft\(\)/,
+assert.match(confirm, /await saveDraft\(\{atomicAssignmentMovement:true\}\)/,
   "the second confirmation click must save the edit draft without a third manual save click");
 assert.doesNotMatch(confirm, /temporaryHoldIds\.add|runAutoAllocation|approve\(\)/,
   "free-day coverage must not send teachers to temporary hold, rerun the allocator, or approve silently");
 assert.match(confirm, /لم تُمس مجموعة التصحيح/,
   "the audit entry must explicitly preserve the correction cohort");
-assert.ok(html.includes("./exam-command-interactive-editor.js?v=20261221-free-day-auto-cover-1"));
-assert.ok(sw.includes("./exam-command-interactive-editor.js?v=20261221-free-day-auto-cover-1"));
-assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v374'"));
-assert.ok(sw.includes("const RUNTIME_CACHE = 'abudujana-static-v238'"));
-assert.ok(index.includes('content="2026-12-21-exam-free-day-auto-cover-1"'));
-assert.ok(index.includes('./sw.js?v=20261221-exam-free-day-auto-cover-1'));
+assert.ok(html.includes("./exam-command-interactive-editor.js?v=20261222-cross-duty-movement-5"));
+assert.ok(sw.includes("./exam-command-interactive-editor.js?v=20261222-cross-duty-movement-5"));
+assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v387'"));
+assert.ok(sw.includes("const RUNTIME_CACHE = 'abudujana-static-v251'"));
+assert.ok(index.includes('content="2026-12-22-exam-assignment-movement-engine-13"'));
+assert.ok(index.includes('./sw.js?v=20261222-exam-assignment-movement-engine-13'));
 console.log("Free-day auto-cover safety guards passed.");

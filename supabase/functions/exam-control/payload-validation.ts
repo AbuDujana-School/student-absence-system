@@ -454,12 +454,31 @@ function validWorkspaceEditorState(value: unknown): boolean {
   return true;
 }
 
+function validWorkspaceIndependentLedgers(value: unknown, snapshot: unknown): boolean {
+  if (!isPlainObject(value)) return false;
+  const allowed = new Set([
+    "reserveTeacherAssignments", "floorMonitorAssignments", "floorMonitorSubjectLabels",
+  ]);
+  if (Object.keys(value).some(key => !allowed.has(key)) ||
+      !Array.isArray(value.reserveTeacherAssignments) ||
+      !Array.isArray(value.floorMonitorAssignments) ||
+      !isPlainObject(value.floorMonitorSubjectLabels)) return false;
+  const core = isPlainObject(snapshot) ? snapshot : {};
+  return validReserveTeacherAssignments(value.reserveTeacherAssignments) &&
+    validIndependentFloorMonitorLedger(
+      value.floorMonitorAssignments,
+      value.floorMonitorSubjectLabels,
+      core,
+    );
+}
+
 function validExamWorkspaceRecord(value: unknown): value is Record<string, unknown> {
   if (!isPlainObject(value)) return false;
   const workspace = value;
   const workspaceFields = new Set([
     "mode", "createdAt", "updatedAt", "baseRevision",
     "baseDistributionVersion", "payload", "editorState",
+    "independentLedgers", "independentLedgersBase",
   ]);
   return !Object.keys(workspace).some(key => !workspaceFields.has(key)) &&
     (workspace.mode === "new" || workspace.mode === "edit") &&
@@ -473,6 +492,10 @@ function validExamWorkspaceRecord(value: unknown): value is Record<string, unkno
     Number.isSafeInteger(workspace.baseDistributionVersion) &&
     workspace.baseDistributionVersion >= 0 &&
     validExamCorePayload(workspace.payload, workspace.mode === "edit") &&
+    (workspace.independentLedgers === undefined ||
+      validWorkspaceIndependentLedgers(workspace.independentLedgers, workspace.payload)) &&
+    (workspace.independentLedgersBase === undefined ||
+      validWorkspaceIndependentLedgers(workspace.independentLedgersBase, workspace.payload)) &&
     validWorkspaceEditorState(workspace.editorState);
 }
 

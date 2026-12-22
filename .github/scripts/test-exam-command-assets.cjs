@@ -41,6 +41,7 @@ const dialogViews = fs.readFileSync('exam-command-dialog-views.js', 'utf8');
 const cloud = fs.readFileSync('exam-command-cloud.js', 'utf8');
 const distributionManager = fs.readFileSync('exam-command-distribution-manager.js', 'utf8');
 const interactiveEditor = fs.readFileSync('exam-command-interactive-editor.js', 'utf8');
+const movementEngine = fs.readFileSync('exam-command-assignment-movement-engine.js', 'utf8');
 const specialCommittee = fs.readFileSync('exam-command-special-committee.js', 'utf8');
 const floorMonitorManager = fs.readFileSync('exam-command-floor-monitor-manager.js', 'utf8');
 assert.ok(floorMonitorManager.includes('normalizeSubjectKey(item.subjectKey || \'\') === subject.subjectKey') &&
@@ -85,10 +86,11 @@ const dashboardScriptHref = './exam-command-dashboard.js?v=20261218-render-reuse
 const resultsViewScriptHref = './exam-command-results-view.js?v=20261216-committee-overrides-1';
 const managementViewScriptHref = './exam-command-management-view.js?v=20261219-teacher-release-groups-2';
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2';
-const cloudScriptHref = './exam-command-cloud.js?v=20261221-independent-floor-monitor-api-1';
+const cloudScriptHref = './exam-command-cloud.js?v=20261222-cross-duty-rotation-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261221-daily-free-candidates-1';
-const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261221-free-day-auto-cover-1';
+const movementEngineScriptHref = './exam-command-assignment-movement-engine.js?v=20261222-cross-duty-rotation-1';
+const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261222-cross-duty-rotation-1';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261221-floor-monitor-legacy-subject-key-1';
 const reserveManagerScriptHref = './exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1';
 const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261221-signature-word-native-2';
@@ -460,12 +462,17 @@ assert.match(distributionManager, /releaseOffset < 0/,
   'Both manager save actions must allow the first working day after the exam.');
 assert.doesNotMatch(distributionManager, /releaseOffset < 3|ثلاثة أيام عمل كاملة/,
   'The release manager must not reintroduce the removed three-day rule.');
+assert.ok(html.includes('src="' + movementEngineScriptHref + '"') &&
+  html.indexOf(movementEngineScriptHref) < html.indexOf(interactiveEditorScriptHref),
+  'The movement command compiler must load before the interactive editor adapter');
+assert.ok(movementEngineScriptHref && movementEngine.includes('function buildCommand(type, options, rows, expectedVersion)'),
+  'The isolated movement command compiler must expose its versioned command builder');
 assert.ok(html.includes('src="' + interactiveEditorScriptHref + '"'),
   'Exam Control must load the versioned interactive distribution editor');
 assert.ok(sw.includes("'" + interactiveEditorScriptHref + "'") &&
   sw.includes("'" + officialPrintCenterScriptHref + "'"),
   'The Service Worker must precache the exact versioned editor and print assets loaded by Exam Control');
-assert.match(sw, /const CACHE_NAME = 'abudujana-app-v374';/,
+assert.match(sw, /const CACHE_NAME = 'abudujana-app-v388';/,
   'The app-shell cache must advance when versioned Exam Control assets change');
 assert.ok(html.includes('لجنتين أو أكثر في اليوم نفسه') &&
   html.includes('التوزيع الجديد لا يسمح بهذا الاستثناء'),
@@ -481,8 +488,33 @@ assert.ok(html.includes('async function saveTeacherExcuseChanges()') &&
   'Teacher exception saves must confirm cloud persistence and distinguish draft save from official approval');
 assert.match(interactiveEditor, /function candidateIssue\([\s\S]*?sameDayRows\.length[\s\S]*?let furthestEnd=-Infinity,hasOverlap=false;[\s\S]*?if\(item\.start<furthestEnd\)hasOverlap=true;[\s\S]*?furthestEnd=Math\.max\(furthestEnd,item\.end\)/,
   'Manual edit must reject overlapping same-day committee intervals, including nested intervals that do not overlap the immediately preceding interval.');
-assert.match(interactiveEditor, /function refreshManualSameDayOverrides\(rows,\s*teacherIds(?:,[^)]*)?\)[\s\S]*?affectedIds\.has\(id\)[\s\S]*?group\.rows\.length<2[\s\S]*?intervals\.forEach\(item=>item\.row\.manualSameDayAssignmentOverrideTeacherIds\.push\(group\.id\)\)/,
-  'Same-day override refresh must preserve markers globally and support scoped validation of only the teachers affected by a move.');
+const sameDayOverrideRefreshStart = interactiveEditor.indexOf('function refreshManualSameDayOverrides(');
+const sameDayOverrideRefreshEnd = interactiveEditor.indexOf(
+  '\n  function markNationalityException(', sameDayOverrideRefreshStart + 1
+);
+const sameDayOverrideRefresh = interactiveEditor.slice(
+  sameDayOverrideRefreshStart,
+  sameDayOverrideRefreshEnd > sameDayOverrideRefreshStart
+    ? sameDayOverrideRefreshEnd
+    : interactiveEditor.length
+);
+assert.ok(sameDayOverrideRefreshStart >= 0 && sameDayOverrideRefreshEnd > sameDayOverrideRefreshStart,
+  'Same-day override refresh must remain independently testable.');
+assert.ok(sameDayOverrideRefresh.includes('affectedIds.has(id)'),
+  'Scoped refresh must still validate only teachers affected by a move.');
+assert.ok(sameDayOverrideRefresh.includes("if(authorizedRows&&!authorizedRows.has(String(row.uid||'')))return;"),
+  'A seat movement must not rewrite same-day metadata outside its authorized rows.');
+assert.ok(sameDayOverrideRefresh.includes('group.rows.length<2') &&
+  sameDayOverrideRefresh.includes('if(item.start<furthestEnd)hasOverlap=true;') &&
+  sameDayOverrideRefresh.includes('furthestEnd=Math.max(furthestEnd,item.end);'),
+  'Same-day refresh must preserve interval and nested-overlap validation.');
+assert.ok(sameDayOverrideRefresh.includes("const outside=group.rows.filter(item=>!authorizedRows.has(String(item.uid||'')));") &&
+  sameDayOverrideRefresh.includes('outside.some(item=>!Array.isArray(item.manualSameDayAssignmentOverrideTeacherIds)||') &&
+  sameDayOverrideRefresh.includes('.includes(group.id)))return false;'),
+  'Scoped movement must reject inconsistent outside markers instead of repairing another row.');
+assert.ok(sameDayOverrideRefresh.includes("group.rows.filter(item=>!authorizedRows||authorizedRows.has(String(item.uid||'')))") &&
+  sameDayOverrideRefresh.includes('item.manualSameDayAssignmentOverrideTeacherIds.push(group.id)'),
+  'Only authorized committee rows may receive new same-day override metadata.');
 assert.match(interactiveEditor, /function crossDayEligibleSeats\([\s\S]*?function showCrossDayTargetPicker\([\s\S]*?function moveMatrixCardAcrossDays\(/,
   'The teacher-day matrix must support cross-date moves by selecting an eligible committee seat on the destination day.');
 assert.match(interactiveEditor, /hasTemporaryHeldTeachers:\(\)=>temporaryHoldIds\.size>0[\s\S]*?getTemporaryHeldTeacherCount:\(\)=>temporaryHoldIds\.size/,
@@ -490,8 +522,8 @@ assert.match(interactiveEditor, /hasTemporaryHeldTeachers:\(\)=>temporaryHoldIds
 assert.ok(html.includes('hasTemporaryHeldTeachers?.() === true') &&
   distributionManager.includes('hasTemporaryHeldTeachers?.() === true'),
   'Official-edit and new-proposal approval paths must both block when temporary teacher holds remain.');
-assert.ok(browserTests.includes('teacher-day matrix moves a committee duty across dates and stages'),
-  'A browser regression must cover moving a teacher assignment across dates and stages.');
+assert.ok(browserTests.includes('committee-seat movement engine moves a real seat across dates and stages'),
+  'A browser regression must cover a guarded seat move across dates and stages using an explicit destination for the displaced teacher.');
 assert.ok(browserTests.includes('teacher-day matrix drag and drop moves an occupied committee seat into temporary hold'),
   'A browser regression must cover native drag-and-drop from a committee seat into temporary hold.');
 assert.match(interactiveEditor, /async function saveAndApprove\(\)[\s\S]*?if\(hasUnsavedChanges\)[\s\S]*?await saveDraft\(\)[\s\S]*?await api\.approve\(\)/,
@@ -642,6 +674,8 @@ assert.ok(cloud.includes('saveFloorMonitorAssignments: saveExamFloorMonitorAssig
   floorSaveSource.includes('window.ExamControlCloud.saveFloorMonitorAssignments') &&
   !floorSaveSource.includes('persistDutyEditAtomically') &&
   !floorSaveSource.includes('requireDraftEditWorkspaceAccess') &&
+  !floorSaveSource.includes('activeMode') &&
+  cloud.includes('getOfficialIndependentLedgers') &&
   inlineFloorSource.includes('window.ExamControlCloud.saveFloorMonitorAssignments') &&
   !inlineFloorSource.includes('persistDutyEditAtomically') &&
   floorMonitorManager.includes('حفظ اليوم مستقلاً') &&
@@ -678,10 +712,13 @@ assert.ok(officialPrintCenter.includes('signature-duty-grid') &&
 assert.ok(officialPrintCenter.includes('signatureFloorRowMetrics(item,true)') &&
   officialPrintCenter.includes('.signature-duty-grid .floor-duty-table .floor-name{width:66%!important;padding:.55mm 1mm!important;font-size:10pt!important;'),
   'Reserve and floor-monitor rows must share the compact measured typography and size');
-assert.ok(html.includes('reserveTeacherAssignments: cloneExamSnapshot(state.reserveTeacherAssignments || [])') &&
+assert.ok(html.includes('reserveTeacherAssignments: officialLedgers.reserveTeacherAssignments') &&
   html.includes('delete core.reserveTeacherAssignments') &&
-  html.includes('state.reserveTeacherAssignments = cloneExamSnapshot(independentReserve)'),
-  'Reserve assignments must be stored outside official and draft distribution snapshots and restored from the independent envelope field');
+  html.includes('activeWorkspace.independentLedgers = cloneExamIndependentLedgers') &&
+  html.includes('independentLedgersBase') &&
+  html.includes('setLiveExamIndependentLedgers(getOfficialExamIndependentLedgers())') &&
+  html.includes('examDistributionWorkspace.officialLedgers = cloneExamIndependentLedgers'),
+  'Official reserve ledgers must remain at the envelope root while edit-workspace ledger deltas are held separately until approval');
 const reserveSaveStart = distributionManager.indexOf('async function saveReserveTeacherSelection');
 const reserveSaveEnd = distributionManager.indexOf('window.ExamDistributionManagerAPI', reserveSaveStart);
 const reserveSaveSource = distributionManager.slice(reserveSaveStart, reserveSaveEnd);
@@ -1398,9 +1435,9 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v374['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v388['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v238['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v252['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -1468,6 +1505,8 @@ assert.ok(assetsMatch[1].includes(printGatesScriptHref),
   'Service Worker must precache the exact versioned print gate calculator URL');
 assert.ok(assetsMatch[1].includes(distributionManagerScriptHref),
   'Service Worker must precache the exact versioned distribution manager URL');
+assert.ok(assetsMatch[1].includes(movementEngineScriptHref),
+  'Service Worker must precache the isolated movement engine for offline operation');
 assert.ok(assetsMatch[1].includes(interactiveEditorScriptHref),
   'Service Worker must precache the interactive editor for offline operation');
 const floorMonitorEntryIndex = html.indexOf('id="btn-floor-monitor-manager"');
@@ -1811,7 +1850,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v374['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v388['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 
@@ -2560,8 +2599,10 @@ console.log('Exam Control external asset and offline stylesheet tests passed.');
 
 assert.ok(interactiveEditor.includes('const sortTeachersByActualHours =') &&
   interactiveEditor.includes('actualHoursForTeacher(b,stats)-actualHoursForTeacher(a,stats)') &&
-  interactiveEditor.includes('orderedFiltered=sortTeachersByActualHours(filtered,stats)'),
-  'The interactive teacher matrix must use descending actual-hours ordering.');
+  interactiveEditor.includes('const baseTeacherOrder=new Map(sortedPeople.map') &&
+  interactiveEditor.includes('const orderedFiltered=people.slice().sort') &&
+  interactiveEditor.includes('Number(baseTeacherOrder.get(aId)??0)-Number(baseTeacherOrder.get(bId)??0)'),
+  'The interactive matrix must preserve descending actual-hours order within the explicit day-status and search-priority groups.');
 assert.ok(interactiveEditor.includes('edm-ie-storage{position:static;top:auto') &&
   interactiveEditor.includes('edm-ie-pools{max-height:58vh;min-height:120px;overflow-y:auto'),
   'The storage tray must remain in normal page flow while the teacher pools scroll independently.');

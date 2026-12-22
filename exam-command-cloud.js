@@ -480,6 +480,10 @@ let examIndependentLedgerSaveInFlight = false;
 let examIndependentLedgerSavePreparing = false;
 
 async function saveExamReserveAssignments(assignments) {
+  if (window.ExamDistributionWorkspace?.activeMode) {
+    showToast('احفظ مسودة التوزيع أو أوقفها أولاً قبل تعديل سجل الاحتياط الرسمي المستقل.', 'warning');
+    return false;
+  }
   if (examCloudAccess?.canManage !== true || examCloudAccess?.isGeneralAdmin !== true ||
       EXAM_COMMITTEES_VIEWER_MODE || EXAM_CONTROL_IS_PREVIEW || examCloudConflict) {
     showToast('حفظ سجل الاحتياط المستقل متاح لمدير النظام العام من النسخة الرسمية فقط.', 'warning');
@@ -513,6 +517,11 @@ async function saveExamReserveAssignments(assignments) {
     });
     examCloudRevision = Number(response.revision) || (examCloudRevision + 1);
     state.reserveTeacherAssignments = normalized;
+    window.ExamDistributionWorkspace?.setOfficialIndependentLedgers?.({
+      reserveTeacherAssignments:normalized,
+      floorMonitorAssignments:state.floorMonitorAssignments || [],
+      floorMonitorSubjectLabels:state.floorMonitorSubjectLabels || {}
+    });
     // If an ordinary settings edit was queued while the independent request
     // was in flight, carry the acknowledged reserve list into that pending
     // envelope as well; the server still treats the ledger as separately owned.
@@ -638,8 +647,20 @@ async function saveExamFloorMonitorAssignments(assignments, subjectLabels = {}) 
       floor_monitor_subject_labels: normalizedLabels
     });
     examCloudRevision = Number(response.revision) || (examCloudRevision + 1);
+    // An open edit workspace keeps its own independent-ledger draft. This
+    // action changes only the official envelope root and never promotes that draft.
+    const officialLedgers = window.ExamDistributionWorkspace?.getOfficialIndependentLedgers?.() || {
+      reserveTeacherAssignments:state.reserveTeacherAssignments || [],
+      floorMonitorAssignments:state.floorMonitorAssignments || [],
+      floorMonitorSubjectLabels:state.floorMonitorSubjectLabels || {}
+    };
     state.floorMonitorAssignments = normalizedAssignments;
     state.floorMonitorSubjectLabels = normalizedLabels;
+    window.ExamDistributionWorkspace?.setOfficialIndependentLedgers?.({
+      reserveTeacherAssignments:officialLedgers.reserveTeacherAssignments,
+      floorMonitorAssignments:normalizedAssignments,
+      floorMonitorSubjectLabels:normalizedLabels
+    });
     if (examCloudPendingPayload?.schemaVersion === 8) {
       examCloudPendingPayload = attachFloorMonitorLedgerToLocalEnvelope(
         examCloudPendingPayload, normalizedAssignments, normalizedLabels
@@ -711,9 +732,119 @@ async function saveExamFloorMonitorAssignments(assignments, subjectLabels = {}) 
   }
 }
 
+async function saveExamAssignmentMovementDraft() {
+  if (examCloudAccess?.canManage !== true || examCloudAccess?.isGeneralAdmin !== true ||
+      EXAM_COMMITTEES_VIEWER_MODE || EXAM_CONTROL_IS_PREVIEW || examCloudConflict) {
+    showToast('الحفظ الذري لحركات التكليفات متاح لمدير النظام العام من النسخة الرسمية فقط.', 'warning');
+    return { ok:false, conflict:examCloudConflict, error:'صلاحية الحفظ الذري غير متاحة.' };
+  }
+  if (examCloudSaving || examIndependentLedgerSaveInFlight || examIndependentLedgerSavePreparing) {
+    showToast('هناك عملية حفظ أخرى قيد التنفيذ؛ لم تُرسل حركة التكليفات.', 'warning');
+    return { ok:false, busy:true, revision:examCloudRevision };
+  }
+  if (examCloudSaveTimer) {
+    clearTimeout(examCloudSaveTimer);
+    examCloudSaveTimer = null;
+  }
+  const queued = examCloudPendingPayload;
+  const editWorkspace = queued?.officialEditWorkspace?.mode === 'edit'
+    ? queued.officialEditWorkspace
+    : queued?.workspace?.mode === 'edit' ? queued.workspace : null;
+  const draftLedgers = editWorkspace?.independentLedgers;
+  const baseLedgers = editWorkspace?.independentLedgersBase;
+  const hasLedgerBundle = value => value && typeof value === 'object' && !Array.isArray(value) &&
+    Array.isArray(value.reserveTeacherAssignments) &&
+    Array.isArray(value.floorMonitorAssignments) &&
+    value.floorMonitorSubjectLabels && typeof value.floorMonitorSubjectLabels === 'object' &&
+    !Array.isArray(value.floorMonitorSubjectLabels);
+  if (!queued || queued.schemaVersion !== 8 || !editWorkspace ||
+      !hasLedgerBundle(draftLedgers) || !hasLedgerBundle(baseLedgers) ||
+      !Array.isArray(queued.reserveTeacherAssignments) ||
+      !Array.isArray(queued.floorMonitorAssignments) ||
+      !queued.floorMonitorSubjectLabels || typeof queued.floorMonitorSubjectLabels !== 'object' ||
+      Array.isArray(queued.floorMonitorSubjectLabels)) {
+    showToast('تعذر تجهيز حزمة الحركة الذرية؛ يجب أن تحتوي مسودة التعديل على سجلي التكليفات وقاعدة السجلات الرسمية.', 'error');
+    return { ok:false, error:'حزمة الحركة الذرية غير مكتملة.', revision:examCloudRevision };
+  }
+
+  const snapshot = JSON.parse(JSON.stringify(queued));
+  examCloudPendingPayload = null;
+  examIndependentLedgerSaveInFlight = true;
+  examCloudLastError = null;
+  setExamCloudStatus('جارٍ حفظ حركة التكليفات والسجلات المرتبطة معاً...', 'busy');
+  try {
+    const response = await examControlRequest('save_assignment_movement', {
+      expected_revision:examCloudRevision,
+      payload:snapshot
+    });
+    examCloudRevision = Number(response.revision) || (examCloudRevision + 1);
+    examCloudLastError = null;
+    const pending = examCloudPendingPayload;
+    if (pending && pending.schemaVersion === 8) {
+      // A newer ordinary edit may arrive while this request is in flight.
+      // Keep that edit, but carry forward the ledgers acknowledged atomically here.
+      const savedEditWorkspace = snapshot.officialEditWorkspace?.mode === 'edit'
+        ? snapshot.officialEditWorkspace : snapshot.workspace;
+      const pendingEditKey = pending.officialEditWorkspace?.mode === 'edit'
+        ? 'officialEditWorkspace' : pending.workspace?.mode === 'edit' ? 'workspace' : null;
+      if (savedEditWorkspace && pendingEditKey) {
+        examCloudPendingPayload = {
+          ...pending,
+          [pendingEditKey]: {
+            ...pending[pendingEditKey],
+            independentLedgers:savedEditWorkspace.independentLedgers,
+            independentLedgersBase:savedEditWorkspace.independentLedgersBase
+          }
+        };
+      } else {
+        examCloudPendingPayload = pending;
+      }
+    }
+    const localPayload = examCloudPendingPayload || snapshot;
+    const localSaved = writeExamLocalCache(localPayload, examCloudRevision);
+    markExamCloudSyncSuccess();
+    setExamCloudStatus('حُفظت حركة التكليفات والسجلات المرتبطة ذرياً • إصدار ' + examCloudRevision, 'good');
+    if (!localSaved) {
+      showToast('أكد الخادم الحفظ الذري، لكن تعذر تحديث نسخة الاسترداد المحلية على هذا الجهاز.', 'warning');
+    }
+    return { ok:true, revision:examCloudRevision, localSaved, atomic:true };
+  } catch (error) {
+    examCloudLastError = error;
+    const recoveryPayload = examCloudPendingPayload || snapshot;
+    examCloudPendingPayload = null;
+    if (error?.status === 409) {
+      examCloudConflict = true;
+      const backup = {
+        cacheVersion:1,
+        baseRevision:examCloudRevision,
+        savedAt:new Date().toISOString(),
+        payload:recoveryPayload
+      };
+      examCloudLocalBackup = backup;
+      writeExamLocalCache(recoveryPayload, examCloudRevision);
+      preserveExamLocalBackup(backup);
+      document.getElementById('btn-exam-download-local-recovery')?.classList.remove('hidden');
+      setExamCloudStatus('تعارض نسخة • لم تُحفظ حركة التكليفات', 'bad');
+      showToast('رفض الخادم الحركة لأن إصدار الكنترول تغيّر. لم يُحفظ أي جزء من اللجان أو الاحتياط أو مراقبي الدور؛ نزّل نسخة الاسترداد وحدّث الكنترول.', 'warning');
+      return { ok:false, conflict:true, revision:Number(error.revision)||examCloudRevision, error:error.message };
+    }
+    examCloudPendingPayload = recoveryPayload;
+    writeExamLocalCache(recoveryPayload, examCloudRevision);
+    setExamCloudStatus('تعذر الحفظ الذري • بقيت الحركة في المسودة لإعادة المحاولة', 'bad');
+    showToast(error?.message || 'تعذر حفظ حزمة حركة التكليفات ذرياً. بقيت المسودة محلياً.', 'error');
+    return { ok:false, error:error?.message || 'تعذر الحفظ الذري.', revision:examCloudRevision };
+  } finally {
+    examIndependentLedgerSaveInFlight = false;
+    if (examCloudPendingPayload && !examCloudConflict && !examCloudLastError && !examCloudSaveTimer) {
+      examCloudSaveTimer = setTimeout(() => { flushExamCloudSave(); }, 900);
+    }
+  }
+}
+
 window.ExamControlCloud = {
   saveReserveAssignments: saveExamReserveAssignments,
-  saveFloorMonitorAssignments: saveExamFloorMonitorAssignments
+  saveFloorMonitorAssignments: saveExamFloorMonitorAssignments,
+  saveAssignmentMovementDraft: saveExamAssignmentMovementDraft
 };
 
 async function bootExamCloud() {

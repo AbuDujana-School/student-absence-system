@@ -302,6 +302,91 @@ Deno.test("accepts isolated new and edit workspaces without changing the officia
   assert(validExamPayload(envelope), "A valid current-distribution edit workspace must pass.");
 });
 
+Deno.test("validates independent-duty draft and baseline ledgers without promoting them to the envelope root", () => {
+  const official = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  official.teachers.omani = [{ id: "reserve-draft-teacher", name: "معلم الاحتياط" }];
+  const reserve = [{
+    date: "2026/12/22",
+    periodId: "1",
+    teacherId: "reserve-draft-teacher",
+    displayName: "معلم الاحتياط",
+    manualOnly: false,
+  }];
+  const draftLedgers = {
+    reserveTeacherAssignments: reserve,
+    floorMonitorAssignments: [],
+    floorMonitorSubjectLabels: {},
+  };
+  const envelope: Record<string, any> = {
+    schemaVersion: 8,
+    officialSnapshot: official,
+    workspace: {
+      mode: "edit",
+      createdAt: "2026-12-18T04:00:00.000Z",
+      updatedAt: "2026-12-18T04:01:00.000Z",
+      baseRevision: 12,
+      baseDistributionVersion: 4,
+      payload: basePayload(),
+      independentLedgers: structuredClone(draftLedgers),
+      independentLedgersBase: structuredClone(draftLedgers),
+    },
+    officialEditWorkspace: null,
+    recoveryWorkspaces: [],
+    reserveTeacherAssignments: [],
+    floorMonitorAssignments: [],
+    floorMonitorSubjectLabels: {},
+  };
+  assert(validExamPayload(envelope),
+    "A workspace may own a validated independent-ledger draft and its official base while the root ledgers remain unchanged.");
+  assert(
+    (envelope.reserveTeacherAssignments as unknown[]).length === 0,
+    "The draft reserve list must not be copied to the official envelope root before approval.",
+  );
+
+  const duplicate = structuredClone(envelope);
+  duplicate.workspace.independentLedgers.reserveTeacherAssignments.push(
+    { ...duplicate.workspace.independentLedgers.reserveTeacherAssignments[0] },
+  );
+  assert(!validExamPayload(duplicate),
+    "Duplicate reserve records inside the draft ledger must be rejected.");
+
+  const malformedFloor = structuredClone(envelope);
+  malformedFloor.workspace.independentLedgers.floorMonitorAssignments = [{ date: "2026/02/31" }];
+  assert(!validExamPayload(malformedFloor),
+    "Malformed floor-monitor records inside a draft ledger must be rejected.");
+
+  const invalidBase = structuredClone(envelope);
+  invalidBase.workspace.independentLedgersBase.reserveTeacherAssignments[0].displayName = "";
+  assert(!validExamPayload(invalidBase),
+    "The independent-ledger base must be validated with the same constraints as the draft ledger.");
+});
+
+Deno.test("allows a new-distribution workspace to carry an unchanged independent-ledger baseline", () => {
+  const ledgers = {
+    reserveTeacherAssignments: [],
+    floorMonitorAssignments: [],
+    floorMonitorSubjectLabels: {},
+  };
+  const envelope = {
+    schemaVersion: 8,
+    officialSnapshot: basePayload(),
+    workspace: {
+      mode: "new",
+      createdAt: "2026-12-18T04:00:00.000Z",
+      updatedAt: "2026-12-18T04:01:00.000Z",
+      baseRevision: 12,
+      baseDistributionVersion: 4,
+      payload: basePayload(),
+      independentLedgers: structuredClone(ledgers),
+      independentLedgersBase: structuredClone(ledgers),
+    },
+    officialEditWorkspace: null,
+    recoveryWorkspaces: [],
+  };
+  assert(validExamPayload(envelope),
+    "A new distribution may retain an unchanged independent-ledger baseline without acquiring ledger edit rights.");
+});
+
 Deno.test("rejects malformed v8 workspace metadata or nested snapshots", () => {
   const validEnvelope = () => ({
     schemaVersion: 8,
