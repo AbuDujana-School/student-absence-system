@@ -1711,6 +1711,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
         return false;
       }
       if(history[history.length-1]===entry)history.pop();
+      render();
       if(!persisted){
         notify('عُكس نطاق المقاعد المحدد في المسودة المحلية، لكن تعذر تأكيد حفظ التراجع سحابياً؛ أعد حفظ المسودة قبل الاعتماد.','warning');
         return false;
