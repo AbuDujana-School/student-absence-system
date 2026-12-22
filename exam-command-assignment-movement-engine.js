@@ -55,7 +55,24 @@
     let heldTeacherIds = [];
     let direction = 'forward';
 
-    if (kind === 'SWAP') {
+    if (kind === 'ASSIGN') {
+      const target = pick(options?.targetSeatId);
+      const assignedTeacherId = String(options?.assignedTeacherId || '');
+      if (!target || !assignedTeacherId)
+        return { ok: false, reason: 'حدد المعلم والمقعد الهدف أولاً.' };
+      const targetTeacherId = slotValue(target.row[target.slot]);
+      if (targetTeacherId === assignedTeacherId)
+        return { ok: false, reason: 'المعلم المحدد يشغل المقعد بالفعل.' };
+      if (targetTeacherId && options?.displacedDestination !== 'temporary-hold')
+        return { ok: false, reason: 'المقعد مشغول؛ حدد صراحةً نقل شاغله إلى الحفظ المؤقت.' };
+      if (!targetTeacherId && options?.displacedDestination)
+        return { ok: false, reason: 'المقعد شاغر ولا يحتاج إلى وجهة للمعلم المزاح.' };
+      assignments = [{ seatId: target.id, assignedTeacherId }];
+      if (targetTeacherId) {
+        displacedTeacherId = targetTeacherId;
+        heldTeacherIds = [targetTeacherId];
+      }
+    } else if (kind === 'SWAP') {
       const a = pick(options?.firstSeatId);
       const b = pick(options?.secondSeatId);
       if (!a || !b || a.id === b.id) return { ok: false, reason: 'حدد مقعدين مختلفين للتبديل.' };
@@ -135,7 +152,8 @@
         direction,
         sourceSeatId: kind === 'MOVE' ? String(options?.sourceSeatId || '') : '',
         targetSeatId: kind === 'MOVE' ? String(options?.targetSeatId || '') : '',
-        displacedDestination: kind === 'MOVE' ? String(options?.displacedDestination || '') : '',
+        displacedDestination: ['MOVE','ASSIGN'].includes(kind) ? String(options?.displacedDestination || '') : '',
+        assignedTeacherId: kind === 'ASSIGN' ? String(options?.assignedTeacherId || '') : '',
         rotateSeatIds: kind === 'ROTATE' ? (Array.isArray(options?.seatIds) ? options.seatIds.map(String) : []) : []
       }
     };
@@ -178,7 +196,25 @@
         [...authorized].some(id => !beforeMap.has(id) || !changeMap.has(id)))
       return { ok: false, reason: 'قائمة المقاعد وقيم ما قبل الحركة لا تطابق النطاق المصرح.' };
 
-    if (command.operationType === 'SWAP') {
+    if (command.operationType === 'ASSIGN') {
+      const [targetSeatId] = command.authorizedSeatIds;
+      const beforeTeacherId = beforeMap.get(targetSeatId);
+      const assignedTeacherId = changeMap.get(targetSeatId);
+      if (authorized.size !== 1 || !assignedTeacherId ||
+          assignedTeacherId === beforeTeacherId ||
+          String(command.targetSeatId || '') !== targetSeatId ||
+          String(command.assignedTeacherId || '') !== assignedTeacherId)
+        return { ok: false, reason: 'تركيبة أمر ASSIGN غير صحيحة.' };
+      if (beforeTeacherId) {
+        if (command.displacedDestination !== 'temporary-hold' ||
+            String(command.displacedTeacherId || '') !== beforeTeacherId ||
+            JSON.stringify(command.heldTeacherIds || []) !== JSON.stringify([beforeTeacherId]))
+          return { ok: false, reason: 'لم تُحدد وجهة شاغل المقعد المشغول صراحةً.' };
+      } else if (command.displacedDestination || command.displacedTeacherId ||
+          (command.heldTeacherIds || []).length) {
+        return { ok: false, reason: 'تمرير وجهة إزاحة لمقعد شاغر غير صحيح.' };
+      }
+    } else if (command.operationType === 'SWAP') {
       const [a, b] = command.authorizedSeatIds;
       if (authorized.size !== 2 || !beforeMap.get(a) || !beforeMap.get(b) ||
           changeMap.get(a) !== beforeMap.get(b) || changeMap.get(b) !== beforeMap.get(a))
