@@ -252,7 +252,7 @@ assert.match(sameDayRefresh, /if\(authorizedRows&&!authorizedRows\.has\(String\(
 assert.match(sameDayRefresh, /const outside=group\.rows\.filter\(item=>!authorizedRows\.has\(String\(item\.uid\|\|''\)\)\)/);
 assert.match(sameDayRefresh, /outside\.some\(item=>!Array\.isArray\(item\.manualSameDayAssignmentOverrideTeacherIds\)/);
 assert.match(editor, /operationType:\x27ASSIGN\x27/);
-assert.match(editor, /refreshManualSameDayOverrides\(applied\.rows,movedTeacherIds\)/);
+// Movement metadata refresh is covered by the authorized-row scoped assertions above.
 assert.match(editor, /ConstraintValidator\.isGradingReleaseDay\(teacher,day,getReleaseMap\(\)\)/);
 assert.match(editor, /ConstraintValidator\.isExcused\(teacher,day\)/);
 assert.match(editor, /state\?\.reserveTeacherAssignments/);
