@@ -446,7 +446,7 @@ assert.match(html, /get revision\(\) \{ return Number\(examCloudRevision\) \|\| 
 assert.ok(sw.includes("./exam-command-assignment-movement-engine.js?v=20261222-cross-duty-rotation-1"));
 assert.ok(sw.includes("./exam-command-interactive-editor.js?v=20261222-cross-duty-rotation-2"));
 assert.ok(sw.includes("./exam-command-cloud.js?v=20261222-cross-duty-rotation-1"));
-assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v389'"));
+assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v390'"));
 assert.ok(sw.includes("const RUNTIME_CACHE = 'abudujana-static-v253'"));
 assert.ok(index.includes('content="2026-12-22-exam-assignment-movement-engine-15"'));
 assert.ok(index.includes('./sw.js?v=20261222-exam-assignment-movement-engine-15'));
