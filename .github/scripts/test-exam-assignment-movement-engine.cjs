@@ -320,7 +320,7 @@ assert.doesNotMatch(matrixSource, /const filtered=people\.filter/,
   "Teacher search must never hide directory entries");
 assert.match(matrixSource, /people\.length/,
   "The matrix must report and render the complete teacher directory");
-assert.match(editor, /history=history\.filter\(entry=>entry\?\.kind==='movement-delta'\)/);
+assert.match(editor, /history=history\.filter\(entry=>\['movement-delta','cross-duty-delta'\]\.includes\(entry\?\.kind\)\)/);
 assert.match(editor, /revision!==command\.expectedVersion/);
 assert.match(editor, /await saveDraft\(\)/);
 assert.match(editor, /examCloudConflict===true/);
