@@ -1487,14 +1487,8 @@ test("correction release cohort blocks an individual committee move and preserve
   await expect(targetCard).toBeVisible();
   await correctionTeacher.click();
   await targetCard.click();
-
-  const assignmentDialog = editor.locator("#edm-ie-movement-dialog");
-  await expect(assignmentDialog).toBeVisible();
-  await expect(assignmentDialog).toContainText("معلم الرياضيات");
-  await assignmentDialog.locator('[data-eame-displaced="temporary-hold"]').click();
-  await expect(assignmentDialog.locator("[data-eame-confirm]")).toBeEnabled();
-  await assignmentDialog.locator("[data-eame-confirm]").click();
-  await expect(assignmentDialog).toHaveCount(0);
+  await expect(editor.locator("#edm-ie-movement-dialog")).toHaveCount(0);
+  await expect(page.locator("#toast-container")).toContainText("مجموعة تصحيح");
 
   const result = await page.evaluate(({ releaseDate, mathTeacherId, oldMonitorId }) => {
     const assignment = state.assignments.find(item => item.uid === "correction-release-science-exam_c1");
@@ -19433,12 +19427,16 @@ test("movement engine blocks a floor-duty teacher even for the General Admin", a
     '[data-editor-pool="unassigned"] [data-editor-teacher="duty-swap-teacher-3"]'
   );
   await expect(floorTeacher).toContainText("مراقبة الدور — استثناء مدير النظام");
-  await expect(floorTeacher).not.toHaveAttribute("draggable", "true");
+  await expect(floorTeacher).toContainText("غير متاح لحركات 9–11");
   const pickTeacher = editor.locator('[data-editor-pick-storage="duty-swap-teacher-3"]');
-  await expect(pickTeacher).toBeDisabled();
+  await expect(pickTeacher).toBeEnabled();
 
   const savesBefore = calls.filter(call => call.action === "save_state").length;
   const atomicSavesBefore = calls.filter(call => call.action === "save_assignment_movement").length;
+  await pickTeacher.click();
+  await editor.locator('[data-editor-pick-seat="duty-day-two_c1|inv1"]').click();
+  await expect(editor.locator("#edm-ie-movement-dialog")).toHaveCount(0);
+  await expect(page.locator("#toast-container")).toContainText("مراقبة دور");
   const result = await page.evaluate(() => {
     const row = state.assignments.find(item => item.uid === "duty-day-two_c1");
     return {
@@ -19694,8 +19692,8 @@ test("interactive editor keeps correction teachers visible but blocks their use 
   const editor = page.locator("#edm-interactive-editor");
   await expect(editor).toBeVisible();
   const pool = editor.locator('[data-editor-pool="unassigned"]');
-  // Busy and exception-bearing teachers remain visible for diagnosis, but
-  // neither the pool card nor the command route may turn them into assignments.
+  // Busy and exception-bearing teachers remain visible for diagnosis. A
+  // 9–11 assignment is blocked by the destination-specific strict validator.
   await editor.locator('[data-editor-filter="all"]').click();
 
   await expect(pool.locator('[data-editor-teacher="pool-available"]')).toBeVisible();
@@ -19706,10 +19704,15 @@ test("interactive editor keeps correction teachers visible but blocks their use 
   const correction = pool.locator('[data-editor-teacher="pool-correction"]');
   await expect(correction).toBeVisible();
   await expect(correction).toContainText("تصحيح (ت) — استثناء مدير النظام");
-  await expect(correction.locator('[data-editor-pick-storage]')).toBeDisabled();
+  await expect(correction).toContainText("غير متاح لحركات 9–11");
+  await expect(correction.locator('[data-editor-pick-storage]')).toBeEnabled();
 
   const savesBefore = calls.filter(call => call.action === "save_state").length;
   const atomicBefore = calls.filter(call => call.action === "save_assignment_movement").length;
+  await correction.locator('[data-editor-pick-storage]').click();
+  await editor.locator('[data-editor-drop="true"][data-editor-uid="pool-own-subject-exam_c1"][data-editor-slot="inv1"]').click();
+  await expect(editor.locator("#edm-ie-movement-dialog")).toHaveCount(0);
+  await expect(page.locator("#toast-container")).toContainText("مجموعة تصحيح");
   const before = await page.evaluate(() => ({
     teacherId: state.assignments.find(item => item.uid === "pool-own-subject-exam_c1")?.inv1?.id || "",
     corrections: JSON.stringify(state.gradingReleaseDecisions || {})
@@ -22418,9 +22421,11 @@ test("cross-day move to a vacancy requires a completely free monitor on the dest
   await expect(editor).toBeVisible();
   await editor.locator("[data-editor-day]").selectOption("2026/12/24");
   const pool = editor.locator('[data-editor-pool="unassigned"]');
-  for (const teacherId of ["strict-correction","strict-reserve","strict-floor","strict-excused"]) {
-    await expect(pool.locator('[data-editor-teacher="'+teacherId+'"] [data-editor-pick-storage]')).toBeDisabled();
+  for (const teacherId of ["strict-correction","strict-reserve","strict-floor"]) {
+    await expect(pool.locator('[data-editor-teacher="'+teacherId+'"]')).toContainText("غير متاح لحركات 9–11");
+    await expect(pool.locator('[data-editor-teacher="'+teacherId+'"] [data-editor-pick-storage]')).toBeEnabled();
   }
+  await expect(pool.locator('[data-editor-teacher="strict-excused"] [data-editor-pick-storage]')).toBeDisabled();
   await expect(pool.locator('[data-editor-teacher="strict-same-day"]')).toHaveCount(0);
   await expect(pool.locator('[data-editor-teacher="strict-free"] [data-editor-pick-storage]')).toBeEnabled();
 
@@ -22441,6 +22446,19 @@ test("cross-day move to a vacancy requires a completely free monitor on the dest
     held:window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds
   }));
   expect(afterRejectedMove).toEqual({source:"strict-correction",target:"",held:[]});
+  expect(calls.filter(call=>call.action==="save_assignment_movement")).toHaveLength(atomicBefore);
+  expect(calls.filter(call=>call.action==="save_state")).toHaveLength(stateBefore);
+
+  // Other same-day obligations are rejected before any mutation as well.
+  for (const [teacherId,reason] of [
+    ["strict-reserve","تكليف احتياط"],
+    ["strict-floor","مراقبة دور"]
+  ]) {
+    await editor.locator('[data-editor-pick-storage="'+teacherId+'"]').click();
+    await editor.locator("[data-editor-pick-seat='strict-thursday_c21|inv1']").click();
+    await expect(editor.locator("#edm-ie-movement-dialog")).toHaveCount(0);
+    await expect(page.locator("#toast-container")).toContainText(reason);
+  }
   expect(calls.filter(call=>call.action==="save_assignment_movement")).toHaveLength(atomicBefore);
   expect(calls.filter(call=>call.action==="save_state")).toHaveLength(stateBefore);
 
