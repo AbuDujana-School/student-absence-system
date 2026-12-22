@@ -2482,6 +2482,8 @@ function renderKpis(rows,computed,validationDeferred=false) {
        examCloudAccess?.isGeneralAdmin!==true||EXAM_COMMITTEES_VIEWER_MODE===true)return false;
     if(!source||!target||source.kind===target.kind&&source.kind==='committee')return false;
     const sourceName=teacherName(rosterTeacher(source.teacherId));
+    const dutyKindLabel=kind=>kind==='committee'?'اللجنة':kind==='reserve'?'الاحتياط':
+      kind==='floor'?'مراقبة الدور':'تكليف';
     let choices='',displaced='';
     if(target.kind==='committee'){
       const seat=movementSeat(target.uid,target.slot);
@@ -2503,7 +2505,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
     const dialog='<div id="edm-ie-cross-duty-dialog" role="presentation" style="position:fixed;inset:0;z-index:100001;background:rgba(15,23,42,.58);display:flex;align-items:center;justify-content:center;padding:16px">'+
       '<section role="dialog" aria-modal="true" aria-labelledby="edm-ie-cross-duty-title" style="width:min(620px,96vw);max-height:82vh;overflow:auto;background:#fff;border-radius:16px;padding:18px;box-shadow:0 22px 70px rgba(0,0,0,.28);direction:rtl">'+
       '<h3 id="edm-ie-cross-duty-title" style="font-size:18px;font-weight:900;margin:0 0 8px">نقل بين أنواع التكليف</h3>'+
-      '<p style="font-size:13px;line-height:1.8;color:#334155">المصدر: <strong>'+esc(sourceName||source.teacherId)+'</strong> · '+esc(source.kind)+
+      '<p style="font-size:13px;line-height:1.8;color:#334155">المصدر: <strong>'+esc(sourceName||source.teacherId)+'</strong> · '+esc(dutyKindLabel(source.kind))+
       '<br>الوجهة: <strong>'+esc(target.kind==='committee'?'لجنة رقم '+String(movementSeat(target.uid,target.slot)?.row?.committeeNum||target.uid):target.kind==='reserve'?'الاحتياط '+target.date+' · '+target.periodId:'مراقبة الدور '+target.date+' · '+target.periodId+' · '+target.subjectKey)+'</strong>'+
       (displaced?'<br>شاغل المقعد الحالي: <strong>'+esc(displaced)+'</strong>':'')+'</p>'+
       choices+'<div id="edm-ie-cross-duty-summary"></div>'+
@@ -2598,18 +2600,13 @@ function renderKpis(rows,computed,validationDeferred=false) {
           const day=dateKey(delta.before.date),key=crossDutyRecordKey(delta.kind,delta.before);
           const issue=crossDutyTeacherIssue(person,day,rows,reserve,floor,key);
           if(issue)return 'تعذر استعادة سجل '+(delta.kind==='reserve'?'الاحتياط':'مراقبة الدور')+': '+issue;
-          if(delta.kind==='floor'){
-            const context=window.ExamFloorMonitorManagerAPI?.getContext?.();
-            if(!(context?.exams||[]).some(item=>item.date===day&&
-              String(item.periodId||'')===String(delta.before.periodId||'')&&
-              String(item.subjectKey||'')===String(delta.before.subjectKey||'')))
-              return 'لم تعد مجموعة المادة والفترة الأصلية لمراقبة الدور موجودة؛ رُفض التراجع.';
-          }else{
-            const context=window.ExamReserveManagerAPI?.getContext?.();
-            if(!context?.dates?.some(item=>item.date===day&&
-              (item.periods||[]).some(period=>String(period.id)===String(delta.before.periodId||''))))
-              return 'لم تعد فترة الاحتياط الأصلية موجودة في الجدول؛ رُفض التراجع.';
-          }
+          const groupIssue=validateCrossDutyGroup(
+            delta.kind==='floor'
+              ?{kind:'floor',date:day,periodId:String(delta.before.periodId||''),subjectKey:String(delta.before.subjectKey||'')}
+              :{kind:'reserve',date:day,periodId:String(delta.before.periodId||'')},
+            person,reserve,floor
+          );
+          if(groupIssue)return 'تعذر استعادة سجل التكليف الأصلي: '+groupIssue;
         }
         if(entry.seatChange?.beforeTeacherId){
           const row=rows.find(item=>String(item.uid)===String(entry.seatChange.uid));
@@ -2715,8 +2712,9 @@ function renderKpis(rows,computed,validationDeferred=false) {
         notify('نُفذت الحركة في مسودة المحرر محلياً، لكن تعذر تأكيد الحفظ الذري. بقيت غير معتمدة؛ أعد المحاولة.','error');
         return false;
       }
-      notify('تم نقل التكليف بين '+(rebuilt.source.kind==='committee'?'اللجنة':rebuilt.source.kind==='reserve'?'الاحتياط':'مراقبة الدور')+
-        ' و'+(rebuilt.target.kind==='committee'?'اللجنة':rebuilt.target.kind==='reserve'?'الاحتياط':'مراقبة الدور')+
+      const dutyKindLabel=kind=>kind==='committee'?'اللجنة':kind==='reserve'?'الاحتياط':'مراقبة الدور';
+      notify('تم نقل التكليف بين '+dutyKindLabel(rebuilt.source.kind)+
+        ' و'+dutyKindLabel(rebuilt.target.kind)+
         ' وحُفظت المسودة والسجلات المستقلة في معاملة واحدة. الاعتماد الرسمي منفصل.','success');
       return true;
     }finally{crossDutyMovementBusy=false;}
