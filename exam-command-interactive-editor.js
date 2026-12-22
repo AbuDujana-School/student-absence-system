@@ -2169,6 +2169,14 @@ function renderKpis(rows,computed,validationDeferred=false) {
       return 'لدى المعلم لجنة خاصة أو لقاء في هذا التاريخ.';
     return '';
   }
+  function crossDutySideLedgerIssue(teacher,date,reserve,floor,ignoredRecordKey='') {
+    // Reuse the same hard date/role checks, but intentionally pass no committee
+    // rows: the committee engine itself allows non-overlapping same-day duties.
+    // Side-ledger conflicts (another reserve/floor duty) must never be softened
+    // into a General Admin exception when moving a teacher into a committee.
+    return crossDutyTeacherIssue(teacher,date,[],reserve,floor,ignoredRecordKey);
+  }
+
   function validateCrossDutyGroup(target,teacher,reserve,floor) {
     if(!target||!['reserve','floor'].includes(target.kind))return 'حدد وجهة احتياط أو مراقبة دور صحيحة.';
     const day=dateKey(target.date),period=String(target.periodId||'').trim(),id=String(teacher?.id||'');
@@ -2330,6 +2338,8 @@ function renderKpis(rows,computed,validationDeferred=false) {
       const authorized=new Set([targetSeatId]);
       const ignored=new Set([String(targetRow.uid)]);
       const validation=withCrossDutyValidationState(rows,reserve,floor,labels,()=>{
+        const sideDutyIssue=crossDutySideLedgerIssue(sourceTeacher,dateKey(targetRow.date),reserve,floor);
+        if(sideDutyIssue)return {issue:sideDutyIssue};
         const issue=strictMovementEligibility(sourceTeacher,targetRow,rows,ignored,targetSlot,authorized);
         if(issue&&!issue.startsWith('استثناء إداري:'))return {issue};
         if(displacedTeacher&&operationType==='MOVE'){
@@ -2554,6 +2564,8 @@ function renderKpis(rows,computed,validationDeferred=false) {
         const target=placement.target,teacher=placement.source.teacher;
         if(target.kind==='committee'){
           const row=rows.find(item=>String(item.uid)===target.rowUid);
+          const sideDutyIssue=crossDutySideLedgerIssue(teacher,dateKey(row?.date),reserve,floor);
+          if(sideDutyIssue)return 'لا يمكن إسناد '+teacherName(teacher)+' إلى '+crossDutyRotationTaskLabel(target,row)+': '+sideDutyIssue;
           const issue=strictMovementEligibility(teacher,row,rows,new Set(),target.slot,authorizedSeats);
           seatIssueByTaskKey.set(target.key,issue||'');
           if(issue&&!issue.startsWith('استثناء إداري:'))
