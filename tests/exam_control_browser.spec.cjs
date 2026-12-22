@@ -23148,6 +23148,150 @@ test("teacher-day matrix drag and drop moves an occupied committee seat into tem
 });
 
 
+test("cross-duty movement atomically swaps a floor monitor with an occupied committee seat and supports targeted undo", async ({ page }) => {
+  const payload = buildCorrectionReleaseFixture(false);
+  const floorDuty = {
+    date:"2026/12/20", periodId:"1", subjectKey:"الرياضيات",
+    teacherId:"correction-release-math-teacher"
+  };
+  payload.floorMonitorAssignments = [floorDuty];
+  const calls = await openExam(page, {
+    role:"admin", payload, workspaceMode:false, url:APP_URL + "?mode=admin"
+  });
+  await expectExamBootComplete(page);
+  await ensureDistributionManagerOpen(page);
+  await page.locator("#edm-home-edit").click();
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamDistributionWorkspace?.activeMode || null
+  ), { timeout:15000 }).toBe("edit");
+
+  const editor = page.locator("#edm-interactive-editor");
+  await editor.locator('[data-editor-view="matrix"]').click();
+  await editor.locator("[data-editor-day]").selectOption("2026/12/20");
+  const sourceDuty = editor.locator(
+    '[data-editor-duty-source="true"][data-editor-duty-type="floor"]' +
+    '[data-editor-duty-teacher="correction-release-math-teacher"]'
+  );
+  const targetCommittee = editor.locator(
+    'button[data-editor-matrix-select="true"][data-editor-uid="correction-release-math-exam_c1"]' +
+    '[data-editor-slot="inv1"]'
+  );
+  await expect(sourceDuty).toBeVisible();
+  await expect(targetCommittee).toBeVisible();
+  await sourceDuty.click();
+  await targetCommittee.click();
+
+  const dialog = editor.locator("#edm-ie-cross-duty-dialog");
+  await expect(dialog).toBeVisible();
+  await dialog.locator('[data-cross-duty-mode="SWAP"]').click();
+  await expect(dialog.locator("[data-cross-duty-confirm]")).toBeEnabled();
+  await dialog.locator("[data-cross-duty-confirm]").click();
+  await expect(dialog).toHaveCount(0);
+
+  await expect.poll(() => {
+    const saved = calls.latestCloudPayload();
+    const row = saved?.officialEditWorkspace?.payload?.assignments
+      ?.find(item => item.uid === "correction-release-math-exam_c1");
+    const floor = saved?.floorMonitorAssignments || [];
+    return {
+      monitor:row?.inv1Id || "",
+      mathCount:floor.filter(item => item.teacherId === "correction-release-math-teacher").length,
+      displacedCount:floor.filter(item => item.teacherId === "correction-release-monitor-1").length
+    };
+  }, { timeout:15000 }).toEqual({
+    monitor:"correction-release-math-teacher", mathCount:0, displacedCount:1
+  });
+
+  await editor.locator("[data-editor-undo]").click();
+  await expect.poll(() => {
+    const saved = calls.latestCloudPayload();
+    const row = saved?.officialEditWorkspace?.payload?.assignments
+      ?.find(item => item.uid === "correction-release-math-exam_c1");
+    const floor = saved?.floorMonitorAssignments || [];
+    return {
+      monitor:row?.inv1Id || "",
+      mathCount:floor.filter(item => item.teacherId === "correction-release-math-teacher").length,
+      displacedCount:floor.filter(item => item.teacherId === "correction-release-monitor-1").length
+    };
+  }, { timeout:15000 }).toEqual({
+    monitor:"correction-release-monitor-1", mathCount:1, displacedCount:0
+  });
+  expect(calls.filter(call => call.action === "save_assignment_movement")).toHaveLength(2);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
+
+test("cross-duty movement transfers a committee monitor into reserve and undo restores only that record", async ({ page }) => {
+  const payload = buildCorrectionReleaseFixture(false);
+  const reserveDuty = {
+    date:"2026/12/20", periodId:"1",
+    teacherId:"correction-release-monitor-2",
+    displayName:"مراقب اللجنة الثاني", manualOnly:false
+  };
+  payload.reserveTeacherAssignments = [reserveDuty];
+  const calls = await openExam(page, {
+    role:"admin", payload, workspaceMode:false, url:APP_URL + "?mode=admin"
+  });
+  await expectExamBootComplete(page);
+  await ensureDistributionManagerOpen(page);
+  await page.locator("#edm-home-edit").click();
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamDistributionWorkspace?.activeMode || null
+  ), { timeout:15000 }).toBe("edit");
+
+  const editor = page.locator("#edm-interactive-editor");
+  await editor.locator('[data-editor-view="matrix"]').click();
+  await editor.locator("[data-editor-day]").selectOption("2026/12/20");
+  const sourceCommittee = editor.locator(
+    'button[data-editor-matrix-select="true"][data-editor-uid="correction-release-math-exam_c1"]' +
+    '[data-editor-slot="inv1"]'
+  );
+  const targetReserve = editor.locator(
+    '[data-editor-duty-source="true"][data-editor-duty-type="reserve"]' +
+    '[data-editor-duty-teacher="correction-release-monitor-2"]'
+  );
+  await expect(sourceCommittee).toBeVisible();
+  await expect(targetReserve).toBeVisible();
+  await sourceCommittee.click();
+  await targetReserve.click();
+
+  const dialog = editor.locator("#edm-ie-cross-duty-dialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator("[data-cross-duty-confirm]")).toBeEnabled();
+  await dialog.locator("[data-cross-duty-confirm]").click();
+  await expect(dialog).toHaveCount(0);
+
+  await expect.poll(() => {
+    const saved = calls.latestCloudPayload();
+    const row = saved?.officialEditWorkspace?.payload?.assignments
+      ?.find(item => item.uid === "correction-release-math-exam_c1");
+    const reserve = saved?.reserveTeacherAssignments || [];
+    return {
+      monitor:row?.inv1Id || "",
+      sourceCount:reserve.filter(item => item.teacherId === "correction-release-monitor-1").length,
+      originalCount:reserve.filter(item => item.teacherId === "correction-release-monitor-2").length
+    };
+  }, { timeout:15000 }).toEqual({
+    monitor:"", sourceCount:1, originalCount:1
+  });
+
+  await editor.locator("[data-editor-undo]").click();
+  await expect.poll(() => {
+    const saved = calls.latestCloudPayload();
+    const row = saved?.officialEditWorkspace?.payload?.assignments
+      ?.find(item => item.uid === "correction-release-math-exam_c1");
+    const reserve = saved?.reserveTeacherAssignments || [];
+    return {
+      monitor:row?.inv1Id || "",
+      sourceCount:reserve.filter(item => item.teacherId === "correction-release-monitor-1").length,
+      originalCount:reserve.filter(item => item.teacherId === "correction-release-monitor-2").length
+    };
+  }, { timeout:15000 }).toEqual({
+    monitor:"correction-release-monitor-1", sourceCount:0, originalCount:1
+  });
+  expect(calls.filter(call => call.action === "save_assignment_movement")).toHaveLength(2);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
+
 test("reserve teacher manager saves compact period-specific lists and prints them above floor monitors", async ({ page }) => {
   const payload = buildWorkspaceApprovalFixture();
   payload.floorMonitorAssignments = [
