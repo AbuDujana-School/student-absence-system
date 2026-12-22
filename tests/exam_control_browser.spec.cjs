@@ -1516,10 +1516,12 @@ test("correction release cohort blocks a direct SWAP between occupied committee 
   await editor.locator('[data-editor-view="matrix"]').click();
   await editor.locator("[data-editor-day]").selectOption(releaseDate);
   const committeeOne = editor.locator(
-    '[data-editor-pick-seat="correction-release-science-exam_c1|inv1"]'
+    '.matrix-task.committee[data-editor-matrix-select="true"]' +
+    '[data-editor-uid="correction-release-science-exam_c1"][data-editor-slot="inv1"]'
   );
   const committeeTwo = editor.locator(
-    '[data-editor-pick-seat="correction-release-science-exam_c2|inv1"]'
+    '.matrix-task.committee[data-editor-matrix-select="true"]' +
+    '[data-editor-uid="correction-release-science-exam_c2"][data-editor-slot="inv1"]'
   );
   await expect(committeeOne).toBeVisible();
   await expect(committeeTwo).toBeVisible();
@@ -19191,6 +19193,12 @@ test("general admin can assign monitoring on a floor-duty day with an audited ex
   await expect(assignmentDialog.locator("[data-eame-confirm]")).toBeEnabled();
   await assignmentDialog.locator("[data-eame-confirm]").click();
   await expect(assignmentDialog).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamInteractiveAssignmentEditor.hasUnsavedChanges
+  ), { timeout: 15000 }).toBe(false);
+  await expect.poll(() => calls.latestCloudPayload()?.officialEditWorkspace?.payload?.assignments
+    ?.find(item => item.uid === "duty-day-two_c1")?.inv1Id || "", { timeout: 15000 })
+    .toBe("duty-swap-teacher-3");
 
   const result = await page.evaluate(() => {
     const row = state.assignments.find(item => item.uid === "duty-day-two_c1");
@@ -20300,7 +20308,8 @@ test("teacher-by-day matrix shows committee duties and leaves no-duty cells whit
   await expect(matrix).toBeVisible();
   const sortedTeacherIds = await matrix.locator("tbody tr[data-editor-matrix-teacher]")
     .evaluateAll(rows => rows.map(row => row.getAttribute("data-editor-matrix-teacher")));
-  expect(sortedTeacherIds.indexOf("duty-swap-teacher-1")).toBeLessThan(sortedTeacherIds.indexOf("duty-swap-teacher-3"));
+  // The teacher available on the focused day must rank before an existing committee duty.
+  expect(sortedTeacherIds.indexOf("duty-swap-teacher-3")).toBeLessThan(sortedTeacherIds.indexOf("duty-swap-teacher-1"));
   const storagePosition = await editor.locator(".edm-ie-storage").evaluate(element => getComputedStyle(element).position);
   expect(storagePosition).not.toBe("sticky");
   await expect(matrix.locator("thead th")).toHaveCount(8);
