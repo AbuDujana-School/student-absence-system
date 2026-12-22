@@ -3307,6 +3307,9 @@ function renderKpis(rows,computed,validationDeferred=false) {
       // Preserve the explicitly audited Grade 9 nationality exception only;
       // every other candidate warning remains a hard movement block.
       if(issue&&!isAllowedMovementGrade9NationalityOverride(issue,target))return issue;
+      // Return the allowed warning as metadata so the confirmed assignment
+      // records the nationality override in the row and its audit trail.
+      if(issue)return issue;
     }else{
       const scheduledRows=[
         ...(Array.isArray(rows)?rows:[]),
