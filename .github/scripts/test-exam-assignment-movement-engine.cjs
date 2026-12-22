@@ -280,7 +280,10 @@ assert.match(crossDutyConfirmSource, /crossDutyStableJson\(rebuilt\.source\)/);
 assert.match(crossDutyConfirmSource, /saveDraft\(\{atomicAssignmentMovement:true\}\)/);
 assert.match(crossDutyConfirmSource, /state\.assignments=cloneRows\(before\.rows\)/);
 assert.match(crossDutyUndoSource, /applyCrossDutyLedgerUndo\(entry,reserve,floor,labels\)/);
-assert.match(crossDutyUndoSource, /crossDutyStableJson\(current\)!==crossDutyStableJson\(delta\.after\|\|null\)/);
+const crossDutyLedgerUndoSource = extractFunction(editor, "applyCrossDutyLedgerUndo");
+assert.match(crossDutyUndoSource, /applyCrossDutyLedgerUndo\(entry,reserve,floor,labels\)/);
+assert.match(crossDutyLedgerUndoSource, /crossDutyStableJson\(current\)!==crossDutyStableJson\(delta\.after\|\|null\)/,
+  "Cross-duty undo must reject a changed current ledger record before applying its inverse delta.");
 assert.match(crossDutyUndoSource, /saveDraft\(\{atomicAssignmentMovement:true\}\)/);
 assert.match(crossDutyUndoSource, /state\.assignments=cloneRows\(current\.rows\)/);
 assert.match(browserTests, /cross-duty movement atomically swaps a floor monitor/);
