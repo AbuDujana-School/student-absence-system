@@ -1432,6 +1432,8 @@ test("correction release cohort blocks an individual committee move and preserve
   ), { timeout: 15000 }).toBe("edit");
   const editor = page.locator("#edm-interactive-editor");
   await editor.locator("[data-editor-day]").selectOption(releaseDate);
+  const editor = page.locator("#edm-interactive-editor");
+  await editor.locator("[data-editor-day]").selectOption(releaseDate);
   const correctionTeacher = editor.locator(
     '[data-editor-pool="unassigned"] [data-editor-pick-storage="' + mathTeacherId + '"]'
   );
@@ -21498,15 +21500,19 @@ test("assigning an available teacher to an occupied committee seat requires an e
   await expect.poll(()=>calls.latestCloudPayload()?.officialEditWorkspace?.payload?.assignments
     ?.find(row=>row.uid==="pool-assign-exam_c1")?.inv1Id||"",{timeout:15000})
     .toBe("pool-assign-available");
+  await expect.poll(()=>page.evaluate(()=>
+    window.ExamInteractiveAssignmentEditor.hasUnsavedChanges
+  ),{timeout:15000}).toBe(false);
   const saved = await page.evaluate(()=>({
     assigned:state.assignments.find(row=>row.uid==="pool-assign-exam_c1")?.inv1?.id||"",
+    official:StorageManager.serialize().officialSnapshot.assignments
+      .find(row=>row.uid==="pool-assign-exam_c1")?.inv1Id||"",
     held:window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds,
-    unsaved:window.ExamInteractiveAssignmentEditor.hasUnsavedChanges,
     audit:state.auditLog.map(row=>String(row.details||"")).join(" ")
   }));
   expect(saved.assigned).toBe("pool-assign-available");
+  expect(saved.official).toBe("pool-assign-current");
   expect(saved.held).toContain("pool-assign-current");
-  expect(saved.unsaved).toBe(false);
   expect(saved.audit).toContain("الحفظ المؤقت باختيار المستخدم");
 });
 
