@@ -162,8 +162,11 @@ assert.match(editor, /class="matrix-task '\+\(invalid\?'release-warning':'correc
   'Correction duties must render with a stable correction task class distinct from release warnings.');
 assert.match(editor, /matrix-task\.correction\{background:#dcfce7;border-color:#86efac;color:#166534\}/,
   'Correction duties must use the dedicated green matrix task styling.');
-assert.ok(editor.includes(" class=\"matrix-task floor card-supervisor '+(floorSelected?'selected':'')+'\""),
-  'Floor-monitor duties must render with their supervisor task class.');
+assert.ok(
+  editor.includes(" class=\"matrix-task floor card-supervisor '+(floorSelected?'selected':'')+") &&
+  editor.includes("cross-duty-rotation-selected"),
+  'Floor-monitor duties must retain their supervisor task class and support mixed-duty rotation highlighting.'
+);
 assert.match(editor, /matrix-task\.floor\{background:#fce7f3;border-color:#f9a8d4;color:#9d174d\}/,
   'Floor-monitor duties must use the dedicated pink matrix task styling.');
 assert.match(editor, /function getFloorDutyChecker\(\)[\s\S]*?assignments:state\?\.assignments/,
