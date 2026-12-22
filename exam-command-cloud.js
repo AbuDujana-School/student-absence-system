@@ -726,12 +726,23 @@ async function saveExamAssignmentMovementDraft() {
     examCloudSaveTimer = null;
   }
   const queued = examCloudPendingPayload;
-  if (!queued || queued.schemaVersion !== 8 ||
+  const editWorkspace = queued?.officialEditWorkspace?.mode === 'edit'
+    ? queued.officialEditWorkspace
+    : queued?.workspace?.mode === 'edit' ? queued.workspace : null;
+  const draftLedgers = editWorkspace?.independentLedgers;
+  const baseLedgers = editWorkspace?.independentLedgersBase;
+  const hasLedgerBundle = value => value && typeof value === 'object' && !Array.isArray(value) &&
+    Array.isArray(value.reserveTeacherAssignments) &&
+    Array.isArray(value.floorMonitorAssignments) &&
+    value.floorMonitorSubjectLabels && typeof value.floorMonitorSubjectLabels === 'object' &&
+    !Array.isArray(value.floorMonitorSubjectLabels);
+  if (!queued || queued.schemaVersion !== 8 || !editWorkspace ||
+      !hasLedgerBundle(draftLedgers) || !hasLedgerBundle(baseLedgers) ||
       !Array.isArray(queued.reserveTeacherAssignments) ||
       !Array.isArray(queued.floorMonitorAssignments) ||
       !queued.floorMonitorSubjectLabels || typeof queued.floorMonitorSubjectLabels !== 'object' ||
       Array.isArray(queued.floorMonitorSubjectLabels)) {
-    showToast('تعذر تجهيز حزمة الحركة الذرية؛ تأكد من وجود المسودة وسجلي الاحتياط ومراقبي الدور.', 'error');
+    showToast('تعذر تجهيز حزمة الحركة الذرية؛ يجب أن تحتوي مسودة التعديل على سجلي التكليفات وقاعدة السجلات الرسمية.', 'error');
     return { ok:false, error:'حزمة الحركة الذرية غير مكتملة.', revision:examCloudRevision };
   }
 
@@ -751,12 +762,22 @@ async function saveExamAssignmentMovementDraft() {
     if (pending && pending.schemaVersion === 8) {
       // A newer ordinary edit may arrive while this request is in flight.
       // Keep that edit, but carry forward the ledgers acknowledged atomically here.
-      examCloudPendingPayload = {
-        ...pending,
-        reserveTeacherAssignments:snapshot.reserveTeacherAssignments,
-        floorMonitorAssignments:snapshot.floorMonitorAssignments,
-        floorMonitorSubjectLabels:snapshot.floorMonitorSubjectLabels
-      };
+      const savedEditWorkspace = snapshot.officialEditWorkspace?.mode === 'edit'
+        ? snapshot.officialEditWorkspace : snapshot.workspace;
+      const pendingEditKey = pending.officialEditWorkspace?.mode === 'edit'
+        ? 'officialEditWorkspace' : pending.workspace?.mode === 'edit' ? 'workspace' : null;
+      if (savedEditWorkspace && pendingEditKey) {
+        examCloudPendingPayload = {
+          ...pending,
+          [pendingEditKey]: {
+            ...pending[pendingEditKey],
+            independentLedgers:savedEditWorkspace.independentLedgers,
+            independentLedgersBase:savedEditWorkspace.independentLedgersBase
+          }
+        };
+      } else {
+        examCloudPendingPayload = pending;
+      }
     }
     const localPayload = examCloudPendingPayload || snapshot;
     const localSaved = writeExamLocalCache(localPayload, examCloudRevision);
