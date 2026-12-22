@@ -1975,6 +1975,32 @@ function renderKpis(rows,computed,validationDeferred=false) {
     // below by refreshManualSameDayOverrides.
     const authorizedRowUids=new Set(command.authorizedSeatIds
       .map(id=>seatById.get(id)?.row?.uid).filter(Boolean).map(String));
+    // A MOVE/ASSIGN may place an explicitly displaced monitor into temporary
+    // hold. That is still an individual removal from a real seat, so do not
+    // allow it to bypass a correction cohort, an explicit exception or a
+    // saved reserve duty merely because the teacher is not in the new seats.
+    for(const heldId of command.heldTeacherIds||[]){
+      const origin=rowsCache.find(row=>['inv1','inv2'].some(slot=>
+        String(row?.[slot]?.id||'')===String(heldId)));
+      const originSlot=origin
+        ? ['inv1','inv2'].find(slot=>String(origin?.[slot]?.id||'')===String(heldId))
+        : '';
+      const displacedTeacher=rosterTeacher(heldId);
+      if(!origin||!originSlot||!displacedTeacher){
+        closeMovementDialog();
+        notify('تعذر التحقق من شاغل المقعد المزاح؛ أُلغيت الحركة دون تعديل.','error');
+        return false;
+      }
+      const displacementIssue=strictMovementEligibility(
+        displacedTeacher,origin,rowsCache,authorizedRowUids,originSlot,authorized
+      );
+      if(displacementIssue&&!displacementIssue.startsWith('استثناء إداري:')){
+        closeMovementDialog();
+        notify('رُفضت الحركة؛ لا يجوز إزاحة '+teacherName(displacedTeacher)+
+          ' من مقعده: '+displacementIssue+' لم يتغير التوزيع.','error');
+        return false;
+      }
+    }
     const movementValidationIssues=new Map();
     for(const change of command.assignments){
       if(!change.assignedTeacherId)continue;
@@ -2115,10 +2141,15 @@ function renderKpis(rows,computed,validationDeferred=false) {
     if(source.fromUid===String(targetUid)&&sourceSlot===targetSlot){selected=null;render();return false;}
     const targetPerson=clonePerson(target[targetSlot]);
     if(which==='edit'&&!sourceRow&&targetPerson?.id){
-      if(['grade9','grade10','grade11'].includes(stageKey(target))&&!paid(target))
+      const targetStage=stageKey(target);
+      if(['grade9','grade10','grade11'].includes(targetStage)&&!paid(target))
         return previewPoolAssignment(source.teacherId,targetUid,targetSlot);
-      notify('لا يمكن إزاحة شاغل هذا المقعد تلقائياً؛ الصف 12 والمهام خارج 9–11 تبقى مستقلة.','warning');
-      return false;
+      if(!paid(target)&&targetStage!=='grade12'){
+        notify('هذا المقعد خارج نطاق محرك 9–11 ولا يندرج تحت مسار الصف 12 المدفوع.','warning');
+        return false;
+      }
+      // Grade 12 remains on its independent paid-roster editor path. It must
+      // not be routed through the 9–11 movement engine or affect core fairness.
     }
     const ignored=new Set([String(targetUid)]);if(source.fromUid)ignored.add(String(source.fromUid));
     const person=rosterTeacher(source.teacherId);if(!person){notify('لم نعثر على المعلم في دليل المدرسة.','error');return false;}
