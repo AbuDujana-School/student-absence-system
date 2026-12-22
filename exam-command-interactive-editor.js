@@ -1640,9 +1640,8 @@ function renderKpis(rows,computed,validationDeferred=false) {
   }
   async function undoMovementCommand(entry) {
     if(currentMode()!=='edit'||!entry?.command||movementUndoBusy)return false;
-    if(hasUnsavedChanges){
-      notify('احفظ التغييرات الحالية أولاً حتى لا يتداخل التراجع مع حفظ آخر.','warning');return false;
-    }
+    // The inverse is seat-scoped; unrelated unsaved rows remain untouched and
+    // are included in the same validated draft write after the targeted reversal.
     movementUndoBusy=true;
     try{
       const revision=movementRevision();
