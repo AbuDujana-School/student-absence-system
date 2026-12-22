@@ -489,22 +489,31 @@ assert.ok(html.includes('async function saveTeacherExcuseChanges()') &&
 assert.match(interactiveEditor, /function candidateIssue\([\s\S]*?sameDayRows\.length[\s\S]*?let furthestEnd=-Infinity,hasOverlap=false;[\s\S]*?if\(item\.start<furthestEnd\)hasOverlap=true;[\s\S]*?furthestEnd=Math\.max\(furthestEnd,item\.end\)/,
   'Manual edit must reject overlapping same-day committee intervals, including nested intervals that do not overlap the immediately preceding interval.');
 const sameDayOverrideRefreshStart = interactiveEditor.indexOf('function refreshManualSameDayOverrides(');
-const sameDayOverrideRefreshTail = interactiveEditor.slice(sameDayOverrideRefreshStart + 1);
-const sameDayOverrideRefreshNext = /\\n  (?:async )?function [A-Za-z0-9_$]+\\(/.exec(sameDayOverrideRefreshTail);
-const sameDayOverrideRefreshEnd = sameDayOverrideRefreshNext
-  ? sameDayOverrideRefreshStart + 1 + sameDayOverrideRefreshNext.index
-  : interactiveEditor.length;
-const sameDayOverrideRefresh = interactiveEditor.slice(sameDayOverrideRefreshStart, sameDayOverrideRefreshEnd);
-assert.ok(sameDayOverrideRefreshStart >= 0, 'Same-day override refresh must remain independently testable.');
-assert.match(sameDayOverrideRefresh, /affectedIds\\.has\\(id\\)/,
-  'The global refresh path must still scope validation to affected teachers when requested.');
-assert.match(sameDayOverrideRefresh, /if\\(authorizedRows&&!authorizedRows\\.has\\(String\\(row\\.uid\\|\\|''\\)\\)\\)return/,
+const sameDayOverrideRefreshEnd = interactiveEditor.indexOf(
+  '\n  function markNationalityException(', sameDayOverrideRefreshStart + 1
+);
+const sameDayOverrideRefresh = interactiveEditor.slice(
+  sameDayOverrideRefreshStart,
+  sameDayOverrideRefreshEnd > sameDayOverrideRefreshStart
+    ? sameDayOverrideRefreshEnd
+    : interactiveEditor.length
+);
+assert.ok(sameDayOverrideRefreshStart >= 0 && sameDayOverrideRefreshEnd > sameDayOverrideRefreshStart,
+  'Same-day override refresh must remain independently testable.');
+assert.ok(sameDayOverrideRefresh.includes('affectedIds.has(id)'),
+  'Scoped refresh must still validate only teachers affected by a move.');
+assert.ok(sameDayOverrideRefresh.includes("if(authorizedRows&&!authorizedRows.has(String(row.uid||'')))return;"),
   'A seat movement must not rewrite same-day metadata outside its authorized rows.');
-assert.match(sameDayOverrideRefresh, /group\\.rows\\.length<2[\\s\\S]*?furthestEnd=Math\\.max\\(furthestEnd,item\\.end\\)/,
-  'Same-day refresh must preserve the original overlap and interval validation.');
-assert.match(sameDayOverrideRefresh, /const outside=group\\.rows\\.filter\\(item=>!authorizedRows\\.has\\(String\\(item\\.uid\\|\\|''\\)\\)\\)/,
+assert.ok(sameDayOverrideRefresh.includes('group.rows.length<2') &&
+  sameDayOverrideRefresh.includes('if(item.start<furthestEnd)hasOverlap=true;') &&
+  sameDayOverrideRefresh.includes('furthestEnd=Math.max(furthestEnd,item.end);'),
+  'Same-day refresh must preserve interval and nested-overlap validation.');
+assert.ok(sameDayOverrideRefresh.includes("const outside=group.rows.filter(item=>!authorizedRows.has(String(item.uid||'')));") &&
+  sameDayOverrideRefresh.includes('outside.some(item=>!Array.isArray(item.manualSameDayAssignmentOverrideTeacherIds)||') &&
+  sameDayOverrideRefresh.includes('.includes(group.id)))return false;'),
   'Scoped movement must reject inconsistent outside markers instead of repairing another row.');
-assert.match(sameDayOverrideRefresh, /group\\.rows\\.filter\\(item=>!authorizedRows\\|\\|authorizedRows\\.has\\(String\\(item\\.uid\\|\\|''\\)\\)\\)/,
+assert.ok(sameDayOverrideRefresh.includes("group.rows.filter(item=>!authorizedRows||authorizedRows.has(String(item.uid||'')))") &&
+  sameDayOverrideRefresh.includes('item.manualSameDayAssignmentOverrideTeacherIds.push(group.id)'),
   'Only authorized committee rows may receive new same-day override metadata.');
 assert.match(interactiveEditor, /function crossDayEligibleSeats\([\s\S]*?function showCrossDayTargetPicker\([\s\S]*?function moveMatrixCardAcrossDays\(/,
   'The teacher-day matrix must support cross-date moves by selecting an eligible committee seat on the destination day.');
