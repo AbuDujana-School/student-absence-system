@@ -151,7 +151,7 @@
         heldTeacherIds,
         direction,
         sourceSeatId: kind === 'MOVE' ? String(options?.sourceSeatId || '') : '',
-        targetSeatId: kind === 'MOVE' ? String(options?.targetSeatId || '') : '',
+        targetSeatId: ['MOVE','ASSIGN'].includes(kind) ? String(options?.targetSeatId || '') : '',
         displacedDestination: ['MOVE','ASSIGN'].includes(kind) ? String(options?.displacedDestination || '') : '',
         assignedTeacherId: kind === 'ASSIGN' ? String(options?.assignedTeacherId || '') : '',
         rotateSeatIds: kind === 'ROTATE' ? (Array.isArray(options?.seatIds) ? options.seatIds.map(String) : []) : []
