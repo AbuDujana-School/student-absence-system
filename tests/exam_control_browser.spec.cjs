@@ -23153,6 +23153,101 @@ test("reserve teacher manager derives Grade 11 periods from per-class official s
 });
 
 
+
+test("daily signature Word export includes the 22 December reserve and floor-monitor tables while an edit workspace is open", async ({ page }) => {
+  const payload = buildPrintCenterPayload();
+  const selectedDate = "2026/12/22";
+  const grade9Exam = payload.examSchedule.find(exam =>
+    exam.date === selectedDate && exam.stageId === "grade9"
+  );
+  expect(grade9Exam, "the official fixture must include a Grade 9 exam on 22 December").toBeTruthy();
+  // The official signature sheet uses its resolved display period number;
+  // this 08:00 slot is period 1 even when the raw schedule leaves periodId blank.
+  const periodId = String(grade9Exam.periodId || grade9Exam.periodNumber || "1");
+  const subjectKey = String(grade9Exam.subject || "").trim();
+  expect(subjectKey).toBeTruthy();
+
+  payload.distributionDirty = false;
+  payload.distributionVersion = 18;
+  payload.lastDistributedAt = "2026-12-18T06:00:00.000Z";
+  payload.reserveTeacherAssignments = [
+    { date:selectedDate, periodId, teacherId:"print-teacher-109", displayName:"معلم احتياط يوم الثلاثاء 1" },
+    { date:selectedDate, periodId, teacherId:"print-teacher-110", displayName:"معلم احتياط يوم الثلاثاء 2" }
+  ];
+  payload.floorMonitorAssignments = [
+    { date:selectedDate, periodId, subjectKey, teacherId:"print-teacher-111" }
+  ];
+  payload.floorMonitorSubjectLabels = {
+    [selectedDate + "|" + periodId + "|" + subjectKey]:"مراقب الدور — " + subjectKey
+  };
+
+  // Do not disable workspace mode: the actual print route must read the official
+  // snapshot while the administrator's edit workspace remains open.
+  const calls = await openExam(page, { role:"admin", payload });
+  await expectExamBootComplete(page);
+  await expect.poll(() => page.evaluate(() => window.ExamDistributionWorkspace?.activeMode || ""))
+    .not.toBe("");
+  const liveLedgerDiagnostics = await page.evaluate(date => ({
+    mode:window.ExamDistributionWorkspace?.activeMode || "",
+    reserve:state.reserveTeacherAssignments.filter(item => item.date === date),
+    floor:state.floorMonitorAssignments.filter(item => item.date === date),
+    scheduled:getActiveCommittees().filter(record => record.date === date).map(record => ({
+      stageId:record.stageId, periodId:record.periodId || "", startMin:record.startMin,
+      subject:record.subject, uid:record.uid
+    }))
+  }), selectedDate);
+  expect(liveLedgerDiagnostics.reserve, JSON.stringify(liveLedgerDiagnostics)).toHaveLength(2);
+  expect(liveLedgerDiagnostics.floor, JSON.stringify(liveLedgerDiagnostics)).toHaveLength(1);
+
+  await page.locator("#btn-print-menu").click();
+  await expect(page.locator("#official-print-center-controls")).toBeVisible();
+  await page.locator("#official-print-date-mode").selectOption("single");
+  await page.evaluate(() => window.ExamOfficialPrintCenter.refreshDateOptions());
+  const dates = await page.locator("#official-print-date-single option").evaluateAll(options =>
+    options.map(option => option.value).filter(Boolean)
+  );
+  expect(dates).toContain(selectedDate);
+  await page.locator("#official-print-date-single").selectOption(selectedDate);
+
+  // The PDF preview is the reference data source: verify both independent
+  // ledgers have actually reached the same per-period HTML before Word conversion.
+  await page.locator('[data-official-preview-kind="signature"]').click();
+  await expect(page.locator("#official-print-preview-dialog")).toBeVisible();
+  const preview = await page.frameLocator('iframe[title="معاينة المستند الرسمي قبل الطباعة"]')
+    .locator(".os-page").evaluateAll(pages => ({
+      reserveNames:pages.flatMap(page => [...page.querySelectorAll(
+        ".reserve-duty-section .floor-name"
+      )].map(node => node.textContent.trim())),
+      floorNames:pages.flatMap(page => [...page.querySelectorAll(
+        ".floor-monitor-duty-section .floor-name"
+      )].map(node => node.textContent.trim())),
+      dutyPages:pages.filter(page => page.querySelector(".signature-duty-grid")).length
+    }));
+  expect(preview.reserveNames).toEqual([
+    "معلم احتياط يوم الثلاثاء 1",
+    "معلم احتياط يوم الثلاثاء 2"
+  ]);
+  expect(preview.floorNames, JSON.stringify({ liveLedgerDiagnostics, preview, periodId, subjectKey })).toContain("معلم اختبار 111");
+  expect(preview.dutyPages).toBeGreaterThan(0);
+  await page.locator("#official-print-preview-dialog [data-preview-close]").click();
+  await expect(page.locator("#official-print-preview-dialog")).toHaveCount(0);
+
+  const downloadPromise = page.waitForEvent("download");
+  await page.locator('[data-official-word-kind="signature"]').click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/\.docx$/);
+  const downloadPath = await download.path();
+  expect(downloadPath).toBeTruthy();
+  const packageText = fs.readFileSync(downloadPath).toString("utf8");
+  expect(packageText).toContain("كشف التوقيع على المراقبة");
+  expect(packageText).toContain("الاحتياط");
+  expect(packageText).toContain("مراقب الدور");
+  expect(packageText).toContain("معلم احتياط يوم الثلاثاء 1");
+  expect(packageText).toContain("معلم احتياط يوم الثلاثاء 2");
+  expect(packageText).toContain("معلم اختبار 111");
+  expect(calls.filter(call => call.action === "get_state")).toHaveLength(1);
+});
+
 test("daily signature Word export downloads an editable DOCX using the selected official date", async ({ page }) => {
   const payload = buildDutySwapFixture();
   payload.distributionDirty = false;
