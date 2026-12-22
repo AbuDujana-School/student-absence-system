@@ -33,10 +33,10 @@ assert.doesNotMatch(confirm, /temporaryHoldIds\.add|runAutoAllocation|approve\(\
   "free-day coverage must not send teachers to temporary hold, rerun the allocator, or approve silently");
 assert.match(confirm, /لم تُمس مجموعة التصحيح/,
   "the audit entry must explicitly preserve the correction cohort");
-assert.ok(html.includes("./exam-command-interactive-editor.js?v=20261222-targeted-undo-5"));
-assert.ok(sw.includes("./exam-command-interactive-editor.js?v=20261222-targeted-undo-5"));
-assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v380'"));
-assert.ok(sw.includes("const RUNTIME_CACHE = 'abudujana-static-v244'"));
-assert.ok(index.includes('content="2026-12-22-exam-assignment-movement-engine-6"'));
-assert.ok(index.includes('./sw.js?v=20261222-exam-assignment-movement-engine-6'));
+assert.ok(html.includes("./exam-command-interactive-editor.js?v=20261222-atomic-movement-save-1"));
+assert.ok(sw.includes("./exam-command-interactive-editor.js?v=20261222-atomic-movement-save-1"));
+assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v381'"));
+assert.ok(sw.includes("const RUNTIME_CACHE = 'abudujana-static-v245'"));
+assert.ok(index.includes('content="2026-12-22-exam-assignment-movement-engine-7"'));
+assert.ok(index.includes('./sw.js?v=20261222-exam-assignment-movement-engine-7'));
 console.log("Free-day auto-cover safety guards passed.");
