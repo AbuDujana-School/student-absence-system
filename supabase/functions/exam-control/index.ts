@@ -28,6 +28,19 @@ function reply(status: number, body: Record<string, unknown>): Response {
   return new Response(JSON.stringify(body), { status, headers: corsHeaders });
 }
 
+function canonicalExamEnvelope(value: unknown): string {
+  const normalize = (item: any): any => {
+    if (Array.isArray(item)) return item.map(normalize);
+    if (item && typeof item === "object") {
+      const output: Record<string, unknown> = {};
+      for (const key of Object.keys(item).sort()) output[key] = normalize(item[key]);
+      return output;
+    }
+    return item;
+  };
+  return JSON.stringify(normalize(value));
+}
+
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
 }
@@ -779,27 +792,68 @@ async function handle(req: Request): Promise<Response> {
             }
             requestedEnvelope = preserved;
           }
-          // Committee/workspace saves do not own the independent reserve list.
-          // Keep the server's latest reserve records, and keep the floor ledger too
-          // unless a general administrator explicitly sends its root-level copy.
-          // The latter is required for a date-only timetable move to migrate the
-          // floor assignments in the same revision-checked save.
+          const currentReserveLedger = storedReserveAssignments(currentPayload);
+          const currentFloorLedger = storedFloorMonitorLedger(currentPayload);
+          const currentOfficial = currentPayload.schemaVersion === 8 && isPlainObject(currentPayload.officialSnapshot)
+            ? currentPayload.officialSnapshot : currentPayload;
+          const currentEditWorkspace = isPlainObject(currentPayload.officialEditWorkspace) &&
+              currentPayload.officialEditWorkspace.mode === "edit"
+            ? currentPayload.officialEditWorkspace
+            : isPlainObject(currentPayload.workspace) && currentPayload.workspace.mode === "edit"
+              ? currentPayload.workspace : null;
+          const requestedOfficial = isPlainObject(requestedEnvelope.officialSnapshot)
+            ? requestedEnvelope.officialSnapshot : null;
+          const requestedRootLedgers = {
+            reserveTeacherAssignments: requestedEnvelope.reserveTeacherAssignments,
+            floorMonitorAssignments: requestedEnvelope.floorMonitorAssignments,
+            floorMonitorSubjectLabels: requestedEnvelope.floorMonitorSubjectLabels,
+          };
+          const currentOfficialLedgers = {
+            reserveTeacherAssignments: currentReserveLedger,
+            floorMonitorAssignments: currentFloorLedger.assignments,
+            floorMonitorSubjectLabels: currentFloorLedger.subjectLabels,
+          };
+          const draftLedgers = currentEditWorkspace?.independentLedgers;
+          const draftBaseLedgers = currentEditWorkspace?.independentLedgersBase;
+          const isWorkspaceLedgerPromotion = principal.isGeneralAdmin === true &&
+            isPlainObject(draftLedgers) && isPlainObject(draftBaseLedgers) &&
+            canonicalExamEnvelope(draftBaseLedgers) === canonicalExamEnvelope(currentOfficialLedgers) &&
+            canonicalExamEnvelope(draftLedgers) === canonicalExamEnvelope(requestedRootLedgers) &&
+            requestedOfficial !== null &&
+            Number(requestedOfficial.distributionVersion) ===
+              Number(currentOfficial.distributionVersion || 0) + 1 &&
+            requestedEnvelope.officialEditWorkspace == null &&
+            !(isPlainObject(requestedEnvelope.workspace) && requestedEnvelope.workspace.mode === "edit");
+          const hasActiveEditWorkspace = !!currentEditWorkspace;
+          // While an edit workspace is open, independent ledgers remain official at
+          // the envelope root. Only the same revision-checked approval that advances
+          // the official committee snapshot may promote the workspace ledger draft.
+          // Outside an edit workspace, retain the existing admin date-only floor-ledger
+          // update behavior and the independent reserve-save ownership boundary.
           const withIndependentReserve = attachIndependentReserveAssignments(
             requestedEnvelope,
-            storedReserveAssignments(currentPayload),
+            isWorkspaceLedgerPromotion
+              ? draftLedgers.reserveTeacherAssignments
+              : currentReserveLedger,
           );
-          const currentFloorLedger = storedFloorMonitorLedger(currentPayload);
           const suppliedFloorLedger = principal.isGeneralAdmin &&
             (Object.prototype.hasOwnProperty.call(requestedEnvelope, "floorMonitorAssignments") ||
               Object.prototype.hasOwnProperty.call(requestedEnvelope, "floorMonitorSubjectLabels"));
-          const floorLedgerForSave = suppliedFloorLedger
+          const floorLedgerForSave = isWorkspaceLedgerPromotion
             ? {
-                assignments: Array.isArray(requestedEnvelope.floorMonitorAssignments)
-                  ? requestedEnvelope.floorMonitorAssignments : currentFloorLedger.assignments,
-                subjectLabels: isPlainObject(requestedEnvelope.floorMonitorSubjectLabels)
-                  ? requestedEnvelope.floorMonitorSubjectLabels : currentFloorLedger.subjectLabels,
+                assignments: draftLedgers.floorMonitorAssignments,
+                subjectLabels: draftLedgers.floorMonitorSubjectLabels,
               }
-            : currentFloorLedger;
+            : hasActiveEditWorkspace
+              ? currentFloorLedger
+              : suppliedFloorLedger
+                ? {
+                    assignments: Array.isArray(requestedEnvelope.floorMonitorAssignments)
+                      ? requestedEnvelope.floorMonitorAssignments : currentFloorLedger.assignments,
+                    subjectLabels: isPlainObject(requestedEnvelope.floorMonitorSubjectLabels)
+                      ? requestedEnvelope.floorMonitorSubjectLabels : currentFloorLedger.subjectLabels,
+                  }
+                : currentFloorLedger;
           savePayload = attachIndependentFloorMonitorLedger(
             withIndependentReserve,
             floorLedgerForSave,
