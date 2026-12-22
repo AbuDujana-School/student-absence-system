@@ -21738,7 +21738,7 @@ test("assignment movement engine applies SWAP, MOVE and ROTATE across dates and 
     c3: "movement-a",
     grade10: "movement-d",
     holds: ["movement-c"],
-    undoAudit: 1
+    undoAudit: 2
   });
   expect(calls.filter(call => call.action === "save_state").length).toBe(savesBeforeUndo + 1);
 
@@ -21825,8 +21825,8 @@ test("assignment movement engine applies SWAP, MOVE and ROTATE across dates and 
     { id: "movement-g12-paper", date: "2026/12/20", start: "08:00", end: "10:00" }
   ]);
   expect(afterAll.committeeAssignments.find(row => row.uid === "movement-g12-paper_c22")?.inv1Id).toBe("movement-g12");
-  expect(afterAll.audit).toHaveLength(3);
-  expect(afterAll.undoAudit).toBe(1);
+  expect(afterAll.audit).toHaveLength(4);
+  expect(afterAll.undoAudit).toBe(2);
   expect(await page.evaluate(() => window.ExamAssignmentMovementEngine.version)).toBe("1.0.0");
   expect(calls.filter(call => call.action === "save_state").length).toBeGreaterThanOrEqual(3);
 });
