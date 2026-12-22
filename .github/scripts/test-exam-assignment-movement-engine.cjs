@@ -257,7 +257,7 @@ assert.match(cloud, /function saveExamAssignmentMovementDraft\(/);
 assert.match(cloud, /examControlRequest\('save_assignment_movement'/);
 assert.match(cloud, /saveAssignmentMovementDraft: saveExamAssignmentMovementDraft/);
 assert.match(browserTests, /body\.action === "save_assignment_movement"/);
-assert.match(browserTests, /atomicWrites\)\.toHaveLength\(6\)/);
+assert.match(browserTests, /atomicWrites\)\.toHaveLength\(7\)/);
 const crossDutyPlanSource = extractFunction(editor, "buildCrossDutyMovementPlan");
 const crossDutyGroupSource = extractFunction(editor, "validateCrossDutyGroup");
 const crossDutyConfirmSource = extractFunction(editor, "confirmCrossDutyMovement");
