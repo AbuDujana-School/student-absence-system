@@ -3375,11 +3375,13 @@
       resume: resumeExamDistributionWorkspace,
       switchTo: switchExamDistributionWorkspace,
       pause: pauseExamDistributionWorkspace,
+      getOfficialIndependentLedgers: function() {
+        return getOfficialExamIndependentLedgers();
+      },
       setOfficialIndependentLedgers: function(value) {
-        if (examDistributionWorkspace.activeMode) return false;
         const ledgers = cloneExamIndependentLedgers(value);
         examDistributionWorkspace.officialLedgers = cloneExamIndependentLedgers(ledgers);
-        setLiveExamIndependentLedgers(ledgers);
+        if (!examDistributionWorkspace.activeMode) setLiveExamIndependentLedgers(ledgers);
         return true;
       },
       saveDraft: async function(options = {}) {

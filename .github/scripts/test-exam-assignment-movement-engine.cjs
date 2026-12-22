@@ -416,7 +416,7 @@ assert.match(edge, /: hasActiveEditWorkspace\s*\? currentFloorLedger/);
 assert.match(payloadValidator, /independentLedgersBase/);
 assert.match(payloadValidator, /validWorkspaceIndependentLedgers\(workspace\.independentLedgers/);
 const printWhatsAppSource = extractFunction(printCenter, "whatsappDailyModel");
-assert.match(printWhatsAppSource, /withPrintDataSnapshot\(function\(\)/);
+assert.match(printWhatsAppSource, /withPrintDataSnapshot\(\s*function\s*\(\s*\)/);
 assert.ok(printWhatsAppSource.indexOf("withPrintDataSnapshot") < printWhatsAppSource.indexOf("state.reserveTeacherAssignments"),
   "WhatsApp must snapshot official reserves only after entering the official-read context");
 assert.match(browserTests, /cross-duty draft remains invisible to official signature print and WhatsApp until committee approval promotes both ledgers/);

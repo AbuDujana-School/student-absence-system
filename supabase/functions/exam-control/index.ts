@@ -777,7 +777,13 @@ async function handle(req: Request): Promise<Response> {
         currentStateForSave = isPlainObject(current) ? current : null;
         const currentPayload = isPlainObject(currentStateForSave?.payload)
           ? currentStateForSave.payload : null;
-        if (currentPayload?.schemaVersion === 8 && savePayload.schemaVersion !== 8) {
+        if (!isPlainObject(currentPayload)) {
+          return reply(409, {
+            error: "تعذر قراءة نسخة الكنترول الحالية بصيغة صالحة. لم نغيّر أي بيانات؛ حدّث الصفحة ثم أعد المحاولة.",
+            revision: Number(currentStateForSave?.revision || 0),
+          });
+        }
+        if (currentPayload.schemaVersion === 8 && savePayload.schemaVersion !== 8) {
           return reply(409, {
             error: "هذه الصفحة أقدم من بنية الكنترول الحالية. حدّث الصفحة قبل حفظ أي تعديل حتى لا تفقد سجلات الاحتياط ومراقبي الدور المستقلة.",
             revision: Number(currentStateForSave?.revision || 0),
@@ -813,10 +819,20 @@ async function handle(req: Request): Promise<Response> {
             floorMonitorAssignments: currentFloorLedger.assignments,
             floorMonitorSubjectLabels: currentFloorLedger.subjectLabels,
           };
-          const draftLedgers = currentEditWorkspace?.independentLedgers;
-          const draftBaseLedgers = currentEditWorkspace?.independentLedgersBase;
+          const draftLedgers = isPlainObject(currentEditWorkspace?.independentLedgers)
+            ? currentEditWorkspace.independentLedgers : null;
+          const draftBaseLedgers = isPlainObject(currentEditWorkspace?.independentLedgersBase)
+            ? currentEditWorkspace.independentLedgersBase : null;
+          const draftReserveAssignments = Array.isArray(draftLedgers?.reserveTeacherAssignments)
+            ? draftLedgers.reserveTeacherAssignments : null;
+          const draftFloorAssignments = Array.isArray(draftLedgers?.floorMonitorAssignments)
+            ? draftLedgers.floorMonitorAssignments : null;
+          const draftFloorSubjectLabels = isPlainObject(draftLedgers?.floorMonitorSubjectLabels)
+            ? draftLedgers.floorMonitorSubjectLabels : null;
           const isWorkspaceLedgerPromotion = principal.isGeneralAdmin === true &&
-            isPlainObject(draftLedgers) && isPlainObject(draftBaseLedgers) &&
+            draftLedgers !== null && draftBaseLedgers !== null &&
+            draftReserveAssignments !== null && draftFloorAssignments !== null &&
+            draftFloorSubjectLabels !== null &&
             canonicalExamEnvelope(draftBaseLedgers) === canonicalExamEnvelope(currentOfficialLedgers) &&
             canonicalExamEnvelope(draftLedgers) === canonicalExamEnvelope(requestedRootLedgers) &&
             requestedOfficial !== null &&
@@ -833,7 +849,7 @@ async function handle(req: Request): Promise<Response> {
           const withIndependentReserve = attachIndependentReserveAssignments(
             requestedEnvelope,
             isWorkspaceLedgerPromotion
-              ? draftLedgers.reserveTeacherAssignments
+              ? (draftReserveAssignments ?? currentReserveLedger)
               : currentReserveLedger,
           );
           const suppliedFloorLedger = principal.isGeneralAdmin &&
@@ -841,8 +857,8 @@ async function handle(req: Request): Promise<Response> {
               Object.prototype.hasOwnProperty.call(requestedEnvelope, "floorMonitorSubjectLabels"));
           const floorLedgerForSave = isWorkspaceLedgerPromotion
             ? {
-                assignments: draftLedgers.floorMonitorAssignments,
-                subjectLabels: draftLedgers.floorMonitorSubjectLabels,
+                assignments: draftFloorAssignments ?? currentFloorLedger.assignments,
+                subjectLabels: draftFloorSubjectLabels ?? currentFloorLedger.subjectLabels,
               }
             : hasActiveEditWorkspace
               ? currentFloorLedger

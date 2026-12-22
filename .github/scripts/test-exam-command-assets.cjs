@@ -674,6 +674,8 @@ assert.ok(cloud.includes('saveFloorMonitorAssignments: saveExamFloorMonitorAssig
   floorSaveSource.includes('window.ExamControlCloud.saveFloorMonitorAssignments') &&
   !floorSaveSource.includes('persistDutyEditAtomically') &&
   !floorSaveSource.includes('requireDraftEditWorkspaceAccess') &&
+  !floorSaveSource.includes('activeMode') &&
+  cloud.includes('getOfficialIndependentLedgers') &&
   inlineFloorSource.includes('window.ExamControlCloud.saveFloorMonitorAssignments') &&
   !inlineFloorSource.includes('persistDutyEditAtomically') &&
   floorMonitorManager.includes('حفظ اليوم مستقلاً') &&

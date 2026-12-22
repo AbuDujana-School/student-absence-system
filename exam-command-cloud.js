@@ -608,10 +608,6 @@ function attachFloorMonitorLedgerToLocalEnvelope(envelope, assignments, subjectL
 }
 
 async function saveExamFloorMonitorAssignments(assignments, subjectLabels = {}) {
-  if (window.ExamDistributionWorkspace?.activeMode) {
-    showToast('احفظ مسودة التوزيع أو أوقفها أولاً قبل تعديل سجل مراقبي الدور الرسمي المستقل.', 'warning');
-    return false;
-  }
   let attemptedAssignmentsForRecovery = null;
   let attemptedLabelsForRecovery = null;
   if (examCloudAccess?.canManage !== true || examCloudAccess?.isGeneralAdmin !== true ||
@@ -651,10 +647,17 @@ async function saveExamFloorMonitorAssignments(assignments, subjectLabels = {}) 
       floor_monitor_subject_labels: normalizedLabels
     });
     examCloudRevision = Number(response.revision) || (examCloudRevision + 1);
+    // An open edit workspace keeps its own independent-ledger draft. This
+    // action changes only the official envelope root and never promotes that draft.
+    const officialLedgers = window.ExamDistributionWorkspace?.getOfficialIndependentLedgers?.() || {
+      reserveTeacherAssignments:state.reserveTeacherAssignments || [],
+      floorMonitorAssignments:state.floorMonitorAssignments || [],
+      floorMonitorSubjectLabels:state.floorMonitorSubjectLabels || {}
+    };
     state.floorMonitorAssignments = normalizedAssignments;
     state.floorMonitorSubjectLabels = normalizedLabels;
     window.ExamDistributionWorkspace?.setOfficialIndependentLedgers?.({
-      reserveTeacherAssignments:state.reserveTeacherAssignments || [],
+      reserveTeacherAssignments:officialLedgers.reserveTeacherAssignments,
       floorMonitorAssignments:normalizedAssignments,
       floorMonitorSubjectLabels:normalizedLabels
     });
