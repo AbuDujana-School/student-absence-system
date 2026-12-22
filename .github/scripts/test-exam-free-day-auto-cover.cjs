@@ -33,8 +33,8 @@ assert.doesNotMatch(confirm, /temporaryHoldIds\.add|runAutoAllocation|approve\(\
   "free-day coverage must not send teachers to temporary hold, rerun the allocator, or approve silently");
 assert.match(confirm, /لم تُمس مجموعة التصحيح/,
   "the audit entry must explicitly preserve the correction cohort");
-assert.ok(html.includes("./exam-command-interactive-editor.js?v=20261222-cross-duty-movement-2"));
-assert.ok(sw.includes("./exam-command-interactive-editor.js?v=20261222-cross-duty-movement-2"));
+assert.ok(html.includes("./exam-command-interactive-editor.js?v=20261222-cross-duty-movement-3"));
+assert.ok(sw.includes("./exam-command-interactive-editor.js?v=20261222-cross-duty-movement-3"));
 assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v384'"));
 assert.ok(sw.includes("const RUNTIME_CACHE = 'abudujana-static-v248'"));
 assert.ok(index.includes('content="2026-12-22-exam-assignment-movement-engine-10"'));
