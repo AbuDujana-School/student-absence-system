@@ -953,9 +953,9 @@
       badgeDataByTeacher.set(id,buckets);
       const hasOnFocus=key=>(buckets[key]||[]).includes(preferredDate);
       const priority=hasOnFocus('available')?0:
+        (hasOnFocus('correction')||hasOnFocus('exception')||hasOnFocus('conflict'))?3:
         (hasOnFocus('reserve')||hasOnFocus('floor'))?1:
-        (hasOnFocus('committee')||hasOnFocus('special'))?2:
-        (hasOnFocus('correction')||hasOnFocus('exception')||hasOnFocus('conflict'))?3:4;
+        (hasOnFocus('committee')||hasOnFocus('special'))?2:4;
       priorityByTeacher.set(id,priority);
       const text=(teacherName(teacher)+' '+String(teacher.subject||'')).toLocaleLowerCase('ar');
       const committeeMatch=dates.some(date=>(context.assignedByTeacherDate.get(id+'|'+date)||[])
