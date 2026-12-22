@@ -21746,6 +21746,18 @@ test("assignment movement engine applies SWAP, MOVE and ROTATE across dates and 
   await page.evaluate(() => {
     const teacher = state.teachers.omani.find(item => item.id === "movement-b");
     teacher.excludedDates = [...(teacher.excludedDates || []), "2026/12/24"];
+    for (let index = 1; index <= 67; index++) {
+      const suffix = String(index).padStart(2, "0");
+      state.teachers.omani.push({
+        id: "movement-directory-filler-" + suffix,
+        name: "معلم إضافي " + suffix,
+        nat: "عماني",
+        subject: "أخصائي",
+        directoryGroup: "specialists",
+        stageIds: ["grade9", "grade10", "grade11"],
+        excludedDates: []
+      });
+    }
     state.reserveTeacherAssignments = [
       ...(state.reserveTeacherAssignments || []),
       { teacherId: "movement-b", date: "2026/12/24", periodId: "2", manualOnly: true }
@@ -21757,7 +21769,7 @@ test("assignment movement engine applies SWAP, MOVE and ROTATE across dates and 
     window.ExamInteractiveAssignmentEditor.setView("matrix");
   });
   await page.locator("#edm-interactive-editor [data-editor-search]").fill("مراقب B");
-  await expect(page.locator("#edm-interactive-editor [data-editor-matrix-teacher]")).toHaveCount(5);
+  await expect(page.locator("#edm-interactive-editor [data-editor-matrix-teacher]")).toHaveCount(72);
   const directoryRows = page.locator("#edm-interactive-editor [data-editor-matrix-teacher]");
   await expect(directoryRows.first()).toHaveAttribute("data-editor-matrix-teacher", "movement-b");
   const teacherBBadges = await page.locator(
