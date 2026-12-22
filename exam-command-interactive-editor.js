@@ -6,6 +6,7 @@
   let pendingCrossDayMove = null;
   let pendingFreeDayPlan=null;
   let pendingMovementIntent=null, pendingMovementCommand=null;
+  let movementUndoBusy=false;
   let rotationSeatIds=[];
   let temporaryHoldIds = new Set();
   // Staged committee seats are kept separately from the teacher hold pool.
@@ -1549,48 +1550,92 @@ function renderKpis(rows,computed,validationDeferred=false) {
     for(const id of entry.newlyHeldTeacherIds||[])temporaryHoldIds.delete(String(id));
   }
   async function undoMovementCommand(entry) {
-    if(currentMode()!=='edit'||!entry?.command)return false;
-    const revision=movementRevision();
-    if(revision===null||examCloudConflict===true){
-      notify('تعذر التحقق من إصدار المسودة؛ لم يُنفّذ التراجع المحدد.','warning');return false;
+    if(currentMode()!=='edit'||!entry?.command||movementUndoBusy)return false;
+    if(hasUnsavedChanges){
+      notify('احفظ التغييرات الحالية أولاً حتى لا يتداخل التراجع مع حفظ آخر.','warning');return false;
     }
-    const engine=window.ExamAssignmentMovementEngine;
-    const planned=engine?.buildUndoCommand?.(entry.command,rowsCache,revision);
-    if(!planned?.ok){
-      notify(planned?.reason||'تغير أحد المقاعد المتأثرة؛ رُفض التراجع حتى لا يمحو حركة أحدث.','warning');return false;
-    }
-    const applied=engine.applyCommand(rowsCache,planned.command,roster());
-    if(!applied?.ok){
-      notify(applied?.reason||'تعذر عكس المقاعد المصرح بها فقط.','error');return false;
-    }
-    const current=makeSnapshot(rowsCache);
-    restoreMovementUndoMetadata(entry,applied.rows);
-    const details='تراجع محدد عن حركة '+entry.command.operationType+' ('+
-      entry.command.operationId+')؛ عُكست المقاعد المصرح بها فقط: '+
-      (entry.command.authorizedSeatIds||[]).join(', ')+
-      '. سُجل التراجع كحركة مستقلة ولم تُستعد لقطة التوزيع الكاملة.';
-    const saved=saveRows(applied.rows,'edit',current,details);
-    if(!saved){
-      state.assignments=cloneRows(current.rows);
-      restoreMutationState(current);
-      notify('تعذر تنفيذ التراجع المحدد؛ بقيت الحركة السابقة كما هي.','error');return false;
-    }
-    const persisted=await saveDraft();
-    if(examCloudConflict===true){
-      state.assignments=cloneRows(current.rows);
-      restoreMutationState(current);
-      hasUnsavedChanges=false;derivedStateDirty=false;
-      render();
-      notify('رفض الخادم التراجع لأن إصدار المسودة أصبح قديماً. لم يُكتب التراجع فوق النسخة الأحدث؛ حدّث المعاينة.','warning');
+    movementUndoBusy=true;
+    try{
+      const revision=movementRevision();
+      if(revision===null||examCloudConflict===true){
+        notify('تعذر التحقق من إصدار المسودة؛ لم يُنفّذ التراجع المحدد.','warning');return false;
+      }
+      const engine=window.ExamAssignmentMovementEngine;
+      const planned=engine?.buildUndoCommand?.(entry.command,rowsCache,revision);
+      if(!planned?.ok){
+        notify(planned?.reason||'تغير أحد المقاعد المتأثرة؛ رُفض التراجع حتى لا يمحو حركة أحدث.','warning');return false;
+      }
+      const applied=engine.applyCommand(rowsCache,planned.command,roster());
+      if(!applied?.ok){
+        notify(applied?.reason||'تعذر عكس المقاعد المصرح بها فقط.','error');return false;
+      }
+      const authorized=new Set(entry.command.authorizedSeatIds||[]);
+      const seatById=new Map();
+      rowsCache.forEach(row=>['inv1','inv2'].forEach(slot=>{
+        seatById.set(movementSeatId(row.uid,slot),{row,slot});
+      }));
+      const authorizedRowUids=new Set([...authorized]
+        .map(id=>seatById.get(id)?.row?.uid).filter(Boolean).map(String));
+      for(const change of planned.command.assignments){
+        if(!change.assignedTeacherId)continue;
+        const seat=seatById.get(change.seatId);
+        const finalRow=applied.rows.find(item=>String(item.uid)===String(seat?.row?.uid));
+        const teacher=rosterTeacher(change.assignedTeacherId);
+        const issue=strictMovementEligibility(
+          teacher,finalRow,applied.rows,authorizedRowUids,seat?.slot,authorized
+        );
+        if(issue&&!issue.startsWith('استثناء إداري:')){
+          notify('رُفض التراجع؛ لم يعد إسناد أحد المعلمين متوافقاً مع التصحيح أو الاستثناء أو بقية التكليفات: '+issue,'warning');
+          return false;
+        }
+      }
+      const affectedTeacherIds=[...new Set([
+        ...(entry.command.before||[]).map(item=>String(item.assignedTeacherId||'')),
+        ...(entry.command.assignments||[]).map(item=>String(item.assignedTeacherId||''))
+      ].filter(Boolean))];
+      if(!refreshManualSameDayOverrides(applied.rows,affectedTeacherIds,false,authorizedRowUids)){
+        notify('رُفض التراجع لأن فحص أوقات اللجان يتطلب تغييراً خارج المقاعد المصرح بها.','warning');return false;
+      }
+      for(const row of applied.rows){
+        if(row.inv1?.id&&row.inv2?.id&&String(row.inv1.id)===String(row.inv2.id)){
+          notify('رُفض التراجع لأن المعلم نفسه سيشغل مقعدي اللجنة.','error');return false;
+        }
+      }
+      const current=makeSnapshot(rowsCache);
+      restoreMovementUndoMetadata(entry,applied.rows);
+      const details='تراجع محدد عن حركة '+entry.command.operationType+' ('+
+        entry.command.operationId+')؛ عُكست المقاعد المصرح بها فقط: '+
+        (entry.command.authorizedSeatIds||[]).join(', ')+
+        '. سُجل التراجع كحركة مستقلة ولم تُستعد لقطة التوزيع الكاملة.';
+      const saved=saveRows(applied.rows,'edit',current,details);
+      if(!saved){
+        state.assignments=cloneRows(current.rows);
+        restoreMutationState(current);
+        notify('تعذر تنفيذ التراجع المحدد؛ بقيت الحركة السابقة كما هي.','error');return false;
+      }
+      const persisted=await saveDraft();
+      if(examCloudConflict===true){
+        state.assignments=cloneRows(current.rows);
+        restoreMutationState(current);
+        hasUnsavedChanges=false;derivedStateDirty=false;
+        render();
+        notify('رفض الخادم التراجع لأن إصدار المسودة أصبح قديماً. لم يُكتب التراجع فوق النسخة الأحدث؛ حدّث المعاينة.','warning');
+        return false;
+      }
+      if(history[history.length-1]===entry)history.pop();
+      if(!persisted){
+        notify('عُكس نطاق المقاعد المحدد في المسودة المحلية، لكن تعذر تأكيد حفظ التراجع سحابياً؛ أعد حفظ المسودة قبل الاعتماد.','warning');
+        return false;
+      }
+      notify('تم التراجع المحدد وحُفظت المسودة؛ بقيت كل المقاعد والتعديلات خارج نطاق الحركة كما هي، وسُجل التراجع في سجل التدقيق.','success');
+      return true;
+    }catch(error){
+      console.error('Targeted assignment movement undo failed:',error);
+      notify('تعذر إكمال التراجع المحدد؛ لم يُعتمد أي تغيير.','error');
       return false;
+    }finally{
+      movementUndoBusy=false;
     }
-    if(history[history.length-1]===entry)history.pop();
-    if(!persisted){
-      notify('عُكس نطاق المقاعد المحدد في المسودة المحلية، لكن تعذر تأكيد حفظ التراجع سحابياً؛ أعد حفظ المسودة قبل الاعتماد.','warning');
-      return false;
-    }
-    notify('تم التراجع المحدد وحُفظت المسودة؛ بقيت كل المقاعد والتعديلات خارج نطاق الحركة كما هي، وسُجل التراجع في سجل التدقيق.','success');
-    return true;
   }
   function clearFloorDutyForDate(teacher,date) {
     const id=String(teacher?.id||''),day=dateKey(date);
