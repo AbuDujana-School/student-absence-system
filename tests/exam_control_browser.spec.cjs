@@ -23515,6 +23515,61 @@ test("cross-duty MOVE requires choosing the source reserve group or temporary ho
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
+test("cross-duty swap rejects when the source and occupied committee target are the same teacher", async ({ page }) => {
+  const payload = buildCorrectionReleaseFixture(false);
+  const teacherId = "correction-release-monitor-1";
+  payload.reserveTeacherAssignments = [{
+    date:"2026/12/20", periodId:"1",
+    teacherId, displayName:"مراقب اللجنة الأول", manualOnly:false
+  }];
+  const calls = await openExam(page, {
+    role:"admin", payload, workspaceMode:false, url:APP_URL + "?mode=admin"
+  });
+  await expectExamBootComplete(page);
+  await ensureDistributionManagerOpen(page);
+  await page.locator("#edm-home-edit").click();
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamDistributionWorkspace?.activeMode || null
+  ), { timeout:15000 }).toBe("edit");
+
+  const editor = page.locator("#edm-interactive-editor");
+  await editor.locator('[data-editor-view="matrix"]').click();
+  await editor.locator("[data-editor-day]").selectOption("2026/12/20");
+  const sourceReserve = editor.locator(
+    '[data-editor-duty-source="true"][data-editor-duty-type="reserve"]' +
+    '[data-editor-duty-teacher="' + teacherId + '"]'
+  );
+  const targetCommittee = editor.locator(
+    'button[data-editor-matrix-select="true"][data-editor-uid="correction-release-math-exam_c1"]' +
+    '[data-editor-slot="inv1"]'
+  );
+  await expect(sourceReserve).toBeVisible();
+  await expect(targetCommittee).toBeVisible();
+  await sourceReserve.click();
+  await targetCommittee.click();
+
+  const dialog = editor.locator("#edm-ie-cross-duty-dialog");
+  await expect(dialog).toBeVisible();
+  await dialog.locator('[data-cross-duty-mode="SWAP"]').click();
+  await expect(dialog.locator("[data-cross-duty-confirm]")).toBeDisabled();
+  await expect(dialog.locator("#edm-ie-cross-duty-summary"))
+    .toContainText("المعلم نفسه هو مصدر التكليف وشاغل المقعد الهدف");
+  await dialog.locator("[data-cross-duty-cancel]").click();
+  await expect(dialog).toHaveCount(0);
+
+  const after = await page.evaluate(() => ({
+    committee:state.assignments.find(item=>item.uid==="correction-release-math-exam_c1")?.inv1?.id ||
+      state.assignments.find(item=>item.uid==="correction-release-math-exam_c1")?.inv1Id || "",
+    reserve:(state.reserveTeacherAssignments||[]).map(item=>item.teacherId)
+  }));
+  expect(after).toEqual({
+    committee:teacherId,
+    reserve:[teacherId]
+  });
+  expect(calls.filter(call=>call.action==="save_assignment_movement")).toHaveLength(0);
+  expect(calls.filter(call=>call.action==="save_state")).toHaveLength(0);
+});
+
 test("cross-duty transfer rejects a teacher in a subject correction-release cohort before any atomic save", async ({ page }) => {
   const payload = buildCorrectionReleaseFixture(false);
   const releaseDate = "2026/12/24";
