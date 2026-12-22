@@ -2520,7 +2520,9 @@ function renderKpis(rows,computed,validationDeferred=false) {
     crossDutyMovementBusy=true;
     try{
       const revision=movementRevision();
-      if(revision===null||examCloudConflict===true)return false;
+      if(revision===null||examCloudConflict===true){
+        notify('تعذر التحقق من إصدار المسودة؛ لم يُنفّذ التراجع.','warning');return false;
+      }
       const current=makeSnapshot(rowsCache);
       const rows=cloneRows(rowsCache);
       const reserve=JSON.parse(JSON.stringify(state.reserveTeacherAssignments||[]));
@@ -2542,9 +2544,31 @@ function renderKpis(rows,computed,validationDeferred=false) {
         }
       }
       const seatUids=new Set((entry.seats||[]).map(item=>String(item.uid)));
-      const teacherIds=[...new Set([entry.seatChange?.beforeTeacherId,entry.seatChange?.afterTeacherId,
-        ...entry.ledgerDeltas.flatMap(delta=>[delta.before?.teacherId,delta.after?.teacherId])].filter(Boolean).map(String))];
+      const teacherIds=[...new Set([
+        entry.seatChange?.beforeTeacherId,entry.seatChange?.afterTeacherId,
+        ...(entry.ledgerDeltas||[]).flatMap(delta=>[delta.before?.teacherId,delta.after?.teacherId])
+      ].filter(Boolean).map(String))];
       const valid=withCrossDutyValidationState(rows,reserve,floor,labels,()=>{
+        for(const delta of entry.ledgerDeltas||[]){
+          if(!delta.before?.teacherId)continue;
+          const person=rosterTeacher(delta.before.teacherId);
+          if(!person)return 'أحد المعلمين الأصليين لم يعد موجوداً في الدليل.';
+          const day=dateKey(delta.before.date),key=crossDutyRecordKey(delta.kind,delta.before);
+          const issue=crossDutyTeacherIssue(person,day,rows,reserve,floor,key);
+          if(issue)return 'تعذر استعادة سجل '+(delta.kind==='reserve'?'الاحتياط':'مراقبة الدور')+': '+issue;
+          if(delta.kind==='floor'){
+            const context=window.ExamFloorMonitorManagerAPI?.getContext?.();
+            if(!(context?.exams||[]).some(item=>item.date===day&&
+              String(item.periodId||'')===String(delta.before.periodId||'')&&
+              String(item.subjectKey||'')===String(delta.before.subjectKey||'')))
+              return 'لم تعد مجموعة المادة والفترة الأصلية لمراقبة الدور موجودة؛ رُفض التراجع.';
+          }else{
+            const context=window.ExamReserveManagerAPI?.getContext?.();
+            if(!context?.dates?.some(item=>item.date===day&&
+              (item.periods||[]).some(period=>String(period.id)===String(delta.before.periodId||''))))
+              return 'لم تعد فترة الاحتياط الأصلية موجودة في الجدول؛ رُفض التراجع.';
+          }
+        }
         if(entry.seatChange?.beforeTeacherId){
           const row=rows.find(item=>String(item.uid)===String(entry.seatChange.uid));
           const slot=entry.seatChange.slot,teacher=rosterTeacher(entry.seatChange.beforeTeacherId);
@@ -2558,22 +2582,28 @@ function renderKpis(rows,computed,validationDeferred=false) {
       if(entry.seatChange&&!refreshManualSameDayOverrides(rows,teacherIds,false,seatUids)){
         notify('تتطلب استعادة علامات المقاعد المتأثرة تغيير صف خارج نطاق الحركة؛ رُفض التراجع.','warning');return false;
       }
-      const before=makeSnapshot(rowsCache);
+      for(const row of rows){
+        if(row.inv1?.id&&row.inv2?.id&&String(row.inv1.id)===String(row.inv2.id)){
+          notify('رُفض التراجع لأن المعلم نفسه سيشغل مقعدي اللجنة.','error');return false;
+        }
+      }
       state.reserveTeacherAssignments=reserve;
       state.floorMonitorAssignments=floor;
       state.floorMonitorSubjectLabels=labels;
       restoreMovementUndoMetadata(entry,rows);
       for(const id of entry.newlyHeldTeacherIds||[])temporaryHoldIds.delete(String(id));
-      const saved=saveRows(rows,'edit',before,'تراجع محدد عن نقل نوع التكليف ('+entry.operationId+'). عُكست سجلات المصدر والوجهة والمقعد المرتبط فقط.');
-      if(!saved){restoreMutationState(before);return false;}
+      const saved=saveRows(rows,'edit',current,'تراجع محدد عن نقل نوع التكليف ('+entry.operationId+'). عُكست سجلات المصدر والوجهة والمقعد المرتبط فقط.');
+      if(!saved){restoreMutationState(current);return false;}
       const persisted=await saveDraft({atomicAssignmentMovement:true});
       if(examCloudConflict===true){
-        restoreMutationState(before);hasUnsavedChanges=false;derivedStateDirty=false;
+        restoreMutationState(current);hasUnsavedChanges=false;derivedStateDirty=false;
         render();notify('رفض الخادم التراجع بسبب تعارض إصدار؛ لم تتغير النسخة الأحدث.','warning');return false;
       }
       if(history[history.length-1]===entry)history.pop();
       render();
-      if(!persisted){notify('عُكس النقل في المسودة المحلية، لكن تعذر تأكيد الحفظ الذري؛ أعد المحاولة قبل الاعتماد.','warning');return false;}
+      if(!persisted){
+        notify('عُكس النقل في المسودة المحلية، لكن تعذر حفظ التراجع ذرياً؛ أعد المحاولة قبل الاعتماد.','warning');return false;
+      }
       notify('تم التراجع المحدد عن نقل التكليف وحُفظت المسودة ذرياً.','success');return true;
     }catch(error){
       console.error('Cross-duty movement undo failed:',error);
