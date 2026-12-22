@@ -254,7 +254,15 @@ assert.ok(editor.includes("if(which==='edit'&&!sourceRow&&targetPerson?.id"));
 const moveFunctionSource = extractFunction(editor, "move");
 assert.ok(moveFunctionSource.includes("if(which==='edit'&&!sourceRow&&targetPerson?.id)"),
   "Occupied edit seats must be routed to an explicit destination or rejected");
-assert.ok(moveFunctionSource.includes("لا يمكن إزاحة شاغل هذا المقعد تلقائياً"));
+assert.ok(moveFunctionSource.includes("previewPoolAssignment(source.teacherId,targetUid,targetSlot)"),
+  "Occupied 9–11 committee seats must route pool assignments through the explicit destination dialog");
+assert.ok(moveFunctionSource.includes("const targetStage=stageKey(target)"));
+assert.ok(moveFunctionSource.includes("Grade 12 remains on its independent paid-roster editor path."),
+  "Paid Grade 12 editing must remain available separately from the 9–11 movement engine");
+assert.match(editor, /for\(const heldId of command\.heldTeacherIds\|\|\[\]\)/,
+  "A displaced teacher must be checked before being sent to temporary hold");
+assert.match(editor, /strictMovementEligibility\(\s*displacedTeacher,origin,rowsCache,authorizedRowUids,originSlot,authorized\)/,
+  "Correction cohorts, explicit exceptions and saved reserve duties must block individual displacement");
 assert.match(html, /exam-command-assignment-movement-engine\.js\?v=20261221-movement-engine-1[\s\S]*exam-command-interactive-editor\.js\?v=20261221-assignment-movement-engine-1/);
 assert.match(html, /get revision\(\) \{ return Number\(examCloudRevision\) \|\| 0; \}/);
 assert.ok(sw.includes("./exam-command-assignment-movement-engine.js?v=20261221-movement-engine-1"));
