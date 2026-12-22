@@ -7,6 +7,9 @@ const editor = fs.readFileSync("exam-command-interactive-editor.js", "utf8");
 const html = fs.readFileSync("exam-command.html", "utf8");
 const sw = fs.readFileSync("sw.js", "utf8");
 const index = fs.readFileSync("index.html", "utf8");
+const cloud = fs.readFileSync("exam-command-cloud.js", "utf8");
+const edge = fs.readFileSync("supabase/functions/exam-control/index.ts", "utf8");
+const browserTests = fs.readFileSync("tests/exam_control_browser.spec.cjs", "utf8");
 
 const context = { window: {} };
 vm.runInNewContext(engineSource, context, { filename: "exam-command-assignment-movement-engine.js" });
@@ -239,6 +242,22 @@ for (const count of [3, 5]) {
 }
 
 // Editor adapter enforces strict cohort/exception/other-duty checks and draft-only persistence.
+// Cross-duty movement persists the edit workspace and both independent ledgers in one revision-checked RPC.
+assert.match(edge, /body\.action === "save_assignment_movement"/);
+assert.match(edge, /!access\.can_manage \|\| !access\.is_general_admin/);
+assert.match(edge, /requestedEnvelope\.reserveTeacherAssignments/);
+assert.match(edge, /requestedEnvelope\.floorMonitorAssignments/);
+assert.match(edge, /canonical\(requestedEnvelope\.officialSnapshot\) !== canonical\(currentOfficial\)/);
+assert.match(edge, /attachIndependentReserveAssignments\(\s*requestedEnvelope,\s*reserveAssignments/);
+assert.match(edge, /attachIndependentFloorMonitorLedger\(withReserve/);
+assert.match(edge, /p_expected_revision: expectedRevision/);
+assert.match(edge, /p_payload: nextEnvelope/);
+assert.match(edge, /atomic: true/);
+assert.match(cloud, /function saveExamAssignmentMovementDraft\(/);
+assert.match(cloud, /examControlRequest\('save_assignment_movement'/);
+assert.match(cloud, /saveAssignmentMovementDraft: saveExamAssignmentMovementDraft/);
+assert.match(browserTests, /body\.action === "save_assignment_movement"/);
+assert.match(browserTests, /atomicWrites\)\.toHaveLength\(6\)/);
 assert.match(editor, /function strictMovementEligibility\(/);
 assert.match(editor, /function previewPoolAssignment\(/);
 assert.match(editor, /if\(which===\x27edit\x27&&!sourceRow&&targetPerson\?\.id/);
@@ -282,7 +301,7 @@ const movementUndoSource = extractFunction(editor, "undoMovementCommand");
 assert.match(movementUndoSource, /buildUndoCommand\?\.\(entry\.command,rowsCache,revision\)/);
 assert.match(movementUndoSource, /strictMovementEligibility\(/);
 assert.match(movementUndoSource, /refreshManualSameDayOverrides\(applied\.rows,affectedTeacherIds,false,authorizedRowUids\)/);
-assert.match(movementUndoSource, /await saveDraft\(\)/);
+assert.match(movementUndoSource, /await saveDraft\(\{atomicAssignmentMovement:true\}\)/);
 assert.doesNotMatch(movementUndoSource, /saveRows\(entry\.before\.rows/);
 assert.match(engineSource, /operationType: 'UNDO'/);
 assert.match(editor, /async function undoMovementCommand\(/);
@@ -324,13 +343,16 @@ assert.match(editor, /for\(const heldId of command\.heldTeacherIds\|\|\[\]\)/,
   "A displaced teacher must be checked before being sent to temporary hold");
 assert.match(editor, /strictMovementEligibility\(\s*displacedTeacher\s*,\s*origin\s*,\s*rowsCache\s*,\s*authorizedRowUids\s*,\s*originSlot\s*,\s*authorized\s*\)/,
   "Correction cohorts, explicit exceptions and saved reserve duties must block individual displacement");
-assert.match(html, /exam-command-assignment-movement-engine\.js\?v=20261222-targeted-undo-5[\s\S]*exam-command-interactive-editor\.js\?v=20261222-targeted-undo-5/);
+assert.match(html, /exam-command-assignment-movement-engine\.js\?v=20261222-atomic-movement-save-1[\s\S]*exam-command-interactive-editor\.js\?v=20261222-atomic-movement-save-1/);
+assert.match(html, /atomicAssignmentMovement/);
+assert.match(html, /saveAssignmentMovementDraft/);
 assert.match(html, /get revision\(\) \{ return Number\(examCloudRevision\) \|\| 0; \}/);
-assert.ok(sw.includes("./exam-command-assignment-movement-engine.js?v=20261222-targeted-undo-5"));
-assert.ok(sw.includes("./exam-command-interactive-editor.js?v=20261222-targeted-undo-5"));
-assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v380'"));
-assert.ok(sw.includes("const RUNTIME_CACHE = 'abudujana-static-v244'"));
-assert.ok(index.includes('content="2026-12-22-exam-assignment-movement-engine-6"'));
-assert.ok(index.includes('./sw.js?v=20261222-exam-assignment-movement-engine-6'));
+assert.ok(sw.includes("./exam-command-assignment-movement-engine.js?v=20261222-atomic-movement-save-1"));
+assert.ok(sw.includes("./exam-command-interactive-editor.js?v=20261222-atomic-movement-save-1"));
+assert.ok(sw.includes("./exam-command-cloud.js?v=20261222-atomic-movement-save-1"));
+assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v381'"));
+assert.ok(sw.includes("const RUNTIME_CACHE = 'abudujana-static-v245'"));
+assert.ok(index.includes('content="2026-12-22-exam-assignment-movement-engine-7"'));
+assert.ok(index.includes('./sw.js?v=20261222-exam-assignment-movement-engine-7'));
 
 console.log("Exam assignment movement engine safety tests passed.");
