@@ -493,9 +493,9 @@ function validExamWorkspaceRecord(value: unknown): value is Record<string, unkno
     workspace.baseDistributionVersion >= 0 &&
     validExamCorePayload(workspace.payload, workspace.mode === "edit") &&
     (workspace.independentLedgers === undefined ||
-      (workspace.mode === "edit" && validWorkspaceIndependentLedgers(workspace.independentLedgers, workspace.payload))) &&
+      validWorkspaceIndependentLedgers(workspace.independentLedgers, workspace.payload)) &&
     (workspace.independentLedgersBase === undefined ||
-      (workspace.mode === "edit" && validWorkspaceIndependentLedgers(workspace.independentLedgersBase, workspace.payload))) &&
+      validWorkspaceIndependentLedgers(workspace.independentLedgersBase, workspace.payload)) &&
     validWorkspaceEditorState(workspace.editorState);
 }
 
