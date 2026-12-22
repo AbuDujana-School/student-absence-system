@@ -159,6 +159,65 @@
     };
   }
 
+  function buildUndoCommand(originalCommand, rows, expectedVersion) {
+    const allowedTypes = new Set(['ASSIGN', 'SWAP', 'MOVE', 'ROTATE']);
+    const ids = Array.isArray(originalCommand?.authorizedSeatIds)
+      ? originalCommand.authorizedSeatIds.map(String) : [];
+    const originalBefore = Array.isArray(originalCommand?.before) ? originalCommand.before : [];
+    const originalAfter = Array.isArray(originalCommand?.assignments) ? originalCommand.assignments : [];
+    if (!originalCommand?.operationId || !allowedTypes.has(String(originalCommand.operationType || '').toUpperCase()) ||
+        ids.length < 1 || new Set(ids).size !== ids.length ||
+        originalBefore.length !== ids.length || originalAfter.length !== ids.length)
+      return { ok: false, reason: 'لا توجد حركة أصلية مكتملة يمكن التراجع عنها.' };
+    if (!Number.isSafeInteger(Number(expectedVersion)) || Number(expectedVersion) < 0)
+      return { ok: false, reason: 'تعذر تحديد إصدار المسودة للتراجع المحدد.' };
+    const beforeMap = new Map(originalBefore.map(item =>
+      [String(item?.seatId || ''), item?.assignedTeacherId == null ? null : String(item.assignedTeacherId)]));
+    const afterMap = new Map(originalAfter.map(item =>
+      [String(item?.seatId || ''), item?.assignedTeacherId == null ? null : String(item.assignedTeacherId)]));
+    if (beforeMap.size !== ids.length || afterMap.size !== ids.length ||
+        ids.some(id => !beforeMap.has(id) || !afterMap.has(id)))
+      return { ok: false, reason: 'بيانات الحركة الأصلية لا تطابق المقاعد المصرح بها.' };
+    const index = seatIndex(rows);
+    const before = [];
+    const assignments = [];
+    for (const id of ids) {
+      const seat = index.get(id);
+      if (!seat || !CORE_STAGES.has(stageOf(seat.row)))
+        return { ok: false, reason: 'أحد مقاعد الحركة الأصلية لم يعد متاحاً للتراجع.' };
+      const currentTeacherId = slotValue(seat.row[seat.slot]);
+      if (currentTeacherId !== afterMap.get(id))
+        return { ok: false, reason: 'تغير أحد المقاعد المتأثرة بعد الحركة؛ رُفض التراجع حتى لا يمحو تعديلاً أحدث.' };
+      before.push({ seatId: id, assignedTeacherId: currentTeacherId });
+      assignments.push({ seatId: id, assignedTeacherId: beforeMap.get(id) });
+    }
+    return {
+      ok: true,
+      command: {
+        operationId: operationId(),
+        operationType: 'UNDO',
+        expectedVersion: Number(expectedVersion),
+        authorizedSeatIds: ids.slice(),
+        assignments,
+        before,
+        undoOf: {
+          operationId: String(originalCommand.operationId),
+          operationType: String(originalCommand.operationType).toUpperCase(),
+          authorizedSeatIds: ids.slice(),
+          before: originalBefore.map(item => ({
+            seatId: String(item.seatId),
+            assignedTeacherId: item.assignedTeacherId == null ? null : String(item.assignedTeacherId)
+          })),
+          after: originalAfter.map(item => ({
+            seatId: String(item.seatId),
+            assignedTeacherId: item.assignedTeacherId == null ? null : String(item.assignedTeacherId)
+          }))
+        },
+        heldTeacherIds: []
+      }
+    };
+  }
+
   function applyCommand(rows, command, teachers) {
     if (!command || !Array.isArray(command.authorizedSeatIds) ||
         !Array.isArray(command.assignments) ||
@@ -253,6 +312,20 @@
         if (changeMap.get(id) !== beforeMap.get(ids[expectedIndex]))
           return { ok: false, reason: 'ترتيب ROTATE لا يطابق القيم المحددة قبل الحركة.' };
       }
+    } else if (command.operationType === 'UNDO') {
+      const undoOf = command.undoOf || {};
+      const undoIds = Array.isArray(undoOf.authorizedSeatIds) ? undoOf.authorizedSeatIds.map(String) : [];
+      const undoBefore = new Map((undoOf.before || []).map(item =>
+        [String(item?.seatId || ''), item?.assignedTeacherId == null ? null : String(item.assignedTeacherId)]));
+      const undoAfter = new Map((undoOf.after || []).map(item =>
+        [String(item?.seatId || ''), item?.assignedTeacherId == null ? null : String(item.assignedTeacherId)]));
+      if (!undoOf.operationId || !new Set(['ASSIGN','SWAP','MOVE','ROTATE']).has(String(undoOf.operationType || '').toUpperCase()) ||
+          undoIds.length !== authorized.size || new Set(undoIds).size !== undoIds.length ||
+          undoBefore.size !== authorized.size || undoAfter.size !== authorized.size ||
+          [...authorized].some(id => !undoIds.includes(id) ||
+            beforeMap.get(id) !== undoAfter.get(id) ||
+            changeMap.get(id) !== undoBefore.get(id)))
+        return { ok: false, reason: 'بيانات التراجع لا تعكس الحركة الأصلية بدقة؛ أُلغيت العملية.' };
     } else {
       return { ok: false, reason: 'نوع حركة غير مدعوم.' };
     }
@@ -290,6 +363,7 @@
     version: '1.0.0',
     seatId,
     buildCommand,
+    buildUndoCommand,
     applyCommand,
     stageOf
   });
