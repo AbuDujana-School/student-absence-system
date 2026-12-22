@@ -1472,6 +1472,126 @@ function renderKpis(rows,computed,validationDeferred=false) {
     if(currentMode()==='proposal'&&state.pendingDistributionProposal)
       state.pendingDistributionProposal.editorManualChanges=(snapshot.proposalChanges||[]).slice();
   }
+  function captureMovementUndoEntry(command,beforeSnapshot) {
+    const affectedTeacherIds=[...new Set([
+      ...(command.before||[]).map(item=>String(item.assignedTeacherId||'')),
+      ...(command.assignments||[]).map(item=>String(item.assignedTeacherId||'')),
+      ...(command.heldTeacherIds||[]).map(String)
+    ].filter(Boolean))];
+    const seats=(command.authorizedSeatIds||[]).map(id=>{
+      let match=null;
+      for(const row of beforeSnapshot.rows||[]){
+        for(const slot of ['inv1','inv2']){
+          if(movementSeatId(row.uid,slot)===id){match={row,slot};break;}
+        }
+        if(match)break;
+      }
+      if(!match)return null;
+      const {row,slot}=match,lock=beforeSnapshot.locks?.[String(row.uid)]||{};
+      const lockKey=slot==='inv1'?'inv1Id':'inv2Id';
+      const sameMarkers=Array.isArray(row.manualSameDayAssignmentOverrideTeacherIds)
+        ?row.manualSameDayAssignmentOverrideTeacherIds.map(String):[];
+      const adminMarkers=Array.isArray(row.adminManualDutyOverrideTeacherIds)
+        ?row.adminManualDutyOverrideTeacherIds.map(String):[];
+      return {
+        seatId:id,uid:String(row.uid),slot,
+        lock:{had:Object.prototype.hasOwnProperty.call(lock,lockKey),value:lock[lockKey]??null},
+        sameDay:{hadArray:Array.isArray(row.manualSameDayAssignmentOverrideTeacherIds),
+          memberships:affectedTeacherIds.map(teacherId=>({teacherId,had:sameMarkers.includes(teacherId)}))},
+        admin:{hadArray:Array.isArray(row.adminManualDutyOverrideTeacherIds),
+          memberships:affectedTeacherIds.map(teacherId=>({teacherId,had:adminMarkers.includes(teacherId)}))},
+        dashboard:slot==='inv1'
+          ?{had:Object.prototype.hasOwnProperty.call(row,'dashboardManualOverride'),
+            value:row.dashboardManualOverride==null?null:JSON.parse(JSON.stringify(row.dashboardManualOverride))}
+          :null
+      };
+    });
+    return {
+      kind:'movement-delta',
+      command:JSON.parse(JSON.stringify(command)),
+      seats:seats.filter(Boolean),
+      newlyHeldTeacherIds:(command.heldTeacherIds||[])
+        .map(String).filter(id=>!(beforeSnapshot.holds||[]).map(String).includes(id))
+    };
+  }
+  function restoreMovementUndoMetadata(entry,rows) {
+    const setMembership=(row,property,metadata)=>{
+      if(!row||!metadata)return;
+      const current=Array.isArray(row[property])?row[property].map(String):[];
+      for(const item of metadata.memberships||[]){
+        const id=String(item.teacherId||'');
+        const filtered=current.filter(value=>value!==id);
+        if(item.had)filtered.push(id);
+        current.splice(0,current.length,...filtered);
+      }
+      if(metadata.hadArray||current.length)row[property]=current;
+      else delete row[property];
+    };
+    let locks=JSON.parse(JSON.stringify(state.lockedCommittees||{}));
+    for(const meta of entry.seats||[]){
+      const row=(rows||[]).find(item=>String(item.uid)===String(meta.uid));
+      if(!row)continue;
+      setMembership(row,'manualSameDayAssignmentOverrideTeacherIds',meta.sameDay);
+      setMembership(row,'adminManualDutyOverrideTeacherIds',meta.admin);
+      if(meta.dashboard){
+        if(meta.dashboard.had)row.dashboardManualOverride=meta.dashboard.value==null
+          ?null:JSON.parse(JSON.stringify(meta.dashboard.value));
+        else delete row.dashboardManualOverride;
+      }
+      const lock={...(locks[String(meta.uid)]||{})};
+      const key=meta.slot==='inv1'?'inv1Id':'inv2Id';
+      if(meta.lock?.had)lock[key]=meta.lock.value;
+      else delete lock[key];
+      if(!lock.inv1Id&&!lock.inv2Id)delete locks[String(meta.uid)];
+      else locks[String(meta.uid)]=lock;
+    }
+    state.lockedCommittees=locks;
+    for(const id of entry.newlyHeldTeacherIds||[])temporaryHoldIds.delete(String(id));
+  }
+  async function undoMovementCommand(entry) {
+    if(currentMode()!=='edit'||!entry?.command)return false;
+    const revision=movementRevision();
+    if(revision===null||examCloudConflict===true){
+      notify('تعذر التحقق من إصدار المسودة؛ لم يُنفّذ التراجع المحدد.','warning');return false;
+    }
+    const engine=window.ExamAssignmentMovementEngine;
+    const planned=engine?.buildUndoCommand?.(entry.command,rowsCache,revision);
+    if(!planned?.ok){
+      notify(planned?.reason||'تغير أحد المقاعد المتأثرة؛ رُفض التراجع حتى لا يمحو حركة أحدث.','warning');return false;
+    }
+    const applied=engine.applyCommand(rowsCache,planned.command,roster());
+    if(!applied?.ok){
+      notify(applied?.reason||'تعذر عكس المقاعد المصرح بها فقط.','error');return false;
+    }
+    const current=makeSnapshot(rowsCache);
+    restoreMovementUndoMetadata(entry,applied.rows);
+    const details='تراجع محدد عن حركة '+entry.command.operationType+' ('+
+      entry.command.operationId+')؛ عُكست المقاعد المصرح بها فقط: '+
+      (entry.command.authorizedSeatIds||[]).join(', ')+
+      '. سُجل التراجع كحركة مستقلة ولم تُستعد لقطة التوزيع الكاملة.';
+    const saved=saveRows(applied.rows,'edit',current,details);
+    if(!saved){
+      state.assignments=cloneRows(current.rows);
+      restoreMutationState(current);
+      notify('تعذر تنفيذ التراجع المحدد؛ بقيت الحركة السابقة كما هي.','error');return false;
+    }
+    const persisted=await saveDraft();
+    if(examCloudConflict===true){
+      state.assignments=cloneRows(current.rows);
+      restoreMutationState(current);
+      hasUnsavedChanges=false;derivedStateDirty=false;
+      render();
+      notify('رفض الخادم التراجع لأن إصدار المسودة أصبح قديماً. لم يُكتب التراجع فوق النسخة الأحدث؛ حدّث المعاينة.','warning');
+      return false;
+    }
+    if(history[history.length-1]===entry)history.pop();
+    if(!persisted){
+      notify('عُكس نطاق المقاعد المحدد في المسودة المحلية، لكن تعذر تأكيد حفظ التراجع سحابياً؛ أعد حفظ المسودة قبل الاعتماد.','warning');
+      return false;
+    }
+    notify('تم التراجع المحدد وحُفظت المسودة؛ بقيت كل المقاعد والتعديلات خارج نطاق الحركة كما هي، وسُجل التراجع في سجل التدقيق.','success');
+    return true;
+  }
   function clearFloorDutyForDate(teacher,date) {
     const id=String(teacher?.id||''),day=dateKey(date);
     if(!id||!day)return 0;
@@ -2049,7 +2169,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
       const row=applied.rows.find(item=>String(item.uid)===String(seat.row.uid));
       const assigned=row?.[seat.slot]||null;
       if(assigned?.id){
-        markNationalityException(row);
+        if(seat.slot==='inv1')markNationalityException(row);
         markAdminManualDutyOverride(row,assigned.id,movementValidationIssues.get(id)||'');
       }
       setLock(seat.row.uid,seat.slot,assigned,'edit');
@@ -2069,7 +2189,8 @@ function renderKpis(rows,computed,validationDeferred=false) {
         return person?adminManualDutyOverrideAuditSuffix(person,row,movementValidationIssues.get(change.seatId)||''):'';
       }).filter(Boolean).join(' ')+
       '؛ المقاعد المصرح بها فقط: '+command.authorizedSeatIds.join(', ')+'.';
-    history.push(before);if(history.length>40)history.shift();
+    const undoEntry=captureMovementUndoEntry(command,before);
+    history.push(undoEntry);if(history.length>40)history.shift();
     closeMovementDialog();selected=null;rotationSeatIds=[];
     const saved=saveRows(applied.rows,'edit',before,actionText);
     if(!saved){
@@ -2625,8 +2746,15 @@ function renderKpis(rows,computed,validationDeferred=false) {
     return true;
   }
   function undo() {
-    const which=currentMode();if(!history.length||!['proposal','edit'].includes(which))return;
-    const previous=history.pop(),current=makeSnapshot(rowsCache);
+    const which=currentMode();
+    if(!history.length||!['proposal','edit'].includes(which))return;
+    const previous=history[history.length-1];
+    if(which==='edit'&&previous?.kind==='movement-delta'){
+      undoMovementCommand(previous);
+      return true;
+    }
+    history.pop();
+    const current=makeSnapshot(rowsCache);
     state.lockedCommittees=JSON.parse(JSON.stringify(previous.locks||{}));
     state.floorMonitorAssignments=JSON.parse(JSON.stringify(previous.floorMonitorAssignments||[]));
     temporaryHoldIds=new Set(previous.holds||[]);
