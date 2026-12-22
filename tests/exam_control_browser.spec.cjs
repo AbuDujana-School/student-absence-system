@@ -22407,17 +22407,17 @@ test("cross-day move to a vacancy requires a completely free monitor on the dest
   payload.lastDistributedAt = "2026-12-10T06:00:00.000Z";
   payload.lockedCommittees = {};
   payload.assignments = [
-    {uid:"strict-sunday_c1",examId:"strict-sunday-exam",stageId:"grade9",grade:"تاسع",
+    {uid:"strict-sunday-exam_c1",examId:"strict-sunday-exam",stageId:"grade9",grade:"تاسع",
       committeeNum:1,committeeLabel:"لجنة رقم 1",date:"2026/12/20",day:"الأحد",
       subject:"اللغة العربية",subjKeys:["اللغة العربية"],periodId:"1",
       start:"08:00",end:"10:00",startMin:480,endMin:600,hours:2,
       inv1Id:"strict-correction",inv2Id:null},
-    {uid:"strict-thursday_c21",examId:"strict-thursday-exam",stageId:"grade10",grade:"عاشر",
+    {uid:"strict-thursday-exam_c21",examId:"strict-thursday-exam",stageId:"grade10",grade:"عاشر",
       committeeNum:21,committeeLabel:"لجنة رقم 21",date:"2026/12/24",day:"الخميس",
       subject:"الرياضيات",subjKeys:["الرياضيات"],periodId:"1",
       start:"08:00",end:"10:00",startMin:480,endMin:600,hours:2,
       inv1Id:null,inv2Id:null},
-    {uid:"strict-thursday_c22",examId:"strict-thursday-exam",stageId:"grade10",grade:"عاشر",
+    {uid:"strict-thursday-exam_c22",examId:"strict-thursday-exam",stageId:"grade10",grade:"عاشر",
       committeeNum:22,committeeLabel:"لجنة رقم 22",date:"2026/12/24",day:"الخميس",
       subject:"الرياضيات",subjKeys:["الرياضيات"],periodId:"1",
       start:"08:00",end:"10:00",startMin:480,endMin:600,hours:2,
@@ -22444,8 +22444,8 @@ test("cross-day move to a vacancy requires a completely free monitor on the dest
   const initialAssignments = await page.evaluate(() => {
     const rows = window.ExamInteractiveAssignmentEditor.getRows();
     return {
-      source: rows.find(row => row.uid === "strict-sunday_c1")?.inv1?.id || "",
-      sameDay: rows.find(row => row.uid === "strict-thursday_c22")?.inv1?.id || ""
+      source: rows.find(row => row.uid === "strict-sunday-exam_c1")?.inv1?.id || "",
+      sameDay: rows.find(row => row.uid === "strict-thursday-exam_c22")?.inv1?.id || ""
     };
   });
   expect(initialAssignments).toEqual({
@@ -22466,8 +22466,8 @@ test("cross-day move to a vacancy requires a completely free monitor on the dest
 
   const atomicBefore = calls.filter(call=>call.action==="save_assignment_movement").length;
   const stateBefore = calls.filter(call=>call.action==="save_state").length;
-  await editor.locator("[data-editor-pick-seat='strict-sunday_c1|inv1']").click();
-  await editor.locator("[data-editor-pick-seat='strict-thursday_c21|inv1']").click();
+  await editor.locator("[data-editor-pick-seat='strict-sunday-exam_c1|inv1']").click();
+  await editor.locator("[data-editor-pick-seat='strict-thursday-exam_c21|inv1']").click();
   const moveDialog = editor.locator("#edm-ie-movement-dialog");
   await expect(moveDialog).toBeVisible();
   await expect(moveDialog).toContainText("2026/12/20");
@@ -22476,8 +22476,8 @@ test("cross-day move to a vacancy requires a completely free monitor on the dest
   await expect(moveDialog).toHaveCount(0);
   await expect(page.locator("#toast-container")).toContainText("مجموعة تصحيح");
   const afterRejectedMove = await page.evaluate(()=>({
-    source:state.assignments.find(row=>row.uid==="strict-sunday_c1")?.inv1?.id||"",
-    target:state.assignments.find(row=>row.uid==="strict-thursday_c21")?.inv1?.id||"",
+    source:state.assignments.find(row=>row.uid==="strict-sunday-exam_c1")?.inv1?.id||"",
+    target:state.assignments.find(row=>row.uid==="strict-thursday-exam_c21")?.inv1?.id||"",
     held:window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds
   }));
   expect(afterRejectedMove).toEqual({source:"strict-correction",target:"",held:[]});
@@ -22490,7 +22490,7 @@ test("cross-day move to a vacancy requires a completely free monitor on the dest
     ["strict-floor","مراقبة دور"]
   ]) {
     await editor.locator('[data-editor-pick-storage="'+teacherId+'"]').click();
-    await editor.locator("[data-editor-pick-seat='strict-thursday_c21|inv1']").click();
+    await editor.locator("[data-editor-pick-seat='strict-thursday-exam_c21|inv1']").click();
     await expect(editor.locator("#edm-ie-movement-dialog")).toHaveCount(0);
     await expect(page.locator("#toast-container")).toContainText(reason);
   }
@@ -22499,20 +22499,20 @@ test("cross-day move to a vacancy requires a completely free monitor on the dest
 
   // A genuinely free teacher can still be assigned to the empty committee seat.
   await editor.locator('[data-editor-pick-storage="strict-free"]').click();
-  await editor.locator("[data-editor-pick-seat='strict-thursday_c21|inv1']").click();
+  await editor.locator("[data-editor-pick-seat='strict-thursday-exam_c21|inv1']").click();
   const assignDialog = editor.locator("#edm-ie-movement-dialog");
   await expect(assignDialog).toBeVisible();
   await expect(assignDialog.locator("[data-eame-confirm]")).toBeEnabled();
   await assignDialog.locator("[data-eame-confirm]").click();
   await expect.poll(()=>calls.latestCloudPayload()?.officialEditWorkspace?.payload?.assignments
-    ?.find(row=>row.uid==="strict-thursday_c21")?.inv1Id||"",{timeout:15000})
+    ?.find(row=>row.uid==="strict-thursday-exam_c21")?.inv1Id||"",{timeout:15000})
     .toBe("strict-free");
   expect(calls.filter(call=>call.action==="save_assignment_movement")).toHaveLength(atomicBefore+1);
   expect(calls.filter(call=>call.action==="save_state")).toHaveLength(stateBefore);
   const final = await page.evaluate(()=>({
-    source:state.assignments.find(row=>row.uid==="strict-sunday_c1")?.inv1?.id||"",
-    target:state.assignments.find(row=>row.uid==="strict-thursday_c21")?.inv1?.id||"",
-    sameDay:state.assignments.find(row=>row.uid==="strict-thursday_c22")?.inv1?.id||"",
+    source:state.assignments.find(row=>row.uid==="strict-sunday-exam_c1")?.inv1?.id||"",
+    target:state.assignments.find(row=>row.uid==="strict-thursday-exam_c21")?.inv1?.id||"",
+    sameDay:state.assignments.find(row=>row.uid==="strict-thursday-exam_c22")?.inv1?.id||"",
     held:window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds
   }));
   expect(final).toEqual({
