@@ -23292,6 +23292,81 @@ test("cross-duty movement transfers a committee monitor into reserve and undo re
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
+test("cross-duty MOVE requires choosing the source reserve group or temporary hold for the displaced monitor", async ({ page }) => {
+  const payload = buildCorrectionReleaseFixture(false);
+  payload.reserveTeacherAssignments = [{
+    date:"2026/12/20", periodId:"1",
+    teacherId:"correction-release-monitor-2",
+    displayName:"مراقب اللجنة الثاني", manualOnly:false
+  }];
+  const calls = await openExam(page, {
+    role:"admin", payload, workspaceMode:false, url:APP_URL + "?mode=admin"
+  });
+  await expectExamBootComplete(page);
+  await ensureDistributionManagerOpen(page);
+  await page.locator("#edm-home-edit").click();
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamDistributionWorkspace?.activeMode || null
+  ), { timeout:15000 }).toBe("edit");
+
+  const editor = page.locator("#edm-interactive-editor");
+  await editor.locator('[data-editor-view="matrix"]').click();
+  await editor.locator("[data-editor-day]").selectOption("2026/12/20");
+  const sourceReserve = editor.locator(
+    '[data-editor-duty-source="true"][data-editor-duty-type="reserve"]' +
+    '[data-editor-duty-teacher="correction-release-monitor-2"]'
+  );
+  const targetCommittee = editor.locator(
+    'button[data-editor-matrix-select="true"][data-editor-uid="correction-release-math-exam_c1"]' +
+    '[data-editor-slot="inv1"]'
+  );
+  await expect(sourceReserve).toBeVisible();
+  await expect(targetCommittee).toBeVisible();
+  await sourceReserve.click();
+  await targetCommittee.click();
+
+  const dialog = editor.locator("#edm-ie-cross-duty-dialog");
+  await expect(dialog).toBeVisible();
+  await dialog.locator('[data-cross-duty-mode="MOVE"]').click();
+  await expect(dialog.locator('[data-cross-duty-displaced="source-duty"]')).toBeVisible();
+  await expect(dialog.locator("[data-cross-duty-confirm]")).toBeDisabled();
+  await dialog.locator('[data-cross-duty-displaced="source-duty"]').click();
+  await expect(dialog.locator("[data-cross-duty-confirm]")).toBeEnabled();
+  await dialog.locator("[data-cross-duty-confirm]").click();
+  await expect(dialog).toHaveCount(0);
+
+  await expect.poll(() => {
+    const saved = calls.latestCloudPayload();
+    const row = saved?.officialEditWorkspace?.payload?.assignments
+      ?.find(item => item.uid === "correction-release-math-exam_c1");
+    const reserve = saved?.reserveTeacherAssignments || [];
+    return {
+      monitor:row?.inv1Id || "",
+      sourceReserve:reserve.filter(item => item.teacherId === "correction-release-monitor-2").length,
+      displacedReserve:reserve.filter(item => item.teacherId === "correction-release-monitor-1").length
+    };
+  }, { timeout:15000 }).toEqual({
+    monitor:"correction-release-monitor-2", sourceReserve:0, displacedReserve:1
+  });
+
+  await editor.locator("[data-editor-undo]").click();
+  await expect.poll(() => {
+    const saved = calls.latestCloudPayload();
+    const row = saved?.officialEditWorkspace?.payload?.assignments
+      ?.find(item => item.uid === "correction-release-math-exam_c1");
+    const reserve = saved?.reserveTeacherAssignments || [];
+    return {
+      monitor:row?.inv1Id || "",
+      sourceReserve:reserve.filter(item => item.teacherId === "correction-release-monitor-2").length,
+      displacedReserve:reserve.filter(item => item.teacherId === "correction-release-monitor-1").length
+    };
+  }, { timeout:15000 }).toEqual({
+    monitor:"correction-release-monitor-1", sourceReserve:1, displacedReserve:0
+  });
+  expect(calls.filter(call => call.action === "save_assignment_movement")).toHaveLength(2);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
+
 test("reserve teacher manager saves compact period-specific lists and prints them above floor monitors", async ({ page }) => {
   const payload = buildWorkspaceApprovalFixture();
   payload.floorMonitorAssignments = [
