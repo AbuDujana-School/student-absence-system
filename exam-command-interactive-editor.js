@@ -2146,7 +2146,14 @@ function renderKpis(rows,computed,validationDeferred=false) {
     if(ConstraintValidator.isExcused(teacher,day))return 'لدى المعلم استثناء أو إعفاء في هذا التاريخ.';
     if(ConstraintValidator.isGradingReleaseDay(teacher,day,getReleaseMap()))
       return 'المعلم ضمن مجموعة تصحيح في هذا التاريخ؛ لا يسمح بسحبه فردياً.';
-    if(typeof isCoreTeacherUnavailableOnDate==='function'&&isCoreTeacherUnavailableOnDate(teacher,day))
+    // Keep Grade 12's paid duties as a hard exclusion, but do not use the
+    // combined core-unavailable helper here: it also sees the floor ledger.
+    // During targeted undo the original floor row is already restored into the
+    // working ledger, so that helper would reject the very row being restored.
+    // The explicit floor-ledger check below enforces every other same-day floor
+    // duty while allowing only the exact record identified by ignoredRecordKey.
+    if(typeof isTeacherAssignedToGrade12OnDate!=='function' ||
+       isTeacherAssignedToGrade12OnDate(id,day))
       return 'لدى المعلم تكليف مدفوع للصف الثاني عشر في هذا التاريخ.';
     if(assignmentsOnDate(rows,id,day,new Set()).length)
       return 'لدى المعلم مراقبة لجنة أخرى في هذا التاريخ.';
