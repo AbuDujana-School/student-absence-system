@@ -21676,6 +21676,36 @@ test("assignment movement engine applies SWAP, MOVE and ROTATE across dates and 
     ?.find(row => row.uid === "movement-grade10-paper_c21")?.inv1Id || "", { timeout: 15000 })
     .toBe("movement-a");
 
+  // Targeted Undo reverses exactly the three ROTATE seats, leaves the unrelated fourth seat alone, and writes a new audit entry.
+  const savesBeforeUndo = calls.filter(call => call.action === "save_state").length;
+  await page.locator("#edm-interactive-editor [data-editor-undo]").click();
+  await expect.poll(() => calls.latestCloudPayload()?.officialEditWorkspace?.payload?.assignments
+    ?.find(row => row.uid === "movement-paper_c1")?.inv1Id || "", { timeout: 15000 })
+    .toBe("movement-b");
+  await expect.poll(() => calls.latestCloudPayload()?.officialEditWorkspace?.payload?.assignments
+    ?.find(row => row.uid === "movement-paper_c3")?.inv1Id || "", { timeout: 15000 })
+    .toBe("movement-a");
+  await expect.poll(() => calls.latestCloudPayload()?.officialEditWorkspace?.payload?.assignments
+    ?.find(row => row.uid === "movement-grade10-paper_c21")?.inv1Id || "", { timeout: 15000 })
+    .toBe("movement-d");
+  const afterTargetedUndo = await page.evaluate(() => ({
+    c1: state.assignments.find(row => row.uid === "movement-paper_c1")?.inv1?.id || "",
+    c2: state.assignments.find(row => row.uid === "movement-paper_c2")?.inv1?.id || "",
+    c3: state.assignments.find(row => row.uid === "movement-paper_c3")?.inv1?.id || "",
+    grade10: state.assignments.find(row => row.uid === "movement-grade10-paper_c21")?.inv1?.id || "",
+    holds: window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds,
+    undoAudit: state.auditLog.filter(row => String(row.details || "").includes("تراجع محدد عن حركة")).length
+  }));
+  expect(afterTargetedUndo).toEqual({
+    c1: "movement-b",
+    c2: "",
+    c3: "movement-a",
+    grade10: "movement-d",
+    holds: ["movement-c"],
+    undoAudit: 1
+  });
+  expect(calls.filter(call => call.action === "save_state").length).toBe(savesBeforeUndo + 1);
+
   // A stale preview must be rejected before any save request is issued.
   await page.locator("#edm-interactive-editor [data-editor-pick-seat='movement-paper_c1|inv1']").click();
   await page.locator("#edm-interactive-editor [data-editor-pick-seat='movement-paper_c3|inv1']").click();
@@ -21705,7 +21735,8 @@ test("assignment movement engine applies SWAP, MOVE and ROTATE across dates and 
       subject: row.subject, inv1Id: row.inv1?.id || "", inv2Id: row.inv2?.id || ""
     })),
     schedule: state.examSchedule.map(row => ({ id: row.id, date: row.date, start: row.start, end: row.end })),
-    audit: state.auditLog.filter(row => String(row.details || "").includes("محرك حركات التكليفات")).map(row => row.details)
+    audit: state.auditLog.filter(row => String(row.details || "").includes("محرك حركات التكليفات")).map(row => row.details),
+    undoAudit: state.auditLog.filter(row => String(row.details || "").includes("تراجع محدد عن حركة")).length
   }));
   const fixedAfter = afterAll.committeeAssignments.map(row => ({
     uid: row.uid, examId: row.examId, date: row.date, stageId: row.stageId,
@@ -21720,6 +21751,7 @@ test("assignment movement engine applies SWAP, MOVE and ROTATE across dates and 
   ]);
   expect(afterAll.committeeAssignments.find(row => row.uid === "movement-g12-paper_c22")?.inv1Id).toBe("movement-g12");
   expect(afterAll.audit).toHaveLength(3);
+  expect(afterAll.undoAudit).toBe(1);
   expect(await page.evaluate(() => window.ExamAssignmentMovementEngine.version)).toBe("1.0.0");
   expect(calls.filter(call => call.action === "save_state").length).toBeGreaterThanOrEqual(3);
 });
