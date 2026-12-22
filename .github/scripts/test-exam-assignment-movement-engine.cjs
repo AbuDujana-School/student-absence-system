@@ -273,6 +273,10 @@ assert.match(crossDutyPlanSource, /validateCrossDutyGroup\(/);
 assert.match(crossDutyGroupSource, /previousFloorDays\.size/);
 assert.match(crossDutyGroupSource, /highest-5/);
 assert.match(crossDutyPlanSource, /crossDutyTeacherIssue\(/);
+assert.match(crossDutyPlanSource, /if\(targetRow\[targetSlot\]\?\.id&&!displacedTeacher\)/,
+  "A movement must never overwrite a committee occupant missing from the teacher roster");
+assert.match(crossDutyPlanSource, /String\(displacedTeacher\.id\)===String\(sourceTeacher\.id\)/,
+  "A cross-duty swap cannot use the same teacher as both source and displaced occupant");
 assert.match(crossDutyPlanSource, /displacedDestination==='source-duty'/);
 assert.match(crossDutyPlanSource, /displacedDestination==='temporary-hold'/);
 assert.doesNotMatch(crossDutyPlanSource, /setLock\(/,
