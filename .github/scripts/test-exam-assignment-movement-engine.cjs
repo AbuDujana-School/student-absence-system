@@ -335,10 +335,17 @@ function extractFunction(source, name) {
 }
 const freeDayEligibilitySource = extractFunction(editor, "freeDayReplacementIsEligible");
 const strictEligibilitySource = extractFunction(editor, "strictMovementEligibility");
+const strictDayEligibilitySource = extractFunction(editor, "strictMovementDayIssue");
 assert.ok(freeDayEligibilitySource.includes(".some(item=>dateKey(item?.date)===day&&String(item?.teacherId||'')===id))return false;"),
   "A roster-linked manual reserve duty must make a teacher ineligible for CLEAR_DAY cover");
-assert.ok(strictEligibilitySource.includes(".some(item=>dateKey(item?.date)===day&&String(item?.teacherId||'')===id)"),
-  "All reserve duties linked to a teacher must block movement eligibility");
+assert.ok(strictEligibilitySource.includes("strictMovementDayIssue(teacher,target?.date,rows,ignoredUids,target,slot,authorizedSeatIds)"),
+  "All committee seat movements must delegate to the full destination-day validator");
+assert.match(strictDayEligibilitySource, /ConstraintValidator\.isGradingReleaseDay\(teacher,day,getReleaseMap\(\)\)/);
+assert.match(strictDayEligibilitySource, /assignmentsOnDate\(rows,id,day,ignoredUids\|\|new Set\(\)\)\.length/);
+assert.match(strictDayEligibilitySource, /state\?\.reserveTeacherAssignments/);
+assert.match(strictDayEligibilitySource, /state\?\.floorMonitorAssignments/);
+assert.match(strictDayEligibilitySource, /specialDuties\(teacher\)/);
+assert.match(strictDayEligibilitySource, /ConstraintValidator\.isExcused\(teacher,day\)/);
 assert.ok(editor.includes("function freeDayReplacementIsEligible("));
 assert.ok(editor.includes("function strictMovementEligibility("));
 assert.doesNotMatch(freeDayEligibilitySource, /manualOnly/);
@@ -402,10 +409,10 @@ assert.match(editor, /data-eame-displaced="temporary-hold"/);
 assert.match(editor, /previewCommitteeMovement\(source,targetUid,targetSlot\)/);
 assert.match(editor, /data-eame-displaced=\"temporary-hold\"/);
 assert.match(editor, /function previewPoolAssignment\(/);
-assert.ok(editor.includes("if(which==='edit'&&!sourceRow&&targetPerson?.id"));
+assert.ok(editor.includes("if(which==='edit'&&!sourceRow){"));
 const moveFunctionSource = extractFunction(editor, "move");
-assert.ok(moveFunctionSource.includes("if(which==='edit'&&!sourceRow&&targetPerson?.id)"),
-  "Occupied edit seats must be routed to an explicit destination or rejected");
+assert.ok(moveFunctionSource.includes("if(which==='edit'&&!sourceRow){"),
+  "Every 9–11 assignment from storage, including an empty target seat, must use the strict assignment route");
 assert.ok(moveFunctionSource.includes("previewPoolAssignment(source.teacherId,targetUid,targetSlot)"),
   "Occupied 9–11 committee seats must route pool assignments through the explicit destination dialog");
 assert.ok(moveFunctionSource.includes("const targetStage=stageKey(target)"));
@@ -413,8 +420,11 @@ assert.ok(moveFunctionSource.includes("Grade 12 remains on its independent paid-
   "Paid Grade 12 editing must remain available separately from the 9–11 movement engine");
 assert.match(editor, /for\(const heldId of command\.heldTeacherIds\|\|\[\]\)/,
   "A displaced teacher must be checked before being sent to temporary hold");
-assert.match(editor, /strictMovementEligibility\(\s*displacedTeacher\s*,\s*origin\s*,\s*rowsCache\s*,\s*authorizedRowUids\s*,\s*originSlot\s*,\s*authorized\s*\)/,
-  "Correction cohorts, explicit exceptions and saved reserve duties must block individual displacement");
+const movementConfirmSource = extractFunction(editor, "confirmMovementCommand");
+assert.match(movementConfirmSource, /authorized\.has\(originSeatId\)/,
+  "A teacher sent to temporary hold must originate from an explicitly authorized seat");
+assert.doesNotMatch(movementConfirmSource, /strictMovementEligibility\(\s*displacedTeacher/,
+  "A displaced teacher is leaving the duty and must not be rejected for being ineligible on the day they leave");
 assert.match(html, /activeWorkspace\.independentLedgers = cloneExamIndependentLedgers/);
 assert.match(html, /reserveTeacherAssignments: officialLedgers\.reserveTeacherAssignments/);
 assert.match(html, /independentLedgersBase/);
