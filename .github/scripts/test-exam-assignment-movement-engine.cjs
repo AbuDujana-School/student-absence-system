@@ -351,6 +351,16 @@ assert.doesNotMatch(movementUndoSource, /saveRows\(entry\.before\.rows/);
 assert.match(engineSource, /operationType: 'UNDO'/);
 assert.match(editor, /async function undoMovementCommand\(/);
 assert.match(editor, /previous\?\.kind==='movement-delta'/);
+assert.match(editor, /function buildCrossDutyRotationPlan\(/);
+assert.match(editor, /function previewCrossDutyRotation\(/);
+assert.match(editor, /function compileCrossDutyRotation\(/);
+assert.match(editor, /async function confirmCrossDutyRotation\(/);
+assert.match(editor, /crossDutyRotationSources\.length<3/);
+assert.match(editor, /crossDutyRotationTaskKey/);
+assert.match(editor, /const seatChanges=Array\.isArray\(entry\.seatChanges\)/);
+assert.match(editor, /saveDraft\(\{atomicAssignmentMovement:true\}\)/);
+assert.ok(browserTests.includes("cross-duty rotation atomically rotates three mixed tasks and targeted undo restores only their seats and ledgers"),
+  "The mixed committee/reserve/floor rotation must have a browser-level atomic-save and targeted-undo regression");
 assert.match(editor, /resetState:\(\)=>\{movementUndoBusy=false/);
 const matrixSource = extractFunction(editor, "renderTeacherDayMatrix");
 assert.match(matrixSource, /const orderedFiltered=people\.slice\(\)\.sort/);
