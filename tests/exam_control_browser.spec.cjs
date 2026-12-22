@@ -23236,14 +23236,18 @@ test("cross-duty movement atomically swaps a floor monitor with an occupied comm
     const saved = calls.latestCloudPayload();
     const row = saved?.officialEditWorkspace?.payload?.assignments
       ?.find(item => item.uid === "correction-release-math-exam_c1");
-    const floor = saved?.floorMonitorAssignments || [];
+    const floor = saved?.officialEditWorkspace?.independentLedgers?.floorMonitorAssignments || [];
+    const officialFloor = saved?.floorMonitorAssignments || [];
     return {
       monitor:row?.inv1Id || "",
       mathCount:floor.filter(item => item.teacherId === "correction-release-monitor-2").length,
-      displacedCount:floor.filter(item => item.teacherId === "correction-release-monitor-1").length
+      displacedCount:floor.filter(item => item.teacherId === "correction-release-monitor-1").length,
+      officialMathCount:officialFloor.filter(item => item.teacherId === "correction-release-monitor-2").length,
+      officialDisplacedCount:officialFloor.filter(item => item.teacherId === "correction-release-monitor-1").length
     };
   }, { timeout:15000 }).toEqual({
-    monitor:"correction-release-monitor-2", mathCount:0, displacedCount:1
+    monitor:"correction-release-monitor-2", mathCount:0, displacedCount:1,
+    officialMathCount:1, officialDisplacedCount:0
   });
 
   await expect(page.locator("#toast-container")).toContainText("تم نقل التكليف بين مراقبة الدور واللجنة");
@@ -23254,14 +23258,18 @@ test("cross-duty movement atomically swaps a floor monitor with an occupied comm
     const saved = calls.latestCloudPayload();
     const row = saved?.officialEditWorkspace?.payload?.assignments
       ?.find(item => item.uid === "correction-release-math-exam_c1");
-    const floor = saved?.floorMonitorAssignments || [];
+    const floor = saved?.officialEditWorkspace?.independentLedgers?.floorMonitorAssignments || [];
+    const officialFloor = saved?.floorMonitorAssignments || [];
     return {
       monitor:row?.inv1Id || "",
       mathCount:floor.filter(item => item.teacherId === "correction-release-monitor-2").length,
-      displacedCount:floor.filter(item => item.teacherId === "correction-release-monitor-1").length
+      displacedCount:floor.filter(item => item.teacherId === "correction-release-monitor-1").length,
+      officialMathCount:officialFloor.filter(item => item.teacherId === "correction-release-monitor-2").length,
+      officialDisplacedCount:officialFloor.filter(item => item.teacherId === "correction-release-monitor-1").length
     };
   }, { timeout:15000 }).toEqual({
-    monitor:"correction-release-monitor-1", mathCount:1, displacedCount:0
+    monitor:"correction-release-monitor-1", mathCount:1, displacedCount:0,
+    officialMathCount:1, officialDisplacedCount:0
   });
   expect(calls.filter(call => call.action === "save_assignment_movement")).toHaveLength(2);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
@@ -23314,12 +23322,16 @@ test("generic draft retry keeps a failed cross-duty movement on the atomic save 
 
   const localAfterFailure = await page.evaluate(() => ({
     committee:state.assignments.find(item=>item.uid==="correction-release-math-exam_c1")?.inv1?.id || "",
-    reserve:(state.reserveTeacherAssignments||[]).map(item=>item.teacherId).sort()
+    reserve:(state.reserveTeacherAssignments||[]).map(item=>item.teacherId).sort(),
+    officialReserve:window.ExamDistributionWorkspace.withOfficialRead(() =>
+      (state.reserveTeacherAssignments||[]).map(item=>item.teacherId).sort()
+    )
   }));
   expect(localAfterFailure.committee).toBe("");
   expect(localAfterFailure.reserve).toEqual([
     "correction-release-monitor-1","correction-release-monitor-2"
   ]);
+  expect(localAfterFailure.officialReserve).toEqual(["correction-release-monitor-2"]);
 
   const saveDraftButton = editor.locator("[data-editor-save-draft]");
   await expect(saveDraftButton).toBeEnabled();
@@ -23335,14 +23347,18 @@ test("generic draft retry keeps a failed cross-duty movement on the atomic save 
     const saved = calls.latestCloudPayload();
     const row = saved?.officialEditWorkspace?.payload?.assignments
       ?.find(item => item.uid === "correction-release-math-exam_c1");
-    const reserve = saved?.reserveTeacherAssignments || [];
+    const reserve = saved?.officialEditWorkspace?.independentLedgers?.reserveTeacherAssignments || [];
+    const officialReserve = saved?.reserveTeacherAssignments || [];
     return {
       monitor:row?.inv1Id || "",
       sourceCount:reserve.filter(item => item.teacherId === "correction-release-monitor-1").length,
-      originalCount:reserve.filter(item => item.teacherId === "correction-release-monitor-2").length
+      originalCount:reserve.filter(item => item.teacherId === "correction-release-monitor-2").length,
+      officialSourceCount:officialReserve.filter(item => item.teacherId === "correction-release-monitor-1").length,
+      officialOriginalCount:officialReserve.filter(item => item.teacherId === "correction-release-monitor-2").length
     };
   }, { timeout:15000 }).toEqual({
-    monitor:"", sourceCount:1, originalCount:1
+    monitor:"", sourceCount:1, originalCount:0,
+    officialSourceCount:0, officialOriginalCount:1
   });
 });
 
@@ -23390,14 +23406,18 @@ test("cross-duty movement transfers a committee monitor into reserve and undo re
     const saved = calls.latestCloudPayload();
     const row = saved?.officialEditWorkspace?.payload?.assignments
       ?.find(item => item.uid === "correction-release-math-exam_c1");
-    const reserve = saved?.reserveTeacherAssignments || [];
+    const reserve = saved?.officialEditWorkspace?.independentLedgers?.reserveTeacherAssignments || [];
+    const officialReserve = saved?.reserveTeacherAssignments || [];
     return {
       monitor:row?.inv1Id || "",
       sourceCount:reserve.filter(item => item.teacherId === "correction-release-monitor-1").length,
-      originalCount:reserve.filter(item => item.teacherId === "correction-release-monitor-2").length
+      originalCount:reserve.filter(item => item.teacherId === "correction-release-monitor-2").length,
+      officialSourceCount:officialReserve.filter(item => item.teacherId === "correction-release-monitor-1").length,
+      officialOriginalCount:officialReserve.filter(item => item.teacherId === "correction-release-monitor-2").length
     };
   }, { timeout:15000 }).toEqual({
-    monitor:"", sourceCount:1, originalCount:1
+    monitor:"", sourceCount:1, originalCount:0,
+    officialSourceCount:0, officialOriginalCount:1
   });
 
   const atomicBeforeUndo = calls.filter(call => call.action === "save_assignment_movement").length;
@@ -23427,14 +23447,18 @@ test("cross-duty movement transfers a committee monitor into reserve and undo re
     const saved = calls.latestCloudPayload();
     const row = saved?.officialEditWorkspace?.payload?.assignments
       ?.find(item => item.uid === "correction-release-math-exam_c1");
-    const reserve = saved?.reserveTeacherAssignments || [];
+    const reserve = saved?.officialEditWorkspace?.independentLedgers?.reserveTeacherAssignments || [];
+    const officialReserve = saved?.reserveTeacherAssignments || [];
     return {
       monitor:row?.inv1Id || "",
       sourceCount:reserve.filter(item => item.teacherId === "correction-release-monitor-1").length,
-      originalCount:reserve.filter(item => item.teacherId === "correction-release-monitor-2").length
+      originalCount:reserve.filter(item => item.teacherId === "correction-release-monitor-2").length,
+      officialSourceCount:officialReserve.filter(item => item.teacherId === "correction-release-monitor-1").length,
+      officialOriginalCount:officialReserve.filter(item => item.teacherId === "correction-release-monitor-2").length
     };
   }, { timeout:15000 }).toEqual({
-    monitor:"correction-release-monitor-1", sourceCount:0, originalCount:1
+    monitor:"correction-release-monitor-1", sourceCount:0, originalCount:1,
+    officialSourceCount:0, officialOriginalCount:1
   });
   expect(calls.filter(call => call.action === "save_assignment_movement")).toHaveLength(3);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
@@ -23487,14 +23511,18 @@ test("cross-duty MOVE requires choosing the source reserve group or temporary ho
     const saved = calls.latestCloudPayload();
     const row = saved?.officialEditWorkspace?.payload?.assignments
       ?.find(item => item.uid === "correction-release-math-exam_c1");
-    const reserve = saved?.reserveTeacherAssignments || [];
+    const reserve = saved?.officialEditWorkspace?.independentLedgers?.reserveTeacherAssignments || [];
+    const officialReserve = saved?.reserveTeacherAssignments || [];
     return {
       monitor:row?.inv1Id || "",
       sourceReserve:reserve.filter(item => item.teacherId === "correction-release-monitor-2").length,
-      displacedReserve:reserve.filter(item => item.teacherId === "correction-release-monitor-1").length
+      displacedReserve:reserve.filter(item => item.teacherId === "correction-release-monitor-1").length,
+      officialSourceReserve:officialReserve.filter(item => item.teacherId === "correction-release-monitor-2").length,
+      officialDisplacedReserve:officialReserve.filter(item => item.teacherId === "correction-release-monitor-1").length
     };
   }, { timeout:15000 }).toEqual({
-    monitor:"correction-release-monitor-2", sourceReserve:0, displacedReserve:1
+    monitor:"correction-release-monitor-2", sourceReserve:0, displacedReserve:1,
+    officialSourceReserve:1, officialDisplacedReserve:0
   });
 
   await editor.locator("[data-editor-undo]").click();
@@ -23502,14 +23530,18 @@ test("cross-duty MOVE requires choosing the source reserve group or temporary ho
     const saved = calls.latestCloudPayload();
     const row = saved?.officialEditWorkspace?.payload?.assignments
       ?.find(item => item.uid === "correction-release-math-exam_c1");
-    const reserve = saved?.reserveTeacherAssignments || [];
+    const reserve = saved?.officialEditWorkspace?.independentLedgers?.reserveTeacherAssignments || [];
+    const officialReserve = saved?.reserveTeacherAssignments || [];
     return {
       monitor:row?.inv1Id || "",
       sourceReserve:reserve.filter(item => item.teacherId === "correction-release-monitor-2").length,
-      displacedReserve:reserve.filter(item => item.teacherId === "correction-release-monitor-1").length
+      displacedReserve:reserve.filter(item => item.teacherId === "correction-release-monitor-1").length,
+      officialSourceReserve:officialReserve.filter(item => item.teacherId === "correction-release-monitor-2").length,
+      officialDisplacedReserve:officialReserve.filter(item => item.teacherId === "correction-release-monitor-1").length
     };
   }, { timeout:15000 }).toEqual({
-    monitor:"correction-release-monitor-1", sourceReserve:1, displacedReserve:0
+    monitor:"correction-release-monitor-1", sourceReserve:1, displacedReserve:0,
+    officialSourceReserve:1, officialDisplacedReserve:0
   });
   expect(calls.filter(call => call.action === "save_assignment_movement")).toHaveLength(2);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
