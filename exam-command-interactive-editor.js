@@ -2619,8 +2619,12 @@ function renderKpis(rows,computed,validationDeferred=false) {
         closeCrossDutyDialog();notify('تغير إصدار الكنترول منذ المعاينة؛ أُلغيت الحركة. حدّث البيانات وأعد المحاولة.','warning');render();return false;
       }
       const rebuilt=buildCrossDutyMovementPlan(pending.source,pending.target,pending.operationType,pending.displacedDestination);
-      if(!rebuilt.ok||crossDutyStableJson(rebuilt.ledgerDeltas)!==crossDutyStableJson(plan.ledgerDeltas)||
-         crossDutyStableJson(rebuilt.seatChange)!==crossDutyStableJson(plan.seatChange)){
+      if(!rebuilt.ok||crossDutyStableJson(rebuilt.source)!==crossDutyStableJson(plan.source)||
+         crossDutyStableJson(rebuilt.target)!==crossDutyStableJson(plan.target)||
+         crossDutyStableJson(rebuilt.ledgerDeltas)!==crossDutyStableJson(plan.ledgerDeltas)||
+         crossDutyStableJson(rebuilt.labelDeltas)!==crossDutyStableJson(plan.labelDeltas)||
+         crossDutyStableJson(rebuilt.seatChange)!==crossDutyStableJson(plan.seatChange)||
+         crossDutyStableJson(rebuilt.heldTeacherIds)!==crossDutyStableJson(plan.heldTeacherIds)){
         closeCrossDutyDialog();notify(rebuilt.reason||'تغير أحد سجلات المصدر أو الوجهة بعد المعاينة؛ أُلغيت الحركة.','warning');render();return false;
       }
       const before=makeSnapshot(rowsCache);
