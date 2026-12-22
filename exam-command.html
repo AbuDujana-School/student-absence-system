@@ -1362,6 +1362,7 @@
 <script src="./exam-command-dialog-views.js?v=20261217-cross-day-exchange-2"></script>
 <script src="./exam-command-cloud.js?v=20261221-independent-floor-monitor-api-1"></script>
 <script src="./exam-command-distribution-manager.js?v=20261221-daily-free-candidates-1"></script>
+<script src="./exam-command-movement-engine.js?v=20261222-movement-engine-1"></script>
 <script src="./exam-command-interactive-editor.js?v=20261221-free-day-auto-cover-1"></script>
 <script src="./exam-command-special-committee.js?v=20261218-special-session-overlap-3"></script>
 <script src="./exam-command-floor-monitor-manager.js?v=20261221-floor-monitor-legacy-subject-key-1"></script>
@@ -2503,6 +2504,42 @@
       next.push(createExamWorkspaceRecoveryRecord(workspace, supersedingVersion));
       return next.slice(-10);
     }
+    function validMovementUndoStack(value) {
+      if (value === undefined) return true;
+      if (!Array.isArray(value) || value.length > 20) return false;
+      const operationIds = new Set();
+      return value.every(item => {
+        if (!item || typeof item !== 'object' || Array.isArray(item) ||
+            typeof item.operationId !== 'string' || !item.operationId.trim() ||
+            item.operationId.length > 128 || operationIds.has(item.operationId) ||
+            !['SWAP','MOVE','ROTATE'].includes(String(item.type)) ||
+            !Array.isArray(item.deltas) || item.deltas.length < 1 || item.deltas.length > 120) return false;
+        operationIds.add(item.operationId);
+        const seatIds = new Set();
+        const validDeltas = item.deltas.every(delta => {
+          if (!delta || typeof delta !== 'object' || Array.isArray(delta) ||
+              typeof delta.seatId !== 'string' || !delta.seatId.trim() || delta.seatId.length > 320 ||
+              seatIds.has(delta.seatId) ||
+              typeof delta.beforeTeacherId !== 'string' || delta.beforeTeacherId.length > 256 ||
+              typeof delta.afterTeacherId !== 'string' || delta.afterTeacherId.length > 256) return false;
+          seatIds.add(delta.seatId);
+          return true;
+        });
+        const hold = item.holdDelta;
+        const validOneHold = hold => !!hold && typeof hold === 'object' && !Array.isArray(hold) &&
+          typeof hold.teacherId === 'string' && hold.teacherId.length > 0 && hold.teacherId.length <= 256 &&
+          typeof hold.holdId === 'string' && hold.holdId.length > 0 && hold.holdId.length <= 256 &&
+          typeof hold.fromSeatId === 'string' && hold.fromSeatId.length > 0 && hold.fromSeatId.length <= 320 &&
+          hold.operationId === item.operationId;
+        const validHold = hold === undefined || hold === null || validOneHold(hold);
+        const validHolds = item.holdDeltas === undefined ||
+          (Array.isArray(item.holdDeltas) && item.holdDeltas.length <= 120 && item.holdDeltas.every(validOneHold));
+        const validDate = item.createdAt === undefined ||
+          (typeof item.createdAt === 'string' && item.createdAt.length <= 40 &&
+           Number.isFinite(Date.parse(item.createdAt)));
+        return validDeltas && validHold && validHolds && validDate;
+      });
+    }
     function validExamWorkspaceRecord(workspace, expectedMode) {
       return workspace === null || (
         workspace && typeof workspace === 'object' && !Array.isArray(workspace) &&
@@ -2517,7 +2554,7 @@
         (workspace.editorState === undefined || (
           workspace.editorState && typeof workspace.editorState === 'object' &&
           !Array.isArray(workspace.editorState) &&
-          Object.keys(workspace.editorState).every(key => ['temporaryHoldIds','stagedSeatKeys'].includes(key)) &&
+          Object.keys(workspace.editorState).every(key => ['temporaryHoldIds','stagedSeatKeys','movementUndoStack'].includes(key)) &&
           Array.isArray(workspace.editorState.temporaryHoldIds) &&
           workspace.editorState.temporaryHoldIds.length <= 500 &&
           workspace.editorState.temporaryHoldIds.every(id =>
@@ -2528,7 +2565,8 @@
              workspace.editorState.stagedSeatKeys.length <= 1000 &&
              workspace.editorState.stagedSeatKeys.every(key =>
                typeof key === 'string' && /^[^|\r\n]{1,256}\|(inv1|inv2)$/.test(key)) &&
-             new Set(workspace.editorState.stagedSeatKeys).size === workspace.editorState.stagedSeatKeys.length))
+             new Set(workspace.editorState.stagedSeatKeys).size === workspace.editorState.stagedSeatKeys.length)) &&
+          validMovementUndoStack(workspace.editorState.movementUndoStack)
         ))
       );
     }
@@ -3247,6 +3285,8 @@
           examDistributionWorkspace.approving !== true;
       },
       get activeMode() { return examDistributionWorkspace.activeMode; },
+      getCloudRevision() { return Number(examCloudRevision || 0); },
+      get hasCloudConflict() { return examCloudConflict === true; },
       get hasDraft() { return !!examDistributionWorkspace.workspace; },
       get draftMode() { return examDistributionWorkspace.workspace?.mode || null; },
       get hasOfficialEditDraft() { return !!examDistributionWorkspace.officialEditWorkspace; },
@@ -3265,7 +3305,7 @@
       resume: resumeExamDistributionWorkspace,
       switchTo: switchExamDistributionWorkspace,
       pause: pauseExamDistributionWorkspace,
-      saveDraft: async function() {
+      saveDraft: async function(options = {}) {
         const mode = examDistributionWorkspace.activeMode;
         const activeWorkspace = getActiveExamWorkspace();
         if (!['new','edit'].includes(mode) || !activeWorkspace) return false;
@@ -3285,9 +3325,11 @@
         if (examCloudSaveTimer) { clearTimeout(examCloudSaveTimer); examCloudSaveTimer = null; }
         const result = await flushExamCloudSave();
         if (result?.ok !== true) return false;
-        window.refreshExamDistributionManager?.();
-        renderExamDistributionWorkspace();
-        if (typeof renderAll === 'function') renderAll();
+        if (options?.preserveEditorView !== true) {
+          window.refreshExamDistributionManager?.();
+          renderExamDistributionWorkspace();
+          if (typeof renderAll === 'function') renderAll();
+        }
         return true;
       },
       // Draft cancellation is intentionally not exposed in the administrator UI/API.

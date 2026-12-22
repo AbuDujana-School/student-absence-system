@@ -22,6 +22,8 @@ on:
       - "exam-command-distribution-manager.js"
       - "exam-command-reserve-manager.js"
       - "exam-command-interactive-editor.js"
+      - "exam-command-movement-engine.js"
+      - "tests/exam_assignment_movement_engine.test.cjs"
       - "exam-command-floor-monitor-manager.js"
       - "exam-command-reserve-manager.js"
       - "exam-command-special-committee.js"
@@ -125,6 +127,8 @@ jobs:
           node --check exam-command-allocation.js
           node --check exam-command-distribution-manager.js
           node --check exam-command-interactive-editor.js
+          node --check exam-command-movement-engine.js
+          node tests/exam_assignment_movement_engine.test.cjs
           node --check exam-command-floor-monitor-manager.js
           node --check exam-command-reserve-manager.js
           node --check exam-command-special-committee.js

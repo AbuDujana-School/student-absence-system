@@ -1383,151 +1383,47 @@ function buildCorrectionReleaseFixture(includeFloorConflict = false) {
   };
 }
 
-test("General Admin correction-day committee exception appears in WhatsApp only after official approval", async ({ page }) => {
+test("a teacher in a collective correction group cannot be individually moved into a committee", async ({ page }) => {
   const payload = buildCorrectionReleaseFixture(false);
   const releaseDate = "2026/12/24";
-  const mathKey = JSON.stringify([
-    "grade9", "correction-release-math-exam", "الرياضيات", "math"
-  ]);
-  const oldMonitorId = "correction-release-monitor-2";
-  const mathTeacherId = "correction-release-math-teacher";
+  const mathKey = JSON.stringify(["grade9","correction-release-math-exam","الرياضيات","math"]);
+  const incomingTeacherId = "correction-release-math-teacher";
+  const sourceTeacherId = "correction-release-monitor-2";
   payload.examSchedule.push({
-    id: "correction-release-science-exam",
-    stageId: "grade9",
-    grade: "تاسع",
-    day: "الخميس",
-    date: releaseDate,
-    periodId: "1",
-    start: "08:00",
-    end: "10:00",
-    startMin: 480,
-    endMin: 600,
-    hours: 2,
-    subject: "العلوم",
-    subjKeys: ["العلوم"]
+    id:"correction-release-science-exam",stageId:"grade9",grade:"تاسع",day:"الخميس",
+    date:releaseDate,periodId:"1",start:"08:00",end:"10:00",startMin:480,endMin:600,
+    hours:2,subject:"العلوم",subjKeys:["العلوم"]
   });
-  payload.assignments.push({
-    uid: "correction-release-science-exam_c1",
-    inv1Id: oldMonitorId,
-    inv2Id: null
-  });
-  payload.monitorCountByStageDate["grade9|" + releaseDate] = 1;
-  payload.gradingReleaseDecisions = {
-    [mathKey]: { status: "release", date: releaseDate }
-  };
-
-  const calls = await openExam(page, {
-    role: "admin",
-    payload,
-    workspaceMode: false,
-    url: APP_URL + "?mode=admin"
-  });
-  await expectExamBootComplete(page);
-
-  const releaseCheck = await page.evaluate(({ mathKey, releaseDate, mathTeacherId }) => {
-    const teacher = [...state.teachers.omani, ...state.teachers.expat]
-      .find(item => String(item.id) === mathTeacherId);
-    const plan = ConstraintValidator.buildReleaseMap(
-      state.examSchedule, [...state.teachers.omani, ...state.teachers.expat],
-      { skipRecommendationOptimization: true }
-    );
-    return {
-      decision: state.gradingReleaseDecisions?.[mathKey] || null,
-      isReleaseDay: !!teacher && ConstraintValidator.isGradingReleaseDay(teacher, releaseDate, plan.releaseMap),
-      releaseMapKeys: Object.keys(plan.releaseMap || {})
-    };
-  }, { mathKey, releaseDate, mathTeacherId });
-  expect(releaseCheck.decision).toEqual({ status: "release", date: releaseDate });
-  expect(releaseCheck.isReleaseDay).toBe(true);
-
+  payload.assignments.push({uid:"correction-release-science-exam_c1",inv1Id:sourceTeacherId,inv2Id:null});
+  payload.monitorCountByStageDate["grade9|"+releaseDate]=1;
+  payload.gradingReleaseDecisions={[mathKey]:{status:"release",date:releaseDate}};
+  const calls=await openExam(page,{role:"admin",payload,workspaceMode:false,url:APP_URL+"?mode=admin"});
+  await expectExamBootComplete(page,15000);
   await ensureDistributionManagerOpen(page);
   await page.locator("#edm-home-edit").click();
-  await expect.poll(() => page.evaluate(() =>
-    window.ExamDistributionWorkspace?.activeMode || null
-  ), { timeout: 15000 }).toBe("edit");
-  await page.evaluate(() => window.ExamInteractiveAssignmentEditor.setView("matrix"));
-
-  const matrix = page.locator("#edm-interactive-editor .edm-ie-matrix");
-  await expect(matrix).toBeVisible();
-  const sourceCard = matrix.locator(
-    'tr[data-editor-matrix-teacher="' + oldMonitorId + '"] .matrix-task.committee'
-  ).first();
-  const targetCell = matrix.locator(
-    'td[data-editor-matrix-drop="true"][data-editor-target-teacher="' + mathTeacherId +
-    '"][data-editor-target-date="' + releaseDate + '"]'
-  );
+  await expect.poll(()=>page.evaluate(()=>window.ExamDistributionWorkspace?.activeMode||null),
+    {timeout:15000}).toBe("edit");
+  await page.evaluate(()=>window.ExamInteractiveAssignmentEditor.setView("matrix"));
+  const matrix=page.locator("#edm-interactive-editor .edm-ie-matrix");
+  const sourceCard=matrix.locator('tr[data-editor-matrix-teacher="'+sourceTeacherId+'"] .matrix-task.committee').first();
+  const targetCell=matrix.locator('td[data-editor-matrix-drop="true"][data-editor-target-teacher="'+incomingTeacherId+'"][data-editor-target-date="'+releaseDate+'"]');
   await expect(sourceCard).toBeVisible();
   await expect(targetCell).toBeVisible();
   await sourceCard.click();
   await targetCell.click();
-
-  const heldUnassignButton = page.locator(
-    '#edm-interactive-editor [data-editor-pool="held"] ' +
-    '[data-editor-teacher="' + oldMonitorId + '"] [data-editor-unhold]'
-  );
-  await expect(heldUnassignButton).toBeVisible();
-  await heldUnassignButton.click();
-  await expect(page.locator(
-    '#edm-interactive-editor [data-editor-pool="held"] [data-editor-teacher="' + oldMonitorId + '"]'
-  )).toHaveCount(0);
-
-  const draftBeforeApproval = await page.evaluate(({ releaseDate, mathTeacherId, oldMonitorId }) => {
-    const uid = "correction-release-science-exam_c1";
-    const draft = state.assignments.find(item => item.uid === uid);
-    const official = StorageManager.serialize().officialSnapshot.assignments
-      .find(item => item.uid === uid);
-    const audit = (state.auditLog || []).some(item =>
-      String(item.details || "").includes("استثناء مدير النظام") &&
-      String(item.details || "").includes(mathTeacherId) &&
-      String(item.details || "").includes(releaseDate)
-    );
+  await expect(page.locator("#toast-container")).toContainText("مجموعة تصحيح جماعية");
+  const result=await page.evaluate(({sourceTeacherId,incomingTeacherId})=>{
+    const row=state.assignments.find(item=>item.uid==="correction-release-science-exam_c1");
     return {
-      draftMonitor: draft?.inv1?.id || draft?.inv1Id || "",
-      officialMonitor: official?.inv1Id || "",
-      overrideTeacherIds: draft?.adminManualDutyOverrideTeacherIds || [],
-      audit,
-      hasUnsaved: window.ExamInteractiveAssignmentEditor.hasUnsavedChanges,
-      heldCount: window.ExamInteractiveAssignmentEditor.getTemporaryHeldTeacherCount()
+      assigned:row?.inv1?.id||row?.inv1Id||"",
+      incomingPool:document.querySelector('[data-editor-pool="unassigned"] [data-editor-teacher="'+incomingTeacherId+'"]')?.textContent||"",
+      held:window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds
     };
-  }, { releaseDate, mathTeacherId, oldMonitorId });
-  expect(draftBeforeApproval.draftMonitor).toBe(mathTeacherId);
-  expect(draftBeforeApproval.officialMonitor).toBe(oldMonitorId);
-  expect(draftBeforeApproval.overrideTeacherIds).toContain(mathTeacherId);
-  expect(draftBeforeApproval.audit).toBe(true);
-  expect(draftBeforeApproval.hasUnsaved).toBe(true);
-  expect(draftBeforeApproval.heldCount).toBe(0);
-
-  const WhatsAppBeforeApproval = await page.evaluate(releaseDate =>
-    ExamOfficialPrintCenter.whatsappDailyMessage(releaseDate), releaseDate);
-  expect(WhatsAppBeforeApproval).toContain("مراقب اللجنة الثاني");
-  expect(WhatsAppBeforeApproval).not.toContain("معلم الرياضيات");
-  expect(WhatsAppBeforeApproval).not.toContain("تكليفات التصحيح");
-  expect(WhatsAppBeforeApproval).not.toContain("لجنة رقم 1");
-  expect(WhatsAppBeforeApproval).not.toContain("المراقب الأول");
-
-  await expect(page.locator("[data-editor-save-approve]")).toBeEnabled();
-  await page.locator("[data-editor-save-approve]").click();
-  await expect(page.locator("#exam-workspace-status"))
-    .toContainText("التشكيلة الرسمية معروضة", { timeout: 20000 });
-
-  const persisted = calls.latestCloudPayload();
-  const officialAssignment = persisted.officialSnapshot.assignments
-    .find(item => item.uid === "correction-release-science-exam_c1");
-  expect(officialAssignment.inv1Id).toBe(mathTeacherId);
-  expect(persisted.officialSnapshot.gradingReleaseDecisions[mathKey])
-    .toEqual({ status: "release", date: releaseDate });
-  expect(persisted.officialSnapshot.auditLog.some(item =>
-    String(item.details || "").includes("استثناء مدير النظام") &&
-    String(item.details || "").includes(releaseDate)
-  )).toBe(true);
-  expect(persisted.officialEditWorkspace).toBeNull();
-
-  const officialWhatsApp = await page.evaluate(releaseDate =>
-    ExamOfficialPrintCenter.whatsappDailyMessage(releaseDate), releaseDate);
-  expect(officialWhatsApp).toContain("معلم الرياضيات");
-  expect(officialWhatsApp).not.toContain("لجنة رقم 1");
-  expect(officialWhatsApp).not.toContain("المراقب الأول");
-  expect(officialWhatsApp).not.toContain("مراقب اللجنة الثاني");
+  },{sourceTeacherId,incomingTeacherId});
+  expect(result.assigned).toBe(sourceTeacherId);
+  expect(result.held).not.toContain(sourceTeacherId);
+  expect(result.incomingPool).toContain("تصحيح جماعي");
+  expect(calls.filter(call=>call.action==="save_state")).toHaveLength(0);
 });
 
 test("same-subject teacher is allowed to remain a floor monitor through official edit approval", async ({ page }) => {
@@ -1570,6 +1466,10 @@ test("same-subject teacher is allowed to remain a floor monitor through official
   );
   await sourceCard.click();
   await targetCell.click();
+  const replacementChoice = page.locator("#edm-ie-matrix-replacement-choice");
+  await expect(replacementChoice).toBeVisible();
+  await replacementChoice.locator("[data-editor-matrix-replacement-confirm]").click();
+  await expect(page.locator("#toast-container")).toContainText("حُفظت المسودة.", { timeout: 20000 });
   await expect(page.locator(
     '#edm-interactive-editor [data-editor-pool="held"] [data-editor-teacher="correction-release-monitor-1"] [data-editor-unhold]'
   )).toBeVisible();
@@ -19358,12 +19258,10 @@ test("interactive editor unassigned pool only lists teachers eligible on the sel
   await expect(ownSubject.locator('[data-editor-pick-storage]')).toBeDisabled();
   const correction = pool.locator('[data-editor-teacher="pool-correction"]');
   await expect(correction).toBeVisible();
-  await expect(correction).toContainText("تصحيح (ت) — استثناء مدير النظام");
-  await expect(correction.locator('[data-editor-pick-storage]')).toBeEnabled();
+  await expect(correction).toContainText("تصحيح جماعي — لا يمكن إسناد فرد من المجموعة");
+  await expect(correction.locator('[data-editor-pick-storage]')).toBeDisabled();
 
   const savesBefore = calls.filter(call => call.action === "save_state").length;
-  await correction.locator('[data-editor-pick-storage]').click();
-  await editor.locator('[data-editor-drop="true"][data-editor-uid="pool-own-subject-exam_c1"][data-editor-slot="inv1"]').click();
   const correctionOverride = await page.evaluate(() => {
     const row = state.assignments.find(item => item.uid === "pool-own-subject-exam_c1");
     return {
@@ -19373,10 +19271,10 @@ test("interactive editor unassigned pool only lists teachers eligible on the sel
       audit: JSON.stringify(state.auditLog || [])
     };
   });
-  expect(correctionOverride.teacherId).toBe("pool-correction");
-  expect(correctionOverride.overrideIds).toContain("pool-correction");
-  expect(correctionOverride.unsaved).toBe(true);
-  expect(correctionOverride.audit).toContain("يوم تصحيح");
+  expect(correctionOverride.teacherId).toBe("");
+  expect(correctionOverride.overrideIds).not.toContain("pool-correction");
+  expect(correctionOverride.unsaved).toBe(false);
+  expect(correctionOverride.audit).not.toContain("يوم تصحيح");
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBefore);
 });
 
@@ -20268,6 +20166,298 @@ test("interactive actual-hours matrix includes paid Grade 12 duties and adds the
   await expect(coreRow.locator(".matrix-total")).toContainText("2");
 });
 
+
+test("movement engine requires explicit SWAP choice and auto-saves only the authorized seats", async ({ page }) => {
+  const payload = buildWorkspaceApprovalFixture();
+  const calls = await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
+  await expectExamBootComplete(page, 15000);
+  await page.evaluate(() => window.openExamDistributionManager());
+  const editor = page.locator("#edm-interactive-editor");
+  await expect(editor).toBeVisible({ timeout: 15000 });
+
+  const before = await page.evaluate(() => ({
+    seats: window.ExamInteractiveAssignmentEditor.getRows().map(row => ({
+      uid: row.uid, date: row.date, stageId: row.stageId, grade: row.grade,
+      committeeNum: row.committeeNum, committeeLabel: row.committeeLabel,
+      examId: row.examId, subject: row.subject, periodId: row.periodId,
+      start: row.start, end: row.end, startMin: row.startMin, endMin: row.endMin,
+      inv1: row.inv1?.id || "", inv2: row.inv2?.id || ""
+    })),
+    official: StorageManager.serialize().officialSnapshot.assignments.map(row => ({
+      uid: row.uid, inv1Id: row.inv1Id || "", inv2Id: row.inv2Id || ""
+    })),
+    schedule: state.examSchedule.map(row => ({ id: row.id, date: row.date, subject: row.subject }))
+  }));
+
+  await editor.locator('[data-editor-pick-seat="duty-day-one_c1|inv1"]').click();
+  await editor.locator('[data-editor-pick-seat="duty-day-two_c1|inv1"]').click();
+  const choice = page.locator("#edm-ie-movement-choice");
+  await expect(choice).toBeVisible();
+  await expect(choice).toContainText("تبديل المقعدين");
+  await expect(choice).toContainText("نقل مع حفظ المزاح مؤقتاً");
+
+  const beforeConfirmation = await page.evaluate(() =>
+    window.ExamInteractiveAssignmentEditor.getRows().map(row => ({
+      uid: row.uid, inv1: row.inv1?.id || "", inv2: row.inv2?.id || ""
+    }))
+  );
+  expect(beforeConfirmation).toEqual(before.seats.map(row => ({
+    uid: row.uid, inv1: row.inv1, inv2: row.inv2
+  })));
+
+  await choice.locator('[data-editor-movement-choice="swap"]').click();
+  await expect(page.locator("#toast-container")).toContainText("حُفظت المسودة.", { timeout: 20000 });
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamInteractiveAssignmentEditor.hasUnsavedChanges
+  ), { timeout: 15000 }).toBe(false);
+
+  const after = await page.evaluate(() => {
+    const rows = window.ExamInteractiveAssignmentEditor.getRows();
+    const serialized = StorageManager.serialize();
+    return {
+      seats: rows.map(row => ({
+        uid: row.uid, date: row.date, stageId: row.stageId, grade: row.grade,
+        committeeNum: row.committeeNum, committeeLabel: row.committeeLabel,
+        examId: row.examId, subject: row.subject, periodId: row.periodId,
+        start: row.start, end: row.end, startMin: row.startMin, endMin: row.endMin,
+        inv1: row.inv1?.id || "", inv2: row.inv2?.id || ""
+      })),
+      official: serialized.officialSnapshot.assignments.map(row => ({
+        uid: row.uid, inv1Id: row.inv1Id || "", inv2Id: row.inv2Id || ""
+      })),
+      schedule: state.examSchedule.map(row => ({ id: row.id, date: row.date, subject: row.subject }))
+    };
+  });
+  expect(after.seats).toEqual(before.seats.map(row => ({
+    ...row,
+    inv1: row.uid === "duty-day-one_c1" ? "duty-swap-teacher-3"
+      : row.uid === "duty-day-two_c1" ? "duty-swap-teacher-1" : row.inv1
+  })));
+  expect(after.official).toEqual(before.official);
+  expect(after.schedule).toEqual(before.schedule);
+  expect(calls.filter(call => call.action === "save_state").length).toBeGreaterThan(0);
+});
+
+test("movement engine requires an explicit hold destination for displaced teachers and persists the draft", async ({ page }) => {
+  const payload = buildWorkspaceApprovalFixture();
+  const calls = await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
+  await expectExamBootComplete(page, 15000);
+  await page.evaluate(() => window.openExamDistributionManager());
+  const editor = page.locator("#edm-interactive-editor");
+
+  await editor.locator('[data-editor-pick-seat="duty-day-one_c1|inv1"]').click();
+  await editor.locator('[data-editor-pick-seat="duty-day-two_c1|inv1"]').click();
+  const choice = page.locator("#edm-ie-movement-choice");
+  await expect(choice).toBeVisible();
+  await choice.locator('[data-editor-movement-choice="hold"]').click();
+
+  await expect(page.locator("#toast-container")).toContainText("حُفظت المسودة.", { timeout: 20000 });
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamInteractiveAssignmentEditor.hasUnsavedChanges
+  ), { timeout: 15000 }).toBe(false);
+  const after = await page.evaluate(() => ({
+    seats: window.ExamInteractiveAssignmentEditor.getRows().map(row => ({
+      uid: row.uid, inv1: row.inv1?.id || ""
+    })),
+    held: window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds,
+    savedHeld: StorageManager.serialize().officialEditWorkspace?.editorState?.temporaryHoldIds || []
+  }));
+  expect(after.seats.find(row => row.uid === "duty-day-one_c1").inv1).toBe("");
+  expect(after.seats.find(row => row.uid === "duty-day-two_c1").inv1).toBe("duty-swap-teacher-1");
+  expect(after.held).toContain("duty-swap-teacher-3");
+  expect(after.savedHeld).toContain("duty-swap-teacher-3");
+  expect(calls.filter(call => call.action === "save_state").length).toBeGreaterThan(0);
+});
+
+test("ROTATE previews and commits three- and five-seat cycles without changing committee metadata", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  const dates = ["2026/12/20","2026/12/21","2026/12/22","2026/12/23","2026/12/24"];
+  payload.examStages = [
+    { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
+  ];
+  payload.examSchedule = dates.map((date,index) => ({
+    id: "rotate-paper-" + (index + 1), stageId: "grade9", grade: "تاسع",
+    day: "يوم الاختبار", date, periodId: "1", start: "08:00", end: "10:00",
+    startMin: 480, endMin: 600, hours: 2, subject: "اختبار " + (index + 1),
+    subjKeys: ["اختبار " + (index + 1)]
+  }));
+  payload.monitorCountByStageDate = Object.fromEntries(
+    dates.map(date => ["grade9|" + date, 1])
+  );
+  payload.monitorNationalityByStageDate = {};
+  payload.assignments = dates.map((date,index) => ({
+    uid: "rotate-paper-" + (index + 1) + "_c1",
+    inv1Id: "duty-swap-teacher-" + (index + 1), inv2Id: null
+  }));
+  payload.distributionDirty = false;
+  payload.distributionVersion = 5;
+  payload.lastDistributedAt = "2026-12-10T06:00:00.000Z";
+
+  const calls = await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
+  await expectExamBootComplete(page, 15000);
+  await page.evaluate(() => window.openExamDistributionManager());
+  const editor = page.locator("#edm-interactive-editor");
+  await expect(editor).toBeVisible({ timeout: 15000 });
+
+  const seatIds = await page.evaluate(() => window.ExamInteractiveAssignmentEditor.getRows()
+    .map(row => window.ExamAssignmentMovementEngine.buildCommitteeSeatId(row.uid, "inv1")));
+  expect(seatIds).toHaveLength(5);
+  const metadataBefore = await page.evaluate(() => window.ExamInteractiveAssignmentEditor.getRows().map(row => ({
+    uid: row.uid, date: row.date, examId: row.examId, stageId: row.stageId,
+    committeeNum: row.committeeNum, subject: row.subject, periodId: row.periodId,
+    start: row.start, end: row.end, startMin: row.startMin, endMin: row.endMin
+  })));
+
+  async function runRotation(ids) {
+    await editor.locator("[data-editor-rotation-toggle]").click();
+    for (const id of ids) {
+      await editor.locator('[data-editor-rotate-seat="' + id + '"]').click();
+    }
+    await editor.locator("[data-editor-rotation-toggle]").click();
+    const preview = page.locator("#edm-ie-movement-preview");
+    await expect(preview).toBeVisible();
+    await expect(preview).toContainText("معاينة التدوير الدائري");
+    await preview.locator("[data-editor-movement-confirm]").click();
+    await expect(page.locator("#toast-container")).toContainText("حُفظت المسودة.", { timeout: 20000 });
+    await expect.poll(() => page.evaluate(() =>
+      window.ExamInteractiveAssignmentEditor.hasUnsavedChanges
+    ), { timeout: 15000 }).toBe(false);
+  }
+
+  await runRotation(seatIds.slice(0, 3));
+  const afterThree = await page.evaluate(() => window.ExamInteractiveAssignmentEditor.getRows()
+    .map(row => ({ uid: row.uid, teacher: row.inv1?.id || "" })));
+  expect(afterThree.slice(0,3).map(row => row.teacher)).toEqual([
+    "duty-swap-teacher-3","duty-swap-teacher-1","duty-swap-teacher-2"
+  ]);
+  expect(afterThree.slice(3).map(row => row.teacher)).toEqual([
+    "duty-swap-teacher-4","duty-swap-teacher-5"
+  ]);
+
+  await runRotation(seatIds);
+  const finalState = await page.evaluate(() => ({
+    rows: window.ExamInteractiveAssignmentEditor.getRows().map(row => ({
+      uid: row.uid, teacher: row.inv1?.id || "",
+      date: row.date, examId: row.examId, stageId: row.stageId,
+      committeeNum: row.committeeNum, subject: row.subject, periodId: row.periodId,
+      start: row.start, end: row.end, startMin: row.startMin, endMin: row.endMin
+    })),
+    official: StorageManager.serialize().officialSnapshot.assignments.map(row => ({
+      uid: row.uid, inv1Id: row.inv1Id || ""
+    }))
+  }));
+  expect(finalState.rows.map(row => row.teacher)).toEqual([
+    "duty-swap-teacher-5","duty-swap-teacher-3","duty-swap-teacher-1",
+    "duty-swap-teacher-2","duty-swap-teacher-4"
+  ]);
+  expect(finalState.rows.map(({uid,date,examId,stageId,committeeNum,subject,periodId,start,end,startMin,endMin}) =>
+    ({uid,date,examId,stageId,committeeNum,subject,periodId,start,end,startMin,endMin})
+  )).toEqual(metadataBefore);
+  expect(finalState.official).toEqual(metadataBefore.map(row => ({
+    uid: row.uid, inv1Id: "duty-swap-teacher-" + (Number(row.uid.match(/-(\d+)_c1$/)?.[1]) || 0)
+  })));
+  expect(calls.filter(call => call.action === "save_state").length).toBeGreaterThanOrEqual(2);
+});
+
+test("movement engine blocks a teacher whose day belongs to a collective correction group", async ({ page }) => {
+  const payload = buildWorkspaceApprovalFixture();
+  const source = payload.teachers.omani.find(teacher => teacher.id === "duty-swap-teacher-1");
+  source.subject = "الرياضة المدرسية";
+  source.directoryGroup = "activities-sports";
+  source.stageIds = ["grade9"];
+  payload.examSchedule.push({
+    id: "movement-correction-trigger", stageId: "grade9", grade: "تاسع",
+    date: "2026/12/17", periodId: "1", start: "08:00", end: "10:00",
+    startMin: 480, endMin: 600, hours: 2, subject: "الرياضة المدرسية",
+    subjKeys: ["الرياضة المدرسية"]
+  });
+  payload.gradingReleaseDecisions = {
+    [JSON.stringify(["grade9","movement-correction-trigger","الرياضة المدرسية","activities-sports"])]: {
+      status: "release", date: "2026/12/20"
+    }
+  };
+  const calls = await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
+  await expectExamBootComplete(page, 15000);
+  await page.evaluate(() => window.openExamDistributionManager());
+
+  const result = await page.evaluate(() => {
+    const teacher = [...state.teachers.omani, ...state.teachers.expat]
+      .find(item => item.id === "duty-swap-teacher-1");
+    const rows = window.ExamInteractiveAssignmentEditor.getRows();
+    const source = rows.find(row => row.uid === "duty-day-one_c1");
+    const target = rows.find(row => row.uid === "duty-day-two_c1");
+    const ids = [
+      window.ExamAssignmentMovementEngine.buildCommitteeSeatId(source.uid, "inv1"),
+      window.ExamAssignmentMovementEngine.buildCommitteeSeatId(target.uid, "inv1")
+    ];
+    return {
+      sourceIsCorrection: ConstraintValidator.isGradingReleaseDay(teacher, "2026/12/20", state.coreReleaseMap || state.releaseMap),
+      preview: window.ExamInteractiveAssignmentEditor.previewMovement({
+        type: "SWAP", operationId: "correction-guard",
+        seatIds: ids, authorizedSeatIds: ids
+      }),
+      assignments: state.assignments.map(row => ({ uid: row.uid, inv1: row.inv1?.id || row.inv1Id || "" }))
+    };
+  });
+  expect(result.sourceIsCorrection).toBe(true);
+  expect(result.preview.ok).toBe(false);
+  expect(result.preview.reason).toContain("مجموعة تصحيح جماعية");
+  expect(result.assignments.find(row => row.uid === "duty-day-one_c1").inv1).toBe("duty-swap-teacher-1");
+  expect(result.assignments.find(row => row.uid === "duty-day-two_c1").inv1).toBe("duty-swap-teacher-3");
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
+
+test("movement engine rejects a mixed Grade 9 and paid Grade 12 seat operation", async ({ page }) => {
+  const payload = buildWorkspaceApprovalFixture();
+  const grade12Date = "2026/12/22";
+  payload.examStages.push({
+    id: "grade12", label: "ثاني عشر", sections: 1,
+    committeeNumbers: [1], sortOrder: 12, tone: "grade12"
+  });
+  payload.examSchedule.push({
+    id: "movement-grade12-paper", stageId: "grade12", grade: "ثاني عشر",
+    date: grade12Date, periodId: "1", start: "08:00", end: "10:00",
+    startMin: 480, endMin: 600, hours: 2, subject: "اللغة العربية",
+    subjKeys: ["اللغة العربية"]
+  });
+  payload.monitorCountByStageDate = {
+    "grade9|2026/12/20": 1,
+    "grade9|2026/12/21": 1,
+    ["grade12|" + grade12Date]: 1
+  };
+  payload.monitorNationalityByStageDate = {};
+  payload.assignments.push({
+    uid: "movement-grade12-paper_c1",
+    inv1Id: "duty-swap-teacher-4",
+    inv2Id: null
+  });
+  const calls = await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
+  await expectExamBootComplete(page, 15000);
+  await page.evaluate(() => window.openExamDistributionManager());
+
+  const result = await page.evaluate(() => {
+    const rows = window.ExamInteractiveAssignmentEditor.getRows();
+    const core = rows.find(row => row.uid === "duty-day-one_c1");
+    const paid = rows.find(row => row.uid === "movement-grade12-paper_c1");
+    if (!core || !paid) throw new Error("Grade 9 or Grade 12 committee seat did not load in the editor.");
+    const ids = [
+      window.ExamAssignmentMovementEngine.buildCommitteeSeatId(core.uid, "inv1"),
+      window.ExamAssignmentMovementEngine.buildCommitteeSeatId(paid.uid, "inv1")
+    ];
+    return {
+      paidStage: paid.stageId,
+      preview: window.ExamInteractiveAssignmentEditor.previewMovement({
+        type: "SWAP", operationId: "grade12-guard",
+        seatIds: ids, authorizedSeatIds: ids
+      })
+    };
+  });
+  expect(result.paidStage).toBe("grade12");
+  expect(result.preview.ok).toBe(false);
+  expect(result.preview.code).toBe("grade12-boundary");
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
+
 test("matrix committee drag patches only the source and target teacher rows", async ({ page }) => {
   const payload = buildDutySwapFixture();
   payload.monitorCountByStageDate = {
@@ -20309,6 +20499,14 @@ test("matrix committee drag patches only the source and target teacher rows", as
   const targetCell = targetRow.locator('.matrix-cell').first();
   await installEditorDragTrace(page);
   await sourceCard.dragTo(targetCell);
+  const replacement = page.locator("#edm-ie-matrix-replacement-choice");
+  await expect(replacement).toBeVisible();
+  await expect(replacement).toContainText("الحفظ المؤقت");
+  await replacement.locator("[data-editor-matrix-replacement-confirm]").click();
+  await expect(page.locator("#toast-container")).toContainText("حُفظت المسودة.", { timeout: 20000 });
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamInteractiveAssignmentEditor.hasUnsavedChanges
+  ), { timeout: 15000 }).toBe(false);
   const matrixTrace = await readEditorDragTrace(page);
   console.log("[matrix native drag trace]", JSON.stringify(matrixTrace));
   expect(matrixTrace.some(item => item.type === "pointerdown")).toBe(true);
@@ -20338,7 +20536,7 @@ test("matrix committee drag patches only the source and target teacher rows", as
     state.assignments.find(item => item.uid === "duty-day-one_c1")?.inv1?.id || ""
   );
   expect(assignedTeacher).toBe("duty-swap-teacher-5");
-  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+  expect(calls.filter(call => call.action === "save_state").length).toBeGreaterThan(0);
 });
 
 test("staged committee cards persist after saving the official-edit draft and reloading", async ({ page }) => {
@@ -20540,6 +20738,13 @@ test("matrix supports tap-to-select and tap-to-move when native drag is unavaila
     "Matrix destination cell could not receive keyboard focus: " + JSON.stringify(targetFocus)
   ).toBe(true);
   await page.keyboard.press("Enter");
+  const keyboardReplacement = page.locator("#edm-ie-matrix-replacement-choice");
+  await expect(keyboardReplacement).toBeVisible();
+  await keyboardReplacement.locator("[data-editor-matrix-replacement-confirm]").click();
+  await expect(page.locator("#toast-container")).toContainText("حُفظت المسودة.", { timeout: 20000 });
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamInteractiveAssignmentEditor.hasUnsavedChanges
+  ), { timeout: 15000 }).toBe(false);
   const keyboardMoveDiagnostic = await page.evaluate(() => {
     const row = state.assignments.find(item => item.uid === "duty-day-one_c1");
     const target = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]
@@ -20593,6 +20798,13 @@ test("matrix supports tap-to-select and tap-to-move when native drag is unavaila
   await secondSourceCard.click();
   await expect(secondSourceCard).toHaveClass(/selected/);
   await secondTargetCell.click();
+  const secondReplacement = page.locator("#edm-ie-matrix-replacement-choice");
+  await expect(secondReplacement).toBeVisible();
+  await secondReplacement.locator("[data-editor-matrix-replacement-confirm]").click();
+  await expect(page.locator("#toast-container")).toContainText("حُفظت المسودة.", { timeout: 20000 });
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamInteractiveAssignmentEditor.hasUnsavedChanges
+  ), { timeout: 15000 }).toBe(false);
   await expect(targetRow.locator('.matrix-task.committee')).toHaveCount(2);
   await expect(targetRow.locator('[data-editor-matrix-date="2026/12/21"] .matrix-task.committee'))
     .toContainText("اختبار ثانٍ");
@@ -20607,7 +20819,7 @@ test("matrix supports tap-to-select and tap-to-move when native drag is unavaila
     dayOne: "duty-swap-teacher-5",
     dayTwo: "duty-swap-teacher-5"
   });
-  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+  expect(calls.filter(call => call.action === "save_state").length).toBeGreaterThanOrEqual(2);
 });
 
 test("matrix staging drop accepts, reassigns and returns stored committee seats", async ({ page }) => {
@@ -21269,7 +21481,7 @@ test("manual edit permits three or more non-overlapping same-day committees and 
   expect(result.approved).toEqual([]);
   expect(result.unmarked.length).toBeGreaterThan(0);
   expect(result.overlapping.length).toBeGreaterThan(0);
-  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+  expect(calls.filter(call => call.action === "save_state").length).toBeGreaterThanOrEqual(2);
 });
 
 
@@ -21369,12 +21581,6 @@ test("teacher-day matrix moves a committee duty across dates and stages through 
   await page.evaluate(() => window.openExamDistributionManager());
   await page.evaluate(() => {
     recomputeDerivedState({ skipReleaseOptimization: true });
-    // The target teacher is officially released for correction on the destination day.
-    // General Admin may still assign a committee manually in the approved edit workspace.
-    state.coreReleaseMap = {
-      "2026/12/24": new Set(["__release__:activities-sports|grade10|الرياضة المدرسية"])
-    };
-    state.releaseMap = state.coreReleaseMap;
     window.ExamInteractiveAssignmentEditor.setView("matrix");
   });
 
@@ -21416,7 +21622,7 @@ test("teacher-day matrix moves a committee duty across dates and stages through 
   expect(afterMove.heldIds).toContain("cross-day-displaced");
   expect(afterMove.scheduleDates).toEqual(["2026/12/20", "2026/12/24"]);
   expect(afterMove.targetTeacherCell).toContain("لجنة رقم 2");
-  expect(afterMove.targetOverride).toContain("cross-day-target");
+  expect(afterMove.targetOverride).toEqual([]);
 
   await expect(page.locator(
     '#edm-interactive-editor [data-editor-pool="held"] [data-editor-teacher="cross-day-source"]'
@@ -21425,7 +21631,9 @@ test("teacher-day matrix moves a committee duty across dates and stages through 
     '#edm-interactive-editor [data-editor-pool="held"] [data-editor-teacher="cross-day-displaced"]'
   )).toBeVisible();
 
-  await page.locator('[data-editor-save-draft]').click();
+  await expect.poll(() => page.evaluate(() =>
+    !window.ExamInteractiveAssignmentEditor.hasUnsavedChanges
+  ), { timeout: 15000 }).toBe(true);
   await expect.poll(() => calls.latestCloudPayload()?.officialEditWorkspace?.editorState?.temporaryHoldIds || [],
     { timeout: 15000 }).toEqual(expect.arrayContaining(["cross-day-source","cross-day-displaced"]));
   await expect(page.locator('[data-editor-approve]')).toBeDisabled();
