@@ -12353,6 +12353,120 @@ function buildIncompleteG11GroupPayload() {
   };
 }
 
+function buildSameDayDutySwapFixture(overlap = false) {
+  const payload = buildDutySwapFixture();
+  payload.distributionDirty = false;
+  const base = payload.examSchedule[0];
+  const sameDay = "2026/12/20";
+  payload.examSchedule = [
+    {
+      ...base, id: "duty-day-one", date: sameDay, day: "الأحد",
+      start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2,
+      subject: "اختبار أول", subjKeys: ["اختبار أول"]
+    },
+    {
+      ...base, id: "duty-day-two", date: sameDay, day: "الأحد",
+      start: "10:00", end: "12:00", startMin: 600, endMin: 720, hours: 2,
+      subject: "اختبار ثانٍ", subjKeys: ["اختبار ثانٍ"]
+    },
+    {
+      ...base, id: "duty-day-three", date: sameDay, day: "الأحد",
+      start: overlap ? "11:00" : "12:00",
+      end: overlap ? "13:00" : "14:00",
+      startMin: overlap ? 660 : 720,
+      endMin: overlap ? 780 : 840,
+      hours: 2, subject: "اختبار ثالث", subjKeys: ["اختبار ثالث"]
+    }
+  ];
+  payload.assignments = [
+    {
+      uid: "duty-day-one_c1", inv1Id: "duty-swap-teacher-1", inv2Id: null,
+      manualSameDayAssignmentOverrideTeacherIds: ["duty-swap-teacher-1"]
+    },
+    { uid: "duty-day-two_c1", inv1Id: "duty-swap-teacher-3", inv2Id: null },
+    {
+      uid: "duty-day-three_c1", inv1Id: "duty-swap-teacher-1", inv2Id: null,
+      manualSameDayAssignmentOverrideTeacherIds: ["duty-swap-teacher-1"]
+    }
+  ];
+  payload.lockedCommittees = {
+    "duty-day-one_c1": { inv1Id: "duty-swap-teacher-1", inv2Id: null },
+    "duty-day-two_c1": { inv1Id: "duty-swap-teacher-3", inv2Id: null }
+  };
+  return payload;
+}
+
+test("same-day swap allows a non-overlapping remaining committee duty and records the manager exception", async ({ page }) => {
+  const payload = buildSameDayDutySwapFixture(false);
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await ensureDistributionManagerOpen(page, { view: "workspace" });
+  await expect(page.locator("#exam-workspace-status")).toContainText("مسودة تعديل رسمية نشطة");
+  await page.locator("#edm-close").click();
+
+  await page.locator('.nav-tab[data-tab="home"]').click();
+  await page.locator('#tab-home button.stage-card[data-open-stage="grade9"]').click();
+  await page.locator("#stage-exams-grid [data-open-committee]").first().click();
+  await expect(page.locator("#modal-committee")).toBeVisible();
+  await page.locator('#modal-committee [data-day-exchange-pick="1"]').click();
+  await expect(page.locator("#modal-duty-exchange")).toBeVisible();
+
+  const option = page.locator('#modal-duty-exchange-list [data-confirm-duty-exchange][data-exchange-role="1"]');
+  await expect(option).toHaveCount(1);
+  await expect(option).toBeEnabled();
+  await expect(page.locator("#modal-duty-exchange-list")).not.toContainText("لدى المعلم تكليف مراقبة آخر في اليوم نفسه");
+  await option.click();
+
+  await expect.poll(() => {
+    const saved = calls.filter(call => call.action === "save_state" && call.payload?.schemaVersion === 8)
+      .at(-1)?.payload?.officialEditWorkspace?.payload;
+    if (!saved?.assignments) return false;
+    const first = saved.assignments.find(item => item.uid === "duty-day-one_c1");
+    const second = saved.assignments.find(item => item.uid === "duty-day-two_c1");
+    const third = saved.assignments.find(item => item.uid === "duty-day-three_c1");
+    return first?.inv1Id === "duty-swap-teacher-3" &&
+      second?.inv1Id === "duty-swap-teacher-1" &&
+      third?.inv1Id === "duty-swap-teacher-1" &&
+      second?.manualSameDayAssignmentOverrideTeacherIds?.includes("duty-swap-teacher-1") &&
+      third?.manualSameDayAssignmentOverrideTeacherIds?.includes("duty-swap-teacher-1");
+  }, { timeout: 15000 }).toBe(true);
+
+  const finalState = await page.evaluate(() => ({
+    validationOk: state.lastValidation?.ok === true,
+    first: state.assignments.find(item => item.uid === "duty-day-one_c1")?.inv1?.id || "",
+    second: state.assignments.find(item => item.uid === "duty-day-two_c1")?.inv1?.id || "",
+    third: state.assignments.find(item => item.uid === "duty-day-three_c1")?.inv1?.id || "",
+    firstMarker: state.assignments.find(item => item.uid === "duty-day-one_c1")
+      ?.manualSameDayAssignmentOverrideTeacherIds || []
+  }));
+  expect(finalState).toEqual({
+    validationOk: true,
+    first: "duty-swap-teacher-3",
+    second: "duty-swap-teacher-1",
+    third: "duty-swap-teacher-1",
+    firstMarker: []
+  });
+});
+
+test("same-day swap still blocks a remaining committee that overlaps the destination interval", async ({ page }) => {
+  const payload = buildSameDayDutySwapFixture(true);
+  await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator('.nav-tab[data-tab="home"]').click();
+  await page.locator('#tab-home button.stage-card[data-open-stage="grade9"]').click();
+  await page.locator("#stage-exams-grid [data-open-committee]").first().click();
+  await expect(page.locator("#modal-committee")).toBeVisible();
+  await page.locator('#modal-committee [data-day-exchange-pick="1"]').click();
+  await expect(page.locator("#modal-duty-exchange")).toBeVisible();
+
+  const option = page.locator('#modal-duty-exchange-list [data-confirm-duty-exchange][data-exchange-role="1"]');
+  await expect(option).toHaveCount(1);
+  await expect(option).toBeDisabled();
+  await expect(page.locator("#modal-duty-exchange-list")).toContainText(
+    "لدى المعلم تكليف مراقبة آخر يتداخل زمنياً في اليوم نفسه"
+  );
+});
+
 test("cross-day monitor exchange rejects an incoming teacher excused on the destination date", async ({ page }) => {
   const payload = buildDutySwapFixture();
   payload.lockedCommittees = {
