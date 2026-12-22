@@ -355,7 +355,7 @@ assert.doesNotMatch(matrixSource, /const filtered=people\.filter/,
 assert.match(matrixSource, /people\.length/,
   "The matrix must report and render the complete teacher directory");
 const draftSaveSource = extractFunction(editor, "saveDraft");
-assert.match(draftSaveSource, /history\.some\(entry=>entry\?\.kind==='cross-duty-delta'\|\|\(entry\?\.kind==='movement-delta'&&entry\?\.undoApplied===true\)\)/,
+assert.match(draftSaveSource, /history\.some\(entry=>\s*entry\?\.kind==='cross-duty-delta'\|\|\(entry\?\.kind==='movement-delta'&&entry\?\.undoApplied===true\)\)/,
   "A failed cross-duty write or applied seat-only undo must be retried atomically from Save Draft");
 assert.match(draftSaveSource, /hasUnsavedChanges&&hasPendingAtomicMovement/,
   "Atomic retry must be limited to a dirty draft with a pending atomic movement or undo");
