@@ -417,8 +417,8 @@ assert.ok(html.includes("function buildGrade12FairAllocationPlan(coreCommittees,
   'Paid Grade 12 allocation must use the previous upper-quartile core-hours target while retaining release-map parity, diagnostics and atomic-save safeguards');
 assert.ok(html.includes("تبادل مع لجنة في يوم آخر أو لجنة أخرى") &&
   !html.includes("const sameDayOverlap = normalizeExamDutyDate(other.date) === normalizeExamDutyDate(current.date)") &&
-  !dialogViews.includes("const sameDayOverlap = normalizeExamDutyDate(other.date)") &&
-  dialogViews.includes("getDutyExchangeEligibilityError(incoming, current, other.uid, currentPartner)") &&
+  !html.includes("const sameDayOverlap = normalizeExamDutyDate(other.date)") &&
+  html.includes("getDutyExchangeEligibilityError(incoming, current, other.uid, currentPartner)") &&
   html.includes("function sameDayCommitteeExchangeIssue(") &&
   !html.includes("normalizeExamDutyDate(current.date) === normalizeExamDutyDate(other.date) && examDutyTimesOverlap(current, other)") &&
   !html.includes("if (other.uid === current.uid ||"),
