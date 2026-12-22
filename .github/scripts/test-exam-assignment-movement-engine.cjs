@@ -320,7 +320,7 @@ assert.match(editor, /for\(const heldId of command\.heldTeacherIds\|\|\[\]\)/,
   "A displaced teacher must be checked before being sent to temporary hold");
 assert.match(editor, /strictMovementEligibility\(\s*displacedTeacher\s*,\s*origin\s*,\s*rowsCache\s*,\s*authorizedRowUids\s*,\s*originSlot\s*,\s*authorized\s*\)/,
   "Correction cohorts, explicit exceptions and saved reserve duties must block individual displacement");
-assert.match(html, /exam-command-assignment-movement-engine\.js\?v=20261222-targeted-undo-2[\s\S]*exam-command-interactive-editor\.js\?v=20261222-targeted-undo-2/);
+assert.match(html, /exam-command-assignment-movement-engine\.js\?v=20261222-targeted-undo-3[\s\S]*exam-command-interactive-editor\.js\?v=20261222-targeted-undo-3/);
 assert.match(html, /get revision\(\) \{ return Number\(examCloudRevision\) \|\| 0; \}/);
 assert.ok(sw.includes("./exam-command-assignment-movement-engine.js?v=20261222-targeted-undo-3"));
 assert.ok(sw.includes("./exam-command-interactive-editor.js?v=20261222-targeted-undo-3"));
