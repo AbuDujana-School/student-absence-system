@@ -2600,12 +2600,12 @@ function renderKpis(rows,computed,validationDeferred=false) {
           const day=dateKey(delta.before.date),key=crossDutyRecordKey(delta.kind,delta.before);
           const issue=crossDutyTeacherIssue(person,day,rows,reserve,floor,key);
           if(issue)return 'تعذر استعادة سجل '+(delta.kind==='reserve'?'الاحتياط':'مراقبة الدور')+': '+issue;
-          const groupIssue=validateCrossDutyGroup(
-            delta.kind==='floor'
-              ?{kind:'floor',date:day,periodId:String(delta.before.periodId||''),subjectKey:String(delta.before.subjectKey||'')}
-              :{kind:'reserve',date:day,periodId:String(delta.before.periodId||'')},
-            person,reserve,floor
-          );
+          const dutyTarget=delta.kind==='floor'
+            ?{kind:'floor',date:day,periodId:String(delta.before.periodId||''),subjectKey:String(delta.before.subjectKey||'')}
+            :{kind:'reserve',date:day,periodId:String(delta.before.periodId||'')};
+          const otherReserve=reserve.filter(item=>crossDutyRecordKey('reserve',item)!==key);
+          const otherFloor=floor.filter(item=>crossDutyRecordKey('floor',item)!==key);
+          const groupIssue=validateCrossDutyGroup(dutyTarget,person,otherReserve,otherFloor);
           if(groupIssue)return 'تعذر استعادة سجل التكليف الأصلي: '+groupIssue;
         }
         if(entry.seatChange?.beforeTeacherId){
