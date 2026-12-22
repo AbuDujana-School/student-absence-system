@@ -7626,16 +7626,14 @@
           .some(value => String(value || '') === teacherId)
       );
       if (!remaining.length) return '';
-      const intervals = [...remaining, committee].map(row => ({
-        start: Number(row?.startMin),
-        end: Number(row?.endMin),
-        uid: String(row?.uid || '')
-      })).sort((a, b) => a.start - b.start || a.end - b.end);
-      if (intervals.some(item =>
-        !Number.isFinite(item.start) || !Number.isFinite(item.end) || item.end <= item.start
-      )) {
+      const intervals = [...remaining, committee].map(row => {
+        const range = examDutyTimeRange(row);
+        return range ? { ...range, uid: String(row?.uid || '') } : null;
+      });
+      if (intervals.some(item => !item)) {
         return 'لدى المعلم تكليف مراقبة آخر في اليوم نفسه، وتعذر التحقق من أوقات الفترات بدقة.';
       }
+      intervals.sort((a, b) => a.start - b.start || a.end - b.end);
       let furthestEnd = -Infinity;
       for (const item of intervals) {
         if (item.start < furthestEnd) {
@@ -7883,13 +7881,9 @@
               .some(value => String(value || '') === teacherId)
           );
           if (group.length <= 1) continue;
-          const intervals = group.map(row => ({
-            start: Number(row.startMin),
-            end: Number(row.endMin)
-          })).sort((a, b) => a.start - b.start || a.end - b.end);
-          if (intervals.some(item =>
-            !Number.isFinite(item.start) || !Number.isFinite(item.end) || item.end <= item.start
-          )) return false;
+          const intervals = group.map(row => examDutyTimeRange(row));
+          if (intervals.some(item => !item)) return false;
+          intervals.sort((a, b) => a.start - b.start || a.end - b.end);
           let furthestEnd = -Infinity;
           for (const item of intervals) {
             if (item.start < furthestEnd) return false;
