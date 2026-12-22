@@ -1397,10 +1397,13 @@ test("correction release cohort blocks an individual committee move and preserve
     periodId: "1", start: "08:00", end: "10:00", startMin: 480, endMin: 600,
     hours: 2, subject: "العلوم", subjKeys: ["العلوم"]
   });
-  payload.assignments.push({
-    uid: "correction-release-science-exam_c1", inv1Id: oldMonitorId, inv2Id: null
-  });
-  payload.monitorCountByStageDate["grade9|" + releaseDate] = 1;
+  payload.examStages[0].sections = 2;
+  payload.examStages[0].committeeNumbers = [1, 2];
+  payload.assignments.push(
+    { uid: "correction-release-science-exam_c1", inv1Id: oldMonitorId, inv2Id: null },
+    { uid: "correction-release-science-exam_c2", inv1Id: mathTeacherId, inv2Id: null }
+  );
+  payload.monitorCountByStageDate["grade9|" + releaseDate] = 2;
   payload.gradingReleaseDecisions = {
     [mathKey]: { status: "release", date: releaseDate }
   };
@@ -1453,12 +1456,34 @@ test("correction release cohort blocks an individual committee move and preserve
   await assignmentDialog.locator("[data-eame-confirm]").click();
   await expect(assignmentDialog).toHaveCount(0);
 
+  // A direct SWAP involving a teacher in the subject+date correction cohort must also be rejected.
+  const committeeOne = editor.locator(
+    '[data-editor-pick-seat="correction-release-science-exam_c1|inv1"]'
+  );
+  const committeeTwo = editor.locator(
+    '[data-editor-pick-seat="correction-release-science-exam_c2|inv1"]'
+  );
+  await expect(committeeOne).toBeVisible();
+  await expect(committeeTwo).toBeVisible();
+  await committeeOne.click();
+  await committeeTwo.click();
+  const swapDialog = editor.locator("#edm-ie-movement-dialog");
+  await expect(swapDialog).toBeVisible();
+  await swapDialog.locator('[data-eame-mode="SWAP"]').click();
+  await expect(swapDialog.locator("[data-eame-confirm]")).toBeEnabled();
+  await swapDialog.locator("[data-eame-confirm]").click();
+  await expect(swapDialog).toHaveCount(0);
+
   const result = await page.evaluate(({ releaseDate, mathTeacherId, oldMonitorId }) => {
     const assignment = state.assignments.find(item => item.uid === "correction-release-science-exam_c1");
     return {
       draftMonitor: assignment?.inv1?.id || assignment?.inv1Id || "",
+      draftSwapTeacher: state.assignments.find(item => item.uid === "correction-release-science-exam_c2")?.inv1?.id ||
+        state.assignments.find(item => item.uid === "correction-release-science-exam_c2")?.inv1Id || "",
       officialMonitor: StorageManager.serialize().officialSnapshot.assignments
         .find(item => item.uid === "correction-release-science-exam_c1")?.inv1Id || "",
+      officialSwapTeacher: StorageManager.serialize().officialSnapshot.assignments
+        .find(item => item.uid === "correction-release-science-exam_c2")?.inv1Id || "",
       overrideTeacherIds: assignment?.adminManualDutyOverrideTeacherIds || [],
       heldIds: window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds,
       unsaved: window.ExamInteractiveAssignmentEditor.hasUnsavedChanges,
@@ -1470,7 +1495,9 @@ test("correction release cohort blocks an individual committee move and preserve
     };
   }, { releaseDate, mathTeacherId, oldMonitorId });
   expect(result.draftMonitor).toBe(oldMonitorId);
+  expect(result.draftSwapTeacher).toBe(mathTeacherId);
   expect(result.officialMonitor).toBe(oldMonitorId);
+  expect(result.officialSwapTeacher).toBe(mathTeacherId);
   expect(result.overrideTeacherIds).not.toContain(mathTeacherId);
   expect(result.heldIds).toEqual([]);
   expect(result.unsaved).toBe(false);
