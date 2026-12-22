@@ -129,7 +129,8 @@ async function navigate(path) {
   const cloudUrl = scope + './exam-command-cloud.js?v=20261221-independent-floor-monitor-api-1';
   const printGatesUrl = scope + './exam-command-print-gates.js?v=20261214-unconditional-print-2';
   const distributionManagerUrl = scope + './exam-command-distribution-manager.js?v=20261221-daily-free-candidates-1';
-  const interactiveEditorUrl = scope + './exam-command-interactive-editor.js?v=20261221-free-day-auto-cover-1';
+  const movementEngineUrl = scope + './exam-command-assignment-movement-engine.js?v=20261221-movement-engine-1';
+  const interactiveEditorUrl = scope + './exam-command-interactive-editor.js?v=20261221-assignment-movement-engine-1';
   const floorMonitorManagerUrl = scope + './exam-command-floor-monitor-manager.js?v=20261221-floor-monitor-legacy-subject-key-1';
   const reserveManagerUrl = scope + './exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1';
   const runtimeCacheNameMatch = source.match(/const RUNTIME_CACHE = ['\"]([^'\"]+)['\"]/);
@@ -159,6 +160,7 @@ async function navigate(path) {
   const precachedCloud = await runtimeCache.match(cloudUrl);
   const precachedPrintGates = await runtimeCache.match(printGatesUrl);
   const precachedDistributionManager = await runtimeCache.match(distributionManagerUrl);
+  const precachedMovementEngine = await runtimeCache.match(movementEngineUrl);
   const precachedInteractiveEditor = await runtimeCache.match(interactiveEditorUrl);
   const precachedFloorMonitorManager = await runtimeCache.match(floorMonitorManagerUrl);
   const precachedReserveManager = await runtimeCache.match(reserveManagerUrl);
@@ -192,6 +194,7 @@ async function navigate(path) {
   assert.ok(precachedCloud, 'Exam Control cloud/session module must be precached for offline use');
   assert.ok(precachedPrintGates, 'Exam Control print gate calculator must be precached for offline use');
   assert.ok(precachedDistributionManager, 'Exam Control distribution manager must be precached for offline use');
+  assert.ok(precachedMovementEngine, 'Assignment movement engine must be precached for offline use');
   assert.ok(precachedInteractiveEditor, 'Interactive distribution editor must be precached for offline use');
   assert.ok(precachedFloorMonitorManager, 'Independent floor-monitor manager must be precached for offline use');
   assert.ok(precachedReserveManager, 'Independent reserve-teacher manager must be precached for offline use');
@@ -213,6 +216,7 @@ async function navigate(path) {
   assert.equal(await precachedCloud.text(), 'network:/student-absence-system/exam-command-cloud.js');
   assert.equal(await precachedPrintGates.text(), 'network:/student-absence-system/exam-command-print-gates.js');
   assert.equal(await precachedDistributionManager.text(), 'network:/student-absence-system/exam-command-distribution-manager.js');
+  assert.equal(await precachedMovementEngine.text(), 'network:/student-absence-system/exam-command-assignment-movement-engine.js');
   assert.equal(await precachedInteractiveEditor.text(), 'network:/student-absence-system/exam-command-interactive-editor.js');
   assert.equal(await precachedFloorMonitorManager.text(), 'network:/student-absence-system/exam-command-floor-monitor-manager.js');
   assert.equal(await precachedReserveManager.text(), 'network:/student-absence-system/exam-command-reserve-manager.js');
