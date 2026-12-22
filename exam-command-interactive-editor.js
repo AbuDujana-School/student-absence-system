@@ -2253,6 +2253,13 @@ function renderKpis(rows,computed,validationDeferred=false) {
       floor.splice(floor.indexOf(sourceRecord),1);
     }else return {ok:false,reason:'نوع مصدر التكليف غير مدعوم.'};
 
+    if(source.kind===target.kind&&source.kind==='reserve'&&
+       source.date===dateKey(target.date)&&source.periodId===String(target.periodId||''))
+      return {ok:false,reason:'المعلم موجود في مجموعة الاحتياط نفسها؛ اختر فترة أو نوع تكليف آخر.'};
+    if(source.kind===target.kind&&source.kind==='floor'&&
+       source.date===dateKey(target.date)&&source.periodId===String(target.periodId||'')&&
+       source.subjectKey===String(target.subjectKey||''))
+      return {ok:false,reason:'المعلم موجود في مجموعة مراقبة الدور نفسها؛ اختر مجموعة أخرى.'};
     if(target.kind==='committee'){
       targetSlot=String(target.slot||'');
       targetRow=rows.find(item=>String(item.uid)===String(target.uid));
@@ -2278,11 +2285,12 @@ function renderKpis(rows,computed,validationDeferred=false) {
         if(issue&&!issue.startsWith('استثناء إداري:'))return {issue};
         if(displacedTeacher&&operationType==='MOVE'){
           const displacedIssue=strictMovementEligibility(displacedTeacher,targetRow,rows,ignored,targetSlot,authorized);
-          if(displacedIssue&&!displacedIssue.startsWith('استثناء إداري:'))return {issue:'لا يمكن إزاحة شاغل المقعد إلى الحفظ المؤقت: '+displacedIssue};
+          if(displacedIssue&&!displacedIssue.startsWith('استثناء إداري:'))
+            return {issue:'لا يمكن إزاحة شاغل المقعد إلى الحفظ المؤقت: '+displacedIssue};
         }
-        return {issue:''};
+        return {issue:issue||''};
       });
-      if(validation.issue)return {ok:false,reason:validation.issue};
+      if(validation.issue&&!validation.issue.startsWith('استثناء إداري:'))return {ok:false,reason:validation.issue};
       const sourceIssue=validation.issue||'';
       targetRow[targetSlot]=clonePerson(sourceTeacher);
       targetRow[targetSlot+'Id']=String(sourceTeacher.id);
@@ -2308,7 +2316,6 @@ function renderKpis(rows,computed,validationDeferred=false) {
       if(displacedTeacher&&operationType==='MOVE'){
         if(!displacedTeacher.id)return {ok:false,reason:'تعذر التحقق من شاغل المقعد المزاح.'};
       }
-      if(displacedTeacher&&operationType==='MOVE')temporaryHoldIds.add(String(displacedTeacher.id));
     }else if(target.kind==='reserve'||target.kind==='floor'){
       const groupIssue=validateCrossDutyGroup(target,sourceTeacher,reserve,floor);
       if(groupIssue)return {ok:false,reason:groupIssue};
@@ -2326,9 +2333,6 @@ function renderKpis(rows,computed,validationDeferred=false) {
       }
     }else return {ok:false,reason:'نوع وجهة التكليف غير مدعوم.'};
 
-    if(source.kind==='committee'){
-      setLock(sourceRow.uid,sourceSlot,null,'edit');
-    }
     const affectedIds=[sourceTeacher.id,displacedTeacher?.id].filter(Boolean).map(String);
     const affectedRows=new Set([
       ...(sourceRow?[String(sourceRow.uid)]:[]),
@@ -3477,6 +3481,10 @@ function renderKpis(rows,computed,validationDeferred=false) {
       undoMovementCommand(previous);
       return true;
     }
+    if(which==='edit'&&previous?.kind==='cross-duty-delta'){
+      undoCrossDutyMovement(previous);
+      return true;
+    }
     history.pop();
     const current=makeSnapshot(rowsCache);
     state.lockedCommittees=JSON.parse(JSON.stringify(previous.locks||{}));
@@ -3587,7 +3595,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
       hasUnsavedChanges=false;
       // Preserve only seat-scoped movement deltas across a successful draft save.
       // Legacy full-snapshot undo entries intentionally remain transient.
-      history=history.filter(entry=>entry?.kind==='movement-delta');
+      history=history.filter(entry=>['movement-delta','cross-duty-delta'].includes(entry?.kind));
       render();
       notify('حُفظت المسودة. لم يتغير التوزيع الرسمي؛ الاعتماد منفصل.','success');
     } else {
