@@ -188,6 +188,35 @@ for (const count of [3, 5]) {
   }
 }
 
+// Targeted UNDO reverses only the original command seats, preserves unrelated edits and rejects a changed affected seat.
+{
+  const rows = makeRows(5);
+  const seatIds = rows.slice(0, 3).map(row => engine.seatId(row.uid, "inv1"));
+  const originalIds = rows.slice(0, 3).map(row => assignmentId(row));
+  const command = engine.buildCommand("ROTATE", { seatIds, direction: "forward" }, rows, 40);
+  assert.equal(command.ok, true);
+  const applied = engine.applyCommand(rows, command.command, people);
+  assert.equal(applied.ok, true);
+  const withUnrelatedEdit = clone(applied.rows);
+  withUnrelatedEdit[4].committeeLabel = "تعديل مستقل خارج نطاق الحركة";
+  const undo = engine.buildUndoCommand(command.command, withUnrelatedEdit, 41);
+  assert.equal(undo.ok, true);
+  assert.equal(undo.command.operationType, "UNDO");
+  assert.equal(undo.command.expectedVersion, 41);
+  assert.deepEqual(Array.from(undo.command.authorizedSeatIds), seatIds);
+  const reversed = engine.applyCommand(withUnrelatedEdit, undo.command, people);
+  assert.equal(reversed.ok, true);
+  assert.deepEqual(Array.from(reversed.rows.slice(0, 3).map(row => assignmentId(row))), originalIds);
+  assert.equal(reversed.rows[4].committeeLabel, "تعديل مستقل خارج نطاق الحركة");
+  assertAuthorizedDiff(withUnrelatedEdit, reversed.rows, seatIds);
+
+  const stale = clone(applied.rows);
+  stale[0].inv1 = { id: "E", name: "Teacher E" };
+  stale[0].inv1Id = "E";
+  assert.equal(engine.buildUndoCommand(command.command, stale, 41).ok, false,
+    "Undo must reject if an affected seat changed after the original movement");
+}
+ 
 // Grade 12 never enters the 9–11 command surface.
 {
   const rows = makeRows(2);
@@ -247,6 +276,10 @@ assert.doesNotMatch(freeDayEligibilitySource, /manualOnly/);
 assert.doesNotMatch(strictEligibilitySource, /manualOnly/);
 assert.match(editor, /state\?\.floorMonitorAssignments/);
 assert.match(editor, /function confirmMovementCommand\(\)/);
+assert.match(editor, /buildUndoCommand/);
+assert.match(editor, /operationType:'UNDO'/);
+assert.match(editor, /async function undoMovementCommand\(/);
+assert.match(editor, /if\(entry\\?\.kind==='movement-delta'\\)/);
 assert.match(editor, /revision!==command\.expectedVersion/);
 assert.match(editor, /await saveDraft\(\)/);
 assert.match(editor, /examCloudConflict===true/);
