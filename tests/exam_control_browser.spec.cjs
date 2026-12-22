@@ -23275,6 +23275,132 @@ test("cross-duty movement atomically swaps a floor monitor with an occupied comm
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
+test("cross-duty draft remains invisible to official signature print and WhatsApp until committee approval promotes both ledgers", async ({ page }) => {
+  const payload = buildCorrectionReleaseFixture(false);
+  payload.floorMonitorAssignments = [{
+    date:"2026/12/20", periodId:"1", subjectKey:"الرياضيات",
+    teacherId:"correction-release-monitor-2"
+  }];
+  const calls = await openExam(page, {
+    role:"admin", payload, workspaceMode:false, url:APP_URL + "?mode=admin"
+  });
+  await expectExamBootComplete(page);
+  await ensureDistributionManagerOpen(page);
+  await page.locator("#edm-home-edit").click();
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamDistributionWorkspace?.activeMode || null
+  ), { timeout:15000 }).toBe("edit");
+
+  const editor = page.locator("#edm-interactive-editor");
+  await editor.locator('[data-editor-view="matrix"]').click();
+  await editor.locator("[data-editor-day]").selectOption("2026/12/20");
+  const sourceDuty = editor.locator(
+    '[data-editor-duty-source="true"][data-editor-duty-type="floor"]' +
+    '[data-editor-duty-teacher="correction-release-monitor-2"]'
+  );
+  const targetCommittee = editor.locator(
+    'button[data-editor-matrix-select="true"][data-editor-uid="correction-release-math-exam_c1"]' +
+    '[data-editor-slot="inv1"]'
+  );
+  await expect(sourceDuty).toBeVisible();
+  await expect(targetCommittee).toBeVisible();
+  await sourceDuty.click();
+  await targetCommittee.click();
+  const dialog = editor.locator("#edm-ie-cross-duty-dialog");
+  await expect(dialog).toBeVisible();
+  await dialog.locator('[data-cross-duty-mode="SWAP"]').click();
+  await expect(dialog.locator("[data-cross-duty-confirm]")).toBeEnabled();
+  await dialog.locator("[data-cross-duty-confirm]").click();
+  await expect(dialog).toHaveCount(0);
+
+  await expect.poll(() => {
+    const saved = calls.latestCloudPayload();
+    const draft = saved?.officialEditWorkspace;
+    const row = draft?.payload?.assignments?.find(item => item.uid === "correction-release-math-exam_c1");
+    return {
+      draftMonitor:row?.inv1Id || "",
+      draftFloor:(draft?.independentLedgers?.floorMonitorAssignments || []).map(item => item.teacherId),
+      officialMonitor:saved?.officialSnapshot?.assignments
+        ?.find(item => item.uid === "correction-release-math-exam_c1")?.inv1Id || "",
+      officialFloor:(saved?.floorMonitorAssignments || []).map(item => item.teacherId)
+    };
+  }, { timeout:15000 }).toEqual({
+    draftMonitor:"correction-release-monitor-2",
+    draftFloor:["correction-release-monitor-1"],
+    officialMonitor:"correction-release-monitor-1",
+    officialFloor:["correction-release-monitor-2"]
+  });
+
+  const officialOutputs = await page.evaluate(() => {
+    const snapshot = window.ExamDistributionWorkspace.withOfficialRead(() => {
+      const row = state.assignments.find(item => item.uid === "correction-release-math-exam_c1");
+      const signature = window.ExamOfficialPrintCenter.signatureModel("2026/12/20", "core", "1");
+      return {
+        committee:row?.inv1?.id || row?.inv1Id || "",
+        floor:state.floorMonitorAssignments.map(item => item.teacherId),
+        signatureMonitor:signature.rows[0]?.inv1Name || "",
+        signatureFloor:signature.floorMonitors.map(item => item.name)
+      };
+    });
+    const draftCommittee = state.assignments.find(item => item.uid === "correction-release-math-exam_c1");
+    const whatsapp = window.ExamOfficialPrintCenter.whatsappDailyModel()
+      .find(item => item.date === "2026/12/20");
+    const period = whatsapp?.periods?.find(item => item.id === "1") || whatsapp?.periods?.[0];
+    return {
+      official:snapshot,
+      liveDraftCommittee:draftCommittee?.inv1?.id || draftCommittee?.inv1Id || "",
+      liveDraftFloor:state.floorMonitorAssignments.map(item => item.teacherId),
+      whatsappFloor:period?.floorNames || [],
+      whatsappNames:period?.names || []
+    };
+  });
+  expect(officialOutputs.official).toEqual({
+    committee:"correction-release-monitor-1",
+    floor:["correction-release-monitor-2"],
+    signatureMonitor:"مراقب اللجنة الأول",
+    signatureFloor:["مراقب اللجنة الثاني"]
+  });
+  expect(officialOutputs.liveDraftCommittee).toBe("correction-release-monitor-2");
+  expect(officialOutputs.liveDraftFloor).toEqual(["correction-release-monitor-1"]);
+  expect(officialOutputs.whatsappFloor).toEqual(["مراقب اللجنة الثاني"]);
+  expect(officialOutputs.whatsappNames).toEqual(expect.arrayContaining([
+    "مراقب اللجنة الأول", "مراقب اللجنة الثاني"
+  ]));
+
+  const approve = page.locator("#exam-workspace-approve-edit");
+  await expect(approve).toBeEnabled();
+  await approve.click();
+  await expect.poll(() => calls.latestCloudPayload()?.officialEditWorkspace || null,
+    { timeout:20000 }).toBeNull();
+  await expect.poll(() => {
+    const saved = calls.latestCloudPayload();
+    const row = saved?.officialSnapshot?.assignments
+      ?.find(item => item.uid === "correction-release-math-exam_c1");
+    return {
+      monitor:row?.inv1Id || "",
+      floor:(saved?.floorMonitorAssignments || []).map(item => item.teacherId).sort(),
+      revisionAdvanced:((saved?.officialSnapshot?.distributionVersion || 0) > (payload.distributionVersion || 0))
+    };
+  }, { timeout:20000 }).toEqual({
+    monitor:"correction-release-monitor-2",
+    floor:["correction-release-monitor-1"],
+    revisionAdvanced:true
+  });
+  const publishedWhatsApp = await page.evaluate(() => {
+    const day = window.ExamOfficialPrintCenter.whatsappDailyModel()
+      .find(item => item.date === "2026/12/20");
+    const period = day?.periods?.find(item => item.id === "1") || day?.periods?.[0];
+    return {
+      floor:period?.floorNames || [],
+      names:period?.names || []
+    };
+  });
+  expect(publishedWhatsApp.floor).toEqual(["مراقب اللجنة الأول"]);
+  expect(publishedWhatsApp.names).toContain("مراقب اللجنة الثاني");
+  expect(calls.filter(call => call.action === "save_assignment_movement")).toHaveLength(1);
+  expect(calls.filter(call => call.action === "save_state").length).toBeGreaterThan(0);
+});
+
 test("generic draft retry keeps a failed cross-duty movement on the atomic save path", async ({ page }) => {
   const payload = buildCorrectionReleaseFixture(false);
   payload.reserveTeacherAssignments = [{
