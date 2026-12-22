@@ -1387,7 +1387,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
       id+' .edm-ie-matrix .matrix-teacher small{display:block;margin-top:2px;color:#64748b;font-size:9px;font-weight:700;line-height:1.45}',
       id+' .matrix-roster-caption{padding:7px 10px;border:1px solid #cbd5e1;border-bottom:0;border-radius:10px 10px 0 0;background:#eff6f3;color:#234b3b;font-size:10px;font-weight:850;text-align:right}',
       id+' .edm-ie-matrix .matrix-status-badges{display:flex;flex-wrap:wrap;gap:3px;margin-top:4px;align-items:center}',
-      id+' .edm-ie-matrix .matrix-status-badge{display:inline-flex;align-items:center;padding:2px 4px;border:1px solid transparent;border-radius:5px;font-size:8px;font-weight:900;line-height:1.35;white-space:nowrap}',
+      id+' .edm-ie-matrix .matrix-status-badge{display:inline-flex;align-items:center;padding:2px 4px;border:1px solid transparent;border-radius:5px;font-size:9px;font-weight:900;line-height:1.35;white-space:nowrap}',
       id+' .edm-ie-matrix .matrix-status-badge.available{background:#dcfce7;color:#166534;border-color:#86efac}',
       id+' .edm-ie-matrix .matrix-status-badge.reserve{background:#fef3c7;color:#92400e;border-color:#fcd34d}',
       id+' .edm-ie-matrix .matrix-status-badge.floor{background:#fce7f3;color:#9d174d;border-color:#f9a8d4}',
@@ -3586,7 +3586,17 @@ function renderKpis(rows,computed,validationDeferred=false) {
     },{capture:true,passive:false});
     document.addEventListener('pointerup',event=>pointerDragEnd(event,false),true);
     document.addEventListener('pointercancel',event=>pointerDragEnd(event,true),true);
-    root.addEventListener('click',clickHandler);root.addEventListener('change',changeHandler);
+    root.addEventListener('click',clickHandler);
+    root.addEventListener('input',event=>{
+      if(!event.target.matches('[data-editor-search]'))return;
+      searchQuery=event.target.value;
+      const pos=event.target.selectionStart;
+      render();
+      const input=root?.querySelector('[data-editor-search]');
+      input?.focus();
+      input?.setSelectionRange(pos,pos);
+    });
+    root.addEventListener('change',changeHandler);
     root.addEventListener('keydown',event=>{
       const activationKey=event.key==='Enter'||event.key===' ';
       const matrixCard=event.target.closest?.('[data-editor-matrix-select="true"]');
