@@ -4129,6 +4129,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
     if(currentMode()!=='edit')return false;
     const target=dutySourceFromButton(button);
     if(!target)return false;
+    if(crossDutyRotationMode)return toggleCrossDutyRotationTask(target);
     if(selected?.fromUid){
       const source={kind:'committee',uid:String(selected.fromUid),slot:String(selected.fromSlot),
         teacherId:String(selected.teacherId||'')};
@@ -4162,6 +4163,16 @@ function renderKpis(rows,computed,validationDeferred=false) {
     const row=rowsCache.find(item=>String(item.uid)===uid);
     const teacher=row?.[slot];
     if(!teacher?.id)return false;
+    if(crossDutyRotationMode){
+      if(paid(row)||!['grade9','grade10','grade11'].includes(stageKey(row))||
+         slot==='inv2'&&requiredSeats(row)!==2){
+        notify('التدوير المختلط لا يشمل الصف 12 أو المقاعد غير المطلوبة.','warning');return false;
+      }
+      return toggleCrossDutyRotationTask({
+        kind:'committee',uid,slot,teacherId:String(teacher.id),
+        key:'committee|'+uid+'|'+slot,date:dateKey(row.date)
+      });
+    }
     if(selectedDutySource){
       const source={...selectedDutySource};
       selectedDutySource=null;
@@ -4208,6 +4219,21 @@ function renderKpis(rows,computed,validationDeferred=false) {
   function clickHandler(event) {
     const button=event.target.closest('button');
     if(button){
+      if(button.matches('[data-cross-duty-rotation-toggle]')){
+        crossDutyRotationMode=!crossDutyRotationMode;
+        crossDutyRotationSources=[];selected=null;selectedDutySource=null;rotationSeatIds=[];
+        render();
+        notify(crossDutyRotationMode
+          ?'اختر ثلاث مهام أو أكثر من اللجنة والاحتياط ومراقبة الدور؛ ستظهر معاينة قبل الحفظ.'
+          :'أُلغي تحديد مهام التدوير المختلط.','info');
+        return;
+      }
+      if(button.matches('[data-cross-duty-rotation-run]')){previewCrossDutyRotation();return;}
+      if(button.matches('[data-cross-duty-rotation-cancel]')){closeCrossDutyRotationDialog();return;}
+      if(button.matches('[data-cross-duty-rotation-direction]')){
+        compileCrossDutyRotation(String(button.dataset.crossDutyRotationDirection||'forward'));return;
+      }
+      if(button.matches('[data-cross-duty-rotation-confirm]')){confirmCrossDutyRotation();return;}
       if(button.matches('[data-editor-duty-source]')){activateDutySource(button);return;}
       if(button.matches('[data-cross-duty-cancel]')){closeCrossDutyDialog();render();return;}
       if(button.matches('[data-cross-duty-mode]')){selectCrossDutyMode(String(button.dataset.crossDutyMode||''));return;}
@@ -4263,7 +4289,11 @@ function renderKpis(rows,computed,validationDeferred=false) {
         if(pending)moveMatrixCardAcrossDays(pending.data,pending.targetTeacherId,uid,slot);
         return;
       }
-      if(button.matches('[data-editor-view]')){editorView=button.dataset.editorView==='matrix'?'matrix':'board';render();return;}
+      if(button.matches('[data-editor-view]')){
+        editorView=button.dataset.editorView==='matrix'?'matrix':'board';
+        if(editorView!=='matrix'){crossDutyRotationMode=false;crossDutyRotationSources=[];}
+        render();return;
+      }
       if(button.matches('[data-editor-store]')){const p=button.dataset.editorStore.split('|');sendToStorage(p[0],p[1]);return;}
       if(button.matches('[data-editor-pick-seat]')){const p=button.dataset.editorPickSeat.split('|');if(selected&&['proposal','edit'].includes(currentMode()))move(selected,p[0],p[1]);else chooseSeat(p[0],p[1]);return;}
       if(button.matches('[data-editor-pick-storage]')){chooseStorage(button.dataset.editorPickStorage);return;}
