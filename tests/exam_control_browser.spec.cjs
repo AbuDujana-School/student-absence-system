@@ -23301,6 +23301,63 @@ test("cross-duty movement atomically swaps a floor monitor with an occupied comm
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
+test("cross-duty committee transfer blocks a second same-day reserve duty instead of using an admin floor exception", async ({ page }) => {
+  const payload = buildCorrectionReleaseFixture(false);
+  const teacherId = "correction-release-monitor-2";
+  payload.floorMonitorAssignments = [{
+    date:"2026/12/20", periodId:"1", subjectKey:"الرياضيات", teacherId
+  }];
+  payload.reserveTeacherAssignments = [{
+    date:"2026/12/20", periodId:"1", teacherId,
+    displayName:"مراقب اللجنة الثاني", manualOnly:false
+  }];
+  const calls = await openExam(page,{
+    role:"admin",payload,workspaceMode:false,url:APP_URL+"?mode=admin"
+  });
+  await expectExamBootComplete(page);
+  await ensureDistributionManagerOpen(page);
+  await page.locator("#edm-home-edit").click();
+  await expect.poll(()=>page.evaluate(()=>
+    window.ExamDistributionWorkspace?.activeMode||null
+  ),{timeout:15000}).toBe("edit");
+
+  const editor=page.locator("#edm-interactive-editor");
+  await editor.locator('[data-editor-view="matrix"]').click();
+  await editor.locator("[data-editor-day]").selectOption("2026/12/20");
+  const sourceDuty=editor.locator(
+    '[data-editor-duty-source="true"][data-editor-duty-type="floor"]'+
+    '[data-editor-duty-teacher="'+teacherId+'"]'
+  );
+  const targetCommittee=editor.locator(
+    'button[data-editor-matrix-select="true"][data-editor-uid="correction-release-math-exam_c1"]'+
+    '[data-editor-slot="inv1"]'
+  );
+  await expect(sourceDuty).toBeVisible();
+  await expect(targetCommittee).toBeVisible();
+  await sourceDuty.click();
+  await targetCommittee.click();
+
+  const dialog=editor.locator("#edm-ie-cross-duty-dialog");
+  await expect(dialog).toBeVisible();
+  await dialog.locator('[data-cross-duty-mode="SWAP"]').click();
+  await expect(dialog.locator("#edm-ie-cross-duty-summary"))
+    .toContainText("لدى المعلم تكليف احتياط آخر في هذا التاريخ");
+  await expect(dialog.locator("[data-cross-duty-confirm]")).toBeDisabled();
+
+  const afterRejectedPreview=await page.evaluate(({teacherId})=>({
+    committee:state.assignments.find(item=>item.uid==="correction-release-math-exam_c1")?.inv1?.id||"",
+    reserve:(state.reserveTeacherAssignments||[]).filter(item=>item.teacherId===teacherId).length,
+    floor:(state.floorMonitorAssignments||[]).filter(item=>item.teacherId===teacherId).length,
+    unsaved:window.ExamInteractiveAssignmentEditor.hasUnsavedChanges
+  }),{teacherId});
+  expect(afterRejectedPreview).toEqual({
+    committee:"correction-release-monitor-1",reserve:1,floor:1,unsaved:false
+  });
+  expect(calls.filter(call=>call.action==="save_assignment_movement")).toHaveLength(0);
+  expect(calls.filter(call=>call.action==="save_state")).toHaveLength(0);
+  await dialog.locator("[data-cross-duty-cancel]").click();
+});
+
 test("cross-duty rotation atomically rotates three mixed tasks and targeted undo restores only their seats and ledgers", async ({ page }) => {
   const payload = buildCorrectionReleaseFixture(false);
   const reserveUnrelated = {
