@@ -10733,8 +10733,10 @@ test("date-only schedule edit moves committee and manual floor-monitor assignmen
   expect(saved.officialEditWorkspace?.independentLedgers?.floorMonitorAssignments).toContainEqual({
     date:"2026/12/22", periodId:"2", subjectKey:"العلوم", teacherId:"date-move-teacher-7"
   });
+  // Legacy floor-monitor rows gain the unique period subject key during hydration;
+  // the edit-workspace baseline must preserve that normalized official row unchanged.
   expect(saved.officialEditWorkspace?.independentLedgersBase?.floorMonitorAssignments).toContainEqual({
-    date:"2026/12/25", periodId:"2", teacherId:"date-move-teacher-7"
+    date:"2026/12/25", periodId:"2", subjectKey:"العلوم", teacherId:"date-move-teacher-7"
   });
   // The envelope root remains the approved independent ledger until the edit workspace is approved.
   expect(saved.floorMonitorAssignments).toContainEqual({
