@@ -581,6 +581,147 @@ async function handle(req: Request): Promise<Response> {
       });
     }
 
+    if (body.action === "save_assignment_movement") {
+      const access = await getAccess(principal);
+      if (!access.can_manage || !access.is_general_admin) {
+        return reply(403, { error: "تنفيذ حركات التكليفات العابرة لأنواع المهام متاح لمدير النظام العام فقط." });
+      }
+      const requestedInput = body.payload;
+      if (!isPlainObject(requestedInput) || requestedInput.schemaVersion !== 8 ||
+          !Array.isArray(requestedInput.reserveTeacherAssignments) ||
+          !Array.isArray(requestedInput.floorMonitorAssignments) ||
+          !isPlainObject(requestedInput.floorMonitorSubjectLabels)) {
+        return reply(400, { error: "حزمة حركة التكليفات غير مكتملة؛ يجب إرسال مسودة اللجان وسجلي الاحتياط ومراقبي الدور معاً." });
+      }
+      const expectedRevision = body.expected_revision;
+      if (typeof expectedRevision !== "number" || !Number.isSafeInteger(expectedRevision) || expectedRevision < 0) {
+        return reply(400, { error: "رقم إصدار بيانات الكنترول غير صالح." });
+      }
+      const { data: current, error: currentError } = await db.rpc("exam_control_fetch_state");
+      if (currentError) throw new Error("Unable to read Exam Control before the atomic assignment-movement save");
+      const currentRevision = Number(current?.revision || 0);
+      if (currentRevision !== expectedRevision) {
+        return reply(409, {
+          error: "توجد نسخة أحدث من بيانات الكنترول. رُفضت حركة التكليفات كلها دون حفظ جزئي؛ حدّث المسودة وأعد المعاينة.",
+          revision: currentRevision,
+        });
+      }
+      if (!isPlainObject(current?.payload)) {
+        return reply(409, {
+          error: "لا توجد نسخة كنترول رسمية يمكن ربط حركة التكليفات بها. لم يُحفظ أي جزء من الحركة.",
+          revision: currentRevision,
+        });
+      }
+
+      const currentPayload = current.payload;
+      const currentOfficial = currentPayload.schemaVersion === 8 && isPlainObject(currentPayload.officialSnapshot)
+        ? currentPayload.officialSnapshot
+        : currentPayload.schemaVersion === 7
+          ? stripFloorMonitorFromCore(stripReserveFromCore(currentPayload))
+          : null;
+      if (!isPlainObject(currentOfficial)) {
+        return reply(409, {
+          error: "بنية بيانات الكنترول الحالية غير متوافقة مع حركة التكليفات الذرية. لم تتغير البيانات.",
+          revision: currentRevision,
+        });
+      }
+
+      let requestedEnvelope: Record<string, unknown> = requestedInput;
+      if (!Object.prototype.hasOwnProperty.call(requestedEnvelope, "recoveryWorkspaces")) {
+        const preserved = preserveExamRecoveryArchiveWhenOmitted(requestedEnvelope, currentPayload);
+        if (!isPlainObject(preserved)) {
+          return reply(400, { error: "تعذر الحفاظ على سجل استرداد الكنترول قبل حركة التكليفات." });
+        }
+        requestedEnvelope = preserved;
+      }
+
+      const requestedEditWorkspace = isPlainObject(requestedEnvelope.officialEditWorkspace) &&
+        requestedEnvelope.officialEditWorkspace.mode === "edit"
+        ? requestedEnvelope.officialEditWorkspace
+        : isPlainObject(requestedEnvelope.workspace) && requestedEnvelope.workspace.mode === "edit"
+          ? requestedEnvelope.workspace : null;
+      if (!requestedEditWorkspace || !isPlainObject(requestedEditWorkspace.payload)) {
+        return reply(409, {
+          error: "حركة المقاعد وسجلات التكليف تتطلب مسودة تعديل رسمية نشطة؛ لم يُحفظ أي جزء.",
+          revision: currentRevision,
+        });
+      }
+      const baseVersion = Number(requestedEditWorkspace.baseDistributionVersion);
+      const officialVersion = Number(currentOfficial.distributionVersion || 0);
+      if (!Number.isSafeInteger(baseVersion) || baseVersion !== officialVersion) {
+        return reply(409, {
+          error: "مسودة الحركة مبنية على إصدار توزيع قديم. حدّث المعاينة قبل إعادة المحاولة.",
+          revision: currentRevision,
+        });
+      }
+
+      const canonical = (value: unknown): string => {
+        const normalize = (item: any): any => {
+          if (Array.isArray(item)) return item.map(normalize);
+          if (item && typeof item === "object") {
+            const output: Record<string, unknown> = {};
+            for (const key of Object.keys(item).sort()) output[key] = normalize(item[key]);
+            return output;
+          }
+          return item;
+        };
+        return JSON.stringify(normalize(value));
+      };
+      if (canonical(requestedEnvelope.officialSnapshot) !== canonical(currentOfficial)) {
+        return reply(403, {
+          error: "الحركة الذرية لا تسمح بتعديل التوزيع الرسمي أو جدوله؛ التغييرات محصورة في المسودة وسجلات التكليف المحددة.",
+          revision: currentRevision,
+        });
+      }
+
+      const reserveAssignments = requestedEnvelope.reserveTeacherAssignments;
+      const floorAssignments = requestedEnvelope.floorMonitorAssignments;
+      const floorSubjectLabels = requestedEnvelope.floorMonitorSubjectLabels;
+      if (!validReserveTeacherAssignments(reserveAssignments) ||
+          !validIndependentFloorMonitorLedger(floorAssignments, floorSubjectLabels, currentOfficial)) {
+        return reply(400, { error: "أحد سجلي الاحتياط أو مراقبي الدور غير صالح؛ رُفضت الحزمة كاملة." });
+      }
+
+      const withReserve = attachIndependentReserveAssignments(
+        requestedEnvelope, reserveAssignments as unknown[]
+      );
+      const nextEnvelope = attachIndependentFloorMonitorLedger(withReserve, {
+        assignments: floorAssignments as unknown[],
+        subjectLabels: floorSubjectLabels as Record<string, unknown>,
+      });
+      if (!validExamPayload(nextEnvelope)) {
+        return reply(400, { error: "تعذر التحقق من حزمة حركة التكليفات الكاملة؛ لم تُحفظ أي قائمة." });
+      }
+      const encoded = JSON.stringify(nextEnvelope);
+      if (encoded.length > 6_000_000) {
+        return reply(413, { error: "حجم حزمة حركة التكليفات يتجاوز الحد المسموح؛ لم تُحفظ أي قائمة." });
+      }
+
+      const { data: saved, error: saveError } = await db.rpc("exam_control_save_state", {
+        p_expected_revision: expectedRevision,
+        p_payload: nextEnvelope,
+        p_actor: principal.name,
+      });
+      if (saveError) throw new Error("Unable to atomically save the Exam Control assignment movement envelope");
+      if (saved?.frozen === true) {
+        return reply(423, { error: "قسم الاختبارات مجمّد. لم يتم حفظ أي جزء من الحركة.", is_frozen: true });
+      }
+      if (saved?.ok !== true) {
+        return reply(409, {
+          error: "تغير إصدار الكنترول أثناء الحفظ الذري. رُفضت الحركة كاملة؛ حدّث المعاينة.",
+          revision: Number(saved?.revision || 0),
+        });
+      }
+      return reply(200, {
+        ok: true,
+        revision: Number(saved.revision),
+        updated_at: saved.updated_at,
+        atomic: true,
+        reserve_count: reserveAssignments.length,
+        floor_monitor_count: floorAssignments.length,
+      });
+    }
+
     if (body.action === "save_state") {
       const access = await getAccess(principal);
       if (!access.can_manage) return reply(403, { error: "هذه العملية متاحة لمن يملك صلاحية إدارة كنترول الاختبارات فقط." });
