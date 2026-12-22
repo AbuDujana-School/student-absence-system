@@ -19220,6 +19220,7 @@ test("general admin can assign monitoring on a floor-duty day with an audited ex
   await expect(pickTeacher).toBeEnabled();
 
   const savesBefore = calls.filter(call => call.action === "save_state").length;
+  const atomicSavesBefore = calls.filter(call => call.action === "save_assignment_movement").length;
   await pickTeacher.click();
   await editor.locator('[data-editor-pick-seat="duty-day-two_c1|inv1"]').click();
   const assignmentDialog = editor.locator("#edm-ie-movement-dialog");
@@ -19255,7 +19256,8 @@ test("general admin can assign monitoring on a floor-duty day with an audited ex
   expect(result.unsaved).toBe(false);
   expect(result.audit).toContain("استثناء مدير النظام");
   expect(result.audit).toContain("مراقبة الدور");
-  expect(calls.filter(call => call.action === "save_state").length).toBe(savesBefore + 1);
+  expect(calls.filter(call => call.action === "save_assignment_movement").length).toBe(atomicSavesBefore + 1);
+  expect(calls.filter(call => call.action === "save_state").length).toBe(savesBefore);
 });
 
 
@@ -21534,6 +21536,8 @@ test("teacher-day matrix frees a monitor with a fully available cover and preser
   await expect(dialog).not.toContainText("مراقب الدور");
   await expect(dialog).not.toContainText("معلم الاحتياط");
 
+  const stateSavesBefore = calls.filter(call => call.action === "save_state").length;
+  const atomicSavesBefore = calls.filter(call => call.action === "save_assignment_movement").length;
   await dialog.locator("[data-editor-free-day-confirm]").click();
   await expect.poll(() => page.evaluate(() =>
     !window.ExamInteractiveAssignmentEditor.hasUnsavedChanges
@@ -21567,7 +21571,8 @@ test("teacher-day matrix frees a monitor with a fully available cover and preser
     ?.find(row => row.uid === "free-day-paper_c1")?.inv1Id || "", { timeout: 15000 })
     .toBe("free-day-cover");
   await expect(page.locator('[data-editor-save-draft]')).toBeDisabled();
-  expect(calls.filter(call => call.action === "save_state").length).toBeGreaterThan(0);
+  expect(calls.filter(call => call.action === "save_assignment_movement").length).toBe(atomicSavesBefore + 1);
+  expect(calls.filter(call => call.action === "save_state").length).toBe(stateSavesBefore);
 });
 
 test("assigning an available teacher to an occupied committee seat requires an explicit destination", async ({ page }) => {
@@ -22082,6 +22087,8 @@ test("committee-seat movement engine moves a real seat across dates and stages",
   ).first();
   await expect(sourceCard).toBeVisible();
   await expect(targetCard).toBeVisible();
+  const stateSavesBefore = calls.filter(call => call.action === "save_state").length;
+  const atomicSavesBefore = calls.filter(call => call.action === "save_assignment_movement").length;
   await sourceCard.click();
   await targetCard.click();
   const dialog = page.locator("#edm-interactive-editor #edm-ie-movement-dialog");
@@ -22109,7 +22116,8 @@ test("committee-seat movement engine moves a real seat across dates and stages",
   expect(result.holds).toEqual(["cross-seat-target"]);
   expect(result.dates).toEqual(["2026/12/20","2026/12/24"]);
   expect(result.audit).toBe(1);
-  expect(calls.filter(call=>call.action==="save_state").length).toBeGreaterThan(0);
+  expect(calls.filter(call=>call.action==="save_assignment_movement").length).toBe(atomicSavesBefore + 1);
+  expect(calls.filter(call=>call.action==="save_state").length).toBe(stateSavesBefore);
 });
 
 test("teacher-day matrix colors saved correction release green and actual floor-monitor duty rose red", async ({ page }) => {
@@ -23154,7 +23162,7 @@ test("cross-duty movement atomically swaps a floor monitor with an occupied comm
   const payload = buildCorrectionReleaseFixture(false);
   const floorDuty = {
     date:"2026/12/20", periodId:"1", subjectKey:"الرياضيات",
-    teacherId:"correction-release-math-teacher"
+    teacherId:"correction-release-monitor-2"
   };
   payload.floorMonitorAssignments = [floorDuty];
   const calls = await openExam(page, {
@@ -23172,7 +23180,7 @@ test("cross-duty movement atomically swaps a floor monitor with an occupied comm
   await editor.locator("[data-editor-day]").selectOption("2026/12/20");
   const sourceDuty = editor.locator(
     '[data-editor-duty-source="true"][data-editor-duty-type="floor"]' +
-    '[data-editor-duty-teacher="correction-release-math-teacher"]'
+    '[data-editor-duty-teacher="correction-release-monitor-2"]'
   );
   const targetCommittee = editor.locator(
     'button[data-editor-matrix-select="true"][data-editor-uid="correction-release-math-exam_c1"]' +
@@ -23197,11 +23205,11 @@ test("cross-duty movement atomically swaps a floor monitor with an occupied comm
     const floor = saved?.floorMonitorAssignments || [];
     return {
       monitor:row?.inv1Id || "",
-      mathCount:floor.filter(item => item.teacherId === "correction-release-math-teacher").length,
+      mathCount:floor.filter(item => item.teacherId === "correction-release-monitor-2").length,
       displacedCount:floor.filter(item => item.teacherId === "correction-release-monitor-1").length
     };
   }, { timeout:15000 }).toEqual({
-    monitor:"correction-release-math-teacher", mathCount:0, displacedCount:1
+    monitor:"correction-release-monitor-2", mathCount:0, displacedCount:1
   });
 
   await editor.locator("[data-editor-undo]").click();
@@ -23212,7 +23220,7 @@ test("cross-duty movement atomically swaps a floor monitor with an occupied comm
     const floor = saved?.floorMonitorAssignments || [];
     return {
       monitor:row?.inv1Id || "",
-      mathCount:floor.filter(item => item.teacherId === "correction-release-math-teacher").length,
+      mathCount:floor.filter(item => item.teacherId === "correction-release-monitor-2").length,
       displacedCount:floor.filter(item => item.teacherId === "correction-release-monitor-1").length
     };
   }, { timeout:15000 }).toEqual({
