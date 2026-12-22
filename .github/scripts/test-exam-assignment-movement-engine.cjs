@@ -360,7 +360,12 @@ assert.match(draftSaveSource, /history\.some\(entry=>entry\?\.kind==='cross-duty
 assert.match(draftSaveSource, /hasUnsavedChanges&&hasPendingCrossDutyMovement/,
   "Atomic retry must be inferred only while a cross-duty draft remains dirty");
 assert.match(draftSaveSource, /api\.saveDraft\(\{atomicAssignmentMovement\}\)/);
-assert.match(editor, /history=history\.filter\(entry=>\['movement-delta','cross-duty-delta'\]\.includes\(entry\?\.kind\)\)/);
+assert.match(editor, /if\(!persisted\)\{\s*entry\.undoApplied=true;\s*render\(\)/,
+  "A failed undo write must remain a retryable local inverse and not be replayed twice");
+assert.match(editor, /history=history\.filter\(entry=>\['movement-delta','cross-duty-delta'\]\.includes\(entry\?\.kind\)&&entry\?\.undoApplied!==true\)/);
+assert.match(editor, /entry\.undoApplied=true/);
+assert.match(editor, /previous\?\.undoApplied===true/);
+assert.match(editor, /history\[history\.length-1\]\?\.undoApplied===true\?' disabled':'/);
 assert.match(editor, /revision!==command\.expectedVersion/);
 assert.match(editor, /await saveDraft\(\)/);
 assert.match(editor, /examCloudConflict===true/);
