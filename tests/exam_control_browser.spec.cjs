@@ -20303,6 +20303,9 @@ test("teacher-by-day matrix shows committee duties and leaves no-duty cells whit
   const editor = page.locator("#edm-interactive-editor");
   await expect(editor).toBeVisible({ timeout: 15000 });
   await editor.locator('[data-editor-view="matrix"]').click();
+  // Anchor the matrix to the two fixture dates so assertions do not depend
+  // on which day the editor previously used as its focus/storage day.
+  await editor.locator("[data-editor-day]").selectOption("2026/12/20");
 
   const matrix = editor.locator(".edm-ie-matrix");
   await expect(matrix).toBeVisible();
@@ -20315,13 +20318,15 @@ test("teacher-by-day matrix shows committee duties and leaves no-duty cells whit
   await expect(matrix.locator("thead th")).toHaveCount(8);
   const firstTeacher = matrix.locator("tbody tr").filter({ hasText: "معلم تبديل 1" });
   const thirdTeacher = matrix.locator("tbody tr").filter({ hasText: "معلم تبديل 3" });
-  await expect(firstTeacher.locator(".matrix-cell").nth(0).locator(".matrix-task")).toContainText("لجنة");
-  await expect(firstTeacher.locator(".matrix-cell").nth(0).locator(".matrix-task")).toContainText("اختبار أول");
-  await expect(firstTeacher.locator(".matrix-cell").nth(1).locator(".matrix-empty")).toBeVisible();
-  await expect(thirdTeacher.locator(".matrix-cell").nth(0).locator(".matrix-empty")).toBeVisible();
-  await expect(thirdTeacher.locator(".matrix-cell").nth(1).locator(".matrix-task")).toContainText("اختبار ثانٍ");
+  const firstDayCell = teacher => teacher.locator('.matrix-cell[data-editor-matrix-date="2026/12/20"]');
+  const secondDayCell = teacher => teacher.locator('.matrix-cell[data-editor-matrix-date="2026/12/21"]');
+  await expect(firstDayCell(firstTeacher).locator(".matrix-task")).toContainText("لجنة");
+  await expect(firstDayCell(firstTeacher).locator(".matrix-task")).toContainText("اختبار أول");
+  await expect(secondDayCell(firstTeacher).locator(".matrix-empty")).toBeVisible();
+  await expect(firstDayCell(thirdTeacher).locator(".matrix-empty")).toBeVisible();
+  await expect(secondDayCell(thirdTeacher).locator(".matrix-task")).toContainText("اختبار ثانٍ");
 
-  const emptyCellBackground = await firstTeacher.locator(".matrix-cell").nth(1)
+  const emptyCellBackground = await secondDayCell(firstTeacher)
     .evaluate(element => getComputedStyle(element).backgroundColor);
   expect(emptyCellBackground).toBe("rgb(255, 255, 255)");
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
@@ -21607,7 +21612,7 @@ test("assigning an available teacher to an occupied committee seat requires an e
 test("assignment movement engine applies SWAP, MOVE and ROTATE across dates and grades 9-11 while excluding Grade 12", async ({ page }) => {
   const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
   payload.examStages = [
-    { id: "grade9", label: "تاسع", sections: 4, committeeNumbers: [1,2,3,4], sortOrder: 9, tone: "grade9" },
+    { id: "grade9", label: "تاسع", sections: 3, committeeNumbers: [1,2,3], sortOrder: 9, tone: "grade9" },
     { id: "grade10", label: "عاشر", sections: 1, committeeNumbers: [21], sortOrder: 10, tone: "grade10" },
     { id: "grade12", label: "ثاني عشر", sections: 1, committeeNumbers: [22], sortOrder: 12, tone: "grade12" }
   ];
