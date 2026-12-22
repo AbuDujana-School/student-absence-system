@@ -305,9 +305,14 @@ const stagedDropEnd = editor.indexOf('function assignStagedSeatToTeacher(', stag
 const stagedDropSource = editor.slice(stagedDropStart, stagedDropEnd);
 assert.ok(stagedDropStart >= 0 && stagedDropEnd > stagedDropStart &&
   stagedDropSource.includes('dragValidationCache.has(cacheKey)') &&
-  stagedDropSource.includes('candidateIssue(teacher,row,rowsCache,new Set(),parsed.slot)') &&
+  stagedDropSource.includes('strictMovementEligibility(') && stagedDropSource.includes('movementSeatId(row.uid,parsed.slot)') &&
   stagedDropSource.includes('dragValidationCache.set(cacheKey,issue)'),
   'Staged-seat hover eligibility must use the real committee validator and cache repeated drag-over checks.');
+assert.ok(editor.includes('function strictMovementDayIssue(') &&
+  editor.includes('ConstraintValidator.isGradingReleaseDay(teacher,day,getReleaseMap())') &&
+  editor.includes('state?.reserveTeacherAssignments') &&
+  editor.includes('state?.floorMonitorAssignments'),
+  'The strict destination-day validator must reject correction, reserve and floor-monitor obligations.');
 assert.ok(editor.includes('function assignStagedSeatToTeacher(data,targetTeacherId,targetDate)') &&
   editor.includes('stagedSeatDropIssue(data,targetTeacherId,targetDate)'),
   'A staged task must be revalidated against the target teacher and date before assignment.');
