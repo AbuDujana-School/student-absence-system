@@ -3554,18 +3554,14 @@
   }
 
   // WhatsApp daily rosters are official school outputs just like PDF reports.
-  // Read the approved snapshot while an edit/new workspace is active so unsaved
-  // floor-monitor changes never leak into messages sent to staff.
+  // withPrintDataSnapshot swaps both committee core and independent duty ledgers
+  // to their approved root values, then restores the active draft after rendering.
   function whatsappDailyModel() {
-    // Reserve lists are independently saved in the active workspace. Capture
-    // that one explicitly before switching to the approved read snapshot so
-    // the daily message includes the saved date/period reserve roster without
-    // exposing any other unapproved committee or floor-monitor edits.
-    var savedReserveAssignments = Array.isArray(state.reserveTeacherAssignments)
-      ? state.reserveTeacherAssignments.map(function (item) { return Object.assign({},item); })
-      : [];
     return withPrintDataSnapshot(function () {
-      return whatsappDailyModelFromSnapshot(savedReserveAssignments);
+      var officialReserveAssignments = Array.isArray(state.reserveTeacherAssignments)
+        ? state.reserveTeacherAssignments.map(function (item) { return Object.assign({},item); })
+        : [];
+      return whatsappDailyModelFromSnapshot(officialReserveAssignments);
     });
   }
 
