@@ -7870,9 +7870,15 @@
       const dateKeys = new Set((dates || []).map(normalizeExamDutyDate).filter(Boolean));
       for (const teacherId of [...new Set((teacherIds || []).map(value => String(value || '')).filter(Boolean))]) {
         for (const day of dateKeys) {
-          const group = rows.filter(row =>
+          const dayRows = rows.filter(row => normalizeExamDutyDate(row.date) === day);
+          dayRows.forEach(row => {
+            row.manualSameDayAssignmentOverrideTeacherIds =
+              (Array.isArray(row.manualSameDayAssignmentOverrideTeacherIds)
+                ? row.manualSameDayAssignmentOverrideTeacherIds.map(String) : [])
+                .filter(id => id !== teacherId);
+          });
+          const group = dayRows.filter(row =>
             !isGrade12CommitteeRecord(row) &&
-            normalizeExamDutyDate(row.date) === day &&
             [row.inv1?.id || row.inv1Id, row.inv2?.id || row.inv2Id]
               .some(value => String(value || '') === teacherId)
           );
