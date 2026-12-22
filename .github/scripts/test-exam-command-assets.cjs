@@ -1007,12 +1007,18 @@ for (const helper of ['renderSwapCandidates', 'renderDutyExchangeCandidates']) {
   assert.doesNotMatch(html, new RegExp('function\\s+' + helper + '\\s*\\('),
     'Dialog renderer must not be duplicated in main HTML: ' + helper);
 }
-assert.ok(html.includes("normalizeExamDutyDate(current.date) === normalizeExamDutyDate(other.date) && examDutyTimesOverlap(current, other)") &&
+assert.ok(!html.includes("normalizeExamDutyDate(current.date) === normalizeExamDutyDate(other.date) && examDutyTimesOverlap(current, other)") &&
+  !dialogViews.includes("normalizeExamDutyDate(other.date) === normalizeExamDutyDate(current.date) &&\n            examDutyTimesOverlap(current, other)") &&
+  html.includes("function sameDayCommitteeExchangeIssue(") &&
+  html.includes("const remaining = sourceRows.filter(row =>") &&
+  html.includes("const intervals = [...remaining, committee].map(row =>") &&
+  html.includes("if (item.start < furthestEnd)") &&
+  html.includes("function markSameDayDutyExchangeOverrides(") &&
+  html.includes("markSameDayDutyExchangeOverrides(") &&
   html.includes("isCoreTeacherUnavailableOnDate(teacher, committee.date, releasedUid)") &&
   rules.includes("function isTeacherAssignedToGrade12OnDate(teacherId, date, exceptUid = null)") &&
-  rules.includes("(!exceptUid || String(item.uid || '') !== String(exceptUid))") &&
-  dialogViews.includes("normalizeExamDutyDate(other.date) === normalizeExamDutyDate(current.date) &&\n            examDutyTimesOverlap(current, other)"),
-  'Same-day exchanges must be allowed only for non-overlapping times, and reciprocal Grade 12 eligibility must ignore only the seat being vacated');
+  rules.includes("(!exceptUid || String(item.uid || '') !== String(exceptUid))"),
+  'Atomic same-day exchanges must ignore overlap between the two exchanged seats, while still rejecting overlaps with any remaining same-day committee duty and preserving reciprocal Grade 12 eligibility');
 assert.ok(html.includes('function openSwapModal(') && html.includes('function commitDutyExchange(') &&
   html.includes('function getDutyExchangeEligibilityError(') && html.includes('function openDutyExchangeModal('),
   'Dialog open/commit and final eligibility checks must remain in the main application');
