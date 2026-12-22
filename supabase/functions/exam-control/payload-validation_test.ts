@@ -317,7 +317,7 @@ Deno.test("validates independent-duty draft and baseline ledgers without promoti
     floorMonitorAssignments: [],
     floorMonitorSubjectLabels: {},
   };
-  const envelope = {
+  const envelope: Record<string, any> = {
     schemaVersion: 8,
     officialSnapshot: official,
     workspace: {
