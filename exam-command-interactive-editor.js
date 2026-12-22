@@ -2298,6 +2298,10 @@ function renderKpis(rows,computed,validationDeferred=false) {
       if(source.kind==='committee'&&String(source.uid)===String(target.uid)&&sourceSlot===targetSlot)
         return {ok:false,reason:'اختر مقعدًا آخر غير مقعد المصدر.'};
       displacedTeacher=targetRow[targetSlot]?.id?rosterTeacher(targetRow[targetSlot].id):null;
+      if(targetRow[targetSlot]?.id&&!displacedTeacher)
+        return {ok:false,reason:'شاغل المقعد الهدف غير موجود في دليل المعلمين؛ رُفضت الحركة حتى لا يُفقد تكليف غير معروف.'};
+      if(displacedTeacher&&String(displacedTeacher.id)===String(sourceTeacher.id))
+        return {ok:false,reason:'المعلم نفسه هو مصدر التكليف وشاغل المقعد الهدف؛ رُفضت الحركة لمنع إنشاء تكليف مزدوج أو حفظه مؤقتاً.'};
       if(targetRow[targetSlot]?.id&&!['SWAP','MOVE'].includes(operationType))
         return {ok:false,requiresChoice:true,reason:'المقعد الهدف مشغول؛ اختر تبديلًا أو نقلًا مع تحديد وجهة الشاغل.'};
       if(targetRow[targetSlot]?.id&&operationType==='MOVE'&&
