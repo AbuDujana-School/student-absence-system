@@ -857,6 +857,7 @@
     const floorRows=(Array.isArray(state?.floorMonitorAssignments)?state.floorMonitorAssignments:[])
       .filter(item=>activeFloorPeriods.has(dateKey(item.date)+'|'+String(getExamPeriodId(item))));
     const specialRows=window.ExamSpecialCommittee?.getPrintRecords?.()||[];
+    const reserveRows=Array.isArray(state?.reserveTeacherAssignments)?state.reserveTeacherAssignments:[];
     const releaseRows=(Array.isArray(state?.gradingReleaseSchedule)?state.gradingReleaseSchedule:[])
       .filter(item=>item&&['released','invalid'].includes(String(item.status||''))&&
         dateKey(item.releaseDate||item.savedReleaseDate||item.date));
@@ -864,6 +865,7 @@
     releaseRows.forEach(item=>dateSet.add(dateKey(item.releaseDate||item.savedReleaseDate||item.date)));
     floorRows.forEach(item=>{const key=dateKey(item.date);if(key)dateSet.add(key);});
     specialRows.forEach(item=>{const key=dateKey(item.date);if(key)dateSet.add(key);});
+    reserveRows.forEach(item=>{const key=dateKey(item.date);if(key)dateSet.add(key);});
     const dates=[...dateSet].sort();
     if(!people.length||!dates.length)return '<div class="edm-ie-matrix-empty">لا توجد بيانات معلمين أو أيام لعرضها.</div>';
 
@@ -871,10 +873,15 @@
     // across every official date stays linear in the number of real duties.
     const floorByTeacherDate=new Map(),specialByTeacherDate=new Map();
     const correctionByTeacherDate=new Map(),correctionRowsByTeacher=new Map();
+    const reserveByTeacherDate=new Map();
     const addToIndex=(index,key,value)=>{
       if(!index.has(key))index.set(key,[]);
       index.get(key).push(value);
     };
+    reserveRows.forEach(item=>{
+      const id=String(item.teacherId||'').trim(),date=dateKey(item.date);
+      if(id&&date)addToIndex(reserveByTeacherDate,id+'|'+date,item);
+    });
     floorRows.forEach(item=>{
       const id=String(item.teacherId||'').trim(),date=dateKey(item.date);
       if(id&&date)addToIndex(floorByTeacherDate,id+'|'+date,item);
@@ -896,17 +903,85 @@
       });
     });
 
-    const sortedPeople=sortTeachersByActualHours(allPeople,stats);
-    const sortedTeacherOrder=new Map(sortedPeople.map((teacher,index)=>[String(teacher.id||''),index]));
     const query=searchQuery.trim().toLocaleLowerCase('ar');
-    const filtered=people.filter(teacher=>{
-      if(!query)return true;
-      if((teacherName(teacher)+' '+String(teacher.subject||'')).toLocaleLowerCase('ar').includes(query))return true;
-      return dates.some(date=>(context.assignedByTeacherDate.get(String(teacher.id)+'|'+date)||[])
+    const sortedPeople=sortTeachersByActualHours(people,stats);
+    const baseTeacherOrder=new Map(sortedPeople.map((teacher,index)=>[String(teacher.id||''),index]));
+    const badgeDataByTeacher=new Map(),priorityByTeacher=new Map(),queryMatchByTeacher=new Map();
+    const preferredDate=dates.includes(storageDay)?storageDay:dates[0];
+    const dutyPeriod=item=>String(getExamPeriodId(item)||item?.periodId||'').trim();
+    const intervalsOverlap=(a,b)=>{
+      const aStart=Number(a?.startMin),aEnd=Number(a?.endMin),bStart=Number(b?.startMin),bEnd=Number(b?.endMin);
+      return Number.isFinite(aStart)&&Number.isFinite(aEnd)&&Number.isFinite(bStart)&&Number.isFinite(bEnd)&&
+        aEnd>aStart&&bEnd>bStart&&aStart<bEnd&&bStart<aEnd;
+    };
+    people.forEach(teacher=>{
+      const id=String(teacher.id||'');
+      const buckets={available:[],reserve:[],floor:[],committee:[],special:[],correction:[],exception:[],conflict:[]};
+      dates.forEach(date=>{
+        const key=id+'|'+date;
+        const assignments=context.assignedByTeacherDate.get(key)||[];
+        const reserves=reserveByTeacherDate.get(key)||[];
+        const floors=floorByTeacherDate.get(key)||[];
+        const specials=specialByTeacherDate.get(key)||[];
+        const corrections=correctionByTeacherDate.get(key)||[];
+        const excused=ConstraintValidator.isExcused(teacher,date);
+        const subjectConflict=(context.rowsByDate.get(date)||[])
+          .some(row=>ConstraintValidator.isSubjectConflict(teacher,row));
+        if(reserves.length)buckets.reserve.push(date);
+        if(floors.length)buckets.floor.push(date);
+        if(assignments.length)buckets.committee.push(date);
+        if(specials.length)buckets.special.push(date);
+        if(corrections.length)buckets.correction.push(date);
+        if(excused)buckets.exception.push(date);
+        const dutyCount=assignments.length+reserves.length+floors.length+specials.length+corrections.length;
+        const duplicateCommitteeOverlap=assignments.some((row,index)=>
+          assignments.slice(index+1).some(other=>intervalsOverlap(row,other)));
+        const reserveCommitteeConflict=reserves.some(reserve=>
+          assignments.some(row=>dutyPeriod(reserve)&&dutyPeriod(reserve)===dutyPeriod(row)));
+        const floorCommitteeConflict=floors.some(floor=>
+          assignments.some(row=>dutyPeriod(floor)&&dutyPeriod(floor)===dutyPeriod(row)));
+        const correctionConflict=corrections.length>0&&
+          (assignments.length>0||reserves.length>0||floors.length>0||specials.length>0);
+        const specialCommitteeConflict=assignments.length>0&&hasSpecialDutyOverlapOnDate(teacher,date,rows);
+        if((excused&&dutyCount>0)||subjectConflict&&assignments.length>0||
+          duplicateCommitteeOverlap||reserveCommitteeConflict||floorCommitteeConflict||
+          correctionConflict||specialCommitteeConflict)buckets.conflict.push(date);
+        const dayState=statusOnDay(teacher,date,rows);
+        if(!dutyCount&&!excused&&!subjectConflict&&
+          ['available','available-paid'].includes(String(dayState?.type||'')))buckets.available.push(date);
+      });
+      badgeDataByTeacher.set(id,buckets);
+      const hasOnFocus=key=>(buckets[key]||[]).includes(preferredDate);
+      const priority=hasOnFocus('available')?0:
+        (hasOnFocus('reserve')||hasOnFocus('floor'))?1:
+        (hasOnFocus('committee')||hasOnFocus('special'))?2:
+        (hasOnFocus('correction')||hasOnFocus('exception')||hasOnFocus('conflict'))?3:4;
+      priorityByTeacher.set(id,priority);
+      const text=(teacherName(teacher)+' '+String(teacher.subject||'')).toLocaleLowerCase('ar');
+      const committeeMatch=dates.some(date=>(context.assignedByTeacherDate.get(id+'|'+date)||[])
         .some(row=>('لجنة '+String(row.committeeNum||row.committeeLabel||row.uid)+' '+String(row.subject||''))
           .toLocaleLowerCase('ar').includes(query)));
+      queryMatchByTeacher.set(id,!!query&&(text.includes(query)||committeeMatch));
     });
-    const orderedFiltered=sortTeachersByActualHours(filtered,stats);
+    // Search ranks matching teachers first, but never removes any of the 72 directory rows.
+    const orderedFiltered=people.slice().sort((a,b)=>{
+      const aId=String(a.id||''),bId=String(b.id||'');
+      const matchDelta=Number(queryMatchByTeacher.get(bId)===true)-Number(queryMatchByTeacher.get(aId)===true);
+      return matchDelta||
+        Number(priorityByTeacher.get(aId)??4)-Number(priorityByTeacher.get(bId)??4)||
+        Number(baseTeacherOrder.get(aId)??0)-Number(baseTeacherOrder.get(bId)??0);
+    });
+    const sortedTeacherOrder=new Map(orderedFiltered.map((teacher,index)=>[String(teacher.id||''),index]));
+    const matchedTeacherCount=orderedFiltered.filter(teacher=>queryMatchByTeacher.get(String(teacher.id||''))===true).length;
+    const badgeLabels=[
+      ['available','متاح'],['reserve','احتياط'],['floor','مراقب الدور'],['committee','لجان'],
+      ['special','لجنة خاصة'],['correction','تصحيح (ت)'],['exception','استثناء/إعفاء'],['conflict','تعارض']
+    ];
+    const teacherBadges=teacher=>badgeLabels.map(([key,label])=>{
+      const values=badgeDataByTeacher.get(String(teacher?.id||''))?.[key]||[];
+      return values.length?'<span class="matrix-status-badge '+key+'" title="'+esc(label+' · '+values.join('، '))+'">'+
+        label+'</span>':'';
+    }).join('');
 
     const dayLabel=date=>{
       const parts=String(date||'').split('/').map(Number);
@@ -1011,7 +1086,8 @@
         :'<span class="matrix-grade12-mark is-no" aria-label="لا يراقب الثاني عشر">–</span>';
       return '<tr data-editor-matrix-teacher="'+esc(teacherId)+'" data-editor-matrix-order="'+String(order)+'">'+
         '<td class="matrix-index">'+String(order+1)+'</td>'+
-        '<th class="matrix-teacher"><b>'+esc(teacherName(teacher))+'</b><small>'+esc(teacher.subject||'التخصص غير محدد')+'</small></th>'+
+        '<th class="matrix-teacher"><b>'+esc(teacherName(teacher))+'</b><small>'+esc(teacher.subject||'التخصص غير محدد')+'</small>'+
+        '<div class="matrix-status-badges">'+teacherBadges(teacher)+'</div></th>'+
         cells+
         '<td class="matrix-days">'+String(allDutyDays.size)+'</td>'+
         '<td class="matrix-core-total">'+fmtHours(coreHours)+' س</td>'+
@@ -1019,8 +1095,10 @@
         '<td class="matrix-total"><strong>'+fmtHours(totalHours)+' س</strong><span class="matrix-total-progress '+progressTone+'" aria-hidden="true"><i style="width:'+progress+'%"></i></span></td>'+
         '</tr>';
     }).join('');
-    return '<div class="edm-ie-matrix-scroll"><table class="edm-ie-matrix report-table">'+header+'<tbody>'+
-      (body||'<tr><td colspan="'+(dates.length+6)+'" class="edm-ie-matrix-empty">لا توجد نتائج مطابقة للبحث.</td></tr>')+
+    return '<div class="matrix-roster-caption">دليل المعلمين: '+people.length+' اسم؛ البحث يقدّم الأسماء المطابقة دون إخفاء بقية المعلمين.'+
+      (query?' · '+matchedTeacherCount+' نتيجة مطابقة':' · جميع الأسماء معروضة')+'</div>'+
+      '<div class="edm-ie-matrix-scroll"><table class="edm-ie-matrix report-table">'+header+'<tbody>'+
+      (body||'<tr><td colspan="'+(dates.length+6)+'" class="edm-ie-matrix-empty">لا توجد بيانات معلمين لعرضها.</td></tr>')+
       '</tbody></table></div>';
   }
   function renderHoursHeader(rows) {
@@ -1307,6 +1385,17 @@ function renderKpis(rows,computed,validationDeferred=false) {
       id+' .edm-ie-matrix .matrix-teacher-head{z-index:8;background:#0F2A44;color:#fff}',
       id+' .edm-ie-matrix .matrix-teacher b{display:block;color:#0F2A44;font-size:10px;font-weight:950;line-height:1.45}',
       id+' .edm-ie-matrix .matrix-teacher small{display:block;margin-top:2px;color:#64748b;font-size:9px;font-weight:700;line-height:1.45}',
+      id+' .matrix-roster-caption{padding:7px 10px;border:1px solid #cbd5e1;border-bottom:0;border-radius:10px 10px 0 0;background:#eff6f3;color:#234b3b;font-size:10px;font-weight:850;text-align:right}',
+      id+' .edm-ie-matrix .matrix-status-badges{display:flex;flex-wrap:wrap;gap:3px;margin-top:4px;align-items:center}',
+      id+' .edm-ie-matrix .matrix-status-badge{display:inline-flex;align-items:center;padding:2px 4px;border:1px solid transparent;border-radius:5px;font-size:8px;font-weight:900;line-height:1.35;white-space:nowrap}',
+      id+' .edm-ie-matrix .matrix-status-badge.available{background:#dcfce7;color:#166534;border-color:#86efac}',
+      id+' .edm-ie-matrix .matrix-status-badge.reserve{background:#fef3c7;color:#92400e;border-color:#fcd34d}',
+      id+' .edm-ie-matrix .matrix-status-badge.floor{background:#fce7f3;color:#9d174d;border-color:#f9a8d4}',
+      id+' .edm-ie-matrix .matrix-status-badge.committee{background:#dbeafe;color:#1e40af;border-color:#93c5fd}',
+      id+' .edm-ie-matrix .matrix-status-badge.special{background:#e2e8f0;color:#334155;border-color:#cbd5e1}',
+      id+' .edm-ie-matrix .matrix-status-badge.correction{background:#d1fae5;color:#065f46;border-color:#6ee7b7}',
+      id+' .edm-ie-matrix .matrix-status-badge.exception{background:#fee2e2;color:#991b1b;border-color:#fca5a5}',
+      id+' .edm-ie-matrix .matrix-status-badge.conflict{background:#fecaca;color:#7f1d1d;border-color:#f87171}',
       id+' .edm-ie-matrix .matrix-day-head{width:70px;min-width:70px;max-width:70px}',
       id+' .edm-ie-matrix .matrix-cell{min-height:58px;position:relative;background:#fff}',
       id+' .edm-ie-matrix .matrix-empty{min-height:42px;background:#fff;border-radius:4px}',
