@@ -788,7 +788,7 @@
         ? '<small class="edm-ie-reserve-tag '+(reserveMeta.type==='basic'?'basic':'additional')+'">'+
           (reserveMeta.type==='basic'?'احتياط أساسي':'احتياط إضافي')+' · '+esc(reserveMeta.periods.join('، '))+'</small>'
         : '';
-      return '<article class="edm-ie-storage-person '+(available?'available':'busy')+(isSelected?' selected':'')+'"'+
+      return '<article class="edm-ie-storage-person '+(available?'available':'busy')+(isSelected?' selected':'')+(crossRotationPicked?' cross-duty-rotation-selected':'')+'"'+
         ' data-editor-teacher="'+esc(teacher.id)+'"'+
         (canUse?' draggable="true" data-editor-drag="storage" data-editor-held="'+(isHeld?'true':'false')+'"':'')+'>'+
         '<div><strong>'+esc(teacherName(teacher))+'</strong><small>'+esc(teacher.subject||'التخصص غير محدد')+' · '+
@@ -1005,6 +1005,8 @@
           '" data-editor-free-day-slot="'+slot+'" data-editor-free-day-teacher="'+esc(teacherId)+'" title="استبدال جميع تكليفات هذا المعلم في هذا اليوم ببدلاء متاحين">إفراغ اليوم</button>'
         :'';
       const rotateId=movementSeatId(row.uid,slot),rotationPicked=rotationSeatIds.includes(rotateId);
+      const crossRotationPicked=crossDutyRotationSources.some(item=>item.kind==='committee'&&
+        String(item.uid)===String(row.uid)&&String(item.slot)===String(slot));
       const rotateAction=which==='edit'&&teacherId&&!paid(row)&&['grade9','grade10','grade11'].includes(stageKey(row))
         ?'<button type="button" class="matrix-rotate-pick" data-editor-rotate-pick data-editor-rotate-uid="'+esc(row.uid)+
           '" data-editor-rotate-slot="'+slot+'" aria-pressed="'+(rotationPicked?'true':'false')+'">'+(rotationPicked?'إلغاء التدوير':'تدوير +')+'</button>':'';
@@ -1052,7 +1054,8 @@
             selectedDutySource.periodId===String(item.periodId||'');
           const reserveTag=which==='edit'&&!manualOnly?'button':'div';
           tasks.push('<'+reserveTag+(reserveTag==='button'?' type="button"':'')+
-            ' class="matrix-task reserve '+(reserveSelected?'selected':'')+'"'+
+            ' class="matrix-task reserve '+(reserveSelected?'selected':'')+
+             (crossDutyRotationSources.some(source=>source.kind==='reserve'&&source.key===date+'|'+String(item.periodId||'')+'|'+reserveId)?' cross-duty-rotation-selected':'')+'"'+
             (reserveTag==='button'?' data-editor-duty-source="true" data-editor-duty-type="reserve"'+
               ' data-editor-duty-date="'+esc(date)+'" data-editor-duty-period="'+esc(item.periodId)+'"'+
               ' data-editor-duty-teacher="'+esc(reserveId)+'" tabindex="0"':'')+'>'+
@@ -1070,7 +1073,8 @@
             selectedDutySource.periodId===String(item.periodId||'')&&selectedDutySource.subjectKey===subjectKey;
           const floorTag=which==='edit'&&!manualOnly?'button':'div';
           tasks.push('<'+floorTag+(floorTag==='button'?' type="button"':'')+
-            ' class="matrix-task floor card-supervisor '+(floorSelected?'selected':'')+'"'+
+            ' class="matrix-task floor card-supervisor '+(floorSelected?'selected':'')+
+             (crossDutyRotationSources.some(source=>source.kind==='floor'&&source.key===date+'|'+String(item.periodId||'')+'|'+subjectKey+'|'+floorTeacherId)?' cross-duty-rotation-selected':'')+'"'+
             (floorTag==='button'?' data-editor-duty-source="true" data-editor-duty-type="floor"'+
               ' data-editor-duty-date="'+esc(date)+'" data-editor-duty-period="'+esc(item.periodId)+'"'+
               ' data-editor-duty-subject="'+esc(subjectKey)+'" data-editor-duty-teacher="'+esc(floorTeacherId)+'" tabindex="0"':'')+'>'+
@@ -1366,6 +1370,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
       id+' .matrix-task.committee[data-editor-matrix-select]{cursor:pointer;touch-action:manipulation}'+
       id+' .edm-ie-matrix button.matrix-task{appearance:none;-webkit-appearance:none;width:100%;font:inherit;text-align:right;}',
       id+' .matrix-task.committee.selected{outline:2px solid #0d9488;outline-offset:1px;box-shadow:0 0 0 3px rgba(13,148,136,.13);background:#ccfbf1;color:#134e4a}',
+      id+' .matrix-task.cross-duty-rotation-selected{outline:3px solid #b45309;outline-offset:2px;box-shadow:0 0 0 4px rgba(180,83,9,.15);filter:saturate(1.15)}',
       id+' .matrix-task.committee[data-editor-matrix-select]:focus-visible{outline:3px solid #0d9488;outline-offset:2px}',
       id+' .matrix-task.stage-grade10{background:#ecfdf5;border-color:#a7e7d2;color:#065f46}',
       id+' .matrix-task.stage-grade11{background:#fffbeb;border-color:#e7d2a3;color:#854d0e}',
