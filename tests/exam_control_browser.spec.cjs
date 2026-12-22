@@ -21625,6 +21625,42 @@ test("assignment movement engine applies SWAP, MOVE and ROTATE across dates and 
     ?.find(row => row.uid === "movement-paper_c2")?.inv1Id || "", { timeout: 15000 })
     .toBe("movement-a");
 
+  // A successful cloud save must retain the seat-scoped delta long enough
+  // for the explicit Undo action to reverse only those two authorized seats.
+  const undoButton = page.locator("#edm-interactive-editor [data-editor-undo]");
+  await expect(undoButton).toBeEnabled();
+  await undoButton.click();
+  await expect.poll(() => {
+    const payload = calls.latestCloudPayload()?.officialEditWorkspace?.payload;
+    return {
+      first: payload?.assignments?.find(row => row.uid === "movement-paper_c1")?.inv1Id || "",
+      second: payload?.assignments?.find(row => row.uid === "movement-paper_c2")?.inv1Id || "",
+      unrelated: payload?.assignments?.find(row => row.uid === "movement-paper_c3")?.inv1Id || ""
+    };
+  }, { timeout: 15000 }).toEqual({
+    first: "movement-a", second: "movement-b", unrelated: "movement-c"
+  });
+  await expect(undoButton).toBeDisabled();
+  const undoAudit = await page.evaluate(() => ({
+    dirty: window.ExamInteractiveAssignmentEditor.hasUnsavedChanges,
+    holds: window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds,
+    details: (state.auditLog || []).map(row => String(row.details || "")).join(" ")
+  }));
+  expect(undoAudit.dirty).toBe(false);
+  expect(undoAudit.holds).toEqual([]);
+  expect(undoAudit.details).toContain("تراجع محدد عن حركة SWAP");
+
+  // Repeat SWAP so the following MOVE and ROTATE cases start from the same
+  // deterministic assignment state.
+  await page.locator("#edm-interactive-editor [data-editor-pick-seat='movement-paper_c1|inv1']").click();
+  await page.locator("#edm-interactive-editor [data-editor-pick-seat='movement-paper_c2|inv1']").click();
+  const redoSwapDialog = page.locator("#edm-interactive-editor #edm-ie-movement-dialog");
+  await redoSwapDialog.locator("[data-eame-mode='SWAP']").click();
+  await redoSwapDialog.locator("[data-eame-confirm]").click();
+  await expect.poll(() => calls.latestCloudPayload()?.officialEditWorkspace?.payload?.assignments
+    ?.find(row => row.uid === "movement-paper_c1")?.inv1Id || "", { timeout: 15000 })
+    .toBe("movement-b");
+
   // MOVE requires an explicit destination for the displaced monitor.
   await page.locator("#edm-interactive-editor [data-editor-pick-seat='movement-paper_c2|inv1']").click();
   await page.locator("#edm-interactive-editor [data-editor-pick-seat='movement-paper_c3|inv1']").click();
