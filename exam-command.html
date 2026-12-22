@@ -7908,9 +7908,8 @@
       const current = (state.assignments || []).find(c => c.uid === uid);
       const other = (state.assignments || []).find(c => c.uid === otherUid);
       if (!current || !other || current.uid === other.uid ||
-          (normalizeExamDutyDate(current.date) === normalizeExamDutyDate(other.date) && examDutyTimesOverlap(current, other)) ||
           ![1,2].includes(Number(role)) || ![1,2].includes(Number(otherRole))) {
-        showToast('اختر مقعدين من لجنتين مختلفتين، على أن يكون التوقيت غير متداخل إذا كان اليوم واحداً.', 'warning');
+        showToast('اختر مقعدين مختلفين من لجنتين صالحَتين للتبادل.', 'warning');
         return;
       }
       const currentTeacher = (state.teacherStats || []).find(t =>
