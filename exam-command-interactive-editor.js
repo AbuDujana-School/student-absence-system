@@ -2905,7 +2905,11 @@ function renderKpis(rows,computed,validationDeferred=false) {
     // same 72-teacher matrix twice on every explicit save.
     const ok=await api.saveDraft();
     if(ok){
-      hasUnsavedChanges=false;history=[];render();
+      hasUnsavedChanges=false;
+      // Preserve only seat-scoped movement deltas across a successful draft save.
+      // Legacy full-snapshot undo entries intentionally remain transient.
+      history=history.filter(entry=>entry?.kind==='movement-delta');
+      render();
       notify('حُفظت المسودة. لم يتغير التوزيع الرسمي؛ الاعتماد منفصل.','success');
     } else {
       const prior=String(byId('toast-container')?.textContent||'');
