@@ -256,14 +256,14 @@ assert.match(editor, /operationType:\x27ASSIGN\x27/);
 assert.match(editor, /ConstraintValidator\.isGradingReleaseDay\(teacher,day,getReleaseMap\(\)\)/);
 assert.match(editor, /ConstraintValidator\.isExcused\(teacher,day\)/);
 assert.match(editor, /state\?\.reserveTeacherAssignments/);
-const extractFunction = (source, name) => {
+function extractFunction(source, name) {
   const start = source.indexOf("function " + name + "(");
   assert.ok(start >= 0, "Expected function " + name + " to exist");
   const tail = source.slice(start + 1);
   const nextFunctionMatch = /\n  (?:async )?function [A-Za-z0-9_$]+\(/.exec(tail);
   const end = nextFunctionMatch ? start + 1 + nextFunctionMatch.index : source.length;
   return source.slice(start, end);
-};
+}
 const freeDayEligibilitySource = extractFunction(editor, "freeDayReplacementIsEligible");
 const strictEligibilitySource = extractFunction(editor, "strictMovementEligibility");
 assert.ok(freeDayEligibilitySource.includes(".some(item=>dateKey(item?.date)===day&&String(item?.teacherId||'')===id))return false;"),
