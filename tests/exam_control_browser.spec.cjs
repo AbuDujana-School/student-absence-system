@@ -22936,7 +22936,11 @@ test("daily signature Word export includes the 22 December reserve and floor-mon
     exam.date === selectedDate && exam.stageId === "grade9"
   );
   expect(grade9Exam, "the official fixture must include a Grade 9 exam on 22 December").toBeTruthy();
-  const periodId = String(grade9Exam.periodId || grade9Exam.periodNumber || "1");
+  // Use the same fallback as getExamPeriodId(): the official timetable may
+  // identify a period by its start time when no explicit period number is saved.
+  const startMinute = Number(grade9Exam.startMin);
+  const periodId = String(grade9Exam.periodId || grade9Exam.periodNumber || grade9Exam.period ||
+    (Number.isFinite(startMinute) ? "start-" + startMinute : "start-" + String(grade9Exam.start || "unknown")));
   const subjectKey = String(grade9Exam.subject || "").trim();
   expect(subjectKey).toBeTruthy();
 
