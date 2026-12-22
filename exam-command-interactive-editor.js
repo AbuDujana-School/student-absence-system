@@ -2902,22 +2902,25 @@ function renderKpis(rows,computed,validationDeferred=false) {
       const labels=JSON.parse(JSON.stringify(state.floorMonitorSubjectLabels||{}));
       const ledgerIssue=applyCrossDutyLedgerUndo(entry,reserve,floor,labels);
       if(ledgerIssue){notify(ledgerIssue,'warning');return false;}
-      if(entry.seatChange){
-        const row=rows.find(item=>String(item.uid)===String(entry.seatChange.uid));
-        const slot=String(entry.seatChange.slot||'');
+      const seatChanges=Array.isArray(entry.seatChanges)?entry.seatChanges:
+        (entry.seatChange?[entry.seatChange]:[]);
+      for(const change of seatChanges){
+        const row=rows.find(item=>String(item.uid)===String(change.uid));
+        const slot=String(change.slot||'');
         if(!row||!['inv1','inv2'].includes(slot)||
-           String(row[slot]?.id||'')!==String(entry.seatChange.afterTeacherId||'')){
-          notify('تغير مقعد اللجنة المتأثر بعد النقل؛ رُفض التراجع المحدد.','warning');return false;
+           String(row[slot]?.id||'')!==String(change.afterTeacherId||'')){
+          notify('تغير أحد مقاعد اللجنة المتأثرة بعد النقل؛ رُفض التراجع المحدد.','warning');return false;
         }
-        row[slot]=entry.seatChange.beforeTeacherId?clonePerson(rosterTeacher(entry.seatChange.beforeTeacherId)):null;
-        row[slot+'Id']=entry.seatChange.beforeTeacherId||null;
-        if(entry.seatChange.beforeTeacherId&&!row[slot]){
-          notify('لم يعد المعلم الأصلي موجوداً في الدليل؛ تعذر التراجع.','warning');return false;
+        row[slot]=change.beforeTeacherId?clonePerson(rosterTeacher(change.beforeTeacherId)):null;
+        row[slot+'Id']=change.beforeTeacherId||null;
+        if(change.beforeTeacherId&&!row[slot]){
+          notify('لم يعد أحد المعلمين الأصليين موجوداً في الدليل؛ تعذر التراجع.','warning');return false;
         }
       }
-      const seatUids=new Set((entry.seats||[]).map(item=>String(item.uid)));
+      const seatUids=new Set(seatChanges.map(item=>String(item.uid)));
+      const authorizedSeatIds=new Set(seatChanges.map(item=>movementSeatId(item.uid,item.slot)));
       const teacherIds=[...new Set([
-        entry.seatChange?.beforeTeacherId,entry.seatChange?.afterTeacherId,
+        ...seatChanges.flatMap(change=>[change.beforeTeacherId,change.afterTeacherId]),
         ...(entry.ledgerDeltas||[]).flatMap(delta=>[delta.before?.teacherId,delta.after?.teacherId])
       ].filter(Boolean).map(String))];
       const valid=withCrossDutyValidationState(rows,reserve,floor,labels,()=>{
@@ -2936,17 +2939,18 @@ function renderKpis(rows,computed,validationDeferred=false) {
           const groupIssue=validateCrossDutyGroup(dutyTarget,person,otherReserve,otherFloor);
           if(groupIssue)return 'تعذر استعادة سجل التكليف الأصلي: '+groupIssue;
         }
-        if(entry.seatChange?.beforeTeacherId){
-          const row=rows.find(item=>String(item.uid)===String(entry.seatChange.uid));
-          const slot=entry.seatChange.slot,teacher=rosterTeacher(entry.seatChange.beforeTeacherId);
-          const issue=strictMovementEligibility(teacher,row,rows,new Set([String(row.uid)]),slot,
-            new Set([movementSeatId(row.uid,slot)]));
+        for(const change of seatChanges){
+          if(!change.beforeTeacherId)continue;
+          const row=rows.find(item=>String(item.uid)===String(change.uid));
+          const slot=String(change.slot||''),teacher=rosterTeacher(change.beforeTeacherId);
+          if(!row||!teacher)return 'تعذر التحقق من أحد المعلمين أو المقاعد الأصلية.';
+          const issue=strictMovementEligibility(teacher,row,rows,seatUids,slot,authorizedSeatIds);
           if(issue&&!issue.startsWith('استثناء إداري:'))return issue;
         }
         return '';
       });
       if(valid){notify('رُفض التراجع: '+valid,'warning');return false;}
-      if(entry.seatChange&&!refreshManualSameDayOverrides(rows,teacherIds,false,seatUids)){
+      if(seatChanges.length&&!refreshManualSameDayOverrides(rows,teacherIds,false,seatUids)){
         notify('تتطلب استعادة علامات المقاعد المتأثرة تغيير صف خارج نطاق الحركة؛ رُفض التراجع.','warning');return false;
       }
       for(const row of rows){
