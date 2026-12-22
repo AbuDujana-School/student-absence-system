@@ -578,6 +578,41 @@ async function openExam(page, options = {}) {
       });
     }
 
+    if (body.action === "save_assignment_movement") {
+      if (options.role === "teacher" || options.canManage === false) {
+        return jsonResponse(route, 403, { error: "الحفظ الذري يتطلب مدير النظام العام." });
+      }
+      const payload = body.payload;
+      if (payload?.schemaVersion !== 8 ||
+          !Array.isArray(payload.reserveTeacherAssignments) ||
+          !Array.isArray(payload.floorMonitorAssignments) ||
+          !payload.floorMonitorSubjectLabels || typeof payload.floorMonitorSubjectLabels !== "object" ||
+          Array.isArray(payload.floorMonitorSubjectLabels)) {
+        return jsonResponse(route, 400, { error: "حزمة الحركة الذرية غير مكتملة." });
+      }
+      if (Number(body.expected_revision) !== cloudRevision) {
+        return jsonResponse(route, 409, {
+          error: "هناك نسخة سحابية أحدث من هذه النسخة.",
+          revision: cloudRevision
+        });
+      }
+      const configuredStatus = options.assignmentMovementSaveStatus;
+      if (configuredStatus && configuredStatus !== 200) {
+        return jsonResponse(route, configuredStatus, {
+          error: configuredStatus === 409 ? "هناك نسخة سحابية أحدث من هذه النسخة." : "تعذر حفظ حركة التكليفات ذرياً.",
+          revision: cloudRevision
+        });
+      }
+      cloudPayload = JSON.parse(JSON.stringify(payload));
+      cloudRevision += 1;
+      return jsonResponse(route, 200, {
+        ok: true, atomic: true, revision: cloudRevision,
+        updated_at: "2026-12-22T04:20:00.000Z",
+        reserve_count: cloudPayload.reserveTeacherAssignments.length,
+        floor_monitor_count: cloudPayload.floorMonitorAssignments.length
+      });
+    }
+
     if (body.action === "save_state") {
       saveAttempts += 1;
       if (body.payload?.schemaVersion === 8 && body.payload.workspace === null &&
