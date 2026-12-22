@@ -488,8 +488,24 @@ assert.ok(html.includes('async function saveTeacherExcuseChanges()') &&
   'Teacher exception saves must confirm cloud persistence and distinguish draft save from official approval');
 assert.match(interactiveEditor, /function candidateIssue\([\s\S]*?sameDayRows\.length[\s\S]*?let furthestEnd=-Infinity,hasOverlap=false;[\s\S]*?if\(item\.start<furthestEnd\)hasOverlap=true;[\s\S]*?furthestEnd=Math\.max\(furthestEnd,item\.end\)/,
   'Manual edit must reject overlapping same-day committee intervals, including nested intervals that do not overlap the immediately preceding interval.');
-assert.match(interactiveEditor, /function refreshManualSameDayOverrides\(rows,\s*teacherIds(?:,[^)]*)?\)[\s\S]*?affectedIds\.has\(id\)[\s\S]*?group\.rows\.length<2[\s\S]*?intervals\.forEach\(item=>item\.row\.manualSameDayAssignmentOverrideTeacherIds\.push\(group\.id\)\)/,
-  'Same-day override refresh must preserve markers globally and support scoped validation of only the teachers affected by a move.');
+const sameDayOverrideRefreshStart = interactiveEditor.indexOf('function refreshManualSameDayOverrides(');
+const sameDayOverrideRefreshTail = interactiveEditor.slice(sameDayOverrideRefreshStart + 1);
+const sameDayOverrideRefreshNext = /\\n  (?:async )?function [A-Za-z0-9_$]+\\(/.exec(sameDayOverrideRefreshTail);
+const sameDayOverrideRefreshEnd = sameDayOverrideRefreshNext
+  ? sameDayOverrideRefreshStart + 1 + sameDayOverrideRefreshNext.index
+  : interactiveEditor.length;
+const sameDayOverrideRefresh = interactiveEditor.slice(sameDayOverrideRefreshStart, sameDayOverrideRefreshEnd);
+assert.ok(sameDayOverrideRefreshStart >= 0, 'Same-day override refresh must remain independently testable.');
+assert.match(sameDayOverrideRefresh, /affectedIds\\.has\\(id\\)/,
+  'The global refresh path must still scope validation to affected teachers when requested.');
+assert.match(sameDayOverrideRefresh, /if\\(authorizedRows&&!authorizedRows\\.has\\(String\\(row\\.uid\\|\\|''\\)\\)\\)return/,
+  'A seat movement must not rewrite same-day metadata outside its authorized rows.');
+assert.match(sameDayOverrideRefresh, /group\\.rows\\.length<2[\\s\\S]*?furthestEnd=Math\\.max\\(furthestEnd,item\\.end\\)/,
+  'Same-day refresh must preserve the original overlap and interval validation.');
+assert.match(sameDayOverrideRefresh, /const outside=group\\.rows\\.filter\\(item=>!authorizedRows\\.has\\(String\\(item\\.uid\\|\\|''\\)\\)\\)/,
+  'Scoped movement must reject inconsistent outside markers instead of repairing another row.');
+assert.match(sameDayOverrideRefresh, /group\\.rows\\.filter\\(item=>!authorizedRows\\|\\|authorizedRows\\.has\\(String\\(item\\.uid\\|\\|''\\)\\)\\)/,
+  'Only authorized committee rows may receive new same-day override metadata.');
 assert.match(interactiveEditor, /function crossDayEligibleSeats\([\s\S]*?function showCrossDayTargetPicker\([\s\S]*?function moveMatrixCardAcrossDays\(/,
   'The teacher-day matrix must support cross-date moves by selecting an eligible committee seat on the destination day.');
 assert.match(interactiveEditor, /hasTemporaryHeldTeachers:\(\)=>temporaryHoldIds\.size>0[\s\S]*?getTemporaryHeldTeacherCount:\(\)=>temporaryHoldIds\.size/,
