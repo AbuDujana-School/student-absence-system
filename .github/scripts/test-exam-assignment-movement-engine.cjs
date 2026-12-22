@@ -1,0 +1,225 @@
+const fs = require("node:fs");
+const vm = require("node:vm");
+const assert = require("node:assert/strict");
+
+const engineSource = fs.readFileSync("exam-command-assignment-movement-engine.js", "utf8");
+const editor = fs.readFileSync("exam-command-interactive-editor.js", "utf8");
+const html = fs.readFileSync("exam-command.html", "utf8");
+const sw = fs.readFileSync("sw.js", "utf8");
+const index = fs.readFileSync("index.html", "utf8");
+
+const context = { window: {} };
+vm.runInNewContext(engineSource, context, { filename: "exam-command-assignment-movement-engine.js" });
+const engine = context.window.ExamAssignmentMovementEngine;
+assert.ok(engine, "The isolated movement engine must expose its public command API");
+assert.equal(engine.version, "1.0.0");
+
+const people = ["A","B","C","D","E"].map(id => ({ id, name: "Teacher " + id }));
+const makeRows = (count = 5) => Array.from({ length: count }, (_, index) => ({
+  uid: "committee-" + (index + 1),
+  examId: "exam-" + (index + 1),
+  stageId: "grade9",
+  grade: "تاسع",
+  committeeNum: index + 1,
+  committeeLabel: "لجنة رقم " + (index + 1),
+  date: "2026/12/20",
+  subject: "اللغة العربية",
+  start: "08:00",
+  end: "10:00",
+  startMin: 480,
+  endMin: 600,
+  periodId: "1",
+  inv1Id: people[index]?.id || null,
+  inv2Id: null,
+  inv1: people[index] ? { ...people[index] } : null,
+  inv2: null
+}));
+const id = (rows, index, slot = "inv1") => engine.seatId(rows[index].uid, slot);
+const clone = value => JSON.parse(JSON.stringify(value));
+const assignmentId = (row, slot = "inv1") => row[slot]?.id || null;
+const immutableRows = rows => Array.from(rows, row => {
+  const copy = { ...row };
+  delete copy.inv1; delete copy.inv2; delete copy.inv1Id; delete copy.inv2Id;
+  return copy;
+});
+const assertAuthorizedDiff = (before, after, authorizedSeatIds) => {
+  assert.deepEqual(immutableRows(after), immutableRows(before),
+    "Dates, periods, subjects, committee identity and every non-assignment field must remain unchanged");
+  const allowed = new Set(authorizedSeatIds);
+  const changed = [];
+  for (let i = 0; i < before.length; i++) {
+    for (const slot of ["inv1", "inv2"]) {
+      const beforeId = assignmentId(before[i], slot);
+      const afterId = assignmentId(after[i], slot);
+      if (beforeId !== afterId) changed.push(engine.seatId(before[i].uid, slot));
+    }
+  }
+  assert.deepEqual(changed.sort(), [...allowed].sort(),
+    "Only the explicitly authorized seat IDs may change");
+};
+
+// Stable identity belongs to the seat, not its current teacher or date display.
+{
+  const rows = makeRows(2);
+  const first = id(rows, 0);
+  rows[0].inv1 = { id: "other-teacher" };
+  assert.equal(engine.seatId(rows[0].uid, "inv1"), first);
+  assert.notEqual(engine.seatId(rows[0].uid, "inv2"), first);
+  assert.notEqual(engine.seatId(rows[1].uid, "inv1"), first);
+}
+
+// SWAP exchanges exactly two occupied core-stage seats.
+{
+  const rows = makeRows(2);
+  const command = engine.buildCommand("SWAP", {
+    firstSeatId: id(rows, 0), secondSeatId: id(rows, 1)
+  }, rows, 41);
+  assert.equal(command.ok, true);
+  assert.equal(command.command.expectedVersion, 41);
+  assert.equal(command.command.authorizedSeatIds.length, 2);
+  const applied = engine.applyCommand(rows, command.command, people);
+  assert.equal(applied.ok, true);
+  assert.equal(assignmentId(applied.rows[0]), "B");
+  assert.equal(assignmentId(applied.rows[1]), "A");
+  assertAuthorizedDiff(rows, applied.rows, command.command.authorizedSeatIds);
+
+  const tampered = clone(command.command);
+  tampered.assignments[0].seatId = id(makeRows(3), 2);
+  assert.equal(engine.applyCommand(rows, tampered, people).ok, false,
+    "A command that writes outside the authorized seat set must be rejected");
+}
+
+// An occupied MOVE target cannot be applied until the displaced teacher has an explicit destination.
+{
+  const rows = makeRows(2);
+  const missing = engine.buildCommand("MOVE", {
+    sourceSeatId: id(rows, 0), targetSeatId: id(rows, 1)
+  }, rows, 41);
+  assert.equal(missing.ok, false);
+
+  const hold = engine.buildCommand("MOVE", {
+    sourceSeatId: id(rows, 0), targetSeatId: id(rows, 1),
+    displacedDestination: "temporary-hold"
+  }, rows, 41);
+  assert.equal(hold.ok, true);
+  assert.deepEqual(Array.from(hold.command.heldTeacherIds), ["B"]);
+  assert.equal(hold.command.sourceSeatId, id(rows, 0));
+  assert.equal(hold.command.targetSeatId, id(rows, 1));
+  assert.equal(hold.command.displacedDestination, "temporary-hold");
+  const applied = engine.applyCommand(rows, hold.command, people);
+  assert.equal(applied.ok, true);
+  assert.equal(assignmentId(applied.rows[0]), null);
+  assert.equal(assignmentId(applied.rows[1]), "A");
+  assertAuthorizedDiff(rows, applied.rows, hold.command.authorizedSeatIds);
+
+  const sourceSeatMove = engine.buildCommand("MOVE", {
+    sourceSeatId: id(rows, 0), targetSeatId: id(rows, 1),
+    displacedDestination: "source-seat"
+  }, rows, 41);
+  assert.equal(sourceSeatMove.ok, true);
+  const swapped = engine.applyCommand(rows, sourceSeatMove.command, people);
+  assert.equal(assignmentId(swapped.rows[0]), "B");
+  assert.equal(assignmentId(swapped.rows[1]), "A");
+}
+
+// A MOVE into an empty target leaves only the source seat vacant.
+{
+  const rows = makeRows(2);
+  rows[1].inv1 = null; rows[1].inv1Id = null;
+  const move = engine.buildCommand("MOVE", {
+    sourceSeatId: id(rows, 0), targetSeatId: id(rows, 1)
+  }, rows, 9);
+  assert.equal(move.ok, true);
+  const applied = engine.applyCommand(rows, move.command, people);
+  assert.equal(applied.ok, true);
+  assert.equal(assignmentId(applied.rows[0]), null);
+  assert.equal(assignmentId(applied.rows[1]), "A");
+  assertAuthorizedDiff(rows, applied.rows, move.command.authorizedSeatIds);
+}
+
+// ROTATE supports 3 and 5 seats, in either direction, as one all-or-nothing command.
+for (const count of [3, 5]) {
+  const rows = makeRows(count);
+  const seatIds = rows.map(row => engine.seatId(row.uid, "inv1"));
+  for (const direction of ["forward", "reverse"]) {
+    const command = engine.buildCommand("ROTATE", { seatIds, direction }, rows, 17);
+    assert.equal(command.ok, true);
+    const applied = engine.applyCommand(rows, command.command, people);
+    assert.equal(applied.ok, true);
+    const ids = applied.rows.map(row => assignmentId(row));
+    const expected = direction === "forward"
+      ? [people[count - 1].id, ...people.slice(0, count - 1).map(person => person.id)]
+      : [...people.slice(1, count).map(person => person.id), people[0].id];
+    assert.deepEqual(Array.from(ids), expected);
+    assertAuthorizedDiff(rows, applied.rows, seatIds);
+    const tamperedRotation = clone(command.command);
+    tamperedRotation.assignments[0].assignedTeacherId = "A";
+    assert.equal(engine.applyCommand(rows, tamperedRotation, people).ok, false,
+      "ROTATE must reject a mapping which does not match its selected direction");
+  }
+}
+
+// Grade 12 never enters the 9–11 command surface.
+{
+  const rows = makeRows(2);
+  rows[1].stageId = "grade12";
+  rows[1].grade = "ثاني عشر";
+  assert.equal(engine.buildCommand("SWAP", {
+    firstSeatId: id(rows, 0), secondSeatId: id(rows, 1)
+  }, rows, 5).ok, false);
+}
+
+// The command must be based on the exact seat occupancy captured in its preview.
+{
+  const rows = makeRows(2);
+  const command = engine.buildCommand("SWAP", {
+    firstSeatId: id(rows, 0), secondSeatId: id(rows, 1)
+  }, rows, 5);
+  const changed = clone(rows);
+  changed[0].inv1 = { id: "E" }; changed[0].inv1Id = "E";
+  assert.equal(engine.applyCommand(changed, command.command, people).ok, false);
+}
+
+// Editor adapter enforces strict cohort/exception/other-duty checks and draft-only persistence.
+assert.match(editor, /function strictMovementEligibility\(/);
+assert.match(editor, /ConstraintValidator\.isGradingReleaseDay\(teacher,day,getReleaseMap\(\)\)/);
+assert.match(editor, /ConstraintValidator\.isExcused\(teacher,day\)/);
+assert.match(editor, /state\?\.reserveTeacherAssignments/);
+const extractFunction = (source, name) => {
+  const start = source.indexOf("function " + name + "(");
+  assert.ok(start >= 0, "Expected function " + name + " to exist");
+  const tail = source.slice(start + 1);
+  const nextFunctionMatch = /\n  (?:async )?function [A-Za-z0-9_$]+\(/.exec(tail);
+  const end = nextFunctionMatch ? start + 1 + nextFunctionMatch.index : source.length;
+  return source.slice(start, end);
+};
+const freeDayEligibilitySource = extractFunction(editor, "freeDayReplacementIsEligible");
+const strictEligibilitySource = extractFunction(editor, "strictMovementEligibility");
+assert.ok(freeDayEligibilitySource.includes(".some(item=>dateKey(item?.date)===day&&String(item?.teacherId||'')===id))return false;"),
+  "A roster-linked manual reserve duty must make a teacher ineligible for CLEAR_DAY cover");
+assert.ok(strictEligibilitySource.includes(".some(item=>dateKey(item?.date)===day&&String(item?.teacherId||'')===id)"),
+  "All reserve duties linked to a teacher must block movement eligibility");
+assert.ok(editor.includes("function freeDayReplacementIsEligible("));
+assert.ok(editor.includes("function strictMovementEligibility("));
+assert.doesNotMatch(freeDayEligibilitySource, /manualOnly/);
+assert.doesNotMatch(strictEligibilitySource, /manualOnly/);
+assert.match(editor, /state\?\.floorMonitorAssignments/);
+assert.match(editor, /function confirmMovementCommand\(\)/);
+assert.match(editor, /revision!==command\.expectedVersion/);
+assert.match(editor, /await saveDraft\(\)/);
+assert.match(editor, /examCloudConflict===true/);
+assert.match(editor, /function previewRotation\(\)/);
+assert.match(editor, /function toggleRotationSeat\(/);
+assert.match(editor, /data-eame-displaced="temporary-hold"/);
+assert.match(editor, /previewCommitteeMovement\(source,targetUid,targetSlot\)/);
+assert.match(editor, /لم يُنقل إلى الحفظ المؤقت تلقائياً/);
+assert.match(html, /exam-command-assignment-movement-engine\.js\?v=20261221-movement-engine-1[\s\S]*exam-command-interactive-editor\.js\?v=20261221-assignment-movement-engine-1/);
+assert.match(html, /get revision\(\) \{ return Number\(examCloudRevision\) \|\| 0; \}/);
+assert.ok(sw.includes("./exam-command-assignment-movement-engine.js?v=20261221-movement-engine-1"));
+assert.ok(sw.includes("./exam-command-interactive-editor.js?v=20261221-assignment-movement-engine-1"));
+assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v375'"));
+assert.ok(sw.includes("const RUNTIME_CACHE = 'abudujana-static-v239'"));
+assert.ok(index.includes('content="2026-12-21-exam-assignment-movement-engine-1"'));
+assert.ok(index.includes('./sw.js?v=20261221-exam-assignment-movement-engine-1'));
+
+console.log("Exam assignment movement engine safety tests passed.");
