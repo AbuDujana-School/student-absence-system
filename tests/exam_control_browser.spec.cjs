@@ -2201,6 +2201,82 @@ test("committee monitor edits can be approved while an unchanged correction warn
   expect(calls.latestCloudPayload().officialEditWorkspace).toBeNull();
 });
 
+test("deleting a saved committee draft clears only draft data and preserves the official roster and independent duty ledgers", async ({ page }) => {
+  const payload = buildWorkspaceApprovalFixture();
+  payload.reserveTeacherAssignments = [{
+    date:"2026/12/20", periodId:"1", teacherId:"duty-swap-teacher-6",
+    displayName:"معلم احتياط رسمي", manualOnly:false
+  }];
+  payload.floorMonitorAssignments = [{
+    date:"2026/12/20", periodId:"1", subjectKey:"اختبار اول",
+    teacherId:"duty-swap-teacher-8"
+  }];
+  payload.floorMonitorSubjectLabels = { "2026/12/20|1|اختبار اول":"اختبار أول" };
+  const calls = await openExam(page, { role:"admin", payload, workspaceMode:false });
+  await expectExamBootComplete(page);
+  const officialBefore = await page.evaluate(() => {
+    const envelope = StorageManager.serialize();
+    return {
+      assignments:JSON.stringify(envelope.officialSnapshot.assignments),
+      reserve:JSON.stringify(envelope.reserveTeacherAssignments),
+      floor:JSON.stringify(envelope.floorMonitorAssignments),
+      labels:JSON.stringify(envelope.floorMonitorSubjectLabels)
+    };
+  });
+
+  await ensureDistributionManagerOpen(page, { preserveView:true });
+  await page.locator("#edm-home-edit").click();
+  await expect(page.locator("#edm-workspace-view")).toBeVisible({ timeout:15000 });
+  const saved = await page.evaluate(async () => {
+    const replacement = [...state.teachers.omani, ...state.teachers.expat]
+      .find(item => item.id === "duty-swap-teacher-5");
+    const row = state.assignments.find(item => item.uid === "duty-day-one_c1");
+    if (!replacement || !row) throw new Error("The edit fixture is incomplete.");
+    row.inv1 = { ...replacement };
+    return window.ExamDistributionWorkspace.saveDraft();
+  });
+  expect(saved).toBe(true);
+  await expect.poll(() => calls.latestCloudPayload()?.officialEditWorkspace?.mode || null,
+    { timeout:15000 }).toBe("edit");
+  expect(calls.latestCloudPayload().officialSnapshot.assignments
+    .find(item => item.uid === "duty-day-one_c1").inv1Id).toBe("duty-swap-teacher-1");
+
+  page.once("dialog", async dialog => {
+    expect(dialog.message()).toContain("حذف المسودة");
+    expect(dialog.message()).toContain("التشكيلة الرسمية");
+    await dialog.accept();
+  });
+  await page.locator("#exam-workspace-delete-draft").click();
+  await expect(page.locator("#toast-container"))
+    .toContainText("حُذفت جميع المسودات غير المعتمدة", { timeout:20000 });
+
+  const persisted = calls.latestCloudPayload();
+  expect(persisted.workspace).toBeNull();
+  expect(persisted.officialEditWorkspace).toBeNull();
+  expect(persisted.recoveryWorkspaces).toEqual([]);
+  expect(JSON.stringify(persisted.officialSnapshot.assignments)).toBe(officialBefore.assignments);
+  expect(JSON.stringify(persisted.reserveTeacherAssignments)).toBe(officialBefore.reserve);
+  expect(JSON.stringify(persisted.floorMonitorAssignments)).toBe(officialBefore.floor);
+  expect(JSON.stringify(persisted.floorMonitorSubjectLabels)).toBe(officialBefore.labels);
+
+  const local = await page.evaluate(() => {
+    const envelope = StorageManager.serialize();
+    return {
+      mode:window.ExamDistributionWorkspace.activeMode,
+      newDraft:envelope.workspace,
+      editDraft:envelope.officialEditWorkspace,
+      recoveries:envelope.recoveryWorkspaces,
+      assignment:envelope.officialSnapshot.assignments
+        .find(item => item.uid === "duty-day-one_c1").inv1Id
+    };
+  });
+  expect(local).toEqual({
+    mode:null, newDraft:null, editDraft:null, recoveries:[], assignment:"duty-swap-teacher-1"
+  });
+  await expect(page.locator("#exam-workspace-delete-draft")).toBeHidden();
+  await expect(page.locator("#exam-workspace-edit")).toBeVisible();
+});
+
 test("edit workspace approval publishes the validated draft and closes the workspace", async ({ page }) => {
   const payload = buildWorkspaceApprovalFixture();
   const calls = await openExam(page, { role: "admin", payload, workspaceMode: false });
