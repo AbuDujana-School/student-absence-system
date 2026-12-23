@@ -2110,14 +2110,15 @@ test("reserve candidates exclude assigned teachers except priority subject teach
     return { reserveIds, floorIds };
   }, date);
 
-  for (const id of [
-    "duty-swap-teacher-1",
-    "duty-swap-teacher-2",
-    "duty-swap-teacher-3"
-  ]) {
-    expect(result.reserveIds).not.toContain(id);
-    expect(result.floorIds).not.toContain(id);
-  }
+  // A teacher already assigned to a committee stays unavailable for reserve.
+  // Same-day floor duty is a visible priority conflict for expatriates in the
+  // reserve list, but it never makes that teacher eligible for another floor duty.
+  expect(result.reserveIds).not.toContain("duty-swap-teacher-1");
+  expect(result.reserveIds).toContain("duty-swap-teacher-2");
+  expect(result.reserveIds).not.toContain("duty-swap-teacher-3");
+  expect(result.floorIds).not.toContain("duty-swap-teacher-1");
+  expect(result.floorIds).not.toContain("duty-swap-teacher-2");
+  expect(result.floorIds).not.toContain("duty-swap-teacher-3");
   // The reserve rule explicitly keeps expatriates and teachers of the active
   // exam subject selectable even when their conflict reason is visible.
   expect(result.reserveIds).toContain("duty-swap-teacher-4");
@@ -2232,6 +2233,9 @@ test("delete draft discards unsaved interactive seat changes but preserves the o
   await ensureDistributionManagerOpen(page, { preserveView:true });
   await page.locator("#edm-home-edit").click();
   await expect(page.locator("#edm-workspace-view")).toBeVisible({ timeout:15000 });
+  // Edit mode opens the interactive hour matrix by design. Switch to the
+  // committee board before using its seat-to-storage controls.
+  await page.locator('#edm-interactive-editor [data-editor-view="board"]').click();
   await page.locator('#edm-interactive-editor [data-editor-store="duty-day-one_c1|inv1"]').click();
   await expect.poll(() => page.evaluate(() =>
     window.ExamInteractiveAssignmentEditor.hasUnsavedChanges
@@ -2465,6 +2469,7 @@ test("edit workspace uses the changed committee roster for reserve candidates an
   // Exercise the actual interactive editor actions: move the outgoing teacher
   // to temporary hold, choose the replacement, and confirm the seat movement.
   const editor = page.locator("#edm-interactive-editor");
+  await editor.locator('[data-editor-view="board"]').click();
   await editor.locator('[data-editor-store="duty-day-one_c1|inv1"]').click();
   await editor.locator('[data-editor-pick-storage="duty-swap-teacher-5"]').click();
   await editor.locator('[data-editor-drop="true"][data-editor-uid="duty-day-one_c1"][data-editor-slot="inv1"]').click();
@@ -2545,8 +2550,11 @@ test("new distribution workspace uses its live unassigned committee roster for r
     const floorIds = [...(floor.subject || []), ...(floor.other || [])].map(item => item.id);
     return {
       mode:window.ExamDistributionWorkspace.activeMode,
+      // Official assignment rows are stored by committee UID; date and stage
+      // metadata are projected from the exam schedule and are not duplicated
+      // into the compact official assignment ledger.
       officialIds:StorageManager.serialize().officialSnapshot.assignments
-        .filter(item => item.date === "2026/12/20")
+        .filter(item => item.uid === "duty-day-one_c1")
         .flatMap(item => [item.inv1Id,item.inv2Id]).filter(Boolean),
       draftIds:state.assignments.filter(item => item.date === "2026/12/20")
         .flatMap(item => [item.inv1?.id,item.inv2?.id]).filter(Boolean),
@@ -2611,6 +2619,7 @@ test("edit workspace can publish a freed committee teacher as a floor monitor be
   await expect(page.locator("#edm-workspace-view")).toBeVisible({ timeout:15000 });
 
   const editor = page.locator("#edm-interactive-editor");
+  await editor.locator('[data-editor-view="board"]').click();
   await editor.locator('[data-editor-store="duty-day-one_c1|inv1"]').click();
   await editor.locator('[data-editor-pick-storage="duty-swap-teacher-5"]').click();
   await editor.locator('[data-editor-drop="true"][data-editor-uid="duty-day-one_c1"][data-editor-slot="inv1"]').click();
