@@ -7,7 +7,7 @@ const MAX_FILES_PER_BATCH=20,MAX_BATCH_BYTES=100*1024*1024,MAX_BATCH_ROWS=100000
 let selectedHistoryStudentId=null,historyOffset=0,historyNextOffset=null,historyBusy=false;
 let currentReviewImport=null,reviewNextOffset=null,reviewBusy=false;
 let parsed=[],busy=false,currentBatchId=null,lastImports=[],batchStaged=false;
-const periodAnalyticsCache=new Map(),periodComparisonCache=new Map(),studentTimelineCache=new Map(),studentSearchCache=new Map();
+const periodAnalyticsCache=new Map(),periodComparisonCache=new Map(),studentTimelineCache=new Map(),studentSearchCache=new Map(),improvementPlanCache=new Map();
 function status(value){$("selectionSummary").textContent=value;}
 function bytes(value){return value<1024?value+" B":value<1048576?(value/1024).toFixed(1)+" KB":(value/1048576).toFixed(1)+" MB";}
 function count(value){return new Intl.NumberFormat("ar-OM").format(value);}
@@ -433,7 +433,7 @@ async function processFiles(){
 
 async function loadImports(force=false){
  if(!liveBootstrap||!$("academicTerm").value)return;
- if(force){periodAnalyticsCache.clear();periodComparisonCache.clear();studentTimelineCache.clear();studentSearchCache.clear();}
+ if(force){periodAnalyticsCache.clear();periodComparisonCache.clear();studentTimelineCache.clear();studentSearchCache.clear();improvementPlanCache.clear();}
  const periodId=$("academicTerm").value;
  if(!force&&lastImportsPeriodId===periodId)return;
  if(importsRequest?.periodId===periodId)return importsRequest.promise;
@@ -543,6 +543,114 @@ async function loadStudentTimeline(studentId,student=null,append=false){
 }
 
 
+
+
+function populatePlanScopeKeys(){
+ const type=$("planScopeType").value,key=$("planScopeKey");key.replaceChildren();
+ const data=liveBootstrap||{},isAdmin=data.principal?.is_general_admin===true;
+ let values=[];
+ if(type==="class")values=data.scope?.classes||[];
+ else if(type==="subject")values=data.scope?.subjects||[];
+ else if(type==="grade")values=isAdmin?[...new Set((data.scope?.classes||[]).map(value=>String(value).split("/")[0]))]:[];
+ else if(type==="school"&&isAdmin)values=["school"];
+ for(const value of values)key.append(option(type==="school"?"المدرسة":value,value));
+}
+function planBaseline(analytics,scopeType,scopeKey){
+ if(scopeType==="class")return {scope_type:scopeType,scope_key:scopeKey,metrics:(analytics.classes||[]).find(row=>row.class_name===scopeKey)||null};
+ if(scopeType==="subject")return {scope_type:scopeType,scope_key:scopeKey,metrics:(analytics.subjects||[]).filter(row=>row.subject_name===scopeKey)};
+ if(scopeType==="grade")return {scope_type:scopeType,scope_key:scopeKey,metrics:(analytics.classes||[]).filter(row=>String(row.class_name).split("/")[0]===scopeKey)};
+ return {scope_type:"school",metrics:analytics.summary||{}};
+}
+async function saveImprovementPlan(){
+ const periodId=$("academicTerm").value,scopeType=$("planScopeType").value,scopeKey=$("planScopeKey").value;
+ const title=$("planTitle").value.trim(),focus=$("planFocus").value.trim();
+ if(!periodId||!scopeKey||title.length<3||focus.length<3){alert("أكمل الفترة وعنوان الخطة ونطاقها ومجال التركيز.");return;}
+ const classFilter=scopeType==="class"?scopeKey:null,cacheKey=periodId+"|"+(classFilter||"*");
+ $("savePlanDraft").disabled=true;
+ try{
+  let analytics=periodAnalyticsCache.get(cacheKey);
+  if(!analytics){
+   const response=await academicRequest("period_analytics",{period_id:periodId,class_name:classFilter});
+   analytics=response.analytics||{};periodAnalyticsCache.set(cacheKey,analytics);
+  }
+  const actionLines=$("planActionsText").value.split(/\r?\n/).map(value=>value.trim()).filter(Boolean);
+  if(!actionLines.length){alert("أضف إجراءً تنفيذياً واحداً على الأقل.");return;}
+  const targetSnapshot={target_pass_rate:$("planTargetPassRate").value===""?null:Number($("planTargetPassRate").value),
+   target_students_at_risk:$("planTargetRisk").value===""?null:Number($("planTargetRisk").value),
+   target_date:$("planDueDate").value||null};
+  const baseline=planBaseline(analytics,scopeType,scopeKey);
+  const response=await academicRequest("plan_save",{period_id:periodId,scope_type:scopeType,scope_key:scopeKey,
+   title,focus_area:focus,baseline_snapshot:{...baseline,captured_at:new Date().toISOString(),source:"approved_results"},
+   target_snapshot:targetSnapshot,actions:actionLines.map(title=>({title,due_date:$("planDueDate").value||null}))});
+  improvementPlanCache.delete(periodId);
+  $("planTitle").value="";$("planFocus").value="";$("planActionsText").value="";
+  $("planTargetPassRate").value="";$("planTargetRisk").value="";
+  await loadImprovementPlans(true);
+  $("improvementPlansStatus").textContent="حُفظت الخطة كمسودة؛ لا تُعد خطة معتمدة قبل موافقة المسؤول المخول.";
+ }catch(error){alert(error?.message||"تعذر حفظ مسودة الخطة.");}
+ finally{$("savePlanDraft").disabled=false;}
+}
+async function loadImprovementPlans(force=false){
+ const periodId=$("academicTerm").value;
+ if(!periodId||!liveBootstrap?.capabilities?.can_view)return;
+ const cached=improvementPlanCache.get(periodId);
+ if(cached&&!force){renderImprovementPlans(cached);return;}
+ $("improvementPlansStatus").textContent="جارٍ تحميل الخطط ضمن نطاق الصلاحيات…";
+ try{
+  const data=await academicRequest("plan_list",{period_id:periodId});
+  const plans=Array.isArray(data.plans)?data.plans:[];
+  improvementPlanCache.set(periodId,plans);renderImprovementPlans(plans);
+  $("improvementPlansStatus").textContent=plans.length+" خطة في هذه الفترة.";
+ }catch(error){$("improvementPlansStatus").textContent=error?.message||"تعذر تحميل الخطط.";}
+}
+function renderImprovementPlans(plans){
+ const host=$("improvementPlansList");host.replaceChildren();
+ if(!plans.length){host.append(renderHistoryEmpty("لا توجد خطط تحسين محفوظة لهذه الفترة."));return;}
+ for(const plan of plans){
+  const card=el("article","ap-plan-card"),head=el("div","ap-plan-card-head"),title=el("h5","",plan.title);
+  const statusLabel={draft:"مسودة",approved:"معتمدة",in_progress:"قيد التنفيذ",completed:"مكتملة",cancelled:"ملغاة"}[plan.status]||plan.status;
+  head.append(title,el("span","ap-status",statusLabel));
+  card.append(head,el("p","ap-plan-meta",(plan.scope_type==="class"?"الشعبة: ":plan.scope_type==="subject"?"المادة: ":plan.scope_type==="grade"?"الصف: ":"النطاق: ")+plan.scope_key+" • "+plan.focus_area));
+  const actions=el("div","ap-plan-actions");
+  for(const action of plan.actions||[]){
+   const item=el("div","ap-plan-action");
+   item.append(el("strong","",action.action_title),el("small","",(action.responsible_name||"دون مسؤول محدد")+(action.due_date?" • "+action.due_date:"")));
+   const controls=el("div","ap-plan-action-controls"),status=document.createElement("select"),note=document.createElement("textarea"),save=el("button","ap-secondary","حفظ الإجراء");
+   for(const [value,label] of [["pending","لم يبدأ"],["in_progress","قيد التنفيذ"],["completed","مكتمل"],["cancelled","ملغى"]])status.append(option(label,value));
+   status.value=action.status;note.value=action.result_note||"";note.placeholder="نتيجة التنفيذ / ملاحظات المتابعة";
+   save.type="button";save.addEventListener("click",()=>void updatePlanAction(action.id,status.value,note.value));
+   controls.append(status,note,save);item.append(controls);
+   const evidence=el("div","ap-plan-evidence"),kind=document.createElement("input"),evidenceNote=document.createElement("input"),addEvidence=el("button","ap-secondary","إضافة شاهد");
+   kind.value="متابعة";kind.placeholder="نوع الشاهد";evidenceNote.placeholder="وصف الشاهد أو أثر التنفيذ";
+   addEvidence.type="button";addEvidence.addEventListener("click",()=>void addPlanEvidence(action.id,kind.value,evidenceNote.value));
+   evidence.append(kind,evidenceNote,addEvidence);item.append(evidence);
+   const evidenceList=el("div","ap-plan-evidence-list");
+   for(const entry of action.evidence||[])evidenceList.append(el("p","",entry.evidence_type+" • "+entry.evidence_note));
+   item.append(evidenceList);actions.append(item);
+  }
+  card.append(actions);
+  const buttons=el("div","ap-plan-buttons");
+  const canApprove=liveBootstrap?.principal?.is_general_admin===true||liveBootstrap?.capabilities?.can_approve===true;
+  if(canApprove&&plan.status==="draft")buttons.append(planButton("اعتماد الخطة",()=>transitionPlan(plan.id,"approved")));
+  if(canApprove&&plan.status==="approved")buttons.append(planButton("بدء التنفيذ",()=>transitionPlan(plan.id,"in_progress")));
+  if(canApprove&&plan.status==="in_progress")buttons.append(planButton("إكمال الخطة",()=>transitionPlan(plan.id,"completed")));
+  card.append(buttons);host.append(card);
+ }
+}
+function planButton(label,handler){const button=el("button","ap-secondary",label);button.type="button";button.addEventListener("click",handler);return button;}
+async function transitionPlan(planId,status){
+ try{await academicRequest("plan_approve",{plan_id:planId,status});improvementPlanCache.delete($("academicTerm").value);await loadImprovementPlans(true);}
+ catch(error){alert(error?.message||"تعذر تحديث حالة الخطة.");}
+}
+async function updatePlanAction(actionId,status,resultNote){
+ try{await academicRequest("plan_action_update",{action_id:actionId,status,result_note:resultNote});improvementPlanCache.delete($("academicTerm").value);await loadImprovementPlans(true);}
+ catch(error){alert(error?.message||"تعذر تحديث الإجراء.");}
+}
+async function addPlanEvidence(actionId,evidenceType,evidenceNote){
+ if(evidenceType.trim().length<2||evidenceNote.trim().length<2){alert("اكتب نوع الشاهد ووصفه.");return;}
+ try{await academicRequest("plan_evidence_add",{action_id:actionId,evidence_type:evidenceType,evidence_note:evidenceNote});improvementPlanCache.delete($("academicTerm").value);await loadImprovementPlans(true);}
+ catch(error){alert(error?.message||"تعذر حفظ الشاهد.");}
+}
 
 function renderPeriodComparison(data){
  const comparison=data||{},periods=Array.isArray(comparison.periods)?comparison.periods:[],cohort=comparison.cohort||{};
@@ -1125,6 +1233,9 @@ $("addAcademicSubject")?.addEventListener("click",()=>void createAcademicSubject
 $("syncSubjectsFromTimetable")?.addEventListener("click",()=>void syncSubjectsFromTimetable());
 $("loadPeriodAnalytics")?.addEventListener("click",()=>void loadPeriodAnalytics());
 $("loadPeriodComparison")?.addEventListener("click",()=>void loadPeriodComparison());
+$("planScopeType")?.addEventListener("change",populatePlanScopeKeys);
+$("savePlanDraft")?.addEventListener("click",()=>void saveImprovementPlan());
+$("loadImprovementPlans")?.addEventListener("click",()=>void loadImprovementPlans(true));
 $("searchStudent")?.addEventListener("click",()=>void searchStudents());
 $("historyQuery")?.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();void searchStudents();}});
 $("loadMoreHistory")?.addEventListener("click",()=>{if(selectedHistoryStudentId!=null&&historyNextOffset!=null){historyOffset=historyNextOffset;void loadStudentTimeline(selectedHistoryStudentId,null,true);}});
