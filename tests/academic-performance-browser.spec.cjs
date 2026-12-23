@@ -150,6 +150,7 @@ test("student profile preserves names, classes and results from grades 9 through
  await expect(page.locator("#periodRiskList")).toContainText("طالب متعثر");
  await page.locator(".ap-risk-student").click();
  await expect(page.locator("#historyTimeline")).toBeVisible();
+ await expect(page.locator(".ap-history-record")).toHaveCount(4);
  await page.getByRole("button",{name:"مراجعة"}).first().click();
  await expect(page.locator(".ap-review-metric").first()).toContainText(/(200|٢٠٠)/);
  await expect(page.locator(".ap-review-table")).toBeVisible();
