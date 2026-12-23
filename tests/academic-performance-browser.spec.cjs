@@ -19,6 +19,43 @@ test.beforeAll(async () => {
 test.afterAll(async()=>{if(server)await new Promise(resolve=>server.close(resolve));});
 
 
+
+test("selecting a student history fills the stable ID in the individual report",async({page})=>{
+ const token="c".repeat(64),periodId="77777777-7777-4777-8777-777777777777",yearId="88888888-8888-4888-8888-888888888888";
+ await page.addInitScript(value=>sessionStorage.setItem("abuDujana_appSession",value),token);
+ await page.route("**/functions/v1/academic-performance",async route=>{
+  if(route.request().method()==="OPTIONS"){await route.fulfill({status:204,headers:{"access-control-allow-origin":"*","access-control-allow-methods":"POST, OPTIONS","access-control-allow-headers":"authorization, apikey, content-type"}});return;}
+  const body=route.request().postDataJSON();let result={};
+  if(body.action==="bootstrap")result={
+   principal:{type:"admin",name:"مدير النظام العام",is_general_admin:true},
+   capabilities:{can_view:true,can_import:true,can_approve:true,can_manage_access:true},
+   scope:{classes:["9/1"],subjects:["اللغة العربية"],class_subjects:["9/1\u001fاللغة العربية"]},
+   archive:{academic_years:[{id:yearId,label:"2026/2027",status:"active"}],
+    academic_periods:[{id:periodId,academic_year_id:yearId,term_code:"first",status:"active"}],
+    academic_subjects:[{id:"subject-ar",name:"اللغة العربية",aliases:[],is_active:true}],school_classes:[],active_timetable:{id:"timetable"}}
+  };
+  else if(body.action==="student_search")result={students:[{id:501,student_name:"طالبة تجريبية",class_name:"9/1"}]};
+  else if(body.action==="student_timeline")result={timeline:{
+   student_id:501,current_student:{student_id:501,current_name:"طالبة تجريبية",current_class_name:"10/2"},
+   total_count:1,next_offset:null,records:[{academic_year_label:"2026/2027",term_code:"first",class_name:"9/1",subject_name:"اللغة العربية",source_name_snapshot:"طالبة تجريبية",score:91,max_score:100,normalized_score:91,grade_label:"أ",result_status:"included",import_status:"approved"}]
+  }};
+  else if(body.action==="list_imports")result={imports:[]};
+  else result={};
+  await route.fulfill({status:200,headers:{"access-control-allow-origin":"*","content-type":"application/json"},body:JSON.stringify(result)});
+ });
+ await page.goto(origin+"/academic-performance/academic-performance.html");
+ await page.locator("#historyClass").selectOption("9/1");
+ await page.locator("#historyQuery").fill("طالبة تجريبية");
+ await page.getByRole("button",{name:"بحث عن الطالب"}).click();
+ await page.getByRole("button",{name:/طالبة تجريبية/}).click();
+ await expect(page.locator("#useStudentForReport")).toBeVisible();
+ await page.locator("#useStudentForReport").click();
+ await expect(page.locator("#reportType")).toHaveValue("student_profile");
+ await expect(page.locator("#reportStudentId")).toHaveValue("501");
+ await expect(page.locator("#reportScopeType")).toHaveValue("student");
+ await expect(page.locator("#reportScopeType")).toBeDisabled();
+});
+
 test("comparison report passes the selected subject scope to the comparison RPC",async({page})=>{
  const token="b".repeat(64),yearId="44444444-4444-4444-8444-444444444444";
  const firstId="55555555-5555-4555-8555-555555555555",secondId="66666666-6666-4666-8666-666666666666";
