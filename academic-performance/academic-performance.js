@@ -739,10 +739,13 @@ async function generateAcademicReport(){
    const analytics=await getPeriodAnalyticsForReport(periodId,scopeType,scopeKey);
    summary=analytics.summary||{};
    const classes=analytics.classes||[],subjects=analytics.subjects||[];
-   const filteredClasses=scopeType==="grade"?classes.filter(row=>String(row.class_name).split("/")[0]===scopeKey):classes;
    const filteredSubjects=scopeType==="subject"?subjects.filter(row=>row.subject_name===scopeKey):
     scopeType==="class"?subjects.filter(row=>row.class_name===scopeKey):
     scopeType==="grade"?subjects.filter(row=>String(row.class_name).startsWith(scopeKey+"/")):subjects;
+   const reportClassNames=new Set(filteredSubjects.map(row=>row.class_name));
+   const filteredClasses=scopeType==="grade"?classes.filter(row=>String(row.class_name).startsWith(scopeKey+"/")):
+    scopeType==="class"?classes.filter(row=>row.class_name===scopeKey):
+    scopeType==="subject"?classes.filter(row=>reportClassNames.has(row.class_name)):classes;
    const risk=(analytics.students_at_risk||[]).filter(row=>reportRowMatchesScope(row,scopeType,scopeKey));
    const top=(analytics.top_students||[]).filter(row=>reportRowMatchesScope(row,scopeType,scopeKey));
    if(type==="overall"){
