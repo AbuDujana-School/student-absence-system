@@ -2238,13 +2238,13 @@ test("delete draft discards unsaved interactive seat changes but preserves the o
 
   const afterDelete = await page.evaluate(() => ({
     activeMode:window.ExamDistributionWorkspace.activeMode,
-    unsaved:false,
+    editorHasUnsavedChanges:window.ExamInteractiveAssignmentEditor.hasUnsavedChanges,
     editDraft:StorageManager.serialize().officialEditWorkspace,
     officialSeat:StorageManager.serialize().officialSnapshot.assignments
       .find(item => item.uid === "duty-day-one_c1").inv1Id
   }));
   expect(afterDelete).toEqual({
-    activeMode:null, unsaved:false, editDraft:null, officialSeat:officialBefore.assignment
+    activeMode:null, editorHasUnsavedChanges:false, editDraft:null, officialSeat:officialBefore.assignment
   });
   expect(calls.latestCloudPayload().officialSnapshot.assignments
     .find(item => item.uid === "duty-day-one_c1").inv1Id).toBe(officialBefore.assignment);
