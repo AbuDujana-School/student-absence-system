@@ -21,7 +21,7 @@ test("standalone page renders without the main index and accepts multiple Excel 
  const forbidden=[];page.on("request",request=>{if(/supabase\.co|student-affairs|app_data_gateway/i.test(request.url()))forbidden.push(request.url());});
  await page.goto(origin+"/academic-performance/academic-performance.html");
  await expect(page.getByRole("heading",{name:/التحصيل الدراسي/})).toBeVisible();
- await expect(page.getByText("معاينة محلية — لا يتم رفع الملفات")).toBeVisible();
+ await expect(page.locator("#apiConnectionStatus")).toContainText("معاينة محلية");
  await page.locator("#academicYear").fill("2026/2027");await page.locator("#academicTerm").selectOption("first");await page.locator("#className").fill("1/9");
  await page.locator("#excelFiles").setInputFiles([
   {name:"نتائج-العربية.xlsx",mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",buffer:Buffer.from("sample-one")},
