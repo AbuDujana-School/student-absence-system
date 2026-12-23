@@ -125,7 +125,7 @@ test("student profile preserves names, classes and results from grades 9 through
    grade_counts:{"أ":100,"ب":120,"ج":150,"د":32},
    subjects:[{class_name:"1/9",subject_name:"اللغة العربية",student_count:25,result_count:25,average_normalized_score:80,pass_rate:88}],
    classes:[{class_name:"1/9",student_count:25,result_count:100,average_normalized_score:79,pass_rate:85}],
-   students_at_risk:[{student_name:"طالب متعثر",class_names:["1/9"],failed_subject_count:2,included_subject_count:8,failed_subjects:["الرياضيات","اللغة العربية"]}]}};
+   students_at_risk:[{student_id:105,student_name:"طالب متعثر",class_names:["1/9"],failed_subject_count:2,included_subject_count:8,failed_subjects:["الرياضيات","اللغة العربية"]}]}};
 
   else if(body.action==="import_detail")result={detail:{analytics:{total_rows:200,included_students:197,pass_rate:93.4,average:88.5,absent:3,unresolved:0,grade_counts:{"أ":50,"ب":70},grade_scale_configured:true},
    review:{rows:[{id:"00000000-0000-4000-8000-000000000001",source_row_number:2,student_name_snapshot:"طالب تجريبي",student_class_name_snapshot:"1/9",score:92,max_score:100,grade_label_snapshot:"أ",result_status:"included",match_status:"matched",candidate_ids:[]}],next_offset:null}},context:{class_name:"1/9",subject_name:"اللغة العربية"}};
@@ -148,6 +148,8 @@ test("student profile preserves names, classes and results from grades 9 through
  await expect(page.locator(".ap-review-metric")).toHaveCount(6);
  await expect(page.locator("#periodSubjectTable")).toContainText("اللغة العربية");
  await expect(page.locator("#periodRiskList")).toContainText("طالب متعثر");
+ await page.locator(".ap-risk-student").click();
+ await expect(page.locator("#historyTimeline")).toBeVisible();
  await page.getByRole("button",{name:"مراجعة"}).first().click();
  await expect(page.locator(".ap-review-metric").first()).toContainText(/(200|٢٠٠)/);
  await expect(page.locator(".ap-review-table")).toBeVisible();
