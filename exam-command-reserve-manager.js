@@ -99,9 +99,10 @@
       '<div class="erm-check-column" data-column="' + (index + 1) + '">' +
       column.map(person => {
         const checked = selectedIds.has(String(person.id));
-        const status = person.isEligible === false ? ' erm-ineligible' : '';
-        const hint = person.isEligible === false
-          ? ' title="' + escapeHtml(person.conflictReason || 'لديه تكليف آخر؛ يظهر للاستثناء لكنه غير قابل للاختيار حالياً') + '"'
+        const status = person.isEligible === false ? ' erm-ineligible' :
+          (person.isPriority && person.conflictReason ? ' erm-priority-conflict' : '');
+        const hint = person.conflictReason
+          ? ' title="' + escapeHtml(person.conflictReason) + '"'
           : '';
         const specialty = String(person.subject || '').trim();
         const priority = person.isSubjectTeacher ? 'معلم مادة الاختبار' : person.isExpat ? 'معلم وافد' : '';
@@ -112,7 +113,7 @@
           '<span class="erm-person-copy"><strong>' + escapeHtml(person.name) + '</strong>' +
           '<small>' + escapeHtml(specialty || 'التخصص غير مسجل') +
           (priority ? ' • ' + escapeHtml(priority) : '') +
-          (person.isEligible === false ? ' • ' + escapeHtml(person.conflictReason || 'لديه تكليف آخر') : '') +
+          (person.conflictReason ? ' • ' + escapeHtml(person.conflictReason) : '') +
           '</small></span></label>';
       }).join('') + '</div>'
     ).join('');
