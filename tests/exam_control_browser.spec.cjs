@@ -2386,6 +2386,43 @@ test("edit workspace uses the changed committee roster for reserve candidates an
   expect(published.officialEditWorkspace).toBeNull();
 });
 
+test("new distribution workspace uses its live unassigned committee roster for reserve and floor-monitor candidates", async ({ page }) => {
+  const payload = buildWorkspaceApprovalFixture();
+  const calls = await openExam(page, { role:"admin", payload, workspaceMode:false });
+  await expectExamBootComplete(page);
+  await ensureDistributionManagerOpen(page, { preserveView:true });
+  await page.locator("#edm-home-new").click();
+  await expect(page.locator("#edm-workspace-view")).toBeVisible({ timeout:15000 });
+
+  const result = await page.evaluate(() => {
+    const reserve = ExamReserveManagerAPI.getAvailable("2026/12/20", "1").map(item => item.id);
+    const floor = ExamFloorMonitorManagerAPI.getCandidates("2026/12/20", "1", "اختبار أول");
+    const floorIds = [...(floor.subject || []), ...(floor.other || [])].map(item => item.id);
+    return {
+      mode:window.ExamDistributionWorkspace.activeMode,
+      officialIds:StorageManager.serialize().officialSnapshot.assignments
+        .filter(item => item.date === "2026/12/20")
+        .flatMap(item => [item.inv1Id,item.inv2Id]).filter(Boolean),
+      draftIds:state.assignments.filter(item => item.date === "2026/12/20")
+        .flatMap(item => [item.inv1?.id,item.inv2?.id]).filter(Boolean),
+      reserve, floorIds
+    };
+  });
+  expect(result.mode).toBe("new");
+  expect(result.officialIds).toContain("duty-swap-teacher-1");
+  expect(result.draftIds).not.toContain("duty-swap-teacher-1");
+  expect(result.reserve).toContain("duty-swap-teacher-1");
+  expect(result.floorIds).toContain("duty-swap-teacher-1");
+
+  await ensureDistributionManagerOpen(page, { preserveView:true });
+  await page.locator("#exam-workspace-delete-draft").click();
+  page.once("dialog", async dialog => await dialog.accept());
+  await expect(page.locator("#exam-workspace-delete-draft")).toBeHidden({ timeout:20000 });
+  const officialAfter = calls.latestCloudPayload().officialSnapshot.assignments
+    .find(item => item.uid === "duty-day-one_c1").inv1Id;
+  expect(officialAfter).toBe("duty-swap-teacher-1");
+});
+
 test("edit workspace can publish a freed committee teacher as a floor monitor before committee approval", async ({ page }) => {
   const payload = buildWorkspaceApprovalFixture();
   const calls = await openExam(page, { role:"admin", payload, workspaceMode:false });
