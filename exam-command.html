@@ -1215,6 +1215,7 @@
           <span id="edm-save-status" data-tone="neutral" role="status" aria-live="polite">بيانات الكنترول الحالية</span>
           <button id="edm-auto-run" class="hidden" type="button" aria-hidden="true" tabindex="-1">احتساب توزيع مقترح</button>
           <button id="edm-home-back" type="button" class="edm-home-back" aria-label="العودة إلى خيارات توزيع المراقبة">العودة إلى الخيارات</button>
+          <button id="exam-workspace-delete-draft" class="edm-workspace-action edm-action-neutral hidden" type="button" title="حذف كل المسودات غير المعتمدة والأرشيفات المؤقتة مع إبقاء التشكيلة الرسمية وسجلات التكليف المستقلة كما هي.">حذف المسودة</button>
           <button id="edm-close" type="button" aria-label="إغلاق إدارة التوزيع">إغلاق</button>
         </div>
       </header>
@@ -1365,7 +1366,7 @@
 <script src="./exam-command-assignment-movement-engine.js?v=20261222-cross-duty-rotation-1"></script>
 <script src="./exam-command-interactive-editor.js?v=20261222-cross-duty-rotation-2"></script>
 <script src="./exam-command-special-committee.js?v=20261218-special-session-overlap-3"></script>
-<script src="./exam-command-floor-monitor-manager.js?v=20261221-floor-monitor-legacy-subject-key-1"></script>
+<script src="./exam-command-floor-monitor-manager.js?v=20261223-floor-monitor-period-selectors-1"></script>
 <script src="./exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1"></script>
 <script src="./exam-command-print-gates.js?v=20261214-unconditional-print-2"></script>
 <script src="./exam-command-print-center.js?v=20261221-signature-word-native-2"></script>
@@ -2235,7 +2236,8 @@
       activeMode: null,
       officialReadDepth: 0,
       opening: false,
-      approving: false
+      approving: false,
+      deleting: false
     };
     // The official state is hydrated before the administrator can enter edit mode.
     // Track persisted root identities so opening the editor never canonicalizes the
@@ -2935,15 +2937,21 @@
       };
       const hasAssignments = Array.isArray(official?.assignments) &&
         official.assignments.some(item => item?.inv1Id || item?.inv2Id);
+      const deleting = examDistributionWorkspace.deleting === true;
+      const recoveryCount = examDistributionWorkspace.recoveryWorkspaces?.length || 0;
+      const hasAnyDraft = !!newDraft || !!editDraft || recoveryCount > 0 || !!mode;
       const canStart = authorized && !examCloudConflict &&
-        !examDistributionWorkspace.opening && !mode;
+        !examDistributionWorkspace.opening && !deleting && !mode;
       const newButton = document.getElementById('exam-workspace-new');
       const editButton = document.getElementById('exam-workspace-edit');
       const draftButton = document.getElementById('exam-workspace-resume');
-      [newButton, editButton, draftButton].forEach(button => {
+      const deleteDraftButton = document.getElementById('exam-workspace-delete-draft');
+      [newButton, editButton, draftButton, deleteDraftButton].forEach(button => {
         if (button) button.disabled = !authorized || !!examCloudConflict ||
-          examDistributionWorkspace.opening || !!examDistributionWorkspace.approving;
+          examDistributionWorkspace.opening || deleting || !!examDistributionWorkspace.approving;
       });
+      toggle('exam-workspace-delete-draft',
+        authorized && !examCloudConflict && !examDistributionWorkspace.opening && !deleting && hasAnyDraft);
       toggle('exam-workspace-new', canStart && !newDraft);
       // The official button is the only entry point for the official roster:
       // switchTo('edit') resumes its saved edit draft when one exists.
@@ -2964,16 +2972,16 @@
         draftButton.textContent = 'تعديل المسودة';
         draftButton.title = 'فتح مسودة التوزيع الجديد المحفوظة دون تغيير التشكيلة الرسمية.';
       }
-      toggle('exam-workspace-pause', !!mode && authorized);
+      toggle('exam-workspace-pause', !!mode && authorized && !deleting);
       toggle('exam-workspace-approve-edit',
         mode === 'edit' && examCloudAccess?.isGeneralAdmin === true && !examCloudConflict);
       const approveButton = document.getElementById('exam-workspace-approve-edit');
       if (approveButton) approveButton.disabled = examDistributionWorkspace.approving === true ||
-        examCloudConflict === true;
+        examDistributionWorkspace.deleting === true || examCloudConflict === true;
       // The page-level action now only opens the manager. It never calculates or
       // changes an allocation; calculations are explicit inside a new draft.
       const canOpenManager = authorized && !examCloudConflict &&
-        !examDistributionWorkspace.opening;
+        !examDistributionWorkspace.opening && !deleting;
       ['btn-run-algo', 'btn-run-algo-empty'].forEach(id => {
         const button = document.getElementById(id);
         if (!button) return;
@@ -2989,7 +2997,7 @@
         const button = document.getElementById(id);
         if (!button) return;
         const allowed = mode === 'new' && authorized && !examCloudConflict &&
-          !examDistributionWorkspace.opening;
+          !examDistributionWorkspace.opening && !deleting;
         button.disabled = !allowed;
         button.setAttribute('aria-disabled', String(!allowed));
         button.title = allowed
@@ -3003,7 +3011,8 @@
 
     async function beginExamDistributionWorkspace(mode) {
       if (examCloudAccess?.canManage !== true ||
-          EXAM_COMMITTEES_VIEWER_MODE || examCloudConflict || examDistributionWorkspace.opening) {
+          EXAM_COMMITTEES_VIEWER_MODE || examCloudConflict ||
+          examDistributionWorkspace.opening || examDistributionWorkspace.deleting) {
         showToast('بدء التوزيع أو تعديله متاح لمدير الكنترول بعد اكتمال المزامنة.', 'warning');
         return false;
       }
@@ -3132,7 +3141,7 @@
       const workspace = targetMode ? getExamWorkspaceForMode(targetMode) : null;
       if (!workspace || examDistributionWorkspace.activeMode ||
           examCloudAccess?.canManage !== true || EXAM_COMMITTEES_VIEWER_MODE ||
-          examCloudConflict) return false;
+          examCloudConflict || examDistributionWorkspace.deleting) return false;
       if (isExamWorkspaceStale(workspace)) {
         if (!await archiveStaleExamWorkspace(targetMode)) return false;
         return beginExamDistributionWorkspace(targetMode);
@@ -3168,7 +3177,7 @@
     }
 
     async function pauseExamDistributionWorkspace() {
-      if (!examDistributionWorkspace.activeMode) return false;
+      if (!examDistributionWorkspace.activeMode || examDistributionWorkspace.deleting) return false;
       if (window.ExamInteractiveAssignmentEditor?.hasUnsavedChanges === true) {
         showToast('لديك تغييرات لم تحفظها. احفظ المسودة أولاً أو تراجع عن التغييرات قبل العودة إلى العرض الرسمي.', 'warning');
         return false;
@@ -3227,7 +3236,7 @@
       const activeWorkspace = getActiveExamWorkspace();
       if (!committedMode || !activeWorkspace ||
           examCloudAccess?.canManage !== true || examCloudAccess?.isGeneralAdmin !== true ||
-          EXAM_COMMITTEES_VIEWER_MODE || examCloudConflict) {
+          EXAM_COMMITTEES_VIEWER_MODE || examCloudConflict || examDistributionWorkspace.deleting) {
         return { ok:false, error:'لا توجد مسودة صالحة للاعتماد.' };
       }
       if (examCloudSaveTimer) { clearTimeout(examCloudSaveTimer); examCloudSaveTimer = null; }
@@ -3260,15 +3269,28 @@
         );
         nextOfficialEditWorkspace = null;
       }
-      const commitLedgers = cloneExamIndependentLedgers(
+      const draftLedgers = cloneExamIndependentLedgers(
         activeWorkspace.independentLedgers || getOfficialExamIndependentLedgers()
       );
       const baseLedgers = cloneExamIndependentLedgers(
         activeWorkspace.independentLedgersBase || getOfficialExamIndependentLedgers()
       );
-      if (canonicalExamJson(baseLedgers) !== canonicalExamJson(getOfficialExamIndependentLedgers())) {
-        return {ok:false,error:'تغير السجل الرسمي للاحتياط أو مراقبي الدور بعد فتح المسودة. أوقفنا الاعتماد حتى لا يكتب فوق تكليف أحدث؛ أغلق المسودة وافتحها من جديد.'};
+      const latestOfficialLedgers = getOfficialExamIndependentLedgers();
+      const draftLedgersChanged =
+        canonicalExamJson(draftLedgers) !== canonicalExamJson(baseLedgers);
+      const officialLedgersChanged =
+        canonicalExamJson(latestOfficialLedgers) !== canonicalExamJson(baseLedgers);
+      // An independent reserve/floor save may legitimately arrive after the
+      // committee editor was opened. If this draft did not edit those ledgers,
+      // carry the latest official values into approval instead of rejecting a
+      // perfectly valid committee-only change or restoring stale ledger data.
+      // If both sides changed the ledgers differently, keep the protection:
+      // neither side is allowed to overwrite the other's newer assignment.
+      if (draftLedgersChanged && officialLedgersChanged &&
+          canonicalExamJson(draftLedgers) !== canonicalExamJson(latestOfficialLedgers)) {
+        return {ok:false,error:'تغير سجل الاحتياط أو مراقبي الدور مع وجود تعديل مستقل آخر داخل المسودة. لم نعتمد أي جزء حتى لا نفقد أحد التكليفين؛ راجع السجلين ثم أعد المحاولة.'};
       }
+      const commitLedgers = draftLedgersChanged ? draftLedgers : latestOfficialLedgers;
       const candidate = {
         schemaVersion:8,
         officialSnapshot:officialCandidate,
@@ -3324,7 +3346,8 @@
 
     async function switchExamDistributionWorkspace(targetMode) {
       if (!['new','edit'].includes(targetMode) ||
-          examCloudAccess?.canManage !== true || EXAM_COMMITTEES_VIEWER_MODE || examCloudConflict) return false;
+          examCloudAccess?.canManage !== true || EXAM_COMMITTEES_VIEWER_MODE ||
+          examCloudConflict || examDistributionWorkspace.deleting) return false;
       if (examDistributionWorkspace.activeMode === targetMode) return true;
       if (examDistributionWorkspace.activeMode) {
         if (window.ExamInteractiveAssignmentEditor?.hasUnsavedChanges === true) {
@@ -3340,6 +3363,144 @@
       }
       if (getExamWorkspaceForMode(targetMode)) return resumeExamDistributionWorkspace(targetMode);
       return beginExamDistributionWorkspace(targetMode);
+    }
+
+    async function deleteExamDistributionDrafts() {
+      if (examDistributionWorkspace.deleting) return false;
+      if (examCloudAccess?.canManage !== true || examCloudAccess?.isGeneralAdmin !== true ||
+          EXAM_COMMITTEES_VIEWER_MODE || examCloudConflict) {
+        showToast('حذف المسودات متاح لمدير النظام العام بعد اكتمال المزامنة فقط.', 'warning');
+        return false;
+      }
+      const hasAnyDraft = !!examDistributionWorkspace.workspace ||
+        !!examDistributionWorkspace.officialEditWorkspace ||
+        (examDistributionWorkspace.recoveryWorkspaces || []).length > 0 ||
+        !!examDistributionWorkspace.activeMode;
+      if (!hasAnyDraft) {
+        showToast('لا توجد مسودة غير معتمدة لحذفها؛ التشكيلة الرسمية محفوظة كما هي.', 'info');
+        renderExamDistributionWorkspace();
+        return false;
+      }
+      const confirmed = window.confirm(
+        'حذف المسودة؟\n\nسيتم حذف جميع مسودات التوزيع والتعديل غير المعتمدة، بما فيها المسودات القديمة المؤرشفة وأي تغييرات غير محفوظة داخل المحرر.\n\nستبقى التشكيلة الرسمية المعتمدة وسجل الاحتياط ومراقبي الدور كما هي تماماً. لن يُحذف أي معلم أو تكليف رسمي.'
+      );
+      if (!confirmed) return false;
+
+      examDistributionWorkspace.deleting = true;
+      renderExamDistributionWorkspace();
+      const interactiveEditor = document.getElementById('edm-interactive-editor');
+      if (interactiveEditor) {
+        interactiveEditor.inert = true;
+        interactiveEditor.setAttribute('aria-busy', 'true');
+      }
+      const previousEnvelope = StorageManager.serialize();
+      try {
+        if (examCloudSaveTimer) {
+          clearTimeout(examCloudSaveTimer);
+          examCloudSaveTimer = null;
+        }
+        if (examCloudSaving || examCloudPendingPayload) {
+          const flushed = await flushExamCloudSave();
+          if (flushed?.ok !== true || examCloudPendingPayload || examCloudConflict || examCloudLastError) {
+            throw new Error('لم يكتمل حفظ العملية السابقة؛ لم نحذف المسودة.');
+          }
+        }
+
+        const official = cloneExamSnapshot(examDistributionWorkspace.officialSnapshot);
+        if (!official || typeof official !== 'object') {
+          throw new Error('تعذر تحديد التشكيلة الرسمية؛ لم نحذف أي مسودة.');
+        }
+        const officialLedgers = getOfficialExamIndependentLedgers();
+        const candidate = {
+          schemaVersion:8,
+          officialSnapshot:examCoreWithoutReserve(official),
+          workspace:null,
+          officialEditWorkspace:null,
+          recoveryWorkspaces:[],
+          reserveTeacherAssignments:officialLedgers.reserveTeacherAssignments,
+          floorMonitorAssignments:officialLedgers.floorMonitorAssignments,
+          floorMonitorSubjectLabels:officialLedgers.floorMonitorSubjectLabels
+        };
+
+        let nextRevision = Number(examCloudRevision) || 0;
+        let confirmedSave = false;
+        let saveError = null;
+        try {
+          const response = await examControlRequest('save_state', {
+            expected_revision:examCloudRevision,
+            payload:candidate
+          });
+          nextRevision = Number(response.revision) || nextRevision + 1;
+          confirmedSave = true;
+        } catch (error) {
+          saveError = error;
+          try {
+            const readBack = await examControlRequest('get_state');
+            if (readBack?.payload &&
+                canonicalExamJson(readBack.payload) === canonicalExamJson(candidate)) {
+              nextRevision = Number(readBack.revision) || nextRevision + 1;
+              confirmedSave = true;
+            }
+          } catch (_) {}
+        }
+        if (!confirmedSave) {
+          if (saveError?.status === 409) examCloudConflict = true;
+          examCloudLastError = saveError || new Error('لم يصل تأكيد حذف المسودة من الخادم.');
+          preserveExamLocalBackup({
+            cacheVersion:1, baseRevision:examCloudRevision,
+            savedAt:new Date().toISOString(), payload:previousEnvelope
+          });
+          throw new Error(saveError?.message || 'تعذر تأكيد حذف المسودة؛ أبقينا المسودات كما هي.');
+        }
+
+        examCloudRevision = nextRevision;
+        examCloudPendingPayload = null;
+        examCloudLastError = null;
+        examDistributionWorkspace.officialSnapshot = cloneExamSnapshot(candidate.officialSnapshot);
+        examDistributionWorkspace.officialLedgers = cloneExamIndependentLedgers(officialLedgers);
+        examDistributionWorkspace.workspace = null;
+        examDistributionWorkspace.officialEditWorkspace = null;
+        examDistributionWorkspace.recoveryWorkspaces = [];
+        examDistributionWorkspace.activeMode = null;
+        setLiveExamIndependentLedgers(officialLedgers);
+        if (!StorageManager.hydrateCore(candidate.officialSnapshot, { skipReleaseOptimization:true })) {
+          throw new Error('حُذفت المسودات سحابياً، لكن تعذر تحديث العرض المحلي. أعد تحميل صفحة الكنترول للتحقق من التشكيلة الرسمية.');
+        }
+        state.pendingDistributionProposal = null;
+        window.ExamInteractiveAssignmentEditor?.resetState?.();
+        recomputeDerivedState({ skipReleaseOptimization:true });
+        captureExamOfficialStateIdentity();
+        const envelope = StorageManager.serialize();
+        const localSaved = writeExamLocalCache(envelope, examCloudRevision);
+        lastDurableExamSnapshot = cloneExamSnapshot(envelope);
+        const localRecoveryCleared =
+          window.ExamControlCloud?.clearDraftRecoveryBackups?.() !== false;
+        setExamCloudStatus(localSaved && localRecoveryCleared
+          ? 'حُذفت المسودات • التشكيلة الرسمية محفوظة • ' + examCloudRevision
+          : 'حُذفت المسودات سحابياً؛ راجع حالة النسخة المحلية',
+          localSaved && localRecoveryCleared ? 'good':'bad');
+        renderExamDistributionWorkspace();
+        if (typeof renderAll === 'function') renderAll();
+        window.refreshExamDistributionManager?.();
+        showToast(localSaved && localRecoveryCleared
+          ? 'حُذفت جميع المسودات غير المعتمدة ونسخ الاسترداد التابعة لها. بقيت التشكيلة الرسمية والاحتياط ومراقبو الدور كما هي.'
+          : localRecoveryCleared
+            ? 'حُذفت المسودات سحابياً ونُظفت نسخ الاسترداد؛ تعذر تحديث النسخة المحلية الأساسية، فأعد تحميل الصفحة للتحقق من الحالة الرسمية.'
+            : 'حُذفت المسودات سحابياً، لكن تعذر تنظيف نسخة الاسترداد المحلية؛ لم تتغير التشكيلة الرسمية.',
+          localSaved && localRecoveryCleared ? 'success':'warning');
+        return true;
+      } catch (error) {
+        showToast(error?.message || 'تعذر حذف المسودة؛ لم نغيّر التشكيلة الرسمية.', 'error');
+        renderExamDistributionWorkspace();
+        return false;
+      } finally {
+        examDistributionWorkspace.deleting = false;
+        if (interactiveEditor) {
+          interactiveEditor.inert = false;
+          interactiveEditor.removeAttribute('aria-busy');
+        }
+        renderExamDistributionWorkspace();
+      }
     }
 
     function approveExamDistributionEdits() {
@@ -3404,9 +3565,23 @@
         } else {
           setLiveExamIndependentLedgers(ledgers);
         }
+        // A teacher moved out of a committee and placed into the independently
+        // saved reserve/floor ledger is no longer awaiting reassignment in the
+        // editor's temporary-hold pool. Keep the live draft and its persisted
+        // editor state aligned so approval does not mistake a real duty for an
+        // unassigned teacher.
+        const holdsResolved = window.ExamInteractiveAssignmentEditor
+          ?.resolveAssignedIndependentDutyHolds?.(ledgers) === true;
+        if (holdsResolved && active) {
+          active.editorState =
+            window.ExamInteractiveAssignmentEditor?.getPersistentState?.() ||
+            active.editorState || { temporaryHoldIds:[], stagedSeatKeys:[] };
+        }
         return true;
       },
+      deleteDrafts: deleteExamDistributionDrafts,
       saveDraft: async function(options = {}) {
+        if (examDistributionWorkspace.deleting) return false;
         const atomicAssignmentMovement = options?.atomicAssignmentMovement === true;
         if (atomicAssignmentMovement &&
             typeof window.ExamControlCloud?.saveAssignmentMovementDraft !== 'function') {
@@ -8297,6 +8472,7 @@
     document.getElementById('exam-workspace-resume')?.addEventListener('click', () => switchExamDistributionWorkspace('new'));
     document.getElementById('exam-workspace-pause')?.addEventListener('click', () => pauseExamDistributionWorkspace());
     document.getElementById('exam-workspace-approve-edit')?.addEventListener('click', () => approveExamDistributionEditsInternal());
+    document.getElementById('exam-workspace-delete-draft')?.addEventListener('click', () => deleteExamDistributionDrafts());
     bootExamCloud();
   </script>
 

@@ -91,7 +91,7 @@ const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditi
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261221-daily-free-candidates-1';
 const movementEngineScriptHref = './exam-command-assignment-movement-engine.js?v=20261222-cross-duty-rotation-1';
 const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261222-cross-duty-rotation-2';
-const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261221-floor-monitor-legacy-subject-key-1';
+const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261223-floor-monitor-period-selectors-1';
 const reserveManagerScriptHref = './exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1';
 const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261221-signature-word-native-2';
 assert.ok(officialPrintCenterScriptHref.endsWith('20261221-signature-word-native-2') &&
@@ -158,9 +158,14 @@ assert.ok(css.includes('.edm-vacancy-row') && css.includes('@media(max-width:640
 assert.ok(distributionManager.includes('function hasTeacherDayException') &&
   distributionManager.includes('ConstraintValidator.isExcused') &&
   distributionManager.includes('function hasTeacherCorrectionRelease') &&
-  distributionManager.includes('!reserveIdsOtherPeriods.has(id)') &&
-  distributionManager.includes('!hasTeacherDayException(source, keyDate)'),
-  'Reserve candidates must exclude same-day reserves, correction release and date exceptions.');
+  distributionManager.includes("reserveIdsOtherPeriods.has(id) ? 'محفوظ في الاحتياط بفترة أخرى من اليوم'") &&
+  distributionManager.includes("hasTeacherDayException(source, keyDate) ? 'لديه استثناء أو إعفاء في هذا اليوم'") &&
+  distributionManager.includes('const isPriority = isExpat || isSubjectTeacher') &&
+  distributionManager.includes('const hardUnavailableReason =') &&
+  distributionManager.includes('const dutyConflictReason =') &&
+  distributionManager.includes('const isEligible = !hardUnavailableReason && (!dutyConflictReason || isPriority)') &&
+  distributionManager.includes('.filter(person => person.isEligible || (person.isPriority && !person.isHardUnavailable) || person.isSelected)'),
+  'Reserve priority may bypass same-day task conflicts only; personal exceptions, correction release and Grade 12 availability remain hard exclusions.');
 assert.ok(distributionManager.includes('if (hasTeacherDayException(teacher, keyDate))') &&
   distributionManager.includes('hasTeacherCorrectionRelease(teacher, keyDate, releaseMap)'),
   'Floor-monitor save must revalidate exception and correction-release eligibility.');
@@ -169,9 +174,10 @@ assert.ok(reserveManager.includes('id="erm-manual-names"') && floorMonitorManage
 assert.ok(distributionManager.includes('!reserveDutyIds.has(teacher.id)') &&
   distributionManager.includes('!hasTeacherDayException(source, keyDate)'),
   'Floor-monitor candidates must exclude reserve duties and date exceptions.');
-assert.ok(floorMonitorManager.includes('استثناء/إعفاء فردي في التاريخ نفسه') &&
-  floorMonitorManager.includes('الأسماء المحفوظة سابقاً ظاهرة'),
-  'Floor-monitor manager must explain strict daily availability while preserving saved rows and manual entries.');
+assert.ok(floorMonitorManager.includes('id="fm-date"') &&
+  floorMonitorManager.includes('id="fm-period"') &&
+  floorMonitorManager.includes('الأسماء المحفوظة سابقاً'),
+  'Floor-monitor manager must provide day and period selectors and preserve saved rows and manual entries.');
 assert.ok(distributionManager.includes('getRequiredMonitorCount({ stageId, date })'),
   'Per-date and pre-distribution controls must use the same effective seat-count policy');
 const seatPolicySource = rules.match(/function getRequiredMonitorCount\(committee\) \{[\s\S]*?\n\}/);
@@ -472,7 +478,7 @@ assert.ok(html.includes('src="' + interactiveEditorScriptHref + '"'),
 assert.ok(sw.includes("'" + interactiveEditorScriptHref + "'") &&
   sw.includes("'" + officialPrintCenterScriptHref + "'"),
   'The Service Worker must precache the exact versioned editor and print assets loaded by Exam Control');
-assert.match(sw, /const CACHE_NAME = 'abudujana-app-v390';/,
+assert.match(sw, /const CACHE_NAME = 'abudujana-app-v391';/,
   'The app-shell cache must advance when versioned Exam Control assets change');
 assert.ok(html.includes('لجنتين أو أكثر في اليوم نفسه') &&
   html.includes('التوزيع الجديد لا يسمح بهذا الاستثناء'),
@@ -678,7 +684,7 @@ assert.ok(cloud.includes('saveFloorMonitorAssignments: saveExamFloorMonitorAssig
   cloud.includes('getOfficialIndependentLedgers') &&
   inlineFloorSource.includes('window.ExamControlCloud.saveFloorMonitorAssignments') &&
   !inlineFloorSource.includes('persistDutyEditAtomically') &&
-  floorMonitorManager.includes('حفظ اليوم مستقلاً') &&
+  floorMonitorManager.includes('حفظ الفترة مستقلاً') &&
   floorMonitorManager.includes('سجل مراقبي الدور مستقل عن مسودة التشكيلة'),
   'Floor-monitor manager and in-page controls must save to the independent ledger, not the distribution draft');
 assert.ok(payloadValidation.includes('validIndependentFloorMonitorLedger') &&
@@ -689,7 +695,7 @@ assert.ok(payloadValidation.includes('validIndependentFloorMonitorLedger') &&
   'Independent floor-monitor persistence must have server validation and browser regression coverage');
 
 
-const reserveContextStart = distributionManager.indexOf('function getReserveTeacherContext()');
+const reserveContextStart = distributionManager.indexOf('function getReserveTeacherContext(');
 const reserveContextEnd = distributionManager.indexOf('function getAvailableReserveTeachers', reserveContextStart);
 const reserveContextSource = distributionManager.slice(reserveContextStart, reserveContextEnd);
 assert.match(reserveContextSource, /getActiveCommittees\(\)[\s\S]*?getExamPeriodGroups\(schedule\)/,
@@ -737,7 +743,7 @@ assert.ok(payloadValidation.includes('validReserveTeacherAssignments') &&
 assert.ok(distributionManager.includes('getActiveCommittees()') &&
   distributionManager.includes('releaseSubjectGroups'),
   'Floor-monitor period and subject groups must derive from the effective per-class committee schedule');
-const floorContextStart = distributionManager.indexOf('function getIndependentFloorMonitorContext()');
+const floorContextStart = distributionManager.indexOf('function getIndependentFloorMonitorContext(');
 const floorContextEnd = distributionManager.indexOf('async function saveIndependentFloorMonitorSelection', floorContextStart);
 assert.doesNotMatch(distributionManager.slice(floorContextStart, floorContextEnd), /state\.examSchedule/,
   'Floor-monitor context must not read raw Grade 11 schedule rows with missing per-class period settings');
@@ -1441,7 +1447,7 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v390['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v391['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
 assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v253['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
@@ -1533,7 +1539,7 @@ assert.match(html, /id="btn-print-menu" type="button" aria-haspopup="dialog"/,
   'The print center button must retain valid dialog semantics');
 assert.ok(assetsMatch[1].includes(floorMonitorManagerScriptHref),
   'Service Worker must precache the independent floor-monitor manager');
-const floorManagerContextStart = distributionManager.indexOf('function getIndependentFloorMonitorContext()');
+const floorManagerContextStart = distributionManager.indexOf('function getIndependentFloorMonitorContext(');
 const floorManagerContextEnd = distributionManager.indexOf('async function saveIndependentFloorMonitorSelection', floorManagerContextStart);
 const floorManagerContextSource = distributionManager.slice(floorManagerContextStart, floorManagerContextEnd);
 assert.ok(floorManagerContextSource.includes('const canOpen = examCloudAccess?.canManage === true') &&
@@ -1572,7 +1578,7 @@ assert.ok(managementView.includes('scheduleWorkspaceEditable') &&
   managementView.includes('button:not([data-schedule-stage])') &&
   managementView.includes('control.disabled = true'),
   'Dynamically rendered schedule controls are disabled until a draft workspace is active');
-assert.ok(floorMonitorManager.includes('حفظ اليوم مستقلاً') &&
+assert.ok(floorMonitorManager.includes('حفظ الفترة مستقلاً') &&
   floorMonitorManager.includes('سجل مراقبي الدور مستقل عن مسودة التشكيلة') &&
   !floorMonitorManager.includes('data-fm-resume-draft') &&
   !floorMonitorManager.includes('استئناف مسودة التعديل المحفوظة'),
@@ -1861,7 +1867,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v390['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v391['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 
@@ -2555,8 +2561,8 @@ const manualFloorConflictSource = distributionManager.slice(floorConflictStart, 
 const independentFloorSaveStart = distributionManager.indexOf('async function saveIndependentFloorMonitorSelection(');
 const independentFloorSaveEnd = distributionManager.indexOf('function typedFloorMonitorId(', independentFloorSaveStart);
 const independentFloorSaveSource = distributionManager.slice(independentFloorSaveStart, independentFloorSaveEnd);
-const independentFloorCandidatesStart = distributionManager.indexOf('function getIndependentFloorMonitorCandidates(');
-const independentFloorCandidatesEnd = distributionManager.indexOf('async function moveCorrectionReleaseDate(', independentFloorCandidatesStart);
+const independentFloorCandidatesStart = distributionManager.indexOf('function getIndependentFloorMonitorCandidatesFromContext(');
+const independentFloorCandidatesEnd = distributionManager.indexOf('function getIndependentFloorMonitorCandidates(', independentFloorCandidatesStart);
 const independentFloorCandidatesSource = distributionManager.slice(independentFloorCandidatesStart, independentFloorCandidatesEnd);
 const teacherDayAvailabilityStart = distributionManager.indexOf('function hasTeacherDayException(');
 const teacherDayAvailabilityEnd = distributionManager.indexOf('const canEditGradingRelease =', teacherDayAvailabilityStart);

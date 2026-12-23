@@ -429,7 +429,16 @@ async function handle(req: Request): Promise<Response> {
       return reply(200, { ...data, action: body.action });
     }
 
-    const settings = await readExamControlSettings();
+    // Independent ledger writes read the authoritative state immediately below.
+    // exam_control_fetch_state and exam_control_save_state both enforce the frozen
+    // flag, so do not spend an additional sequential settings-RPC round trip here.
+    // All other actions retain the existing early frozen-state gate.
+    const independentLedgerWrite =
+      body.action === "save_reserve_assignments" ||
+      body.action === "save_floor_monitor_assignments";
+    const settings = independentLedgerWrite
+      ? { is_frozen:false }
+      : await readExamControlSettings();
     if (settings.is_frozen) {
       return reply(423, {
         error: "قسم الاختبارات النهائية مجمّد حالياً من الإدارة. لا يمكن فتحه أو تنفيذ أي عملية فيه.",
@@ -482,6 +491,9 @@ async function handle(req: Request): Promise<Response> {
       }
       const { data: current, error: currentError } = await db.rpc("exam_control_fetch_state");
       if (currentError) throw new Error("Unable to read Exam Control before saving its independent floor-monitor roster");
+      if (current?.is_frozen === true) return reply(423, {
+        error: "قسم الاختبارات مجمّد. لم يتم حفظ مراقبي الدور.", is_frozen:true,
+      });
       const currentRevision = Number(current?.revision || 0);
       if (currentRevision !== expectedRevision) {
         return reply(409, {
@@ -589,6 +601,9 @@ async function handle(req: Request): Promise<Response> {
       }
       const { data: current, error: currentError } = await db.rpc("exam_control_fetch_state");
       if (currentError) throw new Error("Unable to read Exam Control before saving its independent reserve roster");
+      if (current?.is_frozen === true) return reply(423, {
+        error: "قسم الاختبارات مجمّد. لم يتم حفظ الاحتياط.", is_frozen:true,
+      });
       const currentRevision = Number(current?.revision || 0);
       if (currentRevision !== expectedRevision) {
         return reply(409, {

@@ -1918,6 +1918,13 @@ test("subject correction release blocks committee seats and new floor-monitor du
   const payload = buildCorrectionReleaseFixture(true);
   const mathTeacher = payload.teachers.omani.find(teacher => teacher.id === "correction-release-math-teacher");
   mathTeacher.excludedDates = ["2026/12/24"];
+  const candidateTeacher = {
+    ...mathTeacher,
+    id: "correction-release-math-candidate",
+    name: "مرشح رياضيات جديد",
+    excludedDates: ["2026/12/24"]
+  };
+  payload.teachers.omani.push(candidateTeacher);
   await openExam(page, {
     role: "admin",
     payload,
@@ -1925,10 +1932,16 @@ test("subject correction release blocks committee seats and new floor-monitor du
     url: APP_URL + "?mode=admin"
   });
   await expectExamBootComplete(page);
+  await ensureDistributionManagerOpen(page);
+  await page.locator("#edm-home-edit").click();
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamDistributionWorkspace?.activeMode || null
+  ), { timeout:15000 }).toBe("edit");
 
   const result = await page.evaluate(() => {
-    const teacher = [...state.teachers.omani, ...state.teachers.expat]
-      .find(item => item.id === "correction-release-math-teacher");
+    const roster = [...state.teachers.omani, ...state.teachers.expat];
+    const teacher = roster.find(item => item.id === "correction-release-math-teacher");
+    const candidateTeacher = roster.find(item => item.id === "correction-release-math-candidate");
     const date = "2026/12/24";
     const initialFloorRows = state.floorMonitorAssignments.map(item => ({ ...item }));
     state.floorMonitorAssignments = [];
@@ -1939,7 +1952,8 @@ test("subject correction release blocks committee seats and new floor-monitor du
       ...(candidates.other || [])
     ].map(item => String(item.id));
     state.floorMonitorAssignments = initialFloorRows;
-    const releasePlanBefore = ConstraintValidator.buildReleaseMap(state.examSchedule, [teacher]);
+    const individualExceptionIsStillRecorded = ConstraintValidator.isExcused(candidateTeacher, date);
+    const releasePlanBefore = ConstraintValidator.buildReleaseMap(state.examSchedule, [teacher, candidateTeacher]);
     const mathRow = releasePlanBefore.scheduleRows.find(row =>
       row.examId === "correction-release-math-exam" && row.groupId === "math"
     );
@@ -1973,7 +1987,8 @@ test("subject correction release blocks committee seats and new floor-monitor du
     );
 
     state.gradingReleaseDecisions[mathRow.key] = { status: "release", date };
-    const releasePlanAfter = ConstraintValidator.buildReleaseMap(state.examSchedule, [teacher]);
+    candidateTeacher.excludedDates = [];
+    const releasePlanAfter = ConstraintValidator.buildReleaseMap(state.examSchedule, [teacher, candidateTeacher]);
     state.coreReleaseMap = releasePlanAfter.releaseMap;
 
     // A saved floor row stays present so the administrator can review and remove it.
@@ -2005,10 +2020,10 @@ test("subject correction release blocks committee seats and new floor-monitor du
       issue.includes("تفريغ للتصحيح") && issue.includes(date)
     );
     return {
-      individualExceptionIsStillRecorded: ConstraintValidator.isExcused(teacher, date),
-      personalExceptionBlocksFloorCandidates: !candidateIds.includes(String(teacher.id)),
+      individualExceptionIsStillRecorded,
+      personalExceptionBlocksFloorCandidates: !candidateIds.includes(String(candidateTeacher.id)),
       personalExceptionHasNoPriorityCandidateGroup: !(candidates.exception || [])
-        .some(item => String(item.id) === String(teacher.id)),
+        .some(item => String(item.id) === String(candidateTeacher.id)),
       personalExceptionDoesNotBlockFloorApproval: floorIssuesWithoutRelease.length === 0 &&
         finalFloorIssuesWithoutRelease.length === 0,
       sameDayCommitteeAndFloorDutyAreRejected: duplicateDutyIssues.some(issue =>
@@ -2018,7 +2033,7 @@ test("subject correction release blocks committee seats and new floor-monitor du
         teacher, date, releasePlanAfter.releaseMap
       ),
       releasedTeacherNotAssignedToCommittee: allocationOnReleaseDay.ok && !allocatedIds.includes(String(teacher.id)),
-      correctionReleaseBlocksNewFloorCandidates: !candidateIdsAfterRelease.includes(String(teacher.id)),
+      correctionReleaseBlocksNewFloorCandidates: !candidateIdsAfterRelease.includes(String(candidateTeacher.id)),
       correctionReleaseBlocksFloorAssignmentValidation: hasReleaseConflict(floorIssuesWithRelease),
       correctionReleaseBlocksOfficialApproval: hasReleaseConflict(finalFloorIssuesWithRelease),
       savedFloorAssignmentIsPreserved: state.floorMonitorAssignments.some(item =>
@@ -2041,7 +2056,7 @@ test("subject correction release blocks committee seats and new floor-monitor du
     savedFloorAssignmentIsPreserved: true
   });
 });
-test("reserve and floor-monitor suggestions exclude same-day duties, correction release and individual exceptions", async ({ page }) => {
+test("reserve candidates exclude assigned teachers except priority subject teachers and expatriates", async ({ page }) => {
   const date = "2026/12/20";
   await openExam(page, { role: "admin", payload: buildDutySwapFixture(), workspaceMode: false });
   await expectExamBootComplete(page);
@@ -2055,7 +2070,8 @@ test("reserve and floor-monitor suggestions exclude same-day duties, correction 
     const exceptedTeacher = teacher("duty-swap-teacher-4");
     const releasedTeacher = teacher("duty-swap-teacher-5");
     const availableTeacher = teacher("duty-swap-teacher-6");
-    if ([committeeTeacher, floorTeacher, reserveTeacher, exceptedTeacher, releasedTeacher, availableTeacher]
+    const subjectDutyTeacher = teacher("duty-swap-teacher-7");
+    if ([committeeTeacher, floorTeacher, reserveTeacher, exceptedTeacher, releasedTeacher, availableTeacher, subjectDutyTeacher]
       .some(item => !item)) throw new Error("Daily-availability fixture is incomplete.");
 
     state.assignments = [{
@@ -2067,14 +2083,33 @@ test("reserve and floor-monitor suggestions exclude same-day duties, correction 
       inv2Id: "",
       inv2: null
     }];
-    state.floorMonitorAssignments = [{
-      date, periodId: "1", subjectKey: "مادة أخرى", teacherId: floorTeacher.id
-    }];
-    state.reserveTeacherAssignments = [{
-      date, periodId: "2", teacherId: reserveTeacher.id, manualOnly: false
-    }];
+    subjectDutyTeacher.subject = "اختبار أول";
+    // Keep this priority candidate outside the Arabic correction-release
+    // cohort seeded below; otherwise the hard release exclusion correctly wins.
+    subjectDutyTeacher.directoryGroup = "specialists";
+    subjectDutyTeacher.stageIds = ["grade9"];
+    state.assignments.push({
+      uid: "daily-availability-subject-committee",
+      date,
+      stageId: "grade9",
+      inv1Id: subjectDutyTeacher.id,
+      inv1: { ...subjectDutyTeacher },
+      inv2Id: "",
+      inv2: null
+    });
+    const officialLedgers = window.ExamDistributionWorkspace.getOfficialIndependentLedgers();
+    window.ExamDistributionWorkspace.setOfficialIndependentLedgers({
+      ...officialLedgers,
+      floorMonitorAssignments: [{
+        date, periodId: "1", subjectKey: "مادة أخرى", teacherId: floorTeacher.id
+      }],
+      reserveTeacherAssignments: [{
+        date, periodId: "2", teacherId: reserveTeacher.id, manualOnly: false
+      }]
+    });
+    // Hard exclusions remain above the two reserve-priority exceptions.
     exceptedTeacher.excludedDates = [date];
-    releasedTeacher.subject = "اللغة العربية";
+    releasedTeacher.subject = "اختبار أول";
     releasedTeacher.directoryGroup = "arabic";
     releasedTeacher.stageIds = ["grade9"];
     const releaseGroup = getTeacherGradingReleaseGroupId(releasedTeacher);
@@ -2085,26 +2120,42 @@ test("reserve and floor-monitor suggestions exclude same-day duties, correction 
     state.coreReleaseMap = releaseMap;
     state.releaseMap = releaseMap;
 
-    const reserveIds = window.ExamReserveManagerAPI.getAvailable(date, "1").map(item => String(item.id));
+    const reserveCandidates = window.ExamReserveManagerAPI.getAvailable(date, "1");
+    const reserveIds = reserveCandidates.map(item => String(item.id));
     const floorResult = window.ExamFloorMonitorManagerAPI.getCandidates(date, "1", "اختبار أول");
     const floorIds = [
       ...(floorResult.exception || []),
       ...(floorResult.subject || []),
       ...(floorResult.other || [])
     ].map(item => String(item.id));
-    return { reserveIds, floorIds };
+    return {
+      reserveIds, floorIds,
+      expatriateFloorConflict:reserveCandidates.find(item => item.id === "duty-swap-teacher-2")?.conflictReason || "",
+      subjectTeacherCommitteeConflict:reserveCandidates.find(item => item.id === subjectDutyTeacher.id)?.conflictReason || ""
+    };
   }, date);
 
-  for (const id of [
-    "duty-swap-teacher-1",
-    "duty-swap-teacher-2",
-    "duty-swap-teacher-3",
-    "duty-swap-teacher-4",
-    "duty-swap-teacher-5"
-  ]) {
-    expect(result.reserveIds).not.toContain(id);
-    expect(result.floorIds).not.toContain(id);
-  }
+  // A teacher already assigned to a committee stays unavailable for reserve.
+  // Same-day floor duty is a visible priority conflict for expatriates in the
+  // reserve list, but it never makes that teacher eligible for another floor duty.
+  expect(result.reserveIds).not.toContain("duty-swap-teacher-1");
+  expect(result.reserveIds).toContain("duty-swap-teacher-2");
+  expect(result.reserveIds).not.toContain("duty-swap-teacher-3");
+  expect(result.expatriateFloorConflict).toContain("مراقب دور");
+  expect(result.floorIds).not.toContain("duty-swap-teacher-1");
+  expect(result.floorIds).not.toContain("duty-swap-teacher-2");
+  expect(result.floorIds).not.toContain("duty-swap-teacher-3");
+  // Personal exceptions and correction-release days are hard exclusions;
+  // neither nationality nor subject priority may bypass them.
+  expect(result.reserveIds).not.toContain("duty-swap-teacher-4");
+  expect(result.reserveIds).not.toContain("duty-swap-teacher-5");
+  expect(result.floorIds).not.toContain("duty-swap-teacher-4");
+  expect(result.floorIds).not.toContain("duty-swap-teacher-5");
+  // A teacher of the active exam subject is still selectable despite a same-day
+  // committee duty, with the reason visible; the duty never makes them a floor candidate.
+  expect(result.reserveIds).toContain("duty-swap-teacher-7");
+  expect(result.subjectTeacherCommitteeConflict).toContain("مراقبة لجنة");
+  expect(result.floorIds).not.toContain("duty-swap-teacher-7");
   expect(result.reserveIds).toContain("duty-swap-teacher-6");
   expect(result.floorIds).toContain("duty-swap-teacher-6");
 });
@@ -2201,6 +2252,183 @@ test("committee monitor edits can be approved while an unchanged correction warn
   expect(calls.latestCloudPayload().officialEditWorkspace).toBeNull();
 });
 
+test("delete draft discards unsaved interactive seat changes but preserves the official committee roster", async ({ page }) => {
+  const payload = buildWorkspaceApprovalFixture();
+  const calls = await openExam(page, { role:"admin", payload, workspaceMode:false });
+  await expectExamBootComplete(page);
+  const officialBefore = await page.evaluate(() => ({
+    assignment:StorageManager.serialize().officialSnapshot.assignments
+      .find(item => item.uid === "duty-day-one_c1").inv1Id
+  }));
+
+  await ensureDistributionManagerOpen(page, { preserveView:true });
+  await page.locator("#edm-home-edit").click();
+  await expect(page.locator("#edm-workspace-view")).toBeVisible({ timeout:15000 });
+  // Edit mode opens the interactive hour matrix by design. Switch to the
+  // committee board before using its seat-to-storage controls.
+  await page.locator('#edm-interactive-editor [data-editor-view="board"]').click();
+  await page.locator('#edm-interactive-editor [data-editor-store="duty-day-one_c1|inv1"]').click();
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamInteractiveAssignmentEditor.hasUnsavedChanges
+  )).toBe(true);
+
+  const beforeDelete = await page.evaluate(() => ({
+    activeMode:window.ExamDistributionWorkspace.activeMode,
+    editorHasUnsavedChanges:window.ExamInteractiveAssignmentEditor.hasUnsavedChanges,
+    liveSeat:state.assignments.find(item => item.uid === "duty-day-one_c1").inv1?.id || null,
+    officialSeat:StorageManager.serialize().officialSnapshot.assignments
+      .find(item => item.uid === "duty-day-one_c1").inv1Id
+  }));
+  expect(beforeDelete).toEqual({
+    activeMode:"edit", editorHasUnsavedChanges:true, liveSeat:null, officialSeat:officialBefore.assignment
+  });
+
+  page.once("dialog", async dialog => {
+    expect(dialog.message()).toContain("تغييرات غير محفوظة");
+    await dialog.accept();
+  });
+  await page.locator("#exam-workspace-delete-draft").click();
+  // The delete button is hidden immediately while the cloud confirmation is
+  // being processed. Wait for the durable workspace state, not that transient
+  // busy-state visibility change.
+  await expect.poll(() => page.evaluate(() => ({
+    activeMode:window.ExamDistributionWorkspace.activeMode,
+    editDraft:StorageManager.serialize().officialEditWorkspace || null
+  })), { timeout:30000 }).toEqual({ activeMode:null, editDraft:null });
+  await expect(page.locator("#exam-workspace-delete-draft")).toBeHidden();
+
+  const afterDelete = await page.evaluate(() => ({
+    activeMode:window.ExamDistributionWorkspace.activeMode,
+    editorHasUnsavedChanges:window.ExamInteractiveAssignmentEditor.hasUnsavedChanges,
+    editDraft:StorageManager.serialize().officialEditWorkspace || null,
+    officialSeat:StorageManager.serialize().officialSnapshot.assignments
+      .find(item => item.uid === "duty-day-one_c1").inv1Id
+  }));
+  expect(afterDelete).toEqual({
+    activeMode:null, editorHasUnsavedChanges:false, editDraft:null, officialSeat:officialBefore.assignment
+  });
+  expect(calls.latestCloudPayload().officialSnapshot.assignments
+    .find(item => item.uid === "duty-day-one_c1").inv1Id).toBe(officialBefore.assignment);
+});
+
+test("deleting a saved committee draft clears only draft data and preserves the official roster and independent duty ledgers", async ({ page }) => {
+  const payload = buildWorkspaceApprovalFixture();
+  payload.reserveTeacherAssignments = [{
+    date:"2026/12/20", periodId:"1", teacherId:"duty-swap-teacher-6",
+    displayName:"معلم احتياط رسمي", manualOnly:false
+  }];
+  payload.floorMonitorAssignments = [{
+    date:"2026/12/20", periodId:"1", subjectKey:"اختبار اول",
+    teacherId:"duty-swap-teacher-8"
+  }];
+  payload.floorMonitorSubjectLabels = { "2026/12/20|1|اختبار اول":"اختبار أول" };
+  const calls = await openExam(page, { role:"admin", payload, workspaceMode:false });
+  await expectExamBootComplete(page);
+  const officialBefore = await page.evaluate(() => {
+    const envelope = StorageManager.serialize();
+    return {
+      assignments:JSON.stringify(envelope.officialSnapshot.assignments),
+      reserve:JSON.stringify(envelope.reserveTeacherAssignments),
+      floor:JSON.stringify(envelope.floorMonitorAssignments),
+      labels:JSON.stringify(envelope.floorMonitorSubjectLabels)
+    };
+  });
+
+  await ensureDistributionManagerOpen(page, { preserveView:true });
+  await page.locator("#edm-home-new").click();
+  await expect(page.locator("#edm-workspace-view")).toBeVisible({ timeout:15000 });
+  const pausedNewDraft = await page.evaluate(() => window.ExamDistributionWorkspace.pause());
+  expect(pausedNewDraft).toBe(true);
+  const archivedSeed = await page.evaluate(() => {
+    const envelope = StorageManager.serialize();
+    const archivedWorkspace = JSON.parse(JSON.stringify(envelope.workspace));
+    envelope.recoveryWorkspaces = [{
+      archivedAt:"2026-12-22T00:00:00.000Z",
+      reason:"draft-deletion-regression",
+      supersededByDistributionVersion:Number(envelope.officialSnapshot?.distributionVersion || 0),
+      workspace:archivedWorkspace
+    }];
+    return {
+      hydrated:StorageManager.hydrate(envelope, { skipReleaseOptimization:true }),
+      count:StorageManager.serialize().recoveryWorkspaces.length
+    };
+  });
+  expect(archivedSeed).toEqual({ hydrated:true, count:1 });
+  await page.evaluate(() => window.openExamDistributionManager());
+  await expect(page.locator("#edm-home-view")).toBeVisible({ timeout:10000 });
+
+  await page.locator("#edm-home-edit").click();
+  await expect(page.locator("#edm-workspace-view")).toBeVisible({ timeout:15000 });
+  const saved = await page.evaluate(async () => {
+    const replacement = [...state.teachers.omani, ...state.teachers.expat]
+      .find(item => item.id === "duty-swap-teacher-5");
+    const row = state.assignments.find(item => item.uid === "duty-day-one_c1");
+    if (!replacement || !row) throw new Error("The edit fixture is incomplete.");
+    row.inv1 = { ...replacement };
+    return window.ExamDistributionWorkspace.saveDraft();
+  });
+  expect(saved).toBe(true);
+  await expect.poll(() => calls.latestCloudPayload()?.officialEditWorkspace?.mode || null,
+    { timeout:15000 }).toBe("edit");
+  expect(calls.latestCloudPayload().officialSnapshot.assignments
+    .find(item => item.uid === "duty-day-one_c1").inv1Id).toBe("duty-swap-teacher-1");
+  expect(calls.latestCloudPayload().workspace?.mode).toBe("new");
+  const paused = await page.evaluate(() => window.ExamDistributionWorkspace.pause());
+  expect(paused).toBe(true);
+  expect(await page.evaluate(() => window.ExamDistributionWorkspace.activeMode)).toBe(null);
+  await expect(page.locator("#exam-workspace-delete-draft")).toBeVisible();
+  await page.evaluate(() => {
+    localStorage.setItem("exam_control_local_quarantined_cache_v1", JSON.stringify({
+      cacheVersion:2,
+      snapshots:[{
+        cacheVersion:1,
+        baseRevision:1,
+        savedAt:"2026-12-22T00:00:00.000Z",
+        payload:StorageManager.serialize()
+      }]
+    }));
+    document.getElementById("btn-exam-download-local-recovery")?.classList.remove("hidden");
+  });
+
+  page.once("dialog", async dialog => {
+    expect(dialog.message()).toContain("حذف المسودة");
+    expect(dialog.message()).toContain("التشكيلة الرسمية");
+    await dialog.accept();
+  });
+  await page.locator("#exam-workspace-delete-draft").click();
+  await expect(page.locator("#toast-container"))
+    .toContainText("حُذفت جميع المسودات غير المعتمدة", { timeout:20000 });
+
+  const persisted = calls.latestCloudPayload();
+  expect(persisted.workspace).toBeNull();
+  expect(persisted.officialEditWorkspace).toBeNull();
+  expect(persisted.recoveryWorkspaces).toEqual([]);
+  expect(JSON.stringify(persisted.officialSnapshot.assignments)).toBe(officialBefore.assignments);
+  expect(JSON.stringify(persisted.reserveTeacherAssignments)).toBe(officialBefore.reserve);
+  expect(JSON.stringify(persisted.floorMonitorAssignments)).toBe(officialBefore.floor);
+  expect(JSON.stringify(persisted.floorMonitorSubjectLabels)).toBe(officialBefore.labels);
+
+  const local = await page.evaluate(() => {
+    const envelope = StorageManager.serialize();
+    return {
+      mode:window.ExamDistributionWorkspace.activeMode,
+      newDraft:envelope.workspace,
+      editDraft:envelope.officialEditWorkspace,
+      recoveries:envelope.recoveryWorkspaces,
+      assignment:envelope.officialSnapshot.assignments
+        .find(item => item.uid === "duty-day-one_c1").inv1Id,
+      localQuarantine:localStorage.getItem("exam_control_local_quarantined_cache_v1"),
+      recoveryButtonHidden:document.getElementById("btn-exam-download-local-recovery")?.classList.contains("hidden")
+    };
+  });
+  expect(local).toEqual({
+    mode:null, newDraft:null, editDraft:null, recoveries:[], assignment:"duty-swap-teacher-1",
+    localQuarantine:null, recoveryButtonHidden:true
+  });
+  await expect(page.locator("#exam-workspace-delete-draft")).toBeHidden();
+  await expect(page.locator("#exam-workspace-edit")).toBeVisible();
+});
+
 test("edit workspace approval publishes the validated draft and closes the workspace", async ({ page }) => {
   const payload = buildWorkspaceApprovalFixture();
   const calls = await openExam(page, { role: "admin", payload, workspaceMode: false });
@@ -2233,6 +2461,252 @@ test("edit workspace approval publishes the validated draft and closes the works
   expect(stateAfter).toEqual({ mode: null, draft: false, official: "duty-swap-teacher-5" });
 });
 
+
+test("reserve candidate snapshot builds one committee projection for the selected date and period", async ({ page }) => {
+  const payload = buildWorkspaceApprovalFixture();
+  await openExam(page, { role:"admin", payload, workspaceMode:false });
+  await expectExamBootComplete(page);
+  await ensureDistributionManagerOpen(page, { preserveView:true });
+  await page.locator("#edm-home-edit").click();
+  await expect(page.locator("#edm-workspace-view")).toBeVisible({ timeout:15000 });
+
+  const result = await page.evaluate(() => {
+    const original = window.getActiveCommittees;
+    if (typeof original !== "function") throw new Error("The active committee projection is unavailable.");
+    let calls = 0;
+    window.getActiveCommittees = function(...args) {
+      calls++;
+      return original.apply(this, args);
+    };
+    try {
+      const snapshot = ExamReserveManagerAPI.getCandidateSnapshot("2026/12/20", "1");
+      return {
+        projectionCalls:calls,
+        date:snapshot.date,
+        periodId:snapshot.periodId,
+        availableCount:snapshot.availability.length
+      };
+    } finally {
+      window.getActiveCommittees = original;
+    }
+  });
+  expect(result.projectionCalls).toBe(1);
+  expect(result.date).toBe("2026/12/20");
+  expect(result.periodId).toBe("1");
+  expect(result.availableCount).toBeGreaterThan(0);
+});
+
+test("edit workspace uses the changed committee roster for reserve candidates and approval keeps the latest official reserve ledger", async ({ page }) => {
+  const payload = buildWorkspaceApprovalFixture();
+  const calls = await openExam(page, { role:"admin", payload, workspaceMode:false });
+  await expectExamBootComplete(page);
+  await ensureDistributionManagerOpen(page, { preserveView:true });
+  await page.locator("#edm-home-edit").click();
+  await expect(page.locator("#edm-workspace-view")).toBeVisible({ timeout:15000 });
+
+  // Exercise the actual interactive editor actions: move the outgoing teacher
+  // to temporary hold, choose the replacement, and confirm the seat movement.
+  const editor = page.locator("#edm-interactive-editor");
+  await editor.locator('[data-editor-view="board"]').click();
+  await editor.locator('[data-editor-store="duty-day-one_c1|inv1"]').click();
+  await editor.locator('[data-editor-pick-storage="duty-swap-teacher-5"]').click();
+  await editor.locator('[data-editor-drop="true"][data-editor-uid="duty-day-one_c1"][data-editor-slot="inv1"]').click();
+  const movementDialog = editor.locator("#edm-ie-movement-dialog");
+  await expect(movementDialog).toBeVisible();
+  await movementDialog.locator("[data-eame-confirm]").click();
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamInteractiveAssignmentEditor.hasUnsavedChanges
+  )).toBe(false);
+  const availability = await page.evaluate(() => {
+    const outgoing = [...state.teachers.omani, ...state.teachers.expat]
+      .find(item => item.id === "duty-swap-teacher-1");
+    const row = state.assignments.find(item => item.uid === "duty-day-one_c1");
+    if (!outgoing || !row) throw new Error("The edit fixture is incomplete.");
+    const reserveIds = ExamReserveManagerAPI.getAvailable("2026/12/20", "1").map(item => item.id);
+    const floor = ExamFloorMonitorManagerAPI.getCandidates("2026/12/20", "1", "اختبار أول");
+    const floorIds = [...(floor.subject || []), ...(floor.other || [])].map(item => item.id);
+    return {
+      reserveIds, floorIds, replacementId:row.inv1?.id || null,
+      heldIds:window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds
+    };
+  });
+  expect(availability.replacementId).toBe("duty-swap-teacher-5");
+  expect(availability.heldIds).toContain("duty-swap-teacher-1");
+  expect(availability.reserveIds).toContain("duty-swap-teacher-1");
+  expect(availability.floorIds).toContain("duty-swap-teacher-1");
+
+  await page.evaluate(() => {
+    window.__reserveLedgerSaveReleaseBuildCount = 0;
+    window.__reserveLedgerSaveOriginalBuildReleaseMap = ConstraintValidator.buildReleaseMap;
+    ConstraintValidator.buildReleaseMap = function(...args) {
+      window.__reserveLedgerSaveReleaseBuildCount++;
+      return window.__reserveLedgerSaveOriginalBuildReleaseMap.apply(ConstraintValidator, args);
+    };
+  });
+  const saved = await page.evaluate(() =>
+    ExamReserveManagerAPI.save("2026/12/20", "1", ["duty-swap-teacher-1"], [])
+  );
+  expect(saved).toBe(true);
+  await expect.poll(() => calls.latestCloudPayload()?.reserveTeacherAssignments || [],
+    { timeout:15000 }).toContainEqual(expect.objectContaining({
+      date:"2026/12/20", periodId:"1", teacherId:"duty-swap-teacher-1"
+    }));
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds
+  )).not.toContain("duty-swap-teacher-1");
+  const reserveReleaseBuilds = await page.evaluate(() => {
+    const count = window.__reserveLedgerSaveReleaseBuildCount;
+    ConstraintValidator.buildReleaseMap = window.__reserveLedgerSaveOriginalBuildReleaseMap;
+    delete window.__reserveLedgerSaveReleaseBuildCount;
+    delete window.__reserveLedgerSaveOriginalBuildReleaseMap;
+    return count;
+  });
+  expect(reserveReleaseBuilds).toBe(0);
+
+  await ensureDistributionManagerOpen(page, { preserveView:true });
+  await page.locator("#exam-workspace-approve-edit").click();
+  await expect(page.locator("#exam-workspace-status"))
+    .toContainText("التشكيلة الرسمية معروضة", { timeout:20000 });
+
+  const published = calls.latestCloudPayload();
+  expect(published.officialSnapshot.assignments
+    .find(item => item.uid === "duty-day-one_c1").inv1Id).toBe("duty-swap-teacher-5");
+  expect(published.reserveTeacherAssignments).toContainEqual(expect.objectContaining({
+    date:"2026/12/20", periodId:"1", teacherId:"duty-swap-teacher-1"
+  }));
+  expect(published.officialEditWorkspace).toBeNull();
+});
+
+test("new distribution workspace uses its live unassigned committee roster for reserve and floor-monitor candidates", async ({ page }) => {
+  const payload = buildWorkspaceApprovalFixture();
+  const calls = await openExam(page, { role:"admin", payload, workspaceMode:false });
+  await expectExamBootComplete(page);
+  await ensureDistributionManagerOpen(page, { preserveView:true });
+  await page.locator("#edm-home-new").click();
+  await expect(page.locator("#edm-workspace-view")).toBeVisible({ timeout:15000 });
+
+  const result = await page.evaluate(() => {
+    const reserve = ExamReserveManagerAPI.getAvailable("2026/12/20", "1").map(item => item.id);
+    const floor = ExamFloorMonitorManagerAPI.getCandidates("2026/12/20", "1", "اختبار أول");
+    const floorIds = [...(floor.subject || []), ...(floor.other || [])].map(item => item.id);
+    return {
+      mode:window.ExamDistributionWorkspace.activeMode,
+      // Official assignment rows are stored by committee UID; date and stage
+      // metadata are projected from the exam schedule and are not duplicated
+      // into the compact official assignment ledger.
+      officialIds:StorageManager.serialize().officialSnapshot.assignments
+        .filter(item => item.uid === "duty-day-one_c1")
+        .flatMap(item => [item.inv1Id,item.inv2Id]).filter(Boolean),
+      draftIds:state.assignments.filter(item => item.date === "2026/12/20")
+        .flatMap(item => [item.inv1?.id,item.inv2?.id]).filter(Boolean),
+      reserve, floorIds
+    };
+  });
+  expect(result.mode).toBe("new");
+  expect(result.officialIds).toContain("duty-swap-teacher-1");
+  expect(result.draftIds).not.toContain("duty-swap-teacher-1");
+  expect(result.reserve).toContain("duty-swap-teacher-1");
+  expect(result.floorIds).toContain("duty-swap-teacher-1");
+
+  await ensureDistributionManagerOpen(page, { preserveView:true });
+  page.once("dialog", async dialog => await dialog.accept());
+  await page.locator("#exam-workspace-delete-draft").click();
+  await expect(page.locator("#exam-workspace-delete-draft")).toBeHidden({ timeout:20000 });
+  const officialAfter = calls.latestCloudPayload().officialSnapshot.assignments
+    .find(item => item.uid === "duty-day-one_c1").inv1Id;
+  expect(officialAfter).toBe("duty-swap-teacher-1");
+});
+
+test("floor-monitor candidate snapshot builds one live committee projection for every subject card", async ({ page }) => {
+  const payload = buildWorkspaceApprovalFixture();
+  await openExam(page, { role:"admin", payload, workspaceMode:false });
+  await expectExamBootComplete(page);
+  await ensureDistributionManagerOpen(page, { preserveView:true });
+  await page.locator("#edm-home-edit").click();
+  await expect(page.locator("#edm-workspace-view")).toBeVisible({ timeout:15000 });
+
+  const result = await page.evaluate(() => {
+    const original = window.getActiveCommittees;
+    if (typeof original !== "function") throw new Error("The active committee projection is unavailable.");
+    let calls = 0;
+    window.getActiveCommittees = function(...args) {
+      calls++;
+      return original.apply(this, args);
+    };
+    try {
+      const snapshot = ExamFloorMonitorManagerAPI.getCandidateSnapshot();
+      const groups = [...new Map(snapshot.context.exams.map(exam => [
+        [exam.date, exam.periodId, exam.subjectKey].join("|"),
+        { date:exam.date, periodId:exam.periodId, subjectKey:exam.subjectKey }
+      ])).values()];
+      groups.forEach(group => ExamFloorMonitorManagerAPI.getCandidatesFromSnapshot(
+        snapshot, group.date, group.periodId, group.subjectKey
+      ));
+      return { projectionCalls:calls, subjectGroups:groups.length };
+    } finally {
+      window.getActiveCommittees = original;
+    }
+  });
+  expect(result.subjectGroups).toBeGreaterThan(1);
+  expect(result.projectionCalls).toBe(1);
+});
+
+test("edit workspace can publish a freed committee teacher as a floor monitor before committee approval", async ({ page }) => {
+  const payload = buildWorkspaceApprovalFixture();
+  const calls = await openExam(page, { role:"admin", payload, workspaceMode:false });
+  await expectExamBootComplete(page);
+  await ensureDistributionManagerOpen(page, { preserveView:true });
+  await page.locator("#edm-home-edit").click();
+  await expect(page.locator("#edm-workspace-view")).toBeVisible({ timeout:15000 });
+
+  const editor = page.locator("#edm-interactive-editor");
+  await editor.locator('[data-editor-view="board"]').click();
+  await editor.locator('[data-editor-store="duty-day-one_c1|inv1"]').click();
+  await editor.locator('[data-editor-pick-storage="duty-swap-teacher-5"]').click();
+  await editor.locator('[data-editor-drop="true"][data-editor-uid="duty-day-one_c1"][data-editor-slot="inv1"]').click();
+  const movementDialog = editor.locator("#edm-ie-movement-dialog");
+  await expect(movementDialog).toBeVisible();
+  await movementDialog.locator("[data-eame-confirm]").click();
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamInteractiveAssignmentEditor.hasUnsavedChanges
+  )).toBe(false);
+  const saved = await page.evaluate(async () => {
+    const row = state.assignments.find(item => item.uid === "duty-day-one_c1");
+    const heldIds = window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds;
+    if (!heldIds.includes("duty-swap-teacher-1") || row?.inv1?.id !== "duty-swap-teacher-5") {
+      throw new Error("The interactive editor did not release the expected teacher from the committee seat.");
+    }
+    const candidates = ExamFloorMonitorManagerAPI.getCandidates("2026/12/20", "1", "اختبار أول");
+    const candidateIds = [...(candidates.subject || []), ...(candidates.other || [])].map(item => item.id);
+    if (!candidateIds.includes("duty-swap-teacher-1")) {
+      throw new Error("The teacher released from the draft committee was not offered for floor-monitor duty.");
+    }
+    return ExamFloorMonitorManagerAPI.saveSelection(
+      "2026/12/20", "1", "اختبار أول", ["duty-swap-teacher-1"]
+    );
+  });
+  expect(saved).toBe(true);
+  await expect.poll(() => calls.latestCloudPayload()?.floorMonitorAssignments || [],
+    { timeout:15000 }).toContainEqual(expect.objectContaining({
+      date:"2026/12/20", periodId:"1", subjectKey:"اختبار اول", teacherId:"duty-swap-teacher-1"
+    }));
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds
+  )).not.toContain("duty-swap-teacher-1");
+
+  await ensureDistributionManagerOpen(page, { preserveView:true });
+  await page.locator("#exam-workspace-approve-edit").click();
+  await expect(page.locator("#exam-workspace-status"))
+    .toContainText("التشكيلة الرسمية معروضة", { timeout:20000 });
+
+  const published = calls.latestCloudPayload();
+  expect(published.officialSnapshot.assignments
+    .find(item => item.uid === "duty-day-one_c1").inv1Id).toBe("duty-swap-teacher-5");
+  expect(published.floorMonitorAssignments).toContainEqual(expect.objectContaining({
+    date:"2026/12/20", periodId:"1", subjectKey:"اختبار اول", teacherId:"duty-swap-teacher-1"
+  }));
+  expect(published.officialEditWorkspace).toBeNull();
+});
 
 test("independent reserve save survives distribution approval without changing the official committee roster", async ({ page }) => {
   const payload = buildWorkspaceApprovalFixture();
@@ -16139,8 +16613,16 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
   await page.evaluate(() => window.openExamDistributionManager("settings"));
   await page.locator("#btn-floor-monitor-manager").click();
   await expect(page.locator("#modal-floor-monitor-manager")).toBeVisible();
-  await expect(page.locator("#floor-monitor-manager-content .fm-day-card")).toHaveCount(2);
-  await expect(page.locator("#floor-monitor-manager-content .fm-subject-card")).toHaveCount(4);
+  // The redesigned manager shows one selected day and one selected period,
+  // rather than rendering every date/period as a long scrolling form.
+  await expect(page.locator("#floor-monitor-manager-content .fm-day-card")).toHaveCount(1);
+  await expect(page.locator("#floor-monitor-manager-content #fm-date")).toBeVisible();
+  await expect(page.locator("#floor-monitor-manager-content #fm-period")).toBeVisible();
+  await page.locator("#fm-date").selectOption("2026/12/20");
+  await expect(page.locator("#floor-monitor-manager-content .fm-subject-card")).toHaveCount(1);
+  await page.locator("#fm-period").selectOption("2");
+  await expect(page.locator("#floor-monitor-manager-content .fm-subject-card")).toHaveCount(2);
+  await page.locator("#fm-period").selectOption("1");
   const englishCard = page.locator('#floor-monitor-manager-content .fm-subject-card[data-subject-key="اللغه الانجليزيه"]').first();
   await expect(englishCard.locator(".fm-subject-name")).toHaveValue("اللغة الإنجليزية");
 
@@ -16274,15 +16756,44 @@ test("floor-monitor day save removes names independently, preserves eligibility-
   await page.locator("#btn-floor-monitor-manager").click();
   const card = page.locator('#floor-monitor-manager-content .fm-subject-card[data-subject-key="اللغه الانجليزيه"]');
   await expect(card.locator("[data-fm-person-row]")).toHaveCount(2);
+  await page.evaluate(() => {
+    const api = window.ExamDistributionManagerAPI;
+    if (typeof api?.refreshIndependentDutyPanels !== "function") {
+      throw new Error("Targeted independent-duty panel refresh API is unavailable.");
+    }
+    window.__floorPanelRefreshCount = 0;
+    window.__floorPanelRefreshOriginal = api.refreshIndependentDutyPanels;
+    api.refreshIndependentDutyPanels = function(...args) {
+      window.__floorPanelRefreshCount++;
+      return window.__floorPanelRefreshOriginal.apply(this, args);
+    };
+  });
   await card.locator("[data-fm-person-row]").filter({hasText:"اسم خارجي للحذف"})
     .locator("[data-fm-remove-person]").click();
+  await page.evaluate(() => {
+    window.__floorLedgerSaveReleaseBuildCount = 0;
+    window.__floorLedgerSaveOriginalBuildReleaseMap = ConstraintValidator.buildReleaseMap;
+    ConstraintValidator.buildReleaseMap = function(...args) {
+      window.__floorLedgerSaveReleaseBuildCount++;
+      return window.__floorLedgerSaveOriginalBuildReleaseMap.apply(ConstraintValidator, args);
+    };
+  });
   await page.locator('#floor-monitor-manager-content .fm-day-card [data-fm-save-day]').click();
   await expect(page.locator("#toast-container"))
     .toContainText("تم حفظ مراقبي الدور لهذا اليوم مستقلاً.",{timeout:15000});
   await expect.poll(() => calls.latestCloudPayload()?.floorMonitorAssignments || [])
     .toEqual([expect.objectContaining({teacherId:"fm-remove-existing-teacher"})]);
+  const floorReleaseBuilds = await page.evaluate(() => {
+    const count = window.__floorLedgerSaveReleaseBuildCount;
+    ConstraintValidator.buildReleaseMap = window.__floorLedgerSaveOriginalBuildReleaseMap;
+    delete window.__floorLedgerSaveReleaseBuildCount;
+    delete window.__floorLedgerSaveOriginalBuildReleaseMap;
+    return count;
+  });
+  expect(floorReleaseBuilds).toBe(0);
   expect(calls.filter(call => call.action === "save_floor_monitor_assignments")).toHaveLength(1);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+  expect(await page.evaluate(() => window.__floorPanelRefreshCount)).toBe(0);
 
   // Existing saved rows remain removable even if the teacher later becomes ineligible.
   await card.locator("[data-fm-person-row] [data-fm-remove-person]").click();
@@ -16293,6 +16804,17 @@ test("floor-monitor day save removes names independently, preserves eligibility-
   await expect.poll(() => calls.latestCloudPayload()?.floorMonitorAssignments || []).toEqual([]);
   expect(calls.filter(call => call.action === "save_floor_monitor_assignments")).toHaveLength(2);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+  expect(await page.evaluate(() => window.__floorPanelRefreshCount)).toBe(0);
+  await page.locator("#btn-floor-monitor-close").click();
+  await expect(page.locator("#modal-floor-monitor-manager")).toBeHidden();
+  expect(await page.evaluate(() => {
+    const count = window.__floorPanelRefreshCount;
+    window.ExamDistributionManagerAPI.refreshIndependentDutyPanels =
+      window.__floorPanelRefreshOriginal;
+    delete window.__floorPanelRefreshOriginal;
+    delete window.__floorPanelRefreshCount;
+    return count;
+  })).toBe(1);
 
   await page.reload({waitUntil:"domcontentloaded"});
   await expectExamBootComplete(page,15000);
@@ -24476,6 +24998,9 @@ test("cross-duty transfer rejects a teacher in a subject correction-release coho
 
 test("reserve teacher manager saves compact period-specific lists and prints them above floor monitors", async ({ page }) => {
   const payload = buildWorkspaceApprovalFixture();
+  const excludedTeacher = [...payload.teachers.omani, ...payload.teachers.expat]
+    .find(teacher => teacher.id === "duty-swap-teacher-6");
+  excludedTeacher.excludedDates = ["2026/12/20"];
   payload.floorMonitorAssignments = [
     { date:"2026/12/20", periodId:"1", teacherId:"duty-swap-teacher-2" },
     { date:"2026/12/20", periodId:"2", teacherId:"duty-swap-teacher-6" }
@@ -24518,9 +25043,6 @@ test("reserve teacher manager saves compact period-specific lists and prints the
   expect(await page.evaluate(() => window.ExamDistributionWorkspace?.activeMode || null)).toBe(null);
   await expect(page.locator("#btn-exam-reserve-manager")).toBeVisible();
   await page.evaluate(() => {
-    const excludedTeacher = [...state.teachers.omani, ...state.teachers.expat]
-      .find(teacher => teacher.id === "duty-swap-teacher-6");
-    excludedTeacher.excludedDates = ["2026/12/20"];
     const releaseTeacher = [...state.teachers.omani, ...state.teachers.expat]
       .find(teacher => teacher.id === "duty-swap-teacher-9");
     releaseTeacher.subject = "اللغة العربية";
@@ -24546,7 +25068,13 @@ test("reserve teacher manager saves compact period-specific lists and prints the
     .evaluateAll(inputs => inputs.map(input => input.getAttribute("data-reserve-teacher-id")));
   expect(availableIds).toContain("duty-swap-teacher-4");
   expect(availableIds).not.toContain("duty-swap-teacher-1");
-  expect(availableIds).not.toContain("duty-swap-teacher-2");
+  expect(availableIds).toContain("duty-swap-teacher-2");
+  const priorityExpatRow = page.locator("label.erm-check-item").filter({
+    has: page.locator('input[data-reserve-teacher-id="duty-swap-teacher-2"]')
+  });
+  await expect(priorityExpatRow).toContainText("أخصائي");
+  await expect(priorityExpatRow).toContainText("معلم وافد");
+  await expect(priorityExpatRow).toContainText("لديه تكليف مراقب دور في اليوم نفسه");
   expect(availableIds).not.toContain("duty-swap-teacher-7");
   expect(availableIds).not.toContain("duty-swap-teacher-9");
   expect(availableIds).not.toContain("duty-swap-teacher-6");
@@ -24768,6 +25296,10 @@ test("reserve teacher manager derives Grade 11 periods from per-class official s
   expect(await page.evaluate(() => window.ExamDistributionWorkspace?.activeMode || null)).toBe(null);
   await page.locator("#btn-floor-monitor-manager").click();
   await expect(page.locator("#modal-floor-monitor-manager")).toBeVisible();
+  await expect(page.locator("#fm-date")).toHaveValue("2026/12/22");
+  await expect(page.locator("#fm-period")).toHaveValue("1");
+  await page.locator("#fm-period").selectOption("2");
+  await expect(page.locator("#fm-period")).toHaveValue("2");
   const floorPeriodTwo = page.locator('.fm-period-card[data-fm-period="2"]');
   await expect(floorPeriodTwo).toContainText("الفترة الثانية");
   await expect(floorPeriodTwo).toContainText("11:00–13:00");

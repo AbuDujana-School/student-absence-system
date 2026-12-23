@@ -25,9 +25,11 @@
     const modal = $('modal-exam-reserve-manager');
     if (!modal) return;
     modal.classList.remove('hidden');
-    const context = api()?.getContext?.();
-    activeDate = context?.dates?.[0]?.date || '';
-    activePeriodId = context?.dates?.[0]?.periods?.[0]?.id || '';
+    // Let the first render snapshot choose the first official date/period.
+    // Reading the context here and then reading it again for availability
+    // duplicated the full official-state projection on every modal open.
+    activeDate = '';
+    activePeriodId = '';
     selectedIds = new Set();
     manualText = '';
     render();
@@ -59,7 +61,9 @@
       host.innerHTML = '<p class="erm-empty">تعذر تحميل إدارة الاحتياط. أعد تحميل صفحة الكنترول.</p>';
       return;
     }
-    const context = service.getContext();
+    const candidateSnapshot = typeof service.getCandidateSnapshot === 'function'
+      ? service.getCandidateSnapshot(activeDate, activePeriodId) : null;
+    const context = candidateSnapshot?.context || service.getContext();
     if (!context.canOpen) {
       host.innerHTML = '<p class="erm-readonly">إدارة معلمي الاحتياط متاحة لمدير النظام العام فقط.</p>';
       return;
@@ -77,7 +81,9 @@
       host.innerHTML = '<p class="erm-empty">لا توجد فترة اختبار صالحة لهذا اليوم.</p>';
       return;
     }
-    const availability = service.getAvailable(activeDate, activePeriodId) || [];
+    const availability = candidateSnapshot && typeof service.getAvailableFromSnapshot === 'function'
+      ? (service.getAvailableFromSnapshot(candidateSnapshot, activeDate, activePeriodId) || [])
+      : (service.getAvailable(activeDate, activePeriodId) || []);
     const availableIds = new Set(availability.map(person => String(person.id)));
     const selectedSaved = (context.assignments || []).filter(item =>
       String(item.date || '').replace(/-/g,'/').slice(0,10) === activeDate &&
@@ -93,12 +99,22 @@
       '<div class="erm-check-column" data-column="' + (index + 1) + '">' +
       column.map(person => {
         const checked = selectedIds.has(String(person.id));
-        const status = person.isEligible === false ? ' erm-ineligible' : '';
-        const hint = person.isEligible === false ? ' title="هذا الاسم محفوظ سابقاً لكنه لم يعد متاحاً؛ أزل علامة الاختيار لإزالته"' : '';
+        const status = person.isEligible === false ? ' erm-ineligible' :
+          (person.isPriority && person.conflictReason ? ' erm-priority-conflict' : '');
+        const hint = person.conflictReason
+          ? ' title="' + escapeHtml(person.conflictReason) + '"'
+          : '';
+        const specialty = String(person.subject || '').trim();
+        const priority = person.isSubjectTeacher ? 'معلم مادة الاختبار' : person.isExpat ? 'معلم وافد' : '';
+        const locked = person.isEligible === false && !checked;
         return '<label class="erm-check-item' + status + '"' + hint + '>' +
           '<input type="checkbox" data-reserve-teacher-id="' + escapeHtml(person.id) + '"' +
-          (checked ? ' checked' : '') + '>' +
-          '<span>' + escapeHtml(person.name) + '</span></label>';
+          (checked ? ' checked' : '') + (locked ? ' disabled' : '') + '>' +
+          '<span class="erm-person-copy"><strong>' + escapeHtml(person.name) + '</strong>' +
+          '<small>' + escapeHtml(specialty || 'التخصص غير مسجل') +
+          (priority ? ' • ' + escapeHtml(priority) : '') +
+          (person.conflictReason ? ' • ' + escapeHtml(person.conflictReason) : '') +
+          '</small></span></label>';
       }).join('') + '</div>'
     ).join('');
     const dayOptions = dates.map(item =>
@@ -158,9 +174,9 @@
     $('exam-reserve-manager-content')?.addEventListener('change',event => {
       if (event.target.id === 'erm-date') {
         activeDate = event.target.value;
-        const context = api()?.getContext?.();
-        const day = context?.dates?.find(item => item.date === activeDate);
-        activePeriodId = day?.periods?.[0]?.id || '';
+        // The next render captures the day and its first period together with
+        // the matching availability list in one official-state read.
+        activePeriodId = '';
         selectedIds = new Set();
         manualText = '';
         render();

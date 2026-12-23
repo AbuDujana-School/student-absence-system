@@ -2611,13 +2611,15 @@
       .replace(/\s+/g, ' ').trim().toLocaleLowerCase('ar').slice(0, 120);
   }
   let floorMonitorLedgerSaving = false;
-  function getIndependentFloorMonitorContext() {
-    return withReserveOfficialRead(() => {
-    // Use the expanded official committee schedule so Grade 11 per-class
-    // periods and subjects are the same ones used by the committee allocator.
+  function getIndependentFloorMonitorContext(options = {}) {
+    return withActiveCommitteeDutyRead(() => {
+    // Candidate eligibility follows the live edited committee roster when an
+    // official-edit workspace is open, but the independent duty ledger itself
+    // always comes from its separately published official root.
     const schedule = typeof getActiveCommittees === 'function' ? getActiveCommittees() : [];
     const teachers = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])].filter(t => t && t.id);
-    const assignments = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
+    const officialLedgers = options.officialLedgers || getOfficialIndependentLedgerSnapshot();
+    const assignments = officialLedgers.floorMonitorAssignments;
     const coreStats = new Map();
     const allStats = new Map();
     (state.coreTeacherStats || []).forEach(item => {
@@ -2681,8 +2683,7 @@
         nat:String(teacher.nat || '')
       })) : [],
       assignments: canOpen ? assignments.map(item => ({...item})) : [],
-      subjectLabels: canOpen && state.floorMonitorSubjectLabels && typeof state.floorMonitorSubjectLabels === 'object'
-        ? { ...state.floorMonitorSubjectLabels } : {},
+      subjectLabels: canOpen ? { ...officialLedgers.floorMonitorSubjectLabels } : {},
       legacyAssignments,
       canOpen,
       editable: canOpen && !floorMonitorLedgerSaving
@@ -2707,7 +2708,7 @@
       showToast('لم يعد هذا الاختبار موجوداً في الجدول؛ حدّث الصفحة وراجع الجدول.', 'error');
       return false;
     }
-    const roster = withReserveOfficialRead(() =>
+    const roster = withActiveCommitteeDutyRead(() =>
       [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])].map(teacher => ({
         ...teacher,
         excludedDates:Array.isArray(teacher?.excludedDates) ? [...teacher.excludedDates] : []
@@ -2768,10 +2769,10 @@
         showToast('لا يمكن اختيار ' + teacher.name + '؛ لديه تفريغ للتصحيح بتاريخ ' +
           keyDate + ' ولا يجوز تكليفه بمراقبة الدور في يوم تفريغه.', 'warning'); return false;
       }
-      if (withReserveOfficialRead(() => isCoreTeacherUnavailableOnDate(teacher, keyDate))) {
+      if (withActiveCommitteeDutyRead(() => isCoreTeacherUnavailableOnDate(teacher, keyDate))) {
         showToast('لا يمكن اختيار ' + teacher.name + '؛ لديه تكليف للصف الثاني عشر في هذا اليوم.', 'warning'); return false;
       }
-      if (withReserveOfficialRead(() => (state.assignments || []).some(item => dayKey(item.date) === keyDate &&
+      if (withActiveCommitteeDutyRead(() => (state.assignments || []).some(item => dayKey(item.date) === keyDate &&
         [item.inv1?.id, item.inv2?.id, item.inv1Id, item.inv2Id].some(value => String(value || '') === id)))) {
         showToast('لا يمكن اختيار ' + teacher.name + '؛ لديه مراقبة لجنة في اليوم نفسه.', 'warning'); return false;
       }
@@ -2795,7 +2796,10 @@
     try {
       const saved = await window.ExamControlCloud.saveFloorMonitorAssignments(nextAssignments, nextLabels);
       if (saved) {
-        recomputeDerivedState();
+        // This independent ledger does not change committee seats, release decisions,
+        // teacher invigilation hours, or allocation constraints. Updating the official
+        // ledger already updates the live state projection; a full release/fairness
+        // rebuild here would only delay the save and repeat unrelated work.
         setStatus('حُفظ مراقبو الدور مستقلاً وأصبحت أسماؤهم متاحة في كشوف التوقيع والطباعة وواتساب دون اعتماد التشكيلة.', 'good');
         showToast('تم حفظ مراقبي الدور مستقلاً.', 'success');
       }
@@ -2818,14 +2822,44 @@
     return 'manual-floor:typed-' + (hash >>> 0).toString(36);
   }
   async function saveManualFloorMonitorDay(date, rawEntries) {
-    const context = getIndependentFloorMonitorContext();
+    // Capture one official/live read for the whole day transaction. The context,
+    // teacher lookup and candidate sets for each subject are all built inside
+    // that same read so saving never hydrates the official snapshot twice.
+    const keyDate = dayKey(date);
+    const snapshot = withActiveCommitteeDutyRead(() => {
+      const officialLedgers = getOfficialIndependentLedgerSnapshot();
+      const context = getIndependentFloorMonitorContext({ officialLedgers });
+      const teacherById = new Map(context.teachers.map(teacher => [String(teacher.id), teacher]));
+      const candidateIdsByGroup = new Map();
+      if (/^\d{4}\/\d{2}\/\d{2}$/.test(keyDate) &&
+          Array.isArray(rawEntries) && rawEntries.length <= 100 &&
+          context.canOpen && context.editable) {
+        rawEntries.forEach(raw => {
+          const periodId = String(raw?.periodId || '').trim();
+          const subjectKey = floorSubjectKey(raw?.subjectKey || '');
+          if (!periodId || !subjectKey) return;
+          const key = keyDate + '|' + periodId + '|' + subjectKey;
+          if (candidateIdsByGroup.has(key) || !context.exams.some(exam =>
+            exam.date === keyDate && exam.periodId === periodId && exam.subjectKey === subjectKey
+          )) return;
+          const candidateResult = getIndependentFloorMonitorCandidatesFromContext(
+            context, keyDate, periodId, subjectKey, officialLedgers
+          );
+          candidateIdsByGroup.set(key, new Set([
+            ...(candidateResult.exception || []),
+            ...(candidateResult.subject || []),
+            ...(candidateResult.other || [])
+          ].map(item => String(item.id || ''))));
+        });
+      }
+      return { context, officialLedgers, teacherById, candidateIdsByGroup };
+    });
+    const { context, officialLedgers, teacherById, candidateIdsByGroup } = snapshot;
     if (!context.canOpen || !context.editable ||
         !window.ExamControlCloud?.saveFloorMonitorAssignments) {
       showToast('حفظ مراقبي الدور المستقل متاح لمدير النظام العام من النسخة الرسمية فقط.', 'warning');
       return false;
     }
-    const officialLedgers = getOfficialIndependentLedgerSnapshot();
-    const keyDate = dayKey(date);
     if (!/^\d{4}\/\d{2}\/\d{2}$/.test(keyDate) || !Array.isArray(rawEntries) ||
         !rawEntries.length || rawEntries.length > 100) {
       showToast('بيانات اليوم غير مكتملة؛ حدّث الشاشة ثم أعد المحاولة.', 'error');
@@ -2861,12 +2895,7 @@
       }
       const people = [];
       const seenPeople = new Set();
-      const candidateResult = getIndependentFloorMonitorCandidates(keyDate, periodId, subjectKey);
-      const candidateIds = new Set([
-        ...(candidateResult.exception || []),
-        ...(candidateResult.subject || []),
-        ...(candidateResult.other || [])
-      ].map(item => String(item.id || '')));
+      const candidateIds = candidateIdsByGroup.get(keyDate + '|' + periodId + '|' + subjectKey) || new Set();
       // Existing names must remain removable even when their eligibility changed
       // after the original appointment (for example, a new committee duty or
       // correction release). Only newly added teachers must pass current eligibility.
@@ -2886,7 +2915,7 @@
         let personKey;
         let normalizedPerson;
         if (teacherId) {
-          const teacher = context.teachers.find(item => String(item.id) === teacherId);
+          const teacher = teacherById.get(teacherId);
           if (!teacher || (!candidateIds.has(teacherId) && !existingGroupTeacherIds.has(teacherId))) {
             showToast('المعلم المختار لم يعد مؤهلاً أو متاحاً لمراقبة الدور في هذا اليوم؛ راجع التعارضات.', 'warning');
             return false;
@@ -2939,15 +2968,19 @@
         [...retained, ...nextAssignments], labels
       );
       if (saved) {
-        recomputeDerivedState();
+        // This independent ledger does not change committee seats, release decisions,
+        // teacher invigilation hours, or allocation constraints. Updating the official
+        // ledger already updates the live state projection; a full release/fairness
+        // rebuild here would only delay the save and repeat unrelated work.
         setStatus('حُفظت أسماء مراقبي الدور مستقلاً وأصبحت متاحة في كشوف التوقيع والطباعة وواتساب دون اعتماد التشكيلة.', 'good');
         showToast('تم حفظ مراقبي الدور لهذا اليوم مستقلاً.', 'success');
       }
       return saved;
     } finally {
+      // The floor-monitor dialog owns the edited day and redraws that view once
+      // its save promise settles. Do not rebuild the hidden manager details and
+      // orphan panel here as well; they are refreshed when the dialog closes.
       floorMonitorLedgerSaving = false;
-      renderGlobalFloorMonitorOrphans();
-      if (activeDate) renderDetails(activeDate);
     }
   }
 
@@ -2985,7 +3018,10 @@
     try {
       const saved = await window.ExamControlCloud.saveFloorMonitorAssignments(nextAssignments, nextLabels);
       if (saved) {
-        recomputeDerivedState();
+        // This independent ledger does not change committee seats, release decisions,
+        // teacher invigilation hours, or allocation constraints. Updating the official
+        // ledger already updates the live state projection; a full release/fairness
+        // rebuild here would only delay the save and repeat unrelated work.
         setStatus('تم ربط السجل القديم بالمادة وحفظه مستقلاً.', 'good');
         showToast('تم ربط السجل بالمادة وحفظه مستقلاً.', 'success');
       }
@@ -2996,13 +3032,11 @@
       if (activeDate) renderDetails(activeDate);
     }
   }
-  function getIndependentFloorMonitorCandidates(date, periodId, subjectKey) {
-    return withReserveOfficialRead(() => {
-    const context = getIndependentFloorMonitorContext();
+  function getIndependentFloorMonitorCandidatesFromContext(context, date, periodId, subjectKey, officialLedgers) {
     const keyDate = dayKey(date), keyPeriod = String(periodId || ''), keySubject = floorSubjectKey(subjectKey);
     const exams = context.exams.filter(exam => exam.date === keyDate && exam.periodId === keyPeriod && exam.subjectKey === keySubject);
-    if (!exams.length) return { subject:[], other:[] };
-    const existing = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
+    if (!exams.length) return { exception:[], subject:[], other:[] };
+    const existing = officialLedgers.floorMonitorAssignments;
     const currentGroupIds = new Set(existing.filter(item =>
       dayKey(item.date) === keyDate && String(item.periodId || '') === keyPeriod &&
       floorSubjectKey(item.subjectKey || '') === keySubject
@@ -3012,34 +3046,35 @@
     const hasCorrectionRelease = teacher => hasTeacherCorrectionRelease(teacher, keyDate, releaseMap);
     const coreIds = new Set((state.assignments || []).filter(item => dayKey(item.date) === keyDate)
       .flatMap(item => [item.inv1?.id, item.inv2?.id, item.inv1Id, item.inv2Id]).filter(Boolean).map(String));
-    // Only active special-committee duties block a floor-monitor candidate.
-    // Historical assignments from a disabled/unselected special committee remain
-    // preserved in storage but must not make their former teachers unavailable.
     const specialDutyIds = new Set((window.ExamSpecialCommittee?.getActiveRecords?.() || [])
       .filter(item => dayKey(item.date) === keyDate)
       .flatMap(item => [item.inv1?.id, item.inv2?.id, item.inv1Id, item.inv2Id])
       .filter(Boolean).map(String));
-    const reserveDutyIds = new Set((Array.isArray(state.reserveTeacherAssignments) ? state.reserveTeacherAssignments : [])
+    const reserveDutyIds = new Set(officialLedgers.reserveTeacherAssignments
       .filter(item => dayKey(item.date) === keyDate && item.manualOnly !== true)
       .map(item => String(item.teacherId || '')).filter(Boolean));
     const assignedElsewhere = new Set(existing.filter(item => dayKey(item.date) === keyDate &&
       activeFloorPeriodKeys.has(dayKey(item.date) + '|' + String(item.periodId || '')) &&
       !(String(item.periodId || '') === keyPeriod && floorSubjectKey(item.subjectKey || '') === keySubject))
       .map(item => String(item.teacherId || '')));
+    const roster = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])];
+    const sourceById = new Map(roster.filter(item => item?.id).map(item => [String(item.id), item]));
+    const previousFloorDaysByTeacher = new Map();
+    existing.forEach(item => {
+      const id = String(item.teacherId || '');
+      const assignedDate = dayKey(item.date);
+      if (!id || assignedDate === keyDate ||
+          !activeFloorPeriodKeys.has(assignedDate + '|' + String(item.periodId || ''))) return;
+      if (!previousFloorDaysByTeacher.has(id)) previousFloorDaysByTeacher.set(id, new Set());
+      previousFloorDaysByTeacher.get(id).add(assignedDate);
+    });
     const hasKnownHours = value => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value));
     const highestHours = context.teachers.reduce((max, item) => hasKnownHours(item.hours) ? Math.max(max, Number(item.hours)) : max, 0);
     const available = context.teachers.filter(teacher => {
-      const source = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]
-        .find(item => String(item.id) === teacher.id);
-      const previousFloorDays = new Set(existing.filter(item =>
-        String(item.teacherId || '') === teacher.id &&
-        activeFloorPeriodKeys.has(dayKey(item.date) + '|' + String(item.periodId || ''))
-      ).map(item => dayKey(item.date)).filter(value => value && value !== keyDate));
-      const repeatAllowed = !previousFloorDays.size ||
+      const source = sourceById.get(teacher.id);
+      const previousFloorDays = previousFloorDaysByTeacher.get(teacher.id);
+      const repeatAllowed = !previousFloorDays?.size ||
         (hasKnownHours(teacher.hours) && Number(teacher.hours) <= highestHours - 5);
-      // Keep teachers already selected for this exact group visible so the
-      // administrator can remove them even when a later duty made them ineligible.
-      // Newly added candidates still pass every current day/subject constraint.
       if (currentGroupIds.has(teacher.id)) return !!source;
       return source && repeatAllowed && !coreIds.has(teacher.id) &&
         !specialDutyIds.has(teacher.id) && !reserveDutyIds.has(teacher.id) &&
@@ -3051,13 +3086,19 @@
     }).sort((a,b) => (hasKnownHours(a.hours) ? Number(a.hours) : Infinity) -
       (hasKnownHours(b.hours) ? Number(b.hours) : Infinity) || a.name.localeCompare(b.name, 'ar'));
     const isSameSubject = item => item.subjectKey === keySubject;
-    // Retain the legacy key for the manager view, but no date-exempt teacher is
-    // suggested as available for a new floor-monitor assignment.
     return {
       exception:[],
       subject:available.filter(isSameSubject),
       other:available.filter(item => !isSameSubject(item))
     };
+  }
+
+  function getIndependentFloorMonitorCandidates(date, periodId, subjectKey) {
+    return withActiveCommitteeDutyRead(() => {
+      const context = getIndependentFloorMonitorContext();
+      return getIndependentFloorMonitorCandidatesFromContext(
+        context, date, periodId, subjectKey, getOfficialIndependentLedgerSnapshot()
+      );
     });
   }
   async function moveCorrectionReleaseDate(key,targetDate) {
@@ -3212,6 +3253,17 @@
       : callback();
   }
 
+  // During an official-edit workspace, duty candidate checks must see the
+  // edited committee seats: a teacher removed from a seat may be reassigned to
+  // reserve or floor-monitor duty before the committee edit is approved. Outside
+  // that workspace, retain the original official-snapshot read boundary.
+  function withActiveCommitteeDutyRead(callback) {
+    // All active draft modes use their own current committee seats. The
+    // official snapshot is used only while the manager is outside a workspace.
+    if (window.ExamDistributionWorkspace?.activeMode) return callback();
+    return withReserveOfficialRead(callback);
+  }
+
   function getOfficialIndependentLedgerSnapshot() {
     const official = window.ExamDistributionWorkspace?.getOfficialIndependentLedgers?.();
     const source = official && typeof official === 'object' ? official : {
@@ -3230,8 +3282,8 @@
     };
   }
 
-  function getReserveTeacherContext() {
-    return withReserveOfficialRead(() => {
+  function getReserveTeacherContext(options = {}) {
+    return withActiveCommitteeDutyRead(() => {
     // Reserve periods must come from the expanded, effective committee schedule.
     // Raw Grade 11 exam rows can have an empty periodId even when each class has
     // an explicit saved period in g11ClassSettings; reading those rows creates
@@ -3263,33 +3315,39 @@
       periods:[...periods.values()].sort((a,b) =>
         a.startMin-b.startMin || String(a.id).localeCompare(String(b.id),'ar'))
     }));
+    const expatIds = new Set((state.teachers?.expat || []).map(teacher => String(teacher?.id || '')).filter(Boolean));
     const teachers = [
       ...(state.teachers?.omani || []),
       ...(state.teachers?.expat || [])
     ].filter(teacher => teacher && teacher.id).map(teacher => ({
       id:String(teacher.id),
-      name:String(teacher.name || '').trim()
+      name:String(teacher.name || '').trim(),
+      subject:String(teacher.subject || teacher.specialization || teacher.specialty || teacher.subjectName || teacher.major || '').trim(),
+      nat:String(teacher.nat || teacher.nationality || (expatIds.has(String(teacher.id)) ? 'وافد' : '')),
+      isExpat:expatIds.has(String(teacher.id))
     })).filter(teacher => teacher.name);
+    const officialLedgers = options.officialLedgers || getOfficialIndependentLedgerSnapshot();
     const canOpen = examCloudAccess?.canManage === true &&
       examCloudAccess?.isGeneralAdmin === true && !EXAM_COMMITTEES_VIEWER_MODE;
     return {
       dates,
       teachers:canOpen ? teachers : [],
-      assignments:canOpen && Array.isArray(state.reserveTeacherAssignments)
-        ? state.reserveTeacherAssignments.map(item => ({...item})) : [],
+      assignments:canOpen ? officialLedgers.reserveTeacherAssignments.map(item => ({...item})) : [],
+      activeCommittees:canOpen ? schedule : [],
       canOpen,
       editable:canOpen && !saving
     };
     });
   }
 
-  function getAvailableReserveTeachers(date, periodId) {
-    return withReserveOfficialRead(() => {
+  function getAvailableReserveTeachers(date, periodId, options = {}) {
+    return withActiveCommitteeDutyRead(() => {
     const keyDate = dayKey(date), keyPeriod = String(periodId || '').trim();
-    const context = getReserveTeacherContext();
+    const context = options.context || getReserveTeacherContext();
     if (!context.canOpen || !context.dates.some(day =>
       day.date === keyDate && day.periods.some(period => period.id === keyPeriod))) return [];
-    const existing = Array.isArray(state.reserveTeacherAssignments) ? state.reserveTeacherAssignments : [];
+    const officialLedgers = options.officialLedgers || getOfficialIndependentLedgerSnapshot();
+    const existing = officialLedgers.reserveTeacherAssignments;
     const currentRecords = existing.filter(item =>
       dayKey(item.date) === keyDate && String(item.periodId || '') === keyPeriod);
     const currentIds = new Set(currentRecords.filter(item => item.manualOnly !== true)
@@ -3297,8 +3355,11 @@
     // Union the active projection with the persisted state rows. In isolated
     // edit workspaces the active projection can be a filtered view; relying
     // on it alone may omit a real same-day assignment still present in state.
-    const activeCommittees = typeof getActiveCommittees === 'function'
-      ? getActiveCommittees() : [];
+    const activeCommittees = Array.isArray(options.activeCommittees)
+      ? options.activeCommittees
+      : Array.isArray(context.activeCommittees)
+        ? context.activeCommittees
+        : typeof getActiveCommittees === 'function' ? getActiveCommittees() : [];
     const committeeSources = [
       ...(Array.isArray(activeCommittees) ? activeCommittees : []),
       ...(Array.isArray(state.assignments) ? state.assignments : [])
@@ -3307,7 +3368,6 @@
       .filter(item => dayKey(item?.date) === keyDate)
       .flatMap(item => [item?.inv1?.id,item?.inv2?.id,item?.inv1Id,item?.inv2Id])
       .filter(Boolean).map(String));
-    const officialLedgers = getOfficialIndependentLedgerSnapshot();
     const floorIds = new Set(officialLedgers.floorMonitorAssignments
       .filter(item => dayKey(item?.date) === keyDate)
       .map(item => String(item?.teacherId || '')).filter(Boolean));
@@ -3319,18 +3379,54 @@
       .flatMap(item => [item?.inv1?.id,item?.inv2?.id,item?.inv1Id,item?.inv2Id])
       .filter(Boolean).map(String));
     const roster = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])];
+    const sourceById = new Map(roster.filter(item => item?.id).map(item => [String(item.id), item]));
     const hasCorrectionDuty = teacher => hasTeacherCorrectionRelease(teacher, keyDate);
+    const periodSubjects = new Set((context.activeCommittees || activeCommittees || [])
+      .filter(item => dayKey(item?.date) === keyDate &&
+        String(item?.periodId || getExamPeriodId(item) || '') === keyPeriod)
+      .map(item => normalizeTeacherExamSubject(item?.subject || item?.subjectName || ''))
+      .filter(Boolean));
+    const isSameSubjectTeacher = source => {
+      const own = normalizeTeacherExamSubject(source?.subject || source?.specialization || source?.specialty || '');
+      return !!own && periodSubjects.has(own);
+    };
     return context.teachers.map(person => {
       const id = String(person.id);
-      const source = roster.find(item => String(item?.id || '') === id);
-      const isEligible = !!source && !hasTeacherDayException(source, keyDate) &&
-        !reserveIdsOtherPeriods.has(id) && !committeeIds.has(id) && !floorIds.has(id) &&
-        !specialIds.has(id) && !hasCorrectionDuty(source) &&
-        !(typeof isCoreTeacherUnavailableOnDate === 'function' &&
-          isCoreTeacherUnavailableOnDate(source, keyDate));
-      return { ...person, isEligible, isSelected:currentIds.has(id) };
-    }).filter(person => person.isEligible)
-      .sort((a,b) => a.name.localeCompare(b.name,'ar'));
+      const source = sourceById.get(id);
+      // Personal absence/exemption, a reserve in another period, correction
+      // release and Grade 12 duty are hard availability constraints. Priority
+      // candidates may bypass same-day committee, floor-monitor or special-duty
+      // conflicts, but must never bypass these hard exclusions.
+      const hardUnavailableReason = !source ? 'المعلم غير موجود في دليل المعلمين' :
+        hasTeacherDayException(source, keyDate) ? 'لديه استثناء أو إعفاء في هذا اليوم' :
+        reserveIdsOtherPeriods.has(id) ? 'محفوظ في الاحتياط بفترة أخرى من اليوم' :
+        hasCorrectionDuty(source) ? 'لديه تفريغ تصحيح في هذا اليوم' :
+        (typeof isTeacherAssignedToGrade12OnDateForTeacher === 'function' &&
+          isTeacherAssignedToGrade12OnDateForTeacher(source, keyDate)) ? 'لديه تكليف للصف الثاني عشر في هذا اليوم' : '';
+      const dutyConflictReason = committeeIds.has(id) ? 'لديه مراقبة لجنة في اليوم نفسه' :
+        floorIds.has(id) ? 'لديه تكليف مراقب دور في اليوم نفسه' :
+        specialIds.has(id) ? 'لديه تكليف لجنة خاصة في اليوم نفسه' : '';
+      const reason = hardUnavailableReason || dutyConflictReason;
+      const isExpat = person.isExpat === true;
+      const isSubjectTeacher = !!source && isSameSubjectTeacher(source);
+      const isPriority = isExpat || isSubjectTeacher;
+      // Priority allows a visible, explicitly selected exception to a same-day
+      // task conflict only. It does not remove hard exclusions from the roster.
+      const isEligible = !hardUnavailableReason && (!dutyConflictReason || isPriority);
+      const isSelected = currentIds.has(id);
+      return {
+        ...person,
+        subject:String(source?.subject || source?.specialization || source?.specialty || source?.subjectName || source?.major || person.subject || '').trim(),
+        isExpat,
+        isSubjectTeacher,
+        isPriority,
+        isHardUnavailable:!!hardUnavailableReason,
+        isEligible,
+        conflictReason:reason,
+        isSelected
+      };
+    }).filter(person => person.isEligible || (person.isPriority && !person.isHardUnavailable) || person.isSelected)
+      .sort((a,b) => Number(b.isPriority)-Number(a.isPriority) || a.name.localeCompare(b.name,'ar'));
     });
   }
 
@@ -3345,13 +3441,20 @@
   }
 
   async function saveReserveTeacherSelection(date, periodId, selectedIds, manualNames) {
-    const initialContext = getReserveTeacherContext();
-    if (!initialContext.canOpen || !initialContext.editable || !window.ExamControlCloud?.saveReserveAssignments) {
+    const keyDate = dayKey(date), keyPeriod = String(periodId || '').trim();
+    const snapshot = withActiveCommitteeDutyRead(() => {
+      const officialLedgers = getOfficialIndependentLedgerSnapshot();
+      const context = getReserveTeacherContext({ officialLedgers });
+      const available = new Map(getAvailableReserveTeachers(keyDate,keyPeriod, {
+        context, officialLedgers
+      }).map(person => [person.id,person]));
+      return { officialLedgers, context, available };
+    });
+    const { officialLedgers, context, available } = snapshot;
+    if (!context.canOpen || !context.editable || !window.ExamControlCloud?.saveReserveAssignments) {
       showToast('تعذر فتح سجل الاحتياط المستقل؛ تحقق من صلاحية مدير النظام واتصال الكنترول.', 'warning');
       return false;
     }
-    const keyDate = dayKey(date), keyPeriod = String(periodId || '').trim();
-    const context = getReserveTeacherContext();
     const activeDay = context.dates.find(day => day.date === keyDate);
     if (!/^\d{4}\/\d{2}\/\d{2}$/.test(keyDate) ||
         !activeDay || !activeDay.periods.some(period => period.id === keyPeriod)) {
@@ -3361,7 +3464,6 @@
     const ids = [...new Set((Array.isArray(selectedIds) ? selectedIds : [])
       .map(value => String(value || '').trim()).filter(Boolean))];
     const selectedNames = [];
-    const available = new Map(getAvailableReserveTeachers(keyDate,keyPeriod).map(person => [person.id,person]));
     for (const id of ids) {
       const person = available.get(id);
       if (!person || person.isEligible !== true) {
@@ -3396,7 +3498,6 @@
       showToast('الحد الأقصى 80 اسماً للاحتياط في الفترة الواحدة.', 'warning');
       return false;
     }
-    const officialLedgers = getOfficialIndependentLedgerSnapshot();
     const retained = officialLedgers.reserveTeacherAssignments
       .filter(item => !(dayKey(item.date) === keyDate && String(item.periodId || '') === keyPeriod));
     const nextAssignments = [...retained,...selectedNames,...normalizedManual];
@@ -3410,21 +3511,88 @@
       return saved;
     } finally {
       saving = false;
-      if (activeDate) renderDetails(activeDate);
+      // Only the standby panel depends on this ledger. Rebuilding committee rows,
+      // seat policies and floor-monitor controls behind the reserve dialog was
+      // unnecessary work on every save.
+      if (activeDate) renderStandbyAssignments(activeDate);
     }
   }
 
   window.ExamDistributionManagerAPI = {
-    moveCorrectionReleaseDate
+    moveCorrectionReleaseDate,
+    // Called when the independent floor-monitor dialog closes. Refresh only
+    // the dependent side panels, not the full committee table or validation UI.
+    refreshIndependentDutyPanels:function() {
+      renderGlobalFloorMonitorOrphans();
+      if (activeDate) {
+        const list = orderedRecords(activeDate);
+        renderFloorMonitorAssignments(activeDate, list);
+        renderStandbyAssignments(activeDate);
+      }
+      return true;
+    }
   };
   window.ExamReserveManagerAPI = {
     getContext:getReserveTeacherContext,
     getAvailable:getAvailableReserveTeachers,
+    getCandidateSnapshot:function(date, periodId) {
+      return withActiveCommitteeDutyRead(() => {
+        const officialLedgers = getOfficialIndependentLedgerSnapshot();
+        const context = getReserveTeacherContext({ officialLedgers });
+        const day = context.dates.find(item => item.date === dayKey(date)) || context.dates[0];
+        const period = day?.periods.find(item => String(item.id) === String(periodId || '')) ||
+          day?.periods[0] || null;
+        const availability = day && period
+          ? getAvailableReserveTeachers(day.date, period.id, { context, officialLedgers })
+          : [];
+        return {
+          context, officialLedgers,
+          date:day?.date || '',
+          periodId:String(period?.id || ''),
+          availability
+        };
+      });
+    },
+    getAvailableFromSnapshot:function(snapshot, date, periodId) {
+      if (!snapshot?.context || !snapshot?.officialLedgers) return [];
+      if (snapshot.date === dayKey(date) && snapshot.periodId === String(periodId || '')) {
+        return snapshot.availability || [];
+      }
+      return getAvailableReserveTeachers(date, periodId, {
+        context:snapshot.context, officialLedgers:snapshot.officialLedgers
+      });
+    },
     save:saveReserveTeacherSelection
   };
   window.ExamFloorMonitorManagerAPI = {
     getContext:getIndependentFloorMonitorContext,
     getCandidates:getIndependentFloorMonitorCandidates,
+    // A manager render should build the full schedule/teacher context only once,
+    // then reuse it for every subject card in that render.
+    getCandidateSnapshot:function() {
+      return withActiveCommitteeDutyRead(() => {
+        const officialLedgers = getOfficialIndependentLedgerSnapshot();
+        const context = getIndependentFloorMonitorContext({ officialLedgers });
+        // Build every subject card's candidates before leaving the official/live
+        // read. A later card lookup is a Map access only; it must not rehydrate
+        // the entire official snapshot once per subject when no draft is open.
+        const candidateResults = new Map();
+        context.exams.forEach(exam => {
+          const key = [exam.date, exam.periodId, exam.subjectKey].join('|');
+          if (candidateResults.has(key)) return;
+          candidateResults.set(key, getIndependentFloorMonitorCandidatesFromContext(
+            context, exam.date, exam.periodId, exam.subjectKey, officialLedgers
+          ));
+        });
+        return { context, officialLedgers, candidateResults };
+      });
+    },
+    getCandidatesFromSnapshot:function(snapshot, date, periodId, subjectKey) {
+      if (!snapshot?.context || !snapshot?.officialLedgers ||
+          !(snapshot.candidateResults instanceof Map)) return { exception:[], subject:[], other:[] };
+      return snapshot.candidateResults.get([dayKey(date), String(periodId || ''), floorSubjectKey(subjectKey)].join('|')) ||
+        { exception:[], subject:[], other:[] };
+    },
     saveSelection:saveIndependentFloorMonitorSelection,
     saveManualDay:saveManualFloorMonitorDay,
     resolveLegacySelection:resolveLegacyFloorMonitorSelection
