@@ -158,9 +158,11 @@ assert.ok(css.includes('.edm-vacancy-row') && css.includes('@media(max-width:640
 assert.ok(distributionManager.includes('function hasTeacherDayException') &&
   distributionManager.includes('ConstraintValidator.isExcused') &&
   distributionManager.includes('function hasTeacherCorrectionRelease') &&
-  distributionManager.includes('!reserveIdsOtherPeriods.has(id)') &&
-  distributionManager.includes('!hasTeacherDayException(source, keyDate)'),
-  'Reserve candidates must exclude same-day reserves, correction release and date exceptions.');
+  distributionManager.includes("reserveIdsOtherPeriods.has(id) ? 'محفوظ في الاحتياط بفترة أخرى من اليوم'") &&
+  distributionManager.includes("hasTeacherDayException(source, keyDate) ? 'لديه استثناء أو إعفاء في هذا اليوم'") &&
+  distributionManager.includes('const isPriority = isExpat || isSubjectTeacher') &&
+  distributionManager.includes('const isEligible = !reason || isPriority'),
+  'Reserve candidates must exclude assigned teachers by default while retaining the explicitly requested subject-teacher and expatriate priority exceptions with visible conflicts.');
 assert.ok(distributionManager.includes('if (hasTeacherDayException(teacher, keyDate))') &&
   distributionManager.includes('hasTeacherCorrectionRelease(teacher, keyDate, releaseMap)'),
   'Floor-monitor save must revalidate exception and correction-release eligibility.');
@@ -169,9 +171,10 @@ assert.ok(reserveManager.includes('id="erm-manual-names"') && floorMonitorManage
 assert.ok(distributionManager.includes('!reserveDutyIds.has(teacher.id)') &&
   distributionManager.includes('!hasTeacherDayException(source, keyDate)'),
   'Floor-monitor candidates must exclude reserve duties and date exceptions.');
-assert.ok(floorMonitorManager.includes('استثناء/إعفاء فردي في التاريخ نفسه') &&
-  floorMonitorManager.includes('الأسماء المحفوظة سابقاً ظاهرة'),
-  'Floor-monitor manager must explain strict daily availability while preserving saved rows and manual entries.');
+assert.ok(floorMonitorManager.includes('id="fm-date"') &&
+  floorMonitorManager.includes('id="fm-period"') &&
+  floorMonitorManager.includes('الأسماء المحفوظة سابقاً'),
+  'Floor-monitor manager must provide day and period selectors and preserve saved rows and manual entries.');
 assert.ok(distributionManager.includes('getRequiredMonitorCount({ stageId, date })'),
   'Per-date and pre-distribution controls must use the same effective seat-count policy');
 const seatPolicySource = rules.match(/function getRequiredMonitorCount\(committee\) \{[\s\S]*?\n\}/);
