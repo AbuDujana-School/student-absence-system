@@ -251,7 +251,6 @@ $("academicTerm").addEventListener("change",()=>{
  void loadGradeScale(true);
  void loadImports(true);
  void loadImprovementPlans(true);
- void loadReportArchive(true);
 });
 $("classNameSelect").addEventListener("change",()=>{
  updateSelection();
