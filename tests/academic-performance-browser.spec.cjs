@@ -315,7 +315,7 @@ test("mobile workspace fits the viewport without horizontal overflow",async({pag
 
 
 test("improvement plans stay drafts until approval and retain action evidence",async({page})=>{
- const token="f".repeat(64);let planStatus="draft",actionStatus="pending",evidence=[];
+ const token="f".repeat(64);let planStatus="none",actionStatus="pending",evidence=[];
  const planId="11111111-1111-4111-8111-111111111111",actionId="22222222-2222-4222-8222-222222222222";
  await page.addInitScript(value=>sessionStorage.setItem("abuDujana_appSession",value),token);
  await page.route("**/functions/v1/academic-performance",async route=>{
