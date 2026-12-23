@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - "academic-performance/**"
+      - "supabase/functions/academic-performance/**"
+      - "supabase/config.toml"
       - "tests/academic-performance-import.test.mjs"
       - "tests/academic-performance-browser.spec.cjs"
       - "supabase/migrations/*academic_performance*"
@@ -37,6 +39,9 @@ jobs:
       - name: Test standalone UI, worker batch processing and mobile layout
         run: npx playwright test tests/academic-performance-browser.spec.cjs --reporter=line --workers=1
 
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
       - name: Type-check academic access service and run access policy tests
         run: |
           set -euo pipefail
