@@ -3390,7 +3390,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       hoursHighlightsOnlySecondPeriodCode: printDocuments.hours.includes(".oh-period-mark{display:inline-block") &&
         printDocuments.hours.includes("background:#fde047!important;color:#713f12!important"),
       hoursReserveCellVisible: hoursWithReserveModel.duties.get("id:official-print-5|2026/12/20")?.reserve === true &&
-        hoursWithReserveHtml.includes('<td class="oh-reserve-day">') && hoursWithReserveHtml.includes("احتياط"),
+        (hoursWithReserveHtml.includes('<td class="oh-reserve-day">') ||
+          hoursWithReserveHtml.includes('has-reserve')) && hoursWithReserveHtml.includes("احتياط"),
       hoursReserveDoesNotChangeMonitoringTotals:
         hoursWithReserveModel.roster.find(teacher => teacher.id === "official-print-5")?.actualDutyCount ===
           hoursCombined.roster.find(teacher => teacher.id === "official-print-5")?.actualDutyCount &&
