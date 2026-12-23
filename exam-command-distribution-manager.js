@@ -2839,6 +2839,28 @@
       showToast('بيانات اليوم غير مكتملة؛ حدّث الشاشة ثم أعد المحاولة.', 'error');
       return false;
     }
+    // Build the per-subject candidate index before validating the names,
+    // and do it from the single captured day snapshot. This keeps the save path
+    // deterministic and avoids repeating schedule/context construction per entry.
+    const candidateIdsByGroup = withActiveCommitteeDutyRead(() => {
+      const result = new Map();
+      rawEntries.forEach(raw => {
+        const periodId = String(raw?.periodId || '').trim();
+        const subjectKey = floorSubjectKey(raw?.subjectKey || '');
+        if (!periodId || !subjectKey) return;
+        const key = keyDate + '|' + periodId + '|' + subjectKey;
+        if (result.has(key)) return;
+        const candidateResult = getIndependentFloorMonitorCandidatesFromContext(
+          context, keyDate, periodId, subjectKey, officialLedgers
+        );
+        result.set(key, new Set([
+          ...(candidateResult.exception || []),
+          ...(candidateResult.subject || []),
+          ...(candidateResult.other || [])
+        ].map(item => String(item.id || ''))));
+      });
+      return result;
+    });
     const normalizedEntries = [];
     const seenGroups = new Set();
     for (const raw of rawEntries) {
@@ -2910,25 +2932,6 @@
       }
       normalizedEntries.push({ periodId, subjectKey, subjectLabel, names:people });
     }
-    // Reuse the one captured schedule/teacher/ledger snapshot for every
-    // subject in the selected day. The official committee projection is read
-    // only during this synchronous validation pass; no state hydration or
-    // release-planner work is repeated for each subject.
-    const candidateIdsByGroup = withActiveCommitteeDutyRead(() => {
-      const result = new Map();
-      normalizedEntries.forEach(entry => {
-        const key = keyDate + '|' + entry.periodId + '|' + entry.subjectKey;
-        const candidateResult = getIndependentFloorMonitorCandidatesFromContext(
-          context, keyDate, entry.periodId, entry.subjectKey, officialLedgers
-        );
-        result.set(key, new Set([
-          ...(candidateResult.exception || []),
-          ...(candidateResult.subject || []),
-          ...(candidateResult.other || [])
-        ].map(item => String(item.id || ''))));
-      });
-      return result;
-    });
     const groupKeys = new Set(normalizedEntries.map(entry =>
       keyDate + '|' + entry.periodId + '|' + entry.subjectKey
     ));
@@ -3346,7 +3349,6 @@
       .filter(item => dayKey(item?.date) === keyDate)
       .flatMap(item => [item?.inv1?.id,item?.inv2?.id,item?.inv1Id,item?.inv2Id])
       .filter(Boolean).map(String));
-    const officialLedgers = getOfficialIndependentLedgerSnapshot();
     const floorIds = new Set(officialLedgers.floorMonitorAssignments
       .filter(item => dayKey(item?.date) === keyDate)
       .map(item => String(item?.teacherId || '')).filter(Boolean));
@@ -3358,10 +3360,11 @@
       .flatMap(item => [item?.inv1?.id,item?.inv2?.id,item?.inv1Id,item?.inv2Id])
       .filter(Boolean).map(String));
     const roster = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])];
+    const sourceById = new Map(roster.filter(item => item?.id).map(item => [String(item.id), item]));
     const hasCorrectionDuty = teacher => hasTeacherCorrectionRelease(teacher, keyDate);
     return context.teachers.map(person => {
       const id = String(person.id);
-      const source = roster.find(item => String(item?.id || '') === id);
+      const source = sourceById.get(id);
       const isEligible = !!source && !hasTeacherDayException(source, keyDate) &&
         !reserveIdsOtherPeriods.has(id) && !committeeIds.has(id) && !floorIds.has(id) &&
         !specialIds.has(id) && !hasCorrectionDuty(source) &&
