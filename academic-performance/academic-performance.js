@@ -7,7 +7,8 @@ const MAX_FILES_PER_BATCH=20,MAX_BATCH_BYTES=100*1024*1024,MAX_BATCH_ROWS=100000
 let selectedHistoryStudentId=null,historyOffset=0,historyNextOffset=null,historyBusy=false;
 let currentReviewImport=null,reviewNextOffset=null,reviewBusy=false;
 let parsed=[],busy=false,currentBatchId=null,lastImports=[],batchStaged=false;
-const periodAnalyticsCache=new Map(),periodComparisonCache=new Map(),studentTimelineCache=new Map(),studentSearchCache=new Map(),improvementPlanCache=new Map();
+const periodAnalyticsCache=new Map(),periodComparisonCache=new Map(),studentTimelineCache=new Map(),studentSearchCache=new Map(),improvementPlanCache=new Map(),reportArchiveCache=new Map();
+let lastGeneratedReport=null;
 function status(value){$("selectionSummary").textContent=value;}
 function bytes(value){return value<1024?value+" B":value<1048576?(value/1024).toFixed(1)+" KB":(value/1048576).toFixed(1)+" MB";}
 function count(value){return new Intl.NumberFormat("ar-OM").format(value);}
@@ -440,7 +441,7 @@ async function processFiles(){
 
 async function loadImports(force=false){
  if(!liveBootstrap||!$("academicTerm").value)return;
- if(force){periodAnalyticsCache.clear();periodComparisonCache.clear();studentTimelineCache.clear();studentSearchCache.clear();improvementPlanCache.clear();}
+ if(force){periodAnalyticsCache.clear();periodComparisonCache.clear();studentTimelineCache.clear();studentSearchCache.clear();improvementPlanCache.clear();reportArchiveCache.clear();}
  const periodId=$("academicTerm").value;
  if(!force&&lastImportsPeriodId===periodId)return;
  if(importsRequest?.periodId===periodId)return importsRequest.promise;
@@ -551,6 +552,290 @@ async function loadStudentTimeline(studentId,student=null,append=false){
 
 
 
+
+
+const reportTitles={
+ overall:"التقرير العام للتحصيل الدراسي",by_grade:"تقرير التحصيل حسب الصف",by_class:"تقرير التحصيل حسب الشعبة",
+ subject_detail:"التقرير التفصيلي لكل مادة",grade_distribution:"توزيع التقديرات",
+ top_students:"المجيدون والمتفوقون حسب المادة",below_level:"الطلاب دون المستوى",
+ multi_subject_risk:"المتعثرون في عدة مواد",term_comparison:"مقارنة الفصلين",year_comparison:"مقارنة الأعوام",
+ student_profile:"الملف الأكاديمي الفردي",strengths_followups:"جوانب القوة والتطوير",
+ improvement_plans:"خطط التحسين",supervisory_visit_pack:"حقيبة الزيارة الإشرافية"
+};
+function populateReportScopeKeys(){
+ const type=$("reportScopeType").value,key=$("reportScopeKey");key.replaceChildren();
+ const data=liveBootstrap||{},isAdmin=data.principal?.is_general_admin===true;
+ let values=[];
+ if(type==="class")values=data.scope?.classes||[];
+ else if(type==="subject")values=data.scope?.subjects||[];
+ else if(type==="grade")values=isAdmin?[...new Set((data.scope?.classes||[]).map(value=>String(value).split("/")[0]))]:[];
+ else if(type==="school"&&isAdmin)values=["school"];
+ for(const value of values)key.append(option(type==="school"?"المدرسة":value,value));
+}
+function onReportTypeChange(){
+ const type=$("reportType").value,isAdmin=liveBootstrap?.principal?.is_general_admin===true;
+ $("reportStudentIdWrap").hidden=type!=="student_profile";
+ if(type==="student_profile"){
+  if(isAdmin)$("reportScopeType").value="student";
+  $("reportScopeType").disabled=true;
+ }else{
+  $("reportScopeType").disabled=false;
+  if($("reportScopeType").value==="student")$("reportScopeType").value=isAdmin?"school":"class";
+  if(type==="by_grade"&&isAdmin)$("reportScopeType").value="grade";
+  if(type==="by_class")$("reportScopeType").value="class";
+  if(["subject_detail","top_students"].includes(type))$("reportScopeType").value="subject";
+ }
+ populateReportScopeKeys();
+}
+function reportTableSection(title,headers,fields,rows){
+ return {title,headers,fields,rows:Array.isArray(rows)?rows:[]};
+}
+function reportSummaryRows(summary){
+ const labels={student_count:"عدد الطلاب المحتسبين",total_results:"سجلات نتائج المواد",subject_count:"عدد المواد",
+  class_count:"عدد الشعب",pass_rate:"نسبة النجاح",average_normalized_score:"متوسط النسب",
+  students_at_risk:"طلاب لديهم تعثر",students_at_risk_multi_subject:"متعثرون في عدة مواد"};
+ return Object.entries(labels).map(([key,label])=>({metric:label,value:summary?.[key]==null?"—":(["pass_rate","average_normalized_score"].includes(key)?Number(summary[key]).toFixed(1)+"%":summary[key])}));
+}
+function reportDisplayRows(rows,fields){
+ return (rows||[]).map(row=>{
+  const result={...row};
+  for(const field of fields){
+   if(Array.isArray(result[field]))result[field]=result[field].join("، ");
+   if(result[field]&&typeof result[field]==="object")result[field]=JSON.stringify(result[field]);
+  }
+  return result;
+ });
+}
+function renderAcademicReport(snapshot){
+ const host=$("academicReportOutput");host.replaceChildren();
+ const heading=el("h2","",snapshot.title||reportTitles[snapshot.report_type]||"تقرير التحصيل الدراسي");
+ const meta=el("p","ap-report-meta",(snapshot.period_label||"الفترة المحددة")+" • "+(snapshot.scope_label||"النطاق المصرح به")+" • "+(snapshot.generated_at||""));
+ host.append(heading,meta);
+ if(snapshot.intro)host.append(el("p","",snapshot.intro));
+ for(const section of snapshot.sections||[]){
+  host.append(el("h3","",section.title));
+  if(section.text)host.append(el("p","",section.text));
+  if(section.rows?.length){
+   const table=document.createElement("table"),thead=document.createElement("thead"),head=document.createElement("tr");
+   for(const label of section.headers||[])head.append(el("th","",label));
+   thead.append(head);table.append(thead);
+   const tbody=document.createElement("tbody");
+   for(const row of section.rows){
+    const tr=document.createElement("tr");
+    for(const field of section.fields||[])tr.append(el("td","",row[field]==null?"—":row[field]));
+    tbody.append(tr);
+   }
+   table.append(tbody);host.append(table);
+  }else if(!section.text)host.append(el("p","ap-review-muted","لا توجد بيانات معتمدة لهذا القسم في الفترة المحددة."));
+ }
+ if(snapshot.notes?.length){host.append(el("h3","","ملاحظات منهجية"));for(const note of snapshot.notes)host.append(el("p","",note));}
+ host.hidden=false;$("reportOutputActions").hidden=false;
+ $("saveAcademicReport").hidden=!(liveBootstrap?.principal?.is_general_admin===true||liveBootstrap?.capabilities?.can_approve===true);
+ lastGeneratedReport=snapshot;
+}
+async function getPeriodAnalyticsForReport(periodId,scopeType,scopeKey){
+ const className=scopeType==="class"?scopeKey:null,key=periodId+"|"+(className||"*");
+ let analytics=periodAnalyticsCache.get(key);
+ if(!analytics){
+  const response=await academicRequest("period_analytics",{period_id:periodId,class_name:className});
+  analytics=response.analytics||{};periodAnalyticsCache.set(key,analytics);
+ }
+ return analytics;
+}
+async function getPeriodComparisonForReport(periodIds,scopeType,scopeKey){
+ const className=scopeType==="class"?scopeKey:null,key=[...periodIds].sort().join("|")+"|"+(className||"*");
+ let comparison=periodComparisonCache.get(key);
+ if(!comparison){
+  const response=await academicRequest("period_comparison",{period_ids:periodIds,class_name:className});
+  comparison=response.comparison||{};periodComparisonCache.set(key,comparison);
+ }
+ return comparison;
+}
+async function getStudentTimelineForReport(studentId,periodIds){
+ const records=[];let offset=0,pages=0,currentStudent=null;
+ while(pages<12){
+  const key=studentId+"|true|"+offset;let timeline=studentTimelineCache.get(key);
+  if(!timeline){
+   const response=await academicRequest("student_timeline",{student_id:Number(studentId),include_versions:true,offset,limit:100});
+   timeline=response.timeline;studentTimelineCache.set(key,timeline);
+  }
+  currentStudent=timeline.current_student||currentStudent;
+  records.push(...(timeline.records||[]));
+  if(timeline.next_offset==null)break;
+  offset=timeline.next_offset;pages++;
+ }
+ return {current_student:currentStudent,records};
+}
+async function generateAcademicReport(){
+ const type=$("reportType").value,periodId=$("academicTerm").value,isAdmin=liveBootstrap?.principal?.is_general_admin===true;
+ let scopeType=$("reportScopeType").value,scopeKey=$("reportScopeKey").value;
+ if(!periodId){$("academicReportStatus").textContent="اختر الفترة الدراسية أولاً.";return;}
+ if(type==="student_profile"){
+  if(!isAdmin){$("academicReportStatus").textContent="الملف الأكاديمي الفردي وحفظه متاحان لمدير النظام العام فقط.";return;}
+  scopeType="student";scopeKey=$("reportStudentId").value.trim();
+  if(!/^\d{1,18}$/.test(scopeKey)){alert("أدخل الرقم الداخلي الصحيح للطالب.");return;}
+ }
+ if(type!=="student_profile"&&!scopeKey){$("academicReportStatus").textContent="اختر نطاق التقرير أولاً.";return;}
+ const periodRecords=liveBootstrap?.archive?.academic_periods||[];
+ const periodLabel=id=>{
+  const period=periodRecords.find(item=>item.id===id),year=liveBootstrap?.archive?.academic_years?.find(item=>item.id===period?.academic_year_id);
+  return (year?.label||"عام غير محدد")+" — "+(period?.term_code==="first"?"الفصل الأول":"الفصل الثاني");
+ };
+ $("generateAcademicReport").disabled=true;$("academicReportStatus").textContent="جارٍ إعداد التقرير من البيانات المعتمدة…";
+ try{
+  let sourcePeriodIds=[periodId],sections=[],intro="",summary={},reportPeriodLabel=periodLabel(periodId);
+  if(type==="term_comparison"||type==="year_comparison"){
+   const a=$("comparisonPeriodA").value,b=$("comparisonPeriodB").value,pa=periodRecords.find(item=>item.id===a),pb=periodRecords.find(item=>item.id===b);
+   if(!a||!b||a===b)throw new Error("اختر فترتين مختلفتين من لوحة المقارنة.");
+   if(type==="term_comparison"&&(pa?.academic_year_id!==pb?.academic_year_id||pa?.term_code===pb?.term_code))throw new Error("مقارنة الفصلين تتطلب الفصل الأول والثاني من العام الدراسي نفسه.");
+   if(type==="year_comparison"&&(pa?.academic_year_id===pb?.academic_year_id||pa?.term_code!==pb?.term_code))throw new Error("مقارنة الأعوام تتطلب العامين المختلفين والفصل الدراسي نفسه.");
+   sourcePeriodIds=[a,b];reportPeriodLabel=periodLabel(a)+" ↔ "+periodLabel(b);
+   const comparison=await getPeriodComparisonForReport(sourcePeriodIds,scopeType,scopeKey);
+   sections.push(reportTableSection("ملخص الفترتين",["العام","الفصل","الطلاب","سجلات النتائج","نسبة النجاح","متوسط النسب"],
+    ["academic_year_label","term_code","student_count","result_count","pass_rate","average_normalized_score"],
+    (comparison.periods||[]).map(row=>({...row,term_code:row.term_code==="first"?"الفصل الأول":"الفصل الثاني",pass_rate:row.pass_rate==null?"—":row.pass_rate+"%",average_normalized_score:row.average_normalized_score==null?"—":row.average_normalized_score+"%"}))));
+   let subjectRows=comparison.subjects||[];
+   if(scopeType==="subject")subjectRows=subjectRows.filter(row=>row.subject_name===scopeKey);
+   if(scopeType==="class")subjectRows=subjectRows.filter(row=>row.class_name===scopeKey);
+   sections.push(reportTableSection("مقارنة نتائج المواد والشعب",["العام","الفصل","المادة","الشعبة","الطلاب","نسبة النجاح","متوسط النسب"],
+    ["academic_year_label","term_code","subject_name","class_name","student_count","pass_rate","average_normalized_score"],
+    subjectRows.map(row=>({...row,term_code:row.term_code==="first"?"الفصل الأول":"الفصل الثاني",pass_rate:row.pass_rate==null?"—":row.pass_rate+"%",average_normalized_score:row.average_normalized_score==null?"—":row.average_normalized_score+"%"}))));
+   sections.push(reportTableSection("تداخل الدفعات",["طلاب مشتركون","إجمالي الطلاب في الفترتين","نسبة التداخل"],
+    ["shared_student_count","union_student_count","overlap_rate"],[{...comparison.cohort,overlap_rate:comparison.cohort?.overlap_rate==null?"—":comparison.cohort.overlap_rate+"%"}]));
+   intro="تُعرض مقارنة وصفية مع إظهار حجم كل دفعة ونسبة الطلاب المشتركين، ولا تُفسر فروق النسب دون مراعاة تغير الدفعة والمادة.";
+  }else if(type==="student_profile"){
+   const allPeriods=periodRecords.slice(-12).map(item=>item.id);sourcePeriodIds=allPeriods.length?allPeriods:[periodId];
+   const timeline=await getStudentTimelineForReport(scopeKey,sourcePeriodIds);
+   const studentName=timeline.current_student?.student_name||timeline.records?.[0]?.source_name_snapshot||"الطالب";
+   sections.push(reportTableSection("المسار الأكاديمي عبر الصفوف والسنوات",["العام","الفصل","الصف / الشعبة","المادة","الاسم في الكشف","الدرجة","التقدير","حالة النتيجة"],
+    ["academic_year_label","term_label","class_name","subject_name","source_name_snapshot","score","grade_label_snapshot","result_status"],
+    (timeline.records||[]).map(row=>({...row,term_label:row.term_code==="first"?"الفصل الأول":"الفصل الثاني"}))));
+   intro="الطالب: "+studentName+" • الرقم الداخلي: "+scopeKey+". يحتفظ التقرير بالاسم والشعبة كما ظهرا في كل كشف، ويربطها بهوية الطالب الثابتة.";
+  }else{
+   const analytics=await getPeriodAnalyticsForReport(periodId,scopeType,scopeKey);
+   summary=analytics.summary||{};
+   const classes=analytics.classes||[],subjects=analytics.subjects||[];
+   const filteredClasses=scopeType==="grade"?classes.filter(row=>String(row.class_name).split("/")[0]===scopeKey):classes;
+   const filteredSubjects=scopeType==="subject"?subjects.filter(row=>row.subject_name===scopeKey):scopeType==="class"?subjects.filter(row=>row.class_name===scopeKey):subjects;
+   const risk=analytics.students_at_risk||[],top=analytics.top_students||[];
+   if(type==="overall"){
+    sections.push(reportTableSection("المؤشرات العامة",["المؤشر","القيمة"],["metric","value"],reportSummaryRows(summary)));
+    sections.push(reportTableSection("التحصيل حسب الشعبة",["الشعبة","الطلاب","سجلات المواد","نسبة النجاح","متوسط النسب"],["class_name","student_count","result_count","pass_rate","average_normalized_score"],filteredClasses));
+    sections.push(reportTableSection("التحصيل حسب المادة",["المادة","الشعبة","الطلاب","نسبة النجاح","متوسط النسب"],["subject_name","class_name","student_count","pass_rate","average_normalized_score"],filteredSubjects));
+   }else if(type==="by_grade"){
+    sections.push(reportTableSection("الشعب التابعة للصف "+scopeKey,["الشعبة","الطلاب","سجلات المواد","نسبة النجاح","متوسط النسب"],["class_name","student_count","result_count","pass_rate","average_normalized_score"],filteredClasses));
+   }else if(type==="by_class"){
+    sections.push(reportTableSection("نتائج الشعبة "+scopeKey,["المادة","الطلاب","سجلات النتائج","نسبة النجاح","متوسط النسب"],["subject_name","student_count","result_count","pass_rate","average_normalized_score"],filteredSubjects));
+   }else if(type==="subject_detail"){
+    sections.push(reportTableSection("تفصيل نتائج مادة "+scopeKey,["الشعبة","الطلاب","سجلات النتائج","متوسط النسب","نسبة النجاح","التقديرات"],["class_name","student_count","result_count","average_normalized_score","pass_rate","grade_counts"],filteredSubjects));
+   }else if(type==="grade_distribution"){
+    const counts=analytics.grade_counts||{},rows=Object.entries(counts).map(([grade,count])=>({grade,count}));
+    sections.push(reportTableSection("توزيع تقديرات سجلات المواد",["التقدير","عدد السجلات"],["grade","count"],rows));
+   }else if(type==="top_students"){
+    const rows=top.filter(row=>scopeType==="subject"?row.subject_name===scopeKey:scopeType==="class"?row.class_name===scopeKey:true)
+     .map(row=>({...row,normalized_score:row.normalized_score==null?"—":row.normalized_score+"%"}));
+    sections.push(reportTableSection("أعلى النتائج داخل كل مادة وشعبة",["المادة","الشعبة","الطالب","النسبة","التقدير","الترتيب"],["subject_name","class_name","student_name","normalized_score","grade_label_snapshot","subject_rank"],rows));
+    intro="الترتيب داخل المادة والشعبة فقط؛ لا يُنشأ متوسط موزون بين المواد ولا ترتيب مدرسي شامل دون أوزان رسمية معتمدة.";
+   }else if(type==="below_level"||type==="multi_subject_risk"){
+    const rows=risk.filter(row=>type==="below_level"?Number(row.failed_subject_count)>=1:Number(row.failed_subject_count)>=2)
+     .map(row=>({...row,class_names:(row.class_names||[]).join("، "),failed_subjects:(row.failed_subjects||[]).join("، ")}));
+    sections.push(reportTableSection(type==="below_level"?"طلاب لديهم تعثر في مادة واحدة أو أكثر":"طلاب متعثرون في مادتين أو أكثر",["الطالب","الشعب التاريخية","عدد المواد المتعثرة","المواد"],["student_name","class_names","failed_subject_count","failed_subjects"],rows));
+   }else if(type==="strengths_followups"){
+    sections.push(reportTableSection("شعب أعلى من متوسط المادة نفسها",["المادة","الشعبة","نسبة النجاح","متوسط المادة","الفرق بالنقاط"],["subject_name","class_name","pass_rate","subject_pass_rate","pass_rate_difference"],analytics.relative_strengths||[]));
+    sections.push(reportTableSection("شعب أقل من متوسط المادة نفسها",["المادة","الشعبة","نسبة النجاح","متوسط المادة","الفرق بالنقاط"],["subject_name","class_name","pass_rate","subject_pass_rate","pass_rate_difference"],analytics.relative_followups||[]));
+    intro="هذه مؤشرات مقارنة وصفية داخل المادة نفسها؛ لا تثبت سبباً ولا تستنتج مهارة فردية.";
+   }else if(type==="improvement_plans"||type==="supervisory_visit_pack"){
+    const response=await academicRequest("plan_list",{period_id:periodId}),plans=Array.isArray(response.plans)?response.plans:[];
+    const planRows=plans.map(plan=>({title:plan.title,scope:plan.scope_type+" • "+plan.scope_key,status:plan.status,focus_area:plan.focus_area,actions:(plan.actions||[]).length,approved_by:plan.approved_by||"—"}));
+    sections.push(reportTableSection("خطط التحسين وحالة اعتمادها",["الخطة","النطاق","الحالة","مجال التركيز","الإجراءات","اعتمدها"],["title","scope","status","focus_area","actions","approved_by"],planRows));
+    if(type==="supervisory_visit_pack"){
+     sections.unshift(reportTableSection("مؤشرات التحصيل",["المؤشر","القيمة"],["metric","value"],reportSummaryRows(summary)));
+     sections.push(reportTableSection("مجالات المتابعة النسبية",["المادة","الشعبة","نسبة النجاح","متوسط المادة","الفرق"],["subject_name","class_name","pass_rate","subject_pass_rate","pass_rate_difference"],analytics.relative_followups||[]));
+     sections.push(reportTableSection("الطلاب الذين يحتاجون متابعة",["الطالب","عدد المواد المتعثرة","المواد"],["student_name","failed_subject_count","failed_subjects"],risk.map(row=>({...row,failed_subjects:(row.failed_subjects||[]).join("، ")}))));
+    }
+   }
+  }
+  const scopeLabel=scopeType==="school"?"المدرسة كاملة":scopeType==="grade"?"الصف "+scopeKey:scopeType==="class"?"الشعبة "+scopeKey:scopeType==="subject"?"المادة "+scopeKey:"الطالب "+scopeKey;
+  const snapshot={report_type:type,title:reportTitles[type],period_id:periodId,source_period_ids:sourcePeriodIds,
+   period_label:reportPeriodLabel,scope_type:scopeType,scope_key:scopeKey,scope_label:scopeLabel,
+   generated_at:new Date().toLocaleString("ar-OM"),summary,sections,intro,
+   notes:["تُبنى البيانات من الكشوف المعتمدة فقط.","الخانة الفارغة والحالة غير الرقمية لا تُعامل كدرجة صفرية.",
+    "لا يُستخدم متوسط غير موزون بين المواد للحكم على الطالب.","تُحفظ أرقام الفترات ومصادر الاستيراد عند أرشفة النسخة."]};
+  renderAcademicReport(snapshot);
+  $("academicReportStatus").textContent="تم إنشاء التقرير من البيانات المتاحة والمعتمدة.";
+ }catch(error){$("academicReportOutput").hidden=true;$("reportOutputActions").hidden=true;$("academicReportStatus").textContent=error?.message||"تعذر إنشاء التقرير.";}
+ finally{$("generateAcademicReport").disabled=false;}
+}
+async function saveAcademicReport(){
+ if(!lastGeneratedReport)return;
+ const snapshot=lastGeneratedReport;
+ $("saveAcademicReport").disabled=true;
+ try{
+  const result=await academicRequest("report_save",{
+   period_id:snapshot.period_id,source_period_ids:snapshot.source_period_ids,
+   report_type:snapshot.report_type,scope_type:snapshot.scope_type,scope_key:snapshot.scope_key,
+   title:snapshot.title,snapshot,source_metadata:{generated_at:snapshot.generated_at,scope_label:snapshot.scope_label}
+  });
+  reportArchiveCache.delete(snapshot.period_id);
+  await loadReportArchive(true);
+  $("academicReportStatus").textContent="حُفظت النسخة رقم "+result.saved_report.version+" في الأرشيف مع مصادرها.";
+ }catch(error){$("academicReportStatus").textContent=error?.message||"تعذر حفظ التقرير في الأرشيف.";}
+ finally{$("saveAcademicReport").disabled=false;}
+}
+async function loadReportArchive(force=false){
+ const periodId=$("academicTerm").value;if(!periodId||!liveBootstrap?.capabilities?.can_view)return;
+ if(reportArchiveCache.has(periodId)&&!force){renderReportArchive(reportArchiveCache.get(periodId));return;}
+ try{
+  const data=await academicRequest("report_list",{period_id:periodId}),reports=Array.isArray(data.reports)?data.reports:[];
+  reportArchiveCache.set(periodId,reports);renderReportArchive(reports);
+ }catch(error){$("academicReportArchive").replaceChildren(renderHistoryEmpty(error?.message||"تعذر تحميل أرشيف التقارير."));}
+}
+function renderReportArchive(reports){
+ const host=$("academicReportArchive");host.replaceChildren();
+ if(!reports.length){host.append(renderHistoryEmpty("لا توجد نسخ تقارير محفوظة لهذه الفترة."));return;}
+ for(const report of reports){
+  const item=el("div","ap-report-archive-item"),info=el("div","");
+  info.append(el("strong","",report.title),el("small","",(reportTitles[report.report_type]||report.report_type)+" • نسخة "+report.latest_version+" • "+(report.generated_at||"")));
+  const button=el("button","ap-secondary","فتح النسخة");button.type="button";button.addEventListener("click",()=>void openSavedAcademicReport(report.id,report.latest_version));
+  item.append(info,button);host.append(item);
+ }
+}
+async function openSavedAcademicReport(reportId,version){
+ try{
+  const data=await academicRequest("report_get",{report_id:reportId,version});
+  const snapshot=data.saved_report?.version?.snapshot;
+  if(!snapshot)throw new Error("نسخة التقرير غير متاحة.");
+  renderAcademicReport(snapshot);lastGeneratedReport=null;
+  $("saveAcademicReport").hidden=true;
+  $("academicReportStatus").textContent="تم فتح نسخة محفوظة من الأرشيف.";
+ }catch(error){$("academicReportStatus").textContent=error?.message||"تعذر فتح التقرير المحفوظ.";}
+}
+function printAcademicReport(){
+ if(!lastGeneratedReport&&!$("academicReportOutput").innerHTML)return;
+ document.body.classList.add("ap-print-report");
+ const cleanup=()=>document.body.classList.remove("ap-print-report");
+ window.addEventListener("afterprint",cleanup,{once:true});window.print();setTimeout(cleanup,1500);
+}
+function downloadAcademicWord(){
+ if(!$("academicReportOutput").innerHTML)return;
+ const title=lastGeneratedReport?.title||"تقرير التحصيل الدراسي";
+ const html='<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><style>body{font-family:Tahoma,Arial;direction:rtl;color:#294b55}h2{color:#173b49}h3{color:#235b56;border-bottom:1px solid #ddd;padding-bottom:6px}table{width:100%;border-collapse:collapse;margin:10px 0}th,td{border:1px solid #ddd;padding:7px;text-align:right}th{background:#edf4ef}</style></head><body>'+ $("academicReportOutput").outerHTML +'</body></html>';
+ const blob=new Blob(["\ufeff",html],{type:"application/msword"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download=title.replace(/[\\/:*?"<>|]/g,"-")+".doc";a.click();URL.revokeObjectURL(url);
+}
+function downloadAcademicCsv(){
+ if(!lastGeneratedReport)return;
+ const rows=[];
+ for(const section of lastGeneratedReport.sections||[]){
+  rows.push([section.title]);
+  rows.push(section.headers||[]);
+  for(const row of section.rows||[])rows.push((section.fields||[]).map(field=>row[field]??""));
+  rows.push([]);
+ }
+ const csv="\ufeff"+rows.map(row=>row.map(value=>'"'+String(value??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
+ const blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download=(lastGeneratedReport.title||"academic-report").replace(/[\\/:*?"<>|]/g,"-")+".csv";a.click();URL.revokeObjectURL(url);
+}
 
 function populatePlanScopeKeys(){
  const type=$("planScopeType").value,key=$("planScopeKey");key.replaceChildren();
