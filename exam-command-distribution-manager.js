@@ -3400,8 +3400,8 @@
       const hardUnavailableReason = !source ? 'المعلم غير موجود في دليل المعلمين' :
         hasTeacherDayException(source, keyDate) ? 'لديه استثناء أو إعفاء في هذا اليوم' :
         hasCorrectionDuty(source) ? 'لديه تفريغ تصحيح في هذا اليوم' :
-        (typeof isCoreTeacherUnavailableOnDate === 'function' &&
-          isCoreTeacherUnavailableOnDate(source, keyDate)) ? 'لديه تكليف للصف الثاني عشر في هذا اليوم' : '';
+        (typeof isTeacherAssignedToGrade12OnDateForTeacher === 'function' &&
+          isTeacherAssignedToGrade12OnDateForTeacher(source, keyDate)) ? 'لديه تكليف للصف الثاني عشر في هذا اليوم' : '';
       const dutyConflictReason = reserveIdsOtherPeriods.has(id) ? 'محفوظ في الاحتياط بفترة أخرى من اليوم' :
         committeeIds.has(id) ? 'لديه مراقبة لجنة في اليوم نفسه' :
         floorIds.has(id) ? 'لديه تكليف مراقب دور في اليوم نفسه' :
