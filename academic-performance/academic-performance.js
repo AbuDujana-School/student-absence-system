@@ -739,7 +739,8 @@ async function generateAcademicReport(){
    intro="الطالب: "+studentName+" • الرقم الداخلي: "+scopeKey+". يحتفظ التقرير بالاسم والشعبة كما ظهرا في كل كشف، ويربطها بهوية الطالب الثابتة."+
     (timeline.has_more?" • عُرضت أول 500 نتيجة معتمدة؛ يوجد سجل أقدم يتطلب صفحة إضافية.":"");
   }else{
-   const analytics=await getPeriodAnalyticsForReport(periodId,scopeType,scopeKey);
+   const analyticsScopeType=type==="strengths_followups"&&scopeType==="class"?"all":scopeType;
+   const analytics=await getPeriodAnalyticsForReport(periodId,analyticsScopeType,scopeKey);
    summary=analytics.summary||{};
    const classes=analytics.classes||[],subjects=analytics.subjects||[];
    const filteredSubjects=scopeType==="subject"?subjects.filter(row=>row.subject_name===scopeKey):
