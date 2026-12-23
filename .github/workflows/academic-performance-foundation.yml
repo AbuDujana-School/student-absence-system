@@ -115,5 +115,7 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223230000_academic_performance_student_search_scope.sql
       - name: Combine academic request context into one scoped RPC
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223240000_academic_performance_request_context.sql
+      - name: Freeze period timetable versions when import batches are created
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223250000_academic_period_timetable_snapshots.sql
       - name: Verify RLS, private source storage, immutable snapshots, RPC grants, matching, approval, identity and version replacement
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/academic_performance_schema_test.sql
