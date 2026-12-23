@@ -505,7 +505,7 @@ async function loadStudentTimeline(studentId,student=null,append=false){
   const timeline=data.timeline;
   if(!append&&timeline.current_student){
    $("historyStudentName").textContent=String(timeline.current_student.current_name||student?.student_name||"السجل الأكاديمي");
-   $("historyStudentCurrentClass").textContent="الشعبة الحالية: "+String(timeline.current_student.current_class_name||student?.class_name||"—");
+   $("historyStudentCurrentClass").textContent="الشعبة الحالية: "+String(timeline.current_student.current_class_name||"غير متاحة ضمن نطاق الصلاحية");
   }
   if(!append)$("historyRecords").replaceChildren();
   else $("historyRecords").querySelectorAll(".ap-history-empty").forEach(node=>node.remove());
