@@ -204,17 +204,26 @@ function matchStudentByFullName(name,targetClass,roster){
 }
 function calculateStatistics(records,scale={}){
   const source=Array.isArray(records)?records:[];
-  const seen=new Set(),valid=[],duplicateCount=0;
+  const seen=new Set(),valid=[];
+  let excludedCount=0,missingScoreCount=0,duplicateCount=0;
   for(const item of source){
-    if(!item||item.score===null||item.score===undefined||!Number.isFinite(Number(item.score))||
-       (item.resultStatus&&item.resultStatus!=="included")||(!item.resultStatus&&isExcludedStatus(item.status)))continue;
-    const key=item.studentId!=null?"id:"+item.studentId:
-      "name:"+normalizeStudentName(item.normalizedName||item.originalName||item.student_name||"");
-    if(seen.has(key))continue;
+    if(!item)continue;
+    if((item.resultStatus&&item.resultStatus!=="included")||(!item.resultStatus&&isExcludedStatus(item.status))){
+      excludedCount++;continue;
+    }
+    if(item.score===null||item.score===undefined||!Number.isFinite(Number(item.score))){
+      missingScoreCount++;continue;
+    }
+    const name=normalizeStudentName(item.normalizedName||item.originalName||item.student_name||"");
+    const key=item.studentId!=null?"id:"+item.studentId:"name:"+name;
+    if(seen.has(key)){duplicateCount++;continue;}
     seen.add(key);
     const score=Number(item.score),maximum=parseNumericValue(item.maxScore);
-    valid.push({score,normalizedScore:maximum!==null&&maximum>0?score/maximum*100:score,
-      gradeLabel:cleanText(item.gradeLabel||"")||"غير مصنف"});
+    valid.push({
+      score,
+      normalizedScore:maximum!==null&&maximum>0?score/maximum*100:score,
+      gradeLabel:cleanText(item.gradeLabel||"")||"غير مصنف"
+    });
   }
   const scores=valid.map(item=>item.normalizedScore).sort((a,b)=>a-b);
   const rawScores=valid.map(item=>item.score);
@@ -227,9 +236,7 @@ function calculateStatistics(records,scale={}){
   const middle=Math.floor(scores.length/2);
   const median=!scores.length?null:(scores.length%2?scores[middle]:(scores[middle-1]+scores[middle])/2);
   return{
-    includedCount:scores.length,
-    excludedCount:source.filter(item=>item&&item.resultStatus&&item.resultStatus!=="included").length,
-    duplicateCount:Math.max(0,source.length-valid.length-source.filter(item=>item&&item.resultStatus&&item.resultStatus!=="included").length),
+    includedCount:scores.length,excludedCount,missingScoreCount,duplicateCount,
     average:scores.length?total/scores.length:null,
     rawAverage:rawScores.length?rawScores.reduce((sum,value)=>sum+value,0)/rawScores.length:null,
     median,highest:scores.length?scores[scores.length-1]:null,lowest:scores.length?scores[0]:null,
