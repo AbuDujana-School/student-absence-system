@@ -98,6 +98,41 @@ function canonicalExamJson(value) {
   return JSON.stringify(value);
 }
 
+function rebaseExamIndependentLedgerWorkspaceRecord(workspace, officialLedgers, previousOfficialLedgers) {
+  if (!workspace || typeof workspace !== 'object' || Array.isArray(workspace) ||
+      !['new','edit'].includes(String(workspace.mode || ''))) return workspace;
+  const draft = workspace.independentLedgers;
+  const base = workspace.independentLedgersBase;
+  const hasDraft = !!draft && typeof draft === 'object' && !Array.isArray(draft);
+  const hasBase = !!base && typeof base === 'object' && !Array.isArray(base);
+  // Older saved workspaces may predate independentLedgersBase. Compare those
+  // drafts with the root ledgers that existed immediately before this save,
+  // rather than assuming that a missing base means "unchanged".
+  const comparisonBase = hasBase ? base : previousOfficialLedgers;
+  const unchanged = (!hasDraft && !hasBase) ||
+    (hasDraft && !!comparisonBase &&
+      canonicalExamJson(draft) === canonicalExamJson(comparisonBase));
+  if (!unchanged) return workspace;
+  const cloneLedgers = () => JSON.parse(JSON.stringify(officialLedgers));
+  return {
+    ...workspace,
+    independentLedgers:cloneLedgers(),
+    independentLedgersBase:cloneLedgers()
+  };
+}
+
+function rebaseExamIndependentLedgerEnvelope(envelope, officialLedgers, previousOfficialLedgers = null) {
+  if (!envelope || typeof envelope !== 'object' || Array.isArray(envelope) ||
+      envelope.schemaVersion !== 8) return envelope;
+  const next = { ...envelope };
+  for (const key of ['workspace','officialEditWorkspace']) {
+    next[key] = rebaseExamIndependentLedgerWorkspaceRecord(
+      next[key], officialLedgers, previousOfficialLedgers
+    );
+  }
+  return next;
+}
+
 function exportExamLocalRecovery() {
   const recovery = examCloudLocalBackup || readExamQuarantinedLocalBackup();
   if (!recovery?.payload) return;
@@ -480,10 +515,6 @@ let examIndependentLedgerSaveInFlight = false;
 let examIndependentLedgerSavePreparing = false;
 
 async function saveExamReserveAssignments(assignments) {
-  if (window.ExamDistributionWorkspace?.activeMode) {
-    showToast('احفظ مسودة التوزيع أو أوقفها أولاً قبل تعديل سجل الاحتياط الرسمي المستقل.', 'warning');
-    return false;
-  }
   if (examCloudAccess?.canManage !== true || examCloudAccess?.isGeneralAdmin !== true ||
       EXAM_COMMITTEES_VIEWER_MODE || EXAM_CONTROL_IS_PREVIEW || examCloudConflict) {
     showToast('حفظ سجل الاحتياط المستقل متاح لمدير النظام العام من النسخة الرسمية فقط.', 'warning');
@@ -511,43 +542,60 @@ async function saveExamReserveAssignments(assignments) {
     examIndependentLedgerSaveInFlight = true;
     examIndependentLedgerSavePreparing = false;
     const normalized = JSON.parse(JSON.stringify(assignments));
+    const previousOfficialLedgers = window.ExamDistributionWorkspace?.getOfficialIndependentLedgers?.() || {
+      reserveTeacherAssignments:state.reserveTeacherAssignments || [],
+      floorMonitorAssignments:state.floorMonitorAssignments || [],
+      floorMonitorSubjectLabels:state.floorMonitorSubjectLabels || {}
+    };
     const response = await examControlRequest('save_reserve_assignments', {
       expected_revision: examCloudRevision,
       reserve_teacher_assignments: normalized
     });
     examCloudRevision = Number(response.revision) || (examCloudRevision + 1);
-    state.reserveTeacherAssignments = normalized;
-    window.ExamDistributionWorkspace?.setOfficialIndependentLedgers?.({
-      reserveTeacherAssignments:normalized,
-      floorMonitorAssignments:state.floorMonitorAssignments || [],
-      floorMonitorSubjectLabels:state.floorMonitorSubjectLabels || {}
-    });
+    const officialLedgers = {
+      ...previousOfficialLedgers,
+      reserveTeacherAssignments:normalized
+    };
+    // Update the official root without mutating a live committee-edit draft.
+    // The workspace API rebases only drafts whose independent ledgers are untouched.
+    window.ExamDistributionWorkspace?.setOfficialIndependentLedgers?.(officialLedgers);
     // If an ordinary settings edit was queued while the independent request
-    // was in flight, carry the acknowledged reserve list into that pending
-    // envelope as well; the server still treats the ledger as separately owned.
+    // was in flight, carry the acknowledged official ledgers into that envelope.
     if (examCloudPendingPayload?.schemaVersion === 8) {
-      examCloudPendingPayload = {
+      examCloudPendingPayload = rebaseExamIndependentLedgerEnvelope({
         ...examCloudPendingPayload,
-        reserveTeacherAssignments: normalized
-      };
+        reserveTeacherAssignments:officialLedgers.reserveTeacherAssignments,
+        floorMonitorAssignments:officialLedgers.floorMonitorAssignments,
+        floorMonitorSubjectLabels:officialLedgers.floorMonitorSubjectLabels
+      }, officialLedgers, previousOfficialLedgers);
     }
 
-    // Update only the independent reserve property in the local recovery envelope.
-    // Do not serialize or rewrite an open distribution workspace as part of this save.
+    // The official ledger is saved independently. Rebase only workspaces whose
+    // independent-ledger draft is untouched; preserve any genuine cross-duty delta.
     const cached = readExamLocalCache();
-    const durableBase = cached?.payload?.schemaVersion === 8
+    const durableBaseRaw = cached?.payload?.schemaVersion === 8
       ? cached.payload
       : StorageManager.serialize();
-    const durableEnvelope = {
-      ...durableBase, schemaVersion: 8, reserveTeacherAssignments: normalized
-    };
+    const durableBase = rebaseExamIndependentLedgerEnvelope(durableBaseRaw, officialLedgers, previousOfficialLedgers);
+    const durableEnvelope = rebaseExamIndependentLedgerEnvelope({
+      ...durableBase,
+      schemaVersion:8,
+      reserveTeacherAssignments:officialLedgers.reserveTeacherAssignments,
+      floorMonitorAssignments:officialLedgers.floorMonitorAssignments,
+      floorMonitorSubjectLabels:officialLedgers.floorMonitorSubjectLabels
+    }, officialLedgers, previousOfficialLedgers);
     // Preserve a concurrently queued edit as local recovery, but do not mistake
     // that pending edit for the acknowledged rollback anchor.
-    const recoveryBase = examCloudPendingPayload?.schemaVersion === 8
+    const recoveryBaseRaw = examCloudPendingPayload?.schemaVersion === 8
       ? examCloudPendingPayload : durableBase;
-    const recoveryEnvelope = {
-      ...recoveryBase, schemaVersion: 8, reserveTeacherAssignments: normalized
-    };
+    const recoveryBase = rebaseExamIndependentLedgerEnvelope(recoveryBaseRaw, officialLedgers, previousOfficialLedgers);
+    const recoveryEnvelope = rebaseExamIndependentLedgerEnvelope({
+      ...recoveryBase,
+      schemaVersion:8,
+      reserveTeacherAssignments:officialLedgers.reserveTeacherAssignments,
+      floorMonitorAssignments:officialLedgers.floorMonitorAssignments,
+      floorMonitorSubjectLabels:officialLedgers.floorMonitorSubjectLabels
+    }, officialLedgers, previousOfficialLedgers);
     const localSaved = writeExamLocalCache(recoveryEnvelope, examCloudRevision);
     // The server has acknowledged this reserve ledger, so advance the durable
     // anchor using only the last acknowledged distribution workspace.
@@ -639,6 +687,11 @@ async function saveExamFloorMonitorAssignments(assignments, subjectLabels = {}) 
     examIndependentLedgerSavePreparing = false;
     const normalizedAssignments = JSON.parse(JSON.stringify(assignments));
     const normalizedLabels = JSON.parse(JSON.stringify(subjectLabels));
+    const previousOfficialLedgers = window.ExamDistributionWorkspace?.getOfficialIndependentLedgers?.() || {
+      reserveTeacherAssignments:state.reserveTeacherAssignments || [],
+      floorMonitorAssignments:state.floorMonitorAssignments || [],
+      floorMonitorSubjectLabels:state.floorMonitorSubjectLabels || {}
+    };
     attemptedAssignmentsForRecovery = normalizedAssignments;
     attemptedLabelsForRecovery = normalizedLabels;
     const response = await examControlRequest('save_floor_monitor_assignments', {
@@ -647,35 +700,43 @@ async function saveExamFloorMonitorAssignments(assignments, subjectLabels = {}) 
       floor_monitor_subject_labels: normalizedLabels
     });
     examCloudRevision = Number(response.revision) || (examCloudRevision + 1);
-    // An open edit workspace keeps its own independent-ledger draft. This
-    // action changes only the official envelope root and never promotes that draft.
-    const officialLedgers = window.ExamDistributionWorkspace?.getOfficialIndependentLedgers?.() || {
-      reserveTeacherAssignments:state.reserveTeacherAssignments || [],
-      floorMonitorAssignments:state.floorMonitorAssignments || [],
-      floorMonitorSubjectLabels:state.floorMonitorSubjectLabels || {}
-    };
-    state.floorMonitorAssignments = normalizedAssignments;
-    state.floorMonitorSubjectLabels = normalizedLabels;
-    window.ExamDistributionWorkspace?.setOfficialIndependentLedgers?.({
-      reserveTeacherAssignments:officialLedgers.reserveTeacherAssignments,
+    const officialLedgers = {
+      ...previousOfficialLedgers,
       floorMonitorAssignments:normalizedAssignments,
       floorMonitorSubjectLabels:normalizedLabels
-    });
+    };
+    // Never write the just-saved official ledger into the live edit projection.
+    // Its own API rebases only an independent-ledger draft that has no pending delta.
+    window.ExamDistributionWorkspace?.setOfficialIndependentLedgers?.(officialLedgers);
     if (examCloudPendingPayload?.schemaVersion === 8) {
-      examCloudPendingPayload = attachFloorMonitorLedgerToLocalEnvelope(
-        examCloudPendingPayload, normalizedAssignments, normalizedLabels
+      examCloudPendingPayload = rebaseExamIndependentLedgerEnvelope(
+        attachFloorMonitorLedgerToLocalEnvelope(
+          examCloudPendingPayload, officialLedgers.floorMonitorAssignments,
+          officialLedgers.floorMonitorSubjectLabels
+        ),
+        officialLedgers, previousOfficialLedgers
       );
     }
     const cached = readExamLocalCache();
-    const durableBase = cached?.payload?.schemaVersion === 8
+    const durableBaseRaw = cached?.payload?.schemaVersion === 8
       ? cached.payload : StorageManager.serialize();
-    const durableEnvelope = attachFloorMonitorLedgerToLocalEnvelope(
-      durableBase, normalizedAssignments, normalizedLabels
+    const durableBase = rebaseExamIndependentLedgerEnvelope(durableBaseRaw, officialLedgers, previousOfficialLedgers);
+    const durableEnvelope = rebaseExamIndependentLedgerEnvelope(
+      attachFloorMonitorLedgerToLocalEnvelope(
+        durableBase, officialLedgers.floorMonitorAssignments,
+        officialLedgers.floorMonitorSubjectLabels
+      ),
+      officialLedgers, previousOfficialLedgers
     );
-    const recoveryBase = examCloudPendingPayload?.schemaVersion === 8
+    const recoveryBaseRaw = examCloudPendingPayload?.schemaVersion === 8
       ? examCloudPendingPayload : durableBase;
-    const recoveryEnvelope = attachFloorMonitorLedgerToLocalEnvelope(
-      recoveryBase, normalizedAssignments, normalizedLabels
+    const recoveryBase = rebaseExamIndependentLedgerEnvelope(recoveryBaseRaw, officialLedgers, previousOfficialLedgers);
+    const recoveryEnvelope = rebaseExamIndependentLedgerEnvelope(
+      attachFloorMonitorLedgerToLocalEnvelope(
+        recoveryBase, officialLedgers.floorMonitorAssignments,
+        officialLedgers.floorMonitorSubjectLabels
+      ),
+      officialLedgers, previousOfficialLedgers
     );
     const localSaved = writeExamLocalCache(recoveryEnvelope, examCloudRevision);
     lastDurableExamSnapshot = JSON.parse(JSON.stringify(durableEnvelope));

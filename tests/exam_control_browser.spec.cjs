@@ -140,6 +140,37 @@ function floorLedgerFromMockPayload(payload) {
   return candidates[0] || { assignments:[], subjectLabels:{} };
 }
 
+function mockRebaseUnchangedIndependentWorkspace(workspace, officialLedgers, previousOfficialLedgers) {
+  if (!workspace || typeof workspace !== "object" || !["new","edit"].includes(String(workspace.mode || ""))) {
+    return workspace;
+  }
+  const draft = workspace.independentLedgers;
+  const base = workspace.independentLedgersBase;
+  const hasDraft = !!draft && typeof draft === "object" && !Array.isArray(draft);
+  const hasBase = !!base && typeof base === "object" && !Array.isArray(base);
+  const comparisonBase = hasBase ? base : previousOfficialLedgers;
+  const unchanged = (!hasDraft && !hasBase) ||
+    (hasDraft && !!comparisonBase && JSON.stringify(draft) === JSON.stringify(comparisonBase));
+  if (!unchanged) return workspace;
+  const cloneLedgers = () => JSON.parse(JSON.stringify(officialLedgers));
+  return {
+    ...workspace,
+    independentLedgers:cloneLedgers(),
+    independentLedgersBase:cloneLedgers()
+  };
+}
+
+function mockRebaseIndependentLedgerEnvelope(envelope, officialLedgers, previousOfficialLedgers) {
+  if (!envelope || envelope.schemaVersion !== 8) return envelope;
+  return {
+    ...envelope,
+    workspace:mockRebaseUnchangedIndependentWorkspace(envelope.workspace, officialLedgers, previousOfficialLedgers),
+    officialEditWorkspace:mockRebaseUnchangedIndependentWorkspace(
+      envelope.officialEditWorkspace, officialLedgers, previousOfficialLedgers
+    )
+  };
+}
+
 function mockSaveEnvelopePreservingReserve(requested, current) {
   if (!requested || requested.schemaVersion !== 8) return requested;
   const next = JSON.parse(JSON.stringify(requested));
@@ -512,9 +543,20 @@ async function openExam(page, options = {}) {
       const clonedAssignments = JSON.parse(JSON.stringify(floorAssignments));
       const clonedLabels = JSON.parse(JSON.stringify(floorLabels));
       if (cloudPayload?.schemaVersion === 8) {
+        const previousFloor = floorLedgerFromMockPayload(cloudPayload);
+        const previousLedgers = {
+          reserveTeacherAssignments:JSON.parse(JSON.stringify(reserveRowsFromMockPayload(cloudPayload))),
+          floorMonitorAssignments:JSON.parse(JSON.stringify(previousFloor.assignments)),
+          floorMonitorSubjectLabels:JSON.parse(JSON.stringify(previousFloor.subjectLabels))
+        };
         cloudPayload = mockSaveEnvelopePreservingReserve(cloudPayload, cloudPayload);
         cloudPayload.floorMonitorAssignments = clonedAssignments;
         cloudPayload.floorMonitorSubjectLabels = clonedLabels;
+        cloudPayload = mockRebaseIndependentLedgerEnvelope(cloudPayload, {
+          ...previousLedgers,
+          floorMonitorAssignments:clonedAssignments,
+          floorMonitorSubjectLabels:clonedLabels
+        }, previousLedgers);
       } else {
         const officialSnapshot = JSON.parse(JSON.stringify(cloudPayload || EMPTY_EXAM_PAYLOAD));
         const reserveAssignments = reserveRowsFromMockPayload(cloudPayload);
@@ -552,8 +594,18 @@ async function openExam(page, options = {}) {
       }
       const clonedReserve = JSON.parse(JSON.stringify(reserveAssignments));
       if (cloudPayload?.schemaVersion === 8) {
+        const previousFloor = floorLedgerFromMockPayload(cloudPayload);
+        const previousLedgers = {
+          reserveTeacherAssignments:JSON.parse(JSON.stringify(reserveRowsFromMockPayload(cloudPayload))),
+          floorMonitorAssignments:JSON.parse(JSON.stringify(previousFloor.assignments)),
+          floorMonitorSubjectLabels:JSON.parse(JSON.stringify(previousFloor.subjectLabels))
+        };
         cloudPayload = mockSaveEnvelopePreservingReserve(cloudPayload, cloudPayload);
         cloudPayload.reserveTeacherAssignments = clonedReserve;
+        cloudPayload = mockRebaseIndependentLedgerEnvelope(cloudPayload, {
+          ...previousLedgers,
+          reserveTeacherAssignments:clonedReserve
+        }, previousLedgers);
       } else {
         const officialSnapshot = JSON.parse(JSON.stringify(cloudPayload || EMPTY_EXAM_PAYLOAD));
         const floorLedger = floorLedgerFromMockPayload(cloudPayload);
@@ -4636,7 +4688,7 @@ test("floor monitor assignments persist separately, preserve core seats, and app
   await expect(page.locator("#edm-floor-monitor-list select[data-edm-floor-monitor-add]")).toBeVisible();
 
   await page.evaluate(teacherId => {
-    state.floorMonitorAssignments = [
+    const orphanAssignments = [
       {
         date: "2026/12/20",
         periodId: "99",
@@ -4650,6 +4702,13 @@ test("floor monitor assignments persist separately, preserve core seats, and app
         teacherId: String(teacherId)
       }
     ];
+    // The orphan-review manager now deliberately reads the independent official
+    // ledger, not the mutable committee-edit projection. Seed the fixture through
+    // that public API so the test models real saved records.
+    window.ExamDistributionWorkspace.setOfficialIndependentLedgers({
+      ...window.ExamDistributionWorkspace.getOfficialIndependentLedgers(),
+      floorMonitorAssignments:orphanAssignments
+    });
     state.distributionDirty = true;
     refreshExamDistributionManager();
   }, seeded.spare.id);
@@ -13243,7 +13302,7 @@ test("legacy v5 backup import preserves current assignments and distribution tim
 });
 
 test("schema v7 backup preserves orphaned floor-monitor records beside one active duty", async ({ page }) => {
-  await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
+  const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
   const backup = await page.evaluate(() => {
@@ -13301,13 +13360,24 @@ test("schema v7 backup preserves orphaned floor-monitor records beside one activ
   const missingTeacherRecord = page.locator("#edm-floor-monitor-orphans-global .edm-floor-monitor-orphan")
     .filter({ hasText: "المعلم غير موجود في دليل المعلمين" });
   await expect(missingTeacherRecord).toBeVisible();
-  await missingTeacherRecord.locator("button").click();
-  await expect(page.locator("#toast-container"))
-    .toContainText("تمت إزالة تكليف مراقب الدور.", { timeout: 15000 });
-  const danglingRecordStillSaved = await page.evaluate(() =>
-    state.floorMonitorAssignments.some(item => item.teacherId === "deleted-directory-teacher")
-  );
-  expect(danglingRecordStillSaved).toBe(false);
+  // The imported schema-v7 data is inside the new-distribution draft, not the
+  // official independent ledger. The official orphan-removal action must not
+  // write draft records into the approved ledger or silently remove them.
+  await expect(missingTeacherRecord.locator("button")).toBeDisabled();
+  const draftOrphanState = await page.evaluate(() => ({
+    mode:window.ExamDistributionWorkspace?.activeMode || null,
+    draftStillContainsOrphan:state.floorMonitorAssignments.some(item =>
+      item.teacherId === "deleted-directory-teacher"
+    ),
+    officialContainsDraftOrphan:window.ExamDistributionWorkspace?.getOfficialIndependentLedgers?.()
+      ?.floorMonitorAssignments?.some(item => item.teacherId === "deleted-directory-teacher") === true
+  }));
+  expect(draftOrphanState).toEqual({
+    mode:"new",
+    draftStillContainsOrphan:true,
+    officialContainsDraftOrphan:false
+  });
+  expect(calls.filter(call => call.action === "save_floor_monitor_assignments")).toHaveLength(0);
 });
 
 test("legacy floor-monitor migration preserves the active same-day pin beside an orphaned pin", async ({ page }) => {
@@ -16249,28 +16319,29 @@ test("independent floor-monitor ledger saves immediately alongside a preserved e
 
   const before = JSON.parse(JSON.stringify(calls.latestCloudPayload()));
   const assignmentBaseline = before.officialSnapshot.assignments;
-  const draftBaseline = before.officialEditWorkspace.payload;
-  await page.locator("#edm-close").click();
-  await page.evaluate(() => window.openExamDistributionManager("settings"));
-  await page.locator("#btn-floor-monitor-manager").click();
-  const card = page.locator('#floor-monitor-manager-content .fm-subject-card[data-subject-key="اختبار اول"]');
-  await expect(card.locator("[data-fm-person-row]")).toHaveCount(1);
-  await card.locator("[data-fm-remove-person]").click();
-  const editedDay = page.locator(
-    '#floor-monitor-manager-content .fm-day-card[data-fm-day-card="2026/12/20"]'
+  const draftCoreBaseline = before.officialEditWorkspace.payload;
+  const stateSaveCountBeforeIndependentSave = calls.filter(call => call.action === "save_state").length;
+  const floorSaved = await page.evaluate(async () =>
+    window.ExamFloorMonitorManagerAPI.saveManualDay("2026/12/20", [{
+      periodId:"1", subjectKey:"اختبار اول", subjectLabel:"اختبار اول", names:[]
+    }])
   );
-  await editedDay.locator("[data-fm-save-day]").click();
+  expect(floorSaved).toBe(true);
 
-  await expect(page.locator("#toast-container"))
-    .toContainText("تم حفظ مراقبي الدور لهذا اليوم مستقلاً.",{timeout:15000});
   await expect.poll(() => calls.latestCloudPayload()?.floorMonitorAssignments || [],
     {timeout:15000}).toEqual([]);
   const after = calls.latestCloudPayload();
+  expect(await page.evaluate(() => window.ExamDistributionWorkspace?.activeMode || null)).toBe("edit");
   expect(after.officialSnapshot.assignments).toEqual(assignmentBaseline);
-  expect(after.officialEditWorkspace).toEqual(before.officialEditWorkspace);
+  expect(after.officialEditWorkspace.payload).toEqual(draftCoreBaseline);
+  expect(after.officialEditWorkspace.independentLedgers.floorMonitorAssignments).toEqual([]);
+  expect(after.officialEditWorkspace.independentLedgersBase.floorMonitorAssignments).toEqual([]);
+  expect(after.floorMonitorAssignments).toEqual([]);
   expect(after.officialSnapshot).not.toHaveProperty("floorMonitorAssignments");
   expect(after.officialEditWorkspace.payload).not.toHaveProperty("floorMonitorAssignments");
   expect(calls.filter(call => call.action === "save_floor_monitor_assignments")).toHaveLength(1);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(stateSaveCountBeforeIndependentSave);
+  expect(await page.evaluate(() => state.floorMonitorAssignments.length)).toBe(0);
 
   await page.reload({waitUntil:"domcontentloaded"});
   await expectExamBootComplete(page,20000);
@@ -16287,8 +16358,10 @@ test("independent floor-monitor ledger saves immediately alongside a preserved e
 
   const persisted = calls.latestCloudPayload();
   expect(persisted.floorMonitorAssignments).toEqual([]);
-  expect(persisted.officialEditWorkspace).toEqual(before.officialEditWorkspace);
-  expect(calls.filter(call => call.action === "save_state").length).toBeGreaterThan(0);
+  expect(persisted.officialEditWorkspace.independentLedgers.floorMonitorAssignments).toEqual([]);
+  expect(persisted.officialEditWorkspace.independentLedgersBase.floorMonitorAssignments).toEqual([]);
+  expect(persisted.officialEditWorkspace.payload).toEqual(draftCoreBaseline);
+  expect(calls.filter(call => call.action === "save_state").length).toBe(stateSaveCountBeforeIndependentSave);
 });
 
 test("manual floor-monitor edit remains downloadable when the cloud rejects its stale revision", async ({ page }) => {
@@ -16397,6 +16470,13 @@ test("ambiguous legacy floor-monitor records remain saved until an administrator
     state.teacherStats = state.coreTeacherStats;
     state.coreReleaseMap = {};
     state.releaseMap = {};
+    // This scenario seeds an official legacy ledger, not a draft projection.
+    // Keep the workspace's separate official root aligned with the test fixture.
+    window.ExamDistributionWorkspace?.setOfficialIndependentLedgers?.({
+      reserveTeacherAssignments:state.reserveTeacherAssignments || [],
+      floorMonitorAssignments:state.floorMonitorAssignments,
+      floorMonitorSubjectLabels:state.floorMonitorSubjectLabels || {}
+    });
   });
 
   await page.evaluate(() => window.openExamDistributionManager("settings"));
@@ -24971,4 +25051,85 @@ test("daily signature Word export includes the 22 December reserve and floor-mon
   expect(packageText).toContain("معلم احتياط يوم الثلاثاء 2");
   expect(packageText).toContain("معلم اختبار 111");
   expect(calls.filter(call => call.action === "get_state")).toHaveLength(1);
+});
+
+
+test("independent reserve save publishes immediately during an active edit draft and rebases its baseline", async ({ page }) => {
+  const payload = buildWorkspaceApprovalFixture();
+  const calls = await openExam(page, { role:"admin", payload, workspaceMode:false });
+  await expectExamBootComplete(page,15000);
+  await ensureDistributionManagerOpen(page);
+  await page.locator("#edm-home-edit").click();
+  await expect(page.locator("#edm-workspace-view")).toBeVisible({ timeout:15000 });
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamDistributionWorkspace?.activeMode || null
+  ), { timeout:15000 }).toBe("edit");
+
+  const draftSaved = await page.evaluate(() => window.ExamDistributionWorkspace.saveDraft());
+  expect(draftSaved).toBe(true);
+  await expect.poll(() => calls.latestCloudPayload()?.officialEditWorkspace?.mode || null,
+    { timeout:15000 }).toBe("edit");
+
+  const officialBefore = calls.latestCloudPayload().officialSnapshot.assignments;
+  const reserveSaved = await page.evaluate(async () =>
+    window.ExamReserveManagerAPI.save("2026/12/20","1",[],["احتياط مستقل أثناء المسودة"])
+  );
+  expect(reserveSaved).toBe(true);
+  await expect.poll(() => calls.latestCloudPayload()?.reserveTeacherAssignments
+    ?.some(item => item.manualOnly === true && item.displayName === "احتياط مستقل أثناء المسودة"),
+    { timeout:15000 }).toBe(true);
+
+  const rebased = await page.evaluate(() => {
+    const envelope = StorageManager.serialize();
+    const workspace = envelope.officialEditWorkspace;
+    const official = window.ExamDistributionWorkspace.getOfficialIndependentLedgers();
+    return {
+      activeMode:window.ExamDistributionWorkspace.activeMode,
+      liveReserve:state.reserveTeacherAssignments.some(item => item.displayName === "احتياط مستقل أثناء المسودة"),
+      draftReserve:workspace?.independentLedgers?.reserveTeacherAssignments?.some(
+        item => item.displayName === "احتياط مستقل أثناء المسودة"
+      ),
+      baseReserve:workspace?.independentLedgersBase?.reserveTeacherAssignments?.some(
+        item => item.displayName === "احتياط مستقل أثناء المسودة"
+      ),
+      officialReserve:official.reserveTeacherAssignments.some(
+        item => item.displayName === "احتياط مستقل أثناء المسودة"
+      )
+    };
+  });
+  expect(rebased).toEqual({
+    activeMode:"edit", liveReserve:true, draftReserve:true,
+    baseReserve:true, officialReserve:true
+  });
+  expect(calls.latestCloudPayload().officialSnapshot.assignments).toEqual(officialBefore);
+
+  const edited = await page.evaluate(() => {
+    const row = state.assignments.find(item => item.uid === "duty-day-one_c1");
+    const replacement = [...state.teachers.omani, ...state.teachers.expat]
+      .find(item => item.id === "duty-swap-teacher-5");
+    if (!row || !replacement) return false;
+    row.inv1 = { ...replacement };
+    return StorageManager.save() === true;
+  });
+  expect(edited).toBe(true);
+  const savedAgain = await page.evaluate(() => window.ExamDistributionWorkspace.saveDraft());
+  expect(savedAgain).toBe(true);
+
+  await page.evaluate(() => window.openExamDistributionManager("workspace"));
+  await expect(page.locator("#edm-workspace-view")).toBeVisible({ timeout:10000 });
+  await page.locator("#exam-workspace-approve-edit").click();
+  await expect(page.locator("#exam-workspace-status"))
+    .toContainText("التشكيلة الرسمية معروضة", { timeout:20000 });
+
+  const finalPayload = calls.latestCloudPayload();
+  const approvedRow = finalPayload.officialSnapshot.assignments
+    .find(item => item.uid === "duty-day-one_c1");
+  expect(approvedRow?.inv1?.id || approvedRow?.inv1Id).toBe("duty-swap-teacher-5");
+  expect(finalPayload.reserveTeacherAssignments).toContainEqual(
+    expect.objectContaining({
+      manualOnly:true, displayName:"احتياط مستقل أثناء المسودة",
+      date:"2026/12/20", periodId:"1"
+    })
+  );
+  expect(finalPayload.officialEditWorkspace).toBeNull();
 });

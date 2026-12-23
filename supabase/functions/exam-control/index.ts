@@ -259,6 +259,53 @@ function storedFloorMonitorLedger(payload: unknown): {
     : { assignments: [], subjectLabels: {} };
 }
 
+function rebaseUnchangedWorkspaceIndependentLedgers(
+  workspace: unknown,
+  officialLedgers: {
+    reserveTeacherAssignments: unknown[];
+    floorMonitorAssignments: unknown[];
+    floorMonitorSubjectLabels: Record<string, unknown>;
+  },
+  previousOfficialLedgers: {
+    reserveTeacherAssignments: unknown[];
+    floorMonitorAssignments: unknown[];
+    floorMonitorSubjectLabels: Record<string, unknown>;
+  },
+): unknown {
+  if (!isPlainObject(workspace) || !["new", "edit"].includes(String(workspace.mode || ""))) return workspace;
+  const draft = workspace.independentLedgers;
+  const base = workspace.independentLedgersBase;
+  const hasDraft = isPlainObject(draft);
+  const hasBase = isPlainObject(base);
+  const comparisonBase = hasBase ? base : previousOfficialLedgers;
+  const unchanged = (!hasDraft && !hasBase) ||
+    (hasDraft && canonicalExamEnvelope(draft) === canonicalExamEnvelope(comparisonBase));
+  if (!unchanged) return workspace;
+  const cloneLedgers = () => JSON.parse(JSON.stringify(officialLedgers));
+  return { ...workspace, independentLedgers: cloneLedgers(), independentLedgersBase: cloneLedgers() };
+}
+
+function rebaseUnchangedIndependentLedgersInEnvelope(
+  envelope: Record<string, unknown>,
+  officialLedgers: {
+    reserveTeacherAssignments: unknown[];
+    floorMonitorAssignments: unknown[];
+    floorMonitorSubjectLabels: Record<string, unknown>;
+  },
+  previousOfficialLedgers: {
+    reserveTeacherAssignments: unknown[];
+    floorMonitorAssignments: unknown[];
+    floorMonitorSubjectLabels: Record<string, unknown>;
+  },
+): Record<string, unknown> {
+  const next = { ...envelope };
+  for (const key of ["workspace", "officialEditWorkspace"] as const) {
+    if (isPlainObject(next[key])) {
+      next[key] = rebaseUnchangedWorkspaceIndependentLedgers(next[key], officialLedgers, previousOfficialLedgers);
+    }
+  }
+  return next;
+}
 function stripFloorMonitorFromCore(payload: unknown): Record<string, unknown> {
   const core = isPlainObject(payload) ? { ...payload } : {};
   delete core.floorMonitorAssignments;
@@ -462,10 +509,25 @@ async function handle(req: Request): Promise<Response> {
       }
       let nextEnvelope: Record<string, unknown>;
       if (currentPayload.schemaVersion === 8) {
+        const currentReserveAssignments = storedReserveAssignments(currentPayload);
+        const previousFloorLedger = storedFloorMonitorLedger(currentPayload);
+        const previousOfficialLedgers = {
+          reserveTeacherAssignments: currentReserveAssignments,
+          floorMonitorAssignments: previousFloorLedger.assignments,
+          floorMonitorSubjectLabels: previousFloorLedger.subjectLabels,
+        };
         const reserveEnvelope = attachIndependentReserveAssignments(
-          currentPayload, storedReserveAssignments(currentPayload)
+          currentPayload, currentReserveAssignments
         );
-        nextEnvelope = attachIndependentFloorMonitorLedger(reserveEnvelope, ledger);
+        nextEnvelope = rebaseUnchangedIndependentLedgersInEnvelope(
+          attachIndependentFloorMonitorLedger(reserveEnvelope, ledger),
+          {
+            reserveTeacherAssignments: currentReserveAssignments,
+            floorMonitorAssignments: ledger.assignments,
+            floorMonitorSubjectLabels: ledger.subjectLabels,
+          },
+          previousOfficialLedgers,
+        );
       } else if (currentPayload.schemaVersion === 7) {
         nextEnvelope = {
           schemaVersion: 8,
@@ -543,10 +605,24 @@ async function handle(req: Request): Promise<Response> {
       const currentPayload = current.payload;
       let nextEnvelope: Record<string, unknown>;
       if (currentPayload.schemaVersion === 8) {
-        const reserveEnvelope = attachIndependentReserveAssignments(currentPayload, reserveAssignments);
-        nextEnvelope = attachIndependentFloorMonitorLedger(
-          reserveEnvelope,
-          storedFloorMonitorLedger(currentPayload),
+        const previousReserveAssignments = storedReserveAssignments(currentPayload);
+        const floorLedger = storedFloorMonitorLedger(currentPayload);
+        const previousOfficialLedgers = {
+          reserveTeacherAssignments: previousReserveAssignments,
+          floorMonitorAssignments: floorLedger.assignments,
+          floorMonitorSubjectLabels: floorLedger.subjectLabels,
+        };
+        nextEnvelope = rebaseUnchangedIndependentLedgersInEnvelope(
+          attachIndependentFloorMonitorLedger(
+            attachIndependentReserveAssignments(currentPayload, reserveAssignments),
+            floorLedger,
+          ),
+          {
+            reserveTeacherAssignments: reserveAssignments,
+            floorMonitorAssignments: floorLedger.assignments,
+            floorMonitorSubjectLabels: floorLedger.subjectLabels,
+          },
+          previousOfficialLedgers,
         );
       } else if (currentPayload.schemaVersion === 7) {
         const floorLedger = storedFloorMonitorLedger(currentPayload);

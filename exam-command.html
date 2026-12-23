@@ -3380,8 +3380,30 @@
       },
       setOfficialIndependentLedgers: function(value) {
         const ledgers = cloneExamIndependentLedgers(value);
+        const previousOfficial = getOfficialExamIndependentLedgers();
         examDistributionWorkspace.officialLedgers = cloneExamIndependentLedgers(ledgers);
-        if (!examDistributionWorkspace.activeMode) setLiveExamIndependentLedgers(ledgers);
+        const active = getActiveExamWorkspace();
+        if (examDistributionWorkspace.activeMode && active) {
+          const draftLedgers = cloneExamIndependentLedgers(
+            active.independentLedgers || previousOfficial
+          );
+          const baseLedgers = cloneExamIndependentLedgers(
+            active.independentLedgersBase || previousOfficial
+          );
+          // Independent reserve/floor saves are immediately official. Rebase an
+          // open committee draft only when it has no independent-ledger edits of
+          // its own; preserve an intentional staged cross-type movement for the
+          // normal optimistic conflict check at approval.
+          if (canonicalExamJson(draftLedgers) === canonicalExamJson(baseLedgers)) {
+            active.independentLedgers = cloneExamIndependentLedgers(ledgers);
+            active.independentLedgersBase = cloneExamIndependentLedgers(ledgers);
+            // Keep the active editor projection aligned with the rebased baseline;
+            // otherwise its next ordinary save would checkpoint the old ledger again.
+            setLiveExamIndependentLedgers(ledgers);
+          }
+        } else {
+          setLiveExamIndependentLedgers(ledgers);
+        }
         return true;
       },
       saveDraft: async function(options = {}) {
