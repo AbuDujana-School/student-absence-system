@@ -101,6 +101,7 @@ function classifyResultStatus(value: unknown): AcademicResultStatus {
   if (/منقول|نقل/.test(status)) return "transferred";
   if (/معفى|معفاة|إعفاء|اعفاء/.test(status)) return "exempt";
   if (/منسحب|انسحاب/.test(status)) return "withdrawn";
+  if (/باق|مستمر|منتظم|على مقاعد الدراسة/.test(status)) return "included";
   return "unknown";
 }
 
@@ -198,16 +199,21 @@ function extractSheet(
       continue;
     }
 
-    const score = parseNumeric(scoreValue);
-    const maxScore = columns.maxScore === undefined ? null : parseNumeric(source[columns.maxScore]);
-    if (score !== null && score < 0) {
-      issues.push({ code: "negative_score", severity: "blocking", source_row_number: index + 1, details: { score } });
+    const rawScore = parseNumeric(scoreValue);
+    const rawMaxScore = columns.maxScore === undefined ? null : parseNumeric(source[columns.maxScore]);
+    let score = rawScore;
+    let maxScore = rawMaxScore;
+    if (rawScore !== null && rawScore < 0) {
+      issues.push({ code: "negative_score", severity: "blocking", source_row_number: index + 1, details: { score: rawScore } });
+      score = null;
     }
-    if (maxScore !== null && maxScore <= 0) {
-      issues.push({ code: "invalid_max_score", severity: "blocking", source_row_number: index + 1, details: { max_score: maxScore } });
+    if (rawMaxScore !== null && rawMaxScore <= 0) {
+      issues.push({ code: "invalid_max_score", severity: "blocking", source_row_number: index + 1, details: { max_score: rawMaxScore } });
+      maxScore = null;
     }
-    if (score !== null && maxScore !== null && score > maxScore) {
-      issues.push({ code: "score_exceeds_max", severity: "blocking", source_row_number: index + 1, details: { score, max_score: maxScore } });
+    if (rawScore !== null && rawMaxScore !== null && rawScore > rawMaxScore) {
+      issues.push({ code: "score_exceeds_max", severity: "blocking", source_row_number: index + 1, details: { score: rawScore, max_score: rawMaxScore } });
+      score = null;
     }
     if (resultStatus === "included" && score === null) {
       issues.push({ code: "included_score_missing", severity: "blocking", source_row_number: index + 1, details: {} });
