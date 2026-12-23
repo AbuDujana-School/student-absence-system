@@ -1624,7 +1624,7 @@ $("planScopeType")?.addEventListener("change",populatePlanScopeKeys);
 $("savePlanDraft")?.addEventListener("click",()=>void saveImprovementPlan());
 $("loadImprovementPlans")?.addEventListener("click",()=>void loadImprovementPlans(true));
 $("reportType")?.addEventListener("change",onReportTypeChange);
-$("reportScopeType")?.addEventListener("change",()=>{populateReportScopeKeys();invalidateAcademicReport();});\n$("reportScopeKey")?.addEventListener("change",invalidateAcademicReport);
+$("reportScopeType")?.addEventListener("change",()=>{populateReportScopeKeys();invalidateAcademicReport();});\n$("reportScopeKey")?.addEventListener("change",invalidateAcademicReport);\n$("comparisonPeriodA")?.addEventListener("change",invalidateAcademicReport);\n$("comparisonPeriodB")?.addEventListener("change",invalidateAcademicReport);
 $("generateAcademicReport")?.addEventListener("click",()=>void generateAcademicReport());
 $("saveAcademicReport")?.addEventListener("click",()=>void saveAcademicReport());
 $("loadAcademicReportArchive")?.addEventListener("click",()=>void loadReportArchive(true));
