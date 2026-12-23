@@ -129,9 +129,9 @@ begin
      not has_function_privilege('service_role','public.academic_performance_sync_subjects_from_timetable()','EXECUTE') then
     raise exception 'Timetable subject synchronization RPC grants are not service-role-only';
   end if;
-  if has_function_privilege('anon','public.academic_performance_get_period_comparison(uuid[],text,text,text[],text[],text[])','EXECUTE') or
-     has_function_privilege('authenticated','public.academic_performance_get_period_comparison(uuid[],text,text,text[],text[],text[])','EXECUTE') or
-     not has_function_privilege('service_role','public.academic_performance_get_period_comparison(uuid[],text,text,text[],text[],text[])','EXECUTE') then
+  if has_function_privilege('anon','public.academic_performance_get_period_comparison(uuid[],text,text,text,text[],text[],text[])','EXECUTE') or
+     has_function_privilege('authenticated','public.academic_performance_get_period_comparison(uuid[],text,text,text,text[],text[],text[])','EXECUTE') or
+     not has_function_privilege('service_role','public.academic_performance_get_period_comparison(uuid[],text,text,text,text[],text[],text[])','EXECUTE') then
     raise exception 'Academic period comparison RPC grants are not service-role-only';
   end if;
   if has_function_privilege('anon','public.academic_performance_list_improvement_plans(uuid,text[],text[],boolean)','EXECUTE') or
@@ -465,7 +465,7 @@ begin
     raise exception 'Combined import detail RPC did not return analytics and review rows together: %',v_import_detail;
   end if;
   v_period_comparison := public.academic_performance_get_period_comparison(
-    array[v_period_id,(select id from academic_performance.academic_periods where academic_year_id=v_year_id and term_code='second' limit 1)],null,null,null,null,null
+    array[v_period_id,(select id from academic_performance.academic_periods where academic_year_id=v_year_id and term_code='second' limit 1)],null,null,null,null,null,null
   );
   if jsonb_array_length(v_period_comparison->'periods')<>2 or
      v_period_comparison->'cohort'->>'union_student_count' is null then
@@ -473,7 +473,7 @@ begin
   end if;
   v_period_comparison := public.academic_performance_get_period_comparison(
     array[v_period_id,(select id from academic_performance.academic_periods where academic_year_id=v_year_id and term_code='second' limit 1)],
-    null,'اللغة العربية',null,null,null
+    null,'اللغة العربية',null,null,null,null
   );
   if exists(
     select 1 from jsonb_array_elements(v_period_comparison->'subjects') as subject(value)
