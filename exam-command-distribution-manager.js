@@ -2822,52 +2822,49 @@
     return 'manual-floor:typed-' + (hash >>> 0).toString(36);
   }
   async function saveManualFloorMonitorDay(date, rawEntries) {
-    // Capture the committee projection and the independent ledgers once for
-    // this day-save transaction. Candidate validation below reuses this snapshot
-    // rather than rebuilding the full exam context for every subject card.
+    // Capture one official/live read for the whole day transaction. The context,
+    // teacher lookup and candidate sets for each subject are all built inside
+    // that same read so saving never hydrates the official snapshot twice.
+    const keyDate = dayKey(date);
     const snapshot = withActiveCommitteeDutyRead(() => {
       const officialLedgers = getOfficialIndependentLedgerSnapshot();
-      return {
-        context:getIndependentFloorMonitorContext({ officialLedgers }),
-        officialLedgers
-      };
+      const context = getIndependentFloorMonitorContext({ officialLedgers });
+      const teacherById = new Map(context.teachers.map(teacher => [String(teacher.id), teacher]));
+      const candidateIdsByGroup = new Map();
+      if (/^\d{4}\/\d{2}\/\d{2}$/.test(keyDate) &&
+          Array.isArray(rawEntries) && rawEntries.length <= 100 &&
+          context.canOpen && context.editable) {
+        rawEntries.forEach(raw => {
+          const periodId = String(raw?.periodId || '').trim();
+          const subjectKey = floorSubjectKey(raw?.subjectKey || '');
+          if (!periodId || !subjectKey) return;
+          const key = keyDate + '|' + periodId + '|' + subjectKey;
+          if (candidateIdsByGroup.has(key) || !context.exams.some(exam =>
+            exam.date === keyDate && exam.periodId === periodId && exam.subjectKey === subjectKey
+          )) return;
+          const candidateResult = getIndependentFloorMonitorCandidatesFromContext(
+            context, keyDate, periodId, subjectKey, officialLedgers
+          );
+          candidateIdsByGroup.set(key, new Set([
+            ...(candidateResult.exception || []),
+            ...(candidateResult.subject || []),
+            ...(candidateResult.other || [])
+          ].map(item => String(item.id || ''))));
+        });
+      }
+      return { context, officialLedgers, teacherById, candidateIdsByGroup };
     });
-    const context = snapshot.context;
-    const officialLedgers = snapshot.officialLedgers;
+    const { context, officialLedgers, teacherById, candidateIdsByGroup } = snapshot;
     if (!context.canOpen || !context.editable ||
         !window.ExamControlCloud?.saveFloorMonitorAssignments) {
       showToast('حفظ مراقبي الدور المستقل متاح لمدير النظام العام من النسخة الرسمية فقط.', 'warning');
       return false;
     }
-    const keyDate = dayKey(date);
     if (!/^\d{4}\/\d{2}\/\d{2}$/.test(keyDate) || !Array.isArray(rawEntries) ||
         !rawEntries.length || rawEntries.length > 100) {
       showToast('بيانات اليوم غير مكتملة؛ حدّث الشاشة ثم أعد المحاولة.', 'error');
       return false;
     }
-    // Build the per-subject candidate index before validating the names,
-    // and do it from the single captured day snapshot. This keeps the save path
-    // deterministic and avoids repeating schedule/context construction per entry.
-    const teacherById = new Map(context.teachers.map(teacher => [String(teacher.id), teacher]));
-    const candidateIdsByGroup = withActiveCommitteeDutyRead(() => {
-      const result = new Map();
-      rawEntries.forEach(raw => {
-        const periodId = String(raw?.periodId || '').trim();
-        const subjectKey = floorSubjectKey(raw?.subjectKey || '');
-        if (!periodId || !subjectKey) return;
-        const key = keyDate + '|' + periodId + '|' + subjectKey;
-        if (result.has(key)) return;
-        const candidateResult = getIndependentFloorMonitorCandidatesFromContext(
-          context, keyDate, periodId, subjectKey, officialLedgers
-        );
-        result.set(key, new Set([
-          ...(candidateResult.exception || []),
-          ...(candidateResult.subject || []),
-          ...(candidateResult.other || [])
-        ].map(item => String(item.id || ''))));
-      });
-      return result;
-    });
     const normalizedEntries = [];
     const seenGroups = new Set();
     for (const raw of rawEntries) {
