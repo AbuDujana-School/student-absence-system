@@ -379,7 +379,7 @@ test("main school app exposes a permission-gated academic performance entry",asy
  expect(html).toContain("openAcademicPerformanceModule()");
 });
 
-test("academic access management is general-admin-only and saves subject leader scopes",async({page})=>{
+test("academic access management supports teacher leaders and read-only supervisor scopes",async({page})=>{
  const token="d".repeat(64);let saved=null;
  await page.addInitScript(value=>sessionStorage.setItem("abuDujana_appSession",value),token);
  await page.route("**/functions/v1/academic-performance",async route=>{
@@ -387,12 +387,15 @@ test("academic access management is general-admin-only and saves subject leader 
   const body=route.request().postDataJSON();let result={};
   if(body.action==="bootstrap")result={principal:{type:"admin",name:"مدير النظام العام",is_general_admin:true},
    capabilities:{can_view:true,can_import:true,can_approve:true,can_manage_access:true},
-   scope:{classes:["1/9"],subjects:["اللغة العربية"],class_subjects:[]},
+   scope:{classes:["1/9","2/9"],subjects:["اللغة العربية"],class_subjects:[]},
    archive:{academic_years:[{id:"year",label:"2026/2027",status:"active"}],academic_periods:[{id:"period",academic_year_id:"year",term_code:"first",status:"awaiting_results"},{id:"period2",academic_year_id:"year",term_code:"second",status:"awaiting_results"}],
     academic_subjects:[{id:"ar",name:"اللغة العربية",aliases:[],is_active:true},{id:"math",name:"الرياضيات",aliases:[],is_active:true}],school_classes:[],active_timetable:{id:"timetable"}}};
   else if(body.action==="list_imports")result={imports:[]};
-  else if(body.action==="teacher_access_list")result={teachers:[{id:7,name:"معلم اختبار",role:"teacher",entry_allowed:true,can_view:true,can_import:false,can_approve:false,is_subject_leader:false,allowed_subject_names:[]}]};
-  else if(body.action==="teacher_access_update"){saved=body;result={access:{teacher_id:7,can_view:true,can_import:false,can_approve:false,is_subject_leader:true,allowed_subject_names:["اللغة العربية"]}};}
+  else if(body.action==="teacher_access_list")result={classes:["1/9","2/9"],teachers:[
+   {id:7,name:"معلم اختبار",role:"teacher",entry_allowed:true,can_view:true,can_import:false,can_approve:false,is_subject_leader:false,is_supervisor:false,allowed_subject_names:[]},
+   {id:8,name:"مشرف زائر",role:"custom",entry_allowed:true,can_view:saved?.teacher_id===8&&saved.is_supervisor===true,can_import:false,can_approve:false,is_subject_leader:false,is_supervisor:saved?.teacher_id===8&&saved.is_supervisor===true,allowed_subject_names:saved?.teacher_id===8?saved.allowed_subject_names:[],allowed_class_names:saved?.teacher_id===8?saved.allowed_class_names:[],allowed_class_subjects:saved?.teacher_id===8?saved.allowed_class_subjects:[]}
+  ]};
+  else if(body.action==="teacher_access_update"){saved=body;result={access:{teacher_id:body.teacher_id,can_view:body.can_view,can_import:body.can_import,can_approve:body.can_approve,is_subject_leader:body.is_subject_leader,is_supervisor:body.is_supervisor,allowed_subject_names:body.allowed_subject_names,allowed_class_names:body.allowed_class_names,allowed_class_subjects:body.allowed_class_subjects}};}
   else if(body.action==="subject_create")result={subject:{id:"new-subject",name:body.name,aliases:body.aliases,is_active:true}};
   else if(body.action==="subject_sync")result={sync:{source_subject_count:2,synced_row_count:2,subjects:[{id:"life",name:"المهارات الحياتية",aliases:[],is_active:true},{id:"new-subject",name:"مهارات البحث",aliases:["بحث","مهارات بحث"],is_active:true}]}};
   await route.fulfill({status:200,headers:{"access-control-allow-origin":"*","content-type":"application/json"},body:JSON.stringify(result)});
@@ -401,19 +404,29 @@ test("academic access management is general-admin-only and saves subject leader 
  await expect(page.locator("#academicAccessNav")).toBeVisible();
  await page.locator("#academicAccessNav").click();
  await page.getByRole("button",{name:"تحميل قائمة المعلمين"}).click();
- await expect(page.locator(".ap-access-teacher")).toHaveCount(1);
- await page.locator('.ap-access-teacher input[data-permission="is_subject_leader"]').check();
- await page.locator(".ap-access-subjects select").selectOption(["اللغة العربية"]);
- await page.getByRole("button",{name:"حفظ صلاحيات معلم اختبار"}).click();
- await expect.poll(()=>saved).not.toBeNull();
+ await expect(page.locator(".ap-access-teacher")).toHaveCount(2);
+ const teacherCard=page.locator(".ap-access-teacher").filter({hasText:"معلم اختبار"});
+ await teacherCard.locator('input[data-permission="is_subject_leader"]').check();
+ await teacherCard.locator('select[data-scope="teacher-subjects"]').selectOption(["اللغة العربية"]);
+ await teacherCard.getByRole("button",{name:"حفظ صلاحيات معلم اختبار"}).click();
+ await expect.poll(()=>saved?.teacher_id===7).toBe(true);
  expect(saved.is_subject_leader).toBe(true);
  expect(saved.allowed_subject_names).toEqual(["اللغة العربية"]);
  await page.locator("#academicSubjectName").fill("مهارات البحث");
  await page.locator("#academicSubjectAliases").fill("بحث، مهارات بحث");
  await page.getByRole("button",{name:"حفظ المادة"}).click();
- await expect(page.locator('.ap-access-subjects select option[value="مهارات البحث"]')).toHaveCount(1);
+ await expect(page.locator('.ap-access-teacher select[data-scope="teacher-subjects"] option[value="مهارات البحث"]')).toHaveCount(1);
  await page.getByRole("button",{name:"مزامنة المواد من الجدول المدرسي"}).click();
- await expect(page.locator('.ap-access-subjects select option[value="المهارات الحياتية"]')).toHaveCount(1);
+ await expect(page.locator('.ap-access-teacher select[data-scope="teacher-subjects"] option[value="المهارات الحياتية"]')).toHaveCount(1);
+ const supervisorCard=page.locator(".ap-access-teacher").filter({hasText:"مشرف زائر"});
+ await supervisorCard.locator('input[data-permission="can_view"]').check();
+ await supervisorCard.locator('select[data-scope="classes"]').selectOption(["1/9","2/9"]);
+ await supervisorCard.locator('select[data-scope="subjects"]').selectOption(["اللغة العربية"]);
+ await supervisorCard.getByRole("button",{name:"حفظ نطاق المشرف مشرف زائر"}).click();
+ await expect.poll(()=>saved?.teacher_id===8).toBe(true);
+ expect(saved.is_supervisor).toBe(true);
+ expect(saved.can_import).toBe(false);expect(saved.can_approve).toBe(false);
+ expect(saved.allowed_class_subjects).toEqual(["1/9\u001fاللغة العربية","2/9\u001fاللغة العربية"]);
 });
 
 test("real Web Worker parses a multi-row XLSX and computes SHA-256 off the page thread",async({page})=>{

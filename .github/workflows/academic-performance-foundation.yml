@@ -26,6 +26,7 @@ on:
       - "supabase/migrations/20261223340000_academic_period_comparison.sql"
       - "supabase/migrations/20261223350000_academic_improvement_plan_lifecycle.sql"
       - "supabase/migrations/20261223360000_academic_report_snapshot_archive.sql"
+      - "supabase/migrations/20261223370000_academic_supervisor_read_scope.sql"
       - "index.html"
       - "supabase/tests/academic_performance_schema_test.sql"
       - ".github/scripts/bootstrap-academic-performance-test-db.sql"
@@ -160,5 +161,7 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223350000_academic_improvement_plan_lifecycle.sql
       - name: Add versioned academic report archive and provenance
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223360000_academic_report_snapshot_archive.sql
+      - name: Add explicit read-only academic supervisor scopes
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223370000_academic_supervisor_read_scope.sql
       - name: Verify RLS, private source storage, immutable snapshots, RPC grants, matching, approval, identity and version replacement
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/academic_performance_schema_test.sql
