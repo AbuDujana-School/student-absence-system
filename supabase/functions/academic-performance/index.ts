@@ -14,7 +14,7 @@ async function sha256(value:string){const d=await crypto.subtle.digest("SHA-256"
 type Principal={type:"admin"|"teacher"|"custom";name:string;teacherId?:number;isGeneralAdmin:boolean;adminScope?:"general"|"additional";permissions:Record<string,unknown>};
 type Scope={
  canView:boolean;canImport:boolean;canApprove:boolean;canManageAccess:boolean;
- classes:string[];subjects:string[];classSubjects:string[];
+ classes:string[];subjects:string[];classSubjects:string[];timetableVersionId:string|null;
 };
 type Context={principal:Principal;grant:Record<string,unknown>|null;scope:Scope;archive:Record<string,unknown>};
 async function readPrincipal(req:Request):Promise<Principal|null>{
@@ -42,13 +42,14 @@ function stringArray(value:unknown):string[]{
  return Array.isArray(value)?value.map(item=>String(item??"").trim()).filter(Boolean):[];
 }
 function denyScope():Scope{
- return{canView:false,canImport:false,canApprove:false,canManageAccess:false,classes:[],subjects:[],classSubjects:[]};
+ return{canView:false,canImport:false,canApprove:false,canManageAccess:false,classes:[],subjects:[],classSubjects:[],timetableVersionId:null};
 }
 function compactScope(principal:Principal,grant:Record<string,unknown>|null,data:Record<string,unknown>):Scope{
  const classes=stringArray(data.classes),subjects=stringArray(data.subjects),classSubjects=stringArray(data.class_subjects);
+ const timetableVersionId=typeof data.active_timetable_id==="string"?data.active_timetable_id:null;
  if(principal.isGeneralAdmin){
   return{canView:true,canImport:true,canApprove:true,canManageAccess:true,
-   classes,subjects,classSubjects:[]};
+   classes,subjects,classSubjects:[],timetableVersionId};
  }
  if((principal.type!=="teacher"&&principal.type!=="admin")||grant?.can_view!==true)return denyScope();
  return{
@@ -56,7 +57,7 @@ function compactScope(principal:Principal,grant:Record<string,unknown>|null,data
   canImport:grant.can_import===true,
   canApprove:grant.can_approve===true&&grant.can_import===true,
   canManageAccess:false,
-  classes,subjects,classSubjects
+  classes,subjects,classSubjects,timetableVersionId
  };
 }
 function safeErrorCode(error:unknown):string{
@@ -235,7 +236,7 @@ async function processUploadedSource(file:File,batchId:string,body:Record<string
   const {data:created,error:createError}=await db.rpc("academic_performance_create_sheet_import",{
    p_batch_id:batchId,p_source_id:source.id,p_subject_id:selection.subject.id,p_sheet_name:sheet.sheet_name,
    p_parser_version:"1.0.0",p_columns_map:sheet.columns_map||{},p_grade_scale_snapshot:scaleSnapshot,
-   p_timetable_version_id:null,p_teacher_assignment_status:"historical_review",p_teacher_assignments:[],p_actor:principal.name
+   p_timetable_version_id:scope.timetableVersionId,p_teacher_assignment_status:"historical_review",p_teacher_assignments:[],p_actor:principal.name
   });
   if(createError||!record(created)){
    await db.rpc("academic_performance_record_batch_error",{p_batch_id:batchId,p_file_name:fileName,
