@@ -29,6 +29,7 @@ declare
   v_source_pairs text[];
   v_comparison_year_count integer;
   v_comparison_term_count integer;
+  v_period_count integer;
 begin
   if p_report_type not in (
     'overall','by_grade','by_class','subject_detail','grade_distribution','top_students',
@@ -46,6 +47,8 @@ begin
   if cardinality(v_period_ids)<1 or p_period_id is null or not (p_period_id=any(v_period_ids)) then
     raise exception 'ACADEMIC_REPORT_PERIOD_INVALID';
   end if;
+  select count(*) into v_period_count from academic_performance.academic_periods where id=any(v_period_ids);
+  if v_period_count<>cardinality(v_period_ids) then raise exception 'ACADEMIC_REPORT_PERIOD_NOT_FOUND'; end if;
   if p_report_type in ('term_comparison','year_comparison') and cardinality(v_period_ids)<2 then
     raise exception 'ACADEMIC_REPORT_COMPARISON_PERIODS_REQUIRED';
   end if;
