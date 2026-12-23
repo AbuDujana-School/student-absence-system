@@ -18,6 +18,7 @@ declare
   v_access_list jsonb;
   v_matches jsonb;
   v_student_search jsonb;
+  v_request_context jsonb;
   v_final jsonb;
   v_analytics jsonb;
   v_grade_students jsonb;
@@ -83,6 +84,11 @@ begin
   end if;
   if not has_function_privilege('service_role','public.academic_performance_approve_import(uuid,text)','EXECUTE') then
     raise exception 'Service role cannot execute academic approval RPC';
+  end if;
+  if has_function_privilege('anon','public.academic_performance_get_request_context(bigint,text,boolean,boolean)','EXECUTE') or
+     has_function_privilege('authenticated','public.academic_performance_get_request_context(bigint,text,boolean,boolean)','EXECUTE') or
+     not has_function_privilege('service_role','public.academic_performance_get_request_context(bigint,text,boolean,boolean)','EXECUTE') then
+    raise exception 'Combined academic request context RPC grants are not service-role-only';
   end if;
   if has_function_privilege('anon','public.academic_performance_get_student_timeline(bigint,text[],text[],text[],boolean,integer,integer)','EXECUTE') or
      has_function_privilege('authenticated','public.academic_performance_get_student_timeline(bigint,text[],text[],text[],boolean,integer,integer)','EXECUTE') then
@@ -164,6 +170,14 @@ begin
   v_access := public.academic_performance_set_teacher_access(
     7,true,true,true,true,array['اللغة العربية'],'مدير الاختبار'
   );
+  v_request_context := public.academic_performance_get_request_context(7,'معلم اختبار',false,false);
+  if v_request_context->'grant'->>'can_view'<>'true' or
+     jsonb_array_length(v_request_context->'scope'->'classes')<>4 or
+     jsonb_array_length(v_request_context->'scope'->'class_subjects')<>4 or
+     v_request_context->'scope'->'subjects'<>'["اللغة العربية"]'::jsonb or
+     v_request_context->'archive'<>'{}'::jsonb then
+    raise exception 'Combined academic request context did not return the teacher grant and bounded timetable scope: %',v_request_context;
+  end if;
   if v_access->>'can_approve' <> 'true' or
      not (v_access->'allowed_subject_names' @> '["اللغة العربية"]'::jsonb) then
     raise exception 'Teacher academic-access RPC did not preserve explicit subject scope';
