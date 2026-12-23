@@ -693,7 +693,7 @@ async function getPeriodComparisonForReport(periodIds,scopeType,scopeKey){
  }
  return comparison;
 }
-async function getStudentTimelineForReport(studentId,periodIds){
+async function getStudentTimelineForReport(studentId){
  const cacheKey=studentId+"|false|500|0";
  let timeline=studentTimelineCache.get(cacheKey);
  if(!timeline){
@@ -742,7 +742,7 @@ async function generateAcademicReport(){
     ["shared_student_count","union_student_count","overlap_rate"],[{...comparison.cohort,overlap_rate:comparison.cohort?.overlap_rate==null?"—":comparison.cohort.overlap_rate+"%"}]));
    intro="تُعرض مقارنة وصفية مع إظهار حجم كل دفعة ونسبة الطلاب المشتركين، ولا تُفسر فروق النسب دون مراعاة تغير الدفعة والمادة.";
   }else if(type==="student_profile"){
-   const timeline=await getStudentTimelineForReport(scopeKey,periodRecords.map(item=>item.id));
+   const timeline=await getStudentTimelineForReport(scopeKey);
    const studentPeriods=[...new Set((timeline.records||[]).map(row=>row.academic_period_id).filter(Boolean))];
    sourcePeriodIds=[periodId,...studentPeriods.filter(id=>id!==periodId)].slice(0,12);
    reportPeriodLabel="المسار الأكاديمي عبر "+studentPeriods.length+" فترة دراسية";
