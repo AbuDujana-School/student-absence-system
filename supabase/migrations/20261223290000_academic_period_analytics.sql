@@ -90,6 +90,31 @@ as $$
       round(100.0*count(*) filter(where score>=pass_mark)/nullif(count(*) filter(where score is not null and pass_mark is not null),0),1) as pass_rate
     from result_rows group by class_name
   ),
+  top_students_ranked as (
+    select r.student_id,
+      case when p_allowed_class_names is null or current_student.class_name=any(p_allowed_class_names)
+        then coalesce(current_student.student_name,r.matched_student_name_snapshot,r.source_name_snapshot)
+        else r.source_name_snapshot end as student_name,
+      r.class_name,r.subject_name,r.normalized_score,r.grade_label_snapshot,
+      row_number() over(
+        partition by r.class_name,r.subject_id
+        order by r.normalized_score desc nulls last,
+          case when p_allowed_class_names is null or current_student.class_name=any(p_allowed_class_names)
+            then coalesce(current_student.student_name,r.matched_student_name_snapshot,r.source_name_snapshot)
+            else r.source_name_snapshot end,
+          r.student_id
+      ) as subject_rank
+    from scored r
+    left join public.students current_student on current_student.id=r.student_id
+    where r.normalized_score is not null
+  ),
+  top_students as (
+    select student_id,student_name,class_name,subject_name,normalized_score,grade_label_snapshot,subject_rank
+      from top_students_ranked
+     where subject_rank<=10
+     order by subject_name,class_name,subject_rank
+     limit 500
+  ),
   student_risk as (
     select r.student_id,
       array_agg(distinct r.class_name order by r.class_name) as class_names,
@@ -132,7 +157,8 @@ as $$
     'grade_counts',(select value from grade_counts),
     'subjects',coalesce((select jsonb_agg(to_jsonb(subject_stats) order by subject_name,class_name) from subject_stats),'[]'::jsonb),
     'classes',coalesce((select jsonb_agg(to_jsonb(class_stats) order by class_name) from class_stats),'[]'::jsonb),
-    'students_at_risk',coalesce((select jsonb_agg(to_jsonb(student_risk) order by failed_subject_count desc,student_name) from student_risk),'[]'::jsonb)
+    'students_at_risk',coalesce((select jsonb_agg(to_jsonb(student_risk) order by failed_subject_count desc,student_name) from student_risk),'[]'::jsonb),
+    'top_students',coalesce((select jsonb_agg(to_jsonb(top_students) order by subject_name,class_name,subject_rank) from top_students),'[]'::jsonb)
   )
   from summary s;
 $$;
