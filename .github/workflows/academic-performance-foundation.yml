@@ -1,0 +1,34 @@
+name: Academic Performance Import Foundation
+on:
+  pull_request:
+    paths:
+      - "academic-performance/**"
+      - "tests/academic-performance-import.test.mjs"
+      - ".github/workflows/academic-performance-foundation.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  local-import-engine:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check JavaScript syntax
+        run: |
+          set -euo pipefail
+          node --check academic-performance/academic-import-core.js
+          node --check academic-performance/academic-import.worker.js
+          node --check academic-performance/academic-performance.js
+          node --check tests/academic-performance-import.test.mjs
+      - name: Run import core regression tests
+        run: node --test tests/academic-performance-import.test.mjs
+      - name: Verify module isolation
+        run: |
+          set -euo pipefail
+          ! grep -R -E 'SUPABASE_SERVICE_ROLE_KEY|createClient\\(|app_data_gateway_write|saveSystemDataToCloud|dirtySets' academic-performance
+          grep -q 'new Worker' academic-performance/academic-performance.js
+          grep -q 'crypto.subtle.digest("SHA-256"' academic-performance/academic-import.worker.js
+          grep -q 'MAX_FILE_BYTES' academic-performance/academic-import.worker.js
