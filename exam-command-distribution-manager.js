@@ -2825,10 +2825,13 @@
     // Capture the committee projection and the independent ledgers once for
     // this day-save transaction. Candidate validation below reuses this snapshot
     // rather than rebuilding the full exam context for every subject card.
-    const snapshot = withActiveCommitteeDutyRead(() => ({
-      context:getIndependentFloorMonitorContext(),
-      officialLedgers:getOfficialIndependentLedgerSnapshot()
-    }));
+    const snapshot = withActiveCommitteeDutyRead(() => {
+      const officialLedgers = getOfficialIndependentLedgerSnapshot();
+      return {
+        context:getIndependentFloorMonitorContext({ officialLedgers }),
+        officialLedgers
+      };
+    });
     const context = snapshot.context;
     const officialLedgers = snapshot.officialLedgers;
     if (!context.canOpen || !context.editable ||
@@ -2845,6 +2848,7 @@
     // Build the per-subject candidate index before validating the names,
     // and do it from the single captured day snapshot. This keeps the save path
     // deterministic and avoids repeating schedule/context construction per entry.
+    const teacherById = new Map(context.teachers.map(teacher => [String(teacher.id), teacher]));
     const candidateIdsByGroup = withActiveCommitteeDutyRead(() => {
       const result = new Map();
       rawEntries.forEach(raw => {
@@ -2914,7 +2918,7 @@
         let personKey;
         let normalizedPerson;
         if (teacherId) {
-          const teacher = context.teachers.find(item => String(item.id) === teacherId);
+          const teacher = teacherById.get(teacherId);
           if (!teacher || (!candidateIds.has(teacherId) && !existingGroupTeacherIds.has(teacherId))) {
             showToast('المعلم المختار لم يعد مؤهلاً أو متاحاً لمراقبة الدور في هذا اليوم؛ راجع التعارضات.', 'warning');
             return false;
