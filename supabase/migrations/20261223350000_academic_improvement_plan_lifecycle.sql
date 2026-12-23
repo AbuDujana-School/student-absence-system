@@ -84,7 +84,7 @@ begin
   if jsonb_typeof(coalesce(p_baseline_snapshot,'{}'::jsonb))<>'object'
      or jsonb_typeof(coalesce(p_target_snapshot,'{}'::jsonb))<>'object'
      or jsonb_typeof(coalesce(p_actions,'[]'::jsonb))<>'array'
-     or jsonb_array_length(coalesce(p_actions,'[]'::jsonb))>20 then
+     or jsonb_array_length(coalesce(p_actions,'[]'::jsonb)) not between 1 and 20 then
     raise exception 'ACADEMIC_PLAN_PAYLOAD_INVALID';
   end if;
   if not coalesce(p_is_general_admin,false) and not (
@@ -179,6 +179,9 @@ begin
     update academic_performance.academic_improvement_plans set status='in_progress'
      where id=p_plan_id returning * into v_plan;
   elsif p_new_status='completed' and v_plan.status in ('approved','in_progress') then
+    if exists(select 1 from academic_performance.academic_plan_actions where plan_id=p_plan_id and status not in ('completed','cancelled')) then
+      raise exception 'ACADEMIC_PLAN_ACTIONS_INCOMPLETE';
+    end if;
     update academic_performance.academic_improvement_plans set status='completed'
      where id=p_plan_id returning * into v_plan;
   elsif p_new_status='cancelled' and v_plan.status in ('draft','approved','in_progress') then
