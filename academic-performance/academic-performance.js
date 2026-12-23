@@ -120,14 +120,15 @@ function applyLiveBootstrap(data){
  $("academicAccessPanel").hidden=data?.principal?.is_general_admin!==true;
  const years=Array.isArray(data?.archive?.academic_years)?data.archive.academic_years:[];
  const classes=Array.isArray(data?.scope?.classes)?data.scope.classes:[];
- const yearSelect=$("academicYearSelect"),classSelect=$("classNameSelect"),historyClassSelect=$("historyClass");
+ const yearSelect=$("academicYearSelect"),classSelect=$("classNameSelect"),historyClassSelect=$("historyClass"),analyticsClassSelect=$("analyticsClass");
  yearSelect.replaceChildren();
  for(const year of years){
   yearSelect.append(option(year.label+" — "+(year.status==="active"?"العام الحالي":year.status==="planned"?"مخطط":"أرشيف"),year.id));
  }
  classSelect.replaceChildren();
  historyClassSelect.replaceChildren(option("اختر الشعبة","",true));
- for(const className of classes){classSelect.append(option(className,className));historyClassSelect.append(option(className,className));}
+ analyticsClassSelect.replaceChildren(option("جميع الشعب المصرح بها",""));
+ for(const className of classes){classSelect.append(option(className,className));historyClassSelect.append(option(className,className));analyticsClassSelect.append(option(className,className));}
  if(years.length){
   const active=years.find(year=>year.status==="active")||years[0];
   yearSelect.value=active.id;
@@ -222,6 +223,8 @@ $("academicYearSelect").addEventListener("change",()=>{
 });
 $("academicTerm").addEventListener("change",()=>{
  updateSelection();
+ $("periodAnalyticsResults").hidden=true;
+ $("periodAnalyticsStatus").textContent="تغيرت الفترة؛ حمّل التحليل لقراءة نتائجها المعتمدة.";
  void loadGradeScale(true);
  void loadImports(true);
 });
@@ -514,6 +517,63 @@ async function loadStudentTimeline(studentId,student=null,append=false){
   if(!append)$("historyRecords").replaceChildren(renderHistoryEmpty(error?.message||"تعذر تحميل السجل الأكاديمي."));
   else{$("historyRecords").querySelectorAll(".ap-history-empty").forEach(node=>node.remove());$("historyRecords").append(renderHistoryEmpty(error?.message||"تعذر تحميل بقية السجلات."));}
  }finally{historyBusy=false;$("loadMoreHistory").disabled=false;}
+}
+
+
+function renderPeriodAnalytics(data){
+ const analytics=data||{},summary=analytics.summary||{};
+ const metrics=$("periodAnalyticsMetrics");metrics.replaceChildren();
+ appendMetric(metrics,"الطلاب",summary.student_count);
+ appendMetric(metrics,"سجلات المواد",summary.total_results);
+ appendMetric(metrics,"نسبة النجاح",summary.pass_rate==null?"—":Number(summary.pass_rate).toFixed(1)+"%");
+ appendMetric(metrics,"متوسط نسب الدرجات",summary.average_normalized_score==null?"—":Number(summary.average_normalized_score).toFixed(1)+"%");
+ appendMetric(metrics,"طلاب متعثرون",summary.students_at_risk);
+ appendMetric(metrics,"تعثر في مادتين فأكثر",summary.students_at_risk_multi_subject);
+ const gradeBars=$("periodGradeBars");gradeBars.replaceChildren();
+ const grades=recordObject(analytics.grade_counts)?analytics.grade_counts:{};
+ const maxGrade=Math.max(1,...Object.values(grades).map(Number));
+ for(const [grade,value] of Object.entries(grades)){
+  const line=el("div","ap-grade-bar");line.append(el("span","",grade));
+  const track=el("div","ap-grade-bar-track"),fill=el("div","ap-grade-bar-fill");
+  fill.style.width=Math.max(0,Math.min(100,(Number(value)||0)/maxGrade*100))+"%";track.append(fill);
+  line.append(track,el("span","ap-grade-bar-count",count(Number(value)||0)));gradeBars.append(line);
+ }
+ const renderTable=(target,headers,rows,fields)=>{
+  const wrap=$(target);wrap.replaceChildren();
+  if(!rows.length){wrap.append(renderHistoryEmpty("لا توجد بيانات معتمدة في هذا النطاق."));return;}
+  const table=document.createElement("table"),thead=document.createElement("thead"),head=document.createElement("tr");
+  for(const header of headers)head.append(el("th","",header));thead.append(head);table.append(thead);
+  const tbody=document.createElement("tbody");
+  for(const row of rows){const tr=document.createElement("tr");for(const field of fields){
+   let value=row[field];if(field==="pass_rate"||field==="average_normalized_score")value=value==null?"—":Number(value).toFixed(1)+"%";
+   tr.append(el("td","",value==null?"—":Array.isArray(value)?value.join("، "):value));
+  }tbody.append(tr);}
+  table.append(tbody);wrap.append(table);
+ };
+ renderTable("periodClassTable",["الشعبة","الطلاب","سجلات المواد","متوسط النسب","نسبة النجاح"],analytics.classes||[],
+  ["class_name","student_count","result_count","average_normalized_score","pass_rate"]);
+ renderTable("periodSubjectTable",["المادة","الشعبة","الطلاب","متوسط النسب","نسبة النجاح"],analytics.subjects||[],
+  ["subject_name","class_name","student_count","average_normalized_score","pass_rate"]);
+ const risk=$("periodRiskList");risk.replaceChildren();
+ const riskRows=Array.isArray(analytics.students_at_risk)?analytics.students_at_risk:[];
+ if(!riskRows.length)risk.append(renderHistoryEmpty("لا توجد حالات تعثر في النتائج المعتمدة لهذه الفترة."));
+ for(const student of riskRows){
+  const item=el("article","ap-risk-item"),detail=el("div","");
+  detail.append(el("strong","",student.student_name||"طالب"),el("small","", "الشعب: "+(student.class_names||[]).join("، ")+" • المواد المتعثرة: "+(student.failed_subjects||[]).join("، ")));
+  item.append(detail,el("span","ap-risk-count",count(Number(student.failed_subject_count)||0)+" مادة"));risk.append(item);
+ }
+ $("periodAnalyticsResults").hidden=false;
+}
+async function loadPeriodAnalytics(){
+ const periodId=$("academicTerm").value;
+ if(!periodId){$("periodAnalyticsStatus").textContent="اختر فترة دراسية أولاً.";return;}
+ $("loadPeriodAnalytics").disabled=true;$("periodAnalyticsStatus").textContent="جارٍ تحليل النتائج المعتمدة ضمن نطاق صلاحياتك…";
+ try{
+  const data=await academicRequest("period_analytics",{period_id:periodId,class_name:$("analyticsClass").value||null});
+  renderPeriodAnalytics(data.analytics||{});
+  $("periodAnalyticsStatus").textContent="تحليل الفترة جاهز • يحتسب النسخ المعتمدة الحالية فقط.";
+ }catch(error){$("periodAnalyticsResults").hidden=true;$("periodAnalyticsStatus").textContent=error?.message||"تعذر تحميل تحليل الفترة.";}
+ finally{$("loadPeriodAnalytics").disabled=false;}
 }
 
 function renderPeriodOverview(){
@@ -936,6 +996,7 @@ saveGradeScaleButton?.addEventListener("click",()=>void saveGradeScale());
 $("gradeScaleSubject")?.addEventListener("change",()=>void loadGradeScale());
 refreshImportsButton?.addEventListener("click",()=>void loadImports(true));
 $("loadAcademicAccess")?.addEventListener("click",()=>void loadAcademicAccess());
+$("loadPeriodAnalytics")?.addEventListener("click",()=>void loadPeriodAnalytics());
 $("searchStudent")?.addEventListener("click",()=>void searchStudents());
 $("historyQuery")?.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();void searchStudents();}});
 $("loadMoreHistory")?.addEventListener("click",()=>{if(selectedHistoryStudentId!=null&&historyNextOffset!=null){historyOffset=historyNextOffset;void loadStudentTimeline(selectedHistoryStudentId,null,true);}});
