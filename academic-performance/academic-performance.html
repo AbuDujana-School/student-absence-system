@@ -3,7 +3,7 @@
 <body><main class="ap-shell">
 <header class="ap-topbar"><a class="ap-brand" href="../index.html" aria-label="العودة إلى تطبيق المدرسة"><span class="ap-brand-mark">أد</span><span><strong>مدرسة أبو دجانة</strong><small>منظومة التحصيل الدراسي</small></span></a><div class="ap-topbar-meta"><span class="ap-dot"></span><span id="apiConnectionStatus">معاينة محلية — لا يتم رفع الملفات</span></div></header>
 <section class="ap-hero"><div class="ap-hero-copy"><div class="ap-eyebrow">ACADEMIC PERFORMANCE • OPERATIONS</div><h1>التحصيل الدراسي<br><em>وتحليل الأداء المدرسي</em></h1><p>قراءة النتائج بدقة، وربطها بالطالب والشعبة والمادة والفترة الأكاديمية، مع أرشيف يحفظ كل عام وفصل على حدة.</p><div class="ap-hero-tags"><span>أرشيف أكاديمي</span><span>استيراد جماعي</span><span>تحليل موثوق</span></div></div><div class="ap-hero-seal" aria-hidden="true"><span>AD</span><b>2026 / 2027</b><small>ACADEMIC ARCHIVE</small></div></section>
-<section class="ap-notice" role="status"><span class="ap-notice-icon">!</span><div><strong>مرحلة المعاينة المحلية</strong><p>الملفات تُقرأ داخل جهازك ولا تُرسل إلى الخادم في هذه المرحلة. لم يُفعّل اعتماد النتائج أو حفظها في قاعدة البيانات بعد؛ ولن يظهر أي رقم أو مؤشر مدرسي قبل ربط البيانات والصلاحيات المعتمدة.</p></div></section>
+<section class="ap-notice" role="status"><span class="ap-notice-icon">!</span><div><strong id="moduleNoticeTitle">التحقق من اتصال المدرسة</strong><p id="moduleNoticeMessage">تُقرأ الملفات داخل عامل مستقل. لن تُحفظ النتائج أو تعتمد قبل التحقق من الصلاحيات وربط الأسماء والمعايير الرسمية.</p></div></section>
 <section class="ap-section-head"><div><span class="ap-kicker">01 / IMPORT WORKSPACE</span><h2>استيراد كشوف النتائج</h2><p>اختر الفترة والشعبة ثم أرفق كشوف المواد دفعة واحدة.</p></div><span class="ap-step">01 — 03</span></section>
 <section class="ap-card ap-context-card"><div class="ap-card-title"><span class="ap-icon">◷</span><div><h3>السياق الأكاديمي</h3><p>كل كشف مرتبط بعام وفصل وشعبة محددة.</p></div></div><div class="ap-context-grid"><label>العام الدراسي
 <input id="academicYear" type="text" inputmode="numeric" placeholder="مثال: 2026/2027" maxlength="9" autocomplete="off">
@@ -12,8 +12,25 @@
 <input id="className" type="text" placeholder="اكتب رمز الشعبة المخزن كما هو" maxlength="40" autocomplete="off">
 <select id="classNameSelect" hidden aria-label="الشعبة حسب دليل المدرسة"></select>
 </label></div><p class="ap-hint">لن يُعاد تنسيق رمز الشعبة أو قلب ترتيبه. يجب أن يطابق النص المخزن في دليل المدرسة حرفياً.</p></section>
+<section id="gradeScalePanel" class="ap-card ap-scale-card" hidden>
+ <div class="ap-card-title"><span class="ap-icon ap-icon-gold">▤</span><div><h3>المعيار الإحصائي للفترة</h3><p>يُحفظ لكل فترة ومادة وشعبة، ولا تُستخدم حدود تجريبية أو قيم مفترضة.</p></div></div>
+ <div class="ap-context-grid">
+  <label>المادة<select id="gradeScaleSubject" aria-label="مادة معيار التقديرات"></select></label>
+  <label>حد النجاح (%)<input id="scalePassMark" type="number" min="0" max="100" step="0.1" placeholder="يحدده المسؤول"></label>
+  <label>حد تقدير أ (%)<input id="scaleGradeA" type="number" min="0" max="100" step="0.1" placeholder="الحد الأدنى"></label>
+  <label>حد تقدير ب (%)<input id="scaleGradeB" type="number" min="0" max="100" step="0.1" placeholder="الحد الأدنى"></label>
+  <label>حد تقدير ج (%)<input id="scaleGradeC" type="number" min="0" max="100" step="0.1" placeholder="الحد الأدنى"></label>
+  <label>حد تقدير د (%)<input id="scaleGradeD" type="number" min="0" max="100" step="0.1" placeholder="الحد الأدنى"></label>
+ </div>
+ <div class="ap-scale-foot"><p id="gradeScaleStatus" class="ap-hint">لا توجد قيم افتراضية؛ أدخل المعيار الرسمي المعتمد في المدرسة قبل الاستيراد.</p><button id="saveGradeScale" type="button" class="ap-secondary">حفظ المعيار الرسمي</button></div>
+</section>
 <section class="ap-card ap-upload-card"><div class="ap-card-title"><span class="ap-icon ap-icon-gold">⇧</span><div><h3>ملفات المواد</h3><p>يمكن إرفاق عدة ملفات Excel في عملية واحدة، أو إعادة رفع ملف مادة واحدة فقط عند تحديثه.</p></div></div><label class="ap-dropzone" id="dropzone" for="excelFiles"><input id="excelFiles" type="file" accept=".xls,.xlsx,.xlsm,.xlsb" multiple><span class="ap-upload-symbol">↑</span><strong>اسحب ملفات النتائج إلى هنا</strong><span>أو اختر عدة ملفات من جهازك في دفعة واحدة</span><small>Excel • XLS / XLSX / XLSM / XLSB • حتى 25 MB للملف</small><span class="ap-browse">استعراض الملفات</span></label><div class="ap-upload-footer"><span id="selectionSummary">لم يتم اختيار ملفات بعد</span><button id="processFiles" class="ap-primary" type="button" disabled>بدء قراءة الملفات <span>←</span></button></div></section>
 <section id="processingPanel" class="ap-card ap-processing" hidden aria-live="polite"><div class="ap-processing-head"><div><span class="ap-kicker">LOCAL WORKER</span><h3 id="processingTitle">جاري تجهيز الملفات</h3></div><strong id="overallProgress">0%</strong></div><div class="ap-progress"><span id="overallProgressBar"></span></div><p id="processingMessage">ستتم قراءة كل ملف على حدة دون تعطيل واجهة التطبيق.</p></section>
-<section id="resultsPanel" class="ap-results" hidden><div class="ap-section-head ap-results-head"><div><span class="ap-kicker">02 / REVIEW BEFORE APPROVAL</span><h2>مراجعة الملفات والأوراق</h2><p>اقتراحات أولية فقط؛ راجع المادة والعناوين والصفوف قبل أي اعتماد.</p></div><span class="ap-result-count" id="fileCount">0 ملفات</span></div><div id="fileResults" class="ap-file-list"></div><div class="ap-review-footer"><div><strong>الاعتماد غير متاح في هذه النسخة</strong><p>يلزم تحميل دليل الطلبة وربط المعرّفات الداخلية، والتحقق من صلاحية المستخدم، ثم حفظ نسخة الاستيراد ومصدرها في الأرشيف.</p></div><button type="button" class="ap-disabled" disabled>اعتماد النتائج</button></div></section>
+<section id="resultsPanel" class="ap-results" hidden><div class="ap-section-head ap-results-head"><div><span class="ap-kicker">02 / REVIEW BEFORE APPROVAL</span><h2>مراجعة الملفات والأوراق</h2><p>اقتراحات أولية فقط؛ راجع المادة والعناوين والصفوف قبل أي اعتماد.</p></div><span class="ap-result-count" id="fileCount">0 ملفات</span></div><div id="fileResults" class="ap-file-list"></div><div class="ap-review-footer"><div><strong>المراجعة قبل الاعتماد</strong><p>سيُحفظ المصدر وبصمته، ثم تُجهز نسخة مستقلة لكل مادة. تبقى النتائج قيد المراجعة حتى حل المطابقات والأخطاء وتوثيق المعلم.</p></div><button id="stageFiles" type="button" class="ap-primary" disabled>حفظ المصادر وتجهيز الاستيراد <span>←</span></button></div></section>
+</section>
+<section id="importsPanel" class="ap-results" hidden>
+ <div class="ap-section-head ap-results-head"><div><span class="ap-kicker">03 / SAVED IMPORTS</span><h2>الاستيرادات المحفوظة</h2><p>تظهر هنا نسخ المواد وحالة مراجعتها في الفترة المحددة.</p></div><button id="refreshImports" type="button" class="ap-secondary">تحديث القائمة</button></div>
+ <div id="importsList" class="ap-file-list"></div>
+</section>
 <footer class="ap-footer"><span>مدرسة أبو دجانة • منظومة التحصيل الدراسي</span><span>دقة البيانات قبل المؤشرات</span></footer></main>
 <script src="./academic-import-core.js"></script><script type="module" src="./academic-performance.js"></script></body></html>
