@@ -2545,8 +2545,8 @@ const manualFloorConflictSource = distributionManager.slice(floorConflictStart, 
 const independentFloorSaveStart = distributionManager.indexOf('async function saveIndependentFloorMonitorSelection(');
 const independentFloorSaveEnd = distributionManager.indexOf('function typedFloorMonitorId(', independentFloorSaveStart);
 const independentFloorSaveSource = distributionManager.slice(independentFloorSaveStart, independentFloorSaveEnd);
-const independentFloorCandidatesStart = distributionManager.indexOf('function getIndependentFloorMonitorCandidates(');
-const independentFloorCandidatesEnd = distributionManager.indexOf('async function moveCorrectionReleaseDate(', independentFloorCandidatesStart);
+const independentFloorCandidatesStart = distributionManager.indexOf('function getIndependentFloorMonitorCandidatesFromContext(');
+const independentFloorCandidatesEnd = distributionManager.indexOf('function getIndependentFloorMonitorCandidates(', independentFloorCandidatesStart);
 const independentFloorCandidatesSource = distributionManager.slice(independentFloorCandidatesStart, independentFloorCandidatesEnd);
 const teacherDayAvailabilityStart = distributionManager.indexOf('function hasTeacherDayException(');
 const teacherDayAvailabilityEnd = distributionManager.indexOf('const canEditGradingRelease =', teacherDayAvailabilityStart);
