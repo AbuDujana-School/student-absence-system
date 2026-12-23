@@ -19,6 +19,12 @@
       String(value % 60).padStart(2, '0');
   };
   function api() { return window.ExamFloorMonitorManagerAPI || null; }
+  let activeDate = '';
+  let activePeriodId = '';
+  const dateLabel = value => {
+    const parts = String(value || '').slice(0,10).replace(/-/g,'/').split('/');
+    return parts.length === 3 ? parts[2] + ' / ' + parts[1] + ' / ' + parts[0] : String(value || '');
+  };
   function open() {
     const modal = $('modal-floor-monitor-manager');
     if (!modal) return;
@@ -101,9 +107,26 @@
       target.innerHTML = '<p class="fm-empty">لا توجد اختبارات في الجدول الحالي.</p>';
       return;
     }
+    const dayList = [...days.values()].sort((a,b) => a.date.localeCompare(b.date));
+    const activeDay = dayList.find(item => item.date === activeDate) || dayList[0];
+    activeDate = activeDay.date;
+    const activePeriods = [...activeDay.periods.values()].sort((a,b) =>
+      a.startMin-b.startMin || String(a.periodId).localeCompare(String(b.periodId),'ar'));
+    const activePeriod = activePeriods.find(item => item.periodId === activePeriodId) || activePeriods[0];
+    activePeriodId = activePeriod?.periodId || '';
+    const dateOptions = dayList.map(item =>
+      '<option value="' + esc(item.date) + '"' + (item.date === activeDate ? ' selected' : '') + '>' +
+      esc((item.day ? item.day + ' — ' : '') + dateLabel(item.date)) + '</option>'
+    ).join('');
+    const periodOptions = activePeriods.map(item =>
+      '<option value="' + esc(item.periodId) + '"' + (item.periodId === activePeriodId ? ' selected' : '') + '>' +
+      esc(item.label) + '</option>'
+    ).join('');
     const assignments = context.assignments || [];
     const disabled = !context.editable;
-    const legacy = (context.legacyAssignments || []).map(item => {
+    const legacy = (context.legacyAssignments || []).filter(item =>
+      item.date === activeDate && String(item.periodId) === activePeriodId
+    ).map(item => {
       const who = item.displayName || context.teachers.find(person => person.id === String(item.teacherId))?.name || 'معلم محفوظ سابقاً';
       const choices = item.legacyCandidates || [];
       return '<article class="fm-legacy-card" data-fm-legacy-card>' +
@@ -120,9 +143,8 @@
     const legacyPanel = legacy ? '<section class="fm-legacy-review"><h3>مراجعة سجلات مراقبي الدور القديمة</h3>' +
       '<p>تبقى السجلات القديمة دون مادة محفوظة للمراجعة، ولا تُحذف تلقائياً أو تُنسب إلى مادة بالتخمين.</p>' +
       legacy + '</section>' : '';
-    const cards = [...days.values()].map(day => {
-      const periods = [...day.periods.values()].sort((a,b) =>
-        a.startMin-b.startMin || String(a.periodId).localeCompare(String(b.periodId),'ar'));
+    const cards = [activeDay].map(day => {
+      const periods = activePeriods.filter(item => item.periodId === activePeriodId);
       const periodCards = periods.map(period => {
         const subjects = [...period.subjects.values()].sort((a,b) => a.subject.localeCompare(b.subject,'ar'));
         const subjectCards = subjects.map(subject => {
@@ -199,12 +221,16 @@
         '<header class="fm-day-head"><div><strong>' + esc(day.day || 'يوم الاختبار') +
         '</strong><small>' + esc(day.date) + '</small></div><span>' + periods.length + ' فترة</span></header>' +
         periodCards + '<div class="fm-day-actions">' +
-        '<span>احفظ تكليفات مراقبي الدور لهذا اليوم مستقلاً؛ ويمكن الجمع بين أسماء المعلمين وأسماء «آخر» الخارجية.</span>' +
+        '<span>احفظ تكليفات مراقبي الدور لهذه الفترة مستقلاً؛ وتبقى بقية الفترات محفوظة دون تغيير.</span>' +
         '<button type="button" data-fm-save-day data-date="' + esc(day.date) + '"' +
-        (disabled ? ' disabled' : '') + '>حفظ اليوم مستقلاً</button></div></article>';
+        (disabled ? ' disabled' : '') + '>حفظ الفترة مستقلاً</button></div></article>';
     }).join('');
-    target.innerHTML = legacyPanel +
-      '<p class="fm-intro">تُعرض الأيام والمواد تلقائياً من جدول الاختبارات. تظهر في قائمة الاختيار أسماء المعلمين المتاحين لذلك اليوم فقط: من ليس عليهم مراقبة لجنة أو لجنة خاصة أو مراقبة دور أو احتياط في أي فترة من اليوم، ولا تفريغ تصحيح أو استثناء/إعفاء فردي في التاريخ نفسه. تبقى الأسماء المحفوظة سابقاً ظاهرة في سجل التكليف للمراجعة والإزالة اليدوية، ولا يحذفها النظام تلقائياً. اختر مراقب الدور من دليل المعلمين، أو اختر «آخر» لإضافة اسم خارجي كما تريد ظهوره في الكشف. الأسماء الخارجية لا تُضاف إلى دليل المعلمين ولا تدخل في توزيع مراقبي اللجان أو حساب ساعاتهم.</p>' +
+    target.innerHTML =
+      '<div class="fm-selectors">' +
+        '<label><span>اليوم</span><select id="fm-date">' + dateOptions + '</select></label>' +
+        '<label><span>الفترة</span><select id="fm-period">' + periodOptions + '</select></label>' +
+      '</div>' + legacyPanel +
+      '<p class="fm-intro">اختر يوم الاختبار والفترة الأولى أو الثانية من القائمتين، ثم أضف مراقبي الدور لكل مادة في الفترة المحددة. لا تظهر في قائمة الاختيار إلا الأسماء المتاحة وفق تكليفات اليوم؛ وتبقى الأسماء المحفوظة سابقاً ظاهرة للمراجعة والإزالة اليدوية. يمكن إضافة اسم خارجي عبر «آخر» دون إدخاله في دليل المعلمين.</p>' +
       cards;
     if (context.editable) {
       target.insertAdjacentHTML('afterbegin',
@@ -312,6 +338,17 @@
       }
     });
     $('floor-monitor-manager-content')?.addEventListener('change', event => {
+      if (event.target.id === 'fm-date') {
+        activeDate = event.target.value;
+        activePeriodId = '';
+        render();
+        return;
+      }
+      if (event.target.id === 'fm-period') {
+        activePeriodId = event.target.value;
+        render();
+        return;
+      }
       const choice = event.target.closest('select[data-fm-person-choice]');
       if (!choice) return;
       const input = choice.closest('[data-fm-person-add]')?.querySelector('[data-fm-other-name]');
@@ -329,6 +366,7 @@
     '.fm-dialog-head{display:flex;justify-content:space-between;align-items:center;gap:12px;position:sticky;top:-18px;background:#0b192c;padding:5px 0 13px;z-index:3;border-bottom:1px solid #344a61}',
     '.fm-dialog-head h2{font-size:20px;font-weight:900}.fm-dialog-head p{font-size:12px;color:#cbd5e1}',
     '.fm-close{border:1px solid #64748b;border-radius:10px;padding:8px 12px}',
+    '.fm-selectors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}.fm-selectors label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:900;color:#e2e8f0}.fm-selectors select{background:#f8fafc;color:#0f172a;border:1px solid #94a3b8;border-radius:10px;padding:10px;min-width:0}',
     '.fm-intro{padding:10px 12px;border:1px solid #35506b;border-radius:12px;background:#10243a;color:#e2e8f0;font-size:12px;line-height:1.8}',
     '.fm-draft-status{padding:12px 14px;border:1px solid #d6a54a;border-radius:12px;background:#26364a;color:#fff7df;font-size:12px;line-height:1.9;margin:10px 0}',
     '.fm-draft-status strong{display:block;color:#fbbf24;font-size:13px;font-weight:950;margin-bottom:4px}',
@@ -362,7 +400,7 @@
     '.fm-legacy-choice{display:flex;align-items:center;gap:8px;font-size:12px}.fm-legacy-choice select{color:#0f172a;background:#fff;border-radius:8px;padding:6px;max-width:220px}',
     '.fm-legacy-card button{background:#92400e;border-color:#b45309}.fm-card-note,.fm-empty,.fm-readonly{padding:9px;background:#0f2034;border-radius:9px;margin-top:10px}',
     '.fm-readonly{color:#fde68a}.fm-empty{color:#cbd5e1;font-size:13px}',
-    '@media(max-width:700px){.fm-dialog{padding:12px}.fm-subject-grid{grid-template-columns:1fr}.fm-day-card{padding:10px}.fm-period-card{padding:9px}.fm-day-actions{align-items:stretch}.fm-day-actions button{width:100%}}'
+    '@media(max-width:700px){.fm-dialog{padding:12px}.fm-selectors{grid-template-columns:1fr}.fm-subject-grid{grid-template-columns:1fr}.fm-day-card{padding:10px}.fm-period-card{padding:9px}.fm-day-actions{align-items:stretch}.fm-day-actions button{width:100%}}'
   ].join('\n');
   document.head.appendChild(style);
 })();
