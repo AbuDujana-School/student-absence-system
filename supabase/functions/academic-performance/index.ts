@@ -383,6 +383,69 @@ async function handle(req:Request):Promise<Response>{
    if(error)throw error;
    return reply(200,{class_name:className,students:data||[]});
   }
+  if(body.action==="plan_list"){
+   if(!scope.canView)return reply(403,{error:"لا تملك صلاحية عرض خطط التحسين."});
+   const periodId=String(body.period_id||"");
+   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(periodId))return reply(400,{error:"الفترة الدراسية غير صالحة."});
+   const {data,error}=await db.rpc("academic_performance_list_improvement_plans",{
+    p_period_id:periodId,p_allowed_class_names:principal.isGeneralAdmin?null:scope.classes,
+    p_allowed_subject_names:principal.isGeneralAdmin?null:scope.subjects,p_is_general_admin:principal.isGeneralAdmin
+   });
+   if(error)throw error;
+   return reply(200,{plans:data?.plans||[]});
+  }
+  if(body.action==="plan_save"){
+   if(!scope.canApprove&&!principal.isGeneralAdmin)return reply(403,{error:"إنشاء خطط التحسين يتطلب صلاحية الاعتماد."});
+   const scopeType=String(body.scope_type||""),scopeKey=String(body.scope_key||"").trim();
+   if(!principal.isGeneralAdmin&&!((scopeType==="class"&&scope.classes.includes(scopeKey))||(scopeType==="subject"&&scope.subjects.includes(scopeKey))))
+    return reply(403,{error:"نطاق الخطة خارج صلاحياتك."});
+   const actions=Array.isArray(body.actions)?body.actions.slice(0,20):[];
+   const {data,error}=await db.rpc("academic_performance_save_improvement_plan",{
+    p_plan_id:body.plan_id||null,p_period_id:body.period_id,p_scope_type:scopeType,p_scope_key:scopeKey,
+    p_title:String(body.title||""),p_focus_area:String(body.focus_area||""),
+    p_baseline_snapshot:record(body.baseline_snapshot)?body.baseline_snapshot:{},
+    p_target_snapshot:record(body.target_snapshot)?body.target_snapshot:{},
+    p_actions:actions,p_allowed_class_names:principal.isGeneralAdmin?null:scope.classes,
+    p_allowed_subject_names:principal.isGeneralAdmin?null:scope.subjects,
+    p_is_general_admin:principal.isGeneralAdmin,p_actor:principal.name
+   });
+   if(error)throw error;
+   return reply(200,{plan:data});
+  }
+  if(body.action==="plan_approve"){
+   if(!scope.canApprove&&!principal.isGeneralAdmin)return reply(403,{error:"اعتماد خطط التحسين يتطلب صلاحية الاعتماد."});
+   const {data,error}=await db.rpc("academic_performance_transition_improvement_plan",{
+    p_plan_id:body.plan_id,p_new_status:String(body.status||"approved"),
+    p_allowed_class_names:principal.isGeneralAdmin?null:scope.classes,
+    p_allowed_subject_names:principal.isGeneralAdmin?null:scope.subjects,
+    p_is_general_admin:principal.isGeneralAdmin,p_actor:principal.name
+   });
+   if(error)throw error;
+   return reply(200,{plan:data});
+  }
+  if(body.action==="plan_action_update"){
+   if(!scope.canApprove&&!principal.isGeneralAdmin)return reply(403,{error:"تحديث إجراءات الخطة يتطلب صلاحية الاعتماد."});
+   const {data,error}=await db.rpc("academic_performance_update_plan_action",{
+    p_action_id:body.action_id,p_status:String(body.status||"pending"),p_result_note:String(body.result_note||""),
+    p_allowed_class_names:principal.isGeneralAdmin?null:scope.classes,
+    p_allowed_subject_names:principal.isGeneralAdmin?null:scope.subjects,
+    p_is_general_admin:principal.isGeneralAdmin,p_actor:principal.name
+   });
+   if(error)throw error;
+   return reply(200,{action:data});
+  }
+  if(body.action==="plan_evidence_add"){
+   if(!scope.canApprove&&!principal.isGeneralAdmin)return reply(403,{error:"توثيق أدلة الخطة يتطلب صلاحية الاعتماد."});
+   const {data,error}=await db.rpc("academic_performance_add_plan_evidence",{
+    p_action_id:body.action_id,p_evidence_type:String(body.evidence_type||""),
+    p_evidence_note:String(body.evidence_note||""),
+    p_allowed_class_names:principal.isGeneralAdmin?null:scope.classes,
+    p_allowed_subject_names:principal.isGeneralAdmin?null:scope.subjects,
+    p_is_general_admin:principal.isGeneralAdmin,p_actor:principal.name
+   });
+   if(error)throw error;
+   return reply(200,{evidence:data});
+  }
   if(body.action==="period_comparison"){
    if(!scope.canView)return reply(403,{error:"لا تملك صلاحية مقارنة التحصيل الدراسي."});
    const periodIds=Array.isArray(body.period_ids)?body.period_ids.map(String):[];
