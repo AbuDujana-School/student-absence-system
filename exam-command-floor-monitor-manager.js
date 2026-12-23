@@ -343,7 +343,7 @@
     '.fm-day-card[open]>.fm-day-head,.fm-period-card[open]>.fm-period-summary{border-bottom:1px solid #3b536c}',
     '.fm-day-card[open]>.fm-day-head::after,.fm-period-card[open]>.fm-period-summary::after{transform:rotate(180deg)}',
     '.fm-day-head strong{display:block;font-size:18px;font-weight:950;color:#f8fafc}.fm-day-head small{display:block;margin-top:4px;color:#cbd5e1;font-size:12px}',
-    '.fm-day-head>span,.fm-period-card>header>span{padding:5px 9px;border-radius:999px;background:#164e46;color:#a7f3d0;font-size:11px;font-weight:900;white-space:nowrap}',
+    '.fm-day-head>span,.fm-period-summary>span{padding:5px 9px;border-radius:999px;background:#164e46;color:#a7f3d0;font-size:11px;font-weight:900;white-space:nowrap}',
     '.fm-period-card{margin:10px 12px;padding:0;border:1px solid #3b536c;border-radius:13px;background:#0d1d30;overflow:hidden}',
     '.fm-period-summary{display:flex;justify-content:space-between;align-items:center;gap:9px;padding:11px;cursor:pointer;list-style:none}',
     '.fm-period-summary strong{font-size:14px;color:#fbbf24;font-weight:950}',
