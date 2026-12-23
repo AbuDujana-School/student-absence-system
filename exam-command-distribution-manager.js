@@ -3404,13 +3404,20 @@
   }
 
   async function saveReserveTeacherSelection(date, periodId, selectedIds, manualNames) {
-    const officialLedgers = getOfficialIndependentLedgerSnapshot();
-    const context = getReserveTeacherContext({ officialLedgers });
+    const keyDate = dayKey(date), keyPeriod = String(periodId || '').trim();
+    const snapshot = withActiveCommitteeDutyRead(() => {
+      const officialLedgers = getOfficialIndependentLedgerSnapshot();
+      const context = getReserveTeacherContext({ officialLedgers });
+      const available = new Map(getAvailableReserveTeachers(keyDate,keyPeriod, {
+        context, officialLedgers
+      }).map(person => [person.id,person]));
+      return { officialLedgers, context, available };
+    });
+    const { officialLedgers, context, available } = snapshot;
     if (!context.canOpen || !context.editable || !window.ExamControlCloud?.saveReserveAssignments) {
       showToast('تعذر فتح سجل الاحتياط المستقل؛ تحقق من صلاحية مدير النظام واتصال الكنترول.', 'warning');
       return false;
     }
-    const keyDate = dayKey(date), keyPeriod = String(periodId || '').trim();
     const activeDay = context.dates.find(day => day.date === keyDate);
     if (!/^\d{4}\/\d{2}\/\d{2}$/.test(keyDate) ||
         !activeDay || !activeDay.periods.some(period => period.id === keyPeriod)) {
@@ -3420,9 +3427,6 @@
     const ids = [...new Set((Array.isArray(selectedIds) ? selectedIds : [])
       .map(value => String(value || '').trim()).filter(Boolean))];
     const selectedNames = [];
-    const available = new Map(getAvailableReserveTeachers(keyDate,keyPeriod, {
-      context, officialLedgers
-    }).map(person => [person.id,person]));
     for (const id of ids) {
       const person = available.get(id);
       if (!person || person.isEligible !== true) {
@@ -3480,14 +3484,29 @@
   window.ExamReserveManagerAPI = {
     getContext:getReserveTeacherContext,
     getAvailable:getAvailableReserveTeachers,
-    getCandidateSnapshot:function() {
+    getCandidateSnapshot:function(date, periodId) {
       return withActiveCommitteeDutyRead(() => {
         const officialLedgers = getOfficialIndependentLedgerSnapshot();
-        return { context:getReserveTeacherContext({ officialLedgers }), officialLedgers };
+        const context = getReserveTeacherContext({ officialLedgers });
+        const day = context.dates.find(item => item.date === dayKey(date)) || context.dates[0];
+        const period = day?.periods.find(item => String(item.id) === String(periodId || '')) ||
+          day?.periods[0] || null;
+        const availability = day && period
+          ? getAvailableReserveTeachers(day.date, period.id, { context, officialLedgers })
+          : [];
+        return {
+          context, officialLedgers,
+          date:day?.date || '',
+          periodId:String(period?.id || ''),
+          availability
+        };
       });
     },
     getAvailableFromSnapshot:function(snapshot, date, periodId) {
       if (!snapshot?.context || !snapshot?.officialLedgers) return [];
+      if (snapshot.date === dayKey(date) && snapshot.periodId === String(periodId || '')) {
+        return snapshot.availability || [];
+      }
       return getAvailableReserveTeachers(date, periodId, {
         context:snapshot.context, officialLedgers:snapshot.officialLedgers
       });
