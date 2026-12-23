@@ -160,6 +160,10 @@ begin
   if v_name_changed and coalesce(p_confirm_identity_change,false) is not true then
     raise exception 'ACADEMIC_STUDENT_FULL_NAME_MISMATCH';
   end if;
+  if v_student.class_name <> v_import.class_name and
+     coalesce(p_confirm_identity_change,false) is not true then
+    raise exception 'ACADEMIC_STUDENT_OUTSIDE_MATCH_CANDIDATES';
+  end if;
 
   select student_id into v_existing_link
     from academic_performance.academic_student_links
