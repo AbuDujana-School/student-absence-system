@@ -118,3 +118,25 @@
 .ap-access-subjects select{min-height:90px;width:100%;padding:8px;border:1px solid #d6e2dc;border-radius:10px;background:#fff;color:#365660;font-size:10px}
 .ap-access-save{margin-top:11px}
 @media(max-width:680px){.ap-access-toolbar{align-items:stretch;flex-direction:column}.ap-access-controls{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.ap-analytics-toolbar{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:12px 0}
+.ap-analytics-toolbar label{display:grid;gap:6px;min-width:220px;color:#506b72;font-size:10px;font-weight:900}
+.ap-analytics-toolbar select{min-height:42px;padding:8px 11px;border:1px solid #d8e4dd;border-radius:11px;background:#fff;color:#31515b;font-size:11px}
+.ap-analytics-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:12px;margin:12px 0}
+.ap-analytics-block{min-width:0;margin-top:12px;padding:14px;border:1px solid #e0eae4;border-radius:15px;background:#fbfdfb}
+.ap-analytics-block h4{margin:0 0 11px;color:#315765;font-size:11px;font-weight:1000}
+.ap-grade-bars{display:grid;gap:10px}
+.ap-grade-bar{display:grid;grid-template-columns:35px minmax(0,1fr) 45px;gap:8px;align-items:center;color:#4f6a70;font-size:10px;font-weight:900}
+.ap-grade-bar-track{height:10px;overflow:hidden;border-radius:999px;background:#e9efeb}
+.ap-grade-bar-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#0f6655,#c49a4a)}
+.ap-grade-bar-count{text-align:left;color:#6b8084;font-variant-numeric:tabular-nums}
+.ap-analytics-table{width:100%;overflow:auto}
+.ap-analytics-table table{width:100%;border-collapse:collapse;min-width:480px;font-size:10px;text-align:right}
+.ap-analytics-table th{padding:9px;background:#edf4ef;color:#577177;white-space:nowrap}
+.ap-analytics-table td{padding:9px;border-top:1px solid #e8efeb;color:#3e5d66}
+.ap-risk-list{display:grid;gap:8px}
+.ap-risk-item{display:flex;justify-content:space-between;align-items:start;gap:12px;padding:11px;border:1px solid #e7e9df;border-radius:11px;background:#fff}
+.ap-risk-item strong{display:block;color:#31515c;font-size:10px}
+.ap-risk-item small{display:block;margin-top:4px;color:#829195;font-size:9px;line-height:1.7}
+.ap-risk-count{color:#9a6b2e;font-size:10px;font-weight:1000;white-space:nowrap}
+@media(max-width:680px){.ap-analytics-grid{grid-template-columns:1fr}.ap-analytics-toolbar{align-items:stretch;flex-direction:column}.ap-analytics-toolbar label{min-width:0}.ap-risk-item{flex-direction:column}}
