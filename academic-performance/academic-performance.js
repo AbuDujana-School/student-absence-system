@@ -726,9 +726,10 @@ async function generateAcademicReport(){
     ["shared_student_count","union_student_count","overlap_rate"],[{...comparison.cohort,overlap_rate:comparison.cohort?.overlap_rate==null?"—":comparison.cohort.overlap_rate+"%"}]));
    intro="تُعرض مقارنة وصفية مع إظهار حجم كل دفعة ونسبة الطلاب المشتركين، ولا تُفسر فروق النسب دون مراعاة تغير الدفعة والمادة.";
   }else if(type==="student_profile"){
-   const allPeriods=periodRecords.slice(-12).map(item=>item.id);sourcePeriodIds=allPeriods.length?allPeriods:[periodId];
-   const timeline=await getStudentTimelineForReport(scopeKey,sourcePeriodIds);
-   reportPeriodLabel="المسار الأكاديمي عبر "+sourcePeriodIds.length+" فترة دراسية";
+   const timeline=await getStudentTimelineForReport(scopeKey,periodRecords.map(item=>item.id));
+   const studentPeriods=[...new Set((timeline.records||[]).map(row=>row.academic_period_id).filter(Boolean))];
+   sourcePeriodIds=[periodId,...studentPeriods.filter(id=>id!==periodId)].slice(0,12);
+   reportPeriodLabel="المسار الأكاديمي عبر "+studentPeriods.length+" فترة دراسية";
    const studentName=timeline.current_student?.current_name||timeline.records?.[0]?.source_name_snapshot||"الطالب";
    sections.push(reportTableSection("المسار الأكاديمي عبر الصفوف والسنوات",["العام","الفصل","الصف / الشعبة","المادة","الاسم في الكشف","الدرجة","التقدير","حالة النتيجة"],
     ["academic_year_label","term_label","class_name","subject_name","source_name_snapshot","score","grade_label_snapshot","result_status"],
