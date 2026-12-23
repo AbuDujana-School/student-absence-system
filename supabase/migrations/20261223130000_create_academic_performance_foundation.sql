@@ -405,3 +405,38 @@ comment on table academic_performance.academic_import_sources is 'Private source
 comment on table academic_performance.academic_imports is 'A workbook-sheet result set, with teacher/timetable and grading snapshots captured at approval time.';
 comment on table academic_performance.academic_results is 'Individual student results retain the internal students.id when a match is confirmed.';
 comment on table academic_performance.academic_audit_events is 'Append-only audit history for academic data, imports, approvals, reports and access grants.';
+
+
+-- Prepare the in-progress academic year and both independent terms without creating result rows or fabricated statistics.
+insert into academic_performance.academic_years(label,status,created_by)
+values ('2026/2027','active','تهيئة المنظومة')
+on conflict (label) do nothing;
+
+insert into academic_performance.academic_periods(academic_year_id,term_code,status,created_by)
+select y.id,terms.term_code,'awaiting_results','تهيئة المنظومة'
+  from academic_performance.academic_years y
+ cross join (values ('first'),('second')) as terms(term_code)
+ where y.label='2026/2027'
+on conflict (academic_year_id,term_code) do nothing;
+
+-- Seed the official school subject catalogue, including the independent Life Skills subject.
+insert into academic_performance.academic_subjects(name,normalized_name,aliases,created_by)
+values
+ ('اللغة العربية','اللغة العربية',array['العربية','عربي'],'تهيئة المنظومة'),
+ ('اللغة الإنجليزية','اللغة الإنجليزية',array['الإنجليزية','الانجليزية','إنجليزي','انجليزي'],'تهيئة المنظومة'),
+ ('التربية الإسلامية','التربية الإسلامية',array['الإسلامية','الاسلامية','التربية الدينية'],'تهيئة المنظومة'),
+ ('الرياضيات','الرياضيات',array['رياضيات'],'تهيئة المنظومة'),
+ ('الرياضيات الأساسية','الرياضيات الأساسية',array['أساسي رياضيات','رياضيات أساسية'],'تهيئة المنظومة'),
+ ('الرياضيات المتقدمة','الرياضيات المتقدمة',array['متقدم رياضيات','رياضيات متقدمة'],'تهيئة المنظومة'),
+ ('العلوم','العلوم',array['علوم'],'تهيئة المنظومة'),
+ ('الفيزياء','الفيزياء',array['فيزياء'],'تهيئة المنظومة'),
+ ('الكيمياء','الكيمياء',array['كيمياء'],'تهيئة المنظومة'),
+ ('الأحياء','الأحياء',array['احياء'],'تهيئة المنظومة'),
+ ('الدراسات الاجتماعية','الدراسات الاجتماعية',array['اجتماعيات'],'تهيئة المنظومة'),
+ ('التاريخ','التاريخ',array['تاريخ'],'تهيئة المنظومة'),
+ ('الجغرافيا','الجغرافيا',array['جغرافيا'],'تهيئة المنظومة'),
+ ('المهارات الحياتية','المهارات الحياتية',array['مهارات حياتية'],'تهيئة المنظومة'),
+ ('تقنية المعلومات','تقنية المعلومات',array['الحاسوب','تقنية المعلومات'],'تهيئة المنظومة'),
+ ('الفنون التشكيلية','الفنون التشكيلية',array['فنون'],'تهيئة المنظومة'),
+ ('الرياضة المدرسية','الرياضة المدرسية',array['رياضة','التربية البدنية'],'تهيئة المنظومة')
+on conflict (normalized_name) do nothing;

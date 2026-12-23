@@ -77,9 +77,8 @@ begin
     raise exception 'New academic terms must await official results';
   end if;
 
-  insert into academic_performance.academic_years(label,status,created_by)
-  values ('2026/2027','active','مدير الاختبار')
-  returning id into v_year_id;
+  select id into strict v_year_id
+    from academic_performance.academic_years where label='2026/2027';
   select id into strict v_period_id
     from academic_performance.academic_periods
    where academic_year_id=v_year_id and term_code='first';
