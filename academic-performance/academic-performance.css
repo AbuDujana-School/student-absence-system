@@ -210,3 +210,16 @@
  body.ap-print-report #academicReportOutput table{page-break-inside:auto}
  body.ap-print-report #academicReportOutput tr{page-break-inside:avoid;page-break-after:auto}
 }
+
+@page{size:A4 landscape;margin:12mm}
+.ap-report-output{direction:rtl;text-align:right;unicode-bidi:plaintext}
+.ap-report-output h2,.ap-report-output h3{break-after:avoid-page;page-break-after:avoid}
+.ap-report-output thead{display:table-header-group}
+.ap-report-output tfoot{display:table-footer-group}
+.ap-report-output table{break-inside:auto;page-break-inside:auto}
+.ap-report-output tr{break-inside:avoid-page;page-break-inside:avoid}
+@media print{
+ .ap-report-output{background:#fff!important;color:#17384a!important;box-shadow:none!important;backdrop-filter:none!important;font-family:Tahoma,Arial,sans-serif!important}
+ .ap-report-output th{background:#edf4ef!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .ap-report-output tr:nth-child(even){background:#fafcfb!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
