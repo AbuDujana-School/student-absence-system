@@ -349,7 +349,7 @@ async function handle(req:Request):Promise<Response>{
    if(!Number.isSafeInteger(studentId)||studentId<=0)return reply(400,{error:"معرّف الطالب غير صالح."});
    const classes=principal.isGeneralAdmin?null:scope.classes;
    const subjects=principal.isGeneralAdmin?null:scope.subjects;
-   if(!principal.isGeneralAdmin&&!classes.length)return reply(403,{error:"لا يوجد نطاق شعب مخول لعرض السجل."});
+   if(!principal.isGeneralAdmin&&(!classes||!classes.length))return reply(403,{error:"لا يوجد نطاق شعب مخول لعرض السجل."});
    const {data,error}=await db.rpc("academic_performance_get_student_timeline",{
     p_student_id:studentId,p_allowed_class_names:classes,p_allowed_subject_names:subjects,
     p_allowed_class_subjects:principal.isGeneralAdmin?null:scope.classSubjects,
@@ -564,7 +564,7 @@ async function handle(req:Request):Promise<Response>{
     }
     const matchStatus=String(match.match_status||"unmatched");
     const studentId=match.student_id==null?null:Number(match.student_id);
-    const candidateIds=Array.isArray(match.candidate_ids)?match.candidate_ids.map(Number).filter(value=>Number.isSafeInteger(value)&&value>0):[];
+    const candidateIds=Array.isArray(match.candidate_ids)?match.candidate_ids.map((value:unknown)=>Number(value)).filter((value:number)=>Number.isSafeInteger(value)&&value>0):[];
     const sourceValues=record(row.source_values)?row.source_values:{};
     staged.push({
      source_row_number:rowNumber,student_name_snapshot:row.original_name,
