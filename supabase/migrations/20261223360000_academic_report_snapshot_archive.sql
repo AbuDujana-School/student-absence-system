@@ -54,17 +54,7 @@ begin
   if not coalesce(p_is_general_admin,false) and not (
     (p_scope_type='class' and p_scope_key=any(coalesce(p_allowed_class_names,'{}'::text[])))
     or (p_scope_type='subject' and p_scope_key=any(coalesce(p_allowed_subject_names,'{}'::text[])))
-    or (p_scope_type='student' and exists(
-      select 1
-        from academic_performance.academic_results r
-        join academic_performance.academic_imports i on i.id=r.import_id
-        join academic_performance.academic_subjects s on s.id=i.subject_id
-       where r.student_id=p_scope_key::bigint and i.academic_period_id=any(v_period_ids)
-         and i.status='approved' and r.result_status='included'
-         and i.class_name=any(coalesce(p_allowed_class_names,'{}'::text[]))
-         and s.name=any(coalesce(p_allowed_subject_names,'{}'::text[]))
-         and (i.class_name||chr(31)||s.name)=any(coalesce(p_allowed_class_subjects,'{}'::text[]))
-    ))
+    or (p_scope_type='student' and coalesce(p_is_general_admin,false))
   ) then raise exception 'ACADEMIC_REPORT_SCOPE_FORBIDDEN'; end if;
 
   select coalesce(array_agg(distinct i.id),'{}'::uuid[])
@@ -164,7 +154,7 @@ as $$
       or (
         ((r.scope_type='class' and r.scope_key=any(coalesce(p_allowed_class_names,'{}'::text[])))
          or (r.scope_type='subject' and r.scope_key=any(coalesce(p_allowed_subject_names,'{}'::text[])))
-         or r.scope_type='student')
+         )
         and not exists(
           select 1 from jsonb_array_elements_text(coalesce(v.source_metadata->'source_class_subject_pairs','[]'::jsonb)) as pairs(pair)
            where not pair=any(coalesce(p_allowed_class_subjects,'{}'::text[]))
@@ -196,7 +186,6 @@ begin
   if not coalesce(p_is_general_admin,false) and not (
     (v_report.scope_type='class' and v_report.scope_key=any(coalesce(p_allowed_class_names,'{}'::text[])))
     or (v_report.scope_type='subject' and v_report.scope_key=any(coalesce(p_allowed_subject_names,'{}'::text[])))
-    or v_report.scope_type='student'
   ) then raise exception 'ACADEMIC_REPORT_SCOPE_FORBIDDEN'; end if;
   if p_version_number is null then
     select * into v_version from academic_performance.academic_report_versions
