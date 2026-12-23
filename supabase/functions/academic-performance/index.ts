@@ -65,7 +65,7 @@ function safeErrorCode(error:unknown):string{
  return message.match(/\bACADEMIC_[A-Z0-9_]+\b/)?.[0]||"UNEXPECTED_ERROR";
 }
 const SCOPE_ACTIONS=new Set([
- "bootstrap","roster","student_timeline","period_analytics","period_comparison","plan_list","plan_save","plan_approve","plan_action_update","plan_evidence_add","resolve_student_match","verify_teacher_assignments",
+ "bootstrap","roster","student_timeline","period_analytics","period_comparison","plan_list","plan_save","plan_approve","plan_action_update","plan_evidence_add","report_list","report_get","report_save","resolve_student_match","verify_teacher_assignments",
  "create_import_batch","record_batch_error","upload_source","create_sheet_import","stage_import_rows",
  "record_import_errors","correct_result","finalize_import","import_review","import_analytics",
  "approve_import","list_imports","grade_students","student_search","grade_scale","teacher_candidates","import_detail"
@@ -382,6 +382,55 @@ async function handle(req:Request):Promise<Response>{
    const {data,error}=await db.from("students").select("id,student_name,class_name").eq("class_name",className).order("student_name",{ascending:true}).range(0,499);
    if(error)throw error;
    return reply(200,{class_name:className,students:data||[]});
+  }
+  if(body.action==="report_list"){
+   if(!scope.canView)return reply(403,{error:"لا تملك صلاحية عرض أرشيف التقارير."});
+   const periodId=String(body.period_id||"");
+   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(periodId))return reply(400,{error:"الفترة الدراسية غير صالحة."});
+   const {data,error}=await db.rpc("academic_performance_list_reports",{
+    p_period_id:periodId,p_allowed_class_names:principal.isGeneralAdmin?null:scope.classes,
+    p_allowed_subject_names:principal.isGeneralAdmin?null:scope.subjects,p_is_general_admin:principal.isGeneralAdmin
+   });
+   if(error)throw error;
+   return reply(200,{reports:data||[]});
+  }
+  if(body.action==="report_get"){
+   if(!scope.canView)return reply(403,{error:"لا تملك صلاحية عرض التقرير."});
+   const reportId=String(body.report_id||"");
+   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(reportId))return reply(400,{error:"معرّف التقرير غير صالح."});
+   const version=body.version==null?null:Number(body.version);
+   const {data,error}=await db.rpc("academic_performance_get_report_snapshot",{
+    p_report_id:reportId,p_version_number:Number.isInteger(version)&&version>0?version:null,
+    p_allowed_class_names:principal.isGeneralAdmin?null:scope.classes,
+    p_allowed_subject_names:principal.isGeneralAdmin?null:scope.subjects,p_is_general_admin:principal.isGeneralAdmin
+   });
+   if(error)throw error;
+   return reply(200,{saved_report:data});
+  }
+  if(body.action==="report_save"){
+   if(!scope.canApprove&&!principal.isGeneralAdmin)return reply(403,{error:"حفظ نسخة رسمية من التقرير يتطلب صلاحية الاعتماد."});
+   const periodId=String(body.period_id||"");
+   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(periodId))return reply(400,{error:"الفترة الدراسية غير صالحة."});
+   const periodIds=Array.isArray(body.source_period_ids)?body.source_period_ids.map(String):[periodId];
+   if(periodIds.length<1||periodIds.length>4||new Set(periodIds).size!==periodIds.length||
+      periodIds.some(id=>!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)))
+    return reply(400,{error:"الفترات المرجعية للتقرير غير صالحة."});
+   const scopeType=String(body.scope_type||""),scopeKey=String(body.scope_key||"").trim();
+   if(!principal.isGeneralAdmin&&!((scopeType==="class"&&scope.classes.includes(scopeKey))||(scopeType==="subject"&&scope.subjects.includes(scopeKey))||(scopeType==="student")))
+    return reply(403,{error:"نطاق التقرير خارج صلاحياتك."});
+   const reportId=body.report_id?String(body.report_id):null;
+   if(reportId&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(reportId))return reply(400,{error:"معرّف التقرير غير صالح."});
+   const {data,error}=await db.rpc("academic_performance_save_report_snapshot",{
+    p_report_id:reportId,p_period_id:periodId,p_source_period_ids:periodIds,
+    p_report_type:String(body.report_type||""),p_scope_type:scopeType,p_scope_key:scopeKey,
+    p_title:String(body.title||""),p_snapshot:record(body.snapshot)?body.snapshot:{},
+    p_source_metadata:record(body.source_metadata)?body.source_metadata:{},
+    p_allowed_class_names:principal.isGeneralAdmin?null:scope.classes,
+    p_allowed_subject_names:principal.isGeneralAdmin?null:scope.subjects,
+    p_is_general_admin:principal.isGeneralAdmin,p_actor:principal.name
+   });
+   if(error)throw error;
+   return reply(200,{saved_report:data});
   }
   if(body.action==="plan_list"){
    if(!scope.canView)return reply(403,{error:"لا تملك صلاحية عرض خطط التحسين."});
