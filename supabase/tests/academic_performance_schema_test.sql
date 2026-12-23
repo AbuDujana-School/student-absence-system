@@ -21,6 +21,9 @@ declare
   v_subject_result jsonb;
   v_subject_sync jsonb;
   v_period_comparison jsonb;
+  v_plan_result jsonb;
+  v_plan_list jsonb;
+  v_plan_transition jsonb;
   v_matches jsonb;
   v_request_context jsonb;
   v_import_detail jsonb;
@@ -124,6 +127,11 @@ begin
      has_function_privilege('authenticated','public.academic_performance_get_period_comparison(uuid[],text,text[],text[],text[])','EXECUTE') or
      not has_function_privilege('service_role','public.academic_performance_get_period_comparison(uuid[],text,text[],text[],text[])','EXECUTE') then
     raise exception 'Academic period comparison RPC grants are not service-role-only';
+  end if;
+  if has_function_privilege('anon','public.academic_performance_list_improvement_plans(uuid,text[],text[],boolean)','EXECUTE') or
+     has_function_privilege('authenticated','public.academic_performance_list_improvement_plans(uuid,text[],text[],boolean)','EXECUTE') or
+     not has_function_privilege('service_role','public.academic_performance_list_improvement_plans(uuid,text[],text[],boolean)','EXECUTE') then
+    raise exception 'Improvement plan list RPC grants are not service-role-only';
   end if;
   if has_function_privilege('anon','public.academic_performance_get_student_timeline(bigint,text[],text[],text[],boolean,integer,integer)','EXECUTE') or
      has_function_privilege('authenticated','public.academic_performance_get_student_timeline(bigint,text[],text[],text[],boolean,integer,integer)','EXECUTE') then
@@ -782,6 +790,22 @@ begin
     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','معلم اختبار','معلم اختبار','matched',
     'الأحد',3,'teaching','["1/11"]'::jsonb,'مادة تجريبية للمزامنة','{}'::jsonb
   );
+  v_plan_result := public.academic_performance_save_improvement_plan(
+    null,v_period_id,'class','1/9','خطة رفع التحصيل في اللغة العربية','انخفاض نسبة النجاح',
+    '{"pass_rate":72,"students_at_risk":8}'::jsonb,'{"target_pass_rate":85,"target_students_at_risk":3}'::jsonb,
+    '[{"title":"حصص علاجية","description":"تنفيذ حصص دعم مركزة","responsible":"معلم المادة","due_date":"2027-01-15"}]'::jsonb,
+    array['1/9'],array['اللغة العربية'],false,'معلم اختبار'
+  );
+  v_plan_list := public.academic_performance_list_improvement_plans(v_period_id,array['1/9'],array['اللغة العربية'],false);
+  if v_plan_result->>'status'<>'draft' or jsonb_array_length(v_plan_list->'plans')<>1 then
+    raise exception 'Improvement plan draft was not created and listed within its class scope: % / %',v_plan_result,v_plan_list;
+  end if;
+  v_plan_transition := public.academic_performance_transition_improvement_plan(
+    (v_plan_result->>'id')::uuid,'approved',array['1/9'],array['اللغة العربية'],false,'معلم اختبار'
+  );
+  if v_plan_transition->>'status'<>'approved' or v_plan_transition->>'approved_by'<>'معلم اختبار' then
+    raise exception 'Improvement plan approval was not recorded: %',v_plan_transition;
+  end if;
   v_subject_sync := public.academic_performance_sync_subjects_from_timetable();
   if not exists(
     select 1 from jsonb_array_elements(v_subject_sync->'subjects') as subject(value)
