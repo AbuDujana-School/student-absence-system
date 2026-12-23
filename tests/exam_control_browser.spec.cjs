@@ -2041,7 +2041,7 @@ test("subject correction release blocks committee seats and new floor-monitor du
     savedFloorAssignmentIsPreserved: true
   });
 });
-test("reserve and floor-monitor suggestions exclude same-day duties, correction release and individual exceptions", async ({ page }) => {
+test("reserve candidates exclude assigned teachers except priority subject teachers and expatriates", async ({ page }) => {
   const date = "2026/12/20";
   await openExam(page, { role: "admin", payload: buildDutySwapFixture(), workspaceMode: false });
   await expectExamBootComplete(page);
@@ -2074,7 +2074,7 @@ test("reserve and floor-monitor suggestions exclude same-day duties, correction 
       date, periodId: "2", teacherId: reserveTeacher.id, manualOnly: false
     }];
     exceptedTeacher.excludedDates = [date];
-    releasedTeacher.subject = "اللغة العربية";
+    releasedTeacher.subject = "اختبار أول";
     releasedTeacher.directoryGroup = "arabic";
     releasedTeacher.stageIds = ["grade9"];
     const releaseGroup = getTeacherGradingReleaseGroupId(releasedTeacher);
@@ -2098,13 +2098,17 @@ test("reserve and floor-monitor suggestions exclude same-day duties, correction 
   for (const id of [
     "duty-swap-teacher-1",
     "duty-swap-teacher-2",
-    "duty-swap-teacher-3",
-    "duty-swap-teacher-4",
-    "duty-swap-teacher-5"
+    "duty-swap-teacher-3"
   ]) {
     expect(result.reserveIds).not.toContain(id);
     expect(result.floorIds).not.toContain(id);
   }
+  // The reserve rule explicitly keeps expatriates and teachers of the active
+  // exam subject selectable even when their conflict reason is visible.
+  expect(result.reserveIds).toContain("duty-swap-teacher-4");
+  expect(result.reserveIds).toContain("duty-swap-teacher-5");
+  expect(result.floorIds).not.toContain("duty-swap-teacher-4");
+  expect(result.floorIds).not.toContain("duty-swap-teacher-5");
   expect(result.reserveIds).toContain("duty-swap-teacher-6");
   expect(result.floorIds).toContain("duty-swap-teacher-6");
 });
