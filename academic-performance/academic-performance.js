@@ -843,6 +843,7 @@ async function saveAcademicReport(){
   const cached=reportArchiveCache.get(snapshot.period_id)||[];
   const prior=cached.find(item=>item.id===result.saved_report.id);
   const savedItem={id:result.saved_report.id,title:result.saved_report.title,report_type:snapshot.report_type,
+   scope_type:snapshot.scope_type,scope_key:snapshot.scope_key,
    latest_version:result.saved_report.version,generated_at:snapshot.generated_at,
    versions:[{version_number:result.saved_report.version,generated_at:snapshot.generated_at},
     ...(prior?.versions||[]).filter(version=>Number(version.version_number)!==Number(result.saved_report.version))]};
