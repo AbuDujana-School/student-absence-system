@@ -775,7 +775,12 @@ async function handle(req:Request):Promise<Response>{
    const className=String(body.class_name||"").trim(),query=String(body.query||"").trim();
    if(!principal.isGeneralAdmin&&!canReadAcademicClass(scope,className))return reply(403,{error:"الشعبة خارج نطاق البحث المصرح به."});
    if(query.length<2||query.length>120)return reply(400,{error:"اكتب حرفين على الأقل للبحث عن الطالب."});
-   const {data,error}=await db.rpc("academic_performance_search_students",{p_class_name:className,p_query:query,p_limit:30});
+   const {data,error}=await db.rpc("academic_performance_search_students_scoped",{
+    p_class_name:className,p_query:query,p_limit:30,
+    p_allowed_class_names:principal.isGeneralAdmin?null:scope.classes,
+    p_allowed_subject_names:principal.isGeneralAdmin?null:scope.subjects,
+    p_allowed_class_subjects:principal.isGeneralAdmin?null:scope.classSubjects
+   });
    if(error)throw error;
    return reply(200,{students:data});
   }
