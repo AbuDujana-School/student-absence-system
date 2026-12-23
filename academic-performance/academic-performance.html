@@ -42,6 +42,21 @@
   <section class="ap-analytics-block"><h4>طلاب لديهم تعثر في مادة أو أكثر</h4><p class="ap-review-muted">القائمة تعرض حالات أقل من حد النجاح المحفوظ للمادة، وليست حكماً عاماً على الطالب.</p><div id="periodRiskList" class="ap-risk-list"></div></section>
  </div>
 </section>
+<section id="periodComparisonPanel" class="ap-card">
+ <div class="ap-card-title"><span class="ap-icon ap-icon-gold">⇄</span><div><h3>مقارنة الفصول والأعوام</h3><p>اختر فترتين أو أكثر لمقارنة النتائج المعتمدة مع إظهار حجم كل دفعة ونسبة تداخل الطلاب.</p></div></div>
+ <div class="ap-comparison-toolbar">
+  <label>الفترة الأولى<select id="comparisonPeriodA"></select></label>
+  <label>الفترة الثانية<select id="comparisonPeriodB"></select></label>
+  <label>الشعبة<select id="comparisonClass"><option value="">جميع الشعب المصرح بها</option></select></label>
+  <button id="loadPeriodComparison" class="ap-primary" type="button">إنشاء المقارنة</button>
+ </div>
+ <p id="periodComparisonStatus" class="ap-review-muted">المقارنة وصفية؛ يوضح التقرير اختلاف عدد الطلاب وتداخل الدفعات حتى لا تُفسر النسب دون سياق.</p>
+ <div id="periodComparisonResults" hidden>
+  <div id="periodComparisonMetrics" class="ap-review-metrics"></div>
+  <section class="ap-analytics-block"><h4>ملخص كل فترة</h4><div id="periodComparisonTable" class="ap-analytics-table"></div></section>
+  <section class="ap-analytics-block"><h4>مقارنة المادة والشعبة بين الفترات</h4><div id="periodComparisonSubjects" class="ap-analytics-table"></div></section>
+ </div>
+</section>
 <section id="gradeScalePanel" class="ap-card ap-scale-card" hidden>
  <div class="ap-card-title"><span class="ap-icon ap-icon-gold">▤</span><div><h3>المعيار الإحصائي للفترة</h3><p>يُحفظ لكل فترة ومادة وشعبة، ولا تُستخدم حدود تجريبية أو قيم مفترضة.</p></div></div>
  <div class="ap-context-grid">
