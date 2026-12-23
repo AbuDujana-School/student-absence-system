@@ -24972,3 +24972,84 @@ test("daily signature Word export includes the 22 December reserve and floor-mon
   expect(packageText).toContain("معلم اختبار 111");
   expect(calls.filter(call => call.action === "get_state")).toHaveLength(1);
 });
+
+
+test("independent reserve save publishes immediately during an active edit draft and rebases its baseline", async ({ page }) => {
+  const payload = buildWorkspaceApprovalFixture();
+  const calls = await openExam(page, { role:"admin", payload, workspaceMode:false });
+  await expectExamBootComplete(page,15000);
+  await ensureDistributionManagerOpen(page);
+  await page.locator("#edm-home-edit").click();
+  await expect(page.locator("#edm-workspace-view")).toBeVisible({ timeout:15000 });
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamDistributionWorkspace?.activeMode || null
+  ), { timeout:15000 }).toBe("edit");
+
+  const draftSaved = await page.evaluate(() => window.ExamDistributionWorkspace.saveDraft());
+  expect(draftSaved).toBe(true);
+  await expect.poll(() => calls.latestCloudPayload()?.officialEditWorkspace?.mode || null,
+    { timeout:15000 }).toBe("edit");
+
+  const officialBefore = calls.latestCloudPayload().officialSnapshot.assignments;
+  const reserveSaved = await page.evaluate(async () =>
+    window.ExamReserveManagerAPI.save("2026/12/20","1",[],["احتياط مستقل أثناء المسودة"])
+  );
+  expect(reserveSaved).toBe(true);
+  await expect.poll(() => calls.latestCloudPayload()?.reserveTeacherAssignments
+    ?.some(item => item.manualOnly === true && item.displayName === "احتياط مستقل أثناء المسودة"),
+    { timeout:15000 }).toBe(true);
+
+  const rebased = await page.evaluate(() => {
+    const envelope = StorageManager.serialize();
+    const workspace = envelope.officialEditWorkspace;
+    const official = window.ExamDistributionWorkspace.getOfficialIndependentLedgers();
+    return {
+      activeMode:window.ExamDistributionWorkspace.activeMode,
+      liveReserve:state.reserveTeacherAssignments.some(item => item.displayName === "احتياط مستقل أثناء المسودة"),
+      draftReserve:workspace?.independentLedgers?.reserveTeacherAssignments?.some(
+        item => item.displayName === "احتياط مستقل أثناء المسودة"
+      ),
+      baseReserve:workspace?.independentLedgersBase?.reserveTeacherAssignments?.some(
+        item => item.displayName === "احتياط مستقل أثناء المسودة"
+      ),
+      officialReserve:official.reserveTeacherAssignments.some(
+        item => item.displayName === "احتياط مستقل أثناء المسودة"
+      )
+    };
+  });
+  expect(rebased).toEqual({
+    activeMode:"edit", liveReserve:true, draftReserve:true,
+    baseReserve:true, officialReserve:true
+  });
+  expect(calls.latestCloudPayload().officialSnapshot.assignments).toEqual(officialBefore);
+
+  const edited = await page.evaluate(() => {
+    const row = state.assignments.find(item => item.uid === "duty-day-one_c1");
+    const replacement = [...state.teachers.omani, ...state.teachers.expat]
+      .find(item => item.id === "duty-swap-teacher-5");
+    if (!row || !replacement) return false;
+    row.inv1 = { ...replacement };
+    return StorageManager.save() === true;
+  });
+  expect(edited).toBe(true);
+  const savedAgain = await page.evaluate(() => window.ExamDistributionWorkspace.saveDraft());
+  expect(savedAgain).toBe(true);
+
+  await page.evaluate(() => window.openExamDistributionManager("workspace"));
+  await expect(page.locator("#edm-workspace-view")).toBeVisible({ timeout:10000 });
+  await page.locator("#exam-workspace-approve-edit").click();
+  await expect(page.locator("#exam-workspace-status"))
+    .toContainText("التشكيلة الرسمية معروضة", { timeout:20000 });
+
+  const finalPayload = calls.latestCloudPayload();
+  const approvedRow = finalPayload.officialSnapshot.assignments
+    .find(item => item.uid === "duty-day-one_c1");
+  expect(approvedRow?.inv1?.id || approvedRow?.inv1Id).toBe("duty-swap-teacher-5");
+  expect(finalPayload.reserveTeacherAssignments).toContainEqual(
+    expect.objectContaining({
+      manualOnly:true, displayName:"احتياط مستقل أثناء المسودة",
+      date:"2026/12/20", periodId:"1"
+    })
+  );
+  expect(finalPayload.officialEditWorkspace).toBeNull();
+});
