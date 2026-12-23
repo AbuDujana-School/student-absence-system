@@ -247,6 +247,16 @@ test("academic access management is general-admin-only and saves subject leader 
 });
 
 test("real Web Worker parses a multi-row XLSX and computes SHA-256 off the page thread",async({page})=>{
+ await page.addInitScript(value=>sessionStorage.setItem("abuDujana_appSession",value),"e".repeat(64));
+ await page.route("**/functions/v1/academic-performance",async route=>{
+  if(route.request().method()==="OPTIONS"){await route.fulfill({status:204,headers:{"access-control-allow-origin":"*","access-control-allow-methods":"POST, OPTIONS","access-control-allow-headers":"authorization, apikey, content-type"}});return;}
+  const body=route.request().postDataJSON();
+  const result=body.action==="bootstrap"?{principal:{type:"admin",name:"مدير النظام العام",is_general_admin:true},
+   capabilities:{can_view:true,can_import:true,can_approve:true},scope:{classes:[],subjects:[],class_subjects:[]},
+   archive:{academic_years:[],academic_periods:[],academic_subjects:[],school_classes:[]}}:
+   body.action==="list_imports"?{imports:[]}:{};
+  await route.fulfill({status:200,headers:{"access-control-allow-origin":"*","content-type":"application/json"},body:JSON.stringify(result)});
+ });
  await page.goto(origin+"/academic-performance/academic-performance.html");
  await page.addScriptTag({url:origin+"/academic-performance/vendor/xlsx.full.min.js"});
  const result=await page.evaluate(async()=>{
