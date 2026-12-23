@@ -415,6 +415,19 @@
         ConstraintValidator.isGradingReleaseDay(teacher, dateValue, releaseMap)) {
       return 'المعلم لديه تفريغ للتصحيح في هذا اليوم (' + dateValue + ') ولا يجوز تكليفه بمراقبة الدور.';
     }
+    const officialLedgers = getOfficialIndependentLedgerSnapshot();
+    if (officialLedgers.reserveTeacherAssignments.some(item =>
+      dayKey(item.date) === dateValue && item.manualOnly !== true &&
+      String(item.teacherId || '') === id
+    )) {
+      return 'المعلم مكلف بالاحتياط في اليوم نفسه؛ لا يجوز جمع الاحتياط ومراقبة الدور.';
+    }
+    if (withReserveOfficialRead(() => (window.ExamSpecialCommittee?.getActiveRecords?.() || []).some(item =>
+      dayKey(item.date) === dateValue &&
+      [item.inv1?.id,item.inv2?.id,item.inv1Id,item.inv2Id].some(value => String(value || '') === id)
+    ))) {
+      return 'المعلم مكلف باللجنة الخاصة في اليوم نفسه؛ لا يجوز جمع المهمتين.';
+    }
     // Floor monitoring is an administrator-selected support duty, not a committee assignment.
     // Teachers released for correction cannot receive this supervision duty on that date.
     // Floor monitors supervise corridors and common areas, not exam rooms.
@@ -433,7 +446,7 @@
     const activePeriodKeys = withReserveOfficialRead(() => new Set(getExamPeriodGroups(
       getActiveCommittees().filter(record => dayKey(record.date) === dateValue)
     ).map(group => dateValue + '|' + String(group.periodId || ''))));
-    const anotherFloorDuty = (state.floorMonitorAssignments || []).some(item =>
+    const anotherFloorDuty = officialLedgers.floorMonitorAssignments.some(item =>
       dayKey(item.date) === dateValue &&
       String(item.teacherId || '') === id &&
       activePeriodKeys.has(dateValue + '|' + String(item.periodId || '')) &&
