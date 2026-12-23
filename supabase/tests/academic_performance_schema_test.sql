@@ -185,6 +185,22 @@ begin
      v_request_context->'archive'<>'{}'::jsonb then
     raise exception 'Combined academic request context did not return the teacher grant and bounded timetable scope: %',v_request_context;
   end if;
+  delete from academic_performance.teacher_access where teacher_id=7;
+  v_request_context := public.academic_performance_get_request_context(7,'معلم اختبار',false,false);
+  if v_request_context->'grant'->>'can_view'<>'true' or
+     v_request_context->'grant'->>'can_import'<>'false' or
+     v_request_context->'grant'->>'can_approve'<>'false' then
+    raise exception 'Main application entry permission should grant view-only access when no academic override exists: %',v_request_context;
+  end if;
+  update public.teachers set permissions='{}'::jsonb where id=7;
+  v_request_context := public.academic_performance_get_request_context(7,'معلم اختبار',false,false);
+  if v_request_context->'grant' is not null or jsonb_array_length(v_request_context->'scope'->'classes')<>0 then
+    raise exception 'Removing the main application academic entry permission did not revoke module access: %',v_request_context;
+  end if;
+  update public.teachers set permissions='{"academicPerformance":true}'::jsonb where id=7;
+  perform public.academic_performance_set_teacher_access(
+    7,true,true,true,true,array['اللغة العربية'],'مدير الاختبار'
+  );
   v_request_context := public.academic_performance_get_request_context(null,'مدير النظام العام',true,true);
   if jsonb_typeof(v_request_context->'archive'->'academic_years')<>'array' or
      jsonb_array_length(v_request_context->'archive'->'academic_years')<1 or
