@@ -610,6 +610,12 @@ function reportDisplayRows(rows,fields){
   return result;
  });
 }
+function formatReportCell(value){
+ if(value==null)return "—";
+ if(Array.isArray(value))return value.join("، ");
+ if(typeof value==="object")return JSON.stringify(value);
+ return String(value);
+}
 function renderAcademicReport(snapshot){
  const host=$("academicReportOutput");host.replaceChildren();
  const heading=el("h2","",snapshot.title||reportTitles[snapshot.report_type]||"تقرير التحصيل الدراسي");
@@ -626,7 +632,7 @@ function renderAcademicReport(snapshot){
    const tbody=document.createElement("tbody");
    for(const row of section.rows){
     const tr=document.createElement("tr");
-    for(const field of section.fields||[])tr.append(el("td","",row[field]==null?"—":row[field]));
+    for(const field of section.fields||[])tr.append(el("td","",formatReportCell(row[field])));
     tbody.append(tr);
    }
    table.append(tbody);host.append(table);
@@ -710,6 +716,7 @@ async function generateAcademicReport(){
   }else if(type==="student_profile"){
    const allPeriods=periodRecords.slice(-12).map(item=>item.id);sourcePeriodIds=allPeriods.length?allPeriods:[periodId];
    const timeline=await getStudentTimelineForReport(scopeKey,sourcePeriodIds);
+   reportPeriodLabel="المسار الأكاديمي عبر "+sourcePeriodIds.length+" فترة دراسية";
    const studentName=timeline.current_student?.student_name||timeline.records?.[0]?.source_name_snapshot||"الطالب";
    sections.push(reportTableSection("المسار الأكاديمي عبر الصفوف والسنوات",["العام","الفصل","الصف / الشعبة","المادة","الاسم في الكشف","الدرجة","التقدير","حالة النتيجة"],
     ["academic_year_label","term_label","class_name","subject_name","source_name_snapshot","score","grade_label_snapshot","result_status"],
@@ -856,7 +863,7 @@ async function downloadAcademicCsv(){
   XLSX.utils.book_append_sheet(workbook,XLSX.utils.aoa_to_sheet(metadata),"بيانات التقرير");
   for(let index=0;index<(lastGeneratedReport.sections||[]).length;index++){
    const section=lastGeneratedReport.sections[index],rows=[[section.title],section.headers||[]];
-   for(const row of section.rows||[])rows.push((section.fields||[]).map(field=>row[field]??""));
+   for(const row of section.rows||[])rows.push((section.fields||[]).map(field=>row[field]==null?"":formatReportCell(row[field])));
    if(section.text)rows.push([section.text]);
    const sheet=XLSX.utils.aoa_to_sheet(rows);
    if(sheet["!ref"]&&section.headers?.length>0)sheet["!autofilter"]={ref:"A2:"+XLSX.utils.encode_cell({r:Math.max(1,rows.length-1),c:section.headers.length-1})};
