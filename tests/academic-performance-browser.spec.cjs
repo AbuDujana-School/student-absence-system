@@ -559,6 +559,8 @@ test("improvement plans stay drafts until approval and retain action evidence",a
  await expect(page.locator(".ap-plan-action-controls select")).toHaveValue("completed");
  await page.locator(".ap-plan-evidence input").fill("سجل متابعة");
  await page.locator(".ap-plan-evidence textarea").fill("تم توثيق نتائج المتابعة");
+ await expect(page.locator(".ap-plan-evidence input")).toHaveValue("سجل متابعة");
+ await expect(page.locator(".ap-plan-evidence textarea")).toHaveValue("تم توثيق نتائج المتابعة");
  await page.getByRole("button",{name:"إضافة شاهد"}).click();
  expect(planEvidenceDialog,"unexpected plan dialog: "+planDialogs.join(" | ")).toBeNull();
  await expect.poll(()=>evidenceRequests).toBe(1);
