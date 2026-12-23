@@ -2788,6 +2788,18 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     const hoursGrade12 = ExamOfficialPrintCenter.hoursModel("grade12");
     const hoursCombined = ExamOfficialPrintCenter.hoursModel("combined");
     const hours = ExamOfficialPrintCenter.hoursHtml();
+    const savedHoursReserveAssignments = state.reserveTeacherAssignments;
+    let hoursWithReserveModel;
+    let hoursWithReserveHtml;
+    try {
+      state.reserveTeacherAssignments = [
+        { date:"2026/12/20", periodId:"2", teacherId:"official-print-5" }
+      ];
+      hoursWithReserveModel = ExamOfficialPrintCenter.hoursModel("combined");
+      hoursWithReserveHtml = ExamOfficialPrintCenter.hoursHtml();
+    } finally {
+      state.reserveTeacherAssignments = savedHoursReserveAssignments;
+    }
     const whatsappDays = ExamOfficialPrintCenter.whatsappDailyModel();
     const whatsappMessage = ExamOfficialPrintCenter.whatsappDailyMessage("2026/12/20");
     const whatsappCorrectionMessage = ExamOfficialPrintCenter.whatsappDailyMessage("2026/12/24");
@@ -3375,6 +3387,23 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         printDocuments.hours.includes("#1e4976") && printDocuments.hours.includes("#0e7490") &&
         printDocuments.hours.includes("#d97706") && printDocuments.hours.includes("#fef9ec"),
       hoursShowsSecondPeriodMarker: hours.includes("oh-period-mark") && hours.includes("ف <span dir=\"ltr\">2</span>"),
+      hoursHighlightsOnlySecondPeriodCode: printDocuments.hours.includes(".oh-period-mark{display:inline-block") &&
+        printDocuments.hours.includes("background:#fde047!important;color:#713f12!important"),
+      hoursReserveCellVisible: hoursWithReserveModel.duties.get("id:official-print-5|2026/12/20")?.reserve === true &&
+        (hoursWithReserveHtml.includes('<td class="oh-reserve-day">') ||
+          hoursWithReserveHtml.includes('has-reserve')) && hoursWithReserveHtml.includes("احتياط"),
+      hoursReserveDoesNotChangeMonitoringTotals:
+        hoursWithReserveModel.roster.find(teacher => teacher.id === "official-print-5")?.actualDutyCount ===
+          hoursCombined.roster.find(teacher => teacher.id === "official-print-5")?.actualDutyCount &&
+        hoursWithReserveModel.roster.find(teacher => teacher.id === "official-print-5")?.actualMinutes ===
+          hoursCombined.roster.find(teacher => teacher.id === "official-print-5")?.actualMinutes,
+      hoursHasSingleFirstPageHeaderAndLegend: (hours.match(/class="official-header"/g) || []).length === 1 &&
+        (hours.match(/class="oh-kpis"/g) || []).length === 1 &&
+        (hours.match(/class="oh-report-legend"/g) || []).length === 1 &&
+        !hours.includes("oh-footer-signatures"),
+      hoursIsOneContinuousTeacherTable: (hours.match(/class="oh-table"/g) || []).length === 1 &&
+        (hours.match(/<tr>/g) || []).length >= hoursCombined.roster.length + 1 &&
+        printDocuments.hours.includes(".oh-hours-document .oh-table thead{display:table-header-group"),
       hoursShowsNumericGrade11Section: hours.includes("11/1"),
       hoursOmitsSignatureLines: !hours.includes("مسؤول الكنترول") &&
         !hours.includes("رئيس لجنة الكنترول") && !hours.includes("اعتماد مدير المدرسة"),

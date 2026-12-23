@@ -276,8 +276,8 @@ assert.match(printCenter, /if \(!duty\.entries\.length\) \{[\s\S]*?if \(correcti
   'Correction-only days must be printed as correction, not as supervision.');
 assert.match(printCenter, /if \(!duty\.entries\.length\) \{[\s\S]*?if \(duty\.floorMonitor\) return '<td class="oh-floor-day/,
   'Floor-monitor-only days must be printed separately from committee supervision.');
-assert.match(printCenter, /if \(corrections\.length && duty\.floorMonitor\)[\s\S]*?oh-mixed-duty-day/,
-  'A date containing both correction and floor-monitor work must display both distinct task types.');
+assert.match(printCenter, /var markerCount = \(corrections\.length \? 1 : 0\)[\s\S]*?if \(markerCount > 1\)[\s\S]*?oh-mixed-duty-day[\s\S]*?reserveMarkup/,
+  'A date containing multiple correction, floor-monitor or reserve duties must display every distinct task type.');
 
 // The fast teacher/day matrix accepts direct committee-card reassignment only in edit mode.
 assert.match(editor, /data-editor-matrix-drop="true"/,
