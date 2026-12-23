@@ -39,7 +39,7 @@ test("a corrupt workbook does not prevent parsing the remaining files and approv
   {name:"نتائج-العربية.xlsx",mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",buffer:Buffer.from("valid workbook bytes")}
  ]);
  await page.locator("#processFiles").click();await expect(page.locator("#resultsPanel")).toBeVisible({timeout:15000});
- await expect(page.locator("#fileCount")).toHaveText(/[0-9٠-٩]+\\s+ملفات/);await expect(page.locator(".ap-file-card-error")).toContainText("ملف Excel تجريبي تالف");
+ const displayedFileCount=await page.locator("#fileCount").innerText();const normalizedFileCount=displayedFileCount.replace(/[٠-٩]/g,digit=>String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));expect(normalizedFileCount).toBe("2 ملفات")await expect(page.locator(".ap-file-card-error")).toContainText("ملف Excel تجريبي تالف");
  await expect(page.locator(".ap-file-card:not(.ap-file-card-error)")).toContainText("درجة رقمية");
  await expect(page.getByRole("button",{name:"اعتماد النتائج"})).toBeDisabled();await expect(page.locator("#processingTitle")).toContainText("اكتملت الدفعة");
 });
