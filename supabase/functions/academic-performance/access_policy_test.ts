@@ -1,0 +1,34 @@
+import { assertEquals } from "jsr:@std/assert@1";
+import { canReadAcademicClass, deriveAcademicScope, validAcademicYearLabel, validateAccessGrant } from "./access_policy.ts";
+Deno.test("general administrator gets the school scope",()=>{
+ const scope=deriveAcademicScope({type:"admin",name:"مدير النظام العام",isGeneralAdmin:true},null,
+  [{subject:"اللغة العربية",class_sections:["1/9"]},{subject:"الرياضيات",class_sections:["2/9"]}],["1/9","2/9"]);
+ assertEquals(scope.canManageAccess,true);assertEquals(scope.classes,["1/9","2/9"]);assertEquals(scope.subjects,["الرياضيات","اللغة العربية"]);
+});
+Deno.test("teacher scope comes only from own active timetable cells",()=>{
+ const scope=deriveAcademicScope({type:"teacher",name:"أحمد الذيابي"},{can_view:true,can_import:false,can_approve:false,is_subject_leader:false},
+  [{matched_teacher_name:"أحمد الذيابي",subject:"الأحياء",class_sections:["5/10","6/10"]},{matched_teacher_name:"معلم آخر",subject:"اللغة العربية",class_sections:["1/9"]}],["1/9","5/10","6/10"]);
+ assertEquals(scope.classes,["5/10","6/10"]);assertEquals(scope.subjects,["الأحياء"]);assertEquals(scope.canImport,false);
+});
+Deno.test("subject leader sees all class sections for granted subjects only",()=>{
+ const scope=deriveAcademicScope({type:"teacher",name:"قائد مادة"},{can_view:true,can_import:true,can_approve:true,is_subject_leader:true,allowed_subject_names:["الأحياء"]},
+  [{matched_teacher_name:"أحمد",subject:"الأحياء",class_sections:["5/10","6/10"]},{matched_teacher_name:"سالم",subject:"الأحياء",class_sections:["7/10","8/10"]},{matched_teacher_name:"أحمد",subject:"الكيمياء",class_sections:["1/10"]}],[]);
+ assertEquals(scope.classes,["5/10","6/10","7/10","8/10"]);assertEquals(scope.subjects,["الأحياء"]);assertEquals(scope.canApprove,true);
+});
+Deno.test("ungranted and custom principals have no academic scope",()=>{
+ const scope=deriveAcademicScope({type:"custom",name:"مستخدم مخصص"},{can_view:true,can_import:true},
+  [{matched_teacher_name:"مستخدم مخصص",subject:"مادة",class_sections:["1/9"]}],["1/9"]);
+ assertEquals(scope.canView,false);assertEquals(scope.classes,[]);
+});
+Deno.test("section matching preserves the exact stored section key",()=>{
+ const scope={canView:true,classes:["11/3"]};assertEquals(canReadAcademicClass(scope,"11/3"),true);
+ assertEquals(canReadAcademicClass(scope," 11/3 "),true);assertEquals(canReadAcademicClass(scope,"3/11"),false);
+});
+Deno.test("grant validation blocks inconsistent privilege combinations",()=>{
+ assertEquals(validateAccessGrant({can_view:true,can_import:false,can_approve:true}).error,"approval_requires_import");
+ assertEquals(validateAccessGrant({can_view:false,is_subject_leader:true,allowed_subject_names:["الأحياء"]}).error,"subject_leader_requires_subject_scope");
+ assertEquals(validateAccessGrant({can_view:true,can_import:true,can_approve:true,is_subject_leader:true,allowed_subject_names:[" الأحياء ","الأحياء"]}).subjects,["الأحياء"]);
+});
+Deno.test("academic year labels must be consecutive",()=>{
+ assertEquals(validAcademicYearLabel("2026/2027"),true);assertEquals(validAcademicYearLabel("2026/2028"),false);assertEquals(validAcademicYearLabel("26/2027"),false);
+});

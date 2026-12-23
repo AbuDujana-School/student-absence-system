@@ -36,6 +36,13 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Test standalone UI, worker batch processing and mobile layout
         run: npx playwright test tests/academic-performance-browser.spec.cjs --reporter=line --workers=1
+
+      - name: Type-check academic access service and run access policy tests
+        run: |
+          set -euo pipefail
+          deno check supabase/functions/academic-performance/index.ts
+          deno test supabase/functions/academic-performance/access_policy_test.ts
+
       - name: Verify module isolation
         run: |
           set -euo pipefail
