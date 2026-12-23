@@ -18,6 +18,45 @@ test.beforeAll(async () => {
 });
 test.afterAll(async()=>{if(server)await new Promise(resolve=>server.close(resolve));});
 
+
+test("comparison report passes the selected subject scope to the comparison RPC",async({page})=>{
+ const token="b".repeat(64),yearId="44444444-4444-4444-8444-444444444444";
+ const firstId="55555555-5555-4555-8555-555555555555",secondId="66666666-6666-4666-8666-666666666666";
+ let capturedComparison=null;
+ await page.addInitScript(value=>sessionStorage.setItem("abuDujana_appSession",value),token);
+ await page.route("**/functions/v1/academic-performance",async route=>{
+  if(route.request().method()==="OPTIONS"){await route.fulfill({status:204,headers:{"access-control-allow-origin":"*","access-control-allow-methods":"POST, OPTIONS","access-control-allow-headers":"authorization, apikey, content-type"}});return;}
+  const body=route.request().postDataJSON();let result={};
+  if(body.action==="bootstrap")result={
+   principal:{type:"admin",name:"مدير النظام العام",is_general_admin:true},
+   capabilities:{can_view:true,can_import:true,can_approve:true,can_manage_access:true},
+   scope:{classes:["9/1","9/2"],subjects:["اللغة العربية","الرياضيات"],class_subjects:["9/1\u001fاللغة العربية","9/1\u001fالرياضيات"]},
+   archive:{academic_years:[{id:yearId,label:"2026/2027",status:"active"}],
+    academic_periods:[{id:firstId,academic_year_id:yearId,term_code:"first",status:"active"},{id:secondId,academic_year_id:yearId,term_code:"second",status:"awaiting_results"}],
+    academic_subjects:[{id:"subject-ar",name:"اللغة العربية",aliases:[],is_active:true}],school_classes:[],active_timetable:{id:"timetable"}}
+  };
+  else if(body.action==="period_comparison"){
+   capturedComparison=body;
+   result={comparison:{
+    periods:[{academic_year_label:"2026/2027",term_code:"first",student_count:20,result_count:20,pass_rate:85,average_normalized_score:80},
+     {academic_year_label:"2026/2027",term_code:"second",student_count:18,result_count:18,pass_rate:88,average_normalized_score:82}],
+    subjects:[{academic_year_label:"2026/2027",term_code:"first",subject_name:"اللغة العربية",class_name:"9/1",student_count:20,result_count:20,pass_rate:85,average_normalized_score:80}],
+    cohort:{shared_student_count:16,union_student_count:22,overlap_rate:72.7}
+   }};
+  }else if(body.action==="list_imports")result={imports:[]};
+  else result={};
+  await route.fulfill({status:200,headers:{"access-control-allow-origin":"*","content-type":"application/json"},body:JSON.stringify(result)});
+ });
+ await page.goto(origin+"/academic-performance/academic-performance.html");
+ await page.locator("#reportScopeType").selectOption("subject");
+ await page.locator("#reportScopeKey").selectOption({label:"اللغة العربية"});
+ await page.locator("#reportType").selectOption("term_comparison");
+ await page.getByRole("button",{name:"إنشاء التقرير"}).click();
+ await expect(page.locator("#academicReportOutput")).toContainText("مقارنة نتائج المواد والشعب");
+ await expect.poll(()=>capturedComparison?.subject_name).toBe("اللغة العربية");
+ await expect.poll(()=>capturedComparison?.period_ids?.length).toBe(2);
+});
+
 test("generates, saves and reopens a scoped academic report without eager archive reads",async({page})=>{
  const token="a".repeat(64),reportId="33333333-3333-4333-8333-333333333333";
  let savedSnapshot=null,archiveReads=0,saveCalls=0;
