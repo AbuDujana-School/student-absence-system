@@ -121,6 +121,12 @@ test("student profile preserves names, classes and results from grades 9 through
    {id:"new-math",class_name:"1/9",subject_id:"math",subject_name:"الرياضيات",status:"review",row_count:150,matched_count:148,ambiguous_count:1,unmatched_count:1}
   ]};
   else if(body.action==="student_search")result={students:[{id:105,student_name:"الاسم الحالي للطالب",class_name:"1/12"}]};
+  else if(body.action==="period_analytics")result={analytics:{summary:{student_count:201,total_results:402,subject_count:4,class_count:2,pass_rate:85.2,average_normalized_score:79.5,students_at_risk:23,students_at_risk_multi_subject:8},
+   grade_counts:{"أ":100,"ب":120,"ج":150,"د":32},
+   subjects:[{class_name:"1/9",subject_name:"اللغة العربية",student_count:25,result_count:25,average_normalized_score:80,pass_rate:88}],
+   classes:[{class_name:"1/9",student_count:25,result_count:100,average_normalized_score:79,pass_rate:85}],
+   students_at_risk:[{student_name:"طالب متعثر",class_names:["1/9"],failed_subject_count:2,included_subject_count:8,failed_subjects:["الرياضيات","اللغة العربية"]}]}};
+
   else if(body.action==="import_detail")result={detail:{analytics:{total_rows:200,included_students:197,pass_rate:93.4,average:88.5,absent:3,unresolved:0,grade_counts:{"أ":50,"ب":70},grade_scale_configured:true},
    review:{rows:[{id:"00000000-0000-4000-8000-000000000001",source_row_number:2,student_name_snapshot:"طالب تجريبي",student_class_name_snapshot:"1/9",score:92,max_score:100,grade_label_snapshot:"أ",result_status:"included",match_status:"matched",candidate_ids:[]}],next_offset:null}},context:{class_name:"1/9",subject_name:"اللغة العربية"}};
   else if(body.action==="grade_students")result={students:{rows:[{student_name:"طالب مجيد",class_name:"1/9",score:92,max_score:100}],total_count:1,next_offset:null},context:{class_name:"1/9"}};
@@ -137,6 +143,11 @@ test("student profile preserves names, classes and results from grades 9 through
  await expect(page.locator("#overviewRows")).toHaveText(/^(350|٣٥٠)$/);
  await expect(page.locator("#overviewUnmatched")).toHaveText(/^(5|٥)$/);
  await expect(page.locator("#overviewApproved")).toHaveText(/^(1|١)$/);
+ await page.locator("#analyticsClass").selectOption("1/9");
+ await page.getByRole("button",{name:"تحميل تحليل الفترة"}).click();
+ await expect(page.locator(".ap-review-metric")).toHaveCount(6);
+ await expect(page.locator("#periodSubjectTable")).toContainText("اللغة العربية");
+ await expect(page.locator("#periodRiskList")).toContainText("طالب متعثر");
  await page.getByRole("button",{name:"مراجعة"}).first().click();
  await expect(page.locator(".ap-review-metric").first()).toContainText(/(200|٢٠٠)/);
  await expect(page.locator(".ap-review-table")).toBeVisible();
