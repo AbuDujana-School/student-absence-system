@@ -54,7 +54,7 @@ test("offline PIN lookup keeps every cached school account available on the same
   const factory = new Function(
     "db",
     "verifyPinAgainstRecord",
-    lookup + "\\nreturn findUserByPinWithRecord;"
+    lookup + "\nreturn findUserByPinWithRecord;"
   );
   const db = {
     adminPin: { hash: "1111", salt: "admin-salt" },
@@ -75,23 +75,23 @@ test("offline PIN lookup keeps every cached school account available on the same
   assert.equal(custom?.user?.name, "QA_CUSTOM");
   assert.equal(teacherA?.user?.name, "QA_TEACHER_A");
   assert.equal(teacherB?.user?.name, "QA_TEACHER_B");
-  assert.equal((await finder("9999")), null);
+  assert.equal(await finder("9999"), null);
 });
 
 test("signing out does not erase the saved school snapshot or other teachers' offline verifiers", () => {
   const logout = section("function _performLogout()", "function openChangePinModal()");
-  assert.doesNotMatch(logout, /localStorage\\.clear\\s*\\(|indexedDB\\.deleteDatabase\\s*\\(/);
-  assert.doesNotMatch(logout, /removeItem\\s*\\(\\s*['"]abuDujana_db_v30['"]/);
-  assert.doesNotMatch(logout, /db\\.(?:teachers|customUsers|students|attendance|behaviors)\\s*=\\s*(?:\\[\\]|\\{\\}|null)/);
+  assert.doesNotMatch(logout, /localStorage\.clear\s*\(|indexedDB\.deleteDatabase\s*\(/);
+  assert.doesNotMatch(logout, /removeItem\s*\(\s*['"]abuDujana_db_v30['"]/);
+  assert.doesNotMatch(logout, /db\.(?:teachers|customUsers|students|attendance|behaviors)\s*=\s*(?:\[\]|\{\}|null)/);
 
   const persistence = section("async function persistOfflineState()", "function restoreLocalStorageOfflineSnapshot()");
-  assert.match(persistence, /db:\\s*JSON\\.parse\\(JSON\\.stringify\\(db\\)\\)/);
+  assert.match(persistence, /db:\s*JSON\.parse\(JSON\.stringify\(db\)\)/);
   assert.match(persistence, /snapshotJson/);
 });
 
 test("offline account lookup remains independent of the last online principal", () => {
   const login = section("async function handleUserLogin(e)", "async function findUserByPinWithRecord");
-  assert.match(login, /if \\(useLegacyLogin\\)/);
-  assert.match(login, /findUserByPinWithRecord\\(pin\\)/);
+  assert.match(login, /if \(useLegacyLogin\)/);
+  assert.match(login, /findUserByPinWithRecord\(pin\)/);
   assert.doesNotMatch(login, /isOfflineSnapshotAuthorizedForUser|principal.?scoped/i);
 });
