@@ -462,7 +462,7 @@ test("custom supervisor access is restricted to selected classes and subjects",a
  expect(saved.can_approve).toBe(false);
  expect(saved.allowed_class_names).toEqual(["1/9","2/9"]);
  expect(saved.allowed_subject_names).toEqual(["اللغة العربية"]);
- expect(saved.allowed_class_subjects).toEqual(["1/9\\u001fاللغة العربية","2/9\\u001fاللغة العربية"]);
+ expect(saved.allowed_class_subjects).toEqual(["1/9\u001fاللغة العربية","2/9\u001fاللغة العربية"]);
 });
 test("real Web Worker parses a multi-row XLSX and computes SHA-256 off the page thread",async({page})=>{
  await page.addInitScript(value=>sessionStorage.setItem("abuDujana_appSession",value),"e".repeat(64));
