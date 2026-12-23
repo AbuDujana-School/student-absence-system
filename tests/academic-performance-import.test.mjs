@@ -147,7 +147,7 @@ test("duplicate full names remain separate source rows and are reported",()=>{
   assert.equal(result.records.length,2);
   assert.equal(result.duplicateRows.length,1);
   assert.deepEqual(
-    result.duplicateRows.map(item=>[item.firstSourceRow,item.duplicateSourceRow]),
+    Array.from(result.duplicateRows, item=>[item.firstSourceRow,item.duplicateSourceRow]),
     [[2,3]]
   );
 });
