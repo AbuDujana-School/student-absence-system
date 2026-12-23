@@ -270,7 +270,7 @@ returns jsonb
 language plpgsql
 security invoker
 set search_path = pg_catalog
-as $
+as $$
 declare
   v_result academic_performance.academic_results%rowtype;
   v_import academic_performance.academic_imports%rowtype;
@@ -327,7 +327,7 @@ begin
     'resolved_errors',v_resolved
   );
 end;
-$;
+$$;
 
 create or replace function public.academic_performance_get_result_context(p_result_id uuid)
 returns jsonb
@@ -335,7 +335,7 @@ language sql
 stable
 security invoker
 set search_path = pg_catalog
-as $
+as $$
   select jsonb_build_object(
     'result_id',r.id,
     'import_id',i.id,
@@ -351,7 +351,7 @@ as $
   from academic_performance.academic_results r
   join academic_performance.academic_imports i on i.id=r.import_id
   where r.id=p_result_id;
-$;
+$$;
 
 create or replace function public.academic_performance_get_student_timeline(
   p_student_id bigint,
