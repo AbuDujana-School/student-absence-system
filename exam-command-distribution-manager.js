@@ -160,10 +160,15 @@
       target.innerHTML = '';
       return;
     }
-    const disabled = !canManage() || examCloudAccess?.isGeneralAdmin !== true || !!activeProposal() || saving;
+    const newDistributionDraft = window.ExamDistributionWorkspace?.activeMode === 'new';
+    const disabled = !canManage() || examCloudAccess?.isGeneralAdmin !== true ||
+      !!activeProposal() || saving || newDistributionDraft;
+    const orphanGuidance = newDistributionDraft
+      ? 'هذه السجلات جزء من مسودة «توزيع جديد» وليست من السجل الرسمي المستقل. تُعرض للمراجعة فقط هنا، ولا يمكن حذفها من السجل الرسمي أو اعتماد المسودة بما يطمس سجلاً مستقلاً.'
+      : 'تظهر هنا السجلات التي لم تعد فترتها نشطة أو التي لا يرتبط معرّفها بمعلم موجود في الدليل. تبقى محفوظة ولا تمنع التوزيع، ولن يحذفها النظام تلقائياً. راجع كل سجل وأزله يدوياً بعد التأكد من عدم الحاجة إليه.';
     target.innerHTML = '<div class="edm-floor-monitor-orphans-head"><strong>مراجعة سجلات مراقب الدور التي تحتاج إجراءً</strong>' +
       '<span>' + orphans.length + ' سجل محفوظ</span></div>' +
-      '<p class="edm-policy-hint">تظهر هنا السجلات التي لم تعد فترتها نشطة أو التي لا يرتبط معرّفها بمعلم موجود في الدليل. تبقى محفوظة ولا تمنع التوزيع، ولن يحذفها النظام تلقائياً. راجع كل سجل وأزله يدوياً بعد التأكد من عدم الحاجة إليه.</p>' +
+      '<p class="edm-policy-hint">' + esc(orphanGuidance) + '</p>' +
       orphans.map(item => {
         const teacher = floorRoster.find(record => String(record.id) === String(item.teacherId));
         const reason = !teacher ? 'المعلم غير موجود في دليل المعلمين' : 'الفترة غير موجودة في الجدول النشط';
