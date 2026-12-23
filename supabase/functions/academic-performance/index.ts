@@ -271,7 +271,7 @@ async function handle(req:Request):Promise<Response>{
    if(batchError)throw batchError;
    if(!record(batch))return reply(404,{error:"دفعة الاستيراد غير موجودة."});
    if(!principal.isGeneralAdmin&&!canReadAcademicClass(scope,batch.class_name))return reply(403,{error:"الشعبة خارج نطاق صلاحياتك."});
-   const fileName=String(file.name||"").replace(/[\\/\\\\\\u0000-\\u001f]/g,"_").trim().slice(0,240);
+   const fileName=String(file.name||"").replaceAll("/","_").replaceAll("\\\\","_").replace(/[\\x00-\\x1f]/g,"_").trim().slice(0,240);
    const ext=fileName.toLowerCase().split(".").pop()||"";
    const mimeByExt:Record<string,string>={
     xls:"application/vnd.ms-excel",
@@ -416,6 +416,30 @@ async function handle(req:Request):Promise<Response>{
     matched:matches.filter((item:any)=>item.match_status==="matched"||item.match_status==="manual").length,
     ambiguous:matches.filter((item:any)=>item.match_status==="ambiguous").length,
     unmatched:matches.filter((item:any)=>item.match_status==="unmatched").length});
+  }
+  if(body.action==="record_import_errors"){
+   if(!principal.isGeneralAdmin&&!scope.canImport&&!scope.canApprove)return reply(403,{error:"لا تملك صلاحية تسجيل أخطاء الاستيراد."});
+   const importId=String(body.import_id||""),errors=Array.isArray(body.errors)?body.errors:[];
+   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(importId)||errors.length>1000){
+    return reply(400,{error:"بيانات أخطاء الاستيراد غير صالحة."});
+   }
+   const {data:context,error:contextError}=await db.rpc("academic_performance_get_import_context",{p_import_id:importId});
+   if(contextError)throw contextError;
+   if(!record(context))return reply(404,{error:"استيراد المادة غير موجود."});
+   if(!principal.isGeneralAdmin&&!canReadAcademicClassSubject(scope,context.class_name,context.subject_name)){
+    return reply(403,{error:"المادة والشعبة خارج نطاق صلاحياتك."});
+   }
+   const safeErrors=errors.map((item:any)=>({
+    code:String(item?.code||"IMPORT_ROW_REVIEW").slice(0,100),
+    severity:["info","warning","blocking"].includes(String(item?.severity))?String(item.severity):"blocking",
+    source_row_number:Number.isInteger(Number(item?.source_row_number))?Number(item.source_row_number):null,
+    details:record(item?.details)?item.details:{}
+   }));
+   const {data,error}=await db.rpc("academic_performance_record_import_errors",{
+    p_import_id:importId,p_errors:safeErrors,p_actor:principal.name
+   });
+   if(error)return reply(409,{error:"تعذر تسجيل أخطاء الكشف في سجل المراجعة."});
+   return reply(200,{ok:true,recorded:Number(data)||0});
   }
   if(body.action==="finalize_import"){
    if(!principal.isGeneralAdmin&&!scope.canImport&&!scope.canApprove)return reply(403,{error:"لا تملك صلاحية إنهاء مراجعة الاستيراد."});
