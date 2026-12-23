@@ -559,7 +559,7 @@ function renderPeriodAnalytics(data){
   for(const header of headers)head.append(el("th","",header));thead.append(head);table.append(thead);
   const tbody=document.createElement("tbody");
   for(const row of rows){const tr=document.createElement("tr");for(const field of fields){
-   let value=row[field];if(field==="pass_rate"||field==="average_normalized_score")value=value==null?"—":Number(value).toFixed(1)+"%";
+   let value=row[field];if(field==="pass_rate"||field==="average_normalized_score"||field==="normalized_score")value=value==null?"—":Number(value).toFixed(1)+"%";
    tr.append(el("td","",value==null?"—":Array.isArray(value)?value.join("، "):value));
   }tbody.append(tr);}
   table.append(tbody);wrap.append(table);
