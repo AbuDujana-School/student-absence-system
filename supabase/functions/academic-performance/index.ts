@@ -553,7 +553,7 @@ async function handle(req:Request):Promise<Response>{
    if(!principal.isGeneralAdmin&&scope.canImport!==true)return reply(403,{error:"لا تملك صلاحية استيراد سجلات الطلاب."});
    const importId=String(body.import_id||""),rows=Array.isArray(body.rows)?body.rows:[];
    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(importId)||
-      !rows.length||rows.length>200)return reply(400,{error:"دفعة سجلات الطلاب يجب أن تحتوي من 1 إلى 200 سجل."});
+      !rows.length||rows.length>1000)return reply(400,{error:"دفعة سجلات الطلاب يجب أن تحتوي من 1 إلى 1,000 سجل."});
    const {data:context,error:contextError}=await db.rpc("academic_performance_get_import_context",{p_import_id:importId});
    if(contextError)throw contextError;
    if(!record(context))return reply(404,{error:"استيراد المادة غير موجود."});
