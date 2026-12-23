@@ -671,10 +671,11 @@ async function getPeriodAnalyticsForReport(periodId,scopeType,scopeKey){
 async function getPeriodComparisonForReport(periodIds,scopeType,scopeKey){
  const className=scopeType==="class"?scopeKey:null;
  const subjectName=scopeType==="subject"?scopeKey:null;
- const key=[...periodIds].sort().join("|")+"|"+(className||"*")+"|"+(subjectName||"*");
+ const gradePrefix=scopeType==="grade"?scopeKey:null;
+ const key=[...periodIds].sort().join("|")+"|"+(className||"*")+"|"+(subjectName||"*")+"|"+(gradePrefix||"*");
  let comparison=periodComparisonCache.get(key);
  if(!comparison){
-  const response=await academicRequest("period_comparison",{period_ids:periodIds,class_name:className,subject_name:subjectName});
+  const response=await academicRequest("period_comparison",{period_ids:periodIds,class_name:className,subject_name:subjectName,grade_prefix:gradePrefix});
   comparison=response.comparison||{};periodComparisonCache.set(key,comparison);
  }
  return comparison;
