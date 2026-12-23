@@ -893,7 +893,7 @@ async function loadAcademicAccess(){
    const note=el("small","ap-review-muted","عند تفعيل «معلم أول» تُتاح له شعب المدرسة كافة في المواد المحددة فقط.");
    subjectWrap.append(note);card.append(controls,subjectWrap);
    const save=el("button","ap-primary ap-access-save","حفظ صلاحيات "+String(teacher.name||"المعلم"));save.type="button";
-   const syncDisabled=()=>{const enabled=view.checked;canImport.disabled=!enabled;canApprove.disabled=!enabled;leader.disabled=!enabled;subjectSelect.disabled=!enabled||!leader.checked;};
+   const syncDisabled=()=>{const enabled=view.checked;if(!enabled){canImport.checked=false;canApprove.checked=false;leader.checked=false;}canImport.disabled=!enabled;canApprove.disabled=!enabled;leader.disabled=!enabled;subjectSelect.disabled=!enabled||!leader.checked;};
    view.addEventListener("change",()=>{if(!view.checked){canImport.checked=false;canApprove.checked=false;leader.checked=false;}syncDisabled();});
    leader.addEventListener("change",syncDisabled);syncDisabled();
    save.addEventListener("click",async()=>{
@@ -903,7 +903,7 @@ async function loadAcademicAccess(){
     save.disabled=true;
     try{
      await academicRequest("teacher_access_update",{teacher_id:Number(teacher.id),can_view:view.checked,
-      can_import:canImport.checked,can_approve:canApprove.checked,is_subject_leader:leader.checked,
+      can_import:view.checked&&canImport.checked,can_approve:view.checked&&canApprove.checked,is_subject_leader:view.checked&&leader.checked,
       allowed_subject_names:leader.checked?selectedSubjects:[]});
      await loadAcademicAccess();
     }catch(error){alert(error?.message||"تعذر حفظ صلاحيات المعلم.");}
