@@ -1,0 +1,50 @@
+const { test, expect } = require("@playwright/test");
+const fs = require("node:fs");
+const path = require("node:path");
+const http = require("node:http");
+let server, origin;
+test.beforeAll(async () => {
+ const root=path.resolve(__dirname,"..");
+ server=http.createServer((req,res)=>{
+  const pathname=decodeURIComponent(new URL(req.url,"http://localhost").pathname),file=path.resolve(root,"."+pathname);
+  if(!file.startsWith(root+path.sep)&&file!==root){res.writeHead(403);res.end("forbidden");return;}
+  fs.readFile(file,(error,content)=>{
+   if(error){res.writeHead(404);res.end("not found");return;}
+   const ext=path.extname(file).toLowerCase(),types={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".css":"text/css; charset=utf-8"};
+   res.writeHead(200,{"content-type":types[ext]||"application/octet-stream","cache-control":"no-store"});res.end(content);
+  });
+ });
+ await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));origin="http://127.0.0.1:"+server.address().port;
+});
+test.afterAll(async()=>{if(server)await new Promise(resolve=>server.close(resolve));});
+test("standalone page renders without the main index and accepts multiple Excel files",async({page})=>{
+ const forbidden=[];page.on("request",request=>{if(/supabase\.co|student-affairs|app_data_gateway/i.test(request.url()))forbidden.push(request.url());});
+ await page.goto(origin+"/academic-performance/academic-performance.html");
+ await expect(page.getByRole("heading",{name:/التحصيل الدراسي/})).toBeVisible();
+ await expect(page.getByText("مرحلة المعاينة المحلية")).toBeVisible();
+ await page.locator("#academicYear").fill("2026/2027");await page.locator("#academicTerm").selectOption("first");await page.locator("#className").fill("1/9");
+ await page.locator("#excelFiles").setInputFiles([
+  {name:"نتائج-العربية.xlsx",mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",buffer:Buffer.from("sample-one")},
+  {name:"نتائج-الرياضيات.xls",mimeType:"application/vnd.ms-excel",buffer:Buffer.from("sample-two")}
+ ]);
+ await expect(page.locator("#selectionSummary")).toContainText("2 ملف");await expect(page.locator("#processFiles")).toBeEnabled();expect(forbidden).toEqual([]);
+});
+test("a corrupt workbook does not prevent parsing the remaining files and approval stays disabled",async({page,context})=>{
+ const library='self.XLSX={read:function(buffer){if(buffer.byteLength===1)throw new Error("ملف Excel تجريبي تالف");return{SheetNames:["كشف"],Sheets:{"كشف":{rows:[["اسم الطالب","المجموع","التقدير"],["أحمد سالم",90,"أ"],["خالد ناصر",78,"ب"]]}}};},utils:{sheet_to_json:function(sheet){return sheet.rows;}}};';
+ await context.route("https://cdn.sheetjs.com/**",route=>route.fulfill({status:200,contentType:"application/javascript",body:library}));
+ await page.goto(origin+"/academic-performance/academic-performance.html");
+ await page.locator("#academicYear").fill("2026/2027");await page.locator("#academicTerm").selectOption("first");await page.locator("#className").fill("1/9");
+ await page.locator("#excelFiles").setInputFiles([
+  {name:"ملف-تالف.xlsx",mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",buffer:Buffer.from("x")},
+  {name:"نتائج-العربية.xlsx",mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",buffer:Buffer.from("valid workbook bytes")}
+ ]);
+ await page.locator("#processFiles").click();await expect(page.locator("#resultsPanel")).toBeVisible({timeout:15000});
+ await expect(page.locator("#fileCount")).toContainText("2");await expect(page.locator(".ap-file-card-error")).toContainText("ملف Excel تجريبي تالف");
+ await expect(page.locator(".ap-file-card:not(.ap-file-card-error)")).toContainText("درجة رقمية");
+ await expect(page.getByRole("button",{name:"اعتماد النتائج"})).toBeDisabled();await expect(page.locator("#processingTitle")).toContainText("اكتملت الدفعة");
+});
+test("mobile workspace fits the viewport without horizontal overflow",async({page})=>{
+ await page.setViewportSize({width:375,height:812});await page.goto(origin+"/academic-performance/academic-performance.html");
+ const dimensions=await page.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth}));
+ expect(dimensions.scroll).toBeLessThanOrEqual(dimensions.width);await expect(page.getByRole("heading",{name:/التحصيل الدراسي/})).toBeVisible();
+});

@@ -4,6 +4,7 @@ on:
     paths:
       - "academic-performance/**"
       - "tests/academic-performance-import.test.mjs"
+      - "tests/academic-performance-browser.spec.cjs"
       - ".github/workflows/academic-performance-foundation.yml"
   workflow_dispatch:
 permissions:
@@ -23,8 +24,15 @@ jobs:
           node --check academic-performance/academic-import.worker.js
           node --check academic-performance/academic-performance.js
           node --check tests/academic-performance-import.test.mjs
+          node --check tests/academic-performance-browser.spec.cjs
       - name: Run import core regression tests
         run: node --test tests/academic-performance-import.test.mjs
+      - name: Install isolated browser test dependencies
+        run: |
+          npm install --no-save --no-package-lock @playwright/test
+          npx playwright install --with-deps chromium
+      - name: Test standalone UI, worker batch processing and mobile layout
+        run: npx playwright test tests/academic-performance-browser.spec.cjs --reporter=line --workers=1
       - name: Verify module isolation
         run: |
           set -euo pipefail
@@ -32,3 +40,4 @@ jobs:
           grep -q 'new Worker' academic-performance/academic-performance.js
           grep -q 'crypto.subtle.digest("SHA-256"' academic-performance/academic-import.worker.js
           grep -q 'MAX_FILE_BYTES' academic-performance/academic-import.worker.js
+          ! git diff --name-only origin/main...HEAD | grep -q '^index.html$'
