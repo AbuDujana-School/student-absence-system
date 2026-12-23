@@ -863,6 +863,31 @@ async function openImportReview(item){
 }
 
 
+async function createAcademicSubject(){
+ const name=$("academicSubjectName").value.trim();
+ const aliases=$("academicSubjectAliases").value.split(",").map(value=>value.trim()).filter(Boolean);
+ if(name.length<2){alert("اكتب اسم المادة بصورة صحيحة.");return;}
+ if(aliases.length>30){alert("الحد الأقصى ثلاثون اسماً بديلاً.");return;}
+ $("addAcademicSubject").disabled=true;
+ try{
+  const data=await academicRequest("subject_create",{name,aliases});
+  const subject=data.subject;
+  const subjects=liveBootstrap?.archive?.academic_subjects;
+  if(Array.isArray(subjects)&&subject){
+   const index=subjects.findIndex(item=>item.id===subject.id);
+   if(index>=0)subjects[index]=subject;else subjects.push(subject);
+  }
+  $("academicSubjectName").value="";$("academicSubjectAliases").value="";
+  if(Array.isArray(parsed)&&parsed.length){
+   $("fileResults").replaceChildren();
+   for(let index=0;index<parsed.length;index++)$("fileResults").append(renderFileResult(parsed[index],index));
+  }
+  await loadAcademicAccess();
+  alert("تم حفظ المادة وأسمائها البديلة.");
+ }catch(error){alert(error?.message||"تعذر حفظ المادة.");}
+ finally{$("addAcademicSubject").disabled=false;}
+}
+
 async function loadAcademicAccess(){
  if(liveBootstrap?.principal?.is_general_admin!==true)return;
  const list=$("academicAccessList");list.replaceChildren(renderHistoryEmpty("جاري تحميل صلاحيات المعلمين…"));
@@ -1003,6 +1028,7 @@ saveGradeScaleButton?.addEventListener("click",()=>void saveGradeScale());
 $("gradeScaleSubject")?.addEventListener("change",()=>void loadGradeScale());
 refreshImportsButton?.addEventListener("click",()=>void loadImports(true));
 $("loadAcademicAccess")?.addEventListener("click",()=>void loadAcademicAccess());
+$("addAcademicSubject")?.addEventListener("click",()=>void createAcademicSubject());
 $("loadPeriodAnalytics")?.addEventListener("click",()=>void loadPeriodAnalytics());
 $("searchStudent")?.addEventListener("click",()=>void searchStudents());
 $("historyQuery")?.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();void searchStudents();}});
