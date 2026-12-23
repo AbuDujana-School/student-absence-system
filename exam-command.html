@@ -3260,15 +3260,28 @@
         );
         nextOfficialEditWorkspace = null;
       }
-      const commitLedgers = cloneExamIndependentLedgers(
+      const draftLedgers = cloneExamIndependentLedgers(
         activeWorkspace.independentLedgers || getOfficialExamIndependentLedgers()
       );
       const baseLedgers = cloneExamIndependentLedgers(
         activeWorkspace.independentLedgersBase || getOfficialExamIndependentLedgers()
       );
-      if (canonicalExamJson(baseLedgers) !== canonicalExamJson(getOfficialExamIndependentLedgers())) {
-        return {ok:false,error:'تغير السجل الرسمي للاحتياط أو مراقبي الدور بعد فتح المسودة. أوقفنا الاعتماد حتى لا يكتب فوق تكليف أحدث؛ أغلق المسودة وافتحها من جديد.'};
+      const latestOfficialLedgers = getOfficialExamIndependentLedgers();
+      const draftLedgersChanged =
+        canonicalExamJson(draftLedgers) !== canonicalExamJson(baseLedgers);
+      const officialLedgersChanged =
+        canonicalExamJson(latestOfficialLedgers) !== canonicalExamJson(baseLedgers);
+      // An independent reserve/floor save may legitimately arrive after the
+      // committee editor was opened. If this draft did not edit those ledgers,
+      // carry the latest official values into approval instead of rejecting a
+      // perfectly valid committee-only change or restoring stale ledger data.
+      // If both sides changed the ledgers differently, keep the protection:
+      // neither side is allowed to overwrite the other's newer assignment.
+      if (draftLedgersChanged && officialLedgersChanged &&
+          canonicalExamJson(draftLedgers) !== canonicalExamJson(latestOfficialLedgers)) {
+        return {ok:false,error:'تغير سجل الاحتياط أو مراقبي الدور مع وجود تعديل مستقل آخر داخل المسودة. لم نعتمد أي جزء حتى لا نفقد أحد التكليفين؛ راجع السجلين ثم أعد المحاولة.'};
       }
+      const commitLedgers = draftLedgersChanged ? draftLedgers : latestOfficialLedgers;
       const candidate = {
         schemaVersion:8,
         officialSnapshot:officialCandidate,
