@@ -70,6 +70,13 @@ begin
   if not has_function_privilege('service_role','public.academic_performance_approve_import(uuid,text)','EXECUTE') then
     raise exception 'Service role cannot execute academic approval RPC';
   end if;
+  if has_function_privilege('anon','public.academic_performance_get_student_timeline(bigint,text[],text[],text[],boolean,integer,integer)','EXECUTE') or
+     has_function_privilege('authenticated','public.academic_performance_get_student_timeline(bigint,text[],text[],text[],boolean,integer,integer)','EXECUTE') then
+    raise exception 'Browser roles must not call privileged student history RPCs';
+  end if;
+  if not has_function_privilege('service_role','public.academic_performance_get_student_timeline(bigint,text[],text[],text[],boolean,integer,integer)','EXECUTE') then
+    raise exception 'Service role cannot execute scoped student history RPC';
+  end if;
 
   if not exists(select 1 from storage.buckets
     where id='academic-results-source' and public=false and file_size_limit=26214400) then
@@ -370,7 +377,7 @@ begin
   perform public.academic_performance_approve_import(v_long_import_id,'مدير الاختبار');
 
   v_timeline := public.academic_performance_get_student_timeline(
-    105,null,null,true,0,20
+    105,null,null,null,true,0,20
   );
   if v_timeline->'current_student'->>'current_class_name'<>'10/2' or
      jsonb_array_length(v_timeline->'records')<>2 or
