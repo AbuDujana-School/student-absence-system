@@ -27,6 +27,8 @@ declare
   v_period_ids uuid[];
   v_metadata jsonb;
   v_source_pairs text[];
+  v_comparison_year_count integer;
+  v_comparison_term_count integer;
 begin
   if p_report_type not in (
     'overall','by_grade','by_class','subject_detail','grade_distribution','top_students',
@@ -46,6 +48,20 @@ begin
   end if;
   if p_report_type in ('term_comparison','year_comparison') and cardinality(v_period_ids)<2 then
     raise exception 'ACADEMIC_REPORT_COMPARISON_PERIODS_REQUIRED';
+  end if;
+  if p_report_type in ('term_comparison','year_comparison') and cardinality(v_period_ids)<>2 then
+    raise exception 'ACADEMIC_REPORT_COMPARISON_REQUIRES_TWO_PERIODS';
+  end if;
+  if p_report_type in ('term_comparison','year_comparison') then
+    select count(distinct academic_year_id),count(distinct term_code)
+      into v_comparison_year_count,v_comparison_term_count
+      from academic_performance.academic_periods where id=any(v_period_ids);
+    if p_report_type='term_comparison' and (v_comparison_year_count<>1 or v_comparison_term_count<>2) then
+      raise exception 'ACADEMIC_TERM_COMPARISON_REQUIRES_TWO_TERMS_OF_ONE_YEAR';
+    end if;
+    if p_report_type='year_comparison' and (v_comparison_year_count<>2 or v_comparison_term_count<>1) then
+      raise exception 'ACADEMIC_YEAR_COMPARISON_REQUIRES_SAME_TERM_ACROSS_TWO_YEARS';
+    end if;
   end if;
   if p_report_type not in ('term_comparison','year_comparison','student_profile') and cardinality(v_period_ids)<>1 then
     raise exception 'ACADEMIC_REPORT_SINGLE_PERIOD_REQUIRED';
