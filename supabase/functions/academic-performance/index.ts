@@ -416,7 +416,7 @@ async function handle(req:Request):Promise<Response>{
    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(reportId))return reply(400,{error:"معرّف التقرير غير صالح."});
    const version=body.version==null?null:Number(body.version);
    const {data,error}=await db.rpc("academic_performance_get_report_snapshot",{
-    p_report_id:reportId,p_version_number:Number.isInteger(version)&&version>0?version:null,
+    p_report_id:reportId,p_version_number:version!==null&&Number.isInteger(version)&&version>0?version:null,
     p_allowed_class_names:principal.isGeneralAdmin?null:scope.classes,
     p_allowed_subject_names:principal.isGeneralAdmin?null:scope.subjects,
     p_allowed_class_subjects:principal.isGeneralAdmin?null:scope.classSubjects,p_is_general_admin:principal.isGeneralAdmin
