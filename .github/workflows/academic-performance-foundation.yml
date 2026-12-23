@@ -24,6 +24,7 @@ on:
       - "supabase/migrations/20261223300000_academic_student_current_identity_scope.sql"
       - "supabase/migrations/20261223310000_academic_historical_student_search.sql"
       - "supabase/migrations/20261223320000_academic_subject_directory_maintenance.sql"
+      - "supabase/migrations/20261223330000_academic_subject_timetable_sync.sql"
       - "index.html"
       - "supabase/tests/academic_performance_schema_test.sql"
       - ".github/scripts/bootstrap-academic-performance-test-db.sql"
@@ -139,5 +140,7 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223310000_academic_historical_student_search.sql
       - name: Add controlled academic subject directory maintenance
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223320000_academic_subject_directory_maintenance.sql
+      - name: Add timetable-driven subject directory synchronization
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223330000_academic_subject_timetable_sync.sql
       - name: Verify RLS, private source storage, immutable snapshots, RPC grants, matching, approval, identity and version replacement
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/academic_performance_schema_test.sql
