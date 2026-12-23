@@ -16,6 +16,7 @@ declare
   v_import_result jsonb;
   v_access jsonb;
   v_access_list jsonb;
+  v_period_analytics jsonb;
   v_matches jsonb;
   v_student_search jsonb;
   v_request_context jsonb;
@@ -101,6 +102,11 @@ begin
      has_function_privilege('authenticated','public.academic_performance_list_teacher_access()','EXECUTE') or
      not has_function_privilege('service_role','public.academic_performance_list_teacher_access()','EXECUTE') then
     raise exception 'Academic teacher-access directory RPC grants are not service-role-only';
+  end if;
+  if has_function_privilege('anon','public.academic_performance_get_period_analytics(uuid,text,text[],text[],text[])','EXECUTE') or
+     has_function_privilege('authenticated','public.academic_performance_get_period_analytics(uuid,text,text[],text[],text[])','EXECUTE') or
+     not has_function_privilege('service_role','public.academic_performance_get_period_analytics(uuid,text,text[],text[],text[])','EXECUTE') then
+    raise exception 'Period analytics RPC grants are not service-role-only';
   end if;
   if has_function_privilege('anon','public.academic_performance_get_student_timeline(bigint,text[],text[],text[],boolean,integer,integer)','EXECUTE') or
      has_function_privilege('authenticated','public.academic_performance_get_student_timeline(bigint,text[],text[],text[],boolean,integer,integer)','EXECUTE') then
@@ -411,6 +417,15 @@ begin
   if (v_import_detail->'analytics'->>'total_rows')::integer<>2 or
      jsonb_array_length(v_import_detail->'review'->'rows')<>2 then
     raise exception 'Combined import detail RPC did not return analytics and review rows together: %',v_import_detail;
+  end if;
+  v_period_analytics := public.academic_performance_get_period_analytics(
+    v_period_id,null,null,null,null
+  );
+  if (v_period_analytics->'summary'->>'total_results')::integer<>2 or
+     (v_period_analytics->'summary'->>'student_count')::integer<>2 or
+     (v_period_analytics->'summary'->>'subject_count')::integer<>1 or
+     jsonb_array_length(v_period_analytics->'subjects')<>1 then
+    raise exception 'Scoped period analytics did not aggregate the approved result set: %',v_period_analytics;
   end if;
   v_grade_students := public.academic_performance_get_grade_students(v_import_id,'ب',0,10);
   if jsonb_array_length(v_grade_students->'rows') <> 1 or
