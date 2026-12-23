@@ -234,6 +234,7 @@ test("academic access management is general-admin-only and saves subject leader 
   else if(body.action==="list_imports")result={imports:[]};
   else if(body.action==="teacher_access_list")result={teachers:[{id:7,name:"معلم اختبار",role:"teacher",entry_allowed:true,can_view:true,can_import:false,can_approve:false,is_subject_leader:false,allowed_subject_names:[]}]};
   else if(body.action==="teacher_access_update"){saved=body;result={access:{teacher_id:7,can_view:true,can_import:false,can_approve:false,is_subject_leader:true,allowed_subject_names:["اللغة العربية"]}};}
+  else if(body.action==="subject_create")result={subject:{id:"new-subject",name:body.name,aliases:body.aliases,is_active:true}};
   await route.fulfill({status:200,headers:{"access-control-allow-origin":"*","content-type":"application/json"},body:JSON.stringify(result)});
  });
  await page.goto(origin+"/academic-performance/academic-performance.html");
@@ -247,6 +248,10 @@ test("academic access management is general-admin-only and saves subject leader 
  await expect.poll(()=>saved).not.toBeNull();
  expect(saved.is_subject_leader).toBe(true);
  expect(saved.allowed_subject_names).toEqual(["اللغة العربية"]);
+ await page.locator("#academicSubjectName").fill("مهارات البحث");
+ await page.locator("#academicSubjectAliases").fill("بحث، مهارات بحث");
+ await page.getByRole("button",{name:"حفظ المادة"}).click();
+ await expect(page.locator('.ap-access-subjects select option[value="مهارات البحث"]')).toHaveCount(1);
 });
 
 test("real Web Worker parses a multi-row XLSX and computes SHA-256 off the page thread",async({page})=>{
