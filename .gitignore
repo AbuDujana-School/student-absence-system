@@ -1,0 +1,20 @@
+# Local environment files and secrets
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Private keys and local certificates
+*.pem
+*.key
+
+# Local tooling state
+.gemini/
+GEMINI.md
+supabase/.temp/
+
+# Generated dependencies and test output
+node_modules/
+coverage/
+playwright-report/
+test-results/
