@@ -25,7 +25,12 @@
     modal.classList.remove('hidden');
     render();
   }
-  function close() { $('modal-floor-monitor-manager')?.classList.add('hidden'); }
+  function close() {
+    $('modal-floor-monitor-manager')?.classList.add('hidden');
+    // The day form has already refreshed itself after save. Update only the
+    // dependent manager side panels now that the overlay is dismissed.
+    window.ExamDistributionManagerAPI?.refreshIndependentDutyPanels?.();
+  }
   function namesFromRecords(records, teachers) {
     const names = [];
     const seen = new Set();
