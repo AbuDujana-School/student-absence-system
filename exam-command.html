@@ -3482,10 +3482,12 @@
         renderExamDistributionWorkspace();
         if (typeof renderAll === 'function') renderAll();
         window.refreshExamDistributionManager?.();
-        showToast(localRecoveryCleared
+        showToast(localSaved && localRecoveryCleared
           ? 'حُذفت جميع المسودات غير المعتمدة ونسخ الاسترداد التابعة لها. بقيت التشكيلة الرسمية والاحتياط ومراقبو الدور كما هي.'
-          : 'حُذفت المسودات سحابياً، لكن تعذر تنظيف نسخة الاسترداد المحلية؛ لم تتغير التشكيلة الرسمية.',
-          localRecoveryCleared ? 'success':'warning');
+          : localRecoveryCleared
+            ? 'حُذفت المسودات سحابياً ونُظفت نسخ الاسترداد؛ تعذر تحديث النسخة المحلية الأساسية، فأعد تحميل الصفحة للتحقق من الحالة الرسمية.'
+            : 'حُذفت المسودات سحابياً، لكن تعذر تنظيف نسخة الاسترداد المحلية؛ لم تتغير التشكيلة الرسمية.',
+          localSaved && localRecoveryCleared ? 'success':'warning');
         return true;
       } catch (error) {
         showToast(error?.message || 'تعذر حذف المسودة؛ لم نغيّر التشكيلة الرسمية.', 'error');
