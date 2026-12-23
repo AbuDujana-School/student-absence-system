@@ -144,6 +144,8 @@ test("generates, saves and reopens a scoped academic report without eager archiv
  expect(wordBytes.readUInt32LE(0)).toBe(0x04034b50);
  expect(wordBytes.includes(Buffer.from("[Content_Types].xml"))).toBe(true);
  expect(wordBytes.includes(Buffer.from("word/document.xml"))).toBe(true);
+ expect(wordBytes.includes(Buffer.from("application/vnd.openxmlformats-officedocument.wordprocessingml.document"))).toBe(true);
+ expect(wordBytes.includes(Buffer.from("<w:document"))).toBe(true);
  expect(wordBytes.includes(Buffer.from("التقرير العام للتحصيل الدراسي","utf8"))).toBe(true);
  expect(wordBytes.includes(Buffer.from("مدرسة أبو دجانة","utf8"))).toBe(true);
  expect(wordBytes.indexOf(Buffer.from([0x50,0x4b,0x05,0x06]))).toBeGreaterThan(0);
