@@ -531,7 +531,8 @@ function renderPeriodOverview(){
  const selected=$("academicTerm");
  $("overviewPeriodLabel").textContent=selected?.selectedOptions?.[0]?.textContent||"الفترة المحددة";
 }
-\nfunction renderImportsList(){
+
+function renderImportsList(){
  const list=$("importsList");list.replaceChildren();
  if(!lastImports.length){
   const empty=document.createElement("div");empty.className="ap-file-card";
