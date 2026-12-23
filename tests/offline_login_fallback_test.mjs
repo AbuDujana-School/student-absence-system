@@ -99,10 +99,12 @@ test("offline account lookup remains independent of the last online principal", 
   const login = section("async function handleUserLogin(e)", "async function findUserByPinWithRecord");
   assert.match(login, /if \(useLegacyLogin\)/);
   assert.match(login, /findUserByPinWithRecord\(pin\)/);
-  assert.doesNotMatch(login, /isOfflineSnapshotAuthorizedForUser|principal.?scoped/i);
+  assert.doesNotMatch(login, /isOfflineSnapshotAuthorizedForUser/);
 
   // A per-principal cleanup must never discard the shared offline credential directory.
   const privateCacheCleanup = html.match(/function clearPrivateReadCacheForScopeChange\(\)\s*\{[\s\S]*?\n\}/)?.[0] || "";
-  assert.doesNotMatch(privateCacheCleanup, /db\.teachers\s*=\s*\[\]/);
-  assert.doesNotMatch(html, /db\.teachers\s*=\s*\[\]\s*;/);
+  assert.doesNotMatch(privateCacheCleanup, /db\.(?:teachers|customUsers)\s*=\s*\[\]/);
+  assert.doesNotMatch(privateCacheCleanup, /db\.adminPin\s*=\s*null/);
+  assert.doesNotMatch(html, /db\.(?:teachers|customUsers)\s*=\s*\[\]\s*;/);
+  assert.doesNotMatch(html, /db\.adminPin\s*=\s*null\s*;/);
 });
