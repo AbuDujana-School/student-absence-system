@@ -372,6 +372,7 @@ as $$
     select
       r.id as result_id,
       r.import_id,
+      i.academic_period_id,
       r.source_row_number,
       r.student_name_snapshot as source_name_snapshot,
       r.matched_student_name_snapshot,
@@ -427,6 +428,7 @@ as $$
     'records',coalesce((select jsonb_agg(jsonb_build_object(
        'result_id',result_id,
        'import_id',import_id,
+       'academic_period_id',academic_period_id,
        'source_row_number',source_row_number,
        'source_name_snapshot',source_name_snapshot,
        'matched_student_name_snapshot',matched_student_name_snapshot,
