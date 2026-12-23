@@ -107,6 +107,12 @@ begin
      not has_function_privilege('service_role','public.academic_performance_get_request_context(bigint,text,boolean,boolean)','EXECUTE') then
     raise exception 'Combined academic request context RPC grants are not service-role-only';
   end if;
+  if has_function_privilege('anon','public.academic_performance_set_teacher_access(bigint,boolean,boolean,boolean,boolean,boolean,text[],text[],text[],text)','EXECUTE') or
+     has_function_privilege('authenticated','public.academic_performance_set_teacher_access(bigint,boolean,boolean,boolean,boolean,boolean,text[],text[],text[],text)','EXECUTE') or
+     not has_function_privilege('service_role','public.academic_performance_set_teacher_access(bigint,boolean,boolean,boolean,boolean,boolean,text[],text[],text[],text)','EXECUTE') or
+     has_function_privilege('service_role','public.academic_performance_set_teacher_access(bigint,boolean,boolean,boolean,boolean,text[],text)','EXECUTE') then
+    raise exception 'Supervisor scope access RPC grants are not service-role-only or legacy setter remains enabled';
+  end if;
   if has_function_privilege('anon','public.academic_performance_get_import_detail(uuid,integer,integer)','EXECUTE') or
      has_function_privilege('authenticated','public.academic_performance_get_import_detail(uuid,integer,integer)','EXECUTE') or
      not has_function_privilege('service_role','public.academic_performance_get_import_detail(uuid,integer,integer)','EXECUTE') then
@@ -235,7 +241,7 @@ begin
   returning id into v_subject_id;
 
   v_access := public.academic_performance_set_teacher_access(
-    7,true,true,true,true,array['اللغة العربية'],'مدير الاختبار'
+    7,true,true,true,true,false,array['اللغة العربية'],'{}'::text[],'{}'::text[],'مدير الاختبار'
   );
   v_access_list := public.academic_performance_list_teacher_access();
   if not exists(
@@ -267,7 +273,7 @@ begin
   end if;
   update public.teachers set permissions='{"academicPerformance":true}'::jsonb where id=7;
   perform public.academic_performance_set_teacher_access(
-    7,true,true,true,true,array['اللغة العربية'],'مدير الاختبار'
+    7,true,true,true,true,false,array['اللغة العربية'],'{}'::text[],'{}'::text[],'مدير الاختبار'
   );
   v_request_context := public.academic_performance_get_request_context(null,'مدير النظام العام',true,true);
   if jsonb_typeof(v_request_context->'archive'->'academic_years')<>'array' or
@@ -950,6 +956,52 @@ begin
   ) then
     raise exception 'Timetable subject synchronization did not add a newly introduced subject: %',v_subject_sync;
   end if;
+  -- Custom/visitor accounts require an explicit, read-only class-subject scope.
+  insert into public.teachers(id,name,role,permissions)
+  values(8,'مشرف زائر','custom','{"academicPerformance":true}'::jsonb);
+  perform public.academic_performance_set_teacher_access(
+    8,true,false,false,false,true,array['اللغة العربية'],array['1/9','2/9'],
+    array['1/9'||chr(31)||'اللغة العربية','2/9'||chr(31)||'اللغة العربية'],'مدير الاختبار'
+  );
+  v_request_context:=public.academic_performance_get_request_context(8,'مشرف زائر',false,false);
+  if v_request_context->'grant'->>'is_supervisor'<>'true'
+     or v_request_context->'grant'->>'can_import'<>'false'
+     or v_request_context->'grant'->>'can_approve'<>'false'
+     or jsonb_array_length(v_request_context->'scope'->'classes')<>2
+     or jsonb_array_length(v_request_context->'scope'->'class_subjects')<>2
+     or v_request_context->'scope'->>'active_timetable_id' is not null then
+    raise exception 'Custom supervisor context is not explicitly scoped and read-only: %',v_request_context;
+  end if;
+  v_access_list:=public.academic_performance_list_teacher_access();
+  if not exists(
+    select 1 from jsonb_array_elements(v_access_list->'teachers') as teacher(value)
+    where value->>'id'='8' and value->>'role'='custom' and value->>'is_supervisor'='true'
+  ) then raise exception 'Supervisor missing from access directory: %',v_access_list; end if;
+  begin
+    perform public.academic_performance_set_teacher_access(
+      8,true,true,false,false,true,array['اللغة العربية'],array['1/9'],
+      array['1/9'||chr(31)||'اللغة العربية'],'مدير الاختبار'
+    );
+    raise exception 'Custom supervisor was granted import permission';
+  exception when others then
+    if sqlerrm<>'ACADEMIC_SUPERVISOR_MUST_BE_CUSTOM_READ_ONLY' then raise; end if;
+  end;
+  begin
+    perform public.academic_performance_set_teacher_access(
+      8,true,false,false,false,true,array['اللغة العربية'],array['1/9'],
+      array['2/9'||chr(31)||'اللغة العربية'],'مدير الاختبار'
+    );
+    raise exception 'Custom supervisor was granted a class-subject pair outside the selected class';
+  exception when others then
+    if sqlerrm<>'ACADEMIC_SUPERVISOR_CLASS_SUBJECT_PAIR_INVALID' then raise; end if;
+  end;
+  update public.teachers set permissions='{}'::jsonb where id=8;
+  v_request_context:=public.academic_performance_get_request_context(8,'مشرف زائر',false,false);
+  if coalesce(v_request_context->'grant','null'::jsonb)<>'null'::jsonb
+     or jsonb_array_length(v_request_context->'scope'->'classes')<>0 then
+    raise exception 'Removing the main app entry permission did not revoke supervisor access: %',v_request_context;
+  end if;
+
 end
 $$;
 
