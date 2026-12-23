@@ -512,10 +512,10 @@ test("mobile workspace fits the viewport without horizontal overflow",async({pag
 
 
 test("improvement plans stay drafts until approval and retain action evidence",async({page})=>{
- const token="f".repeat(64);let planStatus="none",actionStatus="pending",evidence=[],evidenceRequests=0,planEvidenceDialog=null;
+ const token="f".repeat(64);let planStatus="none",actionStatus="pending",evidence=[],evidenceRequests=0,actionUpdateRequests=0,actionUpdatePayload=null,planEvidenceDialog=null,planDialogs=[];
  const planId="11111111-1111-4111-8111-111111111111",actionId="22222222-2222-4222-8222-222222222222";
  await page.addInitScript(value=>sessionStorage.setItem("abuDujana_appSession",value),token);
- await page.on("dialog",async dialog=>{planEvidenceDialog=dialog.message();await dialog.dismiss();});
+ await page.on("dialog",async dialog=>{planEvidenceDialog=dialog.message();planDialogs.push(dialog.message());await dialog.dismiss();});
  await page.route("**/functions/v1/academic-performance",async route=>{
   if(route.request().method()==="OPTIONS"){await route.fulfill({status:204,headers:{"access-control-allow-origin":"*","access-control-allow-methods":"POST, OPTIONS","access-control-allow-headers":"authorization, apikey, content-type"}});return;}
   const body=route.request().postDataJSON();let result={};
@@ -531,7 +531,7 @@ test("improvement plans stay drafts until approval and retain action evidence",a
   else if(body.action==="period_analytics")result={analytics:{summary:{student_count:25,pass_rate:72,students_at_risk:8},classes:[{class_name:"1/9",student_count:25,pass_rate:72}],subjects:[]}};
   else if(body.action==="plan_save"){planStatus="draft";result={plan:{id:planId,status:"draft"}};}
   else if(body.action==="plan_approve"){planStatus=body.status;result={plan:{id:planId,status:planStatus}};}
-  else if(body.action==="plan_action_update"){actionStatus=body.status;result={action:{id:actionId,status:actionStatus}};}
+  else if(body.action==="plan_action_update"){actionUpdateRequests++;actionUpdatePayload=body;actionStatus=body.status;result={action:{id:actionId,status:actionStatus}};}
   else if(body.action==="plan_evidence_add"){evidenceRequests++;evidence.push({id:"e1",evidence_type:body.evidence_type,evidence_note:body.evidence_note,recorded_by:"مدير النظام",recorded_at:"2026-12-23"});result={evidence:evidence[0]};}
   await route.fulfill({status:200,headers:{"access-control-allow-origin":"*","content-type":"application/json"},body:JSON.stringify(result)});
  });
@@ -549,7 +549,11 @@ test("improvement plans stay drafts until approval and retain action evidence",a
  await expect(page.locator("#improvementPlansList")).toContainText("قيد التنفيذ");
  await page.locator(".ap-plan-action-controls select").selectOption("completed");
  await page.locator(".ap-plan-action-controls textarea").fill("تم تنفيذ الحصص العلاجية");
- await page.getByRole("button",{name:"حفظ الإجراء"}).click();
+ const actionSaveButton=page.getByRole("button",{name:"حفظ الإجراء"});
+ await expect(actionSaveButton).toBeEnabled();
+ await actionSaveButton.click();
+ await expect.poll(()=>actionUpdateRequests).toBe(1);
+ expect(actionUpdatePayload?.status).toBe("completed");
  await expect.poll(()=>actionStatus).toBe("completed");
  await expect(page.locator("#improvementPlansStatus")).toContainText("خطة في هذه الفترة.");
  await expect(page.locator(".ap-plan-action-controls select")).toHaveValue("completed");
