@@ -1536,7 +1536,7 @@ assert.match(html, /id="btn-print-menu" type="button" aria-haspopup="dialog"/,
   'The print center button must retain valid dialog semantics');
 assert.ok(assetsMatch[1].includes(floorMonitorManagerScriptHref),
   'Service Worker must precache the independent floor-monitor manager');
-const floorManagerContextStart = distributionManager.indexOf('function getIndependentFloorMonitorContext()');
+const floorManagerContextStart = distributionManager.indexOf('function getIndependentFloorMonitorContext(');
 const floorManagerContextEnd = distributionManager.indexOf('async function saveIndependentFloorMonitorSelection', floorManagerContextStart);
 const floorManagerContextSource = distributionManager.slice(floorManagerContextStart, floorManagerContextEnd);
 assert.ok(floorManagerContextSource.includes('const canOpen = examCloudAccess?.canManage === true') &&
