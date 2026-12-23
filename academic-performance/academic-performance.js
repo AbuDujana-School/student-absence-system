@@ -218,6 +218,8 @@ for(const id of["academicYear","className"])$(id).addEventListener("input",updat
 $("academicYearSelect").addEventListener("change",()=>{
  if(liveBootstrap)populateLiveTerms();
  updateSelection();
+ $("periodAnalyticsResults").hidden=true;
+ $("periodAnalyticsStatus").textContent="تغير العام الدراسي؛ حمّل تحليل الفترة الجديدة.";
  void loadGradeScale(true);
  void loadImports(true);
 });
