@@ -2415,8 +2415,8 @@ test("new distribution workspace uses its live unassigned committee roster for r
   expect(result.floorIds).toContain("duty-swap-teacher-1");
 
   await ensureDistributionManagerOpen(page, { preserveView:true });
-  await page.locator("#exam-workspace-delete-draft").click();
   page.once("dialog", async dialog => await dialog.accept());
+  await page.locator("#exam-workspace-delete-draft").click();
   await expect(page.locator("#exam-workspace-delete-draft")).toBeHidden({ timeout:20000 });
   const officialAfter = calls.latestCloudPayload().officialSnapshot.assignments
     .find(item => item.uid === "duty-day-one_c1").inv1Id;
