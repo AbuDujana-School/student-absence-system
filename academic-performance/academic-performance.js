@@ -881,7 +881,7 @@ async function loadSheetJsForReport(){
  });
  return sheetJsPromise;
 }
-async function downloadAcademicCsv(){
+async function downloadAcademicXlsx(){
  if(!lastGeneratedReport)return;
  const button=$("excelAcademicReport");button.disabled=true;
  try{
@@ -1609,7 +1609,7 @@ $("saveAcademicReport")?.addEventListener("click",()=>void saveAcademicReport())
 $("loadAcademicReportArchive")?.addEventListener("click",()=>void loadReportArchive(true));
 $("printAcademicReport")?.addEventListener("click",printAcademicReport);
 $("wordAcademicReport")?.addEventListener("click",downloadAcademicWord);
-$("excelAcademicReport")?.addEventListener("click",downloadAcademicCsv);
+$("excelAcademicReport")?.addEventListener("click",downloadAcademicXlsx);
 
 $("searchStudent")?.addEventListener("click",()=>void searchStudents());
 $("historyQuery")?.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();void searchStudents();}});
