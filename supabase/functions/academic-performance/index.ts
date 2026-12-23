@@ -192,9 +192,16 @@ async function handle(req:Request):Promise<Response>{
    if(!principal.isGeneralAdmin&&!canReadAcademicClassSubject(scope,resultContext.class_name,resultContext.subject_name)){
     return reply(403,{error:"كشف المادة والشعبة خارج نطاق صلاحياتك."});
    }
+   const {data:student,error:studentError}=await db.from("students")
+    .select("id,student_name,class_name").eq("id",studentId).maybeSingle();
+   if(studentError)throw studentError;
+   if(!student)return reply(404,{error:"الطالب المحدد غير موجود في دليل المدرسة."});
+   if(!principal.isGeneralAdmin&&student.class_name!==resultContext.class_name){
+    return reply(403,{error:"ربط سجل تاريخي بطالب انتقل إلى شعبة أخرى يتطلب مراجعة مدير النظام."});
+   }
    const {data,error}=await db.rpc("academic_performance_resolve_result_match",{
     p_result_id:resultId,p_student_id:studentId,p_actor:principal.name,
-    p_confirm_identity_change:body.confirm_identity_change===true
+    p_confirm_identity_change:principal.isGeneralAdmin&&body.confirm_identity_change===true
    });
    if(error){
     const code=String(error.message||"");
@@ -271,7 +278,7 @@ async function handle(req:Request):Promise<Response>{
    if(batchError)throw batchError;
    if(!record(batch))return reply(404,{error:"دفعة الاستيراد غير موجودة."});
    if(!principal.isGeneralAdmin&&!canReadAcademicClass(scope,batch.class_name))return reply(403,{error:"الشعبة خارج نطاق صلاحياتك."});
-   const fileName=String(file.name||"").replaceAll("/","_").replaceAll("\\\\","_").replace(/[\\x00-\\x1f]/g,"_").trim().slice(0,240);
+   const fileName=String(file.name||"").replaceAll("/","_").replaceAll("\\","_").replace(/[\x00-\x1f]/g,"_").trim().slice(0,240);
    const ext=fileName.toLowerCase().split(".").pop()||"";
    const mimeByExt:Record<string,string>={
     xls:"application/vnd.ms-excel",
