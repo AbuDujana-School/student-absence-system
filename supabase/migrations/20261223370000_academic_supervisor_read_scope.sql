@@ -139,7 +139,8 @@ begin
     ) then raise exception 'ACADEMIC_SUPERVISOR_UNKNOWN_CLASS'; end if;
     if exists(
       select 1 from unnest(v_class_subjects) as requested(pair_key)
-      where length(coalesce(pair_key,''))>320
+      where pair_key is null or length(btrim(pair_key))=0
+         or length(coalesce(pair_key,''))>320
          or length(coalesce(pair_key,''))-length(replace(coalesce(pair_key,''),chr(31),''))<>1
          or not (split_part(pair_key,chr(31),1)=any(v_class_names))
          or not (split_part(pair_key,chr(31),2)=any(v_subject_names))
