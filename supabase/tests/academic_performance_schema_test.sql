@@ -20,6 +20,7 @@ declare
   v_student_search jsonb;
   v_request_context jsonb;
   v_import_detail jsonb;
+  v_access_list jsonb;
   v_final jsonb;
   v_analytics jsonb;
   v_grade_students jsonb;
@@ -95,6 +96,11 @@ begin
      has_function_privilege('authenticated','public.academic_performance_get_import_detail(uuid,integer,integer)','EXECUTE') or
      not has_function_privilege('service_role','public.academic_performance_get_import_detail(uuid,integer,integer)','EXECUTE') then
     raise exception 'Combined import detail RPC grants are not service-role-only';
+  end if;
+  if has_function_privilege('anon','public.academic_performance_list_teacher_access()','EXECUTE') or
+     has_function_privilege('authenticated','public.academic_performance_list_teacher_access()','EXECUTE') or
+     not has_function_privilege('service_role','public.academic_performance_list_teacher_access()','EXECUTE') then
+    raise exception 'Academic teacher-access directory RPC grants are not service-role-only';
   end if;
   if has_function_privilege('anon','public.academic_performance_get_student_timeline(bigint,text[],text[],text[],boolean,integer,integer)','EXECUTE') or
      has_function_privilege('authenticated','public.academic_performance_get_student_timeline(bigint,text[],text[],text[],boolean,integer,integer)','EXECUTE') then
@@ -176,6 +182,13 @@ begin
   v_access := public.academic_performance_set_teacher_access(
     7,true,true,true,true,array['اللغة العربية'],'مدير الاختبار'
   );
+  v_access_list := public.academic_performance_list_teacher_access();
+  if not exists(
+    select 1 from jsonb_array_elements(v_access_list->'teachers') as teacher(value)
+     where value->>'id'='7' and value->>'can_view'='true'
+  ) then
+    raise exception 'Academic teacher-access directory omitted an entry-authorized teacher: %',v_access_list;
+  end if;
   v_request_context := public.academic_performance_get_request_context(7,'معلم اختبار',false,false);
   if v_request_context->'grant'->>'can_view'<>'true' or
      jsonb_array_length(v_request_context->'scope'->'classes')<>5 or
