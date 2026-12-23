@@ -418,6 +418,8 @@ test("academic access management remains general-admin-only and saves subject le
  await expect(page.locator('.ap-access-teacher select[data-scope="teacher-subjects"] option[value="مهارات البحث"]')).toHaveCount(1);
  await page.getByRole("button",{name:"مزامنة المواد من الجدول المدرسي"}).click();
  await expect(page.locator('.ap-access-teacher select[data-scope="teacher-subjects"] option[value="المهارات الحياتية"]')).toHaveCount(1);
+});
+
 test("custom supervisor access is restricted to selected classes and subjects",async({page})=>{
  const token="d".repeat(64);let saved=null;
  await page.addInitScript(value=>sessionStorage.setItem("abuDujana_appSession",value),token);
