@@ -323,6 +323,18 @@ async function handle(req:Request):Promise<Response>{
  try{
   const ctx=await authenticate(req,body.action);if(!ctx)return reply(401,{error:"انتهت الجلسة. أعد تسجيل الدخول إلى تطبيق المدرسة."});
   const {principal,scope,archive}=ctx;
+  if(body.action==="subject_create"){
+   if(!principal.isGeneralAdmin)return reply(403,{error:"إضافة المواد متاحة لمدير النظام العام فقط."});
+   const name=String(body.name||"").trim();
+   const aliases=stringArray(body.aliases);
+   if(name.length<2||name.length>160)return reply(400,{error:"اسم المادة غير صالح."});
+   if(aliases.length>30)return reply(400,{error:"الحد الأقصى ثلاثون اسماً بديلاً للمادة."});
+   const {data,error}=await db.rpc("academic_performance_create_subject",{
+    p_name:name,p_aliases:aliases,p_actor:principal.name
+   });
+   if(error)throw error;
+   return reply(200,{subject:data});
+  }
   if(body.action==="teacher_access_list"){
    if(!principal.isGeneralAdmin)return reply(403,{error:"إدارة صلاحيات التحصيل متاحة لمدير النظام العام فقط."});
    const {data,error}=await db.rpc("academic_performance_list_teacher_access");
