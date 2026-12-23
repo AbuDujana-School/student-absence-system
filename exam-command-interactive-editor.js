@@ -4944,7 +4944,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
     temporaryHoldIds=new Set(Array.isArray(value?.temporaryHoldIds)?value.temporaryHoldIds.map(String):[]);
     stagedSeatKeys=new Set((Array.isArray(value?.stagedSeatKeys)?value.stagedSeatKeys:[])
       .map(String).filter(key=>parseSeatKey(key)));
-    resolveAssignedIndependentDutyHolds();
+    window.ExamInteractiveAssignmentEditor?.resolveAssignedIndependentDutyHolds?.();
     render();
   },hasStagedSeats:()=>stagedSeatKeys.size>0,getStagedSeatCount:()=>stagedSeatKeys.size,
   resolveAssignedIndependentDutyHolds:ledgers=>{
