@@ -163,6 +163,8 @@ async function loadAcademicBootstrap(){
   $("processingMessage").textContent=error?.message||"تعذر الاتصال بخدمة التحصيل.";
  }
  updateSelection();
+ void loadGradeScale();
+ void loadImports();
 }
 function contextError(){
  const live=liveBootstrap!==null;
@@ -208,6 +210,8 @@ for(const id of["academicYear","className"])$(id).addEventListener("input",updat
 for(const id of["academicYearSelect","academicTerm","classNameSelect"])$(id).addEventListener("change",()=>{
  if(id==="academicYearSelect"&&liveBootstrap)populateLiveTerms();
  updateSelection();
+ void loadGradeScale();
+ void loadImports();
 });
 function renderFileResult(result,fileIndex){
  const card=document.createElement("article");
@@ -364,11 +368,6 @@ function renderImportsList(){
   teacher.textContent="إسناد المعلم: "+String(item.teacher_assignment_status||"بانتظار التوثيق");
   badges.append(teacher);card.append(badges);list.append(card);
  }
-}
-function stageLabelForClass(className){
- const grade=String(className||"").split("/")[0].trim();
- const labels={"7":"السابع","8":"الثامن","9":"التاسع","10":"العاشر","11":"الحادي عشر","12":"الثاني عشر"};
- return labels[grade]?"الصف "+labels[grade]:"الصف "+grade;
 }
 async function loadGradeScale(){
  if(!liveBootstrap||$("gradeScalePanel").hidden)return;
