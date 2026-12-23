@@ -465,7 +465,7 @@ begin
     raise exception 'Combined import detail RPC did not return analytics and review rows together: %',v_import_detail;
   end if;
   v_period_comparison := public.academic_performance_get_period_comparison(
-    array[v_period_id,(select id from academic_performance.academic_periods where academic_year_id=v_year_id and term_code='second' limit 1)],null,null,null,null
+    array[v_period_id,(select id from academic_performance.academic_periods where academic_year_id=v_year_id and term_code='second' limit 1)],null,null,null,null,null
   );
   if jsonb_array_length(v_period_comparison->'periods')<>2 or
      v_period_comparison->'cohort'->>'union_student_count' is null then
