@@ -797,7 +797,8 @@ async function handle(req:Request):Promise<Response>{
    return reply(200,{students:data});
   }
   if(body.action==="grade_scale"){
-   if(!principal.isGeneralAdmin&&scope.canImport!==true)return reply(403,{error:"إدارة معيار التقديرات متاحة للمخولين بالاستيراد فقط."});
+   if(!principal.isGeneralAdmin&&scope.canImport!==true)return reply(403,{error:"قراءة معيار التقديرات متاحة للمخولين بالاستيراد فقط."});
+   if(body.mode!=="read"&&!principal.isGeneralAdmin)return reply(403,{error:"تعديل معيار التقديرات من صلاحيات مدير النظام العام فقط."});
    const periodId=String(body.period_id||""),className=String(body.class_name||"").trim(),subjectId=String(body.subject_id||"");
    const stageLabel=String(body.stage_label||"").trim();
    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(periodId)||
