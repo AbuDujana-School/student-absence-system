@@ -75,7 +75,7 @@ declare
   v_action_count integer := 0;
   v_event_type text;
 begin
-  if p_scope_type not in ('school','grade','class','subject') or length(btrim(coalesce(p_scope_key,'')))<1 then
+  if p_scope_type is null or p_scope_type not in ('school','grade','class','subject') or length(btrim(coalesce(p_scope_key,'')))<1 then
     raise exception 'ACADEMIC_PLAN_SCOPE_INVALID';
   end if;
   if length(btrim(coalesce(p_title,''))) not between 3 and 200 or length(btrim(coalesce(p_focus_area,''))) not between 3 and 500 then
@@ -108,6 +108,10 @@ begin
     select * into v_plan from academic_performance.academic_improvement_plans
      where id=p_plan_id and academic_period_id=p_period_id for update;
     if not found then raise exception 'ACADEMIC_PLAN_NOT_FOUND'; end if;
+    if not coalesce(p_is_general_admin,false) and not (
+      (v_plan.scope_type='class' and v_plan.scope_key=any(coalesce(p_allowed_class_names,'{}'::text[])))
+      or (v_plan.scope_type='subject' and v_plan.scope_key=any(coalesce(p_allowed_subject_names,'{}'::text[])))
+    ) then raise exception 'ACADEMIC_PLAN_SCOPE_FORBIDDEN'; end if;
     if v_plan.status<>'draft' then raise exception 'ACADEMIC_PLAN_NOT_EDITABLE'; end if;
     update academic_performance.academic_improvement_plans
        set scope_type=p_scope_type,scope_key=p_scope_key,title=btrim(p_title),focus_area=btrim(p_focus_area),
@@ -220,6 +224,7 @@ begin
     (v_plan.scope_type='class' and v_plan.scope_key=any(coalesce(p_allowed_class_names,'{}'::text[])))
     or (v_plan.scope_type='subject' and v_plan.scope_key=any(coalesce(p_allowed_subject_names,'{}'::text[])))
   ) then raise exception 'ACADEMIC_PLAN_SCOPE_FORBIDDEN'; end if;
+  if v_plan.status not in ('approved','in_progress') then raise exception 'ACADEMIC_PLAN_NOT_ACTIVE'; end if;
   update academic_performance.academic_plan_actions
      set status=p_status,result_note=left(btrim(coalesce(p_result_note,'')),2000),updated_at=now()
    where id=p_action_id returning * into v_action;
@@ -261,6 +266,7 @@ begin
     (v_plan.scope_type='class' and v_plan.scope_key=any(coalesce(p_allowed_class_names,'{}'::text[])))
     or (v_plan.scope_type='subject' and v_plan.scope_key=any(coalesce(p_allowed_subject_names,'{}'::text[])))
   ) then raise exception 'ACADEMIC_PLAN_SCOPE_FORBIDDEN'; end if;
+  if v_plan.status not in ('approved','in_progress','completed') then raise exception 'ACADEMIC_PLAN_NOT_ACTIVE'; end if;
   insert into academic_performance.academic_plan_evidence(
     plan_action_id,evidence_type,evidence_note,recorded_by
   ) values(
