@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#102b40"><meta name="robots" content="noindex,nofollow"><title>التحصيل الدراسي وتحليل الأداء المدرسي | مدرسة أبو دجانة</title><link rel="stylesheet" href="./academic-performance.css"></head>
+<body><main class="ap-shell">
+<header class="ap-topbar"><a class="ap-brand" href="../index.html" aria-label="العودة إلى تطبيق المدرسة"><span class="ap-brand-mark">أد</span><span><strong>مدرسة أبو دجانة</strong><small>منظومة التحصيل الدراسي</small></span></a><div class="ap-topbar-meta"><span class="ap-dot"></span><span id="apiConnectionStatus">معاينة محلية — لا يتم رفع الملفات</span></div></header>
+<section class="ap-hero"><div class="ap-hero-copy"><div class="ap-eyebrow">ACADEMIC PERFORMANCE • OPERATIONS</div><h1>التحصيل الدراسي<br><em>وتحليل الأداء المدرسي</em></h1><p>قراءة النتائج بدقة، وربطها بالطالب والشعبة والمادة والفترة الأكاديمية، مع أرشيف يحفظ كل عام وفصل على حدة.</p><div class="ap-hero-tags"><span>أرشيف أكاديمي</span><span>استيراد جماعي</span><span>تحليل موثوق</span></div></div><div class="ap-hero-seal" aria-hidden="true"><span>AD</span><b>2026 / 2027</b><small>ACADEMIC ARCHIVE</small></div></section>
+<section class="ap-notice" role="status"><span class="ap-notice-icon">!</span><div><strong id="moduleNoticeTitle">التحقق من اتصال المدرسة</strong><p id="moduleNoticeMessage">تُقرأ الملفات داخل عامل مستقل. لن تُحفظ النتائج أو تعتمد قبل التحقق من الصلاحيات وربط الأسماء والمعايير الرسمية.</p></div></section>
+<section id="importWorkspace" class="ap-section-head"><div><span class="ap-kicker">01 / IMPORT WORKSPACE</span><h2>استيراد كشوف النتائج</h2><p>اختر الفترة والشعبة ثم أرفق كشوف المواد دفعة واحدة.</p></div><span class="ap-step">01 — 03</span></section>
+<section class="ap-card ap-context-card"><div class="ap-card-title"><span class="ap-icon">◷</span><div><h3>السياق الأكاديمي</h3><p>كل كشف مرتبط بعام وفصل وشعبة محددة.</p></div></div><div class="ap-context-grid"><label>العام الدراسي
+<input id="academicYear" type="text" inputmode="numeric" placeholder="مثال: 2026/2027" maxlength="9" autocomplete="off">
+<select id="academicYearSelect" hidden aria-label="العام الدراسي المخزن في الأرشيف"></select>
+</label><label>الفصل الدراسي<select id="academicTerm"><option value="">اختر الفصل</option><option value="first">الفصل الدراسي الأول</option><option value="second">الفصل الدراسي الثاني</option></select></label><label>الشعبة كما تظهر في النظام
+<input id="className" type="text" placeholder="اكتب رمز الشعبة المخزن كما هو" maxlength="40" autocomplete="off">
+<select id="classNameSelect" hidden aria-label="الشعبة حسب دليل المدرسة"></select>
+</label></div><p class="ap-hint">لن يُعاد تنسيق رمز الشعبة أو قلب ترتيبه. يجب أن يطابق النص المخزن في دليل المدرسة حرفياً.</p></section>
+<nav class="ap-workspace-nav" aria-label="التنقل في منظومة التحصيل">
+<a href="#importWorkspace">استيراد النتائج</a><a href="#importsPanel">الاستيرادات والأرشيف</a><a href="#studentHistoryPanel">السجل الأكاديمي للطالب</a><a href="#periodAnalyticsPanel">تحليل النتائج</a><a href="#periodComparisonPanel">مقارنة الفصول والأعوام</a><a href="#improvementPlansPanel">خطط التحسين</a><a href="#academicReportsPanel">مركز التقارير</a><a href="#academicAccessPanel" id="academicAccessNav" hidden>إدارة الصلاحيات</a>
+</nav>
+<section id="periodOverview" class="ap-overview-wrap" aria-live="polite">
+ <div class="ap-overview-heading"><div><span class="ap-kicker">ACADEMIC SNAPSHOT</span><h2>مؤشرات الفترة المحددة</h2><p>ملخص من أحدث نسخة لكل مادة وشعبة، مع استبعاد النسخ التي استُبدلت.</p></div><span id="overviewPeriodLabel" class="ap-overview-period">بانتظار اختيار الفترة</span></div>
+ <div class="ap-overview-grid">
+  <article class="ap-overview-card"><span>كشوف المواد الحالية</span><strong id="overviewSubjects">—</strong><small>حسب المادة والشعبة</small></article>
+  <article class="ap-overview-card"><span>سجلات الطلاب</span><strong id="overviewRows">—</strong><small>ضمن الكشوف الحالية</small></article>
+  <article class="ap-overview-card ap-overview-warning"><span>تحتاج مراجعة المطابقة</span><strong id="overviewUnmatched">—</strong><small>ملتبس أو غير مربوط</small></article>
+  <article class="ap-overview-card ap-overview-approved"><span>كشوف معتمدة رسمياً</span><strong id="overviewApproved">—</strong><small>اعتماد موثق في الأرشيف</small></article>
+ </div>
+</section>
+<section id="periodAnalyticsPanel" class="ap-card ap-period-analytics">
+ <div class="ap-card-title"><span class="ap-icon ap-icon-gold">▥</span><div><h3>تحليل التحصيل للفترة</h3><p>يُحتسب من النتائج المعتمدة فقط، وفق معيار النجاح المحفوظ لكل مادة. لا تُحتسب المسودات أو النسخ المستبدلة.</p></div></div>
+ <div class="ap-analytics-toolbar">
+  <label>نطاق التحليل<select id="analyticsClass"><option value="">جميع الشعب المصرح بها</option></select></label>
+  <button id="loadPeriodAnalytics" class="ap-primary" type="button">تحميل تحليل الفترة</button>
+ </div>
+ <p id="periodAnalyticsStatus" class="ap-review-muted">اختر الفترة والشعبة ثم حمّل التحليل عند الحاجة.</p>
+ <div id="periodAnalyticsResults" hidden>
+  <div id="periodAnalyticsMetrics" class="ap-review-metrics"></div>
+  <div class="ap-analytics-grid">
+   <section class="ap-analytics-block"><h4>توزيع التقديرات</h4><p class="ap-review-muted">عدد سجلات نتائج المواد في كل تقدير، وليس توزيع متوسطات الطلاب.</p><div id="periodGradeBars" class="ap-grade-bars"></div></section>
+   <section class="ap-analytics-block"><h4>ملخص الشعب</h4><div id="periodClassTable" class="ap-analytics-table"></div></section>
+  </div>
+  <section class="ap-analytics-block"><h4>أداء المواد حسب الشعبة</h4><div id="periodSubjectTable" class="ap-analytics-table"></div></section>
+  <div class="ap-analytics-grid">
+   <section class="ap-analytics-block"><h4>مؤشرات قوة نسبية</h4><p class="ap-review-muted">شعب أعلى من متوسط نتائج المادة نفسها؛ مؤشر وصفي لا يقيس مهارة فردية.</p><div id="periodRelativeStrengths" class="ap-analytics-table"></div></section>
+   <section class="ap-analytics-block"><h4>مجالات متابعة نسبية</h4><p class="ap-review-muted">شعب أقل من متوسط نتائج المادة نفسها؛ لا يُستنتج منه سبب التعثر.</p><div id="periodRelativeFollowups" class="ap-analytics-table"></div></section>
+  </div>
+  <section class="ap-analytics-block"><h4>أعلى النتائج في كل مادة</h4><p class="ap-review-muted">ترتيب وصفي داخل المادة والشعبة حسب نسبة الدرجة؛ لا ينشئ ترتيباً مدرسياً موزوناً بين المواد.</p><div id="periodTopStudents" class="ap-analytics-table"></div></section>
+  <section class="ap-analytics-block"><h4>طلاب لديهم تعثر في مادة أو أكثر</h4><p class="ap-review-muted">القائمة تعرض حالات أقل من حد النجاح المحفوظ للمادة، وليست حكماً عاماً على الطالب.</p><div id="periodRiskList" class="ap-risk-list"></div></section>
+ </div>
+</section>
+<section id="periodComparisonPanel" class="ap-card" hidden>
+ <div class="ap-card-title"><span class="ap-icon ap-icon-gold">⇄</span><div><h3>مقارنة الفصول والأعوام</h3><p>اختر فترتين أو أكثر لمقارنة النتائج المعتمدة مع إظهار حجم كل دفعة ونسبة تداخل الطلاب.</p></div></div>
+ <div class="ap-comparison-toolbar">
+  <label>الفترة الأولى<select id="comparisonPeriodA"></select></label>
+  <label>الفترة الثانية<select id="comparisonPeriodB"></select></label>
+  <label>الشعبة<select id="comparisonClass"><option value="">جميع الشعب المصرح بها</option></select></label>
+  <button id="loadPeriodComparison" class="ap-primary" type="button">إنشاء المقارنة</button>
+ </div>
+ <p id="periodComparisonStatus" class="ap-review-muted">المقارنة وصفية؛ يوضح التقرير اختلاف عدد الطلاب وتداخل الدفعات حتى لا تُفسر النسب دون سياق.</p>
+ <div id="periodComparisonResults" hidden>
+  <div id="periodComparisonMetrics" class="ap-review-metrics"></div>
+  <section class="ap-analytics-block"><h4>ملخص كل فترة</h4><div id="periodComparisonTable" class="ap-analytics-table"></div></section>
+  <section class="ap-analytics-block"><h4>مقارنة المادة والشعبة بين الفترات</h4><div id="periodComparisonSubjects" class="ap-analytics-table"></div></section>
+ </div>
+</section>
+<section id="improvementPlansPanel" class="ap-card" hidden>
+ <div class="ap-card-title"><span class="ap-icon ap-icon-gold">✦</span><div><h3>خطط التحسين والعلاج والإثراء</h3><p>تُحفظ الخطة كمسودة أولاً، ولا تصبح رسمية إلا بعد اعتماد المسؤول المخول.</p></div></div>
+ <div id="planDraftForm" class="ap-plan-form">
+  <div class="ap-plan-grid">
+   <label>عنوان الخطة<input id="planTitle" maxlength="200" placeholder="مثال: رفع التحصيل في مادة اللغة العربية"></label>
+   <label>نطاق الخطة<select id="planScopeType"><option value="class">شعبة</option><option value="subject">مادة</option><option value="grade">صف دراسي</option><option value="school">المدرسة كاملة</option></select></label>
+   <label>الشعبة أو المادة<select id="planScopeKey"></select></label>
+   <label>المسؤول عن التنفيذ<input id="planResponsible" maxlength="160" placeholder="المعلم / المعلم الأول / فريق المادة"></label>
+   <label>تاريخ المتابعة المستهدف<input id="planDueDate" type="date"></label>
+  </div>
+  <label>مجال التركيز والسبب<textarea id="planFocus" rows="2" maxlength="500" placeholder="حدد الجانب الذي يحتاج إلى تحسين وسبب اختياره من واقع النتائج."></textarea></label>
+  <div class="ap-plan-grid">
+   <label>مستهدف نسبة النجاح %<input id="planTargetPassRate" type="number" min="0" max="100" step="0.1" placeholder="مثال: 85"></label>
+   <label>مستهدف عدد المتعثرين<input id="planTargetRisk" type="number" min="0" step="1" placeholder="مثال: 3"></label>
+  </div>
+  <label>إجراءات التنفيذ (كل إجراء في سطر مستقل)<textarea id="planActionsText" rows="3" maxlength="4000" placeholder="حصص علاجية أسبوعية | تنفيذ حصة دعم أسبوعية&#10;متابعة فردية للطلاب المتعثرين | إعداد سجل متابعة&#10;اختبار قصير لقياس أثر التدخل"></textarea></label>
+  <button id="savePlanDraft" class="ap-primary" type="button">حفظ الخطة كمسودة</button>
+ </div>
+ <div class="ap-plan-list-head"><h4>سجل الخطط للفترة المحددة</h4><button id="loadImprovementPlans" class="ap-secondary" type="button">تحديث الخطط</button></div>
+ <p id="improvementPlansStatus" class="ap-review-muted">تُعرض الخطط الواقعة ضمن نطاق صلاحياتك فقط.</p>
+ <div id="improvementPlansList"></div>
+</section>
+<section id="academicReportsPanel" class="ap-card" hidden>
+ <div class="ap-card-title"><span class="ap-icon ap-icon-gold">▤</span><div><h3>مركز التقارير والطباعة</h3><p>أربعة عشر تقريراً بأغراض ومحتويات مستقلة، تُبنى من النتائج المعتمدة فقط.</p></div></div>
+ <div class="ap-report-toolbar">
+  <label>نوع التقرير<select id="reportType">
+   <option value="overall">1. التقرير العام للتحصيل الدراسي</option>
+   <option value="by_grade">2. تقرير التحصيل حسب الصف</option>
+   <option value="by_class">3. تقرير التحصيل حسب الشعبة</option>
+   <option value="subject_detail">4. التقرير التفصيلي لكل مادة</option>
+   <option value="grade_distribution">5. توزيع التقديرات</option>
+   <option value="top_students">6. المجيدون والمتفوقون حسب المادة</option>
+   <option value="below_level">7. الطلاب دون المستوى</option>
+   <option value="multi_subject_risk">8. المتعثرون في عدة مواد</option>
+   <option value="term_comparison">9. مقارنة الفصلين</option>
+   <option value="year_comparison">10. مقارنة الأعوام</option>
+   <option value="student_profile">11. الملف الأكاديمي الفردي</option>
+   <option value="strengths_followups">12. جوانب القوة والتطوير</option>
+   <option value="improvement_plans">13. خطط التحسين</option>
+   <option value="supervisory_visit_pack">14. حقيبة الزيارة الإشرافية</option>
+  </select></label>
+  <label>نطاق التقرير<select id="reportScopeType"><option value="school">المدرسة كاملة</option><option value="grade">صف دراسي</option><option value="class">شعبة</option><option value="subject">مادة</option><option value="student">طالب</option></select></label>
+  <label>النطاق المحدد<select id="reportScopeKey"></select></label>
+  <label id="reportStudentIdWrap" hidden>الرقم الداخلي للطالب<input id="reportStudentId" inputmode="numeric" placeholder="معرّف الطالب من سجل المدرسة"></label>
+  <button id="generateAcademicReport" class="ap-primary" type="button">إنشاء التقرير</button>
+ </div>
+ <p id="academicReportStatus" class="ap-review-muted">للمقارنة استخدم الفترتين المختارتين في لوحة مقارنة الفصول والأعوام أعلاه.</p>
+ <div id="reportOutputActions" class="ap-report-actions" hidden>
+  <button id="saveAcademicReport" class="ap-secondary" type="button">حفظ نسخة معتمدة</button>
+  <button id="printAcademicReport" class="ap-secondary" type="button">طباعة / PDF</button>
+  <button id="wordAcademicReport" class="ap-secondary" type="button">تنزيل Word</button>
+  <button id="excelAcademicReport" class="ap-secondary" type="button">تنزيل Excel</button>
+ </div>
+ <article id="academicReportOutput" class="ap-report-output" hidden></article>
+ <section class="ap-report-archive">
+  <div class="ap-plan-list-head"><h4>أرشيف التقارير المحفوظة</h4><button id="loadAcademicReportArchive" class="ap-secondary" type="button">تحديث الأرشيف</button></div>
+  <div id="academicReportArchive"></div>
+ </section>
+</section>
+<section id="gradeScalePanel" class="ap-card ap-scale-card" hidden>
+ <div class="ap-card-title"><span class="ap-icon ap-icon-gold">▤</span><div><h3>المعيار الإحصائي للفترة</h3><p>يُحفظ لكل فترة ومادة وشعبة، ولا تُستخدم حدود تجريبية أو قيم مفترضة.</p></div></div>
+ <div class="ap-context-grid">
+  <label>المادة<select id="gradeScaleSubject" aria-label="مادة معيار التقديرات"></select></label>
+  <label>حد النجاح (%)<input id="scalePassMark" type="number" min="0" max="100" step="0.1" placeholder="يحدده المسؤول"></label>
+  <label>حد تقدير أ (%)<input id="scaleGradeA" type="number" min="0" max="100" step="0.1" placeholder="الحد الأدنى"></label>
+  <label>حد تقدير ب (%)<input id="scaleGradeB" type="number" min="0" max="100" step="0.1" placeholder="الحد الأدنى"></label>
+  <label>حد تقدير ج (%)<input id="scaleGradeC" type="number" min="0" max="100" step="0.1" placeholder="الحد الأدنى"></label>
+  <label>حد تقدير د (%)<input id="scaleGradeD" type="number" min="0" max="100" step="0.1" placeholder="الحد الأدنى"></label>
+ </div>
+ <div class="ap-scale-foot"><p id="gradeScaleStatus" class="ap-hint">لا توجد قيم افتراضية؛ أدخل المعيار الرسمي المعتمد في المدرسة قبل الاستيراد.</p><button id="saveGradeScale" type="button" class="ap-secondary">حفظ المعيار الرسمي</button></div>
+</section>
+<section class="ap-card ap-upload-card"><div class="ap-card-title"><span class="ap-icon ap-icon-gold">⇧</span><div><h3>ملفات المواد</h3><p>يمكن إرفاق عدة ملفات Excel في عملية واحدة، أو إعادة رفع ملف مادة واحدة فقط عند تحديثه.</p></div></div><label class="ap-dropzone" id="dropzone" for="excelFiles"><input id="excelFiles" type="file" accept=".xls,.xlsx,.xlsm,.xlsb" multiple><span class="ap-upload-symbol">↑</span><strong>اسحب ملفات النتائج إلى هنا</strong><span>أو اختر عدة ملفات من جهازك في دفعة واحدة</span><small>Excel • XLS / XLSX / XLSM / XLSB • حتى 25 MB للملف</small><span class="ap-browse">استعراض الملفات</span></label><div class="ap-upload-footer"><span id="selectionSummary">لم يتم اختيار ملفات بعد</span><button id="processFiles" class="ap-primary" type="button" disabled>بدء قراءة الملفات <span>←</span></button></div></section>
+<section id="processingPanel" class="ap-card ap-processing" hidden aria-live="polite"><div class="ap-processing-head"><div><span class="ap-kicker">LOCAL WORKER</span><h3 id="processingTitle">جاري تجهيز الملفات</h3></div><strong id="overallProgress">0%</strong></div><div class="ap-progress"><span id="overallProgressBar"></span></div><p id="processingMessage">ستتم قراءة كل ملف على حدة دون تعطيل واجهة التطبيق.</p></section>
+<section id="resultsPanel" class="ap-results" hidden><div class="ap-section-head ap-results-head"><div><span class="ap-kicker">02 / REVIEW BEFORE APPROVAL</span><h2>مراجعة الملفات والأوراق</h2><p>اقتراحات أولية فقط؛ راجع المادة والعناوين والصفوف قبل أي اعتماد.</p></div><span class="ap-result-count" id="fileCount">0 ملفات</span></div><div id="fileResults" class="ap-file-list"></div><div class="ap-review-footer"><div><strong>المراجعة قبل الاعتماد</strong><p>سيُحفظ المصدر وبصمته، ثم تُجهز نسخة مستقلة لكل مادة. تبقى النتائج قيد المراجعة حتى حل المطابقات والأخطاء وتوثيق المعلم.</p></div><button id="stageFiles" type="button" class="ap-primary" disabled>حفظ المصادر وتجهيز الاستيراد <span>←</span></button></div></section>
+<section id="importsPanel" class="ap-results" hidden>
+ <div class="ap-section-head ap-results-head"><div><span class="ap-kicker">03 / SAVED IMPORTS</span><h2>الاستيرادات المحفوظة</h2><p>تظهر هنا نسخ المواد وحالة مراجعتها في الفترة المحددة.</p></div><button id="refreshImports" type="button" class="ap-secondary">تحديث القائمة</button></div>
+ <div id="importsList" class="ap-file-list"></div>
+ <div id="importDetailPanel" class="ap-card" hidden></div>
+</section>
+<section id="studentHistoryPanel" class="ap-card ap-history-panel">
+ <div class="ap-card-title"><span class="ap-icon ap-icon-gold">◎</span><div><h3>السجل الأكاديمي المتصل للطالب</h3><p>تتبّع أداء الطالب عبر الصفوف التاسع والعاشر والحادي عشر والثاني عشر، مع الاحتفاظ بأسماء وشعب كل فترة كما سُجلت.</p></div></div>
+ <div class="ap-history-search">
+  <label>الشعبة الحالية<select id="historyClass"><option value="">اختر الشعبة</option></select></label>
+  <label>اسم الطالب<input id="historyQuery" type="search" maxlength="120" placeholder="اكتب الاسم الكامل أو جزءاً منه" autocomplete="off"></label>
+  <button id="searchStudent" class="ap-primary" type="button">بحث عن الطالب</button>
+ </div>
+ <p class="ap-hint">يبحث النظام في دليل الشعبة المصرح بها، ثم يعرض السجل باستخدام هوية الطالب الداخلية؛ اختلاف الاسم أو انتقال الشعبة لا ينشئ ملفاً أكاديمياً جديداً.</p>
+ <div id="historySearchResults" class="ap-history-results" aria-live="polite"></div>
+ <div id="historyTimeline" class="ap-history-timeline" hidden>
+  <div class="ap-history-toolbar"><div><strong id="historyStudentName">—</strong><span id="historyStudentCurrentClass"></span></div>
+   <label class="ap-history-versions"><input id="includePreviousVersions" type="checkbox"> إظهار النسخ السابقة المصححة</label>
+   <button id="useStudentForReport" class="ap-secondary" type="button" hidden>استخدام هذا الطالب في تقرير الملف الأكاديمي</button>
+  </div>
+  <div id="historyRecords" class="ap-history-records"></div>
+  <button id="loadMoreHistory" class="ap-secondary" type="button" hidden>عرض سجلات أقدم</button>
+ </div>
+</section>
+<section id="academicAccessPanel" class="ap-card ap-access-panel" hidden>
+ <div class="ap-card-title"><span class="ap-icon ap-icon-gold">⚙</span><div><h3>إدارة صلاحيات منظومة التحصيل</h3><p>تُعرض هنا المعلمون الذين مُنحوا دخول الوحدة من إدارة المستفيدين في التطبيق الرئيسي.</p></div></div>
+ <div class="ap-access-toolbar"><p>صلاحية الدخول الأساسية تُمنح من إدارة المستفيدين. هنا يحدد مدير النظام العام صلاحيات العرض والاستيراد والاعتماد ونطاق المعلم الأول.</p><button id="loadAcademicAccess" class="ap-secondary" type="button">تحميل قائمة المعلمين</button></div>
+<div class="ap-subject-create">
+  <div><strong>إضافة مادة أو تحديث أسمائها البديلة</strong><small>تُستخدم أسماء المادة والبدائل للتعرف على ملفات النتائج وربطها بالمادة الصحيحة.</small></div>
+  <label>اسم المادة<input id="academicSubjectName" type="text" maxlength="160" placeholder="مثال: المهارات الحياتية"></label>
+  <label>أسماء بديلة (افصل بينها بفاصلة)<input id="academicSubjectAliases" type="text" maxlength="1200" placeholder="مهارات حياتية، مهارات الحياة"></label>
+  <div class="ap-subject-actions"><button id="addAcademicSubject" class="ap-secondary" type="button">حفظ المادة</button><button id="syncSubjectsFromTimetable" class="ap-secondary" type="button">مزامنة المواد من الجدول المدرسي</button></div>
+ </div>
+ 
+ <div id="academicAccessList" class="ap-access-list" aria-live="polite"></div>
+</section>
+<footer class="ap-footer"><span>مدرسة أبو دجانة • منظومة التحصيل الدراسي</span><span>دقة البيانات قبل المؤشرات</span></footer></main>
+<script src="./academic-import-core.js"></script><script type="module" src="./academic-performance.js"></script></body></html>
