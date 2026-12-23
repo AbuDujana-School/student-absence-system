@@ -653,6 +653,14 @@ begin
      v_timeline->'records'->3->>'source_name_snapshot'<>'اسم الطالب بعد انتقاله إلى الثاني عشر' then
     raise exception 'Longitudinal student timeline lost the stable ID, historic names, Grade 10, Grade 11 or Grade 12 class: %',v_timeline;
   end if;
+  v_timeline := public.academic_performance_get_student_timeline(
+    105,array['1/9'],array['اللغة العربية'],array['1/9'||chr(31)||'اللغة العربية'],true,0,20
+  );
+  if v_timeline->'current_student'->>'current_name' is not null or
+     v_timeline->'current_student'->>'current_class_name' is not null or
+     jsonb_array_length(v_timeline->'records')<>1 then
+    raise exception 'Teacher timeline leaked current identity outside the authorized class scope: %',v_timeline;
+  end if;
 
   if not exists(select 1 from academic_performance.academic_imports where id=v_import_id and status='superseded') or
      not exists(select 1 from academic_performance.academic_imports where id=v_second_import_id and status='approved') then
@@ -661,7 +669,7 @@ begin
 
   if (select count(*) from public.students) <> 3 or
      (select count(*) from public.teachers) <> 1 or
-     (select count(*) from public.classes) <> 4 then
+     (select count(*) from public.classes) <> 5 then
     raise exception 'Existing school roster tables changed unexpectedly';
   end if;
   if not exists(select 1 from academic_performance.academic_results where id=v_result_id and student_id=8) then
