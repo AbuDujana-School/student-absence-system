@@ -795,7 +795,8 @@ async function generateAcademicReport(){
     intro="الترتيب داخل المادة والشعبة فقط؛ لا يُنشأ متوسط موزون بين المواد ولا ترتيب مدرسي شامل دون أوزان رسمية معتمدة.";
    }else if(type==="below_level"||type==="multi_subject_risk"){
     const rows=risk.filter(row=>type==="below_level"?Number(row.failed_subject_count)>=1:Number(row.failed_subject_count)>=2)
-     .map(row=>({...row,class_names:(row.class_names||[]).join("، "),failed_subjects:(row.failed_subjects||[]).join("، ")}));
+     .map(row=>({...row,class_names:(row.class_names||[]).filter(className=>scopeType!=="grade"||String(className).startsWith(scopeKey+"/")).join("، "),
+      failed_subjects:(row.failed_subjects||[]).join("، ")}));
     sections.push(reportTableSection(type==="below_level"?"طلاب لديهم تعثر في مادة واحدة أو أكثر":"طلاب متعثرون في مادتين أو أكثر",["الطالب","الشعب التاريخية","عدد المواد المتعثرة","المواد"],["student_name","class_names","failed_subject_count","failed_subjects"],rows));
    }else if(type==="strengths_followups"){
     sections.push(reportTableSection("شعب أعلى من متوسط المادة نفسها",["المادة","الشعبة","نسبة النجاح","متوسط المادة","الفرق بالنقاط"],["subject_name","class_name","pass_rate","subject_pass_rate","pass_rate_difference"],(analytics.relative_strengths||[]).filter(row=>reportRowMatchesScope(row,scopeType,scopeKey))));
