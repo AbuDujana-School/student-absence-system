@@ -177,14 +177,14 @@ begin
   end if;
 
   v_scope := public.academic_performance_get_timetable_scope(
-    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','معلم اختبار',false,false,'[]'::text[]
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','معلم اختبار',false,false,ARRAY[]::text[]
   );
   if not (v_scope->'subjects' @> '["الجغرافيا الإقتصادية","المهارات الحياتية"]'::jsonb) or
      not (v_scope->'class_subjects' @> to_jsonb(array['1/11'||chr(31)||'الجغرافيا الإقتصادية'])) then
     raise exception 'Compact teacher timetable scope did not return the exact class-subject assignments: %',v_scope;
   end if;
   v_scope := public.academic_performance_get_timetable_scope(
-    null,'',true,false,'[]'::text[]
+    null,'',true,false,ARRAY[]::text[]
   );
   if jsonb_array_length(v_scope->'classes') <> 3 or
      not (v_scope->'subjects' @> '["اللغة العربية"]'::jsonb) then
