@@ -4688,7 +4688,7 @@ test("floor monitor assignments persist separately, preserve core seats, and app
   await expect(page.locator("#edm-floor-monitor-list select[data-edm-floor-monitor-add]")).toBeVisible();
 
   await page.evaluate(teacherId => {
-    state.floorMonitorAssignments = [
+    const orphanAssignments = [
       {
         date: "2026/12/20",
         periodId: "99",
@@ -4702,6 +4702,13 @@ test("floor monitor assignments persist separately, preserve core seats, and app
         teacherId: String(teacherId)
       }
     ];
+    // The orphan-review manager now deliberately reads the independent official
+    // ledger, not the mutable committee-edit projection. Seed the fixture through
+    // that public API so the test models real saved records.
+    window.ExamDistributionWorkspace.setOfficialIndependentLedgers({
+      ...window.ExamDistributionWorkspace.getOfficialIndependentLedgers(),
+      floorMonitorAssignments:orphanAssignments
+    });
     state.distributionDirty = true;
     refreshExamDistributionManager();
   }, seeded.spare.id);
