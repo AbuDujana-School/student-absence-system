@@ -3322,7 +3322,7 @@
     ].filter(teacher => teacher && teacher.id).map(teacher => ({
       id:String(teacher.id),
       name:String(teacher.name || '').trim(),
-      subject:String(teacher.subject || teacher.specialization || teacher.specialty || '').trim(),
+      subject:String(teacher.subject || teacher.specialization || teacher.specialty || teacher.subjectName || teacher.major || '').trim(),
       nat:String(teacher.nat || teacher.nationality || (expatIds.has(String(teacher.id)) ? 'وافد' : '')),
       isExpat:expatIds.has(String(teacher.id))
     })).filter(teacher => teacher.name);
@@ -3402,13 +3402,15 @@
         hasCorrectionDuty(source) ? 'لديه تفريغ تصحيح في هذا اليوم' :
         (typeof isCoreTeacherUnavailableOnDate === 'function' &&
           isCoreTeacherUnavailableOnDate(source, keyDate)) ? 'لديه تكليف للصف الثاني عشر في هذا اليوم' : '';
-      const isEligible = !reason;
       const isExpat = person.isExpat === true;
       const isSubjectTeacher = !!source && isSameSubjectTeacher(source);
       const isPriority = isExpat || isSubjectTeacher;
+      // Explicitly requested priority groups remain selectable even when another
+      // duty exists; keep the conflict visible so the administrator can judge it.
+      const isEligible = !reason || isPriority;
       return {
         ...person,
-        subject:String(source?.subject || person.subject || '').trim(),
+        subject:String(source?.subject || source?.specialization || source?.specialty || source?.subjectName || source?.major || person.subject || '').trim(),
         isExpat,
         isSubjectTeacher,
         isPriority,
