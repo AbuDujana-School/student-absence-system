@@ -588,9 +588,9 @@ async function saveImprovementPlan(){
   const baseline=planBaseline(analytics,scopeType,scopeKey);
   const response=await academicRequest("plan_save",{period_id:periodId,scope_type:scopeType,scope_key:scopeKey,
    title,focus_area:focus,baseline_snapshot:{...baseline,captured_at:new Date().toISOString(),source:"approved_results"},
-   target_snapshot:targetSnapshot,actions:actionLines.map(title=>({title,due_date:$("planDueDate").value||null}))});
+   target_snapshot:targetSnapshot,actions:actionLines.map(line=>{const parts=line.split("|");return {title:parts.shift().trim(),description:parts.join("|").trim(),responsible:$("planResponsible").value.trim(),due_date:$("planDueDate").value||null};})});
   improvementPlanCache.delete(periodId);
-  $("planTitle").value="";$("planFocus").value="";$("planActionsText").value="";
+  $("planTitle").value="";$("planFocus").value="";$("planActionsText").value="";$("planResponsible").value="";
   $("planTargetPassRate").value="";$("planTargetRisk").value="";
   await loadImprovementPlans(true);
   $("improvementPlansStatus").textContent="حُفظت الخطة كمسودة؛ لا تُعد خطة معتمدة قبل موافقة المسؤول المخول.";
