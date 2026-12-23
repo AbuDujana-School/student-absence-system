@@ -29,6 +29,8 @@ declare
   v_report_snapshot jsonb;
   v_report_scope_denied boolean := false;
   v_report_payload_denied boolean := false;
+  v_admin_report_result jsonb;
+  v_expected_report_import_count integer;
   v_plan_action_result jsonb;
   v_plan_evidence_result jsonb;
   v_matches jsonb;
@@ -913,6 +915,19 @@ begin
     v_report_payload_denied:=true;
   end;
   if not v_report_payload_denied then raise exception 'Report archive accepted a snapshot whose report type did not match its declared metadata'; end if;
+  select count(*) into v_expected_report_import_count
+    from academic_performance.academic_imports
+   where academic_period_id=v_period_id and status='approved' and class_name='1/9';
+  v_admin_report_result := public.academic_performance_save_report_snapshot(
+    null,v_period_id,array[v_period_id],'overall','class','1/9','تقرير المدير للشعبة',
+    jsonb_build_object('report_type','overall','scope_type','class','scope_key','1/9','period_id',v_period_id,
+      'source_period_ids',jsonb_build_array(v_period_id),'title','تقرير المدير للشعبة','sections','[]'::jsonb),
+    '{}'::jsonb,null,null,null,true,'مدير النظام'
+  );
+  if (v_admin_report_result->>'source_import_count')::integer<>v_expected_report_import_count then
+    raise exception 'General administrator class report included sources outside the selected class: % / expected %',
+      v_admin_report_result,v_expected_report_import_count;
+  end if;
   v_report_list := public.academic_performance_list_reports(
     v_period_id,array['1/9'],array['الرياضيات'],array['1/9'||chr(31)||'الرياضيات'],false
   );
