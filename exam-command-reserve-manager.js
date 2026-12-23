@@ -25,9 +25,11 @@
     const modal = $('modal-exam-reserve-manager');
     if (!modal) return;
     modal.classList.remove('hidden');
-    const context = api()?.getContext?.();
-    activeDate = context?.dates?.[0]?.date || '';
-    activePeriodId = context?.dates?.[0]?.periods?.[0]?.id || '';
+    // Let the first render snapshot choose the first official date/period.
+    // Reading the context here and then reading it again for availability
+    // duplicated the full official-state projection on every modal open.
+    activeDate = '';
+    activePeriodId = '';
     selectedIds = new Set();
     manualText = '';
     render();
