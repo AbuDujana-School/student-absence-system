@@ -660,7 +660,7 @@ async function getStudentTimelineForReport(studentId,periodIds){
  while(pages<12){
   const key=studentId+"|true|"+offset;let timeline=studentTimelineCache.get(key);
   if(!timeline){
-   const response=await academicRequest("student_timeline",{student_id:Number(studentId),include_versions:true,offset,limit:100});
+   const response=await academicRequest("student_timeline",{student_id:Number(studentId),include_versions:false,offset,limit:100});
    timeline=response.timeline;studentTimelineCache.set(key,timeline);
   }
   currentStudent=timeline.current_student||currentStudent;
@@ -765,7 +765,8 @@ async function generateAcademicReport(){
    period_label:reportPeriodLabel,scope_type:scopeType,scope_key:scopeKey,scope_label:scopeLabel,
    generated_at:new Date().toLocaleString("ar-OM"),summary,sections,intro,
    notes:["تُبنى البيانات من الكشوف المعتمدة فقط.","الخانة الفارغة والحالة غير الرقمية لا تُعامل كدرجة صفرية.",
-    "لا يُستخدم متوسط غير موزون بين المواد للحكم على الطالب.","تُحفظ أرقام الفترات ومصادر الاستيراد عند أرشفة النسخة."]};
+    "لا يُستخدم متوسط غير موزون بين المواد للحكم على الطالب.","تُحفظ أرقام الفترات ومصادر الاستيراد عند أرشفة النسخة.",
+    "يعرض المسار الأكاديمي النسخ المعتمدة الحالية فقط؛ تبقى النسخ المستبدلة محفوظة في سجل المراجعة ولا تضاعف مؤشرات الأداء."]};
   renderAcademicReport(snapshot);
   $("academicReportStatus").textContent="تم إنشاء التقرير من البيانات المتاحة والمعتمدة.";
  }catch(error){$("academicReportOutput").hidden=true;$("reportOutputActions").hidden=true;$("academicReportStatus").textContent=error?.message||"تعذر إنشاء التقرير.";}
