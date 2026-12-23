@@ -2229,6 +2229,21 @@ test("deleting a saved committee draft clears only draft data and preserves the 
   await expect(page.locator("#edm-workspace-view")).toBeVisible({ timeout:15000 });
   const pausedNewDraft = await page.evaluate(() => window.ExamDistributionWorkspace.pause());
   expect(pausedNewDraft).toBe(true);
+  const archivedSeed = await page.evaluate(() => {
+    const envelope = StorageManager.serialize();
+    const archivedWorkspace = JSON.parse(JSON.stringify(envelope.workspace));
+    envelope.recoveryWorkspaces = [{
+      archivedAt:"2026-12-22T00:00:00.000Z",
+      reason:"draft-deletion-regression",
+      supersededByDistributionVersion:Number(envelope.officialSnapshot?.distributionVersion || 0),
+      workspace:archivedWorkspace
+    }];
+    return {
+      hydrated:StorageManager.hydrate(envelope, { skipReleaseOptimization:true }),
+      count:StorageManager.serialize().recoveryWorkspaces.length
+    };
+  });
+  expect(archivedSeed).toEqual({ hydrated:true, count:1 });
   await page.evaluate(() => window.openExamDistributionManager());
   await expect(page.locator("#edm-home-view")).toBeVisible({ timeout:10000 });
 
