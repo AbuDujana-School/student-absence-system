@@ -596,6 +596,9 @@ function invalidateAcademicReport(){
  $("academicReportOutput").hidden=true;
  $("reportOutputActions").hidden=true;
 }
+function resetReportArchiveView(){
+ $("academicReportArchive").replaceChildren(renderHistoryEmpty("تغيرت الفترة المحددة؛ حدّث الأرشيف لعرض تقاريرها المحفوظة."));
+}
 function onReportTypeChange(){
  invalidateAcademicReport();
  const type=$("reportType").value,isAdmin=liveBootstrap?.principal?.is_general_admin===true;
