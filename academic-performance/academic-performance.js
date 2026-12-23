@@ -803,10 +803,11 @@ async function saveAcademicReport(){
  $("saveAcademicReport").disabled=true;
  try{
   const result=await academicRequest("report_save",{
-   period_id:snapshot.period_id,source_period_ids:snapshot.source_period_ids,
+   report_id:snapshot.report_id||null,period_id:snapshot.period_id,source_period_ids:snapshot.source_period_ids,
    report_type:snapshot.report_type,scope_type:snapshot.scope_type,scope_key:snapshot.scope_key,
    title:snapshot.title,snapshot,source_metadata:{generated_at:snapshot.generated_at,scope_label:snapshot.scope_label}
   });
+  snapshot.report_id=result.saved_report.id;
   const cached=reportArchiveCache.get(snapshot.period_id)||[];
   const savedItem={id:result.saved_report.id,title:result.saved_report.title,report_type:snapshot.report_type,
    latest_version:result.saved_report.version,generated_at:snapshot.generated_at};
