@@ -839,7 +839,7 @@ begin
   v_subject_result := public.academic_performance_create_subject(
     'مهارات البحث العلمي',array['مهارات البحث المتقدم'],'مدير الاختبار'
   );
-  if not (v_subject_result->'aliases' @> '["مهارات البحث","البحث العلمي","مهارات البحث المتقدم"]'::jsonb) or
+  if not (v_subject_result->'aliases' @> '["مهارات بحث","البحث العلمي","مهارات البحث المتقدم"]'::jsonb) or
      (select count(*) from academic_performance.academic_subjects where normalized_name=academic_performance.normalize_student_name('مهارات البحث العلمي'))<>1 then
     raise exception 'Academic subject alias update created a duplicate or lost an existing alias: %',v_subject_result;
   end if;
