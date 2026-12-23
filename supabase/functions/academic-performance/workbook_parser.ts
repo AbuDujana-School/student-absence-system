@@ -1,0 +1,296 @@
+// @deno-types="https://cdn.sheetjs.com/xlsx-0.20.3/package/types/index.d.ts"
+import * as XLSX from "https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs";
+import * as cptable from "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/cpexcel.full.mjs";
+
+XLSX.set_cptable(cptable);
+
+export const MAX_FILE_BYTES = 25 * 1024 * 1024;
+export const MAX_SHEETS = 20;
+export const MAX_ROWS = 20_000;
+export const MAX_CELLS = 250_000;
+export const MAX_CELL_TEXT = 10_000;
+
+const ALIASES: Record<string, string[]> = {
+  studentName: [
+    "اسم الطالب", "اسم الطالب كاملا", "اسم الطالب كامل", "اسم الطالب الكامل",
+    "الاسم الكامل للطالب", "اسم التلميذ", "اسم التلميذ الكامل",
+    "student name", "full student name", "student full name", "full name"
+  ],
+  score: [
+    "المجموع الكلي", "المجموع النهائي", "المجموع", "الدرجة الكلية",
+    "الدرجة النهائية", "الدرجة", "الدرجه", "العلامة",
+    "total score", "final score", "total", "score", "marks", "mark"
+  ],
+  maxScore: [
+    "النهاية العظمى", "الدرجة العظمى", "الدرجة القصوى", "الدرجة الكلية القصوى",
+    "من", "الدرجة من", "maximum score", "max score", "out of", "maximum"
+  ],
+  gradeLabel: ["التقدير العام", "التقدير النهائي", "التقدير", "المستوى", "grade", "level"],
+  status: ["حالة القيد", "حالة الطالب", "حالة النتيجة", "الحالة", "student status", "enrolment status", "status"],
+  serial: ["الرقم التسلسلي", "التسلسل", "رقم الطالب", "الرقم", "م", "م."],
+  nationality: ["الجنسية", "nationality"]
+};
+
+export type AcademicResultStatus = "included" | "absent" | "transferred" | "exempt" | "withdrawn" | "unknown";
+export type AcademicMatchStatus = "matched" | "ambiguous" | "unmatched";
+
+export type ParsedAcademicRow = {
+  source_row_number: number;
+  student_name_snapshot: string;
+  normalized_student_name: string;
+  score: number | null;
+  max_score: number | null;
+  grade_label_snapshot: string | null;
+  student_status_snapshot: string | null;
+  result_status: AcademicResultStatus;
+  source_values: Record<string, unknown>;
+};
+
+export type ParsedAcademicSheet = {
+  sheet_name: string;
+  row_count: number;
+  columns_map: Record<string, number>;
+  headers: string[];
+  rows: ParsedAcademicRow[];
+  issues: Array<{ code: string; severity: "warning" | "blocking"; source_row_number: number | null; details: Record<string, unknown> }>;
+  duplicate_names: Array<{ normalized_name: string; rows: number[] }>;
+};
+
+export type ParseOptions = {
+  selected_sheets?: string[];
+  column_overrides?: Record<string, Record<string, number>>;
+};
+
+function cleanText(value: unknown): string {
+  return String(value ?? "").normalize("NFKC")
+    .replace(/[\u0640\u064B-\u065F\u0670]/g, "")
+    .replace(/[\u200E\u200F\u202A-\u202E]/g, "")
+    .replace(/\s+/g, " ").trim();
+}
+
+export function normalizeAcademicStudentName(value: unknown): string {
+  return cleanText(value).toLocaleLowerCase("ar");
+}
+
+function normalizeHeader(value: unknown): string {
+  return cleanText(value).toLocaleLowerCase("ar")
+    .replace(/[ـ:：()[\]{}،,._\-\/\\]+/g, " ")
+    .replace(/\s+/g, " ").trim();
+}
+
+function parseNumeric(value: unknown): number | null {
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  if (value === null || value === undefined || typeof value === "boolean") return null;
+  let text = String(value).trim();
+  if (!text) return null;
+  const digits: Record<string, string> = {
+    "٠":"0","١":"1","٢":"2","٣":"3","٤":"4","٥":"5","٦":"6","٧":"7","٨":"8","٩":"9",
+    "۰":"0","۱":"1","۲":"2","۳":"3","۴":"4","۵":"5","۶":"6","۷":"7","۸":"8","۹":"9"
+  };
+  text = text.replace(/[٠-٩۰-۹]/g, char => digits[char])
+    .replace(/[٪%]/g, "").replace(/٫/g, ".").replace(/[٬\s,]/g, "");
+  if (!/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(text)) return null;
+  const result = Number(text);
+  return Number.isFinite(result) ? result : null;
+}
+
+function classifyResultStatus(value: unknown): AcademicResultStatus {
+  const status = normalizeHeader(value);
+  if (!status) return "included";
+  if (/غائب|غياب/.test(status)) return "absent";
+  if (/منقول|نقل/.test(status)) return "transferred";
+  if (/معفى|معفاة|إعفاء|اعفاء/.test(status)) return "exempt";
+  if (/منسحب|انسحاب/.test(status)) return "withdrawn";
+  return "unknown";
+}
+
+function candidatesFor(row: unknown[], field: string) {
+  const aliases = ALIASES[field] || [];
+  const found: Array<{ index: number; label: string; rank: number }> = [];
+  for (let index = 0; index < row.length; index++) {
+    const header = normalizeHeader(row[index]);
+    if (!header) continue;
+    let rank = 0;
+    for (const alias of aliases) {
+      const normalizedAlias = normalizeHeader(alias);
+      if (!normalizedAlias) continue;
+      if (header === normalizedAlias) rank = Math.max(rank, 3);
+      else if (normalizedAlias.length >= 6 && header.includes(normalizedAlias)) rank = Math.max(rank, 2);
+    }
+    if (rank) found.push({ index, label: String(row[index] ?? ""), rank });
+  }
+  return found.sort((a, b) => b.rank - a.rank || a.index - b.index);
+}
+
+function detectHeader(rows: unknown[][]) {
+  let best: { rowIndex: number; columns: Record<string, number>; headers: string[]; ambiguous: string[] } | null = null;
+  for (let rowIndex = 0; rowIndex < Math.min(rows.length, 30); rowIndex++) {
+    const row = rows[rowIndex];
+    if (!Array.isArray(row)) continue;
+    const columns: Record<string, number> = {};
+    const ambiguous: string[] = [];
+    for (const field of Object.keys(ALIASES)) {
+      const candidates = candidatesFor(row, field);
+      if (!candidates.length) continue;
+      const bestRank = candidates[0].rank;
+      const top = candidates.filter(item => item.rank === bestRank);
+      if (top.length > 1 && ["studentName", "score", "maxScore"].includes(field)) {
+        ambiguous.push(field);
+        continue;
+      }
+      columns[field] = candidates[0].index;
+    }
+    if (columns.studentName === undefined) continue;
+    const score = (columns.score !== undefined ? 4 : 0) + (columns.gradeLabel !== undefined ? 2 : 0) +
+      (columns.status !== undefined ? 1 : 0);
+    if (!best || score > (best.columns.score !== undefined ? 7 : 0)) {
+      best = { rowIndex, columns, headers: row.map(cleanText), ambiguous };
+    }
+    if (columns.score !== undefined && !ambiguous.includes("score")) return best;
+  }
+  return best;
+}
+
+function toJsonCell(value: unknown, sheetName: string): unknown {
+  if (value instanceof Date) return value.toISOString();
+  if (value === null || value === undefined || ["string", "number", "boolean"].includes(typeof value)) {
+    if (typeof value === "string" && value.length > MAX_CELL_TEXT) throw new Error("CELL_TEXT_LIMIT:" + sheetName);
+    if (typeof value === "number" && !Number.isFinite(value)) throw new Error("CELL_NUMBER_INVALID:" + sheetName);
+    return value ?? null;
+  }
+  return String(value);
+}
+
+function extractSheet(
+  sheetName: string,
+  rawRows: unknown[][],
+  overrides: Record<string, number> = {}
+): ParsedAcademicSheet {
+  const header = detectHeader(rawRows);
+  if (!header) throw new Error("STUDENT_NAME_HEADER_NOT_FOUND");
+  const columns = { ...header.columns };
+  for (const [field, index] of Object.entries(overrides)) {
+    if (!Object.prototype.hasOwnProperty.call(ALIASES, field) || !Number.isInteger(index) || index < 0 ||
+        index >= rawRows[header.rowIndex].length) throw new Error("COLUMN_OVERRIDE_INVALID:" + field);
+    columns[field] = index;
+  }
+  if (columns.score === undefined) throw new Error("SCORE_HEADER_NOT_FOUND");
+  if (header.ambiguous.some(field => ["studentName", "score", "maxScore"].includes(field) && overrides[field] === undefined)) {
+    throw new Error("AMBIGUOUS_IMPORT_COLUMNS");
+  }
+
+  const rows: ParsedAcademicRow[] = [];
+  const issues: ParsedAcademicSheet["issues"] = [];
+  const seen = new Map<string, number[]>();
+  let rowCount = 0;
+  for (let index = header.rowIndex + 1; index < rawRows.length; index++) {
+    const source = rawRows[index];
+    if (!Array.isArray(source) || source.every(value => value === null || value === undefined || String(value).trim() === "")) continue;
+    rowCount++;
+    const name = cleanText(source[columns.studentName]);
+    const scoreValue = source[columns.score];
+    const statusRaw = columns.status === undefined ? "" : cleanText(source[columns.status]);
+    const resultStatus = classifyResultStatus(statusRaw);
+    if (!name) {
+      if (scoreValue !== null && scoreValue !== undefined && String(scoreValue).trim() !== "") {
+        issues.push({ code: "student_name_missing", severity: "blocking", source_row_number: index + 1, details: {} });
+      }
+      continue;
+    }
+
+    const score = parseNumeric(scoreValue);
+    const maxScore = columns.maxScore === undefined ? null : parseNumeric(source[columns.maxScore]);
+    if (score !== null && score < 0) {
+      issues.push({ code: "negative_score", severity: "blocking", source_row_number: index + 1, details: { score } });
+    }
+    if (maxScore !== null && maxScore <= 0) {
+      issues.push({ code: "invalid_max_score", severity: "blocking", source_row_number: index + 1, details: { max_score: maxScore } });
+    }
+    if (score !== null && maxScore !== null && score > maxScore) {
+      issues.push({ code: "score_exceeds_max", severity: "blocking", source_row_number: index + 1, details: { score, max_score: maxScore } });
+    }
+    if (resultStatus === "included" && score === null) {
+      issues.push({ code: "included_score_missing", severity: "blocking", source_row_number: index + 1, details: {} });
+    }
+
+    const normalizedName = normalizeAcademicStudentName(name);
+    const sourceValues: Record<string, unknown> = {};
+    for (const [field, columnIndex] of Object.entries(columns)) {
+      const label = header.headers[columnIndex] || field;
+      sourceValues[label] = toJsonCell(source[columnIndex], sheetName);
+    }
+    rows.push({
+      source_row_number: index + 1,
+      student_name_snapshot: name,
+      normalized_student_name: normalizedName,
+      score,
+      max_score: maxScore,
+      grade_label_snapshot: columns.gradeLabel === undefined ? null : cleanText(source[columns.gradeLabel]) || null,
+      student_status_snapshot: statusRaw || null,
+      result_status: resultStatus,
+      source_values: sourceValues
+    });
+    const existing = seen.get(normalizedName) || [];
+    existing.push(index + 1);
+    seen.set(normalizedName, existing);
+  }
+
+  const duplicateNames = Array.from(seen.entries())
+    .filter(([, positions]) => positions.length > 1)
+    .map(([normalized_name, positions]) => ({ normalized_name, rows: positions }));
+
+  if (rows.length === 0) throw new Error("NO_STUDENT_ROWS");
+  return {
+    sheet_name: sheetName,
+    row_count: rowCount,
+    columns_map: columns,
+    headers: header.headers,
+    rows,
+    issues,
+    duplicate_names: duplicateNames
+  };
+}
+
+export function parseAcademicWorkbook(bytes: Uint8Array, fileName: string, options: ParseOptions = {}) {
+  if (!(bytes instanceof Uint8Array) || bytes.byteLength === 0) throw new Error("WORKBOOK_EMPTY");
+  if (bytes.byteLength > MAX_FILE_BYTES) throw new Error("WORKBOOK_TOO_LARGE");
+  const extension = fileName.split(".").pop()?.toLowerCase() || "";
+  if (!["xls", "xlsx", "xlsm", "xlsb"].includes(extension)) throw new Error("WORKBOOK_EXTENSION_UNSUPPORTED");
+
+  const workbook = XLSX.read(bytes, { type: "array", cellDates: true, dense: true, WTF: true });
+  const allNames = Array.isArray(workbook.SheetNames) ? workbook.SheetNames : [];
+  if (allNames.length < 1 || allNames.length > MAX_SHEETS) throw new Error("WORKBOOK_SHEET_COUNT_INVALID");
+  const selected = options.selected_sheets?.length ? options.selected_sheets : allNames;
+  if (selected.some(name => !allNames.includes(name))) throw new Error("SELECTED_SHEET_NOT_FOUND");
+
+  const sheets: ParsedAcademicSheet[] = [];
+  let totalRows = 0;
+  let totalCells = 0;
+  const sheetErrors: Array<{ sheet_name: string; error_code: string }> = [];
+
+  for (const name of selected) {
+    const worksheet = workbook.Sheets[name];
+    if (!worksheet) {
+      sheetErrors.push({ sheet_name: name, error_code: "SHEET_NOT_FOUND" });
+      continue;
+    }
+    const raw = XLSX.utils.sheet_to_json(worksheet, { header: 1, raw: true, defval: null, blankrows: false }) as unknown[][];
+    totalRows += raw.length;
+    if (totalRows > MAX_ROWS) throw new Error("WORKBOOK_ROW_LIMIT");
+    let cellCount = 0;
+    for (const row of raw) {
+      if (!Array.isArray(row)) continue;
+      cellCount += row.length;
+      for (const value of row) toJsonCell(value, name);
+    }
+    totalCells += cellCount;
+    if (totalCells > MAX_CELLS) throw new Error("WORKBOOK_CELL_LIMIT");
+    try {
+      sheets.push(extractSheet(name, raw, options.column_overrides?.[name] || {}));
+    } catch (error) {
+      sheetErrors.push({ sheet_name: name, error_code: error instanceof Error ? error.message : "SHEET_PARSE_FAILED" });
+    }
+  }
+  if (!sheets.length) throw new Error("NO_VALID_WORKSHEETS");
+  return { sheets, sheetErrors, row_count: totalRows, cell_count: totalCells, sheet_count: selected.length };
+}
