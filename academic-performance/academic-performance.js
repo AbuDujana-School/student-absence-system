@@ -193,7 +193,6 @@ async function loadAcademicBootstrap(){
  updateSelection();
  void loadGradeScale();
  void loadImports();
- void loadReportArchive(true);
 }
 function contextError(){
  const live=liveBootstrap!==null;
@@ -244,7 +243,6 @@ $("academicYearSelect").addEventListener("change",()=>{
  void loadGradeScale(true);
  void loadImports(true);
  void loadImprovementPlans(true);
- void loadReportArchive(true);
 });
 $("academicTerm").addEventListener("change",()=>{
  updateSelection();
@@ -784,8 +782,11 @@ async function saveAcademicReport(){
    report_type:snapshot.report_type,scope_type:snapshot.scope_type,scope_key:snapshot.scope_key,
    title:snapshot.title,snapshot,source_metadata:{generated_at:snapshot.generated_at,scope_label:snapshot.scope_label}
   });
-  reportArchiveCache.delete(snapshot.period_id);
-  await loadReportArchive(true);
+  const cached=reportArchiveCache.get(snapshot.period_id)||[];
+  const savedItem={id:result.saved_report.id,title:result.saved_report.title,report_type:snapshot.report_type,
+   latest_version:result.saved_report.version,generated_at:snapshot.generated_at};
+  const next=[savedItem,...cached.filter(item=>item.id!==savedItem.id)];
+  reportArchiveCache.set(snapshot.period_id,next);renderReportArchive(next);
   $("academicReportStatus").textContent="حُفظت النسخة رقم "+result.saved_report.version+" في الأرشيف مع مصادرها.";
  }catch(error){$("academicReportStatus").textContent=error?.message||"تعذر حفظ التقرير في الأرشيف.";}
  finally{$("saveAcademicReport").disabled=false;}
