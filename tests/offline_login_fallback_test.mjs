@@ -64,6 +64,7 @@ test("offline PIN lookup keeps every cached school account available on the same
       { name: "QA_TEACHER_B", pin_hash: "4444", pin_salt: "teacher-b-salt", permissions: { timetable: true } },
     ],
   };
+  const originalCredentialSnapshot = JSON.stringify(db);
   const finder = factory(db, async (pin, record) => pin === record?.hash);
 
   const admin = await finder("1111");
@@ -76,6 +77,11 @@ test("offline PIN lookup keeps every cached school account available on the same
   assert.equal(teacherA?.user?.name, "QA_TEACHER_A");
   assert.equal(teacherB?.user?.name, "QA_TEACHER_B");
   assert.equal(await finder("9999"), null);
+  assert.equal(
+    JSON.stringify(db),
+    originalCredentialSnapshot,
+    "Offline login lookup must never rewrite any stored PIN hash, salt, account, or permission",
+  );
 });
 
 test("signing out does not erase the saved school snapshot or other teachers' offline verifiers", () => {
