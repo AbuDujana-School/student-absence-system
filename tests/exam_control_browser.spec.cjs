@@ -2409,10 +2409,18 @@ test("edit workspace uses the changed committee roster for reserve candidates an
   await page.locator("#edm-home-edit").click();
   await expect(page.locator("#edm-workspace-view")).toBeVisible({ timeout:15000 });
 
-  // Exercise the actual interactive editor action instead of mutating the
-  // in-memory committee row in the test. The displaced teacher enters the held
-  // pool while the replacement occupies the live draft seat.
-  await page.locator('#edm-interactive-editor [data-editor-store="duty-day-one_c1|inv1"]').click();
+  // Exercise the actual interactive editor actions: move the outgoing teacher
+  // to temporary hold, choose the replacement, and confirm the seat movement.
+  const editor = page.locator("#edm-interactive-editor");
+  await editor.locator('[data-editor-store="duty-day-one_c1|inv1"]').click();
+  await editor.locator('[data-editor-pick-storage="duty-swap-teacher-5"]').click();
+  await editor.locator('[data-editor-drop="true"][data-editor-uid="duty-day-one_c1"][data-editor-slot="inv1"]').click();
+  const movementDialog = editor.locator("#edm-ie-movement-dialog");
+  await expect(movementDialog).toBeVisible();
+  await movementDialog.locator("[data-eame-confirm]").click();
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamInteractiveAssignmentEditor.hasUnsavedChanges
+  )).toBe(false);
   const availability = await page.evaluate(() => {
     const outgoing = [...state.teachers.omani, ...state.teachers.expat]
       .find(item => item.id === "duty-swap-teacher-1");
@@ -2499,7 +2507,16 @@ test("edit workspace can publish a freed committee teacher as a floor monitor be
   await page.locator("#edm-home-edit").click();
   await expect(page.locator("#edm-workspace-view")).toBeVisible({ timeout:15000 });
 
-  await page.locator('#edm-interactive-editor [data-editor-store="duty-day-one_c1|inv1"]').click();
+  const editor = page.locator("#edm-interactive-editor");
+  await editor.locator('[data-editor-store="duty-day-one_c1|inv1"]').click();
+  await editor.locator('[data-editor-pick-storage="duty-swap-teacher-5"]').click();
+  await editor.locator('[data-editor-drop="true"][data-editor-uid="duty-day-one_c1"][data-editor-slot="inv1"]').click();
+  const movementDialog = editor.locator("#edm-ie-movement-dialog");
+  await expect(movementDialog).toBeVisible();
+  await movementDialog.locator("[data-eame-confirm]").click();
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamInteractiveAssignmentEditor.hasUnsavedChanges
+  )).toBe(false);
   const saved = await page.evaluate(async () => {
     const row = state.assignments.find(item => item.uid === "duty-day-one_c1");
     const heldIds = window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds;
