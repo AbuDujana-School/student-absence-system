@@ -172,7 +172,7 @@ begin
 
   if not coalesce(p_can_view,false) and not coalesce(p_can_import,false)
      and not coalesce(p_can_approve,false) and not coalesce(p_is_subject_leader,false)
-     and not coalesce(p_is_supervisor,false) then
+     and not coalesce(p_is_supervisor,false) and v_teacher_role='custom' then
     delete from academic_performance.teacher_access where teacher_id=p_teacher_id;
     v_result:=jsonb_build_object(
       'teacher_id',p_teacher_id,'teacher_name',v_teacher_name,

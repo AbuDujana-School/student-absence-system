@@ -259,6 +259,14 @@ begin
      v_request_context->'archive'<>'{}'::jsonb then
     raise exception 'Combined academic request context did not return the teacher grant and bounded timetable scope: %',v_request_context;
   end if;
+  perform public.academic_performance_set_teacher_access(
+    7,false,false,false,false,false,'{}'::text[],'{}'::text[],'{}'::text[],'مدير الاختبار'
+  );
+  v_request_context := public.academic_performance_get_request_context(7,'معلم اختبار',false,false);
+  if v_request_context->'grant'->>'can_view'<>'false' or
+     jsonb_array_length(v_request_context->'scope'->'classes')<>0 then
+    raise exception 'Explicitly disabling teacher view must override the main-app view-only fallback: %',v_request_context;
+  end if;
   delete from academic_performance.teacher_access where teacher_id=7;
   v_request_context := public.academic_performance_get_request_context(7,'معلم اختبار',false,false);
   if v_request_context->'grant'->>'can_view'<>'true' or
