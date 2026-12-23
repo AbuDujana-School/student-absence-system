@@ -420,7 +420,7 @@ async function handle(req:Request):Promise<Response>{
    const scopeType=String(body.scope_type||""),scopeKey=String(body.scope_key||"").trim();
    if(!principal.isGeneralAdmin&&!((scopeType==="class"&&scope.classes.includes(scopeKey))||(scopeType==="subject"&&scope.subjects.includes(scopeKey))||(scopeType==="student")))
     return reply(403,{error:"نطاق التقرير خارج صلاحياتك."});
-   if(scopeType==="student"&&!/^\\d{1,18}$/.test(scopeKey))return reply(400,{error:"معرّف الطالب غير صالح."});
+   if(scopeType==="student"&&!/^\d{1,18}$/.test(scopeKey))return reply(400,{error:"معرّف الطالب غير صالح."});
    const reportId=body.report_id?String(body.report_id):null;
    if(reportId&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(reportId))return reply(400,{error:"معرّف التقرير غير صالح."});
    const {data,error}=await db.rpc("academic_performance_save_report_snapshot",{
