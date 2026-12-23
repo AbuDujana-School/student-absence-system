@@ -52,7 +52,7 @@ create table public.timetable_weekly_cells (
   updated_at timestamptz not null default now()
 );
 
-insert into public.classes(name) values ('1/9'),('2/9'),('10/2');
+insert into public.classes(name) values ('1/9'),('2/9'),('10/2'),('1/12');
 insert into public.teachers(id,name,role) values (7,'معلم اختبار','teacher');
 insert into public.students(id,class_name,student_name) values
   (8,'1/9','طالب اختبار'),
