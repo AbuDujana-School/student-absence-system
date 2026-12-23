@@ -2225,6 +2225,13 @@ test("deleting a saved committee draft clears only draft data and preserves the 
   });
 
   await ensureDistributionManagerOpen(page, { preserveView:true });
+  await page.locator("#edm-home-new").click();
+  await expect(page.locator("#edm-workspace-view")).toBeVisible({ timeout:15000 });
+  const pausedNewDraft = await page.evaluate(() => window.ExamDistributionWorkspace.pause());
+  expect(pausedNewDraft).toBe(true);
+  await page.evaluate(() => window.openExamDistributionManager());
+  await expect(page.locator("#edm-home-view")).toBeVisible({ timeout:10000 });
+
   await page.locator("#edm-home-edit").click();
   await expect(page.locator("#edm-workspace-view")).toBeVisible({ timeout:15000 });
   const saved = await page.evaluate(async () => {
@@ -2240,6 +2247,7 @@ test("deleting a saved committee draft clears only draft data and preserves the 
     { timeout:15000 }).toBe("edit");
   expect(calls.latestCloudPayload().officialSnapshot.assignments
     .find(item => item.uid === "duty-day-one_c1").inv1Id).toBe("duty-swap-teacher-1");
+  expect(calls.latestCloudPayload().workspace?.mode).toBe("new");
   const paused = await page.evaluate(() => window.ExamDistributionWorkspace.pause());
   expect(paused).toBe(true);
   expect(await page.evaluate(() => window.ExamDistributionWorkspace.activeMode)).toBe(null);
