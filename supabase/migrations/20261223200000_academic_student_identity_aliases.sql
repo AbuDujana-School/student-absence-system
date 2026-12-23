@@ -176,12 +176,6 @@ begin
      and class_name=v_import.class_name and normalized_source_name=v_normalized;
   if found and v_existing_link<>p_student_id then raise exception 'ACADEMIC_STUDENT_LINK_CONFLICT'; end if;
 
-  select student_id into v_existing_link
-    from academic_performance.academic_student_identity_aliases
-   where normalized_source_name=v_normalized and student_id<>p_student_id
-   limit 1;
-  if found then raise exception 'ACADEMIC_STUDENT_HISTORICAL_ALIAS_CONFLICT'; end if;
-
   update academic_performance.academic_results
      set student_id=p_student_id,match_status='manual',updated_at=now()
    where id=p_result_id;
