@@ -433,7 +433,7 @@ async function handle(req:Request):Promise<Response>{
       periodIds.some(id=>!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)))
     return reply(400,{error:"الفترات المرجعية للتقرير غير صالحة."});
    const scopeType=String(body.scope_type||""),scopeKey=String(body.scope_key||"").trim();
-   if(!principal.isGeneralAdmin&&!((scopeType==="class"&&scope.classes.includes(scopeKey))||(scopeType==="subject"&&scope.subjects.includes(scopeKey)))
+   if(!principal.isGeneralAdmin&&!((scopeType==="class"&&scope.classes.includes(scopeKey))||(scopeType==="subject"&&scope.subjects.includes(scopeKey))))
     return reply(403,{error:"نطاق التقرير خارج صلاحياتك."});
    if(scopeType==="student"&&!/^\d{1,18}$/.test(scopeKey))return reply(400,{error:"معرّف الطالب غير صالح."});
    if(scopeType==="grade"&&!["9","10","11","12"].includes(scopeKey))return reply(400,{error:"الصف المحدد للتقرير غير صالح."});
