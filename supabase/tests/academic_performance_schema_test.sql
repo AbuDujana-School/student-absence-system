@@ -284,7 +284,7 @@ begin
     raise exception 'Teacher academic-access read RPC returned the wrong teacher';
   end if;
   v_access_list := public.academic_performance_list_teacher_access();
-  if jsonb_array_length(v_access_list) <> 1 then
+  if jsonb_array_length(v_access_list->'teachers') <> 1 then
     raise exception 'Teacher academic-access listing returned an incorrect directory';
   end if;
 
