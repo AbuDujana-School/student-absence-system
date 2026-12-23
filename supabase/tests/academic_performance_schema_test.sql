@@ -659,6 +659,7 @@ begin
   );
   if v_timeline->'current_student'->>'current_name' is not null or
      v_timeline->'current_student'->>'current_class_name' is not null or
+     v_timeline->'records'->0->>'matched_student_name_snapshot' is not null or
      jsonb_array_length(v_timeline->'records')<>1 then
     raise exception 'Teacher timeline leaked current identity outside the authorized class scope: %',v_timeline;
   end if;
