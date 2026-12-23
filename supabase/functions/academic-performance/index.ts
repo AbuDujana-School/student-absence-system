@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { canReadAcademicClass, canReadAcademicClassSubject, deriveAcademicScope, validAcademicYearLabel, validateAccessGrant } from "./access_policy.ts";
+import { canReadAcademicClass, canReadAcademicClassSubject, validAcademicYearLabel, validateAccessGrant } from "./access_policy.ts";
 const SUPABASE_URL=Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const GENERAL_ADMIN_NAME="مدير النظام العام";
@@ -11,7 +11,10 @@ function record(value:unknown):value is Record<string,unknown>{return!!value&&ty
 function tokenFrom(header:string|null):string|null{const m=/^Bearer ([a-f0-9]{64})$/i.exec((header||"").trim());return m?m[1].toLowerCase():null;}
 async function sha256(value:string){const d=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value));return Array.from(new Uint8Array(d)).map(b=>b.toString(16).padStart(2,"0")).join("");}
 type Principal={type:"admin"|"teacher"|"custom";name:string;teacherId?:number;isGeneralAdmin:boolean;adminScope?:"general"|"additional";permissions:Record<string,unknown>};
-type Scope=ReturnType<typeof deriveAcademicScope>;
+type Scope={
+ canView:boolean;canImport:boolean;canApprove:boolean;canManageAccess:boolean;
+ classes:string[];subjects:string[];classSubjects:string[];
+};
 type Context={principal:Principal;grant:Record<string,unknown>|null;scope:Scope;archive:Record<string,unknown>};
 async function readPrincipal(req:Request):Promise<Principal|null>{
  const token=tokenFrom(req.headers.get("authorization"));if(!token)return null;
@@ -40,32 +43,59 @@ async function readGrant(principal:Principal):Promise<Record<string,unknown>|nul
  if(error)throw new Error("Unable to read academic access grant");
  return record(data)?data:null;
 }
-async function fetchTeachingCells(versionId:string,principal:Principal,grant:Record<string,unknown>|null){
- const leader=grant?.is_subject_leader===true;
- const subjects=Array.isArray(grant?.allowed_subject_names)?grant.allowed_subject_names.map(String).filter(Boolean):[];
- if(!principal.isGeneralAdmin&&leader&&!subjects.length)return[];
- const rows:any[]=[];
- for(let offset=0;offset<=10000;offset+=500){
-  let query=db.from("timetable_weekly_cells").select("matched_teacher_name,subject,class_sections").eq("version_id",versionId).eq("cell_status","teaching").order("id",{ascending:true});
-  if(!principal.isGeneralAdmin){if(leader)query=query.in("subject",subjects);else query=query.eq("matched_teacher_name",principal.name);}
-  const {data,error}=await query.range(offset,offset+499);
-  if(error)throw new Error("تعذر تحميل نطاق التكليفات من الجدول المدرسي.");
-  rows.push(...(data||[]));if(!data||data.length<500)return rows;
- }
- throw new Error("نطاق الجدول المدرسي أكبر من الحد الآمن للقراءة.");
+function stringArray(value:unknown):string[]{
+ return Array.isArray(value)?value.map(item=>String(item??"").trim()).filter(Boolean):[];
 }
-async function authenticate(req:Request):Promise<Context|null>{
+function denyScope():Scope{
+ return{canView:false,canImport:false,canApprove:false,canManageAccess:false,classes:[],subjects:[],classSubjects:[]};
+}
+function compactScope(principal:Principal,grant:Record<string,unknown>|null,data:Record<string,unknown>):Scope{
+ const classes=stringArray(data.classes),subjects=stringArray(data.subjects),classSubjects=stringArray(data.class_subjects);
+ if(principal.isGeneralAdmin){
+  return{canView:true,canImport:true,canApprove:true,canManageAccess:true,
+   classes,subjects,classSubjects:[]};
+ }
+ if((principal.type!=="teacher"&&principal.type!=="admin")||grant?.can_view!==true)return denyScope();
+ return{
+  canView:true,
+  canImport:grant.can_import===true,
+  canApprove:grant.can_approve===true&&grant.can_import===true,
+  canManageAccess:false,
+  classes,subjects,classSubjects
+ };
+}
+function safeErrorCode(error:unknown):string{
+ const message=error instanceof Error?error.message:"";
+ return message.match(/\\bACADEMIC_[A-Z0-9_]+\\b/)?.[0]||"UNEXPECTED_ERROR";
+}
+async function authenticate(req:Request,loadArchive:boolean):Promise<Context|null>{
  const principal=await readPrincipal(req);if(!principal)return null;
  const grant=await readGrant(principal);
  if(!principal.isGeneralAdmin&&!grant?.can_view){
-  return{principal,grant,scope:deriveAcademicScope(principal,grant,[],[]),archive:{}};
+  return{principal,grant,scope:denyScope(),archive:{}};
  }
- const {data:archive,error}=await db.rpc("academic_performance_bootstrap");
- if(error||!record(archive))throw new Error("تعذر تحميل الأرشيف الأكاديمي.");
- const active=record(archive.active_timetable)?archive.active_timetable:null;
- const cells=active?.id?await fetchTeachingCells(String(active.id),principal,grant):[];
- const allClasses=Array.isArray(archive.school_classes)?archive.school_classes.map((x:any)=>String(x?.name||"").trim()).filter(Boolean):[];
- const scope=deriveAcademicScope(principal,grant,cells,allClasses);
+
+ let archive:Record<string,unknown>={};
+ let versionId:string|null=null;
+ if(loadArchive){
+  const {data,error}=await db.rpc("academic_performance_bootstrap");
+  if(error||!record(data))throw new Error("تعذر تحميل الأرشيف الأكاديمي.");
+  archive=data;
+  const active=record(archive.active_timetable)?archive.active_timetable:null;
+  versionId=active?.id?String(active.id):null;
+ }
+
+ const allowedSubjects=Array.isArray(grant?.allowed_subject_names)
+  ?grant.allowed_subject_names.map(String).filter(Boolean):[];
+ const {data:scopeData,error:scopeError}=await db.rpc("academic_performance_get_timetable_scope",{
+  p_version_id:versionId,
+  p_teacher_name:principal.name,
+  p_is_general_admin:principal.isGeneralAdmin,
+  p_is_subject_leader:grant?.is_subject_leader===true,
+  p_allowed_subject_names:allowedSubjects
+ });
+ if(scopeError||!record(scopeData))throw new Error("تعذر تحميل نطاق الصلاحيات الأكاديمية.");
+ const scope=compactScope(principal,grant,scopeData);
  return{principal,grant,scope,archive};
 }
 function validIsoDate(value:unknown):string|null{
@@ -79,7 +109,7 @@ async function handle(req:Request):Promise<Response>{
  let body:unknown;try{body=await req.json();}catch{return reply(400,{error:"بيانات الطلب غير صالحة."});}
  if(!record(body)||typeof body.action!=="string")return reply(400,{error:"نوع العملية المطلوبة غير صالح."});
  try{
-  const ctx=await authenticate(req);if(!ctx)return reply(401,{error:"انتهت الجلسة. أعد تسجيل الدخول إلى تطبيق المدرسة."});
+  const ctx=await authenticate(req,body.action==="bootstrap");if(!ctx)return reply(401,{error:"انتهت الجلسة. أعد تسجيل الدخول إلى تطبيق المدرسة."});
   const {principal,scope,archive}=ctx;
   if(body.action==="bootstrap"){
    if(!scope.canView)return reply(403,{error:"لا تملك صلاحية دخول منظومة التحصيل الدراسي."});
@@ -213,7 +243,7 @@ async function handle(req:Request):Promise<Response>{
   }
   return reply(400,{error:"العملية الأكاديمية المطلوبة غير مدعومة."});
  }catch(error){
-  console.error("Academic Performance request failed:",error instanceof Error?error.message:"unknown error");
+  console.error("Academic Performance request failed:",{action:body.action,error_code:safeErrorCode(error)});
   return reply(500,{error:"تعذر تنفيذ طلب التحصيل الدراسي حالياً."});
  }
 }
