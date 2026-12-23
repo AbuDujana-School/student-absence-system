@@ -1810,9 +1810,14 @@ assert.ok(dailySignaturePageSource.length > 0 &&
   !dailySignaturePageSource.includes('مدير المدرسة') &&
   !dailySignaturePageSource.includes('class="os-approvals"'),
   'Daily signature sheet must not append approval boxes or unrelated signatories');
-assert.ok(officialPrintCenter.includes('مراقب الدور</div>') &&
+const signatureFloorSource = officialPrintCenter.slice(
+  officialPrintCenter.indexOf('function signaturePages('),
+  officialPrintCenter.indexOf('function signatureHtml(')
+);
+assert.ok(signatureFloorSource.includes('var floorItems = model.floorMonitors.filter') &&
+  signatureFloorSource.includes('floorSectionHtml(pageFloors,pageFloorHeights)') &&
   officialPrintCenter.includes('state.floorMonitorAssignments') &&
-  officialPrintCenter.includes('i+=12'),
+  !signatureFloorSource.includes('standbyPeriods(date,scope).forEach'),
   'Daily signature sheet must include only the saved independent floor-monitor assignments, not the legacy reserve pool');
 assert.ok(html.includes('const activePeriods = new Set();') &&
   (html.match(/const periodValue = getExamPeriodId\(exam\);/g) || []).length >= 2 &&
