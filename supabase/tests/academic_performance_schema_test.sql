@@ -129,9 +129,9 @@ begin
      not has_function_privilege('service_role','public.academic_performance_sync_subjects_from_timetable()','EXECUTE') then
     raise exception 'Timetable subject synchronization RPC grants are not service-role-only';
   end if;
-  if has_function_privilege('anon','public.academic_performance_get_period_comparison(uuid[],text,text[],text[],text[])','EXECUTE') or
-     has_function_privilege('authenticated','public.academic_performance_get_period_comparison(uuid[],text,text[],text[],text[])','EXECUTE') or
-     not has_function_privilege('service_role','public.academic_performance_get_period_comparison(uuid[],text,text[],text[],text[])','EXECUTE') then
+  if has_function_privilege('anon','public.academic_performance_get_period_comparison(uuid[],text,text,text[],text[],text[])','EXECUTE') or
+     has_function_privilege('authenticated','public.academic_performance_get_period_comparison(uuid[],text,text,text[],text[],text[])','EXECUTE') or
+     not has_function_privilege('service_role','public.academic_performance_get_period_comparison(uuid[],text,text,text[],text[],text[])','EXECUTE') then
     raise exception 'Academic period comparison RPC grants are not service-role-only';
   end if;
   if has_function_privilege('anon','public.academic_performance_list_improvement_plans(uuid,text[],text[],boolean)','EXECUTE') or
@@ -470,6 +470,16 @@ begin
   if jsonb_array_length(v_period_comparison->'periods')<>2 or
      v_period_comparison->'cohort'->>'union_student_count' is null then
     raise exception 'Academic period comparison did not return both period summaries and cohort overlap: %',v_period_comparison;
+  end if;
+  v_period_comparison := public.academic_performance_get_period_comparison(
+    array[v_period_id,(select id from academic_performance.academic_periods where academic_year_id=v_year_id and term_code='second' limit 1)],
+    null,'اللغة العربية',null,null,null
+  );
+  if exists(
+    select 1 from jsonb_array_elements(v_period_comparison->'subjects') as subject(value)
+     where value->>'subject_name'<>'اللغة العربية'
+  ) then
+    raise exception 'Subject-scoped period comparison returned rows for another subject: %',v_period_comparison;
   end if;
   v_period_analytics := public.academic_performance_get_period_analytics(
     v_period_id,null,null,null,null
