@@ -94,4 +94,9 @@ test("offline account lookup remains independent of the last online principal", 
   assert.match(login, /if \(useLegacyLogin\)/);
   assert.match(login, /findUserByPinWithRecord\(pin\)/);
   assert.doesNotMatch(login, /isOfflineSnapshotAuthorizedForUser|principal.?scoped/i);
+
+  // A per-principal cleanup must never discard the shared offline credential directory.
+  const privateCacheCleanup = html.match(/function clearPrivateReadCacheForScopeChange\(\)\s*\{[\s\S]*?\n\}/)?.[0] || "";
+  assert.doesNotMatch(privateCacheCleanup, /db\.teachers\s*=\s*\[\]/);
+  assert.doesNotMatch(html, /db\.teachers\s*=\s*\[\]\s*;/);
 });
