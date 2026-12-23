@@ -477,6 +477,41 @@ test("custom supervisor access is restricted to selected classes and subjects",a
  expect(saved.allowed_subject_names).toEqual(["اللغة العربية"]);
  expect(saved.allowed_class_subjects).toEqual(["1/9\u001fاللغة العربية","2/9\u001fاللغة العربية"]);
 });
+test("custom supervisors see only read-only reports and cannot open improvement-plan workflows",async({page})=>{
+ const token="f".repeat(64);let planListCalls=0,planWriteCalls=0;
+ await page.addInitScript(value=>sessionStorage.setItem("abuDujana_appSession",value),token);
+ await page.route("**/functions/v1/academic-performance",async route=>{
+  if(route.request().method()==="OPTIONS"){
+   await route.fulfill({status:204,headers:{"access-control-allow-origin":"*","access-control-allow-methods":"POST, OPTIONS","access-control-allow-headers":"authorization, apikey, content-type"}});return;
+  }
+  const body=route.request().postDataJSON();let result={};
+  if(body.action==="bootstrap")result={
+   principal:{type:"custom",name:"مشرف زائر",is_general_admin:false},
+   capabilities:{can_view:true,can_import:false,can_approve:false,can_manage_access:false},
+   scope:{classes:["1/9"],subjects:["اللغة العربية"],class_subjects:["1/9\\u001fاللغة العربية"]},
+   archive:{academic_years:[{id:"year",label:"2026/2027",status:"active"}],
+    academic_periods:[{id:"period",academic_year_id:"year",term_code:"first",status:"awaiting_results"}],
+    academic_subjects:[{id:"ar",name:"اللغة العربية",aliases:[],is_active:true}],school_classes:[]}
+  };
+  else if(body.action==="list_imports")result={imports:[]};
+  else if(body.action==="plan_list"){planListCalls++;result={plans:[]};}
+  else if(["plan_save","plan_approve","plan_action_update","plan_evidence_add"].includes(body.action)){planWriteCalls++;result={};}
+  else result={};
+  await route.fulfill({status:200,headers:{"access-control-allow-origin":"*","content-type":"application/json"},body:JSON.stringify(result)});
+ });
+ await page.goto(origin+"/academic-performance/academic-performance.html");
+ await expect(page.locator("#improvementPlansPanel")).toBeHidden();
+ await expect(page.locator("#planDraftForm")).toBeHidden();
+ await expect(page.locator("#academicReportsPanel")).toBeVisible();
+ await expect(page.locator('#reportType option[value="improvement_plans"]')).toBeDisabled();
+ await expect(page.locator('#reportType option[value="supervisory_visit_pack"]')).toBeDisabled();
+ expect(planListCalls).toBe(0);
+ await page.locator("#reportType").evaluate(select=>{select.value="improvement_plans";});
+ await page.locator("#generateAcademicReport").click();
+ await expect(page.locator("#academicReportStatus")).toContainText("خارج نطاق صلاحية المشرف");
+ expect(planListCalls).toBe(0);
+ expect(planWriteCalls).toBe(0);
+});
 test("real Web Worker parses a multi-row XLSX and computes SHA-256 off the page thread",async({page})=>{
  await page.addInitScript(value=>sessionStorage.setItem("abuDujana_appSession",value),"e".repeat(64));
  await page.route("**/functions/v1/academic-performance",async route=>{
