@@ -21,7 +21,7 @@ test("standalone page renders without the main index and accepts multiple Excel 
  const forbidden=[];page.on("request",request=>{if(/supabase\.co|student-affairs|app_data_gateway/i.test(request.url()))forbidden.push(request.url());});
  await page.goto(origin+"/academic-performance/academic-performance.html");
  await expect(page.getByRole("heading",{name:/التحصيل الدراسي/})).toBeVisible();
- await expect(page.getByText("مرحلة المعاينة المحلية")).toBeVisible();
+ await expect(page.getByText("معاينة محلية — لا يتم رفع الملفات")).toBeVisible();
  await page.locator("#academicYear").fill("2026/2027");await page.locator("#academicTerm").selectOption("first");await page.locator("#className").fill("1/9");
  await page.locator("#excelFiles").setInputFiles([
   {name:"نتائج-العربية.xlsx",mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",buffer:Buffer.from("sample-one")},
@@ -41,12 +41,12 @@ test("a corrupt workbook does not prevent parsing the remaining files and approv
  await page.locator("#processFiles").click();await expect(page.locator("#resultsPanel")).toBeVisible({timeout:15000});
  const displayedFileCount=await page.locator("#fileCount").innerText();const normalizedFileCount=displayedFileCount.replace(/[٠-٩]/g,digit=>String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));expect(normalizedFileCount).toBe("2 ملفات");await expect(page.locator(".ap-file-card-error")).toContainText("ملف Excel تجريبي تالف");
  await expect(page.locator(".ap-file-card:not(.ap-file-card-error)")).toContainText("درجة رقمية");
- await expect(page.getByRole("button",{name:"اعتماد النتائج"})).toBeDisabled();await expect(page.locator("#processingTitle")).toContainText("اكتملت الدفعة");
+ await expect(page.locator("#stageFiles")).toBeDisabled();await expect(page.locator("#processingTitle")).toContainText("اكتملت الدفعة");
 });
 test("reuses the existing app session and populates academic context from the scoped archive",async({page})=>{
  const token="a".repeat(64);
  await page.addInitScript(value=>sessionStorage.setItem("abuDujana_appSession",value),token);
- let requestHeaders=null,requestBody=null;
+ const capturedRequests=[];
  await page.route("**/functions/v1/academic-performance",async route=>{
   if(route.request().method()==="OPTIONS"){
    await route.fulfill({status:204,headers:{
@@ -56,8 +56,7 @@ test("reuses the existing app session and populates academic context from the sc
    }});
    return;
   }
-  requestHeaders=route.request().headers();
-  requestBody=route.request().postDataJSON();
+  capturedRequests.push({headers:route.request().headers(),body:route.request().postDataJSON()});
   await route.fulfill({
    status:200,
    headers:{"access-control-allow-origin":"*","content-type":"application/json"},
@@ -89,8 +88,10 @@ test("reuses the existing app session and populates academic context from the sc
  await expect(page.locator("#academicTerm option")).toHaveCount(2);
  await page.locator("#academicTerm").selectOption("period-second");
  await page.locator("#classNameSelect").selectOption("2/9");
- expect(requestHeaders.authorization).toBe("Bearer "+token);
- expect(requestBody).toEqual({action:"bootstrap"});
+ expect(capturedRequests.length).toBeGreaterThan(0);
+ expect(capturedRequests[0].headers.authorization).toBe("Bearer "+token);
+ expect(capturedRequests[0].body).toEqual({action:"bootstrap"});
+ expect(capturedRequests.some(request=>request.body.action==="list_imports"&&request.body.period_id==="period-second")).toBeTruthy();
  const storage=await page.evaluate(()=>({
   session:sessionStorage.getItem("abuDujana_appSession"),
   local:localStorage.getItem("abuDujana_appSession")
