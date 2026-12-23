@@ -3280,7 +3280,7 @@
     };
   }
 
-  function getReserveTeacherContext() {
+  function getReserveTeacherContext(options = {}) {
     return withActiveCommitteeDutyRead(() => {
     // Reserve periods must come from the expanded, effective committee schedule.
     // Raw Grade 11 exam rows can have an empty periodId even when each class has
@@ -3320,7 +3320,7 @@
       id:String(teacher.id),
       name:String(teacher.name || '').trim()
     })).filter(teacher => teacher.name);
-    const officialLedgers = getOfficialIndependentLedgerSnapshot();
+    const officialLedgers = options.officialLedgers || getOfficialIndependentLedgerSnapshot();
     const canOpen = examCloudAccess?.canManage === true &&
       examCloudAccess?.isGeneralAdmin === true && !EXAM_COMMITTEES_VIEWER_MODE;
     return {
@@ -3396,7 +3396,8 @@
   }
 
   async function saveReserveTeacherSelection(date, periodId, selectedIds, manualNames) {
-    const context = getReserveTeacherContext();
+    const officialLedgers = getOfficialIndependentLedgerSnapshot();
+    const context = getReserveTeacherContext({ officialLedgers });
     if (!context.canOpen || !context.editable || !window.ExamControlCloud?.saveReserveAssignments) {
       showToast('تعذر فتح سجل الاحتياط المستقل؛ تحقق من صلاحية مدير النظام واتصال الكنترول.', 'warning');
       return false;
@@ -3411,7 +3412,6 @@
     const ids = [...new Set((Array.isArray(selectedIds) ? selectedIds : [])
       .map(value => String(value || '').trim()).filter(Boolean))];
     const selectedNames = [];
-    const officialLedgers = getOfficialIndependentLedgerSnapshot();
     const available = new Map(getAvailableReserveTeachers(keyDate,keyPeriod, {
       context, officialLedgers
     }).map(person => [person.id,person]));
@@ -3472,6 +3472,18 @@
   window.ExamReserveManagerAPI = {
     getContext:getReserveTeacherContext,
     getAvailable:getAvailableReserveTeachers,
+    getCandidateSnapshot:function() {
+      return withActiveCommitteeDutyRead(() => {
+        const officialLedgers = getOfficialIndependentLedgerSnapshot();
+        return { context:getReserveTeacherContext({ officialLedgers }), officialLedgers };
+      });
+    },
+    getAvailableFromSnapshot:function(snapshot, date, periodId) {
+      if (!snapshot?.context || !snapshot?.officialLedgers) return [];
+      return getAvailableReserveTeachers(date, periodId, {
+        context:snapshot.context, officialLedgers:snapshot.officialLedgers
+      });
+    },
     save:saveReserveTeacherSelection
   };
   window.ExamFloorMonitorManagerAPI = {
