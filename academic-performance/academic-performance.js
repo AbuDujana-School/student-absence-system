@@ -1004,6 +1004,7 @@ function renderImprovementPlans(plans){
   const actions=el("div","ap-plan-actions");
   for(const action of plan.actions||[]){
    const item=el("div","ap-plan-action");
+   item.dataset.actionId=String(action.id);
    item.append(el("strong","",action.action_title),el("small","",(action.responsible_name||"دون مسؤول محدد")+(action.due_date?" • "+action.due_date:"")));
    const controls=el("div","ap-plan-action-controls"),status=document.createElement("select"),note=document.createElement("textarea"),save=el("button","ap-secondary","حفظ الإجراء");
    for(const [value,label] of [["pending","لم يبدأ"],["in_progress","قيد التنفيذ"],["completed","مكتمل"],["cancelled","ملغى"]])status.append(option(label,value));
@@ -1071,17 +1072,16 @@ async function addPlanEvidence(actionId,evidenceType,evidenceNote){
      return duplicate?action:{...action,evidence:[...current,savedEvidence]};
     })
    }));
-   if(cacheUpdated){
-    improvementPlanCache.set(periodId,nextPlans);
-    renderImprovementPlans(nextPlans);
-   }
+   if(cacheUpdated)improvementPlanCache.set(periodId,nextPlans);
   }
-  if(!cacheUpdated){
-   const evidenceList=[...document.querySelectorAll(".ap-plan-evidence-list")]
-    .find(element=>element.dataset.actionId===String(actionId));
-   if(evidenceList)evidenceList.append(el("p","",savedEvidence.evidence_type+" • "+savedEvidence.evidence_note));
+  const actionItem=[...document.querySelectorAll(".ap-plan-action")]
+   .find(element=>element.dataset.actionId===String(actionId));
+  const evidenceList=actionItem?.querySelector(".ap-plan-evidence-list");
+  if(evidenceList){
+   evidenceList.append(el("p","",savedEvidence.evidence_type+" • "+savedEvidence.evidence_note));
+  }else{
    improvementPlanCache.delete(periodId);
-   if(!evidenceList)await loadImprovementPlans(true);
+   await loadImprovementPlans(true);
   }
   $("improvementPlansStatus").textContent="تم حفظ الشاهد وتحديث الخطة.";
  }catch(error){alert(error?.message||"تعذر حفظ الشاهد.");}
