@@ -688,6 +688,7 @@ async function loadTeacherCandidates(item,container){
    verify.addEventListener("click",async()=>{
     const selected=[...select.selectedOptions].map(o=>Number(o.value)).filter(Number.isSafeInteger);
     if(!selected.length){alert("اختر معلماً واحداً على الأقل.");return;}
+    if(selected.length>10){alert("يمكن توثيق عشرة معلمين كحد أقصى للمادة الواحدة.");return;}
     const manual=source!=="timetable_verified";
     if(manual&&!window.confirm("هذا إسناد يدوي وليس مستخرجاً من نسخة الجدول. هل تؤكد صحته؟"))return;
     verify.disabled=true;
@@ -745,9 +746,17 @@ async function openImportReview(item){
   renderGradeDistribution(analytics,panel);
   const assignment=el("section","ap-assignment-box");
   assignment.append(el("h4","","توثيق معلم المادة من الجدول المدرسي"));
-  const assignmentButton=el("button","ap-secondary","قراءة إسناد المعلم");assignmentButton.type="button";
-  const assignmentBody=el("div","");assignmentButton.addEventListener("click",()=>void loadTeacherCandidates(item,assignmentBody));
-  assignment.append(assignmentButton,assignmentBody);panel.append(assignment);
+  if(item.status==="review"){
+   const assignmentButton=el("button","ap-secondary","قراءة إسناد المعلم");assignmentButton.type="button";
+   const assignmentBody=el("div","");
+   assignmentButton.addEventListener("click",()=>void loadTeacherCandidates(item,assignmentBody));
+   assignment.append(assignmentButton,assignmentBody);
+  }else if(item.status==="approved"){
+   assignment.append(el("p","ap-review-muted","حالة الإسناد المحفوظة: "+String(response.context?.teacher_assignment_status||item.teacher_assignment_status||"موثقة")));
+  }else{
+   assignment.append(el("p","ap-review-muted","يتاح توثيق إسناد المعلم بعد إنهاء تجهيز المراجعة."));
+  }
+  panel.append(assignment);
   const tableWrap=el("div","ap-review-table-wrap");
   const table=document.createElement("table");table.className="ap-review-table";
   const thead=document.createElement("thead"),headRow=document.createElement("tr");
@@ -769,7 +778,10 @@ async function openImportReview(item){
    });actions.append(finalize);
   }
   if(item.status==="review"&&liveBootstrap?.capabilities?.can_approve===true){
-   const approve=el("button","ap-primary","اعتماد النتائج رسمياً");approve.type="button";
+   const assignmentReady=["resolved","unassigned_confirmed"].includes(String(response.context?.teacher_assignment_status||item.teacher_assignment_status||""));
+   const ready=Number(analytics.unresolved||0)===0&&analytics.grade_scale_configured===true&&assignmentReady;
+   const approve=el("button","ap-primary",ready?"اعتماد النتائج رسمياً":"استكمال شروط الاعتماد أولاً");approve.type="button";approve.disabled=!ready;
+   if(!ready)panel.append(el("p","ap-review-warning","لا يتاح الاعتماد قبل ضبط معيار التقديرات، وحل جميع المطابقات، وتوثيق إسناد المعلم."));
    approve.addEventListener("click",async()=>{
     if(!window.confirm("سيتم اعتماد هذه النسخة وإدراجها في السجل الأكاديمي الرسمي. هل راجعت المطابقات والمعيار وإسناد المعلم؟"))return;
     approve.disabled=true;
