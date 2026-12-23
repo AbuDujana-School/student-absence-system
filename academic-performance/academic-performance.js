@@ -865,7 +865,7 @@ async function openImportReview(item){
 
 async function createAcademicSubject(){
  const name=$("academicSubjectName").value.trim();
- const aliases=$("academicSubjectAliases").value.split(",").map(value=>value.trim()).filter(Boolean);
+ const aliases=$("academicSubjectAliases").value.split(/[,،]/).map(value=>value.trim()).filter(Boolean);
  if(name.length<2){alert("اكتب اسم المادة بصورة صحيحة.");return;}
  if(aliases.length>30){alert("الحد الأقصى ثلاثون اسماً بديلاً.");return;}
  $("addAcademicSubject").disabled=true;
