@@ -614,6 +614,7 @@ begin
   v_batch_context := public.academic_performance_get_batch_context(v_batch_id);
   if v_batch_context->>'academic_year_id' <> v_year_id::text or
      v_batch_context->>'class_name' <> '1/9' or
+     v_batch_context->>'timetable_version_id'<>'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' or
      (v_batch_context->>'expected_file_count')::integer <> 2 then
     raise exception 'Batch context RPC returned an invalid scope: %',v_batch_context;
   end if;
