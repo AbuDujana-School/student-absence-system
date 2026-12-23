@@ -248,7 +248,7 @@ function inspectWorkbookFile(file,targetClass,roster,catalogue){
   return{
     fileName:file.fileName,sha256:file.sha256||null,
     sheets:(Array.isArray(file.sheets)?file.sheets:[]).map(sheet=>{
-      const extraction=extractRecords(sheet.rows,sheet.name);
+      const extraction=sheet.extraction||extractRecords(sheet.rows,sheet.name);
       const subject=suggestSubject(file.fileName,sheet.name,catalogue||[]);
       const matches=extraction.ok&&Array.isArray(roster)
         ?extraction.records.map(record=>({...record,match:matchStudentByFullName(record.originalName,targetClass,roster)}))
