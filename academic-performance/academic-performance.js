@@ -568,6 +568,8 @@ function renderPeriodAnalytics(data){
   ["class_name","student_count","result_count","average_normalized_score","pass_rate"]);
  renderTable("periodSubjectTable",["المادة","الشعبة","الطلاب","متوسط النسب","نسبة النجاح"],analytics.subjects||[],
   ["subject_name","class_name","student_count","average_normalized_score","pass_rate"]);
+ renderTable("periodTopStudents",["المادة","الشعبة","الطالب","النسبة","التقدير","الترتيب"],analytics.top_students||[],
+  ["subject_name","class_name","student_name","normalized_score","grade_label_snapshot","subject_rank"]);
  const risk=$("periodRiskList");risk.replaceChildren();
  const riskRows=Array.isArray(analytics.students_at_risk)?analytics.students_at_risk:[];
  if(!riskRows.length)risk.append(renderHistoryEmpty("لا توجد حالات تعثر في النتائج المعتمدة لهذه الفترة."));
