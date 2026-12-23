@@ -96,7 +96,7 @@ test("comparison report passes the selected subject scope to the comparison RPC"
 
 test("generates, saves and reopens a scoped academic report without eager archive reads",async({page})=>{
  const token="a".repeat(64),reportId="33333333-3333-4333-8333-333333333333";
- let savedSnapshot=null,archiveReads=0,saveCalls=0;
+ let savedSnapshot=null,archiveReads=0,saveCalls=0,lastReportSaveId=null;
  const periodId="11111111-1111-4111-8111-111111111111",yearId="22222222-2222-4222-8222-222222222222";
  await page.addInitScript(value=>sessionStorage.setItem("abuDujana_appSession",value),token);
  await page.route("**/functions/v1/academic-performance",async route=>{
@@ -122,7 +122,7 @@ test("generates, saves and reopens a scoped academic report without eager archiv
    relative_strengths:[],relative_followups:[]
   }};
   else if(body.action==="report_list"){archiveReads++;result={reports:[{id:reportId,title:"التقرير العام للتحصيل الدراسي",report_type:"overall",latest_version:saveCalls||1,generated_at:"2026-12-23",versions:[{version_number:saveCalls||1,generated_at:"2026-12-23"}]}]};}
-  else if(body.action==="report_save"){saveCalls++;savedSnapshot=body.snapshot;result={saved_report:{id:reportId,version:saveCalls,title:body.title,source_import_count:2}};}
+  else if(body.action==="report_save"){saveCalls++;lastReportSaveId=body.report_id||null;savedSnapshot=body.snapshot;result={saved_report:{id:reportId,version:saveCalls,title:body.title,source_import_count:2}};}
   else if(body.action==="report_get")result={saved_report:{report:{id:reportId},version:{version_number:body.version||1,snapshot:savedSnapshot}}};
   else if(body.action==="list_imports")result={imports:[]};
   else result={};
@@ -139,9 +139,14 @@ test("generates, saves and reopens a scoped academic report without eager archiv
  await page.getByRole("button",{name:"حفظ نسخة معتمدة"}).click();
  await expect(page.locator("#academicReportStatus")).toContainText("حُفظت النسخة رقم 1");
  await expect.poll(()=>archiveReads).toBe(0);
+ await page.getByRole("button",{name:"إنشاء التقرير"}).click();
+ await page.getByRole("button",{name:"حفظ نسخة معتمدة"}).click();
+ await expect(page.locator("#academicReportStatus")).toContainText("حُفظت النسخة رقم 2");
+ expect(lastReportSaveId).toBe(reportId);
+ await expect.poll(()=>archiveReads).toBe(0);
  await page.getByRole("button",{name:"تحديث الأرشيف"}).click();
  await expect.poll(()=>archiveReads).toBe(1);
- await expect(page.locator("#academicReportArchive")).toContainText("نسخة 1");
+ await expect(page.locator("#academicReportArchive")).toContainText("نسخة 2");
  await page.getByRole("button",{name:"فتح النسخة"}).click();
  await expect(page.locator("#academicReportStatus")).toContainText("تم فتح نسخة محفوظة");
  await expect(page.locator("#academicReportOutput")).toContainText("التقرير العام للتحصيل الدراسي");
