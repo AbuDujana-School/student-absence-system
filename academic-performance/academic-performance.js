@@ -1,9 +1,10 @@
 "use strict";
 const $=id=>document.getElementById(id);
-const input=$("excelFiles"),drop=$("dropzone"),button=$("processFiles");
+const input=$("excelFiles"),drop=$("dropzone"),button=$("processFiles"),stageButton=$("stageFiles");
+const gradeScalePanel=$("gradeScalePanel"),saveGradeScaleButton=$("saveGradeScale"),refreshImportsButton=$("refreshImports");
 const selected=[];
 const MAX_FILES_PER_BATCH=20,MAX_BATCH_BYTES=100*1024*1024,MAX_BATCH_ROWS=100000,MAX_BATCH_CELLS=1000000,WORKER_TIMEOUT_MS=120000;
-let parsed=[],busy=false;
+let parsed=[],busy=false,currentBatchId=null,lastImports=[];
 function status(value){$("selectionSummary").textContent=value;}
 function bytes(value){return value<1024?value+" B":value<1048576?(value/1024).toFixed(1)+" KB":(value/1048576).toFixed(1)+" MB";}
 function count(value){return new Intl.NumberFormat("ar-OM").format(value);}
@@ -35,6 +36,46 @@ async function academicRequest(action,payload={}){
  let data={};try{data=await response.json();}catch(error){}
  if(!response.ok)throw new Error(data.error||"تعذر التحقق من صلاحيات منظومة التحصيل.");
  return data;
+}
+async function academicUpload(payload,file){
+ const token=readAppSessionToken();
+ if(!token)throw new Error("افتح منظومة التحصيل من تطبيق المدرسة بعد تسجيل الدخول.");
+ const form=new FormData();
+ form.append("payload",JSON.stringify({action:"upload_source",...payload}));
+ form.append("file",file,file.name);
+ const response=await fetch(ACADEMIC_API_URL,{
+  method:"POST",
+  headers:{apikey:ACADEMIC_API_KEY,Authorization:"Bearer "+token},
+  body:form,cache:"no-store",credentials:"omit"
+ });
+ let data={};try{data=await response.json();}catch(error){}
+ if(!response.ok)throw new Error(data.error||"تعذر حفظ الملف الأصلي في الأرشيف الخاص.");
+ return data;
+}
+function currentAcademicContext(){
+ const periodId=liveBootstrap?$("academicTerm").value:"";
+ const className=liveBootstrap?$("classNameSelect").value:$("className").value.trim();
+ return{periodId,className};
+}
+function currentSubjects(){
+ return Array.isArray(liveBootstrap?.archive?.academic_subjects)?liveBootstrap.archive.academic_subjects:[];
+}
+function subjectById(id){
+ return currentSubjects().find(subject=>subject.id===id)||null;
+}
+function stageLabelForClass(className){
+ const parts=String(className||"").split("/");
+ const values=parts.map(value=>Number(value));
+ const grade=values.find(value=>Number.isInteger(value)&&value>=7&&value<=12)||values[0]||values[1];
+ const labels={7:"السابع",8:"الثامن",9:"التاسع",10:"العاشر",11:"الحادي عشر",12:"الثاني عشر"};
+ return labels[grade]?"الصف "+labels[grade]:"الصف "+grade;
+}
+function updateStageButton(){
+ if(!stageButton)return;
+ const canImport=liveBootstrap?.capabilities?.can_import===true;
+ const validSheets=parsed.flatMap(result=>result.error?[]:(result.inspected?.sheets||[]).filter(sheet=>sheet.extraction?.ok));
+ const allConfirmed=validSheets.length>0&&validSheets.every(sheet=>Boolean(sheet.selectedSubjectId));
+ stageButton.disabled=!canImport||busy||!parsed.length||Boolean(contextError())||!allConfirmed;
 }
 function option(label,value,disabled=false){
  const node=document.createElement("option");
@@ -90,8 +131,19 @@ function applyLiveBootstrap(data){
   classSelect.value=classes[0];
   $("className").hidden=true;classSelect.hidden=false;
  }
+ const canImport=data?.capabilities?.can_import===true;
+ const canApprove=data?.capabilities?.can_approve===true;
  $("apiConnectionStatus").textContent="جلسة التطبيق موثّقة • نطاق الصلاحيات محمّل";
  $("apiConnectionStatus").setAttribute("data-state","connected");
+ $("moduleNoticeTitle").textContent=canImport?"اتصال موثّق • حفظ ومراجعة النتائج متاح":"اتصال موثّق • العرض ضمن الصلاحيات الممنوحة";
+ $("moduleNoticeMessage").textContent=canImport
+  ?"تُقرأ ملفات Excel داخل عامل مستقل، ثم تُرفع نسخها الأصلية إلى تخزين أكاديمي خاص. لا تعتمد أي نتيجة حتى تُحل المطابقات والأخطاء ويُوثق إسناد المعلم."
+  :"تم تحميل الأرشيف ونطاق العرض. لا تظهر عمليات رفع النتائج أو اعتمادها إلا للمستخدمين المخولين.";
+ gradeScalePanel.hidden=!canImport;
+ const subjectSelect=$("gradeScaleSubject");subjectSelect.replaceChildren();
+ for(const subject of(data?.archive?.academic_subjects||[]))subjectSelect.append(option(subject.name,subject.id));
+ if(!subjectSelect.value&&subjectSelect.options.length)subjectSelect.value=subjectSelect.options[0].value;
+ updateStageButton();
 }
 async function loadAcademicBootstrap(){
  if(!readAppSessionToken()){
@@ -131,8 +183,9 @@ function contextError(){
 }
 function updateSelection(){
  const size=selected.reduce((sum,file)=>sum+file.size,0);
- status(selected.length?selected.length+" ملف • "+bytes(size)+" • معاينة على هذا الجهاز":"لم يتم اختيار ملفات بعد");
+ status(selected.length?selected.length+" ملف • "+bytes(size)+(liveBootstrap?" • جاهز للقراءة والحفظ وفق الصلاحية":" • معاينة على هذا الجهاز"):"لم يتم اختيار ملفات بعد");
  button.disabled=!selected.length||busy||Boolean(contextError());
+ updateStageButton();
 }
 function addFiles(list){
  const candidates=Array.from(list||[]),known=new Set(selected.map(file=>file.name+"|"+file.size+"|"+file.lastModified));
