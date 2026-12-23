@@ -2977,9 +2977,10 @@
       }
       return saved;
     } finally {
+      // The floor-monitor dialog owns the edited day and redraws that view once
+      // its save promise settles. Do not rebuild the hidden manager details and
+      // orphan panel here as well; they are refreshed when the dialog closes.
       floorMonitorLedgerSaving = false;
-      renderGlobalFloorMonitorOrphans();
-      if (activeDate) renderDetails(activeDate);
     }
   }
 
@@ -3471,7 +3472,10 @@
       return saved;
     } finally {
       saving = false;
-      if (activeDate) renderDetails(activeDate);
+      // Only the standby panel depends on this ledger. Rebuilding committee rows,
+      // seat policies and floor-monitor controls behind the reserve dialog was
+      // unnecessary work on every save.
+      if (activeDate) renderStandbyAssignments(activeDate);
     }
   }
 
