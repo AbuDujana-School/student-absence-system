@@ -490,13 +490,99 @@ as $$
   );
 $$;
 
+-- Compact timetable scope avoids transferring hundreds of weekly cells on every API action.
+create or replace function public.academic_performance_get_timetable_scope(
+  p_version_id uuid,
+  p_teacher_name text,
+  p_is_general_admin boolean,
+  p_is_subject_leader boolean,
+  p_allowed_subject_names text[]
+)
+returns jsonb
+language sql
+stable
+security invoker
+set search_path = pg_catalog
+as $
+  with chosen_version as (
+    select coalesce(
+      p_version_id,
+      (select v.id from public.timetable_weekly_versions v
+        where v.status='active'
+        order by v.version desc,v.activated_at desc nulls last
+        limit 1)
+    ) as version_id
+  ),
+  school_classes as (
+    select coalesce(array_agg(c.name order by c.name),'{}'::text[]) as names
+      from public.classes c
+  ),
+  catalogue_subjects as (
+    select coalesce(array_agg(s.name order by s.name),'{}'::text[]) as names
+      from academic_performance.academic_subjects s
+     where s.is_active=true
+  ),
+  filtered_pairs as (
+    select distinct btrim(section.value) as class_name,btrim(c.subject) as subject_name
+      from chosen_version v
+      join public.timetable_weekly_cells c on c.version_id=v.version_id
+      cross join lateral jsonb_array_elements_text(c.class_sections) as section(value)
+     where not coalesce(p_is_general_admin,false)
+       and c.cell_status='teaching'
+       and c.match_status='matched'
+       and (
+         (coalesce(p_is_subject_leader,false)
+          and c.subject=any(coalesce(p_allowed_subject_names,'{}'::text[])))
+         or
+         (not coalesce(p_is_subject_leader,false)
+          and c.matched_teacher_name=btrim(coalesce(p_teacher_name,'')))
+       )
+       and length(btrim(section.value))>0
+       and length(btrim(c.subject))>0
+  ),
+  regular_scope as (
+    select
+      coalesce(array_agg(distinct class_name order by class_name),'{}'::text[]) as classes,
+      coalesce(array_agg(distinct subject_name order by subject_name),'{}'::text[]) as subjects,
+      coalesce(array_agg(distinct class_name||chr(31)||subject_name
+                         order by class_name||chr(31)||subject_name),'{}'::text[]) as pairs
+      from filtered_pairs
+  ),
+  leader_scope as (
+    select
+      coalesce(array_agg(distinct cls order by cls),'{}'::text[]) as classes,
+      coalesce(array_agg(distinct sub order by sub),'{}'::text[]) as subjects,
+      coalesce(array_agg(distinct cls||chr(31)||sub order by cls||chr(31)||sub),'{}'::text[]) as pairs
+      from unnest((select names from school_classes)) as cls
+      cross join unnest(coalesce(p_allowed_subject_names,'{}'::text[])) as sub
+  )
+  select jsonb_build_object(
+    'active_timetable_id',(select version_id from chosen_version),
+    'school_classes',to_jsonb((select names from school_classes)),
+    'classes',case
+      when coalesce(p_is_general_admin,false) then to_jsonb((select names from school_classes))
+      when coalesce(p_is_subject_leader,false) then to_jsonb((select classes from leader_scope))
+      else to_jsonb((select classes from regular_scope)) end,
+    'subjects',case
+      when coalesce(p_is_general_admin,false) then to_jsonb((select names from catalogue_subjects))
+      when coalesce(p_is_subject_leader,false) then to_jsonb((select subjects from leader_scope))
+      else to_jsonb((select subjects from regular_scope)) end,
+    'class_subjects',case
+      when coalesce(p_is_general_admin,false) then '[]'::jsonb
+      when coalesce(p_is_subject_leader,false) then to_jsonb((select pairs from leader_scope))
+      else to_jsonb((select pairs from regular_scope)) end
+  );
+$;
+
 revoke all on function academic_performance.capture_matched_student_name() from public,anon,authenticated;
 revoke all on function public.academic_performance_match_student_names(uuid,text,jsonb) from public,anon,authenticated;
 revoke all on function public.academic_performance_resolve_result_match(uuid,bigint,text,boolean) from public,anon,authenticated;
 revoke all on function public.academic_performance_get_student_timeline(bigint,text[],text[],text[],boolean,integer,integer) from public,anon,authenticated;
+revoke all on function public.academic_performance_get_timetable_scope(uuid,text,boolean,boolean,text[]) from public,anon,authenticated;
 revoke all on function public.academic_performance_verify_teacher_assignments(uuid,jsonb,boolean,boolean,boolean,text) from public,anon,authenticated;
 
 grant execute on function public.academic_performance_match_student_names(uuid,text,jsonb) to service_role;
 grant execute on function public.academic_performance_resolve_result_match(uuid,bigint,text,boolean) to service_role;
 grant execute on function public.academic_performance_get_student_timeline(bigint,text[],text[],text[],boolean,integer,integer) to service_role;
+grant execute on function public.academic_performance_get_timetable_scope(uuid,text,boolean,boolean,text[]) to service_role;
 grant execute on function public.academic_performance_verify_teacher_assignments(uuid,jsonb,boolean,boolean,boolean,text) to service_role;
