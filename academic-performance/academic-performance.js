@@ -809,8 +809,11 @@ async function saveAcademicReport(){
   });
   snapshot.report_id=result.saved_report.id;
   const cached=reportArchiveCache.get(snapshot.period_id)||[];
+  const prior=cached.find(item=>item.id===result.saved_report.id);
   const savedItem={id:result.saved_report.id,title:result.saved_report.title,report_type:snapshot.report_type,
-   latest_version:result.saved_report.version,generated_at:snapshot.generated_at};
+   latest_version:result.saved_report.version,generated_at:snapshot.generated_at,
+   versions:[{version_number:result.saved_report.version,generated_at:snapshot.generated_at},
+    ...(prior?.versions||[]).filter(version=>Number(version.version_number)!==Number(result.saved_report.version))]};
   const next=[savedItem,...cached.filter(item=>item.id!==savedItem.id)];
   reportArchiveCache.set(snapshot.period_id,next);renderReportArchive(next);
   $("academicReportStatus").textContent="حُفظت النسخة رقم "+result.saved_report.version+" في الأرشيف مع مصادرها.";
@@ -831,8 +834,12 @@ function renderReportArchive(reports){
  for(const report of reports){
   const item=el("div","ap-report-archive-item"),info=el("div","");
   info.append(el("strong","",report.title),el("small","",(reportTitles[report.report_type]||report.report_type)+" • نسخة "+report.latest_version+" • "+(report.generated_at||"")));
-  const button=el("button","ap-secondary","فتح النسخة");button.type="button";button.addEventListener("click",()=>void openSavedAcademicReport(report.id,report.latest_version));
-  item.append(info,button);host.append(item);
+  const versions=Array.isArray(report.versions)&&report.versions.length?report.versions:[{version_number:report.latest_version,generated_at:report.generated_at}];
+  const versionSelect=el("select","ap-secondary");
+  for(const version of versions)versionSelect.append(option("نسخة "+version.version_number,version.version_number));
+  const button=el("button","ap-secondary","فتح النسخة");button.type="button";
+  button.addEventListener("click",()=>void openSavedAcademicReport(report.id,Number(versionSelect.value)));
+  item.append(info,versionSelect,button);host.append(item);
  }
 }
 async function openSavedAcademicReport(reportId,version){
