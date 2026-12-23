@@ -389,7 +389,8 @@ async function handle(req:Request):Promise<Response>{
    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(periodId))return reply(400,{error:"الفترة الدراسية غير صالحة."});
    const {data,error}=await db.rpc("academic_performance_list_reports",{
     p_period_id:periodId,p_allowed_class_names:principal.isGeneralAdmin?null:scope.classes,
-    p_allowed_subject_names:principal.isGeneralAdmin?null:scope.subjects,p_is_general_admin:principal.isGeneralAdmin
+    p_allowed_subject_names:principal.isGeneralAdmin?null:scope.subjects,
+    p_allowed_class_subjects:principal.isGeneralAdmin?null:scope.classSubjects,p_is_general_admin:principal.isGeneralAdmin
    });
    if(error)throw error;
    return reply(200,{reports:data||[]});
@@ -402,7 +403,8 @@ async function handle(req:Request):Promise<Response>{
    const {data,error}=await db.rpc("academic_performance_get_report_snapshot",{
     p_report_id:reportId,p_version_number:Number.isInteger(version)&&version>0?version:null,
     p_allowed_class_names:principal.isGeneralAdmin?null:scope.classes,
-    p_allowed_subject_names:principal.isGeneralAdmin?null:scope.subjects,p_is_general_admin:principal.isGeneralAdmin
+    p_allowed_subject_names:principal.isGeneralAdmin?null:scope.subjects,
+    p_allowed_class_subjects:principal.isGeneralAdmin?null:scope.classSubjects,p_is_general_admin:principal.isGeneralAdmin
    });
    if(error)throw error;
    return reply(200,{saved_report:data});
@@ -418,6 +420,7 @@ async function handle(req:Request):Promise<Response>{
    const scopeType=String(body.scope_type||""),scopeKey=String(body.scope_key||"").trim();
    if(!principal.isGeneralAdmin&&!((scopeType==="class"&&scope.classes.includes(scopeKey))||(scopeType==="subject"&&scope.subjects.includes(scopeKey))||(scopeType==="student")))
     return reply(403,{error:"نطاق التقرير خارج صلاحياتك."});
+   if(scopeType==="student"&&!/^\\d{1,18}$/.test(scopeKey))return reply(400,{error:"معرّف الطالب غير صالح."});
    const reportId=body.report_id?String(body.report_id):null;
    if(reportId&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(reportId))return reply(400,{error:"معرّف التقرير غير صالح."});
    const {data,error}=await db.rpc("academic_performance_save_report_snapshot",{
@@ -427,6 +430,7 @@ async function handle(req:Request):Promise<Response>{
     p_source_metadata:record(body.source_metadata)?body.source_metadata:{},
     p_allowed_class_names:principal.isGeneralAdmin?null:scope.classes,
     p_allowed_subject_names:principal.isGeneralAdmin?null:scope.subjects,
+    p_allowed_class_subjects:principal.isGeneralAdmin?null:scope.classSubjects,
     p_is_general_admin:principal.isGeneralAdmin,p_actor:principal.name
    });
    if(error)throw error;
