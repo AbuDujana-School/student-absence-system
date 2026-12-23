@@ -49,8 +49,12 @@ begin
          and (p_allowed_class_subjects is null or (i.class_name||chr(31)||s.name)=any(p_allowed_class_subjects))
     ),
     result_rows as (
-      select r.student_id,r.score,r.normalized_score,i.academic_period_id,i.class_name,
-             i.subject_id,i.subject_name,i.pass_mark
+      select r.student_id,r.score,
+             case when r.score is null then null
+                  when r.max_score is not null and r.max_score > 0
+                    then round((r.score / r.max_score) * 100,3)
+                  else r.score end as normalized_score,
+             i.academic_period_id,i.class_name,i.subject_id,i.subject_name,i.pass_mark
         from selected_imports i
         join academic_performance.academic_results r on r.import_id=i.id
        where r.result_status='included' and r.student_id is not null
