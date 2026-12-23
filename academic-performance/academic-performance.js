@@ -276,6 +276,77 @@ function renderFileResult(result,fileIndex){
  });
  card.append(list);return card;
 }
+async function stageFiles(){
+ const contextErrorMessage=contextError();
+ if(contextErrorMessage){$("processingMessage").textContent=contextErrorMessage;return;}
+ if(busy||batchStaged||!parsed.length||liveBootstrap?.capabilities?.can_import!==true)return;
+ const {periodId,className}=currentAcademicContext();
+ if(!periodId||!className)return;
+ const valid=parsed.filter(result=>!result.error&&result.sourceFile&&
+  (result.inspected?.sheets||[]).some(sheet=>sheet.extraction?.ok));
+ if(!valid.length){$("processingMessage").textContent="لا توجد ملفات سليمة جاهزة للحفظ.";return;}
+ busy=true;stageButton.disabled=true;updateSelection();
+ $("processingPanel").hidden=false;$("processingTitle").textContent="جاري حفظ المصادر وتجهيز المواد";
+ $("overallProgress").textContent="0%";$("overallProgressBar").style.width="0%";
+ let uploaded=0,failed=0,totalImports=0;
+ try{
+  const batchResponse=await academicRequest("create_import_batch",{
+   period_id:periodId,class_name:className,expected_file_count:parsed.length
+  });
+  currentBatchId=batchResponse.batch?.id;
+  if(!currentBatchId)throw new Error("تعذر إنشاء دفعة الاستيراد.");
+  for(let index=0;index<parsed.length;index++){
+   const result=parsed[index];
+   $("processingMessage").textContent="معالجة الملف "+(index+1)+" من "+parsed.length+": "+String(result.fileName||"");
+   if(result.error){
+    failed++;
+    try{
+     await academicRequest("record_batch_error",{batch_id:currentBatchId,file_name:result.fileName||"ملف غير معروف",
+      error_code:"CLIENT_WORKBOOK_READ_FAILED",severity:"blocking",
+      details:{message:String(result.error).slice(0,300)}});
+    }catch(error){
+     $("processingMessage").textContent="تعذر تسجيل خطأ "+String(result.fileName||"")+". "+(error?.message||"");
+    }
+   }else{
+    const subjectOverrides={};
+    for(const sheet of(result.inspected?.sheets||[])){
+     if(sheet.extraction?.ok&&sheet.selectedSubjectId)subjectOverrides[sheet.name]=sheet.selectedSubjectId;
+    }
+    try{
+     const response=await academicUpload({batch_id:currentBatchId,subject_overrides:subjectOverrides,
+      stage_label:stageLabelForClass(className)},result.sourceFile);
+     uploaded++;
+     const created=Array.isArray(response.created_imports)?response.created_imports:[];
+     totalImports+=created.length;
+     if(response.file_error||response.sheet_errors?.length)failed++;
+     $("processingMessage").textContent="حُفظ المصدر "+String(result.fileName||"")+
+      " • أوراق المواد المجهزة: "+count(created.length);
+    }catch(fileError){
+     failed++;
+     $("processingMessage").textContent="تعذر حفظ "+String(result.fileName||"")+": "+(fileError?.message||"خطأ غير محدد");
+    }
+   }
+   const pct=Math.round((index+1)/parsed.length*100);
+   $("overallProgress").textContent=pct+"%";$("overallProgressBar").style.width=pct+"%";
+  }
+  batchStaged=true;
+  $("processingTitle").textContent=failed?"اكتمل الحفظ مع ملفات تحتاج مراجعة":"تم حفظ المصادر وتجهيز الاستيرادات";
+  $("processingMessage").textContent="المصادر المحفوظة: "+count(uploaded)+
+   " • الاستيرادات المجهزة: "+count(totalImports)+" • ملفات تحتاج مراجعة: "+count(failed)+
+   ". هذه مرحلة مراجعة وليست اعتماداً رسمياً.";
+  const summary=document.createElement("div");summary.className="ap-file-card";
+  summary.textContent="دفعة الاستيراد: "+currentBatchId+" • "+count(totalImports)+
+   " ورقة مادة جاهزة للمراجعة. لم تُعتمد أي نتيجة رسمياً.";
+  $("fileResults").append(summary);
+  selected.splice(0);input.value="";
+  await loadImports();
+ }catch(error){
+  $("processingTitle").textContent="تعذر حفظ الدفعة";
+  $("processingMessage").textContent=error?.message||"تعذر إنشاء دفعة الاستيراد.";
+ }finally{
+  busy=false;updateSelection();updateStageButton();
+ }
+}
 function parseOneFile(worker,file){
  return new Promise(async(resolve,reject)=>{
   let timer=null,settled=false;
@@ -416,6 +487,7 @@ async function saveGradeScale(){
  finally{saveGradeScaleButton.disabled=false;}
 }
 
+stageButton?.addEventListener("click",()=>void stageFiles());
 saveGradeScaleButton?.addEventListener("click",()=>void saveGradeScale());
 $("gradeScaleSubject")?.addEventListener("change",()=>void loadGradeScale());
 refreshImportsButton?.addEventListener("click",()=>void loadImports());
