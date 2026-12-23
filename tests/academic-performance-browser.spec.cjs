@@ -556,6 +556,8 @@ test("improvement plans stay drafts until approval and retain action evidence",a
  await expect(actionStatusSelect).toHaveValue("completed");
  const actionSaveButton=actionCard.getByRole("button",{name:"حفظ الإجراء"});
  await expect(actionSaveButton).toBeEnabled();
+ const buttonRowState=await actionSaveButton.evaluate(button=>({parentClass:button.parentElement?.className,actionRowFound:Boolean(button.closest(".ap-plan-action")),selectedStatus:button.closest(".ap-plan-action")?.querySelector(".ap-plan-action-controls select")?.value}));
+ expect(buttonRowState).toEqual({parentClass:"ap-plan-action-controls",actionRowFound:true,selectedStatus:"completed"});
  await actionSaveButton.click();
  await expect.poll(()=>actionUpdateRequests).toBe(1);
  expect(actionUpdatePayload?.status).toBe("completed");
