@@ -1,5 +1,8 @@
 name: Academic Performance Import Foundation
 on:
+  push:
+    branches:
+      - "feat/academic-performance-import-foundation-20261223"
   pull_request:
     paths:
       - "academic-performance/**"
