@@ -161,8 +161,11 @@ assert.ok(distributionManager.includes('function hasTeacherDayException') &&
   distributionManager.includes("reserveIdsOtherPeriods.has(id) ? 'محفوظ في الاحتياط بفترة أخرى من اليوم'") &&
   distributionManager.includes("hasTeacherDayException(source, keyDate) ? 'لديه استثناء أو إعفاء في هذا اليوم'") &&
   distributionManager.includes('const isPriority = isExpat || isSubjectTeacher') &&
-  distributionManager.includes('const isEligible = !reason || isPriority'),
-  'Reserve candidates must exclude assigned teachers by default while retaining the explicitly requested subject-teacher and expatriate priority exceptions with visible conflicts.');
+  distributionManager.includes('const hardUnavailableReason =') &&
+  distributionManager.includes('const dutyConflictReason =') &&
+  distributionManager.includes('const isEligible = !hardUnavailableReason && (!dutyConflictReason || isPriority)') &&
+  distributionManager.includes('.filter(person => person.isEligible || (person.isPriority && !person.isHardUnavailable) || person.isSelected)'),
+  'Reserve priority may bypass same-day task conflicts only; personal exceptions, correction release and Grade 12 availability remain hard exclusions.');
 assert.ok(distributionManager.includes('if (hasTeacherDayException(teacher, keyDate))') &&
   distributionManager.includes('hasTeacherCorrectionRelease(teacher, keyDate, releaseMap)'),
   'Floor-monitor save must revalidate exception and correction-release eligibility.');
