@@ -365,6 +365,21 @@ async function handle(req:Request):Promise<Response>{
    if(error)throw error;
    return reply(200,{class_name:className,students:data||[]});
   }
+  if(body.action==="period_analytics"){
+   if(!scope.canView)return reply(403,{error:"لا تملك صلاحية تحليل التحصيل الدراسي."});
+   const periodId=String(body.period_id||"");
+   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(periodId))return reply(400,{error:"الفترة الدراسية غير صالحة."});
+   const className=typeof body.class_name==="string"&&body.class_name.trim()?body.class_name.trim():null;
+   if(className&&!principal.isGeneralAdmin&&!scope.classes.includes(className))return reply(403,{error:"الشعبة خارج نطاق صلاحياتك."});
+   const {data,error}=await db.rpc("academic_performance_get_period_analytics",{
+    p_period_id:periodId,p_class_name:className,
+    p_allowed_class_names:principal.isGeneralAdmin?null:scope.classes,
+    p_allowed_subject_names:principal.isGeneralAdmin?null:scope.subjects,
+    p_allowed_class_subjects:principal.isGeneralAdmin?null:scope.classSubjects
+   });
+   if(error)throw error;
+   return reply(200,{analytics:data});
+  }
   if(body.action==="student_timeline"){
    if(!scope.canView)return reply(403,{error:"لا تملك صلاحية عرض السجل الأكاديمي."});
    const studentId=Number(body.student_id);
