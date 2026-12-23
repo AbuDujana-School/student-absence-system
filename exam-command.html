@@ -3382,12 +3382,17 @@
         return false;
       }
       const confirmed = window.confirm(
-        'حذف المسودة؟\n\nسيتم حذف مسودات التوزيع والتعديل غير المعتمدة، بما فيها المسودات القديمة المؤرشفة.\n\nستبقى التشكيلة الرسمية المعتمدة وسجل الاحتياط ومراقبي الدور كما هي تماماً. لن يُحذف أي معلم أو تكليف رسمي.'
+        'حذف المسودة؟\n\nسيتم حذف جميع مسودات التوزيع والتعديل غير المعتمدة، بما فيها المسودات القديمة المؤرشفة وأي تغييرات غير محفوظة داخل المحرر.\n\nستبقى التشكيلة الرسمية المعتمدة وسجل الاحتياط ومراقبي الدور كما هي تماماً. لن يُحذف أي معلم أو تكليف رسمي.'
       );
       if (!confirmed) return false;
 
       examDistributionWorkspace.deleting = true;
       renderExamDistributionWorkspace();
+      const interactiveEditor = document.getElementById('edm-interactive-editor');
+      if (interactiveEditor) {
+        interactiveEditor.inert = true;
+        interactiveEditor.setAttribute('aria-busy', 'true');
+      }
       const previousEnvelope = StorageManager.serialize();
       try {
         if (examCloudSaveTimer) {
@@ -3483,6 +3488,10 @@
         return false;
       } finally {
         examDistributionWorkspace.deleting = false;
+        if (interactiveEditor) {
+          interactiveEditor.inert = false;
+          interactiveEditor.removeAttribute('aria-busy');
+        }
         renderExamDistributionWorkspace();
       }
     }
