@@ -77,6 +77,10 @@ begin
     raise exception 'The independent Life Skills subject must remain available';
   end if;
 
+  if to_regclass('public.students_academic_normalized_name_class_idx') is null then
+    raise exception 'Batched exact student name matching index is missing';
+  end if;
+
   v_created_year := public.academic_performance_create_year('2030/2031','schema-test','planned',null,null);
   if jsonb_array_length(v_created_year->'periods') <> 2 then
     raise exception 'Academic year creation must create both terms';
