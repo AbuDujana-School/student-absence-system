@@ -2011,16 +2011,24 @@ assert.ok(officialPrintCenter.includes('function durationMinutes(record)') &&
 assert.ok(officialPrintCenter.includes("var schedulePeriodLabel = typeof getExamPeriodLabel === 'function'") &&
   officialPrintCenter.includes("'الفترة غير محددة في الجدول'"),
   'Auto-timed summary rows must use the schedule period label instead of guessing first or second period');
+const actualHoursSource = officialPrintCenter.slice(
+  officialPrintCenter.indexOf('function hoursHtml('),
+  officialPrintCenter.indexOf('function summaryModel(')
+);
 assert.ok(officialPrintCenter.includes("code = printClassLabel(x)") &&
   officialPrintCenter.includes("return '11/' + match[1]") &&
   officialPrintCenter.includes("periodNumber:periodNumber(record)") &&
   officialPrintCenter.includes("entry.periodNumber === 2") &&
   officialPrintCenter.includes('class="oh-period-mark"') &&
   officialPrintCenter.includes("hours <= 10 ? hours + ' ساعات' : hours + ' ساعة'") &&
-  officialPrintCenter.includes("pages.push(model.roster.slice(i,i+12))") &&
-  officialPrintCenter.includes("break-after:page;page-break-after:always") &&
+  actualHoursSource.includes("var rows = model.roster.map(function (teacher)") &&
+  actualHoursSource.includes('oh-hours-document') &&
+  actualHoursSource.includes('oh-report-legend') &&
+  actualHoursSource.includes('oh-reserve-day') &&
+  !actualHoursSource.includes('توقيع منسق الكنترول') &&
+  officialPrintCenter.includes("break-inside:auto!important;page-break-inside:auto!important;") &&
   officialPrintCenter.includes(".oh-page:last-child{break-after:auto"),
-  'The hours report must print numeric grade/section codes, source-backed second-period marks, correct Arabic hour grammar and complete twelve-teacher print pages');
+  'The hours report must keep source-backed period marks and readable Arabic hour grammar while flowing continuously with one first-page summary and no repeated signatures');
 const signatureMarkupStart = officialPrintCenter.indexOf('function signaturePages(');
 const signatureMarkupEnd = officialPrintCenter.indexOf('function approvalHtml(', signatureMarkupStart);
 const signatureMarkup = officialPrintCenter.slice(signatureMarkupStart, signatureMarkupEnd);
