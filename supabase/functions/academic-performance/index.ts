@@ -331,7 +331,7 @@ async function handle(req:Request):Promise<Response>{
   const customReadOnlyActions=new Set([
    "bootstrap","roster","student_timeline","period_analytics","period_comparison",
    "plan_list","report_list","report_get","list_imports","grade_students","student_search",
-   "import_review","import_analytics","teacher_candidates","import_detail"
+   "import_review","import_analytics","import_detail"
   ]);
   if(principal.type==="custom"&&!customReadOnlyActions.has(body.action)){
    return reply(403,{error:"حساب المشرف/الزائر مخصص للاطلاع والتقارير ضمن نطاقه فقط."});
@@ -392,7 +392,7 @@ async function handle(req:Request):Promise<Response>{
    },scope:{classes:scope.classes,subjects:scope.subjects},archive:{
     academic_years:archive.academic_years||[],academic_periods:archive.academic_periods||[],
     academic_subjects:subjects,school_classes:scope.classes.map(name=>({name})),
-    active_timetable:archive.active_timetable||null
+    active_timetable:principal.type==="custom"?null:(archive.active_timetable||null)
    }});
   }
   if(body.action==="roster"){

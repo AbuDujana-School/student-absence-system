@@ -493,11 +493,13 @@ begin
   v_period_analytics := public.academic_performance_get_period_analytics(
     v_period_id,null,null,null,null
   );
-  if (v_period_analytics->'summary'->>'total_results')::integer<>2 or
-     (v_period_analytics->'summary'->>'student_count')::integer<>2 or
+  -- The second result is an absence with no score; it must not enter
+  -- the aggregate denominator or the top-student table.
+  if (v_period_analytics->'summary'->>'total_results')::integer<>1 or
+     (v_period_analytics->'summary'->>'student_count')::integer<>1 or
      (v_period_analytics->'summary'->>'subject_count')::integer<>1 or
      jsonb_array_length(v_period_analytics->'subjects')<>1 or
-     jsonb_array_length(v_period_analytics->'top_students')<>2 then
+     jsonb_array_length(v_period_analytics->'top_students')<>1 then
     raise exception 'Scoped period analytics did not aggregate the approved result set: %',v_period_analytics;
   end if;
   v_period_analytics := public.academic_performance_get_period_analytics(
