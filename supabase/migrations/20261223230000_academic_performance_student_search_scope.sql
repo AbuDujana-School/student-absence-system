@@ -19,7 +19,8 @@ as $$
       from public.students
      where class_name = p_class_name
        and length(btrim(coalesce(p_query,''))) >= 2
-       and student_name ilike '%'||replace(replace(p_query,'%','\\%'),'_','\\_')||'%'
+       and strpos(academic_performance.normalize_student_name(student_name),
+                   academic_performance.normalize_student_name(p_query)) > 0
      order by student_name,id
      limit greatest(1,least(coalesce(p_limit,30),50))
   ) s;
