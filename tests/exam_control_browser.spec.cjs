@@ -2201,6 +2201,55 @@ test("committee monitor edits can be approved while an unchanged correction warn
   expect(calls.latestCloudPayload().officialEditWorkspace).toBeNull();
 });
 
+test("delete draft discards unsaved interactive seat changes but preserves the official committee roster", async ({ page }) => {
+  const payload = buildWorkspaceApprovalFixture();
+  const calls = await openExam(page, { role:"admin", payload, workspaceMode:false });
+  await expectExamBootComplete(page);
+  const officialBefore = await page.evaluate(() => ({
+    assignment:StorageManager.serialize().officialSnapshot.assignments
+      .find(item => item.uid === "duty-day-one_c1").inv1Id
+  }));
+
+  await ensureDistributionManagerOpen(page, { preserveView:true });
+  await page.locator("#edm-home-edit").click();
+  await expect(page.locator("#edm-workspace-view")).toBeVisible({ timeout:15000 });
+  await page.locator('#edm-interactive-editor [data-editor-store="duty-day-one_c1|inv1"]').click();
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamInteractiveAssignmentEditor.hasUnsavedChanges
+  )).toBe(true);
+
+  const beforeDelete = await page.evaluate(() => ({
+    activeMode:window.ExamDistributionWorkspace.activeMode,
+    editorHasUnsavedChanges:window.ExamInteractiveAssignmentEditor.hasUnsavedChanges,
+    liveSeat:state.assignments.find(item => item.uid === "duty-day-one_c1").inv1?.id || null,
+    officialSeat:StorageManager.serialize().officialSnapshot.assignments
+      .find(item => item.uid === "duty-day-one_c1").inv1Id
+  }));
+  expect(beforeDelete).toEqual({
+    activeMode:"edit", editorHasUnsavedChanges:true, liveSeat:null, officialSeat:officialBefore.assignment
+  });
+
+  page.once("dialog", async dialog => {
+    expect(dialog.message()).toContain("تغييرات غير محفوظة");
+    await dialog.accept();
+  });
+  await page.locator("#exam-workspace-delete-draft").click();
+  await expect(page.locator("#exam-workspace-delete-draft")).toBeHidden({ timeout:20000 });
+
+  const afterDelete = await page.evaluate(() => ({
+    activeMode:window.ExamDistributionWorkspace.activeMode,
+    unsaved:false,
+    editDraft:StorageManager.serialize().officialEditWorkspace,
+    officialSeat:StorageManager.serialize().officialSnapshot.assignments
+      .find(item => item.uid === "duty-day-one_c1").inv1Id
+  }));
+  expect(afterDelete).toEqual({
+    activeMode:null, unsaved:false, editDraft:null, officialSeat:officialBefore.assignment
+  });
+  expect(calls.latestCloudPayload().officialSnapshot.assignments
+    .find(item => item.uid === "duty-day-one_c1").inv1Id).toBe(officialBefore.assignment);
+});
+
 test("deleting a saved committee draft clears only draft data and preserves the official roster and independent duty ledgers", async ({ page }) => {
   const payload = buildWorkspaceApprovalFixture();
   payload.reserveTeacherAssignments = [{
