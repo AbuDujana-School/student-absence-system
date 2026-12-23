@@ -2086,13 +2086,21 @@ test("reserve candidates exclude assigned teachers except priority subject teach
     subjectDutyTeacher.subject = "اختبار أول";
     subjectDutyTeacher.directoryGroup = "arabic";
     subjectDutyTeacher.stageIds = ["grade9"];
+    state.assignments.push({
+      uid: "daily-availability-subject-committee",
+      date,
+      stageId: "grade9",
+      inv1Id: subjectDutyTeacher.id,
+      inv1: { ...subjectDutyTeacher },
+      inv2Id: "",
+      inv2: null
+    });
     const officialLedgers = window.ExamDistributionWorkspace.getOfficialIndependentLedgers();
     window.ExamDistributionWorkspace.setOfficialIndependentLedgers({
       ...officialLedgers,
-      floorMonitorAssignments: [
-        { date, periodId: "1", subjectKey: "مادة أخرى", teacherId: floorTeacher.id },
-        { date, periodId: "1", subjectKey: "اختبار أول", teacherId: subjectDutyTeacher.id }
-      ],
+      floorMonitorAssignments: [{
+        date, periodId: "1", subjectKey: "مادة أخرى", teacherId: floorTeacher.id
+      }],
       reserveTeacherAssignments: [{
         date, periodId: "2", teacherId: reserveTeacher.id, manualOnly: false
       }]
@@ -2121,7 +2129,7 @@ test("reserve candidates exclude assigned teachers except priority subject teach
     return {
       reserveIds, floorIds,
       expatriateFloorConflict:reserveCandidates.find(item => item.id === "duty-swap-teacher-2")?.conflictReason || "",
-      subjectTeacherFloorConflict:reserveCandidates.find(item => item.id === subjectDutyTeacher.id)?.conflictReason || ""
+      subjectTeacherCommitteeConflict:reserveCandidates.find(item => item.id === subjectDutyTeacher.id)?.conflictReason || ""
     };
   }, date);
 
@@ -2141,10 +2149,10 @@ test("reserve candidates exclude assigned teachers except priority subject teach
   expect(result.reserveIds).not.toContain("duty-swap-teacher-5");
   expect(result.floorIds).not.toContain("duty-swap-teacher-4");
   expect(result.floorIds).not.toContain("duty-swap-teacher-5");
-  // A teacher of the active exam subject is still selectable despite same-day
-  // floor duty, with the reason visible; the duty never makes them a floor candidate.
+  // A teacher of the active exam subject is still selectable despite a same-day
+  // committee duty, with the reason visible; the duty never makes them a floor candidate.
   expect(result.reserveIds).toContain("duty-swap-teacher-7");
-  expect(result.subjectTeacherFloorConflict).toContain("مراقب دور");
+  expect(result.subjectTeacherCommitteeConflict).toContain("مراقبة لجنة");
   expect(result.floorIds).not.toContain("duty-swap-teacher-7");
   expect(result.reserveIds).toContain("duty-swap-teacher-6");
   expect(result.floorIds).toContain("duty-swap-teacher-6");
