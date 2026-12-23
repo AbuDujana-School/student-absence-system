@@ -147,7 +147,7 @@ function applyLiveBootstrap(data){
  $("moduleNoticeMessage").textContent=canImport
   ?"تُقرأ ملفات Excel داخل عامل مستقل، ثم تُرفع نسخها الأصلية إلى تخزين أكاديمي خاص. لا تعتمد أي نتيجة حتى تُحل المطابقات والأخطاء ويُوثق إسناد المعلم."
   :"تم تحميل الأرشيف ونطاق العرض. لا تظهر عمليات رفع النتائج أو اعتمادها إلا للمستخدمين المخولين.";
- gradeScalePanel.hidden=!canImport;
+ gradeScalePanel.hidden=data?.principal?.is_general_admin!==true;
  const subjectSelect=$("gradeScaleSubject");subjectSelect.replaceChildren();
  for(const subject of(data?.archive?.academic_subjects||[]))subjectSelect.append(option(subject.name,subject.id));
  if(!subjectSelect.value&&subjectSelect.options.length)subjectSelect.value=subjectSelect.options[0].value;
