@@ -3473,14 +3473,19 @@
         const envelope = StorageManager.serialize();
         const localSaved = writeExamLocalCache(envelope, examCloudRevision);
         lastDurableExamSnapshot = cloneExamSnapshot(envelope);
-        setExamCloudStatus(localSaved
+        const localRecoveryCleared =
+          window.ExamControlCloud?.clearDraftRecoveryBackups?.() !== false;
+        setExamCloudStatus(localSaved && localRecoveryCleared
           ? 'حُذفت المسودات • التشكيلة الرسمية محفوظة • ' + examCloudRevision
-          : 'حُذفت المسودات سحابياً؛ تعذر تحديث النسخة المحلية',
-          localSaved ? 'good':'bad');
+          : 'حُذفت المسودات سحابياً؛ راجع حالة النسخة المحلية',
+          localSaved && localRecoveryCleared ? 'good':'bad');
         renderExamDistributionWorkspace();
         if (typeof renderAll === 'function') renderAll();
         window.refreshExamDistributionManager?.();
-        showToast('حُذفت جميع المسودات غير المعتمدة. بقيت التشكيلة الرسمية والاحتياط ومراقبو الدور كما هي.', 'success');
+        showToast(localRecoveryCleared
+          ? 'حُذفت جميع المسودات غير المعتمدة ونسخ الاسترداد التابعة لها. بقيت التشكيلة الرسمية والاحتياط ومراقبو الدور كما هي.'
+          : 'حُذفت المسودات سحابياً، لكن تعذر تنظيف نسخة الاسترداد المحلية؛ لم تتغير التشكيلة الرسمية.',
+          localRecoveryCleared ? 'success':'warning');
         return true;
       } catch (error) {
         showToast(error?.message || 'تعذر حذف المسودة؛ لم نغيّر التشكيلة الرسمية.', 'error');
