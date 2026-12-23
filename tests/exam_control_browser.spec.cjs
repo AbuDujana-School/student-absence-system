@@ -2084,7 +2084,9 @@ test("reserve candidates exclude assigned teachers except priority subject teach
       inv2: null
     }];
     subjectDutyTeacher.subject = "اختبار أول";
-    subjectDutyTeacher.directoryGroup = "arabic";
+    // Keep this priority candidate outside the Arabic correction-release
+    // cohort seeded below; otherwise the hard release exclusion correctly wins.
+    subjectDutyTeacher.directoryGroup = "specialists";
     subjectDutyTeacher.stageIds = ["grade9"];
     state.assignments.push({
       uid: "daily-availability-subject-committee",
