@@ -863,6 +863,22 @@ async function openImportReview(item){
 }
 
 
+async function syncSubjectsFromTimetable(){
+ $("syncSubjectsFromTimetable").disabled=true;
+ try{
+  const data=await academicRequest("subject_sync",{});
+  const subjects=Array.isArray(data?.sync?.subjects)?data.sync.subjects:[];
+  if(liveBootstrap?.archive)liveBootstrap.archive.academic_subjects=subjects;
+  if(Array.isArray(parsed)&&parsed.length){
+   $("fileResults").replaceChildren();
+   for(let index=0;index<parsed.length;index++)$("fileResults").append(renderFileResult(parsed[index],index));
+  }
+  await loadAcademicAccess();
+  alert("تمت مزامنة "+count(Number(data?.sync?.source_subject_count)||0)+" مادة من الجدول المدرسي.");
+ }catch(error){alert(error?.message||"تعذرت مزامنة المواد من الجدول.");}
+ finally{$("syncSubjectsFromTimetable").disabled=false;}
+}
+
 async function createAcademicSubject(){
  const name=$("academicSubjectName").value.trim();
  const aliases=$("academicSubjectAliases").value.split(/[,،]/).map(value=>value.trim()).filter(Boolean);
@@ -1029,6 +1045,7 @@ $("gradeScaleSubject")?.addEventListener("change",()=>void loadGradeScale());
 refreshImportsButton?.addEventListener("click",()=>void loadImports(true));
 $("loadAcademicAccess")?.addEventListener("click",()=>void loadAcademicAccess());
 $("addAcademicSubject")?.addEventListener("click",()=>void createAcademicSubject());
+$("syncSubjectsFromTimetable")?.addEventListener("click",()=>void syncSubjectsFromTimetable());
 $("loadPeriodAnalytics")?.addEventListener("click",()=>void loadPeriodAnalytics());
 $("searchStudent")?.addEventListener("click",()=>void searchStudents());
 $("historyQuery")?.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();void searchStudents();}});
