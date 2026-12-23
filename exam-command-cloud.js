@@ -90,6 +90,21 @@ function writeExamLocalCache(payload, baseRevision = examCloudRevision) {
   }
 }
 
+function clearExamLocalRecoveryBackups() {
+  // This is called only after the server confirms an explicit administrator
+  // request to delete unapproved drafts. The clean official envelope has already
+  // been persisted, so quarantined copies must not resurrect an older draft.
+  examCloudLocalBackup = null;
+  try {
+    localStorage.removeItem(EXAM_CONTROL_LOCAL_QUARANTINE_KEY);
+  } catch (error) {
+    console.warn('Exam Control quarantined recovery copies could not be cleared.', error);
+    return false;
+  }
+  document.getElementById('btn-exam-download-local-recovery')?.classList.add('hidden');
+  return true;
+}
+
 function canonicalExamJson(value) {
   if (Array.isArray(value)) return '[' + value.map(canonicalExamJson).join(',') + ']';
   if (value && typeof value === 'object') {
@@ -905,7 +920,8 @@ async function saveExamAssignmentMovementDraft() {
 window.ExamControlCloud = {
   saveReserveAssignments: saveExamReserveAssignments,
   saveFloorMonitorAssignments: saveExamFloorMonitorAssignments,
-  saveAssignmentMovementDraft: saveExamAssignmentMovementDraft
+  saveAssignmentMovementDraft: saveExamAssignmentMovementDraft,
+  clearDraftRecoveryBackups: clearExamLocalRecoveryBackups
 };
 
 async function bootExamCloud() {
