@@ -126,6 +126,10 @@ test("student profile preserves names, classes and results from grades 9 through
    subjects:[{class_name:"1/9",subject_name:"اللغة العربية",student_count:25,result_count:25,average_normalized_score:80,pass_rate:88}],
    classes:[{class_name:"1/9",student_count:25,result_count:100,average_normalized_score:79,pass_rate:85}],
    students_at_risk:[{student_id:105,student_name:"طالب متعثر",class_names:["1/9"],failed_subject_count:2,included_subject_count:8,failed_subjects:["الرياضيات","اللغة العربية"]}]}};
+  else if(body.action==="period_comparison")result={comparison:{periods:[{academic_year_label:"2026/2027",term_code:"first",student_count:201,result_count:402,pass_rate:85.2,average_normalized_score:79.5},{academic_year_label:"2026/2027",term_code:"second",student_count:198,result_count:396,pass_rate:87.1,average_normalized_score:80.4}],
+   cohort:{shared_student_count:180,union_student_count:219,overlap_rate:82.2},
+   subjects:[{academic_year_label:"2026/2027",term_code:"first",class_name:"1/9",subject_name:"اللغة العربية",student_count:25,result_count:25,pass_rate:88,average_normalized_score:80}]}};
+
 
   else if(body.action==="import_detail")result={detail:{analytics:{total_rows:200,included_students:197,pass_rate:93.4,average:88.5,absent:3,unresolved:0,grade_counts:{"أ":50,"ب":70},grade_scale_configured:true},
    review:{rows:[{id:"00000000-0000-4000-8000-000000000001",source_row_number:2,student_name_snapshot:"طالب تجريبي",student_class_name_snapshot:"1/9",score:92,max_score:100,grade_label_snapshot:"أ",result_status:"included",match_status:"matched",candidate_ids:[]}],next_offset:null}},context:{class_name:"1/9",subject_name:"اللغة العربية"}};
@@ -148,6 +152,10 @@ test("student profile preserves names, classes and results from grades 9 through
  await expect(page.locator(".ap-review-metric")).toHaveCount(6);
  await expect(page.locator("#periodSubjectTable")).toContainText("اللغة العربية");
  await expect(page.locator("#periodRiskList")).toContainText("طالب متعثر");
+ await page.getByRole("button",{name:"إنشاء المقارنة"}).click();
+ await expect(page.locator("#periodComparisonMetrics .ap-review-metric")).toHaveCount(3);
+ await expect(page.locator("#periodComparisonTable")).toContainText("الفصل الأول");
+ await expect(page.locator("#periodComparisonSubjects")).toContainText("اللغة العربية");
  await page.locator(".ap-risk-student").click();
  await expect(page.locator("#historyTimeline")).toBeVisible();
  await expect(page.locator(".ap-history-record")).toHaveCount(4);
@@ -229,7 +237,7 @@ test("academic access management is general-admin-only and saves subject leader 
   if(body.action==="bootstrap")result={principal:{type:"admin",name:"مدير النظام العام",is_general_admin:true},
    capabilities:{can_view:true,can_import:true,can_approve:true,can_manage_access:true},
    scope:{classes:["1/9"],subjects:["اللغة العربية"],class_subjects:[]},
-   archive:{academic_years:[{id:"year",label:"2026/2027",status:"active"}],academic_periods:[{id:"period",academic_year_id:"year",term_code:"first",status:"awaiting_results"}],
+   archive:{academic_years:[{id:"year",label:"2026/2027",status:"active"}],academic_periods:[{id:"period",academic_year_id:"year",term_code:"first",status:"awaiting_results"},{id:"period2",academic_year_id:"year",term_code:"second",status:"awaiting_results"}],
     academic_subjects:[{id:"ar",name:"اللغة العربية",aliases:[],is_active:true},{id:"math",name:"الرياضيات",aliases:[],is_active:true}],school_classes:[],active_timetable:{id:"timetable"}}};
   else if(body.action==="list_imports")result={imports:[]};
   else if(body.action==="teacher_access_list")result={teachers:[{id:7,name:"معلم اختبار",role:"teacher",entry_allowed:true,can_view:true,can_import:false,can_approve:false,is_subject_leader:false,allowed_subject_names:[]}]};
