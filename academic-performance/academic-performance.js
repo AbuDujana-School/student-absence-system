@@ -600,6 +600,21 @@ function reportSummaryRows(summary){
   students_at_risk:"طلاب لديهم تعثر",students_at_risk_multi_subject:"متعثرون في عدة مواد"};
  return Object.entries(labels).map(([key,label])=>({metric:label,value:summary?.[key]==null?"—":(["pass_rate","average_normalized_score"].includes(key)?Number(summary[key]).toFixed(1)+"%":summary[key])}));
 }
+function reportRowMatchesScope(row,scopeType,scopeKey){
+ const classes=Array.isArray(row.class_names)?row.class_names:[row.class_name].filter(Boolean);
+ const subjects=Array.isArray(row.failed_subjects)?row.failed_subjects:[row.subject_name].filter(Boolean);
+ if(scopeType==="class")return classes.includes(scopeKey);
+ if(scopeType==="subject")return subjects.includes(scopeKey);
+ if(scopeType==="grade")return classes.some(value=>String(value).startsWith(scopeKey+"/"));
+ return true;
+}
+function reportGradeCounts(subjectRows){
+ const counts=new Map();
+ for(const row of subjectRows||[]){
+  for(const [grade,count] of Object.entries(row.grade_counts||{}))counts.set(grade,(counts.get(grade)||0)+Number(count||0));
+ }
+ return [...counts.entries()].map(([grade,count])=>({grade,count})).sort((a,b)=>a.grade.localeCompare(b.grade,"ar"));
+}
 function reportDisplayRows(rows,fields){
  return (rows||[]).map(row=>{
   const result={...row};
@@ -727,10 +742,13 @@ async function generateAcademicReport(){
    summary=analytics.summary||{};
    const classes=analytics.classes||[],subjects=analytics.subjects||[];
    const filteredClasses=scopeType==="grade"?classes.filter(row=>String(row.class_name).split("/")[0]===scopeKey):classes;
-   const filteredSubjects=scopeType==="subject"?subjects.filter(row=>row.subject_name===scopeKey):scopeType==="class"?subjects.filter(row=>row.class_name===scopeKey):subjects;
-   const risk=analytics.students_at_risk||[],top=analytics.top_students||[];
+   const filteredSubjects=scopeType==="subject"?subjects.filter(row=>row.subject_name===scopeKey):
+    scopeType==="class"?subjects.filter(row=>row.class_name===scopeKey):
+    scopeType==="grade"?subjects.filter(row=>String(row.class_name).startsWith(scopeKey+"/")):subjects;
+   const risk=(analytics.students_at_risk||[]).filter(row=>reportRowMatchesScope(row,scopeType,scopeKey));
+   const top=(analytics.top_students||[]).filter(row=>reportRowMatchesScope(row,scopeType,scopeKey));
    if(type==="overall"){
-    sections.push(reportTableSection("المؤشرات العامة",["المؤشر","القيمة"],["metric","value"],reportSummaryRows(summary)));
+    if(scopeType==="school"||scopeType==="class")sections.push(reportTableSection("المؤشرات العامة",["المؤشر","القيمة"],["metric","value"],reportSummaryRows(summary)));
     sections.push(reportTableSection("التحصيل حسب الشعبة",["الشعبة","الطلاب","سجلات المواد","نسبة النجاح","متوسط النسب"],["class_name","student_count","result_count","pass_rate","average_normalized_score"],filteredClasses));
     sections.push(reportTableSection("التحصيل حسب المادة",["المادة","الشعبة","الطلاب","نسبة النجاح","متوسط النسب"],["subject_name","class_name","student_count","pass_rate","average_normalized_score"],filteredSubjects));
    }else if(type==="by_grade"){
@@ -740,11 +758,10 @@ async function generateAcademicReport(){
    }else if(type==="subject_detail"){
     sections.push(reportTableSection("تفصيل نتائج مادة "+scopeKey,["الشعبة","الطلاب","سجلات النتائج","متوسط النسب","نسبة النجاح","التقديرات"],["class_name","student_count","result_count","average_normalized_score","pass_rate","grade_counts"],filteredSubjects));
    }else if(type==="grade_distribution"){
-    const counts=analytics.grade_counts||{},rows=Object.entries(counts).map(([grade,count])=>({grade,count}));
+    const rows=reportGradeCounts(filteredSubjects);
     sections.push(reportTableSection("توزيع تقديرات سجلات المواد",["التقدير","عدد السجلات"],["grade","count"],rows));
    }else if(type==="top_students"){
-    const rows=top.filter(row=>scopeType==="subject"?row.subject_name===scopeKey:scopeType==="class"?row.class_name===scopeKey:true)
-     .map(row=>({...row,normalized_score:row.normalized_score==null?"—":row.normalized_score+"%"}));
+    const rows=top.map(row=>({...row,normalized_score:row.normalized_score==null?"—":row.normalized_score+"%"}));
     sections.push(reportTableSection("أعلى النتائج داخل كل مادة وشعبة",["المادة","الشعبة","الطالب","النسبة","التقدير","الترتيب"],["subject_name","class_name","student_name","normalized_score","grade_label_snapshot","subject_rank"],rows));
     intro="الترتيب داخل المادة والشعبة فقط؛ لا يُنشأ متوسط موزون بين المواد ولا ترتيب مدرسي شامل دون أوزان رسمية معتمدة.";
    }else if(type==="below_level"||type==="multi_subject_risk"){
@@ -752,11 +769,12 @@ async function generateAcademicReport(){
      .map(row=>({...row,class_names:(row.class_names||[]).join("، "),failed_subjects:(row.failed_subjects||[]).join("، ")}));
     sections.push(reportTableSection(type==="below_level"?"طلاب لديهم تعثر في مادة واحدة أو أكثر":"طلاب متعثرون في مادتين أو أكثر",["الطالب","الشعب التاريخية","عدد المواد المتعثرة","المواد"],["student_name","class_names","failed_subject_count","failed_subjects"],rows));
    }else if(type==="strengths_followups"){
-    sections.push(reportTableSection("شعب أعلى من متوسط المادة نفسها",["المادة","الشعبة","نسبة النجاح","متوسط المادة","الفرق بالنقاط"],["subject_name","class_name","pass_rate","subject_pass_rate","pass_rate_difference"],analytics.relative_strengths||[]));
-    sections.push(reportTableSection("شعب أقل من متوسط المادة نفسها",["المادة","الشعبة","نسبة النجاح","متوسط المادة","الفرق بالنقاط"],["subject_name","class_name","pass_rate","subject_pass_rate","pass_rate_difference"],analytics.relative_followups||[]));
+    sections.push(reportTableSection("شعب أعلى من متوسط المادة نفسها",["المادة","الشعبة","نسبة النجاح","متوسط المادة","الفرق بالنقاط"],["subject_name","class_name","pass_rate","subject_pass_rate","pass_rate_difference"],(analytics.relative_strengths||[]).filter(row=>reportRowMatchesScope(row,scopeType,scopeKey))));
+    sections.push(reportTableSection("شعب أقل من متوسط المادة نفسها",["المادة","الشعبة","نسبة النجاح","متوسط المادة","الفرق بالنقاط"],["subject_name","class_name","pass_rate","subject_pass_rate","pass_rate_difference"],(analytics.relative_followups||[]).filter(row=>reportRowMatchesScope(row,scopeType,scopeKey))));
     intro="هذه مؤشرات مقارنة وصفية داخل المادة نفسها؛ لا تثبت سبباً ولا تستنتج مهارة فردية.";
    }else if(type==="improvement_plans"||type==="supervisory_visit_pack"){
-    const response=await academicRequest("plan_list",{period_id:periodId}),plans=Array.isArray(response.plans)?response.plans:[];
+    const response=await academicRequest("plan_list",{period_id:periodId}),allPlans=Array.isArray(response.plans)?response.plans:[];
+    const plans=scopeType==="school"?allPlans:allPlans.filter(plan=>plan.scope_type===scopeType&&plan.scope_key===scopeKey);
     const planRows=plans.map(plan=>({title:plan.title,scope:plan.scope_type+" • "+plan.scope_key,status:plan.status,focus_area:plan.focus_area,actions:(plan.actions||[]).length,approved_by:plan.approved_by||"—"}));
     sections.push(reportTableSection("خطط التحسين وحالة اعتمادها",["الخطة","النطاق","الحالة","مجال التركيز","الإجراءات","اعتمدها"],["title","scope","status","focus_area","actions","approved_by"],planRows));
     if(type==="supervisory_visit_pack"){
