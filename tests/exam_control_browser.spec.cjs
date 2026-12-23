@@ -2316,6 +2316,18 @@ test("deleting a saved committee draft clears only draft data and preserves the 
   expect(paused).toBe(true);
   expect(await page.evaluate(() => window.ExamDistributionWorkspace.activeMode)).toBe(null);
   await expect(page.locator("#exam-workspace-delete-draft")).toBeVisible();
+  await page.evaluate(() => {
+    localStorage.setItem("exam_control_local_quarantined_cache_v1", JSON.stringify({
+      cacheVersion:2,
+      snapshots:[{
+        cacheVersion:1,
+        baseRevision:1,
+        savedAt:"2026-12-22T00:00:00.000Z",
+        payload:StorageManager.serialize()
+      }]
+    }));
+    document.getElementById("btn-exam-download-local-recovery")?.classList.remove("hidden");
+  });
 
   page.once("dialog", async dialog => {
     expect(dialog.message()).toContain("حذف المسودة");
@@ -2343,11 +2355,14 @@ test("deleting a saved committee draft clears only draft data and preserves the 
       editDraft:envelope.officialEditWorkspace,
       recoveries:envelope.recoveryWorkspaces,
       assignment:envelope.officialSnapshot.assignments
-        .find(item => item.uid === "duty-day-one_c1").inv1Id
+        .find(item => item.uid === "duty-day-one_c1").inv1Id,
+      localQuarantine:localStorage.getItem("exam_control_local_quarantined_cache_v1"),
+      recoveryButtonHidden:document.getElementById("btn-exam-download-local-recovery")?.classList.contains("hidden")
     };
   });
   expect(local).toEqual({
-    mode:null, newDraft:null, editDraft:null, recoveries:[], assignment:"duty-swap-teacher-1"
+    mode:null, newDraft:null, editDraft:null, recoveries:[], assignment:"duty-swap-teacher-1",
+    localQuarantine:null, recoveryButtonHidden:true
   });
   await expect(page.locator("#exam-workspace-delete-draft")).toBeHidden();
   await expect(page.locator("#exam-workspace-edit")).toBeVisible();
