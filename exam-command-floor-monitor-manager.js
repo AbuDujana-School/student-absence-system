@@ -58,7 +58,9 @@
       target.innerHTML = '<p class="fm-empty">تعذر تحميل إدارة مراقبي الدور. أعد تحميل الصفحة.</p>';
       return;
     }
-    const context = service.getContext();
+    const candidateSnapshot = typeof service.getCandidateSnapshot === 'function'
+      ? service.getCandidateSnapshot() : null;
+    const context = candidateSnapshot?.context || service.getContext();
     if (!context.canOpen) {
       target.innerHTML = '<p class="fm-readonly">إدارة مراقبي الدور متاحة لمدير النظام العام فقط.</p>';
       return;
@@ -136,8 +138,13 @@
               '</span><button type="button" data-fm-remove-person ' + (disabled ? 'disabled' : '') +
               ' aria-label="إزالة ' + esc(name) + '">إزالة</button></div>';
           }).join('');
-          const candidatesResult = typeof service.getCandidates === 'function'
-            ? (service.getCandidates(day.date, period.periodId, subject.subjectKey) || {}) : {};
+          const candidatesResult = candidateSnapshot &&
+            typeof service.getCandidatesFromSnapshot === 'function'
+            ? (service.getCandidatesFromSnapshot(
+                candidateSnapshot, day.date, period.periodId, subject.subjectKey
+              ) || {})
+            : (typeof service.getCandidates === 'function'
+              ? (service.getCandidates(day.date, period.periodId, subject.subjectKey) || {}) : {});
           const exceptionCandidates = (candidatesResult.exception || []);
           const regularCandidates = [...(candidatesResult.subject || []), ...(candidatesResult.other || [])];
           const candidates = [...exceptionCandidates, ...regularCandidates]
