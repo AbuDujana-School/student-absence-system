@@ -24,6 +24,8 @@ declare
   v_plan_result jsonb;
   v_plan_list jsonb;
   v_plan_transition jsonb;
+  v_plan_action_result jsonb;
+  v_plan_evidence_result jsonb;
   v_matches jsonb;
   v_request_context jsonb;
   v_import_detail jsonb;
@@ -805,6 +807,25 @@ begin
   );
   if v_plan_transition->>'status'<>'approved' or v_plan_transition->>'approved_by'<>'معلم اختبار' then
     raise exception 'Improvement plan approval was not recorded: %',v_plan_transition;
+  end if;
+  v_plan_transition := public.academic_performance_transition_improvement_plan(
+    (v_plan_result->>'id')::uuid,'in_progress',array['1/9'],array['اللغة العربية'],false,'معلم اختبار'
+  );
+  v_plan_action_result := public.academic_performance_update_plan_action(
+    (v_plan_list->'plans'->0->'actions'->0->>'id')::uuid,'completed','تم تنفيذ الحصص العلاجية',
+    array['1/9'],array['اللغة العربية'],false,'معلم اختبار'
+  );
+  v_plan_evidence_result := public.academic_performance_add_plan_evidence(
+    (v_plan_list->'plans'->0->'actions'->0->>'id')::uuid,'سجل متابعة','تم توثيق نتائج المتابعة',
+    array['1/9'],array['اللغة العربية'],false,'معلم اختبار'
+  );
+  v_plan_transition := public.academic_performance_transition_improvement_plan(
+    (v_plan_result->>'id')::uuid,'completed',array['1/9'],array['اللغة العربية'],false,'معلم اختبار'
+  );
+  v_plan_list := public.academic_performance_list_improvement_plans(v_period_id,array['1/9'],array['اللغة العربية'],false);
+  if v_plan_transition->>'status'<>'completed' or
+     jsonb_array_length(v_plan_list->'plans'->0->'actions'->0->'evidence')<>1 then
+    raise exception 'Improvement plan action/evidence completion was not retained: % / %',v_plan_transition,v_plan_list;
   end if;
   v_subject_sync := public.academic_performance_sync_subjects_from_timetable();
   if not exists(
