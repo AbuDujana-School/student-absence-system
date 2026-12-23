@@ -1084,7 +1084,7 @@ async function addPlanEvidence(actionId,evidenceType,evidenceNote){
    }
   }
   $("improvementPlansStatus").textContent="تم حفظ الشاهد وتحديث الخطة.";
- }catch(error){alert(error?.message||"تعذر حفظ الشاهد.");}
+ }catch(error){const message=error?.message||"تعذر حفظ الشاهد.";$("improvementPlansStatus").textContent=message;alert(message);}
 }
 
 function renderPeriodComparison(data){

@@ -512,9 +512,10 @@ test("mobile workspace fits the viewport without horizontal overflow",async({pag
 
 
 test("improvement plans stay drafts until approval and retain action evidence",async({page})=>{
- const token="f".repeat(64);let planStatus="none",actionStatus="pending",evidence=[];
+ const token="f".repeat(64);let planStatus="none",actionStatus="pending",evidence=[],evidenceRequests=0,planEvidenceDialog=null;
  const planId="11111111-1111-4111-8111-111111111111",actionId="22222222-2222-4222-8222-222222222222";
  await page.addInitScript(value=>sessionStorage.setItem("abuDujana_appSession",value),token);
+ await page.on("dialog",async dialog=>{planEvidenceDialog=dialog.message();await dialog.dismiss();});
  await page.route("**/functions/v1/academic-performance",async route=>{
   if(route.request().method()==="OPTIONS"){await route.fulfill({status:204,headers:{"access-control-allow-origin":"*","access-control-allow-methods":"POST, OPTIONS","access-control-allow-headers":"authorization, apikey, content-type"}});return;}
   const body=route.request().postDataJSON();let result={};
@@ -531,7 +532,7 @@ test("improvement plans stay drafts until approval and retain action evidence",a
   else if(body.action==="plan_save"){planStatus="draft";result={plan:{id:planId,status:"draft"}};}
   else if(body.action==="plan_approve"){planStatus=body.status;result={plan:{id:planId,status:planStatus}};}
   else if(body.action==="plan_action_update"){actionStatus=body.status;result={action:{id:actionId,status:actionStatus}};}
-  else if(body.action==="plan_evidence_add"){evidence.push({id:"e1",evidence_type:body.evidence_type,evidence_note:body.evidence_note,recorded_by:"مدير النظام",recorded_at:"2026-12-23"});result={evidence:evidence[0]};}
+  else if(body.action==="plan_evidence_add"){evidenceRequests++;evidence.push({id:"e1",evidence_type:body.evidence_type,evidence_note:body.evidence_note,recorded_by:"مدير النظام",recorded_at:"2026-12-23"});result={evidence:evidence[0]};}
   await route.fulfill({status:200,headers:{"access-control-allow-origin":"*","content-type":"application/json"},body:JSON.stringify(result)});
  });
  await page.goto(origin+"/academic-performance/academic-performance.html");
@@ -552,6 +553,9 @@ test("improvement plans stay drafts until approval and retain action evidence",a
  await page.locator(".ap-plan-evidence input").fill("سجل متابعة");
  await page.locator(".ap-plan-evidence textarea").fill("تم توثيق نتائج المتابعة");
  await page.getByRole("button",{name:"إضافة شاهد"}).click();
+ await expect.poll(()=>evidenceRequests).toBe(1);
+ await expect(page.locator("#improvementPlansStatus")).toContainText("تم حفظ الشاهد");
+ expect(planEvidenceDialog).toBeNull();
  await expect(page.locator(".ap-plan-evidence-list")).toContainText("تم توثيق نتائج المتابعة");
  await page.getByRole("button",{name:"إكمال الخطة"}).click();
  await expect(page.locator("#improvementPlansList")).toContainText("مكتملة");
