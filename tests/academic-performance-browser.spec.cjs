@@ -17,6 +17,16 @@ test.beforeAll(async () => {
  await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));origin="http://127.0.0.1:"+server.address().port;
 });
 test.afterAll(async()=>{if(server)await new Promise(resolve=>server.close(resolve));});
+test("report center exposes fourteen distinct report types without loading the Excel exporter eagerly",async({page})=>{
+ await page.goto(origin+"/academic-performance/academic-performance.html");
+ await expect(page.locator("#academicReportsPanel")).toHaveCount(1);
+ await expect(page.locator("#reportType option")).toHaveCount(14);
+ await expect(page.locator("#reportType option[value='student_profile']")).toHaveText("11. الملف الأكاديمي الفردي");
+ await expect(page.locator("#excelAcademicReport")).toHaveText("تنزيل Excel");
+ const eagerVendor=await page.locator('script[src*="xlsx.full.min.js"]').count();
+ expect(eagerVendor).toBe(0);
+ expect(await page.evaluate(()=>typeof globalThis.XLSX)).toBe("undefined");
+});
 test("standalone page renders without the main index and accepts multiple Excel files",async({page})=>{
  const forbidden=[];page.on("request",request=>{if(/supabase\.co|student-affairs|app_data_gateway/i.test(request.url()))forbidden.push(request.url());});
  await page.goto(origin+"/academic-performance/academic-performance.html");
