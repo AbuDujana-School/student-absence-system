@@ -140,3 +140,6 @@
 .ap-risk-item small{display:block;margin-top:4px;color:#829195;font-size:9px;line-height:1.7}
 .ap-risk-count{color:#9a6b2e;font-size:10px;font-weight:1000;white-space:nowrap}
 @media(max-width:680px){.ap-analytics-grid{grid-template-columns:1fr}.ap-analytics-toolbar{align-items:stretch;flex-direction:column}.ap-analytics-toolbar label{min-width:0}.ap-risk-item{flex-direction:column}}
+
+.ap-risk-student{padding:0;border:0;background:transparent;color:#1f5d50;font-size:10px;font-weight:1000;text-align:right;text-decoration:underline;text-decoration-color:#b7d1c2;text-underline-offset:3px;cursor:pointer}
+.ap-risk-student:hover{color:#a07831}
