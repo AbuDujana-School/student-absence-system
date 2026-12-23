@@ -1,45 +1,70 @@
-# Academic Performance — Isolated Foundation
+# منظومة التحصيل الدراسي وتحليل الأداء المدرسي
 
-This development increment establishes the independent technical foundation for **التحصيل الدراسي وتحليل الأداء المدرسي** inside Abu Dujana School's existing application.
+هذه وحدة مستقلة داخل تطبيق مدرسة أبو دجانة، وليست تطبيقاً موازياً. جميع واجهاتها وخدماتها وعامل Excel واختباراتها موجودة تحت `academic-performance/`، ويقتصر تعديل `index.html` على نقطة الدخول وصلاحية المستفيد.
 
-## Included in this branch
-- Standalone Arabic RTL workspace, kept outside `index.html` and the general application sync pipeline.
-- A dedicated Web Worker for XLS, XLSX, XLSM, and XLSB workbooks with multiple worksheets, SHA-256 fingerprints, resource limits, and compact structured extraction.
-- Conservative Arabic full-name matching: unique names may match across current class changes; duplicate names use the exact class as a discriminator and remain unresolved when ambiguity persists.
-- Detailed-result parsing for student name, score, maximum score, grade, enrolment status, nationality, and serial fields. Aggregate-only reports are not accepted as individual student data.
-- Status handling that separates absent, transferred, exempt, withdrawn, and unknown records from counted marks; blank grades are not converted to zero.
-- Separate academic-year and two-term archive schema, immutable source/import versions, audit records, private source storage, service-role-only RPCs, and per-teacher subject access grants.
-- Subject catalogue seeding from the actual school timetable while preserving the exact timetable label, including the separately named Life Skills subject.
-- Regression tests for parser behavior, browser isolation, RLS, private storage, matching, approval, and version replacement.
+> **حالة الفرع:** طلب الدمج #1047 ما زال Draft. لا تعتبر هذه النسخة منشورة أو مطبقة على قاعدة الإنتاج. جميع migrations تُختبر على قاعدة بيانات مؤقتة في CI فقط إلى أن تتم مراجعتها والموافقة عليها.
 
-## Current runtime boundary
-The page is still a **local preview**. It does not yet upload workbooks, persist imports, resolve real student IDs through the page, or approve school results. The Edge Function currently contains authentication, bootstrap, roster, access management, and academic-year setup; the complete staged-upload/import/review/approval API and production UI connection remain follow-on work.
+## ما أصبح موجوداً في فرع التطوير
 
-The SQL migrations in this branch have only been applied by CI to a disposable PostgreSQL test database. They have **not** been applied to the live Supabase project. No school results, roster rows, PINs, roles, existing permissions, or production records have been modified.
+### الاستيراد والمعالجة
+- قراءة XLS وXLSX وXLSM وXLSB عبر SheetJS داخل Web Worker فعلي، وليس على مسار عرض الصفحة.
+- قراءة عدة ملفات وأوراق، واكتشاف الصفوف والعناوين، واستخراج السجلات مع حدود لحجم الملف والصفوف والخلايا.
+- SHA-256 حقيقي للملف، ومعالجة ملفات الدفعة بالتتابع لتقليل ذروة الذاكرة.
+- رفع المصدر إلى مخزن خاص، ومعالجة أخطاء الملف بصورة مستقلة، وتقسيم النتائج إلى chunks.
+- مراجعة المطابقة والأخطاء قبل الاعتماد؛ لا تُعامل الخانات الفارغة أو الحالات غير الرقمية كدرجة صفرية.
+- استبدال نسخة مادة واحدة دون إعادة استيراد بقية مواد الشعبة، مع حفظ تاريخ النسخ.
 
-## Input workbook notes
-The detailed per-student workbook structure is the source pattern for individual result imports. The aggregate summary workbook is useful for cross-checking counts, but it cannot replace the detailed list because it contains no student-level identity/score rows. Both sample workbooks from the other school remain test references only; none of their student data is imported into Abu Dujana.
+### الهوية الأكاديمية الممتدة للطالب
+- `student_id` هو الرابط الثابت بين السنوات والصفوف والشعب؛ الاسم ليس مفتاح الهوية.
+- تُحفظ أسماء المصدر والاسم المطابق واسم الشعبة كما كانت عند الاستيراد.
+- يمكن توثيق اسم بديل عند ربط كشف قديم بسجل الطالب الحالي، وتُستخدم الأسماء البديلة في المطابقة اللاحقة.
+- سجل الطالب يجمع النتائج المعتمدة عبر الصف التاسع والعاشر والحادي عشر والثاني عشر، مع عرض الفصول والسنوات والمواد والأسماء التاريخية.
+- يستطيع البحث الإداري العثور على الطالب في شعبته السابقة حتى بعد انتقاله، بينما تُقيّد بيانات الهوية الحالية للمعلم إذا كانت الشعبة الحالية خارج نطاق صلاحياته.
+- الصف الثاني عشر لا يُستبعد من الأرشيف الأكاديمي.
 
-## Resource limits in this preview
-- 25 MiB per workbook.
-- 20 worksheets and 20,000 rows per workbook.
-- 250,000 non-empty cells per workbook.
-- 10,000 characters per cell.
-- 20 files and 100 MiB per browser batch, with a 100,000-row and 1,000,000-cell batch ceiling.
+### الصلاحيات ومصدر التكليف
+- زر دخول المنظومة في التطبيق الرئيسي مشروط بصلاحية «التحصيل الدراسي» في إدارة المستفيدين.
+- مدير النظام العام يتجاوز صلاحية الدخول؛ المعلم يحتاج إلى منح الصلاحية صراحة.
+- منح الدخول للمعلم دون سجل تفصيلي يعطيه الاطلاع فقط. ويُضبط الاستيراد والاعتماد ومعلم أول والمواد المسموح بها من شاشة الإدارة.
+- المعلم العادي يُقيد بالشعب والمواد المستخرجة من جدول تكليفه؛ المعلم الأول يرى جميع الشعب للمواد التي حُددت له.
+- تعديل معيار التقديرات وإدارة صلاحيات الوحدة ومزامنة المواد محصور بمدير النظام العام.
+- تكليف المعلم بالمادة يُؤخذ من نسخة الجدول المدرسي المثبتة على دفعة الاستيراد، لا من اختيار يدوي حر.
 
-These limits are conservative starting values and must be validated against genuine Abu Dujana exports before production tuning.
+### التحليل والأرشيف
+- اختيار العام الدراسي والفصل مستقل، ولا يستبدل الفصل الثاني بيانات الفصل الأول.
+- تحليل الفترة يجمع النتائج المعتمدة الحالية فقط، ويستبعد المسودات والنسخ المستبدلة.
+- مؤشرات النجاح تُحسب من حد النجاح المحفوظ مع نسخة معيار المادة؛ ومتوسط النسب هو متوسط سجلات نتائج المواد، وليس متوسطاً مدرسياً موزوناً للطالب.
+- توزيع التقديرات يعدّ سجلات نتائج المواد، لا عدد الطلاب؛ هذا التمييز ظاهر في الواجهة.
+- قائمة التعثر مبنية على حد النجاح الرسمي لكل مادة، وتُظهر عدد المواد المتعثرة والمواد نفسها، مع فتح السجل الأكاديمي للطالب.
+- استعلام التحليل واحد ومجزأ بحسب الفترة والشعبة ونطاق المادة؛ لا يوجد polling دوري ولا إعادة قراءة لملفات Excel عند فتح الشاشة.
+- فهرسة الاستعلامات تغطي الفترة والنسخ المعتمدة ونتائج الطلاب.
 
-## Tests
-- `node --test tests/academic-performance-import.test.mjs`
-- `npx playwright test tests/academic-performance-browser.spec.cjs`
-- `deno test supabase/functions/academic-performance/access_policy_test.ts`
-- Disposable PostgreSQL migration and archive workflow verification through the dedicated GitHub Actions workflow.
+### المواد
+- يبدأ دليل المواد من تسميات جدول المدرسة، ويتضمن مادة «المهارات الحياتية».
+- يستطيع المدير مزامنة الدليل من تسميات الجدول الحالية أو إضافة مادة وأسماء بديلة يدوياً.
+- تُحفظ التسمية الأصلية، ويستخدم التطبيع لمنع التكرار والمطابقة فقط.
 
-## Before production exposure
-1. Complete the authenticated batch upload, private-source storage, per-sheet staging, chunked result insertion, manual student matching, teacher/timetable snapshot verification, and atomic approval API.
-2. Resolve historical student rosters and teacher assignments for periods whose old roster/timetable cannot be proven from existing history. Never infer a past class or teacher from the current assignment alone.
-3. Build the review UI for column mapping, subject confirmation, duplicate-version comparison, unresolved student matching, and per-file partial failure.
-4. Connect the module to existing app sessions and permissions without changing PIN or general sync behavior.
-5. Add role-scoped analytics, reports, and the school-wide navigation entry only after end-to-end tests pass.
+## حدود الأمان والتكامل
+- نقطة الدخول في التطبيق الرئيسي لا تمنح صلاحية قاعدة البيانات وحدها؛ Edge Function يتحقق من جلسة التطبيق وصلاحية الوحدة ونطاق المعلم.
+- RPCs الحساسة ممنوعة عن `anon` و`authenticated` وممنوحة لـ `service_role` فقط.
+- جداول الوحدة تحت RLS، ومصادر Excel في bucket خاص.
+- لا تُعرض بيانات الطالب الحالية خارج نطاق المعلم؛ كما لا تُعرض لقطات الاسم المطابق الحالية في السجل المقيد خارج نطاقه.
+- لا توجد مفاتيح service-role في المتصفح، ولا يُستخدم `innerHTML` لعرض نصوص مستوردة.
+- لا تُغيّر هذه الوحدة PIN أو أدوار الدخول الحالية، ولا تكتب إلى جداول الغياب أو السلوك أو الاستبدال.
 
-No live database migration, deployment, or application release is performed by this branch.
+## ما لم يكتمل بعد
+1. التقارير الأربعة عشر بقوالب مستقلة، والطباعة/تصدير PDF وWord وExcel.
+2. مقارنة الفصلين والأعوام مع ضبط قابلية المقارنة وحجم الدفعات.
+3. واجهة خطط التحسين العلاجية والإثرائية وسجل متابعة الأثر.
+4. حقيبة الزيارة الإشرافية وربطها بالتقارير والخطط المعتمدة.
+5. اختبار قبول على كشوف مدرسة أبو دجانة الفعلية بعد صدور النتائج؛ ملفات المدرسة الأخرى ليست بيانات إنتاج.
+6. اختبار أداء وذاكرة على أكبر ملفات فعلية، ومراجعة الأمان النهائية.
+7. تحديد واعتماد سلوك الوحدة عند انقطاع الشبكة؛ عمليات الاستيراد والاعتماد والتحليل المباشر تتطلب اتصالاً بالخادم حالياً، ولا تغيّر ذلك في مزامنة التطبيق الأصلية.
+8. مراجعة migrations وRLS وCI ثم دمج PR ونشر GitHub Pages والتحقق من الموقع الرسمي.
+
+## طريقة الاختبار
+تشغّل workflow الخاص بالوحدة اختبارين معزولين:
+- `isolated-database-schema`: يبني قاعدة مؤقتة، يطبق migrations بالترتيب، ويختبر RLS والصلاحيات والهوية والاعتماد والتحليل.
+- `local-import-engine`: يختبر محرك Excel والمطابقة، واختبارات المتصفح للواجهة والتكامل وعامل Web Worker.
+
+لا تُطبّق migrations على مشروع Supabase الإنتاجي ولا يُدمج PR قبل نجاح الاختبارات ومراجعة التغييرات كاملة.
