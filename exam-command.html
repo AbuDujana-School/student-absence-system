@@ -3397,6 +3397,9 @@
           if (canonicalExamJson(draftLedgers) === canonicalExamJson(baseLedgers)) {
             active.independentLedgers = cloneExamIndependentLedgers(ledgers);
             active.independentLedgersBase = cloneExamIndependentLedgers(ledgers);
+            // Keep the active editor projection aligned with the rebased baseline;
+            // otherwise its next ordinary save would checkpoint the old ledger again.
+            setLiveExamIndependentLedgers(ledgers);
           }
         } else {
           setLiveExamIndependentLedgers(ledgers);
