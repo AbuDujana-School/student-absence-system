@@ -8,6 +8,7 @@ on:
       - "tests/academic-performance-import.test.mjs"
       - "tests/academic-performance-browser.spec.cjs"
       - "supabase/migrations/*academic_performance*"
+      - "supabase/migrations/20261223150000_academic_performance_import_workflow.sql"
       - "supabase/tests/academic_performance_schema_test.sql"
       - ".github/scripts/bootstrap-academic-performance-test-db.sql"
       - ".github/workflows/academic-performance-foundation.yml"
@@ -86,5 +87,7 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223130000_create_academic_performance_foundation.sql
       - name: Apply service-role-only academic RPC migration to disposable PostgreSQL
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223140000_academic_performance_private_rpc.sql
-      - name: Verify RLS, private source storage, immutable snapshots, RPC grants and year creation
+      - name: Apply academic import workflow RPC migration to disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223150000_academic_performance_import_workflow.sql
+      - name: Verify RLS, private source storage, immutable snapshots, RPC grants, matching, approval and version replacement
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/academic_performance_schema_test.sql

@@ -219,7 +219,7 @@ begin
 
   if p_status = 'active' then
     update academic_performance.academic_years
-       set status = 'planned', updated_at = now()
+       set status = 'archived', archived_at = now(), updated_at = now()
      where status = 'active';
   end if;
 

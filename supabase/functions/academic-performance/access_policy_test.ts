@@ -1,28 +1,46 @@
 import { assertEquals } from "jsr:@std/assert@1";
-import { canReadAcademicClass, deriveAcademicScope, validAcademicYearLabel, validateAccessGrant } from "./access_policy.ts";
-Deno.test("general administrator gets the school scope",()=>{
+import { canImportAcademicClassSubject, canReadAcademicClass, canReadAcademicClassSubject, deriveAcademicScope, validAcademicYearLabel, validateAccessGrant } from "./access_policy.ts";
+
+Deno.test("general administrator gets school-wide visibility and import scope",()=>{
  const scope=deriveAcademicScope({type:"admin",name:"مدير النظام العام",isGeneralAdmin:true},null,
   [{subject:"اللغة العربية",class_sections:["1/9"]},{subject:"الرياضيات",class_sections:["2/9"]}],["1/9","2/9"]);
- assertEquals(scope.canManageAccess,true);assertEquals(scope.classes,["1/9","2/9"]);assertEquals(scope.subjects,["الرياضيات","اللغة العربية"]);
+ assertEquals(scope.canManageAccess,true);assertEquals(scope.classes,["1/9","2/9"]);
+ assertEquals(scope.subjects,["الرياضيات","اللغة العربية"]);
+ assertEquals(canReadAcademicClassSubject(scope,"1/9","الرياضيات"),true);
 });
-Deno.test("teacher scope comes only from own active timetable cells",()=>{
- const scope=deriveAcademicScope({type:"teacher",name:"أحمد الذيابي"},{can_view:true,can_import:false,can_approve:false,is_subject_leader:false},
-  [{matched_teacher_name:"أحمد الذيابي",subject:"الأحياء",class_sections:["5/10","6/10"]},{matched_teacher_name:"معلم آخر",subject:"اللغة العربية",class_sections:["1/9"]}],["1/9","5/10","6/10"]);
- assertEquals(scope.classes,["5/10","6/10"]);assertEquals(scope.subjects,["الأحياء"]);assertEquals(scope.canImport,false);
+Deno.test("teacher scope is an exact class-subject pair, not a cross-product of arrays",()=>{
+ const scope=deriveAcademicScope({type:"teacher",name:"أحمد الذيابي"},{can_view:true,can_import:true,can_approve:false,is_subject_leader:false},
+  [{matched_teacher_name:"أحمد الذيابي",subject:"الأحياء",class_sections:["5/10"]},
+   {matched_teacher_name:"أحمد الذيابي",subject:"اللغة العربية",class_sections:["6/10"]},
+   {matched_teacher_name:"معلم آخر",subject:"اللغة العربية",class_sections:["1/9"]}],["1/9","5/10","6/10"]);
+ assertEquals(scope.classes,["5/10","6/10"]);assertEquals(scope.subjects,["الأحياء","اللغة العربية"]);
+ assertEquals(scope.classSubjects,["5/10\u001fالأحياء","6/10\u001fاللغة العربية"]);
+ assertEquals(canReadAcademicClassSubject(scope,"5/10","الأحياء"),true);
+ assertEquals(canReadAcademicClassSubject(scope,"5/10","اللغة العربية"),false);
+ assertEquals(canImportAcademicClassSubject(scope,"5/10","الأحياء"),true);
+ assertEquals(canImportAcademicClassSubject(scope,"5/10","اللغة العربية"),false);
 });
 Deno.test("subject leader sees all class sections for granted subjects only",()=>{
  const scope=deriveAcademicScope({type:"teacher",name:"قائد مادة"},{can_view:true,can_import:true,can_approve:true,is_subject_leader:true,allowed_subject_names:["الأحياء"]},
-  [{matched_teacher_name:"أحمد",subject:"الأحياء",class_sections:["5/10","6/10"]},{matched_teacher_name:"سالم",subject:"الأحياء",class_sections:["7/10","8/10"]},{matched_teacher_name:"أحمد",subject:"الكيمياء",class_sections:["1/10"]}],[]);
- assertEquals(scope.classes,["5/10","6/10","7/10","8/10"]);assertEquals(scope.subjects,["الأحياء"]);assertEquals(scope.canApprove,true);
+  [{matched_teacher_name:"أحمد",subject:"الأحياء",class_sections:["5/10","6/10"]},
+   {matched_teacher_name:"سالم",subject:"الأحياء",class_sections:["7/10","8/10"]},
+   {matched_teacher_name:"أحمد",subject:"الكيمياء",class_sections:["1/10"]}],[]);
+ assertEquals(scope.classes,["5/10","6/10","7/10","8/10"]);
+ assertEquals(scope.subjects,["الأحياء"]);
+ assertEquals(scope.classSubjects,["5/10\u001fالأحياء","6/10\u001fالأحياء","7/10\u001fالأحياء","8/10\u001fالأحياء"]);
+ assertEquals(scope.canApprove,true);
+ assertEquals(canReadAcademicClassSubject(scope,"8/10","الأحياء"),true);
+ assertEquals(canReadAcademicClassSubject(scope,"8/10","الكيمياء"),false);
 });
 Deno.test("ungranted and custom principals have no academic scope",()=>{
  const scope=deriveAcademicScope({type:"custom",name:"مستخدم مخصص"},{can_view:true,can_import:true},
   [{matched_teacher_name:"مستخدم مخصص",subject:"مادة",class_sections:["1/9"]}],["1/9"]);
- assertEquals(scope.canView,false);assertEquals(scope.classes,[]);
+ assertEquals(scope.canView,false);assertEquals(scope.classes,[]);assertEquals(scope.classSubjects,[]);
 });
 Deno.test("section matching preserves the exact stored section key",()=>{
- const scope={canView:true,classes:["11/3"]};assertEquals(canReadAcademicClass(scope,"11/3"),true);
- assertEquals(canReadAcademicClass(scope," 11/3 "),true);assertEquals(canReadAcademicClass(scope,"3/11"),false);
+ const scope={canView:true,classes:["11/3"]};
+ assertEquals(canReadAcademicClass(scope,"11/3"),true);assertEquals(canReadAcademicClass(scope," 11/3 "),true);
+ assertEquals(canReadAcademicClass(scope,"3/11"),false);
 });
 Deno.test("grant validation blocks inconsistent privilege combinations",()=>{
  assertEquals(validateAccessGrant({can_view:true,can_import:false,can_approve:true}).error,"approval_requires_import");
@@ -30,5 +48,6 @@ Deno.test("grant validation blocks inconsistent privilege combinations",()=>{
  assertEquals(validateAccessGrant({can_view:true,can_import:true,can_approve:true,is_subject_leader:true,allowed_subject_names:[" الأحياء ","الأحياء"]}).subjects,["الأحياء"]);
 });
 Deno.test("academic year labels must be consecutive",()=>{
- assertEquals(validAcademicYearLabel("2026/2027"),true);assertEquals(validAcademicYearLabel("2026/2028"),false);assertEquals(validAcademicYearLabel("26/2027"),false);
+ assertEquals(validAcademicYearLabel("2026/2027"),true);assertEquals(validAcademicYearLabel("2026/2028"),false);
+ assertEquals(validAcademicYearLabel("26/2027"),false);
 });

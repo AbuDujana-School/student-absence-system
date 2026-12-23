@@ -16,44 +16,87 @@ export type TimetableTeachingCell = {
   subject?: string | null;
   class_sections?: unknown;
 };
+export type AcademicScope = {
+  canView: boolean;
+  canImport: boolean;
+  canApprove: boolean;
+  canManageAccess: boolean;
+  classes: string[];
+  subjects: string[];
+  classSubjects: string[];
+};
 function cleanName(value: unknown): string {
   return String(value ?? "").normalize("NFKC").replace(/\s+/g, " ").trim();
 }
 function uniqueSorted(values: Iterable<string>): string[] {
   return Array.from(new Set(Array.from(values).map(cleanName).filter(Boolean))).sort((a,b)=>a.localeCompare(b,"ar"));
 }
+function assignmentKey(className: unknown, subjectName: unknown): string {
+  const cls=cleanName(className),subject=cleanName(subjectName);
+  return cls&&subject?cls+"\u001f"+subject:"";
+}
 export function deriveAcademicScope(
   principal: AcademicPrincipal,
   grant: AcademicAccessGrant | null,
   cells: TimetableTeachingCell[],
   schoolClasses: string[],
-) {
+): AcademicScope {
   if (principal.isGeneralAdmin) {
+    const pairs:string[]=[];
+    for(const cell of cells) {
+      const subject=cleanName(cell.subject);
+      if(subject&&Array.isArray(cell.class_sections))for(const value of cell.class_sections) {
+        const key=assignmentKey(value,subject);if(key)pairs.push(key);
+      }
+    }
     return {canView:true,canImport:true,canApprove:true,canManageAccess:true,
-      classes:uniqueSorted(schoolClasses),subjects:uniqueSorted(cells.map(cell=>cleanName(cell.subject)))};
+      classes:uniqueSorted(schoolClasses),
+      subjects:uniqueSorted(cells.map(cell=>cleanName(cell.subject))),
+      classSubjects:Array.from(new Set(pairs)).sort()};
   }
   if (principal.type!=="teacher" && principal.type!=="admin") {
-    return {canView:false,canImport:false,canApprove:false,canManageAccess:false,classes:[],subjects:[]};
+    return {canView:false,canImport:false,canApprove:false,canManageAccess:false,classes:[],subjects:[],classSubjects:[]};
   }
   if (!grant?.can_view) {
-    return {canView:false,canImport:false,canApprove:false,canManageAccess:false,classes:[],subjects:[]};
+    return {canView:false,canImport:false,canApprove:false,canManageAccess:false,classes:[],subjects:[],classSubjects:[]};
   }
   const subjectLeader=grant.is_subject_leader===true;
   const allowed=new Set((Array.isArray(grant.allowed_subject_names)?grant.allowed_subject_names:[]).map(cleanName).filter(Boolean));
   const relevant=cells.filter(cell=>subjectLeader?allowed.has(cleanName(cell.subject)):cleanName(cell.matched_teacher_name)===cleanName(principal.name));
-  const classes=new Set<string>(),subjects=new Set<string>();
-  for(const cell of relevant){
-    const subject=cleanName(cell.subject);if(subject)subjects.add(subject);
-    if(Array.isArray(cell.class_sections))for(const value of cell.class_sections){const cls=cleanName(value);if(cls)classes.add(cls);}
+  const classes=new Set<string>(),subjects=new Set<string>(),pairs=new Set<string>();
+  for(const cell of relevant) {
+    const subject=cleanName(cell.subject);
+    if(subject)subjects.add(subject);
+    if(Array.isArray(cell.class_sections))for(const value of cell.class_sections) {
+      const cls=cleanName(value);
+      if(cls)classes.add(cls);
+      const pair=assignmentKey(cls,subject);
+      if(pair)pairs.add(pair);
+    }
   }
-  return {canView:true,canImport:grant.can_import===true,
-    canApprove:grant.can_approve===true&&grant.can_import===true,canManageAccess:false,
-    classes:uniqueSorted(classes),subjects:uniqueSorted(subjects)};
+  return {
+    canView:true,
+    canImport:grant.can_import===true,
+    canApprove:grant.can_approve===true&&grant.can_import===true,
+    canManageAccess:false,
+    classes:uniqueSorted(classes),
+    subjects:uniqueSorted(subjects),
+    classSubjects:Array.from(pairs).sort(),
+  };
 }
-export function canReadAcademicClass(scope:{canView:boolean;classes:string[]},value:unknown):boolean{
-  const exact=String(value??"").trim();return scope.canView===true&&exact.length>0&&scope.classes.includes(exact);
+export function canReadAcademicClass(scope:{canView:boolean;classes:string[]},value:unknown):boolean {
+  const exact=String(value??"").trim();
+  return scope.canView===true&&exact.length>0&&scope.classes.includes(exact);
 }
-export function validateAccessGrant(input:Record<string,unknown>){
+export function canReadAcademicClassSubject(scope:AcademicScope,classValue:unknown,subjectValue:unknown):boolean {
+  if(!scope.canView)return false;
+  if(scope.canManageAccess)return true;
+  return scope.classSubjects.includes(assignmentKey(classValue,subjectValue));
+}
+export function canImportAcademicClassSubject(scope:AcademicScope,classValue:unknown,subjectValue:unknown):boolean {
+  return scope.canImport&&canReadAcademicClassSubject(scope,classValue,subjectValue);
+}
+export function validateAccessGrant(input:Record<string,unknown>) {
   const canView=input.can_view===true,canImport=input.can_import===true,canApprove=input.can_approve===true,isLeader=input.is_subject_leader===true;
   const raw=Array.isArray(input.allowed_subject_names)?input.allowed_subject_names:[];
   const subjects=uniqueSorted(raw.map(value=>cleanName(value)));
@@ -63,7 +106,7 @@ export function validateAccessGrant(input:Record<string,unknown>){
   if(isLeader&&(!canView||!subjects.length))return{ok:false,error:"subject_leader_requires_subject_scope"};
   return{ok:true,subjects};
 }
-export function validAcademicYearLabel(value:unknown):value is string{
+export function validAcademicYearLabel(value:unknown):value is string {
   const match=/^(\d{4})\/(\d{4})$/.exec(String(value??"").trim());
   return!!match&&Number(match[2])===Number(match[1])+1;
 }
