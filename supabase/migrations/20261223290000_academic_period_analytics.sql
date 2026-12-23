@@ -73,16 +73,28 @@ as $$
       from result_rows
      group by class_name,subject_id,coalesce(grade_label_snapshot,'غير مصنف')
   ),
+  subject_benchmarks as (
+    select subject_id,subject_name,
+      round(100.0*count(*) filter(where score>=pass_mark)/nullif(count(*) filter(where score is not null and pass_mark is not null),0),1) as subject_pass_rate
+    from result_rows
+    group by subject_id,subject_name
+  ),
   subject_stats as (
     select r.class_name,r.subject_id,r.subject_name,
       count(distinct r.student_id) as student_count,count(*) as result_count,
       round(avg(r.normalized_score),1) as average_normalized_score,
       round(100.0*count(*) filter(where r.score>=r.pass_mark)/nullif(count(*) filter(where r.score is not null and r.pass_mark is not null),0),1) as pass_rate,
+      b.subject_pass_rate,
+      round(
+        round(100.0*count(*) filter(where r.score>=r.pass_mark)/nullif(count(*) filter(where r.score is not null and r.pass_mark is not null),0),1)
+        - b.subject_pass_rate,1
+      ) as pass_rate_difference,
       coalesce((select jsonb_object_agg(g.grade_label,g.grade_count)
                   from subject_grade_counts g
                  where g.class_name=r.class_name and g.subject_id=r.subject_id),'{}'::jsonb) as grade_counts
     from result_rows r
-    group by r.class_name,r.subject_id,r.subject_name
+    join subject_benchmarks b on b.subject_id=r.subject_id
+    group by r.class_name,r.subject_id,r.subject_name,b.subject_pass_rate
   ),
   class_stats as (
     select class_name,count(distinct student_id) as student_count,count(*) as result_count,
@@ -156,6 +168,8 @@ as $$
     ),
     'grade_counts',(select value from grade_counts),
     'subjects',coalesce((select jsonb_agg(to_jsonb(subject_stats) order by subject_name,class_name) from subject_stats),'[]'::jsonb),
+    'relative_strengths',coalesce((select jsonb_agg(to_jsonb(subject_stats) order by pass_rate_difference desc,subject_name,class_name) from subject_stats where pass_rate_difference>0),'[]'::jsonb),
+    'relative_followups',coalesce((select jsonb_agg(to_jsonb(subject_stats) order by pass_rate_difference,subject_name,class_name) from subject_stats where pass_rate_difference<0),'[]'::jsonb),
     'classes',coalesce((select jsonb_agg(to_jsonb(class_stats) order by class_name) from class_stats),'[]'::jsonb),
     'students_at_risk',coalesce((select jsonb_agg(to_jsonb(student_risk) order by failed_subject_count desc,student_name) from student_risk),'[]'::jsonb),
     'top_students',coalesce((select jsonb_agg(to_jsonb(top_students) order by subject_name,class_name,subject_rank) from top_students),'[]'::jsonb)
