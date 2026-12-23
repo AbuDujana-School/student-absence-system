@@ -678,7 +678,7 @@ async function getPeriodComparisonForReport(periodIds,scopeType,scopeKey){
  return comparison;
 }
 async function getStudentTimelineForReport(studentId,periodIds){
- const cacheKey=studentId+"|false|0";
+ const cacheKey=studentId+"|false|500|0";
  let timeline=studentTimelineCache.get(cacheKey);
  if(!timeline){
   const response=await academicRequest("student_timeline",{
