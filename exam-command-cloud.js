@@ -736,7 +736,7 @@ async function saveExamFloorMonitorAssignments(assignments, subjectLabels = {}) 
         recoveryBase, officialLedgers.floorMonitorAssignments,
         officialLedgers.floorMonitorSubjectLabels
       ),
-      officialLedgers
+      officialLedgers, previousOfficialLedgers
     );
     const localSaved = writeExamLocalCache(recoveryEnvelope, examCloudRevision);
     lastDurableExamSnapshot = JSON.parse(JSON.stringify(durableEnvelope));
