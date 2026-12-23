@@ -4,7 +4,7 @@ const input=$("excelFiles"),drop=$("dropzone"),button=$("processFiles"),stageBut
 const gradeScalePanel=$("gradeScalePanel"),saveGradeScaleButton=$("saveGradeScale"),refreshImportsButton=$("refreshImports");
 const selected=[];
 const MAX_FILES_PER_BATCH=20,MAX_BATCH_BYTES=100*1024*1024,MAX_BATCH_ROWS=100000,MAX_BATCH_CELLS=1000000,WORKER_TIMEOUT_MS=120000;
-let parsed=[],busy=false,currentBatchId=null,lastImports=[];
+let parsed=[],busy=false,currentBatchId=null,lastImports=[],batchStaged=false;
 function status(value){$("selectionSummary").textContent=value;}
 function bytes(value){return value<1024?value+" B":value<1048576?(value/1024).toFixed(1)+" KB":(value/1048576).toFixed(1)+" MB";}
 function count(value){return new Intl.NumberFormat("ar-OM").format(value);}
@@ -75,7 +75,7 @@ function updateStageButton(){
  const canImport=liveBootstrap?.capabilities?.can_import===true;
  const validSheets=parsed.flatMap(result=>result.error?[]:(result.inspected?.sheets||[]).filter(sheet=>sheet.extraction?.ok));
  const allConfirmed=validSheets.length>0&&validSheets.every(sheet=>Boolean(sheet.selectedSubjectId));
- stageButton.disabled=!canImport||busy||!parsed.length||Boolean(contextError())||!allConfirmed;
+ stageButton.disabled=!canImport||busy||batchStaged||!parsed.length||Boolean(contextError())||!allConfirmed;
 }
 function option(label,value,disabled=false){
  const node=document.createElement("option");
@@ -197,7 +197,7 @@ function addFiles(list){
      known.has(key)||selected.length>=MAX_FILES_PER_BATCH||nextSize>MAX_BATCH_BYTES){rejected++;continue;}
   known.add(key);selected.push(file);
  }
- input.value="";updateSelection();
+ batchStaged=false;input.value="";updateSelection();
  if(rejected)status($("selectionSummary").textContent+" • تم استبعاد "+rejected+" ملف لمخالفته حدود النوع أو الحجم أو العدد");
 }
 input.addEventListener("change",event=>addFiles(event.target.files));
@@ -307,9 +307,9 @@ async function processFiles(){
     const result=await parseOneFile(worker,file);
     if(rowTotal+result.rowCount>MAX_BATCH_ROWS)throw new Error("تجاوزت الدفعة حد 100,000 صف. خفّض عدد الملفات في العملية الواحدة.");
     if(cellTotal+result.cellCount>MAX_BATCH_CELLS)throw new Error("تجاوزت الدفعة حد مليون خلية. قسّم الملفات إلى دفعات أصغر.");
-    rowTotal+=result.rowCount;cellTotal+=result.cellCount;successCount++;parsed.push(result);
+    rowTotal+=result.rowCount;cellTotal+=result.cellCount;successCount++;result.sourceFile=file;parsed.push(result);
    }catch(fileError){
-    errorCount++;parsed.push({fileName:file.name,error:fileError&&fileError.message?fileError.message:"تعذر تحليل الملف."});
+    errorCount++;parsed.push({fileName:file.name,error:fileError&&fileError.message?fileError.message:"تعذر تحليل الملف.",sourceFile:file});
     if(fileError&&fileError.workerFailed&&worker){worker.terminate();worker=null;}
    }
    const percent=Math.round(((index+1)/selected.length)*100);
