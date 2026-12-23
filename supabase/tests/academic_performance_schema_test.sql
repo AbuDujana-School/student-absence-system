@@ -180,8 +180,8 @@ begin
   delete from public.students where id=99;
 
   v_inserted := public.academic_performance_append_result_chunk(v_import_id,
-    '[{"source_row_number":2,"student_name_snapshot":"طالب اختبار","normalized_student_name":"طالب اختبار","student_id":null,"match_status":"unmatched","result_status":"included","score":88.5,"max_score":100,"grade_label_snapshot":"ب","student_status_snapshot":"منتظم","candidate_ids":[8],"source_values":{"م":1}},' ||
-    '{"source_row_number":3,"student_name_snapshot":"اسم طالب آخر","normalized_student_name":"اسم طالب آخر","student_id":9,"match_status":"matched","result_status":"absent","score":null,"max_score":100,"grade_label_snapshot":null,"student_status_snapshot":"غائب","candidate_ids":[],"source_values":{}}]'::jsonb
+    ('[{"source_row_number":2,"student_name_snapshot":"طالب اختبار","normalized_student_name":"طالب اختبار","student_id":null,"match_status":"unmatched","result_status":"included","score":88.5,"max_score":100,"grade_label_snapshot":"ب","student_status_snapshot":"منتظم","candidate_ids":[8],"source_values":{"م":1}},' ||
+     '{"source_row_number":3,"student_name_snapshot":"اسم طالب آخر","normalized_student_name":"اسم طالب آخر","student_id":9,"match_status":"matched","result_status":"absent","score":null,"max_score":100,"grade_label_snapshot":null,"student_status_snapshot":"غائب","candidate_ids":[],"source_values":{}}]')::jsonb
   );
   if v_inserted <> 2 then raise exception 'Result chunk did not insert its two rows'; end if;
 
