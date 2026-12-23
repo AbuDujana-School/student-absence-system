@@ -383,6 +383,23 @@ async function handle(req:Request):Promise<Response>{
    if(error)throw error;
    return reply(200,{class_name:className,students:data||[]});
   }
+  if(body.action==="period_comparison"){
+   if(!scope.canView)return reply(403,{error:"لا تملك صلاحية مقارنة التحصيل الدراسي."});
+   const periodIds=Array.isArray(body.period_ids)?body.period_ids.map(String):[];
+   if(periodIds.length<2||periodIds.length>4||new Set(periodIds).size!==periodIds.length||
+      periodIds.some(id=>!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)))
+    return reply(400,{error:"اختر فترتين إلى أربع فترات مختلفة وصحيحة للمقارنة."});
+   const className=typeof body.class_name==="string"&&body.class_name.trim()?body.class_name.trim():null;
+   if(className&&!principal.isGeneralAdmin&&!scope.classes.includes(className))return reply(403,{error:"الشعبة خارج نطاق صلاحياتك."});
+   const {data,error}=await db.rpc("academic_performance_get_period_comparison",{
+    p_period_ids:periodIds,p_class_name:className,
+    p_allowed_class_names:principal.isGeneralAdmin?null:scope.classes,
+    p_allowed_subject_names:principal.isGeneralAdmin?null:scope.subjects,
+    p_allowed_class_subjects:principal.isGeneralAdmin?null:scope.classSubjects
+   });
+   if(error)throw error;
+   return reply(200,{comparison:data});
+  }
   if(body.action==="period_analytics"){
    if(!scope.canView)return reply(403,{error:"لا تملك صلاحية تحليل التحصيل الدراسي."});
    const periodId=String(body.period_id||"");
