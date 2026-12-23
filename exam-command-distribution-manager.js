@@ -1522,7 +1522,7 @@
         state.lastOptimizationDiagnostics = previous.lastOptimizationDiagnostics;
         state.pendingDistributionProposal = previous.pendingDistributionProposal;
         state.auditLog = previous.auditLog;
-        recomputeDerivedState({ skipReleaseOptimization:true });
+        recomputeDerivedState();
         const reason = invalidEdited[0]?.statusLabel ||
           invalidCohorts[0]?.statusLabel ||
           'تتعارض تواريخ التفريغ مع استحقاق آخر للمجموعة نفسها.';
@@ -1539,7 +1539,7 @@
         state.lastOptimizationDiagnostics = previous.lastOptimizationDiagnostics;
         state.pendingDistributionProposal = previous.pendingDistributionProposal;
         state.auditLog = previous.auditLog;
-        recomputeDerivedState({ skipReleaseOptimization:true });
+        recomputeDerivedState();
         const message = 'تعذر حفظ نسخة الاسترداد المحلية. أُلغيت تعديلات التفريغ ولم تُرسل إلى الخادم.';
         setStatus(message, 'bad');
         showToast(message, 'error');
@@ -1675,7 +1675,7 @@
           state.lastOptimizationDiagnostics = previousDecisionState.lastOptimizationDiagnostics;
           state.pendingDistributionProposal = previousDecisionState.pendingDistributionProposal;
           state.auditLog = previousDecisionState.auditLog;
-          recomputeDerivedState({ skipReleaseOptimization:true });
+          recomputeDerivedState();
           const message = refreshed?.statusLabel ||
             conflictingCohortRows[0]?.statusLabel ||
             'يتعارض التاريخ مع استحقاق آخر للمجموعة نفسها؛ لم يُحفظ قرار التفريغ.';
@@ -1693,7 +1693,7 @@
         state.lastOptimizationDiagnostics = previousDecisionState.lastOptimizationDiagnostics;
         state.pendingDistributionProposal = previousDecisionState.pendingDistributionProposal;
         state.auditLog = previousDecisionState.auditLog;
-        recomputeDerivedState({ skipReleaseOptimization:true });
+        recomputeDerivedState();
         const message = 'تعذر حفظ نسخة الاسترداد المحلية. أُلغي قرار التفريغ ولم يُرسل أي تغيير إلى الخادم.';
         setStatus(message, 'bad');
         showToast(message, 'error');
