@@ -279,7 +279,11 @@ begin
   insert into academic_performance.academic_audit_events(event_type,actor_name,target_type,target_id,details)
   values('improvement_plan_updated',coalesce(nullif(btrim(p_actor),''),'مستخدم مخول'),'academic_plan_evidence',v_evidence.id::text,
     jsonb_build_object('action_id',p_action_id,'evidence_type',v_evidence.evidence_type));
-  return jsonb_build_object('id',v_evidence.id,'evidence_type',v_evidence.evidence_type,'recorded_at',v_evidence.recorded_at);
+  return jsonb_build_object(
+    'id',v_evidence.id,'evidence_type',v_evidence.evidence_type,
+    'evidence_note',v_evidence.evidence_note,'recorded_by',v_evidence.recorded_by,
+    'recorded_at',v_evidence.recorded_at
+  );
 end;
 $$;
 

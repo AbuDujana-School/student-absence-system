@@ -311,7 +311,7 @@ test("student profile preserves names, classes and results from grades 9 through
  await expect(page.locator("#historyTimeline")).toBeVisible();
  await expect(page.locator(".ap-history-record")).toHaveCount(4);
  await page.getByRole("button",{name:"مراجعة"}).first().click();
- await expect(page.locator(".ap-review-metric").first()).toContainText(/(200|٢٠٠)/);
+ await expect(page.locator("#importDetailPanel .ap-review-metric").first()).toContainText(/(200|٢٠٠)/);
  await expect(page.locator(".ap-review-table")).toBeVisible();
  await page.locator(".ap-grade-chip").first().click();
  await expect(page.locator(".ap-grade-student")).toHaveCount(1);

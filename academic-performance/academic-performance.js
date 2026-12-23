@@ -1021,7 +1021,8 @@ function renderImprovementPlans(plans){
    addEvidence.type="button";addEvidence.addEventListener("click",()=>void addPlanEvidence(action.id,kind.value,evidenceNote.value));
    evidence.append(kind,evidenceNote,addEvidence);item.append(evidence);
    const evidenceList=el("div","ap-plan-evidence-list");
-   for(const entry of action.evidence||[])evidenceList.append(el("p","",entry.evidence_type+" • "+entry.evidence_note));
+   evidenceList.dataset.actionId=String(action.id);
+   for(const entry of action.evidence||[])evidenceList.append(el("p","",String(entry.evidence_type||"شاهد")+" • "+String(entry.evidence_note||"")));
    item.append(evidenceList);actions.append(item);
   }
   card.append(actions);
@@ -1043,28 +1044,46 @@ async function updatePlanAction(actionId,status,resultNote){
  catch(error){alert(error?.message||"تعذر تحديث الإجراء.");}
 }
 async function addPlanEvidence(actionId,evidenceType,evidenceNote){
- if(evidenceType.trim().length<2||evidenceNote.trim().length<2){alert("اكتب نوع الشاهد ووصفه.");return;}
+ const kind=String(evidenceType||"").trim(),note=String(evidenceNote||"").trim();
+ if(kind.length<2||note.length<2){alert("اكتب نوع الشاهد ووصفه.");return;}
  const periodId=$("academicTerm").value;
  try{
   const response=await academicRequest("plan_evidence_add",{
-   action_id:actionId,evidence_type:evidenceType,evidence_note:evidenceNote
+   action_id:actionId,evidence_type:kind,evidence_note:note
   });
-  const savedEvidence=response?.evidence;
+  const returned=recordObject(response?.evidence)?response.evidence:{};
+  const savedEvidence={
+   ...returned,
+   evidence_type:String(returned.evidence_type||kind),
+   evidence_note:String(returned.evidence_note||note),
+   recorded_at:returned.recorded_at||new Date().toISOString()
+  };
   const cachedPlans=improvementPlanCache.get(periodId);
-  if(savedEvidence&&Array.isArray(cachedPlans)){
+  let cacheUpdated=false;
+  if(Array.isArray(cachedPlans)){
    const nextPlans=cachedPlans.map(plan=>({
     ...plan,
-    actions:(plan.actions||[]).map(action=>String(action.id)===String(actionId)
-     ?{...action,evidence:[...(Array.isArray(action.evidence)?action.evidence:[]),savedEvidence]}
-     :action)
+    actions:(plan.actions||[]).map(action=>{
+     if(String(action.id)!==String(actionId))return action;
+     cacheUpdated=true;
+     const current=Array.isArray(action.evidence)?action.evidence:[];
+     const duplicate=savedEvidence.id&&current.some(entry=>String(entry.id)===String(savedEvidence.id));
+     return duplicate?action:{...action,evidence:[...current,savedEvidence]};
+    })
    }));
-   improvementPlanCache.set(periodId,nextPlans);
-   renderImprovementPlans(nextPlans);
-   $("improvementPlansStatus").textContent="تم حفظ الشاهد وتحديث الخطة من استجابة الخادم.";
-  }else{
-   improvementPlanCache.delete(periodId);
-   await loadImprovementPlans(true);
+   if(cacheUpdated){
+    improvementPlanCache.set(periodId,nextPlans);
+    renderImprovementPlans(nextPlans);
+   }
   }
+  if(!cacheUpdated){
+   const evidenceList=[...document.querySelectorAll(".ap-plan-evidence-list")]
+    .find(element=>element.dataset.actionId===String(actionId));
+   if(evidenceList)evidenceList.append(el("p","",savedEvidence.evidence_type+" • "+savedEvidence.evidence_note));
+   improvementPlanCache.delete(periodId);
+   if(!evidenceList)await loadImprovementPlans(true);
+  }
+  $("improvementPlansStatus").textContent="تم حفظ الشاهد وتحديث الخطة.";
  }catch(error){alert(error?.message||"تعذر حفظ الشاهد.");}
 }
 
