@@ -566,7 +566,7 @@ function renderPeriodAnalytics(data){
    void loadStudentTimeline(Number(student.student_id),{student_name:student.student_name,class_name:(student.class_names||[]).join("، ")});
    $("studentHistoryPanel").scrollIntoView({behavior:"smooth",block:"start"});
   });
-  detail.append(studentLink,el("small","", "الشعب: "+(student.class_names||[]).join("، ")+" • المواد المتعثرة: "+(student.failed_subjects||[]).join("، ")));
+  detail.append(studentLink,el("small","", "الشعبة الحالية: "+String(student.current_class_name||"—")+" • شعب الفترة: "+(student.class_names||[]).join("، ")+" • المواد المتعثرة: "+(student.failed_subjects||[]).join("، ")));
   item.append(detail,el("span","ap-risk-count",count(Number(student.failed_subject_count)||0)+" مادة"));risk.append(item);
  }
  $("periodAnalyticsResults").hidden=false;
