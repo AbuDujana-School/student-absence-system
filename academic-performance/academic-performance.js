@@ -677,19 +677,15 @@ async function getPeriodComparisonForReport(periodIds,scopeType,scopeKey){
  return comparison;
 }
 async function getStudentTimelineForReport(studentId,periodIds){
- const records=[];let offset=0,pages=0,currentStudent=null;
- while(pages<12){
-  const key=studentId+"|true|"+offset;let timeline=studentTimelineCache.get(key);
-  if(!timeline){
-   const response=await academicRequest("student_timeline",{student_id:Number(studentId),include_versions:false,offset,limit:100});
-   timeline=response.timeline;studentTimelineCache.set(key,timeline);
-  }
-  currentStudent=timeline.current_student||currentStudent;
-  records.push(...(timeline.records||[]));
-  if(timeline.next_offset==null)break;
-  offset=timeline.next_offset;pages++;
+ const cacheKey=studentId+"|false|0";
+ let timeline=studentTimelineCache.get(cacheKey);
+ if(!timeline){
+  const response=await academicRequest("student_timeline",{
+   student_id:Number(studentId),include_versions:false,offset:0,limit:500
+  });
+  timeline=response.timeline;studentTimelineCache.set(cacheKey,timeline);
  }
- return {current_student:currentStudent,records};
+ return {current_student:timeline.current_student,records:timeline.records||[],has_more:timeline.next_offset!=null};
 }
 async function generateAcademicReport(){
  const type=$("reportType").value,periodId=$("academicTerm").value,isAdmin=liveBootstrap?.principal?.is_general_admin===true;
@@ -732,11 +728,12 @@ async function generateAcademicReport(){
    const allPeriods=periodRecords.slice(-12).map(item=>item.id);sourcePeriodIds=allPeriods.length?allPeriods:[periodId];
    const timeline=await getStudentTimelineForReport(scopeKey,sourcePeriodIds);
    reportPeriodLabel="المسار الأكاديمي عبر "+sourcePeriodIds.length+" فترة دراسية";
-   const studentName=timeline.current_student?.student_name||timeline.records?.[0]?.source_name_snapshot||"الطالب";
+   const studentName=timeline.current_student?.current_name||timeline.records?.[0]?.source_name_snapshot||"الطالب";
    sections.push(reportTableSection("المسار الأكاديمي عبر الصفوف والسنوات",["العام","الفصل","الصف / الشعبة","المادة","الاسم في الكشف","الدرجة","التقدير","حالة النتيجة"],
     ["academic_year_label","term_label","class_name","subject_name","source_name_snapshot","score","grade_label_snapshot","result_status"],
     (timeline.records||[]).map(row=>({...row,term_label:row.term_code==="first"?"الفصل الأول":"الفصل الثاني"}))));
-   intro="الطالب: "+studentName+" • الرقم الداخلي: "+scopeKey+". يحتفظ التقرير بالاسم والشعبة كما ظهرا في كل كشف، ويربطها بهوية الطالب الثابتة.";
+   intro="الطالب: "+studentName+" • الرقم الداخلي: "+scopeKey+". يحتفظ التقرير بالاسم والشعبة كما ظهرا في كل كشف، ويربطها بهوية الطالب الثابتة."+
+    (timeline.has_more?" • عُرضت أول 500 نتيجة معتمدة؛ يوجد سجل أقدم يتطلب صفحة إضافية.":"");
   }else{
    const analytics=await getPeriodAnalyticsForReport(periodId,scopeType,scopeKey);
    summary=analytics.summary||{};
