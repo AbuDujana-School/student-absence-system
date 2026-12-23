@@ -267,6 +267,27 @@ async function handle(req:Request):Promise<Response>{
    if(error)return reply(409,{error:"تعذر إنشاء دفعة الاستيراد لهذه الفترة والشعبة."});
    return reply(200,{ok:true,batch:data,period});
   }
+  if(body.action==="record_batch_error"){
+   if(!principal.isGeneralAdmin&&scope.canImport!==true)return reply(403,{error:"لا تملك صلاحية تسجيل خطأ في دفعة الاستيراد."});
+   const batchId=String(body.batch_id||""),fileName=String(body.file_name||"").trim();
+   const errorCode=String(body.error_code||"IMPORT_FILE_REVIEW");
+   const severity=["info","warning","blocking"].includes(String(body.severity))?String(body.severity):"blocking";
+   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(batchId)||
+      !fileName||fileName.length>240||errorCode.length>100){
+    return reply(400,{error:"بيانات خطأ الملف غير صالحة."});
+   }
+   const {data:batch,error:batchError}=await db.rpc("academic_performance_get_batch_context",{p_batch_id:batchId});
+   if(batchError)throw batchError;
+   if(!record(batch))return reply(404,{error:"دفعة الاستيراد غير موجودة."});
+   if(!principal.isGeneralAdmin&&!canReadAcademicClass(scope,batch.class_name))return reply(403,{error:"الشعبة خارج نطاق صلاحياتك."});
+   const {data,error}=await db.rpc("academic_performance_record_batch_error",{
+    p_batch_id:batchId,p_file_name:fileName,p_sheet_name:body.sheet_name?String(body.sheet_name).slice(0,120):null,
+    p_error_code:errorCode,p_severity:severity,
+    p_details:record(body.details)?body.details:{},p_actor:principal.name
+   });
+   if(error)return reply(409,{error:"تعذر حفظ ملاحظة الملف في سجل التدقيق."});
+   return reply(200,{ok:true,error:data});
+  }
   if(body.action==="upload_source"){
    if(!principal.isGeneralAdmin&&scope.canImport!==true)return reply(403,{error:"لا تملك صلاحية رفع ملفات النتائج."});
    if(!file)return reply(400,{error:"لم يتم إرفاق ملف Excel."});
@@ -536,22 +557,36 @@ async function handle(req:Request):Promise<Response>{
   if(body.action==="grade_scale"){
    if(!principal.isGeneralAdmin&&scope.canImport!==true)return reply(403,{error:"إدارة معيار التقديرات متاحة للمخولين بالاستيراد فقط."});
    const periodId=String(body.period_id||""),className=String(body.class_name||"").trim(),subjectId=String(body.subject_id||"");
-   if(!principal.isGeneralAdmin&&!canReadAcademicClass(scope,className))return reply(403,{error:"الشعبة خارج نطاق صلاحياتك."});
-   if(!principal.isGeneralAdmin&&!scope.subjects.length)return reply(403,{error:"لا توجد مواد مخولة لهذا المستخدم."});
    const stageLabel=String(body.stage_label||"").trim();
-   if(!stageLabel||stageLabel.length>120)return reply(400,{error:"اسم المرحلة غير صالح."});
+   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(periodId)||
+      !className||className.length>120||!stageLabel||stageLabel.length>120){
+    return reply(400,{error:"بيانات الفترة أو الشعبة أو المرحلة غير صالحة."});
+   }
+   if(!principal.isGeneralAdmin&&!canReadAcademicClass(scope,className))return reply(403,{error:"الشعبة خارج نطاق صلاحياتك."});
+   let subjectName:string|null=null;
+   if(subjectId){
+    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(subjectId))return reply(400,{error:"معرّف المادة غير صالح."});
+    const {data:subject,error:subjectError}=await db.schema("academic_performance").from("academic_subjects")
+     .select("name,is_active").eq("id",subjectId).maybeSingle();
+    if(subjectError)throw subjectError;
+    if(!subject||subject.is_active!==true)return reply(404,{error:"المادة غير موجودة أو غير مفعلة."});
+    subjectName=String(subject.name);
+    if(!principal.isGeneralAdmin&&!canReadAcademicClassSubject(scope,className,subjectName)){
+     return reply(403,{error:"المادة والشعبة خارج نطاق الصلاحية."});
+    }
+   }else if(!principal.isGeneralAdmin){
+    return reply(403,{error:"يلزم تحديد المادة المخولة لك عند قراءة أو ضبط معيارها."});
+   }
    if(body.mode==="read"){
     const {data,error}=await db.rpc("academic_performance_get_grade_scale",{
      p_period_id:periodId,p_stage_label:stageLabel,p_class_name:className,p_subject_id:subjectId||null
     });
     if(error)throw error;return reply(200,{grade_scale:data});
    }
-   if(!Array.isArray(body.grade_definitions)||body.grade_definitions.length<1||body.grade_definitions.length>12)return reply(400,{error:"شرائح التقدير غير صالحة."});
-   if(!principal.isGeneralAdmin){
-    const {data:subject,error:subjectError}=await db.schema("academic_performance").from("academic_subjects").select("name").eq("id",subjectId).maybeSingle();
-    if(subjectError)throw subjectError;
-    if(!subject||!canReadAcademicClassSubject(scope,className,subject.name))return reply(403,{error:"المادة والشعبة خارج نطاق الصلاحية."});
+   if(!Array.isArray(body.grade_definitions)||body.grade_definitions.length<1||body.grade_definitions.length>12){
+    return reply(400,{error:"شرائح التقدير غير صالحة."});
    }
+   if(!principal.isGeneralAdmin&&!subjectId)return reply(403,{error:"لا يمكن حفظ معيار عام خارج صلاحية مدير النظام."});
    const passMark=Number(body.pass_mark);
    if(!Number.isFinite(passMark)||passMark<0||passMark>100)return reply(400,{error:"حد النجاح يجب أن يكون بين 0 و100."});
    const {data,error}=await db.rpc("academic_performance_save_grade_scale",{
