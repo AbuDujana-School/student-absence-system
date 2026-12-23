@@ -2981,7 +2981,7 @@
       // The page-level action now only opens the manager. It never calculates or
       // changes an allocation; calculations are explicit inside a new draft.
       const canOpenManager = authorized && !examCloudConflict &&
-        !examDistributionWorkspace.opening;
+        !examDistributionWorkspace.opening && !deleting;
       ['btn-run-algo', 'btn-run-algo-empty'].forEach(id => {
         const button = document.getElementById(id);
         if (!button) return;
@@ -2997,7 +2997,7 @@
         const button = document.getElementById(id);
         if (!button) return;
         const allowed = mode === 'new' && authorized && !examCloudConflict &&
-          !examDistributionWorkspace.opening;
+          !examDistributionWorkspace.opening && !deleting;
         button.disabled = !allowed;
         button.setAttribute('aria-disabled', String(!allowed));
         button.title = allowed
