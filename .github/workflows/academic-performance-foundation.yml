@@ -20,6 +20,7 @@ on:
       - "supabase/migrations/20261223250000_academic_period_timetable_snapshots.sql"
       - "supabase/migrations/20261223260000_academic_import_detail_bundle.sql"
       - "supabase/migrations/20261223280000_academic_teacher_access_directory.sql"
+      - "supabase/migrations/20261223290000_academic_period_analytics.sql"
       - "index.html"
       - "supabase/tests/academic_performance_schema_test.sql"
       - ".github/scripts/bootstrap-academic-performance-test-db.sql"
@@ -127,5 +128,7 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223270000_academic_performance_entry_permission.sql
       - name: Add scoped academic teacher-access management
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223280000_academic_teacher_access_directory.sql
+      - name: Add scoped period analytics and student risk summaries
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223290000_academic_period_analytics.sql
       - name: Verify RLS, private source storage, immutable snapshots, RPC grants, matching, approval, identity and version replacement
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/academic_performance_schema_test.sql
