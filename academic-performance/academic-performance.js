@@ -524,7 +524,20 @@ function renderHistoryRecord(record){
 }
 async function loadStudentTimeline(studentId,student=null,append=false){
  if(!Number.isSafeInteger(studentId)||studentId<=0||historyBusy)return;
- if(!append){selectedHistoryStudentId=studentId;historyOffset=0;historyNextOffset=null;$("historyRecords").replaceChildren();}
+ if(!append){
+  selectedHistoryStudentId=studentId;historyOffset=0;historyNextOffset=null;$("historyRecords").replaceChildren();
+  const useStudentButton=$("useStudentForReport");
+  if(useStudentButton){
+   useStudentButton.hidden=liveBootstrap?.principal?.is_general_admin!==true;
+   useStudentButton.onclick=()=>{
+    $("reportStudentId").value=String(studentId);
+    $("reportType").value="student_profile";
+    onReportTypeChange();
+    $("academicReportsPanel").scrollIntoView({behavior:"smooth",block:"start"});
+    $("reportStudentId").focus();
+   };
+  }
+ }
  historyBusy=true;$("historyTimeline").hidden=false;$("loadMoreHistory").disabled=true;
  if(student){$("historyStudentName").textContent=String(student.student_name||"السجل الأكاديمي");$("historyStudentCurrentClass").textContent="الشعبة الحالية: "+String(student.class_name||"—");}
  $("historyRecords").append(renderHistoryEmpty(append?"جارٍ تحميل السجلات الأقدم…":"جارٍ تحميل السجل الأكاديمي عبر السنوات…"));
