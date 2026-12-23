@@ -11,6 +11,7 @@ create or replace function public.academic_performance_save_report_snapshot(
   p_source_metadata jsonb,
   p_allowed_class_names text[],
   p_allowed_subject_names text[],
+  p_allowed_class_subjects text[],
   p_is_general_admin boolean,
   p_actor text
 )
@@ -25,6 +26,7 @@ declare
   v_version integer;
   v_period_ids uuid[];
   v_metadata jsonb;
+  v_source_pairs text[];
 begin
   if p_report_type not in (
     'overall','by_grade','by_class','subject_detail','grade_distribution','top_students',
@@ -61,7 +63,7 @@ begin
          and i.status='approved' and r.result_status='included'
          and i.class_name=any(coalesce(p_allowed_class_names,'{}'::text[]))
          and s.name=any(coalesce(p_allowed_subject_names,'{}'::text[]))
-         and (i.class_name||chr(31)||s.name)=any(coalesce(p_allowed_class_names,'{}'::text[])||coalesce(p_allowed_subject_names,'{}'::text[]))
+         and (i.class_name||chr(31)||s.name)=any(coalesce(p_allowed_class_subjects,'{}'::text[]))
     ))
   ) then raise exception 'ACADEMIC_REPORT_SCOPE_FORBIDDEN'; end if;
 
@@ -81,9 +83,15 @@ begin
        ))
      )
      and (p_allowed_class_names is null or i.class_name=any(p_allowed_class_names) or p_scope_type in ('school','grade','subject','student') and coalesce(p_is_general_admin,false))
-     and (p_allowed_subject_names is null or s.name=any(p_allowed_subject_names) or p_scope_type in ('school','grade','class','student') and coalesce(p_is_general_admin,false));
+     and (p_allowed_subject_names is null or s.name=any(p_allowed_subject_names) or p_scope_type in ('school','grade','class','student') and coalesce(p_is_general_admin,false))
+     and (coalesce(p_is_general_admin,false) or (i.class_name||chr(31)||s.name)=any(coalesce(p_allowed_class_subjects,'{}'::text[])));
 
   if cardinality(v_import_ids)=0 then raise exception 'ACADEMIC_REPORT_NO_APPROVED_SOURCE'; end if;
+  select coalesce(array_agg(distinct i.class_name||chr(31)||s.name),'{}'::text[])
+    into v_source_pairs
+    from academic_performance.academic_imports i
+    join academic_performance.academic_subjects s on s.id=i.subject_id
+   where i.id=any(v_import_ids);
 
   if p_report_id is null then
     insert into academic_performance.academic_reports(
@@ -108,7 +116,7 @@ begin
     from academic_performance.academic_report_versions where report_id=v_report.id;
   v_metadata:=coalesce(p_source_metadata,'{}'::jsonb)||jsonb_build_object(
     'period_ids',to_jsonb(v_period_ids),'source_import_count',cardinality(v_import_ids),
-    'source_import_ids',to_jsonb(v_import_ids)
+    'source_import_ids',to_jsonb(v_import_ids),'source_class_subject_pairs',to_jsonb(v_source_pairs)
   );
   insert into academic_performance.academic_report_versions(
     report_id,version_number,import_ids,snapshot,source_metadata,generated_by
@@ -129,6 +137,7 @@ create or replace function public.academic_performance_list_reports(
   p_period_id uuid,
   p_allowed_class_names text[],
   p_allowed_subject_names text[],
+  p_allowed_class_subjects text[],
   p_is_general_admin boolean
 )
 returns jsonb
@@ -144,7 +153,7 @@ as $$
   ) order by v.generated_at desc nulls last,r.created_at desc),'[]'::jsonb)
   from academic_performance.academic_reports r
   left join lateral (
-    select version_number,generated_at
+    select version_number,generated_at,source_metadata
       from academic_performance.academic_report_versions
      where report_id=r.id order by version_number desc limit 1
   ) v on true
@@ -152,8 +161,15 @@ as $$
     and (
       coalesce(p_is_general_admin,false)
       or (r.scope_type='class' and r.scope_key=any(coalesce(p_allowed_class_names,'{}'::text[])))
-      or (r.scope_type='subject' and r.scope_key=any(coalesce(p_allowed_subject_names,'{}'::text[])))
-      or r.scope_type='student'
+      or (
+        ((r.scope_type='class' and r.scope_key=any(coalesce(p_allowed_class_names,'{}'::text[])))
+         or (r.scope_type='subject' and r.scope_key=any(coalesce(p_allowed_subject_names,'{}'::text[])))
+         or r.scope_type='student')
+        and not exists(
+          select 1 from jsonb_array_elements_text(coalesce(v.source_metadata->'source_class_subject_pairs','[]'::jsonb)) as pairs(pair)
+           where not pair=any(coalesce(p_allowed_class_subjects,'{}'::text[]))
+        )
+      )
     );
 $$;
 
@@ -162,6 +178,7 @@ create or replace function public.academic_performance_get_report_snapshot(
   p_version_number integer,
   p_allowed_class_names text[],
   p_allowed_subject_names text[],
+  p_allowed_class_subjects text[],
   p_is_general_admin boolean
 )
 returns jsonb
@@ -189,6 +206,10 @@ begin
      where report_id=p_report_id and version_number=p_version_number;
   end if;
   if not found then raise exception 'ACADEMIC_REPORT_VERSION_NOT_FOUND'; end if;
+  if not coalesce(p_is_general_admin,false) and exists(
+    select 1 from jsonb_array_elements_text(coalesce(v_version.source_metadata->'source_class_subject_pairs','[]'::jsonb)) as pairs(pair)
+     where not pair=any(coalesce(p_allowed_class_subjects,'{}'::text[]))
+  ) then raise exception 'ACADEMIC_REPORT_SCOPE_FORBIDDEN'; end if;
   return jsonb_build_object(
     'report',jsonb_build_object('id',v_report.id,'academic_period_id',v_report.academic_period_id,
       'report_type',v_report.report_type,'scope_type',v_report.scope_type,'scope_key',v_report.scope_key,
@@ -199,9 +220,9 @@ begin
 end;
 $$;
 
-revoke all on function public.academic_performance_save_report_snapshot(uuid,uuid,uuid[],text,text,text,text,jsonb,jsonb,text[],text[],boolean,text) from public,anon,authenticated;
-revoke all on function public.academic_performance_list_reports(uuid,text[],text[],boolean) from public,anon,authenticated;
-revoke all on function public.academic_performance_get_report_snapshot(uuid,integer,text[],text[],boolean) from public,anon,authenticated;
+revoke all on function public.academic_performance_save_report_snapshot(uuid,uuid,uuid[],text,text,text,text,jsonb,jsonb,text[],text[],text[],boolean,text) from public,anon,authenticated;
+revoke all on function public.academic_performance_list_reports(uuid,text[],text[],text[],boolean) from public,anon,authenticated;
+revoke all on function public.academic_performance_get_report_snapshot(uuid,integer,text[],text[],text[],boolean) from public,anon,authenticated;
 grant execute on function public.academic_performance_save_report_snapshot(uuid,uuid,uuid[],text,text,text,text,jsonb,jsonb,text[],text[],boolean,text) to service_role;
 grant execute on function public.academic_performance_list_reports(uuid,text[],text[],boolean) to service_role;
 grant execute on function public.academic_performance_get_report_snapshot(uuid,integer,text[],text[],boolean) to service_role;
