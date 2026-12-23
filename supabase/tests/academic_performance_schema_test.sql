@@ -857,6 +857,18 @@ begin
      v_report_snapshot->'version'->'snapshot'->'summary'->>'pass_rate'<>'72' then
     raise exception 'Versioned report archive did not preserve snapshot and source: % / % / %',v_report_result,v_report_list,v_report_snapshot;
   end if;
+  v_report_result := public.academic_performance_save_report_snapshot(
+    (v_report_result->>'id')::uuid,v_period_id,array[v_period_id],'overall','class','1/9','التقرير العام للشعبة',
+    '{"summary":{"student_count":25,"pass_rate":75},"sections":[]}'::jsonb,
+    '{"generated_for_test":true,"revision":2}'::jsonb,array['1/9'],array['اللغة العربية'],
+    array['1/9'||chr(31)||'اللغة العربية'],false,'معلم اختبار'
+  );
+  v_report_list := public.academic_performance_list_reports(v_period_id,array['1/9'],array['اللغة العربية'],array['1/9'||chr(31)||'اللغة العربية'],false);
+  v_report_snapshot := public.academic_performance_get_report_snapshot((v_report_result->>'id')::uuid,1,array['1/9'],array['اللغة العربية'],array['1/9'||chr(31)||'اللغة العربية'],false);
+  if v_report_result->>'version'<>'2' or v_report_list->0->>'latest_version'<>'2' or
+     v_report_snapshot->'version'->'snapshot'->'summary'->>'pass_rate'<>'72' then
+    raise exception 'Report revision did not preserve immutable version one and latest version two: % / % / %',v_report_result,v_report_list,v_report_snapshot;
+  end if;
   v_report_list := public.academic_performance_list_reports(
     v_period_id,array['1/9'],array['الرياضيات'],array['1/9'||chr(31)||'الرياضيات'],false
   );
