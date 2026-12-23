@@ -542,7 +542,7 @@ function importStatusLabel(status){
 }
 function appendMetric(parent,label,value,sub=""){
  const card=el("article","ap-review-metric");
- card.append(el("span","",label),el("strong","",value==null?"—":count(Number(value)||0)));
+ card.append(el("span","",label),el("strong","",value==null?"—":typeof value==="number"?count(value):String(value)));
  if(sub)card.append(el("small","",sub));
  parent.append(card);
 }
@@ -571,16 +571,17 @@ function buildMatchTools(row){
  const candidates=Array.isArray(row.candidate_ids)?row.candidate_ids:[];
  const classSelect=el("select","ap-review-select");classSelect.setAttribute("aria-label","شعبة الطالب المرشح");
  const allowed=Array.isArray(liveBootstrap?.scope?.classes)?liveBootstrap.scope.classes:[];
- for(const cls of allowed)classSelect.append(option(cls,cls,cls===currentReviewImport?.class_name));
+ for(const cls of allowed)classSelect.append(option(cls,cls));
+ classSelect.value=String(currentReviewImport?.class_name||"");
  const query=el("input","ap-review-input");query.type="search";query.maxLength=120;query.value=String(row.student_name_snapshot||"");
  query.placeholder="اسم الطالب";
  const candidateSelect=el("select","ap-review-select");candidateSelect.setAttribute("aria-label","الطالب المرشح");
  const populate=students=>{
   candidateSelect.replaceChildren();
   candidateSelect.append(option("اختر الطالب","",true));
-  for(const student of students||[])candidateSelect.append(option(
+  for(const student of students||[]){const choice=option(
    String(student.student_name||"")+" • "+String(student.class_name||""),String(student.id)
-  ));
+  );choice.dataset.studentName=String(student.student_name||"");candidateSelect.append(choice);}
  };
  if(candidates.length){
   populate(candidates);
@@ -606,7 +607,7 @@ function buildMatchTools(row){
   const selectedId=Number(candidateSelect.value);
   const selected=candidates.find(item=>Number(item.id)===selectedId);
   if(!Number.isSafeInteger(selectedId)||selectedId<=0){wrap.append(el("small","ap-match-note","اختر طالباً أولاً."));return;}
-  const chosen=selected||{id:selectedId,student_name:candidateSelect.selectedOptions[0]?.textContent||""};
+  const chosen=selected||{id:selectedId,student_name:candidateSelect.selectedOptions[0]?.dataset.studentName||""};
   await resolveStudentMatch(row,chosen,link);
  });
  wrap.append(link);
@@ -644,7 +645,8 @@ async function openGradeStudents(item,grade){
  const panel=$("importDetailPanel");panel.replaceChildren(el("p","ap-review-muted","جاري تحميل طلاب التقدير "+grade+"…"));
  try{
   const data=await academicRequest("grade_students",{import_id:item.id,grade_label:grade,offset:0,limit:200});
-  const rows=Array.isArray(data.rows)?data.rows:[];
+  const result=data.students||{};
+  const rows=Array.isArray(result.rows)?result.rows:[];
   const header=el("div","ap-review-header");header.append(el("h3","","الطلاب الحاصلون على التقدير "+grade));
   const back=el("button","ap-secondary","العودة إلى مراجعة المادة");back.type="button";back.addEventListener("click",()=>void openImportReview(item));
   header.append(back);panel.replaceChildren(header);
