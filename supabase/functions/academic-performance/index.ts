@@ -427,6 +427,9 @@ async function handle(req:Request):Promise<Response>{
    if(!principal.isGeneralAdmin&&!scope.canImport&&!scope.canApprove){
     return reply(403,{error:"لا تملك صلاحية اعتماد إسناد المعلمين."});
    }
+   if(!principal.isGeneralAdmin&&(body.confirm_manual_assignments===true||body.confirm_unassigned===true)){
+    return reply(403,{error:"تأكيد الإسناد اليدوي أو عدم وجود تكليف متاح لمدير النظام المخول فقط."});
+   }
    const importId=String(body.import_id||"");
    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(importId)){
     return reply(400,{error:"معرّف الاستيراد غير صالح."});
