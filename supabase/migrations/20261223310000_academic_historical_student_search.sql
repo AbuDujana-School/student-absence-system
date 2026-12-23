@@ -52,7 +52,10 @@ as $$
       and (
         strpos(academic_performance.normalize_student_name(coalesce(r.source_name_snapshot,'')),q.normalized_query)>0
         or strpos(academic_performance.normalize_student_name(coalesce(r.matched_student_name_snapshot,'')),q.normalized_query)>0
-        or strpos(academic_performance.normalize_student_name(coalesce(current_student.student_name,'')),q.normalized_query)>0
+        or (
+          (p_allowed_class_names is null or current_student.class_name=any(p_allowed_class_names))
+          and strpos(academic_performance.normalize_student_name(coalesce(current_student.student_name,'')),q.normalized_query)>0
+        )
       )
     order by r.student_id,
       (i.status='approved') desc,
