@@ -22,10 +22,8 @@ declare
   v_subject_sync jsonb;
   v_period_comparison jsonb;
   v_matches jsonb;
-  v_student_search jsonb;
   v_request_context jsonb;
   v_import_detail jsonb;
-  v_access_list jsonb;
   v_final jsonb;
   v_analytics jsonb;
   v_grade_students jsonb;
