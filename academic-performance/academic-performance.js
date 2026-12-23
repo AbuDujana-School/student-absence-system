@@ -590,7 +590,14 @@ function populateReportScopeKeys(){
  else if(type==="school"&&isAdmin)values=["school"];
  for(const value of values)key.append(option(type==="school"?"المدرسة":value,value));
 }
+function invalidateAcademicReport(){
+ lastGeneratedReport=null;
+ $("academicReportOutput").replaceChildren();
+ $("academicReportOutput").hidden=true;
+ $("reportOutputActions").hidden=true;
+}
 function onReportTypeChange(){
+ invalidateAcademicReport();
  const type=$("reportType").value,isAdmin=liveBootstrap?.principal?.is_general_admin===true;
  $("reportStudentIdWrap").hidden=type!=="student_profile";
  if(type==="student_profile"){
@@ -1617,7 +1624,7 @@ $("planScopeType")?.addEventListener("change",populatePlanScopeKeys);
 $("savePlanDraft")?.addEventListener("click",()=>void saveImprovementPlan());
 $("loadImprovementPlans")?.addEventListener("click",()=>void loadImprovementPlans(true));
 $("reportType")?.addEventListener("change",onReportTypeChange);
-$("reportScopeType")?.addEventListener("change",populateReportScopeKeys);
+$("reportScopeType")?.addEventListener("change",()=>{populateReportScopeKeys();invalidateAcademicReport();});\n$("reportScopeKey")?.addEventListener("change",invalidateAcademicReport);
 $("generateAcademicReport")?.addEventListener("click",()=>void generateAcademicReport());
 $("saveAcademicReport")?.addEventListener("click",()=>void saveAcademicReport());
 $("loadAcademicReportArchive")?.addEventListener("click",()=>void loadReportArchive(true));
