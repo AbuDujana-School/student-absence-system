@@ -550,6 +550,9 @@ test("improvement plans stay drafts until approval and retain action evidence",a
  await page.locator(".ap-plan-action-controls select").selectOption("completed");
  await page.locator(".ap-plan-action-controls textarea").fill("تم تنفيذ الحصص العلاجية");
  await page.getByRole("button",{name:"حفظ الإجراء"}).click();
+ await expect.poll(()=>actionStatus).toBe("completed");
+ await expect(page.locator("#improvementPlansStatus")).toContainText("خطة في هذه الفترة.");
+ await expect(page.locator(".ap-plan-action-controls select")).toHaveValue("completed");
  await page.locator(".ap-plan-evidence input").fill("سجل متابعة");
  await page.locator(".ap-plan-evidence textarea").fill("تم توثيق نتائج المتابعة");
  await page.getByRole("button",{name:"إضافة شاهد"}).click();
