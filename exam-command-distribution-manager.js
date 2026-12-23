@@ -2796,7 +2796,10 @@
     try {
       const saved = await window.ExamControlCloud.saveFloorMonitorAssignments(nextAssignments, nextLabels);
       if (saved) {
-        recomputeDerivedState({ skipReleaseOptimization:true });
+        // This independent ledger does not change committee seats, release decisions,
+        // teacher invigilation hours, or allocation constraints. Updating the official
+        // ledger already updates the live state projection; a full release/fairness
+        // rebuild here would only delay the save and repeat unrelated work.
         setStatus('حُفظ مراقبو الدور مستقلاً وأصبحت أسماؤهم متاحة في كشوف التوقيع والطباعة وواتساب دون اعتماد التشكيلة.', 'good');
         showToast('تم حفظ مراقبي الدور مستقلاً.', 'success');
       }
@@ -2964,7 +2967,10 @@
         [...retained, ...nextAssignments], labels
       );
       if (saved) {
-        recomputeDerivedState({ skipReleaseOptimization:true });
+        // This independent ledger does not change committee seats, release decisions,
+        // teacher invigilation hours, or allocation constraints. Updating the official
+        // ledger already updates the live state projection; a full release/fairness
+        // rebuild here would only delay the save and repeat unrelated work.
         setStatus('حُفظت أسماء مراقبي الدور مستقلاً وأصبحت متاحة في كشوف التوقيع والطباعة وواتساب دون اعتماد التشكيلة.', 'good');
         showToast('تم حفظ مراقبي الدور لهذا اليوم مستقلاً.', 'success');
       }
@@ -3010,7 +3016,10 @@
     try {
       const saved = await window.ExamControlCloud.saveFloorMonitorAssignments(nextAssignments, nextLabels);
       if (saved) {
-        recomputeDerivedState({ skipReleaseOptimization:true });
+        // This independent ledger does not change committee seats, release decisions,
+        // teacher invigilation hours, or allocation constraints. Updating the official
+        // ledger already updates the live state projection; a full release/fairness
+        // rebuild here would only delay the save and repeat unrelated work.
         setStatus('تم ربط السجل القديم بالمادة وحفظه مستقلاً.', 'good');
         showToast('تم ربط السجل بالمادة وحفظه مستقلاً.', 'success');
       }
