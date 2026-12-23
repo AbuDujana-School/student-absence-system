@@ -2082,12 +2082,16 @@ test("reserve candidates exclude assigned teachers except priority subject teach
       inv2Id: "",
       inv2: null
     }];
-    state.floorMonitorAssignments = [{
-      date, periodId: "1", subjectKey: "مادة أخرى", teacherId: floorTeacher.id
-    }];
-    state.reserveTeacherAssignments = [{
-      date, periodId: "2", teacherId: reserveTeacher.id, manualOnly: false
-    }];
+    const officialLedgers = window.ExamDistributionWorkspace.getOfficialIndependentLedgers();
+    window.ExamDistributionWorkspace.setOfficialIndependentLedgers({
+      ...officialLedgers,
+      floorMonitorAssignments: [{
+        date, periodId: "1", subjectKey: "مادة أخرى", teacherId: floorTeacher.id
+      }],
+      reserveTeacherAssignments: [{
+        date, periodId: "2", teacherId: reserveTeacher.id, manualOnly: false
+      }]
+    });
     exceptedTeacher.excludedDates = [date];
     releasedTeacher.subject = "اختبار أول";
     releasedTeacher.directoryGroup = "arabic";
@@ -2100,14 +2104,18 @@ test("reserve candidates exclude assigned teachers except priority subject teach
     state.coreReleaseMap = releaseMap;
     state.releaseMap = releaseMap;
 
-    const reserveIds = window.ExamReserveManagerAPI.getAvailable(date, "1").map(item => String(item.id));
+    const reserveCandidates = window.ExamReserveManagerAPI.getAvailable(date, "1");
+    const reserveIds = reserveCandidates.map(item => String(item.id));
     const floorResult = window.ExamFloorMonitorManagerAPI.getCandidates(date, "1", "اختبار أول");
     const floorIds = [
       ...(floorResult.exception || []),
       ...(floorResult.subject || []),
       ...(floorResult.other || [])
     ].map(item => String(item.id));
-    return { reserveIds, floorIds };
+    return {
+      reserveIds, floorIds,
+      expatriateFloorConflict:reserveCandidates.find(item => item.id === "duty-swap-teacher-2")?.conflictReason || ""
+    };
   }, date);
 
   // A teacher already assigned to a committee stays unavailable for reserve.
@@ -2116,6 +2124,7 @@ test("reserve candidates exclude assigned teachers except priority subject teach
   expect(result.reserveIds).not.toContain("duty-swap-teacher-1");
   expect(result.reserveIds).toContain("duty-swap-teacher-2");
   expect(result.reserveIds).not.toContain("duty-swap-teacher-3");
+  expect(result.expatriateFloorConflict).toContain("مراقب دور");
   expect(result.floorIds).not.toContain("duty-swap-teacher-1");
   expect(result.floorIds).not.toContain("duty-swap-teacher-2");
   expect(result.floorIds).not.toContain("duty-swap-teacher-3");
@@ -2257,12 +2266,19 @@ test("delete draft discards unsaved interactive seat changes but preserves the o
     await dialog.accept();
   });
   await page.locator("#exam-workspace-delete-draft").click();
-  await expect(page.locator("#exam-workspace-delete-draft")).toBeHidden({ timeout:20000 });
+  // The delete button is hidden immediately while the cloud confirmation is
+  // being processed. Wait for the durable workspace state, not that transient
+  // busy-state visibility change.
+  await expect.poll(() => page.evaluate(() => ({
+    activeMode:window.ExamDistributionWorkspace.activeMode,
+    editDraft:StorageManager.serialize().officialEditWorkspace || null
+  })), { timeout:30000 }).toEqual({ activeMode:null, editDraft:null });
+  await expect(page.locator("#exam-workspace-delete-draft")).toBeHidden();
 
   const afterDelete = await page.evaluate(() => ({
     activeMode:window.ExamDistributionWorkspace.activeMode,
     editorHasUnsavedChanges:window.ExamInteractiveAssignmentEditor.hasUnsavedChanges,
-    editDraft:StorageManager.serialize().officialEditWorkspace,
+    editDraft:StorageManager.serialize().officialEditWorkspace || null,
     officialSeat:StorageManager.serialize().officialSnapshot.assignments
       .find(item => item.uid === "duty-day-one_c1").inv1Id
   }));
@@ -2513,6 +2529,9 @@ test("edit workspace uses the changed committee roster for reserve candidates an
     { timeout:15000 }).toContainEqual(expect.objectContaining({
       date:"2026/12/20", periodId:"1", teacherId:"duty-swap-teacher-1"
     }));
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds
+  )).not.toContain("duty-swap-teacher-1");
   const reserveReleaseBuilds = await page.evaluate(() => {
     const count = window.__reserveLedgerSaveReleaseBuildCount;
     ConstraintValidator.buildReleaseMap = window.__reserveLedgerSaveOriginalBuildReleaseMap;
@@ -2649,6 +2668,9 @@ test("edit workspace can publish a freed committee teacher as a floor monitor be
     { timeout:15000 }).toContainEqual(expect.objectContaining({
       date:"2026/12/20", periodId:"1", subjectKey:"اختبار اول", teacherId:"duty-swap-teacher-1"
     }));
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds
+  )).not.toContain("duty-swap-teacher-1");
 
   await ensureDistributionManagerOpen(page, { preserveView:true });
   await page.locator("#exam-workspace-approve-edit").click();
