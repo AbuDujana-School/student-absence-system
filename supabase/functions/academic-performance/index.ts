@@ -38,12 +38,6 @@ async function readPrincipal(req:Request):Promise<Principal|null>{
  return{type:type as Principal["type"],name:teacher.name,teacherId:Number(teacher.id),isGeneralAdmin:false,
   adminScope:type==="admin"?"additional":undefined,permissions};
 }
-async function readGrant(principal:Principal):Promise<Record<string,unknown>|null>{
- if(principal.isGeneralAdmin||principal.teacherId==null)return null;
- const {data,error}=await db.rpc("academic_performance_get_teacher_access",{p_teacher_id:principal.teacherId});
- if(error)throw new Error("Unable to read academic access grant");
- return record(data)?data:null;
-}
 function stringArray(value:unknown):string[]{
  return Array.isArray(value)?value.map(item=>String(item??"").trim()).filter(Boolean):[];
 }
@@ -77,41 +71,24 @@ const SCOPE_ACTIONS=new Set([
 ]);
 async function authenticate(req:Request,action:string):Promise<Context|null>{
  const principal=await readPrincipal(req);if(!principal)return null;
-
- // Access-management and year-creation requests only need a verified principal.
- // Avoid loading grants or the timetable when the requested action cannot use that scope.
  if(!SCOPE_ACTIONS.has(action)){
   return{principal,grant:null,scope:denyScope(),archive:{}};
  }
-
- const grant=await readGrant(principal);
- if(!principal.isGeneralAdmin&&!grant?.can_view){
-  return{principal,grant,scope:denyScope(),archive:{}};
- }
-
- let archive:Record<string,unknown>={};
- let versionId:string|null=null;
- if(action==="bootstrap"){
-  const {data,error}=await db.rpc("academic_performance_bootstrap");
-  if(error||!record(data))throw new Error("تعذر تحميل الأرشيف الأكاديمي.");
-  archive=data;
-  const active=record(archive.active_timetable)?archive.active_timetable:null;
-  versionId=active?.id?String(active.id):null;
- }
-
- // The SQL scope function resolves the active version when versionId is null.
- // This is one bounded RPC instead of paging through all timetable cells.
- const allowedSubjects=Array.isArray(grant?.allowed_subject_names)
-  ?grant.allowed_subject_names.map(String).filter(Boolean):[];
- const {data:scopeData,error:scopeError}=await db.rpc("academic_performance_get_timetable_scope",{
-  p_version_id:versionId,
+ const {data,error}=await db.rpc("academic_performance_get_request_context",{
+  p_teacher_id:principal.teacherId??null,
   p_teacher_name:principal.name,
   p_is_general_admin:principal.isGeneralAdmin,
-  p_is_subject_leader:grant?.is_subject_leader===true,
-  p_allowed_subject_names:allowedSubjects
+  p_include_archive:action==="bootstrap"
  });
- if(scopeError||!record(scopeData))throw new Error("تعذر تحميل نطاق الصلاحيات الأكاديمية.");
- const scope=compactScope(principal,grant,scopeData);
+ if(error||!record(data)||!record(data.scope)){
+  throw new Error("تعذر تحميل سياق الصلاحيات والأرشيف الأكاديمي.");
+ }
+ const grant=record(data.grant)?data.grant:null;
+ const archive=record(data.archive)?data.archive:{};
+ if(!principal.isGeneralAdmin&&!grant?.can_view){
+  return{principal,grant,scope:denyScope(),archive};
+ }
+ const scope=compactScope(principal,grant,data.scope);
  return{principal,grant,scope,archive};
 }
 function normalizeSubjectKey(value:unknown):string{
