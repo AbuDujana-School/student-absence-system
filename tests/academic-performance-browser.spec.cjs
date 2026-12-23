@@ -196,7 +196,16 @@ test("approval stays blocked until timetable teacher assignment is verified",asy
  expect(actions).toContain("verify_teacher_assignments");expect(actions).toContain("approve_import");
 });
 
-test("mobile workspace fits the viewport without horizontal overflow",async({page})=>{
+test("main school app exposes a permission-gated academic performance entry",async({page})=>{
+ const response=await page.request.get(origin+"/index.html");
+ expect(response.ok()).toBeTruthy();
+ const html=await response.text();
+ expect(html).toContain('id="academicPerformanceBtn"');
+ expect(html).toContain('id="perm_p_academicPerformance"');
+ expect(html).toContain("function canAccessAcademicPerformance");
+ expect(html).toContain("openAcademicPerformanceModule()");
+});
+\ntest("mobile workspace fits the viewport without horizontal overflow",async({page})=>{
  await page.setViewportSize({width:375,height:812});await page.goto(origin+"/academic-performance/academic-performance.html");
  const dimensions=await page.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth}));
  expect(dimensions.scroll).toBeLessThanOrEqual(dimensions.width);await expect(page.getByRole("heading",{name:/التحصيل الدراسي/})).toBeVisible();
