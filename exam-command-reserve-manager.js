@@ -100,11 +100,20 @@
       column.map(person => {
         const checked = selectedIds.has(String(person.id));
         const status = person.isEligible === false ? ' erm-ineligible' : '';
-        const hint = person.isEligible === false ? ' title="هذا الاسم محفوظ سابقاً لكنه لم يعد متاحاً؛ أزل علامة الاختيار لإزالته"' : '';
+        const hint = person.isEligible === false
+          ? ' title="' + escapeHtml(person.conflictReason || 'لديه تكليف آخر؛ يظهر للاستثناء لكنه غير قابل للاختيار حالياً') + '"'
+          : '';
+        const specialty = String(person.subject || '').trim();
+        const priority = person.isSubjectTeacher ? 'معلم مادة الاختبار' : person.isExpat ? 'معلم وافد' : '';
+        const locked = person.isEligible === false && !checked;
         return '<label class="erm-check-item' + status + '"' + hint + '>' +
           '<input type="checkbox" data-reserve-teacher-id="' + escapeHtml(person.id) + '"' +
-          (checked ? ' checked' : '') + '>' +
-          '<span>' + escapeHtml(person.name) + '</span></label>';
+          (checked ? ' checked' : '') + (locked ? ' disabled' : '') + '>' +
+          '<span class="erm-person-copy"><strong>' + escapeHtml(person.name) + '</strong>' +
+          '<small>' + escapeHtml(specialty || 'التخصص غير مسجل') +
+          (priority ? ' • ' + escapeHtml(priority) : '') +
+          (person.isEligible === false ? ' • ' + escapeHtml(person.conflictReason || 'لديه تكليف آخر') : '') +
+          '</small></span></label>';
       }).join('') + '</div>'
     ).join('');
     const dayOptions = dates.map(item =>
