@@ -556,7 +556,7 @@ async function handle(req:Request):Promise<Response>{
     p_student_id:studentId,p_allowed_class_names:classes,p_allowed_subject_names:subjects,
     p_allowed_class_subjects:principal.isGeneralAdmin?null:scope.classSubjects,
     p_include_superseded:body.include_versions===true,p_offset:Number.isSafeInteger(Number(body.offset))?Math.max(0,Number(body.offset)):0,
-    p_limit:Number.isSafeInteger(Number(body.limit))?Math.min(200,Math.max(1,Number(body.limit))):100
+    p_limit:Number.isSafeInteger(Number(body.limit))?Math.min(500,Math.max(1,Number(body.limit))):100
    });
    if(error)throw error;
    if(!record(data)||!Array.isArray(data.records)||data.records.length===0){
