@@ -488,7 +488,7 @@ test("custom supervisors see only read-only reports and cannot open improvement-
   if(body.action==="bootstrap")result={
    principal:{type:"custom",name:"مشرف زائر",is_general_admin:false},
    capabilities:{can_view:true,can_import:false,can_approve:false,can_manage_access:false},
-   scope:{classes:["1/9"],subjects:["اللغة العربية"],class_subjects:["1/9\\u001fاللغة العربية"]},
+   scope:{classes:["1/9"],subjects:["اللغة العربية"],class_subjects:["1/9\u001fاللغة العربية"]},
    archive:{academic_years:[{id:"year",label:"2026/2027",status:"active"}],
     academic_periods:[{id:"period",academic_year_id:"year",term_code:"first",status:"awaiting_results"}],
     academic_subjects:[{id:"ar",name:"اللغة العربية",aliases:[],is_active:true}],school_classes:[]}
