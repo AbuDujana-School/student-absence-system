@@ -91,17 +91,19 @@ as $$
     from result_rows group by class_name
   ),
   student_risk as (
-    select student_id,
-      array_agg(distinct class_name order by class_name) as class_names,
-      (array_agg(coalesce(matched_student_name_snapshot,source_name_snapshot) order by created_at desc))[1] as student_name,
-      count(*) filter(where score<pass_mark) as failed_subject_count,
+    select r.student_id,
+      array_agg(distinct r.class_name order by r.class_name) as class_names,
+      coalesce(max(current_student.student_name),(array_agg(coalesce(r.matched_student_name_snapshot,r.source_name_snapshot) order by r.created_at desc))[1]) as student_name,
+      max(current_student.class_name) as current_class_name,
+      count(*) filter(where r.score<r.pass_mark) as failed_subject_count,
       count(*) as included_subject_count,
-      array_agg(distinct subject_name order by subject_name) filter(where score<pass_mark) as failed_subjects
-    from scored
-    group by student_id
-    having count(*) filter(where score<pass_mark)>0
-    order by count(*) filter(where score<pass_mark) desc,
-             (array_agg(coalesce(matched_student_name_snapshot,source_name_snapshot) order by created_at desc))[1]
+      array_agg(distinct r.subject_name order by r.subject_name) filter(where r.score<r.pass_mark) as failed_subjects
+    from scored r
+    left join public.students current_student on current_student.id=r.student_id
+    group by r.student_id,current_student.student_name,current_student.class_name
+    having count(*) filter(where r.score<r.pass_mark)>0
+    order by count(*) filter(where r.score<r.pass_mark) desc,
+             coalesce(max(current_student.student_name),(array_agg(coalesce(r.matched_student_name_snapshot,r.source_name_snapshot) order by r.created_at desc))[1])
     limit 200
   )
   select jsonb_build_object(
