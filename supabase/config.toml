@@ -13,3 +13,6 @@ verify_jwt = false
 
 [functions.exam-control]
 verify_jwt = false
+
+[functions.academic-performance]
+verify_jwt = false

@@ -11,6 +11,10 @@ declare
   v_result uuid;
   v_second_batch uuid;
   v_second_source uuid;
+  v_created_year jsonb;
+  v_bootstrap jsonb;
+  v_access jsonb;
+  v_access_list jsonb;
   v_duplicate_blocked boolean := false;
   v_rls_count integer;
 begin
@@ -38,6 +42,31 @@ begin
     raise exception 'Academic audit events must be append-only';
   end if;
 
+  if has_function_privilege('anon','public.academic_performance_bootstrap()','EXECUTE') or
+     has_function_privilege('authenticated','public.academic_performance_bootstrap()','EXECUTE') then
+    raise exception 'Anonymous or authenticated browser roles must not call private academic RPCs';
+  end if;
+  if not has_function_privilege('service_role','public.academic_performance_bootstrap()','EXECUTE') then
+    raise exception 'Service role cannot execute academic bootstrap RPC';
+  end if;
+
+  v_bootstrap := public.academic_performance_bootstrap();
+  if jsonb_typeof(v_bootstrap->'academic_years') <> 'array' or
+     jsonb_typeof(v_bootstrap->'academic_periods') <> 'array' or
+     jsonb_typeof(v_bootstrap->'school_classes') <> 'array' then
+    raise exception 'Academic bootstrap RPC must return its structured catalog arrays';
+  end if;
+
+  v_created_year := public.academic_performance_create_year('2030/2031','schema-test','planned',null,null);
+  if jsonb_array_length(v_created_year->'periods') <> 2 then
+    raise exception 'Academic year creation must create both terms';
+  end if;
+  if (select count(*) from academic_performance.academic_periods p
+      where p.academic_year_id=(v_created_year->>'id')::uuid
+        and p.status='awaiting_results') <> 2 then
+    raise exception 'New academic terms must start awaiting official results';
+  end if;
+
   if not exists(select 1 from storage.buckets where id='academic-results-source' and public=false and file_size_limit=26214400) then
     raise exception 'Academic source bucket must be private with a 25 MiB file cap';
   end if;
@@ -48,8 +77,21 @@ begin
   values (v_year,'first','مدير الاختبار') returning id into v_period;
   insert into academic_performance.academic_subjects(name,normalized_name,created_by)
   values ('اللغة العربية','اللغة العربية','مدير الاختبار') returning id into v_subject;
-  insert into academic_performance.teacher_access(teacher_id,teacher_name_snapshot,can_view,can_import,can_approve,updated_by)
-  values (7,'معلم اختبار',true,true,true,'مدير الاختبار');
+  v_access := public.academic_performance_set_teacher_access(
+    7,true,true,true,true,array['اللغة العربية'],'مدير الاختبار'
+  );
+  if v_access->>'can_approve' <> 'true' or
+     not (v_access->'allowed_subject_names' @> '["اللغة العربية"]'::jsonb) then
+    raise exception 'Teacher academic-access RPC did not retain the explicit subject grant';
+  end if;
+  v_access := public.academic_performance_get_teacher_access(7);
+  if v_access->>'teacher_name_snapshot' <> 'معلم اختبار' then
+    raise exception 'Teacher academic-access read RPC did not return the matching principal grant';
+  end if;
+  v_access_list := public.academic_performance_list_teacher_access();
+  if jsonb_array_length(v_access_list) <> 1 then
+    raise exception 'Teacher academic-access directory must list the school teacher roster';
+  end if;
   insert into academic_performance.academic_import_batches(academic_period_id,class_name,expected_file_count,created_by)
   values (v_period,'1/9',1,'مدير الاختبار') returning id into v_batch;
   insert into academic_performance.academic_import_sources(batch_id,file_name,sha256,file_size_bytes,mime_type,storage_path,sheet_count,created_by)

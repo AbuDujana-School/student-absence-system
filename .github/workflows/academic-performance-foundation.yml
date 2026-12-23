@@ -79,5 +79,7 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f .github/scripts/bootstrap-academic-performance-test-db.sql
       - name: Apply the academic archive migration only to the disposable database
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223130000_create_academic_performance_foundation.sql
-      - name: Verify RLS, private source storage, immutable snapshots and version guards
+      - name: Apply service-role-only academic RPC migration to disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223140000_academic_performance_private_rpc.sql
+      - name: Verify RLS, private source storage, immutable snapshots, RPC grants and year creation
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/academic_performance_schema_test.sql
