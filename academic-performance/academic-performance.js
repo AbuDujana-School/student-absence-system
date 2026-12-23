@@ -1012,7 +1012,7 @@ function renderImprovementPlans(plans){
    const canApprove=liveBootstrap?.principal?.is_general_admin===true||liveBootstrap?.capabilities?.can_approve===true;
    const canUpdateAction=canApprove&&["approved","in_progress"].includes(plan.status);
    status.disabled=!canUpdateAction;note.disabled=!canUpdateAction;save.disabled=!canUpdateAction;
-   save.type="button";save.addEventListener("click",()=>{const row=save.closest(".ap-plan-action-controls");void updatePlanAction(action.id,row?.querySelector("select")?.value||"pending",row?.querySelector("textarea")?.value||"");});
+   save.type="button";save.addEventListener("click",event=>{const row=(event.currentTarget as HTMLButtonElement).closest(".ap-plan-action");const selectedStatus=row?.querySelector(".ap-plan-action-controls select")?.value||status.value||"pending";const selectedNote=row?.querySelector(".ap-plan-action-controls textarea")?.value??note.value??"";void updatePlanAction(action.id,selectedStatus,selectedNote);});
    controls.append(status,note,save);item.append(controls);
    const evidence=el("div","ap-plan-evidence"),kind=document.createElement("input"),evidenceNote=document.createElement("textarea"),addEvidence=el("button","ap-secondary","إضافة شاهد");
    const evidenceList=el("div","ap-plan-evidence-list");
