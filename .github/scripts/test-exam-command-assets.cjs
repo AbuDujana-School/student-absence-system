@@ -681,7 +681,7 @@ assert.ok(cloud.includes('saveFloorMonitorAssignments: saveExamFloorMonitorAssig
   cloud.includes('getOfficialIndependentLedgers') &&
   inlineFloorSource.includes('window.ExamControlCloud.saveFloorMonitorAssignments') &&
   !inlineFloorSource.includes('persistDutyEditAtomically') &&
-  floorMonitorManager.includes('حفظ اليوم مستقلاً') &&
+  floorMonitorManager.includes('حفظ الفترة مستقلاً') &&
   floorMonitorManager.includes('سجل مراقبي الدور مستقل عن مسودة التشكيلة'),
   'Floor-monitor manager and in-page controls must save to the independent ledger, not the distribution draft');
 assert.ok(payloadValidation.includes('validIndependentFloorMonitorLedger') &&
