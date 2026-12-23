@@ -22,6 +22,9 @@ create table academic_performance.academic_years (
   constraint academic_years_archive_state check ((status = 'archived') = (archived_at is not null))
 );
 
+create unique index academic_years_one_active_idx
+  on academic_performance.academic_years(status) where status = 'active';
+
 create table academic_performance.academic_periods (
   id uuid primary key default gen_random_uuid(),
   academic_year_id uuid not null references academic_performance.academic_years(id) on delete restrict,
@@ -39,7 +42,7 @@ create table academic_performance.academic_periods (
   unique (id, academic_year_id),
   constraint academic_periods_date_range check (starts_on is null or ends_on is null or starts_on <= ends_on),
   constraint academic_periods_approval_state check (
-    (status = 'approved') = (approved_at is not null and approved_by is not null)
+    status <> 'approved' or (approved_at is not null and approved_by is not null)
   )
 );
 
@@ -69,7 +72,7 @@ create table academic_performance.teacher_access (
   constraint academic_teacher_access_import_implies_view check (not can_import or can_view),
   constraint academic_teacher_access_approve_implies_import check (not can_approve or can_import),
   constraint academic_teacher_access_subject_leader_scope check (
-    not is_subject_leader or cardinality(allowed_subject_names) > 0
+    not is_subject_leader or (can_view and cardinality(allowed_subject_names) > 0)
   ),
   constraint academic_teacher_access_subject_limit check (cardinality(allowed_subject_names) <= 80)
 );
@@ -136,10 +139,10 @@ create table academic_performance.academic_imports (
   teacher_assignment_snapshot jsonb not null default '[]'::jsonb
     check (jsonb_typeof(teacher_assignment_snapshot) = 'array'),
   supersedes_import_id uuid references academic_performance.academic_imports(id) on delete restrict,
-  row_count integer not null default 0 check (row_count between 0 and 100000),
-  matched_count integer not null default 0 check (matched_count between 0 and 100000),
-  ambiguous_count integer not null default 0 check (ambiguous_count between 0 and 100000),
-  unmatched_count integer not null default 0 check (unmatched_count between 0 and 100000),
+  row_count integer not null default 0 check (row_count between 0 and 20000),
+  matched_count integer not null default 0 check (matched_count between 0 and 20000),
+  ambiguous_count integer not null default 0 check (ambiguous_count between 0 and 20000),
+  unmatched_count integer not null default 0 check (unmatched_count between 0 and 20000),
   created_by text not null,
   created_at timestamptz not null default now(),
   approved_by text,
@@ -153,7 +156,7 @@ create table academic_performance.academic_imports (
   constraint academic_imports_sheet_name check (length(btrim(sheet_name)) between 1 and 120),
   constraint academic_imports_subject_snapshot check (length(btrim(subject_name_snapshot)) between 1 and 160),
   constraint academic_imports_approval_state check (
-    (status = 'approved') = (approved_at is not null and approved_by is not null)
+    status <> 'approved' or (approved_at is not null and approved_by is not null)
   )
 );
 

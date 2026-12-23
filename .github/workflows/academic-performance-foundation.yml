@@ -5,6 +5,9 @@ on:
       - "academic-performance/**"
       - "tests/academic-performance-import.test.mjs"
       - "tests/academic-performance-browser.spec.cjs"
+      - "supabase/migrations/*academic_performance*"
+      - "supabase/tests/academic_performance_schema_test.sql"
+      - ".github/scripts/bootstrap-academic-performance-test-db.sql"
       - ".github/workflows/academic-performance-foundation.yml"
   workflow_dispatch:
 permissions:
@@ -41,3 +44,33 @@ jobs:
           grep -q 'crypto.subtle.digest("SHA-256"' academic-performance/academic-import.worker.js
           grep -q 'MAX_FILE_BYTES' academic-performance/academic-import.worker.js
           ! git diff --name-only origin/main...HEAD | grep -q '^index.html$'
+
+  isolated-database-schema:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bootstrap Supabase-like base tables in disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f .github/scripts/bootstrap-academic-performance-test-db.sql
+      - name: Apply the academic archive migration only to the disposable database
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223130000_create_academic_performance_foundation.sql
+      - name: Verify RLS, private source storage, immutable snapshots and version guards
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/academic_performance_schema_test.sql

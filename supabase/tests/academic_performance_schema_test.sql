@@ -21,7 +21,7 @@ begin
   select count(*) into v_rls_count
   from pg_class c join pg_namespace n on n.oid=c.relnamespace
   where n.nspname='academic_performance' and c.relkind='r' and c.relrowsecurity;
-  if v_rls_count <> 15 then raise exception 'Expected RLS on 15 academic tables, got %',v_rls_count; end if;
+  if v_rls_count <> 18 then raise exception 'Expected RLS on 18 academic tables, got %',v_rls_count; end if;
 
   if has_schema_privilege('anon','academic_performance','USAGE') or
      has_schema_privilege('authenticated','academic_performance','USAGE') then
