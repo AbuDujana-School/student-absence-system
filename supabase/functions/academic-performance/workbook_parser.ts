@@ -27,7 +27,7 @@ const ALIASES: Record<string, string[]> = {
   ],
   gradeLabel: ["التقدير العام", "التقدير النهائي", "التقدير", "المستوى", "grade", "level"],
   status: ["حالة القيد", "حالة الطالب", "حالة النتيجة", "الحالة", "student status", "enrolment status", "status"],
-  serial: ["الرقم التسلسلي", "التسلسل", "رقم الطالب", "الرقم", "م", "م."],
+  serial: ["الرقم التسلسلي", "التسلسل", "رقم الطالب", "الرقم"],
   nationality: ["الجنسية", "nationality"]
 };
 
