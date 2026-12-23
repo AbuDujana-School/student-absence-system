@@ -13302,7 +13302,7 @@ test("legacy v5 backup import preserves current assignments and distribution tim
 });
 
 test("schema v7 backup preserves orphaned floor-monitor records beside one active duty", async ({ page }) => {
-  await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
+  const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
   const backup = await page.evaluate(() => {
