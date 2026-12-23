@@ -2070,7 +2070,8 @@ test("reserve candidates exclude assigned teachers except priority subject teach
     const exceptedTeacher = teacher("duty-swap-teacher-4");
     const releasedTeacher = teacher("duty-swap-teacher-5");
     const availableTeacher = teacher("duty-swap-teacher-6");
-    if ([committeeTeacher, floorTeacher, reserveTeacher, exceptedTeacher, releasedTeacher, availableTeacher]
+    const subjectDutyTeacher = teacher("duty-swap-teacher-7");
+    if ([committeeTeacher, floorTeacher, reserveTeacher, exceptedTeacher, releasedTeacher, availableTeacher, subjectDutyTeacher]
       .some(item => !item)) throw new Error("Daily-availability fixture is incomplete.");
 
     state.assignments = [{
@@ -2082,16 +2083,21 @@ test("reserve candidates exclude assigned teachers except priority subject teach
       inv2Id: "",
       inv2: null
     }];
+    subjectDutyTeacher.subject = "اختبار أول";
+    subjectDutyTeacher.directoryGroup = "arabic";
+    subjectDutyTeacher.stageIds = ["grade9"];
     const officialLedgers = window.ExamDistributionWorkspace.getOfficialIndependentLedgers();
     window.ExamDistributionWorkspace.setOfficialIndependentLedgers({
       ...officialLedgers,
-      floorMonitorAssignments: [{
-        date, periodId: "1", subjectKey: "مادة أخرى", teacherId: floorTeacher.id
-      }],
+      floorMonitorAssignments: [
+        { date, periodId: "1", subjectKey: "مادة أخرى", teacherId: floorTeacher.id },
+        { date, periodId: "1", subjectKey: "اختبار أول", teacherId: subjectDutyTeacher.id }
+      ],
       reserveTeacherAssignments: [{
         date, periodId: "2", teacherId: reserveTeacher.id, manualOnly: false
       }]
     });
+    // Hard exclusions remain above the two reserve-priority exceptions.
     exceptedTeacher.excludedDates = [date];
     releasedTeacher.subject = "اختبار أول";
     releasedTeacher.directoryGroup = "arabic";
@@ -2114,7 +2120,8 @@ test("reserve candidates exclude assigned teachers except priority subject teach
     ].map(item => String(item.id));
     return {
       reserveIds, floorIds,
-      expatriateFloorConflict:reserveCandidates.find(item => item.id === "duty-swap-teacher-2")?.conflictReason || ""
+      expatriateFloorConflict:reserveCandidates.find(item => item.id === "duty-swap-teacher-2")?.conflictReason || "",
+      subjectTeacherFloorConflict:reserveCandidates.find(item => item.id === subjectDutyTeacher.id)?.conflictReason || ""
     };
   }, date);
 
@@ -2128,12 +2135,17 @@ test("reserve candidates exclude assigned teachers except priority subject teach
   expect(result.floorIds).not.toContain("duty-swap-teacher-1");
   expect(result.floorIds).not.toContain("duty-swap-teacher-2");
   expect(result.floorIds).not.toContain("duty-swap-teacher-3");
-  // The reserve rule explicitly keeps expatriates and teachers of the active
-  // exam subject selectable even when their conflict reason is visible.
-  expect(result.reserveIds).toContain("duty-swap-teacher-4");
-  expect(result.reserveIds).toContain("duty-swap-teacher-5");
+  // Personal exceptions and correction-release days are hard exclusions;
+  // neither nationality nor subject priority may bypass them.
+  expect(result.reserveIds).not.toContain("duty-swap-teacher-4");
+  expect(result.reserveIds).not.toContain("duty-swap-teacher-5");
   expect(result.floorIds).not.toContain("duty-swap-teacher-4");
   expect(result.floorIds).not.toContain("duty-swap-teacher-5");
+  // A teacher of the active exam subject is still selectable despite same-day
+  // floor duty, with the reason visible; the duty never makes them a floor candidate.
+  expect(result.reserveIds).toContain("duty-swap-teacher-7");
+  expect(result.subjectTeacherFloorConflict).toContain("مراقب دور");
+  expect(result.floorIds).not.toContain("duty-swap-teacher-7");
   expect(result.reserveIds).toContain("duty-swap-teacher-6");
   expect(result.floorIds).toContain("duty-swap-teacher-6");
 });
