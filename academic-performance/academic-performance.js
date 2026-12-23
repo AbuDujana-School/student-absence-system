@@ -669,10 +669,12 @@ async function getPeriodAnalyticsForReport(periodId,scopeType,scopeKey){
  return analytics;
 }
 async function getPeriodComparisonForReport(periodIds,scopeType,scopeKey){
- const className=scopeType==="class"?scopeKey:null,key=[...periodIds].sort().join("|")+"|"+(className||"*");
+ const className=scopeType==="class"?scopeKey:null;
+ const subjectName=scopeType==="subject"?scopeKey:null;
+ const key=[...periodIds].sort().join("|")+"|"+(className||"*")+"|"+(subjectName||"*");
  let comparison=periodComparisonCache.get(key);
  if(!comparison){
-  const response=await academicRequest("period_comparison",{period_ids:periodIds,class_name:className});
+  const response=await academicRequest("period_comparison",{period_ids:periodIds,class_name:className,subject_name:subjectName});
   comparison=response.comparison||{};periodComparisonCache.set(key,comparison);
  }
  return comparison;
