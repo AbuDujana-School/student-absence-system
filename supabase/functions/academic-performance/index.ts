@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { canReadAcademicClass, deriveAcademicScope, validAcademicYearLabel, validateAccessGrant } from "./access_policy.ts";
+import { canReadAcademicClass, canReadAcademicClassSubject, deriveAcademicScope, validAcademicYearLabel, validateAccessGrant } from "./access_policy.ts";
 const SUPABASE_URL=Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const GENERAL_ADMIN_NAME="مدير النظام العام";
@@ -110,6 +110,7 @@ async function handle(req:Request):Promise<Response>{
    if(!principal.isGeneralAdmin&&!classes.length)return reply(403,{error:"لا يوجد نطاق شعب مخول لعرض السجل."});
    const {data,error}=await db.rpc("academic_performance_get_student_timeline",{
     p_student_id:studentId,p_allowed_class_names:classes,p_allowed_subject_names:subjects,
+    p_allowed_class_subjects:principal.isGeneralAdmin?null:scope.classSubjects,
     p_include_superseded:body.include_versions===true,p_offset:Number.isSafeInteger(Number(body.offset))?Math.max(0,Number(body.offset)):0,
     p_limit:Number.isSafeInteger(Number(body.limit))?Math.min(200,Math.max(1,Number(body.limit))):100
    });
@@ -134,8 +135,8 @@ async function handle(req:Request):Promise<Response>{
    if(!record(resultContext)||typeof resultContext.class_name!=="string"){
     return reply(404,{error:"سجل النتيجة غير موجود."});
    }
-   if(!principal.isGeneralAdmin&&!canReadAcademicClass(scope,resultContext.class_name)){
-    return reply(403,{error:"كشف النتائج خارج نطاق صلاحياتك."});
+   if(!principal.isGeneralAdmin&&!canReadAcademicClassSubject(scope,resultContext.class_name,resultContext.subject_name)){
+    return reply(403,{error:"كشف المادة والشعبة خارج نطاق صلاحياتك."});
    }
    const {data,error}=await db.rpc("academic_performance_resolve_result_match",{
     p_result_id:resultId,p_student_id:studentId,p_actor:principal.name,
@@ -163,8 +164,8 @@ async function handle(req:Request):Promise<Response>{
    const {data:importContext,error:contextError}=await db.rpc("academic_performance_get_import_context",{p_import_id:importId});
    if(contextError)throw contextError;
    if(!record(importContext)||typeof importContext.class_name!=="string")return reply(404,{error:"استيراد المادة غير موجود."});
-   if(!principal.isGeneralAdmin&&!canReadAcademicClass(scope,importContext.class_name)){
-    return reply(403,{error:"الفترة أو الشعبة خارج نطاق صلاحياتك."});
+   if(!principal.isGeneralAdmin&&!canReadAcademicClassSubject(scope,importContext.class_name,importContext.subject_name)){
+    return reply(403,{error:"الفترة أو المادة أو الشعبة خارج نطاق صلاحياتك."});
    }
    const {data,error}=await db.rpc("academic_performance_verify_teacher_assignments",{
     p_import_id:importId,
