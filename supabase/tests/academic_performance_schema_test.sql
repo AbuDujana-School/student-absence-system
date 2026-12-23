@@ -144,6 +144,16 @@ begin
      not has_function_privilege('service_role','public.academic_performance_save_report_snapshot(uuid,uuid,uuid[],text,text,text,text,jsonb,jsonb,text[],text[],boolean,text)','EXECUTE') then
     raise exception 'Report snapshot RPC grants are not service-role-only';
   end if;
+  if has_function_privilege('anon','public.academic_performance_list_reports(uuid,text[],text[],text[],boolean)','EXECUTE') or
+     has_function_privilege('authenticated','public.academic_performance_list_reports(uuid,text[],text[],text[],boolean)','EXECUTE') or
+     not has_function_privilege('service_role','public.academic_performance_list_reports(uuid,text[],text[],text[],boolean)','EXECUTE') then
+    raise exception 'Report list RPC grants are not service-role-only';
+  end if;
+  if has_function_privilege('anon','public.academic_performance_get_report_snapshot(uuid,integer,text[],text[],text[],boolean)','EXECUTE') or
+     has_function_privilege('authenticated','public.academic_performance_get_report_snapshot(uuid,integer,text[],text[],text[],boolean)','EXECUTE') or
+     not has_function_privilege('service_role','public.academic_performance_get_report_snapshot(uuid,integer,text[],text[],text[],boolean)','EXECUTE') then
+    raise exception 'Report retrieval RPC grants are not service-role-only';
+  end if;
   if has_function_privilege('anon','public.academic_performance_get_student_timeline(bigint,text[],text[],text[],boolean,integer,integer)','EXECUTE') or
      has_function_privilege('authenticated','public.academic_performance_get_student_timeline(bigint,text[],text[],text[],boolean,integer,integer)','EXECUTE') then
     raise exception 'Browser roles must not call privileged student history RPCs';
