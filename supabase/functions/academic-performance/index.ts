@@ -348,7 +348,7 @@ async function handle(req:Request):Promise<Response>{
    if(!scope.canView)return reply(403,{error:"لا تملك صلاحية دخول منظومة التحصيل الدراسي."});
    const subjects=(Array.isArray(archive.academic_subjects)?archive.academic_subjects:[])
     .filter((s:any)=>principal.isGeneralAdmin||scope.subjects.includes(String(s?.name||"")));
-   return reply(200,{principal:{type:principal.type,name:principal.name},capabilities:{
+   return reply(200,{principal:{type:principal.type,name:principal.name,is_general_admin:principal.isGeneralAdmin},capabilities:{
     can_view:scope.canView,can_import:scope.canImport,can_approve:scope.canApprove,can_manage_access:scope.canManageAccess
    },scope:{classes:scope.classes,subjects:scope.subjects},archive:{
     academic_years:archive.academic_years||[],academic_periods:archive.academic_periods||[],
