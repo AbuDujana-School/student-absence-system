@@ -2611,14 +2611,14 @@
       .replace(/\s+/g, ' ').trim().toLocaleLowerCase('ar').slice(0, 120);
   }
   let floorMonitorLedgerSaving = false;
-  function getIndependentFloorMonitorContext() {
+  function getIndependentFloorMonitorContext(options = {}) {
     return withActiveCommitteeDutyRead(() => {
     // Candidate eligibility follows the live edited committee roster when an
     // official-edit workspace is open, but the independent duty ledger itself
     // always comes from its separately published official root.
     const schedule = typeof getActiveCommittees === 'function' ? getActiveCommittees() : [];
     const teachers = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])].filter(t => t && t.id);
-    const officialLedgers = getOfficialIndependentLedgerSnapshot();
+    const officialLedgers = options.officialLedgers || getOfficialIndependentLedgerSnapshot();
     const assignments = officialLedgers.floorMonitorAssignments;
     const coreStats = new Map();
     const allStats = new Map();
@@ -3477,6 +3477,25 @@
   window.ExamFloorMonitorManagerAPI = {
     getContext:getIndependentFloorMonitorContext,
     getCandidates:getIndependentFloorMonitorCandidates,
+    // A manager render should build the full schedule/teacher context only once,
+    // then reuse it for every subject card in that render.
+    getCandidateSnapshot:function() {
+      return withActiveCommitteeDutyRead(() => {
+        const officialLedgers = getOfficialIndependentLedgerSnapshot();
+        return {
+          context:getIndependentFloorMonitorContext({ officialLedgers }),
+          officialLedgers
+        };
+      });
+    },
+    getCandidatesFromSnapshot:function(snapshot, date, periodId, subjectKey) {
+      if (!snapshot?.context || !snapshot?.officialLedgers) return { exception:[], subject:[], other:[] };
+      return withActiveCommitteeDutyRead(() =>
+        getIndependentFloorMonitorCandidatesFromContext(
+          snapshot.context, date, periodId, subjectKey, snapshot.officialLedgers
+        )
+      );
+    },
     saveSelection:saveIndependentFloorMonitorSelection,
     saveManualDay:saveManualFloorMonitorDay,
     resolveLegacySelection:resolveLegacyFloorMonitorSelection
