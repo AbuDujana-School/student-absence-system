@@ -187,9 +187,14 @@ begin
   v_scope := public.academic_performance_get_timetable_scope(
     null,'',true,false,ARRAY[]::text[]
   );
-  if jsonb_array_length(v_scope->'classes') <> 4 or
-     not (v_scope->'subjects' @> '["اللغة العربية"]'::jsonb) then
-    raise exception 'General admin compact scope did not return school classes and subject catalogue: %',v_scope;
+  if jsonb_array_length(v_scope->'classes') <> 4 then
+    raise exception 'General admin compact scope returned the wrong class count: %',v_scope;
+  end if;
+  if not exists(
+    select 1 from jsonb_array_elements_text(v_scope->'subjects') as subject_name(value)
+     where value='اللغة العربية'
+  ) then
+    raise exception 'General admin compact scope did not return the Arabic subject catalogue: %',v_scope;
   end if;
   v_scope := public.academic_performance_get_timetable_scope(
     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','معلم اختبار',false,true,array['اللغة العربية']
