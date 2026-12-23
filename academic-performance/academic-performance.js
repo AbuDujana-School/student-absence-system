@@ -721,7 +721,13 @@ async function openImportReview(item){
   const detail=response.detail||{},analytics=detail.analytics||{},review=detail.review||{};
   panel.replaceChildren();
   const header=el("div","ap-review-header");
-  const title=el("div","");title.append(el("h3","",String(item.subject_name||"مراجعة المادة")),el("p","",String(item.class_name||"")+" • "+String(item.file_name||"")+" • "+importStatusLabel(item.status)));
+  const title=el("div","");
+  const timetableLabel=response.context?.timetable_version_id
+   ?"نسخة الجدول المحفوظة: "+String(response.context.timetable_version_id)
+   :"لا توجد نسخة جدول مرتبطة بهذه الفترة؛ يلزم توثيق الإسناد يدوياً من المدير.";
+  title.append(el("h3","",String(item.subject_name||"مراجعة المادة")),
+   el("p","",String(item.class_name||"")+" • "+String(item.file_name||"")+" • "+importStatusLabel(item.status)),
+   el("p","ap-review-muted",timetableLabel));
   const close=el("button","ap-secondary","إغلاق");close.type="button";close.addEventListener("click",()=>{panel.hidden=true;});
   header.append(title,close);panel.append(header);
   const metrics=el("div","ap-review-metrics");
