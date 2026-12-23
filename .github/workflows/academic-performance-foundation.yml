@@ -89,5 +89,7 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223140000_academic_performance_private_rpc.sql
       - name: Apply academic import workflow RPC migration to disposable PostgreSQL
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223150000_academic_performance_import_workflow.sql
+      - name: Seed the subject catalogue from the timetable in disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223160000_sync_academic_performance_subjects_from_timetable.sql
       - name: Verify RLS, private source storage, immutable snapshots, RPC grants, matching, approval and version replacement
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/academic_performance_schema_test.sql
