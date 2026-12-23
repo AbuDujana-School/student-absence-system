@@ -171,7 +171,7 @@ begin
   end if;
   if v_matches->0->>'match_status' <> 'matched' or
      (v_matches->0->>'student_id')::bigint <> 8 or
-     v_matches->0->>'match_reason' <> 'unique_exact_full_name_in_class' then
+     v_matches->0->>'match_reason' <> 'unique_exact_full_name' then
     raise exception 'Unique exact full-name matching in class failed: %',v_matches->0;
   end if;
   if v_matches->1->>'match_status' <> 'unmatched' or
