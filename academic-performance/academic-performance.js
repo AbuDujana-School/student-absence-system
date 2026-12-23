@@ -117,6 +117,7 @@ function populateLiveTerms(){
 function applyLiveBootstrap(data){
  liveBootstrap=data;
  $("academicAccessNav").hidden=data?.principal?.is_general_admin!==true;
+ $("academicAccessPanel").hidden=data?.principal?.is_general_admin!==true;
  const years=Array.isArray(data?.archive?.academic_years)?data.archive.academic_years:[];
  const classes=Array.isArray(data?.scope?.classes)?data.scope.classes:[];
  const yearSelect=$("academicYearSelect"),classSelect=$("classNameSelect"),historyClassSelect=$("historyClass");
