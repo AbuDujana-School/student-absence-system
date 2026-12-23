@@ -437,7 +437,8 @@ begin
   if (v_period_analytics->'summary'->>'total_results')::integer<>2 or
      (v_period_analytics->'summary'->>'student_count')::integer<>2 or
      (v_period_analytics->'summary'->>'subject_count')::integer<>1 or
-     jsonb_array_length(v_period_analytics->'subjects')<>1 then
+     jsonb_array_length(v_period_analytics->'subjects')<>1 or
+     jsonb_array_length(v_period_analytics->'top_students')<>2 then
     raise exception 'Scoped period analytics did not aggregate the approved result set: %',v_period_analytics;
   end if;
   v_period_analytics := public.academic_performance_get_period_analytics(
