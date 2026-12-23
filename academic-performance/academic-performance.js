@@ -625,10 +625,15 @@ function renderImprovementPlans(plans){
    const controls=el("div","ap-plan-action-controls"),status=document.createElement("select"),note=document.createElement("textarea"),save=el("button","ap-secondary","حفظ الإجراء");
    for(const [value,label] of [["pending","لم يبدأ"],["in_progress","قيد التنفيذ"],["completed","مكتمل"],["cancelled","ملغى"]])status.append(option(label,value));
    status.value=action.status;note.value=action.result_note||"";note.placeholder="نتيجة التنفيذ / ملاحظات المتابعة";
+   const canApprove=liveBootstrap?.principal?.is_general_admin===true||liveBootstrap?.capabilities?.can_approve===true;
+   const canUpdateAction=canApprove&&["approved","in_progress"].includes(plan.status);
+   status.disabled=!canUpdateAction;note.disabled=!canUpdateAction;save.disabled=!canUpdateAction;
    save.type="button";save.addEventListener("click",()=>void updatePlanAction(action.id,status.value,note.value));
    controls.append(status,note,save);item.append(controls);
    const evidence=el("div","ap-plan-evidence"),kind=document.createElement("input"),evidenceNote=document.createElement("input"),addEvidence=el("button","ap-secondary","إضافة شاهد");
    kind.value="متابعة";kind.placeholder="نوع الشاهد";evidenceNote.placeholder="وصف الشاهد أو أثر التنفيذ";
+   const canAddEvidence=canApprove&&["approved","in_progress","completed"].includes(plan.status);
+   kind.disabled=!canAddEvidence;evidenceNote.disabled=!canAddEvidence;addEvidence.disabled=!canAddEvidence;
    addEvidence.type="button";addEvidence.addEventListener("click",()=>void addPlanEvidence(action.id,kind.value,evidenceNote.value));
    evidence.append(kind,evidenceNote,addEvidence);item.append(evidence);
    const evidenceList=el("div","ap-plan-evidence-list");
