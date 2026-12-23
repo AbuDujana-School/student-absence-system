@@ -68,8 +68,16 @@ function safeErrorCode(error:unknown):string{
  const message=error instanceof Error?error.message:"";
  return message.match(/\\bACADEMIC_[A-Z0-9_]+\\b/)?.[0]||"UNEXPECTED_ERROR";
 }
-async function authenticate(req:Request,loadArchive:boolean):Promise<Context|null>{
+const SCOPE_ACTIONS=new Set(["bootstrap","roster","student_timeline","resolve_student_match","verify_teacher_assignments"]);
+async function authenticate(req:Request,action:string):Promise<Context|null>{
  const principal=await readPrincipal(req);if(!principal)return null;
+
+ // Access-management and year-creation requests only need a verified principal.
+ // Avoid loading grants or the timetable when the requested action cannot use that scope.
+ if(!SCOPE_ACTIONS.has(action)){
+  return{principal,grant:null,scope:denyScope(),archive:{}};
+ }
+
  const grant=await readGrant(principal);
  if(!principal.isGeneralAdmin&&!grant?.can_view){
   return{principal,grant,scope:denyScope(),archive:{}};
@@ -77,7 +85,7 @@ async function authenticate(req:Request,loadArchive:boolean):Promise<Context|nul
 
  let archive:Record<string,unknown>={};
  let versionId:string|null=null;
- if(loadArchive){
+ if(action==="bootstrap"){
   const {data,error}=await db.rpc("academic_performance_bootstrap");
   if(error||!record(data))throw new Error("تعذر تحميل الأرشيف الأكاديمي.");
   archive=data;
@@ -85,6 +93,8 @@ async function authenticate(req:Request,loadArchive:boolean):Promise<Context|nul
   versionId=active?.id?String(active.id):null;
  }
 
+ // The SQL scope function resolves the active version when versionId is null.
+ // This is one bounded RPC instead of paging through all timetable cells.
  const allowedSubjects=Array.isArray(grant?.allowed_subject_names)
   ?grant.allowed_subject_names.map(String).filter(Boolean):[];
  const {data:scopeData,error:scopeError}=await db.rpc("academic_performance_get_timetable_scope",{
@@ -109,7 +119,7 @@ async function handle(req:Request):Promise<Response>{
  let body:unknown;try{body=await req.json();}catch{return reply(400,{error:"بيانات الطلب غير صالحة."});}
  if(!record(body)||typeof body.action!=="string")return reply(400,{error:"نوع العملية المطلوبة غير صالح."});
  try{
-  const ctx=await authenticate(req,body.action==="bootstrap");if(!ctx)return reply(401,{error:"انتهت الجلسة. أعد تسجيل الدخول إلى تطبيق المدرسة."});
+  const ctx=await authenticate(req,body.action);if(!ctx)return reply(401,{error:"انتهت الجلسة. أعد تسجيل الدخول إلى تطبيق المدرسة."});
   const {principal,scope,archive}=ctx;
   if(body.action==="bootstrap"){
    if(!scope.canView)return reply(403,{error:"لا تملك صلاحية دخول منظومة التحصيل الدراسي."});
