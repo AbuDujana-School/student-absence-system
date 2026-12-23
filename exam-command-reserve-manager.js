@@ -59,7 +59,9 @@
       host.innerHTML = '<p class="erm-empty">تعذر تحميل إدارة الاحتياط. أعد تحميل صفحة الكنترول.</p>';
       return;
     }
-    const context = service.getContext();
+    const candidateSnapshot = typeof service.getCandidateSnapshot === 'function'
+      ? service.getCandidateSnapshot() : null;
+    const context = candidateSnapshot?.context || service.getContext();
     if (!context.canOpen) {
       host.innerHTML = '<p class="erm-readonly">إدارة معلمي الاحتياط متاحة لمدير النظام العام فقط.</p>';
       return;
@@ -77,7 +79,9 @@
       host.innerHTML = '<p class="erm-empty">لا توجد فترة اختبار صالحة لهذا اليوم.</p>';
       return;
     }
-    const availability = service.getAvailable(activeDate, activePeriodId) || [];
+    const availability = candidateSnapshot && typeof service.getAvailableFromSnapshot === 'function'
+      ? (service.getAvailableFromSnapshot(candidateSnapshot, activeDate, activePeriodId) || [])
+      : (service.getAvailable(activeDate, activePeriodId) || []);
     const availableIds = new Set(availability.map(person => String(person.id)));
     const selectedSaved = (context.assignments || []).filter(item =>
       String(item.date || '').replace(/-/g,'/').slice(0,10) === activeDate &&
