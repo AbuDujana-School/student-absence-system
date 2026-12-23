@@ -446,7 +446,7 @@ async function processFiles(){
 
 async function loadImports(force=false){
  if(!liveBootstrap||!$("academicTerm").value)return;
- if(force){periodAnalyticsCache.clear();periodComparisonCache.clear();studentTimelineCache.clear();studentSearchCache.clear();improvementPlanCache.clear();reportArchiveCache.clear();}
+ if(force){periodAnalyticsCache.clear();periodComparisonCache.clear();studentTimelineCache.clear();studentSearchCache.clear();improvementPlanCache.clear();}
  const periodId=$("academicTerm").value;
  if(!force&&lastImportsPeriodId===periodId)return;
  if(importsRequest?.periodId===periodId)return importsRequest.promise;
@@ -816,7 +816,9 @@ async function generateAcademicReport(){
   }
   const scopeLabel=scopeType==="school"?"المدرسة كاملة":scopeType==="grade"?"الصف "+scopeKey:scopeType==="class"?"الشعبة "+scopeKey:scopeType==="subject"?"المادة "+scopeKey:"الطالب "+scopeKey;
   const archivePeriodId=sourcePeriodIds.includes(periodId)?periodId:sourcePeriodIds[0];
-  const snapshot={report_type:type,title:reportTitles[type],period_id:archivePeriodId,source_period_ids:sourcePeriodIds,
+  const existingReport=(reportArchiveCache.get(archivePeriodId)||[]).find(item=>
+   item.report_type===type&&item.scope_type===scopeType&&item.scope_key===scopeKey);
+  const snapshot={report_id:existingReport?.id||null,report_type:type,title:reportTitles[type],period_id:archivePeriodId,source_period_ids:sourcePeriodIds,
    period_label:reportPeriodLabel,scope_type:scopeType,scope_key:scopeKey,scope_label:scopeLabel,
    generated_at:new Date().toLocaleString("ar-OM"),summary,sections,intro,
    notes:["تُبنى البيانات من الكشوف المعتمدة فقط.","الخانة الفارغة والحالة غير الرقمية لا تُعامل كدرجة صفرية.",
