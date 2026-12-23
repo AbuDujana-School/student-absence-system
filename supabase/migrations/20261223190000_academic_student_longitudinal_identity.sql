@@ -49,16 +49,34 @@ as $$
   ),
   mapped as (
     select s.source_ordinal,s.source_name,s.normalized_name,
-           l.student_id as saved_student_id,
+           coalesce(a.saved_id_count,0) as saved_id_count,
+           a.saved_student_id,
+           coalesce(a.saved_candidates,'[]'::jsonb) as saved_candidates,
            coalesce(m.candidate_count,0) as candidate_count,
            coalesce(m.same_class_count,0) as same_class_count,
            coalesce(m.all_candidates,'[]'::jsonb) as candidates,
            coalesce(m.same_class_ids,'[]'::jsonb) as same_class_ids
       from source_rows s
-      left join academic_performance.academic_student_links l
-        on l.academic_year_id = p_academic_year_id
-       and l.class_name = p_class_name
-       and l.normalized_source_name = s.normalized_name
+      left join lateral (
+        select count(*)::integer as saved_id_count,
+               case when count(*)=1 then min(x.student_id) else null end as saved_student_id,
+               coalesce((
+                 select jsonb_agg(jsonb_build_object(
+                   'id',y.id,'student_name',y.student_name,'class_name',y.class_name
+                 ) order by y.class_name,y.student_name,y.id)
+                   from (
+                     select distinct st.id,st.student_name,st.class_name
+                       from academic_performance.academic_student_links l2
+                       join public.students st on st.id=l2.student_id
+                      where l2.normalized_source_name=s.normalized_name
+                   ) y
+               ),'[]'::jsonb) as saved_candidates
+          from (
+            select distinct l.student_id
+              from academic_performance.academic_student_links l
+             where l.normalized_source_name=s.normalized_name
+          ) x
+      ) a on true
       left join lateral (
         select count(*)::integer as candidate_count,
                count(*) filter(where st.class_name = p_class_name)::integer as same_class_count,
@@ -93,29 +111,33 @@ as $$
     'source_name',source_name,
     'normalized_name',normalized_name,
     'match_reason',case
-      when saved_student_id is not null then 'saved_manual_link'
-      when candidate_count = 1 then 'unique_exact_full_name'
-      when same_class_count = 1 then 'unique_exact_full_name_in_class'
-      when same_class_count > 1 then 'duplicate_exact_full_name_in_class'
-      when candidate_count > 1 then 'same_name_requires_historical_or_manual_review'
+      when saved_id_count=1 then 'confirmed_historical_name_alias'
+      when candidate_count=1 then 'unique_exact_full_name'
+      when same_class_count=1 then 'unique_exact_full_name_in_class'
+      when same_class_count>1 then 'duplicate_exact_full_name_in_class'
+      when saved_id_count>1 then 'historical_alias_maps_to_multiple_students'
+      when candidate_count>1 then 'same_name_requires_historical_or_manual_review'
       else 'full_name_not_found' end,
     'student_id',case
-      when saved_student_id is not null then saved_student_id
-      when candidate_count = 1 then (candidates->0->>'id')::bigint
-      when same_class_count = 1 then (same_class_ids->>0)::bigint
+      when saved_id_count=1 then saved_student_id
+      when candidate_count=1 then (candidates->0->>'id')::bigint
+      when same_class_count=1 then (same_class_ids->>0)::bigint
       else null end,
     'match_status',case
-      when saved_student_id is not null then 'manual'
-      when candidate_count = 1 or same_class_count = 1 then 'matched'
-      when candidate_count > 1 then 'ambiguous'
+      when saved_id_count=1 then 'manual'
+      when candidate_count=1 or same_class_count=1 then 'matched'
+      when same_class_count>1 or saved_id_count>1 or candidate_count>1 then 'ambiguous'
       else 'unmatched' end,
     'candidate_ids',case
-      when saved_student_id is not null then jsonb_build_array(saved_student_id)
-      when candidate_count = 1 then jsonb_build_array((candidates->0->>'id')::bigint)
-      when same_class_count > 0 then same_class_ids
-      else coalesce((select jsonb_agg((v->>'id')::bigint) from jsonb_array_elements(candidates) v),'[]'::jsonb)
+      when saved_id_count=1 then jsonb_build_array(saved_student_id)
+      when candidate_count=1 then jsonb_build_array((candidates->0->>'id')::bigint)
+      when same_class_count>0 then same_class_ids
+      when saved_id_count>1 then coalesce((select jsonb_agg((v->>'id')::bigint)
+        from jsonb_array_elements(saved_candidates) v),'[]'::jsonb)
+      else coalesce((select jsonb_agg((v->>'id')::bigint)
+        from jsonb_array_elements(candidates) v),'[]'::jsonb)
     end,
-    'candidates',candidates
+    'candidates',case when saved_id_count>1 then saved_candidates else candidates end
   ) order by source_ordinal), '[]'::jsonb)
   from mapped;
 $$;
