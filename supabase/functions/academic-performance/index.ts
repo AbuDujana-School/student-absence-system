@@ -101,6 +101,88 @@ async function handle(req:Request):Promise<Response>{
    if(error)throw error;
    return reply(200,{class_name:className,students:data||[]});
   }
+  if(body.action==="student_timeline"){
+   if(!scope.canView)return reply(403,{error:"لا تملك صلاحية عرض السجل الأكاديمي."});
+   const studentId=Number(body.student_id);
+   if(!Number.isSafeInteger(studentId)||studentId<=0)return reply(400,{error:"معرّف الطالب غير صالح."});
+   const classes=principal.isGeneralAdmin?null:scope.classes;
+   const subjects=principal.isGeneralAdmin?null:scope.subjects;
+   if(!principal.isGeneralAdmin&&!classes.length)return reply(403,{error:"لا يوجد نطاق شعب مخول لعرض السجل."});
+   const {data,error}=await db.rpc("academic_performance_get_student_timeline",{
+    p_student_id:studentId,p_allowed_class_names:classes,p_allowed_subject_names:subjects,
+    p_include_superseded:body.include_versions===true,p_offset:Number.isSafeInteger(Number(body.offset))?Math.max(0,Number(body.offset)):0,
+    p_limit:Number.isSafeInteger(Number(body.limit))?Math.min(200,Math.max(1,Number(body.limit))):100
+   });
+   if(error)throw error;
+   if(!record(data)||!Array.isArray(data.records)||data.records.length===0){
+    return reply(404,{error:"لا يوجد سجل أكاديمي لهذا الطالب ضمن نطاق صلاحياتك."});
+   }
+   return reply(200,{timeline:data});
+  }
+  if(body.action==="resolve_student_match"){
+   if(!principal.isGeneralAdmin&&!scope.canImport&&!scope.canApprove){
+    return reply(403,{error:"لا تملك صلاحية حل حالات مطابقة الطلاب."});
+   }
+   const resultId=String(body.result_id||"");
+   const studentId=Number(body.student_id);
+   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(resultId)||
+      !Number.isSafeInteger(studentId)||studentId<=0){
+    return reply(400,{error:"بيانات ربط الطالب غير صالحة."});
+   }
+   const {data:resultContext,error:contextError}=await db.rpc("academic_performance_get_result_context",{p_result_id:resultId});
+   if(contextError)throw contextError;
+   if(!record(resultContext)||typeof resultContext.class_name!=="string"){
+    return reply(404,{error:"سجل النتيجة غير موجود."});
+   }
+   if(!principal.isGeneralAdmin&&!canReadAcademicClass(scope,resultContext.class_name)){
+    return reply(403,{error:"كشف النتائج خارج نطاق صلاحياتك."});
+   }
+   const {data,error}=await db.rpc("academic_performance_resolve_result_match",{
+    p_result_id:resultId,p_student_id:studentId,p_actor:principal.name,
+    p_confirm_identity_change:body.confirm_identity_change===true
+   });
+   if(error){
+    const code=String(error.message||"");
+    const safe=code.includes("ACADEMIC_STUDENT_FULL_NAME_MISMATCH")
+     ?"اسم الطالب في الكشف يختلف عن الاسم الحالي في دليل المدرسة. يلزم تأكيد صريح بأنه الطالب نفسه."
+     :code.includes("ACADEMIC_STUDENT_LINK_CONFLICT")
+      ?"هذا الاسم التاريخي مرتبط مسبقاً بطالب آخر. أوقف الربط وراجع السجل."
+      :"تعذر حفظ ربط الطالب. لم يتم تأكيد التعديل.";
+    return reply(/NOT_FOUND/.test(code)?404:/MISMATCH|CONFLICT|INVALID/.test(code)?409:400,{error:safe});
+   }
+   return reply(200,{ok:true,match:data});
+  }
+  if(body.action==="verify_teacher_assignments"){
+   if(!principal.isGeneralAdmin&&!scope.canImport&&!scope.canApprove){
+    return reply(403,{error:"لا تملك صلاحية اعتماد إسناد المعلمين."});
+   }
+   const importId=String(body.import_id||"");
+   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(importId)){
+    return reply(400,{error:"معرّف الاستيراد غير صالح."});
+   }
+   const {data:importContext,error:contextError}=await db.rpc("academic_performance_get_import_context",{p_import_id:importId});
+   if(contextError)throw contextError;
+   if(!record(importContext)||typeof importContext.class_name!=="string")return reply(404,{error:"استيراد المادة غير موجود."});
+   if(!principal.isGeneralAdmin&&!canReadAcademicClass(scope,importContext.class_name)){
+    return reply(403,{error:"الفترة أو الشعبة خارج نطاق صلاحياتك."});
+   }
+   const {data,error}=await db.rpc("academic_performance_verify_teacher_assignments",{
+    p_import_id:importId,
+    p_assignments:Array.isArray(body.assignments)?body.assignments:[],
+    p_confirm_unassigned:body.confirm_unassigned===true,
+    p_confirm_timetable_applicability:body.confirm_timetable_applicability===true,
+    p_confirm_manual_assignments:body.confirm_manual_assignments===true,
+    p_actor:principal.name
+   });
+   if(error){
+    const code=String(error.message||"");
+    const safe=code.includes("NOT_IN_SELECTED_TIMETABLE_SCOPE")
+     ?"المعلم المحدد غير موجود في نسخة الجدول المختارة لهذه المادة والشعبة."
+     :"تعذر توثيق إسناد المعلمين. لم يتم تأكيد العملية.";
+    return reply(/NOT_FOUND/.test(code)?404:/INVALID|REQUIRED|NOT_IN_SELECTED|NOT_APPROVED/.test(code)?409:400,{error:safe});
+   }
+   return reply(200,{ok:true,assignment:data});
+  }
   if(body.action==="access_list"){
    if(!principal.isGeneralAdmin)return reply(403,{error:"إدارة صلاحيات التحصيل متاحة لمدير النظام العام فقط."});
    const {data,error}=await db.rpc("academic_performance_list_teacher_access");if(error)throw error;
