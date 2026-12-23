@@ -3321,13 +3321,13 @@
     });
   }
 
-  function getAvailableReserveTeachers(date, periodId) {
+  function getAvailableReserveTeachers(date, periodId, options = {}) {
     return withActiveCommitteeDutyRead(() => {
     const keyDate = dayKey(date), keyPeriod = String(periodId || '').trim();
-    const context = getReserveTeacherContext();
+    const context = options.context || getReserveTeacherContext();
     if (!context.canOpen || !context.dates.some(day =>
       day.date === keyDate && day.periods.some(period => period.id === keyPeriod))) return [];
-    const officialLedgers = getOfficialIndependentLedgerSnapshot();
+    const officialLedgers = options.officialLedgers || getOfficialIndependentLedgerSnapshot();
     const existing = officialLedgers.reserveTeacherAssignments;
     const currentRecords = existing.filter(item =>
       dayKey(item.date) === keyDate && String(item.periodId || '') === keyPeriod);
@@ -3384,13 +3384,12 @@
   }
 
   async function saveReserveTeacherSelection(date, periodId, selectedIds, manualNames) {
-    const initialContext = getReserveTeacherContext();
-    if (!initialContext.canOpen || !initialContext.editable || !window.ExamControlCloud?.saveReserveAssignments) {
+    const context = getReserveTeacherContext();
+    if (!context.canOpen || !context.editable || !window.ExamControlCloud?.saveReserveAssignments) {
       showToast('تعذر فتح سجل الاحتياط المستقل؛ تحقق من صلاحية مدير النظام واتصال الكنترول.', 'warning');
       return false;
     }
     const keyDate = dayKey(date), keyPeriod = String(periodId || '').trim();
-    const context = getReserveTeacherContext();
     const activeDay = context.dates.find(day => day.date === keyDate);
     if (!/^\d{4}\/\d{2}\/\d{2}$/.test(keyDate) ||
         !activeDay || !activeDay.periods.some(period => period.id === keyPeriod)) {
@@ -3400,7 +3399,10 @@
     const ids = [...new Set((Array.isArray(selectedIds) ? selectedIds : [])
       .map(value => String(value || '').trim()).filter(Boolean))];
     const selectedNames = [];
-    const available = new Map(getAvailableReserveTeachers(keyDate,keyPeriod).map(person => [person.id,person]));
+    const officialLedgers = getOfficialIndependentLedgerSnapshot();
+    const available = new Map(getAvailableReserveTeachers(keyDate,keyPeriod, {
+      context, officialLedgers
+    }).map(person => [person.id,person]));
     for (const id of ids) {
       const person = available.get(id);
       if (!person || person.isEligible !== true) {
@@ -3435,7 +3437,6 @@
       showToast('الحد الأقصى 80 اسماً للاحتياط في الفترة الواحدة.', 'warning');
       return false;
     }
-    const officialLedgers = getOfficialIndependentLedgerSnapshot();
     const retained = officialLedgers.reserveTeacherAssignments
       .filter(item => !(dayKey(item.date) === keyDate && String(item.periodId || '') === keyPeriod));
     const nextAssignments = [...retained,...selectedNames,...normalizedManual];
