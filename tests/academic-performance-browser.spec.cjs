@@ -31,7 +31,7 @@ test("standalone page renders without the main index and accepts multiple Excel 
 });
 test("a corrupt workbook does not prevent parsing the remaining files and approval stays disabled",async({page,context})=>{
  const library='self.XLSX={read:function(buffer){if(buffer.byteLength===1)throw new Error("ملف Excel تجريبي تالف");return{SheetNames:["كشف"],Sheets:{"كشف":{rows:[["اسم الطالب","المجموع","التقدير"],["أحمد سالم",90,"أ"],["خالد ناصر",78,"ب"]]}}};},utils:{sheet_to_json:function(sheet){return sheet.rows;}}};';
- await context.route("https://cdn.sheetjs.com/**",route=>route.fulfill({status:200,contentType:"application/javascript",body:library}));
+ await context.route("**/academic-performance/vendor/xlsx.full.min.js",route=>route.fulfill({status:200,contentType:"application/javascript",body:library}));
  await page.goto(origin+"/academic-performance/academic-performance.html");
  await page.locator("#academicYear").fill("2026/2027");await page.locator("#academicTerm").selectOption("first");await page.locator("#className").fill("1/9");
  await page.locator("#excelFiles").setInputFiles([
@@ -39,7 +39,7 @@ test("a corrupt workbook does not prevent parsing the remaining files and approv
   {name:"نتائج-العربية.xlsx",mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",buffer:Buffer.from("valid workbook bytes")}
  ]);
  await page.locator("#processFiles").click();await expect(page.locator("#resultsPanel")).toBeVisible({timeout:15000});
- const displayedFileCount=await page.locator("#fileCount").innerText();const normalizedFileCount=displayedFileCount.replace(/[٠-٩]/g,digit=>String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));expect(normalizedFileCount).toBe("2 ملفات")await expect(page.locator(".ap-file-card-error")).toContainText("ملف Excel تجريبي تالف");
+ const displayedFileCount=await page.locator("#fileCount").innerText();const normalizedFileCount=displayedFileCount.replace(/[٠-٩]/g,digit=>String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));expect(normalizedFileCount).toBe("2 ملفات");await expect(page.locator(".ap-file-card-error")).toContainText("ملف Excel تجريبي تالف");
  await expect(page.locator(".ap-file-card:not(.ap-file-card-error)")).toContainText("درجة رقمية");
  await expect(page.getByRole("button",{name:"اعتماد النتائج"})).toBeDisabled();await expect(page.locator("#processingTitle")).toContainText("اكتملت الدفعة");
 });

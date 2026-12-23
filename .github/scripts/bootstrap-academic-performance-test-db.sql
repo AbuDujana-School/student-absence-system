@@ -26,7 +26,8 @@ create table public.students (
 create table public.timetable_weekly_versions (
   id uuid primary key,
   version integer not null,
-  status text not null
+  status text not null,
+  activated_at timestamptz
 );
 
 insert into public.classes(name) values ('1/9');
