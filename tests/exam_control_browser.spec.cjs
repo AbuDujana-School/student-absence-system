@@ -2409,21 +2409,25 @@ test("edit workspace uses the changed committee roster for reserve candidates an
   await page.locator("#edm-home-edit").click();
   await expect(page.locator("#edm-workspace-view")).toBeVisible({ timeout:15000 });
 
+  // Exercise the actual interactive editor action instead of mutating the
+  // in-memory committee row in the test. The displaced teacher enters the held
+  // pool while the replacement occupies the live draft seat.
+  await page.locator('#edm-interactive-editor [data-editor-store="duty-day-one_c1|inv1"]').click();
   const availability = await page.evaluate(() => {
     const outgoing = [...state.teachers.omani, ...state.teachers.expat]
       .find(item => item.id === "duty-swap-teacher-1");
-    const replacement = [...state.teachers.omani, ...state.teachers.expat]
-      .find(item => item.id === "duty-swap-teacher-5");
     const row = state.assignments.find(item => item.uid === "duty-day-one_c1");
-    if (!outgoing || !replacement || !row) throw new Error("The edit fixture is incomplete.");
-    row.inv1 = { ...replacement };
-    recomputeDerivedState({ skipReleaseOptimization:true });
+    if (!outgoing || !row) throw new Error("The edit fixture is incomplete.");
     const reserveIds = ExamReserveManagerAPI.getAvailable("2026/12/20", "1").map(item => item.id);
     const floor = ExamFloorMonitorManagerAPI.getCandidates("2026/12/20", "1", "اختبار أول");
     const floorIds = [...(floor.subject || []), ...(floor.other || [])].map(item => item.id);
-    return { reserveIds, floorIds, replacementId:row.inv1.id };
+    return {
+      reserveIds, floorIds, replacementId:row.inv1?.id || null,
+      heldIds:window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds
+    };
   });
   expect(availability.replacementId).toBe("duty-swap-teacher-5");
+  expect(availability.heldIds).toContain("duty-swap-teacher-1");
   expect(availability.reserveIds).toContain("duty-swap-teacher-1");
   expect(availability.floorIds).toContain("duty-swap-teacher-1");
 
@@ -2495,13 +2499,13 @@ test("edit workspace can publish a freed committee teacher as a floor monitor be
   await page.locator("#edm-home-edit").click();
   await expect(page.locator("#edm-workspace-view")).toBeVisible({ timeout:15000 });
 
+  await page.locator('#edm-interactive-editor [data-editor-store="duty-day-one_c1|inv1"]').click();
   const saved = await page.evaluate(async () => {
-    const replacement = [...state.teachers.omani, ...state.teachers.expat]
-      .find(item => item.id === "duty-swap-teacher-5");
     const row = state.assignments.find(item => item.uid === "duty-day-one_c1");
-    if (!replacement || !row) throw new Error("The edit fixture is incomplete.");
-    row.inv1 = { ...replacement };
-    recomputeDerivedState({ skipReleaseOptimization:true });
+    const heldIds = window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds;
+    if (!heldIds.includes("duty-swap-teacher-1") || row?.inv1?.id !== "duty-swap-teacher-5") {
+      throw new Error("The interactive editor did not release the expected teacher from the committee seat.");
+    }
     const candidates = ExamFloorMonitorManagerAPI.getCandidates("2026/12/20", "1", "اختبار أول");
     const candidateIds = [...(candidates.subject || []), ...(candidates.other || [])].map(item => item.id);
     if (!candidateIds.includes("duty-swap-teacher-1")) {
