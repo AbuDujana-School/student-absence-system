@@ -130,10 +130,10 @@ test("student profile preserves names, classes and results from grades 9 through
   await route.fulfill({status:200,headers:{"access-control-allow-origin":"*","content-type":"application/json"},body:JSON.stringify(result)});
  });
  await page.goto(origin+"/academic-performance/academic-performance.html");
- await expect(page.locator("#overviewSubjects")).toHaveText("2");
- await expect(page.locator("#overviewRows")).toHaveText("350");
- await expect(page.locator("#overviewUnmatched")).toHaveText("5");
- await expect(page.locator("#overviewApproved")).toHaveText("1");
+ await expect(page.locator("#overviewSubjects")).toHaveText(/^(2|٢)$/);
+ await expect(page.locator("#overviewRows")).toHaveText(/^(350|٣٥٠)$/);
+ await expect(page.locator("#overviewUnmatched")).toHaveText(/^(5|٥)$/);
+ await expect(page.locator("#overviewApproved")).toHaveText(/^(1|١)$/);
  await page.locator("#historyClass").selectOption("1/12");
  await page.locator("#historyQuery").fill("الاسم الحالي");
  await page.locator("#searchStudent").click();
