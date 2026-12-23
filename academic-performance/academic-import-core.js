@@ -110,6 +110,7 @@ function classifyStudentStatus(value){
   if(/منقول|نقل/.test(status))return "transferred";
   if(/معفى|معفاة|إعفاء|اعفاء/.test(status))return "exempt";
   if(/منسحب|انسحاب/.test(status))return "withdrawn";
+  if(/باق|مستمر|منتظم|على مقاعد الدراسة/.test(status))return "included";
   return "unknown";
 }
 function isExcludedStatus(value){
