@@ -158,6 +158,11 @@ function applyLiveBootstrap(data){
   ?"تُقرأ ملفات Excel داخل عامل مستقل، ثم تُرفع نسخها الأصلية إلى تخزين أكاديمي خاص. لا تعتمد أي نتيجة حتى تُحل المطابقات والأخطاء ويُوثق إسناد المعلم."
   :"تم تحميل الأرشيف ونطاق العرض. لا تظهر عمليات رفع النتائج أو اعتمادها إلا للمستخدمين المخولين.";
  gradeScalePanel.hidden=data?.principal?.is_general_admin!==true;
+ $("periodComparisonPanel").hidden=data?.capabilities?.can_view!==true;
+ $("improvementPlansPanel").hidden=data?.capabilities?.can_view!==true;
+ $("planDraftForm").hidden=data?.capabilities?.can_view!==true;
+ for(const opt of $("planScopeType").options)if(["grade","school"].includes(opt.value))opt.hidden=data?.principal?.is_general_admin!==true;
+ populatePlanScopeKeys();
  const subjectSelect=$("gradeScaleSubject");subjectSelect.replaceChildren();
  for(const subject of(data?.archive?.academic_subjects||[]))subjectSelect.append(option(subject.name,subject.id));
  if(!subjectSelect.value&&subjectSelect.options.length)subjectSelect.value=subjectSelect.options[0].value;
@@ -232,6 +237,7 @@ $("academicYearSelect").addEventListener("change",()=>{
  $("periodAnalyticsStatus").textContent="تغير العام الدراسي؛ حمّل تحليل الفترة الجديدة.";
  void loadGradeScale(true);
  void loadImports(true);
+ void loadImprovementPlans(true);
 });
 $("academicTerm").addEventListener("change",()=>{
  updateSelection();
@@ -239,6 +245,7 @@ $("academicTerm").addEventListener("change",()=>{
  $("periodAnalyticsStatus").textContent="تغيرت الفترة؛ حمّل التحليل لقراءة نتائجها المعتمدة.";
  void loadGradeScale(true);
  void loadImports(true);
+ void loadImprovementPlans(true);
 });
 $("classNameSelect").addEventListener("change",()=>{
  updateSelection();
@@ -1198,7 +1205,7 @@ async function loadGradeScale(force=false){
  try{await promise;}finally{if(gradeScaleRequest?.promise===promise)gradeScaleRequest=null;}
 }
 async function saveGradeScale(){
- if(busy||!liveBootstrap?.capabilities?.can_import)return;
+ if(busy||liveBootstrap?.principal?.is_general_admin!==true)return;
  const {periodId,className}=currentAcademicContext(),subjectId=$("gradeScaleSubject").value;
  if(!periodId||!className||!subjectId){$("gradeScaleStatus").textContent="حدد العام والفصل والشعبة والمادة.";return;}
  const pass=Number($("scalePassMark").value),a=Number($("scaleGradeA").value),b=Number($("scaleGradeB").value);
