@@ -3518,19 +3518,26 @@
     getCandidateSnapshot:function() {
       return withActiveCommitteeDutyRead(() => {
         const officialLedgers = getOfficialIndependentLedgerSnapshot();
-        return {
-          context:getIndependentFloorMonitorContext({ officialLedgers }),
-          officialLedgers
-        };
+        const context = getIndependentFloorMonitorContext({ officialLedgers });
+        // Build every subject card's candidates before leaving the official/live
+        // read. A later card lookup is a Map access only; it must not rehydrate
+        // the entire official snapshot once per subject when no draft is open.
+        const candidateResults = new Map();
+        context.exams.forEach(exam => {
+          const key = [exam.date, exam.periodId, exam.subjectKey].join('|');
+          if (candidateResults.has(key)) return;
+          candidateResults.set(key, getIndependentFloorMonitorCandidatesFromContext(
+            context, exam.date, exam.periodId, exam.subjectKey, officialLedgers
+          ));
+        });
+        return { context, officialLedgers, candidateResults };
       });
     },
     getCandidatesFromSnapshot:function(snapshot, date, periodId, subjectKey) {
-      if (!snapshot?.context || !snapshot?.officialLedgers) return { exception:[], subject:[], other:[] };
-      return withActiveCommitteeDutyRead(() =>
-        getIndependentFloorMonitorCandidatesFromContext(
-          snapshot.context, date, periodId, subjectKey, snapshot.officialLedgers
-        )
-      );
+      if (!snapshot?.context || !snapshot?.officialLedgers ||
+          !(snapshot.candidateResults instanceof Map)) return { exception:[], subject:[], other:[] };
+      return snapshot.candidateResults.get([dayKey(date), String(periodId || ''), floorSubjectKey(subjectKey)].join('|')) ||
+        { exception:[], subject:[], other:[] };
     },
     saveSelection:saveIndependentFloorMonitorSelection,
     saveManualDay:saveManualFloorMonitorDay,
