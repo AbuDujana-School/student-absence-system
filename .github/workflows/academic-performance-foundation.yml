@@ -91,5 +91,7 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223150000_academic_performance_import_workflow.sql
       - name: Seed the subject catalogue from the timetable in disposable PostgreSQL
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223160000_sync_academic_performance_subjects_from_timetable.sql
+      - name: Add the indexed exact-name lookup used by batch matching
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223170000_index_academic_student_name_lookup.sql
       - name: Verify RLS, private source storage, immutable snapshots, RPC grants, matching, approval and version replacement
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/academic_performance_schema_test.sql
