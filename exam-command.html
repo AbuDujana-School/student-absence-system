@@ -3011,7 +3011,8 @@
 
     async function beginExamDistributionWorkspace(mode) {
       if (examCloudAccess?.canManage !== true ||
-          EXAM_COMMITTEES_VIEWER_MODE || examCloudConflict || examDistributionWorkspace.opening) {
+          EXAM_COMMITTEES_VIEWER_MODE || examCloudConflict ||
+          examDistributionWorkspace.opening || examDistributionWorkspace.deleting) {
         showToast('بدء التوزيع أو تعديله متاح لمدير الكنترول بعد اكتمال المزامنة.', 'warning');
         return false;
       }
@@ -3140,7 +3141,7 @@
       const workspace = targetMode ? getExamWorkspaceForMode(targetMode) : null;
       if (!workspace || examDistributionWorkspace.activeMode ||
           examCloudAccess?.canManage !== true || EXAM_COMMITTEES_VIEWER_MODE ||
-          examCloudConflict) return false;
+          examCloudConflict || examDistributionWorkspace.deleting) return false;
       if (isExamWorkspaceStale(workspace)) {
         if (!await archiveStaleExamWorkspace(targetMode)) return false;
         return beginExamDistributionWorkspace(targetMode);
@@ -3176,7 +3177,7 @@
     }
 
     async function pauseExamDistributionWorkspace() {
-      if (!examDistributionWorkspace.activeMode) return false;
+      if (!examDistributionWorkspace.activeMode || examDistributionWorkspace.deleting) return false;
       if (window.ExamInteractiveAssignmentEditor?.hasUnsavedChanges === true) {
         showToast('لديك تغييرات لم تحفظها. احفظ المسودة أولاً أو تراجع عن التغييرات قبل العودة إلى العرض الرسمي.', 'warning');
         return false;
@@ -3235,7 +3236,7 @@
       const activeWorkspace = getActiveExamWorkspace();
       if (!committedMode || !activeWorkspace ||
           examCloudAccess?.canManage !== true || examCloudAccess?.isGeneralAdmin !== true ||
-          EXAM_COMMITTEES_VIEWER_MODE || examCloudConflict) {
+          EXAM_COMMITTEES_VIEWER_MODE || examCloudConflict || examDistributionWorkspace.deleting) {
         return { ok:false, error:'لا توجد مسودة صالحة للاعتماد.' };
       }
       if (examCloudSaveTimer) { clearTimeout(examCloudSaveTimer); examCloudSaveTimer = null; }
@@ -3345,7 +3346,8 @@
 
     async function switchExamDistributionWorkspace(targetMode) {
       if (!['new','edit'].includes(targetMode) ||
-          examCloudAccess?.canManage !== true || EXAM_COMMITTEES_VIEWER_MODE || examCloudConflict) return false;
+          examCloudAccess?.canManage !== true || EXAM_COMMITTEES_VIEWER_MODE ||
+          examCloudConflict || examDistributionWorkspace.deleting) return false;
       if (examDistributionWorkspace.activeMode === targetMode) return true;
       if (examDistributionWorkspace.activeMode) {
         if (window.ExamInteractiveAssignmentEditor?.hasUnsavedChanges === true) {
@@ -3551,6 +3553,7 @@
       },
       deleteDrafts: deleteExamDistributionDrafts,
       saveDraft: async function(options = {}) {
+        if (examDistributionWorkspace.deleting) return false;
         const atomicAssignmentMovement = options?.atomicAssignmentMovement === true;
         if (atomicAssignmentMovement &&
             typeof window.ExamControlCloud?.saveAssignmentMovementDraft !== 'function') {
