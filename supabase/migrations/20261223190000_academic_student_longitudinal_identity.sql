@@ -573,7 +573,7 @@ as $
       when coalesce(p_is_subject_leader,false) then to_jsonb((select pairs from leader_scope))
       else to_jsonb((select pairs from regular_scope)) end
   );
-$;
+$$;
 
 revoke all on function academic_performance.capture_matched_student_name() from public,anon,authenticated;
 revoke all on function public.academic_performance_match_student_names(uuid,text,jsonb) from public,anon,authenticated;
