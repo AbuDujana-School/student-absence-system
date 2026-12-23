@@ -95,5 +95,7 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223170000_index_academic_student_name_lookup.sql
       - name: Add period context and file-level batch error audit functions
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223180000_academic_batch_errors_and_context.sql
-      - name: Verify RLS, private source storage, immutable snapshots, RPC grants, matching, approval and version replacement
+      - name: Add stable student identity history and longitudinal profile RPCs
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223190000_academic_student_longitudinal_identity.sql
+      - name: Verify RLS, private source storage, immutable snapshots, RPC grants, matching, approval, identity and version replacement
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/academic_performance_schema_test.sql
