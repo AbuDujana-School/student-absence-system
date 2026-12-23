@@ -3315,12 +3315,16 @@
       periods:[...periods.values()].sort((a,b) =>
         a.startMin-b.startMin || String(a.id).localeCompare(String(b.id),'ar'))
     }));
+    const expatIds = new Set((state.teachers?.expat || []).map(teacher => String(teacher?.id || '')).filter(Boolean));
     const teachers = [
       ...(state.teachers?.omani || []),
       ...(state.teachers?.expat || [])
     ].filter(teacher => teacher && teacher.id).map(teacher => ({
       id:String(teacher.id),
-      name:String(teacher.name || '').trim()
+      name:String(teacher.name || '').trim(),
+      subject:String(teacher.subject || teacher.specialization || teacher.specialty || '').trim(),
+      nat:String(teacher.nat || teacher.nationality || (expatIds.has(String(teacher.id)) ? 'وافد' : '')),
+      isExpat:expatIds.has(String(teacher.id))
     })).filter(teacher => teacher.name);
     const officialLedgers = options.officialLedgers || getOfficialIndependentLedgerSnapshot();
     const canOpen = examCloudAccess?.canManage === true &&
@@ -3377,17 +3381,43 @@
     const roster = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])];
     const sourceById = new Map(roster.filter(item => item?.id).map(item => [String(item.id), item]));
     const hasCorrectionDuty = teacher => hasTeacherCorrectionRelease(teacher, keyDate);
+    const periodSubjects = new Set((context.activeCommittees || activeCommittees || [])
+      .filter(item => dayKey(item?.date) === keyDate &&
+        String(item?.periodId || getExamPeriodId(item) || '') === keyPeriod)
+      .map(item => normalizeTeacherExamSubject(item?.subject || item?.subjectName || ''))
+      .filter(Boolean));
+    const isSameSubjectTeacher = source => {
+      const own = normalizeTeacherExamSubject(source?.subject || source?.specialization || source?.specialty || '');
+      return !!own && periodSubjects.has(own);
+    };
     return context.teachers.map(person => {
       const id = String(person.id);
       const source = sourceById.get(id);
-      const isEligible = !!source && !hasTeacherDayException(source, keyDate) &&
-        !reserveIdsOtherPeriods.has(id) && !committeeIds.has(id) && !floorIds.has(id) &&
-        !specialIds.has(id) && !hasCorrectionDuty(source) &&
-        !(typeof isCoreTeacherUnavailableOnDate === 'function' &&
-          isCoreTeacherUnavailableOnDate(source, keyDate));
-      return { ...person, isEligible, isSelected:currentIds.has(id) };
-    }).filter(person => person.isEligible)
-      .sort((a,b) => a.name.localeCompare(b.name,'ar'));
+      const reason = !source ? 'المعلم غير موجود في دليل المعلمين' :
+        hasTeacherDayException(source, keyDate) ? 'لديه استثناء أو إعفاء في هذا اليوم' :
+        reserveIdsOtherPeriods.has(id) ? 'محفوظ في الاحتياط بفترة أخرى من اليوم' :
+        committeeIds.has(id) ? 'لديه مراقبة لجنة في اليوم نفسه' :
+        floorIds.has(id) ? 'لديه تكليف مراقب دور في اليوم نفسه' :
+        specialIds.has(id) ? 'لديه تكليف لجنة خاصة في اليوم نفسه' :
+        hasCorrectionDuty(source) ? 'لديه تفريغ تصحيح في هذا اليوم' :
+        (typeof isCoreTeacherUnavailableOnDate === 'function' &&
+          isCoreTeacherUnavailableOnDate(source, keyDate)) ? 'لديه تكليف للصف الثاني عشر في هذا اليوم' : '';
+      const isEligible = !reason;
+      const isExpat = person.isExpat === true;
+      const isSubjectTeacher = !!source && isSameSubjectTeacher(source);
+      const isPriority = isExpat || isSubjectTeacher;
+      return {
+        ...person,
+        subject:String(source?.subject || person.subject || '').trim(),
+        isExpat,
+        isSubjectTeacher,
+        isPriority,
+        isEligible,
+        conflictReason:reason,
+        isSelected:currentIds.has(id)
+      };
+    }).filter(person => person.isEligible || person.isPriority)
+      .sort((a,b) => Number(b.isPriority)-Number(a.isPriority) || a.name.localeCompare(b.name,'ar'));
     });
   }
 
