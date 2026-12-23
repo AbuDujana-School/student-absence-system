@@ -3,6 +3,7 @@ create or replace function public.academic_performance_get_period_comparison(
   p_period_ids uuid[],
   p_class_name text default null,
   p_subject_name text default null,
+  p_grade_prefix text default null,
   p_allowed_class_names text[] default null,
   p_allowed_subject_names text[] default null,
   p_allowed_class_subjects text[] default null
@@ -42,6 +43,7 @@ begin
        where i.status='approved'
          and (p_class_name is null or i.class_name=p_class_name)
          and (p_subject_name is null or s.name=p_subject_name)
+         and (p_grade_prefix is null or i.class_name like p_grade_prefix||'/%')
          and (p_allowed_class_names is null or i.class_name=any(p_allowed_class_names))
          and (p_allowed_subject_names is null or s.name=any(p_allowed_subject_names))
          and (p_allowed_class_subjects is null or (i.class_name||chr(31)||s.name)=any(p_allowed_class_subjects))
@@ -101,5 +103,5 @@ begin
 end;
 $$;
 
-revoke all on function public.academic_performance_get_period_comparison(uuid[],text,text,text[],text[],text[]) from public,anon,authenticated;
+revoke all on function public.academic_performance_get_period_comparison(uuid[],text,text,text,text[],text[],text[]) from public,anon,authenticated;
 grant execute on function public.academic_performance_get_period_comparison(uuid[],text,text,text[],text[],text[]) to service_role;
