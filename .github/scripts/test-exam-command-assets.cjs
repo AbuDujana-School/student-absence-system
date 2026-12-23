@@ -48,6 +48,10 @@ assert.ok(floorMonitorManager.includes('normalizeSubjectKey(item.subjectKey || \
   floorMonitorManager.includes('human-readable legacy spelling') &&
   floorMonitorManager.includes('data-fm-save-day'),
   'The floor-monitor manager must normalize saved legacy subject keys before rebuilding a day, preserving older names when the day is saved');
+assert.ok(floorMonitorManager.includes('<details class="fm-day-card"') &&
+  floorMonitorManager.includes('<details class="fm-period-card"') &&
+  floorMonitorManager.includes('fm-period-summary'),
+  'Floor-monitor management must use nested day and period accordions.');
 const reserveManager = fs.readFileSync('exam-command-reserve-manager.js', 'utf8');
 const payloadValidation = fs.readFileSync('supabase/functions/exam-control/payload-validation.ts', 'utf8');
 const edge = fs.readFileSync('supabase/functions/exam-control/index.ts', 'utf8');
@@ -689,13 +693,18 @@ assert.ok(payloadValidation.includes('validIndependentFloorMonitorLedger') &&
   'Independent floor-monitor persistence must have server validation and browser regression coverage');
 
 
-const reserveContextStart = distributionManager.indexOf('function getReserveTeacherContext()');
+const reserveContextStart = distributionManager.indexOf('function getReserveTeacherContext');
 const reserveContextEnd = distributionManager.indexOf('function getAvailableReserveTeachers', reserveContextStart);
 const reserveContextSource = distributionManager.slice(reserveContextStart, reserveContextEnd);
 assert.match(reserveContextSource, /getActiveCommittees\(\)[\s\S]*?getExamPeriodGroups\(schedule\)/,
   'Reserve periods must be grouped from effective per-class committee rows, not raw exam rows');
 assert.doesNotMatch(reserveContextSource, /state\.examSchedule/,
   'Reserve context must not fall back to raw schedule rows with missing class-level period IDs');
+assert.ok(distributionManager.includes('priorityException || hasNoOtherDuty') &&
+  distributionManager.includes('isSubjectTeacher:subjectTeacher') &&
+  distributionManager.includes('isExpatriate:expatriate') &&
+  reserveManager.includes('person.subject || \'التخصص غير مسجل\''),
+  'Reserve candidates must show the teacher specialty and retain the exam-subject and expatriate exceptions.');
 assert.ok(browserTests.includes('reserve teacher manager derives Grade 11 periods from per-class official settings'),
   'A browser regression must reproduce the saved Grade 11 mixed-period schedule in reserve management');
 assert.ok(officialPrintCenter.includes('reserveSectionHtml(pageReserves,pageReserveHeights)') &&
@@ -1533,7 +1542,7 @@ assert.match(html, /id="btn-print-menu" type="button" aria-haspopup="dialog"/,
   'The print center button must retain valid dialog semantics');
 assert.ok(assetsMatch[1].includes(floorMonitorManagerScriptHref),
   'Service Worker must precache the independent floor-monitor manager');
-const floorManagerContextStart = distributionManager.indexOf('function getIndependentFloorMonitorContext()');
+const floorManagerContextStart = distributionManager.indexOf('function getIndependentFloorMonitorContext');
 const floorManagerContextEnd = distributionManager.indexOf('async function saveIndependentFloorMonitorSelection', floorManagerContextStart);
 const floorManagerContextSource = distributionManager.slice(floorManagerContextStart, floorManagerContextEnd);
 assert.ok(floorManagerContextSource.includes('const canOpen = examCloudAccess?.canManage === true') &&
@@ -2542,7 +2551,7 @@ const manualFloorConflictSource = distributionManager.slice(floorConflictStart, 
 const independentFloorSaveStart = distributionManager.indexOf('async function saveIndependentFloorMonitorSelection(');
 const independentFloorSaveEnd = distributionManager.indexOf('function typedFloorMonitorId(', independentFloorSaveStart);
 const independentFloorSaveSource = distributionManager.slice(independentFloorSaveStart, independentFloorSaveEnd);
-const independentFloorCandidatesStart = distributionManager.indexOf('function getIndependentFloorMonitorCandidates(');
+const independentFloorCandidatesStart = distributionManager.indexOf('function getIndependentFloorMonitorCandidatesFromContext(');
 const independentFloorCandidatesEnd = distributionManager.indexOf('async function moveCorrectionReleaseDate(', independentFloorCandidatesStart);
 const independentFloorCandidatesSource = distributionManager.slice(independentFloorCandidatesStart, independentFloorCandidatesEnd);
 const teacherDayAvailabilityStart = distributionManager.indexOf('function hasTeacherDayException(');

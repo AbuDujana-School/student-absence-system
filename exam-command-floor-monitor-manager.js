@@ -120,10 +120,10 @@
     const legacyPanel = legacy ? '<section class="fm-legacy-review"><h3>مراجعة سجلات مراقبي الدور القديمة</h3>' +
       '<p>تبقى السجلات القديمة دون مادة محفوظة للمراجعة، ولا تُحذف تلقائياً أو تُنسب إلى مادة بالتخمين.</p>' +
       legacy + '</section>' : '';
-    const cards = [...days.values()].map(day => {
+    const cards = [...days.values()].map((day, dayIndex) => {
       const periods = [...day.periods.values()].sort((a,b) =>
         a.startMin-b.startMin || String(a.periodId).localeCompare(String(b.periodId),'ar'));
-      const periodCards = periods.map(period => {
+      const periodCards = periods.map((period, periodIndex) => {
         const subjects = [...period.subjects.values()].sort((a,b) => a.subject.localeCompare(b.subject,'ar'));
         const subjectCards = subjects.map(subject => {
           const key = keyOf(day.date, period.periodId, subject.subjectKey);
@@ -191,17 +191,18 @@
             ' مراقب دور</span></div></article>';
         }).join('');
         const timeRange = [clockLabel(period.startMin), clockLabel(period.endMin)].filter(Boolean).join('–');
-        return '<section class="fm-period-card" data-fm-period="' + esc(period.periodId) + '"><header><strong>' + esc(period.label) +
-          '</strong><span>' + (timeRange ? esc(timeRange) + ' • ' : '') + subjects.length + ' مادة</span></header><div class="fm-subject-grid">' +
-          subjectCards + '</div></section>';
+        return '<details class="fm-period-card" data-fm-period="' + esc(period.periodId) + '"' +
+          (periodIndex === 0 ? ' open' : '') + '><summary class="fm-period-summary"><strong>' + esc(period.label) +
+          '</strong><span>' + (timeRange ? esc(timeRange) + ' • ' : '') + subjects.length + ' مادة</span></summary><div class="fm-subject-grid">' +
+          subjectCards + '</div></details>';
       }).join('');
-      return '<article class="fm-day-card" data-fm-day-card="' + esc(day.date) + '">' +
-        '<header class="fm-day-head"><div><strong>' + esc(day.day || 'يوم الاختبار') +
-        '</strong><small>' + esc(day.date) + '</small></div><span>' + periods.length + ' فترة</span></header>' +
+      return '<details class="fm-day-card" data-fm-day-card="' + esc(day.date) + '"' +
+        (dayIndex === 0 ? ' open' : '') + '><summary class="fm-day-head"><div><strong>' + esc(day.day || 'يوم الاختبار') +
+        '</strong><small>' + esc(day.date) + '</small></div><span>' + periods.length + ' فترة</span></summary>' +
         periodCards + '<div class="fm-day-actions">' +
         '<span>احفظ تكليفات مراقبي الدور لهذا اليوم مستقلاً؛ ويمكن الجمع بين أسماء المعلمين وأسماء «آخر» الخارجية.</span>' +
         '<button type="button" data-fm-save-day data-date="' + esc(day.date) + '"' +
-        (disabled ? ' disabled' : '') + '>حفظ اليوم مستقلاً</button></div></article>';
+        (disabled ? ' disabled' : '') + '>حفظ اليوم مستقلاً</button></div></details>';
     }).join('');
     target.innerHTML = legacyPanel +
       '<p class="fm-intro">تُعرض الأيام والمواد تلقائياً من جدول الاختبارات. تظهر في قائمة الاختيار أسماء المعلمين المتاحين لذلك اليوم فقط: من ليس عليهم مراقبة لجنة أو لجنة خاصة أو مراقبة دور أو احتياط في أي فترة من اليوم، ولا تفريغ تصحيح أو استثناء/إعفاء فردي في التاريخ نفسه. تبقى الأسماء المحفوظة سابقاً ظاهرة في سجل التكليف للمراجعة والإزالة اليدوية، ولا يحذفها النظام تلقائياً. اختر مراقب الدور من دليل المعلمين، أو اختر «آخر» لإضافة اسم خارجي كما تريد ظهوره في الكشف. الأسماء الخارجية لا تُضاف إلى دليل المعلمين ولا تدخل في توزيع مراقبي اللجان أو حساب ساعاتهم.</p>' +
@@ -335,12 +336,18 @@
     '.fm-draft-status p{margin:3px 0 9px;color:#f1f5f9}',
     '.fm-draft-status button{border:1px solid #0f766e;border-radius:9px;background:#0f766e;color:#fff;padding:8px 12px;font-size:11px;font-weight:900;cursor:pointer}',
     '.fm-draft-status button:disabled{opacity:.55;cursor:wait}',
-    '.fm-day-card{border:1px solid #49627b;background:#11243a;border-radius:17px;padding:14px;margin:13px 0}',
-    '.fm-day-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:2px 2px 12px;border-bottom:1px solid #3b536c}',
+    '.fm-day-card{border:1px solid #49627b;background:#11243a;border-radius:17px;padding:0;margin:13px 0;overflow:hidden}',
+    '.fm-day-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px;cursor:pointer;list-style:none}',
+    '.fm-day-head::-webkit-details-marker,.fm-period-summary::-webkit-details-marker{display:none}',
+    '.fm-day-head::after,.fm-period-summary::after{content:"⌄";font-size:18px;color:#a7f3d0;font-weight:900;transition:transform .18s ease}',
+    '.fm-day-card[open]>.fm-day-head,.fm-period-card[open]>.fm-period-summary{border-bottom:1px solid #3b536c}',
+    '.fm-day-card[open]>.fm-day-head::after,.fm-period-card[open]>.fm-period-summary::after{transform:rotate(180deg)}',
     '.fm-day-head strong{display:block;font-size:18px;font-weight:950;color:#f8fafc}.fm-day-head small{display:block;margin-top:4px;color:#cbd5e1;font-size:12px}',
-    '.fm-day-head>span,.fm-period-card>header>span{padding:5px 9px;border-radius:999px;background:#164e46;color:#a7f3d0;font-size:11px;font-weight:900;white-space:nowrap}',
-    '.fm-period-card{margin-top:12px;padding:12px;border:1px solid #3b536c;border-radius:13px;background:#0d1d30}',
-    '.fm-period-card>header{display:flex;justify-content:space-between;align-items:center;gap:9px;margin-bottom:10px}.fm-period-card>header strong{font-size:14px;color:#fbbf24;font-weight:950}',
+    '.fm-day-head>span,.fm-period-summary>span{padding:5px 9px;border-radius:999px;background:#164e46;color:#a7f3d0;font-size:11px;font-weight:900;white-space:nowrap}',
+    '.fm-period-card{margin:10px 12px;padding:0;border:1px solid #3b536c;border-radius:13px;background:#0d1d30;overflow:hidden}',
+    '.fm-period-summary{display:flex;justify-content:space-between;align-items:center;gap:9px;padding:11px;cursor:pointer;list-style:none}',
+    '.fm-period-summary strong{font-size:14px;color:#fbbf24;font-weight:950}',
+    '.fm-period-card>.fm-subject-grid{padding:10px}',
     '.fm-subject-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}',
     '.fm-subject-card{min-width:0;padding:11px;border:1px solid #405a73;border-radius:12px;background:#142c45}',
     '.fm-subject-head{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:7px}',
@@ -362,7 +369,7 @@
     '.fm-legacy-choice{display:flex;align-items:center;gap:8px;font-size:12px}.fm-legacy-choice select{color:#0f172a;background:#fff;border-radius:8px;padding:6px;max-width:220px}',
     '.fm-legacy-card button{background:#92400e;border-color:#b45309}.fm-card-note,.fm-empty,.fm-readonly{padding:9px;background:#0f2034;border-radius:9px;margin-top:10px}',
     '.fm-readonly{color:#fde68a}.fm-empty{color:#cbd5e1;font-size:13px}',
-    '@media(max-width:700px){.fm-dialog{padding:12px}.fm-subject-grid{grid-template-columns:1fr}.fm-day-card{padding:10px}.fm-period-card{padding:9px}.fm-day-actions{align-items:stretch}.fm-day-actions button{width:100%}}'
+    '@media(max-width:700px){.fm-dialog{padding:12px}.fm-subject-grid{grid-template-columns:1fr}.fm-day-actions{align-items:stretch;padding:10px 12px}.fm-day-actions button{width:100%}}'
   ].join('\n');
   document.head.appendChild(style);
 })();

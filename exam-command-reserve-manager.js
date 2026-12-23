@@ -104,7 +104,11 @@
         return '<label class="erm-check-item' + status + '"' + hint + '>' +
           '<input type="checkbox" data-reserve-teacher-id="' + escapeHtml(person.id) + '"' +
           (checked ? ' checked' : '') + '>' +
-          '<span>' + escapeHtml(person.name) + '</span></label>';
+          '<span class="erm-person-meta"><strong>' + escapeHtml(person.name) +
+          '</strong><small>' + escapeHtml(person.subject || 'التخصص غير مسجل') +
+          (person.isSubjectTeacher ? ' • معلم مادة الاختبار' : '') +
+          (person.isExpatriate ? ' • معلم وافد' : '') +
+          '</small></span></label>';
       }).join('') + '</div>'
     ).join('');
     const dayOptions = dates.map(item =>
@@ -232,7 +236,9 @@
     '.erm-check-columns{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start}',
     '.erm-check-column{flex:1 1 175px;min-width:155px;max-width:240px;display:flex;flex-direction:column;gap:7px}',
     '.erm-check-item{display:flex;align-items:center;gap:7px;min-height:32px;padding:5px 7px;border:1px solid rgba(148,163,184,.24);border-radius:9px;background:rgba(255,255,255,.045);font-size:12px;font-weight:700;cursor:pointer}',
-    '.erm-check-item input{width:16px;height:16px;accent-color:#10b981;flex:none}.erm-check-item span{line-height:1.45;overflow-wrap:anywhere}',
+    '.erm-check-item input{width:16px;height:16px;accent-color:#10b981;flex:none}',
+    '.erm-check-item .erm-person-meta{display:flex;flex-direction:column;gap:2px;min-width:0;line-height:1.35;overflow-wrap:anywhere}',
+    '.erm-person-meta strong{font-size:12px;color:#f8fafc}.erm-person-meta small{font-size:10px;color:#a7f3d0;font-weight:600}',
     '.erm-check-item.erm-ineligible{border-style:dashed;opacity:.8}',
     '.erm-selection-count{font-size:12px;color:#cbd5e1;margin:9px 2px}.erm-selection-count strong{color:#6ee7b7}',
     '.erm-manual-section{border-top:1px solid #344a61;padding-top:13px;margin-top:12px}',

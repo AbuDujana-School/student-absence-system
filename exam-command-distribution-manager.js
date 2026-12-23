@@ -3320,7 +3320,9 @@
       ...(state.teachers?.expat || [])
     ].filter(teacher => teacher && teacher.id).map(teacher => ({
       id:String(teacher.id),
-      name:String(teacher.name || '').trim()
+      name:String(teacher.name || '').trim(),
+      subject:String(teacher.subject || teacher.specialization || '').trim(),
+      nat:String(teacher.nat || '').trim()
     })).filter(teacher => teacher.name);
     const officialLedgers = options.officialLedgers || getOfficialIndependentLedgerSnapshot();
     const canOpen = examCloudAccess?.canManage === true &&
@@ -3374,18 +3376,35 @@
       .filter(item => dayKey(item?.date) === keyDate)
       .flatMap(item => [item?.inv1?.id,item?.inv2?.id,item?.inv1Id,item?.inv2Id])
       .filter(Boolean).map(String));
-    const roster = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])];
+    const omaniRoster = Array.isArray(state.teachers?.omani) ? state.teachers.omani : [];
+    const expatRoster = Array.isArray(state.teachers?.expat) ? state.teachers.expat : [];
+    const roster = [...omaniRoster, ...expatRoster];
     const sourceById = new Map(roster.filter(item => item?.id).map(item => [String(item.id), item]));
+    const expatIds = new Set(expatRoster.filter(item => item?.id).map(item => String(item.id)));
+    const examSubjectKeys = new Set(committeeSources
+      .filter(item => dayKey(item?.date) === keyDate &&
+        String(item?.periodId || getExamPeriodId(item) || '').trim() === keyPeriod)
+      .map(item => floorSubjectKey(item?.subject || item?.subjectName || ''))
+      .filter(Boolean));
     const hasCorrectionDuty = teacher => hasTeacherCorrectionRelease(teacher, keyDate);
     return context.teachers.map(person => {
       const id = String(person.id);
       const source = sourceById.get(id);
-      const isEligible = !!source && !hasTeacherDayException(source, keyDate) &&
-        !reserveIdsOtherPeriods.has(id) && !committeeIds.has(id) && !floorIds.has(id) &&
-        !specialIds.has(id) && !hasCorrectionDuty(source) &&
+      const subjectTeacher = !!source && examSubjectKeys.has(floorSubjectKey(source.subject || source.specialization || ''));
+      const expatriate = expatIds.has(id);
+      // Subject teachers for an exam and expatriate teachers are explicit
+      // reserve-list exceptions. Other teachers must have no duty of any kind
+      // on the date, regardless of whether the duty is committee, floor,
+      // reserve, special committee, correction, or Grade 12.
+      const priorityException = subjectTeacher || expatriate;
+      const hasNoOtherDuty = !reserveIdsOtherPeriods.has(id) && !committeeIds.has(id) &&
+        !floorIds.has(id) && !specialIds.has(id) && !hasCorrectionDuty(source) &&
         !(typeof isCoreTeacherUnavailableOnDate === 'function' &&
           isCoreTeacherUnavailableOnDate(source, keyDate));
-      return { ...person, isEligible, isSelected:currentIds.has(id) };
+      const isEligible = !!source && !hasTeacherDayException(source, keyDate) &&
+        (priorityException || hasNoOtherDuty);
+      return { ...person, isEligible, isSubjectTeacher:subjectTeacher,
+        isExpatriate:expatriate, isSelected:currentIds.has(id) };
     }).filter(person => person.isEligible)
       .sort((a,b) => a.name.localeCompare(b.name,'ar'));
     });
