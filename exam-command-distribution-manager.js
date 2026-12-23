@@ -527,7 +527,8 @@
       return false;
     }
     const keyDate = dayKey(date);
-    const existing = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
+    const officialLedgers = getOfficialIndependentLedgerSnapshot();
+    const existing = officialLedgers.floorMonitorAssignments;
     const exists = existing.some(item => dayKey(item.date) === keyDate &&
       String(item.periodId || '') === String(periodId || '') &&
       String(item.displayName || '').trim() === name);
@@ -543,7 +544,7 @@
       : [...existing, { date:keyDate, periodId:String(periodId || ''),
           teacherId:'manual-floor:' + normalizeArabicExamToken(name).replace(/\s+/g, '-'),
           displayName:name, manualOnly:true }];
-    const labels = { ...(state.floorMonitorSubjectLabels || {}) };
+    const labels = { ...officialLedgers.floorMonitorSubjectLabels };
     const saved = await window.ExamControlCloud.saveFloorMonitorAssignments(nextAssignments, labels);
     if (saved) {
       recomputeDerivedState();
@@ -565,7 +566,8 @@
       return false;
     }
     const key = String(date) + '|' + String(periodId);
-    const existing = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
+    const officialLedgers = getOfficialIndependentLedgerSnapshot();
+    const existing = officialLedgers.floorMonitorAssignments;
     const teacher = (state.teachers?.omani || []).concat(state.teachers?.expat || [])
       .find(item => String(item.id) === String(teacherId));
     if (!remove && (!teacher || !teacher.id)) {
@@ -610,7 +612,7 @@
             String(item.teacherId) === String(teacherId))
         )
       : [...existing, { date, periodId, teacherId: String(teacher.id) }];
-    const labels = { ...(state.floorMonitorSubjectLabels || {}) };
+    const labels = { ...officialLedgers.floorMonitorSubjectLabels };
     const saved = await window.ExamControlCloud.saveFloorMonitorAssignments(nextAssignments, labels);
     if (saved) {
       recomputeDerivedState();
@@ -2693,13 +2695,14 @@
         excludedDates:Array.isArray(teacher?.excludedDates) ? [...teacher.excludedDates] : []
       }))
     );
-    const existing = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
+    const officialLedgers = getOfficialIndependentLedgerSnapshot();
+    const existing = officialLedgers.floorMonitorAssignments;
     const currentGroupRecords = existing.filter(item =>
       dayKey(item.date) === keyDate && String(item.periodId || '') === keyPeriod &&
       floorSubjectKey(item.subjectKey || '') === keySubject
     );
     const currentGroupIds = new Set(currentGroupRecords.map(item => String(item.teacherId || '')));
-    const reserveDutyIds = new Set((Array.isArray(state.reserveTeacherAssignments) ? state.reserveTeacherAssignments : [])
+    const reserveDutyIds = new Set(officialLedgers.reserveTeacherAssignments
       .filter(item => dayKey(item.date) === keyDate && item.manualOnly !== true)
       .map(item => String(item.teacherId || '')).filter(Boolean));
     const specialDutyIds = new Set((window.ExamSpecialCommittee?.getActiveRecords?.() || [])
@@ -2767,7 +2770,7 @@
       : currentGroupRecords.find(item => String(item.teacherId || '') === String(id))
     ).filter(Boolean);
     const nextAssignments = [...retained, ...recordsToAdd];
-    const nextLabels = { ...(state.floorMonitorSubjectLabels || {}) };
+    const nextLabels = { ...officialLedgers.floorMonitorSubjectLabels };
     nextLabels[keyDate + '|' + keyPeriod + '|' + keySubject] =
       String(matchingExams[0].subject || keySubject);
     floorMonitorLedgerSaving = true;
@@ -2803,6 +2806,7 @@
       showToast('حفظ مراقبي الدور المستقل متاح لمدير النظام العام من النسخة الرسمية فقط.', 'warning');
       return false;
     }
+    const officialLedgers = getOfficialIndependentLedgerSnapshot();
     const keyDate = dayKey(date);
     if (!/^\d{4}\/\d{2}\/\d{2}$/.test(keyDate) || !Array.isArray(rawEntries) ||
         !rawEntries.length || rawEntries.length > 100) {
@@ -2848,7 +2852,7 @@
       // Existing names must remain removable even when their eligibility changed
       // after the original appointment (for example, a new committee duty or
       // correction release). Only newly added teachers must pass current eligibility.
-      const existingGroupTeacherIds = new Set((state.floorMonitorAssignments || []).filter(item =>
+      const existingGroupTeacherIds = new Set(officialLedgers.floorMonitorAssignments.filter(item =>
         dayKey(item.date) === keyDate && String(item.periodId || '') === periodId &&
         floorSubjectKey(item.subjectKey || '') === subjectKey && item.manualOnly !== true
       ).map(item => String(item.teacherId || '')).filter(Boolean));
@@ -2888,7 +2892,7 @@
     const groupKeys = new Set(normalizedEntries.map(entry =>
       keyDate + '|' + entry.periodId + '|' + entry.subjectKey
     ));
-    const existing = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
+    const existing = officialLedgers.floorMonitorAssignments;
     const retained = existing.filter(item => !groupKeys.has(
       dayKey(item.date) + '|' + String(item.periodId || '') + '|' + floorSubjectKey(item.subjectKey || '')
     ));
@@ -2907,7 +2911,7 @@
         });
       }
     }));
-    const labels = { ...(state.floorMonitorSubjectLabels || {}) };
+    const labels = { ...officialLedgers.floorMonitorSubjectLabels };
     normalizedEntries.forEach(entry => {
       labels[keyDate + '|' + entry.periodId + '|' + entry.subjectKey] = entry.subjectLabel;
     });
@@ -2941,7 +2945,8 @@
       exam.periodId === keyPeriod && exam.subjectKey === keySubject)) {
       showToast('اختر مادة موجودة فعلياً في تاريخ وفترة السجل.', 'error'); return false;
     }
-    const existing = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
+    const officialLedgers = getOfficialIndependentLedgerSnapshot();
+    const existing = officialLedgers.floorMonitorAssignments;
     const index = existing.findIndex(item => dayKey(item.date) === keyDate &&
       String(item.periodId || '') === keyPeriod && String(item.teacherId || '') === String(teacherId) && !item.subjectKey);
     if (index < 0) {
@@ -2956,7 +2961,7 @@
       itemIndex === index ? { ...item, subjectKey:keySubject } : item);
     const subjectName = context.exams.find(exam => exam.date === keyDate &&
       exam.periodId === keyPeriod && exam.subjectKey === keySubject)?.subject || keySubject;
-    const nextLabels = { ...(state.floorMonitorSubjectLabels || {}) };
+    const nextLabels = { ...officialLedgers.floorMonitorSubjectLabels };
     nextLabels[keyDate + '|' + keyPeriod + '|' + keySubject] = subjectName;
     floorMonitorLedgerSaving = true;
     try {
@@ -3189,6 +3194,24 @@
       : callback();
   }
 
+  function getOfficialIndependentLedgerSnapshot() {
+    const official = window.ExamDistributionWorkspace?.getOfficialIndependentLedgers?.();
+    const source = official && typeof official === 'object' ? official : {
+      reserveTeacherAssignments:state.reserveTeacherAssignments || [],
+      floorMonitorAssignments:state.floorMonitorAssignments || [],
+      floorMonitorSubjectLabels:state.floorMonitorSubjectLabels || {}
+    };
+    return {
+      reserveTeacherAssignments:Array.isArray(source.reserveTeacherAssignments)
+        ? source.reserveTeacherAssignments.map(item => ({...item})) : [],
+      floorMonitorAssignments:Array.isArray(source.floorMonitorAssignments)
+        ? source.floorMonitorAssignments.map(item => ({...item})) : [],
+      floorMonitorSubjectLabels:source.floorMonitorSubjectLabels &&
+        typeof source.floorMonitorSubjectLabels === 'object'
+        ? {...source.floorMonitorSubjectLabels} : {}
+    };
+  }
+
   function getReserveTeacherContext() {
     return withReserveOfficialRead(() => {
     // Reserve periods must come from the expanded, effective committee schedule.
@@ -3266,7 +3289,8 @@
       .filter(item => dayKey(item?.date) === keyDate)
       .flatMap(item => [item?.inv1?.id,item?.inv2?.id,item?.inv1Id,item?.inv2Id])
       .filter(Boolean).map(String));
-    const floorIds = new Set((Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [])
+    const officialLedgers = getOfficialIndependentLedgerSnapshot();
+    const floorIds = new Set(officialLedgers.floorMonitorAssignments
       .filter(item => dayKey(item?.date) === keyDate)
       .map(item => String(item?.teacherId || '')).filter(Boolean));
     const reserveIdsOtherPeriods = new Set(existing.filter(item =>
@@ -3354,7 +3378,8 @@
       showToast('الحد الأقصى 80 اسماً للاحتياط في الفترة الواحدة.', 'warning');
       return false;
     }
-    const retained = (Array.isArray(state.reserveTeacherAssignments) ? state.reserveTeacherAssignments : [])
+    const officialLedgers = getOfficialIndependentLedgerSnapshot();
+    const retained = officialLedgers.reserveTeacherAssignments
       .filter(item => !(dayKey(item.date) === keyDate && String(item.periodId || '') === keyPeriod));
     const nextAssignments = [...retained,...selectedNames,...normalizedManual];
     saving = true;
