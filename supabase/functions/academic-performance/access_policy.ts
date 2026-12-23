@@ -62,16 +62,29 @@ export function deriveAcademicScope(
   }
   const subjectLeader=grant.is_subject_leader===true;
   const allowed=new Set((Array.isArray(grant.allowed_subject_names)?grant.allowed_subject_names:[]).map(cleanName).filter(Boolean));
-  const relevant=cells.filter(cell=>subjectLeader?allowed.has(cleanName(cell.subject)):cleanName(cell.matched_teacher_name)===cleanName(principal.name));
+  const relevant=subjectLeader
+    ? cells.filter(cell=>allowed.has(cleanName(cell.subject)))
+    : cells.filter(cell=>cleanName(cell.matched_teacher_name)===cleanName(principal.name));
   const classes=new Set<string>(),subjects=new Set<string>(),pairs=new Set<string>();
-  for(const cell of relevant) {
-    const subject=cleanName(cell.subject);
-    if(subject)subjects.add(subject);
-    if(Array.isArray(cell.class_sections))for(const value of cell.class_sections) {
-      const cls=cleanName(value);
-      if(cls)classes.add(cls);
-      const pair=assignmentKey(cls,subject);
-      if(pair)pairs.add(pair);
+  if(subjectLeader) {
+    for(const cls of schoolClasses) if(cleanName(cls)) classes.add(cleanName(cls));
+    for(const subject of allowed) {
+      subjects.add(subject);
+      for(const cls of classes) {
+        const pair=assignmentKey(cls,subject);
+        if(pair)pairs.add(pair);
+      }
+    }
+  } else {
+    for(const cell of relevant) {
+      const subject=cleanName(cell.subject);
+      if(subject)subjects.add(subject);
+      if(Array.isArray(cell.class_sections))for(const value of cell.class_sections) {
+        const cls=cleanName(value);
+        if(cls)classes.add(cls);
+        const pair=assignmentKey(cls,subject);
+        if(pair)pairs.add(pair);
+      }
     }
   }
   return {

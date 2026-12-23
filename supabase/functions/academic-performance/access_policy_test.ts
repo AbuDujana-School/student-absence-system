@@ -24,13 +24,13 @@ Deno.test("subject leader sees all class sections for granted subjects only",()=
  const scope=deriveAcademicScope({type:"teacher",name:"قائد مادة"},{can_view:true,can_import:true,can_approve:true,is_subject_leader:true,allowed_subject_names:["الأحياء"]},
   [{matched_teacher_name:"أحمد",subject:"الأحياء",class_sections:["5/10","6/10"]},
    {matched_teacher_name:"سالم",subject:"الأحياء",class_sections:["7/10","8/10"]},
-   {matched_teacher_name:"أحمد",subject:"الكيمياء",class_sections:["1/10"]}],[]);
- assertEquals(scope.classes,["5/10","6/10","7/10","8/10"]);
+   {matched_teacher_name:"أحمد",subject:"الكيمياء",class_sections:["1/10"]}],["1/10","5/10","6/10","7/10","8/10","9/10"]);
+ assertEquals(scope.classes,["1/10","5/10","6/10","7/10","8/10","9/10"]);
  assertEquals(scope.subjects,["الأحياء"]);
- assertEquals(scope.classSubjects,["5/10\u001fالأحياء","6/10\u001fالأحياء","7/10\u001fالأحياء","8/10\u001fالأحياء"]);
+ assertEquals(scope.classSubjects,["1/10\u001fالأحياء","5/10\u001fالأحياء","6/10\u001fالأحياء","7/10\u001fالأحياء","8/10\u001fالأحياء","9/10\u001fالأحياء"]);
  assertEquals(scope.canApprove,true);
- assertEquals(canReadAcademicClassSubject(scope,"8/10","الأحياء"),true);
- assertEquals(canReadAcademicClassSubject(scope,"8/10","الكيمياء"),false);
+ assertEquals(canReadAcademicClassSubject(scope,"9/10","الأحياء"),true);
+ assertEquals(canReadAcademicClassSubject(scope,"9/10","الكيمياء"),false);
 });
 Deno.test("ungranted and custom principals have no academic scope",()=>{
  const scope=deriveAcademicScope({type:"custom",name:"مستخدم مخصص"},{can_view:true,can_import:true},
