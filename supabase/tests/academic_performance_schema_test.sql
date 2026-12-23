@@ -17,6 +17,7 @@ declare
   v_access jsonb;
   v_access_list jsonb;
   v_period_analytics jsonb;
+  v_student_search jsonb;
   v_matches jsonb;
   v_student_search jsonb;
   v_request_context jsonb;
@@ -660,6 +661,14 @@ begin
      v_timeline->'current_student'->>'current_class_name' is not null or
      jsonb_array_length(v_timeline->'records')<>1 then
     raise exception 'Teacher timeline leaked current identity outside the authorized class scope: %',v_timeline;
+  end if;
+  v_student_search := public.academic_performance_search_students_scoped(
+    '1/9','اسم الطالب السابق في كشف الصف التاسع',30,
+    array['1/9'],array['اللغة العربية'],array['1/9'||chr(31)||'اللغة العربية']
+  );
+  if jsonb_array_length(v_student_search)<>1 or v_student_search->0->>'id'<>'105' or
+     v_student_search->0->>'student_name'<>'اسم الطالب السابق في كشف الصف التاسع' then
+    raise exception 'Teacher could not find a promoted student through the authorized historical class without revealing current identity: %',v_student_search;
   end if;
 
   if not exists(select 1 from academic_performance.academic_imports where id=v_import_id and status='superseded') or
