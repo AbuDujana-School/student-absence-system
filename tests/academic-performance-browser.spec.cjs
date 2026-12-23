@@ -245,6 +245,37 @@ test("academic access management is general-admin-only and saves subject leader 
  expect(saved.is_subject_leader).toBe(true);
  expect(saved.allowed_subject_names).toEqual(["اللغة العربية"]);
 });
+
+test("real Web Worker parses a multi-row XLSX and computes SHA-256 off the page thread",async({page})=>{
+ await page.goto(origin+"/academic-performance/academic-performance.html");
+ await page.addScriptTag({url:origin+"/academic-performance/vendor/xlsx.full.min.js"});
+ const result=await page.evaluate(async()=>{
+  const rows=[["مدرسة أبو دجانة"],["كشف نتائج"],["م","اسم الطالب","المجموع","التقدير","حالة القيد"]];
+  for(let i=1;i<=1000;i++)rows.push([i,"طالب تجريبي "+i,50+(i%50),i%2?"أ":"ب","منتظم"]);
+  const workbook=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook,XLSX.utils.aoa_to_sheet(rows),"نتائج");
+  const output=XLSX.write(workbook,{bookType:"xlsx",type:"array"});
+  const buffer=new Uint8Array(output).buffer;
+  const worker=new Worker(new URL("./academic-import.worker.js",location.href));
+  const tick=new Promise(resolve=>setTimeout(()=>resolve(true),0));
+  const parsed=new Promise((resolve,reject)=>{
+   worker.onmessage=event=>{
+    if(event.data.type==="complete"){worker.terminate();resolve(event.data);}
+    if(event.data.type==="error"){worker.terminate();reject(new Error(event.data.message));}
+   };
+   worker.postMessage({type:"parseWorkbook",fileName:"نتائج-اللغة-العربية.xlsx",buffer},[buffer]);
+  });
+  const [data,uiTick]=await Promise.all([parsed,tick]);
+  return {sheetCount:data.sheetCount,rowCount:data.rowCount,records:data.sheets[0].extraction.records.length,
+   sha256:data.sha256,uiTick};
+ });
+ expect(result.sheetCount).toBe(1);
+ expect(result.rowCount).toBe(1002);
+ expect(result.records).toBe(1000);
+ expect(result.sha256).toMatch(/^[a-f0-9]{64}$/);
+ expect(result.uiTick).toBe(true);
+});
+
 test("mobile workspace fits the viewport without horizontal overflow",async({page})=>{
  await page.setViewportSize({width:375,height:812});await page.goto(origin+"/academic-performance/academic-performance.html");
  const dimensions=await page.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth}));
