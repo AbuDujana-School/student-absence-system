@@ -76,7 +76,91 @@ jobs:
           grep -q 'new Worker' academic-performance/academic-performance.js
           grep -q 'crypto.subtle.digest("SHA-256"' academic-performance/academic-import.worker.js
           grep -q 'MAX_FILE_BYTES' academic-performance/academic-import.worker.js
-          ! git diff --name-only origin/main...HEAD | grep -q '^index.html$'
+          if git diff --name-only origin/main...HEAD | grep -q '^index.html
+
+  isolated-database-schema:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bootstrap Supabase-like base tables in disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f .github/scripts/bootstrap-academic-performance-test-db.sql
+      - name: Apply the academic archive migration only to the disposable database
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223130000_create_academic_performance_foundation.sql
+      - name: Apply service-role-only academic RPC migration to disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223140000_academic_performance_private_rpc.sql
+      - name: Apply academic import workflow RPC migration to disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223150000_academic_performance_import_workflow.sql
+      - name: Seed the subject catalogue from the timetable in disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223160000_sync_academic_performance_subjects_from_timetable.sql
+      - name: Add the indexed exact-name lookup used by batch matching
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223170000_index_academic_student_name_lookup.sql
+      - name: Add period context and file-level batch error audit functions
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223180000_academic_batch_errors_and_context.sql
+      - name: Add stable student identity history and longitudinal profile RPCs
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223190000_academic_student_longitudinal_identity.sql
+      - name: Add cross-year confirmed historical student aliases
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223200000_academic_student_identity_aliases.sql
+      - name: Raise result insertion chunk size to reduce RPC log volume
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223210000_academic_result_chunk_limit_1000.sql
+      - name: Require grade scale snapshots before approval
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223220000_academic_grade_scale_approval_gate.sql
+      - name: Restrict student directory search to the authorized class
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223230000_academic_performance_student_search_scope.sql
+      - name: Combine academic request context into one scoped RPC
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223240000_academic_performance_request_context.sql
+      - name: Freeze period timetable versions when import batches are created
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223250000_academic_period_timetable_snapshots.sql
+      - name: Bundle import analytics and review rows into one RPC
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223260000_academic_import_detail_bundle.sql
+      - name: Enforce main application academic-performance entry permission
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223270000_academic_performance_entry_permission.sql
+      - name: Add scoped academic teacher-access management
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223280000_academic_teacher_access_directory.sql
+      - name: Add scoped period analytics and student risk summaries
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223290000_academic_period_analytics.sql
+      - name: Mask current student identity outside the teacher's authorized classes
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223300000_academic_student_current_identity_scope.sql
+      - name: Search authorized historical student results by stable identity
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223310000_academic_historical_student_search.sql
+      - name: Add controlled academic subject directory maintenance
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223320000_academic_subject_directory_maintenance.sql
+      - name: Add timetable-driven subject directory synchronization
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223330000_academic_subject_timetable_sync.sql
+      - name: Add scoped academic period comparison
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223340000_academic_period_comparison.sql
+      - name: Add audited academic improvement plan lifecycle
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223350000_academic_improvement_plan_lifecycle.sql
+      - name: Add versioned academic report archive and provenance
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223360000_academic_report_snapshot_archive.sql
+      - name: Verify RLS, private source storage, immutable snapshots, RPC grants, matching, approval, identity and version replacement
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/academic_performance_schema_test.sql
+; then
+            # The main app may contain only the small entry-point and explicit permission integration.
+            git diff --numstat origin/main...HEAD -- index.html | awk 'BEGIN{ok=0} {if ($1<=60 && $2<=10) ok=1} END{exit !ok}'
+            grep -q 'id="academicPerformanceBtn"' index.html
+            grep -q 'function canAccessAcademicPerformance' index.html
+            grep -q "academicPerformance: false" index.html
+            grep -q "perm_p_academicPerformance" index.html
+          fi
 
   isolated-database-schema:
     runs-on: ubuntu-24.04
