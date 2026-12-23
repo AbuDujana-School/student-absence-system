@@ -1918,6 +1918,13 @@ test("subject correction release blocks committee seats and new floor-monitor du
   const payload = buildCorrectionReleaseFixture(true);
   const mathTeacher = payload.teachers.omani.find(teacher => teacher.id === "correction-release-math-teacher");
   mathTeacher.excludedDates = ["2026/12/24"];
+  const candidateTeacher = {
+    ...mathTeacher,
+    id: "correction-release-math-candidate",
+    name: "مرشح رياضيات جديد",
+    excludedDates: ["2026/12/24"]
+  };
+  payload.teachers.omani.push(candidateTeacher);
   await openExam(page, {
     role: "admin",
     payload,
@@ -1925,10 +1932,16 @@ test("subject correction release blocks committee seats and new floor-monitor du
     url: APP_URL + "?mode=admin"
   });
   await expectExamBootComplete(page);
+  await ensureDistributionManagerOpen(page);
+  await page.locator("#edm-home-edit").click();
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamDistributionWorkspace?.activeMode || null
+  ), { timeout:15000 }).toBe("edit");
 
   const result = await page.evaluate(() => {
-    const teacher = [...state.teachers.omani, ...state.teachers.expat]
-      .find(item => item.id === "correction-release-math-teacher");
+    const roster = [...state.teachers.omani, ...state.teachers.expat];
+    const teacher = roster.find(item => item.id === "correction-release-math-teacher");
+    const candidateTeacher = roster.find(item => item.id === "correction-release-math-candidate");
     const date = "2026/12/24";
     const initialFloorRows = state.floorMonitorAssignments.map(item => ({ ...item }));
     state.floorMonitorAssignments = [];
@@ -1939,7 +1952,8 @@ test("subject correction release blocks committee seats and new floor-monitor du
       ...(candidates.other || [])
     ].map(item => String(item.id));
     state.floorMonitorAssignments = initialFloorRows;
-    const releasePlanBefore = ConstraintValidator.buildReleaseMap(state.examSchedule, [teacher]);
+    const individualExceptionIsStillRecorded = ConstraintValidator.isExcused(candidateTeacher, date);
+    const releasePlanBefore = ConstraintValidator.buildReleaseMap(state.examSchedule, [teacher, candidateTeacher]);
     const mathRow = releasePlanBefore.scheduleRows.find(row =>
       row.examId === "correction-release-math-exam" && row.groupId === "math"
     );
@@ -1973,7 +1987,8 @@ test("subject correction release blocks committee seats and new floor-monitor du
     );
 
     state.gradingReleaseDecisions[mathRow.key] = { status: "release", date };
-    const releasePlanAfter = ConstraintValidator.buildReleaseMap(state.examSchedule, [teacher]);
+    candidateTeacher.excludedDates = [];
+    const releasePlanAfter = ConstraintValidator.buildReleaseMap(state.examSchedule, [teacher, candidateTeacher]);
     state.coreReleaseMap = releasePlanAfter.releaseMap;
 
     // A saved floor row stays present so the administrator can review and remove it.
@@ -2005,10 +2020,10 @@ test("subject correction release blocks committee seats and new floor-monitor du
       issue.includes("تفريغ للتصحيح") && issue.includes(date)
     );
     return {
-      individualExceptionIsStillRecorded: ConstraintValidator.isExcused(teacher, date),
-      personalExceptionBlocksFloorCandidates: !candidateIds.includes(String(teacher.id)),
+      individualExceptionIsStillRecorded,
+      personalExceptionBlocksFloorCandidates: !candidateIds.includes(String(candidateTeacher.id)),
       personalExceptionHasNoPriorityCandidateGroup: !(candidates.exception || [])
-        .some(item => String(item.id) === String(teacher.id)),
+        .some(item => String(item.id) === String(candidateTeacher.id)),
       personalExceptionDoesNotBlockFloorApproval: floorIssuesWithoutRelease.length === 0 &&
         finalFloorIssuesWithoutRelease.length === 0,
       sameDayCommitteeAndFloorDutyAreRejected: duplicateDutyIssues.some(issue =>
@@ -2018,7 +2033,7 @@ test("subject correction release blocks committee seats and new floor-monitor du
         teacher, date, releasePlanAfter.releaseMap
       ),
       releasedTeacherNotAssignedToCommittee: allocationOnReleaseDay.ok && !allocatedIds.includes(String(teacher.id)),
-      correctionReleaseBlocksNewFloorCandidates: !candidateIdsAfterRelease.includes(String(teacher.id)),
+      correctionReleaseBlocksNewFloorCandidates: !candidateIdsAfterRelease.includes(String(candidateTeacher.id)),
       correctionReleaseBlocksFloorAssignmentValidation: hasReleaseConflict(floorIssuesWithRelease),
       correctionReleaseBlocksOfficialApproval: hasReleaseConflict(finalFloorIssuesWithRelease),
       savedFloorAssignmentIsPreserved: state.floorMonitorAssignments.some(item =>
@@ -24971,7 +24986,13 @@ test("reserve teacher manager saves compact period-specific lists and prints the
     .evaluateAll(inputs => inputs.map(input => input.getAttribute("data-reserve-teacher-id")));
   expect(availableIds).toContain("duty-swap-teacher-4");
   expect(availableIds).not.toContain("duty-swap-teacher-1");
-  expect(availableIds).not.toContain("duty-swap-teacher-2");
+  expect(availableIds).toContain("duty-swap-teacher-2");
+  const priorityExpatRow = page.locator("label.erm-check-item").filter({
+    has: page.locator('input[data-reserve-teacher-id="duty-swap-teacher-2"]')
+  });
+  await expect(priorityExpatRow).toContainText("أخصائي");
+  await expect(priorityExpatRow).toContainText("معلم وافد");
+  await expect(priorityExpatRow).toContainText("لديه تكليف مراقب دور في اليوم نفسه");
   expect(availableIds).not.toContain("duty-swap-teacher-7");
   expect(availableIds).not.toContain("duty-swap-teacher-9");
   expect(availableIds).not.toContain("duty-swap-teacher-6");
@@ -25193,6 +25214,10 @@ test("reserve teacher manager derives Grade 11 periods from per-class official s
   expect(await page.evaluate(() => window.ExamDistributionWorkspace?.activeMode || null)).toBe(null);
   await page.locator("#btn-floor-monitor-manager").click();
   await expect(page.locator("#modal-floor-monitor-manager")).toBeVisible();
+  await expect(page.locator("#fm-date")).toHaveValue("2026/12/22");
+  await expect(page.locator("#fm-period")).toHaveValue("1");
+  await page.locator("#fm-period").selectOption("2");
+  await expect(page.locator("#fm-period")).toHaveValue("2");
   const floorPeriodTwo = page.locator('.fm-period-card[data-fm-period="2"]');
   await expect(floorPeriodTwo).toContainText("الفترة الثانية");
   await expect(floorPeriodTwo).toContainText("11:00–13:00");
