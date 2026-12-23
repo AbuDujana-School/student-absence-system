@@ -9,6 +9,7 @@ on:
       - "tests/academic-performance-browser.spec.cjs"
       - "supabase/migrations/*academic_performance*"
       - "supabase/migrations/20261223150000_academic_performance_import_workflow.sql"
+      - "supabase/migrations/20261223180000_academic_batch_errors_and_context.sql"
       - "supabase/migrations/20261223190000_academic_student_longitudinal_identity.sql"
       - "supabase/migrations/20261223200000_academic_student_identity_aliases.sql"
       - "supabase/migrations/20261223210000_academic_result_chunk_limit_1000.sql"
