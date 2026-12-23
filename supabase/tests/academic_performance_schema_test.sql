@@ -31,6 +31,7 @@ declare
   v_long_source_id uuid;
   v_long_import_id uuid;
   v_timeline jsonb;
+  v_scope jsonb;
   v_duplicate_blocked boolean := false;
   v_wrong_student_rejected boolean := false;
   v_rls_count integer;
@@ -76,6 +77,13 @@ begin
   end if;
   if not has_function_privilege('service_role','public.academic_performance_get_student_timeline(bigint,text[],text[],text[],boolean,integer,integer)','EXECUTE') then
     raise exception 'Service role cannot execute scoped student history RPC';
+  end if;
+  if has_function_privilege('anon','public.academic_performance_get_timetable_scope(uuid,text,boolean,boolean,text[])','EXECUTE') or
+     has_function_privilege('authenticated','public.academic_performance_get_timetable_scope(uuid,text,boolean,boolean,text[])','EXECUTE') then
+    raise exception 'Browser roles must not call privileged timetable scope RPC';
+  end if;
+  if not has_function_privilege('service_role','public.academic_performance_get_timetable_scope(uuid,text,boolean,boolean,text[])','EXECUTE') then
+    raise exception 'Service role cannot execute compact timetable scope RPC';
   end if;
 
   if not exists(select 1 from storage.buckets
@@ -133,6 +141,29 @@ begin
   v_access_list := public.academic_performance_list_teacher_access();
   if jsonb_array_length(v_access_list) <> 1 then
     raise exception 'Teacher academic-access listing returned an incorrect directory';
+  end if;
+
+  v_scope := public.academic_performance_get_timetable_scope(
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','معلم اختبار',false,false,'[]'::text[]
+  );
+  if not (v_scope->'subjects' @> '["الجغرافيا الإقتصادية","المهارات الحياتية"]'::jsonb) or
+     not (v_scope->'class_subjects' @> to_jsonb(array['1/11'||chr(31)||'الجغرافيا الإقتصادية'])) then
+    raise exception 'Compact teacher timetable scope did not return the exact class-subject assignments: %',v_scope;
+  end if;
+  v_scope := public.academic_performance_get_timetable_scope(
+    null,'',true,false,'[]'::text[]
+  );
+  if jsonb_array_length(v_scope->'classes') <> 3 or
+     not (v_scope->'subjects' @> '["اللغة العربية"]'::jsonb) then
+    raise exception 'General admin compact scope did not return school classes and subject catalogue: %',v_scope;
+  end if;
+  v_scope := public.academic_performance_get_timetable_scope(
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','معلم اختبار',false,true,array['اللغة العربية']
+  );
+  if jsonb_array_length(v_scope->'classes') <> 3 or
+     jsonb_array_length(v_scope->'class_subjects') <> 3 or
+     v_scope->'subjects' <> '["اللغة العربية"]'::jsonb then
+    raise exception 'Subject-leader scope must span school classes for the approved subject only: %',v_scope;
   end if;
 
   perform public.academic_performance_save_grade_scale(
