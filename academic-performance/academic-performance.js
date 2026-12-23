@@ -829,18 +829,39 @@ function downloadAcademicWord(){
  const blob=new Blob(["\ufeff",html],{type:"application/msword"}),url=URL.createObjectURL(blob),a=document.createElement("a");
  a.href=url;a.download=title.replace(/[\\/:*?"<>|]/g,"-")+".doc";a.click();URL.revokeObjectURL(url);
 }
-function downloadAcademicCsv(){
+let sheetJsPromise=null;
+async function loadSheetJsForReport(){
+ if(globalThis.XLSX)return globalThis.XLSX;
+ if(!sheetJsPromise)sheetJsPromise=new Promise((resolve,reject)=>{
+  const script=document.createElement("script");script.src="./vendor/xlsx.full.min.js";script.async=true;
+  script.onload=()=>globalThis.XLSX?resolve(globalThis.XLSX):reject(new Error("تعذر تحميل محرك Excel."));
+  script.onerror=()=>{sheetJsPromise=null;reject(new Error("تعذر تحميل محرك Excel من ملفات الوحدة."));};
+  document.head.append(script);
+ });
+ return sheetJsPromise;
+}
+async function downloadAcademicCsv(){
  if(!lastGeneratedReport)return;
- const rows=[];
- for(const section of lastGeneratedReport.sections||[]){
-  rows.push([section.title]);
-  rows.push(section.headers||[]);
-  for(const row of section.rows||[])rows.push((section.fields||[]).map(field=>row[field]??""));
-  rows.push([]);
- }
- const csv="\ufeff"+rows.map(row=>row.map(value=>'"'+String(value??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
- const blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");
- a.href=url;a.download=(lastGeneratedReport.title||"academic-report").replace(/[\\/:*?"<>|]/g,"-")+".csv";a.click();URL.revokeObjectURL(url);
+ const button=$("excelAcademicReport");button.disabled=true;
+ try{
+  const XLSX=await loadSheetJsForReport(),workbook=XLSX.utils.book_new();
+  const metadata=[
+   ["التقرير",lastGeneratedReport.title],["الفترة",lastGeneratedReport.period_label],
+   ["النطاق",lastGeneratedReport.scope_label],["تاريخ الإنشاء",lastGeneratedReport.generated_at],
+   ["ملاحظة","توزيع كل قسم في ورقة مستقلة؛ المصدر هو البيانات الأكاديمية المعتمدة."]
+  ];
+  XLSX.utils.book_append_sheet(workbook,XLSX.utils.aoa_to_sheet(metadata),"بيانات التقرير");
+  for(let index=0;index<(lastGeneratedReport.sections||[]).length;index++){
+   const section=lastGeneratedReport.sections[index],rows=[[section.title],section.headers||[]];
+   for(const row of section.rows||[])rows.push((section.fields||[]).map(field=>row[field]??""));
+   if(section.text)rows.push([section.text]);
+   const sheet=XLSX.utils.aoa_to_sheet(rows);
+   if(sheet["!ref"]&&section.headers?.length>0)sheet["!autofilter"]={ref:"A2:"+XLSX.utils.encode_cell({r:Math.max(1,rows.length-1),c:section.headers.length-1})};
+   XLSX.utils.book_append_sheet(workbook,sheet,("قسم "+(index+1)+" "+section.title).slice(0,31));
+  }
+  XLSX.writeFile(workbook,(lastGeneratedReport.title||"تقرير التحصيل").replace(/[\\/:*?"<>|]/g,"-")+".xlsx",{compression:true});
+ }catch(error){$("academicReportStatus").textContent=error?.message||"تعذر إنشاء ملف Excel.";}
+ finally{button.disabled=false;}
 }
 
 function populatePlanScopeKeys(){
