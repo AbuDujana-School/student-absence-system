@@ -17,6 +17,7 @@ declare
   v_access jsonb;
   v_access_list jsonb;
   v_matches jsonb;
+  v_student_search jsonb;
   v_final jsonb;
   v_analytics jsonb;
   v_grade_students jsonb;
@@ -281,6 +282,10 @@ begin
   if v_matches->3->>'match_status' <> 'matched' or
      (v_matches->3->>'student_id')::bigint <> 101 then
     raise exception 'A duplicate full name with one unique student in the target class should match by class: %',v_matches->3;
+  end if;
+  v_student_search := public.academic_performance_search_students('1/9','طالب فريد في شعبة أخرى',30);
+  if jsonb_array_length(v_student_search)<>0 then
+    raise exception 'Student directory search exposed a result from another class: %',v_student_search;
   end if;
   if v_matches->4->>'match_status' <> 'ambiguous' or
      v_matches->4->>'student_id' is not null or
