@@ -20,6 +20,7 @@ declare
   v_student_search jsonb;
   v_subject_result jsonb;
   v_subject_sync jsonb;
+  v_period_comparison jsonb;
   v_matches jsonb;
   v_student_search jsonb;
   v_request_context jsonb;
@@ -430,6 +431,13 @@ begin
   if (v_import_detail->'analytics'->>'total_rows')::integer<>2 or
      jsonb_array_length(v_import_detail->'review'->'rows')<>2 then
     raise exception 'Combined import detail RPC did not return analytics and review rows together: %',v_import_detail;
+  end if;
+  v_period_comparison := public.academic_performance_get_period_comparison(
+    array[v_period_id,(select id from academic_performance.academic_periods where academic_year_id=v_year_id and term_code='second' limit 1)],null,null,null,null
+  );
+  if jsonb_array_length(v_period_comparison->'periods')<>2 or
+     v_period_comparison->'cohort'->>'union_student_count' is null then
+    raise exception 'Academic period comparison did not return both period summaries and cohort overlap: %',v_period_comparison;
   end if;
   v_period_analytics := public.academic_performance_get_period_analytics(
     v_period_id,null,null,null,null
