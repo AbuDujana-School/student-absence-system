@@ -894,12 +894,95 @@ function printAcademicReport(){
  const cleanup=()=>document.body.classList.remove("ap-print-report");
  window.addEventListener("afterprint",cleanup,{once:true});window.print();setTimeout(cleanup,1500);
 }
+function academicXmlText(value){
+ return String(value??"").replace(/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F]/g,"")
+  .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");
+}
+function academicDocxParagraph(value,options={}){
+ const align=options.align||"right",bold=options.bold===true,size=options.size||22,color=options.color||"243F46";
+ const pPr="<w:pPr><w:bidi/><w:jc w:val=\""+align+"\"/><w:spacing w:after=\""+(options.after||120)+"\"/></w:pPr>";
+ const rPr="<w:rPr><w:rFonts w:ascii=\"Tahoma\" w:hAnsi=\"Tahoma\" w:eastAsia=\"Tahoma\" w:cs=\"Tahoma\"/>"+
+  (bold?"<w:b/><w:bCs/>":"")+"<w:color w:val=\""+color+"\"/><w:sz w:val=\""+size+"\"/><w:szCs w:val=\""+size+"\"/><w:rtl/><w:lang w:val=\"ar-OM\" w:eastAsia=\"ar-OM\" w:bidi=\"ar-OM\"/></w:rPr>";
+ return "<w:p>"+pPr+"<w:r>"+rPr+"<w:t xml:space=\"preserve\">"+academicXmlText(value)+"</w:t></w:r></w:p>";
+}
+function academicDocxTable(section){
+ const headers=Array.isArray(section.headers)?section.headers:[],fields=Array.isArray(section.fields)?section.fields:[];
+ if(!headers.length||!fields.length)return "";
+ const width=Math.max(700,Math.floor(9000/headers.length));
+ const borders="<w:tblBorders><w:top w:val=\"single\" w:sz=\"5\" w:color=\"A9BBB5\"/><w:left w:val=\"single\" w:sz=\"5\" w:color=\"A9BBB5\"/><w:bottom w:val=\"single\" w:sz=\"5\" w:color=\"A9BBB5\"/><w:right w:val=\"single\" w:sz=\"5\" w:color=\"A9BBB5\"/><w:insideH w:val=\"single\" w:sz=\"4\" w:color=\"CBD8D3\"/><w:insideV w:val=\"single\" w:sz=\"4\" w:color=\"CBD8D3\"/></w:tblBorders>";
+ const margins="<w:tblCellMar><w:top w:w=\"80\" w:type=\"dxa\"/><w:left w:w=\"85\" w:type=\"dxa\"/><w:bottom w:w=\"80\" w:type=\"dxa\"/><w:right w:w=\"85\" w:type=\"dxa\"/></w:tblCellMar>";
+ const grid="<w:tblGrid>"+headers.map(()=>"<w:gridCol w:w=\""+width+"\"/>").join("")+"</w:tblGrid>";
+ const cell=(value,isHeader)=>"<w:tc><w:tcPr><w:tcW w:w=\""+width+"\" w:type=\"dxa\"/>"+(isHeader?"<w:shd w:fill=\"DCEAE4\" w:val=\"clear\"/>":"")+"</w:tcPr>"+academicDocxParagraph(value,{align:"center",bold:isHeader,size:isHeader?19:18,color:isHeader?"173F3A":"243F46",after:0})+"</w:tc>";
+ const header="<w:tr><w:trPr><w:tblHeader/></w:trPr>"+headers.map(value=>cell(value,true)).join("")+"</w:tr>";
+ const rows=(Array.isArray(section.rows)?section.rows:[]).map(row=>"<w:tr>"+fields.map(field=>cell(formatReportCell(row?.[field]),false)).join("")+"</w:tr>").join("");
+ return "<w:tbl><w:tblPr><w:tblW w:w=\"5000\" w:type=\"pct\"/><w:bidiVisual/>"+borders+margins+"</w:tblPr>"+grid+header+rows+"</w:tbl>";
+}
+function academicCrc32(bytes){
+ let crc=0xffffffff;
+ for(const byte of bytes){crc^=byte;for(let bit=0;bit<8;bit++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}
+ return (crc^0xffffffff)>>>0;
+}
+function academicZipStored(entries){
+ const encoder=new TextEncoder(),localParts=[],centralParts=[];
+ const u16=(view,offset,value)=>view.setUint16(offset,value,true),u32=(view,offset,value)=>view.setUint32(offset,value>>>0,true);
+ let localOffset=0,centralSize=0;
+ for(const entry of entries){
+  const name=encoder.encode(entry.name),data=encoder.encode(entry.content),crc=academicCrc32(data);
+  const local=new Uint8Array(30+name.length),lv=new DataView(local.buffer);
+  u32(lv,0,0x04034b50);u16(lv,4,20);u16(lv,6,0x0800);u16(lv,8,0);u16(lv,10,0);u16(lv,12,33);
+  u32(lv,14,crc);u32(lv,18,data.length);u32(lv,22,data.length);u16(lv,26,name.length);u16(lv,28,0);local.set(name,30);
+  localParts.push(local,data);
+  const central=new Uint8Array(46+name.length),cv=new DataView(central.buffer);
+  u32(cv,0,0x02014b50);u16(cv,4,20);u16(cv,6,20);u16(cv,8,0x0800);u16(cv,10,0);u16(cv,12,0);u16(cv,14,33);
+  u32(cv,16,crc);u32(cv,20,data.length);u32(cv,24,data.length);u16(cv,28,name.length);u16(cv,30,0);u16(cv,32,0);
+  u16(cv,34,0);u16(cv,36,0);u32(cv,38,0);u32(cv,42,localOffset);central.set(name,46);
+  centralParts.push(central);centralSize+=central.length;localOffset+=local.length+data.length;
+ }
+ const endRecord=new Uint8Array(22),ev=new DataView(endRecord.buffer);
+ u32(ev,0,0x06054b50);u16(ev,4,0);u16(ev,6,0);u16(ev,8,entries.length);u16(ev,10,entries.length);
+ u32(ev,12,centralSize);u32(ev,16,localOffset);u16(ev,20,0);
+ return new Blob([...localParts,...centralParts,endRecord],{type:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
+}
+function createAcademicDocx(snapshot){
+ const title=snapshot?.title||"تقرير التحصيل الدراسي";
+ const metadata=[snapshot?.period_label||"الفترة الدراسية غير محددة",snapshot?.scope_label||"النطاق غير محدد",snapshot?.generated_at||""].filter(Boolean).join(" • ");
+ const body=[academicDocxParagraph(title,{align:"center",bold:true,size:32,color:"123C43",after:220}),
+  academicDocxParagraph(metadata,{align:"center",size:18,color:"687D7A",after:220})];
+ if(snapshot?.intro)body.push(academicDocxParagraph(snapshot.intro,{size:20,after:180}));
+ for(const section of snapshot?.sections||[]){
+  body.push(academicDocxParagraph(section.title||"قسم التقرير",{bold:true,size:25,color:"0D6B57",after:100}));
+  if(section.text)body.push(academicDocxParagraph(section.text,{size:20}));
+  if(Array.isArray(section.rows)&&section.rows.length){
+   const table=academicDocxTable(section);if(table)body.push(table,academicDocxParagraph("",{size:8,after:120}));
+  }else if(!section.text)body.push(academicDocxParagraph("لا توجد بيانات معتمدة لهذا القسم في الفترة المحددة.",{size:19,color:"7A8986"}));
+ }
+ if(snapshot?.notes?.length){
+  body.push(academicDocxParagraph("ملاحظات منهجية",{bold:true,size:24,color:"0D6B57"}));
+  for(const note of snapshot.notes)body.push(academicDocxParagraph(note,{size:19}));
+ }
+ const xml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+ const documentXml=xml+'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>'+body.join("")+
+  '<w:sectPr><w:headerReference w:type="default" r:id="rId2"/><w:footerReference w:type="default" r:id="rId3"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="850" w:right="900" w:bottom="850" w:left="900" w:header="425" w:footer="425" w:gutter="0"/></w:sectPr></w:body></w:document>';
+ const styles=xml+'<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Tahoma" w:hAnsi="Tahoma" w:eastAsia="Tahoma" w:cs="Tahoma"/><w:rtl/><w:lang w:val="ar-OM" w:eastAsia="ar-OM" w:bidi="ar-OM"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:bidi/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>';
+ const header=xml+'<w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'+academicDocxParagraph("سلطنة عُمان  |  وزارة التعليم  |  مدرسة أبو دجانة",{align:"center",bold:true,size:18,color:"315B55"})+'</w:hdr>';
+ const footer=xml+'<w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:pPr><w:bidi/><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:rtl/><w:rFonts w:ascii="Tahoma" w:hAnsi="Tahoma" w:cs="Tahoma"/></w:rPr><w:t>تقرير التحصيل الدراسي  •  صفحة </w:t></w:r><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p></w:ftr>';
+ const contentTypes='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>';
+ const packageRels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>';
+ const documentRels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/></Relationships>';
+ return academicZipStored([
+  {name:"[Content_Types].xml",content:contentTypes},{name:"_rels/.rels",content:packageRels},
+  {name:"word/document.xml",content:documentXml},{name:"word/styles.xml",content:styles},
+  {name:"word/header1.xml",content:header},{name:"word/footer1.xml",content:footer},
+  {name:"word/_rels/document.xml.rels",content:documentRels}
+ ]);
+}
 function downloadAcademicWord(){
- if(!$("academicReportOutput").innerHTML)return;
+ if(!lastGeneratedReport)return;
  const title=lastGeneratedReport?.title||"تقرير التحصيل الدراسي";
- const html='<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><style>body{font-family:Tahoma,Arial;direction:rtl;color:#294b55}h2{color:#173b49}h3{color:#235b56;border-bottom:1px solid #ddd;padding-bottom:6px}table{width:100%;border-collapse:collapse;margin:10px 0}th,td{border:1px solid #ddd;padding:7px;text-align:right}th{background:#edf4ef}</style></head><body>'+ $("academicReportOutput").outerHTML +'</body></html>';
- const blob=new Blob(["\ufeff",html],{type:"application/msword"}),url=URL.createObjectURL(blob),a=document.createElement("a");
- a.href=url;a.download=title.replace(/[\\/:*?"<>|]/g,"-")+".doc";a.click();URL.revokeObjectURL(url);
+ const blob=createAcademicDocx(lastGeneratedReport),url=URL.createObjectURL(blob),link=document.createElement("a");
+ const safeTitle=title.replace(/[/:*?"<>|]/g,"-").replaceAll("\\","-");
+ link.href=url;link.download=safeTitle+".docx";link.click();
+ setTimeout(()=>URL.revokeObjectURL(url),1500);
 }
 let sheetJsPromise=null;
 async function loadSheetJsForReport(){

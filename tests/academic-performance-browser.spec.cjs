@@ -136,6 +136,17 @@ test("generates, saves and reopens a scoped academic report without eager archiv
  await expect(page.locator("#academicReportOutput")).toContainText("التقرير العام للتحصيل الدراسي");
  await expect(page.locator("#academicReportOutput")).toContainText("85");
  await expect(page.locator("#academicReportOutput")).toContainText("التحصيل حسب المادة");
+ const wordDownloadPromise=page.waitForEvent("download");
+ await page.getByRole("button",{name:"تنزيل Word"}).click();
+ const wordDownload=await wordDownloadPromise;
+ expect(wordDownload.suggestedFilename().endsWith(".docx")).toBe(true);
+ const wordBytes=fs.readFileSync(await wordDownload.path());
+ expect(wordBytes.readUInt32LE(0)).toBe(0x04034b50);
+ expect(wordBytes.includes(Buffer.from("[Content_Types].xml"))).toBe(true);
+ expect(wordBytes.includes(Buffer.from("word/document.xml"))).toBe(true);
+ expect(wordBytes.includes(Buffer.from("التقرير العام للتحصيل الدراسي","utf8"))).toBe(true);
+ expect(wordBytes.includes(Buffer.from("مدرسة أبو دجانة","utf8"))).toBe(true);
+ expect(wordBytes.indexOf(Buffer.from([0x50,0x4b,0x05,0x06]))).toBeGreaterThan(0);
  await page.getByRole("button",{name:"حفظ نسخة معتمدة"}).click();
  await expect(page.locator("#academicReportStatus")).toContainText("حُفظت النسخة رقم 1");
  await expect.poll(()=>archiveReads).toBe(0);
