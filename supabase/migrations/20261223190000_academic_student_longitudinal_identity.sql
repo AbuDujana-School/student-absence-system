@@ -550,11 +550,12 @@ as $
   ),
   leader_scope as (
     select
-      coalesce(array_agg(distinct cls order by cls),'{}'::text[]) as classes,
-      coalesce(array_agg(distinct sub order by sub),'{}'::text[]) as subjects,
-      coalesce(array_agg(distinct cls||chr(31)||sub order by cls||chr(31)||sub),'{}'::text[]) as pairs
-      from unnest((select names from school_classes)) as cls
-      cross join unnest(coalesce(p_allowed_subject_names,'{}'::text[])) as sub
+      coalesce(array_agg(distinct class_items.class_name order by class_items.class_name),'{}'::text[]) as classes,
+      coalesce(array_agg(distinct subject_items.subject_name order by subject_items.subject_name),'{}'::text[]) as subjects,
+      coalesce(array_agg(distinct class_items.class_name||chr(31)||subject_items.subject_name
+                         order by class_items.class_name||chr(31)||subject_items.subject_name),'{}'::text[]) as pairs
+      from unnest((select names from school_classes)) as class_items(class_name)
+      cross join unnest(coalesce(p_allowed_subject_names,'{}'::text[])) as subject_items(subject_name)
   )
   select jsonb_build_object(
     'active_timetable_id',(select version_id from chosen_version),
