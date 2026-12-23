@@ -7,11 +7,126 @@ let parsed=[],busy=false;
 function status(value){$("selectionSummary").textContent=value;}
 function bytes(value){return value<1024?value+" B":value<1048576?(value/1024).toFixed(1)+" KB":(value/1048576).toFixed(1)+" MB";}
 function count(value){return new Intl.NumberFormat("ar-OM").format(value);}
+const ACADEMIC_API_URL="https://ylsocrvwqibptuwfzbke.supabase.co/functions/v1/academic-performance";
+const ACADEMIC_API_KEY="sb_publishable_xHm5_31UUMAQwpegIxhOTg_iiGdFLW5";
+const APP_AUTH_SESSION_KEY="abuDujana_appSession";
+let liveBootstrap=null;
+
+function readAppSessionToken(){
+ try{
+  const token=sessionStorage.getItem(APP_AUTH_SESSION_KEY)||"";
+  return /^[a-f0-9]{64}$/i.test(token)?token:"";
+ }catch(error){return"";}
+}
+async function academicRequest(action,payload={}){
+ const token=readAppSessionToken();
+ if(!token)throw new Error("افتح منظومة التحصيل من تبويب تطبيق المدرسة بعد تسجيل الدخول.");
+ const response=await fetch(ACADEMIC_API_URL,{
+  method:"POST",
+  headers:{
+   "Content-Type":"application/json",
+   apikey:ACADEMIC_API_KEY,
+   Authorization:"Bearer "+token
+  },
+  body:JSON.stringify({action,...payload}),
+  cache:"no-store",
+  credentials:"omit"
+ });
+ let data={};try{data=await response.json();}catch(error){}
+ if(!response.ok)throw new Error(data.error||"تعذر التحقق من صلاحيات منظومة التحصيل.");
+ return data;
+}
+function option(label,value,disabled=false){
+ const node=document.createElement("option");
+ node.value=value;node.textContent=label;node.disabled=disabled;
+ return node;
+}
+function termStatusLabel(status){
+ return({
+  awaiting_results:"بانتظار النتائج",
+  importing:"استيراد جارٍ",
+  review:"قيد المراجعة",
+  approved:"معتمد",
+  archived:"مؤرشف"
+ })[status]||"غير محدد";
+}
+function populateLiveTerms(){
+ const yearId=$("academicYearSelect").value;
+ const terms=(liveBootstrap?.archive?.academic_periods||[])
+  .filter(period=>period.academic_year_id===yearId)
+  .sort((a,b)=>(a.term_code==="first"?0:1)-(b.term_code==="first"?0:1));
+ const select=$("academicTerm");
+ select.replaceChildren();
+ if(!terms.length){
+  select.append(option("لا توجد فترات لهذا العام","",true));
+  select.value="";
+  return;
+ }
+ for(const period of terms){
+  const label=period.term_code==="first"?"الفصل الدراسي الأول":"الفصل الدراسي الثاني";
+  select.append(option(label+" — "+termStatusLabel(period.status),period.id,period.status==="archived"));
+ }
+ const available=terms.find(period=>period.status!=="archived");
+ select.value=available?.id||"";
+}
+function applyLiveBootstrap(data){
+ liveBootstrap=data;
+ const years=Array.isArray(data?.archive?.academic_years)?data.archive.academic_years:[];
+ const classes=Array.isArray(data?.scope?.classes)?data.scope.classes:[];
+ const yearSelect=$("academicYearSelect"),classSelect=$("classNameSelect");
+ yearSelect.replaceChildren();
+ for(const year of years){
+  yearSelect.append(option(year.label+" — "+(year.status==="active"?"العام الحالي":year.status==="planned"?"مخطط":"أرشيف"),year.id));
+ }
+ classSelect.replaceChildren();
+ for(const className of classes)classSelect.append(option(className,className));
+ if(years.length){
+  const active=years.find(year=>year.status==="active")||years[0];
+  yearSelect.value=active.id;
+  $("academicYear").hidden=true;yearSelect.hidden=false;
+  populateLiveTerms();
+ }
+ if(classes.length){
+  classSelect.value=classes[0];
+  $("className").hidden=true;classSelect.hidden=false;
+ }
+ $("apiConnectionStatus").textContent="جلسة التطبيق موثّقة • نطاق الصلاحيات محمّل";
+ $("apiConnectionStatus").setAttribute("data-state","connected");
+}
+async function loadAcademicBootstrap(){
+ if(!readAppSessionToken()){
+  $("apiConnectionStatus").textContent="معاينة محلية — افتح الوحدة من التطبيق للاتصال بالأرشيف";
+  $("apiConnectionStatus").setAttribute("data-state","local");
+  updateSelection();
+  return;
+ }
+ $("apiConnectionStatus").textContent="جارٍ التحقق من جلسة التطبيق والصلاحيات…";
+ try{
+  const data=await academicRequest("bootstrap");
+  if(data?.capabilities?.can_view!==true)throw new Error("لا تملك صلاحية دخول منظومة التحصيل الدراسي.");
+  applyLiveBootstrap(data);
+ }catch(error){
+  $("apiConnectionStatus").textContent="تعذر تحميل النطاق الأكاديمي — المعاينة فقط";
+  $("apiConnectionStatus").setAttribute("data-state","error");
+  $("processingMessage").textContent=error?.message||"تعذر الاتصال بخدمة التحصيل.";
+ }
+ updateSelection();
+}
 function contextError(){
- const year=$("academicYear").value.trim(),term=$("academicTerm").value,className=$("className").value.trim();
- if(!/^\d{4}\/\d{4}$/.test(year)||Number(year.slice(5))!==Number(year.slice(0,4))+1)return"أدخل العام الدراسي بالصيغة 2026/2027.";
+ const live=liveBootstrap!==null;
+ const year=live?$("academicYearSelect").value:$("academicYear").value.trim();
+ const term=$("academicTerm").value;
+ const className=live?$("classNameSelect").value:$("className").value.trim();
+ if(!year)return"اختر العام الدراسي.";
  if(!term)return"اختر الفصل الدراسي.";
- if(!className)return"أدخل رمز الشعبة كما هو مخزن في النظام.";
+ if(!className)return"اختر الشعبة كما تظهر في دليل المدرسة.";
+ if(live){
+  const period=(liveBootstrap.archive.academic_periods||[]).find(item=>item.id===term);
+  if(!period||period.academic_year_id!==year)return"الفصل الدراسي لا يتبع العام المحدد.";
+  if(period.status==="archived")return"هذه الفترة مؤرشفة ولا تقبل استيراداً جديداً.";
+ }else if(!/^\d{4}\/\d{4}$/.test(year)||Number(year.slice(5))!==Number(year.slice(0,4))+1){
+  return"أدخل العام الدراسي بالصيغة 2026/2027.";
+ }
  return"";
 }
 function updateSelection(){
@@ -36,8 +151,11 @@ input.addEventListener("change",event=>addFiles(event.target.files));
 for(const name of["dragenter","dragover"])drop.addEventListener(name,event=>{event.preventDefault();drop.classList.add("is-dragging");});
 for(const name of["dragleave","drop"])drop.addEventListener(name,event=>{event.preventDefault();drop.classList.remove("is-dragging");});
 drop.addEventListener("drop",event=>addFiles(event.dataTransfer&&event.dataTransfer.files));
-for(const id of["academicYear","academicTerm","className"])$(id).addEventListener("input",updateSelection);
-$("academicTerm").addEventListener("change",updateSelection);
+for(const id of["academicYear","className"])$(id).addEventListener("input",updateSelection);
+for(const id of["academicYearSelect","academicTerm","classNameSelect"])$(id).addEventListener("change",()=>{
+ if(id==="academicYearSelect"&&liveBootstrap)populateLiveTerms();
+ updateSelection();
+});
 function renderFileResult(result){
  const card=document.createElement("article");card.className="ap-file-card"+(result.error?" ap-file-card-error":"");
  const head=document.createElement("div");head.className="ap-file-head";
@@ -126,4 +244,4 @@ async function processFiles(){
   $("processingTitle").textContent="توقفت المعالجة";$("processingMessage").textContent=fatalError&&fatalError.message?fatalError.message:"تعذر إتمام قراءة الملفات.";
  }finally{if(worker)worker.terminate();busy=false;updateSelection();}
 }
-button.addEventListener("click",processFiles);updateSelection();
+button.addEventListener("click",processFiles);updateSelection();void loadAcademicBootstrap();
