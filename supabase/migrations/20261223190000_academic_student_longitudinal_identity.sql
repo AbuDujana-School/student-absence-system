@@ -503,7 +503,7 @@ language sql
 stable
 security invoker
 set search_path = pg_catalog
-as $
+as $$
   with chosen_version as (
     select coalesce(
       p_version_id,
