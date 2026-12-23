@@ -25,6 +25,7 @@ declare
   v_import_ids uuid[];
   v_version integer;
   v_period_ids uuid[];
+  v_snapshot_period_ids uuid[];
   v_metadata jsonb;
   v_source_pairs text[];
   v_comparison_year_count integer;
@@ -43,9 +44,23 @@ begin
      or jsonb_typeof(coalesce(p_source_metadata,'{}'::jsonb))<>'object' then
     raise exception 'ACADEMIC_REPORT_PAYLOAD_INVALID';
   end if;
-  v_period_ids:=array(select distinct period_id from unnest(coalesce(p_source_period_ids,array[p_period_id])) as source_periods(period_id));
+  v_period_ids:=array(select distinct period_id from unnest(coalesce(p_source_period_ids,array[p_period_id])) as source_periods(period_id) order by period_id);
   if cardinality(v_period_ids)<1 or p_period_id is null or not (p_period_id=any(v_period_ids)) then
     raise exception 'ACADEMIC_REPORT_PERIOD_INVALID';
+  end if;
+  if p_snapshot->>'report_type' is distinct from p_report_type
+     or p_snapshot->>'scope_type' is distinct from p_scope_type
+     or p_snapshot->>'scope_key' is distinct from p_scope_key
+     or p_snapshot->>'period_id' is distinct from p_period_id::text
+     or p_snapshot->>'title' is distinct from btrim(p_title)
+     or jsonb_typeof(p_snapshot->'source_period_ids')<>'array' then
+    raise exception 'ACADEMIC_REPORT_SNAPSHOT_SCOPE_MISMATCH';
+  end if;
+  select array_agg(distinct value::uuid order by value::uuid)
+    into v_snapshot_period_ids
+    from jsonb_array_elements_text(p_snapshot->'source_period_ids') as source_periods(value);
+  if v_snapshot_period_ids is distinct from v_period_ids then
+    raise exception 'ACADEMIC_REPORT_SNAPSHOT_PERIOD_MISMATCH';
   end if;
   select count(*) into v_period_count from academic_performance.academic_periods where id=any(v_period_ids);
   if v_period_count<>cardinality(v_period_ids) then raise exception 'ACADEMIC_REPORT_PERIOD_NOT_FOUND'; end if;
