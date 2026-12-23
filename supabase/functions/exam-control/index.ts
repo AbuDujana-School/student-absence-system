@@ -510,6 +510,12 @@ async function handle(req: Request): Promise<Response> {
       let nextEnvelope: Record<string, unknown>;
       if (currentPayload.schemaVersion === 8) {
         const currentReserveAssignments = storedReserveAssignments(currentPayload);
+        const previousFloorLedger = storedFloorMonitorLedger(currentPayload);
+        const previousOfficialLedgers = {
+          reserveTeacherAssignments: currentReserveAssignments,
+          floorMonitorAssignments: previousFloorLedger.assignments,
+          floorMonitorSubjectLabels: previousFloorLedger.subjectLabels,
+        };
         const reserveEnvelope = attachIndependentReserveAssignments(
           currentPayload, currentReserveAssignments
         );
@@ -520,6 +526,7 @@ async function handle(req: Request): Promise<Response> {
             floorMonitorAssignments: ledger.assignments,
             floorMonitorSubjectLabels: ledger.subjectLabels,
           },
+          previousOfficialLedgers,
         );
       } else if (currentPayload.schemaVersion === 7) {
         nextEnvelope = {
@@ -598,7 +605,13 @@ async function handle(req: Request): Promise<Response> {
       const currentPayload = current.payload;
       let nextEnvelope: Record<string, unknown>;
       if (currentPayload.schemaVersion === 8) {
+        const previousReserveAssignments = storedReserveAssignments(currentPayload);
         const floorLedger = storedFloorMonitorLedger(currentPayload);
+        const previousOfficialLedgers = {
+          reserveTeacherAssignments: previousReserveAssignments,
+          floorMonitorAssignments: floorLedger.assignments,
+          floorMonitorSubjectLabels: floorLedger.subjectLabels,
+        };
         nextEnvelope = rebaseUnchangedIndependentLedgersInEnvelope(
           attachIndependentFloorMonitorLedger(
             attachIndependentReserveAssignments(currentPayload, reserveAssignments),
@@ -609,6 +622,7 @@ async function handle(req: Request): Promise<Response> {
             floorMonitorAssignments: floorLedger.assignments,
             floorMonitorSubjectLabels: floorLedger.subjectLabels,
           },
+          previousOfficialLedgers,
         );
       } else if (currentPayload.schemaVersion === 7) {
         const floorLedger = storedFloorMonitorLedger(currentPayload);
