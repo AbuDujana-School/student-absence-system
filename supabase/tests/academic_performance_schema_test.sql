@@ -90,6 +90,11 @@ begin
      not has_function_privilege('service_role','public.academic_performance_get_request_context(bigint,text,boolean,boolean)','EXECUTE') then
     raise exception 'Combined academic request context RPC grants are not service-role-only';
   end if;
+  if has_function_privilege('anon','public.academic_performance_get_import_detail(uuid,integer,integer)','EXECUTE') or
+     has_function_privilege('authenticated','public.academic_performance_get_import_detail(uuid,integer,integer)','EXECUTE') or
+     not has_function_privilege('service_role','public.academic_performance_get_import_detail(uuid,integer,integer)','EXECUTE') then
+    raise exception 'Combined import detail RPC grants are not service-role-only';
+  end if;
   if has_function_privilege('anon','public.academic_performance_get_student_timeline(bigint,text[],text[],text[],boolean,integer,integer)','EXECUTE') or
      has_function_privilege('authenticated','public.academic_performance_get_student_timeline(bigint,text[],text[],text[],boolean,integer,integer)','EXECUTE') then
     raise exception 'Browser roles must not call privileged student history RPCs';
