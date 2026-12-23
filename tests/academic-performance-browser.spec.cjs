@@ -553,6 +553,7 @@ test("improvement plans stay drafts until approval and retain action evidence",a
  await actionStatusSelect.selectOption("completed");
  await expect(actionStatusSelect).toHaveValue("completed");
  await actionResultNote.fill("تم تنفيذ الحصص العلاجية");
+ await expect(actionStatusSelect).toHaveValue("completed");
  const actionSaveButton=actionCard.getByRole("button",{name:"حفظ الإجراء"});
  await expect(actionSaveButton).toBeEnabled();
  await actionSaveButton.click();

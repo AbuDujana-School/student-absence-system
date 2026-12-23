@@ -8,6 +8,7 @@ let selectedHistoryStudentId=null,historyOffset=0,historyNextOffset=null,history
 let currentReviewImport=null,reviewNextOffset=null,reviewBusy=false;
 let parsed=[],busy=false,currentBatchId=null,lastImports=[],batchStaged=false;
 const periodAnalyticsCache=new Map(),periodComparisonCache=new Map(),studentTimelineCache=new Map(),studentSearchCache=new Map(),improvementPlanCache=new Map(),reportArchiveCache=new Map();
+const improvementPlanActionDrafts=new Map();
 let lastGeneratedReport=null;
 function status(value){$("selectionSummary").textContent=value;}
 function bytes(value){return value<1024?value+" B":value<1048576?(value/1024).toFixed(1)+" KB":(value/1048576).toFixed(1)+" MB";}
@@ -993,6 +994,10 @@ async function loadImprovementPlans(force=false){
   $("improvementPlansStatus").textContent=plans.length+" خطة في هذه الفترة.";
  }catch(error){$("improvementPlansStatus").textContent=error?.message||"تعذر تحميل الخطط.";}
 }
+function setImprovementPlanActionDraft(actionId,patch){
+ const key=String(actionId),current=improvementPlanActionDrafts.get(key)||{};
+ improvementPlanActionDrafts.set(key,{...current,...patch});
+}
 function renderImprovementPlans(plans){
  const host=$("improvementPlansList");host.replaceChildren();
  if(!plans.length){host.append(renderHistoryEmpty("لا توجد خطط تحسين محفوظة لهذه الفترة."));return;}
@@ -1008,19 +1013,26 @@ function renderImprovementPlans(plans){
    item.append(el("strong","",action.action_title),el("small","",(action.responsible_name||"دون مسؤول محدد")+(action.due_date?" • "+action.due_date:"")));
    const controls=el("div","ap-plan-action-controls"),status=document.createElement("select"),note=document.createElement("textarea"),save=el("button","ap-secondary","حفظ الإجراء");
    for(const [value,label] of [["pending","لم يبدأ"],["in_progress","قيد التنفيذ"],["completed","مكتمل"],["cancelled","ملغى"]])status.append(option(label,value));
-   status.value=action.status;note.value=action.result_note||"";note.placeholder="نتيجة التنفيذ / ملاحظات المتابعة";
+   const actionDraft=improvementPlanActionDrafts.get(String(action.id))||{};
+   status.value=actionDraft.status??action.status;note.value=actionDraft.resultNote??action.result_note??"";note.placeholder="نتيجة التنفيذ / ملاحظات المتابعة";
+   status.addEventListener("change",()=>setImprovementPlanActionDraft(action.id,{status:status.value}));
+   note.addEventListener("input",()=>setImprovementPlanActionDraft(action.id,{resultNote:note.value}));
    const canApprove=liveBootstrap?.principal?.is_general_admin===true||liveBootstrap?.capabilities?.can_approve===true;
    const canUpdateAction=canApprove&&["approved","in_progress"].includes(plan.status);
    status.disabled=!canUpdateAction;note.disabled=!canUpdateAction;save.disabled=!canUpdateAction;
-   save.type="button";save.addEventListener("click",event=>{const row=event.currentTarget.closest(".ap-plan-action");const selectedStatus=row?.querySelector(".ap-plan-action-controls select")?.value||status.value||"pending";const selectedNote=row?.querySelector(".ap-plan-action-controls textarea")?.value??note.value??"";void updatePlanAction(action.id,selectedStatus,selectedNote);});
+   save.type="button";save.addEventListener("click",()=>{const draft=improvementPlanActionDrafts.get(String(action.id))||{};const selectedStatus=draft.status??status.value??"pending";const selectedNote=draft.resultNote??note.value??"";void updatePlanAction(action.id,selectedStatus,selectedNote);});
    controls.append(status,note,save);item.append(controls);
    const evidence=el("div","ap-plan-evidence"),kind=document.createElement("input"),evidenceNote=document.createElement("textarea"),addEvidence=el("button","ap-secondary","إضافة شاهد");
    const evidenceList=el("div","ap-plan-evidence-list");
    evidenceNote.rows=2;
-   kind.value="متابعة";kind.placeholder="نوع الشاهد";evidenceNote.placeholder="وصف الشاهد أو أثر التنفيذ";
+   const evidenceDraft=improvementPlanActionDrafts.get(String(action.id))||{};
+   kind.value=evidenceDraft.evidenceType??"متابعة";evidenceNote.value=evidenceDraft.evidenceNote??"";
+   kind.placeholder="نوع الشاهد";evidenceNote.placeholder="وصف الشاهد أو أثر التنفيذ";
+   kind.addEventListener("input",()=>setImprovementPlanActionDraft(action.id,{evidenceType:kind.value}));
+   evidenceNote.addEventListener("input",()=>setImprovementPlanActionDraft(action.id,{evidenceNote:evidenceNote.value}));
    const canAddEvidence=canApprove&&["approved","in_progress","completed"].includes(plan.status);
    kind.disabled=!canAddEvidence;evidenceNote.disabled=!canAddEvidence;addEvidence.disabled=!canAddEvidence;
-   addEvidence.type="button";addEvidence.addEventListener("click",()=>{const row=addEvidence.closest(".ap-plan-evidence");void addPlanEvidence(action.id,row?.querySelector("input")?.value||"",row?.querySelector("textarea")?.value||"");});
+   addEvidence.type="button";addEvidence.addEventListener("click",()=>{const draft=improvementPlanActionDrafts.get(String(action.id))||{};void addPlanEvidence(action.id,draft.evidenceType??kind.value??"",draft.evidenceNote??evidenceNote.value??"");});
    evidence.append(kind,evidenceNote,addEvidence);item.append(evidence);
    for(const entry of action.evidence||[])evidenceList.append(el("p","",String(entry.evidence_type||"شاهد")+" • "+String(entry.evidence_note||"")));
    item.append(evidenceList);actions.append(item);
@@ -1040,7 +1052,7 @@ async function transitionPlan(planId,status){
  catch(error){alert(error?.message||"تعذر تحديث حالة الخطة.");}
 }
 async function updatePlanAction(actionId,status,resultNote){
- try{await academicRequest("plan_action_update",{action_id:actionId,status,result_note:resultNote});improvementPlanCache.delete($("academicTerm").value);await loadImprovementPlans(true);}
+ try{await academicRequest("plan_action_update",{action_id:actionId,status,result_note:resultNote});improvementPlanActionDrafts.delete(String(actionId));improvementPlanCache.delete($("academicTerm").value);await loadImprovementPlans(true);}
  catch(error){alert(error?.message||"تعذر تحديث الإجراء.");}
 }
 async function addPlanEvidence(actionId,evidenceType,evidenceNote){
@@ -1083,6 +1095,7 @@ async function addPlanEvidence(actionId,evidenceType,evidenceNote){
     throw new Error("تم إرسال طلب حفظ الشاهد، لكن تعذر التحقق من ظهوره في الخطة.");
    }
   }
+  const remainingDraft=improvementPlanActionDrafts.get(String(actionId))||{};delete remainingDraft.evidenceType;delete remainingDraft.evidenceNote;improvementPlanActionDrafts.set(String(actionId),remainingDraft);
   $("improvementPlansStatus").textContent="تم حفظ الشاهد وتحديث الخطة.";
  }catch(error){const message=error?.message||"تعذر حفظ الشاهد.";$("improvementPlansStatus").textContent=message;alert(message);}
 }
