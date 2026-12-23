@@ -104,4 +104,4 @@ end;
 $$;
 
 revoke all on function public.academic_performance_get_period_comparison(uuid[],text,text,text,text[],text[],text[]) from public,anon,authenticated;
-grant execute on function public.academic_performance_get_period_comparison(uuid[],text,text,text[],text[],text[]) to service_role;
+grant execute on function public.academic_performance_get_period_comparison(uuid[],text,text,text,text[],text[],text[]) to service_role;
