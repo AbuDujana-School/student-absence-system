@@ -40,7 +40,7 @@ begin
       from unnest(v_subject.aliases||v_aliases) as merged_aliases(alias_value);
     if cardinality(v_aliases)>30 then raise exception 'ACADEMIC_SUBJECT_ALIASES_LIMIT'; end if;
     update academic_performance.academic_subjects
-       set aliases=v_aliases,updated_at=now()
+       set aliases=v_aliases,is_active=true,updated_at=now()
      where id=v_subject.id
     returning * into v_subject;
   else
