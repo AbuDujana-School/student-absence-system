@@ -754,7 +754,9 @@ async function generateAcademicReport(){
   }else if(type==="student_profile"){
    const timeline=await getStudentTimelineForReport(scopeKey);
    const studentPeriods=[...new Set((timeline.records||[]).map(row=>row.academic_period_id).filter(Boolean))];
-   sourcePeriodIds=[periodId,...studentPeriods.filter(id=>id!==periodId)].slice(0,12);
+   const allStudentPeriods=[periodId,...studentPeriods.filter(id=>id!==periodId)];
+   if(allStudentPeriods.length>12)throw new Error("يتجاوز سجل الطالب 12 فترة دراسية؛ لا يمكن أرشفة تقرير كامل ضمن الحد الآمن للفترات.");
+   sourcePeriodIds=allStudentPeriods;
    reportPeriodLabel="المسار الأكاديمي عبر "+studentPeriods.length+" فترة دراسية";
    const studentName=timeline.current_student?.current_name||timeline.records?.[0]?.source_name_snapshot||"الطالب";
    sections.push(reportTableSection("المسار الأكاديمي عبر الصفوف والسنوات",["العام","الفصل","الصف / الشعبة","المادة","الاسم في الكشف","الدرجة","التقدير","حالة النتيجة"],
