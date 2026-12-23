@@ -123,7 +123,9 @@ test("student profile preserves names, classes and results from grades 9 through
   else if(body.action==="student_search")result={students:[{id:105,student_name:"الاسم الحالي للطالب",class_name:"1/12"}]};
   else if(body.action==="period_analytics")result={analytics:{summary:{student_count:201,total_results:402,subject_count:4,class_count:2,pass_rate:85.2,average_normalized_score:79.5,students_at_risk:23,students_at_risk_multi_subject:8},
    grade_counts:{"أ":100,"ب":120,"ج":150,"د":32},
-   subjects:[{class_name:"1/9",subject_name:"اللغة العربية",student_count:25,result_count:25,average_normalized_score:80,pass_rate:88}],
+   subjects:[{class_name:"1/9",subject_name:"اللغة العربية",student_count:25,result_count:25,average_normalized_score:80,pass_rate:88,subject_pass_rate:82,pass_rate_difference:6}],
+   relative_strengths:[{class_name:"1/9",subject_name:"اللغة العربية",pass_rate:88,subject_pass_rate:82,pass_rate_difference:6}],
+   relative_followups:[],
    classes:[{class_name:"1/9",student_count:25,result_count:100,average_normalized_score:79,pass_rate:85}],
    students_at_risk:[{student_id:105,student_name:"طالب متعثر",class_names:["1/9"],failed_subject_count:2,included_subject_count:8,failed_subjects:["الرياضيات","اللغة العربية"]}]}};
   else if(body.action==="period_comparison")result={comparison:{periods:[{academic_year_label:"2026/2027",term_code:"first",student_count:201,result_count:402,pass_rate:85.2,average_normalized_score:79.5},{academic_year_label:"2026/2027",term_code:"second",student_count:198,result_count:396,pass_rate:87.1,average_normalized_score:80.4}],
