@@ -16249,28 +16249,29 @@ test("independent floor-monitor ledger saves immediately alongside a preserved e
 
   const before = JSON.parse(JSON.stringify(calls.latestCloudPayload()));
   const assignmentBaseline = before.officialSnapshot.assignments;
-  const draftBaseline = before.officialEditWorkspace.payload;
-  await page.locator("#edm-close").click();
-  await page.evaluate(() => window.openExamDistributionManager("settings"));
-  await page.locator("#btn-floor-monitor-manager").click();
-  const card = page.locator('#floor-monitor-manager-content .fm-subject-card[data-subject-key="اختبار اول"]');
-  await expect(card.locator("[data-fm-person-row]")).toHaveCount(1);
-  await card.locator("[data-fm-remove-person]").click();
-  const editedDay = page.locator(
-    '#floor-monitor-manager-content .fm-day-card[data-fm-day-card="2026/12/20"]'
+  const draftCoreBaseline = before.officialEditWorkspace.payload;
+  const stateSaveCountBeforeIndependentSave = calls.filter(call => call.action === "save_state").length;
+  const floorSaved = await page.evaluate(async () =>
+    window.ExamFloorMonitorManagerAPI.saveManualDay("2026/12/20", [{
+      periodId:"1", subjectKey:"اختبار اول", subjectLabel:"اختبار اول", names:[]
+    }])
   );
-  await editedDay.locator("[data-fm-save-day]").click();
+  expect(floorSaved).toBe(true);
 
-  await expect(page.locator("#toast-container"))
-    .toContainText("تم حفظ مراقبي الدور لهذا اليوم مستقلاً.",{timeout:15000});
   await expect.poll(() => calls.latestCloudPayload()?.floorMonitorAssignments || [],
     {timeout:15000}).toEqual([]);
   const after = calls.latestCloudPayload();
+  expect(await page.evaluate(() => window.ExamDistributionWorkspace?.activeMode || null)).toBe("edit");
   expect(after.officialSnapshot.assignments).toEqual(assignmentBaseline);
-  expect(after.officialEditWorkspace).toEqual(before.officialEditWorkspace);
+  expect(after.officialEditWorkspace.payload).toEqual(draftCoreBaseline);
+  expect(after.officialEditWorkspace.independentLedgers.floorMonitorAssignments).toEqual([]);
+  expect(after.officialEditWorkspace.independentLedgersBase.floorMonitorAssignments).toEqual([]);
+  expect(after.floorMonitorAssignments).toEqual([]);
   expect(after.officialSnapshot).not.toHaveProperty("floorMonitorAssignments");
   expect(after.officialEditWorkspace.payload).not.toHaveProperty("floorMonitorAssignments");
   expect(calls.filter(call => call.action === "save_floor_monitor_assignments")).toHaveLength(1);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(stateSaveCountBeforeIndependentSave);
+  expect(await page.evaluate(() => state.floorMonitorAssignments.length)).toBe(0);
 
   await page.reload({waitUntil:"domcontentloaded"});
   await expectExamBootComplete(page,20000);
@@ -16287,8 +16288,10 @@ test("independent floor-monitor ledger saves immediately alongside a preserved e
 
   const persisted = calls.latestCloudPayload();
   expect(persisted.floorMonitorAssignments).toEqual([]);
-  expect(persisted.officialEditWorkspace).toEqual(before.officialEditWorkspace);
-  expect(calls.filter(call => call.action === "save_state").length).toBeGreaterThan(0);
+  expect(persisted.officialEditWorkspace.independentLedgers.floorMonitorAssignments).toEqual([]);
+  expect(persisted.officialEditWorkspace.independentLedgersBase.floorMonitorAssignments).toEqual([]);
+  expect(persisted.officialEditWorkspace.payload).toEqual(draftCoreBaseline);
+  expect(calls.filter(call => call.action === "save_state").length).toBe(stateSaveCountBeforeIndependentSave);
 });
 
 test("manual floor-monitor edit remains downloadable when the cloud rejects its stale revision", async ({ page }) => {
