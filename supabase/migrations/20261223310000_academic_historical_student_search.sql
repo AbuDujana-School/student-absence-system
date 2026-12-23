@@ -36,7 +36,7 @@ as $$
       case
         when p_allowed_class_names is null or current_student.class_name=any(p_allowed_class_names)
           then coalesce(current_student.student_name,r.matched_student_name_snapshot,r.source_name_snapshot)
-        else coalesce(r.matched_student_name_snapshot,r.source_name_snapshot)
+        else r.source_name_snapshot
       end as student_name,
       i.class_name,
       1 as source_rank
@@ -55,10 +55,12 @@ as $$
       and (p_allowed_class_subjects is null or (i.class_name||chr(31)||subject.name)=any(p_allowed_class_subjects))
       and (
         strpos(academic_performance.normalize_student_name(coalesce(r.source_name_snapshot,'')),q.normalized_query)>0
-        or strpos(academic_performance.normalize_student_name(coalesce(r.matched_student_name_snapshot,'')),q.normalized_query)>0
         or (
           (p_allowed_class_names is null or current_student.class_name=any(p_allowed_class_names))
-          and strpos(academic_performance.normalize_student_name(coalesce(current_student.student_name,'')),q.normalized_query)>0
+          and (
+            strpos(academic_performance.normalize_student_name(coalesce(r.matched_student_name_snapshot,'')),q.normalized_query)>0
+            or strpos(academic_performance.normalize_student_name(coalesce(current_student.student_name,'')),q.normalized_query)>0
+          )
         )
       )
     order by r.student_id,
