@@ -37,6 +37,29 @@ Deno.test("ungranted and custom principals have no academic scope",()=>{
   [{matched_teacher_name:"مستخدم مخصص",subject:"مادة",class_sections:["1/9"]}],["1/9"]);
  assertEquals(scope.canView,false);assertEquals(scope.classes,[]);assertEquals(scope.classSubjects,[]);
 });
+Deno.test("custom supervisor receives only explicit class-subject pairs and remains read-only",()=>{
+ const scope=deriveAcademicScope({type:"custom",name:"مشرف زائر",teacherId:8},{
+  can_view:true,can_import:false,can_approve:false,is_supervisor:true,
+  allowed_class_names:["1/9","2/9"],allowed_subject_names:["اللغة العربية"],
+  allowed_class_subjects:["1/9\u001fاللغة العربية","2/9\u001fاللغة العربية"]
+ },[],["1/9","2/9","3/9"]);
+ assertEquals(scope.canView,true);assertEquals(scope.canImport,false);assertEquals(scope.canApprove,false);
+ assertEquals(scope.classes,["1/9","2/9"]);
+ assertEquals(scope.classSubjects,["1/9\u001fاللغة العربية","2/9\u001fاللغة العربية"]);
+ assertEquals(canReadAcademicClassSubject(scope,"1/9","اللغة العربية"),true);
+ assertEquals(canReadAcademicClassSubject(scope,"3/9","اللغة العربية"),false);
+ assertEquals(canReadAcademicClassSubject(scope,"1/9","الرياضيات"),false);
+ assertEquals(canImportAcademicClassSubject(scope,"1/9","اللغة العربية"),false);
+});
+Deno.test("custom principals without a supervisor grant or with write privileges remain denied",()=>{
+ const principal={type:"custom" as const,name:"مشرف زائر"};
+ const noGrant=deriveAcademicScope(principal,{can_view:true},[],["1/9"]);
+ const writable=deriveAcademicScope(principal,{can_view:true,can_import:true,is_supervisor:true,
+  allowed_class_names:["1/9"],allowed_subject_names:["اللغة العربية"],
+  allowed_class_subjects:["1/9\u001fاللغة العربية"]},[],["1/9"]);
+ assertEquals(noGrant.canView,false);assertEquals(writable.canView,false);
+ assertEquals(writable.canImport,false);assertEquals(writable.classes,[]);
+});
 Deno.test("section matching preserves the exact stored section key",()=>{
  const scope={canView:true,classes:["11/3"]};
  assertEquals(canReadAcademicClass(scope,"11/3"),true);assertEquals(canReadAcademicClass(scope," 11/3 "),true);

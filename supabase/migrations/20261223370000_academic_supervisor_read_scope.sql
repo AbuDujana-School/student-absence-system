@@ -141,8 +141,8 @@ begin
       select 1 from unnest(v_class_subjects) as requested(pair_key)
       where length(coalesce(pair_key,''))>320
          or length(coalesce(pair_key,''))-length(replace(coalesce(pair_key,''),chr(31),''))<>1
-         or split_part(pair_key,chr(31),1)<>all(v_class_names)
-         or split_part(pair_key,chr(31),2)<>all(v_subject_names)
+         or not (split_part(pair_key,chr(31),1)=any(v_class_names))
+         or not (split_part(pair_key,chr(31),2)=any(v_subject_names))
     ) then
       raise exception 'ACADEMIC_SUPERVISOR_CLASS_SUBJECT_PAIR_INVALID';
     end if;

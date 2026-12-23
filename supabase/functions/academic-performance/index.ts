@@ -51,6 +51,11 @@ function compactScope(principal:Principal,grant:Record<string,unknown>|null,data
   return{canView:true,canImport:true,canApprove:true,canManageAccess:true,
    classes,subjects,classSubjects:[],timetableVersionId};
  }
+ if(principal.type==="custom"){
+  if(grant?.is_supervisor!==true||grant.can_view!==true||grant.can_import===true||grant.can_approve===true)return denyScope();
+  return{canView:true,canImport:false,canApprove:false,canManageAccess:false,
+   classes,subjects,classSubjects,timetableVersionId};
+ }
  if((principal.type!=="teacher"&&principal.type!=="admin")||grant?.can_view!==true)return denyScope();
  return{
   canView:true,
@@ -323,6 +328,14 @@ async function handle(req:Request):Promise<Response>{
  try{
   const ctx=await authenticate(req,body.action);if(!ctx)return reply(401,{error:"انتهت الجلسة. أعد تسجيل الدخول إلى تطبيق المدرسة."});
   const {principal,scope,archive}=ctx;
+  const customReadOnlyActions=new Set([
+   "bootstrap","roster","student_timeline","period_analytics","period_comparison",
+   "plan_list","report_list","report_get","list_imports","grade_students","student_search",
+   "import_review","import_analytics","teacher_candidates","import_detail"
+  ]);
+  if(principal.type==="custom"&&!customReadOnlyActions.has(body.action)){
+   return reply(403,{error:"حساب المشرف/الزائر مخصص للاطلاع والتقارير ضمن نطاقه فقط."});
+  }
   if(body.action==="subject_sync"){
    if(!principal.isGeneralAdmin)return reply(403,{error:"مزامنة المواد من الجدول متاحة لمدير النظام العام فقط."});
    const {data,error}=await db.rpc("academic_performance_sync_subjects_from_timetable");
@@ -352,13 +365,20 @@ async function handle(req:Request):Promise<Response>{
    const teacherId=Number(body.teacher_id);
    if(!Number.isSafeInteger(teacherId)||teacherId<=0)return reply(400,{error:"معرّف المعلم غير صالح."});
    const canView=body.can_view===true,canImport=body.can_import===true,canApprove=body.can_approve===true;
-   const isSubjectLeader=body.is_subject_leader===true;
+   const isSubjectLeader=body.is_subject_leader===true,isSupervisor=body.is_supervisor===true;
    const allowedSubjects=stringArray(body.allowed_subject_names);
+   const allowedClasses=stringArray(body.allowed_class_names);
+   const allowedPairs=stringArray(body.allowed_class_subjects);
    if((canImport||canApprove)&&!canView)return reply(400,{error:"صلاحية الاستيراد أو الاعتماد تتطلب تفعيل الاطلاع."});
    if(isSubjectLeader&&!allowedSubjects.length)return reply(400,{error:"حدد مادة واحدة على الأقل للمعلم الأول."});
+   if(isSupervisor&&(!canView||canImport||canApprove||isSubjectLeader||!allowedClasses.length||!allowedSubjects.length||!allowedPairs.length))
+    return reply(400,{error:"صلاحية المشرف تتطلب نطاقاً محدداً للصفوف والمواد، وهي للقراءة فقط."});
+   if(!isSupervisor&&(allowedClasses.length||allowedPairs.length))return reply(400,{error:"نطاق الشعب الخاص بالمشرف لا يطبق على حساب المعلم."});
    const {data,error}=await db.rpc("academic_performance_set_teacher_access",{
     p_teacher_id:teacherId,p_can_view:canView,p_can_import:canImport,p_can_approve:canApprove,
-    p_is_subject_leader:isSubjectLeader,p_allowed_subject_names:allowedSubjects,p_actor:principal.name
+    p_is_subject_leader:isSubjectLeader,p_is_supervisor:isSupervisor,
+    p_allowed_subject_names:allowedSubjects,p_allowed_class_names:allowedClasses,
+    p_allowed_class_subjects:allowedPairs,p_actor:principal.name
    });
    if(error)throw error;
    return reply(200,{access:data});

@@ -9,7 +9,10 @@ export type AcademicAccessGrant = {
   can_import?: boolean;
   can_approve?: boolean;
   is_subject_leader?: boolean;
+  is_supervisor?: boolean;
   allowed_subject_names?: unknown;
+  allowed_class_names?: unknown;
+  allowed_class_subjects?: unknown;
 };
 export type TimetableTeachingCell = {
   matched_teacher_name?: string | null;
@@ -53,6 +56,24 @@ export function deriveAcademicScope(
       classes:uniqueSorted(schoolClasses),
       subjects:uniqueSorted(cells.map(cell=>cleanName(cell.subject))),
       classSubjects:Array.from(new Set(pairs)).sort()};
+  }
+  if(principal.type==="custom"){
+    if(!grant?.can_view||grant.is_supervisor!==true||grant.can_import===true||grant.can_approve===true){
+      return {canView:false,canImport:false,canApprove:false,canManageAccess:false,classes:[],subjects:[],classSubjects:[]};
+    }
+    const classes=uniqueSorted(Array.isArray(grant.allowed_class_names)?grant.allowed_class_names.map(cleanName):[]);
+    const subjects=uniqueSorted(Array.isArray(grant.allowed_subject_names)?grant.allowed_subject_names.map(cleanName):[]);
+    const allowedClasses=new Set(classes),allowedSubjects=new Set(subjects);
+    const classSubjects=uniqueSorted(Array.isArray(grant.allowed_class_subjects)?grant.allowed_class_subjects.map(value=>String(value??"")):[])
+      .filter(pair=>{
+        const separator=pair.indexOf("\u001f");
+        return separator>0&&pair.indexOf("\u001f",separator+1)<0
+          &&allowedClasses.has(pair.slice(0,separator))&&allowedSubjects.has(pair.slice(separator+1));
+      });
+    if(!classes.length||!subjects.length||classSubjects.length!==classes.length*subjects.length){
+      return {canView:false,canImport:false,canApprove:false,canManageAccess:false,classes:[],subjects:[],classSubjects:[]};
+    }
+    return {canView:true,canImport:false,canApprove:false,canManageAccess:false,classes,subjects,classSubjects};
   }
   if (principal.type!=="teacher" && principal.type!=="admin") {
     return {canView:false,canImport:false,canApprove:false,canManageAccess:false,classes:[],subjects:[],classSubjects:[]};
@@ -110,14 +131,29 @@ export function canImportAcademicClassSubject(scope:AcademicScope,classValue:unk
   return scope.canImport&&canReadAcademicClassSubject(scope,classValue,subjectValue);
 }
 export function validateAccessGrant(input:Record<string,unknown>) {
-  const canView=input.can_view===true,canImport=input.can_import===true,canApprove=input.can_approve===true,isLeader=input.is_subject_leader===true;
+  const canView=input.can_view===true,canImport=input.can_import===true,canApprove=input.can_approve===true;
+  const isLeader=input.is_subject_leader===true,isSupervisor=input.is_supervisor===true;
   const raw=Array.isArray(input.allowed_subject_names)?input.allowed_subject_names:[];
+  const rawClasses=Array.isArray(input.allowed_class_names)?input.allowed_class_names:[];
+  const rawPairs=Array.isArray(input.allowed_class_subjects)?input.allowed_class_subjects:[];
   const subjects=uniqueSorted(raw.map(value=>cleanName(value)));
+  const classes=uniqueSorted(rawClasses.map(value=>cleanName(value)));
+  const pairs=uniqueSorted(rawPairs.map(value=>String(value??"")));
   if(canImport&&!canView)return{ok:false,error:"import_requires_view"};
   if(canApprove&&!canImport)return{ok:false,error:"approval_requires_import"};
   if(subjects.length>80||raw.some(value=>!cleanName(value)||cleanName(value).length>160))return{ok:false,error:"invalid_subject_scope"};
   if(isLeader&&(!canView||!subjects.length))return{ok:false,error:"subject_leader_requires_subject_scope"};
-  return{ok:true,subjects};
+  if(isSupervisor){
+    if(!canView||canImport||canApprove||isLeader||!classes.length||!subjects.length||pairs.length!==classes.length*subjects.length)
+      return{ok:false,error:"supervisor_must_be_scoped_read_only"};
+    const classSet=new Set(classes),subjectSet=new Set(subjects);
+    if(pairs.some(pair=>{
+      const index=pair.indexOf("\u001f");
+      return index<1||pair.indexOf("\u001f",index+1)>=0
+        ||!classSet.has(pair.slice(0,index))||!subjectSet.has(pair.slice(index+1));
+    }))return{ok:false,error:"invalid_supervisor_pair"};
+  }else if(classes.length||pairs.length)return{ok:false,error:"class_scope_requires_supervisor"};
+  return{ok:true,subjects,classes,classSubjects:pairs};
 }
 export function validAcademicYearLabel(value:unknown):value is string {
   const match=/^(\d{4})\/(\d{4})$/.exec(String(value??"").trim());
