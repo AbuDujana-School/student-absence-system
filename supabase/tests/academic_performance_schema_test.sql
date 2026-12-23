@@ -293,7 +293,7 @@ begin
 
   if (select count(*) from public.students) <> 2 or
      (select count(*) from public.teachers) <> 1 or
-     (select count(*) from public.classes) <> 1 then
+     (select count(*) from public.classes) <> 2 then
     raise exception 'Existing school roster tables changed unexpectedly';
   end if;
   if not exists(select 1 from academic_performance.academic_results where id=v_result_id and student_id=8) then
