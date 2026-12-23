@@ -312,3 +312,50 @@ test("mobile workspace fits the viewport without horizontal overflow",async({pag
  const dimensions=await page.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth}));
  expect(dimensions.scroll).toBeLessThanOrEqual(dimensions.width);await expect(page.getByRole("heading",{name:/التحصيل الدراسي/})).toBeVisible();
 });
+
+
+test("improvement plans stay drafts until approval and retain action evidence",async({page})=>{
+ const token="f".repeat(64);let planStatus="draft",actionStatus="pending",evidence=[];
+ const planId="11111111-1111-4111-8111-111111111111",actionId="22222222-2222-4222-8222-222222222222";
+ await page.addInitScript(value=>sessionStorage.setItem("abuDujana_appSession",value),token);
+ await page.route("**/functions/v1/academic-performance",async route=>{
+  if(route.request().method()==="OPTIONS"){await route.fulfill({status:204,headers:{"access-control-allow-origin":"*","access-control-allow-methods":"POST, OPTIONS","access-control-allow-headers":"authorization, apikey, content-type"}});return;}
+  const body=route.request().postDataJSON();let result={};
+  if(body.action==="bootstrap")result={principal:{type:"admin",name:"مدير النظام العام",is_general_admin:true},
+   capabilities:{can_view:true,can_import:true,can_approve:true,can_manage_access:true},
+   scope:{classes:["1/9"],subjects:["اللغة العربية"],class_subjects:["1/9\u001fاللغة العربية"]},
+   archive:{academic_years:[{id:"year",label:"2026/2027",status:"active"}],
+    academic_periods:[{id:"period",academic_year_id:"year",term_code:"first",status:"active"},{id:"period2",academic_year_id:"year",term_code:"second",status:"awaiting_results"}],
+    academic_subjects:[{id:"ar",name:"اللغة العربية",aliases:[],is_active:true}],school_classes:[],active_timetable:{id:"timetable"}}};
+  else if(body.action==="list_imports")result={imports:[]};
+  else if(body.action==="plan_list")result={plans:planStatus==="none"?[]:[{id:planId,academic_period_id:"period",scope_type:"class",scope_key:"1/9",title:"رفع التحصيل في اللغة العربية",focus_area:"انخفاض نسبة النجاح",status:planStatus,
+   actions:[{id:actionId,action_title:"حصص علاجية",action_description:"تنفيذ حصة دعم",responsible_name:"معلم المادة",due_date:"2027-01-15",status:actionStatus,result_note:"",evidence}]}]};
+  else if(body.action==="period_analytics")result={analytics:{summary:{student_count:25,pass_rate:72,students_at_risk:8},classes:[{class_name:"1/9",student_count:25,pass_rate:72}],subjects:[]}};
+  else if(body.action==="plan_save"){planStatus="draft";result={plan:{id:planId,status:"draft"}};}
+  else if(body.action==="plan_approve"){planStatus=body.status;result={plan:{id:planId,status:planStatus}};}
+  else if(body.action==="plan_action_update"){actionStatus=body.status;result={action:{id:actionId,status:actionStatus}};}
+  else if(body.action==="plan_evidence_add"){evidence.push({id:"e1",evidence_type:body.evidence_type,evidence_note:body.evidence_note,recorded_by:"مدير النظام",recorded_at:"2026-12-23"});result={evidence:evidence[0]};}
+  await route.fulfill({status:200,headers:{"access-control-allow-origin":"*","content-type":"application/json"},body:JSON.stringify(result)});
+ });
+ await page.goto(origin+"/academic-performance/academic-performance.html");
+ await expect(page.locator("#improvementPlansPanel")).toBeVisible();
+ await page.locator("#planTitle").fill("رفع التحصيل في اللغة العربية");
+ await page.locator("#planFocus").fill("انخفاض نسبة النجاح");
+ await page.locator("#planActionsText").fill("حصص علاجية | تنفيذ حصة دعم أسبوعية");
+ await page.locator("#planResponsible").fill("معلم المادة");
+ await page.getByRole("button",{name:"حفظ الخطة كمسودة"}).click();
+ await expect(page.locator("#improvementPlansList")).toContainText("مسودة");
+ await page.getByRole("button",{name:"اعتماد الخطة"}).click();
+ await expect(page.locator("#improvementPlansList")).toContainText("معتمدة");
+ await page.getByRole("button",{name:"بدء التنفيذ"}).click();
+ await expect(page.locator("#improvementPlansList")).toContainText("قيد التنفيذ");
+ await page.locator(".ap-plan-action-controls select").selectOption("completed");
+ await page.locator(".ap-plan-action-controls textarea").fill("تم تنفيذ الحصص العلاجية");
+ await page.getByRole("button",{name:"حفظ الإجراء"}).click();
+ await page.locator(".ap-plan-evidence input").fill("سجل متابعة");
+ await page.locator(".ap-plan-evidence textarea").fill("تم توثيق نتائج المتابعة");
+ await page.getByRole("button",{name:"إضافة شاهد"}).click();
+ await expect(page.locator(".ap-plan-evidence-list")).toContainText("تم توثيق نتائج المتابعة");
+ await page.getByRole("button",{name:"إكمال الخطة"}).click();
+ await expect(page.locator("#improvementPlansList")).toContainText("مكتملة");
+});
