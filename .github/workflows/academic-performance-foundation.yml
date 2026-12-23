@@ -21,6 +21,7 @@ on:
       - "supabase/migrations/20261223260000_academic_import_detail_bundle.sql"
       - "supabase/migrations/20261223280000_academic_teacher_access_directory.sql"
       - "supabase/migrations/20261223290000_academic_period_analytics.sql"
+      - "supabase/migrations/20261223300000_academic_student_current_identity_scope.sql"
       - "index.html"
       - "supabase/tests/academic_performance_schema_test.sql"
       - ".github/scripts/bootstrap-academic-performance-test-db.sql"
@@ -130,5 +131,7 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223280000_academic_teacher_access_directory.sql
       - name: Add scoped period analytics and student risk summaries
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223290000_academic_period_analytics.sql
+      - name: Mask current student identity outside the teacher's authorized classes
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223300000_academic_student_current_identity_scope.sql
       - name: Verify RLS, private source storage, immutable snapshots, RPC grants, matching, approval, identity and version replacement
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/academic_performance_schema_test.sql
