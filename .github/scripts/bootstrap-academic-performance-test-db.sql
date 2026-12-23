@@ -52,11 +52,12 @@ create table public.timetable_weekly_cells (
   updated_at timestamptz not null default now()
 );
 
-insert into public.classes(name) values ('1/9'),('2/9');
+insert into public.classes(name) values ('1/9'),('2/9'),('10/2');
 insert into public.teachers(id,name,role) values (7,'معلم اختبار','teacher');
 insert into public.students(id,class_name,student_name) values
   (8,'1/9','طالب اختبار'),
-  (9,'1/9','اسم طالب آخر');
+  (9,'1/9','اسم طالب آخر'),
+  (105,'1/9','اسم الطالب الحالي في دليل المدرسة');
 insert into public.timetable_weekly_versions(id,version,status)
 values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',1,'active');
 
