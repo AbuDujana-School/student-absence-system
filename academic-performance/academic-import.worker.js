@@ -72,7 +72,11 @@ async function parseWorkbook(message){
       }
 
       /* Extract during parsing so large raw worksheet matrices are released before the next file. */
-      const extraction=self.AcademicImportCore.extractRecords(rows,name);
+      const overrideSet=message.columnOverrides&&typeof message.columnOverrides==="object"
+        ?message.columnOverrides:{};
+      const overrides=overrideSet[name]&&typeof overrideSet[name]==="object"
+        ?overrideSet[name]:{};
+      const extraction=self.AcademicImportCore.extractRecords(rows,name,overrides);
       sheets.push({name,rowCount:rows.length,extraction});
       self.postMessage({
         type:"progress",fileName,processed:index+1,total:names.length,
