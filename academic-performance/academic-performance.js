@@ -7,6 +7,7 @@ const MAX_FILES_PER_BATCH=20,MAX_BATCH_BYTES=100*1024*1024,MAX_BATCH_ROWS=100000
 let selectedHistoryStudentId=null,historyOffset=0,historyNextOffset=null,historyBusy=false;
 let currentReviewImport=null,reviewNextOffset=null,reviewBusy=false;
 let parsed=[],busy=false,currentBatchId=null,lastImports=[],batchStaged=false;
+const periodAnalyticsCache=new Map(),studentTimelineCache=new Map(),studentSearchCache=new Map();
 function status(value){$("selectionSummary").textContent=value;}
 function bytes(value){return value<1024?value+" B":value<1048576?(value/1024).toFixed(1)+" KB":(value/1048576).toFixed(1)+" MB";}
 function count(value){return new Intl.NumberFormat("ar-OM").format(value);}
@@ -423,6 +424,7 @@ async function processFiles(){
 
 async function loadImports(force=false){
  if(!liveBootstrap||!$("academicTerm").value)return;
+ if(force){periodAnalyticsCache.clear();studentTimelineCache.clear();studentSearchCache.clear();}
  const periodId=$("academicTerm").value;
  if(!force&&lastImportsPeriodId===periodId)return;
  if(importsRequest?.periodId===periodId)return importsRequest.promise;
@@ -455,8 +457,13 @@ async function searchStudents(){
  $("historySearchResults").replaceChildren(renderHistoryEmpty("جارٍ البحث في دليل الطلاب المصرح به…"));
  $("historyTimeline").hidden=true;
  try{
-  const data=await academicRequest("student_search",{class_name:className,query});
-  const students=Array.isArray(data.students)?data.students:[];
+  const cacheKey=className+"|"+query;
+  let students=studentSearchCache.get(cacheKey);
+  if(!students){
+   const data=await academicRequest("student_search",{class_name:className,query});
+   students=Array.isArray(data.students)?data.students:[];
+   studentSearchCache.set(cacheKey,students);
+  }
   const results=$("historySearchResults");results.replaceChildren();
   if(!students.length){results.append(renderHistoryEmpty("لم يُعثر على طالب مطابق في الشعبة المحددة."));return;}
   for(const student of students){
@@ -501,8 +508,13 @@ async function loadStudentTimeline(studentId,student=null,append=false){
  $("historyRecords").append(renderHistoryEmpty(append?"جارٍ تحميل السجلات الأقدم…":"جارٍ تحميل السجل الأكاديمي عبر السنوات…"));
  try{
   const offset=append?historyOffset:0;
-  const data=await academicRequest("student_timeline",{student_id:studentId,include_versions:$("includePreviousVersions").checked,offset,limit:100});
-  const timeline=data.timeline;
+  const includeVersions=$("includePreviousVersions").checked;
+  const cacheKey=studentId+"|"+includeVersions+"|"+offset;
+  let timeline=studentTimelineCache.get(cacheKey);
+  if(!timeline){
+   const data=await academicRequest("student_timeline",{student_id:studentId,include_versions:includeVersions,offset,limit:100});
+   timeline=data.timeline;studentTimelineCache.set(cacheKey,timeline);
+  }
   if(!append&&timeline.current_student){
    $("historyStudentName").textContent=String(timeline.current_student.current_name||student?.student_name||"السجل الأكاديمي");
    $("historyStudentCurrentClass").textContent="الشعبة الحالية: "+String(timeline.current_student.current_class_name||"غير متاحة ضمن نطاق الصلاحية");
@@ -574,10 +586,15 @@ function renderPeriodAnalytics(data){
 async function loadPeriodAnalytics(){
  const periodId=$("academicTerm").value;
  if(!periodId){$("periodAnalyticsStatus").textContent="اختر فترة دراسية أولاً.";return;}
+ const cacheKey=periodId+"|"+($("analyticsClass").value||"*");
  $("loadPeriodAnalytics").disabled=true;$("periodAnalyticsStatus").textContent="جارٍ تحليل النتائج المعتمدة ضمن نطاق صلاحياتك…";
  try{
-  const data=await academicRequest("period_analytics",{period_id:periodId,class_name:$("analyticsClass").value||null});
-  renderPeriodAnalytics(data.analytics||{});
+  let analytics=periodAnalyticsCache.get(cacheKey);
+  if(!analytics){
+   const data=await academicRequest("period_analytics",{period_id:periodId,class_name:$("analyticsClass").value||null});
+   analytics=data.analytics||{};periodAnalyticsCache.set(cacheKey,analytics);
+  }
+  renderPeriodAnalytics(analytics);
   $("periodAnalyticsStatus").textContent="تحليل الفترة جاهز • يحتسب النسخ المعتمدة الحالية فقط.";
  }catch(error){$("periodAnalyticsResults").hidden=true;$("periodAnalyticsStatus").textContent=error?.message||"تعذر تحميل تحليل الفترة.";}
  finally{$("loadPeriodAnalytics").disabled=false;}
