@@ -324,4 +324,100 @@ async function processFiles(){
   $("processingTitle").textContent="توقفت المعالجة";$("processingMessage").textContent=fatalError&&fatalError.message?fatalError.message:"تعذر إتمام قراءة الملفات.";
  }finally{if(worker)worker.terminate();busy=false;updateSelection();}
 }
+
+async function loadImports(){
+ if(!liveBootstrap||!$("academicTerm").value)return;
+ try{
+  const data=await academicRequest("list_imports",{period_id:$("academicTerm").value});
+  lastImports=Array.isArray(data.imports)?data.imports:[];
+  renderImportsList();
+  $("importsPanel").hidden=false;
+ }catch(error){
+  $("importsPanel").hidden=false;$("importsList").textContent=error?.message||"تعذر تحميل الاستيرادات.";
+ }
+}
+function renderImportsList(){
+ const list=$("importsList");list.replaceChildren();
+ if(!lastImports.length){
+  const empty=document.createElement("div");empty.className="ap-file-card";
+  empty.textContent="لا توجد استيرادات محفوظة لهذه الفترة.";
+  list.append(empty);return;
+ }
+ for(const item of lastImports){
+  const card=document.createElement("article");card.className="ap-file-card";
+  const head=document.createElement("div");head.className="ap-file-head";
+  const title=document.createElement("div");title.className="ap-file-name";
+  title.textContent=String(item.subject_name||"المادة")+" • "+String(item.class_name||"");
+  const meta=document.createElement("div");meta.className="ap-file-meta";
+  meta.textContent=[item.file_name,item.sheet_name,count(Number(item.row_count)||0)+" سجل",
+   item.status==="approved"?"معتمد":item.status==="superseded"?"نسخة سابقة محفوظة":item.status==="review"?"قيد المراجعة":"قيد المعالجة"].filter(Boolean).join(" • ");
+  const details=document.createElement("button");details.type="button";details.className="ap-secondary";details.textContent="مراجعة";
+  details.addEventListener("click",()=>void openImportReview(item));
+  const box=document.createElement("div");box.append(title,meta);
+  head.append(box,details);card.append(head);
+  const badges=document.createElement("div");badges.className="ap-import-meta";
+  for(const [label,value] of [["مطابق",item.matched_count],["ملتبس",item.ambiguous_count],["غير مربوط",item.unmatched_count]]){
+   const badge=document.createElement("span");badge.className="ap-import-state";
+   badge.textContent=label+": "+count(Number(value)||0);badges.append(badge);
+  }
+  const teacher=document.createElement("span");teacher.className="ap-import-state ap-import-state-warn";
+  teacher.textContent="إسناد المعلم: "+String(item.teacher_assignment_status||"بانتظار التوثيق");
+  badges.append(teacher);card.append(badges);list.append(card);
+ }
+}
+function stageLabelForClass(className){
+ const grade=String(className||"").split("/")[0].trim();
+ const labels={"7":"السابع","8":"الثامن","9":"التاسع","10":"العاشر","11":"الحادي عشر","12":"الثاني عشر"};
+ return labels[grade]?"الصف "+labels[grade]:"الصف "+grade;
+}
+async function loadGradeScale(){
+ if(!liveBootstrap||$("gradeScalePanel").hidden)return;
+ const {periodId,className}=currentAcademicContext(),subjectId=$("gradeScaleSubject").value;
+ if(!periodId||!className||!subjectId)return;
+ $("gradeScaleStatus").textContent="جاري قراءة المعيار الرسمي المحفوظ…";
+ try{
+  const data=await academicRequest("grade_scale",{mode:"read",period_id:periodId,class_name:className,
+   subject_id:subjectId,stage_label:stageLabelForClass(className)});
+  const scale=data.grade_scale;
+  const fields={pass:$("scalePassMark"),A:$("scaleGradeA"),B:$("scaleGradeB"),C:$("scaleGradeC"),D:$("scaleGradeD")};
+  Object.values(fields).forEach(field=>field.value="");
+  if(!scale){$("gradeScaleStatus").textContent="لا يوجد معيار محفوظ. أدخل الحدود الرسمية المعتمدة قبل الاستيراد.";return;}
+  fields.pass.value=scale.pass_mark??"";
+  for(const [label,key] of [["أ","A"],["ب","B"],["ج","C"],["د","D"]]){
+   const band=(scale.grade_definitions||[]).find(item=>item.label===label);
+   if(band)fields[key].value=band.min??"";
+  }
+  $("gradeScaleStatus").textContent="معيار محفوظ • الإصدار "+String(scale.version||"—");
+ }catch(error){$("gradeScaleStatus").textContent=error?.message||"تعذر قراءة المعيار.";}
+}
+async function saveGradeScale(){
+ if(busy||!liveBootstrap?.capabilities?.can_import)return;
+ const {periodId,className}=currentAcademicContext(),subjectId=$("gradeScaleSubject").value;
+ if(!periodId||!className||!subjectId){$("gradeScaleStatus").textContent="حدد العام والفصل والشعبة والمادة.";return;}
+ const pass=Number($("scalePassMark").value),a=Number($("scaleGradeA").value),b=Number($("scaleGradeB").value);
+ const cVal=Number($("scaleGradeC").value),d=Number($("scaleGradeD").value);
+ if([pass,a,b,cVal,d].some(v=>!Number.isFinite(v))||!(a>b&&b>cVal&&cVal>d&&d>0&&a<=100&&pass>=0&&pass<=100)){
+  $("gradeScaleStatus").textContent="تحقق من الحدود: أ ثم ب ثم ج ثم د، وجميعها بين 0 و100.";return;
+ }
+ const definitions=[
+  {label:"أ",min:a,max:100},{label:"ب",min:b,max:Number((a-.001).toFixed(3))},
+  {label:"ج",min:cVal,max:Number((b-.001).toFixed(3))},
+  {label:"د",min:d,max:Number((cVal-.001).toFixed(3))},
+  {label:"هـ",min:0,max:Number((d-.001).toFixed(3))}
+ ];
+ if(definitions.some(x=>x.max<x.min)){$("gradeScaleStatus").textContent="حدود التقديرات متداخلة.";return;}
+ saveGradeScaleButton.disabled=true;
+ try{
+  const data=await academicRequest("grade_scale",{period_id:periodId,class_name:className,subject_id:subjectId,
+   stage_label:stageLabelForClass(className),pass_mark:pass,grade_definitions:definitions,
+   excluded_statuses:["غائب","منقول","معفى","منسحب","محروم","غير معروف"]});
+  $("gradeScaleStatus").textContent="تم حفظ المعيار الرسمي • الإصدار "+String(data.grade_scale?.version||"—")+
+   ". ستُحفظ نسخة منه مع كل استيراد جديد.";
+ }catch(error){$("gradeScaleStatus").textContent=error?.message||"تعذر حفظ المعيار.";}
+ finally{saveGradeScaleButton.disabled=false;}
+}
+
+saveGradeScaleButton?.addEventListener("click",()=>void saveGradeScale());
+$("gradeScaleSubject")?.addEventListener("change",()=>void loadGradeScale());
+refreshImportsButton?.addEventListener("click",()=>void loadImports());
 button.addEventListener("click",processFiles);updateSelection();void loadAcademicBootstrap();
