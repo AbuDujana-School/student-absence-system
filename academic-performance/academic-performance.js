@@ -162,8 +162,12 @@ function applyLiveBootstrap(data){
  $("periodComparisonPanel").hidden=data?.capabilities?.can_view!==true;
  $("improvementPlansPanel").hidden=data?.capabilities?.can_view!==true;
  $("planDraftForm").hidden=data?.capabilities?.can_view!==true;
+ $("academicReportsPanel").hidden=data?.capabilities?.can_view!==true;
+ $("reportScopeType").value=data?.principal?.is_general_admin===true?"school":"class";
+ for(const opt of $("reportScopeType").options)if(["grade","school","student"].includes(opt.value))opt.hidden=data?.principal?.is_general_admin!==true;
+ $("reportType").querySelector('option[value="student_profile"]').disabled=data?.principal?.is_general_admin!==true;
  for(const opt of $("planScopeType").options)if(["grade","school"].includes(opt.value))opt.hidden=data?.principal?.is_general_admin!==true;
- populatePlanScopeKeys();
+ populatePlanScopeKeys();populateReportScopeKeys();onReportTypeChange();
  const subjectSelect=$("gradeScaleSubject");subjectSelect.replaceChildren();
  for(const subject of(data?.archive?.academic_subjects||[]))subjectSelect.append(option(subject.name,subject.id));
  if(!subjectSelect.value&&subjectSelect.options.length)subjectSelect.value=subjectSelect.options[0].value;
@@ -239,6 +243,7 @@ $("academicYearSelect").addEventListener("change",()=>{
  void loadGradeScale(true);
  void loadImports(true);
  void loadImprovementPlans(true);
+ void loadReportArchive(true);
 });
 $("academicTerm").addEventListener("change",()=>{
  updateSelection();
@@ -247,6 +252,7 @@ $("academicTerm").addEventListener("change",()=>{
  void loadGradeScale(true);
  void loadImports(true);
  void loadImprovementPlans(true);
+ void loadReportArchive(true);
 });
 $("classNameSelect").addEventListener("change",()=>{
  updateSelection();
@@ -1534,6 +1540,15 @@ $("loadPeriodComparison")?.addEventListener("click",()=>void loadPeriodCompariso
 $("planScopeType")?.addEventListener("change",populatePlanScopeKeys);
 $("savePlanDraft")?.addEventListener("click",()=>void saveImprovementPlan());
 $("loadImprovementPlans")?.addEventListener("click",()=>void loadImprovementPlans(true));
+$("reportType")?.addEventListener("change",onReportTypeChange);
+$("reportScopeType")?.addEventListener("change",populateReportScopeKeys);
+$("generateAcademicReport")?.addEventListener("click",()=>void generateAcademicReport());
+$("saveAcademicReport")?.addEventListener("click",()=>void saveAcademicReport());
+$("loadAcademicReportArchive")?.addEventListener("click",()=>void loadReportArchive(true));
+$("printAcademicReport")?.addEventListener("click",printAcademicReport);
+$("wordAcademicReport")?.addEventListener("click",downloadAcademicWord);
+$("excelAcademicReport")?.addEventListener("click",downloadAcademicCsv);
+
 $("searchStudent")?.addEventListener("click",()=>void searchStudents());
 $("historyQuery")?.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();void searchStudents();}});
 $("loadMoreHistory")?.addEventListener("click",()=>{if(selectedHistoryStudentId!=null&&historyNextOffset!=null){historyOffset=historyNextOffset;void loadStudentTimeline(selectedHistoryStudentId,null,true);}});
