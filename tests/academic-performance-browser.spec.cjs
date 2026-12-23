@@ -547,9 +547,13 @@ test("improvement plans stay drafts until approval and retain action evidence",a
  await expect(page.locator("#improvementPlansList")).toContainText("معتمدة");
  await page.getByRole("button",{name:"بدء التنفيذ"}).click();
  await expect(page.locator("#improvementPlansList")).toContainText("قيد التنفيذ");
- await page.locator(".ap-plan-action-controls select").selectOption("completed");
- await page.locator(".ap-plan-action-controls textarea").fill("تم تنفيذ الحصص العلاجية");
- const actionSaveButton=page.getByRole("button",{name:"حفظ الإجراء"});
+ const actionCard=page.locator(".ap-plan-action").filter({hasText:"حصص علاجية"});
+ const actionStatusSelect=actionCard.locator(".ap-plan-action-controls select");
+ const actionResultNote=actionCard.locator(".ap-plan-action-controls textarea");
+ await actionStatusSelect.selectOption("completed");
+ await expect(actionStatusSelect).toHaveValue("completed");
+ await actionResultNote.fill("تم تنفيذ الحصص العلاجية");
+ const actionSaveButton=actionCard.getByRole("button",{name:"حفظ الإجراء"});
  await expect(actionSaveButton).toBeEnabled();
  await actionSaveButton.click();
  await expect.poll(()=>actionUpdateRequests).toBe(1);
@@ -557,7 +561,7 @@ test("improvement plans stay drafts until approval and retain action evidence",a
  await expect.poll(()=>actionStatus).toBe("completed");
  await expect(page.locator("#improvementPlansStatus")).toContainText("خطة في هذه الفترة.");
  await expect(page.locator(".ap-plan-action-controls select")).toHaveValue("completed");
- const evidenceCard=page.locator(".ap-plan-action").filter({hasText:"حصص علاجية"});
+ const evidenceCard=actionCard;
  const evidenceType=evidenceCard.locator(".ap-plan-evidence input");
  const evidenceNote=evidenceCard.locator(".ap-plan-evidence textarea");
  const evidenceButton=evidenceCard.locator(".ap-plan-evidence button");

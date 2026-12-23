@@ -1012,7 +1012,7 @@ function renderImprovementPlans(plans){
    const canApprove=liveBootstrap?.principal?.is_general_admin===true||liveBootstrap?.capabilities?.can_approve===true;
    const canUpdateAction=canApprove&&["approved","in_progress"].includes(plan.status);
    status.disabled=!canUpdateAction;note.disabled=!canUpdateAction;save.disabled=!canUpdateAction;
-   save.type="button";save.addEventListener("click",()=>void updatePlanAction(action.id,status.value,note.value));
+   save.type="button";save.addEventListener("click",()=>{const row=save.closest(".ap-plan-action-controls");void updatePlanAction(action.id,row?.querySelector("select")?.value||"pending",row?.querySelector("textarea")?.value||"");});
    controls.append(status,note,save);item.append(controls);
    const evidence=el("div","ap-plan-evidence"),kind=document.createElement("input"),evidenceNote=document.createElement("textarea"),addEvidence=el("button","ap-secondary","إضافة شاهد");
    const evidenceList=el("div","ap-plan-evidence-list");
@@ -1020,7 +1020,7 @@ function renderImprovementPlans(plans){
    kind.value="متابعة";kind.placeholder="نوع الشاهد";evidenceNote.placeholder="وصف الشاهد أو أثر التنفيذ";
    const canAddEvidence=canApprove&&["approved","in_progress","completed"].includes(plan.status);
    kind.disabled=!canAddEvidence;evidenceNote.disabled=!canAddEvidence;addEvidence.disabled=!canAddEvidence;
-   addEvidence.type="button";addEvidence.addEventListener("click",()=>void addPlanEvidence(action.id,kind.value,evidenceNote.value));
+   addEvidence.type="button";addEvidence.addEventListener("click",()=>{const row=addEvidence.closest(".ap-plan-evidence");void addPlanEvidence(action.id,row?.querySelector("input")?.value||"",row?.querySelector("textarea")?.value||"");});
    evidence.append(kind,evidenceNote,addEvidence);item.append(evidence);
    for(const entry of action.evidence||[])evidenceList.append(el("p","",String(entry.evidence_type||"شاهد")+" • "+String(entry.evidence_note||"")));
    item.append(evidenceList);actions.append(item);
@@ -1045,7 +1045,7 @@ async function updatePlanAction(actionId,status,resultNote){
 }
 async function addPlanEvidence(actionId,evidenceType,evidenceNote){
  const kind=String(evidenceType||"").trim(),note=String(evidenceNote||"").trim();
- if(kind.length<2||note.length<2){alert("اكتب نوع الشاهد ووصفه.");return;}
+ if(kind.length<2||note.length<2){$("improvementPlansStatus").textContent="اكتب نوع الشاهد ووصفه قبل الحفظ.";return;}
  const periodId=$("academicTerm").value;
  try{
   const response=await academicRequest("plan_evidence_add",{
