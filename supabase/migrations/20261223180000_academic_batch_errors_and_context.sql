@@ -259,3 +259,191 @@ grant execute on function public.academic_performance_record_import_errors(uuid,
 grant execute on function public.academic_performance_record_batch_error(uuid,text,text,text,text,jsonb,text) to service_role;
 grant execute on function public.academic_performance_resolve_batch_error(uuid,text) to service_role;
 
+
+
+-- Keep a partially failed batch visibly incomplete even when other sheets can be reviewed or approved.
+create or replace function public.academic_performance_finalize_import(
+  p_import_id uuid,
+  p_actor text
+)
+returns jsonb
+language plpgsql
+security invoker
+set search_path = pg_catalog
+as $$
+declare
+  v_import academic_performance.academic_imports%rowtype;
+  v_row_count integer;
+  v_matched integer;
+  v_ambiguous integer;
+  v_unmatched integer;
+  v_duplicates integer;
+begin
+  if p_import_id is null or length(btrim(coalesce(p_actor,''))) = 0 then
+    raise exception 'ACADEMIC_IMPORT_INVALID_INPUT';
+  end if;
+  select * into v_import from academic_performance.academic_imports
+   where id = p_import_id for update;
+  if not found then raise exception 'ACADEMIC_IMPORT_NOT_FOUND'; end if;
+  if v_import.status <> 'staged' then raise exception 'ACADEMIC_IMPORT_NOT_STAGED'; end if;
+
+  select count(*),
+         count(*) filter (where match_status in ('matched','manual')),
+         count(*) filter (where match_status = 'ambiguous'),
+         count(*) filter (where match_status in ('pending','unmatched'))
+    into v_row_count,v_matched,v_ambiguous,v_unmatched
+    from academic_performance.academic_results
+   where import_id = p_import_id;
+
+  if v_row_count = 0 then raise exception 'ACADEMIC_IMPORT_EMPTY'; end if;
+
+  select count(*) into v_duplicates from (
+    select student_id from academic_performance.academic_results
+     where import_id = p_import_id and student_id is not null
+     group by student_id having count(*) > 1
+  ) duplicates;
+
+  insert into academic_performance.academic_import_errors(import_id,source_row_number,error_code,severity,details)
+  select p_import_id,min(source_row_number),'duplicate_student_in_sheet','blocking',
+         jsonb_build_object('student_id',student_id,'source_rows',jsonb_agg(source_row_number order by source_row_number))
+    from academic_performance.academic_results
+   where import_id = p_import_id and student_id is not null
+   group by student_id having count(*) > 1;
+
+  update academic_performance.academic_imports
+     set row_count = v_row_count,matched_count = v_matched,
+         ambiguous_count = v_ambiguous,unmatched_count = v_unmatched,
+         status = 'review'
+   where id = p_import_id;
+
+  update academic_performance.academic_import_batches b
+     set status = case
+       when exists (
+         select 1 from academic_performance.academic_import_batch_errors e
+          where e.batch_id=b.id and e.severity='blocking' and e.resolved_at is null
+       ) then 'partially_failed'
+       when (select count(*) from academic_performance.academic_import_sources s where s.batch_id = b.id) < b.expected_file_count
+         then 'partially_failed'
+       else 'review' end,
+         completed_at = case
+           when (select count(*) from academic_performance.academic_import_sources s where s.batch_id = b.id) >= b.expected_file_count
+           then now() else completed_at end
+   where b.id = v_import.batch_id;
+
+  insert into academic_performance.academic_audit_events(event_type,actor_name,target_type,target_id,details)
+  values ('import_staged',p_actor,'academic_import',p_import_id::text,
+          jsonb_build_object('rows',v_row_count,'matched',v_matched,'ambiguous',v_ambiguous,
+                             'unmatched',v_unmatched,'duplicate_students',v_duplicates));
+
+  return jsonb_build_object(
+    'import_id',p_import_id,'row_count',v_row_count,'matched_count',v_matched,
+    'ambiguous_count',v_ambiguous,'unmatched_count',v_unmatched,'duplicate_students',v_duplicates,
+    'teacher_assignment_status',v_import.teacher_assignment_status
+  );
+end;
+$$;
+
+
+create or replace function public.academic_performance_approve_import(
+  p_import_id uuid,
+  p_actor text
+)
+returns jsonb
+language plpgsql
+security invoker
+set search_path = pg_catalog
+as $$
+declare
+  v_import academic_performance.academic_imports%rowtype;
+  v_unresolved integer;
+  v_blocking integer;
+  v_duplicates integer;
+  v_previous_ids uuid[];
+begin
+  if p_import_id is null or length(btrim(coalesce(p_actor,''))) = 0 then
+    raise exception 'ACADEMIC_APPROVAL_INVALID_INPUT';
+  end if;
+  select * into v_import from academic_performance.academic_imports
+   where id = p_import_id for update;
+  if not found or v_import.status <> 'review' then
+    raise exception 'ACADEMIC_IMPORT_NOT_REVIEWABLE';
+  end if;
+
+  select count(*) into v_unresolved
+    from academic_performance.academic_results
+   where import_id = p_import_id
+     and (student_id is null or match_status not in ('matched','manual'));
+  select count(*) into v_blocking
+    from academic_performance.academic_import_errors
+   where import_id = p_import_id and severity = 'blocking' and resolved_at is null;
+  select count(*) into v_duplicates from (
+    select student_id from academic_performance.academic_results
+     where import_id = p_import_id and student_id is not null
+     group by student_id having count(*) > 1
+  ) d;
+
+  if v_unresolved > 0 then raise exception 'ACADEMIC_IMPORT_HAS_UNRESOLVED_STUDENTS'; end if;
+  if v_blocking > 0 or v_duplicates > 0 then raise exception 'ACADEMIC_IMPORT_HAS_BLOCKING_ERRORS'; end if;
+  if v_import.teacher_assignment_status not in ('resolved','unassigned_confirmed') then
+    raise exception 'ACADEMIC_TEACHER_ASSIGNMENT_REQUIRES_REVIEW';
+  end if;
+
+  select array_agg(id) into v_previous_ids
+    from academic_performance.academic_imports
+   where academic_period_id = v_import.academic_period_id
+     and class_name = v_import.class_name
+     and subject_id = v_import.subject_id
+     and status = 'approved'
+     and id <> p_import_id;
+
+  update academic_performance.academic_imports
+     set status = 'superseded'
+   where academic_period_id = v_import.academic_period_id
+     and class_name = v_import.class_name
+     and subject_id = v_import.subject_id
+     and status = 'approved'
+     and id <> p_import_id;
+
+  update academic_performance.academic_imports
+     set status = 'approved',approved_by = p_actor,approved_at = now()
+   where id = p_import_id;
+
+  insert into academic_performance.academic_audit_events(event_type,actor_name,target_type,target_id,details)
+  values ('import_approved',p_actor,'academic_import',p_import_id::text,
+          jsonb_build_object('period_id',v_import.academic_period_id,'class_name',v_import.class_name,
+                             'subject_id',v_import.subject_id,'source_sha256',v_import.source_sha256,
+                             'superseded_import_ids',coalesce(to_jsonb(v_previous_ids),'[]'::jsonb)));
+
+  update academic_performance.academic_import_batches b
+     set status = case
+       when exists(
+         select 1 from academic_performance.academic_import_batch_errors e
+          where e.batch_id=b.id and e.severity='blocking' and e.resolved_at is null
+       ) then 'partially_failed'
+       when not exists(
+         select 1 from academic_performance.academic_imports i
+          where i.batch_id = b.id and i.status not in ('approved','superseded','rejected')
+       ) then 'approved'
+       else 'review' end,
+         approved_by = case when not exists(
+           select 1 from academic_performance.academic_import_batch_errors e
+            where e.batch_id=b.id and e.severity='blocking' and e.resolved_at is null
+         ) and not exists(
+           select 1 from academic_performance.academic_imports i
+            where i.batch_id = b.id and i.status not in ('approved','superseded','rejected')
+         ) then p_actor else approved_by end,
+         approved_at = case when not exists(
+           select 1 from academic_performance.academic_import_batch_errors e
+            where e.batch_id=b.id and e.severity='blocking' and e.resolved_at is null
+         ) and not exists(
+           select 1 from academic_performance.academic_imports i
+            where i.batch_id = b.id and i.status not in ('approved','superseded','rejected')
+         ) then now() else approved_at end
+   where b.id = v_import.batch_id;
+
+  return jsonb_build_object('ok',true,'import_id',p_import_id,'status','approved',
+                            'superseded_import_ids',coalesce(to_jsonb(v_previous_ids),'[]'::jsonb));
+end;
+$$;
+
+
