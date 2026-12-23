@@ -561,7 +561,12 @@ function renderPeriodAnalytics(data){
  if(!riskRows.length)risk.append(renderHistoryEmpty("لا توجد حالات تعثر في النتائج المعتمدة لهذه الفترة."));
  for(const student of riskRows){
   const item=el("article","ap-risk-item"),detail=el("div","");
-  detail.append(el("strong","",student.student_name||"طالب"),el("small","", "الشعب: "+(student.class_names||[]).join("، ")+" • المواد المتعثرة: "+(student.failed_subjects||[]).join("، ")));
+  const studentLink=el("button","ap-risk-student",student.student_name||"طالب");studentLink.type="button";
+  studentLink.addEventListener("click",()=>{
+   void loadStudentTimeline(Number(student.student_id),{student_name:student.student_name,class_name:(student.class_names||[]).join("، ")});
+   $("studentHistoryPanel").scrollIntoView({behavior:"smooth",block:"start"});
+  });
+  detail.append(studentLink,el("small","", "الشعب: "+(student.class_names||[]).join("، ")+" • المواد المتعثرة: "+(student.failed_subjects||[]).join("، ")));
   item.append(detail,el("span","ap-risk-count",count(Number(student.failed_subject_count)||0)+" مادة"));risk.append(item);
  }
  $("periodAnalyticsResults").hidden=false;
