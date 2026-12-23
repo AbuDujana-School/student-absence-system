@@ -27,6 +27,7 @@ declare
   v_report_result jsonb;
   v_report_list jsonb;
   v_report_snapshot jsonb;
+  v_report_scope_denied boolean := false;
   v_plan_action_result jsonb;
   v_plan_evidence_result jsonb;
   v_matches jsonb;
@@ -846,6 +847,21 @@ begin
      v_report_snapshot->'version'->'snapshot'->'summary'->>'pass_rate'<>'72' then
     raise exception 'Versioned report archive did not preserve snapshot and source: % / % / %',v_report_result,v_report_list,v_report_snapshot;
   end if;
+  v_report_list := public.academic_performance_list_reports(
+    v_period_id,array['1/9'],array['الرياضيات'],array['1/9'||chr(31)||'الرياضيات'],false
+  );
+  if jsonb_array_length(v_report_list)<>0 then
+    raise exception 'Report archive exposed a class report containing an unassigned subject: %',v_report_list;
+  end if;
+  begin
+    perform public.academic_performance_get_report_snapshot(
+      (v_report_result->>'id')::uuid,null,array['1/9'],array['الرياضيات'],
+      array['1/9'||chr(31)||'الرياضيات'],false
+    );
+  exception when others then
+    v_report_scope_denied:=true;
+  end;
+  if not v_report_scope_denied then raise exception 'Report snapshot retrieval did not enforce exact class-subject scope'; end if;
   v_subject_sync := public.academic_performance_sync_subjects_from_timetable();
   if not exists(
     select 1 from jsonb_array_elements(v_subject_sync->'subjects') as subject(value)
