@@ -4,6 +4,7 @@ const input=$("excelFiles"),drop=$("dropzone"),button=$("processFiles"),stageBut
 const gradeScalePanel=$("gradeScalePanel"),saveGradeScaleButton=$("saveGradeScale"),refreshImportsButton=$("refreshImports");
 const selected=[];
 const MAX_FILES_PER_BATCH=20,MAX_BATCH_BYTES=100*1024*1024,MAX_BATCH_ROWS=100000,MAX_BATCH_CELLS=1000000,WORKER_TIMEOUT_MS=120000;
+let selectedHistoryStudentId=null,historyOffset=0,historyNextOffset=null,historyBusy=false;
 let parsed=[],busy=false,currentBatchId=null,lastImports=[],batchStaged=false;
 function status(value){$("selectionSummary").textContent=value;}
 function bytes(value){return value<1024?value+" B":value<1048576?(value/1024).toFixed(1)+" KB":(value/1048576).toFixed(1)+" MB";}
@@ -116,13 +117,14 @@ function applyLiveBootstrap(data){
  liveBootstrap=data;
  const years=Array.isArray(data?.archive?.academic_years)?data.archive.academic_years:[];
  const classes=Array.isArray(data?.scope?.classes)?data.scope.classes:[];
- const yearSelect=$("academicYearSelect"),classSelect=$("classNameSelect");
+ const yearSelect=$("academicYearSelect"),classSelect=$("classNameSelect"),historyClassSelect=$("historyClass");
  yearSelect.replaceChildren();
  for(const year of years){
   yearSelect.append(option(year.label+" — "+(year.status==="active"?"العام الحالي":year.status==="planned"?"مخطط":"أرشيف"),year.id));
  }
  classSelect.replaceChildren();
- for(const className of classes)classSelect.append(option(className,className));
+ historyClassSelect.replaceChildren(option("اختر الشعبة","",true));
+ for(const className of classes){classSelect.append(option(className,className));historyClassSelect.append(option(className,className));}
  if(years.length){
   const active=years.find(year=>year.status==="active")||years[0];
   yearSelect.value=active.id;
@@ -431,6 +433,83 @@ async function loadImports(force=false){
  importsRequest={periodId,promise};
  try{await promise;}finally{if(importsRequest?.promise===promise)importsRequest=null;}
 }
+
+function renderHistoryEmpty(message){
+ const node=document.createElement("div");node.className="ap-history-empty";node.textContent=message;return node;
+}
+async function searchStudents(){
+ if(!liveBootstrap?.capabilities?.can_view){$("historySearchResults").replaceChildren(renderHistoryEmpty("يلزم فتح المنظومة من تطبيق المدرسة بجلسة مخولة."));return;}
+ const className=$("historyClass").value,query=$("historyQuery").value.trim();
+ if(!className||query.length<2){$("historySearchResults").replaceChildren(renderHistoryEmpty("اختر الشعبة واكتب حرفين على الأقل للبحث."));return;}
+ const button=$("searchStudent");button.disabled=true;
+ $("historySearchResults").replaceChildren(renderHistoryEmpty("جارٍ البحث في دليل الطلاب المصرح به…"));
+ $("historyTimeline").hidden=true;
+ try{
+  const data=await academicRequest("student_search",{class_name:className,query});
+  const students=Array.isArray(data.students)?data.students:[];
+  const results=$("historySearchResults");results.replaceChildren();
+  if(!students.length){results.append(renderHistoryEmpty("لم يُعثر على طالب مطابق في الشعبة المحددة."));return;}
+  for(const student of students){
+   const choice=document.createElement("button");choice.type="button";choice.className="ap-history-candidate";
+   const name=document.createElement("strong");name.textContent=String(student.student_name||"اسم غير متاح");
+   const cls=document.createElement("span");cls.textContent=String(student.class_name||className);
+   choice.append(name,cls);choice.addEventListener("click",()=>void loadStudentTimeline(Number(student.id),student));results.append(choice);
+  }
+ }catch(error){$("historySearchResults").replaceChildren(renderHistoryEmpty(error?.message||"تعذر البحث عن الطالب."));}
+ finally{button.disabled=false;}
+}
+function renderHistoryRecord(record){
+ const card=document.createElement("article");card.className="ap-history-record";
+ const year=document.createElement("div");year.className="ap-history-year";
+ year.textContent=String(record.academic_year_label||"عام غير محدد");
+ const period=document.createElement("small");period.textContent=record.term_code==="first"?"الفصل الدراسي الأول":record.term_code==="second"?"الفصل الدراسي الثاني":"فترة غير محددة";
+ year.append(period);
+ const detail=document.createElement("div");detail.className="ap-history-detail";
+ const subject=document.createElement("strong");subject.textContent=String(record.subject_name||"مادة غير محددة");
+ const meta=document.createElement("span");
+ const sourceName=String(record.source_name_snapshot||"");
+ const matchedName=String(record.matched_student_name_snapshot||"");
+ const nameText=sourceName&&matchedName&&sourceName!==matchedName?"اسم الكشف: "+sourceName+" • الاسم في دليل الطالب: "+matchedName:sourceName?"اسم الكشف: "+sourceName:"";
+ meta.textContent=[String(record.class_name||"شعبة غير محددة"),nameText].filter(Boolean).join(" • ");
+ detail.append(subject,meta);
+ const state=document.createElement("span");state.className="ap-history-state";
+ if(record.import_status==="superseded"){state.className+=" ap-history-state-warning";state.textContent="نسخة سابقة مصححة";}
+ else state.textContent=record.result_status==="included"?"نتيجة محتسبة":record.result_status==="absent"?"غائب":record.result_status==="transferred"?"منقول":record.result_status==="exempt"?"معفى":record.result_status==="withdrawn"?"منسحب":"حالة غير محتسبة";
+ detail.append(state);
+ const score=document.createElement("div");score.className="ap-history-score";
+ score.textContent=record.score==null?"—":String(record.score);
+ const max=document.createElement("small");max.textContent=record.max_score==null?"الدرجة":"من "+record.max_score;
+ score.append(max);
+ if(record.normalized_score!=null){const percent=document.createElement("small");percent.textContent=Number(record.normalized_score).toFixed(1)+"%";score.append(percent);}
+ card.append(year,detail,score);return card;
+}
+async function loadStudentTimeline(studentId,student=null,append=false){
+ if(!Number.isSafeInteger(studentId)||studentId<=0||historyBusy)return;
+ if(!append){selectedHistoryStudentId=studentId;historyOffset=0;historyNextOffset=null;$("historyRecords").replaceChildren();}
+ historyBusy=true;$("historyTimeline").hidden=false;$("loadMoreHistory").disabled=true;
+ if(student){$("historyStudentName").textContent=String(student.student_name||"السجل الأكاديمي");$("historyStudentCurrentClass").textContent="الشعبة الحالية: "+String(student.class_name||"—");}
+ $("historyRecords").append(renderHistoryEmpty(append?"جارٍ تحميل السجلات الأقدم…":"جارٍ تحميل السجل الأكاديمي عبر السنوات…"));
+ try{
+  const offset=append?historyOffset:0;
+  const data=await academicRequest("student_timeline",{student_id:studentId,include_versions:$("includePreviousVersions").checked,offset,limit:100});
+  const timeline=data.timeline;
+  if(!append&&timeline.current_student){
+   $("historyStudentName").textContent=String(timeline.current_student.current_name||student?.student_name||"السجل الأكاديمي");
+   $("historyStudentCurrentClass").textContent="الشعبة الحالية: "+String(timeline.current_student.current_class_name||student?.class_name||"—");
+  }
+  if(!append)$("historyRecords").replaceChildren();
+  const records=Array.isArray(timeline.records)?timeline.records:[];
+  for(const record of records)$("historyRecords").append(renderHistoryRecord(record));
+  if(!records.length&&!append)$("historyRecords").append(renderHistoryEmpty("لا توجد نتائج معتمدة لهذا الطالب ضمن الصلاحيات الحالية."));
+  historyNextOffset=timeline.next_offset==null?null:Number(timeline.next_offset);
+  historyOffset=historyNextOffset??offset+records.length;
+  $("loadMoreHistory").hidden=historyNextOffset==null;
+ }catch(error){
+  if(!append)$("historyRecords").replaceChildren(renderHistoryEmpty(error?.message||"تعذر تحميل السجل الأكاديمي."));
+  else $("historyRecords").append(renderHistoryEmpty(error?.message||"تعذر تحميل بقية السجلات."));
+ }finally{historyBusy=false;$("loadMoreHistory").disabled=false;}
+}
+
 function renderImportsList(){
  const list=$("importsList");list.replaceChildren();
  if(!lastImports.length){
@@ -519,4 +598,8 @@ stageButton?.addEventListener("click",()=>void stageFiles());
 saveGradeScaleButton?.addEventListener("click",()=>void saveGradeScale());
 $("gradeScaleSubject")?.addEventListener("change",()=>void loadGradeScale());
 refreshImportsButton?.addEventListener("click",()=>void loadImports(true));
+$("searchStudent")?.addEventListener("click",()=>void searchStudents());
+$("historyQuery")?.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();void searchStudents();}});
+$("loadMoreHistory")?.addEventListener("click",()=>{if(selectedHistoryStudentId!=null&&historyNextOffset!=null){historyOffset=historyNextOffset;void loadStudentTimeline(selectedHistoryStudentId,null,true);}});
+$("includePreviousVersions")?.addEventListener("change",()=>{if(selectedHistoryStudentId!=null)void loadStudentTimeline(selectedHistoryStudentId);});
 button.addEventListener("click",processFiles);updateSelection();void loadAcademicBootstrap();
