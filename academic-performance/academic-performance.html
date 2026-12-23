@@ -4,7 +4,7 @@
 <header class="ap-topbar"><a class="ap-brand" href="../index.html" aria-label="العودة إلى تطبيق المدرسة"><span class="ap-brand-mark">أد</span><span><strong>مدرسة أبو دجانة</strong><small>منظومة التحصيل الدراسي</small></span></a><div class="ap-topbar-meta"><span class="ap-dot"></span><span id="apiConnectionStatus">معاينة محلية — لا يتم رفع الملفات</span></div></header>
 <section class="ap-hero"><div class="ap-hero-copy"><div class="ap-eyebrow">ACADEMIC PERFORMANCE • OPERATIONS</div><h1>التحصيل الدراسي<br><em>وتحليل الأداء المدرسي</em></h1><p>قراءة النتائج بدقة، وربطها بالطالب والشعبة والمادة والفترة الأكاديمية، مع أرشيف يحفظ كل عام وفصل على حدة.</p><div class="ap-hero-tags"><span>أرشيف أكاديمي</span><span>استيراد جماعي</span><span>تحليل موثوق</span></div></div><div class="ap-hero-seal" aria-hidden="true"><span>AD</span><b>2026 / 2027</b><small>ACADEMIC ARCHIVE</small></div></section>
 <section class="ap-notice" role="status"><span class="ap-notice-icon">!</span><div><strong id="moduleNoticeTitle">التحقق من اتصال المدرسة</strong><p id="moduleNoticeMessage">تُقرأ الملفات داخل عامل مستقل. لن تُحفظ النتائج أو تعتمد قبل التحقق من الصلاحيات وربط الأسماء والمعايير الرسمية.</p></div></section>
-<section class="ap-section-head"><div><span class="ap-kicker">01 / IMPORT WORKSPACE</span><h2>استيراد كشوف النتائج</h2><p>اختر الفترة والشعبة ثم أرفق كشوف المواد دفعة واحدة.</p></div><span class="ap-step">01 — 03</span></section>
+<section id="importWorkspace" class="ap-section-head"><div><span class="ap-kicker">01 / IMPORT WORKSPACE</span><h2>استيراد كشوف النتائج</h2><p>اختر الفترة والشعبة ثم أرفق كشوف المواد دفعة واحدة.</p></div><span class="ap-step">01 — 03</span></section>
 <section class="ap-card ap-context-card"><div class="ap-card-title"><span class="ap-icon">◷</span><div><h3>السياق الأكاديمي</h3><p>كل كشف مرتبط بعام وفصل وشعبة محددة.</p></div></div><div class="ap-context-grid"><label>العام الدراسي
 <input id="academicYear" type="text" inputmode="numeric" placeholder="مثال: 2026/2027" maxlength="9" autocomplete="off">
 <select id="academicYearSelect" hidden aria-label="العام الدراسي المخزن في الأرشيف"></select>
@@ -12,6 +12,9 @@
 <input id="className" type="text" placeholder="اكتب رمز الشعبة المخزن كما هو" maxlength="40" autocomplete="off">
 <select id="classNameSelect" hidden aria-label="الشعبة حسب دليل المدرسة"></select>
 </label></div><p class="ap-hint">لن يُعاد تنسيق رمز الشعبة أو قلب ترتيبه. يجب أن يطابق النص المخزن في دليل المدرسة حرفياً.</p></section>
+<nav class="ap-workspace-nav" aria-label="التنقل في منظومة التحصيل">
+<a href="#importWorkspace">استيراد النتائج</a><a href="#importsPanel">الاستيرادات والأرشيف</a><a href="#studentHistoryPanel">السجل الأكاديمي للطالب</a>
+</nav>
 <section id="gradeScalePanel" class="ap-card ap-scale-card" hidden>
  <div class="ap-card-title"><span class="ap-icon ap-icon-gold">▤</span><div><h3>المعيار الإحصائي للفترة</h3><p>يُحفظ لكل فترة ومادة وشعبة، ولا تُستخدم حدود تجريبية أو قيم مفترضة.</p></div></div>
  <div class="ap-context-grid">
@@ -31,6 +34,23 @@
  <div class="ap-section-head ap-results-head"><div><span class="ap-kicker">03 / SAVED IMPORTS</span><h2>الاستيرادات المحفوظة</h2><p>تظهر هنا نسخ المواد وحالة مراجعتها في الفترة المحددة.</p></div><button id="refreshImports" type="button" class="ap-secondary">تحديث القائمة</button></div>
  <div id="importsList" class="ap-file-list"></div>
  <div id="importDetailPanel" class="ap-card" hidden></div>
+</section>
+<section id="studentHistoryPanel" class="ap-card ap-history-panel">
+ <div class="ap-card-title"><span class="ap-icon ap-icon-gold">◎</span><div><h3>السجل الأكاديمي المتصل للطالب</h3><p>تتبّع أداء الطالب عبر الصفوف التاسع والعاشر والحادي عشر والثاني عشر، مع الاحتفاظ بأسماء وشعب كل فترة كما سُجلت.</p></div></div>
+ <div class="ap-history-search">
+  <label>الشعبة الحالية<select id="historyClass"><option value="">اختر الشعبة</option></select></label>
+  <label>اسم الطالب<input id="historyQuery" type="search" maxlength="120" placeholder="اكتب الاسم الكامل أو جزءاً منه" autocomplete="off"></label>
+  <button id="searchStudent" class="ap-primary" type="button">بحث عن الطالب</button>
+ </div>
+ <p class="ap-hint">يبحث النظام في دليل الشعبة المصرح بها، ثم يعرض السجل باستخدام هوية الطالب الداخلية؛ اختلاف الاسم أو انتقال الشعبة لا ينشئ ملفاً أكاديمياً جديداً.</p>
+ <div id="historySearchResults" class="ap-history-results" aria-live="polite"></div>
+ <div id="historyTimeline" class="ap-history-timeline" hidden>
+  <div class="ap-history-toolbar"><div><strong id="historyStudentName">—</strong><span id="historyStudentCurrentClass"></span></div>
+   <label class="ap-history-versions"><input id="includePreviousVersions" type="checkbox"> إظهار النسخ السابقة المصححة</label>
+  </div>
+  <div id="historyRecords" class="ap-history-records"></div>
+  <button id="loadMoreHistory" class="ap-secondary" type="button" hidden>عرض سجلات أقدم</button>
+ </div>
 </section>
 <footer class="ap-footer"><span>مدرسة أبو دجانة • منظومة التحصيل الدراسي</span><span>دقة البيانات قبل المؤشرات</span></footer></main>
 <script src="./academic-import-core.js"></script><script type="module" src="./academic-performance.js"></script></body></html>
