@@ -180,7 +180,7 @@
 .ap-plan-action-controls select,.ap-plan-action-controls textarea,.ap-plan-evidence input{min-width:0;padding:7px;border:1px solid #d8e4dd;border-radius:8px;background:#fff;color:#31515b;font-size:10px}
 .ap-plan-action-controls textarea{min-height:38px;resize:vertical}
 .ap-plan-evidence{display:grid;grid-template-columns:120px 1fr auto;gap:7px;margin-top:7px}
-.ap-plan-evidence input{width:100%}
+.ap-plan-evidence input,.ap-plan-evidence textarea{width:100%;min-height:40px;padding:7px;border:1px solid #d8e4dd;border-radius:8px;background:#fff;color:#31515b;font-size:10px;resize:vertical}
 .ap-plan-evidence-list{margin-top:7px;color:#72888c;font-size:9px}
 .ap-plan-buttons{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
 @media(max-width:650px){.ap-plan-grid{grid-template-columns:1fr}.ap-plan-action-controls,.ap-plan-evidence{grid-template-columns:1fr}.ap-plan-action-controls button,.ap-plan-evidence button{justify-self:start}}
