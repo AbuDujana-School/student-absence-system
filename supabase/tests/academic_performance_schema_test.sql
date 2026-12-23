@@ -138,7 +138,7 @@ begin
      not has_function_privilege('service_role','public.academic_performance_list_improvement_plans(uuid,text[],text[],boolean)','EXECUTE') then
     raise exception 'Improvement plan list RPC grants are not service-role-only';
   end if;
-  if has_function_privilege('anon','public.academic_performance_save_report_snapshot(uuid,uuid,uuid[],text,text,text,text,jsonb,jsonb,text[],text[],boolean,text)','EXECUTE') or
+  if has_function_privilege('anon','public.academic_performance_save_report_snapshot(uuid,uuid,uuid[],text,text,text,text,jsonb,jsonb,text[],text[],text[],boolean,text)','EXECUTE') or
      has_function_privilege('authenticated','public.academic_performance_save_report_snapshot(uuid,uuid,uuid[],text,text,text,text,jsonb,jsonb,text[],text[],boolean,text)','EXECUTE') or
      not has_function_privilege('service_role','public.academic_performance_save_report_snapshot(uuid,uuid,uuid[],text,text,text,text,jsonb,jsonb,text[],text[],boolean,text)','EXECUTE') then
     raise exception 'Report snapshot RPC grants are not service-role-only';
@@ -838,10 +838,10 @@ begin
   v_report_result := public.academic_performance_save_report_snapshot(
     null,v_period_id,array[v_period_id],'overall','class','1/9','التقرير العام للشعبة',
     '{"summary":{"student_count":25,"pass_rate":72},"sections":[]}'::jsonb,
-    '{"generated_for_test":true}'::jsonb,array['1/9'],array['اللغة العربية'],false,'معلم اختبار'
+    '{"generated_for_test":true}'::jsonb,array['1/9'],array['اللغة العربية'],array['1/9'||chr(31)||'اللغة العربية'],false,'معلم اختبار'
   );
-  v_report_list := public.academic_performance_list_reports(v_period_id,array['1/9'],array['اللغة العربية'],false);
-  v_report_snapshot := public.academic_performance_get_report_snapshot((v_report_result->>'id')::uuid,null,array['1/9'],array['اللغة العربية'],false);
+  v_report_list := public.academic_performance_list_reports(v_period_id,array['1/9'],array['اللغة العربية'],array['1/9'||chr(31)||'اللغة العربية'],false);
+  v_report_snapshot := public.academic_performance_get_report_snapshot((v_report_result->>'id')::uuid,null,array['1/9'],array['اللغة العربية'],array['1/9'||chr(31)||'اللغة العربية'],false);
   if v_report_result->>'version'<>'1' or jsonb_array_length(v_report_list)<>1 or
      v_report_snapshot->'version'->'snapshot'->'summary'->>'pass_rate'<>'72' then
     raise exception 'Versioned report archive did not preserve snapshot and source: % / % / %',v_report_result,v_report_list,v_report_snapshot;
