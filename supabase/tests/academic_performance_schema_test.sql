@@ -262,7 +262,7 @@ begin
   end if;
   update public.teachers set permissions='{}'::jsonb where id=7;
   v_request_context := public.academic_performance_get_request_context(7,'معلم اختبار',false,false);
-  if v_request_context->'grant' is not null or jsonb_array_length(v_request_context->'scope'->'classes')<>0 then
+  if coalesce(v_request_context->'grant','null'::jsonb)<>'null'::jsonb or jsonb_array_length(v_request_context->'scope'->'classes')<>0 then
     raise exception 'Removing the main application academic entry permission did not revoke module access: %',v_request_context;
   end if;
   update public.teachers set permissions='{"academicPerformance":true}'::jsonb where id=7;
