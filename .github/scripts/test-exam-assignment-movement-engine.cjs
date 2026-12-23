@@ -431,8 +431,8 @@ assert.match(html, /activeWorkspace\.independentLedgers = cloneExamIndependentLe
 assert.match(html, /reserveTeacherAssignments: officialLedgers\.reserveTeacherAssignments/);
 assert.match(html, /independentLedgersBase/);
 assert.match(html, /setLiveExamIndependentLedgers\(getOfficialExamIndependentLedgers\(\)\)/);
-assert.match(html, /const commitLedgers = cloneExamIndependentLedgers/);
-assert.match(html, /canonicalExamJson\(baseLedgers\) !== canonicalExamJson\(getOfficialExamIndependentLedgers\(\)\)/);
+assert.match(html, /const commitLedgers = draftLedgersChanged \? draftLedgers : latestOfficialLedgers/);
+assert.match(html, /canonicalExamJson\(latestOfficialLedgers\) !== canonicalExamJson\(baseLedgers\)/);
 assert.match(edge, /const draftLedgers = isPlainObject\(currentEditWorkspace\?\.independentLedgers\)/);
 assert.match(edge, /const draftBaseLedgers = isPlainObject\(currentEditWorkspace\?\.independentLedgersBase\)/);
 assert.match(edge, /const draftReserveAssignments = Array\.isArray\(draftLedgers\?\.reserveTeacherAssignments\)/);
