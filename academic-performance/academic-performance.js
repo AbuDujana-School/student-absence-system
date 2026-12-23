@@ -778,7 +778,7 @@ async function generateAcademicReport(){
     const planRows=plans.map(plan=>({title:plan.title,scope:plan.scope_type+" • "+plan.scope_key,status:plan.status,focus_area:plan.focus_area,actions:(plan.actions||[]).length,approved_by:plan.approved_by||"—"}));
     sections.push(reportTableSection("خطط التحسين وحالة اعتمادها",["الخطة","النطاق","الحالة","مجال التركيز","الإجراءات","اعتمدها"],["title","scope","status","focus_area","actions","approved_by"],planRows));
     if(type==="supervisory_visit_pack"){
-     sections.unshift(reportTableSection("مؤشرات التحصيل",["المؤشر","القيمة"],["metric","value"],reportSummaryRows(summary)));
+     if(scopeType==="school"||scopeType==="class")sections.unshift(reportTableSection("مؤشرات التحصيل",["المؤشر","القيمة"],["metric","value"],reportSummaryRows(summary)));
      sections.push(reportTableSection("مجالات المتابعة النسبية",["المادة","الشعبة","نسبة النجاح","متوسط المادة","الفرق"],["subject_name","class_name","pass_rate","subject_pass_rate","pass_rate_difference"],analytics.relative_followups||[]));
      sections.push(reportTableSection("الطلاب الذين يحتاجون متابعة",["الطالب","عدد المواد المتعثرة","المواد"],["student_name","failed_subject_count","failed_subjects"],risk.map(row=>({...row,failed_subjects:(row.failed_subjects||[]).join("، ")}))));
     }
