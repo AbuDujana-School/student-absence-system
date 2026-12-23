@@ -3393,17 +3393,17 @@
     return context.teachers.map(person => {
       const id = String(person.id);
       const source = sourceById.get(id);
-      // Personal absence/exemption, correction release and Grade 12 duty are
-      // hard availability constraints. Priority candidates may bypass a same-day
-      // task conflict (committee, floor monitor, special committee or another
-      // reserve period), but must never bypass these hard exclusions.
+      // Personal absence/exemption, a reserve in another period, correction
+      // release and Grade 12 duty are hard availability constraints. Priority
+      // candidates may bypass same-day committee, floor-monitor or special-duty
+      // conflicts, but must never bypass these hard exclusions.
       const hardUnavailableReason = !source ? 'المعلم غير موجود في دليل المعلمين' :
         hasTeacherDayException(source, keyDate) ? 'لديه استثناء أو إعفاء في هذا اليوم' :
+        reserveIdsOtherPeriods.has(id) ? 'محفوظ في الاحتياط بفترة أخرى من اليوم' :
         hasCorrectionDuty(source) ? 'لديه تفريغ تصحيح في هذا اليوم' :
         (typeof isTeacherAssignedToGrade12OnDateForTeacher === 'function' &&
           isTeacherAssignedToGrade12OnDateForTeacher(source, keyDate)) ? 'لديه تكليف للصف الثاني عشر في هذا اليوم' : '';
-      const dutyConflictReason = reserveIdsOtherPeriods.has(id) ? 'محفوظ في الاحتياط بفترة أخرى من اليوم' :
-        committeeIds.has(id) ? 'لديه مراقبة لجنة في اليوم نفسه' :
+      const dutyConflictReason = committeeIds.has(id) ? 'لديه مراقبة لجنة في اليوم نفسه' :
         floorIds.has(id) ? 'لديه تكليف مراقب دور في اليوم نفسه' :
         specialIds.has(id) ? 'لديه تكليف لجنة خاصة في اليوم نفسه' : '';
       const reason = hardUnavailableReason || dutyConflictReason;
