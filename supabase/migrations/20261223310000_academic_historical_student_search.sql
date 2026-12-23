@@ -1,4 +1,7 @@
 -- Search current roster and historical approved results by stable student ID.
+create index if not exists academic_imports_class_history_search_idx
+  on academic_performance.academic_imports(class_name,status,subject_id,created_at desc)
+  where status in ('approved','superseded');
 -- Current identity is shown only when the current class is within the caller's authorized class scope.
 create or replace function public.academic_performance_search_students_scoped(
   p_class_name text,
@@ -43,6 +46,7 @@ as $$
     left join public.students current_student on current_student.id=r.student_id
     cross join query_value q
     where i.class_name=p_class_name
+      and length(btrim(coalesce(p_query,'')))>=2
       and i.status in ('approved','superseded')
       and r.student_id is not null
       and r.result_status='included'
