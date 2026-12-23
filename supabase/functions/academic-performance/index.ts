@@ -236,7 +236,7 @@ async function processUploadedSource(file:File,batchId:string,body:Record<string
   const {data:created,error:createError}=await db.rpc("academic_performance_create_sheet_import",{
    p_batch_id:batchId,p_source_id:source.id,p_subject_id:selection.subject.id,p_sheet_name:sheet.sheet_name,
    p_parser_version:"1.0.0",p_columns_map:sheet.columns_map||{},p_grade_scale_snapshot:scaleSnapshot,
-   p_timetable_version_id:scope.timetableVersionId,p_teacher_assignment_status:"historical_review",p_teacher_assignments:[],p_actor:principal.name
+   p_timetable_version_id:typeof batch.timetable_version_id==="string"?batch.timetable_version_id:null,p_teacher_assignment_status:"historical_review",p_teacher_assignments:[],p_actor:principal.name
   });
   if(createError||!record(created)){
    await db.rpc("academic_performance_record_batch_error",{p_batch_id:batchId,p_file_name:fileName,
@@ -514,8 +514,7 @@ async function handle(req:Request):Promise<Response>{
    if(!record(scale)||scale.pass_mark==null||!Array.isArray(scale.grade_definitions)||!scale.grade_definitions.length){
     return reply(409,{error:"لم يُضبط معيار النجاح وشرائح التقديرات لهذه الفترة والمادة والشعبة بعد."});
    }
-   const timetableId=String(body.timetable_version_id||"");
-   const validTimetable=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(timetableId)?timetableId:null;
+   const validTimetable=typeof batch.timetable_version_id==="string"?batch.timetable_version_id:null;
    const {data,error}=await db.rpc("academic_performance_create_sheet_import",{
     p_batch_id:batchId,p_source_id:sourceId,p_subject_id:subjectId,p_sheet_name:sheetName,
     p_parser_version:"1.0.0",p_columns_map:record(body.columns_map)?body.columns_map:{},
