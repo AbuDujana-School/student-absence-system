@@ -177,8 +177,8 @@ begin
   );
   v_request_context := public.academic_performance_get_request_context(7,'معلم اختبار',false,false);
   if v_request_context->'grant'->>'can_view'<>'true' or
-     jsonb_array_length(v_request_context->'scope'->'classes')<>4 or
-     jsonb_array_length(v_request_context->'scope'->'class_subjects')<>4 or
+     jsonb_array_length(v_request_context->'scope'->'classes')<>5 or
+     jsonb_array_length(v_request_context->'scope'->'class_subjects')<>5 or
      v_request_context->'scope'->'subjects'<>'["اللغة العربية"]'::jsonb or
      v_request_context->'scope'->>'active_timetable_id'<>'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' or
      v_request_context->'archive'<>'{}'::jsonb then
@@ -207,7 +207,7 @@ begin
   v_scope := public.academic_performance_get_timetable_scope(
     null,'',true,false,ARRAY[]::text[]
   );
-  if jsonb_array_length(v_scope->'classes') <> 4 then
+  if jsonb_array_length(v_scope->'classes') <> 5 then
     raise exception 'General admin compact scope returned the wrong class count: %',v_scope;
   end if;
   if not exists(
@@ -220,7 +220,7 @@ begin
     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','معلم اختبار',false,true,array['اللغة العربية']
   );
   if jsonb_array_length(v_scope->'classes') <> 4 or
-     jsonb_array_length(v_scope->'class_subjects') <> 4 or
+     jsonb_array_length(v_scope->'class_subjects') <> 5 or
      v_scope->'subjects' <> '["اللغة العربية"]'::jsonb then
     raise exception 'Subject-leader scope must span school classes for the approved subject only: %',v_scope;
   end if;
