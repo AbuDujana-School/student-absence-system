@@ -47,7 +47,7 @@ begin
   if p_report_type in ('term_comparison','year_comparison') and cardinality(v_period_ids)<2 then
     raise exception 'ACADEMIC_REPORT_COMPARISON_PERIODS_REQUIRED';
   end if;
-  if p_report_type not in ('term_comparison','year_comparison') and cardinality(v_period_ids)<>1 then
+  if p_report_type not in ('term_comparison','year_comparison','student_profile') and cardinality(v_period_ids)<>1 then
     raise exception 'ACADEMIC_REPORT_SINGLE_PERIOD_REQUIRED';
   end if;
 
