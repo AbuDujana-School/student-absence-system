@@ -60,3 +60,45 @@
 .ap-overview-approved strong{color:#17745c}
 @media(max-width:760px){.ap-overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:420px){.ap-overview-card{padding:13px}.ap-overview-card strong{font-size:23px}.ap-overview-heading{align-items:start;flex-direction:column}}
+
+.ap-review-header{display:flex;justify-content:space-between;align-items:start;gap:14px;margin-bottom:16px}
+.ap-review-header h3{margin:0;color:#183c4d;font-size:17px;font-weight:1000}
+.ap-review-header p{margin:5px 0 0;color:#778b90;font-size:10px}
+.ap-review-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:12px 0}
+.ap-review-metric{padding:12px;border:1px solid #e0eae5;border-radius:13px;background:#f8fbf8}
+.ap-review-metric span{display:block;color:#6c8186;font-size:9px;font-weight:900}
+.ap-review-metric strong{display:block;margin:6px 0;color:#175c50;font-size:20px;font-weight:1000}
+.ap-review-metric small{color:#89999a;font-size:9px}
+.ap-grade-distribution,.ap-assignment-box{margin:16px 0;padding:13px;border:1px solid #e0eae5;border-radius:14px;background:#fbfdfb}
+.ap-grade-distribution h4,.ap-assignment-box h4{margin:0 0 10px;color:#2d5260;font-size:11px;font-weight:1000}
+.ap-grade-chips{display:flex;gap:7px;flex-wrap:wrap}
+.ap-grade-chip{padding:8px 12px;border:1px solid #d9e8df;border-radius:10px;background:#edf6ef;color:#1b6652;font-size:10px;font-weight:900;cursor:pointer}
+.ap-assignment-box{display:flex;align-items:start;gap:10px;flex-wrap:wrap}
+.ap-assignment-box h4{width:100%}
+.ap-assignment-box p{flex:1 1 100%;margin:0;color:#73888d;font-size:10px}
+.ap-review-table-wrap{width:100%;overflow:auto;border:1px solid #e1e9e5;border-radius:13px}
+.ap-review-table{width:100%;min-width:850px;border-collapse:collapse;font-size:10px;text-align:right}
+.ap-review-table th{padding:11px;background:#edf4ef;color:#506b70;font-weight:1000;white-space:nowrap}
+.ap-review-table td{padding:10px;border-top:1px solid #edf1ee;color:#47616b;vertical-align:top}
+.ap-review-student strong{display:block;color:#1d4655;font-size:10px}
+.ap-review-student small{display:block;margin-top:4px;color:#87979a;font-size:9px}
+.ap-review-score{font-weight:1000;white-space:nowrap}
+.ap-review-match{min-width:210px}
+.ap-match-state{display:inline-block;padding:4px 7px;border-radius:7px;font-size:9px;font-weight:900}
+.ap-match-state.is-matched{background:#e8f3eb;color:#347052}
+.ap-match-state.is-pending{background:#fff2df;color:#926d32}
+.ap-match-tools{display:grid;gap:6px;margin-top:7px}
+.ap-review-select,.ap-review-input{width:100%;min-width:0;min-height:34px;padding:6px 8px;border:1px solid #d6e2dc;border-radius:8px;background:white;color:#31515b;font-size:10px}
+.ap-teacher-select{min-width:220px;min-height:100px}
+.ap-match-tools button,.ap-link-button{justify-self:start}
+.ap-link-button{padding:6px 10px;border:1px solid #c8ded2;border-radius:8px;background:#eaf5ed;color:#28634f;font-size:9px;font-weight:900}
+.ap-match-note{color:#8a6a36;font-size:9px}
+.ap-review-warning{padding:10px;border:1px solid #f1dfb9;border-radius:10px;background:#fff8e9;color:#8b692f;font-size:10px}
+.ap-review-muted,.ap-review-error,.ap-review-empty{padding:10px;color:#788c91;font-size:10px}
+.ap-review-error{color:#a04444}
+.ap-import-actions{display:flex;justify-content:flex-end;gap:9px;flex-wrap:wrap;margin-top:16px}
+.ap-grade-student-list{display:grid;gap:6px}
+.ap-grade-student{display:flex;justify-content:space-between;gap:12px;padding:10px;border-bottom:1px solid #e7efea;color:#355563;font-size:10px}
+.ap-grade-student strong{font-weight:900}
+.ap-grade-student span{color:#6c8588;white-space:nowrap}
+@media(max-width:620px){.ap-review-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.ap-review-header{flex-direction:column}.ap-review-header button{align-self:flex-end}.ap-grade-student{align-items:start;flex-direction:column}}
