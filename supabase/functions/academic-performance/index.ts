@@ -65,7 +65,7 @@ function safeErrorCode(error:unknown):string{
  return message.match(/\bACADEMIC_[A-Z0-9_]+\b/)?.[0]||"UNEXPECTED_ERROR";
 }
 const SCOPE_ACTIONS=new Set([
- "bootstrap","roster","student_timeline","period_analytics","period_comparison","resolve_student_match","verify_teacher_assignments",
+ "bootstrap","roster","student_timeline","period_analytics","period_comparison","plan_list","plan_save","plan_approve","plan_action_update","plan_evidence_add","resolve_student_match","verify_teacher_assignments",
  "create_import_batch","record_batch_error","upload_source","create_sheet_import","stage_import_rows",
  "record_import_errors","correct_result","finalize_import","import_review","import_analytics",
  "approve_import","list_imports","grade_students","student_search","grade_scale","teacher_candidates","import_detail"
@@ -399,9 +399,14 @@ async function handle(req:Request):Promise<Response>{
    const scopeType=String(body.scope_type||""),scopeKey=String(body.scope_key||"").trim();
    if(!principal.isGeneralAdmin&&!((scopeType==="class"&&scope.classes.includes(scopeKey))||(scopeType==="subject"&&scope.subjects.includes(scopeKey))))
     return reply(403,{error:"نطاق الخطة خارج صلاحياتك."});
-   const actions=Array.isArray(body.actions)?body.actions.slice(0,20):[];
+   const periodId=String(body.period_id||"");
+   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(periodId))return reply(400,{error:"الفترة الدراسية غير صالحة."});
+   const planId=body.plan_id?String(body.plan_id):null;
+   if(planId&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(planId))return reply(400,{error:"معرّف الخطة غير صالح."});
+   if(Array.isArray(body.actions)&&body.actions.length>20)return reply(400,{error:"الحد الأقصى عشرون إجراءً لكل خطة."});
+   const actions=Array.isArray(body.actions)?body.actions:[];
    const {data,error}=await db.rpc("academic_performance_save_improvement_plan",{
-    p_plan_id:body.plan_id||null,p_period_id:body.period_id,p_scope_type:scopeType,p_scope_key:scopeKey,
+    p_plan_id:planId,p_period_id:periodId,p_scope_type:scopeType,p_scope_key:scopeKey,
     p_title:String(body.title||""),p_focus_area:String(body.focus_area||""),
     p_baseline_snapshot:record(body.baseline_snapshot)?body.baseline_snapshot:{},
     p_target_snapshot:record(body.target_snapshot)?body.target_snapshot:{},
@@ -414,8 +419,10 @@ async function handle(req:Request):Promise<Response>{
   }
   if(body.action==="plan_approve"){
    if(!scope.canApprove&&!principal.isGeneralAdmin)return reply(403,{error:"اعتماد خطط التحسين يتطلب صلاحية الاعتماد."});
+   const planId=String(body.plan_id||"");
+   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(planId))return reply(400,{error:"معرّف الخطة غير صالح."});
    const {data,error}=await db.rpc("academic_performance_transition_improvement_plan",{
-    p_plan_id:body.plan_id,p_new_status:String(body.status||"approved"),
+    p_plan_id:planId,p_new_status:String(body.status||"approved"),
     p_allowed_class_names:principal.isGeneralAdmin?null:scope.classes,
     p_allowed_subject_names:principal.isGeneralAdmin?null:scope.subjects,
     p_is_general_admin:principal.isGeneralAdmin,p_actor:principal.name
@@ -425,8 +432,10 @@ async function handle(req:Request):Promise<Response>{
   }
   if(body.action==="plan_action_update"){
    if(!scope.canApprove&&!principal.isGeneralAdmin)return reply(403,{error:"تحديث إجراءات الخطة يتطلب صلاحية الاعتماد."});
+   const actionId=String(body.action_id||"");
+   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(actionId))return reply(400,{error:"معرّف الإجراء غير صالح."});
    const {data,error}=await db.rpc("academic_performance_update_plan_action",{
-    p_action_id:body.action_id,p_status:String(body.status||"pending"),p_result_note:String(body.result_note||""),
+    p_action_id:actionId,p_status:String(body.status||"pending"),p_result_note:String(body.result_note||""),
     p_allowed_class_names:principal.isGeneralAdmin?null:scope.classes,
     p_allowed_subject_names:principal.isGeneralAdmin?null:scope.subjects,
     p_is_general_admin:principal.isGeneralAdmin,p_actor:principal.name
@@ -436,8 +445,10 @@ async function handle(req:Request):Promise<Response>{
   }
   if(body.action==="plan_evidence_add"){
    if(!scope.canApprove&&!principal.isGeneralAdmin)return reply(403,{error:"توثيق أدلة الخطة يتطلب صلاحية الاعتماد."});
+   const actionId=String(body.action_id||"");
+   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(actionId))return reply(400,{error:"معرّف الإجراء غير صالح."});
    const {data,error}=await db.rpc("academic_performance_add_plan_evidence",{
-    p_action_id:body.action_id,p_evidence_type:String(body.evidence_type||""),
+    p_action_id:actionId,p_evidence_type:String(body.evidence_type||""),
     p_evidence_note:String(body.evidence_note||""),
     p_allowed_class_names:principal.isGeneralAdmin?null:scope.classes,
     p_allowed_subject_names:principal.isGeneralAdmin?null:scope.subjects,
