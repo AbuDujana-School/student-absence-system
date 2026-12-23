@@ -1366,7 +1366,7 @@
 <script src="./exam-command-assignment-movement-engine.js?v=20261222-cross-duty-rotation-1"></script>
 <script src="./exam-command-interactive-editor.js?v=20261222-cross-duty-rotation-2"></script>
 <script src="./exam-command-special-committee.js?v=20261218-special-session-overlap-3"></script>
-<script src="./exam-command-floor-monitor-manager.js?v=20261221-floor-monitor-legacy-subject-key-1"></script>
+<script src="./exam-command-floor-monitor-manager.js?v=20261223-floor-monitor-period-selectors-1"></script>
 <script src="./exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1"></script>
 <script src="./exam-command-print-gates.js?v=20261214-unconditional-print-2"></script>
 <script src="./exam-command-print-center.js?v=20261221-signature-word-native-2"></script>
@@ -3564,6 +3564,18 @@
           }
         } else {
           setLiveExamIndependentLedgers(ledgers);
+        }
+        // A teacher moved out of a committee and placed into the independently
+        // saved reserve/floor ledger is no longer awaiting reassignment in the
+        // editor's temporary-hold pool. Keep the live draft and its persisted
+        // editor state aligned so approval does not mistake a real duty for an
+        // unassigned teacher.
+        const holdsResolved = window.ExamInteractiveAssignmentEditor
+          ?.resolveAssignedIndependentDutyHolds?.(ledgers) === true;
+        if (holdsResolved && active) {
+          active.editorState =
+            window.ExamInteractiveAssignmentEditor?.getPersistentState?.() ||
+            active.editorState || { temporaryHoldIds:[], stagedSeatKeys:[] };
         }
         return true;
       },

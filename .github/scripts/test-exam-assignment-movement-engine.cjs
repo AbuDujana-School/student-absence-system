@@ -431,8 +431,8 @@ assert.match(html, /activeWorkspace\.independentLedgers = cloneExamIndependentLe
 assert.match(html, /reserveTeacherAssignments: officialLedgers\.reserveTeacherAssignments/);
 assert.match(html, /independentLedgersBase/);
 assert.match(html, /setLiveExamIndependentLedgers\(getOfficialExamIndependentLedgers\(\)\)/);
-assert.match(html, /const commitLedgers = cloneExamIndependentLedgers/);
-assert.match(html, /canonicalExamJson\(baseLedgers\) !== canonicalExamJson\(getOfficialExamIndependentLedgers\(\)\)/);
+assert.match(html, /const commitLedgers = draftLedgersChanged \? draftLedgers : latestOfficialLedgers/);
+assert.match(html, /canonicalExamJson\(latestOfficialLedgers\) !== canonicalExamJson\(baseLedgers\)/);
 assert.match(edge, /const draftLedgers = isPlainObject\(currentEditWorkspace\?\.independentLedgers\)/);
 assert.match(edge, /const draftBaseLedgers = isPlainObject\(currentEditWorkspace\?\.independentLedgersBase\)/);
 assert.match(edge, /const draftReserveAssignments = Array\.isArray\(draftLedgers\?\.reserveTeacherAssignments\)/);
@@ -458,7 +458,7 @@ assert.match(html, /get revision\(\) \{ return Number\(examCloudRevision\) \|\| 
 assert.ok(sw.includes("./exam-command-assignment-movement-engine.js?v=20261222-cross-duty-rotation-1"));
 assert.ok(sw.includes("./exam-command-interactive-editor.js?v=20261222-cross-duty-rotation-2"));
 assert.ok(sw.includes("./exam-command-cloud.js?v=20261222-cross-duty-rotation-1"));
-assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v390'"));
+assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v391'"));
 assert.ok(sw.includes("const RUNTIME_CACHE = 'abudujana-static-v253'"));
 assert.ok(index.includes('content="2026-12-22-same-day-duty-swap-1"'));
 assert.ok(index.includes('./sw.js?v=20261222-same-day-duty-swap-1'));
