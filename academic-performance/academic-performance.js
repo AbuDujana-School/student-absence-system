@@ -12,6 +12,8 @@ const ACADEMIC_API_URL="https://ylsocrvwqibptuwfzbke.supabase.co/functions/v1/ac
 const ACADEMIC_API_KEY="sb_publishable_xHm5_31UUMAQwpegIxhOTg_iiGdFLW5";
 const APP_AUTH_SESSION_KEY="abuDujana_appSession";
 let liveBootstrap=null;
+let lastImportsPeriodId="",importsRequest=null;
+let lastGradeScaleKey="",gradeScaleRequest=null;
 
 function readAppSessionToken(){
  try{
@@ -207,11 +209,20 @@ for(const name of["dragenter","dragover"])drop.addEventListener(name,event=>{eve
 for(const name of["dragleave","drop"])drop.addEventListener(name,event=>{event.preventDefault();drop.classList.remove("is-dragging");});
 drop.addEventListener("drop",event=>addFiles(event.dataTransfer&&event.dataTransfer.files));
 for(const id of["academicYear","className"])$(id).addEventListener("input",updateSelection);
-for(const id of["academicYearSelect","academicTerm","classNameSelect"])$(id).addEventListener("change",()=>{
- if(id==="academicYearSelect"&&liveBootstrap)populateLiveTerms();
+$("academicYearSelect").addEventListener("change",()=>{
+ if(liveBootstrap)populateLiveTerms();
  updateSelection();
- void loadGradeScale();
- void loadImports();
+ void loadGradeScale(true);
+ void loadImports(true);
+});
+$("academicTerm").addEventListener("change",()=>{
+ updateSelection();
+ void loadGradeScale(true);
+ void loadImports(true);
+});
+$("classNameSelect").addEventListener("change",()=>{
+ updateSelection();
+ void loadGradeScale(true);
 });
 function renderFileResult(result,fileIndex){
  const card=document.createElement("article");
@@ -339,7 +350,7 @@ async function stageFiles(){
    " ورقة مادة جاهزة للمراجعة. لم تُعتمد أي نتيجة رسمياً.";
   $("fileResults").append(summary);
   selected.splice(0);input.value="";
-  await loadImports();
+  await loadImports(true);
  }catch(error){
   $("processingTitle").textContent="تعذر حفظ الدفعة";
   $("processingMessage").textContent=error?.message||"تعذر إنشاء دفعة الاستيراد.";
@@ -400,16 +411,25 @@ async function processFiles(){
  }finally{if(worker)worker.terminate();busy=false;updateSelection();}
 }
 
-async function loadImports(){
+async function loadImports(force=false){
  if(!liveBootstrap||!$("academicTerm").value)return;
- try{
-  const data=await academicRequest("list_imports",{period_id:$("academicTerm").value});
-  lastImports=Array.isArray(data.imports)?data.imports:[];
-  renderImportsList();
-  $("importsPanel").hidden=false;
- }catch(error){
-  $("importsPanel").hidden=false;$("importsList").textContent=error?.message||"تعذر تحميل الاستيرادات.";
- }
+ const periodId=$("academicTerm").value;
+ if(!force&&lastImportsPeriodId===periodId)return;
+ if(importsRequest?.periodId===periodId)return importsRequest.promise;
+ const promise=(async()=>{
+  try{
+   const data=await academicRequest("list_imports",{period_id:periodId});
+   lastImports=Array.isArray(data.imports)?data.imports:[];
+   lastImportsPeriodId=periodId;
+   renderImportsList();
+   $("importsPanel").hidden=false;
+  }catch(error){
+   if(lastImportsPeriodId===periodId)lastImportsPeriodId="";
+   $("importsPanel").hidden=false;$("importsList").textContent=error?.message||"تعذر تحميل الاستيرادات.";
+  }
+ })();
+ importsRequest={periodId,promise};
+ try{await promise;}finally{if(importsRequest?.promise===promise)importsRequest=null;}
 }
 function renderImportsList(){
  const list=$("importsList");list.replaceChildren();
@@ -440,25 +460,33 @@ function renderImportsList(){
   badges.append(teacher);card.append(badges);list.append(card);
  }
 }
-async function loadGradeScale(){
+async function loadGradeScale(force=false){
  if(!liveBootstrap||$("gradeScalePanel").hidden)return;
  const {periodId,className}=currentAcademicContext(),subjectId=$("gradeScaleSubject").value;
  if(!periodId||!className||!subjectId)return;
+ const key=[periodId,className,subjectId].join("|");
+ if(!force&&lastGradeScaleKey===key)return;
+ if(gradeScaleRequest?.key===key)return gradeScaleRequest.promise;
  $("gradeScaleStatus").textContent="جاري قراءة المعيار الرسمي المحفوظ…";
- try{
-  const data=await academicRequest("grade_scale",{mode:"read",period_id:periodId,class_name:className,
-   subject_id:subjectId,stage_label:stageLabelForClass(className)});
-  const scale=data.grade_scale;
-  const fields={pass:$("scalePassMark"),A:$("scaleGradeA"),B:$("scaleGradeB"),C:$("scaleGradeC"),D:$("scaleGradeD")};
-  Object.values(fields).forEach(field=>field.value="");
-  if(!scale){$("gradeScaleStatus").textContent="لا يوجد معيار محفوظ. أدخل الحدود الرسمية المعتمدة قبل الاستيراد.";return;}
-  fields.pass.value=scale.pass_mark??"";
-  for(const [label,key] of [["أ","A"],["ب","B"],["ج","C"],["د","D"]]){
-   const band=(scale.grade_definitions||[]).find(item=>item.label===label);
-   if(band)fields[key].value=band.min??"";
-  }
-  $("gradeScaleStatus").textContent="معيار محفوظ • الإصدار "+String(scale.version||"—");
- }catch(error){$("gradeScaleStatus").textContent=error?.message||"تعذر قراءة المعيار.";}
+ const promise=(async()=>{
+  try{
+   const data=await academicRequest("grade_scale",{mode:"read",period_id:periodId,class_name:className,
+    subject_id:subjectId,stage_label:stageLabelForClass(className)});
+   const scale=data.grade_scale;
+   const fields={pass:$("scalePassMark"),A:$("scaleGradeA"),B:$("scaleGradeB"),C:$("scaleGradeC"),D:$("scaleGradeD")};
+   Object.values(fields).forEach(field=>field.value="");
+   if(!scale){lastGradeScaleKey=key;$("gradeScaleStatus").textContent="لا يوجد معيار محفوظ. أدخل الحدود الرسمية المعتمدة قبل الاستيراد.";return;}
+   fields.pass.value=scale.pass_mark??"";
+   for(const [label,fieldKey] of [["أ","A"],["ب","B"],["ج","C"],["د","D"]]){
+    const band=(scale.grade_definitions||[]).find(item=>item.label===label);
+    if(band)fields[fieldKey].value=band.min??"";
+   }
+   lastGradeScaleKey=key;
+   $("gradeScaleStatus").textContent="معيار محفوظ • الإصدار "+String(scale.version||"—");
+  }catch(error){$("gradeScaleStatus").textContent=error?.message||"تعذر قراءة المعيار.";}
+ })();
+ gradeScaleRequest={key,promise};
+ try{await promise;}finally{if(gradeScaleRequest?.promise===promise)gradeScaleRequest=null;}
 }
 async function saveGradeScale(){
  if(busy||!liveBootstrap?.capabilities?.can_import)return;
@@ -490,5 +518,5 @@ async function saveGradeScale(){
 stageButton?.addEventListener("click",()=>void stageFiles());
 saveGradeScaleButton?.addEventListener("click",()=>void saveGradeScale());
 $("gradeScaleSubject")?.addEventListener("change",()=>void loadGradeScale());
-refreshImportsButton?.addEventListener("click",()=>void loadImports());
+refreshImportsButton?.addEventListener("click",()=>void loadImports(true));
 button.addEventListener("click",processFiles);updateSelection();void loadAcademicBootstrap();
