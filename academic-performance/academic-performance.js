@@ -612,14 +612,15 @@ function renderPeriodAnalytics(data){
   for(const header of headers)head.append(el("th","",header));thead.append(head);table.append(thead);
   const tbody=document.createElement("tbody");
   for(const row of rows){const tr=document.createElement("tr");for(const field of fields){
-   let value=row[field];if(field==="pass_rate"||field==="average_normalized_score"||field==="normalized_score")value=value==null?"—":Number(value).toFixed(1)+"%";
+   let value=row[field];if(["pass_rate","average_normalized_score","normalized_score","subject_pass_rate"].includes(field))value=value==null?"—":Number(value).toFixed(1)+"%";
+   if(field==="pass_rate_difference")value=value==null?"—":(Number(value)>0?"+":"")+Number(value).toFixed(1)+" نقطة مئوية";
    tr.append(el("td","",value==null?"—":Array.isArray(value)?value.join("، "):value));
   }tbody.append(tr);}
   table.append(tbody);wrap.append(table);
  };
  renderTable("periodClassTable",["الشعبة","الطلاب","سجلات المواد","متوسط النسب","نسبة النجاح"],analytics.classes||[],
   ["class_name","student_count","result_count","average_normalized_score","pass_rate"]);
- renderTable("periodSubjectTable",["المادة","الشعبة","الطلاب","متوسط النسب","نسبة النجاح","فرق المادة"],analytics.subjects||[],
+ renderTable("periodSubjectTable",["المادة","الشعبة","الطلاب","متوسط النسب","نسبة النجاح","الفرق عن متوسط المادة"],analytics.subjects||[],
   ["subject_name","class_name","student_count","average_normalized_score","pass_rate","pass_rate_difference"]);
  renderTable("periodRelativeStrengths",["المادة","الشعبة","نسبة النجاح","متوسط المادة","الفرق"],analytics.relative_strengths||[],
   ["subject_name","class_name","pass_rate","subject_pass_rate","pass_rate_difference"]);
