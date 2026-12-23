@@ -24916,6 +24916,9 @@ test("cross-duty transfer rejects a teacher in a subject correction-release coho
 
 test("reserve teacher manager saves compact period-specific lists and prints them above floor monitors", async ({ page }) => {
   const payload = buildWorkspaceApprovalFixture();
+  const excludedTeacher = [...payload.teachers.omani, ...payload.teachers.expat]
+    .find(teacher => teacher.id === "duty-swap-teacher-6");
+  excludedTeacher.excludedDates = ["2026/12/20"];
   payload.floorMonitorAssignments = [
     { date:"2026/12/20", periodId:"1", teacherId:"duty-swap-teacher-2" },
     { date:"2026/12/20", periodId:"2", teacherId:"duty-swap-teacher-6" }
@@ -24958,9 +24961,6 @@ test("reserve teacher manager saves compact period-specific lists and prints the
   expect(await page.evaluate(() => window.ExamDistributionWorkspace?.activeMode || null)).toBe(null);
   await expect(page.locator("#btn-exam-reserve-manager")).toBeVisible();
   await page.evaluate(() => {
-    const excludedTeacher = [...state.teachers.omani, ...state.teachers.expat]
-      .find(teacher => teacher.id === "duty-swap-teacher-6");
-    excludedTeacher.excludedDates = ["2026/12/20"];
     const releaseTeacher = [...state.teachers.omani, ...state.teachers.expat]
       .find(teacher => teacher.id === "duty-swap-teacher-9");
     releaseTeacher.subject = "اللغة العربية";
