@@ -140,6 +140,37 @@ function floorLedgerFromMockPayload(payload) {
   return candidates[0] || { assignments:[], subjectLabels:{} };
 }
 
+function mockRebaseUnchangedIndependentWorkspace(workspace, officialLedgers, previousOfficialLedgers) {
+  if (!workspace || typeof workspace !== "object" || !["new","edit"].includes(String(workspace.mode || ""))) {
+    return workspace;
+  }
+  const draft = workspace.independentLedgers;
+  const base = workspace.independentLedgersBase;
+  const hasDraft = !!draft && typeof draft === "object" && !Array.isArray(draft);
+  const hasBase = !!base && typeof base === "object" && !Array.isArray(base);
+  const comparisonBase = hasBase ? base : previousOfficialLedgers;
+  const unchanged = (!hasDraft && !hasBase) ||
+    (hasDraft && !!comparisonBase && JSON.stringify(draft) === JSON.stringify(comparisonBase));
+  if (!unchanged) return workspace;
+  const cloneLedgers = () => JSON.parse(JSON.stringify(officialLedgers));
+  return {
+    ...workspace,
+    independentLedgers:cloneLedgers(),
+    independentLedgersBase:cloneLedgers()
+  };
+}
+
+function mockRebaseIndependentLedgerEnvelope(envelope, officialLedgers, previousOfficialLedgers) {
+  if (!envelope || envelope.schemaVersion !== 8) return envelope;
+  return {
+    ...envelope,
+    workspace:mockRebaseUnchangedIndependentWorkspace(envelope.workspace, officialLedgers, previousOfficialLedgers),
+    officialEditWorkspace:mockRebaseUnchangedIndependentWorkspace(
+      envelope.officialEditWorkspace, officialLedgers, previousOfficialLedgers
+    )
+  };
+}
+
 function mockSaveEnvelopePreservingReserve(requested, current) {
   if (!requested || requested.schemaVersion !== 8) return requested;
   const next = JSON.parse(JSON.stringify(requested));
@@ -512,9 +543,20 @@ async function openExam(page, options = {}) {
       const clonedAssignments = JSON.parse(JSON.stringify(floorAssignments));
       const clonedLabels = JSON.parse(JSON.stringify(floorLabels));
       if (cloudPayload?.schemaVersion === 8) {
+        const previousFloor = floorLedgerFromMockPayload(cloudPayload);
+        const previousLedgers = {
+          reserveTeacherAssignments:JSON.parse(JSON.stringify(reserveRowsFromMockPayload(cloudPayload))),
+          floorMonitorAssignments:JSON.parse(JSON.stringify(previousFloor.assignments)),
+          floorMonitorSubjectLabels:JSON.parse(JSON.stringify(previousFloor.subjectLabels))
+        };
         cloudPayload = mockSaveEnvelopePreservingReserve(cloudPayload, cloudPayload);
         cloudPayload.floorMonitorAssignments = clonedAssignments;
         cloudPayload.floorMonitorSubjectLabels = clonedLabels;
+        cloudPayload = mockRebaseIndependentLedgerEnvelope(cloudPayload, {
+          ...previousLedgers,
+          floorMonitorAssignments:clonedAssignments,
+          floorMonitorSubjectLabels:clonedLabels
+        }, previousLedgers);
       } else {
         const officialSnapshot = JSON.parse(JSON.stringify(cloudPayload || EMPTY_EXAM_PAYLOAD));
         const reserveAssignments = reserveRowsFromMockPayload(cloudPayload);
@@ -552,8 +594,18 @@ async function openExam(page, options = {}) {
       }
       const clonedReserve = JSON.parse(JSON.stringify(reserveAssignments));
       if (cloudPayload?.schemaVersion === 8) {
+        const previousFloor = floorLedgerFromMockPayload(cloudPayload);
+        const previousLedgers = {
+          reserveTeacherAssignments:JSON.parse(JSON.stringify(reserveRowsFromMockPayload(cloudPayload))),
+          floorMonitorAssignments:JSON.parse(JSON.stringify(previousFloor.assignments)),
+          floorMonitorSubjectLabels:JSON.parse(JSON.stringify(previousFloor.subjectLabels))
+        };
         cloudPayload = mockSaveEnvelopePreservingReserve(cloudPayload, cloudPayload);
         cloudPayload.reserveTeacherAssignments = clonedReserve;
+        cloudPayload = mockRebaseIndependentLedgerEnvelope(cloudPayload, {
+          ...previousLedgers,
+          reserveTeacherAssignments:clonedReserve
+        }, previousLedgers);
       } else {
         const officialSnapshot = JSON.parse(JSON.stringify(cloudPayload || EMPTY_EXAM_PAYLOAD));
         const floorLedger = floorLedgerFromMockPayload(cloudPayload);
