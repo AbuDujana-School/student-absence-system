@@ -13,6 +13,9 @@ on:
       - "supabase/migrations/*academic_performance*"
       - "supabase/migrations/20261223150000_academic_performance_import_workflow.sql"
       - "supabase/migrations/20261223190000_academic_student_longitudinal_identity.sql"
+      - "supabase/migrations/20261223200000_academic_student_identity_aliases.sql"
+      - "supabase/migrations/20261223210000_academic_result_chunk_limit_1000.sql"
+      - "supabase/migrations/20261223220000_academic_grade_scale_approval_gate.sql"
       - "supabase/tests/academic_performance_schema_test.sql"
       - ".github/scripts/bootstrap-academic-performance-test-db.sql"
       - ".github/workflows/academic-performance-foundation.yml"
@@ -103,5 +106,9 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223190000_academic_student_longitudinal_identity.sql
       - name: Add cross-year confirmed historical student aliases
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223200000_academic_student_identity_aliases.sql
+      - name: Raise result insertion chunk size to reduce RPC log volume
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223210000_academic_result_chunk_limit_1000.sql
+      - name: Require grade scale snapshots before approval
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223220000_academic_grade_scale_approval_gate.sql
       - name: Verify RLS, private source storage, immutable snapshots, RPC grants, matching, approval, identity and version replacement
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/academic_performance_schema_test.sql
