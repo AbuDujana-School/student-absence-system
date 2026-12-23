@@ -3327,6 +3327,7 @@
       dates,
       teachers:canOpen ? teachers : [],
       assignments:canOpen ? officialLedgers.reserveTeacherAssignments.map(item => ({...item})) : [],
+      activeCommittees:schedule,
       canOpen,
       editable:canOpen && !saving
     };
@@ -3348,8 +3349,11 @@
     // Union the active projection with the persisted state rows. In isolated
     // edit workspaces the active projection can be a filtered view; relying
     // on it alone may omit a real same-day assignment still present in state.
-    const activeCommittees = typeof getActiveCommittees === 'function'
-      ? getActiveCommittees() : [];
+    const activeCommittees = Array.isArray(options.activeCommittees)
+      ? options.activeCommittees
+      : Array.isArray(context.activeCommittees)
+        ? context.activeCommittees
+        : typeof getActiveCommittees === 'function' ? getActiveCommittees() : [];
     const committeeSources = [
       ...(Array.isArray(activeCommittees) ? activeCommittees : []),
       ...(Array.isArray(state.assignments) ? state.assignments : [])
