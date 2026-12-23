@@ -175,6 +175,7 @@ begin
      jsonb_array_length(v_request_context->'scope'->'classes')<>4 or
      jsonb_array_length(v_request_context->'scope'->'class_subjects')<>4 or
      v_request_context->'scope'->'subjects'<>'["اللغة العربية"]'::jsonb or
+     v_request_context->'scope'->>'active_timetable_id'<>'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' or
      v_request_context->'archive'<>'{}'::jsonb then
     raise exception 'Combined academic request context did not return the teacher grant and bounded timetable scope: %',v_request_context;
   end if;
