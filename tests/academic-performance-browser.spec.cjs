@@ -43,6 +43,52 @@ test("a corrupt workbook does not prevent parsing the remaining files and approv
  await expect(page.locator(".ap-file-card:not(.ap-file-card-error)")).toContainText("درجة رقمية");
  await expect(page.getByRole("button",{name:"اعتماد النتائج"})).toBeDisabled();await expect(page.locator("#processingTitle")).toContainText("اكتملت الدفعة");
 });
+test("reuses the existing app session and populates academic context from the scoped archive",async({page})=>{
+ const token="a".repeat(64);
+ await page.addInitScript(value=>sessionStorage.setItem("abuDujana_appSession",value),token);
+ let requestHeaders=null,requestBody=null;
+ await page.route("**/functions/v1/academic-performance",async route=>{
+  requestHeaders=route.request().headers();
+  requestBody=route.request().postDataJSON();
+  await route.fulfill({
+   status:200,
+   contentType:"application/json",
+   body:JSON.stringify({
+    principal:{type:"teacher",name:"معلم اختبار"},
+    capabilities:{can_view:true,can_import:true,can_approve:false,can_manage_access:false},
+    scope:{classes:["1/9","2/9"],subjects:["اللغة العربية"]},
+    archive:{
+     academic_years:[{id:"year-2026",label:"2026/2027",status:"active"}],
+     academic_periods:[
+      {id:"period-first",academic_year_id:"year-2026",term_code:"first",status:"awaiting_results"},
+      {id:"period-second",academic_year_id:"year-2026",term_code:"second",status:"awaiting_results"}
+     ],
+     academic_subjects:[{id:"subject-ar",name:"اللغة العربية",aliases:["عربي"],is_active:true}],
+     school_classes:[{name:"1/9"},{name:"2/9"}],
+     active_timetable:{id:"timetable-3",version:3}
+    }
+   })
+  });
+ });
+ await page.goto(origin+"/academic-performance/academic-performance.html");
+ await expect(page.locator("#apiConnectionStatus")).toContainText("جلسة التطبيق موثّقة");
+ await expect(page.locator("#academicYearSelect")).toBeVisible();
+ await expect(page.locator("#classNameSelect")).toBeVisible();
+ await expect(page.locator("#academicYear")).toBeHidden();
+ await expect(page.locator("#className")).toBeHidden();
+ await expect(page.locator("#academicYearSelect option")).toHaveCount(1);
+ await page.locator("#academicYearSelect").selectOption("year-2026");
+ await expect(page.locator("#academicTerm option")).toHaveCount(2);
+ await page.locator("#academicTerm").selectOption("period-second");
+ await page.locator("#classNameSelect").selectOption("2/9");
+ expect(requestHeaders.authorization).toBe("Bearer "+token);
+ expect(requestBody).toEqual({action:"bootstrap"});
+ const storage=await page.evaluate(()=>({
+  session:sessionStorage.getItem("abuDujana_appSession"),
+  local:localStorage.getItem("abuDujana_appSession")
+ }));
+ expect(storage).toEqual({session:token,local:null});
+});
 test("mobile workspace fits the viewport without horizontal overflow",async({page})=>{
  await page.setViewportSize({width:375,height:812});await page.goto(origin+"/academic-performance/academic-performance.html");
  const dimensions=await page.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth}));
