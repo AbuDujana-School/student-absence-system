@@ -345,10 +345,6 @@ alter table academic_performance.academic_teacher_assignments
   alter column confirmed_by set not null,
   alter column confirmed_at set not null;
 
-create unique index if not exists academic_teacher_assignments_one_teacher_per_import_idx
-  on academic_performance.academic_teacher_assignments(import_id,teacher_id)
-  where teacher_id is not null;
-
 create or replace function public.academic_performance_verify_teacher_assignments(
   p_import_id uuid,
   p_assignments jsonb,
