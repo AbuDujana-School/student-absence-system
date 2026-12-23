@@ -62,19 +62,21 @@ as $$
           from result_rows group by coalesce(grade_label_snapshot,'غير مصنف')
       ) g
   ),
+  subject_grade_counts as (
+    select class_name,subject_id,coalesce(grade_label_snapshot,'غير مصنف') as grade_label,count(*) as grade_count
+      from result_rows
+     group by class_name,subject_id,coalesce(grade_label_snapshot,'غير مصنف')
+  ),
   subject_stats as (
-    select class_name,subject_id,subject_name,
-      count(distinct student_id) as student_count,count(*) as result_count,
-      round(avg(normalized_score),1) as average_normalized_score,
-      round(100.0*count(*) filter(where score>=pass_mark)/nullif(count(*) filter(where score is not null and pass_mark is not null),0),1) as pass_rate,
-      coalesce(jsonb_object_agg(grade_label,grade_count),'{}'::jsonb) as grade_counts
-    from (
-      select class_name,subject_id,subject_name,student_id,normalized_score,score,pass_mark,
-             coalesce(grade_label_snapshot,'غير مصنف') as grade_label,count(*) over(partition by class_name,subject_id,coalesce(grade_label_snapshot,'غير مصنف')) as grade_count,
-             row_number() over(partition by class_name,subject_id,coalesce(grade_label_snapshot,'غير مصنف')) as grade_row
-        from result_rows
-    ) q
-    group by class_name,subject_id,subject_name
+    select r.class_name,r.subject_id,r.subject_name,
+      count(distinct r.student_id) as student_count,count(*) as result_count,
+      round(avg(r.normalized_score),1) as average_normalized_score,
+      round(100.0*count(*) filter(where r.score>=r.pass_mark)/nullif(count(*) filter(where r.score is not null and r.pass_mark is not null),0),1) as pass_rate,
+      coalesce((select jsonb_object_agg(g.grade_label,g.grade_count)
+                  from subject_grade_counts g
+                 where g.class_name=r.class_name and g.subject_id=r.subject_id),'{}'::jsonb) as grade_counts
+    from result_rows r
+    group by r.class_name,r.subject_id,r.subject_name
   ),
   class_stats as (
     select class_name,count(distinct student_id) as student_count,count(*) as result_count,
@@ -118,7 +120,7 @@ as $$
     'grade_counts',(select value from grade_counts),
     'subjects',coalesce((select jsonb_agg(to_jsonb(subject_stats) order by subject_name,class_name) from subject_stats),'[]'::jsonb),
     'classes',coalesce((select jsonb_agg(to_jsonb(class_stats) order by class_name) from class_stats),'[]'::jsonb),
-    'students_at_risk',coalesce((select jsonb_agg(to_jsonb(student_risk)) from student_risk),'[]'::jsonb)
+    'students_at_risk',coalesce((select jsonb_agg(to_jsonb(student_risk) order by failed_subject_count desc,student_name) from student_risk),'[]'::jsonb)
   )
   from summary s;
 $$;
