@@ -234,7 +234,7 @@ test("academic access management is general-admin-only and saves subject leader 
  expect(saved.is_subject_leader).toBe(true);
  expect(saved.allowed_subject_names).toEqual(["اللغة العربية"]);
 });
-\ntest("mobile workspace fits the viewport without horizontal overflow",async({page})=>{
+test("mobile workspace fits the viewport without horizontal overflow",async({page})=>{
  await page.setViewportSize({width:375,height:812});await page.goto(origin+"/academic-performance/academic-performance.html");
  const dimensions=await page.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth}));
  expect(dimensions.scroll).toBeLessThanOrEqual(dimensions.width);await expect(page.getByRole("heading",{name:/التحصيل الدراسي/})).toBeVisible();
