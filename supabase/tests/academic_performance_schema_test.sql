@@ -28,6 +28,7 @@ declare
   v_report_list jsonb;
   v_report_snapshot jsonb;
   v_report_scope_denied boolean := false;
+  v_report_payload_denied boolean := false;
   v_plan_action_result jsonb;
   v_plan_evidence_result jsonb;
   v_matches jsonb;
@@ -721,7 +722,10 @@ begin
   v_report_result := public.academic_performance_save_report_snapshot(
     null,v_grade12_period_id,array[v_period_id,v_long_period_id,v_grade11_period_id,v_grade12_period_id],
     'student_profile','student','105','الملف الأكاديمي الفردي',
-    jsonb_build_object('timeline',v_timeline),
+    jsonb_build_object('report_type','student_profile','scope_type','student','scope_key','105',
+      'period_id',v_grade12_period_id,
+      'source_period_ids',jsonb_build_array(v_period_id,v_long_period_id,v_grade11_period_id,v_grade12_period_id),
+      'title','الملف الأكاديمي الفردي','timeline',v_timeline),
     '{"longitudinal_test":true}'::jsonb,null,null,null,true,'مدير الاختبار'
   );
   v_report_snapshot := public.academic_performance_get_report_snapshot(
@@ -873,7 +877,9 @@ begin
   end if;
   v_report_result := public.academic_performance_save_report_snapshot(
     null,v_period_id,array[v_period_id],'overall','class','1/9','التقرير العام للشعبة',
-    '{"summary":{"student_count":25,"pass_rate":72},"sections":[]}'::jsonb,
+    jsonb_build_object('report_type','overall','scope_type','class','scope_key','1/9','period_id',v_period_id,
+      'source_period_ids',jsonb_build_array(v_period_id),'title','التقرير العام للشعبة',
+      'summary',jsonb_build_object('student_count',25,'pass_rate',72),'sections','[]'::jsonb),
     '{"generated_for_test":true}'::jsonb,array['1/9'],array['اللغة العربية'],array['1/9'||chr(31)||'اللغة العربية'],false,'معلم اختبار'
   );
   v_report_list := public.academic_performance_list_reports(v_period_id,array['1/9'],array['اللغة العربية'],array['1/9'||chr(31)||'اللغة العربية'],false);
@@ -884,7 +890,9 @@ begin
   end if;
   v_report_result := public.academic_performance_save_report_snapshot(
     (v_report_result->>'id')::uuid,v_period_id,array[v_period_id],'overall','class','1/9','التقرير العام للشعبة',
-    '{"summary":{"student_count":25,"pass_rate":75},"sections":[]}'::jsonb,
+    jsonb_build_object('report_type','overall','scope_type','class','scope_key','1/9','period_id',v_period_id,
+      'source_period_ids',jsonb_build_array(v_period_id),'title','التقرير العام للشعبة',
+      'summary',jsonb_build_object('student_count',25,'pass_rate',75),'sections','[]'::jsonb),
     '{"generated_for_test":true,"revision":2}'::jsonb,array['1/9'],array['اللغة العربية'],
     array['1/9'||chr(31)||'اللغة العربية'],false,'معلم اختبار'
   );
@@ -894,6 +902,17 @@ begin
      v_report_snapshot->'version'->'snapshot'->'summary'->>'pass_rate'<>'72' then
     raise exception 'Report revision did not preserve immutable version one and latest version two: % / % / %',v_report_result,v_report_list,v_report_snapshot;
   end if;
+  begin
+    perform public.academic_performance_save_report_snapshot(
+      null,v_period_id,array[v_period_id],'overall','class','1/9','التقرير العام للشعبة',
+      jsonb_build_object('report_type','subject_detail','scope_type','class','scope_key','1/9','period_id',v_period_id,
+        'source_period_ids',jsonb_build_array(v_period_id),'title','التقرير العام للشعبة'),
+      '{}'::jsonb,array['1/9'],array['اللغة العربية'],array['1/9'||chr(31)||'اللغة العربية'],false,'معلم اختبار'
+    );
+  exception when others then
+    v_report_payload_denied:=true;
+  end;
+  if not v_report_payload_denied then raise exception 'Report archive accepted a snapshot whose report type did not match its declared metadata'; end if;
   v_report_list := public.academic_performance_list_reports(
     v_period_id,array['1/9'],array['الرياضيات'],array['1/9'||chr(31)||'الرياضيات'],false
   );
