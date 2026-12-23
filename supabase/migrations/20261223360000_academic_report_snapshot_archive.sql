@@ -97,18 +97,24 @@ begin
     join academic_performance.academic_subjects s on s.id=i.subject_id
    where i.academic_period_id=any(v_period_ids) and i.status='approved'
      and (
-       coalesce(p_is_general_admin,false)
-       or (p_scope_type='class' and i.class_name=p_scope_key)
+       p_scope_type='school'
        or (p_scope_type='grade' and i.class_name like p_scope_key||'/%')
+       or (p_scope_type='class' and i.class_name=p_scope_key)
        or (p_scope_type='subject' and s.name=p_scope_key)
        or (p_scope_type='student' and exists(
          select 1 from academic_performance.academic_results r
           where r.import_id=i.id and r.student_id=p_scope_key::bigint and r.result_status='included'
        ))
      )
-     and (p_allowed_class_names is null or i.class_name=any(p_allowed_class_names) or p_scope_type in ('school','grade','subject','student') and coalesce(p_is_general_admin,false))
-     and (p_allowed_subject_names is null or s.name=any(p_allowed_subject_names) or p_scope_type in ('school','grade','class','student') and coalesce(p_is_general_admin,false))
-     and (coalesce(p_is_general_admin,false) or (i.class_name||chr(31)||s.name)=any(coalesce(p_allowed_class_subjects,'{}'::text[])));
+     and (
+       coalesce(p_is_general_admin,false)
+       or (p_scope_type='class' and p_scope_key=any(coalesce(p_allowed_class_names,'{}'::text[])))
+       or (p_scope_type='subject' and p_scope_key=any(coalesce(p_allowed_subject_names,'{}'::text[])))
+     )
+     and (
+       coalesce(p_is_general_admin,false)
+       or (i.class_name||chr(31)||s.name)=any(coalesce(p_allowed_class_subjects,'{}'::text[]))
+     );
 
   if cardinality(v_import_ids)=0 then raise exception 'ACADEMIC_REPORT_NO_APPROVED_SOURCE'; end if;
   select coalesce(array_agg(distinct i.class_name||chr(31)||s.name),'{}'::text[])
