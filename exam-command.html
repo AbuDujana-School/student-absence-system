@@ -3565,6 +3565,18 @@
         } else {
           setLiveExamIndependentLedgers(ledgers);
         }
+        // A teacher moved out of a committee and placed into the independently
+        // saved reserve/floor ledger is no longer awaiting reassignment in the
+        // editor's temporary-hold pool. Keep the live draft and its persisted
+        // editor state aligned so approval does not mistake a real duty for an
+        // unassigned teacher.
+        const holdsResolved = window.ExamInteractiveAssignmentEditor
+          ?.resolveAssignedIndependentDutyHolds?.(ledgers) === true;
+        if (holdsResolved && active) {
+          active.editorState =
+            window.ExamInteractiveAssignmentEditor?.getPersistentState?.() ||
+            active.editorState || { temporaryHoldIds:[], stagedSeatKeys:[] };
+        }
         return true;
       },
       deleteDrafts: deleteExamDistributionDrafts,
