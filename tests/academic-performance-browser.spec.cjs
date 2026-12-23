@@ -158,6 +158,44 @@ test("student profile preserves names, classes and results from grades 9 through
  await expect(page.locator("#historyRecords")).toContainText("اسم الطالب في الثاني عشر");
  expect(actions).toContain("student_search");expect(actions).toContain("student_timeline");
 });
+
+test("approval stays blocked until timetable teacher assignment is verified",async({page})=>{
+ const token="c".repeat(64),actions=[];let assignmentResolved=false,approved=false;
+ await page.addInitScript(value=>sessionStorage.setItem("abuDujana_appSession",value),token);
+ page.on("dialog",dialog=>dialog.accept());
+ await page.route("**/functions/v1/academic-performance",async route=>{
+  if(route.request().method()==="OPTIONS"){await route.fulfill({status:204,headers:{"access-control-allow-origin":"*","access-control-allow-methods":"POST, OPTIONS","access-control-allow-headers":"authorization, apikey, content-type"}});return;}
+  const body=route.request().postDataJSON();actions.push(body.action);
+  const base={principal:{type:"admin",name:"مدير النظام العام",is_general_admin:true},
+   capabilities:{can_view:true,can_import:true,can_approve:true,can_manage_access:true},
+   scope:{classes:["1/9"],subjects:["اللغة العربية"],class_subjects:[]},
+   archive:{academic_years:[{id:"year",label:"2026/2027",status:"active"}],
+    academic_periods:[{id:"period",academic_year_id:"year",term_code:"first",status:"review"}],
+    academic_subjects:[{id:"subject",name:"اللغة العربية",aliases:[],is_active:true}],school_classes:[],active_timetable:{id:"timetable-v1"}}};
+  let result={};
+  if(body.action==="bootstrap")result=base;
+  else if(body.action==="list_imports")result={imports:[{id:"import-1",class_name:"1/9",subject_id:"ar",subject_name:"اللغة العربية",file_name:"arabic.xlsx",status:approved?"approved":"review",row_count:1,matched_count:1,ambiguous_count:0,unmatched_count:0,teacher_assignment_status:assignmentResolved?"resolved":"pending"}]};
+  else if(body.action==="import_detail")result={detail:{analytics:{total_rows:1,included_students:1,pass_rate:100,average:92,absent:0,unresolved:0,grade_counts:{"أ":1},grade_scale_configured:true},
+   review:{rows:[{id:"00000000-0000-4000-8000-000000000002",source_row_number:2,student_name_snapshot:"طالب",student_class_name_snapshot:"1/9",score:92,max_score:100,grade_label_snapshot:"أ",result_status:"included",match_status:"matched",candidate_ids:[]}],next_offset:null}},
+   context:{class_name:"1/9",subject_name:"اللغة العربية",timetable_version_id:"timetable-v1",teacher_assignment_status:assignmentResolved?"resolved":"pending"}};
+  else if(body.action==="teacher_candidates")result={teachers:[{id:7,name:"معلم المادة"}],assignment_source:"timetable_verified",timetable_version_id:"timetable-v1"};
+  else if(body.action==="verify_teacher_assignments"){assignmentResolved=true;result={ok:true,assignment:{teacher_assignment_status:"resolved"}};}
+  else if(body.action==="approve_import"){approved=true;result={ok:true,approval:{status:"approved"}};}
+  await route.fulfill({status:200,headers:{"access-control-allow-origin":"*","content-type":"application/json"},body:JSON.stringify(result)});
+ });
+ await page.goto(origin+"/academic-performance/academic-performance.html");
+ await page.getByRole("button",{name:"مراجعة"}).click();
+ const blocked=page.getByRole("button",{name:"استكمال شروط الاعتماد أولاً"});
+ await expect(blocked).toBeDisabled();
+ await page.getByRole("button",{name:"قراءة إسناد المعلم"}).click();
+ await page.locator(".ap-teacher-select").selectOption(["7"]);
+ await page.getByRole("button",{name:"توثيق المعلمين المختارين"}).click();
+ await expect(page.getByRole("button",{name:"اعتماد النتائج رسمياً"})).toBeEnabled();
+ await page.getByRole("button",{name:"اعتماد النتائج رسمياً"}).click();
+ await expect(page.locator("#importDetailPanel")).toContainText("معتمد رسمياً");
+ expect(actions).toContain("verify_teacher_assignments");expect(actions).toContain("approve_import");
+});
+
 test("mobile workspace fits the viewport without horizontal overflow",async({page})=>{
  await page.setViewportSize({width:375,height:812});await page.goto(origin+"/academic-performance/academic-performance.html");
  const dimensions=await page.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth}));
