@@ -155,6 +155,14 @@ export function validateAccessGrant(input:Record<string,unknown>) {
   }else if(classes.length||pairs.length)return{ok:false,error:"class_scope_requires_supervisor"};
   return{ok:true,subjects,classes,classSubjects:pairs};
 }
+const CUSTOM_READ_ONLY_ACTIONS=new Set([
+  "bootstrap","roster","student_timeline","period_analytics","period_comparison",
+  "report_list","report_get","list_imports","grade_students","student_search",
+  "import_review","import_analytics","import_detail"
+]);
+export function isCustomReadOnlyAction(action:unknown):boolean {
+  return typeof action==="string"&&CUSTOM_READ_ONLY_ACTIONS.has(action);
+}
 export function validAcademicYearLabel(value:unknown):value is string {
   const match=/^(\d{4})\/(\d{4})$/.exec(String(value??"").trim());
   return!!match&&Number(match[2])===Number(match[1])+1;

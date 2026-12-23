@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { canImportAcademicClassSubject, canReadAcademicClass, canReadAcademicClassSubject, validAcademicYearLabel, validateAccessGrant } from "./access_policy.ts";
+import { canImportAcademicClassSubject, canReadAcademicClass, canReadAcademicClassSubject, isCustomReadOnlyAction, validAcademicYearLabel, validateAccessGrant } from "./access_policy.ts";
 import { parseAcademicWorkbook } from "./workbook_parser.ts";
 const SUPABASE_URL=Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -328,12 +328,7 @@ async function handle(req:Request):Promise<Response>{
  try{
   const ctx=await authenticate(req,body.action);if(!ctx)return reply(401,{error:"انتهت الجلسة. أعد تسجيل الدخول إلى تطبيق المدرسة."});
   const {principal,scope,archive}=ctx;
-  const customReadOnlyActions=new Set([
-   "bootstrap","roster","student_timeline","period_analytics","period_comparison",
-   "plan_list","report_list","report_get","list_imports","grade_students","student_search",
-   "import_review","import_analytics","import_detail"
-  ]);
-  if(principal.type==="custom"&&!customReadOnlyActions.has(body.action)){
+  if(principal.type==="custom"&&!isCustomReadOnlyAction(body.action)){
    return reply(403,{error:"حساب المشرف/الزائر مخصص للاطلاع والتقارير ضمن نطاقه فقط."});
   }
   if(body.action==="subject_sync"){

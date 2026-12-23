@@ -1,5 +1,5 @@
 import { assertEquals } from "jsr:@std/assert@1";
-import { canImportAcademicClassSubject, canReadAcademicClass, canReadAcademicClassSubject, deriveAcademicScope, validAcademicYearLabel, validateAccessGrant } from "./access_policy.ts";
+import { canImportAcademicClassSubject, canReadAcademicClass, canReadAcademicClassSubject, deriveAcademicScope, isCustomReadOnlyAction, validAcademicYearLabel, validateAccessGrant } from "./access_policy.ts";
 
 Deno.test("general administrator gets school-wide visibility and import scope",()=>{
  const scope=deriveAcademicScope({type:"admin",name:"مدير النظام العام",isGeneralAdmin:true},null,
@@ -36,6 +36,16 @@ Deno.test("ungranted and custom principals have no academic scope",()=>{
  const scope=deriveAcademicScope({type:"custom",name:"مستخدم مخصص"},{can_view:true,can_import:true},
   [{matched_teacher_name:"مستخدم مخصص",subject:"مادة",class_sections:["1/9"]}],["1/9"]);
  assertEquals(scope.canView,false);assertEquals(scope.classes,[]);assertEquals(scope.classSubjects,[]);
+});
+Deno.test("custom supervisor action allowlist excludes plans and every write operation",()=>{
+ assertEquals(isCustomReadOnlyAction("bootstrap"),true);
+ assertEquals(isCustomReadOnlyAction("period_analytics"),true);
+ assertEquals(isCustomReadOnlyAction("report_get"),true);
+ assertEquals(isCustomReadOnlyAction("plan_list"),false);
+ assertEquals(isCustomReadOnlyAction("plan_save"),false);
+ assertEquals(isCustomReadOnlyAction("plan_approve"),false);
+ assertEquals(isCustomReadOnlyAction("teacher_access_update"),false);
+ assertEquals(isCustomReadOnlyAction("create_import_batch"),false);
 });
 Deno.test("custom supervisor receives only explicit class-subject pairs and remains read-only",()=>{
  const scope=deriveAcademicScope({type:"custom",name:"مشرف زائر",teacherId:8},{
