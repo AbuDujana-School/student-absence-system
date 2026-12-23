@@ -158,11 +158,15 @@ as $$
   select coalesce(jsonb_agg(jsonb_build_object(
     'id',r.id,'report_type',r.report_type,'scope_type',r.scope_type,'scope_key',r.scope_key,
     'title',r.title,'created_by',r.created_by,'created_at',r.created_at,
-    'latest_version',coalesce(v.version_number,0),'generated_at',v.generated_at
+    'latest_version',coalesce(v.version_number,0),'generated_at',v.generated_at,
+    'versions',(select coalesce(jsonb_agg(jsonb_build_object(
+       'version_number',rv.version_number,'generated_at',rv.generated_at
+     ) order by rv.version_number desc),'[]'::jsonb)
+       from academic_performance.academic_report_versions rv where rv.report_id=r.id)
   ) order by v.generated_at desc nulls last,r.created_at desc),'[]'::jsonb)
   from academic_performance.academic_reports r
   left join lateral (
-    select version_number,generated_at,source_metadata
+    select version_number,generated_at
       from academic_performance.academic_report_versions
      where report_id=r.id order by version_number desc limit 1
   ) v on true
@@ -173,8 +177,10 @@ as $$
         ((r.scope_type='class' and r.scope_key=any(coalesce(p_allowed_class_names,'{}'::text[])))
          or (r.scope_type='subject' and r.scope_key=any(coalesce(p_allowed_subject_names,'{}'::text[]))))
         and not exists(
-          select 1 from jsonb_array_elements_text(coalesce(v.source_metadata->'source_class_subject_pairs','[]'::jsonb)) as pairs(pair)
-           where not pair=any(coalesce(p_allowed_class_subjects,'{}'::text[]))
+          select 1 from academic_performance.academic_report_versions archived_version
+          cross join lateral jsonb_array_elements_text(coalesce(archived_version.source_metadata->'source_class_subject_pairs','[]'::jsonb)) as pairs(pair)
+           where archived_version.report_id=r.id
+             and not pair=any(coalesce(p_allowed_class_subjects,'{}'::text[]))
         )
       )
     );
