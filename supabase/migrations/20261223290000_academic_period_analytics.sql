@@ -95,7 +95,7 @@ as $$
       array_agg(distinct r.class_name order by r.class_name) as class_names,
       case when p_allowed_class_names is null or current_student.class_name=any(p_allowed_class_names)
         then coalesce(max(current_student.student_name),(array_agg(coalesce(r.matched_student_name_snapshot,r.source_name_snapshot) order by r.created_at desc))[1])
-        else (array_agg(coalesce(r.matched_student_name_snapshot,r.source_name_snapshot) order by r.created_at desc))[1] end as student_name,
+        else (array_agg(r.source_name_snapshot order by r.created_at desc))[1] end as student_name,
       case when p_allowed_class_names is null or current_student.class_name=any(p_allowed_class_names)
         then max(current_student.class_name) else null end as current_class_name,
       count(*) filter(where r.score<r.pass_mark) as failed_subject_count,
