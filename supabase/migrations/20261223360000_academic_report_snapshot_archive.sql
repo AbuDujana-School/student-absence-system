@@ -40,7 +40,7 @@ begin
      or jsonb_typeof(coalesce(p_source_metadata,'{}'::jsonb))<>'object' then
     raise exception 'ACADEMIC_REPORT_PAYLOAD_INVALID';
   end if;
-  v_period_ids:=array(select distinct value from unnest(coalesce(p_source_period_ids,array[p_period_id])) value);
+  v_period_ids:=array(select distinct period_id from unnest(coalesce(p_source_period_ids,array[p_period_id])) as source_periods(period_id));
   if cardinality(v_period_ids)<1 or p_period_id is null or not (p_period_id=any(v_period_ids)) then
     raise exception 'ACADEMIC_REPORT_PERIOD_INVALID';
   end if;
@@ -150,11 +150,9 @@ as $$
   where r.academic_period_id=p_period_id
     and (
       coalesce(p_is_general_admin,false)
-      or (r.scope_type='class' and r.scope_key=any(coalesce(p_allowed_class_names,'{}'::text[])))
       or (
         ((r.scope_type='class' and r.scope_key=any(coalesce(p_allowed_class_names,'{}'::text[])))
-         or (r.scope_type='subject' and r.scope_key=any(coalesce(p_allowed_subject_names,'{}'::text[])))
-         )
+         or (r.scope_type='subject' and r.scope_key=any(coalesce(p_allowed_subject_names,'{}'::text[]))))
         and not exists(
           select 1 from jsonb_array_elements_text(coalesce(v.source_metadata->'source_class_subject_pairs','[]'::jsonb)) as pairs(pair)
            where not pair=any(coalesce(p_allowed_class_subjects,'{}'::text[]))
