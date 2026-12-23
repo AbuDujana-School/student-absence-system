@@ -68,7 +68,7 @@ const SCOPE_ACTIONS=new Set([
  "bootstrap","roster","student_timeline","resolve_student_match","verify_teacher_assignments",
  "create_import_batch","record_batch_error","upload_source","create_sheet_import","stage_import_rows",
  "record_import_errors","correct_result","finalize_import","import_review","import_analytics",
- "approve_import","list_imports","grade_students","student_search","grade_scale","teacher_candidates"
+ "approve_import","list_imports","grade_students","student_search","grade_scale","teacher_candidates","import_detail"
 ]);
 async function authenticate(req:Request,action:string):Promise<Context|null>{
  const principal=await readPrincipal(req);if(!principal)return null;
@@ -650,6 +650,24 @@ async function handle(req:Request):Promise<Response>{
    const {data,error}=await db.rpc("academic_performance_finalize_import",{p_import_id:importId,p_actor:principal.name});
    if(error)return reply(409,{error:"لا يمكن نقل الاستيراد إلى المراجعة قبل اكتمال معالجة السجلات وأخطائها."});
    return reply(200,{ok:true,summary:data});
+  }
+  if(body.action==="import_detail"){
+   if(!scope.canView)return reply(403,{error:"لا تملك صلاحية مراجعة نتائج التحصيل."});
+   const importId=String(body.import_id||"");
+   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(importId))return reply(400,{error:"معرّف الاستيراد غير صالح."});
+   const {data:context,error:contextError}=await db.rpc("academic_performance_get_import_context",{p_import_id:importId});
+   if(contextError)throw contextError;
+   if(!record(context))return reply(404,{error:"استيراد المادة غير موجود."});
+   if(!principal.isGeneralAdmin&&!canReadAcademicClassSubject(scope,context.class_name,context.subject_name)){
+    return reply(403,{error:"المادة والشعبة خارج نطاق صلاحياتك."});
+   }
+   const offset=Math.max(0,Number.isSafeInteger(Number(body.offset))?Number(body.offset):0);
+   const limit=Math.max(1,Math.min(200,Number.isSafeInteger(Number(body.limit))?Number(body.limit):100));
+   const {data,error}=await db.rpc("academic_performance_get_import_detail",{
+    p_import_id:importId,p_offset:offset,p_limit:limit
+   });
+   if(error)throw error;
+   return reply(200,{detail:data,context});
   }
   if(body.action==="import_review"||body.action==="import_analytics"){
    if(!scope.canView)return reply(403,{error:"لا تملك صلاحية عرض مراجعة النتائج."});
