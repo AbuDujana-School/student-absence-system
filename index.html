@@ -8041,7 +8041,7 @@ function hasDashboardPermission(user = activeUser) {
 }
 function canAccessAcademicPerformance(user = activeUser) {
   if (!user || localOnlySession) return false;
-  if (canBypassDashboard(user)) return true;
+  if (isGeneralAdminUser(user)) return true;
   return readEditableTeacherPermission(user.permissions, 'academicPerformance', false) === true;
 }
 function openAcademicPerformanceModule() {
