@@ -116,6 +116,7 @@ function populateLiveTerms(){
 }
 function applyLiveBootstrap(data){
  liveBootstrap=data;
+ $("academicAccessNav").hidden=data?.principal?.is_general_admin!==true;
  const years=Array.isArray(data?.archive?.academic_years)?data.archive.academic_years:[];
  const classes=Array.isArray(data?.scope?.classes)?data.scope.classes:[];
  const yearSelect=$("academicYearSelect"),classSelect=$("classNameSelect"),historyClassSelect=$("historyClass");
@@ -793,6 +794,58 @@ async function openImportReview(item){
  }catch(error){panel.replaceChildren(el("p","ap-review-error",error?.message||"تعذر تحميل مراجعة المادة."));}
 }
 
+
+async function loadAcademicAccess(){
+ if(liveBootstrap?.principal?.is_general_admin!==true)return;
+ const list=$("academicAccessList");list.replaceChildren(renderHistoryEmpty("جاري تحميل صلاحيات المعلمين…"));
+ try{
+  const data=await academicRequest("teacher_access_list",{});
+  const teachers=Array.isArray(data.teachers)?data.teachers:[];
+  list.replaceChildren();
+  if(!teachers.length){list.append(renderHistoryEmpty("لا يوجد معلمون لديهم صلاحية دخول التحصيل. فعّلها أولاً من إدارة المستفيدين في التطبيق الرئيسي."));return;}
+  const subjects=Array.isArray(liveBootstrap?.archive?.academic_subjects)?liveBootstrap.archive.academic_subjects:[];
+  for(const teacher of teachers){
+   const card=el("article","ap-access-teacher"),head=el("div","ap-access-teacher-head");
+   head.append(el("strong","",teacher.name||"معلم"),el("small","",String(teacher.role||"teacher")+" • #"+String(teacher.id)));
+   card.append(head);
+   const controls=el("div","ap-access-controls");
+   const makeToggle=(label,key,checked)=>{
+    const wrap=el("label","ap-access-toggle"),input=document.createElement("input");input.type="checkbox";input.checked=checked===true;input.dataset.permission=key;
+    wrap.append(input,el("span","",label));controls.append(wrap);return input;
+   };
+   const view=makeToggle("الاطلاع","can_view",teacher.can_view);
+   const canImport=makeToggle("استيراد النتائج","can_import",teacher.can_import);
+   const canApprove=makeToggle("اعتماد النتائج","can_approve",teacher.can_approve);
+   const leader=makeToggle("معلم أول","is_subject_leader",teacher.is_subject_leader);
+   const subjectWrap=el("div","ap-access-subjects");subjectWrap.append(el("label","","المواد التي يشرف عليها المعلم الأول"));
+   const subjectSelect=el("select","");subjectSelect.multiple=true;subjectSelect.size=Math.min(7,Math.max(3,subjects.length));
+   const allowed=new Set(Array.isArray(teacher.allowed_subject_names)?teacher.allowed_subject_names:[]);
+   for(const subject of subjects){const choice=option(subject.name,subject.name);choice.selected=allowed.has(subject.name);subjectSelect.append(choice);}
+   subjectWrap.append(subjectSelect);
+   const note=el("small","ap-review-muted","عند تفعيل «معلم أول» تُتاح له شعب المدرسة كافة في المواد المحددة فقط.");
+   subjectWrap.append(note);card.append(controls,subjectWrap);
+   const save=el("button","ap-primary ap-access-save","حفظ صلاحيات "+String(teacher.name||"المعلم"));save.type="button";
+   const syncDisabled=()=>{const enabled=view.checked;canImport.disabled=!enabled;canApprove.disabled=!enabled;leader.disabled=!enabled;subjectSelect.disabled=!enabled||!leader.checked;};
+   view.addEventListener("change",()=>{if(!view.checked){canImport.checked=false;canApprove.checked=false;leader.checked=false;}syncDisabled();});
+   leader.addEventListener("change",syncDisabled);syncDisabled();
+   save.addEventListener("click",async()=>{
+    const selectedSubjects=[...subjectSelect.selectedOptions].map(o=>o.value);
+    if(leader.checked&&!selectedSubjects.length){alert("حدد مادة واحدة على الأقل للمعلم الأول.");return;}
+    if((canImport.checked||canApprove.checked)&&!view.checked){alert("صلاحية الاستيراد أو الاعتماد تتطلب الاطلاع.");return;}
+    save.disabled=true;
+    try{
+     await academicRequest("teacher_access_update",{teacher_id:Number(teacher.id),can_view:view.checked,
+      can_import:canImport.checked,can_approve:canApprove.checked,is_subject_leader:leader.checked,
+      allowed_subject_names:leader.checked?selectedSubjects:[]});
+     await loadAcademicAccess();
+    }catch(error){alert(error?.message||"تعذر حفظ صلاحيات المعلم.");}
+    finally{save.disabled=false;}
+   });
+   card.append(save);list.append(card);
+  }
+ }catch(error){list.replaceChildren(el("p","ap-review-error",error?.message||"تعذر تحميل صلاحيات المعلمين."));}
+}
+
 function renderImportsList(){
  const list=$("importsList");list.replaceChildren();
  if(!lastImports.length){
@@ -881,6 +934,7 @@ stageButton?.addEventListener("click",()=>void stageFiles());
 saveGradeScaleButton?.addEventListener("click",()=>void saveGradeScale());
 $("gradeScaleSubject")?.addEventListener("change",()=>void loadGradeScale());
 refreshImportsButton?.addEventListener("click",()=>void loadImports(true));
+$("loadAcademicAccess")?.addEventListener("click",()=>void loadAcademicAccess());
 $("searchStudent")?.addEventListener("click",()=>void searchStudents());
 $("historyQuery")?.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();void searchStudents();}});
 $("loadMoreHistory")?.addEventListener("click",()=>{if(selectedHistoryStudentId!=null&&historyNextOffset!=null){historyOffset=historyNextOffset;void loadStudentTimeline(selectedHistoryStudentId,null,true);}});
