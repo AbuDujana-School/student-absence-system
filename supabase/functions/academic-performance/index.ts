@@ -604,6 +604,36 @@ async function handle(req:Request):Promise<Response>{
     ambiguous:matches.filter((item:any)=>item.match_status==="ambiguous").length,
     unmatched:matches.filter((item:any)=>item.match_status==="unmatched").length});
   }
+  if(body.action==="correct_result"){
+   if(!principal.isGeneralAdmin&&!scope.canImport&&!scope.canApprove){
+    return reply(403,{error:"لا تملك صلاحية تصحيح درجات الكشف."});
+   }
+   const resultId=String(body.result_id||"");
+   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(resultId)){
+    return reply(400,{error:"معرّف سجل النتيجة غير صالح."});
+   }
+   const {data:context,error:contextError}=await db.rpc("academic_performance_get_result_context",{p_result_id:resultId});
+   if(contextError)throw contextError;
+   if(!record(context))return reply(404,{error:"سجل النتيجة غير موجود."});
+   if(!principal.isGeneralAdmin&&!canReadAcademicClassSubject(scope,context.class_name,context.subject_name)){
+    return reply(403,{error:"المادة والشعبة خارج نطاق صلاحياتك."});
+   }
+   const score=body.score==null||body.score===""?null:Number(body.score);
+   const maxScore=body.max_score==null||body.max_score===""?null:Number(body.max_score);
+   const resultStatus=String(body.result_status||"unknown");
+   if((score!==null&&!Number.isFinite(score))||(maxScore!==null&&!Number.isFinite(maxScore))||
+      !["included","absent","transferred","exempt","withdrawn","unknown"].includes(resultStatus)){
+    return reply(400,{error:"الدرجة أو حالة الطالب غير صالحة."});
+   }
+   const {data,error}=await db.rpc("academic_performance_correct_result",{
+    p_result_id:resultId,p_score:score,p_max_score:maxScore,p_result_status:resultStatus,
+    p_grade_label:body.grade_label==null?"":String(body.grade_label).slice(0,80),
+    p_student_status:body.student_status==null?"":String(body.student_status).slice(0,120),
+    p_actor:principal.name
+   });
+   if(error)return reply(409,{error:"تعذر حفظ التصحيح. تأكد من الدرجة والنهاية العظمى وحالة الطالب."});
+   return reply(200,{ok:true,correction:data});
+  }
   if(body.action==="record_import_errors"){
    if(!principal.isGeneralAdmin&&!scope.canImport&&!scope.canApprove)return reply(403,{error:"لا تملك صلاحية تسجيل أخطاء الاستيراد."});
    const importId=String(body.import_id||""),errors=Array.isArray(body.errors)?body.errors:[];
