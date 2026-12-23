@@ -3328,7 +3328,7 @@
       dates,
       teachers:canOpen ? teachers : [],
       assignments:canOpen ? officialLedgers.reserveTeacherAssignments.map(item => ({...item})) : [],
-      activeCommittees:schedule,
+      activeCommittees:canOpen ? schedule : [],
       canOpen,
       editable:canOpen && !saving
     };
