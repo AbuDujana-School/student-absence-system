@@ -49,7 +49,7 @@ begin
   select count(*) into v_rls_count
     from pg_class c join pg_namespace n on n.oid=c.relnamespace
    where n.nspname='academic_performance' and c.relkind='r' and c.relrowsecurity;
-  if v_rls_count <> 20 then raise exception 'Expected RLS on 20 academic tables, got %',v_rls_count; end if;
+  if v_rls_count <> 21 then raise exception 'Expected RLS on 21 academic tables, got %',v_rls_count; end if;
 
   if has_schema_privilege('anon','academic_performance','USAGE') or
      has_schema_privilege('authenticated','academic_performance','USAGE') then
@@ -110,6 +110,13 @@ begin
 
   if to_regclass('public.students_academic_normalized_name_class_idx') is null then
     raise exception 'Batched exact student name matching index is missing';
+  end if;
+  if to_regclass('academic_performance.academic_student_identity_aliases_name_idx') is null then
+    raise exception 'Global historical student-name alias index is missing';
+  end if;
+  if has_table_privilege('anon','academic_performance.academic_student_identity_aliases','SELECT') or
+     has_table_privilege('authenticated','academic_performance.academic_student_identity_aliases','SELECT') then
+    raise exception 'Historical student aliases must remain private to the service role';
   end if;
 
   v_created_year := public.academic_performance_create_year('2030/2031','schema-test','planned',null,null);
@@ -383,6 +390,14 @@ begin
   end if;
 
   v_long_year := public.academic_performance_create_year('2031/2032','schema-test','planned',null,null);
+  v_matches := public.academic_performance_match_student_names(
+    (v_long_year->>'id')::uuid,'10/2','["اسم الطالب السابق في كشف الصف التاسع"]'::jsonb
+  );
+  if v_matches->0->>'match_status'<>'manual' or
+     v_matches->0->>'match_reason'<>'confirmed_historical_name_alias' or
+     (v_matches->0->>'student_id')::bigint<>105 then
+    raise exception 'Confirmed name alias did not resolve the student in a new academic year and grade: %',v_matches;
+  end if;
   select id into strict v_long_period_id
     from academic_performance.academic_periods
    where academic_year_id=(v_long_year->>'id')::uuid and term_code='first';
