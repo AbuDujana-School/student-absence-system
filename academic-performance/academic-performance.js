@@ -761,7 +761,7 @@ async function generateAcademicReport(){
     ["academic_year_label","term_label","class_name","subject_name","source_name_snapshot","score","grade_label_snapshot","result_status"],
     (timeline.records||[]).map(row=>({...row,term_label:row.term_code==="first"?"الفصل الأول":"الفصل الثاني"}))));
    intro="الطالب: "+studentName+" • الرقم الداخلي: "+scopeKey+". يحتفظ التقرير بالاسم والشعبة كما ظهرا في كل كشف، ويربطها بهوية الطالب الثابتة."+
-    (timeline.has_more?" • عُرضت أول 500 نتيجة معتمدة؛ يوجد سجل أقدم يتطلب صفحة إضافية.":"");
+    (timeline.has_more?" • عُرضت أول 500 نتيجة معتمدة؛ توجد سجلات إضافية لم تُدرج في هذه النسخة.":"");
   }else{
    const analyticsScopeType=type==="strengths_followups"&&scopeType==="class"?"all":scopeType;
    const analytics=await getPeriodAnalyticsForReport(periodId,analyticsScopeType,scopeKey);
