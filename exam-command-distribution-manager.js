@@ -3480,7 +3480,18 @@
   }
 
   window.ExamDistributionManagerAPI = {
-    moveCorrectionReleaseDate
+    moveCorrectionReleaseDate,
+    // Called when the independent floor-monitor dialog closes. Refresh only
+    // the dependent side panels, not the full committee table or validation UI.
+    refreshIndependentDutyPanels:function() {
+      renderGlobalFloorMonitorOrphans();
+      if (activeDate) {
+        const list = orderedRecords(activeDate);
+        renderFloorMonitorAssignments(activeDate, list);
+        renderStandbyAssignments(activeDate);
+      }
+      return true;
+    }
   };
   window.ExamReserveManagerAPI = {
     getContext:getReserveTeacherContext,
