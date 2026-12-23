@@ -20,6 +20,10 @@ declare
   v_final jsonb;
   v_analytics jsonb;
   v_grade_students jsonb;
+  v_period_context jsonb;
+  v_batch_context jsonb;
+  v_error_result jsonb;
+  v_error_resolved jsonb;
   v_duplicate_blocked boolean := false;
   v_wrong_student_rejected boolean := false;
   v_rls_count integer;
@@ -32,7 +36,7 @@ begin
   select count(*) into v_rls_count
     from pg_class c join pg_namespace n on n.oid=c.relnamespace
    where n.nspname='academic_performance' and c.relkind='r' and c.relrowsecurity;
-  if v_rls_count <> 19 then raise exception 'Expected RLS on 19 academic tables, got %',v_rls_count; end if;
+  if v_rls_count <> 20 then raise exception 'Expected RLS on 20 academic tables, got %',v_rls_count; end if;
 
   if has_schema_privilege('anon','academic_performance','USAGE') or
      has_schema_privilege('authenticated','academic_performance','USAGE') then
@@ -297,6 +301,40 @@ begin
   end if;
   if not exists(select 1 from academic_performance.academic_imports where id=v_import_id and timetable_version_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') then
     raise exception 'Historical timetable version snapshot link was not retained';
+  end if;
+
+  v_period_context := public.academic_performance_get_period_context(v_period_id);
+  if v_period_context->>'year_label' <> '2026/2027' or
+     v_period_context->>'term_code' <> 'first' then
+    raise exception 'Period context RPC returned an invalid archive reference: %',v_period_context;
+  end if;
+
+  v_batch_result := public.academic_performance_create_import_batch(v_period_id,'1/9',2,'مدير الاختبار');
+  v_batch_id := (v_batch_result->>'id')::uuid;
+  v_batch_context := public.academic_performance_get_batch_context(v_batch_id);
+  if v_batch_context->>'academic_year_id' <> v_year_id::text or
+     v_batch_context->>'class_name' <> '1/9' or
+     (v_batch_context->>'expected_file_count')::integer <> 2 then
+    raise exception 'Batch context RPC returned an invalid scope: %',v_batch_context;
+  end if;
+
+  v_error_result := public.academic_performance_record_batch_error(
+    v_batch_id,'failed-export.xlsx','Sheet1','STUDENT_NAME_HEADER_NOT_FOUND','blocking',
+    '{"message":"missing student name column"}'::jsonb,'مدير الاختبار'
+  );
+  if (select status from academic_performance.academic_import_batches where id=v_batch_id) <> 'partially_failed' then
+    raise exception 'A blocking file-level error did not mark the batch as partially failed';
+  end if;
+  v_error_resolved := public.academic_performance_resolve_batch_error(
+    (v_error_result->>'id')::uuid,'مدير الاختبار'
+  );
+  if (v_error_resolved->>'remaining_blocking_errors')::integer <> 0 or
+     (v_error_resolved->>'source_file_count')::integer <> 0 then
+    raise exception 'File-level error resolution returned incorrect batch status data: %',v_error_resolved;
+  end if;
+  if not exists(select 1 from academic_performance.academic_import_batch_errors
+                 where batch_id=v_batch_id and resolved_at is not null) then
+    raise exception 'File-level import error resolution was not audited';
   end if;
 end
 $$;
