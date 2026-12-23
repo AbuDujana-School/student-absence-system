@@ -2515,6 +2515,40 @@ test("new distribution workspace uses its live unassigned committee roster for r
   expect(officialAfter).toBe("duty-swap-teacher-1");
 });
 
+test("floor-monitor candidate snapshot builds one live committee projection for every subject card", async ({ page }) => {
+  const payload = buildWorkspaceApprovalFixture();
+  await openExam(page, { role:"admin", payload, workspaceMode:false });
+  await expectExamBootComplete(page);
+  await ensureDistributionManagerOpen(page, { preserveView:true });
+  await page.locator("#edm-home-edit").click();
+  await expect(page.locator("#edm-workspace-view")).toBeVisible({ timeout:15000 });
+
+  const result = await page.evaluate(() => {
+    const original = window.getActiveCommittees;
+    if (typeof original !== "function") throw new Error("The active committee projection is unavailable.");
+    let calls = 0;
+    window.getActiveCommittees = function(...args) {
+      calls++;
+      return original.apply(this, args);
+    };
+    try {
+      const snapshot = ExamFloorMonitorManagerAPI.getCandidateSnapshot();
+      const groups = [...new Map(snapshot.context.exams.map(exam => [
+        [exam.date, exam.periodId, exam.subjectKey].join("|"),
+        { date:exam.date, periodId:exam.periodId, subjectKey:exam.subjectKey }
+      ])).values()];
+      groups.forEach(group => ExamFloorMonitorManagerAPI.getCandidatesFromSnapshot(
+        snapshot, group.date, group.periodId, group.subjectKey
+      ));
+      return { projectionCalls:calls, subjectGroups:groups.length };
+    } finally {
+      window.getActiveCommittees = original;
+    }
+  });
+  expect(result.subjectGroups).toBeGreaterThan(1);
+  expect(result.projectionCalls).toBe(1);
+});
+
 test("edit workspace can publish a freed committee teacher as a floor monitor before committee approval", async ({ page }) => {
   const payload = buildWorkspaceApprovalFixture();
   const calls = await openExam(page, { role:"admin", payload, workspaceMode:false });
