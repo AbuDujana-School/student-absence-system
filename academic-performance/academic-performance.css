@@ -184,3 +184,29 @@
 .ap-plan-evidence-list{margin-top:7px;color:#72888c;font-size:9px}
 .ap-plan-buttons{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
 @media(max-width:650px){.ap-plan-grid{grid-template-columns:1fr}.ap-plan-action-controls,.ap-plan-evidence{grid-template-columns:1fr}.ap-plan-action-controls button,.ap-plan-evidence button{justify-self:start}}
+
+.ap-report-toolbar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:10px;align-items:end;margin:12px 0}
+.ap-report-toolbar label{display:grid;gap:5px;color:#526c73;font-size:10px;font-weight:900}
+.ap-report-toolbar input,.ap-report-toolbar select{width:100%;min-height:42px;padding:8px 10px;border:1px solid #d8e4dd;border-radius:10px;background:#fff;color:#31515b;font-size:10px}
+.ap-report-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.ap-report-output{padding:20px;border:1px solid #dce8e1;border-radius:14px;background:#fff;color:#294b55}
+.ap-report-output h2{margin:0 0 6px;font-size:20px;color:#173b49}
+.ap-report-output .ap-report-meta{margin:0 0 18px;color:#70868a;font-size:10px}
+.ap-report-output h3{margin:18px 0 8px;padding-bottom:6px;border-bottom:1px solid #dce8e1;color:#235b56;font-size:13px}
+.ap-report-output p{font-size:11px;line-height:1.8}
+.ap-report-output table{width:100%;border-collapse:collapse;margin:8px 0 14px;font-size:10px}
+.ap-report-output th,.ap-report-output td{padding:7px;border:1px solid #e0e9e3;text-align:right}
+.ap-report-output th{background:#edf4ef;color:#345c59}
+.ap-report-archive{margin-top:18px}
+.ap-report-archive-item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 11px;border:1px solid #e1eae4;border-radius:10px;margin:7px 0}
+.ap-report-archive-item strong{display:block;color:#345b60;font-size:10px}
+.ap-report-archive-item small{display:block;color:#829395;font-size:9px;margin-top:3px}
+@media(max-width:760px){.ap-report-toolbar{grid-template-columns:1fr 1fr}.ap-report-toolbar button{grid-column:1/-1}}
+@media(max-width:460px){.ap-report-toolbar{grid-template-columns:1fr}}
+@media print{
+ body.ap-print-report *{visibility:hidden!important}
+ body.ap-print-report #academicReportOutput,body.ap-print-report #academicReportOutput *{visibility:visible!important}
+ body.ap-print-report #academicReportOutput{position:absolute;inset:0;width:100%;border:0;padding:0}
+ body.ap-print-report #academicReportOutput table{page-break-inside:auto}
+ body.ap-print-report #academicReportOutput tr{page-break-inside:avoid;page-break-after:auto}
+}
