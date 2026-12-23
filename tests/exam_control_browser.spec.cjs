@@ -2439,6 +2439,14 @@ test("edit workspace uses the changed committee roster for reserve candidates an
   expect(availability.reserveIds).toContain("duty-swap-teacher-1");
   expect(availability.floorIds).toContain("duty-swap-teacher-1");
 
+  await page.evaluate(() => {
+    window.__reserveLedgerSaveReleaseBuildCount = 0;
+    window.__reserveLedgerSaveOriginalBuildReleaseMap = ConstraintValidator.buildReleaseMap;
+    ConstraintValidator.buildReleaseMap = function(...args) {
+      window.__reserveLedgerSaveReleaseBuildCount++;
+      return window.__reserveLedgerSaveOriginalBuildReleaseMap.apply(ConstraintValidator, args);
+    };
+  });
   const saved = await page.evaluate(() =>
     ExamReserveManagerAPI.save("2026/12/20", "1", ["duty-swap-teacher-1"], [])
   );
@@ -2447,6 +2455,14 @@ test("edit workspace uses the changed committee roster for reserve candidates an
     { timeout:15000 }).toContainEqual(expect.objectContaining({
       date:"2026/12/20", periodId:"1", teacherId:"duty-swap-teacher-1"
     }));
+  const reserveReleaseBuilds = await page.evaluate(() => {
+    const count = window.__reserveLedgerSaveReleaseBuildCount;
+    ConstraintValidator.buildReleaseMap = window.__reserveLedgerSaveOriginalBuildReleaseMap;
+    delete window.__reserveLedgerSaveReleaseBuildCount;
+    delete window.__reserveLedgerSaveOriginalBuildReleaseMap;
+    return count;
+  });
+  expect(reserveReleaseBuilds).toBe(0);
 
   await ensureDistributionManagerOpen(page, { preserveView:true });
   await page.locator("#exam-workspace-approve-edit").click();
@@ -16565,11 +16581,27 @@ test("floor-monitor day save removes names independently, preserves eligibility-
   await expect(card.locator("[data-fm-person-row]")).toHaveCount(2);
   await card.locator("[data-fm-person-row]").filter({hasText:"اسم خارجي للحذف"})
     .locator("[data-fm-remove-person]").click();
+  await page.evaluate(() => {
+    window.__floorLedgerSaveReleaseBuildCount = 0;
+    window.__floorLedgerSaveOriginalBuildReleaseMap = ConstraintValidator.buildReleaseMap;
+    ConstraintValidator.buildReleaseMap = function(...args) {
+      window.__floorLedgerSaveReleaseBuildCount++;
+      return window.__floorLedgerSaveOriginalBuildReleaseMap.apply(ConstraintValidator, args);
+    };
+  });
   await page.locator('#floor-monitor-manager-content .fm-day-card [data-fm-save-day]').click();
   await expect(page.locator("#toast-container"))
     .toContainText("تم حفظ مراقبي الدور لهذا اليوم مستقلاً.",{timeout:15000});
   await expect.poll(() => calls.latestCloudPayload()?.floorMonitorAssignments || [])
     .toEqual([expect.objectContaining({teacherId:"fm-remove-existing-teacher"})]);
+  const floorReleaseBuilds = await page.evaluate(() => {
+    const count = window.__floorLedgerSaveReleaseBuildCount;
+    ConstraintValidator.buildReleaseMap = window.__floorLedgerSaveOriginalBuildReleaseMap;
+    delete window.__floorLedgerSaveReleaseBuildCount;
+    delete window.__floorLedgerSaveOriginalBuildReleaseMap;
+    return count;
+  });
+  expect(floorReleaseBuilds).toBe(0);
   expect(calls.filter(call => call.action === "save_floor_monitor_assignments")).toHaveLength(1);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 
