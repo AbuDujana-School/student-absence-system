@@ -120,6 +120,11 @@ begin
      not has_function_privilege('service_role','public.academic_performance_sync_subjects_from_timetable()','EXECUTE') then
     raise exception 'Timetable subject synchronization RPC grants are not service-role-only';
   end if;
+  if has_function_privilege('anon','public.academic_performance_get_period_comparison(uuid[],text,text[],text[],text[])','EXECUTE') or
+     has_function_privilege('authenticated','public.academic_performance_get_period_comparison(uuid[],text,text[],text[],text[])','EXECUTE') or
+     not has_function_privilege('service_role','public.academic_performance_get_period_comparison(uuid[],text,text[],text[],text[])','EXECUTE') then
+    raise exception 'Academic period comparison RPC grants are not service-role-only';
+  end if;
   if has_function_privilege('anon','public.academic_performance_get_student_timeline(bigint,text[],text[],text[],boolean,integer,integer)','EXECUTE') or
      has_function_privilege('authenticated','public.academic_performance_get_student_timeline(bigint,text[],text[],text[],boolean,integer,integer)','EXECUTE') then
     raise exception 'Browser roles must not call privileged student history RPCs';
