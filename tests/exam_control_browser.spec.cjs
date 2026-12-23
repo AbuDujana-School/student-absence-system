@@ -3402,7 +3402,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         !hours.includes("oh-footer-signatures"),
       hoursIsOneContinuousTeacherTable: (hours.match(/class="oh-table"/g) || []).length === 1 &&
         (hours.match(/<tr>/g) || []).length >= hoursCombined.roster.length + 1 &&
-        hours.includes("oh-hours-document .oh-table thead{display:table-header-group"),
+        printDocuments.hours.includes(".oh-hours-document .oh-table thead{display:table-header-group"),
       hoursShowsNumericGrade11Section: hours.includes("11/1"),
       hoursOmitsSignatureLines: !hours.includes("مسؤول الكنترول") &&
         !hours.includes("رئيس لجنة الكنترول") && !hours.includes("اعتماد مدير المدرسة"),
