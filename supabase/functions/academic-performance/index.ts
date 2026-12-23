@@ -395,7 +395,7 @@ async function handle(req:Request):Promise<Response>{
    return reply(200,{plans:data?.plans||[]});
   }
   if(body.action==="plan_save"){
-   if(!scope.canApprove&&!principal.isGeneralAdmin)return reply(403,{error:"إنشاء خطط التحسين يتطلب صلاحية الاعتماد."});
+   if(!scope.canView&&!principal.isGeneralAdmin)return reply(403,{error:"إنشاء مقترحات التحسين يتطلب صلاحية الاطلاع."});
    const scopeType=String(body.scope_type||""),scopeKey=String(body.scope_key||"").trim();
    if(!principal.isGeneralAdmin&&!((scopeType==="class"&&scope.classes.includes(scopeKey))||(scopeType==="subject"&&scope.subjects.includes(scopeKey))))
     return reply(403,{error:"نطاق الخطة خارج صلاحياتك."});
