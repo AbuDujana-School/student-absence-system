@@ -115,7 +115,11 @@ test("student profile preserves names, classes and results from grades 9 through
     academic_subjects:[{id:"subject-ar",name:"اللغة العربية",aliases:[],is_active:true}],school_classes:[],active_timetable:null}};
   let result={};
   if(body.action==="bootstrap")result=common;
-  else if(body.action==="list_imports")result={imports:[]};
+  else if(body.action==="list_imports")result={imports:[
+   {id:"new-ar",class_name:"1/9",subject_id:"ar",subject_name:"اللغة العربية",status:"approved",row_count:200,matched_count:197,ambiguous_count:1,unmatched_count:2},
+   {id:"old-ar",class_name:"1/9",subject_id:"ar",subject_name:"اللغة العربية",status:"superseded",row_count:999,matched_count:0,ambiguous_count:0,unmatched_count:999},
+   {id:"new-math",class_name:"1/9",subject_id:"math",subject_name:"الرياضيات",status:"review",row_count:150,matched_count:148,ambiguous_count:1,unmatched_count:1}
+  ]};
   else if(body.action==="student_search")result={students:[{id:105,student_name:"الاسم الحالي للطالب",class_name:"1/12"}]};
   else if(body.action==="student_timeline")result={timeline:{student_id:105,current_student:{student_id:105,current_name:"الاسم الحالي للطالب",current_class_name:"1/12"},total_count:4,next_offset:null,records:[
    {academic_year_label:"2026/2027",term_code:"first",class_name:"1/9",subject_name:"اللغة العربية",source_name_snapshot:"اسم الطالب في التاسع",matched_student_name_snapshot:"الاسم الحالي للطالب",score:70,max_score:100,normalized_score:70,grade_label:"ج",result_status:"included",import_status:"approved"},
@@ -126,6 +130,10 @@ test("student profile preserves names, classes and results from grades 9 through
   await route.fulfill({status:200,headers:{"access-control-allow-origin":"*","content-type":"application/json"},body:JSON.stringify(result)});
  });
  await page.goto(origin+"/academic-performance/academic-performance.html");
+ await expect(page.locator("#overviewSubjects")).toHaveText("2");
+ await expect(page.locator("#overviewRows")).toHaveText("350");
+ await expect(page.locator("#overviewUnmatched")).toHaveText("5");
+ await expect(page.locator("#overviewApproved")).toHaveText("1");
  await page.locator("#historyClass").selectOption("1/12");
  await page.locator("#historyQuery").fill("الاسم الحالي");
  await page.locator("#searchStudent").click();
