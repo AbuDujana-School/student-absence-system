@@ -16512,8 +16512,16 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
   await page.evaluate(() => window.openExamDistributionManager("settings"));
   await page.locator("#btn-floor-monitor-manager").click();
   await expect(page.locator("#modal-floor-monitor-manager")).toBeVisible();
-  await expect(page.locator("#floor-monitor-manager-content .fm-day-card")).toHaveCount(2);
-  await expect(page.locator("#floor-monitor-manager-content .fm-subject-card")).toHaveCount(4);
+  // The redesigned manager shows one selected day and one selected period,
+  // rather than rendering every date/period as a long scrolling form.
+  await expect(page.locator("#floor-monitor-manager-content .fm-day-card")).toHaveCount(1);
+  await expect(page.locator("#floor-monitor-manager-content #fm-date")).toBeVisible();
+  await expect(page.locator("#floor-monitor-manager-content #fm-period")).toBeVisible();
+  await page.locator("#fm-date").selectOption("2026/12/20");
+  await expect(page.locator("#floor-monitor-manager-content .fm-subject-card")).toHaveCount(1);
+  await page.locator("#fm-period").selectOption("2");
+  await expect(page.locator("#floor-monitor-manager-content .fm-subject-card")).toHaveCount(2);
+  await page.locator("#fm-period").selectOption("1");
   const englishCard = page.locator('#floor-monitor-manager-content .fm-subject-card[data-subject-key="اللغه الانجليزيه"]').first();
   await expect(englishCard.locator(".fm-subject-name")).toHaveValue("اللغة الإنجليزية");
 
