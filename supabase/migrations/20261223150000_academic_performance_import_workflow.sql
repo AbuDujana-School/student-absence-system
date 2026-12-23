@@ -67,12 +67,10 @@ immutable
 parallel safe
 set search_path = pg_catalog
 as $$
+  -- Keep hamza and letter variants distinct for automatic matching.
+  -- NFKC, diacritic/tatweel removal, and whitespace folding are safe normalization only.
   select lower(trim(regexp_replace(
-    translate(
-      regexp_replace(normalize(coalesce(p_value, ''), NFKC), '[ًٌٍَُِّْٰـ]', '', 'g'),
-      'أإآٱىؤئـ',
-      'اااايوي'
-    ),
+    regexp_replace(normalize(coalesce(p_value, ''), NFKC), '[ًٌٍَُِّْٰـ]', '', 'g'),
     '[[:space:]]+',
     ' ',
     'g'
@@ -333,12 +331,14 @@ security invoker
 set search_path = pg_catalog
 as $$
   with source_rows as (
-    select value::text as source_name,
-           academic_performance.normalize_student_name(value::text) as normalized_name
+    select item.value as source_name,
+           item.ordinality::integer as source_ordinal,
+           academic_performance.normalize_student_name(item.value) as normalized_name
       from jsonb_array_elements_text(coalesce(p_source_names,'[]'::jsonb))
+           with ordinality as item(value, ordinality)
   ),
   mapped as (
-    select s.source_name,s.normalized_name,
+    select s.source_ordinal,s.source_name,s.normalized_name,
            case when exists(
              select 1 from public.students linked
               where linked.id = l.student_id
@@ -370,6 +370,12 @@ as $$
   select coalesce(jsonb_agg(jsonb_build_object(
     'source_name',source_name,
     'normalized_name',normalized_name,
+    'match_reason',case
+      when saved_student_id is not null then 'saved_manual_link'
+      when same_class_count = 1 then 'unique_exact_full_name_in_class'
+      when same_class_count > 1 then 'duplicate_exact_full_name_in_class'
+      when jsonb_array_length(candidates) > 0 then 'exact_name_found_in_other_class'
+      else 'full_name_not_found' end,
     'student_id',case
       when saved_student_id is not null then saved_student_id
       when same_class_count = 1 then (same_class_ids->>0)::bigint
@@ -385,7 +391,7 @@ as $$
       else coalesce((select jsonb_agg((v->>'id')::bigint) from jsonb_array_elements(candidates) v),'[]'::jsonb)
     end,
     'candidates',candidates
-  ) order by source_name), '[]'::jsonb)
+  ) order by source_ordinal), '[]'::jsonb)
   from mapped;
 $$;
 
