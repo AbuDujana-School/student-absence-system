@@ -1575,7 +1575,7 @@ assert.ok(managementView.includes('scheduleWorkspaceEditable') &&
   managementView.includes('button:not([data-schedule-stage])') &&
   managementView.includes('control.disabled = true'),
   'Dynamically rendered schedule controls are disabled until a draft workspace is active');
-assert.ok(floorMonitorManager.includes('حفظ اليوم مستقلاً') &&
+assert.ok(floorMonitorManager.includes('حفظ الفترة مستقلاً') &&
   floorMonitorManager.includes('سجل مراقبي الدور مستقل عن مسودة التشكيلة') &&
   !floorMonitorManager.includes('data-fm-resume-draft') &&
   !floorMonitorManager.includes('استئناف مسودة التعديل المحفوظة'),
