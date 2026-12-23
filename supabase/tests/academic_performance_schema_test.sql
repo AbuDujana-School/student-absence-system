@@ -68,6 +68,15 @@ begin
     raise exception 'Anonymous users must not read private source files';
   end if;
 
+  if not exists(select 1 from academic_performance.academic_subjects
+                 where name='الجغرافيا الإقتصادية' and is_active=true) then
+    raise exception 'The exact timetable subject label was not copied into the academic catalogue';
+  end if;
+  if not exists(select 1 from academic_performance.academic_subjects
+                 where name='المهارات الحياتية' and is_active=true) then
+    raise exception 'The independent Life Skills subject must remain available';
+  end if;
+
   v_created_year := public.academic_performance_create_year('2030/2031','schema-test','planned',null,null);
   if jsonb_array_length(v_created_year->'periods') <> 2 then
     raise exception 'Academic year creation must create both terms';
