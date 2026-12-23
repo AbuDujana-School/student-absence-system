@@ -209,8 +209,9 @@ for(const id of["academicYearSelect","academicTerm","classNameSelect"])$(id).add
  if(id==="academicYearSelect"&&liveBootstrap)populateLiveTerms();
  updateSelection();
 });
-function renderFileResult(result){
- const card=document.createElement("article");card.className="ap-file-card"+(result.error?" ap-file-card-error":"");
+function renderFileResult(result,fileIndex){
+ const card=document.createElement("article");
+ card.className="ap-file-card"+(result.error?" ap-file-card-error":"");
  const head=document.createElement("div");head.className="ap-file-head";
  const wrap=document.createElement("div"),name=document.createElement("div"),meta=document.createElement("div");
  name.className="ap-file-name";name.textContent=result.fileName||"ملف دون اسم";meta.className="ap-file-meta";
@@ -219,31 +220,56 @@ function renderFileResult(result){
   flag.classList.add("ap-file-status-error");flag.textContent="تعذر تحليل هذا الملف";meta.textContent=result.error;
   wrap.append(name,meta);head.append(wrap,flag);card.append(head);return card;
  }
- const inspected=window.AcademicImportCore.inspectWorkbookFile(result,$("className").value.trim(),null,[]);
+ const inspected=window.AcademicImportCore.inspectWorkbookFile(
+  result,$("classNameSelect").value||$("className").value.trim(),null,currentSubjects()
+ );
+ result.inspected=inspected;
  meta.textContent=inspected.sheets.length+" ورقة • بصمة SHA-256: "+inspected.sha256.slice(0,16)+"…";
  wrap.append(name,meta);flag.textContent="تمت القراءة محلياً";head.append(wrap,flag);card.append(head);
  const list=document.createElement("div");list.className="ap-sheet-list";
- for(const sheet of inspected.sheets){
+ inspected.sheets.forEach((sheet,sheetIndex)=>{
   const row=document.createElement("div");row.className="ap-sheet";
   const left=document.createElement("div"),title=document.createElement("strong"),detail=document.createElement("small");
   title.textContent=sheet.name;
   detail.textContent=sheet.extraction.ok
-   ?count(sheet.extraction.rowCount)+" سجل • "+count(sheet.extraction.numericScoreCount)+" درجة رقمية • "+(sheet.extraction.duplicateRows.length?"تكرارات أسماء تحتاج مراجعة":"لا تكرار داخل هذه الورقة")
+   ?count(sheet.extraction.rowCount)+" سجل • "+count(sheet.extraction.numericScoreCount)+" درجة رقمية • "+
+    (sheet.extraction.duplicateRows.length?"تكرارات أسماء تحتاج مراجعة":"لا تكرار داخل هذه الورقة")
    :sheet.extraction.error;
   left.append(title,detail);
-  const subject=document.createElement("span");subject.className="ap-sheet-tag";
-  subject.textContent=sheet.subject.status==="matched"
-   ?"مادة مقترحة: "+sheet.subject.subject.name+" • تأكيد مطلوب"
-   :sheet.subject.status==="ambiguous"
-    ?"مواد محتملة: "+sheet.subject.candidates.map(item=>item.name).join("، ")
-    :"اقتراح اسم الملف: "+(sheet.subject.suggestion||"يرجى تحديد المادة");
-  row.append(left,subject);list.append(row);
+  const right=document.createElement("div");right.className="ap-sheet-select-wrap";
+  const label=document.createElement("label");label.textContent="تأكيد المادة:";
+  const select=document.createElement("select");select.className="ap-subject-select";
+  select.append(option("اختر المادة لتأكيدها…","",true));
+  for(const subject of currentSubjects())select.append(option(subject.name,subject.id));
+  if(sheet.subject.status==="matched"&&sheet.subject.subject?.id){
+   const suggested=document.createElement("small");suggested.textContent="اقتراح المحرك: "+sheet.subject.subject.name+" — يرجى التأكيد يدوياً.";
+   right.append(suggested);
+  }else if(sheet.subject.status==="ambiguous"){
+   const suggested=document.createElement("small");suggested.textContent="أكثر من مادة محتملة: "+sheet.subject.candidates.map(item=>item.name).join("، ");
+   right.append(suggested);
+  }else if(sheet.subject.suggestion){
+   const suggested=document.createElement("small");suggested.textContent="اقتراح من اسم الملف/الورقة: "+sheet.subject.suggestion;
+   right.append(suggested);
+  }
+  select.disabled=!sheet.extraction.ok||liveBootstrap?.capabilities?.can_import!==true;
+  select.value=sheet.selectedSubjectId||"";
+  select.addEventListener("change",()=>{
+   sheet.selectedSubjectId=select.value||null;
+   updateStageButton();
+  });
+  right.append(label,select);
+  row.append(left,right);list.append(row);
   if(sheet.extraction.ok&&sheet.extraction.duplicateRows.length){
    const warning=document.createElement("div");warning.className="ap-duplicate";
    warning.textContent="أسماء مكررة: "+sheet.extraction.duplicateRows.slice(0,5).map(item=>item.name).join("، ")+" — لن تدمج تلقائياً.";
    list.append(warning);
   }
- }
+  if(sheet.extraction.ok&&sheet.extraction.missingScoreCount){
+   const warning=document.createElement("div");warning.className="ap-duplicate";
+   warning.textContent="درجات فارغة لعدد "+count(sheet.extraction.missingScoreCount)+" من السجلات؛ لن تُحسب صفراً وستحتاج إلى تصنيف أو تصحيح.";
+   list.append(warning);
+  }
+ });
  card.append(list);return card;
 }
 function parseOneFile(worker,file){
@@ -289,10 +315,11 @@ async function processFiles(){
    const percent=Math.round(((index+1)/selected.length)*100);
    $("overallProgress").textContent=percent+"%";$("overallProgressBar").style.width=percent+"%";
   }
-  for(const result of parsed)$("fileResults").append(renderFileResult(result));
+  for(let index=0;index<parsed.length;index++)$("fileResults").append(renderFileResult(parsed[index],index));
   $("fileCount").textContent=count(parsed.length)+" ملفات";$("resultsPanel").hidden=false;
   $("processingTitle").textContent=errorCount?"اكتملت الدفعة مع ملفات تحتاج مراجعة":"اكتملت القراءة المحلية";
-  $("processingMessage").textContent="نجح تحليل "+count(successCount)+" ملف، وتعذر تحليل "+count(errorCount)+" ملف. إجمالي الصفوف المقروءة: "+count(rowTotal)+". لم تُرفع أي بيانات ولم يتم اعتماد أي نتيجة.";
+  $("processingMessage").textContent="نجح تحليل "+count(successCount)+" ملف، وتعذر تحليل "+count(errorCount)+" ملف. إجمالي الصفوف المقروءة: "+count(rowTotal)+". اختر المادة صراحةً لكل ورقة صالحة قبل حفظ المصدر.";
+  updateStageButton();
  }catch(fatalError){
   $("processingTitle").textContent="توقفت المعالجة";$("processingMessage").textContent=fatalError&&fatalError.message?fatalError.message:"تعذر إتمام قراءة الملفات.";
  }finally{if(worker)worker.terminate();busy=false;updateSelection();}
