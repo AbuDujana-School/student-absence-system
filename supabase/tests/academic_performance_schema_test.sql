@@ -27,6 +27,11 @@ declare
   v_changed_name_result_id uuid;
   v_long_year jsonb;
   v_long_period_id uuid;
+  v_grade11_year jsonb;
+  v_grade11_period_id uuid;
+  v_grade11_batch_id uuid;
+  v_grade11_source_id uuid;
+  v_grade11_import_id uuid;
   v_grade12_year jsonb;
   v_grade12_period_id uuid;
   v_grade12_batch_id uuid;
@@ -127,7 +132,7 @@ begin
   if to_regclass('public.students_academic_normalized_name_class_idx') is null then
     raise exception 'Batched exact student name matching index is missing';
   end if;
-  if to_regclass('academic_performance.academic_student_identity_aliases_name_idx') is null then
+  if to_regclass('academic_performance.academic_student_identity_alias_name_idx') is null then
     raise exception 'Global historical student-name alias index is missing';
   end if;
   if has_table_privilege('anon','academic_performance.academic_student_identity_aliases','SELECT') or
@@ -462,11 +467,51 @@ begin
   );
   perform public.academic_performance_approve_import(v_long_import_id,'مدير الاختبار');
 
+  -- Continue the same student identity into Grade 11 with a newly confirmed source name.
+  update public.students
+     set class_name='1/11',student_name='اسم الطالب الجديد في سجل الصف الحادي عشر'
+   where id=105;
+  v_grade11_year := public.academic_performance_create_year('2032/2033','schema-test','planned',null,null);
+  select id into strict v_grade11_period_id
+    from academic_performance.academic_periods
+   where academic_year_id=(v_grade11_year->>'id')::uuid and term_code='first';
+  v_batch_result := public.academic_performance_create_import_batch(
+    v_grade11_period_id,'1/11',1,'مدير الاختبار'
+  );
+  v_grade11_batch_id := (v_batch_result->>'id')::uuid;
+  v_source_result := public.academic_performance_register_source(
+    v_grade11_batch_id,'math-11-1.xlsx',repeat('e',64),1024,
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    v_grade11_batch_id::text||'/source/math-11-1.xlsx',1,1,4,'مدير الاختبار'
+  );
+  v_grade11_source_id := (v_source_result->>'id')::uuid;
+  v_import_result := public.academic_performance_create_sheet_import(
+    v_grade11_batch_id,v_grade11_source_id,v_subject_id,'Sheet1','1.0.0','{}'::jsonb,
+    '{"pass_mark":50,"grade_definitions":[{"label":"أ","min":90,"max":100},{"label":"ب","min":80,"max":89.999},{"label":"ج","min":0,"max":79.999}]}'::jsonb,
+    null,'pending','[]'::jsonb,'مدير الاختبار'
+  );
+  v_grade11_import_id := (v_import_result->>'id')::uuid;
+  v_inserted := public.academic_performance_append_result_chunk(v_grade11_import_id,
+    '[{"source_row_number":2,"student_name_snapshot":"اسم الطالب بعد انتقاله إلى الحادي عشر","normalized_student_name":"اسم الطالب بعد انتقاله إلى الحادي عشر","student_id":null,"match_status":"unmatched","result_status":"included","score":91,"max_score":100,"grade_label_snapshot":"أ","student_status_snapshot":"منتظم","candidate_ids":[],"source_values":{}}]'::jsonb
+  );
+  if v_inserted<>1 then raise exception 'Grade 11 longitudinal result row was not stored'; end if;
+  perform public.academic_performance_finalize_import(v_grade11_import_id,'مدير الاختبار');
+  select id into strict v_changed_name_result_id
+    from academic_performance.academic_results
+   where import_id=v_grade11_import_id and source_row_number=2;
+  perform public.academic_performance_resolve_result_match(
+    v_changed_name_result_id,105,'مدير الاختبار',true
+  );
+  perform public.academic_performance_verify_teacher_assignments(
+    v_grade11_import_id,'[]'::jsonb,true,false,false,'مدير الاختبار'
+  );
+  perform public.academic_performance_approve_import(v_grade11_import_id,'مدير الاختبار');
+
   -- Continue the same student identity into Grade 12, preserving historic class and name snapshots.
   update public.students
      set class_name='1/12',student_name='اسم الطالب الجديد في سجل الصف الثاني عشر'
    where id=105;
-  v_grade12_year := public.academic_performance_create_year('2032/2033','schema-test','planned',null,null);
+  v_grade12_year := public.academic_performance_create_year('2033/2034','schema-test','planned',null,null);
   select id into strict v_grade12_period_id
     from academic_performance.academic_periods
    where academic_year_id=(v_grade12_year->>'id')::uuid and term_code='first';
@@ -500,14 +545,16 @@ begin
     105,null,null,null,true,0,20
   );
   if v_timeline->'current_student'->>'current_class_name'<>'1/12' or
-     jsonb_array_length(v_timeline->'records')<>3 or
+     jsonb_array_length(v_timeline->'records')<>4 or
      v_timeline->'records'->0->>'class_name'<>'1/9' or
      v_timeline->'records'->1->>'class_name'<>'10/2' or
-     v_timeline->'records'->2->>'class_name'<>'1/12' or
+     v_timeline->'records'->2->>'class_name'<>'1/11' or
+     v_timeline->'records'->3->>'class_name'<>'1/12' or
      v_timeline->'records'->0->>'source_name_snapshot'<>'اسم الطالب السابق في كشف الصف التاسع' or
      v_timeline->'records'->1->>'source_name_snapshot'<>'اسم الطالب بعد انتقاله إلى العاشر' or
-     v_timeline->'records'->2->>'source_name_snapshot'<>'اسم الطالب بعد انتقاله إلى الثاني عشر' then
-    raise exception 'Longitudinal student timeline lost the stable ID, historic names, Grade 10 or Grade 12 class: %',v_timeline;
+     v_timeline->'records'->2->>'source_name_snapshot'<>'اسم الطالب بعد انتقاله إلى الحادي عشر' or
+     v_timeline->'records'->3->>'source_name_snapshot'<>'اسم الطالب بعد انتقاله إلى الثاني عشر' then
+    raise exception 'Longitudinal student timeline lost the stable ID, historic names, Grade 10, Grade 11 or Grade 12 class: %',v_timeline;
   end if;
 
   if not exists(select 1 from academic_performance.academic_imports where id=v_import_id and status='superseded') or
