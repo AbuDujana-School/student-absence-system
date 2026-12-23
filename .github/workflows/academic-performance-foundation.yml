@@ -54,7 +54,7 @@ jobs:
       - name: Type-check academic access service and run access policy tests
         run: |
           set -euo pipefail
-          deno check supabase/functions/academic-performance/index.ts
+          deno check --allow-import=cdn.sheetjs.com supabase/functions/academic-performance/index.ts
           deno test supabase/functions/academic-performance/access_policy_test.ts
 
       - name: Verify module isolation
