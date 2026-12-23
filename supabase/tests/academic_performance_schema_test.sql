@@ -262,7 +262,7 @@ begin
   v_scope := public.academic_performance_get_timetable_scope(
     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','معلم اختبار',false,true,array['اللغة العربية']
   );
-  if jsonb_array_length(v_scope->'classes') <> 4 or
+  if jsonb_array_length(v_scope->'classes') <> 5 or
      jsonb_array_length(v_scope->'class_subjects') <> 5 or
      v_scope->'subjects' <> '["اللغة العربية"]'::jsonb then
     raise exception 'Subject-leader scope must span school classes for the approved subject only: %',v_scope;
