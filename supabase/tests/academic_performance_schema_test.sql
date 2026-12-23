@@ -36,6 +36,7 @@ declare
   v_long_source_id uuid;
   v_long_import_id uuid;
   v_timeline jsonb;
+  v_result_context jsonb;
   v_scope jsonb;
   v_duplicate_blocked boolean := false;
   v_wrong_student_rejected boolean := false;
@@ -82,6 +83,13 @@ begin
   end if;
   if not has_function_privilege('service_role','public.academic_performance_get_student_timeline(bigint,text[],text[],text[],boolean,integer,integer)','EXECUTE') then
     raise exception 'Service role cannot execute scoped student history RPC';
+  end if;
+  if has_function_privilege('anon','public.academic_performance_get_result_context(uuid)','EXECUTE') or
+     has_function_privilege('authenticated','public.academic_performance_get_result_context(uuid)','EXECUTE') then
+    raise exception 'Browser roles must not execute the result context RPC';
+  end if;
+  if not has_function_privilege('service_role','public.academic_performance_get_result_context(uuid)','EXECUTE') then
+    raise exception 'Service role cannot execute the result context RPC';
   end if;
   if has_function_privilege('anon','public.academic_performance_get_timetable_scope(uuid,text,boolean,boolean,text[])','EXECUTE') or
      has_function_privilege('authenticated','public.academic_performance_get_timetable_scope(uuid,text,boolean,boolean,text[])','EXECUTE') then
@@ -283,6 +291,12 @@ begin
   select id into strict v_result_id
     from academic_performance.academic_results
    where import_id=v_import_id and source_row_number=2;
+  v_result_context := public.academic_performance_get_result_context(v_result_id);
+  if v_result_context->>'class_name'<>'1/9' or
+     v_result_context->>'subject_name'<>'اللغة العربية' or
+     v_result_context->>'match_status'<>'unmatched' then
+    raise exception 'Result context RPC returned incorrect result scope: %',v_result_context;
+  end if;
   begin
     perform public.academic_performance_resolve_result_match(v_result_id,9,'مدير الاختبار');
   exception when others then
