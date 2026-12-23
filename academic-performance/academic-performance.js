@@ -895,8 +895,12 @@ function printAcademicReport(){
  window.addEventListener("afterprint",cleanup,{once:true});window.print();setTimeout(cleanup,1500);
 }
 function academicXmlText(value){
- return String(value??"").replace(/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F]/g,"")
-  .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");
+ const source=String(value??"");let safe="";
+ for(let index=0;index<source.length;index++){
+  const code=source.charCodeAt(index);
+  if(code===9||code===10||code===13||code>=32)safe+=source[index];
+ }
+ return safe.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");
 }
 function academicDocxParagraph(value,options={}){
  const align=options.align||"right",bold=options.bold===true,size=options.size||22,color=options.color||"243F46";
