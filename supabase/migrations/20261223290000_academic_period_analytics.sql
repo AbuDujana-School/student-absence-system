@@ -30,7 +30,7 @@ as $$
        and (p_allowed_class_subjects is null or (i.class_name||chr(31)||s.name)=any(p_allowed_class_subjects))
   ),
   result_rows as (
-    select r.id,r.student_id,r.source_name_snapshot,r.matched_student_name_snapshot,
+    select r.id,r.student_id,r.created_at,r.source_name_snapshot,r.matched_student_name_snapshot,
            r.score,r.max_score,r.normalized_score,r.grade_label_snapshot,r.result_status,
            i.class_name,i.subject_id,i.subject_name,
            nullif(i.grade_scale_snapshot->>'pass_mark','')::numeric as pass_mark
@@ -85,16 +85,17 @@ as $$
     from result_rows group by class_name
   ),
   student_risk as (
-    select student_id,class_name,
-      (array_agg(coalesce(matched_student_name_snapshot,source_name_snapshot) order by id desc))[1] as student_name,
+    select student_id,
+      array_agg(distinct class_name order by class_name) as class_names,
+      (array_agg(coalesce(matched_student_name_snapshot,source_name_snapshot) order by created_at desc))[1] as student_name,
       count(*) filter(where score<pass_mark) as failed_subject_count,
       count(*) as included_subject_count,
       array_agg(distinct subject_name order by subject_name) filter(where score<pass_mark) as failed_subjects
     from scored
-    group by student_id,class_name
+    group by student_id
     having count(*) filter(where score<pass_mark)>0
     order by count(*) filter(where score<pass_mark) desc,
-             (array_agg(coalesce(matched_student_name_snapshot,source_name_snapshot) order by id desc))[1]
+             (array_agg(coalesce(matched_student_name_snapshot,source_name_snapshot) order by created_at desc))[1]
     limit 200
   )
   select jsonb_build_object(
