@@ -66,7 +66,7 @@ language sql
 stable
 security invoker
 set search_path = pg_catalog
-as $
+as $$
   select jsonb_build_object(
     'batch_id',b.id,
     'academic_period_id',b.academic_period_id,
@@ -83,7 +83,7 @@ as $
   join academic_performance.academic_periods p on p.id=b.academic_period_id
   join academic_performance.academic_years y on y.id=p.academic_year_id
   where b.id=p_batch_id;
-$;
+$$;
 
 create or replace function public.academic_performance_get_import_context(p_import_id uuid)
 returns jsonb
@@ -91,7 +91,7 @@ language sql
 stable
 security invoker
 set search_path = pg_catalog
-as $
+as $$
   select jsonb_build_object(
     'import_id',i.id,
     'batch_id',i.batch_id,
@@ -111,7 +111,7 @@ as $
   join academic_performance.academic_periods p on p.id=i.academic_period_id
   join academic_performance.academic_years y on y.id=p.academic_year_id
   where i.id=p_import_id;
-$;
+$$;
 
 create or replace function public.academic_performance_record_import_errors(
   p_import_id uuid,
