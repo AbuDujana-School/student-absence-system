@@ -42,6 +42,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -74,11 +76,18 @@ jobs:
       - name: Verify module isolation
         run: |
           set -euo pipefail
-          ! grep -R -E 'SUPABASE_SERVICE_ROLE_KEY|createClient\\(|app_data_gateway_write|saveSystemDataToCloud|dirtySets' academic-performance
+          if grep -R -F -e 'SUPABASE_SERVICE_ROLE_KEY' -e 'createClient(' -e 'app_data_gateway_write' -e 'saveSystemDataToCloud' -e 'dirtySets' academic-performance; then
+            echo "Academic module contains a forbidden main-app data gateway or service-role integration." >&2
+            exit 1
+          else
+            grep_status=$?
+            if [ "$grep_status" -ne 1 ]; then exit "$grep_status"; fi
+          fi
           grep -q 'new Worker' academic-performance/academic-performance.js
           grep -q 'crypto.subtle.digest("SHA-256"' academic-performance/academic-import.worker.js
           grep -q 'MAX_FILE_BYTES' academic-performance/academic-import.worker.js
-          git fetch origin main --depth=1
+          git fetch origin main
+          git merge-base origin/main HEAD >/dev/null
           if git diff --name-only origin/main...HEAD | grep -Fqx 'index.html'; then
             # Only the dedicated entry button and permission bridge may be added to the main page.
             git diff --numstat origin/main...HEAD -- index.html | awk 'BEGIN{ok=0} {if ($1<=60 && $2<=10) ok=1} END{exit !ok}'
