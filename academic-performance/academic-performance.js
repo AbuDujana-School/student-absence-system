@@ -619,8 +619,12 @@ function renderPeriodAnalytics(data){
  };
  renderTable("periodClassTable",["الشعبة","الطلاب","سجلات المواد","متوسط النسب","نسبة النجاح"],analytics.classes||[],
   ["class_name","student_count","result_count","average_normalized_score","pass_rate"]);
- renderTable("periodSubjectTable",["المادة","الشعبة","الطلاب","متوسط النسب","نسبة النجاح"],analytics.subjects||[],
-  ["subject_name","class_name","student_count","average_normalized_score","pass_rate"]);
+ renderTable("periodSubjectTable",["المادة","الشعبة","الطلاب","متوسط النسب","نسبة النجاح","فرق المادة"],analytics.subjects||[],
+  ["subject_name","class_name","student_count","average_normalized_score","pass_rate","pass_rate_difference"]);
+ renderTable("periodRelativeStrengths",["المادة","الشعبة","نسبة النجاح","متوسط المادة","الفرق"],analytics.relative_strengths||[],
+  ["subject_name","class_name","pass_rate","subject_pass_rate","pass_rate_difference"]);
+ renderTable("periodRelativeFollowups",["المادة","الشعبة","نسبة النجاح","متوسط المادة","الفرق"],analytics.relative_followups||[],
+  ["subject_name","class_name","pass_rate","subject_pass_rate","pass_rate_difference"]);
  renderTable("periodTopStudents",["المادة","الشعبة","الطالب","النسبة","التقدير","الترتيب"],analytics.top_students||[],
   ["subject_name","class_name","student_name","normalized_score","grade_label_snapshot","subject_rank"]);
  const risk=$("periodRiskList");risk.replaceChildren();
