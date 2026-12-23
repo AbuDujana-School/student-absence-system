@@ -153,6 +153,7 @@ function applyLiveBootstrap(data){
  }
  const canImport=data?.capabilities?.can_import===true;
  const canApprove=data?.capabilities?.can_approve===true;
+ const isCustomReadOnly=data?.principal?.type==="custom";
  $("apiConnectionStatus").textContent="جلسة التطبيق موثّقة • نطاق الصلاحيات محمّل";
  $("apiConnectionStatus").setAttribute("data-state","connected");
  $("moduleNoticeTitle").textContent=canImport?"اتصال موثّق • حفظ ومراجعة النتائج متاح":"اتصال موثّق • العرض ضمن الصلاحيات الممنوحة";
@@ -161,9 +162,13 @@ function applyLiveBootstrap(data){
   :"تم تحميل الأرشيف ونطاق العرض. لا تظهر عمليات رفع النتائج أو اعتمادها إلا للمستخدمين المخولين.";
  gradeScalePanel.hidden=data?.principal?.is_general_admin!==true;
  $("periodComparisonPanel").hidden=data?.capabilities?.can_view!==true;
- $("improvementPlansPanel").hidden=data?.capabilities?.can_view!==true;
- $("planDraftForm").hidden=data?.capabilities?.can_view!==true;
+ $("improvementPlansPanel").hidden=data?.capabilities?.can_view!==true||isCustomReadOnly;
+ $("planDraftForm").hidden=data?.capabilities?.can_view!==true||isCustomReadOnly;
  $("academicReportsPanel").hidden=data?.capabilities?.can_view!==true;
+ for(const value of ["improvement_plans","supervisory_visit_pack"]){
+  const reportOption=$("reportType").querySelector('option[value="'+value+'"]');
+  if(reportOption)reportOption.disabled=isCustomReadOnly;
+ }
  $("reportScopeType").value=data?.principal?.is_general_admin===true?"school":"class";
  for(const opt of $("reportScopeType").options)if(["grade","school","student"].includes(opt.value))opt.hidden=data?.principal?.is_general_admin!==true;
  $("reportType").querySelector('option[value="student_profile"]').disabled=data?.principal?.is_general_admin!==true;
@@ -718,6 +723,10 @@ async function getStudentTimelineForReport(studentId){
 async function generateAcademicReport(){
  const type=$("reportType").value,periodId=$("academicTerm").value,isAdmin=liveBootstrap?.principal?.is_general_admin===true;
  let scopeType=$("reportScopeType").value,scopeKey=$("reportScopeKey").value;
+ if(liveBootstrap?.principal?.type==="custom"&&["improvement_plans","supervisory_visit_pack"].includes(type)){
+  $("academicReportStatus").textContent="هذا التقرير يتضمن خطط تحسين خارج نطاق صلاحية المشرف المخصص.";
+  return;
+ }
  if(!periodId){$("academicReportStatus").textContent="اختر الفترة الدراسية أولاً.";return;}
  if(type==="student_profile"){
   if(!isAdmin){$("academicReportStatus").textContent="الملف الأكاديمي الفردي وحفظه متاحان لمدير النظام العام فقط.";return;}
@@ -1040,6 +1049,10 @@ function planBaseline(analytics,scopeType,scopeKey){
  return {scope_type:"school",metrics:analytics.summary||{}};
 }
 async function saveImprovementPlan(){
+ if(liveBootstrap?.principal?.type==="custom"){
+  $("improvementPlansStatus").textContent="صلاحية المشرف المخصص للقراءة فقط ولا تشمل إدارة خطط التحسين.";
+  return;
+ }
  const periodId=$("academicTerm").value,scopeType=$("planScopeType").value,scopeKey=$("planScopeKey").value;
  const title=$("planTitle").value.trim(),focus=$("planFocus").value.trim();
  if(!periodId||!scopeKey||title.length<3||focus.length<3){alert("أكمل الفترة وعنوان الخطة ونطاقها ومجال التركيز.");return;}
@@ -1070,6 +1083,7 @@ async function saveImprovementPlan(){
 }
 async function loadImprovementPlans(force=false){
  const periodId=$("academicTerm").value;
+ if(liveBootstrap?.principal?.type==="custom")return;
  if(!periodId||!liveBootstrap?.capabilities?.can_view)return;
  const cached=improvementPlanCache.get(periodId);
  if(cached&&!force){renderImprovementPlans(cached);return;}
