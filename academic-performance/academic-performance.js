@@ -614,7 +614,7 @@ function buildMatchTools(row){
  return wrap;
 }
 function normalizeIdentityName(value){
- return String(value??"").normalize("NFKC").replace(/[ًٌٍَُِّْٰـ]/g,"").replace(/\\s+/g," ").trim().toLowerCase();
+ return String(value??"").normalize("NFKC").replace(/[ًٌٍَُِّْٰـ]/g,"").replace(/\s+/g," ").trim().toLowerCase();
 }
 async function resolveStudentMatch(row,student,button){
  const generalAdmin=liveBootstrap?.principal?.is_general_admin===true;
