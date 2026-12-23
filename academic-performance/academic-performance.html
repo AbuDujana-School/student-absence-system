@@ -68,6 +68,7 @@
    <label>عنوان الخطة<input id="planTitle" maxlength="200" placeholder="مثال: رفع التحصيل في مادة اللغة العربية"></label>
    <label>نطاق الخطة<select id="planScopeType"><option value="class">شعبة</option><option value="subject">مادة</option><option value="grade">صف دراسي</option><option value="school">المدرسة كاملة</option></select></label>
    <label>الشعبة أو المادة<select id="planScopeKey"></select></label>
+   <label>المسؤول عن التنفيذ<input id="planResponsible" maxlength="160" placeholder="المعلم / المعلم الأول / فريق المادة"></label>
    <label>تاريخ المتابعة المستهدف<input id="planDueDate" type="date"></label>
   </div>
   <label>مجال التركيز والسبب<textarea id="planFocus" rows="2" maxlength="500" placeholder="حدد الجانب الذي يحتاج إلى تحسين وسبب اختياره من واقع النتائج."></textarea></label>
@@ -75,7 +76,7 @@
    <label>مستهدف نسبة النجاح %<input id="planTargetPassRate" type="number" min="0" max="100" step="0.1" placeholder="مثال: 85"></label>
    <label>مستهدف عدد المتعثرين<input id="planTargetRisk" type="number" min="0" step="1" placeholder="مثال: 3"></label>
   </div>
-  <label>إجراءات التنفيذ (كل إجراء في سطر مستقل)<textarea id="planActionsText" rows="3" maxlength="4000" placeholder="حصص علاجية أسبوعية&#10;متابعة فردية للطلاب المتعثرين&#10;اختبار قصير لقياس أثر التدخل"></textarea></label>
+  <label>إجراءات التنفيذ (كل إجراء في سطر مستقل)<textarea id="planActionsText" rows="3" maxlength="4000" placeholder="حصص علاجية أسبوعية | تنفيذ حصة دعم أسبوعية&#10;متابعة فردية للطلاب المتعثرين | إعداد سجل متابعة&#10;اختبار قصير لقياس أثر التدخل"></textarea></label>
   <button id="savePlanDraft" class="ap-primary" type="button">حفظ الخطة كمسودة</button>
  </div>
  <div class="ap-plan-list-head"><h4>سجل الخطط للفترة المحددة</h4><button id="loadImprovementPlans" class="ap-secondary" type="button">تحديث الخطط</button></div>
