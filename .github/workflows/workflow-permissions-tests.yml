@@ -1,0 +1,24 @@
+name: Workflow token permission tests
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/**"
+      - "tests/workflow_permissions_test.mjs"
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/**"
+      - "tests/workflow_permissions_test.mjs"
+
+permissions:
+  contents: read
+
+jobs:
+  workflow-token-permissions:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify all workflows use least-privilege permissions
+        run: node tests/workflow_permissions_test.mjs

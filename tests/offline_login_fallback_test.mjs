@@ -47,3 +47,64 @@ test("explicit HTTP auth and rate-limit denials are not converted to offline log
   assert.match(request, /if \(!response\.ok\)[\s\S]*?error\.status = response\.status/);
   assert.doesNotMatch(request, /response\.status === (401|403|429)[\s\S]*?useLegacyLogin/);
 });
+
+
+test("offline PIN lookup keeps every cached school account available on the same device", async () => {
+  const lookup = section("async function findUserByPinWithRecord(pin)", "async function refreshActiveUserPermissions()");
+  const factory = new Function(
+    "db",
+    "verifyPinAgainstRecord",
+    lookup + "\nreturn findUserByPinWithRecord;"
+  );
+  const db = {
+    adminPin: { hash: "1111", salt: "admin-salt" },
+    customUsers: [{ name: "QA_CUSTOM", pin_hash: "2222", pin_salt: "custom-salt", permissions: { reports: true } }],
+    teachers: [
+      { name: "QA_TEACHER_A", pin_hash: "3333", pin_salt: "teacher-a-salt", permissions: { attendance: true } },
+      { name: "QA_TEACHER_B", pin_hash: "4444", pin_salt: "teacher-b-salt", permissions: { timetable: true } },
+    ],
+  };
+  const originalCredentialSnapshot = JSON.stringify(db);
+  const finder = factory(db, async (pin, record) => pin === record?.hash);
+
+  const admin = await finder("1111");
+  const custom = await finder("2222");
+  const teacherA = await finder("3333");
+  const teacherB = await finder("4444");
+
+  assert.equal(admin?.user?.type, "admin");
+  assert.equal(custom?.user?.name, "QA_CUSTOM");
+  assert.equal(teacherA?.user?.name, "QA_TEACHER_A");
+  assert.equal(teacherB?.user?.name, "QA_TEACHER_B");
+  assert.equal(await finder("9999"), null);
+  assert.equal(
+    JSON.stringify(db),
+    originalCredentialSnapshot,
+    "Offline login lookup must never rewrite any stored PIN hash, salt, account, or permission",
+  );
+});
+
+test("signing out does not erase the saved school snapshot or other teachers' offline verifiers", () => {
+  const logout = section("function _performLogout()", "function openChangePinModal()");
+  assert.doesNotMatch(logout, /localStorage\.clear\s*\(|indexedDB\.deleteDatabase\s*\(/);
+  assert.doesNotMatch(logout, /removeItem\s*\(\s*['"]abuDujana_db_v30['"]/);
+  assert.doesNotMatch(logout, /db\.(?:teachers|customUsers|students|attendance|behaviors)\s*=\s*(?:\[\]|\{\}|null)/);
+
+  const persistence = section("async function persistOfflineState()", "function restoreLocalStorageOfflineSnapshot()");
+  assert.match(persistence, /db:\s*JSON\.parse\(JSON\.stringify\(db\)\)/);
+  assert.match(persistence, /snapshotJson/);
+});
+
+test("offline account lookup remains independent of the last online principal", () => {
+  const login = section("async function handleUserLogin(e)", "async function findUserByPinWithRecord");
+  assert.match(login, /if \(useLegacyLogin\)/);
+  assert.match(login, /findUserByPinWithRecord\(pin\)/);
+  assert.doesNotMatch(login, /isOfflineSnapshotAuthorizedForUser/);
+
+  // A per-principal cleanup must never discard the shared offline credential directory.
+  const privateCacheCleanup = html.match(/function clearPrivateReadCacheForScopeChange\(\)\s*\{[\s\S]*?\n\}/)?.[0] || "";
+  assert.doesNotMatch(privateCacheCleanup, /db\.(?:teachers|customUsers)\s*=\s*\[\]/);
+  assert.doesNotMatch(privateCacheCleanup, /db\.adminPin\s*=\s*null/);
+  assert.doesNotMatch(html, /(?:^|[;\n])\s*db\.(?:teachers|customUsers)\s*=\s*\[\]\s*;/m);
+  assert.doesNotMatch(html, /(?:^|[;\n])\s*db\.adminPin\s*=\s*null\s*;/m);
+});
