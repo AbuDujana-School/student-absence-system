@@ -2234,6 +2234,99 @@ test("edit workspace approval publishes the validated draft and closes the works
 });
 
 
+test("edit workspace uses the changed committee roster for reserve candidates and approval keeps the latest official reserve ledger", async ({ page }) => {
+  const payload = buildWorkspaceApprovalFixture();
+  const calls = await openExam(page, { role:"admin", payload, workspaceMode:false });
+  await expectExamBootComplete(page);
+  await ensureDistributionManagerOpen(page, { preserveView:true });
+  await page.locator("#edm-home-edit").click();
+  await expect(page.locator("#edm-workspace-view")).toBeVisible({ timeout:15000 });
+
+  const availability = await page.evaluate(() => {
+    const outgoing = [...state.teachers.omani, ...state.teachers.expat]
+      .find(item => item.id === "duty-swap-teacher-1");
+    const replacement = [...state.teachers.omani, ...state.teachers.expat]
+      .find(item => item.id === "duty-swap-teacher-5");
+    const row = state.assignments.find(item => item.uid === "duty-day-one_c1");
+    if (!outgoing || !replacement || !row) throw new Error("The edit fixture is incomplete.");
+    row.inv1 = { ...replacement };
+    recomputeDerivedState({ skipReleaseOptimization:true });
+    const reserveIds = ExamReserveManagerAPI.getAvailable("2026/12/20", "1").map(item => item.id);
+    const floor = ExamFloorMonitorManagerAPI.getCandidates("2026/12/20", "1", "اختبار أول");
+    const floorIds = [...(floor.subject || []), ...(floor.other || [])].map(item => item.id);
+    return { reserveIds, floorIds, replacementId:row.inv1.id };
+  });
+  expect(availability.replacementId).toBe("duty-swap-teacher-5");
+  expect(availability.reserveIds).toContain("duty-swap-teacher-1");
+  expect(availability.floorIds).toContain("duty-swap-teacher-1");
+
+  const saved = await page.evaluate(() =>
+    ExamReserveManagerAPI.save("2026/12/20", "1", ["duty-swap-teacher-1"], [])
+  );
+  expect(saved).toBe(true);
+  await expect.poll(() => calls.latestCloudPayload()?.reserveTeacherAssignments || [],
+    { timeout:15000 }).toContainEqual(expect.objectContaining({
+      date:"2026/12/20", periodId:"1", teacherId:"duty-swap-teacher-1"
+    }));
+
+  await ensureDistributionManagerOpen(page, { preserveView:true });
+  await page.locator("#exam-workspace-approve-edit").click();
+  await expect(page.locator("#exam-workspace-status"))
+    .toContainText("التشكيلة الرسمية معروضة", { timeout:20000 });
+
+  const published = calls.latestCloudPayload();
+  expect(published.officialSnapshot.assignments
+    .find(item => item.uid === "duty-day-one_c1").inv1Id).toBe("duty-swap-teacher-5");
+  expect(published.reserveTeacherAssignments).toContainEqual(expect.objectContaining({
+    date:"2026/12/20", periodId:"1", teacherId:"duty-swap-teacher-1"
+  }));
+  expect(published.officialEditWorkspace).toBeNull();
+});
+
+test("edit workspace can publish a freed committee teacher as a floor monitor before committee approval", async ({ page }) => {
+  const payload = buildWorkspaceApprovalFixture();
+  const calls = await openExam(page, { role:"admin", payload, workspaceMode:false });
+  await expectExamBootComplete(page);
+  await ensureDistributionManagerOpen(page, { preserveView:true });
+  await page.locator("#edm-home-edit").click();
+  await expect(page.locator("#edm-workspace-view")).toBeVisible({ timeout:15000 });
+
+  const saved = await page.evaluate(async () => {
+    const replacement = [...state.teachers.omani, ...state.teachers.expat]
+      .find(item => item.id === "duty-swap-teacher-5");
+    const row = state.assignments.find(item => item.uid === "duty-day-one_c1");
+    if (!replacement || !row) throw new Error("The edit fixture is incomplete.");
+    row.inv1 = { ...replacement };
+    recomputeDerivedState({ skipReleaseOptimization:true });
+    const candidates = ExamFloorMonitorManagerAPI.getCandidates("2026/12/20", "1", "اختبار أول");
+    const candidateIds = [...(candidates.subject || []), ...(candidates.other || [])].map(item => item.id);
+    if (!candidateIds.includes("duty-swap-teacher-1")) {
+      throw new Error("The teacher released from the draft committee was not offered for floor-monitor duty.");
+    }
+    return ExamFloorMonitorManagerAPI.saveSelection(
+      "2026/12/20", "1", "اختبار أول", ["duty-swap-teacher-1"]
+    );
+  });
+  expect(saved).toBe(true);
+  await expect.poll(() => calls.latestCloudPayload()?.floorMonitorAssignments || [],
+    { timeout:15000 }).toContainEqual(expect.objectContaining({
+      date:"2026/12/20", periodId:"1", subjectKey:"اختبار اول", teacherId:"duty-swap-teacher-1"
+    }));
+
+  await ensureDistributionManagerOpen(page, { preserveView:true });
+  await page.locator("#exam-workspace-approve-edit").click();
+  await expect(page.locator("#exam-workspace-status"))
+    .toContainText("التشكيلة الرسمية معروضة", { timeout:20000 });
+
+  const published = calls.latestCloudPayload();
+  expect(published.officialSnapshot.assignments
+    .find(item => item.uid === "duty-day-one_c1").inv1Id).toBe("duty-swap-teacher-5");
+  expect(published.floorMonitorAssignments).toContainEqual(expect.objectContaining({
+    date:"2026/12/20", periodId:"1", subjectKey:"اختبار اول", teacherId:"duty-swap-teacher-1"
+  }));
+  expect(published.officialEditWorkspace).toBeNull();
+});
+
 test("independent reserve save survives distribution approval without changing the official committee roster", async ({ page }) => {
   const payload = buildWorkspaceApprovalFixture();
   payload.enableGradingRelease = true;
