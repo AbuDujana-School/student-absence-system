@@ -670,6 +670,20 @@ begin
      v_student_search->0->>'student_name'<>'اسم الطالب السابق في كشف الصف التاسع' then
     raise exception 'Teacher could not find a promoted student through the authorized historical class without revealing current identity: %',v_student_search;
   end if;
+  v_student_search := public.academic_performance_search_students_scoped(
+    '1/9','اسم الطالب الحالي في دليل المدرسة',30,
+    array['1/9'],array['اللغة العربية'],array['1/9'||chr(31)||'اللغة العربية']
+  );
+  if jsonb_array_length(v_student_search)<>0 then
+    raise exception 'Historical class search exposed the current name from an unauthorized class: %',v_student_search;
+  end if;
+  v_student_search := public.academic_performance_search_students_scoped(
+    '1/9','اسم الطالب الحالي في دليل المدرسة',30,null,null,null
+  );
+  if jsonb_array_length(v_student_search)<>1 or
+     v_student_search->0->>'student_name'<>'اسم الطالب الحالي في دليل المدرسة' then
+    raise exception 'General administrator could not search the current student identity across historical classes: %',v_student_search;
+  end if;
 
   if not exists(select 1 from academic_performance.academic_imports where id=v_import_id and status='superseded') or
      not exists(select 1 from academic_performance.academic_imports where id=v_second_import_id and status='approved') then
