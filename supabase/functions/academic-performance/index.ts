@@ -518,11 +518,14 @@ async function handle(req:Request):Promise<Response>{
     return reply(400,{error:"اختر فترتين إلى أربع فترات مختلفة وصحيحة للمقارنة."});
    const className=typeof body.class_name==="string"&&body.class_name.trim()?body.class_name.trim():null;
    const subjectName=typeof body.subject_name==="string"&&body.subject_name.trim()?body.subject_name.trim():null;
+   const gradePrefix=typeof body.grade_prefix==="string"&&body.grade_prefix.trim()?body.grade_prefix.trim():null;
+   if(gradePrefix&&(!principal.isGeneralAdmin||!["9","10","11","12"].includes(gradePrefix)))return reply(403,{error:"مقارنة الصف الدراسي متاحة لمدير النظام ضمن الصفوف المعتمدة."});
+   if(className&&gradePrefix)return reply(400,{error:"حدد الشعبة أو الصف، وليس كليهما."});
    if(className&&!principal.isGeneralAdmin&&!scope.classes.includes(className))return reply(403,{error:"الشعبة خارج نطاق صلاحياتك."});
    if(subjectName&&!principal.isGeneralAdmin&&!scope.subjects.includes(subjectName))return reply(403,{error:"المادة خارج نطاق صلاحياتك."});
    if(className&&subjectName&&!principal.isGeneralAdmin&&!scope.classSubjects.includes(className+"\u001f"+subjectName))return reply(403,{error:"تكليف المادة في الشعبة خارج نطاق صلاحياتك."});
    const {data,error}=await db.rpc("academic_performance_get_period_comparison",{
-    p_period_ids:periodIds,p_class_name:className,p_subject_name:subjectName,
+    p_period_ids:periodIds,p_class_name:className,p_subject_name:subjectName,p_grade_prefix:gradePrefix,
     p_allowed_class_names:principal.isGeneralAdmin?null:scope.classes,
     p_allowed_subject_names:principal.isGeneralAdmin?null:scope.subjects,
     p_allowed_class_subjects:principal.isGeneralAdmin?null:scope.classSubjects
