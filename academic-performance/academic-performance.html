@@ -13,7 +13,7 @@
 <select id="classNameSelect" hidden aria-label="الشعبة حسب دليل المدرسة"></select>
 </label></div><p class="ap-hint">لن يُعاد تنسيق رمز الشعبة أو قلب ترتيبه. يجب أن يطابق النص المخزن في دليل المدرسة حرفياً.</p></section>
 <nav class="ap-workspace-nav" aria-label="التنقل في منظومة التحصيل">
-<a href="#importWorkspace">استيراد النتائج</a><a href="#importsPanel">الاستيرادات والأرشيف</a><a href="#studentHistoryPanel">السجل الأكاديمي للطالب</a>
+<a href="#importWorkspace">استيراد النتائج</a><a href="#importsPanel">الاستيرادات والأرشيف</a><a href="#studentHistoryPanel">السجل الأكاديمي للطالب</a><a href="#academicAccessPanel" id="academicAccessNav" hidden>إدارة الصلاحيات</a>
 </nav>
 <section id="periodOverview" class="ap-overview-wrap" aria-live="polite">
  <div class="ap-overview-heading"><div><span class="ap-kicker">ACADEMIC SNAPSHOT</span><h2>مؤشرات الفترة المحددة</h2><p>ملخص من أحدث نسخة لكل مادة وشعبة، مع استبعاد النسخ التي استُبدلت.</p></div><span id="overviewPeriodLabel" class="ap-overview-period">بانتظار اختيار الفترة</span></div>
@@ -60,6 +60,11 @@
   <div id="historyRecords" class="ap-history-records"></div>
   <button id="loadMoreHistory" class="ap-secondary" type="button" hidden>عرض سجلات أقدم</button>
  </div>
+</section>
+<section id="academicAccessPanel" class="ap-card ap-access-panel" hidden>
+ <div class="ap-card-title"><span class="ap-icon ap-icon-gold">⚙</span><div><h3>إدارة صلاحيات منظومة التحصيل</h3><p>تُعرض هنا المعلمون الذين مُنحوا دخول الوحدة من إدارة المستفيدين في التطبيق الرئيسي.</p></div></div>
+ <div class="ap-access-toolbar"><p>صلاحية الدخول الأساسية تُمنح من إدارة المستفيدين. هنا يحدد مدير النظام العام صلاحيات العرض والاستيراد والاعتماد ونطاق المعلم الأول.</p><button id="loadAcademicAccess" class="ap-secondary" type="button">تحميل قائمة المعلمين</button></div>
+ <div id="academicAccessList" class="ap-access-list" aria-live="polite"></div>
 </section>
 <footer class="ap-footer"><span>مدرسة أبو دجانة • منظومة التحصيل الدراسي</span><span>دقة البيانات قبل المؤشرات</span></footer></main>
 <script src="./academic-import-core.js"></script><script type="module" src="./academic-performance.js"></script></body></html>
