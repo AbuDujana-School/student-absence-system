@@ -1522,7 +1522,7 @@
         state.lastOptimizationDiagnostics = previous.lastOptimizationDiagnostics;
         state.pendingDistributionProposal = previous.pendingDistributionProposal;
         state.auditLog = previous.auditLog;
-        recomputeDerivedState();
+        recomputeDerivedState({ skipReleaseOptimization:true });
         const reason = invalidEdited[0]?.statusLabel ||
           invalidCohorts[0]?.statusLabel ||
           'تتعارض تواريخ التفريغ مع استحقاق آخر للمجموعة نفسها.';
@@ -1539,7 +1539,7 @@
         state.lastOptimizationDiagnostics = previous.lastOptimizationDiagnostics;
         state.pendingDistributionProposal = previous.pendingDistributionProposal;
         state.auditLog = previous.auditLog;
-        recomputeDerivedState();
+        recomputeDerivedState({ skipReleaseOptimization:true });
         const message = 'تعذر حفظ نسخة الاسترداد المحلية. أُلغيت تعديلات التفريغ ولم تُرسل إلى الخادم.';
         setStatus(message, 'bad');
         showToast(message, 'error');
@@ -1675,7 +1675,7 @@
           state.lastOptimizationDiagnostics = previousDecisionState.lastOptimizationDiagnostics;
           state.pendingDistributionProposal = previousDecisionState.pendingDistributionProposal;
           state.auditLog = previousDecisionState.auditLog;
-          recomputeDerivedState();
+          recomputeDerivedState({ skipReleaseOptimization:true });
           const message = refreshed?.statusLabel ||
             conflictingCohortRows[0]?.statusLabel ||
             'يتعارض التاريخ مع استحقاق آخر للمجموعة نفسها؛ لم يُحفظ قرار التفريغ.';
@@ -1693,7 +1693,7 @@
         state.lastOptimizationDiagnostics = previousDecisionState.lastOptimizationDiagnostics;
         state.pendingDistributionProposal = previousDecisionState.pendingDistributionProposal;
         state.auditLog = previousDecisionState.auditLog;
-        recomputeDerivedState();
+        recomputeDerivedState({ skipReleaseOptimization:true });
         const message = 'تعذر حفظ نسخة الاسترداد المحلية. أُلغي قرار التفريغ ولم يُرسل أي تغيير إلى الخادم.';
         setStatus(message, 'bad');
         showToast(message, 'error');
@@ -2796,7 +2796,7 @@
     try {
       const saved = await window.ExamControlCloud.saveFloorMonitorAssignments(nextAssignments, nextLabels);
       if (saved) {
-        recomputeDerivedState();
+        recomputeDerivedState({ skipReleaseOptimization:true });
         setStatus('حُفظ مراقبو الدور مستقلاً وأصبحت أسماؤهم متاحة في كشوف التوقيع والطباعة وواتساب دون اعتماد التشكيلة.', 'good');
         showToast('تم حفظ مراقبي الدور مستقلاً.', 'success');
       }
@@ -2819,13 +2819,20 @@
     return 'manual-floor:typed-' + (hash >>> 0).toString(36);
   }
   async function saveManualFloorMonitorDay(date, rawEntries) {
-    const context = getIndependentFloorMonitorContext();
+    // Capture the committee projection and the independent ledgers once for
+    // this day-save transaction. Candidate validation below reuses this snapshot
+    // rather than rebuilding the full exam context for every subject card.
+    const snapshot = withActiveCommitteeDutyRead(() => ({
+      context:getIndependentFloorMonitorContext(),
+      officialLedgers:getOfficialIndependentLedgerSnapshot()
+    }));
+    const context = snapshot.context;
+    const officialLedgers = snapshot.officialLedgers;
     if (!context.canOpen || !context.editable ||
         !window.ExamControlCloud?.saveFloorMonitorAssignments) {
       showToast('حفظ مراقبي الدور المستقل متاح لمدير النظام العام من النسخة الرسمية فقط.', 'warning');
       return false;
     }
-    const officialLedgers = getOfficialIndependentLedgerSnapshot();
     const keyDate = dayKey(date);
     if (!/^\d{4}\/\d{2}\/\d{2}$/.test(keyDate) || !Array.isArray(rawEntries) ||
         !rawEntries.length || rawEntries.length > 100) {
@@ -2862,12 +2869,7 @@
       }
       const people = [];
       const seenPeople = new Set();
-      const candidateResult = getIndependentFloorMonitorCandidates(keyDate, periodId, subjectKey);
-      const candidateIds = new Set([
-        ...(candidateResult.exception || []),
-        ...(candidateResult.subject || []),
-        ...(candidateResult.other || [])
-      ].map(item => String(item.id || '')));
+      const candidateIds = candidateIdsByGroup.get(keyDate + '|' + periodId + '|' + subjectKey) || new Set();
       // Existing names must remain removable even when their eligibility changed
       // after the original appointment (for example, a new committee duty or
       // correction release). Only newly added teachers must pass current eligibility.
@@ -2908,6 +2910,25 @@
       }
       normalizedEntries.push({ periodId, subjectKey, subjectLabel, names:people });
     }
+    // Reuse the one captured schedule/teacher/ledger snapshot for every
+    // subject in the selected day. The official committee projection is read
+    // only during this synchronous validation pass; no state hydration or
+    // release-planner work is repeated for each subject.
+    const candidateIdsByGroup = withActiveCommitteeDutyRead(() => {
+      const result = new Map();
+      normalizedEntries.forEach(entry => {
+        const key = keyDate + '|' + entry.periodId + '|' + entry.subjectKey;
+        const candidateResult = getIndependentFloorMonitorCandidatesFromContext(
+          context, keyDate, entry.periodId, entry.subjectKey, officialLedgers
+        );
+        result.set(key, new Set([
+          ...(candidateResult.exception || []),
+          ...(candidateResult.subject || []),
+          ...(candidateResult.other || [])
+        ].map(item => String(item.id || ''))));
+      });
+      return result;
+    });
     const groupKeys = new Set(normalizedEntries.map(entry =>
       keyDate + '|' + entry.periodId + '|' + entry.subjectKey
     ));
@@ -2940,7 +2961,7 @@
         [...retained, ...nextAssignments], labels
       );
       if (saved) {
-        recomputeDerivedState();
+        recomputeDerivedState({ skipReleaseOptimization:true });
         setStatus('حُفظت أسماء مراقبي الدور مستقلاً وأصبحت متاحة في كشوف التوقيع والطباعة وواتساب دون اعتماد التشكيلة.', 'good');
         showToast('تم حفظ مراقبي الدور لهذا اليوم مستقلاً.', 'success');
       }
@@ -2986,7 +3007,7 @@
     try {
       const saved = await window.ExamControlCloud.saveFloorMonitorAssignments(nextAssignments, nextLabels);
       if (saved) {
-        recomputeDerivedState();
+        recomputeDerivedState({ skipReleaseOptimization:true });
         setStatus('تم ربط السجل القديم بالمادة وحفظه مستقلاً.', 'good');
         showToast('تم ربط السجل بالمادة وحفظه مستقلاً.', 'success');
       }
