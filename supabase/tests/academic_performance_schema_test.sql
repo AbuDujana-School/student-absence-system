@@ -19,6 +19,7 @@ declare
   v_matches jsonb;
   v_student_search jsonb;
   v_request_context jsonb;
+  v_import_detail jsonb;
   v_final jsonb;
   v_analytics jsonb;
   v_grade_students jsonb;
@@ -183,6 +184,12 @@ begin
      v_request_context->'scope'->>'active_timetable_id'<>'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' or
      v_request_context->'archive'<>'{}'::jsonb then
     raise exception 'Combined academic request context did not return the teacher grant and bounded timetable scope: %',v_request_context;
+  end if;
+  v_request_context := public.academic_performance_get_request_context(null,'مدير النظام العام',true,true);
+  if jsonb_typeof(v_request_context->'archive'->'academic_years')<>'array' or
+     jsonb_array_length(v_request_context->'archive'->'academic_years')<1 or
+     v_request_context->'scope'->>'active_timetable_id'<>'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' then
+    raise exception 'Combined admin request context did not return the archive and active timetable: %',v_request_context;
   end if;
   if v_access->>'can_approve' <> 'true' or
      not (v_access->'allowed_subject_names' @> '["اللغة العربية"]'::jsonb) then
@@ -371,6 +378,11 @@ begin
 
   v_final := public.academic_performance_approve_import(v_import_id,'مدير الاختبار');
   if v_final->>'status' <> 'approved' then raise exception 'Atomic approval did not publish the import'; end if;
+  v_import_detail := public.academic_performance_get_import_detail(v_import_id,0,100);
+  if (v_import_detail->'analytics'->>'total_rows')::integer<>2 or
+     jsonb_array_length(v_import_detail->'review'->'rows')<>2 then
+    raise exception 'Combined import detail RPC did not return analytics and review rows together: %',v_import_detail;
+  end if;
   v_grade_students := public.academic_performance_get_grade_students(v_import_id,'ب',0,10);
   if jsonb_array_length(v_grade_students->'rows') <> 1 or
      v_grade_students->'rows'->0->>'student_name' <> 'طالب اختبار' then
