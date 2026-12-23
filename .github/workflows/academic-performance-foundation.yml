@@ -111,5 +111,7 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223210000_academic_result_chunk_limit_1000.sql
       - name: Require grade scale snapshots before approval
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223220000_academic_grade_scale_approval_gate.sql
+      - name: Restrict student directory search to the authorized class
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223230000_academic_performance_student_search_scope.sql
       - name: Verify RLS, private source storage, immutable snapshots, RPC grants, matching, approval, identity and version replacement
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/academic_performance_schema_test.sql
