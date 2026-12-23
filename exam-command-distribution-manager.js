@@ -2997,13 +2997,10 @@
       if (activeDate) renderDetails(activeDate);
     }
   }
-  function getIndependentFloorMonitorCandidates(date, periodId, subjectKey) {
-    return withActiveCommitteeDutyRead(() => {
-    const context = getIndependentFloorMonitorContext();
+  function getIndependentFloorMonitorCandidatesFromContext(context, date, periodId, subjectKey, officialLedgers) {
     const keyDate = dayKey(date), keyPeriod = String(periodId || ''), keySubject = floorSubjectKey(subjectKey);
     const exams = context.exams.filter(exam => exam.date === keyDate && exam.periodId === keyPeriod && exam.subjectKey === keySubject);
-    if (!exams.length) return { subject:[], other:[] };
-    const officialLedgers = getOfficialIndependentLedgerSnapshot();
+    if (!exams.length) return { exception:[], subject:[], other:[] };
     const existing = officialLedgers.floorMonitorAssignments;
     const currentGroupIds = new Set(existing.filter(item =>
       dayKey(item.date) === keyDate && String(item.periodId || '') === keyPeriod &&
@@ -3014,9 +3011,6 @@
     const hasCorrectionRelease = teacher => hasTeacherCorrectionRelease(teacher, keyDate, releaseMap);
     const coreIds = new Set((state.assignments || []).filter(item => dayKey(item.date) === keyDate)
       .flatMap(item => [item.inv1?.id, item.inv2?.id, item.inv1Id, item.inv2Id]).filter(Boolean).map(String));
-    // Only active special-committee duties block a floor-monitor candidate.
-    // Historical assignments from a disabled/unselected special committee remain
-    // preserved in storage but must not make their former teachers unavailable.
     const specialDutyIds = new Set((window.ExamSpecialCommittee?.getActiveRecords?.() || [])
       .filter(item => dayKey(item.date) === keyDate)
       .flatMap(item => [item.inv1?.id, item.inv2?.id, item.inv1Id, item.inv2Id])
@@ -3028,20 +3022,24 @@
       activeFloorPeriodKeys.has(dayKey(item.date) + '|' + String(item.periodId || '')) &&
       !(String(item.periodId || '') === keyPeriod && floorSubjectKey(item.subjectKey || '') === keySubject))
       .map(item => String(item.teacherId || '')));
+    const roster = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])];
+    const sourceById = new Map(roster.filter(item => item?.id).map(item => [String(item.id), item]));
+    const previousFloorDaysByTeacher = new Map();
+    existing.forEach(item => {
+      const id = String(item.teacherId || '');
+      const assignedDate = dayKey(item.date);
+      if (!id || assignedDate === keyDate ||
+          !activeFloorPeriodKeys.has(assignedDate + '|' + String(item.periodId || ''))) return;
+      if (!previousFloorDaysByTeacher.has(id)) previousFloorDaysByTeacher.set(id, new Set());
+      previousFloorDaysByTeacher.get(id).add(assignedDate);
+    });
     const hasKnownHours = value => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value));
     const highestHours = context.teachers.reduce((max, item) => hasKnownHours(item.hours) ? Math.max(max, Number(item.hours)) : max, 0);
     const available = context.teachers.filter(teacher => {
-      const source = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]
-        .find(item => String(item.id) === teacher.id);
-      const previousFloorDays = new Set(existing.filter(item =>
-        String(item.teacherId || '') === teacher.id &&
-        activeFloorPeriodKeys.has(dayKey(item.date) + '|' + String(item.periodId || ''))
-      ).map(item => dayKey(item.date)).filter(value => value && value !== keyDate));
-      const repeatAllowed = !previousFloorDays.size ||
+      const source = sourceById.get(teacher.id);
+      const previousFloorDays = previousFloorDaysByTeacher.get(teacher.id);
+      const repeatAllowed = !previousFloorDays?.size ||
         (hasKnownHours(teacher.hours) && Number(teacher.hours) <= highestHours - 5);
-      // Keep teachers already selected for this exact group visible so the
-      // administrator can remove them even when a later duty made them ineligible.
-      // Newly added candidates still pass every current day/subject constraint.
       if (currentGroupIds.has(teacher.id)) return !!source;
       return source && repeatAllowed && !coreIds.has(teacher.id) &&
         !specialDutyIds.has(teacher.id) && !reserveDutyIds.has(teacher.id) &&
@@ -3053,13 +3051,19 @@
     }).sort((a,b) => (hasKnownHours(a.hours) ? Number(a.hours) : Infinity) -
       (hasKnownHours(b.hours) ? Number(b.hours) : Infinity) || a.name.localeCompare(b.name, 'ar'));
     const isSameSubject = item => item.subjectKey === keySubject;
-    // Retain the legacy key for the manager view, but no date-exempt teacher is
-    // suggested as available for a new floor-monitor assignment.
     return {
       exception:[],
       subject:available.filter(isSameSubject),
       other:available.filter(item => !isSameSubject(item))
     };
+  }
+
+  function getIndependentFloorMonitorCandidates(date, periodId, subjectKey) {
+    return withActiveCommitteeDutyRead(() => {
+      const context = getIndependentFloorMonitorContext();
+      return getIndependentFloorMonitorCandidatesFromContext(
+        context, date, periodId, subjectKey, getOfficialIndependentLedgerSnapshot()
+      );
     });
   }
   async function moveCorrectionReleaseDate(key,targetDate) {
