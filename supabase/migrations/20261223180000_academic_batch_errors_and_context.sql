@@ -66,7 +66,7 @@ language sql
 stable
 security invoker
 set search_path = pg_catalog
-as $$
+as $
   select jsonb_build_object(
     'batch_id',b.id,
     'academic_period_id',b.academic_period_id,
@@ -83,7 +83,35 @@ as $$
   join academic_performance.academic_periods p on p.id=b.academic_period_id
   join academic_performance.academic_years y on y.id=p.academic_year_id
   where b.id=p_batch_id;
-$$;
+$;
+
+create or replace function public.academic_performance_get_import_context(p_import_id uuid)
+returns jsonb
+language sql
+stable
+security invoker
+set search_path = pg_catalog
+as $
+  select jsonb_build_object(
+    'import_id',i.id,
+    'batch_id',i.batch_id,
+    'academic_period_id',i.academic_period_id,
+    'academic_year_id',y.id,
+    'year_label',y.label,
+    'term_code',p.term_code,
+    'period_status',p.status,
+    'class_name',i.class_name,
+    'subject_id',i.subject_id,
+    'subject_name',i.subject_name_snapshot,
+    'timetable_version_id',i.timetable_version_id,
+    'teacher_assignment_status',i.teacher_assignment_status,
+    'status',i.status
+  )
+  from academic_performance.academic_imports i
+  join academic_performance.academic_periods p on p.id=i.academic_period_id
+  join academic_performance.academic_years y on y.id=p.academic_year_id
+  where i.id=p_import_id;
+$;
 
 create or replace function public.academic_performance_record_import_errors(
   p_import_id uuid,
@@ -249,12 +277,14 @@ $$;
 
 revoke all on function public.academic_performance_get_period_context(uuid) from public,anon,authenticated;
 revoke all on function public.academic_performance_get_batch_context(uuid) from public,anon,authenticated;
+revoke all on function public.academic_performance_get_import_context(uuid) from public,anon,authenticated;
 revoke all on function public.academic_performance_record_import_errors(uuid,jsonb,text) from public,anon,authenticated;
 revoke all on function public.academic_performance_record_batch_error(uuid,text,text,text,text,jsonb,text) from public,anon,authenticated;
 revoke all on function public.academic_performance_resolve_batch_error(uuid,text) from public,anon,authenticated;
 
 grant execute on function public.academic_performance_get_period_context(uuid) to service_role;
 grant execute on function public.academic_performance_get_batch_context(uuid) to service_role;
+grant execute on function public.academic_performance_get_import_context(uuid) to service_role;
 grant execute on function public.academic_performance_record_import_errors(uuid,jsonb,text) to service_role;
 grant execute on function public.academic_performance_record_batch_error(uuid,text,text,text,text,jsonb,text) to service_role;
 grant execute on function public.academic_performance_resolve_batch_error(uuid,text) to service_role;
