@@ -786,6 +786,36 @@ async function handle(req:Request):Promise<Response>{
    if(error)return reply(409,{error:"تعذر حفظ معيار التقديرات. راجع حدود التقديرات وترتيبها."});
    return reply(200,{ok:true,grade_scale:data});
   }
+  if(body.action==="teacher_candidates"){
+   if(!principal.isGeneralAdmin&&!scope.canImport&&!scope.canApprove)return reply(403,{error:"لا تملك صلاحية توثيق معلم المادة."});
+   const importId=String(body.import_id||"");
+   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(importId))return reply(400,{error:"معرّف الاستيراد غير صالح."});
+   const {data:context,error:contextError}=await db.rpc("academic_performance_get_import_context",{p_import_id:importId});
+   if(contextError)throw contextError;
+   if(!record(context))return reply(404,{error:"استيراد المادة غير موجود."});
+   if(!principal.isGeneralAdmin&&!canReadAcademicClassSubject(scope,context.class_name,context.subject_name)){
+    return reply(403,{error:"المادة والشعبة خارج نطاق صلاحياتك."});
+   }
+   let names:string[]=[];
+   const timetableId=String(context.timetable_version_id||"");
+   if(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(timetableId)){
+    const {data:cells,error}=await db.from("timetable_weekly_cells")
+     .select("matched_teacher_name")
+     .eq("version_id",timetableId).eq("cell_status","teaching").eq("match_status","matched")
+     .eq("subject",String(context.subject_name))
+     .contains("class_sections",[String(context.class_name)])
+     .limit(50);
+    if(error)throw error;
+    names=Array.from(new Set((cells||[]).map((item:any)=>String(item.matched_teacher_name||"").trim()).filter(Boolean)));
+   }
+   let query=db.from("teachers").select("id,name").eq("role","teacher").order("name",{ascending:true}).limit(100);
+   if(names.length)query=query.in("name",names);
+   else if(!principal.isGeneralAdmin)return reply(200,{teachers:[],assignment_source:"unassigned_unconfirmed",timetable_version_id:timetableId||null});
+   const {data:teachers,error}=await query;
+   if(error)throw error;
+   return reply(200,{teachers:teachers||[],assignment_source:names.length?"timetable_verified":"manual_confirmed",
+    timetable_version_id:timetableId||null});
+  }
   if(body.action==="access_list"){
    if(!principal.isGeneralAdmin)return reply(403,{error:"إدارة صلاحيات التحصيل متاحة لمدير النظام العام فقط."});
    const {data,error}=await db.rpc("academic_performance_list_teacher_access");if(error)throw error;
