@@ -2240,6 +2240,10 @@ test("deleting a saved committee draft clears only draft data and preserves the 
     { timeout:15000 }).toBe("edit");
   expect(calls.latestCloudPayload().officialSnapshot.assignments
     .find(item => item.uid === "duty-day-one_c1").inv1Id).toBe("duty-swap-teacher-1");
+  const paused = await page.evaluate(() => window.ExamDistributionWorkspace.pause());
+  expect(paused).toBe(true);
+  expect(await page.evaluate(() => window.ExamDistributionWorkspace.activeMode)).toBe(null);
+  await expect(page.locator("#exam-workspace-delete-draft")).toBeVisible();
 
   page.once("dialog", async dialog => {
     expect(dialog.message()).toContain("حذف المسودة");
