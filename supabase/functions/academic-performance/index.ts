@@ -414,7 +414,7 @@ async function handle(req:Request):Promise<Response>{
    const periodId=String(body.period_id||"");
    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(periodId))return reply(400,{error:"الفترة الدراسية غير صالحة."});
    const periodIds=Array.isArray(body.source_period_ids)?body.source_period_ids.map(String):[periodId];
-   if(periodIds.length<1||periodIds.length>4||new Set(periodIds).size!==periodIds.length||
+   if(periodIds.length<1||periodIds.length>12||new Set(periodIds).size!==periodIds.length||
       periodIds.some(id=>!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)))
     return reply(400,{error:"الفترات المرجعية للتقرير غير صالحة."});
    const scopeType=String(body.scope_type||""),scopeKey=String(body.scope_key||"").trim();
