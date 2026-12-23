@@ -18,6 +18,7 @@ declare
   v_access_list jsonb;
   v_period_analytics jsonb;
   v_student_search jsonb;
+  v_subject_result jsonb;
   v_matches jsonb;
   v_student_search jsonb;
   v_request_context jsonb;
@@ -741,6 +742,20 @@ begin
   if not exists(select 1 from academic_performance.academic_import_batch_errors
                  where batch_id=v_batch_id and resolved_at is not null) then
     raise exception 'File-level import error resolution was not audited';
+  end if;
+  v_subject_result := public.academic_performance_create_subject(
+    'مهارات البحث العلمي',array['مهارات بحث','البحث العلمي'],'مدير الاختبار'
+  );
+  if v_subject_result->>'name'<>'مهارات البحث العلمي' or
+     not (v_subject_result->'aliases' @> '["مهارات بحث"]'::jsonb) then
+    raise exception 'Academic subject creation did not preserve the canonical name and aliases: %',v_subject_result;
+  end if;
+  v_subject_result := public.academic_performance_create_subject(
+    'مهارات البحث العلمي',array['مهارات البحث المتقدم'],'مدير الاختبار'
+  );
+  if not (v_subject_result->'aliases' @> '["مهارات البحث","البحث العلمي","مهارات البحث المتقدم"]'::jsonb) or
+     (select count(*) from academic_performance.academic_subjects where normalized_name=academic_performance.normalize_student_name('مهارات البحث العلمي'))<>1 then
+    raise exception 'Academic subject alias update created a duplicate or lost an existing alias: %',v_subject_result;
   end if;
 end
 $$;
