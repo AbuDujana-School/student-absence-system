@@ -266,33 +266,23 @@ function rebaseUnchangedWorkspaceIndependentLedgers(
     floorMonitorAssignments: unknown[];
     floorMonitorSubjectLabels: Record<string, unknown>;
   },
+  previousOfficialLedgers: {
+    reserveTeacherAssignments: unknown[];
+    floorMonitorAssignments: unknown[];
+    floorMonitorSubjectLabels: Record<string, unknown>;
+  },
 ): unknown {
-  if (!isPlainObject(workspace) || !["new", "edit"].includes(String(workspace.mode || ""))) {
-    return workspace;
-  }
+  if (!isPlainObject(workspace) || !["new", "edit"].includes(String(workspace.mode || ""))) return workspace;
   const draft = workspace.independentLedgers;
   const base = workspace.independentLedgersBase;
   const hasDraft = isPlainObject(draft);
   const hasBase = isPlainObject(base);
-  // An untouched workspace inherits direct, already-published reserve/floor edits.
-  // A workspace carrying an actual cross-duty ledger delta is deliberately kept
-  // unchanged so this independent save cannot erase that pending movement.
+  const comparisonBase = hasBase ? base : previousOfficialLedgers;
   const unchanged = (!hasDraft && !hasBase) ||
-    (hasDraft && hasBase && canonicalExamEnvelope(draft) === canonicalExamEnvelope(base));
+    (hasDraft && canonicalExamEnvelope(draft) === canonicalExamEnvelope(comparisonBase));
   if (!unchanged) return workspace;
-  return {
-    ...workspace,
-    independentLedgers: {
-      reserveTeacherAssignments: JSON.parse(JSON.stringify(officialLedgers.reserveTeacherAssignments)),
-      floorMonitorAssignments: JSON.parse(JSON.stringify(officialLedgers.floorMonitorAssignments)),
-      floorMonitorSubjectLabels: JSON.parse(JSON.stringify(officialLedgers.floorMonitorSubjectLabels)),
-    },
-    independentLedgersBase: {
-      reserveTeacherAssignments: JSON.parse(JSON.stringify(officialLedgers.reserveTeacherAssignments)),
-      floorMonitorAssignments: JSON.parse(JSON.stringify(officialLedgers.floorMonitorAssignments)),
-      floorMonitorSubjectLabels: JSON.parse(JSON.stringify(officialLedgers.floorMonitorSubjectLabels)),
-    },
-  };
+  const cloneLedgers = () => JSON.parse(JSON.stringify(officialLedgers));
+  return { ...workspace, independentLedgers: cloneLedgers(), independentLedgersBase: cloneLedgers() };
 }
 
 function rebaseUnchangedIndependentLedgersInEnvelope(
@@ -302,16 +292,20 @@ function rebaseUnchangedIndependentLedgersInEnvelope(
     floorMonitorAssignments: unknown[];
     floorMonitorSubjectLabels: Record<string, unknown>;
   },
+  previousOfficialLedgers: {
+    reserveTeacherAssignments: unknown[];
+    floorMonitorAssignments: unknown[];
+    floorMonitorSubjectLabels: Record<string, unknown>;
+  },
 ): Record<string, unknown> {
   const next = { ...envelope };
   for (const key of ["workspace", "officialEditWorkspace"] as const) {
     if (isPlainObject(next[key])) {
-      next[key] = rebaseUnchangedWorkspaceIndependentLedgers(next[key], officialLedgers);
+      next[key] = rebaseUnchangedWorkspaceIndependentLedgers(next[key], officialLedgers, previousOfficialLedgers);
     }
   }
   return next;
 }
-
 function stripFloorMonitorFromCore(payload: unknown): Record<string, unknown> {
   const core = isPlainObject(payload) ? { ...payload } : {};
   delete core.floorMonitorAssignments;
