@@ -9,6 +9,7 @@ on:
       - "tests/academic-performance-browser.spec.cjs"
       - "supabase/migrations/*academic_performance*"
       - "supabase/migrations/20261223150000_academic_performance_import_workflow.sql"
+      - "supabase/migrations/20261223190000_academic_student_longitudinal_identity.sql"
       - "supabase/tests/academic_performance_schema_test.sql"
       - ".github/scripts/bootstrap-academic-performance-test-db.sql"
       - ".github/workflows/academic-performance-foundation.yml"
