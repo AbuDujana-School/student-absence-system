@@ -138,7 +138,7 @@ test("student profile preserves names, classes and results from grades 9 through
  await expect(page.locator("#overviewUnmatched")).toHaveText(/^(5|٥)$/);
  await expect(page.locator("#overviewApproved")).toHaveText(/^(1|١)$/);
  await page.getByRole("button",{name:"مراجعة"}).first().click();
- await expect(page.locator(".ap-review-metric").first()).toContainText("200");
+ await expect(page.locator(".ap-review-metric").first()).toContainText(/(200|٢٠٠)/);
  await expect(page.locator(".ap-review-table")).toBeVisible();
  await page.locator(".ap-grade-chip").first().click();
  await expect(page.locator(".ap-grade-student")).toHaveCount(1);
