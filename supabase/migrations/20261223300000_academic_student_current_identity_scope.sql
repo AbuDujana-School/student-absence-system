@@ -20,7 +20,7 @@ as $$
       r.import_id,
       r.source_row_number,
       r.student_name_snapshot as source_name_snapshot,
-      r.matched_student_name_snapshot,
+      case when p_allowed_class_names is null or current_student.class_name=any(p_allowed_class_names) then r.matched_student_name_snapshot else null end as matched_student_name_snapshot,
       r.student_class_name_snapshot,
       r.score,
       r.max_score,
@@ -40,6 +40,7 @@ as $$
     join academic_performance.academic_imports i on i.id = r.import_id
     join academic_performance.academic_periods p on p.id = i.academic_period_id
     join academic_performance.academic_years y on y.id = p.academic_year_id
+    left join public.students current_student on current_student.id=r.student_id
     where r.student_id = p_student_id
       and i.status in ('approved','superseded')
       and (coalesce(p_include_superseded,true) or i.status = 'approved')
