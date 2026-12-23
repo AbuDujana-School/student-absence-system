@@ -2401,6 +2401,40 @@ test("edit workspace approval publishes the validated draft and closes the works
 });
 
 
+test("reserve candidate snapshot builds one committee projection for the selected date and period", async ({ page }) => {
+  const payload = buildWorkspaceApprovalFixture();
+  await openExam(page, { role:"admin", payload, workspaceMode:false });
+  await expectExamBootComplete(page);
+  await ensureDistributionManagerOpen(page, { preserveView:true });
+  await page.locator("#edm-home-edit").click();
+  await expect(page.locator("#edm-workspace-view")).toBeVisible({ timeout:15000 });
+
+  const result = await page.evaluate(() => {
+    const original = window.getActiveCommittees;
+    if (typeof original !== "function") throw new Error("The active committee projection is unavailable.");
+    let calls = 0;
+    window.getActiveCommittees = function(...args) {
+      calls++;
+      return original.apply(this, args);
+    };
+    try {
+      const snapshot = ExamReserveManagerAPI.getCandidateSnapshot("2026/12/20", "1");
+      return {
+        projectionCalls:calls,
+        date:snapshot.date,
+        periodId:snapshot.periodId,
+        availableCount:snapshot.availability.length
+      };
+    } finally {
+      window.getActiveCommittees = original;
+    }
+  });
+  expect(result.projectionCalls).toBe(1);
+  expect(result.date).toBe("2026/12/20");
+  expect(result.periodId).toBe("1");
+  expect(result.availableCount).toBeGreaterThan(0);
+});
+
 test("edit workspace uses the changed committee roster for reserve candidates and approval keeps the latest official reserve ledger", async ({ page }) => {
   const payload = buildWorkspaceApprovalFixture();
   const calls = await openExam(page, { role:"admin", payload, workspaceMode:false });
