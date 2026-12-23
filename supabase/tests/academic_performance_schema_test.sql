@@ -19,6 +19,7 @@ declare
   v_period_analytics jsonb;
   v_student_search jsonb;
   v_subject_result jsonb;
+  v_subject_sync jsonb;
   v_matches jsonb;
   v_student_search jsonb;
   v_request_context jsonb;
@@ -114,6 +115,11 @@ begin
      has_function_privilege('authenticated','public.academic_performance_create_subject(text,text[],text)','EXECUTE') or
      not has_function_privilege('service_role','public.academic_performance_create_subject(text,text[],text)','EXECUTE') then
     raise exception 'Academic subject directory RPC grants are not service-role-only';
+  end if;
+  if has_function_privilege('anon','public.academic_performance_sync_subjects_from_timetable()','EXECUTE') or
+     has_function_privilege('authenticated','public.academic_performance_sync_subjects_from_timetable()','EXECUTE') or
+     not has_function_privilege('service_role','public.academic_performance_sync_subjects_from_timetable()','EXECUTE') then
+    raise exception 'Timetable subject synchronization RPC grants are not service-role-only';
   end if;
   if has_function_privilege('anon','public.academic_performance_get_student_timeline(bigint,text[],text[],text[],boolean,integer,integer)','EXECUTE') or
      has_function_privilege('authenticated','public.academic_performance_get_student_timeline(bigint,text[],text[],text[],boolean,integer,integer)','EXECUTE') then
@@ -756,6 +762,20 @@ begin
   if not (v_subject_result->'aliases' @> '["مهارات البحث","البحث العلمي","مهارات البحث المتقدم"]'::jsonb) or
      (select count(*) from academic_performance.academic_subjects where normalized_name=academic_performance.normalize_student_name('مهارات البحث العلمي'))<>1 then
     raise exception 'Academic subject alias update created a duplicate or lost an existing alias: %',v_subject_result;
+  end if;
+  insert into public.timetable_weekly_cells(
+    version_id,teacher_source_name,matched_teacher_name,match_status,
+    weekday,period,cell_status,class_sections,subject,source_data
+  ) values (
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','معلم اختبار','معلم اختبار','matched',
+    'الأحد',3,'teaching','["1/11"]'::jsonb,'مادة تجريبية للمزامنة','{}'::jsonb
+  );
+  v_subject_sync := public.academic_performance_sync_subjects_from_timetable();
+  if not exists(
+    select 1 from jsonb_array_elements(v_subject_sync->'subjects') as subject(value)
+     where value->>'name'='مادة تجريبية للمزامنة'
+  ) then
+    raise exception 'Timetable subject synchronization did not add a newly introduced subject: %',v_subject_sync;
   end if;
 end
 $$;
