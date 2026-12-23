@@ -231,6 +231,30 @@ as $$
   );
 $$;
 
+create or replace function public.academic_performance_get_result_context(p_result_id uuid)
+returns jsonb
+language sql
+stable
+security invoker
+set search_path = pg_catalog
+as $
+  select jsonb_build_object(
+    'result_id',r.id,
+    'import_id',i.id,
+    'academic_period_id',i.academic_period_id,
+    'class_name',i.class_name,
+    'subject_id',i.subject_id,
+    'subject_name',i.subject_name_snapshot,
+    'import_status',i.status,
+    'match_status',r.match_status,
+    'student_id',r.student_id,
+    'source_name_snapshot',r.student_name_snapshot
+  )
+  from academic_performance.academic_results r
+  join academic_performance.academic_imports i on i.id=r.import_id
+  where r.id=p_result_id;
+$;
+
 create or replace function public.academic_performance_get_student_timeline(
   p_student_id bigint,
   p_allowed_class_names text[] default null,
@@ -578,12 +602,14 @@ $$;
 revoke all on function academic_performance.capture_matched_student_name() from public,anon,authenticated;
 revoke all on function public.academic_performance_match_student_names(uuid,text,jsonb) from public,anon,authenticated;
 revoke all on function public.academic_performance_resolve_result_match(uuid,bigint,text,boolean) from public,anon,authenticated;
+revoke all on function public.academic_performance_get_result_context(uuid) from public,anon,authenticated;
 revoke all on function public.academic_performance_get_student_timeline(bigint,text[],text[],text[],boolean,integer,integer) from public,anon,authenticated;
 revoke all on function public.academic_performance_get_timetable_scope(uuid,text,boolean,boolean,text[]) from public,anon,authenticated;
 revoke all on function public.academic_performance_verify_teacher_assignments(uuid,jsonb,boolean,boolean,boolean,text) from public,anon,authenticated;
 
 grant execute on function public.academic_performance_match_student_names(uuid,text,jsonb) to service_role;
 grant execute on function public.academic_performance_resolve_result_match(uuid,bigint,text,boolean) to service_role;
+grant execute on function public.academic_performance_get_result_context(uuid) to service_role;
 grant execute on function public.academic_performance_get_student_timeline(bigint,text[],text[],text[],boolean,integer,integer) to service_role;
 grant execute on function public.academic_performance_get_timetable_scope(uuid,text,boolean,boolean,text[]) to service_role;
 grant execute on function public.academic_performance_verify_teacher_assignments(uuid,jsonb,boolean,boolean,boolean,text) to service_role;
