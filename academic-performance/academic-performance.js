@@ -423,11 +423,13 @@ async function loadImports(force=false){
    const data=await academicRequest("list_imports",{period_id:periodId});
    lastImports=Array.isArray(data.imports)?data.imports:[];
    lastImportsPeriodId=periodId;
+   renderPeriodOverview();
    renderImportsList();
    $("importsPanel").hidden=false;
   }catch(error){
    if(lastImportsPeriodId===periodId)lastImportsPeriodId="";
    $("importsPanel").hidden=false;$("importsList").textContent=error?.message||"تعذر تحميل الاستيرادات.";
+   ["overviewSubjects","overviewRows","overviewUnmatched","overviewApproved"].forEach(id=>$(id).textContent="—");
   }
  })();
  importsRequest={periodId,promise};
@@ -511,7 +513,25 @@ async function loadStudentTimeline(studentId,student=null,append=false){
  }finally{historyBusy=false;$("loadMoreHistory").disabled=false;}
 }
 
-function renderImportsList(){
+function renderPeriodOverview(){
+ const latest=new Map();
+ for(const item of lastImports){
+  if(["superseded","rejected"].includes(String(item.status)))continue;
+  const key=String(item.class_name||"")+"|"+String(item.subject_id||item.subject_name||"");
+  if(!latest.has(key))latest.set(key,item);
+ }
+ const current=[...latest.values()];
+ const rows=current.reduce((sum,item)=>sum+(Number(item.row_count)||0),0);
+ const unresolved=current.reduce((sum,item)=>sum+(Number(item.ambiguous_count)||0)+(Number(item.unmatched_count)||0),0);
+ const approved=current.filter(item=>item.status==="approved").length;
+ $("overviewSubjects").textContent=count(current.length);
+ $("overviewRows").textContent=count(rows);
+ $("overviewUnmatched").textContent=count(unresolved);
+ $("overviewApproved").textContent=count(approved);
+ const selected=$("academicTerm");
+ $("overviewPeriodLabel").textContent=selected?.selectedOptions?.[0]?.textContent||"الفترة المحددة";
+}
+\nfunction renderImportsList(){
  const list=$("importsList");list.replaceChildren();
  if(!lastImports.length){
   const empty=document.createElement("div");empty.className="ap-file-card";
