@@ -4944,8 +4944,27 @@ function renderKpis(rows,computed,validationDeferred=false) {
     temporaryHoldIds=new Set(Array.isArray(value?.temporaryHoldIds)?value.temporaryHoldIds.map(String):[]);
     stagedSeatKeys=new Set((Array.isArray(value?.stagedSeatKeys)?value.stagedSeatKeys:[])
       .map(String).filter(key=>parseSeatKey(key)));
+    resolveAssignedIndependentDutyHolds();
     render();
   },hasStagedSeats:()=>stagedSeatKeys.size>0,getStagedSeatCount:()=>stagedSeatKeys.size,
+  resolveAssignedIndependentDutyHolds:ledgers=>{
+    const source=ledgers&&typeof ledgers==='object'?ledgers:{
+      reserveTeacherAssignments:state.reserveTeacherAssignments||[],
+      floorMonitorAssignments:state.floorMonitorAssignments||[]
+    };
+    const assignedIds=new Set([
+      ...(Array.isArray(source.reserveTeacherAssignments)?source.reserveTeacherAssignments:[]),
+      ...(Array.isArray(source.floorMonitorAssignments)?source.floorMonitorAssignments:[])
+    ].filter(item=>item&&item.manualOnly!==true)
+      .map(item=>String(item.teacherId||'').trim())
+      .filter(id=>id&&!id.startsWith('manual-')&&!id.startsWith('external:')));
+    let changed=false;
+    for(const id of [...temporaryHoldIds]){
+      if(assignedIds.has(String(id))){temporaryHoldIds.delete(String(id));changed=true;}
+    }
+    if(changed)render();
+    return changed;
+  },
   hasTemporaryHeldTeachers:()=>temporaryHoldIds.size>0,getTemporaryHeldTeacherCount:()=>temporaryHoldIds.size,
   resetState:()=>{movementUndoBusy=false;selectedDutySource=null;pendingCrossDutyMovement=null;crossDutyMovementBusy=false;crossDutyRotationMode=false;crossDutyRotationSources=[];pendingCrossDutyRotation=null;temporaryHoldIds.clear();stagedSeatKeys.clear();pendingCrossDayMove=null;pendingFreeDayPlan=null;pendingMovementIntent=null;pendingMovementCommand=null;rotationSeatIds=[];standbyBasicByTeacherDateCache.clear();standbyPlanCacheKey='';standbyPlanCacheValue=null;dragValidationCache.clear();hasUnsavedChanges=false;derivedStateDirty=false;history=[];selected=null;render();},get hasUnsavedChanges(){return hasUnsavedChanges;},version:'1.3.0'};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
