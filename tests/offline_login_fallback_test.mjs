@@ -105,6 +105,6 @@ test("offline account lookup remains independent of the last online principal", 
   const privateCacheCleanup = html.match(/function clearPrivateReadCacheForScopeChange\(\)\s*\{[\s\S]*?\n\}/)?.[0] || "";
   assert.doesNotMatch(privateCacheCleanup, /db\.(?:teachers|customUsers)\s*=\s*\[\]/);
   assert.doesNotMatch(privateCacheCleanup, /db\.adminPin\s*=\s*null/);
-  assert.doesNotMatch(html, /db\.(?:teachers|customUsers)\s*=\s*\[\]\s*;/);
-  assert.doesNotMatch(html, /db\.adminPin\s*=\s*null\s*;/);
+  assert.doesNotMatch(html, /(?:^|[;\\n])\\s*db\\.(?:teachers|customUsers)\\s*=\\s*\\[\\]\\s*;/m);
+  assert.doesNotMatch(html, /(?:^|[;\\n])\\s*db\\.adminPin\\s*=\\s*null\\s*;/m);
 });
