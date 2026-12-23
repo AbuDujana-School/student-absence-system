@@ -707,6 +707,20 @@ begin
      v_timeline->'records'->3->>'source_name_snapshot'<>'اسم الطالب بعد انتقاله إلى الثاني عشر' then
     raise exception 'Longitudinal student timeline lost the stable ID, historic names, Grade 10, Grade 11 or Grade 12 class: %',v_timeline;
   end if;
+  v_report_result := public.academic_performance_save_report_snapshot(
+    null,v_grade12_period_id,array[v_period_id,v_long_period_id,v_grade11_period_id,v_grade12_period_id],
+    'student_profile','student','105','الملف الأكاديمي الفردي',
+    jsonb_build_object('timeline',v_timeline),
+    '{"longitudinal_test":true}'::jsonb,null,null,null,true,'مدير الاختبار'
+  );
+  v_report_snapshot := public.academic_performance_get_report_snapshot(
+    (v_report_result->>'id')::uuid,null,null,null,null,true
+  );
+  if v_report_result->>'version'<>'1' or
+     (v_report_result->>'source_import_count')::integer<>4 or
+     jsonb_array_length(v_report_snapshot->'version'->'snapshot'->'timeline'->'records')<>4 then
+    raise exception 'Longitudinal student report archive did not preserve all four grade-period sources: % / %',v_report_result,v_report_snapshot;
+  end if;
   v_timeline := public.academic_performance_get_student_timeline(
     105,array['1/9'],array['اللغة العربية'],array['1/9'||chr(31)||'اللغة العربية'],true,0,20
   );
