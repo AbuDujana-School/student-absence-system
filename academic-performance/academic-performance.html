@@ -15,6 +15,15 @@
 <nav class="ap-workspace-nav" aria-label="التنقل في منظومة التحصيل">
 <a href="#importWorkspace">استيراد النتائج</a><a href="#importsPanel">الاستيرادات والأرشيف</a><a href="#studentHistoryPanel">السجل الأكاديمي للطالب</a>
 </nav>
+<section id="periodOverview" class="ap-overview-wrap" aria-live="polite">
+ <div class="ap-overview-heading"><div><span class="ap-kicker">ACADEMIC SNAPSHOT</span><h2>مؤشرات الفترة المحددة</h2><p>ملخص من أحدث نسخة لكل مادة وشعبة، مع استبعاد النسخ التي استُبدلت.</p></div><span id="overviewPeriodLabel" class="ap-overview-period">بانتظار اختيار الفترة</span></div>
+ <div class="ap-overview-grid">
+  <article class="ap-overview-card"><span>كشوف المواد الحالية</span><strong id="overviewSubjects">—</strong><small>حسب المادة والشعبة</small></article>
+  <article class="ap-overview-card"><span>سجلات الطلاب</span><strong id="overviewRows">—</strong><small>ضمن الكشوف الحالية</small></article>
+  <article class="ap-overview-card ap-overview-warning"><span>تحتاج مراجعة المطابقة</span><strong id="overviewUnmatched">—</strong><small>ملتبس أو غير مربوط</small></article>
+  <article class="ap-overview-card ap-overview-approved"><span>كشوف معتمدة رسمياً</span><strong id="overviewApproved">—</strong><small>اعتماد موثق في الأرشيف</small></article>
+ </div>
+</section>
 <section id="gradeScalePanel" class="ap-card ap-scale-card" hidden>
  <div class="ap-card-title"><span class="ap-icon ap-icon-gold">▤</span><div><h3>المعيار الإحصائي للفترة</h3><p>يُحفظ لكل فترة ومادة وشعبة، ولا تُستخدم حدود تجريبية أو قيم مفترضة.</p></div></div>
  <div class="ap-context-grid">
