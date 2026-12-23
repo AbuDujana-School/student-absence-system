@@ -48,11 +48,19 @@ test("reuses the existing app session and populates academic context from the sc
  await page.addInitScript(value=>sessionStorage.setItem("abuDujana_appSession",value),token);
  let requestHeaders=null,requestBody=null;
  await page.route("**/functions/v1/academic-performance",async route=>{
+  if(route.request().method()==="OPTIONS"){
+   await route.fulfill({status:204,headers:{
+    "access-control-allow-origin":"*",
+    "access-control-allow-methods":"POST, OPTIONS",
+    "access-control-allow-headers":"authorization, apikey, content-type"
+   }});
+   return;
+  }
   requestHeaders=route.request().headers();
   requestBody=route.request().postDataJSON();
   await route.fulfill({
    status:200,
-   contentType:"application/json",
+   headers:{"access-control-allow-origin":"*","content-type":"application/json"},
    body:JSON.stringify({
     principal:{type:"teacher",name:"معلم اختبار"},
     capabilities:{can_view:true,can_import:true,can_approve:false,can_manage_access:false},
