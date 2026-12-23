@@ -692,7 +692,7 @@ assert.ok(payloadValidation.includes('validIndependentFloorMonitorLedger') &&
   'Independent floor-monitor persistence must have server validation and browser regression coverage');
 
 
-const reserveContextStart = distributionManager.indexOf('function getReserveTeacherContext()');
+const reserveContextStart = distributionManager.indexOf('function getReserveTeacherContext(');
 const reserveContextEnd = distributionManager.indexOf('function getAvailableReserveTeachers', reserveContextStart);
 const reserveContextSource = distributionManager.slice(reserveContextStart, reserveContextEnd);
 assert.match(reserveContextSource, /getActiveCommittees\(\)[\s\S]*?getExamPeriodGroups\(schedule\)/,
