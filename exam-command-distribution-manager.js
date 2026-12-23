@@ -3219,7 +3219,9 @@
   // reserve or floor-monitor duty before the committee edit is approved. Outside
   // that workspace, retain the original official-snapshot read boundary.
   function withActiveCommitteeDutyRead(callback) {
-    if (window.ExamDistributionWorkspace?.activeMode === 'edit') return callback();
+    // All active draft modes use their own current committee seats. The
+    // official snapshot is used only while the manager is outside a workspace.
+    if (window.ExamDistributionWorkspace?.activeMode) return callback();
     return withReserveOfficialRead(callback);
   }
 
