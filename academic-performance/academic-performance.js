@@ -630,7 +630,8 @@ function renderImprovementPlans(plans){
    status.disabled=!canUpdateAction;note.disabled=!canUpdateAction;save.disabled=!canUpdateAction;
    save.type="button";save.addEventListener("click",()=>void updatePlanAction(action.id,status.value,note.value));
    controls.append(status,note,save);item.append(controls);
-   const evidence=el("div","ap-plan-evidence"),kind=document.createElement("input"),evidenceNote=document.createElement("input"),addEvidence=el("button","ap-secondary","إضافة شاهد");
+   const evidence=el("div","ap-plan-evidence"),kind=document.createElement("input"),evidenceNote=document.createElement("textarea"),addEvidence=el("button","ap-secondary","إضافة شاهد");
+   evidenceNote.rows=2;
    kind.value="متابعة";kind.placeholder="نوع الشاهد";evidenceNote.placeholder="وصف الشاهد أو أثر التنفيذ";
    const canAddEvidence=canApprove&&["approved","in_progress","completed"].includes(plan.status);
    kind.disabled=!canAddEvidence;evidenceNote.disabled=!canAddEvidence;addEvidence.disabled=!canAddEvidence;
