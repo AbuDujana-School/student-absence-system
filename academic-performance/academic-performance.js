@@ -498,6 +498,7 @@ async function loadStudentTimeline(studentId,student=null,append=false){
    $("historyStudentCurrentClass").textContent="الشعبة الحالية: "+String(timeline.current_student.current_class_name||student?.class_name||"—");
   }
   if(!append)$("historyRecords").replaceChildren();
+  else $("historyRecords").querySelectorAll(".ap-history-empty").forEach(node=>node.remove());
   const records=Array.isArray(timeline.records)?timeline.records:[];
   for(const record of records)$("historyRecords").append(renderHistoryRecord(record));
   if(!records.length&&!append)$("historyRecords").append(renderHistoryEmpty("لا توجد نتائج معتمدة لهذا الطالب ضمن الصلاحيات الحالية."));
@@ -506,7 +507,7 @@ async function loadStudentTimeline(studentId,student=null,append=false){
   $("loadMoreHistory").hidden=historyNextOffset==null;
  }catch(error){
   if(!append)$("historyRecords").replaceChildren(renderHistoryEmpty(error?.message||"تعذر تحميل السجل الأكاديمي."));
-  else $("historyRecords").append(renderHistoryEmpty(error?.message||"تعذر تحميل بقية السجلات."));
+  else{$("historyRecords").querySelectorAll(".ap-history-empty").forEach(node=>node.remove());$("historyRecords").append(renderHistoryEmpty(error?.message||"تعذر تحميل بقية السجلات."));}
  }finally{historyBusy=false;$("loadMoreHistory").disabled=false;}
 }
 
