@@ -41,7 +41,7 @@ begin
      or length(btrim(coalesce(p_scope_key,'')))<1
      or (p_scope_type='school' and p_scope_key<>'school')
      or (p_scope_type='grade' and p_scope_key not in ('9','10','11','12'))
-     or (p_scope_type='student' and p_scope_key !~ '^[0-9]{1,18}
+     or (p_scope_type='student' and p_scope_key !~ '^[0-9]{1,18}$') then
     raise exception 'ACADEMIC_REPORT_PAYLOAD_INVALID';
   end if;
   v_period_ids:=array(select distinct period_id from unnest(coalesce(p_source_period_ids,array[p_period_id])) as source_periods(period_id) order by period_id);
