@@ -323,6 +323,28 @@ async function handle(req:Request):Promise<Response>{
  try{
   const ctx=await authenticate(req,body.action);if(!ctx)return reply(401,{error:"انتهت الجلسة. أعد تسجيل الدخول إلى تطبيق المدرسة."});
   const {principal,scope,archive}=ctx;
+  if(body.action==="teacher_access_list"){
+   if(!principal.isGeneralAdmin)return reply(403,{error:"إدارة صلاحيات التحصيل متاحة لمدير النظام العام فقط."});
+   const {data,error}=await db.rpc("academic_performance_list_teacher_access");
+   if(error)throw error;
+   return reply(200,record(data)?data:{teachers:[]});
+  }
+  if(body.action==="teacher_access_update"){
+   if(!principal.isGeneralAdmin)return reply(403,{error:"لا تملك صلاحية تعديل صلاحيات التحصيل."});
+   const teacherId=Number(body.teacher_id);
+   if(!Number.isSafeInteger(teacherId)||teacherId<=0)return reply(400,{error:"معرّف المعلم غير صالح."});
+   const canView=body.can_view===true,canImport=body.can_import===true,canApprove=body.can_approve===true;
+   const isSubjectLeader=body.is_subject_leader===true;
+   const allowedSubjects=stringArray(body.allowed_subject_names);
+   if((canImport||canApprove)&&!canView)return reply(400,{error:"صلاحية الاستيراد أو الاعتماد تتطلب تفعيل الاطلاع."});
+   if(isSubjectLeader&&!allowedSubjects.length)return reply(400,{error:"حدد مادة واحدة على الأقل للمعلم الأول."});
+   const {data,error}=await db.rpc("academic_performance_set_teacher_access",{
+    p_teacher_id:teacherId,p_can_view:canView,p_can_import:canImport,p_can_approve:canApprove,
+    p_is_subject_leader:isSubjectLeader,p_allowed_subject_names:allowedSubjects,p_actor:principal.name
+   });
+   if(error)throw error;
+   return reply(200,{access:data});
+  }
   if(body.action==="bootstrap"){
    if(!scope.canView)return reply(403,{error:"لا تملك صلاحية دخول منظومة التحصيل الدراسي."});
    const subjects=(Array.isArray(archive.academic_subjects)?archive.academic_subjects:[])
