@@ -323,6 +323,12 @@ async function handle(req:Request):Promise<Response>{
  try{
   const ctx=await authenticate(req,body.action);if(!ctx)return reply(401,{error:"انتهت الجلسة. أعد تسجيل الدخول إلى تطبيق المدرسة."});
   const {principal,scope,archive}=ctx;
+  if(body.action==="subject_sync"){
+   if(!principal.isGeneralAdmin)return reply(403,{error:"مزامنة المواد من الجدول متاحة لمدير النظام العام فقط."});
+   const {data,error}=await db.rpc("academic_performance_sync_subjects_from_timetable");
+   if(error)throw error;
+   return reply(200,{sync:data});
+  }
   if(body.action==="subject_create"){
    if(!principal.isGeneralAdmin)return reply(403,{error:"إضافة المواد متاحة لمدير النظام العام فقط."});
    const name=String(body.name||"").trim();
