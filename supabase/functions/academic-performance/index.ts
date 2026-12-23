@@ -66,7 +66,7 @@ function compactScope(principal:Principal,grant:Record<string,unknown>|null,data
 }
 function safeErrorCode(error:unknown):string{
  const message=error instanceof Error?error.message:"";
- return message.match(/\\bACADEMIC_[A-Z0-9_]+\\b/)?.[0]||"UNEXPECTED_ERROR";
+ return message.match(/\bACADEMIC_[A-Z0-9_]+\b/)?.[0]||"UNEXPECTED_ERROR";
 }
 const SCOPE_ACTIONS=new Set(["bootstrap","roster","student_timeline","resolve_student_match","verify_teacher_assignments"]);
 async function authenticate(req:Request,action:string):Promise<Context|null>{
