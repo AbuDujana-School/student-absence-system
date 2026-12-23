@@ -235,6 +235,7 @@ create or replace function public.academic_performance_get_student_timeline(
   p_student_id bigint,
   p_allowed_class_names text[] default null,
   p_allowed_subject_names text[] default null,
+  p_allowed_class_subjects text[] default null,
   p_include_superseded boolean default true,
   p_offset integer default 0,
   p_limit integer default 200
@@ -276,6 +277,8 @@ as $$
       and (coalesce(p_include_superseded,true) or i.status = 'approved')
       and (p_allowed_class_names is null or i.class_name = any(p_allowed_class_names))
       and (p_allowed_subject_names is null or i.subject_name_snapshot = any(p_allowed_subject_names))
+      and (p_allowed_class_subjects is null or
+           (i.class_name || chr(31) || i.subject_name_snapshot) = any(p_allowed_class_subjects))
   ),
   page as (
     select * from permitted
@@ -293,7 +296,7 @@ as $$
       from public.students
      where id = p_student_id
   )
-  select case when exists(select 1 from identity_row) then jsonb_build_object(
+  select case when exists(select 1 from identity_row) and exists(select 1 from permitted) then jsonb_build_object(
     'student_id',p_student_id,
     'current_student',(select jsonb_build_object(
        'student_id',id,'current_name',student_name,'current_class_name',class_name
@@ -490,10 +493,10 @@ $$;
 revoke all on function academic_performance.capture_matched_student_name() from public,anon,authenticated;
 revoke all on function public.academic_performance_match_student_names(uuid,text,jsonb) from public,anon,authenticated;
 revoke all on function public.academic_performance_resolve_result_match(uuid,bigint,text,boolean) from public,anon,authenticated;
-revoke all on function public.academic_performance_get_student_timeline(bigint,text[],text[],boolean,integer,integer) from public,anon,authenticated;
+revoke all on function public.academic_performance_get_student_timeline(bigint,text[],text[],text[],boolean,integer,integer) from public,anon,authenticated;
 revoke all on function public.academic_performance_verify_teacher_assignments(uuid,jsonb,boolean,boolean,boolean,text) from public,anon,authenticated;
 
 grant execute on function public.academic_performance_match_student_names(uuid,text,jsonb) to service_role;
 grant execute on function public.academic_performance_resolve_result_match(uuid,bigint,text,boolean) to service_role;
-grant execute on function public.academic_performance_get_student_timeline(bigint,text[],text[],boolean,integer,integer) to service_role;
+grant execute on function public.academic_performance_get_student_timeline(bigint,text[],text[],text[],boolean,integer,integer) to service_role;
 grant execute on function public.academic_performance_verify_teacher_assignments(uuid,jsonb,boolean,boolean,boolean,text) to service_role;
