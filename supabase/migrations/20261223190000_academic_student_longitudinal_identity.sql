@@ -257,6 +257,78 @@ as $$
   );
 $$;
 
+create or replace function public.academic_performance_correct_result(
+  p_result_id uuid,
+  p_score numeric,
+  p_max_score numeric,
+  p_result_status text,
+  p_grade_label text,
+  p_student_status text,
+  p_actor text
+)
+returns jsonb
+language plpgsql
+security invoker
+set search_path = pg_catalog
+as $
+declare
+  v_result academic_performance.academic_results%rowtype;
+  v_import academic_performance.academic_imports%rowtype;
+  v_resolved integer := 0;
+begin
+  if p_result_id is null or length(btrim(coalesce(p_actor,'')))=0 or
+     p_result_status not in ('included','absent','transferred','exempt','withdrawn','unknown') or
+     (p_score is not null and p_score<0) or
+     (p_max_score is not null and p_max_score<=0) or
+     (p_score is not null and p_max_score is not null and p_score>p_max_score) or
+     (p_result_status='included' and p_score is null) then
+    raise exception 'ACADEMIC_RESULT_CORRECTION_INVALID';
+  end if;
+
+  select * into v_result
+    from academic_performance.academic_results
+   where id=p_result_id for update;
+  if not found then raise exception 'ACADEMIC_RESULT_NOT_FOUND'; end if;
+  select * into v_import
+    from academic_performance.academic_imports
+   where id=v_result.import_id;
+  if v_import.status<>'review' then raise exception 'ACADEMIC_IMPORT_NOT_REVIEWABLE'; end if;
+
+  update academic_performance.academic_results
+     set score=p_score,max_score=p_max_score,result_status=p_result_status,
+         grade_label_snapshot=nullif(btrim(coalesce(p_grade_label,'')),''),
+         student_status_snapshot=nullif(btrim(coalesce(p_student_status,'')),''),
+         updated_at=now()
+   where id=p_result_id;
+
+  update academic_performance.academic_import_errors
+     set resolved_by=p_actor,resolved_at=now()
+   where import_id=v_import.id
+     and source_row_number=v_result.source_row_number
+     and severity='blocking'
+     and resolved_at is null
+     and error_code in ('SCORE_REQUIRES_CORRECTION','INCLUDED_SCORE_MISSING','STATUS_REQUIRES_REVIEW');
+  get diagnostics v_resolved = row_count;
+
+  insert into academic_performance.academic_audit_events(
+    event_type,actor_name,target_type,target_id,details
+  ) values (
+    'import_row_corrected',p_actor,'academic_result',p_result_id::text,
+    jsonb_build_object(
+      'import_id',v_import.id,'source_row_number',v_result.source_row_number,
+      'score',p_score,'max_score',p_max_score,'result_status',p_result_status,
+      'resolved_errors',v_resolved
+    )
+  );
+
+  return jsonb_build_object(
+    'result_id',p_result_id,'source_row_number',v_result.source_row_number,
+    'score',p_score,'max_score',p_max_score,'result_status',p_result_status,
+    'resolved_errors',v_resolved
+  );
+end;
+$;
+
 create or replace function public.academic_performance_get_result_context(p_result_id uuid)
 returns jsonb
 language sql
@@ -628,6 +700,18 @@ $$;
 revoke all on function academic_performance.capture_matched_student_name() from public,anon,authenticated;
 revoke all on function public.academic_performance_match_student_names(uuid,text,jsonb) from public,anon,authenticated;
 revoke all on function public.academic_performance_resolve_result_match(uuid,bigint,text,boolean) from public,anon,authenticated;
+alter table academic_performance.academic_audit_events
+  drop constraint if exists academic_audit_events_event_type_check;
+alter table academic_performance.academic_audit_events
+  add constraint academic_audit_events_event_type_check check (event_type in (
+    'academic_year_created','academic_period_created','subject_created','access_grant_changed',
+    'import_batch_created','source_uploaded','import_staged','student_match_resolved',
+    'teacher_assignment_verified','grade_scale_saved','import_approved','import_superseded',
+    'period_approved','report_generated','improvement_plan_created','improvement_plan_updated',
+    'import_error_resolved','batch_import_error_recorded','batch_import_error_resolved','import_row_corrected'
+  ));
+
+revoke all on function public.academic_performance_correct_result(uuid,numeric,numeric,text,text,text,text) from public,anon,authenticated;
 revoke all on function public.academic_performance_get_result_context(uuid) from public,anon,authenticated;
 revoke all on function public.academic_performance_get_student_timeline(bigint,text[],text[],text[],boolean,integer,integer) from public,anon,authenticated;
 revoke all on function public.academic_performance_get_timetable_scope(uuid,text,boolean,boolean,text[]) from public,anon,authenticated;
@@ -635,6 +719,7 @@ revoke all on function public.academic_performance_verify_teacher_assignments(uu
 
 grant execute on function public.academic_performance_match_student_names(uuid,text,jsonb) to service_role;
 grant execute on function public.academic_performance_resolve_result_match(uuid,bigint,text,boolean) to service_role;
+grant execute on function public.academic_performance_correct_result(uuid,numeric,numeric,text,text,text,text) to service_role;
 grant execute on function public.academic_performance_get_result_context(uuid) to service_role;
 grant execute on function public.academic_performance_get_student_timeline(bigint,text[],text[],text[],boolean,integer,integer) to service_role;
 grant execute on function public.academic_performance_get_timetable_scope(uuid,text,boolean,boolean,text[]) to service_role;
