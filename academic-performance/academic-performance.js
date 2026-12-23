@@ -166,6 +166,7 @@ function applyLiveBootstrap(data){
  $("reportScopeType").value=data?.principal?.is_general_admin===true?"school":"class";
  for(const opt of $("reportScopeType").options)if(["grade","school","student"].includes(opt.value))opt.hidden=data?.principal?.is_general_admin!==true;
  $("reportType").querySelector('option[value="student_profile"]').disabled=data?.principal?.is_general_admin!==true;
+ $("reportType").querySelector('option[value="by_grade"]').disabled=data?.principal?.is_general_admin!==true;
  for(const opt of $("planScopeType").options)if(["grade","school"].includes(opt.value))opt.hidden=data?.principal?.is_general_admin!==true;
  populatePlanScopeKeys();populateReportScopeKeys();onReportTypeChange();
  const subjectSelect=$("gradeScaleSubject");subjectSelect.replaceChildren();
@@ -776,7 +777,7 @@ async function generateAcademicReport(){
     sections.push(reportTableSection("خطط التحسين وحالة اعتمادها",["الخطة","النطاق","الحالة","مجال التركيز","الإجراءات","اعتمدها"],["title","scope","status","focus_area","actions","approved_by"],planRows));
     if(type==="supervisory_visit_pack"){
      if(scopeType==="school"||scopeType==="class")sections.unshift(reportTableSection("مؤشرات التحصيل",["المؤشر","القيمة"],["metric","value"],reportSummaryRows(summary)));
-     sections.push(reportTableSection("مجالات المتابعة النسبية",["المادة","الشعبة","نسبة النجاح","متوسط المادة","الفرق"],["subject_name","class_name","pass_rate","subject_pass_rate","pass_rate_difference"],analytics.relative_followups||[]));
+     sections.push(reportTableSection("مجالات المتابعة النسبية",["المادة","الشعبة","نسبة النجاح","متوسط المادة","الفرق"],["subject_name","class_name","pass_rate","subject_pass_rate","pass_rate_difference"],(analytics.relative_followups||[]).filter(row=>reportRowMatchesScope(row,scopeType,scopeKey))));
      sections.push(reportTableSection("الطلاب الذين يحتاجون متابعة",["الطالب","عدد المواد المتعثرة","المواد"],["student_name","failed_subject_count","failed_subjects"],risk.map(row=>({...row,failed_subjects:(row.failed_subjects||[]).join("، ")}))));
     }
    }
@@ -844,7 +845,7 @@ async function openSavedAcademicReport(reportId,version){
   const data=await academicRequest("report_get",{report_id:reportId,version});
   const snapshot=data.saved_report?.version?.snapshot;
   if(!snapshot)throw new Error("نسخة التقرير غير متاحة.");
-  renderAcademicReport(snapshot);lastGeneratedReport=null;
+  renderAcademicReport(snapshot);lastGeneratedReport=snapshot;
   $("saveAcademicReport").hidden=true;
   $("academicReportStatus").textContent="تم فتح نسخة محفوظة من الأرشيف.";
  }catch(error){$("academicReportStatus").textContent=error?.message||"تعذر فتح التقرير المحفوظ.";}
