@@ -101,5 +101,7 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223180000_academic_batch_errors_and_context.sql
       - name: Add stable student identity history and longitudinal profile RPCs
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223190000_academic_student_longitudinal_identity.sql
+      - name: Add cross-year confirmed historical student aliases
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223200000_academic_student_identity_aliases.sql
       - name: Verify RLS, private source storage, immutable snapshots, RPC grants, matching, approval, identity and version replacement
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/academic_performance_schema_test.sql
