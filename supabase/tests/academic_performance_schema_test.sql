@@ -701,6 +701,7 @@ begin
      v_timeline->'records'->1->>'class_name'<>'10/2' or
      v_timeline->'records'->2->>'class_name'<>'1/11' or
      v_timeline->'records'->3->>'class_name'<>'1/12' or
+     (select count(distinct value->>'academic_period_id') from jsonb_array_elements(v_timeline->'records'))<>4 or
      v_timeline->'records'->0->>'source_name_snapshot'<>'اسم الطالب السابق في كشف الصف التاسع' or
      v_timeline->'records'->1->>'source_name_snapshot'<>'اسم الطالب بعد انتقاله إلى العاشر' or
      v_timeline->'records'->2->>'source_name_snapshot'<>'اسم الطالب بعد انتقاله إلى الحادي عشر' or
