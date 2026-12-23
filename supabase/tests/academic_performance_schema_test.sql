@@ -37,6 +37,7 @@ declare
   v_long_import_id uuid;
   v_timeline jsonb;
   v_result_context jsonb;
+  v_correction jsonb;
   v_scope jsonb;
   v_duplicate_blocked boolean := false;
   v_wrong_student_rejected boolean := false;
@@ -90,6 +91,13 @@ begin
   end if;
   if not has_function_privilege('service_role','public.academic_performance_get_result_context(uuid)','EXECUTE') then
     raise exception 'Service role cannot execute the result context RPC';
+  end if;
+  if has_function_privilege('anon','public.academic_performance_correct_result(uuid,numeric,numeric,text,text,text,text)','EXECUTE') or
+     has_function_privilege('authenticated','public.academic_performance_correct_result(uuid,numeric,numeric,text,text,text,text)','EXECUTE') then
+    raise exception 'Browser roles must not execute the privileged result correction RPC';
+  end if;
+  if not has_function_privilege('service_role','public.academic_performance_correct_result(uuid,numeric,numeric,text,text,text,text)','EXECUTE') then
+    raise exception 'Service role cannot execute result correction RPC';
   end if;
   if has_function_privilege('anon','public.academic_performance_get_timetable_scope(uuid,text,boolean,boolean,text[])','EXECUTE') or
      has_function_privilege('authenticated','public.academic_performance_get_timetable_scope(uuid,text,boolean,boolean,text[])','EXECUTE') then
@@ -377,6 +385,19 @@ begin
        and matched_student_name_snapshot='اسم الطالب الحالي في دليل المدرسة'
   ) then
     raise exception 'Confirmed historical name mapping did not preserve both source and matched name snapshots';
+  end if;
+  perform public.academic_performance_record_import_errors(
+    v_second_import_id,
+    '[{"code":"SCORE_REQUIRES_CORRECTION","severity":"blocking","source_row_number":3,"details":{"source":"schema test"}}]'::jsonb,
+    'مدير الاختبار'
+  );
+  v_correction := public.academic_performance_correct_result(
+    v_changed_name_result_id,77,100,'included','ج','منتظم','مدير الاختبار'
+  );
+  if (v_correction->>'resolved_errors')::integer<>1 or
+     not exists(select 1 from academic_performance.academic_import_errors
+       where import_id=v_second_import_id and source_row_number=3 and resolved_at is not null) then
+    raise exception 'Result correction did not resolve its blocking score issue: %',v_correction;
   end if;
   v_matches := public.academic_performance_match_student_names(
     v_year_id,'1/9','["اسم الطالب السابق في كشف الصف التاسع"]'::jsonb
