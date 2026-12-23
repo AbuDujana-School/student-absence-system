@@ -3393,32 +3393,39 @@
     return context.teachers.map(person => {
       const id = String(person.id);
       const source = sourceById.get(id);
-      const reason = !source ? 'المعلم غير موجود في دليل المعلمين' :
+      // Personal absence/exemption, correction release and Grade 12 duty are
+      // hard availability constraints. Priority candidates may bypass a same-day
+      // task conflict (committee, floor monitor, special committee or another
+      // reserve period), but must never bypass these hard exclusions.
+      const hardUnavailableReason = !source ? 'المعلم غير موجود في دليل المعلمين' :
         hasTeacherDayException(source, keyDate) ? 'لديه استثناء أو إعفاء في هذا اليوم' :
-        reserveIdsOtherPeriods.has(id) ? 'محفوظ في الاحتياط بفترة أخرى من اليوم' :
-        committeeIds.has(id) ? 'لديه مراقبة لجنة في اليوم نفسه' :
-        floorIds.has(id) ? 'لديه تكليف مراقب دور في اليوم نفسه' :
-        specialIds.has(id) ? 'لديه تكليف لجنة خاصة في اليوم نفسه' :
         hasCorrectionDuty(source) ? 'لديه تفريغ تصحيح في هذا اليوم' :
         (typeof isCoreTeacherUnavailableOnDate === 'function' &&
           isCoreTeacherUnavailableOnDate(source, keyDate)) ? 'لديه تكليف للصف الثاني عشر في هذا اليوم' : '';
+      const dutyConflictReason = reserveIdsOtherPeriods.has(id) ? 'محفوظ في الاحتياط بفترة أخرى من اليوم' :
+        committeeIds.has(id) ? 'لديه مراقبة لجنة في اليوم نفسه' :
+        floorIds.has(id) ? 'لديه تكليف مراقب دور في اليوم نفسه' :
+        specialIds.has(id) ? 'لديه تكليف لجنة خاصة في اليوم نفسه' : '';
+      const reason = hardUnavailableReason || dutyConflictReason;
       const isExpat = person.isExpat === true;
       const isSubjectTeacher = !!source && isSameSubjectTeacher(source);
       const isPriority = isExpat || isSubjectTeacher;
-      // Explicitly requested priority groups remain selectable even when another
-      // duty exists; keep the conflict visible so the administrator can judge it.
-      const isEligible = !reason || isPriority;
+      // Priority allows a visible, explicitly selected exception to a same-day
+      // task conflict only. It does not remove hard exclusions from the roster.
+      const isEligible = !hardUnavailableReason && (!dutyConflictReason || isPriority);
+      const isSelected = currentIds.has(id);
       return {
         ...person,
         subject:String(source?.subject || source?.specialization || source?.specialty || source?.subjectName || source?.major || person.subject || '').trim(),
         isExpat,
         isSubjectTeacher,
         isPriority,
+        isHardUnavailable:!!hardUnavailableReason,
         isEligible,
         conflictReason:reason,
-        isSelected:currentIds.has(id)
+        isSelected
       };
-    }).filter(person => person.isEligible || person.isPriority)
+    }).filter(person => person.isEligible || (person.isPriority && !person.isHardUnavailable) || person.isSelected)
       .sort((a,b) => Number(b.isPriority)-Number(a.isPriority) || a.name.localeCompare(b.name,'ar'));
     });
   }
