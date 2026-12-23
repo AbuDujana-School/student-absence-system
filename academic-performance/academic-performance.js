@@ -193,6 +193,7 @@ async function loadAcademicBootstrap(){
  updateSelection();
  void loadGradeScale();
  void loadImports();
+ void loadReportArchive(true);
 }
 function contextError(){
  const live=liveBootstrap!==null;
