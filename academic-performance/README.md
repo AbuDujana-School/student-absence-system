@@ -1,41 +1,45 @@
-# Academic Performance — Import Foundation
+# Academic Performance — Isolated Foundation
 
-This is the first isolated engineering increment for **التحصيل الدراسي وتحليل الأداء المدرسي**.
+This development increment establishes the independent technical foundation for **التحصيل الدراسي وتحليل الأداء المدرسي** inside Abu Dujana School's existing application.
 
-## Included
-- A separate RTL workspace with academic context fields and batch-file intake.
-- A dedicated Web Worker for XLS, XLSX, XLSM, and XLSB workbook parsing.
-- A fixed SheetJS Community Edition browser build (0.20.3), loaded inside the worker.
-- SHA-256 source-file fingerprints, multi-sheet extraction, row/cell/size limits, and progress messages.
-- Conservative Arabic full-name normalization, exact-class matching, ambiguous/unmatched states, subject-catalogue suggestions, duplicate warnings, and configurable pass-mark statistics.
-- Regression tests for the parser-independent core.
+## Included in this branch
+- Standalone Arabic RTL workspace, kept outside `index.html` and the general application sync pipeline.
+- A dedicated Web Worker for XLS, XLSX, XLSM, and XLSB workbooks with multiple worksheets, SHA-256 fingerprints, resource limits, and compact structured extraction.
+- Conservative Arabic full-name matching: unique names may match across current class changes; duplicate names use the exact class as a discriminator and remain unresolved when ambiguity persists.
+- Detailed-result parsing for student name, score, maximum score, grade, enrolment status, nationality, and serial fields. Aggregate-only reports are not accepted as individual student data.
+- Status handling that separates absent, transferred, exempt, withdrawn, and unknown records from counted marks; blank grades are not converted to zero.
+- Separate academic-year and two-term archive schema, immutable source/import versions, audit records, private source storage, service-role-only RPCs, and per-teacher subject access grants.
+- Subject catalogue seeding from the actual school timetable while preserving the exact timetable label, including the separately named Life Skills subject.
+- Regression tests for parser behavior, browser isolation, RLS, private storage, matching, approval, and version replacement.
 
-## Safety boundary
-This increment is intentionally **local-preview only**. Selected workbooks are read in the browser worker and are not uploaded, persisted, or added to the existing application database, localStorage, IndexedDB, dirty-record sets, or school-wide sync pipeline. The page explicitly disables approval.
+## Current runtime boundary
+The page is still a **local preview**. It does not yet upload workbooks, persist imports, resolve real student IDs through the page, or approve school results. The Edge Function currently contains authentication, bootstrap, roster, access management, and academic-year setup; the complete staged-upload/import/review/approval API and production UI connection remain follow-on work.
 
-No real student roster is embedded. The matcher accepts a server-authorized roster as an input contract, but this preview does not fetch student records. This increment therefore does not link real internal student IDs, save academic imports, create archive records, or expose the workspace through production navigation.
+The SQL migrations in this branch have only been applied by CI to a disposable PostgreSQL test database. They have **not** been applied to the live Supabase project. No school results, roster rows, PINs, roles, existing permissions, or production records have been modified.
 
-Those operations require an authenticated academic-data API, server-side teacher/subject/class scope rules, archival schema, immutable source versions, historical timetable snapshots, and reviewed RLS/private-storage policies. They are not simulated here.
+## Input workbook notes
+The detailed per-student workbook structure is the source pattern for individual result imports. The aggregate summary workbook is useful for cross-checking counts, but it cannot replace the detailed list because it contains no student-level identity/score rows. Both sample workbooks from the other school remain test references only; none of their student data is imported into Abu Dujana.
 
-## Resource limits
-- Maximum 25 MiB per workbook.
-- Maximum 20 worksheets.
-- Maximum 20,000 source rows.
-- Maximum 250,000 non-empty cells.
-- Maximum 10,000 characters per cell.
-- Maximum 20 files per browser batch in the preview.
+## Resource limits in this preview
+- 25 MiB per workbook.
+- 20 worksheets and 20,000 rows per workbook.
+- 250,000 non-empty cells per workbook.
+- 10,000 characters per cell.
+- 20 files and 100 MiB per browser batch, with a 100,000-row and 1,000,000-cell batch ceiling.
 
-Limits are intentionally conservative and must be checked against genuine Abu Dujana exports before production tuning.
+These limits are conservative starting values and must be validated against genuine Abu Dujana exports before production tuning.
 
-## Run tests
-node --test tests/academic-performance-import.test.mjs
+## Tests
+- `node --test tests/academic-performance-import.test.mjs`
+- `npx playwright test tests/academic-performance-browser.spec.cjs`
+- `deno test supabase/functions/academic-performance/access_policy_test.ts`
+- Disposable PostgreSQL migration and archive workflow verification through the dedicated GitHub Actions workflow.
 
-## Follow-on work before production
-1. Add an academic-only authenticated API that reuses the existing app session but independently checks the academic-performance grant and requested class/subject scope.
-2. Add a versioned academic-year/term/import/result schema and private source-file storage. Do not reuse the general app-data sync gateway.
-3. Fetch a roster projection containing the internal students.id only through the authorized API; persist the confirmed ID on each result.
-4. Snapshot the approved timetable version and teacher/subject/section assignment at the academic period/import version.
-5. Implement controlled import preview, duplicate-subject conflict comparison, partial-file reprocessing, approval, version history, and audit.
-6. Only then expose the workspace to the correct roles in the existing school app.
+## Before production exposure
+1. Complete the authenticated batch upload, private-source storage, per-sheet staging, chunked result insertion, manual student matching, teacher/timetable snapshot verification, and atomic approval API.
+2. Resolve historical student rosters and teacher assignments for periods whose old roster/timetable cannot be proven from existing history. Never infer a past class or teacher from the current assignment alone.
+3. Build the review UI for column mapping, subject confirmation, duplicate-version comparison, unresolved student matching, and per-file partial failure.
+4. Connect the module to existing app sessions and permissions without changing PIN or general sync behavior.
+5. Add role-scoped analytics, reports, and the school-wide navigation entry only after end-to-end tests pass.
 
-No production database, school records, credentials, permissions, or existing app behavior are modified by this increment.
+No live database migration, deployment, or application release is performed by this branch.
