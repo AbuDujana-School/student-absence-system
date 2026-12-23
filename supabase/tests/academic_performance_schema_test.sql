@@ -427,6 +427,13 @@ begin
      jsonb_array_length(v_period_analytics->'subjects')<>1 then
     raise exception 'Scoped period analytics did not aggregate the approved result set: %',v_period_analytics;
   end if;
+  v_period_analytics := public.academic_performance_get_period_analytics(
+    v_period_id,null,array['2/9'],array['اللغة العربية'],array['2/9'||chr(31)||'اللغة العربية']
+  );
+  if (v_period_analytics->'summary'->>'total_results')::integer<>0 or
+     jsonb_array_length(v_period_analytics->'subjects')<>0 then
+    raise exception 'Period analytics leaked results outside the allowed class-subject scope: %',v_period_analytics;
+  end if;
   v_grade_students := public.academic_performance_get_grade_students(v_import_id,'ب',0,10);
   if jsonb_array_length(v_grade_students->'rows') <> 1 or
      v_grade_students->'rows'->0->>'student_name' <> 'طالب اختبار' then
