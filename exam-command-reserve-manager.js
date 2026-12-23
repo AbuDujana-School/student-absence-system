@@ -60,7 +60,7 @@
       return;
     }
     const candidateSnapshot = typeof service.getCandidateSnapshot === 'function'
-      ? service.getCandidateSnapshot() : null;
+      ? service.getCandidateSnapshot(activeDate, activePeriodId) : null;
     const context = candidateSnapshot?.context || service.getContext();
     if (!context.canOpen) {
       host.innerHTML = '<p class="erm-readonly">إدارة معلمي الاحتياط متاحة لمدير النظام العام فقط.</p>';
@@ -162,9 +162,9 @@
     $('exam-reserve-manager-content')?.addEventListener('change',event => {
       if (event.target.id === 'erm-date') {
         activeDate = event.target.value;
-        const context = api()?.getContext?.();
-        const day = context?.dates?.find(item => item.date === activeDate);
-        activePeriodId = day?.periods?.[0]?.id || '';
+        // The next render captures the day and its first period together with
+        // the matching availability list in one official-state read.
+        activePeriodId = '';
         selectedIds = new Set();
         manualText = '';
         render();
