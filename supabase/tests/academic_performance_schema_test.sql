@@ -24,6 +24,13 @@ declare
   v_batch_context jsonb;
   v_error_result jsonb;
   v_error_resolved jsonb;
+  v_changed_name_result_id uuid;
+  v_long_year jsonb;
+  v_long_period_id uuid;
+  v_long_batch_id uuid;
+  v_long_source_id uuid;
+  v_long_import_id uuid;
+  v_timeline jsonb;
   v_duplicate_blocked boolean := false;
   v_wrong_student_rejected boolean := false;
   v_rls_count integer;
@@ -277,23 +284,111 @@ begin
   );
   v_second_import_id := (v_import_result->>'id')::uuid;
   v_inserted := public.academic_performance_append_result_chunk(v_second_import_id,
-    '[{"source_row_number":2,"student_name_snapshot":"طالب اختبار","normalized_student_name":"طالب اختبار","student_id":8,"match_status":"matched","result_status":"included","score":95,"max_score":100,"grade_label_snapshot":"أ","student_status_snapshot":"منتظم","candidate_ids":[8],"source_values":{}}]'::jsonb
+    ('[{"source_row_number":2,"student_name_snapshot":"طالب اختبار","normalized_student_name":"طالب اختبار","student_id":8,"match_status":"matched","result_status":"included","score":95,"max_score":100,"grade_label_snapshot":"أ","student_status_snapshot":"منتظم","candidate_ids":[8],"source_values":{}},' ||
+     '{"source_row_number":3,"student_name_snapshot":"اسم الطالب السابق في كشف الصف التاسع","normalized_student_name":"اسم الطالب السابق في كشف الصف التاسع","student_id":null,"match_status":"unmatched","result_status":"included","score":76,"max_score":100,"grade_label_snapshot":"ج","student_status_snapshot":"منتظم","candidate_ids":[],"source_values":{}}]')::jsonb
   );
-  if v_inserted <> 1 then raise exception 'Replacement version did not insert one row'; end if;
+  if v_inserted <> 2 then raise exception 'Replacement version did not insert two rows'; end if;
   perform public.academic_performance_finalize_import(v_second_import_id,'مدير الاختبار');
+  select id into strict v_changed_name_result_id
+    from academic_performance.academic_results
+   where import_id=v_second_import_id and source_row_number=3;
+  v_wrong_student_rejected := false;
+  begin
+    perform public.academic_performance_resolve_result_match(
+      v_changed_name_result_id,105,'مدير الاختبار'
+    );
+  exception when others then
+    if sqlerrm='ACADEMIC_STUDENT_FULL_NAME_MISMATCH' then v_wrong_student_rejected:=true;
+    else raise; end if;
+  end;
+  if not v_wrong_student_rejected then
+    raise exception 'A changed historical student name was linked without explicit confirmation';
+  end if;
+  perform public.academic_performance_resolve_result_match(
+    v_changed_name_result_id,105,'مدير الاختبار',true
+  );
+  if not exists(
+    select 1 from academic_performance.academic_results
+     where id=v_changed_name_result_id and student_id=105
+       and matched_student_name_snapshot='اسم الطالب الحالي في دليل المدرسة'
+  ) then
+    raise exception 'Confirmed historical name mapping did not preserve both source and matched name snapshots';
+  end if;
+  v_matches := public.academic_performance_match_student_names(
+    v_year_id,'1/9','["اسم الطالب السابق في كشف الصف التاسع"]'::jsonb
+  );
+  if v_matches->0->>'match_status'<>'manual' or
+     (v_matches->0->>'student_id')::bigint<>105 then
+    raise exception 'Confirmed name alias was not saved for the academic year and class';
+  end if;
+
   perform public.academic_performance_verify_teacher_assignments(
     v_second_import_id,'[{"teacher_id":7}]'::jsonb,false,'مدير الاختبار'
   );
   perform public.academic_performance_approve_import(v_second_import_id,'مدير الاختبار');
+
+  -- The student's class and official name change, but the internal ID remains stable.
+  update public.students
+     set class_name='10/2',student_name='اسم الطالب الجديد في سجل المدرسة'
+   where id=105;
+  v_matches := public.academic_performance_match_student_names(
+    v_year_id,'1/9','["اسم الطالب السابق في كشف الصف التاسع"]'::jsonb
+  );
+  if v_matches->0->>'match_status'<>'manual' or
+     (v_matches->0->>'student_id')::bigint<>105 then
+    raise exception 'Saved historical alias stopped matching after the official name changed';
+  end if;
+
+  v_long_year := public.academic_performance_create_year('2031/2032','schema-test','planned',null,null);
+  select id into strict v_long_period_id
+    from academic_performance.academic_periods
+   where academic_year_id=(v_long_year->>'id')::uuid and term_code='first';
+  v_batch_result := public.academic_performance_create_import_batch(
+    v_long_period_id,'10/2',1,'مدير الاختبار'
+  );
+  v_long_batch_id := (v_batch_result->>'id')::uuid;
+  v_source_result := public.academic_performance_register_source(
+    v_long_batch_id,'math-10-2.xlsx',repeat('c',64),1024,
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    v_long_batch_id::text||'/source/math-10-2.xlsx',1,1,4,'مدير الاختبار'
+  );
+  v_long_source_id := (v_source_result->>'id')::uuid;
+  v_import_result := public.academic_performance_create_sheet_import(
+    v_long_batch_id,v_long_source_id,v_subject_id,'Sheet1','1.0.0','{}'::jsonb,
+    '{"pass_mark":50,"grade_definitions":[{"label":"أ","min":90,"max":100},{"label":"ب","min":80,"max":89.999},{"label":"ج","min":0,"max":79.999}]}'::jsonb,
+    null,'pending','[]'::jsonb,'مدير الاختبار'
+  );
+  v_long_import_id := (v_import_result->>'id')::uuid;
+  v_inserted := public.academic_performance_append_result_chunk(v_long_import_id,
+    '[{"source_row_number":2,"student_name_snapshot":"اسم الطالب بعد انتقاله إلى العاشر","normalized_student_name":"اسم الطالب بعد انتقاله إلى العاشر","student_id":105,"match_status":"manual","result_status":"included","score":89,"max_score":100,"grade_label_snapshot":"ب","student_status_snapshot":"منتظم","candidate_ids":[105],"source_values":{}}]'::jsonb
+  );
+  if v_inserted<>1 then raise exception 'Longitudinal result row was not stored'; end if;
+  perform public.academic_performance_finalize_import(v_long_import_id,'مدير الاختبار');
+  perform public.academic_performance_verify_teacher_assignments(
+    v_long_import_id,'[]'::jsonb,true,false,false,'مدير الاختبار'
+  );
+  perform public.academic_performance_approve_import(v_long_import_id,'مدير الاختبار');
+
+  v_timeline := public.academic_performance_get_student_timeline(
+    105,null,null,true,0,20
+  );
+  if v_timeline->'current_student'->>'current_class_name'<>'10/2' or
+     jsonb_array_length(v_timeline->'records')<>2 or
+     v_timeline->'records'->0->>'class_name'<>'1/9' or
+     v_timeline->'records'->1->>'class_name'<>'10/2' or
+     v_timeline->'records'->0->>'source_name_snapshot'<>'اسم الطالب السابق في كشف الصف التاسع' or
+     v_timeline->'records'->1->>'source_name_snapshot'<>'اسم الطالب بعد انتقاله إلى العاشر' then
+    raise exception 'Longitudinal student timeline lost the stable ID, prior name or historic class: %',v_timeline;
+  end if;
 
   if not exists(select 1 from academic_performance.academic_imports where id=v_import_id and status='superseded') or
      not exists(select 1 from academic_performance.academic_imports where id=v_second_import_id and status='approved') then
     raise exception 'Replacement approval did not preserve and supersede the previous version';
   end if;
 
-  if (select count(*) from public.students) <> 2 or
+  if (select count(*) from public.students) <> 3 or
      (select count(*) from public.teachers) <> 1 or
-     (select count(*) from public.classes) <> 2 then
+     (select count(*) from public.classes) <> 3 then
     raise exception 'Existing school roster tables changed unexpectedly';
   end if;
   if not exists(select 1 from academic_performance.academic_results where id=v_result_id and student_id=8) then
