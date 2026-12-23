@@ -17,6 +17,61 @@ test.beforeAll(async () => {
  await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));origin="http://127.0.0.1:"+server.address().port;
 });
 test.afterAll(async()=>{if(server)await new Promise(resolve=>server.close(resolve));});
+
+test("generates, saves and reopens a scoped academic report without eager archive reads",async({page})=>{
+ const token="a".repeat(64),reportId="33333333-3333-4333-8333-333333333333";
+ let savedSnapshot=null,archiveReads=0,saveCalls=0;
+ const periodId="11111111-1111-4111-8111-111111111111",yearId="22222222-2222-4222-8222-222222222222";
+ await page.addInitScript(value=>sessionStorage.setItem("abuDujana_appSession",value),token);
+ await page.route("**/functions/v1/academic-performance",async route=>{
+  if(route.request().method()==="OPTIONS"){await route.fulfill({status:204,headers:{"access-control-allow-origin":"*","access-control-allow-methods":"POST, OPTIONS","access-control-allow-headers":"authorization, apikey, content-type"}});return;}
+  const body=route.request().postDataJSON();let result={};
+  if(body.action==="bootstrap")result={
+   principal:{type:"admin",name:"مدير النظام العام",is_general_admin:true},
+   capabilities:{can_view:true,can_import:true,can_approve:true,can_manage_access:true},
+   scope:{classes:["9/1","9/2"],subjects:["اللغة العربية","الرياضيات"],class_subjects:["9/1\u001fاللغة العربية","9/1\u001fالرياضيات","9/2\u001fاللغة العربية"]},
+   archive:{academic_years:[{id:yearId,label:"2026/2027",status:"active"}],
+    academic_periods:[{id:periodId,academic_year_id:yearId,term_code:"first",status:"active"}],
+    academic_subjects:[{id:"subject-ar",name:"اللغة العربية",aliases:[],is_active:true}],school_classes:[],active_timetable:{id:"timetable"}}
+  };
+  else if(body.action==="period_analytics")result={analytics:{
+   summary:{student_count:40,total_results:80,subject_count:2,class_count:2,pass_rate:82.5,average_normalized_score:78.2,students_at_risk:6,students_at_risk_multi_subject:2},
+   classes:[{class_name:"9/1",student_count:20,result_count:40,pass_rate:85,average_normalized_score:80},
+    {class_name:"9/2",student_count:20,result_count:40,pass_rate:80,average_normalized_score:76.4}],
+   subjects:[{subject_name:"اللغة العربية",class_name:"9/1",student_count:20,result_count:20,pass_rate:90,average_normalized_score:84,grade_counts:{"أ":6,"ب":8,"ج":4,"د":2}},
+    {subject_name:"الرياضيات",class_name:"9/1",student_count:20,result_count:20,pass_rate:80,average_normalized_score:76,grade_counts:{"أ":4,"ب":7,"ج":5,"د":4}}],
+   grade_counts:{"أ":10,"ب":15,"ج":10,"د":5},
+   students_at_risk:[{student_name:"طالب تجريبي",class_names:["9/1"],failed_subject_count:2,failed_subjects:["اللغة العربية","الرياضيات"]}],
+   top_students:[{student_id:501,student_name:"طالبة متفوقة",class_name:"9/1",subject_name:"اللغة العربية",normalized_score:98,grade_label_snapshot:"أ",subject_rank:1}],
+   relative_strengths:[],relative_followups:[]
+  }};
+  else if(body.action==="report_list"){archiveReads++;result={reports:[{id:reportId,title:"التقرير العام للتحصيل الدراسي",report_type:"overall",latest_version:saveCalls||1,generated_at:"2026-12-23",versions:[{version_number:saveCalls||1,generated_at:"2026-12-23"}]}]};}
+  else if(body.action==="report_save"){saveCalls++;savedSnapshot=body.snapshot;result={saved_report:{id:reportId,version:saveCalls,title:body.title,source_import_count:2}};}
+  else if(body.action==="report_get")result={saved_report:{report:{id:reportId},version:{version_number:body.version||1,snapshot:savedSnapshot}}};
+  else if(body.action==="list_imports")result={imports:[]};
+  else result={};
+  await route.fulfill({status:200,headers:{"access-control-allow-origin":"*","content-type":"application/json"},body:JSON.stringify(result)});
+ });
+ await page.goto(origin+"/academic-performance/academic-performance.html");
+ await expect(page.locator("#academicReportsPanel")).toBeVisible();
+ await expect.poll(()=>archiveReads).toBe(0);
+ await page.locator("#reportType").selectOption("overall");
+ await page.getByRole("button",{name:"إنشاء التقرير"}).click();
+ await expect(page.locator("#academicReportOutput")).toContainText("التقرير العام للتحصيل الدراسي");
+ await expect(page.locator("#academicReportOutput")).toContainText("85");
+ await expect(page.locator("#academicReportOutput")).toContainText("التحصيل حسب المادة");
+ await page.getByRole("button",{name:"حفظ نسخة معتمدة"}).click();
+ await expect(page.locator("#academicReportStatus")).toContainText("حُفظت النسخة رقم 1");
+ await expect.poll(()=>archiveReads).toBe(0);
+ await page.getByRole("button",{name:"تحديث الأرشيف"}).click();
+ await expect.poll(()=>archiveReads).toBe(1);
+ await expect(page.locator("#academicReportArchive")).toContainText("نسخة 1");
+ await page.getByRole("button",{name:"فتح النسخة"}).click();
+ await expect(page.locator("#academicReportStatus")).toContainText("تم فتح نسخة محفوظة");
+ await expect(page.locator("#academicReportOutput")).toContainText("التقرير العام للتحصيل الدراسي");
+ await expect(page.locator("#excelAcademicReport")).toBeVisible();
+});
+
 test("report center exposes fourteen distinct report types without loading the Excel exporter eagerly",async({page})=>{
  await page.goto(origin+"/academic-performance/academic-performance.html");
  await expect(page.locator("#academicReportsPanel")).toHaveCount(1);
