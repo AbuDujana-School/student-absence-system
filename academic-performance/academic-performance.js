@@ -613,9 +613,12 @@ function buildMatchTools(row){
  wrap.append(link);
  return wrap;
 }
+function normalizeIdentityName(value){
+ return String(value??"").normalize("NFKC").replace(/[ًٌٍَُِّْٰـ]/g,"").replace(/\\s+/g," ").trim().toLowerCase();
+}
 async function resolveStudentMatch(row,student,button){
  const generalAdmin=liveBootstrap?.principal?.is_general_admin===true;
- const changed=String(row.student_name_snapshot||"").trim()!==String(student.student_name||"").trim();
+ const changed=normalizeIdentityName(row.student_name_snapshot)!==normalizeIdentityName(student.student_name);
  if(changed&&!generalAdmin){alert("اختلاف الاسم يحتاج مراجعة مدير النظام العام حتى لا يُربط الطالب الخطأ.");return;}
  if(changed&&!window.confirm("اسم الكشف يختلف عن الاسم الحالي في دليل المدرسة. هل تحققت من أن السجلين للطالب نفسه؟ سيتم حفظ الاسم التاريخي للرجوع إليه."))return;
  button.disabled=true;
