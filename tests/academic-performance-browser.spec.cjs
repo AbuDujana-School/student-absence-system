@@ -257,7 +257,10 @@ test("student profile preserves names, classes and results from grades 9 through
   const common={principal:{type:"teacher",name:"معلم اختبار"},capabilities:{can_view:true,can_import:false,can_approve:false,can_manage_access:false},
    scope:{classes:["1/9","1/10","1/11","1/12"],subjects:["اللغة العربية"]},
    archive:{academic_years:[{id:"year-2026",label:"2026/2027",status:"active"}],
-    academic_periods:[{id:"period-first",academic_year_id:"year-2026",term_code:"first",status:"awaiting_results"}],
+    academic_periods:[
+     {id:"period-first",academic_year_id:"year-2026",term_code:"first",status:"approved"},
+     {id:"period-second",academic_year_id:"year-2026",term_code:"second",status:"approved"}
+    ],
     academic_subjects:[{id:"subject-ar",name:"اللغة العربية",aliases:[],is_active:true}],school_classes:[],active_timetable:null}};
   let result={};
   if(body.action==="bootstrap")result=common;
@@ -447,7 +450,7 @@ test("real Web Worker parses a multi-row XLSX and computes SHA-256 off the page 
    sha256:data.sha256,uiTick};
  });
  expect(result.sheetCount).toBe(1);
- expect(result.rowCount).toBe(1002);
+ expect(result.rowCount).toBe(1003); // All non-empty source rows, including title and header rows.
  expect(result.records).toBe(1000);
  expect(result.sha256).toMatch(/^[a-f0-9]{64}$/);
  expect(result.uiTick).toBe(true);

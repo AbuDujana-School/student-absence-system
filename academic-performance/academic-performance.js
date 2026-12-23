@@ -1044,8 +1044,28 @@ async function updatePlanAction(actionId,status,resultNote){
 }
 async function addPlanEvidence(actionId,evidenceType,evidenceNote){
  if(evidenceType.trim().length<2||evidenceNote.trim().length<2){alert("اكتب نوع الشاهد ووصفه.");return;}
- try{await academicRequest("plan_evidence_add",{action_id:actionId,evidence_type:evidenceType,evidence_note:evidenceNote});improvementPlanCache.delete($("academicTerm").value);await loadImprovementPlans(true);}
- catch(error){alert(error?.message||"تعذر حفظ الشاهد.");}
+ const periodId=$("academicTerm").value;
+ try{
+  const response=await academicRequest("plan_evidence_add",{
+   action_id:actionId,evidence_type:evidenceType,evidence_note:evidenceNote
+  });
+  const savedEvidence=response?.evidence;
+  const cachedPlans=improvementPlanCache.get(periodId);
+  if(savedEvidence&&Array.isArray(cachedPlans)){
+   const nextPlans=cachedPlans.map(plan=>({
+    ...plan,
+    actions:(plan.actions||[]).map(action=>String(action.id)===String(actionId)
+     ?{...action,evidence:[...(Array.isArray(action.evidence)?action.evidence:[]),savedEvidence]}
+     :action)
+   }));
+   improvementPlanCache.set(periodId,nextPlans);
+   renderImprovementPlans(nextPlans);
+   $("improvementPlansStatus").textContent="تم حفظ الشاهد وتحديث الخطة من استجابة الخادم.";
+  }else{
+   improvementPlanCache.delete(periodId);
+   await loadImprovementPlans(true);
+  }
+ }catch(error){alert(error?.message||"تعذر حفظ الشاهد.");}
 }
 
 function renderPeriodComparison(data){

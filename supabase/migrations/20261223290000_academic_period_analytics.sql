@@ -36,8 +36,15 @@ as $$
        and (p_allowed_class_subjects is null or (i.class_name||chr(31)||s.name)=any(p_allowed_class_subjects))
   ),
   result_rows as (
-    select r.id,r.student_id,r.created_at,r.source_name_snapshot,r.matched_student_name_snapshot,
-           r.score,r.max_score,r.normalized_score,r.grade_label_snapshot,r.result_status,
+    select r.id,r.student_id,r.created_at,
+           r.student_name_snapshot as source_name_snapshot,
+           r.matched_student_name_snapshot,
+           r.score,r.max_score,
+           case when r.score is null then null
+                when r.max_score is not null and r.max_score > 0
+                  then round((r.score / r.max_score) * 100,3)
+                else r.score end as normalized_score,
+           r.grade_label_snapshot,r.result_status,
            i.class_name,i.subject_id,i.subject_name,
            nullif(i.grade_scale_snapshot->>'pass_mark','')::numeric as pass_mark
       from selected_imports i
