@@ -5,6 +5,7 @@ const gradeScalePanel=$("gradeScalePanel"),saveGradeScaleButton=$("saveGradeScal
 const selected=[];
 const MAX_FILES_PER_BATCH=20,MAX_BATCH_BYTES=100*1024*1024,MAX_BATCH_ROWS=100000,MAX_BATCH_CELLS=1000000,WORKER_TIMEOUT_MS=120000;
 let selectedHistoryStudentId=null,historyOffset=0,historyNextOffset=null,historyBusy=false;
+let currentReviewImport=null,reviewNextOffset=null,reviewBusy=false;
 let parsed=[],busy=false,currentBatchId=null,lastImports=[],batchStaged=false;
 function status(value){$("selectionSummary").textContent=value;}
 function bytes(value){return value<1024?value+" B":value<1048576?(value/1024).toFixed(1)+" KB":(value/1048576).toFixed(1)+" MB";}
@@ -530,6 +531,243 @@ function renderPeriodOverview(){
  $("overviewApproved").textContent=count(approved);
  const selected=$("academicTerm");
  $("overviewPeriodLabel").textContent=selected?.selectedOptions?.[0]?.textContent||"الفترة المحددة";
+}
+
+
+function el(tag,className,text){
+ const node=document.createElement(tag);if(className)node.className=className;if(text!=null)node.textContent=String(text);return node;
+}
+function importStatusLabel(status){
+ return ({staged:"مجهز للمراجعة",review:"قيد المراجعة",approved:"معتمد رسمياً",superseded:"نسخة سابقة مستبدلة",rejected:"مرفوض"})[status]||"قيد المعالجة";
+}
+function appendMetric(parent,label,value,sub=""){
+ const card=el("article","ap-review-metric");
+ card.append(el("span","",label),el("strong","",value==null?"—":count(Number(value)||0)));
+ if(sub)card.append(el("small","",sub));
+ parent.append(card);
+}
+function renderReviewRows(rows,tbody){
+ for(const row of rows){
+  const tr=document.createElement("tr");
+  const number=el("td","ap-review-number",row.source_row_number);tr.append(number);
+  const studentCell=el("td","ap-review-student");
+  studentCell.append(el("strong","",row.student_name_snapshot||"اسم غير متاح"));
+  if(row.student_class_name_snapshot)studentCell.append(el("small","",row.student_class_name_snapshot));
+  tr.append(studentCell);
+  const score=el("td","ap-review-score",row.score==null?"—":String(row.score)+(row.max_score==null?"":" / "+row.max_score));
+  tr.append(score);
+  tr.append(el("td","",row.grade_label_snapshot||"—"));
+  const status=el("td","",row.result_status==="included"?"محتسب":row.result_status==="absent"?"غائب":row.result_status==="transferred"?"منقول":row.result_status==="exempt"?"معفى":row.result_status==="withdrawn"?"منسحب":"غير محدد");
+  tr.append(status);
+  const match=el("td","ap-review-match");
+  const matchLabel=row.match_status==="matched"?"مطابق":row.match_status==="manual"?"ربط يدوي":row.match_status==="ambiguous"?"اسم مكرر":row.match_status==="unmatched"?"غير مربوط":"بانتظار الربط";
+  match.append(el("span","ap-match-state "+(["matched","manual"].includes(row.match_status)?"is-matched":"is-pending"),matchLabel));
+  if(!["matched","manual"].includes(row.match_status))match.append(buildMatchTools(row));
+  tr.append(match);tbody.append(tr);
+ }
+}
+function buildMatchTools(row){
+ const wrap=el("div","ap-match-tools");
+ const candidates=Array.isArray(row.candidate_ids)?row.candidate_ids:[];
+ const classSelect=el("select","ap-review-select");classSelect.setAttribute("aria-label","شعبة الطالب المرشح");
+ const allowed=Array.isArray(liveBootstrap?.scope?.classes)?liveBootstrap.scope.classes:[];
+ for(const cls of allowed)classSelect.append(option(cls,cls,cls===currentReviewImport?.class_name));
+ const query=el("input","ap-review-input");query.type="search";query.maxLength=120;query.value=String(row.student_name_snapshot||"");
+ query.placeholder="اسم الطالب";
+ const candidateSelect=el("select","ap-review-select");candidateSelect.setAttribute("aria-label","الطالب المرشح");
+ const populate=students=>{
+  candidateSelect.replaceChildren();
+  candidateSelect.append(option("اختر الطالب","",true));
+  for(const student of students||[])candidateSelect.append(option(
+   String(student.student_name||"")+" • "+String(student.class_name||""),String(student.id)
+  ));
+ };
+ if(candidates.length){
+  populate(candidates);
+ }else{
+  wrap.append(classSelect,query);
+  const search=el("button","ap-secondary","بحث");
+  search.type="button";
+  search.addEventListener("click",async()=>{
+   if(!classSelect.value||query.value.trim().length<2){wrap.append(el("small","ap-match-note","اختر الشعبة واكتب حرفين على الأقل."));return;}
+   search.disabled=true;
+   try{
+    const data=await academicRequest("student_search",{class_name:classSelect.value,query:query.value.trim()});
+    populate(data.students||[]);
+    if(!data.students?.length)wrap.append(el("small","ap-match-note","لا توجد مطابقة في الشعبة المختارة."));
+   }catch(error){wrap.append(el("small","ap-match-note",error?.message||"تعذر البحث."));}
+   finally{search.disabled=false;}
+  });
+  wrap.append(search);
+ }
+ wrap.append(candidateSelect);
+ const link=el("button","ap-link-button","ربط الطالب");link.type="button";
+ link.addEventListener("click",async()=>{
+  const selectedId=Number(candidateSelect.value);
+  const selected=candidates.find(item=>Number(item.id)===selectedId);
+  if(!Number.isSafeInteger(selectedId)||selectedId<=0){wrap.append(el("small","ap-match-note","اختر طالباً أولاً."));return;}
+  const chosen=selected||{id:selectedId,student_name:candidateSelect.selectedOptions[0]?.textContent||""};
+  await resolveStudentMatch(row,chosen,link);
+ });
+ wrap.append(link);
+ return wrap;
+}
+async function resolveStudentMatch(row,student,button){
+ const generalAdmin=liveBootstrap?.principal?.is_general_admin===true;
+ const changed=String(row.student_name_snapshot||"").trim()!==String(student.student_name||"").trim();
+ if(changed&&!generalAdmin){alert("اختلاف الاسم يحتاج مراجعة مدير النظام العام حتى لا يُربط الطالب الخطأ.");return;}
+ if(changed&&!window.confirm("اسم الكشف يختلف عن الاسم الحالي في دليل المدرسة. هل تحققت من أن السجلين للطالب نفسه؟ سيتم حفظ الاسم التاريخي للرجوع إليه."))return;
+ button.disabled=true;
+ try{
+  await academicRequest("resolve_student_match",{result_id:row.id,student_id:Number(student.id),confirm_identity_change:changed});
+  await loadImports(true);
+  const updated=lastImports.find(item=>item.id===currentReviewImport?.id)||currentReviewImport;
+  await openImportReview(updated);
+ }catch(error){alert(error?.message||"تعذر ربط الطالب.");}
+ finally{button.disabled=false;}
+}
+function renderGradeDistribution(analytics,parent){
+ const counts=recordObject(analytics.grade_counts)?analytics.grade_counts:{};
+ const wrap=el("div","ap-grade-distribution");
+ wrap.append(el("h4","","توزيع التقديرات"));
+ const chips=el("div","ap-grade-chips");
+ for(const [grade,value] of Object.entries(counts)){
+  const button=el("button","ap-grade-chip",grade+" • "+count(Number(value)||0));button.type="button";
+  button.addEventListener("click",()=>void openGradeStudents(currentReviewImport,grade));
+  chips.append(button);
+ }
+ if(!Object.keys(counts).length)chips.append(el("span","ap-review-muted","لا توجد تقديرات محتسبة."));
+ wrap.append(chips);parent.append(wrap);
+}
+function recordObject(value){return!!value&&typeof value==="object"&&!Array.isArray(value);}
+async function openGradeStudents(item,grade){
+ const panel=$("importDetailPanel");panel.replaceChildren(el("p","ap-review-muted","جاري تحميل طلاب التقدير "+grade+"…"));
+ try{
+  const data=await academicRequest("grade_students",{import_id:item.id,grade_label:grade,offset:0,limit:200});
+  const rows=Array.isArray(data.rows)?data.rows:[];
+  const header=el("div","ap-review-header");header.append(el("h3","","الطلاب الحاصلون على التقدير "+grade));
+  const back=el("button","ap-secondary","العودة إلى مراجعة المادة");back.type="button";back.addEventListener("click",()=>void openImportReview(item));
+  header.append(back);panel.replaceChildren(header);
+  const list=el("div","ap-grade-student-list");
+  for(const row of rows){const line=el("div","ap-grade-student");line.append(el("strong","",row.student_name),el("span","",String(row.class_name||"")+" • "+String(row.score??"—")+"/"+String(row.max_score??"—")));list.append(line);}
+  if(!rows.length)list.append(el("div","ap-review-empty","لا يوجد طلاب في هذا التقدير."));
+  panel.append(list);
+ }catch(error){panel.replaceChildren(el("p","ap-review-error",error?.message||"تعذر تحميل الطلاب."));}
+}
+async function loadMoreImportRows(){
+ if(!currentReviewImport||reviewNextOffset==null||reviewBusy)return;
+ reviewBusy=true;
+ const button=$("loadMoreImportRows");if(button)button.disabled=true;
+ try{
+  const data=await academicRequest("import_review",{import_id:currentReviewImport.id,offset:reviewNextOffset,limit:100});
+  const review=data.review||{};
+  renderReviewRows(Array.isArray(review.rows)?review.rows:[],$("importReviewRows"));
+  reviewNextOffset=review.next_offset==null?null:Number(review.next_offset);
+  if(button)button.hidden=reviewNextOffset==null;
+ }catch(error){alert(error?.message||"تعذر تحميل بقية السجلات.");}
+ finally{reviewBusy=false;if(button)button.disabled=false;}
+}
+async function loadTeacherCandidates(item,container){
+ container.replaceChildren(el("p","ap-review-muted","جاري قراءة إسناد المادة من نسخة الجدول المحفوظة…"));
+ try{
+  const data=await academicRequest("teacher_candidates",{import_id:item.id});
+  container.replaceChildren();
+  const source=data.assignment_source||"unassigned_unconfirmed";
+  const teachers=Array.isArray(data.teachers)?data.teachers:[];
+  container.append(el("p","ap-review-muted",source==="timetable_verified"?"تم العثور على معلمي المادة في نسخة الجدول المرتبطة بهذه الفترة.":source==="manual_confirmed"?"لا يوجد إسناد آلي موثق؛ يلزم تأكيد المدير للإسناد اليدوي.":"لم يُعثر على تكليف معتمد لهذه المادة في النسخة المحددة."));
+  if(teachers.length){
+   const select=el("select","ap-review-select ap-teacher-select");select.multiple=true;select.size=Math.min(6,teachers.length);
+   for(const teacher of teachers)select.append(option(teacher.name+" • "+teacher.id,String(teacher.id)));
+   container.append(select);
+   const verify=el("button","ap-primary","توثيق المعلمين المختارين");verify.type="button";
+   verify.addEventListener("click",async()=>{
+    const selected=[...select.selectedOptions].map(o=>Number(o.value)).filter(Number.isSafeInteger);
+    if(!selected.length){alert("اختر معلماً واحداً على الأقل.");return;}
+    const manual=source!=="timetable_verified";
+    if(manual&&!window.confirm("هذا إسناد يدوي وليس مستخرجاً من نسخة الجدول. هل تؤكد صحته؟"))return;
+    verify.disabled=true;
+    try{
+     await academicRequest("verify_teacher_assignments",{import_id:item.id,assignments:selected.map(teacher_id=>({teacher_id})),
+      confirm_unassigned:false,confirm_timetable_applicability:!manual,confirm_manual_assignments:manual});
+     await loadImports(true);await openImportReview(lastImports.find(x=>x.id===item.id)||item);
+    }catch(error){alert(error?.message||"تعذر توثيق المعلمين.");}
+    finally{verify.disabled=false;}
+   });
+   container.append(verify);
+  }else if(liveBootstrap?.principal?.is_general_admin===true){
+   const confirm=el("button","ap-secondary","تأكيد عدم وجود معلم مكلف");confirm.type="button";
+   confirm.addEventListener("click",async()=>{
+    if(!window.confirm("هل تؤكد عدم وجود معلم مكلف بهذه المادة والشعبة في الفترة المحددة؟"))return;
+    confirm.disabled=true;
+    try{
+     await academicRequest("verify_teacher_assignments",{import_id:item.id,assignments:[],confirm_unassigned:true,
+      confirm_timetable_applicability:false,confirm_manual_assignments:false});
+     await loadImports(true);await openImportReview(lastImports.find(x=>x.id===item.id)||item);
+    }catch(error){alert(error?.message||"تعذر توثيق حالة عدم الإسناد.");}
+    finally{confirm.disabled=false;}
+   });
+   container.append(confirm);
+  }
+ }catch(error){container.replaceChildren(el("p","ap-review-error",error?.message||"تعذر قراءة إسناد المعلم."));}
+}
+async function openImportReview(item){
+ if(!item?.id)return;
+ currentReviewImport=item;reviewNextOffset=null;
+ const panel=$("importDetailPanel");panel.hidden=false;panel.replaceChildren(el("p","ap-review-muted","جاري تحميل تفاصيل المادة والتحليلات…"));
+ try{
+  const response=await academicRequest("import_detail",{import_id:item.id,offset:0,limit:100});
+  const detail=response.detail||{},analytics=detail.analytics||{},review=detail.review||{};
+  panel.replaceChildren();
+  const header=el("div","ap-review-header");
+  const title=el("div","");title.append(el("h3","",String(item.subject_name||"مراجعة المادة")),el("p","",String(item.class_name||"")+" • "+String(item.file_name||"")+" • "+importStatusLabel(item.status)));
+  const close=el("button","ap-secondary","إغلاق");close.type="button";close.addEventListener("click",()=>{panel.hidden=true;});
+  header.append(title,close);panel.append(header);
+  const metrics=el("div","ap-review-metrics");
+  appendMetric(metrics,"إجمالي السجلات",analytics.total_rows);
+  appendMetric(metrics,"طلاب محتسبون",analytics.included_students);
+  appendMetric(metrics,"نسبة النجاح",analytics.pass_rate==null?"—":Number(analytics.pass_rate).toFixed(1)+"%");
+  appendMetric(metrics,"متوسط الدرجات",analytics.average==null?"—":Number(analytics.average).toFixed(1));
+  appendMetric(metrics,"غياب",analytics.absent);
+  appendMetric(metrics,"مطابقات معلقة",analytics.unresolved);
+  panel.append(metrics);
+  if(analytics.grade_scale_configured===false)panel.append(el("p","ap-review-warning","لا يوجد معيار تقدير رسمي محفوظ لهذه المادة والفترة؛ لن يُسمح بالاعتماد قبل ضبطه."));
+  renderGradeDistribution(analytics,panel);
+  const assignment=el("section","ap-assignment-box");
+  assignment.append(el("h4","","توثيق معلم المادة من الجدول المدرسي"));
+  const assignmentButton=el("button","ap-secondary","قراءة إسناد المعلم");assignmentButton.type="button";
+  const assignmentBody=el("div","");assignmentButton.addEventListener("click",()=>void loadTeacherCandidates(item,assignmentBody));
+  assignment.append(assignmentButton,assignmentBody);panel.append(assignment);
+  const tableWrap=el("div","ap-review-table-wrap");
+  const table=document.createElement("table");table.className="ap-review-table";
+  const thead=document.createElement("thead"),headRow=document.createElement("tr");
+  for(const label of ["#","الطالب","الدرجة","التقدير","حالة النتيجة","مطابقة الطالب"])headRow.append(el("th","",label));
+  thead.append(headRow);table.append(thead);
+  const tbody=document.createElement("tbody");tbody.id="importReviewRows";table.append(tbody);
+  renderReviewRows(Array.isArray(review.rows)?review.rows:[],tbody);
+  tableWrap.append(table);panel.append(tableWrap);
+  reviewNextOffset=review.next_offset==null?null:Number(review.next_offset);
+  const more=el("button","ap-secondary","عرض سجلات إضافية");more.id="loadMoreImportRows";more.type="button";more.hidden=reviewNextOffset==null;
+  more.addEventListener("click",()=>void loadMoreImportRows());panel.append(more);
+  const actions=el("div","ap-import-actions");
+  if(item.status==="staged"){
+   const finalize=el("button","ap-primary","إنهاء تجهيز المراجعة");finalize.type="button";
+   finalize.addEventListener("click",async()=>{
+    finalize.disabled=true;
+    try{await academicRequest("finalize_import",{import_id:item.id});await loadImports(true);await openImportReview(lastImports.find(x=>x.id===item.id)||{...item,status:"review"});}
+    catch(error){alert(error?.message||"تعذر إنهاء تجهيز المراجعة.");}finally{finalize.disabled=false;}
+   });actions.append(finalize);
+  }
+  if(item.status==="review"&&liveBootstrap?.capabilities?.can_approve===true){
+   const approve=el("button","ap-primary","اعتماد النتائج رسمياً");approve.type="button";
+   approve.addEventListener("click",async()=>{
+    if(!window.confirm("سيتم اعتماد هذه النسخة وإدراجها في السجل الأكاديمي الرسمي. هل راجعت المطابقات والمعيار وإسناد المعلم؟"))return;
+    approve.disabled=true;
+    try{await academicRequest("approve_import",{import_id:item.id});await loadImports(true);await openImportReview(lastImports.find(x=>x.id===item.id)||{...item,status:"approved"});}
+    catch(error){alert(error?.message||"تعذر اعتماد النتائج.");}finally{approve.disabled=false;}
+   });actions.append(approve);
+  }
+  if(actions.childNodes.length)panel.append(actions);
+ }catch(error){panel.replaceChildren(el("p","ap-review-error",error?.message||"تعذر تحميل مراجعة المادة."));}
 }
 
 function renderImportsList(){
