@@ -98,7 +98,48 @@ test("reuses the existing app session and populates academic context from the sc
  }));
  expect(storage).toEqual({session:token,local:null});
 });
-test("mobile workspace fits the viewport without horizontal overflow",async({page})=>{
+
+test("student profile preserves names, classes and results from grades 9 through 12",async({page})=>{
+ const token="b".repeat(64);
+ await page.addInitScript(value=>sessionStorage.setItem("abuDujana_appSession",value),token);
+ const actions=[];
+ await page.route("**/functions/v1/academic-performance",async route=>{
+  if(route.request().method()==="OPTIONS"){
+   await route.fulfill({status:204,headers:{"access-control-allow-origin":"*","access-control-allow-methods":"POST, OPTIONS","access-control-allow-headers":"authorization, apikey, content-type"}});return;
+  }
+  const body=route.request().postDataJSON();actions.push(body.action);
+  const common={principal:{type:"teacher",name:"معلم اختبار"},capabilities:{can_view:true,can_import:false,can_approve:false,can_manage_access:false},
+   scope:{classes:["1/9","1/10","1/11","1/12"],subjects:["اللغة العربية"]},
+   archive:{academic_years:[{id:"year-2026",label:"2026/2027",status:"active"}],
+    academic_periods:[{id:"period-first",academic_year_id:"year-2026",term_code:"first",status:"awaiting_results"}],
+    academic_subjects:[{id:"subject-ar",name:"اللغة العربية",aliases:[],is_active:true}],school_classes:[],active_timetable:null}};
+  let result={};
+  if(body.action==="bootstrap")result=common;
+  else if(body.action==="list_imports")result={imports:[]};
+  else if(body.action==="student_search")result={students:[{id:105,student_name:"الاسم الحالي للطالب",class_name:"1/12"}]};
+  else if(body.action==="student_timeline")result={timeline:{student_id:105,current_student:{student_id:105,current_name:"الاسم الحالي للطالب",current_class_name:"1/12"},total_count:4,next_offset:null,records:[
+   {academic_year_label:"2026/2027",term_code:"first",class_name:"1/9",subject_name:"اللغة العربية",source_name_snapshot:"اسم الطالب في التاسع",matched_student_name_snapshot:"الاسم الحالي للطالب",score:70,max_score:100,normalized_score:70,grade_label:"ج",result_status:"included",import_status:"approved"},
+   {academic_year_label:"2027/2028",term_code:"first",class_name:"1/10",subject_name:"اللغة العربية",source_name_snapshot:"اسم الطالب في العاشر",matched_student_name_snapshot:"الاسم الحالي للطالب",score:78,max_score:100,normalized_score:78,grade_label:"ب",result_status:"included",import_status:"approved"},
+   {academic_year_label:"2028/2029",term_code:"first",class_name:"1/11",subject_name:"اللغة العربية",source_name_snapshot:"اسم الطالب في الحادي عشر",matched_student_name_snapshot:"الاسم الحالي للطالب",score:85,max_score:100,normalized_score:85,grade_label:"ب",result_status:"included",import_status:"approved"},
+   {academic_year_label:"2029/2030",term_code:"first",class_name:"1/12",subject_name:"اللغة العربية",source_name_snapshot:"اسم الطالب في الثاني عشر",matched_student_name_snapshot:"الاسم الحالي للطالب",score:92,max_score:100,normalized_score:92,grade_label:"أ",result_status:"included",import_status:"approved"}
+  ]}};
+  await route.fulfill({status:200,headers:{"access-control-allow-origin":"*","content-type":"application/json"},body:JSON.stringify(result)});
+ });
+ await page.goto(origin+"/academic-performance/academic-performance.html");
+ await page.locator("#historyClass").selectOption("1/12");
+ await page.locator("#historyQuery").fill("الاسم الحالي");
+ await page.locator("#searchStudent").click();
+ await expect(page.locator(".ap-history-candidate")).toHaveCount(1);
+ await page.locator(".ap-history-candidate").click();
+ await expect(page.locator(".ap-history-record")).toHaveCount(4);
+ await expect(page.locator("#historyStudentCurrentClass")).toContainText("1/12");
+ await expect(page.locator("#historyRecords")).toContainText("اسم الطالب في التاسع");
+ await expect(page.locator("#historyRecords")).toContainText("اسم الطالب في العاشر");
+ await expect(page.locator("#historyRecords")).toContainText("اسم الطالب في الحادي عشر");
+ await expect(page.locator("#historyRecords")).toContainText("اسم الطالب في الثاني عشر");
+ expect(actions).toContain("student_search");expect(actions).toContain("student_timeline");
+});
+\ntest("mobile workspace fits the viewport without horizontal overflow",async({page})=>{
  await page.setViewportSize({width:375,height:812});await page.goto(origin+"/academic-performance/academic-performance.html");
  const dimensions=await page.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth}));
  expect(dimensions.scroll).toBeLessThanOrEqual(dimensions.width);await expect(page.getByRole("heading",{name:/التحصيل الدراسي/})).toBeVisible();
