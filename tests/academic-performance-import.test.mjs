@@ -13,6 +13,12 @@ test("Arabic normalization removes diacritics and tatweel but preserves hamza di
   assert.notEqual(core.normalizeStudentName("أحمد سالم"),core.normalizeStudentName("احمد سالم"));
 });
 
+test("current enrolment labels remain included when the school roster status is explicit",()=>{
+  assert.equal(core.classifyStudentStatus("منتظم"),"included");
+  assert.equal(core.classifyStudentStatus("باقٍ"),"included");
+  assert.equal(core.classifyStudentStatus("مستمر"),"included");
+});
+
 test("Arabic and Persian digits, decimal separators and percent values parse safely",()=>{
   assert.equal(core.parseNumericValue("١٨٫٥"),18.5);
   assert.equal(core.parseNumericValue("۷۵"),75);
