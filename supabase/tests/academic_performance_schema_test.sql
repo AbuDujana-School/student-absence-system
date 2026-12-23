@@ -141,16 +141,43 @@ begin
   );
   v_import_id := (v_import_result->>'id')::uuid;
 
+  if academic_performance.normalize_student_name('أحمد سالم') =
+     academic_performance.normalize_student_name('احمد سالم') then
+    raise exception 'Automatic matching must preserve meaningful hamza differences';
+  end if;
+  if academic_performance.normalize_student_name('مُحَمَّد بنــ سالم') <>
+     academic_performance.normalize_student_name('محمد بن سالم') then
+    raise exception 'Safe diacritic, tatweel and whitespace normalization failed';
+  end if;
+
   v_matches := public.academic_performance_match_student_names(
     v_year_id,'1/9','["طالب اختبار","اسم غير موجود"]'::jsonb
   );
+  if v_matches->0->>'source_name' <> 'طالب اختبار' or
+     v_matches->1->>'source_name' <> 'اسم غير موجود' then
+    raise exception 'Name matching results did not preserve source-file row order: %',v_matches;
+  end if;
   if v_matches->0->>'match_status' <> 'matched' or
-     (v_matches->0->>'student_id')::bigint <> 8 then
+     (v_matches->0->>'student_id')::bigint <> 8 or
+     v_matches->0->>'match_reason' <> 'unique_exact_full_name_in_class' then
     raise exception 'Unique exact full-name matching failed: %',v_matches->0;
   end if;
-  if v_matches->1->>'match_status' <> 'unmatched' or v_matches->1->>'student_id' is not null then
+  if v_matches->1->>'match_status' <> 'unmatched' or
+     v_matches->1->>'student_id' is not null then
     raise exception 'Unmatched student name was not kept unlinked';
   end if;
+
+  insert into public.students(id,class_name,student_name)
+  values (99,'1/9','طالب اختبار');
+  v_matches := public.academic_performance_match_student_names(
+    v_year_id,'1/9','["طالب اختبار"]'::jsonb
+  );
+  if v_matches->0->>'match_status' <> 'ambiguous' or
+     v_matches->0->>'student_id' is not null or
+     jsonb_array_length(v_matches->0->'candidate_ids') <> 2 then
+    raise exception 'Duplicate exact names in one class must remain unlinked: %',v_matches->0;
+  end if;
+  delete from public.students where id=99;
 
   v_inserted := public.academic_performance_append_result_chunk(v_import_id,
     '[{"source_row_number":2,"student_name_snapshot":"طالب اختبار","normalized_student_name":"طالب اختبار","student_id":null,"match_status":"unmatched","result_status":"included","score":88.5,"max_score":100,"grade_label_snapshot":"ب","student_status_snapshot":"منتظم","candidate_ids":[8],"source_values":{"م":1}},' ||
