@@ -1,0 +1,207 @@
+-- Versioned, provenance-backed report snapshots.
+create or replace function public.academic_performance_save_report_snapshot(
+  p_report_id uuid,
+  p_period_id uuid,
+  p_source_period_ids uuid[],
+  p_report_type text,
+  p_scope_type text,
+  p_scope_key text,
+  p_title text,
+  p_snapshot jsonb,
+  p_source_metadata jsonb,
+  p_allowed_class_names text[],
+  p_allowed_subject_names text[],
+  p_is_general_admin boolean,
+  p_actor text
+)
+returns jsonb
+language plpgsql
+security invoker
+set search_path = pg_catalog
+as $$
+declare
+  v_report academic_performance.academic_reports%rowtype;
+  v_import_ids uuid[];
+  v_version integer;
+  v_period_ids uuid[];
+  v_metadata jsonb;
+begin
+  if p_report_type not in (
+    'overall','by_grade','by_class','subject_detail','grade_distribution','top_students',
+    'below_level','multi_subject_risk','term_comparison','year_comparison','student_profile',
+    'strengths_followups','improvement_plans','supervisory_visit_pack'
+  ) then raise exception 'ACADEMIC_REPORT_TYPE_INVALID'; end if;
+  if p_scope_type is null or p_scope_type not in ('school','grade','class','subject','student')
+     or length(btrim(coalesce(p_scope_key,'')))<1
+     or length(btrim(coalesce(p_title,''))) not between 3 and 200
+     or jsonb_typeof(coalesce(p_snapshot,'{}'::jsonb))<>'object'
+     or jsonb_typeof(coalesce(p_source_metadata,'{}'::jsonb))<>'object' then
+    raise exception 'ACADEMIC_REPORT_PAYLOAD_INVALID';
+  end if;
+  v_period_ids:=array(select distinct value from unnest(coalesce(p_source_period_ids,array[p_period_id])) value);
+  if cardinality(v_period_ids)<1 or p_period_id is null or not (p_period_id=any(v_period_ids)) then
+    raise exception 'ACADEMIC_REPORT_PERIOD_INVALID';
+  end if;
+  if p_report_type in ('term_comparison','year_comparison') and cardinality(v_period_ids)<2 then
+    raise exception 'ACADEMIC_REPORT_COMPARISON_PERIODS_REQUIRED';
+  end if;
+  if p_report_type not in ('term_comparison','year_comparison') and cardinality(v_period_ids)<>1 then
+    raise exception 'ACADEMIC_REPORT_SINGLE_PERIOD_REQUIRED';
+  end if;
+
+  if not coalesce(p_is_general_admin,false) and not (
+    (p_scope_type='class' and p_scope_key=any(coalesce(p_allowed_class_names,'{}'::text[])))
+    or (p_scope_type='subject' and p_scope_key=any(coalesce(p_allowed_subject_names,'{}'::text[])))
+    or (p_scope_type='student' and exists(
+      select 1
+        from academic_performance.academic_results r
+        join academic_performance.academic_imports i on i.id=r.import_id
+        join academic_performance.academic_subjects s on s.id=i.subject_id
+       where r.student_id=p_scope_key::bigint and i.academic_period_id=any(v_period_ids)
+         and i.status='approved' and r.result_status='included'
+         and i.class_name=any(coalesce(p_allowed_class_names,'{}'::text[]))
+         and s.name=any(coalesce(p_allowed_subject_names,'{}'::text[]))
+         and (i.class_name||chr(31)||s.name)=any(coalesce(p_allowed_class_names,'{}'::text[])||coalesce(p_allowed_subject_names,'{}'::text[]))
+    ))
+  ) then raise exception 'ACADEMIC_REPORT_SCOPE_FORBIDDEN'; end if;
+
+  select coalesce(array_agg(distinct i.id),'{}'::uuid[])
+    into v_import_ids
+    from academic_performance.academic_imports i
+    join academic_performance.academic_subjects s on s.id=i.subject_id
+   where i.academic_period_id=any(v_period_ids) and i.status='approved'
+     and (
+       coalesce(p_is_general_admin,false)
+       or (p_scope_type='class' and i.class_name=p_scope_key)
+       or (p_scope_type='grade' and i.class_name like p_scope_key||'/%')
+       or (p_scope_type='subject' and s.name=p_scope_key)
+       or (p_scope_type='student' and exists(
+         select 1 from academic_performance.academic_results r
+          where r.import_id=i.id and r.student_id=p_scope_key::bigint and r.result_status='included'
+       ))
+     )
+     and (p_allowed_class_names is null or i.class_name=any(p_allowed_class_names) or p_scope_type in ('school','grade','subject','student') and coalesce(p_is_general_admin,false))
+     and (p_allowed_subject_names is null or s.name=any(p_allowed_subject_names) or p_scope_type in ('school','grade','class','student') and coalesce(p_is_general_admin,false));
+
+  if cardinality(v_import_ids)=0 then raise exception 'ACADEMIC_REPORT_NO_APPROVED_SOURCE'; end if;
+
+  if p_report_id is null then
+    insert into academic_performance.academic_reports(
+      academic_period_id,report_type,scope_type,scope_key,title,created_by
+    ) values(p_period_id,p_report_type,p_scope_type,p_scope_key,btrim(p_title),coalesce(nullif(btrim(p_actor),''),'مستخدم مخول'))
+    returning * into v_report;
+  else
+    select * into v_report from academic_performance.academic_reports where id=p_report_id for update;
+    if not found then raise exception 'ACADEMIC_REPORT_NOT_FOUND'; end if;
+    if v_report.academic_period_id<>p_period_id or v_report.report_type<>p_report_type
+       or v_report.scope_type<>p_scope_type or v_report.scope_key<>p_scope_key then
+      raise exception 'ACADEMIC_REPORT_VERSION_SCOPE_MISMATCH';
+    end if;
+    if not coalesce(p_is_general_admin,false) and not (
+      (v_report.scope_type='class' and v_report.scope_key=any(coalesce(p_allowed_class_names,'{}'::text[])))
+      or (v_report.scope_type='subject' and v_report.scope_key=any(coalesce(p_allowed_subject_names,'{}'::text[])))
+    ) then raise exception 'ACADEMIC_REPORT_SCOPE_FORBIDDEN'; end if;
+    update academic_performance.academic_reports set title=btrim(p_title) where id=p_report_id returning * into v_report;
+  end if;
+
+  select coalesce(max(version_number),0)+1 into v_version
+    from academic_performance.academic_report_versions where report_id=v_report.id;
+  v_metadata:=coalesce(p_source_metadata,'{}'::jsonb)||jsonb_build_object(
+    'period_ids',to_jsonb(v_period_ids),'source_import_count',cardinality(v_import_ids),
+    'source_import_ids',to_jsonb(v_import_ids)
+  );
+  insert into academic_performance.academic_report_versions(
+    report_id,version_number,import_ids,snapshot,source_metadata,generated_by
+  ) values(
+    v_report.id,v_version,v_import_ids,p_snapshot,v_metadata,
+    coalesce(nullif(btrim(p_actor),''),'مستخدم مخول')
+  );
+
+  insert into academic_performance.academic_audit_events(event_type,actor_name,target_type,target_id,details)
+  values('report_generated',coalesce(nullif(btrim(p_actor),''),'مستخدم مخول'),'academic_report',v_report.id::text,
+    jsonb_build_object('report_type',p_report_type,'version',v_version,'source_import_count',cardinality(v_import_ids)));
+
+  return jsonb_build_object('id',v_report.id,'version',v_version,'title',v_report.title,'source_import_count',cardinality(v_import_ids));
+end;
+$$;
+
+create or replace function public.academic_performance_list_reports(
+  p_period_id uuid,
+  p_allowed_class_names text[],
+  p_allowed_subject_names text[],
+  p_is_general_admin boolean
+)
+returns jsonb
+language sql
+stable
+security invoker
+set search_path = pg_catalog
+as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'id',r.id,'report_type',r.report_type,'scope_type',r.scope_type,'scope_key',r.scope_key,
+    'title',r.title,'created_by',r.created_by,'created_at',r.created_at,
+    'latest_version',coalesce(v.version_number,0),'generated_at',v.generated_at
+  ) order by v.generated_at desc nulls last,r.created_at desc),'[]'::jsonb)
+  from academic_performance.academic_reports r
+  left join lateral (
+    select version_number,generated_at
+      from academic_performance.academic_report_versions
+     where report_id=r.id order by version_number desc limit 1
+  ) v on true
+  where r.academic_period_id=p_period_id
+    and (
+      coalesce(p_is_general_admin,false)
+      or (r.scope_type='class' and r.scope_key=any(coalesce(p_allowed_class_names,'{}'::text[])))
+      or (r.scope_type='subject' and r.scope_key=any(coalesce(p_allowed_subject_names,'{}'::text[])))
+      or r.scope_type='student'
+    );
+$$;
+
+create or replace function public.academic_performance_get_report_snapshot(
+  p_report_id uuid,
+  p_version_number integer,
+  p_allowed_class_names text[],
+  p_allowed_subject_names text[],
+  p_is_general_admin boolean
+)
+returns jsonb
+language plpgsql
+stable
+security invoker
+set search_path = pg_catalog
+as $$
+declare
+  v_report academic_performance.academic_reports%rowtype;
+  v_version academic_performance.academic_report_versions%rowtype;
+begin
+  select * into v_report from academic_performance.academic_reports where id=p_report_id;
+  if not found then raise exception 'ACADEMIC_REPORT_NOT_FOUND'; end if;
+  if not coalesce(p_is_general_admin,false) and not (
+    (v_report.scope_type='class' and v_report.scope_key=any(coalesce(p_allowed_class_names,'{}'::text[])))
+    or (v_report.scope_type='subject' and v_report.scope_key=any(coalesce(p_allowed_subject_names,'{}'::text[])))
+    or v_report.scope_type='student'
+  ) then raise exception 'ACADEMIC_REPORT_SCOPE_FORBIDDEN'; end if;
+  if p_version_number is null then
+    select * into v_version from academic_performance.academic_report_versions
+     where report_id=p_report_id order by version_number desc limit 1;
+  else
+    select * into v_version from academic_performance.academic_report_versions
+     where report_id=p_report_id and version_number=p_version_number;
+  end if;
+  if not found then raise exception 'ACADEMIC_REPORT_VERSION_NOT_FOUND'; end if;
+  return jsonb_build_object(
+    'report',jsonb_build_object('id',v_report.id,'academic_period_id',v_report.academic_period_id,
+      'report_type',v_report.report_type,'scope_type',v_report.scope_type,'scope_key',v_report.scope_key,
+      'title',v_report.title,'created_by',v_report.created_by,'created_at',v_report.created_at),
+    'version',jsonb_build_object('version_number',v_version.version_number,'snapshot',v_version.snapshot,
+      'source_metadata',v_version.source_metadata,'generated_by',v_version.generated_by,'generated_at',v_version.generated_at)
+  );
+end;
+$$;
+
+revoke all on function public.academic_performance_save_report_snapshot(uuid,uuid,uuid[],text,text,text,text,jsonb,jsonb,text[],text[],boolean,text) from public,anon,authenticated;
+revoke all on function public.academic_performance_list_reports(uuid,text[],text[],boolean) from public,anon,authenticated;
+revoke all on function public.academic_performance_get_report_snapshot(uuid,integer,text[],text[],boolean) from public,anon,authenticated;
+grant execute on function public.academic_performance_save_report_snapshot(uuid,uuid,uuid[],text,text,text,text,jsonb,jsonb,text[],text[],boolean,text) to service_role;
+grant execute on function public.academic_performance_list_reports(uuid,text[],text[],boolean) to service_role;
+grant execute on function public.academic_performance_get_report_snapshot(uuid,integer,text[],text[],boolean) to service_role;
