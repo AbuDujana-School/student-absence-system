@@ -16647,6 +16647,18 @@ test("floor-monitor day save removes names independently, preserves eligibility-
   await page.locator("#btn-floor-monitor-manager").click();
   const card = page.locator('#floor-monitor-manager-content .fm-subject-card[data-subject-key="اللغه الانجليزيه"]');
   await expect(card.locator("[data-fm-person-row]")).toHaveCount(2);
+  await page.evaluate(() => {
+    const api = window.ExamDistributionManagerAPI;
+    if (typeof api?.refreshIndependentDutyPanels !== "function") {
+      throw new Error("Targeted independent-duty panel refresh API is unavailable.");
+    }
+    window.__floorPanelRefreshCount = 0;
+    window.__floorPanelRefreshOriginal = api.refreshIndependentDutyPanels;
+    api.refreshIndependentDutyPanels = function(...args) {
+      window.__floorPanelRefreshCount++;
+      return window.__floorPanelRefreshOriginal.apply(this, args);
+    };
+  });
   await card.locator("[data-fm-person-row]").filter({hasText:"اسم خارجي للحذف"})
     .locator("[data-fm-remove-person]").click();
   await page.evaluate(() => {
@@ -16672,6 +16684,7 @@ test("floor-monitor day save removes names independently, preserves eligibility-
   expect(floorReleaseBuilds).toBe(0);
   expect(calls.filter(call => call.action === "save_floor_monitor_assignments")).toHaveLength(1);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+  expect(await page.evaluate(() => window.__floorPanelRefreshCount)).toBe(0);
 
   // Existing saved rows remain removable even if the teacher later becomes ineligible.
   await card.locator("[data-fm-person-row] [data-fm-remove-person]").click();
@@ -16682,6 +16695,17 @@ test("floor-monitor day save removes names independently, preserves eligibility-
   await expect.poll(() => calls.latestCloudPayload()?.floorMonitorAssignments || []).toEqual([]);
   expect(calls.filter(call => call.action === "save_floor_monitor_assignments")).toHaveLength(2);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+  expect(await page.evaluate(() => window.__floorPanelRefreshCount)).toBe(0);
+  await page.locator("#btn-floor-monitor-close").click();
+  await expect(page.locator("#modal-floor-monitor-manager")).toBeHidden();
+  expect(await page.evaluate(() => {
+    const count = window.__floorPanelRefreshCount;
+    window.ExamDistributionManagerAPI.refreshIndependentDutyPanels =
+      window.__floorPanelRefreshOriginal;
+    delete window.__floorPanelRefreshOriginal;
+    delete window.__floorPanelRefreshCount;
+    return count;
+  })).toBe(1);
 
   await page.reload({waitUntil:"domcontentloaded"});
   await expectExamBootComplete(page,15000);
