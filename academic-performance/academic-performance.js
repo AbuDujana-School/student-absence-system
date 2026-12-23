@@ -7,7 +7,7 @@ const MAX_FILES_PER_BATCH=20,MAX_BATCH_BYTES=100*1024*1024,MAX_BATCH_ROWS=100000
 let selectedHistoryStudentId=null,historyOffset=0,historyNextOffset=null,historyBusy=false;
 let currentReviewImport=null,reviewNextOffset=null,reviewBusy=false;
 let parsed=[],busy=false,currentBatchId=null,lastImports=[],batchStaged=false;
-const periodAnalyticsCache=new Map(),studentTimelineCache=new Map(),studentSearchCache=new Map();
+const periodAnalyticsCache=new Map(),periodComparisonCache=new Map(),studentTimelineCache=new Map(),studentSearchCache=new Map();
 function status(value){$("selectionSummary").textContent=value;}
 function bytes(value){return value<1024?value+" B":value<1048576?(value/1024).toFixed(1)+" KB":(value/1048576).toFixed(1)+" MB";}
 function count(value){return new Intl.NumberFormat("ar-OM").format(value);}
@@ -121,6 +121,15 @@ function applyLiveBootstrap(data){
  $("academicAccessPanel").hidden=data?.principal?.is_general_admin!==true;
  const years=Array.isArray(data?.archive?.academic_years)?data.archive.academic_years:[];
  const classes=Array.isArray(data?.scope?.classes)?data.scope.classes:[];
+ const allPeriods=Array.isArray(data?.archive?.academic_periods)?data.archive.academic_periods:[];
+ const yearById=new Map(years.map(year=>[year.id,year.label]));
+ const comparisonA=$("comparisonPeriodA"),comparisonB=$("comparisonPeriodB"),comparisonClass=$("comparisonClass");
+ comparisonA.replaceChildren();comparisonB.replaceChildren();comparisonClass.replaceChildren(option("جميع الشعب المصرح بها",""));
+ for(const period of allPeriods){
+  const label=(yearById.get(period.academic_year_id)||"عام غير محدد")+" — "+(period.term_code==="first"?"الفصل الأول":"الفصل الثاني")+" • "+termStatusLabel(period.status);
+  comparisonA.append(option(label,period.id));comparisonB.append(option(label,period.id));
+ }
+ if(allPeriods.length>1){comparisonA.value=allPeriods[allPeriods.length-2].id;comparisonB.value=allPeriods[allPeriods.length-1].id;}
  const yearSelect=$("academicYearSelect"),classSelect=$("classNameSelect"),historyClassSelect=$("historyClass"),analyticsClassSelect=$("analyticsClass");
  yearSelect.replaceChildren();
  for(const year of years){
@@ -129,7 +138,7 @@ function applyLiveBootstrap(data){
  classSelect.replaceChildren();
  historyClassSelect.replaceChildren(option("اختر الشعبة","",true));
  analyticsClassSelect.replaceChildren(option("جميع الشعب المصرح بها",""));
- for(const className of classes){classSelect.append(option(className,className));historyClassSelect.append(option(className,className));analyticsClassSelect.append(option(className,className));}
+ for(const className of classes){classSelect.append(option(className,className));historyClassSelect.append(option(className,className));analyticsClassSelect.append(option(className,className));comparisonClass.append(option(className,className));}
  if(years.length){
   const active=years.find(year=>year.status==="active")||years[0];
   yearSelect.value=active.id;
@@ -424,7 +433,7 @@ async function processFiles(){
 
 async function loadImports(force=false){
  if(!liveBootstrap||!$("academicTerm").value)return;
- if(force){periodAnalyticsCache.clear();studentTimelineCache.clear();studentSearchCache.clear();}
+ if(force){periodAnalyticsCache.clear();periodComparisonCache.clear();studentTimelineCache.clear();studentSearchCache.clear();}
  const periodId=$("academicTerm").value;
  if(!force&&lastImportsPeriodId===periodId)return;
  if(importsRequest?.periodId===periodId)return importsRequest.promise;
@@ -533,6 +542,50 @@ async function loadStudentTimeline(studentId,student=null,append=false){
  }finally{historyBusy=false;$("loadMoreHistory").disabled=false;}
 }
 
+
+
+function renderPeriodComparison(data){
+ const comparison=data||{},periods=Array.isArray(comparison.periods)?comparison.periods:[],cohort=comparison.cohort||{};
+ const metrics=$("periodComparisonMetrics");metrics.replaceChildren();
+ appendMetric(metrics,"طلاب مشتركون بين الفترتين",cohort.shared_student_count);
+ appendMetric(metrics,"إجمالي الطلاب في الدفعتين",cohort.union_student_count);
+ appendMetric(metrics,"نسبة تداخل الدفعات",cohort.overlap_rate==null?"—":Number(cohort.overlap_rate).toFixed(1)+"%");
+ const renderTable=(target,headers,rows,fields)=>{
+  const wrap=$(target);wrap.replaceChildren();
+  if(!rows.length){wrap.append(renderHistoryEmpty("لا توجد نتائج معتمدة قابلة للمقارنة في الفترات المختارة."));return;}
+  const table=document.createElement("table"),thead=document.createElement("thead"),head=document.createElement("tr");
+  for(const header of headers)head.append(el("th","",header));thead.append(head);table.append(thead);
+  const tbody=document.createElement("tbody");
+  for(const row of rows){const tr=document.createElement("tr");for(const field of fields){
+   let value=row[field];
+   if(["pass_rate","average_normalized_score"].includes(field))value=value==null?"—":Number(value).toFixed(1)+"%";
+   if(field==="term_code")value=value==="first"?"الفصل الأول":"الفصل الثاني";
+   tr.append(el("td","",value==null?"—":value));
+  }tbody.append(tr);}
+  table.append(tbody);wrap.append(table);
+ };
+ renderTable("periodComparisonTable",["العام","الفصل","الطلاب","سجلات المواد","نسبة النجاح","متوسط النسب"],periods,
+  ["academic_year_label","term_code","student_count","result_count","pass_rate","average_normalized_score"]);
+ renderTable("periodComparisonSubjects",["العام","الفصل","المادة","الشعبة","الطلاب","نسبة النجاح","متوسط النسب"],comparison.subjects||[],
+  ["academic_year_label","term_code","subject_name","class_name","student_count","pass_rate","average_normalized_score"]);
+ $("periodComparisonResults").hidden=false;
+}
+async function loadPeriodComparison(){
+ const periodA=$("comparisonPeriodA").value,periodB=$("comparisonPeriodB").value;
+ if(!periodA||!periodB||periodA===periodB){$("periodComparisonStatus").textContent="اختر فترتين مختلفتين للمقارنة.";return;}
+ const className=$("comparisonClass").value||null,key=[periodA,periodB].sort().join("|")+"|"+(className||"*");
+ $("loadPeriodComparison").disabled=true;$("periodComparisonStatus").textContent="جارٍ إعداد المقارنة ضمن نطاق صلاحياتك…";
+ try{
+  let comparison=periodComparisonCache.get(key);
+  if(!comparison){
+   const data=await academicRequest("period_comparison",{period_ids:[periodA,periodB],class_name:className});
+   comparison=data.comparison||{};periodComparisonCache.set(key,comparison);
+  }
+  renderPeriodComparison(comparison);
+  $("periodComparisonStatus").textContent="اكتملت المقارنة • النتائج المعتمدة الحالية فقط.";
+ }catch(error){$("periodComparisonResults").hidden=true;$("periodComparisonStatus").textContent=error?.message||"تعذر إعداد المقارنة.";}
+ finally{$("loadPeriodComparison").disabled=false;}
+}
 
 function renderPeriodAnalytics(data){
  const analytics=data||{},summary=analytics.summary||{};
@@ -1066,6 +1119,7 @@ $("loadAcademicAccess")?.addEventListener("click",()=>void loadAcademicAccess())
 $("addAcademicSubject")?.addEventListener("click",()=>void createAcademicSubject());
 $("syncSubjectsFromTimetable")?.addEventListener("click",()=>void syncSubjectsFromTimetable());
 $("loadPeriodAnalytics")?.addEventListener("click",()=>void loadPeriodAnalytics());
+$("loadPeriodComparison")?.addEventListener("click",()=>void loadPeriodComparison());
 $("searchStudent")?.addEventListener("click",()=>void searchStudents());
 $("historyQuery")?.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();void searchStudents();}});
 $("loadMoreHistory")?.addEventListener("click",()=>{if(selectedHistoryStudentId!=null&&historyNextOffset!=null){historyOffset=historyNextOffset;void loadStudentTimeline(selectedHistoryStudentId,null,true);}});
