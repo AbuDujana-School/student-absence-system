@@ -1,4 +1,10 @@
 -- Aggregate approved academic results for one period in a single scoped database call.
+create index if not exists academic_imports_period_approved_scope_idx
+  on academic_performance.academic_imports(academic_period_id,class_name,subject_id)
+  where status='approved';
+create index if not exists academic_results_included_import_student_idx
+  on academic_performance.academic_results(import_id,student_id)
+  where result_status='included';
 create or replace function public.academic_performance_get_period_analytics(
   p_period_id uuid,
   p_class_name text default null,
