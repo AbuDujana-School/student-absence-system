@@ -13360,13 +13360,24 @@ test("schema v7 backup preserves orphaned floor-monitor records beside one activ
   const missingTeacherRecord = page.locator("#edm-floor-monitor-orphans-global .edm-floor-monitor-orphan")
     .filter({ hasText: "المعلم غير موجود في دليل المعلمين" });
   await expect(missingTeacherRecord).toBeVisible();
-  await missingTeacherRecord.locator("button").click();
-  await expect(page.locator("#toast-container"))
-    .toContainText("تمت إزالة تكليف مراقب الدور.", { timeout: 15000 });
-  const danglingRecordStillSaved = await page.evaluate(() =>
-    state.floorMonitorAssignments.some(item => item.teacherId === "deleted-directory-teacher")
-  );
-  expect(danglingRecordStillSaved).toBe(false);
+  // The imported schema-v7 data is inside the new-distribution draft, not the
+  // official independent ledger. The official orphan-removal action must not
+  // write draft records into the approved ledger or silently remove them.
+  await expect(missingTeacherRecord.locator("button")).toBeDisabled();
+  const draftOrphanState = await page.evaluate(() => ({
+    mode:window.ExamDistributionWorkspace?.activeMode || null,
+    draftStillContainsOrphan:state.floorMonitorAssignments.some(item =>
+      item.teacherId === "deleted-directory-teacher"
+    ),
+    officialContainsDraftOrphan:window.ExamDistributionWorkspace?.getOfficialIndependentLedgers?.()
+      ?.floorMonitorAssignments?.some(item => item.teacherId === "deleted-directory-teacher") === true
+  }));
+  expect(draftOrphanState).toEqual({
+    mode:"new",
+    draftStillContainsOrphan:true,
+    officialContainsDraftOrphan:false
+  });
+  expect(calls.filter(call => call.action === "save_floor_monitor_assignments")).toHaveLength(0);
 });
 
 test("legacy floor-monitor migration preserves the active same-day pin beside an orphaned pin", async ({ page }) => {
@@ -16459,6 +16470,13 @@ test("ambiguous legacy floor-monitor records remain saved until an administrator
     state.teacherStats = state.coreTeacherStats;
     state.coreReleaseMap = {};
     state.releaseMap = {};
+    // This scenario seeds an official legacy ledger, not a draft projection.
+    // Keep the workspace's separate official root aligned with the test fixture.
+    window.ExamDistributionWorkspace?.setOfficialIndependentLedgers?.({
+      reserveTeacherAssignments:state.reserveTeacherAssignments || [],
+      floorMonitorAssignments:state.floorMonitorAssignments,
+      floorMonitorSubjectLabels:state.floorMonitorSubjectLabels || {}
+    });
   });
 
   await page.evaluate(() => window.openExamDistributionManager("settings"));
