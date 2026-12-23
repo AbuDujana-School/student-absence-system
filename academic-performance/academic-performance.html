@@ -83,6 +83,43 @@
  <p id="improvementPlansStatus" class="ap-review-muted">تُعرض الخطط الواقعة ضمن نطاق صلاحياتك فقط.</p>
  <div id="improvementPlansList"></div>
 </section>
+<section id="academicReportsPanel" class="ap-card" hidden>
+ <div class="ap-card-title"><span class="ap-icon ap-icon-gold">▤</span><div><h3>مركز التقارير والطباعة</h3><p>أربعة عشر تقريراً بأغراض ومحتويات مستقلة، تُبنى من النتائج المعتمدة فقط.</p></div></div>
+ <div class="ap-report-toolbar">
+  <label>نوع التقرير<select id="reportType">
+   <option value="overall">1. التقرير العام للتحصيل الدراسي</option>
+   <option value="by_grade">2. تقرير التحصيل حسب الصف</option>
+   <option value="by_class">3. تقرير التحصيل حسب الشعبة</option>
+   <option value="subject_detail">4. التقرير التفصيلي لكل مادة</option>
+   <option value="grade_distribution">5. توزيع التقديرات</option>
+   <option value="top_students">6. المجيدون والمتفوقون حسب المادة</option>
+   <option value="below_level">7. الطلاب دون المستوى</option>
+   <option value="multi_subject_risk">8. المتعثرون في عدة مواد</option>
+   <option value="term_comparison">9. مقارنة الفصلين</option>
+   <option value="year_comparison">10. مقارنة الأعوام</option>
+   <option value="student_profile">11. الملف الأكاديمي الفردي</option>
+   <option value="strengths_followups">12. جوانب القوة والتطوير</option>
+   <option value="improvement_plans">13. خطط التحسين</option>
+   <option value="supervisory_visit_pack">14. حقيبة الزيارة الإشرافية</option>
+  </select></label>
+  <label>نطاق التقرير<select id="reportScopeType"><option value="school">المدرسة كاملة</option><option value="grade">صف دراسي</option><option value="class">شعبة</option><option value="subject">مادة</option><option value="student">طالب</option></select></label>
+  <label>النطاق المحدد<select id="reportScopeKey"></select></label>
+  <label id="reportStudentIdWrap" hidden>الرقم الداخلي للطالب<input id="reportStudentId" inputmode="numeric" placeholder="معرّف الطالب من سجل المدرسة"></label>
+  <button id="generateAcademicReport" class="ap-primary" type="button">إنشاء التقرير</button>
+ </div>
+ <p id="academicReportStatus" class="ap-review-muted">للمقارنة استخدم الفترتين المختارتين في لوحة مقارنة الفصول والأعوام أعلاه.</p>
+ <div id="reportOutputActions" class="ap-report-actions" hidden>
+  <button id="saveAcademicReport" class="ap-secondary" type="button">حفظ نسخة معتمدة</button>
+  <button id="printAcademicReport" class="ap-secondary" type="button">طباعة / PDF</button>
+  <button id="wordAcademicReport" class="ap-secondary" type="button">تنزيل Word</button>
+  <button id="excelAcademicReport" class="ap-secondary" type="button">تنزيل Excel</button>
+ </div>
+ <article id="academicReportOutput" class="ap-report-output" hidden></article>
+ <section class="ap-report-archive">
+  <div class="ap-plan-list-head"><h4>أرشيف التقارير المحفوظة</h4><button id="loadAcademicReportArchive" class="ap-secondary" type="button">تحديث الأرشيف</button></div>
+  <div id="academicReportArchive"></div>
+ </section>
+</section>
 <section id="gradeScalePanel" class="ap-card ap-scale-card" hidden>
  <div class="ap-card-title"><span class="ap-icon ap-icon-gold">▤</span><div><h3>المعيار الإحصائي للفترة</h3><p>يُحفظ لكل فترة ومادة وشعبة، ولا تُستخدم حدود تجريبية أو قيم مفترضة.</p></div></div>
  <div class="ap-context-grid">
