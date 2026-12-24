@@ -8,7 +8,12 @@ function permissionField(source: Record<string, unknown>, key: string): Permissi
   return { present: Object.prototype.hasOwnProperty.call(source, key), value: source[key] };
 }
 function samePermissionField(left: PermissionField, right: PermissionField): boolean {
-  return left.present === right.present && left.value === right.value;
+  if (left.present !== right.present) return false;
+  if (!left.present) return true;
+  return JSON.stringify(left.value) === JSON.stringify(right.value);
+}
+function emptyExtraScopes(field: PermissionField): boolean {
+  return !field.present || (Array.isArray(field.value) && field.value.length === 0);
 }
 
 /**
@@ -29,15 +34,19 @@ export function canMutateBeneficiaryAcademicScope(
   const nextFields = [
     permissionField(next, "academicPerformance"),
     permissionField(next, "academicPerformanceScope"),
+    permissionField(next, "academicPerformanceExtraScopes"),
     permissionField(nextOverrides, "academicPerformance"),
     permissionField(nextOverrides, "academicPerformanceScope"),
+    permissionField(nextOverrides, "academicPerformanceExtraScopes"),
   ];
   if (action === "create") {
-    const [entry, scope, overrideEntry, overrideScope] = nextFields;
+    const [entry, scope, extras, overrideEntry, overrideScope, overrideExtras] = nextFields;
     return (!entry.present || entry.value === false)
       && (!scope.present || scope.value === "assigned")
+      && emptyExtraScopes(extras)
       && (!overrideEntry.present || overrideEntry.value === false)
-      && (!overrideScope.present || overrideScope.value === "assigned");
+      && (!overrideScope.present || overrideScope.value === "assigned")
+      && emptyExtraScopes(overrideExtras);
   }
 
   const current = permissionRecord(currentPermissions);
@@ -45,8 +54,10 @@ export function canMutateBeneficiaryAcademicScope(
   const currentFields = [
     permissionField(current, "academicPerformance"),
     permissionField(current, "academicPerformanceScope"),
+    permissionField(current, "academicPerformanceExtraScopes"),
     permissionField(currentOverrides, "academicPerformance"),
     permissionField(currentOverrides, "academicPerformanceScope"),
+    permissionField(currentOverrides, "academicPerformanceExtraScopes"),
   ];
 
   // A delegated administrator cannot edit any beneficiary record carrying an
