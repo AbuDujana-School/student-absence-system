@@ -460,7 +460,7 @@ assert.ok(sw.includes("./exam-command-interactive-editor.js?v=20261222-cross-dut
 assert.ok(sw.includes("./exam-command-cloud.js?v=20261222-cross-duty-rotation-1"));
 assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v394'"));
 assert.ok(sw.includes("const RUNTIME_CACHE = 'abudujana-static-v254'"));
-assert.ok(index.includes('content="2026-12-22-same-day-duty-swap-1"'));
+assert.ok(index.includes('content="2026-12-25-hours-correction-green-print-1"'));
 assert.ok(index.includes('./sw.js?v=20261225-hours-correction-green-print-1'));
 
 console.log("Exam assignment movement engine safety tests passed.");
