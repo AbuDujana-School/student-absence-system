@@ -161,6 +161,9 @@ test("only the General System Admin may grant or change academic-performance sco
   assert.match(updateHandler, /if \(principal\.type === "admin" && principal\.adminScope === "additional"\)/);
   assert.match(academicScopeGuardMigration, /select[\s\S]*from public\.teachers[\s\S]*for update/i);
   assert.match(academicScopeGuardMigration, /academicPerformanceScope/);
+  assert.match(academicScopeGuardMigration, /p_action in \('update', 'delete'\)/);
+  assert.match(academicScopeGuardMigration, /p_action = 'delete'[\s\S]*academicPerformance/);
+  assert.match(updateHandler, /academicGrantDenied[\s\S]*حذف حساب يحمل تفويض التحصيل الدراسي/);
   assert.match(academicScopeGuardMigration, /grant execute on function public\.admin_manage_beneficiary_academic_guarded/);
   assert.match(edge, /function hasFullAdministrativeAccess\([\s\S]*value\?\.type === "teacher" && value\.permissions\?\.admin === true/);
   assert.match(createHandler, /منح صلاحية التحصيل الدراسي ونطاق الاطلاع مخصص لمدير النظام العام/);

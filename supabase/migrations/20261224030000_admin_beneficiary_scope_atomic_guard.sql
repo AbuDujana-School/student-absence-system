@@ -21,12 +21,15 @@ declare
   v_existing_overrides jsonb;
   v_next_overrides jsonb;
 begin
-  if p_action = 'update' then
-    if p_permissions is null or jsonb_typeof(p_permissions) <> 'object' then
+  if p_action in ('update', 'delete') then
+    if p_action = 'update'
+      and (p_permissions is null or jsonb_typeof(p_permissions) <> 'object') then
       raise exception 'A permissions object is required' using errcode = '22023';
     end if;
 
     if not coalesce(p_allow_academic_scope_change, false) then
+      -- Lock the canonical row before checking either a permission update or a
+      -- deletion. This prevents a concurrent admin grant from racing this action.
       select coalesce(permissions, '{}'::jsonb)
         into v_existing_permissions
         from public.teachers
@@ -43,22 +46,33 @@ begin
           then v_existing_permissions -> 'additionalAdminOverrides'
         else '{}'::jsonb
       end;
-      v_next_overrides := case
-        when jsonb_typeof(p_permissions -> 'additionalAdminOverrides') = 'object'
-          then p_permissions -> 'additionalAdminOverrides'
-        else '{}'::jsonb
-      end;
 
-      if (v_existing_permissions -> 'academicPerformance')
-           is distinct from (p_permissions -> 'academicPerformance')
-        or (v_existing_permissions -> 'academicPerformanceScope')
-           is distinct from (p_permissions -> 'academicPerformanceScope')
-        or (v_existing_overrides -> 'academicPerformance')
-           is distinct from (v_next_overrides -> 'academicPerformance')
-        or (v_existing_overrides -> 'academicPerformanceScope')
-           is distinct from (v_next_overrides -> 'academicPerformanceScope') then
-        raise exception 'Academic-performance access is managed by the General System Admin only'
-          using errcode = '42501';
+      if p_action = 'delete' then
+        -- Deleting the beneficiary would also revoke the General-Admin-owned
+        -- academic entry grant. Require the General System Admin for that too.
+        if (v_existing_permissions -> 'academicPerformance') = 'true'::jsonb
+          or (v_existing_overrides -> 'academicPerformance') = 'true'::jsonb then
+          raise exception 'Academic-performance access is managed by the General System Admin only'
+            using errcode = '42501';
+        end if;
+      else
+        v_next_overrides := case
+          when jsonb_typeof(p_permissions -> 'additionalAdminOverrides') = 'object'
+            then p_permissions -> 'additionalAdminOverrides'
+          else '{}'::jsonb
+        end;
+
+        if (v_existing_permissions -> 'academicPerformance')
+             is distinct from (p_permissions -> 'academicPerformance')
+          or (v_existing_permissions -> 'academicPerformanceScope')
+             is distinct from (p_permissions -> 'academicPerformanceScope')
+          or (v_existing_overrides -> 'academicPerformance')
+             is distinct from (v_next_overrides -> 'academicPerformance')
+          or (v_existing_overrides -> 'academicPerformanceScope')
+             is distinct from (v_next_overrides -> 'academicPerformanceScope') then
+          raise exception 'Academic-performance access is managed by the General System Admin only'
+            using errcode = '42501';
+        end if;
       end if;
     end if;
   end if;

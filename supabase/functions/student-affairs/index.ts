@@ -1493,9 +1493,14 @@ async function handle(req: Request) {
       });
       if (error) {
         if (error.code === "P0002") return reply(404, { error: "المستفيد غير موجود أو تم تحديثه من جلسة أخرى." });
-        if (error.code === "42501") return reply(403, { error: isDelete
-          ? "لا يمكن حذف حساب يملك صلاحيات إدارية قبل إلغاء تلك الصلاحيات."
-          : "تغيير صلاحية التحصيل الدراسي ونطاق الاطلاع مخصص لمدير النظام العام." });
+        if (error.code === "42501") {
+          const academicGrantDenied = String(error.message || "").includes("Academic-performance access");
+          return reply(403, { error: academicGrantDenied
+            ? (isDelete
+              ? "حذف حساب يحمل تفويض التحصيل الدراسي مخصص لمدير النظام العام."
+              : "تغيير صلاحية التحصيل الدراسي ونطاق الاطلاع مخصص لمدير النظام العام.")
+            : "لا يمكن حذف حساب يملك صلاحيات إدارية قبل إلغاء تلك الصلاحيات." });
+        }
         throw error;
       }
       if (result?.ok !== true) throw new Error("Beneficiary operation was not confirmed by the database.");

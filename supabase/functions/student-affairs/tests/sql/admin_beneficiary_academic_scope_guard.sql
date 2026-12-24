@@ -4,6 +4,14 @@ values (
   'academic-scope-target','teacher',repeat('a',64),repeat('b',32),
   '{"academicPerformance":false,"academicPerformanceScope":"assigned","additionalAdminOverrides":{"academicPerformance":false,"academicPerformanceScope":"assigned"}}'::jsonb
 );
+insert into public.teachers(name,role,pin_hash,pin_salt,permissions)
+values
+  ('academic-scope-delete-top','teacher',repeat('c',64),repeat('d',32),
+   '{"academicPerformance":true,"academicPerformanceScope":"assigned"}'::jsonb),
+  ('academic-scope-delete-nested','teacher',repeat('e',64),repeat('f',32),
+   '{"academicPerformance":false,"academicPerformanceScope":"assigned","additionalAdminOverrides":{"academicPerformance":true,"academicPerformanceScope":"school_read"}}'::jsonb),
+  ('academic-scope-delete-admin','teacher',repeat('1',64),repeat('2',32),
+   '{"academicPerformance":true,"academicPerformanceScope":"school_read"}'::jsonb);
 
 set role service_role;
 
@@ -40,7 +48,51 @@ begin
 end
 $$;
 
-do $$
+do $
+begin
+  begin
+    perform public.admin_manage_beneficiary_academic_guarded(
+      'delete','academic-scope-delete-top','teacher',null,null,null,false
+    );
+    raise exception 'Delegated deletion of a direct academic beneficiary unexpectedly succeeded';
+  exception when insufficient_privilege then
+    null;
+  end;
+
+  begin
+    perform public.admin_manage_beneficiary_academic_guarded(
+      'delete','academic-scope-delete-nested','teacher',null,null,null,false
+    );
+    raise exception 'Delegated deletion of a nested academic beneficiary unexpectedly succeeded';
+  exception when insufficient_privilege then
+    null;
+  end;
+end
+$;
+
+do $
+begin
+  if not exists(select 1 from public.teachers where name='academic-scope-delete-top' and role='teacher')
+    or not exists(select 1 from public.teachers where name='academic-scope-delete-nested' and role='teacher') then
+    raise exception 'A rejected beneficiary deletion removed an academic-granted account';
+  end if;
+end
+$;
+
+-- General Admin may delete an academic-granted beneficiary after explicit authorization.
+select public.admin_manage_beneficiary_academic_guarded(
+  'delete','academic-scope-delete-admin','teacher',null,null,null,true
+);
+
+do $
+begin
+  if exists(select 1 from public.teachers where name='academic-scope-delete-admin' and role='teacher') then
+    raise exception 'General Admin-authorized beneficiary deletion was not applied';
+  end if;
+end
+$;
+
+do $
 begin
   if not exists (
     select 1 from public.teachers
