@@ -390,12 +390,18 @@ test("approval stays blocked until timetable teacher assignment is verified",asy
  expect(actions).toContain("verify_teacher_assignments");expect(actions).toContain("approve_import");
 });
 
-test("main school app exposes a permission-gated academic performance entry",async({page})=>{
+test("main school app exposes viewer access, delegated school-read scope and a General-Admin dashboard center",async({page})=>{
  const response=await page.request.get(origin+"/index.html");
  expect(response.ok()).toBeTruthy();
  const html=await response.text();
  expect(html).toContain('id="academicPerformanceBtn"');
+ expect(html).toContain('id="academicAdminDashboardCard"');
  expect(html).toContain('id="perm_p_academicPerformance"');
+ expect(html).toContain('id="perm_p_academicPerformanceGlobalRead"');
+ expect(html).toContain('id="perm_academicPerformance"');
+ expect(html).toContain('id="perm_academicPerformanceGlobalRead"');
+ expect(html).toContain('academicPerformanceScope');
+ expect(html).toContain("isGeneralAdminUser(user)");
  expect(html).toContain("function canAccessAcademicPerformance");
  expect(html).toContain("openAcademicPerformanceModule()");
 });
