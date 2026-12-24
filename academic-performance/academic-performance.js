@@ -2257,8 +2257,35 @@ $("searchStudent")?.addEventListener("click",()=>void searchStudents());
 $("historyQuery")?.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();void searchStudents();}});
 $("loadMoreHistory")?.addEventListener("click",()=>{if(selectedHistoryStudentId!=null&&historyNextOffset!=null){historyOffset=historyNextOffset;void loadStudentTimeline(selectedHistoryStudentId,null,true);}});
 $("includePreviousVersions")?.addEventListener("change",()=>{if(selectedHistoryStudentId!=null)void loadStudentTimeline(selectedHistoryStudentId);});
+const academicSidebar=$("apSidebar"),academicSidebarBackdrop=$("apSidebarBackdrop"),academicSidebarToggle=$("apSidebarToggle");
+let academicSidebarOpen=false;
+function setAcademicSidebarOpen(open){
+ const next=Boolean(open)&&window.innerWidth<=1100;
+ academicSidebarOpen=next;
+ academicSidebar?.classList.toggle("is-open",next);
+ if(academicSidebarBackdrop)academicSidebarBackdrop.hidden=!next;
+ document.body.classList.toggle("ap-sidebar-open",next);
+ academicSidebarToggle?.setAttribute("aria-expanded",String(next));
+ academicSidebarToggle?.setAttribute("aria-label",next?"القائمة مفتوحة — إغلاق":"فتح القائمة");
+ academicSidebarToggle?.setAttribute("title",next?"إغلاق القائمة":"فتح القائمة");
+ if(next){
+  const firstLink=academicSidebar?.querySelector(".ap-side-link:not([hidden])");
+  firstLink?.focus({preventScroll:true});
+ }else if(academicSidebarOpen===false&&window.innerWidth<=1100){
+  academicSidebarToggle?.focus({preventScroll:true});
+ }
+}
+academicSidebarToggle?.addEventListener("click",()=>setAcademicSidebarOpen(!academicSidebar?.classList.contains("is-open")));
+academicSidebarBackdrop?.addEventListener("click",()=>setAcademicSidebarOpen(false));
+document.addEventListener("keydown",event=>{
+ if(event.key==="Escape"&&academicSidebar?.classList.contains("is-open"))setAcademicSidebarOpen(false);
+});
+window.addEventListener("resize",()=>{
+ if(window.innerWidth>1100&&academicSidebar?.classList.contains("is-open"))setAcademicSidebarOpen(false);
+});
 document.querySelectorAll(".ap-side-link").forEach(link=>link.addEventListener("click",()=>{
  document.querySelectorAll(".ap-side-link").forEach(item=>{item.classList.remove("is-active");item.removeAttribute("aria-current");});
  link.classList.add("is-active");link.setAttribute("aria-current","location");
+ if(academicSidebar?.classList.contains("is-open"))setAcademicSidebarOpen(false);
 }));
 button.addEventListener("click",processFiles);updateSelection();void loadAcademicBootstrap();

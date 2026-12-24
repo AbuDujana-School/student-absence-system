@@ -323,35 +323,57 @@ body{background-color:var(--ap-page);background-image:radial-gradient(circle at 
 .ap-main section[id]{scroll-margin-top:96px}
 button,a,input,select,textarea{ -webkit-tap-highlight-color:transparent}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid rgba(21,151,122,.65);outline-offset:2px}
+.ap-menu-toggle{
+ display:none;align-items:center;justify-content:center;width:40px;height:40px;flex:0 0 40px;
+ padding:0;border:1px solid #dbe6e1;border-radius:12px;background:#fff;color:#174b4a;
+ box-shadow:0 3px 10px rgba(16,43,64,.06);cursor:pointer;
+}
+.ap-menu-toggle:hover,.ap-menu-toggle:focus-visible{background:#edf6f1;border-color:#9fc6b5}
+.ap-sidebar-backdrop{display:none}
+.ap-sidebar-backdrop[hidden]{display:none!important}
+body.ap-sidebar-open{overflow:hidden}
 @media(max-width:1100px){
  .ap-shell{grid-template-columns:minmax(0,1fr)}
- .ap-sidebar{position:sticky;top:0;grid-column:1;grid-row:1;height:auto;min-height:76px;max-height:130px;padding:9px 15px;display:flex;flex-direction:row;align-items:center;gap:14px;border-left:0;border-bottom:1px solid rgba(255,255,255,.1);overflow:hidden}
- .ap-side-brand{flex:0 0 auto;gap:8px;padding:0 10px 0 14px;border:0;border-left:1px solid rgba(255,255,255,.13)}
- .ap-side-mark{width:39px;height:39px;flex-basis:39px;border-radius:12px;font-size:15px}
- .ap-side-brand-copy strong{font-size:10px}.ap-side-brand-copy small{font-size:8px}
- .ap-side-caption,.ap-sidebar-footer{display:none}
- .ap-side-nav{display:flex;flex:1;gap:13px;min-width:0;overflow-x:auto;overflow-y:hidden;padding:2px 0;scrollbar-width:thin;scrollbar-color:#6c8793 transparent}
- .ap-side-group{display:flex;flex:0 0 auto;align-items:center;gap:5px;margin:0}
- .ap-side-group-title{display:none}
- .ap-side-link{width:auto;min-height:42px;flex:0 0 auto;gap:7px;margin:0;padding:7px 10px;border-radius:10px;font-size:10px;white-space:nowrap}
- .ap-side-icon{width:25px;height:25px;flex-basis:25px;border-radius:8px}
- .ap-side-link.is-active:before{inset-block:7px}
- .ap-main{grid-column:1;grid-row:2}
+ .ap-sidebar{
+  position:fixed;inset-block:0;inset-inline-start:0;z-index:81;
+  grid-column:auto;grid-row:auto;width:min(320px,88vw);height:100vh;height:100dvh;
+  min-width:0;min-height:0;max-height:none;padding:21px 15px 16px;
+  display:flex;flex-direction:column;align-items:stretch;gap:0;overflow:hidden;
+  border:0;border-inline-start:1px solid rgba(255,255,255,.08);
+  box-shadow:-16px 0 42px rgba(5,20,31,.24);
+  transform:translateX(112%);transition:transform .24s cubic-bezier(.2,.75,.25,1);
+  will-change:transform;
+ }
+ .ap-sidebar.is-open{transform:translateX(0)}
+ .ap-side-brand{flex:0 0 auto;gap:12px;padding:4px 5px 20px;border:0;border-bottom:1px solid rgba(255,255,255,.10)}
+ .ap-side-mark{width:46px;height:46px;flex-basis:46px;border-radius:14px;font-size:18px}
+ .ap-side-brand-copy strong{font-size:13px}.ap-side-brand-copy small{font-size:10px}
+ .ap-side-caption{display:flex}
+ .ap-side-nav{display:block;flex:1;min-height:0;min-width:0;overflow-x:hidden;overflow-y:auto;padding:2px 0 14px;overscroll-behavior:contain}
+ .ap-side-group{display:block;margin:7px 0 13px}
+ .ap-side-group-title{display:block}
+ .ap-side-link{width:100%;min-height:44px;display:flex;flex:0 0 auto;gap:10px;margin:2px 0;padding:8px 11px;border-radius:11px;font-size:11px;white-space:normal}
+ .ap-side-icon{width:28px;height:28px;flex-basis:28px;border-radius:9px;font-size:15px}
+ .ap-side-link.is-active:before{inset-block:8px}
+ .ap-sidebar-footer{display:flex}
+ .ap-main{grid-column:1;grid-row:1}
  .ap-topbar{height:67px;padding-inline:22px}
+ .ap-topbar-context{gap:11px}
+ .ap-menu-toggle{display:inline-flex}
+ .ap-sidebar-backdrop:not([hidden]){
+  display:block;position:fixed;inset:0;z-index:75;
+  background:rgba(5,17,28,.62);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);
+  animation:apBackdropIn .18s ease-out;
+ }
  .ap-main>*:not(.ap-topbar){width:min(calc(100% - 44px),1560px)}
  .ap-overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
  .ap-context-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+@keyframes apBackdropIn{from{opacity:0}to{opacity:1}}
 @media(max-width:700px){
- .ap-sidebar{min-height:68px;max-height:88px;padding:7px 10px;gap:9px}
- .ap-side-brand{padding-inline:2px 9px;gap:6px}
- .ap-side-mark{width:35px;height:35px;flex-basis:35px;font-size:13px}
- .ap-side-brand-copy strong{font-size:9px}.ap-side-brand-copy small{font-size:7px}
- .ap-side-nav{gap:9px}
- .ap-side-link{min-height:39px;padding:6px 9px;font-size:9px}
- .ap-side-icon{width:23px;height:23px;flex-basis:23px;font-size:13px}
  .ap-topbar{height:59px;padding-inline:14px;gap:8px}
  .ap-topbar-context{gap:8px}
+ .ap-menu-toggle{width:36px;height:36px;flex-basis:36px;border-radius:10px}
  .ap-topbar-back{font-size:0}
  .ap-topbar-back span{font-size:20px}
  .ap-topbar-divider{height:25px}
@@ -411,15 +433,15 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
  .ap-footer{gap:5px;margin-top:22px;font-size:8px}
 }
 @media(max-width:430px){
- .ap-side-brand-copy{display:none}
- .ap-side-brand{padding-inline:0 7px}
- .ap-side-nav{gap:6px}
- .ap-side-link{gap:5px;padding:5px 7px;font-size:8px}
- .ap-side-icon{width:21px;height:21px;flex-basis:21px}
+ .ap-sidebar{width:min(304px,88vw);padding-inline:13px}
  .ap-topbar-meta{font-size:7px;max-width:50%;line-height:1.35}
  .ap-topbar-context strong{max-width:35vw;font-size:9px}
  .ap-hero-seal{display:none}
  .ap-overview-card strong{font-size:20px}
+}
+@media(prefers-reduced-motion:reduce){
+ .ap-sidebar{transition:none}
+ .ap-sidebar-backdrop:not([hidden]){animation:none}
 }
 @media(max-height:520px) and (orientation:landscape) and (max-width:900px){
  .ap-sidebar{min-height:56px;max-height:62px}

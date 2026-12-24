@@ -523,48 +523,80 @@ test("mobile workspace fits the viewport without horizontal overflow",async({pag
  expect(dimensions.scroll).toBeLessThanOrEqual(dimensions.width);await expect(page.getByRole("heading",{name:/التحصيل الدراسي/})).toBeVisible();
 });
 
-test("premium academic workspace adapts its navigation and layout across desktop, tablet and phone",async({page})=>{
+test("premium academic workspace adapts its navigation and mobile side drawer across desktop, tablet and phone",async({page})=>{
  await page.setViewportSize({width:1440,height:960});
  await page.goto(origin+"/academic-performance/academic-performance.html");
  await expect(page.locator(".ap-sidebar")).toBeVisible();
  await expect(page.locator("#apNavOverview")).toBeVisible();
+ await expect(page.locator("#apSidebarToggle")).toBeHidden();
  const pageOrder=await page.evaluate(()=>{
   const ids=["academicContextPanel","periodOverview","periodAnalyticsPanel","academicToppersPanel","periodComparisonPanel","importWorkspace","academicFilesPanel"];
   return ids.map(id=>Array.from(document.querySelector(".ap-main").children).indexOf(document.getElementById(id)));
  });
  expect(pageOrder.every((position,index)=>position>=0&&(index===0||pageOrder[index-1]<position))).toBe(true);
  const desktop=await page.evaluate(()=>({
-  columns:getComputedStyle(document.querySelector(".ap-shell")).gridTemplateColumns,
+  sidebarPosition:getComputedStyle(document.querySelector(".ap-sidebar")).position,
   sidebarHeight:document.querySelector(".ap-sidebar").getBoundingClientRect().height,
   mainWidth:document.querySelector(".ap-main").getBoundingClientRect().width,
   docWidth:document.documentElement.clientWidth,
   scrollWidth:document.documentElement.scrollWidth
  }));
+ expect(desktop.sidebarPosition).toBe("sticky");
  expect(desktop.sidebarHeight).toBeGreaterThan(700);
  expect(desktop.mainWidth).toBeGreaterThan(800);
  expect(desktop.scrollWidth).toBeLessThanOrEqual(desktop.docWidth);
 
  await page.setViewportSize({width:820,height:1180});
- const tablet=await page.evaluate(()=>({
-  columns:getComputedStyle(document.querySelector(".ap-shell")).gridTemplateColumns,
-  sidebarHeight:document.querySelector(".ap-sidebar").getBoundingClientRect().height,
+ await expect(page.locator("#apSidebarToggle")).toBeVisible();
+ const tabletClosed=await page.evaluate(()=>({
+  position:getComputedStyle(document.querySelector(".ap-sidebar")).position,
+  sidebarClass:document.querySelector(".ap-sidebar").className,
+  rect:document.querySelector(".ap-sidebar").getBoundingClientRect().toJSON(),
   width:document.documentElement.clientWidth,
   scroll:document.documentElement.scrollWidth
  }));
- expect(tablet.sidebarHeight).toBeLessThan(150);
- expect(tablet.scroll).toBeLessThanOrEqual(tablet.width);
+ expect(tabletClosed.position).toBe("fixed");
+ expect(tabletClosed.sidebarClass).not.toContain("is-open");
+ expect(tabletClosed.rect.right).toBeGreaterThanOrEqual(tabletClosed.width-1);
+ expect(tabletClosed.scroll).toBeLessThanOrEqual(tabletClosed.width);
+ await page.locator("#apSidebarToggle").click();
+ await expect(page.locator("#apSidebar")).toHaveClass(/is-open/);
+ await expect(page.locator("#apSidebarBackdrop")).toBeVisible();
+ await expect(page.locator("#apSidebarToggle")).toHaveAttribute("aria-expanded","true");
+ await page.keyboard.press("Escape");
+ await expect(page.locator("#apSidebar")).not.toHaveClass(/is-open/);
+ await expect(page.locator("#apSidebarBackdrop")).toBeHidden();
+ await expect(page.locator("#apSidebarToggle")).toHaveAttribute("aria-expanded","false");
+ await page.locator("#apSidebarToggle").click();
+ await expect(page.locator("#apSidebar")).toHaveClass(/is-open/);
+ await page.locator("#apSidebarBackdrop").click({position:{x:8,y:8}});
+ await expect(page.locator("#apSidebar")).not.toHaveClass(/is-open/);
+ await page.locator("#apSidebarToggle").click();
+ await expect(page.locator("#apSidebar")).toHaveClass(/is-open/);
+ await page.locator("#apNavOverview").click();
+ await expect(page.locator("#apSidebar")).not.toHaveClass(/is-open/);
 
  await page.setViewportSize({width:390,height:844});
+ await expect(page.locator("#apSidebarToggle")).toBeVisible();
  const phone=await page.evaluate(()=>({
-  sidebarHeight:document.querySelector(".ap-sidebar").getBoundingClientRect().height,
+  position:getComputedStyle(document.querySelector(".ap-sidebar")).position,
   width:document.documentElement.clientWidth,
   scroll:document.documentElement.scrollWidth,
-  navScroll:getComputedStyle(document.querySelector(".ap-side-nav")).overflowX,
+  sidebarRight:document.querySelector(".ap-sidebar").getBoundingClientRect().right,
+  navOverflowY:getComputedStyle(document.querySelector(".ap-side-nav")).overflowY,
   shellWidth:document.querySelector(".ap-shell").getBoundingClientRect().width
  }));
- expect(phone.sidebarHeight).toBeLessThan(100);
+ expect(phone.position).toBe("fixed");
+ expect(phone.sidebarRight).toBeGreaterThanOrEqual(phone.width-1);
+ expect(phone.navOverflowY).toBe("auto");
  expect(phone.scroll).toBeLessThanOrEqual(phone.width);
  expect(phone.shellWidth).toBeLessThanOrEqual(phone.width);
+ await page.locator("#apSidebarToggle").click();
+ await expect(page.locator("#apSidebar")).toHaveClass(/is-open/);
+ await expect(page.locator("#apSidebarBackdrop")).toBeVisible();
+ await expect(page.locator("#excelFiles")).toBeAttached();
+ await page.keyboard.press("Escape");
+ await expect(page.locator("#apSidebar")).not.toHaveClass(/is-open/);
  await expect(page.locator("#excelFiles")).toBeAttached();
  await expect(page.locator("#processFiles")).toBeVisible();
  await expect(page.locator("#studentHistoryPanel")).toBeVisible();
