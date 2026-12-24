@@ -46,13 +46,13 @@ function createWriter(options = {}) {
   return { ...api, gatewayCalls, directCalls };
 }
 
-test("only non-credential roster and record tables are routed through the authenticated write gateway", () => {
+test("only non-credential roster, record, and explicitly allowlisted settings use the authenticated gateway", () => {
   const writer = createWriter();
   assert.deepEqual(
     Array.from(writer.APP_DATA_GATEWAY_WRITE_TABLES).sort(),
-    ["attendance", "behaviors", "classes", "students"]
+    ["attendance", "behaviors", "classes", "school_settings", "students"]
   );
-  for (const excluded of ["teachers", "school_settings", "duty_reports"]) {
+  for (const excluded of ["teachers", "duty_reports"]) {
     assert.equal(writer.APP_DATA_GATEWAY_WRITE_TABLES.has(excluded), false);
   }
 });
@@ -63,28 +63,32 @@ test("all allowlisted school-data writes use the authenticated app session and p
     ["classes", "name", [{ name: "5/1" }, { name: "5/2" }]],
     ["students", "class_name,student_name", [{ class_name: "5/1", student_name: "Student A" }, { class_name: "5/1", student_name: "Student B" }]],
     ["attendance", "record_key", [{ record_key: "a1", class_name: "5/1", teacher_name: "Teacher A" }, { record_key: "a2", class_name: "5/1", teacher_name: "Teacher A" }]],
-    ["behaviors", "record_key", [{ record_key: "b1", class_name: "5/1", teacher_name: "Teacher A" }, { record_key: "b2", class_name: "5/1", teacher_name: "Teacher A" }]]
+    ["behaviors", "record_key", [{ record_key: "b1", class_name: "5/1", teacher_name: "Teacher A" }, { record_key: "b2", class_name: "5/1", teacher_name: "Teacher A" }]],
+    ["school_settings", "key", [{ key: "custom_categories", value: ["مهارات رقمية"] }, { key: "duty_module", value: { graceMinutes: 5 } }]]
   ];
   for (const [table, conflict, rows] of cases) {
     await writer.robustUpsert(table, rows, conflict, 1);
   }
-  assert.equal(writer.gatewayCalls.length, 8);
+  assert.equal(writer.gatewayCalls.length, 10);
   assert.equal(writer.directCalls.length, 0);
   for (const call of writer.gatewayCalls) {
     assert.equal(call.body.action, "app_data_gateway_write");
     assert.equal(typeof call.token, "string");
     assert.equal(call.token.length, 64);
     assert.equal(call.body.rows.length, 1);
-    assert.ok(["classes", "students", "attendance", "behaviors"].includes(call.body.table));
+    assert.ok(["classes", "students", "attendance", "behaviors", "school_settings"].includes(call.body.table));
   }
 });
 
-test("specialized credential, settings, and duty-report writes remain on their existing paths", async () => {
+test("teacher credentials, admin PIN, and duty-report writes stay on their existing paths", async () => {
   const writer = createWriter();
   await writer.robustUpsert("teachers", [{ name: "Teacher A", pin_hash: "hash", pin_salt: "salt" }], "name");
+  await writer.robustUpsert("school_settings", [{ key: "custom_categories", value: ["مهارات رقمية"] }], "key");
+  await writer.robustUpsert("school_settings", [{ key: "duty_module", value: { graceMinutes: 5 } }], "key");
   await writer.robustUpsert("school_settings", [{ key: "admin_pin", value: { hash: "hash", salt: "salt" } }], "key");
   await writer.robustUpsert("duty_reports", [{ id: "d1", reported_by: "Teacher A" }], "id");
-  assert.equal(writer.gatewayCalls.length, 0);
+  assert.deepEqual(writer.gatewayCalls.map(call => call.body.table), ["school_settings", "school_settings"]);
+  assert.deepEqual(writer.gatewayCalls.map(call => call.body.rows[0].key), ["custom_categories", "duty_module"]);
   assert.deepEqual(writer.directCalls.map(call => call.table), ["teachers", "school_settings", "duty_reports"]);
 });
 
