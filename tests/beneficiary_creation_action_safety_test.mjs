@@ -33,3 +33,18 @@ test("database creation RPC is service-role only and forces first-login PIN chan
   assert.match(migration, /grant execute on function public\.admin_create_beneficiary[\s\S]*to service_role/);
   assert.match(migration, /jsonb_set\(p_permissions, '\{mustChangePin\}', 'true'::jsonb, true\)/);
 });
+
+test("custom beneficiary creation uses the authenticated credential RPC, never generic school-data sync", async () => {
+  const start = html.indexOf("async function addCustomUser()");
+  const end = html.indexOf("function renderCustomUsersList()", start);
+  assert.ok(start >= 0 && end > start, "custom user creation handler must exist");
+  const handler = html.slice(start, end);
+  assert.match(handler, /appAuthRequest\(\{[\s\S]*action:\s*['"]admin_create_beneficiary['"]/);
+  assert.match(handler, /principal_role:\s*['"]custom['"]/);
+  assert.match(handler, /pin_hash:\s*rec\.hash/);
+  assert.match(handler, /pin_salt:\s*rec\.salt/);
+  assert.ok(handler.indexOf("await appAuthRequest") < handler.indexOf("db.customUsers.push"));
+  assert.match(handler, /dirtySets\.teachers\.delete\(name\)/);
+  assert.doesNotMatch(handler, /dirtySets\.teachers\.add\(name\)/);
+  assert.doesNotMatch(handler, /saveSystemDataToCloud\(\)/);
+});

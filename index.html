@@ -13998,7 +13998,14 @@ async function addCustomUser() {
   if (!name) { showToast('أدخل الاسم.', 'error'); return; }
   if ((db.customUsers || []).some(u => u.name === name) || db.teachers.some(t => t.name === name)) { showToast('مستخدم.', 'error'); return; }
   try {
-    const pin = await generateUniquePin(); const rec = await createPinRecord(pin);
+    // Credential creation is an online, server-authorized action. Never queue a
+    // new account in the generic school-data sync path or expose PIN material there.
+    const token = appAuthSession?.token || readAppAuthToken();
+    if (!token) throw new Error('يلزم تسجيل الدخول الآمن قبل إنشاء حساب المستخدم.');
+    const pin = await generateUniquePin();
+    const rec = await createPinRecord(pin);
+    const allowAcademicRead = isGeneralAdminUser(activeUser) &&
+      document.getElementById('perm_academicPerformance').checked;
     const permissions = {
       studstats: document.getElementById('perm_studstats').checked,
       behaviorstats: document.getElementById('perm_behaviorstats').checked,
@@ -14011,17 +14018,40 @@ async function addCustomUser() {
       reports: document.getElementById('perm_reports').checked,
       sync: document.getElementById('perm_sync').checked,
       security: document.getElementById('perm_security').checked,
-      academicPerformance: isGeneralAdminUser(activeUser) && document.getElementById('perm_academicPerformance').checked,
-      academicPerformanceScope: isGeneralAdminUser(activeUser) && document.getElementById('perm_academicPerformance').checked ? 'school_read' : 'assigned'
+      academicPerformance: allowAcademicRead,
+      academicPerformanceScope: allowAcademicRead ? 'school_read' : 'assigned'
     };
+    const created = await appAuthRequest({
+      action: 'admin_create_beneficiary',
+      principal_name: name,
+      principal_role: 'custom',
+      permissions,
+      pin_hash: rec.hash,
+      pin_salt: rec.salt
+    }, token);
+    if (created?.ok !== true) throw new Error('لم يؤكد الخادم إنشاء حساب المستخدم.');
+
+    // Reflect only the server-confirmed account in the UI/cache. It is not
+    // marked dirty, so a later offline sync cannot overwrite its permissions.
     db.customUsers.push({ name, pin_hash: rec.hash, pin_salt: rec.salt, permissions });
-    dirtySets.teachers.add(name);
-    const s = await saveSystemDataToCloud();
+    dirtySets.teachers.delete(name);
+    try {
+      const localCacheSaved = saveToLocalStorageSafe();
+      const durableSaved = await persistOfflineState();
+      if (!localCacheSaved && !durableSaved) {
+        console.warn('Custom beneficiary was created on the server, but its local cache could not be persisted.');
+      }
+    } catch (cacheError) {
+      console.warn('Custom beneficiary local cache persistence failed after server creation:', cacheError);
+    }
     renderCustomUsersList();
     document.getElementById('newCustomUserName').value = '';
     showPinModal(name, pin);
-    showToast(s ? 'تم!' : 'حُفظ محلياً.', s ? 'success' : 'info');
-  } catch(e) { console.error(e); showToast('تعذر.', 'error'); }
+    showToast('تم إنشاء حساب المستخدم وحفظه على الخادم.', 'success');
+  } catch(e) {
+    console.error('Custom beneficiary creation failed:', e);
+    showToast(e?.message || 'تعذر إنشاء حساب المستخدم؛ لم يُعتمد الإنشاء.', 'error');
+  }
 }
 function renderCustomUsersList() {
   const c = document.getElementById('customUsersList'); if (!c) return;
