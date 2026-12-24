@@ -162,31 +162,32 @@ as $$
   latest_subject_rows as (
     select r.*,
       row_number() over(
-        partition by r.student_id,r.class_name,r.subject_id
+        partition by r.student_id,r.subject_id
         order by r.approved_at desc nulls last,r.import_created_at desc,
           r.result_created_at desc,r.result_id desc
       ) as latest_row
     from result_rows r
   ),
   student_class_choices as (
-    select student_id,class_name,
-      count(distinct subject_id) as result_subject_count,
-      max(approved_at) as latest_approval
-    from latest_subject_rows
-    where latest_row=1
-    group by student_id,class_name
+    -- The current school roster is the authoritative class label. If a student
+    -- was moved during the period, their latest approved subject result may
+    -- still belong to the former section, so do not discard it when summing.
+    select latest.student_id,
+      coalesce(
+        max(current_class.class_name),
+        (array_agg(latest.class_name order by latest.approved_at desc nulls last,
+          latest.import_created_at desc,latest.result_created_at desc,latest.result_id desc))[1]
+      ) as class_name
+    from latest_subject_rows latest
+    left join public.students student on student.id=latest.student_id
+    left join grade_classes current_class on current_class.class_name=student.class_name
+    where latest.latest_row=1
+    group by latest.student_id,student.class_name
   ),
   chosen_student_classes as (
     select student_id,class_name
-      from (
-        select c.*,
-          row_number() over(
-            partition by student_id
-            order by result_subject_count desc,latest_approval desc nulls last,class_name
-          ) as class_order
-        from student_class_choices c
-      ) chosen
-     where class_order=1
+      from student_class_choices
+     where class_name is not null
   ),
   student_subject_matrix as (
     select chosen.student_id,chosen.class_name,
@@ -197,7 +198,6 @@ as $$
     join required_pairs expected on expected.class_name=chosen.class_name
     left join latest_subject_rows result
       on result.student_id=chosen.student_id
-     and result.class_name=chosen.class_name
      and result.subject_id=expected.subject_id
      and result.latest_row=1
   ),
