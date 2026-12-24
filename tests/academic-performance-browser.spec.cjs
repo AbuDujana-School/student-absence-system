@@ -760,7 +760,8 @@ test("General Admin command center unlocks full academic management only in embe
 
 test("grade-wide toppers rank by raw final subject totals and open a full student certificate",async({page})=>{
  const token="7".repeat(64),actions=[];
- await page.addInitScript(value=>sessionStorage.setItem("abuDujana_appSession",value),token);
+ // Keep print CSS active for assertions; Chromium may fire afterprint immediately.
+ await page.addInitScript(value=>{sessionStorage.setItem("abuDujana_appSession",value);window.print=()=>{};},token);
  await page.route("**/functions/v1/academic-performance",async route=>{
   if(route.request().method()==="OPTIONS"){await route.fulfill({status:204,headers:{"access-control-allow-origin":"*","access-control-allow-methods":"POST, OPTIONS","access-control-allow-headers":"authorization, apikey, content-type"}});return;}
   const body=route.request().postDataJSON();actions.push(body.action);let result={};
