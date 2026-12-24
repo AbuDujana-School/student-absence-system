@@ -12974,7 +12974,10 @@ function switchAdminTab(tab) {
   document.getElementById('sec-timetable')?.classList.add('hidden');
   document.getElementById('sec-academic-control')?.classList.add('hidden');
   const academicTabButton = document.getElementById('tab-academic-control');
-  if (academicTabButton) academicTabButton.className = 'admin-tab hidden menu-tab-btn flex items-center justify-center gap-2 p-3 rounded-xl border border-amber-300 bg-gradient-to-l from-slate-950 via-blue-950 to-teal-900 text-white shadow-md font-black';
+  if (academicTabButton) {
+    academicTabButton.className = 'admin-tab menu-tab-btn flex items-center justify-center gap-2 p-3 rounded-xl border border-amber-300 bg-gradient-to-l from-slate-950 via-blue-950 to-teal-900 text-white shadow-md font-black';
+    academicTabButton.classList.toggle('hidden', !canManageAcademicControl);
+  }
   const timetableTabButton = document.getElementById('tab-timetable');
   if (timetableTabButton) timetableTabButton.className = 'admin-tab menu-tab-btn flex items-center justify-center gap-2 p-3 rounded-xl border border-cyan-200 dark:border-cyan-800 bg-white dark:bg-slate-800 shadow-sm font-bold text-slate-700 dark:text-white';
   const beneficiaryTab = document.getElementById('tab-beneficiaries');
