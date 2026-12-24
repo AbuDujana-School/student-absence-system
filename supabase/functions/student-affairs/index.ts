@@ -20,6 +20,7 @@ import { canAccessReportPermission, hasAdminRecordsCenterAccess } from "../_shar
 import { isAdminStudentAffairsAccessEnabled } from "./admin_student_affairs_access_policy.ts";
 import { omanActivityDateRange, omanTodayIsoDate, hasNoticeDeliveryConfirmation, isActivitySessionDeduplicationConflict, isConfirmedDeliveredNoticeBatch, areNoticeIdsConfirmedDelivered } from "./activity_monitor_policy.ts";
 import { isAdditionalAdminTeacher, buildAdditionalAdminPermissions } from "../_shared/admin_principal_policy.ts";
+import { canMutateBeneficiaryAcademicScope } from "./beneficiary_academic_scope_policy.ts";
 import { parseTimetableWorkbook, matchSystemTeacherName, type SystemTeacher } from "./timetable_import.ts";
 import { parseTimetableDay, validateSchoolTeacherCount } from "./timetable_grid.ts";
 import { getAbsentTeacherLessons, getAvailableSubstitutionCandidates, type TimetableEntry, type SubstitutionAssignment, type SubstitutionTeacher } from "./substitution_policy.ts";
@@ -1351,6 +1352,11 @@ async function handle(req: Request) {
         return reply(400, { error: "بيانات الصلاحيات غير صالحة." });
       }
       const permissions = { ...(body.permissions as Record<string, unknown>) };
+      if (!canMutateBeneficiaryAcademicScope(
+        isGeneralAdminPrincipal(principal), "create", null, permissions
+      )) {
+        return reply(403, { error: "منح صلاحية التحصيل الدراسي ونطاق الاطلاع مخصص لمدير النظام العام." });
+      }
       if (permissions.admin === true || permissions.additionalAdmin === true) {
         return reply(403, { error: "إنشاء الحسابات الإدارية المفوضة يحتاج إلى مسار إداري مستقل." });
       }
@@ -1456,6 +1462,11 @@ async function handle(req: Request) {
             .select("permissions").eq("name", name).eq("role", role).maybeSingle();
           if (targetError) throw targetError;
           if (!target) return reply(404, { error: "المستفيد غير موجود أو تغيرت بياناته." });
+          if (!canMutateBeneficiaryAcademicScope(
+            isGeneralAdminPrincipal(principal), "update", target.permissions, permissions
+          )) {
+            return reply(403, { error: "منح صلاحية التحصيل الدراسي ونطاق الاطلاع مخصص لمدير النظام العام." });
+          }
           if (target.permissions?.admin === true || target.permissions?.additionalAdmin === true) {
             return reply(403, { error: "لا يمكن تعديل حساب إداري مفوض من هذه الجلسة." });
           }

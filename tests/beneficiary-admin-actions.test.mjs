@@ -144,3 +144,16 @@ test("retired local teacher editors stay removed while the active server-first m
   assert.match(binder, /await showTeacherPin\(idx\)/);
   assert.match(binder, /await deleteTeacher\(idx\)/);
 });
+
+test("only the General System Admin may grant or change academic-performance scope through beneficiary APIs", () => {
+  const createStart = edge.indexOf('body?.action === "admin_create_beneficiary"');
+  const updateStart = edge.indexOf('body?.action === "admin_update_beneficiary"');
+  const sessionStart = edge.indexOf('body?.action === "app_session"', updateStart);
+  assert.ok(createStart >= 0 && updateStart > createStart && sessionStart > updateStart);
+  const createHandler = edge.slice(createStart, updateStart);
+  const updateHandler = edge.slice(updateStart, sessionStart);
+  assert.match(createHandler, /canMutateBeneficiaryAcademicScope\([\s\S]*"create"[\s\S]*permissions\)/);
+  assert.match(updateHandler, /canMutateBeneficiaryAcademicScope\([\s\S]*"update"[\s\S]*target\.permissions[\s\S]*permissions\)/);
+  assert.match(createHandler, /منح صلاحية التحصيل الدراسي ونطاق الاطلاع مخصص لمدير النظام العام/);
+  assert.match(updateHandler, /منح صلاحية التحصيل الدراسي ونطاق الاطلاع مخصص لمدير النظام العام/);
+});
