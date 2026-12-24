@@ -102,6 +102,7 @@ declare
   v_options jsonb;
   v_subjects text[] := '{}'::text[];
   v_base_pairs text[] := '{}'::text[];
+  v_current_pairs text[] := '{}'::text[];
   v_extra_pairs text[] := '{}'::text[];
   v_pairs text[] := '{}'::text[];
   v_classes text[] := '{}'::text[];
@@ -114,6 +115,9 @@ begin
   );
   v_options := public.academic_performance_get_current_timetable_pairs();
   v_active_timetable_id := nullif(v_options->>'active_timetable_id', '')::uuid;
+  select coalesce(array_agg(value), '{}'::text[])
+    into v_current_pairs
+    from jsonb_array_elements_text(coalesce(v_options->'class_subjects', '[]'::jsonb)) pair(value);
 
   -- Convert the teacher's currently assigned subject labels to the canonical
   -- subject catalogue names without relying on the teacher's department label.
@@ -180,6 +184,12 @@ begin
       ) matched_subject on true
      where position(chr(31) in item.value) > 1;
   end if;
+
+  -- Keep the default teacher scope inside the exact active Grades 9-12 pair set.
+  select coalesce(array_agg(distinct pair_key order by pair_key), '{}'::text[])
+    into v_base_pairs
+    from unnest(coalesce(v_base_pairs, '{}'::text[])) base_pairs(pair_key)
+   where pair_key = any(v_current_pairs);
 
   -- Manual additions are accepted only when the exact class-subject pair still
   -- exists in the active school timetable. Unknown or stale values fail closed.
