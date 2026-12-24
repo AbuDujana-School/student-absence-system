@@ -487,6 +487,10 @@ async function processFiles(){
 }
 
 async function loadImports(force=false){
+ if(liveBootstrap?.principal?.is_general_admin!==true){
+  const panel=$("importsPanel");if(panel)panel.hidden=true;
+  return;
+ }
  if(!liveBootstrap||!$("academicTerm").value)return;
  if(force){periodAnalyticsCache.clear();periodComparisonCache.clear();studentTimelineCache.clear();studentSearchCache.clear();improvementPlanCache.clear();}
  const periodId=$("academicTerm").value;
@@ -1119,8 +1123,8 @@ async function saveImprovementPlan(){
  finally{$("savePlanDraft").disabled=false;}
 }
 async function loadImprovementPlans(force=false){
+ if(liveBootstrap?.principal?.is_general_admin!==true)return;
  const periodId=$("academicTerm").value;
- if(liveBootstrap?.principal?.type==="custom")return;
  if(!periodId||!liveBootstrap?.capabilities?.can_view)return;
  const cached=improvementPlanCache.get(periodId);
  if(cached&&!force){renderImprovementPlans(cached);return;}
@@ -1924,7 +1928,7 @@ function renderImportsList(){
  }
 }
 async function loadGradeScale(force=false){
- if(!liveBootstrap||$("gradeScalePanel").hidden)return;
+ if(liveBootstrap?.principal?.is_general_admin!==true)return;
  const {periodId,className}=currentAcademicContext(),subjectId=$("gradeScaleSubject").value;
  if(!periodId||!className||!subjectId)return;
  const key=[periodId,className,subjectId].join("|");

@@ -53,8 +53,10 @@ Deno.test("non-general principals are limited to read-only API actions",()=>{
  for(const action of ["bootstrap","roster","student_timeline","period_analytics","period_comparison","report_list","report_get","student_search"])
   assertEquals(isAcademicReadOnlyAction(action),true);
  for(const action of ["plan_list","plan_save","plan_approve","plan_action_update","plan_evidence_add",
-  "teacher_access_update","create_import_batch","upload_source","correct_result","approve_import",
-  "list_imports","import_detail","import_review","grade_scale","access_update","create_year","report_save"])
+  "teacher_access_list","teacher_access_update","create_import_batch","record_batch_error","upload_source","create_sheet_import",
+  "stage_import_rows","record_import_errors","correct_result","finalize_import","approve_import","list_imports",
+  "import_detail","import_review","import_analytics","grade_students","teacher_candidates","grade_scale",
+  "access_update","create_year","subject_sync","subject_create","report_save"])
   assertEquals(isAcademicReadOnlyAction(action),false);
 });
 Deno.test("custom supervisor receives only explicit class-subject pairs and remains read-only",()=>{
@@ -79,6 +81,19 @@ Deno.test("custom principals without a supervisor grant or with write privileges
   allowed_class_subjects:["1/9\u001fاللغة العربية"]},[],["1/9"]);
  assertEquals(noGrant.canView,false);assertEquals(writable.canView,false);
  assertEquals(writable.canImport,false);assertEquals(writable.classes,[]);
+});
+Deno.test("delegated school-read scope is bounded to real timetable class-subject pairs and never writable",()=>{
+ const scope={
+  canView:true,canImport:false,canApprove:false,canManageAccess:false,
+  classes:["1/9","2/9"],subjects:["اللغة العربية","الرياضيات"],
+  classSubjects:["1/9\u001fاللغة العربية","2/9\u001fالرياضيات"]
+ };
+ assertEquals(canReadAcademicClassSubject(scope,"1/9","اللغة العربية"),true);
+ assertEquals(canReadAcademicClassSubject(scope,"2/9","الرياضيات"),true);
+ assertEquals(canReadAcademicClassSubject(scope,"1/9","الرياضيات"),false);
+ assertEquals(canReadAcademicClassSubject(scope,"2/9","اللغة العربية"),false);
+ assertEquals(canImportAcademicClassSubject(scope,"1/9","اللغة العربية"),false);
+ assertEquals(scope.canApprove,false);assertEquals(scope.canManageAccess,false);
 });
 Deno.test("section matching preserves the exact stored section key",()=>{
  const scope={canView:true,classes:["11/3"]};
