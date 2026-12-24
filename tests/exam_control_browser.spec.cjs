@@ -25935,12 +25935,20 @@ test("actual-hours print restores legacy Science correction rows and keeps green
   await page.locator("#official-print-date-from").selectOption(dates[0]);
   await page.locator("#official-print-date-to").selectOption(dates[3]);
   await page.locator('[data-official-preview-kind="hours"]').click();
-  await expect(page.locator("#official-print-preview-dialog")).toBeVisible();
+  const previewDialog = page.locator("#official-print-preview-dialog");
+  await expect(previewDialog).toBeVisible();
+  // The dialog is created before its iframe finishes rendering. Wait for the
+  // same readiness state the user sees before inspecting the report contents.
+  await expect(previewDialog.locator("[data-preview-status]"))
+    .toHaveText("المعاينة جاهزة", { timeout: 15000 });
+  await expect(previewDialog.locator("[data-preview-print]")).toBeEnabled();
   const preview = page.frameLocator('iframe[title="معاينة المستند الرسمي قبل الطباعة"]')
     .locator("#official-exam-print-root");
+  await expect(preview).toBeVisible();
   const correctionCells = preview.locator(
     'td.oh-correction-day,td.oh-duty-day.has-correction,td.oh-mixed-duty-day.has-correction'
   );
+  await expect(correctionCells).toHaveCount(4, { timeout: 10000 });
   const screenBackgrounds = await correctionCells
     .evaluateAll(cells => cells.map(cell => getComputedStyle(cell).backgroundColor));
   expect(screenBackgrounds.length).toBeGreaterThanOrEqual(4);
