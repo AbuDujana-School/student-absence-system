@@ -25841,3 +25841,88 @@ test("legacy approved Science correction keys remain visible in the general teac
   });
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
+
+test("actual-hours print assigns Science correction days only to the matching specialty", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  payload.examStages = [
+    { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
+  ];
+  payload.examSchedule = [];
+  payload.assignments = [];
+  payload.teachers = {
+    omani: [
+      { id: "hours-physics", name: "معلم الفيزياء", nat: "عماني", subject: "الفيزياء", directoryGroup: "science-physics", stageIds: ["grade9"], excludedDates: [] },
+      { id: "hours-chemistry", name: "معلم الكيمياء", nat: "عماني", subject: "الكيمياء", directoryGroup: "science-chemistry", stageIds: ["grade9"], excludedDates: [] },
+      { id: "hours-biology", name: "إسلام أحمد ابوالمجد", nat: "عماني", subject: "الأحياء", directoryGroup: "science-biology", stageIds: ["grade9"], excludedDates: [] }
+    ],
+    expat: []
+  };
+  const calls = await openExam(page, { role: "admin", payload, workspaceMode: false });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const result = await page.evaluate(() => {
+    const previous = state.gradingReleaseSchedule;
+    const releaseRows = [
+      ["physics", "2032/05/10", "الفيزياء", "science-specialty"],
+      ["chemistry", "2032/05/11", "الكيمياء", "science-specialty"],
+      ["biology", "2032/05/12", "الأحياء", "legacy-biology"],
+      ["environment", "2032/05/13", "العلوم البيئية", "science-specialty"]
+    ].map(([id, date, subject, scope]) => ({
+      key: "hours-science-" + id,
+      status: "released",
+      releaseDate: date,
+      savedReleaseDate: date,
+      groupId: "science",
+      groupLabel: "معلمو العلوم",
+      stageId: "grade9",
+      stageIds: ["grade9"],
+      stageLabel: "تاسع",
+      stageLabels: ["تاسع"],
+      subjectKey: subject,
+      subjectLabel: subject,
+      subjectMatchKeys: [subject],
+      matchSubjects: [subject],
+      releaseScope: scope
+    }));
+    try {
+      state.assignments = [];
+      state.gradingReleaseSchedule = releaseRows;
+      const model = window.ExamOfficialPrintCenter.hoursModel("combined");
+      const datesFor = teacherId => model.dates.filter(date =>
+        (model.duties.get("id:" + teacherId + "|" + date)?.correctionEntries || []).length > 0
+      );
+      const hoursHtml = window.ExamOfficialPrintCenter.hoursHtml();
+      const dailyChemistry = window.ExamOfficialPrintCenter.whatsappDailyModel()
+        .find(item => item.date === "2032/05/11");
+      return {
+        physicsDates: datesFor("hours-physics"),
+        chemistryDates: datesFor("hours-chemistry"),
+        biologyDates: datesFor("hours-biology"),
+        biologyChemistryEntries: model.duties.get("id:hours-biology|2032/05/11")?.correctionEntries || [],
+        biologyPhysicsEntries: model.duties.get("id:hours-biology|2032/05/10")?.correctionEntries || [],
+        biologyDayEntryCount: model.duties.get("id:hours-biology|2032/05/12")?.correctionEntries.length || 0,
+        biologyEnvironmentEntryCount: model.duties.get("id:hours-biology|2032/05/13")?.correctionEntries.length || 0,
+        biologyActualMinutes: model.roster.find(item => item.id === "hours-biology")?.actualMinutes,
+        biologyActualDutyCount: model.roster.find(item => item.id === "hours-biology")?.actualDutyCount,
+        chemistryWhatsappNames: (dailyChemistry?.correctionEntries || []).map(entry => entry.name),
+        htmlHasCorrectionCells: hoursHtml.includes('class="oh-correction-day"')
+      };
+    } finally {
+      state.gradingReleaseSchedule = previous;
+    }
+  });
+
+  expect(result.physicsDates).toEqual(["2032/05/10"]);
+  expect(result.chemistryDates).toEqual(["2032/05/11"]);
+  expect(result.biologyDates).toEqual(["2032/05/12", "2032/05/13"]);
+  expect(result.biologyChemistryEntries).toEqual([]);
+  expect(result.biologyPhysicsEntries).toEqual([]);
+  expect(result.biologyDayEntryCount).toBe(1);
+  expect(result.biologyEnvironmentEntryCount).toBe(1);
+  expect(result.biologyActualMinutes).toBe(0);
+  expect(result.biologyActualDutyCount).toBe(0);
+  expect(result.chemistryWhatsappNames).toContain("معلم الكيمياء");
+  expect(result.chemistryWhatsappNames).not.toContain("إسلام أحمد ابوالمجد");
+  expect(result.htmlHasCorrectionCells).toBe(true);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
