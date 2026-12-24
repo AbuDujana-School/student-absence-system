@@ -51,6 +51,12 @@ export async function handleAppDataGatewayRead(
   const isDelegatedAdmin = principal.type === "teacher" && principal.permissions?.admin === true &&
     principal.permissions?.additionalAdmin !== true;
   const isFullAdmin = isGeneralAdmin || isDelegatedAdmin;
+  const canReadTeacherDirectory = isFullAdmin ||
+    (isAdditionalAdmin && (principal.permissions?.teachers === true || principal.permissions?.users === true)) ||
+    (principal.type === "custom" && (principal.permissions?.teachers === true || principal.permissions?.users === true));
+  if (teacherDirectoryRequested && !canReadTeacherDirectory) {
+    return gatewayReply(403, { error: "عرض دليل المعلمين يتطلب صلاحية إدارة المعلمين أو المستخدمين." }, deps.headers);
+  }
   const isDutyManager = isGeneralAdmin || principal.permissions?.admin === true ||
     principal.permissions?.dutyManagement === true;
   if (body?.offset !== undefined && (!Number.isInteger(body.offset) || body.offset < 0 || body.offset > 100000)) {
