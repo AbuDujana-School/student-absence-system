@@ -84,7 +84,7 @@ export function deriveAcademicScope(
     if(!classes.length||!subjects.length||classSubjects.length!==classes.length*subjects.length){
       return {canView:false,canImport:false,canApprove:false,canManageAccess:false,isSchoolwideReader:false,isSubjectWideReader:false,classes:[],subjects:[],classSubjects:[]};
     }
-    return {canView:true,canImport:false,canApprove:false,canManageAccess:false,isSchoolwideReader:false,classes,subjects,classSubjects};
+    return {canView:true,canImport:false,canApprove:false,canManageAccess:false,isSchoolwideReader:false,isSubjectWideReader:false,classes,subjects,classSubjects};
   }
   if (principal.type!=="teacher" && principal.type!=="admin") {
     return {canView:false,canImport:false,canApprove:false,canManageAccess:false,isSchoolwideReader:false,isSubjectWideReader:false,classes:[],subjects:[],classSubjects:[]};
