@@ -528,6 +528,11 @@ test("premium academic workspace adapts its navigation and layout across desktop
  await page.goto(origin+"/academic-performance/academic-performance.html");
  await expect(page.locator(".ap-sidebar")).toBeVisible();
  await expect(page.locator("#apNavOverview")).toBeVisible();
+ const pageOrder=await page.evaluate(()=>{
+  const ids=["academicContextPanel","periodOverview","periodAnalyticsPanel","academicToppersPanel","periodComparisonPanel","importWorkspace","academicFilesPanel"];
+  return ids.map(id=>Array.from(document.querySelector(".ap-main").children).indexOf(document.getElementById(id)));
+ });
+ expect(pageOrder.every((position,index)=>position>=0&&(index===0||pageOrder[index-1]<position))).toBe(true);
  const desktop=await page.evaluate(()=>({
   columns:getComputedStyle(document.querySelector(".ap-shell")).gridTemplateColumns,
   sidebarHeight:document.querySelector(".ap-sidebar").getBoundingClientRect().height,
