@@ -763,7 +763,12 @@ test("improvement plans stay drafts until approval and retain action evidence",a
  await expect(evidenceNote).toBeEnabled();
  await expect(evidenceButton).toBeEnabled();
  await evidenceType.fill("سجل متابعة");
+ const noteHandle=await evidenceNote.elementHandle();
+ await noteHandle.evaluate(node=>{node.dataset.testIdentity="original-evidence-note";});
  await evidenceNote.fill("تم توثيق نتائج المتابعة");
+ const noteDiagnostic=await noteHandle.evaluate(node=>({connected:node.isConnected,value:node.value,identity:node.dataset.testIdentity}));
+ const liveNoteDiagnostic=await evidenceNote.evaluate(node=>({connected:node.isConnected,value:node.value,identity:node.dataset.testIdentity}));
+ console.log("EVIDENCE NOTE DIAGNOSTIC",JSON.stringify({noteDiagnostic,liveNoteDiagnostic}));
  await expect(evidenceType).toHaveValue("سجل متابعة");
  await expect(evidenceNote).toHaveValue("تم توثيق نتائج المتابعة");
  await evidenceButton.click();
