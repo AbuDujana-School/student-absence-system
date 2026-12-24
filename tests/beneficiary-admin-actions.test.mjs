@@ -187,7 +187,7 @@ test("General Admin can assign subject-wide and exact manual academic scopes fro
   assert.match(academicScopeEditor, /credentials: "omit"/);
   assert.match(academicEdge, /if\(body\.action==="scope_options"\)[\s\S]*!principal\.isGeneralAdmin/);
   assert.match(academicScopeExpandedMigration, /academic_performance_get_teacher_read_scope/);
-  assert.match(academicScopeExpandedMigration, /p_scope_mode = 'subject_wide'/);
+  assert.match(academicScopeExpandedMigration, /v_mode = 'subject_wide'/);
   assert.match(academicScopeExpandedMigration, /academicPerformanceExtraScopes/);
   assert.match(academicScopeExpandedMigration, /is distinct from \(p_permissions -> 'academicPerformanceExtraScopes'\)/);
 });
