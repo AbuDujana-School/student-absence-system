@@ -65,6 +65,34 @@ Deno.test("explicit school-wide read sees all timetable pairs without manufactur
 });
 
 
+Deno.test("a principal or deputy with a teacher-role account can receive explicit school-wide read-only scope",()=>{
+ const cells=[
+  {matched_teacher_name:"معلم أ",subject:"اللغة العربية",class_sections:["1/9","2/9"]},
+  {matched_teacher_name:"معلم ب",subject:"الرياضيات",class_sections:["1/10"]},
+  {matched_teacher_name:null,subject:"العلوم البيئية",class_sections:["1/11"]}
+ ];
+ const scope=deriveAcademicScope(
+  {type:"teacher",name:"مدير المدرسة"},
+  {can_view:true,can_import:true,can_approve:true,is_schoolwide_reader:true},
+  cells,["1/9","2/9","1/10","1/11","1/12"]
+ );
+ assertEquals(scope.canView,true);
+ assertEquals(scope.isSchoolwideReader,true);
+ assertEquals(scope.isSubjectWideReader,false);
+ assertEquals(scope.canImport,false);
+ assertEquals(scope.canApprove,false);
+ assertEquals(scope.canManageAccess,false);
+ assertEquals(scope.classes,["1/10","1/11","1/12","1/9","2/9"]);
+ assertEquals(scope.classSubjects,[
+  "1/10\u001fالرياضيات","1/11\u001fالعلوم البيئية",
+  "1/9\u001fاللغة العربية","2/9\u001fاللغة العربية"
+ ]);
+ assertEquals(canReadAcademicClassSubject(scope,"1/12","اللغة العربية"),false);
+ assertEquals(canReadAcademicClassSubject(scope,"1/9","الرياضيات"),false);
+ assertEquals(canReadAcademicClassSubject(scope,"1/9","اللغة العربية"),true);
+ assertEquals(canImportAcademicClassSubject(scope,"1/9","اللغة العربية"),false);
+});
+
 Deno.test("first-teacher subject-wide scope expands only the subjects currently taught across grades 9-12",()=>{
  const cells=[
   {matched_teacher_name:"معلم أول",subject:"اللغة العربية",class_sections:["1/9"]},
