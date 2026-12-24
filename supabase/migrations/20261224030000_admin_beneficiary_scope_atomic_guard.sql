@@ -69,7 +69,9 @@ begin
           or (v_existing_overrides -> 'academicPerformance')
              is distinct from (v_next_overrides -> 'academicPerformance')
           or (v_existing_overrides -> 'academicPerformanceScope')
-             is distinct from (v_next_overrides -> 'academicPerformanceScope') then
+             is distinct from (v_next_overrides -> 'academicPerformanceScope')
+          or (v_existing_overrides -> 'academicPerformanceExtraScopes')
+             is distinct from (v_next_overrides -> 'academicPerformanceExtraScopes') then
           raise exception 'Academic-performance access is managed by the General System Admin only'
             using errcode = '42501';
         end if;
