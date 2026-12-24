@@ -341,5 +341,5 @@ grant execute on function public.academic_performance_get_grade_toppers(uuid,int
   to service_role;
 
 create index if not exists academic_results_grade_toppers_student_import_idx
-  on academic_performance.academic_results(student_id,import_id,subject_row_number)
+  on academic_performance.academic_results(student_id,import_id,source_row_number)
   where student_id is not null;
