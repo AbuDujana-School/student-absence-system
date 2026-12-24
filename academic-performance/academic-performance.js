@@ -1175,8 +1175,12 @@ function renderImprovementPlans(plans){
    const evidenceDraft=improvementPlanActionDrafts.get(String(action.id))||{};
    kind.value=evidenceDraft.evidenceType??"متابعة";evidenceNote.value=evidenceDraft.evidenceNote??"";
    kind.placeholder="نوع الشاهد";evidenceNote.placeholder="وصف الشاهد أو أثر التنفيذ";
-   kind.addEventListener("input",()=>setImprovementPlanActionDraft(action.id,{evidenceType:kind.value}));
-   evidenceNote.addEventListener("input",()=>setImprovementPlanActionDraft(action.id,{evidenceNote:evidenceNote.value}));
+   const persistEvidenceType=()=>setImprovementPlanActionDraft(action.id,{evidenceType:kind.value});
+   const persistEvidenceNote=()=>setImprovementPlanActionDraft(action.id,{evidenceNote:evidenceNote.value});
+   for(const eventName of ["input","change","blur"]){
+    kind.addEventListener(eventName,persistEvidenceType);
+    evidenceNote.addEventListener(eventName,persistEvidenceNote);
+   }
    const canAddEvidence=canApprove&&["approved","in_progress","completed"].includes(plan.status);
    kind.disabled=!canAddEvidence;evidenceNote.disabled=!canAddEvidence;addEvidence.disabled=!canAddEvidence;
    addEvidence.type="button";addEvidence.addEventListener("click",()=>{
