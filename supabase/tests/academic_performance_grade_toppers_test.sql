@@ -136,8 +136,11 @@ begin
     v_transfer_batch_id::text||'/source/transfer-arabic.xlsx',1,0,0,'اختبار أوائل الصفوف'),
    (v_transfer_batch_id,'transfer-math.xlsx',repeat('e',64),1024,
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    v_transfer_batch_id::text||'/source/transfer-math.xlsx',1,0,0,'اختبار أوائل الصفوف')
-  returning id into v_transfer_arabic_source_id;
+    v_transfer_batch_id::text||'/source/transfer-math.xlsx',1,0,0,'اختبار أوائل الصفوف');
+
+  select id into strict v_transfer_arabic_source_id
+    from academic_performance.academic_import_sources
+   where batch_id=v_transfer_batch_id and file_name='transfer-arabic.xlsx';
 
   select id into strict v_transfer_math_source_id
     from academic_performance.academic_import_sources
