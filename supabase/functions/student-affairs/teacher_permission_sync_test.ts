@@ -150,6 +150,16 @@ Deno.test("general app sync sends only the two non-credential school settings th
   assert(allowlistStart >= 0 && allowlistEnd > allowlistStart, "Could not locate the generic write allowlist");
   const allowlist = html.slice(allowlistStart, allowlistEnd);
   assert(allowlist.includes('"school_settings"'), "Non-credential school settings must use the authenticated gateway");
+  const settingsKeysStart = html.indexOf("const APP_DATA_GATEWAY_WRITE_SETTING_KEYS");
+  const settingsKeysEnd = html.indexOf("};", settingsKeysStart);
+  assert(settingsKeysStart >= 0 && settingsKeysEnd > settingsKeysStart, "Could not locate the settings-key allowlist");
+  const settingsKeys = html.slice(settingsKeysStart, settingsKeysEnd);
+  assert(settingsKeys.includes('"custom_categories"') && settingsKeys.includes('"duty_module"'), "Only the two approved settings keys may use the generic gateway");
+  const gatewayStart = html.indexOf("async function appDataGatewayUpsert");
+  const gatewayEnd = html.indexOf("async function robustUpsert", gatewayStart);
+  assert(gatewayStart >= 0 && gatewayEnd > gatewayStart, "Could not locate appDataGatewayUpsert");
+  const gateway = html.slice(gatewayStart, gatewayEnd);
+  assert(gateway.includes("APP_DATA_GATEWAY_WRITE_SETTING_KEYS.has(row?.key)"), "The browser must block PIN and unrelated settings keys before sending the request");
 
   const customStart = html.indexOf("if (syncDirty.custom_categories)");
   const reportsStart = html.indexOf("const dutyReportKeys", customStart);
