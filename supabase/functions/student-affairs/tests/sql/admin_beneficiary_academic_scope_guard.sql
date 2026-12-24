@@ -123,7 +123,7 @@ begin
        and permissions ->> 'academicPerformance' = 'true'
        and permissions ->> 'academicPerformanceScope' = 'school_read'
        and permissions -> 'additionalAdminOverrides' =
-         '{"academicPerformance":true,"academicPerformanceScope":"school_read"}'::jsonb
+         '{"academicPerformance":true,"academicPerformanceScope":"school_read","academicPerformanceExtraScopes":[]}'::jsonb
   ) then
     raise exception 'General Admin academic scope update was not applied';
   end if;
