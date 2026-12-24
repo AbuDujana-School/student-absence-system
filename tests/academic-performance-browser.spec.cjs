@@ -235,7 +235,7 @@ test("a corrupt workbook does not prevent parsing the remaining files and approv
  ]);
  await page.locator("#processFiles").click();await expect(page.locator("#resultsPanel")).toBeVisible({timeout:15000});
  const displayedFileCount=await page.locator("#fileCount").innerText();const normalizedFileCount=displayedFileCount.replace(/[٠-٩]/g,digit=>String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));expect(normalizedFileCount).toBe("2 ملفات");await expect(page.locator(".ap-file-card-error")).toContainText("ملف Excel تجريبي تالف");
- await expect(page.locator(".ap-file-card:not(.ap-file-card-error)")).toContainText("درجة رقمية");
+ await expect(page.locator("#fileResults .ap-file-card:not(.ap-file-card-error)")).toContainText("درجة رقمية");
  await expect(page.locator("#stageFiles")).toBeDisabled();await expect(page.locator("#processingTitle")).toContainText("اكتملت الدفعة");
 });
 test("reuses the existing app session and populates academic context from the scoped archive",async({page})=>{
