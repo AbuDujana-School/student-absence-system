@@ -29,7 +29,7 @@ on:
       - "supabase/migrations/20261223370000_academic_supervisor_read_scope.sql"
       - "supabase/migrations/20261224010000_academic_performance_school_read_only_boundary.sql"
       - "supabase/migrations/20261224020000_academic_performance_grade_toppers.sql"
-      - "supabase/migrations/20261224030000_academic_grade_scale_scope_precedence.sql"
+      - "supabase/migrations/20261224040000_academic_grade_scale_scope_precedence.sql"
       - "index.html"
       - "supabase/tests/academic_performance_schema_test.sql"
       - "supabase/tests/academic_performance_read_scope_test.sql"
@@ -187,7 +187,7 @@ jobs:
       - name: Add official grade-wide toppers ranking from approved raw subject scores
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261224020000_academic_performance_grade_toppers.sql
       - name: Fix deterministic grade-scale scope precedence for import snapshots
-        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261224030000_academic_grade_scale_scope_precedence.sql
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261224040000_academic_grade_scale_scope_precedence.sql
       - name: Verify RLS, private source storage, immutable snapshots, RPC grants, matching, approval, identity and version replacement
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/academic_performance_schema_test.sql
       - name: Verify delegated read scope and legacy teacher write-grant isolation
