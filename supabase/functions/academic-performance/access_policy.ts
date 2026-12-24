@@ -186,9 +186,9 @@ export function academicActionDenial(
 }
 export function academicStageLabelForClassName(value:unknown):string {
   const parts=String(value??"").split("/").map(part=>part.trim());
-  const grade=parts.find(part=>/^(9|10|11|12)$/.test(part))||parts[0]||"";
+  const grade=parts.find(part=>/^(7|8|9|10|11|12)$/.test(part))||parts[0]||"";
   const labels:Record<string,string>={
-    "9":"التاسع","10":"العاشر","11":"الحادي عشر","12":"الثاني عشر"
+    "7":"السابع","8":"الثامن","9":"التاسع","10":"العاشر","11":"الحادي عشر","12":"الثاني عشر"
   };
   return labels[grade] ? "الصف "+labels[grade] : (grade ? "الصف "+grade : "");
 }
