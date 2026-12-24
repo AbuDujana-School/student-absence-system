@@ -24,6 +24,7 @@ export type AcademicScope = {
   canImport: boolean;
   canApprove: boolean;
   canManageAccess: boolean;
+  isSchoolWideRead?: boolean;
   classes: string[];
   subjects: string[];
   classSubjects: string[];
@@ -43,6 +44,7 @@ export function deriveAcademicScope(
   grant: AcademicAccessGrant | null,
   cells: TimetableTeachingCell[],
   schoolClasses: string[],
+  schoolWideRead = false,
 ): AcademicScope {
   if (principal.isGeneralAdmin) {
     const pairs:string[]=[];
@@ -56,6 +58,24 @@ export function deriveAcademicScope(
       classes:uniqueSorted(schoolClasses),
       subjects:uniqueSorted(cells.map(cell=>cleanName(cell.subject))),
       classSubjects:Array.from(new Set(pairs)).sort()};
+  }
+  if(schoolWideRead && grant?.can_view===true){
+    const classes=uniqueSorted([
+      ...schoolClasses,
+      ...cells.flatMap(cell=>Array.isArray(cell.class_sections)?cell.class_sections.map(cleanName):[])
+    ]);
+    const subjects=uniqueSorted(cells.map(cell=>cleanName(cell.subject)));
+    const pairs:string[]=[];
+    for(const cell of cells){
+      const subject=cleanName(cell.subject);
+      if(subject&&Array.isArray(cell.class_sections)){
+        for(const value of cell.class_sections){
+          const key=assignmentKey(value,subject);if(key)pairs.push(key);
+        }
+      }
+    }
+    return {canView:true,canImport:false,canApprove:false,canManageAccess:false,
+      isSchoolWideRead:true,classes,subjects,classSubjects:Array.from(new Set(pairs)).sort()};
   }
   if(principal.type==="custom"){
     if(!grant?.can_view||grant.is_supervisor!==true||grant.can_import===true||grant.can_approve===true){
@@ -110,9 +130,10 @@ export function deriveAcademicScope(
   }
   return {
     canView:true,
-    canImport:grant.can_import===true,
-    canApprove:grant.can_approve===true&&grant.can_import===true,
+    canImport:false,
+    canApprove:false,
     canManageAccess:false,
+    isSchoolWideRead:false,
     classes:uniqueSorted(classes),
     subjects:uniqueSorted(subjects),
     classSubjects:Array.from(pairs).sort(),
@@ -155,13 +176,15 @@ export function validateAccessGrant(input:Record<string,unknown>) {
   }else if(classes.length||pairs.length)return{ok:false,error:"class_scope_requires_supervisor"};
   return{ok:true,subjects,classes,classSubjects:pairs};
 }
-const CUSTOM_READ_ONLY_ACTIONS=new Set([
+const ACADEMIC_VIEWER_ACTIONS=new Set([
   "bootstrap","roster","student_timeline","period_analytics","period_comparison",
-  "report_list","report_get","list_imports","grade_students","student_search",
-  "import_review","import_analytics","import_detail"
+  "report_list","report_get","student_search"
 ]);
+export function isAcademicViewerAction(action:unknown):boolean {
+  return typeof action==="string"&&ACADEMIC_VIEWER_ACTIONS.has(action);
+}
 export function isCustomReadOnlyAction(action:unknown):boolean {
-  return typeof action==="string"&&CUSTOM_READ_ONLY_ACTIONS.has(action);
+  return isAcademicViewerAction(action);
 }
 export function validAcademicYearLabel(value:unknown):value is string {
   const match=/^(\d{4})\/(\d{4})$/.exec(String(value??"").trim());
