@@ -192,6 +192,7 @@
 .ap-report-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
 .ap-report-output{padding:20px;border:1px solid #dce8e1;border-radius:14px;background:#fff;color:#294b55}
 .ap-report-output h2{margin:0 0 6px;font-size:20px;color:#173b49}
+.ap-report-output .ap-report-school{margin:0 0 7px;text-align:center;color:#9b752e;font-size:10px;font-weight:1000;line-height:1.8}
 .ap-report-output .ap-report-meta{margin:0 0 18px;color:#70868a;font-size:10px}
 .ap-report-output h3{margin:18px 0 8px;padding-bottom:6px;border-bottom:1px solid #dce8e1;color:#235b56;font-size:13px}
 .ap-report-output p{font-size:11px;line-height:1.8}
