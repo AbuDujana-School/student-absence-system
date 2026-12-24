@@ -126,7 +126,7 @@ function applyLiveBootstrap(data){
  const navVisibility={
   apNavAnalytics:canViewNav,apNavComparison:canViewNav,apNavImport:canViewNav,
   apNavFiles:data?.capabilities?.can_import===true,apNavImports:canViewNav,
-  apNavTimeline:canViewNav,apNavPlans:canViewNav&&!isCustomReadOnly,
+  apNavTimeline:canViewNav,apNavPlans:canViewNav&&data?.principal?.type!=="custom",
   apNavReports:canViewNav,apNavCriteria:generalAdminNav,apNavAccess:generalAdminNav
  };
  for(const [id,visible] of Object.entries(navVisibility)){const link=$(id);if(link)link.hidden=!visible;}
