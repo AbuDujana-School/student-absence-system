@@ -373,8 +373,16 @@ test("main school app exposes a permission-gated academic performance entry",asy
  const html=await response.text();
  expect(html).toContain('id="academicPerformanceBtn"');
  expect(html).toContain('id="perm_p_academicPerformance"');
+ expect(html).toContain('id="tab-academic-control"');
+ expect(html).toContain('id="academicControlFrame"');
  expect(html).toContain("function canAccessAcademicPerformance");
  expect(html).toContain("openAcademicPerformanceModule()");
+ expect(html).toContain("const canManageAcademicControl = isGeneralAdminUser(activeUser);");
+ expect(html).toContain("tab === 'academic-control' && !canManageAcademicControl");
+ expect(html).toContain("academicTabButton.classList.toggle('hidden', !canManageAcademicControl)");
+ expect(html).toContain("academic-performance/academic-performance.html?mode=admin&embed=1");
+ expect(html).toContain("academicPerformanceScope");
+ expect(html).toContain("function editCustomAcademicPermissions");
 });
 
 test("academic management stays in the General Admin command center while beneficiary grants stay in main Permissions",async({page})=>{
