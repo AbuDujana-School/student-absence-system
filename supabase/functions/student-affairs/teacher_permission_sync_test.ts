@@ -143,3 +143,40 @@ Deno.test("only administrators can change report permissions in the teacher edit
     assert(editor.includes("nextPermissions." + key), "Teacher permission save must persist " + key + " in the server-first payload");
   }
 });
+
+Deno.test("only the General Admin may grant academic entry or school-wide read scope", () => {
+  const openStart = html.indexOf("function applyAcademicGrantControlVisibility");
+  const modalStart = html.indexOf("function openPermissionsModal(idx)");
+  const saveStart = html.indexOf("async function saveTeacherPermissions()");
+  const saveEnd = html.indexOf("/* ============ Custom Users ============ */", saveStart);
+  const createStart = html.indexOf("async function addCustomUser()");
+  const createEnd = html.indexOf("function renderCustomUsersList()", createStart);
+  assert(openStart >= 0 && modalStart > openStart && saveStart > modalStart && saveEnd > saveStart,
+    "Could not locate academic-grant UI guards");
+  const visibility = html.slice(openStart, modalStart);
+  const editor = html.slice(modalStart, saveEnd);
+  const create = html.slice(createStart, createEnd);
+  assert(visibility.includes("isGeneralAdminUser(user)"), "Academic grant controls must use the General Admin identity");
+  assert(visibility.includes("input.closest('label')?.classList.toggle('hidden', !allowed)"),
+    "Academic grant controls must be hidden from non-General-Admin users");
+  assert(editor.includes("const canManageAcademicGrants = isGeneralAdminUser(activeUser)"),
+    "Teacher permission save must identify the General Admin");
+  assert(editor.includes("if (canManageAcademicGrants)"),
+    "Non-General-Admin changes must preserve stored academic permissions");
+  assert(create.includes("academicPerformance: isGeneralAdminUser(activeUser)"),
+    "Custom account creation must not grant academic entry to additional admins");
+  assert(create.includes("academicPerformanceScope: isGeneralAdminUser(activeUser)"),
+    "Custom account creation must restrict school-wide read grants to the General Admin");
+  const createEdge = edgeIndex.slice(
+    edgeIndex.indexOf('if (body?.action === "admin_create_beneficiary")'),
+    edgeIndex.indexOf('if (body?.action === "admin_update_beneficiary"', edgeIndex.indexOf('if (body?.action === "admin_create_beneficiary")'))
+  );
+  const updateEdge = edgeIndex.slice(
+    edgeIndex.indexOf('if (body?.action === "admin_update_beneficiary"'),
+    edgeIndex.indexOf('if (body?.action === "app_session"', edgeIndex.indexOf('if (body?.action === "admin_update_beneficiary"'))
+  );
+  assert(createEdge.includes("hasAcademicAccessGrant(permissions)"),
+    "Server-side beneficiary creation must reject academic grants from additional administrators");
+  assert(updateEdge.includes("preservesAcademicAccessGrant(target.permissions, permissions)"),
+    "Server-side beneficiary updates must preserve academic grants for additional administrators");
+});

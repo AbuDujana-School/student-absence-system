@@ -938,6 +938,10 @@ jobs:
         run: deno test supabase/functions/student-affairs/competition_response_policy_test.ts
       - name: Run teacher permission sync regression tests
         run: deno test --allow-read=index.html,supabase/functions/student-affairs/index.ts supabase/functions/student-affairs/teacher_permission_sync_test.ts
+      - name: Type-check and test academic permission grant policy
+        run: |
+          deno check supabase/functions/student-affairs/academic_permission_grant_policy.ts
+          deno test supabase/functions/student-affairs/academic_permission_grant_policy_test.ts
       - name: Run timetable import parser tests
         run: deno test supabase/functions/student-affairs/timetable_import_test.ts
       - name: Run full weekly timetable text parser tests
