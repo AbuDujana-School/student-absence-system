@@ -3046,12 +3046,23 @@ test("official print date range includes every approved correction day in actual
               cell.classList.contains("oh-correction-day") ||
               cell.classList.contains("oh-duty-day") && cell.classList.contains("has-correction")
             ).map(cell => cell.textContent.trim())
+          : [],
+        correctionCellBackgrounds: teacherRow
+          ? [...teacherRow.querySelectorAll("td")].filter(cell =>
+              cell.classList.contains("oh-correction-day") ||
+              cell.classList.contains("oh-duty-day") && cell.classList.contains("has-correction")
+            ).map(cell => getComputedStyle(cell).backgroundColor)
           : []
       };
     });
   expect(report.headers).toEqual(["22/12/2026","23/12/2026","27/12/2026"]);
   expect(report.correctionCells).toHaveLength(3);
   expect(report.correctionCells.every(text => text.includes("الرياضيات"))).toBe(true);
+  expect(report.correctionCellBackgrounds).toEqual([
+    "rgb(220, 252, 231)",
+    "rgb(220, 252, 231)",
+    "rgb(220, 252, 231)"
+  ]);
 });
 
 test("read-only final-exams viewer opens the same print center without write access", async ({ page }) => {
@@ -3894,7 +3905,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         hoursCombined.duties.get("id:official-print-6|2026/12/20")?.floorMonitor === true &&
         hoursCombined.roster.find(teacher => teacher.id === "official-print-6")?.actualDutyCount === 0 &&
         hoursCombined.roster.find(teacher => teacher.id === "official-print-6")?.actualMinutes === 0,
-      hoursHasGreenCorrectionCell: hours.includes('<td class="oh-correction-day">'),
+      hoursHasGreenCorrectionCell: hours.includes('<td class="oh-correction-day" style="background:#dcfce7!important;'),
       hoursHasRoseFloorCell: hours.includes('<td class="oh-floor-day">'),
       hoursShowsSeparatedCategories: hours.includes("ساعات المراقبة (9–11)") &&
         hours.includes("مراقبة الثاني عشر") && hours.includes("إجمالي الساعات"),
@@ -25906,7 +25917,12 @@ test("actual-hours print assigns Science correction days only to the matching sp
           const row = hoursHtml.split("<tr>").find(markup => markup.includes("إسلام أحمد ابوالمجد")) || "";
           return [...row.matchAll(/<td class="([^"]+)"/g)].map(match => match[1]).slice(2, 6);
         })(),
-        htmlHasCorrectionCells: hoursHtml.includes('class="oh-correction-day"')
+        htmlHasCorrectionCells: hoursHtml.includes('class="oh-correction-day"'),
+        biologyHtmlGreenCellCount: (() => {
+          const row = hoursHtml.split("<tr>").find(markup => markup.includes("إسلام أحمد ابوالمجد")) || "";
+          return [...row.matchAll(/<td class="oh-correction-day"([^>]*)>/g)]
+            .filter(match => match[1].includes("background-color:#dcfce7!important")).length;
+        })()
       };
     } finally {
       state.gradingReleaseSchedule = previous;
@@ -25929,5 +25945,6 @@ test("actual-hours print assigns Science correction days only to the matching sp
     "oh-correction-day"
   ]);
   expect(result.htmlHasCorrectionCells).toBe(true);
+  expect(result.biologyHtmlGreenCellCount).toBe(2);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
