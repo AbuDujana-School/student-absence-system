@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { canImportAcademicClassSubject, canReadAcademicClass, canReadAcademicClassSubject, isCustomReadOnlyAction, validAcademicYearLabel, validateAccessGrant } from "./access_policy.ts";
+import { canImportAcademicClassSubject, canReadAcademicClass, canReadAcademicClassSubject, isCustomReadOnlyAction, isGeneralAdminOnlyAction, validAcademicYearLabel, validateAccessGrant } from "./access_policy.ts";
 import { parseAcademicWorkbook } from "./workbook_parser.ts";
 const SUPABASE_URL=Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -78,13 +78,6 @@ const SCOPE_ACTIONS=new Set([
  "create_import_batch","record_batch_error","upload_source","create_sheet_import","stage_import_rows",
  "record_import_errors","correct_result","finalize_import","import_review","import_analytics",
  "approve_import","list_imports","grade_students","student_search","grade_scale","teacher_candidates","import_detail"
-]);
-const GENERAL_ADMIN_ONLY_ACTIONS=new Set([
- "subject_sync","subject_create","teacher_access_list","teacher_access_update","access_list","access_update","create_year",
- "plan_save","plan_approve","plan_action_update","plan_evidence_add","report_save",
- "resolve_student_match","verify_teacher_assignments","create_import_batch","record_batch_error","upload_source",
- "create_sheet_import","stage_import_rows","record_import_errors","correct_result","finalize_import","approve_import",
- "teacher_candidates","import_detail","import_review","import_analytics","grade_students"
 ]);
 async function authenticate(req:Request,action:string):Promise<Context|null>{
  const principal=await readPrincipal(req);if(!principal)return null;
@@ -339,7 +332,7 @@ async function handle(req:Request):Promise<Response>{
  try{
   const ctx=await authenticate(req,body.action);if(!ctx)return reply(401,{error:"انتهت الجلسة. أعد تسجيل الدخول إلى تطبيق المدرسة."});
   const {principal,scope,archive}=ctx;
-  if(!principal.isGeneralAdmin&&GENERAL_ADMIN_ONLY_ACTIONS.has(body.action)){
+  if(!principal.isGeneralAdmin&&isGeneralAdminOnlyAction(body.action)){
    return reply(403,{error:"هذه العملية الإدارية متاحة لمدير النظام العام فقط."});
   }
   if(principal.type==="custom"&&!isCustomReadOnlyAction(body.action)){
