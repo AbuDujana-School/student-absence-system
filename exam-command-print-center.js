@@ -2813,6 +2813,15 @@
 
   function hoursHtml(dateFilter) {
     var combined = hoursModel('combined',dateFilter);
+    // Keep correction-day green visible in the actual print document as well as
+    // in screen preview. Inline !important styles protect these semantic cells
+    // from generic print resets and preserve a green edge if background printing
+    // is disabled by the browser.
+    function correctionCellStyle(corrections) {
+      return Array.isArray(corrections) && corrections.length
+        ? ' style="background:#dcfce7!important;background-color:#dcfce7!important;color:#166534!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;border-left:1.2mm solid #16a34a!important;"'
+        : '';
+    }
     function reportDuration(minutes) {
       if (!Number.isFinite(minutes) || minutes < 0) return 'غير مكتمل';
       var total = Math.round(minutes), hours = Math.floor(total / 60), mins = total % 60;
@@ -2890,9 +2899,9 @@
                 (duty.floorMonitor ? 1 : 0) + (duty.reserve ? 1 : 0);
               if (!markerCount) return '<td class="oh-empty-day" aria-label="لا يوجد تكليف"></td>';
               if (markerCount > 1) {
-                return '<td class="oh-mixed-duty-day">' + correctionMarkup + floorMarkup + reserveMarkup + '</td>';
+                return '<td class="oh-mixed-duty-day"' + correctionCellStyle(corrections) + '>' + correctionMarkup + floorMarkup + reserveMarkup + '</td>';
               }
-              if (corrections.length) return '<td class="oh-correction-day">' + correctionMarkup + '</td>';
+              if (corrections.length) return '<td class="oh-correction-day"' + correctionCellStyle(corrections) + '>' + correctionMarkup + '</td>';
               if (duty.floorMonitor) return '<td class="oh-floor-day">' + floorMarkup + '</td>';
               return '<td class="oh-reserve-day">' + reserveMarkup + '</td>';
             }
@@ -2913,7 +2922,7 @@
             }).filter(Boolean).join('');
             return '<td class="oh-duty-day' + (corrections.length ? ' has-correction' : '') +
               (duty.floorMonitor ? ' has-floor-monitor' : '') +
-              (duty.reserve ? ' has-reserve' : '') + '"><div class="oh-duty">' + labels +
+              (duty.reserve ? ' has-reserve' : '') + '"' + correctionCellStyle(corrections) + '><div class="oh-duty">' + labels +
               corrections.map(function (entry) {
                 return '<small class="oh-correction-entry">تصحيح — ' + esc(entry.subject) +
                   (entry.stage ? ' — ' + esc(entry.stage) : '') + '</small>';
