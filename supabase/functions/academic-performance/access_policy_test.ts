@@ -1,7 +1,7 @@
 import { assertEquals } from "jsr:@std/assert@1";
 import {
   canImportAcademicClassSubject,canReadAcademicClass,canReadAcademicClassSubject,
-  academicActionDenial,deriveAcademicScope,isCustomReadOnlyAction,isGeneralAdminOnlyAction,
+  academicActionDenial,academicStageLabelForClassName,deriveAcademicScope,isCustomReadOnlyAction,isGeneralAdminOnlyAction,
   validAcademicYearLabel,validateAccessGrant
 } from "./access_policy.ts";
 
@@ -193,4 +193,13 @@ Deno.test("direct plan creation API is denied to every non-general-admin princip
  assertEquals(academicActionDenial(schoolReader,"plan_list"),null);
  assertEquals(academicActionDenial(schoolReader,"report_get"),null);
  assertEquals(academicActionDenial(schoolReader,"approve_import"),"general_admin_only");
+});
+
+Deno.test("academic stage label recognizes both section key orders",()=>{
+ assertEquals(academicStageLabelForClassName("1/9"),"الصف التاسع");
+ assertEquals(academicStageLabelForClassName("9/1"),"الصف التاسع");
+ assertEquals(academicStageLabelForClassName("1/10"),"الصف العاشر");
+ assertEquals(academicStageLabelForClassName("10/1"),"الصف العاشر");
+ assertEquals(academicStageLabelForClassName("2/11"),"الصف الحادي عشر");
+ assertEquals(academicStageLabelForClassName("12/4"),"الصف الثاني عشر");
 });
