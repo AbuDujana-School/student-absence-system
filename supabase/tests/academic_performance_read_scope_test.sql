@@ -119,7 +119,76 @@ begin
      or jsonb_array_length(v_context->'scope'->'classes')<>0 then
     raise exception 'Additional-admin status inferred a school-wide academic scope: %',v_context;
   end if;
+
+  -- First-teacher subject-wide scope is explicitly granted, but only for the
+  -- subject(s) the teacher personally teaches in the current timetable.
+  insert into public.teachers(id,name,role,permissions)
+  values(9704,'معلم أول اختبار','teacher',
+    '{"academicPerformance":true,"academicPerformanceScope":"subject_wide"}'::jsonb);
+
+  insert into public.timetable_weekly_cells(
+    version_id,teacher_source_name,matched_teacher_name,match_status,
+    weekday,period,cell_status,class_sections,subject,source_data
+  ) values
+    (v_active_timetable_id,'نطاق معلم أول عربي','معلم أول اختبار','matched',
+     'الأحد',8,'teaching','["1/9"]'::jsonb,'اللغة العربية','{}'::jsonb);
+
+  v_context:=public.academic_performance_get_request_context(9704,'معلم أول اختبار',false,false);
+  if v_context->'grant'->>'is_subject_wide_reader'<>'true'
+     or v_context->'grant'->>'is_schoolwide_reader'<>'false'
+     or v_context->'grant'->>'can_import'<>'false'
+     or v_context->'grant'->>'can_approve'<>'false'
+     or jsonb_array_length(v_context->'scope'->'subjects')<>1
+     or v_context->'scope'->'subjects'->>0<>'اللغة العربية'
+     or jsonb_array_length(v_context->'scope'->'classes')<4
+     or not (v_context->'scope'->'class_subjects' ? ('1/10'||chr(31)||'اللغة العربية'))
+     or not (v_context->'scope'->'class_subjects' ? ('1/11'||chr(31)||'اللغة العربية'))
+     or not (v_context->'scope'->'class_subjects' ? ('1/12'||chr(31)||'اللغة العربية'))
+     or (v_context->'scope'->'class_subjects' ? ('1/10'||chr(31)||'الرياضيات'))
+     or (v_context->'scope'->'class_subjects' ? ('1/12'||chr(31)||'الكيمياء')) then
+    raise exception 'First-teacher subject-wide scope widened beyond the assigned subject or missed another grade: %',v_context;
+  end if;
+
+  -- A normal teacher keeps their exact assigned pair, plus only the manually
+  -- selected extra pairs that exist in the active timetable.
+  insert into public.teachers(id,name,role,permissions)
+  values(9705,'معلم إضافات اختبار','teacher',
+    jsonb_build_object(
+      'academicPerformance',true,
+      'academicPerformanceScope','assigned',
+      'academicPerformanceExtraScopes',jsonb_build_array(
+        '1/10'||chr(31)||'اللغة العربية',
+        '1/10'||chr(31)||'الرياضيات',
+        '1/10'||chr(31)||'مادة غير موجودة',
+        '2/9'||chr(31)||'اللغة العربية'
+      )
+    ));
+
+  insert into public.timetable_weekly_cells(
+    version_id,teacher_source_name,matched_teacher_name,match_status,
+    weekday,period,cell_status,class_sections,subject,source_data
+  ) values
+    (v_active_timetable_id,'تكليف معلم إضافات اختبار','معلم إضافات اختبار','matched',
+     'الاثنين',8,'teaching','["1/9"]'::jsonb,'اللغة الإنجليزية','{}'::jsonb);
+
+  v_context:=public.academic_performance_get_request_context(9705,'معلم إضافات اختبار',false,false);
+  if v_context->'grant'->>'can_import'<>'false'
+     or v_context->'grant'->>'can_approve'<>'false'
+     or not (v_context->'scope'->'class_subjects' ? ('1/9'||chr(31)||'اللغة الإنجليزية'))
+     or not (v_context->'scope'->'class_subjects' ? ('1/10'||chr(31)||'اللغة العربية'))
+     or not (v_context->'scope'->'class_subjects' ? ('1/10'||chr(31)||'الرياضيات'))
+     or (v_context->'scope'->'class_subjects' ? ('1/10'||chr(31)||'مادة غير موجودة'))
+     or (v_context->'scope'->'class_subjects' ? ('2/9'||chr(31)||'اللغة العربية')) then
+    raise exception 'Manual academic additions were not constrained to exact active timetable pairs: %',v_context;
+  end if;
+
+  v_school_scope:=public.academic_performance_get_current_timetable_pairs();
+  if not (v_school_scope->'class_subjects' ? ('1/10'||chr(31)||'اللغة العربية'))
+     or v_school_scope->'class_subjects' ? ('1/7'||chr(31)||'اللغة العربية') then
+    raise exception 'Manual scope options do not match the current Grades 9-12 timetable: %',v_school_scope;
+  end if;
+
 end
-$$;
+$;
 
 select 'academic_performance_read_scope_test_passed' as result;
