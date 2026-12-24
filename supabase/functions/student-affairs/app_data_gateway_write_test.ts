@@ -102,7 +102,7 @@ Deno.test("a mixed-scope batch is rejected in full before any row is saved", asy
   assertEquals(calls.length, 0);
 });
 
-Deno.test("general administrator can write allowlisted roster and teacher profile rows", async () => {
+Deno.test("general administrator can write allowlisted roster rows but cannot use the generic writer for teacher profiles", async () => {
   const { deps: studentsDeps, calls: studentCalls } = fixture({ principal: admin, session: { principal: { type: "admin", name: admin.name } } });
   const students = await request({ table: "students", rows: [{ class_name: "5/1", student_name: "Student A" }] }, studentsDeps);
   assertEquals(students.status, 200);
@@ -112,6 +112,53 @@ Deno.test("general administrator can write allowlisted roster and teacher profil
   const teachers = await request({ table: "teachers", rows: [{ name: "Teacher B", role: "teacher", permissions: { attendance: true } }] }, teachersDeps);
   assertEquals(teachers.status, 403);
   assertEquals(teacherCalls.length, 0);
+});
+
+
+Deno.test("general administrator can save only the two allowlisted non-credential school settings", async () => {
+  const { deps, calls } = fixture({
+    principal: admin,
+    session: { principal: { type: "admin", name: admin.name } },
+  });
+  const categories = await request({
+    table: "school_settings",
+    rows: [{ key: "custom_categories", value: ["رياضيات متقدمة", "مهارات رقمية"] }],
+  }, deps);
+  assertEquals(categories.status, 200);
+
+  const duty = await request({
+    table: "school_settings",
+    rows: [{
+      key: "duty_module",
+      value: {
+        subjectDays: { "اللغة العربية": "الأحد" },
+        graceMinutes: 5,
+        periods: Array.from({ length: 8 }, () => ({ start: "07:30", end: "08:15" })),
+      },
+    }],
+  }, deps);
+  assertEquals(duty.status, 200);
+
+  const blocked = await request({
+    table: "school_settings",
+    rows: [{ key: "competition_term_calendar", value: { terms: [] } }],
+  }, deps);
+  assertEquals(blocked.status, 403);
+
+  const saves = calls.filter(([kind]) => kind === "upsert");
+  assertEquals(saves.length, 2);
+  assertEquals(saves[0][2], { onConflict: "key" });
+  assertEquals(saves[1][2], { onConflict: "key" });
+});
+
+Deno.test("teacher cannot use the administrator-only settings writer", async () => {
+  const { deps, calls } = fixture();
+  const response = await request({
+    table: "school_settings",
+    rows: [{ key: "custom_categories", value: ["غير مصرح"] }],
+  }, deps);
+  assertEquals(response.status, 403);
+  assertEquals(calls.length, 0);
 });
 
 Deno.test("PIN hashes, salts, admin PIN settings, unknown columns, deletes and duty reports never use the generic writer", async () => {
