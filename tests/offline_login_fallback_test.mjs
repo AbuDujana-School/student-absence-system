@@ -115,7 +115,10 @@ test("redacted cloud teacher refresh preserves the complete cached multi-account
   assert.ok(html.includes("refreshedCredential?.pin_hash || cachedCredential?.pin_hash"), "Empty cloud verifiers must preserve the existing device verifier");
   assert.match(html, /action: "app_offline_login_credentials_read"/);
   assert.match(html, /hasCompleteOfflineCredentialSnapshot\(teachers, offlineCredentialSnapshot\)/);
-  assert.match(html, /credentialSnapshot: !!offlineCredentialSnapshot/);
+  assert.match(html, /let offlineCredentialSnapshotRevision = null/);
+  assert.match(html, /shouldRefreshOfflineCredentialSnapshot\(nextManifest, offlineCredentialSnapshotRevision, isGeneralAdminUser\(activeUser\)\)/);
+  assert.match(html, /changedTables\.push\('teachers'\)/);
+  assert.match(html, /offlineCredentialSnapshotRevision = Number\(nextManifest\.teachers\)/);
 });
 
 
