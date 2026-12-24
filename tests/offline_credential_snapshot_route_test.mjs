@@ -20,7 +20,10 @@ test("sensitive sync reads are routed through the authenticated app-data gateway
   assert.match(html, /for \(const table of \["teachers", "school_settings", "duty_reports"\]\) APP_DATA_GATEWAY_READ_TABLES\.add\(table\)/);
   const fetch = section(html, "async function fetchAllPaginated(", "/* ============ Duty helpers ============ */");
   assert.match(fetch, /action:\s*"app_data_gateway_read"/);
-  assert.match(fetch, /tableName === "teachers" \? \{ teacher_directory: true \} : \{\}/);
+  assert.match(fetch, /tableName === "teachers" && canReadTeacherDirectory\(activeUser\) \? \{ teacher_directory: true \} : \{\}/);
+  const directoryGate = section(html, "function canReadTeacherDirectory(", "function canReadAppDataGatewayTable(");
+  assert.match(directoryGate, /generalAdmin \|\| delegatedFullAdmin \|\| additionalAdminDirectory \|\| explicitlyDelegatedDirectory/);
+  assert.match(directoryGate, /permissions\.teachers === true \|\| permissions\.users === true/);
   assert.ok(fetch.indexOf("if (APP_DATA_GATEWAY_READ_TABLES.has(tableName))") <
     fetch.indexOf("const url = new URL"));
 });
