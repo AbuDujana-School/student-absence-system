@@ -777,19 +777,19 @@ test("grade-wide toppers rank by raw final subject totals and open a full studen
   else if(body.action==="grade_toppers"&&body.student_id){
    result={toppers:{grade:9,status:"ready",student_detail:{
     rank:1,student_id:9801,student_name:"طالب المجموع الأعلى",class_name:"1/9",is_complete:true,
-    total_score:100,max_total_score:110,percentage:90.91,
+    total_score:100,max_total_score:300,percentage:33.33,
     expected_subject_count:2,recorded_subject_count:2,scored_subject_count:2,
     subjects:[
-     {subject_name:"اللغة العربية",score:100,max_score:100,grade_label:"أ"},
-     {subject_name:"الرياضيات",score:0,max_score:10,grade_label:"هـ"}
+     {subject_name:"اللغة العربية",score:100,max_score:200,grade_label:"أ"},
+     {subject_name:"الرياضيات",score:0,max_score:100,grade_label:"هـ"}
     ]
    }}};
   }else if(body.action==="grade_toppers")result={toppers:{
    grade:9,status:"ready",expected_subject_count:2,approved_subject_count:2,missing_subject_count:0,
    ranked_student_count:2,excluded_student_count:1,offset:0,limit:100,
    rankings:[
-    {rank:1,student_id:9801,student_name:"طالب المجموع الأعلى",class_name:"1/9",total_score:100,max_total_score:110,percentage:90.91,subject_count:2},
-    {rank:2,student_id:9802,student_name:"طالب النسبة الأعلى",class_name:"2/9",total_score:70,max_total_score:110,percentage:63.64,subject_count:2}
+    {rank:1,student_id:9801,student_name:"طالب المجموع الأعلى",class_name:"1/9",total_score:100,max_total_score:300,percentage:33.33,subject_count:2},
+    {rank:2,student_id:9802,student_name:"طالب النسبة الأعلى",class_name:"2/9",total_score:70,max_total_score:70,percentage:100,subject_count:2}
    ]
   }};
   await route.fulfill({status:200,headers:{"access-control-allow-origin":"*","content-type":"application/json"},body:JSON.stringify(result)});
@@ -806,6 +806,8 @@ test("grade-wide toppers rank by raw final subject totals and open a full studen
  await expect(rows.nth(0)).toContainText(/90\.91/);
  await expect(rows.nth(1)).toContainText("طالب النسبة الأعلى");
  await expect(rows.nth(1)).toContainText(/(70|٧٠)/);
+ await expect(rows.nth(1)).toContainText("100.00%");
+ await expect(rows.nth(0)).toContainText("33.33%");
  await expect(page.locator("#gradeToppersMetrics")).toContainText(/(1|١)/);
  await rows.nth(0).locator(".ap-topper-student-button").click();
  await expect(page.locator("#topperCertificate")).toBeVisible();
@@ -818,8 +820,8 @@ test("grade-wide toppers rank by raw final subject totals and open a full studen
  await expect(page.locator("#certificateSubjects")).toContainText(/(100|١٠٠)/);
  await expect(page.locator("#certificateSubjects")).toContainText(/(0|٠)/);
  await expect(page.locator("#certificateTotalScore")).toContainText(/(100|١٠٠)/);
- await expect(page.locator("#certificateMaxScore")).toContainText(/(110|١١٠)/);
- await expect(page.locator("#certificatePercentage")).toContainText("90.91%");
+ await expect(page.locator("#certificateMaxScore")).toContainText(/(300|٣٠٠)/);
+ await expect(page.locator("#certificatePercentage")).toContainText("33.33%");
  expect(actions.filter(action=>action==="grade_toppers")).toHaveLength(2);
  expect(actions).not.toContain("list_imports");
  await page.locator("#printTopperCertificate").click();
