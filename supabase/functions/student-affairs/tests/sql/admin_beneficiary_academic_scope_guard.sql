@@ -128,7 +128,7 @@ begin
     raise exception 'General Admin academic scope update was not applied';
   end if;
 end
-$;
+$$;
 
 -- A delegated beneficiary manager may still update unrelated permissions on an
 -- actively granted account, provided every academic field remains identical.
@@ -154,7 +154,7 @@ begin
     raise exception 'Unrelated beneficiary update either changed the academic grant or was not applied';
   end if;
 end
-$;
+$$;
 
 reset role;
 select 'atomic academic beneficiary scope guard checks passed' as result;
