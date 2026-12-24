@@ -1914,7 +1914,7 @@ async function loadAcademicAccess(){
     const useSupervisor=view.checked&&(isCustom||schoolwide.checked);
     const useWide=useSupervisor&&schoolwide.checked;
     const useLeader=view.checked&&!useSupervisor&&subjectLeader?.checked===true;
-    const pairs=useSupervisor?selectedClasses.flatMap(className=>selectedSubjects.map(subjectName=>className+"\\u001f"+subjectName)):[];
+    const pairs=useSupervisor?selectedClasses.flatMap(className=>selectedSubjects.map(subjectName=>className+"\u001f"+subjectName)):[];
     save.disabled=true;
     try{
      await academicRequest("teacher_access_update",{
