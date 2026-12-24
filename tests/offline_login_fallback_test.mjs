@@ -124,7 +124,7 @@ test("ordinary teacher refresh preserves every cached shared-device account veri
     "function hasCompleteOfflineCredentialSnapshot(teacherRows, snapshot)",
     "async function loadSystemDataFromCloud()"
   );
-  const api = new Function(mapping + "\\nreturn { hasCompleteOfflineCredentialSnapshot, mapTeacherDirectoryPreservingOfflineCredentials };")();
+  const api = new Function(mapping + "\nreturn { hasCompleteOfflineCredentialSnapshot, mapTeacherDirectoryPreservingOfflineCredentials };")();
   const directory = [
     { name: "QA_TEACHER_A", role: "teacher", permissions: { category: "علوم", duty: true } },
     { name: "QA_TEACHER_B", role: "teacher", permissions: { category: "لغة انجليزية" } },
