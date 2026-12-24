@@ -195,11 +195,14 @@ assert.match(rules, /const subjectToGroups = \{[\s\S]*?'الدراسات الا�
   'Only Social Studies and This Is My Country open a Social release; linked subjects are beneficiaries only.');
 assert.match(rules, /if \(options\.scienceSpecialty === true \|\| options\.grade11Grouped === true\)[\s\S]*?if \(subject === 'الأحياء'\) return \['الفيزياء','الكيمياء','العلوم البيئية'\]/,
   'Subject-specific Science releases must include only their named specialist and Biology beneficiaries.');
-assert.match(rules, /const specialtyScopedScience = !legacyBiologyOnly && group\.groupId === 'science'[\s\S]*?\['الفيزياء','الكيمياء','العلوم البيئية'\]\.includes\(subjectKey\)[\s\S]*?!isCombinedScienceEvent/, and Environmental Science trigger specialty-scoped release tokens in Grades 9–11; Biology remains a shared beneficiary and unified Science releases the full cohort.');
+assert.match(rules, /const specialtyScopedScience = !legacyBiologyOnly && group\.groupId === 'science'[\s\S]*?\['الفيزياء','الكيمياء','العلوم البيئية'\]\.includes\(subjectKey\)[\s\S]*?!isCombinedScienceEvent/,
+  'Physics, Chemistry and Environmental Science trigger specialty-scoped release tokens in Grades 9–11; Biology remains a shared beneficiary and unified Science releases the full cohort.');
 assert.match(html, /const hasOfficialAssignments = Array\.isArray\(official\.assignments\)[\s\S]*?item\?\.inv1\?\.id[\s\S]*?item\?\.inv2\?\.id/,
   'The edit workspace must recognize hydrated legacy nested committee seats as an existing official distribution.');
-assert.match(rules, /const grade11GroupedScience = !legacyBiologyOnly && group\.groupId === 'science'[\s\S]*?event\.stageId === 'grade11'[\s\S]*?hasExplicitReleaseSubjectGroups/,subject groups must remain specialty-scoped.');
-assert.match(rules, /releaseScope: legacyBiologyOnly \? 'legacy-biology' :[\s\S]*?grade11GroupedScience \? 'grade11-specialty' :[\s\S]*?specialtyScopedScience \? 'science-specialty'/,e specialty scopes must be retained by each release row.');
+assert.match(rules, /const grade11GroupedScience = !legacyBiologyOnly && group\.groupId === 'science'[\s\S]*?event\.stageId === 'grade11'[\s\S]*?hasExplicitReleaseSubjectGroups/,
+  'Explicit Grade 11 subject groups must remain specialty-scoped.');
+assert.match(rules, /releaseScope: legacyBiologyOnly \? 'legacy-biology' :[\s\S]*?grade11GroupedScience \? 'grade11-specialty' :[\s\S]*?specialtyScopedScience \? 'science-specialty'/,
+  'Both Grade 11 grouped and standalone Science specialty scopes must be retained by each release row.');
 assert.match(rules, /scienceSpecialty: scope === 'science-specialty' \|\| scope === 'grade11-specialty'/,
   'A scoped release token must block only its actual specialty plus Biology beneficiaries.');
 assert.match(rules, /date, row\.groupId, row\.stageId, normalizeKey\(subjectKey\),\s*row\.releaseScope \|\| ''/,
