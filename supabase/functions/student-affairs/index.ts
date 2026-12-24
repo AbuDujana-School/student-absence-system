@@ -1160,16 +1160,16 @@ async function handle(req: Request) {
         return reply(403, { error: "تجهيز دليل الدخول دون اتصال متاح لمدير النظام العام فقط." });
       }
       const [{ data: users, error: usersError }, { data: adminSetting, error: adminError }] = await Promise.all([
-        db.from("teachers").select("name,role,pin_hash,pin_salt").in("role", ["teacher", "custom"]).order("name", { ascending: true }),
+        db.from("teachers").select("name,role,pin_hash,pin_salt").order("name", { ascending: true }),
         db.from("school_settings").select("value").eq("key", "admin_pin").maybeSingle(),
       ]);
       if (usersError || adminError) throw new Error("Unable to load offline login credential snapshot");
       const rows = (users || [])
         .filter((row: any) => typeof row.name === "string" && row.name.trim() &&
-          (row.role === "teacher" || row.role === "custom"))
+          (row.role == null || row.role === "teacher" || row.role === "custom"))
         .map((row: any) => ({
           name: row.name,
-          role: row.role,
+          role: row.role || "teacher",
           pin_hash: typeof row.pin_hash === "string" ? row.pin_hash : null,
           pin_salt: typeof row.pin_salt === "string" ? row.pin_salt : null,
         }));
