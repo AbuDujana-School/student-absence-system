@@ -142,6 +142,19 @@ export function validateAccessGrant(input:Record<string,unknown>) {
   }else if(classes.length||pairs.length)return{ok:false,error:"class_scope_requires_supervisor"};
   return{ok:true,subjects,classes,classSubjects:pairs};
 }
+export function effectiveAcademicPermission(permissions:Record<string,unknown>,key:string):unknown {
+  const overrides=permissions.additionalAdminOverrides;
+  if(permissions.additionalAdmin===true&&overrides&&typeof overrides==="object"&&!Array.isArray(overrides)
+    &&Object.prototype.hasOwnProperty.call(overrides,key))return (overrides as Record<string,unknown>)[key];
+  return permissions[key];
+}
+export function hasAcademicEntryPermission(permissions:Record<string,unknown>,isGeneralAdmin=false):boolean {
+  return isGeneralAdmin||effectiveAcademicPermission(permissions,"academicPerformance")===true;
+}
+export function hasAcademicSchoolReadPermission(permissions:Record<string,unknown>,isGeneralAdmin=false):boolean {
+  return !isGeneralAdmin&&hasAcademicEntryPermission(permissions,false)
+    &&effectiveAcademicPermission(permissions,"academicPerformanceScope")==="school_read";
+}
 const ACADEMIC_READ_ONLY_ACTIONS=new Set([
   "bootstrap","roster","student_timeline","period_analytics","period_comparison",
   "report_list","report_get","student_search"

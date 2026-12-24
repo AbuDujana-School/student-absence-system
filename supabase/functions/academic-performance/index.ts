@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { canImportAcademicClassSubject, canReadAcademicClass, canReadAcademicClassSubject, isAcademicReadOnlyAction, validAcademicYearLabel, validateAccessGrant } from "./access_policy.ts";
+import { canImportAcademicClassSubject, canReadAcademicClass, canReadAcademicClassSubject, hasAcademicEntryPermission, hasAcademicSchoolReadPermission, isAcademicReadOnlyAction, validAcademicYearLabel, validateAccessGrant } from "./access_policy.ts";
 import { parseAcademicWorkbook } from "./workbook_parser.ts";
 const SUPABASE_URL=Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -44,18 +44,6 @@ function stringArray(value:unknown):string[]{
 function denyScope():Scope{
  return{canView:false,canImport:false,canApprove:false,canManageAccess:false,schoolRead:false,classes:[],subjects:[],classSubjects:[],timetableVersionId:null};
 }
-function effectiveAcademicPermission(principal:Principal,key:string):unknown{
- const overrides=record(principal.permissions.additionalAdminOverrides)?principal.permissions.additionalAdminOverrides:{};
- if(principal.permissions.additionalAdmin===true&&Object.prototype.hasOwnProperty.call(overrides,key))return overrides[key];
- return principal.permissions[key];
-}
-function hasAcademicEntryPermission(principal:Principal):boolean{
- return principal.isGeneralAdmin||effectiveAcademicPermission(principal,"academicPerformance")===true;
-}
-function hasAcademicSchoolReadPermission(principal:Principal):boolean{
- return !principal.isGeneralAdmin&&hasAcademicEntryPermission(principal)
-  &&effectiveAcademicPermission(principal,"academicPerformanceScope")==="school_read";
-}
 function compactScope(principal:Principal,grant:Record<string,unknown>|null,data:Record<string,unknown>):Scope{
  const classes=stringArray(data.classes),subjects=stringArray(data.subjects),classSubjects=stringArray(data.class_subjects);
  const timetableVersionId=typeof data.active_timetable_id==="string"?data.active_timetable_id:null;
@@ -91,6 +79,9 @@ const SCOPE_ACTIONS=new Set([
 ]);
 async function authenticate(req:Request,action:string):Promise<Context|null>{
  const principal=await readPrincipal(req);if(!principal)return null;
+ if(!hasAcademicEntryPermission(principal.permissions,principal.isGeneralAdmin)){
+  return{principal,grant:null,scope:denyScope(),archive:{}};
+ }
  if(!SCOPE_ACTIONS.has(action)){
   return{principal,grant:null,scope:denyScope(),archive:{}};
  }
@@ -105,7 +96,7 @@ async function authenticate(req:Request,action:string):Promise<Context|null>{
  }
  const grant=record(data.grant)?data.grant:null;
  const archive=record(data.archive)?data.archive:{};
- const schoolRead=hasAcademicSchoolReadPermission(principal);
+ const schoolRead=hasAcademicSchoolReadPermission(principal.permissions,principal.isGeneralAdmin);
  if(!principal.isGeneralAdmin&&!grant?.can_view&&!schoolRead){
   return{principal,grant,scope:denyScope(),archive};
  }

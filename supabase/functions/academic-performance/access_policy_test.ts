@@ -1,5 +1,5 @@
 import { assertEquals } from "jsr:@std/assert@1";
-import { canImportAcademicClassSubject, canReadAcademicClass, canReadAcademicClassSubject, deriveAcademicScope, isAcademicReadOnlyAction, validAcademicYearLabel, validateAccessGrant } from "./access_policy.ts";
+import { canImportAcademicClassSubject, canReadAcademicClass, canReadAcademicClassSubject, deriveAcademicScope, hasAcademicEntryPermission, hasAcademicSchoolReadPermission, isAcademicReadOnlyAction, validAcademicYearLabel, validateAccessGrant } from "./access_policy.ts";
 
 Deno.test("general administrator gets school-wide visibility and import scope",()=>{
  const scope=deriveAcademicScope({type:"admin",name:"مدير النظام العام",isGeneralAdmin:true},null,
@@ -38,6 +38,16 @@ Deno.test("ungranted and custom principals have no academic scope",()=>{
  const scope=deriveAcademicScope({type:"custom",name:"مستخدم مخصص"},{can_view:true,can_import:true},
   [{matched_teacher_name:"مستخدم مخصص",subject:"مادة",class_sections:["1/9"]}],["1/9"]);
  assertEquals(scope.canView,false);assertEquals(scope.classes,[]);assertEquals(scope.classSubjects,[]);
+});
+Deno.test("entry access and global read scope require explicit permission, including additional-admin overrides",()=>{
+ assertEquals(hasAcademicEntryPermission({},false),false);
+ assertEquals(hasAcademicEntryPermission({academicPerformance:true},false),true);
+ assertEquals(hasAcademicEntryPermission({academicPerformance:true,additionalAdmin:true,additionalAdminOverrides:{academicPerformance:false}},false),false);
+ assertEquals(hasAcademicEntryPermission({academicPerformance:false,additionalAdmin:true,additionalAdminOverrides:{academicPerformance:true}},false),true);
+ assertEquals(hasAcademicSchoolReadPermission({academicPerformance:true,academicPerformanceScope:"school_read"},false),true);
+ assertEquals(hasAcademicSchoolReadPermission({academicPerformance:true,additionalAdmin:true,additionalAdminOverrides:{academicPerformance:true,academicPerformanceScope:"school_read"}},false),true);
+ assertEquals(hasAcademicSchoolReadPermission({academicPerformance:true,academicPerformanceScope:"assigned"},false),false);
+ assertEquals(hasAcademicSchoolReadPermission({},true),false);
 });
 Deno.test("non-general principals are limited to read-only API actions",()=>{
  for(const action of ["bootstrap","roster","student_timeline","period_analytics","period_comparison","report_list","report_get","student_search"])
