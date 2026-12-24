@@ -91,7 +91,7 @@ const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditi
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261221-daily-free-candidates-1';
 const movementEngineScriptHref = './exam-command-assignment-movement-engine.js?v=20261222-cross-duty-rotation-1';
 const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261222-cross-duty-rotation-2';
-const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261223-floor-monitor-period-selectors-1';
+const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261224-floor-monitor-reserve-checklist-1';
 const reserveManagerScriptHref = './exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1';
 const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261221-signature-word-native-2';
 assert.ok(officialPrintCenterScriptHref.endsWith('20261221-signature-word-native-2') &&
@@ -169,8 +169,18 @@ assert.ok(distributionManager.includes('function hasTeacherDayException') &&
 assert.ok(distributionManager.includes('if (hasTeacherDayException(teacher, keyDate))') &&
   distributionManager.includes('hasTeacherCorrectionRelease(teacher, keyDate, releaseMap)'),
   'Floor-monitor save must revalidate exception and correction-release eligibility.');
-assert.ok(reserveManager.includes('id="erm-manual-names"') && floorMonitorManager.includes('value="__other__"'),
-  'Manual name entry must remain available in both managers.');
+assert.ok(floorMonitorManager.includes('data-fm-teacher-choice') &&
+  floorMonitorManager.includes('fm-check-columns') &&
+  floorMonitorManager.includes('fm-candidate-group') &&
+  floorMonitorManager.includes('data-teacher-name') &&
+  floorMonitorManager.includes("person.subject || '').trim()") &&
+  floorMonitorManager.includes("person.nat || '').trim()") &&
+  reserveManager.includes('erm-check-columns'),
+  'Floor-monitor suggestions must use the same multi-select checklist pattern as reserve, showing the actual teacher name, specialty and nationality.');
+assert.ok(reserveManager.includes('id="erm-manual-names"') &&
+  floorMonitorManager.includes('data-fm-manual-names') &&
+  floorMonitorManager.includes('parseManualNames'),
+  'Manual batch name entry must remain available in both managers.');
 assert.ok(distributionManager.includes('!reserveDutyIds.has(teacher.id)') &&
   distributionManager.includes('!hasTeacherDayException(source, keyDate)'),
   'Floor-monitor candidates must exclude reserve duties and date exceptions.');
@@ -478,7 +488,7 @@ assert.ok(html.includes('src="' + interactiveEditorScriptHref + '"'),
 assert.ok(sw.includes("'" + interactiveEditorScriptHref + "'") &&
   sw.includes("'" + officialPrintCenterScriptHref + "'"),
   'The Service Worker must precache the exact versioned editor and print assets loaded by Exam Control');
-assert.match(sw, /const CACHE_NAME = 'abudujana-app-v391';/,
+assert.match(sw, /const CACHE_NAME = 'abudujana-app-v392';/,
   'The app-shell cache must advance when versioned Exam Control assets change');
 assert.ok(html.includes('لجنتين أو أكثر في اليوم نفسه') &&
   html.includes('التوزيع الجديد لا يسمح بهذا الاستثناء'),
@@ -1455,9 +1465,9 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v391['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v392['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v253['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v254['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -1875,7 +1885,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v391['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v392['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 
