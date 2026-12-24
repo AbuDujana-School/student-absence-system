@@ -113,7 +113,7 @@ begin
     'كشف الرياضيات','approved','toppers-test-1','{}'::jsonb,
     '{"pass_mark":5,"grade_definitions":[]}'::jsonb,'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
     '[]'::jsonb,'unassigned_confirmed',repeat('b',64),
-    2,2,0,0,'اختبار أوائل الصفوف','اختبار أوائل الصفوف',now()
+    3,3,0,0,'اختبار أوائل الصفوف','اختبار أوائل الصفوف',now()
   ) returning id into v_math_import_id;
 
   -- Class 10/3 is also part of the same grade. Student 9805 is currently
@@ -133,7 +133,7 @@ begin
   ) values
    (v_transfer_batch_id,'transfer-arabic.xlsx',repeat('d',64),1024,
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    v_transfer_batch_id::text||'/source/transfer-arabic.xlsx',1,0,0,'اختبار أوائل الصفوف'),
+    v_transfer_batch_id::text||'/source/transfer-arabic.xlsx',1,1,5,'اختبار أوائل الصفوف'),
    (v_transfer_batch_id,'transfer-math.xlsx',repeat('e',64),1024,
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     v_transfer_batch_id::text||'/source/transfer-math.xlsx',1,0,0,'اختبار أوائل الصفوف');
@@ -156,7 +156,7 @@ begin
     'كشف العربية','approved','toppers-test-1','{}'::jsonb,
     '{"pass_mark":50,"grade_definitions":[]}'::jsonb,'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
     '[]'::jsonb,'unassigned_confirmed',repeat('d',64),
-    0,0,0,0,'اختبار أوائل الصفوف','اختبار أوائل الصفوف',now())
+    1,1,0,0,'اختبار أوائل الصفوف','اختبار أوائل الصفوف',now())
   returning id into v_transfer_arabic_import_id;
 
   insert into academic_performance.academic_imports(
