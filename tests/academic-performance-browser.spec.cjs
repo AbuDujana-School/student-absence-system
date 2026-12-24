@@ -814,7 +814,7 @@ test("grade-wide toppers rank by raw final subject totals and open a full studen
  await expect(page.locator("#certificateRank")).toContainText(/(1|١)/);
  await expect(page.locator("#certificateStudentName")).toHaveText("طالب المجموع الأعلى");
  await expect(page.locator("#certificateClassName")).toContainText("التاسع");
- await expect(page.locator("#certificateSubjects tbody tr")).toHaveCount(2);
+ await expect(page.locator("#certificateSubjects tr")).toHaveCount(2);
  await expect(page.locator("#certificateSubjects")).toContainText("اللغة العربية");
  await expect(page.locator("#certificateSubjects")).toContainText("الرياضيات");
  await expect(page.locator("#certificateSubjects")).toContainText(/(100|١٠٠)/);

@@ -1262,8 +1262,15 @@ async function transitionPlan(planId,status){
  catch(error){alert(error?.message||"تعذر تحديث حالة الخطة.");}
 }
 async function updatePlanAction(actionId,status,resultNote){
- try{await academicRequest("plan_action_update",{action_id:actionId,status,result_note:resultNote});improvementPlanActionDrafts.delete(String(actionId));improvementPlanCache.delete($("academicTerm").value);await loadImprovementPlans(true);}
- catch(error){alert(error?.message||"تعذر تحديث الإجراء.");}
+ try{
+  await academicRequest("plan_action_update",{action_id:actionId,status,result_note:resultNote});
+  const draft=improvementPlanActionDrafts.get(String(actionId))||{};
+  delete draft.status;delete draft.resultNote;
+  if(Object.keys(draft).length)improvementPlanActionDrafts.set(String(actionId),draft);
+  else improvementPlanActionDrafts.delete(String(actionId));
+  improvementPlanCache.delete($("academicTerm").value);
+  await loadImprovementPlans(true);
+ }catch(error){alert(error?.message||"تعذر تحديث الإجراء.");}
 }
 async function addPlanEvidence(actionId,evidenceType,evidenceNote){
  const kind=String(evidenceType||"").trim(),note=String(evidenceNote||"").trim();
