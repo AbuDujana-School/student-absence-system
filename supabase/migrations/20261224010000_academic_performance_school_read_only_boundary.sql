@@ -145,38 +145,20 @@ begin
       end if;
 
     elsif v_entry_allowed and v_teacher_role='teacher' then
-      -- Ignore legacy import/approval/subject-leader flags. Assigned scope is
-      -- always rebuilt from this teacher's exact matched timetable pairs.
-      select jsonb_build_object(
-        'teacher_id',a.teacher_id,'teacher_name_snapshot',a.teacher_name_snapshot,
-        'can_view',a.can_view,'can_import',false,'can_approve',false,
+      -- The main beneficiary permission and its explicit scope selector are
+      -- the sole access controls for teachers. Legacy teacher_access rows are
+      -- retained for audit/history but cannot override the current assignment
+      -- scope or restore any import/approval capability.
+      v_grant:=jsonb_build_object(
+        'teacher_id',p_teacher_id,'teacher_name_snapshot',p_teacher_name,
+        'can_view',true,'can_import',false,'can_approve',false,
         'is_subject_leader',false,'is_supervisor',false,'is_schoolwide_reader',false,
         'allowed_subject_names','[]'::jsonb,
-        'allowed_class_names','[]'::jsonb,'allowed_class_subjects','[]'::jsonb,
-        'updated_by',a.updated_by,'updated_at',a.updated_at
-      ) into v_grant
-      from academic_performance.teacher_access a
-      where a.teacher_id=p_teacher_id and a.is_supervisor=false;
-
-      if v_grant is null then
-        v_grant:=jsonb_build_object(
-          'teacher_id',p_teacher_id,'teacher_name_snapshot',p_teacher_name,
-          'can_view',true,'can_import',false,'can_approve',false,
-          'is_subject_leader',false,'is_supervisor',false,'is_schoolwide_reader',false,
-          'allowed_subject_names','[]'::jsonb,
-          'allowed_class_names','[]'::jsonb,'allowed_class_subjects','[]'::jsonb
-        );
-      end if;
-      if coalesce((v_grant->>'can_view')::boolean,false) then
-        v_scope:=public.academic_performance_get_timetable_scope(
-          null,p_teacher_name,false,false,'{}'::text[]
-        );
-      else
-        v_scope:=jsonb_build_object(
-          'active_timetable_id',null,'school_classes','[]'::jsonb,
-          'classes','[]'::jsonb,'subjects','[]'::jsonb,'class_subjects','[]'::jsonb
-        );
-      end if;
+        'allowed_class_names','[]'::jsonb,'allowed_class_subjects','[]'::jsonb
+      );
+      v_scope:=public.academic_performance_get_timetable_scope(
+        null,p_teacher_name,false,false,'{}'::text[]
+      );
     else
       v_grant:=null;
       v_scope:=jsonb_build_object(
