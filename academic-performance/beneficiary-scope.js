@@ -102,6 +102,8 @@
 
   function updateModeHint(host) {
     const scope = document.getElementById("perm_p_academicPerformanceScope")?.value || "assigned";
+    const entry = document.getElementById("perm_p_academicPerformance");
+    host.hidden = !entry?.checked || scope === "school_read";
     const hint = host.querySelector("[data-mode-hint]");
     if (!hint) return;
     if (scope === "subject_wide") {
