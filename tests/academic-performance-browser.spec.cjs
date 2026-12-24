@@ -881,7 +881,7 @@ test("excelling and toppers surfaces stay hidden until the deployed backend adve
   const body=route.request().postDataJSON();actions.push(body.action);
   const result=body.action==="bootstrap"?{
    principal:{type:"admin",name:"مدير النظام العام",is_general_admin:true},
-   capabilities:{can_view:true,can_view_schoolwide:true,can_view_grade_toppers:true,can_import:true,can_approve:true,can_manage_access:true},
+   capabilities:{can_view:true,can_view_schoolwide:true,can_import:true,can_approve:true,can_manage_access:true},
    scope:{classes:["9/1"],subjects:["اللغة العربية"],class_subjects:["9/1\u001fاللغة العربية"]},
    archive:{academic_years:[{id:"year",label:"2026/2027",status:"active"}],
     academic_periods:[{id:"period",academic_year_id:"year",term_code:"first",status:"active"}],
