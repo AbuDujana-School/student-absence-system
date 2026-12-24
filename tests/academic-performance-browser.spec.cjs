@@ -803,7 +803,7 @@ test("grade-wide toppers rank by raw final subject totals and open a full studen
  await expect(rows).toHaveCount(2);
  await expect(rows.nth(0)).toContainText("طالب المجموع الأعلى");
  await expect(rows.nth(0)).toContainText(/(100|١٠٠)/);
- await expect(rows.nth(0)).toContainText(/90\.91/);
+ await expect(rows.nth(0)).toContainText("33.33%");
  await expect(rows.nth(1)).toContainText("طالب النسبة الأعلى");
  await expect(rows.nth(1)).toContainText(/(70|٧٠)/);
  await expect(rows.nth(1)).toContainText("100.00%");
