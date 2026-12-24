@@ -219,7 +219,7 @@ test("a corrupt workbook does not prevent parsing the remaining files and approv
  ]);
  await page.locator("#processFiles").click();await expect(page.locator("#resultsPanel")).toBeVisible({timeout:15000});
  const displayedFileCount=await page.locator("#fileCount").innerText();const normalizedFileCount=displayedFileCount.replace(/[٠-٩]/g,digit=>String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));expect(normalizedFileCount).toBe("2 ملفات");await expect(page.locator(".ap-file-card-error")).toContainText("ملف Excel تجريبي تالف");
- await expect(page.locator(".ap-file-card:not(.ap-file-card-error)")).toContainText("درجة رقمية");
+ await expect(page.locator("article.ap-file-card:not(.ap-file-card-error)")).toContainText("درجة رقمية");
  await expect(page.locator("#stageFiles")).toBeDisabled();await expect(page.locator("#processingTitle")).toContainText("اكتملت الدفعة");
 });
 test("reuses the existing app session and populates academic context from the scoped archive",async({page})=>{
@@ -281,7 +281,7 @@ test("reuses the existing app session and populates academic context from the sc
  expect(storage).toEqual({session:token,local:null});
 });
 
-test("student profile preserves names, classes and results from grades 9 through 12",async({page})=>{
+test("teacher sees only assigned-class results and the approved longitudinal student history",async({page})=>{
  const token="b".repeat(64);
  await page.addInitScript(value=>sessionStorage.setItem("abuDujana_appSession",value),token);
  const actions=[];
@@ -290,7 +290,7 @@ test("student profile preserves names, classes and results from grades 9 through
    await route.fulfill({status:204,headers:{"access-control-allow-origin":"*","access-control-allow-methods":"POST, OPTIONS","access-control-allow-headers":"authorization, apikey, content-type"}});return;
   }
   const body=route.request().postDataJSON();actions.push(body.action);
-  const common={principal:{type:"teacher",name:"معلم اختبار"},capabilities:{can_view:true,can_import:false,can_approve:false,can_manage_access:false},
+  const common={principal:{type:"teacher",name:"معلم اختبار"},capabilities:{can_view:true,can_import:false,can_approve:false,can_manage_access:false,school_read:false},
    scope:{classes:["1/9","1/10","1/11","1/12"],subjects:["اللغة العربية"]},
    archive:{academic_years:[{id:"year-2026",label:"2026/2027",status:"active"}],
     academic_periods:[
@@ -300,11 +300,6 @@ test("student profile preserves names, classes and results from grades 9 through
     academic_subjects:[{id:"subject-ar",name:"اللغة العربية",aliases:[],is_active:true}],school_classes:[],active_timetable:null}};
   let result={};
   if(body.action==="bootstrap")result=common;
-  else if(body.action==="list_imports")result={imports:[
-   {id:"new-ar",class_name:"1/9",subject_id:"ar",subject_name:"اللغة العربية",status:"approved",row_count:200,matched_count:197,ambiguous_count:1,unmatched_count:2},
-   {id:"old-ar",class_name:"1/9",subject_id:"ar",subject_name:"اللغة العربية",status:"superseded",row_count:999,matched_count:0,ambiguous_count:0,unmatched_count:999},
-   {id:"new-math",class_name:"1/9",subject_id:"math",subject_name:"الرياضيات",status:"review",row_count:150,matched_count:148,ambiguous_count:1,unmatched_count:1}
-  ]};
   else if(body.action==="student_search")result={students:[{id:105,student_name:"الاسم الحالي للطالب",class_name:"1/12"}]};
   else if(body.action==="period_analytics")result={analytics:{summary:{student_count:201,total_results:402,subject_count:4,class_count:2,pass_rate:85.2,average_normalized_score:79.5,students_at_risk:23,students_at_risk_multi_subject:8},
    grade_counts:{"أ":100,"ب":120,"ج":150,"د":32},
@@ -316,11 +311,6 @@ test("student profile preserves names, classes and results from grades 9 through
   else if(body.action==="period_comparison")result={comparison:{periods:[{academic_year_label:"2026/2027",term_code:"first",student_count:201,result_count:402,pass_rate:85.2,average_normalized_score:79.5},{academic_year_label:"2026/2027",term_code:"second",student_count:198,result_count:396,pass_rate:87.1,average_normalized_score:80.4}],
    cohort:{shared_student_count:180,union_student_count:219,overlap_rate:82.2},
    subjects:[{academic_year_label:"2026/2027",term_code:"first",class_name:"1/9",subject_name:"اللغة العربية",student_count:25,result_count:25,pass_rate:88,average_normalized_score:80}]}};
-
-
-  else if(body.action==="import_detail")result={detail:{analytics:{total_rows:200,included_students:197,pass_rate:93.4,average:88.5,absent:3,unresolved:0,grade_counts:{"أ":50,"ب":70},grade_scale_configured:true},
-   review:{rows:[{id:"00000000-0000-4000-8000-000000000001",source_row_number:2,student_name_snapshot:"طالب تجريبي",student_class_name_snapshot:"1/9",score:92,max_score:100,grade_label_snapshot:"أ",result_status:"included",match_status:"matched",candidate_ids:[]}],next_offset:null}},context:{class_name:"1/9",subject_name:"اللغة العربية"}};
-  else if(body.action==="grade_students")result={students:{rows:[{student_name:"طالب مجيد",class_name:"1/9",score:92,max_score:100}],total_count:1,next_offset:null},context:{class_name:"1/9"}};
   else if(body.action==="student_timeline")result={timeline:{student_id:105,current_student:{student_id:105,current_name:"الاسم الحالي للطالب",current_class_name:"1/12"},total_count:4,next_offset:null,records:[
    {academic_year_label:"2026/2027",term_code:"first",class_name:"1/9",subject_name:"اللغة العربية",source_name_snapshot:"اسم الطالب في التاسع",matched_student_name_snapshot:"الاسم الحالي للطالب",score:70,max_score:100,normalized_score:70,grade_label:"ج",result_status:"included",import_status:"approved"},
    {academic_year_label:"2027/2028",term_code:"first",class_name:"1/10",subject_name:"اللغة العربية",source_name_snapshot:"اسم الطالب في العاشر",matched_student_name_snapshot:"الاسم الحالي للطالب",score:78,max_score:100,normalized_score:78,grade_label:"ب",result_status:"included",import_status:"approved"},
@@ -330,10 +320,9 @@ test("student profile preserves names, classes and results from grades 9 through
   await route.fulfill({status:200,headers:{"access-control-allow-origin":"*","content-type":"application/json"},body:JSON.stringify(result)});
  });
  await page.goto(origin+"/academic-performance/academic-performance.html");
- await expect(page.locator("#overviewSubjects")).toHaveText(/^(2|٢)$/);
- await expect(page.locator("#overviewRows")).toHaveText(/^(350|٣٥٠)$/);
- await expect(page.locator("#overviewUnmatched")).toHaveText(/^(5|٥)$/);
- await expect(page.locator("#overviewApproved")).toHaveText(/^(1|١)$/);
+ await expect(page.locator("#academicReportsPanel")).toBeVisible();
+ await expect(page.locator("#academicFilesPanel")).toBeHidden();
+ await expect(page.locator("#improvementPlansPanel")).toBeHidden();
  await page.locator("#analyticsClass").selectOption("1/9");
  await page.getByRole("button",{name:"تحميل تحليل الفترة"}).click();
  await expect(page.locator(".ap-review-metric")).toHaveCount(6);
@@ -346,14 +335,6 @@ test("student profile preserves names, classes and results from grades 9 through
  await page.locator(".ap-risk-student").click();
  await expect(page.locator("#historyTimeline")).toBeVisible();
  await expect(page.locator(".ap-history-record")).toHaveCount(4);
- await page.getByRole("button",{name:"مراجعة"}).first().click();
- await expect(page.locator("#importDetailPanel .ap-review-metric").first()).toContainText(/(200|٢٠٠)/);
- await expect(page.locator(".ap-review-table")).toBeVisible();
- await page.locator(".ap-grade-chip").first().click();
- await expect(page.locator(".ap-grade-student")).toHaveCount(1);
- await expect(page.locator("#importDetailPanel")).toContainText("طالب مجيد");
- await page.getByRole("button",{name:"العودة إلى مراجعة المادة"}).click();
- await expect(page.locator(".ap-review-table")).toBeVisible();
  await page.locator("#historyClass").selectOption("1/12");
  await page.locator("#historyQuery").fill("الاسم الحالي");
  await page.locator("#searchStudent").click();
@@ -366,6 +347,8 @@ test("student profile preserves names, classes and results from grades 9 through
  await expect(page.locator("#historyRecords")).toContainText("اسم الطالب في الحادي عشر");
  await expect(page.locator("#historyRecords")).toContainText("اسم الطالب في الثاني عشر");
  expect(actions).toContain("student_search");expect(actions).toContain("student_timeline");
+ for(const forbidden of ["list_imports","import_detail","import_review","grade_students","plan_list","plan_save","plan_approve"])
+  expect(actions).not.toContain(forbidden);
 });
 
 test("approval stays blocked until timetable teacher assignment is verified",async({page})=>{
@@ -619,19 +602,20 @@ test("premium academic workspace adapts its navigation and layout across desktop
  expect(phone.scroll).toBeLessThanOrEqual(phone.width);
  expect(phone.shellWidth).toBeLessThanOrEqual(phone.width);
  await expect(page.locator("#excelFiles")).toBeAttached();
- await expect(page.locator("#processFiles")).toBeVisible();
+ await expect(page.locator("#academicFilesPanel")).toBeHidden();
+ await expect(page.locator("#processFiles")).toBeHidden();
  await expect(page.locator("#studentHistoryPanel")).toBeVisible();
 });
 
 
 test("improvement plans stay drafts until approval and retain action evidence",async({page})=>{
- const token="f".repeat(64);let planStatus="none",actionStatus="pending",evidence=[],evidenceRequests=0,actionUpdateRequests=0,actionUpdatePayload=null,planEvidenceDialog=null,planDialogs=[];
+ const token="f".repeat(64);let planStatus="none",actionStatus="pending",evidence=[],evidenceRequests=0,actionUpdateRequests=0,actionUpdatePayload=null,planEvidenceDialog=null,planDialogs=[],apiActions=[];
  const planId="11111111-1111-4111-8111-111111111111",actionId="22222222-2222-4222-8222-222222222222";
  await page.addInitScript(value=>sessionStorage.setItem("abuDujana_appSession",value),token);
  await page.on("dialog",async dialog=>{planEvidenceDialog=dialog.message();planDialogs.push(dialog.message());await dialog.dismiss();});
  await page.route("**/functions/v1/academic-performance",async route=>{
   if(route.request().method()==="OPTIONS"){await route.fulfill({status:204,headers:{"access-control-allow-origin":"*","access-control-allow-methods":"POST, OPTIONS","access-control-allow-headers":"authorization, apikey, content-type"}});return;}
-  const body=route.request().postDataJSON();let result={};
+  const body=route.request().postDataJSON();apiActions.push(body.action);let result={};
   if(body.action==="bootstrap")result={principal:{type:"admin",name:"مدير النظام العام",is_general_admin:true},
    capabilities:{can_view:true,can_import:true,can_approve:true,can_manage_access:true},
    scope:{classes:["1/9"],subjects:["اللغة العربية"],class_subjects:["1/9\u001fاللغة العربية"]},
@@ -690,6 +674,7 @@ test("improvement plans stay drafts until approval and retain action evidence",a
  await expect(evidenceType).toHaveValue("سجل متابعة");
  await expect(evidenceNote).toHaveValue("تم توثيق نتائج المتابعة");
  await evidenceButton.click();
+ await expect.poll(()=>apiActions).toContain("plan_evidence_add");
  expect(planEvidenceDialog,"unexpected plan dialog: "+planDialogs.join(" | ")).toBeNull();
  await expect.poll(()=>evidenceRequests).toBe(1);
  await expect(page.locator("#improvementPlansStatus")).toContainText("تم حفظ الشاهد");
