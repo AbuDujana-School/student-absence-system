@@ -371,8 +371,8 @@ async function handle(req:Request):Promise<Response>{
    const allowedSubjects=stringArray(body.allowed_subject_names);
    const allowedClasses=stringArray(body.allowed_class_names);
    const allowedPairs=stringArray(body.allowed_class_subjects);
-   if((canImport||canApprove)&&!canView)return reply(400,{error:"صلاحية الاستيراد أو الاعتماد تتطلب تفعيل الاطلاع."});
-   if(isSubjectLeader&&!allowedSubjects.length)return reply(400,{error:"حدد مادة واحدة على الأقل للمعلم الأول."});
+   if(canImport||canApprove)return reply(400,{error:"الاستيراد والاعتماد مخصصان لمدير النظام العام ولا يمكن منحهما عبر صلاحيات المستفيد."});
+   if(isSubjectLeader)return reply(400,{error:"نطاق المعلم الأول يُحدد من صلاحيات الاطلاع أو من تفويض الاطلاع المدرسي الشامل، ولا ينشئ صلاحية إدارة."});
    if(isSupervisor&&(!canView||canImport||canApprove||isSubjectLeader||!allowedClasses.length||!allowedSubjects.length||!allowedPairs.length))
     return reply(400,{error:"صلاحية المشرف تتطلب نطاقاً محدداً للصفوف والمواد، وهي للقراءة فقط."});
    if(!isSupervisor&&(allowedClasses.length||allowedPairs.length))return reply(400,{error:"نطاق الشعب الخاص بالمشرف لا يطبق على حساب المعلم."});
