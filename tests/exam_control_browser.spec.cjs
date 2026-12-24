@@ -26029,30 +26029,6 @@ test("single-day Print Center filter follows WhatsApp day-button touchend in mob
 });
 
 
-test("single-day Print Center buttons remain selectable in touchend-only mobile WebViews", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.clock.setFixedTime(new Date("2026-12-20T04:00:00.000Z"));
-  await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
-  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  await page.locator("#btn-print-menu").click();
-  await page.locator("#official-print-date-mode").selectOption("single");
-
-  await page.locator('[data-official-print-date="2026/12/23"]').evaluate(element => {
-    const rect = element.getBoundingClientRect();
-    const touch = new Touch({
-      identifier: 93, target: element,
-      clientX: rect.left + rect.width / 2,
-      clientY: rect.top + rect.height / 2
-    });
-    element.dispatchEvent(new TouchEvent("touchend", {
-      bubbles: true, cancelable: true, changedTouches: [touch], touches: [], targetTouches: []
-    }));
-  });
-
-  await expect(page.locator("#official-print-date-single")).toHaveValue("2026/12/23");
-  await expect(page.locator('[data-official-print-date="2026/12/23"]')).toHaveAttribute("aria-pressed", "true");
-});
-
 test("all populated official Print Center reports preview on desktop", async ({ page }) => {
   test.setTimeout(120000);
   await page.setViewportSize({ width: 1280, height: 900 });
