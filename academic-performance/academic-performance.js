@@ -1894,7 +1894,10 @@ async function loadAcademicAccess(){
     schoolwide.checked=true;if(subjectLeader)subjectLeader.checked=false;view.checked=true;sync();
    });
    card.append(selectAll);
-   const save=el("button","ap-primary ap-access-save","حفظ نطاق الاطلاع لـ "+String(beneficiary.name||"المستفيد"));
+   const saveLabel=isCustom
+    ?"حفظ نطاق المشرف "+String(beneficiary.name||"المستخدم")
+    :"حفظ صلاحيات "+String(beneficiary.name||"المعلم");
+   const save=el("button","ap-primary ap-access-save",saveLabel);
    save.type="button";
    save.addEventListener("click",async()=>{
     const selectedClasses=[...classSelect.selectedOptions].map(item=>item.value);
