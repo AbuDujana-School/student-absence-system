@@ -25729,12 +25729,12 @@ test("legacy approved Science correction keys remain visible in the general teac
     { status: "release", date }
   ];
   payload.gradingReleaseDecisions = Object.fromEntries([
-    decision("legacy-physics-exam", "الفيزياء", "science-physics", "2026/12/21"),
-    decision("legacy-chemistry-exam", "الكيمياء", "science-chemistry", "2026/12/23"),
+    decision("legacy-physics-exam", "الفيزياء", "science-physics", "2026/12/29"),
+    decision("legacy-chemistry-exam", "الكيمياء", "science-chemistry", "2026/12/28"),
     // Environmental Science was previously persisted under the Biology cohort ID.
     decision("legacy-environment-exam", "العلوم البيئية", "science-biology", "2026/12/27"),
     // Honor an already-approved Biology row, but do not make Biology a new trigger.
-    decision("legacy-biology-exam", "الأحياء", "science-biology", "2026/12/29"),
+    decision("legacy-biology-exam", "الأحياء", "science-biology", "2026/12/24"),
     decision("legacy-national-exam", "هذا وطني", "social", "2026/12/21")
   ]);
   const calls = await openExam(page, { role: "admin", payload });
@@ -25754,16 +25754,16 @@ test("legacy approved Science correction keys remain visible in the general teac
     return {
       rows,
       physics: {
-        own: released("legacy-physics-teacher", "2026/12/21"),
-        biologyBeneficiary: released("legacy-biology-teacher", "2026/12/21"),
-        chemistryUnaffected: !released("legacy-chemistry-teacher", "2026/12/21"),
-        environmentUnaffected: !released("legacy-environment-teacher", "2026/12/21")
+        own: released("legacy-physics-teacher", "2026/12/29"),
+        biologyBeneficiary: released("legacy-biology-teacher", "2026/12/29"),
+        chemistryUnaffected: !released("legacy-chemistry-teacher", "2026/12/29"),
+        environmentUnaffected: !released("legacy-environment-teacher", "2026/12/29")
       },
       chemistry: {
-        own: released("legacy-chemistry-teacher", "2026/12/23"),
-        biologyBeneficiary: released("legacy-biology-teacher", "2026/12/23"),
-        physicsUnaffected: !released("legacy-physics-teacher", "2026/12/23"),
-        environmentUnaffected: !released("legacy-environment-teacher", "2026/12/23")
+        own: released("legacy-chemistry-teacher", "2026/12/28"),
+        biologyBeneficiary: released("legacy-biology-teacher", "2026/12/28"),
+        physicsUnaffected: !released("legacy-physics-teacher", "2026/12/28"),
+        environmentUnaffected: !released("legacy-environment-teacher", "2026/12/28")
       },
       environment: {
         own: released("legacy-environment-teacher", "2026/12/27"),
@@ -25772,10 +25772,10 @@ test("legacy approved Science correction keys remain visible in the general teac
         chemistryUnaffected: !released("legacy-chemistry-teacher", "2026/12/27")
       },
       biology: {
-        own: released("legacy-biology-teacher", "2026/12/29"),
-        physicsUnaffected: !released("legacy-physics-teacher", "2026/12/29"),
-        chemistryUnaffected: !released("legacy-chemistry-teacher", "2026/12/29"),
-        environmentUnaffected: !released("legacy-environment-teacher", "2026/12/29")
+        own: released("legacy-biology-teacher", "2026/12/24"),
+        physicsUnaffected: !released("legacy-physics-teacher", "2026/12/24"),
+        chemistryUnaffected: !released("legacy-chemistry-teacher", "2026/12/24"),
+        environmentUnaffected: !released("legacy-environment-teacher", "2026/12/24")
       },
       national: {
         socialTeacher: released("legacy-social-teacher", "2026/12/21"),
@@ -25784,16 +25784,16 @@ test("legacy approved Science correction keys remain visible in the general teac
     };
   });
   expect(result.rows["legacy-physics-exam"]).toMatchObject({
-    status: "released", date: "2026/12/21", groupId: "science", scope: "science-specialty"
+    status: "released", date: "2026/12/29", groupId: "science", scope: "science-specialty"
   });
   expect(result.rows["legacy-chemistry-exam"]).toMatchObject({
-    status: "released", date: "2026/12/23", groupId: "science", scope: "science-specialty"
+    status: "released", date: "2026/12/28", groupId: "science", scope: "science-specialty"
   });
   expect(result.rows["legacy-environment-exam"]).toMatchObject({
     status: "released", date: "2026/12/27", groupId: "science", scope: "science-specialty"
   });
   expect(result.rows["legacy-biology-exam"]).toMatchObject({
-    status: "released", date: "2026/12/29", groupId: "science", scope: "legacy-biology"
+    status: "released", date: "2026/12/24", groupId: "science", scope: "legacy-biology"
   });
   expect(result.rows["legacy-national-exam"]).toMatchObject({
     status: "released", date: "2026/12/21", groupId: "social"
