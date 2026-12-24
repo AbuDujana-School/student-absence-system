@@ -128,7 +128,7 @@ test("generates, saves and reopens a scoped academic report without eager archiv
   else result={};
   await route.fulfill({status:200,headers:{"access-control-allow-origin":"*","content-type":"application/json"},body:JSON.stringify(result)});
  });
- await page.goto(origin+"/academic-performance/academic-performance.html");
+ await page.goto(origin+"/academic-performance/academic-performance.html?mode=admin&embed=1");
  await expect(page.locator("#academicReportsPanel")).toBeVisible();
  await page.getByRole("button",{name:"تحميل تحليل الفترة"}).click();
  await expect(page.locator("#periodGradeDonut svg")).toBeVisible();
@@ -375,7 +375,7 @@ test("approval stays blocked until timetable teacher assignment is verified",asy
   else if(body.action==="approve_import"){approved=true;result={ok:true,approval:{status:"approved"}};}
   await route.fulfill({status:200,headers:{"access-control-allow-origin":"*","content-type":"application/json"},body:JSON.stringify(result)});
  });
- await page.goto(origin+"/academic-performance/academic-performance.html");
+ await page.goto(origin+"/academic-performance/academic-performance.html?mode=admin&embed=1");
  await page.getByRole("button",{name:"مراجعة"}).click();
  const blocked=page.getByRole("button",{name:"استكمال شروط الاعتماد أولاً"});
  await expect(blocked).toBeDisabled();
@@ -629,7 +629,7 @@ test("improvement plans stay drafts until approval and retain action evidence",a
   else if(body.action==="plan_evidence_add"){evidenceRequests++;evidence.push({id:"e1",evidence_type:body.evidence_type,evidence_note:body.evidence_note,recorded_by:"مدير النظام",recorded_at:"2026-12-23"});result={evidence:evidence[0]};}
   await route.fulfill({status:200,headers:{"access-control-allow-origin":"*","content-type":"application/json"},body:JSON.stringify(result)});
  });
- await page.goto(origin+"/academic-performance/academic-performance.html");
+ await page.goto(origin+"/academic-performance/academic-performance.html?mode=admin&embed=1");
  await expect(page.locator("#improvementPlansPanel")).toBeVisible();
  await page.locator("#planTitle").fill("رفع التحصيل في اللغة العربية");
  await page.locator("#planFocus").fill("انخفاض نسبة النجاح");
