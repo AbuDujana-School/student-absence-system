@@ -96,7 +96,8 @@ Deno.test("admin settings query excludes admin_pin before data is returned", asy
   const { deps, calls } = fixture({ principal: admin, session: { principal: { type: "admin", name: admin.name } }, rows: [{ key: "duty_module", value: true }] });
   const response = await request({ table: "school_settings" }, deps);
   assertEquals(response.status, 200);
-  assert(calls.some(([name, column, value]) => name === "neq" && column === "key" && value === "admin_pin"));
+  assert(calls.some(([name, column, keys]) => name === "in" && column === "key" &&
+    Array.isArray(keys) && keys.join() === "duty_module,custom_categories"));
   assertEquals((await body(response)).rows, [{ key: "duty_module", value: true }]);
 });
 
@@ -157,10 +158,15 @@ Deno.test("additional administrator reads only explicitly granted gateway tables
   assertEquals(response.status, 200);
   assertEquals(calls.some(([name, column]) => name === "eq" && column === "name"), false);
 
-  const { deps: settingsDeps, calls: settingsCalls } = fixture({ principal: additional });
+  const { deps: settingsDeps, calls: settingsCalls } = fixture({
+    principal: additional,
+    rows: [{ key: "duty_module", value: { enabled: true, pin_secret: "never-return" } }],
+  });
   const settings = await request({ table: "school_settings" }, settingsDeps);
-  assertEquals(settings.status, 403);
-  assertEquals(settingsCalls.some(([name]) => name === "from"), false);
+  assertEquals(settings.status, 200);
+  assert(settingsCalls.some(([name, column, keys]) => name === "in" && column === "key" &&
+    Array.isArray(keys) && keys.join() === "duty_module,custom_categories"));
+  assertEquals((await body(settings)).rows, [{ key: "duty_module", value: { enabled: true } }]);
 });
 
 Deno.test("duty management reads schoolwide logs while daily-duty reporters are filtered to their own submissions", async () => {
