@@ -171,3 +171,25 @@ test("ordinary teacher refresh preserves every cached shared-device account veri
   assert.equal(api.hasCompleteOfflineCredentialSnapshot(directory, incomplete), false,
     "A partial admin verifier snapshot must never replace the device's complete cached credential set");
 });
+
+
+test("general-admin offline verifier refresh is not skipped after a teacher advances the sync manifest", () => {
+  const source = section(
+    "function shouldRefreshOfflineCredentialSnapshot(manifest, savedTeacherRevision, generalAdmin)",
+    "async function loadSystemDataFromCloud()"
+  );
+  const shouldRefresh = new Function(source + "\\nreturn shouldRefreshOfflineCredentialSnapshot;")();
+  assert.equal(shouldRefresh({ teachers: 8 }, null, true), true,
+    "A general administrator with no verifier snapshot must refresh even when a teacher previously synced");
+  assert.equal(shouldRefresh({ teachers: 8 }, 7, true), true,
+    "A newer teacher revision must trigger the protected credential refresh");
+  assert.equal(shouldRefresh({ teachers: 8 }, 8, true), false,
+    "A complete snapshot at the current teacher revision must not trigger repeated work");
+  assert.equal(shouldRefresh({ teachers: 8 }, 7, false), false,
+    "Ordinary teachers must never receive the credential snapshot action");
+  assert.equal(shouldRefresh({ teachers: 0 }, null, true), false,
+    "An invalid zero revision must fail closed");
+  assert.equal(shouldRefresh({ teachers: null }, null, true), false,
+    "A null teacher revision must fail closed");
+  assert.equal(shouldRefresh(null, null, true), false);
+});
