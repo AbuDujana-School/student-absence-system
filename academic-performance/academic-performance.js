@@ -179,11 +179,13 @@ function applyLiveBootstrap(data){
   ?"تُقرأ ملفات Excel داخل عامل مستقل، ثم تُرفع نسخها الأصلية إلى تخزين أكاديمي خاص. لا تعتمد أي نتيجة حتى تُحل المطابقات والأخطاء ويُوثق إسناد المعلم."
   :"تم تحميل الأرشيف ونطاق العرض. لا تظهر عمليات رفع النتائج أو اعتمادها إلا للمستخدمين المخولين.";
  const managerOnlySections=[
-  $("importWorkspace"),document.querySelector(".ap-context-card"),$("academicFilesPanel"),
-  $("importsPanel"),$("processingPanel"),$("improvementPlansPanel"),$("planDraftForm"),
+  $("importWorkspace"),$("academicFilesPanel"),$("improvementPlansPanel"),$("planDraftForm"),
   gradeScalePanel,$("academicAccessPanel")
  ];
  for(const section of managerOnlySections)if(section)section.hidden=!generalAdminNav;
+ if(!generalAdminNav){
+  for(const section of [$("processingPanel"),$("resultsPanel"),$("importsPanel")])if(section)section.hidden=true;
+ }
  const saveAcademicReport=$("saveAcademicReport");
  if(saveAcademicReport)saveAcademicReport.hidden=!generalAdminNav;
  $("periodComparisonPanel").hidden=!canViewNav;
@@ -224,7 +226,7 @@ async function loadAcademicBootstrap(){
  }
  updateSelection();
 
- if(data?.principal?.is_general_admin===true){
+ if(liveBootstrap?.principal?.is_general_admin===true){
   void loadGradeScale();
   void loadImports();
  }
@@ -275,21 +277,25 @@ $("academicYearSelect").addEventListener("change",()=>{
  updateSelection();
  $("periodAnalyticsResults").hidden=true;
  $("periodAnalyticsStatus").textContent="تغير العام الدراسي؛ حمّل تحليل الفترة الجديدة.";
- void loadGradeScale(true);
- void loadImports(true);
- void loadImprovementPlans(true);
+ if(liveBootstrap?.principal?.is_general_admin===true){
+  void loadGradeScale(true);
+  void loadImports(true);
+  void loadImprovementPlans(true);
+ }
 });
 $("academicTerm").addEventListener("change",()=>{
  updateSelection();
  $("periodAnalyticsResults").hidden=true;
  $("periodAnalyticsStatus").textContent="تغيرت الفترة؛ حمّل التحليل لقراءة نتائجها المعتمدة.";
- void loadGradeScale(true);
- void loadImports(true);
- void loadImprovementPlans(true);
+ if(liveBootstrap?.principal?.is_general_admin===true){
+  void loadGradeScale(true);
+  void loadImports(true);
+  void loadImprovementPlans(true);
+ }
 });
 $("classNameSelect").addEventListener("change",()=>{
  updateSelection();
- void loadGradeScale(true);
+ if(liveBootstrap?.principal?.is_general_admin===true)void loadGradeScale(true);
 });
 function renderFileResult(result,fileIndex){
  const card=document.createElement("article");

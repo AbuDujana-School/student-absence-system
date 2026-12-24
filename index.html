@@ -5473,8 +5473,8 @@ html.dark #classesGrid.pe-cols-4 .pe-grade-col[data-grade="12"] .pe-class-name,h
             <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="perm_security" class="accent-emerald-600"> أمان</label>
           </div>
           <div class="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3 dark:border-emerald-800 dark:bg-emerald-950/20 space-y-2 text-xs font-bold">
-            <label class="flex items-start gap-2 cursor-pointer"><input type="checkbox" id="perm_academicPerformance" class="mt-0.5 accent-emerald-700" onchange="document.getElementById('perm_academicPerformanceSchoolRead').disabled=!this.checked"> دخول منظومة التحصيل الدراسي — للعرض فقط</label>
-            <label class="flex items-start gap-2 cursor-pointer"><input type="checkbox" id="perm_academicPerformanceSchoolRead" class="mt-0.5 accent-emerald-700" disabled> اطلاع شامل على جميع الصفوف والمواد — قراءة فقط</label>
+            <label class="flex items-start gap-2 cursor-pointer"><input type="checkbox" id="perm_custom_academicPerformance" class="mt-0.5 accent-emerald-700" onchange="document.getElementById('perm_custom_academicPerformanceSchoolRead').disabled=!this.checked"> دخول منظومة التحصيل الدراسي — للعرض فقط</label>
+            <label class="flex items-start gap-2 cursor-pointer"><input type="checkbox" id="perm_custom_academicPerformanceSchoolRead" class="mt-0.5 accent-emerald-700" disabled> اطلاع شامل على جميع الصفوف والمواد — قراءة فقط</label>
             <p class="text-[10px] leading-5 text-slate-600 dark:text-slate-300">يمكن منح النطاق الشامل للمدير أو نائب المدير أو المعلم الأول دون منحه إدارة المنظومة.</p>
           </div>
           <button onclick="addCustomUser()" class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-5 py-3 rounded-2xl shadow-md active:scale-95">حفظ المستخدم</button>
@@ -13978,9 +13978,9 @@ async function addCustomUser() {
       reports: document.getElementById('perm_reports').checked,
       sync: document.getElementById('perm_sync').checked,
       security: document.getElementById('perm_security').checked,
-      academicPerformance: document.getElementById('perm_academicPerformance').checked,
-      academicPerformanceScope: document.getElementById('perm_academicPerformance').checked &&
-        document.getElementById('perm_academicPerformanceSchoolRead').checked ? 'school_read' : 'assigned'
+      academicPerformance: document.getElementById('perm_custom_academicPerformance').checked,
+      academicPerformanceScope: document.getElementById('perm_custom_academicPerformance').checked &&
+        document.getElementById('perm_custom_academicPerformanceSchoolRead').checked ? 'school_read' : 'assigned'
     };
     db.customUsers.push({ name, pin_hash: rec.hash, pin_salt: rec.salt, permissions });
     dirtySets.teachers.add(name);
