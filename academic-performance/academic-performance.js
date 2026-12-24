@@ -1143,7 +1143,7 @@ function renderImprovementPlans(plans){
    status.value=actionDraft.status??action.status;note.value=actionDraft.resultNote??action.result_note??"";note.placeholder="نتيجة التنفيذ / ملاحظات المتابعة";
    status.addEventListener("change",()=>setImprovementPlanActionDraft(action.id,{status:status.value}));
    note.addEventListener("input",()=>setImprovementPlanActionDraft(action.id,{resultNote:note.value}));
-   const canApprove=liveBootstrap?.principal?.is_general_admin===true||liveBootstrap?.capabilities?.can_approve===true;
+   const canApprove=liveBootstrap?.principal?.is_general_admin===true;
    const canUpdateAction=canApprove&&["approved","in_progress"].includes(plan.status);
    status.disabled=!canUpdateAction;note.disabled=!canUpdateAction;save.disabled=!canUpdateAction;
    save.type="button";save.addEventListener("click",()=>{const draft=improvementPlanActionDrafts.get(String(action.id))||{};const selectedStatus=draft.status??status.value??"pending";const selectedNote=draft.resultNote??note.value??"";void updatePlanAction(action.id,selectedStatus,selectedNote);});
@@ -1165,7 +1165,7 @@ function renderImprovementPlans(plans){
   }
   card.append(actions);
   const buttons=el("div","ap-plan-buttons");
-  const canApprove=liveBootstrap?.principal?.is_general_admin===true||liveBootstrap?.capabilities?.can_approve===true;
+  const canApprove=liveBootstrap?.principal?.is_general_admin===true;
   if(canApprove&&plan.status==="draft")buttons.append(planButton("اعتماد الخطة",()=>transitionPlan(plan.id,"approved")));
   if(canApprove&&plan.status==="approved")buttons.append(planButton("بدء التنفيذ",()=>transitionPlan(plan.id,"in_progress")));
   if(canApprove&&plan.status==="in_progress")buttons.append(planButton("إكمال الخطة",()=>transitionPlan(plan.id,"completed")));
