@@ -3187,18 +3187,12 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   await page.evaluate(() => window.openExamDistributionManager("settings"));
   await page.locator("#btn-floor-monitor-manager").click();
   await expect(page.locator("#modal-floor-monitor-manager")).toBeVisible();
-  await expect(page.locator('[data-fm-person-choice] option[value="__other__"]').first())
-    .toHaveText("آخر — اسم من خارج دليل المعلمين");
   await expect(page.locator("#floor-monitor-manager-content")).toContainText("اقتراحات المعلمين لمراقبة الدور");
   await expect(page.locator("#floor-monitor-manager-content input[data-fm-teacher-choice]").first()).toBeVisible();
   const floorDay = page.locator("[data-fm-day-card]").first();
-  const externalChoice = floorDay.locator("[data-fm-person-choice]").first();
-  await externalChoice.selectOption("__other__");
-  const externalInput = floorDay.locator("[data-fm-other-name]").first();
+  const externalInput = floorDay.locator("textarea[data-fm-manual-names]").first();
   await expect(externalInput).toBeVisible();
-  await externalInput.fill("مراقب خارجي للاختبار");
-  await floorDay.locator("[data-fm-add-person]").first().click();
-  await expect(floorDay.locator("[data-fm-person-row]").filter({ hasText:"مراقب خارجي للاختبار" })).toHaveCount(1);
+  await externalInput.fill("مراقب خارجي للاختبار\nمراقب خارجي ثانٍ");
   await floorDay.locator("[data-fm-save-day]").click();
   await expect.poll(() => calls.latestCloudPayload()?.floorMonitorAssignments || [])
     .toContainEqual(expect.objectContaining({
@@ -3211,8 +3205,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     const envelope = StorageManager.serialize();
     const official = envelope.schemaVersion === 8 ? envelope.officialSnapshot : envelope;
     return {
-      stored: state.floorMonitorAssignments.some(item =>
-        item.displayName === "مراقب خارجي للاختبار" && item.manualOnly === true
+      stored: ["مراقب خارجي للاختبار", "مراقب خارجي ثانٍ"].every(name =>
+        state.floorMonitorAssignments.some(item => item.displayName === name && item.manualOnly === true)
       ),
       inTeacherDirectory: [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]
         .some(person => person.name === "مراقب خارجي للاختبار"),
