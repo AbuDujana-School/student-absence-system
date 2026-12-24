@@ -178,7 +178,7 @@ test("general-admin offline verifier refresh is not skipped after a teacher adva
     "function shouldRefreshOfflineCredentialSnapshot(manifest, savedTeacherRevision, generalAdmin)",
     "async function loadSystemDataFromCloud()"
   );
-  const shouldRefresh = new Function(source + "\\nreturn shouldRefreshOfflineCredentialSnapshot;")();
+  const shouldRefresh = new Function(source + "\nreturn shouldRefreshOfflineCredentialSnapshot;")();
   assert.equal(shouldRefresh({ teachers: 8 }, null, true), true,
     "A general administrator with no verifier snapshot must refresh even when a teacher previously synced");
   assert.equal(shouldRefresh({ teachers: 8 }, 7, true), true,
@@ -192,4 +192,8 @@ test("general-admin offline verifier refresh is not skipped after a teacher adva
   assert.equal(shouldRefresh({ teachers: null }, null, true), false,
     "A null teacher revision must fail closed");
   assert.equal(shouldRefresh(null, null, true), false);
+  const sync = section("async function loadSystemDataFromCloud()", "async function saveSystemDataToCloud(");
+  assert.match(sync, /shouldRefreshOfflineCredentialSnapshot\(nextManifest, offlineCredentialSnapshotRevision, isGeneralAdminUser\(activeUser\)\)/);
+  assert.match(sync, /changedTables\.push\(\x27teachers\x27\)/);
+  assert.match(sync, /offlineCredentialSnapshotRevision = Number\(nextManifest\.teachers\)/);
 });
