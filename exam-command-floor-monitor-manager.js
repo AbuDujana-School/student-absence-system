@@ -197,11 +197,8 @@
                 const teacherId = String(person.id || '');
                 const checked = selectedIds.has(teacherId);
                 const specialty = String(person.subject || '').trim() || 'التخصص غير مسجل';
-                const knownHours = person.hours !== null && person.hours !== undefined &&
-                  person.hours !== '' && Number.isFinite(Number(person.hours));
-                const hoursLabel = knownHours ? 'النصاب: ' + Number(person.hours) + ' ساعة' : '';
                 const nationality = String(person.nat || '').trim();
-                const details = [specialty,nationality,hoursLabel].filter(Boolean).join(' • ');
+                const details = [specialty,nationality].filter(Boolean).join(' • ');
                 return '<label class="fm-check-item' + (checked ? ' fm-checked' : '') +
                   '" data-fm-candidate-row data-fm-candidate-id="' + esc(teacherId) + '">' +
                   '<input type="checkbox" data-fm-teacher-choice data-teacher-id="' + esc(teacherId) +
