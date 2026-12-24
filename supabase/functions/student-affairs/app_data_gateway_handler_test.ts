@@ -200,6 +200,40 @@ Deno.test("additional administrator with duty-management grant can read the scho
   assertEquals((await body(response)).rows.length, 1);
 });
 
+
+Deno.test("duty-assigned teachers read only their own duty reports through the app-session gateway", async () => {
+  const reporters = [
+    {
+      type: "teacher" as const,
+      name: "Teacher A",
+      permissions: { duty: true, dutyToday: false },
+    },
+    {
+      type: "teacher" as const,
+      name: "Teacher B",
+      permissions: { duty: false, dutyToday: true },
+    },
+  ];
+  for (const principal of reporters) {
+    const ownRow = {
+      id: principal.name,
+      class_name: "9/1",
+      reported_by: principal.name,
+    };
+    const { deps, calls } = fixture({
+      principal,
+      session: { principal: { type: "teacher", name: principal.name } },
+      rows: [ownRow],
+    });
+    const response = await request({ table: "duty_reports" }, deps);
+    assertEquals(response.status, 200);
+    assert(calls.some(([name, column, value]) =>
+      name === "eq" && column === "reported_by" && value === principal.name
+    ));
+    assertEquals((await body(response)).rows, [ownRow]);
+  }
+});
+
 Deno.test("additional administrator without duty-management grant and custom viewer cannot read the duty log", async () => {
   const principals = [
     {
