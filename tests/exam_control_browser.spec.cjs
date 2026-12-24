@@ -25751,8 +25751,22 @@ test("legacy approved Science correction keys remain visible in the general teac
     const rows = Object.fromEntries(plan.scheduleRows.map(row => [row.examId, {
       status: row.status, date: row.releaseDate, groupId: row.groupId, scope: row.releaseScope
     }]));
+    const groupDays = (groupId, teacherIds) => {
+      const groupTeachers = teacherIds.map(id => roster.find(teacher => teacher.id === id)).filter(Boolean);
+      return getTeacherGroupGradingReleaseEntries(
+        { id: groupId, teachers: groupTeachers }, plan.scheduleRows
+      ).map(entry => entry.date);
+    };
+    const directoryGroupDays = {
+      physics: groupDays("science-physics", ["legacy-physics-teacher"]),
+      chemistry: groupDays("science-chemistry", ["legacy-chemistry-teacher"]),
+      biology: groupDays("science-biology", ["legacy-biology-teacher"]),
+      environment: groupDays("science-environmental", ["legacy-environment-teacher"]),
+      social: groupDays("social", ["legacy-social-teacher", "legacy-national-teacher"])
+    };
     return {
       rows,
+      directoryGroupDays,
       physics: {
         own: released("legacy-physics-teacher", "2026/12/29"),
         biologyBeneficiary: released("legacy-biology-teacher", "2026/12/29"),
@@ -25811,5 +25825,14 @@ test("legacy approved Science correction keys remain visible in the general teac
     own: true, physicsUnaffected: true, chemistryUnaffected: true, environmentUnaffected: true
   });
   expect(result.national).toEqual({ socialTeacher: true, thisIsMyCountryTeacher: true });
+  // The directory splits Science into specialty groups, but all valid days must
+  // be rendered from the unified official Science release ledger.
+  expect(result.directoryGroupDays).toEqual({
+    physics: ["2026/12/29"],
+    chemistry: ["2026/12/28"],
+    biology: ["2026/12/24","2026/12/27","2026/12/28","2026/12/29"],
+    environment: ["2026/12/27"],
+    social: ["2026/12/21"]
+  });
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
