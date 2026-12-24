@@ -4776,6 +4776,7 @@
       var target = event.target && event.target.nodeType === 1
         ? event.target : (event.target && event.target.parentElement);
       if (!target || !target.closest) return false;
+      var printDayButton = target.closest('[data-official-print-date]');
       var dayButton = target.closest('[data-wa-date]');
       var copyButton = target.closest('[data-wa-copy]');
       var openButton = target.closest('[data-wa-open]');
@@ -4783,7 +4784,7 @@
       var previewButton = target.closest('[data-official-preview-kind]');
       var printButton = target.closest('[data-official-print-kind]');
       var wordButton = target.closest('[data-official-word-kind]');
-      var actionButton = dayButton || copyButton || openButton || grade12Button || previewButton || printButton || wordButton;
+      var actionButton = printDayButton || dayButton || copyButton || openButton || grade12Button || previewButton || printButton || wordButton;
       if (!actionButton) return false;
       // A touch tap can produce pointerup followed by a synthetic click. The
       // capture listener owns both events; suppress the duplicate click here
@@ -4801,6 +4802,11 @@
       event.stopPropagation();
       if (typeof event.stopImmediatePropagation === 'function') event.stopImmediatePropagation();
       try {
+        if (printDayButton) {
+          renderOfficialPrintSingleDates(printDayButton.getAttribute('data-official-print-date'));
+          updateDateFilterControls();
+          return true;
+        }
         if (dayButton) {
           renderWhatsAppDailyControls(dayButton.getAttribute('data-wa-date'));
           return true;
@@ -4862,7 +4868,7 @@
       var touch = event && event.changedTouches && event.changedTouches[0];
       if (!touch) return false;
       var actionSelector =
-        '[data-official-preview-kind],[data-official-print-kind],[data-preview-print],[data-preview-close],#btn-print-menu,#exam-viewer-print-center-button';
+        '[data-official-preview-kind],[data-official-print-kind],[data-official-print-date],[data-preview-print],[data-preview-close],#btn-print-menu,#exam-viewer-print-center-button';
       // Touch Events retain their original target even when the finger drifts
       // before release. Prefer that target; use hit-testing only as a fallback
       // for embedded browsers that retarget the event to a wrapper.
@@ -4881,7 +4887,7 @@
         cancelTouchEvent(event);
         return true;
       }
-      if (action.matches('[data-official-preview-kind],[data-official-print-kind]')) {
+      if (action.matches('[data-official-preview-kind],[data-official-print-kind],[data-official-print-date]')) {
         var proxy = {
           target:action,
           __examPrintCenterSource:'touchend',
