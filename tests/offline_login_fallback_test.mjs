@@ -166,6 +166,8 @@ test("ordinary teacher refresh preserves every cached shared-device account veri
       ? { ...row, pin_hash: null, pin_salt: null }
       : row),
   };
+  assert.equal(api.hasCompleteOfflineCredentialSnapshot(directory, emptyCredentialSnapshot), false,
+    "A snapshot with any missing PIN verifier must be rejected before replacing local credentials");
   const safeRefresh = api.buildOfflineCredentialByName(directory, emptyCredentialSnapshot, currentDb);
   assert.equal(safeRefresh.get("QA_TEACHER_A")?.pin_hash, "cached-a",
     "An empty cloud credential must never erase a valid cached offline verifier");
