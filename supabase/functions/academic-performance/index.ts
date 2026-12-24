@@ -1017,7 +1017,7 @@ async function handle(req:Request):Promise<Response>{
    const gradeClasses=scope.classes.filter(name=>name.split("/").map((part:string)=>part.trim()).includes(String(grade)));
    if(!gradeClasses.length)return reply(200,{coverage:{grade,stage_label:stageLabel,status:"no_classes",class_count:0,
     classes_without_timetable:0,expected_pair_count:0,covered_pair_count:0,missing_pair_count:0,
-    unmapped_pair_count:0,subjects:[],missing_pairs:[],unmapped_pairs:[],configured_scales:[]}});
+    unmapped_pair_count:0,subjects:[],missing_pairs:[],unmapped_pairs:[],configured_scales:[],subject_catalogue:[]}});
    const {data:period,error:periodError}=await db.schema("academic_performance").from("academic_periods")
     .select("id,academic_year_id,ends_on").eq("id",periodId).maybeSingle();
    if(periodError)throw periodError;
@@ -1132,7 +1132,7 @@ async function handle(req:Request):Promise<Response>{
    return reply(200,{coverage:{grade,stage_label:stageLabel,status:timetableTruncated?"timetable_truncated":!expected?"timetable_missing":classesWithoutTimetable?"partial":coveredPairCount===expected&&Array.from(pairMap.values()).every((pair:any)=>pair.mapping_status==="matched")?"complete":"partial",
     class_count:gradeClasses.length,classes_without_timetable:classesWithoutTimetable,expected_pair_count:expected,
     covered_pair_count:coveredPairCount,missing_pair_count:expected-coveredPairCount,
-    unmapped_pair_count:Array.from(pairMap.values()).filter((pair:any)=>pair.mapping_status!=="matched").length,\n    subject_catalogue:subjects.map((item:any)=>({id:item.id,name:item.name})),
+    unmapped_pair_count:Array.from(pairMap.values()).filter((pair:any)=>pair.mapping_status!=="matched").length,
     timetable_truncated:timetableTruncated,subjects:Array.from(subjectCoverage.values()).sort((a:any,b:any)=>String(a.subject_name).localeCompare(String(b.subject_name),"ar")),
     missing_pairs:missingPairs,missing_pairs_truncated:expected-coveredPairCount>missingPairs.length,
     unmapped_pairs:unmappedPairs,unmapped_pairs_truncated:Array.from(pairMap.values()).filter((pair:any)=>pair.mapping_status!=="matched").length>unmappedPairs.length,
