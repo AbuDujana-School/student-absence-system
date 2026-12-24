@@ -63,7 +63,7 @@ export function canMutateBeneficiaryAcademicScope(
   // A delegated administrator cannot edit any beneficiary record carrying an
   // active General-Admin academic entry grant. This fail-closed rule prevents
   // unrelated permission forms from rewriting or removing a school-read grant.
-  const hasProtectedGrant = currentFields[0].value === true || currentFields[2].value === true;
+  const hasProtectedGrant = currentFields[0].value === true || currentFields[3].value === true;
   if (hasProtectedGrant) return false;
 
   // Accounts without an active academic grant may still be edited for unrelated
