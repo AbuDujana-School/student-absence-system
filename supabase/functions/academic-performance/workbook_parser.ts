@@ -1,7 +1,9 @@
-// @deno-types="https://cdn.sheetjs.com/xlsx-0.20.3/package/types/index.d.ts"
-import * as XLSX from "https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs";
-import * as cptable from "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/cpexcel.full.mjs";
+import { XLSX as SheetJS, cptable } from "./vendor/xlsx.full.min.mjs";
 
+// Use the exact SheetJS CE 0.20.3 full build already shipped with the school UI.
+// Keeping the parser fully local makes the Edge bundle deterministic and retains
+// the legacy Excel codepage tables needed for older Arabic .xls workbooks.
+const XLSX = SheetJS;
 XLSX.set_cptable(cptable);
 
 export const MAX_FILE_BYTES = 25 * 1024 * 1024;
