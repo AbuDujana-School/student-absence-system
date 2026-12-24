@@ -9148,7 +9148,7 @@ const APP_SYNC_TABLES = ['classes','students','teachers','attendance','behaviors
 let lastLoadedCloudManifest = null;
 // In-memory only: after a device reload, the next general-admin sync refreshes
 // its shared offline verifier snapshot even if a teacher advanced the data manifest.
-let offlineCredentialSnapshotRevision = null;
+let offlineCredentialSnapshotRevisions = null;
 let localStorageFallbackSnapshot = false;
 let cloudWritesBlockedByManifestFailure = false;
 
@@ -9326,11 +9326,15 @@ function buildOfflineCredentialByName(teacherRows, offlineCredentialSnapshot, cu
   return credentials;
 }
 
-function shouldRefreshOfflineCredentialSnapshot(manifest, savedTeacherRevision, generalAdmin) {
+function shouldRefreshOfflineCredentialSnapshot(manifest, savedRevisions, generalAdmin) {
   if (!generalAdmin || !manifest) return false;
   const teacherRevision = Number(manifest.teachers);
-  if (!Number.isSafeInteger(teacherRevision) || teacherRevision < 1) return false;
-  return Number(savedTeacherRevision) !== teacherRevision;
+  const settingsRevision = Number(manifest.school_settings);
+  if (!Number.isSafeInteger(teacherRevision) || teacherRevision < 1 ||
+      !Number.isSafeInteger(settingsRevision) || settingsRevision < 1) return false;
+  return !savedRevisions ||
+    Number(savedRevisions.teachers) !== teacherRevision ||
+    Number(savedRevisions.school_settings) !== settingsRevision;
 }
 
 async function loadSystemDataFromCloud() {
@@ -9426,7 +9430,7 @@ async function loadSystemDataFromCloud() {
     // A non-admin may advance the general cloud manifest after reading the redacted
     // directory. Keep a separate in-memory marker so a later admin still refreshes
     // the complete offline PIN cache even when the table revisions now look current.
-    if (shouldRefreshOfflineCredentialSnapshot(nextManifest, offlineCredentialSnapshotRevision, isGeneralAdminUser(activeUser)) &&
+    if (shouldRefreshOfflineCredentialSnapshot(nextManifest, offlineCredentialSnapshotRevisions, isGeneralAdminUser(activeUser)) &&
         !changedTables.includes('teachers')) changedTables.push('teachers');
     const fullSync = changedTables.length === APP_SYNC_TABLES.length;
 
@@ -9676,7 +9680,10 @@ async function loadSystemDataFromCloud() {
       localStorageFallbackSnapshot = false;
       if (offlineCredentialSnapshot && nextManifest &&
           Number.isSafeInteger(Number(nextManifest.teachers))) {
-        offlineCredentialSnapshotRevision = Number(nextManifest.teachers);
+        offlineCredentialSnapshotRevisions = {
+          teachers: Number(nextManifest.teachers),
+          school_settings: Number(nextManifest.school_settings)
+        };
       }
     } else {
       saveToLocalStorageSafe();
