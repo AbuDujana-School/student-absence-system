@@ -506,15 +506,17 @@ test("custom supervisors see only read-only reports and cannot open improvement-
   await route.fulfill({status:200,headers:{"access-control-allow-origin":"*","content-type":"application/json"},body:JSON.stringify(result)});
  });
  await page.goto(origin+"/academic-performance/academic-performance.html");
- await expect(page.locator("#improvementPlansPanel")).toBeHidden();
+ await expect(page.locator("#improvementPlansPanel")).toBeVisible();
  await expect(page.locator("#planDraftForm")).toBeHidden();
  await expect(page.locator("#academicReportsPanel")).toBeVisible();
+ await page.locator("#loadImprovementPlans").click();
+ await expect.poll(()=>planListCalls).toBe(1);
  await expect(page.locator('#reportType option[value="improvement_plans"]')).toBeDisabled();
  await expect(page.locator('#reportType option[value="supervisory_visit_pack"]')).toBeDisabled();
  expect(planListCalls).toBe(0);
  await page.locator("#reportType").evaluate(select=>{select.value="improvement_plans";});
  await page.locator("#generateAcademicReport").click();
- await expect(page.locator("#academicReportStatus")).toContainText("خارج نطاق صلاحية المشرف");
+ await expect(page.locator("#academicReportStatus")).toContainText("متاح لمدير النظام العام");
  expect(planListCalls).toBe(0);
  expect(planWriteCalls).toBe(0);
 });
@@ -680,4 +682,115 @@ test("improvement plans stay drafts until approval and retain action evidence",a
  await expect(page.locator(".ap-plan-evidence-list")).toContainText("تم توثيق نتائج المتابعة");
  await page.getByRole("button",{name:"إكمال الخطة"}).click();
  await expect(page.locator("#improvementPlansList")).toContainText("مكتملة");
+});
+
+
+test("ordinary teachers get read-only assigned timetable scope with no administrative surfaces",async({page})=>{
+ const token="1".repeat(64),actions=[];
+ await page.addInitScript(value=>sessionStorage.setItem("abuDujana_appSession",value),token);
+ await page.route("**/functions/v1/academic-performance",async route=>{
+  if(route.request().method()==="OPTIONS"){await route.fulfill({status:204,headers:{"access-control-allow-origin":"*","access-control-allow-methods":"POST, OPTIONS","access-control-allow-headers":"authorization, apikey, content-type"}});return;}
+  const body=route.request().postDataJSON();actions.push(body.action);let result={};
+  if(body.action==="bootstrap")result={
+   principal:{type:"teacher",name:"معلم الاختبار",is_general_admin:false},
+   capabilities:{can_view:true,can_import:false,can_approve:false,can_manage_access:false,can_view_schoolwide:false},
+   scope:{classes:["9/1"],subjects:["اللغة العربية"],class_subjects:["9/1\\u001fاللغة العربية"]},
+   archive:{academic_years:[{id:"year",label:"2026/2027",status:"active"}],
+    academic_periods:[{id:"period",academic_year_id:"year",term_code:"first",status:"active"}],
+    academic_subjects:[{id:"ar",name:"اللغة العربية",aliases:[],is_active:true}],
+    school_classes:[{name:"9/1"}]}
+  };
+  else result={};
+  await route.fulfill({status:200,headers:{"access-control-allow-origin":"*","content-type":"application/json"},body:JSON.stringify(result)});
+ });
+ await page.goto(origin+"/academic-performance/academic-performance.html");
+ await expect(page.locator("#periodAnalyticsPanel")).toBeVisible();
+ await expect(page.locator("#studentHistoryPanel")).toBeVisible();
+ await expect(page.locator("#academicReportsPanel")).toBeVisible();
+ await expect(page.locator("#improvementPlansPanel")).toBeVisible();
+ await expect(page.locator("#planDraftForm")).toBeHidden();
+ for(const id of ["#importWorkspace","#academicFilesPanel","#processingPanel","#resultsPanel","#importsPanel","#gradeScalePanel","#academicSubjectsPanel","#academicAccessPanel"])
+  await expect(page.locator(id)).toBeHidden();
+ await expect(page.locator("#apNavTimeline")).toBeVisible();
+ await expect(page.locator("#apNavImport")).toBeHidden();
+ await expect(page.locator("#apNavFiles")).toBeHidden();
+ await expect(page.locator("#apNavImports")).toBeHidden();
+ await expect(page.locator("#apNavCriteria")).toBeHidden();
+ await expect(page.locator("#apNavSubjects")).toBeHidden();
+ await expect(page.locator("#saveAcademicReport")).toBeHidden();
+ await expect(page.locator('#reportType option[value="student_profile"]')).toBeDisabled();
+ await expect(page.locator('#reportType option[value="by_grade"]')).toBeDisabled();
+ await expect(page.locator('#reportScopeType option[value="school"]')).toBeHidden();
+ await expect(page.locator('#reportScopeType option[value="grade"]')).toBeHidden();
+ expect(actions).toEqual(["bootstrap"]);
+});
+
+test("delegated school-wide custom readers see all school reports but no administrative controls",async({page})=>{
+ const token="2".repeat(64),actions=[];
+ await page.addInitScript(value=>sessionStorage.setItem("abuDujana_appSession",value),token);
+ await page.route("**/functions/v1/academic-performance",async route=>{
+  if(route.request().method()==="OPTIONS"){await route.fulfill({status:204,headers:{"access-control-allow-origin":"*","access-control-allow-methods":"POST, OPTIONS","access-control-allow-headers":"authorization, apikey, content-type"}});return;}
+  const body=route.request().postDataJSON();actions.push(body.action);let result={};
+  if(body.action==="bootstrap")result={
+   principal:{type:"custom",name:"نائب المدير",is_general_admin:false},
+   capabilities:{can_view:true,can_import:false,can_approve:false,can_manage_access:false,can_view_schoolwide:true},
+   scope:{classes:["9/1","9/2","10/1"],subjects:["اللغة العربية","الرياضيات"],class_subjects:["9/1\\u001fاللغة العربية","9/2\\u001fالرياضيات","10/1\\u001fاللغة العربية"]},
+   archive:{academic_years:[{id:"year",label:"2026/2027",status:"active"}],
+    academic_periods:[{id:"period",academic_year_id:"year",term_code:"first",status:"active"}],
+    academic_subjects:[{id:"ar",name:"اللغة العربية",aliases:[],is_active:true},{id:"math",name:"الرياضيات",aliases:[],is_active:true}],
+    school_classes:[{name:"9/1"},{name:"9/2"},{name:"10/1"}]}
+  };
+  else result={};
+  await route.fulfill({status:200,headers:{"access-control-allow-origin":"*","content-type":"application/json"},body:JSON.stringify(result)});
+ });
+ await page.goto(origin+"/academic-performance/academic-performance.html");
+ await expect(page.locator("#periodAnalyticsPanel")).toBeVisible();
+ await expect(page.locator("#studentHistoryPanel")).toBeVisible();
+ await expect(page.locator("#academicReportsPanel")).toBeVisible();
+ await expect(page.locator("#periodComparisonPanel")).toBeVisible();
+ await expect(page.locator("#improvementPlansPanel")).toBeVisible();
+ await expect(page.locator("#planDraftForm")).toBeHidden();
+ for(const id of ["#importWorkspace","#academicFilesPanel","#processingPanel","#resultsPanel","#importsPanel","#gradeScalePanel","#academicSubjectsPanel","#academicAccessPanel"])
+  await expect(page.locator(id)).toBeHidden();
+ await expect(page.locator("#saveAcademicReport")).toBeHidden();
+ await expect(page.locator('#reportType option[value="student_profile"]')).toBeEnabled();
+ await expect(page.locator('#reportType option[value="by_grade"]')).toBeEnabled();
+ await expect(page.locator('#reportScopeType option[value="school"]')).toBeVisible();
+ await expect(page.locator('#reportScopeType option[value="grade"]')).toBeVisible();
+ await expect(page.locator("#reportScopeType")).toHaveValue("school");
+ expect(actions).toEqual(["bootstrap"]);
+});
+
+test("General Admin command center unlocks full academic management only in embedded admin mode",async({page})=>{
+ const token="3".repeat(64),actions=[];
+ await page.addInitScript(value=>sessionStorage.setItem("abuDujana_appSession",value),token);
+ await page.route("**/functions/v1/academic-performance",async route=>{
+  if(route.request().method()==="OPTIONS"){await route.fulfill({status:204,headers:{"access-control-allow-origin":"*","access-control-allow-methods":"POST, OPTIONS","access-control-allow-headers":"authorization, apikey, content-type"}});return;}
+  const body=route.request().postDataJSON();actions.push(body.action);let result={};
+  if(body.action==="bootstrap")result={
+   principal:{type:"admin",name:"مدير النظام العام",is_general_admin:true},
+   capabilities:{can_view:true,can_import:true,can_approve:true,can_manage_access:true,can_view_schoolwide:true},
+   scope:{classes:["9/1"],subjects:["اللغة العربية"],class_subjects:["9/1\\u001fاللغة العربية"]},
+   archive:{academic_years:[{id:"year",label:"2026/2027",status:"active"}],
+    academic_periods:[{id:"period",academic_year_id:"year",term_code:"first",status:"active"}],
+    academic_subjects:[{id:"ar",name:"اللغة العربية",aliases:[],is_active:true}],
+    school_classes:[{name:"9/1"}],active_timetable:{id:"timetable"}}
+  };
+  else if(body.action==="list_imports")result={imports:[]};
+  else if(body.action==="grade_scale")result={grade_scale:null};
+  else result={};
+  await route.fulfill({status:200,headers:{"access-control-allow-origin":"*","content-type":"application/json"},body:JSON.stringify(result)});
+ });
+ await page.goto(origin+"/academic-performance/academic-performance.html?mode=admin&embed=1");
+ await expect(page.locator("#importWorkspace")).toBeVisible();
+ await expect(page.locator("#academicFilesPanel")).toBeVisible();
+ await expect(page.locator("#gradeScalePanel")).toBeVisible();
+ await expect(page.locator("#academicSubjectsPanel")).toBeVisible();
+ await expect(page.locator("#planDraftForm")).toBeVisible();
+ await expect(page.locator("#academicAccessPanel")).toBeHidden();
+ await expect(page.locator("#academicAccessNav")).toBeHidden();
+ await expect(page.locator("#apNavSubjects")).toBeVisible();
+ await expect(page.locator("#saveAcademicReport")).toBeVisible();
+ expect(actions).toContain("bootstrap");
+ expect(actions).toContain("list_imports");
 });
