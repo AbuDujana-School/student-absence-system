@@ -991,3 +991,55 @@ test("excelling and toppers surfaces stay hidden until the deployed backend adve
  await expect(page.locator('#reportType option[value="top_students"]')).toBeDisabled();
  expect(actions).toEqual(["bootstrap"]);
 });
+
+test("grade scale manager supports grade-wide, subject-wide and class-specific criteria with timetable coverage",async({page})=>{
+ const token="d".repeat(64),actions=[];
+ await page.addInitScript(value=>sessionStorage.setItem("abuDujana_appSession",value),token);
+ await page.route("**/functions/v1/academic-performance",async route=>{
+  if(route.request().method()==="OPTIONS"){
+   await route.fulfill({status:204,headers:{"access-control-allow-origin":"*","access-control-allow-methods":"POST, OPTIONS","access-control-allow-headers":"authorization, apikey, content-type"}});return;
+  }
+  const body=route.request().postDataJSON();actions.push(body);let result={};
+  if(body.action==="bootstrap")result={
+   principal:{type:"admin",name:"مدير النظام العام",is_general_admin:true},
+   capabilities:{can_view:true,can_import:true,can_approve:true,can_manage_access:true,can_view_schoolwide:true},
+   scope:{classes:["1/9","2/9","1/10"],subjects:["اللغة العربية","الرياضيات"],class_subjects:[]},
+   archive:{academic_years:[{id:"year",label:"2026/2027",status:"active"}],
+    academic_periods:[{id:"period",academic_year_id:"year",term_code:"first",status:"active"}],
+    academic_subjects:[{id:"ar",name:"اللغة العربية",aliases:[],is_active:true},{id:"math",name:"الرياضيات",aliases:[],is_active:true}],
+    school_classes:[{name:"1/9"},{name:"2/9"},{name:"1/10"}],active_timetable:{id:"timetable"}}
+  };
+  else if(body.action==="grade_scale")result={grade_scale:null};
+  else if(body.action==="grade_scale_coverage")result={coverage:{
+   grade:9,stage_label:"الصف التاسع",status:"partial",class_count:2,classes_without_timetable:0,
+   expected_pair_count:3,covered_pair_count:2,missing_pair_count:1,unmapped_pair_count:0,
+   subjects:[{subject_id:"ar",subject_name:"اللغة العربية",required_class_count:2,covered_class_count:2,missing_class_count:0,unmapped_class_count:0},
+    {subject_id:"math",subject_name:"الرياضيات",required_class_count:1,covered_class_count:0,missing_class_count:1,unmapped_class_count:0}],
+   missing_pairs:[{class_name:"2/9",subject_name:"الرياضيات"}],unmapped_pairs:[],
+   configured_scales:[{id:"scale1",stage_label:"الصف التاسع",class_name:null,subject_id:null,pass_mark:50,version:2}],
+   subject_catalogue:[{id:"ar",name:"اللغة العربية"},{id:"math",name:"الرياضيات"}]
+  }};
+  else result={};
+  await route.fulfill({status:200,headers:{"access-control-allow-origin":"*","content-type":"application/json"},body:JSON.stringify(result)});
+ });
+ await page.goto(origin+"/academic-performance/academic-performance.html?mode=admin&embed=1");
+ await expect(page.locator("#gradeScalePanel")).toBeVisible();
+ await expect(page.locator("#gradeScaleCoverageSummary .ap-scale-coverage-metric")).toHaveCount(4);
+ await expect(page.locator("#gradeScaleCoverageSummary")).toContainText("3");
+ await expect(page.locator("#gradeScaleCoverageList")).toContainText("الرياضيات");
+ await expect(page.locator("#gradeScaleConfiguredList")).toContainText("جميع المواد والشعب في الصف");
+ await expect(page.locator("#gradeScaleScope")).toHaveValue("class_subject");
+ await expect(page.locator("#gradeScaleClassWrap")).toBeVisible();
+ await page.locator("#gradeScaleScope").selectOption("grade_subject");
+ await expect(page.locator("#gradeScaleClassWrap")).toBeHidden();
+ await expect(page.locator("#gradeScaleSubjectWrap")).toBeVisible();
+ await page.locator("#gradeScaleScope").selectOption("grade_wide");
+ await expect(page.locator("#gradeScaleSubjectWrap")).toBeHidden();
+ await expect(page.locator("#gradeScaleScopeHint")).toContainText("جميع مواد وشعب الصف");
+ await page.getByRole("button",{name:"فتح المعيار"}).click();
+ await expect(page.locator("#gradeScaleScope")).toHaveValue("grade_wide");
+ await expect(page.locator("#gradeScaleGrade")).toHaveValue("9");
+ const coverageCalls=actions.filter(item=>item.action==="grade_scale_coverage");
+ expect(coverageCalls.some(item=>item.grade===9)).toBeTruthy();
+ expect(actions.some(item=>item.action==="grade_scale"&&item.mode==="read")).toBeTruthy();
+});
