@@ -76,26 +76,32 @@
   function collectCardNames(card) {
     const names = [];
     const seenIds = new Set();
-    const seenNames = new Set();
-    const add = item => {
+    const seenTeacherNames = new Set();
+    const seenExternalNames = new Set();
+    const addTeacher = item => {
       const teacherId = String(item?.teacherId || '').trim();
       const name = String(item?.name || '').replace(/\s+/g, ' ').trim();
-      if (!name) return;
-      const nameKey = name.normalize('NFKC').toLocaleLowerCase('ar');
-      if ((teacherId && seenIds.has(teacherId)) || seenNames.has(nameKey)) return;
-      if (teacherId) seenIds.add(teacherId);
-      seenNames.add(nameKey);
+      if (!teacherId || !name || seenIds.has(teacherId)) return;
+      seenIds.add(teacherId);
+      seenTeacherNames.add(name.normalize('NFKC').toLocaleLowerCase('ar'));
       names.push({ teacherId, name });
     };
+    const addExternal = value => {
+      const name = String(value || '').replace(/\s+/g, ' ').trim();
+      if (!name) return;
+      const nameKey = name.normalize('NFKC').toLocaleLowerCase('ar');
+      if (seenTeacherNames.has(nameKey) || seenExternalNames.has(nameKey)) return;
+      seenExternalNames.add(nameKey);
+      names.push({ teacherId:'', name });
+    };
     card.querySelectorAll('input[data-fm-teacher-choice]:checked').forEach(input => {
-      add({ teacherId:input.dataset.teacherId, name:input.dataset.teacherName });
+      addTeacher({ teacherId:input.dataset.teacherId, name:input.dataset.teacherName });
     });
     card.querySelectorAll('[data-fm-person-row]').forEach(row => {
-      add({ teacherId:row.dataset.teacherId, name:row.dataset.name });
+      if (row.dataset.teacherId) addTeacher({ teacherId:row.dataset.teacherId, name:row.dataset.name });
+      else addExternal(row.dataset.name);
     });
-    parseManualNames(card.querySelector('[data-fm-manual-names]')?.value || '').forEach(name => {
-      add({ teacherId:'', name });
-    });
+    parseManualNames(card.querySelector('[data-fm-manual-names]')?.value || '').forEach(addExternal);
     return names;
   }
   function updateSubjectSelectionCount(card) {
@@ -282,7 +288,7 @@
             '<div class="fm-person-list" data-fm-person-list>' + (selectedRows ||
               '<p class="fm-no-names">— لا توجد أسماء محفوظة خارج قائمة الترشيح</p>') + '</div>' +
             '<div class="fm-manual-section"><label><strong>إضافة أسماء يدوية</strong>' +
-            '<small>اكتب أو الصق عدة أسماء خارجية، كل اسم في سطر. ويمكن فصل الأسماء بفاصلة أيضاً.</small>' +
+            '<small>اكتب حتى 30 اسماً خارجياً، كل اسم في سطر. ويمكن فصل الأسماء بفاصلة؛ الحد الأقصى 160 حرفاً لكل اسم.</small>' +
             '<textarea rows="3" maxlength="5000" data-fm-manual-names class="fm-names-input" ' +
             'placeholder="اكتب أو الصق أسماء مراقبي الدور هنا..." ' + (disabled ? 'disabled' : '') + '></textarea></label></div>' +
             '<div class="fm-subject-foot"><span class="fm-name-count" data-fm-selected-count>' + selectedCount +
@@ -364,11 +370,17 @@
       saveButton.disabled = true;
       saveButton.textContent = 'جارٍ حفظ اليوم...';
       try {
-        await api().saveManualDay(saveButton.dataset.date, entries);
+        const saved = await api().saveManualDay(saveButton.dataset.date, entries);
+        if (saved) {
+          render();
+          return;
+        }
+        saveButton.disabled = false;
+        saveButton.textContent = 'حفظ الفترة مستقلاً';
       } catch (error) {
         console.error('Manual floor monitor day save failed', error);
-      } finally {
-        render();
+        saveButton.disabled = false;
+        saveButton.textContent = 'حفظ الفترة مستقلاً';
       }
     });
     $('floor-monitor-manager-content')?.addEventListener('change', event => {
