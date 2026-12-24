@@ -61,10 +61,46 @@
       String(value || '').slice(0, 10).replace(/-/g, '/') === String(date || '').slice(0, 10).replace(/-/g, '/')
     );
   }
+  function parseManualNames(value) {
+    const seen = new Set();
+    return String(value || '').split(/\r?\n|[,،;؛]+/)
+      .map(name => name.replace(/\s+/g, ' ').trim())
+      .filter(name => {
+        if (!name) return false;
+        const key = name.normalize('NFKC').toLocaleLowerCase('ar');
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+  }
+  function collectCardNames(card) {
+    const names = [];
+    const seenIds = new Set();
+    const seenNames = new Set();
+    const add = item => {
+      const teacherId = String(item?.teacherId || '').trim();
+      const name = String(item?.name || '').replace(/\s+/g, ' ').trim();
+      if (!name) return;
+      const nameKey = name.normalize('NFKC').toLocaleLowerCase('ar');
+      if ((teacherId && seenIds.has(teacherId)) || seenNames.has(nameKey)) return;
+      if (teacherId) seenIds.add(teacherId);
+      seenNames.add(nameKey);
+      names.push({ teacherId, name });
+    };
+    card.querySelectorAll('input[data-fm-teacher-choice]:checked').forEach(input => {
+      add({ teacherId:input.dataset.teacherId, name:input.dataset.teacherName });
+    });
+    card.querySelectorAll('[data-fm-person-row]').forEach(row => {
+      add({ teacherId:row.dataset.teacherId, name:row.dataset.name });
+    });
+    parseManualNames(card.querySelector('[data-fm-manual-names]')?.value || '').forEach(name => {
+      add({ teacherId:'', name });
+    });
+    return names;
+  }
   function updateSubjectSelectionCount(card) {
     if (!card) return;
-    const count = card.querySelectorAll('input[data-fm-teacher-choice]:checked').length +
-      card.querySelectorAll('[data-fm-person-row]').length;
+    const count = collectCardNames(card).length;
     const target = card.querySelector('[data-fm-selected-count]');
     if (target) target.textContent = count + ' مراقب دور محدد';
     card.querySelectorAll('[data-fm-candidate-row]').forEach(row => {
@@ -232,25 +268,23 @@
           }).join('');
           const label = context.subjectLabels?.[key] || subject.subject;
           const grades = [...subject.grades].filter(Boolean).join('، ');
-          const selectedCount = selectedIds.size + manualRecords.length;
+          const selectedCount = selectedIds.size + manualRecords.length + savedOutsideSuggestions.length;
           return '<article class="fm-subject-card" data-fm-entry data-period-id="' + esc(period.periodId) +
             '" data-subject-key="' + esc(subject.subjectKey) + '">' +
             '<div class="fm-subject-head"><span>المادة</span><small>' + esc(grades) + '</small></div>' +
             '<input class="fm-subject-name" type="text" maxlength="160" data-fm-subject aria-label="اسم المادة للفترة ' +
             esc(period.periodId) + '" value="' + esc(label) + '" ' + (disabled ? 'disabled' : '') + '>' +
             '<section class="fm-candidate-panel">' +
-            '<div class="fm-candidate-title"><strong>اقتراحات المعلمين لمراقبة الدور</strong><small>اختر أكثر من معلم من القائمة، وتظهر التخصصات والأنصبة بجانب الأسماء.</small></div>' +
+            '<div class="fm-candidate-title"><strong>اقتراحات المعلمين لمراقبة الدور</strong><small>اختر عدة معلمين، ويظهر التخصص والجنسية بجانب الاسم.</small></div>' +
             (candidateMarkup || '<p class="fm-no-candidates">لا يوجد معلمون متاحون لهذه المادة في اليوم والفترة المحددين.</p>') +
             '</section>' +
             '<div class="fm-names-label"><span>أسماء محفوظة خارج قائمة الترشيح</span><small>يمكن إزالة الأسماء الخارجية أو التكليفات القديمة من هنا.</small></div>' +
             '<div class="fm-person-list" data-fm-person-list>' + (selectedRows ||
               '<p class="fm-no-names">— لا توجد أسماء محفوظة خارج قائمة الترشيح</p>') + '</div>' +
-            '<div class="fm-person-add" data-fm-person-add><select data-fm-person-choice ' + (disabled ? 'disabled' : '') + '>' +
-            '<option value="">إضافة اسم خارجي يدوياً</option>' +
-            '<option value="__other__">آخر — اسم من خارج دليل المعلمين</option></select>' +
-            '<input type="text" maxlength="160" data-fm-other-name class="hidden" placeholder="اكتب الاسم الخارجي كما تريد ظهوره في الكشف" ' +
-            (disabled ? 'disabled' : '') + '>' +
-            '<button type="button" data-fm-add-person ' + (disabled ? 'disabled' : '') + '>إضافة الاسم الخارجي</button></div>' +
+            '<div class="fm-manual-section"><label><strong>إضافة أسماء يدوية</strong>' +
+            '<small>اكتب أو الصق عدة أسماء خارجية، كل اسم في سطر. ويمكن فصل الأسماء بفاصلة أيضاً.</small>' +
+            '<textarea rows="3" maxlength="5000" data-fm-manual-names class="fm-names-input" ' +
+            'placeholder="اكتب أو الصق أسماء مراقبي الدور هنا..." ' + (disabled ? 'disabled' : '') + '></textarea></label></div>' +
             '<div class="fm-subject-foot"><span class="fm-name-count" data-fm-selected-count>' + selectedCount +
             ' مراقب دور محدد</span></div></article>'
         }).join('');
@@ -272,7 +306,7 @@
         '<label><span>اليوم</span><select id="fm-date">' + dateOptions + '</select></label>' +
         '<label><span>الفترة</span><select id="fm-period">' + periodOptions + '</select></label>' +
       '</div>' + legacyPanel +
-      '<p class="fm-intro">اختر يوم الاختبار والفترة الأولى أو الثانية من القائمتين، ثم أضف مراقبي الدور لكل مادة في الفترة المحددة. لا تظهر في قائمة الاختيار إلا الأسماء المتاحة وفق تكليفات اليوم؛ وتبقى الأسماء المحفوظة سابقاً ظاهرة للمراجعة والإزالة اليدوية. يمكن إضافة اسم خارجي عبر «آخر» دون إدخاله في دليل المعلمين.</p>' +
+      '<p class="fm-intro">اختر يوم الاختبار والفترة من القائمتين، ثم حدد عدة مراقبين لكل مادة من قوائم الترشيح. تعرض القوائم الأسماء المتاحة وفق تكليفات اليوم، مع التخصص والجنسية. وتبقى الأسماء المحفوظة سابقاً ظاهرة للمراجعة والإزالة؛ ويمكن لصق عدة أسماء خارجية دفعة واحدة دون إضافتها إلى دليل المعلمين.</p>' +
       cards;
     if (context.editable) {
       target.insertAdjacentHTML('afterbegin',
@@ -303,48 +337,6 @@
         updateSubjectSelectionCount(card);
         return;
       }
-      const addPerson = event.target.closest('button[data-fm-add-person]');
-      if (addPerson && !addPerson.disabled) {
-        const card = addPerson.closest('[data-fm-entry]');
-        const choice = card?.querySelector('[data-fm-person-choice]');
-        const otherInput = card?.querySelector('[data-fm-other-name]');
-        if (!choice?.value) return;
-        let teacherId = '', name = '';
-        if (choice.value === '__other__') {
-          name = String(otherInput?.value || '').replace(/\s+/g, ' ').trim();
-          if (!name || name.length > 160) { otherInput?.focus(); return; }
-        } else {
-          teacherId = choice.value;
-          const option = choice.options[choice.selectedIndex];
-          // Keep the canonical directory name separate from the visible
-          // exception hint appended to the option label.
-          name = String(option?.dataset?.name || option?.textContent || '').trim();
-          if (!teacherId || !name) return;
-        }
-        const list = card.querySelector('[data-fm-person-list]');
-        const duplicate = [...list.querySelectorAll('[data-fm-person-row]')].some(row =>
-          (teacherId && row.dataset.teacherId === teacherId) ||
-          (!teacherId && !row.dataset.teacherId &&
-            String(row.dataset.name || '').normalize('NFKC').toLocaleLowerCase('ar') ===
-            name.normalize('NFKC').toLocaleLowerCase('ar'))
-        );
-        if (duplicate) return;
-        list.querySelector('.fm-no-names')?.remove();
-        const row = document.createElement('div');
-        row.className = 'fm-person-row';
-        row.dataset.fmPersonRow = '';
-        row.dataset.teacherId = teacherId;
-        row.dataset.name = name;
-        row.innerHTML = '<span>' + esc(name) + (teacherId
-          ? '<small>من دليل المعلمين</small>'
-          : '<small>اسم خارجي — لا يضاف إلى دليل المعلمين</small>') +
-          '</span><button type="button" data-fm-remove-person aria-label="إزالة ' + esc(name) + '">إزالة</button>';
-        list.appendChild(row);
-        choice.value = '';
-        if (otherInput) { otherInput.value = ''; otherInput.classList.add('hidden'); }
-        updateSubjectSelectionCount(card);
-        return;
-      }
       const resolveButton = event.target.closest('button[data-fm-legacy-resolve]');
       if (resolveButton && !resolveButton.disabled) {
         const card = resolveButton.closest('[data-fm-legacy-card]');
@@ -367,16 +359,7 @@
         periodId:card.dataset.periodId || '',
         subjectKey:card.dataset.subjectKey || '',
         subjectLabel:card.querySelector('[data-fm-subject]')?.value || '',
-        names:[
-          ...[...card.querySelectorAll('input[data-fm-teacher-choice]:checked')].map(input => ({
-            teacherId:input.dataset.teacherId || '',
-            name:input.dataset.teacherName || ''
-          })),
-          ...[...card.querySelectorAll('[data-fm-person-row]')].map(row => ({
-            teacherId:row.dataset.teacherId || '',
-            name:row.dataset.name || ''
-          }))
-        ]
+        names:collectCardNames(card)
       }));
       saveButton.disabled = true;
       saveButton.textContent = 'جارٍ حفظ اليوم...';
@@ -405,13 +388,12 @@
         updateSubjectSelectionCount(teacherChoice.closest('[data-fm-entry]'));
         return;
       }
-      const choice = event.target.closest('select[data-fm-person-choice]');
-      if (!choice) return;
-      const input = choice.closest('[data-fm-person-add]')?.querySelector('[data-fm-other-name]');
-      if (input) {
-        input.classList.toggle('hidden', choice.value !== '__other__');
-        if (choice.value === '__other__') input.focus();
-      }
+      const manualNames = event.target.closest('textarea[data-fm-manual-names]');
+      if (manualNames) updateSubjectSelectionCount(manualNames.closest('[data-fm-entry]'));
+    });
+    $('floor-monitor-manager-content')?.addEventListener('input', event => {
+      const manualNames = event.target.closest('textarea[data-fm-manual-names]');
+      if (manualNames) updateSubjectSelectionCount(manualNames.closest('[data-fm-entry]'));
     });
   });
   const style = document.createElement('style');
@@ -454,7 +436,7 @@
     '.fm-check-item{display:flex;align-items:flex-start;gap:7px;min-height:40px;padding:7px;border:1px solid rgba(148,163,184,.24);border-radius:9px;background:rgba(255,255,255,.045);font-size:12px;font-weight:700;cursor:pointer}',
     '.fm-check-item input{width:16px;height:16px;margin-top:2px;accent-color:#10b981;flex:none}.fm-check-item.fm-checked{border-color:#10b981;background:rgba(6,78,59,.35)}.fm-check-item input:disabled{opacity:.5}',
     '.fm-person-copy{min-width:0;display:block;line-height:1.45;overflow-wrap:anywhere}.fm-person-copy strong{display:block;color:#f8fafc;font-size:12px}.fm-person-copy small{display:block;color:#cbd5e1;font-size:10px;font-weight:500;margin-top:3px;line-height:1.6}',
-    '.fm-person-list{display:grid;gap:6px;margin:8px 0}.fm-person-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border:1px solid #49627b;border-radius:9px;background:#0b1e31}.fm-person-row span{font-size:12px;font-weight:800;color:#f8fafc}.fm-person-row small{display:block;color:#a7f3d0;font-size:9px;margin-top:2px}.fm-person-row button{border:1px solid #7f1d1d;border-radius:7px;background:#7f1d1d;color:#fff;padding:5px 8px;font-size:10px;font-weight:800}.fm-person-add{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;margin-top:8px}.fm-person-add select,.fm-person-add input{min-width:0;width:100%;border:1px solid #57718b;border-radius:9px;background:#0b1e31;color:#f8fafc;padding:8px;font:inherit;font-size:12px}.fm-person-add input{grid-column:1/-1}.fm-person-add button{border:1px solid #0f766e;border-radius:9px;background:#0f766e;color:#fff;padding:7px 12px;font-size:11px;font-weight:900}.fm-person-add button:disabled,.fm-person-row button:disabled{opacity:.5}',
+    '.fm-person-list{display:grid;gap:6px;margin:8px 0}.fm-person-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border:1px solid #49627b;border-radius:9px;background:#0b1e31}.fm-person-row span{font-size:12px;font-weight:800;color:#f8fafc}.fm-person-row small{display:block;color:#a7f3d0;font-size:9px;margin-top:2px}.fm-person-row button{border:1px solid #7f1d1d;border-radius:7px;background:#7f1d1d;color:#fff;padding:5px 8px;font-size:10px;font-weight:800}.fm-manual-section{border-top:1px solid rgba(148,163,184,.18);padding-top:10px;margin-top:10px}.fm-manual-section label{display:flex;flex-direction:column;gap:6px}.fm-manual-section strong{font-size:11px;color:#a7f3d0}.fm-manual-section small{font-size:10px;line-height:1.7;color:#cbd5e1}.fm-person-row button:disabled{opacity:.5}',
     '.fm-subject-foot{min-height:23px;display:flex;align-items:center;margin-top:8px;padding-top:6px;border-top:1px solid rgba(148,163,184,.15)}.fm-name-count{font-size:10px;color:#86efac;font-weight:850}',
 
 
