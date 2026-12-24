@@ -9,10 +9,16 @@ stable
 security invoker
 set search_path = pg_catalog
 as $$
-  with active_timetable as (
+  with published_timetables as (
+    select v.id
+      from public.timetable_weekly_versions v
+     where v.status in ('active','superseded')
+  ),
+  active_timetable as (
     select v.id
       from public.timetable_weekly_versions v
      where v.status='active'
+     order by v.activated_at desc nulls last,v.version desc
      limit 1
   ),
   class_rows as (
@@ -29,13 +35,13 @@ as $$
   subject_rows as (
     select s.name
       from academic_performance.academic_subjects s
-     where s.is_active=true and length(btrim(coalesce(s.name,'')))>0
+     where length(btrim(coalesce(s.name,'')))>0
   ),
   pair_rows as (
     select distinct
       btrim(section.value)||chr(31)||coalesce(matched_subject.name,btrim(cell.subject)) as pair_key
-      from active_timetable active
-      join public.timetable_weekly_cells cell on cell.version_id=active.id
+      from published_timetables published
+      join public.timetable_weekly_cells cell on cell.version_id=published.id
       cross join lateral jsonb_array_elements_text(coalesce(cell.class_sections,'[]'::jsonb)) section(value)
       left join lateral (
         select s.name
