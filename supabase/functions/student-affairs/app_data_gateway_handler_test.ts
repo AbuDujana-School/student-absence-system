@@ -269,7 +269,14 @@ Deno.test("general administrator reads schoolwide students, attendance, and beha
 
 
 Deno.test("authenticated teacher directory returns all staff metadata without PIN verifiers", async () => {
+  const directoryAdmin = {
+    type: "admin" as const,
+    adminScope: "additional" as const,
+    name: "Directory Admin",
+    permissions: { teachers: true },
+  };
   const { deps, calls } = fixture({
+    principal: directoryAdmin,
     rows: [
       { name: "Teacher A", role: "teacher", pin_hash: "never-return", pin_salt: "never-return", permissions: { duty: true, refresh_token: "never-return" } },
       { name: "Teacher B", role: "teacher", pin_hash: "never-return", pin_salt: "never-return", permissions: { attendance: true } },
@@ -289,6 +296,26 @@ Deno.test("teacher directory flag is accepted only for the teachers table", asyn
   const response = await request({ table: "students", teacher_directory: true }, deps);
   assertEquals(response.status, 400);
   assertEquals(calls.some(([name]) => name === "from"), false);
+});
+
+Deno.test("ordinary teachers cannot request the full staff directory", async () => {
+  const { deps, calls } = fixture({ principal: teacher });
+  const response = await request({ table: "teachers", teacher_directory: true }, deps);
+  assertEquals(response.status, 403);
+  assertEquals(calls.some(([name]) => name === "from"), false);
+});
+
+Deno.test("limited teacher reads return only their own credential-free staff record", async () => {
+  const { deps, calls } = fixture({
+    principal: teacher,
+    rows: [{ name: "Teacher A", role: "teacher", pin_hash: "never-return", pin_salt: "never-return", permissions: { category: "علوم", duty: true } }],
+  });
+  const response = await request({ table: "teachers" }, deps);
+  assertEquals(response.status, 200);
+  assert(calls.some(([name, column, value]) => name === "eq" && column === "name" && value === "Teacher A"));
+  assertEquals((await body(response)).rows, [
+    { name: "Teacher A", role: "teacher", permissions: { category: "علوم", duty: true } },
+  ]);
 });
 
 Deno.test("authenticated settings reads query only safe operational keys and never return admin_pin", async () => {
