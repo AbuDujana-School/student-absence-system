@@ -8345,15 +8345,28 @@ async function appDataGatewayUpsert(table, rows, onConflictCols) {
   return result;
 }
 
+function shouldUseAppDataGatewayForTable(table) {
+  if (!APP_DATA_GATEWAY_WRITE_TABLES.has(table)) return false;
+  // The deployed writer currently grants school-setting changes to the general
+  // administrator only. Preserve the existing delegated-admin UI paths until
+  // the production function has a separately reviewed permission update.
+  if (table === "school_settings") {
+    return activeUser?.type === "admin" &&
+      (activeUser.adminScope === "general" || activeUser.name === "مدير النظام العام");
+  }
+  return true;
+}
+
 async function robustUpsert(table, rows, onConflictCols, chunkSize = 200) {
   if (!rows || rows.length === 0) return;
-  // The allowlisted roster/record tables and non-credential settings use the
-  // authenticated app-session gateway. Credential-bearing and specialized tables
-  // retain their dedicated legacy paths for now.
+  // The allowlisted roster/record tables and general-admin non-credential
+  // settings use the authenticated app-session gateway. Other settings,
+  // teacher credentials, and specialized tables retain their existing paths.
   // A failed gateway request is never retried through the public anon REST endpoint.
+  const useGateway = shouldUseAppDataGatewayForTable(table);
   for (let i = 0; i < rows.length; i += chunkSize) {
     const chunk = rows.slice(i, i + chunkSize);
-    if (APP_DATA_GATEWAY_WRITE_TABLES.has(table)) {
+    if (useGateway) {
       await appDataGatewayUpsert(table, chunk, onConflictCols);
       continue;
     }
