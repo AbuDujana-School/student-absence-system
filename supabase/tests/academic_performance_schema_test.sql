@@ -344,6 +344,30 @@ begin
     array['غائب','منقول','محروم'],'مدير الاختبار'
   );
 
+  -- Broader defaults must never override a more-specific active scale.
+  perform public.academic_performance_save_grade_scale(
+    v_period_id,'الصف التاسع',null,null,60,
+    '[{"label":"أ","min":90,"max":100},{"label":"ب","min":80,"max":89.999},{"label":"ج","min":0,"max":79.999}]'::jsonb,
+    array['غائب','منقول','محروم'],'مدير الاختبار'
+  );
+  perform public.academic_performance_save_grade_scale(
+    v_period_id,'الصف التاسع',null,v_subject_id,55,
+    '[{"label":"أ","min":90,"max":100},{"label":"ب","min":80,"max":89.999},{"label":"ج","min":0,"max":79.999}]'::jsonb,
+    array['غائب','منقول','محروم'],'مدير الاختبار'
+  );
+  if (public.academic_performance_get_grade_scale(v_period_id,'الصف التاسع','1/9',v_subject_id)->>'pass_mark')::numeric <> 50 then
+    raise exception 'Exact class+subject scale must win over subject-wide and grade-wide scales';
+  end if;
+  if (public.academic_performance_get_grade_scale(v_period_id,'الصف التاسع','2/9',v_subject_id)->>'pass_mark')::numeric <> 55 then
+    raise exception 'Subject-wide scale must win over the grade-wide default';
+  end if;
+  if (public.academic_performance_get_grade_scale(v_period_id,'الصف التاسع','2/9','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'::uuid)->>'pass_mark')::numeric <> 60 then
+    raise exception 'Grade-wide scale must remain the final fallback';
+  end if;
+  if (public.academic_performance_get_grade_scale(v_period_id,'الصف التاسع',null,null)->>'pass_mark')::numeric <> 60 then
+    raise exception 'A grade-wide lookup must return the whole-grade default';
+  end if;
+
   v_batch_result := public.academic_performance_create_import_batch(v_period_id,'1/9',1,'مدير الاختبار');
   v_batch_id := (v_batch_result->>'id')::uuid;
 
@@ -374,6 +398,11 @@ begin
     'pending','[]'::jsonb,'مدير الاختبار'
   );
   v_import_id := (v_import_result->>'id')::uuid;
+  perform public.academic_performance_attach_grade_scale(v_import_id,'الصف التاسع','مدير الاختبار');
+  if (select (grade_scale_snapshot->>'pass_mark')::numeric
+        from academic_performance.academic_imports where id=v_import_id) <> 50 then
+    raise exception 'Import attachment must snapshot the most-specific class+subject scale';
+  end if;
 
   if academic_performance.normalize_student_name('أحمد سالم') =
      academic_performance.normalize_student_name('احمد سالم') then
