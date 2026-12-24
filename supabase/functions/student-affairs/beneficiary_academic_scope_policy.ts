@@ -3,11 +3,19 @@ function permissionRecord(value: unknown): Record<string, unknown> {
     ? value as Record<string, unknown>
     : {};
 }
+type PermissionField = { present: boolean; value: unknown };
+function permissionField(source: Record<string, unknown>, key: string): PermissionField {
+  return { present: Object.prototype.hasOwnProperty.call(source, key), value: source[key] };
+}
+function samePermissionField(left: PermissionField, right: PermissionField): boolean {
+  return left.present === right.present && left.value === right.value;
+}
 
 /**
  * Only the General System Admin may grant or change academic-performance access.
- * Delegated administrators may update other beneficiary fields, but the academic
- * entry/scope pair must stay exactly as recorded on the server.
+ * The protected entry and scope exist both on the beneficiary permission object
+ * and, for delegated administrators, inside additionalAdminOverrides. Both paths
+ * must remain unchanged for non-General-Admin beneficiary management actions.
  */
 export function canMutateBeneficiaryAcademicScope(
   actorIsGeneralAdmin: boolean,
@@ -17,21 +25,28 @@ export function canMutateBeneficiaryAcademicScope(
 ): boolean {
   if (actorIsGeneralAdmin) return true;
   const next = permissionRecord(nextPermissions);
+  const nextOverrides = permissionRecord(next.additionalAdminOverrides);
+  const nextFields = [
+    permissionField(next, "academicPerformance"),
+    permissionField(next, "academicPerformanceScope"),
+    permissionField(nextOverrides, "academicPerformance"),
+    permissionField(nextOverrides, "academicPerformanceScope"),
+  ];
   if (action === "create") {
-    const entry = next.academicPerformance;
-    const scope = next.academicPerformanceScope;
-    return (entry === undefined || entry === false)
-      && (scope === undefined || scope === "assigned");
+    const [entry, scope, overrideEntry, overrideScope] = nextFields;
+    return (!entry.present || entry.value === false)
+      && (!scope.present || scope.value === "assigned")
+      && (!overrideEntry.present || overrideEntry.value === false)
+      && (!overrideScope.present || overrideScope.value === "assigned");
   }
 
   const current = permissionRecord(currentPermissions);
-  const currentEntry = Object.prototype.hasOwnProperty.call(current, "academicPerformance")
-    ? current.academicPerformance : null;
-  const nextEntry = Object.prototype.hasOwnProperty.call(next, "academicPerformance")
-    ? next.academicPerformance : null;
-  const currentScope = Object.prototype.hasOwnProperty.call(current, "academicPerformanceScope")
-    ? current.academicPerformanceScope : null;
-  const nextScope = Object.prototype.hasOwnProperty.call(next, "academicPerformanceScope")
-    ? next.academicPerformanceScope : null;
-  return currentEntry === nextEntry && currentScope === nextScope;
+  const currentOverrides = permissionRecord(current.additionalAdminOverrides);
+  const currentFields = [
+    permissionField(current, "academicPerformance"),
+    permissionField(current, "academicPerformanceScope"),
+    permissionField(currentOverrides, "academicPerformance"),
+    permissionField(currentOverrides, "academicPerformanceScope"),
+  ];
+  return currentFields.every((field, index) => samePermissionField(field, nextFields[index]));
 }

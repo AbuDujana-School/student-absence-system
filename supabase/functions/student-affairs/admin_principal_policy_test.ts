@@ -125,6 +125,33 @@ Deno.test("only the General System Admin may grant or change academic-performanc
     { academicPerformance: false, academicPerformanceScope: "assigned", reports: true })) {
     throw new Error("An unrelated permission update was blocked when academic scope remained unchanged");
   }
+  if (!canMutateBeneficiaryAcademicScope(false, "create", null, {
+    academicPerformance: false,
+    academicPerformanceScope: "assigned",
+    additionalAdminOverrides: { academicPerformance: true, academicPerformanceScope: "school_read" },
+  })) {
+    throw new Error("A delegated administrator bypassed the entry gate through additionalAdminOverrides during creation");
+  }
+  if (canMutateBeneficiaryAcademicScope(false, "update",
+    { academicPerformance: false, academicPerformanceScope: "assigned", additionalAdminOverrides: {} },
+    { academicPerformance: false, academicPerformanceScope: "assigned",
+      additionalAdminOverrides: { academicPerformance: true, academicPerformanceScope: "school_read" } })) {
+    throw new Error("A delegated administrator escalated access through nested additional-admin overrides");
+  }
+  if (canMutateBeneficiaryAcademicScope(false, "update",
+    { academicPerformance: false, academicPerformanceScope: "assigned",
+      additionalAdminOverrides: { academicPerformance: false, reports: false } },
+    { academicPerformance: false, academicPerformanceScope: "assigned",
+      additionalAdminOverrides: { academicPerformance: true, reports: true } })) {
+    throw new Error("A delegated administrator changed the protected nested academic grant with another permission");
+  }
+  if (!canMutateBeneficiaryAcademicScope(false, "update",
+    { academicPerformance: false, academicPerformanceScope: "assigned",
+      additionalAdminOverrides: { academicPerformance: false, reports: false } },
+    { academicPerformance: false, academicPerformanceScope: "assigned",
+      additionalAdminOverrides: { academicPerformance: false, reports: true } })) {
+    throw new Error("An unrelated nested override update was blocked while the academic grant stayed unchanged");
+  }
   if (!canMutateBeneficiaryAcademicScope(true, "create", null, { academicPerformance: true, academicPerformanceScope: "school_read" }) ||
       !canMutateBeneficiaryAcademicScope(true, "update", empty, { academicPerformance: true, academicPerformanceScope: "school_read" })) {
     throw new Error("The General System Admin was incorrectly blocked from granting academic access");

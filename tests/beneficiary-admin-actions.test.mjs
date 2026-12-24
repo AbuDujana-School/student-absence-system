@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const edge = readFileSync(new URL("../supabase/functions/student-affairs/index.ts", import.meta.url), "utf8");
+const academicScopePolicy = readFileSync(new URL("../supabase/functions/student-affairs/beneficiary_academic_scope_policy.ts", import.meta.url), "utf8");
 const integration = readFileSync(new URL("../exam-control-integration.js", import.meta.url), "utf8");
 const migration = readFileSync(new URL("../supabase/migrations/20261129180000_admin_beneficiary_management.sql", import.meta.url), "utf8");
 
@@ -156,4 +157,6 @@ test("only the General System Admin may grant or change academic-performance sco
   assert.match(updateHandler, /canMutateBeneficiaryAcademicScope\([\s\S]*"update"[\s\S]*target\.permissions[\s\S]*permissions\)/);
   assert.match(createHandler, /منح صلاحية التحصيل الدراسي ونطاق الاطلاع مخصص لمدير النظام العام/);
   assert.match(updateHandler, /منح صلاحية التحصيل الدراسي ونطاق الاطلاع مخصص لمدير النظام العام/);
+  assert.match(academicScopePolicy, /additionalAdminOverrides/);
+  assert.match(academicScopePolicy, /academicPerformanceScope/);
 });
