@@ -6,7 +6,7 @@
   <span class="ap-side-mark" aria-hidden="true">أد</span>
   <span class="ap-side-brand-copy"><strong>مدرسة أبو دجانة</strong><small>منظومة التحصيل الدراسي</small></span>
  </a>
- <div class="ap-side-caption"><span>ACADEMIC OPERATIONS</span><span class="ap-side-version">2026 / 2027</span></div>
+ <div class="ap-side-caption"><span>ACADEMIC OPERATIONS</span><span class="ap-side-version">نظام المدرسة</span></div>
  <nav class="ap-side-nav">
   <div class="ap-side-group">
    <span class="ap-side-group-title">الرؤية والتحليل</span>
@@ -29,7 +29,7 @@
    <a class="ap-side-link" id="apNavAccess" href="#academicAccessPanel" hidden><span class="ap-side-icon">⚙</span><span>إدارة الصلاحيات والمواد</span></a>
   </div>
  </nav>
- <div class="ap-sidebar-footer"><span class="ap-sidebar-footer-mark">●</span><span><strong>بيانات مدرسية موثقة</strong><small>تظهر بحسب جلسة المستخدم وصلاحياته</small></span></div>
+ <div class="ap-sidebar-footer"><span class="ap-sidebar-footer-mark">●</span><span><strong>أرشيف أكاديمي منظم</strong><small>اتصال وصلاحيات حسب جلسة المدرسة</small></span></div>
 </aside>
 <div class="ap-main">
 <header class="ap-topbar">
@@ -40,7 +40,7 @@
  </div>
  <div class="ap-topbar-meta" data-state="local"><span class="ap-dot"></span><span id="apiConnectionStatus">معاينة محلية — افتح الوحدة من تطبيق المدرسة للاتصال بالأرشيف</span></div>
 </header>
-<section class="ap-hero"><div class="ap-hero-copy"><div class="ap-eyebrow">ACADEMIC PERFORMANCE • OPERATIONS</div><h1>التحصيل الدراسي<br><em>وتحليل الأداء المدرسي</em></h1><p>قراءة النتائج بدقة، وربطها بالطالب والشعبة والمادة والفترة الأكاديمية، مع أرشيف يحفظ كل عام وفصل على حدة.</p><div class="ap-hero-tags"><span>أرشيف أكاديمي</span><span>استيراد جماعي</span><span>تحليل موثوق</span></div></div><div class="ap-hero-seal" aria-hidden="true"><span>AD</span><b>2026 / 2027</b><small>ACADEMIC ARCHIVE</small></div></section>
+<section class="ap-hero"><div class="ap-hero-copy"><div class="ap-eyebrow">ACADEMIC PERFORMANCE • OPERATIONS</div><h1>التحصيل الدراسي<br><em>وتحليل الأداء المدرسي</em></h1><p>قراءة النتائج بدقة، وربطها بالطالب والشعبة والمادة والفترة الأكاديمية، مع أرشيف يحفظ كل عام وفصل على حدة.</p><div class="ap-hero-tags"><span>أرشيف أكاديمي</span><span>استيراد جماعي</span><span>تحليل موثوق</span></div></div><div class="ap-hero-seal" aria-hidden="true"><span>AD</span><b>أرشيف متعدد</b><small>ACADEMIC ARCHIVE</small></div></section>
 <section class="ap-notice" role="status"><span class="ap-notice-icon">!</span><div><strong id="moduleNoticeTitle">التحقق من اتصال المدرسة</strong><p id="moduleNoticeMessage">تُقرأ الملفات داخل عامل مستقل. لن تُحفظ النتائج أو تعتمد قبل التحقق من الصلاحيات وربط الأسماء والمعايير الرسمية.</p></div></section>
 <section id="importWorkspace" class="ap-section-head"><div><span class="ap-kicker">01 / IMPORT WORKSPACE</span><h2>استيراد كشوف النتائج</h2><p>اختر الفترة والشعبة ثم أرفق كشوف المواد دفعة واحدة.</p></div><span class="ap-step">01 — 03</span></section>
 <section class="ap-card ap-context-card"><div class="ap-card-title"><span class="ap-icon">◷</span><div><h3>السياق الأكاديمي</h3><p>كل كشف مرتبط بعام وفصل وشعبة محددة.</p></div></div><div class="ap-context-grid"><label>العام الدراسي
@@ -72,10 +72,15 @@
  <div id="periodAnalyticsResults" hidden>
   <div id="periodAnalyticsMetrics" class="ap-review-metrics"></div>
   <div class="ap-analytics-grid">
-   <section class="ap-analytics-block"><h4>توزيع التقديرات</h4><p class="ap-review-muted">عدد سجلات نتائج المواد في كل تقدير، وليس توزيع متوسطات الطلاب.</p><div id="periodGradeBars" class="ap-grade-bars"></div></section>
+   <section class="ap-analytics-block"><h4>توزيع التقديرات</h4><p class="ap-review-muted">عدد سجلات نتائج المواد في كل تقدير، وليس توزيع متوسطات الطلاب.</p><div class="ap-grade-visual"><div id="periodGradeDonut" class="ap-grade-donut" aria-label="مخطط توزيع التقديرات"></div><div id="periodGradeBars" class="ap-grade-bars"></div></div></section>
    <section class="ap-analytics-block"><h4>ملخص الشعب</h4><div id="periodClassTable" class="ap-analytics-table"></div></section>
   </div>
   <section class="ap-analytics-block"><h4>أداء المواد حسب الشعبة</h4><div id="periodSubjectTable" class="ap-analytics-table"></div></section>
+  <div class="ap-chart-grid">
+   <section class="ap-analytics-block"><h4>متوسط التحصيل حسب الشعبة</h4><p class="ap-review-muted">المتوسط الفعلي لنسب الدرجات في كل شعبة ضمن الصلاحيات المختارة.</p><div id="periodClassBars" class="ap-live-bars"></div></section>
+   <section class="ap-analytics-block"><h4>مقارنة أداء المواد</h4><p class="ap-review-muted">متوسط نسب الدرجات لكل مادة؛ لا تُقارن به كفاية المعلم.</p><div id="periodSubjectBars" class="ap-live-bars"></div></section>
+  </div>
+  <section class="ap-analytics-block"><h4>خريطة الأداء الأكاديمي للمواد والشعب</h4><p class="ap-review-muted">كل خلية تعرض متوسط نتائج المادة في الشعبة من البيانات المعتمدة. الخلايا الفارغة لا تُعامل على أنها صفر.</p><div id="periodHeatmap" class="ap-heatmap-wrap"></div></section>
   <div class="ap-analytics-grid">
    <section class="ap-analytics-block"><h4>مؤشرات قوة نسبية</h4><p class="ap-review-muted">شعب أعلى من متوسط نتائج المادة نفسها؛ مؤشر وصفي لا يقيس مهارة فردية.</p><div id="periodRelativeStrengths" class="ap-analytics-table"></div></section>
    <section class="ap-analytics-block"><h4>مجالات متابعة نسبية</h4><p class="ap-review-muted">شعب أقل من متوسط نتائج المادة نفسها؛ لا يُستنتج منه سبب التعثر.</p><div id="periodRelativeFollowups" class="ap-analytics-table"></div></section>
@@ -95,6 +100,7 @@
  <p id="periodComparisonStatus" class="ap-review-muted">المقارنة وصفية؛ يوضح التقرير اختلاف عدد الطلاب وتداخل الدفعات حتى لا تُفسر النسب دون سياق.</p>
  <div id="periodComparisonResults" hidden>
   <div id="periodComparisonMetrics" class="ap-review-metrics"></div>
+  <section class="ap-analytics-block ap-period-trend-block"><h4>اتجاه نسبة النجاح عبر الفترات المختارة</h4><p class="ap-review-muted">اتجاه وصفي مبني على النسب المعتمدة لكل فترة، مع إبقاء حجم الدفعة ظاهراً في التفاصيل.</p><div id="periodTrendChart" class="ap-period-trend"></div></section>
   <section class="ap-analytics-block"><h4>ملخص كل فترة</h4><div id="periodComparisonTable" class="ap-analytics-table"></div></section>
   <section class="ap-analytics-block"><h4>مقارنة المادة والشعبة بين الفترات</h4><div id="periodComparisonSubjects" class="ap-analytics-table"></div></section>
  </div>
