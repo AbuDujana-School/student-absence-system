@@ -481,10 +481,12 @@ Deno.test("cloud sync fetches only the columns consumed by the local school snap
   for (const projection of projections) assert(load.includes(projection), "Missing narrow cloud projection: " + projection);
   assert(!projections[0].includes("pin_hash") && !projections[0].includes("pin_salt"),
     "Generic teacher sync must never request credential verifiers");
-  assert(load.includes("cachedCredentialByName") && load.includes("refreshedCredentialByName"),
-    "Teacher refresh must preserve cached offline credentials or replace them only with the protected admin snapshot");
-  assert(load.includes("credentialFor(t)") && load.includes("const credentialFor = row =>"),
+  assert(load.includes("buildOfflineCredentialByName(teachersData, offlineCredentialSnapshot, db)"),
+    "Teacher refresh must build its verifier lookup from cached or protected administrator credentials");
+  assert(load.includes("offlineCredentialByName.get(t.name)") && load.includes("offlineCredentialByName.get(u.name)"),
     "Both teacher and custom-user offline verifiers must be restored from the selected safe credential source");
+  assert(load.includes("db.adminPin = { hash: offlineCredentialSnapshot.admin_pin.hash, salt: offlineCredentialSnapshot.admin_pin.salt }"),
+    "Only the protected administrator snapshot may refresh the offline admin PIN verifier");
   assert(load.includes("hasCompleteOfflineCredentialSnapshot(teachers, credentialSnapshot)"),
     "An admin credential snapshot must cover every teacher/custom account before replacing the local verifier cache");
   assert(load.includes("teachersData.length === 0") && load.includes("لم يصل دليل المعلمين من الخادم"),
