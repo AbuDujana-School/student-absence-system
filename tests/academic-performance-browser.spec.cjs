@@ -277,7 +277,7 @@ test("delegated read-only student history preserves results from grades 9 throug
   const body=route.request().postDataJSON();actions.push(body.action);let result={};
   if(body.action==="bootstrap")result={
    principal:{type:"custom",name:"نائب المدير",is_general_admin:false},
-   capabilities:{can_view:true,can_view_schoolwide:true,can_import:false,can_approve:false,can_manage_access:false},
+   capabilities:{can_view:true,can_view_schoolwide:true,can_view_grade_toppers:true,can_import:false,can_approve:false,can_manage_access:false},
    scope:{classes:["1/9","1/10","1/11","1/12"],subjects:["اللغة العربية"],class_subjects:[
     "1/9\\u001fاللغة العربية","1/10\\u001fاللغة العربية","1/11\\u001fاللغة العربية","1/12\\u001fاللغة العربية"]},
    archive:{academic_years:[{id:"year-2026",label:"2026/2027",status:"active"}],
@@ -758,7 +758,7 @@ test("grade-wide toppers rank by raw final subject totals and open a full studen
   const body=route.request().postDataJSON();actions.push(body.action);let result={};
   if(body.action==="bootstrap")result={
    principal:{type:"custom",name:"نائب المدير",is_general_admin:false},
-   capabilities:{can_view:true,can_view_schoolwide:true,can_import:false,can_approve:false,can_manage_access:false},
+   capabilities:{can_view:true,can_view_schoolwide:true,can_view_grade_toppers:true,can_import:false,can_approve:false,can_manage_access:false},
    scope:{classes:["1/9","2/9","1/10"],subjects:["اللغة العربية","الرياضيات"],class_subjects:[
     "1/9\\u001fاللغة العربية","1/9\\u001fالرياضيات","2/9\\u001fاللغة العربية","1/10\\u001fالرياضيات"]},
    archive:{academic_years:[{id:"year",label:"2026/2027",status:"active"}],
@@ -829,7 +829,7 @@ test("Grade 12 toppers remain hidden until all late Excel files are approved",as
   const body=route.request().postDataJSON();let result={};
   if(body.action==="bootstrap")result={
    principal:{type:"custom",name:"المدير",is_general_admin:false},
-   capabilities:{can_view:true,can_view_schoolwide:true,can_import:false,can_approve:false,can_manage_access:false},
+   capabilities:{can_view:true,can_view_schoolwide:true,can_view_grade_toppers:true,can_import:false,can_approve:false,can_manage_access:false},
    scope:{classes:["1/9","1/12"],subjects:["اللغة العربية","الرياضيات"],class_subjects:["1/9\\u001fاللغة العربية","1/12\\u001fاللغة العربية"]},
    archive:{academic_years:[{id:"year",label:"2026/2027",status:"active"}],
     academic_periods:[{id:"period",academic_year_id:"year",term_code:"first",status:"awaiting_results"}],
