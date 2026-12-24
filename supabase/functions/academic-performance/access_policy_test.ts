@@ -97,7 +97,7 @@ Deno.test("explicit school-read delegation grants all active class-subject pairs
   {can_view:true,can_import:false,can_approve:false,is_schoolwide_reader:true},
   [
    {matched_teacher_name:"معلم أول",subject:"اللغة العربية",class_sections:["1/9","2/9"]},
-   {matched_teacher_name:"معلم رياضيات",subject:"الرياضيات",class_sections:["1/9","1/10"]}
+   {matched_teacher_name:"معلم رياضيات",subject:"الرياضيات",class_sections:["1/10"]}
   ],
   ["1/9","2/9","1/10","1/11","1/12"]
  );
