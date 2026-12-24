@@ -27,10 +27,9 @@ begin
   -- Historical published schedules remain readable in a school-wide archive
   -- even if a subject no longer appears in the currently active timetable.
   insert into public.timetable_weekly_versions(
-    id,version,status,source_label,created_by,activated_by,activated_at
+    id,version,status,activated_at
   ) values(
-    'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',2,'superseded',
-    'اختبار الجدول التاريخي','اختبار نطاق القراءة','اختبار نطاق القراءة',now()-interval '30 days'
+    'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',2,'superseded',now()-interval '30 days'
   );
   insert into public.timetable_weekly_cells(
     version_id,teacher_source_name,matched_teacher_name,match_status,
