@@ -21,6 +21,8 @@ const ACADEMIC_EMBEDDED_ADMIN_MODE=new URLSearchParams(location.search).get("mod
 const ACADEMIC_EMBEDDED=new URLSearchParams(location.search).get("embed")==="1";
 function canManageAcademicWorkspace(){return ACADEMIC_EMBEDDED_ADMIN_MODE&&liveBootstrap?.principal?.is_general_admin===true;}
 function canViewSchoolwideAcademic(){return liveBootstrap?.principal?.is_general_admin===true||liveBootstrap?.capabilities?.can_view_schoolwide===true;}
+function canViewGradeToppers(){return canViewSchoolwideAcademic()&&
+ (liveBootstrap?.principal?.is_general_admin===true||liveBootstrap?.capabilities?.can_view_grade_toppers===true);}
 let lastImportsPeriodId="",importsRequest=null;
 let lastGradeScaleKey="",gradeScaleRequest=null;
 
@@ -127,6 +129,7 @@ function applyLiveBootstrap(data){
  const canManage=canManageAcademicWorkspace();
  const canView=data?.capabilities?.can_view===true;
  const canSchoolRead=isGeneralAdmin||data?.capabilities?.can_view_schoolwide===true;
+ const canViewToppers=canSchoolRead&&(isGeneralAdmin||data?.capabilities?.can_view_grade_toppers===true);
  if(ACADEMIC_EMBEDDED_ADMIN_MODE&&!isGeneralAdmin)throw new Error("مركز قيادة التحصيل الدراسي متاح لمدير النظام العام فقط.");
  document.body.classList.toggle("ap-embedded-admin",canManage&&ACADEMIC_EMBEDDED);
  document.body.classList.toggle("ap-readonly-view",canView&&!canManage);
@@ -137,7 +140,7 @@ function applyLiveBootstrap(data){
  $("apAdminNavGroup").hidden=!canManage;
  $("academicSubjectsPanel").hidden=!canManage;
  const navVisibility={
-  apNavAnalytics:canView,apNavToppers:canView&&canSchoolRead,apNavComparison:canView,apNavImport:canManage,
+  apNavAnalytics:canView,apNavToppers:canView&&canViewToppers,apNavComparison:canView,apNavImport:canManage,
   apNavFiles:canManage,apNavImports:canManage,apNavTimeline:canView,
   apNavPlans:canView,apNavReports:canView,apNavCriteria:canManage,
   apNavSubjects:canManage,academicAccessNav:false
@@ -152,7 +155,7 @@ function applyLiveBootstrap(data){
  $("gradeScalePanel").hidden=!canManage;
  $("academicSubjectsPanel").hidden=!canManage;
  $("periodComparisonPanel").hidden=!canView;
- $("academicToppersPanel").hidden=!canView||!canSchoolRead;
+ $("academicToppersPanel").hidden=!canView||!canViewToppers;
  $("improvementPlansPanel").hidden=!canView;
  $("academicReportsPanel").hidden=!canView;
  $("saveAcademicReport").hidden=!canManage;
@@ -166,7 +169,7 @@ function applyLiveBootstrap(data){
     (href==="#improvementPlansPanel"&&!canView)||(href==="#academicReportsPanel"&&!canView)||
     (href==="#studentHistoryPanel"&&!canView)||(href==="#periodAnalyticsPanel"&&!canView)||
     (href==="#periodComparisonPanel"&&!canView)||
-    (href==="#academicToppersPanel"&&(!canView||!canSchoolRead))||
+    (href==="#academicToppersPanel"&&(!canView||!canViewToppers))||
     (href==="#academicSubjectsPanel"&&!canManage)||href==="#academicAccessPanel";
   }
  }
@@ -230,6 +233,7 @@ function applyLiveBootstrap(data){
   if(["grade","school","student"].includes(opt.value))opt.hidden=!canSchoolRead;
  }
  $("reportType").querySelector('option[value="student_profile"]').disabled=!canSchoolRead;
+ $("reportType").querySelector('option[value="top_students"]').disabled=!canViewToppers;
  $("reportType").querySelector('option[value="by_grade"]').disabled=!canSchoolRead;
  for(const opt of $("planScopeType").options)if(["grade","school"].includes(opt.value))opt.hidden=!canManage;
  populatePlanScopeKeys();populateReportScopeKeys();onReportTypeChange();
@@ -1512,7 +1516,7 @@ function gradeTopperPeriodLabel(){
 }
 async function loadGradeToppers(append=false){
  if(gradeToppersBusy)return;
- if(!canViewSchoolwideAcademic()){
+ if(!canViewGradeToppers()){
   $("gradeToppersStatus").textContent="هذه القائمة متاحة لمدير النظام العام أو لمن مُنح الاطلاع المدرسي الشامل.";
   return;
  }
@@ -1574,7 +1578,7 @@ async function loadGradeToppers(append=false){
  }
 }
 async function loadTopperCertificate(studentId){
- if(!canViewSchoolwideAcademic()||currentGradeToppers?.status!=="ready")return;
+ if(!canViewGradeToppers()||currentGradeToppers?.status!=="ready")return;
  const grade=Number($("topperGrade").value),periodId=$("academicTerm").value;
  if(!Number.isSafeInteger(studentId)||studentId<=0||!periodId)return;
  $("gradeToppersStatus").textContent="جارٍ تحميل كشف الطالب التفصيلي…";
