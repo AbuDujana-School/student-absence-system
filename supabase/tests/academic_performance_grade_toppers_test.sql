@@ -177,19 +177,20 @@ begin
     import_id,student_id,source_row_number,student_name_snapshot,student_class_name_snapshot,
     score,max_score,grade_label_snapshot,student_status_snapshot,result_status,match_status,source_values
   ) values
-    (v_transfer_arabic_import_id,9805,2,'طالب انتقل من شعبة أخرى','10/3',70,100,'ب','منتظم','included','matched','{}'::jsonb),
+    (v_transfer_arabic_import_id,9805,2,'طالب انتقل من شعبة أخرى','10/3',70,200,'ب','منتظم','included','matched','{}'::jsonb),
     (v_math_import_id,9805,4,'طالب انتقل من شعبة أخرى','10/2',10,10,'أ','منتظم','included','matched','{}'::jsonb);
 
-  -- Student 9801 has a larger raw total (100) but a lower unweighted mean percentage (50%).
-  -- Student 9802 has a smaller raw total (70) but a higher unweighted mean percentage (80%).
+  -- Student 9801 has the largest raw total (100) but the lowest aggregate percentage (33.33%).
+  -- Student 9802 has a smaller raw total (70) but the highest aggregate percentage (100%).
+  -- The ranking must follow the total score, not the percentage.
   insert into academic_performance.academic_results(
     import_id,student_id,source_row_number,student_name_snapshot,student_class_name_snapshot,
     score,max_score,grade_label_snapshot,student_status_snapshot,result_status,match_status,source_values
   ) values
-    (v_arabic_import_id,9801,2,'طالب المجموع الأعلى','10/2',100,100,'أ','منتظم','included','matched','{}'::jsonb),
-    (v_arabic_import_id,9802,3,'طالب النسبة الأعلى','10/2',60,100,'ج','منتظم','included','matched','{}'::jsonb),
-    (v_arabic_import_id,9803,4,'طالب نتيجته ناقصة','10/2',99,100,'أ','منتظم','included','matched','{}'::jsonb),
-    (v_math_import_id,9801,2,'طالب المجموع الأعلى','10/2',0,10,'هـ','منتظم','included','matched','{}'::jsonb),
+    (v_arabic_import_id,9801,2,'طالب المجموع الأعلى','10/2',100,200,'أ','منتظم','included','matched','{}'::jsonb),
+    (v_arabic_import_id,9802,3,'طالب النسبة الأعلى','10/2',60,60,'ج','منتظم','included','matched','{}'::jsonb),
+    (v_arabic_import_id,9803,4,'طالب نتيجته ناقصة','10/2',99,200,'أ','منتظم','included','matched','{}'::jsonb),
+    (v_math_import_id,9801,2,'طالب المجموع الأعلى','10/2',0,100,'هـ','منتظم','included','matched','{}'::jsonb),
     (v_math_import_id,9802,3,'طالب النسبة الأعلى','10/2',10,10,'أ','منتظم','included','matched','{}'::jsonb);
 
   v_result:=public.academic_performance_get_grade_toppers(v_period_id,10,null,0,100);
@@ -203,9 +204,11 @@ begin
      or (v_result->'rankings'->0->>'total_score')::numeric<>100
      or (v_result->'rankings'->1->>'total_score')::numeric<>80
      or (v_result->'rankings'->2->>'total_score')::numeric<>70
-     or abs((v_result->'rankings'->0->>'percentage')::numeric-90.91)>0.01
-     or abs((v_result->'rankings'->1->>'percentage')::numeric-72.73)>0.01
-     or abs((v_result->'rankings'->2->>'percentage')::numeric-63.64)>0.01
+     or abs((v_result->'rankings'->0->>'percentage')::numeric-33.33)>0.01
+     or abs((v_result->'rankings'->1->>'percentage')::numeric-38.10)>0.01
+     or abs((v_result->'rankings'->2->>'percentage')::numeric-100.00)>0.01
+     or (v_result->'rankings'->2->>'percentage')::numeric
+        <= (v_result->'rankings'->0->>'percentage')::numeric
      or v_result->'rankings' @> '[{"student_id":9803}]'::jsonb then
     raise exception 'Grade-wide ranking must sum raw final marks and exclude incomplete students: %',v_result;
   end if;
@@ -213,7 +216,8 @@ begin
   v_detail:=public.academic_performance_get_grade_toppers(v_period_id,10,9801,0,1)->'student_detail';
   if v_detail->>'rank'<>'1'
      or (v_detail->>'total_score')::numeric<>100
-     or (v_detail->>'max_total_score')::numeric<>110
+     or (v_detail->>'max_total_score')::numeric<>300
+     or abs((v_detail->>'percentage')::numeric-33.33)>0.01
      or jsonb_array_length(v_detail->'subjects')<>2
      or v_detail->'subjects'->0->>'subject_name' is null then
     raise exception 'Toppers certificate detail did not include the complete subject breakdown and total: %',v_detail;
