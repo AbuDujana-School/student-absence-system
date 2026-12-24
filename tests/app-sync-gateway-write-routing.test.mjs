@@ -34,7 +34,7 @@ function createWriter(options = {}) {
     "appAuthRequest",
     "sb",
     "console",
-    writerSource + "\nreturn { APP_DATA_GATEWAY_WRITE_TABLES, appDataGatewayUpsert, robustUpsert };"
+    writerSource + "\nreturn { APP_DATA_GATEWAY_WRITE_TABLES, APP_DATA_GATEWAY_WRITE_SETTING_KEYS, appDataGatewayUpsert, robustUpsert }; "
   );
   const api = factory(
     options.session === undefined ? { token: "a".repeat(64) } : options.session,
