@@ -64,23 +64,23 @@ Deno.test("explicit school-wide read sees all timetable pairs without manufactur
  assertEquals(canImportAcademicClassSubject(scope,"9/1","الرياضيات"),false);
 });
 
-Deno.test("legacy subject leader no longer expands into an artificial class-subject cross-product",()=>{
+Deno.test("legacy subject-leader flags cannot widen reading beyond the principal's own timetable assignments",()=>{
  const scope=deriveAcademicScope(
-  {type:"teacher",name:"قائد مادة"},
+  {type:"teacher",name:"أحمد"},
   {can_view:true,can_import:true,can_approve:true,is_subject_leader:true,allowed_subject_names:["الأحياء"]},
   [
    {matched_teacher_name:"أحمد",subject:"الأحياء",class_sections:["5/10","6/10"]},
    {matched_teacher_name:"سالم",subject:"الأحياء",class_sections:["7/10","8/10"]},
    {matched_teacher_name:"أحمد",subject:"الكيمياء",class_sections:["1/10"]}
   ],["1/10","5/10","6/10","7/10","8/10","9/10"]);
- assertEquals(scope.classes,["5/10","6/10","7/10","8/10"]);
- assertEquals(scope.subjects,["الأحياء"]);
+ assertEquals(scope.classes,["1/10","5/10","6/10"]);
+ assertEquals(scope.subjects,["الأحياء","الكيمياء"]);
  assertEquals(scope.classSubjects,[
-  "5/10\u001fالأحياء","6/10\u001fالأحياء","7/10\u001fالأحياء","8/10\u001fالأحياء"
+  "1/10\u001fالكيمياء","5/10\u001fالأحياء","6/10\u001fالأحياء"
  ]);
  assertEquals(scope.canImport,false);
  assertEquals(scope.canApprove,false);
- assertEquals(canReadAcademicClassSubject(scope,"9/10","الأحياء"),false);
+ assertEquals(canReadAcademicClassSubject(scope,"7/10","الأحياء"),false);
 });
 
 Deno.test("ungranted custom principals remain denied",()=>{
