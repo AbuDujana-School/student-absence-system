@@ -25694,3 +25694,122 @@ test("independent reserve save publishes immediately during an active edit draft
   );
   expect(finalPayload.officialEditWorkspace).toBeNull();
 });
+
+test("legacy approved Science correction keys remain visible in the general teacher matrix", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  payload.examStages = [
+    { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
+  ];
+  const makeExam = (id, subject) => ({
+    id, stageId: "grade9", grade: "تاسع", date: "2026/12/20",
+    day: "الأحد", periodId: "1", start: "08:00", end: "10:00",
+    startMin: 480, endMin: 600, subject, subjKeys: [subject]
+  });
+  payload.examSchedule = [
+    makeExam("legacy-physics-exam", "الفيزياء"),
+    makeExam("legacy-chemistry-exam", "الكيمياء"),
+    makeExam("legacy-environment-exam", "العلوم البيئية"),
+    makeExam("legacy-biology-exam", "الأحياء"),
+    makeExam("legacy-national-exam", "الدراسات الاجتماعية (هذا وطني)")
+  ];
+  const teachers = [
+    { id: "legacy-physics-teacher", name: "معلم الفيزياء", nat: "عماني", subject: "الفيزياء", directoryGroup: "science-physics", stageIds: ["grade9"], excludedDates: [] },
+    { id: "legacy-chemistry-teacher", name: "معلم الكيمياء", nat: "وافد", subject: "الكيمياء", directoryGroup: "science-chemistry", stageIds: ["grade9"], excludedDates: [] },
+    { id: "legacy-biology-teacher", name: "معلم الأحياء", nat: "عماني", subject: "الأحياء", directoryGroup: "science-biology", stageIds: ["grade9"], excludedDates: [] },
+    { id: "legacy-environment-teacher", name: "معلم العلوم البيئية", nat: "وافد", subject: "العلوم البيئية", directoryGroup: "science-environmental", stageIds: ["grade9"], excludedDates: [] },
+    { id: "legacy-social-teacher", name: "معلم الدراسات الاجتماعية", nat: "عماني", subject: "الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)", directoryGroup: "social", stageIds: ["grade9"], excludedDates: [] },
+    { id: "legacy-national-teacher", name: "معلم هذا وطني", nat: "وافد", subject: "هذا وطني", directoryGroup: "social", stageIds: ["grade9"], excludedDates: [] }
+  ];
+  payload.teachers = {
+    omani: teachers.filter(teacher => teacher.nat === "عماني"),
+    expat: teachers.filter(teacher => teacher.nat === "وافد")
+  };
+  const decision = (examId, subject, oldGroupId, date) => [
+    JSON.stringify(["grade9", examId, subject, oldGroupId]),
+    { status: "release", date }
+  ];
+  payload.gradingReleaseDecisions = Object.fromEntries([
+    decision("legacy-physics-exam", "الفيزياء", "science-physics", "2026/12/21"),
+    decision("legacy-chemistry-exam", "الكيمياء", "science-chemistry", "2026/12/23"),
+    // Environmental Science was previously persisted under the Biology cohort ID.
+    decision("legacy-environment-exam", "العلوم البيئية", "science-biology", "2026/12/27"),
+    // Honor an already-approved Biology row, but do not make Biology a new trigger.
+    decision("legacy-biology-exam", "الأحياء", "science-biology", "2026/12/29"),
+    decision("legacy-national-exam", "هذا وطني", "social", "2026/12/21")
+  ]);
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    const roster = [...state.teachers.omani, ...state.teachers.expat];
+    const plan = ConstraintValidator.buildReleaseMap(state.examSchedule, roster, {
+      skipRecommendationOptimization: true
+    });
+    const released = (teacherId, date) => {
+      const teacher = roster.find(item => item.id === teacherId);
+      return !!teacher && ConstraintValidator.isGradingReleaseDay(teacher, date, plan.releaseMap);
+    };
+    const rows = Object.fromEntries(plan.scheduleRows.map(row => [row.examId, {
+      status: row.status, date: row.releaseDate, groupId: row.groupId, scope: row.releaseScope
+    }]));
+    return {
+      rows,
+      physics: {
+        own: released("legacy-physics-teacher", "2026/12/21"),
+        biologyBeneficiary: released("legacy-biology-teacher", "2026/12/21"),
+        chemistryUnaffected: !released("legacy-chemistry-teacher", "2026/12/21"),
+        environmentUnaffected: !released("legacy-environment-teacher", "2026/12/21")
+      },
+      chemistry: {
+        own: released("legacy-chemistry-teacher", "2026/12/23"),
+        biologyBeneficiary: released("legacy-biology-teacher", "2026/12/23"),
+        physicsUnaffected: !released("legacy-physics-teacher", "2026/12/23"),
+        environmentUnaffected: !released("legacy-environment-teacher", "2026/12/23")
+      },
+      environment: {
+        own: released("legacy-environment-teacher", "2026/12/27"),
+        biologyBeneficiary: released("legacy-biology-teacher", "2026/12/27"),
+        physicsUnaffected: !released("legacy-physics-teacher", "2026/12/27"),
+        chemistryUnaffected: !released("legacy-chemistry-teacher", "2026/12/27")
+      },
+      biology: {
+        own: released("legacy-biology-teacher", "2026/12/29"),
+        physicsUnaffected: !released("legacy-physics-teacher", "2026/12/29"),
+        chemistryUnaffected: !released("legacy-chemistry-teacher", "2026/12/29"),
+        environmentUnaffected: !released("legacy-environment-teacher", "2026/12/29")
+      },
+      national: {
+        socialTeacher: released("legacy-social-teacher", "2026/12/21"),
+        thisIsMyCountryTeacher: released("legacy-national-teacher", "2026/12/21")
+      }
+    };
+  });
+  expect(result.rows["legacy-physics-exam"]).toMatchObject({
+    status: "released", date: "2026/12/21", groupId: "science", scope: "science-specialty"
+  });
+  expect(result.rows["legacy-chemistry-exam"]).toMatchObject({
+    status: "released", date: "2026/12/23", groupId: "science", scope: "science-specialty"
+  });
+  expect(result.rows["legacy-environment-exam"]).toMatchObject({
+    status: "released", date: "2026/12/27", groupId: "science", scope: "science-specialty"
+  });
+  expect(result.rows["legacy-biology-exam"]).toMatchObject({
+    status: "released", date: "2026/12/29", groupId: "science", scope: "legacy-biology"
+  });
+  expect(result.rows["legacy-national-exam"]).toMatchObject({
+    status: "released", date: "2026/12/21", groupId: "social"
+  });
+  expect(result.physics).toEqual({
+    own: true, biologyBeneficiary: true, chemistryUnaffected: true, environmentUnaffected: true
+  });
+  expect(result.chemistry).toEqual({
+    own: true, biologyBeneficiary: true, physicsUnaffected: true, environmentUnaffected: true
+  });
+  expect(result.environment).toEqual({
+    own: true, biologyBeneficiary: true, physicsUnaffected: true, chemistryUnaffected: true
+  });
+  expect(result.biology).toEqual({
+    own: true, physicsUnaffected: true, chemistryUnaffected: true, environmentUnaffected: true
+  });
+  expect(result.national).toEqual({ socialTeacher: true, thisIsMyCountryTeacher: true });
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
