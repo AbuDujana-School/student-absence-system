@@ -52,6 +52,10 @@ test("only non-credential roster, record, and explicitly allowlisted settings us
     Array.from(writer.APP_DATA_GATEWAY_WRITE_TABLES).sort(),
     ["attendance", "behaviors", "classes", "school_settings", "students"]
   );
+  assert.deepEqual(
+    Array.from(writer.APP_DATA_GATEWAY_WRITE_SETTING_KEYS).sort(),
+    ["custom_categories", "duty_module"]
+  );
   for (const excluded of ["teachers", "duty_reports"]) {
     assert.equal(writer.APP_DATA_GATEWAY_WRITE_TABLES.has(excluded), false);
   }
@@ -80,16 +84,27 @@ test("all allowlisted school-data writes use the authenticated app session and p
   }
 });
 
-test("teacher credentials, admin PIN, and duty-report writes stay on their existing paths", async () => {
+test("teacher credentials and duty reports stay direct while admin PIN is rejected by the generic settings writer", async () => {
   const writer = createWriter();
   await writer.robustUpsert("teachers", [{ name: "Teacher A", pin_hash: "hash", pin_salt: "salt" }], "name");
-  await writer.robustUpsert("school_settings", [{ key: "custom_categories", value: ["مهارات رقمية"] }], "key");
-  await writer.robustUpsert("school_settings", [{ key: "duty_module", value: { graceMinutes: 5 } }], "key");
-  await writer.robustUpsert("school_settings", [{ key: "admin_pin", value: { hash: "hash", salt: "salt" } }], "key");
   await writer.robustUpsert("duty_reports", [{ id: "d1", reported_by: "Teacher A" }], "id");
-  assert.deepEqual(writer.gatewayCalls.map(call => call.body.table), ["school_settings", "school_settings"]);
-  assert.deepEqual(writer.gatewayCalls.map(call => call.body.rows[0].key), ["custom_categories", "duty_module"]);
-  assert.deepEqual(writer.directCalls.map(call => call.table), ["teachers", "school_settings", "duty_reports"]);
+  assert.equal(writer.gatewayCalls.length, 0);
+  assert.deepEqual(writer.directCalls.map(call => call.table), ["teachers", "duty_reports"]);
+
+  const credentialWriter = createWriter();
+  await assert.rejects(
+    credentialWriter.robustUpsert("school_settings", [{ key: "admin_pin", value: { hash: "hash", salt: "salt" } }], "key"),
+    /مفتاح إعدادات المدرسة غير مفعّل/
+  );
+  assert.equal(credentialWriter.gatewayCalls.length, 0);
+  assert.equal(credentialWriter.directCalls.length, 0);
+
+  const pinStart = html.indexOf("if (syncDirty.admin_pin)");
+  const categoriesStart = html.indexOf("if (syncDirty.custom_categories)", pinStart);
+  assert.ok(pinStart >= 0 && categoriesStart > pinStart, "Dedicated admin PIN sync block must remain present");
+  const pinSync = html.slice(pinStart, categoriesStart);
+  assert.ok(pinSync.includes("sb.from('school_settings')"), "Admin PIN must retain its dedicated path");
+  assert.ok(!pinSync.includes("robustUpsert"), "Admin PIN must never be passed to the generic writer");
 });
 
 test("gateway denial never falls back to public direct REST writes", async () => {
