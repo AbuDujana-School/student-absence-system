@@ -9579,7 +9579,8 @@ async function loadSystemDataFromCloud() {
     }
 
     if (shouldLoad('duty_reports')) {
-      if (canReadAppDataGatewayTable('duty_reports')) db.dutyModule.records = drData
+      const previousDutyRecords = db.dutyModule?.records || [];
+      db.dutyModule.records = drData
         .filter(r => r.class_name !== '__CLEAN__')
         .map(r => ({
           id: r.id,
@@ -9595,6 +9596,7 @@ async function loadSystemDataFromCloud() {
           reviewedAt: r.reviewed_at,
           createdAt: r.created_at
         }));
+      if (!canReadAppDataGatewayTable('duty_reports')) db.dutyModule.records = previousDutyRecords;
     }
 
     if (shouldLoad('attendance')) {
