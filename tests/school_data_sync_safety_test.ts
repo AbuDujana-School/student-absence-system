@@ -469,13 +469,22 @@ Deno.test("reconnect restores cloud readiness before retrying or manually upload
 Deno.test("cloud sync fetches only the columns consumed by the local school snapshot", () => {
   const load = section("async function loadSystemDataFromCloud()", "async function saveSystemDataToCloud(");
   const projections = [
-    "const teachers = shouldLoad('teachers') ? await fetchAllPaginated('teachers', 'name,role,pin_hash,pin_salt,permissions,must_change_pin') : null",
+    // Teacher directory reads no longer include offline PIN verifiers. A separate,
+    // administrator-only action refreshes the shared-device credential snapshot.
+    "const teachers = shouldLoad('teachers') ? await fetchAllPaginated('teachers', 'name,role,permissions,must_change_pin') : null",
+    "credentialSnapshot = await appAuthRequest({ action: \"app_offline_login_credentials_read\" }, token)",
     "const attendance = shouldLoad('attendance') ? await fetchAllPaginated('attendance', 'record_key,date_str,class_name,teacher_name,period,records,updated_at') : null",
     "const behaviors = shouldLoad('behaviors') ? await fetchAllPaginated('behaviors', 'record_key,date_str,class_name,teacher_name,period,records,updated_at') : null",
     "const settings = shouldLoad('school_settings') ? await fetchAllPaginated('school_settings', 'key,value') : null",
     "const dutyReports = shouldLoad('duty_reports') ? await fetchAllPaginated('duty_reports', 'id,date_str,day_num,period,class_name,subject,teacher_name,reported_by,status,reviewed_by,reviewed_at,created_at') : null",
   ];
   for (const projection of projections) assert(load.includes(projection), "Missing narrow cloud projection: " + projection);
+  assert(!projections[0].includes("pin_hash") && !projections[0].includes("pin_salt"),
+    "Generic teacher sync must never request credential verifiers");
+  assert(load.includes("cachedCredentialByName") && load.includes("refreshedCredentialByName"),
+    "Teacher refresh must preserve cached offline credentials or replace them only with the protected admin snapshot");
+  assert(load.includes("credentialFor(t)") && load.includes("credentialFor(row)"),
+    "Both teacher and custom-user offline verifiers must be restored from the selected safe credential source");
   const recordMappings = load.slice(load.indexOf("if (shouldLoad('attendance'))"), load.indexOf("mergeDirtyLocalState"));
   assert((recordMappings.match(/date: r\.date_str/g) || []).length === 2, "Attendance and behavior snapshots must both retain their date_str value");
   for (const table of ["teachers", "attendance", "behaviors", "school_settings", "duty_reports"]) {
