@@ -391,7 +391,8 @@ async function handle(req:Request):Promise<Response>{
     .filter((s:any)=>principal.isGeneralAdmin||scope.subjects.includes(String(s?.name||"")));
    return reply(200,{principal:{type:principal.type,name:principal.name,is_general_admin:principal.isGeneralAdmin},capabilities:{
     can_view:scope.canView,can_import:scope.canImport,can_approve:scope.canApprove,
-    can_manage_access:scope.canManageAccess,can_view_schoolwide:scope.isSchoolwideReader
+    can_manage_access:scope.canManageAccess,can_view_schoolwide:scope.isSchoolwideReader,
+    can_view_grade_toppers:scope.canView&&(principal.isGeneralAdmin||scope.isSchoolwideReader)
    },scope:{classes:scope.classes,subjects:scope.subjects,class_subjects:scope.classSubjects},archive:{
     academic_years:archive.academic_years||[],academic_periods:archive.academic_periods||[],
     academic_subjects:subjects,school_classes:scope.classes.map(name=>({name})),
