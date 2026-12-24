@@ -157,6 +157,16 @@ test("ordinary teacher refresh preserves every cached shared-device account veri
   assert.equal(refreshed.get("QA_CUSTOM")?.pin_hash, "fresh-custom");
   assert.match(html, /db\.adminPin = \{ hash: offlineCredentialSnapshot\.admin_pin\.hash, salt: offlineCredentialSnapshot\.admin_pin\.salt \}/);
 
+  const emptyCredentialSnapshot = {
+    ...adminSnapshot,
+    rows: adminSnapshot.rows.map(row => row.name === "QA_TEACHER_A"
+      ? { ...row, pin_hash: null, pin_salt: null }
+      : row),
+  };
+  const safeRefresh = api.buildOfflineCredentialByName(directory, emptyCredentialSnapshot, currentDb);
+  assert.equal(safeRefresh.get("QA_TEACHER_A")?.pin_hash, "cached-a",
+    "An empty cloud credential must never erase a valid cached offline verifier");
+
   const incomplete = { ...adminSnapshot, rows: adminSnapshot.rows.filter(row => row.name !== "QA_TEACHER_B") };
   assert.equal(api.hasCompleteOfflineCredentialSnapshot(directory, incomplete), false,
     "A partial admin verifier snapshot must never replace the device's complete cached credential set");
