@@ -28,9 +28,11 @@ on:
       - "supabase/migrations/20261223360000_academic_report_snapshot_archive.sql"
       - "supabase/migrations/20261223370000_academic_supervisor_read_scope.sql"
       - "supabase/migrations/20261224010000_academic_performance_school_read_only_boundary.sql"
+      - "supabase/migrations/20261224020000_academic_performance_grade_toppers.sql"
       - "index.html"
       - "supabase/tests/academic_performance_schema_test.sql"
       - "supabase/tests/academic_performance_read_scope_test.sql"
+      - "supabase/tests/academic_performance_grade_toppers_test.sql"
       - ".github/scripts/bootstrap-academic-performance-test-db.sql"
       - ".github/workflows/academic-performance-foundation.yml"
   workflow_dispatch:
@@ -182,5 +184,9 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261224010000_academic_performance_school_read_only_boundary.sql
       - name: Verify RLS, private source storage, immutable snapshots, RPC grants, matching, approval, identity and version replacement
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/academic_performance_schema_test.sql
+      - name: Add official grade-wide toppers ranking from approved raw subject scores
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261224020000_academic_performance_grade_toppers.sql
       - name: Verify delegated read scope and legacy teacher write-grant isolation
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/academic_performance_read_scope_test.sql
+      - name: Verify grade-wide raw-total rankings, certificate detail and delayed Grade 12 readiness
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/academic_performance_grade_toppers_test.sql
