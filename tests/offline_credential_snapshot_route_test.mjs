@@ -51,5 +51,5 @@ test("the browser requests full offline credentials only when the general admini
   assert.match(html, /buildOfflineCredentialByName\(teachersData, offlineCredentialSnapshot, db\)/);
   assert.match(html, /offlineCredentialByName\.get\(t\.name\)/);
   assert.match(html, /offlineCredentialByName\.get\(u\.name\)/);
-  assert.match(html, /hasCompleteOfflineCredentialSnapshot\(teachers, credentialSnapshot\)/);
+  assert.match(html, /hasCompleteOfflineCredentialSnapshot\(teachers, offlineCredentialSnapshot\)/);
 });
