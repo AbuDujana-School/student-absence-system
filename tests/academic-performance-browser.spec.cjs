@@ -823,7 +823,7 @@ test("General Admin command center unlocks full academic management only in embe
     school_classes:[{name:"9/1"}],active_timetable:{id:"timetable"}}
   };
   else if(body.action==="list_imports")result={imports:[]};
-  else if(body.action==="grade_scale")result={grade_scale:null};
+  else if(body.action==="grade_scale")result=body.mode==="read"?{grade_scale:null}:{ok:true,grade_scale:{version:1}};
   else result={};
   await route.fulfill({status:200,headers:{"access-control-allow-origin":"*","content-type":"application/json"},body:JSON.stringify(result)});
  });
@@ -1039,6 +1039,22 @@ test("grade scale manager supports grade-wide, subject-wide and class-specific c
  await page.getByRole("button",{name:"فتح المعيار"}).click();
  await expect(page.locator("#gradeScaleScope")).toHaveValue("grade_wide");
  await expect(page.locator("#gradeScaleGrade")).toHaveValue("9");
+ for(const [id,value] of [["#scalePassMark","50"],["#scaleGradeA","90"],["#scaleGradeB","80"],["#scaleGradeC","70"],["#scaleGradeD","60"]]){
+  await page.locator(id).fill(value);
+ }
+ await page.locator("#saveGradeScale").click();
+ await expect(page.locator("#gradeScaleStatus")).toContainText("تم حفظ معيار الصف كاملاً");
+ await page.locator("#gradeScaleScope").selectOption("grade_subject");
+ await page.locator("#saveGradeScale").click();
+ await expect(page.locator("#gradeScaleStatus")).toContainText("تم حفظ معيار المادة في جميع شعب الصف");
+ await page.locator("#gradeScaleScope").selectOption("class_subject");
+ await page.locator("#saveGradeScale").click();
+ await expect(page.locator("#gradeScaleStatus")).toContainText("تم حفظ معيار المادة في الشعبة المحددة");
+ const scaleSaves=actions.filter(item=>item.action==="grade_scale"&&item.mode!== "read");
+ expect(scaleSaves).toHaveLength(3);
+ expect(scaleSaves[0]).toMatchObject({class_name:null,subject_id:null,stage_label:"الصف التاسع"});
+ expect(scaleSaves[1]).toMatchObject({class_name:null,subject_id:"ar",stage_label:"الصف التاسع"});
+ expect(scaleSaves[2]).toMatchObject({class_name:"1/9",subject_id:"ar",stage_label:"الصف التاسع"});
  const coverageCalls=actions.filter(item=>item.action==="grade_scale_coverage");
  expect(coverageCalls.some(item=>item.grade===9)).toBeTruthy();
  expect(actions.some(item=>item.action==="grade_scale"&&item.mode==="read")).toBeTruthy();
