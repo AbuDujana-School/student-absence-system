@@ -33,3 +33,20 @@ test("database creation RPC is service-role only and forces first-login PIN chan
   assert.match(migration, /grant execute on function public\.admin_create_beneficiary[\s\S]*to service_role/);
   assert.match(migration, /jsonb_set\(p_permissions, '\{mustChangePin\}', 'true'::jsonb, true\)/);
 });
+test("only the General System Administrator can grant academic entry or school-wide read scope", () => {
+  const createStart = edge.indexOf('if (body?.action === "admin_create_beneficiary")');
+  const updateStart = edge.indexOf('if (body?.action === "admin_update_beneficiary"', createStart);
+  const appSessionStart = edge.indexOf('if (body?.action === "app_session"', updateStart);
+  assert.ok(createStart >= 0 && updateStart > createStart && appSessionStart > updateStart);
+  const createHandler = edge.slice(createStart, updateStart);
+  const updateHandler = edge.slice(updateStart, appSessionStart);
+  assert.match(createHandler, /permissions\.academicPerformance === true/);
+  assert.match(createHandler, /permissions\.academicPerformanceScope === "school_read"/);
+  assert.match(createHandler, /requestedOverrides\.academicPerformance === true/);
+  assert.match(createHandler, /منح دخول التحصيل أو نطاق الاطلاع الشامل متاح لمدير النظام العام فقط/);
+  assert.match(updateHandler, /effectiveAcademicEntry/);
+  assert.match(updateHandler, /normalizedScope/);
+  assert.match(updateHandler, /إدارة صلاحيات الدخول ونطاق الاطلاع في منظومة التحصيل متاحة لمدير النظام العام فقط/);
+  assert.match(updateHandler, /db\.rpc\("admin_manage_beneficiary"/);
+});
+
