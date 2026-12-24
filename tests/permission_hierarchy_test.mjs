@@ -80,3 +80,14 @@ test("all school teachers can record absence and behavior in any class", () => {
   assert.match(html, /nextPermissions\.attendance = true;/);
   assert.match(html, /nextPermissions\.behavior = true;/);
 });
+
+
+test("custom beneficiaries can be granted academic entry without gaining academic management", () => {
+  assert.match(html, /id="perm_academicPerformance"/);
+  assert.match(html, /academicPerformance: document\.getElementById\('perm_academicPerformance'\)\.checked/);
+  const toggle = section(html, "async function toggleCustomAcademicPerformancePermission(idx)", "async function deleteCustomUser(idx)");
+  assert.match(toggle, /principal_role: 'custom'/);
+  assert.match(toggle, /action: 'admin_update_beneficiary'/);
+  assert.match(toggle, /academicPerformance = enable/);
+  assert.match(toggle, /للعرض فقط/);
+});

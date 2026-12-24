@@ -172,5 +172,7 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223360000_academic_report_snapshot_archive.sql
       - name: Add explicit read-only academic supervisor scopes
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223370000_academic_supervisor_read_scope.sql
+      - name: Restrict delegated academic access to read-only and add schoolwide view scopes
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261224090000_academic_performance_readonly_delegation.sql
       - name: Verify RLS, private source storage, immutable snapshots, RPC grants, matching, approval, identity and version replacement
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/academic_performance_schema_test.sql

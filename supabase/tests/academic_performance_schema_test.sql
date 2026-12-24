@@ -67,6 +67,9 @@ declare
   v_wrong_student_rejected boolean := false;
   v_rls_count integer;
   v_inserted integer;
+  v_all_classes text[];
+  v_all_subjects text[];
+  v_all_class_subjects text[];
 begin
   if not exists(select 1 from information_schema.schemata where schema_name='academic_performance') then
     raise exception 'academic_performance schema is missing';
@@ -241,7 +244,7 @@ begin
   returning id into v_subject_id;
 
   v_access := public.academic_performance_set_teacher_access(
-    7,true,true,true,true,false,array['اللغة العربية'],'{}'::text[],'{}'::text[],'مدير الاختبار'
+    7,true,false,false,true,false,array['اللغة العربية'],'{}'::text[],'{}'::text[],'مدير الاختبار'
   );
   v_access_list := public.academic_performance_list_teacher_access();
   if not exists(
@@ -281,7 +284,7 @@ begin
   end if;
   update public.teachers set permissions='{"academicPerformance":true}'::jsonb where id=7;
   perform public.academic_performance_set_teacher_access(
-    7,true,true,true,true,false,array['اللغة العربية'],'{}'::text[],'{}'::text[],'مدير الاختبار'
+    7,true,false,false,true,false,array['اللغة العربية'],'{}'::text[],'{}'::text[],'مدير الاختبار'
   );
   v_request_context := public.academic_performance_get_request_context(null,'مدير النظام العام',true,true);
   if jsonb_typeof(v_request_context->'archive'->'academic_years')<>'array' or
@@ -289,10 +292,44 @@ begin
      v_request_context->'scope'->>'active_timetable_id'<>'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' then
     raise exception 'Combined admin request context did not return the archive and active timetable: %',v_request_context;
   end if;
-  if v_access->>'can_approve' <> 'true' or
+  if v_access->>'can_import' <> 'false' or v_access->>'can_approve' <> 'false' or
      not (v_access->'allowed_subject_names' @> '["اللغة العربية"]'::jsonb) then
     raise exception 'Teacher academic-access RPC did not preserve explicit subject scope';
   end if;
+  -- A teacher, senior teacher or delegated principal may receive the complete schoolwide read-only matrix.
+  select coalesce(array_agg(name order by name),'{}'::text[]) into v_all_classes from public.classes;
+  select coalesce(array_agg(name order by name),'{}'::text[]) into v_all_subjects
+    from academic_performance.academic_subjects where is_active=true;
+  select coalesce(array_agg(c.name||chr(31)||sub.name order by c.name,sub.name),'{}'::text[])
+    into v_all_class_subjects
+    from public.classes c cross join academic_performance.academic_subjects sub
+   where sub.is_active=true;
+  perform public.academic_performance_set_teacher_access(
+    7,true,false,false,false,true,v_all_subjects,v_all_classes,v_all_class_subjects,'مدير الاختبار'
+  );
+  v_request_context:=public.academic_performance_get_request_context(7,'معلم اختبار',false,false);
+  if v_request_context->'grant'->>'is_supervisor'<>'true'
+     or v_request_context->'grant'->>'can_import'<>'false'
+     or v_request_context->'grant'->>'can_approve'<>'false'
+     or v_request_context->'scope'->>'is_schoolwide'<>'true'
+     or jsonb_array_length(v_request_context->'scope'->'classes')<>cardinality(v_all_classes)
+     or jsonb_array_length(v_request_context->'scope'->'class_subjects')<>cardinality(v_all_class_subjects)
+     or v_request_context->'scope'->>'active_timetable_id' is not null then
+    raise exception 'Delegated schoolwide read-only scope is invalid: %',v_request_context;
+  end if;
+  begin
+    perform public.academic_performance_set_teacher_access(
+      7,true,true,false,false,true,array['اللغة العربية'],array['1/9'],
+      array['1/9'||chr(31)||'اللغة العربية'],'مدير الاختبار'
+    );
+    raise exception 'Delegated teacher could receive import privilege';
+  exception when others then
+    if sqlerrm<>'ACADEMIC_DELEGATED_ACCESS_READ_ONLY' then raise; end if;
+  end;
+  -- Restore the ordinary subject-leader read scope for the remaining assertions.
+  perform public.academic_performance_set_teacher_access(
+    7,true,false,false,true,false,array['اللغة العربية'],'{}'::text[],'{}'::text[],'مدير الاختبار'
+  );
   v_access := public.academic_performance_get_teacher_access(7);
   if v_access->>'teacher_name_snapshot' <> 'معلم اختبار' then
     raise exception 'Teacher academic-access read RPC returned the wrong teacher';
@@ -977,6 +1014,7 @@ begin
   if v_request_context->'grant'->>'is_supervisor'<>'true'
      or v_request_context->'grant'->>'can_import'<>'false'
      or v_request_context->'grant'->>'can_approve'<>'false'
+     or v_request_context->'scope'->>'is_schoolwide'<>'false'
      or jsonb_array_length(v_request_context->'scope'->'classes')<>2
      or jsonb_array_length(v_request_context->'scope'->'class_subjects')<>2
      or v_request_context->'scope'->>'active_timetable_id' is not null then
@@ -994,7 +1032,7 @@ begin
     );
     raise exception 'Custom supervisor was granted import permission';
   exception when others then
-    if sqlerrm<>'ACADEMIC_SUPERVISOR_MUST_BE_CUSTOM_READ_ONLY' then raise; end if;
+    if sqlerrm<>'ACADEMIC_DELEGATED_ACCESS_READ_ONLY' then raise; end if;
   end;
   begin
     perform public.academic_performance_set_teacher_access(
