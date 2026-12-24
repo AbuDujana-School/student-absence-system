@@ -162,3 +162,12 @@ test("only the General System Admin may grant or change academic-performance sco
   assert.match(academicScopePolicy, /additionalAdminOverrides/);
   assert.match(academicScopePolicy, /academicPerformanceScope/);
 });
+
+test("academic command center iframe is discarded when the app logs out", () => {
+  const logout = functionBody(html, "function _performLogout()", "function openChangePinModal()");
+  assert.match(logout, /sec-academic-control[\s\S]*classList\.add\('hidden'\)/);
+  assert.match(logout, /tab-academic-control[\s\S]*classList\.add\('hidden'\)/);
+  assert.match(logout, /academicControlFrame[\s\S]*src = 'about:blank'/);
+  assert.match(logout, /delete academicControlFrame\.dataset\.loaded/);
+  assert.match(logout, /adminContentSection[\s\S]*classList\.add\('hidden'\)/);
+});

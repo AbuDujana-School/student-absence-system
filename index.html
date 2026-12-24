@@ -10712,6 +10712,19 @@ function _performLogout() {
   if (studentAffairsBtn) studentAffairsBtn.classList.add('hidden');
   document.getElementById('studentAffairsDashboardCard')?.classList.add('hidden');
   if (teacherTimetableBtn) teacherTimetableBtn.classList.add('hidden');
+  // Discard the embedded academic admin workspace on logout. The iframe can
+  // otherwise retain previously rendered school-wide results in its document
+  // even after the parent app has moved to a different principal.
+  document.getElementById('sec-academic-control')?.classList.add('hidden');
+  document.getElementById('tab-academic-control')?.classList.add('hidden');
+  const academicControlFrame = document.getElementById('academicControlFrame');
+  if (academicControlFrame) {
+    academicControlFrame.src = 'about:blank';
+    delete academicControlFrame.dataset.loaded;
+  }
+  document.getElementById('adminModal')?.classList.add('hidden');
+  document.getElementById('adminContentSection')?.classList.add('hidden');
+  document.getElementById('adminAuthSection')?.classList.remove('hidden');
   teacherPortalCanAccess = false;
   teacherTimetableData = null;
   if (teacherReserveNoticeRefreshTimer) { clearInterval(teacherReserveNoticeRefreshTimer); teacherReserveNoticeRefreshTimer = null; }
