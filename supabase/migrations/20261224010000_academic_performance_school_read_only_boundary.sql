@@ -19,6 +19,12 @@ as $$
     select c.name
       from public.classes c
      where length(btrim(coalesce(c.name,'')))>0
+       and case
+         when split_part(c.name,'/',1) in ('9','10','11','12') then split_part(c.name,'/',1)
+         when split_part(c.name,'/',2) in ('9','10','11','12') then split_part(c.name,'/',2)
+         when c.name in ('9','10','11','12') then c.name
+         else null
+       end is not null
   ),
   subject_rows as (
     select s.name
@@ -27,10 +33,27 @@ as $$
   ),
   pair_rows as (
     select distinct
-      btrim(section.value)||chr(31)||btrim(cell.subject) as pair_key
+      btrim(section.value)||chr(31)||coalesce(matched_subject.name,btrim(cell.subject)) as pair_key
       from active_timetable active
       join public.timetable_weekly_cells cell on cell.version_id=active.id
       cross join lateral jsonb_array_elements_text(coalesce(cell.class_sections,'[]'::jsonb)) section(value)
+      left join lateral (
+        select s.name
+          from academic_performance.academic_subjects s
+         where s.is_active=true
+           and (
+             academic_performance.normalize_student_name(s.name)
+               =academic_performance.normalize_student_name(btrim(cell.subject))
+             or exists(
+               select 1
+                 from unnest(s.aliases) alias_name(value)
+                where academic_performance.normalize_student_name(alias_name.value)
+                  =academic_performance.normalize_student_name(btrim(cell.subject))
+             )
+           )
+         order by s.name
+         limit 1
+      ) matched_subject on true
      where cell.cell_status='teaching'
        and length(btrim(coalesce(cell.subject,'')))>0
        and exists(select 1 from class_rows cls where cls.name=btrim(section.value))
