@@ -2305,6 +2305,41 @@ function renderGradeScaleCoverage(data){
   badge.textContent=unmapped?"تحتاج مطابقة":complete?"مكتمل":"معيار ناقص";
   row.append(name,progress,badge);list.append(row);
  }
+ const savedList=$("gradeScaleConfiguredList");
+ savedList?.replaceChildren();
+ const catalogue=new Map((Array.isArray(coverage.subject_catalogue)?coverage.subject_catalogue:[]).map(item=>[String(item.id),String(item.name)]));
+ const savedScales=Array.isArray(coverage.configured_scales)?coverage.configured_scales:[];
+ if(savedList){
+  if(!savedScales.length){
+   const empty=document.createElement("div");empty.className="ap-scale-coverage-empty";
+   empty.textContent="لا توجد معايير محفوظة لهذا الصف والفترة.";
+   savedList.append(empty);
+  }
+  for(const scale of savedScales){
+   const row=document.createElement("article");row.className="ap-scale-coverage-row ap-scale-configured-row";
+   const name=document.createElement("strong");
+   const subjectName=scale.subject_id?catalogue.get(String(scale.subject_id))||"مادة غير معروفة":"";
+   name.textContent=scale.class_name
+    ?"الشعبة "+scale.class_name+" — "+subjectName
+    :scale.subject_id
+     ?subjectName+" — جميع شعب الصف"
+     :"جميع المواد والشعب في الصف";
+   const meta=document.createElement("span");
+   meta.textContent="إصدار "+String(scale.version||"—")+" • نجاح "+String(scale.pass_mark??"—")+"%";
+   const edit=document.createElement("button");edit.type="button";edit.className="ap-secondary";
+   edit.textContent="فتح المعيار";
+   edit.addEventListener("click",()=>{
+    $("gradeScaleScope").value=scale.class_name?"class_subject":scale.subject_id?"grade_subject":"grade_wide";
+    $("gradeScaleGrade").value=String(coverage.grade);
+    populateGradeScaleClassChoices(String(scale.class_name||""));
+    if(scale.subject_id)$("gradeScaleSubject").value=String(scale.subject_id);
+    updateGradeScaleScopeControls();lastGradeScaleKey="";
+    void loadGradeScale(true);
+    $("gradeScalePanel").scrollIntoView({behavior:"smooth",block:"start"});
+   });
+   row.append(name,meta,edit);savedList.append(row);
+  }
+ }
  const missing=Array.isArray(coverage.missing_pairs)?coverage.missing_pairs:[];
  const unmapped=Array.isArray(coverage.unmapped_pairs)?coverage.unmapped_pairs:[];
  if(missing.length){
