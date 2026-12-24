@@ -3192,7 +3192,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   const floorDay = page.locator("[data-fm-day-card]").first();
   const externalInput = floorDay.locator("textarea[data-fm-manual-names]").first();
   await expect(externalInput).toBeVisible();
-  await externalInput.fill("مراقب خارجي للاختبار\nمراقب خارجي ثانٍ");
+  await externalInput.fill("مراقب خارجي للاختبار");
   await floorDay.locator("[data-fm-save-day]").click();
   await expect.poll(() => calls.latestCloudPayload()?.floorMonitorAssignments || [])
     .toContainEqual(expect.objectContaining({
@@ -3205,8 +3205,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     const envelope = StorageManager.serialize();
     const official = envelope.schemaVersion === 8 ? envelope.officialSnapshot : envelope;
     return {
-      stored: ["مراقب خارجي للاختبار", "مراقب خارجي ثانٍ"].every(name =>
-        state.floorMonitorAssignments.some(item => item.displayName === name && item.manualOnly === true)
+      stored: state.floorMonitorAssignments.some(item =>
+        item.displayName === "مراقب خارجي للاختبار" && item.manualOnly === true
       ),
       inTeacherDirectory: [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]
         .some(person => person.name === "مراقب خارجي للاختبار"),
@@ -16639,13 +16639,9 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
   await expect(sameSubjectTeacherChoice).toBeChecked();
   await expect(englishCard.locator("[data-fm-selected-count]")).toContainText("1");
 
-  const externalChoice = englishCard.locator("[data-fm-person-choice]");
-  await externalChoice.selectOption("__other__");
-  const externalName = englishCard.locator("[data-fm-other-name]");
+  const externalName = englishCard.locator("textarea[data-fm-manual-names]");
   await expect(externalName).toBeVisible();
-  await externalName.fill("مراقب دور خارجي من خارج الدليل");
-  await englishCard.locator("[data-fm-add-person]").click();
-  await expect(englishCard.locator('[data-fm-person-row][data-name="مراقب دور خارجي من خارج الدليل"]')).toHaveCount(1);
+  await externalName.fill("مراقب دور خارجي من خارج الدليل\nمراقب دور خارجي ثانٍ من خارج الدليل");
   const day20Card = page.locator('#floor-monitor-manager-content .fm-day-card[data-fm-day-card="2026/12/20"]');
   await day20Card.locator("[data-fm-save-day]").click();
   await expect.poll(() => calls.latestCloudPayload()?.floorMonitorAssignments || [])
@@ -16663,7 +16659,9 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
   await expect.poll(() => page.evaluate(() =>
     state.floorMonitorAssignments.some(item => item.teacherId === "fm-eng-high" &&
       item.subjectKey === "اللغه الانجليزيه") &&
-    state.floorMonitorAssignments.some(item => item.displayName === "مراقب دور خارجي من خارج الدليل")
+    ["مراقب دور خارجي من خارج الدليل", "مراقب دور خارجي ثانٍ من خارج الدليل"].every(name =>
+      state.floorMonitorAssignments.some(item => item.displayName === name && item.manualOnly === true)
+    )
   ), {timeout:15000}).toBe(true);
 
   const result = await page.evaluate(() => ({
@@ -16677,8 +16675,10 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
       item.teacherId === "fm-eng-high" && item.subjectKey === "اللغه الانجليزيه"
     )
   }));
-  expect(result.floor.some(item => item.displayName === "مراقب دور خارجي من خارج الدليل" &&
-    item.manualOnly === true && item.subjectKey === "اللغه الانجليزيه")).toBe(true);
+  expect(["مراقب دور خارجي من خارج الدليل", "مراقب دور خارجي ثانٍ من خارج الدليل"].every(name =>
+    result.floor.some(item => item.displayName === name && item.manualOnly === true &&
+      item.subjectKey === "اللغه الانجليزيه")
+  )).toBe(true);
   expect(result.teacherCount).toBe(committeeStateBefore.teacherCount);
   expect(result.sameSubjectTeacherSaved).toBe(true);
   expect(result.printed.some(item => item.name === "معلم الإنجليزية الأعلى نصاباً" &&
@@ -16690,8 +16690,9 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
     .toContain('aria-label="مراقب الدور"');
   expect(result.assignments).toBe(committeeStateBefore.assignments);
   expect(result.distributionVersion).toBe(committeeStateBefore.distributionVersion);
-  expect(result.printed.some(item => item.name === "مراقب دور خارجي من خارج الدليل" &&
-    item.periodLabel.includes("اللغة الإنجليزية"))).toBe(true);
+  expect(["مراقب دور خارجي من خارج الدليل", "مراقب دور خارجي ثانٍ من خارج الدليل"].every(name =>
+    result.printed.some(item => item.name === name && item.periodLabel.includes("اللغة الإنجليزية"))
+  )).toBe(true);
   // Manual-only names remain in print/signature outputs but never create
   // a teacher-directory row, a floor dot, or an unmatched-directory warning.
   expect(result.matrix).not.toContain('id="unmatched-alert"');
@@ -16954,12 +16955,10 @@ test("manual floor-monitor edit remains downloadable when the cloud rejects its 
   const targetDay = page.locator('#floor-monitor-manager-content .fm-day-card[data-fm-day-card="2026/12/20"]');
   await expect(targetDay).toHaveCount(1);
   const subjectCard = targetDay.locator(".fm-subject-card").first();
-  await subjectCard.locator("[data-fm-person-choice]").selectOption("__other__");
-  const externalName = subjectCard.locator("[data-fm-other-name]");
+  const externalName = subjectCard.locator("textarea[data-fm-manual-names]");
   await expect(externalName).toBeVisible();
   await externalName.fill("مراقب دور لم يصل حفظه سحابياً");
-  await subjectCard.locator("[data-fm-add-person]").click();
-  await expect(subjectCard.locator("[data-fm-person-row]")).toContainText("مراقب دور لم يصل حفظه سحابياً");
+  await expect(externalName).toHaveValue("مراقب دور لم يصل حفظه سحابياً");
   await targetDay.locator("[data-fm-save-day]").click();
 
   await expect(page.locator("#exam-cloud-status")).toContainText("تعارض نسخة", { timeout: 15000 });
