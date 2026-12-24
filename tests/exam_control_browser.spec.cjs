@@ -25863,6 +25863,99 @@ test("legacy approved Science correction keys remain visible in the general teac
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
+test("actual-hours print restores legacy Science correction rows and keeps green cells in print media", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  payload.examStages = [
+    { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
+  ];
+  payload.examSchedule = [];
+  payload.assignments = [];
+  payload.teachers = {
+    omani: [
+      { id: "legacy-hours-physics", name: "معلم الفيزياء", nat: "عماني", subject: "الفيزياء", directoryGroup: "science-physics", stageIds: ["grade9"], excludedDates: [] },
+      { id: "legacy-hours-chemistry", name: "معلم الكيمياء", nat: "عماني", subject: "الكيمياء", directoryGroup: "science-chemistry", stageIds: ["grade9"], excludedDates: [] },
+      { id: "legacy-hours-biology", name: "إسلام أحمد ابوالمجد", nat: "عماني", subject: "الأحياء", directoryGroup: "science-biology", stageIds: ["grade9"], excludedDates: [] }
+    ],
+    expat: []
+  };
+  const calls = await openExam(page, { role: "admin", payload, workspaceMode: false });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const dates = ["2032/05/10","2032/05/11","2032/05/12","2032/05/13"];
+  await page.evaluate(dates => {
+    // Deliberately model the older saved per-specialty row shape: groupId is
+    // specialty-specific, and the modern subjectMatchKeys/matchSubjects arrays
+    // and releaseScope property are absent.
+    state.assignments = [];
+    state.gradingReleaseSchedule = [
+      ["science-physics", "الفيزياء", dates[0]],
+      ["science-chemistry", "الكيمياء", dates[1]],
+      ["science-biology", "الأحياء", dates[2]],
+      ["science-environmental", "العلوم البيئية", dates[3]]
+    ].map(([groupId, subject, releaseDate]) => ({
+      key: "legacy-hours-" + groupId,
+      status: "released",
+      examDate: "2032/05/05",
+      releaseDate,
+      savedReleaseDate: releaseDate,
+      groupId,
+      groupLabel: "معلمو العلوم",
+      stageId: "grade9",
+      stageLabel: "تاسع",
+      subjectKey: subject,
+      subjectLabel: subject
+    }));
+  }, dates);
+
+  const model = await page.evaluate(() => {
+    const report = window.ExamOfficialPrintCenter.hoursModel("combined");
+    const datesFor = id => report.dates.filter(date =>
+      (report.duties.get("id:" + id + "|" + date)?.correctionEntries || []).length > 0
+    );
+    const html = window.ExamOfficialPrintCenter.hoursHtml();
+    const biologyRow = html.split("<tr>").find(markup => markup.includes("إسلام أحمد ابوالمجد")) || "";
+    return {
+      physics: datesFor("legacy-hours-physics"),
+      chemistry: datesFor("legacy-hours-chemistry"),
+      biology: datesFor("legacy-hours-biology"),
+      biologyGreenCells: [...biologyRow.matchAll(/<td class="oh-correction-day"([^>]*)>/g)]
+        .filter(match => match[1].includes('data-correction-day="true"') &&
+          match[1].includes("background-color:#dcfce7!important")).length
+    };
+  });
+  expect(model.physics).toEqual([dates[0]]);
+  expect(model.chemistry).toEqual([dates[1]]);
+  expect(model.biology).toEqual([dates[2], dates[3]]);
+  expect(model.biologyGreenCells).toBe(2);
+
+  await page.locator("#btn-print-menu").click();
+  await expect(page.locator("#modal-print-center")).toBeVisible();
+  await page.evaluate(() => window.ExamOfficialPrintCenter.refreshDateOptions());
+  await page.locator("#official-print-date-mode").selectOption("range");
+  await page.locator("#official-print-date-from").selectOption(dates[0]);
+  await page.locator("#official-print-date-to").selectOption(dates[3]);
+  await page.locator('[data-official-preview-kind="hours"]').click();
+  await expect(page.locator("#official-print-preview-dialog")).toBeVisible();
+  const preview = page.frameLocator('iframe[title="معاينة المستند الرسمي قبل الطباعة"]')
+    .locator("#official-exam-print-root");
+  const screenBackgrounds = await preview.locator('td[data-correction-day="true"]')
+    .evaluateAll(cells => cells.map(cell => getComputedStyle(cell).backgroundColor));
+  expect(screenBackgrounds).toContain("rgb(220, 252, 231)");
+  await page.emulateMedia({ media: "print" });
+  const printStyles = await preview.locator('td[data-correction-day="true"]')
+    .evaluateAll(cells => cells.map(cell => ({
+      background: getComputedStyle(cell).backgroundColor,
+      borderRight: getComputedStyle(cell).borderRightColor,
+      printColorAdjust: getComputedStyle(cell).printColorAdjust
+    })));
+  expect(printStyles.length).toBeGreaterThan(0);
+  expect(printStyles.every(item => item.background === "rgb(220, 252, 231)")).toBe(true);
+  expect(printStyles.every(item => item.borderRight === "rgb(22, 163, 74)")).toBe(true);
+  await page.emulateMedia({ media: "screen" });
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
+
+
 test("actual-hours print assigns Science correction days only to the matching specialty", async ({ page }) => {
   const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
   payload.examStages = [
