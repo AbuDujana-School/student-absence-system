@@ -114,7 +114,7 @@ Deno.test("explicit school-read delegation grants all active class-subject pairs
  assertEquals(canReadAcademicClassSubject(scope,"1/9","الرياضيات"),false);
  assertEquals(canReadAcademicClassSubject(scope,"1/10","اللغة العربية"),false);
  assertEquals(canReadAcademicClassSubject(scope,"1/10","الرياضيات"),true);
- assertEquals(canReadAcademicClassSubject(scope,"1/9","الرياضيات"),true);
+ assertEquals(canReadAcademicClassSubject(scope,"1/9","الرياضيات"),false);
  assertEquals(canReadAcademicClassSubject(scope,"1/11","الرياضيات"),false);
  assertEquals(canImportAcademicClassSubject(scope,"1/9","الرياضيات"),false);
 });
