@@ -13837,6 +13837,8 @@ function openPermissionsModal(idx) {
   academicPerformanceInput.checked = readEditableTeacherPermission(p, 'academicPerformance', false);
   academicSchoolReadInput.checked = academicScope === 'school_read';
   academicSchoolReadInput.disabled = !academicPerformanceInput.checked;
+  const academicPermissionSection = academicPerformanceInput.closest('section');
+  if (academicPermissionSection) academicPermissionSection.hidden = !isGeneralAdminUser(activeUser);
   const examPermissionOverrides = p.additionalAdmin === true && p.additionalAdminOverrides && typeof p.additionalAdminOverrides === 'object' ? p.additionalAdminOverrides : {};
   const examViewExplicit = (p.additionalAdmin === true && Object.prototype.hasOwnProperty.call(examPermissionOverrides, 'examFinalView')) || Object.prototype.hasOwnProperty.call(p, 'examFinalView');
   const examControlExplicit = (p.additionalAdmin === true && Object.prototype.hasOwnProperty.call(examPermissionOverrides, 'examFinalControl')) || Object.prototype.hasOwnProperty.call(p, 'examFinalControl');
@@ -13897,9 +13899,11 @@ async function saveTeacherPermissions() {
     showToast('تعذر تحميل الصلاحية السابقة للكنترول. لم يتم حفظ التغييرات لتجنب إلغاء وصول قائم دون قصد.', 'error');
     return;
   }
-  nextPermissions.academicPerformance = document.getElementById('perm_p_academicPerformance').checked;
-  nextPermissions.academicPerformanceScope = nextPermissions.academicPerformance &&
-    document.getElementById('perm_p_academicPerformanceSchoolRead').checked ? 'school_read' : 'assigned';
+  if (isGeneralAdminUser(activeUser)) {
+    nextPermissions.academicPerformance = document.getElementById('perm_p_academicPerformance').checked;
+    nextPermissions.academicPerformanceScope = nextPermissions.academicPerformance &&
+      document.getElementById('perm_p_academicPerformanceSchoolRead').checked ? 'school_read' : 'assigned';
+  }
   nextPermissions.examFinalControl = examControlInput.checked;
   nextPermissions.examFinalView = document.getElementById('perm_p_examFinalView').checked || nextPermissions.examFinalControl;
   if (nextPermissions.additionalAdmin === true) {
@@ -13920,10 +13924,12 @@ async function saveTeacherPermissions() {
       adminRecords: document.getElementById('perm_p_adminRecords').checked,
       schoolwideReserveArchive: nextPermissions.schoolwideReserveArchive,
       examFinalView: nextPermissions.examFinalView,
-      examFinalControl: nextPermissions.examFinalControl,
-      academicPerformance: nextPermissions.academicPerformance,
-      academicPerformanceScope: nextPermissions.academicPerformanceScope
+      examFinalControl: nextPermissions.examFinalControl
     };
+    if (isGeneralAdminUser(activeUser)) {
+      overrides.academicPerformance = nextPermissions.academicPerformance;
+      overrides.academicPerformanceScope = nextPermissions.academicPerformanceScope;
+    }
     if (canManageReportPermissions()) {
       REPORT_PERMISSION_KEYS.forEach(key => { overrides[key] = nextPermissions[key] === true; });
     }

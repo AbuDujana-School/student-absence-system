@@ -1351,6 +1351,10 @@ async function handle(req: Request) {
         return reply(400, { error: "بيانات الصلاحيات غير صالحة." });
       }
       const permissions = { ...(body.permissions as Record<string, unknown>) };
+      if (!isGeneralAdminPrincipal(principal) &&
+          ["academicPerformance","academicPerformanceScope"].some((key) => Object.prototype.hasOwnProperty.call(permissions, key))) {
+        return reply(403, { error: "صلاحية التحصيل الدراسي ونطاق الاطلاع الشامل يمنحهما مدير النظام العام فقط." });
+      }
       if (permissions.admin === true || permissions.additionalAdmin === true) {
         return reply(403, { error: "إنشاء الحسابات الإدارية المفوضة يحتاج إلى مسار إداري مستقل." });
       }
@@ -1458,6 +1462,15 @@ async function handle(req: Request) {
           if (!target) return reply(404, { error: "المستفيد غير موجود أو تغيرت بياناته." });
           if (target.permissions?.admin === true || target.permissions?.additionalAdmin === true) {
             return reply(403, { error: "لا يمكن تعديل حساب إداري مفوض من هذه الجلسة." });
+          }
+          const currentPermissions = target.permissions && typeof target.permissions === "object"
+            ? target.permissions as Record<string, unknown> : {};
+          for (const key of ["academicPerformance","academicPerformanceScope"]) {
+            if (Object.prototype.hasOwnProperty.call(permissions, key) && permissions[key] !== currentPermissions[key]) {
+              return reply(403, { error: "صلاحية التحصيل الدراسي ونطاق الاطلاع الشامل يمنحهما مدير النظام العام فقط." });
+            }
+            if (Object.prototype.hasOwnProperty.call(currentPermissions, key)) permissions[key] = currentPermissions[key];
+            else delete permissions[key];
           }
         }
       }
