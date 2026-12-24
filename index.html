@@ -9327,8 +9327,10 @@ function buildOfflineCredentialByName(teacherRows, offlineCredentialSnapshot, cu
 }
 
 function shouldRefreshOfflineCredentialSnapshot(manifest, savedTeacherRevision, generalAdmin) {
-  if (!generalAdmin || !manifest || !Number.isSafeInteger(Number(manifest.teachers))) return false;
-  return Number(savedTeacherRevision) !== Number(manifest.teachers);
+  if (!generalAdmin || !manifest) return false;
+  const teacherRevision = Number(manifest.teachers);
+  if (!Number.isSafeInteger(teacherRevision) || teacherRevision < 1) return false;
+  return Number(savedTeacherRevision) !== teacherRevision;
 }
 
 async function loadSystemDataFromCloud() {
