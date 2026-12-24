@@ -311,3 +311,16 @@ Deno.test("malformed teacher-directory flags are rejected before data access", a
   assertEquals(response.status, 400);
   assertEquals(calls.some(([name]) => name === "from"), false);
 });
+
+
+Deno.test("ordinary authenticated principals receive one server-side safe-settings key filter", async () => {
+  const { deps, calls } = fixture({
+    rows: [{ key: "duty_module", value: { enabled: true } }],
+  });
+  const response = await request({ table: "school_settings" }, deps);
+  assertEquals(response.status, 200);
+  const filters = calls.filter(([name, column]) => name === "in" && column === "key");
+  assertEquals(filters.length, 1);
+  assertEquals(filters[0][2], ["duty_module", "custom_categories"]);
+  assertEquals((await body(response)).rows, [{ key: "duty_module", value: { enabled: true } }]);
+});
