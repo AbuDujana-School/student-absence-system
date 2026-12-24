@@ -1145,8 +1145,23 @@ function setImprovementPlanActionDraft(actionId,patch){
  const key=String(actionId),current=improvementPlanActionDrafts.get(key)||{};
  improvementPlanActionDrafts.set(key,{...current,...patch});
 }
-function renderImprovementPlans(plans){
- const host=$("improvementPlansList");host.replaceChildren();
+function renderImprovementPlans(plans,options={}){
+ const host=$("improvementPlansList");
+ if(options.preserveDrafts!==false){
+  for(const existing of host.querySelectorAll(".ap-plan-action[data-action-id]")){
+   const actionId=existing.dataset.actionId,form=existing.querySelector(".ap-plan-evidence");
+   if(!actionId||!form)continue;
+   const current=improvementPlanActionDrafts.get(String(actionId))||{};
+   const evidenceType=form.querySelector("input")?.value;
+   const evidenceNote=form.querySelector("textarea")?.value;
+   improvementPlanActionDrafts.set(String(actionId),{
+    ...current,
+    ...(typeof evidenceType==="string"?{evidenceType}:{}),
+    ...(typeof evidenceNote==="string"?{evidenceNote}:{})
+   });
+  }
+ }
+ host.replaceChildren();
  if(!plans.length){host.append(renderHistoryEmpty("لا توجد خطط تحسين محفوظة لهذه الفترة."));return;}
  for(const plan of plans){
   const card=el("article","ap-plan-card"),head=el("div","ap-plan-card-head"),title=el("h5","",plan.title);
@@ -1224,6 +1239,10 @@ async function addPlanEvidence(actionId,evidenceType,evidenceNote){
    action_id:actionId,evidence_type:kind,evidence_note:note
   });
   const returned=recordObject(response?.evidence)?response.evidence:{};
+  const draftKey=String(actionId),remainingDraft=improvementPlanActionDrafts.get(draftKey)||{};
+  delete remainingDraft.evidenceType;delete remainingDraft.evidenceNote;
+  if(Object.keys(remainingDraft).length)improvementPlanActionDrafts.set(draftKey,remainingDraft);
+  else improvementPlanActionDrafts.delete(draftKey);
   const savedEvidence={
    ...returned,
    evidence_type:String(returned.evidence_type||kind),
@@ -1244,7 +1263,7 @@ async function addPlanEvidence(actionId,evidenceType,evidenceNote){
     })
    }));
    improvementPlanCache.set(periodId,nextPlans);
-   if(actionFound)renderImprovementPlans(nextPlans);
+   if(actionFound)renderImprovementPlans(nextPlans,{preserveDrafts:false});
   }
   if(!actionFound){
    improvementPlanCache.delete(periodId);
@@ -1255,7 +1274,6 @@ async function addPlanEvidence(actionId,evidenceType,evidenceNote){
     throw new Error("تم إرسال طلب حفظ الشاهد، لكن تعذر التحقق من ظهوره في الخطة.");
    }
   }
-  const remainingDraft=improvementPlanActionDrafts.get(String(actionId))||{};delete remainingDraft.evidenceType;delete remainingDraft.evidenceNote;improvementPlanActionDrafts.set(String(actionId),remainingDraft);
   $("improvementPlansStatus").textContent="تم حفظ الشاهد وتحديث الخطة.";
  }catch(error){const message=error?.message||"تعذر حفظ الشاهد.";$("improvementPlansStatus").textContent=message;alert(message);}
 }
