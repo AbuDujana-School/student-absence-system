@@ -91,6 +91,30 @@ Deno.test("ungranted custom principals remain denied",()=>{
  assertEquals(scope.classSubjects,[]);
 });
 
+Deno.test("explicit school-read delegation grants all active class-subject pairs without write capabilities",()=>{
+ const scope=deriveAcademicScope(
+  {type:"custom",name:"نائب المدير",teacherId:8},
+  {can_view:true,can_import:false,can_approve:false,is_schoolwide_reader:true},
+  [
+   {matched_teacher_name:"معلم أول",subject:"اللغة العربية",class_sections:["1/9","2/9"]},
+   {matched_teacher_name:"معلم رياضيات",subject:"الرياضيات",class_sections:["1/9","1/10"]}
+  ],
+  ["1/9","2/9","1/10","1/11","1/12"]
+ );
+ assertEquals(scope.canView,true);
+ assertEquals(scope.isSchoolwideReader,true);
+ assertEquals(scope.canImport,false);
+ assertEquals(scope.canApprove,false);
+ assertEquals(scope.canManageAccess,false);
+ assertEquals(scope.classes,["1/10","1/11","1/12","1/9","2/9"]);
+ assertEquals(scope.classSubjects,[
+  "1/10\\u001fالرياضيات","1/9\\u001fاللغة العربية","1/9\\u001fالرياضيات","2/9\\u001fاللغة العربية"
+ ]);
+ assertEquals(canReadAcademicClassSubject(scope,"1/9","الرياضيات"),true);
+ assertEquals(canReadAcademicClassSubject(scope,"1/11","الرياضيات"),false);
+ assertEquals(canImportAcademicClassSubject(scope,"1/9","الرياضيات"),false);
+});
+
 Deno.test("custom supervisor remains read-only and restricted to explicitly stored pairs",()=>{
  const scope=deriveAcademicScope({type:"custom",name:"مشرف زائر",teacherId:8},{
   can_view:true,can_import:false,can_approve:false,is_supervisor:true,
