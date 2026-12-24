@@ -22,7 +22,7 @@ const ACADEMIC_EMBEDDED=new URLSearchParams(location.search).get("embed")==="1";
 function canManageAcademicWorkspace(){return ACADEMIC_EMBEDDED_ADMIN_MODE&&liveBootstrap?.principal?.is_general_admin===true;}
 function canViewSchoolwideAcademic(){return liveBootstrap?.principal?.is_general_admin===true||liveBootstrap?.capabilities?.can_view_schoolwide===true;}
 function canViewGradeToppers(){return canViewSchoolwideAcademic()&&
- (liveBootstrap?.principal?.is_general_admin===true||liveBootstrap?.capabilities?.can_view_grade_toppers===true);}
+ liveBootstrap?.capabilities?.can_view_grade_toppers===true;}
 let lastImportsPeriodId="",importsRequest=null;
 let lastGradeScaleKey="",gradeScaleRequest=null;
 
@@ -129,7 +129,7 @@ function applyLiveBootstrap(data){
  const canManage=canManageAcademicWorkspace();
  const canView=data?.capabilities?.can_view===true;
  const canSchoolRead=isGeneralAdmin||data?.capabilities?.can_view_schoolwide===true;
- const canViewToppers=canSchoolRead&&(isGeneralAdmin||data?.capabilities?.can_view_grade_toppers===true);
+ const canViewToppers=canSchoolRead&&data?.capabilities?.can_view_grade_toppers===true;
  if(ACADEMIC_EMBEDDED_ADMIN_MODE&&!isGeneralAdmin)throw new Error("مركز قيادة التحصيل الدراسي متاح لمدير النظام العام فقط.");
  document.body.classList.toggle("ap-embedded-admin",canManage&&ACADEMIC_EMBEDDED);
  document.body.classList.toggle("ap-readonly-view",canView&&!canManage);
