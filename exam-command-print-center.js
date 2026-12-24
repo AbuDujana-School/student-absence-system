@@ -3621,8 +3621,32 @@
     var dates = printDatesFromControls();
     var status = document.getElementById('official-print-date-status');
     if (status) status.textContent = dates.length
-      ? 'سيُطبّق هذا النطاق على المستندات الرسمية: ' + printDateRangeLabel(dates)
-      : 'اختر تاريخاً صحيحاً أو نطاقاً يحتوي أيام اختبارات أو تفريغ معتمدة.';
+      ? (selected === 'single'
+        ? 'سيُعرض هذا اليوم في جميع المستندات الرسمية: ' + printDateRangeLabel(dates)
+        : 'سيُطبّق هذا النطاق على المستندات الرسمية: ' + printDateRangeLabel(dates))
+      : 'اختر يوماً من الأيام المتاحة أو نطاقاً يحتوي أيام اختبارات أو تفريغ معتمدة.';
+  }
+  function renderOfficialPrintSingleDates(preferredDate) {
+    var host = document.getElementById('official-print-date-days');
+    var valueInput = document.getElementById('official-print-date-single');
+    var section = document.getElementById('official-print-center-controls');
+    if (!host || !valueInput) return;
+    var available = availableOfficialPrintDates();
+    var choices = whatsappDailyDates().filter(function (date) {
+      return available.includes(date);
+    });
+    if (!choices.length) choices = available.slice();
+    var selected = val(preferredDate || (section && section.dataset.officialPrintSelectedDate) || valueInput.value);
+    if (!choices.includes(selected)) selected = choices[0] || '';
+    valueInput.value = selected;
+    if (section) section.dataset.officialPrintSelectedDate = selected;
+    host.innerHTML = choices.map(function (date) {
+      var active = date === selected;
+      return '<button type="button" data-official-print-date="' + esc(date) +
+        '" aria-pressed="' + String(active) + '" class="rounded-lg border px-3 py-2 text-xs font-extrabold ' +
+        (active ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-slate-300 bg-white text-slate-800') +
+        '">' + esc(dayName(date) + ' — ' + displayDate(date)) + '</button>';
+    }).join('');
   }
   function whatsappDailyDatesFromSnapshot() {
     // Derive the daily-message window from the active official schedule. Keep
@@ -4144,7 +4168,7 @@
       var frame = document.createElement('iframe');
       frame.title = 'معاينة المستند الرسمي قبل الطباعة';
       frame.setAttribute('loading','eager');
-      frame.style.cssText = 'display:block;flex:1 1 0;width:100%;height:1px;min-width:0;min-height:160px;box-sizing:border-box;border:0;border-radius:8px;background:#d1d5db;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;';
+      frame.style.cssText = 'display:block;flex:1 1 auto;width:100%;height:0;min-width:0;min-height:0;box-sizing:border-box;border:0;border-radius:8px;background:#d1d5db;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;';
       var pageRules = kind === 'matrix'
         ? '@page{size:297mm 210mm;margin:4.5mm;}@media print{@page{size:297mm 210mm;margin:4.5mm;}}'
         : '@media print{@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:'+margin+';}}';
@@ -4155,8 +4179,6 @@
       var status = toolbar.querySelector('[data-preview-status]');
       var printButton = toolbar.querySelector('[data-preview-print]');
       var previewSettled = false;
-      var previewFontsPending = false;
-      var previewFontsFinished = false;
       var previewLoadTimer = null;
       var previewPollTimer = null;
       function clearPreviewLoadTimer() {
@@ -4199,7 +4221,7 @@
         }
         var previewDocument = null;
         try { previewDocument = frame.contentDocument; } catch (_) {}
-        if (!previewDocument || previewDocument.readyState !== 'complete') return;
+        if (!previewDocument || previewDocument.readyState === 'loading') return;
         var renderedRoot = null;
         try { renderedRoot = previewDocument.getElementById(ROOT_ID); } catch (_) {}
         // The initial empty document and an in-progress srcdoc navigation are
@@ -4207,21 +4229,6 @@
         if (!renderedRoot) return;
         if (!renderedRoot.children.length) {
           failPreview('وصلت صفحة المعاينة دون محتوى التقرير.');
-          return;
-        }
-        if (!previewFontsFinished && previewDocument.fonts && previewDocument.fonts.ready) {
-          if (!previewFontsPending) {
-            previewFontsPending = true;
-            previewDocument.fonts.ready.then(function () {
-              previewFontsPending = false;
-              previewFontsFinished = true;
-              checkPreviewFrameReady();
-            }).catch(function () {
-              previewFontsPending = false;
-              previewFontsFinished = true;
-              checkPreviewFrameReady();
-            });
-          }
           return;
         }
         try {
@@ -4330,7 +4337,7 @@
       // the native modal in the top layer indefinitely: restore the print center.
       previewLoadTimer = root.setTimeout(function () {
         failPreview('انتهت مهلة تجهيز المعاينة.');
-      },20000);
+      },45000);
       return true;
     } catch (error) {
       var existing = document.getElementById('official-print-preview-dialog');
@@ -4492,7 +4499,6 @@
     var special = specialCommitteeRecords();
     var dates = availableOfficialPrintDates();
     var fields = [
-      ['official-print-date-single','اختر يوم الاختبار'],
       ['official-print-date-from','من تاريخ'],
       ['official-print-date-to','إلى تاريخ']
     ];
@@ -4513,8 +4519,9 @@
       if (from && !from.value) from.value = dates[0];
       if (to && !to.value) to.value = dates[dates.length-1];
       var single = document.getElementById('official-print-date-single');
-      if (single && !single.value) single.value = dates[0];
+      if (single && !dates.includes(single.value)) single.value = dates[0];
     }
+    renderOfficialPrintSingleDates();
     updateDateFilterControls();
   }
   function isAuthenticatedViewer() {
@@ -4635,8 +4642,9 @@
             '<option value="single">يوم واحد محدد</option>' +
             '<option value="range">من تاريخ إلى تاريخ</option>' +
           '</select>' +
-          '<div id="official-print-date-single-wrap" class="hidden"><label for="official-print-date-single" class="block text-xs font-bold text-slate-700">اليوم المحدد</label>' +
-            '<select id="official-print-date-single" class="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm"><option value="">اختر يوماً فعلياً</option></select></div>' +
+          '<div id="official-print-date-single-wrap" class="hidden space-y-2"><span class="block text-xs font-bold text-slate-700">اختر اليوم من أزرار الأيام نفسها المستخدمة في الرسائل اليومية</span>' +
+            '<input id="official-print-date-single" type="hidden" value="">' +
+            '<div id="official-print-date-days" class="flex flex-wrap gap-2" aria-label="أيام الطباعة المتاحة"></div></div>' +
           '<div id="official-print-date-range-wrap" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-2">' +
             '<label class="block text-xs font-bold text-slate-700">من تاريخ<select id="official-print-date-from" class="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm"><option value="">من تاريخ</option></select></label>' +
             '<label class="block text-xs font-bold text-slate-700">إلى تاريخ<select id="official-print-date-to" class="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm"><option value="">إلى تاريخ</option></select></label>' +
@@ -4664,6 +4672,12 @@
         '</section>';
       host.appendChild(section);
       section.addEventListener('click',function (event) {
+        var printDayButton = event.target.closest('[data-official-print-date]');
+        if (printDayButton) {
+          renderOfficialPrintSingleDates(printDayButton.getAttribute('data-official-print-date'));
+          updateDateFilterControls();
+          return;
+        }
         var dayButton = event.target.closest('[data-wa-date]');
         if (dayButton) {
           renderWhatsAppDailyControls(dayButton.getAttribute('data-wa-date'));
@@ -4676,8 +4690,7 @@
         }
       });
       section.addEventListener('change',function (event) {
-        if (event.target && event.target.matches('#official-print-date-mode')) updateDateFilterControls();
-        else if (event.target && event.target.matches('#official-print-date-single,#official-print-date-from,#official-print-date-to')) updateDateFilterControls();
+        if (event.target && event.target.matches('#official-print-date-mode,#official-print-date-from,#official-print-date-to')) updateDateFilterControls();
       });
       section.addEventListener('click',function (event) {
         var grade12Target=event.target.closest('[data-official-grade12-print]');
