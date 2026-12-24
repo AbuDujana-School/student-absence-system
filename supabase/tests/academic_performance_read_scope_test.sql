@@ -133,13 +133,13 @@ begin
     (v_active_timetable_id,'نطاق معلم أول عربي','معلم أول اختبار','matched',
      'الأحد',8,'teaching','["1/9"]'::jsonb,'اللغة العربية','{}'::jsonb),
     (v_active_timetable_id,'نطاق عربي 10','معلم عربي آخر','matched',
-     'الأحد',7,'teaching','["1/10"]'::jsonb,'اللغة العربية','{}'::jsonb),
+     'الأحد',7,'teaching','["10/2"]'::jsonb,'اللغة العربية','{}'::jsonb),
     (v_active_timetable_id,'نطاق عربي 11','معلم عربي آخر','matched',
      'الاثنين',7,'teaching','["1/11"]'::jsonb,'اللغة العربية','{}'::jsonb),
     (v_active_timetable_id,'نطاق عربي 12','معلم عربي آخر','matched',
      'الثلاثاء',7,'teaching','["1/12"]'::jsonb,'اللغة العربية','{}'::jsonb),
     (v_active_timetable_id,'نطاق رياضيات 10','معلم رياضيات آخر','matched',
-     'الأربعاء',7,'teaching','["1/10"]'::jsonb,'الرياضيات','{}'::jsonb);
+     'الأربعاء',7,'teaching','["10/2"]'::jsonb,'الرياضيات','{}'::jsonb);
 
   v_context:=public.academic_performance_get_request_context(9704,'معلم أول اختبار',false,false);
   if v_context->'grant'->>'is_subject_wide_reader'<>'true'
@@ -149,10 +149,10 @@ begin
      or jsonb_array_length(v_context->'scope'->'subjects')<>1
      or v_context->'scope'->'subjects'->>0<>'اللغة العربية'
      or jsonb_array_length(v_context->'scope'->'classes')<4
-     or not (v_context->'scope'->'class_subjects' ? ('1/10'||chr(31)||'اللغة العربية'))
+     or not (v_context->'scope'->'class_subjects' ? ('10/2'||chr(31)||'اللغة العربية'))
      or not (v_context->'scope'->'class_subjects' ? ('1/11'||chr(31)||'اللغة العربية'))
      or not (v_context->'scope'->'class_subjects' ? ('1/12'||chr(31)||'اللغة العربية'))
-     or (v_context->'scope'->'class_subjects' ? ('1/10'||chr(31)||'الرياضيات'))
+     or (v_context->'scope'->'class_subjects' ? ('10/2'||chr(31)||'الرياضيات'))
      or (v_context->'scope'->'class_subjects' ? ('1/12'||chr(31)||'الكيمياء')) then
     raise exception 'First-teacher subject-wide scope widened beyond the assigned subject or missed another grade: %',v_context;
   end if;
@@ -165,8 +165,8 @@ begin
       'academicPerformance',true,
       'academicPerformanceScope','assigned',
       'academicPerformanceExtraScopes',jsonb_build_array(
-        '1/10'||chr(31)||'اللغة العربية',
-        '1/10'||chr(31)||'الرياضيات',
+        '10/2'||chr(31)||'اللغة العربية',
+        '10/2'||chr(31)||'الرياضيات',
         '1/10'||chr(31)||'مادة غير موجودة',
         '2/9'||chr(31)||'اللغة العربية'
       )
@@ -183,15 +183,15 @@ begin
   if v_context->'grant'->>'can_import'<>'false'
      or v_context->'grant'->>'can_approve'<>'false'
      or not (v_context->'scope'->'class_subjects' ? ('1/9'||chr(31)||'اللغة الإنجليزية'))
-     or not (v_context->'scope'->'class_subjects' ? ('1/10'||chr(31)||'اللغة العربية'))
-     or not (v_context->'scope'->'class_subjects' ? ('1/10'||chr(31)||'الرياضيات'))
+     or not (v_context->'scope'->'class_subjects' ? ('10/2'||chr(31)||'اللغة العربية'))
+     or not (v_context->'scope'->'class_subjects' ? ('10/2'||chr(31)||'الرياضيات'))
      or (v_context->'scope'->'class_subjects' ? ('1/10'||chr(31)||'مادة غير موجودة'))
      or (v_context->'scope'->'class_subjects' ? ('2/9'||chr(31)||'اللغة العربية')) then
     raise exception 'Manual academic additions were not constrained to exact active timetable pairs: %',v_context;
   end if;
 
   v_school_scope:=public.academic_performance_get_current_timetable_pairs();
-  if not (v_school_scope->'class_subjects' ? ('1/10'||chr(31)||'اللغة العربية'))
+  if not (v_school_scope->'class_subjects' ? ('10/2'||chr(31)||'اللغة العربية'))
      or v_school_scope->'class_subjects' ? ('1/7'||chr(31)||'اللغة العربية') then
     raise exception 'Manual scope options do not match the current Grades 9-12 timetable: %',v_school_scope;
   end if;
