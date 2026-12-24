@@ -192,3 +192,29 @@ Deno.test("general-admin settings use the gateway while delegated settings retai
   assert(pinStart >= 0 && pinEnd > pinStart, "The dedicated legacy admin PIN path must remain intact");
   assert(html.slice(pinStart, pinEnd).includes("sb.from('school_settings')"), "This change must not rewrite administrator PIN handling");
 });
+
+
+Deno.test("duty reports use the role-scoped app-session read gateway instead of public PostgREST", () => {
+  const readAllowlistStart = html.indexOf("const APP_DATA_GATEWAY_READ_TABLES");
+  const readAllowlistEnd = html.indexOf(";", readAllowlistStart);
+  assert(readAllowlistStart >= 0 && readAllowlistEnd > readAllowlistStart, "Could not locate the app-data read allowlist");
+  const readAllowlist = html.slice(readAllowlistStart, readAllowlistEnd);
+  assert(readAllowlist.includes('"duty_reports"'), "Duty reports must be allowlisted for the authenticated read gateway");
+
+  const policyStart = html.indexOf("function canReadAppDataGatewayTable");
+  const policyEnd = html.indexOf("async function fetchAllPaginated", policyStart);
+  assert(policyStart >= 0 && policyEnd > policyStart, "Could not locate client-side gateway read authorization");
+  const policy = html.slice(policyStart, policyEnd);
+  assert(policy.includes("permissions.dutyManagement === true"), "Duty managers must retain schoolwide duty-log reads");
+  assert(policy.includes("delegatedFullAdmin"), "Delegated full administrators must retain their current duty-log access");
+  assert(policy.includes("permissions.duty === true"), "Permanently assigned duty teachers must retain their own report reads");
+  assert(policy.includes("permissions.dutyToday !== false"), "Weekly duty reporters must retain their own report reads");
+
+  const readerStart = policyEnd;
+  const readerEnd = html.indexOf("/* ============ Duty helpers ============ */", readerStart);
+  assert(readerEnd > readerStart, "Could not locate the complete paginated school-data reader");
+  const reader = html.slice(readerStart, readerEnd);
+  assert(reader.includes("app_data_gateway_read"), "Duty report pagination must use the authenticated read action");
+  assert(reader.includes("if (!adminRecordsCenterRead && !canReadAppDataGatewayTable(tableName)) return [];"), "Unauthorized accounts must not fall through to public table reads");
+  assert(reader.indexOf("if (APP_DATA_GATEWAY_READ_TABLES.has(tableName))") < reader.indexOf("new XMLHttpRequest()"), "Gateway reads must be selected before the legacy XHR path");
+});
