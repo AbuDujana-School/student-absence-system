@@ -1454,7 +1454,16 @@ const ConstraintValidator = {
     // Thursday-to-Sunday transition is also treated as consecutive school days.
     const releasedRowsByGroupStage = new Map();
     scheduleRows.filter(row => row.status === 'released').forEach(row => {
-      const key = String(row.groupId || '') + '|' + String(row.stageId || '');
+      // Specialty-specific Science decisions were validated independently before
+      // the Science directory groups were unified. Preserve those approved dates;
+      // unscoped combined-Science rows still share the department-level rule.
+      const specialtyKey = row.groupId === 'science' && row.releaseScope
+        ? (row.releaseScope === 'legacy-biology'
+            ? 'legacy-biology'
+            : normalizeKey(row.subjectKey || row.subjectLabel || ''))
+        : '';
+      const key = String(row.groupId || '') + '|' + String(row.stageId || '') +
+        (specialtyKey ? '|' + specialtyKey : '');
       if (!releasedRowsByGroupStage.has(key)) releasedRowsByGroupStage.set(key, []);
       releasedRowsByGroupStage.get(key).push(row);
     });
