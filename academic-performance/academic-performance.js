@@ -802,6 +802,10 @@ async function generateAcademicReport(){
  const type=$("reportType").value,periodId=$("academicTerm").value,schoolRead=canViewSchoolwideAcademic();
  let scopeType=$("reportScopeType").value,scopeKey=$("reportScopeKey").value;
  if(!periodId){$("academicReportStatus").textContent="اختر الفترة الدراسية أولاً.";return;}
+ if(type==="top_students"&&!canViewGradeToppers()){
+  $("academicReportStatus").textContent="خدمة ترتيب الأوائل غير متاحة في نسخة الخادم الحالية أو لم تُمنح صلاحية الاطلاع المدرسي الشامل.";
+  return;
+ }
  if(type==="student_profile"){
   if(!schoolRead){$("academicReportStatus").textContent="الملف الأكاديمي الفردي متاح لمنح الاطلاع المدرسي الشامل فقط.";return;}
   scopeType="student";scopeKey=$("reportStudentId").value.trim();
