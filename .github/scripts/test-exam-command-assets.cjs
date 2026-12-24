@@ -797,8 +797,14 @@ assert.doesNotMatch(rules, /exam\?\.subjKeys/,
   'The trigger-group resolver must not read beneficiary-link subject keys.');
 assert.match(rules, /const rawSubjectKeys = isTrackSubject[\s\S]*?\),\s*subjectLabel\s*\]/,
   'The actual exam subject must always remain among beneficiary match keys even when legacy subjKeys omit it.');
-assert.match(rules, /const groups = this\.getGradingGroupsForExam\(\{\s*subject: subjectKey\s*\}\)/,
+assert.match(rules, /const configuredGroups = this\.getGradingGroupsForExam\(\{\s*subject: subjectKey\s*\}\)/,
   'The actual exam subject alone must trigger a release; beneficiary subject keys must not become triggers.');
+assert.match(rules, /const legacyScienceGroupsBySubject = \{[\s\S]*?'الفيزياء': \['science-physics'\][\s\S]*?'الكيمياء': \['science-chemistry'\][\s\S]*?'العلوم البيئية': \['science-environmental','science-biology'\]/,
+  'Approved legacy Science specialty decision keys must remain readable after the directory groups are unified.');
+assert.match(rules, /const hasApprovedLegacyBiologyRelease = !!\([\s\S]*?decisions\[legacyBiologyKey\][\s\S]*?status === 'release'[\s\S]*?\)/,
+  'Biology may only retain a release from an already-approved legacy decision; it must not become a new trigger.');
+assert.match(rules, /legacyBiologyOnly \? 'legacy-biology'/,
+  'Legacy Biology releases must remain limited to the Biology teacher cohort.');
 assert.doesNotMatch(rules, /subject: subjectLabel,\s*subjKeys: subjectMatchKeys/,
   'Linked beneficiary subjects must not leak into the correction-release trigger decision.');
 assert.match(rules, /const standbyPlanner=window\.ExamDistributionEngine\?\.StandbyAllocator/,
