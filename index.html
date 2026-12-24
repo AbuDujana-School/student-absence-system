@@ -8361,6 +8361,18 @@ async function robustUpsert(table, rows, onConflictCols, chunkSize = 200) {
 const APP_DATA_GATEWAY_READ_TABLES = new Set(["students", "attendance", "behaviors"]);
 for (const table of ["teachers", "school_settings", "duty_reports"]) APP_DATA_GATEWAY_READ_TABLES.add(table);
 
+function canReadTeacherDirectory(user = activeUser) {
+  if (!user) return false;
+  const permissions = user.permissions && typeof user.permissions === "object" ? user.permissions : {};
+  const generalAdmin = isGeneralAdminUser(user);
+  const delegatedFullAdmin = user.type === "teacher" && permissions.admin === true && permissions.additionalAdmin !== true;
+  const additionalAdminDirectory = user.type === "admin" && user.name !== "مدير النظام العام" &&
+    (permissions.teachers === true || permissions.users === true);
+  const explicitlyDelegatedDirectory = user.type === "custom" &&
+    (permissions.teachers === true || permissions.users === true);
+  return generalAdmin || delegatedFullAdmin || additionalAdminDirectory || explicitlyDelegatedDirectory;
+}
+
 function canReadAppDataGatewayTable(tableName) {
   const user = activeUser;
   if (!user) return false;
@@ -8406,7 +8418,7 @@ async function fetchAllPaginated(tableName, selectCols = '*', pageSize = 1000) {
         offset,
         limit: gatewayPageSize,
         ...(adminRecordsCenterRead ? { admin_records_center: true } : {}),
-        ...(tableName === "teachers" ? { teacher_directory: true } : {})
+        ...(tableName === "teachers" && canReadTeacherDirectory(activeUser) ? { teacher_directory: true } : {})
       }, token);
       if (!Array.isArray(result?.rows)) throw new Error("استجابة بوابة قراءة بيانات المدرسة غير صالحة.");
       allRows.push(...result.rows);
