@@ -9309,12 +9309,15 @@ function hasCompleteOfflineCredentialSnapshot(teacherRows, snapshot) {
     .filter(row => ["teacher", "custom"].includes(row?.role || "teacher"))
     .map(row => String(row?.name || "").trim())
     .filter(Boolean));
-  const returnedNames = new Set((snapshot.rows || [])
-    .map(row => String(row?.name || "").trim())
-    .filter(Boolean));
-  if (returnedNames.size !== snapshot.rows.length || returnedNames.size !== expectedNames.size) return false;
-  for (const name of expectedNames) if (!returnedNames.has(name)) return false;
-  return !!(snapshot.admin_pin?.hash && snapshot.admin_pin?.salt);
+  const returnedRows = new Map((snapshot.rows || []).map(row => [String(row?.name || "").trim(), row]));
+  if (returnedRows.size !== snapshot.rows.length || returnedRows.size !== expectedNames.size) return false;
+  for (const name of expectedNames) {
+    const row = returnedRows.get(name);
+    if (!row || typeof row.pin_hash !== "string" || !row.pin_hash.trim() ||
+        typeof row.pin_salt !== "string" || !row.pin_salt.trim()) return false;
+  }
+  return typeof snapshot.admin_pin?.hash === "string" && !!snapshot.admin_pin.hash.trim() &&
+    typeof snapshot.admin_pin?.salt === "string" && !!snapshot.admin_pin.salt.trim();
 }
 
 // Build a verifier lookup without mutating the shared-device cache. A complete
