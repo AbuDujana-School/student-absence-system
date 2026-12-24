@@ -1,7 +1,7 @@
 import { assertEquals } from "jsr:@std/assert@1";
 import {
   canImportAcademicClassSubject,canReadAcademicClass,canReadAcademicClassSubject,
-  deriveAcademicScope,isCustomReadOnlyAction,isGeneralAdminOnlyAction,
+  academicActionDenial,deriveAcademicScope,isCustomReadOnlyAction,isGeneralAdminOnlyAction,
   validAcademicYearLabel,validateAccessGrant
 } from "./access_policy.ts";
 
@@ -171,4 +171,22 @@ Deno.test("academic year labels must be consecutive",()=>{
  assertEquals(validAcademicYearLabel("2026/2027"),true);
  assertEquals(validAcademicYearLabel("2026/2028"),false);
  assertEquals(validAcademicYearLabel("26/2027"),false);
+});
+
+Deno.test("direct plan creation API is denied to every non-general-admin principal",()=>{
+ const teacher={type:"teacher" as const,name:"معلم",isGeneralAdmin:false};
+ const firstTeacher={type:"teacher" as const,name:"معلم أول",isGeneralAdmin:false};
+ const schoolReader={type:"custom" as const,name:"نائب المدير",isGeneralAdmin:false};
+ const delegatedAdmin={type:"admin" as const,name:"إداري مفوض",isGeneralAdmin:false};
+ const generalAdmin={type:"admin" as const,name:"مدير النظام العام",isGeneralAdmin:true};
+ for(const principal of [teacher,firstTeacher,schoolReader,delegatedAdmin]){
+  assertEquals(academicActionDenial(principal,"plan_save"),"general_admin_only");
+  assertEquals(academicActionDenial(principal,"plan_approve"),"general_admin_only");
+  assertEquals(academicActionDenial(principal,"plan_action_update"),"general_admin_only");
+  assertEquals(academicActionDenial(principal,"plan_evidence_add"),"general_admin_only");
+ }
+ assertEquals(academicActionDenial(generalAdmin,"plan_save"),null);
+ assertEquals(academicActionDenial(schoolReader,"plan_list"),null);
+ assertEquals(academicActionDenial(schoolReader,"report_get"),null);
+ assertEquals(academicActionDenial(schoolReader,"approve_import"),"general_admin_only");
 });

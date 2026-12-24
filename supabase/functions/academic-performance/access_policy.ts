@@ -171,6 +171,19 @@ export function isGeneralAdminOnlyAction(action:unknown):boolean{
 export function isCustomReadOnlyAction(action:unknown):boolean {
   return typeof action==="string"&&CUSTOM_READ_ONLY_ACTIONS.has(action);
 }
+/**
+ * Central server-side action gate. UI visibility is never an authorization boundary.
+ * Non-general-admin principals cannot call write/review actions; custom accounts
+ * are additionally constrained to the explicit read-only allowlist.
+ */
+export function academicActionDenial(
+  principal:AcademicPrincipal,
+  action:unknown,
+):"general_admin_only"|"custom_read_only"|null {
+  if(!principal.isGeneralAdmin&&isGeneralAdminOnlyAction(action))return "general_admin_only";
+  if(principal.type==="custom"&&!isCustomReadOnlyAction(action))return "custom_read_only";
+  return null;
+}
 export function validAcademicYearLabel(value:unknown):value is string {
   const match=/^(\d{4})\/(\d{4})$/.exec(String(value??"").trim());
   return!!match&&Number(match[2])===Number(match[1])+1;

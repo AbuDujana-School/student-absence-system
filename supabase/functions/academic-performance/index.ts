@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { canImportAcademicClassSubject, canReadAcademicClass, canReadAcademicClassSubject, isCustomReadOnlyAction, isGeneralAdminOnlyAction, validAcademicYearLabel, validateAccessGrant } from "./access_policy.ts";
+import { academicActionDenial, canImportAcademicClassSubject, canReadAcademicClass, canReadAcademicClassSubject, validAcademicYearLabel, validateAccessGrant } from "./access_policy.ts";
 import { parseAcademicWorkbook } from "./workbook_parser.ts";
 const SUPABASE_URL=Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -332,10 +332,11 @@ async function handle(req:Request):Promise<Response>{
  try{
   const ctx=await authenticate(req,body.action);if(!ctx)return reply(401,{error:"انتهت الجلسة. أعد تسجيل الدخول إلى تطبيق المدرسة."});
   const {principal,scope,archive}=ctx;
-  if(!principal.isGeneralAdmin&&isGeneralAdminOnlyAction(body.action)){
+  const actionDenial=academicActionDenial(principal,body.action);
+  if(actionDenial==="general_admin_only"){
    return reply(403,{error:"هذه العملية الإدارية متاحة لمدير النظام العام فقط."});
   }
-  if(principal.type==="custom"&&!isCustomReadOnlyAction(body.action)){
+  if(actionDenial==="custom_read_only"){
    return reply(403,{error:"حساب المشرف/الزائر مخصص للاطلاع والتقارير ضمن نطاقه فقط."});
   }
   if(body.action==="subject_sync"){
@@ -477,7 +478,7 @@ async function handle(req:Request):Promise<Response>{
    return reply(200,{plans});
   }
   if(body.action==="plan_save"){
-   if(!scope.canView&&!principal.isGeneralAdmin)return reply(403,{error:"إنشاء مقترحات التحسين يتطلب صلاحية الاطلاع."});
+   if(!principal.isGeneralAdmin)return reply(403,{error:"إنشاء خطط التحسين متاح لمدير النظام العام فقط."});
    const scopeType=String(body.scope_type||""),scopeKey=String(body.scope_key||"").trim();
    if(!principal.isGeneralAdmin&&!((scopeType==="class"&&scope.classes.includes(scopeKey))||(scopeType==="subject"&&scope.subjects.includes(scopeKey))))
     return reply(403,{error:"نطاق الخطة خارج صلاحياتك."});
