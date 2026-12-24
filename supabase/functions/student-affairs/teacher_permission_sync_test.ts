@@ -217,4 +217,24 @@ Deno.test("duty reports use the role-scoped app-session read gateway instead of 
   assert(reader.includes("app_data_gateway_read"), "Duty report pagination must use the authenticated read action");
   assert(reader.includes("if (!adminRecordsCenterRead && !canReadAppDataGatewayTable(tableName)) return [];"), "Unauthorized accounts must not fall through to public table reads");
   assert(reader.indexOf("if (APP_DATA_GATEWAY_READ_TABLES.has(tableName))") < reader.indexOf("new XMLHttpRequest()"), "Gateway reads must be selected before the legacy XHR path");
+
+  const syncStart = html.indexOf("const canReadDutyReports = canReadAppDataGatewayTable('duty_reports')");
+  const syncEnd = html.indexOf("const [classesData", syncStart);
+  assert(syncStart >= 0 && syncEnd > syncStart, "Could not locate the role-scoped full-sync table selection");
+  const sync = html.slice(syncStart, syncEnd);
+  assert(sync.includes("(table !== 'duty_reports' || canReadDutyReports)"), "Accounts without duty-report scope must skip the cloud refresh");
+  assert(sync.includes("shared-device"), "The reason for preserving the shared-device snapshot must remain documented");
+
+  const emptyGuardStart = html.indexOf("if (fullSync) {", syncEnd);
+  const emptyGuardEnd = html.indexOf("if (empty || classesData.length === 0)", emptyGuardStart);
+  assert(emptyGuardStart >= 0 && emptyGuardEnd > emptyGuardStart, "Could not locate the full-sync empty-data guard");
+  const emptyGuard = html.slice(emptyGuardStart, emptyGuardEnd);
+  assert(emptyGuard.includes("!shouldLoad('duty_reports')"), "A skipped duty table must not be interpreted as an empty server dataset");
+
+  const applyDutyStart = html.indexOf("if (shouldLoad('duty_reports'))", emptyGuardEnd);
+  const applyDutyEnd = html.indexOf("if (shouldLoad('attendance'))", applyDutyStart);
+  assert(applyDutyStart >= 0 && applyDutyEnd > applyDutyStart, "Could not locate duty report snapshot application");
+  const applyDuty = html.slice(applyDutyStart, applyDutyEnd);
+  assert(applyDuty.includes("db.dutyModule.records = drData"), "Authorized duty report reads must refresh the local snapshot");
+  assert(!applyDuty.includes("else"), "Unauthorized accounts must retain the existing offline duty snapshot");
 });
