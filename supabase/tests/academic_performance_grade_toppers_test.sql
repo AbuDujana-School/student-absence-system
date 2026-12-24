@@ -37,8 +37,9 @@ begin
   on conflict(normalized_name) do update set is_active=true
   returning id into v_math_subject_id;
 
-  -- The test timetable provides two required subjects for the only grade-10 class,
+  -- The test timetable provides two required subjects in each grade-10 section,
   -- and two required subjects for Grade 12, whose files intentionally arrive later.
+  insert into public.classes(name) values ('10/3') on conflict(name) do nothing;
   insert into public.timetable_weekly_cells(
     version_id,teacher_source_name,matched_teacher_name,match_status,
     weekday,period,cell_status,class_sections,subject,source_data
