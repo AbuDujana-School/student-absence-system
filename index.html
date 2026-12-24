@@ -5137,7 +5137,7 @@ html.dark #classesGrid.pe-cols-4 .pe-grade-col[data-grade="12"] .pe-class-name,h
     <section class="rounded-2xl border-2 border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/20 p-4 shadow-sm space-y-3">
       <label class="flex items-start gap-3 cursor-pointer rounded-xl border border-emerald-200 dark:border-emerald-800 bg-white/80 dark:bg-slate-900/60 p-3">
         <input type="checkbox" id="perm_p_academicPerformance" class="mt-1 w-5 h-5 accent-emerald-700">
-        <span><b class="block text-xs font-black text-slate-900 dark:text-white">التحصيل الدراسي وتحليل الأداء المدرسي</b><small class="mt-1 block text-[11px] leading-5 text-slate-600 dark:text-slate-300">السماح بفتح منظومة التحصيل الدراسي. نطاق الصفوف والمواد وعمليات الاستيراد والاعتماد يحددها نظام صلاحيات التحصيل نفسه.</small></span>
+        <span><b class="block text-xs font-black text-slate-900 dark:text-white">التحصيل الدراسي وتحليل الأداء المدرسي</b><small class="mt-1 block text-[11px] leading-5 text-slate-600 dark:text-slate-300">السماح بالدخول للعرض والتحليل فقط. يحدد مدير النظام العام نطاق الصفوف والمواد من مركز قيادة التحصيل؛ ولا تمنح هذه الصلاحية رفع النتائج أو تعديلها أو اعتمادها.</small></span>
       </label>
     </section>
     <section class="rounded-2xl border-2 border-sky-300 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/20 p-4 shadow-sm space-y-3">
@@ -5466,6 +5466,7 @@ html.dark #classesGrid.pe-cols-4 .pe-grade-col[data-grade="12"] .pe-class-name,h
             <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="perm_reports" class="accent-emerald-600" checked> تقارير</label>
             <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="perm_sync" class="accent-emerald-600"> مزامنة</label>
             <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="perm_security" class="accent-emerald-600"> أمان</label>
+            <label class="flex items-start gap-2 cursor-pointer col-span-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-emerald-950"><input type="checkbox" id="perm_academicPerformance" class="mt-0.5 accent-emerald-700"> <span>دخول منظومة التحصيل <small class="block text-[10px] leading-5 text-emerald-800">عرض فقط؛ يحدد مدير النظام نطاق الصفوف والمواد لاحقاً.</small></span></label>
           </div>
           <button onclick="addCustomUser()" class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-5 py-3 rounded-2xl shadow-md active:scale-95">حفظ المستخدم</button>
         </div>
@@ -13949,7 +13950,8 @@ async function addCustomUser() {
       alerts: document.getElementById('perm_alerts').checked,
       reports: document.getElementById('perm_reports').checked,
       sync: document.getElementById('perm_sync').checked,
-      security: document.getElementById('perm_security').checked
+      security: document.getElementById('perm_security').checked,
+      academicPerformance: document.getElementById('perm_academicPerformance').checked
     };
     db.customUsers.push({ name, pin_hash: rec.hash, pin_salt: rec.salt, permissions });
     dirtySets.teachers.add(name);
@@ -13962,9 +13964,31 @@ async function addCustomUser() {
 }
 function renderCustomUsersList() {
   const c = document.getElementById('customUsersList'); if (!c) return;
-  c.innerHTML = '';
-  if (!db.customUsers || db.customUsers.length === 0) { c.innerHTML = `<div class="text-center py-4 text-slate-400 text-xs font-bold">لا مستخدمون.</div>`; return; }
-  db.customUsers.forEach((u, i) => { const d = document.createElement('div'); d.className = 'p-3.5 flex justify-between items-center gap-2 border-b border-slate-100'; d.innerHTML = `<div class="font-extrabold text-xs sm:text-sm">${escapeHtml(u.name)}<small class="block mt-1 text-[10px] ${u.permissions?.morningAssemblyLateness === true ? 'text-fuchsia-700' : 'text-slate-400'}">${u.permissions?.morningAssemblyLateness === true ? 'صلاحية التأخر مفعلة' : 'صلاحية التأخر غير مفعلة'}</small></div><div class="flex gap-2"><button onclick="toggleCustomMorningAssemblyPermission(${i})" class="text-fuchsia-700 text-[10px] font-bold px-3 py-1.5 bg-fuchsia-50 rounded-xl border border-fuchsia-100">الصلاحية</button><button onclick="deleteCustomUser(${i})" class="text-red-600 text-xs font-bold px-3 py-1.5 bg-red-50 rounded-xl">حذف</button></div>`; c.appendChild(d); });
+  c.replaceChildren();
+  if (!db.customUsers || db.customUsers.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'text-center py-4 text-slate-400 text-xs font-bold';
+    empty.textContent = 'لا مستخدمون.';
+    c.appendChild(empty);
+    return;
+  }
+  db.customUsers.forEach((u, i) => {
+    const d = document.createElement('div');
+    d.className = 'p-3.5 flex flex-wrap justify-between items-center gap-2 border-b border-slate-100';
+    const info = document.createElement('div');
+    info.className = 'font-extrabold text-xs sm:text-sm';
+    const name = document.createElement('span');
+    name.textContent = u.name || 'مستخدم';
+    const status = document.createElement('small');
+    status.className = 'block mt-1 text-[10px] text-slate-500';
+    status.textContent = u.permissions?.academicPerformance === true ? 'دخول التحصيل مفعل • بانتظار تحديد نطاق الاطلاع' : 'دخول التحصيل غير مفعل';
+    info.append(name, status);
+    const actions = document.createElement('div');
+    actions.className = 'flex flex-wrap gap-2';
+    actions.innerHTML = `<button onclick="toggleCustomMorningAssemblyPermission(${i})" class="text-fuchsia-700 text-[10px] font-bold px-3 py-1.5 bg-fuchsia-50 rounded-xl border border-fuchsia-100">صلاحية التأخر</button><button onclick="toggleCustomAcademicPerformancePermission(${i})" class="text-emerald-800 text-[10px] font-bold px-3 py-1.5 bg-emerald-50 rounded-xl border border-emerald-100">${u.permissions?.academicPerformance === true ? 'إيقاف دخول التحصيل' : 'منح دخول التحصيل'}</button><button onclick="deleteCustomUser(${i})" class="text-red-600 text-xs font-bold px-3 py-1.5 bg-red-50 rounded-xl">حذف</button>`;
+    d.append(info, actions);
+    c.appendChild(d);
+  });
 }
 async function toggleCustomMorningAssemblyPermission(idx) {
   const user = db.customUsers[idx]; if (!user) return;
@@ -13992,6 +14016,35 @@ async function toggleCustomMorningAssemblyPermission(idx) {
     showToast(enable ? 'تم منح الصلاحية وحفظها على الخادم.' : 'تم إلغاء الصلاحية وحفظها على الخادم.', 'success');
   } catch(e) {
     console.error('Custom user permission update failed:', e);
+    showToast(e?.message || 'فشل حفظ الصلاحية؛ لم يُعتمد التغيير.', 'error');
+  }
+}
+async function toggleCustomAcademicPerformancePermission(idx) {
+  const user = db.customUsers[idx]; if (!user) return;
+  const nextPermissions = { ...(user.permissions || {}) };
+  const enable = nextPermissions.academicPerformance !== true;
+  const approved = await showConfirm(enable
+    ? 'منح هذا المستخدم دخولاً لمنظومة التحصيل للعرض فقط؟ ستحدد نطاق الصفوف والمواد من مركز قيادة التحصيل.'
+    : 'إلغاء دخول هذا المستخدم إلى منظومة التحصيل؟ لن تتأثر سجلاته أو نتائجه الأكاديمية.');
+  if (!approved) return;
+  nextPermissions.academicPerformance = enable;
+  try {
+    const token = appAuthSession?.token || readAppAuthToken();
+    if (!token) throw new Error('يلزم تسجيل الدخول الآمن قبل تعديل صلاحيات المستخدم.');
+    await appAuthRequest({
+      action: 'admin_update_beneficiary',
+      principal_name: user.name,
+      principal_role: 'custom',
+      permissions: nextPermissions
+    }, token);
+    user.permissions = nextPermissions;
+    dirtySets.teachers.delete(user.name);
+    saveToLocalStorageSafe();
+    await persistOfflineState();
+    renderCustomUsersList();
+    showToast(enable ? 'تم منح دخول التحصيل للقراءة فقط. حدد نطاقه من مركز قيادة التحصيل.' : 'تم إلغاء دخول التحصيل.', 'success');
+  } catch(e) {
+    console.error('Custom academic permission update failed:', e);
     showToast(e?.message || 'فشل حفظ الصلاحية؛ لم يُعتمد التغيير.', 'error');
   }
 }

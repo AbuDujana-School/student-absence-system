@@ -13,20 +13,20 @@
    <a class="ap-side-link is-active" id="apNavOverview" href="#periodOverview" aria-current="location"><span class="ap-side-icon">▦</span><span>مؤشرات الفترة</span></a>
    <a class="ap-side-link" id="apNavAnalytics" href="#periodAnalyticsPanel"><span class="ap-side-icon">▥</span><span>تحليل النتائج</span></a>
    <a class="ap-side-link" id="apNavComparison" href="#periodComparisonPanel" hidden><span class="ap-side-icon">⇄</span><span>مقارنة الفصول والأعوام</span></a>
-  </div>
-  <div class="ap-side-group">
-   <span class="ap-side-group-title">إدارة النتائج</span>
-   <a class="ap-side-link" id="apNavImport" href="#importWorkspace"><span class="ap-side-icon">⇧</span><span>استيراد النتائج</span></a>
-   <a class="ap-side-link" id="apNavFiles" href="#academicFilesPanel"><span class="ap-side-icon">▤</span><span>ملفات المواد والمراجعة</span></a>
-   <a class="ap-side-link" id="apNavImports" href="#importsPanel" hidden><span class="ap-side-icon">▣</span><span>الاستيرادات المحفوظة</span></a>
    <a class="ap-side-link" id="apNavTimeline" href="#studentHistoryPanel"><span class="ap-side-icon">◎</span><span>السجل الأكاديمي للطالب</span></a>
   </div>
   <div class="ap-side-group">
-   <span class="ap-side-group-title">التحسين والتوثيق</span>
-   <a class="ap-side-link" id="apNavPlans" href="#improvementPlansPanel" hidden><span class="ap-side-icon">✦</span><span>خطط التحسين والعلاج</span></a>
+   <span class="ap-side-group-title">الفترة الأكاديمية</span>
+   <a class="ap-side-link" id="apNavImport" href="#importWorkspace"><span class="ap-side-icon">◷</span><span>اختيار العام والفصل والشعبة</span></a>
    <a class="ap-side-link" id="apNavReports" href="#academicReportsPanel" hidden><span class="ap-side-icon">▧</span><span>مركز التقارير والطباعة</span></a>
+  </div>
+  <div class="ap-side-group" id="academicAdminNavGroup" hidden>
+   <span class="ap-side-group-title">مركز قيادة التحصيل</span>
+   <a class="ap-side-link" id="apNavFiles" href="#academicFilesPanel"><span class="ap-side-icon">▤</span><span>رفع ملفات النتائج ومراجعتها</span></a>
+   <a class="ap-side-link" id="apNavImports" href="#importsPanel" hidden><span class="ap-side-icon">▣</span><span>سجل الاستيرادات</span></a>
+   <a class="ap-side-link" id="apNavPlans" href="#improvementPlansPanel" hidden><span class="ap-side-icon">✦</span><span>خطط التحسين والعلاج</span></a>
    <a class="ap-side-link" id="apNavCriteria" href="#gradeScalePanel" hidden><span class="ap-side-icon">◈</span><span>المعايير الإحصائية</span></a>
-   <a class="ap-side-link" id="academicAccessNav" href="#academicAccessPanel" hidden><span class="ap-side-icon">⚙</span><span>إدارة الصلاحيات والمواد</span></a>
+   <a class="ap-side-link" id="academicAccessNav" href="#academicAccessPanel" hidden><span class="ap-side-icon">⚙</span><span>المستفيدون ونطاقات الاطلاع</span></a>
   </div>
  </nav>
  <div class="ap-sidebar-footer"><span class="ap-sidebar-footer-mark">●</span><span><strong>أرشيف أكاديمي منظم</strong><small>اتصال وصلاحيات حسب جلسة المدرسة</small></span></div>
@@ -40,10 +40,10 @@
  </div>
  <div class="ap-topbar-meta" data-state="local"><span class="ap-dot"></span><span id="apiConnectionStatus">معاينة محلية — افتح الوحدة من تطبيق المدرسة للاتصال بالأرشيف</span></div>
 </header>
-<section class="ap-hero"><div class="ap-hero-copy"><div class="ap-eyebrow">ACADEMIC PERFORMANCE • OPERATIONS</div><h1>التحصيل الدراسي<br><em>وتحليل الأداء المدرسي</em></h1><p>قراءة النتائج بدقة، وربطها بالطالب والشعبة والمادة والفترة الأكاديمية، مع أرشيف يحفظ كل عام وفصل على حدة.</p><div class="ap-hero-tags"><span>أرشيف أكاديمي</span><span>استيراد جماعي</span><span>تحليل موثوق</span></div></div><div class="ap-hero-seal" aria-hidden="true"><span>AD</span><b>أرشيف متعدد</b><small>ACADEMIC ARCHIVE</small></div></section>
-<section class="ap-notice" role="status"><span class="ap-notice-icon">!</span><div><strong id="moduleNoticeTitle">التحقق من اتصال المدرسة</strong><p id="moduleNoticeMessage">تُقرأ الملفات داخل عامل مستقل. لن تُحفظ النتائج أو تعتمد قبل التحقق من الصلاحيات وربط الأسماء والمعايير الرسمية.</p></div></section>
-<section id="importWorkspace" class="ap-section-head"><div><span class="ap-kicker">01 / IMPORT WORKSPACE</span><h2>استيراد كشوف النتائج</h2><p>اختر الفترة والشعبة ثم أرفق كشوف المواد دفعة واحدة.</p></div><span class="ap-step">01 — 03</span></section>
-<section class="ap-card ap-context-card"><div class="ap-card-title"><span class="ap-icon">◷</span><div><h3>السياق الأكاديمي</h3><p>كل كشف مرتبط بعام وفصل وشعبة محددة.</p></div></div><div class="ap-context-grid"><label>العام الدراسي
+<section class="ap-hero"><div class="ap-hero-copy"><div class="ap-eyebrow">ACADEMIC PERFORMANCE • OPERATIONS</div><h1>التحصيل الدراسي<br><em>وتحليل الأداء المدرسي</em></h1><p>قراءة النتائج بدقة، وربطها بالطالب والشعبة والمادة والفترة الأكاديمية، مع أرشيف يحفظ كل عام وفصل على حدة.</p><div class="ap-hero-tags"><span>أرشيف أكاديمي</span><span>قراءة موثوقة</span><span>تحليل معتمد</span></div></div><div class="ap-hero-seal" aria-hidden="true"><span>AD</span><b>أرشيف متعدد</b><small>ACADEMIC ARCHIVE</small></div></section>
+<section class="ap-notice" role="status"><span class="ap-notice-icon">!</span><div><strong id="moduleNoticeTitle">التحقق من اتصال المدرسة</strong><p id="moduleNoticeMessage">يتم التحقق من جلسة المدرسة ونطاق الصلاحيات قبل عرض النتائج المعتمدة أو أدوات الإدارة.</p></div></section>
+<section id="importWorkspace" class="ap-section-head"><div><span class="ap-kicker">01 / ACADEMIC PERIOD</span><h2>تحديد الفترة الأكاديمية</h2><p>اختر العام والفصل والشعبة لعرض النتائج المعتمدة الواقعة ضمن نطاق صلاحياتك.</p></div><span class="ap-step">01 — 03</span></section>
+<section class="ap-card ap-context-card"><div class="ap-card-title"><span class="ap-icon">◷</span><div><h3>الفترة والشعبة</h3><p>تُعرض المؤشرات والكشوفات وفق الدور ونطاق الصفوف والمواد المعتمد لك.</p></div></div><div class="ap-context-grid"><label>العام الدراسي
 <input id="academicYear" type="text" inputmode="numeric" placeholder="مثال: 2026/2027" maxlength="9" autocomplete="off">
 <select id="academicYearSelect" hidden aria-label="العام الدراسي المخزن في الأرشيف"></select>
 </label><label>الفصل الدراسي<select id="academicTerm"><option value="">اختر الفصل</option><option value="first">الفصل الدراسي الأول</option><option value="second">الفصل الدراسي الثاني</option></select></label><label>الشعبة كما تظهر في النظام
@@ -51,7 +51,7 @@
 <select id="classNameSelect" hidden aria-label="الشعبة حسب دليل المدرسة"></select>
 </label></div><p class="ap-hint">لن يُعاد تنسيق رمز الشعبة أو قلب ترتيبه. يجب أن يطابق النص المخزن في دليل المدرسة حرفياً.</p></section>
 <nav class="ap-workspace-nav" aria-label="التنقل في منظومة التحصيل">
-<a href="#importWorkspace">استيراد النتائج</a><a href="#importsPanel">الاستيرادات والأرشيف</a><a href="#studentHistoryPanel">السجل الأكاديمي للطالب</a><a href="#periodAnalyticsPanel">تحليل النتائج</a><a href="#periodComparisonPanel">مقارنة الفصول والأعوام</a><a href="#improvementPlansPanel">خطط التحسين</a><a href="#academicReportsPanel">مركز التقارير</a><a href="#academicAccessPanel" id="legacyAcademicAccessNav" hidden>إدارة الصلاحيات</a>
+<a href="#importWorkspace">الفترة الأكاديمية</a><a href="#studentHistoryPanel">السجل الأكاديمي للطالب</a><a href="#periodAnalyticsPanel">تحليل النتائج</a><a href="#periodComparisonPanel">مقارنة الفصول والأعوام</a><a href="#academicReportsPanel">مركز التقارير</a><a href="#importsPanel" id="legacyImportsNav" hidden>سجل الاستيرادات</a><a href="#improvementPlansPanel" id="legacyPlansNav" hidden>خطط التحسين</a><a href="#academicAccessPanel" id="legacyAcademicAccessNav" hidden>مركز قيادة التحصيل</a>
 </nav>
 <section id="periodOverview" class="ap-overview-wrap" aria-live="polite">
  <div class="ap-overview-heading"><div><span class="ap-kicker">ACADEMIC SNAPSHOT</span><h2>مؤشرات الفترة المحددة</h2><p>ملخص من أحدث نسخة لكل مادة وشعبة، مع استبعاد النسخ التي استُبدلت.</p></div><span id="overviewPeriodLabel" class="ap-overview-period">بانتظار اختيار الفترة</span></div>
@@ -203,8 +203,8 @@
  </div>
 </section>
 <section id="academicAccessPanel" class="ap-card ap-access-panel" hidden>
- <div class="ap-card-title"><span class="ap-icon ap-icon-gold">⚙</span><div><h3>إدارة صلاحيات منظومة التحصيل</h3><p>تُعرض هنا المعلمون الذين مُنحوا دخول الوحدة من إدارة المستفيدين في التطبيق الرئيسي.</p></div></div>
- <div class="ap-access-toolbar"><p>صلاحية الدخول الأساسية تُمنح من إدارة المستفيدين. هنا يحدد مدير النظام العام صلاحيات العرض والاستيراد والاعتماد ونطاق المعلم الأول.</p><button id="loadAcademicAccess" class="ap-secondary" type="button">تحميل قائمة المعلمين</button></div>
+ <div class="ap-card-title"><span class="ap-icon ap-icon-gold">⚙</span><div><h3>مركز قيادة التحصيل — المستفيدون ونطاقات الاطلاع</h3><p>يدير مدير النظام العام صلاحيات القراءة ونطاقات الصفوف والمواد من هنا. التفويضات غير الإدارية للقراءة فقط.</p></div></div>
+ <div class="ap-access-toolbar"><p>يُمنح حق الدخول من إدارة المستفيدين. هنا يحدد مدير النظام العام نطاق المعلم، أو الاطلاع الشامل للمعلم الأول والمدير ونائب المدير، دون تفويض الرفع أو التعديل أو الاعتماد.</p><button id="loadAcademicAccess" class="ap-secondary" type="button">تحميل قائمة المعلمين</button></div>
 <div class="ap-subject-create">
   <div><strong>إضافة مادة أو تحديث أسمائها البديلة</strong><small>تُستخدم أسماء المادة والبدائل للتعرف على ملفات النتائج وربطها بالمادة الصحيحة.</small></div>
   <label>اسم المادة<input id="academicSubjectName" type="text" maxlength="160" placeholder="مثال: المهارات الحياتية"></label>
