@@ -385,7 +385,7 @@ test("academic management stays in the General Admin command center while benefi
   const body=route.request().postDataJSON();actions.push(body.action);let result={};
   if(body.action==="bootstrap")result={
    principal:{type:"admin",name:"مدير النظام العام",is_general_admin:true},
-   capabilities:{can_view:true,can_import:true,can_approve:true,can_manage_access:true,can_view_schoolwide:true},
+   capabilities:{can_view:true,can_import:true,can_approve:true,can_manage_access:true,can_view_schoolwide:true,can_view_grade_toppers:true},
    scope:{classes:["1/9","2/9"],subjects:["اللغة العربية"],class_subjects:["1/9\u001fاللغة العربية"]},
    archive:{academic_years:[{id:"year",label:"2026/2027",status:"active"}],
     academic_periods:[{id:"period",academic_year_id:"year",term_code:"first",status:"awaiting_results"}],
@@ -682,7 +682,7 @@ test("delegated school-wide custom readers see all school reports but no adminis
   const body=route.request().postDataJSON();actions.push(body.action);let result={};
   if(body.action==="bootstrap")result={
    principal:{type:"custom",name:"نائب المدير",is_general_admin:false},
-   capabilities:{can_view:true,can_import:false,can_approve:false,can_manage_access:false,can_view_schoolwide:true},
+   capabilities:{can_view:true,can_import:false,can_approve:false,can_manage_access:false,can_view_schoolwide:true,can_view_grade_toppers:true},
    scope:{classes:["9/1","9/2","10/1"],subjects:["اللغة العربية","الرياضيات"],class_subjects:["9/1\u001fاللغة العربية","9/2\u001fالرياضيات","10/1\u001fاللغة العربية"]},
    archive:{academic_years:[{id:"year",label:"2026/2027",status:"active"}],
     academic_periods:[{id:"period",academic_year_id:"year",term_code:"first",status:"active"}],
@@ -718,7 +718,7 @@ test("General Admin command center unlocks full academic management only in embe
   const body=route.request().postDataJSON();actions.push(body.action);let result={};
   if(body.action==="bootstrap")result={
    principal:{type:"admin",name:"مدير النظام العام",is_general_admin:true},
-   capabilities:{can_view:true,can_import:true,can_approve:true,can_manage_access:true,can_view_schoolwide:true},
+   capabilities:{can_view:true,can_import:true,can_approve:true,can_manage_access:true,can_view_schoolwide:true,can_view_grade_toppers:true},
    scope:{classes:["9/1"],subjects:["اللغة العربية"],class_subjects:["9/1\u001fاللغة العربية"]},
    archive:{academic_years:[{id:"year",label:"2026/2027",status:"active"}],
     academic_periods:[{id:"period",academic_year_id:"year",term_code:"first",status:"active"}],
@@ -873,7 +873,7 @@ test("excelling and toppers surfaces stay hidden until the deployed backend adve
   const body=route.request().postDataJSON();actions.push(body.action);
   const result=body.action==="bootstrap"?{
    principal:{type:"admin",name:"مدير النظام العام",is_general_admin:true},
-   capabilities:{can_view:true,can_view_schoolwide:true,can_import:true,can_approve:true,can_manage_access:true},
+   capabilities:{can_view:true,can_view_schoolwide:true,can_view_grade_toppers:true,can_import:true,can_approve:true,can_manage_access:true},
    scope:{classes:["9/1"],subjects:["اللغة العربية"],class_subjects:["9/1\u001fاللغة العربية"]},
    archive:{academic_years:[{id:"year",label:"2026/2027",status:"active"}],
     academic_periods:[{id:"period",academic_year_id:"year",term_code:"first",status:"active"}],
