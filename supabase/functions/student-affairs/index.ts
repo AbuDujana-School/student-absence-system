@@ -1,4 +1,5 @@
 import { authorizeReportMode, isValidIsoDate, filterAttendanceRecordMap, filterBehaviorRecordMap, behaviorTypesFromRecord, areClassesAllowed, applyReportsEntryPermissions, filterNoticeHistoryRows } from "./report_policy.ts";
+import { hasAcademicAccessGrant, preservesAcademicAccessGrant } from "./academic_permission_grant_policy.ts";
 import { buildNoticeCandidates, validateNoticeIssueItem, NOTICE_ATTENDANCE_TYPES, NOTICE_BEHAVIOR_TYPES, NOTICE_TYPES } from "./notice_policy.ts";
 import { fetchNoticeRowsForClasses } from "./notice_issue_fetch.ts";
 import { awardWeeklyCompetitionPoints, rankCompetitionTeamsByAccumulatedPoints, buildTeamRates, calculateRelativeCompetitionScores, getSchoolDays, getSchoolWeekRange, isCompleteSchoolWeekRange, isCompetitionWeeklyCutoffReached, getCompetitionMonthRange } from "./competition_policy.ts";
@@ -1351,16 +1352,8 @@ async function handle(req: Request) {
         return reply(400, { error: "بيانات الصلاحيات غير صالحة." });
       }
       const permissions = { ...(body.permissions as Record<string, unknown>) };
-      if (!isGeneralAdminPrincipal(principal)) {
-        const overrides = permissions.additionalAdminOverrides && typeof permissions.additionalAdminOverrides === "object"
-          ? permissions.additionalAdminOverrides as Record<string, unknown> : {};
-        const hasAcademicGrant = permissions.academicPerformance === true ||
-          permissions.academicPerformanceScope === "school_read" ||
-          overrides.academicPerformance === true ||
-          overrides.academicPerformanceScope === "school_read";
-        if (hasAcademicGrant) {
-          return reply(403, { error: "منح دخول منظومة التحصيل أو الاطلاع الشامل متاح لمدير النظام العام فقط." });
-        }
+      if (!isGeneralAdminPrincipal(principal) && hasAcademicAccessGrant(permissions)) {
+        return reply(403, { error: "منح دخول منظومة التحصيل أو الاطلاع الشامل متاح لمدير النظام العام فقط." });
       }
       if (permissions.admin === true || permissions.additionalAdmin === true) {
         return reply(403, { error: "إنشاء الحسابات الإدارية المفوضة يحتاج إلى مسار إداري مستقل." });
@@ -1470,27 +1463,7 @@ async function handle(req: Request) {
           if (target.permissions?.admin === true || target.permissions?.additionalAdmin === true) {
             return reply(403, { error: "لا يمكن تعديل حساب إداري مفوض من هذه الجلسة." });
           }
-          const previousPermissions = target.permissions && typeof target.permissions === "object"
-            ? target.permissions as Record<string, unknown> : {};
-          const previousOverrides = previousPermissions.additionalAdminOverrides &&
-            typeof previousPermissions.additionalAdminOverrides === "object"
-            ? previousPermissions.additionalAdminOverrides as Record<string, unknown> : {};
-          const nextOverrides = permissions.additionalAdminOverrides &&
-            typeof permissions.additionalAdminOverrides === "object"
-            ? permissions.additionalAdminOverrides as Record<string, unknown> : {};
-          const sameStoredPermission = (
-            previous: Record<string, unknown>,
-            next: Record<string, unknown>,
-            key: string,
-          ): boolean => {
-            const hadPrevious = Object.prototype.hasOwnProperty.call(previous, key);
-            const hasNext = Object.prototype.hasOwnProperty.call(next, key);
-            return hadPrevious === hasNext &&
-              (!hadPrevious || JSON.stringify(previous[key]) === JSON.stringify(next[key]));
-          };
-          const academicPermissionKeys = ["academicPerformance", "academicPerformanceScope"];
-          if (academicPermissionKeys.some(key => !sameStoredPermission(previousPermissions, permissions, key)) ||
-              academicPermissionKeys.some(key => !sameStoredPermission(previousOverrides, nextOverrides, key))) {
+          if (!preservesAcademicAccessGrant(target.permissions, permissions)) {
             return reply(403, { error: "تغيير إذن التحصيل ونطاق الاطلاع الشامل متاح لمدير النظام العام فقط." });
           }
         }
