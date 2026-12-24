@@ -190,6 +190,7 @@ Deno.test("additional administrator with duty-management grant can read the scho
   };
   const { deps, calls } = fixture({
     principal: manager,
+    session: { principal: { type: "admin", name: manager.name } },
     rows: [{ id: "other", class_name: "9/1", reported_by: "Teacher B" }],
   });
   const response = await request({ table: "duty_reports" }, deps);
@@ -210,7 +211,10 @@ Deno.test("additional administrator without duty-management grant and custom vie
     { type: "custom" as const, name: "Custom Viewer", permissions: { duty: true } },
   ];
   for (const principal of principals) {
-    const { deps, calls } = fixture({ principal });
+    const { deps, calls } = fixture({
+      principal,
+      session: { principal: { type: principal.type, name: principal.name } },
+    });
     const response = await request({ table: "duty_reports" }, deps);
     assertEquals(response.status, 403);
     assertEquals(calls.some(([name, table]) => name === "from" && table === "duty_reports"), false);
