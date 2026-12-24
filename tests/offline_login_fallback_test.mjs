@@ -203,3 +203,41 @@ test("general-admin offline verifier refresh is not skipped after another accoun
   assert.match(sync, /changedTables\.push\(\x27teachers\x27\)/);
   assert.match(sync, /offlineCredentialSnapshotRevisions = \{\s*teachers: Number\(nextManifest\.teachers\),\s*school_settings: Number\(nextManifest\.school_settings\)\s*\}/);
 });
+
+
+test("limited teacher sync updates only the signed-in account and preserves other shared-device users", () => {
+  const source = section(
+    "function mergeOwnTeacherDirectoryRow(teacherRows, user, currentDb, offlineCredentialByName)",
+    "function shouldRefreshOfflineCredentialSnapshot("
+  );
+  const mergeOwn = new Function(source + "\\nreturn mergeOwnTeacherDirectoryRow;")();
+  const currentDb = {
+    teachers: [
+      { name: "QA_TEACHER_A", pin_hash: "cached-a", pin_salt: "salt-a", permissions: { category: "قديم" } },
+      { name: "QA_TEACHER_B", pin_hash: "cached-b", pin_salt: "salt-b", permissions: { category: "إنجليزي" } },
+    ],
+    customUsers: [
+      { name: "QA_CUSTOM", pin_hash: "cached-custom", pin_salt: "salt-custom", permissions: { reports: true } },
+    ],
+  };
+  const original = JSON.stringify(currentDb);
+  const credentialMap = new Map([["QA_TEACHER_A", { pin_hash: "cached-a", pin_salt: "salt-a" }]]);
+  const merged = mergeOwn([
+    { name: "QA_TEACHER_A", role: "teacher", must_change_pin: false, permissions: { category: "علوم", dutyDay: "الأحد" } },
+  ], { type: "teacher", name: "QA_TEACHER_A" }, currentDb, credentialMap);
+  assert.equal(merged.teachers.length, 2);
+  assert.equal(merged.customUsers.length, 1);
+  assert.equal(merged.teachers.find(row => row.name === "QA_TEACHER_A")?.permissions.category, "علوم");
+  assert.equal(merged.teachers.find(row => row.name === "QA_TEACHER_A")?.pin_hash, "cached-a");
+  assert.equal(merged.teachers.find(row => row.name === "QA_TEACHER_B")?.pin_hash, "cached-b");
+  assert.equal(merged.customUsers[0].pin_hash, "cached-custom");
+  assert.equal(JSON.stringify(currentDb), original, "Limited sync must not mutate or discard the other local accounts");
+
+  const customMerge = mergeOwn([
+    { name: "QA_CUSTOM", role: "custom", permissions: { reports: true, timetable: true } },
+  ], { type: "custom", name: "QA_CUSTOM" }, currentDb,
+  new Map([["QA_CUSTOM", { pin_hash: "cached-custom", pin_salt: "salt-custom" }]]));
+  assert.equal(customMerge.customUsers[0].permissions.timetable, true);
+  assert.equal(customMerge.teachers.length, 2);
+  assert.equal(customMerge.teachers.find(row => row.name === "QA_TEACHER_B")?.pin_hash, "cached-b");
+});
