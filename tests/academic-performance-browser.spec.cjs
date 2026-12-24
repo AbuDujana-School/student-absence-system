@@ -227,7 +227,7 @@ test("reuses the existing app session and populates academic context from the sc
    headers:{"access-control-allow-origin":"*","content-type":"application/json"},
    body:JSON.stringify({
     principal:{type:"teacher",name:"معلم اختبار"},
-    capabilities:{can_view:true,can_import:true,can_approve:false,can_manage_access:false},
+    capabilities:{can_view:true,can_import:false,can_approve:false,can_manage_access:false,can_view_schoolwide:false},
     scope:{classes:["1/9","2/9"],subjects:["اللغة العربية"]},
     archive:{
      academic_years:[{id:"year-2026",label:"2026/2027",status:"active"}],
@@ -256,7 +256,12 @@ test("reuses the existing app session and populates academic context from the sc
  expect(capturedRequests.length).toBeGreaterThan(0);
  expect(capturedRequests[0].headers.authorization).toBe("Bearer "+token);
  expect(capturedRequests[0].body).toEqual({action:"bootstrap"});
- expect(capturedRequests.some(request=>request.body.action==="list_imports"&&request.body.period_id==="period-second")).toBeTruthy();
+ expect(capturedRequests.some(request=>request.body.action==="list_imports")).toBe(false);
+ await expect(page.locator("#importWorkspace")).toBeHidden();
+ await expect(page.locator("#academicFilesPanel")).toBeHidden();
+ await expect(page.locator("#apNavImport")).toBeHidden();
+ await expect(page.locator("#apNavImports")).toBeHidden();
+ await expect(page.locator("#apNavToppers")).toBeHidden();
  const storage=await page.evaluate(()=>({
   session:sessionStorage.getItem("abuDujana_appSession"),
   local:localStorage.getItem("abuDujana_appSession")
