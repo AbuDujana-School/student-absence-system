@@ -1180,9 +1180,9 @@ function renderImprovementPlans(plans){
    const canAddEvidence=canApprove&&["approved","in_progress","completed"].includes(plan.status);
    kind.disabled=!canAddEvidence;evidenceNote.disabled=!canAddEvidence;addEvidence.disabled=!canAddEvidence;
    addEvidence.type="button";addEvidence.addEventListener("click",()=>{
-    const currentEvidence=item.querySelector(".ap-plan-evidence");
-    const currentType=currentEvidence?.querySelector("input")?.value||"";
-    const currentNote=currentEvidence?.querySelector("textarea")?.value||"";
+    const evidenceForm=addEvidence.parentElement;
+    const currentType=evidenceForm?.querySelector("input")?.value||"";
+    const currentNote=evidenceForm?.querySelector("textarea")?.value||"";
     void addPlanEvidence(action.id,currentType,currentNote);
    });
    evidence.append(kind,evidenceNote,addEvidence);item.append(evidence);
