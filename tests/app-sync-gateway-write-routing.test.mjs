@@ -29,14 +29,18 @@ function createWriter(options = {}) {
     return { ok: true, table: body.table, saved_count: body.rows.length };
   };
   const factory = new Function(
+    "activeUser",
     "appAuthSession",
     "readAppAuthToken",
     "appAuthRequest",
     "sb",
     "console",
-    writerSource + "\nreturn { APP_DATA_GATEWAY_WRITE_TABLES, appDataGatewayUpsert, robustUpsert };"
+    writerSource + "\nreturn { APP_DATA_GATEWAY_WRITE_TABLES, APP_DATA_GATEWAY_WRITE_SETTING_KEYS, appDataGatewayUpsert, shouldUseAppDataGatewayForTable, robustUpsert }; "
   );
   const api = factory(
+    options.activeUser === undefined
+      ? { type: "admin", adminScope: "general", name: "مدير النظام العام" }
+      : options.activeUser,
     options.session === undefined ? { token: "a".repeat(64) } : options.session,
     () => options.storedToken || "",
     appAuthRequest,
@@ -46,13 +50,19 @@ function createWriter(options = {}) {
   return { ...api, gatewayCalls, directCalls };
 }
 
-test("only non-credential roster and record tables are routed through the authenticated write gateway", () => {
+test("only non-credential roster, record, and explicitly allowlisted settings use the authenticated gateway", () => {
   const writer = createWriter();
   assert.deepEqual(
     Array.from(writer.APP_DATA_GATEWAY_WRITE_TABLES).sort(),
-    ["attendance", "behaviors", "classes", "students"]
+    ["attendance", "behaviors", "classes", "school_settings", "students"]
   );
-  for (const excluded of ["teachers", "school_settings", "duty_reports"]) {
+  assert.deepEqual(
+    Array.from(writer.APP_DATA_GATEWAY_WRITE_SETTING_KEYS).sort(),
+    ["custom_categories", "duty_module"]
+  );
+  assert.equal(writer.shouldUseAppDataGatewayForTable("school_settings"), true);
+  assert.equal(writer.shouldUseAppDataGatewayForTable("classes"), true);
+  for (const excluded of ["teachers", "duty_reports"]) {
     assert.equal(writer.APP_DATA_GATEWAY_WRITE_TABLES.has(excluded), false);
   }
 });
@@ -63,29 +73,88 @@ test("all allowlisted school-data writes use the authenticated app session and p
     ["classes", "name", [{ name: "5/1" }, { name: "5/2" }]],
     ["students", "class_name,student_name", [{ class_name: "5/1", student_name: "Student A" }, { class_name: "5/1", student_name: "Student B" }]],
     ["attendance", "record_key", [{ record_key: "a1", class_name: "5/1", teacher_name: "Teacher A" }, { record_key: "a2", class_name: "5/1", teacher_name: "Teacher A" }]],
-    ["behaviors", "record_key", [{ record_key: "b1", class_name: "5/1", teacher_name: "Teacher A" }, { record_key: "b2", class_name: "5/1", teacher_name: "Teacher A" }]]
+    ["behaviors", "record_key", [{ record_key: "b1", class_name: "5/1", teacher_name: "Teacher A" }, { record_key: "b2", class_name: "5/1", teacher_name: "Teacher A" }]],
+    ["school_settings", "key", [{ key: "custom_categories", value: ["مهارات رقمية"] }, { key: "duty_module", value: { graceMinutes: 5 } }]]
   ];
   for (const [table, conflict, rows] of cases) {
     await writer.robustUpsert(table, rows, conflict, 1);
   }
-  assert.equal(writer.gatewayCalls.length, 8);
+  assert.equal(writer.gatewayCalls.length, 10);
   assert.equal(writer.directCalls.length, 0);
   for (const call of writer.gatewayCalls) {
     assert.equal(call.body.action, "app_data_gateway_write");
     assert.equal(typeof call.token, "string");
     assert.equal(call.token.length, 64);
     assert.equal(call.body.rows.length, 1);
-    assert.ok(["classes", "students", "attendance", "behaviors"].includes(call.body.table));
+    assert.ok(["classes", "students", "attendance", "behaviors", "school_settings"].includes(call.body.table));
   }
 });
 
-test("specialized credential, settings, and duty-report writes remain on their existing paths", async () => {
+test("delegated administrators retain existing duty and category settings while generic PIN writes stay blocked", async () => {
+  const additionalAdmin = createWriter({
+    activeUser: {
+      type: "admin",
+      adminScope: "additional",
+      name: "مدير إضافي",
+      permissions: { teachers: true, dutyManagement: true }
+    }
+  });
+  assert.equal(additionalAdmin.shouldUseAppDataGatewayForTable("school_settings"), false);
+  await additionalAdmin.robustUpsert("school_settings", [{
+    key: "custom_categories", value: ["مهارات رقمية"]
+  }], "key");
+  await additionalAdmin.robustUpsert("school_settings", [{
+    key: "duty_module", value: { graceMinutes: 5 }
+  }], "key");
+  assert.equal(additionalAdmin.gatewayCalls.length, 0);
+  assert.deepEqual(additionalAdmin.directCalls.map(call => call.table), ["school_settings", "school_settings"]);
+
+  const delegatedTeacher = createWriter({
+    activeUser: {
+      type: "teacher",
+      name: "مدير مفوض",
+      permissions: { admin: true, teachers: true, dutyManagement: true }
+    }
+  });
+  assert.equal(delegatedTeacher.shouldUseAppDataGatewayForTable("school_settings"), false);
+  await delegatedTeacher.robustUpsert("school_settings", [{
+    key: "duty_module", value: { graceMinutes: 10 }
+  }], "key");
+  assert.deepEqual(delegatedTeacher.directCalls.map(call => call.table), ["school_settings"]);
+
+  for (const writer of [additionalAdmin, delegatedTeacher]) {
+    await assert.rejects(
+      writer.robustUpsert("school_settings", [{
+        key: "admin_pin", value: { hash: "must-not-leave", salt: "must-not-leave" }
+      }], "key"),
+      /مفتاح إعدادات المدرسة غير مفعّل/
+    );
+  }
+  assert.deepEqual(additionalAdmin.directCalls.map(call => call.table), ["school_settings", "school_settings"]);
+  assert.deepEqual(delegatedTeacher.directCalls.map(call => call.table), ["school_settings"]);
+});
+
+test("teacher credentials and duty reports stay direct while admin PIN is rejected by the generic settings writer", async () => {
   const writer = createWriter();
   await writer.robustUpsert("teachers", [{ name: "Teacher A", pin_hash: "hash", pin_salt: "salt" }], "name");
-  await writer.robustUpsert("school_settings", [{ key: "admin_pin", value: { hash: "hash", salt: "salt" } }], "key");
   await writer.robustUpsert("duty_reports", [{ id: "d1", reported_by: "Teacher A" }], "id");
   assert.equal(writer.gatewayCalls.length, 0);
-  assert.deepEqual(writer.directCalls.map(call => call.table), ["teachers", "school_settings", "duty_reports"]);
+  assert.deepEqual(writer.directCalls.map(call => call.table), ["teachers", "duty_reports"]);
+
+  const credentialWriter = createWriter();
+  await assert.rejects(
+    credentialWriter.robustUpsert("school_settings", [{ key: "admin_pin", value: { hash: "hash", salt: "salt" } }], "key"),
+    /مفتاح إعدادات المدرسة غير مفعّل/
+  );
+  assert.equal(credentialWriter.gatewayCalls.length, 0);
+  assert.equal(credentialWriter.directCalls.length, 0);
+
+  const pinStart = html.indexOf("if (syncDirty.admin_pin)");
+  const categoriesStart = html.indexOf("if (syncDirty.custom_categories)", pinStart);
+  assert.ok(pinStart >= 0 && categoriesStart > pinStart, "Dedicated admin PIN sync block must remain present");
+  const pinSync = html.slice(pinStart, categoriesStart);
+  assert.ok(pinSync.includes("sb.from('school_settings')"), "Admin PIN must retain its dedicated path");
+  assert.ok(!pinSync.includes("robustUpsert"), "Admin PIN must never be passed to the generic writer");
 });
 
 test("gateway denial never falls back to public direct REST writes", async () => {

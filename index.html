@@ -8305,13 +8305,16 @@ const APP_DATA_GATEWAY_WRITE_TABLES = new Set([
   "students",
   "attendance",
   "behaviors",
+  "school_settings",
 ]);
 const APP_DATA_GATEWAY_WRITE_CONFLICTS = {
   classes: "name",
   students: "class_name,student_name",
   attendance: "record_key",
   behaviors: "record_key",
+  school_settings: "key",
 };
+const APP_DATA_GATEWAY_WRITE_SETTING_KEYS = new Set(["custom_categories", "duty_module"]);
 
 /**
  * Send only non-credential school records through the authenticated app-session gateway.
@@ -8324,6 +8327,10 @@ async function appDataGatewayUpsert(table, rows, onConflictCols) {
   }
   if (APP_DATA_GATEWAY_WRITE_CONFLICTS[table] !== onConflictCols) {
     throw new Error("مفتاح حفظ جدول المدرسة غير مطابق للإعداد المعتمد.");
+  }
+  if (table === "school_settings" &&
+      (!Array.isArray(rows) || rows.some(row => !APP_DATA_GATEWAY_WRITE_SETTING_KEYS.has(row?.key)))) {
+    throw new Error("مفتاح إعدادات المدرسة غير مفعّل عبر بوابة المزامنة الآمنة.");
   }
   const token = appAuthSession?.token || readAppAuthToken();
   if (!token) throw new Error("انتهت جلسة الدخول الآمنة. أعد تسجيل الدخول قبل المزامنة.");
@@ -8338,14 +8345,32 @@ async function appDataGatewayUpsert(table, rows, onConflictCols) {
   return result;
 }
 
+function shouldUseAppDataGatewayForTable(table) {
+  if (!APP_DATA_GATEWAY_WRITE_TABLES.has(table)) return false;
+  // The deployed writer currently grants school-setting changes to the general
+  // administrator only. Preserve the existing delegated-admin UI paths until
+  // the production function has a separately reviewed permission update.
+  if (table === "school_settings") {
+    return activeUser?.type === "admin" &&
+      (activeUser.adminScope === "general" || activeUser.name === "مدير النظام العام");
+  }
+  return true;
+}
+
 async function robustUpsert(table, rows, onConflictCols, chunkSize = 200) {
   if (!rows || rows.length === 0) return;
-  // The four allowlisted roster/record tables use the authenticated app-session gateway.
-  // Credential-bearing and specialized tables retain their dedicated legacy paths for now.
+  if (table === "school_settings" &&
+      rows.some(row => !APP_DATA_GATEWAY_WRITE_SETTING_KEYS.has(row?.key))) {
+    throw new Error("مفتاح إعدادات المدرسة غير مفعّل عبر مزامنة البيانات العامة.");
+  }
+  // The allowlisted roster/record tables and general-admin non-credential
+  // settings use the authenticated app-session gateway. Delegated settings
+  // keep their existing path until their server permissions are migrated.
   // A failed gateway request is never retried through the public anon REST endpoint.
+  const useGateway = shouldUseAppDataGatewayForTable(table);
   for (let i = 0; i < rows.length; i += chunkSize) {
     const chunk = rows.slice(i, i + chunkSize);
-    if (APP_DATA_GATEWAY_WRITE_TABLES.has(table)) {
+    if (useGateway) {
       await appDataGatewayUpsert(table, chunk, onConflictCols);
       continue;
     }
@@ -9789,10 +9814,10 @@ async function saveSystemDataToCloud(options = {}) {
       clearSyncedDirtyFlag('admin_pin', syncSnapshotDb);
     }
     if (syncDirty.custom_categories) {
-      const { error } = await sb.from('school_settings').upsert({
-        key: 'custom_categories', value: syncSnapshotDb.customCategories || []
-      }, { onConflict: 'key' });
-      if (error) throw new Error('custom_categories: ' + error.message);
+      await robustUpsert('school_settings', [{
+        key: 'custom_categories',
+        value: syncSnapshotDb.customCategories || []
+      }], 'key', 1);
       clearSyncedDirtyFlag('custom_categories', syncSnapshotDb);
     }
 
@@ -9817,8 +9842,7 @@ async function saveSystemDataToCloud(options = {}) {
 
     if (syncDirty.duty_module) {
       const { records: _drop, ...dutySmall } = syncSnapshotDb.dutyModule || {};
-      const { error } = await sb.from('school_settings').upsert({ key: 'duty_module', value: dutySmall }, { onConflict: 'key' });
-      if (error) throw new Error('duty_module: ' + error.message);
+      await robustUpsert('school_settings', [{ key: 'duty_module', value: dutySmall }], 'key', 1);
       clearSyncedDirtyFlag('duty_module', syncSnapshotDb);
     }
 
