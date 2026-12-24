@@ -9612,24 +9612,34 @@ async function loadSystemDataFromCloud() {
       console.info('[AUTH_TRACE] sync:map-teachers:start');
       const offlineCredentialByName = buildOfflineCredentialByName(teachersData, offlineCredentialSnapshot, db);
       if (canReadTeacherDirectory(activeUser)) {
-        db.teachers = teachersData.filter(t => (t.role || 'teacher') === 'teacher').map(t => {
-          const p = t.permissions || {};
-          const mustChange = p.mustChangePin === true || t.must_change_pin === true;
-          return {
-            name: t.name,
-            ...(offlineCredentialByName.get(t.name) || { pin_hash: null, pin_salt: null }),
-            mustChangePin: mustChange,
-            permissions: { ...p, mustChangePin: mustChange }
-          };
-        });
-        db.customUsers = teachersData.filter(t => t.role === 'custom').map(t => ({
+      db.teachers = teachersData.filter(t => (t.role || 'teacher') === 'teacher').map(t => {
+        const p = t.permissions || {};
+        const mustChange = p.mustChangePin === true || t.must_change_pin === true;
+        return {
           name: t.name,
-          ...(offlineCredentialByName.get(t.name) || { pin_hash: null, pin_salt: null }),
-          permissions: t.permissions || {}
-        }));
-        if (offlineCredentialSnapshot?.admin_pin?.hash && offlineCredentialSnapshot?.admin_pin?.salt) {
-          db.adminPin = { hash: offlineCredentialSnapshot.admin_pin.hash, salt: offlineCredentialSnapshot.admin_pin.salt };
-        }
+          pin_hash: t.pin_hash || null,
+          pin_salt: t.pin_salt || null,
+          mustChangePin: mustChange,
+          permissions: { ...p, mustChangePin: mustChange }
+        };
+      });
+      db.teachers = db.teachers.map(t => ({
+        ...t,
+        ...(offlineCredentialByName.get(t.name) || { pin_hash: null, pin_salt: null })
+      }));
+      db.customUsers = teachersData.filter(t => t.role === 'custom').map(t => ({
+        name: t.name,
+        pin_hash: t.pin_hash || null,
+        pin_salt: t.pin_salt || null,
+        permissions: t.permissions || {}
+      }));
+      db.customUsers = db.customUsers.map(u => ({
+        ...u,
+        ...(offlineCredentialByName.get(u.name) || { pin_hash: null, pin_salt: null })
+      }));
+      if (offlineCredentialSnapshot?.admin_pin?.hash && offlineCredentialSnapshot?.admin_pin?.salt) {
+        db.adminPin = { hash: offlineCredentialSnapshot.admin_pin.hash, salt: offlineCredentialSnapshot.admin_pin.salt };
+      }
       } else {
         const ownDirectory = mergeOwnTeacherDirectoryRow(teachersData, activeUser, db, offlineCredentialByName);
         db.teachers = ownDirectory.teachers;
