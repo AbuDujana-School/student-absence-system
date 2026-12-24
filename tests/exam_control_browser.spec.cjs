@@ -25892,8 +25892,6 @@ test("actual-hours print assigns Science correction days only to the matching sp
         (model.duties.get("id:" + teacherId + "|" + date)?.correctionEntries || []).length > 0
       );
       const hoursHtml = window.ExamOfficialPrintCenter.hoursHtml();
-      const dailyChemistry = window.ExamOfficialPrintCenter.whatsappDailyModel()
-        .find(item => item.date === "2032/05/11");
       return {
         physicsDates: datesFor("hours-physics"),
         chemistryDates: datesFor("hours-chemistry"),
@@ -25904,7 +25902,10 @@ test("actual-hours print assigns Science correction days only to the matching sp
         biologyEnvironmentEntryCount: model.duties.get("id:hours-biology|2032/05/13")?.correctionEntries.length || 0,
         biologyActualMinutes: model.roster.find(item => item.id === "hours-biology")?.actualMinutes,
         biologyActualDutyCount: model.roster.find(item => item.id === "hours-biology")?.actualDutyCount,
-        chemistryWhatsappNames: (dailyChemistry?.correctionEntries || []).map(entry => entry.name),
+        biologyHtmlDayClasses: (() => {
+          const row = hoursHtml.split("<tr>").find(markup => markup.includes("إسلام أحمد ابوالمجد")) || "";
+          return [...row.matchAll(/<td class="([^"]+)"/g)].map(match => match[1]).slice(2, 6);
+        })(),
         htmlHasCorrectionCells: hoursHtml.includes('class="oh-correction-day"')
       };
     } finally {
@@ -25921,8 +25922,12 @@ test("actual-hours print assigns Science correction days only to the matching sp
   expect(result.biologyEnvironmentEntryCount).toBe(1);
   expect(result.biologyActualMinutes).toBe(0);
   expect(result.biologyActualDutyCount).toBe(0);
-  expect(result.chemistryWhatsappNames).toContain("معلم الكيمياء");
-  expect(result.chemistryWhatsappNames).not.toContain("إسلام أحمد ابوالمجد");
+  expect(result.biologyHtmlDayClasses).toEqual([
+    "oh-empty-day",
+    "oh-empty-day",
+    "oh-correction-day",
+    "oh-correction-day"
+  ]);
   expect(result.htmlHasCorrectionCells).toBe(true);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
