@@ -140,6 +140,7 @@ test("generates, saves and reopens a scoped academic report without eager archiv
  await page.locator("#reportType").selectOption("overall");
  await page.getByRole("button",{name:"إنشاء التقرير"}).click();
  await expect(page.locator("#academicReportOutput")).toContainText("التقرير العام للتحصيل الدراسي");
+ await expect(page.locator("#academicReportOutput")).toContainText("مدرسة أبو دجانة الأنصاري للبنين (9–12)");
  await expect(page.locator("#academicReportOutput")).toContainText("85");
  await expect(page.locator("#academicReportOutput")).toContainText("التحصيل حسب المادة");
  const wordDownloadPromise=page.waitForEvent("download");
@@ -154,6 +155,7 @@ test("generates, saves and reopens a scoped academic report without eager archiv
  expect(wordBytes.includes(Buffer.from("<w:document"))).toBe(true);
  expect(wordBytes.includes(Buffer.from("التقرير العام للتحصيل الدراسي","utf8"))).toBe(true);
  expect(wordBytes.includes(Buffer.from("مدرسة أبو دجانة","utf8"))).toBe(true);
+ expect(wordBytes.includes(Buffer.from("مدرسة أبو دجانة الأنصاري للبنين","utf8"))).toBe(true);
  expect(wordBytes.indexOf(Buffer.from([0x50,0x4b,0x05,0x06]))).toBeGreaterThan(0);
  await page.getByRole("button",{name:"حفظ نسخة معتمدة"}).click();
  await expect(page.locator("#academicReportStatus")).toContainText("حُفظت النسخة رقم 1");
@@ -517,10 +519,41 @@ test("real Web Worker parses a multi-row XLSX and computes SHA-256 off the page 
  expect(result.uiTick).toBe(true);
 });
 
-test("mobile workspace fits the viewport without horizontal overflow",async({page})=>{
- await page.setViewportSize({width:375,height:812});await page.goto(origin+"/academic-performance/academic-performance.html");
- const dimensions=await page.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth}));
- expect(dimensions.scroll).toBeLessThanOrEqual(dimensions.width);await expect(page.getByRole("heading",{name:/التحصيل الدراسي/})).toBeVisible();
+test("mobile workspace preserves the school identity and fits narrow phone widths without overlap",async({page})=>{
+ await page.setViewportSize({width:375,height:812});
+ await page.goto(origin+"/academic-performance/academic-performance.html");
+ await expect(page.locator(".ap-side-brand-copy strong")).toHaveText("مدرسة أبو دجانة الأنصاري للبنين");
+ await expect(page.locator(".ap-footer")).toContainText("مدرسة أبو دجانة الأنصاري للبنين (9–12)");
+ await expect(page.getByRole("heading",{name:/التحصيل الدراسي/})).toBeVisible();
+
+ for(const viewport of [
+  {width:320,height:720},
+  {width:360,height:780},
+  {width:375,height:812},
+  {width:390,height:844},
+  {width:430,height:932}
+ ]){
+  await page.setViewportSize(viewport);
+  const layout=await page.evaluate(()=>({
+   width:document.documentElement.clientWidth,
+   scroll:document.documentElement.scrollWidth,
+   shell:document.querySelector(".ap-shell").getBoundingClientRect().toJSON(),
+   topbar:document.querySelector(".ap-topbar").getBoundingClientRect().toJSON(),
+   context:document.querySelector(".ap-topbar-context").getBoundingClientRect().toJSON(),
+   status:document.querySelector(".ap-topbar-meta").getBoundingClientRect().toJSON(),
+   menu:document.querySelector("#apSidebarToggle").getBoundingClientRect().toJSON(),
+   menuVisible:getComputedStyle(document.querySelector("#apSidebarToggle")).display!=="none"
+  }));
+  expect(layout.scroll).toBeLessThanOrEqual(layout.width);
+  expect(layout.shell.left).toBeGreaterThanOrEqual(-1);
+  expect(layout.shell.right).toBeLessThanOrEqual(layout.width+1);
+  expect(layout.topbar.left).toBeGreaterThanOrEqual(-1);
+  expect(layout.topbar.right).toBeLessThanOrEqual(layout.width+1);
+  expect(layout.menuVisible).toBe(true);
+  expect(layout.menu.width).toBeGreaterThanOrEqual(40);
+  expect(layout.menu.height).toBeGreaterThanOrEqual(40);
+  expect(layout.status.right).toBeLessThanOrEqual(layout.context.left+1);
+ }
 });
 
 test("premium academic workspace adapts its navigation and mobile side drawer across desktop, tablet and phone",async({page})=>{
