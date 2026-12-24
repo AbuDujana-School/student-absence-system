@@ -13887,7 +13887,7 @@ function openPermissionsModal(idx) {
     academicPerformanceScopeInput.disabled = !isGeneralAdminUser(activeUser) || !academicPerformanceInput.checked;
     if (!academicPerformanceInput.checked) academicPerformanceScopeInput.value = 'assigned';
     const editor = document.getElementById('academicPerformanceExtraScopeEditor');
-    if (editor) editor.hidden = !academicPerformanceInput.checked;
+    if (editor) editor.hidden = !academicPerformanceInput.checked || academicPerformanceScopeInput.value === 'school_read';
   };
   window.renderAcademicBeneficiaryScopeEditor?.(p, t.name);
   const examPermissionOverrides = p.additionalAdmin === true && p.additionalAdminOverrides && typeof p.additionalAdminOverrides === 'object' ? p.additionalAdminOverrides : {};
