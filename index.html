@@ -10359,6 +10359,7 @@ function renderAuthenticatedDashboardShell() {
   const adminBtn = document.getElementById("adminPanelBtn");
   const academicPerformanceBtn = document.getElementById("academicPerformanceBtn");
   const showAcademicPerformance = canAccessAcademicPerformance(user);
+  applyAcademicGrantControlVisibility(user);
   if (academicPerformanceBtn) {
     academicPerformanceBtn.classList.toggle("hidden", !showAcademicPerformance);
     academicPerformanceBtn.classList.toggle("flex", showAcademicPerformance);
@@ -13793,8 +13794,19 @@ function readEditableTeacherPermission(permissions, key, fallback = false) {
   if (key === 'dashboard') return DASHBOARD_CHILD_PERMISSION_KEYS.some(child => p[child] === true);
   return fallback;
 }
+function applyAcademicGrantControlVisibility(user = activeUser) {
+  const allowed = isGeneralAdminUser(user);
+  ['perm_p_academicPerformance', 'perm_p_academicPerformanceGlobalRead',
+   'perm_academicPerformance', 'perm_academicPerformanceGlobalRead'].forEach(id => {
+    const input = document.getElementById(id);
+    if (!input) return;
+    input.disabled = !allowed;
+    input.closest('label')?.classList.toggle('hidden', !allowed);
+  });
+}
 function openPermissionsModal(idx) {
   const t = db.teachers[idx]; if (!t) return;
+  applyAcademicGrantControlVisibility(activeUser);
   currentEditingTeacherIndex = idx;
   document.getElementById('permTeacherName').textContent = t.name;
   const p = t.permissions || {};
@@ -13898,9 +13910,12 @@ async function saveTeacherPermissions() {
     showToast('تعذر تحميل الصلاحية السابقة للكنترول. لم يتم حفظ التغييرات لتجنب إلغاء وصول قائم دون قصد.', 'error');
     return;
   }
-  nextPermissions.academicPerformance = document.getElementById('perm_p_academicPerformance').checked;
-  nextPermissions.academicPerformanceScope = nextPermissions.academicPerformance &&
-    document.getElementById('perm_p_academicPerformanceGlobalRead').checked ? 'school_read' : 'assigned';
+  const canManageAcademicGrants = isGeneralAdminUser(activeUser);
+  if (canManageAcademicGrants) {
+    nextPermissions.academicPerformance = document.getElementById('perm_p_academicPerformance').checked;
+    nextPermissions.academicPerformanceScope = nextPermissions.academicPerformance &&
+      document.getElementById('perm_p_academicPerformanceGlobalRead').checked ? 'school_read' : 'assigned';
+  }
   nextPermissions.examFinalControl = examControlInput.checked;
   nextPermissions.examFinalView = document.getElementById('perm_p_examFinalView').checked || nextPermissions.examFinalControl;
   if (nextPermissions.additionalAdmin === true) {
@@ -13921,10 +13936,12 @@ async function saveTeacherPermissions() {
       adminRecords: document.getElementById('perm_p_adminRecords').checked,
       schoolwideReserveArchive: nextPermissions.schoolwideReserveArchive,
       examFinalView: nextPermissions.examFinalView,
-      examFinalControl: nextPermissions.examFinalControl,
-      academicPerformance: nextPermissions.academicPerformance,
-      academicPerformanceScope: nextPermissions.academicPerformanceScope
+      examFinalControl: nextPermissions.examFinalControl
     };
+    if (canManageAcademicGrants) {
+      overrides.academicPerformance = nextPermissions.academicPerformance === true;
+      overrides.academicPerformanceScope = nextPermissions.academicPerformanceScope || 'assigned';
+    }
     if (canManageReportPermissions()) {
       REPORT_PERMISSION_KEYS.forEach(key => { overrides[key] = nextPermissions[key] === true; });
     }
@@ -13974,8 +13991,10 @@ async function addCustomUser() {
       reports: document.getElementById('perm_reports').checked,
       sync: document.getElementById('perm_sync').checked,
       security: document.getElementById('perm_security').checked,
-      academicPerformance: document.getElementById('perm_academicPerformance').checked,
-      academicPerformanceScope: document.getElementById('perm_academicPerformance').checked &&
+      academicPerformance: isGeneralAdminUser(activeUser) &&
+        document.getElementById('perm_academicPerformance').checked,
+      academicPerformanceScope: isGeneralAdminUser(activeUser) &&
+        document.getElementById('perm_academicPerformance').checked &&
         document.getElementById('perm_academicPerformanceGlobalRead').checked ? 'school_read' : 'assigned'
     };
     db.customUsers.push({ name, pin_hash: rec.hash, pin_salt: rec.salt, permissions });
