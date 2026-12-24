@@ -101,6 +101,18 @@ Deno.test("delegated school-read scope is bounded to real timetable class-subjec
  assertEquals(canImportAcademicClassSubject(scope,"1/9","اللغة العربية"),false);
  assertEquals(scope.canApprove,false);assertEquals(scope.canManageAccess,false);
 });
+Deno.test("explicit schoolRead scope permits the whole school directory while staying read-only",()=>{
+ const scope={
+  canView:true,canImport:false,canApprove:false,canManageAccess:false,schoolRead:true,
+  classes:["1/9","2/9"],subjects:["اللغة العربية","الرياضيات"],classSubjects:[]
+ };
+ assertEquals(canReadAcademicClassSubject(scope,"1/9","الرياضيات"),true);
+ assertEquals(canReadAcademicClassSubject(scope,"2/9","اللغة العربية"),true);
+ assertEquals(canReadAcademicClassSubject(scope,"3/9","اللغة العربية"),false);
+ assertEquals(canReadAcademicClassSubject(scope,"1/9","الكيمياء"),false);
+ assertEquals(canImportAcademicClassSubject(scope,"1/9","اللغة العربية"),false);
+ assertEquals(scope.canApprove,false);assertEquals(scope.canManageAccess,false);
+});
 Deno.test("section matching preserves the exact stored section key",()=>{
  const scope={canView:true,classes:["11/3"]};
  assertEquals(canReadAcademicClass(scope,"11/3"),true);assertEquals(canReadAcademicClass(scope," 11/3 "),true);

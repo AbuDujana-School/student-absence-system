@@ -109,17 +109,11 @@ async function authenticate(req:Request,action:string):Promise<Context|null>{
   if(schoolScopeError||!record(schoolScope))throw new Error("تعذر تحميل نطاق الاطلاع الشامل من الجدول المدرسي.");
   const schoolClasses=stringArray(schoolScope.classes);
   const schoolSubjects=stringArray(schoolScope.subjects);
-  const schoolClassSubjects=stringArray(schoolScope.class_subjects);
-  // Keep only real timetable pairs; never synthesize a class × subject cross-product.
-  const allSchoolPairs=schoolClassSubjects.filter(pair=>{
-   const separator=pair.indexOf("\u001f");
-   return separator>0&&pair.indexOf("\u001f",separator+1)<0
-    &&schoolClasses.includes(pair.slice(0,separator))
-    &&schoolSubjects.includes(pair.slice(separator+1));
-  });
+  // General-Admin timetable scope intentionally returns class_subjects=[].
+  // The explicit schoolRead flag authorizes any pair inside these authoritative directories.
   scope={
    canView:true,canImport:false,canApprove:false,canManageAccess:false,schoolRead:true,
-   classes:schoolClasses,subjects:schoolSubjects,classSubjects:allSchoolPairs,
+   classes:schoolClasses,subjects:schoolSubjects,classSubjects:[],
    timetableVersionId:typeof schoolScope.active_timetable_id==="string"?schoolScope.active_timetable_id:null
   };
  }else if(!principal.isGeneralAdmin&&(principal.type==="teacher"||principal.type==="admin")

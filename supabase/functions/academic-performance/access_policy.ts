@@ -24,6 +24,7 @@ export type AcademicScope = {
   canImport: boolean;
   canApprove: boolean;
   canManageAccess: boolean;
+  schoolRead?: boolean;
   classes: string[];
   subjects: string[];
   classSubjects: string[];
@@ -112,6 +113,9 @@ export function canReadAcademicClass(scope:{canView:boolean;classes:string[]},va
 export function canReadAcademicClassSubject(scope:AcademicScope,classValue:unknown,subjectValue:unknown):boolean {
   if(!scope.canView)return false;
   if(scope.canManageAccess)return true;
+  if(scope.schoolRead===true){
+    return scope.classes.includes(cleanName(classValue))&&scope.subjects.includes(cleanName(subjectValue));
+  }
   return scope.classSubjects.includes(assignmentKey(classValue,subjectValue));
 }
 export function canImportAcademicClassSubject(scope:AcademicScope,classValue:unknown,subjectValue:unknown):boolean {
