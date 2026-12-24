@@ -111,8 +111,9 @@
     }
   }
 
-  window.renderAcademicBeneficiaryScopeEditor = async function (permissions) {
+  window.renderAcademicBeneficiaryScopeEditor = async function (permissions, teacherName) {
     const host = createEditor();
+    host.dataset.targetName = String(teacherName || "");
     if (!host) return;
     const isAdmin = typeof isGeneralAdminUser === "function" &&
       typeof activeUser !== "undefined" && isGeneralAdminUser(activeUser);
@@ -126,12 +127,16 @@
     const list = host.querySelector("[data-options]");
     const search = host.querySelector("[data-search]");
     if (list.dataset.loaded === "true") {
+      const selected = new Set(Array.isArray(permissions?.academicPerformanceExtraScopes)
+        ? permissions.academicPerformanceExtraScopes.filter(value => typeof value === "string") : []);
+      list.querySelectorAll("[data-academic-pair]").forEach(input => { input.checked = selected.has(input.value); });
       updateModeHint(host);
       updateCount(host);
       return;
     }
     try {
       const rows = await loadOptions();
+      if (host.dataset.targetName !== String(teacherName || "")) return;
       const selected = new Set(Array.isArray(permissions?.academicPerformanceExtraScopes)
         ? permissions.academicPerformanceExtraScopes.filter(value => typeof value === "string") : []);
       if (!rows.length) {
