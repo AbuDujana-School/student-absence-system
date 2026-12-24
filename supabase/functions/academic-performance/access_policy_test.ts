@@ -84,8 +84,8 @@ Deno.test("first-teacher subject-wide scope expands only the subjects currently 
  assertEquals(scope.canImport,false);
  assertEquals(scope.canApprove,false);
  assertEquals(scope.classSubjects,[
-  "1/10\\u001fاللغة العربية","1/11\\u001fاللغة العربية",
-  "1/12\\u001fاللغة العربية","1/9\\u001fاللغة العربية","2/9\\u001fاللغة العربية"
+  "1/10\u001fاللغة العربية","1/11\u001fاللغة العربية",
+  "1/12\u001fاللغة العربية","1/9\u001fاللغة العربية","2/9\u001fاللغة العربية"
  ]);
  assertEquals(canReadAcademicClassSubject(scope,"1/12","اللغة العربية"),true);
  assertEquals(canReadAcademicClassSubject(scope,"2/10","اللغة العربية"),false);
@@ -102,13 +102,13 @@ Deno.test("manual academic additions accept only exact timetable class-subject p
  const scope=deriveAcademicScope(
   {type:"teacher",name:"معلم عادي"},
   {can_view:true,allowed_class_subjects:[
-   "1/10\\u001fاللغة الإنجليزية","1/12\\u001fاللغة الإنجليزية",
-   "1/10\\u001fمادة غير موجودة","2/9\\u001fاللغة الإنجليزية"
+   "1/10\u001fاللغة الإنجليزية","1/12\u001fاللغة الإنجليزية",
+   "1/10\u001fمادة غير موجودة","2/9\u001fاللغة الإنجليزية"
   ]},
   cells,["1/9","1/10","1/12"]
  );
  assertEquals(scope.classSubjects,[
-  "1/10\\u001fاللغة الإنجليزية","1/12\\u001fاللغة الإنجليزية","1/9\\u001fاللغة الإنجليزية"
+  "1/10\u001fاللغة الإنجليزية","1/12\u001fاللغة الإنجليزية","1/9\u001fاللغة الإنجليزية"
  ]);
  assertEquals(canReadAcademicClassSubject(scope,"1/10","اللغة الإنجليزية"),true);
  assertEquals(canReadAcademicClassSubject(scope,"1/10","الرياضيات"),false);
