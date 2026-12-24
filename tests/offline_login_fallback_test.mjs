@@ -112,7 +112,7 @@ test("offline account lookup remains independent of the last online principal", 
 
 test("redacted cloud teacher refresh preserves the complete cached multi-account offline verifier set", () => {
   assert.match(html, /buildOfflineCredentialByName\(teacherRows, offlineCredentialSnapshot, currentDb\)/);
-  assert.match(html, /offlineCredentialSnapshot \? refreshed\.get\(row\.name\) : cached\.get\(row\.name\)/);
+  assert.ok(html.includes("refreshedCredential?.pin_hash || cachedCredential?.pin_hash"), "Empty cloud verifiers must preserve the existing device verifier");
   assert.match(html, /action: "app_offline_login_credentials_read"/);
   assert.match(html, /hasCompleteOfflineCredentialSnapshot\(teachers, offlineCredentialSnapshot\)/);
   assert.match(html, /credentialSnapshot: !!offlineCredentialSnapshot/);
@@ -124,7 +124,7 @@ test("ordinary teacher refresh preserves every cached shared-device account veri
     "function hasCompleteOfflineCredentialSnapshot(teacherRows, snapshot)",
     "async function loadSystemDataFromCloud()"
   );
-  const api = new Function(mapping + "\\nreturn { hasCompleteOfflineCredentialSnapshot, buildOfflineCredentialByName };")();
+  const api = new Function(mapping + "\nreturn { hasCompleteOfflineCredentialSnapshot, buildOfflineCredentialByName };")();
   const directory = [
     { name: "QA_TEACHER_A", role: "teacher", permissions: { category: "علوم", duty: true } },
     { name: "QA_TEACHER_B", role: "teacher", permissions: { category: "لغة انجليزية" } },
