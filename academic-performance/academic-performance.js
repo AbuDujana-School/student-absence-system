@@ -665,7 +665,7 @@ function populateReportScopeKeys(){
  if(type==="class")values=data.scope?.classes||[];
  else if(type==="subject")values=data.scope?.subjects||[];
  else if(type==="grade")values=schoolRead?[...new Set((data.scope?.classes||[]).map(academicGradeFromClassName).filter(Boolean))]
-  .sort((a,b)=>Number(a)-Number(b)):[],
+  .sort((a,b)=>Number(a)-Number(b)):[];
  else if(type==="school"&&schoolRead)values=["school"];
  for(const value of values)key.append(option(type==="school"?"المدرسة":type==="grade"?"الصف "+gradeLabel(value):value,value));
 }
