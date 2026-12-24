@@ -29,14 +29,18 @@ function createWriter(options = {}) {
     return { ok: true, table: body.table, saved_count: body.rows.length };
   };
   const factory = new Function(
+    "activeUser",
     "appAuthSession",
     "readAppAuthToken",
     "appAuthRequest",
     "sb",
     "console",
-    writerSource + "\nreturn { APP_DATA_GATEWAY_WRITE_TABLES, APP_DATA_GATEWAY_WRITE_SETTING_KEYS, appDataGatewayUpsert, robustUpsert }; "
+    writerSource + "\nreturn { APP_DATA_GATEWAY_WRITE_TABLES, APP_DATA_GATEWAY_WRITE_SETTING_KEYS, appDataGatewayUpsert, shouldUseAppDataGatewayForTable, robustUpsert }; "
   );
   const api = factory(
+    options.activeUser === undefined
+      ? { type: "admin", adminScope: "general", name: "مدير النظام العام" }
+      : options.activeUser,
     options.session === undefined ? { token: "a".repeat(64) } : options.session,
     () => options.storedToken || "",
     appAuthRequest,
@@ -82,6 +86,50 @@ test("all allowlisted school-data writes use the authenticated app session and p
     assert.equal(call.body.rows.length, 1);
     assert.ok(["classes", "students", "attendance", "behaviors", "school_settings"].includes(call.body.table));
   }
+});
+
+test("delegated administrators retain existing duty and category settings while generic PIN writes stay blocked", async () => {
+  const additionalAdmin = createWriter({
+    activeUser: {
+      type: "admin",
+      adminScope: "additional",
+      name: "مدير إضافي",
+      permissions: { teachers: true, dutyManagement: true }
+    }
+  });
+  assert.equal(additionalAdmin.shouldUseAppDataGatewayForTable("school_settings"), false);
+  await additionalAdmin.robustUpsert("school_settings", [{
+    key: "custom_categories", value: ["مهارات رقمية"]
+  }], "key");
+  await additionalAdmin.robustUpsert("school_settings", [{
+    key: "duty_module", value: { graceMinutes: 5 }
+  }], "key");
+  assert.equal(additionalAdmin.gatewayCalls.length, 0);
+  assert.deepEqual(additionalAdmin.directCalls.map(call => call.table), ["school_settings", "school_settings"]);
+
+  const delegatedTeacher = createWriter({
+    activeUser: {
+      type: "teacher",
+      name: "مدير مفوض",
+      permissions: { admin: true, teachers: true, dutyManagement: true }
+    }
+  });
+  assert.equal(delegatedTeacher.shouldUseAppDataGatewayForTable("school_settings"), false);
+  await delegatedTeacher.robustUpsert("school_settings", [{
+    key: "duty_module", value: { graceMinutes: 10 }
+  }], "key");
+  assert.deepEqual(delegatedTeacher.directCalls.map(call => call.table), ["school_settings"]);
+
+  for (const writer of [additionalAdmin, delegatedTeacher]) {
+    await assert.rejects(
+      writer.robustUpsert("school_settings", [{
+        key: "admin_pin", value: { hash: "must-not-leave", salt: "must-not-leave" }
+      }], "key"),
+      /مفتاح إعدادات المدرسة غير مفعّل/
+    );
+  }
+  assert.deepEqual(additionalAdmin.directCalls.map(call => call.table), ["school_settings", "school_settings"]);
+  assert.deepEqual(delegatedTeacher.directCalls.map(call => call.table), ["school_settings"]);
 });
 
 test("teacher credentials and duty reports stay direct while admin PIN is rejected by the generic settings writer", async () => {
