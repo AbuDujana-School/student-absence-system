@@ -5,9 +5,25 @@ declare
   v_context jsonb;
   v_school_scope jsonb;
   v_pair_count integer;
+  v_active_timetable_id uuid;
 begin
-  -- The delegated school-wide scope is built from the entire school class
-  -- directory and the exact matched teaching pairs in the active timetable.
+  -- School-wide readers receive every actual teaching class-subject pair,
+  -- even where the teacher-name match is still unresolved. This does not widen
+  -- any teacher's personal scope.
+  insert into academic_performance.academic_subjects(name,normalized_name,aliases,created_by,is_active)
+  values('التاريخ',academic_performance.normalize_student_name('التاريخ'),'{}'::text[],'اختبار نطاق القراءة',true)
+  on conflict(normalized_name) do update set is_active=true;
+
+  select id into strict v_active_timetable_id from public.timetable_weekly_versions
+   where status='active' order by activated_at desc nulls last limit 1;
+  insert into public.timetable_weekly_cells(
+    version_id,teacher_source_name,matched_teacher_name,match_status,
+    weekday,period,cell_status,class_sections,subject,source_data
+  ) values(
+    v_active_timetable_id,'اسم غير مطابق','', 'unmatched',
+    'الخميس',7,'teaching','["1/9"]'::jsonb,'التاريخ','{}'::jsonb
+  );
+
   v_school_scope:=public.academic_performance_get_school_read_scope();
   if jsonb_array_length(v_school_scope->'classes') < 5 then
     raise exception 'School-wide reader did not receive all school classes: %',v_school_scope;
@@ -17,6 +33,9 @@ begin
   end if;
   if v_school_scope->'class_subjects' ? ('1/9'||chr(31)||'الجغرافيا الإقتصادية') then
     raise exception 'School-wide reader scope manufactured a class-subject cross product: %',v_school_scope;
+  end if;
+  if not (v_school_scope->'class_subjects' ? ('1/9'||chr(31)||'التاريخ')) then
+    raise exception 'A teaching subject disappeared from school-wide reads because its teacher name was not matched: %',v_school_scope;
   end if;
 
   -- A custom manager/deputy account gains school-wide view only from the
