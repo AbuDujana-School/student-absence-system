@@ -62,6 +62,7 @@ as $$
        where b.academic_period_id=p_period_id
          and b.class_name=c.class_name
          and b.timetable_version_id is not null
+         and b.status='approved'
        order by b.created_at desc,b.id desc
        limit 1
     ) batch on true
