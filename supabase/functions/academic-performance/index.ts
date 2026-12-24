@@ -434,7 +434,8 @@ async function handle(req:Request):Promise<Response>{
    const {data,error}=await db.rpc("academic_performance_list_reports",{
     p_period_id:periodId,p_allowed_class_names:principal.isGeneralAdmin?null:scope.classes,
     p_allowed_subject_names:principal.isGeneralAdmin?null:scope.subjects,
-    p_allowed_class_subjects:principal.isGeneralAdmin?null:scope.classSubjects,p_is_general_admin:principal.isGeneralAdmin
+    p_allowed_class_subjects:principal.isGeneralAdmin||scope.isSchoolWideRead?null:scope.classSubjects,
+    p_is_general_admin:principal.isGeneralAdmin||scope.isSchoolWideRead
    });
    if(error)throw error;
    return reply(200,{reports:data||[]});
@@ -448,7 +449,8 @@ async function handle(req:Request):Promise<Response>{
     p_report_id:reportId,p_version_number:version!==null&&Number.isInteger(version)&&version>0?version:null,
     p_allowed_class_names:principal.isGeneralAdmin?null:scope.classes,
     p_allowed_subject_names:principal.isGeneralAdmin?null:scope.subjects,
-    p_allowed_class_subjects:principal.isGeneralAdmin?null:scope.classSubjects,p_is_general_admin:principal.isGeneralAdmin
+    p_allowed_class_subjects:principal.isGeneralAdmin||scope.isSchoolWideRead?null:scope.classSubjects,
+    p_is_general_admin:principal.isGeneralAdmin||scope.isSchoolWideRead
    });
    if(error)throw error;
    return reply(200,{saved_report:data});
