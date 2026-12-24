@@ -123,6 +123,8 @@ function applyLiveBootstrap(data){
  $("academicAccessPanel").hidden=data?.principal?.is_general_admin!==true;
  const canViewNav=data?.capabilities?.can_view===true;
  const generalAdminNav=data?.principal?.is_general_admin===true;
+ const contextCard=document.querySelector(".ap-context-card");
+ if(contextCard)contextCard.hidden=!canViewNav;
  const schoolReadNav=data?.capabilities?.school_read===true;
  const fullReadNav=generalAdminNav||schoolReadNav;
  const navVisibility={
