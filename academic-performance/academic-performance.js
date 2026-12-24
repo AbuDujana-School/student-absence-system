@@ -155,6 +155,8 @@ function applyLiveBootstrap(data){
  $("improvementPlansPanel").hidden=!canView;
  $("academicReportsPanel").hidden=!canView;
  $("saveAcademicReport").hidden=!canManage;
+ $("includePreviousVersions").checked=false;
+ $("includePreviousVersions").disabled=!canManage;
  const workspaceNav=$("apWorkspaceNav");
  if(workspaceNav){
   for(const link of workspaceNav.querySelectorAll("a")){
