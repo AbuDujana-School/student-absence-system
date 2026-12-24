@@ -108,8 +108,12 @@ Deno.test("explicit school-read delegation grants all active class-subject pairs
  assertEquals(scope.canManageAccess,false);
  assertEquals(scope.classes,["1/10","1/11","1/12","1/9","2/9"]);
  assertEquals(scope.classSubjects,[
-  "1/10\u001fالرياضيات","1/9\u001fاللغة العربية","1/9\u001fالرياضيات","2/9\u001fاللغة العربية"
+  "1/10\u001fالرياضيات","1/9\u001fاللغة العربية","2/9\u001fاللغة العربية"
  ]);
+ // School-wide reading sees every real timetable pair, never a class/subject cross-product.
+ assertEquals(canReadAcademicClassSubject(scope,"1/9","الرياضيات"),false);
+ assertEquals(canReadAcademicClassSubject(scope,"1/10","اللغة العربية"),false);
+ assertEquals(canReadAcademicClassSubject(scope,"1/10","الرياضيات"),true);
  assertEquals(canReadAcademicClassSubject(scope,"1/9","الرياضيات"),true);
  assertEquals(canReadAcademicClassSubject(scope,"1/11","الرياضيات"),false);
  assertEquals(canImportAcademicClassSubject(scope,"1/9","الرياضيات"),false);
