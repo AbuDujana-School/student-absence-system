@@ -111,10 +111,10 @@ test("offline account lookup remains independent of the last online principal", 
 
 
 test("redacted cloud teacher refresh preserves the complete cached multi-account offline verifier set", () => {
-  assert.match(html, /const cachedCredentialByName = new Map\(\)/);
-  assert.match(html, /offlineCredentialSnapshot\s*\?\s*refreshedCredentialByName\.get\(row\.name\)\s*:\s*cachedCredentialByName\.get\(row\.name\)/);
-  assert.match(html, /credentialSnapshot = await appAuthRequest\(\{ action: "app_offline_login_credentials_read" \}, token\)/);
-  assert.match(html, /shouldLoad\('teachers'\) && isGeneralAdminUser\(activeUser\)/);
+  assert.match(html, /buildOfflineCredentialByName\(teacherRows, offlineCredentialSnapshot, currentDb\)/);
+  assert.match(html, /offlineCredentialSnapshot \? refreshed\.get\(row\.name\) : cached\.get\(row\.name\)/);
+  assert.match(html, /action: "app_offline_login_credentials_read"/);
+  assert.match(html, /hasCompleteOfflineCredentialSnapshot\(teachers, offlineCredentialSnapshot\)/);
   assert.match(html, /credentialSnapshot: !!offlineCredentialSnapshot/);
 });
 
