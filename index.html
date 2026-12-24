@@ -5493,7 +5493,6 @@ html.dark #classesGrid.pe-cols-4 .pe-grade-col[data-grade="12"] .pe-class-name,h
             <label class="flex items-start gap-2 text-xs font-bold text-slate-800 dark:text-white"><input type="checkbox" id="perm_academicPerformance" class="mt-0.5 accent-emerald-700"> دخول منظومة التحصيل الدراسي</label>
             <label class="text-xs font-bold text-slate-800 dark:text-white">نطاق الاطلاع
               <select id="perm_academicPerformanceScope" class="mt-1 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-xs">
-                <option value="assigned">صفوف ومواد محددة</option>
                 <option value="school_read">جميع الصفوف والمواد — اطلاع فقط</option>
               </select>
             </label>
@@ -14010,8 +14009,7 @@ async function addCustomUser() {
       sync: document.getElementById('perm_sync').checked,
       security: document.getElementById('perm_security').checked,
       academicPerformance: isGeneralAdminUser(activeUser) && document.getElementById('perm_academicPerformance').checked,
-      academicPerformanceScope: isGeneralAdminUser(activeUser) && document.getElementById('perm_academicPerformance').checked &&
-        document.getElementById('perm_academicPerformanceScope').value === 'school_read' ? 'school_read' : 'assigned'
+      academicPerformanceScope: isGeneralAdminUser(activeUser) && document.getElementById('perm_academicPerformance').checked ? 'school_read' : 'assigned'
     };
     db.customUsers.push({ name, pin_hash: rec.hash, pin_salt: rec.salt, permissions });
     dirtySets.teachers.add(name);
@@ -14053,13 +14051,15 @@ async function editCustomAcademicPermissions(idx) {
   modal.innerHTML = `<div class="w-full max-w-lg rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 shadow-2xl space-y-4">
     <div class="flex items-center justify-between gap-3"><div><span class="text-[10px] font-black text-amber-600">إدارة المستفيدين • الصلاحيات</span><h3 class="mt-1 text-lg font-black text-slate-900 dark:text-white">صلاحيات التحصيل — ${escapeHtml(user.name)}</h3></div><button type="button" data-close class="rounded-xl bg-slate-100 dark:bg-slate-800 px-3 py-2 text-slate-600 dark:text-slate-200">×</button></div>
     <label class="flex items-start gap-3 rounded-2xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 p-3 text-sm font-bold text-slate-900 dark:text-white"><input data-entry type="checkbox" class="mt-1 accent-emerald-700"> السماح بدخول منظومة التحصيل الدراسي</label>
-    <label class="block text-xs font-bold text-slate-700 dark:text-slate-200">نطاق الاطلاع<select data-scope class="mt-2 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-3 text-xs"><option value="assigned">صفوف ومواد محددة</option><option value="school_read">جميع الصفوف والمواد — اطلاع فقط</option></select></label>
+    <label class="block text-xs font-bold text-slate-700 dark:text-slate-200">نطاق الاطلاع<select data-scope class="mt-2 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-3 text-xs" disabled><option value="school_read">جميع الصفوف والمواد — اطلاع فقط</option></select></label>
     <p class="text-[11px] leading-6 text-slate-500 dark:text-slate-300">الاطلاع الشامل يعرض النتائج المعتمدة والتقارير والرسوم فقط، ولا يمنح رفعاً أو تعديلاً أو اعتماداً أو إدارة إعدادات.</p>
     <div class="flex flex-wrap justify-end gap-2"><button data-cancel type="button" class="rounded-xl bg-slate-100 dark:bg-slate-800 px-4 py-2.5 text-xs font-bold text-slate-700 dark:text-slate-200">إلغاء</button><button data-save type="button" class="rounded-xl bg-emerald-700 px-5 py-2.5 text-xs font-bold text-white shadow-md">حفظ الصلاحيات</button></div>
   </div>`;
   const entry = modal.querySelector('[data-entry]'), scope = modal.querySelector('[data-scope]'), save = modal.querySelector('[data-save]');
   entry.checked = permissions.academicPerformance === true;
-  scope.value = permissions.academicPerformanceScope === 'school_read' ? 'school_read' : 'assigned';
+  // Custom accounts have no personal timetable identity; their supported
+  // academic scope is the explicitly granted, read-only school-wide view.
+  scope.value = 'school_read';
   scope.disabled = !entry.checked;
   entry.addEventListener('change', () => { scope.disabled = !entry.checked; if (!entry.checked) scope.value = 'assigned'; });
   const close = () => modal.remove();
@@ -14068,7 +14068,7 @@ async function editCustomAcademicPermissions(idx) {
   save.addEventListener('click', async () => {
     const nextPermissions = { ...permissions,
       academicPerformance: entry.checked,
-      academicPerformanceScope: entry.checked && scope.value === 'school_read' ? 'school_read' : 'assigned'
+      academicPerformanceScope: entry.checked ? 'school_read' : 'assigned'
     };
     save.disabled = true;
     try {
