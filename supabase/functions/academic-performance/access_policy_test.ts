@@ -13,7 +13,7 @@ Deno.test("general administrator retains full school scope and management capabi
  assertEquals(scope.isSchoolwideReader,true);
  assertEquals(scope.classes,["1/9","2/9"]);
  assertEquals(scope.subjects,["الرياضيات","اللغة العربية"]);
- assertEquals(canReadAcademicClassSubject(scope,"1/9","الرياضيات"),false);
+ assertEquals(canReadAcademicClassSubject(scope,"1/9","الرياضيات"),true);
 });
 
 Deno.test("ordinary teacher is exact timetable read-only even when legacy write flags exist",()=>{
