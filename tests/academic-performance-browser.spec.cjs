@@ -116,7 +116,7 @@ test("generates, saves and reopens a scoped academic report without eager archiv
     {class_name:"9/2",student_count:20,result_count:40,pass_rate:80,average_normalized_score:76.4}],
    subjects:[{subject_name:"اللغة العربية",class_name:"9/1",student_count:20,result_count:20,pass_rate:90,average_normalized_score:84,grade_counts:{"أ":6,"ب":8,"ج":4,"د":2}},
     {subject_name:"الرياضيات",class_name:"9/1",student_count:20,result_count:20,pass_rate:80,average_normalized_score:76,grade_counts:{"أ":4,"ب":7,"ج":5,"د":4}}],
-   grade_counts:{"أ":10,"ب":15,"ج":10,"د":5},
+   grade_counts:{"أ":10,"ب":15,"ج":10,"د":5,"غير مصنف":2},
    students_at_risk:[{student_name:"طالب تجريبي",class_names:["9/1"],failed_subject_count:2,failed_subjects:["اللغة العربية","الرياضيات"]}],
    top_students:[{student_id:501,student_name:"طالبة متفوقة",class_name:"9/1",subject_name:"اللغة العربية",normalized_score:98,grade_label_snapshot:"أ",subject_rank:1}],
    relative_strengths:[],relative_followups:[]
@@ -130,6 +130,12 @@ test("generates, saves and reopens a scoped academic report without eager archiv
  });
  await page.goto(origin+"/academic-performance/academic-performance.html");
  await expect(page.locator("#academicReportsPanel")).toBeVisible();
+ await page.getByRole("button",{name:"تحميل تحليل الفترة"}).click();
+ await expect(page.locator("#periodGradeDonut svg")).toBeVisible();
+ await expect(page.locator("#periodGradeDonut")).toContainText("غير مصنف");
+ await expect(page.locator("#periodClassBars .ap-live-bar-row")).toHaveCount(2);
+ await expect(page.locator("#periodSubjectBars .ap-live-bar-row")).toHaveCount(2);
+ await expect(page.locator("#periodHeatmap .ap-heatmap-table tbody tr")).toHaveCount(2);
  await expect.poll(()=>archiveReads).toBe(0);
  await page.locator("#reportType").selectOption("overall");
  await page.getByRole("button",{name:"إنشاء التقرير"}).click();
