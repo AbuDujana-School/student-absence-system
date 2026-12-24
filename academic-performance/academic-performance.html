@@ -222,16 +222,51 @@
  </section>
 </section>
 <section id="gradeScalePanel" class="ap-card ap-scale-card" hidden>
- <div class="ap-card-title"><span class="ap-icon ap-icon-gold">▤</span><div><h3>المعيار الإحصائي للفترة</h3><p>يُحفظ لكل فترة ومادة وشعبة، ولا تُستخدم حدود تجريبية أو قيم مفترضة.</p></div></div>
- <div class="ap-context-grid">
-  <label>المادة<select id="gradeScaleSubject" aria-label="مادة معيار التقديرات"></select></label>
-  <label>حد النجاح (%)<input id="scalePassMark" type="number" min="0" max="100" step="0.1" placeholder="يحدده المسؤول"></label>
-  <label>حد تقدير أ (%)<input id="scaleGradeA" type="number" min="0" max="100" step="0.1" placeholder="الحد الأدنى"></label>
-  <label>حد تقدير ب (%)<input id="scaleGradeB" type="number" min="0" max="100" step="0.1" placeholder="الحد الأدنى"></label>
-  <label>حد تقدير ج (%)<input id="scaleGradeC" type="number" min="0" max="100" step="0.1" placeholder="الحد الأدنى"></label>
-  <label>حد تقدير د (%)<input id="scaleGradeD" type="number" min="0" max="100" step="0.1" placeholder="الحد الأدنى"></label>
+ <div class="ap-card-title"><span class="ap-icon ap-icon-gold">▤</span><div><h3>مركز إدارة معايير النجاح والتقديرات</h3><p>اضبط المعيار الرسمي على مستوى الصف، أو المادة، أو الشعبة والمادة. لا توجد قيم افتراضية.</p></div></div>
+ <div class="ap-scale-scope-grid">
+  <label>نطاق تطبيق المعيار
+   <select id="gradeScaleScope" aria-label="نطاق تطبيق معيار التقديرات">
+    <option value="grade_wide">الصف كاملاً — جميع المواد والشعب</option>
+    <option value="grade_subject">مادة واحدة — جميع شعب الصف</option>
+    <option value="class_subject" selected>مادة في شعبة محددة</option>
+   </select>
+  </label>
+  <label>الصف الدراسي
+   <select id="gradeScaleGrade" aria-label="الصف الدراسي لمعيار التقديرات">
+    <option value="9">الصف التاسع</option>
+    <option value="10">الصف العاشر</option>
+    <option value="11">الصف الحادي عشر</option>
+    <option value="12">الصف الثاني عشر</option>
+   </select>
+  </label>
+  <label id="gradeScaleClassWrap">الشعبة
+   <select id="gradeScaleClass" aria-label="الشعبة المحددة لمعيار التقديرات"></select>
+  </label>
+  <label id="gradeScaleSubjectWrap">المادة
+   <select id="gradeScaleSubject" aria-label="مادة معيار التقديرات"></select>
+  </label>
  </div>
- <div class="ap-scale-foot"><p id="gradeScaleStatus" class="ap-hint">لا توجد قيم افتراضية؛ أدخل المعيار الرسمي المعتمد في المدرسة قبل الاستيراد.</p><button id="saveGradeScale" type="button" class="ap-secondary">حفظ المعيار الرسمي</button></div>
+ <p id="gradeScaleScopeHint" class="ap-hint">سيُطبق المعيار على المادة المحددة في الشعبة المختارة فقط، مع الاحتفاظ بإصداراته السابقة.</p>
+ <div class="ap-context-grid ap-scale-bands">
+  <label>حد النجاح (%)<input id="scalePassMark" type="number" min="0" max="100" step="0.1" inputmode="decimal" placeholder="يحدده المسؤول"></label>
+  <label>حد تقدير أ (%)<input id="scaleGradeA" type="number" min="0" max="100" step="0.1" inputmode="decimal" placeholder="الحد الأدنى"></label>
+  <label>حد تقدير ب (%)<input id="scaleGradeB" type="number" min="0" max="100" step="0.1" inputmode="decimal" placeholder="الحد الأدنى"></label>
+  <label>حد تقدير ج (%)<input id="scaleGradeC" type="number" min="0" max="100" step="0.1" inputmode="decimal" placeholder="الحد الأدنى"></label>
+  <label>حد تقدير د (%)<input id="scaleGradeD" type="number" min="0" max="100" step="0.1" inputmode="decimal" placeholder="الحد الأدنى"></label>
+ </div>
+ <div class="ap-scale-foot">
+  <p id="gradeScaleStatus" class="ap-hint">لا يوجد معيار محفوظ لهذا النطاق. أدخل القيم الرسمية المعتمدة فقط.</p>
+  <button id="saveGradeScale" type="button" class="ap-secondary">حفظ إصدار المعيار</button>
+ </div>
+ <section class="ap-scale-coverage" aria-labelledby="gradeScaleCoverageTitle">
+  <div class="ap-scale-coverage-head">
+   <div><h4 id="gradeScaleCoverageTitle">تغطية المعايير حسب جدول المدرسة</h4><p>يُقاس كل معيار مقابل المواد والشعب المطلوبة في نسخة الجدول المرتبطة بالفترة.</p></div>
+   <button id="refreshGradeScaleCoverage" type="button" class="ap-secondary">تحديث التغطية</button>
+  </div>
+  <p id="gradeScaleCoverageStatus" class="ap-review-muted" aria-live="polite">اختر الفترة والصف، ثم حدّث التغطية لمعرفة المواد التي ينقصها معيار.</p>
+  <div id="gradeScaleCoverageSummary" class="ap-scale-coverage-summary"></div>
+  <div id="gradeScaleCoverageList" class="ap-scale-coverage-list"></div>
+ </section>
 </section>
 <section id="importWorkspace" class="ap-section-head"><div><span class="ap-kicker">01 / IMPORT WORKSPACE</span><h2>استيراد كشوف النتائج</h2><p>اختر الفترة والشعبة ثم أرفق كشوف المواد دفعة واحدة.</p></div><span class="ap-step">01 — 03</span></section>
 <section id="academicFilesPanel" class="ap-card ap-upload-card"><div class="ap-card-title"><span class="ap-icon ap-icon-gold">⇧</span><div><h3>ملفات المواد</h3><p>يمكن إرفاق عدة ملفات Excel في عملية واحدة، أو إعادة رفع ملف مادة واحدة فقط عند تحديثه.</p></div></div><label class="ap-dropzone" id="dropzone" for="excelFiles"><input id="excelFiles" type="file" accept=".xls,.xlsx,.xlsm,.xlsb" multiple><span class="ap-upload-symbol">↑</span><strong>اسحب ملفات النتائج إلى هنا</strong><span>أو اختر عدة ملفات من جهازك في دفعة واحدة</span><small>Excel • XLS / XLSX / XLSM / XLSB • حتى 25 MB للملف</small><span class="ap-browse">استعراض الملفات</span></label><div class="ap-upload-footer"><span id="selectionSummary">لم يتم اختيار ملفات بعد</span><button id="processFiles" class="ap-primary" type="button" disabled>بدء قراءة الملفات <span>←</span></button></div></section>
