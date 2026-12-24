@@ -197,6 +197,6 @@ begin
   end if;
 
 end
-$;
+$$;
 
 select 'academic_performance_read_scope_test_passed' as result;
