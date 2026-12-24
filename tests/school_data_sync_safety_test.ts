@@ -472,7 +472,7 @@ Deno.test("cloud sync fetches only the columns consumed by the local school snap
     // Teacher directory reads no longer include offline PIN verifiers. A separate,
     // administrator-only action refreshes the shared-device credential snapshot.
     "const teachers = shouldLoad('teachers') ? await fetchAllPaginated('teachers', 'name,role,permissions,must_change_pin') : null",
-    "credentialSnapshot = await appAuthRequest({ action: \"app_offline_login_credentials_read\" }, token)",
+    "offlineCredentialSnapshot = await appAuthRequest({ action: \"app_offline_login_credentials_read\" }, token)",
     "const attendance = shouldLoad('attendance') ? await fetchAllPaginated('attendance', 'record_key,date_str,class_name,teacher_name,period,records,updated_at') : null",
     "const behaviors = shouldLoad('behaviors') ? await fetchAllPaginated('behaviors', 'record_key,date_str,class_name,teacher_name,period,records,updated_at') : null",
     "const settings = shouldLoad('school_settings') ? await fetchAllPaginated('school_settings', 'key,value') : null",
@@ -487,7 +487,7 @@ Deno.test("cloud sync fetches only the columns consumed by the local school snap
     "Both teacher and custom-user offline verifiers must be restored from the selected safe credential source");
   assert(load.includes("db.adminPin = { hash: offlineCredentialSnapshot.admin_pin.hash, salt: offlineCredentialSnapshot.admin_pin.salt }"),
     "Only the protected administrator snapshot may refresh the offline admin PIN verifier");
-  assert(load.includes("hasCompleteOfflineCredentialSnapshot(teachers, credentialSnapshot)"),
+  assert(load.includes("hasCompleteOfflineCredentialSnapshot(teachers, offlineCredentialSnapshot)"),
     "An admin credential snapshot must cover every teacher/custom account before replacing the local verifier cache");
   assert(load.includes("teachersData.length === 0") && load.includes("لم يصل دليل المعلمين من الخادم"),
     "An empty teacher directory must not clear any existing local offline accounts");
