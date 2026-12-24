@@ -5472,6 +5472,11 @@ html.dark #classesGrid.pe-cols-4 .pe-grade-col[data-grade="12"] .pe-class-name,h
             <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="perm_sync" class="accent-emerald-600"> مزامنة</label>
             <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="perm_security" class="accent-emerald-600"> أمان</label>
           </div>
+          <div id="academicPerformanceCustomPermissionFields" class="hidden rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3 dark:border-emerald-800 dark:bg-emerald-950/20 space-y-2 text-xs font-bold">
+            <label class="flex items-start gap-2 cursor-pointer"><input type="checkbox" id="perm_custom_academicPerformance" class="mt-0.5 accent-emerald-700" onchange="document.getElementById('perm_custom_academicPerformanceSchoolRead').disabled=!this.checked"> دخول منظومة التحصيل الدراسي — للعرض فقط</label>
+            <label class="flex items-start gap-2 cursor-pointer"><input type="checkbox" id="perm_custom_academicPerformanceSchoolRead" class="mt-0.5 accent-emerald-700" disabled> اطلاع شامل على جميع الصفوف والمواد — قراءة فقط</label>
+            <p class="text-[10px] leading-5 text-slate-600 dark:text-slate-300">تُمنح صلاحية الاطلاع الشامل صراحةً من مدير النظام العام ولا تمنح إدارة المنظومة.</p>
+          </div>
           <button onclick="addCustomUser()" class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-5 py-3 rounded-2xl shadow-md active:scale-95">حفظ المستخدم</button>
         </div>
         <div id="customUsersList" class="divide-y divide-slate-100 dark:divide-slate-700 border border-slate-200 dark:border-slate-700 rounded-3xl overflow-hidden bg-white dark:bg-slate-800"></div>
@@ -12111,6 +12116,8 @@ async function verifyAdminPinAndOpen() {
 function setupRolePermissions() {
   const academicManagerTile = document.getElementById('tab-academic-performance-control');
   if (academicManagerTile) academicManagerTile.style.display = isGeneralAdminUser(activeUser) ? 'flex' : 'none';
+  const customAcademicPermissionFields = document.getElementById('academicPerformanceCustomPermissionFields');
+  if (customAcademicPermissionFields) customAcademicPermissionFields.classList.toggle('hidden', !isGeneralAdminUser(activeUser));
   const reserveResetCard = document.getElementById("reserveResetCard");
   if (reserveResetCard) reserveResetCard.classList.toggle("hidden", !isGeneralAdminUser(activeUser));
   const morningAssemblyResetCard = document.getElementById("morningAssemblyResetCard");
@@ -13979,6 +13986,11 @@ async function addCustomUser() {
       reports: document.getElementById('perm_reports').checked,
       sync: document.getElementById('perm_sync').checked,
       security: document.getElementById('perm_security').checked,
+      ...(isGeneralAdminUser(activeUser) ? {
+        academicPerformance: document.getElementById('perm_custom_academicPerformance').checked,
+        academicPerformanceScope: document.getElementById('perm_custom_academicPerformance').checked &&
+          document.getElementById('perm_custom_academicPerformanceSchoolRead').checked ? 'school_read' : 'assigned'
+      } : {})
     };
     db.customUsers.push({ name, pin_hash: rec.hash, pin_salt: rec.salt, permissions });
     dirtySets.teachers.add(name);
@@ -13992,8 +14004,79 @@ async function addCustomUser() {
 function renderCustomUsersList() {
   const c = document.getElementById('customUsersList'); if (!c) return;
   c.innerHTML = '';
-  if (!db.customUsers || db.customUsers.length === 0) { c.innerHTML = `<div class="text-center py-4 text-slate-400 text-xs font-bold">لا مستخدمون.</div>`; return; }
-  db.customUsers.forEach((u, i) => { const d = document.createElement('div'); d.className = 'p-3.5 flex justify-between items-center gap-2 border-b border-slate-100'; d.innerHTML = `<div class="font-extrabold text-xs sm:text-sm">${escapeHtml(u.name)}<small class="block mt-1 text-[10px] ${u.permissions?.morningAssemblyLateness === true ? 'text-fuchsia-700' : 'text-slate-400'}">${u.permissions?.morningAssemblyLateness === true ? 'صلاحية التأخر مفعلة' : 'صلاحية التأخر غير مفعلة'}</small></div><div class="flex gap-2"><button onclick="toggleCustomMorningAssemblyPermission(${i})" class="text-fuchsia-700 text-[10px] font-bold px-3 py-1.5 bg-fuchsia-50 rounded-xl border border-fuchsia-100">الصلاحية</button><button onclick="deleteCustomUser(${i})" class="text-red-600 text-xs font-bold px-3 py-1.5 bg-red-50 rounded-xl">حذف</button></div>`; c.appendChild(d); });
+  if (!db.customUsers || db.customUsers.length === 0) {
+    c.innerHTML = `<div class="text-center py-4 text-slate-400 text-xs font-bold">لا مستخدمون.</div>`;
+    return;
+  }
+  db.customUsers.forEach((u, i) => {
+    const d = document.createElement('div');
+    d.className = 'p-3.5 flex flex-wrap justify-between items-center gap-2 border-b border-slate-100';
+    const academicEnabled = u.permissions?.academicPerformance === true;
+    const schoolRead = u.permissions?.academicPerformanceScope === 'school_read';
+    const academicControls = isGeneralAdminUser(activeUser) ? `
+      <button onclick="toggleCustomAcademicPerformancePermission(${i})" class="text-emerald-800 text-[10px] font-bold px-3 py-1.5 bg-emerald-50 rounded-xl border border-emerald-100">${academicEnabled ? 'إلغاء دخول التحصيل' : 'منح دخول التحصيل'}</button>
+      <button onclick="toggleCustomAcademicPerformanceScope(${i})" ${academicEnabled ? '' : 'disabled'} class="text-slate-700 text-[10px] font-bold px-3 py-1.5 bg-slate-100 rounded-xl border border-slate-200 disabled:opacity-40">${schoolRead ? 'قصره على الصفوف المسندة' : 'منح الاطلاع الشامل'}</button>` : '';
+    d.innerHTML = `<div class="font-extrabold text-xs sm:text-sm">${escapeHtml(u.name)}
+      <small class="block mt-1 text-[10px] ${u.permissions?.morningAssemblyLateness === true ? 'text-fuchsia-700' : 'text-slate-400'}">${u.permissions?.morningAssemblyLateness === true ? 'صلاحية التأخر مفعلة' : 'صلاحية التأخر غير مفعلة'}</small>
+      ${isGeneralAdminUser(activeUser) ? `<small class="block mt-1 text-[10px] ${academicEnabled ? 'text-emerald-700' : 'text-slate-400'}">${academicEnabled ? (schoolRead ? 'التحصيل: اطلاع شامل للقراءة فقط' : 'التحصيل: نطاق الصفوف المسندة') : 'التحصيل: غير مفعل'}</small>` : ''}</div>
+      <div class="flex flex-wrap gap-2">
+       <button onclick="toggleCustomMorningAssemblyPermission(${i})" class="text-fuchsia-700 text-[10px] font-bold px-3 py-1.5 bg-fuchsia-50 rounded-xl border border-fuchsia-100">الصلاحية</button>
+       ${academicControls}
+       <button onclick="deleteCustomUser(${i})" class="text-red-600 text-xs font-bold px-3 py-1.5 bg-red-50 rounded-xl">حذف</button>
+      </div>`;
+    c.appendChild(d);
+  });
+}
+async function saveCustomAcademicPerformancePermissions(idx, nextPermissions, confirmation) {
+  if (!isGeneralAdminUser(activeUser)) {
+    showToast('إدارة صلاحيات التحصيل محصورة بمدير النظام العام.', 'error');
+    return;
+  }
+  const user = db.customUsers[idx]; if (!user) return;
+  const approved = await showConfirm(confirmation);
+  if (!approved) return;
+  try {
+    const token = appAuthSession?.token || readAppAuthToken();
+    if (!token) throw new Error('يلزم تسجيل الدخول الآمن قبل تعديل صلاحيات المستخدم.');
+    await appAuthRequest({
+      action: 'admin_update_beneficiary',
+      principal_name: user.name,
+      principal_role: 'custom',
+      permissions: nextPermissions
+    }, token);
+    user.permissions = nextPermissions;
+    dirtySets.teachers.delete(user.name);
+    saveToLocalStorageSafe();
+    await persistOfflineState();
+    renderCustomUsersList();
+    showToast('تم حفظ صلاحية التحصيل على الخادم.', 'success');
+  } catch(e) {
+    console.error('Custom academic permission update failed:', e);
+    showToast(e?.message || 'فشل حفظ الصلاحية؛ لم يُعتمد التغيير.', 'error');
+  }
+}
+async function toggleCustomAcademicPerformancePermission(idx) {
+  const user = db.customUsers[idx]; if (!user) return;
+  const next = { ...(user.permissions || {}) };
+  const enable = next.academicPerformance !== true;
+  next.academicPerformance = enable;
+  if (!enable) next.academicPerformanceScope = 'assigned';
+  await saveCustomAcademicPerformancePermissions(idx, next, enable
+    ? 'منح هذا المستخدم دخول منظومة التحصيل الدراسي للقراءة فقط؟'
+    : 'إلغاء دخول هذا المستخدم إلى منظومة التحصيل الدراسي؟');
+}
+async function toggleCustomAcademicPerformanceScope(idx) {
+  const user = db.customUsers[idx]; if (!user) return;
+  if (user.permissions?.academicPerformance !== true) {
+    showToast('فعّل دخول التحصيل أولاً.', 'error');
+    return;
+  }
+  const next = { ...(user.permissions || {}) };
+  const enable = next.academicPerformanceScope !== 'school_read';
+  next.academicPerformanceScope = enable ? 'school_read' : 'assigned';
+  await saveCustomAcademicPerformancePermissions(idx, next, enable
+    ? 'منح هذا المستخدم اطلاعاً شاملاً على جميع الصفوف والمواد للقراءة فقط؟'
+    : 'قصر نطاق هذا المستخدم على الصفوف والمواد المسندة إليه؟');
 }
 async function toggleCustomMorningAssemblyPermission(idx) {
   const user = db.customUsers[idx]; if (!user) return;
