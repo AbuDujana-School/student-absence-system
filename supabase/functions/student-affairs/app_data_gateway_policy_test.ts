@@ -194,3 +194,29 @@ Deno.test("admin-records-center grant enables schoolwide read-only student, atte
   assertEquals(authorizeAppDataOperation(additional, "attendance", "write", { class_name: "5/1", teacher_name: additional.name }, scope), false);
   assertEquals(authorizeAppDataOperation(additional, "behaviors", "write", { class_name: "5/1", teacher_name: additional.name }, scope), false);
 });
+
+
+Deno.test("teacher directory scope exposes safe staff metadata without credential material", () => {
+  const teacher = { type: "teacher" as const, name: "Teacher A", permissions: {} };
+  const directoryScope = { allowedClasses: [], teacherDirectory: true };
+  assertEquals(authorizeAppDataOperation(teacher, "teachers", "read", null, directoryScope), true);
+  assertEquals(authorizeAppDataOperation(teacher, "teachers", "read", { name: "Teacher B" }), false);
+  assertEquals(projectAppDataRow("teachers", {
+    name: "Teacher B", role: "teacher", pin_hash: "secret-hash", pin_salt: "secret-salt",
+    permissions: { duty: true, auth_token: "secret-token" }, must_change_pin: true,
+  }), {
+    name: "Teacher B", role: "teacher", permissions: { duty: true }, must_change_pin: true,
+  });
+});
+
+Deno.test("generic settings reads are limited to duty configuration and custom categories", () => {
+  const teacher = { type: "teacher" as const, name: "Teacher A", permissions: {} };
+  assertEquals(authorizeAppDataOperation(teacher, "school_settings", "read", { key: "duty_module" }), true);
+  assertEquals(authorizeAppDataOperation(teacher, "school_settings", "read", { key: "custom_categories" }), true);
+  assertEquals(authorizeAppDataOperation(teacher, "school_settings", "read", { key: "admin_pin" }), false);
+  assertEquals(authorizeAppDataOperation(teacher, "school_settings", "read", { key: "timetable" }), false);
+  assertEquals(authorizeAppDataOperation(teacher, "school_settings", "write", { key: "duty_module" }), false);
+  const admin = { type: "admin" as const, adminScope: "general" as const, name: "مدير النظام العام" };
+  assertEquals(authorizeAppDataOperation(admin, "school_settings", "write", { key: "duty_module" }), true);
+  assertEquals(authorizeAppDataOperation(admin, "school_settings", "write", { key: "admin_pin" }), false);
+});
