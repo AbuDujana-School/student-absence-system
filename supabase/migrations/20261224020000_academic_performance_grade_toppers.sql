@@ -133,7 +133,10 @@ as $$
   readiness as (
     select
       (select count(*) from grade_classes) as class_count,
-      (select count(*) from class_timetable where timetable_version_id is null) as classes_without_timetable,
+      (select count(*) from class_timetable ct
+        where ct.timetable_version_id is null
+           or not exists(select 1 from timetable_subjects ts where ts.class_name=ct.class_name)
+      ) as classes_without_timetable,
       (select count(*) from required_pairs) as expected_pair_count,
       (select count(*) from approved_pairs a
         where exists(select 1 from required_pairs r
@@ -200,9 +203,11 @@ as $$
   ),
   student_rollups as (
     select matrix.student_id,matrix.class_name,
-      coalesce(student.student_name,
+      coalesce(
         max(matrix.matched_student_name_snapshot),
-        max(matrix.student_name_snapshot),'اسم غير متاح') as student_name,
+        max(matrix.student_name_snapshot),
+        student.student_name,'اسم غير متاح'
+      ) as student_name,
       count(*) as expected_subject_count,
       count(*) filter(where matrix.import_id is not null) as recorded_subject_count,
       count(*) filter(where matrix.import_id is not null
