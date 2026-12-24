@@ -1222,7 +1222,9 @@ function svgElement(tag,attributes={}){
 function renderAcademicDonut(targetId,gradeCounts){
  const target=$(targetId);if(!target)return;target.replaceChildren();
  const order=["أ","ب","ج","د","هـ"],palette={"أ":"#0d6b57","ب":"#15977a","ج":"#4e8399","د":"#c49a4a","هـ":"#b0443d"};
- const entries=order.map(label=>({label,value:Math.max(0,Number(gradeCounts?.[label])||0)})).filter(item=>item.value>0);
+ const extraLabels=Object.keys(recordObject(gradeCounts)?gradeCounts:{}).filter(label=>!order.includes(label)).sort((a,b)=>a.localeCompare(b,"ar"));
+ const labels=[...order,...extraLabels];
+ const entries=labels.map(label=>({label,value:Math.max(0,Number(gradeCounts?.[label])||0)})).filter(item=>item.value>0);
  const total=entries.reduce((sum,item)=>sum+item.value,0);
  if(!total){target.append(renderHistoryEmpty("لا توجد درجات معتمدة لتوزيعها."));return;}
  const svg=svgElement("svg",{viewBox:"0 0 140 140",role:"img","aria-label":"توزيع سجلات النتائج حسب التقدير"});
