@@ -260,3 +260,48 @@ Deno.test("general administrator reads schoolwide students, attendance, and beha
     assertEquals((await body(response)).rows.length, 1);
   }
 });
+
+
+Deno.test("authenticated teacher directory returns all staff metadata without PIN verifiers", async () => {
+  const { deps, calls } = fixture({
+    rows: [
+      { name: "Teacher A", role: "teacher", pin_hash: "never-return", pin_salt: "never-return", permissions: { duty: true, refresh_token: "never-return" } },
+      { name: "Teacher B", role: "teacher", pin_hash: "never-return", pin_salt: "never-return", permissions: { attendance: true } },
+    ],
+  });
+  const response = await request({ table: "teachers", teacher_directory: true }, deps);
+  assertEquals(response.status, 200);
+  assertEquals(calls.some(([name, column]) => name === "eq" && column === "name"), false);
+  assertEquals((await body(response)).rows, [
+    { name: "Teacher A", role: "teacher", permissions: { duty: true } },
+    { name: "Teacher B", role: "teacher", permissions: { attendance: true } },
+  ]);
+});
+
+Deno.test("teacher directory flag is accepted only for the teachers table", async () => {
+  const { deps, calls } = fixture();
+  const response = await request({ table: "students", teacher_directory: true }, deps);
+  assertEquals(response.status, 400);
+  assertEquals(calls.some(([name]) => name === "from"), false);
+});
+
+Deno.test("authenticated settings reads query only safe operational keys and never return admin_pin", async () => {
+  const { deps, calls } = fixture({
+    rows: [
+      { key: "duty_module", value: { enabled: true, token_secret: "never-return" } },
+      { key: "admin_pin", value: { hash: "never-return", salt: "never-return" } },
+    ],
+  });
+  const response = await request({ table: "school_settings" }, deps);
+  assertEquals(response.status, 200);
+  assert(calls.some(([name, column, keys]) => name === "in" && column === "key" &&
+    Array.isArray(keys) && keys.join() === "duty_module,custom_categories"));
+  assertEquals((await body(response)).rows, [{ key: "duty_module", value: { enabled: true } }]);
+});
+
+Deno.test("malformed teacher-directory flags are rejected before data access", async () => {
+  const { deps, calls } = fixture();
+  const response = await request({ table: "teachers", teacher_directory: "yes" as unknown as boolean }, deps);
+  assertEquals(response.status, 400);
+  assertEquals(calls.some(([name]) => name === "from"), false);
+});
