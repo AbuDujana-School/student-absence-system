@@ -844,6 +844,33 @@ async function generateAcademicReport(){
     (timeline.records||[]).map(row=>({...row,term_label:row.term_code==="first"?"الفصل الأول":"الفصل الثاني"}))));
    intro="الطالب: "+studentName+" • الرقم الداخلي: "+scopeKey+". يحتفظ التقرير بالاسم والشعبة كما ظهرا في كل كشف، ويربطها بهوية الطالب الثابتة."+
     (timeline.has_more?" • عُرضت أول 500 نتيجة معتمدة؛ توجد سجلات إضافية لم تُدرج في هذه النسخة.":"");
+  }else if(type==="top_students"&&schoolRead){
+   const response=await academicRequest("grade_toppers",{
+    period_id:periodId,grade:Number(scopeKey),offset:0,limit:200
+   });
+   const result=response.toppers||{};
+   if(result.status!=="ready"){
+    const missing=Array.isArray(result.missing_pairs)?result.missing_pairs.length:0;
+    throw new Error(result.status==="partial"
+     ?"لم يكتمل اعتماد جميع مواد الصف "+gradeLabel(scopeKey)+". لا يمكن إصدار تقرير أوائل رسمي قبل اكتمال "+missing+" مادة / شعبة."
+     :Number(scopeKey)===12
+      ?"كشوف الصف الثاني عشر لم تصل أو لم تُعتمد بعد. لا يمكن إصدار ترتيب أوائل مؤقت."
+      :"لا توجد نتائج مكتملة ومعتمدة للصف "+gradeLabel(scopeKey)+" في هذه الفترة.");
+   }
+   const rows=(Array.isArray(result.rankings)?result.rankings:[]).map(student=>({
+    rank:student.rank,student_name:student.student_name,class_name:student.class_name,
+    total_score:student.total_score,max_total_score:student.max_total_score,
+    percentage:student.percentage==null?"—":Number(student.percentage).toFixed(2)+"%",
+    subject_count:student.subject_count
+   }));
+   sections.push(reportTableSection(
+    "أوائل الصف "+gradeLabel(scopeKey)+" حسب المجموع النهائي لجميع المواد",
+    ["المركز","اسم الطالب","الشعبة","مجموع الدرجات","إجمالي الدرجات العظمى","النسبة","عدد المواد"],
+    ["rank","student_name","class_name","total_score","max_total_score","percentage","subject_count"],rows
+   ));
+   summary={ranked_student_count:result.ranked_student_count,excluded_student_count:result.excluded_student_count,
+    expected_subject_count:result.expected_subject_count,approved_subject_count:result.approved_subject_count};
+   intro="الترتيب على مستوى الصف كاملاً عبر جميع شعبه. أساس الترتيب هو مجموع الدرجات الفعلية النهائية للمواد، وليس النسبة. تظهر النسبة بجانب المجموع وهي محسوبة من مجموع الدرجات العظمى. لا يدخل الترتيب إلا الطالب المكتمل في جميع المواد المطلوبة والمعتمدة.";
   }else{
    const analyticsScopeType=type==="strengths_followups"&&scopeType==="class"?"all":scopeType;
    const analytics=await getPeriodAnalyticsForReport(periodId,analyticsScopeType,scopeKey);
@@ -1547,7 +1574,7 @@ async function loadGradeToppers(append=false){
  }
 }
 async function loadTopperCertificate(studentId){
- if(!canViewSchoolwideAcademic()||!currentGradeToppers?.status==="ready")return;
+ if(!canViewSchoolwideAcademic()||currentGradeToppers?.status!=="ready")return;
  const grade=Number($("topperGrade").value),periodId=$("academicTerm").value;
  if(!Number.isSafeInteger(studentId)||studentId<=0||!periodId)return;
  $("gradeToppersStatus").textContent="جارٍ تحميل كشف الطالب التفصيلي…";
