@@ -163,7 +163,7 @@ const GENERAL_ADMIN_ONLY_ACTIONS=new Set([
   "plan_save","plan_approve","plan_action_update","plan_evidence_add","report_save",
   "resolve_student_match","verify_teacher_assignments","create_import_batch","record_batch_error","upload_source",
   "create_sheet_import","stage_import_rows","record_import_errors","correct_result","finalize_import","approve_import",
-  "teacher_candidates","import_detail","import_review","import_analytics","grade_students"
+  "teacher_candidates","import_detail","import_review","import_analytics","grade_students","grade_scale"
 ]);
 export function isGeneralAdminOnlyAction(action:unknown):boolean{
   return typeof action==="string"&&GENERAL_ADMIN_ONLY_ACTIONS.has(action);
