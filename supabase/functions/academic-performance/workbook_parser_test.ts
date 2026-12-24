@@ -1,4 +1,6 @@
-import { XLSX } from "./vendor/xlsx.full.min.mjs";
+import { XLSX as SheetJS } from "./vendor/xlsx.full.min.mjs";
+
+const XLSX: any = SheetJS as any;
 import { parseAcademicWorkbook } from "./workbook_parser.ts";
 
 function workbookBytes(bookType: "xlsx" | "xls"): Uint8Array {
