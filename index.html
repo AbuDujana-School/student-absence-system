@@ -9313,10 +9313,11 @@ function buildOfflineCredentialByName(teacherRows, offlineCredentialSnapshot, cu
   const credentials = new Map();
   for (const row of teacherRows || []) {
     if (!row?.name || !["teacher", "custom"].includes(row.role || "teacher")) continue;
-    const source = offlineCredentialSnapshot ? refreshed.get(row.name) : cached.get(row.name);
+    const cachedCredential = cached.get(row.name);
+    const refreshedCredential = offlineCredentialSnapshot ? refreshed.get(row.name) : null;
     credentials.set(row.name, {
-      pin_hash: source?.pin_hash || null,
-      pin_salt: source?.pin_salt || null
+      pin_hash: refreshedCredential?.pin_hash || cachedCredential?.pin_hash || null,
+      pin_salt: refreshedCredential?.pin_salt || cachedCredential?.pin_salt || null
     });
   }
   return credentials;
