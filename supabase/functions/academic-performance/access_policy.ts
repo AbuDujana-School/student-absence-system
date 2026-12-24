@@ -75,7 +75,7 @@ export function deriveAcademicScope(
   }
   if(principal.type==="custom"){
     if(!grant?.can_view||grant.is_supervisor!==true||grant.can_import===true||grant.can_approve===true){
-      return {canView:false,canImport:false,canApprove:false,canManageAccess:false,isSchoolwideReader:false,isSubjectWideReader:false,isSubjectWideReader:false,classes:[],subjects:[],classSubjects:[]};
+      return {canView:false,canImport:false,canApprove:false,canManageAccess:false,isSchoolwideReader:false,isSubjectWideReader:false,classes:[],subjects:[],classSubjects:[]};
     }
     const classes=uniqueSorted(Array.isArray(grant.allowed_class_names)?grant.allowed_class_names.map(cleanName):[]);
     const subjects=uniqueSorted(Array.isArray(grant.allowed_subject_names)?grant.allowed_subject_names.map(cleanName):[]);
@@ -87,15 +87,15 @@ export function deriveAcademicScope(
           &&allowedClasses.has(pair.slice(0,separator))&&allowedSubjects.has(pair.slice(separator+1));
       });
     if(!classes.length||!subjects.length||classSubjects.length!==classes.length*subjects.length){
-      return {canView:false,canImport:false,canApprove:false,canManageAccess:false,isSchoolwideReader:false,isSubjectWideReader:false,isSubjectWideReader:false,classes:[],subjects:[],classSubjects:[]};
+      return {canView:false,canImport:false,canApprove:false,canManageAccess:false,isSchoolwideReader:false,isSubjectWideReader:false,classes:[],subjects:[],classSubjects:[]};
     }
-    return {canView:true,canImport:false,canApprove:false,canManageAccess:false,isSchoolwideReader:false,isSubjectWideReader:false,isSubjectWideReader:false,classes,subjects,classSubjects};
+    return {canView:true,canImport:false,canApprove:false,canManageAccess:false,isSchoolwideReader:false,isSubjectWideReader:false,classes,subjects,classSubjects};
   }
   if (principal.type!=="teacher" && principal.type!=="admin") {
-    return {canView:false,canImport:false,canApprove:false,canManageAccess:false,isSchoolwideReader:false,isSubjectWideReader:false,isSubjectWideReader:false,classes:[],subjects:[],classSubjects:[]};
+    return {canView:false,canImport:false,canApprove:false,canManageAccess:false,isSchoolwideReader:false,isSubjectWideReader:false,classes:[],subjects:[],classSubjects:[]};
   }
   if (!grant?.can_view) {
-    return {canView:false,canImport:false,canApprove:false,canManageAccess:false,isSchoolwideReader:false,isSubjectWideReader:false,isSubjectWideReader:false,classes:[],subjects:[],classSubjects:[]};
+    return {canView:false,canImport:false,canApprove:false,canManageAccess:false,isSchoolwideReader:false,isSubjectWideReader:false,classes:[],subjects:[],classSubjects:[]};
   }
   // The ordinary scope is the teacher's exact active timetable assignment.
   // A separately granted subject_wide scope expands only their assigned subjects
