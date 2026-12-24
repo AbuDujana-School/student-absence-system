@@ -171,6 +171,16 @@ function applyLiveBootstrap(data){
   ?"مركز قيادة التحصيل • الإدارة الكاملة لمدير النظام العام"
   :isSchoolWideRead?"اطلاع مدرسي شامل • جميع الصفوف والمواد • قراءة فقط"
   :"اطلاع مخصص • صفوفك وموادك حسب الجدول • قراءة فقط";
+ if(!generalAdminNav){
+  $("overviewSubjectsLabel").textContent="المواد ضمن النتائج";
+  $("overviewSubjectsHint").textContent="في النطاق المصرح به";
+  $("overviewRowsLabel").textContent="سجلات النتائج";
+  $("overviewRowsHint").textContent="من النتائج المعتمدة";
+  $("overviewUnmatchedLabel").textContent="نسبة النجاح";
+  $("overviewUnmatchedHint").textContent="حسب معيار الفترة المعتمدة";
+  $("overviewApprovedLabel").textContent="الطلاب";
+  $("overviewApprovedHint").textContent="ضمن النتائج المعتمدة";
+ }
  $("moduleNoticeMessage").textContent=generalAdminNav
   ?"جميع أدوات إدارة التحصيل متاحة لهذا الحساب: الاستيراد والمطابقة والتصحيح والاعتماد والمعايير والأرشيف والصلاحيات."
   :"تعرض هذه الواجهة النتائج المعتمدة والكشوفات والرسوم فقط. رفع الملفات وتعديل البيانات والاعتماد وإعدادات المنظومة محصورة بمدير النظام العام.";
@@ -224,6 +234,8 @@ async function loadAcademicBootstrap(){
  if(liveBootstrap?.principal?.is_general_admin===true){
   void loadGradeScale();
   void loadImports();
+ }else if(liveBootstrap?.capabilities?.can_view===true){
+  void loadPeriodAnalytics();
  }
 }
 function contextError(){
@@ -1167,7 +1179,7 @@ function renderImprovementPlans(plans){
    evidenceNote.addEventListener("input",()=>setImprovementPlanActionDraft(action.id,{evidenceNote:evidenceNote.value}));
    const canAddEvidence=canApprove&&["approved","in_progress","completed"].includes(plan.status);
    kind.disabled=!canAddEvidence;evidenceNote.disabled=!canAddEvidence;addEvidence.disabled=!canAddEvidence;
-   addEvidence.type="button";addEvidence.addEventListener("click",()=>{const draft=improvementPlanActionDrafts.get(String(action.id))||{};void addPlanEvidence(action.id,draft.evidenceType??kind.value??"",draft.evidenceNote??evidenceNote.value??"");});
+   addEvidence.type="button";addEvidence.addEventListener("click",()=>{void addPlanEvidence(action.id,kind.value,evidenceNote.value);});
    evidence.append(kind,evidenceNote,addEvidence);item.append(evidence);
    for(const entry of action.evidence||[])evidenceList.append(el("p","",String(entry.evidence_type||"شاهد")+" • "+String(entry.evidence_note||"")));
    item.append(evidenceList);actions.append(item);
@@ -1461,9 +1473,20 @@ async function loadPeriodAnalytics(){
    analytics=data.analytics||{};periodAnalyticsCache.set(cacheKey,analytics);
   }
   renderPeriodAnalytics(analytics);
+  if(liveBootstrap?.principal?.is_general_admin!==true)renderReadOnlyPeriodOverview(analytics);
   $("periodAnalyticsStatus").textContent="تحليل الفترة جاهز • يحتسب النسخ المعتمدة الحالية فقط.";
  }catch(error){$("periodAnalyticsResults").hidden=true;$("periodAnalyticsStatus").textContent=error?.message||"تعذر تحميل تحليل الفترة.";}
  finally{$("loadPeriodAnalytics").disabled=false;}
+}
+
+function renderReadOnlyPeriodOverview(analytics){
+ const summary=recordObject(analytics?.summary)?analytics.summary:{};
+ $("overviewSubjects").textContent=summary.subject_count==null?"—":count(Number(summary.subject_count)||0);
+ $("overviewRows").textContent=summary.total_results==null?"—":count(Number(summary.total_results)||0);
+ $("overviewUnmatched").textContent=summary.pass_rate==null?"—":Number(summary.pass_rate).toFixed(1)+"%";
+ $("overviewApproved").textContent=summary.student_count==null?"—":count(Number(summary.student_count)||0);
+ const selected=$("academicTerm");
+ $("overviewPeriodLabel").textContent=selected?.selectedOptions?.[0]?.textContent||"الفترة المحددة";
 }
 
 function renderPeriodOverview(){

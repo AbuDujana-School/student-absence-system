@@ -320,7 +320,7 @@ test("student profile preserves names, classes and results from grades 9 through
    {id:"new-math",class_name:"1/9",subject_id:"math",subject_name:"الرياضيات",status:"review",row_count:150,matched_count:148,ambiguous_count:1,unmatched_count:1}
   ]};
   else if(body.action==="student_search")result={students:[{id:105,student_name:"الاسم الحالي للطالب",class_name:"1/12"}]};
-  else if(body.action==="period_analytics")result={analytics:{summary:{student_count:201,total_results:402,subject_count:4,class_count:2,pass_rate:85.2,average_normalized_score:79.5,students_at_risk:23,students_at_risk_multi_subject:8},
+  else if(body.action==="period_analytics")result={analytics:{summary:{student_count:197,total_results:200,subject_count:1,class_count:4,pass_rate:93.4,average_normalized_score:88.5,students_at_risk:3,students_at_risk_multi_subject:1},
    grade_counts:{"أ":100,"ب":120,"ج":150,"د":32},
    subjects:[{class_name:"1/9",subject_name:"اللغة العربية",student_count:25,result_count:25,average_normalized_score:80,pass_rate:88,subject_pass_rate:82,pass_rate_difference:6}],
    relative_strengths:[{class_name:"1/9",subject_name:"اللغة العربية",pass_rate:88,subject_pass_rate:82,pass_rate_difference:6}],
@@ -344,10 +344,10 @@ test("student profile preserves names, classes and results from grades 9 through
   await route.fulfill({status:200,headers:{"access-control-allow-origin":"*","content-type":"application/json"},body:JSON.stringify(result)});
  });
  await page.goto(origin+"/academic-performance/academic-performance.html");
- await expect(page.locator("#overviewSubjects")).toHaveText(/^(2|٢)$/);
- await expect(page.locator("#overviewRows")).toHaveText(/^(350|٣٥٠)$/);
- await expect(page.locator("#overviewUnmatched")).toHaveText(/^(5|٥)$/);
- await expect(page.locator("#overviewApproved")).toHaveText(/^(1|١)$/);
+ await expect(page.locator("#overviewSubjects")).toHaveText(/^(1|١)$/);
+ await expect(page.locator("#overviewRows")).toHaveText(/^(200|٢٠٠)$/);
+ await expect(page.locator("#overviewUnmatched")).toHaveText("93.4%");
+ await expect(page.locator("#overviewApproved")).toHaveText(/^(197|١٩٧)$/);
  await page.locator("#analyticsClass").selectOption("1/9");
  await page.getByRole("button",{name:"تحميل تحليل الفترة"}).click();
  await expect(page.locator(".ap-review-metric")).toHaveCount(6);
