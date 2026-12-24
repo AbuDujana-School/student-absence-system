@@ -121,6 +121,15 @@ function applyLiveBootstrap(data){
  liveBootstrap=data;
  $("academicAccessNav").hidden=data?.principal?.is_general_admin!==true;
  $("academicAccessPanel").hidden=data?.principal?.is_general_admin!==true;
+ const canViewNav=data?.capabilities?.can_view===true;
+ const generalAdminNav=data?.principal?.is_general_admin===true;
+ const navVisibility={
+  apNavAnalytics:canViewNav,apNavComparison:canViewNav,apNavImport:canViewNav,
+  apNavFiles:data?.capabilities?.can_import===true,apNavImports:canViewNav,
+  apNavTimeline:canViewNav,apNavPlans:canViewNav&&!isCustomReadOnly,
+  apNavReports:canViewNav,apNavCriteria:generalAdminNav,apNavAccess:generalAdminNav
+ };
+ for(const [id,visible] of Object.entries(navVisibility)){const link=$(id);if(link)link.hidden=!visible;}
  const years=Array.isArray(data?.archive?.academic_years)?data.archive.academic_years:[];
  const classes=Array.isArray(data?.scope?.classes)?data.scope.classes:[];
  const allPeriods=Array.isArray(data?.archive?.academic_periods)?data.archive.academic_periods:[];
@@ -464,9 +473,10 @@ async function loadImports(force=false){
    renderPeriodOverview();
    renderImportsList();
    $("importsPanel").hidden=false;
+   const importsNav=$("apNavImports");if(importsNav)importsNav.hidden=false;
   }catch(error){
    if(lastImportsPeriodId===periodId)lastImportsPeriodId="";
-   $("importsPanel").hidden=false;$("importsList").textContent=error?.message||"تعذر تحميل الاستيرادات.";
+   $("importsPanel").hidden=false;const importsNav=$("apNavImports");if(importsNav)importsNav.hidden=false;$("importsList").textContent=error?.message||"تعذر تحميل الاستيرادات.";
    ["overviewSubjects","overviewRows","overviewUnmatched","overviewApproved"].forEach(id=>$(id).textContent="—");
   }
  })();
@@ -1854,4 +1864,8 @@ $("searchStudent")?.addEventListener("click",()=>void searchStudents());
 $("historyQuery")?.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();void searchStudents();}});
 $("loadMoreHistory")?.addEventListener("click",()=>{if(selectedHistoryStudentId!=null&&historyNextOffset!=null){historyOffset=historyNextOffset;void loadStudentTimeline(selectedHistoryStudentId,null,true);}});
 $("includePreviousVersions")?.addEventListener("change",()=>{if(selectedHistoryStudentId!=null)void loadStudentTimeline(selectedHistoryStudentId);});
+document.querySelectorAll(".ap-side-link").forEach(link=>link.addEventListener("click",()=>{
+ document.querySelectorAll(".ap-side-link").forEach(item=>{item.classList.remove("is-active");item.removeAttribute("aria-current");});
+ link.classList.add("is-active");link.setAttribute("aria-current","location");
+}));
 button.addEventListener("click",processFiles);updateSelection();void loadAcademicBootstrap();
