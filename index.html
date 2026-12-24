@@ -8358,7 +8358,7 @@ async function robustUpsert(table, rows, onConflictCols, chunkSize = 200) {
   }
 }
 
-const APP_DATA_GATEWAY_READ_TABLES = new Set(["students", "attendance", "behaviors"]);
+const APP_DATA_GATEWAY_READ_TABLES = new Set(["students", "attendance", "behaviors", "teachers", "school_settings", "duty_reports"]);
 
 function canReadAppDataGatewayTable(tableName) {
   const user = activeUser;
@@ -8366,6 +8366,10 @@ function canReadAppDataGatewayTable(tableName) {
   const permissions = user.permissions && typeof user.permissions === "object" ? user.permissions : {};
   const generalAdmin = isGeneralAdminUser(user);
   const delegatedFullAdmin = user.type === "teacher" && permissions.admin === true && permissions.additionalAdmin !== true;
+  if (tableName === "teachers" || tableName === "school_settings") return true;
+  if (tableName === "duty_reports") return generalAdmin || delegatedFullAdmin ||
+    permissions.dutyManagement === true ||
+    (user.type === "teacher" && (permissions.duty === true || permissions.dutyToday !== false));
   const adminRecordsCenterRead = ["students", "attendance", "behaviors"].includes(tableName) &&
     typeof isAdminRecordsCenterScopedAccess === "function" &&
     isAdminRecordsCenterScopedAccess(user);
@@ -8400,7 +8404,8 @@ async function fetchAllPaginated(tableName, selectCols = '*', pageSize = 1000) {
         table: tableName,
         offset,
         limit: gatewayPageSize,
-        ...(adminRecordsCenterRead ? { admin_records_center: true } : {})
+        ...(adminRecordsCenterRead ? { admin_records_center: true } : {}),
+        ...(tableName === "teachers" ? { teacher_directory: true } : {})
       }, token);
       if (!Array.isArray(result?.rows)) throw new Error("استجابة بوابة قراءة بيانات المدرسة غير صالحة.");
       allRows.push(...result.rows);
@@ -9406,15 +9411,28 @@ async function loadSystemDataFromCloud() {
     // Avoid seven concurrent Supabase JS requests competing for the same auth
     // session/lock queue. Each read remains independently paginated and the
     // complete sequence is still bounded by the shared sync timeout.
-    const [classesData, studentsData, teachersData, attendanceData, behaviorsData, settingsData, drData] = await withAppSyncTimeout((async () => {
+    const [classesData, studentsData, teachersData, attendanceData, behaviorsData, settingsData, drData, offlineCredentialSnapshot] = await withAppSyncTimeout((async () => {
       const classes = shouldLoad('classes') ? await fetchAllPaginated('classes', 'name') : null;
       const students = shouldLoad('students') ? await fetchAllPaginated('students', 'class_name, student_name') : null;
-      const teachers = shouldLoad('teachers') ? await fetchAllPaginated('teachers', 'name,role,pin_hash,pin_salt,permissions,must_change_pin') : null;
+      // The general administrator can refresh the complete shared-device offline
+      // verifier cache. Other principals receive only the redacted staff directory;
+      // their already-cached hashes/salts are preserved below, never cleared.
+      const teachers = shouldLoad('teachers') ? await fetchAllPaginated('teachers', 'name,role,permissions,must_change_pin') : null;
+      let credentialSnapshot = null;
+      if (shouldLoad('teachers') && isGeneralAdminUser(activeUser)) {
+        const token = appAuthSession?.token || readAppAuthToken();
+        if (!token) throw new Error("انتهت جلسة المدير قبل تحديث نسخة الدخول دون اتصال.");
+        credentialSnapshot = await appAuthRequest({ action: "app_offline_login_credentials_read" }, token);
+        if (!Array.isArray(credentialSnapshot?.rows) ||
+            !credentialSnapshot?.admin_pin?.hash || !credentialSnapshot?.admin_pin?.salt) {
+          throw new Error("لم يؤكد الخادم اكتمال نسخة الدخول دون اتصال؛ احتُفظت النسخة المحلية الحالية.");
+        }
+      }
       const attendance = shouldLoad('attendance') ? await fetchAllPaginated('attendance', 'record_key,date_str,class_name,teacher_name,period,records,updated_at') : null;
       const behaviors = shouldLoad('behaviors') ? await fetchAllPaginated('behaviors', 'record_key,date_str,class_name,teacher_name,period,records,updated_at') : null;
       const settings = shouldLoad('school_settings') ? await fetchAllPaginated('school_settings', 'key,value') : null;
       const dutyReports = shouldLoad('duty_reports') ? await fetchAllPaginated('duty_reports', 'id,date_str,day_num,period,class_name,subject,teacher_name,reported_by,status,reviewed_by,reviewed_at,created_at') : null;
-      return [classes, students, teachers, attendance, behaviors, settings, dutyReports];
+      return [classes, students, teachers, attendance, behaviors, settings, dutyReports, credentialSnapshot];
     })(), APP_SYNC_TABLES_TIMEOUT_MS, 'تأخر تحميل بيانات المدرسة من الخادم.', 'APP_SYNC_TABLES_TIMEOUT');
 
     console.info('[AUTH_TRACE] sync:tables-loaded', { changedTables, fullSync });
@@ -9484,24 +9502,51 @@ async function loadSystemDataFromCloud() {
 
     if (shouldLoad('teachers')) {
       console.info('[AUTH_TRACE] sync:map-teachers:start');
+      const cachedCredentialByName = new Map();
+      for (const cached of [...(db.teachers || []), ...(db.customUsers || [])]) {
+        if (cached?.name) cachedCredentialByName.set(cached.name, {
+          pin_hash: cached.pin_hash || null,
+          pin_salt: cached.pin_salt || null
+        });
+      }
+      const refreshedCredentialByName = new Map(
+        (offlineCredentialSnapshot?.rows || []).map(row => [row.name, row])
+      );
+      const credentialFor = row => {
+        const credential = offlineCredentialSnapshot
+          ? refreshedCredentialByName.get(row.name)
+          : cachedCredentialByName.get(row.name);
+        return {
+          pin_hash: credential?.pin_hash || null,
+          pin_salt: credential?.pin_salt || null
+        };
+      };
       db.teachers = teachersData.filter(t => (t.role || 'teacher') === 'teacher').map(t => {
         const p = t.permissions || {};
         const mustChange = p.mustChangePin === true || t.must_change_pin === true;
         return {
           name: t.name,
-          pin_hash: t.pin_hash || null,
-          pin_salt: t.pin_salt || null,
+          ...credentialFor(t),
           mustChangePin: mustChange,
           permissions: { ...p, mustChangePin: mustChange }
         };
       });
       db.customUsers = teachersData.filter(t => t.role === 'custom').map(t => ({
         name: t.name,
-        pin_hash: t.pin_hash || null,
-        pin_salt: t.pin_salt || null,
+        ...credentialFor(t),
         permissions: t.permissions || {}
       }));
-      console.info('[AUTH_TRACE] sync:map-teachers:done', { teachers: db.teachers.length, customUsers: db.customUsers.length });
+      if (offlineCredentialSnapshot?.admin_pin?.hash && offlineCredentialSnapshot?.admin_pin?.salt) {
+        db.adminPin = {
+          hash: offlineCredentialSnapshot.admin_pin.hash,
+          salt: offlineCredentialSnapshot.admin_pin.salt
+        };
+      }
+      console.info('[AUTH_TRACE] sync:map-teachers:done', {
+        teachers: db.teachers.length,
+        customUsers: db.customUsers.length,
+        credentialSnapshot: !!offlineCredentialSnapshot
+      });
     }
 
     if (shouldLoad('school_settings')) {
@@ -9520,7 +9565,7 @@ async function loadSystemDataFromCloud() {
       db.customCategories = catRow?.value && Array.isArray(catRow.value) ? catRow.value : [];
     }
 
-    if (shouldLoad('duty_reports')) {
+    if (shouldLoad('duty_reports') && canReadAppDataGatewayTable('duty_reports')) {
       db.dutyModule.records = drData
         .filter(r => r.class_name !== '__CLEAN__')
         .map(r => ({
@@ -9739,10 +9784,10 @@ async function saveSystemDataToCloud(options = {}) {
       }
       if (rows.length) {
         // Preserve the two permissions managed by Student Affairs.
-        const { data: serverTeachers, error: serverTeachersError } = await sb
-          .from('teachers').select('name,permissions').in('name', rows.map(row => row.name));
-        if (serverTeachersError) throw new Error('teachers_permissions: ' + serverTeachersError.message);
-        const serverPermissionsByName = new Map((serverTeachers || []).map(row => [row.name, row.permissions || {}]));
+        const serverTeachers = await fetchAllPaginated('teachers', 'name,permissions');
+        const serverPermissionsByName = new Map((serverTeachers || [])
+          .filter(row => rows.some(candidate => candidate.name === row.name))
+          .map(row => [row.name, row.permissions || {}]));
         for (const row of rows) {
           const serverPermissions = serverPermissionsByName.get(row.name);
           if (serverPermissions) row.permissions = saMergeServerManagedTeacherPermissions(row.permissions, serverPermissions);
