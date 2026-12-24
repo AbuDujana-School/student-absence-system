@@ -470,7 +470,10 @@ async function handle(req:Request):Promise<Response>{
     p_allowed_subject_names:principal.isGeneralAdmin?null:scope.subjects,p_is_general_admin:principal.isGeneralAdmin
    });
    if(error)throw error;
-   return reply(200,{plans:data?.plans||[]});
+   const availablePlans=Array.isArray(data?.plans)?data.plans:[];
+   const plans=principal.isGeneralAdmin?availablePlans:availablePlans.filter((plan:any)=>
+    ["approved","in_progress","completed"].includes(String(plan?.status||"")));
+   return reply(200,{plans});
   }
   if(body.action==="plan_save"){
    if(!scope.canView&&!principal.isGeneralAdmin)return reply(403,{error:"إنشاء مقترحات التحسين يتطلب صلاحية الاطلاع."});
@@ -583,7 +586,7 @@ async function handle(req:Request):Promise<Response>{
    const {data,error}=await db.rpc("academic_performance_get_student_timeline",{
     p_student_id:studentId,p_allowed_class_names:classes,p_allowed_subject_names:subjects,
     p_allowed_class_subjects:principal.isGeneralAdmin?null:scope.classSubjects,
-    p_include_superseded:body.include_versions===true,p_offset:Number.isSafeInteger(Number(body.offset))?Math.max(0,Number(body.offset)):0,
+    p_include_superseded:principal.isGeneralAdmin&&body.include_versions===true,p_offset:Number.isSafeInteger(Number(body.offset))?Math.max(0,Number(body.offset)):0,
     p_limit:Number.isSafeInteger(Number(body.limit))?Math.min(500,Math.max(1,Number(body.limit))):100
    });
    if(error)throw error;
