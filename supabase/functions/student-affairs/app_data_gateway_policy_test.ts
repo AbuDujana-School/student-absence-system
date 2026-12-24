@@ -144,6 +144,8 @@ Deno.test("admin marker alone never grants additional-admin data access", () => 
   const additional = { type: "admin" as const, adminScope: "additional" as const, name: "Tester1", permissions: { admin: true, additionalAdmin: true } };
   assertEquals(authorizeAppDataOperation(additional, "students", "read", { class_name: "5/1" }, { allowedClasses: ["5/1"] }), false);
   assertEquals(authorizeAppDataOperation(additional, "teachers", "read", { name: "Teacher B" }), false);
+  assertEquals(authorizeAppDataOperation(additional, "teachers", "read", { name: "Tester1" }), true,
+    "An additional administrator may read their own account metadata without full directory access");
 });
 
 
