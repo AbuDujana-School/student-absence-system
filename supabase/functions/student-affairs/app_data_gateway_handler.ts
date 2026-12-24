@@ -39,6 +39,13 @@ export async function handleAppDataGatewayRead(
     return gatewayReply(400, { error: "نوع البيانات المطلوب غير مدعوم." }, deps.headers);
   }
   const table = tableValue as AppDataTable;
+  if (body?.teacher_directory !== undefined && typeof body.teacher_directory !== "boolean") {
+    return gatewayReply(400, { error: "طلب دليل المعلمين غير صالح." }, deps.headers);
+  }
+  const teacherDirectoryRequested = body?.teacher_directory === true;
+  if (teacherDirectoryRequested && table !== "teachers") {
+    return gatewayReply(400, { error: "دليل المعلمين متاح لجدول المعلمين فقط." }, deps.headers);
+  }
   const isGeneralAdmin = principal.type === "admin" && principal.adminScope === "general";
   const isAdditionalAdmin = principal.type === "admin" && principal.adminScope === "additional";
   const isDelegatedAdmin = principal.type === "teacher" && principal.permissions?.admin === true &&
@@ -91,6 +98,10 @@ export async function handleAppDataGatewayRead(
       allowedBehaviorClasses: schoolClasses,
       adminRecordsCenter: adminRecordsCenterAccess,
     };
+  } else if (teacherDirectoryRequested) {
+    // The explicit flag grants directory fields only; projectAppDataRow strips
+    // every PIN/hash/salt/secret field before the response leaves the server.
+    scope = { allowedClasses: [], teacherDirectory: true };
   } else {
     scope = isGeneralAdmin || table === "teachers" || table === "school_settings" ||
         (table === "duty_reports" && isDutyManager)
@@ -108,7 +119,8 @@ export async function handleAppDataGatewayRead(
     table === "duty_reports" ? { class_name: firstClass, reported_by: principal.name } :
     table === "students" || table === "attendance" || table === "behaviors"
       ? { class_name: firstClass, teacher_name: principal.name } :
-    table === "teachers" ? { name: principal.name } : null;
+    table === "teachers" && !teacherDirectoryRequested ? { name: principal.name } :
+    table === "school_settings" ? { key: "duty_module" } : null;
   if (!authorizeAppDataOperation(principal, table, "read", probe, scope)) {
     return gatewayReply(403, { error: "ليست لديك صلاحية قراءة هذا النوع من البيانات." }, deps.headers);
   }
@@ -128,9 +140,9 @@ export async function handleAppDataGatewayRead(
 
   let query: any = deps.db.from(table).select(allowedAppDataFields(table).join(","));
   if (!isGeneralAdmin) {
-    if (table === "teachers" && !(isAdditionalAdmin && (principal.permissions?.teachers === true || principal.permissions?.users === true))) query = query.eq("name", principal.name);
+    if (table === "teachers" && !teacherDirectoryRequested && !(isAdditionalAdmin && (principal.permissions?.teachers === true || principal.permissions?.users === true))) query = query.eq("name", principal.name);
     else if (table === "school_settings") {
-      return gatewayReply(403, { error: "قراءة إعدادات النظام للمدير فقط." }, deps.headers);
+      query = query.in("key", ["duty_module", "custom_categories"]);
     } else if (table === "classes") {
       if (!scope.allowedClasses.length) return gatewayReply(200, { rows: [], next_offset: null }, deps.headers);
       query = query.in("name", scope.allowedClasses);
@@ -144,8 +156,8 @@ export async function handleAppDataGatewayRead(
   if (requestedClassName !== undefined) {
     query = table === "classes" ? query.eq("name", requestedClassName) : query.eq("class_name", requestedClassName);
   }
-  if (table === "school_settings" && isGeneralAdmin) {
-    query = query.neq("key", "admin_pin");
+  if (table === "school_settings") {
+    query = query.in("key", ["duty_module", "custom_categories"]);
   }
   if (table === "attendance" || table === "behaviors") {
     if (fromDate) query = query.gte("date_str", fromDate);
