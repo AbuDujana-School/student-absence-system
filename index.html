@@ -8317,10 +8317,9 @@ const APP_DATA_GATEWAY_WRITE_CONFLICTS = {
 const APP_DATA_GATEWAY_WRITE_SETTING_KEYS = new Set(["custom_categories", "duty_module"]);
 
 /**
- * Send only non-credential school records and the two explicitly allowlisted
- * administrator settings through the authenticated app-session gateway.
- * Teacher credentials, administrator PIN settings, and duty-report workflows remain
- * on their existing dedicated paths until their server-side replacements are complete.
+ * Send only non-credential school records through the authenticated app-session gateway.
+ * Teacher credentials, administrator PIN settings, and duty-report workflows remain on
+ * their existing dedicated paths until their server-side replacements are complete.
  */
 async function appDataGatewayUpsert(table, rows, onConflictCols) {
   if (!APP_DATA_GATEWAY_WRITE_TABLES.has(table)) {
