@@ -190,12 +190,46 @@ function buildTeacherMonitoringOverviewModel(
 function getTeacherGroupGradingReleaseEntries(group, releaseRows) {
   const groupId = String(group?.id || '');
   if (!groupId) return [];
+  const scienceDirectoryGroups = new Set([
+    'science-physics','science-chemistry','science-biology','science-environmental'
+  ]);
+  const groupTeachers = Array.isArray(group?.teachers) ? group.teachers : [];
+  const releaseRowBelongsToGroup = (row, date, stageId) => {
+    const rowGroupId = String(row?.groupId || '');
+    if (rowGroupId === groupId) return true;
+    // The teacher directory intentionally keeps Science split by specialty,
+    // while correction decisions are stored against the shared "science" cohort.
+    // Reuse the same release-token validator as the allocation engine so Physics,
+    // Chemistry, Environmental Science and Biology beneficiaries see only the
+    // dates that actually apply to their specialty and stage.
+    if (rowGroupId !== 'science' || !scienceDirectoryGroups.has(groupId) ||
+        !groupTeachers.length ||
+        typeof ConstraintValidator === 'undefined' ||
+        typeof ConstraintValidator.isGradingReleaseDay !== 'function') return false;
+    const subjectKeys = Array.isArray(row?.subjectMatchKeys) && row.subjectMatchKeys.length
+      ? row.subjectMatchKeys
+      : (Array.isArray(row?.matchSubjects) ? row.matchSubjects : []);
+    if (!subjectKeys.length) return false;
+    const scope = String(row?.releaseScope || '');
+    const tokens = new Set(subjectKeys.map(value => {
+      const subject = typeof normalizeTeacherExamSubject === 'function'
+        ? normalizeTeacherExamSubject(value) : String(value || '').trim();
+      if (!subject) return '';
+      return '__release__:science|' + stageId + '|' + subject + (scope ? '|' + scope : '');
+    }).filter(Boolean));
+    if (!tokens.size) return false;
+    const singleRowMap = { [date]: tokens };
+    return groupTeachers.some(teacher =>
+      ConstraintValidator.isGradingReleaseDay(teacher, date, singleRowMap)
+    );
+  };
   const entries = new Map();
   (Array.isArray(releaseRows) ? releaseRows : []).forEach(row => {
-    if (String(row?.groupId || '') !== groupId || row.status !== 'released') return;
+    if (row?.status !== 'released') return;
     const date = String(row.releaseDate || '').trim().replace(/-/g, '/');
     const stageId = String(row.stageId || '');
-    if (!/^\d{4}\/\d{2}\/\d{2}$/.test(date)) return;
+    if (!/^\d{4}\/\d{2}\/\d{2}$/.test(date) ||
+        !releaseRowBelongsToGroup(row, date, stageId)) return;
     const key = date + '|' + stageId;
     if (!entries.has(key)) {
       let dateLabel = date;

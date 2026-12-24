@@ -1125,10 +1125,15 @@ const ConstraintValidator = {
       const subjectKey = scopeSeparator < 0
         ? subjectAndScope : subjectAndScope.slice(0, scopeSeparator);
       const scope = scopeSeparator < 0 ? '' : subjectAndScope.slice(scopeSeparator + 1);
-      const teacherKeys = getTeacherGradingReleaseSubjectKeys(teacherObj, {
-        scienceSpecialty: scope === 'science-specialty' || scope === 'grade11-specialty',
-        grade11Grouped: scope === 'grade11-specialty'
-      }).map(item => normalizeTeacherExamSubject(item));
+      // Retain an explicitly approved Biology-only row saved by the legacy
+      // directory schema, without turning Biology into a new release trigger.
+      const teacherKeys = scope === 'legacy-biology'
+        ? ((normalizeTeacherExamSubject(teacherObj?.subject) === 'الأحياء' ||
+            String(teacherObj?.directoryGroup || '') === 'science-biology') ? ['الأحياء'] : [])
+        : getTeacherGradingReleaseSubjectKeys(teacherObj, {
+            scienceSpecialty: scope === 'science-specialty' || scope === 'grade11-specialty',
+            grade11Grouped: scope === 'grade11-specialty'
+          }).map(item => normalizeTeacherExamSubject(item));
       if (teacherServesReleaseStage(teacherObj, stageId) && teacherKeys.includes(subjectKey)) return true;
     }
     return false;
@@ -1271,38 +1276,71 @@ const ConstraintValidator = {
         // Trigger eligibility follows the actual configured exam subject only.
         // subjectMatchKeys remain beneficiary-matching keys and must never turn
         // linked History/Economic Geography/Biology aliases into trigger subjects.
-        const groups = this.getGradingGroupsForExam({ subject: subjectKey });
+        const configuredGroups = this.getGradingGroupsForExam({ subject: subjectKey });
+        // Older approved Science decisions were saved under one ID per specialty.
+        // Read those keys as aliases without rewriting the official decision ledger.
+        const legacyBiologyKey = subjectKey === 'الأحياء'
+          ? JSON.stringify([event.stageId, event.examId, subjectKey, 'science-biology']) : '';
+        const hasApprovedLegacyBiologyRelease = !!(
+          legacyBiologyKey && decisions[legacyBiologyKey] &&
+          typeof decisions[legacyBiologyKey] === 'object' &&
+          decisions[legacyBiologyKey].status === 'release'
+        );
+        // Biology remains non-triggering for new decisions. This branch only
+        // honors a previously saved explicit approval from the former schema.
+        const groups = configuredGroups.length ? configuredGroups :
+          (hasApprovedLegacyBiologyRelease ? [{
+            groupId: 'science',
+            groupLabel: EXAM_GRADING_RELEASE_GROUP_META.science.label,
+            matchSubjects: ['الأحياء'],
+            triggerSubjects: [subjectKey],
+            legacyBiologyOnly: true
+          }] : []);
         if (!groups.length) return;
 
         groups.forEach(group => {
-          // All Biology / Environmental Science teachers are one correction team.
-          // A combined Science exam expands into three independent correction pools.
+          const legacyBiologyOnly = group.legacyBiologyOnly === true;
           const isNamedScienceGroup = ['science-physics','science-chemistry','science-biology'].includes(group.groupId);
           const isCombinedScienceEvent = subjectKey === 'العلوم' ||
             subjectKey === 'العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)';
           const groupMeta = EXAM_GRADING_RELEASE_GROUP_META[group.groupId];
-          const groupSubjectMatchKeys = group.groupId === 'science-biology' ||
-            (isCombinedScienceEvent && isNamedScienceGroup)
-            ? (groupMeta?.matchSubjects || subjectMatchKeys).map(normalizeKey)
-            : (isNamedScienceGroup
-                ? (groupMeta?.matchSubjects || []).filter(key => subjectMatchKeys.includes(normalizeKey(key))).map(normalizeKey)
-                : subjectMatchKeys);
+          const groupSubjectMatchKeys = legacyBiologyOnly ? [subjectKey] :
+            (group.groupId === 'science-biology' ||
+              (isCombinedScienceEvent && isNamedScienceGroup)
+              ? (groupMeta?.matchSubjects || subjectMatchKeys).map(normalizeKey)
+              : (isNamedScienceGroup
+                  ? (groupMeta?.matchSubjects || []).filter(key => subjectMatchKeys.includes(normalizeKey(key))).map(normalizeKey)
+                  : subjectMatchKeys));
           // Grade 11 classes can contain several real subject groups in one
           // room. Keep each specialty's correction pool tied to its actual
           // subject; only Biology is shared as a beneficiary. A single unified
           // Science paper still releases the full Science cohort.
-          const grade11GroupedScience = group.groupId === 'science' &&
+          const grade11GroupedScience = !legacyBiologyOnly && group.groupId === 'science' &&
             event.stageId === 'grade11' && hasExplicitReleaseSubjectGroups &&
             !isCombinedScienceEvent;
-          // Specialty-scoped science release applies to Grades 9–11. A
-          // Physics paper releases Physics teachers and Biology beneficiaries,
-          // not Chemistry or Environmental Science teachers (and vice versa).
-          // Grade 11 grouped classes retain their explicit per-class scope.
-          const specialtyScopedScience = group.groupId === 'science' &&
+          // A subject-specific Science release includes that specialty plus the
+          // shared Biology beneficiary team; other Science specialties stay unaffected.
+          const specialtyScopedScience = !legacyBiologyOnly && group.groupId === 'science' &&
             ['الفيزياء','الكيمياء','العلوم البيئية'].includes(subjectKey) &&
             !isCombinedScienceEvent;
           const key = JSON.stringify([event.stageId, event.examId, subjectKey, group.groupId]);
-          const decision = decisions[key] && typeof decisions[key] === 'object' ? decisions[key] : null;
+          const legacyScienceGroupsBySubject = {
+            'الفيزياء': ['science-physics'],
+            'الكيمياء': ['science-chemistry'],
+            'العلوم البيئية': ['science-environmental','science-biology'],
+            'الأحياء': ['science-biology']
+          };
+          const decisionKeys = [key].concat(
+            group.groupId === 'science'
+              ? (legacyScienceGroupsBySubject[subjectKey] || []).map(legacyGroupId =>
+                  JSON.stringify([event.stageId, event.examId, subjectKey, legacyGroupId]))
+              : []
+          );
+          // The canonical key has priority even for an explicit "no release";
+          // the exact legacy specialty key is consulted only when it is absent.
+          const decision = decisionKeys.reduce((found, candidateKey) =>
+            found || (decisions[candidateKey] && typeof decisions[candidateKey] === 'object'
+              ? decisions[candidateKey] : null), null);
           const policySchedule = [...examRows.values()].map(row => row.exam || row.records[0]).filter(Boolean);
           const policy = getCorrectionReleasePolicy(event.stageId, group.groupId, subjectMatchKeys, policySchedule);
           const decisionStatus = policy.mode === 'fixed-none' ? 'none'
@@ -1327,10 +1365,13 @@ const ConstraintValidator = {
             : roster.filter(teacher =>
                 getTeacherGradingReleaseGroupId(teacher) === group.groupId &&
                 teacherServesReleaseStage(teacher, event.stageId) &&
-                getTeacherGradingReleaseSubjectKeys(teacher, {
-                  scienceSpecialty: specialtyScopedScience,
-                  grade11Grouped: grade11GroupedScience
-                }).some(key => groupSubjectMatchKeys.includes(normalizeKey(key)))
+                (legacyBiologyOnly
+                  ? (normalizeTeacherExamSubject(teacher.subject) === 'الأحياء' ||
+                      String(teacher.directoryGroup || '') === 'science-biology')
+                  : getTeacherGradingReleaseSubjectKeys(teacher, {
+                      scienceSpecialty: specialtyScopedScience,
+                      grade11Grouped: grade11GroupedScience
+                    }).some(key => groupSubjectMatchKeys.includes(normalizeKey(key))))
               ).length;
 
           let status = decisionStatus;
@@ -1349,8 +1390,9 @@ const ConstraintValidator = {
             releaseDateLabel = selectedDate;
             groupSubjectMatchKeys.forEach(matchKey => addToken(
               selectedDate, group.groupId, event.stageId, matchKey,
-              grade11GroupedScience ? 'grade11-specialty' :
-                (specialtyScopedScience ? 'science-specialty' : '')
+              legacyBiologyOnly ? 'legacy-biology' :
+                (grade11GroupedScience ? 'grade11-specialty' :
+                  (specialtyScopedScience ? 'science-specialty' : ''))
             ));
           } else if (decisionStatus === 'release') {
             status = 'invalid';
@@ -1381,8 +1423,9 @@ const ConstraintValidator = {
             subjectKey,
             subjectLabel,
             subjectMatchKeys: groupSubjectMatchKeys,
-            releaseScope: grade11GroupedScience ? 'grade11-specialty' :
-              (specialtyScopedScience ? 'science-specialty' : ''),
+            releaseScope: legacyBiologyOnly ? 'legacy-biology' :
+              (grade11GroupedScience ? 'grade11-specialty' :
+                (specialtyScopedScience ? 'science-specialty' : '')),
             groupId: group.groupId,
             groupLabel: group.groupLabel,
             matchSubjects: groupSubjectMatchKeys,
@@ -1411,7 +1454,16 @@ const ConstraintValidator = {
     // Thursday-to-Sunday transition is also treated as consecutive school days.
     const releasedRowsByGroupStage = new Map();
     scheduleRows.filter(row => row.status === 'released').forEach(row => {
-      const key = String(row.groupId || '') + '|' + String(row.stageId || '');
+      // Specialty-specific Science decisions were validated independently before
+      // the Science directory groups were unified. Preserve those approved dates;
+      // unscoped combined-Science rows still share the department-level rule.
+      const specialtyKey = row.groupId === 'science' && row.releaseScope
+        ? (row.releaseScope === 'legacy-biology'
+            ? 'legacy-biology'
+            : normalizeKey(row.subjectKey || row.subjectLabel || ''))
+        : '';
+      const key = String(row.groupId || '') + '|' + String(row.stageId || '') +
+        (specialtyKey ? '|' + specialtyKey : '');
       if (!releasedRowsByGroupStage.has(key)) releasedRowsByGroupStage.set(key, []);
       releasedRowsByGroupStage.get(key).push(row);
     });
