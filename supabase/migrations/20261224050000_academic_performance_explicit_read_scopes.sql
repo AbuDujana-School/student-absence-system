@@ -289,7 +289,7 @@ begin
         from (
           select value
             from jsonb_array_elements_text(v_teacher_permissions->'academicPerformanceExtraScopes')
-           limit 120
+           limit 500
         ) extra_scope;
     end if;
 
