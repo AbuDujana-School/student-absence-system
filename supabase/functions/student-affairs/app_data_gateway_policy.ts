@@ -115,9 +115,11 @@ export function authorizeAppDataOperation(
   }
 
   if (table === "teachers") {
-    return operation === "read" && (scope?.teacherDirectory === true || (isAdditionalAdmin
-      ? permissions.teachers === true || permissions.users === true
-      : isRecord(row) && String(row.name || "") === principal.name));
+    return operation === "read" && (
+      scope?.teacherDirectory === true ||
+      (isAdditionalAdmin && (permissions.teachers === true || permissions.users === true)) ||
+      (isRecord(row) && String(row.name || "") === principal.name)
+    );
   }
 
   if (table === "attendance" || table === "behaviors") {
