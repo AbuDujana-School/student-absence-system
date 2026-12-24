@@ -1756,7 +1756,6 @@ async function syncSubjectsFromTimetable(){
    $("fileResults").replaceChildren();
    for(let index=0;index<parsed.length;index++)$("fileResults").append(renderFileResult(parsed[index],index));
   }
-  await loadAcademicAccess();
   alert("تمت مزامنة "+count(Number(data?.sync?.source_subject_count)||0)+" مادة من الجدول المدرسي.");
  }catch(error){alert(error?.message||"تعذرت مزامنة المواد من الجدول.");}
  finally{$("syncSubjectsFromTimetable").disabled=false;}
@@ -1781,112 +1780,11 @@ async function createAcademicSubject(){
    $("fileResults").replaceChildren();
    for(let index=0;index<parsed.length;index++)$("fileResults").append(renderFileResult(parsed[index],index));
   }
-  await loadAcademicAccess();
   alert("تم حفظ المادة وأسمائها البديلة.");
  }catch(error){alert(error?.message||"تعذر حفظ المادة.");}
  finally{$("addAcademicSubject").disabled=false;}
 }
 
-async function loadAcademicAccess(){
- if(liveBootstrap?.principal?.is_general_admin!==true)return;
- const list=$("academicAccessList");list.replaceChildren(renderHistoryEmpty("جاري تحميل صلاحيات المعلمين والمشرفين…"));
- try{
-  const data=await academicRequest("teacher_access_list",{});
-  const teachers=Array.isArray(data.teachers)?data.teachers:[];
-  const subjects=Array.isArray(liveBootstrap?.archive?.academic_subjects)?liveBootstrap.archive.academic_subjects:[];
-  const schoolClasses=Array.isArray(data.classes)?data.classes.map(value=>String(value||"").trim()).filter(Boolean):[];
-  list.replaceChildren();
-  if(!teachers.length){list.append(renderHistoryEmpty("لا يوجد معلمون أو مشرفون لديهم إذن دخول التحصيل. فعّل الإذن أولاً من إدارة المستفيدين في التطبيق الرئيسي."));return;}
-  for(const teacher of teachers){
-   const isCustom=teacher.role==="custom";
-   const card=el("article","ap-access-teacher"),head=el("div","ap-access-teacher-head");
-   head.append(el("strong","",teacher.name||"مستخدم"),el("small","",(isCustom?"مشرف/زائر":String(teacher.role||"teacher"))+" • #"+String(teacher.id)));
-   card.append(head);
-   const controls=el("div","ap-access-controls");
-   const makeToggle=(label,key,checked)=>{
-    const wrap=el("label","ap-access-toggle"),input=document.createElement("input");
-    input.type="checkbox";input.checked=checked===true;input.dataset.permission=key;
-    wrap.append(input,el("span","",label));controls.append(wrap);return input;
-   };
-   const view=makeToggle(isCustom?"السماح بالاطلاع الإشرافي":"الاطلاع","can_view",
-    isCustom?teacher.is_supervisor===true&&teacher.can_view===true:teacher.can_view);
-   if(isCustom){
-    const classWrap=el("div","ap-access-subjects");
-    classWrap.append(el("label","","الصفوف والشعب المصرح بها"));
-    const classSelect=el("select","");classSelect.multiple=true;classSelect.dataset.scope="classes";
-    classSelect.size=Math.min(8,Math.max(3,schoolClasses.length));
-    const allowedClasses=new Set(Array.isArray(teacher.allowed_class_names)?teacher.allowed_class_names:[]);
-    for(const name of schoolClasses){const choice=option(name,name);choice.selected=allowedClasses.has(name);classSelect.append(choice);}
-    classWrap.append(classSelect);
-    const subjectWrap=el("div","ap-access-subjects");
-    subjectWrap.append(el("label","","المواد المصرح بالاطلاع عليها"));
-    const subjectSelect=el("select","");subjectSelect.multiple=true;subjectSelect.dataset.scope="subjects";
-    subjectSelect.size=Math.min(8,Math.max(3,subjects.length));
-    const allowedSubjects=new Set(Array.isArray(teacher.allowed_subject_names)?teacher.allowed_subject_names:[]);
-    for(const subject of subjects){const choice=option(subject.name,subject.name);choice.selected=allowedSubjects.has(subject.name);subjectSelect.append(choice);}
-    subjectWrap.append(subjectSelect);
-    const note=el("small","ap-review-muted","صلاحية المشرف قراءة فقط. يقتصر الاطلاع والتقارير على تقاطع الشعب والمواد المختارة، ولا يمكنه الاستيراد أو الاعتماد أو تعديل الخطط.");
-    card.append(controls,classWrap,subjectWrap,note);
-    const sync=()=>{classSelect.disabled=!view.checked;subjectSelect.disabled=!view.checked;};
-    view.addEventListener("change",sync);sync();
-    const save=el("button","ap-primary ap-access-save","حفظ نطاق المشرف "+String(teacher.name||""));save.type="button";
-    save.addEventListener("click",async()=>{
-     const selectedClasses=[...classSelect.selectedOptions].map(o=>o.value);
-     const selectedSubjects=[...subjectSelect.selectedOptions].map(o=>o.value);
-     if(view.checked&&(!selectedClasses.length||!selectedSubjects.length)){
-      alert("حدد شعبة واحدة على الأقل ومادة واحدة على الأقل للمشرف.");return;
-     }
-     const selectedPairs=view.checked?selectedClasses.flatMap(className=>selectedSubjects.map(subjectName=>className+"\u001f"+subjectName)):[];
-     save.disabled=true;
-     try{
-      await academicRequest("teacher_access_update",{
-       teacher_id:Number(teacher.id),can_view:view.checked,can_import:false,can_approve:false,
-       is_subject_leader:false,is_supervisor:view.checked,
-       allowed_subject_names:view.checked?selectedSubjects:[],
-       allowed_class_names:view.checked?selectedClasses:[],
-       allowed_class_subjects:selectedPairs
-      });
-      await loadAcademicAccess();
-     }catch(error){alert(error?.message||"تعذر حفظ نطاق المشرف.");}
-     finally{save.disabled=false;}
-    });
-    card.append(save);list.append(card);
-    continue;
-   }
-   const leader=makeToggle("معلم أول","is_subject_leader",teacher.is_subject_leader);
-   const subjectWrap=el("div","ap-access-subjects");subjectWrap.append(el("label","","المواد التي يشرف عليها المعلم الأول"));
-   const subjectSelect=el("select","");subjectSelect.multiple=true;subjectSelect.dataset.scope="teacher-subjects";
-   subjectSelect.size=Math.min(7,Math.max(3,subjects.length));
-   const allowed=new Set(Array.isArray(teacher.allowed_subject_names)?teacher.allowed_subject_names:[]);
-   for(const subject of subjects){const choice=option(subject.name,subject.name);choice.selected=allowed.has(subject.name);subjectSelect.append(choice);}
-   subjectWrap.append(subjectSelect);
-   const note=el("small","ap-review-muted","عند تفعيل «معلم أول» تُتاح له شعب المدرسة كافة في المواد المحددة فقط.");
-   subjectWrap.append(note);card.append(controls,subjectWrap);
-   const save=el("button","ap-primary ap-access-save","حفظ صلاحيات "+String(teacher.name||"المعلم"));save.type="button";
-   const syncDisabled=()=>{const enabled=view.checked;if(!enabled)leader.checked=false;
-    leader.disabled=!enabled;subjectSelect.disabled=!enabled||!leader.checked;};
-   view.addEventListener("change",()=>{if(!view.checked)leader.checked=false;syncDisabled();});
-   leader.addEventListener("change",syncDisabled);syncDisabled();
-   save.addEventListener("click",async()=>{
-    const selectedSubjects=[...subjectSelect.selectedOptions].map(o=>o.value);
-    if(leader.checked&&!selectedSubjects.length){alert("حدد مادة واحدة على الأقل للمعلم الأول.");return;}
-    save.disabled=true;
-    try{
-     await academicRequest("teacher_access_update",{
-      teacher_id:Number(teacher.id),can_view:view.checked,
-      can_import:false,can_approve:false,
-      is_subject_leader:view.checked&&leader.checked,is_supervisor:false,
-      allowed_subject_names:leader.checked?selectedSubjects:[],
-      allowed_class_names:[],allowed_class_subjects:[]
-     });
-     await loadAcademicAccess();
-    }catch(error){alert(error?.message||"تعذر حفظ صلاحيات المعلم.");}
-    finally{save.disabled=false;}
-   });
-   card.append(save);list.append(card);
-  }
- }catch(error){list.replaceChildren(el("p","ap-review-error",error?.message||"تعذر تحميل صلاحيات المعلمين والمشرفين."));}
-}
 
 function renderImportsList(){
  const list=$("importsList");list.replaceChildren();
@@ -1976,7 +1874,6 @@ stageButton?.addEventListener("click",()=>void stageFiles());
 saveGradeScaleButton?.addEventListener("click",()=>void saveGradeScale());
 $("gradeScaleSubject")?.addEventListener("change",()=>void loadGradeScale());
 refreshImportsButton?.addEventListener("click",()=>void loadImports(true));
-$("loadAcademicAccess")?.addEventListener("click",()=>void loadAcademicAccess());
 $("addAcademicSubject")?.addEventListener("click",()=>void createAcademicSubject());
 $("syncSubjectsFromTimetable")?.addEventListener("click",()=>void syncSubjectsFromTimetable());
 $("loadPeriodAnalytics")?.addEventListener("click",()=>void loadPeriodAnalytics());
