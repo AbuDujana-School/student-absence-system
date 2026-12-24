@@ -1190,8 +1190,15 @@ async function transitionPlan(planId,status){
  catch(error){alert(error?.message||"تعذر تحديث حالة الخطة.");}
 }
 async function updatePlanAction(actionId,status,resultNote){
- try{await academicRequest("plan_action_update",{action_id:actionId,status,result_note:resultNote});improvementPlanActionDrafts.delete(String(actionId));improvementPlanCache.delete($("academicTerm").value);await loadImprovementPlans(true);}
- catch(error){alert(error?.message||"تعذر تحديث الإجراء.");}
+ try{
+  await academicRequest("plan_action_update",{action_id:actionId,status,result_note:resultNote});
+  const key=String(actionId),draft=improvementPlanActionDrafts.get(key)||{};
+  delete draft.status;delete draft.resultNote;
+  if(Object.keys(draft).length)improvementPlanActionDrafts.set(key,draft);
+  else improvementPlanActionDrafts.delete(key);
+  improvementPlanCache.delete($("academicTerm").value);
+  await loadImprovementPlans(true);
+ }catch(error){alert(error?.message||"تعذر تحديث الإجراء.");}
 }
 async function addPlanEvidence(actionId,evidenceType,evidenceNote){
  const kind=String(evidenceType||"").trim(),note=String(evidenceNote||"").trim();
@@ -1811,21 +1818,25 @@ async function loadAcademicAccess(){
     el("small","",(isCustom?"حساب مخصص":String(beneficiary.role||"معلم"))+" • #"+String(beneficiary.id)));
    card.append(head);
    const controls=el("div","ap-access-controls");
-   const makeToggle=(label,checked)=>{
+   const makeToggle=(label,key,checked)=>{
     const wrap=el("label","ap-access-toggle"),input=document.createElement("input");
-    input.type="checkbox";input.checked=checked===true;wrap.append(input,el("span","",label));
-    controls.append(wrap);return input;
+    input.type="checkbox";input.dataset.permission=key;input.checked=checked===true;
+    wrap.append(input,el("span","",label));controls.append(wrap);return input;
    };
-   const view=makeToggle("دخول منظومة التحصيل للعرض",beneficiary.can_view===true||beneficiary.is_supervisor===true);
-   const schoolwide=makeToggle("اطلاع شامل: جميع الصفوف والمواد",beneficiary.is_supervisor===true);
-   const subjectLeader=isCustom?null:makeToggle("اطلاع المعلم الأول: جميع الشعب في مواد محددة",
+   const savedClasses=new Set(Array.isArray(beneficiary.allowed_class_names)?beneficiary.allowed_class_names:[]);
+   const savedSubjects=new Set(Array.isArray(beneficiary.allowed_subject_names)?beneficiary.allowed_subject_names:[]);
+   const existingSchoolwide=beneficiary.is_supervisor===true&&schoolClasses.length>0&&subjects.length>0
+    &&savedClasses.size===schoolClasses.length&&schoolClasses.every(name=>savedClasses.has(name))
+    &&savedSubjects.size===subjects.length&&subjects.every(subject=>savedSubjects.has(subject.name));
+   const view=makeToggle("دخول منظومة التحصيل للعرض","can_view",beneficiary.can_view===true||beneficiary.is_supervisor===true);
+   const schoolwide=makeToggle("اطلاع شامل: جميع الصفوف والمواد","is_supervisor",existingSchoolwide);
+   const subjectLeader=isCustom?null:makeToggle("اطلاع المعلم الأول: جميع الشعب في مواد محددة","is_subject_leader",
     beneficiary.is_subject_leader===true&&beneficiary.is_supervisor!==true);
    const classWrap=el("div","ap-access-subjects");
    classWrap.append(el("label","","الصفوف والشعب ضمن الاطلاع الشامل"));
    const classSelect=document.createElement("select");
    classSelect.multiple=true;classSelect.dataset.scope="classes";
    classSelect.size=Math.min(8,Math.max(3,schoolClasses.length));
-   const savedClasses=new Set(Array.isArray(beneficiary.allowed_class_names)?beneficiary.allowed_class_names:[]);
    for(const name of schoolClasses){
     const choice=option(name,name);
     choice.selected=savedClasses.size?savedClasses.has(name):beneficiary.is_supervisor===true;
@@ -1835,9 +1846,8 @@ async function loadAcademicAccess(){
    const subjectWrap=el("div","ap-access-subjects");
    subjectWrap.append(el("label","","المواد ضمن نطاق الاطلاع"));
    const subjectSelect=document.createElement("select");
-   subjectSelect.multiple=true;subjectSelect.dataset.scope="subjects";
+   subjectSelect.multiple=true;subjectSelect.dataset.scope=isCustom?"subjects":"teacher-subjects";
    subjectSelect.size=Math.min(8,Math.max(3,subjects.length));
-   const savedSubjects=new Set(Array.isArray(beneficiary.allowed_subject_names)?beneficiary.allowed_subject_names:[]);
    for(const subject of subjects){
     const choice=option(subject.name,subject.name);
     choice.selected=savedSubjects.size?savedSubjects.has(subject.name):beneficiary.is_supervisor===true;
@@ -1845,30 +1855,29 @@ async function loadAcademicAccess(){
    }
    subjectWrap.append(subjectSelect);
    const scopeNote=el("small","ap-review-muted",isCustom
-    ?"الحساب المخصص يحتاج إلى نطاق اطلاع شامل محدد. لا يحصل على تكليف معلم تلقائي."
+    ?"الحساب المخصص يحتاج إلى نطاق صريح للقراءة فقط؛ يمكنك تحديد شعب ومواد بعينها أو منحه النطاق المدرسي الكامل."
     :"المعلم العادي يرى تكليفاته من الجدول. يمكن منح المعلم الأول مواد محددة على جميع الشعب، أو منح الاطلاع الشامل على جميع الصفوف والمواد.");
    const readonlyNote=el("small","ap-review-muted","جميع التفويضات هنا للقراءة فقط: لا رفع ملفات، لا تصحيح درجات، لا تعديل معايير، ولا اعتماد نتائج أو خطط.");
    card.append(controls,classWrap,subjectWrap,scopeNote,readonlyNote);
    const sync=()=>{
-    if(isCustom&&view.checked)schoolwide.checked=true;
     if(schoolwide.checked&&subjectLeader)subjectLeader.checked=false;
     if(subjectLeader?.checked)schoolwide.checked=false;
-    classWrap.hidden=!schoolwide.checked;
-    classSelect.disabled=!view.checked||!schoolwide.checked;
-    subjectWrap.hidden=!schoolwide.checked&&!(subjectLeader?.checked);
-    subjectSelect.disabled=!view.checked||(!schoolwide.checked&&!(subjectLeader?.checked));
-    if(isCustom){schoolwide.disabled=!view.checked;classWrap.hidden=false;subjectWrap.hidden=false;}
+    const customScope=isCustom&&view.checked;
+    classWrap.hidden=!schoolwide.checked&&!customScope;
+    classSelect.disabled=!view.checked||(!schoolwide.checked&&!customScope);
+    subjectWrap.hidden=!schoolwide.checked&&!(subjectLeader?.checked)&&!customScope;
+    subjectSelect.disabled=!view.checked||(!schoolwide.checked&&!(subjectLeader?.checked)&&!customScope);
+    schoolwide.disabled=!view.checked;
    };
    view.addEventListener("change",()=>{
     if(!view.checked){schoolwide.checked=false;if(subjectLeader)subjectLeader.checked=false;}
-    else if(isCustom)schoolwide.checked=true;
     sync();
    });
    schoolwide.addEventListener("change",()=>{
     if(schoolwide.checked){
      if(subjectLeader)subjectLeader.checked=false;
-     if(!savedClasses.size)for(const choice of classSelect.options)choice.selected=true;
-     if(!savedSubjects.size)for(const choice of subjectSelect.options)choice.selected=true;
+     for(const choice of classSelect.options)choice.selected=true;
+     for(const choice of subjectSelect.options)choice.selected=true;
     }
     sync();
    });
@@ -1890,8 +1899,8 @@ async function loadAcademicAccess(){
    save.addEventListener("click",async()=>{
     const selectedClasses=[...classSelect.selectedOptions].map(item=>item.value);
     const selectedSubjects=[...subjectSelect.selectedOptions].map(item=>item.value);
-    if(isCustom&&view.checked&&!schoolwide.checked){
-     alert("الحساب المخصص يحتاج إلى تحديد جميع الصفوف والمواد أو إلغاء دخول التحصيل.");return;
+    if(isCustom&&view.checked&&(!selectedClasses.length||!selectedSubjects.length)){
+     alert("حدد شعبة واحدة على الأقل ومادة واحدة على الأقل للحساب المخصص.");return;
     }
     if(schoolwide.checked&&(selectedClasses.length!==schoolClasses.length||selectedSubjects.length!==subjects.length)){
      alert("الاطلاع الشامل يتطلب تحديد جميع صفوف المدرسة وجميع المواد. استخدم زر «تحديد جميع الصفوف والمواد».");return;
@@ -1899,17 +1908,18 @@ async function loadAcademicAccess(){
     if(subjectLeader?.checked&&!selectedSubjects.length){
      alert("حدد مادة واحدة على الأقل للمعلم الأول.");return;
     }
-    const useWide=view.checked&&schoolwide.checked;
-    const useLeader=view.checked&&!useWide&&subjectLeader?.checked===true;
-    const pairs=useWide?selectedClasses.flatMap(className=>selectedSubjects.map(subjectName=>className+"\\u001f"+subjectName)):[];
+    const useSupervisor=view.checked&&(isCustom||schoolwide.checked);
+    const useWide=useSupervisor&&schoolwide.checked;
+    const useLeader=view.checked&&!useSupervisor&&subjectLeader?.checked===true;
+    const pairs=useSupervisor?selectedClasses.flatMap(className=>selectedSubjects.map(subjectName=>className+"\\u001f"+subjectName)):[];
     save.disabled=true;
     try{
      await academicRequest("teacher_access_update",{
       teacher_id:Number(beneficiary.id),can_view:view.checked,
       can_import:false,can_approve:false,
-      is_subject_leader:useLeader,is_supervisor:useWide,
-      allowed_subject_names:useWide||useLeader?selectedSubjects:[],
-      allowed_class_names:useWide?selectedClasses:[],
+      is_subject_leader:useLeader,is_supervisor:useSupervisor,
+      allowed_subject_names:useSupervisor||useLeader?selectedSubjects:[],
+      allowed_class_names:useSupervisor?selectedClasses:[],
       allowed_class_subjects:pairs
      });
      await loadAcademicAccess();

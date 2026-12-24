@@ -329,14 +329,9 @@ test("student profile preserves names, classes and results from grades 9 through
  await page.locator(".ap-risk-student").click();
  await expect(page.locator("#historyTimeline")).toBeVisible();
  await expect(page.locator(".ap-history-record")).toHaveCount(4);
- await page.getByRole("button",{name:"مراجعة"}).first().click();
- await expect(page.locator("#importDetailPanel .ap-review-metric").first()).toContainText(/(200|٢٠٠)/);
- await expect(page.locator(".ap-review-table")).toBeVisible();
- await page.locator(".ap-grade-chip").first().click();
- await expect(page.locator(".ap-grade-student")).toHaveCount(1);
- await expect(page.locator("#importDetailPanel")).toContainText("طالب مجيد");
- await page.getByRole("button",{name:"العودة إلى مراجعة المادة"}).click();
- await expect(page.locator(".ap-review-table")).toBeVisible();
+ // Delegated teachers see approved longitudinal results, never raw import-review rows.
+ await expect(page.locator("#historyTimeline").getByRole("button",{name:"مراجعة"})).toHaveCount(0);
+ expect(actions).not.toContain("import_detail");
  await page.locator("#historyClass").selectOption("1/12");
  await page.locator("#historyQuery").fill("الاسم الحالي");
  await page.locator("#searchStudent").click();
@@ -716,8 +711,8 @@ test("ordinary teachers see only scoped approved results and cannot access manag
  await expect(page.locator("#apNavReports")).toBeVisible();
  await expect(page.locator("#periodAnalyticsPanel")).toBeVisible();
  await expect(page.locator("#academicReportsPanel")).toBeVisible();
- await expect(page.locator('#reportScopeType option[value="school"]')).toBeHidden();
- await expect(page.locator('#reportScopeType option[value="grade"]')).toBeHidden();
+ expect(await page.locator('#reportScopeType option[value="school"]').evaluate(option=>option.hidden)).toBe(true);
+ expect(await page.locator('#reportScopeType option[value="grade"]').evaluate(option=>option.hidden)).toBe(true);
  await expect(page.locator('#reportType option[value="student_profile"]')).toBeDisabled();
  await expect(page.locator('#reportType option[value="by_grade"]')).toBeDisabled();
  expect(seen).toContain("list_imports");
@@ -749,9 +744,9 @@ test("delegated schoolwide readers can run school, grade and student reports but
  await expect(page.locator("#academicFilesPanel")).toBeHidden();
  await expect(page.locator("#academicAccessPanel")).toBeHidden();
  await expect(page.locator("#academicReportsPanel")).toBeVisible();
- await expect(page.locator('#reportScopeType option[value="school"]')).toBeVisible();
- await expect(page.locator('#reportScopeType option[value="grade"]')).toBeVisible();
- await expect(page.locator('#reportScopeType option[value="student"]')).toBeVisible();
+ expect(await page.locator('#reportScopeType option[value="school"]').evaluate(option=>option.hidden)).toBe(false);
+ expect(await page.locator('#reportScopeType option[value="grade"]').evaluate(option=>option.hidden)).toBe(false);
+ expect(await page.locator('#reportScopeType option[value="student"]').evaluate(option=>option.hidden)).toBe(false);
  await expect(page.locator('#reportType option[value="student_profile"]')).toBeEnabled();
  await expect(page.locator('#reportType option[value="by_grade"]')).toBeEnabled();
  await expect(page.locator("#reportScopeType")).toHaveValue("school");
