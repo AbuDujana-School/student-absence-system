@@ -137,7 +137,7 @@ function applyLiveBootstrap(data){
  $("apAdminNavGroup").hidden=!canManage;
  $("academicSubjectsPanel").hidden=!canManage;
  const navVisibility={
-  apNavAnalytics:canView,apNavComparison:canView,apNavImport:canManage,
+  apNavAnalytics:canView,apNavToppers:canView&&canSchoolRead,apNavComparison:canView,apNavImport:canManage,
   apNavFiles:canManage,apNavImports:canManage,apNavTimeline:canView,
   apNavPlans:canView,apNavReports:canView,apNavCriteria:canManage,
   apNavSubjects:canManage,academicAccessNav:false
@@ -152,6 +152,7 @@ function applyLiveBootstrap(data){
  $("gradeScalePanel").hidden=!canManage;
  $("academicSubjectsPanel").hidden=!canManage;
  $("periodComparisonPanel").hidden=!canView;
+ $("academicToppersPanel").hidden=!canView||!canSchoolRead;
  $("improvementPlansPanel").hidden=!canView;
  $("academicReportsPanel").hidden=!canView;
  $("saveAcademicReport").hidden=!canManage;
@@ -165,6 +166,7 @@ function applyLiveBootstrap(data){
     (href==="#improvementPlansPanel"&&!canView)||(href==="#academicReportsPanel"&&!canView)||
     (href==="#studentHistoryPanel"&&!canView)||(href==="#periodAnalyticsPanel"&&!canView)||
     (href==="#periodComparisonPanel"&&!canView)||
+    (href==="#academicToppersPanel"&&(!canView||!canSchoolRead))||
     (href==="#academicSubjectsPanel"&&!canManage)||href==="#academicAccessPanel";
   }
  }
@@ -597,7 +599,7 @@ async function loadStudentTimeline(studentId,student=null,append=false){
   selectedHistoryStudentId=studentId;historyOffset=0;historyNextOffset=null;$("historyRecords").replaceChildren();
   const useStudentButton=$("useStudentForReport");
   if(useStudentButton){
-   useStudentButton.hidden=liveBootstrap?.principal?.is_general_admin!==true;
+   useStudentButton.hidden=!canViewSchoolwideAcademic();
    useStudentButton.onclick=()=>{
     $("reportStudentId").value=String(studentId);
     $("reportType").value="student_profile";
@@ -644,20 +646,28 @@ async function loadStudentTimeline(studentId,student=null,append=false){
 const reportTitles={
  overall:"التقرير العام للتحصيل الدراسي",by_grade:"تقرير التحصيل حسب الصف",by_class:"تقرير التحصيل حسب الشعبة",
  subject_detail:"التقرير التفصيلي لكل مادة",grade_distribution:"توزيع التقديرات",
- top_students:"المجيدون والمتفوقون حسب المادة",below_level:"الطلاب دون المستوى",
+ top_students:"أوائل الصف حسب المجموع النهائي",below_level:"الطلاب دون المستوى",
  multi_subject_risk:"المتعثرون في عدة مواد",term_comparison:"مقارنة الفصلين",year_comparison:"مقارنة الأعوام",
  student_profile:"الملف الأكاديمي الفردي",strengths_followups:"جوانب القوة والتطوير",
  improvement_plans:"خطط التحسين",supervisory_visit_pack:"حقيبة الزيارة الإشرافية"
 };
+function academicGradeFromClassName(value){
+ const parts=String(value||"").split("/").map(part=>part.trim());
+ return ["9","10","11","12"].find(grade=>parts.includes(grade))||null;
+}
+function gradeLabel(value){
+ return ({9:"التاسع",10:"العاشر",11:"الحادي عشر",12:"الثاني عشر"})[Number(value)]||String(value);
+}
 function populateReportScopeKeys(){
  const type=$("reportScopeType").value,key=$("reportScopeKey");key.replaceChildren();
  const data=liveBootstrap||{},schoolRead=canViewSchoolwideAcademic();
  let values=[];
  if(type==="class")values=data.scope?.classes||[];
  else if(type==="subject")values=data.scope?.subjects||[];
- else if(type==="grade")values=schoolRead?[...new Set((data.scope?.classes||[]).map(value=>String(value).split("/")[0]))]:[];
+ else if(type==="grade")values=schoolRead?[...new Set((data.scope?.classes||[]).map(academicGradeFromClassName).filter(Boolean))]
+  .sort((a,b)=>Number(a)-Number(b)):[],
  else if(type==="school"&&schoolRead)values=["school"];
- for(const value of values)key.append(option(type==="school"?"المدرسة":value,value));
+ for(const value of values)key.append(option(type==="school"?"المدرسة":type==="grade"?"الصف "+gradeLabel(value):value,value));
 }
 function invalidateAcademicReport(){
  lastGeneratedReport=null;
@@ -680,7 +690,8 @@ function onReportTypeChange(){
   if($("reportScopeType").value==="student")$("reportScopeType").value=schoolRead?"school":"class";
   if(type==="by_grade"&&schoolRead)$("reportScopeType").value="grade";
   if(type==="by_class")$("reportScopeType").value="class";
-  if(["subject_detail","top_students"].includes(type))$("reportScopeType").value="subject";
+  if(type==="top_students"&&schoolRead)$("reportScopeType").value="grade";
+  else if(["subject_detail","top_students"].includes(type))$("reportScopeType").value="subject";
  }
  populateReportScopeKeys();
 }
@@ -698,7 +709,7 @@ function reportRowMatchesScope(row,scopeType,scopeKey){
  const subjects=Array.isArray(row.failed_subjects)?row.failed_subjects:[row.subject_name].filter(Boolean);
  if(scopeType==="class")return classes.includes(scopeKey);
  if(scopeType==="subject")return subjects.includes(scopeKey);
- if(scopeType==="grade")return classes.some(value=>String(value).startsWith(scopeKey+"/"));
+ if(scopeType==="grade")return classes.some(value=>academicGradeFromClassName(value)===String(scopeKey));
  return true;
 }
 function reportGradeCounts(subjectRows){
@@ -1412,6 +1423,172 @@ async function loadPeriodComparison(){
  }catch(error){$("periodComparisonResults").hidden=true;$("periodComparisonStatus").textContent=error?.message||"تعذر إعداد المقارنة.";}
  finally{$("loadPeriodComparison").disabled=false;}
 }
+ 
+let currentGradeToppers=null,gradeToppersOffset=0,gradeToppersBusy=false;
+function clearGradeToppers(){
+ currentGradeToppers=null;gradeToppersOffset=0;
+ $("gradeToppersResults").hidden=true;
+ $("gradeToppersProgress").hidden=true;
+ $("gradeToppersProgress").replaceChildren();
+ $("gradeToppersMetrics").replaceChildren();
+ $("gradeToppersTable").replaceChildren();
+ $("loadMoreGradeToppers").hidden=true;
+ $("topperCertificate").hidden=true;
+ $("gradeToppersStatus").textContent="اختر الصف ثم اعرض القائمة. لن يظهر ترتيب رسمي قبل اكتمال واعتماد جميع المواد المطلوبة.";
+}
+function renderGradeToppersProgress(data){
+ const host=$("gradeToppersProgress");host.replaceChildren();host.hidden=false;
+ const expected=Number(data.expected_subject_count)||0,approved=Number(data.approved_subject_count)||0;
+ const missing=Array.isArray(data.missing_pairs)?data.missing_pairs:[];
+ host.append(el("strong","", "التغطية الحالية: "+count(approved)+" من "+count(expected)+" زوج مادة / شعبة معتمد."));
+ host.append(el("p","", "لا تُعلن أوائل هذا الصف قبل اعتماد جميع المواد المطلوبة لجميع شعبه. لا تُحتسب النتائج الناقصة أو الحالات غير المحتسبة."));
+ if(missing.length){
+  const list=document.createElement("ul");
+  for(const item of missing.slice(0,20)){
+   list.append(el("li","",String(item.class_name||"شعبة غير محددة")+" — "+String(item.subject_name||"مادة غير محددة")));
+  }
+  host.append(list);
+  if(missing.length>20)host.append(el("small","", "وتوجد "+count(missing.length-20)+" مواد / شعب إضافية بانتظار الاعتماد."));
+ }
+}
+function renderGradeToppersRows(rows,append=false){
+ const host=$("gradeToppersTable");
+ let table=host.querySelector("table.ap-topper-table");
+ let tbody=table?.querySelector("tbody");
+ if(!append||!table){
+  host.replaceChildren();
+  const wrap=el("div","ap-topper-table-wrap");
+  table=document.createElement("table");table.className="ap-topper-table";
+  const head=document.createElement("thead"),row=document.createElement("tr");
+  for(const label of ["المركز","اسم الطالب","الصف / الشعبة","مجموع الدرجات","الدرجة العظمى","النسبة"]){
+   row.append(el("th","",label));
+  }
+  head.append(row);table.append(head);tbody=document.createElement("tbody");table.append(tbody);wrap.append(table);host.append(wrap);
+ }
+ for(const student of rows||[]){
+  const tr=document.createElement("tr");
+  tr.append(el("td","ap-topper-position",count(Number(student.rank)||0)));
+  const nameCell=document.createElement("td"),open=el("button","ap-topper-student-button",student.student_name||"اسم غير متاح");
+  open.type="button";open.addEventListener("click",()=>void loadTopperCertificate(Number(student.student_id)));
+  nameCell.append(open);tr.append(nameCell);
+  tr.append(el("td","",student.class_name||"—"));
+  tr.append(el("td","ap-topper-total",student.total_score==null?"—":count(Number(student.total_score))));
+  tr.append(el("td","",student.max_total_score==null?"—":count(Number(student.max_total_score))));
+  tr.append(el("td","ap-topper-percentage",student.percentage==null?"—":Number(student.percentage).toFixed(2)+"%"));
+  tbody.append(tr);
+ }
+}
+function gradeTopperPeriodLabel(){
+ const id=$("academicTerm").value,period=(liveBootstrap?.archive?.academic_periods||[]).find(item=>item.id===id);
+ const year=(liveBootstrap?.archive?.academic_years||[]).find(item=>item.id===period?.academic_year_id);
+ return (year?.label||"عام غير محدد")+" — "+(period?.term_code==="first"?"الفصل الدراسي الأول":"الفصل الدراسي الثاني");
+}
+async function loadGradeToppers(append=false){
+ if(gradeToppersBusy)return;
+ if(!canViewSchoolwideAcademic()){
+  $("gradeToppersStatus").textContent="هذه القائمة متاحة لمدير النظام العام أو لمن مُنح الاطلاع المدرسي الشامل.";
+  return;
+ }
+ const periodId=$("academicTerm").value,grade=Number($("topperGrade").value);
+ if(!periodId){$("gradeToppersStatus").textContent="اختر العام والفصل الدراسي أولاً.";return;}
+ if(![9,10,11,12].includes(grade)){ $("gradeToppersStatus").textContent="الصف المحدد غير صالح.";return;}
+ const offset=append?gradeToppersOffset:0;
+ gradeToppersBusy=true;$("loadGradeToppers").disabled=true;
+ $("loadMoreGradeToppers").disabled=true;
+ if(!append){
+  $("topperCertificate").hidden=true;
+  $("gradeToppersResults").hidden=true;
+  $("gradeToppersProgress").hidden=true;
+  $("gradeToppersTable").replaceChildren();
+  $("gradeToppersMetrics").replaceChildren();
+ }
+ $("gradeToppersStatus").textContent="جارٍ فحص اكتمال المواد المعتمدة وبناء ترتيب الصف…";
+ try{
+  const response=await academicRequest("grade_toppers",{period_id:periodId,grade,offset,limit:100});
+  const data=response.toppers||{};currentGradeToppers=data;
+  if(data.status!=="ready"){
+   $("gradeToppersResults").hidden=true;
+   $("gradeToppersProgress").hidden=true;
+   if(data.status==="partial"){
+    renderGradeToppersProgress(data);
+    $("gradeToppersStatus").textContent="لم يكتمل اعتماد جميع مواد الصف "+gradeLabel(grade)+". الترتيب الرسمي غير متاح حتى اكتمال الكشوف.";
+   }else if(data.status==="timetable_missing"){
+    $("gradeToppersStatus").textContent="لا توجد نسخة جدول معتمدة يمكن استخدامها لتحديد المواد المطلوبة لهذا الصف والفترة.";
+   }else if(data.status==="no_classes"){
+    $("gradeToppersStatus").textContent="لا توجد شعب مسجلة للصف "+gradeLabel(grade)+" في دليل المدرسة.";
+   }else if(data.status==="period_not_found"){
+    $("gradeToppersStatus").textContent="الفترة المحددة غير موجودة في الأرشيف.";
+   }else{
+    $("gradeToppersStatus").textContent=grade===12
+     ?"كشوف الصف الثاني عشر لم ترد أو لم تُعتمد بعد. سيظهر ترتيب أوائل الصف الثاني عشر هنا بعد وصول ملفات Excel واكتمال اعتماد المواد."
+     :"لم تُرفع أو تُعتمد نتائج الصف "+gradeLabel(grade)+" بعد. لن تظهر أسماء أو أرقام قبل ورود الكشوف واعتمادها.";
+   }
+   return;
+  }
+  $("gradeToppersProgress").hidden=true;
+  if(!append){
+   $("gradeToppersMetrics").replaceChildren();
+   appendMetric($("gradeToppersMetrics"),"الطلاب المؤهلون للترتيب",Number(data.ranked_student_count)||0);
+   appendMetric($("gradeToppersMetrics"),"طلاب ببيانات غير مكتملة",Number(data.excluded_student_count)||0);
+   appendMetric($("gradeToppersMetrics"),"المواد / الشعب المطلوبة",Number(data.expected_subject_count)||0);
+   appendMetric($("gradeToppersMetrics"),"المواد / الشعب المعتمدة",Number(data.approved_subject_count)||0);
+  }
+  renderGradeToppersRows(Array.isArray(data.rankings)?data.rankings:[],append);
+  $("gradeToppersResults").hidden=false;
+  const loaded=(Array.isArray(data.rankings)?data.rankings.length:0)+offset;
+  gradeToppersOffset=loaded;
+  $("loadMoreGradeToppers").hidden=loaded>=Number(data.ranked_student_count||0);
+  $("gradeToppersStatus").textContent="ترتيب أوائل الصف "+gradeLabel(grade)+" حسب مجموع الدرجات النهائية للمواد المعتمدة، وليس حسب النسبة. النسبة معروضة للمقارنة فقط.";
+ }catch(error){
+  $("gradeToppersResults").hidden=true;
+  $("gradeToppersStatus").textContent=error?.message||"تعذر تحميل قائمة الأوائل.";
+ }finally{
+  gradeToppersBusy=false;$("loadGradeToppers").disabled=false;$("loadMoreGradeToppers").disabled=false;
+ }
+}
+async function loadTopperCertificate(studentId){
+ if(!canViewSchoolwideAcademic()||!currentGradeToppers?.status==="ready")return;
+ const grade=Number($("topperGrade").value),periodId=$("academicTerm").value;
+ if(!Number.isSafeInteger(studentId)||studentId<=0||!periodId)return;
+ $("gradeToppersStatus").textContent="جارٍ تحميل كشف الطالب التفصيلي…";
+ try{
+  const response=await academicRequest("grade_toppers",{period_id:periodId,grade,student_id:studentId,offset:0,limit:1});
+  const detail=response.toppers?.student_detail;
+  if(!detail||detail.is_complete!==true||detail.rank==null||detail.total_score==null||detail.max_total_score==null)
+   throw new Error("لا يمكن إصدار شهادة لهذا الطالب قبل اكتمال جميع المواد المطلوبة واعتمادها.");
+  $("certificateRank").textContent=count(detail.rank);
+  $("certificateStudentName").textContent=detail.student_name||"اسم غير متاح";
+  $("certificateClassName").textContent="الصف "+gradeLabel(grade)+" — "+String(detail.class_name||"—");
+  $("certificatePeriodLabel").textContent=gradeTopperPeriodLabel();
+  $("certificateTotalScore").textContent=count(Number(detail.total_score));
+  $("certificateMaxScore").textContent=count(Number(detail.max_total_score));
+  $("certificatePercentage").textContent=detail.percentage==null?"—":Number(detail.percentage).toFixed(2)+"%";
+  const body=$("certificateSubjects");body.replaceChildren();
+  for(const [index,subject] of (detail.subjects||[]).entries()){
+   const row=document.createElement("tr");
+   row.append(el("td","",count(index+1)),el("td","",subject.subject_name||"—"),
+    el("td","",subject.score==null?"—":count(Number(subject.score))),
+    el("td","",subject.max_score==null?"—":count(Number(subject.max_score))),
+    el("td","",subject.grade_label||"—"));
+   body.append(row);
+  }
+  $("certificateFootnote").textContent="احتُسب المجموع النهائي بجمع الدرجات الفعلية لجميع المواد المطلوبة ("+
+   count(Number(detail.expected_subject_count)||0)+"). واحتُسبت النسبة من إجمالي الدرجات العظمى. لا تدخل الحالات غير المحتسبة أو النتائج الناقصة في ترتيب الأوائل.";
+  $("topperCertificate").hidden=false;
+  $("topperCertificate").scrollIntoView({behavior:"smooth",block:"start"});
+  $("gradeToppersStatus").textContent="تم تحميل كشف "+String(detail.student_name||"الطالب")+" — المركز "+count(detail.rank)+".";
+ }catch(error){$("gradeToppersStatus").textContent=error?.message||"تعذر إعداد كشف الطالب.";}
+}
+function printTopperCertificate(){
+ if($("topperCertificate").hidden)return;
+ document.body.classList.add("ap-print-toppers");
+ window.print();
+}
+function closeTopperCertificate(){
+ $("topperCertificate").hidden=true;
+ $("gradeToppersResults").scrollIntoView({behavior:"smooth",block:"start"});
+}
+window.addEventListener("afterprint",()=>document.body.classList.remove("ap-print-toppers"));
 
 function renderPeriodAnalytics(data){
  const analytics=data||{},summary=analytics.summary||{};
@@ -2007,6 +2184,11 @@ $("loadAcademicAccess")?.addEventListener("click",()=>void loadAcademicAccess())
 $("addAcademicSubject")?.addEventListener("click",()=>void createAcademicSubject());
 $("syncSubjectsFromTimetable")?.addEventListener("click",()=>void syncSubjectsFromTimetable());
 $("loadPeriodAnalytics")?.addEventListener("click",()=>void loadPeriodAnalytics());
+$("loadGradeToppers")?.addEventListener("click",()=>void loadGradeToppers(false));
+$("loadMoreGradeToppers")?.addEventListener("click",()=>void loadGradeToppers(true));
+$("topperGrade")?.addEventListener("change",clearGradeToppers);
+$("printTopperCertificate")?.addEventListener("click",printTopperCertificate);
+$("closeTopperCertificate")?.addEventListener("click",closeTopperCertificate);
 $("loadPeriodComparison")?.addEventListener("click",()=>void loadPeriodComparison());
 $("planScopeType")?.addEventListener("change",populatePlanScopeKeys);
 $("savePlanDraft")?.addEventListener("click",()=>void saveImprovementPlan());
