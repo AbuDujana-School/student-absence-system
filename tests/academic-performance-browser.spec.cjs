@@ -704,8 +704,8 @@ test("delegated school-wide custom readers see all school reports but no adminis
  await expect(page.locator("#saveAcademicReport")).toBeHidden();
  await expect(page.locator('#reportType option[value="student_profile"]')).toBeEnabled();
  await expect(page.locator('#reportType option[value="by_grade"]')).toBeEnabled();
- await expect(page.locator('#reportScopeType option[value="school"]')).toBeVisible();
- await expect(page.locator('#reportScopeType option[value="grade"]')).toBeVisible();
+ await expect(page.locator('#reportScopeType option[value="school"]')).toHaveJSProperty("hidden",false);
+ await expect(page.locator('#reportScopeType option[value="grade"]')).toHaveJSProperty("hidden",false);
  await expect(page.locator("#reportScopeType")).toHaveValue("school");
  expect(actions).toEqual(["bootstrap"]);
 });
@@ -739,6 +739,11 @@ test("General Admin command center unlocks full academic management only in embe
  await expect(page.locator("#academicAccessPanel")).toBeHidden();
  await expect(page.locator("#academicAccessNav")).toBeHidden();
  await expect(page.locator("#apNavSubjects")).toBeVisible();
+ await expect(page.locator("#apNavToppers")).toBeVisible();
+ await expect(page.locator("#academicToppersPanel")).toBeVisible();
+ await expect(page.locator("#saveAcademicReport")).toBeHidden();
+ await page.locator("#reportType").selectOption("overall");
+ await page.getByRole("button",{name:"إنشاء التقرير"}).click();
  await expect(page.locator("#saveAcademicReport")).toBeVisible();
  expect(actions).toContain("bootstrap");
  expect(actions).toContain("list_imports");
