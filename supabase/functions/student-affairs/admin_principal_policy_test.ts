@@ -132,7 +132,7 @@ Deno.test("only the General System Admin may grant or change academic-performanc
     { academicPerformance: false, academicPerformanceScope: "assigned", reports: true })) {
     throw new Error("An unrelated permission update was blocked when academic scope remained unchanged");
   }
-  if (!canMutateBeneficiaryAcademicScope(false, "create", null, {
+  if (canMutateBeneficiaryAcademicScope(false, "create", null, {
     academicPerformance: false,
     academicPerformanceScope: "assigned",
     additionalAdminOverrides: { academicPerformance: true, academicPerformanceScope: "school_read" },
