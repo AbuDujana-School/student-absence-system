@@ -32,7 +32,6 @@ as $$
       join public.timetable_weekly_cells cell on cell.version_id=active.id
       cross join lateral jsonb_array_elements_text(coalesce(cell.class_sections,'[]'::jsonb)) section(value)
      where cell.cell_status='teaching'
-       and cell.match_status='matched'
        and length(btrim(coalesce(cell.subject,'')))>0
        and exists(select 1 from class_rows cls where cls.name=btrim(section.value))
   )
