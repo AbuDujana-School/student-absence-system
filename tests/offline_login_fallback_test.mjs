@@ -108,3 +108,138 @@ test("offline account lookup remains independent of the last online principal", 
   assert.doesNotMatch(html, /(?:^|[;\n])\s*db\.(?:teachers|customUsers)\s*=\s*\[\]\s*;/m);
   assert.doesNotMatch(html, /(?:^|[;\n])\s*db\.adminPin\s*=\s*null\s*;/m);
 });
+
+
+test("redacted cloud teacher refresh preserves the complete cached multi-account offline verifier set", () => {
+  assert.match(html, /buildOfflineCredentialByName\(teacherRows, offlineCredentialSnapshot, currentDb\)/);
+  assert.ok(html.includes("refreshedCredential?.pin_hash || cachedCredential?.pin_hash"), "Empty cloud verifiers must preserve the existing device verifier");
+  assert.match(html, /action: "app_offline_login_credentials_read"/);
+  assert.match(html, /hasCompleteOfflineCredentialSnapshot\(teachers, offlineCredentialSnapshot\)/);
+  assert.match(html, /let offlineCredentialSnapshotRevision = null/);
+  assert.match(html, /shouldRefreshOfflineCredentialSnapshot\(nextManifest, offlineCredentialSnapshotRevision, isGeneralAdminUser\(activeUser\)\)/);
+  assert.match(html, /changedTables\.push\('teachers'\)/);
+  assert.match(html, /offlineCredentialSnapshotRevision = Number\(nextManifest\.teachers\)/);
+});
+
+
+test("ordinary teacher refresh preserves every cached shared-device account verifier", () => {
+  const mapping = section(
+    "function hasCompleteOfflineCredentialSnapshot(teacherRows, snapshot)",
+    "async function loadSystemDataFromCloud()"
+  );
+  const api = new Function(mapping + "\nreturn { hasCompleteOfflineCredentialSnapshot, buildOfflineCredentialByName };")();
+  const directory = [
+    { name: "QA_TEACHER_A", role: "teacher", permissions: { category: "علوم", duty: true } },
+    { name: "QA_TEACHER_B", role: "teacher", permissions: { category: "لغة انجليزية" } },
+    { name: "QA_CUSTOM", role: "custom", permissions: { reports: true } },
+  ];
+  const currentDb = {
+    teachers: [{ name: "QA_TEACHER_A", pin_hash: "cached-a", pin_salt: "cached-a-salt", permissions: { attendance: true } }],
+    customUsers: [{ name: "QA_CUSTOM", pin_hash: "cached-custom", pin_salt: "cached-custom-salt", permissions: { reports: true } }],
+    adminPin: { hash: "cached-admin", salt: "cached-admin-salt" },
+  };
+  const originalDb = JSON.stringify(currentDb);
+  const ordinary = api.buildOfflineCredentialByName(directory, null, currentDb);
+  assert.equal(ordinary.get("QA_TEACHER_A")?.pin_hash, "cached-a");
+  assert.equal(ordinary.get("QA_TEACHER_B")?.pin_hash, null);
+  assert.equal(ordinary.get("QA_CUSTOM")?.pin_hash, "cached-custom");
+  assert.equal(JSON.stringify(currentDb), originalDb, "Directory mapping must not mutate the existing local snapshot");
+
+  const adminSnapshot = {
+    rows: [
+      { name: "QA_TEACHER_A", role: "teacher", pin_hash: "fresh-a", pin_salt: "fresh-a-salt" },
+      { name: "QA_TEACHER_B", role: "teacher", pin_hash: "fresh-b", pin_salt: "fresh-b-salt" },
+      { name: "QA_CUSTOM", role: "custom", pin_hash: "fresh-custom", pin_salt: "fresh-custom-salt" },
+    ],
+    admin_pin: { hash: "fresh-admin", salt: "fresh-admin-salt" },
+  };
+  assert.equal(api.hasCompleteOfflineCredentialSnapshot(directory, adminSnapshot), true);
+  const refreshed = api.buildOfflineCredentialByName(directory, adminSnapshot, currentDb);
+  assert.equal(refreshed.get("QA_TEACHER_A")?.pin_hash, "fresh-a");
+  assert.equal(refreshed.get("QA_TEACHER_B")?.pin_hash, "fresh-b");
+  assert.equal(refreshed.get("QA_CUSTOM")?.pin_hash, "fresh-custom");
+  assert.match(html, /db\.adminPin = \{ hash: offlineCredentialSnapshot\.admin_pin\.hash, salt: offlineCredentialSnapshot\.admin_pin\.salt \}/);
+
+  const emptyCredentialSnapshot = {
+    ...adminSnapshot,
+    rows: adminSnapshot.rows.map(row => row.name === "QA_TEACHER_A"
+      ? { ...row, pin_hash: null, pin_salt: null }
+      : row),
+  };
+  assert.equal(api.hasCompleteOfflineCredentialSnapshot(directory, emptyCredentialSnapshot), false,
+    "A snapshot with any missing PIN verifier must be rejected before replacing local credentials");
+  const safeRefresh = api.buildOfflineCredentialByName(directory, emptyCredentialSnapshot, currentDb);
+  assert.equal(safeRefresh.get("QA_TEACHER_A")?.pin_hash, "cached-a",
+    "An empty cloud credential must never erase a valid cached offline verifier");
+
+  const incomplete = { ...adminSnapshot, rows: adminSnapshot.rows.filter(row => row.name !== "QA_TEACHER_B") };
+  assert.equal(api.hasCompleteOfflineCredentialSnapshot(directory, incomplete), false,
+    "A partial admin verifier snapshot must never replace the device's complete cached credential set");
+});
+
+
+test("general-admin offline verifier refresh is not skipped after another account advances the sync manifest", () => {
+  const source = section(
+    "function shouldRefreshOfflineCredentialSnapshot(manifest, savedRevisions, generalAdmin)",
+    "async function loadSystemDataFromCloud()"
+  );
+  const shouldRefresh = new Function(source + "\nreturn shouldRefreshOfflineCredentialSnapshot;")();
+  const baseline = { teachers: 8, school_settings: 4 };
+  assert.equal(shouldRefresh(baseline, null, true), true,
+    "A general administrator without a verifier snapshot must refresh after another account synced");
+  assert.equal(shouldRefresh({ ...baseline, teachers: 9 }, baseline, true), true,
+    "A new teacher account or PIN change must refresh the credential snapshot");
+  assert.equal(shouldRefresh({ ...baseline, school_settings: 5 }, baseline, true), true,
+    "A manager PIN rotation must refresh the offline administrator verifier");
+  assert.equal(shouldRefresh(baseline, baseline, true), false,
+    "A complete snapshot at both current revisions must not trigger repeated work");
+  assert.equal(shouldRefresh({ ...baseline, teachers: 9 }, baseline, false), false,
+    "Ordinary teachers must never receive the credential snapshot action");
+  assert.equal(shouldRefresh({ ...baseline, teachers: 0 }, baseline, true), false,
+    "An invalid zero teacher revision must fail closed");
+  assert.equal(shouldRefresh({ ...baseline, school_settings: null }, baseline, true), false,
+    "A null settings revision must fail closed");
+  assert.equal(shouldRefresh(null, null, true), false);
+  const sync = section("async function loadSystemDataFromCloud()", "async function saveSystemDataToCloud(");
+  assert.match(sync, /shouldRefreshOfflineCredentialSnapshot\(nextManifest, offlineCredentialSnapshotRevisions, isGeneralAdminUser\(activeUser\)\)/);
+  assert.match(sync, /changedTables\.push\(\x27teachers\x27\)/);
+  assert.match(sync, /offlineCredentialSnapshotRevisions = \{\s*teachers: Number\(nextManifest\.teachers\),\s*school_settings: Number\(nextManifest\.school_settings\)\s*\}/);
+});
+
+
+test("limited teacher sync updates only the signed-in account and preserves other shared-device users", () => {
+  const source = section(
+    "function mergeOwnTeacherDirectoryRow(teacherRows, user, currentDb, offlineCredentialByName)",
+    "function shouldRefreshOfflineCredentialSnapshot("
+  );
+  const mergeOwn = new Function(source + "\nreturn mergeOwnTeacherDirectoryRow;")();
+  const currentDb = {
+    teachers: [
+      { name: "QA_TEACHER_A", pin_hash: "cached-a", pin_salt: "salt-a", permissions: { category: "قديم" } },
+      { name: "QA_TEACHER_B", pin_hash: "cached-b", pin_salt: "salt-b", permissions: { category: "إنجليزي" } },
+    ],
+    customUsers: [
+      { name: "QA_CUSTOM", pin_hash: "cached-custom", pin_salt: "salt-custom", permissions: { reports: true } },
+    ],
+  };
+  const original = JSON.stringify(currentDb);
+  const credentialMap = new Map([["QA_TEACHER_A", { pin_hash: "cached-a", pin_salt: "salt-a" }]]);
+  const merged = mergeOwn([
+    { name: "QA_TEACHER_A", role: "teacher", must_change_pin: false, permissions: { category: "علوم", dutyDay: "الأحد" } },
+  ], { type: "teacher", name: "QA_TEACHER_A" }, currentDb, credentialMap);
+  assert.equal(merged.teachers.length, 2);
+  assert.equal(merged.customUsers.length, 1);
+  assert.equal(merged.teachers.find(row => row.name === "QA_TEACHER_A")?.permissions.category, "علوم");
+  assert.equal(merged.teachers.find(row => row.name === "QA_TEACHER_A")?.pin_hash, "cached-a");
+  assert.equal(merged.teachers.find(row => row.name === "QA_TEACHER_B")?.pin_hash, "cached-b");
+  assert.equal(merged.customUsers[0].pin_hash, "cached-custom");
+  assert.equal(JSON.stringify(currentDb), original, "Limited sync must not mutate or discard the other local accounts");
+
+  const customMerge = mergeOwn([
+    { name: "QA_CUSTOM", role: "custom", permissions: { reports: true, timetable: true } },
+  ], { type: "custom", name: "QA_CUSTOM" }, currentDb,
+  new Map([["QA_CUSTOM", { pin_hash: "cached-custom", pin_salt: "salt-custom" }]]));
+  assert.equal(customMerge.customUsers[0].permissions.timetable, true);
+  assert.equal(customMerge.teachers.length, 2);
+  assert.equal(customMerge.teachers.find(row => row.name === "QA_TEACHER_B")?.pin_hash, "cached-b");
+});

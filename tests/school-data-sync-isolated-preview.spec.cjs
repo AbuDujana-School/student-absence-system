@@ -79,6 +79,7 @@ test("school sync projections and timetable access reads stay isolated and minim
   const projections = new Map();
   const functionActions = [];
   const appDataGatewayReads = [];
+  const offlineCredentialSnapshotReads = [];
   const blockedWrites = [];
   const unexpectedSupabaseTraffic = [];
   const pageErrors = [];
@@ -236,29 +237,61 @@ test("school sync projections and timetable access reads stay isolated and minim
       let payload = {};
       try { payload = JSON.parse(request.postData() || "{}"); } catch (_) {}
       const action = String(payload.action || "");
-      if (action !== "app_data_gateway_read") {
-        unexpectedSupabaseTraffic.push({ method, path: url.pathname, action });
-        await route.fulfill({ status: 400, headers, body: JSON.stringify({ error: "Unexpected preview action" }) });
-        return;
-      }
-      const table = String(payload.table || "");
       const authorization = request.headers().authorization || "";
       const tokenValid = /^Bearer [a-f0-9]{64}$/i.test(authorization);
       if (!tokenValid) {
         await route.fulfill({ status: 401, headers, body: JSON.stringify({ error: "Missing synthetic app session" }) });
         return;
       }
-      if (!["students", "attendance", "behaviors"].includes(table)) {
+      if (action === "app_offline_login_credentials_read") {
+        offlineCredentialSnapshotReads.push({ tokenValid, authorizationPresent: true });
+        await route.fulfill({
+          status: 200,
+          headers: { ...headers, "cache-control": "no-store" },
+          body: JSON.stringify({
+            rows: (fixtures.teachers || []).map(row => ({
+              name: row.name, role: row.role,
+              pin_hash: "qa-only-teacher-hash", pin_salt: "qa-only-teacher-salt",
+            })),
+            admin_pin: { hash: "qa-only-admin-hash", salt: "qa-only-admin-salt" },
+          }),
+        });
+        return;
+      }
+      if (action !== "app_data_gateway_read") {
+        unexpectedSupabaseTraffic.push({ method, path: url.pathname, action });
+        await route.fulfill({ status: 400, headers, body: JSON.stringify({ error: "Unexpected preview action" }) });
+        return;
+      }
+      const table = String(payload.table || "");
+      if (!["students", "attendance", "behaviors", "teachers", "school_settings", "duty_reports"].includes(table)) {
         unexpectedSupabaseTraffic.push({ method, path: url.pathname, action, table });
         await route.fulfill({ status: 400, headers, body: JSON.stringify({ error: "Unexpected private table" }) });
         return;
       }
+      if (table === "teachers" && payload.teacher_directory !== true) {
+        unexpectedSupabaseTraffic.push({ method, path: url.pathname, action, table, missingDirectoryScope: true });
+        await route.fulfill({ status: 400, headers, body: JSON.stringify({ error: "Missing synthetic teacher-directory scope" }) });
+        return;
+      }
       const offset = Number.isInteger(payload.offset) && payload.offset >= 0 ? payload.offset : 0;
       const limit = Number.isInteger(payload.limit) && payload.limit > 0 && payload.limit <= 500 ? payload.limit : 200;
-      const rows = (fixtures[table] || []).slice(offset, offset + limit);
+      let sourceRows = fixtures[table] || [];
+      if (table === "school_settings") {
+        sourceRows = sourceRows.filter(row => ["duty_module", "custom_categories"].includes(row.key));
+      }
+      if (table === "teachers") {
+        sourceRows = sourceRows.map(row => ({
+          name: row.name,
+          role: row.role,
+          must_change_pin: row.must_change_pin,
+          permissions: row.permissions || {},
+        }));
+      }
+      const rows = sourceRows.slice(offset, offset + limit);
       const nextOffset = rows.length === limit ? offset + rows.length : null;
       reads.set(table, (reads.get(table) || 0) + 1);
-      appDataGatewayReads.push({ table, offset, limit, tokenValid, authorizationPresent: true });
+      appDataGatewayReads.push({ table, offset, limit, tokenValid, authorizationPresent: true, teacherDirectory: payload.teacher_directory === true });
       console.log("[QA_ROUTE_NODE] gateway-read " + JSON.stringify({ table, offset, limit, rowCount: rows.length, tokenValid }));
       await route.fulfill({
         status: 200,
@@ -434,7 +467,7 @@ test("school sync projections and timetable access reads stay isolated and minim
     const selects = {
       classes: "name",
       students: "class_name,student_name",
-      teachers: "name,role,pin_hash,pin_salt,permissions,must_change_pin",
+      teachers: "name,role,permissions,must_change_pin",
       attendance: "record_key,date_str,class_name,teacher_name,period,records,updated_at",
       behaviors: "record_key,date_str,class_name,teacher_name,period,records,updated_at",
       school_settings: "key,value",
@@ -673,7 +706,7 @@ test("school sync projections and timetable access reads stay isolated and minim
   const expectedSelects = {
     classes: "name",
     students: "class_name,student_name",
-    teachers: "name,role,pin_hash,pin_salt,permissions,must_change_pin",
+    teachers: "name,role,permissions,must_change_pin",
     attendance: "record_key,date_str,class_name,teacher_name,period,records,updated_at",
     behaviors: "record_key,date_str,class_name,teacher_name,period,records,updated_at",
     school_settings: "key,value",
@@ -725,13 +758,18 @@ test("school sync projections and timetable access reads stay isolated and minim
   for (const table of TABLES) {
     expect(reads.get(table) || 0, "Isolated transport read for " + table).toBe(1);
   }
-  for (const table of ["students", "attendance", "behaviors"]) {
+  for (const table of ["students", "attendance", "behaviors", "teachers", "school_settings", "duty_reports"]) {
     const gatewayReadsForTable = appDataGatewayReads.filter(item => item.table === table);
     expect(gatewayReadsForTable.length, "Authenticated gateway reads for " + table).toBe(1);
     expect(gatewayReadsForTable[0].tokenValid, "Gateway read must carry a verified app-session bearer token for " + table).toBe(true);
   }
-  for (const table of ["classes", "teachers", "school_settings", "duty_reports"]) {
-    expect(projections.get(table), "Narrow legacy projection for " + table).toBe(expectedSelects[table]);
+  expect(appDataGatewayReads.find(item => item.table === "teachers")?.teacherDirectory,
+    "Teacher directory reads must request the credential-free directory projection").toBe(true);
+  expect(offlineCredentialSnapshotReads.length, "The general-admin sync must refresh the isolated offline verifier cache through its dedicated action").toBe(1);
+  expect(offlineCredentialSnapshotReads[0].tokenValid, "Offline verifier snapshot must carry the app-session token").toBe(true);
+  expect(projections.get("classes"), "The class directory retains its existing narrow REST projection").toBe(expectedSelects.classes);
+  for (const table of ["students", "attendance", "behaviors", "teachers", "school_settings", "duty_reports"]) {
+    expect(projections.has(table), "Sensitive/private table must not be read through direct REST: " + table).toBe(false);
   }
   const initialOrchestrationReads = await page.evaluate(() => ({ ...window.__qaOrchestrationReads }));
   for (const table of TABLES) {

@@ -25,6 +25,8 @@ export type AppDataScope = {
   allowedBehaviorClasses?: readonly string[];
   /** Trusted server-derived scope for reads explicitly requested by an authorized admin-records-center session. */
   adminRecordsCenter?: boolean;
+  /** Explicit, server-approved request for the credential-free teacher directory. */
+  teacherDirectory?: boolean;
 };
 
 const TABLE_FIELDS: Record<AppDataTable, readonly string[]> = {
@@ -87,12 +89,14 @@ export function authorizeAppDataOperation(
   if (operation === "delete") return false;
 
   if (table === "school_settings") {
-    // Only the general administrator can read or change settings; PIN records
-    // remain isolated behind dedicated authentication actions.
-    if (!isGeneralAdmin || (isRecord(row) && row.key === "admin_pin")) return false;
-    if (operation === "read" && row === null) return true;
-    if (operation === "write") return isRecord(row) && (row.key === "duty_module" || row.key === "custom_categories");
-    return true;
+    // The generic gateway exposes only the two non-credential settings the
+    // offline app consumes. Administrator PIN material has a separate route.
+    if (isRecord(row) && row.key === "admin_pin") return false;
+    if (operation === "read") return isRecord(row) &&
+      (row.key === "duty_module" || row.key === "custom_categories");
+    if (operation === "write") return isGeneralAdmin && isRecord(row) &&
+      (row.key === "duty_module" || row.key === "custom_categories");
+    return false;
   }
 
   if (isFullAdmin) return true;
@@ -111,9 +115,11 @@ export function authorizeAppDataOperation(
   }
 
   if (table === "teachers") {
-    return operation === "read" && (isAdditionalAdmin
-      ? permissions.teachers === true || permissions.users === true
-      : isRecord(row) && String(row.name || "") === principal.name);
+    return operation === "read" && (
+      scope?.teacherDirectory === true ||
+      (isAdditionalAdmin && (permissions.teachers === true || permissions.users === true)) ||
+      (isRecord(row) && String(row.name || "") === principal.name)
+    );
   }
 
   if (table === "attendance" || table === "behaviors") {

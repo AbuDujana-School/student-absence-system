@@ -1151,6 +1151,47 @@ async function handle(req: Request) {
     }
   }
 
+  if (body?.action === "app_offline_login_credentials_read") {
+    try {
+      const appSession = await readAuthorizedAppSession(req.headers.get("authorization"));
+      if (!appSession) return reply(401, { error: "انتهت الجلسة. أعد تسجيل الدخول." });
+      const principal = appSession.principal;
+      if (principal.type !== "admin" || principal.adminScope !== "general") {
+        return reply(403, { error: "تجهيز دليل الدخول دون اتصال متاح لمدير النظام العام فقط." });
+      }
+      const [{ data: users, error: usersError }, { data: adminSetting, error: adminError }] = await Promise.all([
+        db.from("teachers").select("name,role,pin_hash,pin_salt").order("name", { ascending: true }),
+        db.from("school_settings").select("value").eq("key", "admin_pin").maybeSingle(),
+      ]);
+      if (usersError || adminError) throw new Error("Unable to load offline login credential snapshot");
+      const rows = (users || [])
+        .filter((row: any) => typeof row.name === "string" && row.name.trim() &&
+          (row.role == null || row.role === "teacher" || row.role === "custom"))
+        .map((row: any) => ({
+          name: row.name,
+          role: row.role || "teacher",
+          pin_hash: typeof row.pin_hash === "string" ? row.pin_hash : null,
+          pin_salt: typeof row.pin_salt === "string" ? row.pin_salt : null,
+        }));
+      const rowsComplete = rows.length === (users || []).filter((row: any) =>
+        typeof row.name === "string" && row.name.trim() &&
+        (row.role == null || row.role === "teacher" || row.role === "custom")
+      ).length && rows.every((row: any) =>
+        typeof row.pin_hash === "string" && row.pin_hash.trim() &&
+        typeof row.pin_salt === "string" && row.pin_salt.trim()
+      );
+      const adminPin = adminSetting?.value &&
+        typeof adminSetting.value.hash === "string" && adminSetting.value.hash.trim() &&
+        typeof adminSetting.value.salt === "string" && adminSetting.value.salt.trim()
+        ? { hash: adminSetting.value.hash, salt: adminSetting.value.salt }
+        : null;
+      if (!rowsComplete || !adminPin) return reply(409, { error: "تعذر تجهيز نسخة دخول كاملة دون اتصال؛ لم تتغير بيانات الدخول المحفوظة." });
+      return reply(200, { rows, admin_pin: adminPin });
+    } catch (error) {
+      console.error("Offline login credential snapshot failed:", error instanceof Error ? error.message : "unknown");
+      return reply(500, { error: "تعذر تجهيز حسابات الدخول دون اتصال حالياً." });
+    }
+  }
   if (body?.action === "app_data_gateway_read") {
     try { return await readAppDataGateway(req, body); }
     catch (error) {
