@@ -176,27 +176,30 @@ test("ordinary teacher refresh preserves every cached shared-device account veri
 });
 
 
-test("general-admin offline verifier refresh is not skipped after a teacher advances the sync manifest", () => {
+test("general-admin offline verifier refresh is not skipped after another account advances the sync manifest", () => {
   const source = section(
-    "function shouldRefreshOfflineCredentialSnapshot(manifest, savedTeacherRevision, generalAdmin)",
+    "function shouldRefreshOfflineCredentialSnapshot(manifest, savedRevisions, generalAdmin)",
     "async function loadSystemDataFromCloud()"
   );
   const shouldRefresh = new Function(source + "\nreturn shouldRefreshOfflineCredentialSnapshot;")();
-  assert.equal(shouldRefresh({ teachers: 8 }, null, true), true,
-    "A general administrator with no verifier snapshot must refresh even when a teacher previously synced");
-  assert.equal(shouldRefresh({ teachers: 8 }, 7, true), true,
-    "A newer teacher revision must trigger the protected credential refresh");
-  assert.equal(shouldRefresh({ teachers: 8 }, 8, true), false,
-    "A complete snapshot at the current teacher revision must not trigger repeated work");
-  assert.equal(shouldRefresh({ teachers: 8 }, 7, false), false,
+  const baseline = { teachers: 8, school_settings: 4 };
+  assert.equal(shouldRefresh(baseline, null, true), true,
+    "A general administrator without a verifier snapshot must refresh after another account synced");
+  assert.equal(shouldRefresh({ ...baseline, teachers: 9 }, baseline, true), true,
+    "A new teacher account or PIN change must refresh the credential snapshot");
+  assert.equal(shouldRefresh({ ...baseline, school_settings: 5 }, baseline, true), true,
+    "A manager PIN rotation must refresh the offline administrator verifier");
+  assert.equal(shouldRefresh(baseline, baseline, true), false,
+    "A complete snapshot at both current revisions must not trigger repeated work");
+  assert.equal(shouldRefresh({ ...baseline, teachers: 9 }, baseline, false), false,
     "Ordinary teachers must never receive the credential snapshot action");
-  assert.equal(shouldRefresh({ teachers: 0 }, null, true), false,
-    "An invalid zero revision must fail closed");
-  assert.equal(shouldRefresh({ teachers: null }, null, true), false,
-    "A null teacher revision must fail closed");
+  assert.equal(shouldRefresh({ ...baseline, teachers: 0 }, baseline, true), false,
+    "An invalid zero teacher revision must fail closed");
+  assert.equal(shouldRefresh({ ...baseline, school_settings: null }, baseline, true), false,
+    "A null settings revision must fail closed");
   assert.equal(shouldRefresh(null, null, true), false);
   const sync = section("async function loadSystemDataFromCloud()", "async function saveSystemDataToCloud(");
-  assert.match(sync, /shouldRefreshOfflineCredentialSnapshot\(nextManifest, offlineCredentialSnapshotRevision, isGeneralAdminUser\(activeUser\)\)/);
+  assert.match(sync, /shouldRefreshOfflineCredentialSnapshot\(nextManifest, offlineCredentialSnapshotRevisions, isGeneralAdminUser\(activeUser\)\)/);
   assert.match(sync, /changedTables\.push\(\x27teachers\x27\)/);
-  assert.match(sync, /offlineCredentialSnapshotRevision = Number\(nextManifest\.teachers\)/);
+  assert.match(sync, /offlineCredentialSnapshotRevisions = \{\s*teachers: Number\(nextManifest\.teachers\),\s*school_settings: Number\(nextManifest\.school_settings\)\s*\}/);
 });
