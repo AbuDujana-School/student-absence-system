@@ -171,7 +171,7 @@ begin
     'كشف الرياضيات','approved','toppers-test-1','{}'::jsonb,
     '{"pass_mark":5,"grade_definitions":[]}'::jsonb,'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
     '[]'::jsonb,'unassigned_confirmed',repeat('e',64),
-    0,0,0,0,'اختبار أوائل الصفوف','اختبار أوائل الصفوف',now()
+    1,1,0,0,'اختبار أوائل الصفوف','اختبار أوائل الصفوف',now()
   ) returning id into v_transfer_math_import_id;
 
   insert into academic_performance.academic_results(
