@@ -1480,6 +1480,7 @@ function renderGradeToppersProgress(data){
  const host=$("gradeToppersProgress");host.replaceChildren();host.hidden=false;
  const expected=Number(data.expected_subject_count)||0,approved=Number(data.approved_subject_count)||0;
  const missing=Array.isArray(data.missing_pairs)?data.missing_pairs:[];
+ const missingCount=Math.max(Number(data.missing_subject_count)||0,missing.length);
  host.append(el("strong","", "التغطية الحالية: "+count(approved)+" من "+count(expected)+" زوج مادة / شعبة معتمد."));
  host.append(el("p","", "لا تُعلن أوائل هذا الصف قبل اعتماد جميع المواد المطلوبة لجميع شعبه. لا تُحتسب النتائج الناقصة أو الحالات غير المحتسبة."));
  if(missing.length){
@@ -1488,7 +1489,7 @@ function renderGradeToppersProgress(data){
    list.append(el("li","",String(item.class_name||"شعبة غير محددة")+" — "+String(item.subject_name||"مادة غير محددة")));
   }
   host.append(list);
-  if(missing.length>20)host.append(el("small","", "وتوجد "+count(missing.length-20)+" مواد / شعب إضافية بانتظار الاعتماد."));
+  if(missingCount>20)host.append(el("small","", "وتوجد "+count(missingCount-Math.min(20,missing.length))+" مواد / شعب إضافية بانتظار الاعتماد."));
  }
 }
 function renderGradeToppersRows(rows,append=false){
