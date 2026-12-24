@@ -74,7 +74,7 @@ function safeErrorCode(error:unknown):string{
  return message.match(/\bACADEMIC_[A-Z0-9_]+\b/)?.[0]||"UNEXPECTED_ERROR";
 }
 const SCOPE_ACTIONS=new Set([
- "bootstrap","roster","student_timeline","period_analytics","period_comparison","plan_list","plan_save","plan_approve","plan_action_update","plan_evidence_add","report_list","report_get","report_save","resolve_student_match","verify_teacher_assignments",
+ "bootstrap","roster","student_timeline","period_analytics","period_comparison","grade_toppers","plan_list","plan_save","plan_approve","plan_action_update","plan_evidence_add","report_list","report_get","report_save","resolve_student_match","verify_teacher_assignments",
  "create_import_batch","record_batch_error","upload_source","create_sheet_import","stage_import_rows",
  "record_import_errors","correct_result","finalize_import","import_review","import_analytics",
  "approve_import","list_imports","grade_students","student_search","grade_scale","teacher_candidates","import_detail"
@@ -575,6 +575,31 @@ async function handle(req:Request):Promise<Response>{
    });
    if(error)throw error;
    return reply(200,{analytics:data});
+  }
+  if(body.action==="grade_toppers"){
+   if(!scope.canView||(!principal.isGeneralAdmin&&!scope.isSchoolwideReader)){
+    return reply(403,{error:"لوحة أوائل الصفوف تتطلب تفويض الاطلاع المدرسي الشامل من مدير النظام العام."});
+   }
+   const periodId=String(body.period_id||"");
+   const grade=Number(body.grade);
+   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(periodId))
+    return reply(400,{error:"الفترة الدراسية غير صالحة."});
+   if(![9,10,11,12].includes(grade))
+    return reply(400,{error:"اختر الصف التاسع أو العاشر أو الحادي عشر أو الثاني عشر."});
+   const studentId=body.student_id==null||body.student_id===""?null:Number(body.student_id);
+   if(studentId!==null&&(!Number.isSafeInteger(studentId)||studentId<=0))
+    return reply(400,{error:"معرّف الطالب غير صالح."});
+   const offset=Number.isSafeInteger(Number(body.offset))?Math.max(0,Number(body.offset)):0;
+   const limit=Number.isSafeInteger(Number(body.limit))?Math.min(200,Math.max(1,Number(body.limit))):100;
+   const {data,error}=await db.rpc("academic_performance_get_grade_toppers",{
+    p_period_id:periodId,p_grade:grade,p_student_id:studentId,p_offset:offset,p_limit:limit
+   });
+   if(error)throw error;
+   if(!record(data))throw new Error("تعذر بناء قائمة أوائل الصف من النتائج المعتمدة.");
+   if(data.status==="period_not_found")return reply(404,{error:"الفترة الدراسية غير موجودة."});
+   if(studentId!==null&&!record(data.student_detail))
+    return reply(404,{error:"لا يوجد سجل لهذا الطالب ضمن نتائج الصف المحدد."});
+   return reply(200,{toppers:data});
   }
   if(body.action==="student_timeline"){
    if(!scope.canView)return reply(403,{error:"لا تملك صلاحية عرض السجل الأكاديمي."});
