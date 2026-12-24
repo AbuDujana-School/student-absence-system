@@ -107,10 +107,13 @@ async function authenticate(req:Request,action:string):Promise<Context|null>{
    p_is_subject_leader:false,p_allowed_subject_names:[]
   });
   if(schoolScopeError||!record(schoolScope))throw new Error("تعذر تحميل نطاق الاطلاع الشامل من الجدول المدرسي.");
+  const schoolClasses=stringArray(schoolScope.classes);
+  const schoolSubjects=stringArray(schoolScope.subjects);
+  const allSchoolPairs=schoolClasses.flatMap(className=>
+   schoolSubjects.map(subjectName=>className+"\u001f"+subjectName));
   scope={
    canView:true,canImport:false,canApprove:false,canManageAccess:false,schoolRead:true,
-   classes:stringArray(schoolScope.classes),subjects:stringArray(schoolScope.subjects),
-   classSubjects:stringArray(schoolScope.class_subjects),
+   classes:schoolClasses,subjects:schoolSubjects,classSubjects:allSchoolPairs,
    timetableVersionId:typeof schoolScope.active_timetable_id==="string"?schoolScope.active_timetable_id:null
   };
  }else if(!principal.isGeneralAdmin&&(principal.type==="teacher"||principal.type==="admin")&&grant?.can_view===true){
