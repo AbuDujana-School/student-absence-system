@@ -483,7 +483,7 @@ Deno.test("cloud sync fetches only the columns consumed by the local school snap
     "Generic teacher sync must never request credential verifiers");
   assert(load.includes("cachedCredentialByName") && load.includes("refreshedCredentialByName"),
     "Teacher refresh must preserve cached offline credentials or replace them only with the protected admin snapshot");
-  assert(load.includes("credentialFor(t)") && load.includes("credentialFor(row)"),
+  assert(load.includes("credentialFor(t)") && load.includes("const credentialFor = row =>"),
     "Both teacher and custom-user offline verifiers must be restored from the selected safe credential source");
   const recordMappings = load.slice(load.indexOf("if (shouldLoad('attendance'))"), load.indexOf("mergeDirtyLocalState"));
   assert((recordMappings.match(/date: r\.date_str/g) || []).length === 2, "Attendance and behavior snapshots must both retain their date_str value");
