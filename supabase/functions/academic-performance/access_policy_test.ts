@@ -203,4 +203,6 @@ Deno.test("academic stage label recognizes both section key orders",()=>{
  assertEquals(academicStageLabelForClassName("2/11"),"الصف الحادي عشر");
  assertEquals(academicStageLabelForClassName("12/4"),"الصف الثاني عشر");
  assertEquals(academicStageLabelForClassName("1/7"),"الصف السابع");\n assertEquals(academicStageLabelForClassName("8/1"),"الصف الثامن");
+ assertEquals(academicStageLabelForClassName("8/10"),"الصف العاشر");
+ assertEquals(academicStageLabelForClassName("10/8"),"الصف العاشر");
 });
