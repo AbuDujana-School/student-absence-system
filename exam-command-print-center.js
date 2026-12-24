@@ -2742,17 +2742,30 @@
     // never counted as committee-monitoring hours or unique actual supervision days.
     correctionRows.forEach(function (row) {
       var date = dateKey(row.releaseDate || row.savedReleaseDate || row.date);
-      var groupId = val(row.groupId);
-      var keys = Array.isArray(row.subjectMatchKeys) ? row.subjectMatchKeys :
-        (Array.isArray(row.matchSubjects) ? row.matchSubjects : []);
+      var rawGroupId = val(row.groupId);
+      var legacyScienceGroupIds = ['science-physics','science-chemistry','science-biology','science-environmental'];
+      // Older approved snapshots used one group ID per Science specialty. The
+      // current release validator uses the unified "science" cohort ID.
+      var groupId = legacyScienceGroupIds.includes(rawGroupId) ? 'science' : rawGroupId;
+      var subjectFallback = val(row.subjectKey || row.subjectLabel || row.examLabel || row.subject);
+      var keys = Array.isArray(row.subjectMatchKeys) ? row.subjectMatchKeys.filter(Boolean) : [];
+      if (!keys.length && Array.isArray(row.matchSubjects)) keys = row.matchSubjects.filter(Boolean);
+      if (!keys.length && subjectFallback) keys = [subjectFallback];
       var stages = Array.isArray(row.stageIds) && row.stageIds.length ? row.stageIds :
         (row.stageId ? [row.stageId] : []);
+      // Preserve the old Biology-only approval rule when reading a legacy
+      // per-specialty row without an explicit releaseScope field.
+      var releaseScope = val(row.releaseScope);
+      if (!releaseScope && legacyScienceGroupIds.includes(rawGroupId)) {
+        releaseScope = rawGroupId === 'science-biology' && subjectFallback === 'الأحياء'
+          ? 'legacy-biology' : 'science-specialty';
+      }
       if (!date || !groupId || !keys.length || !stages.length) return;
       var tokens = new Set();
       stages.forEach(function (stageId) {
         keys.forEach(function (subjectKey) {
           if (val(subjectKey)) tokens.add('__release__:' + groupId + '|' + stageId + '|' + val(subjectKey) +
-                (row.releaseScope ? '|' + val(row.releaseScope) : ''));
+                (releaseScope ? '|' + releaseScope : ''));
         });
       });
       if (!tokens.size) return;
@@ -2819,7 +2832,7 @@
     // is disabled by the browser.
     function correctionCellStyle(corrections) {
       return Array.isArray(corrections) && corrections.length
-        ? ' style="background:#dcfce7!important;background-color:#dcfce7!important;color:#166534!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;border-left:1.2mm solid #16a34a!important;"'
+        ? ' style="background:#dcfce7!important;background-color:#dcfce7!important;background-image:linear-gradient(#dcfce7,#dcfce7)!important;box-shadow:inset 0 0 0 9999px #dcfce7!important;color:#166534!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;border:1px solid #16a34a!important;border-right:1.2mm solid #16a34a!important;"'
         : '';
     }
     function reportDuration(minutes) {
@@ -2884,7 +2897,7 @@
             var corrections = Array.isArray(duty.correctionEntries) ? duty.correctionEntries : [];
             if (!duty.entries.length) {
               var correctionMarkup = corrections.length
-                ? '<strong>تصحيح</strong>' + corrections.map(function (entry) {
+                ? '<strong class="oh-correction-label">تصحيح</strong>' + corrections.map(function (entry) {
                     return '<small class="oh-correction-entry">' + esc(entry.subject) +
                       (entry.stage ? ' — ' + esc(entry.stage) : '') + '</small>';
                   }).join('')
@@ -2899,9 +2912,11 @@
                 (duty.floorMonitor ? 1 : 0) + (duty.reserve ? 1 : 0);
               if (!markerCount) return '<td class="oh-empty-day" aria-label="لا يوجد تكليف"></td>';
               if (markerCount > 1) {
-                return '<td class="oh-mixed-duty-day"' + correctionCellStyle(corrections) + '>' + correctionMarkup + floorMarkup + reserveMarkup + '</td>';
+                return '<td class="oh-mixed-duty-day"' +
+                  (corrections.length ? ' data-correction-day="true"' : '') +
+                  correctionCellStyle(corrections) + '>' + correctionMarkup + floorMarkup + reserveMarkup + '</td>';
               }
-              if (corrections.length) return '<td class="oh-correction-day"' + correctionCellStyle(corrections) + '>' + correctionMarkup + '</td>';
+              if (corrections.length) return '<td class="oh-correction-day" data-correction-day="true"' + correctionCellStyle(corrections) + '>' + correctionMarkup + '</td>';
               if (duty.floorMonitor) return '<td class="oh-floor-day">' + floorMarkup + '</td>';
               return '<td class="oh-reserve-day">' + reserveMarkup + '</td>';
             }
@@ -2922,7 +2937,9 @@
             }).filter(Boolean).join('');
             return '<td class="oh-duty-day' + (corrections.length ? ' has-correction' : '') +
               (duty.floorMonitor ? ' has-floor-monitor' : '') +
-              (duty.reserve ? ' has-reserve' : '') + '"' + correctionCellStyle(corrections) + '><div class="oh-duty">' + labels +
+              (duty.reserve ? ' has-reserve' : '') + '"' +
+              (corrections.length ? ' data-correction-day="true"' : '') +
+              correctionCellStyle(corrections) + '><div class="oh-duty">' + labels +
               corrections.map(function (entry) {
                 return '<small class="oh-correction-entry">تصحيح — ' + esc(entry.subject) +
                   (entry.stage ? ' — ' + esc(entry.stage) : '') + '</small>';
@@ -3515,6 +3532,8 @@
       '#'+ROOT_ID+' .os-page .floor-duty-table .floor-signature{width:26%!important;}',
       '#'+ROOT_ID+' .os-page .os-approvals{display:none!important;}#'+ROOT_ID+' .os-page .sig-daily-stats{display:none!important;}',
       '@media print{#'+ROOT_ID+' .os-page{width:190mm!important;height:279mm!important;min-height:279mm!important;max-height:279mm!important;margin:0!important;padding:0!important;box-shadow:none!important;overflow:hidden!important;break-after:page!important;page-break-after:always!important;}#'+ROOT_ID+' .os-page:last-child{break-after:auto!important;page-break-after:auto!important;}}',
+      '#'+ROOT_ID+' .oh-table td[data-correction-day="true"]{background:#dcfce7!important;background-color:#dcfce7!important;background-image:linear-gradient(#dcfce7,#dcfce7)!important;box-shadow:inset 0 0 0 9999px #dcfce7!important;border:1px solid #16a34a!important;border-right:1.2mm solid #16a34a!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;}',
+      '#'+ROOT_ID+' .oh-table td[data-correction-day="true"] .oh-correction-label,#'+ROOT_ID+' .oh-table td[data-correction-day="true"] .oh-correction-entry{display:block!important;background:#bbf7d0!important;background-color:#bbf7d0!important;color:#14532d!important;border:1px solid #16a34a!important;padding:.4mm .6mm!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;}',
     ].join('');
   }
   function renderRoot(html,kind) {
