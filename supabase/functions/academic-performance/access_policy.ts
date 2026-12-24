@@ -90,7 +90,7 @@ export function deriveAcademicScope(
     return {canView:false,canImport:false,canApprove:false,canManageAccess:false,isSchoolwideReader:false,classes:[],subjects:[],classSubjects:[]};
   }
   if (!grant?.can_view) {
-    return {canView:false,canImport:false,canApprove:false,canManageAccess:false,classes:[],subjects:[],classSubjects:[]};
+    return {canView:false,canImport:false,canApprove:false,canManageAccess:false,isSchoolwideReader:false,classes:[],subjects:[],classSubjects:[]};
   }
   const subjectLeader=grant.is_subject_leader===true;
   const allowed=new Set((Array.isArray(grant.allowed_subject_names)?grant.allowed_subject_names:[]).map(cleanName).filter(Boolean));
