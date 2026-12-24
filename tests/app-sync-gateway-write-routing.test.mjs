@@ -60,6 +60,8 @@ test("only non-credential roster, record, and explicitly allowlisted settings us
     Array.from(writer.APP_DATA_GATEWAY_WRITE_SETTING_KEYS).sort(),
     ["custom_categories", "duty_module"]
   );
+  assert.equal(writer.shouldUseAppDataGatewayForTable("school_settings"), true);
+  assert.equal(writer.shouldUseAppDataGatewayForTable("classes"), true);
   for (const excluded of ["teachers", "duty_reports"]) {
     assert.equal(writer.APP_DATA_GATEWAY_WRITE_TABLES.has(excluded), false);
   }
