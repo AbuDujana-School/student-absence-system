@@ -148,7 +148,7 @@ Deno.test("all non-general-admin write and raw-review API actions are explicitly
   "resolve_student_match","verify_teacher_assignments","create_import_batch","record_batch_error",
   "upload_source","create_sheet_import","stage_import_rows","record_import_errors","correct_result",
   "finalize_import","approve_import","teacher_candidates","import_detail","import_review",
-  "import_analytics","grade_students"])
+  "import_analytics","grade_students","grade_scale"])
   assertEquals(isGeneralAdminOnlyAction(action),true,action);
  for(const action of ["bootstrap","roster","student_timeline","period_analytics","period_comparison",
   "grade_toppers","report_list","report_get","list_imports","student_search","plan_list"])
