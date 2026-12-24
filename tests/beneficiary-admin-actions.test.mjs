@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const edge = readFileSync(new URL("../supabase/functions/student-affairs/index.ts", import.meta.url), "utf8");
+const academicEdge = readFileSync(new URL("../supabase/functions/academic-performance/index.ts", import.meta.url), "utf8");
 const academicScopePolicy = readFileSync(new URL("../supabase/functions/student-affairs/beneficiary_academic_scope_policy.ts", import.meta.url), "utf8");
 const academicScopePolicyTest = readFileSync(new URL("../supabase/functions/student-affairs/beneficiary_academic_scope_policy_test.ts", import.meta.url), "utf8");
 const academicScopeEditor = readFileSync(new URL("../academic-performance/beneficiary-scope.js", import.meta.url), "utf8");
@@ -184,7 +185,7 @@ test("General Admin can assign subject-wide and exact manual academic scopes fro
   assert.match(academicScopeEditor, /data-academic-pair/);
   assert.match(academicScopeEditor, /academicPerformanceExtraScopes/);
   assert.match(academicScopeEditor, /credentials: "omit"/);
-  assert.match(edge, /if\(body\.action==="scope_options"\)[\s\S]*!principal\.isGeneralAdmin/);
+  assert.match(academicEdge, /if\(body\.action==="scope_options"\)[\s\S]*!principal\.isGeneralAdmin/);
   assert.match(academicScopeExpandedMigration, /academic_performance_get_teacher_read_scope/);
   assert.match(academicScopeExpandedMigration, /p_scope_mode = 'subject_wide'/);
   assert.match(academicScopeExpandedMigration, /academicPerformanceExtraScopes/);
