@@ -9338,6 +9338,41 @@ function buildOfflineCredentialByName(teacherRows, offlineCredentialSnapshot, cu
   return credentials;
 }
 
+function mergeOwnTeacherDirectoryRow(teacherRows, user, currentDb, offlineCredentialByName) {
+  const teachers = [...(currentDb.teachers || [])];
+  const customUsers = [...(currentDb.customUsers || [])];
+  const row = (teacherRows || []).find(item => item?.name === user?.name);
+  if (!row || !user?.name) return { teachers, customUsers };
+  const credential = offlineCredentialByName.get(row.name) || { pin_hash: null, pin_salt: null };
+  if (row.role === "custom" || user.type === "custom") {
+    const index = customUsers.findIndex(item => item.name === row.name);
+    const existing = index >= 0 ? customUsers[index] : null;
+    const updated = {
+      ...(existing || {}),
+      name: row.name,
+      ...credential,
+      permissions: row.permissions || existing?.permissions || {}
+    };
+    if (index >= 0) customUsers[index] = updated;
+    else customUsers.push(updated);
+  } else {
+    const index = teachers.findIndex(item => item.name === row.name);
+    const existing = index >= 0 ? teachers[index] : null;
+    const permissions = row.permissions || existing?.permissions || {};
+    const mustChange = permissions.mustChangePin === true || row.must_change_pin === true;
+    const updated = {
+      ...(existing || {}),
+      name: row.name,
+      ...credential,
+      mustChangePin: mustChange,
+      permissions: { ...permissions, mustChangePin: mustChange }
+    };
+    if (index >= 0) teachers[index] = updated;
+    else teachers.push(updated);
+  }
+  return { teachers, customUsers };
+}
+
 function shouldRefreshOfflineCredentialSnapshot(manifest, savedRevisions, generalAdmin) {
   if (!generalAdmin || !manifest) return false;
   const teacherRevision = Number(manifest.teachers);
@@ -9572,63 +9607,32 @@ async function loadSystemDataFromCloud() {
 
     if (shouldLoad('teachers')) {
       console.info('[AUTH_TRACE] sync:map-teachers:start');
-      if (canReadTeacherDirectory(activeUser)) {
       const offlineCredentialByName = buildOfflineCredentialByName(teachersData, offlineCredentialSnapshot, db);
-      db.teachers = teachersData.filter(t => (t.role || 'teacher') === 'teacher').map(t => {
-        const p = t.permissions || {};
-        const mustChange = p.mustChangePin === true || t.must_change_pin === true;
-        return {
+      if (canReadTeacherDirectory(activeUser)) {
+        db.teachers = teachersData.filter(t => (t.role || 'teacher') === 'teacher').map(t => {
+          const p = t.permissions || {};
+          const mustChange = p.mustChangePin === true || t.must_change_pin === true;
+          return {
+            name: t.name,
+            ...(offlineCredentialByName.get(t.name) || { pin_hash: null, pin_salt: null }),
+            mustChangePin: mustChange,
+            permissions: { ...p, mustChangePin: mustChange }
+          };
+        });
+        db.customUsers = teachersData.filter(t => t.role === 'custom').map(t => ({
           name: t.name,
           ...(offlineCredentialByName.get(t.name) || { pin_hash: null, pin_salt: null }),
-          mustChangePin: mustChange,
-          permissions: { ...p, mustChangePin: mustChange }
-        };
-      });
-      db.customUsers = teachersData.filter(t => t.role === 'custom').map(t => ({
-        name: t.name,
-        ...(offlineCredentialByName.get(t.name) || { pin_hash: null, pin_salt: null }),
-        permissions: t.permissions || {}
-      }));
-      if (offlineCredentialSnapshot?.admin_pin?.hash && offlineCredentialSnapshot?.admin_pin?.salt) {
-        db.adminPin = { hash: offlineCredentialSnapshot.admin_pin.hash, salt: offlineCredentialSnapshot.admin_pin.salt };
+          permissions: t.permissions || {}
+        }));
+        if (offlineCredentialSnapshot?.admin_pin?.hash && offlineCredentialSnapshot?.admin_pin?.salt) {
+          db.adminPin = { hash: offlineCredentialSnapshot.admin_pin.hash, salt: offlineCredentialSnapshot.admin_pin.salt };
+        }
+      } else {
+        const ownDirectory = mergeOwnTeacherDirectoryRow(teachersData, activeUser, db, offlineCredentialByName);
+        db.teachers = ownDirectory.teachers;
+        db.customUsers = ownDirectory.customUsers;
       }
       console.info('[AUTH_TRACE] sync:map-teachers:done', { teachers: db.teachers.length, customUsers: db.customUsers.length });
-      } else {
-        // A teacher or limited account receives only its own metadata from the
-        // server. Update that row without replacing other cached shared-device
-        // accounts or their offline PIN verifiers.
-        const ownDirectoryRow = teachersData.find(row => row.name === activeUser?.name);
-        if (ownDirectoryRow) {
-          const offlineCredential = buildOfflineCredentialByName([ownDirectoryRow], null, db)
-            .get(ownDirectoryRow.name) || { pin_hash: null, pin_salt: null };
-          if (ownDirectoryRow.role === 'custom' || activeUser?.type === 'custom') {
-            const customIndex = (db.customUsers || []).findIndex(row => row.name === ownDirectoryRow.name);
-            const existing = customIndex >= 0 ? db.customUsers[customIndex] : null;
-            const updated = {
-              ...(existing || {}),
-              name: ownDirectoryRow.name,
-              ...offlineCredential,
-              permissions: ownDirectoryRow.permissions || {}
-            };
-            if (customIndex >= 0) db.customUsers[customIndex] = updated;
-            else (db.customUsers || (db.customUsers = [])).push(updated);
-          } else {
-            const teacherIndex = (db.teachers || []).findIndex(row => row.name === ownDirectoryRow.name);
-            const existing = teacherIndex >= 0 ? db.teachers[teacherIndex] : null;
-            const permissions = ownDirectoryRow.permissions || {};
-            const mustChange = permissions.mustChangePin === true || ownDirectoryRow.must_change_pin === true;
-            const updated = {
-              ...(existing || {}),
-              name: ownDirectoryRow.name,
-              ...offlineCredential,
-              mustChangePin: mustChange,
-              permissions: { ...permissions, mustChangePin: mustChange }
-            };
-            if (teacherIndex >= 0) db.teachers[teacherIndex] = updated;
-            else (db.teachers || (db.teachers = [])).push(updated);
-          }
-        }
-      }
     }
 
     if (shouldLoad('school_settings')) {
