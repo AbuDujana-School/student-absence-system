@@ -173,9 +173,10 @@ assert.ok(floorMonitorManager.includes('data-fm-teacher-choice') &&
   floorMonitorManager.includes('fm-check-columns') &&
   floorMonitorManager.includes('fm-candidate-group') &&
   floorMonitorManager.includes('data-teacher-name') &&
-  floorMonitorManager.includes('person.hours') &&
+  floorMonitorManager.includes("person.subject || '').trim()") &&
+  floorMonitorManager.includes("person.nat || '').trim()") &&
   reserveManager.includes('erm-check-columns'),
-  'Floor-monitor suggestions must use the same multi-select checklist pattern as reserve, showing actual directory specialties and workload.');
+  'Floor-monitor suggestions must use the same multi-select checklist pattern as reserve, showing the actual teacher name, specialty and nationality.');
 assert.ok(reserveManager.includes('id="erm-manual-names"') && floorMonitorManager.includes('value="__other__"'),
   'Manual name entry must remain available in both managers.');
 assert.ok(distributionManager.includes('!reserveDutyIds.has(teacher.id)') &&
