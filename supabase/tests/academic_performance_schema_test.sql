@@ -252,12 +252,21 @@ begin
   end if;
   v_request_context := public.academic_performance_get_request_context(7,'معلم اختبار',false,false);
   if v_request_context->'grant'->>'can_view'<>'true' or
-     jsonb_array_length(v_request_context->'scope'->'classes')<>5 or
-     jsonb_array_length(v_request_context->'scope'->'class_subjects')<>5 or
-     v_request_context->'scope'->'subjects'<>'["اللغة العربية"]'::jsonb or
+     v_request_context->'grant'->>'can_import'<>'false' or
+     v_request_context->'grant'->>'can_approve'<>'false' or
+     v_request_context->'grant'->>'is_subject_leader'<>'false' or
+     jsonb_array_length(v_request_context->'scope'->'classes')<>1 or
+     jsonb_array_length(v_request_context->'scope'->'class_subjects')<>2 or
+     v_request_context->'scope'->'subjects'<>'["الجغرافيا الإقتصادية","المهارات الحياتية"]'::jsonb or
      v_request_context->'scope'->>'active_timetable_id'<>'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' or
      v_request_context->'archive'<>'{}'::jsonb then
-    raise exception 'Combined academic request context did not return the teacher grant and bounded timetable scope: %',v_request_context;
+    raise exception 'Ordinary teacher request context must be read-only and limited to exact timetable class-subject pairs: %',v_request_context;
+  end if;
+  if not exists(
+    select 1 from academic_performance.teacher_access
+     where teacher_id=7 and can_import=true and can_approve=true and is_subject_leader=true
+  ) then
+    raise exception 'Legacy academic capability rows were rewritten instead of being safely ignored by policy';
   end if;
   perform public.academic_performance_set_teacher_access(
     7,false,false,false,false,false,'{}'::text[],'{}'::text[],'{}'::text[],'مدير الاختبار'
@@ -289,6 +298,28 @@ begin
      v_request_context->'scope'->>'active_timetable_id'<>'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' then
     raise exception 'Combined admin request context did not return the archive and active timetable: %',v_request_context;
   end if;
+  update public.teachers
+     set permissions='{"academicPerformance":true,"academicPerformanceScope":"school_read"}'::jsonb
+   where id=7;
+  v_request_context := public.academic_performance_get_request_context(7,'معلم اختبار',false,false);
+  if v_request_context->'grant'->>'academic_scope'<>'school_read' or
+     v_request_context->'grant'->>'can_view'<>'true' or
+     v_request_context->'grant'->>'can_import'<>'false' or
+     v_request_context->'grant'->>'can_approve'<>'false' or
+     v_request_context->'grant'->>'is_subject_leader'<>'false' or
+     v_request_context->'scope'<>public.academic_performance_get_request_context(null,'مدير النظام العام',true,false)->'scope' then
+    raise exception 'Explicit school-wide delegation did not grant full read-only school scope: %',v_request_context;
+  end if;
+  v_access_list := public.academic_performance_list_teacher_access();
+  if not exists(
+    select 1 from jsonb_array_elements(v_access_list->'teachers') as teacher(value)
+     where value->>'id'='7' and value->>'academic_scope'='school_read'
+       and value->>'can_view'='true' and value->>'can_import'='false'
+       and value->>'can_approve'='false'
+  ) then
+    raise exception 'Beneficiary directory did not surface the explicit school-wide read-only scope: %',v_access_list;
+  end if;
+  update public.teachers set permissions='{"academicPerformance":true}'::jsonb where id=7;
   if v_access->>'can_approve' <> 'true' or
      not (v_access->'allowed_subject_names' @> '["اللغة العربية"]'::jsonb) then
     raise exception 'Teacher academic-access RPC did not preserve explicit subject scope';
@@ -1005,6 +1036,26 @@ begin
   exception when others then
     if sqlerrm<>'ACADEMIC_SUPERVISOR_CLASS_SUBJECT_PAIR_INVALID' then raise; end if;
   end;
+  update public.teachers
+     set permissions='{"academicPerformance":true,"academicPerformanceScope":"school_read"}'::jsonb
+   where id=8;
+  v_request_context:=public.academic_performance_get_request_context(8,'مشرف زائر',false,false);
+  if v_request_context->'grant'->>'academic_scope'<>'school_read' or
+     v_request_context->'grant'->>'can_view'<>'true' or
+     v_request_context->'grant'->>'can_import'<>'false' or
+     v_request_context->'grant'->>'can_approve'<>'false' or
+     v_request_context->'grant'->>'is_supervisor'<>'false' or
+     v_request_context->'scope'<>public.academic_performance_get_request_context(null,'مدير النظام العام',true,false)->'scope' then
+    raise exception 'Custom beneficiary school-wide delegation did not resolve to full read-only scope: %',v_request_context;
+  end if;
+  v_access_list:=public.academic_performance_list_teacher_access();
+  if not exists(
+    select 1 from jsonb_array_elements(v_access_list->'teachers') as teacher(value)
+     where value->>'id'='8' and value->>'academic_scope'='school_read'
+       and value->>'can_import'='false' and value->>'can_approve'='false'
+  ) then
+    raise exception 'Custom school-wide read grant is missing from the beneficiary directory: %',v_access_list;
+  end if;
   update public.teachers set permissions='{}'::jsonb where id=8;
   v_request_context:=public.academic_performance_get_request_context(8,'مشرف زائر',false,false);
   if coalesce(v_request_context->'grant','null'::jsonb)<>'null'::jsonb
