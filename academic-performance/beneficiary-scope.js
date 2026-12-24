@@ -54,6 +54,24 @@
     }
   }
 
+  function encodeStoredPair(value) {
+    const text = String(value || "");
+    const separator = text.indexOf("\\u001f");
+    if (separator <= 0) return "";
+    return encodeURIComponent(text.slice(0, separator)) + "~" + encodeURIComponent(text.slice(separator + 1));
+  }
+
+  function decodeEditorPair(value) {
+    const text = String(value || "");
+    const separator = text.indexOf("~");
+    if (separator <= 0) return "";
+    try {
+      return decodeURIComponent(text.slice(0, separator)) + "\\u001f" + decodeURIComponent(text.slice(separator + 1));
+    } catch (_) {
+      return "";
+    }
+  }
+
   function escapeHtml(value) {
     return String(value ?? "").replace(/[&<>"']/g, char => ({
       "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
@@ -130,7 +148,7 @@
     const search = host.querySelector("[data-search]");
     if (list.dataset.loaded === "true") {
       const selected = new Set(Array.isArray(permissions?.academicPerformanceExtraScopes)
-        ? permissions.academicPerformanceExtraScopes.filter(value => typeof value === "string") : []);
+        ? permissions.academicPerformanceExtraScopes.filter(value => typeof value === "string").map(encodeStoredPair).filter(Boolean) : []);
       list.querySelectorAll("[data-academic-pair]").forEach(input => { input.checked = selected.has(input.value); });
       updateModeHint(host);
       updateCount(host);
@@ -140,7 +158,7 @@
       const rows = await loadOptions();
       if (host.dataset.targetName !== String(teacherName || "")) return;
       const selected = new Set(Array.isArray(permissions?.academicPerformanceExtraScopes)
-        ? permissions.academicPerformanceExtraScopes.filter(value => typeof value === "string") : []);
+        ? permissions.academicPerformanceExtraScopes.filter(value => typeof value === "string").map(encodeStoredPair).filter(Boolean) : []);
       if (!rows.length) {
         list.innerHTML = '<p class="text-[11px] text-amber-700 p-2">لا توجد أزواج شعب ومواد في الجدول النشط.</p>';
         list.dataset.loaded = "true";
