@@ -163,7 +163,7 @@ const GENERAL_ADMIN_ONLY_ACTIONS=new Set([
   "plan_save","plan_approve","plan_action_update","plan_evidence_add","report_save",
   "resolve_student_match","verify_teacher_assignments","create_import_batch","record_batch_error","upload_source",
   "create_sheet_import","stage_import_rows","record_import_errors","correct_result","finalize_import","approve_import",
-  "teacher_candidates","import_detail","import_review","import_analytics","grade_students","grade_scale"
+  "teacher_candidates","import_detail","import_review","import_analytics","grade_students","grade_scale","grade_scale_coverage"
 ]);
 export function isGeneralAdminOnlyAction(action:unknown):boolean{
   return typeof action==="string"&&GENERAL_ADMIN_ONLY_ACTIONS.has(action);
@@ -183,6 +183,14 @@ export function academicActionDenial(
   if(!principal.isGeneralAdmin&&isGeneralAdminOnlyAction(action))return "general_admin_only";
   if(principal.type==="custom"&&!isCustomReadOnlyAction(action))return "custom_read_only";
   return null;
+}
+export function academicStageLabelForClassName(value:unknown):string {
+  const parts=String(value??"").split("/").map(part=>part.trim());
+  const grade=parts.find(part=>/^(9|10|11|12)$/.test(part))||parts[0]||"";
+  const labels:Record<string,string>={
+    "9":"التاسع","10":"العاشر","11":"الحادي عشر","12":"الثاني عشر"
+  };
+  return labels[grade] ? "الصف "+labels[grade] : (grade ? "الصف "+grade : "");
 }
 export function validAcademicYearLabel(value:unknown):value is string {
   const match=/^(\d{4})\/(\d{4})$/.exec(String(value??"").trim());
