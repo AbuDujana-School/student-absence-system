@@ -8314,6 +8314,7 @@ const APP_DATA_GATEWAY_WRITE_CONFLICTS = {
   behaviors: "record_key",
   school_settings: "key",
 };
+const APP_DATA_GATEWAY_WRITE_SETTING_KEYS = new Set(["custom_categories", "duty_module"]);
 
 /**
  * Send only non-credential school records and the two explicitly allowlisted
@@ -8327,6 +8328,10 @@ async function appDataGatewayUpsert(table, rows, onConflictCols) {
   }
   if (APP_DATA_GATEWAY_WRITE_CONFLICTS[table] !== onConflictCols) {
     throw new Error("مفتاح حفظ جدول المدرسة غير مطابق للإعداد المعتمد.");
+  }
+  if (table === "school_settings" &&
+      (!Array.isArray(rows) || rows.some(row => !APP_DATA_GATEWAY_WRITE_SETTING_KEYS.has(row?.key)))) {
+    throw new Error("مفتاح إعدادات المدرسة غير مفعّل عبر بوابة المزامنة الآمنة.");
   }
   const token = appAuthSession?.token || readAppAuthToken();
   if (!token) throw new Error("انتهت جلسة الدخول الآمنة. أعد تسجيل الدخول قبل المزامنة.");
