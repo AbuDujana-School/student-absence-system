@@ -40,7 +40,7 @@
       cachedOptions = rows
         .filter(row => row && typeof row.class_name === "string" && typeof row.subject_name === "string")
         .map(row => ({
-          key: typeof row.key === "string" ? row.key : row.class_name + "\u001f" + row.subject_name,
+          key: encodeURIComponent(row.class_name) + "~" + encodeURIComponent(row.subject_name),
           className: row.class_name,
           subjectName: row.subject_name
         }));
@@ -56,7 +56,7 @@
 
   function encodeStoredPair(value) {
     const text = String(value || "");
-    const separator = text.indexOf("\\u001f");
+    const separator = text.indexOf("\u001f");
     if (separator <= 0) return "";
     return encodeURIComponent(text.slice(0, separator)) + "~" + encodeURIComponent(text.slice(separator + 1));
   }
@@ -66,7 +66,7 @@
     const separator = text.indexOf("~");
     if (separator <= 0) return "";
     try {
-      return decodeURIComponent(text.slice(0, separator)) + "\\u001f" + decodeURIComponent(text.slice(separator + 1));
+      return decodeURIComponent(text.slice(0, separator)) + "\u001f" + decodeURIComponent(text.slice(separator + 1));
     } catch (_) {
       return "";
     }
@@ -194,7 +194,7 @@
     const host = document.getElementById("academicPerformanceExtraScopeEditor");
     if (!host || host.dataset.ready !== "true") return null;
     return Array.from(host.querySelectorAll("[data-academic-pair]:checked"))
-      .map(input => input.value)
+      .map(input => decodeEditorPair(input.value))
       .filter(value => typeof value === "string" && value.includes("\u001f"));
   };
 })();
