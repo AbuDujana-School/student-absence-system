@@ -127,7 +127,7 @@ function applyLiveBootstrap(data){
   apNavAnalytics:canViewNav,apNavComparison:canViewNav,apNavImport:canViewNav,
   apNavFiles:data?.capabilities?.can_import===true,apNavImports:canViewNav,
   apNavTimeline:canViewNav,apNavPlans:canViewNav&&data?.principal?.type!=="custom",
-  apNavReports:canViewNav,apNavCriteria:generalAdminNav,apNavAccess:generalAdminNav
+  apNavReports:canViewNav,apNavCriteria:generalAdminNav,academicAccessNav:generalAdminNav
  };
  for(const [id,visible] of Object.entries(navVisibility)){const link=$(id);if(link)link.hidden=!visible;}
  const years=Array.isArray(data?.archive?.academic_years)?data.archive.academic_years:[];
