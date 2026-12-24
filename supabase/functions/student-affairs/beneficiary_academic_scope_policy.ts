@@ -60,14 +60,9 @@ export function canMutateBeneficiaryAcademicScope(
     permissionField(currentOverrides, "academicPerformanceExtraScopes"),
   ];
 
-  // A delegated administrator cannot edit any beneficiary record carrying an
-  // active General-Admin academic entry grant. This fail-closed rule prevents
-  // unrelated permission forms from rewriting or removing a school-read grant.
-  const hasProtectedGrant = currentFields[0].value === true || currentFields[3].value === true;
-  if (hasProtectedGrant) return false;
-
-  // Accounts without an active academic grant may still be edited for unrelated
-  // permissions, but the academic entry/scope fields (including nested overrides)
-  // must remain byte-for-byte equivalent in value and presence.
+  // Any beneficiary record may still be edited for unrelated permissions,
+  // including when an academic grant is active, provided all academic entry,
+  // scope and manual-pair fields (including nested overrides) remain unchanged.
+  // This mirrors the row-locked database guard and prevents escalation/revocation.
   return currentFields.every((field, index) => samePermissionField(field, nextFields[index]));
 }
