@@ -59,9 +59,9 @@ test("offline credential snapshot requires a current general-administrator app s
   assert.match(route, /row\.role == null \|\| row\.role === "teacher" \|\| row\.role === "custom"/);
   assert.match(route, /role: row\.role \|\| "teacher"/);
   assert.match(route, /from\("school_settings"\)\.select\("value"\)\.eq\("key", "admin_pin"\)/);
-  assert.match(route, /rowsComplete && !adminPin/);
-  assert.match(route, /row\.pin_hash === "string"/);
-  assert.match(route, /row\.pin_salt === "string"/);
+  assert.match(route, /if \(!rowsComplete \|\| !adminPin\)/);
+  assert.match(route, /typeof row\.pin_hash === "string"/);
+  assert.match(route, /typeof row\.pin_salt === "string"/);
   assert.match(route, /return reply\(200, \{ rows, admin_pin: adminPin \}\)/);
   assert.match(edge, /"Cache-Control": "no-store"/);
 });
