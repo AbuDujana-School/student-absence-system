@@ -20,7 +20,7 @@ begin
     version_id,teacher_source_name,matched_teacher_name,match_status,
     weekday,period,cell_status,class_sections,subject,source_data
   ) values(
-    v_active_timetable_id,'اسم غير مطابق','', 'unmatched',
+    v_active_timetable_id,'اسم غير مطابق',null,'unmatched',
     'الخميس',7,'teaching','["1/9"]'::jsonb,'التاريخ','{}'::jsonb
   );
 
