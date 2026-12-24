@@ -24,6 +24,7 @@ export type AcademicScope = {
   canImport: boolean;
   canApprove: boolean;
   canManageAccess: boolean;
+  schoolRead?: boolean;
   classes: string[];
   subjects: string[];
   classSubjects: string[];
@@ -81,37 +82,24 @@ export function deriveAcademicScope(
   if (!grant?.can_view) {
     return {canView:false,canImport:false,canApprove:false,canManageAccess:false,classes:[],subjects:[],classSubjects:[]};
   }
-  const subjectLeader=grant.is_subject_leader===true;
-  const allowed=new Set((Array.isArray(grant.allowed_subject_names)?grant.allowed_subject_names:[]).map(cleanName).filter(Boolean));
-  const relevant=subjectLeader
-    ? cells.filter(cell=>allowed.has(cleanName(cell.subject)))
-    : cells.filter(cell=>cleanName(cell.matched_teacher_name)===cleanName(principal.name));
+  // The normal teacher scope always follows this teacher's real timetable assignments.
+  // Legacy subject-leader grants must not broaden class visibility.
+  const relevant=cells.filter(cell=>cleanName(cell.matched_teacher_name)===cleanName(principal.name));
   const classes=new Set<string>(),subjects=new Set<string>(),pairs=new Set<string>();
-  if(subjectLeader) {
-    for(const cls of schoolClasses) if(cleanName(cls)) classes.add(cleanName(cls));
-    for(const subject of allowed) {
-      subjects.add(subject);
-      for(const cls of classes) {
-        const pair=assignmentKey(cls,subject);
-        if(pair)pairs.add(pair);
-      }
-    }
-  } else {
-    for(const cell of relevant) {
-      const subject=cleanName(cell.subject);
-      if(subject)subjects.add(subject);
-      if(Array.isArray(cell.class_sections))for(const value of cell.class_sections) {
-        const cls=cleanName(value);
-        if(cls)classes.add(cls);
-        const pair=assignmentKey(cls,subject);
-        if(pair)pairs.add(pair);
-      }
+  for(const cell of relevant) {
+    const subject=cleanName(cell.subject);
+    if(subject)subjects.add(subject);
+    if(Array.isArray(cell.class_sections))for(const value of cell.class_sections) {
+      const cls=cleanName(value);
+      if(cls)classes.add(cls);
+      const pair=assignmentKey(cls,subject);
+      if(pair)pairs.add(pair);
     }
   }
   return {
     canView:true,
-    canImport:grant.can_import===true,
-    canApprove:grant.can_approve===true&&grant.can_import===true,
+    canImport:false,
+    canApprove:false,
     canManageAccess:false,
     classes:uniqueSorted(classes),
     subjects:uniqueSorted(subjects),
@@ -125,6 +113,9 @@ export function canReadAcademicClass(scope:{canView:boolean;classes:string[]},va
 export function canReadAcademicClassSubject(scope:AcademicScope,classValue:unknown,subjectValue:unknown):boolean {
   if(!scope.canView)return false;
   if(scope.canManageAccess)return true;
+  if(scope.schoolRead===true){
+    return scope.classes.includes(cleanName(classValue))&&scope.subjects.includes(cleanName(subjectValue));
+  }
   return scope.classSubjects.includes(assignmentKey(classValue,subjectValue));
 }
 export function canImportAcademicClassSubject(scope:AcademicScope,classValue:unknown,subjectValue:unknown):boolean {
@@ -155,13 +146,25 @@ export function validateAccessGrant(input:Record<string,unknown>) {
   }else if(classes.length||pairs.length)return{ok:false,error:"class_scope_requires_supervisor"};
   return{ok:true,subjects,classes,classSubjects:pairs};
 }
-const CUSTOM_READ_ONLY_ACTIONS=new Set([
+export function effectiveAcademicPermission(permissions:Record<string,unknown>,key:string):unknown {
+  const overrides=permissions.additionalAdminOverrides;
+  if(permissions.additionalAdmin===true&&overrides&&typeof overrides==="object"&&!Array.isArray(overrides)
+    &&Object.prototype.hasOwnProperty.call(overrides,key))return (overrides as Record<string,unknown>)[key];
+  return permissions[key];
+}
+export function hasAcademicEntryPermission(permissions:Record<string,unknown>,isGeneralAdmin=false):boolean {
+  return isGeneralAdmin||effectiveAcademicPermission(permissions,"academicPerformance")===true;
+}
+export function hasAcademicSchoolReadPermission(permissions:Record<string,unknown>,isGeneralAdmin=false):boolean {
+  return !isGeneralAdmin&&hasAcademicEntryPermission(permissions,false)
+    &&effectiveAcademicPermission(permissions,"academicPerformanceScope")==="school_read";
+}
+const ACADEMIC_READ_ONLY_ACTIONS=new Set([
   "bootstrap","roster","student_timeline","period_analytics","period_comparison",
-  "report_list","report_get","list_imports","grade_students","student_search",
-  "import_review","import_analytics","import_detail"
+  "report_list","report_get","student_search"
 ]);
-export function isCustomReadOnlyAction(action:unknown):boolean {
-  return typeof action==="string"&&CUSTOM_READ_ONLY_ACTIONS.has(action);
+export function isAcademicReadOnlyAction(action:unknown):boolean {
+  return typeof action==="string"&&ACADEMIC_READ_ONLY_ACTIONS.has(action);
 }
 export function validAcademicYearLabel(value:unknown):value is string {
   const match=/^(\d{4})\/(\d{4})$/.exec(String(value??"").trim());
