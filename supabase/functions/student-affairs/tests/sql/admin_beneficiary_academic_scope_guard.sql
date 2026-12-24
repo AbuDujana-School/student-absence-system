@@ -138,7 +138,7 @@ select public.admin_manage_beneficiary_academic_guarded(
   null,null,false
 );
 
-do $
+do $$
 begin
   if not exists (
     select 1 from public.teachers
