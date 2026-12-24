@@ -187,7 +187,7 @@ Deno.test("direct plan creation API is denied to every non-general-admin princip
   assertEquals(academicActionDenial(principal,"plan_save"),"general_admin_only");
   assertEquals(academicActionDenial(principal,"plan_approve"),"general_admin_only");
   assertEquals(academicActionDenial(principal,"plan_action_update"),"general_admin_only");
-  assertEquals(academicActionDenial(principal,"plan_evidence_add"),"general_admin_only");
+  assertEquals(academicActionDenial(principal,"plan_evidence_add"),"general_admin_only");\n  assertEquals(academicActionDenial(principal,"grade_scale_coverage"),"general_admin_only");
  }
  assertEquals(academicActionDenial(generalAdmin,"plan_save"),null);
  assertEquals(academicActionDenial(schoolReader,"plan_list"),null);
