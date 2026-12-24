@@ -8359,9 +8359,13 @@ function shouldUseAppDataGatewayForTable(table) {
 
 async function robustUpsert(table, rows, onConflictCols, chunkSize = 200) {
   if (!rows || rows.length === 0) return;
+  if (table === "school_settings" &&
+      rows.some(row => !APP_DATA_GATEWAY_WRITE_SETTING_KEYS.has(row?.key))) {
+    throw new Error("مفتاح إعدادات المدرسة غير مفعّل عبر مزامنة البيانات العامة.");
+  }
   // The allowlisted roster/record tables and general-admin non-credential
-  // settings use the authenticated app-session gateway. Other settings,
-  // teacher credentials, and specialized tables retain their existing paths.
+  // settings use the authenticated app-session gateway. Delegated settings
+  // keep their existing path until their server permissions are migrated.
   // A failed gateway request is never retried through the public anon REST endpoint.
   const useGateway = shouldUseAppDataGatewayForTable(table);
   for (let i = 0; i < rows.length; i += chunkSize) {
