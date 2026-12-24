@@ -39,6 +39,12 @@ Deno.test("ungranted and custom principals have no academic scope",()=>{
   [{matched_teacher_name:"مستخدم مخصص",subject:"مادة",class_sections:["1/9"]}],["1/9"]);
  assertEquals(scope.canView,false);assertEquals(scope.classes,[]);assertEquals(scope.classSubjects,[]);
 });
+Deno.test("an explicit beneficiary entry grant is independent from a legacy teacher_access grant",()=>{
+ assertEquals(hasAcademicEntryPermission({academicPerformance:true},false),true);
+ assertEquals(hasAcademicEntryPermission({academicPerformance:true,additionalAdmin:true,
+  additionalAdminOverrides:{academicPerformance:true}},false),true);
+ assertEquals(hasAcademicEntryPermission({academicPerformance:false},false),false);
+});
 Deno.test("entry access and global read scope require explicit permission, including additional-admin overrides",()=>{
  assertEquals(hasAcademicEntryPermission({},false),false);
  assertEquals(hasAcademicEntryPermission({academicPerformance:true},false),true);

@@ -122,8 +122,10 @@ async function authenticate(req:Request,action:string):Promise<Context|null>{
    classes:schoolClasses,subjects:schoolSubjects,classSubjects:allSchoolPairs,
    timetableVersionId:typeof schoolScope.active_timetable_id==="string"?schoolScope.active_timetable_id:null
   };
- }else if(!principal.isGeneralAdmin&&(principal.type==="teacher"||principal.type==="admin")&&grant?.can_view===true){
-  // Legacy subject-leader grants must not widen a teacher's visibility.
+ }else if(!principal.isGeneralAdmin&&(principal.type==="teacher"||principal.type==="admin")
+  &&hasAcademicEntryPermission(principal.permissions,principal.isGeneralAdmin)){
+  // The explicit beneficiary permission is the entry grant. A separate legacy teacher_access row
+  // is not required for read-only access; actual class-subject visibility comes from the timetable.
   const {data:teacherScope,error:teacherScopeError}=await db.rpc("academic_performance_get_timetable_scope",{
    p_timetable_version_id:null,p_teacher_name:principal.name,p_is_general_admin:false,
    p_is_subject_leader:false,p_allowed_subject_names:[]
