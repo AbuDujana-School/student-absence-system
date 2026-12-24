@@ -3905,7 +3905,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         hoursCombined.duties.get("id:official-print-6|2026/12/20")?.floorMonitor === true &&
         hoursCombined.roster.find(teacher => teacher.id === "official-print-6")?.actualDutyCount === 0 &&
         hoursCombined.roster.find(teacher => teacher.id === "official-print-6")?.actualMinutes === 0,
-      hoursHasGreenCorrectionCell: hours.includes('<td class="oh-correction-day">'),
+      hoursHasGreenCorrectionCell: hours.includes('<td class="oh-correction-day" style="background:#dcfce7!important;'),
       hoursHasRoseFloorCell: hours.includes('<td class="oh-floor-day">'),
       hoursShowsSeparatedCategories: hours.includes("ساعات المراقبة (9–11)") &&
         hours.includes("مراقبة الثاني عشر") && hours.includes("إجمالي الساعات"),
