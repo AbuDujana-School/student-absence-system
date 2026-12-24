@@ -118,7 +118,14 @@ Deno.test("only the General System Admin may grant or change academic-performanc
   if (canMutateBeneficiaryAcademicScope(false, "update",
     { academicPerformance: true, academicPerformanceScope: "school_read" },
     { academicPerformance: true, academicPerformanceScope: "school_read", reports: true })) {
-    throw new Error("An unchanged General-Admin academic grant was not preserved during an unrelated permission update");
+    throw new Error("A delegated administrator edited a beneficiary record carrying an active General-Admin academic grant");
+  }
+  if (canMutateBeneficiaryAcademicScope(false, "update",
+    { academicPerformance: false, academicPerformanceScope: "assigned",
+      additionalAdminOverrides: { academicPerformance: true, academicPerformanceScope: "school_read" } },
+    { academicPerformance: false, academicPerformanceScope: "assigned",
+      additionalAdminOverrides: { academicPerformance: true, academicPerformanceScope: "school_read", reports: true } })) {
+    throw new Error("A delegated administrator edited a beneficiary protected by a nested school-wide academic grant");
   }
   if (!canMutateBeneficiaryAcademicScope(false, "update",
     { academicPerformance: false, academicPerformanceScope: "assigned" },
