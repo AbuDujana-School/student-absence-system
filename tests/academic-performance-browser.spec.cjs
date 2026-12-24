@@ -842,6 +842,7 @@ test("grade-wide toppers rank by raw final subject totals and open a full studen
  await expect(rows.nth(0)).toContainText("طالب المجموع الأعلى");
  await expect(rows.nth(0)).toContainText(/(100|١٠٠)/);
  await expect(rows.nth(0)).toContainText("33.33%");
+ await expect(rows.nth(0).locator("td").nth(2).locator("bdi")).toHaveAttribute("dir","ltr");
  await expect(rows.nth(1)).toContainText("طالب النسبة الأعلى");
  await expect(rows.nth(1)).toContainText(/(70|٧٠)/);
  await expect(rows.nth(1)).toContainText("100.00%");
@@ -852,6 +853,7 @@ test("grade-wide toppers rank by raw final subject totals and open a full studen
  await expect(page.locator("#certificateRank")).toContainText(/(1|١)/);
  await expect(page.locator("#certificateStudentName")).toHaveText("طالب المجموع الأعلى");
  await expect(page.locator("#certificateClassName")).toContainText("التاسع");
+ await expect(page.locator("#certificateClassName bdi")).toHaveAttribute("dir","ltr");
  await expect(page.locator("#certificateSubjects tr")).toHaveCount(2);
  await expect(page.locator("#certificateSubjects")).toContainText("اللغة العربية");
  await expect(page.locator("#certificateSubjects")).toContainText("الرياضيات");

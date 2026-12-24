@@ -1519,7 +1519,9 @@ function renderGradeToppersRows(rows,append=false){
   const nameCell=document.createElement("td"),open=el("button","ap-topper-student-button",student.student_name||"اسم غير متاح");
   open.type="button";open.addEventListener("click",()=>void loadTopperCertificate(Number(student.student_id)));
   nameCell.append(open);tr.append(nameCell);
-  tr.append(el("td","",student.class_name||"—"));
+  const classCell=document.createElement("td"),classDirection=document.createElement("bdi");
+  classDirection.setAttribute("dir","ltr");classDirection.textContent=String(student.class_name||"—");
+  classCell.append(classDirection);tr.append(classCell);
   tr.append(el("td","ap-topper-total",student.total_score==null?"—":count(Number(student.total_score))));
   tr.append(el("td","",student.max_total_score==null?"—":count(Number(student.max_total_score))));
   tr.append(el("td","ap-topper-percentage",student.percentage==null?"—":Number(student.percentage).toFixed(2)+"%"));
@@ -1606,7 +1608,9 @@ async function loadTopperCertificate(studentId){
    throw new Error("لا يمكن إصدار شهادة لهذا الطالب قبل اكتمال جميع المواد المطلوبة واعتمادها.");
   $("certificateRank").textContent=count(detail.rank);
   $("certificateStudentName").textContent=detail.student_name||"اسم غير متاح";
-  $("certificateClassName").textContent="الصف "+gradeLabel(grade)+" — "+String(detail.class_name||"—");
+  const certificateClass=$("certificateClassName");certificateClass.replaceChildren(document.createTextNode("الصف "+gradeLabel(grade)+" — "));
+  const certificateClassCode=document.createElement("bdi");certificateClassCode.setAttribute("dir","ltr");
+  certificateClassCode.textContent=String(detail.class_name||"—");certificateClass.append(certificateClassCode);
   $("certificatePeriodLabel").textContent=gradeTopperPeriodLabel();
   $("certificateTotalScore").textContent=count(Number(detail.total_score));
   $("certificateMaxScore").textContent=count(Number(detail.max_total_score));
