@@ -600,6 +600,25 @@ test("premium academic workspace adapts its navigation and mobile side drawer ac
  await expect(page.locator("#excelFiles")).toBeAttached();
  await expect(page.locator("#processFiles")).toBeVisible();
  await expect(page.locator("#studentHistoryPanel")).toBeVisible();
+
+ await page.setViewportSize({width:844,height:390});
+ const landscape=await page.evaluate(()=>({
+  position:getComputedStyle(document.querySelector(".ap-sidebar")).position,
+  rect:document.querySelector(".ap-sidebar").getBoundingClientRect().toJSON(),
+  navOverflowY:getComputedStyle(document.querySelector(".ap-side-nav")).overflowY,
+  width:document.documentElement.clientWidth,
+  scroll:document.documentElement.scrollWidth
+ }));
+ expect(landscape.position).toBe("fixed");
+ expect(landscape.rect.top).toBeLessThanOrEqual(1);
+ expect(landscape.rect.height).toBeGreaterThanOrEqual(389);
+ expect(landscape.navOverflowY).toBe("auto");
+ expect(landscape.scroll).toBeLessThanOrEqual(landscape.width);
+ await page.locator("#apSidebarToggle").click();
+ await expect(page.locator("#apSidebar")).toHaveClass(/is-open/);
+ await expect(page.locator("#apSidebarBackdrop")).toBeVisible();
+ await page.keyboard.press("Escape");
+ await expect(page.locator("#apSidebar")).not.toHaveClass(/is-open/);
 });
 
 
