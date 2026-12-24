@@ -153,7 +153,7 @@ test("only the General System Admin may grant or change academic-performance sco
   assert.ok(createStart >= 0 && updateStart > createStart && sessionStart > updateStart);
   const createHandler = edge.slice(createStart, updateStart);
   const updateHandler = edge.slice(updateStart, sessionStart);
-  assert.match(createHandler, /canMutateBeneficiaryAcademicScope\([\s\S]*"create"[\s\S]*permissions\)/);
+  assert.match(createHandler, /canMutateBeneficiaryAcademicScope\([\s\S]*"create"[\s\S]*permissions[\s\S]*\)\s*\)/);
   assert.match(updateHandler, /canMutateBeneficiaryAcademicScope\([\s\S]*"update"[\s\S]*target\.permissions[\s\S]*permissions[\s\S]*\)\s*\)/);
   assert.match(createHandler, /منح صلاحية التحصيل الدراسي ونطاق الاطلاع مخصص لمدير النظام العام/);
   assert.match(updateHandler, /منح صلاحية التحصيل الدراسي ونطاق الاطلاع مخصص لمدير النظام العام/);
