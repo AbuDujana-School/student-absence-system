@@ -768,6 +768,7 @@ test("improvement plans stay drafts until approval and retain action evidence",a
  await expect(evidenceNote).toHaveValue("تم توثيق نتائج المتابعة");
  await evidenceButton.click();
  expect(planEvidenceDialog,"unexpected plan dialog: "+planDialogs.join(" | ")).toBeNull();
+ await expect(page.locator("#improvementPlansStatus"),"evidence handler result: "+await page.locator("#improvementPlansStatus").textContent()).toContainText("جارٍ حفظ الشاهد");
  await expect.poll(()=>evidenceRequests).toBe(1);
  await expect(page.locator("#improvementPlansStatus")).toContainText("تم حفظ الشاهد");
  expect(planEvidenceDialog).toBeNull();

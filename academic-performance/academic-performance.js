@@ -1179,7 +1179,12 @@ function renderImprovementPlans(plans){
    evidenceNote.addEventListener("input",()=>setImprovementPlanActionDraft(action.id,{evidenceNote:evidenceNote.value}));
    const canAddEvidence=canApprove&&["approved","in_progress","completed"].includes(plan.status);
    kind.disabled=!canAddEvidence;evidenceNote.disabled=!canAddEvidence;addEvidence.disabled=!canAddEvidence;
-   addEvidence.type="button";addEvidence.addEventListener("click",()=>{void addPlanEvidence(action.id,kind.value,evidenceNote.value);});
+   addEvidence.type="button";addEvidence.addEventListener("click",()=>{
+    const currentEvidence=item.querySelector(".ap-plan-evidence");
+    const currentType=currentEvidence?.querySelector("input")?.value||"";
+    const currentNote=currentEvidence?.querySelector("textarea")?.value||"";
+    void addPlanEvidence(action.id,currentType,currentNote);
+   });
    evidence.append(kind,evidenceNote,addEvidence);item.append(evidence);
    for(const entry of action.evidence||[])evidenceList.append(el("p","",String(entry.evidence_type||"شاهد")+" • "+String(entry.evidence_note||"")));
    item.append(evidenceList);actions.append(item);
@@ -1204,8 +1209,12 @@ async function updatePlanAction(actionId,status,resultNote){
 }
 async function addPlanEvidence(actionId,evidenceType,evidenceNote){
  const kind=String(evidenceType||"").trim(),note=String(evidenceNote||"").trim();
- if(kind.length<2||note.length<2){$("improvementPlansStatus").textContent="اكتب نوع الشاهد ووصفه قبل الحفظ.";return;}
+ if(kind.length<2||note.length<2){
+  $("improvementPlansStatus").textContent="اكتب نوع الشاهد ووصفه قبل الحفظ (النوع: "+kind.length+"، الوصف: "+note.length+").";
+  return;
+ }
  const periodId=$("academicTerm").value;
+ $("improvementPlansStatus").textContent="جارٍ حفظ الشاهد…";
  try{
   const response=await academicRequest("plan_evidence_add",{
    action_id:actionId,evidence_type:kind,evidence_note:note
