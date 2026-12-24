@@ -130,15 +130,17 @@ function applyLiveBootstrap(data){
  if(ACADEMIC_EMBEDDED_ADMIN_MODE&&!isGeneralAdmin)throw new Error("مركز قيادة التحصيل الدراسي متاح لمدير النظام العام فقط.");
  document.body.classList.toggle("ap-embedded-admin",canManage&&ACADEMIC_EMBEDDED);
  document.body.classList.toggle("ap-readonly-view",canView&&!canManage);
- $("academicAccessNav").hidden=!canManage;
- $("academicAccessPanel").hidden=!canManage;
+ // Access grants are managed only in the main app under Beneficiaries > Permissions.
+ $("academicAccessNav").hidden=true;
+ $("academicAccessPanel").hidden=true;
  $("legacyAcademicAccessNav").hidden=true;
  $("apAdminNavGroup").hidden=!canManage;
+ $("academicSubjectsPanel").hidden=!canManage;
  const navVisibility={
   apNavAnalytics:canView,apNavComparison:canView,apNavImport:canManage,
-  apNavFiles:canManage,apNavImports:canManage,
-  apNavTimeline:canView,apNavPlans:canView,
-  apNavReports:canView,apNavCriteria:canManage,academicAccessNav:canManage
+  apNavFiles:canManage,apNavImports:canManage,apNavTimeline:canView,
+  apNavPlans:canView,apNavReports:canView,apNavCriteria:canManage,
+  apNavSubjects:canManage,academicAccessNav:false
  };
  for(const [id,visible] of Object.entries(navVisibility)){const link=$(id);if(link)link.hidden=!visible;}
  $("importWorkspace").hidden=!canManage;
@@ -148,6 +150,7 @@ function applyLiveBootstrap(data){
  $("importsPanel").hidden=!canManage;
  $("planDraftForm").hidden=!canManage;
  $("gradeScalePanel").hidden=!canManage;
+ $("academicSubjectsPanel").hidden=!canManage;
  $("periodComparisonPanel").hidden=!canView;
  $("improvementPlansPanel").hidden=!canView;
  $("academicReportsPanel").hidden=!canView;
@@ -159,7 +162,8 @@ function applyLiveBootstrap(data){
    link.hidden=(!canManage&&["#importWorkspace","#importsPanel"].includes(href))||
     (href==="#improvementPlansPanel"&&!canView)||(href==="#academicReportsPanel"&&!canView)||
     (href==="#studentHistoryPanel"&&!canView)||(href==="#periodAnalyticsPanel"&&!canView)||
-    (href==="#periodComparisonPanel"&&!canView);
+    (href==="#periodComparisonPanel"&&!canView)||
+    (href==="#academicSubjectsPanel"&&!canManage)||href==="#academicAccessPanel";
   }
  }
  const years=Array.isArray(data?.archive?.academic_years)?data.archive.academic_years:[];
