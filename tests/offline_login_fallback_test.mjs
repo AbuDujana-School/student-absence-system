@@ -210,7 +210,7 @@ test("limited teacher sync updates only the signed-in account and preserves othe
     "function mergeOwnTeacherDirectoryRow(teacherRows, user, currentDb, offlineCredentialByName)",
     "function shouldRefreshOfflineCredentialSnapshot("
   );
-  const mergeOwn = new Function(source + "\\nreturn mergeOwnTeacherDirectoryRow;")();
+  const mergeOwn = new Function(source + "\nreturn mergeOwnTeacherDirectoryRow;")();
   const currentDb = {
     teachers: [
       { name: "QA_TEACHER_A", pin_hash: "cached-a", pin_salt: "salt-a", permissions: { category: "قديم" } },
