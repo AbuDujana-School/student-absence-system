@@ -252,20 +252,28 @@ begin
   end if;
   v_request_context := public.academic_performance_get_request_context(7,'معلم اختبار',false,false);
   if v_request_context->'grant'->>'can_view'<>'true' or
-     jsonb_array_length(v_request_context->'scope'->'classes')<>5 or
-     jsonb_array_length(v_request_context->'scope'->'class_subjects')<>5 or
-     v_request_context->'scope'->'subjects'<>'["اللغة العربية"]'::jsonb or
+     v_request_context->'grant'->>'can_import'<>'false' or
+     v_request_context->'grant'->>'can_approve'<>'false' or
+     v_request_context->'grant'->>'is_subject_leader'<>'false' or
+     jsonb_array_length(v_request_context->'scope'->'classes')<>1 or
+     jsonb_array_length(v_request_context->'scope'->'class_subjects')<>2 or
+     not (v_request_context->'scope'->'class_subjects' ? ('1/11'||chr(31)||'الجغرافيا الإقتصادية')) or
+     not (v_request_context->'scope'->'class_subjects' ? ('1/11'||chr(31)||'المهارات الحياتية')) or
      v_request_context->'scope'->>'active_timetable_id'<>'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' or
      v_request_context->'archive'<>'{}'::jsonb then
-    raise exception 'Combined academic request context did not return the teacher grant and bounded timetable scope: %',v_request_context;
+    raise exception 'Combined academic request context must ignore legacy write flags and return only exact teacher timetable pairs: %',v_request_context;
   end if;
+  -- Legacy teacher_access capability rows are retained for history, but can
+  -- neither widen the teacher's timetable scope nor revoke the main-app entry
+  -- permission. Only the General Admin-managed entry permission controls access.
   perform public.academic_performance_set_teacher_access(
     7,false,false,false,false,false,'{}'::text[],'{}'::text[],'{}'::text[],'مدير الاختبار'
   );
   v_request_context := public.academic_performance_get_request_context(7,'معلم اختبار',false,false);
-  if v_request_context->'grant'->>'can_view'<>'false' or
-     jsonb_array_length(v_request_context->'scope'->'classes')<>0 then
-    raise exception 'Explicitly disabling teacher view must override the main-app view-only fallback: %',v_request_context;
+  if v_request_context->'grant'->>'can_view'<>'true' or
+     v_request_context->'grant'->>'can_import'<>'false' or
+     jsonb_array_length(v_request_context->'scope'->'class_subjects')<>2 then
+    raise exception 'Legacy teacher_access toggles overrode the main-app assigned read-only scope: %',v_request_context;
   end if;
   delete from academic_performance.teacher_access where teacher_id=7;
   v_request_context := public.academic_performance_get_request_context(7,'معلم اختبار',false,false);
