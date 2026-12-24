@@ -25938,17 +25938,21 @@ test("actual-hours print restores legacy Science correction rows and keeps green
   await expect(page.locator("#official-print-preview-dialog")).toBeVisible();
   const preview = page.frameLocator('iframe[title="معاينة المستند الرسمي قبل الطباعة"]')
     .locator("#official-exam-print-root");
-  const screenBackgrounds = await preview.locator('td[data-correction-day="true"]')
+  const correctionCells = preview.locator(
+    'td.oh-correction-day,td.oh-duty-day.has-correction,td.oh-mixed-duty-day.has-correction'
+  );
+  const screenBackgrounds = await correctionCells
     .evaluateAll(cells => cells.map(cell => getComputedStyle(cell).backgroundColor));
-  expect(screenBackgrounds).toContain("rgb(220, 252, 231)");
+  expect(screenBackgrounds.length).toBeGreaterThanOrEqual(4);
+  expect(screenBackgrounds.every(color => color === "rgb(220, 252, 231)")).toBe(true);
   await page.emulateMedia({ media: "print" });
-  const printStyles = await preview.locator('td[data-correction-day="true"]')
+  const printStyles = await correctionCells
     .evaluateAll(cells => cells.map(cell => ({
       background: getComputedStyle(cell).backgroundColor,
       borderRight: getComputedStyle(cell).borderRightColor,
       printColorAdjust: getComputedStyle(cell).printColorAdjust
     })));
-  expect(printStyles.length).toBeGreaterThan(0);
+  expect(printStyles.length).toBeGreaterThanOrEqual(4);
   expect(printStyles.every(item => item.background === "rgb(220, 252, 231)")).toBe(true);
   expect(printStyles.every(item => item.borderRight === "rgb(22, 163, 74)")).toBe(true);
   await page.emulateMedia({ media: "screen" });
