@@ -140,6 +140,7 @@ test("generates, saves and reopens a scoped academic report without eager archiv
  await page.locator("#reportType").selectOption("overall");
  await page.getByRole("button",{name:"إنشاء التقرير"}).click();
  await expect(page.locator("#academicReportOutput")).toContainText("التقرير العام للتحصيل الدراسي");
+ await expect(page.locator("#academicReportOutput")).toContainText("مدرسة أبو دجانة الأنصاري للبنين (9–12)");
  await expect(page.locator("#academicReportOutput")).toContainText("85");
  await expect(page.locator("#academicReportOutput")).toContainText("التحصيل حسب المادة");
  const wordDownloadPromise=page.waitForEvent("download");
