@@ -14028,7 +14028,7 @@ function renderCustomUsersList() {
   if (academicScope) academicScope.disabled = !isGeneralAdminUser(activeUser) || !academicEntry?.checked;
   if (academicEntry && academicScope) academicEntry.onchange = () => {
     academicScope.disabled = !isGeneralAdminUser(activeUser) || !academicEntry.checked;
-    if (!academicEntry.checked) academicScope.value = 'assigned';
+    academicScope.value = 'school_read';
   };
   c.innerHTML = '';
   if (!db.customUsers || db.customUsers.length === 0) { c.innerHTML = `<div class="text-center py-4 text-slate-400 text-xs font-bold">لا مستخدمون.</div>`; return; }
@@ -14061,7 +14061,7 @@ async function editCustomAcademicPermissions(idx) {
   // academic scope is the explicitly granted, read-only school-wide view.
   scope.value = 'school_read';
   scope.disabled = !entry.checked;
-  entry.addEventListener('change', () => { scope.disabled = !entry.checked; if (!entry.checked) scope.value = 'assigned'; });
+  entry.addEventListener('change', () => { scope.disabled = !entry.checked; scope.value = 'school_read'; });
   const close = () => modal.remove();
   modal.querySelector('[data-close]').addEventListener('click', close);
   modal.querySelector('[data-cancel]').addEventListener('click', close);
