@@ -7,6 +7,11 @@ on:
       - "supabase/config.toml"
       - "tests/academic-performance-import.test.mjs"
       - "tests/academic-performance-browser.spec.cjs"
+      - "tests/beneficiary-admin-actions.test.mjs"
+      - "supabase/functions/student-affairs/beneficiary_academic_scope_policy.ts"
+      - "supabase/functions/student-affairs/beneficiary_academic_scope_policy_test.ts"
+      - "supabase/functions/student-affairs/index.ts"
+      - "supabase/migrations/20261224030000_admin_beneficiary_scope_atomic_guard.sql"
       - "supabase/migrations/*academic_performance*"
       - "supabase/migrations/20261223150000_academic_performance_import_workflow.sql"
       - "supabase/migrations/20261223180000_academic_batch_errors_and_context.sql"
@@ -60,6 +65,7 @@ jobs:
           node --check academic-performance/academic-performance.js
           node --check tests/academic-performance-import.test.mjs
           node --check tests/academic-performance-browser.spec.cjs
+          node --test tests/beneficiary-admin-actions.test.mjs
       - name: Run import core regression tests
         run: node --test tests/academic-performance-import.test.mjs
       - name: Install isolated browser test dependencies
@@ -77,6 +83,7 @@ jobs:
           set -euo pipefail
           deno check --allow-import=jsr.io supabase/functions/academic-performance/index.ts supabase/functions/academic-performance/workbook_parser_test.ts
           deno test supabase/functions/academic-performance/access_policy_test.ts
+          deno test supabase/functions/student-affairs/beneficiary_academic_scope_policy_test.ts
           deno test supabase/functions/academic-performance/workbook_parser_test.ts
 
       - name: Verify module isolation
@@ -188,6 +195,10 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261224020000_academic_performance_grade_toppers.sql
       - name: Fix deterministic grade-scale scope precedence for import snapshots
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261224040000_academic_grade_scale_scope_precedence.sql
+      - name: Add atomic beneficiary academic access guard
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261224030000_admin_beneficiary_scope_atomic_guard.sql
+      - name: Add explicit assigned, first-teacher and manual academic read scopes
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261224050000_academic_performance_explicit_read_scopes.sql
       - name: Verify RLS, private source storage, immutable snapshots, RPC grants, matching, approval, identity and version replacement
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/academic_performance_schema_test.sql
       - name: Verify delegated read scope and legacy teacher write-grant isolation
