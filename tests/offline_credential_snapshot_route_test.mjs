@@ -47,7 +47,8 @@ test("offline credential snapshot requires a current general-administrator app s
 test("the browser requests full offline credentials only when the general administrator refreshes the teacher directory", () => {
   assert.match(html, /if \(shouldLoad\('teachers'\) && isGeneralAdminUser\(activeUser\)\)/);
   assert.match(html, /action: "app_offline_login_credentials_read"/);
-  assert.match(html, /cachedCredentialByName/);
-  assert.match(html, /offlineCredentialSnapshot\s*\?\s*refreshedCredentialByName\.get\(row\.name\)\s*:\s*cachedCredentialByName\.get\(row\.name\)/);
-  assert.match(html, /credentialFor\(t\)/);
+  assert.match(html, /buildOfflineCredentialByName\(teachersData, offlineCredentialSnapshot, db\)/);
+  assert.match(html, /offlineCredentialByName\.get\(t\.name\)/);
+  assert.match(html, /offlineCredentialByName\.get\(u\.name\)/);
+  assert.match(html, /hasCompleteOfflineCredentialSnapshot\(teachers, credentialSnapshot\)/);
 });
