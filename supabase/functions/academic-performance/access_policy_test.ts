@@ -75,7 +75,7 @@ Deno.test("viewer action allowlist excludes every mutation and import-review ope
   "teacher_access_update","subject_create","subject_sync"])
   assertEquals(isAcademicViewerAction(action),false,action);
 });
-Deno.test("custom supervisor receives only explicit class-subject pairs and remains read-only",()=>
+Deno.test("custom supervisor receives only explicit class-subject pairs and remains read-only",()=>{
  const scope=deriveAcademicScope({type:"custom",name:"مشرف زائر",teacherId:8},{
   can_view:true,can_import:false,can_approve:false,is_supervisor:true,
   allowed_class_names:["1/9","2/9"],allowed_subject_names:["اللغة العربية"],
