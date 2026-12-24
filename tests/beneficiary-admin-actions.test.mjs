@@ -4,7 +4,11 @@ import { readFileSync } from "node:fs";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const edge = readFileSync(new URL("../supabase/functions/student-affairs/index.ts", import.meta.url), "utf8");
+const academicEdge = readFileSync(new URL("../supabase/functions/academic-performance/index.ts", import.meta.url), "utf8");
 const academicScopePolicy = readFileSync(new URL("../supabase/functions/student-affairs/beneficiary_academic_scope_policy.ts", import.meta.url), "utf8");
+const academicScopePolicyTest = readFileSync(new URL("../supabase/functions/student-affairs/beneficiary_academic_scope_policy_test.ts", import.meta.url), "utf8");
+const academicScopeEditor = readFileSync(new URL("../academic-performance/beneficiary-scope.js", import.meta.url), "utf8");
+const academicScopeExpandedMigration = readFileSync(new URL("../supabase/migrations/20261224050000_academic_performance_explicit_read_scopes.sql", import.meta.url), "utf8");
 const integration = readFileSync(new URL("../exam-control-integration.js", import.meta.url), "utf8");
 const migration = readFileSync(new URL("../supabase/migrations/20261129180000_admin_beneficiary_management.sql", import.meta.url), "utf8");
 const academicScopeGuardMigration = readFileSync(new URL("../supabase/migrations/20261224030000_admin_beneficiary_scope_atomic_guard.sql", import.meta.url), "utf8");
@@ -170,6 +174,29 @@ test("only the General System Admin may grant or change academic-performance sco
   assert.match(updateHandler, /منح صلاحية التحصيل الدراسي ونطاق الاطلاع مخصص لمدير النظام العام/);
   assert.match(academicScopePolicy, /additionalAdminOverrides/);
   assert.match(academicScopePolicy, /academicPerformanceScope/);
+});
+
+test("General Admin can assign subject-wide and exact manual academic scopes from Beneficiary Permissions", () => {
+  assert.match(html, /option value="subject_wide"/);
+  assert.match(html, /window\.renderAcademicBeneficiaryScopeEditor\?\.\(p, t\.name\)/);
+  assert.match(html, /getAcademicBeneficiaryExtraScopes/);
+  assert.match(html, /academicPerformanceExtraScopes/);
+  assert.match(academicScopeEditor, /action: "scope_options"/);
+  assert.match(academicScopeEditor, /data-academic-pair/);
+  assert.match(academicScopeEditor, /academicPerformanceExtraScopes/);
+  assert.match(academicScopeEditor, /credentials: "omit"/);
+  assert.match(academicEdge, /if\(body\.action==="scope_options"\)[\s\S]*!principal\.isGeneralAdmin/);
+  assert.match(academicScopeExpandedMigration, /academic_performance_get_teacher_read_scope/);
+  assert.match(academicScopeExpandedMigration, /v_mode = 'subject_wide'/);
+  assert.match(academicScopeExpandedMigration, /academicPerformanceExtraScopes/);
+  assert.match(academicScopeExpandedMigration, /is distinct from \(p_permissions -> 'academicPerformanceExtraScopes'\)/);
+});
+
+test("non-General-Admin beneficiary edits preserve manual academic scopes and reject nested changes", () => {
+  assert.match(academicScopePolicy, /JSON\.stringify\(left\.value\) === JSON\.stringify\(right\.value\)/);
+  assert.match(academicScopePolicy, /academicPerformanceExtraScopes/);
+  assert.match(academicScopePolicyTest, /cannot add, remove or rewrite manual academic class-subject scopes/);
+  assert.match(academicScopePolicyTest, /nested additional-admin overrides cannot mutate or create academic scope/);
 });
 
 test("academic command center iframe is discarded when the app logs out", () => {

@@ -64,6 +64,59 @@ Deno.test("explicit school-wide read sees all timetable pairs without manufactur
  assertEquals(canImportAcademicClassSubject(scope,"9/1","الرياضيات"),false);
 });
 
+
+Deno.test("first-teacher subject-wide scope expands only the subjects currently taught across grades 9-12",()=>{
+ const cells=[
+  {matched_teacher_name:"معلم أول",subject:"اللغة العربية",class_sections:["1/9"]},
+  {matched_teacher_name:"معلم آخر",subject:"اللغة العربية",class_sections:["2/9","1/10","1/11","1/12"]},
+  {matched_teacher_name:"معلم أول",subject:"الرياضيات",class_sections:["2/9"]},
+  {matched_teacher_name:"معلم آخر",subject:"الرياضيات",class_sections:["2/10"]},
+  {matched_teacher_name:"معلم علوم",subject:"الكيمياء",class_sections:["1/12"]}
+ ];
+ const scope=deriveAcademicScope(
+  {type:"teacher",name:"معلم أول"},
+  {can_view:true,is_subject_wide_reader:true,allowed_subject_names:["اللغة العربية"]},
+  cells,["1/9","2/9","1/10","2/10","1/11","1/12"]
+ );
+ assertEquals(scope.canView,true);
+ assertEquals(scope.isSchoolwideReader,false);
+ assertEquals(scope.isSubjectWideReader,true);
+ assertEquals(scope.canImport,false);
+ assertEquals(scope.canApprove,false);
+ assertEquals(scope.classSubjects,[
+  "1/10\u001fاللغة العربية","1/11\u001fاللغة العربية",
+  "1/12\u001fاللغة العربية","1/9\u001fاللغة العربية","2/9\u001fاللغة العربية"
+ ]);
+ assertEquals(canReadAcademicClassSubject(scope,"1/12","اللغة العربية"),true);
+ assertEquals(canReadAcademicClassSubject(scope,"2/10","اللغة العربية"),false);
+ assertEquals(canReadAcademicClassSubject(scope,"1/12","الكيمياء"),false);
+ assertEquals(canReadAcademicClassSubject(scope,"1/10","الرياضيات"),false);
+});
+
+Deno.test("manual academic additions accept only exact timetable class-subject pairs",()=>{
+ const cells=[
+  {matched_teacher_name:"معلم عادي",subject:"اللغة الإنجليزية",class_sections:["1/9"]},
+  {matched_teacher_name:"معلم آخر",subject:"اللغة الإنجليزية",class_sections:["1/10","1/12"]},
+  {matched_teacher_name:"معلم آخر",subject:"الرياضيات",class_sections:["1/10"]}
+ ];
+ const scope=deriveAcademicScope(
+  {type:"teacher",name:"معلم عادي"},
+  {can_view:true,allowed_class_subjects:[
+   "1/10\u001fاللغة الإنجليزية","1/12\u001fاللغة الإنجليزية",
+   "1/10\u001fمادة غير موجودة","2/9\u001fاللغة الإنجليزية"
+  ]},
+  cells,["1/9","1/10","1/12"]
+ );
+ assertEquals(scope.classSubjects,[
+  "1/10\u001fاللغة الإنجليزية","1/12\u001fاللغة الإنجليزية","1/9\u001fاللغة الإنجليزية"
+ ]);
+ assertEquals(canReadAcademicClassSubject(scope,"1/10","اللغة الإنجليزية"),true);
+ assertEquals(canReadAcademicClassSubject(scope,"1/10","الرياضيات"),false);
+ assertEquals(canReadAcademicClassSubject(scope,"2/9","اللغة الإنجليزية"),false);
+ assertEquals(scope.canImport,false);
+ assertEquals(scope.canApprove,false);
+});
+
 Deno.test("legacy subject-leader flags cannot widen reading beyond the principal's own timetable assignments",()=>{
  const scope=deriveAcademicScope(
   {type:"teacher",name:"أحمد"},
@@ -142,20 +195,20 @@ Deno.test("custom read-only allowlist includes viewing plans but excludes upload
  assertEquals(isCustomReadOnlyAction("plan_list"),true);
  assertEquals(isCustomReadOnlyAction("grade_toppers"),true);
  for(const action of ["plan_save","plan_approve","plan_action_update","plan_evidence_add",
-  "teacher_access_update","create_import_batch","upload_source","import_detail","import_review","import_analytics"])
+  "teacher_access_update","create_import_batch","upload_source","import_detail","import_review","import_analytics","list_imports"])
   assertEquals(isCustomReadOnlyAction(action),false);
 });
 
 Deno.test("all non-general-admin write and raw-review API actions are explicitly admin-only",()=>{
- for(const action of ["subject_sync","subject_create","teacher_access_update","create_year",
+ for(const action of ["scope_options","subject_sync","subject_create","teacher_access_update","create_year",
   "plan_save","plan_approve","plan_action_update","plan_evidence_add","report_save",
   "resolve_student_match","verify_teacher_assignments","create_import_batch","record_batch_error",
   "upload_source","create_sheet_import","stage_import_rows","record_import_errors","correct_result",
   "finalize_import","approve_import","teacher_candidates","import_detail","import_review",
-  "import_analytics","grade_students","grade_scale","grade_scale_coverage"])
+  "import_analytics","list_imports","grade_students","grade_scale","grade_scale_coverage"])
   assertEquals(isGeneralAdminOnlyAction(action),true,action);
  for(const action of ["bootstrap","roster","student_timeline","period_analytics","period_comparison",
-  "grade_toppers","report_list","report_get","list_imports","student_search","plan_list"])
+  "grade_toppers","report_list","report_get","student_search","plan_list"])
   assertEquals(isGeneralAdminOnlyAction(action),false,action);
 });
 

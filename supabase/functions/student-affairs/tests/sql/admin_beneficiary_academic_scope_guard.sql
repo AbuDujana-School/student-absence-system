@@ -111,7 +111,7 @@ $$;
 -- The authenticated General System Admin is the only caller allowed to change the protected fields.
 select public.admin_manage_beneficiary_academic_guarded(
   'update','academic-scope-target','teacher',
-  '{"academicPerformance":true,"academicPerformanceScope":"school_read","additionalAdminOverrides":{"academicPerformance":true,"academicPerformanceScope":"school_read"},"attendance":true}'::jsonb,
+  '{"academicPerformance":true,"academicPerformanceScope":"school_read","academicPerformanceExtraScopes":[],"additionalAdminOverrides":{"academicPerformance":true,"academicPerformanceScope":"school_read","academicPerformanceExtraScopes":[]},"attendance":true}'::jsonb,
   null,null,true
 );
 
@@ -123,9 +123,35 @@ begin
        and permissions ->> 'academicPerformance' = 'true'
        and permissions ->> 'academicPerformanceScope' = 'school_read'
        and permissions -> 'additionalAdminOverrides' =
-         '{"academicPerformance":true,"academicPerformanceScope":"school_read"}'::jsonb
+         '{"academicPerformance":true,"academicPerformanceScope":"school_read","academicPerformanceExtraScopes":[]}'::jsonb
   ) then
     raise exception 'General Admin academic scope update was not applied';
+  end if;
+end
+$$;
+
+-- A delegated beneficiary manager may still update unrelated permissions on an
+-- actively granted account, provided every academic field remains identical.
+select public.admin_manage_beneficiary_academic_guarded(
+  'update','academic-scope-target','teacher',
+  '{"academicPerformance":true,"academicPerformanceScope":"school_read","academicPerformanceExtraScopes":[],"additionalAdminOverrides":{"academicPerformance":true,"academicPerformanceScope":"school_read","academicPerformanceExtraScopes":[]},"attendance":false}'::jsonb,
+  null,null,false
+);
+
+do $$
+begin
+  if not exists (
+    select 1 from public.teachers
+     where name='academic-scope-target'
+       and permissions ->> 'academicPerformance' = 'true'
+       and permissions ->> 'academicPerformanceScope' = 'school_read'
+       and permissions -> 'academicPerformanceExtraScopes' = '[]'::jsonb
+       and permissions -> 'additionalAdminOverrides' ->> 'academicPerformance' = 'true'
+       and permissions -> 'additionalAdminOverrides' ->> 'academicPerformanceScope' = 'school_read'
+       and permissions -> 'additionalAdminOverrides' -> 'academicPerformanceExtraScopes' = '[]'::jsonb
+       and permissions ->> 'attendance' = 'false'
+  ) then
+    raise exception 'Unrelated beneficiary update either changed the academic grant or was not applied';
   end if;
 end
 $$;

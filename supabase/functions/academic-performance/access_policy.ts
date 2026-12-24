@@ -11,6 +11,7 @@ export type AcademicAccessGrant = {
   is_subject_leader?: boolean;
   is_supervisor?: boolean;
   is_schoolwide_reader?: boolean;
+  is_subject_wide_reader?: boolean;
   allowed_subject_names?: unknown;
   allowed_class_names?: unknown;
   allowed_class_subjects?: unknown;
@@ -26,6 +27,7 @@ export type AcademicScope = {
   canApprove: boolean;
   canManageAccess: boolean;
   isSchoolwideReader: boolean;
+  isSubjectWideReader: boolean;
   classes: string[];
   subjects: string[];
   classSubjects: string[];
@@ -51,26 +53,29 @@ export function deriveAcademicScope(
     for(const cell of source){
       const subject=cleanName(cell.subject);
       if(subject&&Array.isArray(cell.class_sections))for(const value of cell.class_sections){
-        const key=assignmentKey(value,subject);if(key)pairs.push(key);
+        const cls=cleanName(value),parts=cls.split("/").map(part=>part.trim());
+        const grade=["9","10","11","12"].includes(parts[0])?parts[0]:["9","10","11","12"].includes(parts[1])?parts[1]:cls;
+        if(!["9","10","11","12"].includes(grade))continue;
+        const key=assignmentKey(cls,subject);if(key)pairs.push(key);
       }
     }
     return Array.from(new Set(pairs)).sort();
   };
   if (principal.isGeneralAdmin) {
-    return {canView:true,canImport:true,canApprove:true,canManageAccess:true,isSchoolwideReader:true,
+    return {canView:true,canImport:true,canApprove:true,canManageAccess:true,isSchoolwideReader:true,isSubjectWideReader:false,
       classes:uniqueSorted(schoolClasses),
       subjects:uniqueSorted(cells.map(cell=>cleanName(cell.subject))),
       classSubjects:timetablePairs(cells)};
   }
   if(grant?.can_view&&grant.is_schoolwide_reader===true){
-    return {canView:true,canImport:false,canApprove:false,canManageAccess:false,isSchoolwideReader:true,
+    return {canView:true,canImport:false,canApprove:false,canManageAccess:false,isSchoolwideReader:true,isSubjectWideReader:false,
       classes:uniqueSorted(schoolClasses),
       subjects:uniqueSorted(cells.map(cell=>cleanName(cell.subject))),
       classSubjects:timetablePairs(cells)};
   }
   if(principal.type==="custom"){
     if(!grant?.can_view||grant.is_supervisor!==true||grant.can_import===true||grant.can_approve===true){
-      return {canView:false,canImport:false,canApprove:false,canManageAccess:false,isSchoolwideReader:false,classes:[],subjects:[],classSubjects:[]};
+      return {canView:false,canImport:false,canApprove:false,canManageAccess:false,isSchoolwideReader:false,isSubjectWideReader:false,classes:[],subjects:[],classSubjects:[]};
     }
     const classes=uniqueSorted(Array.isArray(grant.allowed_class_names)?grant.allowed_class_names.map(cleanName):[]);
     const subjects=uniqueSorted(Array.isArray(grant.allowed_subject_names)?grant.allowed_subject_names.map(cleanName):[]);
@@ -82,40 +87,46 @@ export function deriveAcademicScope(
           &&allowedClasses.has(pair.slice(0,separator))&&allowedSubjects.has(pair.slice(separator+1));
       });
     if(!classes.length||!subjects.length||classSubjects.length!==classes.length*subjects.length){
-      return {canView:false,canImport:false,canApprove:false,canManageAccess:false,isSchoolwideReader:false,classes:[],subjects:[],classSubjects:[]};
+      return {canView:false,canImport:false,canApprove:false,canManageAccess:false,isSchoolwideReader:false,isSubjectWideReader:false,classes:[],subjects:[],classSubjects:[]};
     }
-    return {canView:true,canImport:false,canApprove:false,canManageAccess:false,isSchoolwideReader:false,classes,subjects,classSubjects};
+    return {canView:true,canImport:false,canApprove:false,canManageAccess:false,isSchoolwideReader:false,isSubjectWideReader:false,classes,subjects,classSubjects};
   }
   if (principal.type!=="teacher" && principal.type!=="admin") {
-    return {canView:false,canImport:false,canApprove:false,canManageAccess:false,isSchoolwideReader:false,classes:[],subjects:[],classSubjects:[]};
+    return {canView:false,canImport:false,canApprove:false,canManageAccess:false,isSchoolwideReader:false,isSubjectWideReader:false,classes:[],subjects:[],classSubjects:[]};
   }
   if (!grant?.can_view) {
-    return {canView:false,canImport:false,canApprove:false,canManageAccess:false,isSchoolwideReader:false,classes:[],subjects:[],classSubjects:[]};
+    return {canView:false,canImport:false,canApprove:false,canManageAccess:false,isSchoolwideReader:false,isSubjectWideReader:false,classes:[],subjects:[],classSubjects:[]};
   }
-  // Legacy subject-leader flags never expand a person's reading scope.
-  // Only the explicit school_read delegation above can widen beyond the
-  // principal's own current timetable teaching assignments.
+  // The ordinary scope is the teacher's exact active timetable assignment.
+  // A separately granted subject_wide scope expands only their assigned subjects
+  // to exact timetable pairs across Grades 9-12.
   const relevant=cells.filter(cell=>cleanName(cell.matched_teacher_name)===cleanName(principal.name));
-  const classes=new Set<string>(),subjects=new Set<string>(),pairs=new Set<string>();
-  for(const cell of relevant) {
-    const subject=cleanName(cell.subject);
-    if(subject)subjects.add(subject);
-    if(Array.isArray(cell.class_sections))for(const value of cell.class_sections) {
-      const cls=cleanName(value);
-      if(cls)classes.add(cls);
-      const pair=assignmentKey(cls,subject);
-      if(pair)pairs.add(pair);
-    }
-  }
+  const isSubjectWide=grant.is_subject_wide_reader===true;
+  const assignedPairs=timetablePairs(relevant);
+  const allowedSubjects=uniqueSorted(Array.isArray(grant.allowed_subject_names)
+    ? grant.allowed_subject_names.map(cleanName) : []);
+  const subjectSet=new Set(allowedSubjects);
+  const validTimetablePairs=timetablePairs(cells);
+  const basePairs=isSubjectWide
+    ? validTimetablePairs.filter(pair=>subjectSet.has(pair.slice(pair.indexOf("\u001f")+1)))
+    : assignedPairs;
+  const validPairSet=new Set(validTimetablePairs);
+  const extraPairs=uniqueSorted(Array.isArray(grant.allowed_class_subjects)
+    ? grant.allowed_class_subjects.map(value=>String(value??"")) : [])
+    .filter(pair=>validPairSet.has(pair));
+  const pairs=uniqueSorted([...basePairs,...extraPairs]);
+  const classes=uniqueSorted(pairs.map(pair=>pair.slice(0,pair.indexOf("\u001f"))));
+  const subjects=uniqueSorted(pairs.map(pair=>pair.slice(pair.indexOf("\u001f")+1)));
   return {
     canView:true,
     canImport:false,
     canApprove:false,
     canManageAccess:false,
     isSchoolwideReader:false,
-    classes:uniqueSorted(classes),
-    subjects:uniqueSorted(subjects),
-    classSubjects:Array.from(pairs).sort(),
+    isSubjectWideReader:isSubjectWide,
+    classes,
+    subjects,
+    classSubjects:pairs,
   };
 }
 export function canReadAcademicClass(scope:{canView:boolean;classes:string[]},value:unknown):boolean {
@@ -156,14 +167,14 @@ export function validateAccessGrant(input:Record<string,unknown>) {
 }
 const CUSTOM_READ_ONLY_ACTIONS=new Set([
   "bootstrap","roster","student_timeline","period_analytics","period_comparison","grade_toppers",
-  "report_list","report_get","list_imports","student_search","plan_list"
+  "report_list","report_get","student_search","plan_list"
 ]);
 const GENERAL_ADMIN_ONLY_ACTIONS=new Set([
-  "subject_sync","subject_create","teacher_access_list","teacher_access_update","access_list","access_update","create_year",
+  "scope_options","subject_sync","subject_create","teacher_access_list","teacher_access_update","access_list","access_update","create_year",
   "plan_save","plan_approve","plan_action_update","plan_evidence_add","report_save",
   "resolve_student_match","verify_teacher_assignments","create_import_batch","record_batch_error","upload_source",
   "create_sheet_import","stage_import_rows","record_import_errors","correct_result","finalize_import","approve_import",
-  "teacher_candidates","import_detail","import_review","import_analytics","grade_students","grade_scale","grade_scale_coverage"
+  "teacher_candidates","import_detail","import_review","import_analytics","list_imports","grade_students","grade_scale","grade_scale_coverage"
 ]);
 export function isGeneralAdminOnlyAction(action:unknown):boolean{
   return typeof action==="string"&&GENERAL_ADMIN_ONLY_ACTIONS.has(action);

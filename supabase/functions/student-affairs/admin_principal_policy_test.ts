@@ -115,17 +115,21 @@ Deno.test("only the General System Admin may grant or change academic-performanc
   if (canMutateBeneficiaryAcademicScope(false, "update", empty, { academicPerformance: true, academicPerformanceScope: "school_read" })) {
     throw new Error("A delegated administrator escalated an existing beneficiary to school-wide academic access");
   }
-  if (canMutateBeneficiaryAcademicScope(false, "update",
-    { academicPerformance: true, academicPerformanceScope: "school_read" },
-    { academicPerformance: true, academicPerformanceScope: "school_read", reports: true })) {
-    throw new Error("A delegated administrator edited a beneficiary record carrying an active General-Admin academic grant");
+  if (!canMutateBeneficiaryAcademicScope(false, "update",
+    { academicPerformance: true, academicPerformanceScope: "school_read",
+      academicPerformanceExtraScopes: ["1/9\\u001fاللغة العربية"] },
+    { academicPerformance: true, academicPerformanceScope: "school_read",
+      academicPerformanceExtraScopes: ["1/9\\u001fاللغة العربية"], reports: true })) {
+    throw new Error("An unrelated permission update was blocked despite preserving an active academic grant and manual scopes");
   }
-  if (canMutateBeneficiaryAcademicScope(false, "update",
+  if (!canMutateBeneficiaryAcademicScope(false, "update",
     { academicPerformance: false, academicPerformanceScope: "assigned",
-      additionalAdminOverrides: { academicPerformance: true, academicPerformanceScope: "school_read" } },
+      additionalAdminOverrides: { academicPerformance: true, academicPerformanceScope: "school_read",
+        academicPerformanceExtraScopes: ["1/12\\u001fاللغة العربية"] } },
     { academicPerformance: false, academicPerformanceScope: "assigned",
-      additionalAdminOverrides: { academicPerformance: true, academicPerformanceScope: "school_read", reports: true } })) {
-    throw new Error("A delegated administrator edited a beneficiary protected by a nested school-wide academic grant");
+      additionalAdminOverrides: { academicPerformance: true, academicPerformanceScope: "school_read",
+        academicPerformanceExtraScopes: ["1/12\\u001fاللغة العربية"], reports: true } })) {
+    throw new Error("An unrelated nested override update was blocked despite preserving the nested academic grant");
   }
   if (!canMutateBeneficiaryAcademicScope(false, "update",
     { academicPerformance: false, academicPerformanceScope: "assigned" },

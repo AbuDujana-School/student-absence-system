@@ -1067,3 +1067,71 @@ test("grade scale manager supports grade-wide, subject-wide and class-specific c
  expect(coverageCalls.some(item=>item.grade===9)).toBeTruthy();
  expect(actions.some(item=>item.action==="grade_scale"&&item.mode==="read")).toBeTruthy();
 });
+
+
+test("General Admin beneficiary scope selector uses exact active timetable pairs on mobile and desktop",async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.addInitScript(()=>{
+  window.appAuthSession={token:"a".repeat(64)};
+  window.activeUser={name:"مدير النظام العام"};
+  window.isGeneralAdminUser=()=>true;
+ });
+ await page.route("**/scope-test",route=>route.fulfill({
+  status:200,headers:{"content-type":"text/html; charset=utf-8"},
+  body:`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+   <style>body{margin:0;padding:12px;font-family:Arial,sans-serif}.grid{display:grid;grid-template-columns:1fr;gap:8px}
+   @media(min-width:640px){.grid{grid-template-columns:1fr 1fr}}[data-options]{display:grid;grid-template-columns:1fr;gap:6px}
+   @media(min-width:640px){[data-options]{grid-template-columns:1fr 1fr}}</style></head><body>
+   <section><div class="grid">
+    <label>السماح بالدخول<input type="checkbox" id="perm_p_academicPerformance" checked></label>
+    <label>نطاق الاطلاع<select id="perm_p_academicPerformanceScope">
+     <option value="assigned">صفوفي وموادي</option><option value="subject_wide">المعلم الأول</option><option value="school_read">اطلاع شامل</option>
+    </select></label>
+   </div></section></body></html>`
+ }));
+ const captured=[];
+ await page.route("https://ylsocrvwqibptuwfzbke.supabase.co/functions/v1/academic-performance",async route=>{
+  if(route.request().method()==="OPTIONS"){
+   await route.fulfill({status:204,headers:{
+    "access-control-allow-origin":"*","access-control-allow-methods":"POST, OPTIONS",
+    "access-control-allow-headers":"authorization, apikey, content-type"
+   }});
+   return;
+  }
+  const request=route.request();
+  captured.push({body:request.postDataJSON(),headers:request.headers()});
+  await route.fulfill({status:200,headers:{"access-control-allow-origin":"*","content-type":"application/json"},body:JSON.stringify({
+   options:{active_timetable_id:"timetable-active",classes:["1/9","10/2","1/10"],subjects:["اللغة العربية","الرياضيات"],
+    class_subjects:["1/9\u001fاللغة العربية","10/2\u001fاللغة العربية","1/10\u001fالرياضيات"],
+    options:[
+     {class_name:"1/9",subject_name:"اللغة العربية",key:"1/9\u001fاللغة العربية"},
+     {class_name:"10/2",subject_name:"اللغة العربية",key:"10/2\u001fاللغة العربية"},
+     {class_name:"1/10",subject_name:"الرياضيات",key:"1/10\u001fالرياضيات"}
+    ]}
+  })});
+ });
+ await page.goto(origin+"/scope-test");
+ await page.addScriptTag({url:origin+"/academic-performance/beneficiary-scope.js"});
+ await page.evaluate(async()=>await window.renderAcademicBeneficiaryScopeEditor({
+  academicPerformanceExtraScopes:["10/2\u001fاللغة العربية"]
+ },"معلم أول للاختبار"));
+ const editor=page.locator("#academicPerformanceExtraScopeEditor");
+ await expect(editor).toBeVisible();
+ await expect(page.locator("[data-academic-pair]")).toHaveCount(3);
+ await expect(page.locator('[data-academic-pair][value="10%2F2~%D8%A7%D9%84%D9%84%D8%BA%D8%A9%20%D8%A7%D9%84%D8%B9%D8%B1%D8%A8%D9%8A%D8%A9"]')).toBeChecked();
+ await page.locator('[data-academic-pair][value="1%2F10~%D8%A7%D9%84%D8%B1%D9%8A%D8%A7%D8%B6%D9%8A%D8%A7%D8%AA"]').check();
+ const selected=await page.evaluate(()=>window.getAcademicBeneficiaryExtraScopes());
+ expect(selected).toEqual(["10/2\u001fاللغة العربية","1/10\u001fالرياضيات"]);
+ expect(captured[0].body).toEqual({action:"scope_options"});
+ expect(captured[0].headers.authorization).toBe("Bearer "+"a".repeat(64));
+ await page.locator("#perm_p_academicPerformanceScope").selectOption("subject_wide");
+ await expect(editor.locator("[data-mode-hint]")).toContainText("عبر الصفوف 9–12");
+ await page.locator("#perm_p_academicPerformanceScope").selectOption("school_read");
+ await expect(editor).toBeHidden();
+ await page.locator("#perm_p_academicPerformanceScope").selectOption("assigned");
+ await expect(editor).toBeVisible();
+ await page.locator("[data-search]").fill("رياضيات");
+ await expect(page.locator("[data-scope-option]:visible")).toHaveCount(1);
+ await page.setViewportSize({width:1440,height:900});
+ await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+});
