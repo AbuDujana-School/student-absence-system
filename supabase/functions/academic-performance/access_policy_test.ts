@@ -112,6 +112,7 @@ Deno.test("custom read-only allowlist includes viewing plans but excludes upload
  assertEquals(isCustomReadOnlyAction("period_analytics"),true);
  assertEquals(isCustomReadOnlyAction("report_get"),true);
  assertEquals(isCustomReadOnlyAction("plan_list"),true);
+ assertEquals(isCustomReadOnlyAction("grade_toppers"),true);
  for(const action of ["plan_save","plan_approve","plan_action_update","plan_evidence_add",
   "teacher_access_update","create_import_batch","upload_source","import_detail","import_review","import_analytics"])
   assertEquals(isCustomReadOnlyAction(action),false);
@@ -126,7 +127,7 @@ Deno.test("all non-general-admin write and raw-review API actions are explicitly
   "import_analytics","grade_students"])
   assertEquals(isGeneralAdminOnlyAction(action),true,action);
  for(const action of ["bootstrap","roster","student_timeline","period_analytics","period_comparison",
-  "report_list","report_get","list_imports","student_search","plan_list"])
+  "grade_toppers","report_list","report_get","list_imports","student_search","plan_list"])
   assertEquals(isGeneralAdminOnlyAction(action),false,action);
 });
 
