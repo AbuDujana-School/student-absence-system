@@ -801,6 +801,8 @@ assert.match(rules, /const configuredGroups = this\.getGradingGroupsForExam\(\{\
   'The actual exam subject alone must trigger a release; beneficiary subject keys must not become triggers.');
 assert.match(rules, /const legacyScienceGroupsBySubject = \{[\s\S]*?'الفيزياء': \['science-physics'\][\s\S]*?'الكيمياء': \['science-chemistry'\][\s\S]*?'العلوم البيئية': \['science-environmental','science-biology'\]/,
   'Approved legacy Science specialty decision keys must remain readable after the directory groups are unified.');
+assert.match(rules, /const specialtyKey = row\.groupId === 'science' && row\.releaseScope[\s\S]*?normalizeKey\(row\.subjectKey \|\| row\.subjectLabel/,
+  'Science specialty release decisions must retain independent consecutive-day validation after group unification.');
 assert.match(rules, /const hasApprovedLegacyBiologyRelease = !!\([\s\S]*?decisions\[legacyBiologyKey\][\s\S]*?status === 'release'[\s\S]*?\)/,
   'Biology may only retain a release from an already-approved legacy decision; it must not become a new trigger.');
 assert.match(rules, /legacyBiologyOnly \? 'legacy-biology'/,
