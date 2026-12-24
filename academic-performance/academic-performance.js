@@ -2258,10 +2258,9 @@ $("historyQuery")?.addEventListener("keydown",event=>{if(event.key==="Enter"){ev
 $("loadMoreHistory")?.addEventListener("click",()=>{if(selectedHistoryStudentId!=null&&historyNextOffset!=null){historyOffset=historyNextOffset;void loadStudentTimeline(selectedHistoryStudentId,null,true);}});
 $("includePreviousVersions")?.addEventListener("change",()=>{if(selectedHistoryStudentId!=null)void loadStudentTimeline(selectedHistoryStudentId);});
 const academicSidebar=$("apSidebar"),academicSidebarBackdrop=$("apSidebarBackdrop"),academicSidebarToggle=$("apSidebarToggle");
-let academicSidebarOpen=false;
 function setAcademicSidebarOpen(open){
+ const wasOpen=academicSidebar?.classList.contains("is-open")===true;
  const next=Boolean(open)&&window.innerWidth<=1100;
- academicSidebarOpen=next;
  academicSidebar?.classList.toggle("is-open",next);
  if(academicSidebarBackdrop)academicSidebarBackdrop.hidden=!next;
  document.body.classList.toggle("ap-sidebar-open",next);
@@ -2271,7 +2270,7 @@ function setAcademicSidebarOpen(open){
  if(next){
   const firstLink=academicSidebar?.querySelector(".ap-side-link:not([hidden])");
   firstLink?.focus({preventScroll:true});
- }else if(academicSidebarOpen===false&&window.innerWidth<=1100){
+ }else if(wasOpen&&window.innerWidth<=1100){
   academicSidebarToggle?.focus({preventScroll:true});
  }
 }

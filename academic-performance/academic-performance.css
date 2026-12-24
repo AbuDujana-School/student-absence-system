@@ -444,8 +444,8 @@ body.ap-sidebar-open{overflow:hidden}
  .ap-sidebar-backdrop:not([hidden]){animation:none}
 }
 @media(max-height:520px) and (orientation:landscape) and (max-width:900px){
- .ap-sidebar{min-height:56px;max-height:62px}
- .ap-side-link{min-height:34px;padding:4px 8px}
+ .ap-sidebar{min-height:0;max-height:none;padding-block:12px}
+ .ap-side-link{min-height:36px;padding:4px 9px}
  .ap-topbar{height:48px}
  .ap-hero{padding:17px 22px;margin-top:10px}
  .ap-hero-seal{width:82px;height:82px;flex-basis:82px}
@@ -456,7 +456,7 @@ body.ap-sidebar-open{overflow:hidden}
  .ap-side-link,.ap-primary,.ap-overview-card,.ap-file-card,.ap-history-record,.ap-plan-card,.ap-access-teacher{transition:none!important}
 }
 @media print{
- .ap-sidebar,.ap-topbar{display:none!important}
+ .ap-sidebar,.ap-topbar,.ap-sidebar-backdrop{display:none!important}
  .ap-shell{display:block!important}
  .ap-main{padding:0!important}
  .ap-main>*:not(.ap-topbar){width:100%!important;max-width:100%!important}
