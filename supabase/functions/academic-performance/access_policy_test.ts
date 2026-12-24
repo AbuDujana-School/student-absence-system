@@ -152,7 +152,7 @@ Deno.test("all non-general-admin write and raw-review API actions are explicitly
   "resolve_student_match","verify_teacher_assignments","create_import_batch","record_batch_error",
   "upload_source","create_sheet_import","stage_import_rows","record_import_errors","correct_result",
   "finalize_import","approve_import","teacher_candidates","import_detail","import_review",
-  "import_analytics","grade_students","grade_scale"])
+  "import_analytics","grade_students","grade_scale","grade_scale_coverage"])
   assertEquals(isGeneralAdminOnlyAction(action),true,action);
  for(const action of ["bootstrap","roster","student_timeline","period_analytics","period_comparison",
   "grade_toppers","report_list","report_get","list_imports","student_search","plan_list"])
@@ -201,5 +201,5 @@ Deno.test("academic stage label recognizes both section key orders",()=>{
  assertEquals(academicStageLabelForClassName("1/10"),"الصف العاشر");
  assertEquals(academicStageLabelForClassName("10/1"),"الصف العاشر");
  assertEquals(academicStageLabelForClassName("2/11"),"الصف الحادي عشر");
- assertEquals(academicStageLabelForClassName("12/4"),"الصف الثاني عشر");
+ assertEquals(academicStageLabelForClassName("12/4"),"الصف الثاني عشر");\n assertEquals(academicStageLabelForClassName("1/7"),"الصف السابع");\n assertEquals(academicStageLabelForClassName("8/1"),"الصف الثامن");
 });
