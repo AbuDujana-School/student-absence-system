@@ -788,6 +788,7 @@ test("grade-wide toppers rank by raw final subject totals and open a full studen
  });
  await page.goto(origin+"/academic-performance/academic-performance.html");
  await expect(page.locator("#apNavToppers")).toBeVisible();
+ await expect(page.locator("#apNavToppers")).toContainText("المجيدون والمتفوقون");
  await page.locator("#topperGrade").selectOption("9");
  await page.locator("#loadGradeToppers").click();
  const rows=page.locator("#gradeToppersTable tbody tr");
@@ -861,4 +862,30 @@ test("Grade 12 toppers remain hidden until all late Excel files are approved",as
  await expect(page.locator("#gradeToppersResults")).toBeHidden();
  await expect(page.locator("#topperCertificate")).toBeHidden();
  expect(topperCalls).toBe(2);
+});
+
+
+test("excelling and toppers surfaces stay hidden until the deployed backend advertises the feature",async({page})=>{
+ const token="9".repeat(64),actions=[];
+ await page.addInitScript(value=>sessionStorage.setItem("abuDujana_appSession",value),token);
+ await page.route("**/functions/v1/academic-performance",async route=>{
+  if(route.request().method()==="OPTIONS"){await route.fulfill({status:204,headers:{"access-control-allow-origin":"*","access-control-allow-methods":"POST, OPTIONS","access-control-allow-headers":"authorization, apikey, content-type"}});return;}
+  const body=route.request().postDataJSON();actions.push(body.action);
+  const result=body.action==="bootstrap"?{
+   principal:{type:"admin",name:"مدير النظام العام",is_general_admin:true},
+   capabilities:{can_view:true,can_view_schoolwide:true,can_import:true,can_approve:true,can_manage_access:true},
+   scope:{classes:["9/1"],subjects:["اللغة العربية"],class_subjects:["9/1\\u001fاللغة العربية"]},
+   archive:{academic_years:[{id:"year",label:"2026/2027",status:"active"}],
+    academic_periods:[{id:"period",academic_year_id:"year",term_code:"first",status:"active"}],
+    academic_subjects:[{id:"ar",name:"اللغة العربية",aliases:[],is_active:true}],
+    school_classes:[{name:"9/1"}],active_timetable:{id:"timetable"}}
+  }:{};
+  await route.fulfill({status:200,headers:{"access-control-allow-origin":"*","content-type":"application/json"},body:JSON.stringify(result)});
+ });
+ await page.goto(origin+"/academic-performance/academic-performance.html");
+ await expect(page.locator("#academicReportsPanel")).toBeVisible();
+ await expect(page.locator("#academicToppersPanel")).toBeHidden();
+ await expect(page.locator("#apNavToppers")).toBeHidden();
+ await expect(page.locator('#reportType option[value="top_students"]')).toBeDisabled();
+ expect(actions).toEqual(["bootstrap"]);
 });
