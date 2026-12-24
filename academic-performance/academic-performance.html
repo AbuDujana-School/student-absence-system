@@ -12,6 +12,7 @@
    <span class="ap-side-group-title">الرؤية والتحليل</span>
    <a class="ap-side-link is-active" id="apNavOverview" href="#periodOverview" aria-current="location"><span class="ap-side-icon">▦</span><span>مؤشرات الفترة</span></a>
    <a class="ap-side-link" id="apNavAnalytics" href="#periodAnalyticsPanel"><span class="ap-side-icon">▥</span><span>تحليل النتائج</span></a>
+   <a class="ap-side-link" id="apNavToppers" href="#academicToppersPanel" hidden><span class="ap-side-icon">★</span><span>أوائل الصفوف</span></a>
    <a class="ap-side-link" id="apNavComparison" href="#periodComparisonPanel" hidden><span class="ap-side-icon">⇄</span><span>مقارنة الفصول والأعوام</span></a>
    <a class="ap-side-link" id="apNavTimeline" href="#studentHistoryPanel"><span class="ap-side-icon">◎</span><span>السجل الأكاديمي للطالب</span></a>
   </div>
@@ -89,6 +90,58 @@
   <section class="ap-analytics-block"><h4>أعلى النتائج في كل مادة</h4><p class="ap-review-muted">ترتيب وصفي داخل المادة والشعبة حسب نسبة الدرجة؛ لا ينشئ ترتيباً مدرسياً موزوناً بين المواد.</p><div id="periodTopStudents" class="ap-analytics-table"></div></section>
   <section class="ap-analytics-block"><h4>طلاب لديهم تعثر في مادة أو أكثر</h4><p class="ap-review-muted">القائمة تعرض حالات أقل من حد النجاح المحفوظ للمادة، وليست حكماً عاماً على الطالب.</p><div id="periodRiskList" class="ap-risk-list"></div></section>
  </div>
+</section>
+<section id="academicToppersPanel" class="ap-card ap-toppers-panel" hidden>
+ <div class="ap-card-title"><span class="ap-icon ap-icon-gold">★</span><div><h3>لوحة أوائل الصفوف</h3><p>ترتيب طلاب الصف كاملاً عبر جميع شعبه، وفق مجموع الدرجات النهائية للمواد المعتمدة؛ النسبة مؤشر مستقل بجانب المجموع.</p></div></div>
+ <div class="ap-topper-toolbar">
+  <label>الصف الدراسي
+   <select id="topperGrade">
+    <option value="9">أوائل الصف التاسع</option>
+    <option value="10">أوائل الصف العاشر</option>
+    <option value="11">أوائل الصف الحادي عشر</option>
+    <option value="12">أوائل الصف الثاني عشر</option>
+   </select>
+  </label>
+  <button id="loadGradeToppers" class="ap-primary" type="button">عرض الأوائل</button>
+ </div>
+ <p id="gradeToppersStatus" class="ap-review-muted">اختر الصف ثم اعرض القائمة. لا يظهر ترتيب رسمي قبل اعتماد جميع المواد المطلوبة للفترة.</p>
+ <div id="gradeToppersProgress" class="ap-topper-progress" hidden></div>
+ <div id="gradeToppersResults" hidden>
+  <div id="gradeToppersMetrics" class="ap-review-metrics"></div>
+  <div id="gradeToppersTable" class="ap-analytics-table"></div>
+  <button id="loadMoreGradeToppers" class="ap-secondary ap-topper-more" type="button" hidden>عرض بقية الطلاب</button>
+ </div>
+ <article id="topperCertificate" class="ap-topper-certificate" hidden>
+  <div class="ap-cert-header">
+   <div class="ap-cert-emblem" aria-hidden="true">★</div>
+   <div class="ap-cert-school">
+    <p>سلطنة عمان وزارة التعليم</p>
+    <h2>مدرسة أبو دجانة الأنصاري للبنين <bdi dir="ltr">(9–12)</bdi></h2>
+    <h3>شهادة التفوق الدراسي</h3>
+   </div>
+   <div class="ap-cert-rank"><span>المركز</span><strong id="certificateRank">—</strong></div>
+  </div>
+  <div class="ap-cert-rule"></div>
+  <p class="ap-cert-intro">تُمنح هذه الشهادة للطالب المتميز تقديراً لتفوقه الدراسي وتحقيقه أعلى مجموع في صفه للفترة المحددة.</p>
+  <div class="ap-cert-student">
+   <span>اسم الطالب</span><strong id="certificateStudentName">—</strong>
+   <span>الصف / الشعبة</span><strong id="certificateClassName">—</strong>
+   <span>العام والفصل الدراسي</span><strong id="certificatePeriodLabel">—</strong>
+  </div>
+  <div class="ap-cert-table-wrap">
+   <table class="ap-cert-table">
+    <thead><tr><th>م</th><th>المادة الدراسية</th><th>الدرجة المحصلة</th><th>الدرجة العظمى</th><th>التقدير</th></tr></thead>
+    <tbody id="certificateSubjects"></tbody>
+    <tfoot><tr><th colspan="2">المجموع النهائي للمواد</th><th id="certificateTotalScore">—</th><th id="certificateMaxScore">—</th><th id="certificatePercentage">—</th></tr></tfoot>
+   </table>
+  </div>
+  <p id="certificateFootnote" class="ap-cert-footnote">احتُسب المجموع من الدرجات النهائية للمواد المعتمدة فقط، واحتُسبت النسبة من مجموع الدرجات العظمى.</p>
+  <div class="ap-cert-signatures"><span>مدير المدرسة</span><span>الختم الرسمي</span></div>
+  <div class="ap-cert-actions no-print">
+   <button id="printTopperCertificate" class="ap-primary" type="button">طباعة الشهادة</button>
+   <button id="closeTopperCertificate" class="ap-secondary" type="button">العودة إلى قائمة الأوائل</button>
+  </div>
+ </article>
 </section>
 <section id="periodComparisonPanel" class="ap-card" hidden>
  <div class="ap-card-title"><span class="ap-icon ap-icon-gold">⇄</span><div><h3>مقارنة الفصول والأعوام</h3><p>اختر فترتين أو أكثر لمقارنة النتائج المعتمدة مع إظهار حجم كل دفعة ونسبة تداخل الطلاب.</p></div></div>
