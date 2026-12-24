@@ -1025,7 +1025,7 @@ test("grade scale manager supports grade-wide, subject-wide and class-specific c
  await page.goto(origin+"/academic-performance/academic-performance.html?mode=admin&embed=1");
  await expect(page.locator("#gradeScalePanel")).toBeVisible();
  await expect(page.locator("#gradeScaleCoverageSummary .ap-scale-coverage-metric")).toHaveCount(4);
- await expect(page.locator("#gradeScaleCoverageSummary")).toContainText("3");
+ await expect(page.locator("#gradeScaleCoverageSummary")).toContainText("٣");
  await expect(page.locator("#gradeScaleCoverageList")).toContainText("الرياضيات");
  await expect(page.locator("#gradeScaleConfiguredList")).toContainText("جميع المواد والشعب في الصف");
  await expect(page.locator("#gradeScaleScope")).toHaveValue("class_subject");
