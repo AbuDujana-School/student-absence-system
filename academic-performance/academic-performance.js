@@ -122,7 +122,8 @@ function currentGradeScaleTarget(){
 function stageLabelForClass(className){
  const parts=String(className||"").split("/");
  const values=parts.map(value=>Number(value));
- const grade=values.find(value=>Number.isInteger(value)&&value>=7&&value<=12)||values[0]||values[1];
+ const grade=values.find(value=>Number.isInteger(value)&&value>=9&&value<=12)||
+  values.find(value=>Number.isInteger(value)&&(value===7||value===8))||values[0]||values[1];
  const labels={7:"السابع",8:"الثامن",9:"التاسع",10:"العاشر",11:"الحادي عشر",12:"الثاني عشر"};
  return labels[grade]?"الصف "+labels[grade]:"الصف "+grade;
 }
