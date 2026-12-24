@@ -1463,15 +1463,33 @@ async function handle(req: Request) {
           if (target.permissions?.admin === true || target.permissions?.additionalAdmin === true) {
             return reply(403, { error: "لا يمكن تعديل حساب إداري مفوض من هذه الجلسة." });
           }
-          const currentPermissions = target.permissions && typeof target.permissions === "object"
+          const currentPermissions = target.permissions && typeof target.permissions === "object" && !Array.isArray(target.permissions)
             ? target.permissions as Record<string, unknown> : {};
+          const currentAcademicOverrides = currentPermissions.additionalAdminOverrides &&
+            typeof currentPermissions.additionalAdminOverrides === "object" && !Array.isArray(currentPermissions.additionalAdminOverrides)
+            ? currentPermissions.additionalAdminOverrides as Record<string, unknown> : {};
+          const submittedAcademicOverrides = permissions.additionalAdminOverrides &&
+            typeof permissions.additionalAdminOverrides === "object" && !Array.isArray(permissions.additionalAdminOverrides)
+            ? { ...(permissions.additionalAdminOverrides as Record<string, unknown>) } : {};
           for (const key of ["academicPerformance","academicPerformanceScope"]) {
-            if (Object.prototype.hasOwnProperty.call(permissions, key) && permissions[key] !== currentPermissions[key]) {
+            const hasCurrentTopLevel = Object.prototype.hasOwnProperty.call(currentPermissions, key);
+            const hasSubmittedTopLevel = Object.prototype.hasOwnProperty.call(permissions, key);
+            const hasCurrentOverride = Object.prototype.hasOwnProperty.call(currentAcademicOverrides, key);
+            const hasSubmittedOverride = Object.prototype.hasOwnProperty.call(submittedAcademicOverrides, key);
+            if (hasSubmittedTopLevel && (!hasCurrentTopLevel || permissions[key] !== currentPermissions[key])) {
               return reply(403, { error: "صلاحية التحصيل الدراسي ونطاق الاطلاع الشامل يمنحهما مدير النظام العام فقط." });
             }
-            if (Object.prototype.hasOwnProperty.call(currentPermissions, key)) permissions[key] = currentPermissions[key];
+            if (hasSubmittedOverride && (!hasCurrentOverride || submittedAcademicOverrides[key] !== currentAcademicOverrides[key])) {
+              return reply(403, { error: "لا يمكن تعديل صلاحيات التحصيل عبر استثناءات المسؤول الإضافي." });
+            }
+            if (hasCurrentTopLevel) permissions[key] = currentPermissions[key];
             else delete permissions[key];
+            if (hasCurrentOverride) submittedAcademicOverrides[key] = currentAcademicOverrides[key];
+            else delete submittedAcademicOverrides[key];
           }
+          // Preserve unrelated overrides, but force both academic permission values to their stored state.
+          if (Object.keys(submittedAcademicOverrides).length) permissions.additionalAdminOverrides = submittedAcademicOverrides;
+          else if (Object.prototype.hasOwnProperty.call(permissions, "additionalAdminOverrides")) delete permissions.additionalAdminOverrides;
         }
       }
 

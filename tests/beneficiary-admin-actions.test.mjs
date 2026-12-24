@@ -85,6 +85,17 @@ test("Edge Function requires a verified administrator session and calls the rest
   assert.match(handler, /لا يمكن حذف الحساب المستخدم حالياً/);
 });
 
+test("additional administrators cannot change academic access through direct or nested permission fields", () => {
+  const start = edge.indexOf('if (!isGeneralAdminPrincipal(principal) && principal.type === "admin" && principal.adminScope === "additional")');
+  const end = edge.indexOf('const { data: result, error } = await db.rpc("admin_manage_beneficiary"', start);
+  assert.ok(start >= 0 && end > start);
+  const guard = edge.slice(start, end);
+  assert.match(guard, /hasSubmittedTopLevel[\s\S]*permissions\[key\] !== currentPermissions\[key\]/);
+  assert.match(guard, /hasSubmittedOverride[\s\S]*submittedAcademicOverrides\[key\] !== currentAcademicOverrides\[key\]/);
+  assert.match(guard, /permissions\.additionalAdminOverrides = submittedAcademicOverrides/);
+  assert.match(guard, /لا يمكن تعديل صلاحيات التحصيل عبر استثناءات المسؤول الإضافي/);
+});
+
 test("database mutation is service-role-only and leaves historical school records untouched", () => {
   assert.match(migration, /security definer/i);
   assert.match(migration, /revoke all on function[\s\S]*from public, anon, authenticated/i);
