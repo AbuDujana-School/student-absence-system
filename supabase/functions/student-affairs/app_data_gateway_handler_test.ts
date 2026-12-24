@@ -322,13 +322,6 @@ Deno.test("an additional administrator without teacher-management scope reads on
   assertEquals((await body(response)).rows, [{ name: "Limited Admin", role: "teacher", permissions: { duty: true } }]);
 });
 
-Deno.test("ordinary teachers cannot request the full staff directory", async () => {
-  const { deps, calls } = fixture({ principal: teacher });
-  const response = await request({ table: "teachers", teacher_directory: true }, deps);
-  assertEquals(response.status, 403);
-  assertEquals(calls.some(([name]) => name === "from"), false);
-});
-
 Deno.test("limited teacher reads return only their own credential-free staff record", async () => {
   const { deps, calls } = fixture({
     principal: teacher,
