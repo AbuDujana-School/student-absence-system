@@ -3189,7 +3189,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   await expect(page.locator("#modal-floor-monitor-manager")).toBeVisible();
   await expect(page.locator('[data-fm-person-choice] option[value="__other__"]').first())
     .toHaveText("آخر — اسم من خارج دليل المعلمين");
-  await expect(page.locator("#floor-monitor-manager-content")).toContainText("اختر معلماً من الدليل");
+  await expect(page.locator("#floor-monitor-manager-content")).toContainText("اقتراحات المعلمين لمراقبة الدور");
+  await expect(page.locator("#floor-monitor-manager-content input[data-fm-teacher-choice]").first()).toBeVisible();
   const floorDay = page.locator("[data-fm-day-card]").first();
   const externalChoice = floorDay.locator("[data-fm-person-choice]").first();
   await externalChoice.selectOption("__other__");
