@@ -1173,11 +1173,19 @@ async function handle(req: Request) {
           pin_hash: typeof row.pin_hash === "string" ? row.pin_hash : null,
           pin_salt: typeof row.pin_salt === "string" ? row.pin_salt : null,
         }));
+      const rowsComplete = rows.length === (users || []).filter((row: any) =>
+        typeof row.name === "string" && row.name.trim() &&
+        (row.role == null || row.role === "teacher" || row.role === "custom")
+      ).length && rows.every((row: any) =>
+        typeof row.pin_hash === "string" && row.pin_hash.trim() &&
+        typeof row.pin_salt === "string" && row.pin_salt.trim()
+      );
       const adminPin = adminSetting?.value &&
-        typeof adminSetting.value.hash === "string" && typeof adminSetting.value.salt === "string"
+        typeof adminSetting.value.hash === "string" && adminSetting.value.hash.trim() &&
+        typeof adminSetting.value.salt === "string" && adminSetting.value.salt.trim()
         ? { hash: adminSetting.value.hash, salt: adminSetting.value.salt }
         : null;
-      if (!adminPin) return reply(409, { error: "تعذر تجهيز نسخة دخول المدير دون اتصال؛ لم تتغير بيانات الدخول المحفوظة." });
+      if (!rowsComplete || !adminPin) return reply(409, { error: "تعذر تجهيز نسخة دخول كاملة دون اتصال؛ لم تتغير بيانات الدخول المحفوظة." });
       return reply(200, { rows, admin_pin: adminPin });
     } catch (error) {
       console.error("Offline login credential snapshot failed:", error instanceof Error ? error.message : "unknown");
