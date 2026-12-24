@@ -7,6 +7,7 @@ const edge = readFileSync(new URL("../supabase/functions/student-affairs/index.t
 const academicScopePolicy = readFileSync(new URL("../supabase/functions/student-affairs/beneficiary_academic_scope_policy.ts", import.meta.url), "utf8");
 const integration = readFileSync(new URL("../exam-control-integration.js", import.meta.url), "utf8");
 const migration = readFileSync(new URL("../supabase/migrations/20261129180000_admin_beneficiary_management.sql", import.meta.url), "utf8");
+const academicScopeGuardMigration = readFileSync(new URL("../supabase/migrations/20261224030000_admin_beneficiary_scope_atomic_guard.sql", import.meta.url), "utf8");
 
 function functionBody(source, marker, endMarker) {
   const start = source.indexOf(marker);
@@ -155,7 +156,12 @@ test("only the General System Admin may grant or change academic-performance sco
   const updateHandler = edge.slice(updateStart, sessionStart);
   assert.match(createHandler, /canMutateBeneficiaryAcademicScope\([\s\S]*"create"[\s\S]*permissions[\s\S]*\)\s*\)/);
   assert.match(updateHandler, /if \(!isGeneralAdminPrincipal\(principal\)\) \{[\s\S]*canMutateBeneficiaryAcademicScope\([\s\S]*target\.permissions[\s\S]*permissions/);
+  assert.match(updateHandler, /db\.rpc\("admin_manage_beneficiary_academic_guarded"/);
+  assert.match(updateHandler, /p_allow_academic_scope_change:\s*isGeneralAdminPrincipal\(principal\)/);
   assert.match(updateHandler, /if \(principal\.type === "admin" && principal\.adminScope === "additional"\)/);
+  assert.match(academicScopeGuardMigration, /select[\s\S]*from public\.teachers[\s\S]*for update/i);
+  assert.match(academicScopeGuardMigration, /academicPerformanceScope/);
+  assert.match(academicScopeGuardMigration, /grant execute on function public\.admin_manage_beneficiary_academic_guarded/);
   assert.match(edge, /function hasFullAdministrativeAccess\([\s\S]*value\?\.type === "teacher" && value\.permissions\?\.admin === true/);
   assert.match(createHandler, /منح صلاحية التحصيل الدراسي ونطاق الاطلاع مخصص لمدير النظام العام/);
   assert.match(updateHandler, /منح صلاحية التحصيل الدراسي ونطاق الاطلاع مخصص لمدير النظام العام/);

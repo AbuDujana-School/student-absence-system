@@ -1480,17 +1480,22 @@ async function handle(req: Request) {
         }
       }
 
-      const { data: result, error } = await db.rpc("admin_manage_beneficiary", {
+      const { data: result, error } = await db.rpc("admin_manage_beneficiary_academic_guarded", {
         p_action: isDelete ? "delete" : "update",
         p_principal_name: name,
         p_principal_role: role,
         p_permissions: permissions,
         p_pin_hash: pinHash,
         p_pin_salt: pinSalt,
+        // This flag is server-derived from the authenticated principal. The
+        // database wrapper locks the target row before enforcing it atomically.
+        p_allow_academic_scope_change: isGeneralAdminPrincipal(principal),
       });
       if (error) {
         if (error.code === "P0002") return reply(404, { error: "المستفيد غير موجود أو تم تحديثه من جلسة أخرى." });
-        if (error.code === "42501") return reply(403, { error: "لا يمكن حذف حساب يملك صلاحيات إدارية قبل إلغاء تلك الصلاحيات." });
+        if (error.code === "42501") return reply(403, { error: isDelete
+          ? "لا يمكن حذف حساب يملك صلاحيات إدارية قبل إلغاء تلك الصلاحيات."
+          : "تغيير صلاحية التحصيل الدراسي ونطاق الاطلاع مخصص لمدير النظام العام." });
         throw error;
       }
       if (result?.ok !== true) throw new Error("Beneficiary operation was not confirmed by the database.");
