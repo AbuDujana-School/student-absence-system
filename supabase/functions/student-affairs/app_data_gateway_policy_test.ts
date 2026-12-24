@@ -52,11 +52,15 @@ Deno.test("teacher profile projection never returns PIN or secret fields", () =>
   });
 });
 
-Deno.test("admin PIN setting is not readable or writable through generic data gateway", () => {
+Deno.test("generic settings gateway allows only non-credential duty and category settings for the general administrator", () => {
   const admin = { type: "admin" as const, adminScope: "general" as const, name: "مدير النظام العام" };
   assertEquals(projectAppDataRow("school_settings", { key: "admin_pin", value: { hash: "secret", salt: "secret" } }), null);
   assertEquals(authorizeAppDataOperation(admin, "school_settings", "write", { key: "admin_pin", value: {} }), false);
   assertEquals(authorizeAppDataOperation(admin, "school_settings", "write", { key: "duty_module", value: {} }), true);
+  assertEquals(authorizeAppDataOperation(admin, "school_settings", "write", { key: "custom_categories", value: ["رياضيات متقدمة"] }), true);
+  assertEquals(authorizeAppDataOperation(admin, "school_settings", "write", { key: "competition_term_calendar", value: {} }), false);
+  const additional = { ...admin, adminScope: "additional" as const };
+  assertEquals(authorizeAppDataOperation(additional, "school_settings", "write", { key: "duty_module", value: {} }), false);
 });
 
 Deno.test("write validation rejects secret columns and unknown columns", () => {
