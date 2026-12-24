@@ -3383,13 +3383,16 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       from:document.getElementById("official-print-date-from")?.value || "",
       to:document.getElementById("official-print-date-to")?.value || ""
     };
-    if (!singleDate || ![...singleDate.options].some(option => option.value === "2026/12/20")) {
-      throw new Error("The Word regression date 2026/12/20 is not available in the official print controls");
+    const whatsappDay = document.querySelector('#official-whatsapp-days [data-wa-date="2026/12/20"]');
+    if (!singleDate || !whatsappDay) {
+      throw new Error("The Word regression date 2026/12/20 is not available in the WhatsApp daily day buttons");
     }
     dateMode.value = "single";
-    singleDate.value = "2026/12/20";
     dateMode.dispatchEvent(new Event("change", { bubbles:true }));
-    singleDate.dispatchEvent(new Event("change", { bubbles:true }));
+    whatsappDay.click();
+    if (singleDate.value !== "2026/12/20") {
+      throw new Error("The selected WhatsApp day did not reach the single-day print filter");
+    }
     let signatureWordXml = "";
     let signatureWordBlobRead = Promise.resolve();
     URL.createObjectURL = function(blob) {
@@ -3405,13 +3408,18 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     // independent of the one-day DOCX capture above.
     dateMode.value = originalDateControls.mode;
     dateMode.dispatchEvent(new Event("change", { bubbles:true }));
-    const restoreSelect = (id,value) => {
-      const select = document.getElementById(id);
-      if (select && [...select.options].some(option => option.value === value)) select.value = value;
+    const restoreControl = (id,value) => {
+      const control = document.getElementById(id);
+      if (!control) return;
+      if (control.tagName === "SELECT") {
+        if ([...control.options].some(option => option.value === value)) control.value = value;
+      } else {
+        control.value = value;
+      }
     };
-    restoreSelect("official-print-date-single",originalDateControls.single);
-    restoreSelect("official-print-date-from",originalDateControls.from);
-    restoreSelect("official-print-date-to",originalDateControls.to);
+    restoreControl("official-print-date-single",originalDateControls.single);
+    restoreControl("official-print-date-from",originalDateControls.from);
+    restoreControl("official-print-date-to",originalDateControls.to);
     dateMode.dispatchEvent(new Event("change", { bubbles:true }));
     document.getElementById("official-print-date-from")?.dispatchEvent(new Event("change", { bubbles:true }));
     document.getElementById("official-print-date-to")?.dispatchEvent(new Event("change", { bubbles:true }));
@@ -7297,7 +7305,7 @@ test("preview load timeout closes the fixed preview overlay and restores print-c
   });
   await page.locator("[data-official-preview-kind=timetable]").click();
   await expect(page.locator("#official-print-preview-dialog")).toBeVisible();
-  await page.clock.fastForward(20001);
+  await page.clock.fastForward(45001);
   await expect(page.locator("#official-print-preview-dialog")).toHaveCount(0);
   await expect(page.locator("#modal-print-center")).toBeVisible();
   await expect(page.locator("#official-whatsapp-title")).toBeVisible();
@@ -25493,12 +25501,13 @@ test("daily signature Word export downloads an editable DOCX using the selected 
   await expect(page.locator("#official-print-center-controls")).toBeVisible();
   await page.locator("#official-print-date-mode").selectOption("single");
   await page.evaluate(() => window.ExamOfficialPrintCenter.refreshDateOptions());
-  const availableDates = await page.locator("#official-print-date-single option").evaluateAll(options =>
-    options.map(option => option.value).filter(Boolean)
+  const availableDates = await page.locator("#official-whatsapp-days [data-wa-date]").evaluateAll(nodes =>
+    nodes.map(node => node.getAttribute("data-wa-date"))
   );
   expect(availableDates).toContain("2026/12/20");
   const selectedDate = "2026/12/20";
-  await page.locator("#official-print-date-single").selectOption(selectedDate);
+  await page.locator('[data-wa-date="' + selectedDate + '"]').click();
+  await expect(page.locator("#official-print-date-single")).toHaveValue(selectedDate);
   const downloadPromise = page.waitForEvent("download");
   await page.locator('[data-official-word-kind="signature"]').click();
   const download = await downloadPromise;
@@ -25585,11 +25594,12 @@ test("daily signature Word export includes the 22 December reserve and floor-mon
   await expect(page.locator("#official-print-center-controls")).toBeVisible();
   await page.locator("#official-print-date-mode").selectOption("single");
   await page.evaluate(() => window.ExamOfficialPrintCenter.refreshDateOptions());
-  const dates = await page.locator("#official-print-date-single option").evaluateAll(options =>
-    options.map(option => option.value).filter(Boolean)
+  const dates = await page.locator("#official-whatsapp-days [data-wa-date]").evaluateAll(nodes =>
+    nodes.map(node => node.getAttribute("data-wa-date"))
   );
   expect(dates).toContain(selectedDate);
-  await page.locator("#official-print-date-single").selectOption(selectedDate);
+  await page.locator('[data-wa-date="' + selectedDate + '"]').click();
+  await expect(page.locator("#official-print-date-single")).toHaveValue(selectedDate);
 
   // The PDF preview is the reference data source: verify both independent
   // ledgers have actually reached the same per-period HTML before Word conversion.
@@ -25947,4 +25957,107 @@ test("actual-hours print assigns Science correction days only to the matching sp
   expect(result.htmlHasCorrectionCells).toBe(true);
   expect(result.biologyHtmlGreenCellCount).toBe(2);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
+
+
+test("single-day Print Center filter follows the existing WhatsApp day buttons without changing message behavior", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.clock.setFixedTime(new Date("2026-12-20T04:00:00.000Z"));
+  await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#btn-print-menu").click();
+  await expect(page.locator("#modal-print-center")).toBeVisible();
+
+  await expect(page.locator("#official-print-date-single")).toHaveAttribute("type", "hidden");
+  await expect(page.locator("#official-print-date-single-wrap select")).toHaveCount(0);
+  await expect(page.locator("#official-print-date-single-wrap #official-print-date-days")).toHaveCount(0);
+  await expect(page.locator("#official-whatsapp-days [data-wa-date]")).toHaveCount(9);
+
+  const center = page.locator("#official-print-center-controls");
+  const initialWhatsAppDate = await center.getAttribute("data-whatsapp-selected-date");
+  const expectedMessage = await page.evaluate(() =>
+    window.ExamOfficialPrintCenter.whatsappDailyMessage("2026/12/22")
+  );
+  await page.locator("#official-print-date-mode").selectOption("single");
+  await expect(page.locator("#official-print-date-single")).toHaveValue(initialWhatsAppDate);
+
+  await page.locator('[data-wa-date="2026/12/22"]').click();
+  await expect(page.locator("#official-print-date-single")).toHaveValue("2026/12/22");
+  expect(await center.getAttribute("data-whatsapp-selected-date")).toBe("2026/12/22");
+  expect(await page.evaluate(() =>
+    window.ExamOfficialPrintCenter.whatsappDailyMessage("2026/12/22")
+  )).toBe(expectedMessage);
+
+  await page.locator('[data-official-preview-kind="timetable"]').click();
+  await expect(page.locator("#official-print-preview-dialog")).toBeVisible();
+  await expect(page.locator("#official-print-preview-dialog strong"))
+    .toContainText("الثلاثاء 22/12/2026");
+  await expect(page.locator("[data-preview-status]")).toHaveText("المعاينة جاهزة");
+  await page.locator("[data-preview-close]").click();
+  await expect(page.locator("#official-print-preview-dialog")).toHaveCount(0);
+
+  // In all-days mode the WhatsApp selection remains a WhatsApp-only choice.
+  await page.locator("#official-print-date-mode").selectOption("all");
+  await page.locator('[data-wa-date="2026/12/23"]').click();
+  await expect(page.locator("#official-print-date-mode")).toHaveValue("all");
+  await expect(page.locator("#official-print-date-status")).toContainText("20/12/2026");
+  await expect(page.locator("#official-print-date-status")).toContainText("30/12/2026");
+
+  await page.locator("#official-print-date-mode").selectOption("range");
+  await expect(page.locator("#official-print-date-range-wrap")).toBeVisible();
+  await page.locator("#official-print-date-from").selectOption("2026/12/21");
+  await page.locator("#official-print-date-to").selectOption("2026/12/23");
+  await expect(page.locator("#official-print-date-status")).toContainText("21/12/2026");
+  await expect(page.locator("#official-print-date-status")).toContainText("23/12/2026");
+});
+
+test("single-day Print Center filter follows WhatsApp day-button touchend in mobile WebViews", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.setFixedTime(new Date("2026-12-20T04:00:00.000Z"));
+  await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#btn-print-menu").click();
+  await page.locator("#official-print-date-mode").selectOption("single");
+
+  await page.locator('[data-wa-date="2026/12/23"]').evaluate(element => {
+    const rect = element.getBoundingClientRect();
+    const touch = new Touch({
+      identifier: 93, target: element,
+      clientX: rect.left + rect.width / 2,
+      clientY: rect.top + rect.height / 2
+    });
+    element.dispatchEvent(new TouchEvent("touchend", {
+      bubbles: true, cancelable: true, changedTouches: [touch], touches: [], targetTouches: []
+    }));
+  });
+
+  await expect(page.locator("#official-print-date-single")).toHaveValue("2026/12/23");
+  await expect.poll(() => page.locator("#official-print-center-controls")
+    .getAttribute("data-whatsapp-selected-date")).toBe("2026/12/23");
+});
+
+
+test("all populated official Print Center reports preview on desktop", async ({ page }) => {
+  test.setTimeout(120000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.clock.setFixedTime(new Date("2026-12-20T04:00:00.000Z"));
+  await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#btn-print-menu").click();
+  await expect(page.locator("#modal-print-center")).toBeVisible();
+  await expect(page.locator("#official-print-date-mode")).toHaveValue("all");
+
+  for (const kind of ["timetable", "matrix", "signature", "hours", "summary", "comprehensive"]) {
+    const action = page.locator("[data-official-preview-kind=" + JSON.stringify(kind) + "]");
+    await expect(action).toBeVisible();
+    await action.click();
+    const dialog = page.locator("#official-print-preview-dialog");
+    await expect(dialog).toBeVisible({ timeout: 15000 });
+    await expect(page.locator("[data-preview-status]")).toHaveText("المعاينة جاهزة", { timeout: 15000 });
+    const frame = page.frameLocator('iframe[title="معاينة المستند الرسمي قبل الطباعة"]');
+    await expect(frame.locator("#official-exam-print-root").first()).toBeVisible({ timeout: 15000 });
+    await page.locator("[data-preview-close]").click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.locator("#modal-print-center")).toBeVisible();
+  }
 });
