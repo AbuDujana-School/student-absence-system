@@ -36,7 +36,9 @@ test("offline credential snapshot requires a current general-administrator app s
     'if (body?.action === "app_data_gateway_read")');
   assert.match(route, /readAuthorizedAppSession\(req\.headers\.get\("authorization"\)\)/);
   assert.match(route, /principal\.type !== "admin" \|\| principal\.adminScope !== "general"/);
-  assert.match(route, /from\("teachers"\)\.select\("name,role,pin_hash,pin_salt"\)/);
+  assert.match(route, /from\("teachers"\)\.select\("name,role,pin_hash,pin_salt"\)\.order\("name", \{ ascending: true \}\)/);
+  assert.match(route, /row\.role == null \|\| row\.role === "teacher" \|\| row\.role === "custom"/);
+  assert.match(route, /role: row\.role \|\| "teacher"/);
   assert.match(route, /from\("school_settings"\)\.select\("value"\)\.eq\("key", "admin_pin"\)/);
   assert.match(route, /return reply\(200, \{ rows, admin_pin: adminPin \}\)/);
   assert.match(edge, /"Cache-Control": "no-store"/);
