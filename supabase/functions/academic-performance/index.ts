@@ -1114,7 +1114,7 @@ async function handle(req:Request):Promise<Response>{
     const subjectWide=pair.subject_id?scales.find((s:any)=>s.class_name==null&&String(s.subject_id||"")===pair.subject_id):null;
     const gradeWide=scales.find((s:any)=>s.class_name==null&&s.subject_id==null);
     const effective=exact||subjectWide||gradeWide||null;
-    const covered=Boolean(effective);
+    const covered=Boolean(effective)&&pair.mapping_status==="matched";
     if(covered)coveredPairCount++;
     else if(missingPairs.length<120)missingPairs.push({class_name:pair.class_name,subject_name:pair.subject_name});
     if(pair.mapping_status!=="matched"&&unmappedPairs.length<120)unmappedPairs.push({class_name:pair.class_name,
@@ -1129,14 +1129,14 @@ async function handle(req:Request):Promise<Response>{
    }
    const classesWithoutTimetable=gradeClasses.filter(cls=>!versionByClass.has(cls)).length;
    const expected=pairMap.size;
-   return reply(200,{coverage:{grade,stage_label:stageLabel,status:timetableTruncated?"timetable_truncated":!expected?"timetable_missing":classesWithoutTimetable?"partial":coveredPairCount===expected?"complete":"partial",
+   return reply(200,{coverage:{grade,stage_label:stageLabel,status:timetableTruncated?"timetable_truncated":!expected?"timetable_missing":classesWithoutTimetable?"partial":coveredPairCount===expected&&Array.from(pairMap.values()).every((pair:any)=>pair.mapping_status==="matched")?"complete":"partial",
     class_count:gradeClasses.length,classes_without_timetable:classesWithoutTimetable,expected_pair_count:expected,
     covered_pair_count:coveredPairCount,missing_pair_count:expected-coveredPairCount,
-    unmapped_pair_count:Array.from(pairMap.values()).filter((pair:any)=>pair.mapping_status!=="matched").length,
+    unmapped_pair_count:Array.from(pairMap.values()).filter((pair:any)=>pair.mapping_status!=="matched").length,\n    subject_catalogue:subjects.map((item:any)=>({id:item.id,name:item.name})),
     timetable_truncated:timetableTruncated,subjects:Array.from(subjectCoverage.values()).sort((a:any,b:any)=>String(a.subject_name).localeCompare(String(b.subject_name),"ar")),
     missing_pairs:missingPairs,missing_pairs_truncated:expected-coveredPairCount>missingPairs.length,
     unmapped_pairs:unmappedPairs,unmapped_pairs_truncated:Array.from(pairMap.values()).filter((pair:any)=>pair.mapping_status!=="matched").length>unmappedPairs.length,
-    configured_scales:scales}});
+    configured_scales:scales,subject_catalogue:subjects.map((item:any)=>({id:item.id,name:item.name}))}});
   }
   if(body.action==="grade_scale"){
    if(!principal.isGeneralAdmin&&scope.canImport!==true)return reply(403,{error:"قراءة معيار التقديرات متاحة للمخولين بالاستيراد فقط."});
@@ -1178,8 +1178,22 @@ async function handle(req:Request):Promise<Response>{
    if(!principal.isGeneralAdmin&&!subjectId)return reply(403,{error:"لا يمكن حفظ معيار عام خارج صلاحية مدير النظام."});
    const passMark=Number(body.pass_mark);
    if(!Number.isFinite(passMark)||passMark<0||passMark>100)return reply(400,{error:"حد النجاح يجب أن يكون بين 0 و100."});
+   const labels=new Set<string>();let previousMin:number|null=null;
+   for(const band of body.grade_definitions as any[]){
+    const label=String(band?.label||"").trim(),min=Number(band?.min),max=Number(band?.max);
+    if(!label||label.length>40||labels.has(label)||!Number.isFinite(min)||!Number.isFinite(max)||
+       min<0||max>100||min>100||max<min||
+       (previousMin!==null&&(min>=previousMin||max>=previousMin))){
+     return reply(400,{error:"حدود التقديرات غير صالحة أو متداخلة أو خارج نطاق 0 إلى 100."});
+    }
+    labels.add(label);previousMin=min;
+   }
+   const orderedBands=body.grade_definitions as any[];
+   if(Number(orderedBands[0].max)!==100||Number(orderedBands[orderedBands.length-1].min)!==0){
+    return reply(400,{error:"يجب أن تبدأ شرائح التقديرات من 100 وتنتهي عند 0 دون ترك طرف غير مغطى."});
+   }
    const {data,error}=await db.rpc("academic_performance_save_grade_scale",{
-    p_period_id:periodId,p_stage_label:stageLabel,p_class_name:className,p_subject_id:subjectId||null,
+    p_period_id:periodId,p_stage_label:stageLabel,p_class_name:className||null,p_subject_id:subjectId||null,
     p_pass_mark:passMark,p_grade_definitions:body.grade_definitions,
     p_excluded_statuses:Array.isArray(body.excluded_statuses)?body.excluded_statuses:[],p_actor:principal.name
    });
