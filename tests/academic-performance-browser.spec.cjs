@@ -322,6 +322,8 @@ test("student profile preserves names, classes and results from grades 9 through
  await expect(page.locator("#apNavFiles")).toBeHidden();
  await expect(page.locator("#apNavImports")).toBeHidden();
  await expect(page.locator("#apNavPlans")).toBeHidden();
+ await expect(page.locator("#apViewerRecordsNavGroup")).toBeVisible();
+ await expect(page.locator("#apNavTimeline")).toBeVisible();
  expect(actions).not.toContain("list_imports");
  expect(actions).not.toContain("import_detail");
  expect(actions).not.toContain("import_review");
