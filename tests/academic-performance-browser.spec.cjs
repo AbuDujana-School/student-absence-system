@@ -669,6 +669,7 @@ test("improvement plans stay drafts until approval and retain action evidence",a
  await expect(evidenceType).toBeEnabled();
  await expect(evidenceNote).toBeEnabled();
  await expect(evidenceButton).toBeEnabled();
+ await expect.poll(()=>evidenceButton.evaluate(button=>typeof button.onclick==="function")).toBe(true);
  await evidenceType.fill("سجل متابعة");
  await evidenceNote.fill("تم توثيق نتائج المتابعة");
  await expect(evidenceType).toHaveValue("سجل متابعة");
