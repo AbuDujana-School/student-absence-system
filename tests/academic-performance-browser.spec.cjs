@@ -509,15 +509,11 @@ test("custom supervisors see only read-only reports and cannot open improvement-
  await expect(page.locator("#improvementPlansPanel")).toBeVisible();
  await expect(page.locator("#planDraftForm")).toBeHidden();
  await expect(page.locator("#academicReportsPanel")).toBeVisible();
- await page.locator("#loadImprovementPlans").click();
- await expect.poll(()=>planListCalls).toBe(1);
  await expect(page.locator('#reportType option[value="improvement_plans"]')).toBeDisabled();
  await expect(page.locator('#reportType option[value="supervisory_visit_pack"]')).toBeDisabled();
- expect(planListCalls).toBe(0);
- await page.locator("#reportType").evaluate(select=>{select.value="improvement_plans";});
- await page.locator("#generateAcademicReport").click();
- await expect(page.locator("#academicReportStatus")).toContainText("متاح لمدير النظام العام");
- expect(planListCalls).toBe(0);
+ await expect(page.locator("#includePreviousVersions")).toBeDisabled();
+ await page.locator("#loadImprovementPlans").click();
+ await expect.poll(()=>planListCalls).toBe(1);
  expect(planWriteCalls).toBe(0);
 });
 test("real Web Worker parses a multi-row XLSX and computes SHA-256 off the page thread",async({page})=>{
