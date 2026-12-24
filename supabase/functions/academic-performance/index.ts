@@ -1129,7 +1129,7 @@ async function handle(req:Request):Promise<Response>{
    }
    const classesWithoutTimetable=gradeClasses.filter(cls=>!versionByClass.has(cls)).length;
    const expected=pairMap.size;
-   return reply(200,{coverage:{grade,stage_label:stageLabel,status:timetableTruncated?"timetable_truncated":!expected?"timetable_missing":classesWithoutTimetable?"partial":coveredPairCount===expected&&Array.from(pairMap.values()).every((pair:any)=>pair.mapping_status==="matched")?"complete":"partial",
+   return reply(200,{coverage:{grade,stage_label:stageLabel,status:timetableTruncated?"timetable_truncated":!expected?"no_required_pairs":classesWithoutTimetable?"partial":coveredPairCount===expected&&Array.from(pairMap.values()).every((pair:any)=>pair.mapping_status==="matched")?"complete":"partial",
     class_count:gradeClasses.length,classes_without_timetable:classesWithoutTimetable,expected_pair_count:expected,
     covered_pair_count:coveredPairCount,missing_pair_count:expected-coveredPairCount,
     unmapped_pair_count:Array.from(pairMap.values()).filter((pair:any)=>pair.mapping_status!=="matched").length,
@@ -1168,7 +1168,7 @@ async function handle(req:Request):Promise<Response>{
    }
    if(body.mode==="read"){
     const {data,error}=await db.rpc("academic_performance_get_grade_scale",{
-     p_period_id:periodId,p_stage_label:stageLabel,p_class_name:className,p_subject_id:subjectId||null
+     p_period_id:periodId,p_stage_label:stageLabel,p_class_name:className||null,p_subject_id:subjectId||null
     });
     if(error)throw error;return reply(200,{grade_scale:data});
    }
