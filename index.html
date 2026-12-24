@@ -8383,7 +8383,7 @@ async function robustUpsert(table, rows, onConflictCols, chunkSize = 200) {
   }
 }
 
-const APP_DATA_GATEWAY_READ_TABLES = new Set(["students", "attendance", "behaviors"]);
+const APP_DATA_GATEWAY_READ_TABLES = new Set(["students", "attendance", "behaviors", "duty_reports"]);
 
 function canReadAppDataGatewayTable(tableName) {
   const user = activeUser;
@@ -8398,6 +8398,11 @@ function canReadAppDataGatewayTable(tableName) {
   if (tableName === "students" && user.type === "admin" && !generalAdmin && permissions.students !== true) return false;
   if (tableName === "attendance" && user.type !== "teacher" && !generalAdmin && !delegatedFullAdmin && permissions.attendance !== true) return false;
   if (tableName === "behaviors" && user.type !== "teacher" && !generalAdmin && !delegatedFullAdmin && permissions.behavior !== true) return false;
+  if (tableName === "duty_reports") {
+    const ownDutyReports = user.type === "teacher" &&
+      (permissions.duty === true || permissions.dutyToday !== false);
+    return generalAdmin || delegatedFullAdmin || permissions.dutyManagement === true || ownDutyReports;
+  }
   return true;
 }
 
