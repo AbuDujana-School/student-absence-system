@@ -448,10 +448,10 @@ async function handle(req:Request):Promise<Response>{
     p_report_type:String(body.report_type||""),p_scope_type:scopeType,p_scope_key:scopeKey,
     p_title:String(body.title||""),p_snapshot:record(body.snapshot)?body.snapshot:{},
     p_source_metadata:record(body.source_metadata)?body.source_metadata:{},
-    p_allowed_class_names:(principal.isGeneralAdmin||scope.isSchoolRead)?null:scope.classes,
-    p_allowed_subject_names:(principal.isGeneralAdmin||scope.isSchoolRead)?null:scope.subjects,
-    p_allowed_class_subjects:(principal.isGeneralAdmin||scope.isSchoolRead)?null:scope.classSubjects,
-    p_is_general_admin:principal.isGeneralAdmin||scope.isSchoolRead,p_actor:principal.name
+    p_allowed_class_names:principal.isGeneralAdmin?null:scope.classes,
+    p_allowed_subject_names:principal.isGeneralAdmin?null:scope.subjects,
+    p_allowed_class_subjects:principal.isGeneralAdmin?null:scope.classSubjects,
+    p_is_general_admin:principal.isGeneralAdmin,p_actor:principal.name
    });
    if(error)throw error;
    return reply(200,{saved_report:data});
@@ -461,8 +461,8 @@ async function handle(req:Request):Promise<Response>{
    const periodId=String(body.period_id||"");
    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(periodId))return reply(400,{error:"الفترة الدراسية غير صالحة."});
    const {data,error}=await db.rpc("academic_performance_list_improvement_plans",{
-    p_period_id:periodId,p_allowed_class_names:(principal.isGeneralAdmin||scope.isSchoolRead)?null:scope.classes,
-    p_allowed_subject_names:(principal.isGeneralAdmin||scope.isSchoolRead)?null:scope.subjects,p_is_general_admin:principal.isGeneralAdmin||scope.isSchoolRead
+    p_period_id:periodId,p_allowed_class_names:principal.isGeneralAdmin?null:scope.classes,
+    p_allowed_subject_names:principal.isGeneralAdmin?null:scope.subjects,p_is_general_admin:principal.isGeneralAdmin
    });
    if(error)throw error;
    return reply(200,{plans:data?.plans||[]});
@@ -483,9 +483,9 @@ async function handle(req:Request):Promise<Response>{
     p_title:String(body.title||""),p_focus_area:String(body.focus_area||""),
     p_baseline_snapshot:record(body.baseline_snapshot)?body.baseline_snapshot:{},
     p_target_snapshot:record(body.target_snapshot)?body.target_snapshot:{},
-    p_actions:actions,p_allowed_class_names:(principal.isGeneralAdmin||scope.isSchoolRead)?null:scope.classes,
-    p_allowed_subject_names:(principal.isGeneralAdmin||scope.isSchoolRead)?null:scope.subjects,
-    p_is_general_admin:principal.isGeneralAdmin||scope.isSchoolRead,p_actor:principal.name
+    p_actions:actions,p_allowed_class_names:principal.isGeneralAdmin?null:scope.classes,
+    p_allowed_subject_names:principal.isGeneralAdmin?null:scope.subjects,
+    p_is_general_admin:principal.isGeneralAdmin,p_actor:principal.name
    });
    if(error)throw error;
    return reply(200,{plan:data});
@@ -496,9 +496,9 @@ async function handle(req:Request):Promise<Response>{
    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(planId))return reply(400,{error:"معرّف الخطة غير صالح."});
    const {data,error}=await db.rpc("academic_performance_transition_improvement_plan",{
     p_plan_id:planId,p_new_status:String(body.status||"approved"),
-    p_allowed_class_names:(principal.isGeneralAdmin||scope.isSchoolRead)?null:scope.classes,
-    p_allowed_subject_names:(principal.isGeneralAdmin||scope.isSchoolRead)?null:scope.subjects,
-    p_is_general_admin:principal.isGeneralAdmin||scope.isSchoolRead,p_actor:principal.name
+    p_allowed_class_names:principal.isGeneralAdmin?null:scope.classes,
+    p_allowed_subject_names:principal.isGeneralAdmin?null:scope.subjects,
+    p_is_general_admin:principal.isGeneralAdmin,p_actor:principal.name
    });
    if(error)throw error;
    return reply(200,{plan:data});
@@ -509,9 +509,9 @@ async function handle(req:Request):Promise<Response>{
    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(actionId))return reply(400,{error:"معرّف الإجراء غير صالح."});
    const {data,error}=await db.rpc("academic_performance_update_plan_action",{
     p_action_id:actionId,p_status:String(body.status||"pending"),p_result_note:String(body.result_note||""),
-    p_allowed_class_names:(principal.isGeneralAdmin||scope.isSchoolRead)?null:scope.classes,
-    p_allowed_subject_names:(principal.isGeneralAdmin||scope.isSchoolRead)?null:scope.subjects,
-    p_is_general_admin:principal.isGeneralAdmin||scope.isSchoolRead,p_actor:principal.name
+    p_allowed_class_names:principal.isGeneralAdmin?null:scope.classes,
+    p_allowed_subject_names:principal.isGeneralAdmin?null:scope.subjects,
+    p_is_general_admin:principal.isGeneralAdmin,p_actor:principal.name
    });
    if(error)throw error;
    return reply(200,{action:data});
@@ -523,9 +523,9 @@ async function handle(req:Request):Promise<Response>{
    const {data,error}=await db.rpc("academic_performance_add_plan_evidence",{
     p_action_id:actionId,p_evidence_type:String(body.evidence_type||""),
     p_evidence_note:String(body.evidence_note||""),
-    p_allowed_class_names:(principal.isGeneralAdmin||scope.isSchoolRead)?null:scope.classes,
-    p_allowed_subject_names:(principal.isGeneralAdmin||scope.isSchoolRead)?null:scope.subjects,
-    p_is_general_admin:principal.isGeneralAdmin||scope.isSchoolRead,p_actor:principal.name
+    p_allowed_class_names:principal.isGeneralAdmin?null:scope.classes,
+    p_allowed_subject_names:principal.isGeneralAdmin?null:scope.subjects,
+    p_is_general_admin:principal.isGeneralAdmin,p_actor:principal.name
    });
    if(error)throw error;
    return reply(200,{evidence:data});
