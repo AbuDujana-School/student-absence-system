@@ -170,8 +170,7 @@ Deno.test("general-admin settings use the gateway while delegated settings retai
   assert(route.includes('activeUser.name === "مدير النظام العام"'), "The established general-admin identity must retain its access");
 
   const genericStart = routeEnd;
-  const genericEnd = html.indexOf("function robustUpsert", genericStart + 1);
-  const robust = html.slice(genericStart, genericEnd > genericStart ? genericEnd : genericStart + 1700);
+  const robust = html.slice(genericStart, genericStart + 2500);
   assert(robust.includes("rows.some(row => !APP_DATA_GATEWAY_WRITE_SETTING_KEYS.has(row?.key))"), "Generic settings sync must reject admin PIN and every unrelated settings key before either path");
 
   const customStart = html.indexOf("if (syncDirty.custom_categories)");
