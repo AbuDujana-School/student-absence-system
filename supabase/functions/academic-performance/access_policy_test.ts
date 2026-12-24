@@ -1,5 +1,5 @@
 import { assertEquals } from "jsr:@std/assert@1";
-import { canImportAcademicClassSubject, canReadAcademicClass, canReadAcademicClassSubject, deriveAcademicScope, isCustomReadOnlyAction, validAcademicYearLabel, validateAccessGrant } from "./access_policy.ts";
+import { canImportAcademicClassSubject, canReadAcademicClass, canReadAcademicClassSubject, deriveAcademicScope, isAcademicReadOnlyAction, validAcademicYearLabel, validateAccessGrant } from "./access_policy.ts";
 
 Deno.test("general administrator gets school-wide visibility and import scope",()=>{
  const scope=deriveAcademicScope({type:"admin",name:"مدير النظام العام",isGeneralAdmin:true},null,
@@ -17,7 +17,8 @@ Deno.test("teacher scope is an exact class-subject pair, not a cross-product of 
  assertEquals(scope.classSubjects,["5/10\u001fالأحياء","6/10\u001fاللغة العربية"]);
  assertEquals(canReadAcademicClassSubject(scope,"5/10","الأحياء"),true);
  assertEquals(canReadAcademicClassSubject(scope,"5/10","اللغة العربية"),false);
- assertEquals(canImportAcademicClassSubject(scope,"5/10","الأحياء"),true);
+ assertEquals(scope.canImport,false);assertEquals(scope.canApprove,false);
+ assertEquals(canImportAcademicClassSubject(scope,"5/10","الأحياء"),false);
  assertEquals(canImportAcademicClassSubject(scope,"5/10","اللغة العربية"),false);
 });
 Deno.test("subject leader sees all class sections for granted subjects only",()=>{
@@ -28,7 +29,7 @@ Deno.test("subject leader sees all class sections for granted subjects only",()=
  assertEquals(scope.classes,["1/10","5/10","6/10","7/10","8/10","9/10"]);
  assertEquals(scope.subjects,["الأحياء"]);
  assertEquals(scope.classSubjects,["1/10\u001fالأحياء","5/10\u001fالأحياء","6/10\u001fالأحياء","7/10\u001fالأحياء","8/10\u001fالأحياء","9/10\u001fالأحياء"]);
- assertEquals(scope.canApprove,true);
+ assertEquals(scope.canImport,false);assertEquals(scope.canApprove,false);
  assertEquals(canReadAcademicClassSubject(scope,"9/10","الأحياء"),true);
  assertEquals(canReadAcademicClassSubject(scope,"9/10","الكيمياء"),false);
 });
@@ -37,15 +38,13 @@ Deno.test("ungranted and custom principals have no academic scope",()=>{
   [{matched_teacher_name:"مستخدم مخصص",subject:"مادة",class_sections:["1/9"]}],["1/9"]);
  assertEquals(scope.canView,false);assertEquals(scope.classes,[]);assertEquals(scope.classSubjects,[]);
 });
-Deno.test("custom supervisor action allowlist excludes plans and every write operation",()=>{
- assertEquals(isCustomReadOnlyAction("bootstrap"),true);
- assertEquals(isCustomReadOnlyAction("period_analytics"),true);
- assertEquals(isCustomReadOnlyAction("report_get"),true);
- assertEquals(isCustomReadOnlyAction("plan_list"),false);
- assertEquals(isCustomReadOnlyAction("plan_save"),false);
- assertEquals(isCustomReadOnlyAction("plan_approve"),false);
- assertEquals(isCustomReadOnlyAction("teacher_access_update"),false);
- assertEquals(isCustomReadOnlyAction("create_import_batch"),false);
+Deno.test("non-general principals are limited to read-only API actions",()=>{
+ for(const action of ["bootstrap","roster","student_timeline","period_analytics","period_comparison","report_list","report_get","student_search"])
+  assertEquals(isAcademicReadOnlyAction(action),true);
+ for(const action of ["plan_list","plan_save","plan_approve","plan_action_update","plan_evidence_add",
+  "teacher_access_update","create_import_batch","upload_source","correct_result","approve_import",
+  "list_imports","import_detail","import_review","grade_scale","access_update","create_year","report_save"])
+  assertEquals(isAcademicReadOnlyAction(action),false);
 });
 Deno.test("custom supervisor receives only explicit class-subject pairs and remains read-only",()=>{
  const scope=deriveAcademicScope({type:"custom",name:"مشرف زائر",teacherId:8},{
