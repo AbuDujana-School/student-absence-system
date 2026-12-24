@@ -167,14 +167,14 @@ export function validateAccessGrant(input:Record<string,unknown>) {
 }
 const CUSTOM_READ_ONLY_ACTIONS=new Set([
   "bootstrap","roster","student_timeline","period_analytics","period_comparison","grade_toppers",
-  "report_list","report_get","list_imports","student_search","plan_list"
+  "report_list","report_get","student_search","plan_list"
 ]);
 const GENERAL_ADMIN_ONLY_ACTIONS=new Set([
   "scope_options","subject_sync","subject_create","teacher_access_list","teacher_access_update","access_list","access_update","create_year",
   "plan_save","plan_approve","plan_action_update","plan_evidence_add","report_save",
   "resolve_student_match","verify_teacher_assignments","create_import_batch","record_batch_error","upload_source",
   "create_sheet_import","stage_import_rows","record_import_errors","correct_result","finalize_import","approve_import",
-  "teacher_candidates","import_detail","import_review","import_analytics","grade_students","grade_scale","grade_scale_coverage"
+  "teacher_candidates","import_detail","import_review","import_analytics","list_imports","grade_students","grade_scale","grade_scale_coverage"
 ]);
 export function isGeneralAdminOnlyAction(action:unknown):boolean{
   return typeof action==="string"&&GENERAL_ADMIN_ONLY_ACTIONS.has(action);
