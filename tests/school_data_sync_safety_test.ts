@@ -489,6 +489,10 @@ Deno.test("cloud sync fetches only the columns consumed by the local school snap
     "Only the protected administrator snapshot may refresh the offline admin PIN verifier");
   assert(load.includes("hasCompleteOfflineCredentialSnapshot(teachers, offlineCredentialSnapshot)"),
     "An admin credential snapshot must cover every teacher/custom account before replacing the local verifier cache");
+  assert(load.includes("if (canReadTeacherDirectory(activeUser))"),
+    "Only explicitly authorized principals may replace the full local staff directory");
+  assert(load.includes("mergeOwnTeacherDirectoryRow(teachersData, activeUser, db, offlineCredentialByName)"),
+    "Limited principals must merge only their own account into the shared-device cache");
   assert(load.includes("teachersData.length === 0") && load.includes("لم يصل دليل المعلمين من الخادم"),
     "An empty teacher directory must not clear any existing local offline accounts");
   const recordMappings = load.slice(load.indexOf("if (shouldLoad('attendance'))"), load.indexOf("mergeDirtyLocalState"));
