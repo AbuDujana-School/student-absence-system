@@ -81,6 +81,37 @@ begin
     raise exception 'Custom assigned scope was widened without an explicit grant: %',v_context;
   end if;
 
+  -- A principal or deputy may use a normal teacher-role beneficiary.
+  -- The explicit school_read grant still grants only school-wide reading,
+  -- never import, approval, or administration capabilities.
+  insert into public.teachers(id,name,role,permissions)
+  values(9706,'مدير مدرسة بحساب معلم','teacher',
+    '{"academicPerformance":true,"academicPerformanceScope":"school_read"}'::jsonb);
+  v_context:=public.academic_performance_get_request_context(9706,'مدير مدرسة بحساب معلم',false,false);
+  if v_context->'grant'->>'is_schoolwide_reader'<>'true'
+     or v_context->'grant'->>'is_subject_wide_reader'<>'false'
+     or v_context->'grant'->>'can_import'<>'false'
+     or v_context->'grant'->>'can_approve'<>'false'
+     or jsonb_array_length(v_context->'scope'->'classes') < 5
+     or not (v_context->'scope'->'class_subjects' ? ('1/11'||chr(31)||'الجغرافيا الإقتصادية'))
+     or v_context->'scope'->'class_subjects' ? ('1/9'||chr(31)||'الجغرافيا الإقتصادية') then
+    raise exception 'Teacher-role school reader did not receive exact read-only school scope: %',v_context;
+  end if;
+
+  -- An additional administrator's explicit academic override also works,
+  -- but it does not derive school-wide scope unless the General Admin saved
+  -- the explicit scope selector on the beneficiary permission record.
+  insert into public.teachers(id,name,role,permissions)
+  values(9707,'مساعد مدير بحساب إداري مفوض','teacher',
+    '{"additionalAdmin":true,"academicPerformance":true,"academicPerformanceScope":"school_read","additionalAdminOverrides":{"academicPerformance":true,"academicPerformanceScope":"school_read"}}'::jsonb);
+  v_context:=public.academic_performance_get_request_context(9707,'مساعد مدير بحساب إداري مفوض',false,false);
+  if v_context->'grant'->>'is_schoolwide_reader'<>'true'
+     or v_context->'grant'->>'can_import'<>'false'
+     or v_context->'grant'->>'can_approve'<>'false'
+     or jsonb_array_length(v_context->'scope'->'class_subjects') < 1 then
+    raise exception 'Delegated administrator school-read grant was not read-only: %',v_context;
+  end if;
+
   -- A legacy import/approval grant, including a legacy subject-leader flag,
   -- cannot restore write privileges or widen the teacher beyond exact pairs
   -- in the active timetable.
