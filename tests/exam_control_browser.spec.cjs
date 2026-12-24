@@ -16640,7 +16640,7 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
   const sameSubjectSuggestion = englishCard.locator('[data-fm-candidate-id="fm-eng-high"]');
   await expect(sameSubjectSuggestion).toBeVisible();
   await expect(sameSubjectSuggestion).toContainText("اللغة الإنجليزية");
-  await expect(sameSubjectSuggestion).toContainText("النصاب: 8 ساعة");
+  await expect(sameSubjectSuggestion).toContainText("وافد");
   await sameSubjectTeacherChoice.check();
   await expect(sameSubjectTeacherChoice).toBeChecked();
   await expect(englishCard.locator("[data-fm-selected-count]")).toContainText("1");
