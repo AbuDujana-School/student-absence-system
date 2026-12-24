@@ -9301,51 +9301,24 @@ function hasCompleteOfflineCredentialSnapshot(teacherRows, snapshot) {
   return !!(snapshot.admin_pin?.hash && snapshot.admin_pin?.salt);
 }
 
-// Rebuild the directory without discarding any credential already cached on a
-// shared device. Only the dedicated, general-admin snapshot may replace those
-// cached hashes/salts; a redacted directory refresh can update metadata only.
-function mapTeacherDirectoryPreservingOfflineCredentials(teacherRows, offlineCredentialSnapshot, currentDb) {
-  const cachedCredentialByName = new Map();
-  for (const cached of [...(currentDb.teachers || []), ...(currentDb.customUsers || [])]) {
-    if (cached?.name) cachedCredentialByName.set(cached.name, {
-      pin_hash: cached.pin_hash || null,
-      pin_salt: cached.pin_salt || null
+// Build a verifier lookup without mutating the shared-device cache. A complete
+// administrator snapshot may refresh hashes; ordinary directory reads may not.
+function buildOfflineCredentialByName(teacherRows, offlineCredentialSnapshot, currentDb) {
+  const cached = new Map();
+  for (const row of [...(currentDb.teachers || []), ...(currentDb.customUsers || [])]) {
+    if (row?.name) cached.set(row.name, row);
+  }
+  const refreshed = new Map((offlineCredentialSnapshot?.rows || []).map(row => [row.name, row]));
+  const credentials = new Map();
+  for (const row of teacherRows || []) {
+    if (!row?.name || !["teacher", "custom"].includes(row.role || "teacher")) continue;
+    const source = offlineCredentialSnapshot ? refreshed.get(row.name) : cached.get(row.name);
+    credentials.set(row.name, {
+      pin_hash: source?.pin_hash || null,
+      pin_salt: source?.pin_salt || null
     });
   }
-  const refreshedCredentialByName = new Map(
-    (offlineCredentialSnapshot?.rows || []).map(row => [row.name, row])
-  );
-  const credentialFor = row => {
-    const credential = offlineCredentialSnapshot
-      ? refreshedCredentialByName.get(row.name)
-      : cachedCredentialByName.get(row.name);
-    return {
-      pin_hash: credential?.pin_hash || null,
-      pin_salt: credential?.pin_salt || null
-    };
-  };
-  const teachers = (teacherRows || []).filter(row => (row.role || "teacher") === "teacher").map(row => {
-    const permissions = row.permissions || {};
-    const mustChange = permissions.mustChangePin === true || row.must_change_pin === true;
-    return {
-      name: row.name,
-      ...credentialFor(row),
-      mustChangePin: mustChange,
-      permissions: { ...permissions, mustChangePin: mustChange }
-    };
-  });
-  const customUsers = (teacherRows || []).filter(row => row.role === "custom").map(row => ({
-    name: row.name,
-    ...credentialFor(row),
-    permissions: row.permissions || {}
-  }));
-  const adminPin = offlineCredentialSnapshot?.admin_pin?.hash && offlineCredentialSnapshot?.admin_pin?.salt
-    ? {
-      hash: offlineCredentialSnapshot.admin_pin.hash,
-      salt: offlineCredentialSnapshot.admin_pin.salt
-    }
-    : currentDb.adminPin;
-  return { teachers, customUsers, adminPin };
+  return credentials;
 }
 
 async function loadSystemDataFromCloud() {
@@ -9566,17 +9539,26 @@ async function loadSystemDataFromCloud() {
 
     if (shouldLoad('teachers')) {
       console.info('[AUTH_TRACE] sync:map-teachers:start');
-      const mappedDirectory = mapTeacherDirectoryPreservingOfflineCredentials(
-        teachersData, offlineCredentialSnapshot, db
-      );
-      db.teachers = mappedDirectory.teachers;
-      db.customUsers = mappedDirectory.customUsers;
-      db.adminPin = mappedDirectory.adminPin;
-      console.info('[AUTH_TRACE] sync:map-teachers:done', {
-        teachers: db.teachers.length,
-        customUsers: db.customUsers.length,
-        credentialSnapshot: !!offlineCredentialSnapshot
+      const offlineCredentialByName = buildOfflineCredentialByName(teachersData, offlineCredentialSnapshot, db);
+      db.teachers = teachersData.filter(t => (t.role || 'teacher') === 'teacher').map(t => {
+        const p = t.permissions || {};
+        const mustChange = p.mustChangePin === true || t.must_change_pin === true;
+        return {
+          name: t.name,
+          ...(offlineCredentialByName.get(t.name) || { pin_hash: null, pin_salt: null }),
+          mustChangePin: mustChange,
+          permissions: { ...p, mustChangePin: mustChange }
+        };
       });
+      db.customUsers = teachersData.filter(t => t.role === 'custom').map(t => ({
+        name: t.name,
+        ...(offlineCredentialByName.get(t.name) || { pin_hash: null, pin_salt: null }),
+        permissions: t.permissions || {}
+      }));
+      if (offlineCredentialSnapshot?.admin_pin?.hash && offlineCredentialSnapshot?.admin_pin?.salt) {
+        db.adminPin = { hash: offlineCredentialSnapshot.admin_pin.hash, salt: offlineCredentialSnapshot.admin_pin.salt };
+      }
+      console.info('[AUTH_TRACE] sync:map-teachers:done', { teachers: db.teachers.length, customUsers: db.customUsers.length });
     }
 
     if (shouldLoad('school_settings')) {
