@@ -468,9 +468,11 @@ async function handle(req:Request):Promise<Response>{
    if(!scope.canView)return reply(403,{error:"لا تملك صلاحية عرض خطط التحسين."});
    const periodId=String(body.period_id||"");
    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(periodId))return reply(400,{error:"الفترة الدراسية غير صالحة."});
-   const {data,error}=await db.rpc("academic_performance_list_improvement_plans",{
+   const {data,error}=await db.rpc("academic_performance_list_improvement_plans_scoped",{
     p_period_id:periodId,p_allowed_class_names:principal.isGeneralAdmin?null:scope.classes,
-    p_allowed_subject_names:principal.isGeneralAdmin?null:scope.subjects,p_is_general_admin:principal.isGeneralAdmin
+    p_allowed_subject_names:principal.isGeneralAdmin?null:scope.subjects,
+    p_allowed_class_subjects:principal.isGeneralAdmin?null:scope.classSubjects,
+    p_is_schoolwide_reader:principal.isGeneralAdmin||scope.isSchoolwideReader
    });
    if(error)throw error;
    const availablePlans=Array.isArray(data?.plans)?data.plans:[];
