@@ -25493,12 +25493,13 @@ test("daily signature Word export downloads an editable DOCX using the selected 
   await expect(page.locator("#official-print-center-controls")).toBeVisible();
   await page.locator("#official-print-date-mode").selectOption("single");
   await page.evaluate(() => window.ExamOfficialPrintCenter.refreshDateOptions());
-  const availableDates = await page.locator("#official-print-date-single option").evaluateAll(options =>
-    options.map(option => option.value).filter(Boolean)
+  const availableDates = await page.locator("#official-print-date-days [data-official-print-date]").evaluateAll(nodes =>
+    nodes.map(node => node.getAttribute("data-official-print-date"))
   );
   expect(availableDates).toContain("2026/12/20");
   const selectedDate = "2026/12/20";
-  await page.locator("#official-print-date-single").selectOption(selectedDate);
+  await page.locator('[data-official-print-date="' + selectedDate + '"]').click();
+  await expect(page.locator("#official-print-date-single")).toHaveValue(selectedDate);
   const downloadPromise = page.waitForEvent("download");
   await page.locator('[data-official-word-kind="signature"]').click();
   const download = await downloadPromise;
@@ -25585,11 +25586,12 @@ test("daily signature Word export includes the 22 December reserve and floor-mon
   await expect(page.locator("#official-print-center-controls")).toBeVisible();
   await page.locator("#official-print-date-mode").selectOption("single");
   await page.evaluate(() => window.ExamOfficialPrintCenter.refreshDateOptions());
-  const dates = await page.locator("#official-print-date-single option").evaluateAll(options =>
-    options.map(option => option.value).filter(Boolean)
+  const dates = await page.locator("#official-print-date-days [data-official-print-date]").evaluateAll(nodes =>
+    nodes.map(node => node.getAttribute("data-official-print-date"))
   );
   expect(dates).toContain(selectedDate);
-  await page.locator("#official-print-date-single").selectOption(selectedDate);
+  await page.locator('[data-official-print-date="' + selectedDate + '"]').click();
+  await expect(page.locator("#official-print-date-single")).toHaveValue(selectedDate);
 
   // The PDF preview is the reference data source: verify both independent
   // ledgers have actually reached the same per-period HTML before Word conversion.
