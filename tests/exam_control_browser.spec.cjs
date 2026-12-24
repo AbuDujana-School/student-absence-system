@@ -3383,13 +3383,16 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       from:document.getElementById("official-print-date-from")?.value || "",
       to:document.getElementById("official-print-date-to")?.value || ""
     };
-    if (!singleDate || ![...singleDate.options].some(option => option.value === "2026/12/20")) {
-      throw new Error("The Word regression date 2026/12/20 is not available in the official print controls");
+    const whatsappDay = document.querySelector('#official-whatsapp-days [data-wa-date="2026/12/20"]');
+    if (!singleDate || !whatsappDay) {
+      throw new Error("The Word regression date 2026/12/20 is not available in the WhatsApp daily day buttons");
     }
     dateMode.value = "single";
-    singleDate.value = "2026/12/20";
     dateMode.dispatchEvent(new Event("change", { bubbles:true }));
-    singleDate.dispatchEvent(new Event("change", { bubbles:true }));
+    whatsappDay.click();
+    if (singleDate.value !== "2026/12/20") {
+      throw new Error("The selected WhatsApp day did not reach the single-day print filter");
+    }
     let signatureWordXml = "";
     let signatureWordBlobRead = Promise.resolve();
     URL.createObjectURL = function(blob) {
@@ -3405,13 +3408,18 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     // independent of the one-day DOCX capture above.
     dateMode.value = originalDateControls.mode;
     dateMode.dispatchEvent(new Event("change", { bubbles:true }));
-    const restoreSelect = (id,value) => {
-      const select = document.getElementById(id);
-      if (select && [...select.options].some(option => option.value === value)) select.value = value;
+    const restoreControl = (id,value) => {
+      const control = document.getElementById(id);
+      if (!control) return;
+      if (control.tagName === "SELECT") {
+        if ([...control.options].some(option => option.value === value)) control.value = value;
+      } else {
+        control.value = value;
+      }
     };
-    restoreSelect("official-print-date-single",originalDateControls.single);
-    restoreSelect("official-print-date-from",originalDateControls.from);
-    restoreSelect("official-print-date-to",originalDateControls.to);
+    restoreControl("official-print-date-single",originalDateControls.single);
+    restoreControl("official-print-date-from",originalDateControls.from);
+    restoreControl("official-print-date-to",originalDateControls.to);
     dateMode.dispatchEvent(new Event("change", { bubbles:true }));
     document.getElementById("official-print-date-from")?.dispatchEvent(new Event("change", { bubbles:true }));
     document.getElementById("official-print-date-to")?.dispatchEvent(new Event("change", { bubbles:true }));
@@ -7297,7 +7305,7 @@ test("preview load timeout closes the fixed preview overlay and restores print-c
   });
   await page.locator("[data-official-preview-kind=timetable]").click();
   await expect(page.locator("#official-print-preview-dialog")).toBeVisible();
-  await page.clock.fastForward(20001);
+  await page.clock.fastForward(45001);
   await expect(page.locator("#official-print-preview-dialog")).toHaveCount(0);
   await expect(page.locator("#modal-print-center")).toBeVisible();
   await expect(page.locator("#official-whatsapp-title")).toBeVisible();
