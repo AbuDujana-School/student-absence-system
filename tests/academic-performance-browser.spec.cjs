@@ -182,23 +182,37 @@ test("report center exposes fourteen distinct report types without loading the E
  expect(eagerVendor).toBe(0);
  expect(await page.evaluate(()=>typeof globalThis.XLSX)).toBe("undefined");
 });
-test("standalone page renders without the main index and accepts multiple Excel files",async({page})=>{
- const forbidden=[];page.on("request",request=>{if(/supabase\.co|student-affairs|app_data_gateway/i.test(request.url()))forbidden.push(request.url());});
+test("standalone unauthenticated page stays in read-only preview without upload controls",async({page})=>{
+ const forbidden=[];page.on("request",request=>{if(/supabase\\.co|student-affairs|app_data_gateway/i.test(request.url()))forbidden.push(request.url());});
  await page.goto(origin+"/academic-performance/academic-performance.html");
  await expect(page.getByRole("heading",{name:/التحصيل الدراسي/})).toBeVisible();
  await expect(page.locator("#apiConnectionStatus")).toContainText("معاينة محلية");
- await page.locator("#academicYear").fill("2026/2027");await page.locator("#academicTerm").selectOption("first");await page.locator("#className").fill("1/9");
- await page.locator("#excelFiles").setInputFiles([
-  {name:"نتائج-العربية.xlsx",mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",buffer:Buffer.from("sample-one")},
-  {name:"نتائج-الرياضيات.xls",mimeType:"application/vnd.ms-excel",buffer:Buffer.from("sample-two")}
- ]);
- await expect(page.locator("#selectionSummary")).toContainText("2 ملف");await expect(page.locator("#processFiles")).toBeEnabled();expect(forbidden).toEqual([]);
+ await expect(page.locator("#academicFilesPanel")).toBeHidden();
+ await expect(page.locator("#apNavImport")).toBeHidden();
+ expect(forbidden).toEqual([]);
 });
 test("a corrupt workbook does not prevent parsing the remaining files and approval stays disabled",async({page,context})=>{
+ const token="c".repeat(64);
+ await page.addInitScript(value=>sessionStorage.setItem("abuDujana_appSession",value),token);
+ await page.route("**/functions/v1/academic-performance",async route=>{
+  if(route.request().method()==="OPTIONS"){await route.fulfill({status:204,headers:{"access-control-allow-origin":"*","access-control-allow-methods":"POST, OPTIONS","access-control-allow-headers":"authorization, apikey, content-type"}});return;}
+  const body=route.request().postDataJSON();
+  const result=body.action==="bootstrap"?{
+   principal:{type:"admin",name:"مدير النظام العام",is_general_admin:true},
+   capabilities:{can_view:true,can_import:true,can_approve:true,can_manage_access:true,school_read:true},
+   scope:{classes:["1/9"],subjects:["اللغة العربية"],class_subjects:[]},
+   archive:{academic_years:[{id:"year",label:"2026/2027",status:"active"}],
+    academic_periods:[{id:"period",academic_year_id:"year",term_code:"first",status:"awaiting_results"}],
+    academic_subjects:[{id:"ar",name:"اللغة العربية",aliases:[],is_active:true}],school_classes:[{name:"1/9"}]}
+  }:body.action==="list_imports"?{imports:[]}:{};
+  await route.fulfill({status:200,headers:{"access-control-allow-origin":"*","content-type":"application/json"},body:JSON.stringify(result)});
+ });
  const library='self.XLSX={read:function(buffer){if(buffer.byteLength===1)throw new Error("ملف Excel تجريبي تالف");return{SheetNames:["كشف"],Sheets:{"كشف":{rows:[["اسم الطالب","المجموع","التقدير"],["أحمد سالم",90,"أ"],["خالد ناصر",78,"ب"]]}}};},utils:{sheet_to_json:function(sheet){return sheet.rows;}}};';
  await context.route("**/academic-performance/vendor/xlsx.full.min.js",route=>route.fulfill({status:200,contentType:"application/javascript",body:library}));
  await page.goto(origin+"/academic-performance/academic-performance.html");
- await page.locator("#academicYear").fill("2026/2027");await page.locator("#academicTerm").selectOption("first");await page.locator("#className").fill("1/9");
+ await page.locator("#academicYearSelect").selectOption("year");
+ await page.locator("#academicTerm").selectOption("period");
+ await page.locator("#classNameSelect").selectOption("1/9");
  await page.locator("#excelFiles").setInputFiles([
   {name:"ملف-تالف.xlsx",mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",buffer:Buffer.from("x")},
   {name:"نتائج-العربية.xlsx",mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",buffer:Buffer.from("valid workbook bytes")}
@@ -227,7 +241,7 @@ test("reuses the existing app session and populates academic context from the sc
    headers:{"access-control-allow-origin":"*","content-type":"application/json"},
    body:JSON.stringify({
     principal:{type:"teacher",name:"معلم اختبار"},
-    capabilities:{can_view:true,can_import:true,can_approve:false,can_manage_access:false},
+    capabilities:{can_view:true,can_import:false,can_approve:false,can_manage_access:false,school_read:false},
     scope:{classes:["1/9","2/9"],subjects:["اللغة العربية"]},
     archive:{
      academic_years:[{id:"year-2026",label:"2026/2027",status:"active"}],
@@ -256,7 +270,10 @@ test("reuses the existing app session and populates academic context from the sc
  expect(capturedRequests.length).toBeGreaterThan(0);
  expect(capturedRequests[0].headers.authorization).toBe("Bearer "+token);
  expect(capturedRequests[0].body).toEqual({action:"bootstrap"});
- expect(capturedRequests.some(request=>request.body.action==="list_imports"&&request.body.period_id==="period-second")).toBeTruthy();
+ expect(capturedRequests.some(request=>request.body.action==="list_imports")).toBeFalsy();
+ await expect(page.locator("#academicFilesPanel")).toBeHidden();
+ await expect(page.locator("#improvementPlansPanel")).toBeHidden();
+ await expect(page.locator("#academicReportsPanel")).toBeVisible();
  const storage=await page.evaluate(()=>({
   session:sessionStorage.getItem("abuDujana_appSession"),
   local:localStorage.getItem("abuDujana_appSession")
