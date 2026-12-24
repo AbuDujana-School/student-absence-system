@@ -62,7 +62,8 @@ begin
     (9802,'10/2','طالب النسبة الأعلى'),
     (9803,'10/2','طالب نتيجته ناقصة'),
     (9804,'1/12','طالب انتظار الصف الثاني عشر'),
-    (9805,'10/2','طالب انتقل من شعبة أخرى');
+    (9805,'10/2','طالب انتقل من شعبة أخرى'),
+    (9806,'10/3','طالب الشعبة السابقة');
 
   -- One batch freezes the active timetable version used to determine subject coverage.
   insert into academic_performance.academic_import_batches(
@@ -134,10 +135,10 @@ begin
   ) values
    (v_transfer_batch_id,'transfer-arabic.xlsx',repeat('d',64),1024,
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    v_transfer_batch_id::text||'/source/transfer-arabic.xlsx',1,1,5,'اختبار أوائل الصفوف'),
+    v_transfer_batch_id::text||'/source/transfer-arabic.xlsx',1,2,10,'اختبار أوائل الصفوف'),
    (v_transfer_batch_id,'transfer-math.xlsx',repeat('e',64),1024,
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    v_transfer_batch_id::text||'/source/transfer-math.xlsx',1,0,0,'اختبار أوائل الصفوف');
+    v_transfer_batch_id::text||'/source/transfer-math.xlsx',1,1,5,'اختبار أوائل الصفوف');
 
   select id into strict v_transfer_arabic_source_id
     from academic_performance.academic_import_sources
@@ -157,7 +158,7 @@ begin
     'كشف العربية','approved','toppers-test-1','{}'::jsonb,
     '{"pass_mark":50,"grade_definitions":[]}'::jsonb,'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
     '[]'::jsonb,'unassigned_confirmed',repeat('d',64),
-    1,1,0,0,'اختبار أوائل الصفوف','اختبار أوائل الصفوف',now())
+    2,2,0,0,'اختبار أوائل الصفوف','اختبار أوائل الصفوف',now())
   returning id into v_transfer_arabic_import_id;
 
   insert into academic_performance.academic_imports(
@@ -178,6 +179,8 @@ begin
     score,max_score,grade_label_snapshot,student_status_snapshot,result_status,match_status,source_values
   ) values
     (v_transfer_arabic_import_id,9805,2,'طالب انتقل من شعبة أخرى','10/3',70,200,'ب','منتظم','included','matched','{}'::jsonb),
+    (v_transfer_arabic_import_id,9806,3,'طالب الشعبة السابقة','10/3',20,200,'هـ','منتظم','included','matched','{}'::jsonb),
+    (v_transfer_math_import_id,9806,2,'طالب الشعبة السابقة','10/3',10,10,'أ','منتظم','included','matched','{}'::jsonb),
     (v_math_import_id,9805,4,'طالب انتقل من شعبة أخرى','10/2',10,10,'أ','منتظم','included','matched','{}'::jsonb);
 
   -- Student 9801 has the largest raw total (100) but the lowest aggregate percentage (33.33%).
@@ -197,13 +200,16 @@ begin
   if v_result->>'status'<>'ready'
      or (v_result->>'expected_subject_count')::integer<>4
      or (v_result->>'approved_subject_count')::integer<>4
-     or jsonb_array_length(v_result->'rankings')<>3
+     or jsonb_array_length(v_result->'rankings')<>4
      or v_result->'rankings'->0->>'student_id'<>'9801'
      or v_result->'rankings'->1->>'student_id'<>'9805'
      or v_result->'rankings'->2->>'student_id'<>'9802'
+     or v_result->'rankings'->3->>'student_id'<>'9806'
      or (v_result->'rankings'->0->>'total_score')::numeric<>100
      or (v_result->'rankings'->1->>'total_score')::numeric<>80
      or (v_result->'rankings'->2->>'total_score')::numeric<>70
+     or (v_result->'rankings'->3->>'total_score')::numeric<>30
+     or abs((v_result->'rankings'->3->>'percentage')::numeric-14.29)>0.01
      or abs((v_result->'rankings'->0->>'percentage')::numeric-33.33)>0.01
      or abs((v_result->'rankings'->1->>'percentage')::numeric-38.10)>0.01
      or abs((v_result->'rankings'->2->>'percentage')::numeric-100.00)>0.01
