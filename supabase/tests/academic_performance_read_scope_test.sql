@@ -24,6 +24,22 @@ begin
     'الخميس',7,'teaching','["1/9"]'::jsonb,'التاريخ','{}'::jsonb
   );
 
+  -- Historical published schedules remain readable in a school-wide archive
+  -- even if a subject no longer appears in the currently active timetable.
+  insert into public.timetable_weekly_versions(
+    id,version,status,source_label,created_by,activated_by,activated_at
+  ) values(
+    'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',2,'superseded',
+    'اختبار الجدول التاريخي','اختبار نطاق القراءة','اختبار نطاق القراءة',now()-interval '30 days'
+  );
+  insert into public.timetable_weekly_cells(
+    version_id,teacher_source_name,matched_teacher_name,match_status,
+    weekday,period,cell_status,class_sections,subject,source_data
+  ) values(
+    'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','معلم سابق','معلم سابق','matched',
+    'الأربعاء',6,'teaching','["1/9"]'::jsonb,'التاريخ القديم','{}'::jsonb
+  );
+
   v_school_scope:=public.academic_performance_get_school_read_scope();
   if jsonb_array_length(v_school_scope->'classes') < 5 then
     raise exception 'School-wide reader did not receive all school classes: %',v_school_scope;
@@ -36,6 +52,9 @@ begin
   end if;
   if not (v_school_scope->'class_subjects' ? ('1/9'||chr(31)||'التاريخ')) then
     raise exception 'A teaching subject disappeared from school-wide reads because its teacher name was not matched: %',v_school_scope;
+  end if;
+  if not (v_school_scope->'class_subjects' ? ('1/9'||chr(31)||'التاريخ القديم')) then
+    raise exception 'A previously published subject disappeared from school-wide historical reads: %',v_school_scope;
   end if;
 
   -- A custom manager/deputy account gains school-wide view only from the
