@@ -8305,18 +8305,21 @@ const APP_DATA_GATEWAY_WRITE_TABLES = new Set([
   "students",
   "attendance",
   "behaviors",
+  "school_settings",
 ]);
 const APP_DATA_GATEWAY_WRITE_CONFLICTS = {
   classes: "name",
   students: "class_name,student_name",
   attendance: "record_key",
   behaviors: "record_key",
+  school_settings: "key",
 };
 
 /**
- * Send only non-credential school records through the authenticated app-session gateway.
- * Teacher credentials, administrator PIN settings, and duty-report workflows remain on
- * their existing dedicated paths until their server-side replacements are complete.
+ * Send only non-credential school records and the two explicitly allowlisted
+ * administrator settings through the authenticated app-session gateway.
+ * Teacher credentials, administrator PIN settings, and duty-report workflows remain
+ * on their existing dedicated paths until their server-side replacements are complete.
  */
 async function appDataGatewayUpsert(table, rows, onConflictCols) {
   if (!APP_DATA_GATEWAY_WRITE_TABLES.has(table)) {
@@ -8340,8 +8343,9 @@ async function appDataGatewayUpsert(table, rows, onConflictCols) {
 
 async function robustUpsert(table, rows, onConflictCols, chunkSize = 200) {
   if (!rows || rows.length === 0) return;
-  // The four allowlisted roster/record tables use the authenticated app-session gateway.
-  // Credential-bearing and specialized tables retain their dedicated legacy paths for now.
+  // The allowlisted roster/record tables and non-credential settings use the
+  // authenticated app-session gateway. Credential-bearing and specialized tables
+  // retain their dedicated legacy paths for now.
   // A failed gateway request is never retried through the public anon REST endpoint.
   for (let i = 0; i < rows.length; i += chunkSize) {
     const chunk = rows.slice(i, i + chunkSize);
@@ -9789,10 +9793,10 @@ async function saveSystemDataToCloud(options = {}) {
       clearSyncedDirtyFlag('admin_pin', syncSnapshotDb);
     }
     if (syncDirty.custom_categories) {
-      const { error } = await sb.from('school_settings').upsert({
-        key: 'custom_categories', value: syncSnapshotDb.customCategories || []
-      }, { onConflict: 'key' });
-      if (error) throw new Error('custom_categories: ' + error.message);
+      await robustUpsert('school_settings', [{
+        key: 'custom_categories',
+        value: syncSnapshotDb.customCategories || []
+      }], 'key', 1);
       clearSyncedDirtyFlag('custom_categories', syncSnapshotDb);
     }
 
@@ -9817,8 +9821,7 @@ async function saveSystemDataToCloud(options = {}) {
 
     if (syncDirty.duty_module) {
       const { records: _drop, ...dutySmall } = syncSnapshotDb.dutyModule || {};
-      const { error } = await sb.from('school_settings').upsert({ key: 'duty_module', value: dutySmall }, { onConflict: 'key' });
-      if (error) throw new Error('duty_module: ' + error.message);
+      await robustUpsert('school_settings', [{ key: 'duty_module', value: dutySmall }], 'key', 1);
       clearSyncedDirtyFlag('duty_module', syncSnapshotDb);
     }
 
