@@ -141,9 +141,7 @@ export async function handleAppDataGatewayRead(
   let query: any = deps.db.from(table).select(allowedAppDataFields(table).join(","));
   if (!isGeneralAdmin) {
     if (table === "teachers" && !teacherDirectoryRequested && !(isAdditionalAdmin && (principal.permissions?.teachers === true || principal.permissions?.users === true))) query = query.eq("name", principal.name);
-    else if (table === "school_settings") {
-      query = query.in("key", ["duty_module", "custom_categories"]);
-    } else if (table === "classes") {
+    else if (table === "classes") {
       if (!scope.allowedClasses.length) return gatewayReply(200, { rows: [], next_offset: null }, deps.headers);
       query = query.in("name", scope.allowedClasses);
     } else if (table === "duty_reports") {
