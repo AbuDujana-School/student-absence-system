@@ -1351,6 +1351,15 @@ async function handle(req: Request) {
         return reply(400, { error: "بيانات الصلاحيات غير صالحة." });
       }
       const permissions = { ...(body.permissions as Record<string, unknown>) };
+      const requestedOverrides = permissions.additionalAdminOverrides && typeof permissions.additionalAdminOverrides === "object" && !Array.isArray(permissions.additionalAdminOverrides)
+        ? permissions.additionalAdminOverrides as Record<string, unknown> : {};
+      if (!isGeneralAdminPrincipal(principal) && (
+        permissions.academicPerformance === true ||
+        permissions.academicPerformanceScope === "school_read" ||
+        requestedOverrides.academicPerformance === true
+      )) {
+        return reply(403, { error: "منح دخول التحصيل أو نطاق الاطلاع الشامل متاح لمدير النظام العام فقط." });
+      }
       if (permissions.admin === true || permissions.additionalAdmin === true) {
         return reply(403, { error: "إنشاء الحسابات الإدارية المفوضة يحتاج إلى مسار إداري مستقل." });
       }
@@ -1446,18 +1455,36 @@ async function handle(req: Request) {
           pinHash = body.pin_hash.toLowerCase();
           pinSalt = body.pin_salt.toLowerCase();
         }
-        // An additional administrator may manage ordinary teacher permissions,
-        // but cannot grant administrative elevation or edit another admin profile.
-        if (!isGeneralAdminPrincipal(principal) && principal.type === "admin" && principal.adminScope === "additional") {
-          if (permissions.admin === true || permissions.additionalAdmin === true) {
-            return reply(403, { error: "لا يمكن للحساب الإداري المفوض منح صلاحيات إدارية أعلى." });
-          }
+        // Only the General System Administrator may change academic entry or scope.
+        // Other delegated administrators may still edit unrelated beneficiary permissions.
+        if (!isGeneralAdminPrincipal(principal)) {
           const { data: target, error: targetError } = await db.from("teachers")
             .select("permissions").eq("name", name).eq("role", role).maybeSingle();
           if (targetError) throw targetError;
           if (!target) return reply(404, { error: "المستفيد غير موجود أو تغيرت بياناته." });
-          if (target.permissions?.admin === true || target.permissions?.additionalAdmin === true) {
-            return reply(403, { error: "لا يمكن تعديل حساب إداري مفوض من هذه الجلسة." });
+          const current = target.permissions && typeof target.permissions === "object" && !Array.isArray(target.permissions)
+            ? target.permissions as Record<string, unknown> : {};
+          const currentOverrides = current.additionalAdminOverrides && typeof current.additionalAdminOverrides === "object" && !Array.isArray(current.additionalAdminOverrides)
+            ? current.additionalAdminOverrides as Record<string, unknown> : {};
+          const nextOverrides = permissions.additionalAdminOverrides && typeof permissions.additionalAdminOverrides === "object" && !Array.isArray(permissions.additionalAdminOverrides)
+            ? permissions.additionalAdminOverrides as Record<string, unknown> : {};
+          const effectiveAcademicEntry = (value: Record<string, unknown>, overrides: Record<string, unknown>) =>
+            value.additionalAdmin === true && Object.prototype.hasOwnProperty.call(overrides, "academicPerformance")
+              ? overrides.academicPerformance === true : value.academicPerformance === true;
+          const normalizedScope = (value: Record<string, unknown>) =>
+            value.academicPerformanceScope === "school_read" ? "school_read" : "assigned";
+          if (effectiveAcademicEntry(current, currentOverrides) !== effectiveAcademicEntry(permissions, nextOverrides) ||
+              normalizedScope(current) !== normalizedScope(permissions)) {
+            return reply(403, { error: "إدارة صلاحيات الدخول ونطاق الاطلاع في منظومة التحصيل متاحة لمدير النظام العام فقط." });
+          }
+          // Additional administrators cannot grant administrative elevation or edit another admin profile.
+          if (principal.type === "admin" && principal.adminScope === "additional") {
+            if (permissions.admin === true || permissions.additionalAdmin === true) {
+              return reply(403, { error: "لا يمكن للحساب الإداري المفوض منح صلاحيات إدارية أعلى." });
+            }
+            if (current.admin === true || current.additionalAdmin === true) {
+              return reply(403, { error: "لا يمكن تعديل حساب إداري مفوض من هذه الجلسة." });
+            }
           }
         }
       }

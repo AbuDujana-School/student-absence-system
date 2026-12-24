@@ -252,12 +252,14 @@ begin
   end if;
   v_request_context := public.academic_performance_get_request_context(7,'معلم اختبار',false,false);
   if v_request_context->'grant'->>'can_view'<>'true' or
-     jsonb_array_length(v_request_context->'scope'->'classes')<>5 or
-     jsonb_array_length(v_request_context->'scope'->'class_subjects')<>5 or
-     v_request_context->'scope'->'subjects'<>'["اللغة العربية"]'::jsonb or
+     v_request_context->'grant'->>'can_import'<>'false' or
+     v_request_context->'grant'->>'can_approve'<>'false' or
+     jsonb_array_length(v_request_context->'scope'->'classes')<>1 or
+     jsonb_array_length(v_request_context->'scope'->'class_subjects')<>2 or
+     not (v_request_context->'scope'->'subjects' @> '["الجغرافيا الإقتصادية","المهارات الحياتية"]'::jsonb) or
      v_request_context->'scope'->>'active_timetable_id'<>'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' or
      v_request_context->'archive'<>'{}'::jsonb then
-    raise exception 'Combined academic request context did not return the teacher grant and bounded timetable scope: %',v_request_context;
+    raise exception 'Combined academic request context did not return exact read-only teacher timetable assignments: %',v_request_context;
   end if;
   perform public.academic_performance_set_teacher_access(
     7,false,false,false,false,false,'{}'::text[],'{}'::text[],'{}'::text[],'مدير الاختبار'
@@ -312,8 +314,10 @@ begin
   v_scope := public.academic_performance_get_timetable_scope(
     null,'',true,false,ARRAY[]::text[]
   );
-  if jsonb_array_length(v_scope->'classes') <> 5 then
-    raise exception 'General admin compact scope returned the wrong class count: %',v_scope;
+  if jsonb_array_length(v_scope->'classes') <> 5 or
+     jsonb_array_length(v_scope->'class_subjects') <> 2 or
+     not (v_scope->'class_subjects' @> to_jsonb(array['1/11'||chr(31)||'الجغرافيا الإقتصادية','1/11'||chr(31)||'المهارات الحياتية'])) then
+    raise exception 'General admin compact scope must expose all actual class-subject timetable pairs for delegated read-only use: %',v_scope;
   end if;
   if not exists(
     select 1 from jsonb_array_elements_text(v_scope->'subjects') as subject_name(value)
@@ -324,10 +328,12 @@ begin
   v_scope := public.academic_performance_get_timetable_scope(
     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','معلم اختبار',false,true,array['اللغة العربية']
   );
-  if jsonb_array_length(v_scope->'classes') <> 5 or
-     jsonb_array_length(v_scope->'class_subjects') <> 5 or
-     v_scope->'subjects' <> '["اللغة العربية"]'::jsonb then
-    raise exception 'Subject-leader scope must span school classes for the approved subject only: %',v_scope;
+  if jsonb_array_length(v_scope->'classes') <> 1 or
+     jsonb_array_length(v_scope->'class_subjects') <> 2 or
+     not (v_scope->'subjects' @> '["الجغرافيا الإقتصادية","المهارات الحياتية"]'::jsonb) or
+     v_scope->'subjects' @> '["اللغة العربية"]'::jsonb or
+     v_scope->'class_subjects' @> to_jsonb(array['1/9'||chr(31)||'اللغة العربية']) then
+    raise exception 'Legacy subject-leader flags must not widen teacher access beyond exact timetable assignments: %',v_scope;
   end if;
 
   perform public.academic_performance_save_grade_scale(

@@ -123,13 +123,15 @@ function applyLiveBootstrap(data){
  $("academicAccessPanel").hidden=data?.principal?.is_general_admin!==true;
  const canViewNav=data?.capabilities?.can_view===true;
  const generalAdminNav=data?.principal?.is_general_admin===true;
+ const schoolWideRead=data?.capabilities?.is_school_wide_read===true;
  const navVisibility={
-  apNavAnalytics:canViewNav,apNavComparison:canViewNav,apNavImport:canViewNav,
-  apNavFiles:data?.capabilities?.can_import===true,apNavImports:canViewNav,
-  apNavTimeline:canViewNav,apNavPlans:canViewNav&&data?.principal?.type!=="custom",
+  apNavAnalytics:canViewNav,apNavComparison:canViewNav,apNavImport:generalAdminNav,
+  apNavFiles:generalAdminNav,apNavImports:generalAdminNav,
+  apNavTimeline:canViewNav,apNavPlans:generalAdminNav,
   apNavReports:canViewNav,apNavCriteria:generalAdminNav,academicAccessNav:generalAdminNav
  };
  for(const [id,visible] of Object.entries(navVisibility)){const link=$(id);if(link)link.hidden=!visible;}
+ const importNavGroup=$("apAdminImportNavGroup");if(importNavGroup)importNavGroup.hidden=!generalAdminNav;
  const years=Array.isArray(data?.archive?.academic_years)?data.archive.academic_years:[];
  const classes=Array.isArray(data?.scope?.classes)?data.scope.classes:[];
  const allPeriods=Array.isArray(data?.archive?.academic_periods)?data.archive.academic_periods:[];
@@ -160,30 +162,49 @@ function applyLiveBootstrap(data){
   classSelect.value=classes[0];
   $("className").hidden=true;classSelect.hidden=false;
  }
- const canImport=data?.capabilities?.can_import===true;
- const canApprove=data?.capabilities?.can_approve===true;
- const isCustomReadOnly=data?.principal?.type==="custom";
+ const canImport=generalAdminNav&&data?.capabilities?.can_import===true;
+ const isSchoolWideRead=schoolWideRead&&!generalAdminNav;
  $("apiConnectionStatus").textContent="جلسة التطبيق موثّقة • نطاق الصلاحيات محمّل";
  $("apiConnectionStatus").setAttribute("data-state","connected");
  $("apiConnectionStatus").parentElement?.setAttribute("data-state","connected");
- $("moduleNoticeTitle").textContent=canImport?"اتصال موثّق • حفظ ومراجعة النتائج متاح":"اتصال موثّق • العرض ضمن الصلاحيات الممنوحة";
- $("moduleNoticeMessage").textContent=canImport
-  ?"تُقرأ ملفات Excel داخل عامل مستقل، ثم تُرفع نسخها الأصلية إلى تخزين أكاديمي خاص. لا تعتمد أي نتيجة حتى تُحل المطابقات والأخطاء ويُوثق إسناد المعلم."
-  :"تم تحميل الأرشيف ونطاق العرض. لا تظهر عمليات رفع النتائج أو اعتمادها إلا للمستخدمين المخولين.";
- gradeScalePanel.hidden=data?.principal?.is_general_admin!==true;
- $("periodComparisonPanel").hidden=data?.capabilities?.can_view!==true;
- $("improvementPlansPanel").hidden=data?.capabilities?.can_view!==true||isCustomReadOnly;
- $("planDraftForm").hidden=data?.capabilities?.can_view!==true||isCustomReadOnly;
- $("academicReportsPanel").hidden=data?.capabilities?.can_view!==true;
+ $("moduleNoticeTitle").textContent=generalAdminNav
+  ?"مركز قيادة التحصيل • الإدارة الكاملة لمدير النظام العام"
+  :isSchoolWideRead?"اطلاع مدرسي شامل • جميع الصفوف والمواد • قراءة فقط"
+  :"اطلاع مخصص • صفوفك وموادك حسب الجدول • قراءة فقط";
+ if(!generalAdminNav){
+  $("overviewSubjectsLabel").textContent="المواد ضمن النتائج";
+  $("overviewSubjectsHint").textContent="في النطاق المصرح به";
+  $("overviewRowsLabel").textContent="سجلات النتائج";
+  $("overviewRowsHint").textContent="من النتائج المعتمدة";
+  $("overviewUnmatchedLabel").textContent="نسبة النجاح";
+  $("overviewUnmatchedHint").textContent="حسب معيار الفترة المعتمدة";
+  $("overviewApprovedLabel").textContent="الطلاب";
+  $("overviewApprovedHint").textContent="ضمن النتائج المعتمدة";
+ }
+ $("moduleNoticeMessage").textContent=generalAdminNav
+  ?"جميع أدوات إدارة التحصيل متاحة لهذا الحساب: الاستيراد والمطابقة والتصحيح والاعتماد والمعايير والأرشيف والصلاحيات."
+  :"تعرض هذه الواجهة النتائج المعتمدة والكشوفات والرسوم فقط. رفع الملفات وتعديل البيانات والاعتماد وإعدادات المنظومة محصورة بمدير النظام العام.";
+ gradeScalePanel.hidden=!generalAdminNav;
+ $("academicFilesPanel").hidden=!generalAdminNav;
+ $("resultsPanel").hidden=!generalAdminNav;
+ $("processingPanel").hidden=!generalAdminNav;
+ $("importsPanel").hidden=!generalAdminNav;
+ $("periodComparisonPanel").hidden=!canViewNav;
+ $("improvementPlansPanel").hidden=!generalAdminNav;
+ $("planDraftForm").hidden=!generalAdminNav;
+ $("academicReportsPanel").hidden=!canViewNav;
+ const saveReportButton=$("saveAcademicReport");if(saveReportButton)saveReportButton.hidden=!generalAdminNav;
+ const previousVersionsLabel=$("includePreviousVersions")?.closest("label");
+ if(previousVersionsLabel)previousVersionsLabel.hidden=!generalAdminNav;
  for(const value of ["improvement_plans","supervisory_visit_pack"]){
   const reportOption=$("reportType").querySelector('option[value="'+value+'"]');
-  if(reportOption)reportOption.disabled=isCustomReadOnly;
+  if(reportOption)reportOption.disabled=!generalAdminNav;
  }
- $("reportScopeType").value=data?.principal?.is_general_admin===true?"school":"class";
- for(const opt of $("reportScopeType").options)if(["grade","school","student"].includes(opt.value))opt.hidden=data?.principal?.is_general_admin!==true;
- $("reportType").querySelector('option[value="student_profile"]').disabled=data?.principal?.is_general_admin!==true;
- $("reportType").querySelector('option[value="by_grade"]').disabled=data?.principal?.is_general_admin!==true;
- for(const opt of $("planScopeType").options)if(["grade","school"].includes(opt.value))opt.hidden=data?.principal?.is_general_admin!==true;
+ $("reportScopeType").value=generalAdminNav||isSchoolWideRead?"school":"class";
+ for(const opt of $("reportScopeType").options)if(["grade","school","student"].includes(opt.value))opt.hidden=!(generalAdminNav||isSchoolWideRead);
+ $("reportType").querySelector('option[value="student_profile"]').disabled=!(generalAdminNav||isSchoolWideRead);
+ $("reportType").querySelector('option[value="by_grade"]').disabled=!(generalAdminNav||isSchoolWideRead);
+ for(const opt of $("planScopeType").options)if(["grade","school"].includes(opt.value))opt.hidden=!generalAdminNav;
  populatePlanScopeKeys();populateReportScopeKeys();onReportTypeChange();
  const subjectSelect=$("gradeScaleSubject");subjectSelect.replaceChildren();
  for(const subject of(data?.archive?.academic_subjects||[]))subjectSelect.append(option(subject.name,subject.id));
@@ -210,8 +231,12 @@ async function loadAcademicBootstrap(){
   $("processingMessage").textContent=error?.message||"تعذر الاتصال بخدمة التحصيل.";
  }
  updateSelection();
- void loadGradeScale();
- void loadImports();
+ if(liveBootstrap?.principal?.is_general_admin===true){
+  void loadGradeScale();
+  void loadImports();
+ }else if(liveBootstrap?.capabilities?.can_view===true){
+  void loadPeriodAnalytics();
+ }
 }
 function contextError(){
  const live=liveBootstrap!==null;
@@ -463,6 +488,11 @@ async function processFiles(){
 }
 
 async function loadImports(force=false){
+ if(liveBootstrap?.principal?.is_general_admin!==true){
+  $("importsPanel").hidden=true;
+  $("apNavImports").hidden=true;
+  return;
+ }
  if(!liveBootstrap||!$("academicTerm").value)return;
  if(force){periodAnalyticsCache.clear();periodComparisonCache.clear();studentTimelineCache.clear();studentSearchCache.clear();improvementPlanCache.clear();}
  const periodId=$("academicTerm").value;
@@ -547,7 +577,7 @@ async function loadStudentTimeline(studentId,student=null,append=false){
   selectedHistoryStudentId=studentId;historyOffset=0;historyNextOffset=null;$("historyRecords").replaceChildren();
   const useStudentButton=$("useStudentForReport");
   if(useStudentButton){
-   useStudentButton.hidden=liveBootstrap?.principal?.is_general_admin!==true;
+   useStudentButton.hidden=!(liveBootstrap?.principal?.is_general_admin===true||liveBootstrap?.capabilities?.is_school_wide_read===true);
    useStudentButton.onclick=()=>{
     $("reportStudentId").value=String(studentId);
     $("reportType").value="student_profile";
@@ -602,11 +632,12 @@ const reportTitles={
 function populateReportScopeKeys(){
  const type=$("reportScopeType").value,key=$("reportScopeKey");key.replaceChildren();
  const data=liveBootstrap||{},isAdmin=data.principal?.is_general_admin===true;
+ const isSchoolWide=isAdmin||data.capabilities?.is_school_wide_read===true;
  let values=[];
  if(type==="class")values=data.scope?.classes||[];
  else if(type==="subject")values=data.scope?.subjects||[];
- else if(type==="grade")values=isAdmin?[...new Set((data.scope?.classes||[]).map(value=>String(value).split("/")[0]))]:[];
- else if(type==="school"&&isAdmin)values=["school"];
+ else if(type==="grade")values=isSchoolWide?[...new Set((data.scope?.classes||[]).map(value=>String(value).split("/")[0]))]:[];
+ else if(type==="school"&&isSchoolWide)values=["school"];
  for(const value of values)key.append(option(type==="school"?"المدرسة":value,value));
 }
 function invalidateAcademicReport(){
@@ -621,14 +652,15 @@ function resetReportArchiveView(){
 function onReportTypeChange(){
  invalidateAcademicReport();
  const type=$("reportType").value,isAdmin=liveBootstrap?.principal?.is_general_admin===true;
+ const isSchoolWide=isAdmin||liveBootstrap?.capabilities?.is_school_wide_read===true;
  $("reportStudentIdWrap").hidden=type!=="student_profile";
  if(type==="student_profile"){
-  if(isAdmin)$("reportScopeType").value="student";
+  if(isSchoolWide)$("reportScopeType").value="student";
   $("reportScopeType").disabled=true;
  }else{
   $("reportScopeType").disabled=false;
-  if($("reportScopeType").value==="student")$("reportScopeType").value=isAdmin?"school":"class";
-  if(type==="by_grade"&&isAdmin)$("reportScopeType").value="grade";
+  if($("reportScopeType").value==="student")$("reportScopeType").value=isSchoolWide?"school":"class";
+  if(type==="by_grade"&&isSchoolWide)$("reportScopeType").value="grade";
   if(type==="by_class")$("reportScopeType").value="class";
   if(["subject_detail","top_students"].includes(type))$("reportScopeType").value="subject";
  }
@@ -735,14 +767,15 @@ async function getStudentTimelineForReport(studentId){
 }
 async function generateAcademicReport(){
  const type=$("reportType").value,periodId=$("academicTerm").value,isAdmin=liveBootstrap?.principal?.is_general_admin===true;
+ const isSchoolWide=isAdmin||liveBootstrap?.capabilities?.is_school_wide_read===true;
  let scopeType=$("reportScopeType").value,scopeKey=$("reportScopeKey").value;
- if(liveBootstrap?.principal?.type==="custom"&&["improvement_plans","supervisory_visit_pack"].includes(type)){
+ if(!isAdmin&&["improvement_plans","supervisory_visit_pack"].includes(type)){
   $("academicReportStatus").textContent="هذا التقرير يتضمن خطط تحسين خارج نطاق صلاحية المشرف المخصص.";
   return;
  }
  if(!periodId){$("academicReportStatus").textContent="اختر الفترة الدراسية أولاً.";return;}
  if(type==="student_profile"){
-  if(!isAdmin){$("academicReportStatus").textContent="الملف الأكاديمي الفردي وحفظه متاحان لمدير النظام العام فقط.";return;}
+  if(!isSchoolWide){$("academicReportStatus").textContent="الملف الأكاديمي الفردي يتطلب نطاق الاطلاع الشامل.";return;}
   scopeType="student";scopeKey=$("reportStudentId").value.trim();
   if(!/^\d{1,18}$/.test(scopeKey)){alert("أدخل الرقم الداخلي الصحيح للطالب.");return;}
  }
@@ -1096,7 +1129,7 @@ async function saveImprovementPlan(){
 }
 async function loadImprovementPlans(force=false){
  const periodId=$("academicTerm").value;
- if(liveBootstrap?.principal?.type==="custom")return;
+ if(liveBootstrap?.principal?.is_general_admin!==true)return;
  if(!periodId||!liveBootstrap?.capabilities?.can_view)return;
  const cached=improvementPlanCache.get(periodId);
  if(cached&&!force){renderImprovementPlans(cached);return;}
@@ -1112,8 +1145,23 @@ function setImprovementPlanActionDraft(actionId,patch){
  const key=String(actionId),current=improvementPlanActionDrafts.get(key)||{};
  improvementPlanActionDrafts.set(key,{...current,...patch});
 }
-function renderImprovementPlans(plans){
- const host=$("improvementPlansList");host.replaceChildren();
+function renderImprovementPlans(plans,options={}){
+ const host=$("improvementPlansList");
+ if(options.preserveDrafts!==false){
+  for(const existing of host.querySelectorAll(".ap-plan-action[data-action-id]")){
+   const actionId=existing.dataset.actionId,form=existing.querySelector(".ap-plan-evidence");
+   if(!actionId||!form)continue;
+   const current=improvementPlanActionDrafts.get(String(actionId))||{};
+   const evidenceType=form.querySelector("input")?.value;
+   const evidenceNote=form.querySelector("textarea")?.value;
+   improvementPlanActionDrafts.set(String(actionId),{
+    ...current,
+    ...(typeof evidenceType==="string"?{evidenceType}:{}),
+    ...(typeof evidenceNote==="string"?{evidenceNote}:{})
+   });
+  }
+ }
+ host.replaceChildren();
  if(!plans.length){host.append(renderHistoryEmpty("لا توجد خطط تحسين محفوظة لهذه الفترة."));return;}
  for(const plan of plans){
   const card=el("article","ap-plan-card"),head=el("div","ap-plan-card-head"),title=el("h5","",plan.title);
@@ -1142,11 +1190,20 @@ function renderImprovementPlans(plans){
    const evidenceDraft=improvementPlanActionDrafts.get(String(action.id))||{};
    kind.value=evidenceDraft.evidenceType??"متابعة";evidenceNote.value=evidenceDraft.evidenceNote??"";
    kind.placeholder="نوع الشاهد";evidenceNote.placeholder="وصف الشاهد أو أثر التنفيذ";
-   kind.addEventListener("input",()=>setImprovementPlanActionDraft(action.id,{evidenceType:kind.value}));
-   evidenceNote.addEventListener("input",()=>setImprovementPlanActionDraft(action.id,{evidenceNote:evidenceNote.value}));
+   const persistEvidenceType=()=>setImprovementPlanActionDraft(action.id,{evidenceType:kind.value});
+   const persistEvidenceNote=()=>setImprovementPlanActionDraft(action.id,{evidenceNote:evidenceNote.value});
+   for(const eventName of ["input","change","blur"]){
+    kind.addEventListener(eventName,persistEvidenceType);
+    evidenceNote.addEventListener(eventName,persistEvidenceNote);
+   }
    const canAddEvidence=canApprove&&["approved","in_progress","completed"].includes(plan.status);
    kind.disabled=!canAddEvidence;evidenceNote.disabled=!canAddEvidence;addEvidence.disabled=!canAddEvidence;
-   addEvidence.type="button";addEvidence.addEventListener("click",()=>{const draft=improvementPlanActionDrafts.get(String(action.id))||{};void addPlanEvidence(action.id,draft.evidenceType??kind.value??"",draft.evidenceNote??evidenceNote.value??"");});
+   addEvidence.type="button";addEvidence.addEventListener("click",()=>{
+    const evidenceForm=addEvidence.parentElement;
+    const currentType=evidenceForm?.querySelector("input")?.value||"";
+    const currentNote=evidenceForm?.querySelector("textarea")?.value||"";
+    void addPlanEvidence(action.id,currentType,currentNote);
+   });
    evidence.append(kind,evidenceNote,addEvidence);item.append(evidence);
    for(const entry of action.evidence||[])evidenceList.append(el("p","",String(entry.evidence_type||"شاهد")+" • "+String(entry.evidence_note||"")));
    item.append(evidenceList);actions.append(item);
@@ -1171,13 +1228,21 @@ async function updatePlanAction(actionId,status,resultNote){
 }
 async function addPlanEvidence(actionId,evidenceType,evidenceNote){
  const kind=String(evidenceType||"").trim(),note=String(evidenceNote||"").trim();
- if(kind.length<2||note.length<2){$("improvementPlansStatus").textContent="اكتب نوع الشاهد ووصفه قبل الحفظ.";return;}
+ if(kind.length<2||note.length<2){
+  $("improvementPlansStatus").textContent="اكتب نوع الشاهد ووصفه قبل الحفظ (النوع: "+kind.length+"، الوصف: "+note.length+").";
+  return;
+ }
  const periodId=$("academicTerm").value;
+ $("improvementPlansStatus").textContent="جارٍ حفظ الشاهد…";
  try{
   const response=await academicRequest("plan_evidence_add",{
    action_id:actionId,evidence_type:kind,evidence_note:note
   });
   const returned=recordObject(response?.evidence)?response.evidence:{};
+  const draftKey=String(actionId),remainingDraft=improvementPlanActionDrafts.get(draftKey)||{};
+  delete remainingDraft.evidenceType;delete remainingDraft.evidenceNote;
+  if(Object.keys(remainingDraft).length)improvementPlanActionDrafts.set(draftKey,remainingDraft);
+  else improvementPlanActionDrafts.delete(draftKey);
   const savedEvidence={
    ...returned,
    evidence_type:String(returned.evidence_type||kind),
@@ -1198,7 +1263,7 @@ async function addPlanEvidence(actionId,evidenceType,evidenceNote){
     })
    }));
    improvementPlanCache.set(periodId,nextPlans);
-   if(actionFound)renderImprovementPlans(nextPlans);
+   if(actionFound)renderImprovementPlans(nextPlans,{preserveDrafts:false});
   }
   if(!actionFound){
    improvementPlanCache.delete(periodId);
@@ -1209,7 +1274,6 @@ async function addPlanEvidence(actionId,evidenceType,evidenceNote){
     throw new Error("تم إرسال طلب حفظ الشاهد، لكن تعذر التحقق من ظهوره في الخطة.");
    }
   }
-  const remainingDraft=improvementPlanActionDrafts.get(String(actionId))||{};delete remainingDraft.evidenceType;delete remainingDraft.evidenceNote;improvementPlanActionDrafts.set(String(actionId),remainingDraft);
   $("improvementPlansStatus").textContent="تم حفظ الشاهد وتحديث الخطة.";
  }catch(error){const message=error?.message||"تعذر حفظ الشاهد.";$("improvementPlansStatus").textContent=message;alert(message);}
 }
@@ -1440,9 +1504,20 @@ async function loadPeriodAnalytics(){
    analytics=data.analytics||{};periodAnalyticsCache.set(cacheKey,analytics);
   }
   renderPeriodAnalytics(analytics);
+  if(liveBootstrap?.principal?.is_general_admin!==true)renderReadOnlyPeriodOverview(analytics);
   $("periodAnalyticsStatus").textContent="تحليل الفترة جاهز • يحتسب النسخ المعتمدة الحالية فقط.";
  }catch(error){$("periodAnalyticsResults").hidden=true;$("periodAnalyticsStatus").textContent=error?.message||"تعذر تحميل تحليل الفترة.";}
  finally{$("loadPeriodAnalytics").disabled=false;}
+}
+
+function renderReadOnlyPeriodOverview(analytics){
+ const summary=recordObject(analytics?.summary)?analytics.summary:{};
+ $("overviewSubjects").textContent=summary.subject_count==null?"—":count(Number(summary.subject_count)||0);
+ $("overviewRows").textContent=summary.total_results==null?"—":count(Number(summary.total_results)||0);
+ $("overviewUnmatched").textContent=summary.pass_rate==null?"—":Number(summary.pass_rate).toFixed(1)+"%";
+ $("overviewApproved").textContent=summary.student_count==null?"—":count(Number(summary.student_count)||0);
+ const selected=$("academicTerm");
+ $("overviewPeriodLabel").textContent=selected?.selectedOptions?.[0]?.textContent||"الفترة المحددة";
 }
 
 function renderPeriodOverview(){
@@ -1735,7 +1810,6 @@ async function syncSubjectsFromTimetable(){
    $("fileResults").replaceChildren();
    for(let index=0;index<parsed.length;index++)$("fileResults").append(renderFileResult(parsed[index],index));
   }
-  await loadAcademicAccess();
   alert("تمت مزامنة "+count(Number(data?.sync?.source_subject_count)||0)+" مادة من الجدول المدرسي.");
  }catch(error){alert(error?.message||"تعذرت مزامنة المواد من الجدول.");}
  finally{$("syncSubjectsFromTimetable").disabled=false;}
@@ -1760,115 +1834,11 @@ async function createAcademicSubject(){
    $("fileResults").replaceChildren();
    for(let index=0;index<parsed.length;index++)$("fileResults").append(renderFileResult(parsed[index],index));
   }
-  await loadAcademicAccess();
   alert("تم حفظ المادة وأسمائها البديلة.");
  }catch(error){alert(error?.message||"تعذر حفظ المادة.");}
  finally{$("addAcademicSubject").disabled=false;}
 }
 
-async function loadAcademicAccess(){
- if(liveBootstrap?.principal?.is_general_admin!==true)return;
- const list=$("academicAccessList");list.replaceChildren(renderHistoryEmpty("جاري تحميل صلاحيات المعلمين والمشرفين…"));
- try{
-  const data=await academicRequest("teacher_access_list",{});
-  const teachers=Array.isArray(data.teachers)?data.teachers:[];
-  const subjects=Array.isArray(liveBootstrap?.archive?.academic_subjects)?liveBootstrap.archive.academic_subjects:[];
-  const schoolClasses=Array.isArray(data.classes)?data.classes.map(value=>String(value||"").trim()).filter(Boolean):[];
-  list.replaceChildren();
-  if(!teachers.length){list.append(renderHistoryEmpty("لا يوجد معلمون أو مشرفون لديهم إذن دخول التحصيل. فعّل الإذن أولاً من إدارة المستفيدين في التطبيق الرئيسي."));return;}
-  for(const teacher of teachers){
-   const isCustom=teacher.role==="custom";
-   const card=el("article","ap-access-teacher"),head=el("div","ap-access-teacher-head");
-   head.append(el("strong","",teacher.name||"مستخدم"),el("small","",(isCustom?"مشرف/زائر":String(teacher.role||"teacher"))+" • #"+String(teacher.id)));
-   card.append(head);
-   const controls=el("div","ap-access-controls");
-   const makeToggle=(label,key,checked)=>{
-    const wrap=el("label","ap-access-toggle"),input=document.createElement("input");
-    input.type="checkbox";input.checked=checked===true;input.dataset.permission=key;
-    wrap.append(input,el("span","",label));controls.append(wrap);return input;
-   };
-   const view=makeToggle(isCustom?"السماح بالاطلاع الإشرافي":"الاطلاع","can_view",
-    isCustom?teacher.is_supervisor===true&&teacher.can_view===true:teacher.can_view);
-   if(isCustom){
-    const classWrap=el("div","ap-access-subjects");
-    classWrap.append(el("label","","الصفوف والشعب المصرح بها"));
-    const classSelect=el("select","");classSelect.multiple=true;classSelect.dataset.scope="classes";
-    classSelect.size=Math.min(8,Math.max(3,schoolClasses.length));
-    const allowedClasses=new Set(Array.isArray(teacher.allowed_class_names)?teacher.allowed_class_names:[]);
-    for(const name of schoolClasses){const choice=option(name,name);choice.selected=allowedClasses.has(name);classSelect.append(choice);}
-    classWrap.append(classSelect);
-    const subjectWrap=el("div","ap-access-subjects");
-    subjectWrap.append(el("label","","المواد المصرح بالاطلاع عليها"));
-    const subjectSelect=el("select","");subjectSelect.multiple=true;subjectSelect.dataset.scope="subjects";
-    subjectSelect.size=Math.min(8,Math.max(3,subjects.length));
-    const allowedSubjects=new Set(Array.isArray(teacher.allowed_subject_names)?teacher.allowed_subject_names:[]);
-    for(const subject of subjects){const choice=option(subject.name,subject.name);choice.selected=allowedSubjects.has(subject.name);subjectSelect.append(choice);}
-    subjectWrap.append(subjectSelect);
-    const note=el("small","ap-review-muted","صلاحية المشرف قراءة فقط. يقتصر الاطلاع والتقارير على تقاطع الشعب والمواد المختارة، ولا يمكنه الاستيراد أو الاعتماد أو تعديل الخطط.");
-    card.append(controls,classWrap,subjectWrap,note);
-    const sync=()=>{classSelect.disabled=!view.checked;subjectSelect.disabled=!view.checked;};
-    view.addEventListener("change",sync);sync();
-    const save=el("button","ap-primary ap-access-save","حفظ نطاق المشرف "+String(teacher.name||""));save.type="button";
-    save.addEventListener("click",async()=>{
-     const selectedClasses=[...classSelect.selectedOptions].map(o=>o.value);
-     const selectedSubjects=[...subjectSelect.selectedOptions].map(o=>o.value);
-     if(view.checked&&(!selectedClasses.length||!selectedSubjects.length)){
-      alert("حدد شعبة واحدة على الأقل ومادة واحدة على الأقل للمشرف.");return;
-     }
-     const selectedPairs=view.checked?selectedClasses.flatMap(className=>selectedSubjects.map(subjectName=>className+"\u001f"+subjectName)):[];
-     save.disabled=true;
-     try{
-      await academicRequest("teacher_access_update",{
-       teacher_id:Number(teacher.id),can_view:view.checked,can_import:false,can_approve:false,
-       is_subject_leader:false,is_supervisor:view.checked,
-       allowed_subject_names:view.checked?selectedSubjects:[],
-       allowed_class_names:view.checked?selectedClasses:[],
-       allowed_class_subjects:selectedPairs
-      });
-      await loadAcademicAccess();
-     }catch(error){alert(error?.message||"تعذر حفظ نطاق المشرف.");}
-     finally{save.disabled=false;}
-    });
-    card.append(save);list.append(card);
-    continue;
-   }
-   const canImport=makeToggle("استيراد النتائج","can_import",teacher.can_import);
-   const canApprove=makeToggle("اعتماد النتائج","can_approve",teacher.can_approve);
-   const leader=makeToggle("معلم أول","is_subject_leader",teacher.is_subject_leader);
-   const subjectWrap=el("div","ap-access-subjects");subjectWrap.append(el("label","","المواد التي يشرف عليها المعلم الأول"));
-   const subjectSelect=el("select","");subjectSelect.multiple=true;subjectSelect.dataset.scope="teacher-subjects";
-   subjectSelect.size=Math.min(7,Math.max(3,subjects.length));
-   const allowed=new Set(Array.isArray(teacher.allowed_subject_names)?teacher.allowed_subject_names:[]);
-   for(const subject of subjects){const choice=option(subject.name,subject.name);choice.selected=allowed.has(subject.name);subjectSelect.append(choice);}
-   subjectWrap.append(subjectSelect);
-   const note=el("small","ap-review-muted","عند تفعيل «معلم أول» تُتاح له شعب المدرسة كافة في المواد المحددة فقط.");
-   subjectWrap.append(note);card.append(controls,subjectWrap);
-   const save=el("button","ap-primary ap-access-save","حفظ صلاحيات "+String(teacher.name||"المعلم"));save.type="button";
-   const syncDisabled=()=>{const enabled=view.checked;if(!enabled){canImport.checked=false;canApprove.checked=false;leader.checked=false;}
-    canImport.disabled=!enabled;canApprove.disabled=!enabled;leader.disabled=!enabled;subjectSelect.disabled=!enabled||!leader.checked;};
-   view.addEventListener("change",()=>{if(!view.checked){canImport.checked=false;canApprove.checked=false;leader.checked=false;}syncDisabled();});
-   leader.addEventListener("change",syncDisabled);syncDisabled();
-   save.addEventListener("click",async()=>{
-    const selectedSubjects=[...subjectSelect.selectedOptions].map(o=>o.value);
-    if(leader.checked&&!selectedSubjects.length){alert("حدد مادة واحدة على الأقل للمعلم الأول.");return;}
-    if((canImport.checked||canApprove.checked)&&!view.checked){alert("صلاحية الاستيراد أو الاعتماد تتطلب الاطلاع.");return;}
-    save.disabled=true;
-    try{
-     await academicRequest("teacher_access_update",{
-      teacher_id:Number(teacher.id),can_view:view.checked,
-      can_import:view.checked&&canImport.checked,can_approve:view.checked&&canApprove.checked,
-      is_subject_leader:view.checked&&leader.checked,is_supervisor:false,
-      allowed_subject_names:leader.checked?selectedSubjects:[],
-      allowed_class_names:[],allowed_class_subjects:[]
-     });
-     await loadAcademicAccess();
-    }catch(error){alert(error?.message||"تعذر حفظ صلاحيات المعلم.");}
-    finally{save.disabled=false;}
-   });
-   card.append(save);list.append(card);
-  }
- }catch(error){list.replaceChildren(el("p","ap-review-error",error?.message||"تعذر تحميل صلاحيات المعلمين والمشرفين."));}
-}
 
 function renderImportsList(){
  const list=$("importsList");list.replaceChildren();
@@ -1900,7 +1870,7 @@ function renderImportsList(){
  }
 }
 async function loadGradeScale(force=false){
- if(!liveBootstrap||$("gradeScalePanel").hidden)return;
+ if(liveBootstrap?.principal?.is_general_admin!==true||$("gradeScalePanel").hidden)return;
  const {periodId,className}=currentAcademicContext(),subjectId=$("gradeScaleSubject").value;
  if(!periodId||!className||!subjectId)return;
  const key=[periodId,className,subjectId].join("|");
@@ -1958,7 +1928,6 @@ stageButton?.addEventListener("click",()=>void stageFiles());
 saveGradeScaleButton?.addEventListener("click",()=>void saveGradeScale());
 $("gradeScaleSubject")?.addEventListener("change",()=>void loadGradeScale());
 refreshImportsButton?.addEventListener("click",()=>void loadImports(true));
-$("loadAcademicAccess")?.addEventListener("click",()=>void loadAcademicAccess());
 $("addAcademicSubject")?.addEventListener("click",()=>void createAcademicSubject());
 $("syncSubjectsFromTimetable")?.addEventListener("click",()=>void syncSubjectsFromTimetable());
 $("loadPeriodAnalytics")?.addEventListener("click",()=>void loadPeriodAnalytics());
