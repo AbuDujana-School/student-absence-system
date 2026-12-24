@@ -5143,6 +5143,7 @@ html.dark #classesGrid.pe-cols-4 .pe-grade-col[data-grade="12"] .pe-class-name,h
         <label for="perm_p_academicPerformanceScope" class="text-xs font-bold text-slate-800 dark:text-slate-100">نطاق الاطلاع</label>
         <select id="perm_p_academicPerformanceScope" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-white p-2.5 text-xs font-bold">
           <option value="assigned">صفوفي وموادي حسب الجدول المدرسي</option>
+          <option value="subject_wide">المعلم الأول — جميع شعب مواده في الصفوف 9–12 (اطلاع فقط)</option>
           <option value="school_read">جميع الصفوف وجميع المواد — اطلاع فقط</option>
         </select>
         <small class="sm:col-span-2 text-[10px] leading-5 text-slate-600 dark:text-slate-300">النطاق الشامل يمنح قراءة النتائج والرسوم والتقارير المدرسية فقط. لا يمنح رفعاً أو تعديلاً أو اعتماداً أو إدارة إعدادات التحصيل.</small>
@@ -13879,13 +13880,16 @@ function openPermissionsModal(idx) {
   const academicPerformanceInput = document.getElementById('perm_p_academicPerformance');
   const academicPerformanceScopeInput = document.getElementById('perm_p_academicPerformanceScope');
   academicPerformanceInput.checked = readEditableTeacherPermission(p, 'academicPerformance', false);
-  academicPerformanceScopeInput.value = p.academicPerformanceScope === 'school_read' ? 'school_read' : 'assigned';
+  academicPerformanceScopeInput.value = p.academicPerformanceScope === 'school_read' ? 'school_read' : p.academicPerformanceScope === 'subject_wide' ? 'subject_wide' : 'assigned';
   academicPerformanceInput.disabled = !isGeneralAdminUser(activeUser);
   academicPerformanceScopeInput.disabled = !isGeneralAdminUser(activeUser) || !academicPerformanceInput.checked;
   academicPerformanceInput.onchange = () => {
     academicPerformanceScopeInput.disabled = !isGeneralAdminUser(activeUser) || !academicPerformanceInput.checked;
     if (!academicPerformanceInput.checked) academicPerformanceScopeInput.value = 'assigned';
+    const editor = document.getElementById('academicPerformanceExtraScopeEditor');
+    if (editor) editor.hidden = !academicPerformanceInput.checked;
   };
+  window.renderAcademicBeneficiaryScopeEditor?.(p, t.name);
   const examPermissionOverrides = p.additionalAdmin === true && p.additionalAdminOverrides && typeof p.additionalAdminOverrides === 'object' ? p.additionalAdminOverrides : {};
   const examViewExplicit = (p.additionalAdmin === true && Object.prototype.hasOwnProperty.call(examPermissionOverrides, 'examFinalView')) || Object.prototype.hasOwnProperty.call(p, 'examFinalView');
   const examControlExplicit = (p.additionalAdmin === true && Object.prototype.hasOwnProperty.call(examPermissionOverrides, 'examFinalControl')) || Object.prototype.hasOwnProperty.call(p, 'examFinalControl');
@@ -13949,8 +13953,10 @@ async function saveTeacherPermissions() {
   if (isGeneralAdminUser(activeUser)) {
     nextPermissions.academicPerformance = document.getElementById('perm_p_academicPerformance').checked;
     nextPermissions.academicPerformanceScope = nextPermissions.academicPerformance
-      ? (document.getElementById('perm_p_academicPerformanceScope').value === 'school_read' ? 'school_read' : 'assigned')
+      ? (document.getElementById('perm_p_academicPerformanceScope').value === 'school_read' ? 'school_read' : document.getElementById('perm_p_academicPerformanceScope').value === 'subject_wide' ? 'subject_wide' : 'assigned')
       : 'assigned';
+    const extraAcademicScopes = window.getAcademicBeneficiaryExtraScopes?.();
+    if (Array.isArray(extraAcademicScopes)) nextPermissions.academicPerformanceExtraScopes = extraAcademicScopes;
   }
   nextPermissions.examFinalControl = examControlInput.checked;
   nextPermissions.examFinalView = document.getElementById('perm_p_examFinalView').checked || nextPermissions.examFinalControl;
@@ -13973,7 +13979,9 @@ async function saveTeacherPermissions() {
       schoolwideReserveArchive: nextPermissions.schoolwideReserveArchive,
       examFinalView: nextPermissions.examFinalView,
       examFinalControl: nextPermissions.examFinalControl,
-      academicPerformance: nextPermissions.academicPerformance
+      academicPerformance: nextPermissions.academicPerformance,
+      academicPerformanceScope: nextPermissions.academicPerformanceScope,
+      academicPerformanceExtraScopes: nextPermissions.academicPerformanceExtraScopes || []
     };
     if (canManageReportPermissions()) {
       REPORT_PERMISSION_KEYS.forEach(key => { overrides[key] = nextPermissions[key] === true; });
@@ -24261,5 +24269,6 @@ html.dark #substitutionView .subx-stats-disclaimer{background:rgba(213,173,89,.0
 
 
 
+<script src="./academic-performance/beneficiary-scope.js?v=20261224-explicit-scope-1" defer></script>
 </body>
 </html>
