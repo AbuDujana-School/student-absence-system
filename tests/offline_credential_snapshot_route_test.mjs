@@ -28,6 +28,21 @@ test("sensitive sync reads are routed through the authenticated app-data gateway
     fetch.indexOf("const url = new URL"));
 });
 
+test("only principals with explicit teacher-management scope may request the full staff directory", () => {
+  const source = section(html, "function canReadTeacherDirectory(", "function canReadAppDataGatewayTable(");
+  const canReadDirectory = new Function(
+    "isGeneralAdminUser",
+    source + "\nreturn canReadTeacherDirectory;"
+  )(user => user?.type === "admin" && user.name === "مدير النظام العام");
+  assert.equal(canReadDirectory({ type: "admin", name: "مدير النظام العام" }), true);
+  assert.equal(canReadDirectory({ type: "teacher", permissions: { admin: true } }), true);
+  assert.equal(canReadDirectory({ type: "admin", name: "Records Admin", permissions: { teachers: true } }), true);
+  assert.equal(canReadDirectory({ type: "admin", name: "Limited Admin", permissions: { duty: true } }), false);
+  assert.equal(canReadDirectory({ type: "teacher", name: "Teacher A", permissions: { attendance: true } }), false);
+  assert.equal(canReadDirectory({ type: "custom", name: "Custom Admin", permissions: { users: true } }), true);
+  assert.equal(canReadDirectory({ type: "custom", name: "Custom User", permissions: { reports: true } }), false);
+});
+
 test("generic settings reads are limited to duty_module and custom_categories", () => {
   assert.match(gateway, /query = query\.in\("key", \["duty_module", "custom_categories"\]\)/);
   assert.match(policy, /row\.key === "duty_module" \|\| row\.key === "custom_categories"/);
@@ -44,6 +59,9 @@ test("offline credential snapshot requires a current general-administrator app s
   assert.match(route, /row\.role == null \|\| row\.role === "teacher" \|\| row\.role === "custom"/);
   assert.match(route, /role: row\.role \|\| "teacher"/);
   assert.match(route, /from\("school_settings"\)\.select\("value"\)\.eq\("key", "admin_pin"\)/);
+  assert.match(route, /rowsComplete && !adminPin/);
+  assert.match(route, /row\.pin_hash === "string"/);
+  assert.match(route, /row\.pin_salt === "string"/);
   assert.match(route, /return reply\(200, \{ rows, admin_pin: adminPin \}\)/);
   assert.match(edge, /"Cache-Control": "no-store"/);
 });
