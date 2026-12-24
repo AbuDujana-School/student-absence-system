@@ -9146,6 +9146,9 @@ function ensureOfflineSnapshotRestored() {
 let localOnlySession = false;
 const APP_SYNC_TABLES = ['classes','students','teachers','attendance','behaviors','school_settings','duty_reports'];
 let lastLoadedCloudManifest = null;
+// In-memory only: after a device reload, the next general-admin sync refreshes
+// its shared offline verifier snapshot even if a teacher advanced the data manifest.
+let offlineCredentialSnapshotRevision = null;
 let localStorageFallbackSnapshot = false;
 let cloudWritesBlockedByManifestFailure = false;
 
@@ -9323,6 +9326,11 @@ function buildOfflineCredentialByName(teacherRows, offlineCredentialSnapshot, cu
   return credentials;
 }
 
+function shouldRefreshOfflineCredentialSnapshot(manifest, savedTeacherRevision, generalAdmin) {
+  if (!generalAdmin || !manifest || !Number.isSafeInteger(Number(manifest.teachers))) return false;
+  return Number(savedTeacherRevision) !== Number(manifest.teachers);
+}
+
 async function loadSystemDataFromCloud() {
   // Defense in depth: callers outside the normal login flow must not trigger
   // school-table reads while the application has no authenticated principal.
@@ -9413,6 +9421,11 @@ async function loadSystemDataFromCloud() {
     const changedTables = nextManifest
       ? getChangedAppSyncTables(nextManifest, offlineSnapshotAvailable)
       : [...APP_SYNC_TABLES];
+    // A non-admin may advance the general cloud manifest after reading the redacted
+    // directory. Keep a separate in-memory marker so a later admin still refreshes
+    // the complete offline PIN cache even when the table revisions now look current.
+    if (shouldRefreshOfflineCredentialSnapshot(nextManifest, offlineCredentialSnapshotRevision, isGeneralAdminUser(activeUser)) &&
+        !changedTables.includes('teachers')) changedTables.push('teachers');
     const fullSync = changedTables.length === APP_SYNC_TABLES.length;
 
     if (nextManifest && changedTables.length === 0) {
@@ -9659,6 +9672,10 @@ async function loadSystemDataFromCloud() {
       offlineSnapshotRestorePromise = Promise.resolve(true);
       offlineSnapshotRestoredAtBoot = true;
       localStorageFallbackSnapshot = false;
+      if (offlineCredentialSnapshot && nextManifest &&
+          Number.isSafeInteger(Number(nextManifest.teachers))) {
+        offlineCredentialSnapshotRevision = Number(nextManifest.teachers);
+      }
     } else {
       saveToLocalStorageSafe();
       // Allow the next refresh to re-check IndexedDB/localStorage after a failed
