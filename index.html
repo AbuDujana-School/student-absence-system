@@ -5139,6 +5139,14 @@ html.dark #classesGrid.pe-cols-4 .pe-grade-col[data-grade="12"] .pe-class-name,h
         <input type="checkbox" id="perm_p_academicPerformance" class="mt-1 w-5 h-5 accent-emerald-700">
         <span><b class="block text-xs font-black text-slate-900 dark:text-white">التحصيل الدراسي وتحليل الأداء المدرسي</b><small class="mt-1 block text-[11px] leading-5 text-slate-600 dark:text-slate-300">السماح بفتح منظومة التحصيل الدراسي. نطاق الصفوف والمواد وعمليات الاستيراد والاعتماد يحددها نظام صلاحيات التحصيل نفسه.</small></span>
       </label>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-white/80 dark:bg-slate-900/60 p-3">
+        <label for="perm_p_academicPerformanceScope" class="text-xs font-bold text-slate-800 dark:text-slate-100">نطاق الاطلاع</label>
+        <select id="perm_p_academicPerformanceScope" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-white p-2.5 text-xs font-bold">
+          <option value="assigned">صفوفي وموادي حسب الجدول المدرسي</option>
+          <option value="school_read">جميع الصفوف وجميع المواد — اطلاع فقط</option>
+        </select>
+        <small class="sm:col-span-2 text-[10px] leading-5 text-slate-600 dark:text-slate-300">النطاق الشامل يمنح قراءة النتائج والرسوم والتقارير المدرسية فقط. لا يمنح رفعاً أو تعديلاً أو اعتماداً أو إدارة إعدادات التحصيل.</small>
+      </div>
     </section>
     <section class="rounded-2xl border-2 border-sky-300 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/20 p-4 shadow-sm space-y-3">
       <div class="flex items-center gap-2 text-sm font-black text-sky-950 dark:text-sky-100"><i class="fa-solid fa-graduation-cap text-sky-700"></i> صلاحيات الاختبارات النهائية</div>
@@ -5241,7 +5249,21 @@ html.dark #classesGrid.pe-cols-4 .pe-grade-col[data-grade="12"] .pe-class-name,h
         <button onclick="switchAdminTab('security')" id="tab-security" data-permission="security" class="admin-tab menu-tab-btn flex items-center justify-center gap-2 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm font-bold text-slate-700 dark:text-white hover:border-emerald-300 dark:hover:border-emerald-700 transition-all"><i class="fa-solid fa-shield-halved text-emerald-500"></i><span>الأمان</span></button>
         <button onclick="openStudentAffairsView()" id="tab-studentAffairs" data-permission="studentAffairs" style="display:none" class="admin-tab menu-tab-btn flex items-center justify-center gap-2 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm font-bold text-slate-700 dark:text-white hover:border-emerald-300 dark:hover:border-emerald-700 transition-all"><i class="fa-solid fa-graduation-cap text-indigo-500"></i><span>شؤون الطلبة</span></button>
         <button onclick="switchAdminTab('timetable')" id="tab-timetable" style="display:none" class="admin-tab menu-tab-btn flex items-center justify-center gap-2 p-3 rounded-xl border border-cyan-200 bg-white dark:bg-slate-800 shadow-sm font-bold text-slate-700 dark:text-white"><i class="fa-solid fa-file-excel text-emerald-600"></i><span>الجداول والاحتياط</span></button>
+        <button onclick="switchAdminTab('academic-control')" id="tab-academic-control" class="admin-tab hidden menu-tab-btn flex items-center justify-center gap-2 p-3 rounded-xl border border-amber-300 bg-gradient-to-l from-slate-950 via-blue-950 to-teal-900 text-white shadow-md font-black"><i class="fa-solid fa-chart-line text-amber-300"></i><span>مركز قيادة التحصيل</span></button>
       </div>
+
+      <section id="sec-academic-control" class="hidden space-y-4" dir="rtl">
+        <div class="rounded-3xl border border-emerald-800/30 bg-gradient-to-l from-slate-950 via-blue-950 to-teal-900 p-5 sm:p-7 text-white shadow-xl overflow-hidden relative">
+          <div class="absolute -left-10 -top-10 h-36 w-36 rounded-full bg-amber-300/10 blur-3xl pointer-events-none"></div>
+          <div class="relative z-10 flex flex-wrap items-center justify-between gap-4">
+            <div><span class="text-[10px] font-black tracking-widest text-amber-200">GENERAL ADMINISTRATION ONLY</span><h2 class="mt-1 text-2xl sm:text-3xl font-black">مركز قيادة التحصيل الدراسي</h2><p class="mt-2 text-xs leading-6 text-emerald-100">إدارة الأرشيف والاستيراد والمعايير والمطابقة والاعتماد والخطط والتقارير الرسمية من مساحة واحدة.</p></div>
+            <span class="flex h-14 w-14 items-center justify-center rounded-2xl border border-white/20 bg-white/10 text-2xl text-amber-200"><i class="fa-solid fa-chart-pie"></i></span>
+          </div>
+        </div>
+        <div class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-2 sm:p-3 shadow-lg overflow-hidden">
+          <iframe id="academicControlFrame" title="مركز قيادة التحصيل الدراسي" src="about:blank" loading="lazy" referrerpolicy="same-origin" class="w-full rounded-xl border-0 bg-slate-50" style="height:calc(100vh - 290px);min-height:600px"></iframe>
+        </div>
+      </section>
 
       <section id="sec-beneficiaries" class="hidden space-y-6" dir="rtl">
         <div class="rounded-3xl border border-slate-200 dark:border-slate-700 bg-gradient-to-l from-slate-950 via-blue-950 to-teal-900 p-6 sm:p-8 text-white shadow-xl overflow-hidden relative">
@@ -5466,6 +5488,16 @@ html.dark #classesGrid.pe-cols-4 .pe-grade-col[data-grade="12"] .pe-class-name,h
             <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="perm_reports" class="accent-emerald-600" checked> تقارير</label>
             <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="perm_sync" class="accent-emerald-600"> مزامنة</label>
             <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="perm_security" class="accent-emerald-600"> أمان</label>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-2xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/20 p-3">
+            <label class="flex items-start gap-2 text-xs font-bold text-slate-800 dark:text-white"><input type="checkbox" id="perm_academicPerformance" class="mt-0.5 accent-emerald-700"> دخول منظومة التحصيل الدراسي</label>
+            <label class="text-xs font-bold text-slate-800 dark:text-white">نطاق الاطلاع
+              <select id="perm_academicPerformanceScope" class="mt-1 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-xs">
+                <option value="assigned">صفوف ومواد محددة</option>
+                <option value="school_read">جميع الصفوف والمواد — اطلاع فقط</option>
+              </select>
+            </label>
+            <small class="sm:col-span-2 text-[10px] leading-5 text-slate-600 dark:text-slate-300">للمستخدم المخصص: لا تُمنح إدارة التحصيل، ويمكن لمدير النظام العام فقط تفعيل الاطلاع الشامل.</small>
           </div>
           <button onclick="addCustomUser()" class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-5 py-3 rounded-2xl shadow-md active:scale-95">حفظ المستخدم</button>
         </div>
