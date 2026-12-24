@@ -741,9 +741,10 @@ function formatReportCell(value){
 }
 function renderAcademicReport(snapshot){
  const host=$("academicReportOutput");host.replaceChildren();
+ const school=el("p","ap-report-school","سلطنة عمان • وزارة التعليم • مدرسة أبو دجانة الأنصاري للبنين (9–12)");
  const heading=el("h2","",snapshot.title||reportTitles[snapshot.report_type]||"تقرير التحصيل الدراسي");
  const meta=el("p","ap-report-meta",(snapshot.period_label||"الفترة المحددة")+" • "+(snapshot.scope_label||"النطاق المصرح به")+" • "+(snapshot.generated_at||""));
- host.append(heading,meta);
+ host.append(school,heading,meta);
  if(snapshot.intro)host.append(el("p","",snapshot.intro));
  for(const section of snapshot.sections||[]){
   host.append(el("h3","",section.title));
