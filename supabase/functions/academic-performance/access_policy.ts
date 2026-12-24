@@ -92,11 +92,10 @@ export function deriveAcademicScope(
   if (!grant?.can_view) {
     return {canView:false,canImport:false,canApprove:false,canManageAccess:false,isSchoolwideReader:false,classes:[],subjects:[],classSubjects:[]};
   }
-  const subjectLeader=grant.is_subject_leader===true;
-  const allowed=new Set((Array.isArray(grant.allowed_subject_names)?grant.allowed_subject_names:[]).map(cleanName).filter(Boolean));
-  const relevant=subjectLeader
-    ? cells.filter(cell=>allowed.has(cleanName(cell.subject)))
-    : cells.filter(cell=>cleanName(cell.matched_teacher_name)===cleanName(principal.name));
+  // Legacy subject-leader flags never expand a person's reading scope.
+  // Only the explicit school_read delegation above can widen beyond the
+  // principal's own current timetable teaching assignments.
+  const relevant=cells.filter(cell=>cleanName(cell.matched_teacher_name)===cleanName(principal.name));
   const classes=new Set<string>(),subjects=new Set<string>(),pairs=new Set<string>();
   for(const cell of relevant) {
     const subject=cleanName(cell.subject);
