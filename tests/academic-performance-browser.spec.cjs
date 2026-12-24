@@ -558,6 +558,48 @@ test("mobile workspace fits the viewport without horizontal overflow",async({pag
  expect(dimensions.scroll).toBeLessThanOrEqual(dimensions.width);await expect(page.getByRole("heading",{name:/التحصيل الدراسي/})).toBeVisible();
 });
 
+test("premium academic workspace adapts its navigation and layout across desktop, tablet and phone",async({page})=>{
+ await page.setViewportSize({width:1440,height:960});
+ await page.goto(origin+"/academic-performance/academic-performance.html");
+ await expect(page.locator(".ap-sidebar")).toBeVisible();
+ await expect(page.locator("#apNavOverview")).toBeVisible();
+ const desktop=await page.evaluate(()=>({
+  columns:getComputedStyle(document.querySelector(".ap-shell")).gridTemplateColumns,
+  sidebarHeight:document.querySelector(".ap-sidebar").getBoundingClientRect().height,
+  mainWidth:document.querySelector(".ap-main").getBoundingClientRect().width,
+  docWidth:document.documentElement.clientWidth,
+  scrollWidth:document.documentElement.scrollWidth
+ }));
+ expect(desktop.sidebarHeight).toBeGreaterThan(700);
+ expect(desktop.mainWidth).toBeGreaterThan(800);
+ expect(desktop.scrollWidth).toBeLessThanOrEqual(desktop.docWidth);
+
+ await page.setViewportSize({width:820,height:1180});
+ const tablet=await page.evaluate(()=>({
+  columns:getComputedStyle(document.querySelector(".ap-shell")).gridTemplateColumns,
+  sidebarHeight:document.querySelector(".ap-sidebar").getBoundingClientRect().height,
+  width:document.documentElement.clientWidth,
+  scroll:document.documentElement.scrollWidth
+ }));
+ expect(tablet.sidebarHeight).toBeLessThan(150);
+ expect(tablet.scroll).toBeLessThanOrEqual(tablet.width);
+
+ await page.setViewportSize({width:390,height:844});
+ const phone=await page.evaluate(()=>({
+  sidebarHeight:document.querySelector(".ap-sidebar").getBoundingClientRect().height,
+  width:document.documentElement.clientWidth,
+  scroll:document.documentElement.scrollWidth,
+  navScroll:getComputedStyle(document.querySelector(".ap-side-nav")).overflowX,
+  shellWidth:document.querySelector(".ap-shell").getBoundingClientRect().width
+ }));
+ expect(phone.sidebarHeight).toBeLessThan(100);
+ expect(phone.scroll).toBeLessThanOrEqual(phone.width);
+ expect(phone.shellWidth).toBeLessThanOrEqual(phone.width);
+ await expect(page.locator("#excelFiles")).toBeAttached();
+ await expect(page.locator("#processFiles")).toBeVisible();
+ await expect(page.locator("#studentHistoryPanel")).toBeVisible();
+});
+
 
 test("improvement plans stay drafts until approval and retain action evidence",async({page})=>{
  const token="f".repeat(64);let planStatus="none",actionStatus="pending",evidence=[],evidenceRequests=0,actionUpdateRequests=0,actionUpdatePayload=null,planEvidenceDialog=null,planDialogs=[];
