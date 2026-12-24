@@ -4114,6 +4114,11 @@ html.dark #classesGrid.pe-cols-4 .pe-grade-col[data-grade="12"] .pe-class-name,h
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 max-w-6xl mx-auto mt-6">
       
 
+      <div id="academicAdminDashboardCard" role="button" tabindex="0" aria-label="مركز قيادة التحصيل الدراسي" onclick="openAcademicPerformanceModule()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openAcademicPerformanceModule();}" class="hidden hero-card relative overflow-hidden bg-gradient-to-br from-slate-900 via-emerald-900 to-slate-950 rounded-[2.5rem] p-8 text-white shadow-2xl border border-amber-300/40 cursor-pointer group flex flex-col justify-between min-h-[240px]">
+        <div class="relative z-10 flex items-start justify-between"><div class="w-16 h-16 bg-white/15 text-amber-200 rounded-3xl flex items-center justify-center text-3xl border border-white/20"><i class="fa-solid fa-chart-pie"></i></div><span class="rounded-xl border border-amber-200/40 bg-white/10 px-3 py-1.5 text-[10px] font-black text-amber-100">خاص بمدير النظام</span></div>
+        <div class="relative z-10 mt-6"><h4 class="text-2xl sm:text-3xl font-black text-white mb-2">مركز قيادة التحصيل الدراسي</h4><p class="text-xs text-emerald-100 font-semibold leading-6">إدارة الأعوام والمواد والنتائج والمعايير والاستيراد والاعتماد والتقارير</p></div>
+        <div class="relative z-10 mt-6 flex items-center justify-between pt-4 border-t border-white/15 text-xs font-bold text-amber-100"><span>فتح مركز الإدارة الأكاديمية</span><span class="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center"><i class="fa-solid fa-arrow-left"></i></span></div>
+      </div>
       <div id="adminRecordsDashboardCard" role="button" tabindex="0" aria-label="فتح القسم الإداري" onclick="openAdminRecordsCenter()" onkeydown="if(event.keyCode===13||event.keyCode===32){event.preventDefault();openAdminRecordsCenter();}" class="hidden hero-card arc-admin-dashboard-card relative overflow-hidden rounded-[2.5rem] p-8 text-white shadow-2xl border border-amber-300/50 cursor-pointer group flex flex-col justify-between min-h-[240px]">
         <div class="relative z-10 flex items-start justify-between"><div class="w-16 h-16 bg-white/15 backdrop-blur-md text-amber-200 rounded-3xl flex items-center justify-center text-3xl border border-white/20"><i class="fa-solid fa-landmark"></i></div><span class="rounded-xl border border-amber-200/40 bg-white/10 px-3 py-1.5 text-[10px] font-black text-amber-100">قيادة ومتابعة</span></div>
         <div class="relative z-10 mt-6"><h4 class="text-3xl font-black text-white mb-2">القسم الإداري</h4><p class="text-xs text-slate-100 font-semibold leading-6">نبض اليوم المدرسي · التقارير والطباعة · الإحصاء والاتجاهات</p></div>
@@ -5137,7 +5142,11 @@ html.dark #classesGrid.pe-cols-4 .pe-grade-col[data-grade="12"] .pe-class-name,h
     <section class="rounded-2xl border-2 border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/20 p-4 shadow-sm space-y-3">
       <label class="flex items-start gap-3 cursor-pointer rounded-xl border border-emerald-200 dark:border-emerald-800 bg-white/80 dark:bg-slate-900/60 p-3">
         <input type="checkbox" id="perm_p_academicPerformance" class="mt-1 w-5 h-5 accent-emerald-700">
-        <span><b class="block text-xs font-black text-slate-900 dark:text-white">التحصيل الدراسي وتحليل الأداء المدرسي</b><small class="mt-1 block text-[11px] leading-5 text-slate-600 dark:text-slate-300">السماح بفتح منظومة التحصيل الدراسي. نطاق الصفوف والمواد وعمليات الاستيراد والاعتماد يحددها نظام صلاحيات التحصيل نفسه.</small></span>
+        <span><b class="block text-xs font-black text-slate-900 dark:text-white">التحصيل الدراسي وتحليل الأداء المدرسي</b><small class="mt-1 block text-[11px] leading-5 text-slate-600 dark:text-slate-300">السماح بعرض نتائج التحصيل وفق النطاق المحدد أدناه. لا تمنح هذه الصلاحية رفع الملفات أو تعديل النتائج أو اعتمادها.</small></span>
+      </label>
+      <label class="flex items-start gap-3 cursor-pointer rounded-xl border border-amber-200 dark:border-amber-800 bg-white/80 dark:bg-slate-900/60 p-3">
+        <input type="checkbox" id="perm_p_academicPerformanceGlobalRead" class="mt-1 w-5 h-5 accent-amber-600">
+        <span><b class="block text-xs font-black text-slate-900 dark:text-white">اطلاع شامل على جميع الصفوف والمواد</b><small class="mt-1 block text-[11px] leading-5 text-slate-600 dark:text-slate-300">منح قراءة فقط لجميع نتائج المدرسة وتقاريرها ورسومها البيانية. لا تمنح أي صلاحية إدارية أو صلاحية كتابة.</small></span>
       </label>
     </section>
     <section class="rounded-2xl border-2 border-sky-300 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/20 p-4 shadow-sm space-y-3">
@@ -5466,6 +5475,8 @@ html.dark #classesGrid.pe-cols-4 .pe-grade-col[data-grade="12"] .pe-class-name,h
             <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="perm_reports" class="accent-emerald-600" checked> تقارير</label>
             <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="perm_sync" class="accent-emerald-600"> مزامنة</label>
             <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="perm_security" class="accent-emerald-600"> أمان</label>
+            <label class="flex items-center gap-2 cursor-pointer col-span-2 rounded-xl border border-emerald-200 bg-emerald-50/70 p-2 text-emerald-900"><input type="checkbox" id="perm_academicPerformance" class="accent-emerald-700"> دخول منظومة التحصيل الدراسي (عرض فقط)</label>
+            <label class="flex items-center gap-2 cursor-pointer col-span-2 rounded-xl border border-amber-200 bg-amber-50/70 p-2 text-amber-900"><input type="checkbox" id="perm_academicPerformanceGlobalRead" class="accent-amber-600"> اطلاع شامل على جميع الصفوف والمواد (قراءة فقط)</label>
           </div>
           <button onclick="addCustomUser()" class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-5 py-3 rounded-2xl shadow-md active:scale-95">حفظ المستخدم</button>
         </div>
@@ -10348,10 +10359,13 @@ function renderAuthenticatedDashboardShell() {
   const adminBtn = document.getElementById("adminPanelBtn");
   const academicPerformanceBtn = document.getElementById("academicPerformanceBtn");
   const showAcademicPerformance = canAccessAcademicPerformance(user);
+  applyAcademicGrantControlVisibility(user);
   if (academicPerformanceBtn) {
     academicPerformanceBtn.classList.toggle("hidden", !showAcademicPerformance);
     academicPerformanceBtn.classList.toggle("flex", showAcademicPerformance);
   }
+  const academicAdminDashboardCard = document.getElementById("academicAdminDashboardCard");
+  if (academicAdminDashboardCard) academicAdminDashboardCard.classList.toggle("hidden", !isGeneralAdminUser(user));
   const showAdminPanel = isAdmin || hasAdminPanelAccess(user) || canAccessIndependentAdminEntry(user);
   if (adminBtn) {
     adminBtn.classList.toggle("hidden", !showAdminPanel);
@@ -10486,6 +10500,8 @@ async function finalizeLoginState() {
     academicPerformanceBtn.classList.toggle('hidden', !showAcademicPerformance);
     academicPerformanceBtn.classList.toggle('flex', showAcademicPerformance);
   }
+  const academicAdminDashboardCard = document.getElementById('academicAdminDashboardCard');
+  if (academicAdminDashboardCard) academicAdminDashboardCard.classList.toggle('hidden', !isGeneralAdminUser(activeUser));
   const studentAffairsBtn = document.getElementById('studentAffairsBtn');
   const teacherTimetableBtn = document.getElementById('teacherTimetableBtn');
   const showAdminPanel = hasAdminPanelAccess(activeUser) || canAccessIndependentAdminEntry(activeUser) || isAdmin;
@@ -13778,8 +13794,19 @@ function readEditableTeacherPermission(permissions, key, fallback = false) {
   if (key === 'dashboard') return DASHBOARD_CHILD_PERMISSION_KEYS.some(child => p[child] === true);
   return fallback;
 }
+function applyAcademicGrantControlVisibility(user = activeUser) {
+  const allowed = isGeneralAdminUser(user);
+  ['perm_p_academicPerformance', 'perm_p_academicPerformanceGlobalRead',
+   'perm_academicPerformance', 'perm_academicPerformanceGlobalRead'].forEach(id => {
+    const input = document.getElementById(id);
+    if (!input) return;
+    input.disabled = !allowed;
+    input.closest('label')?.classList.toggle('hidden', !allowed);
+  });
+}
 function openPermissionsModal(idx) {
   const t = db.teachers[idx]; if (!t) return;
+  applyAcademicGrantControlVisibility(activeUser);
   currentEditingTeacherIndex = idx;
   document.getElementById('permTeacherName').textContent = t.name;
   const p = t.permissions || {};
@@ -13817,6 +13844,12 @@ function openPermissionsModal(idx) {
   document.getElementById('perm_p_adminRecords').checked = p.additionalAdmin === true && p.additionalAdminOverrides && typeof p.additionalAdminOverrides.adminRecords === 'boolean' ? p.additionalAdminOverrides.adminRecords : p.adminRecords === true;
   const academicPerformanceInput = document.getElementById('perm_p_academicPerformance');
   academicPerformanceInput.checked = readEditableTeacherPermission(p, 'academicPerformance', false);
+  const academicScopeOverrides = p.additionalAdmin === true && p.additionalAdminOverrides && typeof p.additionalAdminOverrides === 'object'
+    ? p.additionalAdminOverrides : {};
+  const academicScopeSource = Object.prototype.hasOwnProperty.call(academicScopeOverrides, 'academicPerformanceScope')
+    ? academicScopeOverrides : p;
+  document.getElementById('perm_p_academicPerformanceGlobalRead').checked =
+    academicScopeSource.academicPerformanceScope === 'school_read';
   const examPermissionOverrides = p.additionalAdmin === true && p.additionalAdminOverrides && typeof p.additionalAdminOverrides === 'object' ? p.additionalAdminOverrides : {};
   const examViewExplicit = (p.additionalAdmin === true && Object.prototype.hasOwnProperty.call(examPermissionOverrides, 'examFinalView')) || Object.prototype.hasOwnProperty.call(p, 'examFinalView');
   const examControlExplicit = (p.additionalAdmin === true && Object.prototype.hasOwnProperty.call(examPermissionOverrides, 'examFinalControl')) || Object.prototype.hasOwnProperty.call(p, 'examFinalControl');
@@ -13877,7 +13910,12 @@ async function saveTeacherPermissions() {
     showToast('تعذر تحميل الصلاحية السابقة للكنترول. لم يتم حفظ التغييرات لتجنب إلغاء وصول قائم دون قصد.', 'error');
     return;
   }
-  nextPermissions.academicPerformance = document.getElementById('perm_p_academicPerformance').checked;
+  const canManageAcademicGrants = isGeneralAdminUser(activeUser);
+  if (canManageAcademicGrants) {
+    nextPermissions.academicPerformance = document.getElementById('perm_p_academicPerformance').checked;
+    nextPermissions.academicPerformanceScope = nextPermissions.academicPerformance &&
+      document.getElementById('perm_p_academicPerformanceGlobalRead').checked ? 'school_read' : 'assigned';
+  }
   nextPermissions.examFinalControl = examControlInput.checked;
   nextPermissions.examFinalView = document.getElementById('perm_p_examFinalView').checked || nextPermissions.examFinalControl;
   if (nextPermissions.additionalAdmin === true) {
@@ -13898,9 +13936,12 @@ async function saveTeacherPermissions() {
       adminRecords: document.getElementById('perm_p_adminRecords').checked,
       schoolwideReserveArchive: nextPermissions.schoolwideReserveArchive,
       examFinalView: nextPermissions.examFinalView,
-      examFinalControl: nextPermissions.examFinalControl,
-      academicPerformance: nextPermissions.academicPerformance
+      examFinalControl: nextPermissions.examFinalControl
     };
+    if (canManageAcademicGrants) {
+      overrides.academicPerformance = nextPermissions.academicPerformance === true;
+      overrides.academicPerformanceScope = nextPermissions.academicPerformanceScope || 'assigned';
+    }
     if (canManageReportPermissions()) {
       REPORT_PERMISSION_KEYS.forEach(key => { overrides[key] = nextPermissions[key] === true; });
     }
@@ -13949,7 +13990,12 @@ async function addCustomUser() {
       alerts: document.getElementById('perm_alerts').checked,
       reports: document.getElementById('perm_reports').checked,
       sync: document.getElementById('perm_sync').checked,
-      security: document.getElementById('perm_security').checked
+      security: document.getElementById('perm_security').checked,
+      academicPerformance: isGeneralAdminUser(activeUser) &&
+        document.getElementById('perm_academicPerformance').checked,
+      academicPerformanceScope: isGeneralAdminUser(activeUser) &&
+        document.getElementById('perm_academicPerformance').checked &&
+        document.getElementById('perm_academicPerformanceGlobalRead').checked ? 'school_read' : 'assigned'
     };
     db.customUsers.push({ name, pin_hash: rec.hash, pin_salt: rec.salt, permissions });
     dirtySets.teachers.add(name);
