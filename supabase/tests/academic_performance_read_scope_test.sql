@@ -131,7 +131,15 @@ begin
     weekday,period,cell_status,class_sections,subject,source_data
   ) values
     (v_active_timetable_id,'نطاق معلم أول عربي','معلم أول اختبار','matched',
-     'الأحد',8,'teaching','["1/9"]'::jsonb,'اللغة العربية','{}'::jsonb);
+     'الأحد',8,'teaching','["1/9"]'::jsonb,'اللغة العربية','{}'::jsonb),
+    (v_active_timetable_id,'نطاق عربي 10','معلم عربي آخر','matched',
+     'الأحد',7,'teaching','["1/10"]'::jsonb,'اللغة العربية','{}'::jsonb),
+    (v_active_timetable_id,'نطاق عربي 11','معلم عربي آخر','matched',
+     'الاثنين',7,'teaching','["1/11"]'::jsonb,'اللغة العربية','{}'::jsonb),
+    (v_active_timetable_id,'نطاق عربي 12','معلم عربي آخر','matched',
+     'الثلاثاء',7,'teaching','["1/12"]'::jsonb,'اللغة العربية','{}'::jsonb),
+    (v_active_timetable_id,'نطاق رياضيات 10','معلم رياضيات آخر','matched',
+     'الأربعاء',7,'teaching','["1/10"]'::jsonb,'الرياضيات','{}'::jsonb);
 
   v_context:=public.academic_performance_get_request_context(9704,'معلم أول اختبار',false,false);
   if v_context->'grant'->>'is_subject_wide_reader'<>'true'
