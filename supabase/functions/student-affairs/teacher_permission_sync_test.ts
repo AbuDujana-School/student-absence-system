@@ -144,7 +144,7 @@ Deno.test("only administrators can change report permissions in the teacher edit
   }
 });
 
-Deno.test("general app sync sends only the two non-credential school settings through the app-session gateway", () => {
+Deno.test("general-admin settings use the gateway while delegated settings retain their existing permission path", () => {
   const allowlistStart = html.indexOf("const APP_DATA_GATEWAY_WRITE_TABLES");
   const allowlistEnd = html.indexOf("const APP_DATA_GATEWAY_WRITE_CONFLICTS", allowlistStart);
   assert(allowlistStart >= 0 && allowlistEnd > allowlistStart, "Could not locate the generic write allowlist");
@@ -160,6 +160,19 @@ Deno.test("general app sync sends only the two non-credential school settings th
   assert(gatewayStart >= 0 && gatewayEnd > gatewayStart, "Could not locate appDataGatewayUpsert");
   const gateway = html.slice(gatewayStart, gatewayEnd);
   assert(gateway.includes("APP_DATA_GATEWAY_WRITE_SETTING_KEYS.has(row?.key)"), "The browser must block PIN and unrelated settings keys before sending the request");
+
+  const routeStart = html.indexOf("function shouldUseAppDataGatewayForTable");
+  const routeEnd = html.indexOf("async function robustUpsert", routeStart);
+  assert(routeStart >= 0 && routeEnd > routeStart, "Could not locate the table gateway routing policy");
+  const route = html.slice(routeStart, routeEnd);
+  assert(route.includes('activeUser?.type === "admin"'), "School settings must use the gateway only for an admin principal");
+  assert(route.includes('activeUser.adminScope === "general"'), "Only the general administrator may use the deployed settings writer");
+  assert(route.includes('activeUser.name === "مدير النظام العام"'), "The established general-admin identity must retain its access");
+
+  const genericStart = routeEnd;
+  const genericEnd = html.indexOf("function robustUpsert", genericStart + 1);
+  const robust = html.slice(genericStart, genericEnd > genericStart ? genericEnd : genericStart + 1700);
+  assert(robust.includes("rows.some(row => !APP_DATA_GATEWAY_WRITE_SETTING_KEYS.has(row?.key))"), "Generic settings sync must reject admin PIN and every unrelated settings key before either path");
 
   const customStart = html.indexOf("if (syncDirty.custom_categories)");
   const reportsStart = html.indexOf("const dutyReportKeys", customStart);
