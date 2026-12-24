@@ -157,3 +157,24 @@ test("a gateway denial is not retried through the public PostgREST role", async 
   assert.equal(reader.gatewayCalls.length, 1);
   assert.deepEqual(reader.directCalls, []);
 });
+
+
+test("shared-device offline duty snapshots remain scoped to the active user's existing UI permissions", () => {
+  const todayStart = html.indexOf("function renderDutyTodayRecords()");
+  const reviewStart = html.indexOf("function renderDutyAdminReview()", todayStart);
+  const reviewEnd = html.indexOf("async function updateDutyRecordStatus", reviewStart);
+  const exportStart = html.indexOf("function exportDutyReportsCSV()", reviewEnd);
+  const exportEnd = html.indexOf("\n}", exportStart);
+  assert.ok(todayStart >= 0 && reviewStart > todayStart && reviewEnd > reviewStart && exportStart > reviewEnd);
+
+  const todayView = html.slice(todayStart, reviewStart);
+  assert.ok(todayView.includes("canManageDuty(activeUser)"), "Today's duty list must preserve manager scope");
+  assert.ok(todayView.includes("(isA || r.reportedBy === activeUser?.name)"), "Teachers must see only their own cached duty reports");
+
+  const reviewView = html.slice(reviewStart, reviewEnd);
+  assert.ok(reviewView.includes("if (!canManageDuty(activeUser))"), "The complete cached review log must stay manager-only");
+  assert.ok(reviewView.indexOf("if (!canManageDuty(activeUser))") < reviewView.indexOf("const d = dutyData()"), "Unauthorized users must be rejected before reading the cached review list");
+
+  const exportView = html.slice(exportStart, exportEnd);
+  assert.ok(exportView.includes("if (!canManageDuty(activeUser))"), "Cached duty exports must remain manager-only");
+});
