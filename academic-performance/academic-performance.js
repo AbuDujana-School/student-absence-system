@@ -2286,8 +2286,8 @@ function renderGradeScaleCoverage(data){
  }
  const statusText=coverage.status==="complete"&&Number(coverage.unmapped_pair_count||0)===0
   ?"التغطية مكتملة لجميع المواد والشعب الظاهرة في الجدول."
-  :coverage.status==="timetable_missing"||coverage.status==="no_classes"
-   ?"لم تتوفر نسخة جدول قابلة للاستخدام لهذا الصف والفترة."
+  :coverage.status==="timetable_missing"||coverage.status==="no_classes"||coverage.status==="no_required_pairs"
+   ?"لم تتوفر مواد تدريس قابلة للاستخراج من نسخة الجدول لهذه الفترة والصف."
    :coverage.status==="timetable_truncated"
     ?"تجاوزت نسخة الجدول الحد الآمن للقراءة؛ راجع النتيجة قبل اعتبار التغطية مكتملة."
     :"توجد مواد أو شعب تحتاج إلى استكمال المعايير أو مراجعة ربط اسم المادة.";
@@ -2412,10 +2412,11 @@ async function saveGradeScale(){
    stage_label:target.stageLabel,pass_mark:pass,grade_definitions:definitions,
    excluded_statuses:["غائب","منقول","معفى","منسحب","محروم","غير معروف"]});
   const savedScope=target.scope==="grade_wide"?"الصف كاملاً":target.scope==="grade_subject"?"المادة في جميع شعب الصف":"المادة في الشعبة المحددة";
-  $("gradeScaleStatus").textContent="تم حفظ معيار "+savedScope+" • الإصدار "+String(data.grade_scale?.version||"—")+
-   ". حفظ المعيار ينشئ إصداراً جديداً ولا يغير معايير أو نتائج الاستيرادات السابقة.";
+  const savedVersion=String(data.grade_scale?.version||"—");
   lastGradeScaleKey="";lastGradeScaleCoverageKey="";
   await loadGradeScale(true);await loadGradeScaleCoverage(true);
+  $("gradeScaleStatus").textContent="تم حفظ معيار "+savedScope+" • الإصدار "+savedVersion+
+   ". حفظ المعيار ينشئ إصداراً جديداً ولا يغير معايير أو نتائج الاستيرادات السابقة.";
  }catch(error){$("gradeScaleStatus").textContent=error?.message||"تعذر حفظ المعيار.";}
  finally{saveGradeScaleButton.disabled=false;}
 }
