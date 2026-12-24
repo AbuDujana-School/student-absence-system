@@ -8358,7 +8358,8 @@ async function robustUpsert(table, rows, onConflictCols, chunkSize = 200) {
   }
 }
 
-const APP_DATA_GATEWAY_READ_TABLES = new Set(["students", "attendance", "behaviors", "teachers", "school_settings", "duty_reports"]);
+const APP_DATA_GATEWAY_READ_TABLES = new Set(["students", "attendance", "behaviors"]);
+for (const table of ["teachers", "school_settings", "duty_reports"]) APP_DATA_GATEWAY_READ_TABLES.add(table);
 
 function canReadAppDataGatewayTable(tableName) {
   const user = activeUser;
@@ -9442,22 +9443,22 @@ async function loadSystemDataFromCloud() {
     }
 
     const shouldLoad = table => changedTables.includes(table);
+    let offlineCredentialSnapshot = null;
     // Avoid seven concurrent Supabase JS requests competing for the same auth
     // session/lock queue. Each read remains independently paginated and the
     // complete sequence is still bounded by the shared sync timeout.
-    const [classesData, studentsData, teachersData, attendanceData, behaviorsData, settingsData, drData, offlineCredentialSnapshot] = await withAppSyncTimeout((async () => {
+    const [classesData, studentsData, teachersData, attendanceData, behaviorsData, settingsData, drData] = await withAppSyncTimeout((async () => {
       const classes = shouldLoad('classes') ? await fetchAllPaginated('classes', 'name') : null;
       const students = shouldLoad('students') ? await fetchAllPaginated('students', 'class_name, student_name') : null;
       // The general administrator can refresh the complete shared-device offline
       // verifier cache. Other principals receive only the redacted staff directory;
       // their already-cached hashes/salts are preserved below, never cleared.
       const teachers = shouldLoad('teachers') ? await fetchAllPaginated('teachers', 'name,role,permissions,must_change_pin') : null;
-      let credentialSnapshot = null;
       if (shouldLoad('teachers') && isGeneralAdminUser(activeUser)) {
         const token = appAuthSession?.token || readAppAuthToken();
         if (!token) throw new Error("انتهت جلسة المدير قبل تحديث نسخة الدخول دون اتصال.");
-        credentialSnapshot = await appAuthRequest({ action: "app_offline_login_credentials_read" }, token);
-        if (!hasCompleteOfflineCredentialSnapshot(teachers, credentialSnapshot)) {
+        offlineCredentialSnapshot = await appAuthRequest({ action: "app_offline_login_credentials_read" }, token);
+        if (!hasCompleteOfflineCredentialSnapshot(teachers, offlineCredentialSnapshot)) {
           throw new Error("لم تتطابق نسخة التحقق دون اتصال مع دليل المعلمين الكامل؛ احتُفظت الحسابات المحلية كما هي.");
         }
       }
@@ -9465,7 +9466,7 @@ async function loadSystemDataFromCloud() {
       const behaviors = shouldLoad('behaviors') ? await fetchAllPaginated('behaviors', 'record_key,date_str,class_name,teacher_name,period,records,updated_at') : null;
       const settings = shouldLoad('school_settings') ? await fetchAllPaginated('school_settings', 'key,value') : null;
       const dutyReports = shouldLoad('duty_reports') ? await fetchAllPaginated('duty_reports', 'id,date_str,day_num,period,class_name,subject,teacher_name,reported_by,status,reviewed_by,reviewed_at,created_at') : null;
-      return [classes, students, teachers, attendance, behaviors, settings, dutyReports, credentialSnapshot];
+      return [classes, students, teachers, attendance, behaviors, settings, dutyReports];
     })(), APP_SYNC_TABLES_TIMEOUT_MS, 'تأخر تحميل بيانات المدرسة من الخادم.', 'APP_SYNC_TABLES_TIMEOUT');
 
     console.info('[AUTH_TRACE] sync:tables-loaded', { changedTables, fullSync });
@@ -9577,8 +9578,8 @@ async function loadSystemDataFromCloud() {
       db.customCategories = catRow?.value && Array.isArray(catRow.value) ? catRow.value : [];
     }
 
-    if (shouldLoad('duty_reports') && canReadAppDataGatewayTable('duty_reports')) {
-      db.dutyModule.records = drData
+    if (shouldLoad('duty_reports')) {
+      if (canReadAppDataGatewayTable('duty_reports')) db.dutyModule.records = drData
         .filter(r => r.class_name !== '__CLEAN__')
         .map(r => ({
           id: r.id,
