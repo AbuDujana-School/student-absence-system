@@ -353,6 +353,46 @@
     }
     return 'التخصص غير مسجل';
   }
+  // The school's Science teaching staff have three specialties for four
+  // exam subjects: Physics -> Physics, Chemistry -> Chemistry, and Biology ->
+  // Biology + Environmental Science. Keep this print projection explicit so
+  // a broader allocation beneficiary token cannot color the wrong teacher row.
+  function printScienceTeacherSpecialtyRole(teacher) {
+    var source = teacher && (teacher.source || teacher) || {};
+    var subject = typeof normalizeTeacherExamSubject === 'function'
+      ? normalizeTeacherExamSubject(teacherSpecialty(teacher))
+      : teacherSpecialty(teacher);
+    var directoryGroup = val(source.directoryGroup);
+    if (subject === 'الفيزياء' || directoryGroup === 'science-physics') return 'physics';
+    if (subject === 'الكيمياء' || directoryGroup === 'science-chemistry') return 'chemistry';
+    if (subject === 'الأحياء' || subject === 'العلوم البيئية' ||
+        directoryGroup === 'science-biology' || directoryGroup === 'science-environmental') return 'biology';
+    return '';
+  }
+
+  function printCorrectionRowMatchesTeacherSpecialty(teacher, row) {
+    var groupId = val(row && row.groupId);
+    var scienceGroup = groupId === 'science' ||
+      ['science-physics','science-chemistry','science-biology','science-environmental'].includes(groupId);
+    if (!scienceGroup) return true;
+    var source = teacher && (teacher.source || teacher) || {};
+    var role = printScienceTeacherSpecialtyRole(source);
+    if (!role) return false;
+    var subjectValue = row && (row.subjectKey || row.subjectLabel || row.examLabel || row.subject);
+    var subject = typeof normalizeTeacherExamSubject === 'function'
+      ? normalizeTeacherExamSubject(subjectValue)
+      : val(subjectValue);
+    if (subject === 'الفيزياء') return role === 'physics';
+    if (subject === 'الكيمياء') return role === 'chemistry';
+    if (subject === 'الأحياء' || subject === 'العلوم البيئية') return role === 'biology';
+    if (subject === 'العلوم' || subject === 'العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)') return true;
+    // A legacy row may lack subjectKey/subjectLabel but retain its old cohort ID.
+    if (groupId === 'science-physics') return role === 'physics';
+    if (groupId === 'science-chemistry') return role === 'chemistry';
+    if (groupId === 'science-biology' || groupId === 'science-environmental') return role === 'biology';
+    return false;
+  }
+
   function personKey(person) {
     if (!person) return '';
     return val(person.id) ? 'id:' + val(person.id) : (val(person.name) ? 'name:' + val(person.name).replace(/\s+/g,' ') : '');
@@ -732,12 +772,18 @@
     } catch (_) { releasePlan = null; }
     var releaseMap = releasePlan && releasePlan.releaseMap || {};
     function hasCorrectionRelease(teacher, date, stage) {
-      // Use the same teacher-level release rule as allocation and management.
-      // Monitoring stage checkboxes must not hide an approved correction day.
+      // Keep the official release-map check, but first restrict Science rows to
+      // the school's exact three-specialty / four-subject print mapping.
       var source = teacher && (teacher.source || teacher);
-      return !!source && typeof ConstraintValidator !== 'undefined' &&
-        typeof ConstraintValidator.isGradingReleaseDay === 'function' &&
-        ConstraintValidator.isGradingReleaseDay(source, date, releaseMap);
+      if (!source || typeof ConstraintValidator === 'undefined' ||
+          typeof ConstraintValidator.isGradingReleaseDay !== 'function') return false;
+      var rows = releasePlan && Array.isArray(releasePlan.scheduleRows) ? releasePlan.scheduleRows : [];
+      return rows.some(function (row) {
+        if (!row || row.status !== 'released' ||
+            dateKey(row.releaseDate || row.savedReleaseDate || row.date) !== date ||
+            !printCorrectionRowMatchesTeacherSpecialty(source, row)) return false;
+        return ConstraintValidator.isGradingReleaseDay(source, date, releaseMap);
+      });
     }
     return {roster:roster,dates:dates,duties:duties,records:records,
       releaseMap:releaseMap,hasCorrectionRelease:hasCorrectionRelease,
@@ -2714,7 +2760,8 @@
       releaseMapForRow[date] = tokens;
       maps.byId.forEach(function (person) {
         var teacher = person.source || person;
-        if (!ConstraintValidator.isGradingReleaseDay(teacher, date, releaseMapForRow)) return;
+        if (!printCorrectionRowMatchesTeacherSpecialty(teacher, row) ||
+            !ConstraintValidator.isGradingReleaseDay(teacher, date, releaseMapForRow)) return;
         var duty = ensureDuty(person, date);
         if (!duty) return;
         var entryKey = val(row.key) || [groupId, stages.join('+'), keys.join('+')].join('|');
@@ -3863,7 +3910,8 @@
           releaseMapForDate[date] = tokens;
           maps.byId.forEach(function (person) {
             var teacher = person.source || person;
-            if (!ConstraintValidator.isGradingReleaseDay(teacher,date,releaseMapForDate)) return;
+            if (!printCorrectionRowMatchesTeacherSpecialty(teacher, row) ||
+                !ConstraintValidator.isGradingReleaseDay(teacher,date,releaseMapForDate)) return;
             var personId = personKey(person);
             var dedupeKey = personId + '|' + val(row.key || groupId);
             if (!personId || !val(person.name) || correctionSeen.has(dedupeKey)) return;

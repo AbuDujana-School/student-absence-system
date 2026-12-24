@@ -2654,6 +2654,18 @@ assert.ok(distributionManager.includes('const releaseDateInput = hasPendingDate'
   'The manager must not auto-fill a correction date from the minimum allowed date.');
 assert.ok(interactiveEditor.includes("row?.releaseScope?'|'+String(row.releaseScope):''"),
   'Correction cards must retain release-scope tokens for every saved date.');
+assert.ok(officialPrintCenter.includes('function printScienceTeacherSpecialtyRole(teacher)') &&
+  officialPrintCenter.includes('function printCorrectionRowMatchesTeacherSpecialty(teacher, row)') &&
+  officialPrintCenter.includes("if (subject === 'الفيزياء') return role === 'physics';") &&
+  officialPrintCenter.includes("if (subject === 'الكيمياء') return role === 'chemistry';") &&
+  officialPrintCenter.includes("if (subject === 'الأحياء' || subject === 'العلوم البيئية') return role === 'biology';") &&
+  (officialPrintCenter.match(/printCorrectionRowMatchesTeacherSpecialty\(teacher, row\)/g) || []).length >= 1,
+  'Print correction markers must use the school-specific Physics/Chemistry/Biology-to-four-subject mapping.');
+assert.ok(browserTests.includes('actual-hours print assigns Science correction days only to the matching specialty') &&
+  browserTests.includes('إسلام أحمد ابوالمجد') &&
+  browserTests.includes('biologyChemistryEntries') &&
+  browserTests.includes('biologyEnvironmentEntryCount'),
+  'The browser regression must prove the Biology teacher is excluded from Chemistry/Physics days and included on Biology/Environmental Science days.');
 
 const toastLayerMatch = css.match(/#toast-container\s*\{\s*z-index:\s*(\d+)\s*!important;/);
 const reserveModalLayerMatch = reserveManager.match(/#modal-exam-reserve-manager\{[^}]*z-index:(\d+)/);
