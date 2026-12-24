@@ -143,3 +143,30 @@ Deno.test("only administrators can change report permissions in the teacher edit
     assert(editor.includes("nextPermissions." + key), "Teacher permission save must persist " + key + " in the server-first payload");
   }
 });
+
+Deno.test("general app sync sends only the two non-credential school settings through the app-session gateway", () => {
+  const allowlistStart = html.indexOf("const APP_DATA_GATEWAY_WRITE_TABLES");
+  const allowlistEnd = html.indexOf("const APP_DATA_GATEWAY_WRITE_CONFLICTS", allowlistStart);
+  assert(allowlistStart >= 0 && allowlistEnd > allowlistStart, "Could not locate the generic write allowlist");
+  const allowlist = html.slice(allowlistStart, allowlistEnd);
+  assert(allowlist.includes('"school_settings"'), "Non-credential school settings must use the authenticated gateway");
+
+  const customStart = html.indexOf("if (syncDirty.custom_categories)");
+  const reportsStart = html.indexOf("const dutyReportKeys", customStart);
+  assert(customStart >= 0 && reportsStart > customStart, "Could not locate custom category sync");
+  const customSync = html.slice(customStart, reportsStart);
+  assert(customSync.includes("robustUpsert('school_settings'"), "Custom categories must use the gateway-backed upsert");
+  assert(!customSync.includes("sb.from('school_settings')"), "Custom category sync must not use direct browser REST");
+
+  const dutyStart = html.indexOf("if (syncDirty.duty_module)", reportsStart);
+  const dutyEnd = html.indexOf("saveToLocalStorageSafe();", dutyStart);
+  assert(dutyStart >= 0 && dutyEnd > dutyStart, "Could not locate duty module sync");
+  const dutySync = html.slice(dutyStart, dutyEnd);
+  assert(dutySync.includes("robustUpsert('school_settings'"), "Duty module settings must use the gateway-backed upsert");
+  assert(!dutySync.includes("sb.from('school_settings')"), "Duty module sync must not use direct browser REST");
+
+  const pinStart = html.indexOf("if (syncDirty.admin_pin)");
+  const pinEnd = html.indexOf("if (syncDirty.custom_categories)", pinStart);
+  assert(pinStart >= 0 && pinEnd > pinStart, "The dedicated legacy admin PIN path must remain intact");
+  assert(html.slice(pinStart, pinEnd).includes("sb.from('school_settings')"), "This change must not rewrite administrator PIN handling");
+});
