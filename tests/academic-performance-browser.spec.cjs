@@ -304,7 +304,7 @@ test("student profile preserves names, classes and results from grades 9 through
    await route.fulfill({status:204,headers:{"access-control-allow-origin":"*","access-control-allow-methods":"POST, OPTIONS","access-control-allow-headers":"authorization, apikey, content-type"}});return;
   }
   const body=route.request().postDataJSON();actions.push(body.action);
-  const common={principal:{type:"admin",name:"مدير النظام العام",is_general_admin:true},capabilities:{can_view:true,can_import:true,can_approve:true,can_manage_access:true},
+  const common={principal:{type:"teacher",name:"المكلف بالاطلاع الشامل",is_general_admin:false},capabilities:{can_view:true,can_import:false,can_approve:false,can_manage_access:false,is_school_wide_read:true},
    scope:{classes:["1/9","1/10","1/11","1/12"],subjects:["اللغة العربية"]},
    archive:{academic_years:[{id:"year-2026",label:"2026/2027",status:"active"}],
     academic_periods:[
@@ -360,14 +360,9 @@ test("student profile preserves names, classes and results from grades 9 through
  await page.locator(".ap-risk-student").click();
  await expect(page.locator("#historyTimeline")).toBeVisible();
  await expect(page.locator(".ap-history-record")).toHaveCount(4);
- await page.getByRole("button",{name:"مراجعة"}).first().click();
- await expect(page.locator("#importDetailPanel .ap-review-metric").first()).toContainText(/(200|٢٠٠)/);
- await expect(page.locator(".ap-review-table")).toBeVisible();
- await page.locator(".ap-grade-chip").first().click();
- await expect(page.locator(".ap-grade-student")).toHaveCount(1);
- await expect(page.locator("#importDetailPanel")).toContainText("طالب مجيد");
- await page.getByRole("button",{name:"العودة إلى مراجعة المادة"}).click();
- await expect(page.locator(".ap-review-table")).toBeVisible();
+ expect(actions).not.toContain("list_imports");
+ expect(actions).not.toContain("import_detail");
+ expect(actions).not.toContain("grade_students");
  await page.locator("#historyClass").selectOption("1/12");
  await page.locator("#historyQuery").fill("الاسم الحالي");
  await page.locator("#searchStudent").click();
@@ -380,6 +375,7 @@ test("student profile preserves names, classes and results from grades 9 through
  await expect(page.locator("#historyRecords")).toContainText("اسم الطالب في الحادي عشر");
  await expect(page.locator("#historyRecords")).toContainText("اسم الطالب في الثاني عشر");
  expect(actions).toContain("student_search");expect(actions).toContain("student_timeline");
+ expect(actions).not.toContain("list_imports");expect(actions).not.toContain("import_detail");expect(actions).not.toContain("grade_students");
 });
 
 test("approval stays blocked until timetable teacher assignment is verified",async({page})=>{
