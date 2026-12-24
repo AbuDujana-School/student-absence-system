@@ -1,6 +1,6 @@
 // 2026-12-23: refresh the exam command shell for reserve specialty labels and period-based floor monitors.
 // 2026-12-15: remove the two legacy general reports; retain the five independent official print outputs.
-const CACHE_NAME = 'abudujana-app-v392';
+const CACHE_NAME = 'abudujana-app-v393';
 const APP_SHELL = [
   './',
   './index.html',
@@ -31,7 +31,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-rules.js?v=20261221-manager-selected-release-dates-1',
   './exam-command-viewer.js?v=20261216-committee-overrides-1',
   './exam-command-reports.js?v=20261218-grade12-paid-print-1',
-  './exam-command-print-center.js?v=20261221-signature-word-native-2',
+  './exam-command-print-center.js?v=20261224-print-center-day-buttons-preview-1',
   './assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-500-normal.woff2?v=20261218-noto-local-1',
   './assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-600-normal.woff2?v=20261218-noto-local-1',
   './assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-700-normal.woff2?v=20261218-noto-local-1',
