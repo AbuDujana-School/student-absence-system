@@ -854,7 +854,7 @@ async function generateAcademicReport(){
    });
    const result=response.toppers||{};
    if(result.status!=="ready"){
-    const missing=Array.isArray(result.missing_pairs)?result.missing_pairs.length:0;
+    const missing=Number(result.missing_subject_count)||0;
     throw new Error(result.status==="partial"
      ?"لم يكتمل اعتماد جميع مواد الصف "+gradeLabel(scopeKey)+". لا يمكن إصدار تقرير أوائل رسمي قبل اكتمال "+missing+" مادة / شعبة."
      :Number(scopeKey)===12
@@ -872,8 +872,13 @@ async function generateAcademicReport(){
     ["المركز","اسم الطالب","الشعبة","مجموع الدرجات","إجمالي الدرجات العظمى","النسبة","عدد المواد"],
     ["rank","student_name","class_name","total_score","max_total_score","percentage","subject_count"],rows
    ));
-   summary={ranked_student_count:result.ranked_student_count,excluded_student_count:result.excluded_student_count,
-    expected_subject_count:result.expected_subject_count,approved_subject_count:result.approved_subject_count};
+   sections.unshift(reportTableSection("ملخص اكتمال بيانات الصف",["المؤشر","العدد"],["metric","value"],[
+    {metric:"الطلاب المكتملون والمؤهلون للترتيب",value:result.ranked_student_count||0},
+    {metric:"طلاب استُبعدوا لعدم اكتمال مادة أو لوجود حالة غير محتسبة",value:result.excluded_student_count||0},
+    {metric:"أزواج المواد والشعب المطلوبة",value:result.expected_subject_count||0},
+    {metric:"أزواج المواد والشعب المعتمدة",value:result.approved_subject_count||0}
+   ]));
+   summary={};
    intro="الترتيب على مستوى الصف كاملاً عبر جميع شعبه. أساس الترتيب هو مجموع الدرجات الفعلية النهائية للمواد، وليس النسبة. تظهر النسبة بجانب المجموع وهي محسوبة من مجموع الدرجات العظمى. لا يدخل الترتيب إلا الطالب المكتمل في جميع المواد المطلوبة والمعتمدة.";
   }else{
    const analyticsScopeType=type==="strengths_followups"&&scopeType==="class"?"all":scopeType;
@@ -882,9 +887,9 @@ async function generateAcademicReport(){
    const classes=analytics.classes||[],subjects=analytics.subjects||[];
    const filteredSubjects=scopeType==="subject"?subjects.filter(row=>row.subject_name===scopeKey):
     scopeType==="class"?subjects.filter(row=>row.class_name===scopeKey):
-    scopeType==="grade"?subjects.filter(row=>String(row.class_name).startsWith(scopeKey+"/")):subjects;
+    scopeType==="grade"?subjects.filter(row=>academicGradeFromClassName(row.class_name)===String(scopeKey)):subjects;
    const reportClassNames=new Set(filteredSubjects.map(row=>row.class_name));
-   const filteredClasses=scopeType==="grade"?classes.filter(row=>String(row.class_name).startsWith(scopeKey+"/")):
+   const filteredClasses=scopeType==="grade"?classes.filter(row=>academicGradeFromClassName(row.class_name)===String(scopeKey)):
     scopeType==="class"?classes.filter(row=>row.class_name===scopeKey):
     scopeType==="subject"?classes.filter(row=>reportClassNames.has(row.class_name)):classes;
    const risk=(analytics.students_at_risk||[]).filter(row=>reportRowMatchesScope(row,scopeType,scopeKey));
@@ -908,7 +913,7 @@ async function generateAcademicReport(){
     intro="الترتيب داخل المادة والشعبة فقط؛ لا يُنشأ متوسط موزون بين المواد ولا ترتيب مدرسي شامل دون أوزان رسمية معتمدة.";
    }else if(type==="below_level"||type==="multi_subject_risk"){
     const rows=risk.filter(row=>type==="below_level"?Number(row.failed_subject_count)>=1:Number(row.failed_subject_count)>=2)
-     .map(row=>({...row,class_names:(row.class_names||[]).filter(className=>scopeType!=="grade"||String(className).startsWith(scopeKey+"/")).join("، "),
+     .map(row=>({...row,class_names:(row.class_names||[]).filter(className=>scopeType!=="grade"||academicGradeFromClassName(className)===String(scopeKey)).join("، "),
       failed_subjects:(row.failed_subjects||[]).join("، ")}));
     sections.push(reportTableSection(type==="below_level"?"طلاب لديهم تعثر في مادة واحدة أو أكثر":"طلاب متعثرون في مادتين أو أكثر",["الطالب","الشعب التاريخية","عدد المواد المتعثرة","المواد"],["student_name","class_names","failed_subject_count","failed_subjects"],rows));
    }else if(type==="strengths_followups"){
