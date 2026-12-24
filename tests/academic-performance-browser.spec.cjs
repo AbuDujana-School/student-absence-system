@@ -1045,9 +1045,17 @@ test("grade scale manager supports grade-wide, subject-wide and class-specific c
  await page.locator("#saveGradeScale").click();
  await expect(page.locator("#gradeScaleStatus")).toContainText("تم حفظ معيار الصف كاملاً");
  await page.locator("#gradeScaleScope").selectOption("grade_subject");
+ await expect(page.locator("#gradeScaleStatus")).toContainText("لا يوجد معيار محفوظ");
+  for(const [id,value] of [["#scalePassMark","50"],["#scaleGradeA","90"],["#scaleGradeB","80"],["#scaleGradeC","70"],["#scaleGradeD","60"]]){
+  await page.locator(id).fill(value);
+ }
  await page.locator("#saveGradeScale").click();
  await expect(page.locator("#gradeScaleStatus")).toContainText("تم حفظ معيار المادة في جميع شعب الصف");
  await page.locator("#gradeScaleScope").selectOption("class_subject");
+ await expect(page.locator("#gradeScaleStatus")).toContainText("لا يوجد معيار محفوظ");
+  for(const [id,value] of [["#scalePassMark","50"],["#scaleGradeA","90"],["#scaleGradeB","80"],["#scaleGradeC","70"],["#scaleGradeD","60"]]){
+  await page.locator(id).fill(value);
+ }
  await page.locator("#saveGradeScale").click();
  await expect(page.locator("#gradeScaleStatus")).toContainText("تم حفظ معيار المادة في الشعبة المحددة");
  const scaleSaves=actions.filter(item=>item.action==="grade_scale"&&item.mode!== "read");
