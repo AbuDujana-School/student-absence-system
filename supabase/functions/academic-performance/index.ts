@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { academicActionDenial, canImportAcademicClassSubject, canReadAcademicClass, canReadAcademicClassSubject, validAcademicYearLabel, validateAccessGrant } from "./access_policy.ts";
+import { academicActionDenial, academicStageLabelForClassName, canImportAcademicClassSubject, canReadAcademicClass, canReadAcademicClassSubject, validAcademicYearLabel, validateAccessGrant } from "./access_policy.ts";
 import { parseAcademicWorkbook } from "./workbook_parser.ts";
 const SUPABASE_URL=Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -77,7 +77,7 @@ const SCOPE_ACTIONS=new Set([
  "bootstrap","roster","student_timeline","period_analytics","period_comparison","grade_toppers","plan_list","plan_save","plan_approve","plan_action_update","plan_evidence_add","report_list","report_get","report_save","resolve_student_match","verify_teacher_assignments",
  "create_import_batch","record_batch_error","upload_source","create_sheet_import","stage_import_rows",
  "record_import_errors","correct_result","finalize_import","import_review","import_analytics",
- "approve_import","list_imports","grade_students","student_search","grade_scale","teacher_candidates","import_detail"
+ "approve_import","list_imports","grade_students","student_search","grade_scale","grade_scale_coverage","teacher_candidates","import_detail"
 ]);
 async function authenticate(req:Request,action:string):Promise<Context|null>{
  const principal=await readPrincipal(req);if(!principal)return null;
@@ -106,12 +106,7 @@ function normalizeSubjectKey(value:unknown):string{
   .replace(/[\u200E\u200F\u202A-\u202E]/g,"").replace(/\s+/g," ").trim().toLocaleLowerCase("ar");
 }
 function inferredStageLabel(className:string):string{
- const grade=className.split("/")[0].trim();
- const labels:Record<string,string>={
-  "7":"الصف السابع","8":"الصف الثامن","9":"الصف التاسع",
-  "10":"الصف العاشر","11":"الصف الحادي عشر","12":"الصف الثاني عشر"
- };
- return labels[grade]||("الصف "+grade);
+ return academicStageLabelForClassName(className);
 }
 function inferSubject(fileName:string,sheetName:string,catalogue:any[],override:unknown){
  if(typeof override==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(override)){
@@ -1011,16 +1006,152 @@ async function handle(req:Request):Promise<Response>{
    if(error)throw error;
    return reply(200,{students:data});
   }
+  if(body.action==="grade_scale_coverage"){
+   if(!principal.isGeneralAdmin)return reply(403,{error:"عرض تغطية المعايير متاح لمدير النظام العام فقط."});
+   const periodId=String(body.period_id||"");
+   const grade=Number(body.grade);
+   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(periodId)||
+      ![9,10,11,12].includes(grade))return reply(400,{error:"الفترة أو الصف المحدد غير صالح."});
+   const stageLabels:Record<number,string>={9:"الصف التاسع",10:"الصف العاشر",11:"الصف الحادي عشر",12:"الصف الثاني عشر"};
+   const stageLabel=stageLabels[grade];
+   const gradeClasses=scope.classes.filter(name=>name.split("/").map((part:string)=>part.trim()).includes(String(grade)));
+   if(!gradeClasses.length)return reply(200,{coverage:{grade,stage_label:stageLabel,status:"no_classes",class_count:0,
+    classes_without_timetable:0,expected_pair_count:0,covered_pair_count:0,missing_pair_count:0,
+    unmapped_pair_count:0,subjects:[],missing_pairs:[],unmapped_pairs:[],configured_scales:[],subject_catalogue:[]}});
+   const {data:period,error:periodError}=await db.schema("academic_performance").from("academic_periods")
+    .select("id,academic_year_id,ends_on").eq("id",periodId).maybeSingle();
+   if(periodError)throw periodError;
+   if(!period)return reply(404,{error:"الفترة الأكاديمية غير موجودة."});
+   const {data:year,error:yearError}=await db.schema("academic_performance").from("academic_years")
+    .select("status").eq("id",period.academic_year_id).maybeSingle();
+   if(yearError)throw yearError;
+   const {data:batchRows,error:batchError}=await db.schema("academic_performance").from("academic_import_batches")
+    .select("class_name,timetable_version_id,created_at").eq("academic_period_id",periodId)
+    .eq("status","approved").in("class_name",gradeClasses).order("created_at",{ascending:false});
+   if(batchError)throw batchError;
+   const versionByClass=new Map<string,string>();
+   for(const batch of (batchRows||[])){
+    const cls=String(batch.class_name||""),version=String(batch.timetable_version_id||"");
+    if(cls&&!versionByClass.has(cls)&&/^[0-9a-f-]{36}$/i.test(version))versionByClass.set(cls,version);
+   }
+   const versionStatuses=period.ends_on?["active","superseded"]:["active"];
+   const {data:versions,error:versionsError}=await db.from("timetable_weekly_versions")
+    .select("id,status,activated_at,version").in("status",versionStatuses)
+    .order("activated_at",{ascending:false,nullsFirst:false}).order("version",{ascending:false}).limit(100);
+   if(versionsError)throw versionsError;
+   let fallbackVersionId="";
+   for(const version of (versions||[])){
+    if(period.ends_on){
+     if(!version.activated_at||Date.parse(String(version.activated_at))>=Date.parse(String(period.ends_on)+"T23:59:59.999Z"))continue;
+    }else if(year?.status!=="active")continue;
+    fallbackVersionId=String(version.id||"");
+    if(fallbackVersionId)break;
+   }
+   if(!fallbackVersionId&&!period.ends_on&&year?.status==="active")fallbackVersionId=String(scope.timetableVersionId||"");
+   for(const cls of gradeClasses)if(!versionByClass.has(cls)&&fallbackVersionId)versionByClass.set(cls,fallbackVersionId);
+   const versionIds=Array.from(new Set(Array.from(versionByClass.values())));
+   const timetableCells:any[]=[];
+   let timetableTruncated=false;
+   for(const versionId of versionIds){
+    let offset=0;
+    while(offset<20000){
+     const {data:cells,error:cellsError}=await db.from("timetable_weekly_cells")
+      .select("version_id,subject,class_sections").eq("version_id",versionId).eq("cell_status","teaching")
+      .range(offset,offset+999);
+     if(cellsError)throw cellsError;
+     const page=Array.isArray(cells)?cells:[];
+     timetableCells.push(...page);
+     if(page.length<1000)break;
+     offset+=1000;
+     if(offset>=20000)timetableTruncated=true;
+    }
+   }
+   const {data:catalogue,error:catalogueError}=await db.schema("academic_performance").from("academic_subjects")
+    .select("id,name,aliases").eq("is_active",true).order("name");
+   if(catalogueError)throw catalogueError;
+   const subjects=Array.isArray(catalogue)?catalogue:[];
+   const subjectMatches=new Map<string,{subject:any|null;status:string}>();
+   const normalize=(value:unknown)=>normalizeSubjectKey(value);
+   const resolveSubject=(raw:string)=>{
+    const key=normalize(raw);
+    if(subjectMatches.has(key))return subjectMatches.get(key)!;
+    const matches=subjects.filter((item:any)=>{
+     const names=[item.name,...(Array.isArray(item.aliases)?item.aliases:[])];
+     return names.some((name:any)=>normalize(name)===key);
+    });
+    const unique=[...new Map(matches.map((item:any)=>[String(item.id),item])).values()];
+    const result={subject:unique.length===1?unique[0]:null,status:unique.length===1?"matched":unique.length>1?"ambiguous":"unmapped"};
+    subjectMatches.set(key,result);return result;
+   };
+   const classSet=new Set(gradeClasses);
+   const pairMap=new Map<string,any>();
+   for(const cell of timetableCells){
+    const versionId=String(cell.version_id||"");
+    const assignedClasses=Array.isArray(cell.class_sections)?cell.class_sections.map((value:any)=>String(value||"").trim()):[];
+    const rawSubject=String(cell.subject||"").trim();
+    if(!rawSubject)continue;
+    const resolved=resolveSubject(rawSubject);
+    for(const cls of assignedClasses){
+     if(!classSet.has(cls)||versionByClass.get(cls)!==versionId)continue;
+     const subjectId=resolved.subject?String(resolved.subject.id):"";
+     const key=cls+"|"+(subjectId||normalize(rawSubject));
+     if(!pairMap.has(key))pairMap.set(key,{class_name:cls,subject_id:subjectId||null,
+      subject_name:resolved.subject?String(resolved.subject.name):rawSubject,
+      mapping_status:resolved.status,source_subject_name:rawSubject});
+    }
+   }
+   const {data:scaleRows,error:scaleError}=await db.schema("academic_performance").from("academic_grade_scales")
+    .select("id,stage_label,class_name,subject_id,pass_mark,grade_definitions,version,configured_by,configured_at")
+    .eq("academic_period_id",periodId).eq("stage_label",stageLabel).eq("is_active",true);
+   if(scaleError)throw scaleError;
+   const scales=Array.isArray(scaleRows)?scaleRows:[];
+   const missingPairs:any[]=[];
+   const unmappedPairs:any[]=[];
+   const subjectCoverage=new Map<string,any>();
+   let coveredPairCount=0;
+   for(const pair of pairMap.values()){
+    const exact=pair.subject_id?scales.find((s:any)=>s.class_name===pair.class_name&&String(s.subject_id||"")===pair.subject_id):null;
+    const subjectWide=pair.subject_id?scales.find((s:any)=>s.class_name==null&&String(s.subject_id||"")===pair.subject_id):null;
+    const gradeWide=scales.find((s:any)=>s.class_name==null&&s.subject_id==null);
+    const effective=exact||subjectWide||gradeWide||null;
+    const covered=Boolean(effective)&&pair.mapping_status==="matched";
+    if(covered)coveredPairCount++;
+    else if(missingPairs.length<120)missingPairs.push({class_name:pair.class_name,subject_name:pair.subject_name});
+    if(pair.mapping_status!=="matched"&&unmappedPairs.length<120)unmappedPairs.push({class_name:pair.class_name,
+      timetable_subject:pair.source_subject_name,subject_name:pair.subject_name,mapping_status:pair.mapping_status});
+    const key=pair.subject_id||("unmapped:"+normalize(pair.source_subject_name));
+    const row=subjectCoverage.get(key)||{subject_id:pair.subject_id,subject_name:pair.subject_name,
+      required_class_count:0,covered_class_count:0,missing_class_count:0,unmapped_class_count:0};
+    row.required_class_count++;
+    if(covered)row.covered_class_count++;else row.missing_class_count++;
+    if(pair.mapping_status!=="matched")row.unmapped_class_count++;
+    subjectCoverage.set(key,row);
+   }
+   const classesWithoutTimetable=gradeClasses.filter(cls=>!versionByClass.has(cls)).length;
+   const expected=pairMap.size;
+   return reply(200,{coverage:{grade,stage_label:stageLabel,status:timetableTruncated?"timetable_truncated":!expected?"no_required_pairs":classesWithoutTimetable?"partial":coveredPairCount===expected&&Array.from(pairMap.values()).every((pair:any)=>pair.mapping_status==="matched")?"complete":"partial",
+    class_count:gradeClasses.length,classes_without_timetable:classesWithoutTimetable,expected_pair_count:expected,
+    covered_pair_count:coveredPairCount,missing_pair_count:expected-coveredPairCount,
+    unmapped_pair_count:Array.from(pairMap.values()).filter((pair:any)=>pair.mapping_status!=="matched").length,
+    timetable_truncated:timetableTruncated,subjects:Array.from(subjectCoverage.values()).sort((a:any,b:any)=>String(a.subject_name).localeCompare(String(b.subject_name),"ar")),
+    missing_pairs:missingPairs,missing_pairs_truncated:expected-coveredPairCount>missingPairs.length,
+    unmapped_pairs:unmappedPairs,unmapped_pairs_truncated:Array.from(pairMap.values()).filter((pair:any)=>pair.mapping_status!=="matched").length>unmappedPairs.length,
+    configured_scales:scales,subject_catalogue:subjects.map((item:any)=>({id:item.id,name:item.name}))}});
+  }
   if(body.action==="grade_scale"){
    if(!principal.isGeneralAdmin&&scope.canImport!==true)return reply(403,{error:"قراءة معيار التقديرات متاحة للمخولين بالاستيراد فقط."});
    if(body.mode!=="read"&&!principal.isGeneralAdmin)return reply(403,{error:"تعديل معيار التقديرات من صلاحيات مدير النظام العام فقط."});
    const periodId=String(body.period_id||""),className=String(body.class_name||"").trim(),subjectId=String(body.subject_id||"");
    const stageLabel=String(body.stage_label||"").trim();
    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(periodId)||
-      !className||className.length>120||!stageLabel||stageLabel.length>120){
+      className.length>120||!stageLabel||stageLabel.length>120){
     return reply(400,{error:"بيانات الفترة أو الشعبة أو المرحلة غير صالحة."});
    }
-   if(!principal.isGeneralAdmin&&!canReadAcademicClass(scope,className))return reply(403,{error:"الشعبة خارج نطاق صلاحياتك."});
+   if(!principal.isGeneralAdmin&&(!className||!subjectId||!canReadAcademicClass(scope,className)))return reply(403,{error:"الشعبة خارج نطاق صلاحياتك."});
+   if(className){
+    const selectedStage=academicStageLabelForClassName(className);
+    if(selectedStage&&selectedStage!==stageLabel)return reply(400,{error:"الصف لا يطابق رمز الشعبة المحدد."});
+   }
    let subjectName:string|null=null;
    if(subjectId){
     if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(subjectId))return reply(400,{error:"معرّف المادة غير صالح."});
@@ -1037,7 +1168,7 @@ async function handle(req:Request):Promise<Response>{
    }
    if(body.mode==="read"){
     const {data,error}=await db.rpc("academic_performance_get_grade_scale",{
-     p_period_id:periodId,p_stage_label:stageLabel,p_class_name:className,p_subject_id:subjectId||null
+     p_period_id:periodId,p_stage_label:stageLabel,p_class_name:className||null,p_subject_id:subjectId||null
     });
     if(error)throw error;return reply(200,{grade_scale:data});
    }
@@ -1047,8 +1178,22 @@ async function handle(req:Request):Promise<Response>{
    if(!principal.isGeneralAdmin&&!subjectId)return reply(403,{error:"لا يمكن حفظ معيار عام خارج صلاحية مدير النظام."});
    const passMark=Number(body.pass_mark);
    if(!Number.isFinite(passMark)||passMark<0||passMark>100)return reply(400,{error:"حد النجاح يجب أن يكون بين 0 و100."});
+   const labels=new Set<string>();let previousMin:number|null=null;
+   for(const band of body.grade_definitions as any[]){
+    const label=String(band?.label||"").trim(),min=Number(band?.min),max=Number(band?.max);
+    if(!label||label.length>40||labels.has(label)||!Number.isFinite(min)||!Number.isFinite(max)||
+       min<0||max>100||min>100||max<min||
+       (previousMin!==null&&(min>=previousMin||max>=previousMin))){
+     return reply(400,{error:"حدود التقديرات غير صالحة أو متداخلة أو خارج نطاق 0 إلى 100."});
+    }
+    labels.add(label);previousMin=min;
+   }
+   const orderedBands=body.grade_definitions as any[];
+   if(Number(orderedBands[0].max)!==100||Number(orderedBands[orderedBands.length-1].min)!==0){
+    return reply(400,{error:"يجب أن تبدأ شرائح التقديرات من 100 وتنتهي عند 0 دون ترك طرف غير مغطى."});
+   }
    const {data,error}=await db.rpc("academic_performance_save_grade_scale",{
-    p_period_id:periodId,p_stage_label:stageLabel,p_class_name:className,p_subject_id:subjectId||null,
+    p_period_id:periodId,p_stage_label:stageLabel,p_class_name:className||null,p_subject_id:subjectId||null,
     p_pass_mark:passMark,p_grade_definitions:body.grade_definitions,
     p_excluded_statuses:Array.isArray(body.excluded_statuses)?body.excluded_statuses:[],p_actor:principal.name
    });

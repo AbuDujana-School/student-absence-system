@@ -24,7 +24,7 @@ function canViewSchoolwideAcademic(){return liveBootstrap?.principal?.is_general
 function canViewGradeToppers(){return canViewSchoolwideAcademic()&&
  liveBootstrap?.capabilities?.can_view_grade_toppers===true;}
 let lastImportsPeriodId="",importsRequest=null;
-let lastGradeScaleKey="",gradeScaleRequest=null;
+let lastGradeScaleKey="",gradeScaleRequest=null,lastGradeScaleCoverageKey="",gradeScaleCoverageRequest=null;
 
 function readAppSessionToken(){
  try{
@@ -76,10 +76,54 @@ function currentSubjects(){
 function subjectById(id){
  return currentSubjects().find(subject=>subject.id===id)||null;
 }
+function gradeNumberForClassName(value){
+ const parts=String(value||"").split("/").map(part=>part.trim());
+ return parts.find(part=>["9","10","11","12"].includes(part))||"";
+}
+function stageLabelForGrade(value){
+ const labels={"9":"التاسع","10":"العاشر","11":"الحادي عشر","12":"الثاني عشر"};
+ const grade=String(value||"");
+ return labels[grade]?"الصف "+labels[grade]:"";
+}
+function populateGradeScaleClassChoices(preferred){
+ const grade=String($("gradeScaleGrade")?.value||"");
+ const select=$("gradeScaleClass");
+ if(!select)return;
+ const classes=Array.isArray(liveBootstrap?.scope?.classes)?liveBootstrap.scope.classes:[];
+ const matching=classes.filter(name=>gradeNumberForClassName(name)===grade);
+ select.replaceChildren();
+ for(const name of matching)select.append(option(name,name));
+ const requested=matching.includes(String(preferred||""))?String(preferred):"";
+ select.value=requested||matching[0]||"";
+}
+function updateGradeScaleScopeControls(){
+ const scope=$("gradeScaleScope")?.value||"class_subject";
+ const classWrap=$("gradeScaleClassWrap"),subjectWrap=$("gradeScaleSubjectWrap"),hint=$("gradeScaleScopeHint");
+ if(classWrap)classWrap.hidden=scope!=="class_subject";
+ if(subjectWrap)subjectWrap.hidden=scope==="grade_wide";
+ if(hint){
+  hint.textContent=scope==="grade_wide"
+   ?"سيُستخدم هذا المعيار لجميع مواد وشعب الصف المختار، ما لم يُعرّف استثناء أكثر تخصيصاً."
+   :scope==="grade_subject"
+   ?"سيُستخدم هذا المعيار للمادة المختارة في جميع شعب الصف، ويمكن تخصيص شعبة لاحقاً."
+   :"سيُستخدم هذا المعيار للمادة المختارة في الشعبة المحددة فقط، وله الأولوية على معيار المادة أو الصف العام.";
+ }
+}
+function currentGradeScaleTarget(){
+ const grade=String($("gradeScaleGrade")?.value||"");
+ const scope=String($("gradeScaleScope")?.value||"class_subject");
+ return{
+  grade,stageLabel:stageLabelForGrade(grade),
+  className:scope==="class_subject"?String($("gradeScaleClass")?.value||""):"",
+  subjectId:scope==="grade_wide"?"":String($("gradeScaleSubject")?.value||""),
+  scope
+ };
+}
 function stageLabelForClass(className){
  const parts=String(className||"").split("/");
  const values=parts.map(value=>Number(value));
- const grade=values.find(value=>Number.isInteger(value)&&value>=7&&value<=12)||values[0]||values[1];
+ const grade=values.find(value=>Number.isInteger(value)&&value>=9&&value<=12)||
+  values.find(value=>Number.isInteger(value)&&(value===7||value===8))||values[0]||values[1];
  const labels={7:"السابع",8:"الثامن",9:"التاسع",10:"العاشر",11:"الحادي عشر",12:"الثاني عشر"};
  return labels[grade]?"الصف "+labels[grade]:"الصف "+grade;
 }
@@ -240,6 +284,12 @@ function applyLiveBootstrap(data){
  const subjectSelect=$("gradeScaleSubject");subjectSelect.replaceChildren();
  for(const subject of(data?.archive?.academic_subjects||[]))subjectSelect.append(option(subject.name,subject.id));
  if(!subjectSelect.value&&subjectSelect.options.length)subjectSelect.value=subjectSelect.options[0].value;
+ const scaleGrade=$("gradeScaleGrade");
+ const currentGrade=gradeNumberForClassName($("classNameSelect").value||data?.scope?.classes?.[0]||"");
+ if(scaleGrade&&currentGrade)scaleGrade.value=currentGrade;
+ populateGradeScaleClassChoices($("classNameSelect").value);
+ updateGradeScaleScopeControls();
+
  if(ACADEMIC_EMBEDDED&&!canManage){
   $("moduleNoticeTitle").textContent="لا تملك صلاحية مركز قيادة التحصيل";
   $("moduleNoticeMessage").textContent="يُفتح هذا القسم من لوحة التحكم لمدير النظام العام فقط.";
@@ -267,6 +317,7 @@ async function loadAcademicBootstrap(){
  }
  updateSelection();
  void loadGradeScale();
+ void loadGradeScaleCoverage();
  void loadImports();
 }
 function contextError(){
@@ -316,6 +367,7 @@ $("academicYearSelect").addEventListener("change",()=>{
  $("periodAnalyticsResults").hidden=true;
  $("periodAnalyticsStatus").textContent="تغير العام الدراسي؛ حمّل تحليل الفترة الجديدة.";
  void loadGradeScale(true);
+ void loadGradeScaleCoverage(true);
  void loadImports(true);
  void loadImprovementPlans(true);
 });
@@ -2176,38 +2228,175 @@ function renderImportsList(){
 }
 async function loadGradeScale(force=false){
  if(!canManageAcademicWorkspace()||!liveBootstrap||$("gradeScalePanel").hidden)return;
- const {periodId,className}=currentAcademicContext(),subjectId=$("gradeScaleSubject").value;
- if(!periodId||!className||!subjectId)return;
- const key=[periodId,className,subjectId].join("|");
+ const periodId=$("academicTerm").value,target=currentGradeScaleTarget();
+ if(!periodId||!target.grade||!target.stageLabel)return;
+ if(target.scope==="class_subject"&&!target.className)return;
+ if(target.scope!=="grade_wide"&&!target.subjectId)return;
+ const key=[periodId,target.grade,target.scope,target.className,target.subjectId].join("|");
  if(!force&&lastGradeScaleKey===key)return;
  if(gradeScaleRequest?.key===key)return gradeScaleRequest.promise;
  $("gradeScaleStatus").textContent="جاري قراءة المعيار الرسمي المحفوظ…";
  const promise=(async()=>{
+  const fields={pass:$("scalePassMark"),A:$("scaleGradeA"),B:$("scaleGradeB"),C:$("scaleGradeC"),D:$("scaleGradeD")};
+  Object.values(fields).forEach(field=>field.value="");
   try{
-   const data=await academicRequest("grade_scale",{mode:"read",period_id:periodId,class_name:className,
-    subject_id:subjectId,stage_label:stageLabelForClass(className)});
+   const data=await academicRequest("grade_scale",{mode:"read",period_id:periodId,
+    class_name:target.className||null,subject_id:target.subjectId||null,stage_label:target.stageLabel});
    const scale=data.grade_scale;
-   const fields={pass:$("scalePassMark"),A:$("scaleGradeA"),B:$("scaleGradeB"),C:$("scaleGradeC"),D:$("scaleGradeD")};
-   Object.values(fields).forEach(field=>field.value="");
-   if(!scale){lastGradeScaleKey=key;$("gradeScaleStatus").textContent="لا يوجد معيار محفوظ. أدخل الحدود الرسمية المعتمدة قبل الاستيراد.";return;}
+   if(!scale){
+    lastGradeScaleKey=key;
+    $("gradeScaleStatus").textContent="لا يوجد معيار محفوظ لهذا النطاق. أدخل القيم الرسمية المعتمدة فقط.";
+    return;
+   }
    fields.pass.value=scale.pass_mark??"";
    for(const [label,fieldKey] of [["أ","A"],["ب","B"],["ج","C"],["د","D"]]){
     const band=(scale.grade_definitions||[]).find(item=>item.label===label);
     if(band)fields[fieldKey].value=band.min??"";
    }
    lastGradeScaleKey=key;
-   $("gradeScaleStatus").textContent="معيار محفوظ • الإصدار "+String(scale.version||"—");
-  }catch(error){$("gradeScaleStatus").textContent=error?.message||"تعذر قراءة المعيار.";}
+   const actualScope=scale.class_name
+    ?"شعبة "+scale.class_name+" + مادة"
+    :scale.subject_id
+     ?"المادة المحددة لجميع شعب الصف"
+     :"الصف كاملاً";
+   $("gradeScaleStatus").textContent="معيار فعال من نطاق: "+actualScope+" • الإصدار "+String(scale.version||"—")+
+    ". ستُحفظ هذه النسخة مع كل استيراد.";
+  }catch(error){
+   $("gradeScaleStatus").textContent=error?.message||"تعذر قراءة المعيار.";
+  }
  })();
  gradeScaleRequest={key,promise};
  try{await promise;}finally{if(gradeScaleRequest?.promise===promise)gradeScaleRequest=null;}
 }
+function renderGradeScaleCoverage(data){
+ const summary=$("gradeScaleCoverageSummary"),list=$("gradeScaleCoverageList");
+ summary.replaceChildren();list.replaceChildren();
+ const coverage=data?.coverage;
+ if(!coverage){$("gradeScaleCoverageStatus").textContent="تعذر قراءة بيانات التغطية.";return;}
+ const metrics=[
+  ["المواد والشعب المطلوبة",coverage.expected_pair_count],
+  ["المغطاة بمعيار",coverage.covered_pair_count],
+  ["تحتاج إلى معيار",coverage.missing_pair_count],
+  ["أسماء تحتاج إلى مطابقة",coverage.unmapped_pair_count]
+ ];
+ for(const [label,value] of metrics){
+  const card=document.createElement("div");card.className="ap-scale-coverage-metric";
+  const strong=document.createElement("strong");strong.textContent=count(Number(value)||0);
+  const caption=document.createElement("span");caption.textContent=label;
+  card.append(strong,caption);summary.append(card);
+ }
+ const statusText=coverage.status==="complete"&&Number(coverage.unmapped_pair_count||0)===0
+  ?"التغطية مكتملة لجميع المواد والشعب الظاهرة في الجدول."
+  :coverage.status==="timetable_missing"||coverage.status==="no_classes"||coverage.status==="no_required_pairs"
+   ?"لم تتوفر مواد تدريس قابلة للاستخراج من نسخة الجدول لهذه الفترة والصف."
+   :coverage.status==="timetable_truncated"
+    ?"تجاوزت نسخة الجدول الحد الآمن للقراءة؛ راجع النتيجة قبل اعتبار التغطية مكتملة."
+    :"توجد مواد أو شعب تحتاج إلى استكمال المعايير أو مراجعة ربط اسم المادة.";
+ $("gradeScaleCoverageStatus").textContent=statusText+
+  (Number(coverage.classes_without_timetable||0)?" • شعب بلا نسخة جدول: "+count(coverage.classes_without_timetable):"");
+ for(const subject of(Array.isArray(coverage.subjects)?coverage.subjects:[])){
+  const row=document.createElement("article");row.className="ap-scale-coverage-row";
+  const name=document.createElement("strong");name.textContent=subject.subject_name||"مادة غير معروفة";
+  const progress=document.createElement("span");
+  progress.textContent=count(Number(subject.covered_class_count)||0)+" من "+count(Number(subject.required_class_count)||0)+" شعبة مغطاة";
+  const badge=document.createElement("span");
+  const unmapped=Number(subject.unmapped_class_count||0)>0;
+  const complete=Number(subject.missing_class_count||0)===0;
+  badge.className="ap-scale-coverage-status"+(unmapped?" is-unmapped":complete?"":" is-missing");
+  badge.textContent=unmapped?"تحتاج مطابقة":complete?"مكتمل":"معيار ناقص";
+  row.append(name,progress,badge);list.append(row);
+ }
+ const savedList=$("gradeScaleConfiguredList");
+ savedList?.replaceChildren();
+ const catalogue=new Map((Array.isArray(coverage.subject_catalogue)?coverage.subject_catalogue:[]).map(item=>[String(item.id),String(item.name)]));
+ const savedScales=Array.isArray(coverage.configured_scales)?coverage.configured_scales:[];
+ if(savedList){
+  if(!savedScales.length){
+   const empty=document.createElement("div");empty.className="ap-scale-coverage-empty";
+   empty.textContent="لا توجد معايير محفوظة لهذا الصف والفترة.";
+   savedList.append(empty);
+  }
+  for(const scale of savedScales){
+   const row=document.createElement("article");row.className="ap-scale-coverage-row ap-scale-configured-row";
+   const name=document.createElement("strong");
+   const subjectName=scale.subject_id?catalogue.get(String(scale.subject_id))||"مادة غير معروفة":"";
+   name.textContent=scale.class_name
+    ?"الشعبة "+scale.class_name+" — "+subjectName
+    :scale.subject_id
+     ?subjectName+" — جميع شعب الصف"
+     :"جميع المواد والشعب في الصف";
+   const meta=document.createElement("span");
+   meta.textContent="إصدار "+String(scale.version||"—")+" • نجاح "+String(scale.pass_mark??"—")+"%";
+   const edit=document.createElement("button");edit.type="button";edit.className="ap-secondary";
+   edit.textContent="فتح المعيار";
+   edit.addEventListener("click",()=>{
+    $("gradeScaleScope").value=scale.class_name?"class_subject":scale.subject_id?"grade_subject":"grade_wide";
+    $("gradeScaleGrade").value=String(coverage.grade);
+    populateGradeScaleClassChoices(String(scale.class_name||""));
+    if(scale.subject_id)$("gradeScaleSubject").value=String(scale.subject_id);
+    updateGradeScaleScopeControls();lastGradeScaleKey="";
+    void loadGradeScale(true);
+    $("gradeScalePanel").scrollIntoView({behavior:"smooth",block:"start"});
+   });
+   row.append(name,meta,edit);savedList.append(row);
+  }
+ }
+ const missing=Array.isArray(coverage.missing_pairs)?coverage.missing_pairs:[];
+ const unmapped=Array.isArray(coverage.unmapped_pairs)?coverage.unmapped_pairs:[];
+ if(missing.length){
+  const box=document.createElement("div");box.className="ap-scale-coverage-empty";
+  const title=document.createElement("strong");title.textContent="أمثلة على مواد وشعب ينقصها معيار";
+  const items=document.createElement("ul");
+  for(const item of missing.slice(0,30)){const li=document.createElement("li");li.textContent=String(item.subject_name||"مادة")+" — "+String(item.class_name||"شعبة");items.append(li);}
+  box.append(title,items);
+  if(coverage.missing_pairs_truncated){const note=document.createElement("p");note.textContent="عُرضت أول 30 حالة فقط؛ العدد الإجمالي ظاهر في المؤشرات.";box.append(note);}
+  list.append(box);
+ }
+ if(unmapped.length){
+  const box=document.createElement("div");box.className="ap-scale-coverage-empty";
+  const title=document.createElement("strong");title.textContent="أسماء مواد لا تطابق دليل المواد الحالي";
+  const items=document.createElement("ul");
+  for(const item of unmapped.slice(0,30)){const li=document.createElement("li");li.textContent=String(item.timetable_subject||"غير معروف")+" — "+String(item.class_name||"شعبة");items.append(li);}
+  box.append(title,items);
+  if(coverage.unmapped_pairs_truncated){const note=document.createElement("p");note.textContent="عُرضت أول 30 حالة فقط؛ راجع دليل المواد والأسماء البديلة.";box.append(note);}
+  list.append(box);
+ }
+ if(!coverage.expected_pair_count&&!coverage.classes_without_timetable){
+  const empty=document.createElement("div");empty.className="ap-scale-coverage-empty";
+  empty.textContent="لم تُستخرج مواد تدريس مطلوبة من نسخة الجدول المحددة لهذه الفترة.";
+  list.append(empty);
+ }
+}
+async function loadGradeScaleCoverage(force=false){
+ if(!canManageAcademicWorkspace()||!liveBootstrap||$("gradeScalePanel").hidden)return;
+ const periodId=$("academicTerm").value,grade=Number($("gradeScaleGrade").value);
+ if(!periodId||![9,10,11,12].includes(grade))return;
+ const key=[periodId,grade].join("|");
+ if(!force&&lastGradeScaleCoverageKey===key)return;
+ if(gradeScaleCoverageRequest?.key===key)return gradeScaleCoverageRequest.promise;
+ $("gradeScaleCoverageStatus").textContent="جاري فحص نسخة الجدول والمعايير الفعالة…";
+ const promise=(async()=>{
+  try{
+   const data=await academicRequest("grade_scale_coverage",{period_id:periodId,grade});
+   renderGradeScaleCoverage(data);lastGradeScaleCoverageKey=key;
+  }catch(error){$("gradeScaleCoverageStatus").textContent=error?.message||"تعذر فحص تغطية المعايير.";}
+ })();
+ gradeScaleCoverageRequest={key,promise};
+ try{await promise;}finally{if(gradeScaleCoverageRequest?.promise===promise)gradeScaleCoverageRequest=null;}
+}
 async function saveGradeScale(){
  if(busy||!canManageAcademicWorkspace())return;
- const {periodId,className}=currentAcademicContext(),subjectId=$("gradeScaleSubject").value;
- if(!periodId||!className||!subjectId){$("gradeScaleStatus").textContent="حدد العام والفصل والشعبة والمادة.";return;}
- const pass=Number($("scalePassMark").value),a=Number($("scaleGradeA").value),b=Number($("scaleGradeB").value);
- const cVal=Number($("scaleGradeC").value),d=Number($("scaleGradeD").value);
+ const periodId=$("academicTerm").value,target=currentGradeScaleTarget();
+ if(!periodId||!target.stageLabel||(target.scope==="class_subject"&&!target.className)||
+    (target.scope!=="grade_wide"&&!target.subjectId)){
+  $("gradeScaleStatus").textContent="حدد الفترة والصف ونطاق المادة والشعبة حسب نوع المعيار.";return;
+ }
+ const inputs=[$("scalePassMark"),$("scaleGradeA"),$("scaleGradeB"),$("scaleGradeC"),$("scaleGradeD")];
+ if(inputs.some(input=>String(input.value||"").trim()==="")){
+  $("gradeScaleStatus").textContent="أدخل حد النجاح وحدود التقديرات الخمسة قبل الحفظ.";return;
+ }
+ const [passRaw,aRaw,bRaw,cRaw,dRaw]=inputs.map(input=>Number(input.value));
+ const pass=passRaw,a=aRaw,b=bRaw,cVal=cRaw,d=dRaw;
  if([pass,a,b,cVal,d].some(v=>!Number.isFinite(v))||!(a>b&&b>cVal&&cVal>d&&d>0&&a<=100&&pass>=0&&pass<=100)){
   $("gradeScaleStatus").textContent="تحقق من الحدود: أ ثم ب ثم ج ثم د، وجميعها بين 0 و100.";return;
  }
@@ -2220,18 +2409,26 @@ async function saveGradeScale(){
  if(definitions.some(x=>x.max<x.min)){$("gradeScaleStatus").textContent="حدود التقديرات متداخلة.";return;}
  saveGradeScaleButton.disabled=true;
  try{
-  const data=await academicRequest("grade_scale",{period_id:periodId,class_name:className,subject_id:subjectId,
-   stage_label:stageLabelForClass(className),pass_mark:pass,grade_definitions:definitions,
+  const data=await academicRequest("grade_scale",{period_id:periodId,class_name:target.className||null,subject_id:target.subjectId||null,
+   stage_label:target.stageLabel,pass_mark:pass,grade_definitions:definitions,
    excluded_statuses:["غائب","منقول","معفى","منسحب","محروم","غير معروف"]});
-  $("gradeScaleStatus").textContent="تم حفظ المعيار الرسمي • الإصدار "+String(data.grade_scale?.version||"—")+
-   ". ستُحفظ نسخة منه مع كل استيراد جديد.";
+  const savedScope=target.scope==="grade_wide"?"الصف كاملاً":target.scope==="grade_subject"?"المادة في جميع شعب الصف":"المادة في الشعبة المحددة";
+  const savedVersion=String(data.grade_scale?.version||"—");
+  lastGradeScaleKey="";lastGradeScaleCoverageKey="";
+  await loadGradeScale(true);await loadGradeScaleCoverage(true);
+  $("gradeScaleStatus").textContent="تم حفظ معيار "+savedScope+" • الإصدار "+savedVersion+
+   ". حفظ المعيار ينشئ إصداراً جديداً ولا يغير معايير أو نتائج الاستيرادات السابقة.";
  }catch(error){$("gradeScaleStatus").textContent=error?.message||"تعذر حفظ المعيار.";}
  finally{saveGradeScaleButton.disabled=false;}
 }
 
 stageButton?.addEventListener("click",()=>void stageFiles());
 saveGradeScaleButton?.addEventListener("click",()=>void saveGradeScale());
-$("gradeScaleSubject")?.addEventListener("change",()=>void loadGradeScale());
+$("gradeScaleScope")?.addEventListener("change",()=>{updateGradeScaleScopeControls();void loadGradeScale(true);});
+$("gradeScaleGrade")?.addEventListener("change",()=>{populateGradeScaleClassChoices();lastGradeScaleKey="";void loadGradeScale(true);void loadGradeScaleCoverage(true);});
+$("gradeScaleClass")?.addEventListener("change",()=>void loadGradeScale(true));
+$("gradeScaleSubject")?.addEventListener("change",()=>void loadGradeScale(true));
+$("refreshGradeScaleCoverage")?.addEventListener("click",()=>void loadGradeScaleCoverage(true));
 refreshImportsButton?.addEventListener("click",()=>void loadImports(true));
 $("loadAcademicAccess")?.addEventListener("click",()=>void loadAcademicAccess());
 $("addAcademicSubject")?.addEventListener("click",()=>void createAcademicSubject());

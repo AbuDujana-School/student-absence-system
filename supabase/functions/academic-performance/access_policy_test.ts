@@ -1,7 +1,7 @@
 import { assertEquals } from "jsr:@std/assert@1";
 import {
   canImportAcademicClassSubject,canReadAcademicClass,canReadAcademicClassSubject,
-  academicActionDenial,deriveAcademicScope,isCustomReadOnlyAction,isGeneralAdminOnlyAction,
+  academicActionDenial,academicStageLabelForClassName,deriveAcademicScope,isCustomReadOnlyAction,isGeneralAdminOnlyAction,
   validAcademicYearLabel,validateAccessGrant
 } from "./access_policy.ts";
 
@@ -152,7 +152,7 @@ Deno.test("all non-general-admin write and raw-review API actions are explicitly
   "resolve_student_match","verify_teacher_assignments","create_import_batch","record_batch_error",
   "upload_source","create_sheet_import","stage_import_rows","record_import_errors","correct_result",
   "finalize_import","approve_import","teacher_candidates","import_detail","import_review",
-  "import_analytics","grade_students","grade_scale"])
+  "import_analytics","grade_students","grade_scale","grade_scale_coverage"])
   assertEquals(isGeneralAdminOnlyAction(action),true,action);
  for(const action of ["bootstrap","roster","student_timeline","period_analytics","period_comparison",
   "grade_toppers","report_list","report_get","list_imports","student_search","plan_list"])
@@ -188,9 +188,23 @@ Deno.test("direct plan creation API is denied to every non-general-admin princip
   assertEquals(academicActionDenial(principal,"plan_approve"),"general_admin_only");
   assertEquals(academicActionDenial(principal,"plan_action_update"),"general_admin_only");
   assertEquals(academicActionDenial(principal,"plan_evidence_add"),"general_admin_only");
+  assertEquals(academicActionDenial(principal,"grade_scale_coverage"),"general_admin_only");
  }
  assertEquals(academicActionDenial(generalAdmin,"plan_save"),null);
  assertEquals(academicActionDenial(schoolReader,"plan_list"),null);
  assertEquals(academicActionDenial(schoolReader,"report_get"),null);
  assertEquals(academicActionDenial(schoolReader,"approve_import"),"general_admin_only");
+});
+
+Deno.test("academic stage label recognizes both section key orders",()=>{
+ assertEquals(academicStageLabelForClassName("1/9"),"الصف التاسع");
+ assertEquals(academicStageLabelForClassName("9/1"),"الصف التاسع");
+ assertEquals(academicStageLabelForClassName("1/10"),"الصف العاشر");
+ assertEquals(academicStageLabelForClassName("10/1"),"الصف العاشر");
+ assertEquals(academicStageLabelForClassName("2/11"),"الصف الحادي عشر");
+ assertEquals(academicStageLabelForClassName("12/4"),"الصف الثاني عشر");
+ assertEquals(academicStageLabelForClassName("1/7"),"الصف السابع");
+ assertEquals(academicStageLabelForClassName("8/1"),"الصف الثامن");
+ assertEquals(academicStageLabelForClassName("8/10"),"الصف العاشر");
+ assertEquals(academicStageLabelForClassName("10/8"),"الصف العاشر");
 });
