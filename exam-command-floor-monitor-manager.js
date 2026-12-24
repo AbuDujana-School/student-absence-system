@@ -61,6 +61,16 @@
       String(value || '').slice(0, 10).replace(/-/g, '/') === String(date || '').slice(0, 10).replace(/-/g, '/')
     );
   }
+  function updateSubjectSelectionCount(card) {
+    if (!card) return;
+    const count = card.querySelectorAll('input[data-fm-teacher-choice]:checked').length +
+      card.querySelectorAll('[data-fm-person-row]').length;
+    const target = card.querySelector('[data-fm-selected-count]');
+    if (target) target.textContent = count + ' مراقب دور محدد';
+    card.querySelectorAll('[data-fm-candidate-row]').forEach(row => {
+      row.classList.toggle('fm-checked', !!row.querySelector('input[data-fm-teacher-choice]:checked'));
+    });
+  }
   function render() {
     const target = $('floor-monitor-manager-content');
     if (!target) return;
@@ -153,18 +163,7 @@
             item.date === day.date && String(item.periodId) === period.periodId &&
             normalizeSubjectKey(item.subjectKey || '') === subject.subjectKey
           );
-          const selectedIds = new Set(records.filter(item => item.manualOnly !== true).map(item => String(item.teacherId || '')));
-          const selectedRows = records.map(item => {
-            const teacherId = item.manualOnly === true ? '' : String(item.teacherId || '');
-            const teacher = context.teachers.find(person => person.id === teacherId);
-            const name = String(item.displayName || teacher?.name || '').trim();
-            if (!name) return '';
-            return '<div class="fm-person-row" data-fm-person-row data-teacher-id="' + esc(teacherId) +
-              '" data-name="' + esc(name) + '"><span>' + esc(name) +
-              (teacherId ? '<small>من دليل المعلمين</small>' : '<small>اسم خارجي — لا يضاف إلى دليل المعلمين</small>') +
-              '</span><button type="button" data-fm-remove-person ' + (disabled ? 'disabled' : '') +
-              ' aria-label="إزالة ' + esc(name) + '">إزالة</button></div>';
-          }).join('');
+          const selectedIds = new Set(records.filter(item => item.manualOnly !== true).map(item => String(item.teacherId || '')).filter(Boolean));
           const candidatesResult = candidateSnapshot &&
             typeof service.getCandidatesFromSnapshot === 'function'
             ? (service.getCandidatesFromSnapshot(
@@ -172,45 +171,92 @@
               ) || {})
             : (typeof service.getCandidates === 'function'
               ? (service.getCandidates(day.date, period.periodId, subject.subjectKey) || {}) : {});
-          const exceptionCandidates = (candidatesResult.exception || []);
-          const regularCandidates = [...(candidatesResult.subject || []), ...(candidatesResult.other || [])];
-          const candidates = [...exceptionCandidates, ...regularCandidates]
-            .filter((person,index,all) => person && person.id && !selectedIds.has(String(person.id)) &&
-              all.findIndex(item => String(item?.id || '') === String(person.id)) === index);
-          const buildOptions = people => people.map(person => {
-            const hasException = hasIndividualExceptionOnDate(person.id, day.date);
-            const label = String(person.name || person.id) +
-              (hasException ? ' — استثناء هذا اليوم' : '');
-            return '<option value="' + esc(person.id) + '" data-name="' + esc(person.name || person.id) + '">' +
-              esc(label) + '</option>';
+          const seenCandidateIds = new Set();
+          const candidateGroups = [
+            { key:'exception', title:'مرشحون متاحون ضمن الاستثناءات', people:candidatesResult.exception || [] },
+            { key:'subject', title:'المعلمون المطابقون لتخصص المادة', people:candidatesResult.subject || [] },
+            { key:'other', title:'بقية المعلمين المتاحين', people:candidatesResult.other || [] }
+          ].map(group => ({
+            ...group,
+            people:(group.people || []).filter(person => {
+              const id = String(person?.id || '');
+              if (!id || seenCandidateIds.has(id)) return false;
+              seenCandidateIds.add(id);
+              return true;
+            })
+          })).filter(group => group.people.length);
+          const candidateIds = new Set([...seenCandidateIds]);
+          const candidateMarkup = candidateGroups.map(group => {
+            const columns = [];
+            for (let index = 0; index < group.people.length; index += 3) {
+              columns.push(group.people.slice(index, index + 3));
+            }
+            const columnMarkup = columns.map((column,columnIndex) =>
+              '<div class="fm-check-column" data-column="' + (columnIndex + 1) + '">' +
+              column.map(person => {
+                const teacherId = String(person.id || '');
+                const checked = selectedIds.has(teacherId);
+                const specialty = String(person.subject || '').trim() || 'التخصص غير مسجل';
+                const knownHours = person.hours !== null && person.hours !== undefined &&
+                  person.hours !== '' && Number.isFinite(Number(person.hours));
+                const hoursLabel = knownHours ? 'النصاب: ' + Number(person.hours) + ' ساعة' : '';
+                const nationality = String(person.nat || '').trim();
+                const details = [specialty,nationality,hoursLabel].filter(Boolean).join(' • ');
+                return '<label class="fm-check-item' + (checked ? ' fm-checked' : '') +
+                  '" data-fm-candidate-row data-fm-candidate-id="' + esc(teacherId) + '">' +
+                  '<input type="checkbox" data-fm-teacher-choice data-teacher-id="' + esc(teacherId) +
+                  '" data-teacher-name="' + esc(person.name || teacherId) + '"' +
+                  (checked ? ' checked' : '') + (disabled ? ' disabled' : '') + '>' +
+                  '<span class="fm-person-copy"><strong>' + esc(person.name || teacherId) +
+                  '</strong><small>' + esc(details) + '</small></span></label>';
+              }).join('') + '</div>'
+            ).join('');
+            return '<section class="fm-candidate-group" data-fm-candidate-group="' + esc(group.key) + '">' +
+              '<header><strong>' + esc(group.title) + '</strong><small>' + group.people.length + ' مرشح</small></header>' +
+              '<div class="fm-check-columns" dir="rtl">' + columnMarkup + '</div></section>';
           }).join('');
-          const exceptionIds = new Set(exceptionCandidates.map(person => String(person?.id || '')).filter(Boolean));
-          const exceptionOptions = buildOptions(candidates.filter(person => exceptionIds.has(String(person.id))));
-          const regularOptions = buildOptions(candidates.filter(person => !exceptionIds.has(String(person.id))));
-          const options = [
-            exceptionOptions ? '<optgroup label="المعلمون المستثنون لهذا اليوم — متاحون لمراقبة الدور">' +
-              exceptionOptions + '</optgroup>' : '',
-            regularOptions ? '<optgroup label="بقية المعلمين">' + regularOptions + '</optgroup>' : ''
-          ].join('');
+          // Keep previously saved names visible and removable if they are no
+          // longer part of the current suggestion list. Current eligible
+          // teacher assignments are represented as checked candidates above.
+          const savedOutsideSuggestions = records.filter(item =>
+            item.manualOnly !== true && !candidateIds.has(String(item.teacherId || ''))
+          );
+          const manualRecords = records.filter(item => item.manualOnly === true);
+          const selectedRows = [...manualRecords,...savedOutsideSuggestions].map(item => {
+            const teacherId = item.manualOnly === true ? '' : String(item.teacherId || '');
+            const teacher = context.teachers.find(person => person.id === teacherId);
+            const name = String(item.displayName || teacher?.name || '').trim();
+            if (!name) return '';
+            return '<div class="fm-person-row" data-fm-person-row data-teacher-id="' + esc(teacherId) +
+              '" data-name="' + esc(name) + '"><span>' + esc(name) +
+              (teacherId ? '<small>تكليف محفوظ خارج قائمة الترشيح</small>' : '<small>اسم خارجي — لا يضاف إلى دليل المعلمين</small>') +
+              '</span><button type="button" data-fm-remove-person ' + (disabled ? 'disabled' : '') +
+              ' aria-label="إزالة ' + esc(name) + '">إزالة</button></div>';
+          }).join('');
           const label = context.subjectLabels?.[key] || subject.subject;
+          const grades = [...subject.grades].filter(Boolean).join('، ');
+          const selectedCount = selectedIds.size + manualRecords.length + savedOutsideSuggestions.length;
           const grades = [...subject.grades].filter(Boolean).join('، ');
           return '<article class="fm-subject-card" data-fm-entry data-period-id="' + esc(period.periodId) +
             '" data-subject-key="' + esc(subject.subjectKey) + '">' +
             '<div class="fm-subject-head"><span>المادة</span><small>' + esc(grades) + '</small></div>' +
             '<input class="fm-subject-name" type="text" maxlength="160" data-fm-subject aria-label="اسم المادة للفترة ' +
             esc(period.periodId) + '" value="' + esc(label) + '" ' + (disabled ? 'disabled' : '') + '>' +
-            '<label class="fm-names-label"><span>مراقبو الدور المكلفون</span>' +
-            '<small>اختر معلماً من الدليل، أو اختر «آخر» لإضافة اسم من خارج قائمة المعلمين.</small></label>' +
+            '<section class="fm-candidate-panel">' +
+            '<div class="fm-candidate-title"><strong>اقتراحات المعلمين لمراقبة الدور</strong><small>اختر أكثر من معلم من القائمة، وتظهر التخصصات والأنصبة بجانب الأسماء.</small></div>' +
+            (candidateMarkup || '<p class="fm-no-candidates">لا يوجد معلمون متاحون لهذه المادة في اليوم والفترة المحددين.</p>') +
+            '</section>' +
+            '<div class="fm-names-label"><span>أسماء محفوظة خارج قائمة الترشيح</span><small>يمكن إزالة الأسماء الخارجية أو التكليفات القديمة من هنا.</small></div>' +
             '<div class="fm-person-list" data-fm-person-list>' + (selectedRows ||
-              '<p class="fm-no-names">— لا يوجد مراقبو دور لهذه المادة والفترة</p>') + '</div>' +
+              '<p class="fm-no-names">— لا توجد أسماء محفوظة خارج قائمة الترشيح</p>') + '</div>' +
             '<div class="fm-person-add" data-fm-person-add><select data-fm-person-choice ' + (disabled ? 'disabled' : '') + '>' +
-            '<option value="">اختر مراقب الدور</option>' + options +
+            '<option value="">إضافة اسم خارجي يدوياً</option>' +
             '<option value="__other__">آخر — اسم من خارج دليل المعلمين</option></select>' +
             '<input type="text" maxlength="160" data-fm-other-name class="hidden" placeholder="اكتب الاسم الخارجي كما تريد ظهوره في الكشف" ' +
             (disabled ? 'disabled' : '') + '>' +
-            '<button type="button" data-fm-add-person ' + (disabled ? 'disabled' : '') + '>إضافة</button></div>' +
-            '<div class="fm-subject-foot"><span class="fm-name-count">' + records.filter(item => item.displayName || item.teacherId).length +
-            ' مراقب دور</span></div></article>';
+            '<button type="button" data-fm-add-person ' + (disabled ? 'disabled' : '') + '>إضافة الاسم الخارجي</button></div>' +
+            '<div class="fm-subject-foot"><span class="fm-name-count" data-fm-selected-count>' + selectedCount +
+            ' مراقب دور محدد</span></div></article>'
         }).join('');
         const timeRange = [clockLabel(period.startMin), clockLabel(period.endMin)].filter(Boolean).join('–');
         return '<section class="fm-period-card" data-fm-period="' + esc(period.periodId) + '"><header><strong>' + esc(period.label) +
@@ -252,11 +298,13 @@
     $('floor-monitor-manager-content')?.addEventListener('click', async event => {
       const removePerson = event.target.closest('button[data-fm-remove-person]');
       if (removePerson) {
+        const card = removePerson.closest('[data-fm-entry]');
         removePerson.closest('[data-fm-person-row]')?.remove();
-        const list = removePerson.closest('[data-fm-person-list]');
+        const list = card?.querySelector('[data-fm-person-list]');
         if (list && !list.querySelector('[data-fm-person-row]')) {
-          list.innerHTML = '<p class="fm-no-names">— لا يوجد مراقبو دور لهذه المادة والفترة</p>';
+          list.innerHTML = '<p class="fm-no-names">— لا توجد أسماء محفوظة خارج قائمة الترشيح</p>';
         }
+        updateSubjectSelectionCount(card);
         return;
       }
       const addPerson = event.target.closest('button[data-fm-add-person]');
@@ -298,6 +346,7 @@
         list.appendChild(row);
         choice.value = '';
         if (otherInput) { otherInput.value = ''; otherInput.classList.add('hidden'); }
+        updateSubjectSelectionCount(card);
         return;
       }
       const resolveButton = event.target.closest('button[data-fm-legacy-resolve]');
@@ -322,10 +371,16 @@
         periodId:card.dataset.periodId || '',
         subjectKey:card.dataset.subjectKey || '',
         subjectLabel:card.querySelector('[data-fm-subject]')?.value || '',
-        names:[...card.querySelectorAll('[data-fm-person-row]')].map(row => ({
-          teacherId:row.dataset.teacherId || '',
-          name:row.dataset.name || ''
-        }))
+        names:[
+          ...[...card.querySelectorAll('input[data-fm-teacher-choice]:checked')].map(input => ({
+            teacherId:input.dataset.teacherId || '',
+            name:input.dataset.teacherName || ''
+          })),
+          ...[...card.querySelectorAll('[data-fm-person-row]')].map(row => ({
+            teacherId:row.dataset.teacherId || '',
+            name:row.dataset.name || ''
+          }))
+        ]
       }));
       saveButton.disabled = true;
       saveButton.textContent = 'جارٍ حفظ اليوم...';
@@ -347,6 +402,11 @@
       if (event.target.id === 'fm-period') {
         activePeriodId = event.target.value;
         render();
+        return;
+      }
+      const teacherChoice = event.target.closest('input[data-fm-teacher-choice]');
+      if (teacherChoice) {
+        updateSubjectSelectionCount(teacherChoice.closest('[data-fm-entry]'));
         return;
       }
       const choice = event.target.closest('select[data-fm-person-choice]');
@@ -388,7 +448,19 @@
     '.fm-names-label{display:flex;flex-direction:column;gap:4px;margin:11px 0 7px}.fm-names-label small{font-size:10px;line-height:1.7;color:#cbd5e1}',
     '.fm-names-input{min-height:78px;resize:vertical;font-weight:650;line-height:1.8}',
     '.fm-subject-foot{min-height:23px;display:flex;align-items:center;margin-top:5px}.fm-name-count{font-size:10px;color:#86efac;font-weight:850}.fm-no-names{font-size:10px;color:#fcd34d;font-weight:800}',
+    '.fm-candidate-panel{margin-top:10px;border:1px solid #36516a;background:rgba(15,35,55,.75);border-radius:12px;padding:10px}',
+    '.fm-candidate-title,.fm-candidate-group>header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:2px 0 8px}',
+    '.fm-candidate-title strong,.fm-candidate-group>header strong{font-size:12px;font-weight:900;color:#f8fafc}',
+    '.fm-candidate-title small,.fm-candidate-group>header small{font-size:10px;color:#cbd5e1}',
+    '.fm-candidate-group{padding:8px 0;border-top:1px solid rgba(148,163,184,.2)}.fm-candidate-group:first-child{border-top:0;padding-top:2px}',
+    '.fm-check-columns{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start}',
+    '.fm-check-column{flex:1 1 175px;min-width:155px;max-width:240px;display:flex;flex-direction:column;gap:7px}',
+    '.fm-check-item{display:flex;align-items:flex-start;gap:7px;min-height:40px;padding:7px;border:1px solid rgba(148,163,184,.24);border-radius:9px;background:rgba(255,255,255,.045);font-size:12px;font-weight:700;cursor:pointer}',
+    '.fm-check-item input{width:16px;height:16px;margin-top:2px;accent-color:#10b981;flex:none}.fm-check-item.fm-checked{border-color:#10b981;background:rgba(6,78,59,.35)}.fm-check-item input:disabled{opacity:.5}',
+    '.fm-person-copy{min-width:0;display:block;line-height:1.45;overflow-wrap:anywhere}.fm-person-copy strong{display:block;color:#f8fafc;font-size:12px}.fm-person-copy small{display:block;color:#cbd5e1;font-size:10px;font-weight:500;margin-top:3px;line-height:1.6}',
     '.fm-person-list{display:grid;gap:6px;margin:8px 0}.fm-person-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border:1px solid #49627b;border-radius:9px;background:#0b1e31}.fm-person-row span{font-size:12px;font-weight:800;color:#f8fafc}.fm-person-row small{display:block;color:#a7f3d0;font-size:9px;margin-top:2px}.fm-person-row button{border:1px solid #7f1d1d;border-radius:7px;background:#7f1d1d;color:#fff;padding:5px 8px;font-size:10px;font-weight:800}.fm-person-add{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;margin-top:8px}.fm-person-add select,.fm-person-add input{min-width:0;width:100%;border:1px solid #57718b;border-radius:9px;background:#0b1e31;color:#f8fafc;padding:8px;font:inherit;font-size:12px}.fm-person-add input{grid-column:1/-1}.fm-person-add button{border:1px solid #0f766e;border-radius:9px;background:#0f766e;color:#fff;padding:7px 12px;font-size:11px;font-weight:900}.fm-person-add button:disabled,.fm-person-row button:disabled{opacity:.5}',
+    '.fm-subject-foot{min-height:23px;display:flex;align-items:center;margin-top:8px;padding-top:6px;border-top:1px solid rgba(148,163,184,.15)}.fm-name-count{font-size:10px;color:#86efac;font-weight:850}',
+
 
     '.fm-day-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px dashed #49627b}',
     '.fm-day-actions>span{font-size:11px;color:#cbd5e1;line-height:1.7}.fm-day-actions button,.fm-legacy-card button{border:1px solid #0f766e;border-radius:10px;background:#0f766e;color:#fff;padding:9px 15px;font-size:12px;font-weight:950;cursor:pointer}',
@@ -400,7 +472,7 @@
     '.fm-legacy-choice{display:flex;align-items:center;gap:8px;font-size:12px}.fm-legacy-choice select{color:#0f172a;background:#fff;border-radius:8px;padding:6px;max-width:220px}',
     '.fm-legacy-card button{background:#92400e;border-color:#b45309}.fm-card-note,.fm-empty,.fm-readonly{padding:9px;background:#0f2034;border-radius:9px;margin-top:10px}',
     '.fm-readonly{color:#fde68a}.fm-empty{color:#cbd5e1;font-size:13px}',
-    '@media(max-width:700px){.fm-dialog{padding:12px}.fm-selectors{grid-template-columns:1fr}.fm-subject-grid{grid-template-columns:1fr}.fm-day-card{padding:10px}.fm-period-card{padding:9px}.fm-day-actions{align-items:stretch}.fm-day-actions button{width:100%}}'
+    '@media(max-width:700px){.fm-dialog{padding:12px}.fm-selectors{grid-template-columns:1fr}.fm-subject-grid{grid-template-columns:1fr}.fm-check-column{flex:1 1 100%;max-width:none}.fm-day-card{padding:10px}.fm-period-card{padding:9px}.fm-day-actions{align-items:stretch}.fm-day-actions button{width:100%}}'
   ].join('\n');
   document.head.appendChild(style);
 })();
