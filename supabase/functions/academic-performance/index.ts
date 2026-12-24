@@ -82,7 +82,7 @@ async function authenticate(req:Request,action:string):Promise<Context|null>{
  const {data,error}=await db.rpc("academic_performance_get_request_context",{
   p_teacher_id:principal.teacherId??null,
   p_teacher_name:principal.name,
-  p_is_general_admin:principal.isGeneralAdmin||scope.isSchoolRead,
+  p_is_general_admin:principal.isGeneralAdmin,
   p_include_archive:action==="bootstrap"
  });
  if(error||!record(data)||!record(data.scope)){
