@@ -1,8 +1,10 @@
-// @deno-types="https://cdn.sheetjs.com/xlsx-0.20.3/package/types/index.d.ts"
-import * as XLSX from "https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs";
-import * as cptable from "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/cpexcel.full.mjs";
+import { XLSX as SheetJS, cptable as codepageTable } from "./vendor/xlsx.full.min.mjs";
 
-XLSX.set_cptable(cptable);
+// Use the exact SheetJS CE 0.20.3 full build already shipped with the school UI.
+// Keeping the parser fully local makes the Edge bundle deterministic and retains
+// the legacy Excel codepage tables needed for older Arabic .xls workbooks.
+const XLSX: any = SheetJS as any;
+XLSX.set_cptable(codepageTable as any);
 
 export const MAX_FILE_BYTES = 25 * 1024 * 1024;
 export const MAX_SHEETS = 20;
@@ -264,9 +266,9 @@ export function parseAcademicWorkbook(bytes: Uint8Array, fileName: string, optio
   if (!["xls", "xlsx", "xlsm", "xlsb"].includes(extension)) throw new Error("WORKBOOK_EXTENSION_UNSUPPORTED");
 
   const workbook = XLSX.read(bytes, { type: "array", cellDates: true, dense: true, WTF: true });
-  const allNames = Array.isArray(workbook.SheetNames) ? workbook.SheetNames : [];
+  const allNames: string[] = Array.isArray(workbook.SheetNames) ? workbook.SheetNames as string[] : [];
   if (allNames.length < 1 || allNames.length > MAX_SHEETS) throw new Error("WORKBOOK_SHEET_COUNT_INVALID");
-  const selected = options.selected_sheets?.length ? options.selected_sheets : allNames;
+  const selected: string[] = options.selected_sheets?.length ? options.selected_sheets : allNames;
   if (selected.some(name => !allNames.includes(name))) throw new Error("SELECTED_SHEET_NOT_FOUND");
 
   const sheets: ParsedAcademicSheet[] = [];
