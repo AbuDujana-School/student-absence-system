@@ -222,3 +222,10 @@ Deno.test("generic settings reads are limited to duty configuration and custom c
   assertEquals(authorizeAppDataOperation(admin, "school_settings", "write", { key: "duty_module" }), true);
   assertEquals(authorizeAppDataOperation(admin, "school_settings", "write", { key: "admin_pin" }), false);
 });
+
+
+Deno.test("custom accounts may read only their own teacher-directory record without a directory grant", () => {
+  const custom = { type: "custom" as const, name: "Custom A", permissions: { reports: true } };
+  assertEquals(authorizeAppDataOperation(custom, "teachers", "read", { name: "Custom A" }), true);
+  assertEquals(authorizeAppDataOperation(custom, "teachers", "read", { name: "Teacher A" }), false);
+});
