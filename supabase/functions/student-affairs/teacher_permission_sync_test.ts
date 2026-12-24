@@ -225,7 +225,7 @@ Deno.test("duty reports use the role-scoped app-session read gateway instead of 
   assert(sync.includes("(table !== 'duty_reports' || canReadDutyReports)"), "Accounts without duty-report scope must skip the cloud refresh");
   assert(sync.includes("shared-device"), "The reason for preserving the shared-device snapshot must remain documented");
 
-  const emptyGuardStart = html.indexOf("if (fullSync) {", syncEnd);
+  const emptyGuardStart = html.indexOf("if (fullSync) {");
   const emptyGuardEnd = html.indexOf("if (empty || classesData.length === 0)", emptyGuardStart);
   assert(emptyGuardStart >= 0 && emptyGuardEnd > emptyGuardStart, "Could not locate the full-sync empty-data guard");
   const emptyGuard = html.slice(emptyGuardStart, emptyGuardEnd);
