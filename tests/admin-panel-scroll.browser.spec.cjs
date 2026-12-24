@@ -71,6 +71,19 @@ async function openAdminPanel(page, id) {
   }, id);
 }
 
+test("academic command center remains visible to General Admin across dashboard tab changes", async () => {
+  const start = source.indexOf("function switchAdminTab(tab)");
+  const end = source.indexOf("/* ============ Students admin ============", start);
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(end).toBeGreaterThan(start);
+  const switchSource = source.slice(start, end);
+  expect(switchSource).toContain("const canManageAcademicControl = isGeneralAdminUser(activeUser);");
+  expect(switchSource).toContain("academicTabButton.classList.toggle('hidden', !canManageAcademicControl);");
+  expect(switchSource).not.toContain("academicTabButton.className = 'admin-tab hidden");
+  expect(switchSource).toContain("if (tab === 'academic-control' && !canManageAcademicControl)");
+  expect(switchSource).toContain("frame.src = 'academic-performance/academic-performance.html?mode=admin&embed=1';");
+});
+
 for (const viewport of viewports) {
   test("all admin dashboard sections scroll — " + viewport.label, async ({ page }) => {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });

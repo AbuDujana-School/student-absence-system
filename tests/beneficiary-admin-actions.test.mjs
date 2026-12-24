@@ -4,8 +4,10 @@ import { readFileSync } from "node:fs";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const edge = readFileSync(new URL("../supabase/functions/student-affairs/index.ts", import.meta.url), "utf8");
+const academicScopePolicy = readFileSync(new URL("../supabase/functions/student-affairs/beneficiary_academic_scope_policy.ts", import.meta.url), "utf8");
 const integration = readFileSync(new URL("../exam-control-integration.js", import.meta.url), "utf8");
 const migration = readFileSync(new URL("../supabase/migrations/20261129180000_admin_beneficiary_management.sql", import.meta.url), "utf8");
+const academicScopeGuardMigration = readFileSync(new URL("../supabase/migrations/20261224030000_admin_beneficiary_scope_atomic_guard.sql", import.meta.url), "utf8");
 
 function functionBody(source, marker, endMarker) {
   const start = source.indexOf(marker);
@@ -81,7 +83,7 @@ test("Edge Function requires a verified administrator session and calls the rest
   const handler = edge.slice(start, end);
   assert.match(handler, /readAuthorizedAppSession/);
   assert.match(handler, /canManageBeneficiaries/);
-  assert.match(handler, /db\.rpc\("admin_manage_beneficiary"/);
+  assert.match(handler, /db\.rpc\("admin_manage_beneficiary_academic_guarded"/);
   assert.match(handler, /لا يمكن حذف الحساب المستخدم حالياً/);
 });
 
@@ -143,4 +145,38 @@ test("retired local teacher editors stay removed while the active server-first m
   assert.match(renderer, /data-teacher-action="delete"/);
   assert.match(binder, /await showTeacherPin\(idx\)/);
   assert.match(binder, /await deleteTeacher\(idx\)/);
+});
+
+test("only the General System Admin may grant or change academic-performance scope through beneficiary APIs", () => {
+  const createStart = edge.indexOf('body?.action === "admin_create_beneficiary"');
+  const updateStart = edge.indexOf('body?.action === "admin_update_beneficiary"');
+  const sessionStart = edge.indexOf('body?.action === "app_session"', updateStart);
+  assert.ok(createStart >= 0 && updateStart > createStart && sessionStart > updateStart);
+  const createHandler = edge.slice(createStart, updateStart);
+  const updateHandler = edge.slice(updateStart, sessionStart);
+  assert.match(createHandler, /canMutateBeneficiaryAcademicScope\([\s\S]*"create"[\s\S]*permissions[\s\S]*\)\s*\)/);
+  assert.match(updateHandler, /if \(!isGeneralAdminPrincipal\(principal\)\) \{[\s\S]*canMutateBeneficiaryAcademicScope\([\s\S]*target\.permissions[\s\S]*permissions/);
+  assert.match(updateHandler, /db\.rpc\("admin_manage_beneficiary_academic_guarded"/);
+  assert.match(updateHandler, /p_allow_academic_scope_change:\s*isGeneralAdminPrincipal\(principal\)/);
+  assert.match(updateHandler, /if \(principal\.type === "admin" && principal\.adminScope === "additional"\)/);
+  assert.match(academicScopeGuardMigration, /select[\s\S]*from public\.teachers[\s\S]*for update/i);
+  assert.match(academicScopeGuardMigration, /academicPerformanceScope/);
+  assert.match(academicScopeGuardMigration, /p_action in \('update', 'delete'\)/);
+  assert.match(academicScopeGuardMigration, /p_action = 'delete'[\s\S]*academicPerformance/);
+  assert.match(updateHandler, /academicGrantDenied[\s\S]*حذف حساب يحمل تفويض التحصيل الدراسي/);
+  assert.match(academicScopeGuardMigration, /grant execute on function public\.admin_manage_beneficiary_academic_guarded/);
+  assert.match(edge, /function hasFullAdministrativeAccess\([\s\S]*value\?\.type === "teacher" && value\.permissions\?\.admin === true/);
+  assert.match(createHandler, /منح صلاحية التحصيل الدراسي ونطاق الاطلاع مخصص لمدير النظام العام/);
+  assert.match(updateHandler, /منح صلاحية التحصيل الدراسي ونطاق الاطلاع مخصص لمدير النظام العام/);
+  assert.match(academicScopePolicy, /additionalAdminOverrides/);
+  assert.match(academicScopePolicy, /academicPerformanceScope/);
+});
+
+test("academic command center iframe is discarded when the app logs out", () => {
+  const logout = functionBody(html, "function _performLogout()", "function openChangePinModal()");
+  assert.match(logout, /sec-academic-control[\s\S]*classList\.add\('hidden'\)/);
+  assert.match(logout, /tab-academic-control[\s\S]*classList\.add\('hidden'\)/);
+  assert.match(logout, /academicControlFrame[\s\S]*src = 'about:blank'/);
+  assert.match(logout, /delete academicControlFrame\.dataset\.loaded/);
+  assert.match(logout, /adminContentSection[\s\S]*classList\.add\('hidden'\)/);
 });

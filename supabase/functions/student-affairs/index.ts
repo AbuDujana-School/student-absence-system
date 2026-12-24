@@ -20,6 +20,7 @@ import { canAccessReportPermission, hasAdminRecordsCenterAccess } from "../_shar
 import { isAdminStudentAffairsAccessEnabled } from "./admin_student_affairs_access_policy.ts";
 import { omanActivityDateRange, omanTodayIsoDate, hasNoticeDeliveryConfirmation, isActivitySessionDeduplicationConflict, isConfirmedDeliveredNoticeBatch, areNoticeIdsConfirmedDelivered } from "./activity_monitor_policy.ts";
 import { isAdditionalAdminTeacher, buildAdditionalAdminPermissions } from "../_shared/admin_principal_policy.ts";
+import { canMutateBeneficiaryAcademicScope } from "./beneficiary_academic_scope_policy.ts";
 import { parseTimetableWorkbook, matchSystemTeacherName, type SystemTeacher } from "./timetable_import.ts";
 import { parseTimetableDay, validateSchoolTeacherCount } from "./timetable_grid.ts";
 import { getAbsentTeacherLessons, getAvailableSubstitutionCandidates, type TimetableEntry, type SubstitutionAssignment, type SubstitutionTeacher } from "./substitution_policy.ts";
@@ -1351,6 +1352,11 @@ async function handle(req: Request) {
         return reply(400, { error: "بيانات الصلاحيات غير صالحة." });
       }
       const permissions = { ...(body.permissions as Record<string, unknown>) };
+      if (!canMutateBeneficiaryAcademicScope(
+        isGeneralAdminPrincipal(principal), "create", null, permissions
+      )) {
+        return reply(403, { error: "منح صلاحية التحصيل الدراسي ونطاق الاطلاع مخصص لمدير النظام العام." });
+      }
       if (permissions.admin === true || permissions.additionalAdmin === true) {
         return reply(403, { error: "إنشاء الحسابات الإدارية المفوضة يحتاج إلى مسار إداري مستقل." });
       }
@@ -1446,33 +1452,55 @@ async function handle(req: Request) {
           pinHash = body.pin_hash.toLowerCase();
           pinSalt = body.pin_salt.toLowerCase();
         }
-        // An additional administrator may manage ordinary teacher permissions,
-        // but cannot grant administrative elevation or edit another admin profile.
-        if (!isGeneralAdminPrincipal(principal) && principal.type === "admin" && principal.adminScope === "additional") {
-          if (permissions.admin === true || permissions.additionalAdmin === true) {
-            return reply(403, { error: "لا يمكن للحساب الإداري المفوض منح صلاحيات إدارية أعلى." });
-          }
+        // Every non-General-Admin beneficiary manager, including delegated
+        // teacher administrators, must preserve the target's academic entry/scope.
+        // Read persisted permissions before updating; never trust the client to
+        // tell us what the target's current academic grant contains.
+        if (!isGeneralAdminPrincipal(principal)) {
           const { data: target, error: targetError } = await db.from("teachers")
             .select("permissions").eq("name", name).eq("role", role).maybeSingle();
           if (targetError) throw targetError;
           if (!target) return reply(404, { error: "المستفيد غير موجود أو تغيرت بياناته." });
-          if (target.permissions?.admin === true || target.permissions?.additionalAdmin === true) {
-            return reply(403, { error: "لا يمكن تعديل حساب إداري مفوض من هذه الجلسة." });
+          if (!canMutateBeneficiaryAcademicScope(
+            false, "update", target.permissions, permissions
+          )) {
+            return reply(403, { error: "منح صلاحية التحصيل الدراسي ونطاق الاطلاع مخصص لمدير النظام العام." });
+          }
+
+          // An Additional Admin may manage ordinary teacher permissions, but
+          // cannot grant administrative elevation or edit another admin profile.
+          if (principal.type === "admin" && principal.adminScope === "additional") {
+            if (permissions.admin === true || permissions.additionalAdmin === true) {
+              return reply(403, { error: "لا يمكن للحساب الإداري المفوض منح صلاحيات إدارية أعلى." });
+            }
+            if (target.permissions?.admin === true || target.permissions?.additionalAdmin === true) {
+              return reply(403, { error: "لا يمكن تعديل حساب إداري مفوض من هذه الجلسة." });
+            }
           }
         }
       }
 
-      const { data: result, error } = await db.rpc("admin_manage_beneficiary", {
+      const { data: result, error } = await db.rpc("admin_manage_beneficiary_academic_guarded", {
         p_action: isDelete ? "delete" : "update",
         p_principal_name: name,
         p_principal_role: role,
         p_permissions: permissions,
         p_pin_hash: pinHash,
         p_pin_salt: pinSalt,
+        // This flag is server-derived from the authenticated principal. The
+        // database wrapper locks the target row before enforcing it atomically.
+        p_allow_academic_scope_change: isGeneralAdminPrincipal(principal),
       });
       if (error) {
         if (error.code === "P0002") return reply(404, { error: "المستفيد غير موجود أو تم تحديثه من جلسة أخرى." });
-        if (error.code === "42501") return reply(403, { error: "لا يمكن حذف حساب يملك صلاحيات إدارية قبل إلغاء تلك الصلاحيات." });
+        if (error.code === "42501") {
+          const academicGrantDenied = String(error.message || "").includes("Academic-performance access");
+          return reply(403, { error: academicGrantDenied
+            ? (isDelete
+              ? "حذف حساب يحمل تفويض التحصيل الدراسي مخصص لمدير النظام العام."
+              : "تغيير صلاحية التحصيل الدراسي ونطاق الاطلاع مخصص لمدير النظام العام.")
+            : "لا يمكن حذف حساب يملك صلاحيات إدارية قبل إلغاء تلك الصلاحيات." });
+        }
         throw error;
       }
       if (result?.ok !== true) throw new Error("Beneficiary operation was not confirmed by the database.");

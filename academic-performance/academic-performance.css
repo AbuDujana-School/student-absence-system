@@ -323,35 +323,57 @@ body{background-color:var(--ap-page);background-image:radial-gradient(circle at 
 .ap-main section[id]{scroll-margin-top:96px}
 button,a,input,select,textarea{ -webkit-tap-highlight-color:transparent}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid rgba(21,151,122,.65);outline-offset:2px}
+.ap-menu-toggle{
+ display:none;align-items:center;justify-content:center;width:40px;height:40px;flex:0 0 40px;
+ padding:0;border:1px solid #dbe6e1;border-radius:12px;background:#fff;color:#174b4a;
+ box-shadow:0 3px 10px rgba(16,43,64,.06);cursor:pointer;
+}
+.ap-menu-toggle:hover,.ap-menu-toggle:focus-visible{background:#edf6f1;border-color:#9fc6b5}
+.ap-sidebar-backdrop{display:none}
+.ap-sidebar-backdrop[hidden]{display:none!important}
+body.ap-sidebar-open{overflow:hidden}
 @media(max-width:1100px){
  .ap-shell{grid-template-columns:minmax(0,1fr)}
- .ap-sidebar{position:sticky;top:0;grid-column:1;grid-row:1;height:auto;min-height:76px;max-height:130px;padding:9px 15px;display:flex;flex-direction:row;align-items:center;gap:14px;border-left:0;border-bottom:1px solid rgba(255,255,255,.1);overflow:hidden}
- .ap-side-brand{flex:0 0 auto;gap:8px;padding:0 10px 0 14px;border:0;border-left:1px solid rgba(255,255,255,.13)}
- .ap-side-mark{width:39px;height:39px;flex-basis:39px;border-radius:12px;font-size:15px}
- .ap-side-brand-copy strong{font-size:10px}.ap-side-brand-copy small{font-size:8px}
- .ap-side-caption,.ap-sidebar-footer{display:none}
- .ap-side-nav{display:flex;flex:1;gap:13px;min-width:0;overflow-x:auto;overflow-y:hidden;padding:2px 0;scrollbar-width:thin;scrollbar-color:#6c8793 transparent}
- .ap-side-group{display:flex;flex:0 0 auto;align-items:center;gap:5px;margin:0}
- .ap-side-group-title{display:none}
- .ap-side-link{width:auto;min-height:42px;flex:0 0 auto;gap:7px;margin:0;padding:7px 10px;border-radius:10px;font-size:10px;white-space:nowrap}
- .ap-side-icon{width:25px;height:25px;flex-basis:25px;border-radius:8px}
- .ap-side-link.is-active:before{inset-block:7px}
- .ap-main{grid-column:1;grid-row:2}
+ .ap-sidebar{
+  position:fixed;inset-block:0;inset-inline-start:0;z-index:81;
+  grid-column:auto;grid-row:auto;width:min(320px,88vw);height:100vh;height:100dvh;
+  min-width:0;min-height:0;max-height:none;padding:21px 15px 16px;
+  display:flex;flex-direction:column;align-items:stretch;gap:0;overflow:hidden;
+  border:0;border-inline-start:1px solid rgba(255,255,255,.08);
+  box-shadow:-16px 0 42px rgba(5,20,31,.24);
+  transform:translateX(112%);transition:transform .24s cubic-bezier(.2,.75,.25,1);
+  will-change:transform;
+ }
+ .ap-sidebar.is-open{transform:translateX(0)}
+ .ap-side-brand{flex:0 0 auto;gap:12px;padding:4px 5px 20px;border:0;border-bottom:1px solid rgba(255,255,255,.10)}
+ .ap-side-mark{width:46px;height:46px;flex-basis:46px;border-radius:14px;font-size:18px}
+ .ap-side-brand-copy strong{font-size:13px}.ap-side-brand-copy small{font-size:10px}
+ .ap-side-caption{display:flex}
+ .ap-side-nav{display:block;flex:1;min-height:0;min-width:0;overflow-x:hidden;overflow-y:auto;padding:2px 0 14px;overscroll-behavior:contain}
+ .ap-side-group{display:block;margin:7px 0 13px}
+ .ap-side-group-title{display:block}
+ .ap-side-link{width:100%;min-height:44px;display:flex;flex:0 0 auto;gap:10px;margin:2px 0;padding:8px 11px;border-radius:11px;font-size:11px;white-space:normal}
+ .ap-side-icon{width:28px;height:28px;flex-basis:28px;border-radius:9px;font-size:15px}
+ .ap-side-link.is-active:before{inset-block:8px}
+ .ap-sidebar-footer{display:flex}
+ .ap-main{grid-column:1;grid-row:1}
  .ap-topbar{height:67px;padding-inline:22px}
+ .ap-topbar-context{gap:11px}
+ .ap-menu-toggle{display:inline-flex}
+ .ap-sidebar-backdrop:not([hidden]){
+  display:block;position:fixed;inset:0;z-index:75;
+  background:rgba(5,17,28,.62);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);
+  animation:apBackdropIn .18s ease-out;
+ }
  .ap-main>*:not(.ap-topbar){width:min(calc(100% - 44px),1560px)}
  .ap-overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
  .ap-context-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+@keyframes apBackdropIn{from{opacity:0}to{opacity:1}}
 @media(max-width:700px){
- .ap-sidebar{min-height:68px;max-height:88px;padding:7px 10px;gap:9px}
- .ap-side-brand{padding-inline:2px 9px;gap:6px}
- .ap-side-mark{width:35px;height:35px;flex-basis:35px;font-size:13px}
- .ap-side-brand-copy strong{font-size:9px}.ap-side-brand-copy small{font-size:7px}
- .ap-side-nav{gap:9px}
- .ap-side-link{min-height:39px;padding:6px 9px;font-size:9px}
- .ap-side-icon{width:23px;height:23px;flex-basis:23px;font-size:13px}
  .ap-topbar{height:59px;padding-inline:14px;gap:8px}
  .ap-topbar-context{gap:8px}
+ .ap-menu-toggle{width:36px;height:36px;flex-basis:36px;border-radius:10px}
  .ap-topbar-back{font-size:0}
  .ap-topbar-back span{font-size:20px}
  .ap-topbar-divider{height:25px}
@@ -411,19 +433,19 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
  .ap-footer{gap:5px;margin-top:22px;font-size:8px}
 }
 @media(max-width:430px){
- .ap-side-brand-copy{display:none}
- .ap-side-brand{padding-inline:0 7px}
- .ap-side-nav{gap:6px}
- .ap-side-link{gap:5px;padding:5px 7px;font-size:8px}
- .ap-side-icon{width:21px;height:21px;flex-basis:21px}
+ .ap-sidebar{width:min(304px,88vw);padding-inline:13px}
  .ap-topbar-meta{font-size:7px;max-width:50%;line-height:1.35}
  .ap-topbar-context strong{max-width:35vw;font-size:9px}
  .ap-hero-seal{display:none}
  .ap-overview-card strong{font-size:20px}
 }
+@media(prefers-reduced-motion:reduce){
+ .ap-sidebar{transition:none}
+ .ap-sidebar-backdrop:not([hidden]){animation:none}
+}
 @media(max-height:520px) and (orientation:landscape) and (max-width:900px){
- .ap-sidebar{min-height:56px;max-height:62px}
- .ap-side-link{min-height:34px;padding:4px 8px}
+ .ap-sidebar{min-height:0;max-height:none;padding-block:12px}
+ .ap-side-link{min-height:36px;padding:4px 9px}
  .ap-topbar{height:48px}
  .ap-hero{padding:17px 22px;margin-top:10px}
  .ap-hero-seal{width:82px;height:82px;flex-basis:82px}
@@ -434,7 +456,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
  .ap-side-link,.ap-primary,.ap-overview-card,.ap-file-card,.ap-history-record,.ap-plan-card,.ap-access-teacher{transition:none!important}
 }
 @media print{
- .ap-sidebar,.ap-topbar{display:none!important}
+ .ap-sidebar,.ap-topbar,.ap-sidebar-backdrop{display:none!important}
  .ap-shell{display:block!important}
  .ap-main{padding:0!important}
  .ap-main>*:not(.ap-topbar){width:100%!important;max-width:100%!important}
@@ -483,3 +505,72 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
  .ap-heatmap-table{min-width:510px}
 }
 @media(max-width:360px){.ap-grade-visual{grid-template-columns:1fr}.ap-grade-donut{grid-template-columns:100px minmax(0,1fr);align-items:center}.ap-grade-donut svg{width:100px}}
+
+
+/* Grade-wide honours board and printable academic certificate */
+.ap-topper-toolbar{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:13px 0}
+.ap-topper-toolbar label{display:grid;gap:7px;min-width:260px;color:#506b72;font-size:10px;font-weight:900}
+.ap-topper-toolbar select{min-height:43px;padding:9px 12px;border:1px solid #d8e4dd;border-radius:11px;background:#fff;color:#31515b;font-size:11px}
+.ap-topper-toolbar .ap-primary{min-width:150px}
+.ap-topper-progress{margin:12px 0;padding:12px 14px;border:1px solid #e6dfca;border-radius:12px;background:#fffaf0;color:#765c2e;font-size:10px;line-height:1.8}
+.ap-topper-progress ul{margin:7px 0 0;padding-right:18px}
+.ap-topper-progress li{margin:2px 0}
+.ap-topper-more{display:block;margin:13px auto 0;min-width:180px}
+.ap-topper-table-wrap{width:100%;overflow:auto;border:1px solid #e1eae4;border-radius:13px;background:#fff}
+.ap-topper-table{width:100%;min-width:650px;border-collapse:collapse;text-align:right}
+.ap-topper-table th{padding:11px 12px;background:#edf4ef;color:#345b60;font-size:10px;white-space:nowrap}
+.ap-topper-table td{padding:10px 12px;border-top:1px solid #e8efeb;color:#3e5d66;font-size:10px}
+.ap-topper-table tbody tr:hover{background:#f6faf7}
+.ap-topper-position{width:56px;text-align:center;color:#a17a37!important;font-weight:1000;font-variant-numeric:tabular-nums}
+.ap-topper-student-button{padding:0;border:0;background:transparent;color:#155d50;font:inherit;font-weight:1000;text-align:right;text-decoration:underline;text-decoration-color:#b7d1c2;text-underline-offset:3px;cursor:pointer}
+.ap-topper-student-button:hover{color:#a07831}
+.ap-topper-total{color:#173f4b!important;font-weight:1000;font-size:12px!important;font-variant-numeric:tabular-nums}
+.ap-topper-percentage{color:#617a7d;font-weight:900;font-variant-numeric:tabular-nums}
+.ap-topper-certificate{position:relative;margin-top:18px;padding:28px;border:1px solid #d8c99e;border-radius:16px;background:linear-gradient(180deg,#fffefa,#fff);color:#294b55}
+.ap-cert-header{display:grid;grid-template-columns:65px minmax(0,1fr) 76px;gap:16px;align-items:center;text-align:center}
+.ap-cert-emblem{display:grid;width:58px;height:58px;place-items:center;border:2px solid #c5a65c;border-radius:50%;background:#f8f3e5;color:#9c7938;font-size:25px}
+.ap-cert-school p{margin:0 0 5px;color:#6d7d7c;font-size:10px;font-weight:900}
+.ap-cert-school h2{margin:0;color:#173d4a;font-size:17px;font-weight:1000}
+.ap-cert-school h3{margin:8px 0 0;color:#9a7735;font-size:14px;font-weight:1000}
+.ap-cert-rank{display:grid;gap:3px;justify-items:center;align-content:center;width:68px;height:68px;border:1px solid #d7c18b;border-radius:50%;background:#fbf7eb;color:#88682b}
+.ap-cert-rank span{font-size:8px;font-weight:900}
+.ap-cert-rank strong{font-size:25px;line-height:1;font-variant-numeric:tabular-nums}
+.ap-cert-rule{height:3px;margin:17px 0;background:linear-gradient(90deg,transparent,#c7a65c 18%,#0e6554 50%,#c7a65c 82%,transparent)}
+.ap-cert-intro{margin:15px 0;color:#5e7475;font-size:11px;line-height:2;text-align:center}
+.ap-cert-student{display:grid;grid-template-columns:120px minmax(0,1fr) 130px minmax(0,1fr);gap:10px 14px;align-items:center;margin:18px 0;padding:14px;border:1px solid #e7e2d3;border-radius:12px;background:#fdfbf5}
+.ap-cert-student span{color:#7b8985;font-size:9px;font-weight:900}
+.ap-cert-student strong{color:#244d56;font-size:11px;font-weight:1000}
+.ap-cert-table-wrap{width:100%;overflow:auto}
+.ap-cert-table{width:100%;border-collapse:collapse;text-align:right}
+.ap-cert-table th,.ap-cert-table td{padding:10px 11px;border:1px solid #e3e7df;font-size:10px}
+.ap-cert-table thead th{background:#eff4ed;color:#365a55;font-weight:1000}
+.ap-cert-table tbody td{color:#425f65}
+.ap-cert-table tfoot th{background:#f8f2e3;color:#765d2c;font-weight:1000}
+.ap-cert-footnote{margin:12px 0;color:#81908a;font-size:9px;line-height:1.8}
+.ap-cert-signatures{display:flex;justify-content:space-between;gap:20px;margin-top:30px;padding-top:12px;border-top:1px solid #ded6bd;color:#75827c;font-size:9px;font-weight:900}
+.ap-cert-actions{display:flex;justify-content:center;gap:9px;flex-wrap:wrap;margin-top:18px}
+@media(max-width:680px){
+ .ap-topper-toolbar{align-items:stretch;flex-direction:column}
+ .ap-topper-toolbar label{min-width:0}
+ .ap-topper-toolbar .ap-primary{width:100%}
+ .ap-topper-certificate{padding:16px}
+ .ap-cert-header{grid-template-columns:44px minmax(0,1fr) 52px;gap:7px}
+ .ap-cert-emblem{width:40px;height:40px;font-size:18px}
+ .ap-cert-school h2{font-size:11px}
+ .ap-cert-school h3{font-size:11px}
+ .ap-cert-school p{font-size:8px}
+ .ap-cert-rank{width:48px;height:48px}
+ .ap-cert-rank strong{font-size:18px}
+ .ap-cert-student{grid-template-columns:95px minmax(0,1fr);gap:8px}
+ .ap-cert-table th,.ap-cert-table td{padding:7px 6px;font-size:8px;white-space:nowrap}
+}
+@media print{
+ body.ap-print-toppers *{visibility:hidden!important}
+ body.ap-print-toppers #topperCertificate,
+ body.ap-print-toppers #topperCertificate *{visibility:visible!important}
+ body.ap-print-toppers #topperCertificate{display:block!important;position:absolute!important;inset:0!important;width:100%!important;margin:0!important;padding:14mm!important;border:0!important;border-radius:0!important;box-shadow:none!important}
+ body.ap-print-toppers #topperCertificate .no-print{display:none!important}
+ body.ap-print-toppers .ap-cert-school h2{font-size:16pt!important}
+ body.ap-print-toppers .ap-cert-school h3{font-size:13pt!important}
+ body.ap-print-toppers .ap-cert-table th,body.ap-print-toppers .ap-cert-table td{font-size:10pt!important;padding:9pt!important}
+}

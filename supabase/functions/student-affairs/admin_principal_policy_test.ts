@@ -99,3 +99,68 @@ Deno.test("additional-admin daily duty is separate from the legacy duty-manageme
     throw new Error("The new explicit management override did not take priority over the legacy setting");
   }
 });
+
+Deno.test("only the General System Admin may grant or change academic-performance beneficiary scope", async () => {
+  const { canMutateBeneficiaryAcademicScope } = await import("./beneficiary_academic_scope_policy.ts");
+  const empty = {};
+  if (!canMutateBeneficiaryAcademicScope(false, "create", null, { academicPerformance: false, academicPerformanceScope: "assigned" })) {
+    throw new Error("A delegated administrator could not create an ordinary beneficiary without academic access");
+  }
+  if (canMutateBeneficiaryAcademicScope(false, "create", null, { academicPerformance: true, academicPerformanceScope: "assigned" })) {
+    throw new Error("A delegated administrator created a beneficiary with academic entry enabled");
+  }
+  if (canMutateBeneficiaryAcademicScope(false, "create", null, { academicPerformance: false, academicPerformanceScope: "school_read" })) {
+    throw new Error("A delegated administrator attached school-wide academic scope during creation");
+  }
+  if (canMutateBeneficiaryAcademicScope(false, "update", empty, { academicPerformance: true, academicPerformanceScope: "school_read" })) {
+    throw new Error("A delegated administrator escalated an existing beneficiary to school-wide academic access");
+  }
+  if (canMutateBeneficiaryAcademicScope(false, "update",
+    { academicPerformance: true, academicPerformanceScope: "school_read" },
+    { academicPerformance: true, academicPerformanceScope: "school_read", reports: true })) {
+    throw new Error("A delegated administrator edited a beneficiary record carrying an active General-Admin academic grant");
+  }
+  if (canMutateBeneficiaryAcademicScope(false, "update",
+    { academicPerformance: false, academicPerformanceScope: "assigned",
+      additionalAdminOverrides: { academicPerformance: true, academicPerformanceScope: "school_read" } },
+    { academicPerformance: false, academicPerformanceScope: "assigned",
+      additionalAdminOverrides: { academicPerformance: true, academicPerformanceScope: "school_read", reports: true } })) {
+    throw new Error("A delegated administrator edited a beneficiary protected by a nested school-wide academic grant");
+  }
+  if (!canMutateBeneficiaryAcademicScope(false, "update",
+    { academicPerformance: false, academicPerformanceScope: "assigned" },
+    { academicPerformance: false, academicPerformanceScope: "assigned", reports: true })) {
+    throw new Error("An unrelated permission update was blocked when academic scope remained unchanged");
+  }
+  if (canMutateBeneficiaryAcademicScope(false, "create", null, {
+    academicPerformance: false,
+    academicPerformanceScope: "assigned",
+    additionalAdminOverrides: { academicPerformance: true, academicPerformanceScope: "school_read" },
+  })) {
+    throw new Error("A delegated administrator bypassed the entry gate through additionalAdminOverrides during creation");
+  }
+  if (canMutateBeneficiaryAcademicScope(false, "update",
+    { academicPerformance: false, academicPerformanceScope: "assigned", additionalAdminOverrides: {} },
+    { academicPerformance: false, academicPerformanceScope: "assigned",
+      additionalAdminOverrides: { academicPerformance: true, academicPerformanceScope: "school_read" } })) {
+    throw new Error("A delegated administrator escalated access through nested additional-admin overrides");
+  }
+  if (canMutateBeneficiaryAcademicScope(false, "update",
+    { academicPerformance: false, academicPerformanceScope: "assigned",
+      additionalAdminOverrides: { academicPerformance: false, reports: false } },
+    { academicPerformance: false, academicPerformanceScope: "assigned",
+      additionalAdminOverrides: { academicPerformance: true, reports: true } })) {
+    throw new Error("A delegated administrator changed the protected nested academic grant with another permission");
+  }
+  if (!canMutateBeneficiaryAcademicScope(false, "update",
+    { academicPerformance: false, academicPerformanceScope: "assigned",
+      additionalAdminOverrides: { academicPerformance: false, reports: false } },
+    { academicPerformance: false, academicPerformanceScope: "assigned",
+      additionalAdminOverrides: { academicPerformance: false, reports: true } })) {
+    throw new Error("An unrelated nested override update was blocked while the academic grant stayed unchanged");
+  }
+  if (!canMutateBeneficiaryAcademicScope(true, "create", null, { academicPerformance: true, academicPerformanceScope: "school_read" }) ||
+      !canMutateBeneficiaryAcademicScope(true, "update", empty, { academicPerformance: true, academicPerformanceScope: "school_read" })) {
+    throw new Error("The General System Admin was incorrectly blocked from granting academic access");
+  }
+});

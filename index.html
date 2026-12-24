@@ -5139,6 +5139,14 @@ html.dark #classesGrid.pe-cols-4 .pe-grade-col[data-grade="12"] .pe-class-name,h
         <input type="checkbox" id="perm_p_academicPerformance" class="mt-1 w-5 h-5 accent-emerald-700">
         <span><b class="block text-xs font-black text-slate-900 dark:text-white">التحصيل الدراسي وتحليل الأداء المدرسي</b><small class="mt-1 block text-[11px] leading-5 text-slate-600 dark:text-slate-300">السماح بفتح منظومة التحصيل الدراسي. نطاق الصفوف والمواد وعمليات الاستيراد والاعتماد يحددها نظام صلاحيات التحصيل نفسه.</small></span>
       </label>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-white/80 dark:bg-slate-900/60 p-3">
+        <label for="perm_p_academicPerformanceScope" class="text-xs font-bold text-slate-800 dark:text-slate-100">نطاق الاطلاع</label>
+        <select id="perm_p_academicPerformanceScope" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-white p-2.5 text-xs font-bold">
+          <option value="assigned">صفوفي وموادي حسب الجدول المدرسي</option>
+          <option value="school_read">جميع الصفوف وجميع المواد — اطلاع فقط</option>
+        </select>
+        <small class="sm:col-span-2 text-[10px] leading-5 text-slate-600 dark:text-slate-300">النطاق الشامل يمنح قراءة النتائج والرسوم والتقارير المدرسية فقط. لا يمنح رفعاً أو تعديلاً أو اعتماداً أو إدارة إعدادات التحصيل.</small>
+      </div>
     </section>
     <section class="rounded-2xl border-2 border-sky-300 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/20 p-4 shadow-sm space-y-3">
       <div class="flex items-center gap-2 text-sm font-black text-sky-950 dark:text-sky-100"><i class="fa-solid fa-graduation-cap text-sky-700"></i> صلاحيات الاختبارات النهائية</div>
@@ -5241,7 +5249,21 @@ html.dark #classesGrid.pe-cols-4 .pe-grade-col[data-grade="12"] .pe-class-name,h
         <button onclick="switchAdminTab('security')" id="tab-security" data-permission="security" class="admin-tab menu-tab-btn flex items-center justify-center gap-2 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm font-bold text-slate-700 dark:text-white hover:border-emerald-300 dark:hover:border-emerald-700 transition-all"><i class="fa-solid fa-shield-halved text-emerald-500"></i><span>الأمان</span></button>
         <button onclick="openStudentAffairsView()" id="tab-studentAffairs" data-permission="studentAffairs" style="display:none" class="admin-tab menu-tab-btn flex items-center justify-center gap-2 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm font-bold text-slate-700 dark:text-white hover:border-emerald-300 dark:hover:border-emerald-700 transition-all"><i class="fa-solid fa-graduation-cap text-indigo-500"></i><span>شؤون الطلبة</span></button>
         <button onclick="switchAdminTab('timetable')" id="tab-timetable" style="display:none" class="admin-tab menu-tab-btn flex items-center justify-center gap-2 p-3 rounded-xl border border-cyan-200 bg-white dark:bg-slate-800 shadow-sm font-bold text-slate-700 dark:text-white"><i class="fa-solid fa-file-excel text-emerald-600"></i><span>الجداول والاحتياط</span></button>
+        <button onclick="switchAdminTab('academic-control')" id="tab-academic-control" class="admin-tab hidden menu-tab-btn flex items-center justify-center gap-2 p-3 rounded-xl border border-amber-300 bg-gradient-to-l from-slate-950 via-blue-950 to-teal-900 text-white shadow-md font-black"><i class="fa-solid fa-chart-line text-amber-300"></i><span>مركز قيادة التحصيل</span></button>
       </div>
+
+      <section id="sec-academic-control" class="hidden space-y-4" dir="rtl">
+        <div class="rounded-3xl border border-emerald-800/30 bg-gradient-to-l from-slate-950 via-blue-950 to-teal-900 p-5 sm:p-7 text-white shadow-xl overflow-hidden relative">
+          <div class="absolute -left-10 -top-10 h-36 w-36 rounded-full bg-amber-300/10 blur-3xl pointer-events-none"></div>
+          <div class="relative z-10 flex flex-wrap items-center justify-between gap-4">
+            <div><span class="text-[10px] font-black tracking-widest text-amber-200">GENERAL ADMINISTRATION ONLY</span><h2 class="mt-1 text-2xl sm:text-3xl font-black">مركز قيادة التحصيل الدراسي</h2><p class="mt-2 text-xs leading-6 text-emerald-100">إدارة الأرشيف والاستيراد والمعايير والمطابقة والاعتماد والخطط والتقارير الرسمية من مساحة واحدة.</p></div>
+            <span class="flex h-14 w-14 items-center justify-center rounded-2xl border border-white/20 bg-white/10 text-2xl text-amber-200"><i class="fa-solid fa-chart-pie"></i></span>
+          </div>
+        </div>
+        <div class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-2 sm:p-3 shadow-lg overflow-hidden">
+          <iframe id="academicControlFrame" title="مركز قيادة التحصيل الدراسي" src="about:blank" loading="lazy" referrerpolicy="same-origin" class="w-full rounded-xl border-0 bg-slate-50" style="height:calc(100vh - 290px);min-height:600px"></iframe>
+        </div>
+      </section>
 
       <section id="sec-beneficiaries" class="hidden space-y-6" dir="rtl">
         <div class="rounded-3xl border border-slate-200 dark:border-slate-700 bg-gradient-to-l from-slate-950 via-blue-950 to-teal-900 p-6 sm:p-8 text-white shadow-xl overflow-hidden relative">
@@ -5466,6 +5488,15 @@ html.dark #classesGrid.pe-cols-4 .pe-grade-col[data-grade="12"] .pe-class-name,h
             <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="perm_reports" class="accent-emerald-600" checked> تقارير</label>
             <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="perm_sync" class="accent-emerald-600"> مزامنة</label>
             <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="perm_security" class="accent-emerald-600"> أمان</label>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-2xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/20 p-3">
+            <label class="flex items-start gap-2 text-xs font-bold text-slate-800 dark:text-white"><input type="checkbox" id="perm_academicPerformance" class="mt-0.5 accent-emerald-700"> دخول منظومة التحصيل الدراسي</label>
+            <label class="text-xs font-bold text-slate-800 dark:text-white">نطاق الاطلاع
+              <select id="perm_academicPerformanceScope" class="mt-1 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-xs">
+                <option value="school_read">جميع الصفوف والمواد — اطلاع فقط</option>
+              </select>
+            </label>
+            <small class="sm:col-span-2 text-[10px] leading-5 text-slate-600 dark:text-slate-300">للمستخدم المخصص: لا تُمنح إدارة التحصيل، ويمكن لمدير النظام العام فقط تفعيل الاطلاع الشامل.</small>
           </div>
           <button onclick="addCustomUser()" class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-5 py-3 rounded-2xl shadow-md active:scale-95">حفظ المستخدم</button>
         </div>
@@ -10681,6 +10712,19 @@ function _performLogout() {
   if (studentAffairsBtn) studentAffairsBtn.classList.add('hidden');
   document.getElementById('studentAffairsDashboardCard')?.classList.add('hidden');
   if (teacherTimetableBtn) teacherTimetableBtn.classList.add('hidden');
+  // Discard the embedded academic admin workspace on logout. The iframe can
+  // otherwise retain previously rendered school-wide results in its document
+  // even after the parent app has moved to a different principal.
+  document.getElementById('sec-academic-control')?.classList.add('hidden');
+  document.getElementById('tab-academic-control')?.classList.add('hidden');
+  const academicControlFrame = document.getElementById('academicControlFrame');
+  if (academicControlFrame) {
+    academicControlFrame.src = 'about:blank';
+    delete academicControlFrame.dataset.loaded;
+  }
+  document.getElementById('adminModal')?.classList.add('hidden');
+  document.getElementById('adminContentSection')?.classList.add('hidden');
+  document.getElementById('adminAuthSection')?.classList.remove('hidden');
   teacherPortalCanAccess = false;
   teacherTimetableData = null;
   if (teacherReserveNoticeRefreshTimer) { clearInterval(teacherReserveNoticeRefreshTimer); teacherReserveNoticeRefreshTimer = null; }
@@ -12931,13 +12975,22 @@ function switchAdminTab(tab) {
   const has = (k) => k === 'timetable' ? (isA || timetableCanAccess) : k === 'reports' ? (isA || canAccessAnyReport()) : canAccessAdminTab(k, activeUser);
   const canDashboard = isA || hasDashboardPermission(activeUser) || has('studstats');
   const canBeneficiaries = isA || (hasDashboardPermission(activeUser) && (!!activeUser?.permissions?.teachers || !!activeUser?.permissions?.students));
+  const canManageAcademicControl = isGeneralAdminUser(activeUser);
+  document.getElementById('tab-academic-control')?.classList.toggle('hidden', !canManageAcademicControl);
+  if (tab === 'academic-control' && !canManageAcademicControl) { showToast('مركز قيادة التحصيل متاح لمدير النظام العام فقط.', 'error'); return; }
   if (tab === 'timetable' && !isGeneralAdminUser(activeUser) && !timetableCanAccess) { showToast('لا تملك صلاحية منظومة الجداول والاحتياط.', 'error'); return; }
-  if (tab === 'dashboard' ? !canDashboard : tab === 'beneficiaries' ? !canBeneficiaries : !has(tab)) return;
+  if (tab === 'dashboard' ? !canDashboard : tab === 'beneficiaries' ? !canBeneficiaries : tab === 'academic-control' ? !canManageAcademicControl : !has(tab)) return;
   document.getElementById('sec-dashboard')?.classList.add('hidden');
   document.getElementById('sec-beneficiaries')?.classList.add('hidden');
   document.getElementById('saAssignmentsPanel')?.classList.add('hidden');
   document.getElementById('saAdmin')?.classList.add('hidden');
   document.getElementById('sec-timetable')?.classList.add('hidden');
+  document.getElementById('sec-academic-control')?.classList.add('hidden');
+  const academicTabButton = document.getElementById('tab-academic-control');
+  if (academicTabButton) {
+    academicTabButton.className = 'admin-tab menu-tab-btn flex items-center justify-center gap-2 p-3 rounded-xl border border-amber-300 bg-gradient-to-l from-slate-950 via-blue-950 to-teal-900 text-white shadow-md font-black';
+    academicTabButton.classList.toggle('hidden', !canManageAcademicControl);
+  }
   const timetableTabButton = document.getElementById('tab-timetable');
   if (timetableTabButton) timetableTabButton.className = 'admin-tab menu-tab-btn flex items-center justify-center gap-2 p-3 rounded-xl border border-cyan-200 dark:border-cyan-800 bg-white dark:bg-slate-800 shadow-sm font-bold text-slate-700 dark:text-white';
   const beneficiaryTab = document.getElementById('tab-beneficiaries');
@@ -12971,6 +13024,14 @@ function switchAdminTab(tab) {
     if (canAccessReport('reportSubstitutionDistribution')) { initSubstitutionDistributionReport(); loadSubstitutionDistributionReport(true); }
   }
   if (tab === 'timetable') { timetableSwitchDashboardTab('settings'); if (isGeneralAdminUser(activeUser)) timetableResumeWeeklyDraft(); }
+  if (tab === 'academic-control') {
+    if (academicTabButton) academicTabButton.className = 'admin-tab menu-tab-btn flex items-center justify-center gap-2 p-3 rounded-xl border border-amber-400 bg-gradient-to-l from-slate-950 via-blue-950 to-teal-900 text-white shadow-lg font-black ring-1 ring-amber-200';
+    const frame = document.getElementById('academicControlFrame');
+    if (frame && frame.dataset.loaded !== 'true') {
+      frame.src = 'academic-performance/academic-performance.html?mode=admin&embed=1';
+      frame.dataset.loaded = 'true';
+    }
+  }
 }
 /* ============ Students admin ============ */
 function populateAdminClassSelect() { const s = document.getElementById('adminClassSelect'); if (!s) return; const c = s.value; s.innerHTML = ''; sortClassesList(db.classes).forEach(x => s.innerHTML += `<option value="${escapeHtml(x)}">${escapeHtml(formatClassName(x))}</option>`); s.value = db.classes.includes(c) ? c : (db.classes[0] || ''); }
@@ -13816,7 +13877,15 @@ function openPermissionsModal(idx) {
   document.getElementById('perm_p_admin').checked = readEditableTeacherPermission(p, 'admin', false);
   document.getElementById('perm_p_adminRecords').checked = p.additionalAdmin === true && p.additionalAdminOverrides && typeof p.additionalAdminOverrides.adminRecords === 'boolean' ? p.additionalAdminOverrides.adminRecords : p.adminRecords === true;
   const academicPerformanceInput = document.getElementById('perm_p_academicPerformance');
+  const academicPerformanceScopeInput = document.getElementById('perm_p_academicPerformanceScope');
   academicPerformanceInput.checked = readEditableTeacherPermission(p, 'academicPerformance', false);
+  academicPerformanceScopeInput.value = p.academicPerformanceScope === 'school_read' ? 'school_read' : 'assigned';
+  academicPerformanceInput.disabled = !isGeneralAdminUser(activeUser);
+  academicPerformanceScopeInput.disabled = !isGeneralAdminUser(activeUser) || !academicPerformanceInput.checked;
+  academicPerformanceInput.onchange = () => {
+    academicPerformanceScopeInput.disabled = !isGeneralAdminUser(activeUser) || !academicPerformanceInput.checked;
+    if (!academicPerformanceInput.checked) academicPerformanceScopeInput.value = 'assigned';
+  };
   const examPermissionOverrides = p.additionalAdmin === true && p.additionalAdminOverrides && typeof p.additionalAdminOverrides === 'object' ? p.additionalAdminOverrides : {};
   const examViewExplicit = (p.additionalAdmin === true && Object.prototype.hasOwnProperty.call(examPermissionOverrides, 'examFinalView')) || Object.prototype.hasOwnProperty.call(p, 'examFinalView');
   const examControlExplicit = (p.additionalAdmin === true && Object.prototype.hasOwnProperty.call(examPermissionOverrides, 'examFinalControl')) || Object.prototype.hasOwnProperty.call(p, 'examFinalControl');
@@ -13877,7 +13946,12 @@ async function saveTeacherPermissions() {
     showToast('تعذر تحميل الصلاحية السابقة للكنترول. لم يتم حفظ التغييرات لتجنب إلغاء وصول قائم دون قصد.', 'error');
     return;
   }
-  nextPermissions.academicPerformance = document.getElementById('perm_p_academicPerformance').checked;
+  if (isGeneralAdminUser(activeUser)) {
+    nextPermissions.academicPerformance = document.getElementById('perm_p_academicPerformance').checked;
+    nextPermissions.academicPerformanceScope = nextPermissions.academicPerformance
+      ? (document.getElementById('perm_p_academicPerformanceScope').value === 'school_read' ? 'school_read' : 'assigned')
+      : 'assigned';
+  }
   nextPermissions.examFinalControl = examControlInput.checked;
   nextPermissions.examFinalView = document.getElementById('perm_p_examFinalView').checked || nextPermissions.examFinalControl;
   if (nextPermissions.additionalAdmin === true) {
@@ -13937,7 +14011,14 @@ async function addCustomUser() {
   if (!name) { showToast('أدخل الاسم.', 'error'); return; }
   if ((db.customUsers || []).some(u => u.name === name) || db.teachers.some(t => t.name === name)) { showToast('مستخدم.', 'error'); return; }
   try {
-    const pin = await generateUniquePin(); const rec = await createPinRecord(pin);
+    // Credential creation is an online, server-authorized action. Never queue a
+    // new account in the generic school-data sync path or expose PIN material there.
+    const token = appAuthSession?.token || readAppAuthToken();
+    if (!token) throw new Error('يلزم تسجيل الدخول الآمن قبل إنشاء حساب المستخدم.');
+    const pin = await generateUniquePin();
+    const rec = await createPinRecord(pin);
+    const allowAcademicRead = isGeneralAdminUser(activeUser) &&
+      document.getElementById('perm_academicPerformance').checked;
     const permissions = {
       studstats: document.getElementById('perm_studstats').checked,
       behaviorstats: document.getElementById('perm_behaviorstats').checked,
@@ -13949,22 +14030,109 @@ async function addCustomUser() {
       alerts: document.getElementById('perm_alerts').checked,
       reports: document.getElementById('perm_reports').checked,
       sync: document.getElementById('perm_sync').checked,
-      security: document.getElementById('perm_security').checked
+      security: document.getElementById('perm_security').checked,
+      academicPerformance: allowAcademicRead,
+      academicPerformanceScope: allowAcademicRead ? 'school_read' : 'assigned'
     };
+    const created = await appAuthRequest({
+      action: 'admin_create_beneficiary',
+      principal_name: name,
+      principal_role: 'custom',
+      permissions,
+      pin_hash: rec.hash,
+      pin_salt: rec.salt
+    }, token);
+    if (created?.ok !== true) throw new Error('لم يؤكد الخادم إنشاء حساب المستخدم.');
+
+    // Reflect only the server-confirmed account in the UI/cache. It is not
+    // marked dirty, so a later offline sync cannot overwrite its permissions.
     db.customUsers.push({ name, pin_hash: rec.hash, pin_salt: rec.salt, permissions });
-    dirtySets.teachers.add(name);
-    const s = await saveSystemDataToCloud();
+    dirtySets.teachers.delete(name);
+    try {
+      const localCacheSaved = saveToLocalStorageSafe();
+      const durableSaved = await persistOfflineState();
+      if (!localCacheSaved && !durableSaved) {
+        console.warn('Custom beneficiary was created on the server, but its local cache could not be persisted.');
+      }
+    } catch (cacheError) {
+      console.warn('Custom beneficiary local cache persistence failed after server creation:', cacheError);
+    }
     renderCustomUsersList();
     document.getElementById('newCustomUserName').value = '';
     showPinModal(name, pin);
-    showToast(s ? 'تم!' : 'حُفظ محلياً.', s ? 'success' : 'info');
-  } catch(e) { console.error(e); showToast('تعذر.', 'error'); }
+    showToast('تم إنشاء حساب المستخدم وحفظه على الخادم.', 'success');
+  } catch(e) {
+    console.error('Custom beneficiary creation failed:', e);
+    showToast(e?.message || 'تعذر إنشاء حساب المستخدم؛ لم يُعتمد الإنشاء.', 'error');
+  }
 }
 function renderCustomUsersList() {
   const c = document.getElementById('customUsersList'); if (!c) return;
+  const academicEntry = document.getElementById('perm_academicPerformance');
+  const academicScope = document.getElementById('perm_academicPerformanceScope');
+  if (academicEntry) academicEntry.disabled = !isGeneralAdminUser(activeUser);
+  if (academicScope) academicScope.disabled = !isGeneralAdminUser(activeUser) || !academicEntry?.checked;
+  if (academicEntry && academicScope) academicEntry.onchange = () => {
+    academicScope.disabled = !isGeneralAdminUser(activeUser) || !academicEntry.checked;
+    academicScope.value = 'school_read';
+  };
   c.innerHTML = '';
   if (!db.customUsers || db.customUsers.length === 0) { c.innerHTML = `<div class="text-center py-4 text-slate-400 text-xs font-bold">لا مستخدمون.</div>`; return; }
-  db.customUsers.forEach((u, i) => { const d = document.createElement('div'); d.className = 'p-3.5 flex justify-between items-center gap-2 border-b border-slate-100'; d.innerHTML = `<div class="font-extrabold text-xs sm:text-sm">${escapeHtml(u.name)}<small class="block mt-1 text-[10px] ${u.permissions?.morningAssemblyLateness === true ? 'text-fuchsia-700' : 'text-slate-400'}">${u.permissions?.morningAssemblyLateness === true ? 'صلاحية التأخر مفعلة' : 'صلاحية التأخر غير مفعلة'}</small></div><div class="flex gap-2"><button onclick="toggleCustomMorningAssemblyPermission(${i})" class="text-fuchsia-700 text-[10px] font-bold px-3 py-1.5 bg-fuchsia-50 rounded-xl border border-fuchsia-100">الصلاحية</button><button onclick="deleteCustomUser(${i})" class="text-red-600 text-xs font-bold px-3 py-1.5 bg-red-50 rounded-xl">حذف</button></div>`; c.appendChild(d); });
+  db.customUsers.forEach((u, i) => {
+    const d = document.createElement('div'); d.className = 'p-3.5 flex flex-wrap justify-between items-center gap-2 border-b border-slate-100';
+    const academicStatus = u.permissions?.academicPerformance === true
+      ? (u.permissions?.academicPerformanceScope === 'school_read' ? 'اطلاع شامل — قراءة فقط' : 'اطلاع حسب النطاق')
+      : 'دخول التحصيل غير ممنوح';
+    d.innerHTML = `<div class="font-extrabold text-xs sm:text-sm">${escapeHtml(u.name)}<small class="block mt-1 text-[10px] ${u.permissions?.morningAssemblyLateness === true ? 'text-fuchsia-700' : 'text-slate-400'}">${u.permissions?.morningAssemblyLateness === true ? 'صلاحية التأخر مفعلة' : 'صلاحية التأخر غير مفعلة'}</small><small class="block mt-1 text-[10px] text-emerald-700 dark:text-emerald-300">${academicStatus}</small></div><div class="flex flex-wrap gap-2"><button onclick="toggleCustomMorningAssemblyPermission(${i})" class="text-fuchsia-700 text-[10px] font-bold px-3 py-1.5 bg-fuchsia-50 rounded-xl border border-fuchsia-100">صلاحية التأخر</button><button onclick="editCustomAcademicPermissions(${i})" class="text-emerald-800 dark:text-emerald-200 text-[10px] font-bold px-3 py-1.5 bg-emerald-50 dark:bg-emerald-950/50 rounded-xl border border-emerald-100 dark:border-emerald-900" ${isGeneralAdminUser(activeUser) ? '' : 'disabled'}>صلاحيات التحصيل</button><button onclick="deleteCustomUser(${i})" class="text-red-600 text-xs font-bold px-3 py-1.5 bg-red-50 rounded-xl">حذف</button></div>`;
+    c.appendChild(d);
+  });
+}
+async function editCustomAcademicPermissions(idx) {
+  if (!isGeneralAdminUser(activeUser)) { showToast('إدارة صلاحيات التحصيل لمدير النظام العام فقط.', 'error'); return; }
+  const user = db.customUsers[idx]; if (!user) return;
+  const permissions = user.permissions && typeof user.permissions === 'object' ? user.permissions : {};
+  const modal = document.createElement('div');
+  modal.className = 'fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/70 p-3 backdrop-blur-sm';
+  modal.dir = 'rtl';
+  modal.innerHTML = `<div class="w-full max-w-lg rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 shadow-2xl space-y-4">
+    <div class="flex items-center justify-between gap-3"><div><span class="text-[10px] font-black text-amber-600">إدارة المستفيدين • الصلاحيات</span><h3 class="mt-1 text-lg font-black text-slate-900 dark:text-white">صلاحيات التحصيل — ${escapeHtml(user.name)}</h3></div><button type="button" data-close class="rounded-xl bg-slate-100 dark:bg-slate-800 px-3 py-2 text-slate-600 dark:text-slate-200">×</button></div>
+    <label class="flex items-start gap-3 rounded-2xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 p-3 text-sm font-bold text-slate-900 dark:text-white"><input data-entry type="checkbox" class="mt-1 accent-emerald-700"> السماح بدخول منظومة التحصيل الدراسي</label>
+    <label class="block text-xs font-bold text-slate-700 dark:text-slate-200">نطاق الاطلاع<select data-scope class="mt-2 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-3 text-xs" disabled><option value="school_read">جميع الصفوف والمواد — اطلاع فقط</option></select></label>
+    <p class="text-[11px] leading-6 text-slate-500 dark:text-slate-300">الاطلاع الشامل يعرض النتائج المعتمدة والتقارير والرسوم فقط، ولا يمنح رفعاً أو تعديلاً أو اعتماداً أو إدارة إعدادات.</p>
+    <div class="flex flex-wrap justify-end gap-2"><button data-cancel type="button" class="rounded-xl bg-slate-100 dark:bg-slate-800 px-4 py-2.5 text-xs font-bold text-slate-700 dark:text-slate-200">إلغاء</button><button data-save type="button" class="rounded-xl bg-emerald-700 px-5 py-2.5 text-xs font-bold text-white shadow-md">حفظ الصلاحيات</button></div>
+  </div>`;
+  const entry = modal.querySelector('[data-entry]'), scope = modal.querySelector('[data-scope]'), save = modal.querySelector('[data-save]');
+  entry.checked = permissions.academicPerformance === true;
+  // Custom accounts have no personal timetable identity; their supported
+  // academic scope is the explicitly granted, read-only school-wide view.
+  scope.value = 'school_read';
+  scope.disabled = !entry.checked;
+  entry.addEventListener('change', () => { scope.disabled = !entry.checked; scope.value = 'school_read'; });
+  const close = () => modal.remove();
+  modal.querySelector('[data-close]').addEventListener('click', close);
+  modal.querySelector('[data-cancel]').addEventListener('click', close);
+  save.addEventListener('click', async () => {
+    const nextPermissions = { ...permissions,
+      academicPerformance: entry.checked,
+      academicPerformanceScope: entry.checked ? 'school_read' : 'assigned'
+    };
+    save.disabled = true;
+    try {
+      const token = appAuthSession?.token || readAppAuthToken();
+      if (!token) throw new Error('يلزم تسجيل الدخول الآمن قبل تعديل صلاحيات المستخدم.');
+      await appAuthRequest({ action: 'admin_update_beneficiary', principal_name: user.name, principal_role: 'custom', permissions: nextPermissions }, token);
+      user.permissions = nextPermissions;
+      dirtySets.teachers.delete(user.name);
+      saveToLocalStorageSafe();
+      await persistOfflineState();
+      renderCustomUsersList();
+      showToast('تم حفظ صلاحيات التحصيل للمستخدم المخصص.', 'success');
+      close();
+    } catch (error) {
+      showToast(error?.message || 'تعذر حفظ الصلاحيات؛ لم يُعتمد التغيير.', 'error');
+    } finally { save.disabled = false; }
+  });
+  document.body.appendChild(modal);
 }
 async function toggleCustomMorningAssemblyPermission(idx) {
   const user = db.customUsers[idx]; if (!user) return;

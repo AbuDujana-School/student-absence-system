@@ -27,8 +27,12 @@ on:
       - "supabase/migrations/20261223350000_academic_improvement_plan_lifecycle.sql"
       - "supabase/migrations/20261223360000_academic_report_snapshot_archive.sql"
       - "supabase/migrations/20261223370000_academic_supervisor_read_scope.sql"
+      - "supabase/migrations/20261224010000_academic_performance_school_read_only_boundary.sql"
+      - "supabase/migrations/20261224020000_academic_performance_grade_toppers.sql"
       - "index.html"
       - "supabase/tests/academic_performance_schema_test.sql"
+      - "supabase/tests/academic_performance_read_scope_test.sql"
+      - "supabase/tests/academic_performance_grade_toppers_test.sql"
       - ".github/scripts/bootstrap-academic-performance-test-db.sql"
       - ".github/workflows/academic-performance-foundation.yml"
   workflow_dispatch:
@@ -89,12 +93,16 @@ jobs:
           git fetch origin main
           git merge-base origin/main HEAD >/dev/null
           if git diff --name-only origin/main...HEAD | grep -Fqx 'index.html'; then
-            # Only the dedicated entry button and permission bridge may be added to the main page.
-            git diff --numstat origin/main...HEAD -- index.html | awk 'BEGIN{ok=0} {if ($1<=60 && $2<=10) ok=1} END{exit !ok}'
+            # Only the academic entry button, the General-Admin control-center
+            # tab, and the beneficiary permission bridge may be added to the main page.
+            git diff --numstat origin/main...HEAD -- index.html | awk 'BEGIN{ok=0} {if ($1<=180 && $2<=10) ok=1} END{exit !ok}'
             grep -q 'id="academicPerformanceBtn"' index.html
             grep -q 'function canAccessAcademicPerformance' index.html
             grep -q "academicPerformance: false" index.html
             grep -q "perm_p_academicPerformance" index.html
+            grep -q "academicPerformanceScope" index.html
+            grep -q 'id="tab-academic-control"' index.html
+            grep -q 'function editCustomAcademicPermissions' index.html
           fi
 
   isolated-database-schema:
@@ -172,5 +180,13 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223360000_academic_report_snapshot_archive.sql
       - name: Add explicit read-only academic supervisor scopes
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223370000_academic_supervisor_read_scope.sql
+      - name: Enforce General-Admin-only academic writes and explicit school-wide read scope
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261224010000_academic_performance_school_read_only_boundary.sql
       - name: Verify RLS, private source storage, immutable snapshots, RPC grants, matching, approval, identity and version replacement
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/academic_performance_schema_test.sql
+      - name: Add official grade-wide toppers ranking from approved raw subject scores
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261224020000_academic_performance_grade_toppers.sql
+      - name: Verify delegated read scope and legacy teacher write-grant isolation
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/academic_performance_read_scope_test.sql
+      - name: Verify grade-wide raw-total rankings, certificate detail and delayed Grade 12 readiness
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/academic_performance_grade_toppers_test.sql
