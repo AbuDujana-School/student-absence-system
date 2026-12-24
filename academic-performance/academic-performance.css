@@ -483,3 +483,72 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
  .ap-heatmap-table{min-width:510px}
 }
 @media(max-width:360px){.ap-grade-visual{grid-template-columns:1fr}.ap-grade-donut{grid-template-columns:100px minmax(0,1fr);align-items:center}.ap-grade-donut svg{width:100px}}
+
+
+/* Grade-wide honours board and printable academic certificate */
+.ap-topper-toolbar{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:13px 0}
+.ap-topper-toolbar label{display:grid;gap:7px;min-width:260px;color:#506b72;font-size:10px;font-weight:900}
+.ap-topper-toolbar select{min-height:43px;padding:9px 12px;border:1px solid #d8e4dd;border-radius:11px;background:#fff;color:#31515b;font-size:11px}
+.ap-topper-toolbar .ap-primary{min-width:150px}
+.ap-topper-progress{margin:12px 0;padding:12px 14px;border:1px solid #e6dfca;border-radius:12px;background:#fffaf0;color:#765c2e;font-size:10px;line-height:1.8}
+.ap-topper-progress ul{margin:7px 0 0;padding-right:18px}
+.ap-topper-progress li{margin:2px 0}
+.ap-topper-more{display:block;margin:13px auto 0;min-width:180px}
+.ap-topper-table-wrap{width:100%;overflow:auto;border:1px solid #e1eae4;border-radius:13px;background:#fff}
+.ap-topper-table{width:100%;min-width:650px;border-collapse:collapse;text-align:right}
+.ap-topper-table th{padding:11px 12px;background:#edf4ef;color:#345b60;font-size:10px;white-space:nowrap}
+.ap-topper-table td{padding:10px 12px;border-top:1px solid #e8efeb;color:#3e5d66;font-size:10px}
+.ap-topper-table tbody tr:hover{background:#f6faf7}
+.ap-topper-position{width:56px;text-align:center;color:#a17a37!important;font-weight:1000;font-variant-numeric:tabular-nums}
+.ap-topper-student-button{padding:0;border:0;background:transparent;color:#155d50;font:inherit;font-weight:1000;text-align:right;text-decoration:underline;text-decoration-color:#b7d1c2;text-underline-offset:3px;cursor:pointer}
+.ap-topper-student-button:hover{color:#a07831}
+.ap-topper-total{color:#173f4b!important;font-weight:1000;font-size:12px!important;font-variant-numeric:tabular-nums}
+.ap-topper-percentage{color:#617a7d;font-weight:900;font-variant-numeric:tabular-nums}
+.ap-topper-certificate{position:relative;margin-top:18px;padding:28px;border:1px solid #d8c99e;border-radius:16px;background:linear-gradient(180deg,#fffefa,#fff);color:#294b55}
+.ap-cert-header{display:grid;grid-template-columns:65px minmax(0,1fr) 76px;gap:16px;align-items:center;text-align:center}
+.ap-cert-emblem{display:grid;width:58px;height:58px;place-items:center;border:2px solid #c5a65c;border-radius:50%;background:#f8f3e5;color:#9c7938;font-size:25px}
+.ap-cert-school p{margin:0 0 5px;color:#6d7d7c;font-size:10px;font-weight:900}
+.ap-cert-school h2{margin:0;color:#173d4a;font-size:17px;font-weight:1000}
+.ap-cert-school h3{margin:8px 0 0;color:#9a7735;font-size:14px;font-weight:1000}
+.ap-cert-rank{display:grid;gap:3px;justify-items:center;align-content:center;width:68px;height:68px;border:1px solid #d7c18b;border-radius:50%;background:#fbf7eb;color:#88682b}
+.ap-cert-rank span{font-size:8px;font-weight:900}
+.ap-cert-rank strong{font-size:25px;line-height:1;font-variant-numeric:tabular-nums}
+.ap-cert-rule{height:3px;margin:17px 0;background:linear-gradient(90deg,transparent,#c7a65c 18%,#0e6554 50%,#c7a65c 82%,transparent)}
+.ap-cert-intro{margin:15px 0;color:#5e7475;font-size:11px;line-height:2;text-align:center}
+.ap-cert-student{display:grid;grid-template-columns:120px minmax(0,1fr) 130px minmax(0,1fr);gap:10px 14px;align-items:center;margin:18px 0;padding:14px;border:1px solid #e7e2d3;border-radius:12px;background:#fdfbf5}
+.ap-cert-student span{color:#7b8985;font-size:9px;font-weight:900}
+.ap-cert-student strong{color:#244d56;font-size:11px;font-weight:1000}
+.ap-cert-table-wrap{width:100%;overflow:auto}
+.ap-cert-table{width:100%;border-collapse:collapse;text-align:right}
+.ap-cert-table th,.ap-cert-table td{padding:10px 11px;border:1px solid #e3e7df;font-size:10px}
+.ap-cert-table thead th{background:#eff4ed;color:#365a55;font-weight:1000}
+.ap-cert-table tbody td{color:#425f65}
+.ap-cert-table tfoot th{background:#f8f2e3;color:#765d2c;font-weight:1000}
+.ap-cert-footnote{margin:12px 0;color:#81908a;font-size:9px;line-height:1.8}
+.ap-cert-signatures{display:flex;justify-content:space-between;gap:20px;margin-top:30px;padding-top:12px;border-top:1px solid #ded6bd;color:#75827c;font-size:9px;font-weight:900}
+.ap-cert-actions{display:flex;justify-content:center;gap:9px;flex-wrap:wrap;margin-top:18px}
+@media(max-width:680px){
+ .ap-topper-toolbar{align-items:stretch;flex-direction:column}
+ .ap-topper-toolbar label{min-width:0}
+ .ap-topper-toolbar .ap-primary{width:100%}
+ .ap-topper-certificate{padding:16px}
+ .ap-cert-header{grid-template-columns:44px minmax(0,1fr) 52px;gap:7px}
+ .ap-cert-emblem{width:40px;height:40px;font-size:18px}
+ .ap-cert-school h2{font-size:11px}
+ .ap-cert-school h3{font-size:11px}
+ .ap-cert-school p{font-size:8px}
+ .ap-cert-rank{width:48px;height:48px}
+ .ap-cert-rank strong{font-size:18px}
+ .ap-cert-student{grid-template-columns:95px minmax(0,1fr);gap:8px}
+ .ap-cert-table th,.ap-cert-table td{padding:7px 6px;font-size:8px;white-space:nowrap}
+}
+@media print{
+ body.ap-print-toppers *{visibility:hidden!important}
+ body.ap-print-toppers #topperCertificate,
+ body.ap-print-toppers #topperCertificate *{visibility:visible!important}
+ body.ap-print-toppers #topperCertificate{display:block!important;position:absolute!important;inset:0!important;width:100%!important;margin:0!important;padding:14mm!important;border:0!important;border-radius:0!important;box-shadow:none!important}
+ body.ap-print-toppers #topperCertificate .no-print{display:none!important}
+ body.ap-print-toppers .ap-cert-school h2{font-size:16pt!important}
+ body.ap-print-toppers .ap-cert-school h3{font-size:13pt!important}
+ body.ap-print-toppers .ap-cert-table th,body.ap-print-toppers .ap-cert-table td{font-size:10pt!important;padding:9pt!important}
+}
