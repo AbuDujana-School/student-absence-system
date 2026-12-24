@@ -507,3 +507,100 @@ comment on function public.admin_manage_beneficiary_academic_guarded(
   text, text, text, jsonb, text, text, boolean
 ) is
   'Atomically protects General-System-Admin-owned academic entry, read-scope and exact class-subject additions before updating or deleting beneficiaries.';
+
+
+-- Keep read-only improvement-plan visibility inside the same exact class-subject
+-- boundary. A class/subject-wide plan is visible to a teacher only when their
+-- explicit scope covers every current timetable pair for that plan's dimension.
+create or replace function public.academic_performance_list_improvement_plans_scoped(
+  p_period_id uuid,
+  p_allowed_class_names text[] default null,
+  p_allowed_subject_names text[] default null,
+  p_allowed_class_subjects text[] default null,
+  p_is_schoolwide_reader boolean default false
+)
+returns jsonb
+language sql
+stable
+security invoker
+set search_path = pg_catalog
+as $$
+  with current_options as (
+    select option_row.class_name, option_row.subject_name, option_row.key
+      from jsonb_to_recordset(
+        coalesce(public.academic_performance_get_current_timetable_pairs()->'options', '[]'::jsonb)
+      ) as option_row(class_name text, subject_name text, key text)
+  ),
+  visible_plans as (
+    select plan.*
+      from academic_performance.academic_improvement_plans plan
+     where plan.academic_period_id = p_period_id
+       and (
+         coalesce(p_is_schoolwide_reader, false)
+         or (
+           plan.scope_type = 'class'
+           and plan.scope_key = any(coalesce(p_allowed_class_names, '{}'::text[]))
+           and exists (
+             select 1 from current_options option_row
+              where option_row.class_name = plan.scope_key
+           )
+           and not exists (
+             select 1 from current_options option_row
+              where option_row.class_name = plan.scope_key
+                and not option_row.key = any(coalesce(p_allowed_class_subjects, '{}'::text[]))
+           )
+         )
+         or (
+           plan.scope_type = 'subject'
+           and plan.scope_key = any(coalesce(p_allowed_subject_names, '{}'::text[]))
+           and exists (
+             select 1 from current_options option_row
+              where option_row.subject_name = plan.scope_key
+           )
+           and not exists (
+             select 1 from current_options option_row
+              where option_row.subject_name = plan.scope_key
+                and not option_row.key = any(coalesce(p_allowed_class_subjects, '{}'::text[]))
+           )
+         )
+       )
+  )
+  select jsonb_build_object(
+    'plans', coalesce(jsonb_agg(
+      jsonb_build_object(
+        'id', p.id, 'academic_period_id', p.academic_period_id,
+        'scope_type', p.scope_type, 'scope_key', p.scope_key,
+        'title', p.title, 'focus_area', p.focus_area,
+        'baseline_snapshot', p.baseline_snapshot, 'target_snapshot', p.target_snapshot,
+        'status', p.status, 'created_by', p.created_by, 'created_at', p.created_at,
+        'approved_by', p.approved_by, 'approved_at', p.approved_at,
+        'actions', coalesce((
+          select jsonb_agg(jsonb_build_object(
+            'id', a.id, 'action_title', a.action_title,
+            'action_description', a.action_description, 'responsible_name', a.responsible_name,
+            'due_date', a.due_date, 'status', a.status, 'result_note', a.result_note,
+            'created_by', a.created_by, 'created_at', a.created_at,
+            'evidence', coalesce((
+              select jsonb_agg(jsonb_build_object(
+                'id', e.id, 'evidence_type', e.evidence_type, 'evidence_note', e.evidence_note,
+                'recorded_by', e.recorded_by, 'recorded_at', e.recorded_at
+              ) order by e.recorded_at)
+                from academic_performance.academic_plan_evidence e
+               where e.plan_action_id = a.id
+            ), '[]'::jsonb)
+          ) order by a.created_at, a.id)
+            from academic_performance.academic_plan_actions a
+           where a.plan_id = p.id
+        ), '[]'::jsonb)
+      ) order by p.created_at desc, p.id
+    ), '[]'::jsonb)
+  )
+    from visible_plans p;
+$$;
+
+revoke all on function public.academic_performance_list_improvement_plans_scoped(
+  uuid, text[], text[], text[], boolean
+) from public, anon, authenticated;
+grant execute on function public.academic_performance_list_improvement_plans_scoped(
+  uuid, text[], text[], text[], boolean
+) to service_role;
