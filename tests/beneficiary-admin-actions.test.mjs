@@ -83,7 +83,7 @@ test("Edge Function requires a verified administrator session and calls the rest
   const handler = edge.slice(start, end);
   assert.match(handler, /readAuthorizedAppSession/);
   assert.match(handler, /canManageBeneficiaries/);
-  assert.match(handler, /db\.rpc\("admin_manage_beneficiary"/);
+  assert.match(handler, /db\.rpc\("admin_manage_beneficiary_academic_guarded"/);
   assert.match(handler, /لا يمكن حذف الحساب المستخدم حالياً/);
 });
 
