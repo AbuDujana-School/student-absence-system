@@ -122,6 +122,19 @@ async function authenticate(req:Request,action:string):Promise<Context|null>{
    classSubjects:stringArray(schoolScope.class_subjects),
    timetableVersionId:typeof schoolScope.active_timetable_id==="string"?schoolScope.active_timetable_id:null
   };
+ }else if(!principal.isGeneralAdmin&&(principal.type==="teacher"||principal.type==="admin")&&grant?.can_view===true){
+  // Legacy subject-leader grants must not widen a teacher's visibility.
+  const {data:teacherScope,error:teacherScopeError}=await db.rpc("academic_performance_get_timetable_scope",{
+   p_timetable_version_id:null,p_teacher_name:principal.name,p_is_general_admin:false,
+   p_is_subject_leader:false,p_allowed_subject_names:[]
+  });
+  if(teacherScopeError||!record(teacherScope))throw new Error("تعذر تحميل نطاق تكليفات المعلم من الجدول المدرسي.");
+  scope={
+   canView:true,canImport:false,canApprove:false,canManageAccess:false,schoolRead:false,
+   classes:stringArray(teacherScope.classes),subjects:stringArray(teacherScope.subjects),
+   classSubjects:stringArray(teacherScope.class_subjects),
+   timetableVersionId:typeof teacherScope.active_timetable_id==="string"?teacherScope.active_timetable_id:null
+  };
  }
  return{principal,grant,scope,archive};
 }
