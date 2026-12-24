@@ -16,7 +16,8 @@ function section(source, start, end) {
 }
 
 test("sensitive sync reads are routed through the authenticated app-data gateway", () => {
-  assert.match(html, /APP_DATA_GATEWAY_READ_TABLES\s*=\s*new Set\(\["students", "attendance", "behaviors", "teachers", "school_settings", "duty_reports"\]\)/);
+  assert.match(html, /APP_DATA_GATEWAY_READ_TABLES\s*=\s*new Set\(\["students", "attendance", "behaviors"\]\)/);
+  assert.match(html, /for \(const table of \["teachers", "school_settings", "duty_reports"\]\) APP_DATA_GATEWAY_READ_TABLES\.add\(table\)/);
   const fetch = section(html, "async function fetchAllPaginated(", "/* ============ Duty helpers ============ */");
   assert.match(fetch, /action:\s*"app_data_gateway_read"/);
   assert.match(fetch, /tableName === "teachers" \? \{ teacher_directory: true \} : \{\}/);
