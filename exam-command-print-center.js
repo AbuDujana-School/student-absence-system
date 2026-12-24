@@ -3627,26 +3627,23 @@
       : 'اختر يوماً من الأيام المتاحة أو نطاقاً يحتوي أيام اختبارات أو تفريغ معتمدة.';
   }
   function renderOfficialPrintSingleDates(preferredDate) {
-    var host = document.getElementById('official-print-date-days');
     var valueInput = document.getElementById('official-print-date-single');
     var section = document.getElementById('official-print-center-controls');
-    if (!host || !valueInput) return;
+    if (!valueInput) return;
+    // Single-day printing reuses the actual WhatsApp day choice. The selected
+    // print date remains separate, but follows that button only while single
+    // mode is active. No WhatsApp message or sharing logic is changed.
     var available = availableOfficialPrintDates();
     var choices = whatsappDailyDates().filter(function (date) {
       return available.includes(date);
     });
     if (!choices.length) choices = available.slice();
-    var selected = val(preferredDate || (section && section.dataset.officialPrintSelectedDate) || valueInput.value);
+    var selected = val(preferredDate ||
+      (section && section.dataset.whatsappSelectedDate) ||
+      (section && section.dataset.officialPrintSelectedDate) || valueInput.value);
     if (!choices.includes(selected)) selected = choices[0] || '';
     valueInput.value = selected;
     if (section) section.dataset.officialPrintSelectedDate = selected;
-    host.innerHTML = choices.map(function (date) {
-      var active = date === selected;
-      return '<button type="button" data-official-print-date="' + esc(date) +
-        '" aria-pressed="' + String(active) + '" class="rounded-lg border px-3 py-2 text-xs font-extrabold ' +
-        (active ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-slate-300 bg-white text-slate-800') +
-        '">' + esc(dayName(date) + ' — ' + displayDate(date)) + '</button>';
-    }).join('');
   }
   function whatsappDailyDatesFromSnapshot() {
     // Derive the daily-message window from the active official schedule. Keep
@@ -4028,6 +4025,10 @@
     var selected = preferredDate || section.dataset.whatsappSelectedDate || '';
     if (!dates.includes(selected)) selected = dates[0] || '';
     section.dataset.whatsappSelectedDate = selected;
+    var printMode = document.getElementById('official-print-date-mode');
+    if (printMode && printMode.value === 'single') {
+      renderOfficialPrintSingleDates(selected);
+    }
     daysHost.innerHTML = dates.map(function (date) {
       var active = date === selected;
       var item = savedByDate.get(date);
@@ -4642,9 +4643,8 @@
             '<option value="single">يوم واحد محدد</option>' +
             '<option value="range">من تاريخ إلى تاريخ</option>' +
           '</select>' +
-          '<div id="official-print-date-single-wrap" class="hidden space-y-2"><span class="block text-xs font-bold text-slate-700">اختر اليوم من أزرار الأيام نفسها المستخدمة في الرسائل اليومية</span>' +
-            '<input id="official-print-date-single" type="hidden" value="">' +
-            '<div id="official-print-date-days" class="flex flex-wrap gap-2" aria-label="أيام الطباعة المتاحة"></div></div>' +
+          '<div id="official-print-date-single-wrap" class="hidden space-y-2"><span class="block text-xs font-bold text-slate-700">اختر اليوم من أزرار الأيام الموجودة في رسائل واتساب اليومية أدناه</span>' +
+            '<input id="official-print-date-single" type="hidden" value=""></div>' +
           '<div id="official-print-date-range-wrap" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-2">' +
             '<label class="block text-xs font-bold text-slate-700">من تاريخ<select id="official-print-date-from" class="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm"><option value="">من تاريخ</option></select></label>' +
             '<label class="block text-xs font-bold text-slate-700">إلى تاريخ<select id="official-print-date-to" class="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm"><option value="">إلى تاريخ</option></select></label>' +
@@ -4690,7 +4690,13 @@
         }
       });
       section.addEventListener('change',function (event) {
-        if (event.target && event.target.matches('#official-print-date-mode,#official-print-date-from,#official-print-date-to')) updateDateFilterControls();
+        if (event.target && event.target.matches('#official-print-date-mode')) {
+          if (event.target.value === 'single') {
+            var center = document.getElementById('official-print-center-controls');
+            renderOfficialPrintSingleDates(center && center.dataset.whatsappSelectedDate || '');
+          }
+          updateDateFilterControls();
+        } else if (event.target && event.target.matches('#official-print-date-from,#official-print-date-to')) updateDateFilterControls();
       });
       section.addEventListener('click',function (event) {
         var grade12Target=event.target.closest('[data-official-grade12-print]');
@@ -4776,7 +4782,6 @@
       var target = event.target && event.target.nodeType === 1
         ? event.target : (event.target && event.target.parentElement);
       if (!target || !target.closest) return false;
-      var printDayButton = target.closest('[data-official-print-date]');
       var dayButton = target.closest('[data-wa-date]');
       var copyButton = target.closest('[data-wa-copy]');
       var openButton = target.closest('[data-wa-open]');
@@ -4784,7 +4789,7 @@
       var previewButton = target.closest('[data-official-preview-kind]');
       var printButton = target.closest('[data-official-print-kind]');
       var wordButton = target.closest('[data-official-word-kind]');
-      var actionButton = printDayButton || dayButton || copyButton || openButton || grade12Button || previewButton || printButton || wordButton;
+      var actionButton = dayButton || copyButton || openButton || grade12Button || previewButton || printButton || wordButton;
       if (!actionButton) return false;
       // A touch tap can produce pointerup followed by a synthetic click. The
       // capture listener owns both events; suppress the duplicate click here
@@ -4802,11 +4807,6 @@
       event.stopPropagation();
       if (typeof event.stopImmediatePropagation === 'function') event.stopImmediatePropagation();
       try {
-        if (printDayButton) {
-          renderOfficialPrintSingleDates(printDayButton.getAttribute('data-official-print-date'));
-          updateDateFilterControls();
-          return true;
-        }
         if (dayButton) {
           renderWhatsAppDailyControls(dayButton.getAttribute('data-wa-date'));
           return true;
@@ -4868,7 +4868,7 @@
       var touch = event && event.changedTouches && event.changedTouches[0];
       if (!touch) return false;
       var actionSelector =
-        '[data-official-preview-kind],[data-official-print-kind],[data-official-print-date],[data-preview-print],[data-preview-close],#btn-print-menu,#exam-viewer-print-center-button';
+        '[data-official-preview-kind],[data-official-print-kind],[data-wa-date],[data-preview-print],[data-preview-close],#btn-print-menu,#exam-viewer-print-center-button';
       // Touch Events retain their original target even when the finger drifts
       // before release. Prefer that target; use hit-testing only as a fallback
       // for embedded browsers that retarget the event to a wrapper.
@@ -4887,7 +4887,7 @@
         cancelTouchEvent(event);
         return true;
       }
-      if (action.matches('[data-official-preview-kind],[data-official-print-kind],[data-official-print-date]')) {
+      if (action.matches('[data-official-preview-kind],[data-official-print-kind],[data-wa-date]')) {
         var proxy = {
           target:action,
           __examPrintCenterSource:'touchend',
