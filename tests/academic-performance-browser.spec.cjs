@@ -116,7 +116,7 @@ test("generates, saves and reopens a scoped academic report without eager archiv
     {class_name:"9/2",student_count:20,result_count:40,pass_rate:80,average_normalized_score:76.4}],
    subjects:[{subject_name:"اللغة العربية",class_name:"9/1",student_count:20,result_count:20,pass_rate:90,average_normalized_score:84,grade_counts:{"أ":6,"ب":8,"ج":4,"د":2}},
     {subject_name:"الرياضيات",class_name:"9/1",student_count:20,result_count:20,pass_rate:80,average_normalized_score:76,grade_counts:{"أ":4,"ب":7,"ج":5,"د":4}}],
-   grade_counts:{"أ":10,"ب":15,"ج":10,"د":5},
+   grade_counts:{"أ":10,"ب":15,"ج":10,"د":5,"غير مصنف":2},
    students_at_risk:[{student_name:"طالب تجريبي",class_names:["9/1"],failed_subject_count:2,failed_subjects:["اللغة العربية","الرياضيات"]}],
    top_students:[{student_id:501,student_name:"طالبة متفوقة",class_name:"9/1",subject_name:"اللغة العربية",normalized_score:98,grade_label_snapshot:"أ",subject_rank:1}],
    relative_strengths:[],relative_followups:[]
@@ -130,6 +130,12 @@ test("generates, saves and reopens a scoped academic report without eager archiv
  });
  await page.goto(origin+"/academic-performance/academic-performance.html");
  await expect(page.locator("#academicReportsPanel")).toBeVisible();
+ await page.getByRole("button",{name:"تحميل تحليل الفترة"}).click();
+ await expect(page.locator("#periodGradeDonut svg")).toBeVisible();
+ await expect(page.locator("#periodGradeDonut")).toContainText("غير مصنف");
+ await expect(page.locator("#periodClassBars .ap-live-bar-row")).toHaveCount(2);
+ await expect(page.locator("#periodSubjectBars .ap-live-bar-row")).toHaveCount(2);
+ await expect(page.locator("#periodHeatmap .ap-heatmap-table tbody tr")).toHaveCount(2);
  await expect.poll(()=>archiveReads).toBe(0);
  await page.locator("#reportType").selectOption("overall");
  await page.getByRole("button",{name:"إنشاء التقرير"}).click();
@@ -556,6 +562,48 @@ test("mobile workspace fits the viewport without horizontal overflow",async({pag
  await page.setViewportSize({width:375,height:812});await page.goto(origin+"/academic-performance/academic-performance.html");
  const dimensions=await page.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth}));
  expect(dimensions.scroll).toBeLessThanOrEqual(dimensions.width);await expect(page.getByRole("heading",{name:/التحصيل الدراسي/})).toBeVisible();
+});
+
+test("premium academic workspace adapts its navigation and layout across desktop, tablet and phone",async({page})=>{
+ await page.setViewportSize({width:1440,height:960});
+ await page.goto(origin+"/academic-performance/academic-performance.html");
+ await expect(page.locator(".ap-sidebar")).toBeVisible();
+ await expect(page.locator("#apNavOverview")).toBeVisible();
+ const desktop=await page.evaluate(()=>({
+  columns:getComputedStyle(document.querySelector(".ap-shell")).gridTemplateColumns,
+  sidebarHeight:document.querySelector(".ap-sidebar").getBoundingClientRect().height,
+  mainWidth:document.querySelector(".ap-main").getBoundingClientRect().width,
+  docWidth:document.documentElement.clientWidth,
+  scrollWidth:document.documentElement.scrollWidth
+ }));
+ expect(desktop.sidebarHeight).toBeGreaterThan(700);
+ expect(desktop.mainWidth).toBeGreaterThan(800);
+ expect(desktop.scrollWidth).toBeLessThanOrEqual(desktop.docWidth);
+
+ await page.setViewportSize({width:820,height:1180});
+ const tablet=await page.evaluate(()=>({
+  columns:getComputedStyle(document.querySelector(".ap-shell")).gridTemplateColumns,
+  sidebarHeight:document.querySelector(".ap-sidebar").getBoundingClientRect().height,
+  width:document.documentElement.clientWidth,
+  scroll:document.documentElement.scrollWidth
+ }));
+ expect(tablet.sidebarHeight).toBeLessThan(150);
+ expect(tablet.scroll).toBeLessThanOrEqual(tablet.width);
+
+ await page.setViewportSize({width:390,height:844});
+ const phone=await page.evaluate(()=>({
+  sidebarHeight:document.querySelector(".ap-sidebar").getBoundingClientRect().height,
+  width:document.documentElement.clientWidth,
+  scroll:document.documentElement.scrollWidth,
+  navScroll:getComputedStyle(document.querySelector(".ap-side-nav")).overflowX,
+  shellWidth:document.querySelector(".ap-shell").getBoundingClientRect().width
+ }));
+ expect(phone.sidebarHeight).toBeLessThan(100);
+ expect(phone.scroll).toBeLessThanOrEqual(phone.width);
+ expect(phone.shellWidth).toBeLessThanOrEqual(phone.width);
+ await expect(page.locator("#excelFiles")).toBeAttached();
+ await expect(page.locator("#processFiles")).toBeVisible();
+ await expect(page.locator("#studentHistoryPanel")).toBeVisible();
 });
 
 

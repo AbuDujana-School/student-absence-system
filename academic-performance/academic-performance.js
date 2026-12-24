@@ -121,6 +121,15 @@ function applyLiveBootstrap(data){
  liveBootstrap=data;
  $("academicAccessNav").hidden=data?.principal?.is_general_admin!==true;
  $("academicAccessPanel").hidden=data?.principal?.is_general_admin!==true;
+ const canViewNav=data?.capabilities?.can_view===true;
+ const generalAdminNav=data?.principal?.is_general_admin===true;
+ const navVisibility={
+  apNavAnalytics:canViewNav,apNavComparison:canViewNav,apNavImport:canViewNav,
+  apNavFiles:data?.capabilities?.can_import===true,apNavImports:canViewNav,
+  apNavTimeline:canViewNav,apNavPlans:canViewNav&&data?.principal?.type!=="custom",
+  apNavReports:canViewNav,apNavCriteria:generalAdminNav,academicAccessNav:generalAdminNav
+ };
+ for(const [id,visible] of Object.entries(navVisibility)){const link=$(id);if(link)link.hidden=!visible;}
  const years=Array.isArray(data?.archive?.academic_years)?data.archive.academic_years:[];
  const classes=Array.isArray(data?.scope?.classes)?data.scope.classes:[];
  const allPeriods=Array.isArray(data?.archive?.academic_periods)?data.archive.academic_periods:[];
@@ -156,6 +165,7 @@ function applyLiveBootstrap(data){
  const isCustomReadOnly=data?.principal?.type==="custom";
  $("apiConnectionStatus").textContent="جلسة التطبيق موثّقة • نطاق الصلاحيات محمّل";
  $("apiConnectionStatus").setAttribute("data-state","connected");
+ $("apiConnectionStatus").parentElement?.setAttribute("data-state","connected");
  $("moduleNoticeTitle").textContent=canImport?"اتصال موثّق • حفظ ومراجعة النتائج متاح":"اتصال موثّق • العرض ضمن الصلاحيات الممنوحة";
  $("moduleNoticeMessage").textContent=canImport
   ?"تُقرأ ملفات Excel داخل عامل مستقل، ثم تُرفع نسخها الأصلية إلى تخزين أكاديمي خاص. لا تعتمد أي نتيجة حتى تُحل المطابقات والأخطاء ويُوثق إسناد المعلم."
@@ -184,6 +194,7 @@ async function loadAcademicBootstrap(){
  if(!readAppSessionToken()){
   $("apiConnectionStatus").textContent="معاينة محلية — افتح الوحدة من التطبيق للاتصال بالأرشيف";
   $("apiConnectionStatus").setAttribute("data-state","local");
+  $("apiConnectionStatus").parentElement?.setAttribute("data-state","local");
   updateSelection();
   return;
  }
@@ -195,6 +206,7 @@ async function loadAcademicBootstrap(){
  }catch(error){
   $("apiConnectionStatus").textContent="تعذر تحميل النطاق الأكاديمي — المعاينة فقط";
   $("apiConnectionStatus").setAttribute("data-state","error");
+  $("apiConnectionStatus").parentElement?.setAttribute("data-state","error");
   $("processingMessage").textContent=error?.message||"تعذر الاتصال بخدمة التحصيل.";
  }
  updateSelection();
@@ -464,9 +476,10 @@ async function loadImports(force=false){
    renderPeriodOverview();
    renderImportsList();
    $("importsPanel").hidden=false;
+   const importsNav=$("apNavImports");if(importsNav)importsNav.hidden=false;
   }catch(error){
    if(lastImportsPeriodId===periodId)lastImportsPeriodId="";
-   $("importsPanel").hidden=false;$("importsList").textContent=error?.message||"تعذر تحميل الاستيرادات.";
+   $("importsPanel").hidden=false;const importsNav=$("apNavImports");if(importsNav)importsNav.hidden=false;$("importsList").textContent=error?.message||"تعذر تحميل الاستيرادات.";
    ["overviewSubjects","overviewRows","overviewUnmatched","overviewApproved"].forEach(id=>$(id).textContent="—");
   }
  })();
@@ -1201,8 +1214,119 @@ async function addPlanEvidence(actionId,evidenceType,evidenceNote){
  }catch(error){const message=error?.message||"تعذر حفظ الشاهد.";$("improvementPlansStatus").textContent=message;alert(message);}
 }
 
+function svgElement(tag,attributes={}){
+ const node=document.createElementNS("http://www.w3.org/2000/svg",tag);
+ for(const [name,value] of Object.entries(attributes))node.setAttribute(name,String(value));
+ return node;
+}
+function renderAcademicDonut(targetId,gradeCounts){
+ const target=$(targetId);if(!target)return;target.replaceChildren();
+ const order=["أ","ب","ج","د","هـ"],palette={"أ":"#0d6b57","ب":"#15977a","ج":"#4e8399","د":"#c49a4a","هـ":"#b0443d"};
+ const extraLabels=Object.keys(recordObject(gradeCounts)?gradeCounts:{}).filter(label=>!order.includes(label)).sort((a,b)=>a.localeCompare(b,"ar"));
+ const labels=[...order,...extraLabels];
+ const entries=labels.map(label=>({label,value:Math.max(0,Number(gradeCounts?.[label])||0)})).filter(item=>item.value>0);
+ const total=entries.reduce((sum,item)=>sum+item.value,0);
+ if(!total){target.append(renderHistoryEmpty("لا توجد درجات معتمدة لتوزيعها."));return;}
+ const svg=svgElement("svg",{viewBox:"0 0 140 140",role:"img","aria-label":"توزيع سجلات النتائج حسب التقدير"});
+ const center=70,radius=49,circ=2*Math.PI*radius;
+ svg.append(svgElement("circle",{cx:center,cy:center,r:radius,fill:"none",stroke:"#e8efeb","stroke-width":16}));
+ let offset=0;
+ for(const item of entries){
+  const segment=item.value/total*circ;
+  svg.append(svgElement("circle",{cx:center,cy:center,r:radius,fill:"none",stroke:palette[item.label]||"#78909c","stroke-width":16,
+   "stroke-dasharray":segment+" "+(circ-segment),"stroke-dashoffset":-offset,transform:"rotate(-90 70 70)"}));
+  offset+=segment;
+ }
+ const countText=svgElement("text",{x:center,y:67,"text-anchor":"middle","font-size":21,"font-weight":900,fill:"#173c4c"});
+ countText.textContent=count(total);
+ const labelText=svgElement("text",{x:center,y:83,"text-anchor":"middle","font-size":8.5,fill:"#73878c"});
+ labelText.textContent="سجل نتيجة";
+ svg.append(countText,labelText);target.append(svg);
+ const legend=el("div","ap-grade-legend");
+ for(const item of entries){
+  const row=el("div","ap-grade-legend-item");
+  const left=el("span","ap-grade-legend-label");
+  const swatch=el("i","");swatch.style.background=palette[item.label]||"#78909c";
+  left.append(swatch,el("strong","", "التقدير "+item.label));
+  row.append(left,el("b","",count(item.value)));legend.append(row);
+ }
+ target.append(legend);
+}
+function renderAcademicBars(targetId,rows,labelField){
+ const target=$(targetId);if(!target)return;target.replaceChildren();
+ const items=(Array.isArray(rows)?rows:[]).filter(row=>row&&row.average_normalized_score!=null)
+  .map(row=>({...row,_value:Number(row.average_normalized_score)}))
+  .filter(row=>Number.isFinite(row._value)).sort((a,b)=>b._value-a._value).slice(0,12);
+ if(!items.length){target.append(renderHistoryEmpty("لا توجد متوسطات رقمية معتمدة لهذا النطاق."));return;}
+ for(const row of items){
+  const item=el("div","ap-live-bar-row");
+  const label=String(row[labelField]||"—")+(row.class_name&&labelField!=="class_name"?" • "+row.class_name:"");
+  item.append(el("span","ap-live-bar-label",label));
+  const track=el("div","ap-live-bar-track"),fill=el("span","ap-live-bar-fill");
+  const value=Math.max(0,Math.min(100,row._value));fill.style.width=value+"%";
+  fill.classList.add(value>=85?"is-high":value>=70?"is-mid":"is-low");track.append(fill);
+  item.append(track,el("b","ap-live-bar-value",row._value.toFixed(1)+"%"));
+  target.append(item);
+ }
+}
+function renderAcademicHeatmap(rows){
+ const target=$("periodHeatmap");if(!target)return;target.replaceChildren();
+ const valid=(Array.isArray(rows)?rows:[]).filter(row=>row&&row.subject_name&&row.class_name);
+ const subjects=[...new Set(valid.map(row=>String(row.subject_name)))].sort((a,b)=>a.localeCompare(b,"ar"));
+ const classes=[...new Set(valid.map(row=>String(row.class_name)))].sort((a,b)=>a.localeCompare(b,"ar"));
+ if(!subjects.length||!classes.length){target.append(renderHistoryEmpty("لا توجد بيانات مواد وشعب كافية لبناء الخريطة الحرارية."));return;}
+ const lookup=new Map(valid.map(row=>[String(row.subject_name)+"\u001f"+String(row.class_name),row]));
+ const table=el("table","ap-heatmap-table"),thead=el("thead",""),head=el("tr","");
+ head.append(el("th","","المادة / الشعبة"));
+ for(const className of classes)head.append(el("th","",className));
+ thead.append(head);table.append(thead);
+ const body=el("tbody","");
+ for(const subject of subjects){
+  const tr=el("tr","");tr.append(el("th","ap-heatmap-subject",subject));
+  for(const className of classes){
+   const row=lookup.get(subject+"\u001f"+className),value=row?.average_normalized_score==null?null:Number(row.average_normalized_score);
+   const cell=el("td","");const chip=el("span","ap-heatmap-cell",value==null?"—":value.toFixed(1)+"%");
+   if(value!=null&&Number.isFinite(value))chip.classList.add(value>=85?"is-high":value>=75?"is-good":value>=60?"is-watch":"is-low");
+   chip.title=value==null?"لا توجد درجات معتمدة":subject+" • "+className+" • متوسط "+value.toFixed(1)+"%";
+   cell.append(chip);tr.append(cell);
+  }
+  body.append(tr);
+ }
+ table.append(body);target.append(table);
+}
+function renderPeriodTrend(periods){
+ const target=$("periodTrendChart");if(!target)return;target.replaceChildren();
+ const rows=(Array.isArray(periods)?periods:[]).map(period=>({...period,_value:period.pass_rate==null?null:Number(period.pass_rate)}));
+ const valid=rows.filter(row=>row._value!=null&&Number.isFinite(row._value));
+ if(!valid.length){target.append(renderHistoryEmpty("لا توجد فترات تحتوي على نسب نجاح معتمدة لرسم الاتجاه."));return;}
+ const width=620,height=220,left=44,right=22,top=22,bottom=48,plotW=width-left-right,plotH=height-top-bottom;
+ const svg=svgElement("svg",{viewBox:"0 0 "+width+" "+height,role:"img","aria-label":"اتجاه نسبة النجاح عبر الفترات"});
+ for(const tick of [0,25,50,75,100]){
+  const y=top+plotH-(tick/100)*plotH;
+  svg.append(svgElement("line",{x1:left,y1:y,x2:width-right,y2:y,stroke:"#e5eeea","stroke-dasharray":"3 4"}));
+  const textNode=svgElement("text",{x:left-9,y:y+3,"text-anchor":"end","font-size":10,fill:"#75898e"});textNode.textContent=tick+"%";svg.append(textNode);
+ }
+ const step=rows.length>1?plotW/(rows.length-1):0;
+ const coords=rows.map((row,index)=>({row,x:rows.length>1?left+index*step:left+plotW/2,y:row._value==null?null:top+plotH-(Math.max(0,Math.min(100,row._value))/100)*plotH}));
+ let path="";
+ for(const point of coords){if(point.y==null)continue;path+=(path?" L ":"M ")+point.x+" "+point.y;}
+ if(path)svg.append(svgElement("path",{d:path,fill:"none",stroke:"#0d6b57","stroke-width":3,"stroke-linecap":"round","stroke-linejoin":"round"}));
+ for(const point of coords){
+  if(point.y!=null){
+   svg.append(svgElement("circle",{cx:point.x,cy:point.y,r:5.5,fill:"#fff",stroke:"#0d6b57","stroke-width":2.7}));
+   const score=svgElement("text",{x:point.x,y:point.y-11,"text-anchor":"middle","font-size":10,"font-weight":900,fill:"#173e4c"});score.textContent=point.row._value.toFixed(1)+"%";svg.append(score);
+  }
+  const year=String(point.row.academic_year_label||"");
+  const term=point.row.term_code==="first"?"ف1":point.row.term_code==="second"?"ف2":"";
+  const lbl=svgElement("text",{x:point.x,y:height-24,"text-anchor":"middle","font-size":9,"font-weight":800,fill:"#526b73"});lbl.textContent=year;svg.append(lbl);
+  const termLbl=svgElement("text",{x:point.x,y:height-10,"text-anchor":"middle","font-size":8,fill:"#849399"});termLbl.textContent=term;svg.append(termLbl);
+ }
+ target.append(svg);
+}
+
 function renderPeriodComparison(data){
  const comparison=data||{},periods=Array.isArray(comparison.periods)?comparison.periods:[],cohort=comparison.cohort||{};
+ renderPeriodTrend(periods);
  const metrics=$("periodComparisonMetrics");metrics.replaceChildren();
  appendMetric(metrics,"طلاب مشتركون بين الفترتين",cohort.shared_student_count);
  appendMetric(metrics,"إجمالي الطلاب في الدفعتين",cohort.union_student_count);
@@ -1253,6 +1377,7 @@ function renderPeriodAnalytics(data){
  appendMetric(metrics,"متوسط نسب الدرجات",summary.average_normalized_score==null?"—":Number(summary.average_normalized_score).toFixed(1)+"%");
  appendMetric(metrics,"طلاب متعثرون",summary.students_at_risk);
  appendMetric(metrics,"تعثر في مادتين فأكثر",summary.students_at_risk_multi_subject);
+ renderAcademicDonut("periodGradeDonut",analytics.grade_counts||{});
  const gradeBars=$("periodGradeBars");gradeBars.replaceChildren();
  const grades=recordObject(analytics.grade_counts)?analytics.grade_counts:{};
  const maxGrade=Math.max(1,...Object.values(grades).map(Number));
@@ -1279,6 +1404,9 @@ function renderPeriodAnalytics(data){
   ["class_name","student_count","result_count","average_normalized_score","pass_rate"]);
  renderTable("periodSubjectTable",["المادة","الشعبة","الطلاب","متوسط النسب","نسبة النجاح","الفرق عن متوسط المادة"],analytics.subjects||[],
   ["subject_name","class_name","student_count","average_normalized_score","pass_rate","pass_rate_difference"]);
+ renderAcademicBars("periodClassBars",analytics.classes||[],"class_name");
+ renderAcademicBars("periodSubjectBars",analytics.subjects||[],"subject_name");
+ renderAcademicHeatmap(analytics.subjects||[]);
  renderTable("periodRelativeStrengths",["المادة","الشعبة","نسبة النجاح","متوسط المادة","الفرق"],analytics.relative_strengths||[],
   ["subject_name","class_name","pass_rate","subject_pass_rate","pass_rate_difference"]);
  renderTable("periodRelativeFollowups",["المادة","الشعبة","نسبة النجاح","متوسط المادة","الفرق"],analytics.relative_followups||[],
@@ -1854,4 +1982,8 @@ $("searchStudent")?.addEventListener("click",()=>void searchStudents());
 $("historyQuery")?.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();void searchStudents();}});
 $("loadMoreHistory")?.addEventListener("click",()=>{if(selectedHistoryStudentId!=null&&historyNextOffset!=null){historyOffset=historyNextOffset;void loadStudentTimeline(selectedHistoryStudentId,null,true);}});
 $("includePreviousVersions")?.addEventListener("change",()=>{if(selectedHistoryStudentId!=null)void loadStudentTimeline(selectedHistoryStudentId);});
+document.querySelectorAll(".ap-side-link").forEach(link=>link.addEventListener("click",()=>{
+ document.querySelectorAll(".ap-side-link").forEach(item=>{item.classList.remove("is-active");item.removeAttribute("aria-current");});
+ link.classList.add("is-active");link.setAttribute("aria-current","location");
+}));
 button.addEventListener("click",processFiles);updateSelection();void loadAcademicBootstrap();
