@@ -198,3 +198,28 @@ Deno.test("admin-records-center grant enables schoolwide read-only student, atte
   assertEquals(authorizeAppDataOperation(additional, "attendance", "write", { class_name: "5/1", teacher_name: additional.name }, scope), false);
   assertEquals(authorizeAppDataOperation(additional, "behaviors", "write", { class_name: "5/1", teacher_name: additional.name }, scope), false);
 });
+
+
+Deno.test("duty report reads require a manager grant or the teacher's own duty-report scope", () => {
+  const unauthorizedCustom = {
+    type: "custom" as const,
+    name: "Custom Viewer",
+    permissions: { duty: true },
+  };
+  const additionalWithoutDutyManagement = {
+    type: "admin" as const,
+    adminScope: "additional" as const,
+    name: "Additional Admin",
+    permissions: { admin: true, dutyManagement: false },
+  };
+  const authorizedCustomManager = {
+    type: "custom" as const,
+    name: "Custom Duty Manager",
+    permissions: { dutyManagement: true },
+  };
+  const row = { class_name: "12/1", reported_by: "Teacher A" };
+
+  assertEquals(authorizeAppDataOperation(unauthorizedCustom, "duty_reports", "read", row), false);
+  assertEquals(authorizeAppDataOperation(additionalWithoutDutyManagement, "duty_reports", "read", row), false);
+  assertEquals(authorizeAppDataOperation(authorizedCustomManager, "duty_reports", "read", row), true);
+});
