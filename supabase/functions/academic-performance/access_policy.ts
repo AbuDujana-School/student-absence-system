@@ -122,7 +122,7 @@ export function deriveAcademicScope(
     canImport:false,
     canApprove:false,
     canManageAccess:false,
-    isSchoolwideReader:false,isSubjectWideReader:false,
+    isSchoolwideReader:false,
     isSubjectWideReader:isSubjectWide,
     classes,
     subjects,
