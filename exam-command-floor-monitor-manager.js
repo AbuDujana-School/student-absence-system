@@ -236,7 +236,6 @@
           const label = context.subjectLabels?.[key] || subject.subject;
           const grades = [...subject.grades].filter(Boolean).join('، ');
           const selectedCount = selectedIds.size + manualRecords.length + savedOutsideSuggestions.length;
-          const grades = [...subject.grades].filter(Boolean).join('، ');
           return '<article class="fm-subject-card" data-fm-entry data-period-id="' + esc(period.periodId) +
             '" data-subject-key="' + esc(subject.subjectKey) + '">' +
             '<div class="fm-subject-head"><span>المادة</span><small>' + esc(grades) + '</small></div>' +
