@@ -48,7 +48,7 @@ begin
 end
 $$;
 
-do $
+do $$
 begin
   begin
     perform public.admin_manage_beneficiary_academic_guarded(
@@ -68,31 +68,31 @@ begin
     null;
   end;
 end
-$;
+$$;
 
-do $
+do $$
 begin
   if not exists(select 1 from public.teachers where name='academic-scope-delete-top' and role='teacher')
     or not exists(select 1 from public.teachers where name='academic-scope-delete-nested' and role='teacher') then
     raise exception 'A rejected beneficiary deletion removed an academic-granted account';
   end if;
 end
-$;
+$$;
 
 -- General Admin may delete an academic-granted beneficiary after explicit authorization.
 select public.admin_manage_beneficiary_academic_guarded(
   'delete','academic-scope-delete-admin','teacher',null,null,null,true
 );
 
-do $
+do $$
 begin
   if exists(select 1 from public.teachers where name='academic-scope-delete-admin' and role='teacher') then
     raise exception 'General Admin-authorized beneficiary deletion was not applied';
   end if;
 end
-$;
+$$;
 
-do $
+do $$
 begin
   if not exists (
     select 1 from public.teachers
