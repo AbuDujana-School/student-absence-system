@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { canImportAcademicClassSubject, canReadAcademicClass, canReadAcademicClassSubject, isCustomReadOnlyAction, validAcademicYearLabel, validateAccessGrant } from "./access_policy.ts";
+import { canImportAcademicClassSubject, canReadAcademicClass, canReadAcademicClassSubject, isAcademicAdminOnlyAction, isCustomReadOnlyAction, validAcademicYearLabel, validateAccessGrant } from "./access_policy.ts";
 import { parseAcademicWorkbook } from "./workbook_parser.ts";
 const SUPABASE_URL=Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -13,7 +13,7 @@ function tokenFrom(header:string|null):string|null{const m=/^Bearer ([a-f0-9]{64
 async function sha256(value:string){const d=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value));return Array.from(new Uint8Array(d)).map(b=>b.toString(16).padStart(2,"0")).join("");}
 type Principal={type:"admin"|"teacher"|"custom";name:string;teacherId?:number;isGeneralAdmin:boolean;adminScope?:"general"|"additional";permissions:Record<string,unknown>};
 type Scope={
- canView:boolean;canImport:boolean;canApprove:boolean;canManageAccess:boolean;
+ canView:boolean;canImport:boolean;canApprove:boolean;canManageAccess:boolean;isSchoolRead:boolean;
  classes:string[];subjects:string[];classSubjects:string[];timetableVersionId:string|null;
 };
 type Context={principal:Principal;grant:Record<string,unknown>|null;scope:Scope;archive:Record<string,unknown>};
@@ -42,28 +42,27 @@ function stringArray(value:unknown):string[]{
  return Array.isArray(value)?value.map(item=>String(item??"").trim()).filter(Boolean):[];
 }
 function denyScope():Scope{
- return{canView:false,canImport:false,canApprove:false,canManageAccess:false,classes:[],subjects:[],classSubjects:[],timetableVersionId:null};
+ return{canView:false,canImport:false,canApprove:false,canManageAccess:false,isSchoolRead:false,classes:[],subjects:[],classSubjects:[],timetableVersionId:null};
 }
 function compactScope(principal:Principal,grant:Record<string,unknown>|null,data:Record<string,unknown>):Scope{
  const classes=stringArray(data.classes),subjects=stringArray(data.subjects),classSubjects=stringArray(data.class_subjects);
  const timetableVersionId=typeof data.active_timetable_id==="string"?data.active_timetable_id:null;
  if(principal.isGeneralAdmin){
-  return{canView:true,canImport:true,canApprove:true,canManageAccess:true,
+  return{canView:true,canImport:true,canApprove:true,canManageAccess:true,isSchoolRead:true,
    classes,subjects,classSubjects:[],timetableVersionId};
+ }
+ if(grant?.can_view===true&&grant.academic_scope==="school_read"){
+  return{canView:true,canImport:false,canApprove:false,canManageAccess:false,isSchoolRead:true,
+   classes,subjects,classSubjects,timetableVersionId};
  }
  if(principal.type==="custom"){
   if(grant?.is_supervisor!==true||grant.can_view!==true||grant.can_import===true||grant.can_approve===true)return denyScope();
-  return{canView:true,canImport:false,canApprove:false,canManageAccess:false,
+  return{canView:true,canImport:false,canApprove:false,canManageAccess:false,isSchoolRead:false,
    classes,subjects,classSubjects,timetableVersionId};
  }
  if((principal.type!=="teacher"&&principal.type!=="admin")||grant?.can_view!==true)return denyScope();
- return{
-  canView:true,
-  canImport:grant.can_import===true,
-  canApprove:grant.can_approve===true&&grant.can_import===true,
-  canManageAccess:false,
-  classes,subjects,classSubjects,timetableVersionId
- };
+ return{canView:true,canImport:false,canApprove:false,canManageAccess:false,isSchoolRead:false,
+  classes,subjects,classSubjects,timetableVersionId};
 }
 function safeErrorCode(error:unknown):string{
  const message=error instanceof Error?error.message:"";
@@ -83,7 +82,7 @@ async function authenticate(req:Request,action:string):Promise<Context|null>{
  const {data,error}=await db.rpc("academic_performance_get_request_context",{
   p_teacher_id:principal.teacherId??null,
   p_teacher_name:principal.name,
-  p_is_general_admin:principal.isGeneralAdmin,
+  p_is_general_admin:principal.isGeneralAdmin||scope.isSchoolRead,
   p_include_archive:action==="bootstrap"
  });
  if(error||!record(data)||!record(data.scope)){
@@ -328,6 +327,9 @@ async function handle(req:Request):Promise<Response>{
  try{
   const ctx=await authenticate(req,body.action);if(!ctx)return reply(401,{error:"انتهت الجلسة. أعد تسجيل الدخول إلى تطبيق المدرسة."});
   const {principal,scope,archive}=ctx;
+  if(!principal.isGeneralAdmin&&isAcademicAdminOnlyAction(body.action)){
+   return reply(403,{error:"إدارة التحصيل وتعديل البيانات والاستيراد والمراجعة والاعتماد متاحة لمدير النظام العام فقط."});
+  }
   if(principal.type==="custom"&&!isCustomReadOnlyAction(body.action)){
    return reply(403,{error:"حساب المشرف/الزائر مخصص للاطلاع والتقارير ضمن نطاقه فقط."});
   }
@@ -383,7 +385,8 @@ async function handle(req:Request):Promise<Response>{
    const subjects=(Array.isArray(archive.academic_subjects)?archive.academic_subjects:[])
     .filter((s:any)=>principal.isGeneralAdmin||scope.subjects.includes(String(s?.name||"")));
    return reply(200,{principal:{type:principal.type,name:principal.name,is_general_admin:principal.isGeneralAdmin},capabilities:{
-    can_view:scope.canView,can_import:scope.canImport,can_approve:scope.canApprove,can_manage_access:scope.canManageAccess
+    can_view:scope.canView,can_import:scope.canImport,can_approve:scope.canApprove,can_manage_access:scope.canManageAccess,
+    school_read:scope.isSchoolRead
    },scope:{classes:scope.classes,subjects:scope.subjects},archive:{
     academic_years:archive.academic_years||[],academic_periods:archive.academic_periods||[],
     academic_subjects:subjects,school_classes:scope.classes.map(name=>({name})),
@@ -403,9 +406,9 @@ async function handle(req:Request):Promise<Response>{
    const periodId=String(body.period_id||"");
    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(periodId))return reply(400,{error:"الفترة الدراسية غير صالحة."});
    const {data,error}=await db.rpc("academic_performance_list_reports",{
-    p_period_id:periodId,p_allowed_class_names:principal.isGeneralAdmin?null:scope.classes,
-    p_allowed_subject_names:principal.isGeneralAdmin?null:scope.subjects,
-    p_allowed_class_subjects:principal.isGeneralAdmin?null:scope.classSubjects,p_is_general_admin:principal.isGeneralAdmin
+    p_period_id:periodId,p_allowed_class_names:(principal.isGeneralAdmin||scope.isSchoolRead)?null:scope.classes,
+    p_allowed_subject_names:(principal.isGeneralAdmin||scope.isSchoolRead)?null:scope.subjects,
+    p_allowed_class_subjects:(principal.isGeneralAdmin||scope.isSchoolRead)?null:scope.classSubjects,p_is_general_admin:principal.isGeneralAdmin||scope.isSchoolRead
    });
    if(error)throw error;
    return reply(200,{reports:data||[]});
@@ -417,9 +420,9 @@ async function handle(req:Request):Promise<Response>{
    const version=body.version==null?null:Number(body.version);
    const {data,error}=await db.rpc("academic_performance_get_report_snapshot",{
     p_report_id:reportId,p_version_number:version!==null&&Number.isInteger(version)&&version>0?version:null,
-    p_allowed_class_names:principal.isGeneralAdmin?null:scope.classes,
-    p_allowed_subject_names:principal.isGeneralAdmin?null:scope.subjects,
-    p_allowed_class_subjects:principal.isGeneralAdmin?null:scope.classSubjects,p_is_general_admin:principal.isGeneralAdmin
+    p_allowed_class_names:(principal.isGeneralAdmin||scope.isSchoolRead)?null:scope.classes,
+    p_allowed_subject_names:(principal.isGeneralAdmin||scope.isSchoolRead)?null:scope.subjects,
+    p_allowed_class_subjects:(principal.isGeneralAdmin||scope.isSchoolRead)?null:scope.classSubjects,p_is_general_admin:principal.isGeneralAdmin||scope.isSchoolRead
    });
    if(error)throw error;
    return reply(200,{saved_report:data});
@@ -445,10 +448,10 @@ async function handle(req:Request):Promise<Response>{
     p_report_type:String(body.report_type||""),p_scope_type:scopeType,p_scope_key:scopeKey,
     p_title:String(body.title||""),p_snapshot:record(body.snapshot)?body.snapshot:{},
     p_source_metadata:record(body.source_metadata)?body.source_metadata:{},
-    p_allowed_class_names:principal.isGeneralAdmin?null:scope.classes,
-    p_allowed_subject_names:principal.isGeneralAdmin?null:scope.subjects,
-    p_allowed_class_subjects:principal.isGeneralAdmin?null:scope.classSubjects,
-    p_is_general_admin:principal.isGeneralAdmin,p_actor:principal.name
+    p_allowed_class_names:(principal.isGeneralAdmin||scope.isSchoolRead)?null:scope.classes,
+    p_allowed_subject_names:(principal.isGeneralAdmin||scope.isSchoolRead)?null:scope.subjects,
+    p_allowed_class_subjects:(principal.isGeneralAdmin||scope.isSchoolRead)?null:scope.classSubjects,
+    p_is_general_admin:principal.isGeneralAdmin||scope.isSchoolRead,p_actor:principal.name
    });
    if(error)throw error;
    return reply(200,{saved_report:data});
@@ -458,8 +461,8 @@ async function handle(req:Request):Promise<Response>{
    const periodId=String(body.period_id||"");
    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(periodId))return reply(400,{error:"الفترة الدراسية غير صالحة."});
    const {data,error}=await db.rpc("academic_performance_list_improvement_plans",{
-    p_period_id:periodId,p_allowed_class_names:principal.isGeneralAdmin?null:scope.classes,
-    p_allowed_subject_names:principal.isGeneralAdmin?null:scope.subjects,p_is_general_admin:principal.isGeneralAdmin
+    p_period_id:periodId,p_allowed_class_names:(principal.isGeneralAdmin||scope.isSchoolRead)?null:scope.classes,
+    p_allowed_subject_names:(principal.isGeneralAdmin||scope.isSchoolRead)?null:scope.subjects,p_is_general_admin:principal.isGeneralAdmin||scope.isSchoolRead
    });
    if(error)throw error;
    return reply(200,{plans:data?.plans||[]});
@@ -480,9 +483,9 @@ async function handle(req:Request):Promise<Response>{
     p_title:String(body.title||""),p_focus_area:String(body.focus_area||""),
     p_baseline_snapshot:record(body.baseline_snapshot)?body.baseline_snapshot:{},
     p_target_snapshot:record(body.target_snapshot)?body.target_snapshot:{},
-    p_actions:actions,p_allowed_class_names:principal.isGeneralAdmin?null:scope.classes,
-    p_allowed_subject_names:principal.isGeneralAdmin?null:scope.subjects,
-    p_is_general_admin:principal.isGeneralAdmin,p_actor:principal.name
+    p_actions:actions,p_allowed_class_names:(principal.isGeneralAdmin||scope.isSchoolRead)?null:scope.classes,
+    p_allowed_subject_names:(principal.isGeneralAdmin||scope.isSchoolRead)?null:scope.subjects,
+    p_is_general_admin:principal.isGeneralAdmin||scope.isSchoolRead,p_actor:principal.name
    });
    if(error)throw error;
    return reply(200,{plan:data});
@@ -493,9 +496,9 @@ async function handle(req:Request):Promise<Response>{
    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(planId))return reply(400,{error:"معرّف الخطة غير صالح."});
    const {data,error}=await db.rpc("academic_performance_transition_improvement_plan",{
     p_plan_id:planId,p_new_status:String(body.status||"approved"),
-    p_allowed_class_names:principal.isGeneralAdmin?null:scope.classes,
-    p_allowed_subject_names:principal.isGeneralAdmin?null:scope.subjects,
-    p_is_general_admin:principal.isGeneralAdmin,p_actor:principal.name
+    p_allowed_class_names:(principal.isGeneralAdmin||scope.isSchoolRead)?null:scope.classes,
+    p_allowed_subject_names:(principal.isGeneralAdmin||scope.isSchoolRead)?null:scope.subjects,
+    p_is_general_admin:principal.isGeneralAdmin||scope.isSchoolRead,p_actor:principal.name
    });
    if(error)throw error;
    return reply(200,{plan:data});
@@ -506,9 +509,9 @@ async function handle(req:Request):Promise<Response>{
    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(actionId))return reply(400,{error:"معرّف الإجراء غير صالح."});
    const {data,error}=await db.rpc("academic_performance_update_plan_action",{
     p_action_id:actionId,p_status:String(body.status||"pending"),p_result_note:String(body.result_note||""),
-    p_allowed_class_names:principal.isGeneralAdmin?null:scope.classes,
-    p_allowed_subject_names:principal.isGeneralAdmin?null:scope.subjects,
-    p_is_general_admin:principal.isGeneralAdmin,p_actor:principal.name
+    p_allowed_class_names:(principal.isGeneralAdmin||scope.isSchoolRead)?null:scope.classes,
+    p_allowed_subject_names:(principal.isGeneralAdmin||scope.isSchoolRead)?null:scope.subjects,
+    p_is_general_admin:principal.isGeneralAdmin||scope.isSchoolRead,p_actor:principal.name
    });
    if(error)throw error;
    return reply(200,{action:data});
@@ -520,9 +523,9 @@ async function handle(req:Request):Promise<Response>{
    const {data,error}=await db.rpc("academic_performance_add_plan_evidence",{
     p_action_id:actionId,p_evidence_type:String(body.evidence_type||""),
     p_evidence_note:String(body.evidence_note||""),
-    p_allowed_class_names:principal.isGeneralAdmin?null:scope.classes,
-    p_allowed_subject_names:principal.isGeneralAdmin?null:scope.subjects,
-    p_is_general_admin:principal.isGeneralAdmin,p_actor:principal.name
+    p_allowed_class_names:(principal.isGeneralAdmin||scope.isSchoolRead)?null:scope.classes,
+    p_allowed_subject_names:(principal.isGeneralAdmin||scope.isSchoolRead)?null:scope.subjects,
+    p_is_general_admin:principal.isGeneralAdmin||scope.isSchoolRead,p_actor:principal.name
    });
    if(error)throw error;
    return reply(200,{evidence:data});
@@ -536,16 +539,16 @@ async function handle(req:Request):Promise<Response>{
    const className=typeof body.class_name==="string"&&body.class_name.trim()?body.class_name.trim():null;
    const subjectName=typeof body.subject_name==="string"&&body.subject_name.trim()?body.subject_name.trim():null;
    const gradePrefix=typeof body.grade_prefix==="string"&&body.grade_prefix.trim()?body.grade_prefix.trim():null;
-   if(gradePrefix&&(!principal.isGeneralAdmin||!["9","10","11","12"].includes(gradePrefix)))return reply(403,{error:"مقارنة الصف الدراسي متاحة لمدير النظام ضمن الصفوف المعتمدة."});
+   if(gradePrefix&&(!(principal.isGeneralAdmin||scope.isSchoolRead)||!["9","10","11","12"].includes(gradePrefix)))return reply(403,{error:"مقارنة الصف الدراسي تتطلب نطاق الاطلاع الشامل."});
    if(className&&gradePrefix)return reply(400,{error:"حدد الشعبة أو الصف، وليس كليهما."});
    if(className&&!principal.isGeneralAdmin&&!scope.classes.includes(className))return reply(403,{error:"الشعبة خارج نطاق صلاحياتك."});
    if(subjectName&&!principal.isGeneralAdmin&&!scope.subjects.includes(subjectName))return reply(403,{error:"المادة خارج نطاق صلاحياتك."});
    if(className&&subjectName&&!principal.isGeneralAdmin&&!scope.classSubjects.includes(className+"\u001f"+subjectName))return reply(403,{error:"تكليف المادة في الشعبة خارج نطاق صلاحياتك."});
    const {data,error}=await db.rpc("academic_performance_get_period_comparison",{
     p_period_ids:periodIds,p_class_name:className,p_subject_name:subjectName,p_grade_prefix:gradePrefix,
-    p_allowed_class_names:principal.isGeneralAdmin?null:scope.classes,
-    p_allowed_subject_names:principal.isGeneralAdmin?null:scope.subjects,
-    p_allowed_class_subjects:principal.isGeneralAdmin?null:scope.classSubjects
+    p_allowed_class_names:(principal.isGeneralAdmin||scope.isSchoolRead)?null:scope.classes,
+    p_allowed_subject_names:(principal.isGeneralAdmin||scope.isSchoolRead)?null:scope.subjects,
+    p_allowed_class_subjects:(principal.isGeneralAdmin||scope.isSchoolRead)?null:scope.classSubjects
    });
    if(error)throw error;
    return reply(200,{comparison:data});
@@ -558,9 +561,9 @@ async function handle(req:Request):Promise<Response>{
    if(className&&!principal.isGeneralAdmin&&!scope.classes.includes(className))return reply(403,{error:"الشعبة خارج نطاق صلاحياتك."});
    const {data,error}=await db.rpc("academic_performance_get_period_analytics",{
     p_period_id:periodId,p_class_name:className,
-    p_allowed_class_names:principal.isGeneralAdmin?null:scope.classes,
-    p_allowed_subject_names:principal.isGeneralAdmin?null:scope.subjects,
-    p_allowed_class_subjects:principal.isGeneralAdmin?null:scope.classSubjects
+    p_allowed_class_names:(principal.isGeneralAdmin||scope.isSchoolRead)?null:scope.classes,
+    p_allowed_subject_names:(principal.isGeneralAdmin||scope.isSchoolRead)?null:scope.subjects,
+    p_allowed_class_subjects:(principal.isGeneralAdmin||scope.isSchoolRead)?null:scope.classSubjects
    });
    if(error)throw error;
    return reply(200,{analytics:data});
@@ -569,12 +572,13 @@ async function handle(req:Request):Promise<Response>{
    if(!scope.canView)return reply(403,{error:"لا تملك صلاحية عرض السجل الأكاديمي."});
    const studentId=Number(body.student_id);
    if(!Number.isSafeInteger(studentId)||studentId<=0)return reply(400,{error:"معرّف الطالب غير صالح."});
-   const classes=principal.isGeneralAdmin?null:scope.classes;
-   const subjects=principal.isGeneralAdmin?null:scope.subjects;
-   if(!principal.isGeneralAdmin&&(!classes||!classes.length))return reply(403,{error:"لا يوجد نطاق شعب مخول لعرض السجل."});
+   const broadRead=principal.isGeneralAdmin||scope.isSchoolRead;
+    const classes=broadRead?null:scope.classes;
+    const subjects=broadRead?null:scope.subjects;
+    if(!broadRead&&(!classes||!classes.length))return reply(403,{error:"لا يوجد نطاق شعب مخول لعرض السجل."});
    const {data,error}=await db.rpc("academic_performance_get_student_timeline",{
     p_student_id:studentId,p_allowed_class_names:classes,p_allowed_subject_names:subjects,
-    p_allowed_class_subjects:principal.isGeneralAdmin?null:scope.classSubjects,
+    p_allowed_class_subjects:(principal.isGeneralAdmin||scope.isSchoolRead)?null:scope.classSubjects,
     p_include_superseded:body.include_versions===true,p_offset:Number.isSafeInteger(Number(body.offset))?Math.max(0,Number(body.offset)):0,
     p_limit:Number.isSafeInteger(Number(body.limit))?Math.min(500,Math.max(1,Number(body.limit))):100
    });
@@ -874,6 +878,7 @@ async function handle(req:Request):Promise<Response>{
    return reply(200,{ok:true,summary:data});
   }
   if(body.action==="import_detail"){
+   if(!principal.isGeneralAdmin)return reply(403,{error:"ملفات المصدر والتفاصيل الخام متاحة لمدير النظام العام فقط."});
    if(!scope.canView)return reply(403,{error:"لا تملك صلاحية مراجعة نتائج التحصيل."});
    const importId=String(body.import_id||"");
    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(importId))return reply(400,{error:"معرّف الاستيراد غير صالح."});
@@ -892,6 +897,7 @@ async function handle(req:Request):Promise<Response>{
    return reply(200,{detail:data,context});
   }
   if(body.action==="import_review"||body.action==="import_analytics"){
+   if(!principal.isGeneralAdmin)return reply(403,{error:"مراجعة النتائج الخام وتحليلات الاستيراد متاحة لمدير النظام العام فقط."});
    if(!scope.canView)return reply(403,{error:"لا تملك صلاحية عرض مراجعة النتائج."});
    const importId=String(body.import_id||"");
    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(importId))return reply(400,{error:"معرّف الاستيراد غير صالح."});
@@ -930,6 +936,7 @@ async function handle(req:Request):Promise<Response>{
    return reply(200,{ok:true,approval:data});
   }
   if(body.action==="list_imports"){
+   if(!principal.isGeneralAdmin)return reply(403,{error:"سجل دفعات الاستيراد والملفات الخام متاح لمدير النظام العام فقط."});
    if(!scope.canView)return reply(403,{error:"لا تملك صلاحية عرض سجل الاستيرادات."});
    const periodId=String(body.period_id||"");
    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(periodId))return reply(400,{error:"معرّف الفترة غير صالح."});
@@ -941,6 +948,7 @@ async function handle(req:Request):Promise<Response>{
    return reply(200,{imports});
   }
   if(body.action==="grade_students"){
+   if(!principal.isGeneralAdmin)return reply(403,{error:"مراجعة قوائم المصدر حسب التقدير متاحة لمدير النظام العام فقط."});
    if(!scope.canView)return reply(403,{error:"لا تملك صلاحية عرض قوائم التقديرات."});
    const importId=String(body.import_id||""),grade=String(body.grade_label||"").trim();
    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(importId)||!grade||grade.length>80)return reply(400,{error:"بيانات قائمة التقدير غير صالحة."});
@@ -962,9 +970,9 @@ async function handle(req:Request):Promise<Response>{
    if(query.length<2||query.length>120)return reply(400,{error:"اكتب حرفين على الأقل للبحث عن الطالب."});
    const {data,error}=await db.rpc("academic_performance_search_students_scoped",{
     p_class_name:className,p_query:query,p_limit:30,
-    p_allowed_class_names:principal.isGeneralAdmin?null:scope.classes,
-    p_allowed_subject_names:principal.isGeneralAdmin?null:scope.subjects,
-    p_allowed_class_subjects:principal.isGeneralAdmin?null:scope.classSubjects
+    p_allowed_class_names:(principal.isGeneralAdmin||scope.isSchoolRead)?null:scope.classes,
+    p_allowed_subject_names:(principal.isGeneralAdmin||scope.isSchoolRead)?null:scope.subjects,
+    p_allowed_class_subjects:(principal.isGeneralAdmin||scope.isSchoolRead)?null:scope.classSubjects
    });
    if(error)throw error;
    return reply(200,{students:data});
@@ -1014,7 +1022,7 @@ async function handle(req:Request):Promise<Response>{
    return reply(200,{ok:true,grade_scale:data});
   }
   if(body.action==="teacher_candidates"){
-   if(!principal.isGeneralAdmin&&!scope.canImport&&!scope.canApprove)return reply(403,{error:"لا تملك صلاحية توثيق معلم المادة."});
+   if(!principal.isGeneralAdmin)return reply(403,{error:"توثيق إسناد الملفات الخام متاح لمدير النظام العام فقط."});
    const importId=String(body.import_id||"");
    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(importId))return reply(400,{error:"معرّف الاستيراد غير صالح."});
    const {data:context,error:contextError}=await db.rpc("academic_performance_get_import_context",{p_import_id:importId});
