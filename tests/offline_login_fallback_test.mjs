@@ -117,3 +117,48 @@ test("redacted cloud teacher refresh preserves the complete cached multi-account
   assert.match(html, /shouldLoad\('teachers'\) && isGeneralAdminUser\(activeUser\)/);
   assert.match(html, /credentialSnapshot: !!offlineCredentialSnapshot/);
 });
+
+
+test("ordinary teacher refresh preserves every cached shared-device account verifier", () => {
+  const mapping = section(
+    "function hasCompleteOfflineCredentialSnapshot(teacherRows, snapshot)",
+    "async function loadSystemDataFromCloud()"
+  );
+  const api = new Function(mapping + "\\nreturn { hasCompleteOfflineCredentialSnapshot, mapTeacherDirectoryPreservingOfflineCredentials };")();
+  const directory = [
+    { name: "QA_TEACHER_A", role: "teacher", permissions: { category: "علوم", duty: true } },
+    { name: "QA_TEACHER_B", role: "teacher", permissions: { category: "لغة انجليزية" } },
+    { name: "QA_CUSTOM", role: "custom", permissions: { reports: true } },
+  ];
+  const currentDb = {
+    teachers: [{ name: "QA_TEACHER_A", pin_hash: "cached-a", pin_salt: "cached-a-salt", permissions: { attendance: true } }],
+    customUsers: [{ name: "QA_CUSTOM", pin_hash: "cached-custom", pin_salt: "cached-custom-salt", permissions: { reports: true } }],
+    adminPin: { hash: "cached-admin", salt: "cached-admin-salt" },
+  };
+  const originalDb = JSON.stringify(currentDb);
+  const ordinaryRefresh = api.mapTeacherDirectoryPreservingOfflineCredentials(directory, null, currentDb);
+  assert.equal(ordinaryRefresh.teachers.find(row => row.name === "QA_TEACHER_A")?.pin_hash, "cached-a");
+  assert.equal(ordinaryRefresh.teachers.find(row => row.name === "QA_TEACHER_B")?.pin_hash, null);
+  assert.equal(ordinaryRefresh.customUsers.find(row => row.name === "QA_CUSTOM")?.pin_hash, "cached-custom");
+  assert.deepEqual(ordinaryRefresh.adminPin, currentDb.adminPin);
+  assert.equal(JSON.stringify(currentDb), originalDb, "Directory mapping must not mutate the existing local snapshot");
+
+  const adminSnapshot = {
+    rows: [
+      { name: "QA_TEACHER_A", role: "teacher", pin_hash: "fresh-a", pin_salt: "fresh-a-salt" },
+      { name: "QA_TEACHER_B", role: "teacher", pin_hash: "fresh-b", pin_salt: "fresh-b-salt" },
+      { name: "QA_CUSTOM", role: "custom", pin_hash: "fresh-custom", pin_salt: "fresh-custom-salt" },
+    ],
+    admin_pin: { hash: "fresh-admin", salt: "fresh-admin-salt" },
+  };
+  assert.equal(api.hasCompleteOfflineCredentialSnapshot(directory, adminSnapshot), true);
+  const adminRefresh = api.mapTeacherDirectoryPreservingOfflineCredentials(directory, adminSnapshot, currentDb);
+  assert.equal(adminRefresh.teachers.find(row => row.name === "QA_TEACHER_A")?.pin_hash, "fresh-a");
+  assert.equal(adminRefresh.teachers.find(row => row.name === "QA_TEACHER_B")?.pin_hash, "fresh-b");
+  assert.equal(adminRefresh.customUsers.find(row => row.name === "QA_CUSTOM")?.pin_hash, "fresh-custom");
+  assert.deepEqual(adminRefresh.adminPin, adminSnapshot.admin_pin);
+
+  const incomplete = { ...adminSnapshot, rows: adminSnapshot.rows.filter(row => row.name !== "QA_TEACHER_B") };
+  assert.equal(api.hasCompleteOfflineCredentialSnapshot(directory, incomplete), false,
+    "A partial admin verifier snapshot must never replace the device's complete cached credential set");
+});
