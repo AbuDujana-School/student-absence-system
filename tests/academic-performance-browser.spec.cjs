@@ -1295,8 +1295,10 @@ test("certificate PDF exports one and multiple A4 pages and shapes a long five-p
  const oneBytes=fs.readFileSync(await oneDownload.path()),oneText=oneBytes.toString("latin1");
  expect(oneText.startsWith("%PDF-")).toBe(true);
  expect((oneText.match(/\/Type\s*\/Page\b/g) || []).length).toBe(1);
- expect(oneText).toContain("595.28");
- expect(oneText).toContain("841.89");
+ const mediaBox=oneText.match(/\\/MediaBox\\s*\\[\\s*0\\s+0\\s+([0-9.]+)\\s+([0-9.]+)\\s*\\]/);
+ expect(mediaBox).not.toBeNull();
+ expect(Number(mediaBox[1])).toBeCloseTo(595.28,1);
+ expect(Number(mediaBox[2])).toBeCloseTo(841.89,1);
  const textRuns=await page.evaluate(()=>window.__certificateTextRuns||[]);
  expect(textRuns.length).toBeGreaterThan(0);
  expect(textRuns[0].direction).toBe("rtl");
