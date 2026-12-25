@@ -6761,6 +6761,13 @@ function buildPrintCenterPayload() {
   return {
     ...EMPTY_EXAM_PAYLOAD,
     g11Selection: { g11_1: [15], g11_2: [15], g11_3: [16] },
+    // Seed the approved correction decision in the saved official fixture.
+    // Print must not promote unsaved, in-memory decisions into an official PDF.
+    gradingReleaseDecisions: {
+      [JSON.stringify(["grade9","g9_1","الرياضيات","math"])]: {
+        status:"release", date:"2026/12/24"
+      }
+    },
     teachers: {
       omani: teachers.filter(teacher => teacher.nat === "عماني"),
       expat: teachers.filter(teacher => teacher.nat === "وافد")
@@ -7332,27 +7339,21 @@ test("all populated official reports download PDF files on a mobile viewport", a
   await page.clock.setFixedTime(new Date("2026-12-20T04:00:00.000Z"));
   await openExam(page, { role:"admin", payload:buildPrintCenterPayload(), workspaceMode:false });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout:15000 });
-  // Add one approved correction-release row so the release PDF is populated,
-  // not merely an empty report shell.
+  // Verify the correction decision was loaded from the official fixture before
+  // opening Print Center; never mutate unsaved UI state to satisfy a print test.
   await page.evaluate(() => {
-    const pending = ExamOfficialPrintCenter.releaseModel().find(item => item.status === "pending");
-    if (!pending?.key) {
-      throw new Error("A manually configurable correction-release row is required for the release PDF regression: " +
-        JSON.stringify(ExamOfficialPrintCenter.releaseModel().map(({key,subject,stage,status}) => ({key,subject,stage,status}))));
-    }
-    state.gradingReleaseDecisions = {
-      ...(state.gradingReleaseDecisions || {}),
-      [pending.key]: { status:"release", date:"2026/12/24" }
-    };
-    const approved = ExamOfficialPrintCenter.releaseModel().find(item => item.key === pending.key);
-    if (approved?.status !== "release" || approved.releaseDate !== "2026/12/24") {
-      throw new Error("The release fixture decision did not produce a printable approved row: " +
-        JSON.stringify({pending,approved}));
+    const approved = ExamOfficialPrintCenter.releaseModel().find(item =>
+      item.key === JSON.stringify(["grade9","g9_1","الرياضيات","math"]) &&
+      item.status === "release" && item.releaseDate === "2026/12/24"
+    );
+    if (!approved) {
+      throw new Error("The official fixture did not load its approved correction-release row: " +
+        JSON.stringify(ExamOfficialPrintCenter.releaseModel().filter(item => item.status === "release")));
     }
     const printableHtml = ExamOfficialPrintCenter.releaseHtml([approved.examDate]);
     if (!printableHtml || !printableHtml.includes("كشف تفريغ المواد للتصحيح")) {
-      throw new Error("The approved release fixture is not available to the release-report renderer: " +
-        JSON.stringify({approved, htmlLength:printableHtml?.length || 0}));
+      throw new Error("The official approved release row is missing from release HTML: " +
+        JSON.stringify({approved,htmlLength:printableHtml?.length || 0}));
     }
     window.__mobileReleasePdfFixture = { key:approved.key, subject:approved.subject,
       stage:approved.stage, examDate:approved.examDate, releaseDate:approved.releaseDate,
