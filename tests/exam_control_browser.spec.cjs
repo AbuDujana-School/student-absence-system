@@ -7418,6 +7418,7 @@ test("Grade 12 paid-monitoring print mode renders a separate Grade 12-only sheet
       inv2: secondTeacher
     };
     window.__grade12PrintRowForEmptyStandbyTest = grade12Row;
+    state.assignments = [grade12Row];
     renderPrintArea([grade12Row], state.teacherStats || [], 2, "grade12");
     return document.getElementById("print-area").textContent;
   });
@@ -7439,6 +7440,20 @@ test("Grade 12 paid-monitoring print mode renders a separate Grade 12-only sheet
   });
   expect(noStandbyOutput).toContain("لا توجد فترات احتياط مستقلة مسجلة للصف الثاني عشر خلال الفترة المحددة.");
   expect(noStandbyOutput).not.toContain("احتياط الصف الثاني عشر حسب الفترة");
+
+  await page.locator("#btn-print-menu").click();
+  await expect(page.locator("#modal-print-center")).toBeVisible();
+  const grade12PdfPromise = page.waitForEvent("download", { timeout:45000 });
+  await page.locator("[data-official-grade12-print]").click();
+  const grade12Pdf = await grade12PdfPromise;
+  expect(grade12Pdf.suggestedFilename()).toMatch(/\.pdf$/i);
+  fs.mkdirSync("test-results", { recursive:true });
+  const grade12PdfPath = path.join(REPO_ROOT, "test-results", "grade12-official-print.pdf");
+  await grade12Pdf.saveAs(grade12PdfPath);
+  expect(fs.readFileSync(grade12PdfPath).subarray(0,4).toString("ascii")).toBe("%PDF");
+  const grade12Diagnostic = await page.evaluate(() => window.__examOfficialPdfExportDiagnostics);
+  expect(grade12Diagnostic.kind).toBe("grade12");
+  expect(grade12Diagnostic.pages).toBeGreaterThan(0);
 });
 
 test("Grade 12 starts unconfigured and can be set up through the shared schedule manager", async ({ page }) => {
