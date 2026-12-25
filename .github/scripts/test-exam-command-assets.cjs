@@ -1791,7 +1791,7 @@ assert.ok(html.includes('src="' + jsPdfScriptHref + '"') &&
 assert.ok(pdfRendererLoader.includes('toCanvas') &&
   pdfRendererLoader.includes('window.htmlToImage') &&
   htmlToImageBundle.includes('export{') &&
-  !/^\\s*import\\s/m.test(htmlToImageBundle) &&
+  !/^\s*import\s/m.test(htmlToImageBundle) &&
   jsPdfBundle.includes('jsPDF') &&
   pdfExport.includes('htmlToImage.toCanvas') &&
   pdfExport.includes('pdf.addImage') &&
