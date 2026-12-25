@@ -26225,6 +26225,142 @@ test("actual-hours print assigns Science correction days only to the matching sp
 });
 
 
+test("actual-hours print shows correction days green for Social Studies, Science and English specialties", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  payload.examStages = [
+    { id:"grade9", label:"تاسع", sections:1, committeeNumbers:[1], sortOrder:9, tone:"grade9" }
+  ];
+  payload.examSchedule = [];
+  payload.assignments = [];
+  payload.teachers = {
+    omani: [
+      {
+        id:"hours-social-specialty", name:"معلم الدراسات الاجتماعية", nat:"عماني",
+        subject:"غير محدد (يلزم تحديد التخصص)", specialty:"الدراسات الاجتماعية",
+        directoryGroup:"social", stageIds:["grade9"], excludedDates:[]
+      },
+      {
+        id:"hours-english-specialty", name:"معلم اللغة الإنجليزية", nat:"عماني",
+        subject:"غير محدد (يراقب الكل)", specialty:"اللغة الإنجليزية",
+        directoryGroup:"english", stageIds:["grade9"], excludedDates:[]
+      },
+      {
+        id:"hours-physics-specialty", name:"معلم الفيزياء", nat:"عماني",
+        subject:"العلوم", specialty:"الفيزياء", directoryGroup:"science",
+        stageIds:["grade9"], excludedDates:[]
+      },
+      {
+        id:"hours-chemistry-specialty", name:"معلم الكيمياء", nat:"عماني",
+        subject:"العلوم", specialty:"الكيمياء", directoryGroup:"science",
+        stageIds:["grade9"], excludedDates:[]
+      },
+      {
+        id:"hours-math-unrelated", name:"معلم الرياضيات", nat:"عماني",
+        subject:"الرياضيات", specialty:"الرياضيات", directoryGroup:"math",
+        stageIds:["grade9"], excludedDates:[]
+      }
+    ],
+    expat:[]
+  };
+  const calls = await openExam(page, { role:"admin", payload, workspaceMode:false });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout:15000 });
+
+  const result = await page.evaluate(() => {
+    const socialSubjects = [
+      "الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)",
+      "الدراسات الاجتماعية", "هذا وطني", "التاريخ", "الجغرافيا",
+      "الجغرافيا الاقتصادية", "الحضارة الإسلامية"
+    ];
+    const scienceSubjects = ["العلوم","الفيزياء","الكيمياء","العلوم البيئية","الأحياء"];
+    state.gradingReleaseSchedule = [
+      {
+        key:"hours-social-release", status:"released", releaseDate:"2032/05/10",
+        savedReleaseDate:"2032/05/10", groupId:"social",
+        groupLabel:"معلمو الدراسات الاجتماعية", stageId:"grade9", stageIds:["grade9"],
+        stageLabel:"تاسع", stageLabels:["تاسع"], subjectKey:"الدراسات الاجتماعية",
+        subjectLabel:"الدراسات الاجتماعية", subjectMatchKeys:socialSubjects,
+        matchSubjects:socialSubjects
+      },
+      {
+        key:"hours-science-release", status:"released", releaseDate:"2032/05/11",
+        savedReleaseDate:"2032/05/11", groupId:"science",
+        groupLabel:"معلمو العلوم", stageId:"grade9", stageIds:["grade9"],
+        stageLabel:"تاسع", stageLabels:["تاسع"], subjectKey:"العلوم",
+        subjectLabel:"العلوم", subjectMatchKeys:scienceSubjects,
+        matchSubjects:scienceSubjects
+      },
+      {
+        key:"hours-english-release", status:"released", releaseDate:"2032/05/12",
+        savedReleaseDate:"2032/05/12", groupId:"english",
+        groupLabel:"معلمو اللغة الإنجليزية", stageId:"grade9", stageIds:["grade9"],
+        stageLabel:"تاسع", stageLabels:["تاسع"], subjectKey:"اللغة الإنجليزية",
+        subjectLabel:"اللغة الإنجليزية", subjectMatchKeys:["اللغة الإنجليزية"],
+        matchSubjects:["اللغة الإنجليزية"]
+      }
+    ];
+    const model = window.ExamOfficialPrintCenter.hoursModel("combined");
+    const datesFor = id => model.dates.filter(date =>
+      (model.duties.get("id:" + id + "|" + date)?.correctionEntries || []).length > 0
+    );
+    const html = window.ExamOfficialPrintCenter.hoursHtml();
+    const greenCellsFor = name => {
+      const row = html.split("<tr>").find(markup => markup.includes(name)) || "";
+      return [...row.matchAll(/<td class="([^"]+)"([^>]*)>/g)]
+        .filter(match => /oh-correction-day|has-correction/.test(match[1]) &&
+          match[2].includes('data-correction-day="true"') &&
+          match[2].includes("background-color:#dcfce7!important")).length;
+    };
+    const teacherStats = Object.fromEntries([
+      "hours-social-specialty","hours-english-specialty","hours-physics-specialty",
+      "hours-chemistry-specialty","hours-math-unrelated"
+    ].map(id => {
+      const teacher = model.roster.find(item => item.id === id);
+      return [id, teacher ? {
+        actualMinutes:teacher.actualMinutes,
+        actualDutyCount:teacher.actualDutyCount
+      } : null];
+    }));
+    return {
+      dates:{
+        social:datesFor("hours-social-specialty"),
+        english:datesFor("hours-english-specialty"),
+        physics:datesFor("hours-physics-specialty"),
+        chemistry:datesFor("hours-chemistry-specialty"),
+        math:datesFor("hours-math-unrelated")
+      },
+      greenCells:{
+        social:greenCellsFor("معلم الدراسات الاجتماعية"),
+        english:greenCellsFor("معلم اللغة الإنجليزية"),
+        physics:greenCellsFor("معلم الفيزياء"),
+        chemistry:greenCellsFor("معلم الكيمياء"),
+        math:greenCellsFor("معلم الرياضيات")
+      },
+      teacherStats
+    };
+  });
+
+  expect(result.dates).toEqual({
+    social:["2032/05/10"],
+    english:["2032/05/12"],
+    physics:["2032/05/11"],
+    chemistry:["2032/05/11"],
+    math:[]
+  });
+  expect(result.greenCells).toEqual({
+    social:1, english:1, physics:1, chemistry:1, math:0
+  });
+  for (const id of [
+    "hours-social-specialty","hours-english-specialty",
+    "hours-physics-specialty","hours-chemistry-specialty"
+  ]) {
+    expect(result.teacherStats[id]).toEqual({ actualMinutes:0, actualDutyCount:0 });
+  }
+  expect(result.teacherStats["hours-math-unrelated"]).toEqual({
+    actualMinutes:0, actualDutyCount:0
+  });
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
+
 test("single-day Print Center filter follows the existing WhatsApp day buttons without changing message behavior", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.clock.setFixedTime(new Date("2026-12-20T04:00:00.000Z"));
