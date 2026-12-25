@@ -406,7 +406,7 @@
         if (candidate && typeof candidate === 'object') {
           candidate = candidate.name || candidate.label || candidate.title || candidate.value;
         }
-        candidate = val(candidate).replace(/\\s+/g, ' ');
+        candidate = val(candidate).replace(/\s+/g, ' ');
         if (!candidate) continue;
         var normalized = typeof normalizeTeacherExamSubject === 'function'
           ? normalizeTeacherExamSubject(candidate) : candidate;
