@@ -181,7 +181,7 @@ assert.match(html, /daily-observer-second \{ border-top:1px dashed/, 'The second
 assert.match(html, /function checkPrintAllowed\(\)\s*\{[\s\S]*?return true;\s*\}/, 'Printing must remain unconditionally available regardless of readiness or stale-plan status');
 assert.match(html, /function getPrintGateResults\(\)\s*\{[\s\S]*?return \[\];/, 'Legacy print-gate API must return no blocking gates');
 const printAllowedStart = html.indexOf('function checkPrintAllowed()');
-const printAllowedEnd = html.indexOf('function executePrint(', printAllowedStart);
+const printAllowedEnd = html.indexOf('function downloadRenderedPrintAreaPdf(', printAllowedStart);
 const printAllowedSource = html.slice(printAllowedStart, printAllowedEnd);
 assert.ok(printAllowedStart >= 0 && printAllowedEnd > printAllowedStart &&
   printAllowedSource.includes('return true;') &&
