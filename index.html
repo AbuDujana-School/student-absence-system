@@ -15385,6 +15385,7 @@ let teacherReserveNoticeRefreshTimer = null;
 let teacherReserveNoticeCheckBusy = false;
 let teacherReserveNoticeLastCheckedAt = 0;
 let teacherReserveNoticeLastCheckedDate = "";
+let teacherReserveNoticeLastCheckedUser = "";
 let teacherTimetableLoadBusy = false;
 let teacherTimetableLastFetchAt = 0;
 let timetableAccessUsers = [];
@@ -15769,8 +15770,11 @@ async function teacherShowDailySubstitutionWelcome() {
   // heartbeat timers happen to fire together. Reset the cooldown on a new
   // Oman-local date so tomorrow's assignments are checked immediately.
   const omanDate = getOmanLocalDate();
-  if (teacherReserveNoticeLastCheckedDate !== omanDate) {
+  const teacherName = String(activeUser.name || "");
+  if (teacherReserveNoticeLastCheckedDate !== omanDate ||
+      teacherReserveNoticeLastCheckedUser !== teacherName) {
     teacherReserveNoticeLastCheckedDate = omanDate;
+    teacherReserveNoticeLastCheckedUser = teacherName;
     teacherReserveNoticeLastCheckedAt = 0;
   }
   if (Date.now() - teacherReserveNoticeLastCheckedAt < 300000) return;
