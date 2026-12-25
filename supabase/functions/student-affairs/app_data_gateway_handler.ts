@@ -145,10 +145,15 @@ export async function handleAppDataGatewayRead(
   }
 
   let query: any = deps.db.from(table).select(allowedAppDataFields(table).join(","));
+  // Teacher metadata defaults to the signed-in account for every principal,
+  // including delegated administrators. A whole directory is returned only
+  // when the caller explicitly requests the directory scope and the server
+  // has already revalidated that permission above.
+  if (table === "teachers" && !teacherDirectoryRequested) {
+    query = query.eq("name", principal.name);
+  }
   if (!isGeneralAdmin) {
-    if (table === "teachers" && !teacherDirectoryRequested &&
-        !(isAdditionalAdmin && (principal.permissions?.teachers === true || principal.permissions?.users === true))) query = query.eq("name", principal.name);
-    else if (table === "classes") {
+    if (table === "classes") {
       if (!scope.allowedClasses.length) return gatewayReply(200, { rows: [], next_offset: null }, deps.headers);
       query = query.in("name", scope.allowedClasses);
     } else if (table === "duty_reports") {
