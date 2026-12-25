@@ -116,7 +116,8 @@ async function navigate(path) {
   const rulesUrl = scope + './exam-command-rules.js?v=20261221-manager-selected-release-dates-1';
   const viewerUrl = scope + './exam-command-viewer.js?v=20261216-committee-overrides-1';
   const reportsUrl = scope + './exam-command-reports.js?v=20261218-grade12-paid-print-1';
-  const officialPrintCenterUrl = scope + './exam-command-print-center.js?v=20261225-correction-green-preview-recovery-2';
+  const officialPrintCenterUrl = scope + './exam-command-print-center.js?v=20261225-local-pdf-download-1';
+  const localPdfEngineUrl = scope + './assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1';
   const localNotoFontUrls = ["./assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-500-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-600-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-700-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-800-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-latin-500-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-latin-600-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-latin-700-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-latin-800-normal.woff2?v=20261218-noto-local-1"].map(url => scope + url);
   const specialCommitteeUrl = scope + './exam-command-special-committee.js?v=20261218-special-session-overlap-3';
   const allocationUrl = scope + './exam-command-allocation.js?v=20261219-release-independent-fairness-1';
@@ -144,6 +145,7 @@ async function navigate(path) {
   const precachedViewer = await runtimeCache.match(viewerUrl);
   const precachedReports = await runtimeCache.match(reportsUrl);
   const precachedOfficialPrintCenter = await runtimeCache.match(officialPrintCenterUrl);
+  const precachedLocalPdfEngine = await runtimeCache.match(localPdfEngineUrl);
   const precachedLocalNotoFonts = await Promise.all(localNotoFontUrls.map(url => runtimeCache.match(url)));
   precachedLocalNotoFonts.forEach((response,index) => {
     assert.ok(response && response.status === 200,
@@ -184,6 +186,7 @@ async function navigate(path) {
   assert.ok(precachedViewer, 'Exam Control read-only committee viewer must be precached for offline use');
   assert.ok(precachedReports, 'Exam Control print/report engine must be precached for offline use');
   assert.ok(precachedOfficialPrintCenter, 'Official exam print center must be precached for offline use');
+  assert.ok(precachedLocalPdfEngine, 'Local PDF generation engine must be precached for offline use');
   assert.ok(precachedAllocation, 'Exam Control allocation engine must be precached for offline use');
   assert.ok(precachedFairness, 'Exam Control fairness metrics module must be precached for offline use');
   assert.ok(precachedUiHelpers, 'Exam Control UI feedback helpers must be precached for offline use');
@@ -206,6 +209,7 @@ async function navigate(path) {
   assert.equal(await precachedRules.text(), 'network:/student-absence-system/exam-command-rules.js');
   assert.equal(await precachedViewer.text(), 'network:/student-absence-system/exam-command-viewer.js');
   assert.equal(await precachedReports.text(), 'network:/student-absence-system/exam-command-reports.js');
+  assert.equal(await precachedLocalPdfEngine.text(), 'network:/student-absence-system/assets/vendor/html2pdf.bundle.min.js');
   assert.equal(await precachedAllocation.text(), 'network:/student-absence-system/exam-command-allocation.js');
   assert.equal(await precachedFairness.text(), 'network:/student-absence-system/exam-command-fairness.js');
   assert.equal(await precachedUiHelpers.text(), 'network:/student-absence-system/exam-command-ui-helpers.js');
