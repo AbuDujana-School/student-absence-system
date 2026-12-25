@@ -93,6 +93,10 @@ assert.match(observerResetAction, /verifyNewPin\(pin[\s\S]*?verifyExistingPin\(p
 assert.match(observerResetAction, /db\.rpc\([\s\S]*?["']exam_control_reset_observers["']/);
 assert.match(observerResetAction, /clearFailedLogin\(rate\.key\)/);
 assert.match(backend, /if \(settings\.is_frozen\)[\s\S]*?reply\(423/);
+assert.match(backend, /const stateReadUsesAuthoritativeFreeze = body\.action === "get_state"/,
+  'A state read may skip the separate settings lookup only when its state RPC is the freeze authority');
+assert.match(backend, /if \(body\.action === "get_state"\)[\s\S]*?db\.rpc\("exam_control_fetch_state"\)[\s\S]*?data\?\.is_frozen === true/,
+  'The get_state action must still reject the authoritative frozen state before returning the payload');
 assert.match(backend, /has_explicit_view:\s*hasExplicitView[\s\S]*?has_explicit_control:\s*hasExplicitControl/);
 assert.match(backend, /canManageTeacherPermissions/);
 assert.ok(independentManagementMigration.includes("'g11Selection', '{}'::jsonb"));
