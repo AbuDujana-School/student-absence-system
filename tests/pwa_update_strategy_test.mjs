@@ -46,7 +46,7 @@ test('service worker updates rotate both application caches', () => {
     "unchanged Exam Control assets must not be downloaded again during every worker installation");
   assert.doesNotMatch(sw, /const CACHE_NAME = 'abudujana-app-v107';/, 'A new release must not reuse the retired app-shell cache');
   assert.doesNotMatch(sw, /const RUNTIME_CACHE = 'abudujana-static-v100';/, 'A new release must not reuse the retired runtime cache');
-  assert.equal(appBuildVersion, '2026-12-25-idle-request-reduction-3');
+  assert.equal(appBuildVersion, '2026-12-25-idle-request-reduction-4');
   assert.ok(html.includes('<link rel="preload" as="image" href="./assets/1796025364571.jpeg" fetchpriority="high">'));
   assert.ok(html.includes('<link rel="preload" as="image" href="./logo.png" fetchpriority="high">'));
   assert.ok(sw.includes('./teacher-attendance-compliance-data.js?v=20261129-server-attendance-1'));
@@ -102,11 +102,14 @@ test('silent cloud manifest heartbeat is reduced to five minutes while reconnect
 test('teacher substitution polling is deduplicated across heartbeat sources and resets each Oman day', () => {
   assert.ok(html.includes('let teacherReserveNoticeLastCheckedAt = 0;'));
   assert.ok(html.includes('let teacherReserveNoticeLastCheckedDate = "";'));
+  assert.ok(html.includes('let teacherReserveNoticeLastCheckedUser = "";'));
   const start = html.indexOf('async function teacherShowDailySubstitutionWelcome()');
   const end = html.indexOf('function teacherStartDailySubstitutionWatcher()', start);
   assert.ok(start >= 0 && end > start);
   const check = html.slice(start, end);
   assert.match(check, /teacherReserveNoticeLastCheckedDate !== omanDate/);
+  assert.match(check, /teacherReserveNoticeLastCheckedUser !== teacherName/);
+  assert.match(check, /teacherReserveNoticeLastCheckedUser = teacherName/);
   assert.match(check, /Date\.now\(\) - teacherReserveNoticeLastCheckedAt < 300000/);
   assert.match(check, /teacherReserveNoticeLastCheckedAt = Date\.now\(\)/);
 });
