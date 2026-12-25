@@ -9293,16 +9293,10 @@ function getChangedAppSyncTables(nextManifest, hasSnapshot, localStorageFallback
       if (!changed.includes(table)) changed.push(table);
     }
   }
-  // An open admin records center may have been entered after the ordinary app
-  // snapshot was loaded with narrower permissions. Always re-read only the
-  // three datasets needed by its six live cards while that authorized portal is open.
-  const adminRecordsCenterOpen = typeof isAdminRecordsCenterScopedAccess === 'function' &&
-    isAdminRecordsCenterScopedAccess(activeUser);
-  if (adminRecordsCenterOpen) {
-    for (const table of ['students', 'attendance', 'behaviors']) {
-      if (!changed.includes(table)) changed.push(table);
-    }
-  }
+  // The admin records center uses the same revision-based refresh as the rest
+  // of the app. Its source tables already increment this manifest on writes, so
+  // re-reading all three while the modal stays open only duplicates full-table
+  // downloads when no school data has changed.
   // Recover an incomplete local roster even when the server revision did not change.
   // Checking for at least one name anywhere is insufficient: one populated class
   // must not mask missing/empty rosters in the other school classes. Every current
