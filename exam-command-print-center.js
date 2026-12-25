@@ -385,6 +385,52 @@
     return '';
   }
 
+  function correctionReleaseTeacherView(teacher) {
+    var source = teacher && (teacher.source || teacher) || {};
+    if (typeof getTeacherDirectorySubjectClassification !== 'function') return source;
+    // Some staff records keep a broad/generic subject in "subject" while the
+    // actual teaching specialty is stored in specialty/major/qualification.
+    // Resolve a recognized school teaching subject for this read-only report
+    // without mutating the teacher directory or changing allocation rules.
+    var candidates = [
+      source.subject, source.subjectName, source.teachingSubject, source.mainSubject,
+      source.specialty, source.specialization, source.speciality, source.major,
+      source.qualification && (source.qualification.specialty || source.qualification.subject),
+      source.academicInfo && (source.academicInfo.specialty || source.academicInfo.subject)
+    ];
+    var selected = '';
+    for (var i = 0; i < candidates.length && !selected; i++) {
+      var items = Array.isArray(candidates[i]) ? candidates[i] : [candidates[i]];
+      for (var j = 0; j < items.length; j++) {
+        var candidate = items[j];
+        if (candidate && typeof candidate === 'object') {
+          candidate = candidate.name || candidate.label || candidate.title || candidate.value;
+        }
+        candidate = val(candidate).replace(/\\s+/g, ' ');
+        if (!candidate) continue;
+        var normalized = typeof normalizeTeacherExamSubject === 'function'
+          ? normalizeTeacherExamSubject(candidate) : candidate;
+        if (!normalized || [
+          'غير محدد', 'غير محدد (يراقب الكل)', 'غير محدد (يلزم تحديد التخصص)',
+          'أخصائي', 'فني', 'إداري / أخرى'
+        ].includes(normalized)) continue;
+        var classification = getTeacherDirectorySubjectClassification(candidate);
+        if (classification && classification.groupId) {
+          selected = candidate;
+          break;
+        }
+      }
+    }
+    if (!selected) return source;
+    var currentSubject = val(source.subject);
+    var currentNormalized = typeof normalizeTeacherExamSubject === 'function'
+      ? normalizeTeacherExamSubject(currentSubject) : currentSubject;
+    var selectedNormalized = typeof normalizeTeacherExamSubject === 'function'
+      ? normalizeTeacherExamSubject(selected) : selected;
+    if (currentNormalized === selectedNormalized) return source;
+    return Object.assign({}, source, { subject:selected });
+  }
+
   function printCorrectionRowMatchesTeacherSpecialty(teacher, row) {
     var groupId = val(row && row.groupId);
     var scienceGroup = groupId === 'science' ||
@@ -2812,10 +2858,11 @@
       if (!tokens.size) return;
       var releaseMapForRow = {};
       releaseMapForRow[date] = tokens;
-      maps.byId.forEach(function (person) {
+      maps.people.forEach(function (person) {
         var teacher = person.source || person;
+        var releaseTeacher = correctionReleaseTeacherView(teacher);
         if (!printCorrectionRowMatchesTeacherSpecialty(teacher, row) ||
-            !ConstraintValidator.isGradingReleaseDay(teacher, date, releaseMapForRow)) return;
+            !ConstraintValidator.isGradingReleaseDay(releaseTeacher, date, releaseMapForRow)) return;
         var duty = ensureDuty(person, date);
         if (!duty) return;
         var entryKey = val(row.key) || [groupId, stages.join('+'), keys.join('+')].join('|');
