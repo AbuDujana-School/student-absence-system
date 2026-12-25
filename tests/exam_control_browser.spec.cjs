@@ -7297,8 +7297,8 @@ test("hours preview recovers when an embedded browser ignores iframe srcdoc", as
   await expect(dialog).toHaveCount(0);
 });
 
-test("all populated official reports preview on a mobile viewport with the full school-size fixture", async ({ page }) => {
-  test.setTimeout(120000);
+test("all populated official reports preview and download PDFs on a mobile viewport with the full school-size fixture", async ({ page }) => {
+  test.setTimeout(240000);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.clock.setFixedTime(new Date("2026-12-20T04:00:00.000Z"));
   await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
@@ -7348,6 +7348,16 @@ test("all populated official reports preview on a mobile viewport with the full 
     const reportRoot = frame.locator("#official-exam-print-root").first();
     await expect(reportRoot).toBeVisible({ timeout: 15000 });
     await reportRoot.screenshot({ path: path.join(REPO_ROOT, "test-results", "exam-control-visual-check", `mobile-report-${kind}.png`) });
+    const pdfDownloadPromise = page.waitForEvent("download", { timeout:60000 });
+    await page.locator("[data-preview-print]").click();
+    const pdfDownload = await pdfDownloadPromise;
+    expect(pdfDownload.suggestedFilename()).toMatch(/\.pdf$/i);
+    const pdfPath = path.join(REPO_ROOT, "test-results", `mobile-report-${kind}.pdf`);
+    await pdfDownload.saveAs(pdfPath);
+    expect(fs.readFileSync(pdfPath).subarray(0,4).toString("ascii")).toBe("%PDF");
+    const pdfDiagnostic = await page.evaluate(() => window.__examOfficialPdfExportDiagnostics);
+    expect(pdfDiagnostic.kind).toBe(kind);
+    expect(pdfDiagnostic.pages).toBeGreaterThan(0);
     await page.locator("[data-preview-close]").click();
     await expect(dialog).toHaveCount(0);
     await expect(page.locator("#modal-print-center")).toBeVisible();
