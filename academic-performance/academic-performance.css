@@ -2000,3 +2000,18 @@ body {
   opacity: 1 !important;
   color-scheme: dark;
 }
+
+
+/* Native search-field rendering differs between engines; pin its dark palette. */
+html[data-theme="dark"] #historyQuery,
+[data-theme="dark"] #historyQuery[type="search"] {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  color: #EEF4F6 !important;
+  -webkit-text-fill-color: #EEF4F6 !important;
+  background: #132C3F !important;
+  background-color: #132C3F !important;
+  border: 1px solid #587789 !important;
+  opacity: 1 !important;
+  color-scheme: dark !important;
+}
