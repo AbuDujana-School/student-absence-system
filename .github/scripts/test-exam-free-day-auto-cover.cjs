@@ -36,7 +36,7 @@ assert.match(confirm, /لم تُمس مجموعة التصحيح/,
 assert.ok(html.includes("./exam-command-interactive-editor.js?v=20261222-cross-duty-rotation-2"));
 assert.ok(sw.includes("./exam-command-interactive-editor.js?v=20261222-cross-duty-rotation-2"));
 assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v397'"));
-assert.ok(sw.includes("const RUNTIME_CACHE = 'abudujana-static-v254'"));
+assert.ok(sw.includes("const RUNTIME_CACHE = 'abudujana-static-v255'"));
 assert.ok(index.includes('content="2026-12-25-authenticated-teacher-settings-reads-1"'));
 assert.ok(index.includes('./sw.js?v=20261225-authenticated-teacher-settings-reads-1'));
 console.log("Free-day auto-cover safety guards passed.");
