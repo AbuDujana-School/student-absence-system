@@ -1903,9 +1903,9 @@ assert.ok(officialPrintCenter.includes('openPrintCenter') && officialPrintCenter
   'The print center must remain available through its authorized in-page entry');
 assert.doesNotMatch(homeHtml, /examControlHomePrintCenter/,
   'The home page must not contain a separate print-center shortcut');
-assert.ok(homeHtml.includes('exam-control-integration.js?v=20261215-home-exam-card-only-1'),
+assert.ok(homeHtml.includes('exam-control-integration.js?v=20261225-five-minute-home-access-poll-1'),
   'The home page must load the updated access-controlled exam integration');
-assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-only-1'"),
+assert.ok(sw.includes("'./exam-control-integration.js?v=20261225-five-minute-home-access-poll-1'"),
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
