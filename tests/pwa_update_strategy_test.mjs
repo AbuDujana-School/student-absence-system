@@ -33,6 +33,10 @@ test('service worker updates rotate both application caches', () => {
   assert.ok(sw.includes("const versionedCode = APP_SHELL.filter(isVersionedCodeAsset)"));
   assert.ok(sw.includes("const refreshPaths = APP_SHELL.filter(path => !versionedCode.includes(path))"));
   assert.ok(sw.includes("await cache.addAll(refreshRequests)"));
+  assert.ok(sw.includes("await cacheMissingAssets(runtimeCache, versionedCode)"),
+    "Main-app scripts must be precached in the same runtime cache used by the fetch handler");
+  assert.doesNotMatch(sw, /cacheMissingAssets\\(cache,\\s*versionedCode\\)/,
+    "Main-app scripts must not be precached into the unused app-shell cache");
   assert.ok(sw.includes("new Request(new URL(path, self.registration.scope), { cache: 'reload' })"));
   assert.ok(sw.includes("./exam-control-integration.js?v=20261225-five-minute-home-access-poll-1"));
   assert.ok(sw.includes("./exam-command-cloud.js?v=20261225-five-minute-access-poll-1"));
