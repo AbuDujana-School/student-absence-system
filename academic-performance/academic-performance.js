@@ -1,5 +1,35 @@
 "use strict";
 const $=id=>document.getElementById(id);
+const ACADEMIC_THEME_STORAGE_KEY="abuDujana_academic_theme_v1";
+function applyAcademicTheme(theme,persist=true){
+ const selectedTheme=theme==="dark"?"dark":"light";
+ document.documentElement.setAttribute("data-theme",selectedTheme);
+ document.documentElement.style.colorScheme=selectedTheme;
+ const toggle=$("apThemeToggle");
+ const label=$("apThemeToggleLabel");
+ const dark=selectedTheme==="dark";
+ if(toggle){
+  toggle.setAttribute("aria-pressed",String(dark));
+  toggle.setAttribute("aria-label",dark?"تفعيل الوضع النهاري":"تفعيل الوضع الليلي");
+  toggle.title=dark?"تفعيل الوضع النهاري":"تفعيل الوضع الليلي";
+ }
+ if(label)label.textContent=dark?"الوضع النهاري":"الوضع الليلي";
+ const themeMeta=document.querySelector('meta[name="theme-color"]');
+ if(themeMeta)themeMeta.setAttribute("content",dark?"#061521":"#F5F2EB");
+ if(persist){try{localStorage.setItem(ACADEMIC_THEME_STORAGE_KEY,selectedTheme);}catch(error){}}
+}
+function initializeAcademicTheme(){
+ let selectedTheme="light";
+ try{
+  const saved=localStorage.getItem(ACADEMIC_THEME_STORAGE_KEY);
+  if(saved==="dark"||saved==="light")selectedTheme=saved;
+ }catch(error){}
+ applyAcademicTheme(selectedTheme,false);
+ $("apThemeToggle")?.addEventListener("click",()=>{
+  applyAcademicTheme(document.documentElement.getAttribute("data-theme")==="dark"?"light":"dark",true);
+ });
+}
+initializeAcademicTheme();
 const input=$("excelFiles"),drop=$("dropzone"),button=$("processFiles"),stageButton=$("stageFiles");
 const gradeScalePanel=$("gradeScalePanel"),saveGradeScaleButton=$("saveGradeScale"),refreshImportsButton=$("refreshImports");
 const selected=[];
