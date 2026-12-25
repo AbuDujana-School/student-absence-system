@@ -58,6 +58,90 @@ test("every principal refreshes only the offline PIN verifiers allowed by the se
   assert.match(validator, /return snapshot\.admin_pin == null/);
 });
 
+test("offline verifier validation enforces whole-school versus self-only completeness", () => {
+  const validatorSource = section(html, "function hasCompleteOfflineCredentialSnapshot(", "// Build verifier lookups");
+  const validate = new Function(
+    "activeUser",
+    "isGeneralAdminUser",
+    validatorSource + "\\nreturn hasCompleteOfflineCredentialSnapshot;"
+  )(
+    null,
+    user => user?.type === "admin" && user?.name === "مدير النظام العام"
+  );
+  const teacherRows = [
+    { name: "Teacher A", role: "teacher" },
+    { name: "Teacher B", role: "teacher" },
+    { name: "Custom A", role: "custom" },
+  ];
+  const verifier = name => ({ name, pin_hash: "hash-" + name, pin_salt: "salt-" + name });
+  const fullSchoolSnapshot = {
+    rows: [verifier("Teacher A"), verifier("Teacher B"), verifier("Custom A")],
+    admin_pin: { hash: "admin-hash", salt: "admin-salt" },
+  };
+  assert.equal(validate(teacherRows, fullSchoolSnapshot, { type: "admin", name: "مدير النظام العام" }), true);
+  assert.equal(validate(teacherRows, {
+    rows: [verifier("Teacher A")],
+    admin_pin: { hash: "admin-hash", salt: "admin-salt" },
+  }, { type: "admin", name: "مدير النظام العام" }), false);
+
+  const ownTeacherMetadata = [{ name: "Teacher A", role: "teacher" }];
+  assert.equal(validate(ownTeacherMetadata, {
+    rows: [verifier("Teacher A")],
+    admin_pin: null,
+  }, { type: "teacher", name: "Teacher A" }), true);
+  assert.equal(validate(ownTeacherMetadata, {
+    rows: [verifier("Teacher A"), verifier("Teacher B")],
+    admin_pin: null,
+  }, { type: "teacher", name: "Teacher A" }), false);
+  assert.equal(validate(ownTeacherMetadata, {
+    rows: [verifier("Teacher B")],
+    admin_pin: null,
+  }, { type: "teacher", name: "Teacher A" }), false);
+  assert.equal(validate([{ name: "Teacher A", role: "custom" }], {
+    rows: [verifier("Teacher A")],
+    admin_pin: null,
+  }, { type: "teacher", name: "Teacher A" }), false);
+  assert.equal(validate(ownTeacherMetadata, {
+    rows: [verifier("Teacher A")],
+    admin_pin: { hash: "not-for-teachers", salt: "not-for-teachers" },
+  }, { type: "teacher", name: "Teacher A" }), false);
+});
+
+test("offline verifier refresh preserves other shared-device accounts for self-scoped principals", () => {
+  const builderSource = section(html, "function buildOfflineCredentialByName(", "function mergeOwnTeacherDirectoryRow(");
+  const build = new Function(builderSource + "\\nreturn buildOfflineCredentialByName;")();
+  const currentDb = {
+    teachers: [
+      { name: "Teacher A", pin_hash: "old-a", pin_salt: "salt-a" },
+      { name: "Teacher B", pin_hash: "cached-b", pin_salt: "cached-salt-b" },
+    ],
+    customUsers: [
+      { name: "Custom A", pin_hash: "cached-c", pin_salt: "cached-salt-c" },
+    ],
+  };
+  const rows = [
+    { name: "Teacher A", role: "teacher" },
+    { name: "Teacher B", role: "teacher" },
+    { name: "Custom A", role: "custom" },
+  ];
+  const selfSnapshot = { rows: [verifier("Teacher A")], admin_pin: null };
+  function verifier(name) {
+    return { name, pin_hash: "new-" + name, pin_salt: "new-salt-" + name };
+  }
+  const selfCache = build(rows, selfSnapshot, currentDb);
+  assert.deepEqual(selfCache.get("Teacher A"), { pin_hash: "new-Teacher A", pin_salt: "new-salt-Teacher A" });
+  assert.deepEqual(selfCache.get("Teacher B"), { pin_hash: "cached-b", pin_salt: "cached-salt-b" });
+  assert.deepEqual(selfCache.get("Custom A"), { pin_hash: "cached-c", pin_salt: "cached-salt-c" });
+
+  const schoolSnapshot = {
+    rows: [verifier("Teacher A"), verifier("Teacher B"), verifier("Custom A")],
+    admin_pin: { hash: "admin-hash", salt: "admin-salt" },
+  };
+  const schoolCache = build(rows, schoolSnapshot, currentDb);
+  assert.deepEqual(schoolCache.get("Teacher B"), { pin_hash: "new-Teacher B", pin_salt: "new-salt-Teacher B" });
+  assert.deepEqual(schoolCache.get("Custom A"), { pin_hash: "new-Custom A", pin_salt: "new-salt-Custom A" });
+});
+
 test("offline credential snapshots give the General Admin the school cache and all others only their own verifier", () => {
   const route = section(
     edge,
