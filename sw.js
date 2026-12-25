@@ -63,7 +63,7 @@ const RUNTIME_CACHE = 'abudujana-static-v254';
 // fetches every URL again even when it is already stored, so only add missing
 // immutable/versioned assets. A changed asset must use a new ?v= value.
 function isVersionedCodeAsset(path) {
-  if (!/\\.(?:js|css)(?:\\?|$)/i.test(String(path))) return false;
+  if (!/\.(?:js|css)(?:\?|$)/i.test(String(path))) return false;
   return !!new URL(path, self.registration.scope).searchParams.get('v');
 }
 
