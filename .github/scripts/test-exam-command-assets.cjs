@@ -106,6 +106,8 @@ assert.ok(officialPrintCenterScriptHref.endsWith('20261225-popup-pdf-download-1'
   officialPrintCenter.includes("function openStandaloneOfficialPreview(") &&
   officialPrintCenter.includes("mode:'independent-popup'") &&
   officialPrintCenter.includes("function downloadOfficialPdfFromSnapshot(") &&
+  officialPrintCenter.includes("function downloadPrintAreaPdf(mode)") &&
+  officialPrintCenter.includes("downloadPrintAreaPdf:downloadPrintAreaPdf") &&
   officialPrintCenter.includes("root.html2pdf().set(options).from(printableRoot).outputPdf('blob')") &&
   officialPrintCenter.includes("link.download = officialPdfFilename(kind,dates)") &&
   officialPrintCenter.includes("function safeRefreshDateOptions()"),
@@ -1768,6 +1770,8 @@ assert.ok(html.includes('src="' + officialPrintCenterScriptHref + '"'),
   'The official print center must use its versioned same-origin asset URL');
 assert.ok(html.indexOf(printGatesScriptHref) < html.indexOf(officialPrintCenterScriptHref),
   'The official print center must load after the existing print approval gates');
+assert.ok(html.includes("downloadPrintAreaPdf(mode)") && !html.includes("window.print();"),
+  'The independent Grade 12 print route must download a PDF instead of opening the native print dialog');
 assert.ok(sw.includes(specialCommitteeScriptHref),
   'The Service Worker must precache the special-committee engine for offline and mobile use');
 assert.ok(sw.includes(officialPrintCenterScriptHref),
