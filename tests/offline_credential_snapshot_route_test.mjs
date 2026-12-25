@@ -172,3 +172,14 @@ test("server gateway restricts generic settings and protects the teacher directo
   assert.match(policy, /scope\?\.teacherDirectory === true/);
   assert.match(policy, /projected\.key === "admin_pin"\) return null/);
 });
+
+test("no frontend teacher or settings metadata reads bypass the authenticated gateway", () => {
+  assert.doesNotMatch(html, /\\.from\\(['"]teachers['"]\\)\\s*\\.select\\(/);
+  assert.doesNotMatch(html, /\\.from\\(['"]school_settings['"]\\)\\s*\\.select\\(/);
+  const save = section(html, "async function saveSystemDataToCloud(", "function updateSyncStatus(");
+  assert.match(save, /fetchAllPaginated\('teachers', 'name,permissions'\)/);
+  assert.match(save, /canReadTeacherDirectory\(activeUser\)/);
+  const refresh = section(html, "async function refreshActiveUserPermissions()", "async function finalizeLoginState()");
+  assert.match(refresh, /action: 'app_data_gateway_read'/);
+  assert.doesNotMatch(refresh, /sb\.from\(['"]teachers['"]\)/);
+});
