@@ -7288,31 +7288,34 @@ test("preview load timeout closes the fixed preview overlay and restores print-c
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
 
-  // Simulate a broken embedded WebView that never commits the assigned
-  // srcdoc document and therefore remains on its initial empty about:blank page.
-  // Missing load events alone are covered by the polling-recovery regression above.
+  // Simulate a hard-failure embedded WebView: it ignores srcdoc and does
+  // not expose the preview iframe's child document at all. In that state both
+  // readiness polling and the document.write recovery path must remain blocked.
+  // The separate recovery regression covers WebViews where contentDocument is
+  // available but the srcdoc setter itself is ignored.
   await page.evaluate(() => {
-    const descriptor = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, "srcdoc");
+    const srcdoc = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, "srcdoc");
     Object.defineProperty(HTMLIFrameElement.prototype, "srcdoc", {
-      configurable: true,
-      enumerable: descriptor.enumerable,
-      get() { return descriptor.get.call(this); },
-      set(value) {
-        if (this.title === "معاينة المستند الرسمي قبل الطباعة") return;
-        descriptor.set.call(this, value);
+      configurable:true,
+      enumerable:srcdoc.enumerable,
+      get(){ return srcdoc.get.call(this); },
+      set(value){
+        if(this.title === "معاينة المستند الرسمي قبل الطباعة") return;
+        srcdoc.set.call(this,value);
       }
     });
-    // This is the hard-failure case for the timeout regression: the embedded
-    // browser ignores srcdoc and also refuses to open a replacement document.
-    // The recovery test above covers the normal WebView that allows document.open/write.
-    const originalOpen = Document.prototype.open;
-    Document.prototype.open = function () {
-      const frame = this.defaultView && this.defaultView.frameElement;
-      if (frame && frame.title === "معاينة المستند الرسمي قبل الطباعة") {
-        throw new Error("Embedded WebView blocked document.open");
+    const contentDocument = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, "contentDocument");
+    if(!contentDocument || typeof contentDocument.get !== "function") {
+      throw new Error("The browser does not expose the iframe contentDocument getter needed for this regression.");
+    }
+    Object.defineProperty(HTMLIFrameElement.prototype, "contentDocument", {
+      configurable:true,
+      enumerable:contentDocument.enumerable,
+      get(){
+        if(this.title === "معاينة المستند الرسمي قبل الطباعة") return null;
+        return contentDocument.get.call(this);
       }
-      return originalOpen.apply(this, arguments);
-    };
+    });
   });
   await page.locator("[data-official-preview-kind=timetable]").click();
   const previewDialog = page.locator("#official-print-preview-dialog");
