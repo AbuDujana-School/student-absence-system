@@ -148,10 +148,10 @@ test("admin PIN sync uses its dedicated authenticated server action and never di
   const categoriesStart = html.indexOf("if (syncDirty.custom_categories)", pinStart);
   assert.ok(pinStart >= 0 && categoriesStart > pinStart, "Dedicated admin PIN sync block must remain present");
   const pinSync = html.slice(pinStart, categoriesStart);
-  assert.match(pinSync, /action:\\s*['"]admin_update_admin_pin['"]/);
-  assert.match(pinSync, /appAuthRequest\\(/);
-  assert.doesNotMatch(pinSync, /sb\\.from\\(['"]school_settings['"]\\)/);
-  assert.match(pinSync, /clearSyncedDirtyFlag\\(['"]admin_pin['"]/);
+  assert.match(pinSync, /action:\s*['"]admin_update_admin_pin['"]/);
+  assert.match(pinSync, /appAuthRequest\(/);
+  assert.doesNotMatch(pinSync, /sb\.from\(['"]school_settings['"]\)/);
+  assert.match(pinSync, /clearSyncedDirtyFlag\(['"]admin_pin['"]/);
 
   const routeStart = edge.indexOf('if (body?.action === "admin_update_admin_pin")');
   const routeEnd = edge.indexOf('if (body?.action === "app_data_gateway_read")', routeStart);
