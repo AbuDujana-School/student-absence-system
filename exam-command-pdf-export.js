@@ -89,7 +89,7 @@
       try { await root.__examHtmlToImageReady; } catch (error) {
         throw new Error('تعذر تحميل محرك تجهيز صفحات PDF: ' + String(error && error.message || error));
       }
-    } else if (!root.htmlToImage) {
+    } else if (!root.htmlToImage && document.readyState !== 'complete') {
       await new Promise(function (resolve) {
         root.addEventListener('load', resolve, { once:true });
       });
@@ -159,7 +159,6 @@
   }
 
   function addCanvasPage(pdf, canvas, config, firstPage) {
-    if (!firstPage) pdf.addPage('a4', config.orientation);
     var maxHeight = Math.floor(canvas.width * config.contentHeight / config.contentWidth);
     var sliceCount = Math.max(1, Math.ceil(canvas.height / maxHeight));
     var added = 0;
