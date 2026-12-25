@@ -7259,13 +7259,21 @@ test("official print creates a PDF Blob download and never invokes native window
     window.__pdfBlobCapture = null;
     window.html2pdf = function () {
       const worker = native();
-      const originalOutput = worker.outputPdf;
-      worker.outputPdf = function (type) {
-        const result = originalOutput.call(this, type);
-        return result.then(blob => {
-          window.__pdfBlobCapture = { type:blob?.type || "", size:blob?.size || 0 };
-          return blob;
-        });
+      const originalSet = worker.set;
+      worker.set = function (...args) {
+        const configured = originalSet.apply(this,args);
+        // html2pdf.set() can return a distinct configured Worker chain;
+        // instrument the chain that actually receives from(...).outputPdf().
+        const chain = configured && typeof configured.outputPdf === "function" ? configured : this;
+        const originalOutput = chain.outputPdf;
+        chain.outputPdf = function (type) {
+          const result = originalOutput.call(this,type);
+          return result.then(blob => {
+            window.__pdfBlobCapture = { type:blob?.type || "", size:blob?.size || 0 };
+            return blob;
+          });
+        };
+        return configured;
       };
       return worker;
     };
@@ -7339,12 +7347,22 @@ test("all populated official reports download PDF files on a mobile viewport", a
   // Add one approved correction-release row so the release PDF is populated,
   // not merely an empty report shell.
   await page.evaluate(() => {
-    const row = ExamOfficialPrintCenter.releaseModel()[0];
-    if (!row?.key) throw new Error("A correction-release row is required for the release PDF regression.");
+    const pending = ExamOfficialPrintCenter.releaseModel().find(item => item.status === "pending");
+    if (!pending?.key) {
+      throw new Error("A manually configurable correction-release row is required for the release PDF regression: " +
+        JSON.stringify(ExamOfficialPrintCenter.releaseModel().map(({key,subject,stage,status}) => ({key,subject,stage,status}))));
+    }
     state.gradingReleaseDecisions = {
       ...(state.gradingReleaseDecisions || {}),
-      [row.key]: { status:"release", date:"2026/12/24" }
+      [pending.key]: { status:"release", date:"2026/12/24" }
     };
+    const approved = ExamOfficialPrintCenter.releaseModel().find(item => item.key === pending.key);
+    if (approved?.status !== "release" || approved.releaseDate !== "2026/12/24") {
+      throw new Error("The release fixture decision did not produce a printable approved row: " +
+        JSON.stringify({pending,approved}));
+    }
+    window.__mobileReleasePdfFixture = { key:approved.key, subject:approved.subject,
+      stage:approved.stage, examDate:approved.examDate, releaseDate:approved.releaseDate };
   });
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
