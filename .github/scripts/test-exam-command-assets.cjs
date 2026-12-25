@@ -999,10 +999,12 @@ assert.ok(html.includes('id="exam-admin-pin-modal"') &&
   html.includes('type="password"'),
   'Observer reset must collect the administrator password in a masked input rather than a phrase prompt');
 assert.ok(
-  cloud.includes("window.setInterval(() => {") &&
+  cloud.includes("window.addEventListener('focus', revalidateExamAccess);") &&
+  cloud.includes("document.addEventListener('visibilitychange', () => {") &&
   cloud.includes("if (document.visibilityState === 'visible') revalidateExamAccess();") &&
-  cloud.includes("}, 60000);"),
-  'Cloud session module must revalidate exam access every 60 seconds'
+  cloud.includes("window.setInterval(() => {") &&
+  cloud.includes("}, 300000);"),
+  'Cloud session module must revalidate immediately on focus/return and every five minutes while visible'
 );
 const storageSaveStart = html.indexOf('      save() {', html.indexOf('const StorageManager = {'));
 const storageSaveEnd = html.indexOf('      hydrate(parsed)', storageSaveStart);
