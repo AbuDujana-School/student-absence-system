@@ -1801,6 +1801,8 @@ assert.ok(html.indexOf(printGatesScriptHref) < html.indexOf(officialPrintCenterS
   'The official print center must load after the existing print approval gates');
 assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v397'"),
   'The Service Worker shell cache must advance for the offline PDF exporter, libraries and Arabic font');
+assert.ok(sw.includes("const RUNTIME_CACHE = 'abudujana-static-v255'"),
+  'The runtime cache must advance with the updated static PDF assets');
 assert.ok(sw.includes(specialCommitteeScriptHref),
   'The Service Worker must precache the special-committee engine for offline and mobile use');
 assert.ok(sw.includes(officialPrintCenterScriptHref),
