@@ -1662,8 +1662,8 @@ assert.ok(distributionManager.includes('window.ExamFloorMonitorManagerAPI') &&
   floorSaveSource.includes('window.ExamControlCloud.saveFloorMonitorAssignments') &&
   !floorSaveSource.includes('persistDutyEditAtomically'),
   'Subject-based floor-monitor changes must use the independent cloud ledger, not the distribution approval path');
-assert.match(sw, /const examControlAssetPrecache = \(async \(\) => \{[\s\S]*?caches\.open\(RUNTIME_CACHE\)[\s\S]*?cache\.addAll\(EXAM_CONTROL_ASSETS\)/,
-  'Exam Control CSS must be stored in the runtime cache used by the offline fallback');
+assert.match(sw, /const examControlAssetPrecache = \(async \(\) => \{[\s\S]*?caches\.open\(RUNTIME_CACHE\)[\s\S]*?cacheMissingAssets\(cache, EXAM_CONTROL_ASSETS\)/,
+  'Exam Control assets must be added to the runtime cache only when missing');
 
 
 assert.match(html, /function isOnlyScheduleDateChanged\(/,
