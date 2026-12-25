@@ -139,17 +139,22 @@
   }
 
   function countGreenPixels(canvas) {
-    var context = canvas.getContext('2d', { willReadFrequently:true });
-    if (!context) return 0;
-    var data = context.getImageData(0, 0, canvas.width, canvas.height).data;
-    var count = 0;
-    // Sample every eighth pixel to keep the diagnostic inexpensive on phones.
-    for (var index = 0; index < data.length; index += 32) {
-      var red = data[index], green = data[index + 1], blue = data[index + 2];
-      if (red >= 210 && red <= 230 && green >= 242 && green <= 255 &&
-          blue >= 222 && blue <= 240) count++;
+    try {
+      var context = canvas.getContext('2d');
+      if (!context) return 0;
+      var data = context.getImageData(0, 0, canvas.width, canvas.height).data;
+      var count = 0;
+      // Sample every eighth pixel to keep the diagnostic inexpensive on phones.
+      for (var index = 0; index < data.length; index += 32) {
+        var red = data[index], green = data[index + 1], blue = data[index + 2];
+        if (red >= 210 && red <= 230 && green >= 242 && green <= 255 &&
+            blue >= 222 && blue <= 240) count++;
+      }
+      return count;
+    } catch (_) {
+      // A diagnostic must never block a valid PDF download.
+      return 0;
     }
-    return count;
   }
 
   function addCanvasPage(pdf, canvas, config, firstPage) {
