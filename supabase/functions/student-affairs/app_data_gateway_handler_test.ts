@@ -180,6 +180,81 @@ Deno.test("duty management reads schoolwide logs while daily-duty reporters are 
 });
 
 
+
+Deno.test("additional administrator with duty-management grant can read the schoolwide duty log", async () => {
+  const manager = {
+    type: "admin" as const,
+    adminScope: "additional" as const,
+    name: "Duty Manager",
+    permissions: { dutyManagement: true },
+  };
+  const { deps, calls } = fixture({
+    principal: manager,
+    session: { principal: { type: "admin", name: manager.name } },
+    rows: [{ id: "other", class_name: "9/1", reported_by: "Teacher B" }],
+  });
+  const response = await request({ table: "duty_reports" }, deps);
+  assertEquals(response.status, 200);
+  assert(calls.some(([name, table]) => name === "from" && table === "duty_reports"));
+  assertEquals(calls.some(([name, column]) => name === "eq" && column === "reported_by"), false);
+  assertEquals((await body(response)).rows.length, 1);
+});
+
+
+Deno.test("duty-assigned teachers read only their own duty reports through the app-session gateway", async () => {
+  const reporters = [
+    {
+      type: "teacher" as const,
+      name: "Teacher A",
+      permissions: { duty: true, dutyToday: false },
+    },
+    {
+      type: "teacher" as const,
+      name: "Teacher B",
+      permissions: { duty: false, dutyToday: true },
+    },
+  ];
+  for (const principal of reporters) {
+    const ownRow = {
+      id: principal.name,
+      class_name: "9/1",
+      reported_by: principal.name,
+    };
+    const { deps, calls } = fixture({
+      principal,
+      session: { principal: { type: "teacher", name: principal.name } },
+      rows: [ownRow],
+    });
+    const response = await request({ table: "duty_reports" }, deps);
+    assertEquals(response.status, 200);
+    assert(calls.some(([name, column, value]) =>
+      name === "eq" && column === "reported_by" && value === principal.name
+    ));
+    assertEquals((await body(response)).rows, [ownRow]);
+  }
+});
+
+Deno.test("additional administrator without duty-management grant and custom viewer cannot read the duty log", async () => {
+  const principals = [
+    {
+      type: "admin" as const,
+      adminScope: "additional" as const,
+      name: "No Duty Grant",
+      permissions: { admin: true, dutyManagement: false },
+    },
+    { type: "custom" as const, name: "Custom Viewer", permissions: { duty: true } },
+  ];
+  for (const principal of principals) {
+    const { deps, calls } = fixture({
+      principal,
+      session: { principal: { type: principal.type, name: principal.name } },
+    });
+    const response = await request({ table: "duty_reports" }, deps);
+    assertEquals(response.status, 403);
+    assertEquals(calls.some(([name, table]) => name === "from" && table === "duty_reports"), false);
+  }
+});
+
 Deno.test("empty server-derived class scope returns an empty page without querying private records", async () => {
   for (const table of ["students", "attendance", "behaviors"]) {
     const { deps, calls } = fixture({ scope: { allowedClasses: [], allowedAttendanceClasses: [], allowedBehaviorClasses: [] } });
