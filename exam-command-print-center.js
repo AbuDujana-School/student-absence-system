@@ -4329,8 +4329,9 @@
         'var action=target&&target.closest?target.closest("[data-open-floor-manager]"):null;' +
         'if(action){event.preventDefault();send("floor-manager");}});' +
         '})();<\/script>';
+      var previewBaseHref = esc(document.baseURI || root.location.href);
       var source = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
-        '<title>' + esc(documentTitle) + '</title><style>' + pageRules + printCss() + screenRules +
+        '<base href="' + previewBaseHref + '"><title>' + esc(documentTitle) + '</title><style>' + pageRules + printCss() + screenRules +
         '</style></head><body class="exam-official-print-mode"><main id="' + ROOT_ID + '" dir="rtl">' +
         html + '</main>' + previewBridge + '</body></html>';
       var status = toolbar.querySelector('[data-preview-status]');
