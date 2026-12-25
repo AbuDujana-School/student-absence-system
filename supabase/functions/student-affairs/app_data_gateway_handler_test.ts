@@ -393,6 +393,31 @@ Deno.test("ordinary teacher directory reads are filtered to the signed-in accoun
   assert(calls.some(([name, column, value]) => name === "eq" && column === "name" && value === "Teacher A"));
 });
 
+Deno.test("delegated administrators receive only their own teacher row unless directory scope is explicitly requested", async () => {
+  const directoryAdmin = {
+    type: "admin" as const,
+    adminScope: "additional" as const,
+    name: "Directory Admin",
+    permissions: { teachers: true },
+  };
+  const { deps, calls } = fixture({
+    principal: directoryAdmin,
+    session: { principal: { type: "admin", name: directoryAdmin.name } },
+    rows: [
+      { name: "Directory Admin", role: "teacher", permissions: { teachers: true } },
+      { name: "Teacher A", role: "teacher", permissions: { duty: true } },
+    ],
+  });
+  const response = await request({ table: "teachers", limit: 1 }, deps);
+  assertEquals(response.status, 200);
+  assert(calls.some(([name, column, value]) =>
+    name === "eq" && column === "name" && value === "Directory Admin"
+  ));
+  assertEquals((await body(response)).rows, [
+    { name: "Directory Admin", role: "teacher", permissions: { teachers: true } },
+  ]);
+});
+
 Deno.test("generic school-settings reads are restricted to non-credential synchronization keys", async () => {
   const { deps, calls } = fixture({
     rows: [
