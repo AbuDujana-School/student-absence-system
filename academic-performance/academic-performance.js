@@ -1776,7 +1776,7 @@ function drawCertificateToCanvas(stu, rankLabel, dateText) {
   ctx.fillText('تقديراً لجهوده المتميزة واجتهاده الدؤوب في طلب العلم والتفوق الدراسي،',W/2,sy(822));ctx.fillText('متمنين له دوام التوفيق والنجاح في مسيرته العلمية لخدمة دينه ووطنه.',W/2,sy(862));
   if(dateText){ctx.fillStyle='#6E4E2D';ctx.font='700 33px "Tajawal", "IBM Plex Sans Arabic", sans-serif';ctx.fillText(dateText,W/2,sy(916));}
   const sigX=sx(195);ctx.fillStyle='#5A3A1B';ctx.font='800 35px "Tajawal", "IBM Plex Sans Arabic", sans-serif';ctx.fillText('مدير المدرسة :',sigX,sy(948));
-  ctx.fillStyle='#3E2710';const prinTxt=state.certConfig.principal||'الدكتور ناصر السناني';fitTextFont(ctx,prinTxt,36,22,sx(280),sz=>`800 ${sz}px "Tajawal", "IBM Plex Sans Arabic", sans-serif`);ctx.fillText(prinTxt,sigX,sy(982));
+  ctx.fillStyle='#3E2710';const prinTxt=state.certConfig.principal||'';fitTextFont(ctx,prinTxt,36,22,sx(280),sz=>`800 ${sz}px "Tajawal", "IBM Plex Sans Arabic", sans-serif`);ctx.fillText(prinTxt,sigX,sy(982));
   ctx.save();ctx.setLineDash([12,9]);ctx.strokeStyle='rgba(105, 70, 36, 0.6)';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(sigX-135,sy(1038));ctx.lineTo(sigX+135,sy(1038));ctx.stroke();ctx.restore();
   const mx=W/2,my=sy(1018),ribGrad=ctx.createLinearGradient(mx-80,my+40,mx+80,my+165);ribGrad.addColorStop(0,'#E7C97E');ribGrad.addColorStop(.5,'#C89E4A');ribGrad.addColorStop(1,'#F5E5B8');ctx.fillStyle=ribGrad;
   ctx.beginPath();ctx.moveTo(mx-42,my+52);ctx.lineTo(mx-4,my+66);ctx.lineTo(mx-58,my+158);ctx.lineTo(mx-72,my+132);ctx.lineTo(mx-102,my+142);ctx.closePath();ctx.fill();
@@ -2727,7 +2727,7 @@ function loadState(){
  try{const v=JSON.parse(localStorage.getItem("abuDujana_academic_certificate_v1")||"null");if(!v||typeof v!=="object")return;
   const c=v.certConfig&&typeof v.certConfig==="object"?v.certConfig:{};
   state.certConfig={ministry:String(c.ministry??state.certConfig.ministry).slice(0,160),school:String(c.school??state.certConfig.school).slice(0,200),principal:String(c.principal??"").slice(0,160)};
-  if(typeof v.printDateISO==="string"&&(/^\\d{4}-\\d{2}-\\d{2}$/.test(v.printDateISO)||v.printDateISO===""))state.printDateISO=v.printDateISO;
+  if(typeof v.printDateISO==="string"&&(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(v.printDateISO)||v.printDateISO===""))state.printDateISO=v.printDateISO;
   state.printArchive=Array.isArray(v.printArchive)?v.printArchive.slice(0,40).filter(x=>x&&typeof x==="object").map(x=>({printed_at:String(x.printed_at||""),count:Math.max(0,Number(x.count)||0),scope:String(x.scope||"").slice(0,240),file_name:String(x.file_name||"").slice(0,200)})):[];
  }catch(e){state.printArchive=[];}
 }
@@ -2744,7 +2744,7 @@ function bindCertificateControls(){
  $("certMinistrySetting")?.addEventListener("input",e=>{state.certConfig.ministry=String(e.target.value||"").slice(0,160);saveState();$("certMinistryTxt").textContent=state.certConfig.ministry||"وزارة التعليم";});
  $("certSchoolSetting")?.addEventListener("input",e=>{state.certConfig.school=String(e.target.value||"").slice(0,200);saveState();$("certSchoolTxt").textContent=state.certConfig.school||"مدرسة أبو دجانة الأنصاري للبنين (9–12)";});
  $("certPrincipalSetting")?.addEventListener("input",e=>{state.certConfig.principal=String(e.target.value||"").slice(0,160);saveState();$("certPrincipalTxt").textContent=state.certConfig.principal;});
- $("printDatePicker")?.addEventListener("input",e=>{const v=String(e.target.value||"");state.printDateISO=/^\\d{4}-\\d{2}-\\d{2}$/.test(v)?v:"";saveState();const date=state.printDateISO?"تحريراً في "+formatIsoDateAr(state.printDateISO):"";$("cDate").textContent=date;$("cDate").hidden=!date;});
+ $("printDatePicker")?.addEventListener("input",e=>{const v=String(e.target.value||"");state.printDateISO=/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(v)?v:"";saveState();const date=state.printDateISO?"تحريراً في "+formatIsoDateAr(state.printDateISO):"";$("cDate").textContent=date;$("cDate").hidden=!date;});
  $("clearArchiveBtn")?.addEventListener("click",()=>{state.printArchive=[];saveState();renderPrintArchive();});
  $("selTop20Btn")?.addEventListener("click",selectTopTwenty);$("selAllBtn")?.addEventListener("click",()=>void selectAllGradeToppers());$("selManualBtn")?.addEventListener("click",setManualTopperSelection);$("selClearBtn")?.addEventListener("click",clearTopperSelection);
  $("exportTopperCertificatesPDF")?.addEventListener("click",()=>void exportTopperCertificatesPDF());$("exportCurrentCertificatePDF")?.addEventListener("click",exportCurrentTopperCertificate);
