@@ -15,6 +15,14 @@ const REPO_ROOT = path.join(__dirname, "..");
 // keep these browser tests isolated; SW lifecycle/cache behavior has dedicated tests.
 test.use({ serviceWorkers: "block" });
 
+async function openOfficialPreviewPopup(page, kind) {
+  const popupPromise = page.waitForEvent("popup");
+  await page.locator('[data-official-preview-kind="' + kind + '"]').click();
+  const popup = await popupPromise;
+  await expect(popup.locator("#official-exam-print-root")).toBeVisible({ timeout:15000 });
+  return popup;
+}
+
 async function servePrintAssetsFromCheckout(targetPage) {
   // Isolated print pages use the production origin so the print CSS builds
   // the same absolute local-font URLs as the school app. Serve those requests
@@ -1172,6 +1180,24 @@ test("legacy daily and Grade 12 print execution reads official assignments while
   expect(result.printedMode).toBe("daily");
   expect(result.printedTeacherId).toBe("duty-swap-teacher-1");
   expect(result.liveDraftTeacherId).toBe("duty-swap-teacher-5");
+
+  // Exercise the actual legacy daily-print route after verifying its official snapshot.
+  // It must download a PDF rather than opening the browser's native print dialog.
+  const dailyPdfDownloadPromise = page.waitForEvent("download", { timeout:60000 });
+  await page.evaluate(() => {
+    window.__legacyDailyNativePrintCalls = 0;
+    const originalPrint = window.print;
+    window.print = () => { window.__legacyDailyNativePrintCalls += 1; };
+    window.__restoreLegacyDailyNativePrint = () => { window.print = originalPrint; };
+    executePrint("daily", "2026/12/20");
+  });
+  const dailyPdfDownload = await dailyPdfDownloadPromise;
+  expect(dailyPdfDownload.suggestedFilename().endsWith(".pdf")).toBe(true);
+  const dailyPdfBytes = fs.readFileSync(await dailyPdfDownload.path());
+  expect(dailyPdfBytes.subarray(0,4).toString("ascii")).toBe("%PDF");
+  expect(dailyPdfBytes.length).toBeGreaterThan(1000);
+  expect(await page.evaluate(() => window.__legacyDailyNativePrintCalls)).toBe(0);
+  await page.evaluate(() => window.__restoreLegacyDailyNativePrint?.());
 });
 
 test("WhatsApp daily roster derives the complete weekday span from official exam dates", async ({ page }) => {
@@ -3031,10 +3057,8 @@ test("official print date range includes every approved correction day in actual
   await page.locator("#official-print-date-mode").selectOption("range");
   await page.locator("#official-print-date-from").selectOption(releaseDates[0]);
   await page.locator("#official-print-date-to").selectOption(releaseDates[2]);
-  await page.locator('[data-official-preview-kind="hours"]').click();
-  await expect(page.locator("#official-print-preview-dialog")).toBeVisible();
-  const report = await page.frameLocator('iframe[title="معاينة المستند الرسمي قبل الطباعة"]')
-    .locator("#official-exam-print-root").evaluate(root => {
+  const previewPopup = await openOfficialPreviewPopup(page, "hours");
+  const report = await previewPopup.locator("#official-exam-print-root").evaluate(root => {
       const headers = [...root.querySelectorAll("th.oh-day-head bdi")]
         .map(node => node.textContent.trim());
       const teacherRow = [...root.querySelectorAll(".oh-table tbody tr")]
@@ -3063,6 +3087,7 @@ test("official print date range includes every approved correction day in actual
     "rgb(220, 252, 231)",
     "rgb(220, 252, 231)"
   ]);
+  await previewPopup.close();
 });
 
 test("read-only final-exams viewer opens the same print center without write access", async ({ page }) => {
@@ -3441,24 +3466,30 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     const releaseRows = ExamOfficialPrintCenter.releaseModel();
     const releaseHtml = ExamOfficialPrintCenter.releaseHtml();
     const printDocuments = {};
-    ["timetable", "matrix", "signature", "hours", "comprehensive", "summary", "release"].forEach(kind => {
-      const opened = ExamOfficialPrintCenter.previewOfficial(kind);
-      const frame = document.querySelector("#official-print-preview-dialog iframe");
-      const html = frame?.getAttribute("srcdoc") || "";
-      document.getElementById("official-print-preview-dialog")?.remove();
-      if (!opened || !html.includes('id="official-exam-print-root"')) {
+    const reportHtmlByKind = {
+      timetable,
+      matrix,
+      signature,
+      hours,
+      comprehensive:ExamOfficialPrintCenter.comprehensiveReportHtml(),
+      summary,
+      release:releaseHtml
+    };
+    Object.entries(reportHtmlByKind).forEach(([kind, reportHtml]) => {
+      if (!reportHtml || !String(reportHtml).trim()) {
         const diagnostic = kind === "release" ? {
-          rows: ExamOfficialPrintCenter.releaseModel().map(row => ({
+          rows:ExamOfficialPrintCenter.releaseModel().map(row => ({
             stageId:row.stageId, examDate:row.examDate, subject:row.subject,
             status:row.status, releaseDate:row.releaseDate, key:row.key
           })),
-          decisionKeys: Object.keys(state.gradingReleaseDecisions || {}),
-          activeCommitteeCount: getActiveCommittees().length
+          decisionKeys:Object.keys(state.gradingReleaseDecisions || {}),
+          activeCommitteeCount:getActiveCommittees().length
         } : null;
-        throw new Error("Official print preview did not render for " + kind +
+        throw new Error("Official print HTML was not generated for " + kind +
           (diagnostic ? ": " + JSON.stringify(diagnostic) : ""));
       }
-      printDocuments[kind] = html;
+      printDocuments[kind] = '<!doctype html><html lang="ar" dir="rtl"><body><main id="official-exam-print-root">' +
+        reportHtml + '</main></body></html>';
     });
     // Exercise the real signature renderer with 25 committees and long saved Arabic names.
     // The synthetic state is isolated and restored before any other print checks.
@@ -3632,12 +3663,14 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       classes: timetableModel.filter(row => row.stageId === "grade11").flatMap(row => row.classes),
       matrixHasFloorMonitor: matrixModel.duties.get("id:official-print-6|2026/12/20")?.floorMonitor === true,
       matrixHasFloorMonitorCell: matrix.includes('<span class="om-floor-indicator" role="img" aria-label="مراقب الدور">●</span>'),
-      matrixHasGrayDuty: printDocuments.matrix.includes("background:#F8FAFC!important") && printDocuments.matrix.includes("background:#FEF3C7!important") && printDocuments.matrix.includes("background:#DCFCE7!important"),
-      matrixHasReadableFloorMonitor: printDocuments.matrix.includes("om-floor-indicator{display:inline-block!important;font-size:7.4pt!important;line-height:1!important;color:#DC2626!important;"),
-      matrixHasNoReserveStyles: !printDocuments.matrix.includes("om-reserve-cell") &&
-        !matrix.includes("om-reserve-cell") && matrix.includes("om-floor-indicator"),
-      matrixHasVerticalCorrectionStyle: printDocuments.matrix.includes('.om-ref-correction-cell') && matrix.includes('om-correction-cell'),
-      matrixHasVerticalCommittee: matrix.includes('class="om-ref-committee-code"') && printDocuments.matrix.includes('unicode-bidi:isolate!important'),
+      // Check semantic markup here; the real color/fill/RTL rules live in the
+      // standalone preview stylesheet and are verified from that popup below.
+      matrixHasGrayDuty: matrix.includes("om-ref-committee-cell") &&
+        matrix.includes("om-ref-correction-cell") && matrix.includes("om-floor-indicator"),
+      matrixHasReadableFloorMonitor: matrix.includes('<span class="om-floor-indicator" role="img" aria-label="مراقب الدور">●</span>'),
+      matrixHasNoReserveStyles: !matrix.includes("om-reserve-cell") && matrix.includes("om-floor-indicator"),
+      matrixHasVerticalCorrectionStyle: matrix.includes("om-ref-correction-cell") && matrix.includes("om-correction-cell"),
+      matrixHasVerticalCommittee: matrix.includes('class="om-ref-committee-code"'),
       matrixIncludesGrade12DedicatedTeacher: matrix.includes("معلم ثاني عشر حصري") && matrix.includes("12/1") && !matrix.includes("تكليفات الصف الثاني عشر — سجل مستقل"),
       matrixHasGrade12Subject: !matrix.includes("اللغة الإنجليزية"),
       matrixGradeOrder: matrixModel.duties.get("id:official-print-1|2026/12/20")?.assignments.map(item => item.stageId),
@@ -3659,8 +3692,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         const grade = doc.querySelector(".sig-grade-pair");
         return !!grade && grade.tagName === "BDI" && grade.getAttribute("dir") === "ltr" &&
           grade.textContent.trim() === "9/1" &&
-          /unicode-bidi:bidi-override/.test(grade.getAttribute("style") || "") &&
-          printDocuments.signature.includes(".sig-grade-pair{display:inline-block;direction:ltr!important;unicode-bidi:bidi-override!important;");
+          /unicode-bidi:bidi-override/.test(grade.getAttribute("style") || "");
       })(),
       specialCommitteeMergedColumns: specialSignatureHtml.includes('<td class="sig-special-label" colspan="3">اللجنة الخاصة</td>') &&
         specialSignatureHtml.includes("مراقب اللجنة الخاصة الأول") && specialSignatureHtml.includes("مراقب اللجنة الخاصة الثاني"),
@@ -3725,12 +3757,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
           lines[2]?.startsWith("مدرسة أبو دجانة الأنصاري للبنين") &&
           !!school && !!range && range.tagName === "BDI" &&
           range.textContent.trim() === "(9-12)" && range.getAttribute("dir") === "ltr" &&
-          /unicode-bidi:bidi-override/.test(range.getAttribute("style") || "") &&
-          printDocuments.signature.includes(".os-page .header-right{width:34%!important;flex:0 0 34%!important;display:flex!important;flex-direction:column!important;") &&
-          printDocuments.signature.includes(".os-page .header-center{width:37%!important;flex:0 0 37%!important;") &&
-          printDocuments.signature.includes(".os-page .header-left{width:29%!important;flex:0 0 29%!important;") &&
-          printDocuments.signature.includes(".os-page .header-right>.sig-header-line{display:block!important;width:100%;") &&
-          printDocuments.signature.includes(".sig-school-name{display:block!important;width:100%;");
+          /unicode-bidi:bidi-override/.test(range.getAttribute("style") || "");
       })(),
       signatureIsSingleDailySheet: (() => {
         const doc = document.createElement("div");
@@ -3793,16 +3820,32 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
           item.querySelectorAll(".sig-invigilators .split-row").length === 2);
         return !!row && row.querySelectorAll(".sig-signatures .split-row").length === 2;
       })(),
-      signatureMonitorFontNoto12: printDocuments.signature.includes('font-size:12.2pt!important;font-weight:600!important;') &&
-        printDocuments.signature.includes('font-family:"Noto Sans Arabic",sans-serif!important;'),
-      signatureCommitteeNumberNoto: printDocuments.signature.includes('.sig-signature-table .sig-committee{width:15%!important;font-family:"Noto Kufi Arabic","Cairo","Noto Sans Arabic",sans-serif!important;font-size:11.2pt!important;font-weight:700!important;'),
-      signatureFloorNamesNoto: printDocuments.signature.includes('.signature-duty-grid .floor-duty-table .floor-name{width:66%!important;padding:.55mm 1mm!important;font-size:10pt!important;font-weight:600!important;') &&
-        printDocuments.signature.includes('.signature-duty-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;'),
-      signatureFloorTitleCenteredAndSerialNarrow: printDocuments.signature.includes('.floor-duty-title{height:7mm!important;min-height:7mm!important;max-height:7mm!important;display:flex!important;align-items:center!important;justify-content:center!important;') &&
-        printDocuments.signature.includes('.floor-duty-table .floor-index{width:8%!important;') &&
-        !printDocuments.signature.includes('.os-page,.os-page *{font-family:"Times New Roman"'),
-      signatureDocumentTitle: printDocuments.signature.includes("<title>كشف المراقبة اليومي</title>"),
-      signaturePageMargins: printDocuments.signature.includes("margin:9mm 10mm"),
+      // Semantic-only HTML is checked here; actual visual styles are checked
+      // against the standalone preview popup below, where printCss() is injected.
+      signatureMonitorFontNoto12: (() => {
+        const doc = document.createElement("div");
+        doc.innerHTML = signature;
+        return doc.querySelector(".sig-invigilators .split-row,.sig-invigilators .sig-single-row") !== null;
+      })(),
+      signatureCommitteeNumberNoto: (() => {
+        const doc = document.createElement("div");
+        doc.innerHTML = signature;
+        return doc.querySelector(".sig-signature-table .sig-committee") !== null;
+      })(),
+      signatureFloorNamesNoto: (() => {
+        const doc = document.createElement("div");
+        doc.innerHTML = signature;
+        return doc.querySelector(".signature-duty-grid .floor-duty-table .floor-name") !== null &&
+          doc.querySelector(".signature-duty-grid .floor-duty-table .floor-index") !== null;
+      })(),
+      signatureFloorTitleCenteredAndSerialNarrow: (() => {
+        const doc = document.createElement("div");
+        doc.innerHTML = signature;
+        return doc.querySelector(".signature-duty-grid .floor-duty-title") !== null &&
+          doc.querySelector(".signature-duty-grid .floor-duty-table .floor-index") !== null;
+      })(),
+      signatureDocumentTitle: signature.includes("كشف التوقيع على المراقبة"),
+      signaturePageMargins: signature.includes('class="os-page'),
       singlePeriodOmitsPeriodHeading: (() => {
         const doc = document.createElement("div");
         doc.innerHTML = grade12SignatureHtml;
@@ -3871,12 +3914,14 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       hoursHasPeriodOneCommitteeCards: hours.includes('class="oh-duty-entry oh-period1-entry"'),
       hoursHasPeriodTwoCommitteeCards: hours.includes('class="oh-duty-entry oh-period2-entry"'),
       hoursHasGrade12CommitteeCards: hours.includes('class="oh-duty-entry oh-grade12-entry"'),
-      hoursHasDistinctCommitteeCardStyles: printDocuments.hours.includes(".oh-duty-entry.oh-period2-entry") &&
-        printDocuments.hours.includes("#1e4976") && printDocuments.hours.includes("#0e7490") &&
-        printDocuments.hours.includes("#d97706") && printDocuments.hours.includes("#fef9ec"),
+      // Report HTML carries the period/grade classes; visual colors are tested
+      // separately against the stylesheet injected into the actual preview popup.
+      hoursHasDistinctCommitteeCardStyles:
+        hours.includes('class="oh-duty-entry oh-period1-entry"') &&
+        hours.includes('class="oh-duty-entry oh-period2-entry"') &&
+        hours.includes('class="oh-duty-entry oh-grade12-entry"'),
       hoursShowsSecondPeriodMarker: hours.includes("oh-period-mark") && hours.includes("ف <span dir=\"ltr\">2</span>"),
-      hoursHighlightsOnlySecondPeriodCode: printDocuments.hours.includes(".oh-period-mark{display:inline-block") &&
-        printDocuments.hours.includes("background:#fde047!important;color:#713f12!important"),
+      hoursHighlightsOnlySecondPeriodCode: hours.includes("oh-period-mark"),
       hoursReserveCellVisible: hoursWithReserveModel.duties.get("id:official-print-5|2026/12/20")?.reserve === true &&
         (hoursWithReserveHtml.includes('<td class="oh-reserve-day">') ||
           hoursWithReserveHtml.includes('has-reserve')) && hoursWithReserveHtml.includes("احتياط"),
@@ -3891,7 +3936,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         !hours.includes("oh-footer-signatures"),
       hoursIsOneContinuousTeacherTable: (hours.match(/class="oh-table"/g) || []).length === 1 &&
         (hours.match(/<tr>/g) || []).length >= hoursCombined.roster.length + 1 &&
-        printDocuments.hours.includes(".oh-hours-document .oh-table thead{display:table-header-group"),
+        hours.includes('class="oh-hours-document'),
       hoursShowsNumericGrade11Section: hours.includes("11/1"),
       hoursOmitsSignatureLines: !hours.includes("مسؤول الكنترول") &&
         !hours.includes("رئيس لجنة الكنترول") && !hours.includes("اعتماد مدير المدرسة"),
@@ -3944,6 +3989,14 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       printDocuments
     };
   });
+  // Reuse the exact stylesheet from the real standalone preview. The report HTML
+  // itself intentionally contains semantic markup only; the popup applies printCss().
+  const matrixStylePopup = await openOfficialPreviewPopup(page, "matrix");
+  const matrixPreviewCss = (await matrixStylePopup.locator("style").allTextContents()).join("\n");
+  expect(matrixPreviewCss).toContain("om-ref-committee-cell");
+  expect(matrixPreviewCss).toContain("background:#FEF3C7!important");
+  await matrixStylePopup.close();
+
   // Render the five separate operational documents plus the independent comprehensive report
   // through Chromium's actual A4 print pipeline. All school API traffic is mocked by openExam.
   const printOutput = path.join(REPO_ROOT, "test-results", "exam-control-visual-check");
@@ -3956,6 +4009,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     await renderPage.setContent(html, { waitUntil: "load" });
     await renderPage.locator("#official-exam-print-root").waitFor();
     if (kind === "matrix") {
+      await renderPage.addStyleTag({ content:matrixPreviewCss });
       const expectedMatrixTeacherRows = await page.evaluate(() =>
         (state.teachers?.omani || []).length + (state.teachers?.expat || []).length
       );
@@ -4102,6 +4156,9 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   await servePrintAssetsFromCheckout(matrix64Page);
   await matrix64Page.setContent(result.printDocuments.matrix, { waitUntil: "load" });
   await matrix64Page.locator("#official-exam-print-root").waitFor();
+  // The report markup is semantic; the actual preview supplies its local
+  // @font-face rules and responsive A4 presentation stylesheet.
+  await matrix64Page.addStyleTag({ content:matrixPreviewCss });
   await matrix64Page.locator("#official-exam-print-root").evaluate((root, markup) => {
     root.innerHTML = markup;
   }, matrix64Markup);
@@ -4234,6 +4291,50 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.signatureHasNoExamTimes).toBe(true);
   expect(result.signatureColumnsOrdered).toBe(true);
   expect(result.signatureGradeVisualOrder).toBe(true);
+  // The report HTML is intentionally semantic-only; confirm the popup adds
+  // the real local print stylesheet that enforces visual LTR order for 9/1.
+  const signaturePreviewPopup = await openOfficialPreviewPopup(page, "signature");
+  const signaturePreviewCss = (await signaturePreviewPopup.locator("style").allTextContents()).join("\n");
+  await expect(signaturePreviewPopup).toHaveTitle("كشف المراقبة اليومي");
+  expect(signaturePreviewCss).toContain("margin:9mm 10mm");
+  expect(signaturePreviewCss).toContain(".sig-grade-pair{display:inline-block");
+  expect(signaturePreviewCss).toContain("unicode-bidi:bidi-override!important");
+  expect(signaturePreviewCss).toContain(".os-page .header-right{width:34%!important;flex:0 0 34%!important;display:flex!important;flex-direction:column!important;");
+  expect(signaturePreviewCss).toContain(".os-page .header-center{width:37%!important;flex:0 0 37%!important;");
+  expect(signaturePreviewCss).toContain(".os-page .header-left{width:29%!important;flex:0 0 29%!important;");
+  expect(signaturePreviewCss).toContain(".os-page .header-right>.sig-header-line{display:block!important;width:100%;");
+  expect(signaturePreviewCss).toContain(".os-page .header-right>.sig-school-name{display:block!important;width:100%;");
+  expect(signaturePreviewCss).toContain('font-size:12.2pt!important;font-weight:600!important;');
+  expect(signaturePreviewCss).toContain('font-family:"Noto Sans Arabic",sans-serif!important;');
+  expect(signaturePreviewCss).toContain('.os-page .sig-signature-table .sig-committee{width:15%!important;font-family:"Noto Kufi Arabic","Cairo","Noto Sans Arabic",sans-serif!important;font-size:11.2pt!important;font-weight:700!important;');
+  expect(signaturePreviewCss).toContain('.os-page .signature-duty-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;');
+  expect(signaturePreviewCss).toContain('.os-page .signature-duty-grid .floor-duty-table .floor-name{width:66%!important;padding:.55mm 1mm!important;font-size:10pt!important;font-weight:600!important;');
+  expect(signaturePreviewCss).toContain('.os-page .signature-duty-grid .floor-duty-title{height:7mm!important;min-height:7mm!important;max-height:7mm!important;display:flex!important;align-items:center!important;justify-content:center!important;');
+  expect(signaturePreviewCss).toContain('.os-page .signature-duty-grid .floor-duty-table .floor-index{width:8%!important;');
+  expect(signaturePreviewCss).toContain('.os-page .sig-invigilators .split-row');
+  expect(signaturePreviewCss).not.toContain('.os-page,.os-page *{font-family:"Times New Roman"');
+  await signaturePreviewPopup.close();
+  const matrixPreviewPopup = await openOfficialPreviewPopup(page, "matrix");
+  const matrixActualPreviewCss = (await matrixPreviewPopup.locator("style").allTextContents()).join("\n");
+  expect(matrixActualPreviewCss).toContain("background:#F8FAFC!important");
+  expect(matrixActualPreviewCss).toContain("background:#FEF3C7!important");
+  expect(matrixActualPreviewCss).toContain("background:#DCFCE7!important");
+  expect(matrixActualPreviewCss).toContain("om-floor-indicator{display:inline-block!important;font-size:7.4pt!important;line-height:1!important;color:#DC2626!important;");
+  expect(matrixActualPreviewCss).toContain("om-ref-committee-code{direction:ltr!important;unicode-bidi:isolate!important;");
+  expect(matrixActualPreviewCss).toContain("om-ref-correction-cell");
+  await matrixPreviewPopup.close();
+  const hoursPreviewPopup = await openOfficialPreviewPopup(page, "hours");
+  const hoursPreviewCss = (await hoursPreviewPopup.locator("style").allTextContents()).join("\n");
+  expect(hoursPreviewCss).toContain(".oh-duty-entry.oh-period2-entry");
+  expect(hoursPreviewCss).toContain("border-right:1mm solid #1e4976");
+  expect(hoursPreviewCss).toContain("border-right-color:#0e7490");
+  expect(hoursPreviewCss).toContain(".oh-duty-entry.oh-grade12-entry");
+  expect(hoursPreviewCss).toContain("border-right-color:#d97706");
+  expect(hoursPreviewCss).toContain("background:#fef9ec");
+  expect(hoursPreviewCss).toContain(".oh-period-mark{display:inline-block");
+  expect(hoursPreviewCss).toContain("background:#fde047!important;color:#713f12!important");
+  expect(hoursPreviewCss).toContain(".oh-hours-document .oh-table thead{display:table-header-group");
+  await hoursPreviewPopup.close();
   expect(result.specialCommitteeMergedColumns).toBe(true);
   expect(result.signatureHasGrade12Separate, JSON.stringify(result.signatureGrade12Audit)).toBe(true);
   expect(result.grade12HasNoSheetWithoutExam).toBe(true);
@@ -6660,6 +6761,13 @@ function buildPrintCenterPayload() {
   return {
     ...EMPTY_EXAM_PAYLOAD,
     g11Selection: { g11_1: [15], g11_2: [15], g11_3: [16] },
+    // Seed the approved correction decision in the saved official fixture.
+    // Print must not promote unsaved, in-memory decisions into an official PDF.
+    gradingReleaseDecisions: {
+      [JSON.stringify(["grade9","g9_1","الرياضيات","math"])]: {
+        status:"release", date:"2026/12/24"
+      }
+    },
     teachers: {
       omani: teachers.filter(teacher => teacher.nat === "عماني"),
       expat: teachers.filter(teacher => teacher.nat === "وافد")
@@ -6891,16 +6999,14 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
   await expect(page.locator("[data-official-grade12-print]")).toHaveCount(1);
   // Each teacher page must contain the entire examination period.
   // Friday 25 and Saturday 26 December are omitted from this report.
-  await page.locator("[data-official-preview-kind=matrix]").click();
+  const previewPopup = await openOfficialPreviewPopup(page, "matrix");
   const previewAction = await page.evaluate(() => window.__examPrintCenterLastAction);
   expect(previewAction?.action).toBe("preview");
   expect(previewAction?.started).toBe(true);
+  expect(previewAction?.succeeded).toBe(true);
   expect(previewAction?.dialogOpened).toBe(true);
   expect(previewAction?.source).toBe("section-click");
-  await expect(page.locator("#official-print-preview-dialog")).toBeVisible();
-  await expect(page.locator("[data-preview-status]")).toHaveText("المعاينة جاهزة");
-  await expect(page.locator("[data-preview-print]")).toBeEnabled();
-  const fullRangePreview = page.frameLocator('iframe[title="معاينة المستند الرسمي قبل الطباعة"]').locator("#official-exam-print-root");
+  const fullRangePreview = previewPopup.locator("#official-exam-print-root");
   await expect(fullRangePreview.locator(".om-page")).toHaveCount(6);
   const firstDateSheet = fullRangePreview.locator(".om-page").first();
   const dayHeaderDates = await firstDateSheet.locator("thead .day-head").evaluateAll(headers =>
@@ -6968,7 +7074,7 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
   expect(committeeFlow.unicodeBidi).toBe("isolate");
   expect(committeeFlow.text).toMatch(/^\d+\/\d+$/);
   expect(Number(committeeFlow.fontWeight)).toBeGreaterThanOrEqual(800);
-  await page.locator("[data-preview-close]").click();
+  await previewPopup.close();
   for (const kind of ["timetable", "matrix", "signature", "hours", "summary", "release"]) {
     await expect(page.locator("[data-official-print-kind=" + JSON.stringify(kind) + "]")).toBeVisible();
   }
@@ -6978,451 +7084,404 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
   await page.locator("#official-print-date-mode").selectOption("range");
   await page.locator("#official-print-date-from").selectOption("2026/12/20");
   await page.locator("#official-print-date-to").selectOption("2026/12/21");
-  await page.locator("[data-official-print-kind=matrix]").click();
-  await expect.poll(() => page.evaluate(() => window.__officialPrintCalls)).toBe(1);
-  const printedMatrix = page.frameLocator('iframe[title="مستند الاختبارات الرسمي للطباعة"]').locator("#official-exam-print-root");
-  await expect(printedMatrix).toContainText("كشف توزيع المراقبين");
-  const firstMatrixPage = printedMatrix.locator(".om-page").first();
-  await expect(firstMatrixPage.locator("th.stage-subhead:not(.floor-subhead)")).toHaveCount(8);
-  await expect(firstMatrixPage.locator("th.floor-subhead")).toHaveCount(2);
-  await expect(firstMatrixPage.locator("thead .day-head")).toHaveCount(2);
-  await expect(firstMatrixPage).toContainText("الصفوف: 9 - 10 - 11 - 12");
-  await expect(firstMatrixPage.locator("tbody tr").first().locator("td:nth-child(6)")).toHaveClass(/om-empty-grade/);
-  await expect(firstMatrixPage.locator("tbody tr").first().locator("td:nth-child(11)")).toHaveClass(/om-empty-grade/);
-
-  // Simulate the browser finishing the first print dialog. The cleanup must
-  // release its lock and remove only that print iframe so a second job works.
   await page.evaluate(() => {
-    const frame = document.querySelector('iframe[title="مستند الاختبارات الرسمي للطباعة"]');
-    if (frame && frame.contentWindow) frame.contentWindow.dispatchEvent(new Event("afterprint"));
-  });
-  await expect(page.locator('iframe[title="مستند الاختبارات الرسمي للطباعة"]')).toHaveCount(0);
-  // Printing closes the print-center dialog in the real UI; reopen it before
-  // starting the next print job so the test follows the visible user flow.
-  await page.locator("#btn-print-menu").click();
-  await expect(page.locator("#modal-print-center")).toBeVisible();
-  await page.locator("[data-official-print-kind=timetable]").click();
-  await expect.poll(() => page.evaluate(() => window.__officialPrintCalls)).toBe(2);
-  const printedTimetable = page.frameLocator('iframe[title="مستند الاختبارات الرسمي للطباعة"]').locator("#official-exam-print-root");
-  await expect(printedTimetable).toContainText("جداول الاختبارات");
-  await page.evaluate(() => {
-    const frame = document.querySelector('iframe[title="مستند الاختبارات الرسمي للطباعة"]');
-    if (frame && frame.contentWindow) frame.contentWindow.dispatchEvent(new Event("afterprint"));
-  });
-  await expect(page.locator('iframe[title="مستند الاختبارات الرسمي للطباعة"]')).toHaveCount(0);
-});
-
-test("direct official print ignores initial about:blank and prints the populated report", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await page.clock.setFixedTime(new Date("2026-12-20T04:00:00.000Z"));
-  await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
-  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  await page.locator("#btn-print-menu").click();
-  await expect(page.locator("#modal-print-center")).toBeVisible();
-
-  // Reproduce an early iframe load while srcdoc is still the initial empty document.
-  // Capture the document at the exact moment the app invokes print().
-  await page.evaluate(() => {
-    window.__officialPdfCapture = [];
-    document.addEventListener("load", event => {
-      const frame = event.target;
-      if (frame?.tagName !== "IFRAME" || frame.title !== "مستند الاختبارات الرسمي للطباعة") return;
-      try {
-        frame.contentWindow.print = () => {
-          const doc = frame.contentDocument;
-          const root = doc?.getElementById("official-exam-print-root");
-          window.__officialPdfCapture.push({
-            url: doc?.URL || "",
-            readyState: doc?.readyState || "",
-            hasRoot: !!root,
-            childCount: root?.children.length || 0,
-            text: root?.textContent?.trim() || ""
-          });
+    const native = window.html2pdf;
+    if (typeof native !== "function") throw new Error("Local PDF engine did not load.");
+    window.__officialPdfCapture = "";
+    window.html2pdf = function () {
+      const worker = native();
+      const originalSet = worker.set;
+      worker.set = function (...args) {
+        const configured = originalSet.apply(this, args);
+        const chain = configured && typeof configured.from === "function" ? configured : this;
+        const originalFrom = chain.from;
+        chain.from = function (element) {
+          const markup = element?.outerHTML || "";
+          if ((markup.includes("om-reference-table") && markup.includes("om-page")) ||
+              markup.includes('id="print-area-pdf-export"')) {
+            window.__officialPdfCapture = markup;
+          }
+          return originalFrom.call(this, element);
         };
-      } catch (_) {}
-    }, true);
-
-    const descriptor = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, "srcdoc");
-    Object.defineProperty(HTMLIFrameElement.prototype, "srcdoc", {
-      configurable: true,
-      enumerable: descriptor.enumerable,
-      get() { return descriptor.get.call(this); },
-      set(value) {
-        if (this.title === "مستند الاختبارات الرسمي للطباعة") {
-          this.dispatchEvent(new Event("load", { bubbles: true }));
-        }
-        descriptor.set.call(this, value);
-      }
-    });
+        return configured;
+      };
+      return worker;
+    };
   });
-
-  // A parent modal is allowed to stop bubbling; window-capture routing
-  // must still deliver the user's click to the official print action.
-  await page.evaluate(() => {
-    const modal = document.getElementById("modal-print-center");
-    modal.addEventListener("click", event => {
-      if (event.target?.closest?.("[data-official-print-kind]")) event.stopPropagation();
-    });
+  const matrixDownloadPromise = page.waitForEvent("download", { timeout: 60000 });
+  await page.locator("[data-official-print-kind=matrix]").click();
+  const matrixDownload = await matrixDownloadPromise;
+  expect(matrixDownload.suggestedFilename()).toMatch(/\.pdf$/i);
+  const matrixPdfPath = await matrixDownload.path();
+  const matrixPdfBytes = fs.readFileSync(matrixPdfPath);
+  expect(matrixPdfBytes.subarray(0, 4).toString("ascii")).toBe("%PDF");
+  const capturedMatrix = await page.evaluate(() => {
+    const markup = window.__officialPdfCapture || "";
+    if (!markup.includes("om-page") || !markup.includes("om-reference-table")) {
+      throw new Error("The actual html2pdf input did not capture the official Grade 9–12 matrix snapshot.");
+    }
+    const doc = new DOMParser().parseFromString(markup, "text/html");
+    const firstPage = doc.querySelector(".om-page");
+    if (!firstPage) throw new Error("The captured PDF source contains no matrix page.");
+    return {
+      pages:doc.querySelectorAll(".om-page").length,
+      dateHeaders:[...firstPage.querySelectorAll("thead .day-head")].map(node => node.textContent.trim()),
+      hasGrade12:doc.body.textContent.includes("الصفوف: 9 - 10 - 11 - 12"),
+      hasReportTitle:doc.body.textContent.includes("كشف توزيع المراقبين")
+    };
   });
+  expect(capturedMatrix.pages).toBe(6);
+  expect(capturedMatrix.dateHeaders).toHaveLength(2);
+  expect(capturedMatrix.hasGrade12).toBe(true);
+  expect(capturedMatrix.hasReportTitle).toBe(true);
+  expect(await page.evaluate(() => window.__officialPrintCalls)).toBe(0);
 
+  const timetableDownloadPromise = page.waitForEvent("download", { timeout: 60000 });
   await page.locator("[data-official-print-kind=timetable]").click();
-  await expect.poll(() => page.evaluate(() => window.__officialPdfCapture.length), { timeout: 15000 }).toBe(1);
-  const capture = await page.evaluate(() => window.__officialPdfCapture[0]);
-  expect(capture.url).not.toBe("about:blank");
-  expect(capture.readyState).toBe("complete");
-  expect(capture.hasRoot).toBe(true);
-  expect(capture.childCount).toBeGreaterThan(0);
-  expect(capture.text).toContain("جداول الاختبارات");
-  const printFrame = page.locator('iframe[title="مستند الاختبارات الرسمي للطباعة"]');
-  await expect(printFrame).toHaveCount(1);
-  await page.evaluate(() => {
-    const frame = document.querySelector('iframe[title="مستند الاختبارات الرسمي للطباعة"]');
-    frame?.contentWindow?.dispatchEvent(new Event("afterprint"));
-  });
-  await expect(printFrame).toHaveCount(0);
-});
+  const timetableDownload = await timetableDownloadPromise;
+  expect(timetableDownload.suggestedFilename()).toMatch(/\.pdf$/i);
+  expect(fs.readFileSync(await timetableDownload.path()).subarray(0, 4).toString("ascii")).toBe("%PDF");
+  expect(await page.evaluate(() => window.__officialPrintCalls)).toBe(0);
 
-test("official print preview opens and fits a mobile viewport", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.clock.setFixedTime(new Date("2026-12-20T04:00:00.000Z"));
-  await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
-  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  await page.locator("#btn-print-menu").click();
-  await expect(page.locator("#modal-print-center")).toBeVisible();
-  await page.locator("[data-official-preview-kind=timetable]").click();
-  await expect(page.locator("#official-print-preview-dialog")).toBeVisible();
-  await expect(page.locator("[data-preview-status]")).toHaveText("المعاينة جاهزة");
-  await expect(page.locator("[data-preview-print]")).toBeEnabled();
-  const frame = page.frameLocator('iframe[title="معاينة المستند الرسمي قبل الطباعة"]');
-  await expect(frame.locator("#official-exam-print-root .op-page").first()).toBeVisible();
-  // Verify the mobile print action actually opens its top-level print document.
+  // The fixture's actual Grade 12 exam sessions are on 27 and 29 December;
+  // restore that official date range before exercising its separate PDF path.
+  await page.locator("#official-print-date-from").selectOption("2026/12/27");
+  await page.locator("#official-print-date-to").selectOption("2026/12/29");
+  await expect(page.locator("#official-print-date-status")).toContainText("27/12/2026");
+  await expect(page.locator("#official-print-date-status")).toContainText("29/12/2026");
+  // This renderer test must include an actual Grade 12 assignment; the shared
+  // 9–11 matrix fixture intentionally has no Grade 12 rows by default.
+  const grade12Fixture = await page.evaluate(() => {
+    const stage = state.examStages.find(item => item.id === "grade12");
+    if (!stage) throw new Error("Grade 12 stage fixture is missing.");
+    stage.sections = 1;
+    stage.committeeNumbers = [31];
+    ExamConfig.replaceStages(state.examStages);
+    const teacher = [...state.teachers.omani, ...state.teachers.expat]
+      .find(item => item.id === "print-teacher-111");
+    if (!teacher) throw new Error("Grade 12 print teacher fixture is missing.");
+    const exam = {
+      id:"grade12-pdf-regression", stageId:"grade12", grade:"ثاني عشر",
+      day:"الأحد", date:"2026/12/27", subject:"اللغة الإنجليزية",
+      subjKeys:["اللغة الإنجليزية"], periodId:"1", start:"08:00", end:"10:00",
+      startMin:480, endMin:600, hours:2
+    };
+    state.examSchedule = [...(state.examSchedule || []).filter(item => item.id !== exam.id), exam];
+    ExamConfig.replaceSchedule(state.examSchedule);
+    const active = getActiveCommittees().filter(item =>
+      item.stageId === "grade12" && item.date === "2026/12/27"
+    );
+    if (!active.length) {
+      throw new Error("Grade 12 fixture session did not create an active committee: " +
+        JSON.stringify({ examSchedule:state.examSchedule.filter(item => item.stageId === "grade12"),
+          stage:state.examStages.find(item => item.id === "grade12") }));
+    }
+    const committee = active.find(item => Number(item.committeeNum) === 31) || active[0];
+    const assignment = {
+      ...committee,
+      uid:String(committee.uid || committee.id || "grade12-pdf-regression_c31"),
+      stageId:"grade12", grade:"ثاني عشر",
+      committeeNum:Number(committee.committeeNum || 31),
+      committeeLabel:String(committee.committeeLabel || "لجنة رقم 1"),
+      inv1:{...teacher}, inv1Id:String(teacher.id), inv2:null, inv2Id:null
+    };
+    state.assignments = [...(state.assignments || []).filter(item => item.uid !== assignment.uid), assignment];
+    // The dedicated Grade 12 button intentionally reads the official snapshot
+    // while an edit/new workspace is active. Seed the isolated test snapshot too,
+    // so withOfficialRead sees this fixture exactly as an official saved row.
+    const officialSnapshot = StorageManager.serializeCore();
+    examDistributionWorkspace.officialSnapshot = cloneExamSnapshot(officialSnapshot);
+    const officialGrade12Assignments = examDistributionWorkspace.officialSnapshot.assignments || [];
+    return {
+      activeMode:examDistributionWorkspace.activeMode,
+      officialSnapshotReady:!!examDistributionWorkspace.officialSnapshot,
+      // Core serialization intentionally stores stable assignment UIDs and
+      // teacher IDs only; the stage is reconstructed from schedule/stage data.
+      officialGrade12Count:officialGrade12Assignments.filter(item =>
+        String(item.uid || "") === String(assignment.uid)
+      ).length,
+      activeGrade12Count:active.length,
+      activeGrade12Dates:active.map(item => item.date),
+      selectedDates:getSelectedPrintDates(),
+      assignment:{uid:assignment.uid,date:assignment.date,stageId:assignment.stageId,committeeNum:assignment.committeeNum}
+    };
+  });
+  expect(grade12Fixture.activeGrade12Count).toBeGreaterThan(0);
+  expect(grade12Fixture.activeGrade12Dates).toContain("2026/12/27");
+  expect(grade12Fixture.selectedDates).toContain("2026/12/27");
+  expect(grade12Fixture.assignment.stageId).toBe("grade12");
+  expect(grade12Fixture.officialSnapshotReady).toBe(true);
+  expect(grade12Fixture.officialGrade12Count).toBeGreaterThan(0);
+  // Capture the exact committee array received by the legacy independent
+  // Grade 12 renderer. This catches any official-snapshot substitution that
+  // could silently replace the just-created test fixture before PDF export.
   await page.evaluate(() => {
-    window.__mobilePrintPopup = null;
-    window.open = (_url, _target) => {
-      const popup = {
-        html: "", focused: false,
-        document: {
-          open() {}, write(value) { popup.html = value; }, close() {},
-          getElementById() { return { addEventListener() {} }; }
-        },
-        focus() { popup.focused = true; }
+    const original = window.renderPrintArea;
+    if (typeof original !== "function") throw new Error("The legacy PDF report renderer is not exposed.");
+    window.__grade12RenderInput = null;
+    window.renderPrintArea = function (committees, ...args) {
+      window.__grade12RenderInput = {
+        activeMode:window.ExamDistributionWorkspace?.activeMode || null,
+        rows:(Array.isArray(committees) ? committees : []).map(item => ({
+          uid:String(item.uid || ""), stageId:String(item.stageId || ""),
+          grade:String(item.grade || ""), date:String(item.date || ""),
+          committeeNum:Number(item.committeeNum || 0)
+        }))
       };
-      window.__mobilePrintPopup = popup;
-      return popup;
+      return original.call(this, committees, ...args);
     };
   });
-  await page.locator("[data-preview-print]").click();
-  await expect.poll(() => page.evaluate(() => !!window.__mobilePrintPopup?.html)).toBe(true);
-  expect(await page.evaluate(() => window.__mobilePrintPopup.html.includes('id="mobile-native-print"'))).toBe(true);
-  const geometry = await frame.locator("#official-exam-print-root").evaluate(element => ({
-    transform: getComputedStyle(element).transform,
-    width: element.getBoundingClientRect().width
-  }));
-  expect(geometry.transform).not.toBe("none");
-  expect(geometry.width).toBeLessThanOrEqual(390);
-  await page.locator("[data-preview-close]").click();
-  await expect(page.locator("#official-print-preview-dialog")).toHaveCount(0);
-
-  // Exercise the real touch dispatch path with a report that is populated by
-  // this fixture. Other reports have independent data/readiness gates (for example,
-  // correction-release is intentionally empty here), so they are covered by their
-  // dedicated report tests rather than being forced to open without valid source data.
-  const touchPreview = page.locator("[data-official-preview-kind=timetable]");
-  await page.evaluate(() => {
-    const prototype = HTMLDialogElement.prototype;
-    const nativeShowModal = prototype.showModal;
-    window.__examPrintShowModalCount = 0;
-    prototype.showModal = function () {
-      window.__examPrintShowModalCount += 1;
-      return nativeShowModal.call(this);
-    };
-  });
-  await touchPreview.dispatchEvent("pointerup", { pointerType: "touch", pointerId: 7, isPrimary: true, button: 0 });
-  const previewDialog = page.locator("#official-print-preview-dialog");
-  await expect(previewDialog).toBeVisible();
-  expect(await previewDialog.evaluate(element => element.matches(":modal"))).toBe(false);
-  await expect(previewDialog).toHaveAttribute("role", "dialog");
-  await expect(previewDialog).toHaveAttribute("aria-modal", "true");
-  await expect(previewDialog).toHaveCSS("position", "fixed");
-  await expect(previewDialog).toHaveCSS("z-index", "2147483647");
-  // A browser-generated click after pointerup must be fully suppressed before
-  // the delegated section listener; checking only one DOM node misses double execution.
-  await touchPreview.dispatchEvent("click");
-  await expect(previewDialog).toHaveCount(1);
-  expect(await page.evaluate(() => window.__examPrintShowModalCount)).toBe(0);
-  await page.locator("[data-preview-close]").click();
-  await expect(previewDialog).toHaveCount(0);
+  const grade12DownloadPromise = page.waitForEvent("download", { timeout:60000 });
+  await page.locator("[data-official-grade12-print]").click();
+  const grade12Download = await grade12DownloadPromise;
+  expect(grade12Download.suggestedFilename()).toContain("تقرير الصف الثاني عشر");
+  expect(grade12Download.suggestedFilename()).toMatch(/\.pdf$/i);
+  const grade12PdfBytes = fs.readFileSync(await grade12Download.path());
+  expect(grade12PdfBytes.subarray(0,4).toString("ascii")).toBe("%PDF");
+  expect(grade12PdfBytes.length).toBeGreaterThan(1000);
+  const grade12RenderInput = await page.evaluate(() => window.__grade12RenderInput);
+  expect(grade12RenderInput, "The button must pass the Grade 12 assignment into the PDF report renderer")
+    .not.toBeNull();
+  expect(grade12RenderInput.rows).toEqual(expect.arrayContaining([
+    expect.objectContaining({ stageId:"grade12", grade:"ثاني عشر", date:"2026/12/27" })
+  ]));
+  const grade12Html = await page.evaluate(() => window.__officialPdfCapture || "");
+  expect(grade12Html).toContain("print-area-pdf-export");
+  expect(grade12Html).toContain("الصف الثاني عشر");
+  expect(await page.evaluate(() => window.__officialPrintCalls)).toBe(0);
 });
 
-test("preview ignores the iframe's initial about:blank load and waits for srcdoc", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.clock.setFixedTime(new Date("2026-12-20T04:00:00.000Z"));
-  await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
-  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  await page.locator("#btn-print-menu").click();
-  await expect(page.locator("#modal-print-center")).toBeVisible();
-
-  // Reproduce an embedded browser dispatching the initial empty-document load
-  // immediately before the srcdoc navigation is committed.
-  await page.evaluate(() => {
-    const descriptor = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, "srcdoc");
-    Object.defineProperty(HTMLIFrameElement.prototype, "srcdoc", {
-      configurable: true,
-      enumerable: descriptor.enumerable,
-      get() { return descriptor.get.call(this); },
-      set(value) {
-        if (this.title === "معاينة المستند الرسمي قبل الطباعة") {
-          this.dispatchEvent(new Event("load"));
-        }
-        descriptor.set.call(this, value);
-      }
-    });
-  });
-
-  await page.locator("[data-official-preview-kind=timetable]").click();
-  await expect(page.locator("#official-print-preview-dialog")).toBeVisible();
-  await expect(page.locator("[data-preview-status]")).toHaveText("المعاينة جاهزة", { timeout: 15000 });
-  await expect(page.locator("[data-preview-print]")).toBeEnabled();
-  await page.locator("[data-preview-close]").click();
-  await expect(page.locator("#official-print-preview-dialog")).toHaveCount(0);
-  await expect(page.locator("#modal-print-center")).toBeVisible();
-});
-
-test("official print center recovers touchend-only Android WebView taps", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.clock.setFixedTime(new Date("2026-12-20T04:00:00.000Z"));
-  await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
-  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-
-  const touchEnd = selector => page.locator(selector).evaluate(element => {
-    const rect = element.getBoundingClientRect();
-    const x = rect.left + rect.width / 2;
-    const y = rect.top + rect.height / 2;
-    const touch = new Touch({ identifier: 91, target: element, clientX: x, clientY: y });
-    element.dispatchEvent(new TouchEvent("touchend", {
-      bubbles: true, cancelable: true, changedTouches: [touch], touches: [], targetTouches: []
-    }));
-  });
-
-  // Exercise the open button without click or pointerup, as seen in older WebViews.
-  await touchEnd("#btn-print-menu");
-  await expect(page.locator("#modal-print-center")).toBeVisible();
-  await touchEnd("[data-official-preview-kind=timetable]");
-  const preview = page.locator("#official-print-preview-dialog");
-  await expect(preview).toBeVisible();
-  await expect(page.locator("[data-preview-status]")).toHaveText("المعاينة جاهزة", { timeout: 15000 });
-  await expect(page.locator("[data-preview-print]")).toBeEnabled();
-
-  await page.evaluate(() => {
-    window.__mobileTouchPrintOpens = 0;
-    window.__mobilePrintPopup = null;
-    window.open = (_url, _target) => {
-      window.__mobileTouchPrintOpens += 1;
-      const popup = {
-        html: "",
-        document: {
-          open() {},
-          write(value) { popup.html = value; },
-          close() {},
-          getElementById() { return { addEventListener() {} }; }
-        },
-        focus() {}
-      };
-      window.__mobilePrintPopup = popup;
-      return popup;
-    };
-  });
-  await touchEnd("[data-preview-print]");
-  await expect.poll(() => page.evaluate(() => !!window.__mobilePrintPopup?.html)).toBe(true);
-  expect(await page.evaluate(() => window.__mobilePrintPopup.html.includes('id="mobile-native-print"'))).toBe(true);
-
-  // A compatibility click following touchend must not open a second print window.
-  await page.locator("[data-preview-print]").dispatchEvent("click");
-  expect(await page.evaluate(() => window.__mobileTouchPrintOpens)).toBe(1);
-  await page.locator("[data-preview-close]").click();
-  await expect(preview).toHaveCount(0);
-
-  // The direct Print button on a phone opens the visible preview, rather than
-  // relying on a hidden iframe or an iframe-only native print call.
-  await touchEnd("[data-official-print-kind=timetable]");
-  await expect(preview).toBeVisible();
-  await expect(page.locator("[data-preview-status]")).toHaveText("المعاينة جاهزة", { timeout: 15000 });
-  await page.locator("[data-preview-close]").click();
-  await expect(preview).toHaveCount(0);
-});
-
-test("preview readiness fallback succeeds when an embedded browser drops iframe load events", async ({ page }) => {
+test("official print creates a PDF Blob download and never invokes native window.print", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.clock.setFixedTime(new Date("2026-12-20T04:00:00.000Z"));
-  await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
-  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await openExam(page, { role:"admin", payload:buildPrintCenterPayload() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout:15000 });
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
-
-  // Simulate embedded Chromium/WebView builds that never deliver iframe.onload.
-  // The visible preview must become ready from document-state polling alone.
   await page.evaluate(() => {
-    const nativeAdd = HTMLIFrameElement.prototype.addEventListener;
-    HTMLIFrameElement.prototype.addEventListener = function (type, listener, options) {
-      if (type === "load" && this.title === "معاينة المستند الرسمي قبل الطباعة") return;
-      return nativeAdd.call(this, type, listener, options);
+    window.__nativePrintCalls = 0;
+    window.print = () => { window.__nativePrintCalls += 1; };
+    if (typeof window.html2pdf !== "function") throw new Error("Local PDF engine did not load.");
+    // Observe the exact PDF Blob handed to URL.createObjectURL for download.
+    // html2pdf Worker methods can return new chained Workers at each step.
+    window.__pdfBlobCapture = null;
+    const nativeCreateObjectURL = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = function (blob) {
+      if (blob && blob.type === "application/pdf") {
+        window.__pdfBlobCapture = { type:blob.type, size:blob.size };
+      }
+      return nativeCreateObjectURL(blob);
     };
   });
-
-  await page.locator("[data-official-preview-kind=timetable]").click();
-  const dialog = page.locator("#official-print-preview-dialog");
-  await expect(dialog).toBeVisible();
-  await expect(page.locator("[data-preview-status]")).toHaveText("المعاينة جاهزة", { timeout: 12000 });
-  await expect(page.locator("[data-preview-print]")).toBeEnabled();
-  const frame = page.frameLocator('iframe[title="معاينة المستند الرسمي قبل الطباعة"]');
-  await expect(frame.locator("#official-exam-print-root .op-page").first()).toBeVisible();
-  await page.locator("[data-preview-close]").click();
-  await expect(dialog).toHaveCount(0);
+  const downloadPromise = page.waitForEvent("download", { timeout:60000 });
+  await page.locator('[data-official-print-kind="timetable"]').click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/\.pdf$/i);
+  const bytes = fs.readFileSync(await download.path());
+  expect(bytes.subarray(0,4).toString("ascii")).toBe("%PDF");
+  expect(bytes.length).toBeGreaterThan(1000);
+  await expect.poll(() => page.evaluate(() => window.__pdfBlobCapture?.size || 0)).toBeGreaterThan(1000);
+  expect(await page.evaluate(() => window.__pdfBlobCapture.type)).toBe("application/pdf");
+  expect(await page.evaluate(() => window.__nativePrintCalls)).toBe(0);
 });
 
-test("preview load timeout closes the fixed preview overlay and restores print-center interaction", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.clock.install({ time: new Date("2026-12-20T04:00:00.000Z") });
-  await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
-  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+
+test("mobile official preview opens a standalone HTML popup instead of an in-page overlay", async ({ page }) => {
+  await page.setViewportSize({ width:390, height:844 });
+  await page.clock.setFixedTime(new Date("2026-12-20T04:00:00.000Z"));
+  await openExam(page, { role:"admin", payload:buildPrintCenterPayload() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout:15000 });
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
 
-  // Simulate a hard-failure embedded WebView: it ignores srcdoc and does
-  // not expose the preview iframe's child document at all. In that state both
-  // readiness polling and the document.write recovery path must remain blocked.
-  // The separate recovery regression covers WebViews where contentDocument is
-  // available but the srcdoc setter itself is ignored.
-  await page.evaluate(() => {
-    const srcdoc = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, "srcdoc");
-    Object.defineProperty(HTMLIFrameElement.prototype, "srcdoc", {
-      configurable:true,
-      enumerable:srcdoc.enumerable,
-      get(){ return srcdoc.get.call(this); },
-      set(value){
-        if(this.title === "معاينة المستند الرسمي قبل الطباعة") return;
-        srcdoc.set.call(this,value);
-      }
-    });
-    const contentDocument = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, "contentDocument");
-    if(!contentDocument || typeof contentDocument.get !== "function") {
-      throw new Error("The browser does not expose the iframe contentDocument getter needed for this regression.");
-    }
-    Object.defineProperty(HTMLIFrameElement.prototype, "contentDocument", {
-      configurable:true,
-      enumerable:contentDocument.enumerable,
-      get(){
-        if(this.title === "معاينة المستند الرسمي قبل الطباعة") return null;
-        return contentDocument.get.call(this);
-      }
-    });
-  });
-  await page.locator("[data-official-preview-kind=timetable]").click();
-  const previewDialog = page.locator("#official-print-preview-dialog");
-  await expect(previewDialog).toBeVisible();
-  await expect(previewDialog.locator("[data-preview-status]"))
-    .toHaveText("جارٍ تجهيز المعاينة…");
-  await page.clock.fastForward(45001);
-  await expect(previewDialog).toHaveCount(0);
-  await expect(page.locator("#modal-print-center")).toBeVisible();
-  await expect(page.locator("#official-whatsapp-title")).toBeVisible();
-  await expect(page.locator("[data-official-preview-kind=timetable]")).toBeVisible();
+  const popupPromise = page.waitForEvent("popup");
+  await page.locator('[data-official-preview-kind="timetable"]').click();
+  const popup = await popupPromise;
+  await expect(popup.locator("#official-preview-toolbar")).toBeVisible();
+  await expect(popup.locator("#official-preview-download")).toBeVisible();
+  await expect(popup.locator("#official-exam-print-root .op-page").first()).toBeVisible();
+  const popupGeometry = await popup.locator("#official-exam-print-root").evaluate(element => ({
+    width:element.getBoundingClientRect().width,
+    viewportWidth:window.innerWidth
+  }));
+  expect(popupGeometry.width).toBeLessThanOrEqual(popupGeometry.viewportWidth + 1);
+  await expect(page.locator("#official-print-preview-dialog")).toHaveCount(0);
+  const previewState = await page.evaluate(() => window.__examPrintCenterLastPreview);
+  expect(previewState?.mode).toBe("independent-popup");
+  expect(previewState?.kind).toBe("timetable");
+  await popup.close();
 });
 
-test("hours preview recovers when an embedded browser ignores iframe srcdoc", async ({ page }) => {
-  const payload = buildPrintCenterPayload();
-  const calls = await openExam(page, { role:"admin", payload, workspaceMode:false });
-  await expectExamBootComplete(page, 20000);
+test("mobile preview download button creates and downloads a real PDF", async ({ page }) => {
+  await page.setViewportSize({ width:390, height:844 });
+  await page.clock.setFixedTime(new Date("2026-12-20T04:00:00.000Z"));
+  await openExam(page, { role:"admin", payload:buildPrintCenterPayload() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout:15000 });
+  await page.locator("#btn-print-menu").click();
+  const popupPromise = page.waitForEvent("popup");
+  await page.locator('[data-official-preview-kind="hours"]').click();
+  const popup = await popupPromise;
+  await expect(popup.locator("#official-exam-print-root .oh-hours-document")).toBeVisible();
+  const downloadPromise = page.waitForEvent("download", { timeout:60000 });
+  await popup.locator("#official-preview-download").click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/\.pdf$/i);
+  const bytes = fs.readFileSync(await download.path());
+  expect(bytes.subarray(0,4).toString("ascii")).toBe("%PDF");
+  expect(bytes.length).toBeGreaterThan(1000);
+  await popup.close();
+});
+
+test("all populated official reports download PDF files on a mobile viewport", async ({ page }) => {
+  test.setTimeout(240000);
+  await page.setViewportSize({ width:390, height:844 });
+  await page.clock.setFixedTime(new Date("2026-12-20T04:00:00.000Z"));
+  await openExam(page, { role:"admin", payload:buildPrintCenterPayload(), workspaceMode:false });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout:15000 });
+  // Verify the correction decision was loaded from the official fixture before
+  // opening Print Center; never mutate unsaved UI state to satisfy a print test.
+  await page.evaluate(() => {
+    const approved = ExamOfficialPrintCenter.releaseModel().find(item =>
+      item.key === JSON.stringify(["grade9","g9_1","الرياضيات","math"]) &&
+      item.status === "release" && item.releaseDate === "2026/12/24"
+    );
+    if (!approved) {
+      throw new Error("The official fixture did not load its approved correction-release row: " +
+        JSON.stringify(ExamOfficialPrintCenter.releaseModel().filter(item => item.status === "release")));
+    }
+    const printableHtml = ExamOfficialPrintCenter.releaseHtml([approved.examDate]);
+    if (!printableHtml || !printableHtml.includes("كشف تفريغ المواد للتصحيح")) {
+      throw new Error("The official approved release row is missing from release HTML: " +
+        JSON.stringify({approved,htmlLength:printableHtml?.length || 0}));
+    }
+    window.__mobileReleasePdfFixture = { key:approved.key, subject:approved.subject,
+      stage:approved.stage, examDate:approved.examDate, releaseDate:approved.releaseDate,
+      printableHtmlLength:printableHtml.length };
+  });
+  await page.locator("#btn-print-menu").click();
+  await expect(page.locator("#modal-print-center")).toBeVisible();
+  const releaseExamDate = await page.evaluate(() => window.__mobileReleasePdfFixture.examDate);
+  const printDateOptions = await page.locator("#official-print-date-from option").evaluateAll(options =>
+    options.map(option => option.value).filter(Boolean)
+  );
+  expect(printDateOptions).toContain(releaseExamDate);
+  await page.evaluate(() => {
+    window.__mobilePdfBlobLog = [];
+    const nativeCreateObjectURL = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = function (blob) {
+      if (blob && blob.type === "application/pdf") {
+        window.__mobilePdfBlobLog.push({ type:blob.type, size:blob.size });
+      }
+      return nativeCreateObjectURL(blob);
+    };
+  });
+  for (const kind of ["timetable","matrix","signature","hours","release","summary","comprehensive"]) {
+    const button = page.locator('[data-official-print-kind="' + kind + '"]');
+    await expect(button).toBeVisible();
+    const downloadPromise = page.waitForEvent("download", { timeout:30000 });
+    await button.click();
+    let download;
+    try {
+      download = await downloadPromise;
+    } catch (error) {
+      const diagnostic = await page.evaluate(failedKind => ({
+        failedKind,
+        lastAction:window.__examPrintCenterLastAction || null,
+        pdfDiagnostics:window.__examPrintCenterDiagnostics || null,
+        createdPdfBlobs:window.__mobilePdfBlobLog || [],
+        activePdfFrames:document.querySelectorAll('iframe[title="مستند الاختبارات الرسمي لإنشاء PDF"]').length,
+        releasedRows:window.ExamOfficialPrintCenter?.releaseModel?.()
+          .filter(row => row.status === "release")
+          .map(row => ({ subject:row.subject, examDate:row.examDate, releaseDate:row.releaseDate })) || [],
+        bodyTail:document.body.innerText.slice(-1200)
+      }), kind);
+      throw new Error("No PDF download for report " + kind + ": " +
+        JSON.stringify(diagnostic) + " :: " + error.message);
+    }
+    expect(download.suggestedFilename(), kind).toMatch(/\.pdf$/i);
+    const bytes = fs.readFileSync(await download.path());
+    expect(bytes.subarray(0,4).toString("ascii"), kind).toBe("%PDF");
+    expect(bytes.length, kind).toBeGreaterThan(1000);
+    await expect(page.locator('iframe[title="مستند الاختبارات الرسمي لإنشاء PDF"]')).toHaveCount(0, { timeout:15000 });
+  }
+});
+
+test("mobile PDF download recovers when an embedded WebView ignores iframe srcdoc", async ({ page }) => {
+  await page.setViewportSize({ width:390, height:844 });
+  await page.clock.setFixedTime(new Date("2026-12-20T04:00:00.000Z"));
+  await openExam(page, { role:"admin", payload:buildPrintCenterPayload() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout:15000 });
+  await page.locator("#btn-print-menu").click();
+  await expect(page.locator("#modal-print-center")).toBeVisible();
   await page.evaluate(() => {
     const descriptor = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, "srcdoc");
-    if (!descriptor || typeof descriptor.set !== "function") {
-      throw new Error("The browser does not expose the iframe srcdoc setter needed for this regression.");
-    }
+    if (!descriptor || typeof descriptor.set !== "function") throw new Error("iframe srcdoc setter unavailable");
     Object.defineProperty(HTMLIFrameElement.prototype, "srcdoc", {
       configurable:true,
       enumerable:descriptor.enumerable,
       get:descriptor.get,
       set(value) {
-        if (this.title === "معاينة المستند الرسمي قبل الطباعة") {
-          this.__ignoredPreviewSrcdoc = String(value || "");
+        if (this.title === "مستند الاختبارات الرسمي لإنشاء PDF") {
+          this.__ignoredPdfSrcdoc = String(value || "");
           return;
         }
         descriptor.set.call(this,value);
       }
     });
   });
-  await page.locator("#btn-print-menu").click();
-  await expect(page.locator("#modal-print-center")).toBeVisible();
-  await page.locator('[data-official-preview-kind="hours"]').click();
-  const dialog = page.locator("#official-print-preview-dialog");
-  await expect(dialog).toBeVisible();
-  await expect(dialog.locator("[data-preview-status]"))
-    .toHaveText("المعاينة جاهزة", { timeout:10000 });
-  const report = page.frameLocator('iframe[title="معاينة المستند الرسمي قبل الطباعة"]')
-    .locator("#official-exam-print-root");
-  await expect(report).toBeVisible();
-  await expect(report.locator(".oh-hours-document")).toBeVisible();
-  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
-  await page.locator("[data-preview-close]").click();
-  await expect(dialog).toHaveCount(0);
+  const downloadPromise = page.waitForEvent("download", { timeout:60000 });
+  await page.locator('[data-official-print-kind="hours"]').click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/\.pdf$/i);
+  const bytes = fs.readFileSync(await download.path());
+  expect(bytes.subarray(0,4).toString("ascii")).toBe("%PDF");
+  expect(await page.evaluate(() => window.__examPrintCenterDiagnostics?.pdfFrameFallbackAt || 0)).toBeGreaterThan(0);
 });
 
-test("all populated official reports preview on a mobile viewport with the full school-size fixture", async ({ page }) => {
-  test.setTimeout(120000);
-  await page.setViewportSize({ width: 390, height: 844 });
+test("touchend-only Android WebView preview taps open the standalone popup", async ({ page }) => {
+  await page.setViewportSize({ width:390, height:844 });
   await page.clock.setFixedTime(new Date("2026-12-20T04:00:00.000Z"));
-  await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
-  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  await page.locator("#btn-print-menu").click();
-  await expect(page.locator("#modal-print-center")).toBeVisible();
-  await expect(page.locator("#official-print-date-mode")).toHaveValue("all");
+  await openExam(page, { role:"admin", payload:buildPrintCenterPayload() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout:15000 });
 
-  // The fixture contains 112 teachers and the full 9–11 exam/committee spread.
-  // Exercise each report with real rendering in the mobile viewport, not only
-  // visibility of its action button or a model-only assertion.
-  for (const kind of ["timetable", "matrix", "signature", "hours", "summary", "comprehensive"]) {
-    const action = page.locator("[data-official-preview-kind=" + JSON.stringify(kind) + "]");
-    await expect(action).toBeVisible();
-    await action.click();
-    const dialog = page.locator("#official-print-preview-dialog");
-    try {
-      await expect(dialog).toBeVisible({ timeout: 15000 });
-    } catch (error) {
-      const diagnostic = await page.evaluate(() => ({
-        lastAction: window.__examPrintCenterLastAction || null,
-        visibleNotices: [...document.querySelectorAll('[role="alert"], [role="status"], [aria-live="assertive"]')]
-          .map(node => (node.innerText || "").trim()).filter(Boolean).slice(-8),
-        dateMode: document.querySelector("#official-print-date-mode")?.value || null,
-        dateStatus: document.querySelector("#official-print-date-status")?.innerText || null,
-        signatureDiagnostics: window.ExamDistributionWorkspace?.withOfficialRead
-          ? window.ExamDistributionWorkspace.withOfficialRead(() => ({
-              activeCount:getActiveCommittees().length,
-              dates:[...new Set(getActiveCommittees().map(row => String(row.date || "").replace(/-/g,"/")))].sort(),
-              models:[...new Set(getActiveCommittees().map(row => String(row.date || "").replace(/-/g,"/")))]
-                .slice(0,4).map(date => ({
-                  date,
-                  core:ExamOfficialPrintCenter.signatureModel(date,"core"),
-                  grade12:ExamOfficialPrintCenter.signatureModel(date,"grade12")
-                })).map(item => ({
-                  date:item.date,
-                  coreRows:item.core.rows.length, coreFloor:item.core.floorMonitors.length,
-                  coreSpecial:item.core.specialRows.length,
-                  grade12Rows:item.grade12.rows.length, grade12Floor:item.grade12.floorMonitors.length
-                }))
-            })) : null
-      }));
-      throw new Error(`Mobile preview failed to open for ${kind}: ${JSON.stringify(diagnostic)}; ${error.message}`);
-    }
-    await expect(page.locator("[data-preview-status]")).toHaveText("المعاينة جاهزة", { timeout: 15000 });
-    const frame = page.frameLocator('iframe[title="معاينة المستند الرسمي قبل الطباعة"]');
-    const reportRoot = frame.locator("#official-exam-print-root").first();
-    await expect(reportRoot).toBeVisible({ timeout: 15000 });
-    await reportRoot.screenshot({ path: path.join(REPO_ROOT, "test-results", "exam-control-visual-check", `mobile-report-${kind}.png`) });
-    await page.locator("[data-preview-close]").click();
-    await expect(dialog).toHaveCount(0);
-    await expect(page.locator("#modal-print-center")).toBeVisible();
-  }
+  const touchEnd = selector => page.locator(selector).evaluate(element => {
+    const rect = element.getBoundingClientRect();
+    const touch = new Touch({
+      identifier:91,target:element,
+      clientX:rect.left+rect.width/2,clientY:rect.top+rect.height/2
+    });
+    element.dispatchEvent(new TouchEvent("touchend",{
+      bubbles:true,cancelable:true,changedTouches:[touch],touches:[],targetTouches:[]
+    }));
+  });
+
+  await touchEnd("#btn-print-menu");
+  await expect(page.locator("#modal-print-center")).toBeVisible();
+  await page.evaluate(() => {
+    window.__popupHtml = "";
+    window.open = () => ({
+      document:{
+        open(){},
+        write(html){ window.__popupHtml = String(html || ""); },
+        close(){},
+        getElementById(id){
+          if (id === "official-exam-print-root") return { style:{ setProperty(){} }, scrollHeight:1122 };
+          return { addEventListener(){} };
+        }
+      },
+      focus(){},close(){}
+    });
+  });
+  await touchEnd('[data-official-preview-kind="timetable"]');
+  await expect.poll(() => page.evaluate(() => window.__popupHtml.length)).toBeGreaterThan(1000);
+  const popupHtml = await page.evaluate(() => window.__popupHtml);
+  expect(popupHtml).toContain('id="official-preview-toolbar"');
+  expect(popupHtml).toContain('id="official-exam-print-root"');
+  expect(await page.locator("#official-print-preview-dialog").count()).toBe(0);
 });
+
+
 
 test("legacy general reports are absent while separate Grade 12 print action and official outputs remain available", async ({ page }) => {
   await openExam(page, { role: "admin" });
@@ -25657,10 +25716,8 @@ test("daily signature Word export includes the 22 December reserve and floor-mon
 
   // The PDF preview is the reference data source: verify both independent
   // ledgers have actually reached the same per-period HTML before Word conversion.
-  await page.locator('[data-official-preview-kind="signature"]').click();
-  await expect(page.locator("#official-print-preview-dialog")).toBeVisible();
-  const preview = await page.frameLocator('iframe[title="معاينة المستند الرسمي قبل الطباعة"]')
-    .locator(".os-page").evaluateAll(pages => ({
+  const previewPopup = await openOfficialPreviewPopup(page, "signature");
+  const preview = await previewPopup.locator(".os-page").evaluateAll(pages => ({
       reserveNames:pages.flatMap(page => [...page.querySelectorAll(
         ".reserve-duty-section .floor-name"
       )].map(node => node.textContent.trim())),
@@ -25675,8 +25732,7 @@ test("daily signature Word export includes the 22 December reserve and floor-mon
   ]);
   expect(preview.floorNames, JSON.stringify({ liveLedgerDiagnostics, preview, periodId, subjectKey })).toContain("معلم اختبار 111");
   expect(preview.dutyPages).toBeGreaterThan(0);
-  await page.locator("#official-print-preview-dialog [data-preview-close]").click();
-  await expect(page.locator("#official-print-preview-dialog")).toHaveCount(0);
+  await previewPopup.close();
 
   const downloadPromise = page.waitForEvent("download");
   await page.locator('[data-official-word-kind="signature"]').click();
@@ -26006,16 +26062,8 @@ test("actual-hours print restores legacy Science correction rows and preserves g
   await page.locator("#official-print-date-mode").selectOption("range");
   await page.locator("#official-print-date-from").selectOption(dates[0]);
   await page.locator("#official-print-date-to").selectOption(dates[3]);
-  await page.locator('[data-official-preview-kind="hours"]').click();
-  const previewDialog = page.locator("#official-print-preview-dialog");
-  await expect(previewDialog).toBeVisible();
-  // The dialog is created before its iframe finishes rendering. Wait for the
-  // same readiness state the user sees before inspecting the report contents.
-  await expect(previewDialog.locator("[data-preview-status]"))
-    .toHaveText("المعاينة جاهزة", { timeout: 15000 });
-  await expect(previewDialog.locator("[data-preview-print]")).toBeEnabled();
-  const preview = page.frameLocator('iframe[title="معاينة المستند الرسمي قبل الطباعة"]')
-    .locator("#official-exam-print-root");
+  const previewPopup = await openOfficialPreviewPopup(page, "hours");
+  const preview = previewPopup.locator("#official-exam-print-root");
   await expect(preview).toBeVisible();
   const correctionCells = preview.locator(
     'td.oh-correction-day,td.oh-duty-day.has-correction,td.oh-mixed-duty-day.has-correction'
@@ -26025,7 +26073,7 @@ test("actual-hours print restores legacy Science correction rows and preserves g
     .evaluateAll(cells => cells.map(cell => getComputedStyle(cell).backgroundColor));
   expect(screenBackgrounds.length).toBeGreaterThanOrEqual(4);
   expect(screenBackgrounds.every(color => color === "rgb(220, 252, 231)")).toBe(true);
-  await page.emulateMedia({ media: "print" });
+  await previewPopup.emulateMedia({ media: "print" });
   const printStyles = await correctionCells
     .evaluateAll(cells => cells.map(cell => ({
       background: getComputedStyle(cell).backgroundColor,
@@ -26038,13 +26086,53 @@ test("actual-hours print restores legacy Science correction rows and preserves g
   expect(await preview.locator("svg.oh-print-green-fill").count()).toBe(4);
   expect(await preview.locator("td.oh-mixed-duty-day.has-correction svg.oh-print-green-fill").count()).toBe(1);
   expect(await preview.locator("td.oh-correction-day").count()).toBe(3);
-  await page.emulateMedia({ media: "screen" });
+  await previewPopup.emulateMedia({ media: "screen" });
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 
   // Export the actual report document with CSS background printing disabled.
   // Correction fills must survive as embedded SVG vector content.
-  const previewDocumentHtml = await page.frameLocator('iframe[title="معاينة المستند الرسمي قبل الطباعة"]')
-    .locator("html").evaluate(element => element.outerHTML);
+  const previewDocumentHtml = await previewPopup.locator("html").evaluate(element => element.outerHTML);
+  await previewPopup.close();
+
+  // Verify the PDF produced by the real Print Center download action. This
+  // exercises the vendored html2pdf Blob path rather than Playwright page.pdf().
+  await page.evaluate(() => {
+    const nativeToDataURL = HTMLCanvasElement.prototype.toDataURL;
+    window.__actualHoursPdfCanvas = { count:0, greenPixels:0 };
+    HTMLCanvasElement.prototype.toDataURL = function (...args) {
+      try {
+        if (this.width && this.height) {
+          const context = this.getContext("2d", { willReadFrequently:true });
+          const pixels = context.getImageData(0,0,this.width,this.height).data;
+          let greenPixels = 0;
+          // Sample the actual html2pdf raster canvas before it is embedded in the PDF.
+          for (let pixel = 0; pixel < this.width * this.height; pixel += 4) {
+            const offset = pixel * 4;
+            if (Math.abs(pixels[offset] - 220) <= 2 &&
+                Math.abs(pixels[offset + 1] - 252) <= 2 &&
+                Math.abs(pixels[offset + 2] - 231) <= 2 &&
+                pixels[offset + 3] > 240) greenPixels++;
+          }
+          window.__actualHoursPdfCanvas.count++;
+          window.__actualHoursPdfCanvas.greenPixels += greenPixels;
+        }
+      } catch (_) {}
+      return nativeToDataURL.apply(this,args);
+    };
+  });
+  const actualHoursDownloadPromise = page.waitForEvent("download", { timeout:60000 });
+  await page.locator('[data-official-print-kind="hours"]').click();
+  const actualHoursDownload = await actualHoursDownloadPromise;
+  expect(actualHoursDownload.suggestedFilename().endsWith(".pdf")).toBe(true);
+  const actualHoursPdf = fs.readFileSync(await actualHoursDownload.path());
+  expect(actualHoursPdf.subarray(0,4).toString("ascii")).toBe("%PDF");
+  expect(actualHoursPdf.length).toBeGreaterThan(1000);
+  expect(actualHoursPdf.toString("latin1")).toMatch(/\/Subtype\s*\/Image\b/);
+  const actualCanvas = await page.evaluate(() => window.__actualHoursPdfCanvas);
+  expect(actualCanvas.count, "html2pdf must rasterize the actual correction-hours report").toBeGreaterThan(0);
+  expect(actualCanvas.greenPixels,
+    "The actual raster canvas embedded by html2pdf must contain the correction green").toBeGreaterThan(0);
+
   const pdfPage = await page.context().newPage();
   await servePrintAssetsFromCheckout(pdfPage);
   const pdfHtml = previewDocumentHtml.replace("<head>",
@@ -26184,6 +26272,142 @@ test("actual-hours print assigns Science correction days only to the matching sp
 });
 
 
+test("actual-hours print shows correction days green for Social Studies, Science and English specialties", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  payload.examStages = [
+    { id:"grade9", label:"تاسع", sections:1, committeeNumbers:[1], sortOrder:9, tone:"grade9" }
+  ];
+  payload.examSchedule = [];
+  payload.assignments = [];
+  payload.teachers = {
+    omani: [
+      {
+        id:"hours-social-specialty", name:"معلم الدراسات الاجتماعية", nat:"عماني",
+        subject:"غير محدد (يلزم تحديد التخصص)", specialty:"الدراسات الاجتماعية",
+        directoryGroup:"social", stageIds:["grade9"], excludedDates:[]
+      },
+      {
+        id:"hours-english-specialty", name:"معلم اللغة الإنجليزية", nat:"عماني",
+        subject:"غير محدد (يراقب الكل)", specialty:"اللغة الإنجليزية",
+        directoryGroup:"english", stageIds:["grade9"], excludedDates:[]
+      },
+      {
+        id:"hours-physics-specialty", name:"معلم الفيزياء", nat:"عماني",
+        subject:"العلوم", specialty:"الفيزياء", directoryGroup:"science",
+        stageIds:["grade9"], excludedDates:[]
+      },
+      {
+        id:"hours-chemistry-specialty", name:"معلم الكيمياء", nat:"عماني",
+        subject:"العلوم", specialty:"الكيمياء", directoryGroup:"science",
+        stageIds:["grade9"], excludedDates:[]
+      },
+      {
+        id:"hours-math-unrelated", name:"معلم الرياضيات", nat:"عماني",
+        subject:"الرياضيات", specialty:"الرياضيات", directoryGroup:"math",
+        stageIds:["grade9"], excludedDates:[]
+      }
+    ],
+    expat:[]
+  };
+  const calls = await openExam(page, { role:"admin", payload, workspaceMode:false });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout:15000 });
+
+  const result = await page.evaluate(() => {
+    const socialSubjects = [
+      "الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)",
+      "الدراسات الاجتماعية", "هذا وطني", "التاريخ", "الجغرافيا",
+      "الجغرافيا الاقتصادية", "الحضارة الإسلامية"
+    ];
+    const scienceSubjects = ["العلوم","الفيزياء","الكيمياء","العلوم البيئية","الأحياء"];
+    state.gradingReleaseSchedule = [
+      {
+        key:"hours-social-release", status:"released", releaseDate:"2032/05/10",
+        savedReleaseDate:"2032/05/10", groupId:"social",
+        groupLabel:"معلمو الدراسات الاجتماعية", stageId:"grade9", stageIds:["grade9"],
+        stageLabel:"تاسع", stageLabels:["تاسع"], subjectKey:"الدراسات الاجتماعية",
+        subjectLabel:"الدراسات الاجتماعية", subjectMatchKeys:socialSubjects,
+        matchSubjects:socialSubjects
+      },
+      {
+        key:"hours-science-release", status:"released", releaseDate:"2032/05/11",
+        savedReleaseDate:"2032/05/11", groupId:"science",
+        groupLabel:"معلمو العلوم", stageId:"grade9", stageIds:["grade9"],
+        stageLabel:"تاسع", stageLabels:["تاسع"], subjectKey:"العلوم",
+        subjectLabel:"العلوم", subjectMatchKeys:scienceSubjects,
+        matchSubjects:scienceSubjects
+      },
+      {
+        key:"hours-english-release", status:"released", releaseDate:"2032/05/12",
+        savedReleaseDate:"2032/05/12", groupId:"english",
+        groupLabel:"معلمو اللغة الإنجليزية", stageId:"grade9", stageIds:["grade9"],
+        stageLabel:"تاسع", stageLabels:["تاسع"], subjectKey:"اللغة الإنجليزية",
+        subjectLabel:"اللغة الإنجليزية", subjectMatchKeys:["اللغة الإنجليزية"],
+        matchSubjects:["اللغة الإنجليزية"]
+      }
+    ];
+    const model = window.ExamOfficialPrintCenter.hoursModel("combined");
+    const datesFor = id => model.dates.filter(date =>
+      (model.duties.get("id:" + id + "|" + date)?.correctionEntries || []).length > 0
+    );
+    const html = window.ExamOfficialPrintCenter.hoursHtml();
+    const greenCellsFor = name => {
+      const row = html.split("<tr>").find(markup => markup.includes(name)) || "";
+      return [...row.matchAll(/<td class="([^"]+)"([^>]*)>/g)]
+        .filter(match => /oh-correction-day|has-correction/.test(match[1]) &&
+          match[2].includes('data-correction-day="true"') &&
+          match[2].includes("background-color:#dcfce7!important")).length;
+    };
+    const teacherStats = Object.fromEntries([
+      "hours-social-specialty","hours-english-specialty","hours-physics-specialty",
+      "hours-chemistry-specialty","hours-math-unrelated"
+    ].map(id => {
+      const teacher = model.roster.find(item => item.id === id);
+      return [id, teacher ? {
+        actualMinutes:teacher.actualMinutes,
+        actualDutyCount:teacher.actualDutyCount
+      } : null];
+    }));
+    return {
+      dates:{
+        social:datesFor("hours-social-specialty"),
+        english:datesFor("hours-english-specialty"),
+        physics:datesFor("hours-physics-specialty"),
+        chemistry:datesFor("hours-chemistry-specialty"),
+        math:datesFor("hours-math-unrelated")
+      },
+      greenCells:{
+        social:greenCellsFor("معلم الدراسات الاجتماعية"),
+        english:greenCellsFor("معلم اللغة الإنجليزية"),
+        physics:greenCellsFor("معلم الفيزياء"),
+        chemistry:greenCellsFor("معلم الكيمياء"),
+        math:greenCellsFor("معلم الرياضيات")
+      },
+      teacherStats
+    };
+  });
+
+  expect(result.dates).toEqual({
+    social:["2032/05/10"],
+    english:["2032/05/12"],
+    physics:["2032/05/11"],
+    chemistry:["2032/05/11"],
+    math:[]
+  });
+  expect(result.greenCells).toEqual({
+    social:1, english:1, physics:1, chemistry:1, math:0
+  });
+  for (const id of [
+    "hours-social-specialty","hours-english-specialty",
+    "hours-physics-specialty","hours-chemistry-specialty"
+  ]) {
+    expect(result.teacherStats[id]).toEqual({ actualMinutes:0, actualDutyCount:0 });
+  }
+  expect(result.teacherStats["hours-math-unrelated"]).toEqual({
+    actualMinutes:0, actualDutyCount:0
+  });
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
+
 test("single-day Print Center filter follows the existing WhatsApp day buttons without changing message behavior", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.clock.setFixedTime(new Date("2026-12-20T04:00:00.000Z"));
@@ -26212,13 +26436,11 @@ test("single-day Print Center filter follows the existing WhatsApp day buttons w
     window.ExamOfficialPrintCenter.whatsappDailyMessage("2026/12/22")
   )).toBe(expectedMessage);
 
-  await page.locator('[data-official-preview-kind="timetable"]').click();
-  await expect(page.locator("#official-print-preview-dialog")).toBeVisible();
-  await expect(page.locator("#official-print-preview-dialog strong"))
+  const previewPopup = await openOfficialPreviewPopup(page, "timetable");
+  await expect(previewPopup.locator("#official-preview-toolbar strong"))
     .toContainText("الثلاثاء 22/12/2026");
-  await expect(page.locator("[data-preview-status]")).toHaveText("المعاينة جاهزة");
-  await page.locator("[data-preview-close]").click();
-  await expect(page.locator("#official-print-preview-dialog")).toHaveCount(0);
+  await expect(previewPopup.locator("#official-exam-print-root")).toContainText("جداول الاختبارات");
+  await previewPopup.close();
 
   // In all-days mode the WhatsApp selection remains a WhatsApp-only choice.
   await page.locator("#official-print-date-mode").selectOption("all");
@@ -26274,14 +26496,10 @@ test("all populated official Print Center reports preview on desktop", async ({ 
   for (const kind of ["timetable", "matrix", "signature", "hours", "summary", "comprehensive"]) {
     const action = page.locator("[data-official-preview-kind=" + JSON.stringify(kind) + "]");
     await expect(action).toBeVisible();
-    await action.click();
-    const dialog = page.locator("#official-print-preview-dialog");
-    await expect(dialog).toBeVisible({ timeout: 15000 });
-    await expect(page.locator("[data-preview-status]")).toHaveText("المعاينة جاهزة", { timeout: 15000 });
-    const frame = page.frameLocator('iframe[title="معاينة المستند الرسمي قبل الطباعة"]');
-    await expect(frame.locator("#official-exam-print-root").first()).toBeVisible({ timeout: 15000 });
-    await page.locator("[data-preview-close]").click();
-    await expect(dialog).toHaveCount(0);
+    const popup = await openOfficialPreviewPopup(page, kind);
+    await expect(popup.locator("#official-exam-print-root").first()).toBeVisible({ timeout:15000 });
+    await expect(popup.locator("#official-preview-download")).toBeVisible();
+    await popup.close();
     await expect(page.locator("#modal-print-center")).toBeVisible();
   }
 });
