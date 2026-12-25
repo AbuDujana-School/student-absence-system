@@ -157,12 +157,15 @@ Deno.test("full page returns a continuation offset while a short page ends pagin
 });
 
 
-Deno.test("additional administrator reads only explicitly granted gateway tables", async () => {
-  const additional = { type: "admin" as const, adminScope: "additional" as const, name: "Tester1", permissions: { teachers: true, students: true } };
-  const { deps, calls } = fixture({ principal: additional, rows: [{ name: "Teacher B", role: "teacher" }] });
+Deno.test("additional administrator without directory grant reads only the signed-in teacher row", async () => {
+  const additional = { type: "admin" as const, adminScope: "additional" as const, name: "Tester1", permissions: { students: true } };
+  const { deps, calls } = fixture({ principal: additional, rows: [{ name: "Tester1", role: "teacher" }] });
   const response = await request({ table: "teachers" }, deps);
   assertEquals(response.status, 200);
-  assertEquals(calls.some(([name, column]) => name === "eq" && column === "name"), false);
+  assert(calls.some(([name, column, value]) =>
+    name === "eq" && column === "name" && value === "Tester1"
+  ));
+  assertEquals((await body(response)).rows, [{ name: "Tester1", role: "teacher" }]);
 
   const { deps: settingsDeps, calls: settingsCalls } = fixture({
     principal: additional,
@@ -403,9 +406,10 @@ Deno.test("delegated administrators receive only their own teacher row unless di
   const { deps, calls } = fixture({
     principal: directoryAdmin,
     session: { principal: { type: "admin", name: directoryAdmin.name } },
+    // The fixture returns rows without applying query filters; keep only the
+    // matching row here and assert that the handler adds the server-side filter.
     rows: [
       { name: "Directory Admin", role: "teacher", permissions: { teachers: true } },
-      { name: "Teacher A", role: "teacher", permissions: { duty: true } },
     ],
   });
   const response = await request({ table: "teachers", limit: 1 }, deps);
@@ -428,7 +432,7 @@ Deno.test("general administrator must explicitly request the safe teacher direct
   const { deps, calls } = fixture({
     principal: admin,
     session: { principal: { type: "admin", name: admin.name } },
-    rows: [{ name: "Teacher A", role: "teacher", permissions: { duty: true } }],
+    rows: [],
   });
   const response = await request({ table: "teachers", limit: 1 }, deps);
   assertEquals(response.status, 200);
