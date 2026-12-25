@@ -1251,7 +1251,7 @@ test("certificate PDF exports one and multiple A4 pages and shapes a long five-p
   if(body.action==="bootstrap")result={
    principal:{type:"custom",name:"مفوّض الاطلاع المدرسي",is_general_admin:false},
    capabilities:{can_view:true,can_view_schoolwide:true,can_view_grade_toppers:true,can_import:false,can_approve:false,can_manage_access:false},
-   scope:{classes:["1/9"],subjects:["اللغة العربية"],class_subjects:["1/9\\u001fاللغة العربية"]},
+   scope:{classes:["1/9"],subjects:["اللغة العربية"],class_subjects:["1/9"+String.fromCharCode(31)+"اللغة العربية"]},
    archive:{
     academic_years:[{id:"year",label:"2026/2027",status:"active"}],
     academic_periods:[{id:"period",academic_year_id:"year",term_code:"first",status:"approved"}],
@@ -1293,7 +1293,7 @@ test("certificate PDF exports one and multiple A4 pages and shapes a long five-p
  expect(oneDownload.suggestedFilename().endsWith(".pdf")).toBe(true);
  const oneBytes=fs.readFileSync(await oneDownload.path()),oneText=oneBytes.toString("latin1");
  expect(oneText.startsWith("%PDF-")).toBe(true);
- expect((oneText.match(/\\/Type\\s*\\/Page\\b/g)||[]).length).toBe(1);
+ expect((oneText.split("/Type /Page").length-1).toBe(1);
  expect(oneText).toContain("595.28");
  expect(oneText).toContain("841.89");
  const textRuns=await page.evaluate(()=>window.__certificateTextRuns||[]);
@@ -1316,7 +1316,7 @@ test("certificate PDF exports one and multiple A4 pages and shapes a long five-p
  const multiDownload=await multiDownloadPromise;
  const multiBytes=fs.readFileSync(await multiDownload.path()),multiText=multiBytes.toString("latin1");
  expect(multiText.startsWith("%PDF-")).toBe(true);
- expect((multiText.match(/\\/Type\\s*\\/Page\\b/g)||[]).length).toBe(3);
+ expect((multiText.split("/Type /Page").length-1).toBe(3);
 
  await page.locator("#certMinistrySetting").fill("وزارة التعليم");
  await page.locator("#certSchoolSetting").fill("مدرسة أبو دجانة الأنصاري للبنين (9–12)");
