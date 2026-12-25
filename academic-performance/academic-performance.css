@@ -2026,3 +2026,15 @@ html[data-theme="dark"] #historyQuery,
   border-color: var(--line-strong) !important;
   opacity: 1 !important;
 }
+
+
+/* High-contrast student search control on the dark workspace. */
+:root[data-theme="dark"] body .ap-main #studentHistoryPanel .ap-history-search label #historyQuery {
+  color: #0C1F2E !important;
+  -webkit-text-fill-color: #0C1F2E !important;
+  background: #FAF8F3 !important;
+  background-color: #FAF8F3 !important;
+  border: 1px solid #CFC7B6 !important;
+  opacity: 1 !important;
+  color-scheme: light !important;
+}
