@@ -19,6 +19,7 @@ on:
       - 'exam-command-reports.js'
       - 'exam-command-print-center.js'
       - 'exam-command-pdf-export.js'
+      - 'exam-command-pdf-renderer-loader.mjs'
       - 'assets/vendor/**'
       - 'assets/fonts/noto-sans-arabic-pdf/**'
       - 'exam-command-special-committee.js'
