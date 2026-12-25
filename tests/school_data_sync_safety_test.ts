@@ -69,7 +69,7 @@ Deno.test("daily reserve notice polling is visible-only and resumes promptly", (
   const watcher = section("function teacherStartDailySubstitutionWatcher()", "async function openTeacherTimetableView()");
   assert(watcher.includes("navigator.onLine"), "Daily notice polling must pause while offline");
   assert(watcher.includes('document.visibilityState === "visible"'), "Daily notice polling must pause for hidden pages");
-  assert(watcher.includes("}, 120000);"), "Daily notice polling must use the two-minute interval");
+  assert(watcher.includes("}, 300000);"), "Daily notice polling must use the five-minute interval");
   const events = section("const resumeCloudSync =", "});\n\nfunction initDarkMode()");
   assert(events.includes("teacherShowDailySubstitutionWelcome()"), "Returning online or to a visible page must refresh the daily notice promptly");
 });
@@ -80,7 +80,7 @@ Deno.test("cloud refresh polling is read-only whenever local edits or live captu
   assert(refresh.includes("attendanceDirty || behaviorDirty"), "Refresh must not replace an active unsaved capture session");
   assert(refresh.includes("await loadSystemDataFromCloud()"), "Safe refresh must fetch the latest cloud state");
   const events = section("const resumeCloudSync =", "});\n\nfunction initDarkMode()");
-  assert(events.includes("}, 120000);"), "Active sessions must use the reduced two-minute polling interval");
+  assert(events.includes("}, 300000);"), "Active sessions must use the reduced five-minute polling interval");
   assert(events.includes("window.addEventListener('online'"), "Network reconnect must still trigger a prompt refresh");
   assert(events.includes("window.addEventListener('pageshow'"), "Returning to the app must still trigger a prompt refresh");
   assert(events.includes("document.addEventListener('visibilitychange'"), "Making the app visible must still trigger a prompt refresh");
@@ -513,7 +513,7 @@ Deno.test("timetable settings load the access list once and import saves do not 
 Deno.test("teacher timetable polling pauses in the background and refreshes once when visible again", () => {
   const portal = section("async function openTeacherTimetableView()", "function closeTeacherTimetableView()");
   assert(portal.includes("if (document.hidden || document.getElementById(\"teacherTimetableView\")?.classList.contains(\"hidden\")) return;"), "The periodic timetable poll must stop while the app is backgrounded or the view is closed");
-  assert(portal.includes("Date.now() - teacherTimetableLastFetchAt >= 60000"), "The visible view must keep the existing 60-second freshness limit");
+  assert(portal.includes("Date.now() - teacherTimetableLastFetchAt >= 2400000"), "The visible view must keep the requested 40-minute freshness limit");
   const visibility = section("window.addEventListener('pageshow', resumeCloudSync);", "  // Periodic polling");
   assert(visibility.includes("if (document.hidden) return;"), "Visibility recovery must run only when the app becomes visible");
   assert(visibility.includes("void teacherTimetableLoad(false)"), "Returning to a stale open timetable must refresh it");
