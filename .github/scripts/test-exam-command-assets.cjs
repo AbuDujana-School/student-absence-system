@@ -88,7 +88,7 @@ const dashboardScriptHref = './exam-command-dashboard.js?v=20261218-render-reuse
 const resultsViewScriptHref = './exam-command-results-view.js?v=20261216-committee-overrides-1';
 const managementViewScriptHref = './exam-command-management-view.js?v=20261219-teacher-release-groups-2';
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2';
-const cloudScriptHref = './exam-command-cloud.js?v=20261222-cross-duty-rotation-1';
+const cloudScriptHref = './exam-command-cloud.js?v=20261225-five-minute-access-poll-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261221-daily-free-candidates-1';
 const movementEngineScriptHref = './exam-command-assignment-movement-engine.js?v=20261222-cross-duty-rotation-1';
