@@ -335,3 +335,61 @@ Deno.test("general administrator reads schoolwide students, attendance, and beha
     assertEquals((await body(response)).rows.length, 1);
   }
 });
+
+Deno.test("authorized teacher-directory requests return safe staff metadata without PIN material", async () => {
+  const directoryAdmin = {
+    type: "admin" as const,
+    adminScope: "additional" as const,
+    name: "Directory Admin",
+    permissions: { teachers: true },
+  };
+  const { deps, calls } = fixture({
+    principal: directoryAdmin,
+    session: { principal: { type: "admin", name: directoryAdmin.name } },
+    rows: [
+      { name: "Teacher A", role: "teacher", pin_hash: "never-return", pin_salt: "never-return", permissions: { duty: true, refresh_token: "never-return" } },
+      { name: "Teacher B", role: "teacher", pin_hash: "never-return", pin_salt: "never-return", permissions: { attendance: true } },
+    ],
+  });
+  const response = await request({ table: "teachers", teacher_directory: true }, deps);
+  assertEquals(response.status, 200);
+  assertEquals(calls.some(([name, column]) => name === "eq" && column === "name"), false);
+  assertEquals((await body(response)).rows, [
+    { name: "Teacher A", role: "teacher", permissions: { duty: true } },
+    { name: "Teacher B", role: "teacher", permissions: { attendance: true } },
+  ]);
+});
+
+Deno.test("teacher-directory flag is limited to teachers and denied without an explicit directory grant", async () => {
+  const wrongTable = fixture();
+  const wrongTableResponse = await request({ table: "students", teacher_directory: true }, wrongTable.deps);
+  assertEquals(wrongTableResponse.status, 400);
+  assertEquals(wrongTable.calls.some(([name]) => name === "from"), false);
+
+  const ordinaryTeacher = fixture();
+  const denied = await request({ table: "teachers", teacher_directory: true }, ordinaryTeacher.deps);
+  assertEquals(denied.status, 403);
+  assertEquals(ordinaryTeacher.calls.some(([name]) => name === "from"), false);
+});
+
+Deno.test("ordinary teacher directory reads are filtered to the signed-in account", async () => {
+  const { deps, calls } = fixture({ rows: [{ name: "Teacher A", role: "teacher", permissions: { duty: true } }] });
+  const response = await request({ table: "teachers" }, deps);
+  assertEquals(response.status, 200);
+  assert(calls.some(([name, column, value]) => name === "eq" && column === "name" && value === "Teacher A"));
+});
+
+Deno.test("generic school-settings reads are restricted to non-credential synchronization keys", async () => {
+  const { deps, calls } = fixture({
+    rows: [
+      { key: "duty_module", value: {} },
+      { key: "custom_categories", value: [] },
+    ],
+  });
+  const response = await request({ table: "school_settings" }, deps);
+  assertEquals(response.status, 200);
+  assert(calls.some(([name, column, values]) =>
+    name === "in" && column === "key" &&
+    Array.isArray(values) && values.join() === "duty_module,custom_categories"
+  ));
+});
