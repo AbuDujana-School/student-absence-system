@@ -1414,7 +1414,7 @@ function renderImprovementPlans(plans){
    evidenceNote.addEventListener("input",()=>setImprovementPlanActionDraft(action.id,{evidenceNote:evidenceNote.value}));
    const canAddEvidence=canApprove&&["approved","in_progress","completed"].includes(plan.status);
    kind.disabled=!canAddEvidence;evidenceNote.disabled=!canAddEvidence;addEvidence.disabled=!canAddEvidence;
-   addEvidence.type="button";addEvidence.addEventListener("click",()=>{const draft=improvementPlanActionDrafts.get(String(action.id))||{};void addPlanEvidence(action.id,draft.evidenceType??kind.value??"",draft.evidenceNote??evidenceNote.value??"");});
+   addEvidence.type="button";addEvidence.addEventListener("click",()=>{void addPlanEvidence(action.id,kind.value,evidenceNote.value);});
    evidence.append(kind,evidenceNote,addEvidence);item.append(evidence);
    for(const entry of action.evidence||[])evidenceList.append(el("p","",String(entry.evidence_type||"شاهد")+" • "+String(entry.evidence_note||"")));
    item.append(evidenceList);actions.append(item);

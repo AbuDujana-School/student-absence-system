@@ -733,7 +733,8 @@ test("improvement plans stay drafts until approval and retain action evidence",a
  await expect.poll(()=>actionStatus).toBe("completed");
  await expect(page.locator("#improvementPlansStatus")).toContainText("خطة في هذه الفترة.");
  await expect(page.locator(".ap-plan-action-controls select")).toHaveValue("completed");
- const evidenceCard=actionCard;
+ const evidenceCard=page.locator(`#improvementPlansList .ap-plan-action[data-action-id="${actionId}"]`);
+ await expect(evidenceCard).toHaveCount(1);
  const evidenceType=evidenceCard.locator(".ap-plan-evidence input");
  const evidenceNote=evidenceCard.locator(".ap-plan-evidence textarea");
  const evidenceButton=evidenceCard.locator(".ap-plan-evidence button");
@@ -743,6 +744,7 @@ test("improvement plans stay drafts until approval and retain action evidence",a
  await expect(evidenceButton).toBeEnabled();
  await evidenceType.fill("سجل متابعة");
  await evidenceNote.fill("تم توثيق نتائج المتابعة");
+ await expect(evidenceNote).toHaveCount(1);
  await expect(evidenceType).toHaveValue("سجل متابعة");
  await expect(evidenceNote).toHaveValue("تم توثيق نتائج المتابعة");
  await evidenceButton.click();
