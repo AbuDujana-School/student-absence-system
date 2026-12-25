@@ -7367,6 +7367,32 @@ test("hours preview recovers when an embedded browser ignores iframe srcdoc", as
   await expect(dialog).toHaveCount(0);
 });
 
+test("bundled offline PDF engine produces a valid PDF blob for Arabic content", async ({ page }) => {
+  await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(async () => {
+    if (typeof window.html2pdf !== "function") return { missing: true };
+    const node = document.createElement("section");
+    node.style.cssText = "width:180mm;padding:12mm;background:#fff;color:#111;font:16px Arial;direction:rtl";
+    node.innerHTML = "<h1>سلطنة عمان وزارة التعليم</h1><p>مدرسة أبو دجانة الأنصاري للبنين (9-12)</p><p>اختبار إنشاء ملف PDF محلي.</p>";
+    document.body.appendChild(node);
+    try {
+      const blob = await window.html2pdf().set({
+        margin: 8,
+        image: { type: "jpeg", quality: 0.9 },
+        html2canvas: { scale: 1, backgroundColor: "#ffffff", logging: false },
+        jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }
+      }).from(node).outputPdf("blob");
+      return { type: blob.type, size: blob.size };
+    } finally {
+      node.remove();
+    }
+  });
+  expect(result.missing).not.toBe(true);
+  expect(result.type).toBe("application/pdf");
+  expect(result.size).toBeGreaterThan(100);
+});
+
 test("official print action downloads a PDF file without invoking native browser printing", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.clock.setFixedTime(new Date("2026-12-20T04:00:00.000Z"));
@@ -7374,6 +7400,8 @@ test("official print action downloads a PDF file without invoking native browser
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await page.evaluate(() => {
     window.__officialPdfCalls = [];
+    window.__nativePrintCalls = 0;
+    window.print = () => { window.__nativePrintCalls += 1; };
     window.html2pdf = () => {
       let options = {};
       let element = null;
@@ -7408,7 +7436,7 @@ test("official print action downloads a PDF file without invoking native browser
   }
   const calls = await page.evaluate(() => window.__officialPdfCalls);
   expect(calls).toHaveLength(6);
-  expect(await page.evaluate(() => typeof window.print)).toBe("function");
+  expect(await page.evaluate(() => window.__nativePrintCalls)).toBe(0);
 });
 
 test("all populated official reports preview on a mobile viewport with the full school-size fixture", async ({ page }) => {
