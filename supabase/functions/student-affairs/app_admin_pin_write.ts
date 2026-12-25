@@ -52,7 +52,7 @@ export async function handleAdminPinWrite(
       console.error("General administrator PIN update failed", { code: error.code || null });
       return reply(500, { error: "تعذر حفظ رمز مدير النظام العام حالياً." }, deps.headers);
     }
-    return reply(200, { ok: true });
+    return reply(200, { ok: true }, deps.headers);
   } catch (error) {
     console.error("General administrator PIN update failed", {
       code: (error as any)?.code || null,
