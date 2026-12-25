@@ -272,3 +272,24 @@ Deno.test("offline credential snapshots expose the school cache only to the Gene
   }), null);
   assertEquals(offlineCredentialReadScope(null), null);
 });
+
+Deno.test("all administrator roles require a trusted teacher-directory scope for schoolwide reads", () => {
+  const principals = [
+    { type: "admin" as const, adminScope: "general" as const, name: "مدير النظام العام", permissions: {} },
+    { type: "admin" as const, adminScope: "additional" as const, name: "Directory Admin", permissions: { teachers: true, users: true } },
+    { type: "teacher" as const, name: "Delegated Admin", permissions: { admin: true, teachers: true } },
+    { type: "custom" as const, name: "Custom Directory Admin", permissions: { users: true } },
+  ];
+  for (const principal of principals) {
+    assertEquals(authorizeAppDataOperation(principal, "teachers", "read", null), false);
+    assertEquals(authorizeAppDataOperation(principal, "teachers", "read", { name: "Peer Teacher" }), false);
+    assertEquals(authorizeAppDataOperation(principal, "teachers", "read", { name: principal.name }), true);
+    assertEquals(authorizeAppDataOperation(
+      principal,
+      "teachers",
+      "read",
+      null,
+      { allowedClasses: [], teacherDirectory: true },
+    ), true);
+  }
+});
