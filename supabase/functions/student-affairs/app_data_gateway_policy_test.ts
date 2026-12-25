@@ -125,7 +125,11 @@ Deno.test("additional administrators use explicit data permissions and never inh
   };
   const scope = { allowedClasses: ["5/1"] };
   assertEquals(authorizeAppDataOperation(additional, "students", "read", { class_name: "5/1" }, scope), true);
-  assertEquals(authorizeAppDataOperation(additional, "teachers", "read", { name: "Teacher B" }, scope), true);
+  assertEquals(authorizeAppDataOperation(additional, "teachers", "read", { name: "Teacher B" }, scope), false);
+  assertEquals(authorizeAppDataOperation(additional, "teachers", "read", { name: "Tester1" }, scope), true);
+  assertEquals(authorizeAppDataOperation(
+    additional, "teachers", "read", null, { allowedClasses: [], teacherDirectory: true }
+  ), true);
   assertEquals(authorizeAppDataOperation(additional, "attendance", "read", { class_name: "5/1" }, scope), true);
   assertEquals(authorizeAppDataOperation(additional, "behaviors", "read", { class_name: "5/1" }, scope), false);
   assertEquals(authorizeAppDataOperation(additional, "duty_reports", "read", { class_name: "5/1" }, scope), false);
@@ -162,6 +166,11 @@ Deno.test("delegated full administrator keeps teacher identity while receiving s
   assertEquals(authorizeAppDataOperation(delegated, "students", "write", { class_name: "5/1", student_name: "Student A" }), true);
   assertEquals(authorizeAppDataOperation(delegated, "teachers", "write", { name: "Teacher B", role: "teacher" }), true);
   assertEquals(authorizeAppDataOperation(delegated, "attendance", "read", { class_name: "5/1" }), true);
+  assertEquals(authorizeAppDataOperation(delegated, "teachers", "read", { name: "Peer Teacher" }), false);
+  assertEquals(authorizeAppDataOperation(delegated, "teachers", "read", { name: "Tester1" }), true);
+  assertEquals(authorizeAppDataOperation(
+    delegated, "teachers", "read", null, { allowedClasses: [], teacherDirectory: true }
+  ), true);
   assertEquals(authorizeAppDataOperation(delegated, "school_settings", "read", null), false);
   assertEquals(authorizeAppDataOperation(delegated, "school_settings", "write", { key: "admin_pin", value: {} }), false);
   assertEquals(authorizeAppDataOperation(delegated, "students", "delete", { class_name: "5/1" }), false);
