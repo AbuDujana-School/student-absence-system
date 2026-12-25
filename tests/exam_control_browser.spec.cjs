@@ -7028,7 +7028,7 @@ test("direct official print downloads a valid PDF without opening a native print
   const downloadPromise = page.waitForEvent("download", { timeout: 45000 });
   await page.locator("[data-official-print-kind=timetable]").click();
   const download = await downloadPromise;
-  expect(download.suggestedFilename()).toMatch(/\\.pdf$/i);
+  expect(download.suggestedFilename()).toMatch(/\.pdf$/i);
   fs.mkdirSync("test-results", { recursive:true });
   const outputPath = path.join(REPO_ROOT, "test-results", "official-timetable-direct.pdf");
   await download.saveAs(outputPath);
@@ -7066,7 +7066,7 @@ test("official print preview opens and fits a mobile viewport", async ({ page })
   const pdfDownloadPromise = page.waitForEvent("download", { timeout:45000 });
   await page.locator("[data-preview-print]").click();
   const pdfDownload = await pdfDownloadPromise;
-  expect(pdfDownload.suggestedFilename()).toMatch(/\\.pdf$/i);
+  expect(pdfDownload.suggestedFilename()).toMatch(/\.pdf$/i);
   const pdfPath = path.join(REPO_ROOT, "test-results", "official-timetable-mobile.pdf");
   await pdfDownload.saveAs(pdfPath);
   expect(fs.readFileSync(pdfPath).subarray(0,4).toString("ascii")).toBe("%PDF");
