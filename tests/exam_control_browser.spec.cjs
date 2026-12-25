@@ -7331,6 +7331,7 @@ test("hours preview recovers when an embedded browser ignores iframe srcdoc", as
   await expect(dialog).toHaveCount(0);
 });
 
+// Mobile preview coverage stays focused on HTML; PDF download is validated separately by the all-report and touch regressions.
 test("all populated official reports preview on a mobile viewport with the full school-size fixture", async ({ page }) => {
   test.setTimeout(120000);
   await page.setViewportSize({ width: 390, height: 844 });
