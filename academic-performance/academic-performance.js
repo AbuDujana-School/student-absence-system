@@ -1731,6 +1731,62 @@ async function loadGradeToppers(append=false){
  }catch(error){if(!append){$("gradeToppersResults").hidden=true;topperRowsById.clear();selectedTopperIds.clear();}$("gradeToppersStatus").textContent=error?.message||"تعذر تحميل قائمة الأوائل.";}
  finally{gradeToppersBusy=false;$("loadGradeToppers").disabled=false;$("loadMoreGradeToppers").disabled=false;renderTopperSelectionState();}
 }
+function fitTextFont(ctx, text, baseSize, minSize, maxWidth, fontBuilder) {
+  let size = baseSize;
+  ctx.font = fontBuilder(size);
+  while (size > minSize && ctx.measureText(text).width > maxWidth) { size -= 2; ctx.font = fontBuilder(size); }
+  return size;
+}
+function drawCertificateToCanvas(stu, rankLabel, dateText) {
+  const W=1654,H=2339,canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;
+  const ctx=canvas.getContext('2d');ctx.textBaseline='middle';
+  const bg=ctx.createLinearGradient(0,0,W,H);bg.addColorStop(0,'#FFFDF8');bg.addColorStop(.55,'#FAF3E6');bg.addColorStop(1,'#F1E4CF');ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+  const sx=x=>(x/794)*W,sy=y=>(y/1122)*H;
+  ctx.save();ctx.translate(sx(695),sy(545));ctx.rotate(-8*Math.PI/180);ctx.fillStyle='rgba(217, 198, 168, 0.30)';ctx.font='700 460px "Amiri", Georgia, serif';ctx.textAlign='center';ctx.direction='rtl';ctx.fillText('علم',0,0);ctx.restore();
+  const waveLight=ctx.createLinearGradient(0,0,sx(290),sy(278));waveLight.addColorStop(0,'rgba(213, 184, 145, 0.56)');waveLight.addColorStop(1,'rgba(168, 130, 85, 0.56)');ctx.fillStyle=waveLight;
+  ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(sx(290),0);ctx.bezierCurveTo(sx(260),sy(72),sx(195),sy(90),sx(142),sy(108));ctx.bezierCurveTo(sx(92),sy(126),sx(112),sy(190),sx(74),sy(232));ctx.bezierCurveTo(sx(42),sy(268),sx(18),sy(274),0,sy(278));ctx.closePath();ctx.fill();
+  const waveDark=ctx.createLinearGradient(0,0,sx(222),sy(252));waveDark.addColorStop(0,'#A68056');waveDark.addColorStop(.55,'#8A643B');waveDark.addColorStop(1,'#B9956A');ctx.fillStyle=waveDark;
+  ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(sx(222),0);ctx.bezierCurveTo(sx(185),sy(54),sx(128),sy(72),sx(86),sy(95));ctx.bezierCurveTo(sx(48),sy(116),sx(64),sy(174),sx(36),sy(214));ctx.bezierCurveTo(sx(18),sy(240),sx(6),sy(248),0,sy(252));ctx.closePath();ctx.fill();
+  ctx.fillStyle=waveLight;ctx.beginPath();ctx.moveTo(W,H);ctx.lineTo(sx(494),H);ctx.bezierCurveTo(sx(534),sy(1054),sx(598),sy(1036),sx(654),sy(1012));ctx.bezierCurveTo(sx(702),sy(992),sx(676),sy(924),sx(714),sy(884));ctx.bezierCurveTo(sx(744),sy(852),sx(770),sy(848),W,sy(844));ctx.closePath();ctx.fill();
+  const waveDark2=ctx.createLinearGradient(sx(566),sy(868),W,H);waveDark2.addColorStop(0,'#A68056');waveDark2.addColorStop(.55,'#8A643B');waveDark2.addColorStop(1,'#B9956A');ctx.fillStyle=waveDark2;
+  ctx.beginPath();ctx.moveTo(W,H);ctx.lineTo(sx(566),H);ctx.bezierCurveTo(sx(606),sy(1068),sx(662),sy(1050),sx(704),sy(1026));ctx.bezierCurveTo(sx(742),sy(1004),sx(726),sy(944),sx(754),sy(904));ctx.bezierCurveTo(sx(772),sy(878),sx(784),sy(872),W,sy(868));ctx.closePath();ctx.fill();
+  ctx.strokeStyle='rgba(192, 154, 96, 0.9)';ctx.lineWidth=4.2;
+  [[556,36,760,262],[592,54,742,232],[628,72,724,202],[664,90,706,172]].forEach(([x1,y1,x2,y2])=>{ctx.beginPath();ctx.moveTo(sx(x1),sy(y1));ctx.lineTo(sx(x2),sy(y1));ctx.lineTo(sx(x2),sy(y2));ctx.stroke();});
+  [[238,1086,34,860],[202,1068,52,890],[166,1050,70,920],[130,1032,88,950]].forEach(([x1,y1,x2,y2])=>{ctx.beginPath();ctx.moveTo(sx(x1),sy(y1));ctx.lineTo(sx(x2),sy(y1));ctx.lineTo(sx(x2),sy(y2));ctx.stroke();});
+  ctx.direction='rtl';ctx.textAlign='center';ctx.fillStyle='#63411F';ctx.font='700 88px "Amiri", Georgia, serif';ctx.fillText('بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',W/2,sy(118));
+  ctx.fillStyle='#7D5830';ctx.font='700 80px "Amiri", Georgia, serif';ctx.fillText('وَقُل رَّبِّ زِدْنِي عِلْمًا',W/2,sy(196));
+  ctx.strokeStyle='rgba(168, 129, 81, 0.38)';ctx.lineWidth=2.4;ctx.beginPath();ctx.moveTo(W*.22,sy(262));ctx.lineTo(W*.78,sy(262));ctx.stroke();
+  ctx.fillStyle='#5A3A1B';ctx.font='800 39px "Tajawal", "IBM Plex Sans Arabic", sans-serif';ctx.fillText('سلطنة عُمان',W/2,sy(298));
+  const minTxt=state.certConfig.ministry||'وزارة التعليم';fitTextFont(ctx,minTxt,39,26,W*.62,sz=>`800 ${sz}px "Tajawal", "IBM Plex Sans Arabic", sans-serif`);ctx.fillText(minTxt,W/2,sy(335));
+  ctx.fillStyle='#845D34';const schTxt=state.certConfig.school||'مدرسة أبو دجانة الأنصاري للبنين (9–12)';fitTextFont(ctx,schTxt,40,26,W*.68,sz=>`700 ${sz}px "Tajawal", "IBM Plex Sans Arabic", sans-serif`);ctx.fillText(schTxt,W/2,sy(374));
+  ctx.fillStyle='#63411F';ctx.font='800 78px "Tajawal", "Amiri", sans-serif';ctx.fillText('شهادة تقدير وتفوق',W/2,sy(462));
+  ctx.fillStyle='#6D4C29';ctx.font='700 39px "IBM Plex Sans Arabic", "Tajawal", sans-serif';ctx.fillText('يسر إدارة المدرسة أن تمنح هذه الشهادة للطالب',W/2,sy(548));
+  ctx.fillStyle='#4D3014';fitTextFont(ctx,stu.name,76,42,W*.72,sz=>`800 ${sz}px "Tajawal", "IBM Plex Sans Arabic", sans-serif`);ctx.fillText(stu.name,W/2,sy(618));
+  const cleanClass=stu.classLabel.startsWith('الصف')?`المقيد بال${stu.classLabel.slice(2)}`:`المقيد بالصف ${stu.classLabel}`;
+  ctx.fillStyle='#6D4C29';ctx.font='700 39px "Tajawal", "IBM Plex Sans Arabic", sans-serif';ctx.fillText(cleanClass,W/2,sy(684));
+  const prefixTxt='وذلك لحصوله على';ctx.font='700 39px "Tajawal", "IBM Plex Sans Arabic", sans-serif';const preW=ctx.measureText(prefixTxt).width;
+  const pillFontSz=fitTextFont(ctx,rankLabel,40,26,W*.42,sz=>`800 ${sz}px "Tajawal", "IBM Plex Sans Arabic", sans-serif`),badgeTextW=ctx.measureText(rankLabel).width;
+  const pillW=badgeTextW+78,pillH=68,gap=22,totalRowW=preW+gap+pillW,rowRight=W/2+totalRowW/2,rowY=sy(742);
+  ctx.fillStyle='#6D4C29';ctx.font='700 39px "Tajawal", "IBM Plex Sans Arabic", sans-serif';ctx.textAlign='right';ctx.fillText(prefixTxt,rowRight,rowY);
+  const pillX=rowRight-preW-gap-pillW,pillY=rowY-pillH/2,r=pillH/2,pillGrad=ctx.createLinearGradient(pillX,pillY,pillX+pillW,pillY+pillH);
+  pillGrad.addColorStop(0,'#0D6B57');pillGrad.addColorStop(1,'#094D3E');ctx.fillStyle=pillGrad;ctx.strokeStyle='#C49A4A';ctx.lineWidth=3.2;ctx.beginPath();
+  ctx.moveTo(pillX+r,pillY);ctx.lineTo(pillX+pillW-r,pillY);ctx.arc(pillX+pillW-r,pillY+r,r,-Math.PI/2,Math.PI/2);ctx.lineTo(pillX+r,pillY+pillH);ctx.arc(pillX+r,pillY+r,r,Math.PI/2,-Math.PI/2);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.fillStyle='#F7E8BF';ctx.textAlign='center';ctx.font=`800 ${pillFontSz}px "Tajawal", "IBM Plex Sans Arabic", sans-serif`;ctx.fillText(rankLabel,pillX+pillW/2,rowY+2);
+  ctx.fillStyle='#634525';ctx.font='600 36px "IBM Plex Sans Arabic", "Tajawal", sans-serif';
+  ctx.fillText('تقديراً لجهوده المتميزة واجتهاده الدؤوب في طلب العلم والتفوق الدراسي،',W/2,sy(822));ctx.fillText('متمنين له دوام التوفيق والنجاح في مسيرته العلمية لخدمة دينه ووطنه.',W/2,sy(862));
+  if(dateText){ctx.fillStyle='#6E4E2D';ctx.font='700 33px "Tajawal", "IBM Plex Sans Arabic", sans-serif';ctx.fillText(dateText,W/2,sy(916));}
+  const sigX=sx(195);ctx.fillStyle='#5A3A1B';ctx.font='800 35px "Tajawal", "IBM Plex Sans Arabic", sans-serif';ctx.fillText('مدير المدرسة :',sigX,sy(948));
+  ctx.fillStyle='#3E2710';const prinTxt=state.certConfig.principal||'الدكتور ناصر السناني';fitTextFont(ctx,prinTxt,36,22,sx(280),sz=>`800 ${sz}px "Tajawal", "IBM Plex Sans Arabic", sans-serif`);ctx.fillText(prinTxt,sigX,sy(982));
+  ctx.save();ctx.setLineDash([12,9]);ctx.strokeStyle='rgba(105, 70, 36, 0.6)';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(sigX-135,sy(1038));ctx.lineTo(sigX+135,sy(1038));ctx.stroke();ctx.restore();
+  const mx=W/2,my=sy(1018),ribGrad=ctx.createLinearGradient(mx-80,my+40,mx+80,my+165);ribGrad.addColorStop(0,'#E7C97E');ribGrad.addColorStop(.5,'#C89E4A');ribGrad.addColorStop(1,'#F5E5B8');ctx.fillStyle=ribGrad;
+  ctx.beginPath();ctx.moveTo(mx-42,my+52);ctx.lineTo(mx-4,my+66);ctx.lineTo(mx-58,my+158);ctx.lineTo(mx-72,my+132);ctx.lineTo(mx-102,my+142);ctx.closePath();ctx.fill();
+  ctx.beginPath();ctx.moveTo(mx+42,my+52);ctx.lineTo(mx+4,my+66);ctx.lineTo(mx+58,my+158);ctx.lineTo(mx+72,my+132);ctx.lineTo(mx+102,my+142);ctx.closePath();ctx.fill();
+  const rimG=ctx.createLinearGradient(mx-90,my-90,mx+90,my+90);rimG.addColorStop(0,'#FFF0BF');rimG.addColorStop(.3,'#BE923E');rimG.addColorStop(.6,'#F2D78E');rimG.addColorStop(1,'#9A7025');ctx.fillStyle=rimG;ctx.strokeStyle='#9A7025';ctx.lineWidth=3;ctx.beginPath();ctx.arc(mx,my,92,0,Math.PI*2);ctx.fill();ctx.stroke();
+  const faceG=ctx.createRadialGradient(mx,my,6,mx,my,78);faceG.addColorStop(0,'#FBE8B0');faceG.addColorStop(.5,'#D2A34A');faceG.addColorStop(1,'#9D7227');ctx.fillStyle=faceG;ctx.strokeStyle='#F6E4B0';ctx.lineWidth=2.6;ctx.beginPath();ctx.arc(mx,my,78,0,Math.PI*2);ctx.fill();ctx.stroke();
+  ctx.strokeStyle='#855E1E';ctx.lineWidth=2;ctx.beginPath();ctx.arc(mx,my,64,0,Math.PI*2);ctx.stroke();
+  ctx.fillStyle='#3D270E';ctx.font='800 28px "Tajawal", sans-serif';ctx.fillText('المجيدون',mx,my-10);ctx.fillStyle='#2A1B0A';fitTextFont(ctx,rankLabel,20,13,114,sz=>`700 ${sz}px "Tajawal", sans-serif`);ctx.fillText(rankLabel,mx,my+24);
+  return canvas;
+}
 async function loadTopperCertificate(studentId){
  if(!canViewGradeToppers()||currentGradeToppers?.status!=="ready")return;
  const grade=Number($("topperGrade").value),periodId=$("academicTerm").value;
