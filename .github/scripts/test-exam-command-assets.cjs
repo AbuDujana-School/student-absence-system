@@ -2656,11 +2656,14 @@ assert.ok(interactiveEditor.includes("row?.releaseScope?'|'+String(row.releaseSc
   'Correction cards must retain release-scope tokens for every saved date.');
 assert.ok(officialPrintCenter.includes('function printScienceTeacherSpecialtyRole(teacher)') &&
   officialPrintCenter.includes('function printCorrectionRowMatchesTeacherSpecialty(teacher, row)') &&
-  officialPrintCenter.includes("if (subject === 'الفيزياء') return role === 'physics';") &&
-  officialPrintCenter.includes("if (subject === 'الكيمياء') return role === 'chemistry';") &&
-  officialPrintCenter.includes("if (subject === 'الأحياء' || subject === 'العلوم البيئية') return role === 'biology';") &&
+  officialPrintCenter.includes("if (subject === 'الفيزياء') return 'physics';") &&
+  officialPrintCenter.includes("if (subject === 'الكيمياء') return 'chemistry';") &&
+  officialPrintCenter.includes("if (subject === 'الأحياء' || subject === 'العلوم البيئية') return 'biology';") &&
+  officialPrintCenter.includes('function roleForSubject(value)') &&
+  officialPrintCenter.includes('subjectMatchKeys') &&
+  officialPrintCenter.includes('matchSubjects') &&
   (officialPrintCenter.match(/printCorrectionRowMatchesTeacherSpecialty\(teacher, row\)/g) || []).length >= 1,
-  'Print correction markers must use the school-specific Physics/Chemistry/Biology-to-four-subject mapping.');
+  'Print correction markers must use the exact Science specialty mapping and accept legacy subject-key rows.');
 assert.ok(browserTests.includes('actual-hours print assigns Science correction days only to the matching specialty') &&
   browserTests.includes('إسلام أحمد ابوالمجد') &&
   browserTests.includes('biologyChemistryEntries') &&
