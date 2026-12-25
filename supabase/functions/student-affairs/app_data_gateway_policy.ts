@@ -113,6 +113,16 @@ export function authorizeAppDataOperation(
     return false;
   }
 
+  // Even full/delegated administrators get only their own teacher row by
+  // default. A schoolwide directory is a separate operation granted only by
+  // the trusted server-derived teacherDirectory scope from the HTTP handler.
+  if (table === "teachers") {
+    return operation === "read" && (
+      scope?.teacherDirectory === true ||
+      (isRecord(row) && String(row.name || "") === principal.name)
+    );
+  }
+
   if (isFullAdmin) return true;
 
   const permissions = principal.permissions || {};
@@ -126,14 +136,6 @@ export function authorizeAppDataOperation(
     return classes.size > 0 && (table === "classes"
       ? (row === null || (isRecord(row) && classes.has(String(row.name || ""))))
       : (row === null || classes.has(className)));
-  }
-
-  if (table === "teachers") {
-    return operation === "read" && (
-      scope?.teacherDirectory === true ||
-      (isAdditionalAdmin && (permissions.teachers === true || permissions.users === true)) ||
-      (isRecord(row) && String(row.name || "") === principal.name)
-    );
   }
 
   if (table === "attendance" || table === "behaviors") {
