@@ -1686,68 +1686,50 @@ function gradeTopperPeriodLabel(){
  const year=(liveBootstrap?.archive?.academic_years||[]).find(item=>item.id===period?.academic_year_id);
  return (year?.label||"عام غير محدد")+" — "+(period?.term_code==="first"?"الفصل الدراسي الأول":"الفصل الدراسي الثاني");
 }
+async function selectAllGradeToppers(){
+ if(gradeToppersBusy||!canViewGradeToppers()||currentGradeToppers?.status!=="ready")return;
+ gradeToppersBusy=true;renderTopperSelectionState();
+ try{
+  const periodId=$("academicTerm").value,grade=Number($("topperGrade").value),total=Number(currentGradeToppers.ranked_student_count)||0;let pages=0;
+  while(topperRowsById.size<total){
+   const response=await academicRequest("grade_toppers",{period_id:periodId,grade,offset:gradeToppersOffset,limit:100}),data=response.toppers||{};
+   if(data.status!=="ready")throw new Error("تغيرت حالة اكتمال المواد أو الشعب. لم يتم تحديد الكل.");
+   const rows=Array.isArray(data.rankings)?data.rankings:[];if(!rows.length)throw new Error("لم يُرجع المصدر الرسمي بقية الطلاب.");
+   currentGradeToppers={...currentGradeToppers,...data,status:"ready"};renderGradeToppersRows(rows,true);gradeToppersOffset+=rows.length;
+   if(++pages>1000)throw new Error("تجاوز تحميل الترتيب عدد الصفحات المتوقع.");
+  }
+  selectedTopperIds.clear();[...topperRowsById.keys()].forEach(id=>selectedTopperIds.add(id));topperSelectionMode="all";
+  document.querySelectorAll("#gradeToppersTable .ap-topper-select").forEach(x=>x.checked=true);
+ }catch(error){$("gradeToppersStatus").textContent=error?.message||"تعذر تحديد جميع الأوائل.";}
+ finally{gradeToppersBusy=false;renderTopperSelectionState();}
+}
 async function loadGradeToppers(append=false){
  if(gradeToppersBusy)return;
- if(!canViewGradeToppers()){
-  $("gradeToppersStatus").textContent="هذه القائمة متاحة لمدير النظام العام أو لمن مُنح الاطلاع المدرسي الشامل.";
-  return;
- }
+ if(!canViewGradeToppers()){$("gradeToppersStatus").textContent="هذه القائمة متاحة لمدير النظام العام أو من مُنح صلاحية الاطلاع المدرسي الشامل school_read.";return;}
  const periodId=$("academicTerm").value,grade=Number($("topperGrade").value);
  if(!periodId){$("gradeToppersStatus").textContent="اختر العام والفصل الدراسي أولاً.";return;}
- if(![9,10,11,12].includes(grade)){ $("gradeToppersStatus").textContent="الصف المحدد غير صالح.";return;}
- const offset=append?gradeToppersOffset:0;
- gradeToppersBusy=true;$("loadGradeToppers").disabled=true;
- $("loadMoreGradeToppers").disabled=true;
- if(!append){
-  $("topperCertificate").hidden=true;
-  $("gradeToppersResults").hidden=true;
-  $("gradeToppersProgress").hidden=true;
-  $("gradeToppersTable").replaceChildren();
-  $("gradeToppersMetrics").replaceChildren();
- }
- $("gradeToppersStatus").textContent="جارٍ فحص اكتمال المواد المعتمدة وبناء ترتيب الصف…";
+ if(![9,10,11,12].includes(grade)){$("gradeToppersStatus").textContent="الصف المحدد غير صالح.";return;}
+ const offset=append?gradeToppersOffset:0;gradeToppersBusy=true;$("loadGradeToppers").disabled=true;$("loadMoreGradeToppers").disabled=true;
+ if(!append){topperRowsById.clear();selectedTopperIds.clear();topperSelectionMode="manual";currentCertificateStudentId=null;$("topperCertificate").hidden=true;$("gradeToppersResults").hidden=true;$("gradeToppersProgress").hidden=true;$("gradeToppersTable").replaceChildren();$("gradeToppersMetrics").replaceChildren();}
+ $("gradeToppersStatus").textContent="جارٍ فحص اكتمال جميع المواد والشعب المعتمدة وبناء الترتيب الرسمي…";
  try{
-  const response=await academicRequest("grade_toppers",{period_id:periodId,grade,offset,limit:100});
-  const data=response.toppers||{};currentGradeToppers=data;
+  const response=await academicRequest("grade_toppers",{period_id:periodId,grade,offset,limit:100}),data=response.toppers||{};currentGradeToppers=data;
   if(data.status!=="ready"){
-   $("gradeToppersResults").hidden=true;
-   $("gradeToppersProgress").hidden=true;
-   if(data.status==="partial"){
-    renderGradeToppersProgress(data);
-    $("gradeToppersStatus").textContent="لم يكتمل اعتماد جميع مواد الصف "+gradeLabel(grade)+". الترتيب الرسمي غير متاح حتى اكتمال الكشوف.";
-   }else if(data.status==="timetable_missing"){
-    $("gradeToppersStatus").textContent="لا توجد نسخة جدول معتمدة يمكن استخدامها لتحديد المواد المطلوبة لهذا الصف والفترة.";
-   }else if(data.status==="no_classes"){
-    $("gradeToppersStatus").textContent="لا توجد شعب مسجلة للصف "+gradeLabel(grade)+" في دليل المدرسة.";
-   }else if(data.status==="period_not_found"){
-    $("gradeToppersStatus").textContent="الفترة المحددة غير موجودة في الأرشيف.";
-   }else{
-    $("gradeToppersStatus").textContent=grade===12
-     ?"كشوف الصف الثاني عشر لم ترد أو لم تُعتمد بعد. سيظهر ترتيب أوائل الصف الثاني عشر هنا بعد وصول ملفات Excel واكتمال اعتماد المواد."
-     :"لم تُرفع أو تُعتمد نتائج الصف "+gradeLabel(grade)+" بعد. لن تظهر أسماء أو أرقام قبل ورود الكشوف واعتمادها.";
-   }
-   return;
+   $("gradeToppersResults").hidden=true;$("gradeToppersProgress").hidden=true;topperRowsById.clear();selectedTopperIds.clear();
+   if(data.status==="partial"){renderGradeToppersProgress(data);$("gradeToppersStatus").textContent="لم يكتمل اعتماد جميع مواد الصف "+gradeLabel(grade)+". الترتيب والشهادات الرسمية غير متاحة حتى اكتمال كشوف جميع الشعب.";}
+   else if(data.status==="timetable_missing")$("gradeToppersStatus").textContent="لا توجد نسخة جدول معتمدة يمكن استخدامها لتحديد المواد المطلوبة لهذا الصف والفترة.";
+   else if(data.status==="no_classes")$("gradeToppersStatus").textContent="لا توجد شعب مسجلة للصف "+gradeLabel(grade)+" في دليل المدرسة.";
+   else if(data.status==="period_not_found")$("gradeToppersStatus").textContent="الفترة المحددة غير موجودة في الأرشيف.";
+   else $("gradeToppersStatus").textContent=grade===12?"كشوف الصف الثاني عشر لم ترد أو لم تُعتمد بعد.":"لم تكتمل نتائج الصف "+gradeLabel(grade)+" بعد.";
+   renderTopperSelectionState();return;
   }
   $("gradeToppersProgress").hidden=true;
-  if(!append){
-   $("gradeToppersMetrics").replaceChildren();
-   appendMetric($("gradeToppersMetrics"),"الطلاب المؤهلون للترتيب",Number(data.ranked_student_count)||0);
-   appendMetric($("gradeToppersMetrics"),"طلاب ببيانات غير مكتملة",Number(data.excluded_student_count)||0);
-   appendMetric($("gradeToppersMetrics"),"المواد / الشعب المطلوبة",Number(data.expected_subject_count)||0);
-   appendMetric($("gradeToppersMetrics"),"المواد / الشعب المعتمدة",Number(data.approved_subject_count)||0);
-  }
-  renderGradeToppersRows(Array.isArray(data.rankings)?data.rankings:[],append);
-  $("gradeToppersResults").hidden=false;
-  const loaded=(Array.isArray(data.rankings)?data.rankings.length:0)+offset;
-  gradeToppersOffset=loaded;
-  $("loadMoreGradeToppers").hidden=loaded>=Number(data.ranked_student_count||0);
-  $("gradeToppersStatus").textContent="ترتيب أوائل الصف "+gradeLabel(grade)+" حسب مجموع الدرجات النهائية للمواد المعتمدة، وليس حسب النسبة. النسبة معروضة للمقارنة فقط.";
- }catch(error){
-  $("gradeToppersResults").hidden=true;
-  $("gradeToppersStatus").textContent=error?.message||"تعذر تحميل قائمة الأوائل.";
- }finally{
-  gradeToppersBusy=false;$("loadGradeToppers").disabled=false;$("loadMoreGradeToppers").disabled=false;
- }
+  if(!append){$("gradeToppersMetrics").replaceChildren();appendMetric($("gradeToppersMetrics"),"الطلاب المؤهلون للترتيب",Number(data.ranked_student_count)||0);appendMetric($("gradeToppersMetrics"),"طلاب ببيانات غير مكتملة",Number(data.excluded_student_count)||0);appendMetric($("gradeToppersMetrics"),"المواد / الشعب المطلوبة",Number(data.expected_subject_count)||0);appendMetric($("gradeToppersMetrics"),"المواد / الشعب المعتمدة",Number(data.approved_subject_count)||0);}
+  const rows=Array.isArray(data.rankings)?data.rankings:[];renderGradeToppersRows(rows,append);$("gradeToppersResults").hidden=false;gradeToppersOffset=offset+rows.length;
+  $("loadMoreGradeToppers").hidden=gradeToppersOffset>=Number(data.ranked_student_count||0);
+  $("gradeToppersStatus").textContent="ترتيب أوائل الصف "+gradeLabel(grade)+" حسب مجموع الدرجات النهائية للمواد المعتمدة؛ المراكز محفوظة كما وردت من المصدر الرسمي.";
+ }catch(error){if(!append){$("gradeToppersResults").hidden=true;topperRowsById.clear();selectedTopperIds.clear();}$("gradeToppersStatus").textContent=error?.message||"تعذر تحميل قائمة الأوائل.";}
+ finally{gradeToppersBusy=false;$("loadGradeToppers").disabled=false;$("loadMoreGradeToppers").disabled=false;renderTopperSelectionState();}
 }
 async function loadTopperCertificate(studentId){
  if(!canViewGradeToppers()||currentGradeToppers?.status!=="ready")return;
