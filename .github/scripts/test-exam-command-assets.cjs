@@ -54,8 +54,9 @@ const edge = fs.readFileSync('supabase/functions/exam-control/index.ts', 'utf8')
 const printGates = fs.readFileSync('exam-command-print-gates.js', 'utf8');
 const officialPrintCenter = fs.readFileSync('exam-command-print-center.js', 'utf8');
 const pdfExport = fs.readFileSync('exam-command-pdf-export.js', 'utf8');
-const jsafaPdf = fs.readFileSync('assets/vendor/jsafa-pdf-0.1.1.umd.js', 'utf8');
-const pdfLib = fs.readFileSync('assets/vendor/pdf-lib-1.17.1.min.js', 'utf8');
+const pdfRendererLoader = fs.readFileSync('exam-command-pdf-renderer-loader.mjs', 'utf8');
+const htmlToImageBundle = fs.readFileSync('assets/vendor/html-to-image-1.11.11.bundle.mjs', 'utf8');
+const jsPdfBundle = fs.readFileSync('assets/vendor/jspdf-2.5.2.umd.min.js', 'utf8');
 const browserTests = fs.readFileSync('tests/exam_control_browser.spec.cjs', 'utf8');
 const examControlIntegration = fs.readFileSync('exam-control-integration.js', 'utf8');
 const homeHtml = fs.readFileSync('index.html', 'utf8');
@@ -97,11 +98,10 @@ const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=2026
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261224-floor-monitor-reserve-checklist-1';
 const reserveManagerScriptHref = './exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1';
 const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261225-correction-green-preview-recovery-2';
-const pdfEngineScriptHref = './assets/vendor/jsafa-pdf-0.1.1.umd.js?v=20261225-pdf-engine-1';
-const pdfLibScriptHref = './assets/vendor/pdf-lib-1.17.1.min.js?v=20261225-pdf-engine-1';
-const pdfExportScriptHref = './exam-command-pdf-export.js?v=20261225-pdf-export-1';
-const pdfFontRegularAsset = './assets/fonts/noto-sans-arabic-pdf/NotoSansArabic-Regular.ttf';
-const pdfFontBoldAsset = './assets/fonts/noto-sans-arabic-pdf/NotoSansArabic-Bold.ttf';
+const jsPdfScriptHref = './assets/vendor/jspdf-2.5.2.umd.min.js?v=20261225-pdf-engine-2';
+const pdfRendererLoaderHref = './exam-command-pdf-renderer-loader.mjs?v=20261225-pdf-renderer-2';
+const htmlToImageBundleAsset = './assets/vendor/html-to-image-1.11.11.bundle.mjs';
+const pdfExportScriptHref = './exam-command-pdf-export.js?v=20261225-pdf-export-2';
 assert.ok(officialPrintCenterScriptHref.endsWith('20261225-correction-green-preview-recovery-2') &&
   officialPrintCenter.includes("root.addEventListener('touchend',dispatchPrintCenterTouch") &&
   officialPrintCenter.includes("root.addEventListener('pointerup'") &&
@@ -1499,10 +1499,10 @@ assert.ok(assetsMatch[1].includes(viewerScriptHref),
 assert.ok(assetsMatch[1].includes(reportsScriptHref),
   'Service Worker must precache the exact versioned reports script URL');
 assert.ok(assetsMatch[1].includes(pdfExportScriptHref) &&
-  assetsMatch[1].includes(pdfEngineScriptHref) &&
-  assetsMatch[1].includes(pdfLibScriptHref) &&
-  assetsMatch[1].includes(pdfFontRegularAsset) && assetsMatch[1].includes(pdfFontBoldAsset),
-  'Service Worker must precache the local PDF exporter, both pinned PDF libraries and the embedded Arabic TTF font');
+  assetsMatch[1].includes(pdfRendererLoaderHref) &&
+  assetsMatch[1].includes(jsPdfScriptHref) &&
+  assetsMatch[1].includes(htmlToImageBundleAsset),
+  'Service Worker must precache the local PDF exporter, module loader, HTML-to-image renderer and jsPDF writer');
 assert.ok(assetsMatch[1].includes("./assets/fonts/noto-sans-arabic/noto-sans-arabic-latin-800-normal.woff2?v=20261218-noto-local-1"),
   'Service Worker must precache the local Noto font noto-sans-arabic-latin-800-normal.woff2?v=20261218-noto-local-1');
 assert.ok(assetsMatch[1].includes("./assets/fonts/noto-sans-arabic/noto-sans-arabic-latin-700-normal.woff2?v=20261218-noto-local-1"),
@@ -1781,23 +1781,27 @@ assert.ok(html.includes('src="' + specialCommitteeScriptHref + '"') &&
   'The independent special-committee engine must load after the distribution manager and before the official print center');
 assert.ok(html.includes('src="' + officialPrintCenterScriptHref + '"'),
   'The official print center must use its versioned same-origin asset URL');
-assert.ok(html.includes('src="' + pdfEngineScriptHref + '"') &&
-  html.includes('src="' + pdfLibScriptHref + '"') &&
+assert.ok(html.includes('src="' + jsPdfScriptHref + '"') &&
+  html.includes('src="' + pdfRendererLoaderHref + '"') &&
   html.includes('src="' + pdfExportScriptHref + '"') &&
-  html.indexOf(pdfEngineScriptHref) < html.indexOf(pdfLibScriptHref) &&
-  html.indexOf(pdfLibScriptHref) < html.indexOf(pdfExportScriptHref) &&
+  html.indexOf(jsPdfScriptHref) < html.indexOf(pdfRendererLoaderHref) &&
+  html.indexOf(pdfRendererLoaderHref) < html.indexOf(pdfExportScriptHref) &&
   html.indexOf(pdfExportScriptHref) < html.indexOf(officialPrintCenterScriptHref),
-  'The PDF engine, PDF merger and exporter must load in order before the print-center module');
-assert.ok(pdfExport.includes('JsafaPDF.toPdf') &&
-  pdfExport.includes("css = css.replace(/@page\\s*\\{[^}]*\\}/gi, '');") &&
-  pdfExport.includes('PDFDocument.load') &&
-  pdfExport.includes('PDFDocument.create') &&
+  'The local jsPDF writer, HTML-to-image module loader and PDF exporter must load before the print-center module');
+assert.ok(pdfRendererLoader.includes('toCanvas') &&
+  pdfRendererLoader.includes('window.htmlToImage') &&
+  htmlToImageBundle.includes('export{') &&
+  !/^\\s*import\\s/m.test(htmlToImageBundle) &&
+  jsPdfBundle.includes('jsPDF') &&
+  pdfExport.includes('htmlToImage.toCanvas') &&
+  pdfExport.includes('pdf.addImage') &&
+  pdfExport.includes("pdf.output('blob')") &&
   pdfExport.includes("kind === 'grade12'") &&
-  pdfExport.includes("type: 'application/pdf'") &&
+  pdfExport.includes('greenPixelCount') &&
   pdfExport.includes('link.download') &&
-  fs.statSync(pdfFontRegularAsset).size > 200000 && fs.statSync(pdfFontBoldAsset).size > 200000 &&
-  jsafaPdf.includes('JsafaPDF') && pdfLib.includes('PDFLib'),
-  'The offline PDF engine must generate vector PDF pages, merge them, embed Arabic fonts and download a real application/pdf file');
+  fs.statSync('assets/vendor/html-to-image-1.11.11.bundle.mjs').size > 10000 &&
+  fs.statSync('assets/vendor/jspdf-2.5.2.umd.min.js').size > 300000,
+  'The offline PDF engine must rasterize each official page locally at high resolution and download a valid PDF without sending school data to a service');
 assert.ok(html.indexOf(printGatesScriptHref) < html.indexOf(officialPrintCenterScriptHref),
   'The official print center must load after the existing print approval gates');
 assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v397'"),
