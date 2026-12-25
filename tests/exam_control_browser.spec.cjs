@@ -26408,6 +26408,121 @@ test("actual-hours print shows correction days green for Social Studies, Science
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
+test("viewer Print Center derives approved correction days from the saved decisions when global derived state is skipped", async ({ page }) => {
+  // Use the complete, already validated official fixture and append isolated
+  // teachers. The viewer test must exercise the real fast-boot path without
+  // weakening server-payload validation or changing the committee fixture.
+  const payload = buildPrintCenterPayload();
+  payload.enableGradingRelease = true;
+  payload.teachers = {
+    omani: [
+      ...(payload.teachers?.omani || []),
+      { id:"viewer-english", name:"معلم اللغة الإنجليزية", nat:"عماني", subject:"اللغة الإنجليزية", directoryGroup:"english", stageIds:["grade9","grade10","grade11"], excludedDates:[] },
+      { id:"viewer-arabic", name:"معلم اللغة العربية", nat:"عماني", subject:"اللغة العربية", directoryGroup:"arabic", stageIds:["grade9","grade10","grade11"], excludedDates:[] },
+      { id:"viewer-social", name:"معلم الدراسات الاجتماعية", nat:"عماني", subject:"الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)", directoryGroup:"social", stageIds:["grade9","grade10","grade11"], excludedDates:[] },
+      { id:"viewer-chemistry", name:"معلم الكيمياء", nat:"عماني", subject:"الكيمياء", directoryGroup:"science-chemistry", stageIds:["grade9","grade10","grade11"], excludedDates:[] },
+      { id:"viewer-math", name:"معلم الرياضيات", nat:"عماني", subject:"الرياضيات", directoryGroup:"math", stageIds:["grade9","grade10","grade11"], excludedDates:[] }
+    ],
+    expat:[...(payload.teachers?.expat || [])]
+  };
+
+  // Decisions reference real official exam IDs in the default ExamConfig schedule.
+  // Their release dates match the school's December working-day sequence.
+  const releases = [
+    ["grade9","g9_3","اللغة الإنجليزية","english","2026/12/23"],
+    ["grade10","g10_3","اللغة الإنجليزية","english","2026/12/24"],
+    ["grade11","g11_2","اللغة الإنجليزية","english","2026/12/27"],
+    ["grade9","g9_5","اللغة العربية","arabic","2026/12/28"],
+    ["grade10","g10_5","اللغة العربية","arabic","2026/12/29"],
+    ["grade11","g11_7","اللغة العربية","arabic","2026/12/30"],
+    ["grade9","g9_2","الدراسات الاجتماعية","social","2026/12/22"],
+    ["grade10","g10_2","الدراسات الاجتماعية","social","2026/12/23"],
+    ["grade11","g11_10","هذا وطني","social","2026/12/30"],
+    ["grade9","g9_4","الكيمياء","science","2026/12/24"],
+    ["grade10","g10_4","الكيمياء","science","2026/12/28"],
+    ["grade11","g11_4","الكيمياء","science","2026/12/30"]
+  ];
+  payload.gradingReleaseDecisions = Object.fromEntries(releases.map(
+    ([stageId,examId,subject,groupId,releaseDate]) => [
+      JSON.stringify([stageId,examId,subject,groupId]),
+      { status:"release", date:releaseDate }
+    ]
+  ));
+  payload.gradingReleaseDecisions[JSON.stringify([
+    "grade9","g9_1","الرياضيات","math"
+  ])] = { status:"none" };
+
+  const calls = await openExam(page, {
+    role:"teacher",
+    payload,
+    workspaceMode:false,
+    url:APP_URL + "?mode=viewer"
+  });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout:15000 });
+
+  const result = await page.evaluate(() => {
+    const before = state.gradingReleaseSchedule.length;
+    const model = window.ExamOfficialPrintCenter.hoursModel("combined");
+    const html = window.ExamOfficialPrintCenter.hoursHtml();
+    const datesFor = id => model.dates.filter(date =>
+      (model.duties.get("id:" + id + "|" + date)?.correctionEntries || []).length > 0
+    );
+    const greenCellsFor = name => {
+      const row = html.split("<tr>").find(markup => markup.includes(name)) || "";
+      return [...row.matchAll(/<td class="([^"]+)"([^>]*)>/g)]
+        .filter(match => /oh-correction-day|has-correction/.test(match[1]) &&
+          match[2].includes('data-correction-day="true"') &&
+          match[2].includes("background-color:#dcfce7!important")).length;
+    };
+    const stats = id => {
+      const teacher = model.roster.find(item => item.id === id);
+      return teacher ? { actualMinutes:teacher.actualMinutes, actualDutyCount:teacher.actualDutyCount } : null;
+    };
+    return {
+      isViewer:EXAM_COMMITTEES_VIEWER_MODE === true,
+      cachedDerivedReleaseRows:before,
+      dates:{
+        english:datesFor("viewer-english"),
+        arabic:datesFor("viewer-arabic"),
+        social:datesFor("viewer-social"),
+        chemistry:datesFor("viewer-chemistry"),
+        math:datesFor("viewer-math")
+      },
+      greenCells:{
+        english:greenCellsFor("معلم اللغة الإنجليزية"),
+        arabic:greenCellsFor("معلم اللغة العربية"),
+        social:greenCellsFor("معلم الدراسات الاجتماعية"),
+        chemistry:greenCellsFor("معلم الكيمياء"),
+        math:greenCellsFor("معلم الرياضيات")
+      },
+      minutes:{
+        english:stats("viewer-english"),
+        arabic:stats("viewer-arabic"),
+        social:stats("viewer-social"),
+        chemistry:stats("viewer-chemistry"),
+        math:stats("viewer-math")
+      }
+    };
+  });
+
+  expect(result.isViewer).toBe(true);
+  expect(result.cachedDerivedReleaseRows).toBe(0);
+  expect(result.dates).toEqual({
+    english:["2026/12/23","2026/12/24","2026/12/27"],
+    arabic:["2026/12/28","2026/12/29","2026/12/30"],
+    social:["2026/12/22","2026/12/23","2026/12/30"],
+    chemistry:["2026/12/24","2026/12/28","2026/12/30"],
+    math:[]
+  });
+  expect(result.greenCells).toEqual({
+    english:3, arabic:3, social:3, chemistry:3, math:0
+  });
+  for (const stats of Object.values(result.minutes)) {
+    expect(stats).toEqual({ actualMinutes:0, actualDutyCount:0 });
+  }
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
+
 test("single-day Print Center filter follows the existing WhatsApp day buttons without changing message behavior", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.clock.setFixedTime(new Date("2026-12-20T04:00:00.000Z"));

@@ -2579,6 +2579,99 @@
     return number > 2 ? 'الفترة رقم ' + number : '';
   }
 
+  // The read-only viewer intentionally skips the expensive global derived-state
+  // recompute during boot. Build correction rows locally from the saved official
+  // decisions so print reports never depend on state.gradingReleaseSchedule having
+  // been pre-populated by an admin-only recompute. This does not write to state,
+  // rerun allocation, or alter any committee/teacher assignment.
+  function approvedCorrectionReleaseRowsForPrint(records) {
+    var derivedRows = [];
+    var officialRows = [];
+    try {
+      if (typeof ConstraintValidator !== 'undefined' &&
+          typeof ConstraintValidator.buildReleaseMap === 'function') {
+        var plan = ConstraintValidator.buildReleaseMap(
+          Array.isArray(records) ? records : [],
+          undefined,
+          { skipRecommendationOptimization:true }
+        );
+        if (plan && Array.isArray(plan.scheduleRows)) {
+          officialRows = plan.scheduleRows;
+          derivedRows = officialRows.filter(function (row) {
+            return row && row.status === 'released' &&
+              !!dateKey(row.releaseDate || row.savedReleaseDate || row.date);
+          });
+        }
+      }
+    } catch (_) {
+      // Use the legacy official projection below if a read-only rebuild is not
+      // available for an older saved snapshot.
+      officialRows = [];
+      derivedRows = [];
+    }
+
+    // Compatibility: legacy snapshots/tests may carry approved rows that no
+    // longer have a matching event in the current official exam schedule. Keep
+    // only those unmatched rows. When an event does exist in the rebuilt plan,
+    // its current saved decision (including "none"/pending) always takes priority.
+    function rowSignatures(row) {
+      if (!row || typeof row !== 'object') return [];
+      var rawGroup = val(row.groupId);
+      var group = ['science-physics','science-chemistry','science-biology','science-environmental']
+        .includes(rawGroup) ? 'science' : rawGroup;
+      var stages = Array.isArray(row.stageIds) && row.stageIds.length
+        ? row.stageIds.map(String).sort().join('+')
+        : val(row.stageId);
+      var rawSubject = val(row.subjectKey || row.subjectLabel || row.examLabel || row.subject);
+      var subject = typeof normalizeTeacherExamSubject === 'function'
+        ? normalizeTeacherExamSubject(rawSubject) : rawSubject;
+      var examId = val(row.examId || row.examKey);
+      var examDate = dateKey(row.examDate || '');
+      var signatures = [];
+      if (val(row.key)) signatures.push('key:' + val(row.key));
+      // Match rows only when they identify the same scheduled exam, not
+      // merely the same subject/cohort/date. Several approved exam events can
+      // share a subject and exam date but have different correction dates.
+      if (group && stages && subject && examId) {
+        signatures.push('event:' + [group,stages,examId,examDate,subject].join('|'));
+      }
+      return signatures;
+    }
+
+    var officialSignatures = new Set();
+    officialRows.forEach(function (row) {
+      rowSignatures(row).forEach(function (signature) {
+        officialSignatures.add(signature);
+      });
+    });
+    var combined = derivedRows.slice();
+    var combinedSignatures = new Set();
+    combined.forEach(function (row) {
+      rowSignatures(row).forEach(function (signature) {
+        combinedSignatures.add(signature);
+      });
+    });
+
+    (Array.isArray(state.gradingReleaseSchedule) ? state.gradingReleaseSchedule : [])
+      .filter(function (row) {
+        return row && row.status === 'released' &&
+          !!dateKey(row.releaseDate || row.savedReleaseDate || row.date);
+      })
+      .forEach(function (row) {
+        var signatures = rowSignatures(row);
+        // A current official event always wins over its cached projection.
+        if (signatures.some(function (signature) { return officialSignatures.has(signature); })) return;
+        // Prevent a second copy where two legacy aliases point at the same row.
+        if (signatures.some(function (signature) { return combinedSignatures.has(signature); })) return;
+        combined.push(row);
+        signatures.forEach(function (signature) {
+          combinedSignatures.add(signature);
+        });
+      });
+
+    return combined;
+  }
+
   // Workload accounting keeps the two bases separately (core 9–11 and paid Grade 12).
   // In combined mode each teacher/date is one unique duty day; the three printed
   // totals are core minutes, paid minutes and their additive equivalent total.
@@ -2629,9 +2722,11 @@
     var selectedDates = Array.isArray(dateFilter)
       ? new Set(dateFilter.map(dateKey).filter(Boolean))
       : (dateFilter ? new Set([dateKey(dateFilter)].filter(Boolean)) : null);
-    var correctionRows = (Array.isArray(state.gradingReleaseSchedule) ? state.gradingReleaseSchedule : [])
+    // Rebuild from the saved decisions for this report snapshot. In viewer mode
+    // state.gradingReleaseSchedule is intentionally empty after a fast boot, even
+    // though gradingReleaseDecisions and the official exam schedule are present.
+    var correctionRows = approvedCorrectionReleaseRowsForPrint(allRecords)
       .filter(function (row) {
-        if (!row || row.status !== 'released') return false;
         var date = dateKey(row.releaseDate || row.savedReleaseDate || row.date);
         if (!date || (selectedDates && !selectedDates.has(date))) return false;
         var stages = Array.isArray(row.stageIds) && row.stageIds.length ? row.stageIds :
@@ -3697,9 +3792,7 @@
     return withPrintDataSnapshot(function () {
       var records = activeRecords();
       var special = specialCommitteeRecords();
-      var correctionDates = (Array.isArray(state.gradingReleaseSchedule)
-        ? state.gradingReleaseSchedule : [])
-        .filter(function (row) { return row && row.status === 'released'; })
+      var correctionDates = approvedCorrectionReleaseRowsForPrint(records)
         .map(function (row) {
           return dateKey(row.releaseDate || row.savedReleaseDate || row.date);
         });
