@@ -559,6 +559,8 @@ test("mobile workspace preserves the school identity and fits narrow phone width
   expect(layout.menu.width).toBeGreaterThanOrEqual(40);
   expect(layout.menu.height).toBeGreaterThanOrEqual(40);
   expect(layout.status.right).toBeLessThanOrEqual(layout.context.left+1);
+  expect(layout.context.right).toBeLessThanOrEqual(layout.width+1);
+  expect(layout.status.left).toBeGreaterThanOrEqual(-1);
  }
 });
 
@@ -566,26 +568,31 @@ test("premium academic workspace adapts its navigation and mobile side drawer ac
  await page.setViewportSize({width:1440,height:960});
  await page.goto(origin+"/academic-performance/academic-performance.html");
  await expect(page.locator(".ap-sidebar")).toBeVisible();
- await expect(page.locator("#apNavOverview")).toBeVisible();
- await expect(page.locator("#apSidebarToggle")).toBeHidden();
- const pageOrder=await page.evaluate(()=>{
-  const ids=["academicContextPanel","periodOverview","periodAnalyticsPanel","academicToppersPanel","periodComparisonPanel","importWorkspace","academicFilesPanel"];
-  return ids.map(id=>Array.from(document.querySelector(".ap-main").children).indexOf(document.getElementById(id)));
- });
- expect(pageOrder.every((position,index)=>position>=0&&(index===0||pageOrder[index-1]<position))).toBe(true);
- const desktop=await page.evaluate(()=>({
-  sidebarPosition:getComputedStyle(document.querySelector(".ap-sidebar")).position,
-  sidebarHeight:document.querySelector(".ap-sidebar").getBoundingClientRect().height,
-  mainWidth:document.querySelector(".ap-main").getBoundingClientRect().width,
-  docWidth:document.documentElement.clientWidth,
-  scrollWidth:document.documentElement.scrollWidth
- }));
- expect(desktop.sidebarPosition).toBe("sticky");
- expect(desktop.sidebarHeight).toBeGreaterThan(700);
- expect(desktop.mainWidth).toBeGreaterThan(800);
- expect(desktop.scrollWidth).toBeLessThanOrEqual(desktop.docWidth);
-
- await page.setViewportSize({width:820,height:1180});
+  await expect(page.locator("#apNavOverview")).toBeVisible();
+  await expect(page.locator("#apSidebarToggle")).toBeVisible();
+  await expect(page.locator("#apWorkspaceNav")).toBeVisible();
+  const pageOrder=await page.evaluate(()=>{
+   const ids=["periodOverview","academicContextPanel","periodAnalyticsPanel","academicToppersPanel","periodComparisonPanel","importWorkspace","academicFilesPanel"];
+   return ids.map(id=>document.getElementById(id));
+  });
+  expect(pageOrder.every(Boolean)).toBe(true);
+  expect(pageOrder.every((node,index)=>index===0||Boolean(pageOrder[index-1].compareDocumentPosition(node)&Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+  const desktop=await page.evaluate(()=>({
+   sidebarPosition:getComputedStyle(document.querySelector(".ap-sidebar")).position,
+   sidebarHeight:document.querySelector(".ap-sidebar").getBoundingClientRect().height,
+   mainWidth:document.querySelector(".ap-main").getBoundingClientRect().width,
+   docWidth:document.documentElement.clientWidth,
+   scrollWidth:document.documentElement.scrollWidth
+  }));
+  expect(desktop.sidebarPosition).toBe("fixed");
+  expect(desktop.sidebarHeight).toBeGreaterThan(700);
+  expect(desktop.mainWidth).toBeGreaterThan(800);
+  expect(desktop.scrollWidth).toBeLessThanOrEqual(desktop.docWidth);
+  await page.locator("#apSidebarToggle").click();
+  await expect(page.locator("#apSidebar")).toHaveClass(/is-open/);
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#apSidebar")).not.toHaveClass(/is-open/);
+  await page.setViewportSize({width:820,height:1180});
  await expect(page.locator("#apSidebarToggle")).toBeVisible();
  const tabletClosed=await page.evaluate(()=>({
   position:getComputedStyle(document.querySelector(".ap-sidebar")).position,
