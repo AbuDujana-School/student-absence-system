@@ -2579,6 +2579,38 @@
     return number > 2 ? 'الفترة رقم ' + number : '';
   }
 
+  // The read-only viewer intentionally skips the expensive global derived-state
+  // recompute during boot. Build correction rows locally from the saved official
+  // decisions so print reports never depend on state.gradingReleaseSchedule having
+  // been pre-populated by an admin-only recompute. This does not write to state,
+  // rerun allocation, or alter any committee/teacher assignment.
+  function approvedCorrectionReleaseRowsForPrint(records) {
+    try {
+      if (typeof ConstraintValidator !== 'undefined' &&
+          typeof ConstraintValidator.buildReleaseMap === 'function') {
+        var plan = ConstraintValidator.buildReleaseMap(
+          Array.isArray(records) ? records : [],
+          undefined,
+          { skipRecommendationOptimization:true }
+        );
+        if (plan && Array.isArray(plan.scheduleRows)) {
+          return plan.scheduleRows.filter(function (row) {
+            return row && row.status === 'released' &&
+              !!dateKey(row.releaseDate || row.savedReleaseDate || row.date);
+          });
+        }
+      }
+    } catch (_) {
+      // Fall back to the already-derived official projection if the read-only
+      // builder is unavailable for a legacy payload.
+    }
+    return (Array.isArray(state.gradingReleaseSchedule) ? state.gradingReleaseSchedule : [])
+      .filter(function (row) {
+        return row && row.status === 'released' &&
+          !!dateKey(row.releaseDate || row.savedReleaseDate || row.date);
+      });
+  }
+
   // Workload accounting keeps the two bases separately (core 9–11 and paid Grade 12).
   // In combined mode each teacher/date is one unique duty day; the three printed
   // totals are core minutes, paid minutes and their additive equivalent total.
@@ -2629,9 +2661,11 @@
     var selectedDates = Array.isArray(dateFilter)
       ? new Set(dateFilter.map(dateKey).filter(Boolean))
       : (dateFilter ? new Set([dateKey(dateFilter)].filter(Boolean)) : null);
-    var correctionRows = (Array.isArray(state.gradingReleaseSchedule) ? state.gradingReleaseSchedule : [])
+    // Rebuild from the saved decisions for this report snapshot. In viewer mode
+    // state.gradingReleaseSchedule is intentionally empty after a fast boot, even
+    // though gradingReleaseDecisions and the official exam schedule are present.
+    var correctionRows = approvedCorrectionReleaseRowsForPrint(allRecords)
       .filter(function (row) {
-        if (!row || row.status !== 'released') return false;
         var date = dateKey(row.releaseDate || row.savedReleaseDate || row.date);
         if (!date || (selectedDates && !selectedDates.has(date))) return false;
         var stages = Array.isArray(row.stageIds) && row.stageIds.length ? row.stageIds :
@@ -3697,9 +3731,7 @@
     return withPrintDataSnapshot(function () {
       var records = activeRecords();
       var special = specialCommitteeRecords();
-      var correctionDates = (Array.isArray(state.gradingReleaseSchedule)
-        ? state.gradingReleaseSchedule : [])
-        .filter(function (row) { return row && row.status === 'released'; })
+      var correctionDates = approvedCorrectionReleaseRowsForPrint(records)
         .map(function (row) {
           return dateKey(row.releaseDate || row.savedReleaseDate || row.date);
         });
