@@ -7012,7 +7012,7 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
   await expect(page.locator('iframe[title="مستند الاختبارات الرسمي للطباعة"]')).toHaveCount(0);
 });
 
-test("direct official print ignores initial about:blank and prints the populated report", async ({ page }) => {
+test("direct official print downloads a valid PDF without opening a native print window", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.clock.setFixedTime(new Date("2026-12-20T04:00:00.000Z"));
   await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
@@ -7020,66 +7020,33 @@ test("direct official print ignores initial about:blank and prints the populated
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
 
-  // Reproduce an early iframe load while srcdoc is still the initial empty document.
-  // Capture the document at the exact moment the app invokes print().
   await page.evaluate(() => {
-    window.__officialPdfCapture = [];
-    document.addEventListener("load", event => {
-      const frame = event.target;
-      if (frame?.tagName !== "IFRAME" || frame.title !== "مستند الاختبارات الرسمي للطباعة") return;
-      try {
-        frame.contentWindow.print = () => {
-          const doc = frame.contentDocument;
-          const root = doc?.getElementById("official-exam-print-root");
-          window.__officialPdfCapture.push({
-            url: doc?.URL || "",
-            readyState: doc?.readyState || "",
-            hasRoot: !!root,
-            childCount: root?.children.length || 0,
-            text: root?.textContent?.trim() || ""
-          });
-        };
-      } catch (_) {}
-    }, true);
-
-    const descriptor = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, "srcdoc");
-    Object.defineProperty(HTMLIFrameElement.prototype, "srcdoc", {
-      configurable: true,
-      enumerable: descriptor.enumerable,
-      get() { return descriptor.get.call(this); },
-      set(value) {
-        if (this.title === "مستند الاختبارات الرسمي للطباعة") {
-          this.dispatchEvent(new Event("load", { bubbles: true }));
-        }
-        descriptor.set.call(this, value);
-      }
-    });
+    window.__nativePrintCalls = 0;
+    window.print = () => { window.__nativePrintCalls += 1; };
+    window.open = () => { throw new Error("PDF download must not depend on popup windows."); };
   });
-
-  // A parent modal is allowed to stop bubbling; window-capture routing
-  // must still deliver the user's click to the official print action.
-  await page.evaluate(() => {
-    const modal = document.getElementById("modal-print-center");
-    modal.addEventListener("click", event => {
-      if (event.target?.closest?.("[data-official-print-kind]")) event.stopPropagation();
-    });
-  });
-
+  const downloadPromise = page.waitForEvent("download", { timeout: 45000 });
   await page.locator("[data-official-print-kind=timetable]").click();
-  await expect.poll(() => page.evaluate(() => window.__officialPdfCapture.length), { timeout: 15000 }).toBe(1);
-  const capture = await page.evaluate(() => window.__officialPdfCapture[0]);
-  expect(capture.url).not.toBe("about:blank");
-  expect(capture.readyState).toBe("complete");
-  expect(capture.hasRoot).toBe(true);
-  expect(capture.childCount).toBeGreaterThan(0);
-  expect(capture.text).toContain("جداول الاختبارات");
-  const printFrame = page.locator('iframe[title="مستند الاختبارات الرسمي للطباعة"]');
-  await expect(printFrame).toHaveCount(1);
-  await page.evaluate(() => {
-    const frame = document.querySelector('iframe[title="مستند الاختبارات الرسمي للطباعة"]');
-    frame?.contentWindow?.dispatchEvent(new Event("afterprint"));
-  });
-  await expect(printFrame).toHaveCount(0);
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/\\.pdf$/i);
+  fs.mkdirSync("test-results", { recursive:true });
+  const outputPath = path.join(REPO_ROOT, "test-results", "official-timetable-direct.pdf");
+  await download.saveAs(outputPath);
+  const bytes = fs.readFileSync(outputPath);
+  expect(bytes.subarray(0, 4).toString("ascii")).toBe("%PDF");
+  expect(bytes.length).toBeGreaterThan(1000);
+  const diagnostic = await page.evaluate(() => ({
+    ...window.__examOfficialPdfExportDiagnostics,
+    lastAction:window.__examPrintCenterLastAction,
+    nativePrintCalls:window.__nativePrintCalls
+  }));
+  expect(diagnostic.status).toBe("ready");
+  expect(diagnostic.pages).toBeGreaterThan(0);
+  expect(diagnostic.kind).toBe("timetable");
+  expect(diagnostic.lastAction?.action).toBe("pdf-download");
+  expect(diagnostic.lastAction?.succeeded).toBe(true);
+  expect(diagnostic.nativePrintCalls).toBe(0);
+  await expect(page.locator('iframe[title="مستند الاختبارات الرسمي للطباعة"]')).toHaveCount(0);
 });
 
 test("official print preview opens and fits a mobile viewport", async ({ page }) => {
@@ -7095,25 +7062,17 @@ test("official print preview opens and fits a mobile viewport", async ({ page })
   await expect(page.locator("[data-preview-print]")).toBeEnabled();
   const frame = page.frameLocator('iframe[title="معاينة المستند الرسمي قبل الطباعة"]');
   await expect(frame.locator("#official-exam-print-root .op-page").first()).toBeVisible();
-  // Verify the mobile print action actually opens its top-level print document.
-  await page.evaluate(() => {
-    window.__mobilePrintPopup = null;
-    window.open = (_url, _target) => {
-      const popup = {
-        html: "", focused: false,
-        document: {
-          open() {}, write(value) { popup.html = value; }, close() {},
-          getElementById() { return { addEventListener() {} }; }
-        },
-        focus() { popup.focused = true; }
-      };
-      window.__mobilePrintPopup = popup;
-      return popup;
-    };
-  });
+  // The preview toolbar must download a real PDF, not open a print popup.
+  const pdfDownloadPromise = page.waitForEvent("download", { timeout:45000 });
   await page.locator("[data-preview-print]").click();
-  await expect.poll(() => page.evaluate(() => !!window.__mobilePrintPopup?.html)).toBe(true);
-  expect(await page.evaluate(() => window.__mobilePrintPopup.html.includes('id="mobile-native-print"'))).toBe(true);
+  const pdfDownload = await pdfDownloadPromise;
+  expect(pdfDownload.suggestedFilename()).toMatch(/\\.pdf$/i);
+  const pdfPath = path.join(REPO_ROOT, "test-results", "official-timetable-mobile.pdf");
+  await pdfDownload.saveAs(pdfPath);
+  expect(fs.readFileSync(pdfPath).subarray(0,4).toString("ascii")).toBe("%PDF");
+  const pdfDiagnostic = await page.evaluate(() => window.__examOfficialPdfExportDiagnostics);
+  expect(pdfDiagnostic.kind).toBe("timetable");
+  expect(pdfDiagnostic.pages).toBeGreaterThan(0);
   const geometry = await frame.locator("#official-exam-print-root").evaluate(element => ({
     transform: getComputedStyle(element).transform,
     width: element.getBoundingClientRect().width
