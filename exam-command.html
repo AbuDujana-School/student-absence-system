@@ -8386,6 +8386,16 @@
           (sum, committee) => sum + Number(committee.hours || 0), 0
         );
         renderPrintArea(officialAssignments, state.teacherStats, totalHours, mode, dailyDate);
+        if (mode === 'grade12') {
+          const printArea = document.getElementById('print-area');
+          const selectedDates = typeof getSelectedPrintDates === 'function' ? getSelectedPrintDates() : [];
+          const pdfExporter = window.ExamOfficialPrintCenter;
+          if (!pdfExporter || typeof pdfExporter.downloadHtmlAsPdf !== 'function') {
+            window.alert('محرك تنزيل PDF غير جاهز. أعد تحميل صفحة الكنترول ثم أعد المحاولة.');
+            return false;
+          }
+          return pdfExporter.downloadHtmlAsPdf(printArea ? printArea.innerHTML : '', 'grade12', selectedDates);
+        }
         window.print();
         return true;
       };
