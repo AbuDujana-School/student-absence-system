@@ -7154,6 +7154,55 @@ test("official print preview opens and fits a mobile viewport", async ({ page })
   await expect(previewDialog).toHaveCount(0);
 });
 
+test("mobile official print action opens a dedicated PDF print document, not the HTML preview", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.setFixedTime(new Date("2026-12-20T04:00:00.000Z"));
+  await openExam(page, { role:"admin", payload:buildPrintCenterPayload() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout:15000 });
+  await page.locator("#btn-print-menu").click();
+  await expect(page.locator("#modal-print-center")).toBeVisible();
+  await page.evaluate(() => {
+    window.__mobilePdfPrintPopup = null;
+    window.open = () => {
+      const popup = {
+        html:"",
+        printed:false,
+        focused:false,
+        closed:false,
+        document:{
+          title:"",
+          fonts:null,
+          open(){},
+          write(value){ popup.html = String(value || ""); },
+          close(){}
+        },
+        addEventListener(name, callback){ if (name === "afterprint") popup.afterPrint = callback; },
+        focus(){ popup.focused = true; },
+        print(){ popup.printed = true; },
+        close(){ popup.closed = true; }
+      };
+      window.__mobilePdfPrintPopup = popup;
+      return popup;
+    };
+  });
+  await page.locator("[data-official-print-kind=timetable]").click();
+  await expect.poll(() => page.evaluate(() => !!window.__mobilePdfPrintPopup?.printed)).toBe(true);
+  const result = await page.evaluate(() => ({
+    html:window.__mobilePdfPrintPopup?.html || "",
+    title:window.__mobilePdfPrintPopup?.document?.title || "",
+    focused:!!window.__mobilePdfPrintPopup?.focused,
+    previewOpen:!!document.getElementById("official-print-preview-dialog"),
+    hiddenPrintFrame:!!document.querySelector('iframe[title="مستند الاختبارات الرسمي للطباعة"]')
+  }));
+  expect(result.html).toContain('id="official-exam-print-root"');
+  expect(result.html).toContain("@page");
+  expect(result.title).toContain("الاختبارات");
+  expect(result.focused).toBe(true);
+  expect(result.previewOpen).toBe(false);
+  expect(result.hiddenPrintFrame).toBe(false);
+  await expect(page.locator("#official-print-preview-dialog")).toHaveCount(0);
+});
+
 test("preview ignores the iframe's initial about:blank load and waits for srcdoc", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.clock.setFixedTime(new Date("2026-12-20T04:00:00.000Z"));
