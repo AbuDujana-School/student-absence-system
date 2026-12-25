@@ -47,11 +47,11 @@ test("disabled global setting prevents the scheduled Edge Function HTTP request"
 
   assert.ok(jobStart >= 0, "the named dispatcher job must be scheduled");
   assert.ok(guard >= 0 && post > guard, "the database setting guard must run before net.http_post");
-  assert.match(command, /from public\\.school_settings/i,
+  assert.ok(command.includes("from public.school_settings"),
     "the guard must read the existing school notification setting");
-  assert.match(command, /key\\s*=\\s*'teacher_lesson_notifications'/i);
-  assert.match(command, /value->>'enabled'\\s*=\\s*'false'/i,
+  assert.ok(command.includes("key = 'teacher_lesson_notifications'"));
+  assert.ok(command.includes("value->>'enabled' = 'false'"),
     "only an explicit disabled flag should skip the dispatcher, matching the Edge Function behavior");
-  assert.match(command, /else\\s+null/i,
+  assert.ok(command.toLowerCase().includes("else null"),
     "the disabled branch must not issue a replacement HTTP request");
 });
