@@ -218,9 +218,10 @@ Deno.test("duty reports use the role-scoped app-session read gateway instead of 
   assert(reader.includes("if (!adminRecordsCenterRead && !canReadAppDataGatewayTable(tableName)) return [];"), "Unauthorized accounts must not fall through to public table reads");
   assert(reader.indexOf("if (APP_DATA_GATEWAY_READ_TABLES.has(tableName))") < reader.indexOf("new XMLHttpRequest()"), "Gateway reads must be selected before the legacy XHR path");
 
-  const syncStart = html.indexOf("const canReadDutyReports = canReadAppDataGatewayTable('duty_reports')");
-  const syncEnd = html.indexOf("const [classesData", syncStart);
-  assert(syncStart >= 0 && syncEnd > syncStart, "Could not locate the role-scoped full-sync table selection");
+  const syncCodeStart = html.indexOf("const canReadDutyReports = canReadAppDataGatewayTable('duty_reports')");
+  const syncStart = html.lastIndexOf("// An account without duty-log read scope", syncCodeStart);
+  const syncEnd = html.indexOf("const [classesData", syncCodeStart);
+  assert(syncStart >= 0 && syncCodeStart > syncStart && syncEnd > syncCodeStart, "Could not locate the documented role-scoped full-sync table selection");
   const sync = html.slice(syncStart, syncEnd);
   assert(sync.includes("(table !== 'duty_reports' || canReadDutyReports)"), "Accounts without duty-report scope must skip the cloud refresh");
   assert(sync.includes("shared-device"), "The reason for preserving the shared-device snapshot must remain documented");
