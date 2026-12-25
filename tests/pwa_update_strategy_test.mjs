@@ -46,7 +46,7 @@ test('service worker updates rotate both application caches', () => {
     "unchanged Exam Control assets must not be downloaded again during every worker installation");
   assert.doesNotMatch(sw, /const CACHE_NAME = 'abudujana-app-v107';/, 'A new release must not reuse the retired app-shell cache');
   assert.doesNotMatch(sw, /const RUNTIME_CACHE = 'abudujana-static-v100';/, 'A new release must not reuse the retired runtime cache');
-  assert.equal(appBuildVersion, '2026-12-25-idle-request-reduction-4');
+  assert.equal(appBuildVersion, '2026-12-25-idle-request-reduction-5');
   assert.ok(html.includes('<link rel="preload" as="image" href="./assets/1796025364571.jpeg" fetchpriority="high">'));
   assert.ok(html.includes('<link rel="preload" as="image" href="./logo.png" fetchpriority="high">'));
   assert.ok(sw.includes('./teacher-attendance-compliance-data.js?v=20261129-server-attendance-1'));
@@ -112,6 +112,11 @@ test('teacher substitution polling is deduplicated across heartbeat sources and 
   assert.match(check, /teacherReserveNoticeLastCheckedUser = teacherName/);
   assert.match(check, /Date\.now\(\) - teacherReserveNoticeLastCheckedAt < 300000/);
   assert.match(check, /teacherReserveNoticeLastCheckedAt = Date\.now\(\)/);
+  assert.ok(check.indexOf('!navigator.onLine') >= 0 &&
+    check.indexOf('!navigator.onLine') < check.indexOf('teacherReserveNoticeLastCheckedAt = Date.now()'),
+    'Offline or reconnecting teachers must not consume the cooldown before a valid session check');
+  assert.ok(check.indexOf('if (!token) return;') < check.indexOf('teacherReserveNoticeLastCheckedAt = Date.now()'),
+    'The cooldown starts only after a session token is available');
 });
 
 test('teacher timetable data fetches no more than once per five minutes while its view stays open', () => {
