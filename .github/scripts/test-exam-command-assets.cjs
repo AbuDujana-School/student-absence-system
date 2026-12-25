@@ -1481,7 +1481,7 @@ assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML cl
 
 assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v397['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v254['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v255['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -1497,6 +1497,11 @@ assert.ok(assetsMatch[1].includes(viewerScriptHref),
   'Service Worker must precache the exact versioned viewer script URL');
 assert.ok(assetsMatch[1].includes(reportsScriptHref),
   'Service Worker must precache the exact versioned reports script URL');
+assert.ok(assetsMatch[1].includes(pdfExportScriptHref) &&
+  assetsMatch[1].includes(pdfEngineScriptHref) &&
+  assetsMatch[1].includes(pdfLibScriptHref) &&
+  assetsMatch[1].includes(pdfFontAsset),
+  'Service Worker must precache the local PDF exporter, both pinned PDF libraries and the embedded Arabic TTF font');
 assert.ok(assetsMatch[1].includes("./assets/fonts/noto-sans-arabic/noto-sans-arabic-latin-800-normal.woff2?v=20261218-noto-local-1"),
   'Service Worker must precache the local Noto font noto-sans-arabic-latin-800-normal.woff2?v=20261218-noto-local-1');
 assert.ok(assetsMatch[1].includes("./assets/fonts/noto-sans-arabic/noto-sans-arabic-latin-700-normal.woff2?v=20261218-noto-local-1"),
@@ -1527,6 +1532,8 @@ assert.match(html, /function executePrint\(mode, dailyDate = null\)[\s\S]*?withO
   'Legacy daily and Grade 12 print routes must read the official snapshot while a draft is active');
 assert.match(html, /function executePrint\(mode, dailyDate = null\)[\s\S]*?renderPrintArea\(officialAssignments, state\.teacherStats, totalHours, mode, dailyDate\)/,
   'The independent Grade 12 report route must render the official assignments without restoring legacy print cards');
+assert.match(html, /mode === 'grade12'[\s\S]*?downloadHtmlAsPdf\(printArea \? printArea\.innerHTML : '', 'grade12', selectedDates\)/,
+  'The separate Grade 12 print action must download its own official PDF instead of invoking native window.print.');
 assert.match(reports, /mode === 'grade12'[\s\S]*?buildGradePrintSection\('ثاني عشر'/,
   'The standalone Grade 12 print route must not be merged into the three-grade general matrix');
 assert.ok(assetsMatch[1].includes(allocationScriptHref),
@@ -1773,6 +1780,22 @@ assert.ok(html.includes('src="' + specialCommitteeScriptHref + '"') &&
   'The independent special-committee engine must load after the distribution manager and before the official print center');
 assert.ok(html.includes('src="' + officialPrintCenterScriptHref + '"'),
   'The official print center must use its versioned same-origin asset URL');
+assert.ok(html.includes('src="' + pdfEngineScriptHref + '"') &&
+  html.includes('src="' + pdfLibScriptHref + '"') &&
+  html.includes('src="' + pdfExportScriptHref + '"') &&
+  html.indexOf(pdfEngineScriptHref) < html.indexOf(pdfLibScriptHref) &&
+  html.indexOf(pdfLibScriptHref) < html.indexOf(pdfExportScriptHref) &&
+  html.indexOf(pdfExportScriptHref) < html.indexOf(officialPrintCenterScriptHref),
+  'The PDF engine, PDF merger and exporter must load in order before the print-center module');
+assert.ok(pdfExport.includes('JsafaPDF.toPdf') &&
+  pdfExport.includes('PDFDocument.load') &&
+  pdfExport.includes('PDFDocument.create') &&
+  pdfExport.includes("kind === 'grade12'") &&
+  pdfExport.includes("type: 'application/pdf'") &&
+  pdfExport.includes('link.download') &&
+  fs.statSync(pdfFontAsset).size > 300000 &&
+  jsafaPdf.includes('JsafaPDF') && pdfLib.includes('PDFLib'),
+  'The offline PDF engine must generate vector PDF pages, merge them, embed Arabic fonts and download a real application/pdf file');
 assert.ok(html.indexOf(printGatesScriptHref) < html.indexOf(officialPrintCenterScriptHref),
   'The official print center must load after the existing print approval gates');
 assert.ok(sw.includes(specialCommitteeScriptHref),
@@ -1899,7 +1922,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v396['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v397['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 
