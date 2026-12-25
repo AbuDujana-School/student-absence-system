@@ -116,7 +116,8 @@ async function navigate(path) {
   const rulesUrl = scope + './exam-command-rules.js?v=20261221-manager-selected-release-dates-1';
   const viewerUrl = scope + './exam-command-viewer.js?v=20261216-committee-overrides-1';
   const reportsUrl = scope + './exam-command-reports.js?v=20261218-grade12-paid-print-1';
-  const officialPrintCenterUrl = scope + './exam-command-print-center.js?v=20261225-correction-green-preview-recovery-2';
+  const officialPrintCenterUrl = scope + './exam-command-print-center.js?v=20261225-popup-pdf-download-1';
+  const localPdfGeneratorUrl = scope + './assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1';
   const localNotoFontUrls = ["./assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-500-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-600-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-700-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-800-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-latin-500-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-latin-600-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-latin-700-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-latin-800-normal.woff2?v=20261218-noto-local-1"].map(url => scope + url);
   const specialCommitteeUrl = scope + './exam-command-special-committee.js?v=20261218-special-session-overlap-3';
   const allocationUrl = scope + './exam-command-allocation.js?v=20261219-release-independent-fairness-1';
@@ -144,6 +145,9 @@ async function navigate(path) {
   const precachedViewer = await runtimeCache.match(viewerUrl);
   const precachedReports = await runtimeCache.match(reportsUrl);
   const precachedOfficialPrintCenter = await runtimeCache.match(officialPrintCenterUrl);
+  const precachedLocalPdfGenerator = await runtimeCache.match(localPdfGeneratorUrl);
+  assert.ok(precachedLocalPdfGenerator && precachedLocalPdfGenerator.status === 200,
+    'Local PDF generator must be cached during install for offline print exports');
   const precachedLocalNotoFonts = await Promise.all(localNotoFontUrls.map(url => runtimeCache.match(url)));
   precachedLocalNotoFonts.forEach((response,index) => {
     assert.ok(response && response.status === 200,
@@ -321,6 +325,15 @@ async function navigate(path) {
   const offlineOfficialPrintCenter = await officialPrintCenterResponsePromise;
   assert.equal(offlineOfficialPrintCenter.status, 200, 'Official exam print center must load from cache offline');
   assert.equal(await offlineOfficialPrintCenter.text(), 'network:/student-absence-system/exam-command-print-center.js');
+
+  let localPdfGeneratorResponsePromise;
+  registered.fetch({
+    request: new Request(localPdfGeneratorUrl),
+    respondWith(promise) { localPdfGeneratorResponsePromise = promise; },
+    waitUntil() {}
+  });
+  const offlineLocalPdfGenerator = await localPdfGeneratorResponsePromise;
+  assert.equal(offlineLocalPdfGenerator.status, 200, 'Local PDF generator must load from cache offline');
 
   let allocationResponsePromise;
   registered.fetch({
