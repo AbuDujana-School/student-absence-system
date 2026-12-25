@@ -31,7 +31,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-rules.js?v=20261221-manager-selected-release-dates-1',
   './exam-command-viewer.js?v=20261216-committee-overrides-1',
   './exam-command-reports.js?v=20261218-grade12-paid-print-1',
-  './exam-command-print-center.js?v=20261225-correction-green-preview-recovery-2',
+  './exam-command-print-center.js?v=20261225-android-pdf-download-3',
   './exam-command-pdf-renderer-loader.mjs?v=20261225-pdf-renderer-2',
   './assets/vendor/html-to-image-1.11.11.bundle.mjs',
   './assets/vendor/jspdf-2.5.2.umd.min.js?v=20261225-pdf-engine-2',
