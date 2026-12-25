@@ -436,7 +436,11 @@ async function handle(req: Request): Promise<Response> {
     const independentLedgerWrite =
       body.action === "save_reserve_assignments" ||
       body.action === "save_floor_monitor_assignments";
-    const settings = independentLedgerWrite
+    // get_state immediately calls exam_control_fetch_state, which returns the
+    // authoritative frozen flag itself. Avoid a second, sequential settings
+    // RPC for a read that already receives this value from the state gateway.
+    const stateReadUsesAuthoritativeFreeze = body.action === "get_state";
+    const settings = independentLedgerWrite || stateReadUsesAuthoritativeFreeze
       ? { is_frozen:false }
       : await readExamControlSettings();
     if (settings.is_frozen) {
