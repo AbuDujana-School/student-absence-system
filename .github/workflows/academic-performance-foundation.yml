@@ -101,9 +101,12 @@ jobs:
           grep -q 'MAX_FILE_BYTES' academic-performance/academic-import.worker.js
           git fetch origin main
           git merge-base origin/main HEAD >/dev/null
-          if git diff --name-only origin/main...HEAD | grep -Fqx 'index.html'; then
-            # Only the academic entry button, the General-Admin control-center
-            # tab, and the beneficiary permission bridge may be added to the main page.
+          # Apply the main-page size guard only when this PR actually changes
+          # the academic module's integration surface. Unrelated security/auth
+          # changes in index.html must not be misclassified as academic UI growth.
+          if git diff --unified=0 origin/main...HEAD -- index.html | grep -Eq '^[+-][^+-].*(academicPerformanceBtn|canAccessAcademicPerformance|academicPerformance: false|perm_p_academicPerformance|academicPerformanceScope|tab-academic-control|editCustomAcademicPermissions)'; then
+            # Academic integration stays deliberately small: the entry button,
+            # General-Admin control-center tab, and scoped beneficiary permission bridge only.
             git diff --numstat origin/main...HEAD -- index.html | awk 'BEGIN{ok=0} {if ($1<=180 && $2<=10) ok=1} END{exit !ok}'
             grep -q 'id="academicPerformanceBtn"' index.html
             grep -q 'function canAccessAcademicPerformance' index.html
