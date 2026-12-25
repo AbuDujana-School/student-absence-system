@@ -3818,14 +3818,30 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
           item.querySelectorAll(".sig-invigilators .split-row").length === 2);
         return !!row && row.querySelectorAll(".sig-signatures .split-row").length === 2;
       })(),
-      signatureMonitorFontNoto12: printDocuments.signature.includes('font-size:12.2pt!important;font-weight:600!important;') &&
-        printDocuments.signature.includes('font-family:"Noto Sans Arabic",sans-serif!important;'),
-      signatureCommitteeNumberNoto: printDocuments.signature.includes('.sig-signature-table .sig-committee{width:15%!important;font-family:"Noto Kufi Arabic","Cairo","Noto Sans Arabic",sans-serif!important;font-size:11.2pt!important;font-weight:700!important;'),
-      signatureFloorNamesNoto: printDocuments.signature.includes('.signature-duty-grid .floor-duty-table .floor-name{width:66%!important;padding:.55mm 1mm!important;font-size:10pt!important;font-weight:600!important;') &&
-        printDocuments.signature.includes('.signature-duty-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;'),
-      signatureFloorTitleCenteredAndSerialNarrow: printDocuments.signature.includes('.floor-duty-title{height:7mm!important;min-height:7mm!important;max-height:7mm!important;display:flex!important;align-items:center!important;justify-content:center!important;') &&
-        printDocuments.signature.includes('.floor-duty-table .floor-index{width:8%!important;') &&
-        !printDocuments.signature.includes('.os-page,.os-page *{font-family:"Times New Roman"'),
+      // Semantic-only HTML is checked here; actual visual styles are checked
+      // against the standalone preview popup below, where printCss() is injected.
+      signatureMonitorFontNoto12: (() => {
+        const doc = document.createElement("div");
+        doc.innerHTML = signature;
+        return doc.querySelector(".sig-invigilators .split-row,.sig-invigilators .sig-single-row") !== null;
+      })(),
+      signatureCommitteeNumberNoto: (() => {
+        const doc = document.createElement("div");
+        doc.innerHTML = signature;
+        return doc.querySelector(".sig-signature-table .sig-committee") !== null;
+      })(),
+      signatureFloorNamesNoto: (() => {
+        const doc = document.createElement("div");
+        doc.innerHTML = signature;
+        return doc.querySelector(".signature-duty-grid .floor-duty-table .floor-name") !== null &&
+          doc.querySelector(".signature-duty-grid .floor-duty-table .floor-index") !== null;
+      })(),
+      signatureFloorTitleCenteredAndSerialNarrow: (() => {
+        const doc = document.createElement("div");
+        doc.innerHTML = signature;
+        return doc.querySelector(".signature-duty-grid .floor-duty-title") !== null &&
+          doc.querySelector(".signature-duty-grid .floor-duty-table .floor-index") !== null;
+      })(),
       signatureDocumentTitle: printDocuments.signature.includes("<title>كشف المراقبة اليومي</title>"),
       signaturePageMargins: printDocuments.signature.includes("margin:9mm 10mm"),
       singlePeriodOmitsPeriodHeading: (() => {
@@ -4282,6 +4298,15 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(signaturePreviewCss).toContain(".os-page .header-left{width:29%!important;flex:0 0 29%!important;");
   expect(signaturePreviewCss).toContain(".os-page .header-right>.sig-header-line{display:block!important;width:100%;");
   expect(signaturePreviewCss).toContain(".os-page .header-right>.sig-school-name{display:block!important;width:100%;");
+  expect(signaturePreviewCss).toContain('font-size:12.2pt!important;font-weight:600!important;');
+  expect(signaturePreviewCss).toContain('font-family:"Noto Sans Arabic",sans-serif!important;');
+  expect(signaturePreviewCss).toContain('.os-page .sig-signature-table .sig-committee{width:15%!important;font-family:"Noto Kufi Arabic","Cairo","Noto Sans Arabic",sans-serif!important;font-size:11.2pt!important;font-weight:700!important;');
+  expect(signaturePreviewCss).toContain('.os-page .signature-duty-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;');
+  expect(signaturePreviewCss).toContain('.os-page .signature-duty-grid .floor-duty-table .floor-name{width:66%!important;padding:.55mm 1mm!important;font-size:10pt!important;font-weight:600!important;');
+  expect(signaturePreviewCss).toContain('.os-page .signature-duty-grid .floor-duty-title{height:7mm!important;min-height:7mm!important;max-height:7mm!important;display:flex!important;align-items:center!important;justify-content:center!important;');
+  expect(signaturePreviewCss).toContain('.os-page .signature-duty-grid .floor-duty-table .floor-index{width:8%!important;');
+  expect(signaturePreviewCss).toContain('.os-page .sig-signature-table .sig-invigilators .split-row');
+  expect(signaturePreviewCss).not.toContain('.os-page,.os-page *{font-family:"Times New Roman"');
   await signaturePreviewPopup.close();
   expect(result.specialCommitteeMergedColumns).toBe(true);
   expect(result.signatureHasGrade12Separate, JSON.stringify(result.signatureGrade12Audit)).toBe(true);
@@ -7092,7 +7117,7 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
   await expect(page.locator("#official-print-date-status")).toContainText("29/12/2026");
   // This renderer test must include an actual Grade 12 assignment; the shared
   // 9–11 matrix fixture intentionally has no Grade 12 rows by default.
-  await page.evaluate(() => {
+  const grade12Fixture = await page.evaluate(() => {
     const stage = state.examStages.find(item => item.id === "grade12");
     if (!stage) throw new Error("Grade 12 stage fixture is missing.");
     stage.sections = 1;
@@ -7101,16 +7126,43 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
     const teacher = [...state.teachers.omani, ...state.teachers.expat]
       .find(item => item.id === "print-teacher-111");
     if (!teacher) throw new Error("Grade 12 print teacher fixture is missing.");
-    const uid = "grade12-pdf-regression_c31";
-    state.assignments = (state.assignments || []).filter(item => item.uid !== uid);
-    state.assignments.push({
-      uid, examId:"grade12-pdf-regression", stageId:"grade12", grade:"ثاني عشر",
-      committeeNum:31, committeeLabel:"لجنة رقم 1", day:"الأحد", date:"2026/12/27",
-      subject:"اللغة الإنجليزية", subjKeys:["اللغة الإنجليزية"], periodId:"1",
-      start:"08:00", end:"10:00", startMin:480, endMin:600, hours:2,
-      inv1:{...teacher}, inv1Id:teacher.id, inv2:null, inv2Id:null
-    });
+    const exam = {
+      id:"grade12-pdf-regression", stageId:"grade12", grade:"ثاني عشر",
+      day:"الأحد", date:"2026/12/27", subject:"اللغة الإنجليزية",
+      subjKeys:["اللغة الإنجليزية"], periodId:"1", start:"08:00", end:"10:00",
+      startMin:480, endMin:600, hours:2
+    };
+    state.examSchedule = [...(state.examSchedule || []).filter(item => item.id !== exam.id), exam];
+    ExamConfig.replaceSchedule(state.examSchedule);
+    const active = getActiveCommittees().filter(item =>
+      item.stageId === "grade12" && item.date === "2026/12/27"
+    );
+    if (!active.length) {
+      throw new Error("Grade 12 fixture session did not create an active committee: " +
+        JSON.stringify({ examSchedule:state.examSchedule.filter(item => item.stageId === "grade12"),
+          stage:state.examStages.find(item => item.id === "grade12") }));
+    }
+    const committee = active.find(item => Number(item.committeeNum) === 31) || active[0];
+    const assignment = {
+      ...committee,
+      uid:String(committee.uid || committee.id || "grade12-pdf-regression_c31"),
+      stageId:"grade12", grade:"ثاني عشر",
+      committeeNum:Number(committee.committeeNum || 31),
+      committeeLabel:String(committee.committeeLabel || "لجنة رقم 1"),
+      inv1:{...teacher}, inv1Id:String(teacher.id), inv2:null, inv2Id:null
+    };
+    state.assignments = [...(state.assignments || []).filter(item => item.uid !== assignment.uid), assignment];
+    return {
+      activeGrade12Count:active.length,
+      activeGrade12Dates:active.map(item => item.date),
+      selectedDates:getSelectedPrintDates(),
+      assignment:{uid:assignment.uid,date:assignment.date,stageId:assignment.stageId,committeeNum:assignment.committeeNum}
+    };
   });
+  expect(grade12Fixture.activeGrade12Count).toBeGreaterThan(0);
+  expect(grade12Fixture.activeGrade12Dates).toContain("2026/12/27");
+  expect(grade12Fixture.selectedDates).toContain("2026/12/27");
+  expect(grade12Fixture.assignment.stageId).toBe("grade12");
   const grade12DownloadPromise = page.waitForEvent("download", { timeout:60000 });
   await page.locator("[data-official-grade12-print]").click();
   const grade12Download = await grade12DownloadPromise;
