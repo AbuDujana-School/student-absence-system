@@ -1908,3 +1908,95 @@ body {
   background-color: #194044;
   border-color: #70B49F;
 }
+
+
+/* ============================================================================
+   13. NARROW-SCREEN HEADER ALIGNMENT, DRAWER SCROLL & SEARCH FIELD CONTRAST
+   ============================================================================ */
+.ap-side-nav {
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 1023px) {
+  .ap-topbar.top-header {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    grid-template-areas: "context status";
+    align-items: center;
+    gap: 7px 10px;
+    padding-inline: 12px;
+  }
+
+  .ap-topbar-context {
+    min-width: 0;
+    gap: 6px;
+  }
+
+  .ap-topbar-context strong {
+    max-width: 28vw;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 9px;
+  }
+
+  .ap-topbar-back {
+    flex: 0 0 auto;
+    font-size: 0;
+  }
+
+  .ap-topbar-back span {
+    font-size: 18px;
+  }
+
+  .ap-topbar-actions {
+    grid-area: status;
+    width: 100%;
+    justify-self: stretch;
+    gap: 6px;
+  }
+
+  .ap-topbar-actions .ap-topbar-meta {
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
+    flex: 1 1 auto;
+    justify-self: stretch;
+    padding: 5px 7px;
+    font-size: 8px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  .ap-workspace-nav.nav-shell {
+    display: none !important;
+  }
+}
+
+@media (max-width: 360px) {
+  .ap-topbar-context strong {
+    max-width: 24vw;
+  }
+
+  .ap-topbar-actions .ap-topbar-meta {
+    font-size: 7px;
+  }
+
+  .ap-theme-toggle {
+    width: 32px;
+    min-width: 32px;
+    height: 32px;
+  }
+}
+
+:root[data-theme="dark"] #historyQuery {
+  color: #EEF4F6 !important;
+  -webkit-text-fill-color: #EEF4F6 !important;
+  background-color: #132C3F !important;
+  background-image: none !important;
+  border-color: #587789 !important;
+  opacity: 1 !important;
+  color-scheme: dark;
+}
