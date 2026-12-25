@@ -1156,48 +1156,85 @@ async function handle(req: Request) {
       const appSession = await readAuthorizedAppSession(req.headers.get("authorization"));
       if (!appSession) return reply(401, { error: "انتهت الجلسة. أعد تسجيل الدخول." });
       // Re-resolve the principal now; a stale session snapshot is not sufficient
-      // authorization to download the shared-device offline verifier directory.
+      // authorization to read any offline credential verifier.
       const principal = await currentAppPrincipal(appSession.principal.type, appSession.principal.name);
-      if (!principal || principal.type !== "admin" || principal.adminScope !== "general" ||
-          principal.name !== "مدير النظام العام") {
-        return reply(403, { error: "تجهيز دليل الدخول دون اتصال متاح لمدير النظام العام فقط." });
-      }
-      const [{ data: users, error: usersError }, { data: adminSetting, error: adminError }] = await Promise.all([
-        db.from("teachers").select("name,role,pin_hash,pin_salt").order("name", { ascending: true }).range(0, 999),
-        db.from("school_settings").select("value").eq("key", "admin_pin").maybeSingle(),
-      ]);
-      if (usersError || adminError || !Array.isArray(users) || users.length >= 1000) {
-        throw new Error("Unable to load a complete offline login credential snapshot");
-      }
-      const eligibleUsers = users.filter((row: any) =>
-        typeof row.name === "string" && row.name.trim() &&
-        (row.role == null || row.role === "teacher" || row.role === "custom")
-      );
-      const rows = eligibleUsers.map((row: any) => ({
-        name: row.name,
-        role: row.role || "teacher",
-        pin_hash: typeof row.pin_hash === "string" ? row.pin_hash : null,
-        pin_salt: typeof row.pin_salt === "string" ? row.pin_salt : null,
-      }));
-      const returnedNames = new Set(rows.map((row: any) => String(row.name).trim()));
-      const rowsComplete = eligibleUsers.length === users.length &&
-        returnedNames.size === rows.length &&
-        rows.every((row: any) =>
-          typeof row.pin_hash === "string" && row.pin_hash.trim() &&
-          typeof row.pin_salt === "string" && row.pin_salt.trim()
+      if (!principal) return reply(401, { error: "الحساب غير موجود أو لم يعد صالحاً." });
+
+      const isGeneralAdministrator = principal.type === "admin" &&
+        principal.adminScope === "general" && principal.name === "مدير النظام العام";
+
+      if (isGeneralAdministrator) {
+        // The general administrator maintains the existing shared-device offline
+        // login model and may refresh the complete credential directory.
+        const [{ data: users, error: usersError }, { data: adminSetting, error: adminError }] = await Promise.all([
+          db.from("teachers").select("name,role,pin_hash,pin_salt").order("name", { ascending: true }).range(0, 999),
+          db.from("school_settings").select("value").eq("key", "admin_pin").maybeSingle(),
+        ]);
+        if (usersError || adminError || !Array.isArray(users) || users.length >= 1000) {
+          throw new Error("Unable to load a complete offline login credential snapshot");
+        }
+        const eligibleUsers = users.filter((row: any) =>
+          typeof row.name === "string" && row.name.trim() &&
+          (row.role == null || row.role === "teacher" || row.role === "custom")
         );
-      const adminPin = adminSetting?.value &&
-        typeof adminSetting.value.hash === "string" && adminSetting.value.hash.trim() &&
-        typeof adminSetting.value.salt === "string" && adminSetting.value.salt.trim()
-        ? { hash: adminSetting.value.hash, salt: adminSetting.value.salt }
-        : null;
-      if (!rowsComplete || !adminPin) {
-        return reply(409, { error: "تعذر تجهيز نسخة دخول كاملة دون اتصال؛ لم تتغير بيانات الدخول المحفوظة." });
+        const rows = eligibleUsers.map((row: any) => ({
+          name: row.name,
+          role: row.role || "teacher",
+          pin_hash: typeof row.pin_hash === "string" ? row.pin_hash : null,
+          pin_salt: typeof row.pin_salt === "string" ? row.pin_salt : null,
+        }));
+        const returnedNames = new Set(rows.map((row: any) => String(row.name).trim()));
+        const rowsComplete = eligibleUsers.length === users.length &&
+          returnedNames.size === rows.length &&
+          rows.every((row: any) =>
+            typeof row.pin_hash === "string" && row.pin_hash.trim() &&
+            typeof row.pin_salt === "string" && row.pin_salt.trim()
+          );
+        const adminPin = adminSetting?.value &&
+          typeof adminSetting.value.hash === "string" && adminSetting.value.hash.trim() &&
+          typeof adminSetting.value.salt === "string" && adminSetting.value.salt.trim()
+          ? { hash: adminSetting.value.hash, salt: adminSetting.value.salt }
+          : null;
+        if (!rowsComplete || !adminPin) {
+          return reply(409, { error: "تعذر تجهيز نسخة دخول المدرسة كاملة؛ لم تتغير بيانات الدخول المحفوظة." });
+        }
+        return reply(200, { scope: "school", rows, admin_pin: adminPin });
       }
-      return reply(200, { rows, admin_pin: adminPin });
+
+      // Every other authenticated principal may refresh only their own offline
+      // verifier. Delegated administrators and custom users never receive peers'
+      // hashes, salts, or the general administrator's PIN record.
+      const expectedRole = principal.type === "custom" ? "custom" :
+        principal.type === "teacher" || (principal.type === "admin" && principal.adminScope === "additional")
+          ? "teacher" : null;
+      if (!expectedRole) {
+        return reply(403, { error: "لا تملك صلاحية تجهيز نسخة الدخول دون اتصال." });
+      }
+      const { data: ownUser, error: ownUserError } = await db.from("teachers")
+        .select("name,role,pin_hash,pin_salt")
+        .eq("name", principal.name)
+        .maybeSingle();
+      if (ownUserError) throw ownUserError;
+      if (!ownUser || (ownUser.role || "teacher") !== expectedRole) {
+        return reply(403, { error: "تعذر مطابقة حساب الدخول الحالي مع سجل المعلم." });
+      }
+      if (typeof ownUser.pin_hash !== "string" || !ownUser.pin_hash.trim() ||
+          typeof ownUser.pin_salt !== "string" || !ownUser.pin_salt.trim()) {
+        return reply(409, { error: "لا توجد نسخة تحقق صالحة لهذا الحساب؛ لم تتغير بيانات الدخول المحفوظة." });
+      }
+      return reply(200, {
+        scope: "self",
+        rows: [{
+          name: ownUser.name,
+          role: ownUser.role || "teacher",
+          pin_hash: ownUser.pin_hash,
+          pin_salt: ownUser.pin_salt,
+        }],
+        admin_pin: null,
+      });
     } catch (error) {
       console.error("Offline login credential snapshot failed:", error instanceof Error ? error.message : "unknown");
-      return reply(500, { error: "تعذر تجهيز حسابات الدخول دون اتصال حالياً." });
+      return reply(500, { error: "تعذر تجهيز نسخة الدخول دون اتصال حالياً." });
     }
   }
 
