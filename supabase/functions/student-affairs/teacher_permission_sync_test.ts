@@ -197,10 +197,10 @@ Deno.test("general-admin settings use the gateway while delegated settings retai
   assert(pinSync.includes("admin_update_admin_pin"), "Admin PIN sync must use the dedicated session action");
   assert(pinSync.includes("appAuthRequest("), "Admin PIN sync must use the authenticated app session");
   assert(!pinSync.includes("sb.from('school_settings')"), "Admin PIN sync must never write through browser REST");
-  const routeStart = edge.indexOf('if (body?.action === "admin_update_admin_pin")');
-  const routeEnd = edge.indexOf('if (body?.action === "app_data_gateway_read")', routeStart);
-  assert(routeStart >= 0 && routeEnd > routeStart, "The server-side admin PIN route must exist");
-  assert(edge.slice(routeStart, routeEnd).includes("handleAdminPinWrite"), "Admin PIN route must use its dedicated session-authorized handler");
+  const adminPinRouteStart = edge.indexOf('if (body?.action === "admin_update_admin_pin")');
+  const adminPinRouteEnd = edge.indexOf('if (body?.action === "app_data_gateway_read")', adminPinRouteStart);
+  assert(adminPinRouteStart >= 0 && adminPinRouteEnd > adminPinRouteStart, "The server-side admin PIN route must exist");
+  assert(edge.slice(adminPinRouteStart, adminPinRouteEnd).includes("handleAdminPinWrite"), "Admin PIN route must use its dedicated session-authorized handler");
 });
 
 
