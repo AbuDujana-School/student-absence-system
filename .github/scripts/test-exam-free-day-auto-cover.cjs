@@ -35,8 +35,8 @@ assert.match(confirm, /لم تُمس مجموعة التصحيح/,
   "the audit entry must explicitly preserve the correction cohort");
 assert.ok(html.includes("./exam-command-interactive-editor.js?v=20261222-cross-duty-rotation-2"));
 assert.ok(sw.includes("./exam-command-interactive-editor.js?v=20261222-cross-duty-rotation-2"));
-assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v395'"));
+assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v396'"));
 assert.ok(sw.includes("const RUNTIME_CACHE = 'abudujana-static-v254'"));
-assert.ok(index.includes('content="2026-12-25-hours-correction-svg-pdf-1"'));
-assert.ok(index.includes('./sw.js?v=20261225-hours-correction-svg-pdf-1'));
+assert.ok(index.includes('content="2026-12-25-hours-correction-matching-preview-2"'));
+assert.ok(index.includes('./sw.js?v=20261225-hours-correction-matching-preview-2'));
 console.log("Free-day auto-cover safety guards passed.");
