@@ -389,7 +389,7 @@ assert.ok(!/if \(selectedMode === 'range'\) \{[\s\S]{0,180}renderWhatsAppDailyCo
   'Selecting a print date range must not rebuild WhatsApp report data as an unrelated side effect');
 assert.ok(officialPrintCenter.includes('function withPrintDataSnapshot(callback)') &&
   officialPrintCenter.includes('return withPrintDataSnapshot(function () { return previewOfficialFromSnapshot(kind); });') &&
-  officialPrintCenter.includes('return withPrintDataSnapshot(function () { return printOfficialFromSnapshot(kind, triggerButton); });'),
+  /function printOfficial\(kind, triggerButton\)[\s\S]*?withPrintDataSnapshot\(function \(\) \{[\s\S]*?printOfficialFromSnapshot\(kind, triggerButton\)/.test(officialPrintCenter),
   'Preview and print actions must share one active-committee snapshot for the entire report build');
 assert.ok(!officialPrintCenter.includes("if (mobilePrint) return previewOfficial(kind);") &&
   officialPrintCenter.includes("return downloadOfficialPdf(kind, html, dates, { button:triggerButton });"),
@@ -1826,7 +1826,7 @@ assert.ok(officialPrintCenter.includes("function previewOfficial(kind)") &&
   officialPrintCenter.includes("overscroll-behavior:contain"),
   'Preview must mount its Blob-backed HTML popup and use a postMessage readiness bridge; print must call the local PDF download path');
 assert.ok(officialPrintCenter.includes('function officialDocumentTitle(kind)') &&
-  officialPrintCenter.includes("<title>'+esc(documentTitle)+'</title>") &&
+  officialPrintCenter.includes("'<title>' + esc(documentTitle) + '</title>'") &&
   officialPrintCenter.includes("'الكشف العام للمراقبة واللجان'") &&
   officialPrintCenter.includes("'كشف التوقيع على المراقبة'") &&
   officialPrintCenter.includes("'كشف رصد ساعات المراقبة الفعلية للمعلمين'"),
