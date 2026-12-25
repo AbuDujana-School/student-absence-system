@@ -4517,8 +4517,10 @@
       } catch (_) {
         // Retain the document.write recovery only for browsers without Blob URLs.
         frame.srcdoc = source;
-        schedulePreviewFallback(1200);
       }
+      // Recover if a WebView silently refuses the Blob navigation but still
+      // exposes its initial about:blank document to the parent.
+      schedulePreviewFallback(1200);
       // Readiness polling covers browsers which silently drop iframe load events.
       previewPollTimer = root.setInterval(checkPreviewFrameReady,120);
       checkPreviewFrameReady();
