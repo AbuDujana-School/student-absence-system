@@ -69,7 +69,7 @@ body.login-mode>main{display:flex;flex-direction:column;align-items:stretch;just
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#04121f">
-<meta name="app-build" content="2026-12-25-idle-request-reduction-5">
+<meta name="app-build" content="2026-12-25-idle-request-reduction-6">
 <title>مدرسة ابو دجانة</title>
 
 
@@ -9129,7 +9129,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     if (activeUser?.type === "teacher") {
       const timetableView = document.getElementById("teacherTimetableView");
       if (timetableView && !timetableView.classList.contains("hidden") &&
-          Date.now() - teacherTimetableLastFetchAt >= 300000) {
+          Date.now() - teacherTimetableLastFetchAt >= 2400000) {
         void teacherTimetableLoad(false);
       }
     }
@@ -15059,7 +15059,7 @@ if (!IS_UI_REVIEW_PREVIEW && "serviceWorker" in navigator) {
   try {
     const workerContainer = navigator.serviceWorker;
     if (workerContainer && typeof workerContainer.register === "function") {
-      Promise.resolve(workerContainer.register("./sw.js?v=20261225-idle-request-reduction-5", { updateViaCache: "none" }))
+      Promise.resolve(workerContainer.register("./sw.js?v=20261225-idle-request-reduction-6", { updateViaCache: "none" }))
         .then(registration => {
           if (registration && typeof registration.update === "function") return registration.update();
           return undefined;
@@ -15859,7 +15859,7 @@ async function openTeacherTimetableView() {
   teacherTimetableRefreshTimer = setInterval(() => {
     if (document.hidden || document.getElementById("teacherTimetableView")?.classList.contains("hidden")) return;
     teacherTimetableRender();
-    if (Date.now() - teacherTimetableLastFetchAt >= 300000) void teacherTimetableLoad(false);
+    if (Date.now() - teacherTimetableLastFetchAt >= 2400000) void teacherTimetableLoad(false);
   }, 15000);
 }
 function closeTeacherTimetableView() {
