@@ -1,5 +1,6 @@
 import {
   authorizeAppDataOperation,
+  offlineCredentialReadScope,
   projectAppDataRow,
   validateAppDataWriteRows,
 } from "./app_data_gateway_policy.ts";
@@ -248,4 +249,26 @@ Deno.test("trusted teacher-directory scope exposes safe staff metadata without P
   }), {
     name: "Teacher B", role: "teacher", permissions: { duty: true }, must_change_pin: true,
   });
+});
+
+Deno.test("offline credential snapshots expose the school cache only to the General System Administrator", () => {
+  assertEquals(offlineCredentialReadScope({
+    type: "admin", adminScope: "general", name: "مدير النظام العام",
+  }), "school");
+  assertEquals(offlineCredentialReadScope({
+    type: "teacher", name: "Teacher A", permissions: { admin: true, teachers: true },
+  }), "self");
+  assertEquals(offlineCredentialReadScope({
+    type: "teacher", name: "Teacher B", permissions: {},
+  }), "self");
+  assertEquals(offlineCredentialReadScope({
+    type: "custom", name: "Custom A", permissions: { users: true },
+  }), "self");
+  assertEquals(offlineCredentialReadScope({
+    type: "admin", adminScope: "additional", name: "Additional Admin",
+  }), "self");
+  assertEquals(offlineCredentialReadScope({
+    type: "admin", adminScope: "general", name: "Wrong Admin Name",
+  }), null);
+  assertEquals(offlineCredentialReadScope(null), null);
 });
