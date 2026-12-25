@@ -6886,6 +6886,7 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
       from(element) {
         const first = element.querySelector(".om-page");
         window.__officialPdfCaptures.push({
+          rootId: element.id,
           text: element.textContent.trim(),
           pageCount: element.querySelectorAll(".om-page").length,
           stageHeaders: first?.querySelectorAll("th.stage-subhead:not(.floor-subhead)").length || 0,
@@ -7014,6 +7015,14 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
   expect(timetableDownload.suggestedFilename()).toMatch(/\\.pdf$/);
   const timetableCapture = await page.evaluate(() => window.__officialPdfCaptures[1]);
   expect(timetableCapture.text).toContain("جداول الاختبارات");
+
+  const grade12DownloadPromise = page.waitForEvent("download");
+  await page.locator("[data-official-grade12-print]").click();
+  const grade12Download = await grade12DownloadPromise;
+  expect(grade12Download.suggestedFilename()).toMatch(/grade12-official-report-.*\\.pdf$/);
+  const grade12Capture = await page.evaluate(() => window.__officialPdfCaptures[2]);
+  expect(grade12Capture.rootId).toBe("legacy-print-root");
+  expect(grade12Capture.text).toContain("الصف الثاني عشر");
 });
 
 test("direct official print creates and downloads a PDF from the populated report", async ({ page }) => {
