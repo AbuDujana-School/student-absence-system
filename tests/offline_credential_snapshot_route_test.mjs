@@ -63,7 +63,7 @@ test("offline verifier validation enforces whole-school versus self-only complet
   const validate = new Function(
     "activeUser",
     "isGeneralAdminUser",
-    validatorSource + "\\nreturn hasCompleteOfflineCredentialSnapshot;"
+    validatorSource + "\nreturn hasCompleteOfflineCredentialSnapshot;"
   )(
     null,
     user => user?.type === "admin" && user?.name === "مدير النظام العام"
@@ -109,7 +109,7 @@ test("offline verifier validation enforces whole-school versus self-only complet
 
 test("offline verifier refresh preserves other shared-device accounts for self-scoped principals", () => {
   const builderSource = section(html, "function buildOfflineCredentialByName(", "function mergeOwnTeacherDirectoryRow(");
-  const build = new Function(builderSource + "\\nreturn buildOfflineCredentialByName;")();
+  const build = new Function(builderSource + "\nreturn buildOfflineCredentialByName;")();
   const currentDb = {
     teachers: [
       { name: "Teacher A", pin_hash: "old-a", pin_salt: "salt-a" },
