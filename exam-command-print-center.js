@@ -4468,6 +4468,17 @@
     }
   }
 
+  function officialReportHtmlForKind(kind, dates) {
+    if (kind === 'timetable') return timetableHtml(dates);
+    if (kind === 'matrix') return matrixHtml(dates);
+    if (kind === 'hours') return hoursHtml(dates);
+    if (kind === 'summary') return summaryHtml(dates);
+    if (kind === 'signature') return signatureHtml(dates);
+    if (kind === 'comprehensive') return comprehensiveReportHtml(dates);
+    if (kind === 'release') return releaseHtml(dates);
+    return '';
+  }
+
   function officialPdfFilename(kind, dates) {
     var label = dates.length === 1 ? displayDate(dates[0]).split('/').join('-') :
       displayDate(dates[0]).split('/').join('-') + '_إلى_' +
