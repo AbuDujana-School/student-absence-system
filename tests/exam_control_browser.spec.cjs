@@ -4305,7 +4305,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(signaturePreviewCss).toContain('.os-page .signature-duty-grid .floor-duty-table .floor-name{width:66%!important;padding:.55mm 1mm!important;font-size:10pt!important;font-weight:600!important;');
   expect(signaturePreviewCss).toContain('.os-page .signature-duty-grid .floor-duty-title{height:7mm!important;min-height:7mm!important;max-height:7mm!important;display:flex!important;align-items:center!important;justify-content:center!important;');
   expect(signaturePreviewCss).toContain('.os-page .signature-duty-grid .floor-duty-table .floor-index{width:8%!important;');
-  expect(signaturePreviewCss).toContain('.os-page .sig-signature-table .sig-invigilators .split-row');
+  expect(signaturePreviewCss).toContain('.os-page .sig-invigilators .split-row');
   expect(signaturePreviewCss).not.toContain('.os-page,.os-page *{font-family:"Times New Roman"');
   await signaturePreviewPopup.close();
   expect(result.specialCommitteeMergedColumns).toBe(true);
@@ -7163,6 +7163,25 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
   expect(grade12Fixture.activeGrade12Dates).toContain("2026/12/27");
   expect(grade12Fixture.selectedDates).toContain("2026/12/27");
   expect(grade12Fixture.assignment.stageId).toBe("grade12");
+  // Capture the exact committee array received by the legacy independent
+  // Grade 12 renderer. This catches any official-snapshot substitution that
+  // could silently replace the just-created test fixture before PDF export.
+  await page.evaluate(() => {
+    const original = window.renderPrintArea;
+    if (typeof original !== "function") throw new Error("The legacy PDF report renderer is not exposed.");
+    window.__grade12RenderInput = null;
+    window.renderPrintArea = function (committees, ...args) {
+      window.__grade12RenderInput = {
+        activeMode:window.ExamDistributionWorkspace?.activeMode || null,
+        rows:(Array.isArray(committees) ? committees : []).map(item => ({
+          uid:String(item.uid || ""), stageId:String(item.stageId || ""),
+          grade:String(item.grade || ""), date:String(item.date || ""),
+          committeeNum:Number(item.committeeNum || 0)
+        }))
+      };
+      return original.call(this, committees, ...args);
+    };
+  });
   const grade12DownloadPromise = page.waitForEvent("download", { timeout:60000 });
   await page.locator("[data-official-grade12-print]").click();
   const grade12Download = await grade12DownloadPromise;
@@ -7171,6 +7190,12 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
   const grade12PdfBytes = fs.readFileSync(await grade12Download.path());
   expect(grade12PdfBytes.subarray(0,4).toString("ascii")).toBe("%PDF");
   expect(grade12PdfBytes.length).toBeGreaterThan(1000);
+  const grade12RenderInput = await page.evaluate(() => window.__grade12RenderInput);
+  expect(grade12RenderInput, "The button must pass the Grade 12 assignment into the PDF report renderer")
+    .not.toBeNull();
+  expect(grade12RenderInput.rows).toEqual(expect.arrayContaining([
+    expect.objectContaining({ stageId:"grade12", grade:"ثاني عشر", date:"2026/12/27" })
+  ]));
   const grade12Html = await page.evaluate(() => window.__officialPdfCapture || "");
   expect(grade12Html).toContain("print-area-pdf-export");
   expect(grade12Html).toContain("الصف الثاني عشر");
