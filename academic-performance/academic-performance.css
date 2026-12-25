@@ -1093,3 +1093,38 @@ body.ap-sidebar-open { overflow: hidden; }
 @media(max-width:430px) {
   .ap-hero-main .ap-hero-seal { display: none; }
 }
+
+/* Keep identity and connection status beside the title in RTL on narrow screens. */
+@media (max-width: 1023px) {
+  .ap-topbar.top-header {
+    grid-template-columns: minmax(0,1.3fr) minmax(0,1fr);
+    grid-template-areas: "context status";
+    align-items: center;
+    gap: 7px 10px;
+    padding-inline: 12px;
+  }
+  .ap-topbar-context { min-width: 0; gap: 6px; }
+  .ap-topbar-context strong {
+    max-width: 28vw;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 9px;
+  }
+  .ap-topbar-back { flex: 0 0 auto; font-size: 0; }
+  .ap-topbar-back span { font-size: 18px; }
+  .ap-topbar-meta {
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
+    justify-self: stretch;
+    padding: 5px 7px;
+    font-size: 8px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+}
+@media (max-width: 360px) {
+  .ap-topbar-context strong { max-width: 24vw; }
+  .ap-topbar-meta { font-size: 7px; }
+}
