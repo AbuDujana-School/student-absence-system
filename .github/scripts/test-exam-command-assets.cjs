@@ -100,7 +100,8 @@ const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261225
 const pdfEngineScriptHref = './assets/vendor/jsafa-pdf-0.1.1.umd.js?v=20261225-pdf-engine-1';
 const pdfLibScriptHref = './assets/vendor/pdf-lib-1.17.1.min.js?v=20261225-pdf-engine-1';
 const pdfExportScriptHref = './exam-command-pdf-export.js?v=20261225-pdf-export-1';
-const pdfFontAsset = './assets/fonts/noto-sans-arabic-pdf/NotoSansArabic-wdth-wght.ttf';
+const pdfFontRegularAsset = './assets/fonts/noto-sans-arabic-pdf/NotoSansArabic-Regular.ttf';
+const pdfFontBoldAsset = './assets/fonts/noto-sans-arabic-pdf/NotoSansArabic-Bold.ttf';
 assert.ok(officialPrintCenterScriptHref.endsWith('20261225-correction-green-preview-recovery-2') &&
   officialPrintCenter.includes("root.addEventListener('touchend',dispatchPrintCenterTouch") &&
   officialPrintCenter.includes("root.addEventListener('pointerup'") &&
@@ -1500,7 +1501,7 @@ assert.ok(assetsMatch[1].includes(reportsScriptHref),
 assert.ok(assetsMatch[1].includes(pdfExportScriptHref) &&
   assetsMatch[1].includes(pdfEngineScriptHref) &&
   assetsMatch[1].includes(pdfLibScriptHref) &&
-  assetsMatch[1].includes(pdfFontAsset),
+  assetsMatch[1].includes(pdfFontRegularAsset) && assetsMatch[1].includes(pdfFontBoldAsset),
   'Service Worker must precache the local PDF exporter, both pinned PDF libraries and the embedded Arabic TTF font');
 assert.ok(assetsMatch[1].includes("./assets/fonts/noto-sans-arabic/noto-sans-arabic-latin-800-normal.woff2?v=20261218-noto-local-1"),
   'Service Worker must precache the local Noto font noto-sans-arabic-latin-800-normal.woff2?v=20261218-noto-local-1');
@@ -1793,7 +1794,7 @@ assert.ok(pdfExport.includes('JsafaPDF.toPdf') &&
   pdfExport.includes("kind === 'grade12'") &&
   pdfExport.includes("type: 'application/pdf'") &&
   pdfExport.includes('link.download') &&
-  fs.statSync(pdfFontAsset).size > 300000 &&
+  fs.statSync(pdfFontRegularAsset).size > 200000 && fs.statSync(pdfFontBoldAsset).size > 200000 &&
   jsafaPdf.includes('JsafaPDF') && pdfLib.includes('PDFLib'),
   'The offline PDF engine must generate vector PDF pages, merge them, embed Arabic fonts and download a real application/pdf file');
 assert.ok(html.indexOf(printGatesScriptHref) < html.indexOf(officialPrintCenterScriptHref),
