@@ -141,7 +141,6 @@
 
       if (merged.getPageCount() < 1) throw new Error('لم ينتج محرك PDF أي صفحة.');
       merged.setTitle(title);
-      merged.setLanguage('ar');
       var bytes = await merged.save();
       var signature = String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]);
       if (signature !== '%PDF') throw new Error('الملف الناتج ليس مستند PDF صالحاً.');
