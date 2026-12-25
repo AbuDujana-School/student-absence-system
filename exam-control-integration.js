@@ -434,11 +434,11 @@
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') refreshAccessUI();
     });
-    // A freeze initiated by another administrator removes the stale home entry
-    // within one minute. Only an active dashboard with the entry is rechecked.
+    // A remote freeze removes the stale home entry within five minutes. Focus
+    // and visibility events above still trigger an immediate recheck.
     window.setInterval(() => {
       if (document.visibilityState === 'visible') refreshHomeCard(false);
-    }, 60000);
+    }, 300000);
     refreshAccessUI();
   }
 
