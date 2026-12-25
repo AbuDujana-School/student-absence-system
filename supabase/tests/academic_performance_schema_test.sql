@@ -21,6 +21,8 @@ declare
   v_subject_result jsonb;
   v_subject_sync jsonb;
   v_period_comparison jsonb;
+  v_comparison_period jsonb;
+  v_class_case record;
   v_plan_result jsonb;
   v_plan_list jsonb;
   v_plan_transition jsonb;
@@ -1080,6 +1082,145 @@ begin
      or jsonb_array_length(v_request_context->'scope'->'classes')<>0 then
     raise exception 'Removing the main app entry permission did not revoke supervisor access: %',v_request_context;
   end if;
+
+
+  -- PR 1 regression coverage: archived pass_mark is a percentage and must be
+  -- compared with normalized_score rather than the raw score.
+  select id into strict v_result_id
+    from academic_performance.academic_results
+   where import_id=v_second_import_id and source_row_number=2;
+  update academic_performance.academic_results
+     set result_status='absent'
+   where import_id=v_second_import_id and id<>v_result_id and result_status='included';
+
+  update academic_performance.academic_results set score=25,max_score=40 where id=v_result_id;
+  v_period_analytics := public.academic_performance_get_period_analytics(
+    v_period_id,'1/9',null,array['اللغة العربية'],array['1/9'||chr(31)||'اللغة العربية']
+  );
+  if (v_period_analytics->'summary'->>'passed_results')::integer<>1 or
+     (v_period_analytics->'summary'->>'failed_results')::integer<>0 or
+     (v_period_analytics->'summary'->>'pass_rate')::numeric<>100 or
+     (v_period_analytics->'summary'->>'average_normalized_score')::numeric<>62.5 then
+    raise exception '40-point subject used raw score instead of normalized percentage: %',v_period_analytics;
+  end if;
+  v_period_comparison := public.academic_performance_get_period_comparison(
+    array[v_period_id,(select id from academic_performance.academic_periods where academic_year_id=v_year_id and term_code='second' limit 1)],
+    null,'اللغة العربية',null,null,null,null
+  );
+  select period.value into strict v_comparison_period
+    from jsonb_array_elements(v_period_comparison->'periods') as period(value)
+   where period.value->>'id'=v_period_id::text;
+  if (v_comparison_period->>'passed_results')::integer<>1 or
+     (v_comparison_period->>'failed_results')::integer<>0 or
+     (v_comparison_period->>'pass_rate')::numeric<>100 then
+    raise exception '40-point period comparison used raw score: %',v_period_comparison;
+  end if;
+
+  update academic_performance.academic_results set score=30,max_score=60 where id=v_result_id;
+  v_period_analytics := public.academic_performance_get_period_analytics(
+    v_period_id,'1/9',null,array['اللغة العربية'],array['1/9'||chr(31)||'اللغة العربية']
+  );
+  if (v_period_analytics->'summary'->>'passed_results')::integer<>1 or
+     (v_period_analytics->'summary'->>'failed_results')::integer<>0 or
+     (v_period_analytics->'summary'->>'pass_rate')::numeric<>100 or
+     (v_period_analytics->'summary'->>'average_normalized_score')::numeric<>50 then
+    raise exception '60-point subject used raw score instead of normalized percentage: %',v_period_analytics;
+  end if;
+  v_period_comparison := public.academic_performance_get_period_comparison(
+    array[v_period_id,(select id from academic_performance.academic_periods where academic_year_id=v_year_id and term_code='second' limit 1)],
+    null,'اللغة العربية',null,null,null,null
+  );
+  select period.value into strict v_comparison_period
+    from jsonb_array_elements(v_period_comparison->'periods') as period(value)
+   where period.value->>'id'=v_period_id::text;
+  if (v_comparison_period->>'passed_results')::integer<>1 or
+     (v_comparison_period->>'failed_results')::integer<>0 or
+     (v_comparison_period->>'pass_rate')::numeric<>100 then
+    raise exception '60-point period comparison used raw score: %',v_period_comparison;
+  end if;
+
+  -- A 100-point subject is already on the percentage scale.
+  update academic_performance.academic_results set score=49,max_score=100 where id=v_result_id;
+  v_period_analytics := public.academic_performance_get_period_analytics(
+    v_period_id,'1/9',null,array['اللغة العربية'],array['1/9'||chr(31)||'اللغة العربية']
+  );
+  if (v_period_analytics->'summary'->>'passed_results')::integer<>0 or
+     (v_period_analytics->'summary'->>'failed_results')::integer<>1 or
+     (v_period_analytics->'summary'->>'pass_rate')::numeric<>0 then
+    raise exception '49/100 must remain below the 50 percent pass mark: %',v_period_analytics;
+  end if;
+  v_period_comparison := public.academic_performance_get_period_comparison(
+    array[v_period_id,(select id from academic_performance.academic_periods where academic_year_id=v_year_id and term_code='second' limit 1)],
+    null,'اللغة العربية',null,null,null,null
+  );
+  select period.value into strict v_comparison_period
+    from jsonb_array_elements(v_period_comparison->'periods') as period(value)
+   where period.value->>'id'=v_period_id::text;
+  if (v_comparison_period->>'passed_results')::integer<>0 or
+     (v_comparison_period->>'failed_results')::integer<>1 or
+     (v_comparison_period->>'pass_rate')::numeric<>0 then
+    raise exception '49/100 comparison must remain below pass mark: %',v_period_comparison;
+  end if;
+
+  update academic_performance.academic_results set score=50,max_score=100 where id=v_result_id;
+  v_period_analytics := public.academic_performance_get_period_analytics(
+    v_period_id,'1/9',null,array['اللغة العربية'],array['1/9'||chr(31)||'اللغة العربية']
+  );
+  if (v_period_analytics->'summary'->>'passed_results')::integer<>1 or
+     (v_period_analytics->'summary'->>'failed_results')::integer<>0 or
+     (v_period_analytics->'summary'->>'pass_rate')::numeric<>100 then
+    raise exception '50/100 must meet the 50 percent pass mark: %',v_period_analytics;
+  end if;
+  v_period_comparison := public.academic_performance_get_period_comparison(
+    array[v_period_id,(select id from academic_performance.academic_periods where academic_year_id=v_year_id and term_code='second' limit 1)],
+    null,'اللغة العربية',null,null,null,null
+  );
+  select period.value into strict v_comparison_period
+    from jsonb_array_elements(v_period_comparison->'periods') as period(value)
+   where period.value->>'id'=v_period_id::text;
+  if (v_comparison_period->>'passed_results')::integer<>1 or
+     (v_comparison_period->>'failed_results')::integer<>0 or
+     (v_comparison_period->>'pass_rate')::numeric<>100 then
+    raise exception '50/100 comparison must meet the 50 percent pass mark: %',v_period_comparison;
+  end if;
+
+  -- Verify the replacement predicate against the exact class labels used by
+  -- the school. The previous LIKE '<grade>/%' expression misses all four.
+  for v_class_case in
+    select * from (values
+      ('1/9','9'),('2/9','9'),('1/10','10'),('1/12','12')
+    ) as class_cases(class_name,grade_prefix)
+  loop
+    if v_class_case.grade_prefix not in (
+      btrim(split_part(v_class_case.class_name, '/', 1)),
+      btrim(split_part(v_class_case.class_name, '/', 2))
+    ) then
+      raise exception 'Grade prefix % did not match actual class code %',
+        v_class_case.grade_prefix,v_class_case.class_name;
+    end if;
+    if v_class_case.class_name like v_class_case.grade_prefix||'/%' then
+      raise exception 'Legacy first-segment LIKE unexpectedly matched class code %',
+        v_class_case.class_name;
+    end if;
+  end loop;
+
+  -- Exercise the comparison RPC against real approved fixture imports using
+  -- slash-delimited labels from both orientations (1/9, 10/2, 1/11, 1/12).
+  for v_class_case in
+    select * from (values
+      ('1/9','9'),('10/2','10'),('1/11','11'),('1/12','12')
+    ) as class_cases(class_name,grade_prefix)
+  loop
+    v_period_comparison := public.academic_performance_get_period_comparison(
+      array[v_period_id,v_long_period_id,v_grade11_period_id,v_grade12_period_id],
+      null,null,v_class_case.grade_prefix,null,null,null
+    );
+    if jsonb_array_length(v_period_comparison->'subjects')<>1 or
+       v_period_comparison->'subjects'->0->>'class_name'<>v_class_case.class_name then
+      raise exception 'Comparison grade filter % did not select expected class %: %',
+        v_class_case.grade_prefix,v_class_case.class_name,v_period_comparison;
+    end if;
+  end loop;
 
 end
 $$;
