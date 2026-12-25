@@ -1,4 +1,5 @@
 const html = await Deno.readTextFile(new URL("../../../index.html", import.meta.url));
+const edge = await Deno.readTextFile(new URL("./index.ts", import.meta.url));
 
 function assert(condition: boolean, message: string) {
   if (!condition) throw new Error(message);
@@ -191,8 +192,15 @@ Deno.test("general-admin settings use the gateway while delegated settings retai
 
   const pinStart = html.indexOf("if (syncDirty.admin_pin)");
   const pinEnd = html.indexOf("if (syncDirty.custom_categories)", pinStart);
-  assert(pinStart >= 0 && pinEnd > pinStart, "The dedicated legacy admin PIN path must remain intact");
-  assert(html.slice(pinStart, pinEnd).includes("sb.from('school_settings')"), "This change must not rewrite administrator PIN handling");
+  assert(pinStart >= 0 && pinEnd > pinStart, "The dedicated admin PIN sync block must remain intact");
+  const pinSync = html.slice(pinStart, pinEnd);
+  assert(pinSync.includes("admin_update_admin_pin"), "Admin PIN sync must use the dedicated session action");
+  assert(pinSync.includes("appAuthRequest("), "Admin PIN sync must use the authenticated app session");
+  assert(!pinSync.includes("sb.from('school_settings')"), "Admin PIN sync must never write through browser REST");
+  const routeStart = edge.indexOf('if (body?.action === "admin_update_admin_pin")');
+  const routeEnd = edge.indexOf('if (body?.action === "app_data_gateway_read")', routeStart);
+  assert(routeStart >= 0 && routeEnd > routeStart, "The server-side admin PIN route must exist");
+  assert(edge.slice(routeStart, routeEnd).includes("handleAdminPinWrite"), "Admin PIN route must use its dedicated session-authorized handler");
 });
 
 
