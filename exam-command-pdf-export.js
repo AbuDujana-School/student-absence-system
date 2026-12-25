@@ -83,7 +83,15 @@
     main.id = ROOT_ID;
     main.className = 'official-print-root';
     main.setAttribute('dir', 'rtl');
-    main.innerHTML = String(html || '');
+    var reportMarkup = String(html || '');
+    // Test harnesses and legacy report callers may supply a complete report
+    // root instead of its inner markup. Unwrap it to avoid duplicate IDs and
+    // hidden nested roots in the PDF render host.
+    var markupProbe = document.createElement('div');
+    markupProbe.innerHTML = reportMarkup;
+    var suppliedRoot = markupProbe.querySelector('#' + ROOT_ID);
+    if (suppliedRoot) reportMarkup = suppliedRoot.innerHTML;
+    main.innerHTML = reportMarkup;
     main.style.setProperty('display', 'block', 'important');
     main.style.setProperty('position', 'relative', 'important');
     main.style.setProperty('width', landscape ? '297mm' : '210mm', 'important');
