@@ -63,7 +63,7 @@
  </div>
 </section></section>
 <section class="ap-notice" role="status"><span class="ap-notice-icon">!</span><div><strong id="moduleNoticeTitle">التحقق من اتصال المدرسة</strong><p id="moduleNoticeMessage">تُقرأ الملفات داخل عامل مستقل. لن تُحفظ النتائج أو تعتمد قبل التحقق من الصلاحيات وربط الأسماء والمعايير الرسمية.</p></div></section>
-<section id="academicContextPanel" class="ap-card panel" ap-context-card"><div class="ap-card-title"><span class="ap-icon">◷</span><div><h3>السياق الأكاديمي</h3><p>كل كشف مرتبط بعام وفصل وشعبة محددة.</p></div></div><div class="ap-context-grid"><label>العام الدراسي
+<section id="academicContextPanel" class="ap-card panel ap-context-card"><div class="ap-card-title"><span class="ap-icon">◷</span><div><h3>السياق الأكاديمي</h3><p>كل كشف مرتبط بعام وفصل وشعبة محددة.</p></div></div><div class="ap-context-grid"><label>العام الدراسي
 <input id="academicYear" type="text" inputmode="numeric" placeholder="مثال: 2026/2027" maxlength="9" autocomplete="off">
 <select id="academicYearSelect" hidden aria-label="العام الدراسي المخزن في الأرشيف"></select>
 </label><label>الفصل الدراسي<select id="academicTerm"><option value="">اختر الفصل</option><option value="first">الفصل الدراسي الأول</option><option value="second">الفصل الدراسي الثاني</option></select></label><label>الشعبة كما تظهر في النظام
@@ -72,7 +72,7 @@
 </label></div><p class="ap-hint">لن يُعاد تنسيق رمز الشعبة أو قلب ترتيبه. يجب أن يطابق النص المخزن في دليل المدرسة حرفياً.</p></section>
 
 
-<section id="periodAnalyticsPanel" class="ap-card panel" ap-period-analytics">
+<section id="periodAnalyticsPanel" class="ap-card panel ap-period-analytics">
  <div class="ap-card-title"><span class="ap-icon ap-icon-gold">▥</span><div><h3>تحليل التحصيل للفترة</h3><p>يُحتسب من النتائج المعتمدة فقط، وفق معيار النجاح المحفوظ لكل مادة. لا تُحتسب المسودات أو النسخ المستبدلة.</p></div></div>
  <div class="ap-analytics-toolbar">
   <label>نطاق التحليل<select id="analyticsClass"><option value="">جميع الشعب المصرح بها</option></select></label>
@@ -105,7 +105,7 @@
   </div>
  </div>
 </section>
-<section id="academicToppersPanel" class="ap-card panel" ap-toppers-panel" hidden>
+<section id="academicToppersPanel" class="ap-card panel ap-toppers-panel" hidden>
  <div class="ap-card-title"><span class="ap-icon ap-icon-gold">★</span><div><h3>المجيدون والمتفوقون — أوائل الصفوف</h3><p>قائمة الأوائل في كل صف من التاسع إلى الثاني عشر، مرتبة حسب مجموع الدرجات النهائية لجميع المواد المعتمدة؛ النسبة تظهر بجانب المجموع ولا تحدد المركز.</p></div></div>
  <div class="ap-topper-toolbar">
   <label>الصف الدراسي
@@ -238,7 +238,7 @@
   <div id="academicReportArchive"></div>
  </section>
 </section>
-<section id="gradeScalePanel" class="ap-card panel" ap-scale-card" hidden>
+<section id="gradeScalePanel" class="ap-card panel ap-scale-card" hidden>
  <div class="ap-card-title"><span class="ap-icon ap-icon-gold">▤</span><div><h3>مركز إدارة معايير النجاح والتقديرات</h3><p>اضبط المعيار الرسمي على مستوى الصف، أو المادة، أو الشعبة والمادة. لا توجد قيم افتراضية.</p></div></div>
  <div class="ap-scale-scope-grid">
   <label>نطاق تطبيق المعيار
@@ -287,15 +287,15 @@
  </section>
 </section>
 <section id="importWorkspace" class="ap-section-head"><div><span class="ap-kicker">01 / IMPORT WORKSPACE</span><h2>استيراد كشوف النتائج</h2><p>اختر الفترة والشعبة ثم أرفق كشوف المواد دفعة واحدة.</p></div><span class="ap-step">01 — 03</span></section>
-<section id="academicFilesPanel" class="ap-card panel" ap-upload-card"><div class="ap-card-title"><span class="ap-icon ap-icon-gold">⇧</span><div><h3>ملفات المواد</h3><p>يمكن إرفاق عدة ملفات Excel في عملية واحدة، أو إعادة رفع ملف مادة واحدة فقط عند تحديثه.</p></div></div><label class="ap-dropzone" id="dropzone" for="excelFiles"><input id="excelFiles" type="file" accept=".xls,.xlsx,.xlsm,.xlsb" multiple><span class="ap-upload-symbol">↑</span><strong>اسحب ملفات النتائج إلى هنا</strong><span>أو اختر عدة ملفات من جهازك في دفعة واحدة</span><small>Excel • XLS / XLSX / XLSM / XLSB • حتى 25 MB للملف</small><span class="ap-browse">استعراض الملفات</span></label><div class="ap-upload-footer"><span id="selectionSummary">لم يتم اختيار ملفات بعد</span><button id="processFiles" class="ap-primary" type="button" disabled>بدء قراءة الملفات <span>←</span></button></div></section>
-<section id="processingPanel" class="ap-card panel" ap-processing" hidden aria-live="polite"><div class="ap-processing-head"><div><span class="ap-kicker">LOCAL WORKER</span><h3 id="processingTitle">جاري تجهيز الملفات</h3></div><strong id="overallProgress">0%</strong></div><div class="ap-progress"><span id="overallProgressBar"></span></div><p id="processingMessage">ستتم قراءة كل ملف على حدة دون تعطيل واجهة التطبيق.</p></section>
+<section id="academicFilesPanel" class="ap-card panel ap-upload-card"><div class="ap-card-title"><span class="ap-icon ap-icon-gold">⇧</span><div><h3>ملفات المواد</h3><p>يمكن إرفاق عدة ملفات Excel في عملية واحدة، أو إعادة رفع ملف مادة واحدة فقط عند تحديثه.</p></div></div><label class="ap-dropzone" id="dropzone" for="excelFiles"><input id="excelFiles" type="file" accept=".xls,.xlsx,.xlsm,.xlsb" multiple><span class="ap-upload-symbol">↑</span><strong>اسحب ملفات النتائج إلى هنا</strong><span>أو اختر عدة ملفات من جهازك في دفعة واحدة</span><small>Excel • XLS / XLSX / XLSM / XLSB • حتى 25 MB للملف</small><span class="ap-browse">استعراض الملفات</span></label><div class="ap-upload-footer"><span id="selectionSummary">لم يتم اختيار ملفات بعد</span><button id="processFiles" class="ap-primary" type="button" disabled>بدء قراءة الملفات <span>←</span></button></div></section>
+<section id="processingPanel" class="ap-card panel ap-processing" hidden aria-live="polite"><div class="ap-processing-head"><div><span class="ap-kicker">LOCAL WORKER</span><h3 id="processingTitle">جاري تجهيز الملفات</h3></div><strong id="overallProgress">0%</strong></div><div class="ap-progress"><span id="overallProgressBar"></span></div><p id="processingMessage">ستتم قراءة كل ملف على حدة دون تعطيل واجهة التطبيق.</p></section>
 <section id="resultsPanel" class="ap-results" hidden><div class="ap-section-head ap-results-head"><div><span class="ap-kicker">02 / REVIEW BEFORE APPROVAL</span><h2>مراجعة الملفات والأوراق</h2><p>اقتراحات أولية فقط؛ راجع المادة والعناوين والصفوف قبل أي اعتماد.</p></div><span class="ap-result-count" id="fileCount">0 ملفات</span></div><div id="fileResults" class="ap-file-list"></div><div class="ap-review-footer"><div><strong>المراجعة قبل الاعتماد</strong><p>سيُحفظ المصدر وبصمته، ثم تُجهز نسخة مستقلة لكل مادة. تبقى النتائج قيد المراجعة حتى حل المطابقات والأخطاء وتوثيق المعلم.</p></div><button id="stageFiles" type="button" class="ap-primary" disabled>حفظ المصادر وتجهيز الاستيراد <span>←</span></button></div></section>
 <section id="importsPanel" class="ap-results" hidden>
  <div class="ap-section-head ap-results-head"><div><span class="ap-kicker">03 / SAVED IMPORTS</span><h2>الاستيرادات المحفوظة</h2><p>تظهر هنا نسخ المواد وحالة مراجعتها في الفترة المحددة.</p></div><button id="refreshImports" type="button" class="ap-secondary">تحديث القائمة</button></div>
  <div id="importsList" class="ap-file-list"></div>
  <div id="importDetailPanel" class="ap-card panel"" hidden></div>
 </section>
-<section id="studentHistoryPanel" class="ap-card panel" ap-history-panel">
+<section id="studentHistoryPanel" class="ap-card panel ap-history-panel">
  <div class="ap-card-title"><span class="ap-icon ap-icon-gold">◎</span><div><h3>السجل الأكاديمي المتصل للطالب</h3><p>تتبّع أداء الطالب عبر الصفوف التاسع والعاشر والحادي عشر والثاني عشر، مع الاحتفاظ بأسماء وشعب كل فترة كما سُجلت.</p></div></div>
  <div class="ap-history-search">
   <label>تصفية اختيارية حسب الشعبة<select id="historyClass"><option value="">جميع الشعب المصرح بها</option></select></label>
@@ -313,7 +313,7 @@
   <button id="loadMoreHistory" class="ap-secondary" type="button" hidden>عرض سجلات أقدم</button>
  </div>
 </section>
-<section id="academicSubjectsPanel" class="ap-card panel" ap-admin-subjects" hidden>
+<section id="academicSubjectsPanel" class="ap-card panel ap-admin-subjects" hidden>
  <div class="ap-card-title"><span class="ap-icon ap-icon-gold">◈</span><div><h3>دليل المواد والأسماء البديلة</h3><p>ضبط أسماء المواد والمرادفات ومزامنتها مع الجدول المدرسي لتوجيه الاستيراد والمطابقة.</p></div></div>
  <div class="ap-subject-create">
   <div><strong>إضافة مادة أو تحديث أسمائها البديلة</strong><small>تُستخدم أسماء المادة والبدائل للتعرف على ملفات النتائج وربطها بالمادة الصحيحة.</small></div>
@@ -322,7 +322,7 @@
   <div class="ap-subject-actions"><button id="addAcademicSubject" class="ap-secondary" type="button">حفظ المادة</button><button id="syncSubjectsFromTimetable" class="ap-secondary" type="button">مزامنة المواد من الجدول المدرسي</button></div>
  </div>
 </section>
-<section id="academicAccessPanel" class="ap-card panel" ap-access-panel" hidden aria-hidden="true"></section>
+<section id="academicAccessPanel" class="ap-card panel ap-access-panel" hidden aria-hidden="true"></section>
 <nav id="apMobileNav" class="mob-bar no-print" aria-label="التنقل السريع في منظومة التحصيل" hidden>
  <a id="apMobOverview" class="mob-item active" href="#periodOverview" aria-current="location" aria-label="القيادة"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m3 10 9-7 9 7v10H3V10Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 20v-6h6v6" stroke="currentColor" stroke-width="1.7"/></svg><span>القيادة</span></a>
  <a id="apMobAnalytics" class="mob-item" href="#periodAnalyticsPanel" aria-label="التحليل"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 20V4m0 16h17M8 16v-5m5 5V7m5 9V3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span>التحليل</span></a>
