@@ -1,6 +1,6 @@
 // 2026-12-23: refresh the exam command shell for reserve specialty labels and period-based floor monitors.
 // 2026-12-15: remove the two legacy general reports; retain the five independent official print outputs.
-const CACHE_NAME = 'abudujana-app-v395';
+const CACHE_NAME = 'abudujana-app-v396';
 const APP_SHELL = [
   './',
   './index.html',
