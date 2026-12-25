@@ -204,6 +204,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261224050000_academic_performance_explicit_read_scopes.sql
       - name: Enable optional class filtering and partial student name search
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261225101700_academic_performance_student_search_flexible_query.sql
+      - name: Fix normalized pass thresholds and grade-prefix matching for slash-delimited class codes
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261225121500_academic_performance_normalized_pass_and_grade_filter.sql
       - name: Verify RLS, private source storage, immutable snapshots, RPC grants, matching, approval, identity and version replacement
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/academic_performance_schema_test.sql
       - name: Verify delegated read scope and legacy teacher write-grant isolation
