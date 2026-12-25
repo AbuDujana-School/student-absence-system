@@ -1831,3 +1831,80 @@ body.ap-sidebar-open .ap-sidebar {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
+
+/* ============================================================================
+   12. FOLLOW-UP COMPATIBILITY FIXES
+   Keep desktop navigation visible, contain the off-canvas drawer on phones,
+   and guarantee readable dark-mode form controls/history candidates.
+   ============================================================================ */
+html,
+body {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+@media (min-width: 1101px) {
+  .ap-shell {
+    padding-inline-start: min(304px, 27vw);
+  }
+
+  .ap-sidebar {
+    width: min(304px, 27vw);
+    height: 100vh;
+    height: 100dvh;
+    visibility: visible;
+    transform: translateX(0);
+  }
+
+  .ap-sidebar.is-open,
+  body.ap-sidebar-open .ap-sidebar {
+    visibility: visible;
+    transform: translateX(0);
+  }
+}
+
+@media (max-width: 1100px) {
+  .ap-shell {
+    padding-inline-start: 0;
+  }
+
+  .ap-sidebar {
+    visibility: hidden;
+    transform: translateX(104%);
+  }
+
+  .ap-sidebar.is-open,
+  body.ap-sidebar-open .ap-sidebar {
+    visibility: visible;
+    transform: translateX(0);
+  }
+}
+
+:root[data-theme="dark"] .ap-card :is(input, select, textarea):not([type="checkbox"]):not([type="file"]),
+:root[data-theme="dark"] .ap-results :is(input, select, textarea):not([type="checkbox"]):not([type="file"]) {
+  color: #EEF4F6 !important;
+  background-color: #132C3F !important;
+  border-color: #456274;
+  color-scheme: dark;
+}
+
+:root[data-theme="dark"] .ap-history-candidate,
+:root[data-theme="dark"] .ap-history-record {
+  color: #EEF4F6;
+  background-color: #132C3F;
+  border-color: #355466;
+}
+
+:root[data-theme="dark"] .ap-history-candidate strong,
+:root[data-theme="dark"] .ap-history-candidate span,
+:root[data-theme="dark"] .ap-history-record strong,
+:root[data-theme="dark"] .ap-history-record span {
+  color: #EEF4F6;
+}
+
+:root[data-theme="dark"] .ap-history-candidate:hover,
+:root[data-theme="dark"] .ap-history-candidate:focus-visible {
+  color: #FFFFFF;
+  background-color: #194044;
+  border-color: #70B49F;
+}
