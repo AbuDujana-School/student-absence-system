@@ -559,6 +559,8 @@ test("mobile workspace preserves the school identity and fits narrow phone width
   expect(layout.menu.width).toBeGreaterThanOrEqual(40);
   expect(layout.menu.height).toBeGreaterThanOrEqual(40);
   expect(layout.status.right).toBeLessThanOrEqual(layout.context.left+1);
+  expect(layout.context.right).toBeLessThanOrEqual(layout.width+1);
+  expect(layout.status.left).toBeGreaterThanOrEqual(-1);
  }
 });
 
@@ -566,26 +568,31 @@ test("premium academic workspace adapts its navigation and mobile side drawer ac
  await page.setViewportSize({width:1440,height:960});
  await page.goto(origin+"/academic-performance/academic-performance.html");
  await expect(page.locator(".ap-sidebar")).toBeVisible();
- await expect(page.locator("#apNavOverview")).toBeVisible();
- await expect(page.locator("#apSidebarToggle")).toBeHidden();
- const pageOrder=await page.evaluate(()=>{
-  const ids=["academicContextPanel","periodOverview","periodAnalyticsPanel","academicToppersPanel","periodComparisonPanel","importWorkspace","academicFilesPanel"];
-  return ids.map(id=>Array.from(document.querySelector(".ap-main").children).indexOf(document.getElementById(id)));
- });
- expect(pageOrder.every((position,index)=>position>=0&&(index===0||pageOrder[index-1]<position))).toBe(true);
- const desktop=await page.evaluate(()=>({
-  sidebarPosition:getComputedStyle(document.querySelector(".ap-sidebar")).position,
-  sidebarHeight:document.querySelector(".ap-sidebar").getBoundingClientRect().height,
-  mainWidth:document.querySelector(".ap-main").getBoundingClientRect().width,
-  docWidth:document.documentElement.clientWidth,
-  scrollWidth:document.documentElement.scrollWidth
- }));
- expect(desktop.sidebarPosition).toBe("sticky");
- expect(desktop.sidebarHeight).toBeGreaterThan(700);
- expect(desktop.mainWidth).toBeGreaterThan(800);
- expect(desktop.scrollWidth).toBeLessThanOrEqual(desktop.docWidth);
-
- await page.setViewportSize({width:820,height:1180});
+  await expect(page.locator("#apNavOverview")).toBeVisible();
+  await expect(page.locator("#apSidebarToggle")).toBeVisible();
+  await expect(page.locator("#apWorkspaceNav")).toBeVisible();
+  const pageOrder=await page.evaluate(()=>{
+   const ids=["periodOverview","academicContextPanel","periodAnalyticsPanel","academicToppersPanel","periodComparisonPanel","importWorkspace","academicFilesPanel"];
+   const nodes=ids.map(id=>document.getElementById(id));
+   return nodes.every(Boolean)&&nodes.every((node,index)=>index===0||Boolean(nodes[index-1].compareDocumentPosition(node)&Node.DOCUMENT_POSITION_FOLLOWING));
+  });
+  expect(pageOrder).toBe(true);
+  const desktop=await page.evaluate(()=>({
+   sidebarPosition:getComputedStyle(document.querySelector(".ap-sidebar")).position,
+   sidebarHeight:document.querySelector(".ap-sidebar").getBoundingClientRect().height,
+   mainWidth:document.querySelector(".ap-main").getBoundingClientRect().width,
+   docWidth:document.documentElement.clientWidth,
+   scrollWidth:document.documentElement.scrollWidth
+  }));
+  expect(desktop.sidebarPosition).toBe("fixed");
+  expect(desktop.sidebarHeight).toBeGreaterThan(700);
+  expect(desktop.mainWidth).toBeGreaterThan(800);
+  expect(desktop.scrollWidth).toBeLessThanOrEqual(desktop.docWidth);
+  await page.locator("#apSidebarToggle").click();
+  await expect(page.locator("#apSidebar")).toHaveClass(/is-open/);
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#apSidebar")).not.toHaveClass(/is-open/);
+  await page.setViewportSize({width:820,height:1180});
  await expect(page.locator("#apSidebarToggle")).toBeVisible();
  const tabletClosed=await page.evaluate(()=>({
   position:getComputedStyle(document.querySelector(".ap-sidebar")).position,
@@ -1140,4 +1147,64 @@ test("General Admin beneficiary scope selector uses exact active timetable pairs
  await expect(page.locator("[data-scope-option]:visible")).toHaveCount(1);
  await page.setViewportSize({width:1440,height:900});
  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+});
+
+
+test("official awaiting-results periods show premium no-data states without invented KPI figures",async({page})=>{
+ const token="e".repeat(64),yearId="12121212-1212-4212-8212-121212121212";
+ const firstId="13131313-1313-4313-8313-131313131313",secondId="14141414-1414-4414-8414-141414141414";
+ await page.setViewportSize({width:390,height:844});
+ await page.addInitScript(value=>sessionStorage.setItem("abuDujana_appSession",value),token);
+ await page.route("**/functions/v1/academic-performance",async route=>{
+  if(route.request().method()==="OPTIONS"){
+   await route.fulfill({status:204,headers:{"access-control-allow-origin":"*","access-control-allow-methods":"POST, OPTIONS","access-control-allow-headers":"authorization, apikey, content-type"}});
+   return;
+  }
+  const body=route.request().postDataJSON();let result={};
+  if(body.action==="bootstrap")result={
+   principal:{type:"admin",name:"مدير النظام العام",is_general_admin:true},
+   capabilities:{can_view:true,can_import:true,can_approve:true,can_manage_access:true,can_view_schoolwide:true,can_view_grade_toppers:true},
+   scope:{classes:["1/9","2/9"],subjects:["اللغة العربية"],class_subjects:["1/9\u001fاللغة العربية","2/9\u001fاللغة العربية"]},
+   archive:{
+    academic_years:[{id:yearId,label:"2026/2027",status:"active"}],
+    academic_periods:[
+     {id:firstId,academic_year_id:yearId,term_code:"first",status:"awaiting_results"},
+     {id:secondId,academic_year_id:yearId,term_code:"second",status:"awaiting_results"}
+    ],
+    academic_subjects:[{id:"subject-ar",name:"اللغة العربية",aliases:[],is_active:true}],
+    school_classes:[],active_timetable:{id:"active-timetable"}
+   }
+  };
+  else if(body.action==="list_imports")result={imports:[]};
+  else if(body.action==="period_analytics")result={analytics:{
+   summary:{approved_import_count:0,total_results:0,student_count:0,subject_count:0,class_count:0,passed_results:0,failed_results:0,pass_rate:null,average_normalized_score:null,students_at_risk:0,students_at_risk_multi_subject:0},
+   classes:[],subjects:[],grade_counts:{},relative_strengths:[],relative_followups:[],top_students:[],students_at_risk:[]
+  }};
+  else if(body.action==="period_comparison")result={comparison:{
+   periods:[
+    {id:firstId,academic_year_label:"2026/2027",term_code:"first",status:"awaiting_results",student_count:0,result_count:0,subject_count:0,class_count:0,passed_results:0,failed_results:0,pass_rate:null,average_normalized_score:null},
+    {id:secondId,academic_year_label:"2026/2027",term_code:"second",status:"awaiting_results",student_count:0,result_count:0,subject_count:0,class_count:0,passed_results:0,failed_results:0,pass_rate:null,average_normalized_score:null}
+   ],subjects:[],cohort:{shared_student_count:0,union_student_count:0,overlap_rate:null}
+  }};
+  else result={};
+  await route.fulfill({status:200,headers:{"access-control-allow-origin":"*","content-type":"application/json"},body:JSON.stringify(result)});
+ });
+ await page.goto(origin+"/academic-performance/academic-performance.html");
+ await expect(page.locator("#awaitingResultsState")).toBeVisible();
+ await expect(page.locator("#awaitingResultsState")).toContainText("بانتظار النتائج الرسمية");
+ await expect(page.locator("#awaitingResultsPeriod")).toContainText("الفصل الدراسي الأول");
+ await expect(page.locator(".ap-overview-card strong")).toHaveText(["—","—","—","—"]);
+ await expect(page.locator("#apMobileNav")).toBeVisible();
+ await expect(page.locator("#apMobileNav .mob-item:visible")).toHaveCount(5);
+ const gridColumns=await page.locator("#apMobileNav").evaluate(node=>getComputedStyle(node).gridTemplateColumns);
+ expect(gridColumns.trim().split(/\s+/)).toHaveLength(5);
+ await page.getByRole("button",{name:"تحميل تحليل الفترة"}).click();
+ await expect(page.locator("#periodAnalyticsResults")).toBeVisible();
+ await expect(page.locator("#periodAnalyticsAwaiting")).toBeVisible();
+ await expect(page.locator("#periodAnalyticsData")).toBeHidden();
+ await expect(page.locator("#periodAnalyticsAwaiting")).toContainText("بانتظار النتائج الرسمية");
+ await page.getByRole("button",{name:"إنشاء المقارنة"}).click();
+ await expect(page.locator("#periodComparisonAwaiting")).toBeVisible();
+ await expect(page.locator("#periodComparisonData")).toBeHidden();
+ await expect(page.locator("#periodComparisonAwaiting")).toContainText("بانتظار النتائج الرسمية");
 });

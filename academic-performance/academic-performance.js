@@ -160,7 +160,7 @@ function option(label,value,disabled=false){
 }
 function termStatusLabel(status){
  return({
-  awaiting_results:"بانتظار النتائج",
+  awaiting_results:"بانتظار النتائج الرسمية",
   importing:"استيراد جارٍ",
   review:"قيد المراجعة",
   approved:"معتمد",
@@ -234,6 +234,14 @@ function applyLiveBootstrap(data){
     (href==="#periodComparisonPanel"&&!canView)||
     (href==="#academicToppersPanel"&&(!canView||!canViewToppers))||
     (href==="#academicSubjectsPanel"&&!canManage)||href==="#academicAccessPanel";
+  }
+ }
+ const mobileNav=$("apMobileNav");
+ if(mobileNav){
+  mobileNav.hidden=!canView;
+  for(const link of mobileNav.querySelectorAll("a[href^='#']")){
+   const target=document.getElementById(link.getAttribute("href").slice(1));
+   link.hidden=!canView||target?.hidden===true;
   }
  }
  const years=Array.isArray(data?.archive?.academic_years)?data.archive.academic_years:[];
@@ -328,6 +336,7 @@ async function loadAcademicBootstrap(){
   const data=await academicRequest("bootstrap");
   if(data?.capabilities?.can_view!==true)throw new Error("لا تملك صلاحية دخول منظومة التحصيل الدراسي.");
   applyLiveBootstrap(data);
+  renderPeriodOverview();
  }catch(error){
   $("apiConnectionStatus").textContent="تعذر تحميل النطاق الأكاديمي — المعاينة فقط";
   $("apiConnectionStatus").setAttribute("data-state","error");
@@ -1552,6 +1561,18 @@ function renderPeriodTrend(periods){
 
 function renderPeriodComparison(data){
  const comparison=data||{},periods=Array.isArray(comparison.periods)?comparison.periods:[],cohort=comparison.cohort||{};
+ const noResults=periods.length>0&&periods.every(period=>Number(period.result_count||0)===0);
+ if(noResults){
+  const waiting=periods.some(period=>period.status==="awaiting_results"||
+   (liveBootstrap?.archive?.academic_periods||[]).some(item=>item.id===period.id&&item.status==="awaiting_results"));
+  showAwaitingPanel("periodComparisonAwaiting",waiting,"الفترات المختارة",
+   waiting?"لا توجد نتائج رسمية معتمدة في الفترات المختارة بعد. ستظهر المقارنة بعد وصول الكشوف واعتمادها، دون تقدير أرقام مسبقاً.":"لا توجد نتائج معتمدة قابلة للمقارنة في الفترات المختارة.");
+  $("periodComparisonData").hidden=true;
+  $("periodComparisonResults").hidden=false;
+  return;
+ }
+ $("periodComparisonAwaiting").hidden=true;
+ $("periodComparisonData").hidden=false;
  renderPeriodTrend(periods);
  const metrics=$("periodComparisonMetrics");metrics.replaceChildren();
  appendMetric(metrics,"طلاب مشتركون بين الفترتين",cohort.shared_student_count);
@@ -1567,12 +1588,14 @@ function renderPeriodComparison(data){
    let value=row[field];
    if(["pass_rate","average_normalized_score"].includes(field))value=value==null?"—":Number(value).toFixed(1)+"%";
    if(field==="term_code")value=value==="first"?"الفصل الأول":"الفصل الثاني";
+   if(field==="status")value=termStatusLabel(value);
+   if(row.status==="awaiting_results"&&["student_count","result_count"].includes(field))value="—";
    tr.append(el("td","",value==null?"—":value));
   }tbody.append(tr);}
   table.append(tbody);wrap.append(table);
  };
- renderTable("periodComparisonTable",["العام","الفصل","الطلاب","سجلات المواد","نسبة النجاح","متوسط النسب"],periods,
-  ["academic_year_label","term_code","student_count","result_count","pass_rate","average_normalized_score"]);
+ renderTable("periodComparisonTable",["العام","الفصل","حالة الفترة","الطلاب","سجلات المواد","نسبة النجاح","متوسط النسب"],periods,
+  ["academic_year_label","term_code","status","student_count","result_count","pass_rate","average_normalized_score"]);
  renderTable("periodComparisonSubjects",["العام","الفصل","المادة","الشعبة","الطلاب","نسبة النجاح","متوسط النسب"],comparison.subjects||[],
   ["academic_year_label","term_code","subject_name","class_name","student_count","pass_rate","average_normalized_score"]);
  $("periodComparisonResults").hidden=false;
@@ -1589,7 +1612,9 @@ async function loadPeriodComparison(){
    comparison=data.comparison||{};periodComparisonCache.set(key,comparison);
   }
   renderPeriodComparison(comparison);
-  $("periodComparisonStatus").textContent="اكتملت المقارنة • النتائج المعتمدة الحالية فقط.";
+  $("periodComparisonStatus").textContent=(Array.isArray(comparison.periods)&&comparison.periods.length&&comparison.periods.every(period=>Number(period.result_count||0)===0))
+   ?"الفترات المختارة بانتظار وصول النتائج الرسمية واعتمادها."
+   :"اكتملت المقارنة • النتائج المعتمدة الحالية فقط.";
  }catch(error){$("periodComparisonResults").hidden=true;$("periodComparisonStatus").textContent=error?.message||"تعذر إعداد المقارنة.";}
  finally{$("loadPeriodComparison").disabled=false;}
 }
@@ -1767,6 +1792,16 @@ window.addEventListener("afterprint",()=>document.body.classList.remove("ap-prin
 
 function renderPeriodAnalytics(data){
  const analytics=data||{},summary=analytics.summary||{};
+ if(Number(summary.total_results||0)===0){
+  const waiting=selectedAcademicPeriod()?.status==="awaiting_results";
+  showAwaitingPanel("periodAnalyticsAwaiting",waiting,awaitingPeriodLabel(),
+   waiting?"لم تصل النتائج الرسمية المعتمدة لهذه الفترة بعد. ستظهر المؤشرات والتوزيعات بعد مراجعة الكشوف واعتمادها.":"لا توجد نتائج معتمدة في الفترة أو الشعبة المحددة.");
+  $("periodAnalyticsData").hidden=true;
+  $("periodAnalyticsResults").hidden=false;
+  return;
+ }
+ $("periodAnalyticsAwaiting").hidden=true;
+ $("periodAnalyticsData").hidden=false;
  const metrics=$("periodAnalyticsMetrics");metrics.replaceChildren();
  appendMetric(metrics,"الطلاب",summary.student_count);
  appendMetric(metrics,"سجلات المواد",summary.total_results);
@@ -1837,11 +1872,35 @@ async function loadPeriodAnalytics(){
    analytics=data.analytics||{};periodAnalyticsCache.set(cacheKey,analytics);
   }
   renderPeriodAnalytics(analytics);
-  $("periodAnalyticsStatus").textContent="تحليل الفترة جاهز • يحتسب النسخ المعتمدة الحالية فقط.";
+  $("periodAnalyticsStatus").textContent=Number(analytics.summary?.total_results||0)===0
+   ?(selectedAcademicPeriod()?.status==="awaiting_results"?"الفترة بانتظار وصول النتائج الرسمية واعتمادها.":"لا توجد نتائج معتمدة في هذا النطاق.")
+   :"تحليل الفترة جاهز • يحتسب النسخ المعتمدة الحالية فقط.";
  }catch(error){$("periodAnalyticsResults").hidden=true;$("periodAnalyticsStatus").textContent=error?.message||"تعذر تحميل تحليل الفترة.";}
  finally{$("loadPeriodAnalytics").disabled=false;}
 }
 
+function selectedAcademicPeriod(){
+ const periodId=$("academicTerm")?.value;
+ return (liveBootstrap?.archive?.academic_periods||[]).find(period=>period.id===periodId)||null;
+}
+function awaitingPeriodLabel(period=selectedAcademicPeriod()){
+ if(!period)return $("academicTerm")?.selectedOptions?.[0]?.textContent||"الفترة المحددة";
+ const year=(liveBootstrap?.archive?.academic_years||[]).find(item=>item.id===period.academic_year_id)?.label||"";
+ const term=period.term_code==="first"?"الفصل الدراسي الأول":"الفصل الدراسي الثاني";
+ return [year,term].filter(Boolean).join(" — ");
+}
+function showAwaitingPanel(id,waiting,periodLabel,copy){
+ const host=$(id);if(!host)return;
+ host.hidden=false;
+ const title=host.querySelector("[data-awaiting-title]");
+ const description=host.querySelector("[data-awaiting-copy]");
+ const period=host.querySelector("[id$='AwaitingPeriod']");
+ if(title)title.textContent=waiting?"بانتظار النتائج الرسمية":"لا توجد نتائج معتمدة في هذا النطاق";
+ if(description)description.textContent=copy||(waiting
+  ?"لم تصل نتائج رسمية معتمدة لهذه الفترة بعد. ستظهر المؤشرات بعد وصول الكشوف ومراجعتها واعتمادها."
+  :"لا توجد سجلات نتائج معتمدة يمكن عرضها في هذا النطاق حالياً.");
+ if(period)period.textContent=periodLabel||"الفترة المحددة";
+}
 function renderPeriodOverview(){
  const latest=new Map();
  for(const item of lastImports){
@@ -1853,12 +1912,17 @@ function renderPeriodOverview(){
  const rows=current.reduce((sum,item)=>sum+(Number(item.row_count)||0),0);
  const unresolved=current.reduce((sum,item)=>sum+(Number(item.ambiguous_count)||0)+(Number(item.unmatched_count)||0),0);
  const approved=current.filter(item=>item.status==="approved").length;
- $("overviewSubjects").textContent=count(current.length);
- $("overviewRows").textContent=count(rows);
- $("overviewUnmatched").textContent=count(unresolved);
- $("overviewApproved").textContent=count(approved);
+ const empty=current.length===0;
+ $("overviewSubjects").textContent=empty?"—":count(current.length);
+ $("overviewRows").textContent=empty?"—":count(rows);
+ $("overviewUnmatched").textContent=empty?"—":count(unresolved);
+ $("overviewApproved").textContent=empty?"—":count(approved);
  const selected=$("academicTerm");
  $("overviewPeriodLabel").textContent=selected?.selectedOptions?.[0]?.textContent||"الفترة المحددة";
+ const period=selectedAcademicPeriod();
+ const waiting=period?.status==="awaiting_results"&&approved===0;
+ $("awaitingResultsState").hidden=!waiting;
+ const awaitingLabel=$("awaitingResultsPeriod");if(awaitingLabel)awaitingLabel.textContent=awaitingPeriodLabel(period);
 }
 
 
@@ -2534,7 +2598,7 @@ $("includePreviousVersions")?.addEventListener("change",()=>{if(selectedHistoryS
 const academicSidebar=$("apSidebar"),academicSidebarBackdrop=$("apSidebarBackdrop"),academicSidebarToggle=$("apSidebarToggle");
 function setAcademicSidebarOpen(open){
  const wasOpen=academicSidebar?.classList.contains("is-open")===true;
- const next=Boolean(open)&&window.innerWidth<=1100;
+ const next=Boolean(open);
  academicSidebar?.classList.toggle("is-open",next);
  if(academicSidebarBackdrop)academicSidebarBackdrop.hidden=!next;
  document.body.classList.toggle("ap-sidebar-open",next);
@@ -2544,7 +2608,7 @@ function setAcademicSidebarOpen(open){
  if(next){
   const firstLink=academicSidebar?.querySelector(".ap-side-link:not([hidden])");
   firstLink?.focus({preventScroll:true});
- }else if(wasOpen&&window.innerWidth<=1100){
+ }else if(wasOpen){
   academicSidebarToggle?.focus({preventScroll:true});
  }
 }
@@ -2556,6 +2620,15 @@ document.addEventListener("keydown",event=>{
 window.addEventListener("resize",()=>{
  if(window.innerWidth>1100&&academicSidebar?.classList.contains("is-open"))setAcademicSidebarOpen(false);
 });
+
+document.querySelectorAll("#apWorkspaceNav .nav-pill,.mob-bar .mob-item").forEach(link=>link.addEventListener("click",()=>{
+ const href=link.getAttribute("href");
+ document.querySelectorAll("#apWorkspaceNav .nav-pill,.mob-bar .mob-item").forEach(item=>{
+  const active=item.getAttribute("href")===href;
+  item.classList.toggle("active",active);
+  if(active)item.setAttribute("aria-current","location");else item.removeAttribute("aria-current");
+ });
+}));
 document.querySelectorAll(".ap-side-link").forEach(link=>link.addEventListener("click",()=>{
  document.querySelectorAll(".ap-side-link").forEach(item=>{item.classList.remove("is-active");item.removeAttribute("aria-current");});
  link.classList.add("is-active");link.setAttribute("aria-current","location");
