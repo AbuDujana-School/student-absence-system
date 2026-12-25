@@ -25971,23 +25971,17 @@ test("actual-hours print restores legacy Science correction rows and preserves g
   await page.emulateMedia({ media: "screen" });
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 
-  // Export the actual report document with CSS background printing disabled.
-  // Correction fills must survive as embedded SVG vector content.
-  const previewDocumentHtml = await page.frameLocator('iframe[title="معاينة المستند الرسمي قبل الطباعة"]')
-    .locator("html").evaluate(element => element.outerHTML);
-  const pdfPage = await page.context().newPage();
-  await servePrintAssetsFromCheckout(pdfPage);
-  const pdfHtml = previewDocumentHtml.replace("<head>",
-    '<head><base href="' + APP_ORIGIN + APP_BASE + '">');
-  await pdfPage.setContent("<!doctype html>" + pdfHtml, { waitUntil: "load" });
-  await pdfPage.emulateMedia({ media: "print" });
-  const pdfBytes = await pdfPage.pdf({
-    format: "A4",
-    landscape: true,
-    printBackground: false,
-    preferCSSPageSize: true
-  });
-  expect(pdfBytes.subarray(0, 4).toString("ascii")).toBe("%PDF");
+  // Download the PDF through the same button used by the school user.
+  // The correction fill must remain vector artwork, not a screenshot.
+  const pdfDownloadPromise = page.waitForEvent("download", { timeout:45000 });
+  await page.locator("[data-preview-print]").click();
+  const pdfDownload = await pdfDownloadPromise;
+  expect(pdfDownload.suggestedFilename()).toMatch(/\.pdf$/i);
+  fs.mkdirSync("test-results", { recursive:true });
+  const pdfPath = path.join(REPO_ROOT, "test-results", "exam-hours-correction-green.pdf");
+  await pdfDownload.saveAs(pdfPath);
+  const pdfBytes = fs.readFileSync(pdfPath);
+  expect(pdfBytes.subarray(0,4).toString("ascii")).toBe("%PDF");
   const zlib = require("node:zlib");
   const rawPdf = pdfBytes.toString("latin1");
   const decodedStreams = [];
@@ -26010,10 +26004,11 @@ test("actual-hours print restores legacy Science correction rows and preserves g
       Math.abs(Number(red) - 220 / 255) < 0.01 &&
       Math.abs(Number(green) - 252 / 255) < 0.01 &&
       Math.abs(Number(blue) - 231 / 255) < 0.01);
-  expect(greenFillOperators.length, "The generated PDF must contain the correction green as vector artwork").toBeGreaterThan(0);
-  fs.mkdirSync("test-results", { recursive: true });
-  fs.writeFileSync("test-results/exam-hours-correction-green.pdf", pdfBytes);
-  await pdfPage.close();
+  expect(greenFillOperators.length, "The downloaded PDF must contain correction green as vector artwork").toBeGreaterThan(0);
+  const generated = await page.evaluate(() => window.__examOfficialPdfExportDiagnostics);
+  expect(generated.kind).toBe("hours");
+  expect(generated.pages).toBeGreaterThan(0);
+
 });
 
 
