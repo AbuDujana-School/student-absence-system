@@ -4060,6 +4060,39 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     expect(fs.statSync(imagePath).size).toBeGreaterThan(1000);
     await renderPage.close();
   }
+  // Exercise the new client-side PDF engine with every populated report type,
+  // including the release report. The browser's native page.pdf() checks above
+  // remain as independent layout baselines.
+  const officialPdfDates = ["2026/12/20", "2026/12/21", "2026/12/22"];
+  for (const [kind, html] of Object.entries(result.printDocuments)) {
+    const downloadPromise = page.waitForEvent("download", { timeout:60000 });
+    await page.evaluate(({ kind, html, dates }) =>
+      window.ExamOfficialPrintCenter.downloadHtmlAsPdf(html, kind, dates),
+      { kind, html, dates:officialPdfDates }
+    );
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toMatch(/\.pdf$/i);
+    const pdfPath = path.join(printOutput, "official-client-pdf-" + kind + ".pdf");
+    await download.saveAs(pdfPath);
+    const pdfBytes = fs.readFileSync(pdfPath);
+    expect(pdfBytes.subarray(0,4).toString("ascii")).toBe("%PDF");
+    expect(pdfBytes.length).toBeGreaterThan(1000);
+    const diagnostic = await page.evaluate(() => window.__examOfficialPdfExportDiagnostics);
+    expect(diagnostic.kind).toBe(kind);
+    expect(diagnostic.pages).toBeGreaterThan(0);
+    if (kind === "matrix") {
+      const intendedPages = (html.match(/<section class="om-page\b/g) || []).length;
+      expect(diagnostic.pages, "The generated matrix PDF must preserve every intended sheet without spill pages").toBe(intendedPages);
+    }
+    if (kind === "summary") {
+      expect(diagnostic.pages, "The generated summary PDF must remain one A4 page").toBe(1);
+    }
+    if (kind === "signature") {
+      const intendedPages = (html.match(/<section class="os-page"/g) || []).length;
+      expect(diagnostic.pages, "The generated daily signature PDF must preserve its exact page count").toBe(intendedPages);
+    }
+  }
+
   // Generate the general reference matrix with a 64-teacher school roster
   // and send that exact HTML through Chromium's real landscape-A4 PDF pipeline.
   const matrix64Markup = await page.evaluate(() => {
@@ -7297,8 +7330,8 @@ test("hours preview recovers when an embedded browser ignores iframe srcdoc", as
   await expect(dialog).toHaveCount(0);
 });
 
-test("all populated official reports preview and download PDFs on a mobile viewport with the full school-size fixture", async ({ page }) => {
-  test.setTimeout(240000);
+test("all populated official reports preview on a mobile viewport with the full school-size fixture", async ({ page }) => {
+  test.setTimeout(120000);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.clock.setFixedTime(new Date("2026-12-20T04:00:00.000Z"));
   await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
@@ -7348,16 +7381,6 @@ test("all populated official reports preview and download PDFs on a mobile viewp
     const reportRoot = frame.locator("#official-exam-print-root").first();
     await expect(reportRoot).toBeVisible({ timeout: 15000 });
     await reportRoot.screenshot({ path: path.join(REPO_ROOT, "test-results", "exam-control-visual-check", `mobile-report-${kind}.png`) });
-    const pdfDownloadPromise = page.waitForEvent("download", { timeout:60000 });
-    await page.locator("[data-preview-print]").click();
-    const pdfDownload = await pdfDownloadPromise;
-    expect(pdfDownload.suggestedFilename()).toMatch(/\.pdf$/i);
-    const pdfPath = path.join(REPO_ROOT, "test-results", `mobile-report-${kind}.pdf`);
-    await pdfDownload.saveAs(pdfPath);
-    expect(fs.readFileSync(pdfPath).subarray(0,4).toString("ascii")).toBe("%PDF");
-    const pdfDiagnostic = await page.evaluate(() => window.__examOfficialPdfExportDiagnostics);
-    expect(pdfDiagnostic.kind).toBe(kind);
-    expect(pdfDiagnostic.pages).toBeGreaterThan(0);
     await page.locator("[data-preview-close]").click();
     await expect(dialog).toHaveCount(0);
     await expect(page.locator("#modal-print-center")).toBeVisible();
