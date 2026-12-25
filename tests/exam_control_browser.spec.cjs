@@ -25925,7 +25925,7 @@ test("actual-hours print restores legacy Science correction rows and preserves g
       physics: datesFor("legacy-hours-physics"),
       chemistry: datesFor("legacy-hours-chemistry"),
       biology: datesFor("legacy-hours-biology"),
-      biologyGreenCells: [...biologyRow.matchAll(/<td class="oh-correction-day"([^>]*)>/g)]
+      biologyGreenCells: [...biologyRow.matchAll(/<td class="[^"]*(?:oh-correction-day|has-correction)[^"]*"([^>]*)>/g)]
         .filter(match => match[1].includes('data-correction-day="true"') &&
           match[1].includes("background-color:#dcfce7!important")).length
     };
