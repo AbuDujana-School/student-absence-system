@@ -8383,7 +8383,19 @@ async function robustUpsert(table, rows, onConflictCols, chunkSize = 200) {
   }
 }
 
-const APP_DATA_GATEWAY_READ_TABLES = new Set(["students", "attendance", "behaviors", "duty_reports"]);
+const APP_DATA_GATEWAY_READ_TABLES = new Set(["students", "attendance", "behaviors", "teachers", "school_settings", "duty_reports"]);
+
+function canReadTeacherDirectory(user = activeUser) {
+  if (!user) return false;
+  const permissions = user.permissions && typeof user.permissions === "object" ? user.permissions : {};
+  const generalAdmin = isGeneralAdminUser(user);
+  const delegatedFullAdmin = user.type === "teacher" && permissions.admin === true && permissions.additionalAdmin !== true;
+  const additionalAdminDirectory = user.type === "admin" && user.name !== "مدير النظام العام" &&
+    (permissions.teachers === true || permissions.users === true);
+  const explicitlyDelegatedDirectory = user.type === "custom" &&
+    (permissions.teachers === true || permissions.users === true);
+  return generalAdmin || delegatedFullAdmin || additionalAdminDirectory || explicitlyDelegatedDirectory;
+}
 
 function canReadAppDataGatewayTable(tableName) {
   const user = activeUser;
@@ -8430,7 +8442,8 @@ async function fetchAllPaginated(tableName, selectCols = '*', pageSize = 1000) {
         table: tableName,
         offset,
         limit: gatewayPageSize,
-        ...(adminRecordsCenterRead ? { admin_records_center: true } : {})
+        ...(adminRecordsCenterRead ? { admin_records_center: true } : {}),
+        ...(tableName === "teachers" && canReadTeacherDirectory(activeUser) ? { teacher_directory: true } : {})
       }, token);
       if (!Array.isArray(result?.rows)) throw new Error("استجابة بوابة قراءة بيانات المدرسة غير صالحة.");
       allRows.push(...result.rows);
@@ -9312,6 +9325,80 @@ function getChangedAppSyncTables(nextManifest, hasSnapshot, localStorageFallback
   return changed;
 }
 
+function hasCompleteOfflineCredentialSnapshot(teacherRows, snapshot) {
+  if (!Array.isArray(teacherRows) || !Array.isArray(snapshot?.rows)) return false;
+  const expectedNames = new Set((teacherRows || [])
+    .filter(row => ["teacher", "custom"].includes(row?.role || "teacher"))
+    .map(row => String(row?.name || "").trim())
+    .filter(Boolean));
+  const returnedRows = new Map((snapshot.rows || []).map(row => [String(row?.name || "").trim(), row]));
+  if (returnedRows.size !== snapshot.rows.length || returnedRows.size !== expectedNames.size) return false;
+  for (const name of expectedNames) {
+    const row = returnedRows.get(name);
+    if (!row || typeof row.pin_hash !== "string" || !row.pin_hash.trim() ||
+        typeof row.pin_salt !== "string" || !row.pin_salt.trim()) return false;
+  }
+  return typeof snapshot.admin_pin?.hash === "string" && !!snapshot.admin_pin.hash.trim() &&
+    typeof snapshot.admin_pin?.salt === "string" && !!snapshot.admin_pin.salt.trim();
+}
+
+// Build verifier lookups without ever putting PIN material back into generic
+// gateway responses. Only the authorized general-administrator snapshot may
+// refresh the shared-device cache; all other accounts preserve existing hashes.
+function buildOfflineCredentialByName(teacherRows, offlineCredentialSnapshot, currentDb) {
+  const cached = new Map();
+  for (const row of [...(currentDb.teachers || []), ...(currentDb.customUsers || [])]) {
+    if (row?.name) cached.set(row.name, row);
+  }
+  const refreshed = new Map((offlineCredentialSnapshot?.rows || []).map(row => [row.name, row]));
+  const credentials = new Map();
+  for (const row of teacherRows || []) {
+    if (!row?.name || !["teacher", "custom"].includes(row.role || "teacher")) continue;
+    const cachedCredential = cached.get(row.name);
+    const refreshedCredential = offlineCredentialSnapshot ? refreshed.get(row.name) : null;
+    credentials.set(row.name, {
+      pin_hash: refreshedCredential?.pin_hash || cachedCredential?.pin_hash || null,
+      pin_salt: refreshedCredential?.pin_salt || cachedCredential?.pin_salt || null
+    });
+  }
+  return credentials;
+}
+
+function mergeOwnTeacherDirectoryRow(teacherRows, user, currentDb, offlineCredentialByName) {
+  const teachers = [...(currentDb.teachers || [])];
+  const customUsers = [...(currentDb.customUsers || [])];
+  const row = (teacherRows || []).find(item => item?.name === user?.name);
+  if (!row || !user?.name) return { teachers, customUsers };
+  const credential = offlineCredentialByName.get(row.name) || { pin_hash: null, pin_salt: null };
+  if (row.role === "custom" || user.type === "custom") {
+    const index = customUsers.findIndex(item => item.name === row.name);
+    const existing = index >= 0 ? customUsers[index] : null;
+    const updated = {
+      ...(existing || {}),
+      name: row.name,
+      ...credential,
+      permissions: row.permissions || existing?.permissions || {}
+    };
+    if (index >= 0) customUsers[index] = updated;
+    else customUsers.push(updated);
+  } else {
+    const index = teachers.findIndex(item => item.name === row.name);
+    const existing = index >= 0 ? teachers[index] : null;
+    const permissions = row.permissions || existing?.permissions || {};
+    const mustChange = permissions.mustChangePin === true || row.must_change_pin === true;
+    const updated = {
+      ...(existing || {}),
+      name: row.name,
+      ...credential,
+      mustChangePin: mustChange,
+      permissions: { ...permissions, mustChangePin: mustChange }
+    };
+    if (index >= 0) teachers[index] = updated;
+    else teachers.push(updated);
+  }
+  return { teachers, customUsers };
+}
+
 async function loadSystemDataFromCloud() {
   // Defense in depth: callers outside the normal login flow must not trigger
   // school-table reads while the application has no authenticated principal.
@@ -9441,10 +9528,22 @@ async function loadSystemDataFromCloud() {
     // Avoid seven concurrent Supabase JS requests competing for the same auth
     // session/lock queue. Each read remains independently paginated and the
     // complete sequence is still bounded by the shared sync timeout.
+    let offlineCredentialSnapshot = null;
     const [classesData, studentsData, teachersData, attendanceData, behaviorsData, settingsData, drData] = await withAppSyncTimeout((async () => {
       const classes = shouldLoad('classes') ? await fetchAllPaginated('classes', 'name') : null;
       const students = shouldLoad('students') ? await fetchAllPaginated('students', 'class_name, student_name') : null;
-      const teachers = shouldLoad('teachers') ? await fetchAllPaginated('teachers', 'name,role,pin_hash,pin_salt,permissions,must_change_pin') : null;
+      // Generic teacher reads return only safe directory metadata. Credential verifiers
+      // are refreshed separately for the general administrator so the existing
+      // shared-device offline login snapshot remains complete.
+      const teachers = shouldLoad('teachers') ? await fetchAllPaginated('teachers', 'name,role,permissions,must_change_pin') : null;
+      if (shouldLoad('teachers') && isGeneralAdminUser(activeUser)) {
+        const token = appAuthSession?.token || readAppAuthToken();
+        if (!token) throw new Error("انتهت جلسة المدير قبل تحديث نسخة الدخول دون اتصال.");
+        offlineCredentialSnapshot = await appAuthRequest({ action: "app_offline_login_credentials_read" }, token);
+        if (!hasCompleteOfflineCredentialSnapshot(teachers, offlineCredentialSnapshot)) {
+          throw new Error("لم تتطابق نسخة التحقق دون اتصال مع دليل المعلمين الكامل؛ احتُفظت الحسابات المحلية كما هي.");
+        }
+      }
       const attendance = shouldLoad('attendance') ? await fetchAllPaginated('attendance', 'record_key,date_str,class_name,teacher_name,period,records,updated_at') : null;
       const behaviors = shouldLoad('behaviors') ? await fetchAllPaginated('behaviors', 'record_key,date_str,class_name,teacher_name,period,records,updated_at') : null;
       const settings = shouldLoad('school_settings') ? await fetchAllPaginated('school_settings', 'key,value') : null;
@@ -9461,6 +9560,10 @@ async function loadSystemDataFromCloud() {
     const loadedClassCount = shouldLoad('classes') ? classesData.length : (db.classes || []).length;
     if (shouldLoad('students') && rosterReadExpected && loadedClassCount > 0 && studentsData.length === 0) {
       throw new Error('لم تصل أسماء الطلاب من الخادم؛ احتفظ النظام بالقائمة المحلية ولم يغيّر أي سجل غياب أو سلوك.');
+    }
+    if (shouldLoad('teachers') && teachersData.length === 0 &&
+        ((db.teachers || []).length > 0 || (db.customUsers || []).length > 0)) {
+      throw new Error('لم يصل دليل المعلمين من الخادم؛ احتفظ النظام بحسابات الدخول المحلية ولم يمسح أي PIN محفوظ.');
     }
 
     if (fullSync) {
@@ -9520,23 +9623,39 @@ async function loadSystemDataFromCloud() {
 
     if (shouldLoad('teachers')) {
       console.info('[AUTH_TRACE] sync:map-teachers:start');
-      db.teachers = teachersData.filter(t => (t.role || 'teacher') === 'teacher').map(t => {
-        const p = t.permissions || {};
-        const mustChange = p.mustChangePin === true || t.must_change_pin === true;
-        return {
+      const offlineCredentialByName = buildOfflineCredentialByName(teachersData, offlineCredentialSnapshot, db);
+      if (canReadTeacherDirectory(activeUser)) {
+        db.teachers = teachersData.filter(t => (t.role || 'teacher') === 'teacher').map(t => {
+          const p = t.permissions || {};
+          const mustChange = p.mustChangePin === true || t.must_change_pin === true;
+          return {
+            name: t.name,
+            pin_hash: null,
+            pin_salt: null,
+            mustChangePin: mustChange,
+            permissions: { ...p, mustChangePin: mustChange }
+          };
+        }).map(t => ({
+          ...t,
+          ...(offlineCredentialByName.get(t.name) || { pin_hash: null, pin_salt: null })
+        }));
+        db.customUsers = teachersData.filter(t => t.role === 'custom').map(t => ({
           name: t.name,
-          pin_hash: t.pin_hash || null,
-          pin_salt: t.pin_salt || null,
-          mustChangePin: mustChange,
-          permissions: { ...p, mustChangePin: mustChange }
-        };
-      });
-      db.customUsers = teachersData.filter(t => t.role === 'custom').map(t => ({
-        name: t.name,
-        pin_hash: t.pin_hash || null,
-        pin_salt: t.pin_salt || null,
-        permissions: t.permissions || {}
-      }));
+          pin_hash: null,
+          pin_salt: null,
+          permissions: t.permissions || {}
+        })).map(u => ({
+          ...u,
+          ...(offlineCredentialByName.get(u.name) || { pin_hash: null, pin_salt: null })
+        }));
+        if (offlineCredentialSnapshot?.admin_pin?.hash && offlineCredentialSnapshot?.admin_pin?.salt) {
+          db.adminPin = { hash: offlineCredentialSnapshot.admin_pin.hash, salt: offlineCredentialSnapshot.admin_pin.salt };
+        }
+      } else {
+        const ownDirectory = mergeOwnTeacherDirectoryRow(teachersData, activeUser, db, offlineCredentialByName);
+        db.teachers = ownDirectory.teachers;
+        db.customUsers = ownDirectory.customUsers;
+      }
       console.info('[AUTH_TRACE] sync:map-teachers:done', { teachers: db.teachers.length, customUsers: db.customUsers.length });
     }
 
