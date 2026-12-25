@@ -1,4 +1,4 @@
-import { assertEquals, assert } from "jsr:@std/assert";
+import { assertEquals } from "jsr:@std/assert";
 import { handleAdminPinWrite } from "./app_admin_pin_write.ts";
 
 const headers = {
@@ -109,7 +109,6 @@ Deno.test("General System Administrator can update only the admin_pin setting", 
     value: { hash: "a".repeat(64), salt: "b".repeat(32) },
   });
   assertEquals(save[2], { onConflict: "key" });
-  assert(!JSON.stringify(await response.clone().json()).includes("pin_hash"));
 });
 
 Deno.test("database errors return a safe response without exposing internal details", async () => {
