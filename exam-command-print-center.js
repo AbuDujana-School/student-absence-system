@@ -4391,139 +4391,9 @@
 
   function printOfficialFromSnapshot(kind) {
     if (printing) return false;
-    // Official print always generates and downloads a local PDF Blob.
-    var dates = printDatesFromControls();
-    if (!dates.length) { notify('لا توجد أيام اختبارات فعلية ضمن نطاق الطباعة المحدد.'); return false; }
-    var access = accessGate(kind);
-    if (!access.ok) { notify(access.message); return false; }
-    if (kind === 'matrix' && !checkMatrixGate(activeRecords(dates))) return false;
-    if (kind === 'signature' && !canPrintSignatureDates(dates)) return false;
-    if (kind === 'comprehensive' && !canPrintSignatureDates(dates)) return false;
-
-    var html = '';
-    if (kind === 'timetable') html = timetableHtml(dates);
-    else if (kind === 'matrix') html = matrixHtml(dates);
-    else if (kind === 'hours') html = hoursHtml(dates);
-    else if (kind === 'summary') html = summaryHtml(dates);
-    else if (kind === 'signature') html = signatureHtml(dates);
-    else if (kind === 'comprehensive') html = comprehensiveReportHtml(dates);
-    else if (kind === 'release') html = releaseHtml(dates);
-    if (!html) { notify('لا توجد سجلات فعلية مناسبة لهذا المستند في نطاق التاريخ المحدد.'); return false; }
-
-    var printModal = document.getElementById('modal-print-center');
-    if (printModal) {
-      printModal.classList.add('hidden');
-      printModal.style.removeProperty('display');
-    }
-
-    // Print in a dedicated document. Printing the parent control-room page allowed
-    // legacy #print-area content and live committee cards to leak into official PDFs.
-    var landscape = paperIsLandscape(kind);
-    var margin = pageMarginFor(kind);
-    var documentTitle = officialDocumentTitle(kind);
-    var frame = document.createElement('iframe');
-    frame.title = 'مستند الاختبارات الرسمي للطباعة';
-    frame.setAttribute('aria-hidden','true');
-    frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:1px;height:1px;border:0;opacity:0;pointer-events:none;';
-    var pageRules = kind === 'matrix'
-      ? '@page{size:297mm 210mm;margin:4.5mm;}@media print{@page{size:297mm 210mm;margin:4.5mm;}}'
-      : '@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:'+margin+';}@media print{@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:'+margin+';}}';
-    
-    var source = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+'<title>'+esc(documentTitle)+'</title><style>'+pageRules+printCss()+'</style></head><body class="exam-official-print-mode"><main id="'+ROOT_ID+'" class="official-print-root" dir="rtl">'+html+'</main></body></html>';
-    var cleaned = false;
-    var printStarted = false;
-    var printFontsPending = false;
-    var printFontsFinished = false;
-    var cleanupTimer = null;
-    var reportPrintDocument = null;
-    var reportPreviousTitle = null;
-    var cleanup = function () {
-      if (cleaned) return;
-      cleaned = true;
-      if (kind === 'hours' && reportPrintDocument && reportPreviousTitle !== null) {
-        try { reportPrintDocument.title = reportPreviousTitle; } catch (_) {}
-        reportPrintDocument = null;
-        reportPreviousTitle = null;
-      }
-      if (cleanupTimer !== null) {
-        root.clearTimeout(cleanupTimer);
-        cleanupTimer = null;
-      }
-      printing = false;
-      frame.removeEventListener('load',onFrameLoad);
-      try { frame.contentWindow && frame.contentWindow.removeEventListener('afterprint',cleanup); } catch (_) {}
-      try { frame.remove(); } catch (_) {}
-    };
-    var onFrameLoad = function () {
-      if (cleaned || printStarted) return;
-      try {
-        var printDocument = frame.contentDocument;
-        // Ignore the iframe's initial about:blank load. It can fire before
-        // srcdoc is committed and would otherwise print an empty PDF.
-        if (!printDocument || printDocument.URL === 'about:blank' || printDocument.readyState !== 'complete') return;
-        var printableRoot = printDocument.getElementById(ROOT_ID);
-        if (!printableRoot || !printableRoot.children.length || !val(printableRoot.textContent)) {
-          cleanup();
-          notify('لم يصل محتوى الكشف إلى مستند الطباعة. أعد المحاولة بعد اكتمال تجهيز الكشف.','error');
-          return;
-        }
-        if (!printFontsFinished && printDocument.fonts && printDocument.fonts.ready) {
-          if (!printFontsPending) {
-            printFontsPending = true;
-            printDocument.fonts.ready.then(function () {
-              printFontsPending = false;
-              printFontsFinished = true;
-              onFrameLoad();
-            }).catch(function () {
-              printFontsPending = false;
-              printFontsFinished = true;
-              onFrameLoad();
-            });
-          }
-          return;
-        }
-        printStarted = true;
-        var previousTitle = printDocument.title;
-        if (kind === 'hours') {
-          // The hours report alone uses its exact prescribed filename and restores
-          // the prior title from the afterprint cleanup, never from a fixed delay.
-          reportPrintDocument = printDocument;
-          reportPreviousTitle = previousTitle;
-        }
-        printDocument.title = documentTitle;
-        frame.contentWindow.addEventListener('afterprint',cleanup,{once:true});
-        frame.contentWindow.focus();
-        frame.contentWindow.print();
-        if (kind !== 'hours') {
-          root.setTimeout(function () {
-            try { printDocument.title = previousTitle; } catch (_) {}
-          },500);
-        }
-      } catch (error) {
-        cleanup();
-        notify('تعذرت تهيئة الطباعة: '+val(error&&error.message),'error');
-      }
-    };
-    printing = true;
-    try {
-      frame.addEventListener('load',onFrameLoad);
-      // Set the complete report before attaching the frame. The load handler
-      // also validates the committed srcdoc and ignores any empty initial load.
-      frame.srcdoc = source;
-      // The timeout belongs to this frame only. A stale timeout must never
-      // release the shared lock or remove a later print job's iframe.
-      cleanupTimer = root.setTimeout(function () {
-        if (cleaned) return;
-        cleanup();
-        notify('انتهت مهلة انتظار نافذة الطباعة. أعد المحاولة إذا لم يظهر مربع الطباعة.','error');
-      },90000);
-      document.body.appendChild(frame);
-    } catch (error) {
-      cleanup();
-      notify('تعذر فتح نافذة الطباعة: '+val(error&&error.message),'error');
-      return false;
-    }
-    return true;
+    // Every official Print action creates a PDF Blob locally and downloads it.
+    // No native print dialog or off-screen print() handoff is used.
+    return downloadOfficialPdfFromSnapshot(kind);
   }
 
   function refreshDateOptions() {
@@ -4871,7 +4741,11 @@
         root.__examPrintCenterLastAction = { kind:kind, action:previewButton ? 'preview' : 'print', source:event.__examPrintCenterSource || (isPointer ? 'pointerup' : 'window-click'), started:true, at:Date.now() };
         var succeeded = previewButton ? previewOfficial(kind) : printOfficial(kind);
         root.__examPrintCenterLastAction.succeeded = !!succeeded;
-        root.__examPrintCenterLastAction.dialogOpened = !!document.getElementById('official-print-preview-dialog');
+        root.__examPrintCenterLastAction.popupOpened = !!(previewButton && root.__examPrintCenterLastPreview &&
+          root.__examPrintCenterLastPreview.mode === 'independent-popup' &&
+          root.__examPrintCenterLastPreview.kind === kind);
+        root.__examPrintCenterLastAction.dialogOpened = root.__examPrintCenterLastAction.popupOpened ||
+          !!document.getElementById('official-print-preview-dialog');
         if (!succeeded && !root.__examPrintCenterLastAction.dialogOpened) {
           root.__examPrintCenterLastAction.reason = 'action-returned-false';
         }
