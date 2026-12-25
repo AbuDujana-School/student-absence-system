@@ -53,6 +53,9 @@ const payloadValidation = fs.readFileSync('supabase/functions/exam-control/paylo
 const edge = fs.readFileSync('supabase/functions/exam-control/index.ts', 'utf8');
 const printGates = fs.readFileSync('exam-command-print-gates.js', 'utf8');
 const officialPrintCenter = fs.readFileSync('exam-command-print-center.js', 'utf8');
+const pdfExport = fs.readFileSync('exam-command-pdf-export.js', 'utf8');
+const jsafaPdf = fs.readFileSync('assets/vendor/jsafa-pdf-0.1.1.umd.js', 'utf8');
+const pdfLib = fs.readFileSync('assets/vendor/pdf-lib-1.17.1.min.js', 'utf8');
 const browserTests = fs.readFileSync('tests/exam_control_browser.spec.cjs', 'utf8');
 const examControlIntegration = fs.readFileSync('exam-control-integration.js', 'utf8');
 const homeHtml = fs.readFileSync('index.html', 'utf8');
@@ -94,12 +97,20 @@ const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=2026
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261224-floor-monitor-reserve-checklist-1';
 const reserveManagerScriptHref = './exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1';
 const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261225-correction-green-preview-recovery-2';
+const pdfEngineScriptHref = './assets/vendor/jsafa-pdf-0.1.1.umd.js?v=20261225-pdf-engine-1';
+const pdfLibScriptHref = './assets/vendor/pdf-lib-1.17.1.min.js?v=20261225-pdf-engine-1';
+const pdfExportScriptHref = './exam-command-pdf-export.js?v=20261225-pdf-export-1';
+const pdfFontAsset = './assets/fonts/noto-sans-arabic-pdf/NotoSansArabic-wdth-wght.ttf';
 assert.ok(officialPrintCenterScriptHref.endsWith('20261225-correction-green-preview-recovery-2') &&
   officialPrintCenter.includes("root.addEventListener('touchend',dispatchPrintCenterTouch") &&
   officialPrintCenter.includes("root.addEventListener('pointerup'") &&
   officialPrintCenter.includes("if (officialAction) return;") &&
   officialPrintCenter.includes("source:'section-click'") &&
-  officialPrintCenter.includes("printWindow.print()") &&
+  officialPrintCenter.includes("function downloadOfficialPdf(kind, html, dates, controls)") &&
+  officialPrintCenter.includes("root.ExamOfficialPdfExport.download(") &&
+  officialPrintCenter.includes("frame.src = previewObjectUrl") &&
+  officialPrintCenter.includes("function onPreviewMessage(event)") &&
+  !officialPrintCenter.includes("printWindow.print()") &&
   officialPrintCenter.includes("function safeRefreshDateOptions()") &&
   officialPrintCenter.includes("function checkPreviewFrameReady()") &&
   officialPrintCenter.includes("root.setInterval(checkPreviewFrameReady,120)"),
@@ -135,8 +146,10 @@ assert.match(officialPrintCenter, /reportCommitteeMinutes\(record\)[\s\S]*?fallb
   'Missing committee duration must use the one configured report fallback.');
 assert.match(officialPrintCenter, /oh-total-progress/,
   'The hours report must include a relative total-hours progress bar.');
-assert.match(officialPrintCenter, /afterprint[\s\S]*?restoreFrameTitle/,
-  'Print preview titles must be restored through afterprint.');
+assert.ok(officialPrintCenter.includes("function downloadOfficialPdf(kind, html, dates, controls)") &&
+  officialPrintCenter.includes("action:'pdf-download'") &&
+  !officialPrintCenter.includes("afterprint"),
+  'The official print center must complete downloads through the PDF file path, not native afterprint callbacks.');
 assert.doesNotMatch(officialPrintCenter, /setTimeout\(function \(\) \{\s*try \{ previewDocument\.title = previousTitle/,
   'Print preview title restoration must not rely on a timeout.');
 const specialCommitteeScriptHref = './exam-command-special-committee.js?v=20261218-special-session-overlap-3';
@@ -375,10 +388,11 @@ assert.ok(!/if \(selectedMode === 'range'\) \{[\s\S]{0,180}renderWhatsAppDailyCo
   'Selecting a print date range must not rebuild WhatsApp report data as an unrelated side effect');
 assert.ok(officialPrintCenter.includes('function withPrintDataSnapshot(callback)') &&
   officialPrintCenter.includes('return withPrintDataSnapshot(function () { return previewOfficialFromSnapshot(kind); });') &&
-  officialPrintCenter.includes('return withPrintDataSnapshot(function () { return printOfficialFromSnapshot(kind); });'),
+  officialPrintCenter.includes('return withPrintDataSnapshot(function () { return printOfficialFromSnapshot(kind, triggerButton); });'),
   'Preview and print actions must share one active-committee snapshot for the entire report build');
-assert.ok(officialPrintCenter.includes("if (mobilePrint) return previewOfficial(kind);"),
-  'Mobile official print actions must open the visible preview rather than a hidden iframe');
+assert.ok(!officialPrintCenter.includes("if (mobilePrint) return previewOfficial(kind);") &&
+  officialPrintCenter.includes("return downloadOfficialPdf(kind, html, dates, { button:triggerButton });"),
+  'Print actions on every screen size must download a PDF rather than redirect phones to preview');
 assert.ok(!officialPrintCenter.includes('لا تفريغ') && !officialPrintCenter.includes('لم يعتمد المدير القرار بعد'),
   'Correction-release printout must use a neutral dash instead of pending/no-release wording');
 assert.ok(officialPrintCenter.includes("releaseModel(dateFilter).filter(function(row) {") &&
@@ -488,7 +502,7 @@ assert.ok(html.includes('src="' + interactiveEditorScriptHref + '"'),
 assert.ok(sw.includes("'" + interactiveEditorScriptHref + "'") &&
   sw.includes("'" + officialPrintCenterScriptHref + "'"),
   'The Service Worker must precache the exact versioned editor and print assets loaded by Exam Control');
-assert.match(sw, /const CACHE_NAME = 'abudujana-app-v396';/,
+assert.match(sw, /const CACHE_NAME = 'abudujana-app-v397';,
   'The app-shell cache must advance when versioned Exam Control assets change');
 assert.ok(html.includes('لجنتين أو أكثر في اليوم نفسه') &&
   html.includes('التوزيع الجديد لا يسمح بهذا الاستثناء'),
@@ -1465,7 +1479,7 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v396['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v397['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
 assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v254['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
@@ -1766,27 +1780,27 @@ assert.ok(sw.includes(specialCommitteeScriptHref),
 assert.ok(sw.includes(officialPrintCenterScriptHref),
   'The Service Worker must precache the official print center');
 assert.ok(officialPrintCenter.includes("var frame = document.createElement('iframe')") &&
-  officialPrintCenter.includes("frame.srcdoc = source") &&
-  officialPrintCenter.includes("frame.contentWindow.print()") &&
+  officialPrintCenter.includes("frame.src = previewObjectUrl") &&
+  officialPrintCenter.includes("root.ExamOfficialPdfExport.download(") &&
+  !officialPrintCenter.includes("frame.contentWindow.print()") &&
   officialPrintCenter.includes("size:A4 "),
-  'Official PDFs must print from an isolated A4 document so legacy control-room cards and print-area content cannot leak into the output');
+  'Preview must display a standalone HTML report while print actions generate and download PDF files locally');
 const previewBuildStart = officialPrintCenter.indexOf("function previewOfficialFromSnapshot(kind)");
-const previewSrcdocIndex = officialPrintCenter.indexOf("frame.srcdoc = source", previewBuildStart);
+const previewBlobIndex = officialPrintCenter.indexOf("frame.src = previewObjectUrl", previewBuildStart);
 const previewMountIndex = officialPrintCenter.indexOf("document.body.appendChild(dialog)", previewBuildStart);
-const directPrintStart = officialPrintCenter.indexOf("function printOfficialFromSnapshot(kind)");
-const directPrintSrcdocIndex = officialPrintCenter.indexOf("frame.srcdoc = source", directPrintStart);
-const directPrintMountIndex = officialPrintCenter.indexOf("document.body.appendChild(frame)", directPrintStart);
+const directPrintStart = officialPrintCenter.indexOf("function printOfficialFromSnapshot(kind, triggerButton)");
+const directPrintPdfIndex = officialPrintCenter.indexOf("return downloadOfficialPdf(kind, html, dates", directPrintStart);
 assert.ok(officialPrintCenter.includes("function previewOfficial(kind)") &&
-  previewBuildStart >= 0 && previewMountIndex > previewBuildStart && previewSrcdocIndex > previewMountIndex &&
-  directPrintStart >= 0 && directPrintSrcdocIndex > directPrintStart && directPrintMountIndex > directPrintSrcdocIndex &&
-  officialPrintCenter.includes("printDocument.URL === 'about:blank'") &&
-  officialPrintCenter.includes("printableRoot.children.length") &&
+  previewBuildStart >= 0 && previewMountIndex > previewBuildStart && previewBlobIndex > previewMountIndex &&
+  directPrintStart >= 0 && directPrintPdfIndex > directPrintStart &&
+  officialPrintCenter.includes("function onPreviewMessage(event)") &&
+  officialPrintCenter.includes("event.data.type === 'ready'") &&
   officialPrintCenter.includes("height:100dvh") &&
   officialPrintCenter.includes("env(safe-area-inset-top)") &&
   officialPrintCenter.includes("@media screen and (max-width:700px)") &&
   officialPrintCenter.includes("renderedRoot.style.transform = 'scale('") &&
   officialPrintCenter.includes("overscroll-behavior:contain"),
-  'Preview must attach its iframe before srcdoc navigation; direct print must commit srcdoc before mounting, reject an empty initial document, remain usable on laptop and mobile, and scale A4 to phone width');
+  'Preview must mount its Blob-backed HTML popup and use a postMessage readiness bridge; print must call the local PDF download path');
 assert.ok(officialPrintCenter.includes('function officialDocumentTitle(kind)') &&
   officialPrintCenter.includes("<title>'+esc(documentTitle)+'</title>") &&
   officialPrintCenter.includes("'الكشف العام للمراقبة واللجان'") &&
@@ -1895,8 +1909,8 @@ assert.ok(officialPrintCenter.includes('function comprehensiveReportHtml(dateFil
   officialPrintCenter.includes('صفحة ') &&
   !officialPrintCenter.includes('comprehensiveStandby') && !officialPrintCenter.includes('reserve-table'),
   'The comprehensive report must show saved floor monitors only, separately by scope, and paginate the output');
-assert.match(officialPrintCenter, /function printOfficial\(kind\)[\s\S]*?else if \(kind === 'comprehensive'\) html = comprehensiveReportHtml\(dates\)/,
-  'The comprehensive grades 9–12 report must route through the actual print action, not preview only');
+assert.match(officialPrintCenter, /function printOfficial\(kind, triggerButton\)[\s\S]*?html = comprehensiveReportHtml\(dates\)[\s\S]*?downloadOfficialPdf\(kind, html, dates/,
+  'The comprehensive grades 9–12 report must route through the actual PDF download action, not preview only');
 assert.ok(officialPrintCenter.includes("else if (kind === 'comprehensive') html = comprehensiveReportHtml(dates);") &&
   officialPrintCenter.includes('data-official-preview-kind="comprehensive"') &&
   officialPrintCenter.includes('data-official-print-kind="comprehensive"') &&
@@ -2399,12 +2413,11 @@ assert.ok(officialPrintCenter.includes("if (kind === 'matrix') return '4.5mm';")
   officialPrintCenter.includes('background:#FFF1F2!important') &&
   officialPrintCenter.includes('unicode-bidi:isolate!important'),
   'The matrix PDF keeps the complete date span within landscape A4 width with exact Arabic font, RTL layout and isolated Latin codes');
-assert.match(officialPrintCenter, /if \(kind === 'hours' && reportPrintDocument && reportPreviousTitle !== null\)[\s\S]*?reportPrintDocument\.title = reportPreviousTitle/,
-  'The hours report must restore its previous document title through the afterprint cleanup.'); 
-assert.match(officialPrintCenter, /if \(kind === 'hours'\)[\s\S]*?reportPrintDocument = printDocument;[\s\S]*?reportPreviousTitle = previousTitle;[\s\S]*?addEventListener\('afterprint',cleanup/ ,
-  'The hours report must save and restore its exact filename in the afterprint path.'); 
-assert.match(officialPrintCenter, /if \(kind !== 'hours'\)[\s\S]*?root\.setTimeout\(function \(\) \{[\s\S]*?printDocument\.title = previousTitle/,
-  'Other print-center documents must retain their existing title handling unchanged.');
+assert.ok(officialPrintCenter.includes("function downloadOfficialPdf(kind, html, dates, controls)") &&
+  officialPrintCenter.includes("filename:filename") &&
+  officialPrintCenter.includes("action:'pdf-download'") &&
+  officialPrintCenter.includes("notify('تم تنزيل ملف PDF بنجاح"),
+  'All official report types must generate named PDF files and report their download result without native print callbacks.');
 assert.ok(dayMatrixHtml.includes('<th class="om-index-head" rowspan="2">#</th>') &&
   dayMatrixHtml.includes('<th class="om-teacher-head" rowspan="2">اسم المعلم</th>') &&
   !dayMatrixHtml.includes('صفحة __PAGE__') &&
