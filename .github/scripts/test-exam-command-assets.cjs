@@ -387,8 +387,10 @@ assert.ok(!officialPrintCenter.includes("if (mobilePrint) return previewOfficial
   'Mobile official print actions must not redirect to preview instead of downloading PDF');
 assert.ok(officialPrintCenter.includes('function downloadOfficialPdfFromSnapshot(kind, existingFrame)') &&
   officialPrintCenter.includes('return downloadOfficialPdfFromSnapshot(kind);') &&
-  officialPrintCenter.includes("type: 'application/pdf'"),
-  'Official print actions must generate and download a local application/pdf Blob');
+  officialPrintCenter.includes("outputPdf('blob')") &&
+  officialPrintCenter.includes("blob.type !== 'application/pdf'") &&
+  officialPrintCenter.includes('link.download = officialPdfFilename(kind,dates)'),
+  'Official print actions must generate, validate, and download a local application/pdf Blob');
 assert.ok(!officialPrintCenter.includes('لا تفريغ') && !officialPrintCenter.includes('لم يعتمد المدير القرار بعد'),
   'Correction-release printout must use a neutral dash instead of pending/no-release wording');
 assert.ok(officialPrintCenter.includes("releaseModel(dateFilter).filter(function(row) {") &&
