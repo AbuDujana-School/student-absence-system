@@ -1076,3 +1076,65 @@ body.ap-sidebar-open { overflow: hidden; }
   .ap-topbar-context strong { max-width: 24vw; }
   .ap-topbar-meta { font-size: 7px; }
 }
+
+
+/* PR 4 — executive command center, scoped drill-down, longitudinal and cohort visuals */
+.ap-command-center{margin-top:18px;padding:18px;border:1px solid #dbe7df;border-radius:18px;background:linear-gradient(135deg,#fff,#f7f4e9);box-shadow:0 12px 28px -24px rgba(6,19,30,.3)}
+.ap-command-head{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.ap-command-head h3{margin:4px 0;color:#102B40;font-size:16px;font-weight:1000}
+.ap-command-head p{margin:4px 0;color:#6b817f;font-size:10px;line-height:1.8}
+.ap-command-head button{min-width:205px}
+.ap-command-head button:disabled{opacity:.48;cursor:not-allowed}
+.ap-command-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:13px}
+.ap-command-metrics article{padding:12px;border:1px solid #e1e8df;border-radius:12px;background:#fff}
+.ap-command-metrics span{display:block;color:#687e7c;font-size:10px;font-weight:800}
+.ap-command-metrics strong{display:block;margin-top:7px;color:#0D6B57;font-size:21px;font-weight:1000;font-variant-numeric:tabular-nums}
+.ap-command-note{margin:11px 0 0;padding:10px 12px;border-inline-start:3px solid #C49A4A;border-radius:7px;background:#fbf8ef;color:#596f70;font-size:10px;line-height:1.9}
+.hm-tile{width:100%;min-height:42px;cursor:pointer;font:inherit;transition:transform .16s,box-shadow .16s}
+.hm-tile:hover,.hm-tile:focus-visible{transform:translateY(-2px);outline:2px solid #C49A4A;outline-offset:2px;box-shadow:0 5px 14px -9px rgba(6,19,30,.45)}
+.ap-heatmap-cell.is-unscored{background:#eef1ef;color:#7b8985;border-style:dashed}
+.lb-drill{appearance:none;border:0;width:100%;padding:7px 5px;border-radius:10px;background:transparent;text-align:inherit;cursor:pointer;transition:background .15s,outline .15s}
+.lb-drill:hover,.lb-drill:focus-visible{background:#eef5f0;outline:2px solid #C49A4A;outline-offset:1px}
+.ap-drill-modal{width:min(920px,calc(100vw - 28px));max-width:920px;max-height:min(88vh,900px);padding:22px;border:1px solid #d4e2da;border-radius:20px;background:#f8faf7;color:#0B1F2E;box-shadow:0 30px 90px rgba(6,19,30,.35);overflow:auto}
+.ap-drill-modal::backdrop{background:rgba(6,19,30,.62);backdrop-filter:blur(3px)}
+.ap-drill-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;padding-bottom:12px;border-bottom:1px solid #dfe9e2}
+.ap-drill-head h3{margin:4px 0;color:#0B1F2E;font-size:19px;font-weight:1000}
+.ap-drill-head p{margin:0;color:#68807e;font-size:11px}
+.ap-drill-head button{flex:0 0 auto}
+.ap-drill-note{margin:13px 0;padding:11px 13px;border:1px solid #e8dfc5;border-radius:11px;background:#fbf7eb;color:#6d5a31;font-size:10px;line-height:1.9}
+.ap-drill-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.ap-drill-columns>section{min-width:0;padding:13px;border:1px solid #dce7e0;border-radius:14px;background:#fff}
+.ap-drill-columns h4{margin:0;color:#143D4B;font-size:13px;font-weight:1000}
+.ap-drill-columns>section>p{margin:5px 0 10px;color:#788d8d;font-size:9px;line-height:1.8}
+.ap-drill-list{display:grid;gap:7px}
+.ap-drill-person{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 10px;padding:10px;border:1px solid #e6eee8;border-radius:10px;background:#f8fbf8}
+.ap-drill-person strong{min-width:0;color:#234b55;font-size:11px;overflow-wrap:anywhere}
+.ap-drill-person small{grid-column:1/-1;color:#748986;font-size:9px;line-height:1.7}
+.ap-drill-score{color:#0D6B57;font-size:12px;font-weight:1000;font-variant-numeric:tabular-nums}
+.ap-drill-support{color:#8B682B;font-size:10px;font-weight:900}
+.ap-drill-footnote{margin:12px 0 0;color:#687e7d;font-size:10px;line-height:1.8}
+.ap-period-venn{width:100%;overflow:auto;padding:5px 0}
+.ap-period-venn svg{display:block;width:100%;min-width:540px;max-height:310px}
+.ap-history-chart{margin:12px 0 16px;padding:14px;border:1px solid #dce7e0;border-radius:14px;background:linear-gradient(135deg,#fff,#f7faf7)}
+.ap-history-chart h4{margin:0 0 5px;color:#173F4B;font-size:12px;font-weight:1000}
+.ap-history-chart>div{width:100%;overflow:auto}
+.ap-history-chart svg{display:block;width:100%;min-width:420px;max-height:320px}
+.ap-plan-card{position:relative;overflow:hidden;border-color:#d8e5dc;background:linear-gradient(125deg,#fff 0%,#fbfcfa 75%,#f6f3e9 100%);box-shadow:0 12px 28px -27px rgba(6,19,30,.55);transition:transform .16s,box-shadow .16s,border-color .16s}
+.ap-plan-card::before{content:"";position:absolute;inset-block:0;inset-inline-start:0;width:4px;background:#C49A4A}
+.ap-plan-card:hover{transform:translateY(-1px);box-shadow:0 15px 30px -26px rgba(6,19,30,.7)}
+.ap-plan-card-draft::before{background:#C49A4A}
+.ap-plan-card-approved::before{background:#0D6B57}
+.ap-plan-card-in_progress::before{background:#173B56}
+.ap-plan-card-completed::before{background:linear-gradient(180deg,#C49A4A,#0D6B57)}
+.ap-plan-card-cancelled::before{background:#9aa7a2}
+.ap-plan-status{padding:5px 10px;border:1px solid transparent;border-radius:999px;white-space:nowrap}
+.ap-plan-status.is-draft{background:#F7F0DF;border-color:#E5D4A9;color:#805D22}
+.ap-plan-status.is-approved{background:#E6F2EE;border-color:#C5E1D6;color:#17614E}
+.ap-plan-status.is-in_progress{background:#EAF0F5;border-color:#D0DCE6;color:#173B56}
+.ap-plan-status.is-completed{background:#E8F3ED;border-color:#C5E2D2;color:#17614E}
+.ap-plan-status.is-cancelled,.ap-plan-status.is-unknown{background:#EEF1EF;border-color:#D9E0DC;color:#657570}
+.ap-plan-meta{line-height:1.85}
+.ap-plan-action{border-color:#e1eae4;background:linear-gradient(120deg,#f7faf8,#fff)}
+.ap-plan-evidence-list p{margin:5px 0;padding:7px 9px;border-inline-start:2px solid #C49A4A;border-radius:6px;background:#fbf8ef;color:#627774;line-height:1.7}
+@media(max-width:760px){.ap-command-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.ap-drill-columns{grid-template-columns:1fr}.ap-command-head{align-items:stretch}.ap-command-head button{width:100%}}
+@media(max-width:480px){.ap-command-center{padding:12px}.ap-command-metrics article{padding:9px}.ap-command-metrics strong{font-size:18px}.ap-drill-modal{padding:14px}.ap-drill-head{align-items:stretch;flex-direction:column}.ap-drill-head button{width:100%}}
