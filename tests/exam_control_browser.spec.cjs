@@ -7302,6 +7302,14 @@ test("preview load timeout closes the fixed preview overlay and restores print-c
         descriptor.set.call(this, value);
       }
     });
+    // This is the hard-failure case for the timeout regression: unlike the
+    // recovery test, the embedded frame also rejects the document.write fallback.
+    const originalWrite = Document.prototype.write;
+    Document.prototype.write = function () {
+      const frame = this.defaultView && this.defaultView.frameElement;
+      if (frame && frame.title === "معاينة المستند الرسمي قبل الطباعة") return;
+      return originalWrite.apply(this, arguments);
+    };
   });
   await page.locator("[data-official-preview-kind=timetable]").click();
   await expect(page.locator("#official-print-preview-dialog")).toBeVisible();
