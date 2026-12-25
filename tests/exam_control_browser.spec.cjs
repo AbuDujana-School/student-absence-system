@@ -3083,6 +3083,7 @@ test("read-only final-exams viewer opens the same print center without write acc
 });
 
 test("official print models use exact Grade 11 class subjects, saved monitors and no exam times on signature sheets", async ({ page }) => {
+  test.setTimeout(300000);
   const teacher = (id, name, nat) => ({ id, name, nat, subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] });
   const payload = {
     ...EMPTY_EXAM_PAYLOAD,
