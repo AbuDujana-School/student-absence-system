@@ -12,7 +12,7 @@ import {
   type AppLoginCandidate, type AppPrincipal,
 } from "./app_auth_policy.ts";
 import { createSupabaseAppSessionStore, type AppSessionDatabaseClient } from "./app_session_store.ts";
-import { type AppDataScope } from "./app_data_gateway_policy.ts";
+import { offlineCredentialReadScope, type AppDataPrincipal, type AppDataScope } from "./app_data_gateway_policy.ts";
 import { handleAppDataGatewayRead } from "./app_data_gateway_handler.ts";
 import { handleAppDataGatewayWrite } from "./app_data_gateway_write.ts";
 import { resolveAppDataScope } from "./app_data_gateway_resolver.ts";
@@ -1160,10 +1160,12 @@ async function handle(req: Request) {
       const principal = await currentAppPrincipal(appSession.principal.type, appSession.principal.name);
       if (!principal) return reply(401, { error: "الحساب غير موجود أو لم يعد صالحاً." });
 
-      const isGeneralAdministrator = principal.type === "admin" &&
-        principal.adminScope === "general" && principal.name === "مدير النظام العام";
+      const credentialScope = offlineCredentialReadScope(principal as AppDataPrincipal);
+      if (!credentialScope) {
+        return reply(403, { error: "لا تملك صلاحية تجهيز نسخة الدخول دون اتصال." });
+      }
 
-      if (isGeneralAdministrator) {
+      if (credentialScope === "school") {
         // The general administrator maintains the existing shared-device offline
         // login model and may refresh the complete credential directory.
         const [{ data: users, error: usersError }, { data: adminSetting, error: adminError }] = await Promise.all([
