@@ -80,6 +80,25 @@ function gradeNumberForClassName(value){
  const parts=String(value||"").split("/").map(part=>part.trim());
  return parts.find(part=>["9","10","11","12"].includes(part))||"";
 }
+function academicClassSortParts(value){
+ const parts=String(value||"").split("/").map(part=>part.trim());
+ if(parts.length!==2)return null;
+ const first=Number(parts[0]),second=Number(parts[1]),grades=[9,10,11,12];
+ if(!Number.isSafeInteger(first)||!Number.isSafeInteger(second))return null;
+ if(grades.includes(second)&&first>0)return{grade:second,section:first};
+ if(grades.includes(first)&&second>0)return{grade:first,section:second};
+ return null;
+}
+function sortAcademicClassNames(values){
+ const names=Array.isArray(values)?[...new Set(values.map(value=>String(value||"").trim()).filter(Boolean))]:[];
+ return names.sort((left,right)=>{
+  const a=academicClassSortParts(left),b=academicClassSortParts(right);
+  if(a&&b)return a.grade-b.grade||a.section-b.section||left.localeCompare(right,"ar",{numeric:true});
+  if(a)return -1;
+  if(b)return 1;
+  return left.localeCompare(right,"ar",{numeric:true});
+ });
+}
 function stageLabelForGrade(value){
  const labels={"9":"التاسع","10":"العاشر","11":"الحادي عشر","12":"الثاني عشر"};
  const grade=String(value||"");
@@ -89,7 +108,7 @@ function populateGradeScaleClassChoices(preferred){
  const grade=String($("gradeScaleGrade")?.value||"");
  const select=$("gradeScaleClass");
  if(!select)return;
- const classes=Array.isArray(liveBootstrap?.scope?.classes)?liveBootstrap.scope.classes:[];
+ const classes=sortAcademicClassNames(liveBootstrap?.scope?.classes);
  const matching=classes.filter(name=>gradeNumberForClassName(name)===grade);
  select.replaceChildren();
  for(const name of matching)select.append(option(name,name));
@@ -218,7 +237,7 @@ function applyLiveBootstrap(data){
   }
  }
  const years=Array.isArray(data?.archive?.academic_years)?data.archive.academic_years:[];
- const classes=Array.isArray(data?.scope?.classes)?data.scope.classes:[];
+ const classes=sortAcademicClassNames(data?.scope?.classes);
  const allPeriods=Array.isArray(data?.archive?.academic_periods)?data.archive.academic_periods:[];
  const yearById=new Map(years.map(year=>[year.id,year.label]));
  const comparisonA=$("comparisonPeriodA"),comparisonB=$("comparisonPeriodB"),comparisonClass=$("comparisonClass");
@@ -598,31 +617,81 @@ async function loadImports(force=false){
 function renderHistoryEmpty(message){
  const node=document.createElement("div");node.className="ap-history-empty";node.textContent=message;return node;
 }
-async function searchStudents(){
- if(!liveBootstrap?.capabilities?.can_view){$("historySearchResults").replaceChildren(renderHistoryEmpty("يلزم فتح المنظومة من تطبيق المدرسة بجلسة مخولة."));return;}
- const className=$("historyClass").value,query=$("historyQuery").value.trim();
- if(!className||query.length<2){$("historySearchResults").replaceChildren(renderHistoryEmpty("اختر الشعبة واكتب حرفين على الأقل للبحث."));return;}
+let studentSearchSequence=0;
+let studentSearchTimer=null;
+function normalizedStudentSearchLength(value){
+ return String(value||"").normalize("NFKC")
+  .replace(/[\\u064B-\\u065F\\u0670\\u0640]/g,"")
+  .replace(/(^|\\s)بن(?=\\s|$)/gu," ")
+  .replace(/\\s+/gu," ").trim().length;
+}
+async function searchStudents(requestSequence){
+ if(requestSequence==null)requestSequence=++studentSearchSequence;
+ if(!liveBootstrap?.capabilities?.can_view){
+  if(requestSequence===studentSearchSequence)
+   $("historySearchResults").replaceChildren(renderHistoryEmpty("يلزم فتح المنظومة من تطبيق المدرسة بجلسة مخولة."));
+  return;
+ }
+ const className=$("historyClass").value.trim(),query=$("historyQuery").value.trim();
+ if(normalizedStudentSearchLength(query)<2||query.length>120){
+  if(requestSequence===studentSearchSequence){
+   $("historySearchResults").replaceChildren(renderHistoryEmpty("اكتب جزءاً من اسم الطالب (حرفين على الأقل)."));
+   $("historyTimeline").hidden=true;
+   $("searchStudent").disabled=false;
+  }
+  return;
+ }
  const button=$("searchStudent");button.disabled=true;
  $("historySearchResults").replaceChildren(renderHistoryEmpty("جارٍ البحث في دليل الطلاب المصرح به…"));
  $("historyTimeline").hidden=true;
  try{
-  const cacheKey=className+"|"+query;
+  const cacheKey=(className||"*")+"|"+query;
   let students=studentSearchCache.get(cacheKey);
   if(!students){
-   const data=await academicRequest("student_search",{class_name:className,query});
+   const data=await academicRequest("student_search",{class_name:className||null,query});
    students=Array.isArray(data.students)?data.students:[];
    studentSearchCache.set(cacheKey,students);
   }
+  if(requestSequence!==studentSearchSequence)return;
   const results=$("historySearchResults");results.replaceChildren();
-  if(!students.length){results.append(renderHistoryEmpty("لم يُعثر على طالب مطابق في الشعبة المحددة."));return;}
+  if(!students.length){
+   results.append(renderHistoryEmpty(className
+    ?"لم يُعثر على طالب مطابق في الشعبة المحددة."
+    :"لم يُعثر على طالب مطابق ضمن الشعب المصرح بها."));
+   return;
+  }
   for(const student of students){
    const choice=document.createElement("button");choice.type="button";choice.className="ap-history-candidate";
    const name=document.createElement("strong");name.textContent=String(student.student_name||"اسم غير متاح");
-   const cls=document.createElement("span");cls.textContent=String(student.class_name||className);
+   const cls=document.createElement("span");cls.textContent=String(student.class_name||className||"—");
    choice.append(name,cls);choice.addEventListener("click",()=>void loadStudentTimeline(Number(student.id),student));results.append(choice);
   }
- }catch(error){$("historySearchResults").replaceChildren(renderHistoryEmpty(error?.message||"تعذر البحث عن الطالب."));}
- finally{button.disabled=false;}
+ }catch(error){
+  if(requestSequence===studentSearchSequence)
+   $("historySearchResults").replaceChildren(renderHistoryEmpty(error?.message||"تعذر البحث عن الطالب."));
+ }finally{
+  if(requestSequence===studentSearchSequence)button.disabled=false;
+ }
+}
+function queueStudentSearch(){
+ const requestSequence=++studentSearchSequence;
+ if(studentSearchTimer!==null){clearTimeout(studentSearchTimer);studentSearchTimer=null;}
+ const query=$("historyQuery").value.trim();
+ $("historyTimeline").hidden=true;
+ if(normalizedStudentSearchLength(query)<2){
+  $("historySearchResults").replaceChildren(renderHistoryEmpty("اكتب حرفين على الأقل لعرض الطلاب المطابقين."));
+  $("searchStudent").disabled=false;
+  return;
+ }
+ $("historySearchResults").replaceChildren(renderHistoryEmpty("جارٍ البحث في دليل الطلاب المصرح به…"));
+ studentSearchTimer=setTimeout(()=>{
+  studentSearchTimer=null;
+  void searchStudents(requestSequence);
+ },300);
+}
+function submitStudentSearch(){
+ if(studentSearchTimer!==null){clearTimeout(studentSearchTimer);studentSearchTimer=null;}
+ void searchStudents();
 }
 function renderHistoryRecord(record){
  const card=document.createElement("article");card.className="ap-history-record";
@@ -1429,7 +1498,7 @@ function renderAcademicHeatmap(rows){
  const target=$("periodHeatmap");if(!target)return;target.replaceChildren();
  const valid=(Array.isArray(rows)?rows:[]).filter(row=>row&&row.subject_name&&row.class_name);
  const subjects=[...new Set(valid.map(row=>String(row.subject_name)))].sort((a,b)=>a.localeCompare(b,"ar"));
- const classes=[...new Set(valid.map(row=>String(row.class_name)))].sort((a,b)=>a.localeCompare(b,"ar"));
+ const classes=sortAcademicClassNames([...new Set(valid.map(row=>String(row.class_name)))]);
  if(!subjects.length||!classes.length){target.append(renderHistoryEmpty("لا توجد بيانات مواد وشعب كافية لبناء الخريطة الحرارية."));return;}
  const lookup=new Map(valid.map(row=>[String(row.subject_name)+"\u001f"+String(row.class_name),row]));
  const table=el("table","ap-heatmap-table"),thead=el("thead",""),head=el("tr","");
@@ -1828,7 +1897,7 @@ function buildMatchTools(row){
  const wrap=el("div","ap-match-tools");
  const candidates=Array.isArray(row.candidate_ids)?row.candidate_ids:[];
  const classSelect=el("select","ap-review-select");classSelect.setAttribute("aria-label","شعبة الطالب المرشح");
- const allowed=Array.isArray(liveBootstrap?.scope?.classes)?liveBootstrap.scope.classes:[];
+ const allowed=sortAcademicClassNames(liveBootstrap?.scope?.classes);
  for(const cls of allowed)classSelect.append(option(cls,cls));
  classSelect.value=String(currentReviewImport?.class_name||"");
  const query=el("input","ap-review-input");query.type="search";query.maxLength=120;query.value=String(row.student_name_snapshot||"");
@@ -2455,8 +2524,10 @@ $("printAcademicReport")?.addEventListener("click",printAcademicReport);
 $("wordAcademicReport")?.addEventListener("click",downloadAcademicWord);
 $("excelAcademicReport")?.addEventListener("click",downloadAcademicXlsx);
 
-$("searchStudent")?.addEventListener("click",()=>void searchStudents());
-$("historyQuery")?.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();void searchStudents();}});
+$("searchStudent")?.addEventListener("click",submitStudentSearch);
+$("historyQuery")?.addEventListener("input",queueStudentSearch);
+$("historyClass")?.addEventListener("change",queueStudentSearch);
+$("historyQuery")?.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();submitStudentSearch();}});
 $("loadMoreHistory")?.addEventListener("click",()=>{if(selectedHistoryStudentId!=null&&historyNextOffset!=null){historyOffset=historyNextOffset;void loadStudentTimeline(selectedHistoryStudentId,null,true);}});
 $("includePreviousVersions")?.addEventListener("change",()=>{if(selectedHistoryStudentId!=null)void loadStudentTimeline(selectedHistoryStudentId);});
 const academicSidebar=$("apSidebar"),academicSidebarBackdrop=$("apSidebarBackdrop"),academicSidebarToggle=$("apSidebarToggle");
