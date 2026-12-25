@@ -4469,6 +4469,110 @@
     }
   }
 
+  function downloadPrintAreaPdf(mode) {
+    if (printing) return false;
+    var sourceArea = document.getElementById('print-area');
+    if (!sourceArea || !String(sourceArea.innerHTML || '').trim()) {
+      notify('لا توجد بيانات فعلية جاهزة لتقرير الطباعة المحدد.','error');
+      return false;
+    }
+    if (typeof root.html2pdf !== 'function') {
+      notify('محرك إنشاء PDF المحلي غير متاح. أعد تحميل التطبيق مع اتصال بالإنترنت مرة واحدة.','error');
+      return false;
+    }
+    var landscape = mode === 'general' || mode === 'teachers';
+    var orientation = landscape ? 'landscape' : 'portrait';
+    var dates = printDatesFromControls();
+    var datePart = dates.length ? dates.join('-').replace(/[^0-9-]/g,'-') : 'all-dates';
+    var filename = (mode === 'grade12' ? 'grade12-official-report-' : 'exam-official-report-') + datePart + '.pdf';
+    var width = landscape ? '297mm' : '210mm';
+    var height = landscape ? '210mm' : '297mm';
+    var styleMarkup = Array.from(document.head.querySelectorAll('link[rel="stylesheet"],style'))
+      .map(function (node) { return node.outerHTML; }).join('\n');
+    var customCss = '@page{size:A4 '+orientation+';margin:8mm;}html,body{margin:0!important;padding:0!important;background:#fff!important;}#legacy-print-root{display:block!important;visibility:visible!important;position:relative!important;width:'+width+'!important;min-height:'+height+'!important;max-width:none!important;margin:0 auto!important;padding:8mm!important;box-sizing:border-box!important;background:#fff!important;color:#111!important;direction:rtl!important;font-family:"Noto Sans Arabic","Times New Roman",serif!important;}#legacy-print-root *{box-sizing:border-box;}#legacy-print-root table{width:100%;border-collapse:collapse;}#legacy-print-root tr, #legacy-print-root img{break-inside:avoid;page-break-inside:avoid;}';
+    var source = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="'+esc(document.baseURI)+'">'+styleMarkup+'<style>'+printCss()+customCss+'</style><title>'+esc(filename)+'</title></head><body><main id="legacy-print-root" dir="rtl">'+sourceArea.innerHTML+'</main></body></html>';
+    var frame = document.createElement('iframe');
+    frame.setAttribute('title','تجهيز تقرير PDF الرسمي');
+    frame.setAttribute('aria-hidden','true');
+    frame.style.cssText = 'position:fixed;left:-12000px;top:0;width:'+width+';height:'+height+';border:0;opacity:0;pointer-events:none;';
+    var finished = false;
+    var pollId = null;
+    var timeoutId = null;
+    printing = true;
+    function cleanup() {
+      if (pollId) root.clearInterval(pollId);
+      if (timeoutId) root.clearTimeout(timeoutId);
+      try { frame.remove(); } catch (_) {}
+      printing = false;
+    }
+    function fail(message) {
+      if (finished) return;
+      finished = true;
+      cleanup();
+      notify(message || 'تعذر إنشاء ملف PDF لهذا التقرير.','error');
+    }
+    function startWhenReady() {
+      if (finished) return;
+      var doc = frame.contentDocument;
+      var printableRoot = doc && doc.getElementById('legacy-print-root');
+      if (!printableRoot || !printableRoot.children.length) return;
+      if (doc.readyState === 'loading') return;
+      if (pollId) { root.clearInterval(pollId); pollId = null; }
+      var fontsReady = doc.fonts && doc.fonts.ready ? doc.fonts.ready : Promise.resolve();
+      Promise.resolve(fontsReady).then(function () {
+        if (finished) return null;
+        var options = {
+          margin:8,
+          filename:filename,
+          image:{type:'jpeg',quality:0.98},
+          html2canvas:{scale:1.45,useCORS:true,allowTaint:false,backgroundColor:'#ffffff',scrollX:0,scrollY:0,windowWidth:landscape?1123:794},
+          jsPDF:{unit:'mm',format:'a4',orientation:orientation},
+          pagebreak:{mode:['css','legacy']}
+        };
+        return root.html2pdf().set(options).from(printableRoot).outputPdf('blob');
+      }).then(function (blob) {
+        if (finished || !blob) return;
+        if (blob.type !== 'application/pdf' || blob.size < 100) {
+          fail('أنشأ محرك PDF ملفاً غير صالح لهذا التقرير.');
+          return;
+        }
+        finished = true;
+        var url = root.URL.createObjectURL(blob);
+        var link = document.createElement('a');
+        link.href = url;
+        link.download = filename;
+        link.style.display = 'none';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        root.setTimeout(function () { try { root.URL.revokeObjectURL(url); } catch (_) {} },60000);
+        cleanup();
+        notify('تم إنشاء ملف PDF للتقرير.','success');
+      }).catch(function (error) {
+        fail('تعذر إنشاء PDF: '+val(error && error.message || error));
+      });
+    }
+    frame.onload = startWhenReady;
+    document.body.appendChild(frame);
+    try { frame.srcdoc = source; } catch (_) {}
+    timeoutId = root.setTimeout(function () {
+      if (finished) return;
+      try {
+        var doc = frame.contentDocument;
+        if (doc && !doc.getElementById('legacy-print-root')) {
+          doc.open(); doc.write(source); doc.close();
+        }
+      } catch (_) {}
+      startWhenReady();
+    },1200);
+    pollId = root.setInterval(startWhenReady,180);
+    root.setTimeout(startWhenReady,60);
+    timeoutId = root.setTimeout(function () {
+      if (!finished) fail('انتهت مهلة تجهيز ملف PDF. أعد المحاولة بعد اكتمال تحميل التقرير.');
+    },30000);
+    return true;
+  }
+
   function officialReportHtmlForKind(kind, dates) {
     if (kind === 'timetable') return timetableHtml(dates);
     if (kind === 'matrix') return matrixHtml(dates);
@@ -5132,7 +5236,7 @@
     whatsappPeriodNumber:whatsappPeriodNumber, matrixModel:matrixModel,
     matrixHtml:matrixHtml, signatureModel:signatureModel, signatureHtml:signatureHtml, downloadSignatureWord:downloadSignatureWord, comprehensiveReportHtml:comprehensiveReportHtml,
     hoursModel:hoursModel, hoursHtml:hoursHtml, summaryModel:summaryModel, summaryHtml:summaryHtml,
-    printOfficial:printOfficial, previewOfficial:previewOfficial, refreshDateOptions:refreshDateOptions,
+    printOfficial:printOfficial, previewOfficial:previewOfficial, downloadPrintAreaPdf:downloadPrintAreaPdf, refreshDateOptions:refreshDateOptions,
     openCenter:function () { return openSharedCenter(false); }
   };
   if (root.document) {
