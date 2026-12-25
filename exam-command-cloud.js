@@ -1479,10 +1479,11 @@ window.addEventListener('focus', revalidateExamAccess);
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') revalidateExamAccess();
 });
-// Detect an administrative freeze promptly even when the exam page stays open.
+// Recheck a still-open exam page every five minutes. Focus and visibility
+// events above continue to trigger an immediate bounded revalidation.
 window.setInterval(() => {
   if (document.visibilityState === 'visible') revalidateExamAccess();
-}, 60000);
+}, 300000);
 document.getElementById('btn-exam-download-local-recovery')?.addEventListener('click', exportExamLocalRecovery);
 document.getElementById('btn-exam-refresh')?.addEventListener('click', () => {
   if (examCloudPendingPayload && examCloudLastError && !examCloudConflict) {
