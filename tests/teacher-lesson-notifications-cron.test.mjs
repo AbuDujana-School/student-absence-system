@@ -38,3 +38,20 @@ test("cron setup manages only its own every-minute dispatcher job", () => {
   assert.match(sql, /'\* \* \* \* \*'/, "dispatcher cadence should remain once per minute");
   assert.match(sql, /timeout_milliseconds := 55000/);
 });
+
+test("disabled global setting prevents the scheduled Edge Function HTTP request", () => {
+  const jobStart = sql.indexOf("select cron.schedule");
+  const command = sql.slice(jobStart);
+  const guard = command.toLowerCase().indexOf("when not exists");
+  const post = command.toLowerCase().indexOf("then net.http_post");
+
+  assert.ok(jobStart >= 0, "the named dispatcher job must be scheduled");
+  assert.ok(guard >= 0 && post > guard, "the database setting guard must run before net.http_post");
+  assert.match(command, /from public\\.school_settings/i,
+    "the guard must read the existing school notification setting");
+  assert.match(command, /key\\s*=\\s*'teacher_lesson_notifications'/i);
+  assert.match(command, /value->>'enabled'\\s*=\\s*'false'/i,
+    "only an explicit disabled flag should skip the dispatcher, matching the Edge Function behavior");
+  assert.match(command, /else\\s+null/i,
+    "the disabled branch must not issue a replacement HTTP request");
+});
