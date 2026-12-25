@@ -1,6 +1,6 @@
 // 2026-12-23: refresh the exam command shell for reserve specialty labels and period-based floor monitors.
 // 2026-12-15: remove the two legacy general reports; retain the five independent official print outputs.
-const CACHE_NAME = 'abudujana-app-v396';
+const CACHE_NAME = 'abudujana-app-v397';
 const APP_SHELL = [
   './',
   './index.html',
@@ -32,6 +32,10 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-viewer.js?v=20261216-committee-overrides-1',
   './exam-command-reports.js?v=20261218-grade12-paid-print-1',
   './exam-command-print-center.js?v=20261225-correction-green-preview-recovery-2',
+  './exam-command-pdf-export.js?v=20261225-pdf-export-1',
+  './assets/vendor/jsafa-pdf-0.1.1.umd.js?v=20261225-pdf-engine-1',
+  './assets/vendor/pdf-lib-1.17.1.min.js?v=20261225-pdf-engine-1',
+  './assets/fonts/noto-sans-arabic-pdf/NotoSansArabic-wdth-wght.ttf'
   './assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-500-normal.woff2?v=20261218-noto-local-1',
   './assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-600-normal.woff2?v=20261218-noto-local-1',
   './assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-700-normal.woff2?v=20261218-noto-local-1',
@@ -56,7 +60,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1',
   './exam-command-special-committee.js?v=20261218-special-session-overlap-3'
 ];
-const RUNTIME_CACHE = 'abudujana-static-v254';
+const RUNTIME_CACHE = 'abudujana-static-v255';
 function fetchWithTimeout(request, timeoutMs = 7000) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
