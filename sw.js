@@ -12,7 +12,7 @@ const APP_SHELL = [
   './teacher-attendance-compliance-data.js?v=20261129-server-attendance-1',
   './teacher-attendance-compliance.js?v=20261129-independent-admin-1',
   './admin-comprehensive-absence-report-data.js?v=20261129-range-reader-2',
-  './exam-control-integration.js?v=20261215-home-exam-card-only-1',
+  './exam-control-integration.js?v=20261225-five-minute-home-access-poll-1',
   './exam-command.html',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -48,7 +48,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-results-view.js?v=20261216-committee-overrides-1',
   './exam-command-management-view.js?v=20261219-teacher-release-groups-2',
   './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2',
-  './exam-command-cloud.js?v=20261222-cross-duty-rotation-1',
+  './exam-command-cloud.js?v=20261225-five-minute-access-poll-1',
   './exam-command-print-gates.js?v=20261214-unconditional-print-2',
   './exam-command-distribution-manager.js?v=20261221-daily-free-candidates-1',
   './exam-command-assignment-movement-engine.js?v=20261222-cross-duty-rotation-1',
@@ -58,6 +58,26 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-special-committee.js?v=20261218-special-session-overlap-3'
 ];
 const RUNTIME_CACHE = 'abudujana-static-v254';
+
+// Keep versioned assets durable across Service Worker releases. Cache.addAll()
+// fetches every URL again even when it is already stored, so only add missing
+// immutable/versioned assets. A changed asset must use a new ?v= value.
+function isVersionedCodeAsset(path) {
+  if (!/\.(?:js|css)(?:\?|$)/i.test(String(path))) return false;
+  return !!new URL(path, self.registration.scope).searchParams.get('v');
+}
+
+async function cacheMissingAssets(cache, assetPaths) {
+  const missing = [];
+  for (const path of assetPaths) {
+    const request = path instanceof Request
+      ? path
+      : new Request(new URL(path, self.registration.scope));
+    if (!await cache.match(request)) missing.push(request);
+  }
+  if (missing.length) await cache.addAll(missing);
+}
+
 function fetchWithTimeout(request, timeoutMs = 7000) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
@@ -73,27 +93,36 @@ self.addEventListener('install', event => {
     try {
       const appShellPrecache = (async () => {
         const cache = await caches.open(CACHE_NAME);
-        // Bypass the browser HTTP cache for the document shell on each release.
-        // This prevents an installed PWA from recaching yesterday's index.html.
-        const shellRequests = APP_SHELL.map(path => {
-          if (!['./', './index.html', './exam-command.html'].includes(path)) return path;
-          return new Request(new URL(path, self.registration.scope), { cache: 'reload' });
-        });
-        await cache.addAll(shellRequests);
+        // Refresh HTML and stable-name shell files on each release so index,
+        // manifest, icons, logo and Service Worker itself cannot remain stale.
+        // Versioned JS/CSS are immutable by URL and are downloaded only on a cache miss.
+        const documentPaths = new Set(['./', './index.html', './exam-command.html']);
+        const versionedCode = APP_SHELL.filter(isVersionedCodeAsset);
+        const refreshPaths = APP_SHELL.filter(path => !versionedCode.includes(path));
+        const refreshRequests = refreshPaths.map(path => documentPaths.has(path)
+          ? new Request(new URL(path, self.registration.scope), { cache: 'reload' })
+          : path);
+        await cache.addAll(refreshRequests);
+        // Versioned code is served from the runtime cache in the fetch handler;
+        // store it there (not in CACHE_NAME) so the first installed launch is
+        // also an actual cache hit and works offline immediately.
+        const runtimeCache = await caches.open(RUNTIME_CACHE);
+        await cacheMissingAssets(runtimeCache, versionedCode);
         // External CDN and backend requests are deliberately not precached.
         // They remain normal browser network requests and are never intercepted here.
       })();
       const startupAssetPrecache = (async () => {
-        // The login artwork and emblem are fetched before the user can interact.
-        // Store them in the runtime cache actually read by the static fetch route.
+        // Refresh the stable-name logo and keep hashed/versioned artwork cached.
+        // Change the artwork URL when replacing it so a new file is fetched once.
         const cache = await caches.open(RUNTIME_CACHE);
-        await cache.addAll(STARTUP_ASSETS);
+        await cache.addAll(['./logo.png']);
+        await cacheMissingAssets(cache, STARTUP_ASSETS.filter(path => path !== './logo.png'));
       })();
       const examControlAssetPrecache = (async () => {
-        // CSS requests use network-first with this same runtime cache as the
-        // offline fallback, so precache the extracted stylesheet separately.
+        // Preserve the complete standalone Exam Control offline bundle while
+        // downloading only assets whose versioned URL is not already cached.
         const cache = await caches.open(RUNTIME_CACHE);
-        await cache.addAll(EXAM_CONTROL_ASSETS);
+        await cacheMissingAssets(cache, EXAM_CONTROL_ASSETS);
       })();
       await Promise.race([
         Promise.all([
@@ -141,18 +170,26 @@ self.addEventListener('fetch', event => {
   const url = new URL(request.url);
   if (!isCacheableStaticRequest(request, url)) return;
 
-  // JavaScript and CSS must be refreshed from the network first. A stale
-  // cached application script can leave login or cloud-sync UI in an old state
-  // after GitHub Pages has already published a newer index.html.
+  // Versioned JavaScript and CSS use their ?v= URL as the cache identity.
+  // Every changed local script/style must bump that value; unchanged assets are
+  // served from cache and a new URL is fetched once. Unversioned files remain
+  // network-first below as a safe compatibility fallback.
   if (url.origin === self.location.origin && /\.(?:js|css)$/.test(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(RUNTIME_CACHE);
+      const cached = await cache.match(request);
+      const hasImmutableVersion = !!url.searchParams.get('v');
+
+      // A versioned URL is the cache identity: when its v= value changes, the
+      // cache misses and fetches the new release; while unchanged, startup is
+      // served locally without another network transfer.
+      if (hasImmutableVersion && cached) return cached;
+
       try {
         const response = await fetchWithTimeout(request, 7000);
         if (response && response.ok) cache.put(request, response.clone()).catch(() => {});
         return response;
       } catch (error) {
-        const cached = await cache.match(request);
         if (cached) return cached;
         return new Response('', { status: 504, statusText: 'Application script unavailable offline' });
       }

@@ -88,7 +88,7 @@ const dashboardScriptHref = './exam-command-dashboard.js?v=20261218-render-reuse
 const resultsViewScriptHref = './exam-command-results-view.js?v=20261216-committee-overrides-1';
 const managementViewScriptHref = './exam-command-management-view.js?v=20261219-teacher-release-groups-2';
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2';
-const cloudScriptHref = './exam-command-cloud.js?v=20261222-cross-duty-rotation-1';
+const cloudScriptHref = './exam-command-cloud.js?v=20261225-five-minute-access-poll-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261221-daily-free-candidates-1';
 const movementEngineScriptHref = './exam-command-assignment-movement-engine.js?v=20261222-cross-duty-rotation-1';
@@ -999,10 +999,12 @@ assert.ok(html.includes('id="exam-admin-pin-modal"') &&
   html.includes('type="password"'),
   'Observer reset must collect the administrator password in a masked input rather than a phrase prompt');
 assert.ok(
-  cloud.includes("window.setInterval(() => {") &&
+  cloud.includes("window.addEventListener('focus', revalidateExamAccess);") &&
+  cloud.includes("document.addEventListener('visibilitychange', () => {") &&
   cloud.includes("if (document.visibilityState === 'visible') revalidateExamAccess();") &&
-  cloud.includes("}, 60000);"),
-  'Cloud session module must revalidate exam access every 60 seconds'
+  cloud.includes("window.setInterval(() => {") &&
+  cloud.includes("}, 300000);"),
+  'Cloud session module must revalidate immediately on focus/return and every five minutes while visible'
 );
 const storageSaveStart = html.indexOf('      save() {', html.indexOf('const StorageManager = {'));
 const storageSaveEnd = html.indexOf('      hydrate(parsed)', storageSaveStart);
@@ -1660,8 +1662,8 @@ assert.ok(distributionManager.includes('window.ExamFloorMonitorManagerAPI') &&
   floorSaveSource.includes('window.ExamControlCloud.saveFloorMonitorAssignments') &&
   !floorSaveSource.includes('persistDutyEditAtomically'),
   'Subject-based floor-monitor changes must use the independent cloud ledger, not the distribution approval path');
-assert.match(sw, /const examControlAssetPrecache = \(async \(\) => \{[\s\S]*?caches\.open\(RUNTIME_CACHE\)[\s\S]*?cache\.addAll\(EXAM_CONTROL_ASSETS\)/,
-  'Exam Control CSS must be stored in the runtime cache used by the offline fallback');
+assert.match(sw, /const examControlAssetPrecache = \(async \(\) => \{[\s\S]*?caches\.open\(RUNTIME_CACHE\)[\s\S]*?cacheMissingAssets\(cache, EXAM_CONTROL_ASSETS\)/,
+  'Exam Control assets must be added to the runtime cache only when missing');
 
 
 assert.match(html, /function isOnlyScheduleDateChanged\(/,
@@ -1901,9 +1903,9 @@ assert.ok(officialPrintCenter.includes('openPrintCenter') && officialPrintCenter
   'The print center must remain available through its authorized in-page entry');
 assert.doesNotMatch(homeHtml, /examControlHomePrintCenter/,
   'The home page must not contain a separate print-center shortcut');
-assert.ok(homeHtml.includes('exam-control-integration.js?v=20261215-home-exam-card-only-1'),
+assert.ok(homeHtml.includes('exam-control-integration.js?v=20261225-five-minute-home-access-poll-1'),
   'The home page must load the updated access-controlled exam integration');
-assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-only-1'"),
+assert.ok(sw.includes("'./exam-control-integration.js?v=20261225-five-minute-home-access-poll-1'"),
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');

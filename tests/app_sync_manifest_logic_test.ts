@@ -194,15 +194,23 @@ Deno.test("transient manifest failure preserves local edits and blocks stale clo
   assert(guard >= 0 && guard < fetchSetup && load.indexOf("return false", guard) < fetchSetup, "Transient manifest failures must return before any full-table fetch");
 });
 
-Deno.test("opening admin records center refreshes all of its source datasets even when revisions are unchanged", () => {
+Deno.test("opening admin records center does not re-read unchanged source datasets", () => {
   logic.setPrevious({ ...baseline });
   logic.setLocalStorageFallback(false);
   logic.setAdminRecordsCenterOpen(true);
   const changed = logic.changed({ ...baseline }, true);
   logic.setAdminRecordsCenterOpen(false);
-  assert(changed.length === 3, "The open records center must refresh exactly three source datasets");
-  assert(["students", "attendance", "behaviors"].every(table => changed.includes(table)), "Every student-monitoring source dataset must be re-read");
-  assert(!changed.includes("teachers") && !changed.includes("school_settings") && !changed.includes("duty_reports"), "Unrelated datasets must not be refreshed for the records center");
+  assert(changed.length === 0, "An open records center must not force downloads when the manifest is unchanged");
+});
+
+Deno.test("admin records center follows source revisions without downloading unrelated datasets", () => {
+  logic.setPrevious({ ...baseline });
+  logic.setLocalStorageFallback(false);
+  logic.setAdminRecordsCenterOpen(true);
+  const changed = logic.changed({ ...baseline, attendance: 2 }, true);
+  logic.setAdminRecordsCenterOpen(false);
+  assert(changed.length === 1 && changed[0] === "attendance",
+    "Only the source table with a changed revision must be re-read while the records center is open");
 });
 
 

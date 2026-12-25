@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const examHtml = readFileSync(new URL('../exam-command.html', import.meta.url), 'utf8');
 const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
 const manifest = JSON.parse(readFileSync(new URL('../manifest.webmanifest', import.meta.url), 'utf8'));
 const logo = readFileSync(new URL('../logo.png', import.meta.url));
@@ -24,12 +25,28 @@ test('service worker updates rotate both application caches', () => {
   assert.match(sw, /const RUNTIME_CACHE = 'abudujana-static-v\d+';/);
   assert.ok(sw.includes("const STARTUP_ASSETS = ["));
   assert.ok(sw.includes("'./assets/1796025364571.jpeg'"));
-  assert.ok(sw.includes("cache.addAll(STARTUP_ASSETS)"));
-  assert.ok(sw.includes("const shellRequests = APP_SHELL.map(path => {"));
+  assert.ok(sw.includes("function isVersionedCodeAsset(path)"));
+  assert.ok(sw.includes("async function cacheMissingAssets(cache, assetPaths)"));
+  assert.ok(sw.includes("await cache.addAll(['./logo.png'])"));
+  assert.ok(sw.includes("await cacheMissingAssets(cache, STARTUP_ASSETS.filter(path => path !== './logo.png'))"));
+  assert.ok(sw.includes("await cacheMissingAssets(cache, EXAM_CONTROL_ASSETS)"));
+  assert.ok(sw.includes("const versionedCode = APP_SHELL.filter(isVersionedCodeAsset)"));
+  assert.ok(sw.includes("const refreshPaths = APP_SHELL.filter(path => !versionedCode.includes(path))"));
+  assert.ok(sw.includes("await cache.addAll(refreshRequests)"));
+  assert.ok(sw.includes("await cacheMissingAssets(runtimeCache, versionedCode)"),
+    "Main-app scripts must be precached in the same runtime cache used by the fetch handler");
+  assert.doesNotMatch(sw, /cacheMissingAssets\\(cache,\\s*versionedCode\\)/,
+    "Main-app scripts must not be precached into the unused app-shell cache");
   assert.ok(sw.includes("new Request(new URL(path, self.registration.scope), { cache: 'reload' })"));
+  assert.ok(sw.includes("./exam-control-integration.js?v=20261225-five-minute-home-access-poll-1"));
+  assert.ok(sw.includes("./exam-command-cloud.js?v=20261225-five-minute-access-poll-1"));
+  assert.equal(sw.includes("./exam-control-integration.js?v=20261215-home-exam-card-only-1"), false);
+  assert.equal(sw.includes("./exam-command-cloud.js?v=20261222-cross-duty-rotation-1"), false);
+  assert.doesNotMatch(sw, /cache\.addAll\(EXAM_CONTROL_ASSETS\)/,
+    "unchanged Exam Control assets must not be downloaded again during every worker installation");
   assert.doesNotMatch(sw, /const CACHE_NAME = 'abudujana-app-v107';/, 'A new release must not reuse the retired app-shell cache');
   assert.doesNotMatch(sw, /const RUNTIME_CACHE = 'abudujana-static-v100';/, 'A new release must not reuse the retired runtime cache');
-  assert.equal(appBuildVersion, '2026-12-25-authenticated-teacher-settings-reads-1');
+  assert.equal(appBuildVersion, '2026-12-25-idle-request-reduction-8');
   assert.ok(html.includes('<link rel="preload" as="image" href="./assets/1796025364571.jpeg" fetchpriority="high">'));
   assert.ok(html.includes('<link rel="preload" as="image" href="./logo.png" fetchpriority="high">'));
   assert.ok(sw.includes('./teacher-attendance-compliance-data.js?v=20261129-server-attendance-1'));
@@ -60,6 +77,75 @@ test('installed PWA serves the requested cached page immediately and revalidates
   assert.ok(navigation.includes("if (isHomeNavigation)"));
   assert.ok(!navigation.includes("cache.put('./index.html'"), "non-home pages must never overwrite the login page cache");
 });
+test('teacher daily substitution notice checks immediately and then at a lower idle polling rate', () => {
+  assert.match(html, /await bounded\(teacherShowDailySubstitutionWelcome\(\), 7000/);
+  const watcherStart = html.indexOf('function teacherStartDailySubstitutionWatcher()');
+  const watcherEnd = html.indexOf('async function openTeacherTimetableView()', watcherStart);
+  assert.ok(watcherStart >= 0 && watcherEnd > watcherStart);
+  const watcher = html.slice(watcherStart, watcherEnd);
+  assert.match(watcher, /teacherShowDailySubstitutionWelcome\(\)/);
+  assert.match(watcher, /\}, 300000\);/);
+  assert.doesNotMatch(watcher, /\}, 120000\);/);
+});
+
+test('silent cloud manifest heartbeat is reduced to five minutes while reconnect checks remain immediate', () => {
+  const heartbeatStart = html.indexOf('// The manifest-only heartbeat runs every five minutes.');
+  assert.ok(heartbeatStart >= 0);
+  const heartbeat = html.slice(heartbeatStart, heartbeatStart + 360);
+  assert.match(heartbeat, /resumeCloudSync\(\)[\s\S]*?\}, 300000\);/);
+  assert.doesNotMatch(heartbeat, /\}, 120000\);/);
+  assert.match(html, /window\.addEventListener\('online',[\s\S]*?resumeCloudSync\(\)/);
+  assert.match(html, /window\.addEventListener\('pageshow', resumeCloudSync\)/);
+  assert.match(html, /document\.addEventListener\('visibilitychange',[\s\S]*?resumeCloudSync\(\)/);
+});
+
+test('teacher substitution polling is deduplicated across heartbeat sources and resets each Oman day', () => {
+  assert.ok(html.includes('let teacherReserveNoticeLastCheckedAt = 0;'));
+  assert.ok(html.includes('let teacherReserveNoticeLastCheckedDate = "";'));
+  assert.ok(html.includes('let teacherReserveNoticeLastCheckedUser = "";'));
+  const start = html.indexOf('async function teacherShowDailySubstitutionWelcome()');
+  const end = html.indexOf('function teacherStartDailySubstitutionWatcher()', start);
+  assert.ok(start >= 0 && end > start);
+  const check = html.slice(start, end);
+  assert.match(check, /teacherReserveNoticeLastCheckedDate !== omanDate/);
+  assert.match(check, /teacherReserveNoticeLastCheckedUser !== teacherName/);
+  assert.match(check, /teacherReserveNoticeLastCheckedUser = teacherName/);
+  assert.match(check, /Date\.now\(\) - teacherReserveNoticeLastCheckedAt < 300000/);
+  assert.match(check, /teacherReserveNoticeLastCheckedAt = Date\.now\(\)/);
+  assert.ok(check.indexOf('!navigator.onLine') >= 0 &&
+    check.indexOf('!navigator.onLine') < check.indexOf('teacherReserveNoticeLastCheckedAt = Date.now()'),
+    'Offline or reconnecting teachers must not consume the cooldown before a valid session check');
+  assert.ok(check.indexOf('if (!token) return;') < check.indexOf('teacherReserveNoticeLastCheckedAt = Date.now()'),
+    'The cooldown starts only after a session token is available');
+});
+
+test('teacher timetable auto-refresh runs only every 40 minutes and loads immediately when opened', () => {
+  const start = html.indexOf('async function openTeacherTimetableView()');
+  const end = html.indexOf('function closeTeacherTimetableView()', start);
+  assert.ok(start >= 0 && end > start);
+  const watcher = html.slice(start, end);
+  assert.match(watcher, /await teacherTimetableLoad\(true\)/,
+    'Opening the timetable must still fetch current data immediately');
+  assert.match(watcher, /teacherTimetableLastFetchAt >= 2400000/,
+    'The unattended timetable refresh threshold must be 40 minutes');
+  assert.doesNotMatch(watcher, /teacherTimetableLastFetchAt >= (?:300000|60000)/,
+    'The timetable view must not issue frequent background data refreshes');
+  const visibilityStart = html.indexOf("document.addEventListener('visibilitychange'", html.indexOf('let cloudResumeInProgress'));
+  const visibilityEnd = html.indexOf("  // The manifest-only heartbeat", visibilityStart);
+  const visibility = html.slice(visibilityStart, visibilityEnd);
+  assert.match(visibility, /teacherTimetableLastFetchAt >= 2400000/,
+    'Returning to the app must refresh the timetable only when its data is older than 40 minutes');
+  assert.doesNotMatch(html, /teacherTimetableRefreshBtn/,
+    'No manual refresh button should be added to the teacher timetable');
+  const refresh = html.indexOf('async function teacherTimetableLoad(showLoading = false)');
+  assert.ok(refresh >= 0, 'The normal timetable loading function must remain available');
+  const loadEnd = html.indexOf('const TEACHER_RESERVE_WELCOME_KEY', refresh);
+  const load = html.slice(refresh, loadEnd);
+  assert.match(load, /teacherTimetableLoadBusy = false/);
+  assert.doesNotMatch(load, /refreshButton/,
+    'The data loader must not depend on a manual refresh button');
+});
+
 test('installed pages refresh after a new worker controls the login page', () => {
   assert.match(html, /hadControllerAtStartup = Boolean\(navigator\.serviceWorker\.controller\)/);
   assert.match(html, /navigator\.serviceWorker\.addEventListener\("controllerchange"/);
@@ -263,7 +349,7 @@ test('native PIN input does not alter lazy chart loading or application script d
   assert.equal(html.includes('schoolLoginPad'), false);
   assert.ok(html.includes('Chart.js is loaded on demand when a chart view is opened.'));
   assert.equal(html.includes('<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>'), false);
-  assert.ok(html.includes('<script defer src="./timetable-pdf-import.js"></script>'));
+  assert.ok(html.includes('<script defer src="./timetable-pdf-import.js?v=20261225-static-cache-1"></script>'));
   assert.ok(html.includes('<script defer src="./reserve-workflow.js?v=20261207-native-date-picker-showpicker-2"></script>'));
   assert.ok(html.includes('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>'));
 });
@@ -284,16 +370,34 @@ test('PWA update releases use a new worker URL, fresh app-shell cache, and bound
   assert.ok(install.indexOf("await Promise.race") < install.indexOf("await self.skipWaiting()"));
 });
 
-test('reserve workflow uses the shared network-first JavaScript cache route', () => {
+test('versioned local JavaScript and CSS use cache-first with network fallback for a new version', () => {
   const fetchStart = sw.indexOf("self.addEventListener('fetch'");
   const scriptStart = sw.indexOf("if (url.origin === self.location.origin && /\\.(?:js|css)$/.test(url.pathname))", fetchStart);
   const navigationStart = sw.indexOf("if (request.mode === 'navigate')", scriptStart);
   assert.ok(fetchStart >= 0 && scriptStart > fetchStart && navigationStart > scriptStart);
   const scriptRoute = sw.slice(scriptStart, navigationStart);
-  assert.ok(scriptRoute.includes("fetchWithTimeout(request, 7000)"));
-  assert.ok(scriptRoute.includes("cache.match(request)"));
+  assert.ok(scriptRoute.includes("const cached = await cache.match(request);"));
+  assert.ok(scriptRoute.includes("const hasImmutableVersion = !!url.searchParams.get('v');"));
+  assert.ok(scriptRoute.includes("if (hasImmutableVersion && cached) return cached;"));
+  assert.ok(
+    scriptRoute.indexOf("if (hasImmutableVersion && cached) return cached;") <
+      scriptRoute.indexOf("fetchWithTimeout(request, 7000)"),
+    "a cached, unchanged versioned asset must be returned before any network request"
+  );
   assert.ok(scriptRoute.includes("Application script unavailable offline"));
   assert.equal(sw.includes("reserve-workflow"), false);
+});
+
+test('all local app and Exam Control JavaScript/CSS references carry an explicit version', () => {
+  const assetPattern = /(?:src|href)\s*=\s*["']([^"']+\.(?:js|css)(?:\?[^"']*)?)["']/gi;
+  for (const [name, source] of [["school app", html], ["Exam Control", examHtml]]) {
+    const assets = [...source.matchAll(assetPattern)]
+      .map(match => match[1])
+      .filter(url => url.startsWith("./") || url.startsWith("/"));
+    assert.ok(assets.length > 0, name + " must declare local script/style assets");
+    const unversioned = assets.filter(url => !new URL(url, "https://school.example/").searchParams.has("v"));
+    assert.deepEqual(unversioned, [], name + " local JS/CSS assets must be versioned before cache-first can safely reuse them");
+  }
 });
 
 test('PWA activation preserves caches owned by other apps on the same origin', () => {
