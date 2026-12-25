@@ -97,7 +97,7 @@ const movementEngineScriptHref = './exam-command-assignment-movement-engine.js?v
 const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261222-cross-duty-rotation-2';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261224-floor-monitor-reserve-checklist-1';
 const reserveManagerScriptHref = './exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261225-correction-green-preview-recovery-2';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261225-android-pdf-download-3';
 const jsPdfScriptHref = './assets/vendor/jspdf-2.5.2.umd.min.js?v=20261225-pdf-engine-2';
 const pdfRendererLoaderHref = './exam-command-pdf-renderer-loader.mjs?v=20261225-pdf-renderer-2';
 const htmlToImageBundleAsset = './assets/vendor/html-to-image-1.11.11.bundle.mjs';
