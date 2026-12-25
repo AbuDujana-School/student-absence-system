@@ -16,6 +16,19 @@ export type AppDataPrincipal = {
   permissions?: Record<string, unknown>;
   adminScope?: "general" | "additional";
 };
+
+export type OfflineCredentialReadScope = "school" | "self" | null;
+
+/** Only the General System Administrator may refresh the shared-device school credential cache. */
+export function offlineCredentialReadScope(principal: AppDataPrincipal | null): OfflineCredentialReadScope {
+  if (!principal || !principal.name?.trim()) return null;
+  if (principal.type === "admin") {
+    if (principal.adminScope === "general" && principal.name === "مدير النظام العام") return "school";
+    if (principal.adminScope === "additional") return "self";
+    return null;
+  }
+  return principal.type === "teacher" || principal.type === "custom" ? "self" : null;
+}
 export type AppDataScope = {
   /** General class/roster scope: active timetable plus explicit school-affairs grants. */
   allowedClasses: readonly string[];
