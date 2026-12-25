@@ -4339,6 +4339,7 @@
       var previewLoadTimer = null;
       var previewPollTimer = null;
       var previewFallbackTimer = null;
+      var previewBlobFallbackTimer = null;
       var previewFallbackAttempts = 0;
       function clearPreviewLoadTimer() {
         if (previewLoadTimer !== null) {
@@ -4348,6 +4349,10 @@
         if (previewFallbackTimer !== null) {
           root.clearTimeout(previewFallbackTimer);
           previewFallbackTimer = null;
+        }
+        if (previewBlobFallbackTimer !== null) {
+          root.clearTimeout(previewBlobFallbackTimer);
+          previewBlobFallbackTimer = null;
         }
       }
       function clearPreviewPollTimer() {
@@ -4505,9 +4510,17 @@
         // WebView srcdoc path that previously left the preview blank.
         previewObjectUrl = URL.createObjectURL(new Blob([source], { type:'text/html;charset=utf-8' }));
         frame.src = previewObjectUrl;
+        // If a WebView accepts createObjectURL but refuses Blob iframe navigation,
+        // make one delayed srcdoc attempt. Normal Blob previews settle before this.
+        previewBlobFallbackTimer = root.setTimeout(function () {
+          previewBlobFallbackTimer = null;
+          if (previewSettled || previewBridgeReady) return;
+          try { frame.srcdoc = source; } catch (_) {}
+          schedulePreviewFallback(900);
+        }, 4500);
       } catch (_) {
         // Retain the document.write recovery only for browsers without Blob URLs.
-        frame.srcdoc = source;
+        try { frame.srcdoc = source; } catch (_) {}
       }
       // Recover if a WebView silently refuses the Blob navigation but still
       // exposes its initial about:blank document to the parent.
