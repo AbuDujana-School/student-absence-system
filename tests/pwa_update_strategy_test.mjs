@@ -46,7 +46,7 @@ test('service worker updates rotate both application caches', () => {
     "unchanged Exam Control assets must not be downloaded again during every worker installation");
   assert.doesNotMatch(sw, /const CACHE_NAME = 'abudujana-app-v107';/, 'A new release must not reuse the retired app-shell cache');
   assert.doesNotMatch(sw, /const RUNTIME_CACHE = 'abudujana-static-v100';/, 'A new release must not reuse the retired runtime cache');
-  assert.equal(appBuildVersion, '2026-12-25-idle-request-reduction-7');
+  assert.equal(appBuildVersion, '2026-12-25-idle-request-reduction-8');
   assert.ok(html.includes('<link rel="preload" as="image" href="./assets/1796025364571.jpeg" fetchpriority="high">'));
   assert.ok(html.includes('<link rel="preload" as="image" href="./logo.png" fetchpriority="high">'));
   assert.ok(sw.includes('./teacher-attendance-compliance-data.js?v=20261129-server-attendance-1'));
@@ -119,7 +119,7 @@ test('teacher substitution polling is deduplicated across heartbeat sources and 
     'The cooldown starts only after a session token is available');
 });
 
-test('teacher timetable auto-refresh runs only every 40 minutes while preserving immediate initial and manual refresh', () => {
+test('teacher timetable auto-refresh runs only every 40 minutes and loads immediately when opened', () => {
   const start = html.indexOf('async function openTeacherTimetableView()');
   const end = html.indexOf('function closeTeacherTimetableView()', start);
   assert.ok(start >= 0 && end > start);
@@ -135,15 +135,15 @@ test('teacher timetable auto-refresh runs only every 40 minutes while preserving
   const visibility = html.slice(visibilityStart, visibilityEnd);
   assert.match(visibility, /teacherTimetableLastFetchAt >= 2400000/,
     'Returning to the app must refresh the timetable only when its data is older than 40 minutes');
+  assert.doesNotMatch(html, /teacherTimetableRefreshBtn/,
+    'No manual refresh button should be added to the teacher timetable');
   const refresh = html.indexOf('async function teacherTimetableLoad(showLoading = false)');
-  assert.ok(refresh >= 0, 'The teacher timetable refresh entry point must remain available');
-  assert.match(html, /id="teacherTimetableRefreshBtn"[^>]*onclick="teacherTimetableLoad\(true\)"/,
-    'The teacher must be able to bypass the 40-minute automatic refresh interval manually');
+  assert.ok(refresh >= 0, 'The normal timetable loading function must remain available');
   const loadEnd = html.indexOf('const TEACHER_RESERVE_WELCOME_KEY', refresh);
   const load = html.slice(refresh, loadEnd);
-  assert.match(load, /refreshButton\.disabled = true/);
-  assert.match(load, /refreshButton\.disabled = false/);
   assert.match(load, /teacherTimetableLoadBusy = false/);
+  assert.doesNotMatch(load, /refreshButton/,
+    'The data loader must not depend on a manual refresh button');
 });
 
 test('installed pages refresh after a new worker controls the login page', () => {
