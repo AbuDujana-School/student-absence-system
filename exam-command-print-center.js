@@ -4535,8 +4535,8 @@
 
   function printOfficialFromSnapshot(kind) {
     if (printing) return false;
-    // On phones, open the visible preview; mobile browsers may ignore print()
-    // when invoked from a tiny off-screen iframe.
+    // Mobile browsers may ignore print() from a hidden iframe, so use a
+    // top-level print document while keeping HTML preview as a separate action.
     var mobilePrint = false;
     try {
       mobilePrint = !!(root.matchMedia && root.matchMedia('(max-width: 700px)').matches);
