@@ -1369,7 +1369,8 @@
 <script src="./exam-command-floor-monitor-manager.js?v=20261224-floor-monitor-reserve-checklist-1"></script>
 <script src="./exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1"></script>
 <script src="./exam-command-print-gates.js?v=20261214-unconditional-print-2"></script>
-<script src="./exam-command-print-center.js?v=20261225-correction-green-preview-recovery-2"></script>
+<script src="./assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1"></script>
+<script src="./exam-command-print-center.js?v=20261225-popup-pdf-download-1"></script>
 <script>
     // =========================================================================
     // MODULE 3: Application State & Storage Manager
@@ -8374,6 +8375,72 @@
     // Official print center: the legacy card-based actions are intentionally removed.
     // The shared official print-center module owns the five document controls and their date filters.
     // Keep the independent Grade 12 print route: it is not part of the legacy card interface.
+    function downloadRenderedPrintAreaPdf(mode, dailyDate = null) {
+      const source = document.getElementById('print-area');
+      if (!source || typeof window.html2pdf !== 'function') {
+        window.alert('تعذر تحميل محرك إنشاء PDF. أعد تحميل الصفحة ثم حاول مرة أخرى.');
+        return false;
+      }
+      const isLandscape = mode === 'general' || mode === 'teachers';
+      const pageWidth = isLandscape ? '297mm' : '210mm';
+      const clone = source.cloneNode(true);
+      clone.id = 'print-area-pdf-export';
+      clone.classList.remove('hidden');
+      clone.style.cssText = 'position:fixed!important;left:-12000px!important;top:0!important;width:' +
+        pageWidth + '!important;max-width:none!important;display:block!important;box-sizing:border-box!important;' +
+        'background:#fff!important;color:#0f172a!important;overflow:visible!important;';
+      const printStyles = document.createElement('style');
+      printStyles.textContent =
+        '#print-area-pdf-export{direction:rtl;background:#fff;color:#0f172a;font-size:11px;}' +
+        '#print-area-pdf-export table{width:100%!important;border-collapse:collapse!important;}' +
+        '#print-area-pdf-export thead{display:table-header-group;background:#e2e8f0!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}' +
+        '#print-area-pdf-export tr,#print-area-pdf-export .door-card{break-inside:avoid;page-break-inside:avoid;}' +
+        '#print-area-pdf-export .print-break{break-before:page;page-break-before:always;}' +
+        '#print-area-pdf-export th,#print-area-pdf-export td{border:1px solid #64748b!important;padding:4px 6px!important;color:#0f172a!important;}' +
+        '#print-area-pdf-export .print-header-box{border-bottom:2px solid #0f766e!important;background:#f8fafc!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}' +
+        '#print-area-pdf-export .print-grade-banner{background:#0f766e!important;color:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}' +
+        '#print-area-pdf-export .demo-watermark{border:1px dashed #b45309!important;background:#fef3c7!important;color:#92400e!important;}';
+      clone.prepend(printStyles);
+      document.body.appendChild(clone);
+      const dates = dailyDate ? [dailyDate] :
+        (typeof getSelectedPrintDates === 'function' ? getSelectedPrintDates() : []);
+      const dateLabel = dates.length === 1 ? String(dates[0]).replace(/\//g,'-') :
+        (dates.length ? String(dates[0]).replace(/\//g,'-') + '_إلى_' + String(dates[dates.length-1]).replace(/\//g,'-') : 'كامل_الفترة');
+      const title = mode === 'grade12' ? 'تقرير الصف الثاني عشر' :
+        (mode === 'daily' ? 'الكشف اليومي للجان الاختبارات' : 'تقرير الاختبارات');
+      const filename = title + '_' + dateLabel + '.pdf';
+      return Promise.resolve(document.fonts && document.fonts.ready ? document.fonts.ready : null)
+        .catch(() => null).then(() => window.html2pdf().set({
+        margin:isLandscape ? 8 : 10,
+        filename,
+        image:{type:'jpeg',quality:0.96},
+        html2canvas:{
+          scale:1.6,useCORS:true,allowTaint:false,backgroundColor:'#ffffff',
+          logging:false,windowWidth:isLandscape?1122:794,scrollX:0,scrollY:0
+        },
+        jsPDF:{unit:'mm',format:'a4',orientation:isLandscape?'landscape':'portrait'},
+        pagebreak:{mode:['css','legacy']}
+      }).from(clone).outputPdf('blob')).then(blob => {
+        if (!blob || blob.size < 100 || blob.type !== 'application/pdf') {
+          throw new Error('لم ينتج محرك PDF ملفاً صالحاً.');
+        }
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = filename;
+        link.style.display = 'none';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url),60000);
+        return true;
+      }).catch(error => {
+        console.error('[ExamPrintCenter] PDF export failed:',error);
+        window.alert('تعذر إنشاء ملف PDF: ' + String(error?.message || error));
+        return false;
+      }).finally(() => clone.remove());
+    }
+
     function executePrint(mode, dailyDate = null) {
       const printCurrentOfficialSnapshot = () => {
         const gateAction = mode === 'daily' ? 'daily' : mode;
@@ -8383,8 +8450,7 @@
           (sum, committee) => sum + Number(committee.hours || 0), 0
         );
         renderPrintArea(officialAssignments, state.teacherStats, totalHours, mode, dailyDate);
-        window.print();
-        return true;
+        return downloadRenderedPrintAreaPdf(mode, dailyDate);
       };
       // The legacy daily shortcut and the independent Grade 12 print route
       // must obey the same official-snapshot rule as the shared print center.
