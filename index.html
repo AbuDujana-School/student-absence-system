@@ -69,7 +69,7 @@ body.login-mode>main{display:flex;flex-direction:column;align-items:stretch;just
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#04121f">
-<meta name="app-build" content="2026-12-25-idle-request-reduction-6">
+<meta name="app-build" content="2026-12-25-idle-request-reduction-7">
 <title>مدرسة ابو دجانة</title>
 
 
@@ -4592,7 +4592,10 @@ html.dark #classesGrid.pe-cols-4 .pe-grade-col[data-grade="12"] .pe-class-name,h
         <div class="flex h-14 w-14 items-center justify-center rounded-2xl border border-white/20 bg-white/10 text-2xl"><i class="fa-solid fa-calendar-days"></i></div>
         <div><div class="mb-1 text-[11px] font-bold text-cyan-200">مدرسة أبو دجانة</div><h2 class="text-xl font-black sm:text-2xl">الجدول المدرسي</h2><p id="teacherTimetableTeacherName" class="mt-1 text-xs text-cyan-100">الجدول الأسبوعي الشخصي</p></div>
       </div>
-      <button type="button" onclick="closeTeacherTimetableView()" class="rounded-xl bg-white/10 px-4 py-2.5 text-xs font-bold text-white hover:bg-white/20"><i class="fa-solid fa-arrow-right ml-1"></i> العودة</button>
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="teacherTimetableRefreshBtn" type="button" onclick="teacherTimetableLoad(true)" class="rounded-xl border border-white/25 bg-white/10 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-white/20 disabled:cursor-wait disabled:opacity-50" aria-live="polite"><i class="fa-solid fa-rotate ml-1"></i> تحديث البيانات</button>
+        <button type="button" onclick="closeTeacherTimetableView()" class="rounded-xl bg-white/10 px-4 py-2.5 text-xs font-bold text-white hover:bg-white/20"><i class="fa-solid fa-arrow-right ml-1"></i> العودة</button>
+      </div>
     </div>
   </div>
   <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900 space-y-3">
@@ -15059,7 +15062,7 @@ if (!IS_UI_REVIEW_PREVIEW && "serviceWorker" in navigator) {
   try {
     const workerContainer = navigator.serviceWorker;
     if (workerContainer && typeof workerContainer.register === "function") {
-      Promise.resolve(workerContainer.register("./sw.js?v=20261225-idle-request-reduction-6", { updateViaCache: "none" }))
+      Promise.resolve(workerContainer.register("./sw.js?v=20261225-idle-request-reduction-7", { updateViaCache: "none" }))
         .then(registration => {
           if (registration && typeof registration.update === "function") return registration.update();
           return undefined;
@@ -15710,6 +15713,11 @@ async function teacherTimetableLoad(showLoading = false) {
   const token = appAuthSession?.token || readAppAuthToken();
   if (!token || !activeUser || activeUser.type !== "teacher") return;
   teacherTimetableLoadBusy = true;
+  const refreshButton = document.getElementById("teacherTimetableRefreshBtn");
+  if (refreshButton) {
+    refreshButton.disabled = true;
+    refreshButton.setAttribute("aria-busy", "true");
+  }
   const status = document.getElementById("teacherTimetableStatus");
   if (showLoading && status) { status.textContent = "جارٍ تحميل الجدول الأسبوعي..."; status.classList.remove("hidden"); }
   try {
@@ -15732,6 +15740,10 @@ async function teacherTimetableLoad(showLoading = false) {
     }
   } finally {
     teacherTimetableLoadBusy = false;
+    if (refreshButton) {
+      refreshButton.disabled = false;
+      refreshButton.setAttribute("aria-busy", "false");
+    }
   }
 }
 const TEACHER_RESERVE_WELCOME_KEY = "abuDujana_teacher_reserve_welcome_v1";
