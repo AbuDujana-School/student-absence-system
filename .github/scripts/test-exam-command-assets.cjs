@@ -1789,6 +1789,7 @@ assert.ok(html.includes('src="' + pdfEngineScriptHref + '"') &&
   html.indexOf(pdfExportScriptHref) < html.indexOf(officialPrintCenterScriptHref),
   'The PDF engine, PDF merger and exporter must load in order before the print-center module');
 assert.ok(pdfExport.includes('JsafaPDF.toPdf') &&
+  pdfExport.includes("css = css.replace(/@page\\s*\\{[^}]*\\}/gi, '');") &&
   pdfExport.includes('PDFDocument.load') &&
   pdfExport.includes('PDFDocument.create') &&
   pdfExport.includes("kind === 'grade12'") &&
