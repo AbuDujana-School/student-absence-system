@@ -7036,7 +7036,7 @@ test("direct official print creates and downloads a PDF from the populated repor
           return this;
         },
         outputPdf(type) {
-          expect(type).toBe("blob");
+          if (type !== "blob") throw new Error("PDF output must be a Blob");
           return Promise.resolve(new Blob(["%PDF-1.7\n" + "PDF-CONTENT ".repeat(40)], { type: "application/pdf" }));
         }
       };
