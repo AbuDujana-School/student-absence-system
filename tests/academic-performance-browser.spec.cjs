@@ -1273,6 +1273,8 @@ test("certificate PDF exports one and multiple A4 pages and shapes a long five-p
   await route.fulfill({status:200,headers:{"access-control-allow-origin":"*","content-type":"application/json"},body:JSON.stringify(result)});
  });
  await page.goto(origin+"/academic-performance/academic-performance.html");
+ await page.locator("#apNavToppers").click();
+ await expect(page.locator("#academicToppersPanel")).toBeVisible();
  await page.locator("#topperGrade").selectOption("9");
  await page.locator("#loadGradeToppers").click();
  const visibleRows=page.locator("#gradeToppersTable tbody tr");
@@ -1280,9 +1282,9 @@ test("certificate PDF exports one and multiple A4 pages and shapes a long five-p
  await expect(page.locator("#gradeToppersTable thead th")).toHaveCount(7);
  await expect(visibleRows.nth(0)).toContainText(longName);
  await page.locator("#selTop20Btn").click();
- await expect(page.locator("#rankSelectedCount")).toContainText("4");
+ await expect(page.locator("#rankSelectedCount")).toContainText(/(4|٤)/);
  await visibleRows.nth(1).locator(".ap-topper-select").uncheck();
- await expect(page.locator("#rankSelectedCount")).toContainText("3");
+ await expect(page.locator("#rankSelectedCount")).toContainText(/(3|٣)/);
  await expect(visibleRows.nth(2).locator("td").nth(1)).toContainText(/(3|٣)/);
  await page.locator("#selManualBtn").click();
  await page.locator("#selClearBtn").click();
