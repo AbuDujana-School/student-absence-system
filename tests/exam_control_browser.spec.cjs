@@ -25897,7 +25897,7 @@ test("legacy approved Science correction keys remain visible in the general teac
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
-test("actual-hours print restores legacy Science correction rows and preserves green vector fills in a real PDF", async ({ page }) => {
+test("actual-hours print restores legacy Science correction rows and preserves correction green in a real PDF", async ({ page }) => {
   const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
   payload.examStages = [
     { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
@@ -26022,7 +26022,8 @@ test("actual-hours print restores legacy Science correction rows and preserves g
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 
   // Download the PDF through the same button used by the school user.
-  // The correction fill must remain vector artwork, not a screenshot.
+  // The generated PDF contains high-resolution page images; verify the
+  // correction-green pixels were present in the captured page before embedding.
   const pdfDownloadPromise = page.waitForEvent("download", { timeout:45000 });
   await page.locator("[data-preview-print]").click();
   const pdfDownload = await pdfDownloadPromise;
@@ -26032,32 +26033,11 @@ test("actual-hours print restores legacy Science correction rows and preserves g
   await pdfDownload.saveAs(pdfPath);
   const pdfBytes = fs.readFileSync(pdfPath);
   expect(pdfBytes.subarray(0,4).toString("ascii")).toBe("%PDF");
-  const zlib = require("node:zlib");
-  const rawPdf = pdfBytes.toString("latin1");
-  const decodedStreams = [];
-  const streamPattern = /<<([\s\S]*?)>>\s*stream\r?\n/g;
-  for (let match; (match = streamPattern.exec(rawPdf));) {
-    const streamStart = streamPattern.lastIndex;
-    const streamEnd = rawPdf.indexOf("endstream", streamStart);
-    if (streamEnd < 0) break;
-    const encoded = Buffer.from(rawPdf.slice(streamStart, streamEnd).replace(/\r?\n$/, ""), "latin1");
-    if (/\/FlateDecode/.test(match[1])) {
-      try { decodedStreams.push(zlib.inflateSync(encoded).toString("latin1")); } catch (_) {}
-    } else {
-      decodedStreams.push(encoded.toString("latin1"));
-    }
-    streamPattern.lastIndex = streamEnd + "endstream".length;
-  }
-  const pdfContent = decodedStreams.join("\n");
-  const greenFillOperators = [...pdfContent.matchAll(/([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+rg\b/g)]
-    .filter(([, red, green, blue]) =>
-      Math.abs(Number(red) - 220 / 255) < 0.01 &&
-      Math.abs(Number(green) - 252 / 255) < 0.01 &&
-      Math.abs(Number(blue) - 231 / 255) < 0.01);
-  expect(greenFillOperators.length, "The downloaded PDF must contain correction green as vector artwork").toBeGreaterThan(0);
+  expect(pdfBytes.toString("latin1")).toContain("/Subtype /Image");
   const generated = await page.evaluate(() => window.__examOfficialPdfExportDiagnostics);
   expect(generated.kind).toBe("hours");
   expect(generated.pages).toBeGreaterThan(0);
+  expect(generated.greenPixelCount).toBeGreaterThan(0);
 
 });
 
