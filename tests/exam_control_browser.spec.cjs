@@ -6879,12 +6879,29 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
   await page.clock.setFixedTime(new Date("2026-12-20T04:00:00.000Z"));
   await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  await page.addInitScript(() => {
-    window.print = () => {
-      try { parent.__officialPrintCalls = (parent.__officialPrintCalls || 0) + 1; } catch (_) {}
-    };
+  await page.evaluate(() => {
+    window.__officialPdfCaptures = [];
+    window.html2pdf = () => ({
+      set(options) { window.__officialPdfOptions = options; return this; },
+      from(element) {
+        const first = element.querySelector(".om-page");
+        window.__officialPdfCaptures.push({
+          text: element.textContent.trim(),
+          pageCount: element.querySelectorAll(".om-page").length,
+          stageHeaders: first?.querySelectorAll("th.stage-subhead:not(.floor-subhead)").length || 0,
+          floorHeaders: first?.querySelectorAll("th.floor-subhead").length || 0,
+          dayHeaders: first?.querySelectorAll("thead .day-head").length || 0,
+          gradeEmptyFirst: first?.querySelector("tbody tr:first-child td:nth-child(6)")?.classList.contains("om-empty-grade") || false,
+          gradeEmptySecond: first?.querySelector("tbody tr:first-child td:nth-child(11)")?.classList.contains("om-empty-grade") || false
+        });
+        return this;
+      },
+      outputPdf(type) {
+        if (type !== "blob") throw new Error("PDF output must be a Blob");
+        return Promise.resolve(new Blob(["%PDF-1.7\\n" + "GRADE12-PDF ".repeat(40)], { type: "application/pdf" }));
+      }
+    });
   });
-  await page.evaluate(() => { window.__officialPrintCalls = 0; });
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
   await expect(page.locator("#official-print-date-mode")).toHaveValue("all");
@@ -6978,38 +6995,25 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
   await page.locator("#official-print-date-mode").selectOption("range");
   await page.locator("#official-print-date-from").selectOption("2026/12/20");
   await page.locator("#official-print-date-to").selectOption("2026/12/21");
+  const matrixDownloadPromise = page.waitForEvent("download");
   await page.locator("[data-official-print-kind=matrix]").click();
-  await expect.poll(() => page.evaluate(() => window.__officialPrintCalls)).toBe(1);
-  const printedMatrix = page.frameLocator('iframe[title="مستند الاختبارات الرسمي للطباعة"]').locator("#official-exam-print-root");
-  await expect(printedMatrix).toContainText("كشف توزيع المراقبين");
-  const firstMatrixPage = printedMatrix.locator(".om-page").first();
-  await expect(firstMatrixPage.locator("th.stage-subhead:not(.floor-subhead)")).toHaveCount(8);
-  await expect(firstMatrixPage.locator("th.floor-subhead")).toHaveCount(2);
-  await expect(firstMatrixPage.locator("thead .day-head")).toHaveCount(2);
-  await expect(firstMatrixPage).toContainText("الصفوف: 9 - 10 - 11 - 12");
-  await expect(firstMatrixPage.locator("tbody tr").first().locator("td:nth-child(6)")).toHaveClass(/om-empty-grade/);
-  await expect(firstMatrixPage.locator("tbody tr").first().locator("td:nth-child(11)")).toHaveClass(/om-empty-grade/);
+  const matrixDownload = await matrixDownloadPromise;
+  expect(matrixDownload.suggestedFilename()).toMatch(/\\.pdf$/);
+  const matrixCapture = await page.evaluate(() => window.__officialPdfCaptures[0]);
+  expect(matrixCapture.text).toContain("كشف توزيع المراقبين");
+  expect(matrixCapture.pageCount).toBe(6);
+  expect(matrixCapture.stageHeaders).toBe(8);
+  expect(matrixCapture.floorHeaders).toBe(2);
+  expect(matrixCapture.dayHeaders).toBe(2);
+  expect(matrixCapture.gradeEmptyFirst).toBe(true);
+  expect(matrixCapture.gradeEmptySecond).toBe(true);
 
-  // Simulate the browser finishing the first print dialog. The cleanup must
-  // release its lock and remove only that print iframe so a second job works.
-  await page.evaluate(() => {
-    const frame = document.querySelector('iframe[title="مستند الاختبارات الرسمي للطباعة"]');
-    if (frame && frame.contentWindow) frame.contentWindow.dispatchEvent(new Event("afterprint"));
-  });
-  await expect(page.locator('iframe[title="مستند الاختبارات الرسمي للطباعة"]')).toHaveCount(0);
-  // Printing closes the print-center dialog in the real UI; reopen it before
-  // starting the next print job so the test follows the visible user flow.
-  await page.locator("#btn-print-menu").click();
-  await expect(page.locator("#modal-print-center")).toBeVisible();
+  const timetableDownloadPromise = page.waitForEvent("download");
   await page.locator("[data-official-print-kind=timetable]").click();
-  await expect.poll(() => page.evaluate(() => window.__officialPrintCalls)).toBe(2);
-  const printedTimetable = page.frameLocator('iframe[title="مستند الاختبارات الرسمي للطباعة"]').locator("#official-exam-print-root");
-  await expect(printedTimetable).toContainText("جداول الاختبارات");
-  await page.evaluate(() => {
-    const frame = document.querySelector('iframe[title="مستند الاختبارات الرسمي للطباعة"]');
-    if (frame && frame.contentWindow) frame.contentWindow.dispatchEvent(new Event("afterprint"));
-  });
-  await expect(page.locator('iframe[title="مستند الاختبارات الرسمي للطباعة"]')).toHaveCount(0);
+  const timetableDownload = await timetableDownloadPromise;
+  expect(timetableDownload.suggestedFilename()).toMatch(/\\.pdf$/);
+  const timetableCapture = await page.evaluate(() => window.__officialPdfCaptures[1]);
+  expect(timetableCapture.text).toContain("جداول الاختبارات");
 });
 
 test("direct official print creates and downloads a PDF from the populated report", async ({ page }) => {
