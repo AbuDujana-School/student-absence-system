@@ -26409,56 +26409,47 @@ test("actual-hours print shows correction days green for Social Studies, Science
 });
 
 test("viewer Print Center derives approved correction days from the saved decisions when global derived state is skipped", async ({ page }) => {
-  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
-  payload.examStages = [
-    { id:"grade9", label:"تاسع", sections:1, committeeNumbers:[1], sortOrder:9, tone:"grade9" },
-    { id:"grade10", label:"عاشر", sections:1, committeeNumbers:[2], sortOrder:10, tone:"grade10" },
-    { id:"grade11", label:"حادي عشر", sections:1, committeeNumbers:[3], sortOrder:11, tone:"grade11" }
-  ];
-  payload.examSchedule = [];
-  payload.assignments = [];
+  // Use the complete, already validated official fixture and append isolated
+  // teachers. The viewer test must exercise the real fast-boot path without
+  // weakening server-payload validation or changing the committee fixture.
+  const payload = buildPrintCenterPayload();
   payload.enableGradingRelease = true;
   payload.teachers = {
     omani: [
+      ...(payload.teachers?.omani || []),
       { id:"viewer-english", name:"معلم اللغة الإنجليزية", nat:"عماني", subject:"اللغة الإنجليزية", directoryGroup:"english", stageIds:["grade9","grade10","grade11"], excludedDates:[] },
       { id:"viewer-arabic", name:"معلم اللغة العربية", nat:"عماني", subject:"اللغة العربية", directoryGroup:"arabic", stageIds:["grade9","grade10","grade11"], excludedDates:[] },
       { id:"viewer-social", name:"معلم الدراسات الاجتماعية", nat:"عماني", subject:"الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)", directoryGroup:"social", stageIds:["grade9","grade10","grade11"], excludedDates:[] },
       { id:"viewer-chemistry", name:"معلم الكيمياء", nat:"عماني", subject:"الكيمياء", directoryGroup:"science-chemistry", stageIds:["grade9","grade10","grade11"], excludedDates:[] },
       { id:"viewer-math", name:"معلم الرياضيات", nat:"عماني", subject:"الرياضيات", directoryGroup:"math", stageIds:["grade9","grade10","grade11"], excludedDates:[] }
     ],
-    expat:[]
+    expat:[...(payload.teachers?.expat || [])]
   };
 
+  // Decisions reference real official exam IDs in the default ExamConfig schedule.
+  // Their release dates match the school's December working-day sequence.
   const releases = [
-    ["grade9","viewer-g9-en","اللغة الإنجليزية","english","2032/04/18","2032/05/03"],
-    ["grade10","viewer-g10-en","اللغة الإنجليزية","english","2032/04/19","2032/05/05"],
-    ["grade11","viewer-g11-en","اللغة الإنجليزية","english","2032/04/20","2032/05/10"],
-    ["grade9","viewer-g9-ar","اللغة العربية","arabic","2032/04/18","2032/05/03"],
-    ["grade10","viewer-g10-ar","اللغة العربية","arabic","2032/04/19","2032/05/05"],
-    ["grade11","viewer-g11-ar","اللغة العربية","arabic","2032/04/20","2032/05/10"],
-    ["grade9","viewer-g9-social","الدراسات الاجتماعية","social","2032/04/18","2032/05/04"],
-    ["grade10","viewer-g10-social","الدراسات الاجتماعية","social","2032/04/19","2032/05/06"],
-    ["grade11","viewer-g11-social","الدراسات الاجتماعية","social","2032/04/20","2032/05/11"],
-    ["grade9","viewer-g9-chem","الكيمياء","science-chemistry","2032/04/18","2032/05/04"],
-    ["grade10","viewer-g10-chem","الكيمياء","science-chemistry","2032/04/19","2032/05/06"],
-    ["grade11","viewer-g11-chem","الكيمياء","science-chemistry","2032/04/20","2032/05/11"]
+    ["grade9","g9_3","اللغة الإنجليزية","english","2026/12/23"],
+    ["grade10","g10_3","اللغة الإنجليزية","english","2026/12/24"],
+    ["grade11","g11_2","اللغة الإنجليزية","english","2026/12/27"],
+    ["grade9","g9_5","اللغة العربية","arabic","2026/12/28"],
+    ["grade10","g10_5","اللغة العربية","arabic","2026/12/29"],
+    ["grade11","g11_7","اللغة العربية","arabic","2026/12/30"],
+    ["grade9","g9_2","الدراسات الاجتماعية","social","2026/12/22"],
+    ["grade10","g10_2","الدراسات الاجتماعية","social","2026/12/23"],
+    ["grade11","g11_10","الدراسات الاجتماعية","social","2026/12/30"],
+    ["grade9","g9_4","الكيمياء","science","2026/12/24"],
+    ["grade10","g10_4","الكيمياء","science","2026/12/28"],
+    ["grade11","g11_4","الكيمياء","science","2026/12/30"]
   ];
-  payload.examSchedule = releases.map(([stageId,id,subject]) => ({
-    id, examId:id, stageId, grade:stageId, subject, date:releases.find(row=>row[1]===id)[4],
-    start:"08:00", end:"10:00", startMin:480, endMin:600, hours:2
-  })).concat([{
-    id:"viewer-g9-math", examId:"viewer-g9-math", stageId:"grade9", grade:"grade9",
-    subject:"الرياضيات", date:"2032/04/18", start:"08:00", end:"10:00",
-    startMin:480, endMin:600, hours:2
-  }]);
   payload.gradingReleaseDecisions = Object.fromEntries(releases.map(
-    ([stageId,examId,subject,groupId,,releaseDate]) => [
+    ([stageId,examId,subject,groupId,releaseDate]) => [
       JSON.stringify([stageId,examId,subject,groupId]),
       { status:"release", date:releaseDate }
     ]
   ));
   payload.gradingReleaseDecisions[JSON.stringify([
-    "grade9","viewer-g9-math","الرياضيات","math"
+    "grade9","g9_1","الرياضيات","math"
   ])] = { status:"none" };
 
   const calls = await openExam(page, {
@@ -26514,15 +26505,13 @@ test("viewer Print Center derives approved correction days from the saved decisi
     };
   });
 
-  // The viewer boot deliberately skips the global derived projection. The
-  // Print Center must still build the same correction markers from saved decisions.
   expect(result.isViewer).toBe(true);
   expect(result.cachedDerivedReleaseRows).toBe(0);
   expect(result.dates).toEqual({
-    english:["2032/05/03","2032/05/05","2032/05/10"],
-    arabic:["2032/05/03","2032/05/05","2032/05/10"],
-    social:["2032/05/04","2032/05/06","2032/05/11"],
-    chemistry:["2032/05/04","2032/05/06","2032/05/11"],
+    english:["2026/12/23","2026/12/24","2026/12/27"],
+    arabic:["2026/12/28","2026/12/29","2026/12/30"],
+    social:["2026/12/22","2026/12/23","2026/12/30"],
+    chemistry:["2026/12/24","2026/12/28","2026/12/30"],
     math:[]
   });
   expect(result.greenCells).toEqual({

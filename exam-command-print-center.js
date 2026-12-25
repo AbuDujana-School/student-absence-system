@@ -2585,6 +2585,8 @@
   // been pre-populated by an admin-only recompute. This does not write to state,
   // rerun allocation, or alter any committee/teacher assignment.
   function approvedCorrectionReleaseRowsForPrint(records) {
+    var derivedRows = [];
+    var officialRows = [];
     try {
       if (typeof ConstraintValidator !== 'undefined' &&
           typeof ConstraintValidator.buildReleaseMap === 'function') {
@@ -2594,21 +2596,78 @@
           { skipRecommendationOptimization:true }
         );
         if (plan && Array.isArray(plan.scheduleRows)) {
-          return plan.scheduleRows.filter(function (row) {
+          officialRows = plan.scheduleRows;
+          derivedRows = officialRows.filter(function (row) {
             return row && row.status === 'released' &&
               !!dateKey(row.releaseDate || row.savedReleaseDate || row.date);
           });
         }
       }
     } catch (_) {
-      // Fall back to the already-derived official projection if the read-only
-      // builder is unavailable for a legacy payload.
+      // Use the legacy official projection below if a read-only rebuild is not
+      // available for an older saved snapshot.
+      officialRows = [];
+      derivedRows = [];
     }
-    return (Array.isArray(state.gradingReleaseSchedule) ? state.gradingReleaseSchedule : [])
+
+    // Compatibility: legacy snapshots/tests may carry approved rows that no
+    // longer have a matching event in the current official exam schedule. Keep
+    // only those unmatched rows. When an event does exist in the rebuilt plan,
+    // its current saved decision (including "none"/pending) always takes priority.
+    function rowSignatures(row) {
+      if (!row || typeof row !== 'object') return [];
+      var rawGroup = val(row.groupId);
+      var group = ['science-physics','science-chemistry','science-biology','science-environmental']
+        .includes(rawGroup) ? 'science' : rawGroup;
+      var stages = Array.isArray(row.stageIds) && row.stageIds.length
+        ? row.stageIds.map(String).sort().join('+')
+        : val(row.stageId);
+      var rawSubject = val(row.subjectKey || row.subjectLabel || row.examLabel || row.subject);
+      var subject = typeof normalizeTeacherExamSubject === 'function'
+        ? normalizeTeacherExamSubject(rawSubject) : rawSubject;
+      var examId = val(row.examId || row.examKey);
+      var examDate = dateKey(row.examDate || '');
+      var signatures = [];
+      if (val(row.key)) signatures.push('key:' + val(row.key));
+      if (group && stages && subject && (examId || examDate)) {
+        signatures.push('event:' + [group,stages,examId,examDate,subject].join('|'));
+        signatures.push('cohort:' + [group,stages,examDate,subject].join('|'));
+      }
+      return signatures;
+    }
+
+    var officialSignatures = new Set();
+    officialRows.forEach(function (row) {
+      rowSignatures(row).forEach(function (signature) {
+        officialSignatures.add(signature);
+      });
+    });
+    var combined = derivedRows.slice();
+    var combinedSignatures = new Set();
+    combined.forEach(function (row) {
+      rowSignatures(row).forEach(function (signature) {
+        combinedSignatures.add(signature);
+      });
+    });
+
+    (Array.isArray(state.gradingReleaseSchedule) ? state.gradingReleaseSchedule : [])
       .filter(function (row) {
         return row && row.status === 'released' &&
           !!dateKey(row.releaseDate || row.savedReleaseDate || row.date);
+      })
+      .forEach(function (row) {
+        var signatures = rowSignatures(row);
+        // A current official event always wins over its cached projection.
+        if (signatures.some(function (signature) { return officialSignatures.has(signature); })) return;
+        // Prevent a second copy where two legacy aliases point at the same row.
+        if (signatures.some(function (signature) { return combinedSignatures.has(signature); })) return;
+        combined.push(row);
+        signatures.forEach(function (signature) {
+          combinedSignatures.add(signature);
+        });
       });
+
+    return combined;
   }
 
   // Workload accounting keeps the two bases separately (core 9–11 and paid Grade 12).
