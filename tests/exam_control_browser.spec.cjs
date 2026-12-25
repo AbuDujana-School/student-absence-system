@@ -3663,12 +3663,14 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       classes: timetableModel.filter(row => row.stageId === "grade11").flatMap(row => row.classes),
       matrixHasFloorMonitor: matrixModel.duties.get("id:official-print-6|2026/12/20")?.floorMonitor === true,
       matrixHasFloorMonitorCell: matrix.includes('<span class="om-floor-indicator" role="img" aria-label="مراقب الدور">●</span>'),
-      matrixHasGrayDuty: printDocuments.matrix.includes("background:#F8FAFC!important") && printDocuments.matrix.includes("background:#FEF3C7!important") && printDocuments.matrix.includes("background:#DCFCE7!important"),
-      matrixHasReadableFloorMonitor: printDocuments.matrix.includes("om-floor-indicator{display:inline-block!important;font-size:7.4pt!important;line-height:1!important;color:#DC2626!important;"),
-      matrixHasNoReserveStyles: !printDocuments.matrix.includes("om-reserve-cell") &&
-        !matrix.includes("om-reserve-cell") && matrix.includes("om-floor-indicator"),
-      matrixHasVerticalCorrectionStyle: printDocuments.matrix.includes('.om-ref-correction-cell') && matrix.includes('om-correction-cell'),
-      matrixHasVerticalCommittee: matrix.includes('class="om-ref-committee-code"') && printDocuments.matrix.includes('unicode-bidi:isolate!important'),
+      // Check semantic markup here; the real color/fill/RTL rules live in the
+      // standalone preview stylesheet and are verified from that popup below.
+      matrixHasGrayDuty: matrix.includes("om-ref-committee-cell") &&
+        matrix.includes("om-ref-correction-cell") && matrix.includes("om-floor-indicator"),
+      matrixHasReadableFloorMonitor: matrix.includes('<span class="om-floor-indicator" role="img" aria-label="مراقب الدور">●</span>'),
+      matrixHasNoReserveStyles: !matrix.includes("om-reserve-cell") && matrix.includes("om-floor-indicator"),
+      matrixHasVerticalCorrectionStyle: matrix.includes("om-ref-correction-cell") && matrix.includes("om-correction-cell"),
+      matrixHasVerticalCommittee: matrix.includes('class="om-ref-committee-code"'),
       matrixIncludesGrade12DedicatedTeacher: matrix.includes("معلم ثاني عشر حصري") && matrix.includes("12/1") && !matrix.includes("تكليفات الصف الثاني عشر — سجل مستقل"),
       matrixHasGrade12Subject: !matrix.includes("اللغة الإنجليزية"),
       matrixGradeOrder: matrixModel.duties.get("id:official-print-1|2026/12/20")?.assignments.map(item => item.stageId),
@@ -4310,6 +4312,15 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(signaturePreviewCss).toContain('.os-page .sig-invigilators .split-row');
   expect(signaturePreviewCss).not.toContain('.os-page,.os-page *{font-family:"Times New Roman"');
   await signaturePreviewPopup.close();
+  const matrixPreviewPopup = await openOfficialPreviewPopup(page, "matrix");
+  const matrixPreviewCss = (await matrixPreviewPopup.locator("style").allTextContents()).join("\n");
+  expect(matrixPreviewCss).toContain("background:#F8FAFC!important");
+  expect(matrixPreviewCss).toContain("background:#FEF3C7!important");
+  expect(matrixPreviewCss).toContain("background:#DCFCE7!important");
+  expect(matrixPreviewCss).toContain("om-floor-indicator{display:inline-block!important;font-size:7.4pt!important;line-height:1!important;color:#DC2626!important;");
+  expect(matrixPreviewCss).toContain("om-ref-committee-code{direction:ltr!important;unicode-bidi:isolate!important;");
+  expect(matrixPreviewCss).toContain("om-ref-correction-cell");
+  await matrixPreviewPopup.close();
   expect(result.specialCommitteeMergedColumns).toBe(true);
   expect(result.signatureHasGrade12Separate, JSON.stringify(result.signatureGrade12Audit)).toBe(true);
   expect(result.grade12HasNoSheetWithoutExam).toBe(true);
@@ -7163,7 +7174,11 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
     return {
       activeMode:examDistributionWorkspace.activeMode,
       officialSnapshotReady:!!examDistributionWorkspace.officialSnapshot,
-      officialGrade12Count:officialGrade12Assignments.filter(item => item.stageId === "grade12" || item.grade === "ثاني عشر").length,
+      // Core serialization intentionally stores stable assignment UIDs and
+      // teacher IDs only; the stage is reconstructed from schedule/stage data.
+      officialGrade12Count:officialGrade12Assignments.filter(item =>
+        String(item.uid || "") === String(assignment.uid)
+      ).length,
       activeGrade12Count:active.length,
       activeGrade12Dates:active.map(item => item.date),
       selectedDates:getSelectedPrintDates(),
