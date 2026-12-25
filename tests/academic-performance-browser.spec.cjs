@@ -907,7 +907,7 @@ test("grade-wide toppers rank by raw final subject totals and open a full studen
  await expect(rows.nth(0)).toContainText("طالب المجموع الأعلى");
  await expect(rows.nth(0)).toContainText(/(100|١٠٠)/);
  await expect(rows.nth(0)).toContainText("33.33%");
- await expect(rows.nth(0).locator("td").nth(2).locator("bdi")).toHaveAttribute("dir","ltr");
+ await expect(rows.nth(0).locator("td").nth(3).locator("bdi")).toHaveAttribute("dir","ltr");
  await expect(rows.nth(1)).toContainText("طالب النسبة الأعلى");
  await expect(rows.nth(1)).toContainText(/(70|٧٠)/);
  await expect(rows.nth(1)).toContainText("100.00%");
@@ -1207,4 +1207,129 @@ test("official awaiting-results periods show premium no-data states without inve
  await expect(page.locator("#periodComparisonAwaiting")).toBeVisible();
  await expect(page.locator("#periodComparisonData")).toBeHidden();
  await expect(page.locator("#periodComparisonAwaiting")).toContainText("بانتظار النتائج الرسمية");
+});
+
+
+test("certificate PDF exports one and multiple A4 pages and shapes a long five-part Arabic name without clipping",async({page})=>{
+ const token="9".repeat(64),actions=[],longName="محمد عبدالله بن سعيد البلوشي";
+ const rows=[
+  {rank:1,student_id:9801,student_name:longName,class_name:"1/9",total_score:480,max_total_score:500,percentage:96,subject_count:1},
+  {rank:2,student_id:9802,student_name:"طالب اختباري ثان",class_name:"1/9",total_score:470,max_total_score:500,percentage:94,subject_count:1},
+  {rank:3,student_id:9803,student_name:"طالب اختباري ثالث",class_name:"1/9",total_score:460,max_total_score:500,percentage:92,subject_count:1},
+  {rank:4,student_id:9804,student_name:"طالب اختباري رابع",class_name:"1/9",total_score:450,max_total_score:500,percentage:90,subject_count:1}
+ ];
+ await page.addInitScript(({value,name})=>{
+  sessionStorage.setItem("abuDujana_appSession",value);
+  const originalFillText=CanvasRenderingContext2D.prototype.fillText;
+  CanvasRenderingContext2D.prototype.fillText=function(text,x,y,...args){
+   if(String(text)===name){
+    window.__certificateTextRuns=window.__certificateTextRuns||[];
+    window.__certificateTextRuns.push({width:this.measureText(String(text)).width,direction:this.direction,font:this.font,x,y,align:this.textAlign});
+   }
+   return originalFillText.call(this,text,x,y,...args);
+  };
+  const originalToDataURL=HTMLCanvasElement.prototype.toDataURL;
+  HTMLCanvasElement.prototype.toDataURL=function(...args){
+   if(this.width===1654&&this.height===2339){
+    const ctx=this.getContext("2d"),baseY=Math.round((618/1122)*this.height),startY=Math.max(0,baseY-85);
+    const pixels=ctx.getImageData(0,startY,this.width,170).data;
+    let minX=this.width,maxX=-1,ink=0;
+    for(let y=0;y<170;y++)for(let x=0;x<this.width;x++){
+     const i=(y*this.width+x)*4,r=pixels[i],g=pixels[i+1],b=pixels[i+2];
+     if(r<125&&g<95&&b<70){minX=Math.min(minX,x);maxX=Math.max(maxX,x);ink++;}
+    }
+    window.__certificatePixelStats={width:this.width,height:this.height,direction:ctx.direction,minX,maxX,ink};
+   }
+   return originalToDataURL.apply(this,args);
+  };
+ },{value:token,name:longName});
+ await page.route("**/functions/v1/academic-performance",async route=>{
+  if(route.request().method()==="OPTIONS"){
+   await route.fulfill({status:204,headers:{"access-control-allow-origin":"*","access-control-allow-methods":"POST, OPTIONS","access-control-allow-headers":"authorization, apikey, content-type"}});return;
+  }
+  const body=route.request().postDataJSON();actions.push(body.action);let result={};
+  if(body.action==="bootstrap")result={
+   principal:{type:"custom",name:"مفوّض الاطلاع المدرسي",is_general_admin:false},
+   capabilities:{can_view:true,can_view_schoolwide:true,can_view_grade_toppers:true,can_import:false,can_approve:false,can_manage_access:false},
+   scope:{classes:["1/9"],subjects:["اللغة العربية"],class_subjects:["1/9"+String.fromCharCode(31)+"اللغة العربية"]},
+   archive:{
+    academic_years:[{id:"year",label:"2026/2027",status:"active"}],
+    academic_periods:[{id:"period",academic_year_id:"year",term_code:"first",status:"approved"}],
+    academic_subjects:[{id:"ar",name:"اللغة العربية",aliases:[],is_active:true}],
+    school_classes:[{name:"1/9"}]
+   }
+  };
+  else if(body.action==="grade_toppers"&&body.student_id){
+   const student=rows.find(item=>item.student_id===Number(body.student_id));
+   result={toppers:{grade:9,status:"ready",student_detail:student?{
+    ...student,is_complete:true,expected_subject_count:1,recorded_subject_count:1,scored_subject_count:1,
+    subjects:[{subject_name:"اللغة العربية",score:student.total_score,max_score:500,grade_label:"أ"}]
+   }:null}};
+  }else if(body.action==="grade_toppers"){
+   const offset=Number(body.offset)||0,limit=Number(body.limit)||100;
+   result={toppers:{grade:9,status:"ready",expected_subject_count:1,approved_subject_count:1,missing_subject_count:0,
+    ranked_student_count:rows.length,excluded_student_count:0,offset,limit,rankings:rows.slice(offset,offset+limit)}};
+  }
+  await route.fulfill({status:200,headers:{"access-control-allow-origin":"*","content-type":"application/json"},body:JSON.stringify(result)});
+ });
+ await page.goto(origin+"/academic-performance/academic-performance.html");
+ await expect(page.locator("#academicToppersPanel")).toBeVisible();
+ await page.locator("#topperGrade").selectOption("9");
+ await page.locator("#loadGradeToppers").click();
+ const visibleRows=page.locator("#gradeToppersTable tbody tr");
+ await expect(visibleRows).toHaveCount(4);
+ await expect(page.locator("#gradeToppersTable thead th")).toHaveCount(7);
+ await expect(visibleRows.nth(0)).toContainText(longName);
+ await page.locator("#selTop20Btn").click();
+ await expect(page.locator("#rankSelectedCount")).toContainText(/(4|٤)/);
+ await visibleRows.nth(1).locator(".ap-topper-select").uncheck();
+ await expect(page.locator("#rankSelectedCount")).toContainText(/(3|٣)/);
+ await expect(visibleRows.nth(2).locator("td").nth(1)).toContainText(/(3|٣)/);
+ await page.locator("#selManualBtn").click();
+ await page.locator("#selClearBtn").click();
+ await visibleRows.nth(0).locator(".ap-topper-select").check();
+ const oneDownloadPromise=page.waitForEvent("download");
+ await page.locator("#exportTopperCertificatesPDF").click();
+ const oneDownload=await oneDownloadPromise;
+ expect(oneDownload.suggestedFilename().endsWith(".pdf")).toBe(true);
+ const oneBytes=fs.readFileSync(await oneDownload.path()),oneText=oneBytes.toString("latin1");
+ expect(oneText.startsWith("%PDF-")).toBe(true);
+ expect((oneText.match(/\/Type\s*\/Page\b/g) || []).length).toBe(1);
+ const mediaBoxStart=oneText.indexOf("/MediaBox [");
+ const mediaBox=mediaBoxStart>=0?oneText.slice(mediaBoxStart).match(/\[\s*0\s+0\s+([0-9.]+)\s+([0-9.]+)\s*\]/):null;
+ expect(mediaBox).not.toBeNull();
+ expect(Number(mediaBox[1])).toBeCloseTo(595.28,1);
+ expect(Number(mediaBox[2])).toBeCloseTo(841.89,1);
+ const textRuns=await page.evaluate(()=>window.__certificateTextRuns||[]);
+ expect(textRuns.length).toBeGreaterThan(0);
+ expect(textRuns[0].direction).toBe("rtl");
+ expect(textRuns[0].width).toBeLessThanOrEqual(1654*.72);
+ expect(textRuns[0].width).toBeGreaterThan(100);
+ const pixelStats=await page.evaluate(()=>window.__certificatePixelStats||null);
+ expect(pixelStats).not.toBeNull();
+ expect(pixelStats.width).toBe(1654);expect(pixelStats.height).toBe(2339);
+ expect(pixelStats.direction).toBe("rtl");expect(pixelStats.ink).toBeGreaterThan(150);
+ expect(pixelStats.minX).toBeGreaterThan(80);expect(pixelStats.maxX).toBeLessThan(1574);
+
+ await page.locator("#selClearBtn").click();
+ await visibleRows.nth(0).locator(".ap-topper-select").check();
+ await visibleRows.nth(2).locator(".ap-topper-select").check();
+ await visibleRows.nth(3).locator(".ap-topper-select").check();
+ const multiDownloadPromise=page.waitForEvent("download");
+ await page.locator("#exportTopperCertificatesPDF").click();
+ const multiDownload=await multiDownloadPromise;
+ const multiBytes=fs.readFileSync(await multiDownload.path()),multiText=multiBytes.toString("latin1");
+ expect(multiText.startsWith("%PDF-")).toBe(true);
+ expect((multiText.match(/\/Type\s*\/Page\b/g) || []).length).toBe(3);
+
+ await page.locator("#certMinistrySetting").fill("وزارة التعليم");
+ await page.locator("#certSchoolSetting").fill("مدرسة أبو دجانة الأنصاري للبنين (9–12)");
+ await page.locator("#certPrincipalSetting").fill("اسم المدير المحفوظ للاختبار");
+ await page.locator("#printDatePicker").fill("2026-12-25");
+ const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem("abuDujana_academic_certificate_v1")||"{}"));
+ expect(saved).toMatchObject({certConfig:{ministry:"وزارة التعليم",school:"مدرسة أبو دجانة الأنصاري للبنين (9–12)",principal:"اسم المدير المحفوظ للاختبار"},printDateISO:"2026-12-25"});
+ expect(saved.printArchive).toHaveLength(2);
+ expect(JSON.stringify(saved.printArchive)).not.toContain(longName);
+ expect(actions).toContain("bootstrap");
+ expect(actions.filter(action=>action!=="bootstrap").every(action=>action==="grade_toppers")).toBe(true);
 });

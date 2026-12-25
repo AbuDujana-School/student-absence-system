@@ -1620,16 +1620,12 @@ async function loadPeriodComparison(){
 }
  
 let currentGradeToppers=null,gradeToppersOffset=0,gradeToppersBusy=false;
+const topperRowsById=new Map(),selectedTopperIds=new Set();
+let topperSelectionMode="manual",currentCertificateStudentId=null,jsPdfPromise=null;
 function clearGradeToppers(){
- currentGradeToppers=null;gradeToppersOffset=0;
- $("gradeToppersResults").hidden=true;
- $("gradeToppersProgress").hidden=true;
- $("gradeToppersProgress").replaceChildren();
- $("gradeToppersMetrics").replaceChildren();
- $("gradeToppersTable").replaceChildren();
- $("loadMoreGradeToppers").hidden=true;
- $("topperCertificate").hidden=true;
- $("gradeToppersStatus").textContent="اختر الصف ثم اعرض القائمة. لن يظهر ترتيب رسمي قبل اكتمال واعتماد جميع المواد المطلوبة.";
+ currentGradeToppers=null;gradeToppersOffset=0;topperRowsById.clear();selectedTopperIds.clear();topperSelectionMode="manual";currentCertificateStudentId=null;
+ $("gradeToppersResults").hidden=true;$("gradeToppersProgress").hidden=true;$("gradeToppersProgress").replaceChildren();$("gradeToppersMetrics").replaceChildren();$("gradeToppersTable").replaceChildren();$("loadMoreGradeToppers").hidden=true;$("topperCertificate").hidden=true;
+ $("gradeToppersStatus").textContent="اختر الصف ثم اعرض القائمة. لن يظهر ترتيب رسمي قبل اكتمال واعتماد جميع المواد المطلوبة.";renderTopperSelectionState();
 }
 function renderGradeToppersProgress(data){
  const host=$("gradeToppersProgress");host.replaceChildren();host.hidden=false;
@@ -1648,136 +1644,227 @@ function renderGradeToppersProgress(data){
  }
 }
 function renderGradeToppersRows(rows,append=false){
- const host=$("gradeToppersTable");
- let table=host.querySelector("table.ap-topper-table");
- let tbody=table?.querySelector("tbody");
+ const host=$("gradeToppersTable");let table=host.querySelector("table.ap-topper-table"),body=table?.querySelector("tbody");
  if(!append||!table){
-  host.replaceChildren();
-  const wrap=el("div","ap-topper-table-wrap");
-  table=document.createElement("table");table.className="ap-topper-table";
-  const head=document.createElement("thead"),row=document.createElement("tr");
-  for(const label of ["المركز","اسم الطالب","الصف / الشعبة","مجموع الدرجات","الدرجة العظمى","النسبة"]){
-   row.append(el("th","",label));
-  }
-  head.append(row);table.append(head);tbody=document.createElement("tbody");table.append(tbody);wrap.append(table);host.append(wrap);
+  host.replaceChildren();const wrap=el("div","ap-topper-table-wrap");table=document.createElement("table");table.className="ap-topper-table";
+  const head=document.createElement("thead"),tr=document.createElement("tr"),th=document.createElement("th"),all=document.createElement("input");
+  all.type="checkbox";all.id="chkHeaderAll";all.className="ap-topper-select-all";all.setAttribute("aria-label","تحديد جميع الأسماء الظاهرة");th.append(all);tr.append(th);
+  for(const title of ["المركز","اسم الطالب","الصف / الشعبة","مجموع الدرجات","الدرجة العظمى","النسبة"])tr.append(el("th","",title));
+  head.append(tr);table.append(head);body=document.createElement("tbody");table.append(body);wrap.append(table);host.append(wrap);
  }
  for(const student of rows||[]){
-  const tr=document.createElement("tr");
-  tr.append(el("td","ap-topper-position",count(Number(student.rank)||0)));
-  const nameCell=document.createElement("td"),open=el("button","ap-topper-student-button",student.student_name||"اسم غير متاح");
-  open.type="button";open.addEventListener("click",()=>void loadTopperCertificate(Number(student.student_id)));
-  nameCell.append(open);tr.append(nameCell);
-  const classCell=document.createElement("td"),classDirection=document.createElement("bdi");
-  classDirection.setAttribute("dir","ltr");classDirection.textContent=String(student.class_name||"—");
-  classCell.append(classDirection);tr.append(classCell);
-  tr.append(el("td","ap-topper-total",student.total_score==null?"—":count(Number(student.total_score))));
-  tr.append(el("td","",student.max_total_score==null?"—":count(Number(student.max_total_score))));
-  tr.append(el("td","ap-topper-percentage",student.percentage==null?"—":Number(student.percentage).toFixed(2)+"%"));
-  tbody.append(tr);
+  const id=String(student.student_id||"");if(!id)continue;const old=topperRowsById.get(id);
+  if(old&&Number(old.originalRank)!==Number(student.rank))throw new Error("تغير المركز الرسمي لطالب أثناء تحميل صفحات الترتيب. أعد تحميل القائمة قبل الطباعة.");
+  const saved=old||{...student,originalRank:Number(student.rank)};if(!old)topperRowsById.set(id,saved);
+  const tr=document.createElement("tr");tr.dataset.studentId=id;tr.dataset.originalRank=String(saved.originalRank);
+  const td=document.createElement("td"),check=document.createElement("input");check.type="checkbox";check.className="ap-topper-select";check.dataset.studentId=id;check.checked=selectedTopperIds.has(id);td.append(check);tr.append(td);
+  tr.append(el("td","ap-topper-position",count(saved.originalRank)));
+  const name=el("button","ap-topper-student-button",String(saved.student_name||""));name.type="button";name.addEventListener("click",()=>void loadTopperCertificate(Number(id)));const nameTd=document.createElement("td");nameTd.append(name);tr.append(nameTd);
+  const cls=document.createElement("td"),code=document.createElement("bdi");code.dir="ltr";code.textContent=String(saved.class_name||"—");cls.append(code);tr.append(cls);
+  tr.append(el("td","ap-topper-total",saved.total_score==null?"—":count(Number(saved.total_score))),el("td","",saved.max_total_score==null?"—":count(Number(saved.max_total_score))),el("td","ap-topper-percentage",saved.percentage==null?"—":Number(saved.percentage).toFixed(2)+"%"));body.append(tr);
  }
+ if(!topperRowsById.size){const tr=document.createElement("tr"),td=el("td","","لا توجد أسماء مؤهلة في ترتيب الصف المعتمد.");td.colSpan=7;tr.append(td);body.append(tr);}
+ renderTopperSelectionState();
 }
+function renderTopperSelectionState(){
+ const n=$("rankSelectedCount");if(n)n.textContent="المحدد للطباعة: "+count(selectedTopperIds.size);
+ const enabled=currentGradeToppers?.status==="ready"&&canViewGradeToppers()&&topperRowsById.size>0&&!gradeToppersBusy;
+ ["selTop20Btn","selAllBtn","selManualBtn","selClearBtn"].forEach(id=>{const x=$(id);if(x)x.disabled=!enabled;});
+ const exp=$("exportTopperCertificatesPDF");if(exp)exp.disabled=!enabled||selectedTopperIds.size===0;
+ const head=$("chkHeaderAll");if(head){const ids=[...topperRowsById.keys()],all=ids.length>0&&ids.every(id=>selectedTopperIds.has(id));head.checked=all;head.indeterminate=!all&&ids.some(id=>selectedTopperIds.has(id));}
+ const status=$("gradeToppersSelectionStatus");if(status)status.textContent=topperSelectionMode==="manual"?"وضع التحديد اليدوي: اختر مربعات الأسماء المطلوبة. تبقى المراكز كما وردت من الترتيب الرسمي.":topperSelectionMode==="top20"?"تم تحديد أول عشرين مركزاً مع حفظ المراكز الأصلية.":topperSelectionMode==="all"?"تم تحديد جميع الطلاب من القائمة الرسمية.":"";
+}
+function selectTopTwenty(){
+ if(currentGradeToppers?.status!=="ready"||!canViewGradeToppers())return;selectedTopperIds.clear();
+ [...topperRowsById.values()].sort((a,b)=>a.originalRank-b.originalRank).slice(0,20).forEach(row=>selectedTopperIds.add(String(row.student_id)));
+ topperSelectionMode="top20";document.querySelectorAll("#gradeToppersTable .ap-topper-select").forEach(x=>x.checked=selectedTopperIds.has(String(x.dataset.studentId)));renderTopperSelectionState();
+}
+function setManualTopperSelection(){topperSelectionMode="manual";renderTopperSelectionState();}
+function clearTopperSelection(){selectedTopperIds.clear();topperSelectionMode="manual";document.querySelectorAll("#gradeToppersTable .ap-topper-select").forEach(x=>x.checked=false);renderTopperSelectionState();}
 function gradeTopperPeriodLabel(){
  const id=$("academicTerm").value,period=(liveBootstrap?.archive?.academic_periods||[]).find(item=>item.id===id);
  const year=(liveBootstrap?.archive?.academic_years||[]).find(item=>item.id===period?.academic_year_id);
  return (year?.label||"عام غير محدد")+" — "+(period?.term_code==="first"?"الفصل الدراسي الأول":"الفصل الدراسي الثاني");
 }
+async function selectAllGradeToppers(){
+ if(gradeToppersBusy||!canViewGradeToppers()||currentGradeToppers?.status!=="ready")return;
+ gradeToppersBusy=true;renderTopperSelectionState();
+ try{
+  const periodId=$("academicTerm").value,grade=Number($("topperGrade").value),total=Number(currentGradeToppers.ranked_student_count)||0;let pages=0;
+  while(topperRowsById.size<total){
+   const response=await academicRequest("grade_toppers",{period_id:periodId,grade,offset:gradeToppersOffset,limit:100}),data=response.toppers||{};
+   if(data.status!=="ready")throw new Error("تغيرت حالة اكتمال المواد أو الشعب. لم يتم تحديد الكل.");
+   const rows=Array.isArray(data.rankings)?data.rankings:[];if(!rows.length)throw new Error("لم يُرجع المصدر الرسمي بقية الطلاب.");
+   currentGradeToppers={...currentGradeToppers,...data,status:"ready"};renderGradeToppersRows(rows,true);gradeToppersOffset+=rows.length;
+   if(++pages>1000)throw new Error("تجاوز تحميل الترتيب عدد الصفحات المتوقع.");
+  }
+  selectedTopperIds.clear();[...topperRowsById.keys()].forEach(id=>selectedTopperIds.add(id));topperSelectionMode="all";
+  document.querySelectorAll("#gradeToppersTable .ap-topper-select").forEach(x=>x.checked=true);
+ }catch(error){$("gradeToppersStatus").textContent=error?.message||"تعذر تحديد جميع الأوائل.";}
+ finally{gradeToppersBusy=false;renderTopperSelectionState();}
+}
 async function loadGradeToppers(append=false){
  if(gradeToppersBusy)return;
- if(!canViewGradeToppers()){
-  $("gradeToppersStatus").textContent="هذه القائمة متاحة لمدير النظام العام أو لمن مُنح الاطلاع المدرسي الشامل.";
-  return;
- }
+ if(!canViewGradeToppers()){$("gradeToppersStatus").textContent="هذه القائمة متاحة لمدير النظام العام أو من مُنح صلاحية الاطلاع المدرسي الشامل school_read.";return;}
  const periodId=$("academicTerm").value,grade=Number($("topperGrade").value);
  if(!periodId){$("gradeToppersStatus").textContent="اختر العام والفصل الدراسي أولاً.";return;}
- if(![9,10,11,12].includes(grade)){ $("gradeToppersStatus").textContent="الصف المحدد غير صالح.";return;}
- const offset=append?gradeToppersOffset:0;
- gradeToppersBusy=true;$("loadGradeToppers").disabled=true;
- $("loadMoreGradeToppers").disabled=true;
- if(!append){
-  $("topperCertificate").hidden=true;
-  $("gradeToppersResults").hidden=true;
-  $("gradeToppersProgress").hidden=true;
-  $("gradeToppersTable").replaceChildren();
-  $("gradeToppersMetrics").replaceChildren();
- }
- $("gradeToppersStatus").textContent="جارٍ فحص اكتمال المواد المعتمدة وبناء ترتيب الصف…";
+ if(![9,10,11,12].includes(grade)){$("gradeToppersStatus").textContent="الصف المحدد غير صالح.";return;}
+ const offset=append?gradeToppersOffset:0;gradeToppersBusy=true;$("loadGradeToppers").disabled=true;$("loadMoreGradeToppers").disabled=true;
+ if(!append){topperRowsById.clear();selectedTopperIds.clear();topperSelectionMode="manual";currentCertificateStudentId=null;$("topperCertificate").hidden=true;$("gradeToppersResults").hidden=true;$("gradeToppersProgress").hidden=true;$("gradeToppersTable").replaceChildren();$("gradeToppersMetrics").replaceChildren();}
+ $("gradeToppersStatus").textContent="جارٍ فحص اكتمال جميع المواد والشعب المعتمدة وبناء الترتيب الرسمي…";
  try{
-  const response=await academicRequest("grade_toppers",{period_id:periodId,grade,offset,limit:100});
-  const data=response.toppers||{};currentGradeToppers=data;
+  const response=await academicRequest("grade_toppers",{period_id:periodId,grade,offset,limit:100}),data=response.toppers||{};currentGradeToppers=data;
   if(data.status!=="ready"){
-   $("gradeToppersResults").hidden=true;
-   $("gradeToppersProgress").hidden=true;
-   if(data.status==="partial"){
-    renderGradeToppersProgress(data);
-    $("gradeToppersStatus").textContent="لم يكتمل اعتماد جميع مواد الصف "+gradeLabel(grade)+". الترتيب الرسمي غير متاح حتى اكتمال الكشوف.";
-   }else if(data.status==="timetable_missing"){
-    $("gradeToppersStatus").textContent="لا توجد نسخة جدول معتمدة يمكن استخدامها لتحديد المواد المطلوبة لهذا الصف والفترة.";
-   }else if(data.status==="no_classes"){
-    $("gradeToppersStatus").textContent="لا توجد شعب مسجلة للصف "+gradeLabel(grade)+" في دليل المدرسة.";
-   }else if(data.status==="period_not_found"){
-    $("gradeToppersStatus").textContent="الفترة المحددة غير موجودة في الأرشيف.";
-   }else{
-    $("gradeToppersStatus").textContent=grade===12
-     ?"كشوف الصف الثاني عشر لم ترد أو لم تُعتمد بعد. سيظهر ترتيب أوائل الصف الثاني عشر هنا بعد وصول ملفات Excel واكتمال اعتماد المواد."
-     :"لم تُرفع أو تُعتمد نتائج الصف "+gradeLabel(grade)+" بعد. لن تظهر أسماء أو أرقام قبل ورود الكشوف واعتمادها.";
-   }
-   return;
+   $("gradeToppersResults").hidden=true;$("gradeToppersProgress").hidden=true;topperRowsById.clear();selectedTopperIds.clear();
+   if(data.status==="partial"){renderGradeToppersProgress(data);$("gradeToppersStatus").textContent="لم يكتمل اعتماد جميع مواد الصف "+gradeLabel(grade)+". الترتيب والشهادات الرسمية غير متاحة حتى اكتمال كشوف جميع الشعب.";}
+   else if(data.status==="timetable_missing")$("gradeToppersStatus").textContent="لا توجد نسخة جدول معتمدة يمكن استخدامها لتحديد المواد المطلوبة لهذا الصف والفترة.";
+   else if(data.status==="no_classes")$("gradeToppersStatus").textContent="لا توجد شعب مسجلة للصف "+gradeLabel(grade)+" في دليل المدرسة.";
+   else if(data.status==="period_not_found")$("gradeToppersStatus").textContent="الفترة المحددة غير موجودة في الأرشيف.";
+   else $("gradeToppersStatus").textContent=grade===12?"كشوف الصف الثاني عشر لم ترد أو لم تُعتمد بعد.":"لم تكتمل نتائج الصف "+gradeLabel(grade)+" بعد.";
+   renderTopperSelectionState();return;
   }
   $("gradeToppersProgress").hidden=true;
-  if(!append){
-   $("gradeToppersMetrics").replaceChildren();
-   appendMetric($("gradeToppersMetrics"),"الطلاب المؤهلون للترتيب",Number(data.ranked_student_count)||0);
-   appendMetric($("gradeToppersMetrics"),"طلاب ببيانات غير مكتملة",Number(data.excluded_student_count)||0);
-   appendMetric($("gradeToppersMetrics"),"المواد / الشعب المطلوبة",Number(data.expected_subject_count)||0);
-   appendMetric($("gradeToppersMetrics"),"المواد / الشعب المعتمدة",Number(data.approved_subject_count)||0);
-  }
-  renderGradeToppersRows(Array.isArray(data.rankings)?data.rankings:[],append);
-  $("gradeToppersResults").hidden=false;
-  const loaded=(Array.isArray(data.rankings)?data.rankings.length:0)+offset;
-  gradeToppersOffset=loaded;
-  $("loadMoreGradeToppers").hidden=loaded>=Number(data.ranked_student_count||0);
-  $("gradeToppersStatus").textContent="ترتيب أوائل الصف "+gradeLabel(grade)+" حسب مجموع الدرجات النهائية للمواد المعتمدة، وليس حسب النسبة. النسبة معروضة للمقارنة فقط.";
- }catch(error){
-  $("gradeToppersResults").hidden=true;
-  $("gradeToppersStatus").textContent=error?.message||"تعذر تحميل قائمة الأوائل.";
- }finally{
-  gradeToppersBusy=false;$("loadGradeToppers").disabled=false;$("loadMoreGradeToppers").disabled=false;
- }
+  if(!append){$("gradeToppersMetrics").replaceChildren();appendMetric($("gradeToppersMetrics"),"الطلاب المؤهلون للترتيب",Number(data.ranked_student_count)||0);appendMetric($("gradeToppersMetrics"),"طلاب ببيانات غير مكتملة",Number(data.excluded_student_count)||0);appendMetric($("gradeToppersMetrics"),"المواد / الشعب المطلوبة",Number(data.expected_subject_count)||0);appendMetric($("gradeToppersMetrics"),"المواد / الشعب المعتمدة",Number(data.approved_subject_count)||0);}
+  const rows=Array.isArray(data.rankings)?data.rankings:[];renderGradeToppersRows(rows,append);$("gradeToppersResults").hidden=false;gradeToppersOffset=offset+rows.length;
+  $("loadMoreGradeToppers").hidden=gradeToppersOffset>=Number(data.ranked_student_count||0);
+  $("gradeToppersStatus").textContent="ترتيب أوائل الصف "+gradeLabel(grade)+" حسب مجموع الدرجات النهائية للمواد المعتمدة؛ المراكز محفوظة كما وردت من المصدر الرسمي.";
+ }catch(error){if(!append){$("gradeToppersResults").hidden=true;topperRowsById.clear();selectedTopperIds.clear();}$("gradeToppersStatus").textContent=error?.message||"تعذر تحميل قائمة الأوائل.";}
+ finally{gradeToppersBusy=false;$("loadGradeToppers").disabled=false;$("loadMoreGradeToppers").disabled=false;renderTopperSelectionState();}
 }
-async function loadTopperCertificate(studentId){
- if(!canViewGradeToppers()||currentGradeToppers?.status!=="ready")return;
- const grade=Number($("topperGrade").value),periodId=$("academicTerm").value;
- if(!Number.isSafeInteger(studentId)||studentId<=0||!periodId)return;
- $("gradeToppersStatus").textContent="جارٍ تحميل كشف الطالب التفصيلي…";
+function fitTextFont(ctx, text, baseSize, minSize, maxWidth, fontBuilder) {
+  let size = baseSize;
+  ctx.font = fontBuilder(size);
+  while (size > minSize && ctx.measureText(text).width > maxWidth) { size -= 2; ctx.font = fontBuilder(size); }
+  return size;
+}
+function drawCertificateToCanvas(stu, rankLabel, dateText) {
+  const W=1654,H=2339,canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;
+  const ctx=canvas.getContext('2d');ctx.textBaseline='middle';
+  const bg=ctx.createLinearGradient(0,0,W,H);bg.addColorStop(0,'#FFFDF8');bg.addColorStop(.55,'#FAF3E6');bg.addColorStop(1,'#F1E4CF');ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+  const sx=x=>(x/794)*W,sy=y=>(y/1122)*H;
+  ctx.save();ctx.translate(sx(695),sy(545));ctx.rotate(-8*Math.PI/180);ctx.fillStyle='rgba(217, 198, 168, 0.30)';ctx.font='700 460px "Amiri", Georgia, serif';ctx.textAlign='center';ctx.direction='rtl';ctx.fillText('علم',0,0);ctx.restore();
+  const waveLight=ctx.createLinearGradient(0,0,sx(290),sy(278));waveLight.addColorStop(0,'rgba(213, 184, 145, 0.56)');waveLight.addColorStop(1,'rgba(168, 130, 85, 0.56)');ctx.fillStyle=waveLight;
+  ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(sx(290),0);ctx.bezierCurveTo(sx(260),sy(72),sx(195),sy(90),sx(142),sy(108));ctx.bezierCurveTo(sx(92),sy(126),sx(112),sy(190),sx(74),sy(232));ctx.bezierCurveTo(sx(42),sy(268),sx(18),sy(274),0,sy(278));ctx.closePath();ctx.fill();
+  const waveDark=ctx.createLinearGradient(0,0,sx(222),sy(252));waveDark.addColorStop(0,'#A68056');waveDark.addColorStop(.55,'#8A643B');waveDark.addColorStop(1,'#B9956A');ctx.fillStyle=waveDark;
+  ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(sx(222),0);ctx.bezierCurveTo(sx(185),sy(54),sx(128),sy(72),sx(86),sy(95));ctx.bezierCurveTo(sx(48),sy(116),sx(64),sy(174),sx(36),sy(214));ctx.bezierCurveTo(sx(18),sy(240),sx(6),sy(248),0,sy(252));ctx.closePath();ctx.fill();
+  ctx.fillStyle=waveLight;ctx.beginPath();ctx.moveTo(W,H);ctx.lineTo(sx(494),H);ctx.bezierCurveTo(sx(534),sy(1054),sx(598),sy(1036),sx(654),sy(1012));ctx.bezierCurveTo(sx(702),sy(992),sx(676),sy(924),sx(714),sy(884));ctx.bezierCurveTo(sx(744),sy(852),sx(770),sy(848),W,sy(844));ctx.closePath();ctx.fill();
+  const waveDark2=ctx.createLinearGradient(sx(566),sy(868),W,H);waveDark2.addColorStop(0,'#A68056');waveDark2.addColorStop(.55,'#8A643B');waveDark2.addColorStop(1,'#B9956A');ctx.fillStyle=waveDark2;
+  ctx.beginPath();ctx.moveTo(W,H);ctx.lineTo(sx(566),H);ctx.bezierCurveTo(sx(606),sy(1068),sx(662),sy(1050),sx(704),sy(1026));ctx.bezierCurveTo(sx(742),sy(1004),sx(726),sy(944),sx(754),sy(904));ctx.bezierCurveTo(sx(772),sy(878),sx(784),sy(872),W,sy(868));ctx.closePath();ctx.fill();
+  ctx.strokeStyle='rgba(192, 154, 96, 0.9)';ctx.lineWidth=4.2;
+  [[556,36,760,262],[592,54,742,232],[628,72,724,202],[664,90,706,172]].forEach(([x1,y1,x2,y2])=>{ctx.beginPath();ctx.moveTo(sx(x1),sy(y1));ctx.lineTo(sx(x2),sy(y1));ctx.lineTo(sx(x2),sy(y2));ctx.stroke();});
+  [[238,1086,34,860],[202,1068,52,890],[166,1050,70,920],[130,1032,88,950]].forEach(([x1,y1,x2,y2])=>{ctx.beginPath();ctx.moveTo(sx(x1),sy(y1));ctx.lineTo(sx(x2),sy(y1));ctx.lineTo(sx(x2),sy(y2));ctx.stroke();});
+  ctx.direction='rtl';ctx.textAlign='center';ctx.fillStyle='#63411F';ctx.font='700 88px "Amiri", Georgia, serif';ctx.fillText('بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',W/2,sy(118));
+  ctx.fillStyle='#7D5830';ctx.font='700 80px "Amiri", Georgia, serif';ctx.fillText('وَقُل رَّبِّ زِدْنِي عِلْمًا',W/2,sy(196));
+  ctx.strokeStyle='rgba(168, 129, 81, 0.38)';ctx.lineWidth=2.4;ctx.beginPath();ctx.moveTo(W*.22,sy(262));ctx.lineTo(W*.78,sy(262));ctx.stroke();
+  ctx.fillStyle='#5A3A1B';ctx.font='800 39px "Tajawal", "IBM Plex Sans Arabic", sans-serif';ctx.fillText('سلطنة عُمان',W/2,sy(298));
+  const minTxt=state.certConfig.ministry||'وزارة التعليم';fitTextFont(ctx,minTxt,39,26,W*.62,sz=>`800 ${sz}px "Tajawal", "IBM Plex Sans Arabic", sans-serif`);ctx.fillText(minTxt,W/2,sy(335));
+  ctx.fillStyle='#845D34';const schTxt=state.certConfig.school||'مدرسة أبو دجانة الأنصاري للبنين (9–12)';fitTextFont(ctx,schTxt,40,26,W*.68,sz=>`700 ${sz}px "Tajawal", "IBM Plex Sans Arabic", sans-serif`);ctx.fillText(schTxt,W/2,sy(374));
+  ctx.fillStyle='#63411F';ctx.font='800 78px "Tajawal", "Amiri", sans-serif';ctx.fillText('شهادة تقدير وتفوق',W/2,sy(462));
+  ctx.fillStyle='#6D4C29';ctx.font='700 39px "IBM Plex Sans Arabic", "Tajawal", sans-serif';ctx.fillText('يسر إدارة المدرسة أن تمنح هذه الشهادة للطالب',W/2,sy(548));
+  ctx.fillStyle='#4D3014';fitTextFont(ctx,stu.name,76,42,W*.72,sz=>`800 ${sz}px "Tajawal", "IBM Plex Sans Arabic", sans-serif`);ctx.fillText(stu.name,W/2,sy(618));
+  const cleanClass=stu.classLabel.startsWith('الصف')?`المقيد بال${stu.classLabel.slice(2)}`:`المقيد بالصف ${stu.classLabel}`;
+  ctx.fillStyle='#6D4C29';ctx.font='700 39px "Tajawal", "IBM Plex Sans Arabic", sans-serif';ctx.fillText(cleanClass,W/2,sy(684));
+  const prefixTxt='وذلك لحصوله على';ctx.font='700 39px "Tajawal", "IBM Plex Sans Arabic", sans-serif';const preW=ctx.measureText(prefixTxt).width;
+  const pillFontSz=fitTextFont(ctx,rankLabel,40,26,W*.42,sz=>`800 ${sz}px "Tajawal", "IBM Plex Sans Arabic", sans-serif`),badgeTextW=ctx.measureText(rankLabel).width;
+  const pillW=badgeTextW+78,pillH=68,gap=22,totalRowW=preW+gap+pillW,rowRight=W/2+totalRowW/2,rowY=sy(742);
+  ctx.fillStyle='#6D4C29';ctx.font='700 39px "Tajawal", "IBM Plex Sans Arabic", sans-serif';ctx.textAlign='right';ctx.fillText(prefixTxt,rowRight,rowY);
+  const pillX=rowRight-preW-gap-pillW,pillY=rowY-pillH/2,r=pillH/2,pillGrad=ctx.createLinearGradient(pillX,pillY,pillX+pillW,pillY+pillH);
+  pillGrad.addColorStop(0,'#0D6B57');pillGrad.addColorStop(1,'#094D3E');ctx.fillStyle=pillGrad;ctx.strokeStyle='#C49A4A';ctx.lineWidth=3.2;ctx.beginPath();
+  ctx.moveTo(pillX+r,pillY);ctx.lineTo(pillX+pillW-r,pillY);ctx.arc(pillX+pillW-r,pillY+r,r,-Math.PI/2,Math.PI/2);ctx.lineTo(pillX+r,pillY+pillH);ctx.arc(pillX+r,pillY+r,r,Math.PI/2,-Math.PI/2);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.fillStyle='#F7E8BF';ctx.textAlign='center';ctx.font=`800 ${pillFontSz}px "Tajawal", "IBM Plex Sans Arabic", sans-serif`;ctx.fillText(rankLabel,pillX+pillW/2,rowY+2);
+  ctx.fillStyle='#634525';ctx.font='600 36px "IBM Plex Sans Arabic", "Tajawal", sans-serif';
+  ctx.fillText('تقديراً لجهوده المتميزة واجتهاده الدؤوب في طلب العلم والتفوق الدراسي،',W/2,sy(822));ctx.fillText('متمنين له دوام التوفيق والنجاح في مسيرته العلمية لخدمة دينه ووطنه.',W/2,sy(862));
+  if(dateText){ctx.fillStyle='#6E4E2D';ctx.font='700 33px "Tajawal", "IBM Plex Sans Arabic", sans-serif';ctx.fillText(dateText,W/2,sy(916));}
+  const sigX=sx(195);ctx.fillStyle='#5A3A1B';ctx.font='800 35px "Tajawal", "IBM Plex Sans Arabic", sans-serif';ctx.fillText('مدير المدرسة :',sigX,sy(948));
+  ctx.fillStyle='#3E2710';const prinTxt=state.certConfig.principal||'';fitTextFont(ctx,prinTxt,36,22,sx(280),sz=>`800 ${sz}px "Tajawal", "IBM Plex Sans Arabic", sans-serif`);ctx.fillText(prinTxt,sigX,sy(982));
+  ctx.save();ctx.setLineDash([12,9]);ctx.strokeStyle='rgba(105, 70, 36, 0.6)';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(sigX-135,sy(1038));ctx.lineTo(sigX+135,sy(1038));ctx.stroke();ctx.restore();
+  const mx=W/2,my=sy(1018),ribGrad=ctx.createLinearGradient(mx-80,my+40,mx+80,my+165);ribGrad.addColorStop(0,'#E7C97E');ribGrad.addColorStop(.5,'#C89E4A');ribGrad.addColorStop(1,'#F5E5B8');ctx.fillStyle=ribGrad;
+  ctx.beginPath();ctx.moveTo(mx-42,my+52);ctx.lineTo(mx-4,my+66);ctx.lineTo(mx-58,my+158);ctx.lineTo(mx-72,my+132);ctx.lineTo(mx-102,my+142);ctx.closePath();ctx.fill();
+  ctx.beginPath();ctx.moveTo(mx+42,my+52);ctx.lineTo(mx+4,my+66);ctx.lineTo(mx+58,my+158);ctx.lineTo(mx+72,my+132);ctx.lineTo(mx+102,my+142);ctx.closePath();ctx.fill();
+  const rimG=ctx.createLinearGradient(mx-90,my-90,mx+90,my+90);rimG.addColorStop(0,'#FFF0BF');rimG.addColorStop(.3,'#BE923E');rimG.addColorStop(.6,'#F2D78E');rimG.addColorStop(1,'#9A7025');ctx.fillStyle=rimG;ctx.strokeStyle='#9A7025';ctx.lineWidth=3;ctx.beginPath();ctx.arc(mx,my,92,0,Math.PI*2);ctx.fill();ctx.stroke();
+  const faceG=ctx.createRadialGradient(mx,my,6,mx,my,78);faceG.addColorStop(0,'#FBE8B0');faceG.addColorStop(.5,'#D2A34A');faceG.addColorStop(1,'#9D7227');ctx.fillStyle=faceG;ctx.strokeStyle='#F6E4B0';ctx.lineWidth=2.6;ctx.beginPath();ctx.arc(mx,my,78,0,Math.PI*2);ctx.fill();ctx.stroke();
+  ctx.strokeStyle='#855E1E';ctx.lineWidth=2;ctx.beginPath();ctx.arc(mx,my,64,0,Math.PI*2);ctx.stroke();
+  ctx.fillStyle='#3D270E';ctx.font='800 28px "Tajawal", sans-serif';ctx.fillText('المجيدون',mx,my-10);ctx.fillStyle='#2A1B0A';fitTextFont(ctx,rankLabel,20,13,114,sz=>`700 ${sz}px "Tajawal", sans-serif`);ctx.fillText(rankLabel,mx,my+24);
+  return canvas;
+}
+function formatIsoDateAr(v){if(!v)return "";const p=String(v).split("-").map(Number);return new Date(p[0],p[1]-1,p[2]).toLocaleDateString("ar-OM",{day:"numeric",month:"long",year:"numeric"});}
+function rankWord(rank){return ({1:"المركز الأول",2:"المركز الثاني",3:"المركز الثالث",4:"المركز الرابع",5:"المركز الخامس",6:"المركز السادس",7:"المركز السابع",8:"المركز الثامن",9:"المركز التاسع",10:"المركز العاشر"})[Number(rank)]||("المركز "+count(Number(rank)||0));}
+function renderCertificate(detail,row){
+ const grade=Number($("topperGrade").value),rank=rankWord(row.originalRank);
+ $("cName").textContent=String(detail.student_name);
+ const line=$("cGrade");line.replaceChildren(document.createTextNode("المقيد بالصف "+gradeLabel(grade)+" — الشعبة "));
+ const classCode=document.createElement("bdi");classCode.dir="ltr";classCode.textContent=String(detail.class_name);line.append(classCode);
+ $("cRank").textContent=rank;$("cMedRank").textContent=rank;$("certMinistryTxt").textContent=state.certConfig.ministry;$("certSchoolTxt").textContent=state.certConfig.school;$("certPrincipalTxt").textContent=state.certConfig.principal;
+ $("certificatePeriodLabel").textContent=gradeTopperPeriodLabel();const date=state.printDateISO?"تحريراً في "+formatIsoDateAr(state.printDateISO):"";$("cDate").textContent=date;$("cDate").hidden=!date;
+ $("certificateRank").textContent=count(detail.rank);$("certificateStudentName").textContent=String(detail.student_name);
+ $("certificateClassName").replaceChildren(document.createTextNode("الصف "+gradeLabel(grade)+" — "));const bdi=document.createElement("bdi");bdi.dir="ltr";bdi.textContent=String(detail.class_name);$("certificateClassName").append(bdi);
+ $("certificateTotalScore").textContent=detail.total_score==null?"—":count(detail.total_score);$("certificateMaxScore").textContent=detail.max_total_score==null?"—":count(detail.max_total_score);$("certificatePercentage").textContent=detail.percentage==null?"—":Number(detail.percentage).toFixed(2)+"%";
+ const tbody=$("certificateSubjects");tbody.replaceChildren();for(const [i,s] of (detail.subjects||[]).entries()){const tr=document.createElement("tr");tr.append(el("td","",count(i+1)),el("td","",s.subject_name||"—"),el("td","",s.score==null?"—":count(s.score)),el("td","",s.max_score==null?"—":count(s.max_score)),el("td","",s.grade_label||"—"));tbody.append(tr);}
+ $("certificateFootnote").textContent="احتُسب المجموع من الدرجات النهائية للمواد والشعب المعتمدة فقط. لا تدخل النتائج الناقصة في الترتيب.";
+}
+async function getVerifiedTopperDetail(id){
+ if(!canViewGradeToppers()||currentGradeToppers?.status!=="ready")throw new Error("قائمة الأوائل غير مكتملة أو خارج الصلاحية.");
+ const row=topperRowsById.get(String(id));if(!row)throw new Error("الطالب غير موجود في قائمة الأوائل.");
+ const response=await academicRequest("grade_toppers",{period_id:$("academicTerm").value,grade:Number($("topperGrade").value),student_id:Number(id),offset:0,limit:1}),data=response.toppers||{},d=data.student_detail;
+ if(data.status!=="ready"||!d||d.is_complete!==true||d.rank==null||d.total_score==null||d.max_total_score==null||Number(d.rank)!==Number(row.originalRank)||Number(d.student_id)!==Number(id)||!String(d.student_name||"").trim()||!String(d.class_name||"").trim())throw new Error("لا يمكن إصدار الشهادة قبل اكتمال جميع مواد وشعب الصف واعتمادها، أو عند اختلاف المركز الرسمي.");
+ return d;
+}
+async function loadTopperCertificate(id){
+ if(!canViewGradeToppers()||currentGradeToppers?.status!=="ready"||!Number.isSafeInteger(id)||id<=0)return;
+ $("gradeToppersStatus").textContent="جارٍ تحميل كشف الطالب من الإجراء الرسمي…";
+ try{const detail=await getVerifiedTopperDetail(id),row=topperRowsById.get(String(id));currentCertificateStudentId=String(id);renderCertificate(detail,row);$("topperCertificate").hidden=false;$("topperCertificate").scrollIntoView({behavior:"smooth",block:"start"});}
+ catch(error){$("gradeToppersStatus").textContent=error?.message||"تعذر إعداد الشهادة.";}
+}
+function loadJsPdf(){
+ if(globalThis.jspdf?.jsPDF)return Promise.resolve(globalThis.jspdf.jsPDF);
+ if(!jsPdfPromise)jsPdfPromise=new Promise((resolve,reject)=>{
+  const script=document.createElement("script");script.src=new URL("./vendor/jspdf.umd.min.js",import.meta.url).href;script.async=true;
+  script.onload=()=>{const ctor=globalThis.jspdf?.jsPDF;if(ctor)resolve(ctor);else{jsPdfPromise=null;reject(new Error("تعذر تهيئة jsPDF المحلي."));}};
+  script.onerror=()=>{jsPdfPromise=null;reject(new Error("تعذر تحميل jsPDF المحلي."));};document.head.append(script);
+ });
+ return jsPdfPromise;
+}
+function certificatePdfFileName(ids){
+ if(ids.length!==1)return "شهادات_المجيدين_"+ids.length+"_طالب.pdf";
+ const row=topperRowsById.get(String(ids[0])),name=String(row?.student_name||"شهادة").trim().replace(/[\\/:*?"<>|]/g,"-").replace(/\s+/g,"_").slice(0,100);
+ return "شهادة_تقدير_"+name+".pdf";
+}
+async function exportTopperCertificatesPDF(onlyId=null){
+ if(!canViewGradeToppers()||currentGradeToppers?.status!=="ready")throw new Error("لا يمكن التصدير قبل اكتمال جميع مواد وشعب الصف.");
+ const targets=onlyId!=null?[topperRowsById.get(String(onlyId))].filter(Boolean):[...topperRowsById.values()].filter(row=>selectedTopperIds.has(String(row.student_id))).sort((a,b)=>a.originalRank-b.originalRank);
+ if(!targets.length){$("certificateExportStatus").textContent="حدد طالباً واحداً على الأقل.";return;}
+ const button=$("exportTopperCertificatesPDF"),label=button?.textContent;if(button)button.disabled=true;
+ $("certificateExportStatus").textContent="جارٍ إعداد الشهادات والتحقق من مراكزها الرسمية…";
  try{
-  const response=await academicRequest("grade_toppers",{period_id:periodId,grade,student_id:studentId,offset:0,limit:1});
-  const detail=response.toppers?.student_detail;
-  if(!detail||detail.is_complete!==true||detail.rank==null||detail.total_score==null||detail.max_total_score==null)
-   throw new Error("لا يمكن إصدار شهادة لهذا الطالب قبل اكتمال جميع المواد المطلوبة واعتمادها.");
-  $("certificateRank").textContent=count(detail.rank);
-  $("certificateStudentName").textContent=detail.student_name||"اسم غير متاح";
-  const certificateClass=$("certificateClassName");certificateClass.replaceChildren(document.createTextNode("الصف "+gradeLabel(grade)+" — "));
-  const certificateClassCode=document.createElement("bdi");certificateClassCode.setAttribute("dir","ltr");
-  certificateClassCode.textContent=String(detail.class_name||"—");certificateClass.append(certificateClassCode);
-  $("certificatePeriodLabel").textContent=gradeTopperPeriodLabel();
-  $("certificateTotalScore").textContent=count(Number(detail.total_score));
-  $("certificateMaxScore").textContent=count(Number(detail.max_total_score));
-  $("certificatePercentage").textContent=detail.percentage==null?"—":Number(detail.percentage).toFixed(2)+"%";
-  const body=$("certificateSubjects");body.replaceChildren();
-  for(const [index,subject] of (detail.subjects||[]).entries()){
-   const row=document.createElement("tr");
-   row.append(el("td","",count(index+1)),el("td","",subject.subject_name||"—"),
-    el("td","",subject.score==null?"—":count(Number(subject.score))),
-    el("td","",subject.max_score==null?"—":count(Number(subject.max_score))),
-    el("td","",subject.grade_label||"—"));
-   body.append(row);
+  const jsPDF=await loadJsPdf();if(document.fonts?.ready)await document.fonts.ready;
+  if(document.fonts?.load)await Promise.allSettled([document.fonts.load('700 88px "Amiri"'),document.fonts.load('800 76px "Tajawal"'),document.fonts.load('600 36px "IBM Plex Sans Arabic"')]);
+  const pdf=new jsPDF({orientation:"portrait",unit:"mm",format:"a4",compress:true});
+  const printDate=state.printDateISO?"تحريراً في "+formatIsoDateAr(state.printDateISO):"",principal=state.certConfig.principal;
+  for(let i=0;i<targets.length;i++){
+   const row=targets[i],detail=await getVerifiedTopperDetail(Number(row.student_id));
+   $("certificateExportStatus").textContent="شهادة "+count(i+1)+" من "+count(targets.length)+" — تحقق من المركز "+count(row.originalRank);
+   const student={name:String(detail.student_name),classLabel:"الصف "+gradeLabel(Number($("topperGrade").value))+" — "+String(detail.class_name)};
+   let canvas;try{state.certConfig.principal=principal||" ";canvas=drawCertificateToCanvas(student,rankWord(row.originalRank),printDate);}finally{state.certConfig.principal=principal;}
+   const image=canvas.toDataURL("image/jpeg",0.94);if(i)pdf.addPage("a4","portrait");pdf.addImage(image,"JPEG",0,0,210,297,undefined,"FAST");canvas.width=0;canvas.height=0;
   }
-  $("certificateFootnote").textContent="احتُسب المجموع النهائي بجمع الدرجات الفعلية لجميع المواد المطلوبة ("+
-   count(Number(detail.expected_subject_count)||0)+"). واحتُسبت النسبة من إجمالي الدرجات العظمى. لا تدخل الحالات غير المحتسبة أو النتائج الناقصة في ترتيب الأوائل.";
-  $("topperCertificate").hidden=false;
-  $("topperCertificate").scrollIntoView({behavior:"smooth",block:"start"});
-  $("gradeToppersStatus").textContent="تم تحميل كشف "+String(detail.student_name||"الطالب")+" — المركز "+count(detail.rank)+".";
- }catch(error){$("gradeToppersStatus").textContent=error?.message||"تعذر إعداد كشف الطالب.";}
+  const ids=targets.map(row=>String(row.student_id)),pages=pdf.internal.getNumberOfPages();pdf.save(certificatePdfFileName(ids));
+  state.printArchive.unshift({printed_at:new Date().toISOString(),count:targets.length,scope:"الصف "+gradeLabel(Number($("topperGrade").value))+" — "+gradeTopperPeriodLabel(),file_name:targets.length===1?"شهادة تقدير فردية.pdf":"شهادات المجيدين "+count(targets.length)+" طالب.pdf"});
+  state.printArchive=state.printArchive.slice(0,40);saveState();renderPrintArchive();
+  $("certificateExportStatus").dataset.pageCount=String(pages);$("certificateExportStatus").textContent="اكتمل ملف PDF: "+count(pages)+" صفحة A4. المراكز الأصلية محفوظة دون إعادة ترقيم.";
+ }catch(error){$("certificateExportStatus").textContent=error?.message||"تعذر إنشاء ملف PDF.";}
+ finally{if(button)button.textContent=label||"تنزيل الشهادات المحددة PDF";renderTopperSelectionState();}
+}
+function exportCurrentTopperCertificate(){if(currentCertificateStudentId!=null)void exportTopperCertificatesPDF(currentCertificateStudentId);}
+function renderPrintArchive(){
+ const card=$("printArchiveCard"),list=$("printArchiveList");if(!card||!list)return;list.replaceChildren();
+ if(!state.printArchive.length){card.hidden=true;return;}card.hidden=false;
+ for(const item of state.printArchive){
+  const row=document.createElement("div");row.className="ap-print-archive-item";
+  const left=document.createElement("span"),strong=document.createElement("strong");strong.textContent=String(item.scope||"دفعة مطبوعة");
+  const right=document.createElement("span"),date=item.printed_at?new Date(item.printed_at):null;
+  right.textContent=count(item.count||0)+" شهادة · "+(date&&!Number.isNaN(date.valueOf())?date.toLocaleString("ar-OM"):"تاريخ غير متاح");
+  left.append(strong);row.append(left,right);list.append(row);
+ }
 }
 function printTopperCertificate(){
  if($("topperCertificate").hidden)return;
@@ -2634,4 +2721,38 @@ document.querySelectorAll(".ap-side-link").forEach(link=>link.addEventListener("
  link.classList.add("is-active");link.setAttribute("aria-current","location");
  if(academicSidebar?.classList.contains("is-open"))setAcademicSidebarOpen(false);
 }));
+const state={certConfig:{ministry:"وزارة التعليم",school:"مدرسة أبو دجانة الأنصاري للبنين (9–12)",principal:""},printDateISO:"",printArchive:[]};
+function localDateISO(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");}
+function loadState(){
+ try{const v=JSON.parse(localStorage.getItem("abuDujana_academic_certificate_v1")||"null");if(!v||typeof v!=="object")return;
+  const c=v.certConfig&&typeof v.certConfig==="object"?v.certConfig:{};
+  state.certConfig={ministry:String(c.ministry??state.certConfig.ministry).slice(0,160),school:String(c.school??state.certConfig.school).slice(0,200),principal:String(c.principal??"").slice(0,160)};
+  if(typeof v.printDateISO==="string"&&(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(v.printDateISO)||v.printDateISO===""))state.printDateISO=v.printDateISO;
+  state.printArchive=Array.isArray(v.printArchive)?v.printArchive.slice(0,40).filter(x=>x&&typeof x==="object").map(x=>({printed_at:String(x.printed_at||""),count:Math.max(0,Number(x.count)||0),scope:String(x.scope||"").slice(0,240),file_name:String(x.file_name||"").slice(0,200)})):[];
+ }catch(e){state.printArchive=[];}
+}
+function saveState(){
+ try{localStorage.setItem("abuDujana_academic_certificate_v1",JSON.stringify({version:1,certConfig:state.certConfig,printDateISO:state.printDateISO,printArchive:state.printArchive.slice(0,40)}));return true;}catch(e){return false;}
+}
+function renderCertificateSettings(){
+ for(const [id,key] of Object.entries({certMinistrySetting:"ministry",certSchoolSetting:"school",certPrincipalSetting:"principal"})){const x=$(id);if(x)x.value=state.certConfig[key];}
+ const d=$("printDatePicker");if(d)d.value=state.printDateISO;
+ $("certMinistryTxt").textContent=state.certConfig.ministry;$("certSchoolTxt").textContent=state.certConfig.school;$("certPrincipalTxt").textContent=state.certConfig.principal;
+ renderPrintArchive();
+}
+function bindCertificateControls(){
+ $("certMinistrySetting")?.addEventListener("input",e=>{state.certConfig.ministry=String(e.target.value||"").slice(0,160);saveState();$("certMinistryTxt").textContent=state.certConfig.ministry||"وزارة التعليم";});
+ $("certSchoolSetting")?.addEventListener("input",e=>{state.certConfig.school=String(e.target.value||"").slice(0,200);saveState();$("certSchoolTxt").textContent=state.certConfig.school||"مدرسة أبو دجانة الأنصاري للبنين (9–12)";});
+ $("certPrincipalSetting")?.addEventListener("input",e=>{state.certConfig.principal=String(e.target.value||"").slice(0,160);saveState();$("certPrincipalTxt").textContent=state.certConfig.principal;});
+ $("printDatePicker")?.addEventListener("input",e=>{const v=String(e.target.value||"");state.printDateISO=/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(v)?v:"";saveState();const date=state.printDateISO?"تحريراً في "+formatIsoDateAr(state.printDateISO):"";$("cDate").textContent=date;$("cDate").hidden=!date;});
+ $("clearArchiveBtn")?.addEventListener("click",()=>{state.printArchive=[];saveState();renderPrintArchive();});
+ $("selTop20Btn")?.addEventListener("click",selectTopTwenty);$("selAllBtn")?.addEventListener("click",()=>void selectAllGradeToppers());$("selManualBtn")?.addEventListener("click",setManualTopperSelection);$("selClearBtn")?.addEventListener("click",clearTopperSelection);
+ $("exportTopperCertificatesPDF")?.addEventListener("click",()=>void exportTopperCertificatesPDF());$("exportCurrentCertificatePDF")?.addEventListener("click",exportCurrentTopperCertificate);
+ $("gradeToppersTable")?.addEventListener("change",e=>{const x=e.target;
+  if(x?.id==="chkHeaderAll"){for(const id of topperRowsById.keys()){if(x.checked)selectedTopperIds.add(id);else selectedTopperIds.delete(id);}topperSelectionMode="manual";$("gradeToppersTable").querySelectorAll(".ap-topper-select").forEach(n=>n.checked=x.checked);renderTopperSelectionState();return;}
+  if(x?.classList?.contains("ap-topper-select")){const id=String(x.dataset.studentId);if(x.checked)selectedTopperIds.add(id);else selectedTopperIds.delete(id);topperSelectionMode="manual";renderTopperSelectionState();}
+ });
+ $("academicTerm")?.addEventListener("change",clearGradeToppers);
+}
+loadState();bindCertificateControls();renderCertificateSettings();
 button.addEventListener("click",processFiles);updateSelection();void loadAcademicBootstrap();
