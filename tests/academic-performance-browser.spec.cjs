@@ -1273,7 +1273,6 @@ test("certificate PDF exports one and multiple A4 pages and shapes a long five-p
   await route.fulfill({status:200,headers:{"access-control-allow-origin":"*","content-type":"application/json"},body:JSON.stringify(result)});
  });
  await page.goto(origin+"/academic-performance/academic-performance.html");
- await page.locator("#apNavToppers").click();
  await expect(page.locator("#academicToppersPanel")).toBeVisible();
  await page.locator("#topperGrade").selectOption("9");
  await page.locator("#loadGradeToppers").click();
