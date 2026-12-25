@@ -93,17 +93,23 @@ const movementEngineScriptHref = './exam-command-assignment-movement-engine.js?v
 const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261222-cross-duty-rotation-2';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261224-floor-monitor-reserve-checklist-1';
 const reserveManagerScriptHref = './exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261225-correction-green-preview-recovery-2';
-assert.ok(officialPrintCenterScriptHref.endsWith('20261225-correction-green-preview-recovery-2') &&
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261225-local-pdf-download-1';
+const localPdfEngineScriptHref = './assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1';
+assert.ok(officialPrintCenterScriptHref.endsWith('20261225-local-pdf-download-1') &&
+  html.includes(localPdfEngineScriptHref) && sw.includes(localPdfEngineScriptHref) &&
   officialPrintCenter.includes("root.addEventListener('touchend',dispatchPrintCenterTouch") &&
   officialPrintCenter.includes("root.addEventListener('pointerup'") &&
   officialPrintCenter.includes("if (officialAction) return;") &&
   officialPrintCenter.includes("source:'section-click'") &&
-  officialPrintCenter.includes("printWindow.print()") &&
   officialPrintCenter.includes("function safeRefreshDateOptions()") &&
   officialPrintCenter.includes("function checkPreviewFrameReady()") &&
-  officialPrintCenter.includes("root.setInterval(checkPreviewFrameReady,120)"),
-  'The print-center asset must preserve the desktop delegated click path, both mobile touch routes, the top-level print handoff, and safe startup');
+  officialPrintCenter.includes("root.setInterval(checkPreviewFrameReady,120)") &&
+  officialPrintCenter.includes("root.html2pdf().set(options).from(printableRoot).outputPdf('blob')") &&
+  !officialPrintCenter.includes("printWindow.print()"),
+  'The print-center asset must preserve touch/click routes and preview recovery while downloading PDF locally without native print');
+assert.ok(fs.existsSync('assets/vendor/html2pdf.bundle.min.js') && fs.existsSync('assets/vendor/html2pdf.LICENSE') &&
+  fs.readFileSync('assets/vendor/html2pdf.LICENSE','utf8').includes('The MIT License'),
+  'The offline PDF engine and its MIT license must be included locally.');
 assert.ok(officialPrintCenter.includes('function buildNativeSignatureDocx(') &&
   officialPrintCenter.includes('function signatureWordMainTable(') &&
   officialPrintCenter.includes('function signatureWordDutySection(') &&
