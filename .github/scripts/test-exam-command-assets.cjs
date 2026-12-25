@@ -1827,9 +1827,9 @@ assert.ok(officialPrintCenter.includes("function previewOfficial(kind)") &&
   'Preview must mount its Blob-backed HTML popup and use a postMessage readiness bridge; print must call the local PDF download path');
 assert.ok(officialPrintCenter.includes('function officialDocumentTitle(kind)') &&
   officialPrintCenter.includes("'<title>' + esc(documentTitle) + '</title>'") &&
-  officialPrintCenter.includes("'الكشف العام للمراقبة واللجان'") &&
-  officialPrintCenter.includes("'كشف التوقيع على المراقبة'") &&
-  officialPrintCenter.includes("'كشف رصد ساعات المراقبة الفعلية للمعلمين'"),
+  officialPrintCenter.includes("'جداول الاختبارات لجميع اللجان'") &&
+  officialPrintCenter.includes("'كشف المراقبة اليومي'") &&
+  officialPrintCenter.includes("'كشف رصد ساعات المراقبة الفعلية'"),
   'Each isolated PDF document must use its own report heading as its suggested filename');
 assert.ok(!/root\\.print\\(\\)/.test(officialPrintCenter),
   'The official print center must never print the full control-room document');
