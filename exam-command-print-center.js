@@ -4424,7 +4424,7 @@
         if (previewDocument.readyState === 'loading') return;
         var renderedRoot = null;
         try { renderedRoot = previewDocument.getElementById(ROOT_ID); } catch (_) {}
-        // The initial empty document and an in-progress srcdoc navigation are
+        // The initial empty document and an in-progress Blob HTML navigation are
         // transient states, not a failed report.
         if (!renderedRoot) return;
         if (!renderedRoot.children.length) {
@@ -4432,15 +4432,6 @@
           return;
         }
         try {
-          var floorManagerAction = previewDocument.querySelector('[data-open-floor-manager]');
-          if (floorManagerAction && !floorManagerAction.dataset.bound) {
-            floorManagerAction.dataset.bound = 'true';
-            floorManagerAction.addEventListener('click',function () {
-              closePreviewDialog();
-              var managerButton = document.getElementById('btn-floor-monitor-manager');
-              if (managerButton) managerButton.click();
-            });
-          }
           var viewportWidth = previewDocument.documentElement.clientWidth || frame.clientWidth;
           var naturalWidth = renderedRoot.getBoundingClientRect().width;
           if (root.matchMedia && root.matchMedia('(max-width: 700px)').matches && viewportWidth > 0 && naturalWidth > viewportWidth) {
@@ -4462,7 +4453,7 @@
             checkPreviewFrameReady();
             return true;
           }
-          // Never replace a document that is actively navigating to srcdoc.
+          // Never replace a document that is actively navigating to the report HTML.
           if (fallbackDocument.readyState === 'loading' &&
               fallbackDocument.URL !== 'about:blank') return false;
           previewFallbackAttempts++;
@@ -4483,7 +4474,7 @@
         previewFallbackTimer = root.setTimeout(function () {
           previewFallbackTimer = null;
           if (previewSettled || writePreviewDocumentFallback()) return;
-          // A slow srcdoc navigation may still be committing. Retry once after
+          // A slow standalone HTML navigation may still be committing. Retry once after
           // it settles; do not overwrite a document whose navigation is active.
           if (!previewSettled && previewFallbackAttempts === 0) schedulePreviewFallback(900);
         },delay);
