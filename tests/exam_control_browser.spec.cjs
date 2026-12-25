@@ -26408,6 +26408,132 @@ test("actual-hours print shows correction days green for Social Studies, Science
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
+test("viewer Print Center derives approved correction days from the saved decisions when global derived state is skipped", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  payload.examStages = [
+    { id:"grade9", label:"تاسع", sections:1, committeeNumbers:[1], sortOrder:9, tone:"grade9" },
+    { id:"grade10", label:"عاشر", sections:1, committeeNumbers:[2], sortOrder:10, tone:"grade10" },
+    { id:"grade11", label:"حادي عشر", sections:1, committeeNumbers:[3], sortOrder:11, tone:"grade11" }
+  ];
+  payload.examSchedule = [];
+  payload.assignments = [];
+  payload.enableGradingRelease = true;
+  payload.teachers = {
+    omani: [
+      { id:"viewer-english", name:"معلم اللغة الإنجليزية", nat:"عماني", subject:"اللغة الإنجليزية", directoryGroup:"english", stageIds:["grade9","grade10","grade11"], excludedDates:[] },
+      { id:"viewer-arabic", name:"معلم اللغة العربية", nat:"عماني", subject:"اللغة العربية", directoryGroup:"arabic", stageIds:["grade9","grade10","grade11"], excludedDates:[] },
+      { id:"viewer-social", name:"معلم الدراسات الاجتماعية", nat:"عماني", subject:"الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)", directoryGroup:"social", stageIds:["grade9","grade10","grade11"], excludedDates:[] },
+      { id:"viewer-chemistry", name:"معلم الكيمياء", nat:"عماني", subject:"الكيمياء", directoryGroup:"science-chemistry", stageIds:["grade9","grade10","grade11"], excludedDates:[] },
+      { id:"viewer-math", name:"معلم الرياضيات", nat:"عماني", subject:"الرياضيات", directoryGroup:"math", stageIds:["grade9","grade10","grade11"], excludedDates:[] }
+    ],
+    expat:[]
+  };
+
+  const releases = [
+    ["grade9","viewer-g9-en","اللغة الإنجليزية","english","2032/04/18","2032/05/03"],
+    ["grade10","viewer-g10-en","اللغة الإنجليزية","english","2032/04/19","2032/05/05"],
+    ["grade11","viewer-g11-en","اللغة الإنجليزية","english","2032/04/20","2032/05/10"],
+    ["grade9","viewer-g9-ar","اللغة العربية","arabic","2032/04/18","2032/05/03"],
+    ["grade10","viewer-g10-ar","اللغة العربية","arabic","2032/04/19","2032/05/05"],
+    ["grade11","viewer-g11-ar","اللغة العربية","arabic","2032/04/20","2032/05/10"],
+    ["grade9","viewer-g9-social","الدراسات الاجتماعية","social","2032/04/18","2032/05/04"],
+    ["grade10","viewer-g10-social","الدراسات الاجتماعية","social","2032/04/19","2032/05/06"],
+    ["grade11","viewer-g11-social","الدراسات الاجتماعية","social","2032/04/20","2032/05/11"],
+    ["grade9","viewer-g9-chem","الكيمياء","science-chemistry","2032/04/18","2032/05/04"],
+    ["grade10","viewer-g10-chem","الكيمياء","science-chemistry","2032/04/19","2032/05/06"],
+    ["grade11","viewer-g11-chem","الكيمياء","science-chemistry","2032/04/20","2032/05/11"]
+  ];
+  payload.examSchedule = releases.map(([stageId,id,subject]) => ({
+    id, examId:id, stageId, grade:stageId, subject, date:releases.find(row=>row[1]===id)[4],
+    start:"08:00", end:"10:00", startMin:480, endMin:600, hours:2
+  })).concat([{
+    id:"viewer-g9-math", examId:"viewer-g9-math", stageId:"grade9", grade:"grade9",
+    subject:"الرياضيات", date:"2032/04/18", start:"08:00", end:"10:00",
+    startMin:480, endMin:600, hours:2
+  }]);
+  payload.gradingReleaseDecisions = Object.fromEntries(releases.map(
+    ([stageId,examId,subject,groupId,,releaseDate]) => [
+      JSON.stringify([stageId,examId,subject,groupId]),
+      { status:"release", date:releaseDate }
+    ]
+  ));
+  payload.gradingReleaseDecisions[JSON.stringify([
+    "grade9","viewer-g9-math","الرياضيات","math"
+  ])] = { status:"none" };
+
+  const calls = await openExam(page, {
+    role:"teacher",
+    payload,
+    workspaceMode:false,
+    url:APP_URL + "?mode=viewer"
+  });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout:15000 });
+
+  const result = await page.evaluate(() => {
+    const before = state.gradingReleaseSchedule.length;
+    const model = window.ExamOfficialPrintCenter.hoursModel("combined");
+    const html = window.ExamOfficialPrintCenter.hoursHtml();
+    const datesFor = id => model.dates.filter(date =>
+      (model.duties.get("id:" + id + "|" + date)?.correctionEntries || []).length > 0
+    );
+    const greenCellsFor = name => {
+      const row = html.split("<tr>").find(markup => markup.includes(name)) || "";
+      return [...row.matchAll(/<td class="([^"]+)"([^>]*)>/g)]
+        .filter(match => /oh-correction-day|has-correction/.test(match[1]) &&
+          match[2].includes('data-correction-day="true"') &&
+          match[2].includes("background-color:#dcfce7!important")).length;
+    };
+    const stats = id => {
+      const teacher = model.roster.find(item => item.id === id);
+      return teacher ? { actualMinutes:teacher.actualMinutes, actualDutyCount:teacher.actualDutyCount } : null;
+    };
+    return {
+      isViewer:EXAM_COMMITTEES_VIEWER_MODE === true,
+      cachedDerivedReleaseRows:before,
+      dates:{
+        english:datesFor("viewer-english"),
+        arabic:datesFor("viewer-arabic"),
+        social:datesFor("viewer-social"),
+        chemistry:datesFor("viewer-chemistry"),
+        math:datesFor("viewer-math")
+      },
+      greenCells:{
+        english:greenCellsFor("معلم اللغة الإنجليزية"),
+        arabic:greenCellsFor("معلم اللغة العربية"),
+        social:greenCellsFor("معلم الدراسات الاجتماعية"),
+        chemistry:greenCellsFor("معلم الكيمياء"),
+        math:greenCellsFor("معلم الرياضيات")
+      },
+      minutes:{
+        english:stats("viewer-english"),
+        arabic:stats("viewer-arabic"),
+        social:stats("viewer-social"),
+        chemistry:stats("viewer-chemistry"),
+        math:stats("viewer-math")
+      }
+    };
+  });
+
+  // The viewer boot deliberately skips the global derived projection. The
+  // Print Center must still build the same correction markers from saved decisions.
+  expect(result.isViewer).toBe(true);
+  expect(result.cachedDerivedReleaseRows).toBe(0);
+  expect(result.dates).toEqual({
+    english:["2032/05/03","2032/05/05","2032/05/10"],
+    arabic:["2032/05/03","2032/05/05","2032/05/10"],
+    social:["2032/05/04","2032/05/06","2032/05/11"],
+    chemistry:["2032/05/04","2032/05/06","2032/05/11"],
+    math:[]
+  });
+  expect(result.greenCells).toEqual({
+    english:3, arabic:3, social:3, chemistry:3, math:0
+  });
+  for (const stats of Object.values(result.minutes)) {
+    expect(stats).toEqual({ actualMinutes:0, actualDutyCount:0 });
+  }
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
+
 test("single-day Print Center filter follows the existing WhatsApp day buttons without changing message behavior", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.clock.setFixedTime(new Date("2026-12-20T04:00:00.000Z"));
