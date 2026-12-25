@@ -10,7 +10,8 @@
     hours: '.oh-page',
     summary: '.summary-page',
     comprehensive: '.cr-page',
-    release: '.release-page'
+    release: '.release-page',
+    grade12: null
   };
   var activeJob = false;
 
@@ -115,7 +116,9 @@
     try {
       await waitForFonts();
       var selector = PAGE_SELECTORS[kind];
-      var pages = Array.prototype.slice.call(mounted.main.querySelectorAll(selector));
+      var pages = kind === 'grade12'
+        ? [mounted.main]
+        : Array.prototype.slice.call(mounted.main.querySelectorAll(selector));
       if (!pages.length) {
         throw new Error('لم يعثر محرك PDF على صفحات التقرير (' + selector + ').');
       }
