@@ -7302,18 +7302,24 @@ test("preview load timeout closes the fixed preview overlay and restores print-c
         descriptor.set.call(this, value);
       }
     });
-    // This is the hard-failure case for the timeout regression: unlike the
-    // recovery test, the embedded frame also rejects the document.write fallback.
-    const originalWrite = Document.prototype.write;
-    Document.prototype.write = function () {
+    // This is the hard-failure case for the timeout regression: the embedded
+    // browser ignores srcdoc and also refuses to open a replacement document.
+    // The recovery test above covers the normal WebView that allows document.open/write.
+    const originalOpen = Document.prototype.open;
+    Document.prototype.open = function () {
       const frame = this.defaultView && this.defaultView.frameElement;
-      if (frame && frame.title === "معاينة المستند الرسمي قبل الطباعة") return;
-      return originalWrite.apply(this, arguments);
+      if (frame && frame.title === "معاينة المستند الرسمي قبل الطباعة") {
+        throw new Error("Embedded WebView blocked document.open");
+      }
+      return originalOpen.apply(this, arguments);
     };
   });
   await page.locator("[data-official-preview-kind=timetable]").click();
   await expect(page.locator("#official-print-preview-dialog")).toBeVisible();
   await page.clock.fastForward(45001);
+  expect(await page.evaluate(() =>
+    !!window.__examPrintCenterDiagnostics?.previewFallbackError
+  )).toBe(true);
   await expect(page.locator("#official-print-preview-dialog")).toHaveCount(0);
   await expect(page.locator("#modal-print-center")).toBeVisible();
   await expect(page.locator("#official-whatsapp-title")).toBeVisible();
