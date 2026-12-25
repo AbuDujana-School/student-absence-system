@@ -4326,7 +4326,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   const hoursPreviewPopup = await openOfficialPreviewPopup(page, "hours");
   const hoursPreviewCss = (await hoursPreviewPopup.locator("style").allTextContents()).join("\n");
   expect(hoursPreviewCss).toContain(".oh-duty-entry.oh-period2-entry");
-  expect(hoursPreviewCss).toContain("border-right-color:#1e4976");
+  expect(hoursPreviewCss).toContain("border-right:1mm solid #1e4976");
   expect(hoursPreviewCss).toContain("border-right-color:#0e7490");
   expect(hoursPreviewCss).toContain(".oh-duty-entry.oh-grade12-entry");
   expect(hoursPreviewCss).toContain("border-right-color:#d97706");
