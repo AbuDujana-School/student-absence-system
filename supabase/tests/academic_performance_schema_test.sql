@@ -826,7 +826,7 @@ begin
   insert into public.students(id,class_name,student_name)
   values
     (990001,'2/9','محمد بن سالم للاختبار 990001'),
-    (990002,'3/9','محمد بن سالم للاختبار 990001');
+    (990002,'10/2','محمد بن سالم للاختبار 990001');
   v_student_search := public.academic_performance_search_students_scoped_v2(
     'محمد سالم للاختبار 990001',null,30,
     array['2/9'],array['اللغة العربية'],array['2/9'||chr(31)||'اللغة العربية']
