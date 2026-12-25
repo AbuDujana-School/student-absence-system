@@ -1,0 +1,80 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const [html, edge, gateway, policy] = await Promise.all([
+  readFile(new URL("../index.html", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/functions/student-affairs/index.ts", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/functions/student-affairs/app_data_gateway_handler.ts", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/functions/student-affairs/app_data_gateway_policy.ts", import.meta.url), "utf8"),
+]);
+
+function section(source, start, end) {
+  const from = source.indexOf(start);
+  assert.notEqual(from, -1, "missing section: " + start);
+  const to = source.indexOf(end, from + start.length);
+  assert.notEqual(to, -1, "missing boundary: " + end);
+  return source.slice(from, to);
+}
+
+test("teacher and settings sync reads use the authenticated app-data gateway", () => {
+  assert.match(html, /APP_DATA_GATEWAY_READ_TABLES\s*=\s*new Set\(\[[^\]]*"teachers"[^\]]*"school_settings"[^\]]*"duty_reports"[^\]]*\]\)/);
+  const fetch = section(html, "async function fetchAllPaginated(", "/* ============ Duty helpers ============ */");
+  assert.match(fetch, /action:\s*"app_data_gateway_read"/);
+  assert.match(fetch, /tableName === "teachers" && canReadTeacherDirectory\(activeUser\) \? \{ teacher_directory: true \} : \{\}/);
+  assert.ok(fetch.indexOf("if (APP_DATA_GATEWAY_READ_TABLES.has(tableName))") < fetch.indexOf("const url = new URL"));
+  assert.doesNotMatch(fetch, /tableName === "teachers"[\s\S]{0,500}new XMLHttpRequest/);
+});
+
+test("only a directory-authorized principal may request full teacher metadata", () => {
+  const directoryGate = section(html, "function canReadTeacherDirectory(", "function canReadAppDataGatewayTable(");
+  const canReadDirectory = new Function(
+    "isGeneralAdminUser",
+    directoryGate + "\nreturn canReadTeacherDirectory;"
+  )(user => user?.type === "admin" && user.name === "مدير النظام العام");
+  assert.equal(canReadDirectory({ type: "admin", name: "مدير النظام العام" }), true);
+  assert.equal(canReadDirectory({ type: "teacher", permissions: { admin: true } }), true);
+  assert.equal(canReadDirectory({ type: "admin", name: "Directory Admin", permissions: { teachers: true } }), true);
+  assert.equal(canReadDirectory({ type: "custom", name: "Directory User", permissions: { users: true } }), true);
+  assert.equal(canReadDirectory({ type: "admin", name: "Limited Admin", permissions: { duty: true } }), false);
+  assert.equal(canReadDirectory({ type: "teacher", name: "Teacher A", permissions: { attendance: true } }), false);
+});
+
+test("ordinary teacher reads preserve cached PIN verifiers without requesting a full directory", () => {
+  const load = section(html, "async function loadSystemDataFromCloud()", "function syncValuesEqual");
+  assert.match(load, /fetchAllPaginated\('teachers', 'name,role,permissions,must_change_pin'\)/);
+  assert.doesNotMatch(load, /fetchAllPaginated\('teachers', '[^']*pin_hash/);
+  assert.match(load, /if \(shouldLoad\('teachers'\) && isGeneralAdminUser\(activeUser\)\)/);
+  assert.match(load, /action: "app_offline_login_credentials_read"/);
+  assert.match(load, /hasCompleteOfflineCredentialSnapshot\(teachers, offlineCredentialSnapshot\)/);
+  assert.match(load, /buildOfflineCredentialByName\(teachersData, offlineCredentialSnapshot, db\)/);
+  assert.match(load, /mergeOwnTeacherDirectoryRow\(teachersData, activeUser, db, offlineCredentialByName\)/);
+  assert.match(load, /لم يمسح أي PIN محفوظ/);
+});
+
+test("offline credentials are returned only to a revalidated general administrator", () => {
+  const route = section(
+    edge,
+    'if (body?.action === "app_offline_login_credentials_read")',
+    'if (body?.action === "app_data_gateway_read")'
+  );
+  assert.match(route, /readAuthorizedAppSession\(req\.headers\.get\("authorization"\)\)/);
+  assert.match(route, /currentAppPrincipal\(appSession\.principal\.type, appSession\.principal\.name\)/);
+  assert.match(route, /principal\.type !== "admin" \|\| principal\.adminScope !== "general"/);
+  assert.match(route, /from\("teachers"\)\.select\("name,role,pin_hash,pin_salt"\)/);
+  assert.match(route, /from\("school_settings"\)\.select\("value"\)\.eq\("key", "admin_pin"\)/);
+  assert.match(route, /if \(!rowsComplete \|\| !adminPin\)/);
+  assert.match(route, /return reply\(200, \{ rows, admin_pin: adminPin \}\)/);
+  assert.match(edge.slice(0, 3700), /"Cache-Control": "no-store"/);
+});
+
+test("server gateway restricts generic settings and protects the teacher directory", () => {
+  assert.match(gateway, /body\?\.teacher_directory !== undefined/);
+  assert.match(gateway, /teacherDirectoryRequested && !canReadTeacherDirectory/);
+  assert.match(gateway, /teacherDirectory: true/);
+  assert.match(gateway, /query = query\.in\("key", \["duty_module", "custom_categories"\]\)/);
+  assert.match(gateway, /teacher_directory/);
+  assert.match(policy, /row\.key === "duty_module" \|\| row\.key === "custom_categories"/);
+  assert.match(policy, /scope\?\.teacherDirectory === true/);
+  assert.match(policy, /projected\.key === "admin_pin"\) return null/);
+});
