@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const examHtml = readFileSync(new URL('../exam-command.html', import.meta.url), 'utf8');
 const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
 const manifest = JSON.parse(readFileSync(new URL('../manifest.webmanifest', import.meta.url), 'utf8'));
 const logo = readFileSync(new URL('../logo.png', import.meta.url));
@@ -24,12 +25,16 @@ test('service worker updates rotate both application caches', () => {
   assert.match(sw, /const RUNTIME_CACHE = 'abudujana-static-v\d+';/);
   assert.ok(sw.includes("const STARTUP_ASSETS = ["));
   assert.ok(sw.includes("'./assets/1796025364571.jpeg'"));
-  assert.ok(sw.includes("cache.addAll(STARTUP_ASSETS)"));
-  assert.ok(sw.includes("const shellRequests = APP_SHELL.map(path => {"));
+  assert.ok(sw.includes("async function cacheMissingAssets(cache, assetPaths)"));
+  assert.ok(sw.includes("await cacheMissingAssets(cache, STARTUP_ASSETS)"));
+  assert.ok(sw.includes("await cacheMissingAssets(cache, EXAM_CONTROL_ASSETS)"));
+  assert.ok(sw.includes("await cache.addAll(documentRequests)"));
   assert.ok(sw.includes("new Request(new URL(path, self.registration.scope), { cache: 'reload' })"));
+  assert.doesNotMatch(sw, /cache\.addAll\(EXAM_CONTROL_ASSETS\)/,
+    "unchanged Exam Control assets must not be downloaded again during every worker installation");
   assert.doesNotMatch(sw, /const CACHE_NAME = 'abudujana-app-v107';/, 'A new release must not reuse the retired app-shell cache');
   assert.doesNotMatch(sw, /const RUNTIME_CACHE = 'abudujana-static-v100';/, 'A new release must not reuse the retired runtime cache');
-  assert.equal(appBuildVersion, '2026-12-25-authenticated-teacher-settings-reads-1');
+  assert.equal(appBuildVersion, '2026-12-25-versioned-static-cache-1');
   assert.ok(html.includes('<link rel="preload" as="image" href="./assets/1796025364571.jpeg" fetchpriority="high">'));
   assert.ok(html.includes('<link rel="preload" as="image" href="./logo.png" fetchpriority="high">'));
   assert.ok(sw.includes('./teacher-attendance-compliance-data.js?v=20261129-server-attendance-1'));
@@ -263,7 +268,7 @@ test('native PIN input does not alter lazy chart loading or application script d
   assert.equal(html.includes('schoolLoginPad'), false);
   assert.ok(html.includes('Chart.js is loaded on demand when a chart view is opened.'));
   assert.equal(html.includes('<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>'), false);
-  assert.ok(html.includes('<script defer src="./timetable-pdf-import.js"></script>'));
+  assert.ok(html.includes('<script defer src="./timetable-pdf-import.js?v=20261225-static-cache-1"></script>'));
   assert.ok(html.includes('<script defer src="./reserve-workflow.js?v=20261207-native-date-picker-showpicker-2"></script>'));
   assert.ok(html.includes('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>'));
 });
@@ -284,16 +289,34 @@ test('PWA update releases use a new worker URL, fresh app-shell cache, and bound
   assert.ok(install.indexOf("await Promise.race") < install.indexOf("await self.skipWaiting()"));
 });
 
-test('reserve workflow uses the shared network-first JavaScript cache route', () => {
+test('versioned local JavaScript and CSS use cache-first with network fallback for a new version', () => {
   const fetchStart = sw.indexOf("self.addEventListener('fetch'");
   const scriptStart = sw.indexOf("if (url.origin === self.location.origin && /\\.(?:js|css)$/.test(url.pathname))", fetchStart);
   const navigationStart = sw.indexOf("if (request.mode === 'navigate')", scriptStart);
   assert.ok(fetchStart >= 0 && scriptStart > fetchStart && navigationStart > scriptStart);
   const scriptRoute = sw.slice(scriptStart, navigationStart);
-  assert.ok(scriptRoute.includes("fetchWithTimeout(request, 7000)"));
-  assert.ok(scriptRoute.includes("cache.match(request)"));
+  assert.ok(scriptRoute.includes("const cached = await cache.match(request);"));
+  assert.ok(scriptRoute.includes("const hasImmutableVersion = !!url.searchParams.get('v');"));
+  assert.ok(scriptRoute.includes("if (hasImmutableVersion && cached) return cached;"));
+  assert.ok(
+    scriptRoute.indexOf("if (hasImmutableVersion && cached) return cached;") <
+      scriptRoute.indexOf("fetchWithTimeout(request, 7000)"),
+    "a cached, unchanged versioned asset must be returned before any network request"
+  );
   assert.ok(scriptRoute.includes("Application script unavailable offline"));
   assert.equal(sw.includes("reserve-workflow"), false);
+});
+
+test('all local app and Exam Control JavaScript/CSS references carry an explicit version', () => {
+  const assetPattern = /(?:src|href)\\s*=\\s*["']([^"']+\\.(?:js|css)(?:\\?[^"']*)?)["']/gi;
+  for (const [name, source] of [["school app", html], ["Exam Control", examHtml]]) {
+    const assets = [...source.matchAll(assetPattern)]
+      .map(match => match[1])
+      .filter(url => url.startsWith("./") || url.startsWith("/"));
+    assert.ok(assets.length > 0, name + " must declare local script/style assets");
+    const unversioned = assets.filter(url => !new URL(url, "https://school.example/").searchParams.has("v"));
+    assert.deepEqual(unversioned, [], name + " local JS/CSS assets must be versioned before cache-first can safely reuse them");
+  }
 });
 
 test('PWA activation preserves caches owned by other apps on the same origin', () => {
