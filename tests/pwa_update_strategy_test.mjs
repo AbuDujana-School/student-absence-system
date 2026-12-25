@@ -25,11 +25,19 @@ test('service worker updates rotate both application caches', () => {
   assert.match(sw, /const RUNTIME_CACHE = 'abudujana-static-v\d+';/);
   assert.ok(sw.includes("const STARTUP_ASSETS = ["));
   assert.ok(sw.includes("'./assets/1796025364571.jpeg'"));
+  assert.ok(sw.includes("function isVersionedCodeAsset(path)"));
   assert.ok(sw.includes("async function cacheMissingAssets(cache, assetPaths)"));
-  assert.ok(sw.includes("await cacheMissingAssets(cache, STARTUP_ASSETS)"));
+  assert.ok(sw.includes("await cache.addAll(['./logo.png'])"));
+  assert.ok(sw.includes("await cacheMissingAssets(cache, STARTUP_ASSETS.filter(path => path !== './logo.png'))"));
   assert.ok(sw.includes("await cacheMissingAssets(cache, EXAM_CONTROL_ASSETS)"));
-  assert.ok(sw.includes("await cache.addAll(documentRequests)"));
+  assert.ok(sw.includes("const versionedCode = APP_SHELL.filter(isVersionedCodeAsset)"));
+  assert.ok(sw.includes("const refreshPaths = APP_SHELL.filter(path => !versionedCode.includes(path))"));
+  assert.ok(sw.includes("await cache.addAll(refreshRequests)"));
   assert.ok(sw.includes("new Request(new URL(path, self.registration.scope), { cache: 'reload' })"));
+  assert.ok(sw.includes("./exam-control-integration.js?v=20261225-five-minute-home-access-poll-1"));
+  assert.ok(sw.includes("./exam-command-cloud.js?v=20261225-five-minute-access-poll-1"));
+  assert.equal(sw.includes("./exam-control-integration.js?v=20261215-home-exam-card-only-1"), false);
+  assert.equal(sw.includes("./exam-command-cloud.js?v=20261222-cross-duty-rotation-1"), false);
   assert.doesNotMatch(sw, /cache\.addAll\(EXAM_CONTROL_ASSETS\)/,
     "unchanged Exam Control assets must not be downloaded again during every worker installation");
   assert.doesNotMatch(sw, /const CACHE_NAME = 'abudujana-app-v107';/, 'A new release must not reuse the retired app-shell cache');
