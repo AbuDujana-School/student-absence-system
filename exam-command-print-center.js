@@ -2832,8 +2832,16 @@
     // is disabled by the browser.
     function correctionCellStyle(corrections) {
       return Array.isArray(corrections) && corrections.length
-        ? ' style="background:#dcfce7!important;background-color:#dcfce7!important;background-image:linear-gradient(#dcfce7,#dcfce7)!important;box-shadow:inset 0 0 0 9999px #dcfce7!important;color:#166534!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;border:1px solid #16a34a!important;border-right:1.2mm solid #16a34a!important;"'
+        ? ' style="position:relative!important;isolation:isolate!important;overflow:hidden!important;background:#dcfce7!important;background-color:#dcfce7!important;background-image:linear-gradient(#dcfce7,#dcfce7)!important;box-shadow:inset 0 0 0 9999px #dcfce7!important;color:#166534!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;border:1px solid #16a34a!important;border-right:1.2mm solid #16a34a!important;"'
         : '';
+    }
+    // Draw the correction-day fill as vector artwork, not just a CSS background.
+    // Browser print dialogs may omit CSS backgrounds even when print-color-adjust
+    // is set. Inline SVG remains actual document content in the generated PDF.
+    function correctionCellContent(markup, corrections) {
+      if (!Array.isArray(corrections) || !corrections.length) return markup;
+      return '<svg class="oh-print-green-fill" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100%" height="100%" preserveAspectRatio="none" aria-hidden="true" focusable="false" style="position:absolute!important;inset:0!important;display:block!important;width:100%!important;height:100%!important;z-index:0!important;pointer-events:none!important;"><rect x="0" y="0" width="100" height="100" fill="#dcfce7"></rect></svg>' +
+        '<div class="oh-correction-content" style="position:relative!important;z-index:1!important;">' + markup + '</div>';
     }
     function reportDuration(minutes) {
       if (!Number.isFinite(minutes) || minutes < 0) return 'غير مكتمل';
@@ -2914,9 +2922,11 @@
               if (markerCount > 1) {
                 return '<td class="oh-mixed-duty-day' + (corrections.length ? ' has-correction' : '') + '"' +
                   (corrections.length ? ' data-correction-day="true"' : '') +
-                  correctionCellStyle(corrections) + '>' + correctionMarkup + floorMarkup + reserveMarkup + '</td>';
+                  correctionCellStyle(corrections) + '>' +
+                  correctionCellContent(correctionMarkup + floorMarkup + reserveMarkup, corrections) + '</td>';
               }
-              if (corrections.length) return '<td class="oh-correction-day" data-correction-day="true"' + correctionCellStyle(corrections) + '>' + correctionMarkup + '</td>';
+              if (corrections.length) return '<td class="oh-correction-day" data-correction-day="true"' +
+                correctionCellStyle(corrections) + '>' + correctionCellContent(correctionMarkup, corrections) + '</td>';
               if (duty.floorMonitor) return '<td class="oh-floor-day">' + floorMarkup + '</td>';
               return '<td class="oh-reserve-day">' + reserveMarkup + '</td>';
             }
@@ -2935,18 +2945,20 @@
               return '<span class="' + entryClass + '"><strong>' + label + secondPeriodMark + '</strong><small>' +
                 esc(entryDuration) + '</small></span>';
             }).filter(Boolean).join('');
-            return '<td class="oh-duty-day' + (corrections.length ? ' has-correction' : '') +
-              (duty.floorMonitor ? ' has-floor-monitor' : '') +
-              (duty.reserve ? ' has-reserve' : '') + '"' +
-              (corrections.length ? ' data-correction-day="true"' : '') +
-              correctionCellStyle(corrections) + '><div class="oh-duty">' + labels +
+            var dutyMarkup = '<div class="oh-duty">' + labels +
               corrections.map(function (entry) {
                 return '<small class="oh-correction-entry">تصحيح — ' + esc(entry.subject) +
                   (entry.stage ? ' — ' + esc(entry.stage) : '') + '</small>';
               }).join('') +
               (duty.floorMonitor ? '<small class="oh-floor-monitor">مراقبة الدور (تكليف مستقل)</small>' : '') +
               (duty.reserve ? '<small class="oh-reserve-monitor">احتياط (تكليف مستقل)</small>' : '') +
-              '</div></td>';
+              '</div>';
+            return '<td class="oh-duty-day' + (corrections.length ? ' has-correction' : '') +
+              (duty.floorMonitor ? ' has-floor-monitor' : '') +
+              (duty.reserve ? ' has-reserve' : '') + '"' +
+              (corrections.length ? ' data-correction-day="true"' : '') +
+              correctionCellStyle(corrections) + '>' +
+              correctionCellContent(dutyMarkup, corrections) + '</td>';
           }).join('');
 
           var duties = model.dates.map(function (date) {
