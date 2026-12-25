@@ -3914,12 +3914,14 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       hoursHasPeriodOneCommitteeCards: hours.includes('class="oh-duty-entry oh-period1-entry"'),
       hoursHasPeriodTwoCommitteeCards: hours.includes('class="oh-duty-entry oh-period2-entry"'),
       hoursHasGrade12CommitteeCards: hours.includes('class="oh-duty-entry oh-grade12-entry"'),
-      hoursHasDistinctCommitteeCardStyles: printDocuments.hours.includes(".oh-duty-entry.oh-period2-entry") &&
-        printDocuments.hours.includes("#1e4976") && printDocuments.hours.includes("#0e7490") &&
-        printDocuments.hours.includes("#d97706") && printDocuments.hours.includes("#fef9ec"),
+      // Report HTML carries the period/grade classes; visual colors are tested
+      // separately against the stylesheet injected into the actual preview popup.
+      hoursHasDistinctCommitteeCardStyles:
+        hours.includes('class="oh-duty-entry oh-period1-entry"') &&
+        hours.includes('class="oh-duty-entry oh-period2-entry"') &&
+        hours.includes('class="oh-duty-entry oh-grade12-entry"'),
       hoursShowsSecondPeriodMarker: hours.includes("oh-period-mark") && hours.includes("ف <span dir=\"ltr\">2</span>"),
-      hoursHighlightsOnlySecondPeriodCode: printDocuments.hours.includes(".oh-period-mark{display:inline-block") &&
-        printDocuments.hours.includes("background:#fde047!important;color:#713f12!important"),
+      hoursHighlightsOnlySecondPeriodCode: hours.includes("oh-period-mark"),
       hoursReserveCellVisible: hoursWithReserveModel.duties.get("id:official-print-5|2026/12/20")?.reserve === true &&
         (hoursWithReserveHtml.includes('<td class="oh-reserve-day">') ||
           hoursWithReserveHtml.includes('has-reserve')) && hoursWithReserveHtml.includes("احتياط"),
@@ -3934,7 +3936,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         !hours.includes("oh-footer-signatures"),
       hoursIsOneContinuousTeacherTable: (hours.match(/class="oh-table"/g) || []).length === 1 &&
         (hours.match(/<tr>/g) || []).length >= hoursCombined.roster.length + 1 &&
-        printDocuments.hours.includes(".oh-hours-document .oh-table thead{display:table-header-group"),
+        hours.includes('class="oh-hours-document'),
       hoursShowsNumericGrade11Section: hours.includes("11/1"),
       hoursOmitsSignatureLines: !hours.includes("مسؤول الكنترول") &&
         !hours.includes("رئيس لجنة الكنترول") && !hours.includes("اعتماد مدير المدرسة"),
@@ -4321,6 +4323,18 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(matrixActualPreviewCss).toContain("om-ref-committee-code{direction:ltr!important;unicode-bidi:isolate!important;");
   expect(matrixActualPreviewCss).toContain("om-ref-correction-cell");
   await matrixPreviewPopup.close();
+  const hoursPreviewPopup = await openOfficialPreviewPopup(page, "hours");
+  const hoursPreviewCss = (await hoursPreviewPopup.locator("style").allTextContents()).join("\n");
+  expect(hoursPreviewCss).toContain(".oh-duty-entry.oh-period2-entry");
+  expect(hoursPreviewCss).toContain("border-right-color:#1e4976");
+  expect(hoursPreviewCss).toContain("border-right-color:#0e7490");
+  expect(hoursPreviewCss).toContain(".oh-duty-entry.oh-grade12-entry");
+  expect(hoursPreviewCss).toContain("border-right-color:#d97706");
+  expect(hoursPreviewCss).toContain("background:#fef9ec");
+  expect(hoursPreviewCss).toContain(".oh-period-mark{display:inline-block");
+  expect(hoursPreviewCss).toContain("background:#fde047!important;color:#713f12!important");
+  expect(hoursPreviewCss).toContain(".oh-hours-document .oh-table thead{display:table-header-group");
+  await hoursPreviewPopup.close();
   expect(result.specialCommitteeMergedColumns).toBe(true);
   expect(result.signatureHasGrade12Separate, JSON.stringify(result.signatureGrade12Audit)).toBe(true);
   expect(result.grade12HasNoSheetWithoutExam).toBe(true);
