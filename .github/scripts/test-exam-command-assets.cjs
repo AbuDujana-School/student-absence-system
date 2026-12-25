@@ -1793,7 +1793,7 @@ assert.ok(sw.includes(specialCommitteeScriptHref),
   'The Service Worker must precache the special-committee engine for offline and mobile use');
 assert.ok(sw.includes(officialPrintCenterScriptHref),
   'The Service Worker must precache the official print center');
-assert.ok(officialPrintCenter.includes("var frame = document.createElement('iframe')") &&
+assert.ok(officialPrintCenter.includes("var frame = existingFrame || document.createElement('iframe')") &&
   officialPrintCenter.includes("frame.srcdoc = frameSource") &&
   officialPrintCenter.includes("root.html2pdf().set(options).from(printableRoot).outputPdf('blob')") &&
   officialPrintCenter.includes("link.download = officialPdfFilename(kind,dates)") &&
