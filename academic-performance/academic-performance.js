@@ -1787,40 +1787,33 @@ function drawCertificateToCanvas(stu, rankLabel, dateText) {
   ctx.fillStyle='#3D270E';ctx.font='800 28px "Tajawal", sans-serif';ctx.fillText('المجيدون',mx,my-10);ctx.fillStyle='#2A1B0A';fitTextFont(ctx,rankLabel,20,13,114,sz=>`700 ${sz}px "Tajawal", sans-serif`);ctx.fillText(rankLabel,mx,my+24);
   return canvas;
 }
-async function loadTopperCertificate(studentId){
- if(!canViewGradeToppers()||currentGradeToppers?.status!=="ready")return;
- const grade=Number($("topperGrade").value),periodId=$("academicTerm").value;
- if(!Number.isSafeInteger(studentId)||studentId<=0||!periodId)return;
- $("gradeToppersStatus").textContent="جارٍ تحميل كشف الطالب التفصيلي…";
- try{
-  const response=await academicRequest("grade_toppers",{period_id:periodId,grade,student_id:studentId,offset:0,limit:1});
-  const detail=response.toppers?.student_detail;
-  if(!detail||detail.is_complete!==true||detail.rank==null||detail.total_score==null||detail.max_total_score==null)
-   throw new Error("لا يمكن إصدار شهادة لهذا الطالب قبل اكتمال جميع المواد المطلوبة واعتمادها.");
-  $("certificateRank").textContent=count(detail.rank);
-  $("certificateStudentName").textContent=detail.student_name||"اسم غير متاح";
-  const certificateClass=$("certificateClassName");certificateClass.replaceChildren(document.createTextNode("الصف "+gradeLabel(grade)+" — "));
-  const certificateClassCode=document.createElement("bdi");certificateClassCode.setAttribute("dir","ltr");
-  certificateClassCode.textContent=String(detail.class_name||"—");certificateClass.append(certificateClassCode);
-  $("certificatePeriodLabel").textContent=gradeTopperPeriodLabel();
-  $("certificateTotalScore").textContent=count(Number(detail.total_score));
-  $("certificateMaxScore").textContent=count(Number(detail.max_total_score));
-  $("certificatePercentage").textContent=detail.percentage==null?"—":Number(detail.percentage).toFixed(2)+"%";
-  const body=$("certificateSubjects");body.replaceChildren();
-  for(const [index,subject] of (detail.subjects||[]).entries()){
-   const row=document.createElement("tr");
-   row.append(el("td","",count(index+1)),el("td","",subject.subject_name||"—"),
-    el("td","",subject.score==null?"—":count(Number(subject.score))),
-    el("td","",subject.max_score==null?"—":count(Number(subject.max_score))),
-    el("td","",subject.grade_label||"—"));
-   body.append(row);
-  }
-  $("certificateFootnote").textContent="احتُسب المجموع النهائي بجمع الدرجات الفعلية لجميع المواد المطلوبة ("+
-   count(Number(detail.expected_subject_count)||0)+"). واحتُسبت النسبة من إجمالي الدرجات العظمى. لا تدخل الحالات غير المحتسبة أو النتائج الناقصة في ترتيب الأوائل.";
-  $("topperCertificate").hidden=false;
-  $("topperCertificate").scrollIntoView({behavior:"smooth",block:"start"});
-  $("gradeToppersStatus").textContent="تم تحميل كشف "+String(detail.student_name||"الطالب")+" — المركز "+count(detail.rank)+".";
- }catch(error){$("gradeToppersStatus").textContent=error?.message||"تعذر إعداد كشف الطالب.";}
+function formatIsoDateAr(v){if(!v)return "";const p=String(v).split("-").map(Number);return new Date(p[0],p[1]-1,p[2]).toLocaleDateString("ar-OM",{day:"numeric",month:"long",year:"numeric"});}
+function rankWord(rank){return ({1:"المركز الأول",2:"المركز الثاني",3:"المركز الثالث",4:"المركز الرابع",5:"المركز الخامس",6:"المركز السادس",7:"المركز السابع",8:"المركز الثامن",9:"المركز التاسع",10:"المركز العاشر"})[Number(rank)]||("المركز "+count(Number(rank)||0));}
+function renderCertificate(detail,row){
+ const grade=Number($("topperGrade").value),rank=rankWord(row.originalRank);
+ $("cName").textContent=String(detail.student_name);
+ const line=$("cGrade");line.replaceChildren(document.createTextNode("المقيد بالصف "+gradeLabel(grade)+" — الشعبة "));
+ const classCode=document.createElement("bdi");classCode.dir="ltr";classCode.textContent=String(detail.class_name);line.append(classCode);
+ $("cRank").textContent=rank;$("cMedRank").textContent=rank;$("certMinistryTxt").textContent=state.certConfig.ministry;$("certSchoolTxt").textContent=state.certConfig.school;$("certPrincipalTxt").textContent=state.certConfig.principal;
+ $("certificatePeriodLabel").textContent=gradeTopperPeriodLabel();const date=state.printDateISO?"تحريراً في "+formatIsoDateAr(state.printDateISO):"";$("cDate").textContent=date;$("cDate").hidden=!date;
+ $("certificateRank").textContent=count(detail.rank);$("certificateStudentName").textContent=String(detail.student_name);
+ $("certificateClassName").replaceChildren(document.createTextNode("الصف "+gradeLabel(grade)+" — "));const bdi=document.createElement("bdi");bdi.dir="ltr";bdi.textContent=String(detail.class_name);$("certificateClassName").append(bdi);
+ $("certificateTotalScore").textContent=detail.total_score==null?"—":count(detail.total_score);$("certificateMaxScore").textContent=detail.max_total_score==null?"—":count(detail.max_total_score);$("certificatePercentage").textContent=detail.percentage==null?"—":Number(detail.percentage).toFixed(2)+"%";
+ const tbody=$("certificateSubjects");tbody.replaceChildren();for(const [i,s] of (detail.subjects||[]).entries()){const tr=document.createElement("tr");tr.append(el("td","",count(i+1)),el("td","",s.subject_name||"—"),el("td","",s.score==null?"—":count(s.score)),el("td","",s.max_score==null?"—":count(s.max_score)),el("td","",s.grade_label||"—"));tbody.append(tr);}
+ $("certificateFootnote").textContent="احتُسب المجموع من الدرجات النهائية للمواد والشعب المعتمدة فقط. لا تدخل النتائج الناقصة في الترتيب.";
+}
+async function getVerifiedTopperDetail(id){
+ if(!canViewGradeToppers()||currentGradeToppers?.status!=="ready")throw new Error("قائمة الأوائل غير مكتملة أو خارج الصلاحية.");
+ const row=topperRowsById.get(String(id));if(!row)throw new Error("الطالب غير موجود في قائمة الأوائل.");
+ const response=await academicRequest("grade_toppers",{period_id:$("academicTerm").value,grade:Number($("topperGrade").value),student_id:Number(id),offset:0,limit:1}),data=response.toppers||{},d=data.student_detail;
+ if(data.status!=="ready"||!d||d.is_complete!==true||d.rank==null||d.total_score==null||d.max_total_score==null||Number(d.rank)!==Number(row.originalRank)||Number(d.student_id)!==Number(id)||!String(d.student_name||"").trim()||!String(d.class_name||"").trim())throw new Error("لا يمكن إصدار الشهادة قبل اكتمال جميع مواد وشعب الصف واعتمادها، أو عند اختلاف المركز الرسمي.");
+ return d;
+}
+async function loadTopperCertificate(id){
+ if(!canViewGradeToppers()||currentGradeToppers?.status!=="ready"||!Number.isSafeInteger(id)||id<=0)return;
+ $("gradeToppersStatus").textContent="جارٍ تحميل كشف الطالب من الإجراء الرسمي…";
+ try{const detail=await getVerifiedTopperDetail(id),row=topperRowsById.get(String(id));currentCertificateStudentId=String(id);renderCertificate(detail,row);$("topperCertificate").hidden=false;$("topperCertificate").scrollIntoView({behavior:"smooth",block:"start"});}
+ catch(error){$("gradeToppersStatus").textContent=error?.message||"تعذر إعداد الشهادة.";}
 }
 function printTopperCertificate(){
  if($("topperCertificate").hidden)return;
