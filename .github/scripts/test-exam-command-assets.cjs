@@ -1799,6 +1799,8 @@ assert.ok(pdfExport.includes('JsafaPDF.toPdf') &&
   'The offline PDF engine must generate vector PDF pages, merge them, embed Arabic fonts and download a real application/pdf file');
 assert.ok(html.indexOf(printGatesScriptHref) < html.indexOf(officialPrintCenterScriptHref),
   'The official print center must load after the existing print approval gates');
+assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v397'"),
+  'The Service Worker shell cache must advance for the offline PDF exporter, libraries and Arabic font');
 assert.ok(sw.includes(specialCommitteeScriptHref),
   'The Service Worker must precache the special-committee engine for offline and mobile use');
 assert.ok(sw.includes(officialPrintCenterScriptHref),
