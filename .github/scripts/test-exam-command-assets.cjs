@@ -383,8 +383,12 @@ assert.ok(officialPrintCenter.includes('function withPrintDataSnapshot(callback)
   officialPrintCenter.includes('return withPrintDataSnapshot(function () { return previewOfficialFromSnapshot(kind); });') &&
   officialPrintCenter.includes('return withPrintDataSnapshot(function () { return printOfficialFromSnapshot(kind); });'),
   'Preview and print actions must share one active-committee snapshot for the entire report build');
-assert.ok(officialPrintCenter.includes("if (mobilePrint) return previewOfficial(kind);"),
-  'Mobile official print actions must open the visible preview rather than a hidden iframe');
+assert.ok(!officialPrintCenter.includes("if (mobilePrint) return previewOfficial(kind);"),
+  'Mobile official print actions must not redirect to preview instead of downloading PDF');
+assert.ok(officialPrintCenter.includes('function downloadOfficialPdfFromSnapshot(kind, existingFrame)') &&
+  officialPrintCenter.includes('return downloadOfficialPdfFromSnapshot(kind);') &&
+  officialPrintCenter.includes("type: 'application/pdf'"),
+  'Official print actions must generate and download a local application/pdf Blob');
 assert.ok(!officialPrintCenter.includes('لا تفريغ') && !officialPrintCenter.includes('لم يعتمد المدير القرار بعد'),
   'Correction-release printout must use a neutral dash instead of pending/no-release wording');
 assert.ok(officialPrintCenter.includes("releaseModel(dateFilter).filter(function(row) {") &&
