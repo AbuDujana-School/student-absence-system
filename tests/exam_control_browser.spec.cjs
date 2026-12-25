@@ -3755,12 +3755,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
           lines[2]?.startsWith("مدرسة أبو دجانة الأنصاري للبنين") &&
           !!school && !!range && range.tagName === "BDI" &&
           range.textContent.trim() === "(9-12)" && range.getAttribute("dir") === "ltr" &&
-          /unicode-bidi:bidi-override/.test(range.getAttribute("style") || "") &&
-          printDocuments.signature.includes(".os-page .header-right{width:34%!important;flex:0 0 34%!important;display:flex!important;flex-direction:column!important;") &&
-          printDocuments.signature.includes(".os-page .header-center{width:37%!important;flex:0 0 37%!important;") &&
-          printDocuments.signature.includes(".os-page .header-left{width:29%!important;flex:0 0 29%!important;") &&
-          printDocuments.signature.includes(".os-page .header-right>.sig-header-line{display:block!important;width:100%;") &&
-          printDocuments.signature.includes(".sig-school-name{display:block!important;width:100%;");
+          /unicode-bidi:bidi-override/.test(range.getAttribute("style") || "");
       })(),
       signatureIsSingleDailySheet: (() => {
         const doc = document.createElement("div");
@@ -4282,6 +4277,11 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   const signaturePreviewCss = (await signaturePreviewPopup.locator("style").allTextContents()).join("\n");
   expect(signaturePreviewCss).toContain(".sig-grade-pair{display:inline-block");
   expect(signaturePreviewCss).toContain("unicode-bidi:bidi-override!important");
+  expect(signaturePreviewCss).toContain(".os-page .header-right{width:34%!important;flex:0 0 34%!important;display:flex!important;flex-direction:column!important;");
+  expect(signaturePreviewCss).toContain(".os-page .header-center{width:37%!important;flex:0 0 37%!important;");
+  expect(signaturePreviewCss).toContain(".os-page .header-left{width:29%!important;flex:0 0 29%!important;");
+  expect(signaturePreviewCss).toContain(".os-page .header-right>.sig-header-line{display:block!important;width:100%;");
+  expect(signaturePreviewCss).toContain(".os-page .header-right>.sig-school-name{display:block!important;width:100%;");
   await signaturePreviewPopup.close();
   expect(result.specialCommitteeMergedColumns).toBe(true);
   expect(result.signatureHasGrade12Separate, JSON.stringify(result.signatureGrade12Audit)).toBe(true);
@@ -7090,6 +7090,27 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
   await page.locator("#official-print-date-to").selectOption("2026/12/29");
   await expect(page.locator("#official-print-date-status")).toContainText("27/12/2026");
   await expect(page.locator("#official-print-date-status")).toContainText("29/12/2026");
+  // This renderer test must include an actual Grade 12 assignment; the shared
+  // 9–11 matrix fixture intentionally has no Grade 12 rows by default.
+  await page.evaluate(() => {
+    const stage = state.examStages.find(item => item.id === "grade12");
+    if (!stage) throw new Error("Grade 12 stage fixture is missing.");
+    stage.sections = 1;
+    stage.committeeNumbers = [31];
+    ExamConfig.replaceStages(state.examStages);
+    const teacher = [...state.teachers.omani, ...state.teachers.expat]
+      .find(item => item.id === "print-teacher-111");
+    if (!teacher) throw new Error("Grade 12 print teacher fixture is missing.");
+    const uid = "grade12-pdf-regression_c31";
+    state.assignments = (state.assignments || []).filter(item => item.uid !== uid);
+    state.assignments.push({
+      uid, examId:"grade12-pdf-regression", stageId:"grade12", grade:"ثاني عشر",
+      committeeNum:31, committeeLabel:"لجنة رقم 1", day:"الأحد", date:"2026/12/27",
+      subject:"اللغة الإنجليزية", subjKeys:["اللغة الإنجليزية"], periodId:"1",
+      start:"08:00", end:"10:00", startMin:480, endMin:600, hours:2,
+      inv1:{...teacher}, inv1Id:teacher.id, inv2:null, inv2Id:null
+    });
+  });
   const grade12DownloadPromise = page.waitForEvent("download", { timeout:60000 });
   await page.locator("[data-official-grade12-print]").click();
   const grade12Download = await grade12DownloadPromise;
