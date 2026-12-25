@@ -117,10 +117,13 @@ export function authorizeAppDataOperation(
   // default. A schoolwide directory is a separate operation granted only by
   // the trusted server-derived teacherDirectory scope from the HTTP handler.
   if (table === "teachers") {
-    return operation === "read" && (
-      scope?.teacherDirectory === true ||
-      (isRecord(row) && String(row.name || "") === principal.name)
-    );
+    // Preserve the existing schoolwide write path for the General and delegated
+    // full administrators. Reads stay self-only unless the HTTP handler grants
+    // the explicit, server-derived directory scope.
+    if (operation === "write") return isFullAdmin;
+    if (operation !== "read") return false;
+    return scope?.teacherDirectory === true ||
+      (isRecord(row) && String(row.name || "") === principal.name);
   }
 
   if (isFullAdmin) return true;
