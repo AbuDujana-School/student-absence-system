@@ -4498,10 +4498,12 @@
     var finished = false;
     var pollId = null;
     var timeoutId = null;
+    var fallbackId = null;
     printing = true;
     function cleanup() {
       if (pollId) root.clearInterval(pollId);
       if (timeoutId) root.clearTimeout(timeoutId);
+      if (fallbackId) root.clearTimeout(fallbackId);
       try { frame.remove(); } catch (_) {}
       printing = false;
     }
@@ -4555,7 +4557,7 @@
     frame.onload = startWhenReady;
     document.body.appendChild(frame);
     try { frame.srcdoc = source; } catch (_) {}
-    timeoutId = root.setTimeout(function () {
+    fallbackId = root.setTimeout(function () {
       if (finished) return;
       try {
         var doc = frame.contentDocument;
