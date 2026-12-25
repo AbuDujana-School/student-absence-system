@@ -55,7 +55,7 @@
     // The PDF engine lays out DOM elements in screen media. Promote the report's
     // print-only visual rules into that media so no-print sections, A4 sizing and
     // official correction fills match the browser print stylesheet.
-    css = css.replace(/@media\\s+print/gi, '@media screen');
+    css = css.replace(/@media\s+print/gi, '@media screen');
     css += '\n@font-face{font-family:"Noto Sans Arabic PDF";src:url("' + FONT_REGULAR_URL + '") format("truetype");font-style:normal;font-weight:400;font-display:block;}';
     css += '\n@font-face{font-family:"Noto Sans Arabic PDF";src:url("' + FONT_BOLD_URL + '") format("truetype");font-style:normal;font-weight:700;font-display:block;}';
     css += '\n#' + ROOT_ID + '{display:block!important;direction:rtl!important;background:#fff!important;width:210mm!important;margin:0!important;}';
