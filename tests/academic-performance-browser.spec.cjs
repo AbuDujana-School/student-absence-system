@@ -1497,7 +1497,7 @@ test("executive PDF is built from period analytics only, paginates 15 rows befor
  const download=await downloadPromise;
  expect(download.suggestedFilename().endsWith(".pdf")).toBe(true);
  const bytes=fs.readFileSync(await download.path()),pdf=bytes.toString("latin1");
- expect((pdf.match(/\\/Type\\s*\\/Page\\b/g)||[]).length).toBeGreaterThan(1);
+ expect((pdf.match(/\/Type\s*\/Page\b/g)||[]).length).toBeGreaterThan(1);
  const layout=await page.evaluate(()=>({rows:window.__executiveRowText||[],signatures:window.__executiveSignatureY||[]}));
  expect(new Set(layout.rows.filter(row=>row.text.startsWith("مادة اختبارية")).map(row=>row.text)).size).toBe(15);
  expect(layout.signatures.length).toBe(1);
