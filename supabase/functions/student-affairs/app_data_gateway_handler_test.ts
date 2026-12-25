@@ -418,6 +418,26 @@ Deno.test("delegated administrators receive only their own teacher row unless di
   ]);
 });
 
+Deno.test("general administrator must explicitly request the safe teacher directory", async () => {
+  const admin = {
+    type: "admin" as const,
+    adminScope: "general" as const,
+    name: "مدير النظام العام",
+    permissions: {},
+  };
+  const { deps, calls } = fixture({
+    principal: admin,
+    session: { principal: { type: "admin", name: admin.name } },
+    rows: [{ name: "Teacher A", role: "teacher", permissions: { duty: true } }],
+  });
+  const response = await request({ table: "teachers", limit: 1 }, deps);
+  assertEquals(response.status, 200);
+  assert(calls.some(([name, column, value]) =>
+    name === "eq" && column === "name" && value === "مدير النظام العام"
+  ));
+  assertEquals((await body(response)).rows, []);
+});
+
 Deno.test("generic school-settings reads are restricted to non-credential synchronization keys", async () => {
   const { deps, calls } = fixture({
     rows: [
