@@ -4454,8 +4454,8 @@
       notify('أداة إنشاء PDF غير متاحة. تحقق من تحميل ملفات الطباعة ثم أعد المحاولة.','error');
       return false;
     }
-    var reportHtml = officialReportHtmlForKind(kind, dates);
-    if (!reportHtml || !String(reportHtml).trim()) {
+    var reportHtml = existingFrame ? '' : officialReportHtmlForKind(kind, dates);
+    if (!existingFrame && (!reportHtml || !String(reportHtml).trim())) {
       notify('لا توجد سجلات فعلية مناسبة لهذا المستند في نطاق التاريخ المحدد.','error');
       return false;
     }
