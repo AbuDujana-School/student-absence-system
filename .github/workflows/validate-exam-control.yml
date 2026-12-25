@@ -5,6 +5,7 @@ on:
   pull_request:
     paths:
       - "exam-command.html"
+      - ".github/workflows/**"
       - "exam-command.css"
       - "exam-command-core.js"
       - "exam-command-print-center.js"
