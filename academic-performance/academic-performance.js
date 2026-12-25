@@ -2721,4 +2721,38 @@ document.querySelectorAll(".ap-side-link").forEach(link=>link.addEventListener("
  link.classList.add("is-active");link.setAttribute("aria-current","location");
  if(academicSidebar?.classList.contains("is-open"))setAcademicSidebarOpen(false);
 }));
+const state={certConfig:{ministry:"وزارة التعليم",school:"مدرسة أبو دجانة الأنصاري للبنين (9–12)",principal:""},printDateISO:"",printArchive:[]};
+function localDateISO(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");}
+function loadState(){
+ try{const v=JSON.parse(localStorage.getItem("abuDujana_academic_certificate_v1")||"null");if(!v||typeof v!=="object")return;
+  const c=v.certConfig&&typeof v.certConfig==="object"?v.certConfig:{};
+  state.certConfig={ministry:String(c.ministry??state.certConfig.ministry).slice(0,160),school:String(c.school??state.certConfig.school).slice(0,200),principal:String(c.principal??"").slice(0,160)};
+  if(typeof v.printDateISO==="string"&&(/^\\d{4}-\\d{2}-\\d{2}$/.test(v.printDateISO)||v.printDateISO===""))state.printDateISO=v.printDateISO;
+  state.printArchive=Array.isArray(v.printArchive)?v.printArchive.slice(0,40).filter(x=>x&&typeof x==="object").map(x=>({printed_at:String(x.printed_at||""),count:Math.max(0,Number(x.count)||0),scope:String(x.scope||"").slice(0,240),file_name:String(x.file_name||"").slice(0,200)})):[];
+ }catch(e){state.printArchive=[];}
+}
+function saveState(){
+ try{localStorage.setItem("abuDujana_academic_certificate_v1",JSON.stringify({version:1,certConfig:state.certConfig,printDateISO:state.printDateISO,printArchive:state.printArchive.slice(0,40)}));return true;}catch(e){return false;}
+}
+function renderCertificateSettings(){
+ for(const [id,key] of Object.entries({certMinistrySetting:"ministry",certSchoolSetting:"school",certPrincipalSetting:"principal"})){const x=$(id);if(x)x.value=state.certConfig[key];}
+ const d=$("printDatePicker");if(d)d.value=state.printDateISO;
+ $("certMinistryTxt").textContent=state.certConfig.ministry;$("certSchoolTxt").textContent=state.certConfig.school;$("certPrincipalTxt").textContent=state.certConfig.principal;
+ renderPrintArchive();
+}
+function bindCertificateControls(){
+ $("certMinistrySetting")?.addEventListener("input",e=>{state.certConfig.ministry=String(e.target.value||"").slice(0,160);saveState();$("certMinistryTxt").textContent=state.certConfig.ministry||"وزارة التعليم";});
+ $("certSchoolSetting")?.addEventListener("input",e=>{state.certConfig.school=String(e.target.value||"").slice(0,200);saveState();$("certSchoolTxt").textContent=state.certConfig.school||"مدرسة أبو دجانة الأنصاري للبنين (9–12)";});
+ $("certPrincipalSetting")?.addEventListener("input",e=>{state.certConfig.principal=String(e.target.value||"").slice(0,160);saveState();$("certPrincipalTxt").textContent=state.certConfig.principal;});
+ $("printDatePicker")?.addEventListener("input",e=>{const v=String(e.target.value||"");state.printDateISO=/^\\d{4}-\\d{2}-\\d{2}$/.test(v)?v:"";saveState();const date=state.printDateISO?"تحريراً في "+formatIsoDateAr(state.printDateISO):"";$("cDate").textContent=date;$("cDate").hidden=!date;});
+ $("clearArchiveBtn")?.addEventListener("click",()=>{state.printArchive=[];saveState();renderPrintArchive();});
+ $("selTop20Btn")?.addEventListener("click",selectTopTwenty);$("selAllBtn")?.addEventListener("click",()=>void selectAllGradeToppers());$("selManualBtn")?.addEventListener("click",setManualTopperSelection);$("selClearBtn")?.addEventListener("click",clearTopperSelection);
+ $("exportTopperCertificatesPDF")?.addEventListener("click",()=>void exportTopperCertificatesPDF());$("exportCurrentCertificatePDF")?.addEventListener("click",exportCurrentTopperCertificate);
+ $("gradeToppersTable")?.addEventListener("change",e=>{const x=e.target;
+  if(x?.id==="chkHeaderAll"){for(const id of topperRowsById.keys()){if(x.checked)selectedTopperIds.add(id);else selectedTopperIds.delete(id);}topperSelectionMode="manual";$("gradeToppersTable").querySelectorAll(".ap-topper-select").forEach(n=>n.checked=x.checked);renderTopperSelectionState();return;}
+  if(x?.classList?.contains("ap-topper-select")){const id=String(x.dataset.studentId);if(x.checked)selectedTopperIds.add(id);else selectedTopperIds.delete(id);topperSelectionMode="manual";renderTopperSelectionState();}
+ });
+ $("academicTerm")?.addEventListener("change",clearGradeToppers);
+}
+loadState();bindCertificateControls();renderCertificateSettings();
 button.addEventListener("click",processFiles);updateSelection();void loadAcademicBootstrap();
