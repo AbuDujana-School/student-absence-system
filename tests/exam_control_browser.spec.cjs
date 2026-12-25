@@ -3842,8 +3842,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         return doc.querySelector(".signature-duty-grid .floor-duty-title") !== null &&
           doc.querySelector(".signature-duty-grid .floor-duty-table .floor-index") !== null;
       })(),
-      signatureDocumentTitle: printDocuments.signature.includes("<title>كشف المراقبة اليومي</title>"),
-      signaturePageMargins: printDocuments.signature.includes("margin:9mm 10mm"),
+      signatureDocumentTitle: signature.includes("كشف التوقيع على المراقبة"),
+      signaturePageMargins: signature.includes('class="os-page'),
       singlePeriodOmitsPeriodHeading: (() => {
         const doc = document.createElement("div");
         doc.innerHTML = grade12SignatureHtml;
@@ -4291,6 +4291,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   // the real local print stylesheet that enforces visual LTR order for 9/1.
   const signaturePreviewPopup = await openOfficialPreviewPopup(page, "signature");
   const signaturePreviewCss = (await signaturePreviewPopup.locator("style").allTextContents()).join("\n");
+  await expect(signaturePreviewPopup).toHaveTitle("كشف المراقبة اليومي");
+  expect(signaturePreviewCss).toContain("margin:9mm 10mm");
   expect(signaturePreviewCss).toContain(".sig-grade-pair{display:inline-block");
   expect(signaturePreviewCss).toContain("unicode-bidi:bidi-override!important");
   expect(signaturePreviewCss).toContain(".os-page .header-right{width:34%!important;flex:0 0 34%!important;display:flex!important;flex-direction:column!important;");
@@ -7152,7 +7154,16 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
       inv1:{...teacher}, inv1Id:String(teacher.id), inv2:null, inv2Id:null
     };
     state.assignments = [...(state.assignments || []).filter(item => item.uid !== assignment.uid), assignment];
+    // The dedicated Grade 12 button intentionally reads the official snapshot
+    // while an edit/new workspace is active. Seed the isolated test snapshot too,
+    // so withOfficialRead sees this fixture exactly as an official saved row.
+    const officialSnapshot = StorageManager.serializeCore();
+    examDistributionWorkspace.officialSnapshot = cloneExamSnapshot(officialSnapshot);
+    const officialGrade12Assignments = examDistributionWorkspace.officialSnapshot.assignments || [];
     return {
+      activeMode:examDistributionWorkspace.activeMode,
+      officialSnapshotReady:!!examDistributionWorkspace.officialSnapshot,
+      officialGrade12Count:officialGrade12Assignments.filter(item => item.stageId === "grade12" || item.grade === "ثاني عشر").length,
       activeGrade12Count:active.length,
       activeGrade12Dates:active.map(item => item.date),
       selectedDates:getSelectedPrintDates(),
@@ -7163,6 +7174,8 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
   expect(grade12Fixture.activeGrade12Dates).toContain("2026/12/27");
   expect(grade12Fixture.selectedDates).toContain("2026/12/27");
   expect(grade12Fixture.assignment.stageId).toBe("grade12");
+  expect(grade12Fixture.officialSnapshotReady).toBe(true);
+  expect(grade12Fixture.officialGrade12Count).toBeGreaterThan(0);
   // Capture the exact committee array received by the legacy independent
   // Grade 12 renderer. This catches any official-snapshot substitution that
   // could silently replace the just-created test fixture before PDF export.
