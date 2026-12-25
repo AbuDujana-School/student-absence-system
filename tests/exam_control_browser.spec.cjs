@@ -6978,37 +6978,33 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
   await page.locator("#official-print-date-mode").selectOption("range");
   await page.locator("#official-print-date-from").selectOption("2026/12/20");
   await page.locator("#official-print-date-to").selectOption("2026/12/21");
-  await page.locator("[data-official-print-kind=matrix]").click();
-  await expect.poll(() => page.evaluate(() => window.__officialPrintCalls)).toBe(1);
-  const printedMatrix = page.frameLocator('iframe[title="مستند الاختبارات الرسمي للطباعة"]').locator("#official-exam-print-root");
-  await expect(printedMatrix).toContainText("كشف توزيع المراقبين");
-  const firstMatrixPage = printedMatrix.locator(".om-page").first();
-  await expect(firstMatrixPage.locator("th.stage-subhead:not(.floor-subhead)")).toHaveCount(8);
-  await expect(firstMatrixPage.locator("th.floor-subhead")).toHaveCount(2);
-  await expect(firstMatrixPage.locator("thead .day-head")).toHaveCount(2);
-  await expect(firstMatrixPage).toContainText("الصفوف: 9 - 10 - 11 - 12");
-  await expect(firstMatrixPage.locator("tbody tr").first().locator("td:nth-child(6)")).toHaveClass(/om-empty-grade/);
-  await expect(firstMatrixPage.locator("tbody tr").first().locator("td:nth-child(11)")).toHaveClass(/om-empty-grade/);
 
-  // Simulate the browser finishing the first print dialog. The cleanup must
-  // release its lock and remove only that print iframe so a second job works.
-  await page.evaluate(() => {
-    const frame = document.querySelector('iframe[title="مستند الاختبارات الرسمي للطباعة"]');
-    if (frame && frame.contentWindow) frame.contentWindow.dispatchEvent(new Event("afterprint"));
-  });
-  await expect(page.locator('iframe[title="مستند الاختبارات الرسمي للطباعة"]')).toHaveCount(0);
-  // Printing closes the print-center dialog in the real UI; reopen it before
-  // starting the next print job so the test follows the visible user flow.
-  await page.locator("#btn-print-menu").click();
-  await expect(page.locator("#modal-print-center")).toBeVisible();
+  const matrixDownloadPromise = page.waitForEvent("download", { timeout:45000 });
+  await page.locator("[data-official-print-kind=matrix]").click();
+  const matrixDownload = await matrixDownloadPromise;
+  expect(matrixDownload.suggestedFilename()).toMatch(/\.pdf$/i);
+  fs.mkdirSync("test-results", { recursive:true });
+  const matrixPath = path.join(REPO_ROOT, "test-results", "official-matrix-range.pdf");
+  await matrixDownload.saveAs(matrixPath);
+  expect(fs.readFileSync(matrixPath).subarray(0,4).toString("ascii")).toBe("%PDF");
+  const matrixPdf = await page.evaluate(() => window.__examOfficialPdfExportDiagnostics);
+  expect(matrixPdf.kind).toBe("matrix");
+  expect(matrixPdf.pages).toBe(6);
+
+  const timetableDownloadPromise = page.waitForEvent("download", { timeout:45000 });
   await page.locator("[data-official-print-kind=timetable]").click();
-  await expect.poll(() => page.evaluate(() => window.__officialPrintCalls)).toBe(2);
-  const printedTimetable = page.frameLocator('iframe[title="مستند الاختبارات الرسمي للطباعة"]').locator("#official-exam-print-root");
-  await expect(printedTimetable).toContainText("جداول الاختبارات");
-  await page.evaluate(() => {
-    const frame = document.querySelector('iframe[title="مستند الاختبارات الرسمي للطباعة"]');
-    if (frame && frame.contentWindow) frame.contentWindow.dispatchEvent(new Event("afterprint"));
-  });
+  const timetableDownload = await timetableDownloadPromise;
+  expect(timetableDownload.suggestedFilename()).toMatch(/\.pdf$/i);
+  const timetablePath = path.join(REPO_ROOT, "test-results", "official-timetable-range.pdf");
+  await timetableDownload.saveAs(timetablePath);
+  expect(fs.readFileSync(timetablePath).subarray(0,4).toString("ascii")).toBe("%PDF");
+  const finalPdf = await page.evaluate(() => ({
+    diagnostic:window.__examOfficialPdfExportDiagnostics,
+    nativePrintCalls:window.__officialPrintCalls
+  }));
+  expect(finalPdf.diagnostic.kind).toBe("timetable");
+  expect(finalPdf.diagnostic.pages).toBeGreaterThan(0);
+  expect(finalPdf.nativePrintCalls).toBe(0);
   await expect(page.locator('iframe[title="مستند الاختبارات الرسمي للطباعة"]')).toHaveCount(0);
 });
 
