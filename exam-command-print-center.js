@@ -4196,8 +4196,8 @@
     var popup = null;
     try { popup = root.open('', '_blank'); } catch (_) {}
     if (!popup) {
-      notify('تعذر فتح صفحة المعاينة المنبثقة. اسمح بالنوافذ المنبثقة لهذا الموقع ثم أعد المحاولة.','error');
-      return false;
+      notify('منع المتصفح النافذة المنبثقة؛ ستظهر المعاينة داخل الصفحة بدلاً منها.','info');
+      return true;
     }
     var landscape = paperIsLandscape(kind);
     var pageWidth = landscape ? '297mm' : '210mm';
