@@ -157,9 +157,10 @@ self.addEventListener('fetch', event => {
   const url = new URL(request.url);
   if (!isCacheableStaticRequest(request, url)) return;
 
-  // JavaScript and CSS must be refreshed from the network first. A stale
-  // cached application script can leave login or cloud-sync UI in an old state
-  // after GitHub Pages has already published a newer index.html.
+  // Versioned JavaScript and CSS use their ?v= URL as the cache identity.
+  // Every changed local script/style must bump that value; unchanged assets are
+  // served from cache and a new URL is fetched once. Unversioned files remain
+  // network-first below as a safe compatibility fallback.
   if (url.origin === self.location.origin && /\.(?:js|css)$/.test(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(RUNTIME_CACHE);
