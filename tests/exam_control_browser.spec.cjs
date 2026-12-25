@@ -25863,7 +25863,7 @@ test("legacy approved Science correction keys remain visible in the general teac
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
-test("actual-hours print restores legacy Science correction rows and keeps green cells in print media", async ({ page }) => {
+test("actual-hours print restores legacy Science correction rows and preserves green vector fills in a real PDF", async ({ page }) => {
   const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
   payload.examStages = [
     { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
@@ -25887,6 +25887,13 @@ test("actual-hours print restores legacy Science correction rows and keeps green
     // specialty-specific, and the modern subjectMatchKeys/matchSubjects arrays
     // and releaseScope property are absent.
     state.assignments = [];
+    state.floorMonitorAssignments = [{
+      teacherId: "legacy-hours-biology",
+      date: dates[2],
+      periodId: "period-1",
+      stageIds: ["grade9"],
+      stageId: "grade9"
+    }];
     state.gradingReleaseSchedule = [
       ["science-physics", "الفيزياء", dates[0]],
       ["science-chemistry", "الكيمياء", dates[1]],
@@ -25963,8 +25970,54 @@ test("actual-hours print restores legacy Science correction rows and keeps green
   expect(printStyles.length).toBeGreaterThanOrEqual(4);
   expect(printStyles.every(item => item.background === "rgb(220, 252, 231)")).toBe(true);
   expect(printStyles.every(item => item.borderRight === "rgb(22, 163, 74)")).toBe(true);
+  expect(await preview.locator("svg.oh-print-green-fill").count()).toBe(4);
+  expect(await preview.locator("td.oh-mixed-duty-day.has-correction svg.oh-print-green-fill").count()).toBe(1);
   await page.emulateMedia({ media: "screen" });
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+
+  // Export the actual report document with CSS background printing disabled.
+  // Correction fills must survive as embedded SVG vector content.
+  const previewDocumentHtml = await page.frameLocator('iframe[title="معاينة المستند الرسمي قبل الطباعة"]')
+    .locator("html").evaluate(element => element.outerHTML);
+  const pdfPage = await page.context().newPage();
+  await servePrintAssetsFromCheckout(pdfPage);
+  const pdfHtml = previewDocumentHtml.replace("<head>",
+    '<head><base href="' + APP_ORIGIN + APP_BASE + '">');
+  await pdfPage.setContent("<!doctype html>" + pdfHtml, { waitUntil: "load" });
+  await pdfPage.emulateMedia({ media: "print" });
+  const pdfBytes = await pdfPage.pdf({
+    format: "A4",
+    landscape: true,
+    printBackground: false,
+    preferCSSPageSize: true
+  });
+  expect(pdfBytes.subarray(0, 4).toString("ascii")).toBe("%PDF");
+  const zlib = require("node:zlib");
+  const rawPdf = pdfBytes.toString("latin1");
+  const decodedStreams = [];
+  const streamPattern = /<<([\s\S]*?)>>\s*stream\r?\n/g;
+  for (let match; (match = streamPattern.exec(rawPdf));) {
+    const streamStart = streamPattern.lastIndex;
+    const streamEnd = rawPdf.indexOf("endstream", streamStart);
+    if (streamEnd < 0) break;
+    const encoded = Buffer.from(rawPdf.slice(streamStart, streamEnd).replace(/\r?\n$/, ""), "latin1");
+    if (/\/FlateDecode/.test(match[1])) {
+      try { decodedStreams.push(zlib.inflateSync(encoded).toString("latin1")); } catch (_) {}
+    } else {
+      decodedStreams.push(encoded.toString("latin1"));
+    }
+    streamPattern.lastIndex = streamEnd + "endstream".length;
+  }
+  const pdfContent = decodedStreams.join("\n");
+  const greenFillOperators = [...pdfContent.matchAll(/([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+rg\b/g)]
+    .filter(([, red, green, blue]) =>
+      Math.abs(Number(red) - 220 / 255) < 0.01 &&
+      Math.abs(Number(green) - 252 / 255) < 0.01 &&
+      Math.abs(Number(blue) - 231 / 255) < 0.01);
+  expect(greenFillOperators.length, "The generated PDF must contain the correction green as vector artwork").toBeGreaterThan(0);
+  fs.mkdirSync("test-results", { recursive: true });
+  fs.writeFileSync("test-results/exam-hours-correction-green.pdf", pdfBytes);
+  await pdfPage.close();
 });
 
 
