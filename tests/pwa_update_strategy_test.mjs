@@ -46,7 +46,7 @@ test('service worker updates rotate both application caches', () => {
     "unchanged Exam Control assets must not be downloaded again during every worker installation");
   assert.doesNotMatch(sw, /const CACHE_NAME = 'abudujana-app-v107';/, 'A new release must not reuse the retired app-shell cache');
   assert.doesNotMatch(sw, /const RUNTIME_CACHE = 'abudujana-static-v100';/, 'A new release must not reuse the retired runtime cache');
-  assert.equal(appBuildVersion, '2026-12-25-idle-request-reduction-2');
+  assert.equal(appBuildVersion, '2026-12-25-idle-request-reduction-3');
   assert.ok(html.includes('<link rel="preload" as="image" href="./assets/1796025364571.jpeg" fetchpriority="high">'));
   assert.ok(html.includes('<link rel="preload" as="image" href="./logo.png" fetchpriority="high">'));
   assert.ok(sw.includes('./teacher-attendance-compliance-data.js?v=20261129-server-attendance-1'));
@@ -86,6 +86,42 @@ test('teacher daily substitution notice checks immediately and then at a lower i
   assert.match(watcher, /teacherShowDailySubstitutionWelcome\(\)/);
   assert.match(watcher, /\}, 300000\);/);
   assert.doesNotMatch(watcher, /\}, 120000\);/);
+});
+
+test('silent cloud manifest heartbeat is reduced to five minutes while reconnect checks remain immediate', () => {
+  const heartbeatStart = html.indexOf('// The manifest-only heartbeat runs every five minutes.');
+  assert.ok(heartbeatStart >= 0);
+  const heartbeat = html.slice(heartbeatStart, heartbeatStart + 360);
+  assert.match(heartbeat, /resumeCloudSync\(\)[\s\S]*?\}, 300000\);/);
+  assert.doesNotMatch(heartbeat, /\}, 120000\);/);
+  assert.match(html, /window\.addEventListener\('online',[\s\S]*?resumeCloudSync\(\)/);
+  assert.match(html, /window\.addEventListener\('pageshow', resumeCloudSync\)/);
+  assert.match(html, /document\.addEventListener\('visibilitychange',[\s\S]*?resumeCloudSync\(\)/);
+});
+
+test('teacher substitution polling is deduplicated across heartbeat sources and resets each Oman day', () => {
+  assert.ok(html.includes('let teacherReserveNoticeLastCheckedAt = 0;'));
+  assert.ok(html.includes('let teacherReserveNoticeLastCheckedDate = "";'));
+  const start = html.indexOf('async function teacherShowDailySubstitutionWelcome()');
+  const end = html.indexOf('function teacherStartDailySubstitutionWatcher()', start);
+  assert.ok(start >= 0 && end > start);
+  const check = html.slice(start, end);
+  assert.match(check, /teacherReserveNoticeLastCheckedDate !== omanDate/);
+  assert.match(check, /Date\.now\(\) - teacherReserveNoticeLastCheckedAt < 300000/);
+  assert.match(check, /teacherReserveNoticeLastCheckedAt = Date\.now\(\)/);
+});
+
+test('teacher timetable data fetches no more than once per five minutes while its view stays open', () => {
+  const start = html.indexOf('async function openTeacherTimetableView()');
+  const end = html.indexOf('function closeTeacherTimetableView()', start);
+  assert.ok(start >= 0 && end > start);
+  const watcher = html.slice(start, end);
+  assert.match(watcher, /teacherTimetableLastFetchAt >= 300000/);
+  assert.doesNotMatch(watcher, /teacherTimetableLastFetchAt >= 60000/);
+  const visibilityStart = html.indexOf("document.addEventListener('visibilitychange'", html.indexOf('let cloudResumeInProgress'));
+  const visibilityEnd = html.indexOf("  // The manifest-only heartbeat", visibilityStart);
+  const visibility = html.slice(visibilityStart, visibilityEnd);
+  assert.match(visibility, /teacherTimetableLastFetchAt >= 300000/);
 });
 
 test('installed pages refresh after a new worker controls the login page', () => {
