@@ -308,7 +308,7 @@ test('versioned local JavaScript and CSS use cache-first with network fallback f
 });
 
 test('all local app and Exam Control JavaScript/CSS references carry an explicit version', () => {
-  const assetPattern = /(?:src|href)\\s*=\\s*["']([^"']+\\.(?:js|css)(?:\\?[^"']*)?)["']/gi;
+  const assetPattern = /(?:src|href)\s*=\s*["']([^"']+\.(?:js|css)(?:\?[^"']*)?)["']/gi;
   for (const [name, source] of [["school app", html], ["Exam Control", examHtml]]) {
     const assets = [...source.matchAll(assetPattern)]
       .map(match => match[1])
