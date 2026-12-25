@@ -397,10 +397,14 @@ assert.ok(officialPrintCenter.includes('function withPrintDataSnapshot(callback)
   officialPrintCenter.includes('return withPrintDataSnapshot(function () { return previewOfficialFromSnapshot(kind); });') &&
   officialPrintCenter.includes('return withPrintDataSnapshot(function () { return printOfficialFromSnapshot(kind); });'),
   'Preview and print actions must share one active-committee snapshot for the entire report build');
-assert.ok(officialPrintCenter.includes("return mobile ? previewOfficialPopupFromSnapshot(kind) : previewOfficialOverlayFromSnapshot(kind);") &&
-  officialPrintCenter.includes("return downloadOfficialPdfFromSnapshot(kind);") &&
-  !officialPrintCenter.includes("if (mobilePrint) return previewOfficial(kind);"),
-  'Mobile preview must use a standalone popup and every official print action must download a PDF Blob');
+assert.ok(officialPrintCenter.includes("function previewOfficialFromSnapshot(kind)") &&
+  officialPrintCenter.includes("return previewOfficialPopupFromSnapshot(kind);") &&
+  officialPrintCenter.includes("function printOfficialFromSnapshot(kind, snapshotDates, snapshotHtml)") &&
+  officialPrintCenter.includes("return downloadOfficialPdfFromSnapshot(kind, null, snapshotDates, snapshotHtml);") &&
+  officialPrintCenter.includes("typeof root.html2pdf !== 'function'") &&
+  !officialPrintCenter.includes("function previewOfficialOverlayFromSnapshot(") &&
+  !officialPrintCenter.includes("window.print("),
+  'Official previews must use standalone popups and every official print action must download a PDF Blob without a native print fallback');
 assert.ok(!officialPrintCenter.includes('لا تفريغ') && !officialPrintCenter.includes('لم يعتمد المدير القرار بعد'),
   'Correction-release printout must use a neutral dash instead of pending/no-release wording');
 assert.ok(officialPrintCenter.includes("releaseModel(dateFilter).filter(function(row) {") &&
