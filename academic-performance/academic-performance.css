@@ -2015,3 +2015,14 @@ html[data-theme="dark"] #historyQuery,
   opacity: 1 !important;
   color-scheme: dark !important;
 }
+
+
+/* Keep the student search field bound to the active theme tokens directly. */
+#historyQuery {
+  color: var(--ink) !important;
+  -webkit-text-fill-color: var(--ink) !important;
+  background: var(--surface-alt) !important;
+  background-color: var(--surface-alt) !important;
+  border-color: var(--line-strong) !important;
+  opacity: 1 !important;
+}
