@@ -9904,11 +9904,17 @@ async function saveSystemDataToCloud(options = {}) {
         if (u) rows.push({ name: u.name, pin_hash: u.pin_hash, pin_salt: u.pin_salt, role: 'custom', permissions: u.permissions || {} });
       }
       if (rows.length) {
-        // Preserve the two permissions managed by Student Affairs.
-        const { data: serverTeachers, error: serverTeachersError } = await sb
-          .from('teachers').select('name,permissions').in('name', rows.map(row => row.name));
-        if (serverTeachersError) throw new Error('teachers_permissions: ' + serverTeachersError.message);
+        // Preserve the two permissions managed by Student Affairs using only
+        // the authenticated teacher-metadata gateway; never read teachers via REST.
+        const serverTeachers = await fetchAllPaginated('teachers', 'name,permissions');
         const serverPermissionsByName = new Map((serverTeachers || []).map(row => [row.name, row.permissions || {}]));
+        if (!canReadTeacherDirectory(activeUser)) {
+          const editsOutsideOwnAccount = rows.some(row => row.name !== activeUser?.name);
+          const ownRowMissing = rows.some(row => row.name === activeUser?.name && !serverPermissionsByName.has(row.name));
+          if (editsOutsideOwnAccount || ownRowMissing) {
+            throw new Error('تعذر التحقق من صلاحيات المعلمين عبر الجلسة؛ بقيت التعديلات محلية ولم يُرفع أي تغيير للحسابات.');
+          }
+        }
         for (const row of rows) {
           const serverPermissions = serverPermissionsByName.get(row.name);
           if (serverPermissions) row.permissions = saMergeServerManagedTeacherPermissions(row.permissions, serverPermissions);
@@ -10431,40 +10437,19 @@ async function refreshActiveUserPermissions() {
     return;
   }
   try {
-    // Prefer the session-protected gateway. Its teacher projection contains only
-    // the current account's role and permissions, never PIN hashes or salts.
+    // Refresh permissions only through the authenticated session gateway.
+    // Missing/expired sessions preserve cached permissions and never fall back
+    // to public PostgREST, even for a permissions-only projection.
     const token = appAuthSession?.token || readAppAuthToken();
-    let data = null;
-    // Legacy access is allowed only when no app session token exists, or when
-    // the server explicitly reports that this deployment does not know the
-    // gateway action. A successful gateway response with zero rows is a
-    // definitive empty/denied result and must never be bypassed with direct REST.
-    let allowLegacyFallback = !token;
-    if (token) {
-      try {
-        const result = await appAuthRequest({
-          action: 'app_data_gateway_read',
-          table: 'teachers',
-          limit: 1
-        }, token);
-        allowLegacyFallback = false;
-        data = Array.isArray(result?.rows) ? result.rows[0] || null : null;
-      } catch (gatewayError) {
-        // Older deployments do not expose the gateway yet. Keep the existing
-        // permissions-only read as a compatibility bridge only for an explicit
-        // unknown-action/endpoint response, never for denied or expired sessions.
-        if (!isLegacyAuthEndpointUnavailable(gatewayError)) throw gatewayError;
-        allowLegacyFallback = true;
-      }
-    }
-    if (!data && allowLegacyFallback) {
-      const { data: legacyData, error } = await sb.from('teachers')
-        .select('role,permissions')
-        .eq('name', user.name)
-        .maybeSingle();
-      if (error) throw error;
-      data = legacyData;
-    }
+    if (!token) return;
+    const result = await appAuthRequest({
+      action: 'app_data_gateway_read',
+      table: 'teachers',
+      limit: 1
+    }, token);
+    const data = Array.isArray(result?.rows)
+      ? result.rows.find(row => row?.name === user.name) || null
+      : null;
     if (!data) return;
     if (user.type === 'custom' ? data.role !== 'custom' : data.role === 'custom') return;
     const freshPermissions = data.permissions && typeof data.permissions === 'object'
