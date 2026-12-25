@@ -3975,6 +3975,14 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       printDocuments
     };
   });
+  // Reuse the exact stylesheet from the real standalone preview. The report HTML
+  // itself intentionally contains semantic markup only; the popup applies printCss().
+  const matrixStylePopup = await openOfficialPreviewPopup(page, "matrix");
+  const matrixPreviewCss = (await matrixStylePopup.locator("style").allTextContents()).join("\n");
+  expect(matrixPreviewCss).toContain("om-ref-committee-cell");
+  expect(matrixPreviewCss).toContain("background:#FEF3C7!important");
+  await matrixStylePopup.close();
+
   // Render the five separate operational documents plus the independent comprehensive report
   // through Chromium's actual A4 print pipeline. All school API traffic is mocked by openExam.
   const printOutput = path.join(REPO_ROOT, "test-results", "exam-control-visual-check");
@@ -3987,6 +3995,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     await renderPage.setContent(html, { waitUntil: "load" });
     await renderPage.locator("#official-exam-print-root").waitFor();
     if (kind === "matrix") {
+      await renderPage.addStyleTag({ content:matrixPreviewCss });
       const expectedMatrixTeacherRows = await page.evaluate(() =>
         (state.teachers?.omani || []).length + (state.teachers?.expat || []).length
       );
@@ -7013,10 +7022,19 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
     window.__officialPdfCapture = "";
     window.html2pdf = function () {
       const worker = native();
-      const originalFrom = worker.from;
-      worker.from = function (element) {
-        window.__officialPdfCapture = element?.outerHTML || "";
-        return originalFrom.call(this, element);
+      const originalSet = worker.set;
+      worker.set = function (...args) {
+        const configured = originalSet.apply(this, args);
+        const chain = configured && typeof configured.from === "function" ? configured : this;
+        const originalFrom = chain.from;
+        chain.from = function (element) {
+          const markup = element?.outerHTML || "";
+          if (markup.includes("om-reference-table") && markup.includes("om-page")) {
+            window.__officialPdfCapture = markup;
+          }
+          return originalFrom.call(this, element);
+        };
+        return configured;
       };
       return worker;
     };
@@ -7029,8 +7047,13 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
   const matrixPdfBytes = fs.readFileSync(matrixPdfPath);
   expect(matrixPdfBytes.subarray(0, 4).toString("ascii")).toBe("%PDF");
   const capturedMatrix = await page.evaluate(() => {
-    const doc = new DOMParser().parseFromString(window.__officialPdfCapture, "text/html");
+    const markup = window.__officialPdfCapture || "";
+    if (!markup.includes("om-page") || !markup.includes("om-reference-table")) {
+      throw new Error("The actual html2pdf input did not capture the official Grade 9–12 matrix snapshot.");
+    }
+    const doc = new DOMParser().parseFromString(markup, "text/html");
     const firstPage = doc.querySelector(".om-page");
+    if (!firstPage) throw new Error("The captured PDF source contains no matrix page.");
     return {
       pages:doc.querySelectorAll(".om-page").length,
       dateHeaders:[...firstPage.querySelectorAll("thead .day-head")].map(node => node.textContent.trim()),
