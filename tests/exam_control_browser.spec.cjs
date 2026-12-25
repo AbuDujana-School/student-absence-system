@@ -7367,6 +7367,50 @@ test("hours preview recovers when an embedded browser ignores iframe srcdoc", as
   await expect(dialog).toHaveCount(0);
 });
 
+test("official print action downloads a PDF file without invoking native browser printing", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.setFixedTime(new Date("2026-12-20T04:00:00.000Z"));
+  await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.evaluate(() => {
+    window.__officialPdfCalls = [];
+    window.html2pdf = () => {
+      let options = {};
+      let element = null;
+      return {
+        set(value) { options = value || {}; return this; },
+        from(value) { element = value; return this; },
+        outputPdf() {
+          window.__officialPdfCalls.push({
+            options,
+            hasOfficialRoot: !!(element && element.id === "official-exam-print-root"),
+            textLength: element ? String(element.textContent || "").length : 0
+          });
+          return Promise.resolve(new Blob(["%PDF-1.7\\n" + "x".repeat(300)], { type: "application/pdf" }));
+        }
+      };
+    };
+  });
+  await page.locator("#btn-print-menu").click();
+  await expect(page.locator("#modal-print-center")).toBeVisible();
+
+  for (const kind of ["timetable", "matrix", "signature", "hours", "summary", "comprehensive"]) {
+    const downloadPromise = page.waitForEvent("download");
+    await page.locator('[data-official-print-kind="' + kind + '"]').click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toMatch(/\\.pdf$/i);
+    await expect.poll(() => page.evaluate(() => window.__officialPdfCalls.length)).toBeGreaterThan(0);
+    const last = await page.evaluate(() => window.__officialPdfCalls[window.__officialPdfCalls.length - 1]);
+    expect(last.hasOfficialRoot).toBe(true);
+    expect(last.textLength).toBeGreaterThan(20);
+    expect(last.options.jsPDF.format).toBe("a4");
+    expect(last.options.pagebreak.mode).toContain("css");
+  }
+  const calls = await page.evaluate(() => window.__officialPdfCalls);
+  expect(calls).toHaveLength(6);
+  expect(await page.evaluate(() => typeof window.print)).toBe("function");
+});
+
 test("all populated official reports preview on a mobile viewport with the full school-size fixture", async ({ page }) => {
   test.setTimeout(120000);
   await page.setViewportSize({ width: 390, height: 844 });
