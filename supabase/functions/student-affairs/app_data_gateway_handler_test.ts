@@ -91,13 +91,20 @@ Deno.test("attendance and behavior use separate server-side class grants", async
   assertEquals(behaviorCalls.some(([name]) => name === "from"), false);
 });
 
-Deno.test("admin settings query excludes admin_pin before data is returned", async () => {
+Deno.test("generic settings reads return only safe synchronization keys and exclude admin_pin", async () => {
   const admin = { type: "admin" as const, adminScope: "general" as const, name: "مدير النظام العام", permissions: {} };
-  const { deps, calls } = fixture({ principal: admin, session: { principal: { type: "admin", name: admin.name } }, rows: [{ key: "duty_module", value: true }] });
+  const safeRows = [
+    { key: "duty_module", value: true },
+    { key: "custom_categories", value: [] },
+  ];
+  const { deps, calls } = fixture({ principal: admin, session: { principal: { type: "admin", name: admin.name } }, rows: safeRows });
   const response = await request({ table: "school_settings" }, deps);
   assertEquals(response.status, 200);
-  assert(calls.some(([name, column, value]) => name === "neq" && column === "key" && value === "admin_pin"));
-  assertEquals((await body(response)).rows, [{ key: "duty_module", value: true }]);
+  assert(calls.some(([name, column, values]) =>
+    name === "in" && column === "key" &&
+    Array.isArray(values) && values.join() === "duty_module,custom_categories"
+  ));
+  assertEquals((await body(response)).rows, safeRows);
 });
 
 Deno.test("date and pagination validation reject malformed requests before database reads", async () => {
@@ -157,10 +164,17 @@ Deno.test("additional administrator reads only explicitly granted gateway tables
   assertEquals(response.status, 200);
   assertEquals(calls.some(([name, column]) => name === "eq" && column === "name"), false);
 
-  const { deps: settingsDeps, calls: settingsCalls } = fixture({ principal: additional });
+  const { deps: settingsDeps, calls: settingsCalls } = fixture({
+    principal: additional,
+    rows: [{ key: "duty_module", value: true }],
+  });
   const settings = await request({ table: "school_settings" }, settingsDeps);
-  assertEquals(settings.status, 403);
-  assertEquals(settingsCalls.some(([name]) => name === "from"), false);
+  assertEquals(settings.status, 200);
+  assert(settingsCalls.some(([name, column, values]) =>
+    name === "in" && column === "key" &&
+    Array.isArray(values) && values.join() === "duty_module,custom_categories"
+  ));
+  assert(settingsCalls.some(([name, table]) => name === "from" && table === "school_settings"));
 });
 
 Deno.test("duty management reads schoolwide logs while daily-duty reporters are filtered to their own submissions", async () => {
