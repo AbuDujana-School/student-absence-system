@@ -7188,7 +7188,7 @@ test("preview ignores the iframe's initial about:blank load and waits for srcdoc
   await expect(page.locator("#modal-print-center")).toBeVisible();
 });
 
-test("official print center recovers touchend-only Android WebView taps", async ({ page }) => {
+test("official print center downloads PDF through touchend-only Android WebView taps", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.clock.setFixedTime(new Date("2026-12-20T04:00:00.000Z"));
   await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
@@ -7203,8 +7203,18 @@ test("official print center recovers touchend-only Android WebView taps", async 
       bubbles: true, cancelable: true, changedTouches: [touch], touches: [], targetTouches: []
     }));
   });
+  await page.evaluate(() => {
+    window.__touchPdfCalls = 0;
+    window.html2pdf = () => ({
+      set() { return this; },
+      from(element) { this.element = element; return this; },
+      outputPdf() {
+        window.__touchPdfCalls += 1;
+        return Promise.resolve(new Blob(["%PDF-1.7" + "x".repeat(300)], { type: "application/pdf" }));
+      }
+    });
+  });
 
-  // Exercise the open button without click or pointerup, as seen in older WebViews.
   await touchEnd("#btn-print-menu");
   await expect(page.locator("#modal-print-center")).toBeVisible();
   await touchEnd("[data-official-preview-kind=timetable]");
@@ -7213,42 +7223,24 @@ test("official print center recovers touchend-only Android WebView taps", async 
   await expect(page.locator("[data-preview-status]")).toHaveText("المعاينة جاهزة", { timeout: 15000 });
   await expect(page.locator("[data-preview-print]")).toBeEnabled();
 
-  await page.evaluate(() => {
-    window.__mobileTouchPrintOpens = 0;
-    window.__mobilePrintPopup = null;
-    window.open = (_url, _target) => {
-      window.__mobileTouchPrintOpens += 1;
-      const popup = {
-        html: "",
-        document: {
-          open() {},
-          write(value) { popup.html = value; },
-          close() {},
-          getElementById() { return { addEventListener() {} }; }
-        },
-        focus() {}
-      };
-      window.__mobilePrintPopup = popup;
-      return popup;
-    };
-  });
+  const previewDownloadPromise = page.waitForEvent("download");
   await touchEnd("[data-preview-print]");
-  await expect.poll(() => page.evaluate(() => !!window.__mobilePrintPopup?.html)).toBe(true);
-  expect(await page.evaluate(() => window.__mobilePrintPopup.html.includes('id="mobile-native-print"'))).toBe(true);
+  const previewDownload = await previewDownloadPromise;
+  expect(previewDownload.suggestedFilename()).toMatch(/\.pdf$/i);
+  await expect.poll(() => page.evaluate(() => window.__touchPdfCalls)).toBe(1);
 
-  // A compatibility click following touchend must not open a second print window.
+  // A compatibility click following touchend must not create a duplicate PDF.
   await page.locator("[data-preview-print]").dispatchEvent("click");
-  expect(await page.evaluate(() => window.__mobileTouchPrintOpens)).toBe(1);
+  expect(await page.evaluate(() => window.__touchPdfCalls)).toBe(1);
   await page.locator("[data-preview-close]").click();
   await expect(preview).toHaveCount(0);
 
-  // The direct Print button on a phone opens the visible preview, rather than
-  // relying on a hidden iframe or an iframe-only native print call.
+  // The direct Print action also downloads a PDF, without opening a popup or native print dialog.
+  const directDownloadPromise = page.waitForEvent("download");
   await touchEnd("[data-official-print-kind=timetable]");
-  await expect(preview).toBeVisible();
-  await expect(page.locator("[data-preview-status]")).toHaveText("المعاينة جاهزة", { timeout: 15000 });
-  await page.locator("[data-preview-close]").click();
-  await expect(preview).toHaveCount(0);
+  const directDownload = await directDownloadPromise;
+  expect(directDownload.suggestedFilename()).toMatch(/\.pdf$/i);
+  await expect.poll(() => page.evaluate(() => window.__touchPdfCalls)).toBe(2);
 });
 
 test("preview readiness fallback succeeds when an embedded browser drops iframe load events", async ({ page }) => {
