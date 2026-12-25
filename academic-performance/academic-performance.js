@@ -4,7 +4,7 @@ const input=$("excelFiles"),drop=$("dropzone"),button=$("processFiles"),stageBut
 const gradeScalePanel=$("gradeScalePanel"),saveGradeScaleButton=$("saveGradeScale"),refreshImportsButton=$("refreshImports");
 const selected=[];
 const MAX_FILES_PER_BATCH=20,MAX_BATCH_BYTES=100*1024*1024,MAX_BATCH_ROWS=100000,MAX_BATCH_CELLS=1000000,WORKER_TIMEOUT_MS=120000;
-let selectedHistoryStudentId=null,historyOffset=0,historyNextOffset=null,historyBusy=false;
+let selectedHistoryStudentId=null,historyOffset=0,historyNextOffset=null,historyBusy=false,historyChartRecords=[];
 let currentReviewImport=null,reviewNextOffset=null,reviewBusy=false;
 let parsed=[],busy=false,currentBatchId=null,lastImports=[],batchStaged=false;
 const periodAnalyticsCache=new Map(),periodComparisonCache=new Map(),studentTimelineCache=new Map(),studentSearchCache=new Map(),improvementPlanCache=new Map(),reportArchiveCache=new Map();
@@ -703,6 +703,42 @@ function submitStudentSearch(){
  if(studentSearchTimer!==null){clearTimeout(studentSearchTimer);studentSearchTimer=null;}
  void searchStudents();
 }
+function renderStudentTimelineChart(records){
+ const target=$("historyTrendChart");if(!target)return;target.replaceChildren();
+ const grouped=new Map();
+ for(const record of Array.isArray(records)?records:[]){
+  if(record.import_status!=="approved"||record.result_status!=="included"||record.normalized_score==null)continue;
+  const value=Number(record.normalized_score);if(!Number.isFinite(value))continue;
+  const key=String(record.academic_year_label||"عام غير محدد")+"|"+String(record.term_code||"");
+  if(!grouped.has(key))grouped.set(key,{year:String(record.academic_year_label||"عام غير محدد"),term:String(record.term_code||""),values:[],classes:new Set()});
+  const entry=grouped.get(key);entry.values.push(value);entry.classes.add(String(record.class_name||""));
+ }
+ const points=[...grouped.values()].map(entry=>({...entry,average:entry.values.reduce((sum,value)=>sum+value,0)/entry.values.length}));
+ if(!points.length){target.append(renderHistoryEmpty("لا تتوفر درجات محتسبة ومعتمدة لرسم تطور الطالب. تبقى السجلات التاريخية وحالاتها ظاهرة أدناه."));return;}
+ const width=760,height=300,left=56,right=34,top=28,bottom=78,plotW=width-left-right,plotH=height-top-bottom;
+ const svg=svgElement("svg",{viewBox:"0 0 "+width+" "+height,role:"img","aria-label":"تطور متوسط نسب الدرجات المحتسبة عبر الأعوام والفصول"});
+ for(const tick of [0,25,50,75,100]){
+  const y=top+plotH-(tick/100)*plotH;
+  svg.append(svgElement("line",{x1:left,y1:y,x2:width-right,y2:y,stroke:"#E4ECE7","stroke-dasharray":"4 5"}));
+  const label=svgElement("text",{x:left-12,y:y+4,"text-anchor":"end","font-size":11,fill:"#71868A"});label.textContent=tick+"%";svg.append(label);
+ }
+ const coords=points.map((point,index)=>({point,x:points.length>1?left+index*plotW/(points.length-1):left+plotW/2,y:top+plotH-(Math.max(0,Math.min(100,point.average))/100)*plotH}));
+ let path="";for(const point of coords)path+=(path?" L ":"M ")+point.x+" "+point.y;
+ svg.append(svgElement("path",{d:path,fill:"none",stroke:"#0D6B57","stroke-width":4,"stroke-linecap":"round","stroke-linejoin":"round"}));
+ for(const point of coords){
+  svg.append(svgElement("circle",{cx:point.x,cy:point.y,r:7,fill:"#fff",stroke:"#0D6B57","stroke-width":3}));
+  const value=svgElement("text",{x:point.x,y:point.y-16,"text-anchor":"middle","font-size":12,"font-weight":900,fill:"#173F4B"});
+  value.textContent=point.point.average.toFixed(1)+"%";svg.append(value);
+  const year=svgElement("text",{x:point.x,y:height-48,"text-anchor":"middle","font-size":11,"font-weight":800,fill:"#405F67"});
+  year.textContent=point.point.year;svg.append(year);
+  const term=svgElement("text",{x:point.x,y:height-29,"text-anchor":"middle","font-size":10,fill:"#71868A"});
+  term.textContent=point.point.term==="first"?"الفصل الأول":point.point.term==="second"?"الفصل الثاني":"الفترة";svg.append(term);
+  const title=svgElement("title",{});title.textContent=point.point.year+" • "+term.textContent+" • الشعب التاريخية: "+[...point.point.classes].join("، ")+" • "+point.point.values.length+" نتيجة محتسبة";
+  svg.append(title);
+ }
+ target.append(svg);
+}
+
 function renderHistoryRecord(record){
  const card=document.createElement("article");card.className="ap-history-record";
  const year=document.createElement("div");year.className="ap-history-year";
@@ -731,7 +767,7 @@ function renderHistoryRecord(record){
 async function loadStudentTimeline(studentId,student=null,append=false){
  if(!Number.isSafeInteger(studentId)||studentId<=0||historyBusy)return;
  if(!append){
-  selectedHistoryStudentId=studentId;historyOffset=0;historyNextOffset=null;$("historyRecords").replaceChildren();
+  selectedHistoryStudentId=studentId;historyOffset=0;historyNextOffset=null;historyChartRecords=[];$("historyRecords").replaceChildren();$("historyTrendChart").replaceChildren();
   const useStudentButton=$("useStudentForReport");
   if(useStudentButton){
    useStudentButton.hidden=!canViewSchoolwideAcademic();
@@ -763,7 +799,9 @@ async function loadStudentTimeline(studentId,student=null,append=false){
   if(!append)$("historyRecords").replaceChildren();
   else $("historyRecords").querySelectorAll(".ap-history-empty").forEach(node=>node.remove());
   const records=Array.isArray(timeline.records)?timeline.records:[];
-  for(const record of records)$("historyRecords").append(renderHistoryRecord(record));
+  const knownHistoryRows=new Set(historyChartRecords.map(record=>String(record.result_id||"")));
+  for(const record of records){$("historyRecords").append(renderHistoryRecord(record));const key=String(record.result_id||"");if(!key||!knownHistoryRows.has(key)){historyChartRecords.push(record);if(key)knownHistoryRows.add(key);}}
+  renderStudentTimelineChart(historyChartRecords);
   if(!records.length&&!append)$("historyRecords").append(renderHistoryEmpty("لا توجد نتائج معتمدة لهذا الطالب ضمن الصلاحيات الحالية."));
   historyNextOffset=timeline.next_offset==null?null:Number(timeline.next_offset);
   historyOffset=historyNextOffset??offset+records.length;
@@ -1344,9 +1382,10 @@ function renderImprovementPlans(plans){
  const host=$("improvementPlansList");host.replaceChildren();
  if(!plans.length){host.append(renderHistoryEmpty("لا توجد خطط تحسين محفوظة لهذه الفترة."));return;}
  for(const plan of plans){
-  const card=el("article","ap-plan-card"),head=el("div","ap-plan-card-head"),title=el("h5","",plan.title);
+  const safeStatus=["draft","approved","in_progress","completed","cancelled"].includes(String(plan.status))?String(plan.status):"unknown";
+  const card=el("article","ap-plan-card ap-plan-card-"+safeStatus),head=el("div","ap-plan-card-head"),title=el("h5","",plan.title);card.dataset.status=safeStatus;
   const statusLabel={draft:"مسودة",approved:"معتمدة",in_progress:"قيد التنفيذ",completed:"مكتملة",cancelled:"ملغاة"}[plan.status]||plan.status;
-  head.append(title,el("span","ap-status",statusLabel));
+  head.append(title,el("span","ap-status ap-plan-status is-"+safeStatus,statusLabel));
   card.append(head,el("p","ap-plan-meta",(plan.scope_type==="class"?"الشعبة: ":plan.scope_type==="subject"?"المادة: ":plan.scope_type==="grade"?"الصف: ":"النطاق: ")+plan.scope_key+" • "+plan.focus_area));
   const actions=el("div","ap-plan-actions");
   for(const action of plan.actions||[]){
@@ -1487,6 +1526,66 @@ function renderAcademicDonut(targetId,gradeCounts){
  }
  target.append(legend);
 }
+function renderAcademicDrillList(target,rows,kind){
+ target.replaceChildren();
+ if(!rows.length){
+  target.append(renderHistoryEmpty(kind==="top"?"لم تسجل هذه المادة والشعبة أسماء ضمن قائمة المجيدين المعتمدة.":"لا توجد حالات موثقة تحتاج إلى دعم في هذه المادة والشعبة ضمن الدرجات المحتسبة."));
+  return;
+ }
+ const list=el("div","ap-drill-list");
+ for(const row of rows){
+  const item=el("article","ap-drill-person");
+  item.append(el("strong","",String(row.student_name||"طالب")));
+  if(kind==="top"){
+   const score=row.normalized_score==null?"—":Number(row.normalized_score).toFixed(1)+"%";
+   item.append(el("span","ap-drill-score",score));
+   item.append(el("small","",String(row.grade_label_snapshot||"تقدير غير محدد")+" • المركز "+count(Number(row.subject_rank)||0)));
+  }else{
+   item.append(el("span","ap-drill-support","يستفيد من متابعة داعمة"));
+   item.append(el("small","", "المواد التي تحتاج متابعة: "+(Array.isArray(row.failed_subjects)?row.failed_subjects:[]).join("، ")));
+  }
+  list.append(item);
+ }
+ target.append(list);
+}
+async function openAcademicDrillDown(className,subjectName){
+ const classKey=String(className||"").trim(),subjectKey=String(subjectName||"").trim(),periodId=$("academicTerm")?.value||"";
+ const dialog=$("drillModal");
+ if(!dialog||!classKey||!subjectKey||!periodId)return;
+ if(!liveBootstrap?.capabilities?.can_view){$("periodAnalyticsStatus").textContent="لا تتوفر صلاحية الاطلاع على تفاصيل التحليل.";return;}
+ const allowed=liveBootstrap?.principal?.is_general_admin===true||(liveBootstrap?.scope?.classes||[]).includes(classKey);
+ if(!allowed){$("periodAnalyticsStatus").textContent="هذه الشعبة خارج نطاق صلاحيات حسابك.";return;}
+ $("drillModalTitle").textContent="تفاصيل التحصيل: "+subjectKey;
+ $("drillModalScope").textContent="الشعبة "+classKey+" • "+awaitingPeriodLabel();
+ $("drillModalNote").textContent="تُعرض هنا النتائج المحتسبة المعتمدة فقط. الغائب والمنقول والمعفى والمنسحب وأي نتيجة غير محتسبة لا تتحول إلى صفر ولا تُصنف رسوباً.";
+ $("drillTopStudents").replaceChildren(renderHistoryEmpty("جارٍ تحميل المجيدين الفعليين…"));
+ $("drillSupportStudents").replaceChildren(renderHistoryEmpty("جارٍ تحميل حالات الدعم الفعلية…"));
+ if(typeof dialog.showModal==="function"&&!dialog.open)dialog.showModal();else dialog.setAttribute("open","");
+ const cacheKey=periodId+"|"+classKey;
+ try{
+  let analytics=periodAnalyticsCache.get(cacheKey);
+  if(!analytics){
+   const response=await academicRequest("period_analytics",{period_id:periodId,class_name:classKey});
+   analytics=response.analytics||{};periodAnalyticsCache.set(cacheKey,analytics);
+  }
+  if($("academicTerm").value!==periodId)return;
+  const top=(Array.isArray(analytics.top_students)?analytics.top_students:[])
+   .filter(row=>String(row.class_name)===classKey&&String(row.subject_name)===subjectKey)
+   .sort((a,b)=>Number(a.subject_rank)-Number(b.subject_rank));
+  const risk=(Array.isArray(analytics.students_at_risk)?analytics.students_at_risk:[])
+   .filter(row=>Array.isArray(row.class_names)&&row.class_names.includes(classKey)&&Array.isArray(row.failed_subjects)&&row.failed_subjects.includes(subjectKey));
+  renderAcademicDrillList($("drillTopStudents"),top,"top");
+  renderAcademicDrillList($("drillSupportStudents"),risk,"support");
+  $("drillModalDataNote").textContent=Number(analytics.summary?.total_results||0)>0
+   ?"تم تحميل التفاصيل من period_analytics للفترة والشعبة المحددتين."
+   :"لا توجد نتائج محتسبة في هذا النطاق؛ لم تُنشأ درجات أو حالات تعثر افتراضية.";
+ }catch(error){
+  $("drillTopStudents").replaceChildren(renderHistoryEmpty(error?.message||"تعذر تحميل المجيدين."));
+  $("drillSupportStudents").replaceChildren(renderHistoryEmpty(error?.message||"تعذر تحميل حالات الدعم."));
+  $("drillModalDataNote").textContent="تعذر التحقق من بيانات هذه الشعبة والمادة.";
+ }
+}
+
 function renderAcademicBars(targetId,rows,labelField){
  const target=$(targetId);if(!target)return;target.replaceChildren();
  const items=(Array.isArray(rows)?rows:[]).filter(row=>row&&row.average_normalized_score!=null)
@@ -1494,7 +1593,15 @@ function renderAcademicBars(targetId,rows,labelField){
   .filter(row=>Number.isFinite(row._value)).sort((a,b)=>b._value-a._value).slice(0,12);
  if(!items.length){target.append(renderHistoryEmpty("لا توجد متوسطات رقمية معتمدة لهذا النطاق."));return;}
  for(const row of items){
-  const item=el("div","ap-live-bar-row");
+  const drillable=targetId==="periodSubjectBars"&&row.class_name&&row.subject_name&&Number(row.result_count)>0;
+  const item=document.createElement(drillable?"button":"div");
+  item.className="ap-live-bar-row"+(drillable?" lb-drill":"");
+  if(drillable){
+   item.type="button";item.dataset.className=String(row.class_name);item.dataset.subjectName=String(row.subject_name);
+   item.setAttribute("aria-label","تفاصيل "+String(row.subject_name)+" في الشعبة "+String(row.class_name));
+   item.title="عرض المجيدين والطلاب الذين يحتاجون إلى دعم في "+String(row.subject_name)+" • "+String(row.class_name);
+   item.addEventListener("click",()=>void openAcademicDrillDown(row.class_name,row.subject_name));
+  }
   const label=String(row[labelField]||"—")+(row.class_name&&labelField!=="class_name"?" • "+row.class_name:"");
   item.append(el("span","ap-live-bar-label",label));
   const track=el("div","ap-live-bar-track"),fill=el("span","ap-live-bar-fill");
@@ -1520,9 +1627,20 @@ function renderAcademicHeatmap(rows){
   const tr=el("tr","");tr.append(el("th","ap-heatmap-subject",subject));
   for(const className of classes){
    const row=lookup.get(subject+"\u001f"+className),value=row?.average_normalized_score==null?null:Number(row.average_normalized_score);
-   const cell=el("td","");const chip=el("span","ap-heatmap-cell",value==null?"—":value.toFixed(1)+"%");
-   if(value!=null&&Number.isFinite(value))chip.classList.add(value>=85?"is-high":value>=75?"is-good":value>=60?"is-watch":"is-low");
-   chip.title=value==null?"لا توجد درجات معتمدة":subject+" • "+className+" • متوسط "+value.toFixed(1)+"%";
+   const hasActualRows=Boolean(row&&Number(row.result_count)>0),cell=el("td","");
+   let chip;
+   if(hasActualRows){
+    chip=document.createElement("button");chip.type="button";chip.className="ap-heatmap-cell hm-tile";
+    chip.dataset.className=String(className);chip.dataset.subjectName=String(subject);
+    chip.setAttribute("aria-label","تفاصيل "+subject+" في الشعبة "+className);
+    chip.addEventListener("click",()=>void openAcademicDrillDown(className,subject));
+    chip.textContent=value!=null&&Number.isFinite(value)?value.toFixed(1)+"%":"بيانات غير مكتملة";
+    chip.title=value!=null&&Number.isFinite(value)?subject+" • "+className+" • متوسط "+value.toFixed(1)+"%":"توجد سجلات معتمدة لكن لا تتوفر نسبة محتسبة";
+    if(value!=null&&Number.isFinite(value))chip.classList.add(value>=85?"is-high":value>=75?"is-good":value>=60?"is-watch":"is-low");
+    else chip.classList.add("is-unscored");
+   }else{
+    chip=el("span","ap-heatmap-cell","—");chip.title="لا توجد نتائج معتمدة لهذه المادة والشعبة.";
+   }
    cell.append(chip);tr.append(cell);
   }
   body.append(tr);
@@ -1559,10 +1677,32 @@ function renderPeriodTrend(periods){
  target.append(svg);
 }
 
+function renderPeriodCohortVenn(comparison){
+ const target=$("periodVennDiagram");if(!target)return;target.replaceChildren();
+ const periods=Array.isArray(comparison?.periods)?comparison.periods:[],cohort=comparison?.cohort||{};
+ const valid=periods.length===2&&periods.every(period=>Number(period.result_count)>0&&Number.isFinite(Number(period.student_count)))&&
+  Number.isFinite(Number(cohort.shared_student_count))&&Number.isFinite(Number(cohort.union_student_count))&&Number(cohort.union_student_count)>0;
+ if(!valid){target.append(renderHistoryEmpty("لا يظهر تقاطع الدفعات قبل توفر نتائج معتمدة في الفترتين وأعداد طلاب فعلية."));return;}
+ const shared=Math.max(0,Math.min(Number(cohort.shared_student_count),Number(periods[0].student_count),Number(periods[1].student_count)));
+ const firstOnly=Math.max(0,Number(periods[0].student_count)-shared),secondOnly=Math.max(0,Number(periods[1].student_count)-shared);
+ const periodName=period=>[period.academic_year_label,period.term_code==="first"?"الفصل الأول":period.term_code==="second"?"الفصل الثاني":"الفترة"].filter(Boolean).join(" • ");
+ const svg=svgElement("svg",{viewBox:"0 0 760 300",role:"img","aria-label":"مخطط تقاطع فوج الطلاب بين الفترتين"});
+ svg.append(svgElement("circle",{cx:292,cy:145,r:116,fill:"#DCECE5",stroke:"#0D6B57","stroke-width":4,opacity:.9}));
+ svg.append(svgElement("circle",{cx:468,cy:145,r:116,fill:"#F5E9C9",stroke:"#C49A4A","stroke-width":4,opacity:.9}));
+ const label=(x,y,value,size,fill)=>{const node=svgElement("text",{x,y,"text-anchor":"middle","font-size":size,"font-weight":900,fill});node.textContent=String(value);svg.append(node);};
+ label(228,65,periodName(periods[0]),17,"#174A40");label(532,65,periodName(periods[1]),17,"#80601F");
+ label(225,151,count(firstOnly),34,"#174A40");label(380,151,count(shared),34,"#183D4F");label(535,151,count(secondOnly),34,"#80601F");
+ label(225,183,"طلاب الفترة الأولى فقط",13,"#355F55");label(380,183,"مشتركون",13,"#345665");label(535,183,"طلاب الفترة الثانية فقط",13,"#80601F");
+ const caption=svgElement("text",{x:380,y:278,"text-anchor":"middle","font-size":13,fill:"#61777B"});
+ caption.textContent="إجمالي الاتحاد الفعلي: "+count(Number(cohort.union_student_count))+" طالباً • التداخل: "+(cohort.overlap_rate==null?"—":Number(cohort.overlap_rate).toFixed(1)+"%");
+ svg.append(caption);target.append(svg);
+}
+
 function renderPeriodComparison(data){
  const comparison=data||{},periods=Array.isArray(comparison.periods)?comparison.periods:[],cohort=comparison.cohort||{};
  const noResults=periods.length>0&&periods.every(period=>Number(period.result_count||0)===0);
  if(noResults){
+  renderPeriodCohortVenn(comparison);
   const waiting=periods.some(period=>period.status==="awaiting_results"||
    (liveBootstrap?.archive?.academic_periods||[]).some(item=>item.id===period.id&&item.status==="awaiting_results"));
   showAwaitingPanel("periodComparisonAwaiting",waiting,"الفترات المختارة",
@@ -1576,6 +1716,7 @@ function renderPeriodComparison(data){
  renderPeriodTrend(periods);
  const metrics=$("periodComparisonMetrics");metrics.replaceChildren();
  appendMetric(metrics,"طلاب مشتركون بين الفترتين",cohort.shared_student_count);
+ renderPeriodCohortVenn(comparison);
  appendMetric(metrics,"إجمالي الطلاب في الدفعتين",cohort.union_student_count);
  appendMetric(metrics,"نسبة تداخل الدفعات",cohort.overlap_rate==null?"—":Number(cohort.overlap_rate).toFixed(1)+"%");
  const renderTable=(target,headers,rows,fields)=>{
