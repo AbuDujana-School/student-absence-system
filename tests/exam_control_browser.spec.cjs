@@ -7113,100 +7113,84 @@ test("official print preview opens and fits a mobile viewport", async ({ page })
   await expect(previewDialog).toHaveCount(0);
 });
 
-test("preview ignores the iframe's initial about:blank load and waits for srcdoc", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+test("official preview uses a standalone Blob-backed HTML page without relying on srcdoc", async ({ page }) => {
+  await page.setViewportSize({ width:390, height:844 });
   await page.clock.setFixedTime(new Date("2026-12-20T04:00:00.000Z"));
-  await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
-  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await openExam(page, { role:"admin", payload:buildPrintCenterPayload() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout:15000 });
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
 
-  // Reproduce an embedded browser dispatching the initial empty-document load
-  // immediately before the srcdoc navigation is committed.
   await page.evaluate(() => {
     const descriptor = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, "srcdoc");
     Object.defineProperty(HTMLIFrameElement.prototype, "srcdoc", {
-      configurable: true,
-      enumerable: descriptor.enumerable,
-      get() { return descriptor.get.call(this); },
-      set(value) {
-        if (this.title === "معاينة المستند الرسمي قبل الطباعة") {
-          this.dispatchEvent(new Event("load"));
+      configurable:true,
+      enumerable:descriptor.enumerable,
+      get(){ return descriptor.get.call(this); },
+      set(value){
+        if(this.title === "معاينة المستند الرسمي قبل الطباعة") {
+          throw new Error("The official preview must not depend on iframe.srcdoc.");
         }
-        descriptor.set.call(this, value);
+        descriptor.set.call(this,value);
       }
     });
   });
 
   await page.locator("[data-official-preview-kind=timetable]").click();
-  await expect(page.locator("#official-print-preview-dialog")).toBeVisible();
-  await expect(page.locator("[data-preview-status]")).toHaveText("المعاينة جاهزة", { timeout: 15000 });
+  const dialog = page.locator("#official-print-preview-dialog");
+  await expect(dialog).toBeVisible();
+  await expect(page.locator("[data-preview-status]")).toHaveText("المعاينة جاهزة", { timeout:15000 });
+  const iframe = page.locator('iframe[title="معاينة المستند الرسمي قبل الطباعة"]');
+  await expect(iframe).toHaveAttribute("src", /^blob:/);
+  const frame = page.frameLocator('iframe[title="معاينة المستند الرسمي قبل الطباعة"]');
+  await expect(frame.locator("#official-exam-print-root .op-page").first()).toBeVisible();
   await expect(page.locator("[data-preview-print]")).toBeEnabled();
   await page.locator("[data-preview-close]").click();
-  await expect(page.locator("#official-print-preview-dialog")).toHaveCount(0);
-  await expect(page.locator("#modal-print-center")).toBeVisible();
+  await expect(dialog).toHaveCount(0);
 });
 
-test("official print center recovers touchend-only Android WebView taps", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+test("official print center touchend downloads PDF directly on Android-style taps", async ({ page }) => {
+  await page.setViewportSize({ width:390, height:844 });
   await page.clock.setFixedTime(new Date("2026-12-20T04:00:00.000Z"));
-  await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
-  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await openExam(page, { role:"admin", payload:buildPrintCenterPayload() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout:15000 });
 
   const touchEnd = selector => page.locator(selector).evaluate(element => {
     const rect = element.getBoundingClientRect();
     const x = rect.left + rect.width / 2;
     const y = rect.top + rect.height / 2;
-    const touch = new Touch({ identifier: 91, target: element, clientX: x, clientY: y });
+    const touch = new Touch({ identifier:91, target:element, clientX:x, clientY:y });
     element.dispatchEvent(new TouchEvent("touchend", {
-      bubbles: true, cancelable: true, changedTouches: [touch], touches: [], targetTouches: []
+      bubbles:true, cancelable:true, changedTouches:[touch], touches:[], targetTouches:[]
     }));
   });
 
-  // Exercise the open button without click or pointerup, as seen in older WebViews.
   await touchEnd("#btn-print-menu");
   await expect(page.locator("#modal-print-center")).toBeVisible();
   await touchEnd("[data-official-preview-kind=timetable]");
   const preview = page.locator("#official-print-preview-dialog");
   await expect(preview).toBeVisible();
-  await expect(page.locator("[data-preview-status]")).toHaveText("المعاينة جاهزة", { timeout: 15000 });
+  await expect(page.locator("[data-preview-status]")).toHaveText("المعاينة جاهزة", { timeout:15000 });
   await expect(page.locator("[data-preview-print]")).toBeEnabled();
 
-  await page.evaluate(() => {
-    window.__mobileTouchPrintOpens = 0;
-    window.__mobilePrintPopup = null;
-    window.open = (_url, _target) => {
-      window.__mobileTouchPrintOpens += 1;
-      const popup = {
-        html: "",
-        document: {
-          open() {},
-          write(value) { popup.html = value; },
-          close() {},
-          getElementById() { return { addEventListener() {} }; }
-        },
-        focus() {}
-      };
-      window.__mobilePrintPopup = popup;
-      return popup;
-    };
-  });
+  const previewPdfPromise = page.waitForEvent("download", { timeout:45000 });
   await touchEnd("[data-preview-print]");
-  await expect.poll(() => page.evaluate(() => !!window.__mobilePrintPopup?.html)).toBe(true);
-  expect(await page.evaluate(() => window.__mobilePrintPopup.html.includes('id="mobile-native-print"'))).toBe(true);
-
-  // A compatibility click following touchend must not open a second print window.
-  await page.locator("[data-preview-print]").dispatchEvent("click");
-  expect(await page.evaluate(() => window.__mobileTouchPrintOpens)).toBe(1);
+  const previewPdf = await previewPdfPromise;
+  expect(previewPdf.suggestedFilename()).toMatch(/\.pdf$/i);
+  const previewPdfPath = path.join(REPO_ROOT, "test-results", "touch-preview.pdf");
+  await previewPdf.saveAs(previewPdfPath);
+  expect(fs.readFileSync(previewPdfPath).subarray(0,4).toString("ascii")).toBe("%PDF");
   await page.locator("[data-preview-close]").click();
   await expect(preview).toHaveCount(0);
 
-  // The direct Print button on a phone opens the visible preview, rather than
-  // relying on a hidden iframe or an iframe-only native print call.
+  // The direct Print button now downloads a PDF and never redirects to preview.
+  const directPdfPromise = page.waitForEvent("download", { timeout:45000 });
   await touchEnd("[data-official-print-kind=timetable]");
-  await expect(preview).toBeVisible();
-  await expect(page.locator("[data-preview-status]")).toHaveText("المعاينة جاهزة", { timeout: 15000 });
-  await page.locator("[data-preview-close]").click();
+  const directPdf = await directPdfPromise;
+  expect(directPdf.suggestedFilename()).toMatch(/\.pdf$/i);
+  const directPdfPath = path.join(REPO_ROOT, "test-results", "touch-direct-print.pdf");
+  await directPdf.saveAs(directPdfPath);
+  expect(fs.readFileSync(directPdfPath).subarray(0,4).toString("ascii")).toBe("%PDF");
   await expect(preview).toHaveCount(0);
 });
 
@@ -7239,53 +7223,44 @@ test("preview readiness fallback succeeds when an embedded browser drops iframe 
   await expect(dialog).toHaveCount(0);
 });
 
-test("preview load timeout closes the fixed preview overlay and restores print-center interaction", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.clock.install({ time: new Date("2026-12-20T04:00:00.000Z") });
-  await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
-  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+test("preview readiness bridge works when an Android WebView hides contentDocument and drops iframe load", async ({ page }) => {
+  await page.setViewportSize({ width:390, height:844 });
+  await page.clock.setFixedTime(new Date("2026-12-20T04:00:00.000Z"));
+  await openExam(page, { role:"admin", payload:buildPrintCenterPayload() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout:15000 });
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
 
-  // Simulate a hard-failure embedded WebView: it ignores srcdoc and does
-  // not expose the preview iframe's child document at all. In that state both
-  // readiness polling and the document.write recovery path must remain blocked.
-  // The separate recovery regression covers WebViews where contentDocument is
-  // available but the srcdoc setter itself is ignored.
   await page.evaluate(() => {
-    const srcdoc = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, "srcdoc");
-    Object.defineProperty(HTMLIFrameElement.prototype, "srcdoc", {
-      configurable:true,
-      enumerable:srcdoc.enumerable,
-      get(){ return srcdoc.get.call(this); },
-      set(value){
-        if(this.title === "معاينة المستند الرسمي قبل الطباعة") return;
-        srcdoc.set.call(this,value);
-      }
-    });
-    const contentDocument = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, "contentDocument");
-    if(!contentDocument || typeof contentDocument.get !== "function") {
+    const nativeAdd = HTMLIFrameElement.prototype.addEventListener;
+    HTMLIFrameElement.prototype.addEventListener = function(type, listener, options) {
+      if(type === "load" && this.title === "معاينة المستند الرسمي قبل الطباعة") return;
+      return nativeAdd.call(this,type,listener,options);
+    };
+    const descriptor = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, "contentDocument");
+    if(!descriptor || typeof descriptor.get !== "function") {
       throw new Error("The browser does not expose the iframe contentDocument getter needed for this regression.");
     }
     Object.defineProperty(HTMLIFrameElement.prototype, "contentDocument", {
       configurable:true,
-      enumerable:contentDocument.enumerable,
+      enumerable:descriptor.enumerable,
       get(){
         if(this.title === "معاينة المستند الرسمي قبل الطباعة") return null;
-        return contentDocument.get.call(this);
+        return descriptor.get.call(this);
       }
     });
   });
+
   await page.locator("[data-official-preview-kind=timetable]").click();
-  const previewDialog = page.locator("#official-print-preview-dialog");
-  await expect(previewDialog).toBeVisible();
-  await expect(previewDialog.locator("[data-preview-status]"))
-    .toHaveText("جارٍ تجهيز المعاينة…");
-  await page.clock.fastForward(45001);
-  await expect(previewDialog).toHaveCount(0);
+  const dialog = page.locator("#official-print-preview-dialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator("[data-preview-status]")).toHaveText("المعاينة جاهزة", { timeout:15000 });
+  await expect(dialog.locator("[data-preview-print]")).toBeEnabled();
+  const iframe = page.locator('iframe[title="معاينة المستند الرسمي قبل الطباعة"]');
+  await expect(iframe).toHaveAttribute("src", /^blob:/);
+  await page.locator("[data-preview-close]").click();
+  await expect(dialog).toHaveCount(0);
   await expect(page.locator("#modal-print-center")).toBeVisible();
-  await expect(page.locator("#official-whatsapp-title")).toBeVisible();
-  await expect(page.locator("[data-official-preview-kind=timetable]")).toBeVisible();
 });
 
 test("hours preview recovers when an embedded browser ignores iframe srcdoc", async ({ page }) => {
