@@ -138,12 +138,11 @@
       }
 
       var merged = await root.PDFLib.PDFDocument.create();
-      var pageConfig = pageOptions(kind);
       for (var index = 0; index < pages.length; index++) {
         var pageElement = pages[index];
         pageElement.style.setProperty('display', 'block', 'important');
         var pageBytes = await root.JsafaPDF.toPdf(pageElement, {
-          page: pageConfig,
+          page: pageOptions(kind),
           title: title + ' — ' + (index + 1)
         });
         var pageDocument = await root.PDFLib.PDFDocument.load(pageBytes);
