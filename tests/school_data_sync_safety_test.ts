@@ -514,7 +514,7 @@ Deno.test("teacher timetable polling pauses in the background and refreshes once
   const portal = section("async function openTeacherTimetableView()", "function closeTeacherTimetableView()");
   assert(portal.includes("if (document.hidden || document.getElementById(\"teacherTimetableView\")?.classList.contains(\"hidden\")) return;"), "The periodic timetable poll must stop while the app is backgrounded or the view is closed");
   assert(portal.includes("Date.now() - teacherTimetableLastFetchAt >= 2400000"), "The visible view must keep the requested 40-minute freshness limit");
-  const visibility = section("window.addEventListener('pageshow', resumeCloudSync);", "  // Periodic polling");
+  const visibility = section("window.addEventListener('pageshow', resumeCloudSync);", "  // The manifest-only heartbeat");
   assert(visibility.includes("if (document.hidden) return;"), "Visibility recovery must run only when the app becomes visible");
   assert(visibility.includes("void teacherTimetableLoad(false)"), "Returning to a stale open timetable must refresh it");
   assert(visibility.includes("!timetableView.classList.contains(\"hidden\")"), "Returning to the app must not fetch a timetable the teacher is not viewing");
