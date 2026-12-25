@@ -4446,7 +4446,12 @@
           filename:officialPdfFilename(kind,dates),
           image:{type:'jpeg',quality:0.96},
           html2canvas:{
-            scale:1.6,useCORS:true,allowTaint:false,backgroundColor:'#ffffff',
+            // The comprehensive school report may contain many A4 pages.
+            // Use a lower raster density for that document to avoid a massive
+            // full-height canvas on mobile/WebView devices; page size, CSS,
+            // columns, fonts and pagination remain unchanged.
+            scale:kind === 'comprehensive' ? 1.1 : 1.6,
+            useCORS:true,allowTaint:false,backgroundColor:'#ffffff',
             logging:false,windowWidth:frameWidth,scrollX:0,scrollY:0
           },
           jsPDF:{unit:'mm',format:'a4',orientation:landscape?'landscape':'portrait'},
@@ -4486,7 +4491,7 @@
     pollTimer = root.setInterval(startPdfWhenReady,150);
     timeoutTimer = root.setTimeout(function(){
       if (!finished) fail('انتهت مهلة تجهيز ملف PDF. لم يتم تنزيل ملف ناقص.');
-    },60000);
+    },kind === 'comprehensive' ? 120000 : 60000);
     startPdfWhenReady();
     return true;
   }
