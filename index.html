@@ -9952,11 +9952,19 @@ async function saveSystemDataToCloud(options = {}) {
     }
 
     if (syncDirty.admin_pin) {
-      if (syncSnapshotDb.adminPin?.hash) {
-        const { error } = await sb.from('school_settings').upsert({
-          key: 'admin_pin', value: { hash: syncSnapshotDb.adminPin.hash, salt: syncSnapshotDb.adminPin.salt }
-        }, { onConflict: 'key' });
-        if (error) throw new Error('admin_pin: ' + error.message);
+      if (syncSnapshotDb.adminPin?.hash && syncSnapshotDb.adminPin?.salt) {
+        const token = appAuthSession?.token || readAppAuthToken();
+        if (!token) throw new Error('انتهت جلسة الدخول الآمنة قبل تحديث رمز المدير.');
+        const result = await appAuthRequest({
+          action: 'admin_update_admin_pin',
+          pin_hash: syncSnapshotDb.adminPin.hash,
+          pin_salt: syncSnapshotDb.adminPin.salt
+        }, token);
+        if (result?.ok !== true) {
+          throw new Error(result?.error || 'لم يؤكد الخادم حفظ رمز مدير النظام العام.');
+        }
+      } else if (syncSnapshotDb.adminPin) {
+        throw new Error('بيانات رمز مدير النظام العام غير مكتملة؛ بقي التغيير محلياً.');
       }
       clearSyncedDirtyFlag('admin_pin', syncSnapshotDb);
     }
