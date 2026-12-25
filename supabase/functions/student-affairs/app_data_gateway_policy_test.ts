@@ -223,3 +223,29 @@ Deno.test("duty report reads require a manager grant or the teacher's own duty-r
   assertEquals(authorizeAppDataOperation(additionalWithoutDutyManagement, "duty_reports", "read", row), false);
   assertEquals(authorizeAppDataOperation(authorizedCustomManager, "duty_reports", "read", row), true);
 });
+
+Deno.test("generic settings reads expose only duty configuration and custom categories", () => {
+  const teacher = { type: "teacher" as const, name: "Teacher A", permissions: {} };
+  const admin = { type: "admin" as const, adminScope: "general" as const, name: "مدير النظام العام" };
+  for (const principal of [teacher, admin]) {
+    assertEquals(authorizeAppDataOperation(principal, "school_settings", "read", { key: "duty_module" }), true);
+    assertEquals(authorizeAppDataOperation(principal, "school_settings", "read", { key: "custom_categories" }), true);
+    assertEquals(authorizeAppDataOperation(principal, "school_settings", "read", { key: "admin_pin", value: { hash: "secret" } }), false);
+    assertEquals(authorizeAppDataOperation(principal, "school_settings", "read", { key: "timetable" }), false);
+  }
+  assertEquals(authorizeAppDataOperation(teacher, "school_settings", "write", { key: "duty_module", value: {} }), false);
+  assertEquals(authorizeAppDataOperation(admin, "school_settings", "write", { key: "duty_module", value: {} }), true);
+});
+
+Deno.test("trusted teacher-directory scope exposes safe staff metadata without PIN verifiers", () => {
+  const teacher = { type: "teacher" as const, name: "Teacher A", permissions: {} };
+  const directoryScope = { allowedClasses: [], teacherDirectory: true };
+  assertEquals(authorizeAppDataOperation(teacher, "teachers", "read", null, directoryScope), true);
+  assertEquals(authorizeAppDataOperation(teacher, "teachers", "read", { name: "Teacher B" }), false);
+  assertEquals(projectAppDataRow("teachers", {
+    name: "Teacher B", role: "teacher", pin_hash: "secret-hash", pin_salt: "secret-salt",
+    permissions: { duty: true, auth_token: "secret-token" }, must_change_pin: true,
+  }), {
+    name: "Teacher B", role: "teacher", permissions: { duty: true }, must_change_pin: true,
+  });
+});
