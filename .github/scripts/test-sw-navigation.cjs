@@ -144,7 +144,7 @@ async function navigate(path) {
   const resultsViewUrl = scope + './exam-command-results-view.js?v=20261216-committee-overrides-1';
   const managementViewUrl = scope + './exam-command-management-view.js?v=20261219-teacher-release-groups-2';
   const dialogViewsUrl = scope + './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2';
-  const cloudUrl = scope + './exam-command-cloud.js?v=20261222-cross-duty-rotation-1';
+  const cloudUrl = scope + './exam-command-cloud.js?v=20261225-five-minute-access-poll-1';
   const printGatesUrl = scope + './exam-command-print-gates.js?v=20261214-unconditional-print-2';
   const distributionManagerUrl = scope + './exam-command-distribution-manager.js?v=20261221-daily-free-candidates-1';
   const movementEngineUrl = scope + './exam-command-assignment-movement-engine.js?v=20261222-cross-duty-rotation-1';
