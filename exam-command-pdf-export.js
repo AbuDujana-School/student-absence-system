@@ -120,13 +120,7 @@
     return Array.prototype.slice.call(main.querySelectorAll(PAGE_SELECTORS[kind]));
   }
 
-  async function capturePageCanvas(htmlToImage, element) {
-    var fontEmbedCSS = '';
-    if (typeof htmlToImage.getFontEmbedCSS === 'function') {
-      try {
-        fontEmbedCSS = await htmlToImage.getFontEmbedCSS(element, { preferredFontFormat:'woff2' });
-      } catch (_) {}
-    }
+  async function capturePageCanvas(htmlToImage, element, fontEmbedCSS) {
     var canvas = await htmlToImage.toCanvas(element, {
       pixelRatio: PIXEL_RATIO,
       backgroundColor: '#ffffff',
@@ -207,6 +201,12 @@
     try {
       var pages = getPageElements(mounted.main, kind);
       if (!pages.length) throw new Error('لم يعثر محرك PDF على صفحات التقرير.');
+      var fontEmbedCSS = '';
+      if (typeof renderer.htmlToImage.getFontEmbedCSS === 'function') {
+        try {
+          fontEmbedCSS = await renderer.htmlToImage.getFontEmbedCSS(mounted.main, { preferredFontFormat:'woff2' });
+        } catch (_) {}
+      }
       var config = pageOptions(kind);
       var pdf = new renderer.JsPDF({
         orientation: config.orientation,
@@ -226,7 +226,7 @@
       for (var index = 0; index < pages.length; index++) {
         var element = pages[index];
         element.style.setProperty('display', 'block', 'important');
-        var canvas = await capturePageCanvas(renderer.htmlToImage, element);
+        var canvas = await capturePageCanvas(renderer.htmlToImage, element, fontEmbedCSS);
         if (kind === 'hours') greenPixelCount += countGreenPixels(canvas);
         pageCount += addCanvasPage(pdf, canvas, config, pageCount === 0);
         canvas.width = 0;
