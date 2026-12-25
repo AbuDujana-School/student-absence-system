@@ -4258,7 +4258,8 @@
         notify('لا توجد سجلات فعلية مناسبة لهذا المستند في نطاق التاريخ المحدد.');
         return false;
       }
-      if (!openStandaloneOfficialPreview(kind, dates, html)) return false;\n      var previous = document.getElementById('official-print-preview-dialog');
+      if (!openStandaloneOfficialPreview(kind, dates, html)) return false;
+      var previous = document.getElementById('official-print-preview-dialog');
       if (previous) {
         // Close an existing modal before removing it; removing an open modal
         // directly can leave embedded browsers in a stuck top-layer state.
