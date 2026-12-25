@@ -621,9 +621,9 @@ let studentSearchSequence=0;
 let studentSearchTimer=null;
 function normalizedStudentSearchLength(value){
  return String(value||"").normalize("NFKC")
-  .replace(/[\\u064B-\\u065F\\u0670\\u0640]/g,"")
-  .replace(/(^|\\s)بن(?=\\s|$)/gu," ")
-  .replace(/\\s+/gu," ").trim().length;
+  .replace(/[\u064B-\u065F\u0670\u0640]/g,"")
+  .replace(/(^|\s)بن(?=\s|$)/gu," ")
+  .replace(/\s+/gu," ").trim().length;
 }
 async function searchStudents(requestSequence){
  if(requestSequence==null)requestSequence=++studentSearchSequence;
