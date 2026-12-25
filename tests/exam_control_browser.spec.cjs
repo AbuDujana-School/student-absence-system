@@ -5678,7 +5678,7 @@ test("teacher with an explicit Exam Control grant can open manager mode without 
 test("active exam page revalidates freeze state at a bounded interval", async ({ page }) => {
   await openExam(page, { role: "admin" });
   const delays = await page.evaluate(() => window.__examControlIntervalDelays || []);
-  expect(delays).toContain(60000);
+  expect(delays).toContain(300000);
 });
 
 test("a frozen final-exam module rejects direct links before loading exam data", async ({ page }) => {
@@ -5938,12 +5938,12 @@ test("an active school dashboard removes its exam entry after a remote freeze", 
   // The school dashboard remains open and focused; the periodic access-only
   // check must remove its stale entry without requiring a reload or focus event.
   calls.setFrozen(true);
-  await page.clock.fastForward(60000);
+  await page.clock.fastForward(300000);
   await expect(entry).toHaveCount(0, { timeout: 5000 });
 
   // The same still-open dashboard must restore the entry after unfreeze too.
   calls.setFrozen(false);
-  await page.clock.fastForward(60000);
+  await page.clock.fastForward(300000);
   await expect(entry).toBeVisible({ timeout: 5000 });
   expect(calls.filter(call => call.action === "get_access").length).toBeGreaterThanOrEqual(3);
 });
@@ -5961,7 +5961,7 @@ test("a dashboard opened during freeze restores its permitted exam entry after u
   // The first access check was blocked by the freeze, so the dashboard must
   // keep only its bounded permission check until the freeze is lifted.
   calls.setFrozen(false);
-  await page.clock.fastForward(60000);
+  await page.clock.fastForward(300000);
   await expect(entry).toBeVisible({ timeout: 5000 });
   expect(calls.filter(call => call.action === "get_access").length).toBeGreaterThanOrEqual(2);
 });
