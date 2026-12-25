@@ -1526,10 +1526,18 @@ test("academic workspace light and dark themes keep the header and student-histo
   document.querySelector("#historySearchResults").replaceChildren(candidate);
  });
  const measure=()=>page.evaluate(()=>{
-  const rgb=value=>value.slice(value.indexOf("(")+1,value.indexOf(")")).split(",").map(part=>Number(part.trim()));
+  const rgb=(value,backdrop=[255,255,255])=>{
+   const c=value.slice(value.indexOf("(")+1,value.indexOf(")")).split(",").map(part=>Number(part.trim()));
+   if(c.length===4){for(let i=0;i<3;i++)c[i]=c[i]*c[3]+backdrop[i]*(1-c[3]);}
+   return c.slice(0,3);
+  };
   const channel=value=>{value/=255;return value<=.04045?value/12.92:Math.pow((value+.055)/1.055,2.4);};
-  const luminance=value=>{const c=rgb(value);return .2126*channel(c[0])+.7152*channel(c[1])+.0722*channel(c[2]);};
-  const contrast=(foreground,background)=>{const a=luminance(foreground),b=luminance(background);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);};
+  const luminance=(value,backdrop)=>{const c=rgb(value,backdrop);return .2126*channel(c[0])+.7152*channel(c[1])+.0722*channel(c[2]);};
+  const contrast=(foreground,background)=>{
+   const base=document.documentElement.getAttribute("data-theme")==="dark"?[16,43,64]:[245,242,235];
+   const a=luminance(foreground),b=luminance(background,base);
+   return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+  };
   const field=getComputedStyle(document.querySelector("#historyQuery"));
   const candidate=getComputedStyle(document.querySelector(".ap-history-candidate"));
   const panel=document.querySelector("#studentHistoryPanel");
