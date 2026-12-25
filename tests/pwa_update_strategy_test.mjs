@@ -46,7 +46,7 @@ test('service worker updates rotate both application caches', () => {
     "unchanged Exam Control assets must not be downloaded again during every worker installation");
   assert.doesNotMatch(sw, /const CACHE_NAME = 'abudujana-app-v107';/, 'A new release must not reuse the retired app-shell cache');
   assert.doesNotMatch(sw, /const RUNTIME_CACHE = 'abudujana-static-v100';/, 'A new release must not reuse the retired runtime cache');
-  assert.equal(appBuildVersion, '2026-12-25-versioned-static-cache-1');
+  assert.equal(appBuildVersion, '2026-12-25-idle-request-reduction-2');
   assert.ok(html.includes('<link rel="preload" as="image" href="./assets/1796025364571.jpeg" fetchpriority="high">'));
   assert.ok(html.includes('<link rel="preload" as="image" href="./logo.png" fetchpriority="high">'));
   assert.ok(sw.includes('./teacher-attendance-compliance-data.js?v=20261129-server-attendance-1'));
@@ -77,6 +77,17 @@ test('installed PWA serves the requested cached page immediately and revalidates
   assert.ok(navigation.includes("if (isHomeNavigation)"));
   assert.ok(!navigation.includes("cache.put('./index.html'"), "non-home pages must never overwrite the login page cache");
 });
+test('teacher daily substitution notice checks immediately and then at a lower idle polling rate', () => {
+  assert.match(html, /await bounded\(teacherShowDailySubstitutionWelcome\(\), 7000/);
+  const watcherStart = html.indexOf('function teacherStartDailySubstitutionWatcher()');
+  const watcherEnd = html.indexOf('async function openTeacherTimetableView()', watcherStart);
+  assert.ok(watcherStart >= 0 && watcherEnd > watcherStart);
+  const watcher = html.slice(watcherStart, watcherEnd);
+  assert.match(watcher, /teacherShowDailySubstitutionWelcome\(\)/);
+  assert.match(watcher, /\}, 300000\);/);
+  assert.doesNotMatch(watcher, /\}, 120000\);/);
+});
+
 test('installed pages refresh after a new worker controls the login page', () => {
   assert.match(html, /hadControllerAtStartup = Boolean\(navigator\.serviceWorker\.controller\)/);
   assert.match(html, /navigator\.serviceWorker\.addEventListener\("controllerchange"/);
