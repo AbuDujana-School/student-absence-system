@@ -1510,3 +1510,67 @@ test("executive PDF is built from period analytics only, paginates 15 rows befor
  await expect(page.locator("#exportExecutivePDF")).toBeDisabled();
  await expect(page.locator("#executiveStageCoverage")).toContainText("لا توجد نتائج فعلية");
 });
+
+
+test("academic workspace light and dark themes keep the header and student-history controls readable",async({page})=>{
+ await page.setViewportSize({width:1280,height:900});
+ await page.goto(origin+"/academic-performance/academic-performance.html");
+ const toggle=page.locator("#apThemeToggle");
+ await expect(toggle).toBeVisible();
+ await expect(toggle).toHaveAttribute("aria-pressed","false");
+ await page.evaluate(()=>{
+  const candidate=document.createElement("button");
+  candidate.type="button";
+  candidate.className="ap-history-candidate";
+  candidate.textContent="طالب للاختبار — السجل الأكاديمي";
+  document.querySelector("#historySearchResults").replaceChildren(candidate);
+ });
+ const measure=()=>page.evaluate(()=>{
+  const rgb=value=>value.slice(value.indexOf("(")+1,value.indexOf(")")).split(",").map(part=>Number(part.trim()));
+  const channel=value=>{value/=255;return value<=.04045?value/12.92:Math.pow((value+.055)/1.055,2.4);};
+  const luminance=value=>{const c=rgb(value);return .2126*channel(c[0])+.7152*channel(c[1])+.0722*channel(c[2]);};
+  const contrast=(foreground,background)=>{const a=luminance(foreground),b=luminance(background);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);};
+  const field=getComputedStyle(document.querySelector("#historyQuery"));
+  const candidate=getComputedStyle(document.querySelector(".ap-history-candidate"));
+  const panel=document.querySelector("#studentHistoryPanel");
+  const heading=panel.querySelector(".ap-card-title h3");
+  const panelStyle=getComputedStyle(panel),headingStyle=getComputedStyle(heading);
+  const topbarText=getComputedStyle(document.querySelector(".ap-topbar-context strong")).color;
+  return {
+   theme:document.documentElement.getAttribute("data-theme"),
+   colorScheme:getComputedStyle(document.documentElement).colorScheme,
+   inputContrast:contrast(field.color,field.backgroundColor),
+   candidateContrast:contrast(candidate.color,candidate.backgroundColor),
+   historyHeadingContrast:contrast(headingStyle.color,panelStyle.backgroundColor),
+   topbarTextContrast:contrast(topbarText,"rgb(7,21,34)"),
+   toggleLabel:document.querySelector("#apThemeToggleLabel").textContent
+  };
+ });
+ const light=await measure();
+ expect(light.theme).toBe("light");
+ expect(light.colorScheme).toContain("light");
+ expect(light.inputContrast).toBeGreaterThanOrEqual(4.5);
+ expect(light.candidateContrast).toBeGreaterThanOrEqual(4.5);
+ expect(light.historyHeadingContrast).toBeGreaterThanOrEqual(4.5);
+ expect(light.topbarTextContrast).toBeGreaterThanOrEqual(4.5);
+ await toggle.click();
+ await expect(page.locator("html")).toHaveAttribute("data-theme","dark");
+ await expect(toggle).toHaveAttribute("aria-pressed","true");
+ const dark=await measure();
+ expect(dark.theme).toBe("dark");
+ expect(dark.colorScheme).toContain("dark");
+ expect(dark.toggleLabel).toBe("الوضع النهاري");
+ expect(dark.inputContrast).toBeGreaterThanOrEqual(4.5);
+ expect(dark.candidateContrast).toBeGreaterThanOrEqual(4.5);
+ expect(dark.historyHeadingContrast).toBeGreaterThanOrEqual(4.5);
+ expect(dark.topbarTextContrast).toBeGreaterThanOrEqual(4.5);
+ await page.reload();
+ await expect(page.locator("html")).toHaveAttribute("data-theme","dark");
+ await expect(page.locator("#apThemeToggle")).toHaveAttribute("aria-pressed","true");
+ await page.locator("#apThemeToggle").click();
+ await page.setViewportSize({width:390,height:844});
+ await expect(page.locator("#apThemeToggle")).toBeVisible();
+ const mobile=await page.evaluate(()=>({width:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth}));
+ expect(mobile.scrollWidth).toBeLessThanOrEqual(mobile.width+1);
+ await expect(page.locator("html")).toHaveAttribute("data-theme","light");
+});
