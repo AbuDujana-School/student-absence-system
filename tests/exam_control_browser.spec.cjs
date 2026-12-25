@@ -7119,41 +7119,35 @@ test("official print center recovers touchend-only Android WebView taps", async 
   await expect(page.locator("[data-preview-print]")).toBeEnabled();
 
   await page.evaluate(() => {
-    window.__mobileTouchPrintOpens = 0;
-    window.__mobilePrintPopup = null;
-    window.open = (_url, _target) => {
-      window.__mobileTouchPrintOpens += 1;
-      const popup = {
-        html: "",
-        document: {
-          open() {},
-          write(value) { popup.html = value; },
-          close() {},
-          getElementById() { return { addEventListener() {} }; }
-        },
-        focus() {}
-      };
-      window.__mobilePrintPopup = popup;
-      return popup;
-    };
+    window.__mobilePdfCalls = 0;
+    window.html2pdf = () => ({
+      set() { return this; },
+      from(element) { window.__mobilePdfText = element.textContent.trim(); return this; },
+      outputPdf() {
+        window.__mobilePdfCalls += 1;
+        return Promise.resolve(new Blob(["%PDF-1.7\\n" + "MOBILE-PDF ".repeat(40)], { type: "application/pdf" }));
+      }
+    });
   });
+  const touchDownloadPromise = page.waitForEvent("download");
   await touchEnd("[data-preview-print]");
-  await expect.poll(() => page.evaluate(() => !!window.__mobilePrintPopup?.html)).toBe(true);
-  expect(await page.evaluate(() => window.__mobilePrintPopup.html.includes('id="mobile-native-print"'))).toBe(true);
+  const touchDownload = await touchDownloadPromise;
+  expect(touchDownload.suggestedFilename()).toMatch(/\\.pdf$/);
+  expect(await page.evaluate(() => window.__mobilePdfCalls)).toBe(1);
+  expect(await page.evaluate(() => window.__mobilePdfText)).toContain("جداول الاختبارات");
 
-  // A compatibility click following touchend must not open a second print window.
+  // A compatibility click following touchend must not create a duplicate PDF.
   await page.locator("[data-preview-print]").dispatchEvent("click");
-  expect(await page.evaluate(() => window.__mobileTouchPrintOpens)).toBe(1);
+  expect(await page.evaluate(() => window.__mobilePdfCalls)).toBe(1);
   await page.locator("[data-preview-close]").click();
   await expect(preview).toHaveCount(0);
 
-  // The direct Print button on a phone opens the visible preview, rather than
-  // relying on a hidden iframe or an iframe-only native print call.
+  // The direct Print button must download a PDF on a phone too.
+  const directTouchDownloadPromise = page.waitForEvent("download");
   await touchEnd("[data-official-print-kind=timetable]");
-  await expect(preview).toBeVisible();
-  await expect(page.locator("[data-preview-status]")).toHaveText("المعاينة جاهزة", { timeout: 15000 });
-  await page.locator("[data-preview-close]").click();
-  await expect(preview).toHaveCount(0);
+  const directTouchDownload = await directTouchDownloadPromise;
+  expect(directTouchDownload.suggestedFilename()).toMatch(/\\.pdf$/);
+  expect(await page.evaluate(() => window.__mobilePdfCalls)).toBe(2);
 });
 
 test("preview readiness fallback succeeds when an embedded browser drops iframe load events", async ({ page }) => {
