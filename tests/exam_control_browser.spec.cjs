@@ -25870,6 +25870,30 @@ test("actual-hours print restores legacy Science correction rows and preserves g
 
   // Verify the PDF produced by the real Print Center download action. This
   // exercises the vendored html2pdf Blob path rather than Playwright page.pdf().
+  await page.evaluate(() => {
+    const nativeToDataURL = HTMLCanvasElement.prototype.toDataURL;
+    window.__actualHoursPdfCanvas = { count:0, greenPixels:0 };
+    HTMLCanvasElement.prototype.toDataURL = function (...args) {
+      try {
+        if (this.width && this.height) {
+          const context = this.getContext("2d", { willReadFrequently:true });
+          const pixels = context.getImageData(0,0,this.width,this.height).data;
+          let greenPixels = 0;
+          // Sample the actual html2pdf raster canvas before it is embedded in the PDF.
+          for (let pixel = 0; pixel < this.width * this.height; pixel += 4) {
+            const offset = pixel * 4;
+            if (Math.abs(pixels[offset] - 220) <= 2 &&
+                Math.abs(pixels[offset + 1] - 252) <= 2 &&
+                Math.abs(pixels[offset + 2] - 231) <= 2 &&
+                pixels[offset + 3] > 240) greenPixels++;
+          }
+          window.__actualHoursPdfCanvas.count++;
+          window.__actualHoursPdfCanvas.greenPixels += greenPixels;
+        }
+      } catch (_) {}
+      return nativeToDataURL.apply(this,args);
+    };
+  });
   const actualHoursDownloadPromise = page.waitForEvent("download", { timeout:60000 });
   await page.locator('[data-official-print-kind="hours"]').click();
   const actualHoursDownload = await actualHoursDownloadPromise;
@@ -25877,30 +25901,11 @@ test("actual-hours print restores legacy Science correction rows and preserves g
   const actualHoursPdf = fs.readFileSync(await actualHoursDownload.path());
   expect(actualHoursPdf.subarray(0,4).toString("ascii")).toBe("%PDF");
   expect(actualHoursPdf.length).toBeGreaterThan(1000);
-  const actualPdfRaw = actualHoursPdf.toString("latin1");
-  const actualPdfZlib = require("node:zlib");
-  const actualPdfStreams = [];
-  const actualStreamPattern = /<<([\s\S]*?)>>\s*stream\r?\n/g;
-  for (let match; (match = actualStreamPattern.exec(actualPdfRaw));) {
-    const streamStart = actualStreamPattern.lastIndex;
-    const streamEnd = actualPdfRaw.indexOf("endstream", streamStart);
-    if (streamEnd < 0) break;
-    const encoded = Buffer.from(actualPdfRaw.slice(streamStart, streamEnd).replace(/\r?\n$/, ""), "latin1");
-    if (/\/FlateDecode/.test(match[1])) {
-      try { actualPdfStreams.push(actualPdfZlib.inflateSync(encoded).toString("latin1")); } catch (_) {}
-    } else {
-      actualPdfStreams.push(encoded.toString("latin1"));
-    }
-    actualStreamPattern.lastIndex = streamEnd + "endstream".length;
-  }
-  const actualPdfContent = actualPdfStreams.join("\n");
-  const actualGreenFills = [...actualPdfContent.matchAll(/([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+rg\b/g)]
-    .filter(([, red, green, blue]) =>
-      Math.abs(Number(red) - 220 / 255) < 0.01 &&
-      Math.abs(Number(green) - 252 / 255) < 0.01 &&
-      Math.abs(Number(blue) - 231 / 255) < 0.01);
-  expect(actualGreenFills.length, "The actual downloaded hours PDF must preserve green correction vector fills")
-    .toBeGreaterThan(0);
+  expect(actualHoursPdf.toString("latin1")).toMatch(/\/Subtype\s*\/Image\b/);
+  const actualCanvas = await page.evaluate(() => window.__actualHoursPdfCanvas);
+  expect(actualCanvas.count, "html2pdf must rasterize the actual correction-hours report").toBeGreaterThan(0);
+  expect(actualCanvas.greenPixels,
+    "The actual raster canvas embedded by html2pdf must contain the correction green").toBeGreaterThan(0);
 
   const pdfPage = await page.context().newPage();
   await servePrintAssetsFromCheckout(pdfPage);
