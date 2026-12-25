@@ -1180,6 +1180,24 @@ test("legacy daily and Grade 12 print execution reads official assignments while
   expect(result.printedMode).toBe("daily");
   expect(result.printedTeacherId).toBe("duty-swap-teacher-1");
   expect(result.liveDraftTeacherId).toBe("duty-swap-teacher-5");
+
+  // Exercise the actual legacy daily-print route after verifying its official snapshot.
+  // It must download a PDF rather than opening the browser's native print dialog.
+  const dailyPdfDownloadPromise = page.waitForEvent("download", { timeout:60000 });
+  await page.evaluate(() => {
+    window.__legacyDailyNativePrintCalls = 0;
+    const originalPrint = window.print;
+    window.print = () => { window.__legacyDailyNativePrintCalls += 1; };
+    window.__restoreLegacyDailyNativePrint = () => { window.print = originalPrint; };
+    executePrint("daily", "2026/12/20");
+  });
+  const dailyPdfDownload = await dailyPdfDownloadPromise;
+  expect(dailyPdfDownload.suggestedFilename().endsWith(".pdf")).toBe(true);
+  const dailyPdfBytes = fs.readFileSync(await dailyPdfDownload.path());
+  expect(dailyPdfBytes.subarray(0,4).toString("ascii")).toBe("%PDF");
+  expect(dailyPdfBytes.length).toBeGreaterThan(1000);
+  expect(await page.evaluate(() => window.__legacyDailyNativePrintCalls)).toBe(0);
+  await page.evaluate(() => window.__restoreLegacyDailyNativePrint?.());
 });
 
 test("WhatsApp daily roster derives the complete weekday span from official exam dates", async ({ page }) => {
@@ -7139,9 +7157,19 @@ test("all populated official reports download PDF files on a mobile viewport", a
   await page.clock.setFixedTime(new Date("2026-12-20T04:00:00.000Z"));
   await openExam(page, { role:"admin", payload:buildPrintCenterPayload() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout:15000 });
+  // Add one approved correction-release row so the release PDF is populated,
+  // not merely an empty report shell.
+  await page.evaluate(() => {
+    const row = ExamOfficialPrintCenter.releaseModel()[0];
+    if (!row?.key) throw new Error("A correction-release row is required for the release PDF regression.");
+    state.gradingReleaseDecisions = {
+      ...(state.gradingReleaseDecisions || {}),
+      [row.key]: { status:"release", date:"2026/12/24" }
+    };
+  });
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
-  for (const kind of ["timetable","matrix","signature","hours","summary","comprehensive"]) {
+  for (const kind of ["timetable","matrix","signature","hours","release","summary","comprehensive"]) {
     const downloadPromise = page.waitForEvent("download", { timeout:60000 });
     await page.locator('[data-official-print-kind="' + kind + '"]').click();
     const download = await downloadPromise;
@@ -25839,6 +25867,41 @@ test("actual-hours print restores legacy Science correction rows and preserves g
   // Correction fills must survive as embedded SVG vector content.
   const previewDocumentHtml = await previewPopup.locator("html").evaluate(element => element.outerHTML);
   await previewPopup.close();
+
+  // Verify the PDF produced by the real Print Center download action. This
+  // exercises the vendored html2pdf Blob path rather than Playwright page.pdf().
+  const actualHoursDownloadPromise = page.waitForEvent("download", { timeout:60000 });
+  await page.locator('[data-official-print-kind="hours"]').click();
+  const actualHoursDownload = await actualHoursDownloadPromise;
+  expect(actualHoursDownload.suggestedFilename().endsWith(".pdf")).toBe(true);
+  const actualHoursPdf = fs.readFileSync(await actualHoursDownload.path());
+  expect(actualHoursPdf.subarray(0,4).toString("ascii")).toBe("%PDF");
+  expect(actualHoursPdf.length).toBeGreaterThan(1000);
+  const actualPdfRaw = actualHoursPdf.toString("latin1");
+  const actualPdfZlib = require("node:zlib");
+  const actualPdfStreams = [];
+  const actualStreamPattern = /<<([\s\S]*?)>>\s*stream\r?\n/g;
+  for (let match; (match = actualStreamPattern.exec(actualPdfRaw));) {
+    const streamStart = actualStreamPattern.lastIndex;
+    const streamEnd = actualPdfRaw.indexOf("endstream", streamStart);
+    if (streamEnd < 0) break;
+    const encoded = Buffer.from(actualPdfRaw.slice(streamStart, streamEnd).replace(/\r?\n$/, ""), "latin1");
+    if (/\/FlateDecode/.test(match[1])) {
+      try { actualPdfStreams.push(actualPdfZlib.inflateSync(encoded).toString("latin1")); } catch (_) {}
+    } else {
+      actualPdfStreams.push(encoded.toString("latin1"));
+    }
+    actualStreamPattern.lastIndex = streamEnd + "endstream".length;
+  }
+  const actualPdfContent = actualPdfStreams.join("\n");
+  const actualGreenFills = [...actualPdfContent.matchAll(/([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+rg\b/g)]
+    .filter(([, red, green, blue]) =>
+      Math.abs(Number(red) - 220 / 255) < 0.01 &&
+      Math.abs(Number(green) - 252 / 255) < 0.01 &&
+      Math.abs(Number(blue) - 231 / 255) < 0.01);
+  expect(actualGreenFills.length, "The actual downloaded hours PDF must preserve green correction vector fills")
+    .toBeGreaterThan(0);
+
   const pdfPage = await page.context().newPage();
   await servePrintAssetsFromCheckout(pdfPage);
   const pdfHtml = previewDocumentHtml.replace("<head>",
