@@ -1184,27 +1184,43 @@ begin
     raise exception '50/100 comparison must meet the 50 percent pass mark: %',v_period_comparison;
   end if;
 
-  -- Match the actual grade in either slash-delimited component without
-  -- rewriting the stored class labels.
+  -- Verify the replacement predicate against the exact class labels used by
+  -- the school. The previous LIKE '<grade>/%' expression misses all four.
   for v_class_case in
     select * from (values
       ('1/9','9'),('2/9','9'),('1/10','10'),('1/12','12')
     ) as class_cases(class_name,grade_prefix)
   loop
-    update academic_performance.academic_imports
-       set class_name=v_class_case.class_name
-     where id=v_second_import_id;
+    if v_class_case.grade_prefix not in (
+      btrim(split_part(v_class_case.class_name, '/', 1)),
+      btrim(split_part(v_class_case.class_name, '/', 2))
+    ) then
+      raise exception 'Grade prefix % did not match actual class code %',
+        v_class_case.grade_prefix,v_class_case.class_name;
+    end if;
+    if v_class_case.class_name like v_class_case.grade_prefix||'/%' then
+      raise exception 'Legacy first-segment LIKE unexpectedly matched class code %',
+        v_class_case.class_name;
+    end if;
+  end loop;
+
+  -- Exercise the comparison RPC against real approved fixture imports using
+  -- slash-delimited labels from both orientations (1/9, 10/2, 1/11, 1/12).
+  for v_class_case in
+    select * from (values
+      ('1/9','9'),('10/2','10'),('1/11','11'),('1/12','12')
+    ) as class_cases(class_name,grade_prefix)
+  loop
     v_period_comparison := public.academic_performance_get_period_comparison(
-      array[v_period_id,(select id from academic_performance.academic_periods where academic_year_id=v_year_id and term_code='second' limit 1)],
-      null,'اللغة العربية',v_class_case.grade_prefix,null,null,null
+      array[v_period_id,v_long_period_id,v_grade11_period_id,v_grade12_period_id],
+      null,null,v_class_case.grade_prefix,null,null,null
     );
     if jsonb_array_length(v_period_comparison->'subjects')<>1 or
        v_period_comparison->'subjects'->0->>'class_name'<>v_class_case.class_name then
-      raise exception 'Grade prefix % did not match class code %: %',
+      raise exception 'Comparison grade filter % did not select expected class %: %',
         v_class_case.grade_prefix,v_class_case.class_name,v_period_comparison;
     end if;
   end loop;
-  update academic_performance.academic_imports set class_name='1/9' where id=v_second_import_id;
 
 end
 $$;
