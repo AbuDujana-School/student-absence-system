@@ -7386,7 +7386,7 @@ test("official print action downloads a PDF file without invoking native browser
             hasOfficialRoot: !!(element && element.id === "official-exam-print-root"),
             textLength: element ? String(element.textContent || "").length : 0
           });
-          return Promise.resolve(new Blob(["%PDF-1.7\\n" + "x".repeat(300)], { type: "application/pdf" }));
+          return Promise.resolve(new Blob(["%PDF-1.7\n" + "x".repeat(300)], { type: "application/pdf" }));
         }
       };
     };
@@ -7398,7 +7398,7 @@ test("official print action downloads a PDF file without invoking native browser
     const downloadPromise = page.waitForEvent("download");
     await page.locator('[data-official-print-kind="' + kind + '"]').click();
     const download = await downloadPromise;
-    expect(download.suggestedFilename()).toMatch(/\\.pdf$/i);
+    expect(download.suggestedFilename()).toMatch(/\.pdf$/i);
     await expect.poll(() => page.evaluate(() => window.__officialPdfCalls.length)).toBeGreaterThan(0);
     const last = await page.evaluate(() => window.__officialPdfCalls[window.__officialPdfCalls.length - 1]);
     expect(last.hasOfficialRoot).toBe(true);
