@@ -102,7 +102,7 @@ const jsPdfScriptHref = './assets/vendor/jspdf-2.5.2.umd.min.js?v=20261225-pdf-e
 const pdfRendererLoaderHref = './exam-command-pdf-renderer-loader.mjs?v=20261225-pdf-renderer-2';
 const htmlToImageBundleAsset = './assets/vendor/html-to-image-1.11.11.bundle.mjs';
 const pdfExportScriptHref = './exam-command-pdf-export.js?v=20261225-pdf-export-2';
-assert.ok(officialPrintCenterScriptHref.endsWith('20261225-correction-green-preview-recovery-2') &&
+assert.ok(officialPrintCenterScriptHref.endsWith('20261225-android-pdf-download-3') &&
   officialPrintCenter.includes("root.addEventListener('touchend',dispatchPrintCenterTouch") &&
   officialPrintCenter.includes("root.addEventListener('pointerup'") &&
   officialPrintCenter.includes("if (officialAction) return;") &&
