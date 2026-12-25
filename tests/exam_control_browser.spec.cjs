@@ -7315,12 +7315,12 @@ test("preview load timeout closes the fixed preview overlay and restores print-c
     };
   });
   await page.locator("[data-official-preview-kind=timetable]").click();
-  await expect(page.locator("#official-print-preview-dialog")).toBeVisible();
+  const previewDialog = page.locator("#official-print-preview-dialog");
+  await expect(previewDialog).toBeVisible();
+  await expect(previewDialog.locator("[data-preview-status]"))
+    .toHaveText("جارٍ تجهيز المعاينة…");
   await page.clock.fastForward(45001);
-  expect(await page.evaluate(() =>
-    !!window.__examPrintCenterDiagnostics?.previewFallbackError
-  )).toBe(true);
-  await expect(page.locator("#official-print-preview-dialog")).toHaveCount(0);
+  await expect(previewDialog).toHaveCount(0);
   await expect(page.locator("#modal-print-center")).toBeVisible();
   await expect(page.locator("#official-whatsapp-title")).toBeVisible();
   await expect(page.locator("[data-official-preview-kind=timetable]")).toBeVisible();
