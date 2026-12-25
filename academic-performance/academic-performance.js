@@ -253,7 +253,7 @@ function applyLiveBootstrap(data){
   yearSelect.append(option(year.label+" — "+(year.status==="active"?"العام الحالي":year.status==="planned"?"مخطط":"أرشيف"),year.id));
  }
  classSelect.replaceChildren();
- historyClassSelect.replaceChildren(option("جميع الشعب المصرح بها","",true));
+ historyClassSelect.replaceChildren(option("جميع الشعب المصرح بها",""));
  analyticsClassSelect.replaceChildren(option("جميع الشعب المصرح بها",""));
  for(const className of classes){
   classSelect.append(option(className,className));
