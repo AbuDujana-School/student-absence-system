@@ -351,16 +351,22 @@ Deno.test("mixed dirty edits and queued deletions remain separately visible", ()
 });
 
 
-Deno.test("an empty successful permission-gateway response never falls back to direct teacher REST", () => {
+Deno.test("teacher permission refresh never reads the teachers table through public REST", () => {
   const refresh = section("async function refreshActiveUserPermissions()", "async function finalizeLoginState()");
-  assert(refresh.includes("let allowLegacyFallback = !token"), "Legacy fallback must be disabled whenever an app session token exists");
-  assert(refresh.includes("allowLegacyFallback = false"), "A successful gateway response must permanently disable legacy fallback for this request");
-  assert(refresh.includes("allowLegacyFallback = true"), "Only an explicitly unsupported legacy deployment may re-enable fallback");
-  assert(refresh.includes("if (!data && allowLegacyFallback)"), "A missing teacher row after a successful gateway response must not trigger direct REST");
-  assert(refresh.includes("if (!isLegacyAuthEndpointUnavailable(gatewayError)) throw gatewayError"), "Expired or denied gateway sessions must fail closed without direct REST fallback");
-  const gatewaySuccess = refresh.indexOf("allowLegacyFallback = false");
-  const directRead = refresh.indexOf("sb.from('teachers')");
-  assert(gatewaySuccess >= 0 && directRead > gatewaySuccess, "Direct teacher REST must be gated behind explicit legacy compatibility only");
+  assert(refresh.includes("if (!token) return;"), "Missing secure sessions must preserve cached permissions without a public REST fallback");
+  assert(refresh.includes("action: 'app_data_gateway_read'"), "Permission refresh must use the authenticated app-data gateway");
+  assert(refresh.includes("table: 'teachers'"), "Permission refresh must request only the teacher metadata route");
+  assert(refresh.includes("result.rows.find(row => row?.name === user.name)"), "Permission refresh must select the signed-in account only");
+  assert(!refresh.includes("sb.from('teachers')"), "No legacy direct teacher REST read may remain in permission refresh");
+  assert(!refresh.includes("isLegacyAuthEndpointUnavailable"), "An outdated Edge Function must not re-enable public REST for permissions");
+});
+
+Deno.test("teacher permission preservation before account writes uses only the authenticated directory gateway", () => {
+  const save = section("async function saveSystemDataToCloud(", "function updateSyncStatus(");
+  assert(save.includes("fetchAllPaginated('teachers', 'name,permissions')"), "Server-managed Student Affairs permissions must be read through the app-session gateway");
+  assert(save.includes("canReadTeacherDirectory(activeUser)"), "Writes outside the current account require an explicitly authorized teacher-directory read");
+  assert(save.includes("editsOutsideOwnAccount || ownRowMissing"), "An incomplete permission view must abort account writes before changing any server rows");
+  assert(!save.includes("sb\\n          .from('teachers').select('name,permissions')"), "No direct teacher REST permission lookup may remain in the upload path");
 });
 
 
@@ -428,8 +434,8 @@ Deno.test("verified secure sessions reuse server-returned permissions without a 
   const gatewayRead = refresh.indexOf("action: 'app_data_gateway_read'");
   assert(securePrincipal >= 0 && gatewayRead > securePrincipal, "Verified server permissions must be reused before the legacy gateway refresh");
   assert(refresh.includes("securePrincipal?.name === user.name && securePrincipal?.type === user.type"), "Only the matching verified principal may bypass the duplicate read");
-  assert(refresh.includes("let allowLegacyFallback = !token"), "Legacy sessions must retain their compatibility fallback");
-  assert(refresh.includes("if (!data && allowLegacyFallback)"), "Legacy sessions must retain the existing permissions refresh path");
+  assert(refresh.includes("if (!token) return;"), "A session without a verified token must preserve cached permissions without a direct REST fallback");
+  assert(!refresh.includes("sb.from('teachers')"), "Permission refresh must never bypass the authenticated gateway");
 
   const restore = section("async function checkExistingSession()", "async function handleUserLogin(");
   assert(restore.indexOf("appAuthSession = { token: appToken") < restore.indexOf("await finalizeLoginState()"), "A restored secure session must be verified before permissions are reused");
