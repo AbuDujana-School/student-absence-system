@@ -93,8 +93,8 @@ const movementEngineScriptHref = './exam-command-assignment-movement-engine.js?v
 const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261222-cross-duty-rotation-2';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261224-floor-monitor-reserve-checklist-1';
 const reserveManagerScriptHref = './exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261225-hours-correction-svg-pdf-1';
-assert.ok(officialPrintCenterScriptHref.endsWith('20261225-hours-correction-svg-pdf-1') &&
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261225-correction-green-preview-recovery-2';
+assert.ok(officialPrintCenterScriptHref.endsWith('20261225-correction-green-preview-recovery-2') &&
   officialPrintCenter.includes("root.addEventListener('touchend',dispatchPrintCenterTouch") &&
   officialPrintCenter.includes("root.addEventListener('pointerup'") &&
   officialPrintCenter.includes("if (officialAction) return;") &&
