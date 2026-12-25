@@ -58,6 +58,21 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-special-committee.js?v=20261218-special-session-overlap-3'
 ];
 const RUNTIME_CACHE = 'abudujana-static-v254';
+
+// Keep versioned assets durable across Service Worker releases. Cache.addAll()
+// fetches every URL again even when it is already stored, so only add missing
+// immutable/versioned assets. A changed asset must use a new ?v= value.
+async function cacheMissingAssets(cache, assetPaths) {
+  const missing = [];
+  for (const path of assetPaths) {
+    const request = path instanceof Request
+      ? path
+      : new Request(new URL(path, self.registration.scope));
+    if (!await cache.match(request)) missing.push(request);
+  }
+  if (missing.length) await cache.addAll(missing);
+}
+
 function fetchWithTimeout(request, timeoutMs = 7000) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
@@ -73,27 +88,28 @@ self.addEventListener('install', event => {
     try {
       const appShellPrecache = (async () => {
         const cache = await caches.open(CACHE_NAME);
-        // Bypass the browser HTTP cache for the document shell on each release.
-        // This prevents an installed PWA from recaching yesterday's index.html.
-        const shellRequests = APP_SHELL.map(path => {
-          if (!['./', './index.html', './exam-command.html'].includes(path)) return path;
-          return new Request(new URL(path, self.registration.scope), { cache: 'reload' });
-        });
-        await cache.addAll(shellRequests);
+        // Always refresh the three HTML documents, but reuse unchanged static
+        // shell assets already stored under their versioned URLs.
+        const documentPaths = new Set(['./', './index.html', './exam-command.html']);
+        const documentRequests = APP_SHELL
+          .filter(path => documentPaths.has(path))
+          .map(path => new Request(new URL(path, self.registration.scope), { cache: 'reload' }));
+        await cache.addAll(documentRequests);
+        await cacheMissingAssets(cache, APP_SHELL.filter(path => !documentPaths.has(path)));
         // External CDN and backend requests are deliberately not precached.
         // They remain normal browser network requests and are never intercepted here.
       })();
       const startupAssetPrecache = (async () => {
-        // The login artwork and emblem are fetched before the user can interact.
-        // Store them in the runtime cache actually read by the static fetch route.
+        // The login artwork and emblem are fetched once, not on every worker update.
+        // Change their URL when replacing the artwork so the new asset is fetched.
         const cache = await caches.open(RUNTIME_CACHE);
-        await cache.addAll(STARTUP_ASSETS);
+        await cacheMissingAssets(cache, STARTUP_ASSETS);
       })();
       const examControlAssetPrecache = (async () => {
-        // CSS requests use network-first with this same runtime cache as the
-        // offline fallback, so precache the extracted stylesheet separately.
+        // Preserve the complete standalone Exam Control offline bundle while
+        // downloading only assets whose versioned URL is not already cached.
         const cache = await caches.open(RUNTIME_CACHE);
-        await cache.addAll(EXAM_CONTROL_ASSETS);
+        await cacheMissingAssets(cache, EXAM_CONTROL_ASSETS);
       })();
       await Promise.race([
         Promise.all([
@@ -147,12 +163,19 @@ self.addEventListener('fetch', event => {
   if (url.origin === self.location.origin && /\.(?:js|css)$/.test(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(RUNTIME_CACHE);
+      const cached = await cache.match(request);
+      const hasImmutableVersion = !!url.searchParams.get('v');
+
+      // A versioned URL is the cache identity: when its v= value changes, the
+      // cache misses and fetches the new release; while unchanged, startup is
+      // served locally without another network transfer.
+      if (hasImmutableVersion && cached) return cached;
+
       try {
         const response = await fetchWithTimeout(request, 7000);
         if (response && response.ok) cache.put(request, response.clone()).catch(() => {});
         return response;
       } catch (error) {
-        const cached = await cache.match(request);
         if (cached) return cached;
         return new Response('', { status: 504, statusText: 'Application script unavailable offline' });
       }
