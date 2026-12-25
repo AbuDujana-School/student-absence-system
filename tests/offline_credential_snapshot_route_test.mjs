@@ -53,6 +53,8 @@ test("every principal refreshes only the offline PIN verifiers allowed by the se
   const validator = section(html, "function hasCompleteOfflineCredentialSnapshot(", "// Build verifier lookups");
   assert.match(validator, /isGeneralAdminUser\(principal\)/);
   assert.match(validator, /new Set\(\[String\(principal\.name\)\.trim\(\)\]\)/);
+  assert.match(validator, /const ownMetadata = \(teacherRows \|\| \[\]\)\.find/);
+  assert.match(validator, /const expectedRole = principal\.type === "custom" \? "custom" : "teacher"/);
   assert.match(validator, /return snapshot\.admin_pin == null/);
 });
 
