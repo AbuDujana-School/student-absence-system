@@ -2,7 +2,8 @@
   'use strict';
 
   var ROOT_ID = 'official-exam-print-root';
-  var FONT_URL = './assets/fonts/noto-sans-arabic-pdf/NotoSansArabic-wdth-wght.ttf';
+  var FONT_REGULAR_URL = './assets/fonts/noto-sans-arabic-pdf/NotoSansArabic-Regular.ttf';
+  var FONT_BOLD_URL = './assets/fonts/noto-sans-arabic-pdf/NotoSansArabic-Bold.ttf';
   var PAGE_SELECTORS = {
     timetable: '.op-page',
     matrix: '.om-page',
@@ -51,7 +52,8 @@
     // This PDF path uses a bundled TTF face so the PDF engine can embed Arabic
     // glyphs even in browsers whose font APIs cannot expose system fonts.
     var css = String(cssText || '').replace(/@font-face\{[^}]*\.woff2[^}]*\}/gi, '');
-    css += '\n@font-face{font-family:"Noto Sans Arabic PDF";src:url("' + FONT_URL + '") format("truetype");font-style:normal;font-weight:100 900;font-display:block;}';
+    css += '\n@font-face{font-family:"Noto Sans Arabic PDF";src:url("' + FONT_REGULAR_URL + '") format("truetype");font-style:normal;font-weight:400;font-display:block;}';
+    css += '\n@font-face{font-family:"Noto Sans Arabic PDF";src:url("' + FONT_BOLD_URL + '") format("truetype");font-style:normal;font-weight:700;font-display:block;}';
     css += '\n#' + ROOT_ID + '{display:block!important;direction:rtl!important;background:#fff!important;width:210mm!important;margin:0!important;}';
     css += '\n#' + ROOT_ID + ',#' + ROOT_ID + ' *{font-family:"Times New Roman","Noto Sans Arabic PDF",serif!important;}';
     css += '\n#' + ROOT_ID + ' .os-page,#' + ROOT_ID + ' .os-page *{font-family:"Noto Sans Arabic PDF","Times New Roman",serif!important;}';
