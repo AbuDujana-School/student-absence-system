@@ -336,20 +336,32 @@
   }
   function teacherSpecialty(teacher) {
     var source = teacher && (teacher.source || teacher) || {};
+    // The directory may store a broad department in "specialty" (for example
+    // "العلوم") while "subject" or the qualification contains the teacher's
+    // actual teaching specialty. Prefer a recognized Science subject wherever
+    // it appears, so a generic first field cannot hide Physics/Chemistry/Biology.
     var candidates = [
-      source.specialty, source.specialization, source.speciality, source.subject,
-      source.subjectName, source.teachingSubject, source.mainSubject, source.major,
+      source.subject, source.subjectName, source.teachingSubject, source.mainSubject,
+      source.specialty, source.specialization, source.speciality, source.major,
       source.qualification && (source.qualification.specialty || source.qualification.subject),
       source.academicInfo && (source.academicInfo.specialty || source.academicInfo.subject)
     ];
-    for (var i = 0; i < candidates.length; i++) {
-      var value = candidates[i];
-      if (Array.isArray(value)) value = value.map(function (item) {
-        return typeof item === 'string' ? item : val(item && (item.name || item.label || item.title));
-      }).filter(Boolean).join('، ');
-      else if (value && typeof value === 'object') value = val(value.name || value.label || value.title || value.value);
-      value = val(value).replace(/\s+/g,' ');
-      if (value && !/^(غير محدد|غير محدد \\(يراقب الكل\\))$/.test(value)) return value;
+    var values = [];
+    candidates.forEach(function (candidate) {
+      var items = Array.isArray(candidate) ? candidate : [candidate];
+      items.forEach(function (item) {
+        if (item && typeof item === 'object') item = item.name || item.label || item.title || item.value;
+        var text = val(item).replace(/\s+/g,' ');
+        if (text) values.push(text);
+      });
+    });
+    for (var i = 0; i < values.length; i++) {
+      var normalized = typeof normalizeTeacherExamSubject === 'function'
+        ? normalizeTeacherExamSubject(values[i]) : values[i];
+      if (['الفيزياء','الكيمياء','الأحياء','العلوم البيئية'].includes(normalized)) return normalized;
+    }
+    for (var j = 0; j < values.length; j++) {
+      if (!/^(غير محدد|غير محدد \\(يراقب الكل\\))$/.test(values[j])) return values[j];
     }
     return 'التخصص غير مسجل';
   }
@@ -359,14 +371,17 @@
   // a broader allocation beneficiary token cannot color the wrong teacher row.
   function printScienceTeacherSpecialtyRole(teacher) {
     var source = teacher && (teacher.source || teacher) || {};
+    var directoryGroup = val(source.directoryGroup);
+    // A specialty-specific directory group is authoritative when available.
+    if (directoryGroup === 'science-physics') return 'physics';
+    if (directoryGroup === 'science-chemistry') return 'chemistry';
+    if (directoryGroup === 'science-biology' || directoryGroup === 'science-environmental') return 'biology';
     var subject = typeof normalizeTeacherExamSubject === 'function'
       ? normalizeTeacherExamSubject(teacherSpecialty(teacher))
       : teacherSpecialty(teacher);
-    var directoryGroup = val(source.directoryGroup);
-    if (subject === 'الفيزياء' || directoryGroup === 'science-physics') return 'physics';
-    if (subject === 'الكيمياء' || directoryGroup === 'science-chemistry') return 'chemistry';
-    if (subject === 'الأحياء' || subject === 'العلوم البيئية' ||
-        directoryGroup === 'science-biology' || directoryGroup === 'science-environmental') return 'biology';
+    if (subject === 'الفيزياء') return 'physics';
+    if (subject === 'الكيمياء') return 'chemistry';
+    if (subject === 'الأحياء' || subject === 'العلوم البيئية') return 'biology';
     return '';
   }
 
@@ -375,18 +390,35 @@
     var scienceGroup = groupId === 'science' ||
       ['science-physics','science-chemistry','science-biology','science-environmental'].includes(groupId);
     if (!scienceGroup) return true;
-    var source = teacher && (teacher.source || teacher) || {};
-    var role = printScienceTeacherSpecialtyRole(source);
+    var role = printScienceTeacherSpecialtyRole(teacher);
     if (!role) return false;
-    var subjectValue = row && (row.subjectKey || row.subjectLabel || row.examLabel || row.subject);
-    var subject = typeof normalizeTeacherExamSubject === 'function'
-      ? normalizeTeacherExamSubject(subjectValue)
-      : val(subjectValue);
-    if (subject === 'الفيزياء') return role === 'physics';
-    if (subject === 'الكيمياء') return role === 'chemistry';
-    if (subject === 'الأحياء' || subject === 'العلوم البيئية') return role === 'biology';
-    if (subject === 'العلوم' || subject === 'العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)') return true;
-    // A legacy row may lack subjectKey/subjectLabel but retain its old cohort ID.
+    function roleForSubject(value) {
+      var subject = typeof normalizeTeacherExamSubject === 'function'
+        ? normalizeTeacherExamSubject(value) : val(value);
+      if (subject === 'الفيزياء') return 'physics';
+      if (subject === 'الكيمياء') return 'chemistry';
+      if (subject === 'الأحياء' || subject === 'العلوم البيئية') return 'biology';
+      return '';
+    }
+    var primary = val(row && (row.subjectKey || row.subjectLabel || row.examLabel || row.subject));
+    var primarySubject = typeof normalizeTeacherExamSubject === 'function'
+      ? normalizeTeacherExamSubject(primary) : primary;
+    if (primarySubject === 'العلوم' ||
+        primarySubject === 'العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)') return true;
+    var primaryRole = roleForSubject(primarySubject);
+    if (primaryRole) return primaryRole === role;
+
+    // Older released rows sometimes contain only matchSubjects or
+    // subjectMatchKeys. Use those saved subject keys before falling back to the
+    // legacy group ID, otherwise the teacher row is silently omitted entirely.
+    var keys = [];
+    [row && row.subjectMatchKeys, row && row.matchSubjects].forEach(function (list) {
+      if (Array.isArray(list)) list.forEach(function (value) {
+        if (val(value) && !keys.includes(val(value))) keys.push(val(value));
+      });
+    });
+    var matchingRoles = keys.map(roleForSubject).filter(Boolean);
+    if (matchingRoles.length) return matchingRoles.includes(role);
     if (groupId === 'science-physics') return role === 'physics';
     if (groupId === 'science-chemistry') return role === 'chemistry';
     if (groupId === 'science-biology' || groupId === 'science-environmental') return role === 'biology';
@@ -2748,24 +2780,33 @@
       // current release validator uses the unified "science" cohort ID.
       var groupId = legacyScienceGroupIds.includes(rawGroupId) ? 'science' : rawGroupId;
       var subjectFallback = val(row.subjectKey || row.subjectLabel || row.examLabel || row.subject);
-      var keys = Array.isArray(row.subjectMatchKeys) ? row.subjectMatchKeys.filter(Boolean) : [];
-      if (!keys.length && Array.isArray(row.matchSubjects)) keys = row.matchSubjects.filter(Boolean);
-      if (!keys.length && subjectFallback) keys = [subjectFallback];
+      var sourceKeys = Array.isArray(row.subjectMatchKeys) ? row.subjectMatchKeys.filter(Boolean) : [];
+      if (!sourceKeys.length && Array.isArray(row.matchSubjects)) sourceKeys = row.matchSubjects.filter(Boolean);
+      if (!sourceKeys.length && subjectFallback) sourceKeys = [subjectFallback];
+      var keys = [];
+      sourceKeys.forEach(function (key) {
+        var normalized = typeof normalizeTeacherExamSubject === 'function'
+          ? normalizeTeacherExamSubject(key) : val(key);
+        if (normalized && !keys.includes(normalized)) keys.push(normalized);
+      });
       var stages = Array.isArray(row.stageIds) && row.stageIds.length ? row.stageIds :
         (row.stageId ? [row.stageId] : []);
-      // Preserve the old Biology-only approval rule when reading a legacy
-      // per-specialty row without an explicit releaseScope field.
-      var releaseScope = val(row.releaseScope);
-      if (!releaseScope && legacyScienceGroupIds.includes(rawGroupId)) {
-        releaseScope = rawGroupId === 'science-biology' && subjectFallback === 'الأحياء'
-          ? 'legacy-biology' : 'science-specialty';
+      // Preserve legacy Biology-only approval when the subject is present only
+      // in matchSubjects/subjectMatchKeys and not in the newer subjectLabel fields.
+      var explicitScope = val(row.releaseScope);
+      function scopeForSubject(subjectKey) {
+        if (explicitScope) return explicitScope;
+        if (rawGroupId === 'science-biology' && subjectKey === 'الأحياء') return 'legacy-biology';
+        if (legacyScienceGroupIds.includes(rawGroupId)) return 'science-specialty';
+        return '';
       }
       if (!date || !groupId || !keys.length || !stages.length) return;
       var tokens = new Set();
       stages.forEach(function (stageId) {
         keys.forEach(function (subjectKey) {
-          if (val(subjectKey)) tokens.add('__release__:' + groupId + '|' + stageId + '|' + val(subjectKey) +
-                (releaseScope ? '|' + releaseScope : ''));
+          var scope = scopeForSubject(subjectKey);
+          tokens.add('__release__:' + groupId + '|' + stageId + '|' + subjectKey +
+            (scope ? '|' + scope : ''));
         });
       });
       if (!tokens.size) return;
@@ -2780,7 +2821,9 @@
         var entryKey = val(row.key) || [groupId, stages.join('+'), keys.join('+')].join('|');
         if (duty.correctionEntries.some(function (entry) { return entry.key === entryKey; })) return;
         duty.correctionEntries.push({
-          key:entryKey,subject:val(row.subjectLabel || row.groupLabel || 'المادة'),
+          key:entryKey,
+          subject:val(row.subjectLabel || row.subjectKey || row.examLabel || row.subject ||
+            (keys.length === 1 ? keys[0] : row.groupLabel) || 'المادة'),
           stage:val(row.stageLabel || row.stageLabels && row.stageLabels.join(' + ') || '')
         });
       });
@@ -3325,7 +3368,7 @@
       '#'+ROOT_ID+' .oh-mixed-duty-day .oh-reserve-monitor{margin-top:.4mm;border-right:1mm solid #ea580c;}',
       '#'+ROOT_ID+' .oh-floor-monitor{display:block;padding:.4mm;border-radius:1mm;background:#fce7f3!important;color:#9d174d!important;font-size:6.8pt;font-weight:800;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .oh-mixed-duty-day{background:#fff!important;color:#0f2a44!important;}#'+ROOT_ID+' .oh-mixed-duty-day .oh-correction-entry{padding:.4mm;background:#dcfce7!important;border-right:1mm solid #059669;color:#166534!important;}#'+ROOT_ID+' .oh-mixed-duty-day .oh-floor-monitor{margin-top:.4mm;border-right:1mm solid #db2777;}',
-      '#'+ROOT_ID+' .oh-table td.oh-duty-day.has-correction.has-floor-monitor{background:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
+      '#'+ROOT_ID+' .oh-table td.oh-duty-day.has-correction.has-floor-monitor{background:#dcfce7!important;background-color:#dcfce7!important;background-image:linear-gradient(#dcfce7,#dcfce7)!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;}',
       '#'+ROOT_ID+' .oh-table td.oh-duty-day.has-correction{background:#dcfce7!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .oh-table td.oh-duty-day.has-floor-monitor{background:#fce7f3!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .oh-table .oh-day-head span,#'+ROOT_ID+' .oh-table .oh-day-head bdi{display:block;font-size:7.7pt;}',
@@ -4213,10 +4256,16 @@
       var previewSettled = false;
       var previewLoadTimer = null;
       var previewPollTimer = null;
+      var previewFallbackTimer = null;
+      var previewFallbackAttempts = 0;
       function clearPreviewLoadTimer() {
         if (previewLoadTimer !== null) {
           root.clearTimeout(previewLoadTimer);
           previewLoadTimer = null;
+        }
+        if (previewFallbackTimer !== null) {
+          root.clearTimeout(previewFallbackTimer);
+          previewFallbackTimer = null;
         }
       }
       function clearPreviewPollTimer() {
@@ -4290,8 +4339,44 @@
         printButton.style.opacity = '1';
       }
       frame.addEventListener('load',checkPreviewFrameReady);
+      function writePreviewDocumentFallback() {
+        if (previewSettled || previewFallbackAttempts >= 1) return false;
+        var fallbackDocument = null;
+        try { fallbackDocument = frame.contentDocument; } catch (_) {}
+        if (!fallbackDocument) return false;
+        try {
+          if (fallbackDocument.getElementById(ROOT_ID)) {
+            checkPreviewFrameReady();
+            return true;
+          }
+          // Never replace a document that is actively navigating to srcdoc.
+          if (fallbackDocument.readyState === 'loading' &&
+              fallbackDocument.URL !== 'about:blank') return false;
+          previewFallbackAttempts++;
+          fallbackDocument.open();
+          fallbackDocument.write(source);
+          fallbackDocument.close();
+          root.setTimeout(checkPreviewFrameReady,0);
+          return true;
+        } catch (error) {
+          root.__examPrintCenterDiagnostics = Object.assign(root.__examPrintCenterDiagnostics || {}, {
+            previewFallbackError:String(error && error.message || error)
+          });
+          return false;
+        }
+      }
+      function schedulePreviewFallback(delay) {
+        if (previewSettled || previewFallbackAttempts >= 1 || previewFallbackTimer !== null) return;
+        previewFallbackTimer = root.setTimeout(function () {
+          previewFallbackTimer = null;
+          if (previewSettled || writePreviewDocumentFallback()) return;
+          // A slow srcdoc navigation may still be committing. Retry once after
+          // it settles; do not overwrite a document whose navigation is active.
+          if (!previewSettled && previewFallbackAttempts === 0) schedulePreviewFallback(900);
+        },delay);
+      }
       frame.addEventListener('error',function () {
-        failPreview('حدث خطأ أثناء تحميل المعاينة.');
+        if (!writePreviewDocumentFallback()) schedulePreviewFallback(0);
       },{once:true});
       var closeButton = toolbar.querySelector('[data-preview-close]');
       // Keep the action callable from touchend-only embedded browsers as well as click.
@@ -4361,6 +4446,11 @@
       // The overlay is a normal fixed body child; no native modal APIs are used.
       document.body.appendChild(dialog);
       frame.srcdoc = source;
+      // Some Android WebViews silently ignore srcdoc instead of committing it.
+      // If the frame remains on its empty document, write the same already-built
+      // report source into it once; this fallback is read-only and does not touch
+      // school data or the official state.
+      schedulePreviewFallback(1200);
       // Readiness polling covers browsers which silently drop iframe load events.
       previewPollTimer = root.setInterval(checkPreviewFrameReady,120);
       checkPreviewFrameReady();
