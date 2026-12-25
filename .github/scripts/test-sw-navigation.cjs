@@ -17,6 +17,10 @@ const cacheName = cacheNameMatch[1];
 const entries = new Map();
 const registered = {};
 const failingPaths = new Set();
+const fetchCounts = new Map();
+function requestCount(input) {
+  return fetchCounts.get(toUrl(input)) || 0;
+}
 
 function toUrl(input) {
   return new URL(typeof input === 'string' ? input : input.url, scope).href;
@@ -66,6 +70,7 @@ const self = {
 
 async function mockFetch(request) {
   const url = new URL(request.url);
+  fetchCounts.set(url.href, (fetchCounts.get(url.href) || 0) + 1);
   if (failingPaths.has(url.pathname)) throw new Error('Simulated offline network');
   return new Response('network:' + url.pathname, { status: 200 });
 }
@@ -108,6 +113,18 @@ async function navigate(path) {
   registered.install({ waitUntil(promise) { installPromise = promise; } });
   assert.ok(installPromise, 'Service Worker install must prepare its precache assets');
   await installPromise;
+
+  // A later worker installation must refresh the HTML shell, but it must not
+  // download the same versioned Exam Control bundle again.
+  const firstInstallCounts = new Map(examControlAssets.map(path => [toUrl(path), requestCount(path)]));
+  let secondInstallPromise;
+  registered.install({ waitUntil(promise) { secondInstallPromise = promise; } });
+  assert.ok(secondInstallPromise, 'A repeated Service Worker install must complete');
+  await secondInstallPromise;
+  for (const path of examControlAssets) {
+    assert.equal(requestCount(path), firstInstallCounts.get(toUrl(path)),
+      'An unchanged offline Exam Control asset must not be downloaded again: ' + path);
+  }
 
   const cssUrl = scope + 'exam-command.css?v=20261221-reserve-toast-layer-1';
   const dashboardCssUrl = scope + 'pearl-emerald-royale.css?v=20261220-dashboard-palette-2';
@@ -224,6 +241,38 @@ async function navigate(path) {
   assert.equal(await precachedFloorMonitorManager.text(), 'network:/student-absence-system/exam-command-floor-monitor-manager.js');
   assert.equal(await precachedReserveManager.text(), 'network:/student-absence-system/exam-command-reserve-manager.js');
   assert.equal(await precachedSpecialCommittee.text(), 'network:/student-absence-system/exam-command-special-committee.js');
+
+  // Cache hits for a fixed version are local; a changed version is fetched once
+  // and then becomes a cache hit for subsequent requests.
+  const beforeCoreCacheHit = requestCount(coreUrl);
+  let cachedCorePromise;
+  registered.fetch({
+    request: new Request(coreUrl),
+    respondWith(promise) { cachedCorePromise = promise; },
+    waitUntil() {}
+  });
+  const cachedCoreResponse = await cachedCorePromise;
+  assert.equal(cachedCoreResponse.status, 200);
+  assert.equal(requestCount(coreUrl), beforeCoreCacheHit, 'A cached versioned script must not hit the network again');
+
+  const upgradedCoreUrl = coreUrl.replace('20261214-science-directory-1', '20261225-test-version-2');
+  let upgradedCorePromise;
+  registered.fetch({
+    request: new Request(upgradedCoreUrl),
+    respondWith(promise) { upgradedCorePromise = promise; },
+    waitUntil() {}
+  });
+  const upgradedCoreResponse = await upgradedCorePromise;
+  assert.equal(upgradedCoreResponse.status, 200);
+  assert.equal(requestCount(upgradedCoreUrl), 1, 'A new asset version must be fetched once');
+  let upgradedCoreSecondPromise;
+  registered.fetch({
+    request: new Request(upgradedCoreUrl),
+    respondWith(promise) { upgradedCoreSecondPromise = promise; },
+    waitUntil() {}
+  });
+  await upgradedCoreSecondPromise;
+  assert.equal(requestCount(upgradedCoreUrl), 1, 'The same new asset version must subsequently load from cache');
 
   failingPaths.add(new URL(cssUrl).pathname);
   failingPaths.add(new URL(dashboardCssUrl).pathname);
