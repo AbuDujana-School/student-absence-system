@@ -4142,6 +4142,9 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   await servePrintAssetsFromCheckout(matrix64Page);
   await matrix64Page.setContent(result.printDocuments.matrix, { waitUntil: "load" });
   await matrix64Page.locator("#official-exam-print-root").waitFor();
+  // The report markup is semantic; the actual preview supplies its local
+  // @font-face rules and responsive A4 presentation stylesheet.
+  await matrix64Page.addStyleTag({ content:matrixPreviewCss });
   await matrix64Page.locator("#official-exam-print-root").evaluate((root, markup) => {
     root.innerHTML = markup;
   }, matrix64Markup);
@@ -7029,7 +7032,8 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
         const originalFrom = chain.from;
         chain.from = function (element) {
           const markup = element?.outerHTML || "";
-          if (markup.includes("om-reference-table") && markup.includes("om-page")) {
+          if ((markup.includes("om-reference-table") && markup.includes("om-page")) ||
+              markup.includes('id="print-area-pdf-export"')) {
             window.__officialPdfCapture = markup;
           }
           return originalFrom.call(this, element);
