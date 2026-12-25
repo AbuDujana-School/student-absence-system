@@ -120,6 +120,8 @@ jobs:
           node --check exam-command-core.js
           node --check exam-command-print-center.js
           node --check exam-command-pdf-export.js
+          node --check assets/vendor/jsafa-pdf-0.1.1.umd.js
+          node --check assets/vendor/pdf-lib-1.17.1.min.js
           node --check exam-command-cloud.js
           node --check exam-command-print-gates.js
           node --check exam-command-date-utils.js
