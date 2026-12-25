@@ -823,6 +823,38 @@ begin
     raise exception 'General administrator could not search the current student identity across historical classes: %',v_student_search;
   end if;
 
+  insert into public.students(id,class_name,student_name)
+  values
+    (990001,'2/9','محمد بن سالم للاختبار 990001'),
+    (990002,'10/2','محمد بن سالم للاختبار 990001');
+  v_student_search := public.academic_performance_search_students_scoped_v2(
+    'محمد سالم للاختبار 990001',null,30,
+    array['2/9'],array['اللغة العربية'],array['2/9'||chr(31)||'اللغة العربية']
+  );
+  if jsonb_array_length(v_student_search)<>1 or v_student_search->0->>'id'<>'990001' then
+    raise exception 'Partial search without the optional بن particle failed or crossed the authorized class scope: %',v_student_search;
+  end if;
+  v_student_search := public.academic_performance_search_students_scoped_v2(
+    'محمد سالم للاختبار 990001','3/9',30,
+    array['2/9'],array['اللغة العربية'],array['2/9'||chr(31)||'اللغة العربية']
+  );
+  if jsonb_array_length(v_student_search)<>0 then
+    raise exception 'An optional class filter escaped the caller class scope: %',v_student_search;
+  end if;
+  v_student_search := public.academic_performance_search_students_scoped_v2(
+    'محمد سالم للاختبار 990001',null,30,null,null,null
+  );
+  if jsonb_array_length(v_student_search)<>2 then
+    raise exception 'General administrator search did not include all current roster classes: %',v_student_search;
+  end if;
+  v_student_search := public.academic_performance_search_students_scoped_v2(
+    'بن',null,30,null,null,null
+  );
+  if jsonb_array_length(v_student_search)<>0 then
+    raise exception 'Searching only the optional بن particle must not return the full roster: %',v_student_search;
+  end if;
+  delete from public.students where id between 990001 and 990002;
+
   if not exists(select 1 from academic_performance.academic_imports where id=v_import_id and status='superseded') or
      not exists(select 1 from academic_performance.academic_imports where id=v_second_import_id and status='approved') then
     raise exception 'Replacement approval did not preserve and supersede the previous version';

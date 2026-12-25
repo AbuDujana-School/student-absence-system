@@ -202,6 +202,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261224030000_admin_beneficiary_scope_atomic_guard.sql
       - name: Add explicit assigned, first-teacher and manual academic read scopes
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261224050000_academic_performance_explicit_read_scopes.sql
+      - name: Enable optional class filtering and partial student name search
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261225133000_academic_performance_student_search_flexible_query.sql
       - name: Verify RLS, private source storage, immutable snapshots, RPC grants, matching, approval, identity and version replacement
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/academic_performance_schema_test.sql
       - name: Verify delegated read scope and legacy teacher write-grant isolation

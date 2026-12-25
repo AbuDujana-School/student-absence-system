@@ -281,11 +281,11 @@
 <section id="studentHistoryPanel" class="ap-card ap-history-panel">
  <div class="ap-card-title"><span class="ap-icon ap-icon-gold">◎</span><div><h3>السجل الأكاديمي المتصل للطالب</h3><p>تتبّع أداء الطالب عبر الصفوف التاسع والعاشر والحادي عشر والثاني عشر، مع الاحتفاظ بأسماء وشعب كل فترة كما سُجلت.</p></div></div>
  <div class="ap-history-search">
-  <label>الشعبة الحالية<select id="historyClass"><option value="">اختر الشعبة</option></select></label>
-  <label>اسم الطالب<input id="historyQuery" type="search" maxlength="120" placeholder="اكتب الاسم الكامل أو جزءاً منه" autocomplete="off"></label>
+  <label>تصفية اختيارية حسب الشعبة<select id="historyClass"><option value="">جميع الشعب المصرح بها</option></select></label>
+  <label>اسم الطالب<input id="historyQuery" type="search" maxlength="120" placeholder="اكتب جزءاً من الاسم، مثل: محمد سالم" autocomplete="off"></label>
   <button id="searchStudent" class="ap-primary" type="button">بحث عن الطالب</button>
  </div>
- <p class="ap-hint">يبحث النظام في دليل الشعبة المصرح بها، ثم يعرض السجل باستخدام هوية الطالب الداخلية؛ اختلاف الاسم أو انتقال الشعبة لا ينشئ ملفاً أكاديمياً جديداً.</p>
+ <p class="ap-hint">اكتب جزءاً من الاسم وستظهر النتائج تلقائياً دون الحاجة إلى اختيار الشعبة أولاً. يمكنك تضييق النتائج بتحديد شعبة اختيارياً؛ وتبقى النتائج والسجلات محكومة بنطاق صلاحيات حسابك مع الحفاظ على هوية الطالب الأكاديمية عبر انتقاله بين الصفوف.</p>
  <div id="historySearchResults" class="ap-history-results" aria-live="polite"></div>
  <div id="historyTimeline" class="ap-history-timeline" hidden>
   <div class="ap-history-toolbar"><div><strong id="historyStudentName">—</strong><span id="historyStudentCurrentClass"></span></div>

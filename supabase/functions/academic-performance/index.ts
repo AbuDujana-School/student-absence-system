@@ -1002,11 +1002,15 @@ async function handle(req:Request):Promise<Response>{
   }
   if(body.action==="student_search"){
    if(!scope.canView)return reply(403,{error:"لا تملك صلاحية البحث في دليل الطلاب."});
-   const className=String(body.class_name||"").trim(),query=String(body.query||"").trim();
-   if(!principal.isGeneralAdmin&&!canReadAcademicClass(scope,className))return reply(403,{error:"الشعبة خارج نطاق البحث المصرح به."});
+   const suppliedClass=String(body.class_name||"").trim(),className=suppliedClass||null;
+   const query=String(body.query||"").trim();
+   if(className&&!principal.isGeneralAdmin&&!canReadAcademicClass(scope,className))
+    return reply(403,{error:"الشعبة خارج نطاق البحث المصرح به."});
+   if(!principal.isGeneralAdmin&&(!Array.isArray(scope.classes)||scope.classes.length===0))
+    return reply(403,{error:"لا توجد شعب ضمن نطاق صلاحياتك للبحث."});
    if(query.length<2||query.length>120)return reply(400,{error:"اكتب حرفين على الأقل للبحث عن الطالب."});
-   const {data,error}=await db.rpc("academic_performance_search_students_scoped",{
-    p_class_name:className,p_query:query,p_limit:30,
+   const {data,error}=await db.rpc("academic_performance_search_students_scoped_v2",{
+    p_query:query,p_class_name:className,p_limit:30,
     p_allowed_class_names:principal.isGeneralAdmin?null:scope.classes,
     p_allowed_subject_names:principal.isGeneralAdmin?null:scope.subjects,
     p_allowed_class_subjects:principal.isGeneralAdmin?null:scope.classSubjects

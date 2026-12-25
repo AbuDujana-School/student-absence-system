@@ -22,6 +22,7 @@ test.afterAll(async()=>{if(server)await new Promise(resolve=>server.close(resolv
 
 test("selecting a student history fills the stable ID in the individual report",async({page})=>{
  const token="c".repeat(64),periodId="77777777-7777-4777-8777-777777777777",yearId="88888888-8888-4888-8888-888888888888";
+ let searchRequest=null;
  await page.addInitScript(value=>sessionStorage.setItem("abuDujana_appSession",value),token);
  await page.route("**/functions/v1/academic-performance",async route=>{
   if(route.request().method()==="OPTIONS"){await route.fulfill({status:204,headers:{"access-control-allow-origin":"*","access-control-allow-methods":"POST, OPTIONS","access-control-allow-headers":"authorization, apikey, content-type"}});return;}
@@ -34,7 +35,7 @@ test("selecting a student history fills the stable ID in the individual report",
     academic_periods:[{id:periodId,academic_year_id:yearId,term_code:"first",status:"active"}],
     academic_subjects:[{id:"subject-ar",name:"اللغة العربية",aliases:[],is_active:true}],school_classes:[],active_timetable:{id:"timetable"}}
   };
-  else if(body.action==="student_search")result={students:[{id:501,student_name:"طالبة تجريبية",class_name:"9/1"}]};
+  else if(body.action==="student_search"){searchRequest=body;result={students:[{id:501,student_name:"محمد بن سالم",class_name:"9/1"}]};}
   else if(body.action==="student_timeline")result={timeline:{
    student_id:501,current_student:{student_id:501,current_name:"طالبة تجريبية",current_class_name:"10/2"},
    total_count:1,next_offset:null,records:[{academic_year_label:"2026/2027",term_code:"first",class_name:"9/1",subject_name:"اللغة العربية",source_name_snapshot:"طالبة تجريبية",score:91,max_score:100,normalized_score:91,grade_label:"أ",result_status:"included",import_status:"approved"}]
@@ -44,10 +45,12 @@ test("selecting a student history fills the stable ID in the individual report",
   await route.fulfill({status:200,headers:{"access-control-allow-origin":"*","content-type":"application/json"},body:JSON.stringify(result)});
  });
  await page.goto(origin+"/academic-performance/academic-performance.html");
- await page.locator("#historyClass").selectOption("9/1");
- await page.locator("#historyQuery").fill("طالبة تجريبية");
- await page.getByRole("button",{name:"بحث عن الطالب"}).click();
- await page.getByRole("button",{name:/طالبة تجريبية/}).click();
+ await page.locator("#historyQuery").fill("محمد سالم");
+ await expect(page.locator(".ap-history-candidate")).toHaveCount(1);
+ expect(searchRequest?.class_name).toBeNull();
+ expect(searchRequest?.query).toBe("محمد سالم");
+ await expect(page.locator(".ap-history-candidate")).toContainText("محمد بن سالم");
+ await page.locator(".ap-history-candidate").click();
  await expect(page.locator("#useStudentForReport")).toBeVisible();
  await page.locator("#useStudentForReport").click();
  await expect(page.locator("#reportType")).toHaveValue("student_profile");
@@ -280,7 +283,7 @@ test("delegated read-only student history preserves results from grades 9 throug
   if(body.action==="bootstrap")result={
    principal:{type:"custom",name:"نائب المدير",is_general_admin:false},
    capabilities:{can_view:true,can_view_schoolwide:true,can_view_grade_toppers:true,can_import:false,can_approve:false,can_manage_access:false},
-   scope:{classes:["1/9","1/10","1/11","1/12"],subjects:["اللغة العربية"],class_subjects:[
+   scope:{classes:["1/12","1/10","1/9","1/11"],subjects:["اللغة العربية"],class_subjects:[
     "1/9\u001fاللغة العربية","1/10\u001fاللغة العربية","1/11\u001fاللغة العربية","1/12\u001fاللغة العربية"]},
    archive:{academic_years:[{id:"year-2026",label:"2026/2027",status:"active"}],
     academic_periods:[{id:"period-first",academic_year_id:"year-2026",term_code:"first",status:"approved"},
@@ -310,6 +313,9 @@ test("delegated read-only student history preserves results from grades 9 throug
   await route.fulfill({status:200,headers:{"access-control-allow-origin":"*","content-type":"application/json"},body:JSON.stringify(result)});
  });
  await page.goto(origin+"/academic-performance/academic-performance.html");
+ await expect(page.locator("#historyClass option")).toHaveCount(5);
+ const historyClassOptions=await page.locator("#historyClass option").evaluateAll(options=>options.map(option=>option.value));
+ expect(historyClassOptions).toEqual(["","1/9","1/10","1/11","1/12"]);
  await page.locator("#loadPeriodAnalytics").click();
  await expect(page.locator("#periodAnalyticsMetrics .ap-review-metric")).toHaveCount(6);
  await expect(page.locator("#periodRiskList")).toContainText("طالب متعثر");
