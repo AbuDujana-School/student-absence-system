@@ -1,5 +1,6 @@
 import {
   authorizeAppDataOperation,
+  offlineCredentialReadScope,
   projectAppDataRow,
   validateAppDataWriteRows,
 } from "./app_data_gateway_policy.ts";
@@ -124,7 +125,11 @@ Deno.test("additional administrators use explicit data permissions and never inh
   };
   const scope = { allowedClasses: ["5/1"] };
   assertEquals(authorizeAppDataOperation(additional, "students", "read", { class_name: "5/1" }, scope), true);
-  assertEquals(authorizeAppDataOperation(additional, "teachers", "read", { name: "Teacher B" }, scope), true);
+  assertEquals(authorizeAppDataOperation(additional, "teachers", "read", { name: "Teacher B" }, scope), false);
+  assertEquals(authorizeAppDataOperation(additional, "teachers", "read", { name: "Tester1" }, scope), true);
+  assertEquals(authorizeAppDataOperation(
+    additional, "teachers", "read", null, { allowedClasses: [], teacherDirectory: true }
+  ), true);
   assertEquals(authorizeAppDataOperation(additional, "attendance", "read", { class_name: "5/1" }, scope), true);
   assertEquals(authorizeAppDataOperation(additional, "behaviors", "read", { class_name: "5/1" }, scope), false);
   assertEquals(authorizeAppDataOperation(additional, "duty_reports", "read", { class_name: "5/1" }, scope), false);
@@ -161,6 +166,11 @@ Deno.test("delegated full administrator keeps teacher identity while receiving s
   assertEquals(authorizeAppDataOperation(delegated, "students", "write", { class_name: "5/1", student_name: "Student A" }), true);
   assertEquals(authorizeAppDataOperation(delegated, "teachers", "write", { name: "Teacher B", role: "teacher" }), true);
   assertEquals(authorizeAppDataOperation(delegated, "attendance", "read", { class_name: "5/1" }), true);
+  assertEquals(authorizeAppDataOperation(delegated, "teachers", "read", { name: "Peer Teacher" }), false);
+  assertEquals(authorizeAppDataOperation(delegated, "teachers", "read", { name: "Tester1" }), true);
+  assertEquals(authorizeAppDataOperation(
+    delegated, "teachers", "read", null, { allowedClasses: [], teacherDirectory: true }
+  ), true);
   assertEquals(authorizeAppDataOperation(delegated, "school_settings", "read", null), false);
   assertEquals(authorizeAppDataOperation(delegated, "school_settings", "write", { key: "admin_pin", value: {} }), false);
   assertEquals(authorizeAppDataOperation(delegated, "students", "delete", { class_name: "5/1" }), false);
@@ -222,4 +232,73 @@ Deno.test("duty report reads require a manager grant or the teacher's own duty-r
   assertEquals(authorizeAppDataOperation(unauthorizedCustom, "duty_reports", "read", row), false);
   assertEquals(authorizeAppDataOperation(additionalWithoutDutyManagement, "duty_reports", "read", row), false);
   assertEquals(authorizeAppDataOperation(authorizedCustomManager, "duty_reports", "read", row), true);
+});
+
+Deno.test("generic settings reads expose only duty configuration and custom categories", () => {
+  const teacher = { type: "teacher" as const, name: "Teacher A", permissions: {} };
+  const admin = { type: "admin" as const, adminScope: "general" as const, name: "مدير النظام العام" };
+  for (const principal of [teacher, admin]) {
+    assertEquals(authorizeAppDataOperation(principal, "school_settings", "read", { key: "duty_module" }), true);
+    assertEquals(authorizeAppDataOperation(principal, "school_settings", "read", { key: "custom_categories" }), true);
+    assertEquals(authorizeAppDataOperation(principal, "school_settings", "read", { key: "admin_pin", value: { hash: "secret" } }), false);
+    assertEquals(authorizeAppDataOperation(principal, "school_settings", "read", { key: "timetable" }), false);
+  }
+  assertEquals(authorizeAppDataOperation(teacher, "school_settings", "write", { key: "duty_module", value: {} }), false);
+  assertEquals(authorizeAppDataOperation(admin, "school_settings", "write", { key: "duty_module", value: {} }), true);
+});
+
+Deno.test("trusted teacher-directory scope exposes safe staff metadata without PIN verifiers", () => {
+  const teacher = { type: "teacher" as const, name: "Teacher A", permissions: {} };
+  const directoryScope = { allowedClasses: [], teacherDirectory: true };
+  assertEquals(authorizeAppDataOperation(teacher, "teachers", "read", null, directoryScope), true);
+  assertEquals(authorizeAppDataOperation(teacher, "teachers", "read", { name: "Teacher B" }), false);
+  assertEquals(projectAppDataRow("teachers", {
+    name: "Teacher B", role: "teacher", pin_hash: "secret-hash", pin_salt: "secret-salt",
+    permissions: { duty: true, auth_token: "secret-token" }, must_change_pin: true,
+  }), {
+    name: "Teacher B", role: "teacher", permissions: { duty: true }, must_change_pin: true,
+  });
+});
+
+Deno.test("offline credential snapshots expose the school cache only to the General System Administrator", () => {
+  assertEquals(offlineCredentialReadScope({
+    type: "admin", adminScope: "general", name: "مدير النظام العام",
+  }), "school");
+  assertEquals(offlineCredentialReadScope({
+    type: "teacher", name: "Teacher A", permissions: { admin: true, teachers: true },
+  }), "self");
+  assertEquals(offlineCredentialReadScope({
+    type: "teacher", name: "Teacher B", permissions: {},
+  }), "self");
+  assertEquals(offlineCredentialReadScope({
+    type: "custom", name: "Custom A", permissions: { users: true },
+  }), "self");
+  assertEquals(offlineCredentialReadScope({
+    type: "admin", adminScope: "additional", name: "Additional Admin",
+  }), "self");
+  assertEquals(offlineCredentialReadScope({
+    type: "admin", adminScope: "general", name: "Wrong Admin Name",
+  }), null);
+  assertEquals(offlineCredentialReadScope(null), null);
+});
+
+Deno.test("all administrator roles require a trusted teacher-directory scope for schoolwide reads", () => {
+  const principals = [
+    { type: "admin" as const, adminScope: "general" as const, name: "مدير النظام العام", permissions: {} },
+    { type: "admin" as const, adminScope: "additional" as const, name: "Directory Admin", permissions: { teachers: true, users: true } },
+    { type: "teacher" as const, name: "Delegated Admin", permissions: { admin: true, teachers: true } },
+    { type: "custom" as const, name: "Custom Directory Admin", permissions: { users: true } },
+  ];
+  for (const principal of principals) {
+    assertEquals(authorizeAppDataOperation(principal, "teachers", "read", null), false);
+    assertEquals(authorizeAppDataOperation(principal, "teachers", "read", { name: "Peer Teacher" }), false);
+    assertEquals(authorizeAppDataOperation(principal, "teachers", "read", { name: principal.name }), true);
+    assertEquals(authorizeAppDataOperation(
+      principal,
+      "teachers",
+      "read",
+      null,
+      { allowedClasses: [], teacherDirectory: true },
+    ), true);
+  }
 });

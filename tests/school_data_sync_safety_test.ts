@@ -351,16 +351,22 @@ Deno.test("mixed dirty edits and queued deletions remain separately visible", ()
 });
 
 
-Deno.test("an empty successful permission-gateway response never falls back to direct teacher REST", () => {
+Deno.test("teacher permission refresh never reads the teachers table through public REST", () => {
   const refresh = section("async function refreshActiveUserPermissions()", "async function finalizeLoginState()");
-  assert(refresh.includes("let allowLegacyFallback = !token"), "Legacy fallback must be disabled whenever an app session token exists");
-  assert(refresh.includes("allowLegacyFallback = false"), "A successful gateway response must permanently disable legacy fallback for this request");
-  assert(refresh.includes("allowLegacyFallback = true"), "Only an explicitly unsupported legacy deployment may re-enable fallback");
-  assert(refresh.includes("if (!data && allowLegacyFallback)"), "A missing teacher row after a successful gateway response must not trigger direct REST");
-  assert(refresh.includes("if (!isLegacyAuthEndpointUnavailable(gatewayError)) throw gatewayError"), "Expired or denied gateway sessions must fail closed without direct REST fallback");
-  const gatewaySuccess = refresh.indexOf("allowLegacyFallback = false");
-  const directRead = refresh.indexOf("sb.from('teachers')");
-  assert(gatewaySuccess >= 0 && directRead > gatewaySuccess, "Direct teacher REST must be gated behind explicit legacy compatibility only");
+  assert(refresh.includes("if (!token) return;"), "Missing secure sessions must preserve cached permissions without a public REST fallback");
+  assert(refresh.includes("action: 'app_data_gateway_read'"), "Permission refresh must use the authenticated app-data gateway");
+  assert(refresh.includes("table: 'teachers'"), "Permission refresh must request only the teacher metadata route");
+  assert(refresh.includes("result.rows.find(row => row?.name === user.name)"), "Permission refresh must select the signed-in account only");
+  assert(!refresh.includes("sb.from('teachers')"), "No legacy direct teacher REST read may remain in permission refresh");
+  assert(!refresh.includes("isLegacyAuthEndpointUnavailable"), "An outdated Edge Function must not re-enable public REST for permissions");
+});
+
+Deno.test("teacher permission preservation before account writes uses only the authenticated directory gateway", () => {
+  const save = section("async function saveSystemDataToCloud(", "function updateSyncStatus(");
+  assert(save.includes("fetchAllPaginated('teachers', 'name,permissions')"), "Server-managed Student Affairs permissions must be read through the app-session gateway");
+  assert(save.includes("canReadTeacherDirectory(activeUser)"), "Writes outside the current account require an explicitly authorized teacher-directory read");
+  assert(save.includes("editsOutsideOwnAccount || ownRowMissing"), "An incomplete permission view must abort account writes before changing any server rows");
+  assert(!save.includes(".from('teachers')"), "No direct teacher REST permission lookup may remain in the upload path");
 });
 
 
@@ -428,8 +434,8 @@ Deno.test("verified secure sessions reuse server-returned permissions without a 
   const gatewayRead = refresh.indexOf("action: 'app_data_gateway_read'");
   assert(securePrincipal >= 0 && gatewayRead > securePrincipal, "Verified server permissions must be reused before the legacy gateway refresh");
   assert(refresh.includes("securePrincipal?.name === user.name && securePrincipal?.type === user.type"), "Only the matching verified principal may bypass the duplicate read");
-  assert(refresh.includes("let allowLegacyFallback = !token"), "Legacy sessions must retain their compatibility fallback");
-  assert(refresh.includes("if (!data && allowLegacyFallback)"), "Legacy sessions must retain the existing permissions refresh path");
+  assert(refresh.includes("if (!token) return;"), "A session without a verified token must preserve cached permissions without a direct REST fallback");
+  assert(!refresh.includes("sb.from('teachers')"), "Permission refresh must never bypass the authenticated gateway");
 
   const restore = section("async function checkExistingSession()", "async function handleUserLogin(");
   assert(restore.indexOf("appAuthSession = { token: appToken") < restore.indexOf("await finalizeLoginState()"), "A restored secure session must be verified before permissions are reused");
@@ -466,16 +472,25 @@ Deno.test("reconnect restores cloud readiness before retrying or manually upload
 });
 
 
-Deno.test("cloud sync fetches only the columns consumed by the local school snapshot", () => {
+Deno.test("cloud sync uses safe teacher and settings projections while preserving offline login verifiers", () => {
   const load = section("async function loadSystemDataFromCloud()", "async function saveSystemDataToCloud(");
   const projections = [
-    "const teachers = shouldLoad('teachers') ? await fetchAllPaginated('teachers', 'name,role,pin_hash,pin_salt,permissions,must_change_pin') : null",
+    "const teachers = shouldLoad('teachers') ? await fetchAllPaginated('teachers', 'name,role,permissions,must_change_pin') : null",
     "const attendance = shouldLoad('attendance') ? await fetchAllPaginated('attendance', 'record_key,date_str,class_name,teacher_name,period,records,updated_at') : null",
     "const behaviors = shouldLoad('behaviors') ? await fetchAllPaginated('behaviors', 'record_key,date_str,class_name,teacher_name,period,records,updated_at') : null",
     "const settings = shouldLoad('school_settings') ? await fetchAllPaginated('school_settings', 'key,value') : null",
     "const dutyReports = shouldLoad('duty_reports') ? await fetchAllPaginated('duty_reports', 'id,date_str,day_num,period,class_name,subject,teacher_name,reported_by,status,reviewed_by,reviewed_at,created_at') : null",
   ];
   for (const projection of projections) assert(load.includes(projection), "Missing narrow cloud projection: " + projection);
+  assert(!load.includes("fetchAllPaginated('teachers', 'name,role,pin_hash,pin_salt"), "PIN verifiers must never use the generic teacher read");
+  assert(load.includes("if (shouldLoad('teachers'))"), "Each authenticated principal must refresh its authorized offline credential snapshot");
+  assert(load.includes('action: "app_offline_login_credentials_read"'), "Offline credentials must use the dedicated authenticated server action");
+  assert(load.includes("hasCompleteOfflineCredentialSnapshot(teachers, offlineCredentialSnapshot, activeUser)"), "The client must validate schoolwide versus self-only verifier completeness before replacing local credentials");
+  const validator = section("function hasCompleteOfflineCredentialSnapshot(", "// Build verifier lookups");
+  assert(validator.includes("new Set([String(principal.name).trim()])"), "Non-general-admin principals may cache only their own verifier");
+  assert(validator.includes("return snapshot.admin_pin == null"), "Non-general-admin snapshots must never carry the administrator PIN verifier");
+  assert(load.includes("buildOfflineCredentialByName(teachersData, offlineCredentialSnapshot, db)"), "Directory refresh must merge only trusted or already-cached verifiers");
+  assert(load.includes("mergeOwnTeacherDirectoryRow(teachersData, activeUser, db, offlineCredentialByName)"), "Non-directory readers must preserve other shared-device account caches");
   const recordMappings = load.slice(load.indexOf("if (shouldLoad('attendance'))"), load.indexOf("mergeDirtyLocalState"));
   assert((recordMappings.match(/date: r\.date_str/g) || []).length === 2, "Attendance and behavior snapshots must both retain their date_str value");
   for (const table of ["teachers", "attendance", "behaviors", "school_settings", "duty_reports"]) {

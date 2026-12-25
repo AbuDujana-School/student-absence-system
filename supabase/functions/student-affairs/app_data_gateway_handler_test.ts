@@ -91,13 +91,20 @@ Deno.test("attendance and behavior use separate server-side class grants", async
   assertEquals(behaviorCalls.some(([name]) => name === "from"), false);
 });
 
-Deno.test("admin settings query excludes admin_pin before data is returned", async () => {
+Deno.test("generic settings reads return only safe synchronization keys and exclude admin_pin", async () => {
   const admin = { type: "admin" as const, adminScope: "general" as const, name: "مدير النظام العام", permissions: {} };
-  const { deps, calls } = fixture({ principal: admin, session: { principal: { type: "admin", name: admin.name } }, rows: [{ key: "duty_module", value: true }] });
+  const safeRows = [
+    { key: "duty_module", value: true },
+    { key: "custom_categories", value: [] },
+  ];
+  const { deps, calls } = fixture({ principal: admin, session: { principal: { type: "admin", name: admin.name } }, rows: safeRows });
   const response = await request({ table: "school_settings" }, deps);
   assertEquals(response.status, 200);
-  assert(calls.some(([name, column, value]) => name === "neq" && column === "key" && value === "admin_pin"));
-  assertEquals((await body(response)).rows, [{ key: "duty_module", value: true }]);
+  assert(calls.some(([name, column, values]) =>
+    name === "in" && column === "key" &&
+    Array.isArray(values) && values.join() === "duty_module,custom_categories"
+  ));
+  assertEquals((await body(response)).rows, safeRows);
 });
 
 Deno.test("date and pagination validation reject malformed requests before database reads", async () => {
@@ -150,17 +157,27 @@ Deno.test("full page returns a continuation offset while a short page ends pagin
 });
 
 
-Deno.test("additional administrator reads only explicitly granted gateway tables", async () => {
-  const additional = { type: "admin" as const, adminScope: "additional" as const, name: "Tester1", permissions: { teachers: true, students: true } };
-  const { deps, calls } = fixture({ principal: additional, rows: [{ name: "Teacher B", role: "teacher" }] });
+Deno.test("additional administrator without directory grant reads only the signed-in teacher row", async () => {
+  const additional = { type: "admin" as const, adminScope: "additional" as const, name: "Tester1", permissions: { students: true } };
+  const { deps, calls } = fixture({ principal: additional, rows: [{ name: "Tester1", role: "teacher" }] });
   const response = await request({ table: "teachers" }, deps);
   assertEquals(response.status, 200);
-  assertEquals(calls.some(([name, column]) => name === "eq" && column === "name"), false);
+  assert(calls.some(([name, column, value]) =>
+    name === "eq" && column === "name" && value === "Tester1"
+  ));
+  assertEquals((await body(response)).rows, [{ name: "Tester1", role: "teacher" }]);
 
-  const { deps: settingsDeps, calls: settingsCalls } = fixture({ principal: additional });
+  const { deps: settingsDeps, calls: settingsCalls } = fixture({
+    principal: additional,
+    rows: [{ key: "duty_module", value: true }],
+  });
   const settings = await request({ table: "school_settings" }, settingsDeps);
-  assertEquals(settings.status, 403);
-  assertEquals(settingsCalls.some(([name]) => name === "from"), false);
+  assertEquals(settings.status, 200);
+  assert(settingsCalls.some(([name, column, values]) =>
+    name === "in" && column === "key" &&
+    Array.isArray(values) && values.join() === "duty_module,custom_categories"
+  ));
+  assert(settingsCalls.some(([name, table]) => name === "from" && table === "school_settings"));
 });
 
 Deno.test("duty management reads schoolwide logs while daily-duty reporters are filtered to their own submissions", async () => {
@@ -334,4 +351,108 @@ Deno.test("general administrator reads schoolwide students, attendance, and beha
       `general administrator must query ${table} after resolving the class directory`);
     assertEquals((await body(response)).rows.length, 1);
   }
+});
+
+Deno.test("authorized teacher-directory requests return safe staff metadata without PIN material", async () => {
+  const directoryAdmin = {
+    type: "admin" as const,
+    adminScope: "additional" as const,
+    name: "Directory Admin",
+    permissions: { teachers: true },
+  };
+  const { deps, calls } = fixture({
+    principal: directoryAdmin,
+    session: { principal: { type: "admin", name: directoryAdmin.name } },
+    rows: [
+      { name: "Teacher A", role: "teacher", pin_hash: "never-return", pin_salt: "never-return", permissions: { duty: true, refresh_token: "never-return" } },
+      { name: "Teacher B", role: "teacher", pin_hash: "never-return", pin_salt: "never-return", permissions: { attendance: true } },
+    ],
+  });
+  const response = await request({ table: "teachers", teacher_directory: true }, deps);
+  assertEquals(response.status, 200);
+  assertEquals(calls.some(([name, column]) => name === "eq" && column === "name"), false);
+  assertEquals((await body(response)).rows, [
+    { name: "Teacher A", role: "teacher", permissions: { duty: true } },
+    { name: "Teacher B", role: "teacher", permissions: { attendance: true } },
+  ]);
+});
+
+Deno.test("teacher-directory flag is limited to teachers and denied without an explicit directory grant", async () => {
+  const wrongTable = fixture();
+  const wrongTableResponse = await request({ table: "students", teacher_directory: true }, wrongTable.deps);
+  assertEquals(wrongTableResponse.status, 400);
+  assertEquals(wrongTable.calls.some(([name]) => name === "from"), false);
+
+  const ordinaryTeacher = fixture();
+  const denied = await request({ table: "teachers", teacher_directory: true }, ordinaryTeacher.deps);
+  assertEquals(denied.status, 403);
+  assertEquals(ordinaryTeacher.calls.some(([name]) => name === "from"), false);
+});
+
+Deno.test("ordinary teacher directory reads are filtered to the signed-in account", async () => {
+  const { deps, calls } = fixture({ rows: [{ name: "Teacher A", role: "teacher", permissions: { duty: true } }] });
+  const response = await request({ table: "teachers" }, deps);
+  assertEquals(response.status, 200);
+  assert(calls.some(([name, column, value]) => name === "eq" && column === "name" && value === "Teacher A"));
+});
+
+Deno.test("delegated administrators receive only their own teacher row unless directory scope is explicitly requested", async () => {
+  const directoryAdmin = {
+    type: "admin" as const,
+    adminScope: "additional" as const,
+    name: "Directory Admin",
+    permissions: { teachers: true },
+  };
+  const { deps, calls } = fixture({
+    principal: directoryAdmin,
+    session: { principal: { type: "admin", name: directoryAdmin.name } },
+    // The fixture returns rows without applying query filters; keep only the
+    // matching row here and assert that the handler adds the server-side filter.
+    rows: [
+      { name: "Directory Admin", role: "teacher", permissions: { teachers: true } },
+    ],
+  });
+  const response = await request({ table: "teachers", limit: 1 }, deps);
+  assertEquals(response.status, 200);
+  assert(calls.some(([name, column, value]) =>
+    name === "eq" && column === "name" && value === "Directory Admin"
+  ));
+  assertEquals((await body(response)).rows, [
+    { name: "Directory Admin", role: "teacher", permissions: { teachers: true } },
+  ]);
+});
+
+Deno.test("general administrator must explicitly request the safe teacher directory", async () => {
+  const admin = {
+    type: "admin" as const,
+    adminScope: "general" as const,
+    name: "مدير النظام العام",
+    permissions: {},
+  };
+  const { deps, calls } = fixture({
+    principal: admin,
+    session: { principal: { type: "admin", name: admin.name } },
+    rows: [],
+  });
+  const response = await request({ table: "teachers", limit: 1 }, deps);
+  assertEquals(response.status, 200);
+  assert(calls.some(([name, column, value]) =>
+    name === "eq" && column === "name" && value === "مدير النظام العام"
+  ));
+  assertEquals((await body(response)).rows, []);
+});
+
+Deno.test("generic school-settings reads are restricted to non-credential synchronization keys", async () => {
+  const { deps, calls } = fixture({
+    rows: [
+      { key: "duty_module", value: {} },
+      { key: "custom_categories", value: [] },
+    ],
+  });
+  const response = await request({ table: "school_settings" }, deps);
+  assertEquals(response.status, 200);
+  assert(calls.some(([name, column, values]) =>
+    name === "in" && column === "key" &&
+    Array.isArray(values) && values.join() === "duty_module,custom_categories"
+  ));
 });

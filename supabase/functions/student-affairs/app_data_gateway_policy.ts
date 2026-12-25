@@ -16,6 +16,19 @@ export type AppDataPrincipal = {
   permissions?: Record<string, unknown>;
   adminScope?: "general" | "additional";
 };
+
+export type OfflineCredentialReadScope = "school" | "self" | null;
+
+/** Only the General System Administrator may refresh the shared-device school credential cache. */
+export function offlineCredentialReadScope(principal: AppDataPrincipal | null): OfflineCredentialReadScope {
+  if (!principal || !principal.name?.trim()) return null;
+  if (principal.type === "admin") {
+    if (principal.adminScope === "general" && principal.name === "مدير النظام العام") return "school";
+    if (principal.adminScope === "additional") return "self";
+    return null;
+  }
+  return principal.type === "teacher" || principal.type === "custom" ? "self" : null;
+}
 export type AppDataScope = {
   /** General class/roster scope: active timetable plus explicit school-affairs grants. */
   allowedClasses: readonly string[];
@@ -25,6 +38,8 @@ export type AppDataScope = {
   allowedBehaviorClasses?: readonly string[];
   /** Trusted server-derived scope for reads explicitly requested by an authorized admin-records-center session. */
   adminRecordsCenter?: boolean;
+  /** Trusted server-derived flag for a principal explicitly authorized to view safe staff-directory metadata. */
+  teacherDirectory?: boolean;
 };
 
 const TABLE_FIELDS: Record<AppDataTable, readonly string[]> = {
@@ -87,12 +102,28 @@ export function authorizeAppDataOperation(
   if (operation === "delete") return false;
 
   if (table === "school_settings") {
-    // Only the general administrator can read or change settings; PIN records
-    // remain isolated behind dedicated authentication actions.
-    if (!isGeneralAdmin || (isRecord(row) && row.key === "admin_pin")) return false;
-    if (operation === "read" && row === null) return true;
-    if (operation === "write") return isRecord(row) && (row.key === "duty_module" || row.key === "custom_categories");
-    return true;
+    // Generic synchronization exposes only the two non-credential settings
+    // required by the offline app. PINs and administrative configuration use
+    // dedicated server actions with their own authorization checks.
+    if (isRecord(row) && row.key === "admin_pin") return false;
+    if (operation === "read") return isRecord(row) &&
+      (row.key === "duty_module" || row.key === "custom_categories");
+    if (operation === "write") return isGeneralAdmin && isRecord(row) &&
+      (row.key === "duty_module" || row.key === "custom_categories");
+    return false;
+  }
+
+  // Even full/delegated administrators get only their own teacher row by
+  // default. A schoolwide directory is a separate operation granted only by
+  // the trusted server-derived teacherDirectory scope from the HTTP handler.
+  if (table === "teachers") {
+    // Preserve the existing schoolwide write path for the General and delegated
+    // full administrators. Reads stay self-only unless the HTTP handler grants
+    // the explicit, server-derived directory scope.
+    if (operation === "write") return isFullAdmin;
+    if (operation !== "read") return false;
+    return scope?.teacherDirectory === true ||
+      (isRecord(row) && String(row.name || "") === principal.name);
   }
 
   if (isFullAdmin) return true;
@@ -108,12 +139,6 @@ export function authorizeAppDataOperation(
     return classes.size > 0 && (table === "classes"
       ? (row === null || (isRecord(row) && classes.has(String(row.name || ""))))
       : (row === null || classes.has(className)));
-  }
-
-  if (table === "teachers") {
-    return operation === "read" && (isAdditionalAdmin
-      ? permissions.teachers === true || permissions.users === true
-      : isRecord(row) && String(row.name || "") === principal.name);
   }
 
   if (table === "attendance" || table === "behaviors") {
