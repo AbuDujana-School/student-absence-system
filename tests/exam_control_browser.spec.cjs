@@ -7330,7 +7330,7 @@ test("all populated official reports download PDF files on a mobile viewport", a
   test.setTimeout(240000);
   await page.setViewportSize({ width:390, height:844 });
   await page.clock.setFixedTime(new Date("2026-12-20T04:00:00.000Z"));
-  await openExam(page, { role:"admin", payload:buildPrintCenterPayload() });
+  await openExam(page, { role:"admin", payload:buildPrintCenterPayload(), workspaceMode:false });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout:15000 });
   // Add one approved correction-release row so the release PDF is populated,
   // not merely an empty report shell.
@@ -7349,11 +7349,22 @@ test("all populated official reports download PDF files on a mobile viewport", a
       throw new Error("The release fixture decision did not produce a printable approved row: " +
         JSON.stringify({pending,approved}));
     }
+    const printableHtml = ExamOfficialPrintCenter.releaseHtml([approved.examDate]);
+    if (!printableHtml || !printableHtml.includes("كشف تفريغ المواد للتصحيح")) {
+      throw new Error("The approved release fixture is not available to the release-report renderer: " +
+        JSON.stringify({approved, htmlLength:printableHtml?.length || 0}));
+    }
     window.__mobileReleasePdfFixture = { key:approved.key, subject:approved.subject,
-      stage:approved.stage, examDate:approved.examDate, releaseDate:approved.releaseDate };
+      stage:approved.stage, examDate:approved.examDate, releaseDate:approved.releaseDate,
+      printableHtmlLength:printableHtml.length };
   });
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
+  const releaseExamDate = await page.evaluate(() => window.__mobileReleasePdfFixture.examDate);
+  const printDateOptions = await page.locator("#official-print-date-from option").evaluateAll(options =>
+    options.map(option => option.value).filter(Boolean)
+  );
+  expect(printDateOptions).toContain(releaseExamDate);
   await page.evaluate(() => {
     window.__mobilePdfBlobLog = [];
     const nativeCreateObjectURL = URL.createObjectURL.bind(URL);
