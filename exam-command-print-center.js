@@ -4473,6 +4473,66 @@
     return withPrintDataSnapshot(function () { return printOfficialFromSnapshot(kind); });
   }
 
+  function printMobilePdfDocument(source, documentTitle) {
+    var popup = null;
+    try { popup = root.open('', '_blank'); } catch (_) {}
+    if (!popup) {
+      notify('منع المتصفح فتح صفحة الطباعة PDF. اسمح بالنوافذ المنبثقة لهذا الموقع ثم أعد المحاولة.','error');
+      return false;
+    }
+    var released = false;
+    var releasePrintLock = function () {
+      if (released) return;
+      released = true;
+      printing = false;
+      if (releasePrintLock.timer !== null) {
+        root.clearTimeout(releasePrintLock.timer);
+        releasePrintLock.timer = null;
+      }
+    };
+    releasePrintLock.timer = null;
+    printing = true;
+    try {
+      popup.document.open();
+      popup.document.write(source);
+      popup.document.close();
+      popup.document.title = documentTitle;
+      try {
+        popup.addEventListener('afterprint', function () {
+          releasePrintLock();
+          try { popup.close(); } catch (_) {}
+        }, { once:true });
+      } catch (_) {}
+      releasePrintLock.timer = root.setTimeout(releasePrintLock,90000);
+      var startPrint = function () {
+        if (released || popup.closed) { releasePrintLock(); return; }
+        try {
+          popup.focus();
+          popup.print();
+        } catch (error) {
+          releasePrintLock();
+          notify('تعذر فتح خدمة الطباعة في المتصفح: ' + val(error && error.message || error),'error');
+        }
+      };
+      try {
+        var fontsReady = popup.document.fonts && popup.document.fonts.ready;
+        if (fontsReady && typeof fontsReady.then === 'function') {
+          fontsReady.then(startPrint,startPrint);
+        } else {
+          startPrint();
+        }
+      } catch (_) {
+        startPrint();
+      }
+      return true;
+    } catch (error) {
+      releasePrintLock();
+      try { popup.close(); } catch (_) {}
+      notify('تعذر تجهيز مستند PDF: ' + val(error && error.message || error),'error');
+      return false;
+    }
+  }
+
   function printOfficialFromSnapshot(kind) {
     if (printing) return false;
     // On phones, open the visible preview; mobile browsers may ignore print()
@@ -4481,7 +4541,9 @@
     try {
       mobilePrint = !!(root.matchMedia && root.matchMedia('(max-width: 700px)').matches);
     } catch (_) {}
-    if (mobilePrint) return previewOfficial(kind);
+    // The preview button owns the HTML modal. The print button must remain a
+    // separate action on phones and open the generated document in the browser's
+    // native PDF/print flow instead of silently turning into a preview.
     var dates = printDatesFromControls();
     if (!dates.length) { notify('لا توجد أيام اختبارات فعلية ضمن نطاق الطباعة المحدد.'); return false; }
     var access = accessGate(kind);
@@ -4520,6 +4582,7 @@
       : '@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:'+margin+';}@media print{@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:'+margin+';}}';
     
     var source = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+'<title>'+esc(documentTitle)+'</title><style>'+pageRules+printCss()+'</style></head><body class="exam-official-print-mode"><main id="'+ROOT_ID+'" class="official-print-root" dir="rtl">'+html+'</main></body></html>';
+    if (mobilePrint) return printMobilePdfDocument(source, documentTitle);
     var cleaned = false;
     var printStarted = false;
     var printFontsPending = false;
