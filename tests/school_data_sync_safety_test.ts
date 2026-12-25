@@ -477,9 +477,12 @@ Deno.test("cloud sync uses safe teacher and settings projections while preservin
   ];
   for (const projection of projections) assert(load.includes(projection), "Missing narrow cloud projection: " + projection);
   assert(!load.includes("fetchAllPaginated('teachers', 'name,role,pin_hash,pin_salt"), "PIN verifiers must never use the generic teacher read");
-  assert(load.includes("if (shouldLoad('teachers') && isGeneralAdminUser(activeUser))"), "Only the general administrator may refresh the complete offline credential snapshot");
+  assert(load.includes("if (shouldLoad('teachers'))"), "Each authenticated principal must refresh its authorized offline credential snapshot");
   assert(load.includes('action: "app_offline_login_credentials_read"'), "Offline credentials must use the dedicated authenticated server action");
-  assert(load.includes("hasCompleteOfflineCredentialSnapshot(teachers, offlineCredentialSnapshot)"), "An incomplete offline verifier snapshot must abort before replacing local credentials");
+  assert(load.includes("hasCompleteOfflineCredentialSnapshot(teachers, offlineCredentialSnapshot, activeUser)"), "The client must validate schoolwide versus self-only verifier completeness before replacing local credentials");
+  const validator = section("function hasCompleteOfflineCredentialSnapshot(", "// Build verifier lookups");
+  assert(validator.includes("new Set([String(principal.name).trim()])"), "Non-general-admin principals may cache only their own verifier");
+  assert(validator.includes("return snapshot.admin_pin == null"), "Non-general-admin snapshots must never carry the administrator PIN verifier");
   assert(load.includes("buildOfflineCredentialByName(teachersData, offlineCredentialSnapshot, db)"), "Directory refresh must merge only trusted or already-cached verifiers");
   assert(load.includes("mergeOwnTeacherDirectoryRow(teachersData, activeUser, db, offlineCredentialByName)"), "Non-directory readers must preserve other shared-device account caches");
   const recordMappings = load.slice(load.indexOf("if (shouldLoad('attendance'))"), load.indexOf("mergeDirtyLocalState"));
