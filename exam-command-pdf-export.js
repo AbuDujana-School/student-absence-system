@@ -104,7 +104,7 @@
     options = options || {};
     var kind = String(options.kind || '');
     var title = String(options.title || 'مستند الاختبارات');
-    if (!PAGE_SELECTORS[kind]) throw new Error('نوع تقرير غير مدعوم لإنشاء PDF.');
+    if (!Object.prototype.hasOwnProperty.call(PAGE_SELECTORS, kind)) throw new Error('نوع تقرير غير مدعوم لإنشاء PDF.');
     if (!root.JsafaPDF || typeof root.JsafaPDF.toPdf !== 'function') {
       throw new Error('محرك إنشاء PDF غير متاح. أعد تحميل صفحة الكنترول بعد الاتصال بالإنترنت.');
     }
