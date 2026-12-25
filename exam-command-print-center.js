@@ -2629,9 +2629,11 @@
       var examDate = dateKey(row.examDate || '');
       var signatures = [];
       if (val(row.key)) signatures.push('key:' + val(row.key));
-      if (group && stages && subject && (examId || examDate)) {
+      // Match rows only when they identify the same scheduled exam, not
+      // merely the same subject/cohort/date. Several approved exam events can
+      // share a subject and exam date but have different correction dates.
+      if (group && stages && subject && examId) {
         signatures.push('event:' + [group,stages,examId,examDate,subject].join('|'));
-        signatures.push('cohort:' + [group,stages,examDate,subject].join('|'));
       }
       return signatures;
     }
