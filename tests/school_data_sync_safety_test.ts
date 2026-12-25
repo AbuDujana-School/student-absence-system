@@ -366,7 +366,7 @@ Deno.test("teacher permission preservation before account writes uses only the a
   assert(save.includes("fetchAllPaginated('teachers', 'name,permissions')"), "Server-managed Student Affairs permissions must be read through the app-session gateway");
   assert(save.includes("canReadTeacherDirectory(activeUser)"), "Writes outside the current account require an explicitly authorized teacher-directory read");
   assert(save.includes("editsOutsideOwnAccount || ownRowMissing"), "An incomplete permission view must abort account writes before changing any server rows");
-  assert(!save.includes("sb\\n          .from('teachers').select('name,permissions')"), "No direct teacher REST permission lookup may remain in the upload path");
+  assert(!save.includes(".from('teachers')"), "No direct teacher REST permission lookup may remain in the upload path");
 });
 
 
