@@ -9329,12 +9329,18 @@ function hasCompleteOfflineCredentialSnapshot(teacherRows, snapshot, principal =
   if (!Array.isArray(teacherRows) || !Array.isArray(snapshot?.rows) || !principal?.name) return false;
   // Only the general administrator may refresh every account on a shared device.
   // Other principals receive a single verifier for their own account only.
-  const expectedNames = isGeneralAdminUser(principal)
+  const generalAdmin = isGeneralAdminUser(principal);
+  const expectedNames = generalAdmin
     ? new Set((teacherRows || [])
       .filter(row => ["teacher", "custom"].includes(row?.role || "teacher"))
       .map(row => String(row?.name || "").trim())
       .filter(Boolean))
     : new Set([String(principal.name).trim()]);
+  if (!generalAdmin) {
+    const ownMetadata = (teacherRows || []).find(row => String(row?.name || "").trim() === String(principal.name).trim());
+    const expectedRole = principal.type === "custom" ? "custom" : "teacher";
+    if (!ownMetadata || (ownMetadata.role || "teacher") !== expectedRole) return false;
+  }
   const returnedRows = new Map((snapshot.rows || []).map(row => [String(row?.name || "").trim(), row]));
   if (returnedRows.size !== snapshot.rows.length || returnedRows.size !== expectedNames.size) return false;
   for (const name of expectedNames) {
@@ -9342,7 +9348,7 @@ function hasCompleteOfflineCredentialSnapshot(teacherRows, snapshot, principal =
     if (!row || typeof row.pin_hash !== "string" || !row.pin_hash.trim() ||
         typeof row.pin_salt !== "string" || !row.pin_salt.trim()) return false;
   }
-  if (!isGeneralAdminUser(principal)) return snapshot.admin_pin == null;
+  if (!generalAdmin) return snapshot.admin_pin == null;
   return typeof snapshot.admin_pin?.hash === "string" && !!snapshot.admin_pin.hash.trim() &&
     typeof snapshot.admin_pin?.salt === "string" && !!snapshot.admin_pin.salt.trim();
 }
