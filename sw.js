@@ -62,6 +62,11 @@ const RUNTIME_CACHE = 'abudujana-static-v254';
 // Keep versioned assets durable across Service Worker releases. Cache.addAll()
 // fetches every URL again even when it is already stored, so only add missing
 // immutable/versioned assets. A changed asset must use a new ?v= value.
+function isVersionedCodeAsset(path) {
+  if (!/\\.(?:js|css)(?:\\?|$)/i.test(String(path))) return false;
+  return !!new URL(path, self.registration.scope).searchParams.get('v');
+}
+
 async function cacheMissingAssets(cache, assetPaths) {
   const missing = [];
   for (const path of assetPaths) {
@@ -88,22 +93,26 @@ self.addEventListener('install', event => {
     try {
       const appShellPrecache = (async () => {
         const cache = await caches.open(CACHE_NAME);
-        // Always refresh the three HTML documents, but reuse unchanged static
-        // shell assets already stored under their versioned URLs.
+        // Refresh HTML and stable-name shell files on each release so index,
+        // manifest, icons, logo and Service Worker itself cannot remain stale.
+        // Versioned JS/CSS are immutable by URL and are downloaded only on a cache miss.
         const documentPaths = new Set(['./', './index.html', './exam-command.html']);
-        const documentRequests = APP_SHELL
-          .filter(path => documentPaths.has(path))
-          .map(path => new Request(new URL(path, self.registration.scope), { cache: 'reload' }));
-        await cache.addAll(documentRequests);
-        await cacheMissingAssets(cache, APP_SHELL.filter(path => !documentPaths.has(path)));
+        const versionedCode = APP_SHELL.filter(isVersionedCodeAsset);
+        const refreshPaths = APP_SHELL.filter(path => !versionedCode.includes(path));
+        const refreshRequests = refreshPaths.map(path => documentPaths.has(path)
+          ? new Request(new URL(path, self.registration.scope), { cache: 'reload' })
+          : path);
+        await cache.addAll(refreshRequests);
+        await cacheMissingAssets(cache, versionedCode);
         // External CDN and backend requests are deliberately not precached.
         // They remain normal browser network requests and are never intercepted here.
       })();
       const startupAssetPrecache = (async () => {
-        // The login artwork and emblem are fetched once, not on every worker update.
-        // Change their URL when replacing the artwork so the new asset is fetched.
+        // Refresh the stable-name logo and keep hashed/versioned artwork cached.
+        // Change the artwork URL when replacing it so a new file is fetched once.
         const cache = await caches.open(RUNTIME_CACHE);
-        await cacheMissingAssets(cache, STARTUP_ASSETS);
+        await cache.addAll(['./logo.png']);
+        await cacheMissingAssets(cache, STARTUP_ASSETS.filter(path => path !== './logo.png'));
       })();
       const examControlAssetPrecache = (async () => {
         // Preserve the complete standalone Exam Control offline bundle while
