@@ -2038,3 +2038,16 @@ html[data-theme="dark"] #historyQuery,
   opacity: 1 !important;
   color-scheme: light !important;
 }
+
+
+/* High-contrast student history result cards in the dark workspace. */
+:root[data-theme="dark"] body .ap-main #studentHistoryPanel #historySearchResults .ap-history-candidate {
+  color: #0C1F2E !important;
+  background: #FAF8F3 !important;
+  background-color: #FAF8F3 !important;
+  border: 1px solid #CFC7B6 !important;
+  opacity: 1 !important;
+}
+:root[data-theme="dark"] body .ap-main #studentHistoryPanel #historySearchResults .ap-history-candidate :is(strong, span, small) {
+  color: #0C1F2E !important;
+}
