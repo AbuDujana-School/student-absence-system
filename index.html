@@ -69,7 +69,7 @@ body.login-mode>main{display:flex;flex-direction:column;align-items:stretch;just
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#04121f">
-<meta name="app-build" content="2026-12-25-authenticated-teacher-settings-reads-1">
+<meta name="app-build" content="2026-12-25-versioned-static-cache-1">
 <title>مدرسة ابو دجانة</title>
 
 
@@ -6074,7 +6074,7 @@ function saSwitchMainSection(secNumber){
 
 <script defer src="https://cdn.tailwindcss.com"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script defer src="./timetable-pdf-import.js"></script>
+<script defer src="./timetable-pdf-import.js?v=20261225-static-cache-1"></script>
 <!-- Chart.js is loaded on demand when a chart view is opened. -->
 <script>window.tailwind = window.tailwind || {}; window.tailwind.config = { darkMode: 'class' };</script>
 <script>
@@ -15058,7 +15058,7 @@ if (!IS_UI_REVIEW_PREVIEW && "serviceWorker" in navigator) {
   try {
     const workerContainer = navigator.serviceWorker;
     if (workerContainer && typeof workerContainer.register === "function") {
-      Promise.resolve(workerContainer.register("./sw.js?v=20261225-authenticated-teacher-settings-reads-1", { updateViaCache: "none" }))
+      Promise.resolve(workerContainer.register("./sw.js?v=20261225-versioned-static-cache-1", { updateViaCache: "none" }))
         .then(registration => {
           if (registration && typeof registration.update === "function") return registration.update();
           return undefined;
