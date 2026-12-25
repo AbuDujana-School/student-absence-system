@@ -15820,11 +15820,14 @@ function teacherStartDailySubstitutionWatcher() {
     teacherReserveNoticeRefreshTimer = null;
   }
   if (activeUser?.type !== "teacher") return;
+  // The first check runs during post-login initialization. While the app stays
+  // open, refresh this read-only daily notice every five minutes rather than
+  // calling the timetable service every two minutes.
   teacherReserveNoticeRefreshTimer = setInterval(() => {
     if (activeUser?.type === "teacher" && navigator.onLine && document.visibilityState === "visible") {
       void teacherShowDailySubstitutionWelcome();
     }
-  }, 120000);
+  }, 300000);
 }
 
 async function openTeacherTimetableView() {
