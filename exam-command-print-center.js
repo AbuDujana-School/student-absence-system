@@ -4333,21 +4333,66 @@
 
   function downloadOfficialPdfFromSnapshot(kind, existingFrame, snapshotDates, snapshotHtml) {
     var dates = Array.isArray(snapshotDates) && snapshotDates.length ? snapshotDates.slice() : printDatesFromControls();
-    if (!dates.length) { notify('لا توجد أيام اختبارات فعلية ضمن نطاق الطباعة المحدد.'); return false; }
+    function recordPdfAbort(reason, details) {
+      root.__examPrintCenterDiagnostics = root.__examPrintCenterDiagnostics || {};
+      root.__examPrintCenterDiagnostics.lastPdfAbort = Object.assign({
+        kind:kind,
+        reason:reason,
+        selectedMode:(document.getElementById('official-print-date-mode') || {}).value || 'all',
+        dates:dates.slice()
+      },details || {});
+    }
+    if (!dates.length) {
+      recordPdfAbort('no-selected-dates',{ availableDates:availableOfficialPrintDates() });
+      notify('لا توجد أيام اختبارات فعلية ضمن نطاق الطباعة المحدد.');
+      return false;
+    }
     var access = accessGate(kind);
-    if (!access.ok) { notify(access.message); return false; }
-    if (!snapshotHtml && kind === 'matrix' && !checkMatrixGate(activeRecords(dates))) return false;
-    if (!snapshotHtml && kind === 'signature' && !canPrintSignatureDates(dates)) return false;
-    if (!snapshotHtml && kind === 'comprehensive' && !canPrintSignatureDates(dates)) return false;
+    if (!access.ok) {
+      recordPdfAbort('access-gate',{ message:access.message });
+      notify(access.message);
+      return false;
+    }
+    if (!snapshotHtml && kind === 'matrix' && !checkMatrixGate(activeRecords(dates))) {
+      recordPdfAbort('matrix-gate');
+      return false;
+    }
+    if (!snapshotHtml && kind === 'signature' && !canPrintSignatureDates(dates)) {
+      recordPdfAbort('signature-gate');
+      return false;
+    }
+    if (!snapshotHtml && kind === 'comprehensive' && !canPrintSignatureDates(dates)) {
+      recordPdfAbort('comprehensive-gate');
+      return false;
+    }
     if (typeof root.html2pdf !== 'function') {
+      recordPdfAbort('pdf-engine-unavailable');
       notify('أداة إنشاء PDF غير متاحة. تحقق من تحميل ملفات الطباعة ثم أعد المحاولة.','error');
       return false;
     }
+    var releaseRows = kind === 'release'
+      ? releaseModel(dates).map(function(row) {
+          return {key:row.key,status:row.status,examDate:row.examDate,releaseDate:row.releaseDate,subject:row.subject};
+        })
+      : null;
     var reportHtml = existingFrame ? '' : (typeof snapshotHtml === 'string' && snapshotHtml.trim() ? snapshotHtml : officialReportHtmlForKind(kind, dates));
     if (!existingFrame && (!reportHtml || !String(reportHtml).trim())) {
+      recordPdfAbort('empty-report-html',{
+        releaseRows:releaseRows,
+        releaseModelUnfiltered:kind === 'release'
+          ? releaseModel().map(function(row) {
+              return {key:row.key,status:row.status,examDate:row.examDate,releaseDate:row.releaseDate,subject:row.subject};
+            })
+          : null
+      });
       notify('لا توجد سجلات فعلية مناسبة لهذا المستند في نطاق التاريخ المحدد.','error');
       return false;
     }
+    root.__examPrintCenterDiagnostics = root.__examPrintCenterDiagnostics || {};
+    root.__examPrintCenterDiagnostics.lastPdfStart = {
+      kind:kind,dates:dates.slice(),htmlLength:String(reportHtml || '').length,
+      releaseRows:releaseRows
+    };
 
     var frame = existingFrame || document.createElement('iframe');
     var ownedFrame = !existingFrame;
@@ -4501,7 +4546,13 @@
   }
 
   function printOfficialFromSnapshot(kind, snapshotDates, snapshotHtml) {
-    if (printing) return false;
+    if (printing) {
+      root.__examPrintCenterDiagnostics = root.__examPrintCenterDiagnostics || {};
+      root.__examPrintCenterDiagnostics.lastPdfAbort = {
+        kind:kind,reason:'already-printing',activePdfFrameCount:document.querySelectorAll('iframe[title="مستند الاختبارات الرسمي لإنشاء PDF"]').length
+      };
+      return false;
+    }
     // The official Print action must create and download a real PDF Blob on
     // desktop and mobile. It must never fall back to the browser's native print dialog.
     return downloadOfficialPdfFromSnapshot(kind, null, snapshotDates, snapshotHtml);
