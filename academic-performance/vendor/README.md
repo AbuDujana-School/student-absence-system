@@ -1,7 +1,6 @@
-# SheetJS CE vendor asset
+# Academic performance vendor assets
 
-- Library: SheetJS Community Edition
-- Version: 0.20.3
-- Original distribution: https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js
-- License: Apache License 2.0
-- Loaded locally by the academic import Web Worker; no external CDN request is needed at runtime.
+- SheetJS Community Edition 0.20.3 — local Excel import worker asset.
+- jsPDF 4.2.1 — pinned local UMD build for A4 certificate PDF export.
+- jsPDF license: `JSPDF-LICENSE` (MIT).
+- Certificate PDF export loads the local UMD asset; no third-party CDN is used at runtime.

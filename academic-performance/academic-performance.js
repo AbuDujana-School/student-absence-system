@@ -1815,6 +1815,57 @@ async function loadTopperCertificate(id){
  try{const detail=await getVerifiedTopperDetail(id),row=topperRowsById.get(String(id));currentCertificateStudentId=String(id);renderCertificate(detail,row);$("topperCertificate").hidden=false;$("topperCertificate").scrollIntoView({behavior:"smooth",block:"start"});}
  catch(error){$("gradeToppersStatus").textContent=error?.message||"تعذر إعداد الشهادة.";}
 }
+function loadJsPdf(){
+ if(globalThis.jspdf?.jsPDF)return Promise.resolve(globalThis.jspdf.jsPDF);
+ if(!jsPdfPromise)jsPdfPromise=new Promise((resolve,reject)=>{
+  const script=document.createElement("script");script.src=new URL("./vendor/jspdf.umd.min.js",import.meta.url).href;script.async=true;
+  script.onload=()=>{const ctor=globalThis.jspdf?.jsPDF;if(ctor)resolve(ctor);else{jsPdfPromise=null;reject(new Error("تعذر تهيئة jsPDF المحلي."));}};
+  script.onerror=()=>{jsPdfPromise=null;reject(new Error("تعذر تحميل jsPDF المحلي."));};document.head.append(script);
+ });
+ return jsPdfPromise;
+}
+function certificatePdfFileName(ids){
+ if(ids.length!==1)return "شهادات_المجيدين_"+ids.length+"_طالب.pdf";
+ const row=topperRowsById.get(String(ids[0])),name=String(row?.student_name||"شهادة").trim().replace(/[\\/:*?"<>|]/g,"-").replace(/\s+/g,"_").slice(0,100);
+ return "شهادة_تقدير_"+name+".pdf";
+}
+async function exportTopperCertificatesPDF(onlyId=null){
+ if(!canViewGradeToppers()||currentGradeToppers?.status!=="ready")throw new Error("لا يمكن التصدير قبل اكتمال جميع مواد وشعب الصف.");
+ const targets=onlyId!=null?[topperRowsById.get(String(onlyId))].filter(Boolean):[...topperRowsById.values()].filter(row=>selectedTopperIds.has(String(row.student_id))).sort((a,b)=>a.originalRank-b.originalRank);
+ if(!targets.length){$("certificateExportStatus").textContent="حدد طالباً واحداً على الأقل.";return;}
+ const button=$("exportTopperCertificatesPDF"),label=button?.textContent;if(button)button.disabled=true;
+ $("certificateExportStatus").textContent="جارٍ إعداد الشهادات والتحقق من مراكزها الرسمية…";
+ try{
+  const jsPDF=await loadJsPdf();if(document.fonts?.ready)await document.fonts.ready;
+  if(document.fonts?.load)await Promise.allSettled([document.fonts.load('700 88px "Amiri"'),document.fonts.load('800 76px "Tajawal"'),document.fonts.load('600 36px "IBM Plex Sans Arabic"')]);
+  const pdf=new jsPDF({orientation:"portrait",unit:"mm",format:"a4",compress:true});
+  const printDate=state.printDateISO?"تحريراً في "+formatIsoDateAr(state.printDateISO):"",principal=state.certConfig.principal;
+  for(let i=0;i<targets.length;i++){
+   const row=targets[i],detail=await getVerifiedTopperDetail(Number(row.student_id));
+   $("certificateExportStatus").textContent="شهادة "+count(i+1)+" من "+count(targets.length)+" — تحقق من المركز "+count(row.originalRank);
+   const student={name:String(detail.student_name),classLabel:"الصف "+gradeLabel(Number($("topperGrade").value))+" — "+String(detail.class_name)};
+   let canvas;try{state.certConfig.principal=principal||" ";canvas=drawCertificateToCanvas(student,rankWord(row.originalRank),printDate);}finally{state.certConfig.principal=principal;}
+   const image=canvas.toDataURL("image/jpeg",0.94);if(i)pdf.addPage("a4","portrait");pdf.addImage(image,"JPEG",0,0,210,297,undefined,"FAST");canvas.width=0;canvas.height=0;
+  }
+  const ids=targets.map(row=>String(row.student_id)),pages=pdf.internal.getNumberOfPages();pdf.save(certificatePdfFileName(ids));
+  state.printArchive.unshift({printed_at:new Date().toISOString(),count:targets.length,scope:"الصف "+gradeLabel(Number($("topperGrade").value))+" — "+gradeTopperPeriodLabel(),file_name:targets.length===1?"شهادة تقدير فردية.pdf":"شهادات المجيدين "+count(targets.length)+" طالب.pdf"});
+  state.printArchive=state.printArchive.slice(0,40);saveState();renderPrintArchive();
+  $("certificateExportStatus").dataset.pageCount=String(pages);$("certificateExportStatus").textContent="اكتمل ملف PDF: "+count(pages)+" صفحة A4. المراكز الأصلية محفوظة دون إعادة ترقيم.";
+ }catch(error){$("certificateExportStatus").textContent=error?.message||"تعذر إنشاء ملف PDF.";}
+ finally{if(button)button.textContent=label||"تنزيل الشهادات المحددة PDF";renderTopperSelectionState();}
+}
+function exportCurrentTopperCertificate(){if(currentCertificateStudentId!=null)void exportTopperCertificatesPDF(currentCertificateStudentId);}
+function renderPrintArchive(){
+ const card=$("printArchiveCard"),list=$("printArchiveList");if(!card||!list)return;list.replaceChildren();
+ if(!state.printArchive.length){card.hidden=true;return;}card.hidden=false;
+ for(const item of state.printArchive){
+  const row=document.createElement("div");row.className="ap-print-archive-item";
+  const left=document.createElement("span"),strong=document.createElement("strong");strong.textContent=String(item.scope||"دفعة مطبوعة");
+  const right=document.createElement("span"),date=item.printed_at?new Date(item.printed_at):null;
+  right.textContent=count(item.count||0)+" شهادة · "+(date&&!Number.isNaN(date.valueOf())?date.toLocaleString("ar-OM"):"تاريخ غير متاح");
+  left.append(strong);row.append(left,right);list.append(row);
+ }
+}
 function printTopperCertificate(){
  if($("topperCertificate").hidden)return;
  document.body.classList.add("ap-print-toppers");
