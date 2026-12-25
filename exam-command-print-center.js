@@ -4388,7 +4388,13 @@
       // until the report root actually exists.
       function markPreviewReady() {
         if (previewSettled) return;
-        markPreviewReady();
+        previewSettled = true;
+        clearPreviewLoadTimer();
+        clearPreviewPollTimer();
+        status.textContent = 'المعاينة جاهزة';
+        status.style.color = '#bbf7d0';
+        printButton.disabled = false;
+        printButton.style.opacity = '1';
       }
       function onPreviewMessage(event) {
         if (event.source !== frame.contentWindow || !event.data ||
@@ -4442,13 +4448,7 @@
             renderedRoot.style.transformOrigin = 'top center';
           }
         } catch (_) {}
-        previewSettled = true;
-        clearPreviewLoadTimer();
-        clearPreviewPollTimer();
-        status.textContent = 'المعاينة جاهزة';
-        status.style.color = '#bbf7d0';
-        printButton.disabled = false;
-        printButton.style.opacity = '1';
+        markPreviewReady();
       }
       frame.addEventListener('load',checkPreviewFrameReady);
       function writePreviewDocumentFallback() {
