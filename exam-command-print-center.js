@@ -4180,7 +4180,8 @@
       hours: 'كشف رصد ساعات المراقبة الفعلية',
       comprehensive: 'الكشف الشامل للجان والمراقبين (9–12)',
       summary: 'ملخص جدول الاختبارات واللجان',
-      release: 'كشف تفريغ المواد للتصحيح'
+      release: 'كشف تفريغ المواد للتصحيح',
+      grade12: 'كشف مراقبة اختبارات الصف الثاني عشر'
     })[kind] || 'مستند الاختبارات';
   }
 
@@ -5079,6 +5080,7 @@
     matrixHtml:matrixHtml, signatureModel:signatureModel, signatureHtml:signatureHtml, downloadSignatureWord:downloadSignatureWord, comprehensiveReportHtml:comprehensiveReportHtml,
     hoursModel:hoursModel, hoursHtml:hoursHtml, summaryModel:summaryModel, summaryHtml:summaryHtml,
     printOfficial:printOfficial, previewOfficial:previewOfficial, refreshDateOptions:refreshDateOptions,
+    downloadHtmlAsPdf:function (html,kind,dates) { return downloadOfficialPdf(kind || 'grade12',html,dates || printDatesFromControls()); },
     openCenter:function () { return openSharedCenter(false); }
   };
   if (root.document) {
