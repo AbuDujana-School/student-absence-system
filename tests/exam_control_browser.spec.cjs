@@ -3690,8 +3690,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         const grade = doc.querySelector(".sig-grade-pair");
         return !!grade && grade.tagName === "BDI" && grade.getAttribute("dir") === "ltr" &&
           grade.textContent.trim() === "9/1" &&
-          /unicode-bidi:bidi-override/.test(grade.getAttribute("style") || "") &&
-          printDocuments.signature.includes(".sig-grade-pair{display:inline-block;direction:ltr!important;unicode-bidi:bidi-override!important;");
+          /unicode-bidi:bidi-override/.test(grade.getAttribute("style") || "");
       })(),
       specialCommitteeMergedColumns: specialSignatureHtml.includes('<td class="sig-special-label" colspan="3">اللجنة الخاصة</td>') &&
         specialSignatureHtml.includes("مراقب اللجنة الخاصة الأول") && specialSignatureHtml.includes("مراقب اللجنة الخاصة الثاني"),
@@ -4277,6 +4276,13 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.signatureHasNoExamTimes).toBe(true);
   expect(result.signatureColumnsOrdered).toBe(true);
   expect(result.signatureGradeVisualOrder).toBe(true);
+  // The report HTML is intentionally semantic-only; confirm the popup adds
+  // the real local print stylesheet that enforces visual LTR order for 9/1.
+  const signaturePreviewPopup = await openOfficialPreviewPopup(page, "signature");
+  const signaturePreviewCss = (await signaturePreviewPopup.locator("style").allTextContents()).join("\n");
+  expect(signaturePreviewCss).toContain(".sig-grade-pair{display:inline-block");
+  expect(signaturePreviewCss).toContain("unicode-bidi:bidi-override!important");
+  await signaturePreviewPopup.close();
   expect(result.specialCommitteeMergedColumns).toBe(true);
   expect(result.signatureHasGrade12Separate, JSON.stringify(result.signatureGrade12Audit)).toBe(true);
   expect(result.grade12HasNoSheetWithoutExam).toBe(true);
@@ -7078,6 +7084,12 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
   expect(fs.readFileSync(await timetableDownload.path()).subarray(0, 4).toString("ascii")).toBe("%PDF");
   expect(await page.evaluate(() => window.__officialPrintCalls)).toBe(0);
 
+  // The fixture's actual Grade 12 exam sessions are on 27 and 29 December;
+  // restore that official date range before exercising its separate PDF path.
+  await page.locator("#official-print-date-from").selectOption("2026/12/27");
+  await page.locator("#official-print-date-to").selectOption("2026/12/29");
+  await expect(page.locator("#official-print-date-status")).toContainText("27/12/2026");
+  await expect(page.locator("#official-print-date-status")).toContainText("29/12/2026");
   const grade12DownloadPromise = page.waitForEvent("download", { timeout:60000 });
   await page.locator("[data-official-grade12-print]").click();
   const grade12Download = await grade12DownloadPromise;
