@@ -7254,28 +7254,16 @@ test("official print creates a PDF Blob download and never invokes native window
   await page.evaluate(() => {
     window.__nativePrintCalls = 0;
     window.print = () => { window.__nativePrintCalls += 1; };
-    const native = window.html2pdf;
-    if (typeof native !== "function") throw new Error("Local PDF engine did not load.");
+    if (typeof window.html2pdf !== "function") throw new Error("Local PDF engine did not load.");
+    // Observe the exact PDF Blob handed to URL.createObjectURL for download.
+    // html2pdf Worker methods can return new chained Workers at each step.
     window.__pdfBlobCapture = null;
-    window.html2pdf = function () {
-      const worker = native();
-      const originalSet = worker.set;
-      worker.set = function (...args) {
-        const configured = originalSet.apply(this,args);
-        // html2pdf.set() can return a distinct configured Worker chain;
-        // instrument the chain that actually receives from(...).outputPdf().
-        const chain = configured && typeof configured.outputPdf === "function" ? configured : this;
-        const originalOutput = chain.outputPdf;
-        chain.outputPdf = function (type) {
-          const result = originalOutput.call(this,type);
-          return result.then(blob => {
-            window.__pdfBlobCapture = { type:blob?.type || "", size:blob?.size || 0 };
-            return blob;
-          });
-        };
-        return configured;
-      };
-      return worker;
+    const nativeCreateObjectURL = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = function (blob) {
+      if (blob && blob.type === "application/pdf") {
+        window.__pdfBlobCapture = { type:blob.type, size:blob.size };
+      }
+      return nativeCreateObjectURL(blob);
     };
   });
   const downloadPromise = page.waitForEvent("download", { timeout:60000 });
@@ -7366,10 +7354,39 @@ test("all populated official reports download PDF files on a mobile viewport", a
   });
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
+  await page.evaluate(() => {
+    window.__mobilePdfBlobLog = [];
+    const nativeCreateObjectURL = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = function (blob) {
+      if (blob && blob.type === "application/pdf") {
+        window.__mobilePdfBlobLog.push({ type:blob.type, size:blob.size });
+      }
+      return nativeCreateObjectURL(blob);
+    };
+  });
   for (const kind of ["timetable","matrix","signature","hours","release","summary","comprehensive"]) {
-    const downloadPromise = page.waitForEvent("download", { timeout:60000 });
-    await page.locator('[data-official-print-kind="' + kind + '"]').click();
-    const download = await downloadPromise;
+    const button = page.locator('[data-official-print-kind="' + kind + '"]');
+    await expect(button).toBeVisible();
+    const downloadPromise = page.waitForEvent("download", { timeout:30000 });
+    await button.click();
+    let download;
+    try {
+      download = await downloadPromise;
+    } catch (error) {
+      const diagnostic = await page.evaluate(failedKind => ({
+        failedKind,
+        lastAction:window.__examPrintCenterLastAction || null,
+        pdfDiagnostics:window.__examPrintCenterDiagnostics || null,
+        createdPdfBlobs:window.__mobilePdfBlobLog || [],
+        activePdfFrames:document.querySelectorAll('iframe[title="مستند الاختبارات الرسمي لإنشاء PDF"]').length,
+        releasedRows:window.ExamOfficialPrintCenter?.releaseModel?.()
+          .filter(row => row.status === "release")
+          .map(row => ({ subject:row.subject, examDate:row.examDate, releaseDate:row.releaseDate })) || [],
+        bodyTail:document.body.innerText.slice(-1200)
+      }), kind);
+      throw new Error("No PDF download for report " + kind + ": " +
+        JSON.stringify(diagnostic) + " :: " + error.message);
+    }
     expect(download.suggestedFilename(), kind).toMatch(/\.pdf$/i);
     const bytes = fs.readFileSync(await download.path());
     expect(bytes.subarray(0,4).toString("ascii"), kind).toBe("%PDF");
