@@ -61,6 +61,17 @@
   <article class="ap-overview-card ap-overview-warning glass-kpi"><span>تحتاج مراجعة المطابقة</span><strong id="overviewUnmatched">—</strong><small>ملتبس أو غير مربوط</small></article>
   <article class="ap-overview-card ap-overview-approved glass-kpi"><span>كشوف معتمدة رسمياً</span><strong id="overviewApproved">—</strong><small>اعتماد موثق في الأرشيف</small></article>
  </div>
+ <section id="executiveCommandCenter" class="ap-command-center" aria-live="polite">
+  <div class="ap-command-head"><div><span class="ap-kicker">EXECUTIVE COMMAND CENTER</span><h3>مركز القيادة للتحصيل الدراسي</h3><p>هذا الملخص والتقرير التنفيذي يُبنيان حصراً من نتائج period_analytics المعتمدة ضمن نطاق الصلاحية الحالي.</p></div><button id="exportExecutivePDF" class="ap-primary" type="button" disabled>تصدير التقرير التنفيذي PDF</button></div>
+  <div class="ap-command-metrics">
+   <article><span>الطلاب</span><strong id="executiveSummaryStudents">—</strong></article>
+   <article><span>سجلات النتائج المحتسبة</span><strong id="executiveSummaryResults">—</strong></article>
+   <article><span>نسبة النجاح</span><strong id="executiveSummaryPassRate">—</strong></article>
+   <article><span>متوسط التحصيل</span><strong id="executiveSummaryAverage">—</strong></article>
+  </div>
+  <p id="executiveStageCoverage" class="ap-command-note">حمّل تحليل الفترة لعرض البيانات الفعلية. أي مرحلة لا تظهر في النتائج المعتمدة لا تُعامل كصفر أو رسوب.</p>
+  <p id="executiveCommandStatus" class="ap-review-muted" role="status" aria-live="polite">التقرير التنفيذي غير متاح قبل تحميل نتائج فعلية للفترة والنطاق المحددين.</p>
+ </section>
 </section></section>
 <section class="ap-notice" role="status"><span class="ap-notice-icon">!</span><div><strong id="moduleNoticeTitle">التحقق من اتصال المدرسة</strong><p id="moduleNoticeMessage">تُقرأ الملفات داخل عامل مستقل. لن تُحفظ النتائج أو تعتمد قبل التحقق من الصلاحيات وربط الأسماء والمعايير الرسمية.</p></div></section>
 <section id="academicContextPanel" class="ap-card panel ap-context-card"><div class="ap-card-title"><span class="ap-icon">◷</span><div><h3>السياق الأكاديمي</h3><p>كل كشف مرتبط بعام وفصل وشعبة محددة.</p></div></div><div class="ap-context-grid"><label>العام الدراسي
@@ -105,6 +116,15 @@
   </div>
  </div>
 </section>
+<dialog id="drillModal" class="ap-drill-modal" aria-labelledby="drillModalTitle">
+ <header class="ap-drill-head"><div><span class="ap-kicker">SUBJECT & CLASS DRILLDOWN</span><h3 id="drillModalTitle">تفاصيل التحصيل</h3><p id="drillModalScope"></p></div><button id="drillModalClose" class="ap-secondary" type="button" aria-label="إغلاق النافذة">إغلاق</button></header>
+ <p id="drillModalNote" class="ap-drill-note">يعرض هذا التفصيل النتائج المحتسبة المعتمدة فقط.</p>
+ <div class="ap-drill-columns">
+  <section><h4>المجيدون في المادة والشعبة</h4><p>نماذج أداء متقدم من أعلى النتائج المعتمدة في النطاق المحدد.</p><div id="drillTopStudents"></div></section>
+  <section><h4>طلاب يستفيدون من الدعم</h4><p>متابعة تعليمية داعمة مبنية على النتائج الأقل من حد النجاح المحفوظ للمادة.</p><div id="drillSupportStudents"></div></section>
+ </div>
+ <p id="drillModalDataNote" class="ap-drill-footnote" role="status" aria-live="polite"></p>
+</dialog>
 <section id="academicToppersPanel" class="ap-card panel ap-toppers-panel" hidden>
  <div class="ap-card-title"><span class="ap-icon ap-icon-gold">★</span><div><h3>المجيدون والمتفوقون — أوائل الصفوف</h3><p>قائمة رسمية تُبنى من مجموع الدرجات النهائية لجميع المواد والشعب المعتمدة في الصف المحدد. لا يظهر ترتيب أو شهادة قبل اكتمال التغطية واعتمادها.</p></div></div>
  <div class="ap-topper-toolbar"><label>الصف الدراسي<select id="topperGrade"><option value="9">أوائل الصف التاسع</option><option value="10">أوائل الصف العاشر</option><option value="11">أوائل الصف الحادي عشر</option><option value="12">أوائل الصف الثاني عشر</option></select></label><button id="loadGradeToppers" class="ap-primary" type="button">عرض الأوائل</button></div>
@@ -158,6 +178,7 @@
   </div>
   <div id="periodComparisonData">
   <div id="periodComparisonMetrics" class="ap-review-metrics"></div>
+  <section class="ap-analytics-block ap-cohort-block"><h4>تقاطع الفوج الطلابي بين الفترتين</h4><p class="ap-review-muted">يعرض الطلاب المشتركين والطلاب الخاصين بكل فترة من أعداد period_comparison الفعلية.</p><div id="periodVennDiagram" class="ap-period-venn"></div></section>
   <section class="ap-analytics-block ap-period-trend-block"><h4>اتجاه نسبة النجاح عبر الفترات المختارة</h4><p class="ap-review-muted">اتجاه وصفي مبني على النسب المعتمدة لكل فترة، مع إبقاء حجم الدفعة ظاهراً في التفاصيل.</p><div id="periodTrendChart" class="ap-period-trend"></div></section>
   <section class="ap-analytics-block"><h4>ملخص كل فترة</h4><div id="periodComparisonTable" class="ap-analytics-table"></div></section>
   <section class="ap-analytics-block"><h4>مقارنة المادة والشعبة بين الفترات</h4><div id="periodComparisonSubjects" class="ap-analytics-table"></div></section>
@@ -294,6 +315,7 @@
    <label class="ap-history-versions"><input id="includePreviousVersions" type="checkbox"> إظهار النسخ السابقة المصححة</label>
    <button id="useStudentForReport" class="ap-secondary" type="button" hidden>استخدام هذا الطالب في تقرير الملف الأكاديمي</button>
   </div>
+  <section id="historyTrendPanel" class="ap-history-chart"><h4>تطور التحصيل عبر الأعوام والفصول</h4><p class="ap-review-muted">يعرض متوسط النتائج المحتسبة المعتمدة، مع إبقاء اسم الطالب وشعبته التاريخية في السجل التفصيلي أدناه.</p><div id="historyTrendChart"></div></section>
   <div id="historyRecords" class="ap-history-records"></div>
   <button id="loadMoreHistory" class="ap-secondary" type="button" hidden>عرض سجلات أقدم</button>
  </div>
