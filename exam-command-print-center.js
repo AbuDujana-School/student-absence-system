@@ -4436,10 +4436,10 @@
   }
 
   function officialPdfFilename(kind, dates) {
-    var label = dates.length === 1 ? displayDate(dates[0]).replace(/\\//g,'-') :
-      displayDate(dates[0]).replace(/\\//g,'-') + '_إلى_' +
-      displayDate(dates[dates.length - 1]).replace(/\\//g,'-');
-    return officialDocumentTitle(kind).replace(/[\\\\/:*?"<>|]/g,'-') + '_' + label + '.pdf';
+    var label = dates.length === 1 ? displayDate(dates[0]).split('/').join('-') :
+      displayDate(dates[0]).split('/').join('-') + '_إلى_' +
+      displayDate(dates[dates.length - 1]).split('/').join('-');
+    return officialDocumentTitle(kind).replace(/[/:*?"<>|]/g,'-') + '_' + label + '.pdf';
   }
 
   function downloadOfficialPdfFromSnapshot(kind, existingFrame) {
