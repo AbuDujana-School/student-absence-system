@@ -11,6 +11,16 @@ assert.ok(examControlAssetsStart >= 0 && examControlAssetsEnd > examControlAsset
   'Service Worker must declare its Exam Control asset list');
 const examControlAssets = [...source.slice(examControlAssetsStart, examControlAssetsEnd)
   .matchAll(/['"]([^'"]+)['"]/g)].map(match => match[1]);
+const appShellStart = source.indexOf('const APP_SHELL = [');
+const appShellEnd = source.indexOf('];', appShellStart);
+assert.ok(appShellStart >= 0 && appShellEnd > appShellStart, 'Service Worker must declare its app shell');
+const appShellAssets = [...source.slice(appShellStart, appShellEnd)
+  .matchAll(/['"]([^'"]+)['"]/g)].map(match => match[1]);
+const appShellVersionedCode = appShellAssets.filter(path => {
+  const url = new URL(path, scope);
+  return /\\.(?:js|css)$/i.test(url.pathname) && !!url.searchParams.get('v');
+});
+const trackedVersionedAssets = [...new Set([...examControlAssets, ...appShellVersionedCode])];
 const cacheNameMatch = source.match(/const CACHE_NAME = ['"]([^'"]+)['"]/);
 assert.ok(cacheNameMatch, 'Service Worker must declare its app-shell cache name');
 const cacheName = cacheNameMatch[1];
@@ -114,16 +124,25 @@ async function navigate(path) {
   assert.ok(installPromise, 'Service Worker install must prepare its precache assets');
   await installPromise;
 
+  // Both the main-app versioned code and the complete Exam Control bundle
+  // must be in the exact runtime cache used by the JS/CSS fetch handler.
+  const runtimeCacheNameForInstall = source.match(/const RUNTIME_CACHE = ['"]([^'"]+)['"]/)[1];
+  const runtimePrecache = await caches.open(runtimeCacheNameForInstall);
+  for (const path of trackedVersionedAssets) {
+    assert.ok(await runtimePrecache.match(path),
+      'Every versioned app script/style must be ready in the runtime cache at install: ' + path);
+  }
+
   // A later worker installation must refresh the HTML shell, but it must not
-  // download the same versioned Exam Control bundle again.
-  const firstInstallCounts = new Map(examControlAssets.map(path => [toUrl(path), requestCount(path)]));
+  // download any unchanged versioned application asset again.
+  const firstInstallCounts = new Map(trackedVersionedAssets.map(path => [toUrl(path), requestCount(path)]));
   let secondInstallPromise;
   registered.install({ waitUntil(promise) { secondInstallPromise = promise; } });
   assert.ok(secondInstallPromise, 'A repeated Service Worker install must complete');
   await secondInstallPromise;
-  for (const path of examControlAssets) {
+  for (const path of trackedVersionedAssets) {
     assert.equal(requestCount(path), firstInstallCounts.get(toUrl(path)),
-      'An unchanged offline Exam Control asset must not be downloaded again: ' + path);
+      'An unchanged versioned application asset must not be downloaded again: ' + path);
   }
 
   const cssUrl = scope + 'exam-command.css?v=20261221-reserve-toast-layer-1';
