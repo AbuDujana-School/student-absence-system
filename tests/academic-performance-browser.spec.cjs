@@ -573,10 +573,10 @@ test("premium academic workspace adapts its navigation and mobile side drawer ac
   await expect(page.locator("#apWorkspaceNav")).toBeVisible();
   const pageOrder=await page.evaluate(()=>{
    const ids=["periodOverview","academicContextPanel","periodAnalyticsPanel","academicToppersPanel","periodComparisonPanel","importWorkspace","academicFilesPanel"];
-   return ids.map(id=>document.getElementById(id));
+   const nodes=ids.map(id=>document.getElementById(id));
+   return nodes.every(Boolean)&&nodes.every((node,index)=>index===0||Boolean(nodes[index-1].compareDocumentPosition(node)&Node.DOCUMENT_POSITION_FOLLOWING));
   });
-  expect(pageOrder.every(Boolean)).toBe(true);
-  expect(pageOrder.every((node,index)=>index===0||Boolean(pageOrder[index-1].compareDocumentPosition(node)&Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+  expect(pageOrder).toBe(true);
   const desktop=await page.evaluate(()=>({
    sidebarPosition:getComputedStyle(document.querySelector(".ap-sidebar")).position,
    sidebarHeight:document.querySelector(".ap-sidebar").getBoundingClientRect().height,
