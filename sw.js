@@ -103,7 +103,11 @@ self.addEventListener('install', event => {
           ? new Request(new URL(path, self.registration.scope), { cache: 'reload' })
           : path);
         await cache.addAll(refreshRequests);
-        await cacheMissingAssets(cache, versionedCode);
+        // Versioned code is served from the runtime cache in the fetch handler;
+        // store it there (not in CACHE_NAME) so the first installed launch is
+        // also an actual cache hit and works offline immediately.
+        const runtimeCache = await caches.open(RUNTIME_CACHE);
+        await cacheMissingAssets(runtimeCache, versionedCode);
         // External CDN and backend requests are deliberately not precached.
         // They remain normal browser network requests and are never intercepted here.
       })();
