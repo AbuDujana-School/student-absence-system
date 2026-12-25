@@ -56,6 +56,9 @@
     // print-only visual rules into that media so no-print sections, A4 sizing and
     // official correction fills match the browser print stylesheet.
     css = css.replace(/@media\s+print/gi, '@media screen');
+    // A4 size and margins are supplied through the PDF engine options below.
+    // Remove browser-only @page at-rules before handing CSS to the layout parser.
+    css = css.replace(/@page\s*\{[^}]*\}/gi, '');
     css += '\n@font-face{font-family:"Noto Sans Arabic PDF";src:url("' + FONT_REGULAR_URL + '") format("truetype");font-style:normal;font-weight:400;font-display:block;}';
     css += '\n@font-face{font-family:"Noto Sans Arabic PDF";src:url("' + FONT_BOLD_URL + '") format("truetype");font-style:normal;font-weight:700;font-display:block;}';
     css += '\n#' + ROOT_ID + '{display:block!important;direction:rtl!important;background:#fff!important;width:210mm!important;margin:0!important;}';
