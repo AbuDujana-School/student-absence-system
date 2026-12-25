@@ -18,6 +18,9 @@ on:
       - 'exam-command-viewer.js'
       - 'exam-command-reports.js'
       - 'exam-command-print-center.js'
+      - 'exam-command-pdf-export.js'
+      - 'assets/vendor/**'
+      - 'assets/fonts/noto-sans-arabic-pdf/**'
       - 'exam-command-special-committee.js'
       - 'supabase/functions/exam-control/payload-validation.ts'
       - '.github/scripts/test-special-committee-print.cjs'
@@ -91,6 +94,7 @@ jobs:
           node --check exam-command-viewer.js
           node --check exam-command-reports.js
           node --check exam-command-print-center.js
+          node --check exam-command-pdf-export.js
           node --check exam-command-special-committee.js
           node --check exam-command-allocation.js
           node --check exam-command-ui-helpers.js
