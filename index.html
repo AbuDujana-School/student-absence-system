@@ -69,7 +69,7 @@ body.login-mode>main{display:flex;flex-direction:column;align-items:stretch;just
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#04121f">
-<meta name="app-build" content="2026-12-25-idle-request-reduction-4">
+<meta name="app-build" content="2026-12-25-idle-request-reduction-5">
 <title>مدرسة ابو دجانة</title>
 
 
@@ -15059,7 +15059,7 @@ if (!IS_UI_REVIEW_PREVIEW && "serviceWorker" in navigator) {
   try {
     const workerContainer = navigator.serviceWorker;
     if (workerContainer && typeof workerContainer.register === "function") {
-      Promise.resolve(workerContainer.register("./sw.js?v=20261225-idle-request-reduction-4", { updateViaCache: "none" }))
+      Promise.resolve(workerContainer.register("./sw.js?v=20261225-idle-request-reduction-5", { updateViaCache: "none" }))
         .then(registration => {
           if (registration && typeof registration.update === "function") return registration.update();
           return undefined;
@@ -15765,10 +15765,10 @@ function teacherDismissReserveWelcome() {
   document.body.classList.remove("overflow-hidden");
 }
 async function teacherShowDailySubstitutionWelcome() {
-  if (activeUser?.type !== "teacher" || teacherReserveNoticeCheckBusy) return;
+  if (activeUser?.type !== "teacher" || teacherReserveNoticeCheckBusy || !navigator.onLine) return;
   // Do not issue a second request when the two independent five-minute
   // heartbeat timers happen to fire together. Reset the cooldown on a new
-  // Oman-local date so tomorrow's assignments are checked immediately.
+  // Oman-local date or account so each teacher's first check remains immediate.
   const omanDate = getOmanLocalDate();
   const teacherName = String(activeUser.name || "");
   if (teacherReserveNoticeLastCheckedDate !== omanDate ||
@@ -15784,11 +15784,11 @@ async function teacherShowDailySubstitutionWelcome() {
     timeZone: "Asia/Muscat", weekday: "long",
   }).format(new Date());
   if (!["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"].includes(weekday)) return;
+  const token = appAuthSession?.token || readAppAuthToken();
+  if (!token) return;
   teacherReserveNoticeCheckBusy = true;
   teacherReserveNoticeLastCheckedAt = Date.now();
   try {
-    const token = appAuthSession?.token || readAppAuthToken();
-    if (!token) return;
     const todayResult = await appAuthRequest({action:"teacher_substitution_get_today"},token);
     const today = String(todayResult?.assignmentDate || getOmanLocalDate());
     const weekday = String(todayResult?.weekday || "");
