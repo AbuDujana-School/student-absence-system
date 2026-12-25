@@ -40,19 +40,23 @@ test("only a directory-authorized principal may request full teacher metadata", 
   assert.equal(canReadDirectory({ type: "teacher", name: "Teacher A", permissions: { attendance: true } }), false);
 });
 
-test("ordinary teacher reads preserve cached PIN verifiers without requesting a full directory", () => {
+test("every principal refreshes only the offline PIN verifiers allowed by the server", () => {
   const load = section(html, "async function loadSystemDataFromCloud()", "function syncValuesEqual");
   assert.match(load, /fetchAllPaginated\('teachers', 'name,role,permissions,must_change_pin'\)/);
   assert.doesNotMatch(load, /fetchAllPaginated\('teachers', '[^']*pin_hash/);
-  assert.match(load, /if \(shouldLoad\('teachers'\) && isGeneralAdminUser\(activeUser\)\)/);
+  assert.match(load, /if \(shouldLoad\('teachers'\)\)\s*\{/);
   assert.match(load, /action: "app_offline_login_credentials_read"/);
-  assert.match(load, /hasCompleteOfflineCredentialSnapshot\(teachers, offlineCredentialSnapshot\)/);
+  assert.match(load, /hasCompleteOfflineCredentialSnapshot\(teachers, offlineCredentialSnapshot, activeUser\)/);
   assert.match(load, /buildOfflineCredentialByName\(teachersData, offlineCredentialSnapshot, db\)/);
   assert.match(load, /mergeOwnTeacherDirectoryRow\(teachersData, activeUser, db, offlineCredentialByName\)/);
   assert.match(load, /لم يمسح أي PIN محفوظ/);
+  const validator = section(html, "function hasCompleteOfflineCredentialSnapshot(", "// Build verifier lookups");
+  assert.match(validator, /isGeneralAdminUser\(principal\)/);
+  assert.match(validator, /new Set\(\[String\(principal\.name\)\.trim\(\)\]\)/);
+  assert.match(validator, /return snapshot\.admin_pin == null/);
 });
 
-test("offline credentials are returned only to a revalidated general administrator", () => {
+test("offline credential snapshots give the General Admin the school cache and all others only their own verifier", () => {
   const route = section(
     edge,
     'if (body?.action === "app_offline_login_credentials_read")',
@@ -60,11 +64,15 @@ test("offline credentials are returned only to a revalidated general administrat
   );
   assert.match(route, /readAuthorizedAppSession\(req\.headers\.get\("authorization"\)\)/);
   assert.match(route, /currentAppPrincipal\(appSession\.principal\.type, appSession\.principal\.name\)/);
-  assert.match(route, /principal\.type !== "admin" \|\| principal\.adminScope !== "general"/);
-  assert.match(route, /from\("teachers"\)\.select\("name,role,pin_hash,pin_salt"\)/);
+  assert.match(route, /offlineCredentialReadScope\(principal as AppDataPrincipal\)/);
+  assert.match(route, /if \(credentialScope === "school"\)/);
+  assert.match(route, /from\("teachers"\)\.select\("name,role,pin_hash,pin_salt"\)\.order\("name", \{ ascending: true \}\)\.range\(0, 999\)/);
   assert.match(route, /from\("school_settings"\)\.select\("value"\)\.eq\("key", "admin_pin"\)/);
   assert.match(route, /if \(!rowsComplete \|\| !adminPin\)/);
-  assert.match(route, /return reply\(200, \{ rows, admin_pin: adminPin \}\)/);
+  assert.match(route, /return reply\(200, \{ scope: "school", rows, admin_pin: adminPin \}\)/);
+  assert.match(route, /\.eq\("name", principal\.name\)/);
+  assert.match(route, /const expectedRole = principal\.type === "custom" \? "custom"/);
+  assert.match(route, /admin_pin: null/);
   assert.match(edge.slice(0, 3700), /"Cache-Control": "no-store"/);
 });
 
