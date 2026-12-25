@@ -141,10 +141,10 @@ assert.match(officialPrintCenter, /reportCommitteeMinutes\(record\)[\s\S]*?fallb
   'Missing committee duration must use the one configured report fallback.');
 assert.match(officialPrintCenter, /oh-total-progress/,
   'The hours report must include a relative total-hours progress bar.');
-assert.match(officialPrintCenter, /afterprint[\s\S]*?restoreFrameTitle/,
-  'Print preview titles must be restored through afterprint.');
-assert.doesNotMatch(officialPrintCenter, /setTimeout\(function \(\) \{\s*try \{ previewDocument\.title = previousTitle/,
-  'Print preview title restoration must not rely on a timeout.');
+assert.ok(officialPrintCenter.includes("root.html2pdf().set(options).from(printableRoot).outputPdf('blob')") &&
+  officialPrintCenter.includes("link.download = officialPdfFilename(kind,dates)") &&
+  officialPrintCenter.includes("notify('تم إنشاء ملف PDF وتنزيله.','success')"),
+  'Official PDF output must be generated locally as a Blob and downloaded with the report filename.');
 const specialCommitteeScriptHref = './exam-command-special-committee.js?v=20261218-special-session-overlap-3';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
@@ -1773,26 +1773,27 @@ assert.ok(sw.includes(officialPrintCenterScriptHref),
   'The Service Worker must precache the official print center');
 assert.ok(officialPrintCenter.includes("var frame = document.createElement('iframe')") &&
   officialPrintCenter.includes("frame.srcdoc = source") &&
-  officialPrintCenter.includes("frame.contentWindow.print()") &&
+  officialPrintCenter.includes("root.html2pdf().set(options).from(printableRoot).outputPdf('blob')") &&
+  officialPrintCenter.includes("format:'a4'") &&
   officialPrintCenter.includes("size:A4 "),
-  'Official PDFs must print from an isolated A4 document so legacy control-room cards and print-area content cannot leak into the output');
+  'Official PDFs must be generated from an isolated A4 report document, not the live control-room page or native print dialog');
 const previewBuildStart = officialPrintCenter.indexOf("function previewOfficialFromSnapshot(kind)");
 const previewSrcdocIndex = officialPrintCenter.indexOf("frame.srcdoc = source", previewBuildStart);
 const previewMountIndex = officialPrintCenter.indexOf("document.body.appendChild(dialog)", previewBuildStart);
-const directPrintStart = officialPrintCenter.indexOf("function printOfficialFromSnapshot(kind)");
-const directPrintSrcdocIndex = officialPrintCenter.indexOf("frame.srcdoc = source", directPrintStart);
-const directPrintMountIndex = officialPrintCenter.indexOf("document.body.appendChild(frame)", directPrintStart);
+const pdfBuildStart = officialPrintCenter.indexOf("function downloadOfficialPdfFromSnapshot(kind, existingFrame)");
+const pdfMountIndex = officialPrintCenter.indexOf("document.body.appendChild(frame)", pdfBuildStart);
+const pdfSrcdocIndex = officialPrintCenter.indexOf("frame.srcdoc = frameSource", pdfBuildStart);
 assert.ok(officialPrintCenter.includes("function previewOfficial(kind)") &&
   previewBuildStart >= 0 && previewMountIndex > previewBuildStart && previewSrcdocIndex > previewMountIndex &&
-  directPrintStart >= 0 && directPrintSrcdocIndex > directPrintStart && directPrintMountIndex > directPrintSrcdocIndex &&
-  officialPrintCenter.includes("printDocument.URL === 'about:blank'") &&
+  pdfBuildStart >= 0 && pdfMountIndex > pdfBuildStart && pdfSrcdocIndex > pdfMountIndex &&
+  officialPrintCenter.includes("function startPdfWhenReady()") &&
   officialPrintCenter.includes("printableRoot.children.length") &&
   officialPrintCenter.includes("height:100dvh") &&
   officialPrintCenter.includes("env(safe-area-inset-top)") &&
   officialPrintCenter.includes("@media screen and (max-width:700px)") &&
   officialPrintCenter.includes("renderedRoot.style.transform = 'scale('") &&
   officialPrintCenter.includes("overscroll-behavior:contain"),
-  'Preview must attach its iframe before srcdoc navigation; direct print must commit srcdoc before mounting, reject an empty initial document, remain usable on laptop and mobile, and scale A4 to phone width');
+  'Preview must retain its mobile iframe lifecycle; PDF generation must mount an isolated report document before navigating it and wait for its contents');
 assert.ok(officialPrintCenter.includes('function officialDocumentTitle(kind)') &&
   officialPrintCenter.includes("<title>'+esc(documentTitle)+'</title>") &&
   officialPrintCenter.includes("'الكشف العام للمراقبة واللجان'") &&
@@ -2405,12 +2406,10 @@ assert.ok(officialPrintCenter.includes("if (kind === 'matrix') return '4.5mm';")
   officialPrintCenter.includes('background:#FFF1F2!important') &&
   officialPrintCenter.includes('unicode-bidi:isolate!important'),
   'The matrix PDF keeps the complete date span within landscape A4 width with exact Arabic font, RTL layout and isolated Latin codes');
-assert.match(officialPrintCenter, /if \(kind === 'hours' && reportPrintDocument && reportPreviousTitle !== null\)[\s\S]*?reportPrintDocument\.title = reportPreviousTitle/,
-  'The hours report must restore its previous document title through the afterprint cleanup.'); 
-assert.match(officialPrintCenter, /if \(kind === 'hours'\)[\s\S]*?reportPrintDocument = printDocument;[\s\S]*?reportPreviousTitle = previousTitle;[\s\S]*?addEventListener\('afterprint',cleanup/ ,
-  'The hours report must save and restore its exact filename in the afterprint path.'); 
-assert.match(officialPrintCenter, /if \(kind !== 'hours'\)[\s\S]*?root\.setTimeout\(function \(\) \{[\s\S]*?printDocument\.title = previousTitle/,
-  'Other print-center documents must retain their existing title handling unchanged.');
+assert.ok(officialPrintCenter.includes("function officialPdfFilename(kind, dates)") &&
+  officialPrintCenter.includes("officialDocumentTitle(kind).replace(/[/:*?\"<>|]/g,'-')") &&
+  officialPrintCenter.includes("link.download = officialPdfFilename(kind,dates)"),
+  'Every official report must download with a sanitized, report-specific PDF filename.');
 assert.ok(dayMatrixHtml.includes('<th class="om-index-head" rowspan="2">#</th>') &&
   dayMatrixHtml.includes('<th class="om-teacher-head" rowspan="2">اسم المعلم</th>') &&
   !dayMatrixHtml.includes('صفحة __PAGE__') &&
