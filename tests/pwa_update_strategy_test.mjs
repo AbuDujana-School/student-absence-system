@@ -46,7 +46,7 @@ test('service worker updates rotate both application caches', () => {
     "unchanged Exam Control assets must not be downloaded again during every worker installation");
   assert.doesNotMatch(sw, /const CACHE_NAME = 'abudujana-app-v107';/, 'A new release must not reuse the retired app-shell cache');
   assert.doesNotMatch(sw, /const RUNTIME_CACHE = 'abudujana-static-v100';/, 'A new release must not reuse the retired runtime cache');
-  assert.equal(appBuildVersion, '2026-12-25-idle-request-reduction-5');
+  assert.equal(appBuildVersion, '2026-12-25-idle-request-reduction-6');
   assert.ok(html.includes('<link rel="preload" as="image" href="./assets/1796025364571.jpeg" fetchpriority="high">'));
   assert.ok(html.includes('<link rel="preload" as="image" href="./logo.png" fetchpriority="high">'));
   assert.ok(sw.includes('./teacher-attendance-compliance-data.js?v=20261129-server-attendance-1'));
@@ -119,17 +119,24 @@ test('teacher substitution polling is deduplicated across heartbeat sources and 
     'The cooldown starts only after a session token is available');
 });
 
-test('teacher timetable data fetches no more than once per five minutes while its view stays open', () => {
+test('teacher timetable auto-refresh runs only every 40 minutes while preserving immediate initial and manual refresh', () => {
   const start = html.indexOf('async function openTeacherTimetableView()');
   const end = html.indexOf('function closeTeacherTimetableView()', start);
   assert.ok(start >= 0 && end > start);
   const watcher = html.slice(start, end);
-  assert.match(watcher, /teacherTimetableLastFetchAt >= 300000/);
-  assert.doesNotMatch(watcher, /teacherTimetableLastFetchAt >= 60000/);
+  assert.match(watcher, /await teacherTimetableLoad\(true\)/,
+    'Opening the timetable must still fetch current data immediately');
+  assert.match(watcher, /teacherTimetableLastFetchAt >= 2400000/,
+    'The unattended timetable refresh threshold must be 40 minutes');
+  assert.doesNotMatch(watcher, /teacherTimetableLastFetchAt >= (?:300000|60000)/,
+    'The timetable view must not issue frequent background data refreshes');
   const visibilityStart = html.indexOf("document.addEventListener('visibilitychange'", html.indexOf('let cloudResumeInProgress'));
   const visibilityEnd = html.indexOf("  // The manifest-only heartbeat", visibilityStart);
   const visibility = html.slice(visibilityStart, visibilityEnd);
-  assert.match(visibility, /teacherTimetableLastFetchAt >= 300000/);
+  assert.match(visibility, /teacherTimetableLastFetchAt >= 2400000/,
+    'Returning to the app must refresh the timetable only when its data is older than 40 minutes');
+  const refresh = html.indexOf('async function teacherTimetableLoad(showLoading = false)');
+  assert.ok(refresh >= 0, 'The existing explicit teacher timetable refresh entry point must remain available');
 });
 
 test('installed pages refresh after a new worker controls the login page', () => {
