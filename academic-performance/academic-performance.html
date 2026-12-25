@@ -106,56 +106,41 @@
  </div>
 </section>
 <section id="academicToppersPanel" class="ap-card panel ap-toppers-panel" hidden>
- <div class="ap-card-title"><span class="ap-icon ap-icon-gold">★</span><div><h3>المجيدون والمتفوقون — أوائل الصفوف</h3><p>قائمة الأوائل في كل صف من التاسع إلى الثاني عشر، مرتبة حسب مجموع الدرجات النهائية لجميع المواد المعتمدة؛ النسبة تظهر بجانب المجموع ولا تحدد المركز.</p></div></div>
- <div class="ap-topper-toolbar">
-  <label>الصف الدراسي
-   <select id="topperGrade">
-    <option value="9">أوائل الصف التاسع</option>
-    <option value="10">أوائل الصف العاشر</option>
-    <option value="11">أوائل الصف الحادي عشر</option>
-    <option value="12">أوائل الصف الثاني عشر</option>
-   </select>
-  </label>
-  <button id="loadGradeToppers" class="ap-primary" type="button">عرض الأوائل</button>
- </div>
- <p id="gradeToppersStatus" class="ap-review-muted">اختر الصف ثم اعرض القائمة. لا يظهر ترتيب رسمي قبل اعتماد جميع المواد المطلوبة للفترة.</p>
+ <div class="ap-card-title"><span class="ap-icon ap-icon-gold">★</span><div><h3>المجيدون والمتفوقون — أوائل الصفوف</h3><p>قائمة رسمية تُبنى من مجموع الدرجات النهائية لجميع المواد والشعب المعتمدة في الصف المحدد. لا يظهر ترتيب أو شهادة قبل اكتمال التغطية واعتمادها.</p></div></div>
+ <div class="ap-topper-toolbar"><label>الصف الدراسي<select id="topperGrade"><option value="9">أوائل الصف التاسع</option><option value="10">أوائل الصف العاشر</option><option value="11">أوائل الصف الحادي عشر</option><option value="12">أوائل الصف الثاني عشر</option></select></label><button id="loadGradeToppers" class="ap-primary" type="button">عرض الأوائل</button></div>
+ <div class="ap-cert-settings" aria-label="إعدادات شهادة التقدير"><label><span>تاريخ الطباعة</span><input id="printDatePicker" type="date"></label><label><span>وزارة التعليم</span><input id="certMinistrySetting" type="text" maxlength="160" autocomplete="off"></label><label><span>اسم المدرسة</span><input id="certSchoolSetting" type="text" maxlength="200" autocomplete="off"></label><label><span>اسم المدير</span><input id="certPrincipalSetting" type="text" maxlength="160" autocomplete="off"></label></div>
+ <p class="ap-hint">تُحفظ إعدادات الشهادة وتاريخ الطباعة وأرشيف الدفعات تلقائياً في هذا المتصفح. بيانات الطلاب والمراكز لا تُنشأ محلياً؛ مصدرها الوحيد هو الإجراء الرسمي للصف.</p>
+ <div class="ap-topper-selection-bar"><div class="ap-topper-selection-actions"><button id="selTop20Btn" class="ap-secondary" type="button" disabled>تحديد أول 20</button><button id="selAllBtn" class="ap-secondary" type="button" disabled>تحديد الكل</button><button id="selManualBtn" class="ap-secondary" type="button" disabled>تحديد يدوي</button><button id="selClearBtn" class="ap-secondary" type="button" disabled>إلغاء التحديد</button></div><div class="ap-topper-selection-meta"><span id="rankSelectedCount" aria-live="polite">المحدد للطباعة: 0</span><button id="exportTopperCertificatesPDF" class="ap-primary" type="button" disabled>تنزيل الشهادات المحددة PDF</button></div></div>
+ <p id="gradeToppersStatus" class="ap-review-muted">اختر الصف ثم اعرض القائمة. لا يظهر ترتيب رسمي قبل اعتماد جميع المواد المطلوبة للفترة.</p><p id="gradeToppersSelectionStatus" class="ap-review-muted" aria-live="polite"></p>
  <div id="gradeToppersProgress" class="ap-topper-progress" hidden></div>
- <div id="gradeToppersResults" hidden>
-  <div id="gradeToppersMetrics" class="ap-review-metrics"></div>
-  <div id="gradeToppersTable" class="ap-analytics-table"></div>
-  <button id="loadMoreGradeToppers" class="ap-secondary ap-topper-more" type="button" hidden>عرض بقية الطلاب</button>
- </div>
+ <div id="gradeToppersResults" hidden><div id="gradeToppersMetrics" class="ap-review-metrics"></div><div id="gradeToppersTable" class="ap-analytics-table"></div><button id="loadMoreGradeToppers" class="ap-secondary ap-topper-more" type="button" hidden>عرض بقية الطلاب</button></div>
  <article id="topperCertificate" class="ap-topper-certificate" hidden>
-  <div class="ap-cert-header">
-   <div class="ap-cert-emblem" aria-hidden="true">★</div>
-   <div class="ap-cert-school">
-    <p>سلطنة عمان وزارة التعليم</p>
-    <h2>مدرسة أبو دجانة الأنصاري للبنين <bdi dir="ltr">(9–12)</bdi></h2>
-    <h3>شهادة التفوق الدراسي</h3>
+  <div id="certPrintArea" class="cert-portrait">
+   <svg class="absolute inset-0 w-full h-full pointer-events-none cert-portrait-svg" viewBox="0 0 794 1122" preserveAspectRatio="none">
+    <defs><linearGradient id="bwWaveDark" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#A68056"/><stop offset="55%" stop-color="#8A643B"/><stop offset="100%" stop-color="#B9956A"/></linearGradient><linearGradient id="bwWaveLight" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#D5B891"/><stop offset="100%" stop-color="#A88255"/></linearGradient></defs>
+    <text x="695" y="545" text-anchor="middle" fill="#D9C6A8" opacity="0.32" font-family="Amiri, serif" font-size="230" font-weight="700" transform="rotate(-8 695 545)">عِلم</text>
+    <path d="M 140,180 Q 320,260 540,140" fill="none" stroke="#E2D3BC" stroke-width="2" opacity="0.35"/><path d="M 80,620 Q 280,740 520,660" fill="none" stroke="#DFCEB5" stroke-width="1.8" opacity="0.32"/>
+    <path d="M 0,0 L 290,0 C 260,72 195,90 142,108 C 92,126 112,190 74,232 C 42,268 18,274 0,278 Z" fill="url(#bwWaveLight)" opacity="0.52"/><path d="M 0,0 L 222,0 C 185,54 128,72 86,95 C 48,116 64,174 36,214 C 18,240 6,248 0,252 Z" fill="url(#bwWaveDark)"/><path d="M 0,0 L 278,0 C 248,66 184,84 134,102 C 88,120 106,184 68,226 C 38,258 14,268 0,272" fill="none" stroke="#7A5630" stroke-width="1.5" opacity="0.65"/>
+    <g fill="none" stroke="#C09A60" stroke-width="2.1" opacity="0.88"><path d="M 556,36 L 760,36 L 760,262"/><path d="M 592,54 L 742,54 L 742,232"/><path d="M 628,72 L 724,72 L 724,202"/><path d="M 664,90 L 706,90 L 706,172"/></g>
+    <g fill="none" stroke="#C09A60" stroke-width="2.1" opacity="0.88"><path d="M 238,1086 L 34,1086 L 34,860"/><path d="M 202,1068 L 52,1068 L 52,890"/><path d="M 166,1050 L 70,1050 L 70,920"/><path d="M 130,1032 L 88,1032 L 88,950"/></g>
+    <path d="M 794,1122 L 494,1122 C 534,1054 598,1036 654,1012 C 702,992 676,924 714,884 C 744,852 770,848 794,844 Z" fill="url(#bwWaveLight)" opacity="0.52"/><path d="M 794,1122 L 566,1122 C 606,1068 662,1050 704,1026 C 742,1004 726,944 754,904 C 772,878 784,872 794,868 Z" fill="url(#bwWaveDark)"/><path d="M 508,1122 C 546,1058 610,1040 662,1018 C 708,998 684,932 720,892 C 748,860 772,854 794,850" fill="none" stroke="#7A5630" stroke-width="1.5" opacity="0.65"/>
+   </svg>
+   <div class="cert-portrait-inner">
+    <div class="cert-full-width"><p class="cp-basmalah">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</p><p class="cp-verse-hero">وَقُل رَّبِّ زِدْنِي عِلْمًا</p><div class="cp-official-block"><p class="cp-ministry">سلطنة عُمان</p><p id="certMinistryTxt" class="cp-ministry">وزارة التعليم</p><p id="certSchoolTxt" class="cp-school">مدرسة أبو دجانة الأنصاري للبنين (9–12)</p></div><h3 class="cp-cert-title">شهادة تقدير وتفوق</h3></div>
+    <div class="cert-full-width cp-recipient-block"><p class="cp-grant">يسر إدارة المدرسة أن تمنح هذه الشهادة للطالب</p><p id="cName" class="cp-student-name">—</p><p id="cGrade" class="cp-class-line">المقيد بالصف —</p><p class="cp-rank-line">وذلك لحصوله على <span id="cRank" class="cp-rank-badge">—</span></p><p class="cp-body">تقديراً لجهوده المتميزة واجتهاده الدؤوب في طلب العلم والتفوق الدراسي، متمنين له دوام التوفيق والنجاح في مسيرته العلمية لخدمة دينه ووطنه.</p><p id="cDate" class="cp-date-line" hidden></p><p id="certificatePeriodLabel" class="cp-date-line"></p></div>
+    <div class="cp-sig-wrap"><div class="cp-sig-left"><p class="cp-sig-label">مدير المدرسة :</p><p id="certPrincipalTxt" class="cp-sig-name"></p><div class="cp-sig-line"></div></div></div>
+    <div class="cp-bottom-row"><div class="cp-medal-shell"><svg viewBox="0 0 140 146" class="w-full h-auto drop-shadow-md">
+     <defs><linearGradient id="rosRibbon" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#E7C97E"/><stop offset="50%" stop-color="#C89E4A"/><stop offset="100%" stop-color="#F5E5B8"/></linearGradient><linearGradient id="rosRim" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#FFF0BF"/><stop offset="28%" stop-color="#BE923E"/><stop offset="55%" stop-color="#F2D78E"/><stop offset="82%" stop-color="#9A7025"/><stop offset="100%" stop-color="#F5E2AA"/></linearGradient><radialGradient id="rosBurst" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#FBE8B0"/><stop offset="42%" stop-color="#D2A34A"/><stop offset="100%" stop-color="#9D7227"/></radialGradient></defs>
+     <polygon points="48,88 68,94 42,144 35,128 20,134" fill="url(#rosRibbon)"/><polygon points="92,88 72,94 98,144 105,128 120,134" fill="url(#rosRibbon)"/><circle cx="70" cy="56" r="46" fill="url(#rosRim)" stroke="#9A7025" stroke-width="1.2"/><circle cx="70" cy="56" r="39" fill="url(#rosBurst)" stroke="#F6E4B0" stroke-width="1.2"/><circle cx="70" cy="56" r="32" fill="none" stroke="#855E1E" stroke-width="1"/>
+     <text x="70" y="53" text-anchor="middle" fill="#3D270E" font-family="Tajawal, sans-serif" font-size="13" font-weight="800">المجيدون</text><text id="cMedRank" x="70" y="69" text-anchor="middle" fill="#2A1B0A" font-family="Tajawal, sans-serif" font-size="9.5" font-weight="700">—</text>
+    </svg></div></div>
    </div>
-   <div class="ap-cert-rank"><span>المركز</span><strong id="certificateRank">—</strong></div>
   </div>
-  <div class="ap-cert-rule"></div>
-  <p class="ap-cert-intro">تُمنح هذه الشهادة للطالب المتميز تقديراً لتفوقه الدراسي وتحقيقه أعلى مجموع في صفه للفترة المحددة.</p>
-  <div class="ap-cert-student">
-   <span>اسم الطالب</span><strong id="certificateStudentName">—</strong>
-   <span>الصف / الشعبة</span><strong id="certificateClassName">—</strong>
-   <span>العام والفصل الدراسي</span><strong id="certificatePeriodLabel">—</strong>
-  </div>
-  <div class="ap-cert-table-wrap">
-   <table class="ap-cert-table">
-    <thead><tr><th>م</th><th>المادة الدراسية</th><th>الدرجة المحصلة</th><th>الدرجة العظمى</th><th>التقدير</th></tr></thead>
-    <tbody id="certificateSubjects"></tbody>
-    <tfoot><tr><th colspan="2">المجموع النهائي للمواد</th><th id="certificateTotalScore">—</th><th id="certificateMaxScore">—</th><th id="certificatePercentage">—</th></tr></tfoot>
-   </table>
-  </div>
-  <p id="certificateFootnote" class="ap-cert-footnote">احتُسب المجموع من الدرجات النهائية للمواد المعتمدة فقط، واحتُسبت النسبة من مجموع الدرجات العظمى.</p>
-  <div class="ap-cert-signatures"><span>مدير المدرسة</span><span>الختم الرسمي</span></div>
-  <div class="ap-cert-actions no-print">
-   <button id="printTopperCertificate" class="ap-primary" type="button">طباعة الشهادة</button>
-   <button id="closeTopperCertificate" class="ap-secondary" type="button">العودة إلى قائمة الأوائل</button>
-  </div>
+  <div class="ap-topper-cert-actions no-print"><button id="printTopperCertificate" class="ap-secondary" type="button">طباعة الشهادة</button><button id="exportCurrentCertificatePDF" class="ap-primary" type="button">تنزيل هذه الشهادة PDF</button><button id="closeTopperCertificate" class="ap-secondary" type="button">العودة إلى قائمة الأوائل</button></div>
+  <div id="certificateCompatibilityDetails" hidden aria-hidden="true"><span id="certificateRank"></span><span id="certificateStudentName"></span><span id="certificateClassName"></span><span id="certificateTotalScore"></span><span id="certificateMaxScore"></span><span id="certificatePercentage"></span><p id="certificateFootnote"></p><table><tbody id="certificateSubjects"></tbody></table></div>
  </article>
+ <section id="printArchiveCard" class="ap-print-archive" hidden><div class="ap-print-archive-head"><h4>أرشيف الدفعات المطبوعة (PDF)</h4><button id="clearArchiveBtn" class="ap-secondary" type="button">مسح السجل</button></div><div id="printArchiveList" class="ap-print-archive-list"></div></section>
+ <p id="certificateExportStatus" class="ap-review-muted" role="status" aria-live="polite"></p>
 </section>
 <section id="periodComparisonPanel" class="ap-card panel" hidden>
  <div class="ap-card-title"><span class="ap-icon ap-icon-gold">⇄</span><div><h3>مقارنة الفصول والأعوام</h3><p>اختر فترتين أو أكثر لمقارنة النتائج المعتمدة مع إظهار حجم كل دفعة ونسبة تداخل الطلاب.</p></div></div>
