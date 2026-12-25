@@ -253,7 +253,7 @@ function applyLiveBootstrap(data){
   yearSelect.append(option(year.label+" — "+(year.status==="active"?"العام الحالي":year.status==="planned"?"مخطط":"أرشيف"),year.id));
  }
  classSelect.replaceChildren();
- historyClassSelect.replaceChildren(option("اختر الشعبة","",true));
+ historyClassSelect.replaceChildren(option("جميع الشعب المصرح بها","",true));
  analyticsClassSelect.replaceChildren(option("جميع الشعب المصرح بها",""));
  for(const className of classes){
   classSelect.append(option(className,className));
@@ -676,6 +676,7 @@ async function searchStudents(requestSequence){
 function queueStudentSearch(){
  const requestSequence=++studentSearchSequence;
  if(studentSearchTimer!==null){clearTimeout(studentSearchTimer);studentSearchTimer=null;}
+ $("searchStudent").disabled=false;
  const query=$("historyQuery").value.trim();
  $("historyTimeline").hidden=true;
  if(normalizedStudentSearchLength(query)<2){
