@@ -1826,7 +1826,7 @@ assert.ok(officialPrintCenter.includes("function previewOfficial(kind)") &&
   officialPrintCenter.includes("overscroll-behavior:contain"),
   'Preview must mount its Blob-backed HTML popup and use a postMessage readiness bridge; print must call the local PDF download path');
 assert.ok(officialPrintCenter.includes('function officialDocumentTitle(kind)') &&
-  officialPrintCenter.includes("'<title>' + esc(documentTitle) + '</title>'") &&
+  officialPrintCenter.includes("'<title>' + esc(documentTitle) + '</title><style>'") &&
   officialPrintCenter.includes("'جداول الاختبارات لجميع اللجان'") &&
   officialPrintCenter.includes("'كشف المراقبة اليومي'") &&
   officialPrintCenter.includes("'كشف رصد ساعات المراقبة الفعلية'"),
