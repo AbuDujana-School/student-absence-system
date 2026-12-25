@@ -8384,8 +8384,12 @@
           (sum, committee) => sum + Number(committee.hours || 0), 0
         );
         renderPrintArea(officialAssignments, state.teacherStats, totalHours, mode, dailyDate);
-        window.print();
-        return true;
+        const printCenter = window.ExamOfficialPrintCenter;
+        if (!printCenter || typeof printCenter.downloadPrintAreaPdf !== 'function') {
+          window.alert('تعذر تهيئة محرك PDF المحلي. أعد تحميل الصفحة ثم حاول مرة أخرى.');
+          return false;
+        }
+        return printCenter.downloadPrintAreaPdf(mode);
       };
       // The legacy daily shortcut and the independent Grade 12 print route
       // must obey the same official-snapshot rule as the shared print center.
