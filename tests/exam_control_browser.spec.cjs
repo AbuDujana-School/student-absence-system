@@ -7288,30 +7288,84 @@ test("preview load timeout closes the fixed preview overlay and restores print-c
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
 
-  // Simulate a broken embedded WebView that never commits the assigned
-  // srcdoc document and therefore remains on its initial empty about:blank page.
-  // Missing load events alone are covered by the polling-recovery regression above.
+  // Simulate a hard-failure embedded WebView: it ignores srcdoc and does
+  // not expose the preview iframe's child document at all. In that state both
+  // readiness polling and the document.write recovery path must remain blocked.
+  // The separate recovery regression covers WebViews where contentDocument is
+  // available but the srcdoc setter itself is ignored.
   await page.evaluate(() => {
-    const descriptor = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, "srcdoc");
+    const srcdoc = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, "srcdoc");
     Object.defineProperty(HTMLIFrameElement.prototype, "srcdoc", {
-      configurable: true,
-      enumerable: descriptor.enumerable,
-      get() { return descriptor.get.call(this); },
-      set(value) {
-        if (this.title === "معاينة المستند الرسمي قبل الطباعة") return;
-        descriptor.set.call(this, value);
+      configurable:true,
+      enumerable:srcdoc.enumerable,
+      get(){ return srcdoc.get.call(this); },
+      set(value){
+        if(this.title === "معاينة المستند الرسمي قبل الطباعة") return;
+        srcdoc.set.call(this,value);
+      }
+    });
+    const contentDocument = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, "contentDocument");
+    if(!contentDocument || typeof contentDocument.get !== "function") {
+      throw new Error("The browser does not expose the iframe contentDocument getter needed for this regression.");
+    }
+    Object.defineProperty(HTMLIFrameElement.prototype, "contentDocument", {
+      configurable:true,
+      enumerable:contentDocument.enumerable,
+      get(){
+        if(this.title === "معاينة المستند الرسمي قبل الطباعة") return null;
+        return contentDocument.get.call(this);
       }
     });
   });
   await page.locator("[data-official-preview-kind=timetable]").click();
-  await expect(page.locator("#official-print-preview-dialog")).toBeVisible();
+  const previewDialog = page.locator("#official-print-preview-dialog");
+  await expect(previewDialog).toBeVisible();
+  await expect(previewDialog.locator("[data-preview-status]"))
+    .toHaveText("جارٍ تجهيز المعاينة…");
   await page.clock.fastForward(45001);
-  await expect(page.locator("#official-print-preview-dialog")).toHaveCount(0);
+  await expect(previewDialog).toHaveCount(0);
   await expect(page.locator("#modal-print-center")).toBeVisible();
   await expect(page.locator("#official-whatsapp-title")).toBeVisible();
   await expect(page.locator("[data-official-preview-kind=timetable]")).toBeVisible();
 });
 
+test("hours preview recovers when an embedded browser ignores iframe srcdoc", async ({ page }) => {
+  const payload = buildPrintCenterPayload();
+  const calls = await openExam(page, { role:"admin", payload, workspaceMode:false });
+  await expectExamBootComplete(page, 20000);
+  await page.evaluate(() => {
+    const descriptor = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, "srcdoc");
+    if (!descriptor || typeof descriptor.set !== "function") {
+      throw new Error("The browser does not expose the iframe srcdoc setter needed for this regression.");
+    }
+    Object.defineProperty(HTMLIFrameElement.prototype, "srcdoc", {
+      configurable:true,
+      enumerable:descriptor.enumerable,
+      get:descriptor.get,
+      set(value) {
+        if (this.title === "معاينة المستند الرسمي قبل الطباعة") {
+          this.__ignoredPreviewSrcdoc = String(value || "");
+          return;
+        }
+        descriptor.set.call(this,value);
+      }
+    });
+  });
+  await page.locator("#btn-print-menu").click();
+  await expect(page.locator("#modal-print-center")).toBeVisible();
+  await page.locator('[data-official-preview-kind="hours"]').click();
+  const dialog = page.locator("#official-print-preview-dialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator("[data-preview-status]"))
+    .toHaveText("المعاينة جاهزة", { timeout:10000 });
+  const report = page.frameLocator('iframe[title="معاينة المستند الرسمي قبل الطباعة"]')
+    .locator("#official-exam-print-root");
+  await expect(report).toBeVisible();
+  await expect(report.locator(".oh-hours-document")).toBeVisible();
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+  await page.locator("[data-preview-close]").click();
+  await expect(dialog).toHaveCount(0);
+});
 
 test("all populated official reports preview on a mobile viewport with the full school-size fixture", async ({ page }) => {
   test.setTimeout(120000);
@@ -25872,9 +25926,9 @@ test("actual-hours print restores legacy Science correction rows and preserves g
   payload.assignments = [];
   payload.teachers = {
     omani: [
-      { id: "legacy-hours-physics", name: "معلم الفيزياء", nat: "عماني", subject: "الفيزياء", directoryGroup: "science-physics", stageIds: ["grade9"], excludedDates: [] },
-      { id: "legacy-hours-chemistry", name: "معلم الكيمياء", nat: "عماني", subject: "الكيمياء", directoryGroup: "science-chemistry", stageIds: ["grade9"], excludedDates: [] },
-      { id: "legacy-hours-biology", name: "إسلام أحمد ابوالمجد", nat: "عماني", subject: "الأحياء", directoryGroup: "science-biology", stageIds: ["grade9"], excludedDates: [] }
+      { id: "legacy-hours-physics", name: "معلم الفيزياء", nat: "عماني", specialty: "العلوم", subject: "الفيزياء", directoryGroup: "science", stageIds: ["grade9"], excludedDates: [] },
+      { id: "legacy-hours-chemistry", name: "معلم الكيمياء", nat: "عماني", specialty: "العلوم", subject: "الكيمياء", directoryGroup: "science", stageIds: ["grade9"], excludedDates: [] },
+      { id: "legacy-hours-biology", name: "إسلام أحمد ابوالمجد", nat: "عماني", specialty: "العلوم", subject: "الأحياء", directoryGroup: "science", stageIds: ["grade9"], excludedDates: [] }
     ],
     expat: []
   };
@@ -25895,23 +25949,34 @@ test("actual-hours print restores legacy Science correction rows and preserves g
       stageId: "grade9"
     }];
     state.gradingReleaseSchedule = [
-      ["science-physics", "الفيزياء", dates[0]],
-      ["science-chemistry", "الكيمياء", dates[1]],
-      ["science-biology", "الأحياء", dates[2]],
-      ["science-environmental", "العلوم البيئية", dates[3]]
-    ].map(([groupId, subject, releaseDate]) => ({
-      key: "legacy-hours-" + groupId,
-      status: "released",
-      examDate: "2032/05/05",
-      releaseDate,
-      savedReleaseDate: releaseDate,
-      groupId,
-      groupLabel: "معلمو العلوم",
-      stageId: "grade9",
-      stageLabel: "تاسع",
-      subjectKey: subject,
-      subjectLabel: subject
-    }));
+      {
+        key:"legacy-hours-science-physics",status:"released",examDate:"2032/05/05",
+        releaseDate:dates[0],savedReleaseDate:dates[0],groupId:"science-physics",
+        groupLabel:"معلمو العلوم",stageId:"grade9",stageLabel:"تاسع",
+        subjectKey:"الفيزياء",subjectLabel:"الفيزياء"
+      },
+      {
+        key:"legacy-hours-science-chemistry",status:"released",examDate:"2032/05/05",
+        releaseDate:dates[1],savedReleaseDate:dates[1],groupId:"science-chemistry",
+        groupLabel:"معلمو العلوم",stageId:"grade9",stageLabel:"تاسع",
+        subjectKey:"الكيمياء",subjectLabel:"الكيمياء"
+      },
+      {
+        // Old Biology rows can retain the subject only in matchSubjects.
+        // No subjectKey, subjectLabel or releaseScope was saved in this shape.
+        key:"legacy-hours-science-biology",status:"released",examDate:"2032/05/05",
+        releaseDate:dates[2],savedReleaseDate:dates[2],groupId:"science-biology",
+        groupLabel:"معلمو العلوم",stageId:"grade9",stageLabel:"تاسع",
+        matchSubjects:["الأحياء"]
+      },
+      {
+        // Environmental Science legacy records may use the same old shape.
+        key:"legacy-hours-science-environmental",status:"released",examDate:"2032/05/05",
+        releaseDate:dates[3],savedReleaseDate:dates[3],groupId:"science-environmental",
+        groupLabel:"معلمو العلوم",stageId:"grade9",stageLabel:"تاسع",
+        matchSubjects:["العلوم البيئية"]
+      }
+    ];
   }, dates);
 
   const model = await page.evaluate(() => {
@@ -25972,6 +26037,7 @@ test("actual-hours print restores legacy Science correction rows and preserves g
   expect(printStyles.every(item => item.borderRight === "rgb(22, 163, 74)")).toBe(true);
   expect(await preview.locator("svg.oh-print-green-fill").count()).toBe(4);
   expect(await preview.locator("td.oh-mixed-duty-day.has-correction svg.oh-print-green-fill").count()).toBe(1);
+  expect(await preview.locator("td.oh-correction-day").count()).toBe(3);
   await page.emulateMedia({ media: "screen" });
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 

@@ -93,8 +93,8 @@ const movementEngineScriptHref = './exam-command-assignment-movement-engine.js?v
 const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261222-cross-duty-rotation-2';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261224-floor-monitor-reserve-checklist-1';
 const reserveManagerScriptHref = './exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261225-hours-correction-svg-pdf-1';
-assert.ok(officialPrintCenterScriptHref.endsWith('20261225-hours-correction-svg-pdf-1') &&
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261225-correction-green-preview-recovery-2';
+assert.ok(officialPrintCenterScriptHref.endsWith('20261225-correction-green-preview-recovery-2') &&
   officialPrintCenter.includes("root.addEventListener('touchend',dispatchPrintCenterTouch") &&
   officialPrintCenter.includes("root.addEventListener('pointerup'") &&
   officialPrintCenter.includes("if (officialAction) return;") &&
@@ -2656,11 +2656,14 @@ assert.ok(interactiveEditor.includes("row?.releaseScope?'|'+String(row.releaseSc
   'Correction cards must retain release-scope tokens for every saved date.');
 assert.ok(officialPrintCenter.includes('function printScienceTeacherSpecialtyRole(teacher)') &&
   officialPrintCenter.includes('function printCorrectionRowMatchesTeacherSpecialty(teacher, row)') &&
-  officialPrintCenter.includes("if (subject === 'الفيزياء') return role === 'physics';") &&
-  officialPrintCenter.includes("if (subject === 'الكيمياء') return role === 'chemistry';") &&
-  officialPrintCenter.includes("if (subject === 'الأحياء' || subject === 'العلوم البيئية') return role === 'biology';") &&
+  officialPrintCenter.includes("if (subject === 'الفيزياء') return 'physics';") &&
+  officialPrintCenter.includes("if (subject === 'الكيمياء') return 'chemistry';") &&
+  officialPrintCenter.includes("if (subject === 'الأحياء' || subject === 'العلوم البيئية') return 'biology';") &&
+  officialPrintCenter.includes('function roleForSubject(value)') &&
+  officialPrintCenter.includes('subjectMatchKeys') &&
+  officialPrintCenter.includes('matchSubjects') &&
   (officialPrintCenter.match(/printCorrectionRowMatchesTeacherSpecialty\(teacher, row\)/g) || []).length >= 1,
-  'Print correction markers must use the school-specific Physics/Chemistry/Biology-to-four-subject mapping.');
+  'Print correction markers must use the exact Science specialty mapping and accept legacy subject-key rows.');
 assert.ok(browserTests.includes('actual-hours print assigns Science correction days only to the matching specialty') &&
   browserTests.includes('إسلام أحمد ابوالمجد') &&
   browserTests.includes('biologyChemistryEntries') &&
