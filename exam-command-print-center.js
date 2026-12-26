@@ -4610,6 +4610,10 @@
         // html2pdf validates margin arrays against the iframe's Array constructor.
         // Recreate the unchanged values in that same realm to avoid cross-window rejection.
         var pdfMargin = doc.defaultView.JSON.parse(JSON.stringify(margin));
+        root.__examPrintCenterDiagnostics.lastPdfFrameCapture.marginArrayRealmMatches =
+          !Array.isArray(pdfMargin) || pdfMargin.constructor === doc.defaultView.Array;
+        root.__examPrintCenterDiagnostics.lastPdfFrameCapture.marginValues =
+          Array.isArray(pdfMargin) ? Array.prototype.slice.call(pdfMargin) : pdfMargin;
         var options = {
           margin:pdfMargin,
           filename:officialPdfFilename(kind,dates),
