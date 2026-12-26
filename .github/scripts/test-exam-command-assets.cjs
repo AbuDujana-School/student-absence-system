@@ -96,7 +96,7 @@ const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=2026
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261224-floor-monitor-reserve-checklist-1';
 const reserveManagerScriptHref = './exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1';
 const pdfEngineScriptHref = './assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261225-viewer-correction-days-1';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261226-visible-pdf-report-root-1';
 const pdfEngine = fs.readFileSync('assets/vendor/html2pdf.bundle.min.js', 'utf8');
 const pdfEngineLicense = fs.readFileSync('assets/vendor/html2pdf.LICENSE', 'utf8');
 const pdfThirdPartyLicenses = fs.readFileSync('assets/vendor/html2pdf.bundle.min.js.LICENSE.txt', 'utf8');
@@ -104,7 +104,7 @@ assert.ok(html.includes(pdfEngineScriptHref) && sw.includes(pdfEngineScriptHref)
   pdfEngine.length > 500000 && pdfEngine.includes('html2pdf') &&
   pdfEngineLicense.includes('MIT License') && pdfThirdPartyLicenses.includes('MIT License'),
   'The local PDF engine and its license notices must be complete, loaded before Print Center, and precached for offline use.');
-assert.ok(officialPrintCenterScriptHref.endsWith('20261225-viewer-correction-days-1') &&
+assert.ok(officialPrintCenterScriptHref.endsWith('20261226-visible-pdf-report-root-1') &&
   officialPrintCenter.includes("root.addEventListener('touchend',dispatchPrintCenterTouch") &&
   officialPrintCenter.includes("root.addEventListener('pointerup'") &&
   officialPrintCenter.includes("if (officialAction) return;") &&
@@ -159,6 +159,13 @@ assert.match(officialPrintCenter, /link\.download = officialPdfFilename\(kind,da
   'Official PDF output must use a deterministic report filename and an actual download link.');
 assert.doesNotMatch(officialPrintCenter, /\.print\(\)/,
   'Official print and preview actions must not delegate PDF creation to native window.print().');
+
+assert.ok(officialPrintCenter.includes("onclone:function(clonedDocument)") &&
+  officialPrintCenter.includes("clonedRoot.style.setProperty('display','block','important')") &&
+  officialPrintCenter.includes("lastPdfClone") &&
+  officialPrintCenter.includes("printableRect.height < 100") &&
+  officialPrintCenter.includes(".oh-hours-document{break-inside:auto!important;page-break-inside:auto!important;}"),
+  'Official PDF capture must keep the cloned report visible, validate non-empty layout, and allow actual-hours pagination');
 const specialCommitteeScriptHref = './exam-command-special-committee.js?v=20261218-special-session-overlap-3';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
