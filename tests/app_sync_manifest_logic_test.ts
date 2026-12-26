@@ -16,6 +16,7 @@ function loadManifestLogic() {
     'tables: APP_SYNC_TABLES, ' +
     'normalize: normalizeAppSyncManifest, ' +
     'normalizeDelta: normalizeAppSyncDeltaState, ' +
+    'validDeltaCursor: isValidAppSyncDeltaCursor, ' +
     'principalKey: getAppSyncDeltaPrincipalKey, ' +
     'createDelta: createAppSyncDeltaState, ' +
     'applyRecordDelta: applyAppSyncRecordDeltaToState, ' +
@@ -83,6 +84,24 @@ Deno.test("delta cursor normalization binds a valid timestamp and SHA-256 scope 
     "Malformed timestamps must invalidate the cursor");
   assert(logic.normalizeDelta({ ...state, version: 2 }) === null,
     "Unknown cursor versions must invalidate the cursor");
+});
+
+Deno.test("PostgreSQL MVCC delta cursors retain exact text and reject ISO dates", () => {
+  const valid = "9223372036854775807:9223372036854775808:9223372036854775806,9223372036854775807";
+  assert(logic.validDeltaCursor("123:124:"), "An empty active-transaction list is a valid MVCC snapshot");
+  assert(logic.validDeltaCursor(valid), "Large transaction IDs must remain exact strings");
+  assert(!logic.validDeltaCursor("2026-12-26T08:00:00.000Z"), "An ISO timestamp is not a PostgreSQL snapshot cursor");
+  assert(!logic.validDeltaCursor("1:2:1,,3"), "Malformed active transaction lists must be rejected");
+  assert(!logic.validDeltaCursor("1:2:" + "3".repeat(65537)), "Unbounded cursors must be rejected");
+  const state = logic.normalizeDelta({
+    version: 1,
+    cursor: "123:124:",
+    scope_fingerprint: "c".repeat(64),
+    principal_key: "teacher\\u001fTeacher A\\u001f",
+  });
+  assert(state?.cursor === "123:124:", "Validated MVCC cursor must persist verbatim");
+  assert(logic.normalizeDelta({ ...state, cursor: "2026-12-26T08:00:00.000Z" }) === null,
+    "Legacy ISO-style delta cursor must not be restored");
 });
 
 Deno.test("successful delta responses create a cursor bound to the active principal", () => {
