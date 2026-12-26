@@ -4678,7 +4678,7 @@
     }
     if (pdfPageInsetMm > 0) {
       printableRoot.style.setProperty('box-sizing','border-box','important');
-      printableRoot.style.setProperty('padding',pdfPageInsetMm + 'mm','important');
+      printableRoot.style.setProperty('padding','0 ' + pdfPageInsetMm + 'mm','important');
     }
     printableRoot.style.setProperty('transform','none','important');
     printableRoot.style.setProperty('transform-origin','top right','important');
@@ -4746,11 +4746,11 @@
     }
 
     var landscape = paperIsLandscape(kind);
-    // For landscape matrix/hours reports, move the same page inset into the root
-    // padding above. A zero html2pdf margin makes its clone width match the full
-    // 297mm report root instead of cropping the outer RTL columns by 9–16mm.
-    var margin = (kind === 'matrix' || kind === 'hours') ? 0 :
-      (kind === 'signature' ? [9,10,9,10] : 10);
+    // Keep the original vertical margins on every PDF page. Only the horizontal
+    // margins move into the root's left/right padding, so html2pdf's clone is 297mm
+    // wide and cannot crop the outer RTL columns or change vertical page breaks.
+    var margin = kind === 'matrix' ? [4.5,0,4.5,0] :
+      (kind === 'hours' ? [8,0,8,0] : (kind === 'signature' ? [9,10,9,10] : 10));
     var options;
     try {
       // Recreate every option, including any margin array, inside the popup's
@@ -4807,7 +4807,11 @@
         var pageRect = reportPage ? reportPage.getBoundingClientRect() : null;
         return {
           strategy:'full-a4-container-with-original-inset-inside-root',
-          engineMarginMm:Number(options.margin) || 0,
+          engineMarginsMm:Array.isArray(options.margin) ? Array.prototype.slice.call(options.margin) : [Number(options.margin)||0,Number(options.margin)||0,Number(options.margin)||0,Number(options.margin)||0],
+          engineHorizontalMarginsMm:Array.isArray(options.margin)
+            ? [Number(options.margin[1])||0,Number(options.margin[3])||0] : [Number(options.margin)||0,Number(options.margin)||0],
+          engineVerticalMarginsMm:Array.isArray(options.margin)
+            ? [Number(options.margin[0])||0,Number(options.margin[2])||0] : [Number(options.margin)||0,Number(options.margin)||0],
           insetMm:pdfPageInsetMm,
           rootWidthMm:rootRect.width * 25.4 / 96,
           rootContentWidthMm:(rootRect.width - paddingLeft - paddingRight) * 25.4 / 96,
