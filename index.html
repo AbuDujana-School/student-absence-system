@@ -9204,12 +9204,13 @@ function normalizeAppSyncManifest(value) {
     normalized[table] = revision;
   }
   // Delta requires both protocol and scope-source revisions. If a partially
-  // migrated backend advertises delta without its scope marker, fail closed to
-  // the legacy authenticated full-read path.
+  // migrated backend advertises delta without its scope marker, keep the
+  // authenticated full-read path and refresh all scope-backed datasets.
   if (Number(value.__sync?.delta_version) === 1) {
     const scopeRevision = Number(value.__sync?.scope_revision);
-    if (!Number.isSafeInteger(scopeRevision) || scopeRevision < 1) return null;
-    normalized.__sync = { delta_version: 1, scope_revision: scopeRevision };
+    normalized.__sync = Number.isSafeInteger(scopeRevision) && scopeRevision >= 1
+      ? { delta_version: 1, scope_revision: scopeRevision }
+      : { delta_version: 0, scope_marker_missing: true };
   }
   return normalized;
 }
@@ -9466,6 +9467,11 @@ function getChangedAppSyncTables(nextManifest, hasSnapshot, localStorageFallback
   // A capability transition requires one authoritative baseline refresh. This
   // keeps older snapshots on the full-sync path until their three record tables
   // and principal metadata have been reconciled with the supporting server.
+  if (nextManifest?.__sync?.scope_marker_missing === true) {
+    for (const table of ['classes','students','teachers','attendance','behaviors']) {
+      if (!changed.includes(table)) changed.push(table);
+    }
+  }
   const previousDeltaVersion = Number(lastLoadedCloudManifest?.__sync?.delta_version || 0);
   const nextDeltaVersion = Number(nextManifest?.__sync?.delta_version || 0);
   if (previousDeltaVersion !== nextDeltaVersion) {
