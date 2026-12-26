@@ -126,7 +126,7 @@ Deno.test("record deltas remove old and new keys before applying only current re
   };
   const result = logic.applyRecordDelta(current, payload);
   assert(!result.attendance["att-old"], "Old attendance key must be removed");
-  assert(!result.attendance["att-new"] === false, "Current attendance key must be added");
+  assert(!!result.attendance["att-new"], "Current attendance key must be added");
   assert(result.attendance["att-new"]?.className === "5/2", "Current row data must replace the old record");
   assert(result.attendance["att-stable"]?.records?.stable === true, "Unchanged attendance rows must remain");
   assert(!result.behaviors["beh-delete"], "Deleted behavior key must be removed");
