@@ -7441,7 +7441,7 @@ test("all populated official reports download PDF files on a mobile viewport", a
       if (pdfPreviewPopup && !pdfPreviewPopup.isClosed()) {
         try {
           diagnostic.popupDocument = await pdfPreviewPopup.evaluate(() => {
-            const script = document.getElementById("official-pdf-engine");
+            const script = document.getElementById("official-pdf-engine-injected");
             const root = document.getElementById("official-exam-print-root");
             return {
               location:location.href,
