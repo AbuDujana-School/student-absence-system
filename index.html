@@ -9313,7 +9313,10 @@ function getChangedAppSyncTables(nextManifest, hasSnapshot, localStorageFallback
   const scopeRevisionChanged = !!nextSync && !!previousSync &&
     nextSync.scope_revision !== previousSync.scope_revision;
   if (metadataAddedOrLost || scopeRevisionChanged) {
-    for (const table of APP_SYNC_DELTA_TABLES) {
+    // Class membership and current teacher metadata can also be affected by
+    // role, timetable, or Student Affairs grant changes. Refresh them together
+    // with the sensitive school datasets before adopting the new scope cursor.
+    for (const table of ['classes', 'students', 'teachers', 'attendance', 'behaviors']) {
       if (!changed.includes(table)) changed.push(table);
     }
   } else if (nextSync && previousSync) {
@@ -9727,6 +9730,8 @@ async function loadSystemDataFromCloud() {
       }
     }
 
+    let scopeRevisionChanged = !!nextManifest?.__sync && !!lastLoadedCloudManifest?.__sync &&
+      nextManifest.__sync.scope_revision !== lastLoadedCloudManifest.__sync.scope_revision;
     let changedTables = nextManifest
       ? getChangedAppSyncTables(nextManifest, offlineSnapshotAvailable)
       : [...APP_SYNC_TABLES];
@@ -9836,6 +9841,7 @@ async function loadSystemDataFromCloud() {
       // server-derived permissions before any local dataset is replaced.
       nextManifest = await fetchAppSyncManifest();
       if (!nextManifest?.__sync) throw deltaError;
+      scopeRevisionChanged = true;
       changedTables = [...new Set([
         ...getChangedAppSyncTables(nextManifest, offlineSnapshotAvailable),
         ...APP_SYNC_DELTA_TABLES
@@ -9859,7 +9865,8 @@ async function loadSystemDataFromCloud() {
     // keep the previous local snapshot intact; never interpret it as deletions.
     const rosterReadExpected = isGeneralAdminUser(activeUser) || activeUser?.type === 'teacher';
     const loadedClassCount = shouldLoad('classes') ? classesData.length : (db.classes || []).length;
-    if (shouldLoad('students') && !studentsDelta && rosterReadExpected && loadedClassCount > 0 && studentsData.length === 0) {
+    if (shouldLoad('students') && !studentsDelta && !scopeRevisionChanged &&
+        rosterReadExpected && loadedClassCount > 0 && studentsData.length === 0) {
       throw new Error('لم تصل أسماء الطلاب من الخادم؛ احتفظ النظام بالقائمة المحلية ولم يغيّر أي سجل غياب أو سلوك.');
     }
     if (shouldLoad('teachers') && teachersData.length === 0 &&
@@ -9891,7 +9898,7 @@ async function loadSystemDataFromCloud() {
       console.info('[AUTH_TRACE] sync:student-delete-intents:delta-start');
       await clearCompletedStudentDeleteIntentsFromDelta(studentsDelta.removed);
       console.info('[AUTH_TRACE] sync:student-delete-intents:delta-done');
-    } else if (shouldLoad('students')) {
+    } else if (shouldLoad('students') && !scopeRevisionChanged) {
       console.info('[AUTH_TRACE] sync:student-delete-intents:start');
       await clearCompletedStudentDeleteIntentsFromCloud(studentsData);
       console.info('[AUTH_TRACE] sync:student-delete-intents:done');
