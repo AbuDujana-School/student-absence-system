@@ -33,7 +33,7 @@ function fixture(options: FixtureOptions = {}) {
       calls.push({ kind: "rpc", table: name, args });
       return {
         data: options.feed ?? {
-          cursor: "1001",
+          cursor: "1001:1001:",
           reset_required: false,
           count: 0,
           has_more: false,
@@ -125,7 +125,7 @@ Deno.test("delta gateway rejects malformed cursors and unsafe batch limits", asy
 
 Deno.test("delta gateway derives distinct authorized class scopes and queries the feed per request", async () => {
   const { deps, calls } = fixture();
-  const response = await request({ since: "1000", limit: 200 }, deps);
+  const response = await request({ since: "1000:1000:", limit: 200 }, deps);
   assertEquals(response.status, 200);
   const rpc = calls.find(call => call.kind === "rpc");
   assertEquals(rpc?.table, "get_app_sync_change_feed_v2");
@@ -150,7 +150,7 @@ Deno.test("additional administrator permissions remain separate for students, at
       allowedBehaviorClasses: ["6/1"],
     },
   });
-  const response = await request({ since: "1000" }, deps);
+  const response = await request({ since: "1000:1000:" }, deps);
   assertEquals(response.status, 200);
   const rpc = calls.find(call => call.kind === "rpc");
   assertEquals(rpc?.args?.p_student_classes, ["5/1", "6/1"]);
@@ -188,7 +188,7 @@ Deno.test("delta gateway rejects a cursor fingerprint belonging to another user 
     },
   });
   const response = await request({
-    since: "1000",
+    since: "1000:1000:",
     expected_scope_fingerprint: "a".repeat(64),
   }, deps);
   const body = await responseBody(response);
@@ -201,10 +201,10 @@ Deno.test("delta gateway rejects a cursor fingerprint belonging to another user 
 
 Deno.test("delta gateway accepts a cursor only when its stored scope fingerprint still matches", async () => {
   const { deps } = fixture();
-  const first = await request({ since: "1000" }, deps);
+  const first = await request({ since: "1000:1000:" }, deps);
   const firstBody = await responseBody(first);
   const second = await request({
-    since: "1000",
+    since: "1000:1000:",
     expected_scope_fingerprint: firstBody.scope_fingerprint,
   }, deps);
   assertEquals(second.status, 200);
@@ -228,7 +228,7 @@ Deno.test("delta feed never returns the unauthorized side of a student transfer"
       allowedBehaviorClasses: [],
     },
     feed: {
-      cursor: "1001",
+      cursor: "1001:1001:",
       reset_required: false,
       count: 1,
       has_more: false,
@@ -246,7 +246,7 @@ Deno.test("delta feed never returns the unauthorized side of a student transfer"
     },
     rows: { students: [{ id: 42, class_name: "6/1", student_name: "New Name", created_at: "2026-01-01T00:00:00Z" }] },
   });
-  const response = await request({ since: "1000" }, deps);
+  const response = await request({ since: "1000:1000:" }, deps);
   const body = await responseBody(response);
   assertEquals(response.status, 200);
   assertEquals(body.changes, [{
@@ -271,7 +271,7 @@ Deno.test("delta feed returns only old-side tombstones to a class that lost a re
       allowedBehaviorClasses: [],
     },
     feed: {
-      cursor: "1001",
+      cursor: "1001:1001:",
       reset_required: false,
       count: 1,
       has_more: false,
@@ -289,7 +289,7 @@ Deno.test("delta feed returns only old-side tombstones to a class that lost a re
     },
     rows: { attendance: [] },
   });
-  const response = await request({ since: "1000" }, deps);
+  const response = await request({ since: "1000:1000:" }, deps);
   const body = await responseBody(response);
   assertEquals(body.changes, [{
     table_name: "attendance",
@@ -305,7 +305,7 @@ Deno.test("delta feed returns only old-side tombstones to a class that lost a re
 Deno.test("delta gateway does not fetch current rows when the cursor requires full reconciliation", async () => {
   const { deps, calls } = fixture({
     feed: {
-      cursor: "1001",
+      cursor: "1001:1001:",
       reset_required: true,
       reason: "cursor_expired",
       count: 0,
@@ -313,7 +313,7 @@ Deno.test("delta gateway does not fetch current rows when the cursor requires fu
       changes: [],
     },
   });
-  const response = await request({ since: "0" }, deps);
+  const response = await request({ since: "0:0:" }, deps);
   const body = await responseBody(response);
   assertEquals(response.status, 200);
   assertEquals(body.reset_required, true);
@@ -329,10 +329,10 @@ Deno.test("scope changes are recomputed and produce a different fingerprint on e
     scopeReads++;
     return currentScope;
   };
-  const first = await request({ since: "1000" }, deps);
+  const first = await request({ since: "1000:1000:" }, deps);
   const firstBody = await responseBody(first);
   currentScope = { allowedClasses: ["6/1"] };
-  const second = await request({ since: "1000" }, deps);
+  const second = await request({ since: "1000:1000:" }, deps);
   const secondBody = await responseBody(second);
   assertEquals(scopeReads, 4);
   assert(firstBody.scope_fingerprint !== secondBody.scope_fingerprint);
@@ -347,7 +347,7 @@ Deno.test("delta gateway withholds changed rows when the permission scope change
       { allowedClasses: ["6/1"], allowedAttendanceClasses: [], allowedBehaviorClasses: [] },
     ],
     feed: {
-      cursor: "1001",
+      cursor: "1001:1001:",
       reset_required: false,
       count: 1,
       has_more: false,
@@ -360,7 +360,7 @@ Deno.test("delta gateway withholds changed rows when the permission scope change
     },
     rows: { students: [{ id: 42, class_name: "5/1", student_name: "Student A" }] },
   });
-  const response = await request({ since: "1000" }, deps);
+  const response = await request({ since: "1000:1000:" }, deps);
   const body = await responseBody(response);
   assertEquals(response.status, 409);
   assertEquals(body.error, "APP_SYNC_SCOPE_CHANGED");
@@ -371,7 +371,7 @@ Deno.test("delta gateway withholds changed rows when the permission scope change
 
 Deno.test("delta gateway stops the response if the app session is revoked mid-request", async () => {
   const { deps } = fixture({ sessionSequence: [session, null] });
-  const response = await request({ since: "1000" }, deps);
+  const response = await request({ since: "1000:1000:" }, deps);
   const body = await responseBody(response);
   assertEquals(response.status, 401);
   assertEquals(body.rows, undefined);
@@ -385,7 +385,7 @@ Deno.test("delta gateway returns delete tombstones without querying deleted rows
       allowedBehaviorClasses: [],
     },
     feed: {
-      cursor: "1001",
+      cursor: "1001:1001:",
       reset_required: false,
       count: 1,
       has_more: false,
@@ -402,7 +402,7 @@ Deno.test("delta gateway returns delete tombstones without querying deleted rows
       }],
     },
   });
-  const response = await request({ since: "1000" }, deps);
+  const response = await request({ since: "1000:1000:" }, deps);
   const body = await responseBody(response);
   assertEquals(response.status, 200);
   assertEquals(body.changes, [{
@@ -420,7 +420,7 @@ Deno.test("delta gateway returns delete tombstones without querying deleted rows
 Deno.test("delta gateway rejects unsafe PostgreSQL BIGINT identifiers instead of rounding them", async () => {
   const { deps } = fixture({
     feed: {
-      cursor: "1001",
+      cursor: "1001:1001:",
       reset_required: false,
       count: 1,
       has_more: false,
@@ -437,13 +437,13 @@ Deno.test("delta gateway rejects unsafe PostgreSQL BIGINT identifiers instead of
       }],
     },
   });
-  const response = await request({ since: "1000" }, deps);
+  const response = await request({ since: "1000:1000:" }, deps);
   assertEquals(response.status, 500);
 });
 
 Deno.test("delta gateway fails closed on database errors", async () => {
   const { deps } = fixture({ rpcError: new Error("synthetic database failure") });
-  const response = await request({ since: "1000" }, deps);
+  const response = await request({ since: "1000:1000:" }, deps);
   assertEquals(response.status, 500);
 });
 
@@ -462,7 +462,7 @@ Deno.test("synthetic delta benchmark bounds reads and response size for a sparse
       allowedBehaviorClasses: [],
     },
     feed: {
-      cursor: "1001",
+      cursor: "1001:1001:",
       reset_required: false,
       count: 1,
       has_more: false,
@@ -481,7 +481,7 @@ Deno.test("synthetic delta benchmark bounds reads and response size for a sparse
     rows: { students: roster },
   });
 
-  const response = await request({ since: "1000", limit: 500 }, deps);
+  const response = await request({ since: "1000:1000:", limit: 500 }, deps);
   const responseText = await response.text();
   const body = JSON.parse(responseText);
 
