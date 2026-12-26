@@ -222,10 +222,11 @@ Deno.test("duty reports use the role-scoped app-session read gateway instead of 
 
   const syncCodeStart = html.indexOf("const canReadDutyReports = canReadAppDataGatewayTable('duty_reports')");
   const syncStart = html.lastIndexOf("// An account without duty-log read scope", syncCodeStart);
-  const syncEnd = html.indexOf("const [classesData", syncCodeStart);
+  const syncEnd = html.indexOf("let [classesData", syncCodeStart);
   assert(syncStart >= 0 && syncCodeStart > syncStart && syncEnd > syncCodeStart, "Could not locate the documented role-scoped full-sync table selection");
   const sync = html.slice(syncStart, syncEnd);
   assert(sync.includes("(table !== 'duty_reports' || canReadDutyReports)"), "Accounts without duty-report scope must skip the cloud refresh");
+  assert(html.slice(syncEnd, syncEnd + 120).includes("let [classesData"), "Cloud datasets must remain reassignable for safe post-snapshot reconciliation reads");
   assert(sync.includes("shared-device"), "The reason for preserving the shared-device snapshot must remain documented");
 
   const emptyGuardStart = html.indexOf("if (fullSync) {");
