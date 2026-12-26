@@ -230,6 +230,12 @@ DECLARE
   v_page jsonb;
   v_retention jsonb;
 BEGIN
+  -- Mark earlier synthetic student changes as expired so this test exercises
+  -- the contiguous-prefix rule rather than pruning across a recent cursor.
+  UPDATE private.app_sync_changes
+  SET changed_at = now() - interval '91 days'
+  WHERE table_name = 'students';
+
   INSERT INTO private.app_sync_changes(
     table_name,operation,row_id,old_class_name,old_student_name,changed_at
   ) VALUES (
@@ -251,7 +257,7 @@ BEGIN
   END IF;
   IF EXISTS (
     SELECT 1 FROM private.app_sync_changes
-    WHERE table_name='students' AND new_student_name='retention-old-student'
+    WHERE table_name='students' AND old_student_name='retention-old-student'
   ) THEN
     RAISE EXCEPTION 'old change metadata remained after 90-day pruning';
   END IF;
