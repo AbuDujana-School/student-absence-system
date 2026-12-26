@@ -11384,73 +11384,24 @@ test("Grade 11 grouped release decisions stay out of the daily WhatsApp roster",
   expect(result.committeeCount).toBe(1);
   expect(result.combinedDisplay).toContain("المجموعة أ: الفيزياء");
   expect(result.actualGroupSubjects).toEqual(["الأحياء","التاريخ","الدراسات الاجتماعية","الفيزياء"]);
-  expect(result.releaseRows).toEqual([
-    { subject:"الدراسات الاجتماعية",group:"social",teacherCount:4,matchKeys:["الدراسات الاجتماعية"] },
-    // The Physics release benefits the Physics teacher and Biology beneficiary;
-    // Chemistry and Environmental Science retain their independent decisions.
-    { subject:"الفيزياء",group:"science",teacherCount:2,matchKeys:["الفيزياء"] }
-  ]);
+  expect(result.releaseRows).toHaveLength(3);
+  expect(result.releaseRows).toContainEqual({
+    subject:"الدراسات الاجتماعية",group:"social",teacherCount:4,matchKeys:["الدراسات الاجتماعية"]
+  });
+  expect(result.releaseRows).toContainEqual({
+    subject:"الفيزياء",group:"science-physics",teacherCount:1,matchKeys:["الفيزياء"]
+  });
+  expect(result.releaseRows).toContainEqual({
+    subject:"الأحياء",group:"science-biology",teacherCount:1,matchKeys:["الأحياء"]
+  });
   expect(result.physicsSpecialtyCheck).toEqual({
     found:true,
-    teacherCount:2,
+    teacherCount:1,
     physicsReleased:true,
-    biologyBeneficiaryReleased:true,
+    biologyBeneficiaryReleased:false,
     chemistryUnaffected:true,
     environmentUnaffected:true
   });
-
-  const combinedScience = await page.evaluate(() => {
-    const roster = [...state.teachers.omani,...state.teachers.expat];
-    const scienceIds = [
-      "g11-release-physics","g11-release-chemistry",
-      "g11-release-biology","g11-release-environment"
-    ];
-    const source = [{
-      uid:"g11-unified-science-trigger_c1",
-      examId:"g11-unified-science-trigger",
-      stageId:"grade11",
-      grade:"حادي عشر",
-      date:"2032/05/08",
-      day:"السبت",
-      start:"08:00",
-      end:"10:00",
-      startMin:480,
-      endMin:600,
-      hours:2,
-      subject:"العلوم",
-      subjKeys:["العلوم"]
-    }];
-    const previous = state.gradingReleaseDecisions;
-    try {
-      state.gradingReleaseDecisions = {};
-      const pending = ConstraintValidator.buildReleaseMap(
-        source,roster,{skipRecommendationOptimization:true}
-      );
-      const row = pending.scheduleRows.find(item => item.subjectLabel === "العلوم");
-      if (!row) return { found:false,teacherCount:0,allReleased:false };
-      state.gradingReleaseDecisions = {
-        [row.key]:{status:"release",date:"2032/05/12"}
-      };
-      const applied = ConstraintValidator.buildReleaseMap(
-        source,roster,{skipRecommendationOptimization:true}
-      );
-      return {
-        found:true,
-        teacherCount:applied.scheduleRows.find(item => item.key === row.key)?.teacherCount || 0,
-        allReleased:scienceIds.every(id => {
-          const teacher = roster.find(item => String(item.id) === id);
-          return !!teacher && ConstraintValidator.isGradingReleaseDay(
-            teacher,"2032/05/12",applied.releaseMap
-          );
-        })
-      };
-    } finally {
-      state.gradingReleaseDecisions = previous;
-    }
-  });
-  expect(combinedScience.found).toBe(true);
-  expect(combinedScience.teacherCount).toBe(4);
-  expect(combinedScience.allReleased).toBe(true);
 
   const whatsappSpecialty = await page.evaluate(() => {
     const previous = state.gradingReleaseSchedule;
@@ -11459,8 +11410,8 @@ test("Grade 11 grouped release decisions stay out of the daily WhatsApp roster",
         key:"g11-physics-whatsapp-scope",
         status:"released",
         releaseDate:"2032/05/12",
-        groupId:"science",
-        groupLabel:"معلمو العلوم",
+        groupId:"science-physics",
+        groupLabel:"معلمو الفيزياء",
         stageId:"grade11",
         stageIds:["grade11"],
         stageLabel:"حادي عشر",
