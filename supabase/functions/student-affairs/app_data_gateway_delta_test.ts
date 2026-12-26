@@ -132,6 +132,7 @@ Deno.test("delta gateway derives distinct authorized class scopes and queries th
   assertEquals(rpc?.args?.p_student_classes, ["5/1", "6/1"]);
   assertEquals(rpc?.args?.p_attendance_classes, ["5/1"]);
   assertEquals(rpc?.args?.p_behavior_classes, ["6/1"]);
+  assertEquals(rpc?.args?.p_since, "1000:1000:");
   assertEquals(rpc?.args?.p_limit, 200);
 });
 
@@ -307,7 +308,7 @@ Deno.test("delta gateway does not fetch current rows when the cursor requires fu
     feed: {
       cursor: "1001:1001:",
       reset_required: true,
-      reason: "cursor_expired",
+      reason: "cursor_before_feed",
       count: 0,
       has_more: false,
       changes: [],
