@@ -239,6 +239,8 @@ jobs:
             fi
           done
           npx playwright install --with-deps chromium
+      - name: Measure isolated browser CORS request budget
+        run: node .github/scripts/measure-exam-cors-preflight.cjs
       - name: Diagnose mobile PDF engine and export independently
         if: github.event_name != 'pull_request' || github.event.pull_request.number != 1117
         env:
