@@ -416,7 +416,9 @@ assert.ok(officialPrintCenter.includes("function previewOfficialFromSnapshot(kin
   officialPrintCenter.includes("function printOfficialFromSnapshot(kind, snapshotDates, snapshotHtml)") &&
   officialPrintCenter.includes("return downloadOfficialPdfFromSnapshot(kind, null, snapshotDates, snapshotHtml);") &&
   officialPrintCenter.includes("previewOfficialPopupFromSnapshot(kind,dates,snapshotHtml,true)") &&
-  officialPrintCenter.includes("downloadOfficialPdfInPopup(popup,kind,dates,false,downloadButton)") &&
+  officialPrintCenter.includes("function startPopupPdfDownload(autoClose, lockAlreadyHeld)") &&
+  officialPrintCenter.includes("startPopupPdfDownload(false,false)") &&
+  officialPrintCenter.includes("if (autoDownload) startPopupPdfDownload(true,true)") &&
   !officialPrintCenter.includes("function previewOfficialOverlayFromSnapshot(") &&
   !officialPrintCenter.includes("window.print("),
   'Official previews and print actions must use the same standalone popup and create a content-verified PDF without native print');
