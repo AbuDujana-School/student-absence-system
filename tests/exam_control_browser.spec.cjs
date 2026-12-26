@@ -7362,6 +7362,21 @@ test("all populated official reports download PDF files on a mobile viewport", a
     options.map(option => option.value).filter(Boolean)
   );
   expect(printDateOptions).toContain(releaseExamDate);
+  const popupRuntimeErrors = [];
+  page.on("popup", popup => {
+    popup.on("pageerror", error => popupRuntimeErrors.push({
+      type:"pageerror",message:String(error && error.message || error)
+    }));
+    popup.on("console", message => {
+      if (message.type() === "error") popupRuntimeErrors.push({
+        type:"console",message:message.text()
+      });
+    });
+    popup.on("requestfailed", request => popupRuntimeErrors.push({
+      type:"requestfailed",url:request.url(),
+      error:request.failure()?.errorText || ""
+    }));
+  });
   await page.evaluate(() => {
     window.__mobilePdfBlobLog = [];
     const nativeCreateObjectURL = URL.createObjectURL.bind(URL);
@@ -7389,6 +7404,7 @@ test("all populated official reports download PDF files on a mobile viewport", a
         failedKind,
         lastAction:window.__examPrintCenterLastAction || null,
         pdfDiagnostics:window.__examPrintCenterDiagnostics || null,
+        popupRuntimeErrors,
         createdPdfBlobs:window.__mobilePdfBlobLog || [],
         activePdfFrames:document.querySelectorAll('iframe[title="مستند الاختبارات الرسمي لإنشاء PDF"]').length,
         releasedRows:window.ExamOfficialPrintCenter?.releaseModel?.()
