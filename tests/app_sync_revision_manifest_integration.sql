@@ -39,7 +39,11 @@ BEGIN
     OR NOT (manifest ?& ARRAY['classes','students','teachers','attendance','behaviors','school_settings','duty_reports'])
     OR NOT (manifest ? '__sync')
     OR manifest->'__sync'->>'scope_revision' IS NULL THEN
-    RAISE EXCEPTION 'Manifest must retain seven synchronized table revisions and expose the optional sync metadata';
+    RAISE EXCEPTION 'Manifest compatibility check failed. manifest=%, legacy_key_count=%, sync_metadata=%, scope_revision=%',
+      manifest,
+      (SELECT count(*) FROM jsonb_object_keys(manifest) AS keys(key) WHERE key <> '__sync'),
+      manifest ? '__sync',
+      manifest->'__sync'->>'scope_revision';
   END IF;
 END
 $test$;
