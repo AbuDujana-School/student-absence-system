@@ -4689,14 +4689,63 @@
     root.__examPrintCenterDiagnostics = root.__examPrintCenterDiagnostics || {};
     root.__examPrintCenterDiagnostics.lastPdfFrameCapture = capture;
 
-    var fontPromise = doc.fonts && doc.fonts.ready ? doc.fonts.ready : Promise.resolve();
+    var fontSet = doc.fonts || null;
+    var fontPromise = fontSet && fontSet.ready ? fontSet.ready : Promise.resolve();
+    audit.fontSetStatus = fontSet ? String(fontSet.status || 'unknown') : 'unavailable';
+    audit.fontFaceCount = fontSet ? Number(fontSet.size || 0) : 0;
     Promise.resolve(fontPromise).then(function () {
       audit.fontsReady = 'resolved';
       audit.fontsReadyAt = Date.now();
+      if (fontSet) audit.fontSetStatus = String(fontSet.status || 'unknown');
     },function (fontError) {
       audit.fontsReady = 'rejected';
       audit.fontError = String(fontError && fontError.message || fontError);
       audit.fontsReadyAt = Date.now();
+      if (fontSet) audit.fontSetStatus = String(fontSet.status || 'unknown');
+    });
+    // WebViews can leave FontFaceSet.ready pending indefinitely for an unused
+    // local font face. The report CSS already defines its exact fallback stack
+    // and font-display:swap, so do not block PDF generation forever. Wait up to
+    // 10 seconds for local fonts, then render with the CSS-selected fallback.
+    var boundedFontPromise = new Promise(function (resolve) {
+      var finished = false;
+      var fontTimer = root.setTimeout(function () {
+        if (finished) return;
+        finished = true;
+        audit.fontsReady = 'timeout-fallback';
+        audit.fontWaitTimedOut = true;
+        audit.fontsReadyAt = Date.now();
+        if (fontSet) {
+          audit.fontSetStatus = String(fontSet.status || 'unknown');
+          try {
+            audit.pendingFontFaces = Array.from(fontSet).filter(function (face) {
+              return face && face.status !== 'loaded';
+            }).map(function (face) {
+              return {family:String(face.family || ''),weight:String(face.weight || ''),
+                style:String(face.style || ''),status:String(face.status || '')};
+            }).slice(0,12);
+          } catch (_) {}
+        }
+        resolve();
+      },10000);
+      Promise.resolve(fontPromise).then(function () {
+        if (finished) return;
+        finished = true;
+        root.clearTimeout(fontTimer);
+        audit.fontsReady = 'resolved';
+        audit.fontsReadyAt = Date.now();
+        if (fontSet) audit.fontSetStatus = String(fontSet.status || 'unknown');
+        resolve();
+      },function (fontError) {
+        if (finished) return;
+        finished = true;
+        root.clearTimeout(fontTimer);
+        audit.fontsReady = 'rejected';
+        audit.fontError = String(fontError && fontError.message || fontError);
+        audit.fontsReadyAt = Date.now();
+        if (fontSet) audit.fontSetStatus = String(fontSet.status || 'unknown');
+        resolve();
+      });
     });
     var settled = false;
     var timeoutTimer = root.setTimeout(function () {
@@ -4718,7 +4767,7 @@
       }
     },(kind === 'comprehensive' || kind === 'signature' || kind === 'matrix') ? 120000 : 60000);
 
-    Promise.resolve(fontPromise).catch(function(){ return null; }).then(function () {
+    Promise.resolve(boundedFontPromise).then(function () {
       if (popup.closed || !printableRoot.isConnected) {
         throw new Error('أُغلقت نافذة المعاينة قبل تجهيز محتوى PDF.');
       }
