@@ -41,22 +41,26 @@ PGAPPNAME="$app_name" psql -Xq -v ON_ERROR_STOP=1 -c \
    COMMIT;" >/tmp/app-sync-long-transaction-probe.log 2>&1 &
 long_pid=$!
 
-ready="false"
-for attempt in $(seq 1 40); do
-  ready="$(psql -XAt -v ON_ERROR_STOP=1 -c \
-    "SELECT CASE
-       WHEN pg_try_advisory_lock(80465121)
-       THEN pg_advisory_unlock(80465121) AND false
-       ELSE true
-     END")"
-  if [[ "$ready" == "t" ]]; then break; fi
-  sleep 0.25
-done
-if [[ "$ready" != "t" ]]; then
-  echo "The delayed transaction did not acquire its post-insert synchronization lock." >&2
-  cat /tmp/app-sync-long-transaction-probe.log >&2 || true
-  exit 1
-fi
+ready="$(psql -XAt -v ON_ERROR_STOP=1 -c \
+  "DO \$wait\$
+   DECLARE
+     v_ready boolean := false;
+   BEGIN
+     FOR attempt IN 1..100 LOOP
+       IF pg_try_advisory_lock(80465121) THEN
+         PERFORM pg_advisory_unlock(80465121);
+       ELSE
+         v_ready := true;
+         EXIT;
+       END IF;
+       PERFORM pg_sleep(0.05);
+     END LOOP;
+     IF NOT v_ready THEN
+       RAISE EXCEPTION 'The delayed transaction did not acquire its post-insert synchronization lock';
+     END IF;
+   END;
+   \$wait\$;
+   SELECT 'ready';")"
 
 # Session B commits a later-XID row while Session A is still uncommitted.
 psql -Xq -v ON_ERROR_STOP=1 -c \
