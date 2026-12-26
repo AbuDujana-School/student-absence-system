@@ -15,6 +15,12 @@ function loadManifestLogic() {
     '\nreturn { ' +
     'tables: APP_SYNC_TABLES, ' +
     'normalize: normalizeAppSyncManifest, ' +
+    'scopeRevisionChanged: hasAppSyncScopeRevisionChanged, ' +
+    'normalizeDelta: normalizeAppSyncDeltaState, ' +
+    'validDeltaCursor: isValidAppSyncDeltaCursor, ' +
+    'principalKey: getAppSyncDeltaPrincipalKey, ' +
+    'createDelta: createAppSyncDeltaState, ' +
+    'applyRecordDelta: applyAppSyncRecordDeltaToState, ' +
     'changed: getChangedAppSyncTables, ' +
     'setPrevious(value) { lastLoadedCloudManifest = value; }, ' +
     'setLocalStorageFallback(value) { localStorageFallbackSnapshot = value; }, ' +
@@ -42,6 +48,192 @@ Deno.test("manifest normalization accepts the complete seven-table revision map"
   assert(result !== null, "A valid manifest must normalize");
   assert(logic.tables.length === 7, "Exactly seven application tables must be tracked");
   assert(logic.tables.every((table: string) => result[table] === 1), "Every table revision must be retained");
+});
+
+Deno.test("manifest normalization retains only the supported delta capability marker", () => {
+  const supported = logic.normalize({ ...baseline, __sync: { delta_version: 1 } });
+  const unknown = logic.normalize({ ...baseline, __sync: { delta_version: 2, extra: true } });
+  assert(supported?.__sync?.delta_version === 1, "Supported delta marker must be retained");
+  assert(unknown?.__sync === undefined, "Unknown protocol versions must remain on the legacy sync path");
+});
+
+Deno.test("a delta capability transition forces one authoritative baseline refresh", () => {
+  logic.setPrevious({ ...baseline });
+  const enabled = logic.changed({ ...baseline, __sync: { delta_version: 1 } }, true);
+  assert(enabled.length === 5, "Enabling deltas must refresh the class, roster, teacher and record datasets once");
+  assert(["classes", "students", "teachers", "attendance", "behaviors"].every(table => enabled.includes(table)),
+    "All scope and delta record datasets must be re-baselined when capability changes");
+
+  logic.setPrevious({ ...baseline, __sync: { delta_version: 1 } });
+  const disabled = logic.changed({ ...baseline }, true);
+  assert(disabled.length === 5, "Removing delta capability must re-baseline the same datasets");
+});
+
+Deno.test("delta cursor normalization binds a PostgreSQL snapshot and SHA-256 scope to a principal", () => {
+  const state = logic.normalizeDelta({
+    version: 1,
+    cursor: "1000:1001:",
+    scope_fingerprint: "a".repeat(64),
+    principal_key: "teacher\u001fTeacher A\u001f",
+  });
+  assert(state?.version === 1, "Supported delta cursor version must be retained");
+  assert(state?.scope_fingerprint === "a".repeat(64), "Scope fingerprint must be retained exactly");
+  assert(state?.principal_key === "teacher\u001fTeacher A\u001f", "Principal binding must be retained");
+  assert(logic.normalizeDelta({ ...state, scope_fingerprint: "bad" }) === null,
+    "Malformed scope fingerprints must invalidate the cursor");
+  assert(logic.normalizeDelta({ ...state, cursor: "not-a-snapshot" }) === null,
+    "Malformed PostgreSQL snapshot strings must invalidate the cursor");
+  assert(logic.normalizeDelta({ ...state, version: 2 }) === null,
+    "Unknown cursor versions must invalidate the cursor");
+});
+
+Deno.test("PostgreSQL MVCC delta cursors retain exact text and reject ISO dates", () => {
+  const valid = "9223372036854775807:9223372036854775808:9223372036854775806,9223372036854775807";
+  assert(logic.validDeltaCursor("123:124:"), "An empty active-transaction list is a valid MVCC snapshot");
+  assert(logic.validDeltaCursor(valid), "Large transaction IDs must remain exact strings");
+  assert(!logic.validDeltaCursor("2026-12-26T08:00:00.000Z"), "An ISO timestamp is not a PostgreSQL snapshot cursor");
+  assert(!logic.validDeltaCursor("1:2:1,,3"), "Malformed active transaction lists must be rejected");
+  assert(!logic.validDeltaCursor("1:2:" + "3".repeat(65537)), "Unbounded cursors must be rejected");
+  const state = logic.normalizeDelta({
+    version: 1,
+    cursor: "123:124:",
+    scope_fingerprint: "c".repeat(64),
+    principal_key: "teacher\\u001fTeacher A\\u001f",
+  });
+  assert(state?.cursor === "123:124:", "Validated MVCC cursor must persist verbatim");
+  assert(logic.normalizeDelta({ ...state, cursor: "2026-12-26T08:00:00.000Z" }) === null,
+    "Legacy ISO-style delta cursor must not be restored");
+});
+
+Deno.test("successful delta responses create a cursor bound to the active principal", () => {
+  const payload = {
+    reset_required: false,
+    cursor: "1000:1001:",
+    scope_fingerprint: "b".repeat(64),
+  };
+  const state = logic.createDelta(payload, { type: "teacher", name: "Teacher A" });
+  assert(state?.version === 1, "Successful response must create a v1 delta cursor");
+  assert(state?.cursor === payload.cursor, "Returned cursor must be preserved");
+  assert(state?.scope_fingerprint === payload.scope_fingerprint, "Returned server scope must be preserved");
+  assert(state?.principal_key === "teacher\u001fTeacher A\u001f", "Cursor must bind to the active account");
+  assert(logic.createDelta({ ...payload, reset_required: true }, { type: "teacher", name: "Teacher A" }) === null,
+    "Reset responses must never become persisted cursors");
+});
+
+Deno.test("IndexedDB persists data, manifest and delta cursor as one snapshot", () => {
+  const persistStart = html.indexOf("async function persistOfflineState()");
+  const persistEnd = html.indexOf("function restoreLocalStorageOfflineSnapshot()", persistStart);
+  const restoreStart = html.indexOf("async function restoreOfflineState()");
+  const restoreEnd = html.indexOf("function loadDirtySetsFromLocal()", restoreStart);
+  assert(persistStart >= 0 && persistEnd > persistStart, "Offline snapshot persistence must exist");
+  assert(restoreStart >= 0 && restoreEnd > restoreStart, "Offline snapshot restore must exist");
+  const persist = html.slice(persistStart, persistEnd);
+  const restore = html.slice(restoreStart, restoreEnd);
+  assert(persist.includes("cloudSyncManifest: lastLoadedCloudManifest"), "Manifest must remain in the data snapshot");
+  assert(persist.includes("cloudSyncDeltaState: lastLoadedCloudDeltaState"), "Delta cursor must share the same IndexedDB snapshot");
+  assert(restore.includes("lastLoadedCloudDeltaState = normalizeAppSyncDeltaState(snapshot.cloudSyncDeltaState)"),
+    "Only a validated delta cursor may be restored from IndexedDB");
+});
+
+Deno.test("localStorage fallback deliberately discards delta cursors", () => {
+  const start = html.indexOf("function restoreLocalStorageOfflineSnapshot()");
+  const end = html.indexOf("async function restoreOfflineState()", start);
+  assert(start >= 0 && end > start, "localStorage offline fallback must exist");
+  const restore = html.slice(start, end);
+  assert(restore.includes("lastLoadedCloudDeltaState = null"),
+    "The truncated localStorage fallback must never claim a trusted delta cursor");
+  assert(restore.includes("localStorageFallbackSnapshot = true"),
+    "The fallback state must continue to force complete attendance/behavior reads");
+});
+
+Deno.test("client delta reads are gated by the manifest marker and preserve the legacy fallback", () => {
+  const start = html.indexOf("async function loadSystemDataFromCloud()");
+  const end = html.indexOf("async function saveSystemDataToCloud(", start);
+  const load = html.slice(start, end);
+  assert(load.includes("nextManifest?.__sync?.delta_version === 1"),
+    "The client must require an explicit server capability marker");
+  assert(load.includes("!localStorageFallbackSnapshot && !appSyncDeltaDisabledForSession"),
+    "Truncated localStorage and disabled/old Edge sessions must remain on the full path");
+  assert(load.includes("!(canApplyRecordDelta && APP_SYNC_DELTA_TABLES.includes(table))"),
+    "Only a validated delta response may suppress full attendance/behavior reads");
+  assert(load.includes("if (deltaError?.status === 401 || deltaError?.status === 403) throw deltaError"),
+    "Authentication and authorization failures must never fall through to public full-table reads");
+  assert(load.includes("appSyncDeltaDisabledForSession = true"),
+    "An unavailable delta endpoint must disable repeated attempts for the current page session");
+});
+
+Deno.test("record deltas are applied before dirty local edits are merged", () => {
+  const start = html.indexOf("async function loadSystemDataFromCloud()");
+  const end = html.indexOf("async function saveSystemDataToCloud(", start);
+  const load = html.slice(start, end);
+  const apply = load.indexOf("for (const payload of deltaPayloads) applyAppSyncRecordDelta(payload)");
+  const merge = load.indexOf("mergeDirtyLocalState(pendingLocalState)");
+  const recapture = load.indexOf("pendingLocalState = captureDirtyLocalState()");
+  assert(apply >= 0 && merge > apply, "Server deltas must be applied before re-merging local dirty edits");
+  assert(recapture >= 0 && apply > recapture, "Dirty state must be recaptured after network awaits and before delta application");
+});
+
+Deno.test("delta principal binding changes across account roles or names", () => {
+  assert(logic.principalKey({ type: "teacher", name: "Teacher A" }) !==
+    logic.principalKey({ type: "teacher", name: "Teacher B" }),
+    "A different teacher must not reuse the previous teacher cursor");
+  assert(logic.principalKey({ type: "admin", adminScope: "general", name: "مدير النظام العام" }) !==
+    logic.principalKey({ type: "admin", adminScope: "additional", name: "مدير النظام العام" }),
+    "General and additional admin scopes must not share a cursor");
+});
+
+Deno.test("record deltas remove old and new keys before applying only current returned rows", () => {
+  const current = {
+    attendance: {
+      "att-old": { className: "5/1", records: { old: true } },
+      "att-stable": { className: "5/1", records: { stable: true } },
+    },
+    behaviors: {
+      "beh-delete": { className: "6/1", records: { remove: true } },
+      "beh-stable": { className: "6/1", records: { keep: true } },
+    },
+  };
+  const payload = {
+    reset_required: false,
+    changes: [
+      { table_name: "attendance", operation: "UPDATE", old_record_key: "att-old", new_record_key: "att-new" },
+      { table_name: "behaviors", operation: "DELETE", old_record_key: "beh-delete", new_record_key: null },
+      { table_name: "students", operation: "UPDATE", old_student_name: "ignored" },
+    ],
+    rows: {
+      attendance: [{
+        record_key: "att-new",
+        class_name: "5/2",
+        date_str: "2026-12-26",
+        period: 2,
+        teacher_name: "Teacher A",
+        records: { updated: true },
+        updated_at: "2026-12-26T08:00:00.000Z",
+      }],
+      behaviors: [],
+    },
+  };
+  const result = logic.applyRecordDelta(current, payload);
+  assert(!result.attendance["att-old"], "Old attendance key must be removed");
+  assert(!!result.attendance["att-new"], "Current attendance key must be added");
+  assert(result.attendance["att-new"]?.className === "5/2", "Current row data must replace the old record");
+  assert(result.attendance["att-stable"]?.records?.stable === true, "Unchanged attendance rows must remain");
+  assert(!result.behaviors["beh-delete"], "Deleted behavior key must be removed");
+  assert(result.behaviors["beh-stable"]?.records?.keep === true, "Unchanged behavior rows must remain");
+});
+
+Deno.test("record delta refuses reset responses rather than applying partial rows", () => {
+  let rejected = false;
+  try {
+    logic.applyRecordDelta({ attendance: {}, behaviors: {} }, {
+      reset_required: true,
+      changes: [],
+      rows: { attendance: [], behaviors: [] },
+    });
+  } catch {
+    rejected = true;
+  }
+  assert(rejected, "A reset response must never be interpreted as a partial delta");
 });
 
 Deno.test("manifest normalization rejects incomplete, malformed, and unsafe revisions", () => {
@@ -121,7 +313,7 @@ Deno.test("cloud refresh uses a manifest gate and guards every full-table reques
   assert(start >= 0 && end > start, "Cloud refresh implementation must exist");
   const load = html.slice(start, end);
   assert(load.includes("nextManifest = await fetchAppSyncManifest()"), "Each refresh must check the small manifest first");
-  assert(load.includes("const changedTables = nextManifest") && load.includes("getChangedAppSyncTables(nextManifest, offlineSnapshotAvailable)"), "A valid manifest must select changed tables");
+  assert(load.includes("changedTables = nextManifest") && load.includes("getChangedAppSyncTables(nextManifest, offlineSnapshotAvailable)"), "A valid manifest must select changed tables");
   assert(load.includes(": [...APP_SYNC_TABLES]"), "A missing manifest RPC or first load must retain the compatibility full-sync fallback");
   assert(load.includes("manifestCode === 'PGRST202'") && load.includes("manifestCode === '42883'"), "Only a known missing RPC may trigger legacy full sync after a manifest error");
   assert(load.includes("offlineSnapshotAvailable && lastLoadedCloudManifest && !manifestRpcMissing"), "A transient manifest failure with a trusted snapshot must avoid all full-table downloads");
@@ -265,3 +457,160 @@ Deno.test("a healthy schoolwide local roster does not trigger unnecessary studen
   const changed = logic.changed({ ...baseline }, true);
   assert(changed.length === 0, "A healthy local roster with unchanged revisions must remain a no-op");
 });
+
+Deno.test("scope revision is required and preserved with the delta capability", () => {
+  const manifest = { ...baseline, __sync: { delta_version: 1, scope_revision: 42 } };
+  const normalized = logic.normalize(manifest);
+  assert(normalized?.__sync?.delta_version === 1 && normalized.__sync.scope_revision === 42,
+    "The normalized manifest must preserve the scope revision as safe metadata");
+  assert(logic.normalize({ ...baseline, __sync: { delta_version: 1 } }) === null,
+    "A backend without the scope marker must not enable delta mode");
+});
+
+Deno.test("scope-only source changes request a delta check without implying school-table downloads", () => {
+  logic.setPrevious({ ...baseline, __sync: { delta_version: 1, scope_revision: 41 } });
+  logic.setRoster({ "5/1": ["Student A"], "6/1": ["Student B"] });
+  const unchangedScope = { ...baseline, __sync: { delta_version: 1, scope_revision: 41 } };
+  const changedScope = { ...baseline, __sync: { delta_version: 1, scope_revision: 42 } };
+  assert(!logic.scopeRevisionChanged(unchangedScope), "An unchanged scope revision must not cause extra requests");
+  assert(logic.scopeRevisionChanged(changedScope), "A scope metadata revision must trigger server scope revalidation");
+  const next = logic.changed(changedScope, true);
+  assert(next.length === 0, "Scope-only updates must not mark any of the seven data tables as changed");
+});
+
+Deno.test("a scope-only revision runs the delta check rather than taking the no-change early return", () => {
+  const start = html.indexOf("async function loadSystemDataFromCloud()");
+  const end = html.indexOf("async function saveSystemDataToCloud(", start);
+  const load = html.slice(start, end);
+  assert(load.includes("changedTables.some(table => APP_SYNC_DELTA_SCOPE_TABLES.includes(table)) ||\n      scopeRevisionChanged"),
+    "A changed scope source must trigger authenticated delta scope verification");
+  assert(load.includes("changedTables.length === 0 && !scopeRevisionChanged"),
+    "The no-change return may only run after confirming the scope revision is unchanged");
+  assert(load.includes("!Number.isSafeInteger(scopeRevision) || scopeRevision < 1"),
+    "An incomplete scope manifest must fail closed rather than activate delta");
+});
+
+Deno.test("delta client checks every scope-driving revision, not just attendance and behavior", () => {
+  const start = html.indexOf("async function loadSystemDataFromCloud()");
+  const end = html.indexOf("async function saveSystemDataToCloud(", start);
+  const load = html.slice(start, end);
+  assert(html.includes("const APP_SYNC_DELTA_SCOPE_TABLES = ['classes','students','teachers','attendance','behaviors']"),
+    "Class, student, teacher, attendance and behavior revisions must be considered for scope freshness");
+  assert(load.includes("changedTables.some(table => APP_SYNC_DELTA_SCOPE_TABLES.includes(table))"),
+    "Any scope-driving revision must trigger a server delta/scope validation");
+});
+
+Deno.test("delta bootstrap takes its cursor boundary before a fresh manifest and baseline reads", () => {
+  const start = html.indexOf("async function loadSystemDataFromCloud()");
+  const end = html.indexOf("async function saveSystemDataToCloud(", start);
+  const load = html.slice(start, end);
+  const bootstrap = load.indexOf("if (deltaNeedsBootstrap)");
+  const cursor = load.indexOf("const baseline = await fetchAppSyncDelta(null)", bootstrap);
+  const manifest = load.indexOf("nextManifest = await fetchAppSyncManifest()", cursor);
+  const baselineReads = load.indexOf("fetchAllPaginated('classes'", manifest);
+  assert(bootstrap >= 0 && cursor > bootstrap, "First use must establish an authenticated server snapshot boundary");
+  assert(manifest > cursor, "A new revision manifest must be read after that boundary");
+  assert(baselineReads > manifest, "The full baseline must be loaded only after the second manifest");
+  assert(load.includes("nextManifest?.__sync?.delta_version !== 1"),
+    "A capability disappearing during bootstrap must cancel delta mode and keep the legacy fallback");
+});
+
+Deno.test("delta cursor reset refreshes all scope tables and never applies partial feed rows", () => {
+  const start = html.indexOf("async function loadSystemDataFromCloud()");
+  const end = html.indexOf("async function saveSystemDataToCloud(", start);
+  const load = html.slice(start, end);
+  const reset = load.indexOf("if (deltaResponse.reset_required)");
+  const resetEnd = load.indexOf("} else {", reset);
+  const resetBlock = load.slice(reset, resetEnd);
+  assert(resetBlock.includes("APP_SYNC_DELTA_SCOPE_TABLES"),
+    "A reset must reconcile classes, students, teachers and both record tables");
+  assert(resetBlock.includes("deltaResponse = null"),
+    "A reset response must not be treated as an applicable partial delta");
+  assert(!resetBlock.includes("deltaPayloadToApply = deltaResponse"),
+    "No reset payload may be applied as a delta");
+});
+
+Deno.test("student changes during delta catch-up force a full roster read before cursor commit", () => {
+  const start = html.indexOf("async function loadSystemDataFromCloud()");
+  const end = html.indexOf("async function saveSystemDataToCloud(", start);
+  const load = html.slice(start, end);
+  const event = load.indexOf("catchup.changes.some(change => change?.table_name === 'students')");
+  const roster = load.indexOf("fetchAllPaginated('students', 'class_name, student_name')", event);
+  const continueLoop = load.indexOf("continue;", roster);
+  const cursorCommit = load.indexOf("deltaStateToPersist = nextDeltaState", continueLoop);
+  assert(event >= 0 && roster > event && continueLoop > roster,
+    "A student identity/class change must trigger an authoritative roster read and another feed pass");
+  assert(cursorCommit > continueLoop,
+    "The new cursor must not be committed until a stable post-roster catch-up response arrives");
+  assert(load.includes("for (let attempt = 0; attempt < 4; attempt++)"),
+    "Catch-up must be bounded rather than loop forever during ongoing writes");
+});
+
+Deno.test("delta overflow reconciliation reloads student, attendance and behavior tables before retry", () => {
+  const start = html.indexOf("async function loadSystemDataFromCloud()");
+  const end = html.indexOf("async function saveSystemDataToCloud(", start);
+  const load = html.slice(start, end);
+  const loop = load.indexOf("for (let attempt = 0; attempt < 4; attempt++)");
+  const reset = load.indexOf("if (catchup.reset_required)", loop);
+  const fetchStudents = load.indexOf("fetchAllPaginated('students'", reset);
+  const fetchAttendance = load.indexOf("fetchAllPaginated('attendance'", fetchStudents);
+  const fetchBehaviors = load.indexOf("fetchAllPaginated('behaviors'", fetchAttendance);
+  const continueLoop = load.indexOf("continue;", fetchBehaviors);
+  assert(loop >= 0 && reset > loop && fetchStudents > reset &&
+    fetchAttendance > fetchStudents && fetchBehaviors > fetchAttendance && continueLoop > fetchBehaviors,
+    "A feed overflow must advance the boundary, reload every feed-backed table, and then retry");
+});
+
+Deno.test("delta payload batches are applied in order after cloud baseline mapping", () => {
+  const start = html.indexOf("async function loadSystemDataFromCloud()");
+  const end = html.indexOf("async function saveSystemDataToCloud(", start);
+  const load = html.slice(start, end);
+  const apply = load.indexOf("const deltaPayloads = Array.isArray(deltaPayloadToApply)");
+  const map = load.indexOf("if (shouldLoad('attendance'))");
+  const merge = load.indexOf("mergeDirtyLocalState(pendingLocalState)");
+  assert(map >= 0 && apply > map && merge > apply,
+    "Cloud baseline rows must be mapped first, then ordered deltas applied, then dirty local edits merged");
+  assert(load.includes("for (const payload of deltaPayloads) applyAppSyncRecordDelta(payload)"),
+    "Every catch-up page must be applied in order to preserve deletes and key transfers");
+});
+
+Deno.test("legacy fallback fetches every scope table and disables repeated delta attempts for the page session", () => {
+  const start = html.indexOf("async function loadSystemDataFromCloud()");
+  const end = html.indexOf("async function saveSystemDataToCloud(", start);
+  const load = html.slice(start, end);
+  const fallback = load.indexOf("appSyncDeltaDisabledForSession = true");
+  const forceAll = load.indexOf("for (const table of APP_SYNC_DELTA_SCOPE_TABLES)", fallback);
+  assert(fallback >= 0 && forceAll > fallback,
+    "A failed delta route must disable repeated requests and force the authenticated complete baseline");
+  assert(load.includes("if (deltaError?.status === 401 || deltaError?.status === 403) throw deltaError"),
+    "Authentication or authorization failures must never fall through to a broader reader");
+});
+
+Deno.test("sequential delta batches preserve earlier changed keys while applying later updates", () => {
+  const first = {
+    reset_required: false,
+    changes: [{ table_name: "attendance", operation: "UPDATE", old_record_key: "att-1", new_record_key: "att-2" }],
+    rows: {
+      attendance: [{ record_key: "att-2", class_name: "5/1", date_str: "2026-12-26", period: 1, teacher_name: "Teacher A", records: { first: true }, updated_at: "2026-12-26T08:00:00.000Z" }],
+      behaviors: [],
+    },
+  };
+  const second = {
+    reset_required: false,
+    changes: [
+      { table_name: "attendance", operation: "UPDATE", old_record_key: "att-2", new_record_key: "att-2" },
+      { table_name: "behaviors", operation: "INSERT", old_record_key: null, new_record_key: "beh-1" },
+    ],
+    rows: {
+      attendance: [{ record_key: "att-2", class_name: "5/1", date_str: "2026-12-26", period: 1, teacher_name: "Teacher A", records: { second: true }, updated_at: "2026-12-26T08:01:00.000Z" }],
+      behaviors: [{ record_key: "beh-1", class_name: "5/1", date_str: "2026-12-26", period: 2, teacher_name: "Teacher A", records: { positive: true }, updated_at: "2026-12-26T08:01:00.000Z" }],
+    },
+  };
+  const initial = { attendance: { "att-1": { className: "5/1", records: { stale: true } } }, behaviors: {} };
+  const once = logic.applyRecordDelta(initial, first);
+  const twice = logic.applyRecordDelta(once, second);
+  assert(!twice.attendance["att-1"], "The original key must remain removed after multiple catch-up batches");
+  assert(twice.attendance["att-2"]?.records?.second === true, "The latest row version must win");
+  assert(twice.behaviors["beh-1"]?.records?.positive === true, "Later batches must apply newly inserted behavior records");
+});
+
