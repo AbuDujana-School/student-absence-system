@@ -14,7 +14,7 @@ type SessionIdentity = { principal: { type: string; name: string; adminScope?: "
 type GatewayDependencies = {
   db: {
     from(table: string): any;
-    rpc?: (name: string, args?: Record<string, unknown>) => Promise<{ data: any; error: any }>;
+    rpc?: (name: string, args?: Record<string, unknown>) => any;
   };
   headers: HeadersInit;
   readSession(authorization: string | null): Promise<SessionIdentity>;
@@ -126,6 +126,17 @@ async function readAppDataSyncDelta(
       .range(0, rowIds.length - 1);
     if (error) throw new Error("Unable to resolve changed app-data rows");
     currentRows = Array.isArray(data) ? data : [];
+  }
+
+  // Recheck after fetching current rows. If permissions or the timetable scope
+  // changed while this page was being resolved, return no row data and force the
+  // client to discard this page and refresh all sensitive tables in the new scope.
+  const finalScopeResult = await db.rpc("get_app_sync_scope_revision");
+  if (finalScopeResult.error || String(finalScopeResult.data ?? "") !== currentScopeRevision) {
+    return gatewayReply(409, {
+      error: "APP_SYNC_SCOPE_CHANGED",
+      scope_revision: String(finalScopeResult.data ?? ""),
+    }, headers);
   }
 
   const currentById = new Map<string, Record<string, unknown>>();

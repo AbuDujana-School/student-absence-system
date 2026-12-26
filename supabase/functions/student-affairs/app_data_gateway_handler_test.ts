@@ -13,10 +13,12 @@ function fixture(options: {
   rows?: Record<string, unknown>[];
   classes?: Record<string, unknown>[];
   scopeRevision?: string;
+  scopeRevisionSequence?: string[];
   deltaPage?: Record<string, unknown>;
   rpcError?: boolean;
 } = {}) {
   const calls: Array<[string, ...unknown[]]> = [];
+  let scopeRevisionReads = 0;
   const data = options.rows ?? [{ class_name: "5/1", student_name: "Student A", pin_hash: "never-return" }];
   const query: any = {
     select(value: string) { calls.push(["select", value]); return this; },
@@ -39,7 +41,8 @@ function fixture(options: {
         calls.push(["rpc", name, args]);
         if (options.rpcError) return { data: null, error: new Error("synthetic RPC failure") };
         if (name === "get_app_sync_scope_revision") {
-          return { data: options.scopeRevision ?? "7", error: null };
+          const value = options.scopeRevisionSequence?.[scopeRevisionReads++] ?? options.scopeRevision ?? "7";
+          return { data: value, error: null };
         }
         if (name === "get_app_sync_change_page") {
           return {
@@ -646,4 +649,35 @@ Deno.test("delta requests without a current app session cannot call the internal
   }, deps);
   assertEquals(response.status, 401);
   assertEquals(calls.some(([kind]) => kind === "rpc"), false);
+});
+
+
+Deno.test("scope revision is rechecked after current rows are resolved and before any row is returned", async () => {
+  const { deps, calls } = fixture({
+    scope: { allowedClasses: ["5/1"] },
+    scopeRevisionSequence: ["12", "13"],
+    rows: [{ id: 90, class_name: "5/1", student_name: "Must not be returned after revocation" }],
+    deltaPage: {
+      next_cursor: "9",
+      has_more: false,
+      changes: [{
+        change_id: "9",
+        operation: "INSERT",
+        row_id: "90",
+        new_class_name: "5/1",
+        new_student_name: "Must not be returned after revocation",
+      }],
+    },
+  });
+  const response = await request({
+    table: "students",
+    sync_delta: true,
+    after_id: "4",
+    through_id: "9",
+    expected_scope_revision: "12",
+    limit: 100,
+  }, deps);
+  assertEquals(response.status, 409);
+  assertEquals(await body(response), { error: "APP_SYNC_SCOPE_CHANGED", scope_revision: "13" });
+  assertEquals(calls.filter(([kind, name]) => kind === "rpc" && name === "get_app_sync_scope_revision").length, 2);
 });

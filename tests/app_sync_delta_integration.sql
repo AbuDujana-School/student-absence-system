@@ -20,7 +20,18 @@ BEGIN
     OR NOT has_function_privilege('service_role', 'public.get_app_sync_scope_revision()', 'EXECUTE') THEN
     RAISE EXCEPTION 'scope revision RPC execution must be service-role only';
   END IF;
-END $$;
+  IF (SELECT prosecdef FROM pg_proc WHERE oid='public.get_app_sync_manifest()'::regprocedure) THEN
+    RAISE EXCEPTION 'public sync manifest must preserve SECURITY INVOKER hardening';
+  END IF;
+  IF NOT has_function_privilege('anon', 'private.get_app_sync_metadata()', 'EXECUTE')
+    OR NOT has_function_privilege('authenticated', 'private.get_app_sync_metadata()', 'EXECUTE')
+    OR has_table_privilege('anon', 'private.app_sync_scope_state', 'SELECT')
+    OR has_table_privilege('authenticated', 'private.app_sync_scope_state', 'SELECT')
+    OR has_table_privilege('anon', 'private.app_sync_changes', 'SELECT')
+    OR has_table_privilege('authenticated', 'private.app_sync_changes', 'SELECT') THEN
+    RAISE EXCEPTION 'manifest callers must receive cursor metadata only, never private change-table access';
+  END IF;
+END $;
 
 INSERT INTO public.classes(name) VALUES ('delta-test-5/1'), ('delta-test-6/1')
 ON CONFLICT (name) DO NOTHING;
