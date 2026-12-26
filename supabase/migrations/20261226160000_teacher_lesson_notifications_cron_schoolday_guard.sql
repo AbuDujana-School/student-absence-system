@@ -1,10 +1,10 @@
 -- Stop scheduled notification HTTP requests outside the Muscat school week.
--- pg_cron runs in UTC on this project, so derive the Muscat weekday explicitly
--- instead of using a UTC day-of-week expression.
+-- pg_cron runs in UTC on this project, so derive the Muscat weekday explicitly.
 --
 -- Preserve the existing job, minute cadence, enabled-setting condition, URL,
--- headers, Vault lookups, request body and timeout. Only add a school-day
--- predicate to the existing CASE guard. This migration does not execute the job.
+-- headers, Vault lookups, request body and timeout. Wrap the existing enabled
+-- setting check in a CASE so PostgreSQL never evaluates that subquery on
+-- Friday/Saturday. This migration does not execute the job.
 
 DO $migration$
 DECLARE
@@ -14,6 +14,11 @@ DECLARE
   v_database text;
   v_username text;
   v_active boolean;
+  v_condition_start integer;
+  v_dispatch_start integer;
+  v_prefix text;
+  v_condition text;
+  v_suffix text;
   v_updated_command text;
   v_final_command text;
   v_guard constant text := $guard$extract(dow from ((now() at time zone 'UTC') + interval '4 hours')) between 0 and 4$guard$;
@@ -33,20 +38,31 @@ BEGIN
   END IF;
 
   -- Re-running the migration is safe.
-  IF position(lower(v_guard) IN lower(v_command)) > 0 THEN
+  IF position(lower('case when ' || v_guard || ' then not exists') IN lower(v_command)) > 0 THEN
     RETURN;
   END IF;
 
-  -- Add the Muscat Sunday-Thursday guard only to the existing HTTP dispatch.
-  v_updated_command := regexp_replace(
-    v_command,
-    'then[[:space:]]+net\.http_post[[:space:]]*\(',
-    'AND ' || v_guard || ' THEN net.http_post(',
-    'i'
-  );
+  -- Locate the existing CASE WHEN NOT EXISTS(...) THEN net.http_post(...) shape.
+  -- Preserve the original condition and the entire HTTP request text verbatim.
+  v_condition_start := position('not exists' IN lower(v_command));
+  v_dispatch_start := position('then net.http_post(' IN lower(v_command));
+  IF v_condition_start = 0 OR v_dispatch_start <= v_condition_start THEN
+    RAISE EXCEPTION 'Could not safely locate the notification enabled check and HTTP dispatch';
+  END IF;
+
+  v_prefix := substr(v_command, 1, v_condition_start - 1);
+  v_condition := substr(v_command, v_condition_start, v_dispatch_start - v_condition_start);
+  v_suffix := substr(v_command, v_dispatch_start);
+
+  -- CASE guarantees the setting subquery is not evaluated on non-school days.
+  v_updated_command := v_prefix
+    || 'CASE WHEN ' || v_guard || ' THEN '
+    || v_condition
+    || ' ELSE FALSE END '
+    || v_suffix;
 
   IF v_updated_command IS NOT DISTINCT FROM v_command THEN
-    RAISE EXCEPTION 'Could not safely locate the existing notification HTTP dispatch in cron command';
+    RAISE EXCEPTION 'The notification cron command was not changed';
   END IF;
 
   PERFORM cron.alter_job(
@@ -63,7 +79,7 @@ BEGIN
   WHERE jobid = v_job_id;
 
   IF v_final_command IS NULL
-     OR position(lower(v_guard) IN lower(v_final_command)) = 0
+     OR position(lower('case when ' || v_guard || ' then not exists') IN lower(v_final_command)) = 0
      OR position('net.http_post(' IN lower(v_final_command)) = 0 THEN
     RAISE EXCEPTION 'The Muscat school-day guard was not persisted to the notification cron job';
   END IF;
