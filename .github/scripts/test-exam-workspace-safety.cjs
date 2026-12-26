@@ -197,10 +197,10 @@ assert.match(rules, /'الفيزياء': \['science-physics'\][\s\S]*?'الكي�
   'Each real Science exam subject must trigger only its assigned correction cohort.');
 assert.match(rules, /const groupSubjectMatchKeys = legacyBiologyOnly \|\| isScienceCorrectionGroup\s*\? \[subjectKey\]/,
   'Correction rows must be scoped to the actual subject being corrected.');
-assert.match(rules, /const isNamedCrossScienceTeacher[\s\S]*?\? \[ownScienceSubject,'العلوم البيئية'\]/,
-  'Physics, Chemistry and Biology teachers may monitor the other two named subjects but never Environmental Science.');
-assert.match(rules, /group === 'science-environmental'\s*\?\s*\['العلوم البيئية'\]/,
-  'Environmental Science teachers may not monitor their own subject.');
+assert.match(rules, /const isNamedCrossScienceTeacher[\s\S]*?\? \[ownScienceSubject,'العلوم البيئية','غير محدد \(يلزم تحديد التخصص\)'\]/,
+  'Physics, Chemistry and Biology teachers may monitor the other two named subjects, never Environmental Science or an unclassified subject.');
+assert.match(rules, /group === 'science-environmental'\s*\?\s*\['العلوم البيئية','غير محدد \(يلزم تحديد التخصص\)'\]/,
+  'Environmental Science teachers may not monitor their own subject or an unclassified subject.');
 assert.doesNotMatch(rules, /'العلوم \(شامل: فيزياء\/كيمياء\/أحياء\/بيئية\)'/,
   'The four real Science subjects must not be represented as a combined subject.');
 assert.match(rules, /social:\s*\{\s*label:\s*'معلمو الدراسات الاجتماعية'[\s\S]*?matchSubjects:\s*\['الدراسات الاجتماعية \(يشمل التاريخ والجغرافيا\)','الدراسات الاجتماعية','هذا وطني','التاريخ','الجغرافيا','الجغرافيا الاقتصادية','الحضارة الإسلامية'\]/,
