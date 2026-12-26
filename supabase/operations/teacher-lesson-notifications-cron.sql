@@ -12,6 +12,10 @@
 -- Make re-application safe: remove only this feature's prior named job.
 -- Refuse to schedule if the required extensions or Vault entries are missing.
 -- This preflight intentionally runs before unscheduling/replacing the feature job.
+BEGIN;
+-- Serialize maintenance reschedules with the optional activation trigger.
+SELECT pg_advisory_xact_lock(hashtextextended('private.teacher_lesson_notification_cron_activation', 0));
+
 do $preflight$
 declare
   missing_secrets text;
@@ -80,3 +84,15 @@ select cron.schedule(
     end as request_id;
   $job$
 );
+
+-- Optional activation mechanism: if it has been explicitly installed, honor
+-- the unchanged school setting immediately after a maintenance reschedule.
+DO $activation$
+BEGIN
+  IF to_regprocedure('private.reconcile_teacher_lesson_notification_cron_activation()') IS NOT NULL THEN
+    PERFORM private.reconcile_teacher_lesson_notification_cron_activation();
+  END IF;
+END
+$activation$;
+
+COMMIT;
