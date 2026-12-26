@@ -9661,8 +9661,14 @@ async function loadSystemDataFromCloud() {
       } catch (deltaError) {
         if (deltaError?.status === 401 || deltaError?.status === 403) throw deltaError;
         appSyncDeltaDisabledForSession = true;
+        lastLoadedCloudDeltaState = null;
         deltaBaseline = null;
-        console.warn('Delta bootstrap unavailable; preserving the legacy full-table sync path.', deltaError);
+        // A missing/old Edge route must not let a shared device keep the prior
+        // principal's roster or teacher metadata as the current snapshot.
+        for (const table of ['classes','students','teachers','attendance','behaviors']) {
+          if (!changedTables.includes(table)) changedTables.push(table);
+        }
+        console.warn('Delta bootstrap unavailable; forcing an authoritative legacy baseline.', deltaError);
       }
     } else if (deltaSupported && changedTables.some(table => APP_SYNC_DELTA_TABLES.includes(table))) {
       try {
@@ -9691,17 +9697,29 @@ async function loadSystemDataFromCloud() {
           // The server rejected a cursor from a previous scope. Establish a new
           // baseline without trusting the old fingerprint and refresh all scope
           // metadata before accepting any new cursor.
-          const baseline = await fetchAppSyncDelta(null);
-          if (!baseline.reset_required) throw new Error("Delta scope reset did not request a full baseline.");
-          deltaBaseline = {
-            cursor: baseline.cursor,
-            scope_fingerprint: baseline.scope_fingerprint
-          };
-          for (const table of ['classes','students','teachers','attendance','behaviors']) {
-            if (!changedTables.includes(table)) changedTables.push(table);
+          try {
+            const baseline = await fetchAppSyncDelta(null);
+            if (!baseline.reset_required) throw new Error("Delta scope reset did not request a full baseline.");
+            deltaBaseline = {
+              cursor: baseline.cursor,
+              scope_fingerprint: baseline.scope_fingerprint
+            };
+            for (const table of ['classes','students','teachers','attendance','behaviors']) {
+              if (!changedTables.includes(table)) changedTables.push(table);
+            }
+            deltaResponse = null;
+            console.info('[APP_SYNC_DELTA] scope-change-reconciliation-required');
+          } catch (baselineError) {
+            if (baselineError?.status === 401 || baselineError?.status === 403) throw baselineError;
+            appSyncDeltaDisabledForSession = true;
+            lastLoadedCloudDeltaState = null;
+            deltaBaseline = null;
+            deltaResponse = null;
+            for (const table of ['classes','students','teachers','attendance','behaviors']) {
+              if (!changedTables.includes(table)) changedTables.push(table);
+            }
+            console.warn('Scope reset could not be confirmed; using a full authenticated table refresh.', baselineError);
           }
-          deltaResponse = null;
-          console.info('[APP_SYNC_DELTA] scope-change-reconciliation-required');
         } else {
           appSyncDeltaDisabledForSession = true;
           deltaResponse = null;
