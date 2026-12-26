@@ -1017,7 +1017,7 @@ const ConstraintValidator = {
     const ownScienceSubject = scienceSubjectByGroup[group] ||
       (scienceKeys.includes(normalizedSubject) ? normalizedSubject : '');
     const isBroadScienceTeacher = ['science','science-unclassified'].includes(group) ||
-      normalizedSubject === 'غير محدد (يلزم تحديد التخصص)';
+      ['العلوم','غير محدد (يلزم تحديد التخصص)'].includes(normalizedSubject);
     // Invigilation is reciprocal between Physics, Chemistry and Biology:
     // each may monitor the other two, never its own subject, and none may
     // monitor Environmental Science. Environmental teachers are also barred
