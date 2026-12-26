@@ -92,7 +92,7 @@ const cloudScriptHref = './exam-command-cloud.js?v=20261225-five-minute-access-p
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261221-daily-free-candidates-1';
 const movementEngineScriptHref = './exam-command-assignment-movement-engine.js?v=20261222-cross-duty-rotation-1';
-const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261222-cross-duty-rotation-2';
+const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261226-baseline-violations-1';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261224-floor-monitor-reserve-checklist-1';
 const reserveManagerScriptHref = './exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1';
 const pdfEngineScriptHref = './assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1';
