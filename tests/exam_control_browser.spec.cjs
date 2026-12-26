@@ -26322,15 +26322,17 @@ test("actual-hours print assigns Science correction days only to the matching sp
     const releaseRows = [
       ["physics", "2032/05/10", "الفيزياء", "science-specialty"],
       ["chemistry", "2032/05/11", "الكيمياء", "science-specialty"],
-      ["biology", "2032/05/12", "الأحياء", "legacy-biology"],
+      ["biology", "2032/05/12", "الأحياء", "science-specialty"],
       ["environment", "2032/05/13", "العلوم البيئية", "science-specialty"]
     ].map(([id, date, subject, scope]) => ({
       key: "hours-science-" + id,
       status: "released",
       releaseDate: date,
       savedReleaseDate: date,
-      groupId: "science",
-      groupLabel: "معلمو العلوم",
+      groupId: subject === "الفيزياء" ? "science-physics" :
+        (subject === "الكيمياء" ? "science-chemistry" : "science-biology"),
+      groupLabel: subject === "الفيزياء" ? "معلمو الفيزياء" :
+        (subject === "الكيمياء" ? "معلمو الكيمياء" : "معلمو الأحياء"),
       stageId: "grade9",
       stageIds: ["grade9"],
       stageLabel: "تاسع",
