@@ -1520,7 +1520,7 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v398['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v399['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
 assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v254['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
@@ -1820,13 +1820,15 @@ assert.ok(sw.includes(specialCommitteeScriptHref),
   'The Service Worker must precache the special-committee engine for offline and mobile use');
 assert.ok(sw.includes(officialPrintCenterScriptHref),
   'The Service Worker must precache the official print center');
-assert.ok(officialPrintCenter.includes("var frame = existingFrame || document.createElement('iframe')") &&
-  officialPrintCenter.includes("frame.srcdoc = frameSource") &&
-  officialPrintCenter.includes("framePdfEngine().set(options).from(printableRoot).outputPdf('blob')") &&
+assert.ok(officialPrintCenter.includes("function downloadOfficialPdfInPopup(popup, kind, dates, autoClose, downloadButton)") &&
+  officialPrintCenter.includes("engine = popup && popup.html2pdf") &&
+  officialPrintCenter.includes("sameDocument:printableRoot.ownerDocument === doc") &&
+  officialPrintCenter.includes("engine().set(options).from(printableRoot).outputPdf('blob')") &&
+  officialPrintCenter.includes("format:'a4'") &&
   officialPrintCenter.includes("link.download = officialPdfFilename(kind,dates)") &&
-  officialPrintCenter.includes("schedulePdfFrameFallback(1200)") &&
-  officialPrintCenter.includes("size:A4 "),
-  'Official PDF download must render the isolated report snapshot through the local PDF engine and recover safely if an embedded frame does not commit');
+  !officialPrintCenter.includes("var frame = existingFrame") &&
+  !officialPrintCenter.includes("frame.srcdoc = frameSource"),
+  'Official PDF download must render the same visible standalone report snapshot using the local PDF engine without a secondary hidden iframe');
 assert.ok(officialPrintCenter.includes("function previewOfficialFromSnapshot(kind)") &&
   officialPrintCenter.includes("return previewOfficialPopupFromSnapshot(kind);") &&
   officialPrintCenter.includes("root.open('', '_blank')") &&
@@ -1934,7 +1936,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261225-five-minute-hom
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v398['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v399['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 
@@ -1946,7 +1948,7 @@ assert.ok(officialPrintCenter.includes('function comprehensiveReportHtml(dateFil
   'The comprehensive report must show saved floor monitors only, separately by scope, and paginate the output');
 assert.ok(officialPrintCenter.includes("if (kind === 'comprehensive') return comprehensiveReportHtml(dates);") &&
   officialPrintCenter.includes("function printOfficialFromSnapshot(kind, snapshotDates, snapshotHtml)") &&
-  officialPrintCenter.includes("officialReportHtmlForKind(kind, dates));") &&
+  officialPrintCenter.includes("snapshotHtml : officialReportHtmlForKind(kind, dates);") &&
   officialPrintCenter.includes('data-official-preview-kind="comprehensive"') &&
   officialPrintCenter.includes('data-official-print-kind="comprehensive"') &&
   officialPrintCenter.includes("comprehensive: 'الكشف الشامل للجان والمراقبين (9–12)'"),
