@@ -1128,7 +1128,7 @@ const ConstraintValidator = {
       if (teacherServesReleaseStage(teacherObj, stageId) && teacherKeys.includes(subjectKey)) return true;
     }
     return false;
-  }
+  },
   getGradingGroupsForExam(exam) {
     return getGradingGroupsForExam(exam);
   },
