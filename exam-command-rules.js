@@ -680,10 +680,27 @@ function computePeakDailyCommitteeCount(committees) {
   { peak: 0, peakDate: '' });
 }
 
+function getTeacherActualScienceSpecialty(teacherObj) {
+  if (!teacherObj || typeof teacherObj !== 'object') return '';
+  const candidates = [
+    teacherObj.subject, teacherObj.subjectName, teacherObj.teachingSubject,
+    teacherObj.mainSubject, teacherObj.specialty, teacherObj.specialization,
+    teacherObj.speciality, teacherObj.major,
+    teacherObj.qualification && (teacherObj.qualification.specialty || teacherObj.qualification.subject),
+    teacherObj.academicInfo && (teacherObj.academicInfo.specialty || teacherObj.academicInfo.subject)
+  ];
+  for (const value of candidates) {
+    const normalized = normalizeTeacherExamSubject(value);
+    if (['الفيزياء','الكيمياء','الأحياء','العلوم البيئية'].includes(normalized)) return normalized;
+  }
+  return '';
+}
+
 function getTeacherGradingReleaseGroupId(teacherObj) {
   const directoryGroup = String(teacherObj?.directoryGroup || '').trim();
   const subject = normalizeTeacherExamSubject(teacherObj?.subject);
-  const explicit = getTeacherDirectorySubjectClassification(subject);
+  const scienceSpecialty = getTeacherActualScienceSpecialty(teacherObj);
+  const explicit = getTeacherDirectorySubjectClassification(scienceSpecialty || subject);
   const scienceGroups = new Set([
     'science-physics','science-chemistry','science-biology','science-environmental'
   ]);
@@ -693,10 +710,11 @@ function getTeacherGradingReleaseGroupId(teacherObj) {
   // separate Environmental, Physics or Chemistry correction pool.
   if (explicit && scienceGroups.has(explicit.groupId)) return explicit.groupId;
   if (scienceGroups.has(directoryGroup)) return directoryGroup;
-  if (subject === 'الفيزياء') return 'science-physics';
-  if (subject === 'الكيمياء') return 'science-chemistry';
-  if (subject === 'الأحياء') return 'science-biology';
-  if (subject === 'العلوم البيئية') return 'science-environmental';
+  const effectiveScienceSubject = scienceSpecialty || subject;
+  if (effectiveScienceSubject === 'الفيزياء') return 'science-physics';
+  if (effectiveScienceSubject === 'الكيمياء') return 'science-chemistry';
+  if (effectiveScienceSubject === 'الأحياء') return 'science-biology';
+  if (effectiveScienceSubject === 'العلوم البيئية') return 'science-environmental';
   if (['science','science-unclassified'].includes(directoryGroup)) return null;
 
   if (explicit) return explicit.groupId;
@@ -952,7 +970,7 @@ function getGradingGroupsForExam(exam) {
 
 
 function isExamCrossScienceFallbackCandidate(teacher, committee) {
-  const subject = normalizeTeacherExamSubject(teacher?.subject);
+  const subject = normalizeTeacherExamSubject(getTeacherActualScienceSpecialty(teacher) || teacher?.subject);
   const explicit = getTeacherDirectorySubjectClassification(subject);
   const group = explicit?.groupId || String(teacher?.directoryGroup || '').trim();
   const ownByGroup = {
@@ -973,9 +991,13 @@ function isExamCrossScienceFallbackCandidate(teacher, committee) {
 
 const ConstraintValidator = {
   getBlockedKeys(subject, directoryGroup) {
-    const normalizedSubject = normalizeTeacherExamSubject(subject);
+    const teacherObj = subject && typeof subject === 'object' ? subject : null;
+    const rawSubject = teacherObj ? teacherObj.subject : subject;
+    const resolvedDirectoryGroup = teacherObj ? teacherObj.directoryGroup : directoryGroup;
+    const scienceSpecialty = teacherObj ? getTeacherActualScienceSpecialty(teacherObj) : '';
+    const normalizedSubject = normalizeTeacherExamSubject(scienceSpecialty || rawSubject);
     const explicit = getTeacherDirectorySubjectClassification(normalizedSubject);
-    const group = explicit?.groupId || String(directoryGroup || '').trim();
+    const group = explicit?.groupId || String(resolvedDirectoryGroup || '').trim();
     const normalizedSubjectToken = normalizeArabicExamToken(subject);
     const isMathTeacher = group === 'math' || normalizedSubjectToken.includes('رياضيات');
     const scienceKeys = ['الفيزياء','الكيمياء','الأحياء','العلوم البيئية'];
@@ -1029,7 +1051,7 @@ const ConstraintValidator = {
     return [normalizedSubject];
   },
   isSubjectConflict(teacherObj, committee) {
-    const keys = this.getBlockedKeys(teacherObj.subject, teacherObj.directoryGroup)
+    const keys = this.getBlockedKeys(teacherObj)
       .map(normalizeTeacherExamSubject);
     // Legacy/manual committee rows may omit subjKeys; use the visible subject
     // as a fail-safe so a missing key array never permits own-subject supervision.
