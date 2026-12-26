@@ -613,7 +613,7 @@ Deno.test("invalid delta cursors and unsupported tables are rejected before RPC 
   assertEquals(calls.some(([kind]) => kind === "rpc"), false);
 });
 
-Deno.test("empty server scope advances no data and keeps the current scope revision", async () => {
+Deno.test("empty server scope requests an authoritative full refresh instead of merging an empty delta", async () => {
   const { deps, calls } = fixture({
     scope: { allowedClasses: [], allowedAttendanceClasses: [], allowedBehaviorClasses: [] },
     scopeRevision: "18",
@@ -625,14 +625,9 @@ Deno.test("empty server scope advances no data and keeps the current scope revis
     through_id: "50",
     expected_scope_revision: "18",
   }, deps);
-  assertEquals(response.status, 200);
+  assertEquals(response.status, 409);
   assertEquals(await body(response), {
-    sync_delta: true,
-    table: "behaviors",
-    rows: [],
-    deleted_record_keys: [],
-    next_cursor: "50",
-    has_more: false,
+    error: "APP_SYNC_SCOPE_CHANGED",
     scope_revision: "18",
   });
   assertEquals(calls.some(([kind, name]) => kind === "rpc" && name === "get_app_sync_change_page"), false);
