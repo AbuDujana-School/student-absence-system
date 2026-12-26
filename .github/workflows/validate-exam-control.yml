@@ -167,7 +167,7 @@ jobs:
               if '"Access-Control-Max-Age": "600"' not in edge:
                   raise SystemExit("Exam-control preflight cache lifetime must be explicitly bounded")
               reply_start = edge.index("function reply(")
-              reply_end = edge.index("\\n}", reply_start)
+              reply_end = edge.index("\n}", reply_start)
               if "headers: corsHeaders" not in edge[reply_start:reply_end]:
                   raise SystemExit("Exam-control JSON responses must retain no-store CORS headers")
           PY
