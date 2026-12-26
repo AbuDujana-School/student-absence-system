@@ -468,6 +468,9 @@ Deno.test("scope revision is required and preserved with the delta capability", 
 });
 
 Deno.test("scope-only source changes request a delta check without implying school-table downloads", () => {
+  logic.setPrevious({ ...baseline, __sync: { delta_version: 1 } });
+  assert(logic.scopeRevisionChanged({ ...baseline, __sync: { delta_version: 1, scope_revision: 42 } }),
+    "A legacy offline manifest without a scope revision must trigger one server-side scope revalidation");
   logic.setPrevious({ ...baseline, __sync: { delta_version: 1, scope_revision: 41 } });
   logic.setRoster({ "5/1": ["Student A"], "6/1": ["Student B"] });
   const unchangedScope = { ...baseline, __sync: { delta_version: 1, scope_revision: 41 } };
