@@ -29,6 +29,8 @@ CREATE INDEX IF NOT EXISTS app_sync_changes_v2_transaction_id_id_idx
   ON private.app_sync_changes_v2 (transaction_id, id);
 CREATE INDEX IF NOT EXISTS app_sync_changes_v2_table_transaction_id_id_idx
   ON private.app_sync_changes_v2 (table_name, transaction_id, id);
+CREATE INDEX IF NOT EXISTS app_sync_changes_v2_changed_at_transaction_id_idx
+  ON private.app_sync_changes_v2 (changed_at, transaction_id, id);
 
 -- Drain writers that might still be running the earlier trigger body before
 -- switching its destination. The baseline snapshot is captured while these
@@ -41,6 +43,10 @@ CREATE TABLE IF NOT EXISTS private.app_sync_feed_state (
   singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton IS TRUE),
   baseline_cursor text NOT NULL
 );
+ALTER TABLE private.app_sync_feed_state
+  ADD COLUMN IF NOT EXISTS retention_floor xid8;
+ALTER TABLE private.app_sync_feed_state
+  ADD COLUMN IF NOT EXISTS last_pruned_at timestamptz NOT NULL DEFAULT '-infinity'::timestamptz;
 
 ALTER TABLE private.app_sync_feed_state ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE private.app_sync_feed_state FROM PUBLIC, anon, authenticated;
@@ -52,6 +58,12 @@ BEGIN
   ON CONFLICT (singleton) DO NOTHING;
 END;
 $bootstrap$;
+
+UPDATE private.app_sync_feed_state
+SET retention_floor = pg_snapshot_xmin(baseline_cursor::pg_snapshot)
+WHERE singleton = true AND retention_floor IS NULL;
+ALTER TABLE private.app_sync_feed_state
+  ALTER COLUMN retention_floor SET NOT NULL;
 
 CREATE OR REPLACE FUNCTION private.capture_app_sync_row_change()
 RETURNS trigger
@@ -98,6 +110,55 @@ $function$;
 
 REVOKE ALL ON FUNCTION private.capture_app_sync_row_change() FROM PUBLIC, anon, authenticated;
 
+-- Prune only completed transactions older than the retention window. The floor
+-- forces clients whose prior snapshot could have missed deleted changes to
+-- discard the delta cursor and run the existing complete reconciliation path.
+CREATE OR REPLACE FUNCTION private.prune_app_sync_change_feed_v2()
+RETURNS bigint
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, private
+AS $function$
+DECLARE
+  v_safe_floor xid8 := pg_snapshot_xmin(pg_current_snapshot());
+  v_deleted bigint := 0;
+BEGIN
+  IF NOT pg_catalog.pg_try_advisory_xact_lock(745891223901::bigint) THEN
+    RETURN 0;
+  END IF;
+
+  UPDATE private.app_sync_feed_state
+  SET last_pruned_at = clock_timestamp()
+  WHERE singleton = true
+    AND last_pruned_at < clock_timestamp() - interval '1 day';
+  IF NOT FOUND THEN
+    RETURN 0;
+  END IF;
+
+  WITH expired AS MATERIALIZED (
+    SELECT id
+    FROM private.app_sync_changes_v2
+    WHERE changed_at < clock_timestamp() - interval '30 days'
+      AND transaction_id < v_safe_floor
+    ORDER BY changed_at, id
+    LIMIT 10000
+  )
+  DELETE FROM private.app_sync_changes_v2 AS changes
+  USING expired
+  WHERE changes.id = expired.id;
+
+  GET DIAGNOSTICS v_deleted = ROW_COUNT;
+  IF v_deleted > 0 THEN
+    UPDATE private.app_sync_feed_state
+    SET retention_floor = GREATEST(retention_floor, v_safe_floor)
+    WHERE singleton = true;
+  END IF;
+  RETURN v_deleted;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION private.prune_app_sync_change_feed_v2() FROM PUBLIC, anon, authenticated;
+
 CREATE OR REPLACE FUNCTION public.get_app_sync_change_feed_v2(
   p_since text,
   p_student_classes text[],
@@ -112,16 +173,19 @@ SECURITY DEFINER
 SET search_path = pg_catalog, private
 AS $function$
 DECLARE
-  v_snapshot pg_snapshot := pg_current_snapshot();
+  v_snapshot pg_snapshot;
   v_since_snapshot pg_snapshot;
   v_baseline_snapshot pg_snapshot;
+  v_retention_floor xid8;
   v_limit integer := LEAST(GREATEST(COALESCE(p_limit, 2000), 1), 5000);
   v_count integer := 0;
   v_changes jsonb := '[]'::jsonb;
   v_reason text;
 BEGIN
-  SELECT baseline_cursor::pg_snapshot
-    INTO v_baseline_snapshot
+  PERFORM private.prune_app_sync_change_feed_v2();
+  v_snapshot := pg_current_snapshot();
+  SELECT baseline_cursor::pg_snapshot, retention_floor
+    INTO v_baseline_snapshot, v_retention_floor
     FROM private.app_sync_feed_state
    WHERE singleton = true;
 
@@ -148,6 +212,17 @@ BEGIN
      ) THEN
     v_reason := 'cursor_before_feed';
   ELSIF v_reason IS NULL AND (
+       pg_snapshot_xmax(v_since_snapshot) < v_retention_floor
+       OR EXISTS (
+         SELECT 1
+         FROM pg_snapshot_xip(v_since_snapshot) AS previous_active(transaction_id)
+         WHERE previous_active.transaction_id < v_retention_floor
+       )
+     ) THEN
+    v_reason := 'cursor_before_retention_floor';
+  END IF;
+
+  IF v_reason IS NULL AND (
        pg_snapshot_xmax(v_since_snapshot) > pg_snapshot_xmax(v_snapshot)
        OR pg_snapshot_xmin(v_since_snapshot) > pg_snapshot_xmin(v_snapshot)
        OR EXISTS (
