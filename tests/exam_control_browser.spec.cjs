@@ -8400,13 +8400,18 @@ test("science invigilation permits cross-specialty support but blocks own subjec
       chemistryKeyword: matchSubjectKeyword("كيميا"),
       biologyKeyword: matchSubjectKeyword("احياء"),
       physicsGroup: getTeacherGradingReleaseGroupId(teachers[0]),
+      physicsReleaseKeys: getTeacherGradingReleaseSubjectKeys(teachers[0]),
       chemistryGroup: getTeacherGradingReleaseGroupId(teachers[1]),
+      chemistryReleaseKeys: getTeacherGradingReleaseSubjectKeys(teachers[1]),
       biologyGroup: getTeacherGradingReleaseGroupId(teachers[2]),
+      biologyReleaseKeys: getTeacherGradingReleaseSubjectKeys(teachers[2]),
       environmentalTeacherReleaseGroup: getTeacherGradingReleaseGroupId(teachers[3]),
+      environmentalReleaseKeys: getTeacherGradingReleaseSubjectKeys(teachers[3]),
       environmentalDirectoryGroup: classifySchoolDepartment("العلوم البيئية").groupId,
       biologyExamReleaseGroup: releaseGroup("الأحياء"),
       environmentalExamReleaseGroup: releaseGroup("العلوم البيئية"),
       genericScienceReleaseGroups: releaseGroup("العلوم"),
+      genericScienceNormalized: normalizeTeacherExamSubject("العلوم"),
       conflictMatrix,
       individual,
       individualCanMonitorAll,
@@ -8421,15 +8426,20 @@ test("science invigilation permits cross-specialty support but blocks own subjec
   expect(result.physicsKeyword).toBe("الفيزياء");
   expect(result.chemistryKeyword).toBe("الكيمياء");
   expect(result.biologyKeyword).toBe("الأحياء");
-  expect(result.physicsGroup).toBe("science");
-  expect(result.chemistryGroup).toBe("science");
-  expect(result.biologyGroup).toBe("science");
-  expect(result.environmentalTeacherReleaseGroup).toBe("science");
+  expect(result.physicsGroup).toBe("science-physics");
+  expect(result.physicsReleaseKeys).toEqual(["الفيزياء"]);
+  expect(result.chemistryGroup).toBe("science-chemistry");
+  expect(result.chemistryReleaseKeys).toEqual(["الكيمياء"]);
+  expect(result.biologyGroup).toBe("science-biology");
+  expect(result.biologyReleaseKeys).toEqual(["الأحياء", "العلوم البيئية"]);
+  expect(result.environmentalTeacherReleaseGroup).toBe("science-environmental");
+  expect(result.environmentalReleaseKeys).toEqual([]);
   expect(result.environmentalDirectoryGroup).toBe("science-environmental");
   expect(result.environmentalGroups).toEqual(["science-environmental"]);
-  expect(result.biologyExamReleaseGroup).toEqual([]);
-  expect(result.environmentalExamReleaseGroup).toEqual(["science"]);
-  expect(result.genericScienceReleaseGroups).toEqual(["science"]);
+  expect(result.biologyExamReleaseGroup).toEqual(["science-biology"]);
+  expect(result.environmentalExamReleaseGroup).toEqual(["science-biology"]);
+  expect(result.genericScienceReleaseGroups).toEqual([]);
+  expect(result.genericScienceNormalized).toBe("غير محدد (يلزم تحديد التخصص)");
   expect(result.conflictMatrix).toEqual([
     [true, false, false, true],
     [false, true, false, true],
@@ -8767,7 +8777,7 @@ test("physics, chemistry and biology cross-cover each other but never environmen
   expect(result.environmentalError).toContain("تعذر توفير مراقب");
 });
 
-test("science release triggers are independently configurable while Biology remains a beneficiary-only subject", async ({ page }) => {
+test("Science correction dates use Physics-only, Chemistry-only and shared Biology plus Environmental cohorts", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   const result = await page.evaluate(() => {
@@ -8791,52 +8801,62 @@ test("science release triggers are independently configurable while Biology rema
       { id: "physics-teacher", subject: "الفيزياء", directoryGroup: "science-physics", stageIds: ["grade9"] },
       { id: "chemistry-teacher", subject: "الكيمياء", directoryGroup: "science-chemistry", stageIds: ["grade9"] },
       { id: "biology-teacher", subject: "الأحياء", directoryGroup: "science-biology", stageIds: ["grade9"] },
-      { id: "environment-teacher", subject: "العلوم البيئية", directoryGroup: "science-environmental", stageIds: ["grade9"] }
+      { id: "environment-only-teacher", subject: "العلوم البيئية", directoryGroup: "science-environmental", stageIds: ["grade9"] }
     ];
     const initial = ConstraintValidator.buildReleaseMap(records, teachers);
     const row = subject => initial.scheduleRows.find(item => item.subjectLabel === subject);
     const physics = row("الفيزياء");
     const chemistry = row("الكيمياء");
+    const biology = row("الأحياء");
     const environmental = row("العلوم البيئية");
-    const biologyRows = initial.scheduleRows.filter(item => item.subjectLabel === "الأحياء");
-
-    // Physics, Chemistry and Environmental Science are independent triggers.
-    // Biology belongs to the same beneficiary cohort but does not create a row.
     state.gradingReleaseDecisions = {
       [physics.key]: { status: "release", date: "2033/06/07" },
       [chemistry.key]: { status: "release", date: "2033/06/09" },
-      [environmental.key]: { status: "none" }
+      [biology.key]: { status: "release", date: "2033/06/13" },
+      [environmental.key]: { status: "release", date: "2033/06/16" }
     };
     const selectedPlan = ConstraintValidator.buildReleaseMap(records, teachers);
     const selected = selectedPlan.releaseMap;
     const selectedRow = subject => selectedPlan.scheduleRows.find(item => item.subjectLabel === subject);
     const selectedPhysics = selectedRow("الفيزياء");
     const selectedChemistry = selectedRow("الكيمياء");
+    const selectedBiology = selectedRow("الأحياء");
     const selectedEnvironmental = selectedRow("العلوم البيئية");
+    const isReleased = (teacher, date) => ConstraintValidator.isGradingReleaseDay(teacher, date, selected);
     return {
-      allTriggerRowsFound: !!physics && !!chemistry && !!environmental,
-      biologyHasNoIndependentTriggerRow: biologyRows.length === 0,
-      physicsDecisionIsIndependent: selectedPhysics?.status === "released" && selectedPhysics.releaseDate === "2033/06/07" &&
-        ConstraintValidator.isGradingReleaseDay(teachers[0], "2033/06/07", selected) &&
-        !ConstraintValidator.isGradingReleaseDay(teachers[0], "2033/06/09", selected),
-      chemistryDecisionIsIndependent: selectedChemistry?.status === "released" && selectedChemistry.releaseDate === "2033/06/09" &&
-        ConstraintValidator.isGradingReleaseDay(teachers[1], "2033/06/09", selected) &&
-        !ConstraintValidator.isGradingReleaseDay(teachers[1], "2033/06/07", selected),
-      environmentalCanBeSetToNoRelease: selectedEnvironmental?.policyLocked === false && selectedEnvironmental.status === "none" &&
-        !ConstraintValidator.isGradingReleaseDay(teachers[3], "2033/06/04", selected),
-      biologyBenefitsFromTriggerRelease: ConstraintValidator.isGradingReleaseDay(teachers[2], "2033/06/07", selected) &&
-        ConstraintValidator.isGradingReleaseDay(teachers[2], "2033/06/09", selected),
-      otherDepartmentsUnaffected: !ConstraintValidator.isGradingReleaseDay(teachers[0], "2033/06/02", selected) &&
-        !ConstraintValidator.isGradingReleaseDay(teachers[1], "2033/06/02", selected)
+      allFourRowsFound: !!physics && !!chemistry && !!biology && !!environmental,
+      correctGroups: [selectedPhysics?.groupId,selectedChemistry?.groupId,selectedBiology?.groupId,selectedEnvironmental?.groupId],
+      biologyAndEnvironmentalShareCohort: selectedBiology?.groupId === "science-biology" &&
+        selectedEnvironmental?.groupId === "science-biology",
+      physicsRowHasOneSubjectOnly: selectedPhysics?.subjectMatchKeys?.length === 1 &&
+        selectedPhysics.subjectMatchKeys[0] === "الفيزياء",
+      chemistryRowHasOneSubjectOnly: selectedChemistry?.subjectMatchKeys?.length === 1 &&
+        selectedChemistry.subjectMatchKeys[0] === "الكيمياء",
+      biologyRowHasOnlyActualSubject: selectedBiology?.subjectMatchKeys?.length === 1 &&
+        selectedBiology.subjectMatchKeys[0] === "الأحياء",
+      environmentalRowHasOnlyActualSubject: selectedEnvironmental?.subjectMatchKeys?.length === 1 &&
+        selectedEnvironmental.subjectMatchKeys[0] === "العلوم البيئية",
+      physicsTeacher: ["2033/06/07","2033/06/09","2033/06/13","2033/06/16"].map(date=>isReleased(teachers[0],date)),
+      chemistryTeacher: ["2033/06/07","2033/06/09","2033/06/13","2033/06/16"].map(date=>isReleased(teachers[1],date)),
+      biologyTeacher: ["2033/06/07","2033/06/09","2033/06/13","2033/06/16"].map(date=>isReleased(teachers[2],date)),
+      environmentalOnlyTeacher: ["2033/06/07","2033/06/09","2033/06/13","2033/06/16"].map(date=>isReleased(teachers[3],date)),
+      biologyTeacherCountForEnvironmental: selectedEnvironmental?.teacherCount
     };
   });
-  expect(result.allTriggerRowsFound).toBe(true);
-  expect(result.biologyHasNoIndependentTriggerRow).toBe(true);
-  expect(result.physicsDecisionIsIndependent).toBe(true);
-  expect(result.chemistryDecisionIsIndependent).toBe(true);
-  expect(result.environmentalCanBeSetToNoRelease).toBe(true);
-  expect(result.biologyBenefitsFromTriggerRelease).toBe(true);
-  expect(result.otherDepartmentsUnaffected).toBe(true);
+  expect(result.allFourRowsFound).toBe(true);
+  expect(result.correctGroups).toEqual([
+    "science-physics","science-chemistry","science-biology","science-biology"
+  ]);
+  expect(result.biologyAndEnvironmentalShareCohort).toBe(true);
+  expect(result.physicsRowHasOneSubjectOnly).toBe(true);
+  expect(result.chemistryRowHasOneSubjectOnly).toBe(true);
+  expect(result.biologyRowHasOnlyActualSubject).toBe(true);
+  expect(result.environmentalRowHasOnlyActualSubject).toBe(true);
+  expect(result.physicsTeacher).toEqual([true,false,false,false]);
+  expect(result.chemistryTeacher).toEqual([false,true,false,false]);
+  expect(result.biologyTeacher).toEqual([false,false,true,true]);
+  expect(result.environmentalOnlyTeacher).toEqual([false,false,false,false]);
+  expect(result.biologyTeacherCountForEnvironmental).toBe(1);
 });
 
 test("teacher directory filters and department cards remain readable in dark and light themes", async ({ page }) => {
