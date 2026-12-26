@@ -89,3 +89,18 @@ test("disabled global setting still prevents the scheduled Edge Function HTTP re
   assert.ok(command.toLowerCase().includes("else null"),
     "the disabled branch must not issue a replacement HTTP request");
 });
+
+test("cron rescheduling is serialized and reconciles the optional disabled-setting controller", () => {
+  const begin = sql.indexOf("BEGIN;");
+  const lock = sql.indexOf("pg_advisory_xact_lock", begin);
+  const preflight = sql.indexOf("do $preflight$");
+  const schedule = sql.indexOf("select cron.schedule");
+  const activation = sql.indexOf("private.reconcile_teacher_lesson_notification_cron_activation()");
+  const commit = sql.lastIndexOf("COMMIT;");
+  assert.ok(begin >= 0 && lock > begin && preflight > lock,
+    "the setup transaction must serialize before preflight and job replacement");
+  assert.ok(schedule > preflight && activation > schedule && commit > activation,
+    "the optional activation state must be reconciled after scheduling and before commit");
+  assert.match(sql, /to_regprocedure\('private\.reconcile_teacher_lesson_notification_cron_activation\(\)'\) IS NOT NULL/,
+    "ordinary installations without the opt-in controller must remain compatible");
+});
