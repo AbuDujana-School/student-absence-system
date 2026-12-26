@@ -7515,7 +7515,9 @@ test("all populated official reports download PDF files on a mobile viewport", a
       const fit = frameCapture.pdfFit;
       expect(fit, kind + " must record its PDF page-fit geometry").not.toBeNull();
       expect(fit.strategy, kind).toBe("full-a4-container-with-original-inset-inside-root");
-      expect(fit.engineMarginMm, kind).toBe(0);
+      expect(fit.engineMarginsMm, kind).toEqual(kind === "matrix" ? [4.5,0,4.5,0] : [8,0,8,0]);
+      expect(fit.engineHorizontalMarginsMm, kind).toEqual([0,0]);
+      expect(fit.engineVerticalMarginsMm, kind).toEqual(kind === "matrix" ? [4.5,4.5] : [8,8]);
       expect(fit.insetMm, kind).toBe(kind === "matrix" ? 4.5 : 8);
       expect(fit.rootWidthMm, kind).toBeCloseTo(297, 0);
       expect(fit.rootContentWidthMm, kind).toBeCloseTo(kind === "matrix" ? 288 : 281, 0);
