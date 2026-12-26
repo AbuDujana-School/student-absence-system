@@ -495,7 +495,8 @@ async function handle(req: Request): Promise<Response> {
       };
       // The live session, access and authoritative freeze gates above always run.
       // Suppress only the unchanged response payload, never the access check.
-      if (Number.isSafeInteger(body.known_revision) && body.known_revision > 0 &&
+      if (typeof body.known_revision === "number" &&
+          Number.isSafeInteger(body.known_revision) && body.known_revision > 0 &&
           Number.isSafeInteger(revision) && body.known_revision === revision) {
         return reply(200, { ...metadata, not_modified: true });
       }
