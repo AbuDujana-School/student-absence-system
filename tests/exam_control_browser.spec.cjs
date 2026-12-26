@@ -26398,7 +26398,7 @@ test("actual-hours print assigns Science correction days only to the matching sp
 });
 
 
-test("actual-hours print shows correction days green for Social Studies, Science and English specialties", async ({ page }) => {
+test("actual-hours print shows correction days green for Social Studies, Physics, Chemistry and English", async ({ page }) => {
   const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
   payload.examStages = [
     { id:"grade9", label:"تاسع", sections:1, committeeNumbers:[1], sortOrder:9, tone:"grade9" }
@@ -26419,12 +26419,12 @@ test("actual-hours print shows correction days green for Social Studies, Science
       },
       {
         id:"hours-physics-specialty", name:"معلم الفيزياء", nat:"عماني",
-        subject:"العلوم", specialty:"الفيزياء", directoryGroup:"science",
+        subject:"الفيزياء", specialty:"الفيزياء", directoryGroup:"science-physics",
         stageIds:["grade9"], excludedDates:[]
       },
       {
         id:"hours-chemistry-specialty", name:"معلم الكيمياء", nat:"عماني",
-        subject:"العلوم", specialty:"الكيمياء", directoryGroup:"science",
+        subject:"الكيمياء", specialty:"الكيمياء", directoryGroup:"science-chemistry",
         stageIds:["grade9"], excludedDates:[]
       },
       {
@@ -26444,7 +26444,6 @@ test("actual-hours print shows correction days green for Social Studies, Science
       "الدراسات الاجتماعية", "هذا وطني", "التاريخ", "الجغرافيا",
       "الجغرافيا الاقتصادية", "الحضارة الإسلامية"
     ];
-    const scienceSubjects = ["العلوم","الفيزياء","الكيمياء","العلوم البيئية","الأحياء"];
     state.gradingReleaseSchedule = [
       {
         key:"hours-social-release", status:"released", releaseDate:"2032/05/10",
@@ -26455,12 +26454,20 @@ test("actual-hours print shows correction days green for Social Studies, Science
         matchSubjects:socialSubjects
       },
       {
-        key:"hours-science-release", status:"released", releaseDate:"2032/05/11",
-        savedReleaseDate:"2032/05/11", groupId:"science",
-        groupLabel:"معلمو العلوم", stageId:"grade9", stageIds:["grade9"],
-        stageLabel:"تاسع", stageLabels:["تاسع"], subjectKey:"العلوم",
-        subjectLabel:"العلوم", subjectMatchKeys:scienceSubjects,
-        matchSubjects:scienceSubjects
+        key:"hours-physics-release", status:"released", releaseDate:"2032/05/11",
+        savedReleaseDate:"2032/05/11", groupId:"science-physics",
+        groupLabel:"معلمو الفيزياء", stageId:"grade9", stageIds:["grade9"],
+        stageLabel:"تاسع", stageLabels:["تاسع"], subjectKey:"الفيزياء",
+        subjectLabel:"الفيزياء", subjectMatchKeys:["الفيزياء"],
+        matchSubjects:["الفيزياء"]
+      },
+      {
+        key:"hours-chemistry-release", status:"released", releaseDate:"2032/05/11",
+        savedReleaseDate:"2032/05/11", groupId:"science-chemistry",
+        groupLabel:"معلمو الكيمياء", stageId:"grade9", stageIds:["grade9"],
+        stageLabel:"تاسع", stageLabels:["تاسع"], subjectKey:"الكيمياء",
+        subjectLabel:"الكيمياء", subjectMatchKeys:["الكيمياء"],
+        matchSubjects:["الكيمياء"]
       },
       {
         key:"hours-english-release", status:"released", releaseDate:"2032/05/12",
