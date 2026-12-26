@@ -4296,6 +4296,215 @@
   function paperIsLandscape(kind) {
     return kind === 'matrix' || kind === 'hours';
   }
+
+  function paginateHoursPreview(popupRoot,popup,pageHeightPx,verticalMarginMm) {
+    var doc = popup && popup.document;
+    var firstPage = popupRoot && popupRoot.querySelector('.oh-hours-document');
+    var table = firstPage && firstPage.querySelector('.oh-table');
+    var head = table && table.querySelector('thead');
+    var body = table && table.querySelector('tbody');
+    var rows = body ? Array.prototype.slice.call(body.rows || []) : [];
+    var diagnostics = {
+      ready:false,
+      strategy:'measured-teacher-rows-with-repeated-table-head',
+      pageHeightMm:210,
+      verticalMarginMm:Number(verticalMarginMm) || 0,
+      contentHeightMm:0,
+      pageCount:0,
+      rowCount:rows.length,
+      rowCounts:[],
+      rowFillRatios:[],
+      overflowPageNumbers:[],
+      pageHeaderCounts:[],
+      officialHeaderCounts:[],
+      kpiCounts:[],
+      legendCounts:[]
+    };
+    if (!doc || !popupRoot || !firstPage || !table || !head || !body) {
+      diagnostics.reason = 'hours-report-table-not-ready';
+      return diagnostics;
+    }
+    if (firstPage.getAttribute('data-oh-pagination-ready') === 'true') {
+      diagnostics.ready = true;
+      diagnostics.pageCount = popupRoot.querySelectorAll('.oh-hours-document').length;
+      diagnostics.rowCounts = Array.prototype.map.call(
+        popupRoot.querySelectorAll('.oh-hours-document'),function(page) {
+          return page.querySelectorAll('.oh-table tbody tr').length;
+        });
+      return diagnostics;
+    }
+
+    // Match the exact landscape PDF content width before measuring. PDF export
+    // keeps an 8mm inset on each side inside the full 297mm A4 render container.
+    popupRoot.style.setProperty('box-sizing','border-box','important');
+    popupRoot.style.setProperty('padding','0 8mm','important');
+    popupRoot.style.setProperty('transform','none','important');
+    popupRoot.style.setProperty('transform-origin','top left','important');
+    popupRoot.style.setProperty('margin-left','0','important');
+    popupRoot.style.setProperty('margin-right','0','important');
+    popupRoot.style.setProperty('margin-bottom','0','important');
+
+    var margin = Math.max(0,Number(verticalMarginMm) || 8);
+    var pageContentHeightMm = 210 - (margin * 2);
+    var pageContentHeightPx = pageContentHeightMm * 96 / 25.4;
+    var safetyPx = Math.max(4,1.5 * 96 / 25.4);
+    diagnostics.contentHeightMm = pageContentHeightMm;
+    diagnostics.contentHeightPx = pageContentHeightPx;
+
+    if (!rows.length) {
+      diagnostics.ready = true;
+      diagnostics.pageCount = 1;
+      diagnostics.rowCounts = [0];
+      diagnostics.pageHeaderCounts = [head.querySelectorAll('tr').length];
+      diagnostics.officialHeaderCounts = [firstPage.querySelectorAll('.official-header').length];
+      diagnostics.kpiCounts = [firstPage.querySelectorAll('.oh-kpis').length];
+      diagnostics.legendCounts = [firstPage.querySelectorAll('.oh-report-legend').length];
+      firstPage.setAttribute('data-oh-pagination-ready','true');
+      firstPage.setAttribute('data-oh-page-index','1');
+      return diagnostics;
+    }
+
+    var firstPageRect = firstPage.getBoundingClientRect();
+    var firstRowRect = rows[0].getBoundingClientRect();
+    var firstRowStartOffset = firstRowRect.top - firstPageRect.top;
+
+    // Measure the continuation-page table header plus one real teacher row
+    // at the same content width. This avoids fixed row-count guesses and keeps
+    // pages balanced when names or duty cards make some rows taller than others.
+    var probe = doc.createElement('section');
+    probe.className = 'oh-page oh-hours-document oh-hours-continuation';
+    probe.style.setProperty('position','absolute','important');
+    probe.style.setProperty('left','-10000px','important');
+    probe.style.setProperty('top','0','important');
+    probe.style.setProperty('visibility','hidden','important');
+    probe.style.setProperty('pointer-events','none','important');
+    probe.style.setProperty('width','100%','important');
+    probe.style.setProperty('height','auto','important');
+    probe.style.setProperty('min-height','0','important');
+    probe.style.setProperty('max-height','none','important');
+    probe.style.setProperty('margin','0','important');
+    probe.style.setProperty('padding','0','important');
+    probe.style.setProperty('overflow','visible','important');
+    var probeTable = table.cloneNode(false);
+    probeTable.appendChild(head.cloneNode(true));
+    var probeBody = doc.createElement('tbody');
+    var probeRow = rows[0].cloneNode(true);
+    probeBody.appendChild(probeRow);
+    probeTable.appendChild(probeBody);
+    probe.appendChild(probeTable);
+    popupRoot.appendChild(probe);
+    var continuationRowStartOffset = 0;
+    try {
+      var probeRect = probe.getBoundingClientRect();
+      var probeRowRect = probeRow.getBoundingClientRect();
+      continuationRowStartOffset = probeRowRect.top - probeRect.top;
+    } finally {
+      if (probe.parentNode) probe.parentNode.removeChild(probe);
+    }
+
+    var firstCapacityPx = pageContentHeightPx - firstRowStartOffset - safetyPx;
+    var continuationCapacityPx = pageContentHeightPx - continuationRowStartOffset - safetyPx;
+    diagnostics.firstRowStartOffsetPx = firstRowStartOffset;
+    diagnostics.continuationRowStartOffsetPx = continuationRowStartOffset;
+    diagnostics.firstPageRowCapacityPx = firstCapacityPx;
+    diagnostics.continuationRowCapacityPx = continuationCapacityPx;
+    if (!Number.isFinite(firstCapacityPx) || !Number.isFinite(continuationCapacityPx) ||
+        firstCapacityPx <= 0 || continuationCapacityPx <= 0) {
+      diagnostics.reason = 'hours-report-page-has-no-usable-row-area';
+      return diagnostics;
+    }
+
+    var rowHeights = rows.map(function(row) {
+      var height = Number(row.getBoundingClientRect().height) || 0;
+      return Math.max(1,height + 0.6);
+    });
+    var pageRows = [];
+    var currentRows = [];
+    var currentHeight = 0;
+    var currentCapacity = firstCapacityPx;
+    rows.forEach(function(row,index) {
+      var rowHeight = rowHeights[index];
+      if (currentRows.length && currentHeight + rowHeight > currentCapacity) {
+        pageRows.push({rows:currentRows,usedHeight:currentHeight,capacity:currentCapacity});
+        currentRows = [];
+        currentHeight = 0;
+        currentCapacity = continuationCapacityPx;
+      }
+      currentRows.push(row);
+      currentHeight += rowHeight;
+    });
+    if (currentRows.length) {
+      pageRows.push({rows:currentRows,usedHeight:currentHeight,capacity:currentCapacity});
+    }
+    if (!pageRows.length || pageRows.some(function(page) { return !page.rows.length; })) {
+      diagnostics.reason = 'hours-report-pagination-produced-an-empty-page';
+      return diagnostics;
+    }
+
+    function setPageGeometry(page,index) {
+      page.setAttribute('data-oh-page-index',String(index + 1));
+      page.setAttribute('data-oh-pagination-ready','true');
+      page.style.setProperty('box-sizing','border-box','important');
+      page.style.setProperty('height',pageContentHeightMm + 'mm','important');
+      page.style.setProperty('min-height',pageContentHeightMm + 'mm','important');
+      page.style.setProperty('max-height',pageContentHeightMm + 'mm','important');
+      page.style.setProperty('margin','0','important');
+      page.style.setProperty('overflow','visible','important');
+      page.style.setProperty('break-inside','avoid','important');
+      page.style.setProperty('page-break-inside','avoid','important');
+      page.style.setProperty('break-after',index < pageRows.length - 1 ? 'page' : 'auto','important');
+      page.style.setProperty('page-break-after',index < pageRows.length - 1 ? 'always' : 'auto','important');
+    }
+
+    firstPage.classList.add('oh-hours-paginated');
+    setPageGeometry(firstPage,0);
+    while (body.firstChild) body.removeChild(body.firstChild);
+    pageRows[0].rows.forEach(function(row) { body.appendChild(row); });
+
+    var pages = [firstPage];
+    for (var pageIndex = 1; pageIndex < pageRows.length; pageIndex++) {
+      var continuation = doc.createElement('section');
+      continuation.className = 'oh-page oh-hours-document oh-hours-continuation oh-hours-paginated';
+      var continuationTable = table.cloneNode(false);
+      continuationTable.appendChild(head.cloneNode(true));
+      var continuationBody = doc.createElement('tbody');
+      pageRows[pageIndex].rows.forEach(function(row) { continuationBody.appendChild(row); });
+      continuationTable.appendChild(continuationBody);
+      continuation.appendChild(continuationTable);
+      setPageGeometry(continuation,pageIndex);
+      popupRoot.appendChild(continuation);
+      pages.push(continuation);
+    }
+
+    diagnostics.pageCount = pages.length;
+    diagnostics.rowCount = 0;
+    pages.forEach(function(page,index) {
+      var pageRowsNow = page.querySelectorAll('.oh-table tbody tr');
+      var pageHead = page.querySelector('.oh-table thead');
+      var pageRect = page.getBoundingClientRect();
+      var lastRow = pageRowsNow.length ? pageRowsNow[pageRowsNow.length - 1] : null;
+      var lastRowRect = lastRow ? lastRow.getBoundingClientRect() : null;
+      var overflowPx = lastRowRect ? Math.max(0,lastRowRect.bottom - pageRect.bottom - 1) : 0;
+      diagnostics.rowCounts.push(pageRowsNow.length);
+      diagnostics.rowFillRatios.push(pageRows[index].capacity > 0
+        ? Number((pageRows[index].usedHeight / pageRows[index].capacity).toFixed(3)) : 0);
+      diagnostics.pageHeaderCounts.push(pageHead ? pageHead.querySelectorAll('tr').length : 0);
+      diagnostics.officialHeaderCounts.push(page.querySelectorAll('.official-header').length);
+      diagnostics.kpiCounts.push(page.querySelectorAll('.oh-kpis').length);
+      diagnostics.legendCounts.push(page.querySelectorAll('.oh-report-legend').length);
+      diagnostics.rowCount += pageRowsNow.length;
+      if (overflowPx > 1 || !pageRowsNow.length) diagnostics.overflowPageNumbers.push(index + 1);
+    });
+    diagnostics.ready = diagnostics.rowCount === rows.length &&
+      diagnostics.pageHeaderCounts.every(function(count) { return count === 1; }) &&
+      diagnostics.officialHeaderCounts.every(function(count,index) { return count === (index === 0 ? 1 : 0); }) &&
+      diagnostics.kpiCounts.every(function(count,index) { return count === (index === 0 ? 1 : 0); }) &&
+      diagnostics.legendCounts.every(function(count,index) { return count === (index === 0 ? 1 : 0); }) &&
+      diagnostics.overflowPageNumbers.length === 0;
+    if (!diagnostics.ready) diagnostics.reason = 'hours-report-page-audit-failed';
+    return diagnostics;
+  }
+
   function pageMarginFor(kind) {
     if (kind === 'signature') return '9mm 10mm';
     if (kind === 'matrix') return '4.5mm';
@@ -4470,6 +4679,14 @@
               pdfFontPreparationDiagnostic.fontSetStatus = String(faceSet.status || 'unknown');
               pdfFontPreparationDiagnostic.fontFaceCount = Number(faceSet.size || 0);
               pdfFontPreparationDiagnostic.requiredFacesReady = true;
+              if (kind === 'hours') {
+                var hoursPagination = paginateHoursPreview(popupRoot,popup,pageHeightPx,8);
+                pdfFontPreparationDiagnostic.hoursPagination = hoursPagination;
+                if (!hoursPagination || hoursPagination.ready !== true) {
+                  throw new Error('تعذر توزيع صفوف كشف ساعات المراقبة على صفحات كاملة مع تكرار عناوين الجدول. ' +
+                    String(hoursPagination && hoursPagination.reason || 'تعذر قياس ارتفاع الصفحات.'));
+                }
+              }
               pdfFontPreparationDiagnostic.status = 'ready';
               pdfFontPreparationDiagnostic.ready = true;
               pdfFontPreparationDiagnostic.readyAt = Date.now();
@@ -4845,6 +5062,31 @@
           hasGrade12:text.includes('الصفوف: 9 - 10 - 11 - 12'),
           hasReportTitle:text.includes('كشف توزيع المراقبين'),
           referenceRows:firstPage ? firstPage.querySelectorAll('.om-reference-table tbody tr').length : 0
+        };
+      })() : null,
+      hoursPagination:kind === 'hours' ? (function () {
+        var pages = Array.prototype.slice.call(printableRoot.querySelectorAll('.oh-hours-document'));
+        var teacherNames = [];
+        pages.forEach(function(page) {
+          Array.prototype.forEach.call(page.querySelectorAll('.oh-teacher-name'),function(node) {
+            teacherNames.push(String(node.textContent || '').trim());
+          });
+        });
+        return {
+          pageCount:pages.length,
+          rowCount:teacherNames.length,
+          uniqueTeacherNamesCount:(new Set(teacherNames)).size,
+          rowCounts:pages.map(function(page) { return page.querySelectorAll('.oh-table tbody tr').length; }),
+          headerRowCounts:pages.map(function(page) {
+            var head = page.querySelector('.oh-table thead');
+            return head ? head.querySelectorAll('tr').length : 0;
+          }),
+          officialHeaderCounts:pages.map(function(page) { return page.querySelectorAll('.official-header').length; }),
+          kpiCounts:pages.map(function(page) { return page.querySelectorAll('.oh-kpis').length; }),
+          legendCounts:pages.map(function(page) { return page.querySelectorAll('.oh-report-legend').length; }),
+          pageHeightsMm:pages.map(function(page) {
+            return Number((page.getBoundingClientRect().height * 25.4 / 96).toFixed(2));
+          })
         };
       })() : null
     };

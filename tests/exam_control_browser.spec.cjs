@@ -7329,7 +7329,7 @@ test("mobile preview download button creates and downloads a real PDF", async ({
   const popupPromise = page.waitForEvent("popup");
   await page.locator('[data-official-preview-kind="hours"]').click();
   const popup = await popupPromise;
-  await expect(popup.locator("#official-exam-print-root .oh-hours-document")).toBeVisible();
+  await expect(popup.locator("#official-exam-print-root .oh-hours-document").first()).toBeVisible();
   const downloadPromise = page.waitForEvent("download", { timeout:60000 });
   await popup.locator("#official-preview-download").click();
   const download = await downloadPromise;
@@ -7530,6 +7530,18 @@ test("all populated official reports download PDF files on a mobile viewport", a
       if (kind === "hours") {
         expect(fit.hoursTotalHeaderWithinPage, kind).toBe(true);
         expect(fit.hoursTotalHeaderWithinRootContent, kind).toBe(true);
+        const pagination = frameCapture.hoursPagination;
+        expect(pagination, "hours PDF must record its page-by-page table headers").not.toBeNull();
+        expect(pagination.pageCount).toBeGreaterThan(1);
+        expect(pagination.rowCount).toBe(112);
+        expect(pagination.uniqueTeacherNamesCount).toBe(112);
+        expect(pagination.rowCounts.every(count => count > 0)).toBe(true);
+        expect(pagination.rowCounts.reduce((sum,count) => sum + count,0)).toBe(112);
+        expect(pagination.headerRowCounts).toEqual(pagination.rowCounts.map(() => 1));
+        expect(pagination.officialHeaderCounts).toEqual([1,...Array(pagination.pageCount - 1).fill(0)]);
+        expect(pagination.kpiCounts).toEqual([1,...Array(pagination.pageCount - 1).fill(0)]);
+        expect(pagination.legendCounts).toEqual([1,...Array(pagination.pageCount - 1).fill(0)]);
+        expect(pagination.pageHeightsMm.every(height => Math.abs(height - 194) < 1)).toBe(true);
       }
     }
     const fontPreparation = await page.evaluate(() => window.__examPrintCenterDiagnostics?.lastPdfFontPreparation || null);
@@ -7553,6 +7565,63 @@ test("all populated official reports download PDF files on a mobile viewport", a
   }
 });
 
+
+test("actual-hours preview repeats the column headings on every balanced page", async ({ page }) => {
+  await page.setViewportSize({ width:390, height:844 });
+  await page.clock.setFixedTime(new Date("2026-12-20T04:00:00.000Z"));
+  await openExam(page, { role:"admin", payload:buildPrintCenterPayload(), workspaceMode:false });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout:15000 });
+  await page.locator("#btn-print-menu").click();
+  await expect(page.locator("#modal-print-center")).toBeVisible();
+
+  const popup = await openOfficialPreviewPopup(page,"hours");
+  await expect.poll(() => popup.evaluate(async () => {
+    const result = await window.__examPdfFontPreparation;
+    return !!(result && result.hoursPagination && result.hoursPagination.ready);
+  }), { timeout:30000 }).toBe(true);
+
+  const pagination = await popup.evaluate(async () => {
+    const prepared = await window.__examPdfFontPreparation;
+    const pages = Array.from(document.querySelectorAll("#official-exam-print-root .oh-hours-document"));
+    const names = pages.flatMap(section =>
+      Array.from(section.querySelectorAll(".oh-teacher-name")).map(node => node.textContent.trim())
+    );
+    return {
+      prepared:prepared.hoursPagination,
+      pageCount:pages.length,
+      rowCounts:pages.map(section => section.querySelectorAll(".oh-table tbody tr").length),
+      headerCounts:pages.map(section => section.querySelectorAll(".oh-table thead tr").length),
+      topHeaders:pages.map(section => section.querySelectorAll(".official-header").length),
+      kpis:pages.map(section => section.querySelectorAll(".oh-kpis").length),
+      legends:pages.map(section => section.querySelectorAll(".oh-report-legend").length),
+      teacherNames:names,
+      uniqueTeacherNames:new Set(names).size,
+      columnHeadings:pages.map(section => section.querySelector(".oh-table thead")?.innerText || "")
+    };
+  });
+  expect(pagination.prepared.ready).toBe(true);
+  expect(pagination.pageCount).toBeGreaterThan(1);
+  expect(pagination.rowCounts.every(count => count > 0)).toBe(true);
+  expect(pagination.rowCounts.reduce((sum,count) => sum + count,0)).toBe(112);
+  expect(pagination.headerCounts).toEqual(pagination.rowCounts.map(() => 1));
+  expect(pagination.topHeaders).toEqual([1,...Array(pagination.pageCount - 1).fill(0)]);
+  expect(pagination.kpis).toEqual([1,...Array(pagination.pageCount - 1).fill(0)]);
+  expect(pagination.legends).toEqual([1,...Array(pagination.pageCount - 1).fill(0)]);
+  expect(pagination.teacherNames).toHaveLength(112);
+  expect(pagination.uniqueTeacherNames).toBe(112);
+  expect(pagination.columnHeadings.every(heading =>
+    heading.includes("اسم المعلم") &&
+    heading.includes("أيام المراقبة") &&
+    heading.includes("ساعات المراقبة") &&
+    heading.includes("مراقبة الثاني عشر") &&
+    heading.includes("إجمالي الساعات") &&
+    heading.includes("الأحد")
+  )).toBe(true);
+  expect(pagination.prepared.overflowPageNumbers).toEqual([]);
+  expect(pagination.prepared.rowFillRatios.slice(0,-1).every(ratio => ratio >= 0.70)).toBe(true);
+  await popup.close();
+});
+
 test("mobile PDF export renders in the visible standalone popup without a hidden report iframe", async ({ page }) => {
   await page.setViewportSize({ width:390, height:844 });
   await page.clock.setFixedTime(new Date("2026-12-20T04:00:00.000Z"));
@@ -7566,7 +7635,7 @@ test("mobile PDF export renders in the visible standalone popup without a hidden
   await page.locator('[data-official-print-kind="hours"]').click();
   const popup = await popupPromise;
   await expect(popup.locator("#official-preview-toolbar")).toBeVisible();
-  await expect(popup.locator("#official-exam-print-root .oh-hours-document")).toBeVisible();
+  await expect(popup.locator("#official-exam-print-root .oh-hours-document").first()).toBeVisible();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toMatch(/\.pdf$/i);
   const bytes = fs.readFileSync(await download.path());
