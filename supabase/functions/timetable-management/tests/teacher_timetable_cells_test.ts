@@ -191,3 +191,47 @@ Deno.test("personal timetable keeps live exact-name reads and rechecks current d
     throw new Error("The cell cache helper must not own or cache authorization decisions.");
   }
 });
+
+
+Deno.test("only immutable timetable-version projections use the bounded cache and drafts bypass it", async () => {
+  const source = await Deno.readTextFile(new URL("../index.ts", import.meta.url));
+  const cacheStart = source.indexOf("async function fetchImmutableVersionTimetableCells(");
+  const cacheEnd = source.indexOf("\nasync function fetchUnresolvedTeacherTimetableCells(", cacheStart);
+  if (cacheStart < 0 || cacheEnd <= cacheStart) {
+    throw new Error("Missing version-scoped immutable timetable cache helper.");
+  }
+  const cacheHelper = source.slice(cacheStart, cacheEnd);
+  if (!cacheHelper.includes("JSON.stringify([versionId, queryScope])")) {
+    throw new Error("Cache keys must include the immutable timetable version and query projection.");
+  }
+
+  const draftStart = source.indexOf('if (body.action === "timetable_get_weekly_draft")');
+  const activationStart = source.indexOf('if (body.action === "timetable_activate_weekly_version")', draftStart);
+  if (draftStart < 0 || activationStart <= draftStart) {
+    throw new Error("Missing weekly draft read and activation handlers.");
+  }
+  const draftHandler = source.slice(draftStart, activationStart);
+  if (draftHandler.includes("fetchImmutableVersionTimetableCells")) {
+    throw new Error("Mutable draft reads must bypass immutable timetable caching.");
+  }
+
+  const classGridStart = source.indexOf('if (body.action === "timetable_class_weekly_get")');
+  const classGridEnd = source.indexOf("\n  if (body.action ===", classGridStart + 1);
+  const classGrid = source.slice(classGridStart, classGridEnd);
+  if (!classGrid.includes('version.status === "draft"') ||
+      !classGrid.includes("? loadCells()") ||
+      !classGrid.includes(': fetchImmutableVersionTimetableCells(version.id, "class-weekly-grid-v1", loadCells)')) {
+    throw new Error("Class weekly grid must read drafts live and cache only activated versions.");
+  }
+
+  const personalStart = source.indexOf("async function fetchTeacherTimetableCells(");
+  const personalEnd = source.indexOf("\nconst cors", personalStart);
+  const personal = source.slice(personalStart, personalEnd);
+  if (!personal.includes('.eq("matched_teacher_name", teacherName)') ||
+      !personal.includes("const directory = await teacherDirectory()")) {
+    throw new Error("Personal timetable must retain the live exact teacher read and live directory resolution.");
+  }
+  if (!personal.includes("fetchUnresolvedTeacherTimetableCells(versionId, selectColumns, teachingOnly)")) {
+    throw new Error("Only the unresolved fallback should use the separate versioned cache.");
+  }
+});
