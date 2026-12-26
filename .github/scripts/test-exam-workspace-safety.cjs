@@ -184,11 +184,25 @@ assert.doesNotMatch(
   'Floor monitors must not be offered as available committee candidates.'
 );
 
-// Correction-release triggers and beneficiary cohorts are deliberately separate.
-assert.match(rules, /science:\s*\{\s*label:\s*'معلمو العلوم[\s\S]*?matchSubjects:\s*\['العلوم','الفيزياء','الكيمياء','العلوم البيئية','الأحياء'\]/,
-  'A qualifying Science release must benefit Physics, Chemistry, Biology and Environmental Science teachers.');
-assert.match(rules, /'الفيزياء':\s*\['science'\][\s\S]*?'الكيمياء':\s*\['science'\][\s\S]*?'العلوم البيئية':\s*\['science'\][\s\S]*?'الأحياء':\s*\[\]/,
-  'Physics, Chemistry and Environmental Science trigger Science release; Biology alone does not.');
+// Correction-release teams and invigilation compatibility are separate rules.
+assert.match(rules, /'science-physics':\s*\{\s*label:\s*'معلمو الفيزياء'[\s\S]*?matchSubjects:\s*\['الفيزياء'\]/,
+  'Physics correction is restricted to the Physics teacher cohort.');
+assert.match(rules, /'science-chemistry':\s*\{\s*label:\s*'معلمو الكيمياء'[\s\S]*?matchSubjects:\s*\['الكيمياء'\]/,
+  'Chemistry correction is restricted to the Chemistry teacher cohort.');
+assert.match(rules, /'science-biology':\s*\{[\s\S]*?matchSubjects:\s*\['الأحياء','العلوم البيئية'\]/,
+  'Biology teachers form one correction cohort for Biology and Environmental Science.');
+assert.match(rules, /if \(groupId === 'science-physics'\) return \['الفيزياء'\][\s\S]*?if \(groupId === 'science-chemistry'\) return \['الكيمياء'\][\s\S]*?if \(groupId === 'science-biology'\) return \['الأحياء','العلوم البيئية'\][\s\S]*?if \(groupId === 'science-environmental'\) return \[\]/,
+  'Correction eligibility must map Physics-only, Chemistry-only and Biology-plus-Environmental cohorts exactly.');
+assert.match(rules, /'الفيزياء': \['science-physics'\][\s\S]*?'الكيمياء': \['science-chemistry'\][\s\S]*?'الأحياء': \['science-biology'\][\s\S]*?'العلوم البيئية': \['science-biology'\]/,
+  'Each real Science exam subject must trigger only its assigned correction cohort.');
+assert.match(rules, /const groupSubjectMatchKeys = legacyBiologyOnly \|\| isScienceCorrectionGroup\s*\? \[subjectKey\]/,
+  'Correction rows must be scoped to the actual subject being corrected.');
+assert.match(rules, /const isNamedCrossScienceTeacher[\s\S]*?\? \[ownScienceSubject,'العلوم البيئية'\]/,
+  'Physics, Chemistry and Biology teachers may monitor the other two named subjects but never Environmental Science.');
+assert.match(rules, /if \(group === 'science-environmental'\)[\s\S]*?\['العلوم البيئية'\]/,
+  'Environmental Science teachers may not monitor their own subject.');
+assert.doesNotMatch(rules, /'العلوم \(شامل: فيزياء\/كيمياء\/أحياء\/بيئية\)'/,
+  'The four real Science subjects must not be represented as a combined subject.');
 assert.match(rules, /social:\s*\{\s*label:\s*'معلمو الدراسات الاجتماعية'[\s\S]*?matchSubjects:\s*\['الدراسات الاجتماعية \(يشمل التاريخ والجغرافيا\)','الدراسات الاجتماعية','هذا وطني','التاريخ','الجغرافيا','الجغرافيا الاقتصادية','الحضارة الإسلامية'\]/,
   'A Social Studies release must include all linked History/Geography/This Is My Country/Civilization teachers.');
 assert.match(rules, /const subjectToGroups = \{[\s\S]*?'الدراسات الاجتماعية': \['social'\][\s\S]*?'هذا وطني': \['social'\][\s\S]*?'التاريخ': \[\][\s\S]*?'الجغرافيا': \[\][\s\S]*?'الجغرافيا الاقتصادية': \[\][\s\S]*?'الحضارة الإسلامية': \[\]/,
