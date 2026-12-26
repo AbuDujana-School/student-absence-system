@@ -8,10 +8,11 @@ const teacher: AppDataPrincipal = {
   name: "Teacher A",
   permissions: { attendance: false, behavior: false },
 };
-const session = { principal: teacher };
+const session: SessionFixture = { principal: teacher };
 
+type SessionFixture = { principal: AppDataPrincipal };
 type FixtureOptions = {
-  session?: typeof session | null;
+  session?: SessionFixture | null;
   scope?: AppDataScope;
   classes?: Record<string, unknown>[];
   rows?: Partial<Record<"students" | "attendance" | "behaviors", Record<string, unknown>[]>>;

@@ -16,7 +16,7 @@ type DeltaQueryResult = {
 
 type DeltaDatabase = {
   from(table: string): any;
-  rpc(name: string, args: Record<string, unknown>): Promise<DeltaQueryResult>;
+  rpc(name: string, args: Record<string, unknown>): PromiseLike<DeltaQueryResult>;
 };
 
 type DeltaDependencies = {
