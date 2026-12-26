@@ -1027,10 +1027,10 @@ const ConstraintValidator = {
     const isScienceTeacher = scienceGroups.has(group) || isBroadScienceTeacher || !!ownScienceSubject;
     const scienceBlockedKeys = !isScienceTeacher ? null
       : isNamedCrossScienceTeacher
-        ? [ownScienceSubject,'العلوم البيئية']
+        ? [ownScienceSubject,'العلوم البيئية','غير محدد (يلزم تحديد التخصص)']
         : group === 'science-environmental'
-          ? ['العلوم البيئية']
-          : scienceKeys;
+          ? ['العلوم البيئية','غير محدد (يلزم تحديد التخصص)']
+          : [...scienceKeys,'غير محدد (يلزم تحديد التخصص)'];
     const custom = state.distributionPolicy?.subjectCompatibility?.[group];
     if (custom && Array.isArray(custom.blockedSubjects)) {
       const customKeys = custom.blockedSubjects.map(value => normalizeTeacherExamSubject(value));
@@ -1287,8 +1287,7 @@ const ConstraintValidator = {
             ];
         const subjectMatchKeys = [...new Set((rawSubjectKeys.length ? rawSubjectKeys : [subjectLabel])
           .map(normalizeKey)
-          .filter(Boolean)
-          .flatMap(key => key === 'العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)' ? ['العلوم'] : [key]))];
+          .filter(Boolean))];
         // Trigger eligibility follows the actual configured exam subject only.
         // subjectMatchKeys remain beneficiary-matching keys and must never turn
         // linked History/Economic Geography/Biology aliases into trigger subjects.
