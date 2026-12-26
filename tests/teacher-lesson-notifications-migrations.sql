@@ -16,6 +16,7 @@ CREATE TABLE public.school_settings (
   key text PRIMARY KEY,
   value jsonb NOT NULL DEFAULT '{}'::jsonb
 );
+GRANT SELECT ON public.school_settings TO service_role;
 
 CREATE TABLE public.school_data_sentinel (
   id integer PRIMARY KEY,
@@ -96,10 +97,21 @@ BEGIN
   IF NOT has_function_privilege('service_role', 'public.get_teacher_lesson_notification_config()', 'EXECUTE') THEN
     RAISE EXCEPTION 'service_role must execute the Vault config function';
   END IF;
-END $$;
+END $;
+
+DO $settings_grants$
+BEGIN
+  IF has_table_privilege('anon', 'public.school_settings', 'SELECT')
+     OR has_table_privilege('authenticated', 'public.school_settings', 'SELECT') THEN
+    RAISE EXCEPTION 'Browser roles must not read the notification setting fixture directly';
+  END IF;
+  IF NOT has_table_privilege('service_role', 'public.school_settings', 'SELECT') THEN
+    RAISE EXCEPTION 'service_role must read the global notification switch server-side';
+  END IF;
+END $settings_grants$;
 
 SET ROLE service_role;
-DO $$
+DO $
 DECLARE
   config jsonb;
 BEGIN
