@@ -106,7 +106,16 @@ async function readAppDataSyncDelta(
     next_cursor?: unknown;
     has_more?: unknown;
     changes?: unknown;
+    reset_required?: unknown;
+    purged_through_id?: unknown;
   };
+  if (page.reset_required === true) {
+    return gatewayReply(409, {
+      error: "APP_SYNC_CURSOR_INVALID",
+      purged_through_id: String(page.purged_through_id || "0"),
+      scope_revision: currentScopeRevision,
+    }, headers);
+  }
   if (!isAppSyncCursor(page.next_cursor) || typeof page.has_more !== "boolean" ||
       !Array.isArray(page.changes) || BigInt(String(page.next_cursor)) < BigInt(afterId) ||
       BigInt(String(page.next_cursor)) > BigInt(throughId)) {

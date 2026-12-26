@@ -211,3 +211,61 @@ BEGIN
   SELECT revision INTO v_after FROM private.app_sync_scope_state WHERE singleton=true;
   IF v_after <= v_before THEN RAISE EXCEPTION 'Active timetable replacement did not invalidate scope'; END IF;
 END $$;
+
+
+-- Retention removes only old change metadata; it never touches school data.
+DO $$
+DECLARE
+  v_cursor bigint;
+  v_recent_id bigint;
+  v_page jsonb;
+  v_retention jsonb;
+BEGIN
+  INSERT INTO private.app_sync_changes(
+    table_name,operation,row_id,old_class_name,old_student_name,changed_at
+  ) VALUES (
+    'students','INSERT',900001,'delta-test-5/1','retention-old-student',now()-interval '91 days'
+  );
+
+  INSERT INTO private.app_sync_changes(
+    table_name,operation,row_id,new_class_name,new_student_name,changed_at
+  ) VALUES (
+    'students','INSERT',900002,'delta-test-5/1','retention-recent-student',now()
+  ) RETURNING change_id INTO v_recent_id;
+
+  SELECT public.prune_app_sync_changes() INTO v_retention;
+  SELECT purged_through_id INTO v_cursor
+  FROM private.app_sync_change_retention WHERE table_name='students';
+
+  IF v_cursor <= 0 OR v_cursor >= v_recent_id THEN
+    RAISE EXCEPTION 'retention watermark did not advance to a safe prefix';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM private.app_sync_changes
+    WHERE table_name='students' AND new_student_name='retention-old-student'
+  ) THEN
+    RAISE EXCEPTION 'old change metadata remained after 90-day pruning';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM private.app_sync_changes
+    WHERE table_name='students' AND change_id=v_recent_id
+  ) THEN
+    RAISE EXCEPTION 'recent change metadata was incorrectly deleted';
+  END IF;
+
+  SELECT public.get_app_sync_manifest() INTO v_page;
+  IF (v_page->'__sync'->'change_cursors'->>'students')::bigint < v_cursor THEN
+    RAISE EXCEPTION 'manifest cursor must include the purged high-water mark';
+  END IF;
+
+  v_page := public.get_app_sync_change_page(
+    'students', 0, (v_page->'__sync'->'change_cursors'->>'students')::bigint,
+    100, ARRAY['delta-test-5/1']::text[]
+  );
+  IF v_page->>'reset_required' IS DISTINCT FROM 'true' THEN
+    RAISE EXCEPTION 'a stale offline client cursor must require a full table refresh';
+  END IF;
+  IF coalesce((v_retention->>'retention_days')::integer,0) <> 90 THEN
+    RAISE EXCEPTION 'retention policy must remain fixed at 90 days';
+  END IF;
+END $$;

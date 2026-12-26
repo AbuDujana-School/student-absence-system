@@ -37,6 +37,19 @@ ON CONFLICT (singleton) DO NOTHING;
 
 -- Serialize the start of tracked writes. The transaction-level lock is held until
 -- commit, so a later change_id cannot become visible before an earlier one.
+CREATE TABLE IF NOT EXISTS private.app_sync_change_retention (
+  table_name text PRIMARY KEY CHECK (table_name IN ('students','attendance','behaviors')),
+  purged_through_id bigint NOT NULL DEFAULT 0 CHECK (purged_through_id >= 0),
+  updated_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+
+ALTER TABLE private.app_sync_change_retention ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE private.app_sync_change_retention FROM PUBLIC, anon, authenticated, service_role;
+
+INSERT INTO private.app_sync_change_retention(table_name)
+VALUES ('students'), ('attendance'), ('behaviors')
+ON CONFLICT (table_name) DO NOTHING;
+
 CREATE OR REPLACE FUNCTION private.lock_app_sync_change_order()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -291,6 +304,7 @@ DECLARE
   v_next_cursor bigint;
   v_has_more boolean;
   v_changes jsonb;
+  v_purged_through bigint := 0;
 BEGIN
   IF p_table_name IS NULL OR p_table_name NOT IN ('students', 'attendance', 'behaviors')
     OR p_after_id IS NULL OR p_after_id < 0
@@ -298,6 +312,20 @@ BEGIN
     OR p_limit IS NULL OR p_limit < 1 OR p_limit > 500
     OR p_allowed_classes IS NULL THEN
     RAISE EXCEPTION 'Invalid app sync change-page request';
+  END IF;
+
+  SELECT purged_through_id INTO v_purged_through
+  FROM private.app_sync_change_retention
+  WHERE table_name = p_table_name;
+
+  IF p_after_id < COALESCE(v_purged_through, 0) THEN
+    RETURN jsonb_build_object(
+      'reset_required', true,
+      'purged_through_id', COALESCE(v_purged_through, 0)::text,
+      'next_cursor', p_after_id::text,
+      'has_more', false,
+      'changes', '[]'::jsonb
+    );
   END IF;
 
   IF p_after_id >= p_through_id THEN
@@ -359,6 +387,103 @@ GRANT EXECUTE ON FUNCTION public.get_app_sync_change_page(text, bigint, bigint, 
 -- The public manifest remains SECURITY INVOKER as established by the earlier
 -- hardening migration. A narrowly scoped SECURITY DEFINER helper exposes only
 -- opaque cursor/revision metadata; it never returns change rows or school data.
+-- Retain only a 90-day window of change metadata. Purging advances a per-table
+-- high-water cursor; older clients are forced to full sync and cannot skip rows.
+CREATE OR REPLACE FUNCTION private.prune_app_sync_changes()
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, private
+AS $function$
+DECLARE
+  v_table text;
+  v_lock_key bigint;
+  v_cutoff timestamptz := clock_timestamp() - interval '90 days';
+  v_first_recent_id bigint;
+  v_max_id bigint;
+  v_purge_through bigint;
+  v_deleted bigint := 0;
+  v_table_deleted bigint;
+  v_result jsonb := '{}'::jsonb;
+BEGIN
+  FOR v_table IN SELECT unnest(ARRAY['students','attendance','behaviors']::text[])
+  LOOP
+    v_lock_key := CASE v_table
+      WHEN 'students' THEN 731904127
+      WHEN 'attendance' THEN 731904128
+      WHEN 'behaviors' THEN 731904129
+    END;
+    PERFORM pg_advisory_xact_lock(v_lock_key);
+
+    SELECT min(change_id) FILTER (WHERE changed_at >= v_cutoff),
+           max(change_id)
+      INTO v_first_recent_id, v_max_id
+    FROM private.app_sync_changes
+    WHERE table_name = v_table;
+
+    -- Purge only a contiguous prefix. This remains safe if wall-clock time
+    -- moves backwards and a later sequence value has an older timestamp.
+    v_purge_through := CASE
+      WHEN v_first_recent_id IS NOT NULL THEN v_first_recent_id - 1
+      ELSE COALESCE(v_max_id, 0)
+    END;
+
+    SELECT GREATEST(v_purge_through, purged_through_id)
+      INTO v_purge_through
+    FROM private.app_sync_change_retention
+    WHERE table_name = v_table
+    FOR UPDATE;
+
+    DELETE FROM private.app_sync_changes
+    WHERE table_name = v_table
+      AND change_id <= v_purge_through;
+
+    GET DIAGNOSTICS v_table_deleted = ROW_COUNT;
+    v_deleted := v_deleted + v_table_deleted;
+
+    UPDATE private.app_sync_change_retention
+    SET purged_through_id = v_purge_through,
+        updated_at = clock_timestamp()
+    WHERE table_name = v_table;
+
+    v_result := v_result || jsonb_build_object(
+      v_table,
+      jsonb_build_object(
+        'purged_through_id', v_purge_through::text,
+        'deleted_rows', v_table_deleted
+      )
+    );
+  END LOOP;
+
+  RETURN jsonb_build_object(
+    'retention_days', 90,
+    'deleted_rows', v_deleted,
+    'tables', v_result
+  );
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION private.prune_app_sync_changes() FROM PUBLIC, anon, authenticated, service_role;
+
+DO $cron$
+DECLARE
+  v_job_id bigint;
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_cron')
+     AND to_regclass('cron.job') IS NOT NULL THEN
+    FOR v_job_id IN SELECT jobid FROM cron.job WHERE jobname = 'app-sync-change-retention-daily'
+    LOOP
+      PERFORM cron.unschedule(v_job_id);
+    END LOOP;
+    PERFORM cron.schedule(
+      'app-sync-change-retention-daily',
+      '15 0 * * *',
+      'SELECT private.prune_app_sync_changes();'
+    );
+  END IF;
+END;
+$cron$;
+
 CREATE OR REPLACE FUNCTION public.get_app_sync_metadata()
 RETURNS jsonb
 LANGUAGE sql
@@ -371,9 +496,18 @@ AS $function$
     COALESCE((SELECT revision::text FROM private.app_sync_scope_state WHERE singleton = true), '1'),
     'change_cursors',
     jsonb_build_object(
-      'students', COALESCE((SELECT max(change_id)::text FROM private.app_sync_changes WHERE table_name = 'students'), '0'),
-      'attendance', COALESCE((SELECT max(change_id)::text FROM private.app_sync_changes WHERE table_name = 'attendance'), '0'),
-      'behaviors', COALESCE((SELECT max(change_id)::text FROM private.app_sync_changes WHERE table_name = 'behaviors'), '0')
+      'students', GREATEST(
+        COALESCE((SELECT max(change_id) FROM private.app_sync_changes WHERE table_name = 'students'), 0),
+        COALESCE((SELECT purged_through_id FROM private.app_sync_change_retention WHERE table_name = 'students'), 0)
+      )::text,
+      'attendance', GREATEST(
+        COALESCE((SELECT max(change_id) FROM private.app_sync_changes WHERE table_name = 'attendance'), 0),
+        COALESCE((SELECT purged_through_id FROM private.app_sync_change_retention WHERE table_name = 'attendance'), 0)
+      )::text,
+      'behaviors', GREATEST(
+        COALESCE((SELECT max(change_id) FROM private.app_sync_changes WHERE table_name = 'behaviors'), 0),
+        COALESCE((SELECT purged_through_id FROM private.app_sync_change_retention WHERE table_name = 'behaviors'), 0)
+      )::text
     )
   );
 $function$;

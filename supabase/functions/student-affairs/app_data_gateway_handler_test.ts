@@ -676,3 +676,32 @@ Deno.test("scope revision is rechecked after current rows are resolved and befor
   assertEquals(await body(response), { error: "APP_SYNC_SCOPE_CHANGED", scope_revision: "13" });
   assertEquals(calls.filter(([kind, name]) => kind === "rpc" && name === "get_app_sync_scope_revision").length, 2);
 });
+
+
+Deno.test("expired delta cursor after retention pruning requires a complete table refresh", async () => {
+  const { deps } = fixture({
+    scope: { allowedClasses: ["5/1"] },
+    scopeRevision: "19",
+    deltaPage: {
+      reset_required: true,
+      purged_through_id: "100",
+      next_cursor: "3",
+      has_more: false,
+      changes: [],
+    },
+  });
+  const response = await request({
+    table: "attendance",
+    sync_delta: true,
+    after_id: "3",
+    through_id: "120",
+    expected_scope_revision: "19",
+    limit: 500,
+  }, deps);
+  assertEquals(response.status, 409);
+  assertEquals(await body(response), {
+    error: "APP_SYNC_CURSOR_INVALID",
+    purged_through_id: "100",
+    scope_revision: "19",
+  });
+});
