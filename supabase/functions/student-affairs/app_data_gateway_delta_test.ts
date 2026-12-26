@@ -265,7 +265,7 @@ Deno.test("delta feed never returns the unauthorized side of a student transfer"
 });
 
 Deno.test("delta feed returns only old-side tombstones to a class that lost a record", async () => {
-  const { deps } = fixture({
+  const { deps, calls } = fixture({
     scope: {
       allowedClasses: ["5/1"],
       allowedAttendanceClasses: ["5/1"],
@@ -301,6 +301,9 @@ Deno.test("delta feed returns only old-side tombstones to a class that lost a re
     old_record_key: "att-1",
     new_record_key: null,
   }]);
+  assertEquals(body.rows.attendance, []);
+  assertEquals(calls.filter(call => call.kind === "rpc").length, 1);
+  assertEquals(calls.filter(call => call.kind === "row-query").length, 0);
 });
 
 Deno.test("delta gateway does not fetch current rows when the cursor requires full reconciliation", async () => {
@@ -318,7 +321,9 @@ Deno.test("delta gateway does not fetch current rows when the cursor requires fu
   const body = await responseBody(response);
   assertEquals(response.status, 200);
   assertEquals(body.reset_required, true);
-  assertEquals(body.reason, "cursor_expired");
+  assertEquals(body.reason, "cursor_before_feed");
+  assertEquals(body.changes, []);
+  assertEquals(body.rows, { students: [], attendance: [], behaviors: [] });
   assertEquals(calls.filter(call => call.kind === "row-filter").length, 0);
 });
 
@@ -515,4 +520,91 @@ Deno.test("synthetic delta benchmark bounds reads and response size for a sparse
     deltaFeedRpcCalls: rpcCalls.length,
     deltaCurrentRowQueries: rowQueries.length,
   }));
+});
+
+Deno.test("delta current-row query budget excludes old-only transfers but includes a return to scope", async () => {
+  const changes = [
+    { id: 1, record_id: 11, old_class_name: "5/1", new_class_name: "6/1", old_record_key: "out", new_record_key: "outside" },
+    { id: 2, record_id: 12, old_class_name: "5/1", new_class_name: "6/1", old_record_key: "before", new_record_key: "outside-2" },
+    { id: 3, record_id: 12, old_class_name: "6/1", new_class_name: "5/1", old_record_key: "outside-2", new_record_key: "back" },
+    { id: 4, record_id: 13, old_class_name: "5/1", new_class_name: "5/1", old_record_key: "same", new_record_key: "same" },
+  ].map(change => ({ ...change, table_name: "attendance", operation: "UPDATE", changed_at: "2026-12-26T07:59:00.000Z" }));
+  const { deps, calls } = fixture({
+    scope: { allowedClasses: ["5/1"], allowedAttendanceClasses: ["5/1"], allowedBehaviorClasses: [] },
+    feed: { cursor: "1001:1001:", reset_required: false, count: changes.length, has_more: false, changes },
+    rows: { attendance: [
+      { id: 11, class_name: "6/1", record_key: "outside" },
+      { id: 12, class_name: "5/1", record_key: "back" },
+      { id: 13, class_name: "5/1", record_key: "same" },
+    ] },
+  });
+  const response = await request({ since: "1000:1000:" }, deps);
+  const body = await responseBody(response);
+  assertEquals(response.status, 200);
+  assertEquals(body.changes.length, 4);
+  assertEquals(body.changes[0].old_record_key, "out");
+  assertEquals(body.changes[0].new_record_key, null);
+  assertEquals(body.rows.attendance.map((row: any) => row.record_key), ["back", "same"]);
+  const queries = calls.filter(call => call.kind === "row-query");
+  assertEquals(queries.length, 1);
+  console.info("[APP_SYNC_TRANSFER_QUERY_BUDGET]", JSON.stringify({ ids: queries[0].args.filters[0][1], currentRowQueries: queries.length }));
+  assertEquals(queries[0].args.filters, [["id", ["12", "13"]], ["class_name", ["5/1"]]]);
+});
+
+Deno.test("old-side transfers on all three tables retain tombstones without current-row reads", async () => {
+  const tables = ["students", "attendance", "behaviors"] as const;
+  const changes = tables.map((table_name, i) => ({
+    id: i + 1, record_id: i + 11, table_name, operation: "UPDATE",
+    old_class_name: "5/1", new_class_name: "6/1",
+    old_student_name: "Synthetic old", new_student_name: "Synthetic new",
+    old_record_key: "old-" + i, new_record_key: "new-" + i,
+    changed_at: "2026-12-26T07:59:00.000Z",
+  }));
+  const { deps, calls } = fixture({
+    scope: { allowedClasses: ["5/1"], allowedAttendanceClasses: ["5/1"], allowedBehaviorClasses: ["5/1"] },
+    feed: { cursor: "1001:1001:", reset_required: false, count: 3, has_more: false, changes },
+  });
+  const response = await request({ since: "1000:1000:" }, deps);
+  const body = await responseBody(response);
+  assertEquals(response.status, 200);
+  assertEquals(body.changes.length, 3);
+  assert(body.changes.every((change: any) => change.old_class_name === "5/1" && change.new_class_name === null));
+  assertEquals(body.rows, { students: [], attendance: [], behaviors: [] });
+  assertEquals(calls.filter(call => call.kind === "rpc").length, 1);
+  const currentRowQueries = calls.filter(call => call.kind === "row-query").length;
+  console.info("[APP_SYNC_ALL_TABLE_TRANSFER_BUDGET]", JSON.stringify({ changes: changes.length, currentRowQueries }));
+  assertEquals(currentRowQueries, 0);
+});
+
+Deno.test("a return to scope in the next snapshot is fetched and does not reuse a tombstone", async () => {
+  const scope = { allowedClasses: ["5/1"], allowedAttendanceClasses: ["5/1"], allowedBehaviorClasses: [] };
+  const move = {
+    id: 1, record_id: 21, table_name: "attendance", operation: "UPDATE",
+    old_class_name: "5/1", new_class_name: "6/1",
+    old_record_key: "before", new_record_key: "outside",
+    changed_at: "2026-12-26T07:59:00.000Z",
+  };
+  const first = fixture({
+    scope, feed: { cursor: "1001:1001:", reset_required: false, count: 1, has_more: false, changes: [move] },
+  });
+  const firstResponse = await request({ since: "1000:1000:" }, first.deps);
+  const firstBody = await responseBody(firstResponse);
+  assertEquals(firstResponse.status, 200);
+  assertEquals(firstBody.changes[0].new_record_key, null);
+  assertEquals(firstBody.rows.attendance, []);
+  assertEquals(first.calls.filter(call => call.kind === "row-query").length, 0);
+  const second = fixture({
+    scope, feed: { cursor: "1002:1002:", reset_required: false, count: 1, has_more: false, changes: [{
+      ...move, id: 2, old_class_name: "6/1", new_class_name: "5/1",
+      old_record_key: "outside", new_record_key: "returned",
+    }] },
+    rows: { attendance: [{ id: 21, class_name: "5/1", record_key: "returned" }] },
+  });
+  const secondResponse = await request({ since: firstBody.cursor, expected_scope_fingerprint: firstBody.scope_fingerprint }, second.deps);
+  const secondBody = await responseBody(secondResponse);
+  assertEquals(secondResponse.status, 200);
+  assertEquals(secondBody.changes[0].old_record_key, null);
+  assertEquals(secondBody.changes[0].new_record_key, "returned");
+  assertEquals(secondBody.rows.attendance.map((row: any) => row.record_key), ["returned"]);
+  assertEquals(second.calls.filter(call => call.kind === "row-query").length, 1);
 });
