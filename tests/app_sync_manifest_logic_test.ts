@@ -463,8 +463,19 @@ Deno.test("scope revision is required and preserved with the delta capability", 
   const normalized = logic.normalize(manifest);
   assert(normalized?.__sync?.delta_version === 1 && normalized.__sync.scope_revision === 42,
     "The normalized manifest must preserve the scope revision as safe metadata");
-  assert(logic.normalize({ ...baseline, __sync: { delta_version: 1 } }) === null,
-    "A backend without the scope marker must not enable delta mode");
+  const missingScope = logic.normalize({ ...baseline, __sync: { delta_version: 1 } });
+  assert(missingScope?.__sync?.delta_version === 0 && missingScope.__sync.scope_marker_missing === true,
+    "A backend without the scope marker must remain on legacy full sync");
+});
+
+Deno.test("a partially migrated delta capability forces a full scope baseline instead of blocking cloud sync", () => {
+  const prior = { ...baseline, __sync: { delta_version: 1, scope_revision: 41 } };
+  logic.setPrevious(prior);
+  const incomplete = logic.normalize({ ...baseline, __sync: { delta_version: 1 } });
+  assert(incomplete?.__sync?.scope_marker_missing === true, "The incomplete capability marker must be recognized");
+  const changed = logic.changed(incomplete, true);
+  assert(["classes", "students", "teachers", "attendance", "behaviors"].every(table => changed.includes(table)),
+    "Partial backend rollout must fall back to a complete authenticated scope baseline");
 });
 
 Deno.test("scope-only source changes request a delta check without implying school-table downloads", () => {
@@ -489,8 +500,10 @@ Deno.test("a scope-only revision runs the delta check rather than taking the no-
     "A changed scope source must trigger authenticated delta scope verification");
   assert(load.includes("changedTables.length === 0 && !scopeRevisionChanged"),
     "The no-change return may only run after confirming the scope revision is unchanged");
-  assert(html.includes("if (!Number.isSafeInteger(scopeRevision) || scopeRevision < 1) return null;"),
-    "An incomplete scope manifest must fail closed rather than activate delta");
+  assert(html.includes("{ delta_version: 0, scope_marker_missing: true }"),
+    "An incomplete scope manifest must disable delta and keep the legacy full-sync path");
+  assert(html.includes("nextManifest?.__sync?.scope_marker_missing === true"),
+    "An incomplete scope marker must force the scope-backed datasets to refresh");
 });
 
 Deno.test("delta client checks every scope-driving revision, not just attendance and behavior", () => {
