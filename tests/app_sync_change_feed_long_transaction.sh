@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+: "${PGHOST:=127.0.0.1}"
+: "${PGPORT:=5432}"
+: "${PGUSER:=postgres}"
+: "${PGPASSWORD:=postgres}"
+: "${PGDATABASE:=app_sync_test}"
+export PGHOST PGPORT PGUSER PGPASSWORD PGDATABASE
+
+marker="__sync_feed_longtx_${GITHUB_RUN_ID:-local}_${GITHUB_RUN_ATTEMPT:-1}__"
+app_name="app-sync-long-transaction-probe"
+long_pid=""
+
+cleanup() {
+  if [[ -n "$long_pid" ]] && kill -0 "$long_pid" 2>/dev/null; then
+    kill "$long_pid" 2>/dev/null || true
+    wait "$long_pid" 2>/dev/null || true
+  fi
+  psql -Xq -v ON_ERROR_STOP=1 -c \
+    "DELETE FROM public.students WHERE class_name = '$marker' OR class_name = '$marker-later';" \
+    >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+
+base_cursor="$(psql -XAt -v ON_ERROR_STOP=1 -c \
+  "SELECT baseline_transaction_id::text FROM private.app_sync_feed_state WHERE singleton = true")"
+if [[ ! "$base_cursor" =~ ^[0-9]{1,20}$ ]]; then
+  echo "The transaction-safe feed baseline cursor is missing or invalid." >&2
+  exit 1
+fi
+
+# Session A writes an event, then deliberately remains open. Its transaction ID
+# is therefore the snapshot xmin while Session B commits a later transaction.
+PGAPPNAME="$app_name" psql -Xq -v ON_ERROR_STOP=1 -c \
+  "BEGIN;
+   INSERT INTO public.students(class_name, student_name)
+   VALUES ('$marker', '$marker-student');
+   SELECT pg_sleep(8);
+   COMMIT;" >/tmp/app-sync-long-transaction-probe.log 2>&1 &
+long_pid=$!
+
+active=0
+for attempt in $(seq 1 40); do
+  active="$(psql -XAt -v ON_ERROR_STOP=1 -c \
+    "SELECT count(*) FROM pg_stat_activity
+      WHERE application_name = '$app_name' AND state = 'active'")"
+  if [[ "$active" -gt 0 ]]; then break; fi
+  sleep 0.25
+done
+if [[ "$active" -lt 1 ]]; then
+  echo "The deliberately long-running transaction did not become active." >&2
+  cat /tmp/app-sync-long-transaction-probe.log >&2 || true
+  exit 1
+fi
+
+# Session B commits a later-XID row while Session A is still uncommitted.
+psql -Xq -v ON_ERROR_STOP=1 -c \
+  "INSERT INTO public.students(class_name, student_name)
+   VALUES ('$marker', '$marker-student-later');"
+
+first_cursor="$(psql -XAt -v ON_ERROR_STOP=1 -c \
+  "SELECT public.get_app_sync_change_feed_v2(
+     '$base_cursor', ARRAY['$marker']::text[], ARRAY[]::text[], ARRAY[]::text[], 100
+   )->>'cursor'")"
+first_count="$(psql -XAt -v ON_ERROR_STOP=1 -c \
+  "SELECT (public.get_app_sync_change_feed_v2(
+     '$base_cursor', ARRAY['$marker']::text[], ARRAY[]::text[], ARRAY[]::text[], 100
+   )->>'count')::integer")"
+
+if [[ ! "$first_cursor" =~ ^[0-9]{1,20}$ || "$first_count" -ne 0 ]]; then
+  echo "The feed advanced past an in-flight transaction or exposed an uncommitted row." >&2
+  exit 1
+fi
+
+wait "$long_pid"
+long_pid=""
+
+# After Session A commits, both the older and later transaction must be visible
+# from the returned boundary cursor. This is the regression that a time-window
+# or sequence-only cursor can miss.
+second_count="$(psql -XAt -v ON_ERROR_STOP=1 -c \
+  "SELECT (public.get_app_sync_change_feed_v2(
+     '$first_cursor', ARRAY['$marker']::text[], ARRAY[]::text[], ARRAY[]::text[], 100
+   )->>'count')::integer")"
+
+if [[ "$second_count" -ne 2 ]]; then
+  echo "Expected both committed transaction events after the boundary advanced; got $second_count." >&2
+  exit 1
+fi
+
+echo "Transaction-safe sync cursor concurrency test passed."
