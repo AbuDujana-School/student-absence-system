@@ -2000,7 +2000,7 @@ test("subject correction release blocks committee seats and new floor-monitor du
     state.floorMonitorAssignments = [{
       date,
       periodId: "1",
-      subjectKey: "العلوم",
+      subjectKey: "الفيزياء",
       teacherId: teacher.id
     }];
     const floorIssuesWithoutRelease = getFloorMonitorAssignmentIssues(
@@ -11580,11 +11580,11 @@ test("date-only schedule edit moves committee and manual floor-monitor assignmen
     periodId: "2", subjKeys: ["الفيزياء"]
   });
   expect(after.floorMonitorAssignments).toContainEqual({
-    date: "2026/12/22", periodId: "2", subjectKey: "العلوم", teacherId: "date-move-teacher-7"
+    date: "2026/12/22", periodId: "2", subjectKey: "الفيزياء", teacherId: "date-move-teacher-7"
   });
   expect(after.floorMonitorAssignments).not.toContainEqual({ date: "2026/12/25", periodId: "2", teacherId: "date-move-teacher-7" });
-  expect(after.floorMonitorSubjectLabels).toHaveProperty("2026/12/22|2|العلوم", "العلوم");
-  expect(after.floorMonitorSubjectLabels).not.toHaveProperty("2026/12/25|2|العلوم");
+  expect(after.floorMonitorSubjectLabels).toHaveProperty("2026/12/22|2|الفيزياء", "العلوم");
+  expect(after.floorMonitorSubjectLabels).not.toHaveProperty("2026/12/25|2|الفيزياء");
   expect(after.assignments.find(item => item.uid === "date-move-b_c2")).toEqual({
     uid: "date-move-b_c2", date: "2026/12/22",
     inv1: "date-move-teacher-1", inv2: "date-move-teacher-2"
@@ -11600,12 +11600,12 @@ test("date-only schedule edit moves committee and manual floor-monitor assignmen
   const savedAssignment = saved.assignments.find(item => item.uid === "date-move-b_c2");
   expect([savedAssignment.inv1Id, savedAssignment.inv2Id]).toEqual(["date-move-teacher-1", "date-move-teacher-2"]);
   expect(saved.officialEditWorkspace?.independentLedgers?.floorMonitorAssignments).toContainEqual({
-    date:"2026/12/22", periodId:"2", subjectKey:"العلوم", teacherId:"date-move-teacher-7"
+    date:"2026/12/22", periodId:"2", subjectKey:"الفيزياء", teacherId:"date-move-teacher-7"
   });
   // Legacy floor-monitor rows gain the unique period subject key during hydration;
   // the edit-workspace baseline must preserve that normalized official row unchanged.
   expect(saved.officialEditWorkspace?.independentLedgersBase?.floorMonitorAssignments).toContainEqual({
-    date:"2026/12/25", periodId:"2", subjectKey:"العلوم", teacherId:"date-move-teacher-7"
+    date:"2026/12/25", periodId:"2", subjectKey:"الفيزياء", teacherId:"date-move-teacher-7"
   });
   // The envelope root remains the approved independent ledger until the edit workspace is approved.
   expect(saved.floorMonitorAssignments).toEqual(
@@ -11636,7 +11636,7 @@ test("date-only schedule edit moves committee and manual floor-monitor assignmen
     inv2: { id: "date-move-teacher-2" }
   });
   expect(movedBeyondOriginalRange.floorMonitor).toEqual({
-    date: "2026/12/31", periodId: "2", subjectKey: "العلوم", teacherId: "date-move-teacher-7"
+    date: "2026/12/31", periodId: "2", subjectKey: "الفيزياء", teacherId: "date-move-teacher-7"
   });
   expect(movedBeyondOriginalRange.dateOrderIncludesNewDate).toBe(true);
   expect(movedBeyondOriginalRange.distributionVersion).toBe(before.distributionVersion);
@@ -11647,16 +11647,16 @@ test("date-only schedule edit moves committee and manual floor-monitor assignmen
     date:"2026/12/31", periodId:"2", subjectKey:"العلوم", teacherId:"date-move-teacher-7"
   });
   expect(finalSavedEnvelope.officialEditWorkspace?.independentLedgers?.floorMonitorAssignments).not.toContainEqual({
-    date:"2026/12/22", periodId:"2", subjectKey:"العلوم", teacherId:"date-move-teacher-7"
+    date:"2026/12/22", periodId:"2", subjectKey:"الفيزياء", teacherId:"date-move-teacher-7"
   });
   expect(finalSavedEnvelope.officialEditWorkspace?.independentLedgers?.floorMonitorSubjectLabels).toHaveProperty("2026/12/31|2|العلوم", "العلوم");
-  expect(finalSavedEnvelope.officialEditWorkspace?.independentLedgers?.floorMonitorSubjectLabels).not.toHaveProperty("2026/12/22|2|العلوم");
+  expect(finalSavedEnvelope.officialEditWorkspace?.independentLedgers?.floorMonitorSubjectLabels).not.toHaveProperty("2026/12/22|2|الفيزياء");
   expect(finalSavedEnvelope.floorMonitorAssignments).toEqual(
     expect.arrayContaining([expect.objectContaining({
       date:"2026/12/25", periodId:"2", teacherId:"date-move-teacher-7"
     })])
   );
-  expect(finalSavedEnvelope.floorMonitorSubjectLabels).toHaveProperty("2026/12/25|2|العلوم", "العلوم");
+  expect(finalSavedEnvelope.floorMonitorSubjectLabels).toHaveProperty("2026/12/25|2|الفيزياء", "العلوم");
   expect(finalSavedEnvelope.officialSnapshot).not.toHaveProperty("floorMonitorAssignments");
 
   await page.reload({waitUntil:"domcontentloaded"});
@@ -11690,13 +11690,13 @@ test("date-only schedule edit moves committee and manual floor-monitor assignmen
     date:"2026/12/31", periodId:"2", subjectKey:"العلوم", teacherId:"date-move-teacher-7"
   });
   expect(reloaded.draftFloorLabels).toHaveProperty("2026/12/31|2|العلوم", "العلوم");
-  expect(reloaded.draftFloorLabels).not.toHaveProperty("2026/12/22|2|العلوم");
+  expect(reloaded.draftFloorLabels).not.toHaveProperty("2026/12/22|2|الفيزياء");
   expect(reloaded.floor).toEqual(
     expect.arrayContaining([expect.objectContaining({
       date:"2026/12/25", periodId:"2", teacherId:"date-move-teacher-7"
     })])
   );
-  expect(reloaded.floorLabels).toHaveProperty("2026/12/25|2|العلوم", "العلوم");
+  expect(reloaded.floorLabels).toHaveProperty("2026/12/25|2|الفيزياء", "العلوم");
   expect(reloaded.floorLabels).not.toHaveProperty("2026/12/31|2|العلوم");
 });
 
