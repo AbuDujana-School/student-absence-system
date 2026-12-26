@@ -4452,8 +4452,13 @@
       page.style.setProperty('overflow','visible','important');
       page.style.setProperty('break-inside','avoid','important');
       page.style.setProperty('page-break-inside','avoid','important');
-      page.style.setProperty('break-after',index < pageRows.length - 1 ? 'page' : 'auto','important');
-      page.style.setProperty('page-break-after',index < pageRows.length - 1 ? 'always' : 'auto','important');
+      // Each paginated section is already exactly one printable page tall.
+      // Do not add a second forced page break after it: html2pdf can place that
+      // break marker on a fresh sheet and create an otherwise blank PDF page.
+      page.style.setProperty('break-before','auto','important');
+      page.style.setProperty('page-break-before','auto','important');
+      page.style.setProperty('break-after','auto','important');
+      page.style.setProperty('page-break-after','auto','important');
     }
 
     firstPage.classList.add('oh-hours-paginated');
@@ -5181,6 +5186,7 @@
           var originalMethod = workerPrototype[methodName];
           if (typeof originalMethod !== 'function' || originalMethod.__examPdfStageAudit) return;
           var wrappedMethod = function () {
+            var workerInstance = this;
             var startedAt = Date.now();
             var stage = {method:methodName,at:startedAt};
             audit.currentWorkerStage = methodName;
@@ -5190,6 +5196,15 @@
               Promise.resolve(result).then(function () {
                 stage.resolvedAt = Date.now();
                 stage.durationMs = stage.resolvedAt - startedAt;
+                if (methodName === 'toPdf' || methodName === 'outputPdf') {
+                  try {
+                    var pdfObject = workerInstance && workerInstance.prop && workerInstance.prop.pdf;
+                    var pdfInternal = pdfObject && pdfObject.internal;
+                    if (pdfInternal && typeof pdfInternal.getNumberOfPages === 'function') {
+                      audit.pdfPageCount = Number(pdfInternal.getNumberOfPages());
+                    }
+                  } catch (_) {}
+                }
                 if (audit.currentWorkerStage === methodName) {
                   audit.currentWorkerStage = methodName + ':resolved';
                 }
