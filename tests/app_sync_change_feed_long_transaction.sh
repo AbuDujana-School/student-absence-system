@@ -68,7 +68,7 @@ first_count="$(psql -XAt -v ON_ERROR_STOP=1 -c \
      '$base_cursor', ARRAY['$marker']::text[], ARRAY[]::text[], ARRAY[]::text[], 100
    )->>'count')::integer")"
 
-if [[ ! "$first_cursor" =~ ^[0-9]{1,20}:[0-9]{1,20}:(?:[0-9]{1,20}(,[0-9]{1,20})*)?$ || "$first_count" -ne 1 ]]; then
+if [[ ! "$first_cursor" =~ ^[0-9]{1,20}:[0-9]{1,20}:[0-9]{0,20}(,[0-9]{1,20})*$ || "$first_count" -ne 1 ]]; then
   echo "The feed did not defer exactly the in-flight transaction while returning the later committed row." >&2
   exit 1
 fi
