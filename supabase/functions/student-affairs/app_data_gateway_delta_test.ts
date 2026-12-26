@@ -1,0 +1,293 @@
+import { assertEquals, assert } from "jsr:@std/assert";
+import { handleAppDataGatewayDelta } from "./app_data_gateway_delta.ts";
+import type { AppDataPrincipal, AppDataScope } from "./app_data_gateway_policy.ts";
+
+const headers = { "Content-Type": "application/json", "Cache-Control": "no-store" };
+const teacher: AppDataPrincipal = {
+  type: "teacher",
+  name: "Teacher A",
+  permissions: { attendance: false, behavior: false },
+};
+const session = { principal: teacher };
+
+type FixtureOptions = {
+  session?: typeof session | null;
+  scope?: AppDataScope;
+  classes?: Record<string, unknown>[];
+  rows?: Partial<Record<"students" | "attendance" | "behaviors", Record<string, unknown>[]>>;
+  feed?: Record<string, unknown>;
+  rpcError?: unknown;
+  currentRowError?: unknown;
+};
+
+function fixture(options: FixtureOptions = {}) {
+  const calls: Array<{ kind: string; table?: string; args?: any }> = [];
+  const currentRows = options.rows || {};
+  const db = {
+    async rpc(name: string, args: Record<string, unknown>) {
+      calls.push({ kind: "rpc", table: name, args });
+      return {
+        data: options.feed ?? {
+          cursor: "2026-12-26T08:00:00.000Z",
+          reset_required: false,
+          count: 0,
+          has_more: false,
+          overlap_seconds: 600,
+          changes: [],
+        },
+        error: options.rpcError ?? null,
+      };
+    },
+    from(table: string) {
+      const state: Record<string, any> = { filters: [] };
+      const builder: any = {
+        select(columns: string) { state.columns = columns; return this; },
+        order(column: string, options?: unknown) { state.order = [column, options]; return this; },
+        range(from: number, to: number) {
+          calls.push({ kind: "class-directory", table, args: { from, to } });
+          return Promise.resolve({ data: options.classes ?? [{ name: "5/1" }, { name: "6/1" }], error: null });
+        },
+        in(column: string, values: unknown[]) {
+          state.filters.push([column, values]);
+          calls.push({ kind: "row-filter", table, args: { column, values } });
+          return this;
+        },
+        then(resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) {
+          if (options.currentRowError) return Promise.reject(options.currentRowError).then(resolve, reject);
+          const rows = currentRows[table as keyof typeof currentRows] || [];
+          return Promise.resolve({ data: rows, error: null }).then(resolve, reject);
+        },
+      };
+      return builder;
+    },
+  };
+  const deps = {
+    db,
+    headers,
+    async readSession() { return options.session === undefined ? session : options.session; },
+    async resolveScope() {
+      return options.scope ?? {
+        allowedClasses: ["5/1", "6/1"],
+        allowedAttendanceClasses: ["5/1"],
+        allowedBehaviorClasses: ["6/1"],
+      };
+    },
+  };
+  return { deps, calls };
+}
+
+async function request(body: Record<string, unknown>, deps: any) {
+  return await handleAppDataGatewayDelta(new Request("https://unit.test/functions/v1/student-affairs", {
+    method: "POST",
+    headers: { authorization: "Bearer " + "a".repeat(64), "content-type": "application/json" },
+    body: JSON.stringify(body),
+  }), body, deps);
+}
+async function responseBody(response: Response) {
+  return await response.json();
+}
+
+Deno.test("delta gateway rejects missing or revoked sessions before resolving scope or querying data", async () => {
+  const { deps, calls } = fixture({ session: null });
+  const response = await request({ since: null }, deps);
+  assertEquals(response.status, 401);
+  assertEquals(calls.length, 0);
+});
+
+Deno.test("delta gateway rejects client-supplied class scopes", async () => {
+  const { deps, calls } = fixture();
+  const response = await request({ since: null, student_classes: ["6/1"] }, deps);
+  assertEquals(response.status, 400);
+  assertEquals(calls.length, 0);
+});
+
+Deno.test("delta gateway rejects malformed cursors and unsafe batch limits", async () => {
+  const { deps: badCursorDeps, calls: badCursorCalls } = fixture();
+  const badCursor = await request({ since: "not-a-date" }, badCursorDeps);
+  const badLimit = await request({ since: null, limit: 501 }, badCursorDeps);
+  assertEquals(badCursor.status, 400);
+  assertEquals(badLimit.status, 400);
+  assertEquals(badCursorCalls.length, 0);
+});
+
+Deno.test("delta gateway derives distinct authorized class scopes and queries the feed per request", async () => {
+  const { deps, calls } = fixture();
+  const response = await request({ since: "2026-12-26T07:00:00.000Z", limit: 200 }, deps);
+  assertEquals(response.status, 200);
+  const rpc = calls.find(call => call.kind === "rpc");
+  assertEquals(rpc?.table, "get_app_sync_change_feed");
+  assertEquals(rpc?.args?.p_student_classes, ["5/1", "6/1"]);
+  assertEquals(rpc?.args?.p_attendance_classes, ["5/1"]);
+  assertEquals(rpc?.args?.p_behavior_classes, ["6/1"]);
+  assertEquals(rpc?.args?.p_limit, 200);
+});
+
+Deno.test("additional administrator permissions remain separate for students, attendance and behavior", async () => {
+  const additional: AppDataPrincipal = {
+    type: "admin",
+    adminScope: "additional",
+    name: "Additional Admin",
+    permissions: { students: true, attendance: false, behavior: true },
+  };
+  const { deps, calls } = fixture({
+    session: { principal: additional },
+    scope: {
+      allowedClasses: ["5/1", "6/1"],
+      allowedAttendanceClasses: ["5/1"],
+      allowedBehaviorClasses: ["6/1"],
+    },
+  });
+  const response = await request({ since: "2026-12-26T07:00:00.000Z" }, deps);
+  assertEquals(response.status, 200);
+  const rpc = calls.find(call => call.kind === "rpc");
+  assertEquals(rpc?.args?.p_student_classes, ["5/1", "6/1"]);
+  assertEquals(rpc?.args?.p_attendance_classes, []);
+  assertEquals(rpc?.args?.p_behavior_classes, ["6/1"]);
+});
+
+Deno.test("general administrator gets the live class directory and a scope fingerprint", async () => {
+  const general: AppDataPrincipal = {
+    type: "admin",
+    adminScope: "general",
+    name: "مدير النظام العام",
+    permissions: {},
+  };
+  const { deps, calls } = fixture({
+    session: { principal: general },
+    scope: { allowedClasses: [] },
+    classes: [{ name: "10/1" }, { name: "9/1" }],
+  });
+  const response = await request({ since: null }, deps);
+  const body = await responseBody(response);
+  const rpc = calls.find(call => call.kind === "rpc");
+  assertEquals(response.status, 200);
+  assertEquals(rpc?.args?.p_student_classes, ["10/1", "9/1"]);
+  assertEquals(typeof body.scope_fingerprint, "string");
+  assertEquals(body.scope_fingerprint.length, 64);
+});
+
+Deno.test("delta feed never returns the unauthorized side of a student transfer", async () => {
+  const { deps, calls } = fixture({
+    scope: {
+      allowedClasses: ["6/1"],
+      allowedAttendanceClasses: [],
+      allowedBehaviorClasses: [],
+    },
+    feed: {
+      cursor: "2026-12-26T08:00:00.000Z",
+      reset_required: false,
+      count: 1,
+      has_more: false,
+      changes: [{
+        id: 1,
+        table_name: "students",
+        operation: "UPDATE",
+        record_id: 42,
+        old_class_name: "5/1",
+        new_class_name: "6/1",
+        old_student_name: "Old Name",
+        new_student_name: "New Name",
+        changed_at: "2026-12-26T07:59:00.000Z",
+      }],
+    },
+    rows: { students: [{ id: 42, class_name: "6/1", student_name: "New Name", created_at: "2026-01-01T00:00:00Z" }] },
+  });
+  const response = await request({ since: "2026-12-26T07:00:00.000Z" }, deps);
+  const body = await responseBody(response);
+  assertEquals(response.status, 200);
+  assertEquals(body.changes, [{
+    table_name: "students",
+    operation: "UPDATE",
+    changed_at: "2026-12-26T07:59:00.000Z",
+    old_class_name: null,
+    new_class_name: "6/1",
+    old_student_name: null,
+    new_student_name: "New Name",
+  }]);
+  assertEquals(body.rows.students, [{ class_name: "6/1", student_name: "New Name" }]);
+  assert(calls.some(call => call.kind === "row-filter" && call.table === "students" &&
+    call.args.column === "class_name" && call.args.values.includes("6/1")));
+});
+
+Deno.test("delta feed returns only old-side tombstones to a class that lost a record", async () => {
+  const { deps } = fixture({
+    scope: {
+      allowedClasses: ["5/1"],
+      allowedAttendanceClasses: ["5/1"],
+      allowedBehaviorClasses: [],
+    },
+    feed: {
+      cursor: "2026-12-26T08:00:00.000Z",
+      reset_required: false,
+      count: 1,
+      has_more: false,
+      changes: [{
+        id: 2,
+        table_name: "attendance",
+        operation: "UPDATE",
+        record_id: 51,
+        old_class_name: "5/1",
+        new_class_name: "6/1",
+        old_record_key: "att-1",
+        new_record_key: "att-2",
+        changed_at: "2026-12-26T07:59:00.000Z",
+      }],
+    },
+    rows: { attendance: [] },
+  });
+  const response = await request({ since: "2026-12-26T07:00:00.000Z" }, deps);
+  const body = await responseBody(response);
+  assertEquals(body.changes, [{
+    table_name: "attendance",
+    operation: "UPDATE",
+    changed_at: "2026-12-26T07:59:00.000Z",
+    old_class_name: "5/1",
+    new_class_name: null,
+    old_record_key: "att-1",
+    new_record_key: null,
+  }]);
+});
+
+Deno.test("delta gateway does not fetch current rows when the cursor requires full reconciliation", async () => {
+  const { deps, calls } = fixture({
+    feed: {
+      cursor: "2026-12-26T08:00:00.000Z",
+      reset_required: true,
+      reason: "cursor_expired",
+      count: 0,
+      has_more: false,
+      changes: [],
+    },
+  });
+  const response = await request({ since: "2026-11-01T00:00:00.000Z" }, deps);
+  const body = await responseBody(response);
+  assertEquals(response.status, 200);
+  assertEquals(body.reset_required, true);
+  assertEquals(body.reason, "cursor_expired");
+  assertEquals(calls.filter(call => call.kind === "row-filter").length, 0);
+});
+
+Deno.test("scope changes are recomputed and produce a different fingerprint on every new request", async () => {
+  let currentScope: AppDataScope = { allowedClasses: ["5/1"] };
+  let scopeReads = 0;
+  const { deps, calls } = fixture();
+  deps.resolveScope = async () => {
+    scopeReads++;
+    return currentScope;
+  };
+  const first = await request({ since: "2026-12-26T07:00:00.000Z" }, deps);
+  const firstBody = await responseBody(first);
+  currentScope = { allowedClasses: ["6/1"] };
+  const second = await request({ since: "2026-12-26T07:00:00.000Z" }, deps);
+  const secondBody = await responseBody(second);
+  assertEquals(scopeReads, 2);
+  assert(firstBody.scope_fingerprint !== secondBody.scope_fingerprint);
+  const rpcScopes = calls.filter(call => call.kind === "rpc").map(call => call.args?.p_student_classes);
+  assertEquals(rpcScopes, [["5/1"], ["6/1"]]);
+});
+
+Deno.test("delta gateway fails closed on database errors", async () => {
+  const { deps } = fixture({ rpcError: new Error("synthetic database failure") });
+  const response = await request({ since: "2026-12-26T07:00:00.000Z" }, deps);
+  assertEquals(response.status, 500);
+});
