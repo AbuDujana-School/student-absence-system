@@ -7476,7 +7476,7 @@ test("all populated official reports download PDF files on a mobile viewport", a
                     .map(rule => {
                       const cssText = String(rule.cssText || "");
                       const src = String(rule.style?.getPropertyValue("src") || "");
-                      const redact = value => value.replace(/data:font\\/woff2;base64,[^"')]+/g,"data:font/woff2;base64,[inline]");
+                      const redact = value => value.replace(/data:font\/woff2;base64,[^"')]+/g,"data:font/woff2;base64,[inline]");
                       return {cssText:redact(cssText),src:redact(src)};
                     });
                 } catch (_) { return []; }
