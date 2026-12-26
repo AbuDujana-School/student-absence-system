@@ -1565,6 +1565,9 @@ assert.doesNotMatch(officialPrintCenter, /fonts\.googleapis\.com|fonts\.gstatic\
   'The official print center must not depend on an external font CDN');
 assert.match(officialPrintCenter, /assets\/fonts\/noto-sans-arabic/,
   'The print CSS must load Noto Sans Arabic from local school assets');
+assert.ok(browserTests.includes(': extension === ".woff2" ? "font/woff2"') &&
+  browserTests.includes('item.url.includes("/assets/fonts/noto-sans-arabic/")'),
+  'The isolated browser must serve WOFF2 fonts with the correct MIME type and capture their requests.');
 assert.match(officialPrintCenter, /data-official-grade12-print/ ,
   'The paid Grade 12 monitoring report must remain a separate official print section');
 assert.match(officialPrintCenter, /data-official-grade12-print/,
