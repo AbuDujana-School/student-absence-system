@@ -19,11 +19,15 @@ type FixtureOptions = {
   feed?: Record<string, unknown>;
   rpcError?: unknown;
   currentRowError?: unknown;
+  sessionSequence?: Array<SessionFixture | null>;
+  scopeSequence?: AppDataScope[];
 };
 
 function fixture(options: FixtureOptions = {}) {
   const calls: Array<{ kind: string; table?: string; args?: any }> = [];
   const currentRows = options.rows || {};
+  let sessionReads = 0;
+  let scopeReads = 0;
   const db = {
     async rpc(name: string, args: Record<string, unknown>) {
       calls.push({ kind: "rpc", table: name, args });
@@ -68,8 +72,14 @@ function fixture(options: FixtureOptions = {}) {
   const deps = {
     db,
     headers,
-    async readSession() { return options.session === undefined ? session : options.session; },
+    async readSession() {
+      const sequenceValue = options.sessionSequence?.[sessionReads++];
+      if (sequenceValue !== undefined) return sequenceValue;
+      return options.session === undefined ? session : options.session;
+    },
     async resolveScope() {
+      const sequenceValue = options.scopeSequence?.[scopeReads++];
+      if (sequenceValue !== undefined) return sequenceValue;
       return options.scope ?? {
         allowedClasses: ["5/1", "6/1"],
         allowedAttendanceClasses: ["5/1"],
@@ -284,10 +294,111 @@ Deno.test("scope changes are recomputed and produce a different fingerprint on e
   currentScope = { allowedClasses: ["6/1"] };
   const second = await request({ since: "2026-12-26T07:00:00.000Z" }, deps);
   const secondBody = await responseBody(second);
-  assertEquals(scopeReads, 2);
+  assertEquals(scopeReads, 4);
   assert(firstBody.scope_fingerprint !== secondBody.scope_fingerprint);
   const rpcScopes = calls.filter(call => call.kind === "rpc").map(call => call.args?.p_student_classes);
   assertEquals(rpcScopes, [["5/1"], ["6/1"]]);
+});
+
+Deno.test("delta gateway withholds changed rows when the permission scope changes during the request", async () => {
+  const { deps, calls } = fixture({
+    scopeSequence: [
+      { allowedClasses: ["5/1"], allowedAttendanceClasses: [], allowedBehaviorClasses: [] },
+      { allowedClasses: ["6/1"], allowedAttendanceClasses: [], allowedBehaviorClasses: [] },
+    ],
+    feed: {
+      cursor: "2026-12-26T08:00:00.000Z",
+      reset_required: false,
+      count: 1,
+      has_more: false,
+      changes: [{
+        id: 1, table_name: "students", operation: "UPDATE", record_id: 42,
+        old_class_name: "5/1", new_class_name: "5/1",
+        old_student_name: "Student A", new_student_name: "Student A",
+        changed_at: "2026-12-26T07:59:00.000Z",
+      }],
+    },
+    rows: { students: [{ id: 42, class_name: "5/1", student_name: "Student A" }] },
+  });
+  const response = await request({ since: "2026-12-26T07:00:00.000Z" }, deps);
+  const body = await responseBody(response);
+  assertEquals(response.status, 409);
+  assertEquals(body.error, "APP_SYNC_SCOPE_CHANGED");
+  assertEquals(body.retry_full_sync, true);
+  assertEquals(body.rows, undefined);
+  assertEquals(calls.filter(call => call.kind === "row-query").length, 1);
+});
+
+Deno.test("delta gateway stops the response if the app session is revoked mid-request", async () => {
+  const { deps } = fixture({ sessionSequence: [session, null] });
+  const response = await request({ since: "2026-12-26T07:00:00.000Z" }, deps);
+  const body = await responseBody(response);
+  assertEquals(response.status, 401);
+  assertEquals(body.rows, undefined);
+});
+
+Deno.test("delta gateway returns delete tombstones without querying deleted rows", async () => {
+  const { deps, calls } = fixture({
+    scope: {
+      allowedClasses: [],
+      allowedAttendanceClasses: ["5/1"],
+      allowedBehaviorClasses: [],
+    },
+    feed: {
+      cursor: "2026-12-26T08:00:00.000Z",
+      reset_required: false,
+      count: 1,
+      has_more: false,
+      changes: [{
+        id: 8,
+        table_name: "attendance",
+        operation: "DELETE",
+        record_id: 77,
+        old_class_name: "5/1",
+        new_class_name: null,
+        old_record_key: "attendance-deleted",
+        new_record_key: null,
+        changed_at: "2026-12-26T07:59:00.000Z",
+      }],
+    },
+  });
+  const response = await request({ since: "2026-12-26T07:00:00.000Z" }, deps);
+  const body = await responseBody(response);
+  assertEquals(response.status, 200);
+  assertEquals(body.changes, [{
+    table_name: "attendance",
+    operation: "DELETE",
+    changed_at: "2026-12-26T07:59:00.000Z",
+    old_class_name: "5/1",
+    new_class_name: null,
+    old_record_key: "attendance-deleted",
+    new_record_key: null,
+  }]);
+  assertEquals(calls.filter(call => call.kind === "row-query").length, 0);
+});
+
+Deno.test("delta gateway rejects unsafe PostgreSQL BIGINT identifiers instead of rounding them", async () => {
+  const { deps } = fixture({
+    feed: {
+      cursor: "2026-12-26T08:00:00.000Z",
+      reset_required: false,
+      count: 1,
+      has_more: false,
+      changes: [{
+        id: 9,
+        table_name: "students",
+        operation: "UPDATE",
+        record_id: 9007199254740993,
+        old_class_name: "5/1",
+        new_class_name: "5/1",
+        old_student_name: "Student A",
+        new_student_name: "Student A",
+        changed_at: "2026-12-26T07:59:00.000Z",
+      }],
+    },
+  });
+  const response = await request({ since: "2026-12-26T07:00:00.000Z" }, deps);
+  assertEquals(response.status, 500);
 });
 
 Deno.test("delta gateway fails closed on database errors", async () => {
