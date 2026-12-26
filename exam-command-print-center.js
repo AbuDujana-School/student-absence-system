@@ -375,7 +375,8 @@
     // A specialty-specific directory group is authoritative when available.
     if (directoryGroup === 'science-physics') return 'physics';
     if (directoryGroup === 'science-chemistry') return 'chemistry';
-    if (directoryGroup === 'science-biology' || directoryGroup === 'science-environmental') return 'biology';
+    if (directoryGroup === 'science-biology') return 'biology';
+    if (directoryGroup === 'science-environmental') return 'environment';
     var subject = typeof normalizeTeacherExamSubject === 'function'
       ? normalizeTeacherExamSubject(teacherSpecialty(teacher))
       : teacherSpecialty(teacher);
@@ -434,7 +435,7 @@
   function printCorrectionRowMatchesTeacherSpecialty(teacher, row) {
     var groupId = val(row && row.groupId);
     var scienceGroup = groupId === 'science' ||
-      ['science-physics','science-chemistry','science-biology','science-environmental'].includes(groupId);
+      ['science-physics','science-chemistry','science-biology'].includes(groupId);
     if (!scienceGroup) return true;
     var role = printScienceTeacherSpecialtyRole(teacher);
     if (!role) return false;
@@ -449,8 +450,6 @@
     var primary = val(row && (row.subjectKey || row.subjectLabel || row.examLabel || row.subject));
     var primarySubject = typeof normalizeTeacherExamSubject === 'function'
       ? normalizeTeacherExamSubject(primary) : primary;
-    if (primarySubject === 'العلوم' ||
-        primarySubject === 'العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)') return true;
     var primaryRole = roleForSubject(primarySubject);
     if (primaryRole) return primaryRole === role;
 
