@@ -7404,7 +7404,6 @@ test("all populated official reports download PDF files on a mobile viewport", a
         failedKind,
         lastAction:window.__examPrintCenterLastAction || null,
         pdfDiagnostics:window.__examPrintCenterDiagnostics || null,
-        popupRuntimeErrors,
         createdPdfBlobs:window.__mobilePdfBlobLog || [],
         activePdfFrames:document.querySelectorAll('iframe[title="مستند الاختبارات الرسمي لإنشاء PDF"]').length,
         releasedRows:window.ExamOfficialPrintCenter?.releaseModel?.()
@@ -7412,6 +7411,7 @@ test("all populated official reports download PDF files on a mobile viewport", a
           .map(row => ({ subject:row.subject, examDate:row.examDate, releaseDate:row.releaseDate })) || [],
         bodyTail:document.body.innerText.slice(-1200)
       }), kind);
+      diagnostic.popupRuntimeErrors = popupRuntimeErrors;
       throw new Error("No PDF download for report " + kind + ": " +
         JSON.stringify(diagnostic) + " :: " + error.message);
     }
