@@ -4504,8 +4504,8 @@
       var screenRules = '@media screen{html,body{margin:0!important;padding:0!important;background:#fff!important;min-height:100%!important;}body{overflow:visible!important;}#'+ROOT_ID+'{display:block!important;width:'+pageWidth+'!important;max-width:none!important;margin:0!important;transform:none!important;}#'+ROOT_ID+' .op-page,#'+ROOT_ID+' .om-page,#'+ROOT_ID+' .os-page,#'+ROOT_ID+' .oh-page,#'+ROOT_ID+' .summary-page,#'+ROOT_ID+' .release-page,#'+ROOT_ID+' .cr-page{width:'+pageWidth+'!important;min-height:'+pageHeight+'!important;box-sizing:border-box!important;margin:0!important;background:#fff!important;box-shadow:none!important;overflow:visible!important;break-after:page;page-break-after:always;}}#'+ROOT_ID+' .op-page:last-child,#'+ROOT_ID+' .om-page:last-child,#'+ROOT_ID+' .os-page:last-child,#'+ROOT_ID+' .oh-page:last-child,#'+ROOT_ID+' .summary-page:last-child,#'+ROOT_ID+' .release-page:last-child,#'+ROOT_ID+' .cr-page:last-child{break-after:auto!important;page-break-after:auto!important;}';
       frameSource = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="' + esc(new URL('.', document.baseURI).href) + '"><title>' +
         esc(documentTitle) + '</title><style>' + pageRules + printCss() + screenRules +
-        '#'+ROOT_ID+'{display:block!important;visibility:visible!important;opacity:1!important;transform:none!important;}#'+ROOT_ID+' .op-page,#'+ROOT_ID+' .om-page,#'+ROOT_ID+' .os-page,#'+ROOT_ID+' .oh-page,#'+ROOT_ID+' .summary-page,#'+ROOT_ID+' .release-page,#'+ROOT_ID+' .cr-page{break-inside:avoid;page-break-inside:avoid;}#'+ROOT_ID+' .oh-hours-document{break-inside:auto!important;page-break-inside:auto!important;}' +
-        '</style></head><body class="exam-official-print-mode"><main id="' + ROOT_ID + '" class="official-print-root" dir="rtl">' +
+        '#'+ROOT_ID+'{display:block!important;transform:none!important;}#'+ROOT_ID+' .op-page,#'+ROOT_ID+' .om-page,#'+ROOT_ID+' .os-page,#'+ROOT_ID+' .oh-page,#'+ROOT_ID+' .summary-page,#'+ROOT_ID+' .release-page,#'+ROOT_ID+' .cr-page{break-inside:avoid;page-break-inside:avoid;}' +
+        '</style><script src="' + esc(new URL('./assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1', document.baseURI).href) + '"></script></head><body class="exam-official-print-mode"><main id="' + ROOT_ID + '" class="official-print-root" dir="rtl">' +
         reportHtml + '</main></body></html>';
       frame.title = 'مستند الاختبارات الرسمي لإنشاء PDF';
       frame.setAttribute('aria-hidden','true');
@@ -4570,27 +4570,25 @@
         printableRoot = doc && doc.getElementById(ROOT_ID);
       } catch (_) {}
       if (!doc || doc.readyState === 'loading' || !printableRoot || !printableRoot.children.length) return;
+      var framePdfEngine = doc.defaultView && doc.defaultView.html2pdf;
+      if (typeof framePdfEngine !== 'function') return;
       finished = true;
+      root.__examPrintCenterDiagnostics = root.__examPrintCenterDiagnostics || {};
+      root.__examPrintCenterDiagnostics.lastPdfFrameCapture = {
+        kind:kind,
+        engineContext:'report-iframe',
+        sameDocument:printableRoot.ownerDocument === doc,
+        htmlLength:String(printableRoot.outerHTML || '').length,
+        textLength:String(printableRoot.textContent || '').trim().length
+      };
       if (pollTimer !== null) { root.clearInterval(pollTimer); pollTimer = null; }
       var fontPromise = doc.fonts && doc.fonts.ready ? doc.fonts.ready : Promise.resolve();
       Promise.resolve(fontPromise).catch(function(){ return null; }).then(function() {
         if (!printableRoot.isConnected) throw new Error('تعذر الوصول إلى محتوى التقرير بعد تحميل الخطوط.');
         var previousTransform = printableRoot.style.transform;
         var previousOrigin = printableRoot.style.transformOrigin;
-        printableRoot.style.setProperty('display','block','important');
-        printableRoot.style.setProperty('visibility','visible','important');
-        printableRoot.style.setProperty('opacity','1','important');
-        printableRoot.style.setProperty('width',pageWidth,'important');
-        printableRoot.style.setProperty('max-width','none','important');
         printableRoot.style.transform = 'none';
         printableRoot.style.transformOrigin = 'top right';
-        var printableRect = printableRoot.getBoundingClientRect();
-        var printableStyle = doc.defaultView ? doc.defaultView.getComputedStyle(printableRoot) : null;
-        if (!printableStyle || printableStyle.display === 'none' ||
-            printableStyle.visibility === 'hidden' || printableRect.width < 100 ||
-            printableRect.height < 100 || !String(printableRoot.textContent || '').trim()) {
-          throw new Error('عنصر التقرير غير ظاهر أو بلا أبعاد؛ أوقفنا إنشاء ملف PDF فارغ.');
-        }
         var options = {
           margin:margin,
           filename:officialPdfFilename(kind,dates),
@@ -4602,41 +4600,12 @@
             // columns, fonts and pagination remain unchanged.
             scale:kind === 'comprehensive' ? 1.1 : 1.6,
             useCORS:true,allowTaint:false,backgroundColor:'#ffffff',
-            logging:false,windowWidth:frameWidth,scrollX:0,scrollY:0,
-            onclone:function(clonedDocument) {
-              var clonedRoot = clonedDocument.getElementById(ROOT_ID);
-              if (!clonedRoot) throw new Error('تعذر العثور على عنصر التقرير في نسخة التصوير.');
-              clonedRoot.style.setProperty('display','block','important');
-              clonedRoot.style.setProperty('visibility','visible','important');
-              clonedRoot.style.setProperty('opacity','1','important');
-              clonedRoot.style.setProperty('transform','none','important');
-              var pageNodes = clonedRoot.querySelectorAll('.op-page,.om-page,.os-page,.oh-page,.summary-page,.release-page,.cr-page');
-              pageNodes.forEach(function(page) {
-                page.style.setProperty('visibility','visible','important');
-                page.style.setProperty('opacity','1','important');
-                if (clonedDocument.defaultView.getComputedStyle(page).display === 'none') {
-                  page.style.setProperty('display','block','important');
-                }
-              });
-              var cloneStyle = clonedDocument.defaultView.getComputedStyle(clonedRoot);
-              if (cloneStyle.display === 'none' || cloneStyle.visibility === 'hidden') {
-                throw new Error('نسخة التصوير أخفت محتوى التقرير؛ أوقفنا إنشاء PDF فارغ.');
-              }
-              var hoursPage = clonedRoot.querySelector('.oh-hours-document');
-              root.__examPrintCenterDiagnostics = root.__examPrintCenterDiagnostics || {};
-              root.__examPrintCenterDiagnostics.lastPdfClone = {
-                kind:kind,display:cloneStyle.display,visibility:cloneStyle.visibility,
-                width:Math.round(clonedRoot.getBoundingClientRect().width),
-                height:Math.round(clonedRoot.getBoundingClientRect().height),
-                pageCount:pageNodes.length,textLength:String(clonedRoot.textContent || '').trim().length,
-                hoursBreakInside:hoursPage ? clonedDocument.defaultView.getComputedStyle(hoursPage).breakInside : null
-              };
-            }
+            logging:false,windowWidth:frameWidth,scrollX:0,scrollY:0
           },
           jsPDF:{unit:'mm',format:'a4',orientation:landscape?'landscape':'portrait'},
           pagebreak:{mode:['css','legacy']}
         };
-        return root.html2pdf().set(options).from(printableRoot).outputPdf('blob').then(function(blob) {
+        return framePdfEngine().set(options).from(printableRoot).outputPdf('blob').then(function(blob) {
           if (!blob || blob.size < 100 || blob.type !== 'application/pdf') {
             throw new Error('لم ينتج محرك PDF ملفاً صالحاً.');
           }
