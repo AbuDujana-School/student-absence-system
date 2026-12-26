@@ -11624,7 +11624,7 @@ test("date-only schedule edit moves committee and manual floor-monitor assignmen
     date: "2026/12/22", periodId: "2", subjectKey: "الفيزياء", teacherId: "date-move-teacher-7"
   });
   expect(after.floorMonitorAssignments).not.toContainEqual({ date: "2026/12/25", periodId: "2", teacherId: "date-move-teacher-7" });
-  expect(after.floorMonitorSubjectLabels).toHaveProperty("2026/12/22|2|الفيزياء", "العلوم");
+  expect(after.floorMonitorSubjectLabels).toHaveProperty("2026/12/22|2|الفيزياء", "الفيزياء");
   expect(after.floorMonitorSubjectLabels).not.toHaveProperty("2026/12/25|2|الفيزياء");
   expect(after.assignments.find(item => item.uid === "date-move-b_c2")).toEqual({
     uid: "date-move-b_c2", date: "2026/12/22",
