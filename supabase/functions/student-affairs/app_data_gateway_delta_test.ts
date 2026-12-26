@@ -180,6 +180,47 @@ Deno.test("general administrator gets the live class directory and a scope finge
   assertEquals(body.scope_fingerprint.length, 64);
 });
 
+Deno.test("delta gateway rejects a cursor fingerprint belonging to another user scope", async () => {
+  const { deps, calls } = fixture({
+    scope: {
+      allowedClasses: ["6/1"],
+      allowedAttendanceClasses: ["6/1"],
+      allowedBehaviorClasses: [],
+    },
+  });
+  const response = await request({
+    since: "2026-12-26T07:00:00.000Z",
+    expected_scope_fingerprint: "a".repeat(64),
+  }, deps);
+  const body = await responseBody(response);
+  assertEquals(response.status, 409);
+  assertEquals(body.error, "APP_SYNC_SCOPE_CHANGED");
+  assertEquals(body.retry_full_sync, true);
+  assertEquals(typeof body.scope_fingerprint, "string");
+  assertEquals(calls.filter(call => call.kind === "rpc").length, 0);
+});
+
+Deno.test("delta gateway accepts a cursor only when its stored scope fingerprint still matches", async () => {
+  const { deps } = fixture();
+  const first = await request({ since: "2026-12-26T07:00:00.000Z" }, deps);
+  const firstBody = await responseBody(first);
+  const second = await request({
+    since: "2026-12-26T07:00:00.000Z",
+    expected_scope_fingerprint: firstBody.scope_fingerprint,
+  }, deps);
+  assertEquals(second.status, 200);
+});
+
+Deno.test("delta gateway rejects malformed scope fingerprints before querying the database", async () => {
+  const { deps, calls } = fixture();
+  const response = await request({
+    since: null,
+    expected_scope_fingerprint: "not-a-sha256-fingerprint",
+  }, deps);
+  assertEquals(response.status, 400);
+  assertEquals(calls.length, 0);
+});
+
 Deno.test("delta feed never returns the unauthorized side of a student transfer", async () => {
   const { deps, calls } = fixture({
     scope: {
