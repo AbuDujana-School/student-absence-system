@@ -35,9 +35,12 @@ BEGIN
     RAISE EXCEPTION 'Expected exactly seven enabled revision triggers';
   END IF;
   SELECT public.get_app_sync_manifest() INTO manifest;
-  IF (SELECT count(*) FROM jsonb_object_keys(manifest)) <> 7
-    OR NOT (manifest ?& ARRAY['classes','students','teachers','attendance','behaviors','school_settings','duty_reports']) THEN
-    RAISE EXCEPTION 'Manifest must expose exactly the seven synchronized tables';
+  IF (SELECT count(*) FROM jsonb_object_keys(manifest)) <> 8
+    OR NOT (manifest ?& ARRAY['classes','students','teachers','attendance','behaviors','school_settings','duty_reports'])
+    OR jsonb_typeof(manifest->'__sync') <> 'object'
+    OR manifest->'__sync'->>'delta_version' <> '1'
+    OR (SELECT count(*) FROM jsonb_object_keys(manifest->'__sync')) <> 1 THEN
+    RAISE EXCEPTION 'Manifest must expose seven table revisions plus only the optional delta capability marker';
   END IF;
 END
 $test$;
@@ -48,8 +51,9 @@ DO $anon_test$
 DECLARE manifest jsonb;
 BEGIN
   manifest := public.get_app_sync_manifest();
-  IF (SELECT count(*) FROM jsonb_object_keys(manifest)) <> 7 THEN
-    RAISE EXCEPTION 'anon cannot read the complete manifest';
+  IF (SELECT count(*) FROM jsonb_object_keys(manifest)) <> 8
+     OR manifest->'__sync'->>'delta_version' <> '1' THEN
+    RAISE EXCEPTION 'anon cannot read the complete manifest and optional delta capability marker';
   END IF;
   IF (SELECT count(*) FROM private.app_sync_revisions) <> 7 THEN
     RAISE EXCEPTION 'anon cannot read revision metadata';
