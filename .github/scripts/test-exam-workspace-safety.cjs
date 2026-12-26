@@ -672,3 +672,39 @@ function pauseContext({ unsaved = false, saveOk = true, cloudOk = true } = {}) {
 
   console.log('Exam workspace explicit-save, safe pause, floor-duty protection and no-discard tests passed.');
 })().catch(error => { console.error(error); process.exitCode = 1; });
+
+// A seat replacement must not be rejected by unrelated violations that already
+// existed when the administrator opened the edit workspace. New violations,
+// including an increased duplicate count, remain blocking.
+const baselineStart = editor.indexOf('  function countViolations(violations) {');
+const baselineEnd = editor.indexOf('  function summary(', baselineStart);
+assert.ok(baselineStart >= 0 && baselineEnd > baselineStart,
+  'Edit-workspace baseline violation helpers must be available.');
+const baselineHelpers = editor.slice(baselineStart, baselineEnd);
+const baselineSandbox = {};
+vm.runInNewContext(baselineHelpers + '\nthis.countViolations=countViolations; this.introducedViolations=introducedViolations;', baselineSandbox);
+const hilal24 = 'ممنوع تكليف هلال جميل المخمري بالمراقبة في يوم تصحيح مادته: 2026/12/24';
+const hilal28 = 'ممنوع تكليف هلال جميل المخمري بالمراقبة في يوم تصحيح مادته: 2026/12/28';
+const baselineCounts = baselineSandbox.countViolations([hilal24, hilal28]);
+assert.deepEqual(
+  Array.from(baselineSandbox.introducedViolations([hilal24, hilal28], baselineCounts)),
+  [],
+  'Existing correction-day violations for another teacher must not block an unrelated replacement.'
+);
+assert.deepEqual(
+  Array.from(baselineSandbox.introducedViolations([hilal24, hilal28, 'مخالفة جديدة'], baselineCounts)),
+  ['مخالفة جديدة'],
+  'A replacement that introduces a new violation must still be rejected.'
+);
+const duplicateBaseline = baselineSandbox.countViolations([hilal24]);
+assert.deepEqual(
+  Array.from(baselineSandbox.introducedViolations([hilal24, hilal24], duplicateBaseline)),
+  [hilal24],
+  'An increased count of an existing violation must be treated as a newly introduced defect.'
+);
+assert.match(editor, /editBaselineViolationCounts=countViolations\(lastValidatedResult\?\.violations\|\|\[\]\)/,
+  'The baseline must be captured from a fresh full validation when the edit workspace opens.');
+assert.match(editor, /const introduced=editBaselineViolationCounts instanceof Map[\s\S]*?introducedViolations\(fullValidation\.violations,editBaselineViolationCounts\)/,
+  'Draft save must reject only newly introduced hard violations relative to the edit baseline.');
+assert.match(editor, /if\(ConstraintValidator\.isGradingReleaseDay\(teacher,day,getReleaseMap\(\)\)\)[\s\S]*?لا يجوز تكليفه بالمراقبة/,
+  'The targeted candidate check must continue to reject a genuinely unavailable correction-day teacher.');

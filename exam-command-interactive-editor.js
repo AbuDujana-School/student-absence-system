@@ -26,6 +26,8 @@
   let activeRenderContext = null;
   let floorDutyCheckerCache = null;
   let lastValidatedRows = null, lastValidatedResult = null;
+  // Snapshot hard violations when an edit workspace opens; draft movements may not be blamed for older, unrelated defects.
+  let editBaselineViolationCounts = null;
   let derivedStateDirty = false;
   // Cache drag-target eligibility while a card is moving; clear it as soon as
   // a drag starts/ends or a new render replaces the matrix.
@@ -520,6 +522,22 @@
     return {...base,violations,ok:violations.length===0,complete:violations.length===0&&!base.hasVacancies};
   }
   function violationSet(rows) {return new Set(validateRows(rows,false).violations||[]);}
+  function countViolations(violations) {
+    const counts=new Map();
+    (Array.isArray(violations)?violations:[]).forEach(message=>{
+      const key=String(message||'');counts.set(key,(counts.get(key)||0)+1);
+    });
+    return counts;
+  }
+  function introducedViolations(currentViolations,baselineCounts) {
+    if(!(baselineCounts instanceof Map))return (Array.isArray(currentViolations)?currentViolations:[]).map(String);
+    const remaining=new Map(baselineCounts),introduced=[];
+    (Array.isArray(currentViolations)?currentViolations:[]).forEach(message=>{
+      const key=String(message||''),count=remaining.get(key)||0;
+      if(count>0)remaining.set(key,count-1);else introduced.push(key);
+    });
+    return introduced;
+  }
   function summary(rows,stats=statsFor(rows),validationOverride=null) {
     const core=rows.filter(row=>!paid(row)),valid=validationOverride||validateRows(rows,false);
     // Fairness is compared among teachers who actually have a 9–11 committee duty.
@@ -4120,21 +4138,31 @@ function renderKpis(rows,computed,validationDeferred=false) {
         return;
       }
     } else ok=await api.begin('edit');
-    if(ok){history=[];selected=null;hasUnsavedChanges=false;derivedStateDirty=false;render();notify('فُتحت التشكيلة الرسمية في محرر التعديل.','success');}
+    if(ok){
+      history=[];selected=null;hasUnsavedChanges=false;derivedStateDirty=false;
+      editBaselineViolationCounts=null;
+      render();
+      editBaselineViolationCounts=countViolations(lastValidatedResult?.violations||[]);
+      notify('فُتحت التشكيلة الرسمية في محرر التعديل.','success');
+    }
   }
   function prepareDraftSave() {
     if(currentMode()!=='edit')return false;
     if(derivedStateDirty)recomputeDerivedState({skipReleaseOptimization:true});
-    // Vacancies and temporary-held teachers are valid intermediate draft states:
-    // validateRows() reports them separately from hard violations. Persist those
-    // states, but reject any real schedule, eligibility, subject or interval conflict.
+    // Keep the full validator, but compare its result with the edit-workspace baseline.
+    // Existing unrelated violations (for example, another teacher's correction-day
+    // record on a different date) must not block this seat-only replacement.
+    // Any newly introduced violation still blocks the save, including duplicate counts.
     const fullValidation=validateRows(getRows('edit',getActiveCommittees()),false);
     lastValidatedRows=rowsCache;
     lastValidatedResult=fullValidation;
     derivedStateDirty=false;
-    if(!fullValidation.ok){
-      notify('لم تُحفظ المسودة؛ كشف الفحص الشامل تعارضاً: '+
-        String(fullValidation.violations?.[0]||'راجع صلاحية التوزيع.'),'error');
+    const introduced=editBaselineViolationCounts instanceof Map
+      ? introducedViolations(fullValidation.violations,editBaselineViolationCounts)
+      : (fullValidation.violations||[]);
+    if(introduced.length){
+      notify('لم تُحفظ المسودة؛ أحدثت الحركة تعارضاً جديداً: '+
+        String(introduced[0]||'راجع صلاحية التوزيع.'), 'error');
       return false;
     }
     return fullValidation;
@@ -4160,6 +4188,8 @@ function renderKpis(rows,computed,validationDeferred=false) {
     const ok=await api.saveDraft({atomicAssignmentMovement});
     if(ok){
       hasUnsavedChanges=false;
+      // Advance the baseline only after the workspace confirms persistence.
+      editBaselineViolationCounts=countViolations(lastValidatedResult?.violations||[]);
       // Preserve only seat-scoped movement deltas across a successful draft save.
       // Legacy full-snapshot undo entries intentionally remain transient.
       history=history.filter(entry=>['movement-delta','cross-duty-delta'].includes(entry?.kind)&&entry?.undoApplied!==true);
