@@ -179,7 +179,7 @@ BEGIN
   END IF;
 
   SELECT public.get_app_sync_change_feed_v2(
-    '0', ARRAY[]::text[], ARRAY[]::text[], ARRAY[]::text[], 100
+    '0:0:', ARRAY[]::text[], ARRAY[]::text[], ARRAY[]::text[], 100
   ) INTO v_stale;
 
   IF (v_stale->>'reset_required')::boolean IS DISTINCT FROM true
@@ -205,7 +205,12 @@ BEGIN
     RAISE EXCEPTION 'Malformed transaction cursors must request a full refresh';
   END IF;
 
-  v_future_cursor := (((pg_snapshot_xmin(pg_current_snapshot())::text)::numeric + 100)::text);
+  v_future_cursor := (
+    ((pg_snapshot_xmax(pg_current_snapshot())::text)::numeric + 100)::text
+    || ':' ||
+    ((pg_snapshot_xmax(pg_current_snapshot())::text)::numeric + 100)::text
+    || ':'
+  );
   SELECT public.get_app_sync_change_feed_v2(
     v_future_cursor, ARRAY[]::text[], ARRAY[]::text[], ARRAY[]::text[], 100
   ) INTO v_future;
