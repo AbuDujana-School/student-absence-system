@@ -17,10 +17,11 @@ function normalizeTeacherExamSubject(value) {
   if (!token) return '';
   if (token.includes('مهارات') && token.includes('فردي')) return 'المهارات الفردية';
   if (token.includes('مهارات') && token.includes('حياتي')) return 'المهارات الحياتية';
-  // Legacy combined science labels must be recognized before the word "بيئية"
-  // inside that old label is mistaken for the standalone Environmental Science subject.
-  if (token.startsWith('العلوم (شامل') || (token.includes('شامل') && token.includes('علوم'))) {
-    return 'العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)';
+  // The school has four separate Science subjects only. A broad/combined
+  // legacy label is deliberately unresolved and must never create a release cohort.
+  if (token === 'علوم' || token === 'العلوم' ||
+      (token.includes('شامل') && token.includes('علوم'))) {
+    return 'غير محدد (يلزم تحديد التخصص)';
   }
   if (token.includes('علوم بيئي') || token.includes('بيئ')) return 'العلوم البيئية';
   if (token.includes('فيزيا')) return 'الفيزياء';
@@ -106,7 +107,10 @@ function getTeacherDirectoryGroups(list) {
     'science-environmental': 'معلمو العلوم البيئية'
   };
   (list || []).forEach(teacher => {
-    const subject = normalizeTeacherExamSubject(teacher.subject);
+    const subject = normalizeTeacherExamSubject(
+      (typeof getTeacherActualScienceSpecialty === 'function' && getTeacherActualScienceSpecialty(teacher)) ||
+      teacher.subject
+    );
     const explicit = getTeacherDirectorySubjectClassification(subject);
     const isLifeSkills = subject === 'المهارات الحياتية';
     let id = teacher.directoryGroup || 'general';
@@ -679,38 +683,56 @@ function computePeakDailyCommitteeCount(committees) {
   { peak: 0, peakDate: '' });
 }
 
+function getTeacherActualScienceSpecialty(teacherObj) {
+  if (!teacherObj || typeof teacherObj !== 'object') return '';
+  const candidates = [
+    teacherObj.subject, teacherObj.subjectName, teacherObj.teachingSubject,
+    teacherObj.mainSubject, teacherObj.specialty, teacherObj.specialization,
+    teacherObj.speciality, teacherObj.major,
+    teacherObj.qualification && (teacherObj.qualification.specialty || teacherObj.qualification.subject),
+    teacherObj.academicInfo && (teacherObj.academicInfo.specialty || teacherObj.academicInfo.subject)
+  ];
+  for (const value of candidates) {
+    const normalized = normalizeTeacherExamSubject(value);
+    if (['الفيزياء','الكيمياء','الأحياء','العلوم البيئية'].includes(normalized)) return normalized;
+  }
+  return '';
+}
+
 function getTeacherGradingReleaseGroupId(teacherObj) {
   const directoryGroup = String(teacherObj?.directoryGroup || '').trim();
   const subject = normalizeTeacherExamSubject(teacherObj?.subject);
-  const explicit = getTeacherDirectorySubjectClassification(subject);
-  if (explicit) {
-    return ['science-physics','science-chemistry','science-biology','science-environmental'].includes(explicit.groupId)
-      ? 'science' : explicit.groupId;
-  }
-  const subjectGroups = {
-    'الفيزياء': 'science',
-    'الكيمياء': 'science',
-    'الأحياء': 'science',
-    'العلوم البيئية': 'science'
-  };
-  // Biology and Environmental Science belong to the same correction cohort
-  // as Physics/Chemistry, but only the configured trigger subjects below can
-  // create a release entitlement on their own.
-  if (subjectGroups[subject]) return subjectGroups[subject];
-  if (['science-physics','science-chemistry','science-biology','science-environmental'].includes(directoryGroup)) return 'science';
+  const scienceSpecialty = getTeacherActualScienceSpecialty(teacherObj);
+  const explicit = getTeacherDirectorySubjectClassification(scienceSpecialty || subject);
+  const scienceGroups = new Set([
+    'science-physics','science-chemistry','science-biology','science-environmental'
+  ]);
+
+  // Correction cohorts deliberately follow the actual named specialty.
+  // Environmental Science is corrected by Biology teachers, not by a
+  // separate Environmental, Physics or Chemistry correction pool.
+  if (explicit && scienceGroups.has(explicit.groupId)) return explicit.groupId;
+  if (scienceGroups.has(directoryGroup)) return directoryGroup;
+  const effectiveScienceSubject = scienceSpecialty || subject;
+  if (effectiveScienceSubject === 'الفيزياء') return 'science-physics';
+  if (effectiveScienceSubject === 'الكيمياء') return 'science-chemistry';
+  if (effectiveScienceSubject === 'الأحياء') return 'science-biology';
+  if (effectiveScienceSubject === 'العلوم البيئية') return 'science-environmental';
   if (['science','science-unclassified'].includes(directoryGroup)) return null;
+
+  if (explicit) return explicit.groupId;
   const knownGroups = new Set([
-    'science','social','math','english','arabic','islamic',
-    'activities-life-skills','activities-individual-skills','activities-it','activities-sports','activities-arts','activities-music'
+    'social','math','english','arabic','islamic',
+    'activities-life-skills','activities-individual-skills','activities-it',
+    'activities-sports','activities-arts','activities-music'
   ]);
   if (knownGroups.has(directoryGroup)) return directoryGroup;
   if (!subject || [
-    'العلوم','العلوم البيئية','العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)',
-    'أخصائي','فني','إداري / أخرى',
-    'غير محدد (يراقب الكل)','غير محدد (يلزم تحديد التخصص)'
+    'العلوم','غير محدد (يراقب الكل)','غير محدد (يلزم تحديد التخصص)',
+    'أخصائي','فني','إداري / أخرى'
   ].includes(subject)) return null;
 
-  const normalized = subject.replace(/\s+/g, ' ').trim();
+  const normalized = subject.replace(/\\s+/g, ' ').trim();
   if ([
     'الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)','الدراسات الاجتماعية',
     'هذا وطني','التاريخ','الجغرافيا','الجغرافيا الاقتصادية','الحضارة الإسلامية'
@@ -728,32 +750,19 @@ function getTeacherGradingReleaseGroupId(teacherObj) {
   return 'subject:' + normalized;
 }
 
-// Correction-release matching has its own cohort keys and must not inherit
-// invigilation eligibility rules. Specialized Physics, Chemistry and Environmental
-// Science exams release only their specialty plus Biology beneficiaries; a unified
-// «العلوم» exam releases the whole Science cohort. Biology never creates an
-// independent release row. Social Studies releases benefit all linked social subjects.
-// This grouping does not alter which teachers may invigilate a subject.
-function getTeacherGradingReleaseSubjectKeys(teacherObj, options = {}) {
+// Correction release cohorts are intentionally separate from invigilation
+// compatibility. Physics corrects Physics only; Chemistry corrects Chemistry
+// only; Biology corrects Biology and Environmental Science. There is no
+// combined Science correction cohort.
+function getTeacherGradingReleaseSubjectKeys(teacherObj) {
   const groupId = getTeacherGradingReleaseGroupId(teacherObj);
-  const subject = normalizeTeacherExamSubject(teacherObj?.subject);
-  if (groupId === 'science') {
-    // A subject-specific Science paper releases its own specialist plus the
-    // shared Biology beneficiary team. Biology never creates or benefits from
-    // an independent Biology-only trigger. A unified Science paper releases
-    // the full cohort through the shared "العلوم" key.
-    if (options.scienceSpecialty === true || options.grade11Grouped === true) {
-      if (subject === 'الأحياء') return ['الفيزياء','الكيمياء','العلوم البيئية'];
-      return ['الفيزياء','الكيمياء','العلوم البيئية'].includes(subject) ? [subject] : [];
-    }
-    if (subject === 'الأحياء') return ['الفيزياء','الكيمياء','العلوم البيئية','العلوم'];
-    if (['الفيزياء','الكيمياء','العلوم البيئية'].includes(subject)) return [subject,'العلوم'];
-    return EXAM_GRADING_RELEASE_GROUP_META.science.matchSubjects;
-  }
+  if (groupId === 'science-physics') return ['الفيزياء'];
+  if (groupId === 'science-chemistry') return ['الكيمياء'];
+  if (groupId === 'science-biology') return ['الأحياء','العلوم البيئية'];
+  // Environmental Science is not an independent correction team.
+  if (groupId === 'science-environmental') return [];
 
-  // Social Studies staff share release dates across History, Economic Geography,
-  // This Is My Country and Islamic Civilization. Mathematics staff share Basic
-  // and Advanced Mathematics. Sports and Arts aliases share their departments.
+  const subject = normalizeTeacherExamSubject(teacherObj?.subject);
   if (groupId === 'social') return EXAM_GRADING_RELEASE_GROUP_META.social.matchSubjects;
   if (groupId === 'math') return EXAM_GRADING_RELEASE_GROUP_META.math.matchSubjects;
   if (groupId === 'activities-sports') return EXAM_GRADING_RELEASE_GROUP_META['activities-sports'].matchSubjects;
@@ -876,9 +885,17 @@ function getCorrectionReleasePolicy(stageId, groupId, subjectMatchKeys, schedule
 }
 
 const EXAM_GRADING_RELEASE_GROUP_META = {
-  science: {
-    label: 'معلمو العلوم (الفيزياء والكيمياء والأحياء والعلوم البيئية)',
-    matchSubjects: ['العلوم','الفيزياء','الكيمياء','العلوم البيئية','الأحياء']
+  'science-physics': {
+    label: 'معلمو الفيزياء',
+    matchSubjects: ['الفيزياء']
+  },
+  'science-chemistry': {
+    label: 'معلمو الكيمياء',
+    matchSubjects: ['الكيمياء']
+  },
+  'science-biology': {
+    label: 'معلمو الأحياء (الأحياء والعلوم البيئية)',
+    matchSubjects: ['الأحياء','العلوم البيئية']
   },
   social: {
     label: 'معلمو الدراسات الاجتماعية',
@@ -896,27 +913,21 @@ const EXAM_GRADING_RELEASE_GROUP_META = {
 };
 
 function getGradingGroupsForExam(exam) {
-  // Only the actual configured exam subject can trigger a release decision.
-  // subjKeys are beneficiary-link metadata used after a group is triggered;
-  // treating them as trigger subjects incorrectly releases History/Geography
-  // or Biology when they share a cohort with another subject.
+  // Only the actual exam subject triggers its matching correction team.
+  // The four Science subjects are separate; Biology and Environmental Science
+  // intentionally share the Biology correction cohort.
   const actualSubject = String(exam?.subject || '').trim();
   const keys = actualSubject
     ? [...new Set([normalizeTeacherExamSubject(actualSubject)].filter(Boolean))]
     : [];
   const subjectToGroups = {
-    // Only Physics, Chemistry and Environmental Science grant the Science
-    // department a release entitlement. Biology is part of the beneficiary
-    // cohort, but an exam in Biology alone must not trigger that entitlement.
-    'العلوم': ['science'],
-    'العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)': ['science'],
-    'الفيزياء': ['science'],
-    'الكيمياء': ['science'],
-    'العلوم البيئية': ['science'],
-    'الأحياء': [],
-    // Only Social Studies and "This Is My Country" grant the Social department
-    // a release entitlement. History, Economic Geography and Islamic Civilization
-    // are linked beneficiaries, not independent triggers.
+    'الفيزياء': ['science-physics'],
+    'الكيمياء': ['science-chemistry'],
+    'الأحياء': ['science-biology'],
+    'العلوم البيئية': ['science-biology'],
+    'غير محدد (يلزم تحديد التخصص)': [],
+    'العلوم': [],
+
     'الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)': ['social'],
     'الدراسات الاجتماعية': ['social'],
     'هذا وطني': ['social'],
@@ -938,7 +949,8 @@ function getGradingGroupsForExam(exam) {
   };
   const groups = new Map();
   keys.forEach(subject => {
-    const groupIds = subjectToGroups[subject] || ['subject:' + subject];
+    const groupIds = Object.prototype.hasOwnProperty.call(subjectToGroups, subject)
+      ? subjectToGroups[subject] : ['subject:' + subject];
     groupIds.forEach(groupId => {
       const meta = EXAM_GRADING_RELEASE_GROUP_META[groupId] || {
         label: 'معلمو ' + String(groupId).replace(/^subject:/, ''),
@@ -961,7 +973,7 @@ function getGradingGroupsForExam(exam) {
 
 
 function isExamCrossScienceFallbackCandidate(teacher, committee) {
-  const subject = normalizeTeacherExamSubject(teacher?.subject);
+  const subject = normalizeTeacherExamSubject(getTeacherActualScienceSpecialty(teacher) || teacher?.subject);
   const explicit = getTeacherDirectorySubjectClassification(subject);
   const group = explicit?.groupId || String(teacher?.directoryGroup || '').trim();
   const ownByGroup = {
@@ -982,12 +994,16 @@ function isExamCrossScienceFallbackCandidate(teacher, committee) {
 
 const ConstraintValidator = {
   getBlockedKeys(subject, directoryGroup) {
-    const normalizedSubject = normalizeTeacherExamSubject(subject);
+    const teacherObj = subject && typeof subject === 'object' ? subject : null;
+    const rawSubject = teacherObj ? teacherObj.subject : subject;
+    const resolvedDirectoryGroup = teacherObj ? teacherObj.directoryGroup : directoryGroup;
+    const scienceSpecialty = teacherObj ? getTeacherActualScienceSpecialty(teacherObj) : '';
+    const normalizedSubject = normalizeTeacherExamSubject(scienceSpecialty || rawSubject);
     const explicit = getTeacherDirectorySubjectClassification(normalizedSubject);
-    const group = explicit?.groupId || String(directoryGroup || '').trim();
-    const normalizedSubjectToken = normalizeArabicExamToken(subject);
+    const group = explicit?.groupId || String(resolvedDirectoryGroup || '').trim();
+    const normalizedSubjectToken = normalizeArabicExamToken(rawSubject);
     const isMathTeacher = group === 'math' || normalizedSubjectToken.includes('رياضيات');
-    const scienceKeys = ['العلوم','الفيزياء','الكيمياء','الأحياء','العلوم البيئية'];
+    const scienceKeys = ['الفيزياء','الكيمياء','الأحياء','العلوم البيئية'];
     const scienceSubjectByGroup = {
       'science-physics': 'الفيزياء',
       'science-chemistry': 'الكيمياء',
@@ -999,23 +1015,22 @@ const ConstraintValidator = {
       'science-physics','science-chemistry','science-biology'
     ]);
     const ownScienceSubject = scienceSubjectByGroup[group] ||
-      (scienceKeys.slice(1).includes(normalizedSubject) ? normalizedSubject : '');
+      (scienceKeys.includes(normalizedSubject) ? normalizedSubject : '');
     const isBroadScienceTeacher = ['science','science-unclassified'].includes(group) ||
-      normalizedSubject === 'العلوم' ||
-      normalizedSubject === 'العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)';
-    // Named physics/chemistry/biology teachers may cross-cover the other two
-    // named subjects, but never their own subject or Environmental Science.
-    // Environmental-science teachers may cover the other named sciences, but
-    // not their own subject; broad/unclassified science teachers remain excluded.
-    const isNamedCrossScienceTeacher = ['science-physics','science-chemistry','science-biology'].includes(group) && !!ownScienceSubject;
+      ['العلوم','غير محدد (يلزم تحديد التخصص)'].includes(normalizedSubject);
+    // Invigilation is reciprocal between Physics, Chemistry and Biology:
+    // each may monitor the other two, never its own subject, and none may
+    // monitor Environmental Science. Environmental teachers are also barred
+    // from their own Environmental Science exam.
+    const isNamedCrossScienceTeacher =
+      ['science-physics','science-chemistry','science-biology'].includes(group) && !!ownScienceSubject;
     const isScienceTeacher = scienceGroups.has(group) || isBroadScienceTeacher || !!ownScienceSubject;
-    const isEnvironmentalScienceTeacher = group === 'science-environmental';
     const scienceBlockedKeys = !isScienceTeacher ? null
       : isNamedCrossScienceTeacher
-        ? ['العلوم', ownScienceSubject, 'العلوم البيئية']
-        : isEnvironmentalScienceTeacher
-          ? ['العلوم', 'العلوم البيئية']
-          : scienceKeys;
+        ? [ownScienceSubject,'العلوم البيئية','غير محدد (يلزم تحديد التخصص)']
+        : group === 'science-environmental'
+          ? ['العلوم البيئية','غير محدد (يلزم تحديد التخصص)']
+          : [...scienceKeys,'غير محدد (يلزم تحديد التخصص)'];
     const custom = state.distributionPolicy?.subjectCompatibility?.[group];
     if (custom && Array.isArray(custom.blockedSubjects)) {
       const customKeys = custom.blockedSubjects.map(value => normalizeTeacherExamSubject(value));
@@ -1039,7 +1054,7 @@ const ConstraintValidator = {
     return [normalizedSubject];
   },
   isSubjectConflict(teacherObj, committee) {
-    const keys = this.getBlockedKeys(teacherObj.subject, teacherObj.directoryGroup)
+    const keys = this.getBlockedKeys(teacherObj)
       .map(normalizeTeacherExamSubject);
     // Legacy/manual committee rows may omit subjKeys; use the visible subject
     // as a fail-safe so a missing key array never permits own-subject supervision.
@@ -1108,32 +1123,33 @@ const ConstraintValidator = {
     const groupId = getTeacherGradingReleaseGroupId(teacherObj);
     const dayTokens = releaseMap && releaseMap[date];
     if (!groupId || !dayTokens || !(dayTokens instanceof Set)) return false;
-    const prefix = '__release__:' + groupId + '|';
+    const isScienceCorrectionTeacher = [
+      'science-physics','science-chemistry','science-biology'
+    ].includes(groupId);
+    const acceptedGroupIds = new Set([groupId]);
+    // Read old, subject-specific release tokens written by the previous
+    // unified directory schema, but never interpret a group-only Science token
+    // as an all-science release.
+    if (isScienceCorrectionTeacher) acceptedGroupIds.add('science');
     for (const token of dayTokens) {
       const value = String(token);
-      if (!value.startsWith(prefix)) continue;
-      const remainder = value.slice(prefix.length);
-      const separator = remainder.indexOf('|');
-      if (separator < 0) {
-        // Compatibility with a legacy in-memory token: group + stage only.
-        if (teacherServesReleaseStage(teacherObj, remainder)) return true;
+      if (!value.startsWith('__release__:')) continue;
+      const parts = value.slice('__release__:'.length).split('|');
+      const tokenGroupId = parts[0] || '';
+      const stageId = parts[1] || '';
+      const subjectKey = parts[2] || '';
+      const scope = parts.slice(3).join('|');
+      if (!acceptedGroupIds.has(tokenGroupId)) continue;
+      if (!subjectKey) {
+        // Preserve legacy group+stage tokens only for non-Science groups.
+        if (!isScienceCorrectionTeacher && teacherServesReleaseStage(teacherObj, stageId)) return true;
         continue;
       }
-      const stageId = remainder.slice(0, separator);
-      const subjectAndScope = remainder.slice(separator + 1);
-      const scopeSeparator = subjectAndScope.lastIndexOf('|');
-      const subjectKey = scopeSeparator < 0
-        ? subjectAndScope : subjectAndScope.slice(0, scopeSeparator);
-      const scope = scopeSeparator < 0 ? '' : subjectAndScope.slice(scopeSeparator + 1);
-      // Retain an explicitly approved Biology-only row saved by the legacy
-      // directory schema, without turning Biology into a new release trigger.
-      const teacherKeys = scope === 'legacy-biology'
-        ? ((normalizeTeacherExamSubject(teacherObj?.subject) === 'الأحياء' ||
-            String(teacherObj?.directoryGroup || '') === 'science-biology') ? ['الأحياء'] : [])
-        : getTeacherGradingReleaseSubjectKeys(teacherObj, {
-            scienceSpecialty: scope === 'science-specialty' || scope === 'grade11-specialty',
-            grade11Grouped: scope === 'grade11-specialty'
-          }).map(item => normalizeTeacherExamSubject(item));
+      const teacherKeys = getTeacherGradingReleaseSubjectKeys(teacherObj)
+        .map(item => normalizeTeacherExamSubject(item));
+      // The legacy-biology scope is still tied to the actual subject key on
+      // the token; the teacher cohort now serves both Biology and Environmental
+      // Science, even when the stored generic subject is "العلوم".
       if (teacherServesReleaseStage(teacherObj, stageId) && teacherKeys.includes(subjectKey)) return true;
     }
     return false;
@@ -1271,8 +1287,7 @@ const ConstraintValidator = {
             ];
         const subjectMatchKeys = [...new Set((rawSubjectKeys.length ? rawSubjectKeys : [subjectLabel])
           .map(normalizeKey)
-          .filter(Boolean)
-          .flatMap(key => key === 'العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)' ? ['العلوم'] : [key]))];
+          .filter(Boolean))];
         // Trigger eligibility follows the actual configured exam subject only.
         // subjectMatchKeys remain beneficiary-matching keys and must never turn
         // linked History/Economic Geography/Biology aliases into trigger subjects.
@@ -1290,52 +1305,38 @@ const ConstraintValidator = {
         // honors a previously saved explicit approval from the former schema.
         const groups = configuredGroups.length ? configuredGroups :
           (hasApprovedLegacyBiologyRelease ? [{
-            groupId: 'science',
-            groupLabel: EXAM_GRADING_RELEASE_GROUP_META.science.label,
-            matchSubjects: ['الأحياء'],
-            triggerSubjects: [subjectKey],
-            legacyBiologyOnly: true
+            groupId: 'science-biology',
+            groupLabel: EXAM_GRADING_RELEASE_GROUP_META['science-biology'].label,
+            matchSubjects: ['الأحياء','العلوم البيئية'],
+            triggerSubjects: [subjectKey]
           }] : []);
         if (!groups.length) return;
 
         groups.forEach(group => {
           const legacyBiologyOnly = group.legacyBiologyOnly === true;
-          const isNamedScienceGroup = ['science-physics','science-chemistry','science-biology'].includes(group.groupId);
-          const isCombinedScienceEvent = subjectKey === 'العلوم' ||
-            subjectKey === 'العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)';
-          const groupMeta = EXAM_GRADING_RELEASE_GROUP_META[group.groupId];
-          const groupSubjectMatchKeys = legacyBiologyOnly ? [subjectKey] :
-            (group.groupId === 'science-biology' ||
-              (isCombinedScienceEvent && isNamedScienceGroup)
-              ? (groupMeta?.matchSubjects || subjectMatchKeys).map(normalizeKey)
-              : (isNamedScienceGroup
-                  ? (groupMeta?.matchSubjects || []).filter(key => subjectMatchKeys.includes(normalizeKey(key))).map(normalizeKey)
-                  : subjectMatchKeys));
-          // Grade 11 classes can contain several real subject groups in one
-          // room. Keep each specialty's correction pool tied to its actual
-          // subject; only Biology is shared as a beneficiary. A single unified
-          // Science paper still releases the full Science cohort.
-          const grade11GroupedScience = !legacyBiologyOnly && group.groupId === 'science' &&
-            event.stageId === 'grade11' && hasExplicitReleaseSubjectGroups &&
-            !isCombinedScienceEvent;
-          // A subject-specific Science release includes that specialty plus the
-          // shared Biology beneficiary team; other Science specialties stay unaffected.
-          const specialtyScopedScience = !legacyBiologyOnly && group.groupId === 'science' &&
-            ['الفيزياء','الكيمياء','العلوم البيئية'].includes(subjectKey) &&
-            !isCombinedScienceEvent;
+          const isScienceCorrectionGroup = [
+            'science-physics','science-chemistry','science-biology'
+          ].includes(group.groupId);
+          // Keep a release row tied to the actual exam being corrected. The
+          // Biology group is shared by Biology and Environmental Science, but
+          // a Biology correction date must not be mistaken for an Environmental
+          // Science correction date (or vice versa).
+          const groupSubjectMatchKeys = legacyBiologyOnly || isScienceCorrectionGroup
+            ? [subjectKey]
+            : subjectMatchKeys;
+          const grade11GroupedScience = false;
+          const specialtyScopedScience = isScienceCorrectionGroup;
           const key = JSON.stringify([event.stageId, event.examId, subjectKey, group.groupId]);
           const legacyScienceGroupsBySubject = {
-            'الفيزياء': ['science-physics'],
-            'الكيمياء': ['science-chemistry'],
-            'العلوم البيئية': ['science-environmental','science-biology'],
-            'الأحياء': ['science-biology']
+            'الفيزياء': ['science','science-physics'],
+            'الكيمياء': ['science','science-chemistry'],
+            'الأحياء': ['science','science-biology'],
+            'العلوم البيئية': ['science','science-environmental','science-biology']
           };
-          const decisionKeys = [key].concat(
-            group.groupId === 'science'
-              ? (legacyScienceGroupsBySubject[subjectKey] || []).map(legacyGroupId =>
-                  JSON.stringify([event.stageId, event.examId, subjectKey, legacyGroupId]))
-              : []
-          );
+          const decisionKeys = [...new Set([key].concat(
+          (legacyScienceGroupsBySubject[subjectKey] || []).map(legacyGroupId =>
+            JSON.stringify([event.stageId, event.examId, subjectKey, legacyGroupId]))
+        ))];
           // The canonical key has priority even for an explicit "no release";
           // the exact legacy specialty key is consulted only when it is absent.
           const decision = decisionKeys.reduce((found, candidateKey) =>
@@ -1454,16 +1455,14 @@ const ConstraintValidator = {
     // Thursday-to-Sunday transition is also treated as consecutive school days.
     const releasedRowsByGroupStage = new Map();
     scheduleRows.filter(row => row.status === 'released').forEach(row => {
-      // Specialty-specific Science decisions were validated independently before
-      // the Science directory groups were unified. Preserve those approved dates;
-      // unscoped combined-Science rows still share the department-level rule.
-      const specialtyKey = row.groupId === 'science' && row.releaseScope
-        ? (row.releaseScope === 'legacy-biology'
-            ? 'legacy-biology'
-            : normalizeKey(row.subjectKey || row.subjectLabel || ''))
+      // Physics, Chemistry and Biology are independent correction teams.
+      // Biology and Environmental Science share the same team and therefore
+      // share its consecutive-working-day restriction.
+      const legacySpecialtyKey = row.groupId === 'science' && row.releaseScope
+        ? normalizeKey(row.subjectKey || row.subjectLabel || '')
         : '';
       const key = String(row.groupId || '') + '|' + String(row.stageId || '') +
-        (specialtyKey ? '|' + specialtyKey : '');
+        (legacySpecialtyKey ? '|' + legacySpecialtyKey : '');
       if (!releasedRowsByGroupStage.has(key)) releasedRowsByGroupStage.set(key, []);
       releasedRowsByGroupStage.get(key).push(row);
     });

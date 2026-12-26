@@ -255,7 +255,7 @@ assert.ok(html.includes("if (group === 'activities-life-skills' || normalizedSub
 assert.ok(html.includes("function normalizeTeacherExamSubject(value)") && html.includes("if (token.includes('مهارات') && token.includes('حياتي')) return 'المهارات الحياتية';") && html.includes("return raw.replace(/\\s+/g, ' ').trim();"), 'Legacy life-skills and Arabic spelling variants must normalize without changing stored records');
 assert.ok(html.includes("normalizeTeacherExamSubject(t.subject||'غير محدد (يراقب الكل)')!==subjVal"), 'Teacher subject filters must recognize legacy life-skills records under the standalone specialty');
 assert.ok(html.includes("const rawSubject=normalizeTeacherExamSubject(t.subject||'غير محدد (يراقب الكل)')") && html.includes("subject=rawSubject==='العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)'"), 'Teacher rows must display legacy combined science records as unclassified until reviewed');
-assert.ok(html.includes("const subject = normalizeTeacherExamSubject(teacher.subject);") && html.includes("const isLifeSkills = subject === 'المهارات الحياتية';"), 'Teacher department cards must group legacy life-skills records into the independent section');
+assert.ok(html.includes("const subject = normalizeTeacherExamSubject(") && html.includes("const isLifeSkills = subject === 'المهارات الحياتية';"), 'Teacher department cards must group legacy life-skills records into the independent section while resolving outdated science specialties');
 assert.ok(html.includes("groupLabel: 'معلمو المهارات الحياتية', subject: 'المهارات الحياتية'"), 'School import must expose life-skills as a distinct teacher department');
 assert.ok(html.includes("'المهارات الحياتية': ['activities-life-skills']") &&
   html.includes("'activities-life-skills': { label: 'معلمو المهارات الحياتية', matchSubjects: ['المهارات الحياتية']") &&
@@ -390,7 +390,7 @@ assert.ok(html.includes("function pickDeterministic(pool, c, excludeId, pairedTe
 assert.ok(html.includes('const eligibleCandidates = roster.filter(t =>') &&
   html.includes('const candidatePool = ordinaryCandidates.length ? ordinaryCandidates : eligibleCandidates;') &&
   html.includes("const scienceBlockedKeys = !isScienceTeacher ? null") &&
-  html.includes("['العلوم', ownScienceSubject, 'العلوم البيئية']") &&
+  html.includes("[ownScienceSubject,'العلوم البيئية','غير محدد (يلزم تحديد التخصص)']") &&
   html.includes('function isExamCrossScienceFallbackCandidate(teacher, committee)') &&
   html.includes('oppositeCandidates.map(t => t.name).join(\'، \')') &&
   !html.includes('violations.push(`توجد فئة مقابلة متاحة ويجب جعل اللجنة مختلطة الجنسية:'), 'Nationality diagnostics must use the same ordinary/fallback candidate pool as allocation and remain non-blocking');

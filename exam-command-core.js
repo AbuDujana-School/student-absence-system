@@ -218,7 +218,7 @@ function getG11SubjectKeys(subject, exam) {
 }
 
 function makeSampleTeachers(omaniN, expatN) {
-  const sampleSubjects = ['الرياضيات', 'اللغة الإنجليزية', 'اللغة العربية', 'التربية الإسلامية', 'الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)', 'العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)', 'تقنية المعلومات', 'أخصائي', 'فني'];
+  const sampleSubjects = ['الرياضيات', 'اللغة الإنجليزية', 'اللغة العربية', 'التربية الإسلامية', 'الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)', 'الفيزياء', 'الكيمياء', 'الأحياء', 'العلوم البيئية', 'تقنية المعلومات', 'أخصائي', 'فني'];
   const omani = [];
   for (let i = 1; i <= omaniN; i++) {
     omani.push({ id: `om_${i}`, name: `أ. معلم عماني ${i}`, nat: 'عماني', subject: sampleSubjects[i % sampleSubjects.length], excludedDates: [] });

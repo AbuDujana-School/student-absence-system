@@ -1,6 +1,6 @@
 // 2026-12-23: refresh the exam command shell for reserve specialty labels and period-based floor monitors.
 // 2026-12-15: remove the two legacy general reports; retain the five independent official print outputs.
-const CACHE_NAME = 'abudujana-app-v403';
+const CACHE_NAME = 'abudujana-app-v404';
 const APP_SHELL = [
   './',
   './index.html',
@@ -52,7 +52,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-print-gates.js?v=20261214-unconditional-print-2',
   './exam-command-distribution-manager.js?v=20261221-daily-free-candidates-1',
   './exam-command-assignment-movement-engine.js?v=20261222-cross-duty-rotation-1',
-  './exam-command-interactive-editor.js?v=20261222-cross-duty-rotation-2',
+  './exam-command-interactive-editor.js?v=20261226-baseline-violations-1',
   './exam-command-floor-monitor-manager.js?v=20261224-floor-monitor-reserve-checklist-1',
   './exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1',
   './exam-command-special-committee.js?v=20261218-special-session-overlap-3'

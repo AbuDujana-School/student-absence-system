@@ -365,23 +365,26 @@
     }
     return 'التخصص غير مسجل';
   }
-  // The school's Science teaching staff have three specialties for four
-  // exam subjects: Physics -> Physics, Chemistry -> Chemistry, and Biology ->
-  // Biology + Environmental Science. Keep this print projection explicit so
-  // a broader allocation beneficiary token cannot color the wrong teacher row.
+  // Correction and monitoring rules intentionally differ: Biology teachers
+  // correct both Biology and Environmental Science, but Environmental Science
+  // is not a separate correction pool.
   function printScienceTeacherSpecialtyRole(teacher) {
     var source = teacher && (teacher.source || teacher) || {};
     var directoryGroup = val(source.directoryGroup);
-    // A specialty-specific directory group is authoritative when available.
-    if (directoryGroup === 'science-physics') return 'physics';
-    if (directoryGroup === 'science-chemistry') return 'chemistry';
-    if (directoryGroup === 'science-biology' || directoryGroup === 'science-environmental') return 'biology';
+    var correctedView = correctionReleaseTeacherView(source);
     var subject = typeof normalizeTeacherExamSubject === 'function'
-      ? normalizeTeacherExamSubject(teacherSpecialty(teacher))
-      : teacherSpecialty(teacher);
+      ? normalizeTeacherExamSubject(correctedView && correctedView.subject)
+      : val(correctedView && correctedView.subject);
     if (subject === 'الفيزياء') return 'physics';
     if (subject === 'الكيمياء') return 'chemistry';
-    if (subject === 'الأحياء' || subject === 'العلوم البيئية') return 'biology';
+    if (subject === 'الأحياء') return 'biology';
+    if (subject === 'العلوم البيئية') return 'environment';
+    // Retain a reliable group fallback for legacy records without a named
+    // subject field. Broad "science" records remain unclassified.
+    if (directoryGroup === 'science-physics') return 'physics';
+    if (directoryGroup === 'science-chemistry') return 'chemistry';
+    if (directoryGroup === 'science-biology') return 'biology';
+    if (directoryGroup === 'science-environmental') return 'environment';
     return '';
   }
 
@@ -431,10 +434,28 @@
     return Object.assign({}, source, { subject:selected });
   }
 
+  function printCorrectionScienceGroupId(rawGroupId, subjectValue) {
+    var groupId = val(rawGroupId);
+    var subject = typeof normalizeTeacherExamSubject === 'function'
+      ? normalizeTeacherExamSubject(subjectValue) : val(subjectValue);
+    if (groupId === 'science') {
+      if (subject === 'الفيزياء') return 'science-physics';
+      if (subject === 'الكيمياء') return 'science-chemistry';
+      if (subject === 'الأحياء' || subject === 'العلوم البيئية') return 'science-biology';
+      return 'science-unclassified';
+    }
+    // The former dedicated Environmental correction group is now served by
+    // the Biology correction team, while named Physics/Chemistry/Biology
+    // groups remain distinct.
+    if (groupId === 'science-environmental') return 'science-biology';
+    return groupId;
+  }
+
   function printCorrectionRowMatchesTeacherSpecialty(teacher, row) {
-    var groupId = val(row && row.groupId);
-    var scienceGroup = groupId === 'science' ||
-      ['science-physics','science-chemistry','science-biology','science-environmental'].includes(groupId);
+    var groupId = printCorrectionScienceGroupId(
+      row && row.groupId, row && (row.subjectKey || row.subjectLabel || row.examLabel || row.subject)
+    );
+    var scienceGroup = ['science','science-physics','science-chemistry','science-biology','science-environmental','science-unclassified'].includes(groupId);
     if (!scienceGroup) return true;
     var role = printScienceTeacherSpecialtyRole(teacher);
     if (!role) return false;
@@ -449,8 +470,6 @@
     var primary = val(row && (row.subjectKey || row.subjectLabel || row.examLabel || row.subject));
     var primarySubject = typeof normalizeTeacherExamSubject === 'function'
       ? normalizeTeacherExamSubject(primary) : primary;
-    if (primarySubject === 'العلوم' ||
-        primarySubject === 'العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)') return true;
     var primaryRole = roleForSubject(primarySubject);
     if (primaryRole) return primaryRole === role;
 
@@ -2616,15 +2635,13 @@
     // its current saved decision (including "none"/pending) always takes priority.
     function rowSignatures(row) {
       if (!row || typeof row !== 'object') return [];
-      var rawGroup = val(row.groupId);
-      var group = ['science-physics','science-chemistry','science-biology','science-environmental']
-        .includes(rawGroup) ? 'science' : rawGroup;
-      var stages = Array.isArray(row.stageIds) && row.stageIds.length
-        ? row.stageIds.map(String).sort().join('+')
-        : val(row.stageId);
       var rawSubject = val(row.subjectKey || row.subjectLabel || row.examLabel || row.subject);
       var subject = typeof normalizeTeacherExamSubject === 'function'
         ? normalizeTeacherExamSubject(rawSubject) : rawSubject;
+      var group = printCorrectionScienceGroupId(row.groupId, subject);
+      var stages = Array.isArray(row.stageIds) && row.stageIds.length
+        ? row.stageIds.map(String).sort().join('+')
+        : val(row.stageId);
       var examId = val(row.examId || row.examKey);
       var examDate = dateKey(row.examDate || '');
       var signatures = [];
@@ -2916,11 +2933,9 @@
     correctionRows.forEach(function (row) {
       var date = dateKey(row.releaseDate || row.savedReleaseDate || row.date);
       var rawGroupId = val(row.groupId);
-      var legacyScienceGroupIds = ['science-physics','science-chemistry','science-biology','science-environmental'];
-      // Older approved snapshots used one group ID per Science specialty. The
-      // current release validator uses the unified "science" cohort ID.
-      var groupId = legacyScienceGroupIds.includes(rawGroupId) ? 'science' : rawGroupId;
       var subjectFallback = val(row.subjectKey || row.subjectLabel || row.examLabel || row.subject);
+      var groupId = printCorrectionScienceGroupId(rawGroupId, subjectFallback);
+      var legacyScienceGroupIds = ['science','science-physics','science-chemistry','science-biology','science-environmental'];
       var sourceKeys = Array.isArray(row.subjectMatchKeys) ? row.subjectMatchKeys.filter(Boolean) : [];
       if (!sourceKeys.length && Array.isArray(row.matchSubjects)) sourceKeys = row.matchSubjects.filter(Boolean);
       if (!sourceKeys.length && subjectFallback) sourceKeys = [subjectFallback];

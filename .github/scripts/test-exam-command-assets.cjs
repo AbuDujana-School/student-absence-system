@@ -92,7 +92,7 @@ const cloudScriptHref = './exam-command-cloud.js?v=20261225-five-minute-access-p
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261221-daily-free-candidates-1';
 const movementEngineScriptHref = './exam-command-assignment-movement-engine.js?v=20261222-cross-duty-rotation-1';
-const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261222-cross-duty-rotation-2';
+const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261226-baseline-violations-1';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261224-floor-monitor-reserve-checklist-1';
 const reserveManagerScriptHref = './exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1';
 const pdfEngineScriptHref = './assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1';
@@ -550,7 +550,7 @@ assert.ok(html.includes('src="' + interactiveEditorScriptHref + '"'),
 assert.ok(sw.includes("'" + interactiveEditorScriptHref + "'") &&
   sw.includes("'" + officialPrintCenterScriptHref + "'"),
   'The Service Worker must precache the exact versioned editor and print assets loaded by Exam Control');
-assert.match(sw, /const CACHE_NAME = 'abudujana-app-v403';/,
+assert.match(sw, /const CACHE_NAME = 'abudujana-app-v404';/,
   'The app-shell cache must advance when versioned Exam Control assets change');
 assert.ok(html.includes('لجنتين أو أكثر في اليوم نفسه') &&
   html.includes('التوزيع الجديد لا يسمح بهذا الاستثناء'),
@@ -871,10 +871,10 @@ assert.match(rules, /const rawSubjectKeys = isTrackSubject[\s\S]*?\),\s*subjectL
   'The actual exam subject must always remain among beneficiary match keys even when legacy subjKeys omit it.');
 assert.match(rules, /const configuredGroups = this\.getGradingGroupsForExam\(\{\s*subject: subjectKey\s*\}\)/,
   'The actual exam subject alone must trigger a release; beneficiary subject keys must not become triggers.');
-assert.match(rules, /const legacyScienceGroupsBySubject = \{[\s\S]*?'الفيزياء': \['science-physics'\][\s\S]*?'الكيمياء': \['science-chemistry'\][\s\S]*?'العلوم البيئية': \['science-environmental','science-biology'\]/,
-  'Approved legacy Science specialty decision keys must remain readable after the directory groups are unified.');
-assert.match(rules, /const specialtyKey = row\.groupId === 'science' && row\.releaseScope[\s\S]*?normalizeKey\(row\.subjectKey \|\| row\.subjectLabel/,
-  'Science specialty release decisions must retain independent consecutive-day validation after group unification.');
+assert.match(rules, /const legacyScienceGroupsBySubject = \{[\s\S]*?'الفيزياء': \['science','science-physics'\][\s\S]*?'الكيمياء': \['science','science-chemistry'\][\s\S]*?'الأحياء': \['science','science-biology'\][\s\S]*?'العلوم البيئية': \['science','science-environmental','science-biology'\]/,
+  'Previously saved subject-specific Science correction decisions must remain readable after cohort separation.');
+assert.match(rules, /const key = String\(row\.groupId \|\| ''\) \+ '\\|' \+ String\(row\.stageId \|\| ''\)/,
+  'Consecutive-day validation must follow correction cohort and stage; Biology and Environmental Science share one cohort.');
 assert.match(rules, /const hasApprovedLegacyBiologyRelease = !!\([\s\S]*?decisions\[legacyBiologyKey\][\s\S]*?status === 'release'[\s\S]*?\)/,
   'Biology may only retain a release from an already-approved legacy decision; it must not become a new trigger.');
 assert.match(rules, /legacyBiologyOnly \? 'legacy-biology'/,
@@ -1539,7 +1539,7 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v403['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v404['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
 assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v254['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
@@ -1958,7 +1958,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261225-five-minute-hom
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v403['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v404['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 
@@ -2733,6 +2733,8 @@ assert.ok(officialPrintCenter.includes('function printScienceTeacherSpecialtyRol
   officialPrintCenter.includes('function printCorrectionRowMatchesTeacherSpecialty(teacher, row)') &&
   officialPrintCenter.includes("if (subject === 'الفيزياء') return 'physics';") &&
   officialPrintCenter.includes("if (subject === 'الكيمياء') return 'chemistry';") &&
+  officialPrintCenter.includes("if (directoryGroup === 'science-biology') return 'biology';") &&
+  officialPrintCenter.includes("if (directoryGroup === 'science-environmental') return 'environment';") &&
   officialPrintCenter.includes("if (subject === 'الأحياء' || subject === 'العلوم البيئية') return 'biology';") &&
   officialPrintCenter.includes('function roleForSubject(value)') &&
   officialPrintCenter.includes('subjectMatchKeys') &&
