@@ -160,7 +160,10 @@ DO $ BEGIN
  THEN RAISE EXCEPTION 'Expected an automatic disabled pause before maintenance override'; END IF;
 END $;
 SELECT private.pause_teacher_lesson_notification_cron_for_maintenance();
+-- Re-enable the job externally; the next setting event must re-assert maintenance.
+SELECT cron.alter_job(3,active:=true);
 SET ROLE service_role;
+UPDATE public.school_settings SET value='{"enabled":false,"updated_at":"maintenance-check"}' WHERE key='teacher_lesson_notifications';
 UPDATE public.school_settings SET value='{"enabled":true}' WHERE key='teacher_lesson_notifications';
 RESET ROLE;
 DO $ BEGIN
