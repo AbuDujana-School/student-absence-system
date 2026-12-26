@@ -148,9 +148,16 @@ async function getAccess(principal: Principal) {
   if (!teacherBackedPrincipal) {
     return { can_view: false, can_manage: false, is_general_admin: false };
   }
-  const legacy = await readTeacherAccess(principal.name);
   const controlGrant = readExamPermission(principal, "examFinalControl");
   const viewGrant = readExamPermission(principal, "examFinalView");
+  // Explicit live grants override the legacy ledger. Only read that ledger
+  // when at least one effective decision still depends on it. This skips a
+  // redundant RPC without caching grants or weakening the session/freeze gates.
+  const requiresLegacyAccess = controlGrant === null ||
+    (controlGrant === false && viewGrant === null);
+  const legacy = requiresLegacyAccess
+    ? await readTeacherAccess(principal.name)
+    : { can_manage: false, can_view: false };
   const canManage = controlGrant === null ? legacy.can_manage === true : controlGrant;
   const canView = canManage || (viewGrant === null ? legacy.can_view === true : viewGrant);
   return {
