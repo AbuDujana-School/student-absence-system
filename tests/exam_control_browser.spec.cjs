@@ -421,6 +421,8 @@ async function openExam(page, options = {}) {
     const contentType = extension === ".html" ? "text/html; charset=utf-8"
       : extension === ".js" ? "application/javascript; charset=utf-8"
       : extension === ".css" ? "text/css; charset=utf-8"
+      : extension === ".woff2" ? "font/woff2"
+      : extension === ".woff" ? "font/woff"
       : "application/octet-stream";
     return route.fulfill({ status: 200, contentType, body: fs.readFileSync(safePath) });
   });
@@ -7437,7 +7439,7 @@ test("all populated official reports download PDF files on a mobile viewport", a
       diagnostic.popupRuntimeErrors = popupRuntimeErrors;
       diagnostic.popupRuntimeRequests = popupRuntimeRequests;
       diagnostic.routedAppAssetRequests = calls.appAssetRequests.filter(item =>
-        item.url.includes("html2pdf") || item.url.includes("/assets/vendor/") || item.url.includes(".woff2")
+        item.url.includes("html2pdf") || item.url.includes("/assets/vendor/") || item.url.includes("/assets/fonts/noto-sans-arabic/") || item.url.includes(".woff2")
       ).slice(-30);
       if (pdfPreviewPopup && !pdfPreviewPopup.isClosed()) {
         try {
