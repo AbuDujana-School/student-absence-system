@@ -128,11 +128,101 @@ BEGIN
 
   IF p_since IS NULL OR btrim(p_since) = '' THEN
     v_reason := 'missing_cursor';
+  ELSIF p_since !~ '^[0-9]{1,20}
+
+  IF v_reason IS NULL AND v_since_cursor < v_baseline_cursor THEN
+    v_reason := 'cursor_before_feed';
+  ELSIF v_reason IS NULL AND v_since_cursor > v_safe_cursor THEN
+    v_reason := 'invalid_future_cursor';
+  END IF;
+
+  IF v_reason IS NOT NULL THEN
+    RETURN jsonb_build_object(
+      'cursor', v_safe_cursor::text,
+      'reset_required', true,
+      'reason', v_reason,
+      'count', 0,
+      'has_more', false,
+      'changes', '[]'::jsonb
+    );
+  END IF;
+
+  -- Only transactions with IDs lower than snapshot xmin are known to have
+  -- completed before this snapshot. Keep the boundary transaction itself
+  -- for the next call (>= cursor), so an in-flight transaction cannot vanish
+  -- behind the cursor if it commits after this request returns.
+  WITH matched AS MATERIALIZED (
+    SELECT c.id, c.transaction_id, c.table_name, c.operation, c.record_id,
+      c.old_record_key, c.new_record_key,
+      c.old_class_name, c.new_class_name,
+      c.old_student_name, c.new_student_name, c.changed_at
+    FROM private.app_sync_changes_v2 c
+    WHERE c.transaction_id >= v_since_cursor
+      AND c.transaction_id < v_safe_cursor
+      AND (
+        (c.table_name = 'students' AND (
+          c.old_class_name = ANY(COALESCE(p_student_classes, ARRAY[]::text[]))
+          OR c.new_class_name = ANY(COALESCE(p_student_classes, ARRAY[]::text[]))
+        ))
+        OR
+        (c.table_name = 'attendance' AND (
+          c.old_class_name = ANY(COALESCE(p_attendance_classes, ARRAY[]::text[]))
+          OR c.new_class_name = ANY(COALESCE(p_attendance_classes, ARRAY[]::text[]))
+        ))
+        OR
+        (c.table_name = 'behaviors' AND (
+          c.old_class_name = ANY(COALESCE(p_behavior_classes, ARRAY[]::text[]))
+          OR c.new_class_name = ANY(COALESCE(p_behavior_classes, ARRAY[]::text[]))
+        ))
+      )
+    ORDER BY c.transaction_id, c.id
+    LIMIT v_limit + 1
+  ),
+  stats AS (SELECT count(*)::integer AS total FROM matched),
+  page AS (SELECT * FROM matched ORDER BY transaction_id, id LIMIT v_limit)
+  SELECT stats.total,
+    CASE WHEN stats.total > v_limit THEN '[]'::jsonb
+      ELSE COALESCE(
+        jsonb_agg(jsonb_build_object(
+          'id', page.id,
+          'transaction_id', page.transaction_id::text,
+          'table_name', page.table_name,
+          'operation', page.operation,
+          'record_id', page.record_id,
+          'old_record_key', page.old_record_key,
+          'new_record_key', page.new_record_key,
+          'old_class_name', page.old_class_name,
+          'new_class_name', page.new_class_name,
+          'old_student_name', page.old_student_name,
+          'new_student_name', page.new_student_name,
+          'changed_at', page.changed_at
+        ) ORDER BY page.transaction_id, page.id) FILTER (WHERE page.id IS NOT NULL),
+        '[]'::jsonb
+      )
+    END
+  INTO v_count, v_changes
+  FROM stats LEFT JOIN page ON true
+  GROUP BY stats.total;
+
+  RETURN jsonb_build_object(
+    'cursor', v_safe_cursor::text,
+    'reset_required', v_count > v_limit,
+    'reason', CASE WHEN v_count > v_limit THEN 'change_limit_exceeded' ELSE null END,
+    'count', LEAST(v_count, v_limit),
+    'has_more', v_count > v_limit,
+    'changes', v_changes
+  );
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.get_app_sync_change_feed_v2(text, text[], text[], text[], integer)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.get_app_sync_change_feed_v2(text, text[], text[], text[], integer)
+  TO service_role;
+ THEN
+    v_reason := 'invalid_cursor';
   ELSE
     BEGIN
-      IF p_since !~ '^[0-9]{1,20}$' THEN
-        RAISE invalid_text_representation;
-      END IF;
       v_since_cursor := p_since::xid8;
     EXCEPTION
       WHEN invalid_text_representation OR numeric_value_out_of_range THEN
