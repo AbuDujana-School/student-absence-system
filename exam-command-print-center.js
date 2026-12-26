@@ -4579,7 +4579,22 @@
         engineContext:'report-iframe',
         sameDocument:printableRoot.ownerDocument === doc,
         htmlLength:String(printableRoot.outerHTML || '').length,
-        textLength:String(printableRoot.textContent || '').trim().length
+        textLength:String(printableRoot.textContent || '').trim().length,
+        matrixSnapshot:kind === 'matrix' ? (function () {
+          var firstPage = printableRoot.querySelector('.om-page');
+          var text = String(printableRoot.textContent || '');
+          return {
+            pages:printableRoot.querySelectorAll('.om-page').length,
+            dateHeaders:firstPage
+              ? Array.prototype.slice.call(firstPage.querySelectorAll('thead .day-head')).map(function (header) {
+                  return String(header.textContent || '').trim();
+                })
+              : [],
+            hasGrade12:text.includes('الصفوف: 9 - 10 - 11 - 12'),
+            hasReportTitle:text.includes('كشف توزيع المراقبين'),
+            referenceRows:firstPage ? firstPage.querySelectorAll('.om-reference-table tbody tr').length : 0
+          };
+        })() : null
       };
       if (pollTimer !== null) { root.clearInterval(pollTimer); pollTimer = null; }
       var fontPromise = doc.fonts && doc.fonts.ready ? doc.fonts.ready : Promise.resolve();
