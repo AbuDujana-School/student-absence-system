@@ -51,9 +51,9 @@ Deno.test("manifest normalization accepts the complete seven-table revision map"
 });
 
 Deno.test("manifest normalization retains only the supported delta capability marker", () => {
-  const supported = logic.normalize({ ...baseline, __sync: { delta_version: 1 } });
+  const supported = logic.normalize({ ...baseline, __sync: { delta_version: 1, scope_revision: 1 } });
   const unknown = logic.normalize({ ...baseline, __sync: { delta_version: 2, extra: true } });
-  assert(supported?.__sync?.delta_version === 1, "Supported delta marker must be retained");
+  assert(supported?.__sync?.delta_version === 1 && supported.__sync.scope_revision === 1, "Supported delta and scope markers must be retained");
   assert(unknown?.__sync === undefined, "Unknown protocol versions must remain on the legacy sync path");
 });
 
@@ -321,7 +321,7 @@ Deno.test("cloud refresh uses a manifest gate and guards every full-table reques
   const manifestErrorGuard = load.indexOf("if (offlineSnapshotAvailable && lastLoadedCloudManifest && !manifestRpcMissing)");
   const tableFetchSetup = load.indexOf("const shouldLoad =");
   assert(manifestErrorGuard >= 0 && manifestErrorGuard < tableFetchSetup, "Transient manifest failures must return before full-table request setup");
-  const noChangeStart = load.indexOf("if (nextManifest && changedTables.length === 0)");
+  const noChangeStart = load.indexOf("if (nextManifest && changedTables.length === 0 && !scopeRevisionChanged)");
   const noChangeEnd = load.indexOf("const shouldLoad =", noChangeStart);
   assert(noChangeStart >= 0 && noChangeEnd > noChangeStart, "No-change branch must return before table fetch setup");
   assert(!load.slice(noChangeStart, noChangeEnd).includes("fetchAllPaginated("), "No-change refresh must not download any school table");
@@ -489,7 +489,7 @@ Deno.test("a scope-only revision runs the delta check rather than taking the no-
     "A changed scope source must trigger authenticated delta scope verification");
   assert(load.includes("changedTables.length === 0 && !scopeRevisionChanged"),
     "The no-change return may only run after confirming the scope revision is unchanged");
-  assert(load.includes("!Number.isSafeInteger(scopeRevision) || scopeRevision < 1"),
+  assert(html.includes("if (!Number.isSafeInteger(scopeRevision) || scopeRevision < 1) return null;"),
     "An incomplete scope manifest must fail closed rather than activate delta");
 });
 
