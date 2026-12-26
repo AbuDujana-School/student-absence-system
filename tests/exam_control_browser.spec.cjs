@@ -17435,139 +17435,49 @@ test("Pass 5 2-Opt never worsens the unique monitoring-day spread", async () => 
 });
 
 
-test("Science trigger subjects retain independent decisions while Biology remains a beneficiary-only subject", async ({ page }) => {
+test("legacy generic Science labels never create a correction cohort", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   const result = await page.evaluate(() => {
-    state.examStages = [{ id: "grade9", label: "تاسع", sortOrder: 9 }];
-    state.gradingReleaseDecisions = {};
-    const triggerSubjects = ["الفيزياء", "الكيمياء", "العلوم البيئية"];
-    const examDates = ["2033/06/01", "2033/06/02", "2033/06/04"];
-    const releaseDates = ["2033/06/07", "2033/06/09", "2033/06/13"];
-    const records = triggerSubjects.map((subject, index) => ({
-      uid: "science-trigger-" + index,
-      examId: "science-trigger-" + index,
-      stageId: "grade9",
-      grade: "تاسع",
-      date: examDates[index],
-      day: ["الأربعاء", "الخميس", "السبت"][index],
-      startMin: 480,
-      endMin: 600,
-      hours: 2,
-      subject,
-      subjKeys: [subject]
-    }));
-    const biologyRecord = {
-      uid: "biology-beneficiary-only",
-      examId: "biology-beneficiary-only",
-      stageId: "grade9",
-      grade: "تاسع",
-      date: "2033/06/03",
-      day: "الجمعة",
-      startMin: 480,
-      endMin: 600,
-      hours: 2,
-      subject: "الأحياء",
-      subjKeys: ["الأحياء"]
-    };
+    const legacyLabels = [
+      "العلوم",
+      "العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)",
+      "علوم شاملة"
+    ];
     const teachers = [
-      { id: "physics-teacher", subject: "الفيزياء", directoryGroup: "science-physics", stageIds: ["grade9"] },
-      { id: "chemistry-teacher", subject: "الكيمياء", directoryGroup: "science-chemistry", stageIds: ["grade9"] },
-      { id: "biology-teacher", subject: "الأحياء", directoryGroup: "science-biology", stageIds: ["grade9"] },
-      { id: "environment-teacher", subject: "العلوم البيئية", directoryGroup: "science-environmental", stageIds: ["grade9"] }
+      { id:"physics", subject:"الفيزياء", directoryGroup:"science-physics", stageIds:["grade9"] },
+      { id:"chemistry", subject:"الكيمياء", directoryGroup:"science-chemistry", stageIds:["grade9"] },
+      { id:"biology", subject:"الأحياء", directoryGroup:"science-biology", stageIds:["grade9"] }
     ];
-    const initial = ConstraintValidator.buildReleaseMap(
-      [...records, biologyRecord],
-      teachers
+    const normalized = legacyLabels.map(normalizeTeacherExamSubject);
+    const triggerGroups = legacyLabels.map(subject =>
+      ConstraintValidator.getGradingGroupsForExam({ subject }).map(group=>group.groupId)
     );
-    const triggerRows = triggerSubjects.map(subject =>
-      initial.scheduleRows.find(item => item.examId === records[triggerSubjects.indexOf(subject)].examId &&
-        item.subjectLabel === subject)
-    );
-    const biologyRows = initial.scheduleRows.filter(item =>
-      item.examId === biologyRecord.examId && item.subjectLabel === "الأحياء"
-    );
-    if (triggerRows.some(row => !row)) return { allTriggerRowsFound: false };
-
-    state.gradingReleaseDecisions = Object.fromEntries(triggerRows.map((row, index) =>
-      [row.key, { status: "release", date: releaseDates[index] }]
-    ));
-    const plan = ConstraintValidator.buildReleaseMap([...records, biologyRecord], teachers);
-    const rows = triggerSubjects.map(subject =>
-      plan.scheduleRows.find(item => item.subjectLabel === subject)
-    );
-    const independentDecisions = rows.every((row, index) =>
-      row && row.policyLocked === false && row.status === "released" &&
-      row.releaseDate === releaseDates[index]
-    );
-    // Specialty papers release only their own teachers plus Biology beneficiaries.
-    // The Biology exam itself remains non-triggering; unified Science alone
-    // releases the complete cohort.
-    const expectedByTeacher = [
-      [releaseDates[0]],
-      [releaseDates[1]],
-      releaseDates,
-      [releaseDates[2]]
-    ];
-    const teacherPoolsMatchApprovedDates = teachers.every((teacher,index) =>
-      [...releaseDates, "2033/06/14"].every(date =>
-        ConstraintValidator.isGradingReleaseDay(teacher, date, plan.releaseMap) ===
-          expectedByTeacher[index].includes(date)
-      )
-    );
-    const teacherCountsMatchSubjectPools = rows.every(row =>
-      row.teacherCount === 2
-    );
-
-    // A combined science paper is one actual trigger and one administrator
-    // decision for the same shared Science cohort.
-    const combinedSubject = "العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)";
-    const combinedRecord = {
-      uid: "combined-science-release",
-      examId: "combined-science-release",
-      stageId: "grade9",
-      grade: "تاسع",
-      date: "2033/06/05",
-      day: "الأحد",
-      startMin: 480,
-      endMin: 600,
-      hours: 2,
-      subject: combinedSubject,
-      subjKeys: [combinedSubject]
-    };
-    const combinedInitial = ConstraintValidator.buildReleaseMap([combinedRecord], teachers);
-    const combinedRow = combinedInitial.scheduleRows[0];
-    state.gradingReleaseDecisions = {
-      [combinedRow.key]: { status: "release", date: "2033/06/14" }
-    };
-    const combinedPlan = ConstraintValidator.buildReleaseMap([combinedRecord], teachers);
-    const combinedDecisionIsSingleAndComplete =
-      combinedPlan.scheduleRows.length === 1 &&
-      combinedPlan.scheduleRows[0].groupId === "science" &&
-      combinedPlan.scheduleRows[0].teacherCount === teachers.length &&
-      teachers.every(teacher =>
-        ConstraintValidator.isGradingReleaseDay(teacher, "2033/06/14", combinedPlan.releaseMap)
-      );
-
+    const records = legacyLabels.map((subject,index)=>({
+      uid:"legacy-broad-science-"+index,
+      examId:"legacy-broad-science-"+index,
+      stageId:"grade9",grade:"تاسع",
+      date:["2034/01/02","2034/01/03","2034/01/04"][index],
+      startMin:480,endMin:600,hours:2,subject,subjKeys:[subject]
+    }));
+    const plan = ConstraintValidator.buildReleaseMap(records,teachers);
     return {
-      allRowsFound: rows.every(Boolean),
-      eachDecisionIsIndependent: independentDecisions,
-      teacherPoolsMatchApprovedDates,
-      teacherCountsMatchSubjectPools,
-      combinedPaperKeepsAllScienceGroups: combinedDecisionIsSingleAndComplete,
-      combinedTeachersShareApprovedDate: teachers.every(teacher =>
-        ConstraintValidator.isGradingReleaseDay(teacher, "2033/06/14", combinedPlan.releaseMap)
-      )
+      normalized,
+      triggerGroups,
+      generatedScienceRows:plan.scheduleRows.filter(row=>String(row.groupId||"").startsWith("science-")).length,
+      releaseMapDates:Object.keys(plan.releaseMap||{}).length
     };
   });
-  expect(result.allRowsFound).toBe(true);
-  expect(result.eachDecisionIsIndependent).toBe(true);
-  expect(result.teacherPoolsMatchApprovedDates).toBe(true);
-  expect(result.teacherCountsMatchSubjectPools).toBe(true);
-  expect(result.combinedPaperKeepsAllScienceGroups).toBe(true);
-  expect(result.combinedTeachersShareApprovedDate).toBe(true);
+  expect(result.normalized).toEqual([
+    "غير محدد (يلزم تحديد التخصص)",
+    "غير محدد (يلزم تحديد التخصص)",
+    "غير محدد (يلزم تحديد التخصص)"
+  ]);
+  expect(result.triggerGroups).toEqual([[],[],[]]);
+  expect(result.generatedScienceRows).toBe(0);
+  expect(result.releaseMapDates).toBe(0);
 });
- 
+
 test("all Grade 9–12 teachers share invigilation while correction-release scope stays stage-specific", async ({ page }) => {
   const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
@@ -26103,8 +26013,8 @@ test("legacy approved Science correction keys remain visible in the general teac
     decision("legacy-physics-exam", "الفيزياء", "science-physics", "2026/12/29"),
     decision("legacy-chemistry-exam", "الكيمياء", "science-chemistry", "2026/12/28"),
     // Environmental Science was previously persisted under the Biology cohort ID.
-    decision("legacy-environment-exam", "العلوم البيئية", "science-biology", "2026/12/27"),
-    // Honor an already-approved Biology row, but do not make Biology a new trigger.
+    decision("legacy-environment-exam", "العلوم البيئية", "science-biology", "2026/12/28"),
+    // Biology is now an explicit correction trigger within the Biology cohort.
     decision("legacy-biology-exam", "الأحياء", "science-biology", "2026/12/24"),
     decision("legacy-national-exam", "هذا وطني", "social", "2026/12/21")
   ]);
@@ -26151,10 +26061,10 @@ test("legacy approved Science correction keys remain visible in the general teac
         environmentUnaffected: !released("legacy-environment-teacher", "2026/12/28")
       },
       environment: {
-        own: released("legacy-environment-teacher", "2026/12/27"),
-        biologyBeneficiary: released("legacy-biology-teacher", "2026/12/27"),
-        physicsUnaffected: !released("legacy-physics-teacher", "2026/12/27"),
-        chemistryUnaffected: !released("legacy-chemistry-teacher", "2026/12/27")
+        own: released("legacy-environment-teacher", "2026/12/28"),
+        biologyBeneficiary: released("legacy-biology-teacher", "2026/12/28"),
+        physicsUnaffected: !released("legacy-physics-teacher", "2026/12/28"),
+        chemistryUnaffected: !released("legacy-chemistry-teacher", "2026/12/28")
       },
       biology: {
         own: released("legacy-biology-teacher", "2026/12/24"),
@@ -26169,28 +26079,28 @@ test("legacy approved Science correction keys remain visible in the general teac
     };
   });
   expect(result.rows["legacy-physics-exam"]).toMatchObject({
-    status: "released", date: "2026/12/29", groupId: "science", scope: "science-specialty"
+    status: "released", date: "2026/12/29", groupId: "science-physics", scope: "science-specialty"
   });
   expect(result.rows["legacy-chemistry-exam"]).toMatchObject({
-    status: "released", date: "2026/12/28", groupId: "science", scope: "science-specialty"
+    status: "released", date: "2026/12/28", groupId: "science-chemistry", scope: "science-specialty"
   });
   expect(result.rows["legacy-environment-exam"]).toMatchObject({
-    status: "released", date: "2026/12/27", groupId: "science", scope: "science-specialty"
+    status: "released", date: "2026/12/28", groupId: "science-biology", scope: "science-specialty"
   });
   expect(result.rows["legacy-biology-exam"]).toMatchObject({
-    status: "released", date: "2026/12/24", groupId: "science", scope: "legacy-biology"
+    status: "released", date: "2026/12/24", groupId: "science-biology", scope: "science-specialty"
   });
   expect(result.rows["legacy-national-exam"]).toMatchObject({
     status: "released", date: "2026/12/21", groupId: "social"
   });
   expect(result.physics).toEqual({
-    own: true, biologyBeneficiary: true, chemistryUnaffected: true, environmentUnaffected: true
+    own: true, biologyBeneficiary: false, chemistryUnaffected: true, environmentUnaffected: true
   });
   expect(result.chemistry).toEqual({
-    own: true, biologyBeneficiary: true, physicsUnaffected: true, environmentUnaffected: true
+    own: true, biologyBeneficiary: false, physicsUnaffected: true, environmentUnaffected: true
   });
   expect(result.environment).toEqual({
-    own: true, biologyBeneficiary: true, physicsUnaffected: true, chemistryUnaffected: true
+    own: false, biologyBeneficiary: true, physicsUnaffected: true, chemistryUnaffected: true
   });
   expect(result.biology).toEqual({
     own: true, physicsUnaffected: true, chemistryUnaffected: true, environmentUnaffected: true
@@ -26201,8 +26111,8 @@ test("legacy approved Science correction keys remain visible in the general teac
   expect(result.directoryGroupDays).toEqual({
     physics: ["2026/12/29"],
     chemistry: ["2026/12/28"],
-    biology: ["2026/12/24","2026/12/27","2026/12/28","2026/12/29"],
-    environment: ["2026/12/27"],
+    biology: ["2026/12/24","2026/12/28"],
+    environment: [],
     social: ["2026/12/21"]
   });
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
