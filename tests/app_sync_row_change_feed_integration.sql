@@ -132,8 +132,14 @@ BEGIN
 
   IF v_student_move IS NULL
      OR jsonb_typeof(v_student_move->'record_id') <> 'string'
-     OR v_student_move->>'record_id' !~ '^[0-9]+
-
+     OR v_student_move->>'record_id' = ''
+     OR v_student_move->>'record_id' ~ '[^0-9]'
+     OR v_student_move->>'old_class_name' <> '__sync_feed_probe__A'
+     OR v_student_move->>'new_class_name' <> '__sync_feed_probe__B'
+     OR v_student_move->>'old_student_name' <> '__sync_feed_probe__Student'
+     OR v_student_move->>'new_student_name' <> '__sync_feed_probe__Student New' THEN
+    RAISE EXCEPTION 'Student move must preserve a decimal text ID and old/new identity keys';
+  END IF;
   SELECT item INTO v_attendance_delete
   FROM jsonb_array_elements(v_feed->'changes') item
   WHERE item->>'table_name'='attendance' AND item->>'operation'='DELETE'
