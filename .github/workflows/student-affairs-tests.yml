@@ -1038,10 +1038,19 @@ jobs:
           psql "postgres://postgres:postgres@localhost:5432/app_sync_test" -v ON_ERROR_STOP=1 -f supabase/migrations/20261119001000_harden_sync_manifest_access.sql
           psql "postgres://postgres:postgres@localhost:5432/app_sync_test" -v ON_ERROR_STOP=1 -f supabase/migrations/20261226090000_app_sync_row_change_feed.sql
           psql "postgres://postgres:postgres@localhost:5432/app_sync_test" -v ON_ERROR_STOP=1 -f supabase/migrations/20261226100000_app_sync_delta_capability_manifest.sql
-      - name: Verify revision manifest and private row-change feed isolation
+          psql "postgres://postgres:postgres@localhost:5432/app_sync_test" -v ON_ERROR_STOP=1 -f supabase/migrations/20261226110000_app_sync_transaction_safe_cursor.sql
+      - name: Verify revision manifest and transaction-safe private row-change feed isolation
         run: |
           psql "postgres://postgres:postgres@localhost:5432/app_sync_test" -v ON_ERROR_STOP=1 -f tests/app_sync_revision_manifest_integration.sql
           psql "postgres://postgres:postgres@localhost:5432/app_sync_test" -v ON_ERROR_STOP=1 -f tests/app_sync_row_change_feed_integration.sql
+      - name: Verify transaction-safe cursor with a delayed commit
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGUSER: postgres
+          PGPASSWORD: postgres
+          PGDATABASE: app_sync_test
+        run: bash tests/app_sync_change_feed_long_transaction.sh
 
   browser-readers:
     name: Chromium isolated analytics, supervision, and notice preview
