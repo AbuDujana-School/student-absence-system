@@ -36,6 +36,13 @@ const baseline = {
   school_settings: 1,
   duty_reports: 1
 };
+const syncBase = {
+  ...baseline,
+  __sync: {
+    scope_revision: "1",
+    change_cursors: { students: "0", attendance: "0", behaviors: "0" }
+  }
+};
 
 Deno.test("manifest normalization accepts the complete seven-table revision map", () => {
   const result = logic.normalize(baseline);
@@ -63,34 +70,34 @@ Deno.test("first load always fetches all seven tables", () => {
 });
 
 Deno.test("unchanged manifest produces no table downloads", () => {
-  logic.setPrevious({ ...baseline });
-  const changed = logic.changed({ ...baseline }, true);
+  logic.setPrevious({ ...syncBase });
+  const changed = logic.changed({ ...syncBase }, true);
   assert(changed.length === 0, "No revision changes must produce an empty download list");
 });
 
 Deno.test("a single attendance revision downloads only attendance", () => {
-  logic.setPrevious({ ...baseline });
-  const changed = logic.changed({ ...baseline, attendance: 2 }, true);
+  logic.setPrevious({ ...syncBase });
+  const changed = logic.changed({ ...syncBase, attendance: 2 }, true);
   assert(changed.length === 1 && changed[0] === "attendance", "Attendance-only change must not download unrelated tables");
 });
 
 Deno.test("a class revision also refreshes the coupled student roster", () => {
-  logic.setPrevious({ ...baseline });
-  const changed = logic.changed({ ...baseline, classes: 2 }, true);
+  logic.setPrevious({ ...syncBase });
+  const changed = logic.changed({ ...syncBase, classes: 2 }, true);
   assert(changed.length === 2, "Class changes must refresh two coupled datasets");
   assert(changed.includes("classes") && changed.includes("students"), "Class changes must refresh both classes and students");
 });
 
 Deno.test("multiple changed revisions download only the changed datasets", () => {
-  logic.setPrevious({ ...baseline });
-  const changed = logic.changed({ ...baseline, teachers: 3, behaviors: 2, duty_reports: 4 }, true);
+  logic.setPrevious({ ...syncBase });
+  const changed = logic.changed({ ...syncBase, teachers: 3, behaviors: 2, duty_reports: 4 }, true);
   assert(changed.length === 3, "Only three changed datasets must be downloaded");
   assert(["teachers", "behaviors", "duty_reports"].every(table => changed.includes(table)), "All and only changed datasets must be selected");
 });
 
 Deno.test("a missing cached manifest safely forces a full refresh", () => {
   logic.setPrevious(null);
-  const changed = logic.changed({ ...baseline, attendance: 8 }, true);
+  const changed = logic.changed({ ...syncBase, attendance: 8 }, true);
   assert(changed.length === 7, "A snapshot without a trusted manifest must force full synchronization");
 });
 
@@ -156,9 +163,9 @@ Deno.test("local edits made during cloud requests are recaptured before replacin
 
 
 Deno.test("localStorage fallback refreshes truncated attendance and behavior datasets", () => {
-  logic.setPrevious({ ...baseline });
+  logic.setPrevious({ ...syncBase });
   logic.setLocalStorageFallback(true);
-  const changed = logic.changed({ ...baseline }, true);
+  const changed = logic.changed({ ...syncBase }, true);
   logic.setLocalStorageFallback(false);
   assert(changed.length === 2, "Fallback cache must refresh only the two intentionally truncated datasets");
   assert(changed.includes("attendance") && changed.includes("behaviors"), "Attendance and behavior history must be fully refreshed");
@@ -195,19 +202,19 @@ Deno.test("transient manifest failure preserves local edits and blocks stale clo
 });
 
 Deno.test("opening admin records center does not re-read unchanged source datasets", () => {
-  logic.setPrevious({ ...baseline });
+  logic.setPrevious({ ...syncBase });
   logic.setLocalStorageFallback(false);
   logic.setAdminRecordsCenterOpen(true);
-  const changed = logic.changed({ ...baseline }, true);
+  const changed = logic.changed({ ...syncBase }, true);
   logic.setAdminRecordsCenterOpen(false);
   assert(changed.length === 0, "An open records center must not force downloads when the manifest is unchanged");
 });
 
 Deno.test("admin records center follows source revisions without downloading unrelated datasets", () => {
-  logic.setPrevious({ ...baseline });
+  logic.setPrevious({ ...syncBase });
   logic.setLocalStorageFallback(false);
   logic.setAdminRecordsCenterOpen(true);
-  const changed = logic.changed({ ...baseline, attendance: 2 }, true);
+  const changed = logic.changed({ ...syncBase, attendance: 2 }, true);
   logic.setAdminRecordsCenterOpen(false);
   assert(changed.length === 1 && changed[0] === "attendance",
     "Only the source table with a changed revision must be re-read while the records center is open");
@@ -215,53 +222,136 @@ Deno.test("admin records center follows source revisions without downloading unr
 
 
 Deno.test("empty schoolwide local roster forces a student refresh even when revisions are unchanged", () => {
-  logic.setPrevious({ ...baseline });
+  logic.setPrevious({ ...syncBase });
   logic.setLocalStorageFallback(false);
   logic.setAdminRecordsCenterOpen(false);
   logic.setActiveUser({ type: "admin", adminScope: "general", name: "مدير النظام العام" });
   logic.setRoster({});
-  const changed = logic.changed({ ...baseline }, true);
+  const changed = logic.changed({ ...syncBase }, true);
   assert(changed.length === 1 && changed[0] === "students",
     "A general administrator with an empty local roster must re-fetch students despite unchanged revisions");
 });
 
 Deno.test("schoolwide teacher with an empty local roster also triggers safe roster recovery", () => {
-  logic.setPrevious({ ...baseline });
+  logic.setPrevious({ ...syncBase });
   logic.setActiveUser({ type: "teacher", name: "Teacher A" });
   logic.setRoster({ "5/1": [], "6/1": [] });
-  const changed = logic.changed({ ...baseline }, true);
+  const changed = logic.changed({ ...syncBase }, true);
   assert(changed.length === 1 && changed[0] === "students",
     "A teacher with no locally cached student names must re-fetch the roster");
 });
 
 Deno.test("a partially populated local roster triggers a student refresh even when another class has names", () => {
-  logic.setPrevious({ ...baseline });
+  logic.setPrevious({ ...syncBase });
   logic.setLocalStorageFallback(false);
   logic.setAdminRecordsCenterOpen(false);
   logic.setActiveUser({ type: "admin", adminScope: "general", name: "مدير النظام العام" });
   logic.setClasses(["5/1", "6/1", "7/1"]);
   logic.setRoster({ "5/1": ["Student A"], "6/1": [], "7/1": ["Student C"] });
-  const changed = logic.changed({ ...baseline }, true);
+  const changed = logic.changed({ ...syncBase }, true);
   assert(changed.length === 1 && changed[0] === "students",
     "A missing/empty class roster must trigger a full students refresh even when another class has names");
 });
 
 Deno.test("a local roster missing a class key triggers a student refresh", () => {
-  logic.setPrevious({ ...baseline });
+  logic.setPrevious({ ...syncBase });
   logic.setLocalStorageFallback(false);
   logic.setAdminRecordsCenterOpen(false);
   logic.setActiveUser({ type: "teacher", name: "Teacher A" });
   logic.setClasses(["5/1", "6/1"]);
   logic.setRoster({ "5/1": ["Student A"] });
-  const changed = logic.changed({ ...baseline }, true);
+  const changed = logic.changed({ ...syncBase }, true);
   assert(changed.length === 1 && changed[0] === "students",
     "A cached roster missing a current class key must be refreshed");
 });
 
 Deno.test("a healthy schoolwide local roster does not trigger unnecessary student downloads", () => {
-  logic.setPrevious({ ...baseline });
+  logic.setPrevious({ ...syncBase });
   logic.setActiveUser({ type: "admin", adminScope: "general", name: "مدير النظام العام" });
   logic.setRoster({ "5/1": ["Student A"], "6/1": ["Student B"] });
-  const changed = logic.changed({ ...baseline }, true);
+  const changed = logic.changed({ ...syncBase }, true);
   assert(changed.length === 0, "A healthy local roster with unchanged revisions must remain a no-op");
+});
+
+
+Deno.test("manifest normalization preserves valid sync scope revision and row-change cursors", () => {
+  const result = logic.normalize({
+    ...baseline,
+    __sync: {
+      scope_revision: "18",
+      change_cursors: { students: "9007199254740993", attendance: "41", behaviors: "52" }
+    }
+  });
+  assert(result?.__sync?.scope_revision === "18", "Scope revision metadata must be preserved");
+  assert(result?.__sync?.change_cursors?.students === "9007199254740993",
+    "Bigint cursors must remain strings without JavaScript number precision loss");
+});
+
+Deno.test("invalid or absent sync metadata remains compatible but cannot qualify for delta reads", () => {
+  const legacy = logic.normalize(baseline);
+  assert(legacy !== null && !legacy.__sync, "Legacy seven-table manifests must remain readable");
+  const invalid = logic.normalize({
+    ...baseline,
+    __sync: { scope_revision: "1", change_cursors: { students: "bad", attendance: "0", behaviors: "0" } }
+  });
+  assert(invalid !== null && !invalid.__sync, "Malformed delta metadata must be ignored and force safe full reads");
+});
+
+Deno.test("missing sync metadata after migration forces full sensitive-table refresh", () => {
+  logic.setPrevious({ ...baseline });
+  const changed = logic.changed({ ...syncBase }, true);
+  assert(["students", "attendance", "behaviors"].every(table => changed.includes(table)),
+    "A device with a legacy manifest must refresh sensitive datasets before adopting change cursors");
+});
+
+Deno.test("scope revision changes force full refresh of all sensitive tables", () => {
+  logic.setPrevious({ ...syncBase });
+  const changed = logic.changed({
+    ...syncBase,
+    __sync: {
+      scope_revision: "2",
+      change_cursors: { students: "1", attendance: "1", behaviors: "1" }
+    }
+  }, true);
+  assert(["students", "attendance", "behaviors"].every(table => changed.includes(table)),
+    "Permission/timetable scope changes must not use a delta based on the previous scope");
+});
+
+Deno.test("change cursor advancement schedules a delta even if table revision is unchanged", () => {
+  logic.setPrevious({ ...syncBase });
+  const changed = logic.changed({
+    ...syncBase,
+    __sync: {
+      scope_revision: "1",
+      change_cursors: { students: "0", attendance: "1", behaviors: "0" }
+    }
+  }, true);
+  assert(changed.length === 1 && changed[0] === "attendance",
+    "The row-change cursor must catch a table change even if the revision did not advance");
+});
+
+Deno.test("delta planning is limited to changed sensitive tables with matching scope and safe cursors", () => {
+  logic.setPrevious({ ...syncBase });
+  const plan = logic.deltaPlan("attendance", {
+    ...syncBase,
+    attendance: 2,
+    __sync: {
+      scope_revision: "1",
+      change_cursors: { students: "0", attendance: "184467440737095", behaviors: "0" }
+    }
+  }, true);
+  assert(plan?.afterId === "0" && plan?.throughId === "184467440737095",
+    "A valid changed attendance table should produce its string cursor range");
+  assert(logic.deltaPlan("teachers", { ...syncBase, teachers: 2 }, true) === null,
+    "Non-sensitive tables must never enter delta mode");
+  assert(logic.deltaPlan("attendance", {
+    ...syncBase,
+    attendance: 2,
+    __sync: { scope_revision: "2", change_cursors: { students: "0", attendance: "1", behaviors: "0" } }
+  }, true) === null, "A changed permission scope must disable delta mode");
+  assert(logic.deltaPlan("attendance", {
+    ...syncBase,
+    attendance: 2,
+    __sync: { scope_revision: "1", change_cursors: { students: "0", attendance: "0", behaviors: "0" } }
+  }, true, true) === null, "localStorage fallback must continue using complete history reads");
 });

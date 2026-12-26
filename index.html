@@ -9187,6 +9187,13 @@ let lastLoadedCloudManifest = null;
 let localStorageFallbackSnapshot = false;
 let cloudWritesBlockedByManifestFailure = false;
 
+function isAppSyncCursor(value) {
+  if (typeof value !== 'string' || !/^(0|[1-9]\\d{0,18})$/.test(value)) return false;
+  try { return BigInt(value) <= 9223372036854775807n; } catch (_) { return false; }
+}
+
+const APP_SYNC_DELTA_TABLES = ['students', 'attendance', 'behaviors'];
+
 function normalizeAppSyncManifest(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const normalized = {};
@@ -9195,6 +9202,19 @@ function normalizeAppSyncManifest(value) {
     if (!Number.isSafeInteger(revision) || revision < 1) return null;
     normalized[table] = revision;
   }
+  const sync = value.__sync;
+  const cursors = sync?.change_cursors;
+  if (sync && typeof sync === 'object' && !Array.isArray(sync) &&
+      isAppSyncCursor(sync.scope_revision) && cursors &&
+      typeof cursors === 'object' && !Array.isArray(cursors) &&
+      APP_SYNC_DELTA_TABLES.every(table => isAppSyncCursor(cursors[table]))) {
+    normalized.__sync = {
+      scope_revision: sync.scope_revision,
+      change_cursors: Object.fromEntries(APP_SYNC_DELTA_TABLES.map(table => [table, cursors[table]]))
+    };
+  }
+  // Older backends may still return only the seven table revisions. Such a
+  // manifest remains usable for full refreshes but never qualifies for deltas.
   return normalized;
 }
 
@@ -9286,6 +9306,29 @@ function getChangedAppSyncTables(nextManifest, hasSnapshot, localStorageFallback
   const changed = APP_SYNC_TABLES.filter(table =>
     Number(nextManifest[table]) !== Number(lastLoadedCloudManifest[table])
   );
+  const nextSync = nextManifest?.__sync;
+  const previousSync = lastLoadedCloudManifest?.__sync;
+  const metadataAddedOrLost = !!nextSync !== !!previousSync;
+  const scopeRevisionChanged = !!nextSync && !!previousSync &&
+    nextSync.scope_revision !== previousSync.scope_revision;
+  if (metadataAddedOrLost || scopeRevisionChanged) {
+    for (const table of APP_SYNC_DELTA_TABLES) {
+      if (!changed.includes(table)) changed.push(table);
+    }
+  } else if (nextSync && previousSync) {
+    for (const table of APP_SYNC_DELTA_TABLES) {
+      const previousCursor = previousSync.change_cursors?.[table];
+      const nextCursor = nextSync.change_cursors?.[table];
+      if (!isAppSyncCursor(previousCursor) || !isAppSyncCursor(nextCursor) ||
+          BigInt(nextCursor) < BigInt(previousCursor)) {
+        if (!changed.includes(table)) changed.push(table);
+      } else if (nextCursor !== previousCursor && !changed.includes(table)) {
+        // The change cursor is authoritative even if a table-level revision
+        // trigger was delayed or a future compatibility path omitted it.
+        changed.push(table);
+      }
+    }
+  }
   // localStorage intentionally keeps only the latest 14 days of attendance and
   // behavior data. Re-fetch those two complete datasets when it is the active
   // fallback snapshot, while still using revisions for the other five tables.
@@ -9318,6 +9361,27 @@ function getChangedAppSyncTables(nextManifest, hasSnapshot, localStorageFallback
   // the visible roster mapping even when the student table itself is unchanged.
   if (changed.includes('classes') && !changed.includes('students')) changed.push('students');
   return changed;
+}
+
+function getAppSyncDeltaPlan(table, nextManifest, hasSnapshot, localStorageFallback = localStorageFallbackSnapshot) {
+  if (!APP_SYNC_DELTA_TABLES.includes(table) || !hasSnapshot || !lastLoadedCloudManifest ||
+      localStorageFallback) return null;
+  const currentSync = nextManifest?.__sync;
+  const previousSync = lastLoadedCloudManifest?.__sync;
+  if (!currentSync || !previousSync ||
+      currentSync.scope_revision !== previousSync.scope_revision) return null;
+  const afterId = previousSync.change_cursors?.[table];
+  const throughId = currentSync.change_cursors?.[table];
+  if (!isAppSyncCursor(afterId) || !isAppSyncCursor(throughId) ||
+      BigInt(afterId) > BigInt(throughId)) return null;
+  if (Number(nextManifest[table]) === Number(lastLoadedCloudManifest[table]) &&
+      afterId === throughId) return null;
+  return {
+    table,
+    afterId,
+    throughId,
+    scopeRevision: currentSync.scope_revision
+  };
 }
 
 function hasCompleteOfflineCredentialSnapshot(teacherRows, snapshot, principal = activeUser) {
