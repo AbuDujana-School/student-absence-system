@@ -26127,8 +26127,8 @@ test("actual-hours print restores legacy Science correction rows and preserves g
   payload.assignments = [];
   payload.teachers = {
     omani: [
-      { id: "legacy-hours-physics", name: "معلم الفيزياء", nat: "عماني", specialty: "العلوم", subject: "الفيزياء", directoryGroup: "science", stageIds: ["grade9"], excludedDates: [] },
-      { id: "legacy-hours-chemistry", name: "معلم الكيمياء", nat: "عماني", specialty: "العلوم", subject: "الكيمياء", directoryGroup: "science", stageIds: ["grade9"], excludedDates: [] },
+      { id: "legacy-hours-physics", name: "معلم الفيزياء", nat: "عماني", subject: "الفيزياء", directoryGroup: "science-physics", stageIds: ["grade9"], excludedDates: [] },
+      { id: "legacy-hours-chemistry", name: "معلم الكيمياء", nat: "عماني", subject: "الكيمياء", directoryGroup: "science-chemistry", stageIds: ["grade9"], excludedDates: [] },
       { id: "legacy-hours-biology", name: "إسلام أحمد ابوالمجد", nat: "عماني", specialty: "العلوم", subject: "الأحياء", directoryGroup: "science", stageIds: ["grade9"], excludedDates: [] }
     ],
     expat: []
@@ -26173,8 +26173,8 @@ test("actual-hours print restores legacy Science correction rows and preserves g
       {
         // Environmental Science legacy records may use the same old shape.
         key:"legacy-hours-science-environmental",status:"released",examDate:"2032/05/05",
-        releaseDate:dates[3],savedReleaseDate:dates[3],groupId:"science-environmental",
-        groupLabel:"معلمو العلوم",stageId:"grade9",stageLabel:"تاسع",
+        releaseDate:dates[3],savedReleaseDate:dates[3],groupId:"science-biology",
+        groupLabel:"معلمو الأحياء",stageId:"grade9",stageLabel:"تاسع",
         matchSubjects:["العلوم البيئية"]
       }
     ];
