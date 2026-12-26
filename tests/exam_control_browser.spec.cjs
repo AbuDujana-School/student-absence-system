@@ -26106,28 +26106,54 @@ test("actual-hours print restores legacy Science correction rows and preserves g
   // Verify the PDF produced by the real Print Center download action. This
   // exercises the vendored html2pdf Blob path rather than Playwright page.pdf().
   await page.evaluate(() => {
-    const nativeToDataURL = HTMLCanvasElement.prototype.toDataURL;
-    window.__actualHoursPdfCanvas = { count:0, greenPixels:0 };
-    HTMLCanvasElement.prototype.toDataURL = function (...args) {
-      try {
-        if (this.width && this.height) {
-          const context = this.getContext("2d", { willReadFrequently:true });
-          const pixels = context.getImageData(0,0,this.width,this.height).data;
-          let greenPixels = 0;
-          // Sample the actual html2pdf raster canvas before it is embedded in the PDF.
-          for (let pixel = 0; pixel < this.width * this.height; pixel += 4) {
-            const offset = pixel * 4;
-            if (Math.abs(pixels[offset] - 220) <= 2 &&
-                Math.abs(pixels[offset + 1] - 252) <= 2 &&
-                Math.abs(pixels[offset + 2] - 231) <= 2 &&
-                pixels[offset + 3] > 240) greenPixels++;
-          }
-          window.__actualHoursPdfCanvas.count++;
-          window.__actualHoursPdfCanvas.greenPixels += greenPixels;
-        }
-      } catch (_) {}
-      return nativeToDataURL.apply(this,args);
+    const capture = window.__actualHoursPdfCanvas = {
+      count:0, greenPixels:0, iframePatched:false
     };
+    const patchFrameCanvas = frame => {
+      const frameWindow = frame.contentWindow;
+      const FrameCanvas = frameWindow && frameWindow.HTMLCanvasElement;
+      if (!FrameCanvas) throw new Error("PDF report iframe canvas API is unavailable");
+      const prototype = FrameCanvas.prototype;
+      if (prototype.__actualHoursPdfCapturePatched) return;
+      const nativeToDataURL = prototype.toDataURL;
+      Object.defineProperty(prototype, "__actualHoursPdfCapturePatched", { value:true });
+      prototype.toDataURL = function (...args) {
+        try {
+          if (this.width && this.height) {
+            const context = this.getContext("2d", { willReadFrequently:true });
+            const pixels = context.getImageData(0,0,this.width,this.height).data;
+            let greenPixels = 0;
+            // Sample the actual iframe html2pdf raster canvas before PDF embedding.
+            for (let pixel = 0; pixel < this.width * this.height; pixel += 4) {
+              const offset = pixel * 4;
+              if (Math.abs(pixels[offset] - 220) <= 2 &&
+                  Math.abs(pixels[offset + 1] - 252) <= 2 &&
+                  Math.abs(pixels[offset + 2] - 231) <= 2 &&
+                  pixels[offset + 3] > 240) greenPixels++;
+            }
+            capture.count++;
+            capture.greenPixels += greenPixels;
+          }
+        } catch (_) {}
+        return nativeToDataURL.apply(this,args);
+      };
+      capture.iframePatched = true;
+    };
+    const watchFrame = frame => {
+      if (frame.title !== "مستند الاختبارات الرسمي لإنشاء PDF") return;
+      frame.addEventListener("load", () => patchFrameCanvas(frame), { once:true });
+    };
+    const observer = new MutationObserver(records => {
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          if (node.nodeType !== Node.ELEMENT_NODE) continue;
+          if (node.tagName === "IFRAME") watchFrame(node);
+          node.querySelectorAll("iframe").forEach(watchFrame);
+        }
+      }
+    });
+    observer.observe(document.body, { childList:true, subtree:true });
+    window.__actualHoursPdfObserver = observer;
   });
   const actualHoursDownloadPromise = page.waitForEvent("download", { timeout:60000 });
   await page.locator('[data-official-print-kind="hours"]').click();
@@ -26137,7 +26163,11 @@ test("actual-hours print restores legacy Science correction rows and preserves g
   expect(actualHoursPdf.subarray(0,4).toString("ascii")).toBe("%PDF");
   expect(actualHoursPdf.length).toBeGreaterThan(1000);
   expect(actualHoursPdf.toString("latin1")).toMatch(/\/Subtype\s*\/Image\b/);
-  const actualCanvas = await page.evaluate(() => window.__actualHoursPdfCanvas);
+  const actualCanvas = await page.evaluate(() => {
+    window.__actualHoursPdfObserver?.disconnect();
+    return window.__actualHoursPdfCanvas;
+  });
+  expect(actualCanvas.iframePatched, "the report iframe canvas must be instrumented").toBe(true);
   expect(actualCanvas.count, "html2pdf must rasterize the actual correction-hours report").toBeGreaterThan(0);
   expect(actualCanvas.greenPixels,
     "The actual raster canvas embedded by html2pdf must contain the correction green").toBeGreaterThan(0);
