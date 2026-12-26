@@ -7329,7 +7329,7 @@ test("mobile preview download button creates and downloads a real PDF", async ({
   const popupPromise = page.waitForEvent("popup");
   await page.locator('[data-official-preview-kind="hours"]').click();
   const popup = await popupPromise;
-  await expect(popup.locator("#official-exam-print-root .oh-hours-document")).toBeVisible();
+  await expect(popup.locator("#official-exam-print-root .oh-hours-document").first()).toBeVisible();
   const downloadPromise = page.waitForEvent("download", { timeout:60000 });
   await popup.locator("#official-preview-download").click();
   const download = await downloadPromise;
@@ -7635,7 +7635,7 @@ test("mobile PDF export renders in the visible standalone popup without a hidden
   await page.locator('[data-official-print-kind="hours"]').click();
   const popup = await popupPromise;
   await expect(popup.locator("#official-preview-toolbar")).toBeVisible();
-  await expect(popup.locator("#official-exam-print-root .oh-hours-document")).toBeVisible();
+  await expect(popup.locator("#official-exam-print-root .oh-hours-document").first()).toBeVisible();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toMatch(/\.pdf$/i);
   const bytes = fs.readFileSync(await download.path());
