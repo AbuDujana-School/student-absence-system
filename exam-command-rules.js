@@ -738,17 +738,10 @@ function getTeacherGradingReleaseSubjectKeys(teacherObj, options = {}) {
   const groupId = getTeacherGradingReleaseGroupId(teacherObj);
   const subject = normalizeTeacherExamSubject(teacherObj?.subject);
   if (groupId === 'science') {
-    // A subject-specific Science paper releases its own specialist plus the
-    // shared Biology beneficiary team. Biology never creates or benefits from
-    // an independent Biology-only trigger. A unified Science paper releases
-    // the full cohort through the shared "العلوم" key.
-    if (options.scienceSpecialty === true || options.grade11Grouped === true) {
-      if (subject === 'الأحياء') return ['الفيزياء','الكيمياء','العلوم البيئية'];
-      return ['الفيزياء','الكيمياء','العلوم البيئية'].includes(subject) ? [subject] : [];
-    }
-    if (subject === 'الأحياء') return ['الفيزياء','الكيمياء','العلوم البيئية','العلوم'];
-    if (['الفيزياء','الكيمياء','العلوم البيئية'].includes(subject)) return [subject,'العلوم'];
-    return EXAM_GRADING_RELEASE_GROUP_META.science.matchSubjects;
+    // Keep persisted cohort IDs compatible, but match only actual correction specialties.
+    if (subject === 'الأحياء') return ['الأحياء','العلوم البيئية'];
+    if (subject === 'الفيزياء' || subject === 'الكيمياء') return [subject];
+    return [];
   }
 
   // Social Studies staff share release dates across History, Economic Geography,
@@ -908,12 +901,12 @@ function getGradingGroupsForExam(exam) {
     // Only Physics, Chemistry and Environmental Science grant the Science
     // department a release entitlement. Biology is part of the beneficiary
     // cohort, but an exam in Biology alone must not trigger that entitlement.
-    'العلوم': ['science'],
-    'العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)': ['science'],
+    'العلوم': [],
+    'العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)': [],
     'الفيزياء': ['science'],
     'الكيمياء': ['science'],
     'العلوم البيئية': ['science'],
-    'الأحياء': [],
+    'الأحياء': ['science'],
     // Only Social Studies and "This Is My Country" grant the Social department
     // a release entitlement. History, Economic Geography and Islamic Civilization
     // are linked beneficiaries, not independent triggers.
@@ -1321,7 +1314,7 @@ const ConstraintValidator = {
           // A subject-specific Science release includes that specialty plus the
           // shared Biology beneficiary team; other Science specialties stay unaffected.
           const specialtyScopedScience = !legacyBiologyOnly && group.groupId === 'science' &&
-            ['الفيزياء','الكيمياء','العلوم البيئية'].includes(subjectKey) &&
+            ['الفيزياء','الكيمياء','الأحياء','العلوم البيئية'].includes(subjectKey) &&
             !isCombinedScienceEvent;
           const key = JSON.stringify([event.stageId, event.examId, subjectKey, group.groupId]);
           const legacyScienceGroupsBySubject = {
