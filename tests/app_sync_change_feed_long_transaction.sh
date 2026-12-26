@@ -36,22 +36,24 @@ PGAPPNAME="$app_name" psql -Xq -v ON_ERROR_STOP=1 -c \
   "BEGIN;
    INSERT INTO public.students(class_name, student_name)
    VALUES ('$marker', '$marker-student');
+   SELECT pg_advisory_lock(80465121);
    SELECT pg_sleep(15);
    COMMIT;" >/tmp/app-sync-long-transaction-probe.log 2>&1 &
 long_pid=$!
 
-active=0
+ready="false"
 for attempt in $(seq 1 40); do
-  active="$(psql -XAt -v ON_ERROR_STOP=1 -c \
-    "SELECT count(*) FROM pg_stat_activity
-      WHERE application_name = '$app_name'
-        AND state = 'active'
-        AND wait_event = 'PgSleep'")"
-  if [[ "$active" -gt 0 ]]; then break; fi
+  ready="$(psql -XAt -v ON_ERROR_STOP=1 -c \
+    "SELECT CASE
+       WHEN pg_try_advisory_lock(80465121)
+       THEN pg_advisory_unlock(80465121) AND false
+       ELSE true
+     END")"
+  if [[ "$ready" == "t" ]]; then break; fi
   sleep 0.25
 done
-if [[ "$active" -lt 1 ]]; then
-  echo "The deliberately long-running transaction did not become active." >&2
+if [[ "$ready" != "t" ]]; then
+  echo "The delayed transaction did not acquire its post-insert synchronization lock." >&2
   cat /tmp/app-sync-long-transaction-probe.log >&2 || true
   exit 1
 fi
