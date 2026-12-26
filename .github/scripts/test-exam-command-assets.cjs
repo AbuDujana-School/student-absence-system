@@ -157,18 +157,22 @@ assert.match(officialPrintCenter, /reportCommitteeMinutes\(record\)[\s\S]*?fallb
   'Missing committee duration must use the one configured report fallback.');
 assert.match(officialPrintCenter, /oh-total-progress/,
   'The hours report must include a relative total-hours progress bar.');
-assert.match(officialPrintCenter, /function downloadOfficialPdfFromSnapshot[\s\S]*?blob\.type !== 'application\/pdf'/,
-  'Official print must validate a generated application/pdf Blob before download.');
+assert.match(officialPrintCenter, /function downloadOfficialPdfInPopup[\s\S]*?blob\.type !== 'application\/pdf'/,
+  'Official print must validate the PDF Blob produced from the standalone preview document before download.');
+assert.match(officialPrintCenter, /audit\.canvasCount < 1 \|\| audit\.nonWhiteSamples < 1/,
+  'Official print must refuse to download a PDF when the actual rendered canvas is blank.');
 assert.match(officialPrintCenter, /link\.download = officialPdfFilename\(kind,dates\)/,
   'Official PDF output must use a deterministic report filename and an actual download link.');
 assert.doesNotMatch(officialPrintCenter, /\.print\(\)/,
   'Official print and preview actions must not delegate PDF creation to native window.print().');
 
-assert.ok(officialPrintCenter.includes("assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1") &&
-  officialPrintCenter.includes("var framePdfEngine = doc.defaultView && doc.defaultView.html2pdf") &&
-  officialPrintCenter.includes("engineContext:'report-iframe'") &&
-  officialPrintCenter.includes("framePdfEngine().set(options).from(printableRoot).outputPdf('blob')"),
-  'Official PDF rendering must execute the existing local PDF engine in the same document as the unchanged report HTML and CSS');
+assert.ok(officialPrintCenter.includes("var pdfEngineUrl = new URL('./assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1'") &&
+  officialPrintCenter.includes("engine = popup && popup.html2pdf") &&
+  officialPrintCenter.includes("sameDocument:printableRoot.ownerDocument === doc") &&
+  officialPrintCenter.includes("engine().set(options).from(printableRoot).outputPdf('blob')") &&
+  !officialPrintCenter.includes("function writePdfFrameFallback()") &&
+  !officialPrintCenter.includes("left:-12000px"),
+  'Official PDF rendering must run the local engine against the visible standalone preview document, not a hidden iframe');
 const specialCommitteeScriptHref = './exam-command-special-committee.js?v=20261218-special-session-overlap-3';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
@@ -411,17 +415,18 @@ assert.ok(officialPrintCenter.includes("function previewOfficialFromSnapshot(kin
   officialPrintCenter.includes("return previewOfficialPopupFromSnapshot(kind);") &&
   officialPrintCenter.includes("function printOfficialFromSnapshot(kind, snapshotDates, snapshotHtml)") &&
   officialPrintCenter.includes("return downloadOfficialPdfFromSnapshot(kind, null, snapshotDates, snapshotHtml);") &&
-  officialPrintCenter.includes("typeof root.html2pdf !== 'function'") &&
+  officialPrintCenter.includes("previewOfficialPopupFromSnapshot(kind,dates,snapshotHtml,true)") &&
+  officialPrintCenter.includes("downloadOfficialPdfInPopup(popup,kind,dates,false,downloadButton)") &&
   !officialPrintCenter.includes("function previewOfficialOverlayFromSnapshot(") &&
   !officialPrintCenter.includes("window.print("),
-  'Official previews must use standalone popups and every official print action must download a PDF Blob without a native print fallback');
+  'Official previews and print actions must use the same standalone popup and create a content-verified PDF without native print');
 assert.ok(!officialPrintCenter.includes('لا تفريغ') && !officialPrintCenter.includes('لم يعتمد المدير القرار بعد'),
   'Correction-release printout must use a neutral dash instead of pending/no-release wording');
 assert.ok(officialPrintCenter.includes("releaseModel(dateFilter).filter(function(row) {") &&
   officialPrintCenter.includes("return row.status === 'release' && dateParts(row.releaseDate);"),
   'Correction-release printout must include only administrator-approved materials with a valid correction date');
 assert.ok(officialPrintCenter.includes("if (kind === 'release') return releaseHtml(dates);") &&
-  officialPrintCenter.includes("var html = officialReportHtmlForKind(kind, dates);") &&
+  officialPrintCenter.includes("snapshotHtml : officialReportHtmlForKind(kind, dates);") &&
   officialPrintCenter.includes("officialReportHtmlForKind(kind, dates));"),
   'The seventh correction-release document must flow through the shared report builder for preview and PDF download');
 assert.ok(!html.includes('function executePrintForSelectedDates(') &&
