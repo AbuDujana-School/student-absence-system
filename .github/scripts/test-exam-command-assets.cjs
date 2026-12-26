@@ -426,8 +426,8 @@ assert.ok(officialPrintCenter.includes("releaseModel(dateFilter).filter(function
   officialPrintCenter.includes("return row.status === 'release' && dateParts(row.releaseDate);"),
   'Correction-release printout must include only administrator-approved materials with a valid correction date');
 assert.ok(officialPrintCenter.includes("if (kind === 'release') return releaseHtml(dates);") &&
-  officialPrintCenter.includes("snapshotHtml : officialReportHtmlForKind(kind, dates);") &&
-  officialPrintCenter.includes("officialReportHtmlForKind(kind, dates));"),
+  officialPrintCenter.includes("var html = typeof snapshotHtml === 'string' && snapshotHtml.trim()") &&
+  officialPrintCenter.includes("snapshotHtml : officialReportHtmlForKind(kind, dates);"),
   'The seventh correction-release document must flow through the shared report builder for preview and PDF download');
 assert.ok(!html.includes('function executePrintForSelectedDates(') &&
   !html.includes('function shareMonitorListToWhatsApp(') &&
