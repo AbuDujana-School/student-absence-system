@@ -24,6 +24,13 @@ const corsHeaders = {
   Pragma: "no-cache",
 };
 
+// Cache only the browser's CORS permission check. This does not cache POST
+// responses, app sessions, principals, freeze state, or authorization decisions.
+const corsPreflightHeaders = {
+  ...corsHeaders,
+  "Access-Control-Max-Age": "600",
+};
+
 function reply(status: number, body: Record<string, unknown>): Response {
   return new Response(JSON.stringify(body), { status, headers: corsHeaders });
 }
@@ -389,7 +396,7 @@ function attachIndependentReserveAssignments(
 }
 
 async function handle(req: Request): Promise<Response> {
-  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders });
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsPreflightHeaders });
   if (req.method !== "POST") return reply(405, { error: "Method not allowed" });
 
   let body: any;

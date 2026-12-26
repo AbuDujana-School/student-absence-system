@@ -176,6 +176,39 @@ assert.equal((rpcMigration.match(/revoke all on function public\.exam_control_/g
 assert.equal((rpcMigration.match(/grant execute on function public\.exam_control_/gi) || []).length, 5);
 assert.doesNotMatch(rpcMigration, /grant execute on function public\.exam_control_[^;]+ to (public|anon|authenticated)/i);
 
+// Cache only the CORS preflight result; never cache POST data responses.
+{
+  const vm = require('node:vm');
+  const headerStart = backend.indexOf('const corsHeaders = {');
+  const replyStart = backend.indexOf('function reply(');
+  const replyEnd = backend.indexOf('\n}', replyStart);
+  const optionsStart = backend.indexOf('if (req.method === "OPTIONS")');
+  const optionsEnd = backend.indexOf('\n', optionsStart);
+  assert.ok(headerStart >= 0 && replyStart > headerStart && replyEnd > replyStart && optionsStart >= 0);
+  const source = backend.slice(headerStart, replyEnd + 2)
+    .replace('status: number, body: Record<string, unknown>): Response', 'status, body)') +
+    '\nfunction handleOptions(req) { ' + backend.slice(optionsStart, optionsEnd) + ' }\n' +
+    '({ handleOptions, reply })';
+  const { handleOptions, reply } = vm.runInNewContext(source, { Response }, { timeout: 1000 });
+  const preflight = handleOptions({ method: 'OPTIONS' });
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.body, null);
+  assert.equal(preflight.headers.get('access-control-max-age'), '600');
+  assert.equal(preflight.headers.get('access-control-allow-methods'), 'POST, OPTIONS');
+  for (const status of [200, 400, 401, 403, 500]) {
+    const response = reply(status, { synthetic: true });
+    assert.equal(response.status, status);
+    assert.equal(response.headers.get('access-control-max-age'), null);
+    assert.equal(response.headers.get('cache-control'), 'no-store, max-age=0');
+    assert.equal(response.headers.get('pragma'), 'no-cache');
+    for (const header of ['access-control-allow-origin', 'access-control-allow-headers', 'access-control-allow-methods']) {
+      assert.equal(response.headers.get(header), preflight.headers.get(header));
+    }
+  }
+  assert.equal(handleOptions({ method: 'POST' }), undefined);
+  console.log('CORS preflight: bodyless 204, 600-second preflight-only cache, five uncached JSON response statuses.');
+}
+
 // Exercise the actual production policy functions in isolation. No network or
 // Supabase credentials are available in this VM, and the mocked legacy ledger
 // records each call. Enumerate every explicit/absent grant and legacy value.
