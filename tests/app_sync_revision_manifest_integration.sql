@@ -35,15 +35,9 @@ BEGIN
     RAISE EXCEPTION 'Expected exactly seven enabled revision triggers';
   END IF;
   SELECT public.get_app_sync_manifest() INTO manifest;
-  IF (SELECT count(*) FROM jsonb_object_keys(manifest) AS keys(key) WHERE key <> '__sync') <> 7
-    OR NOT (manifest ?& ARRAY['classes','students','teachers','attendance','behaviors','school_settings','duty_reports'])
-    OR NOT (manifest ? '__sync')
-    OR manifest->'__sync'->>'scope_revision' IS NULL THEN
-    RAISE EXCEPTION 'Manifest compatibility check failed. manifest=%, legacy_key_count=%, sync_metadata=%, scope_revision=%',
-      manifest,
-      (SELECT count(*) FROM jsonb_object_keys(manifest) AS keys(key) WHERE key <> '__sync'),
-      manifest ? '__sync',
-      manifest->'__sync'->>'scope_revision';
+  IF (SELECT count(*) FROM jsonb_object_keys(manifest)) <> 7
+    OR NOT (manifest ?& ARRAY['classes','students','teachers','attendance','behaviors','school_settings','duty_reports']) THEN
+    RAISE EXCEPTION 'Manifest must expose exactly the seven synchronized tables';
   END IF;
 END
 $test$;
@@ -54,10 +48,8 @@ DO $anon_test$
 DECLARE manifest jsonb;
 BEGIN
   manifest := public.get_app_sync_manifest();
-  IF (SELECT count(*) FROM jsonb_object_keys(manifest) AS keys(key) WHERE key <> '__sync') <> 7
-    OR NOT (manifest ? '__sync')
-    OR manifest->'__sync'->'change_cursors'->>'attendance' IS NULL THEN
-    RAISE EXCEPTION 'anon cannot read the seven revisions and opaque sync metadata';
+  IF (SELECT count(*) FROM jsonb_object_keys(manifest)) <> 7 THEN
+    RAISE EXCEPTION 'anon cannot read the complete manifest';
   END IF;
   IF (SELECT count(*) FROM private.app_sync_revisions) <> 7 THEN
     RAISE EXCEPTION 'anon cannot read revision metadata';
