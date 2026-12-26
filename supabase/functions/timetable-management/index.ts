@@ -96,16 +96,25 @@ async function loadSubstitutionPeriodTimings(): Promise<Record<string, unknown>>
   return data?.value && typeof data.value === "object" ? data.value as Record<string, unknown> : {};
 }
 
-// The active weekly grid is immutable: day saves accept drafts only, and
-// activation changes the active version ID rather than editing its cells.
-// Cache only the raw unresolved fallback rows, keyed by version + projection.
-// Exact teacher rows and all authorization/session checks remain live per request.
-const unresolvedTeacherTimetableCellsCache = createVersionedRowsCache<any>({
+// Activated weekly versions are immutable: save_timetable_weekly_day accepts
+// drafts only, and activation changes the version state without editing cells.
+// Cache only version-scoped raw cell reads. Never cache sessions, permissions,
+// teacher allow-lists, or any authorization decision.
+const immutableTimetableCellsCache = createVersionedRowsCache<any>({
   ttlMs: 10 * 60 * 1000,
-  maxEntries: 8,
-  maxRows: 10000,
+  maxEntries: 12,
+  maxRows: 20000,
   maxEntryRows: 5000,
 });
+
+async function fetchImmutableVersionTimetableCells(
+  versionId: string,
+  queryScope: string,
+  loader: () => Promise<any[]>,
+): Promise<any[]> {
+  const cacheKey = JSON.stringify([versionId, queryScope]);
+  return immutableTimetableCellsCache.get(cacheKey, loader);
+}
 
 async function fetchUnresolvedTeacherTimetableCells(
   versionId: string,
@@ -113,8 +122,8 @@ async function fetchUnresolvedTeacherTimetableCells(
   teachingOnly: boolean,
 ): Promise<any[]> {
   const projection = selectColumns.split(",").map((column) => column.trim()).filter(Boolean).join(",");
-  const cacheKey = JSON.stringify([versionId, projection, teachingOnly]);
-  return unresolvedTeacherTimetableCellsCache.get(cacheKey, () =>
+  const queryScope = "teacher-fallback-v1:" + projection + ":" + String(teachingOnly);
+  return fetchImmutableVersionTimetableCells(versionId, queryScope, () =>
     fetchAllTimetableCells((from, to) => {
       let query = db.from("timetable_weekly_cells")
         .select(projection)
@@ -318,9 +327,13 @@ async function getActiveDepartmentSubjects(
     .select("id").eq("status", "active").maybeSingle();
   if (versionError) throw versionError;
   if (!version) return [];
-  const cells = await fetchAllTimetableCells((from,to)=>db.from("timetable_weekly_cells")
-    .select("matched_teacher_name,teacher_source_name,subject").eq("version_id",version.id)
-    .eq("cell_status","teaching").order("id").range(from,to));
+  const cells = await fetchImmutableVersionTimetableCells(
+    version.id,
+    "department-teaching-subjects-v1",
+    () => fetchAllTimetableCells((from,to)=>db.from("timetable_weekly_cells")
+      .select("matched_teacher_name,teacher_source_name,subject").eq("version_id",version.id)
+      .eq("cell_status","teaching").order("id").range(from,to)),
+  );
   return [...new Set((cells || []).filter((cell:any) =>
     teacherNames.has(resolveTimetableTeacherName(cell.matched_teacher_name,cell.teacher_source_name,systemTeachers) || "")
   ).map((cell:any) => String(cell.subject || "").trim()).filter(Boolean))]
@@ -510,10 +523,14 @@ async function handle(req: Request) {
       if (!versionResult.data) return reply(200, { ok: true, version: null, classes: [] });
       const version = versionResult.data;
       const [cells, assignments, directory] = await Promise.all([
-        fetchAllTimetableCells((from, to) => db.from("timetable_weekly_cells")
-          .select("id,weekday,period,cell_status,class_sections,subject,matched_teacher_name,teacher_source_name")
-          .eq("version_id", version.id).eq("weekday", weekday).eq("period", period)
-          .eq("cell_status", "teaching").order("id").range(from, to)),
+        fetchImmutableVersionTimetableCells(
+          version.id,
+          "duty-day-period-context-v1:" + weekday + ":" + period,
+          () => fetchAllTimetableCells((from, to) => db.from("timetable_weekly_cells")
+            .select("id,weekday,period,cell_status,class_sections,subject,matched_teacher_name,teacher_source_name")
+            .eq("version_id", version.id).eq("weekday", weekday).eq("period", period)
+            .eq("cell_status", "teaching").order("id").range(from, to)),
+        ),
         fetchAllSubstitutionRows((from, to) => db.from("timetable_assignments")
           .select("id,source_cell_id,teacher_name,absent_teacher_name,assignment_type,status,class_sections")
           .eq("version_id", version.id).eq("assignment_type", "substitution")
@@ -577,10 +594,14 @@ async function handle(req: Request) {
 
       const version = versionResult.data;
       const [cells, assignments, directory] = await Promise.all([
-        fetchAllTimetableCells((from, to) => db.from("timetable_weekly_cells")
-          .select("id,weekday,period,cell_status,class_sections,subject,matched_teacher_name,teacher_source_name")
-          .eq("version_id", version.id).eq("weekday", weekday).eq("period", period)
-          .eq("cell_status", "teaching").order("id").range(from, to)),
+        fetchImmutableVersionTimetableCells(
+          version.id,
+          "duty-day-period-context-v1:" + weekday + ":" + period,
+          () => fetchAllTimetableCells((from, to) => db.from("timetable_weekly_cells")
+            .select("id,weekday,period,cell_status,class_sections,subject,matched_teacher_name,teacher_source_name")
+            .eq("version_id", version.id).eq("weekday", weekday).eq("period", period)
+            .eq("cell_status", "teaching").order("id").range(from, to)),
+        ),
         fetchAllSubstitutionRows((from, to) => db.from("timetable_assignments")
           .select("id,source_cell_id,teacher_name,absent_teacher_name,assignment_type,status,class_sections")
           .eq("version_id", version.id).eq("assignment_type", "substitution")
@@ -1397,10 +1418,14 @@ async function handle(req: Request) {
       const { data: version, error: versionError } = await (validUuid(body.versionId) ? versionQuery.eq("id", body.versionId) : versionQuery.eq("status", "active")).maybeSingle();
       if (versionError) throw versionError;
       if (!version) return reply(404, { error: "لا توجد نسخة جدول معتمدة لعرض جداول الصفوف." });
+      const loadCells = () => fetchAllTimetableCells((from,to)=>db.from("timetable_weekly_cells")
+        .select("weekday,period,cell_status,class_sections,subject,matched_teacher_name,teacher_source_name,source_data")
+        .eq("version_id", version.id).order("weekday").order("period").order("id").range(from,to));
+      const cellsPromise = version.status === "draft"
+        ? loadCells()
+        : fetchImmutableVersionTimetableCells(version.id, "class-weekly-grid-v1", loadCells);
       const [cells, { data: teacherIndex, error: teacherIndexError }, classNames] = await Promise.all([
-        fetchAllTimetableCells((from,to)=>db.from("timetable_weekly_cells")
-          .select("weekday,period,cell_status,class_sections,subject,matched_teacher_name,teacher_source_name,source_data")
-          .eq("version_id", version.id).order("weekday").order("period").order("id").range(from,to)),
+        cellsPromise,
         db.from("teachers").select("name").eq("role", "teacher").order("name"),
         schoolClassDirectory(),
       ]);
@@ -1477,9 +1502,13 @@ async function handle(req: Request) {
       const versionIds = relevantVersions.map((version:any) => version.id);
       const [cellGroups, rawAssignments, attendanceRows] = await Promise.all([
         Promise.all(relevantVersions.map(async (version:any) => {
-          const rows = await fetchAllTimetableCells((from,to) => db.from("timetable_weekly_cells")
-            .select("version_id,matched_teacher_name,teacher_source_name,weekday,period,cell_status,class_sections,subject")
-            .eq("version_id", version.id).order("id").range(from,to));
+          const rows = await fetchImmutableVersionTimetableCells(
+            version.id,
+            "reserve-archive-cells-v1",
+            () => fetchAllTimetableCells((from,to) => db.from("timetable_weekly_cells")
+              .select("version_id,matched_teacher_name,teacher_source_name,weekday,period,cell_status,class_sections,subject")
+              .eq("version_id", version.id).order("id").range(from,to)),
+          );
           return rows || [];
         })),
         fetchAllSubstitutionRows((from,to) => db.from("timetable_assignments")
@@ -1627,9 +1656,13 @@ async function handle(req: Request) {
     if(activeVersionResult.error)throw activeVersionResult.error;
     const activeVersionId=activeVersionResult.data?.id;
     if(!activeVersionId)return reply(200,{ok:true,departments:[]});
-    const teachingCells=await fetchAllTimetableCells((from,to)=>db.from("timetable_weekly_cells")
-      .select("matched_teacher_name,teacher_source_name").eq("version_id",activeVersionId)
-      .eq("cell_status","teaching").order("id").range(from,to));
+    const teachingCells=await fetchImmutableVersionTimetableCells(
+      activeVersionId,
+      "substitution-department-teacher-index-v1",
+      () => fetchAllTimetableCells((from,to)=>db.from("timetable_weekly_cells")
+        .select("matched_teacher_name,teacher_source_name").eq("version_id",activeVersionId)
+        .eq("cell_status","teaching").order("id").range(from,to)),
+    );
     const systemTeachers: SystemTeacher[] = directory.filter((teacher:any)=>teacher.role==="teacher");
     const teachersInActiveTimetable=new Set((teachingCells||[]).map((cell:any)=>
       resolveTimetableTeacherName(cell.matched_teacher_name,cell.teacher_source_name,systemTeachers)
@@ -1748,10 +1781,18 @@ async function handle(req: Request) {
       if (!activeVersion) return reply(200,{ok:true,active:false,absentTeachers:[],lessons:[]});
       const [directory,dayCells,weeklyLoad,pointsLedger,periodTimings]=await Promise.all([
         teacherDirectory(),
-        fetchAllTimetableCells((from,to)=>db.from("timetable_weekly_cells").select("id,matched_teacher_name,weekday,period,cell_status,class_sections,subject")
-          .eq("version_id",activeVersion.id).eq("weekday",weekday).order("id").range(from,to)),
-        fetchAllTimetableCells((from,to)=>db.from("timetable_weekly_cells").select("matched_teacher_name,teacher_source_name,cell_status,weekday,period")
-          .eq("version_id",activeVersion.id).order("id").range(from,to)),
+        fetchImmutableVersionTimetableCells(
+          activeVersion.id,
+          "reserve-day-cells-v1:" + weekday,
+          () => fetchAllTimetableCells((from,to)=>db.from("timetable_weekly_cells").select("id,matched_teacher_name,weekday,period,cell_status,class_sections,subject")
+            .eq("version_id",activeVersion.id).eq("weekday",weekday).order("id").range(from,to)),
+        ),
+        fetchImmutableVersionTimetableCells(
+          activeVersion.id,
+          "reserve-weekly-load-v1",
+          () => fetchAllTimetableCells((from,to)=>db.from("timetable_weekly_cells").select("matched_teacher_name,teacher_source_name,cell_status,weekday,period")
+            .eq("version_id",activeVersion.id).order("id").range(from,to)),
+        ),
         fetchAllSubstitutionRows((from,to)=>db.from("timetable_substitution_points_ledger").select("teacher_name,points_delta,event_key,event_type")
           .order("id").range(from,to)),
         loadSubstitutionPeriodTimings(),
