@@ -4513,7 +4513,7 @@
       document.body.appendChild(frame);
     }
 
-    var finished = false, pollTimer = null, timeoutTimer = null, fallbackTimer = null, fallbackAttempts = 0;
+    var started = false, finished = false, pollTimer = null, timeoutTimer = null, fallbackTimer = null, fallbackAttempts = 0;
     function cleanup() {
       if (pollTimer !== null) root.clearInterval(pollTimer);
       if (timeoutTimer !== null) root.clearTimeout(timeoutTimer);
@@ -4528,7 +4528,7 @@
       notify(message,'error');
     }
     function writePdfFrameFallback() {
-      if (!ownedFrame || finished || fallbackAttempts >= 2) return false;
+      if (!ownedFrame || started || finished || fallbackAttempts >= 2) return false;
       var fallbackDocument = null;
       try { fallbackDocument = frame.contentDocument; } catch (_) {}
       if (!fallbackDocument) return false;
@@ -4555,7 +4555,7 @@
       }
     }
     function schedulePdfFrameFallback(delay) {
-      if (!ownedFrame || finished || fallbackTimer !== null || fallbackAttempts >= 2) return;
+      if (!ownedFrame || started || finished || fallbackTimer !== null || fallbackAttempts >= 2) return;
       fallbackTimer = root.setTimeout(function () {
         fallbackTimer = null;
         if (finished || writePdfFrameFallback()) return;
@@ -4563,7 +4563,7 @@
       },delay);
     }
     function startPdfWhenReady() {
-      if (finished) return;
+      if (started || finished) return;
       var doc = null, printableRoot = null;
       try {
         doc = frame.contentDocument;
@@ -4572,7 +4572,7 @@
       if (!doc || doc.readyState === 'loading' || !printableRoot || !printableRoot.children.length) return;
       var framePdfEngine = doc.defaultView && doc.defaultView.html2pdf;
       if (typeof framePdfEngine !== 'function') return;
-      finished = true;
+      started = true;
       root.__examPrintCenterDiagnostics = root.__examPrintCenterDiagnostics || {};
       root.__examPrintCenterDiagnostics.lastPdfFrameCapture = {
         kind:kind,
@@ -4612,11 +4612,11 @@
           filename:officialPdfFilename(kind,dates),
           image:{type:'jpeg',quality:0.96},
           html2canvas:{
-            // The comprehensive school report may contain many A4 pages.
-            // Use a lower raster density for that document to avoid a massive
-            // full-height canvas on mobile/WebView devices; page size, CSS,
-            // columns, fonts and pagination remain unchanged.
-            scale:kind === 'comprehensive' ? 1.1 : 1.6,
+            // Signature and comprehensive reports may span many A4 pages.
+            // Use a lower raster density for these long documents to avoid an
+            // oversized full-height canvas on mobile/WebView devices; physical
+            // page size, CSS, columns, fonts and pagination remain unchanged.
+            scale:(kind === 'comprehensive' || kind === 'signature') ? 1.1 : 1.6,
             useCORS:true,allowTaint:false,backgroundColor:'#ffffff',
             logging:false,windowWidth:frameWidth,scrollX:0,scrollY:0
           },
@@ -4624,6 +4624,7 @@
           pagebreak:{mode:['css','legacy']}
         };
         return framePdfEngine().set(options).from(printableRoot).outputPdf('blob').then(function(blob) {
+          if (finished) return;
           if (!blob || blob.size < 100 || blob.type !== 'application/pdf') {
             throw new Error('لم ينتج محرك PDF ملفاً صالحاً.');
           }
@@ -4636,6 +4637,7 @@
           link.click();
           link.remove();
           root.setTimeout(function(){ URL.revokeObjectURL(url); },60000);
+          finished = true;
           notify('تم إنشاء ملف PDF وتنزيله.','success');
         }).finally(function() {
           printableRoot.style.transform = previousTransform;
@@ -4643,6 +4645,8 @@
           cleanup();
         });
       }).catch(function(error) {
+        if (finished) return;
+        finished = true;
         root.__examPrintCenterDiagnostics = root.__examPrintCenterDiagnostics || {};
         root.__examPrintCenterDiagnostics.lastPdfError = {
           kind:kind,
@@ -4664,7 +4668,7 @@
     pollTimer = root.setInterval(startPdfWhenReady,150);
     timeoutTimer = root.setTimeout(function(){
       if (!finished) fail('انتهت مهلة تجهيز ملف PDF. لم يتم تنزيل ملف ناقص.');
-    },kind === 'comprehensive' ? 120000 : 60000);
+    },(kind === 'comprehensive' || kind === 'signature') ? 120000 : 60000);
     startPdfWhenReady();
     return true;
   }
