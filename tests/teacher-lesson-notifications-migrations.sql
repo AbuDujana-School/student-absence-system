@@ -110,8 +110,12 @@ BEGIN
   END IF;
 END $settings_grants$;
 
+INSERT INTO public.school_settings(key, value)
+VALUES ('teacher_lesson_notifications', '{"enabled": false}'::jsonb)
+ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;
+
 SET ROLE service_role;
-DO $notification_config_test$
+DO $notification_config_disabled$
 DECLARE
   config jsonb;
 BEGIN
@@ -122,27 +126,41 @@ BEGIN
      OR config->>'vapid_subject' IS DISTINCT FROM 'https://school.example.test' THEN
     RAISE EXCEPTION 'Vault config RPC did not return the expected server-side test settings';
   END IF;
-
-  IF config->>'notifications_enabled' IS DISTINCT FROM 'true' THEN
-    RAISE EXCEPTION 'Missing global setting must preserve the existing default-enabled behavior';
-  END IF;
-
-  INSERT INTO public.school_settings(key, value)
-  VALUES ('teacher_lesson_notifications', '{"enabled": false}'::jsonb)
-  ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;
-  config := public.get_teacher_lesson_notification_config();
   IF config->>'notifications_enabled' IS DISTINCT FROM 'false' THEN
     RAISE EXCEPTION 'The server-only RPC did not return the disabled notification switch';
   END IF;
+END $notification_config_disabled$;
+RESET ROLE;
 
-  UPDATE public.school_settings
-  SET value = '{"enabled": true}'::jsonb
-  WHERE key = 'teacher_lesson_notifications';
+UPDATE public.school_settings
+SET value = '{"enabled": true}'::jsonb
+WHERE key = 'teacher_lesson_notifications';
+
+SET ROLE service_role;
+DO $notification_config_enabled$
+DECLARE
+  config jsonb;
+BEGIN
   config := public.get_teacher_lesson_notification_config();
   IF config->>'notifications_enabled' IS DISTINCT FROM 'true' THEN
     RAISE EXCEPTION 'The server-only RPC did not return the enabled notification switch';
   END IF;
-END $notification_config_test$;
+END $notification_config_enabled$;
+RESET ROLE;
+
+DELETE FROM public.school_settings
+WHERE key = 'teacher_lesson_notifications';
+
+SET ROLE service_role;
+DO $notification_config_default$
+DECLARE
+  config jsonb;
+BEGIN
+  config := public.get_teacher_lesson_notification_config();
+  IF config->>'notifications_enabled' IS DISTINCT FROM 'true' THEN
+    RAISE EXCEPTION 'Missing global setting must preserve the existing default-enabled behavior';
+  END IF;
+END $notification_config_default$;
 RESET ROLE;
 
 INSERT INTO public.teacher_lesson_notification_events (
