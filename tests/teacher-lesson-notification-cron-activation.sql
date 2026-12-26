@@ -207,7 +207,8 @@ SELECT cron.alter_job(3,active:=true);
 -- Rollback restores only the previous active state. The disabled setting is
 -- untouched, so the normal in-job guard continues to prevent HTTP dispatch.
 SET ROLE service_role;
-INSERT INTO public.school_settings VALUES ('teacher_lesson_notifications','{"enabled":false}');
+INSERT INTO public.school_settings VALUES ('teacher_lesson_notifications','{"enabled":false}')
+  ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value;
 RESET ROLE;
 \ir ../supabase/operations/teacher-lesson-notifications-cron-activation-rollback.sql
 DO $$ BEGIN
