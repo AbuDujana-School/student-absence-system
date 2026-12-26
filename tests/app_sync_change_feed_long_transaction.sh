@@ -18,7 +18,8 @@ cleanup() {
     wait "$long_pid" 2>/dev/null || true
   fi
   psql -Xq -v ON_ERROR_STOP=1 -c \
-    "DELETE FROM public.students WHERE class_name = '$marker' OR class_name = '$marker-later';" \
+    "DELETE FROM public.students WHERE class_name = '$marker' OR class_name = '$marker-later';
+     DELETE FROM public.attendance WHERE record_key = '$marker-attendance';" \
     >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
@@ -59,18 +60,20 @@ if [[ "$ready" -lt 1 ]]; then
   exit 1
 fi
 
-# Session B commits a later-XID row while Session A is still uncommitted.
+# Session B writes attendance while Session A holds a student revision row.
+# The two per-table revision counters are independent, so Session B can commit
+# before Session A without waiting on the same revision-row lock.
 psql -Xq -v ON_ERROR_STOP=1 -c \
-  "INSERT INTO public.students(class_name, student_name)
-   VALUES ('$marker', '$marker-student-later');"
+  "INSERT INTO public.attendance(record_key, date_str, class_name, period, records)
+   VALUES ('$marker-attendance', '2026-12-26', '$marker', 1, '{}'::jsonb);"
 
 first_cursor="$(psql -XAt -v ON_ERROR_STOP=1 -c \
   "SELECT public.get_app_sync_change_feed_v2(
-     '$base_cursor', ARRAY['$marker']::text[], ARRAY[]::text[], ARRAY[]::text[], 100
+     '$base_cursor', ARRAY['$marker']::text[], ARRAY['$marker']::text[], ARRAY[]::text[], 100
    )->>'cursor'")"
 first_count="$(psql -XAt -v ON_ERROR_STOP=1 -c \
   "SELECT (public.get_app_sync_change_feed_v2(
-     '$base_cursor', ARRAY['$marker']::text[], ARRAY[]::text[], ARRAY[]::text[], 100
+     '$base_cursor', ARRAY['$marker']::text[], ARRAY['$marker']::text[], ARRAY[]::text[], 100
    )->>'count')::integer")"
 
 if [[ ! "$first_cursor" =~ ^[0-9]{1,20}:[0-9]{1,20}:[0-9]{0,20}(,[0-9]{1,20})*$ || "$first_count" -ne 1 ]]; then
@@ -83,12 +86,14 @@ if [[ ! "$first_cursor" =~ ^[0-9]{1,20}:[0-9]{1,20}:[0-9]{0,20}(,[0-9]{1,20})*$ 
   echo "The feed did not defer exactly the in-flight transaction while returning the later committed row." >&2
   exit 1
 fi
-first_name="$(psql -XAt -v ON_ERROR_STOP=1 -c \
-  "SELECT public.get_app_sync_change_feed_v2(
-     '$base_cursor', ARRAY['$marker']::text[], ARRAY[]::text[], ARRAY[]::text[], 100
-   )->'changes'->0->>'new_student_name'")"
-if [[ "$first_name" != "$marker-student-later" ]]; then
-  echo "The first response did not return the later committed transaction." >&2
+first_event="$(psql -XAt -v ON_ERROR_STOP=1 -c \
+  "SELECT (public.get_app_sync_change_feed_v2(
+     '$base_cursor', ARRAY['$marker']::text[], ARRAY['$marker']::text[], ARRAY[]::text[], 100
+   )->'changes'->0->>'table_name') || ':' || (public.get_app_sync_change_feed_v2(
+     '$base_cursor', ARRAY['$marker']::text[], ARRAY['$marker']::text[], ARRAY[]::text[], 100
+   )->'changes'->0->>'new_record_key'")"
+if [[ "$first_event" != "attendance:$marker-attendance" ]]; then
+  echo "The first response did not return the later committed attendance transaction: $first_event" >&2
   exit 1
 fi
 
@@ -99,7 +104,7 @@ long_pid=""
 # The later committed row was already delivered by the first snapshot response.
 second_count="$(psql -XAt -v ON_ERROR_STOP=1 -c \
   "SELECT (public.get_app_sync_change_feed_v2(
-     '$first_cursor', ARRAY['$marker']::text[], ARRAY[]::text[], ARRAY[]::text[], 100
+     '$first_cursor', ARRAY['$marker']::text[], ARRAY['$marker']::text[], ARRAY[]::text[], 100
    )->>'count')::integer")"
 
 if [[ "$second_count" -ne 1 ]]; then
@@ -108,7 +113,7 @@ if [[ "$second_count" -ne 1 ]]; then
 fi
 second_name="$(psql -XAt -v ON_ERROR_STOP=1 -c \
   "SELECT public.get_app_sync_change_feed_v2(
-     '$first_cursor', ARRAY['$marker']::text[], ARRAY[]::text[], ARRAY[]::text[], 100
+     '$first_cursor', ARRAY['$marker']::text[], ARRAY['$marker']::text[], ARRAY[]::text[], 100
    )->'changes'->0->>'new_student_name'")"
 if [[ "$second_name" != "$marker-student" ]]; then
   echo "The second response did not return the previously in-flight transaction." >&2
