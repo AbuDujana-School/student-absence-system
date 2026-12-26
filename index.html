@@ -9217,9 +9217,11 @@ function normalizeAppSyncManifest(value) {
 function hasAppSyncScopeRevisionChanged(nextManifest) {
   const current = Number(nextManifest?.__sync?.scope_revision || 0);
   const previous = Number(lastLoadedCloudManifest?.__sync?.scope_revision || 0);
-  return Number.isSafeInteger(current) && current >= 1 &&
-    Number.isSafeInteger(previous) && previous >= 1 &&
-    current !== previous;
+  if (!Number.isSafeInteger(current) || current < 1) return false;
+  // A pre-scope-marker offline snapshot is unknown, not proof that the scope
+  // stayed the same. Revalidate it once before trusting the existing cursor.
+  if (!Number.isSafeInteger(previous) || previous < 1) return true;
+  return current !== previous;
 }
 
 function isValidAppSyncDeltaCursor(value) {
