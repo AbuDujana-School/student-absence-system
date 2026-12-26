@@ -4,6 +4,10 @@
 -- Run as the database owner of the existing cron job; never as a browser role.
 BEGIN;
 
+-- Match the setting-update trigger lock order: settings table before advisory lock.
+LOCK TABLE public.school_settings IN SHARE ROW EXCLUSIVE MODE;
+SELECT pg_advisory_xact_lock(hashtextextended('private.teacher_lesson_notification_cron_activation', 0));
+
 CREATE SCHEMA IF NOT EXISTS private;
 
 -- Track only a pause performed by this feature, so a manually paused cron job
@@ -171,6 +175,7 @@ DECLARE
   v_job_id bigint; v_pause_reason text; v_resume_on_release boolean;
   v_active boolean; v_schedule text; v_command text; v_disabled boolean;
 BEGIN
+  LOCK TABLE public.school_settings IN SHARE ROW EXCLUSIVE MODE;
   PERFORM pg_advisory_xact_lock(hashtextextended('private.teacher_lesson_notification_cron_activation', 0));
   SELECT job_id, pause_reason, resume_on_release
     INTO v_job_id, v_pause_reason, v_resume_on_release
