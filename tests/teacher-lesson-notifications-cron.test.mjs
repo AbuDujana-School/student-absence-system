@@ -92,13 +92,14 @@ test("disabled global setting still prevents the scheduled Edge Function HTTP re
 
 test("cron rescheduling is serialized and reconciles the optional disabled-setting controller", () => {
   const begin = sql.indexOf("BEGIN;");
+  const tableLock = sql.indexOf("LOCK TABLE public.school_settings IN SHARE ROW EXCLUSIVE MODE", begin);
   const lock = sql.indexOf("pg_advisory_xact_lock", begin);
   const preflight = sql.indexOf("do $preflight$");
   const schedule = sql.indexOf("select cron.schedule");
   const activation = sql.indexOf("private.reconcile_teacher_lesson_notification_cron_activation()");
   const commit = sql.lastIndexOf("COMMIT;");
-  assert.ok(begin >= 0 && lock > begin && preflight > lock,
-    "the setup transaction must serialize before preflight and job replacement");
+  assert.ok(begin >= 0 && tableLock > begin && lock > tableLock && preflight > lock,
+    "the setup transaction must lock school settings before advisory serialization and preflight");
   assert.ok(schedule > preflight && activation > schedule && commit > activation,
     "the optional activation state must be reconciled after scheduling and before commit");
   assert.match(sql, /to_regprocedure\('private\.reconcile_teacher_lesson_notification_cron_activation\(\)'\) IS NOT NULL/,
