@@ -154,11 +154,11 @@ SET ROLE service_role;
 INSERT INTO public.school_settings VALUES ('teacher_lesson_notifications','{"enabled":false}')
   ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value;
 RESET ROLE;
-DO $ BEGIN
+DO $test$ BEGIN
  IF (SELECT active FROM cron.job WHERE jobid=3) IS DISTINCT FROM false
  OR (SELECT pause_reason FROM private.teacher_lesson_notification_cron_pause WHERE singleton) IS DISTINCT FROM 'disabled'
  THEN RAISE EXCEPTION 'Expected an automatic disabled pause before maintenance override'; END IF;
-END $;
+END $test$;
 SELECT private.pause_teacher_lesson_notification_cron_for_maintenance();
 -- Re-enable the job externally; the next setting event must re-assert maintenance.
 SELECT cron.alter_job(3,active:=true);
@@ -166,18 +166,18 @@ SET ROLE service_role;
 UPDATE public.school_settings SET value='{"enabled":false,"updated_at":"maintenance-check"}' WHERE key='teacher_lesson_notifications';
 UPDATE public.school_settings SET value='{"enabled":true}' WHERE key='teacher_lesson_notifications';
 RESET ROLE;
-DO $ BEGIN
+DO $test$ BEGIN
  IF (SELECT active FROM cron.job WHERE jobid=3) IS DISTINCT FROM false
  OR (SELECT pause_reason FROM private.teacher_lesson_notification_cron_pause WHERE singleton) IS DISTINCT FROM 'maintenance'
  OR (SELECT resume_on_release FROM private.teacher_lesson_notification_cron_pause WHERE singleton) IS DISTINCT FROM true
  THEN RAISE EXCEPTION 'A maintenance override was lost when notifications were enabled'; END IF;
-END $;
+END $test$;
 SELECT private.release_teacher_lesson_notification_cron_maintenance();
-DO $ BEGIN
+DO $test$ BEGIN
  IF (SELECT active FROM cron.job WHERE jobid=3) IS DISTINCT FROM true
  OR EXISTS (SELECT 1 FROM private.teacher_lesson_notification_cron_pause)
  THEN RAISE EXCEPTION 'Releasing a feature-paused maintenance hold did not restore enabled operation'; END IF;
-END $;
+END $test$;
 
 -- A job manually inactive before automatic control must remain inactive. The
 -- maintenance helper records that pre-existing state and release keeps it.
@@ -186,22 +186,22 @@ SET ROLE service_role;
 UPDATE public.school_settings SET value='{"enabled":false}' WHERE key='teacher_lesson_notifications';
 UPDATE public.school_settings SET value='{"enabled":true}' WHERE key='teacher_lesson_notifications';
 RESET ROLE;
-DO $ BEGIN
+DO $test$ BEGIN
  IF (SELECT active FROM cron.job WHERE jobid=3) IS DISTINCT FROM false
  OR EXISTS (SELECT 1 FROM private.teacher_lesson_notification_cron_pause)
  THEN RAISE EXCEPTION 'A pre-existing manual pause was changed by automatic control'; END IF;
-END $;
+END $test$;
 SELECT private.pause_teacher_lesson_notification_cron_for_maintenance();
-DO $ BEGIN
+DO $test$ BEGIN
  IF (SELECT resume_on_release FROM private.teacher_lesson_notification_cron_pause WHERE singleton) IS DISTINCT FROM false
  THEN RAISE EXCEPTION 'The maintenance helper did not capture the pre-existing inactive state'; END IF;
-END $;
+END $test$;
 SELECT private.release_teacher_lesson_notification_cron_maintenance();
-DO $ BEGIN
+DO $test$ BEGIN
  IF (SELECT active FROM cron.job WHERE jobid=3) IS DISTINCT FROM false
  OR EXISTS (SELECT 1 FROM private.teacher_lesson_notification_cron_pause)
  THEN RAISE EXCEPTION 'Releasing maintenance unexpectedly resumed a pre-existing manual pause'; END IF;
-END $;
+END $test$;
 SELECT cron.alter_job(3,active:=true);
 
 -- Rollback restores only the previous active state. The disabled setting is
