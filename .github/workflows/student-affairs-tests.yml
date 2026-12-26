@@ -1051,6 +1051,8 @@ jobs:
           PGPASSWORD: postgres
           PGDATABASE: app_sync_test
         run: bash tests/app_sync_change_feed_long_transaction.sh
+      - name: Verify bounded change-feed retention and safe cursor reset
+        run: psql "postgres://postgres:postgres@localhost:5432/app_sync_test" -v ON_ERROR_STOP=1 -f tests/app_sync_change_feed_retention_integration.sql
 
   browser-readers:
     name: Chromium isolated analytics, supervision, and notice preview
