@@ -176,4 +176,26 @@ assert.equal((rpcMigration.match(/revoke all on function public\.exam_control_/g
 assert.equal((rpcMigration.match(/grant execute on function public\.exam_control_/gi) || []).length, 5);
 assert.doesNotMatch(rpcMigration, /grant execute on function public\.exam_control_[^;]+ to (public|anon|authenticated)/i);
 
+// Cache only the CORS preflight result; never add cache headers to POST data responses.
+const preflightCorsStart = backend.indexOf('const corsPreflightHeaders = {');
+const preflightCorsEnd = backend.indexOf('\n};', preflightCorsStart);
+assert.ok(preflightCorsStart >= 0 && preflightCorsEnd > preflightCorsStart,
+  'Exam Control must define a separate CORS preflight header set');
+const preflightCors = backend.slice(preflightCorsStart, preflightCorsEnd);
+assert.match(preflightCors, /["']Access-Control-Max-Age["']\s*:\s*["']600["']/,
+  'The CORS preflight cache lifetime must be explicit and bounded to ten minutes');
+const optionsStart = backend.indexOf('if (req.method === "OPTIONS")');
+const optionsEnd = backend.indexOf('\n', optionsStart);
+assert.ok(optionsStart >= 0, 'Exam Control must keep an explicit OPTIONS handler');
+assert.match(backend.slice(optionsStart, optionsEnd),
+  /status:\s*204,\s*headers:\s*corsPreflightHeaders/,
+  'Only the bodyless OPTIONS response may use the preflight cache headers');
+const replyStart = backend.indexOf('function reply(');
+const replyEnd = backend.indexOf('\n}', replyStart);
+assert.ok(replyStart >= 0 && replyEnd > replyStart);
+assert.match(backend.slice(replyStart, replyEnd), /headers:\s*corsHeaders/,
+  'Normal JSON responses must retain their no-store CORS headers, not the preflight cache header set');
+assert.doesNotMatch(backend.slice(replyStart, replyEnd), /corsPreflightHeaders/,
+  'POST responses must not inherit preflight caching headers');
+
 console.log('Exam Control server authorization and data-isolation regression tests passed.');
