@@ -22277,8 +22277,8 @@ test("critical-day release analysis respects the Grade 9 Omani one-seat policy",
       inv2: null
     }];
     const row = {
-      key: "grade9|physics|science",
-      groupId: "science",
+      key: "grade9|physics|science-physics",
+      groupId: "science-physics",
       stageId: "grade9",
       examDate: "2026/12/20",
       subjectMatchKeys: ["الفيزياء"],
@@ -22364,8 +22364,8 @@ test("critical-day analysis reports a reserve shortage even when every committee
     };
     state.assignments = [committee];
     const row = {
-      key: "grade9|physics-shortage|science",
-      groupId: "science",
+      key: "grade9|physics-shortage|science-physics",
+      groupId: "science-physics",
       stageId: "grade9",
       examDate,
       subjectMatchKeys: ["الفيزياء"],
@@ -23546,7 +23546,7 @@ test("teacher-day matrix colors saved correction release green and actual floor-
   await page.evaluate(() => {
     recomputeDerivedState({ skipReleaseOptimization: true });
     const seed = state.gradingReleaseSchedule.find(row =>
-      row.examId === "matrix-physics-paper" && row.groupId === "science" && row.status === "released"
+      row.examId === "matrix-physics-paper" && row.groupId === "science-physics" && row.status === "released"
     );
     if (!seed) throw new Error("The approved Physics correction row was not generated.");
     // Reproduce the real table shape when one specialty has several approved correction dates.
@@ -23994,8 +23994,8 @@ test("critical-day analysis never marks a day complete when reserve projection f
       inv2: null
     }];
     const row = {
-      key: "grade9|science-project|science",
-      groupId: "science",
+      key: "grade9|science-project|science-physics",
+      groupId: "science-physics",
       stageId: "grade9",
       examDate: "2026/12/20",
       subjectMatchKeys: ["الفيزياء"],
