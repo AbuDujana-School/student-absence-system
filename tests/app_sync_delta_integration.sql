@@ -31,7 +31,7 @@ BEGIN
     OR has_table_privilege('authenticated', 'private.app_sync_changes', 'SELECT') THEN
     RAISE EXCEPTION 'manifest callers must receive cursor metadata only, never private change-table access';
   END IF;
-END $;
+END $$;
 
 INSERT INTO public.classes(name) VALUES ('delta-test-5/1'), ('delta-test-6/1')
 ON CONFLICT (name) DO NOTHING;
