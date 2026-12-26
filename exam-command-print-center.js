@@ -4582,7 +4582,11 @@
       nonWhiteSamples:0,
       greenSamples:0,
       canvasWidth:0,
-      canvasHeight:0
+      canvasHeight:0,
+      fontsReady:'pending',
+      workerType:'',
+      workerStages:[],
+      currentWorkerStage:'not-started'
     };
     try {
       popup.__examPrintCenterCanvasAudit = audit;
@@ -4686,6 +4690,14 @@
     root.__examPrintCenterDiagnostics.lastPdfFrameCapture = capture;
 
     var fontPromise = doc.fonts && doc.fonts.ready ? doc.fonts.ready : Promise.resolve();
+    Promise.resolve(fontPromise).then(function () {
+      audit.fontsReady = 'resolved';
+      audit.fontsReadyAt = Date.now();
+    },function (fontError) {
+      audit.fontsReady = 'rejected';
+      audit.fontError = String(fontError && fontError.message || fontError);
+      audit.fontsReadyAt = Date.now();
+    });
     var settled = false;
     var timeoutTimer = root.setTimeout(function () {
       if (settled) return;
@@ -4694,7 +4706,10 @@
       restorePreviewStyles();
       root.__examPrintCenterDiagnostics.lastPdfError = {
         kind:kind,message:'PDF render timed out in the standalone preview document.',
-        at:Date.now(),canvasAudit:audit
+        at:Date.now(),canvasAudit:audit,
+        fontsReady:audit.fontsReady,
+        currentWorkerStage:audit.currentWorkerStage,
+        workerStages:audit.workerStages.slice()
       };
       notify('انتهت مهلة إنشاء ملف PDF. لم يتم تنزيل ملف ناقص.','error');
       if (downloadButton) {
@@ -4712,6 +4727,24 @@
         catch (_) { resolve(); }
       });
     }).then(function () {
+      var WorkerCtor = engine.Worker;
+      var workerPrototype = WorkerCtor && WorkerCtor.prototype;
+      audit.workerType = typeof WorkerCtor;
+      if (workerPrototype) {
+        ['set','from','toContainer','toCanvas','toPdf','outputPdf'].forEach(function (methodName) {
+          var originalMethod = workerPrototype[methodName];
+          if (typeof originalMethod !== 'function' || originalMethod.__examPdfStageAudit) return;
+          var wrappedMethod = function () {
+            audit.currentWorkerStage = methodName;
+            audit.workerStages.push({method:methodName,at:Date.now()});
+            return originalMethod.apply(this,arguments);
+          };
+          wrappedMethod.__examPdfStageAudit = true;
+          wrappedMethod.__examPdfStageOriginal = originalMethod;
+          workerPrototype[methodName] = wrappedMethod;
+        });
+      }
+      audit.currentWorkerStage = 'engine-starting';
       return engine().set(options).from(printableRoot).outputPdf('blob');
     }).then(function (blob) {
       if (settled) return;
