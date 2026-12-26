@@ -9628,9 +9628,89 @@ async function loadSystemDataFromCloud() {
       }
     }
 
-    const changedTables = nextManifest
+    let changedTables = nextManifest
       ? getChangedAppSyncTables(nextManifest, offlineSnapshotAvailable)
       : [...APP_SYNC_TABLES];
+    let deltaResponse = null;
+    let deltaBaseline = null;
+    let deltaStateToPersist = null;
+    let deltaPayloadToApply = null;
+    const deltaSupported = nextManifest?.__sync?.delta_version === 1 &&
+      !localStorageFallbackSnapshot && !appSyncDeltaDisabledForSession;
+    const currentDeltaPrincipalKey = getAppSyncDeltaPrincipalKey(activeUser);
+    const savedDeltaState = normalizeAppSyncDeltaState(lastLoadedCloudDeltaState);
+    const deltaNeedsBootstrap = deltaSupported &&
+      (!savedDeltaState || savedDeltaState.principal_key !== currentDeltaPrincipalKey);
+
+    // Establish a timestamp boundary before the one-time full baseline. The
+    // catch-up read below replays changes committed while the full pages load.
+    if (deltaNeedsBootstrap) {
+      try {
+        const baseline = await fetchAppSyncDelta(null);
+        if (!baseline.reset_required) throw new Error("Delta bootstrap did not request a full baseline.");
+        deltaBaseline = {
+          cursor: baseline.cursor,
+          scope_fingerprint: baseline.scope_fingerprint
+        };
+        for (const table of ['classes','students','teachers','attendance','behaviors']) {
+          if (!changedTables.includes(table)) changedTables.push(table);
+        }
+        console.info('[APP_SYNC_DELTA] baseline-required', {
+          principalChanged: !!savedDeltaState && savedDeltaState.principal_key !== currentDeltaPrincipalKey
+        });
+      } catch (deltaError) {
+        if (deltaError?.status === 401 || deltaError?.status === 403) throw deltaError;
+        appSyncDeltaDisabledForSession = true;
+        deltaBaseline = null;
+        console.warn('Delta bootstrap unavailable; preserving the legacy full-table sync path.', deltaError);
+      }
+    } else if (deltaSupported && changedTables.some(table => APP_SYNC_DELTA_TABLES.includes(table))) {
+      try {
+        deltaResponse = await fetchAppSyncDelta(
+          savedDeltaState.cursor,
+          savedDeltaState.scope_fingerprint
+        );
+        if (deltaResponse.reset_required) {
+          deltaBaseline = {
+            cursor: deltaResponse.cursor,
+            scope_fingerprint: deltaResponse.scope_fingerprint
+          };
+          deltaResponse = null;
+          for (const table of APP_SYNC_DELTA_TABLES) {
+            if (!changedTables.includes(table)) changedTables.push(table);
+          }
+          console.info('[APP_SYNC_DELTA] full-record-reconciliation-required', {
+            reason: deltaBaseline.reason || 'cursor_reset'
+          });
+        } else {
+          deltaStateToPersist = createAppSyncDeltaState(deltaResponse, activeUser);
+        }
+      } catch (deltaError) {
+        if (deltaError?.status === 401 || deltaError?.status === 403) throw deltaError;
+        if (deltaError?.status === 409) {
+          // The server rejected a cursor from a previous scope. Establish a new
+          // baseline without trusting the old fingerprint and refresh all scope
+          // metadata before accepting any new cursor.
+          const baseline = await fetchAppSyncDelta(null);
+          if (!baseline.reset_required) throw new Error("Delta scope reset did not request a full baseline.");
+          deltaBaseline = {
+            cursor: baseline.cursor,
+            scope_fingerprint: baseline.scope_fingerprint
+          };
+          for (const table of ['classes','students','teachers','attendance','behaviors']) {
+            if (!changedTables.includes(table)) changedTables.push(table);
+          }
+          deltaResponse = null;
+          console.info('[APP_SYNC_DELTA] scope-change-reconciliation-required');
+        } else {
+          appSyncDeltaDisabledForSession = true;
+          deltaResponse = null;
+          deltaBaseline = null;
+          console.warn('Delta read unavailable; using the existing full-table sync path.', deltaError);
+        }
+      }
+    }
+
     const fullSync = changedTables.length === APP_SYNC_TABLES.length;
 
     if (nextManifest && changedTables.length === 0) {
@@ -9665,13 +9745,15 @@ async function loadSystemDataFromCloud() {
     // offline duty snapshot untouched. Its UI remains limited to its own reports;
     // authorized principals refresh this table through the app-session gateway.
     const canReadDutyReports = canReadAppDataGatewayTable('duty_reports');
+    const canApplyRecordDelta = !!deltaResponse && deltaResponse.reset_required === false;
     const shouldLoad = table => changedTables.includes(table) &&
-      (table !== 'duty_reports' || canReadDutyReports);
+      (table !== 'duty_reports' || canReadDutyReports) &&
+      !(canApplyRecordDelta && APP_SYNC_DELTA_TABLES.includes(table));
     // Avoid seven concurrent Supabase JS requests competing for the same auth
     // session/lock queue. Each read remains independently paginated and the
     // complete sequence is still bounded by the shared sync timeout.
     let offlineCredentialSnapshot = null;
-    const [classesData, studentsData, teachersData, attendanceData, behaviorsData, settingsData, drData] = await withAppSyncTimeout((async () => {
+    let [classesData, studentsData, teachersData, attendanceData, behaviorsData, settingsData, drData] = await withAppSyncTimeout((async () => {
       const classes = shouldLoad('classes') ? await fetchAllPaginated('classes', 'name') : null;
       const students = shouldLoad('students') ? await fetchAllPaginated('students', 'class_name, student_name') : null;
       // Generic teacher reads return only safe directory metadata. PIN verifiers
@@ -9693,6 +9775,37 @@ async function loadSystemDataFromCloud() {
       return [classes, students, teachers, attendance, behaviors, settings, dutyReports];
     })(), APP_SYNC_TABLES_TIMEOUT_MS, 'تأخر تحميل بيانات المدرسة من الخادم.', 'APP_SYNC_TABLES_TIMEOUT');
 
+    // If a full baseline was required, replay everything written after its
+    // cursor. If the feed overflowed during the snapshot, re-read only the two
+    // large record tables once from the new boundary before attempting catch-up.
+    if (deltaBaseline) {
+      let catchup = null;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        catchup = await fetchAppSyncDelta(
+          deltaBaseline.cursor,
+          deltaBaseline.scope_fingerprint
+        );
+        if (!catchup.reset_required) break;
+        if (attempt === 1) {
+          throw new Error("APP_SYNC_DELTA_RECONCILIATION_BUSY");
+        }
+        deltaBaseline = {
+          cursor: catchup.cursor,
+          scope_fingerprint: catchup.scope_fingerprint
+        };
+        [attendanceData, behaviorsData] = await withAppSyncTimeout((async () => {
+          const attendance = await fetchAllPaginated('attendance', 'record_key,date_str,class_name,teacher_name,period,records,updated_at');
+          const behaviors = await fetchAllPaginated('behaviors', 'record_key,date_str,class_name,teacher_name,period,records,updated_at');
+          return [attendance, behaviors];
+        })(), APP_SYNC_TABLES_TIMEOUT_MS, 'تأخر تحديث سجلات الحضور والسلوك أثناء تسوية المزامنة.', 'APP_SYNC_TABLES_TIMEOUT');
+      }
+      if (!catchup || catchup.reset_required) throw new Error("APP_SYNC_DELTA_RECONCILIATION_BUSY");
+      deltaPayloadToApply = catchup;
+      deltaStateToPersist = createAppSyncDeltaState(catchup, activeUser);
+    } else if (deltaResponse) {
+      deltaPayloadToApply = deltaResponse;
+    }
+
     console.info('[AUTH_TRACE] sync:tables-loaded', { changedTables, fullSync });
 
     // A schoolwide reader must never replace a non-empty class directory with
@@ -9710,8 +9823,10 @@ async function loadSystemDataFromCloud() {
 
     if (fullSync) {
       const empty = classesData.length === 0 && studentsData.length === 0 &&
-        teachersData.length === 0 && attendanceData.length === 0 &&
-        behaviorsData.length === 0 && settingsData.length === 0 &&
+        teachersData.length === 0 &&
+        (shouldLoad('attendance') ? attendanceData.length === 0 : Object.keys(db.attendance || {}).length === 0) &&
+        (shouldLoad('behaviors') ? behaviorsData.length === 0 : Object.keys(db.behaviors || {}).length === 0) &&
+        settingsData.length === 0 &&
         (!shouldLoad('duty_reports') || (drData || []).length === 0);
       if (empty || classesData.length === 0) {
         throw new Error('Cloud data is empty or incomplete; automatic initialization is blocked for data safety.');
@@ -9870,6 +9985,15 @@ async function loadSystemDataFromCloud() {
       }
     }
 
+    if (deltaPayloadToApply) {
+      applyAppSyncRecordDelta(deltaPayloadToApply);
+      console.info('[APP_SYNC_DELTA] applied-record-changes', {
+        changes: deltaPayloadToApply.changes.length,
+        attendanceRows: deltaPayloadToApply.rows.attendance.length,
+        behaviorRows: deltaPayloadToApply.rows.behaviors.length
+      });
+    }
+
     console.info('[AUTH_TRACE] sync:merge-dirty:start');
     mergeDirtyLocalState(pendingLocalState);
     console.info('[AUTH_TRACE] sync:merge-dirty:done');
@@ -9881,6 +10005,11 @@ async function loadSystemDataFromCloud() {
     // Persist the manifest in the same IndexedDB snapshot as its data. This avoids
     // cross-tab races where one tab could mark a newer manifest against an older cache.
     if (nextManifest) lastLoadedCloudManifest = nextManifest;
+    if (deltaStateToPersist) {
+      lastLoadedCloudDeltaState = deltaStateToPersist;
+    } else if (nextManifest?.__sync?.delta_version !== 1) {
+      lastLoadedCloudDeltaState = null;
+    }
     // Persist the complete cloud snapshot to IndexedDB first. localStorage writes
     // are synchronous and can freeze Android WebViews with a large school dataset.
     console.info('[AUTH_TRACE] sync:persist-snapshot:start');
