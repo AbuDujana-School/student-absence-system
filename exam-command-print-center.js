@@ -4393,8 +4393,100 @@
         rootConnected:!!(popupRoot && popupRoot.isConnected),
         loadMode:'fetch-in-opener-inject-in-popup'
       };
+      // WebViews may leave external @font-face requests in "loading" without
+      // ever issuing the font request from a popup/clone document. Fetch the
+      // exact bundled WOFF2 files from the opener, then inline those same bytes
+      // into the popup's existing @font-face rules. Family, weights, unicode
+      // ranges and all report CSS remain unchanged.
+      var pdfFontPreparationError = null;
+      var pdfFontPreparationDiagnostic = {
+        status:'loading',startedAt:Date.now(),sourceCount:0,loadedCount:0,
+        loadedBytes:0,ready:false
+      };
+      var pdfFontPreparationPromise = (function () {
+        try {
+          if (typeof root.fetch !== 'function') throw new Error('واجهة fetch غير متاحة لتحميل خطوط التقرير.');
+          var styleElement = popup.document.querySelector('head style');
+          if (!styleElement) throw new Error('تعذر العثور على تنسيق التقرير لتحضير الخطوط المحلية.');
+          var originalCss = String(styleElement.textContent || '');
+          var fontUrls = [], seenFontUrls = Object.create(null);
+          var fontPattern = /url\\((['"]?)([^'")]+\\.woff2(?:\\?[^'")]*)?)\\1\\)/gi;
+          var fontMatch;
+          while ((fontMatch = fontPattern.exec(originalCss))) {
+            var fontUrl = new URL(fontMatch[2],document.baseURI).href;
+            if (fontUrl.indexOf('/assets/fonts/noto-sans-arabic/') < 0 || seenFontUrls[fontUrl]) continue;
+            seenFontUrls[fontUrl] = true;
+            fontUrls.push(fontUrl);
+          }
+          pdfFontPreparationDiagnostic.sourceCount = fontUrls.length;
+          if (!fontUrls.length) throw new Error('لم يتم العثور على ملفات Noto Sans Arabic المحلية داخل تنسيق التقرير.');
+          function bufferToBase64(buffer) {
+            var bytes = new Uint8Array(buffer), chunks = [];
+            for (var offset = 0; offset < bytes.length; offset += 0x8000) {
+              chunks.push(String.fromCharCode.apply(null,Array.prototype.slice.call(bytes,offset,Math.min(offset + 0x8000,bytes.length))));
+            }
+            return root.btoa(chunks.join(''));
+          }
+          return Promise.all(fontUrls.map(function (url) {
+            return root.fetch(url,{credentials:'same-origin',cache:'force-cache'}).then(function (response) {
+              if (!response.ok) throw new Error('تعذر تحميل خط التقرير المحلي (HTTP ' + response.status + '): ' + url);
+              return response.arrayBuffer();
+            }).then(function (buffer) {
+              if (!buffer || !buffer.byteLength) throw new Error('ملف خط التقرير المحلي فارغ: ' + url);
+              return {url:url,dataUrl:'data:font/woff2;base64,' + bufferToBase64(buffer),bytes:buffer.byteLength};
+            });
+          })).then(function (loadedFonts) {
+            if (popup.closed) throw new Error('أُغلقت نافذة المعاينة أثناء تحميل خطوط التقرير.');
+            var inlineCss = originalCss;
+            loadedFonts.forEach(function (font) {
+              inlineCss = inlineCss.split(font.url).join(font.dataUrl);
+              pdfFontPreparationDiagnostic.loadedBytes += font.bytes;
+            });
+            styleElement.textContent = inlineCss;
+            pdfFontPreparationDiagnostic.loadedCount = loadedFonts.length;
+            pdfFontPreparationDiagnostic.inlined = true;
+            // Force both Arabic and Latin unicode-range faces at every weight
+            // to load before html2canvas clones this document.
+            var loadPromises = [];
+            [500,600,700,800].forEach(function (weight) {
+              loadPromises.push(popup.document.fonts.load(weight + ' 12px "Noto Sans Arabic"','العربية ١٢٣'));
+              loadPromises.push(popup.document.fonts.load(weight + ' 12px "Noto Sans Arabic"','ABC 123'));
+            });
+            return Promise.all(loadPromises).then(function (loadedFaces) {
+              var loadedFaceCount = loadedFaces.reduce(function (total,faces) {
+                return total + (Array.isArray(faces) ? faces.length : 0);
+              },0);
+              pdfFontPreparationDiagnostic.loadedFaceCount = loadedFaceCount;
+              if (loadedFaceCount < 8) throw new Error('لم يتم تحميل كل أوزان وخطوط Noto Sans Arabic المطلوبة.');
+              return popup.document.fonts.ready;
+            }).then(function () {
+              var faceSet = popup.document.fonts;
+              pdfFontPreparationDiagnostic.fontSetStatus = faceSet ? String(faceSet.status || 'unknown') : 'unavailable';
+              pdfFontPreparationDiagnostic.fontFaceCount = faceSet ? Number(faceSet.size || 0) : 0;
+              if (!faceSet || faceSet.status !== 'loaded') {
+                throw new Error('لم تكتمل جاهزية خطوط التقرير داخل نافذة المعاينة.');
+              }
+              pdfFontPreparationDiagnostic.status = 'ready';
+              pdfFontPreparationDiagnostic.ready = true;
+              pdfFontPreparationDiagnostic.readyAt = Date.now();
+              try { fitPopupPreview(); } catch (_) {}
+              return pdfFontPreparationDiagnostic;
+            });
+          });
+        } catch (fontSetupError) {
+          return Promise.reject(fontSetupError);
+        }
+      })();
+      popup.__examPdfFontPreparation = pdfFontPreparationPromise;
+      pdfFontPreparationPromise.catch(function (fontError) {
+        pdfFontPreparationError = String(fontError && fontError.message || fontError);
+        pdfFontPreparationDiagnostic.status = 'failed';
+        pdfFontPreparationDiagnostic.error = pdfFontPreparationError;
+        pdfFontPreparationDiagnostic.failedAt = Date.now();
+      });
       root.__examPrintCenterDiagnostics = root.__examPrintCenterDiagnostics || {};
       root.__examPrintCenterDiagnostics.lastPdfEngineLoad = pdfEngineLoadDiagnostic;
+      root.__examPrintCenterDiagnostics.lastPdfFontPreparation = pdfFontPreparationDiagnostic;
 
       // The blank popup's parser does not reliably start external scripts in
       // every embedded browser, even though the script element is present.
@@ -4486,23 +4578,30 @@
             notify('أُغلقت نافذة تجهيز التقرير قبل اكتمال ملف PDF. أعد المحاولة.','error');
             return;
           }
-          if (typeof popup.html2pdf === 'function' && popupRoot && popupRoot.isConnected) {
+          if (typeof popup.html2pdf === 'function' && popupRoot && popupRoot.isConnected &&
+              pdfFontPreparationDiagnostic.ready === true) {
             pdfEngineLoadDiagnostic.ready = true;
             pdfEngineLoadDiagnostic.readyAt = Date.now();
+            root.__examPrintCenterDiagnostics.lastPdfFontPreparation = pdfFontPreparationDiagnostic;
             downloadOfficialPdfInPopup(popup,kind,dates,!!autoClose,downloadButton);
             return;
           }
-          if (pdfEngineLoadError || ++attempts > 120) {
+          if (pdfEngineLoadError || pdfFontPreparationError || ++attempts > 300) {
             printing = false;
             root.__examPrintCenterDiagnostics.lastPdfError = {
-              kind:kind,reason:pdfEngineLoadError ? 'pdf-engine-script-load-error' : 'pdf-engine-not-ready',
+              kind:kind,
+              reason:pdfEngineLoadError ? 'pdf-engine-script-load-error' :
+                (pdfFontPreparationError ? 'pdf-font-preparation-error' : 'pdf-engine-or-fonts-not-ready'),
+              fontPreparation:pdfFontPreparationDiagnostic,
               engineLoad:pdfEngineLoadDiagnostic,at:Date.now()
             };
             if (downloadButton) {
               downloadButton.disabled = false;
               downloadButton.textContent = 'إعادة المحاولة';
             }
-            notify('تعذر تحميل محرك PDF داخل نافذة التقرير. بقيت المعاينة متاحة ويمكن إعادة المحاولة بعد التحقق من الاتصال.','error');
+            notify(pdfFontPreparationError
+              ? 'تعذر تحميل خطوط التقرير الأصلية. بقيت المعاينة متاحة، ولم يتم إنشاء PDF بتنسيق بديل. ' + pdfFontPreparationError
+              : 'تعذر تحميل محرك PDF داخل نافذة التقرير. بقيت المعاينة متاحة ويمكن إعادة المحاولة بعد التحقق من الاتصال.','error');
             return;
           }
           root.setTimeout(waitForPdfEngine,100);
@@ -4698,7 +4797,10 @@
     root.__examPrintCenterDiagnostics.lastPdfFrameCapture = capture;
 
     var fontSet = doc.fonts || null;
-    var fontPromise = fontSet && fontSet.ready ? fontSet.ready : Promise.resolve();
+    var explicitFontPreparation = popup && popup.__examPdfFontPreparation;
+    var fontPromise = explicitFontPreparation
+      ? Promise.resolve(explicitFontPreparation).then(function () { return fontSet && fontSet.ready ? fontSet.ready : null; })
+      : (fontSet && fontSet.ready ? fontSet.ready : Promise.resolve());
     audit.fontSetStatus = fontSet ? String(fontSet.status || 'unknown') : 'unavailable';
     audit.fontFaceCount = fontSet ? Number(fontSet.size || 0) : 0;
     // WebViews can leave FontFaceSet.ready pending indefinitely for an unused
