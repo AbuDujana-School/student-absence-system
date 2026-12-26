@@ -316,8 +316,8 @@ Deno.test("invalid or absent sync metadata remains compatible but cannot qualify
 Deno.test("missing sync metadata after migration forces full sensitive-table refresh", () => {
   logic.setPrevious({ ...baseline });
   const changed = logic.changed({ ...syncBase }, true);
-  assert(["students", "attendance", "behaviors"].every(table => changed.includes(table)),
-    "A device with a legacy manifest must refresh sensitive datasets before adopting change cursors");
+  assert(["classes", "students", "teachers", "attendance", "behaviors"].every(table => changed.includes(table)),
+    "A device with a legacy manifest must refresh every scope-dependent dataset before adopting change cursors");
 });
 
 Deno.test("scope revision changes force full refresh of all sensitive tables", () => {
@@ -409,7 +409,7 @@ Deno.test("scope changes trigger full sensitive refresh and do not clear local d
   const start = html.indexOf("async function loadSystemDataFromCloud()");
   const end = html.indexOf("async function saveSystemDataToCloud(", start);
   const load = html.slice(start, end);
-  assert(load.includes("const scopeChanged = [\\"APP_SYNC_SCOPE_CHANGED\\", \\"APP_SYNC_CURSOR_INVALID\\"]"),
+  assert(load.includes('const scopeChanged = ["APP_SYNC_SCOPE_CHANGED", "APP_SYNC_CURSOR_INVALID"]'),
     "Scope/cursor invalidation must be distinguished from ordinary network failures");
   assert(load.includes("nextManifest = await fetchAppSyncManifest()"),
     "A new server scope manifest must be fetched before the full fallback");

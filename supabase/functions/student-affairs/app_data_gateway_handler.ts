@@ -218,9 +218,10 @@ export async function handleAppDataGatewayRead(
   if (syncDeltaRequested && (
     !isAppSyncCursor(body?.after_id) ||
     !isAppSyncCursor(body?.through_id) ||
-    !isAppSyncCursor(body?.expected_scope_revision)
+    !isAppSyncCursor(body?.expected_scope_revision) ||
+    (body?.limit !== undefined && (!Number.isInteger(body.limit) || body.limit < 1 || body.limit > 500))
   )) {
-    return gatewayReply(400, { error: "مؤشر المزامنة التفاضلية غير صالح." }, deps.headers);
+    return gatewayReply(400, { error: "مؤشر أو حجم صفحة المزامنة التفاضلية غير صالح." }, deps.headers);
   }
   if (body?.teacher_directory !== undefined && typeof body.teacher_directory !== "boolean") {
     return gatewayReply(400, { error: "طلب دليل المعلمين غير صالح." }, deps.headers);

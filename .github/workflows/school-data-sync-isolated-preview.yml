@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: isolated-school-data-sync-preview-\${{ github.event.pull_request.number || github.ref }}
+  group: isolated-school-data-sync-preview-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:

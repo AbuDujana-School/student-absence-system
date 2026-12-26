@@ -9746,7 +9746,7 @@ async function loadSystemDataFromCloud() {
       for (const table of APP_SYNC_DELTA_TABLES) {
         if (!changedTables.includes(table)) continue;
         const plan = getAppSyncDeltaPlan(table, nextManifest, offlineSnapshotAvailable);
-        if (plan) deltaPlans[table] = plan;
+        if (plan && canReadAppDataGatewayTable(table)) deltaPlans[table] = plan;
       }
     }
     let fullSync = changedTables.length === APP_SYNC_TABLES.length &&
