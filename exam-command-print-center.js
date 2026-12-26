@@ -4380,12 +4380,21 @@
       ? '@page{size:297mm 210mm;margin:4.5mm;}'
       : '@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:'+margin+';}';
     var screenRules = '@media screen{html,body{margin:0!important;padding:0!important;background:#e2e8f0!important;min-height:100%!important;}body{overflow-y:auto!important;overflow-x:hidden!important;padding:68px 12px 20px!important;box-sizing:border-box!important;}#official-preview-toolbar{position:fixed;z-index:99999;top:0;left:0;right:0;display:flex;gap:10px;align-items:center;justify-content:center;padding:10px;background:#0b192c;color:#fff;font:700 14px Arial,sans-serif;box-shadow:0 2px 8px #0003;}#official-preview-toolbar button{border:1px solid #cbd5e1;border-radius:9px;padding:10px 16px;background:#fff;color:#111827;font-weight:800;}#official-preview-toolbar .close{background:#334155;color:#fff;}#'+ROOT_ID+'{display:block!important;width:'+pageWidth+'!important;min-height:'+pageHeight+'!important;max-width:none!important;background:#fff!important;box-shadow:0 2px 16px #0002!important;}}@media print{#official-preview-toolbar{display:none!important}html,body{background:#fff!important;padding:0!important;margin:0!important;}}';
-    var source = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="'+esc(new URL('.', document.baseURI).href)+'"><title>'+esc(title)+'</title><style>'+pageRules+printCss()+screenRules+'</style><script src="'+esc(pdfEngineUrl)+'"></script></head><body class="exam-official-print-mode"><div id="official-preview-toolbar" role="toolbar" aria-label="أدوات المعاينة"><strong>'+esc(title)+' | '+esc(printDateRangeLabel(dates))+'</strong><button type="button" id="official-preview-download">تنزيل PDF</button><button type="button" class="close" id="official-preview-close">إغلاق</button></div><main id="'+ROOT_ID+'" class="official-print-root" dir="rtl">'+html+'</main></body></html>';
+    var source = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="'+esc(new URL('.', document.baseURI).href)+'"><title>'+esc(title)+'</title><style>'+pageRules+printCss()+screenRules+'</style></head><body class="exam-official-print-mode"><div id="official-preview-toolbar" role="toolbar" aria-label="أدوات المعاينة"><strong>'+esc(title)+' | '+esc(printDateRangeLabel(dates))+'</strong><button type="button" id="official-preview-download">تنزيل PDF</button><button type="button" class="close" id="official-preview-close">إغلاق</button></div><main id="'+ROOT_ID+'" class="official-print-root" dir="rtl">'+html+'</main></body></html>';
     try {
       popup.document.open();
       popup.document.write(source);
       popup.document.close();
       var popupRoot = popup.document.getElementById(ROOT_ID);
+      var pdfEngineLoadError = false;
+      // Load the PDF engine only after the complete preview DOM exists. A
+      // parser-blocking script in <head> delayed the visible report and could
+      // make WebViews/preview consumers observe an empty document.
+      var pdfEngineScript = popup.document.createElement('script');
+      pdfEngineScript.src = pdfEngineUrl;
+      pdfEngineScript.async = true;
+      pdfEngineScript.onerror = function () { pdfEngineLoadError = true; };
+      popup.document.head.appendChild(pdfEngineScript);
       function fitPopupPreview() {
         if (!popupRoot || popup.closed) return;
         var availableWidth = Math.max(240, Number(popup.innerWidth || root.innerWidth || pageWidthPx) - 24);
@@ -4403,52 +4412,51 @@
       var closeButton = popup.document.getElementById('official-preview-close');
       var downloadButton = popup.document.getElementById('official-preview-download');
       if (closeButton) closeButton.addEventListener('click',function(){ try { popup.close(); } catch (_) {} });
-      if (downloadButton) downloadButton.addEventListener('click',function(){
-        if (printing) {
-          notify('يجري حالياً تجهيز مستند PDF آخر. انتظر اكتماله ثم أعد المحاولة.');
-          return;
+      function startPopupPdfDownload(autoClose, lockAlreadyHeld) {
+        if (!lockAlreadyHeld) {
+          if (printing) {
+            notify('يجري حالياً تجهيز مستند PDF آخر. انتظر اكتماله ثم أعد المحاولة.');
+            return false;
+          }
+          printing = true;
         }
-        printing = true;
-        downloadButton.disabled = true;
-        downloadButton.textContent = 'جارٍ إنشاء PDF…';
-        downloadOfficialPdfInPopup(popup,kind,dates,false,downloadButton);
-      });
-      try { popup.focus(); } catch (_) {}
-      root.__examPrintCenterLastPreview = {
-        kind:kind, mode:'independent-popup', at:Date.now(), title:title,
-        pdfEngineContext:'same-visible-preview-document'
-      };
-      if (autoDownload) {
         if (downloadButton) {
           downloadButton.disabled = true;
           downloadButton.textContent = 'جارٍ إنشاء PDF…';
         }
         var attempts = 0;
-        var startAutomaticDownload = function () {
+        function waitForPdfEngine() {
           if (popup.closed) {
             printing = false;
             notify('أُغلقت نافذة تجهيز التقرير قبل اكتمال ملف PDF. أعد المحاولة.','error');
             return;
           }
-          if (popup.document.readyState !== 'loading' &&
-              popupRoot && popupRoot.isConnected &&
-              typeof popup.html2pdf === 'function') {
-            downloadOfficialPdfInPopup(popup,kind,dates,true,downloadButton);
+          if (typeof popup.html2pdf === 'function' && popupRoot && popupRoot.isConnected) {
+            downloadOfficialPdfInPopup(popup,kind,dates,!!autoClose,downloadButton);
             return;
           }
-          if (++attempts > 120) {
+          if (pdfEngineLoadError || ++attempts > 120) {
             printing = false;
             if (downloadButton) {
               downloadButton.disabled = false;
-              downloadButton.textContent = 'تنزيل PDF';
+              downloadButton.textContent = 'إعادة المحاولة';
             }
-            notify('تعذر تحميل محرك PDF داخل نافذة التقرير. أعد المحاولة بعد تحديث الصفحة.','error');
+            notify('تعذر تحميل محرك PDF داخل نافذة التقرير. بقيت المعاينة متاحة ويمكن إعادة المحاولة بعد التحقق من الاتصال.','error');
             return;
           }
-          root.setTimeout(startAutomaticDownload,100);
-        };
-        root.setTimeout(startAutomaticDownload,0);
+          root.setTimeout(waitForPdfEngine,100);
+        }
+        waitForPdfEngine();
+        return true;
       }
+      if (downloadButton) downloadButton.addEventListener('click',function(){
+        startPopupPdfDownload(false,false);
+      });      try { popup.focus(); } catch (_) {}
+      root.__examPrintCenterLastPreview = {
+        kind:kind, mode:'independent-popup', at:Date.now(), title:title,
+        pdfEngineContext:'same-visible-preview-document'
+      };
+      if (autoDownload) startPopupPdfDownload(true,true);
       return true;
     } catch (error) {
       try { popup.close(); } catch (_) {}
