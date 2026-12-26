@@ -7403,15 +7403,13 @@ test("all populated official reports download PDF files on a mobile viewport", a
     const bytes = fs.readFileSync(await download.path());
     expect(bytes.subarray(0,4).toString("ascii"), kind).toBe("%PDF");
     expect(bytes.length, kind).toBeGreaterThan(1000);
-    const cloneDiagnostics = await page.evaluate(() => window.__examPrintCenterDiagnostics?.lastPdfClone || null);
-    expect(cloneDiagnostics, kind).not.toBeNull();
-    expect(cloneDiagnostics.kind, kind).toBe(kind);
-    expect(cloneDiagnostics.display, kind).not.toBe("none");
-    expect(cloneDiagnostics.visibility, kind).not.toBe("hidden");
-    expect(cloneDiagnostics.width, kind).toBeGreaterThan(100);
-    expect(cloneDiagnostics.height, kind).toBeGreaterThan(100);
-    expect(cloneDiagnostics.textLength, kind).toBeGreaterThan(0);
-    if (kind === "hours") expect(cloneDiagnostics.hoursBreakInside).toBe("auto");
+    const frameCapture = await page.evaluate(() => window.__examPrintCenterDiagnostics?.lastPdfFrameCapture || null);
+    expect(frameCapture, kind).not.toBeNull();
+    expect(frameCapture.kind, kind).toBe(kind);
+    expect(frameCapture.engineContext, kind).toBe("report-iframe");
+    expect(frameCapture.sameDocument, kind).toBe(true);
+    expect(frameCapture.htmlLength, kind).toBeGreaterThan(100);
+    expect(frameCapture.textLength, kind).toBeGreaterThan(0);
     await expect(page.locator('iframe[title="مستند الاختبارات الرسمي لإنشاء PDF"]')).toHaveCount(0, { timeout:15000 });
   }
 });
