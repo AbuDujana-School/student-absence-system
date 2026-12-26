@@ -4481,13 +4481,24 @@
     }
 
     var styleProperties = ['transform','transform-origin','margin-left','margin-right','margin-bottom'];
-    var previousStyles = {};
+    var previousStyles = {}, stylesRestored = false;
     styleProperties.forEach(function (property) {
       previousStyles[property] = {
         value:printableRoot.style.getPropertyValue(property),
         priority:printableRoot.style.getPropertyPriority(property)
       };
     });
+    function restorePreviewStyles() {
+      if (stylesRestored) return;
+      stylesRestored = true;
+      styleProperties.forEach(function (property) {
+        var previous = previousStyles[property];
+        try {
+          if (previous && previous.value) printableRoot.style.setProperty(property,previous.value,previous.priority);
+          else printableRoot.style.removeProperty(property);
+        } catch (_) {}
+      });
+    }
     printableRoot.style.setProperty('transform','none','important');
     printableRoot.style.setProperty('transform-origin','top right','important');
     printableRoot.style.setProperty('margin-left','0','important');
@@ -4568,6 +4579,7 @@
       }));
     } catch (optionsError) {
       printing = false;
+      restorePreviewStyles();
       notify('تعذر إعداد خيارات PDF: ' + val(optionsError && optionsError.message || optionsError),'error');
       return false;
     }
@@ -4610,6 +4622,7 @@
       if (settled) return;
       settled = true;
       printing = false;
+      restorePreviewStyles();
       root.__examPrintCenterDiagnostics.lastPdfError = {
         kind:kind,message:'PDF render timed out in the standalone preview document.',
         at:Date.now(),canvasAudit:audit
@@ -4679,11 +4692,7 @@
         downloadButton.textContent = 'إعادة المحاولة';
       }
     }).finally(function () {
-      styleProperties.forEach(function (property) {
-        var previous = previousStyles[property];
-        if (previous && previous.value) printableRoot.style.setProperty(property,previous.value,previous.priority);
-        else printableRoot.style.removeProperty(property);
-      });
+      restorePreviewStyles();
     });
     return true;
   }
