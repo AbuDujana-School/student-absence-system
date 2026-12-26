@@ -122,7 +122,7 @@ Deno.test("versioned rows cache expires entries and reloads after the bounded TT
   if (calls !== 1) throw new Error("Cache entry expired before its TTL.");
   currentTime += 1;
   await cache.get("version-3|identity|teaching", loader);
-  if (calls !== 2) throw new Error("Expired cache entry was not reloaded.");
+  if (Number(calls) !== 2) throw new Error("Expired cache entry was not reloaded.");
 });
 
 Deno.test("versioned rows cache evicts least-recently-used entries and skips oversized rows", async () => {
@@ -150,7 +150,7 @@ Deno.test("versioned rows cache evicts least-recently-used entries and skips ove
   if (calls !== 3) throw new Error("LRU eviction removed a recently used cache entry.");
   await cache.get("oversized", rows(10, 4));
   await cache.get("oversized", rows(10, 4));
-  if (calls !== 5) throw new Error("Oversized data should be returned but deliberately not cached.");
+  if (Number(calls) !== 5) throw new Error("Oversized data should be returned but deliberately not cached.");
 });
 
 Deno.test("failed versioned rows loads are not cached", async () => {
