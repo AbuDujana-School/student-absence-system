@@ -1001,7 +1001,7 @@ const ConstraintValidator = {
     const normalizedSubject = normalizeTeacherExamSubject(scienceSpecialty || rawSubject);
     const explicit = getTeacherDirectorySubjectClassification(normalizedSubject);
     const group = explicit?.groupId || String(resolvedDirectoryGroup || '').trim();
-    const normalizedSubjectToken = normalizeArabicExamToken(subject);
+    const normalizedSubjectToken = normalizeArabicExamToken(rawSubject);
     const isMathTeacher = group === 'math' || normalizedSubjectToken.includes('رياضيات');
     const scienceKeys = ['الفيزياء','الكيمياء','الأحياء','العلوم البيئية'];
     const scienceSubjectByGroup = {
@@ -1145,11 +1145,11 @@ const ConstraintValidator = {
         if (!isScienceCorrectionTeacher && teacherServesReleaseStage(teacherObj, stageId)) return true;
         continue;
       }
-      const teacherKeys = scope === 'legacy-biology'
-        ? ((normalizeTeacherExamSubject(teacherObj?.subject) === 'الأحياء' ||
-            String(teacherObj?.directoryGroup || '') === 'science-biology') ? ['الأحياء'] : [])
-        : getTeacherGradingReleaseSubjectKeys(teacherObj)
-          .map(item => normalizeTeacherExamSubject(item));
+      const teacherKeys = getTeacherGradingReleaseSubjectKeys(teacherObj)
+        .map(item => normalizeTeacherExamSubject(item));
+      // The legacy-biology scope is still tied to the actual subject key on
+      // the token; the teacher cohort now serves both Biology and Environmental
+      // Science, even when the stored generic subject is "العلوم".
       if (teacherServesReleaseStage(teacherObj, stageId) && teacherKeys.includes(subjectKey)) return true;
     }
     return false;
@@ -1306,11 +1306,10 @@ const ConstraintValidator = {
         // honors a previously saved explicit approval from the former schema.
         const groups = configuredGroups.length ? configuredGroups :
           (hasApprovedLegacyBiologyRelease ? [{
-            groupId: 'science',
-            groupLabel: EXAM_GRADING_RELEASE_GROUP_META.science.label,
-            matchSubjects: ['الأحياء'],
-            triggerSubjects: [subjectKey],
-            legacyBiologyOnly: true
+            groupId: 'science-biology',
+            groupLabel: EXAM_GRADING_RELEASE_GROUP_META['science-biology'].label,
+            matchSubjects: ['الأحياء','العلوم البيئية'],
+            triggerSubjects: [subjectKey]
           }] : []);
         if (!groups.length) return;
 
@@ -1335,12 +1334,10 @@ const ConstraintValidator = {
             'الأحياء': ['science','science-biology'],
             'العلوم البيئية': ['science','science-environmental','science-biology']
           };
-          const decisionKeys = [key].concat(
-            group.groupId === 'science'
-              ? (legacyScienceGroupsBySubject[subjectKey] || []).map(legacyGroupId =>
-                  JSON.stringify([event.stageId, event.examId, subjectKey, legacyGroupId]))
-              : []
-          );
+          const decisionKeys = [...new Set([key].concat(
+          (legacyScienceGroupsBySubject[subjectKey] || []).map(legacyGroupId =>
+            JSON.stringify([event.stageId, event.examId, subjectKey, legacyGroupId]))
+        ))];
           // The canonical key has priority even for an explicit "no release";
           // the exact legacy specialty key is consulted only when it is absent.
           const decision = decisionKeys.reduce((found, candidateKey) =>
