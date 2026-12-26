@@ -15,6 +15,9 @@ function loadManifestLogic() {
     '\nreturn { ' +
     'tables: APP_SYNC_TABLES, ' +
     'normalize: normalizeAppSyncManifest, ' +
+    'normalizeDelta: normalizeAppSyncDeltaState, ' +
+    'principalKey: getAppSyncDeltaPrincipalKey, ' +
+    'applyRecordDelta: applyAppSyncRecordDeltaToState, ' +
     'changed: getChangedAppSyncTables, ' +
     'setPrevious(value) { lastLoadedCloudManifest = value; }, ' +
     'setLocalStorageFallback(value) { localStorageFallbackSnapshot = value; }, ' +
@@ -42,6 +45,106 @@ Deno.test("manifest normalization accepts the complete seven-table revision map"
   assert(result !== null, "A valid manifest must normalize");
   assert(logic.tables.length === 7, "Exactly seven application tables must be tracked");
   assert(logic.tables.every((table: string) => result[table] === 1), "Every table revision must be retained");
+});
+
+Deno.test("manifest normalization retains only the supported delta capability marker", () => {
+  const supported = logic.normalize({ ...baseline, __sync: { delta_version: 1 } });
+  const unknown = logic.normalize({ ...baseline, __sync: { delta_version: 2, extra: true } });
+  assert(supported?.__sync?.delta_version === 1, "Supported delta marker must be retained");
+  assert(unknown?.__sync === undefined, "Unknown protocol versions must remain on the legacy sync path");
+});
+
+Deno.test("a delta capability transition forces one authoritative baseline refresh", () => {
+  logic.setPrevious({ ...baseline });
+  const enabled = logic.changed({ ...baseline, __sync: { delta_version: 1 } }, true);
+  assert(enabled.length === 5, "Enabling deltas must refresh the class, roster, teacher and record datasets once");
+  assert(["classes", "students", "teachers", "attendance", "behaviors"].every(table => enabled.includes(table)),
+    "All scope and delta record datasets must be re-baselined when capability changes");
+
+  logic.setPrevious({ ...baseline, __sync: { delta_version: 1 } });
+  const disabled = logic.changed({ ...baseline }, true);
+  assert(disabled.length === 5, "Removing delta capability must re-baseline the same datasets");
+});
+
+Deno.test("delta cursor normalization binds a valid timestamp and SHA-256 scope to a principal", () => {
+  const state = logic.normalizeDelta({
+    version: 1,
+    cursor: "2026-12-26T08:00:00.000Z",
+    scope_fingerprint: "a".repeat(64),
+    principal_key: "teacher\u001fTeacher A\u001f",
+  });
+  assert(state?.version === 1, "Supported delta cursor version must be retained");
+  assert(state?.scope_fingerprint === "a".repeat(64), "Scope fingerprint must be retained exactly");
+  assert(state?.principal_key === "teacher\u001fTeacher A\u001f", "Principal binding must be retained");
+  assert(logic.normalizeDelta({ ...state, scope_fingerprint: "bad" }) === null,
+    "Malformed scope fingerprints must invalidate the cursor");
+  assert(logic.normalizeDelta({ ...state, cursor: "not-a-time" }) === null,
+    "Malformed timestamps must invalidate the cursor");
+  assert(logic.normalizeDelta({ ...state, version: 2 }) === null,
+    "Unknown cursor versions must invalidate the cursor");
+});
+
+Deno.test("delta principal binding changes across account roles or names", () => {
+  assert(logic.principalKey({ type: "teacher", name: "Teacher A" }) !==
+    logic.principalKey({ type: "teacher", name: "Teacher B" }),
+    "A different teacher must not reuse the previous teacher cursor");
+  assert(logic.principalKey({ type: "admin", adminScope: "general", name: "مدير النظام العام" }) !==
+    logic.principalKey({ type: "admin", adminScope: "additional", name: "مدير النظام العام" }),
+    "General and additional admin scopes must not share a cursor");
+});
+
+Deno.test("record deltas remove old and new keys before applying only current returned rows", () => {
+  const current = {
+    attendance: {
+      "att-old": { className: "5/1", records: { old: true } },
+      "att-stable": { className: "5/1", records: { stable: true } },
+    },
+    behaviors: {
+      "beh-delete": { className: "6/1", records: { remove: true } },
+      "beh-stable": { className: "6/1", records: { keep: true } },
+    },
+  };
+  const payload = {
+    reset_required: false,
+    changes: [
+      { table_name: "attendance", operation: "UPDATE", old_record_key: "att-old", new_record_key: "att-new" },
+      { table_name: "behaviors", operation: "DELETE", old_record_key: "beh-delete", new_record_key: null },
+      { table_name: "students", operation: "UPDATE", old_student_name: "ignored" },
+    ],
+    rows: {
+      attendance: [{
+        record_key: "att-new",
+        class_name: "5/2",
+        date_str: "2026-12-26",
+        period: 2,
+        teacher_name: "Teacher A",
+        records: { updated: true },
+        updated_at: "2026-12-26T08:00:00.000Z",
+      }],
+      behaviors: [],
+    },
+  };
+  const result = logic.applyRecordDelta(current, payload);
+  assert(!result.attendance["att-old"], "Old attendance key must be removed");
+  assert(!result.attendance["att-new"] === false, "Current attendance key must be added");
+  assert(result.attendance["att-new"]?.className === "5/2", "Current row data must replace the old record");
+  assert(result.attendance["att-stable"]?.records?.stable === true, "Unchanged attendance rows must remain");
+  assert(!result.behaviors["beh-delete"], "Deleted behavior key must be removed");
+  assert(result.behaviors["beh-stable"]?.records?.keep === true, "Unchanged behavior rows must remain");
+});
+
+Deno.test("record delta refuses reset responses rather than applying partial rows", () => {
+  let rejected = false;
+  try {
+    logic.applyRecordDelta({ attendance: {}, behaviors: {} }, {
+      reset_required: true,
+      changes: [],
+      rows: { attendance: [], behaviors: [] },
+    });
+  } catch {
+    rejected = true;
+  }
+  assert(rejected, "A reset response must never be interpreted as a partial delta");
 });
 
 Deno.test("manifest normalization rejects incomplete, malformed, and unsafe revisions", () => {
