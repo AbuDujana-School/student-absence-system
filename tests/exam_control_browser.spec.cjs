@@ -8381,6 +8381,20 @@ test("science invigilation permits cross-specialty support but blocks own subjec
     const conflictMatrix = teachers.map(teacher =>
       scienceSubjects.map(subject => ConstraintValidator.isSubjectConflict(teacher, { subjKeys: [subject] }))
     );
+    // Legacy directory rows may carry a generic subject/category while the
+    // actual teaching specialty lives in specialty/major. All algorithms must
+    // resolve that specialty consistently without rewriting the saved record.
+    const legacyScienceTeachers = [
+      { id:"legacy-physics", subject:"العلوم", specialty:"الفيزياء", directoryGroup:"science" },
+      { id:"legacy-chemistry", subject:"العلوم", specialty:"الكيمياء", directoryGroup:"science" },
+      { id:"legacy-biology", subject:"العلوم", specialty:"الأحياء", directoryGroup:"science" },
+      { id:"broad-unclassified-science", subject:"العلوم", directoryGroup:"science" }
+    ];
+    const legacyScienceResolution = legacyScienceTeachers.map(teacher => ({
+      group:getTeacherGradingReleaseGroupId(teacher),
+      blocked:ConstraintValidator.getBlockedKeys(teacher)
+    }));
+    const legacyDirectoryGroups = getTeacherDirectoryGroups(legacyScienceTeachers).map(group=>group.id);
     const individual = classifySchoolDepartment("قسم المهارات الفردية");
     const individualTeacher = {
       id: "individual-skills", subject: "المهارات الفردية",
@@ -8413,6 +8427,8 @@ test("science invigilation permits cross-specialty support but blocks own subjec
       genericScienceReleaseGroups: releaseGroup("العلوم"),
       genericScienceNormalized: normalizeTeacherExamSubject("العلوم"),
       conflictMatrix,
+      legacyScienceResolution,
+      legacyDirectoryGroups,
       individual,
       individualCanMonitorAll,
       environmentalGroups
@@ -8445,6 +8461,15 @@ test("science invigilation permits cross-specialty support but blocks own subjec
     [false, true, false, true],
     [false, false, true, true],
     [false, false, false, true]
+  ]);
+  expect(result.legacyScienceResolution).toEqual([
+    { group:"science-physics", blocked:["الفيزياء","العلوم البيئية"] },
+    { group:"science-chemistry", blocked:["الكيمياء","العلوم البيئية"] },
+    { group:"science-biology", blocked:["الأحياء","العلوم البيئية"] },
+    { group:null, blocked:["الفيزياء","الكيمياء","الأحياء","العلوم البيئية"] }
+  ]);
+  expect(result.legacyDirectoryGroups).toEqual([
+    "science-physics","science-chemistry","science-biology"
   ]);
   expect(result.individual).toMatchObject({
     groupId: "activities-individual-skills",
