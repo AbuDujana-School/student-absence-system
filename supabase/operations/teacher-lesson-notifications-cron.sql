@@ -7,8 +7,11 @@
 -- service_role-only RPC public.get_teacher_lesson_notification_config().
 -- Never commit real secret values to the repository.
 --
--- This job invokes the dispatcher once per minute. All lesson time decisions
--- are made by the function in Asia/Muscat, not by the database server timezone.
+-- This job keeps its one-minute cadence on school workdays. The dispatcher
+-- decides lesson times in Asia/Muscat. The outer database-side day guard uses
+-- that same timezone and prevents both Edge Function calls and Vault reads
+-- on Friday/Saturday, regardless of the database server timezone.
+-- PostgreSQL DOW is 0=Sunday through 6=Saturday; Oman workdays are 0..4.
 -- Make re-application safe: remove only this feature's prior named job.
 -- Refuse to schedule if the required extensions or Vault entries are missing.
 -- This preflight intentionally runs before unscheduling/replacing the feature job.
@@ -50,27 +53,32 @@ select cron.schedule(
   'teacher-lesson-notifications-every-minute',
   '* * * * *',
   $job$
-    -- Keep the minute schedule ready for re-enablement, but do not invoke the
-    -- Edge Function or read Vault secrets while the administrator has disabled
-    -- lesson notifications. This matches the dispatcher's explicit-false rule.
+    -- The outer CASE must pass the Muscat workday check before the disabled
+    -- setting is read; the inner CASE preserves the existing explicit-false
+    -- guard. Neither branch performs an HTTP request or reads Vault secrets
+    -- on Friday or Saturday.
     select case
-      when not exists (
-        select 1
-        from public.school_settings
-        where key = 'teacher_lesson_notifications'
-          and value->>'enabled' = 'false'
-      )
-      then net.http_post(
-        url := (select decrypted_secret from vault.decrypted_secrets where name = 'project_url')
-          || '/functions/v1/send-teacher-lesson-notifications',
-        headers := jsonb_build_object(
-          'Content-Type', 'application/json',
-          'apikey', (select decrypted_secret from vault.decrypted_secrets where name = 'publishable_key'),
-          'x-cron-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'teacher_lesson_cron_secret')
-        ),
-        body := '{}'::jsonb,
-        timeout_milliseconds := 55000
-      )
+      when extract(dow from (clock_timestamp() at time zone 'Asia/Muscat'))::integer between 0 and 4
+      then case
+        when not exists (
+          select 1
+          from public.school_settings
+          where key = 'teacher_lesson_notifications'
+            and value->>'enabled' = 'false'
+        )
+        then net.http_post(
+          url := (select decrypted_secret from vault.decrypted_secrets where name = 'project_url')
+            || '/functions/v1/send-teacher-lesson-notifications',
+          headers := jsonb_build_object(
+            'Content-Type', 'application/json',
+            'apikey', (select decrypted_secret from vault.decrypted_secrets where name = 'publishable_key'),
+            'x-cron-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'teacher_lesson_cron_secret')
+          ),
+          body := '{}'::jsonb,
+          timeout_milliseconds := 55000
+        )
+        else null
+      end
       else null
     end as request_id;
   $job$
