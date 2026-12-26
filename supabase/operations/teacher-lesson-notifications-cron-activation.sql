@@ -71,7 +71,16 @@ BEGIN
     v_paused_job_id := NULL; v_pause_reason := NULL;
   END IF;
   -- Explicit operator maintenance override always wins until released by owner.
-  IF v_pause_reason = 'maintenance' THEN RETURN; END IF;
+  -- If an outside maintenance action re-enabled the job, re-assert the pause.
+  IF v_pause_reason = 'maintenance' THEN
+    IF v_active IS TRUE THEN
+      PERFORM cron.alter_job(v_job_id, NULL, NULL, NULL, NULL, false);
+      IF NOT EXISTS (SELECT 1 FROM cron.job WHERE jobid = v_job_id AND active IS FALSE) THEN
+        RAISE EXCEPTION 'Maintenance cron pause could not be re-verified';
+      END IF;
+    END IF;
+    RETURN;
+  END IF;
   IF v_disabled AND v_active IS TRUE THEN
     PERFORM cron.alter_job(v_job_id, NULL, NULL, NULL, NULL, false);
     IF NOT EXISTS (SELECT 1 FROM cron.job WHERE jobid = v_job_id AND active IS FALSE) THEN
