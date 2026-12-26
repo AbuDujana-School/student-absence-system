@@ -4387,13 +4387,29 @@
       popup.document.close();
       var popupRoot = popup.document.getElementById(ROOT_ID);
       var pdfEngineLoadError = false;
+      var pdfEngineLoadDiagnostic = {
+        src:pdfEngineUrl,startedAt:Date.now(),loaded:false,failed:false,
+        engineType:'pending',popupClosed:false,rootConnected:!!(popupRoot && popupRoot.isConnected)
+      };
+      root.__examPrintCenterDiagnostics = root.__examPrintCenterDiagnostics || {};
+      root.__examPrintCenterDiagnostics.lastPdfEngineLoad = pdfEngineLoadDiagnostic;
       // Load the PDF engine only after the complete preview DOM exists. A
       // parser-blocking script in <head> delayed the visible report and could
       // make WebViews/preview consumers observe an empty document.
       var pdfEngineScript = popup.document.createElement('script');
       pdfEngineScript.src = pdfEngineUrl;
       pdfEngineScript.async = true;
-      pdfEngineScript.onerror = function () { pdfEngineLoadError = true; };
+      pdfEngineScript.onload = function () {
+        pdfEngineLoadDiagnostic.loaded = true;
+        pdfEngineLoadDiagnostic.engineType = typeof popup.html2pdf;
+        pdfEngineLoadDiagnostic.loadedAt = Date.now();
+      };
+      pdfEngineScript.onerror = function (error) {
+        pdfEngineLoadError = true;
+        pdfEngineLoadDiagnostic.failed = true;
+        pdfEngineLoadDiagnostic.error = String(error && error.message || error || 'script load error');
+        pdfEngineLoadDiagnostic.failedAt = Date.now();
+      };
       popup.document.head.appendChild(pdfEngineScript);
       function fitPopupPreview() {
         if (!popupRoot || popup.closed) return;
@@ -4426,17 +4442,33 @@
         }
         var attempts = 0;
         function waitForPdfEngine() {
+          pdfEngineLoadDiagnostic.popupClosed = !!popup.closed;
+          pdfEngineLoadDiagnostic.engineType = popup.closed ? 'closed' : typeof popup.html2pdf;
+          pdfEngineLoadDiagnostic.rootConnected = !!(popupRoot && popupRoot.isConnected);
+          pdfEngineLoadDiagnostic.documentReadyState = popup.closed ? 'closed' : popup.document.readyState;
+          pdfEngineLoadDiagnostic.baseURI = popup.closed ? '' : String(popup.document.baseURI || '');
+          pdfEngineLoadDiagnostic.scriptReadyState = pdfEngineScript.readyState || '';
           if (popup.closed) {
             printing = false;
+            root.__examPrintCenterDiagnostics.lastPdfError = {
+              kind:kind,reason:'preview-popup-closed-before-engine-ready',
+              engineLoad:pdfEngineLoadDiagnostic,at:Date.now()
+            };
             notify('أُغلقت نافذة تجهيز التقرير قبل اكتمال ملف PDF. أعد المحاولة.','error');
             return;
           }
           if (typeof popup.html2pdf === 'function' && popupRoot && popupRoot.isConnected) {
+            pdfEngineLoadDiagnostic.ready = true;
+            pdfEngineLoadDiagnostic.readyAt = Date.now();
             downloadOfficialPdfInPopup(popup,kind,dates,!!autoClose,downloadButton);
             return;
           }
           if (pdfEngineLoadError || ++attempts > 120) {
             printing = false;
+            root.__examPrintCenterDiagnostics.lastPdfError = {
+              kind:kind,reason:pdfEngineLoadError ? 'pdf-engine-script-load-error' : 'pdf-engine-not-ready',
+              engineLoad:pdfEngineLoadDiagnostic,at:Date.now()
+            };
             if (downloadButton) {
               downloadButton.disabled = false;
               downloadButton.textContent = 'إعادة المحاولة';
