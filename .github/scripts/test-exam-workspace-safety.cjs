@@ -193,8 +193,14 @@ assert.match(rules, /social:\s*\{\s*label:\s*'معلمو الدراسات الا
   'A Social Studies release must include all linked History/Geography/This Is My Country/Civilization teachers.');
 assert.match(rules, /const subjectToGroups = \{[\s\S]*?'الدراسات الاجتماعية': \['social'\][\s\S]*?'هذا وطني': \['social'\][\s\S]*?'التاريخ': \[\][\s\S]*?'الجغرافيا': \[\][\s\S]*?'الجغرافيا الاقتصادية': \[\][\s\S]*?'الحضارة الإسلامية': \[\]/,
   'Only Social Studies and This Is My Country open a Social release; linked subjects are beneficiaries only.');
-assert.match(rules, /if \(specialty === 'الأحياء'\) return \['الأحياء','العلوم البيئية'\];[\s\S]*?if \(specialty === 'الفيزياء' \|\| specialty === 'الكيمياء'\) return \[specialty\];/,
-  'Biology corrects Biology and Environmental Science; Physics and Chemistry correct only their own subject.');
+assert.match(rules, /const SCIENCE_CORRECTION_MATCH_SUBJECTS_BY_DIRECTORY_GROUP = Object\.freeze\([\s\S]*?'science-physics': Object\.freeze\(\['الفيزياء'\]\)[\s\S]*?'science-chemistry': Object\.freeze\(\['الكيمياء'\]\)[\s\S]*?'science-biology': Object\.freeze\(\['الأحياء','العلوم البيئية'\]\)[\s\S]*?'science-environmental': Object\.freeze\(\[\]\)/,
+  'Physics and Chemistry correct only their own papers; Biology corrects Biology and Environmental Science; Environmental teachers are not a correction pool.');
+assert.match(rules, /'العلوم': \[\][\s\S]*?'العلوم \(شامل: فيزياء\/كيمياء\/أحياء\/بيئية\)': \[\]/,
+  'Generic and non-existent comprehensive Science labels must not trigger a broad correction release.');
+assert.match(rules, /const SCIENCE_MONITORING_BLOCKED_SUBJECTS_BY_GROUP = Object\.freeze\([\s\S]*?'science-physics': Object\.freeze\(\['العلوم','الفيزياء','العلوم البيئية'[\s\S]*?'science-chemistry': Object\.freeze\(\['العلوم','الكيمياء','العلوم البيئية'[\s\S]*?'science-biology': Object\.freeze\(\['العلوم','الأحياء','العلوم البيئية'/,
+  'Physics, Chemistry and Biology monitoring exclusions must be maintained by one explicit matrix.');
+assert.match(rules, /function getScienceCorrectionMatchSubjects\(teacherObj\)[\s\S]*?SCIENCE_CORRECTION_MATCH_SUBJECTS_BY_DIRECTORY_GROUP\[groupId\]\.slice\(\)/,
+  'All report and release paths must use the same canonical Science correction pool resolver.');
 assert.match(rules, /const specialtyScopedScience = !legacyBiologyOnly && group\.groupId === 'science'[\s\S]*?\['الفيزياء','الكيمياء','الأحياء','العلوم البيئية'\]\.includes\(subjectKey\)[\s\S]*?!isCombinedScienceEvent/,
   'All four actual Science papers use specialty-scoped release tokens.');
 assert.match(html, /const hasOfficialAssignments = Array\.isArray\(official\.assignments\)[\s\S]*?item\?\.inv1\?\.id[\s\S]*?item\?\.inv2\?\.id/,
