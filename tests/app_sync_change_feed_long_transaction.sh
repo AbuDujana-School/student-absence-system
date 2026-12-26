@@ -24,7 +24,7 @@ cleanup() {
 trap cleanup EXIT
 
 base_cursor="$(psql -XAt -v ON_ERROR_STOP=1 -c \
-  "SELECT baseline_transaction_id::text FROM private.app_sync_feed_state WHERE singleton = true")"
+  "SELECT baseline_cursor FROM private.app_sync_feed_state WHERE singleton = true")"
 if [[ ! "$base_cursor" =~ ^[0-9]{1,20}:[0-9]{1,20}:[0-9]{0,20}(,[0-9]{1,20})*$ ]]; then
   echo "The transaction-safe feed baseline snapshot is missing or invalid." >&2
   exit 1
