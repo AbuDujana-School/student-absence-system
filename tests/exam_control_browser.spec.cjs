@@ -7473,7 +7473,12 @@ test("all populated official reports download PDF files on a mobile viewport", a
               fontFaceRules:Array.from(document.styleSheets).flatMap(sheet => {
                 try {
                   return Array.from(sheet.cssRules || []).filter(rule => rule.type === 5)
-                    .map(rule => ({cssText:rule.cssText,src:rule.style?.getPropertyValue("src") || ""}));
+                    .map(rule => {
+                      const cssText = String(rule.cssText || "");
+                      const src = String(rule.style?.getPropertyValue("src") || "");
+                      const redact = value => value.replace(/data:font\\/woff2;base64,[^"')]+/g,"data:font/woff2;base64,[inline]");
+                      return {cssText:redact(cssText),src:redact(src)};
+                    });
                 } catch (_) { return []; }
               }),
               rootConnected:!!(root && root.isConnected),
@@ -7506,12 +7511,20 @@ test("all populated official reports download PDF files on a mobile viewport", a
     expect(frameCapture.textLength, kind).toBeGreaterThan(0);
     expect(frameCapture.marginArrayRealmMatches, kind).toBe(true);
     if (kind === "signature") expect(frameCapture.marginValues, kind).toEqual([9,10,9,10]);
+    const fontPreparation = await page.evaluate(() => window.__examPrintCenterDiagnostics?.lastPdfFontPreparation || null);
+    expect(fontPreparation, kind).not.toBeNull();
+    expect(fontPreparation.status, kind).toBe("ready");
+    expect(fontPreparation.sourceCount, kind).toBe(8);
+    expect(fontPreparation.loadedCount, kind).toBe(8);
+    expect(fontPreparation.loadedFaceCount, kind).toBeGreaterThanOrEqual(8);
+    expect(fontPreparation.loadedBytes, kind).toBeGreaterThan(100000);
     const canvasAudit = await page.evaluate(() => window.__examPrintCenterDiagnostics?.lastPdfCanvasAudit || null);
     expect(canvasAudit, kind).not.toBeNull();
     expect(canvasAudit.kind, kind).toBe(kind);
     expect(canvasAudit.engineContext, kind).toBe("standalone-preview-popup");
     expect(canvasAudit.canvasCount, kind).toBeGreaterThan(0);
     expect(canvasAudit.nonWhiteSamples, kind).toBeGreaterThan(0);
+    expect(canvasAudit.fontSetStatus, kind).toBe("loaded");
     await expect(page.locator('iframe[title="مستند الاختبارات الرسمي لإنشاء PDF"]')).toHaveCount(0, { timeout:15000 });
   }
 });
