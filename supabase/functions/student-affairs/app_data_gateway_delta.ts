@@ -48,8 +48,9 @@ function normalizeClassList(value: unknown): string[] {
 }
 
 function isGeneralAdmin(principal: AppDataPrincipal): boolean {
-  return principal.type === "admin" &&
-    (principal.adminScope === "general" || principal.name === "مدير النظام العام");
+  // Match the existing read gateway and policy exactly; a display name alone
+  // must never promote an admin-scoped principal to schoolwide access.
+  return principal.type === "admin" && principal.adminScope === "general";
 }
 
 function isDelegatedFullAdmin(principal: AppDataPrincipal): boolean {
