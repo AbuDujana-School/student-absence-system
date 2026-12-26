@@ -4410,7 +4410,7 @@
           if (!styleElement) throw new Error('تعذر العثور على تنسيق التقرير لتحضير الخطوط المحلية.');
           var originalCss = String(styleElement.textContent || '');
           var fontUrls = [], seenFontUrls = Object.create(null);
-          var fontPattern = /url\\((['"]?)([^'")]+\\.woff2(?:\\?[^'")]*)?)\\1\\)/gi;
+          var fontPattern = /url\((['"]?)([^'")]+\.woff2(?:\?[^'")]*)?)\1\)/gi;
           var fontMatch;
           while ((fontMatch = fontPattern.exec(originalCss))) {
             var fontUrl = new URL(fontMatch[2],document.baseURI).href;
