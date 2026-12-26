@@ -176,4 +176,94 @@ assert.equal((rpcMigration.match(/revoke all on function public\.exam_control_/g
 assert.equal((rpcMigration.match(/grant execute on function public\.exam_control_/gi) || []).length, 5);
 assert.doesNotMatch(rpcMigration, /grant execute on function public\.exam_control_[^;]+ to (public|anon|authenticated)/i);
 
-console.log('Exam Control server authorization and data-isolation regression tests passed.');
+// Exercise the actual production policy functions in isolation. No network or
+// Supabase credentials are available in this VM, and the mocked legacy ledger
+// records each call. Enumerate every explicit/absent grant and legacy value.
+async function verifyExamAccessQueryBudget() {
+  const vm = require('node:vm');
+  const permissionStart = backend.indexOf('function readExamPermission(');
+  const permissionEnd = backend.indexOf('\nasync function readExamControlSettings(', permissionStart);
+  const actualAccessEnd = backend.indexOf('\nfunction storedReserveAssignments(', getAccessStart);
+  assert.ok(permissionStart >= 0 && permissionEnd > permissionStart && actualAccessEnd > getAccessStart);
+  const plainObjectStart = backend.indexOf('function isPlainObject(');
+  const plainObjectEnd = backend.indexOf('\nfunction bearerToken(', plainObjectStart);
+  assert.ok(plainObjectStart >= 0 && plainObjectEnd > plainObjectStart);
+  const policySource = backend.slice(plainObjectStart, plainObjectEnd)
+    .replace('value: unknown): value is Record<string, unknown>', 'value)') + '\n' +
+    backend.slice(permissionStart, permissionEnd)
+      .replace('principal: Principal, key: string): boolean | null', 'principal, key)') + '\n' +
+    backend.slice(getAccessStart, actualAccessEnd)
+      .replace('principal: Principal', 'principal') + '\ngetAccess';
+  let legacy = { can_manage: false, can_view: false };
+  let calls = [];
+  let failLegacy = false;
+  const policy = vm.runInNewContext(policySource, {
+    readTeacherAccess: async name => {
+      calls.push(name);
+      if (failLegacy) throw new Error('synthetic legacy failure');
+      return legacy;
+    }
+  }, { timeout: 1000 });
+  const grants = [null, false, true];
+  let cases = 0;
+  let savedReads = 0;
+  for (const kind of ['teacher', 'admin', 'additional-admin-overrides']) {
+    for (const control of grants) for (const view of grants) {
+      for (const legacyManage of [false, true]) for (const legacyView of [false, true]) {
+        legacy = { can_manage: legacyManage, can_view: legacyView };
+        const explicit = {};
+        if (control !== null) explicit.examFinalControl = control;
+        if (view !== null) explicit.examFinalView = view;
+        const permissions = kind === 'additional-admin-overrides'
+          ? { additionalAdmin: true, additionalAdminOverrides: explicit }
+          : explicit;
+        calls = [];
+        const actual = await policy({ type: kind === 'teacher' ? 'teacher' : 'admin',
+          name: 'synthetic-user', isGeneralAdmin: false, permissions });
+        const canManage = control === null ? legacyManage : control;
+        const canView = canManage || (view === null ? legacyView : view);
+        assert.equal(actual.can_manage, canManage);
+        assert.equal(actual.can_view, canView);
+        assert.equal(actual.is_general_admin, false);
+        const expectedReads = control === null || (control === false && view === null) ? 1 : 0;
+        assert.deepEqual(calls, expectedReads ? ['synthetic-user'] : []);
+        cases++;
+        savedReads += 1 - expectedReads;
+      }
+    }
+  }
+  // An explicit delegated override must still supersede its ordinary grant.
+  calls = [];
+  const delegated = { type: 'admin', name: 'synthetic-user', isGeneralAdmin: false,
+    permissions: { additionalAdmin: true, examFinalControl: true, examFinalView: true,
+      additionalAdminOverrides: { examFinalControl: false, examFinalView: false } } };
+  assert.equal((await policy(delegated)).can_view, false);
+  assert.deepEqual(calls, []);
+  // Re-evaluate the same principal on the next request; avoid stale decisions.
+  delegated.permissions.additionalAdminOverrides.examFinalView = true;
+  assert.equal((await policy(delegated)).can_view, true);
+  assert.deepEqual(calls, []);
+  // Absent overrides inherit the ordinary explicitly stored grants.
+  delegated.permissions.additionalAdminOverrides = {};
+  assert.equal((await policy(delegated)).can_manage, true);
+  assert.deepEqual(calls, []);
+  // The existing general administrator and custom principal gates are unchanged.
+  assert.equal((await policy({ type: 'admin', name: 'synthetic-admin',
+    isGeneralAdmin: true, permissions: {} })).is_general_admin, true);
+  assert.equal((await policy({ type: 'custom', name: 'synthetic-custom',
+    isGeneralAdmin: false, permissions: { examFinalControl: true } })).can_view, false);
+  assert.deepEqual(calls, []);
+  // A needed legacy read failing must still fail closed, not invent a grant.
+  failLegacy = true;
+  await assert.rejects(policy({ type: 'teacher', name: 'synthetic-user',
+    isGeneralAdmin: false, permissions: {} }), /synthetic legacy failure/);
+  assert.deepEqual(calls, ['synthetic-user']);
+  console.log('Exam access query budget: ' + cases + ' truth-table cases, ' +
+    savedReads + ' redundant legacy reads avoided in the synthetic matrix.');
+}
+verifyExamAccessQueryBudget().then(() => {
+  console.log('Exam Control server authorization and data-isolation regression tests passed.');
+}).catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
