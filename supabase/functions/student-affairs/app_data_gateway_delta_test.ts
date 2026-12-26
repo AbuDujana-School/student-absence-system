@@ -704,3 +704,59 @@ Deno.test("delta gateway does not promote an admin by display name without gener
   assertEquals(feedCall.args.p_behavior_classes, []);
   assertEquals(body.rows, { students: [], attendance: [], behaviors: [] });
 });
+
+
+Deno.test("general administrator receives historical changes absent from the current class directory", async () => {
+  const principal: AppDataPrincipal = { type: "admin", adminScope: "general", name: "Synthetic Admin" };
+  const { deps, calls } = fixture({
+    session: { principal },
+    classes: [{ name: "9/1" }],
+    feed: { cursor: "1001:1001:", reset_required: false, count: 3, has_more: false, changes: [
+      { table_name: "students", operation: "UPDATE", record_id: "42", old_class_name: "Archived", new_class_name: "Archived", old_student_name: "Old Name", new_student_name: "New Name" },
+      { table_name: "attendance", operation: "DELETE", record_id: "43", old_class_name: "Archived", old_record_key: "deleted" },
+      { table_name: "behaviors", operation: "UPDATE", record_id: "44", old_class_name: "9/1", new_class_name: "Archived", old_record_key: "before", new_record_key: "after" },
+    ] },
+    rows: { students: [{ id: 42, class_name: "Archived", student_name: "New Name" }],
+      behaviors: [{ id: 44, class_name: "Archived", record_key: "after" }] },
+  });
+  const response = await request({ since: "1000:1000:" }, deps);
+  const body = await responseBody(response);
+  assertEquals(response.status, 200);
+  assertEquals(calls.find(call => call.kind === "rpc")?.args.p_schoolwide, true);
+  assertEquals(body.changes.length, 3);
+  assertEquals(body.changes[1].old_record_key, "deleted");
+  assertEquals(body.changes[2].new_record_key, "after");
+  assertEquals(body.rows.students, [{ class_name: "Archived", student_name: "New Name" }]);
+  assertEquals(body.rows.behaviors, [{ class_name: "Archived", record_key: "after" }]);
+  assertEquals(calls.filter(call => call.kind === "row-query").map(call => call.args.filters), [
+    [["id", ["42"]]], [["id", ["44"]]],
+  ]);
+});
+
+Deno.test("schoolwide mode cannot be requested or retained after general-admin scope is revoked", async () => {
+  const restricted = fixture();
+  const forged = await request({ since: "1000:1000:", p_schoolwide: true }, restricted.deps);
+  assertEquals(forged.status, 400);
+  assertEquals(restricted.calls.length, 0);
+  const general: AppDataPrincipal = { type: "admin", name: "Same Account", adminScope: "general" };
+  const additional: AppDataPrincipal = { type: "admin", name: general.name, adminScope: "additional", permissions: { students: true, attendance: true, behavior: true } };
+  const changed = fixture({
+    sessionSequence: [{ principal: general }, { principal: additional }],
+    classes: [{ name: "5/1" }],
+    scope: { allowedClasses: ["5/1"] },
+  });
+  const response = await request({ since: "1000:1000:" }, changed.deps);
+  assertEquals(response.status, 409);
+  assertEquals((await responseBody(response)).rows, undefined);
+});
+
+Deno.test("general administrator with an empty directory keeps the full-read empty-scope contract", async () => {
+  const { deps, calls } = fixture({
+    session: { principal: { type: "admin", name: "Synthetic Admin", adminScope: "general" } },
+    classes: [],
+  });
+  const response = await request({ since: "1000:1000:" }, deps);
+  assertEquals(response.status, 200);
+  assertEquals(calls.find(call => call.kind === "rpc")?.args.p_schoolwide, false);
+  assertEquals((await responseBody(response)).rows, { students: [], attendance: [], behaviors: [] });
+});

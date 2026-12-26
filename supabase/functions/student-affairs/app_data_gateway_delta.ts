@@ -76,10 +76,13 @@ async function createScopeFingerprint(
   studentClasses: string[],
   attendanceClasses: string[],
   behaviorClasses: string[],
+  schoolwide: boolean,
 ): Promise<string> {
   const stableScope = JSON.stringify({
     principalType: principal.type,
     principalName: principal.name,
+    adminScope: principal.adminScope ?? null,
+    schoolwide,
     students: studentClasses,
     attendance: attendanceClasses,
     behaviors: behaviorClasses,
@@ -97,6 +100,7 @@ type ResolvedDeltaScope = {
   attendanceClasses: string[];
   behaviorClasses: string[];
   scopeFingerprint: string;
+  schoolwide: boolean;
 };
 
 /** Resolve every table scope from the live principal; never accept client class lists. */
@@ -104,13 +108,18 @@ async function resolveDeltaScope(
   principal: AppDataPrincipal,
   deps: DeltaDependencies,
 ): Promise<ResolvedDeltaScope> {
-  const resolvedScope = await deps.resolveScope(principal);
   const generalAdmin = isGeneralAdmin(principal);
+  // The full-read gateway derives the general admin scope from the directory
+  // itself, not the delegated scope resolver.
+  const resolvedScope = generalAdmin ? { allowedClasses: [] } as AppDataScope : await deps.resolveScope(principal);
   const fullAdmin = generalAdmin || isDelegatedFullAdmin(principal);
   const allClasses = generalAdmin ? await loadCurrentSchoolClasses(deps.db) : [];
 
-  // General-admin classes come only from the current database directory.
-  // Other principals use the independently derived scope for each table.
+  // Match the full reader: an empty directory means no data; a nonempty
+  // directory permits the general admin to read historical classes as well.
+  // Delegated and ordinary principals remain restricted to their class lists.
+  const schoolwide = generalAdmin && allClasses.length > 0 &&
+    authorizeAppDataOperation(principal, "students", "read", { class_name: allClasses[0] }, resolvedScope);
   const candidateStudentClasses = generalAdmin
     ? allClasses
     : normalizeClassList(resolvedScope.allowedClasses);
@@ -143,8 +152,9 @@ async function resolveDeltaScope(
     studentClasses,
     attendanceClasses,
     behaviorClasses,
+    schoolwide,
   );
-  return { principal, scope, studentClasses, attendanceClasses, behaviorClasses, scopeFingerprint };
+  return { principal, scope, studentClasses, attendanceClasses, behaviorClasses, scopeFingerprint, schoolwide };
 }
 
 /**
@@ -184,14 +194,15 @@ function toSafeChange(
   change: Record<string, unknown>,
   table: DeltaTable,
   allowedClasses: Set<string>,
+  schoolwide: boolean,
 ): Record<string, unknown> | null {
   const operation = change.operation;
   if (operation !== "INSERT" && operation !== "UPDATE" && operation !== "DELETE") return null;
 
   const oldClass = typeof change.old_class_name === "string" ? change.old_class_name : null;
   const newClass = typeof change.new_class_name === "string" ? change.new_class_name : null;
-  const oldVisible = !!oldClass && allowedClasses.has(oldClass);
-  const newVisible = !!newClass && allowedClasses.has(newClass);
+  const oldVisible = schoolwide ? operation !== "INSERT" : !!oldClass && allowedClasses.has(oldClass);
+  const newVisible = schoolwide ? operation !== "DELETE" : !!newClass && allowedClasses.has(newClass);
   if (!oldVisible && !newVisible) return null;
 
   const safe: Record<string, unknown> = {
@@ -220,6 +231,7 @@ function readRecordIds(
   changes: Record<string, unknown>[],
   table: DeltaTable,
   classes: string[],
+  schoolwide: boolean,
 ): string[] {
   const allowedClasses = new Set(classes);
   const ids = new Set<string>();
@@ -239,7 +251,7 @@ function readRecordIds(
     // return in the same batch) still add the ID; the query also rechecks
     // class_name. Keep validating every non-delete identifier first.
     const newClass = change.new_class_name;
-    if (typeof newClass === "string" && !allowedClasses.has(newClass)) continue;
+    if (!schoolwide && typeof newClass === "string" && !allowedClasses.has(newClass)) continue;
     ids.add(id);
   }
   return [...ids];
@@ -252,17 +264,17 @@ async function fetchAuthorizedCurrentRows(
   classes: string[],
   principal: AppDataPrincipal,
   scope: AppDataScope,
+  schoolwide: boolean,
 ): Promise<Record<string, unknown>[]> {
-  if (!ids.length || !classes.length) return [];
+  if (!ids.length || (!schoolwide && !classes.length)) return [];
 
   const columns = table === "students"
     ? "id,class_name,student_name"
     : "id,record_key,date_str,class_name,period,teacher_name,records,updated_at";
 
-  const { data, error } = await db.from(table)
-    .select(columns)
-    .in("id", ids)
-    .in("class_name", classes) as DeltaQueryResult;
+  let query = db.from(table).select(columns).in("id", ids);
+  if (!schoolwide) query = query.in("class_name", classes);
+  const { data, error } = await query as DeltaQueryResult;
 
   if (error) throw new Error("Unable to read the current authorized rows for the change feed");
   if (!Array.isArray(data)) throw new Error("The current change-feed rows response is invalid");
@@ -294,7 +306,7 @@ export async function handleAppDataGatewayDelta(
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     return deltaReply(400, { error: "طلب المزامنة التفاضلية غير صالح." }, deps.headers);
   }
-  if (["student_classes", "attendance_classes", "behavior_classes", "allowed_classes"].some(key =>
+  if (["student_classes", "attendance_classes", "behavior_classes", "allowed_classes", "schoolwide", "p_schoolwide"].some(key =>
     Object.prototype.hasOwnProperty.call(body, key))) {
     return deltaReply(400, { error: "نطاق الصفوف يُحدد من الخادم ولا يُقبل من الجهاز." }, deps.headers);
   }
@@ -320,7 +332,7 @@ export async function handleAppDataGatewayDelta(
   try {
     const principal = session.principal;
     const resolved = await resolveDeltaScope(principal, deps);
-    const { studentClasses, attendanceClasses, behaviorClasses, scopeFingerprint, scope } = resolved;
+    const { studentClasses, attendanceClasses, behaviorClasses, scopeFingerprint, scope, schoolwide } = resolved;
 
     if (expectedScopeFingerprint && expectedScopeFingerprint !== scopeFingerprint) {
       return deltaReply(409, {
@@ -336,6 +348,7 @@ export async function handleAppDataGatewayDelta(
       p_attendance_classes: attendanceClasses,
       p_behavior_classes: behaviorClasses,
       p_limit: limit,
+      p_schoolwide: schoolwide,
     });
     if (feedError) throw new Error("Unable to read the private school-data change feed");
     if (!feed || typeof feed !== "object" || !Array.isArray(feed.changes) ||
@@ -368,22 +381,22 @@ export async function handleAppDataGatewayDelta(
         : change.table_name === "attendance"
           ? new Set(attendanceClasses)
           : new Set(behaviorClasses);
-      const safe = toSafeChange(change, change.table_name, allowed);
+      const safe = toSafeChange(change, change.table_name, allowed, schoolwide);
       return safe ? [safe] : [];
     });
 
     const [students, attendance, behaviors] = await Promise.all([
       fetchAuthorizedCurrentRows(
-        deps.db, "students", readRecordIds(sourceChanges, "students", studentClasses),
-        studentClasses, principal, scope,
+        deps.db, "students", readRecordIds(sourceChanges, "students", studentClasses, schoolwide),
+        studentClasses, principal, scope, schoolwide,
       ),
       fetchAuthorizedCurrentRows(
-        deps.db, "attendance", readRecordIds(sourceChanges, "attendance", attendanceClasses),
-        attendanceClasses, principal, scope,
+        deps.db, "attendance", readRecordIds(sourceChanges, "attendance", attendanceClasses, schoolwide),
+        attendanceClasses, principal, scope, schoolwide,
       ),
       fetchAuthorizedCurrentRows(
-        deps.db, "behaviors", readRecordIds(sourceChanges, "behaviors", behaviorClasses),
-        behaviorClasses, principal, scope,
+        deps.db, "behaviors", readRecordIds(sourceChanges, "behaviors", behaviorClasses, schoolwide),
+        behaviorClasses, principal, scope, schoolwide,
       ),
     ]);
 
@@ -406,3 +419,4 @@ export async function handleAppDataGatewayDelta(
     return deltaReply(500, { error: "تعذر تحميل التغييرات التفاضلية بأمان حالياً." }, deps.headers);
   }
 }
+
