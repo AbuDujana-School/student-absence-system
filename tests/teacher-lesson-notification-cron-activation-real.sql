@@ -46,17 +46,17 @@ SET ROLE service_role;
 UPDATE public.school_settings SET value='{"enabled":false}' WHERE key='teacher_lesson_notifications';
 UPDATE public.school_settings SET value='{"enabled":true}' WHERE key='teacher_lesson_notifications';
 RESET ROLE;
-DO $ BEGIN
+DO $test$ BEGIN
  IF (SELECT active FROM cron.job WHERE jobname='teacher-lesson-notifications-every-minute') IS DISTINCT FROM false
  OR (SELECT pause_reason FROM private.teacher_lesson_notification_cron_pause WHERE singleton) IS DISTINCT FROM 'maintenance'
  THEN RAISE EXCEPTION 'Real pg_cron maintenance override was lost on setting enable'; END IF;
-END $;
+END $test$;
 SELECT private.release_teacher_lesson_notification_cron_maintenance();
-DO $ BEGIN
+DO $test$ BEGIN
  IF (SELECT active FROM cron.job WHERE jobname='teacher-lesson-notifications-every-minute') IS DISTINCT FROM true
  OR EXISTS (SELECT 1 FROM private.teacher_lesson_notification_cron_pause)
  THEN RAISE EXCEPTION 'Real pg_cron maintenance release did not restore enabled operation'; END IF;
-END $;
+END $test$;
 
 -- Confirm an extension-level maintenance pause is not overridden.
 SELECT cron.alter_job(:dispatcher_id, active:=false);
