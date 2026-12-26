@@ -16,7 +16,9 @@
 -- Refuse to schedule if the required extensions or Vault entries are missing.
 -- This preflight intentionally runs before unscheduling/replacing the feature job.
 BEGIN;
--- Serialize maintenance reschedules with the optional activation reconciler.
+-- Match the setting-update trigger lock order to avoid waiting on a row held
+-- by a transaction that is itself waiting for the advisory lock.
+LOCK TABLE public.school_settings IN SHARE ROW EXCLUSIVE MODE;
 SELECT pg_advisory_xact_lock(hashtextextended('private.teacher_lesson_notification_cron_activation', 0));
 
 do $preflight$
