@@ -390,7 +390,7 @@ assert.ok(html.includes("function pickDeterministic(pool, c, excludeId, pairedTe
 assert.ok(html.includes('const eligibleCandidates = roster.filter(t =>') &&
   html.includes('const candidatePool = ordinaryCandidates.length ? ordinaryCandidates : eligibleCandidates;') &&
   html.includes("const scienceBlockedKeys = !isScienceTeacher ? null") &&
-  html.includes("[ownScienceSubject,'العلوم البيئية']") &&
+  html.includes("[ownScienceSubject,'العلوم البيئية','غير محدد (يلزم تحديد التخصص)']") &&
   html.includes('function isExamCrossScienceFallbackCandidate(teacher, committee)') &&
   html.includes('oppositeCandidates.map(t => t.name).join(\'، \')') &&
   !html.includes('violations.push(`توجد فئة مقابلة متاحة ويجب جعل اللجنة مختلطة الجنسية:'), 'Nationality diagnostics must use the same ordinary/fallback candidate pool as allocation and remain non-blocking');
