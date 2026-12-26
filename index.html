@@ -9224,6 +9224,18 @@ function getAppSyncDeltaPrincipalKey(user = activeUser) {
   return [String(user.type), String(user.name), String(user.adminScope || '')].join('\u001f');
 }
 
+function createAppSyncDeltaState(payload, user = activeUser) {
+  if (!payload || payload.reset_required !== false ||
+      typeof payload.cursor !== "string" ||
+      !/^[0-9a-f]{64}$/.test(String(payload.scope_fingerprint || ""))) return null;
+  return normalizeAppSyncDeltaState({
+    version: 1,
+    cursor: payload.cursor,
+    scope_fingerprint: payload.scope_fingerprint,
+    principal_key: getAppSyncDeltaPrincipalKey(user)
+  });
+}
+
 const APP_LOGIN_TIMEOUT_MS = 120000;
 const APP_SYNC_MANIFEST_TIMEOUT_MS = 300000;
 const APP_SYNC_TABLES_TIMEOUT_MS = 300000;
