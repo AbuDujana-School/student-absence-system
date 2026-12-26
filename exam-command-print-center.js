@@ -4666,6 +4666,10 @@
       rootWidth:Math.max(printableRoot.scrollWidth || 0,printableRoot.clientWidth || 0),
       rootHeight:Math.max(printableRoot.scrollHeight || 0,printableRoot.clientHeight || 0),
       pageCount:printableRoot.querySelectorAll('.op-page,.om-page,.os-page,.oh-page,.summary-page,.release-page,.cr-page').length,
+      elementCount:printableRoot.querySelectorAll('*').length,
+      tableCount:printableRoot.querySelectorAll('table').length,
+      tableRowCount:printableRoot.querySelectorAll('tr').length,
+      tableCellCount:printableRoot.querySelectorAll('td,th').length,
       computedDisplay:popup.getComputedStyle(printableRoot).display,
       computedVisibility:popup.getComputedStyle(printableRoot).visibility,
       marginArrayRealmMatches:!Array.isArray(options.margin) || options.margin.constructor === popup.Array,
@@ -4774,9 +4778,31 @@
           var originalMethod = workerPrototype[methodName];
           if (typeof originalMethod !== 'function' || originalMethod.__examPdfStageAudit) return;
           var wrappedMethod = function () {
+            var startedAt = Date.now();
+            var stage = {method:methodName,at:startedAt};
             audit.currentWorkerStage = methodName;
-            audit.workerStages.push({method:methodName,at:Date.now()});
-            return originalMethod.apply(this,arguments);
+            audit.workerStages.push(stage);
+            var result = originalMethod.apply(this,arguments);
+            if (result && typeof result.then === 'function') {
+              Promise.resolve(result).then(function () {
+                stage.resolvedAt = Date.now();
+                stage.durationMs = stage.resolvedAt - startedAt;
+                if (audit.currentWorkerStage === methodName) {
+                  audit.currentWorkerStage = methodName + ':resolved';
+                }
+              },function (stageError) {
+                stage.rejectedAt = Date.now();
+                stage.durationMs = stage.rejectedAt - startedAt;
+                stage.error = String(stageError && stageError.message || stageError);
+                if (audit.currentWorkerStage === methodName) {
+                  audit.currentWorkerStage = methodName + ':rejected';
+                }
+              });
+            } else {
+              stage.resolvedAt = Date.now();
+              stage.durationMs = stage.resolvedAt - startedAt;
+            }
+            return result;
           };
           wrappedMethod.__examPdfStageAudit = true;
           wrappedMethod.__examPdfStageOriginal = originalMethod;
