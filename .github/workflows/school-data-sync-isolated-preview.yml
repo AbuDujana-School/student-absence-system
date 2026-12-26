@@ -157,5 +157,6 @@ jobs:
 
       - name: Verify revision triggers and row-level incremental change feed
         run: |
-          psql "postgres://postgres:postgres@localhost:5432/app_sync_test" -v ON_ERROR_STOP=1 -f tests/app_sync_revision_manifest_integration.sql
+          # The legacy revision test runs in the original workflow before the new migration.
+          # This isolated job validates the extended manifest and row feed together.
           psql "postgres://postgres:postgres@localhost:5432/app_sync_test" -v ON_ERROR_STOP=1 -f tests/app_sync_delta_integration.sql
