@@ -871,10 +871,10 @@ assert.match(rules, /const rawSubjectKeys = isTrackSubject[\s\S]*?\),\s*subjectL
   'The actual exam subject must always remain among beneficiary match keys even when legacy subjKeys omit it.');
 assert.match(rules, /const configuredGroups = this\.getGradingGroupsForExam\(\{\s*subject: subjectKey\s*\}\)/,
   'The actual exam subject alone must trigger a release; beneficiary subject keys must not become triggers.');
-assert.match(rules, /const legacyScienceGroupsBySubject = \{[\s\S]*?'الفيزياء': \['science-physics'\][\s\S]*?'الكيمياء': \['science-chemistry'\][\s\S]*?'العلوم البيئية': \['science-environmental','science-biology'\]/,
-  'Approved legacy Science specialty decision keys must remain readable after the directory groups are unified.');
-assert.match(rules, /const specialtyKey = row\.groupId === 'science' && row\.releaseScope[\s\S]*?normalizeKey\(row\.subjectKey \|\| row\.subjectLabel/,
-  'Science specialty release decisions must retain independent consecutive-day validation after group unification.');
+assert.match(rules, /const legacyScienceGroupsBySubject = \{[\s\S]*?'الفيزياء': \['science','science-physics'\][\s\S]*?'الكيمياء': \['science','science-chemistry'\][\s\S]*?'الأحياء': \['science','science-biology'\][\s\S]*?'العلوم البيئية': \['science','science-environmental','science-biology'\]/,
+  'Previously saved subject-specific Science correction decisions must remain readable after cohort separation.');
+assert.match(rules, /const key = String\(row\.groupId \|\| ''\) \+ '\\|' \+ String\(row\.stageId \|\| ''\)/,
+  'Consecutive-day validation must follow correction cohort and stage; Biology and Environmental Science share one cohort.');
 assert.match(rules, /const hasApprovedLegacyBiologyRelease = !!\([\s\S]*?decisions\[legacyBiologyKey\][\s\S]*?status === 'release'[\s\S]*?\)/,
   'Biology may only retain a release from an already-approved legacy decision; it must not become a new trigger.');
 assert.match(rules, /legacyBiologyOnly \? 'legacy-biology'/,
@@ -2733,6 +2733,8 @@ assert.ok(officialPrintCenter.includes('function printScienceTeacherSpecialtyRol
   officialPrintCenter.includes('function printCorrectionRowMatchesTeacherSpecialty(teacher, row)') &&
   officialPrintCenter.includes("if (subject === 'الفيزياء') return 'physics';") &&
   officialPrintCenter.includes("if (subject === 'الكيمياء') return 'chemistry';") &&
+  officialPrintCenter.includes("if (directoryGroup === 'science-biology') return 'biology';") &&
+  officialPrintCenter.includes("if (directoryGroup === 'science-environmental') return 'environment';") &&
   officialPrintCenter.includes("if (subject === 'الأحياء' || subject === 'العلوم البيئية') return 'biology';") &&
   officialPrintCenter.includes('function roleForSubject(value)') &&
   officialPrintCenter.includes('subjectMatchKeys') &&
