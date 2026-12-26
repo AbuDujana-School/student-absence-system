@@ -25,8 +25,8 @@ trap cleanup EXIT
 
 base_cursor="$(psql -XAt -v ON_ERROR_STOP=1 -c \
   "SELECT baseline_transaction_id::text FROM private.app_sync_feed_state WHERE singleton = true")"
-if [[ ! "$base_cursor" =~ ^[0-9]{1,20}$ ]]; then
-  echo "The transaction-safe feed baseline cursor is missing or invalid." >&2
+if [[ ! "$base_cursor" =~ ^[0-9]{1,20}:[0-9]{1,20}:(?:[0-9]{1,20}(,[0-9]{1,20})*)?$ ]]; then
+  echo "The transaction-safe feed baseline snapshot is missing or invalid." >&2
   exit 1
 fi
 
@@ -68,8 +68,16 @@ first_count="$(psql -XAt -v ON_ERROR_STOP=1 -c \
      '$base_cursor', ARRAY['$marker']::text[], ARRAY[]::text[], ARRAY[]::text[], 100
    )->>'count')::integer")"
 
-if [[ ! "$first_cursor" =~ ^[0-9]{1,20}$ || "$first_count" -ne 0 ]]; then
-  echo "The feed advanced past an in-flight transaction or exposed an uncommitted row." >&2
+if [[ ! "$first_cursor" =~ ^[0-9]{1,20}:[0-9]{1,20}:(?:[0-9]{1,20}(,[0-9]{1,20})*)?$ || "$first_count" -ne 1 ]]; then
+  echo "The feed did not defer exactly the in-flight transaction while returning the later committed row." >&2
+  exit 1
+fi
+first_name="$(psql -XAt -v ON_ERROR_STOP=1 -c \
+  "SELECT public.get_app_sync_change_feed_v2(
+     '$base_cursor', ARRAY['$marker']::text[], ARRAY[]::text[], ARRAY[]::text[], 100
+   )->'changes'->0->>'new_student_name'")"
+if [[ "$first_name" != "$marker-student-later" ]]; then
+  echo "The first response did not return the later committed transaction." >&2
   exit 1
 fi
 
@@ -84,8 +92,16 @@ second_count="$(psql -XAt -v ON_ERROR_STOP=1 -c \
      '$first_cursor', ARRAY['$marker']::text[], ARRAY[]::text[], ARRAY[]::text[], 100
    )->>'count')::integer")"
 
-if [[ "$second_count" -ne 2 ]]; then
-  echo "Expected both committed transaction events after the boundary advanced; got $second_count." >&2
+if [[ "$second_count" -ne 1 ]]; then
+  echo "Expected only the previously in-flight transaction after it committed; got $second_count." >&2
+  exit 1
+fi
+second_name="$(psql -XAt -v ON_ERROR_STOP=1 -c \
+  "SELECT public.get_app_sync_change_feed_v2(
+     '$first_cursor', ARRAY['$marker']::text[], ARRAY[]::text[], ARRAY[]::text[], 100
+   )->'changes'->0->>'new_student_name'")"
+if [[ "$second_name" != "$marker-student" ]]; then
+  echo "The second response did not return the previously in-flight transaction." >&2
   exit 1
 fi
 
