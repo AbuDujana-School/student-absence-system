@@ -234,7 +234,7 @@ Deno.test("duty reports use the role-scoped app-session read gateway instead of 
   const emptyGuard = html.slice(emptyGuardStart, emptyGuardEnd);
   assert(emptyGuard.includes("!shouldLoad('duty_reports')"), "A skipped duty table must not be interpreted as an empty server dataset");
 
-  const applyDutyStart = html.indexOf("if (shouldLoad('duty_reports'))", emptyGuardEnd);
+  const applyDutyStart = html.lastIndexOf("if (shouldLoad('duty_reports'))");
   const applyDutyEnd = html.indexOf("if (shouldLoad('attendance'))", applyDutyStart);
   assert(applyDutyStart >= 0 && applyDutyEnd > applyDutyStart, "Could not locate duty report snapshot application");
   const applyDuty = html.slice(applyDutyStart, applyDutyEnd);
