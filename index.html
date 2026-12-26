@@ -9730,7 +9730,8 @@ async function loadSystemDataFromCloud() {
       }
     }
 
-    let scopeRevisionChanged = !!lastLoadedCloudManifest && (
+    let scopeRevisionChanged = !!offlineSnapshotAvailable && (
+      !lastLoadedCloudManifest ||
       (!!nextManifest?.__sync !== !!lastLoadedCloudManifest?.__sync) ||
       (!!nextManifest?.__sync && !!lastLoadedCloudManifest?.__sync &&
         nextManifest.__sync.scope_revision !== lastLoadedCloudManifest.__sync.scope_revision)

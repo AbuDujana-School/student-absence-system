@@ -43,8 +43,21 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog, private
 AS $function$
+DECLARE
+  v_lock_key bigint;
 BEGIN
-  PERFORM pg_advisory_xact_lock(731904126);
+  -- Preserve commit-ordered cursors independently per tracked table. Attendance
+  -- writes must not queue behind behavior or roster writes.
+  v_lock_key := CASE TG_TABLE_NAME
+    WHEN 'students' THEN 731904127
+    WHEN 'attendance' THEN 731904128
+    WHEN 'behaviors' THEN 731904129
+    ELSE NULL
+  END;
+  IF v_lock_key IS NULL THEN
+    RAISE EXCEPTION 'Unsupported app sync change-order table %', TG_TABLE_NAME;
+  END IF;
+  PERFORM pg_advisory_xact_lock(v_lock_key);
   RETURN NULL;
 END;
 $function$;
@@ -192,7 +205,9 @@ DROP TRIGGER IF EXISTS app_sync_scope_teachers_permissions_update ON public.teac
 CREATE TRIGGER app_sync_scope_teachers_permissions_update
 AFTER UPDATE ON public.teachers
 FOR EACH ROW
-WHEN (OLD.role IS DISTINCT FROM NEW.role OR OLD.permissions IS DISTINCT FROM NEW.permissions)
+WHEN (OLD.name IS DISTINCT FROM NEW.name
+  OR OLD.role IS DISTINCT FROM NEW.role
+  OR OLD.permissions IS DISTINCT FROM NEW.permissions)
 EXECUTE FUNCTION private.bump_app_sync_scope_revision();
 
 DROP TRIGGER IF EXISTS app_sync_scope_timetable_version_insert ON public.timetable_weekly_versions;

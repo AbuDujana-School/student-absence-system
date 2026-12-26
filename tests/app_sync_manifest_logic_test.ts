@@ -434,3 +434,11 @@ Deno.test("scope revocation failure hides stale sensitive in-memory data and blo
     locked.includes("return false"),
     "The app must block uploads and stop before restoring an obsolete snapshot");
 });
+
+
+Deno.test("restored offline snapshots without a trusted scope manifest are treated as unknown scope", () => {
+  logic.setPrevious({ ...syncBase });
+  const changed = logic.changed({ ...syncBase, __sync: { ...syncBase.__sync, scope_revision: "2" } }, true);
+  assert(["classes", "students", "teachers", "attendance", "behaviors"].every(table => changed.includes(table)),
+    "A restored local snapshot must receive a full scope-dependent refresh before it is trusted");
+});
