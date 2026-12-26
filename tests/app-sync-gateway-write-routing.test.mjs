@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 
 const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const edge = fs.readFileSync(new URL("../supabase/functions/student-affairs/index.ts", import.meta.url), "utf8");
 
 const writeStart = html.indexOf("const APP_DATA_GATEWAY_WRITE_TABLES = new Set([");
 const writeEnd = html.indexOf("\nasync function fetchAllPaginated(", writeStart);
@@ -134,27 +135,28 @@ test("delegated administrators retain existing duty and category settings while 
   assert.deepEqual(delegatedTeacher.directCalls.map(call => call.table), ["school_settings"]);
 });
 
-test("teacher credentials and duty reports stay direct while admin PIN is rejected by the generic settings writer", async () => {
+test("teacher credentials and duty reports remain outside the generic writer", async () => {
   const writer = createWriter();
   await writer.robustUpsert("teachers", [{ name: "Teacher A", pin_hash: "hash", pin_salt: "salt" }], "name");
   await writer.robustUpsert("duty_reports", [{ id: "d1", reported_by: "Teacher A" }], "id");
   assert.equal(writer.gatewayCalls.length, 0);
   assert.deepEqual(writer.directCalls.map(call => call.table), ["teachers", "duty_reports"]);
+});
 
-  const credentialWriter = createWriter();
-  await assert.rejects(
-    credentialWriter.robustUpsert("school_settings", [{ key: "admin_pin", value: { hash: "hash", salt: "salt" } }], "key"),
-    /مفتاح إعدادات المدرسة غير مفعّل/
-  );
-  assert.equal(credentialWriter.gatewayCalls.length, 0);
-  assert.equal(credentialWriter.directCalls.length, 0);
-
+test("admin PIN sync uses its dedicated authenticated server action and never direct REST", () => {
   const pinStart = html.indexOf("if (syncDirty.admin_pin)");
   const categoriesStart = html.indexOf("if (syncDirty.custom_categories)", pinStart);
   assert.ok(pinStart >= 0 && categoriesStart > pinStart, "Dedicated admin PIN sync block must remain present");
   const pinSync = html.slice(pinStart, categoriesStart);
-  assert.ok(pinSync.includes("sb.from('school_settings')"), "Admin PIN must retain its dedicated path");
-  assert.ok(!pinSync.includes("robustUpsert"), "Admin PIN must never be passed to the generic writer");
+  assert.match(pinSync, /action:\s*['"]admin_update_admin_pin['"]/);
+  assert.match(pinSync, /appAuthRequest\(/);
+  assert.doesNotMatch(pinSync, /sb\.from\(['"]school_settings['"]\)/);
+  assert.match(pinSync, /clearSyncedDirtyFlag\(['"]admin_pin['"]/);
+
+  const routeStart = edge.indexOf('if (body?.action === "admin_update_admin_pin")');
+  const routeEnd = edge.indexOf('if (body?.action === "app_data_gateway_read")', routeStart);
+  assert.ok(routeStart >= 0 && routeEnd > routeStart, "Dedicated admin PIN server route must exist");
+  assert.match(edge.slice(routeStart, routeEnd), /handleAdminPinWrite/);
 });
 
 test("gateway denial never falls back to public direct REST writes", async () => {

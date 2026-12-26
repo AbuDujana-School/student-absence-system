@@ -15,6 +15,7 @@ import { createSupabaseAppSessionStore, type AppSessionDatabaseClient } from "./
 import { offlineCredentialReadScope, type AppDataPrincipal, type AppDataScope } from "./app_data_gateway_policy.ts";
 import { handleAppDataGatewayRead } from "./app_data_gateway_handler.ts";
 import { handleAppDataGatewayWrite } from "./app_data_gateway_write.ts";
+import { handleAdminPinWrite } from "./app_admin_pin_write.ts";
 import { resolveAppDataScope } from "./app_data_gateway_resolver.ts";
 import { canAccessReportPermission, hasAdminRecordsCenterAccess } from "../_shared/report_access_policy.ts";
 import { isAdminStudentAffairsAccessEnabled } from "./admin_student_affairs_access_policy.ts";
@@ -1237,6 +1238,19 @@ async function handle(req: Request) {
     } catch (error) {
       console.error("Offline login credential snapshot failed:", error instanceof Error ? error.message : "unknown");
       return reply(500, { error: "تعذر تجهيز نسخة الدخول دون اتصال حالياً." });
+    }
+  }
+
+  if (body?.action === "admin_update_admin_pin") {
+    try {
+      return await handleAdminPinWrite(req, body, {
+        db,
+        headers: cors,
+        readSession: (authorization) => readAuthorizedAppSession(authorization),
+      });
+    } catch (error) {
+      console.error("General administrator PIN gateway failed:", error);
+      return reply(500, { error: "تعذر حفظ رمز مدير النظام العام حالياً." });
     }
   }
 
