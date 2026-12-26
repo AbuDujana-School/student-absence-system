@@ -96,7 +96,7 @@ const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=2026
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261224-floor-monitor-reserve-checklist-1';
 const reserveManagerScriptHref = './exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1';
 const pdfEngineScriptHref = './assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261226-pdf-margin-realm-3';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261226-same-preview-pdf-4';
 const pdfEngine = fs.readFileSync('assets/vendor/html2pdf.bundle.min.js', 'utf8');
 const pdfEngineLicense = fs.readFileSync('assets/vendor/html2pdf.LICENSE', 'utf8');
 const pdfThirdPartyLicenses = fs.readFileSync('assets/vendor/html2pdf.bundle.min.js.LICENSE.txt', 'utf8');
@@ -104,24 +104,28 @@ assert.ok(html.includes(pdfEngineScriptHref) && sw.includes(pdfEngineScriptHref)
   pdfEngine.length > 500000 && pdfEngine.includes('html2pdf') &&
   pdfEngineLicense.includes('MIT License') && pdfThirdPartyLicenses.includes('MIT License'),
   'The local PDF engine and its license notices must be complete, loaded before Print Center, and precached for offline use.');
-assert.ok(officialPrintCenterScriptHref.endsWith('20261226-pdf-margin-realm-3') &&
+assert.ok(officialPrintCenterScriptHref.endsWith('20261226-same-preview-pdf-4') &&
   officialPrintCenter.includes("root.addEventListener('touchend',dispatchPrintCenterTouch") &&
   officialPrintCenter.includes("root.addEventListener('pointerup'") &&
   officialPrintCenter.includes("if (officialAction) return;") &&
   officialPrintCenter.includes("source:'section-click'") &&
-  officialPrintCenter.includes("function previewOfficialPopupFromSnapshot(kind)") &&
+  officialPrintCenter.includes("function previewOfficialPopupFromSnapshot(kind, snapshotDates, snapshotHtml, autoDownload)") &&
   officialPrintCenter.includes("function fitPopupPreview()") &&
   officialPrintCenter.includes("mode:'independent-popup'") &&
-  officialPrintCenter.includes("function downloadOfficialPdfFromSnapshot(kind, existingFrame, snapshotDates, snapshotHtml)") &&
-  officialPrintCenter.includes("function writePdfFrameFallback()") &&
-  officialPrintCenter.includes("schedulePdfFrameFallback(1200)") &&
+  officialPrintCenter.includes("function downloadOfficialPdfInPopup(popup, kind, dates, autoClose, downloadButton)") &&
+  officialPrintCenter.includes("engine = popup && popup.html2pdf") &&
+  officialPrintCenter.includes("sameDocument:printableRoot.ownerDocument === doc") &&
   officialPrintCenter.includes("outputPdf('blob')") &&
-  officialPrintCenter.includes("link.download = officialPdfFilename(kind,dates)") &&
-  officialPrintCenter.includes("return downloadOfficialPdfFromSnapshot(kind, null, snapshotDates, snapshotHtml)") &&
+  officialPrintCenter.includes("audit.nonWhiteSamples < 1") &&
+  officialPrintCenter.includes("لم يتم تنزيل ملف فارغ") &&
+  officialPrintCenter.includes("function downloadOfficialPdfFromSnapshot(kind, existingFrame, snapshotDates, snapshotHtml)") &&
+  officialPrintCenter.includes("previewOfficialPopupFromSnapshot(kind,dates,snapshotHtml,true)") &&
   officialPrintCenter.includes("function safeRefreshDateOptions()") &&
+  !officialPrintCenter.includes("function writePdfFrameFallback()") &&
+  !officialPrintCenter.includes("left:-12000px") &&
   !officialPrintCenter.includes("official-print-preview-dialog") &&
   !officialPrintCenter.includes("printWindow.print()"),
-  'The print-center asset must preserve desktop delegation and touch routing while opening standalone popup previews and downloading a local PDF Blob');
+  'The print-center asset must preserve touch routing and render PDF in the same visible preview document, rejecting empty raster output');
 assert.ok(officialPrintCenter.includes('function buildNativeSignatureDocx(') &&
   officialPrintCenter.includes('function signatureWordMainTable(') &&
   officialPrintCenter.includes('function signatureWordDutySection(') &&
