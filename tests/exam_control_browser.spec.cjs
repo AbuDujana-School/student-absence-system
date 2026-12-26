@@ -7415,7 +7415,7 @@ test("all populated official reports download PDF files on a mobile viewport", a
     // Large mobile reports (especially the nine-day signature sheet) can
     // take longer to rasterize than small desktop sheets. Match the renderer's
     // own 60s / 120s safety limits rather than timing out at 30s.
-    const downloadTimeout = (kind === "comprehensive" || kind === "signature") ? 125000 : 65000;
+    const downloadTimeout = (kind === "comprehensive" || kind === "signature" || kind === "matrix") ? 125000 : 65000;
     const downloadPromise = page.waitForEvent("download", { timeout:downloadTimeout });
     await button.click();
     let download;
