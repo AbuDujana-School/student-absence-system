@@ -3162,12 +3162,9 @@
       return false;
     }
     const roster=[...(state.teachers?.omani||[]),...(state.teachers?.expat||[])];
-    // Resolve the affected cohort from the validated release row as well as
-    // its map tokens. This is important for shared beneficiary groups (notably
-    // Biology on Physics/Chemistry/Environmental Science papers): every teacher
-    // who matches the row's stage and subject scope must be checked even when a
-    // legacy/in-memory map omits a linked beneficiary token.
-    const releaseScope=String(proposedRow.releaseScope||row.releaseScope||'');
+    // Resolve the correction cohort from the exact validated row. The
+    // Biology cohort serves both Biology and Environmental Science, while
+    // Physics and Chemistry remain independent correction teams.
     const rowSubjectKeys=[...new Set([
       ...(Array.isArray(proposedRow.subjectMatchKeys)?proposedRow.subjectMatchKeys:[]),
       ...(Array.isArray(proposedRow.matchSubjects)?proposedRow.matchSubjects:[]),
@@ -3175,27 +3172,14 @@
       proposedRow.subjectKey,
       row.subjectKey
     ].map(value=>normalizeTeacherExamSubject(value)).filter(Boolean))];
-    const linkedScienceSubjects=new Set(['الفيزياء','الكيمياء','العلوم البيئية']);
-    // Older saved release rows may not carry the newer releaseScope marker.
-    // Infer the specialty cohort from the canonical group + actual trigger subject
-    // so linked Biology beneficiaries are never missed during a date move.
-    const scienceSpecialtyCohort=String(proposedRow.groupId||row.groupId||'')==='science'&&
-      rowSubjectKeys.some(subjectKey=>linkedScienceSubjects.has(subjectKey));
-    const isSpecialtyScienceRelease=['science-specialty','grade11-specialty'].includes(releaseScope)||
-      scienceSpecialtyCohort;
-    const isBiologyBeneficiary=teacher=>
-      scienceSpecialtyCohort&&normalizeTeacherExamSubject(teacher?.subject)==='الأحياء';
+    const rowGroupId=String(proposedRow.groupId||row.groupId||'');
     const affected=roster.filter(teacher=>{
-      const groupMatches=getTeacherGradingReleaseGroupId(teacher)===String(proposedRow.groupId||row.groupId||'');
+      const groupMatches=getTeacherGradingReleaseGroupId(teacher)===rowGroupId;
       const stageMatches=teacherServesReleaseStage(teacher,proposedRow.stageId||row.stageId);
-      const teacherSubjectKeys=getTeacherGradingReleaseSubjectKeys(teacher,{
-        scienceSpecialty:isSpecialtyScienceRelease,
-        grade11Grouped:releaseScope==='grade11-specialty'
-      }).map(value=>normalizeTeacherExamSubject(value));
-      const rowCohortMatch=stageMatches&&(
-        (groupMatches&&rowSubjectKeys.some(subjectKey=>teacherSubjectKeys.includes(subjectKey)))||
-        isBiologyBeneficiary(teacher)
-      );
+      const teacherSubjectKeys=getTeacherGradingReleaseSubjectKeys(teacher)
+        .map(value=>normalizeTeacherExamSubject(value));
+      const rowCohortMatch=stageMatches&&groupMatches&&
+        rowSubjectKeys.some(subjectKey=>teacherSubjectKeys.includes(subjectKey));
       return rowCohortMatch||
         ConstraintValidator.isGradingReleaseDay(teacher,date,releasePlan.releaseMap);
     });
