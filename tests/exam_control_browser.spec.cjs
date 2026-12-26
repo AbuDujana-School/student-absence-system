@@ -7524,7 +7524,10 @@ test("all populated official reports download PDF files on a mobile viewport", a
     expect(canvasAudit.engineContext, kind).toBe("standalone-preview-popup");
     expect(canvasAudit.canvasCount, kind).toBeGreaterThan(0);
     expect(canvasAudit.nonWhiteSamples, kind).toBeGreaterThan(0);
-    expect(canvasAudit.fontSetStatus, kind).toBe("loaded");
+    // Document-wide readiness can remain pending in a popup even when every report face is loaded.
+    expect(fontPreparation.requiredFacesReady, kind).toBe(true);
+    expect(fontPreparation.fontFaceCount, kind).toBeGreaterThanOrEqual(8);
+    expect(["loaded", "loading"], kind).toContain(canvasAudit.fontSetStatus);
     await expect(page.locator('iframe[title="مستند الاختبارات الرسمي لإنشاء PDF"]')).toHaveCount(0, { timeout:15000 });
   }
 });
