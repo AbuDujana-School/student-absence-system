@@ -142,11 +142,25 @@ BEGIN
     END;
   END IF;
 
-  IF v_reason IS NULL
-     AND pg_snapshot_xmax(v_since_snapshot) < pg_snapshot_xmax(v_baseline_snapshot) THEN
+  IF v_reason IS NULL AND (
+       pg_snapshot_xmax(v_since_snapshot) < pg_snapshot_xmax(v_baseline_snapshot)
+       OR pg_snapshot_xmin(v_since_snapshot) < pg_snapshot_xmin(v_baseline_snapshot)
+     ) THEN
     v_reason := 'cursor_before_feed';
-  ELSIF v_reason IS NULL
-     AND pg_snapshot_xmax(v_since_snapshot) > pg_snapshot_xmax(v_snapshot) THEN
+  ELSIF v_reason IS NULL AND (
+       pg_snapshot_xmax(v_since_snapshot) > pg_snapshot_xmax(v_snapshot)
+       OR pg_snapshot_xmin(v_since_snapshot) > pg_snapshot_xmin(v_snapshot)
+       OR EXISTS (
+         SELECT 1
+         FROM pg_snapshot_xip(v_snapshot) AS current_active(transaction_id)
+         WHERE current_active.transaction_id < pg_snapshot_xmax(v_since_snapshot)
+           AND NOT EXISTS (
+             SELECT 1
+             FROM pg_snapshot_xip(v_since_snapshot) AS previous_active(transaction_id)
+             WHERE previous_active.transaction_id = current_active.transaction_id
+           )
+       )
+     ) THEN
     v_reason := 'invalid_future_cursor';
   END IF;
 
