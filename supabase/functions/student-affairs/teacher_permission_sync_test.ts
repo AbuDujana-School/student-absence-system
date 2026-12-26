@@ -222,7 +222,9 @@ Deno.test("duty reports use the role-scoped app-session read gateway instead of 
 
   const syncCodeStart = html.indexOf("const canReadDutyReports = canReadAppDataGatewayTable('duty_reports')");
   const syncStart = html.lastIndexOf("// An account without duty-log read scope", syncCodeStart);
-  const syncEnd = html.indexOf("const [classesData", syncCodeStart);
+  const syncTupleConst = html.indexOf("const [classesData", syncCodeStart);
+  const syncTupleLet = html.indexOf("let [classesData", syncCodeStart);
+  const syncEnd = [syncTupleConst, syncTupleLet].filter(position => position > syncCodeStart).sort((a, b) => a - b)[0] ?? -1;
   assert(syncStart >= 0 && syncCodeStart > syncStart && syncEnd > syncCodeStart, "Could not locate the documented role-scoped full-sync table selection");
   const sync = html.slice(syncStart, syncEnd);
   assert(sync.includes("(table !== 'duty_reports' || canReadDutyReports)"), "Accounts without duty-report scope must skip the cloud refresh");
