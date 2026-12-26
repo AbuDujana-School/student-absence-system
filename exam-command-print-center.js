@@ -4380,7 +4380,7 @@
       ? '@page{size:297mm 210mm;margin:4.5mm;}'
       : '@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:'+margin+';}';
     var screenRules = '@media screen{html,body{margin:0!important;padding:0!important;background:#e2e8f0!important;min-height:100%!important;}body{overflow-y:auto!important;overflow-x:hidden!important;padding:68px 12px 20px!important;box-sizing:border-box!important;}#official-preview-toolbar{position:fixed;z-index:99999;top:0;left:0;right:0;display:flex;gap:10px;align-items:center;justify-content:center;padding:10px;background:#0b192c;color:#fff;font:700 14px Arial,sans-serif;box-shadow:0 2px 8px #0003;}#official-preview-toolbar button{border:1px solid #cbd5e1;border-radius:9px;padding:10px 16px;background:#fff;color:#111827;font-weight:800;}#official-preview-toolbar .close{background:#334155;color:#fff;}#'+ROOT_ID+'{display:block!important;width:'+pageWidth+'!important;min-height:'+pageHeight+'!important;max-width:none!important;background:#fff!important;box-shadow:0 2px 16px #0002!important;}}@media print{#official-preview-toolbar{display:none!important}html,body{background:#fff!important;padding:0!important;margin:0!important;}}';
-    var source = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="'+esc(new URL('.', document.baseURI).href)+'"><title>'+esc(title)+'</title><style>'+pageRules+printCss()+screenRules+'</style></head><body class="exam-official-print-mode"><div id="official-preview-toolbar" role="toolbar" aria-label="أدوات المعاينة"><strong>'+esc(title)+' | '+esc(printDateRangeLabel(dates))+'</strong><button type="button" id="official-preview-download">تنزيل PDF</button><button type="button" class="close" id="official-preview-close">إغلاق</button></div><main id="'+ROOT_ID+'" class="official-print-root" dir="rtl">'+html+'</main></body></html>';
+    var source = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="'+esc(new URL('.', document.baseURI).href)+'"><title>'+esc(title)+'</title><style>'+pageRules+printCss()+screenRules+'</style><script id="official-pdf-engine" defer src="'+esc(pdfEngineUrl)+'"></script></head><body class="exam-official-print-mode"><div id="official-preview-toolbar" role="toolbar" aria-label="أدوات المعاينة"><strong>'+esc(title)+' | '+esc(printDateRangeLabel(dates))+'</strong><button type="button" id="official-preview-download">تنزيل PDF</button><button type="button" class="close" id="official-preview-close">إغلاق</button></div><main id="'+ROOT_ID+'" class="official-print-root" dir="rtl">'+html+'</main></body></html>';
     try {
       popup.document.open();
       popup.document.write(source);
@@ -4389,28 +4389,33 @@
       var pdfEngineLoadError = false;
       var pdfEngineLoadDiagnostic = {
         src:pdfEngineUrl,startedAt:Date.now(),loaded:false,failed:false,
-        engineType:'pending',popupClosed:false,rootConnected:!!(popupRoot && popupRoot.isConnected)
+        engineType:'pending',popupClosed:false,rootConnected:!!(popupRoot && popupRoot.isConnected),
+        loadMode:'parser-inserted-defer'
       };
       root.__examPrintCenterDiagnostics = root.__examPrintCenterDiagnostics || {};
       root.__examPrintCenterDiagnostics.lastPdfEngineLoad = pdfEngineLoadDiagnostic;
-      // Load the PDF engine only after the complete preview DOM exists. A
-      // parser-blocking script in <head> delayed the visible report and could
-      // make WebViews/preview consumers observe an empty document.
-      var pdfEngineScript = popup.document.createElement('script');
-      pdfEngineScript.src = pdfEngineUrl;
-      pdfEngineScript.async = true;
-      pdfEngineScript.onload = function () {
-        pdfEngineLoadDiagnostic.loaded = true;
-        pdfEngineLoadDiagnostic.engineType = typeof popup.html2pdf;
-        pdfEngineLoadDiagnostic.loadedAt = Date.now();
-      };
-      pdfEngineScript.onerror = function (error) {
+      // A defer script in <head> lets the browser parse and expose the report
+      // DOM first, then loads html2pdf before DOMContentLoaded. Dynamically
+      // appending a new script after document.close() can stall in some
+      // about:blank/WebView popup implementations.
+      var pdfEngineScript = popup.document.getElementById('official-pdf-engine');
+      if (pdfEngineScript) {
+        pdfEngineScript.onload = function () {
+          pdfEngineLoadDiagnostic.loaded = true;
+          pdfEngineLoadDiagnostic.engineType = typeof popup.html2pdf;
+          pdfEngineLoadDiagnostic.loadedAt = Date.now();
+        };
+        pdfEngineScript.onerror = function (error) {
+          pdfEngineLoadError = true;
+          pdfEngineLoadDiagnostic.failed = true;
+          pdfEngineLoadDiagnostic.error = String(error && error.message || error || 'script load error');
+          pdfEngineLoadDiagnostic.failedAt = Date.now();
+        };
+      } else {
         pdfEngineLoadError = true;
         pdfEngineLoadDiagnostic.failed = true;
-        pdfEngineLoadDiagnostic.error = String(error && error.message || error || 'script load error');
-        pdfEngineLoadDiagnostic.failedAt = Date.now();
-      };
-      popup.document.head.appendChild(pdfEngineScript);
+        pdfEngineLoadDiagnostic.error = 'deferred PDF engine script element was not parsed';
+      }
       function fitPopupPreview() {
         if (!popupRoot || popup.closed) return;
         var availableWidth = Math.max(240, Number(popup.innerWidth || root.innerWidth || pageWidthPx) - 24);
