@@ -1038,7 +1038,7 @@ jobs:
           psql "postgres://postgres:postgres@localhost:5432/app_sync_test" -v ON_ERROR_STOP=1 -f supabase/migrations/20261119001000_harden_sync_manifest_access.sql
           psql "postgres://postgres:postgres@localhost:5432/app_sync_test" -v ON_ERROR_STOP=1 -f supabase/migrations/20261226090000_app_sync_row_change_feed.sql
           psql "postgres://postgres:postgres@localhost:5432/app_sync_test" -v ON_ERROR_STOP=1 -f supabase/migrations/20261226100000_app_sync_delta_capability_manifest.sql
-          psql "postgres://postgres:postgres@localhost:5432/app_sync_test" -v ON_ERROR_STOP=1 -f supabase/migrations/20261226110000_app_sync_transaction_safe_cursor.sql
+          psql --single-transaction "postgres://postgres:postgres@localhost:5432/app_sync_test" -v ON_ERROR_STOP=1 -f supabase/migrations/20261226110000_app_sync_transaction_safe_cursor.sql
       - name: Verify revision manifest and transaction-safe private row-change feed isolation
         run: |
           psql "postgres://postgres:postgres@localhost:5432/app_sync_test" -v ON_ERROR_STOP=1 -f tests/app_sync_revision_manifest_integration.sql
