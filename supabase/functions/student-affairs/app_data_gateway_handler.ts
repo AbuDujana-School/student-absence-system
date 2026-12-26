@@ -12,7 +12,10 @@ import { hasAdminRecordsCenterAccess } from "../_shared/report_access_policy.ts"
 
 type SessionIdentity = { principal: { type: string; name: string; adminScope?: "general" | "additional" } } | null;
 type GatewayDependencies = {
-  db: { from(table: string): any };
+  db: {
+    from(table: string): any;
+    rpc?: (name: string, args?: Record<string, unknown>) => Promise<{ data: any; error: any }>;
+  };
   headers: HeadersInit;
   readSession(authorization: string | null): Promise<SessionIdentity>;
   currentPrincipal(type: string, name: string): Promise<AppDataPrincipal | null>;
@@ -21,6 +24,159 @@ type GatewayDependencies = {
 
 function gatewayReply(status: number, body: Record<string, unknown>, headers: HeadersInit): Response {
   return new Response(JSON.stringify(body), { status, headers });
+}
+
+
+const APP_SYNC_DELTA_TABLES = new Set<AppDataTable>(["students", "attendance", "behaviors"]);
+const APP_SYNC_CURSOR_PATTERN = /^(0|[1-9]\d{0,18})$/;
+const APP_SYNC_MAX_BIGINT = 9223372036854775807n;
+
+function isAppSyncCursor(value: unknown): value is string {
+  if (typeof value !== "string" || !APP_SYNC_CURSOR_PATTERN.test(value)) return false;
+  try { return BigInt(value) <= APP_SYNC_MAX_BIGINT; } catch { return false; }
+}
+
+async function readAppDataSyncDelta(
+  db: GatewayDependencies["db"],
+  table: AppDataTable,
+  tableClasses: readonly string[],
+  afterId: string,
+  throughId: string,
+  expectedScopeRevision: string,
+  limit: number,
+  headers: HeadersInit,
+): Promise<Response> {
+  if (typeof db.rpc !== "function") {
+    throw new Error("Incremental app sync RPC is unavailable");
+  }
+
+  // Re-read the scope revision for every page. The principal and allowed classes
+  // were also resolved live by this request's handler before entering this helper.
+  const scopeResult = await db.rpc("get_app_sync_scope_revision");
+  if (scopeResult.error || !isAppSyncCursor(String(scopeResult.data ?? ""))) {
+    throw new Error("Unable to verify the current app-data scope revision");
+  }
+  const currentScopeRevision = String(scopeResult.data);
+  if (currentScopeRevision !== expectedScopeRevision) {
+    return gatewayReply(409, {
+      error: "APP_SYNC_SCOPE_CHANGED",
+      scope_revision: currentScopeRevision,
+    }, headers);
+  }
+
+  if (BigInt(afterId) > BigInt(throughId)) {
+    return gatewayReply(409, {
+      error: "APP_SYNC_CURSOR_INVALID",
+      scope_revision: currentScopeRevision,
+    }, headers);
+  }
+
+  if (tableClasses.length === 0 || afterId === throughId) {
+    return gatewayReply(200, {
+      sync_delta: true,
+      table,
+      rows: [],
+      ...(table === "students" ? { removed: [] } : { deleted_record_keys: [] }),
+      next_cursor: throughId,
+      has_more: false,
+      scope_revision: currentScopeRevision,
+    }, headers);
+  }
+
+  const pageResult = await db.rpc("get_app_sync_change_page", {
+    p_table_name: table,
+    p_after_id: afterId,
+    p_through_id: throughId,
+    p_limit: limit,
+    p_allowed_classes: [...tableClasses],
+  });
+  if (pageResult.error || !pageResult.data || typeof pageResult.data !== "object") {
+    throw new Error("Unable to read the authorized app-sync change page");
+  }
+
+  const page = pageResult.data as {
+    next_cursor?: unknown;
+    has_more?: unknown;
+    changes?: unknown;
+  };
+  if (!isAppSyncCursor(page.next_cursor) || typeof page.has_more !== "boolean" ||
+      !Array.isArray(page.changes) || BigInt(String(page.next_cursor)) < BigInt(afterId) ||
+      BigInt(String(page.next_cursor)) > BigInt(throughId)) {
+    throw new Error("Invalid app-sync change-page response");
+  }
+
+  const changes = page.changes as Array<Record<string, unknown>>;
+  const firstChangeByRowId = new Map<string, Record<string, unknown>>();
+  for (const change of changes) {
+    const rowId = String(change?.row_id ?? "");
+    if (!/^\d+$/.test(rowId)) continue;
+    if (!firstChangeByRowId.has(rowId)) firstChangeByRowId.set(rowId, change);
+  }
+
+  const rowIds = [...firstChangeByRowId.keys()];
+  let currentRows: Record<string, unknown>[] = [];
+  if (rowIds.length) {
+    // Read by row identity, then decide what can be returned using the current
+    // server-derived class scope. This also catches a move/delete that committed
+    // after the manifest cursor was captured but before this page was processed.
+    const columns = ["id", ...allowedAppDataFields(table)].join(",");
+    const { data, error } = await db.from(table)
+      .select(columns)
+      .in("id", rowIds)
+      .range(0, rowIds.length - 1);
+    if (error) throw new Error("Unable to resolve changed app-data rows");
+    currentRows = Array.isArray(data) ? data : [];
+  }
+
+  const currentById = new Map<string, Record<string, unknown>>();
+  for (const row of currentRows) currentById.set(String(row.id), row);
+
+  const allowed = new Set(tableClasses);
+  const outputRows: Array<Record<string, unknown>> = [];
+  const removedStudents: Array<{ class_name: string; student_name: string }> = [];
+  const deletedRecordKeys = new Set<string>();
+  const seenRows = new Set<string>();
+
+  for (const [rowId, change] of firstChangeByRowId) {
+    const oldClass = String(change.old_class_name || "");
+    const current = currentById.get(rowId);
+    const currentClass = current ? String(current.class_name || "") : "";
+    const currentIsAllowed = !!current && allowed.has(currentClass);
+
+    if (table === "students") {
+      const oldName = String(change.old_student_name || "");
+      if (oldClass && oldName && allowed.has(oldClass) &&
+          (!current || currentClass !== oldClass || String(current.student_name || "") !== oldName)) {
+        removedStudents.push({ class_name: oldClass, student_name: oldName });
+      }
+    } else {
+      const oldKey = String(change.old_record_key || "");
+      if (oldClass && oldKey && allowed.has(oldClass) &&
+          (!current || currentClass !== oldClass || String(current.record_key || "") !== oldKey)) {
+        deletedRecordKeys.add(oldKey);
+      }
+    }
+
+    if (currentIsAllowed && !seenRows.has(rowId)) {
+      const projected = projectAppDataRow(table, current);
+      if (projected) {
+        outputRows.push(projected);
+        seenRows.add(rowId);
+      }
+    }
+  }
+
+  return gatewayReply(200, {
+    sync_delta: true,
+    table,
+    rows: outputRows,
+    ...(table === "students"
+      ? { removed: removedStudents }
+      : { deleted_record_keys: [...deletedRecordKeys] }),
+    next_cursor: page.next_cursor,
+    has_more: page.has_more,
+    scope_revision: currentScopeRevision,
+  }, headers);
 }
 
 /** HTTP read handler with injectable identity/scope/database dependencies for isolated integration tests. */
@@ -39,6 +195,22 @@ export async function handleAppDataGatewayRead(
     return gatewayReply(400, { error: "نوع البيانات المطلوب غير مدعوم." }, deps.headers);
   }
   const table = tableValue as AppDataTable;
+  if (body?.sync_delta !== undefined && typeof body.sync_delta !== "boolean") {
+    return gatewayReply(400, { error: "طلب المزامنة التفاضلية غير صالح." }, deps.headers);
+  }
+  const syncDeltaRequested = body?.sync_delta === true;
+  if (syncDeltaRequested && (!APP_SYNC_DELTA_TABLES.has(table) ||
+      body?.admin_records_center === true || body?.teacher_directory === true ||
+      body?.class_name !== undefined || body?.from_date !== undefined || body?.to_date !== undefined)) {
+    return gatewayReply(400, { error: "المزامنة التفاضلية متاحة لجداول المدرسة المعتمدة فقط." }, deps.headers);
+  }
+  if (syncDeltaRequested && (
+    !isAppSyncCursor(body?.after_id) ||
+    !isAppSyncCursor(body?.through_id) ||
+    !isAppSyncCursor(body?.expected_scope_revision)
+  )) {
+    return gatewayReply(400, { error: "مؤشر المزامنة التفاضلية غير صالح." }, deps.headers);
+  }
   if (body?.teacher_directory !== undefined && typeof body.teacher_directory !== "boolean") {
     return gatewayReply(400, { error: "طلب دليل المعلمين غير صالح." }, deps.headers);
   }
@@ -116,6 +288,18 @@ export async function handleAppDataGatewayRead(
   }
   const tableClasses = table === "attendance" ? (scope.allowedAttendanceClasses || scope.allowedClasses) :
     table === "behaviors" ? (scope.allowedBehaviorClasses || scope.allowedClasses) : scope.allowedClasses;
+  if (syncDeltaRequested && tableClasses.length === 0) {
+    return await readAppDataSyncDelta(
+      deps.db,
+      table,
+      tableClasses,
+      body.after_id,
+      body.through_id,
+      body.expected_scope_revision,
+      body.limit ?? 500,
+      deps.headers,
+    );
+  }
   if (["classes", "students", "attendance", "behaviors"].includes(table) && tableClasses.length === 0) {
     return gatewayReply(200, { rows: [], next_offset: null }, deps.headers);
   }
@@ -129,6 +313,19 @@ export async function handleAppDataGatewayRead(
     table === "school_settings" ? { key: "duty_module" } : null;
   if (!authorizeAppDataOperation(principal, table, "read", probe, scope)) {
     return gatewayReply(403, { error: "ليست لديك صلاحية قراءة هذا النوع من البيانات." }, deps.headers);
+  }
+
+  if (syncDeltaRequested) {
+    return await readAppDataSyncDelta(
+      deps.db,
+      table,
+      tableClasses,
+      body.after_id,
+      body.through_id,
+      body.expected_scope_revision,
+      body.limit ?? 500,
+      deps.headers,
+    );
   }
 
   let requestedClassName: string | undefined;
