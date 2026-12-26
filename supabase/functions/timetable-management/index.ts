@@ -7,7 +7,11 @@ import { buildDutyReportContext, type DutyReportClassContext } from "./duty_repo
 import { buildDutyTeacherLatenessEvents } from "./duty_teacher_lateness_policy.ts";
 import { canReadDutyReportPeriod, isDutyReportEligibleOnDay } from "./duty_report_access.ts";
 import { fetchAllTimetablePages } from "./timetable_pagination.ts";
-import { selectTeacherTimetableCells, TEACHER_TIMETABLE_FALLBACK_FILTER } from "./teacher_timetable_cells.ts";
+import {
+  createVersionedRowsCache,
+  selectTeacherTimetableCells,
+  TEACHER_TIMETABLE_FALLBACK_FILTER,
+} from "./teacher_timetable_cells.ts";
 import { buildBatchSubstitutionPlan, countTeacherTeachingPeriods, getAbsentTeacherLessons, getAvailableSubstitutionCandidates, getVisibleAbsentTeachers, isValidSubstitutionDate, type TimetableEntry, type SubstitutionAssignment, type SubstitutionTeacher } from "./substitution_policy.ts";
 import { canAccessTeacherTimetablePortal, canIncludeOtherDepartments, canUseTimetableAction, resolveTimetablePrincipal, type TimetableAuthStore, type TimetablePrincipal } from "./session_auth.ts";
 import { canCustomCoordinatorManageDepartment, canViewSchoolwideReserveArchive, canViewReserveStatsForDepartment } from "./reserve_authorization.ts";
@@ -92,10 +96,40 @@ async function loadSubstitutionPeriodTimings(): Promise<Record<string, unknown>>
   return data?.value && typeof data.value === "object" ? data.value as Record<string, unknown> : {};
 }
 
+// The active weekly grid is immutable: day saves accept drafts only, and
+// activation changes the active version ID rather than editing its cells.
+// Cache only the raw unresolved fallback rows, keyed by version + projection.
+// Exact teacher rows and all authorization/session checks remain live per request.
+const unresolvedTeacherTimetableCellsCache = createVersionedRowsCache<any>({
+  ttlMs: 10 * 60 * 1000,
+  maxEntries: 8,
+  maxRows: 10000,
+  maxEntryRows: 5000,
+});
+
+async function fetchUnresolvedTeacherTimetableCells(
+  versionId: string,
+  selectColumns: string,
+  teachingOnly: boolean,
+): Promise<any[]> {
+  const projection = selectColumns.split(",").map((column) => column.trim()).filter(Boolean).join(",");
+  const cacheKey = JSON.stringify([versionId, projection, teachingOnly]);
+  return unresolvedTeacherTimetableCellsCache.get(cacheKey, () =>
+    fetchAllTimetableCells((from, to) => {
+      let query = db.from("timetable_weekly_cells")
+        .select(projection)
+        .eq("version_id", versionId)
+        .or(TEACHER_TIMETABLE_FALLBACK_FILTER);
+      if (teachingOnly) query = query.eq("cell_status", "teaching");
+      return query.order("id").range(from, to);
+    })
+  );
+}
+
 /**
- * Read only one teacher's active timetable cells. Matched names are canonical
- * teacher-directory values and are indexed; unresolved legacy rows retain the
- * previous name-resolution fallback without downloading the whole weekly grid.
+ * Read one teacher's cells. Exact matched rows and current teacher-directory
+ * resolution stay live; only immutable unresolved rows for this version may be
+ * served from the bounded Edge-isolate cache.
  */
 async function fetchTeacherTimetableCells(
   versionId: string,
@@ -111,14 +145,7 @@ async function fetchTeacherTimetableCells(
 
   const [{ data: matched, error: matchedError }, unresolved] = await Promise.all([
     exactQuery.order("id"),
-    fetchAllTimetableCells((from, to) => {
-      let query = db.from("timetable_weekly_cells")
-        .select(selectColumns)
-        .eq("version_id", versionId)
-        .or(TEACHER_TIMETABLE_FALLBACK_FILTER);
-      if (teachingOnly) query = query.eq("cell_status", "teaching");
-      return query.order("id").range(from, to);
-    }),
+    fetchUnresolvedTeacherTimetableCells(versionId, selectColumns, teachingOnly),
   ]);
   if (matchedError) throw matchedError;
   if (!unresolved.length) return matched || [];
