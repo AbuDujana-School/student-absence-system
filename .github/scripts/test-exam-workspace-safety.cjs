@@ -199,7 +199,7 @@ assert.match(rules, /const groupSubjectMatchKeys = legacyBiologyOnly \|\| isScie
   'Correction rows must be scoped to the actual subject being corrected.');
 assert.match(rules, /const isNamedCrossScienceTeacher[\s\S]*?\? \[ownScienceSubject,'العلوم البيئية'\]/,
   'Physics, Chemistry and Biology teachers may monitor the other two named subjects but never Environmental Science.');
-assert.match(rules, /if \(group === 'science-environmental'\)[\s\S]*?\['العلوم البيئية'\]/,
+assert.match(rules, /group === 'science-environmental'\s*\?\s*\['العلوم البيئية'\]/,
   'Environmental Science teachers may not monitor their own subject.');
 assert.doesNotMatch(rules, /'العلوم \(شامل: فيزياء\/كيمياء\/أحياء\/بيئية\)'/,
   'The four real Science subjects must not be represented as a combined subject.');
