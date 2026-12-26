@@ -296,10 +296,24 @@ export async function handleAppDataGatewayDelta(
     return deltaReply(400, { error: "حجم دفعة المزامنة خارج الحد الآمن." }, deps.headers);
   }
 
+  const expectedScopeFingerprint = body.expected_scope_fingerprint;
+  if (expectedScopeFingerprint !== undefined &&
+      (typeof expectedScopeFingerprint !== "string" || !/^[0-9a-f]{64}$/.test(expectedScopeFingerprint))) {
+    return deltaReply(400, { error: "بصمة نطاق المزامنة غير صالحة." }, deps.headers);
+  }
+
   try {
     const principal = session.principal;
     const resolved = await resolveDeltaScope(principal, deps);
     const { studentClasses, attendanceClasses, behaviorClasses, scopeFingerprint, scope } = resolved;
+
+    if (expectedScopeFingerprint && expectedScopeFingerprint !== scopeFingerprint) {
+      return deltaReply(409, {
+        error: "APP_SYNC_SCOPE_CHANGED",
+        retry_full_sync: true,
+        scope_fingerprint: scopeFingerprint,
+      }, deps.headers);
+    }
 
     const { data: feed, error: feedError } = await deps.db.rpc("get_app_sync_change_feed", {
       p_since: since,
