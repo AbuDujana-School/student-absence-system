@@ -172,8 +172,10 @@ assert.match(officialPrintCenter, /function downloadOfficialPdfInPopup[\s\S]*?bl
 assert.match(officialPrintCenter, /audit\.canvasCount < 1 \|\| audit\.nonWhiteSamples < 1/,
   'Official print must refuse to download a PDF when the actual rendered canvas is blank.');
 assert.ok(officialPrintCenter.includes("var pdfPageInsetMm = kind === 'matrix' ? 4.5 : (kind === 'hours' ? 8 : 0);") &&
-  officialPrintCenter.includes("printableRoot.style.setProperty('padding',pdfPageInsetMm + 'mm','important')") &&
-  officialPrintCenter.includes("var margin = (kind === 'matrix' || kind === 'hours') ? 0 :") &&
+  officialPrintCenter.includes("printableRoot.style.setProperty('padding','0 ' + pdfPageInsetMm + 'mm','important')") &&
+  officialPrintCenter.includes("var margin = kind === 'matrix' ? [4.5,0,4.5,0] :") &&
+  officialPrintCenter.includes("(kind === 'hours' ? [8,0,8,0] :") &&
+  officialPrintCenter.includes("engineHorizontalMarginsMm:Array.isArray(options.margin)") &&
   officialPrintCenter.includes("strategy:'full-a4-container-with-original-inset-inside-root'"),
   'Landscape matrix and hours PDFs must keep their original page insets inside the full A4 render root instead of cropping the outer columns.');
 assert.match(officialPrintCenter, /link\.download = officialPdfFilename\(kind,dates\)/,
