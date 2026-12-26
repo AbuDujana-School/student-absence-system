@@ -40,7 +40,10 @@ SET ROLE service_role;
 UPDATE public.school_settings SET value='{"enabled":false}' WHERE key='teacher_lesson_notifications';
 RESET ROLE;
 SELECT private.pause_teacher_lesson_notification_cron_for_maintenance();
+-- An external activation is corrected by the next setting event during maintenance.
+SELECT cron.alter_job(:dispatcher_id, active:=true);
 SET ROLE service_role;
+UPDATE public.school_settings SET value='{"enabled":false}' WHERE key='teacher_lesson_notifications';
 UPDATE public.school_settings SET value='{"enabled":true}' WHERE key='teacher_lesson_notifications';
 RESET ROLE;
 DO $ BEGIN
