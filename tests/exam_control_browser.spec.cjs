@@ -7591,6 +7591,8 @@ test("actual-hours preview repeats the column headings on every balanced page", 
       pageCount:pages.length,
       rowCounts:pages.map(section => section.querySelectorAll(".oh-table tbody tr").length),
       headerCounts:pages.map(section => section.querySelectorAll(".oh-table thead tr").length),
+      breakAfterValues:pages.map(section => getComputedStyle(section).breakAfter),
+      legacyBreakAfterValues:pages.map(section => getComputedStyle(section).pageBreakAfter),
       topHeaders:pages.map(section => section.querySelectorAll(".official-header").length),
       kpis:pages.map(section => section.querySelectorAll(".oh-kpis").length),
       legends:pages.map(section => section.querySelectorAll(".oh-report-legend").length),
@@ -7604,6 +7606,8 @@ test("actual-hours preview repeats the column headings on every balanced page", 
   expect(pagination.rowCounts.every(count => count > 0)).toBe(true);
   expect(pagination.rowCounts.reduce((sum,count) => sum + count,0)).toBe(112);
   expect(pagination.headerCounts).toEqual(pagination.rowCounts.map(() => 1));
+  expect(pagination.breakAfterValues).toEqual(pagination.rowCounts.map(() => "auto"));
+  expect(pagination.legacyBreakAfterValues).toEqual(pagination.rowCounts.map(() => "auto"));
   expect(pagination.topHeaders).toEqual([1,...Array(pagination.pageCount - 1).fill(0)]);
   expect(pagination.kpis).toEqual([1,...Array(pagination.pageCount - 1).fill(0)]);
   expect(pagination.legends).toEqual([1,...Array(pagination.pageCount - 1).fill(0)]);
@@ -7651,6 +7655,8 @@ test("mobile PDF export renders in the visible standalone popup without a hidden
   expect(output.capture?.sameDocument).toBe(true);
   expect(output.audit?.canvasCount).toBeGreaterThan(0);
   expect(output.audit?.nonWhiteSamples).toBeGreaterThan(0);
+  expect(output.capture?.hoursPagination?.pageCount).toBeGreaterThan(1);
+  expect(output.audit?.pdfPageCount).toBe(output.capture?.hoursPagination?.pageCount);
   await expect(page.locator('iframe[title="مستند الاختبارات الرسمي لإنشاء PDF"]')).toHaveCount(0);
   if (!popup.isClosed()) await popup.close();
 });
