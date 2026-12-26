@@ -4701,7 +4701,7 @@
         downloadButton.disabled = false;
         downloadButton.textContent = 'إعادة المحاولة';
       }
-    },(kind === 'comprehensive' || kind === 'signature') ? 120000 : 60000);
+    },(kind === 'comprehensive' || kind === 'signature' || kind === 'matrix') ? 120000 : 60000);
 
     Promise.resolve(fontPromise).catch(function(){ return null; }).then(function () {
       if (popup.closed || !printableRoot.isConnected) {
