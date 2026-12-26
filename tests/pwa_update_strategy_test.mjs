@@ -38,7 +38,7 @@ test('service worker updates rotate both application caches', () => {
   assert.doesNotMatch(sw, /cacheMissingAssets\\(cache,\\s*versionedCode\\)/,
     "Main-app scripts must not be precached into the unused app-shell cache");
   assert.ok(sw.includes("new Request(new URL(path, self.registration.scope), { cache: 'reload' })"));
-  assert.ok(sw.includes("./exam-control-integration.js?v=20261225-five-minute-home-access-poll-1"));
+  assert.ok(sw.includes("./exam-control-integration.js?v=20261226-hidden-alerts-idle-1"));
   assert.ok(sw.includes("./exam-command-cloud.js?v=20261225-five-minute-access-poll-1"));
   assert.equal(sw.includes("./exam-control-integration.js?v=20261215-home-exam-card-only-1"), false);
   assert.equal(sw.includes("./exam-command-cloud.js?v=20261222-cross-duty-rotation-1"), false);

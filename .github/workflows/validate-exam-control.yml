@@ -40,6 +40,7 @@ on:
       - ".github/scripts/test-exam-assignment-movement-engine.cjs"
       - ".github/scripts/test-exam-workspace-safety.cjs"
       - "tests/exam_control_browser.spec.cjs"
+      - "tests/exam-control-idle-requests.test.cjs"
       - "supabase/functions/exam-control/**"
       - "supabase/migrations/*exam_control*"
       - "supabase/tests/**"
@@ -90,6 +91,7 @@ on:
       - ".github/scripts/test-exam-command-assets.cjs"
       - ".github/scripts/test-exam-workspace-safety.cjs"
       - "tests/exam_control_browser.spec.cjs"
+      - "tests/exam-control-idle-requests.test.cjs"
       - "supabase/functions/exam-control/**"
       - "supabase/migrations/*exam_control*"
       - ".github/workflows/validate-exam-control.yml"
@@ -196,6 +198,8 @@ jobs:
           node .github/scripts/test-exam-readonly.cjs
           node .github/scripts/test-exam-control-authorization.cjs
           node .github/scripts/test-exam-committees-view.cjs
+      - name: Measure hidden Alerts request budget (mocked backend)
+        run: node --test tests/exam-control-idle-requests.test.cjs
       - name: Verify school app integration remains minimal
         shell: bash
         run: |

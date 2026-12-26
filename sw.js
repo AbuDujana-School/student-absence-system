@@ -1,6 +1,6 @@
 // 2026-12-23: refresh the exam command shell for reserve specialty labels and period-based floor monitors.
 // 2026-12-15: remove the two legacy general reports; retain the five independent official print outputs.
-const CACHE_NAME = 'abudujana-app-v403';
+const CACHE_NAME = 'abudujana-app-v404';
 const APP_SHELL = [
   './',
   './index.html',
@@ -12,7 +12,7 @@ const APP_SHELL = [
   './teacher-attendance-compliance-data.js?v=20261129-server-attendance-1',
   './teacher-attendance-compliance.js?v=20261129-independent-admin-1',
   './admin-comprehensive-absence-report-data.js?v=20261129-range-reader-2',
-  './exam-control-integration.js?v=20261225-five-minute-home-access-poll-1',
+  './exam-control-integration.js?v=20261226-hidden-alerts-idle-1',
   './exam-command.html',
   './icons/icon-192.png',
   './icons/icon-512.png',
