@@ -7511,6 +7511,25 @@ test("all populated official reports download PDF files on a mobile viewport", a
     expect(frameCapture.textLength, kind).toBeGreaterThan(0);
     expect(frameCapture.marginArrayRealmMatches, kind).toBe(true);
     if (kind === "signature") expect(frameCapture.marginValues, kind).toEqual([9,10,9,10]);
+    if (kind === "matrix" || kind === "hours") {
+      const fit = frameCapture.pdfFit;
+      expect(fit, kind + " must record its PDF page-fit geometry").not.toBeNull();
+      expect(fit.strategy, kind).toBe("full-a4-container-with-original-inset-inside-root");
+      expect(fit.engineMarginMm, kind).toBe(0);
+      expect(fit.insetMm, kind).toBe(kind === "matrix" ? 4.5 : 8);
+      expect(fit.rootWidthMm, kind).toBeCloseTo(297, 0);
+      expect(fit.rootContentWidthMm, kind).toBeCloseTo(kind === "matrix" ? 288 : 281, 0);
+      expect(fit.reportPageOverflowX, kind).toBe(false);
+      expect(fit.reportTableOverflowX, kind).toBe(false);
+      if (kind === "matrix") {
+        expect(fit.matrixFloorHeaderWithinPage, kind).toBe(true);
+        expect(fit.matrixTermHeaderWithinPage, kind).toBe(true);
+      }
+      if (kind === "hours") {
+        expect(fit.hoursTotalHeaderWithinPage, kind).toBe(true);
+        expect(fit.hoursTotalHeaderWithinRootContent, kind).toBe(true);
+      }
+    }
     const fontPreparation = await page.evaluate(() => window.__examPrintCenterDiagnostics?.lastPdfFontPreparation || null);
     expect(fontPreparation, kind).not.toBeNull();
     expect(fontPreparation.status, kind).toBe("ready");
