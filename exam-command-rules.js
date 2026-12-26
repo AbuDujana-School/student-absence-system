@@ -107,7 +107,10 @@ function getTeacherDirectoryGroups(list) {
     'science-environmental': 'معلمو العلوم البيئية'
   };
   (list || []).forEach(teacher => {
-    const subject = normalizeTeacherExamSubject(teacher.subject);
+    const subject = normalizeTeacherExamSubject(
+      (typeof getTeacherActualScienceSpecialty === 'function' && getTeacherActualScienceSpecialty(teacher)) ||
+      teacher.subject
+    );
     const explicit = getTeacherDirectorySubjectClassification(subject);
     const isLifeSkills = subject === 'المهارات الحياتية';
     let id = teacher.directoryGroup || 'general';
