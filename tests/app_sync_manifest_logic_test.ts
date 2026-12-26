@@ -17,6 +17,7 @@ function loadManifestLogic() {
     'normalize: normalizeAppSyncManifest, ' +
     'normalizeDelta: normalizeAppSyncDeltaState, ' +
     'principalKey: getAppSyncDeltaPrincipalKey, ' +
+    'createDelta: createAppSyncDeltaState, ' +
     'applyRecordDelta: applyAppSyncRecordDeltaToState, ' +
     'changed: getChangedAppSyncTables, ' +
     'setPrevious(value) { lastLoadedCloudManifest = value; }, ' +
@@ -82,6 +83,74 @@ Deno.test("delta cursor normalization binds a valid timestamp and SHA-256 scope 
     "Malformed timestamps must invalidate the cursor");
   assert(logic.normalizeDelta({ ...state, version: 2 }) === null,
     "Unknown cursor versions must invalidate the cursor");
+});
+
+Deno.test("successful delta responses create a cursor bound to the active principal", () => {
+  const payload = {
+    reset_required: false,
+    cursor: "2026-12-26T08:00:00.000Z",
+    scope_fingerprint: "b".repeat(64),
+  };
+  const state = logic.createDelta(payload, { type: "teacher", name: "Teacher A" });
+  assert(state?.version === 1, "Successful response must create a v1 delta cursor");
+  assert(state?.cursor === payload.cursor, "Returned cursor must be preserved");
+  assert(state?.scope_fingerprint === payload.scope_fingerprint, "Returned server scope must be preserved");
+  assert(state?.principal_key === "teacher\u001fTeacher A\u001f", "Cursor must bind to the active account");
+  assert(logic.createDelta({ ...payload, reset_required: true }, { type: "teacher", name: "Teacher A" }) === null,
+    "Reset responses must never become persisted cursors");
+});
+
+Deno.test("IndexedDB persists data, manifest and delta cursor as one snapshot", () => {
+  const persistStart = html.indexOf("async function persistOfflineState()");
+  const persistEnd = html.indexOf("function restoreLocalStorageOfflineSnapshot()", persistStart);
+  const restoreStart = html.indexOf("async function restoreOfflineState()");
+  const restoreEnd = html.indexOf("function loadDirtySetsFromLocal()", restoreStart);
+  assert(persistStart >= 0 && persistEnd > persistStart, "Offline snapshot persistence must exist");
+  assert(restoreStart >= 0 && restoreEnd > restoreStart, "Offline snapshot restore must exist");
+  const persist = html.slice(persistStart, persistEnd);
+  const restore = html.slice(restoreStart, restoreEnd);
+  assert(persist.includes("cloudSyncManifest: lastLoadedCloudManifest"), "Manifest must remain in the data snapshot");
+  assert(persist.includes("cloudSyncDeltaState: lastLoadedCloudDeltaState"), "Delta cursor must share the same IndexedDB snapshot");
+  assert(restore.includes("lastLoadedCloudDeltaState = normalizeAppSyncDeltaState(snapshot.cloudSyncDeltaState)"),
+    "Only a validated delta cursor may be restored from IndexedDB");
+});
+
+Deno.test("localStorage fallback deliberately discards delta cursors", () => {
+  const start = html.indexOf("function restoreLocalStorageOfflineSnapshot()");
+  const end = html.indexOf("async function restoreOfflineState()", start);
+  assert(start >= 0 && end > start, "localStorage offline fallback must exist");
+  const restore = html.slice(start, end);
+  assert(restore.includes("lastLoadedCloudDeltaState = null"),
+    "The truncated localStorage fallback must never claim a trusted delta cursor");
+  assert(restore.includes("localStorageFallbackSnapshot = true"),
+    "The fallback state must continue to force complete attendance/behavior reads");
+});
+
+Deno.test("client delta reads are gated by the manifest marker and preserve the legacy fallback", () => {
+  const start = html.indexOf("async function loadSystemDataFromCloud()");
+  const end = html.indexOf("async function saveSystemDataToCloud(", start);
+  const load = html.slice(start, end);
+  assert(load.includes("nextManifest?.__sync?.delta_version === 1"),
+    "The client must require an explicit server capability marker");
+  assert(load.includes("!localStorageFallbackSnapshot && !appSyncDeltaDisabledForSession"),
+    "Truncated localStorage and disabled/old Edge sessions must remain on the full path");
+  assert(load.includes("!(canApplyRecordDelta && APP_SYNC_DELTA_TABLES.includes(table))"),
+    "Only a validated delta response may suppress full attendance/behavior reads");
+  assert(load.includes("if (deltaError?.status === 401 || deltaError?.status === 403) throw deltaError"),
+    "Authentication and authorization failures must never fall through to public full-table reads");
+  assert(load.includes("appSyncDeltaDisabledForSession = true"),
+    "An unavailable delta endpoint must disable repeated attempts for the current page session");
+});
+
+Deno.test("record deltas are applied before dirty local edits are merged", () => {
+  const start = html.indexOf("async function loadSystemDataFromCloud()");
+  const end = html.indexOf("async function saveSystemDataToCloud(", start);
+  const load = html.slice(start, end);
+  const apply = load.indexOf("applyAppSyncRecordDelta(deltaPayloadToApply)");
+  const merge = load.indexOf("mergeDirtyLocalState(pendingLocalState)");
+  const recapture = load.indexOf("pendingLocalState = captureDirtyLocalState()");
+  assert(apply >= 0 && merge > apply, "Server deltas must be applied before re-merging local dirty edits");
+  assert(recapture >= 0 && apply > recapture, "Dirty state must be recaptured after network awaits and before delta application");
 });
 
 Deno.test("delta principal binding changes across account roles or names", () => {
