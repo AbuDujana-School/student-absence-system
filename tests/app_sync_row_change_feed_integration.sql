@@ -48,7 +48,7 @@ $access$;
 
 CREATE TEMP TABLE app_sync_feed_test_context (base_cursor text NOT NULL) ON COMMIT PRESERVE ROWS;
 INSERT INTO pg_temp.app_sync_feed_test_context(base_cursor)
-SELECT baseline_transaction_id::text
+SELECT baseline_cursor
 FROM private.app_sync_feed_state
 WHERE singleton = true;
 
