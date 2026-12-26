@@ -215,7 +215,12 @@ function toSafeChange(
   return safe;
 }
 
-function readRecordIds(changes: Record<string, unknown>[], table: DeltaTable): string[] {
+function readRecordIds(
+  changes: Record<string, unknown>[],
+  table: DeltaTable,
+  classes: string[],
+): string[] {
+  const allowedClasses = new Set(classes);
   const ids = new Set<string>();
   for (const change of changes) {
     if (change.table_name !== table || change.operation === "DELETE") continue;
@@ -228,6 +233,12 @@ function readRecordIds(changes: Record<string, unknown>[], table: DeltaTable): s
     // PostgreSQL BIGINT may exceed JavaScript's exact integer range. Fail closed
     // rather than silently querying a rounded identifier.
     if (!id) throw new Error("The change feed returned an invalid or unsafe row identifier");
+    // An explicit move outside the live scope is delivered as an old-side
+    // tombstone, not a current row. In-scope updates (including a later
+    // return in the same batch) still add the ID; the query also rechecks
+    // class_name. Keep validating every non-delete identifier first.
+    const newClass = change.new_class_name;
+    if (typeof newClass === "string" && !allowedClasses.has(newClass)) continue;
     ids.add(id);
   }
   return [...ids];
@@ -362,15 +373,15 @@ export async function handleAppDataGatewayDelta(
 
     const [students, attendance, behaviors] = await Promise.all([
       fetchAuthorizedCurrentRows(
-        deps.db, "students", readRecordIds(sourceChanges, "students"),
+        deps.db, "students", readRecordIds(sourceChanges, "students", studentClasses),
         studentClasses, principal, scope,
       ),
       fetchAuthorizedCurrentRows(
-        deps.db, "attendance", readRecordIds(sourceChanges, "attendance"),
+        deps.db, "attendance", readRecordIds(sourceChanges, "attendance", attendanceClasses),
         attendanceClasses, principal, scope,
       ),
       fetchAuthorizedCurrentRows(
-        deps.db, "behaviors", readRecordIds(sourceChanges, "behaviors"),
+        deps.db, "behaviors", readRecordIds(sourceChanges, "behaviors", behaviorClasses),
         behaviorClasses, principal, scope,
       ),
     ]);
