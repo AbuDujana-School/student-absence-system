@@ -5,6 +5,15 @@ BEGIN
   IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid = 'private.app_sync_changes'::regclass) THEN
     RAISE EXCEPTION 'app_sync_changes RLS must be enabled';
   END IF;
+  IF has_function_privilege('anon', 'private.prune_app_sync_changes()', 'EXECUTE')
+    OR has_function_privilege('authenticated', 'private.prune_app_sync_changes()', 'EXECUTE')
+    OR has_function_privilege('service_role', 'private.prune_app_sync_changes()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'change-feed retention must be runnable only by its scheduled database owner';
+  END IF;
+  IF NOT has_function_privilege('anon', 'public.get_app_sync_metadata()', 'EXECUTE')
+    OR NOT has_function_privilege('authenticated', 'public.get_app_sync_metadata()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'opaque sync metadata helper must remain executable by manifest readers';
+  END IF;
   IF has_table_privilege('anon', 'private.app_sync_changes', 'SELECT')
     OR has_table_privilege('authenticated', 'private.app_sync_changes', 'SELECT')
     OR has_table_privilege('service_role', 'private.app_sync_changes', 'SELECT') THEN
@@ -233,7 +242,7 @@ BEGIN
     'students','INSERT',900002,'delta-test-5/1','retention-recent-student',now()
   ) RETURNING change_id INTO v_recent_id;
 
-  SELECT public.prune_app_sync_changes() INTO v_retention;
+  SELECT private.prune_app_sync_changes() INTO v_retention;
   SELECT purged_through_id INTO v_cursor
   FROM private.app_sync_change_retention WHERE table_name='students';
 
