@@ -1076,6 +1076,16 @@ assert.ok(!html.includes("normalizeExamDutyDate(current.date) === normalizeExamD
 assert.ok(html.includes('function openSwapModal(') && html.includes('function commitDutyExchange(') &&
   html.includes('function getDutyExchangeEligibilityError(') && html.includes('function openDutyExchangeModal('),
   'Dialog open/commit and final eligibility checks must remain in the main application');
+
+const replacementToastIndex = html.indexOf('تعذر الاستبدال بسبب:');
+const replacementValidationIndex = html.lastIndexOf('if (!state.lastValidation?.ok)', replacementToastIndex);
+const capturedValidationIndex = html.indexOf('const failedValidation = state.lastValidation', replacementValidationIndex);
+const restoredSnapshotIndex = html.indexOf('restoreDutyEditSnapshot(snapshot)', replacementValidationIndex);
+assert.ok(replacementToastIndex >= 0 && replacementValidationIndex >= 0 &&
+  capturedValidationIndex > replacementValidationIndex &&
+  restoredSnapshotIndex > capturedValidationIndex &&
+  html.indexOf('failedValidation.violations', capturedValidationIndex) < restoredSnapshotIndex,
+  'A rejected monitor replacement must display the exact final-validation violations captured before rollback');
 assert.ok(!dialogViews.includes('StorageManager.save(') && !dialogViews.includes('function commitDutyExchange(') &&
   !dialogViews.includes('function openSwapModal(') && !dialogViews.includes('function runDistribution('),
   'Dialog views must not absorb persistence, authorization actions or allocation orchestration');
