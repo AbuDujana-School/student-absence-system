@@ -2450,12 +2450,14 @@ assert.ok(officialPrintCenter.includes("if (kind === 'matrix') return '4.5mm';")
   officialPrintCenter.includes('background:#FFF1F2!important') &&
   officialPrintCenter.includes('unicode-bidi:isolate!important'),
   'The matrix PDF keeps the complete date span within landscape A4 width with exact Arabic font, RTL layout and isolated Latin codes');
-assert.ok(officialPrintCenter.includes("function cleanup()") &&
-  officialPrintCenter.includes("if (ownedFrame && frame.parentNode) frame.parentNode.removeChild(frame)") &&
+assert.ok(officialPrintCenter.includes("function restorePreviewStyles()") &&
+  officialPrintCenter.includes("restorePreviewStyles();") &&
   officialPrintCenter.includes("URL.revokeObjectURL(url)") &&
-  officialPrintCenter.includes("notify('تم إنشاء ملف PDF وتنزيله.','success')") &&
+  officialPrintCenter.includes("notify('تم إنشاء ملف PDF والتحقق من احتوائه على محتوى مرئي.','success')") &&
+  officialPrintCenter.includes("audit.nonWhiteSamples < 1") &&
+  !officialPrintCenter.includes("var frame = existingFrame") &&
   !officialPrintCenter.includes("addEventListener('afterprint'"),
-  'PDF generation must clean up its hidden iframe and temporary object URL without relying on the browser print dialog');
+  'PDF generation must restore preview styling, revoke its temporary URL, and reject empty raster output without a hidden iframe');
 assert.ok(dayMatrixHtml.includes('<th class="om-index-head" rowspan="2">#</th>') &&
   dayMatrixHtml.includes('<th class="om-teacher-head" rowspan="2">اسم المعلم</th>') &&
   !dayMatrixHtml.includes('صفحة __PAGE__') &&
