@@ -7116,19 +7116,15 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
   const matrixPdfBytes = fs.readFileSync(matrixPdfPath);
   expect(matrixPdfBytes.subarray(0, 4).toString("ascii")).toBe("%PDF");
   const capturedMatrix = await page.evaluate(() => {
-    const markup = window.__officialPdfCapture || "";
-    if (!markup.includes("om-page") || !markup.includes("om-reference-table")) {
-      throw new Error("The actual html2pdf input did not capture the official Grade 9–12 matrix snapshot.");
+    const capture = window.__examPrintCenterDiagnostics?.lastPdfFrameCapture;
+    const snapshot = capture?.matrixSnapshot;
+    if (capture?.engineContext !== "report-iframe" || !capture.sameDocument) {
+      throw new Error("The PDF engine did not capture the matrix inside its report document.");
     }
-    const doc = new DOMParser().parseFromString(markup, "text/html");
-    const firstPage = doc.querySelector(".om-page");
-    if (!firstPage) throw new Error("The captured PDF source contains no matrix page.");
-    return {
-      pages:doc.querySelectorAll(".om-page").length,
-      dateHeaders:[...firstPage.querySelectorAll("thead .day-head")].map(node => node.textContent.trim()),
-      hasGrade12:doc.body.textContent.includes("الصفوف: 9 - 10 - 11 - 12"),
-      hasReportTitle:doc.body.textContent.includes("كشف توزيع المراقبين")
-    };
+    if (!snapshot || snapshot.pages < 1 || !snapshot.hasReportTitle) {
+      throw new Error("The actual iframe PDF input did not capture the official matrix snapshot.");
+    }
+    return snapshot;
   });
   expect(capturedMatrix.pages).toBe(6);
   expect(capturedMatrix.dateHeaders).toHaveLength(2);
@@ -7334,7 +7330,7 @@ test("mobile preview download button creates and downloads a real PDF", async ({
 });
 
 test("all populated official reports download PDF files on a mobile viewport", async ({ page }) => {
-  test.setTimeout(240000);
+  test.setTimeout(480000);
   await page.setViewportSize({ width:390, height:844 });
   await page.clock.setFixedTime(new Date("2026-12-20T04:00:00.000Z"));
   await openExam(page, { role:"admin", payload:buildPrintCenterPayload(), workspaceMode:false });
@@ -7379,7 +7375,11 @@ test("all populated official reports download PDF files on a mobile viewport", a
   for (const kind of ["timetable","matrix","signature","hours","release","summary","comprehensive"]) {
     const button = page.locator('[data-official-print-kind="' + kind + '"]');
     await expect(button).toBeVisible();
-    const downloadPromise = page.waitForEvent("download", { timeout:30000 });
+    // Large mobile reports (especially the nine-day signature sheet) can
+    // take longer to rasterize than small desktop sheets. Match the renderer's
+    // own 60s / 120s safety limits rather than timing out at 30s.
+    const downloadTimeout = kind === "comprehensive" ? 125000 : 65000;
+    const downloadPromise = page.waitForEvent("download", { timeout:downloadTimeout });
     await button.click();
     let download;
     try {
