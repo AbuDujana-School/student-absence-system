@@ -55,7 +55,10 @@ function fixture(options: FixtureOptions = {}) {
         },
         then(resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) {
           if (options.currentRowError) return Promise.reject(options.currentRowError).then(resolve, reject);
-          const rows = currentRows[table as keyof typeof currentRows] || [];
+          const sourceRows = currentRows[table as keyof typeof currentRows] || [];
+          const rows = sourceRows.filter(row => state.filters.every(([column, values]: [string, unknown[]]) =>
+            values.some(value => String(value) === String(row?.[column]))));
+          calls.push({ kind: "row-query", table, args: { columns: state.columns, filters: state.filters } });
           return Promise.resolve({ data: rows, error: null }).then(resolve, reject);
         },
       };
@@ -291,4 +294,74 @@ Deno.test("delta gateway fails closed on database errors", async () => {
   const { deps } = fixture({ rpcError: new Error("synthetic database failure") });
   const response = await request({ since: "2026-12-26T07:00:00.000Z" }, deps);
   assertEquals(response.status, 500);
+});
+
+
+Deno.test("synthetic delta benchmark bounds reads and response size for a sparse roster change", async () => {
+  const roster = Array.from({ length: 500 }, (_, index) => ({
+    id: index + 1,
+    class_name: "5/1",
+    student_name: "Synthetic Student " + String(index + 1).padStart(4, "0"),
+  }));
+  const changedStudent = roster[roster.length - 1];
+  const { deps, calls } = fixture({
+    scope: {
+      allowedClasses: ["5/1"],
+      allowedAttendanceClasses: [],
+      allowedBehaviorClasses: [],
+    },
+    feed: {
+      cursor: "2026-12-26T08:00:00.000Z",
+      reset_required: false,
+      count: 1,
+      has_more: false,
+      overlap_seconds: 600,
+      changes: [{
+        id: 501,
+        table_name: "students",
+        operation: "UPDATE",
+        record_id: changedStudent.id,
+        old_class_name: "5/1",
+        new_class_name: "5/1",
+        old_student_name: "Synthetic Student 0500",
+        new_student_name: "Synthetic Student 0500",
+        changed_at: "2026-12-26T07:59:00.000Z",
+      }],
+    },
+    rows: { students: roster },
+  });
+
+  const response = await request({ since: "2026-12-26T07:00:00.000Z", limit: 500 }, deps);
+  const responseText = await response.text();
+  const body = JSON.parse(responseText);
+
+  const fullSnapshotText = JSON.stringify({
+    students: roster.map(row => ({ class_name: row.class_name, student_name: row.student_name })),
+  });
+  const fullSnapshotBytes = new TextEncoder().encode(fullSnapshotText).length;
+  const deltaResponseBytes = new TextEncoder().encode(responseText).length;
+  const payloadReductionPercent = 100 * (1 - deltaResponseBytes / fullSnapshotBytes);
+  const rpcCalls = calls.filter(call => call.kind === "rpc");
+  const rowQueries = calls.filter(call => call.kind === "row-query");
+
+  assertEquals(response.status, 200);
+  assertEquals(body.rows.students.length, 1);
+  assertEquals(rowQueries.length, 1);
+  assertEquals(rowQueries[0].table, "students");
+  assertEquals(rowQueries[0].args.filters, [
+    ["id", [String(changedStudent.id)]],
+    ["class_name", ["5/1"]],
+  ]);
+  assertEquals(rpcCalls.length, 1);
+  assert(payloadReductionPercent >= 90, "Sparse synthetic delta should reduce response bytes by at least 90%");
+
+  console.info("[APP_SYNC_DELTA_BENCHMARK]", JSON.stringify({
+    fixtureRosterRows: roster.length,
+    changedRowsReturned: body.rows.students.length,
+    fullSnapshotBytes,
+    deltaResponseBytes,
+    payloadReductionPercent: Number(payloadReductionPercent.toFixed(2)),
+    deltaFeedRpcCalls: rpcCalls.length,
+    deltaCurrentRowQueries: rowQueries.length,
+  }));
 });
