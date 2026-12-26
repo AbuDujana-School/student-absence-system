@@ -16,6 +16,7 @@ function loadManifestLogic() {
     'tables: APP_SYNC_TABLES, ' +
     'normalize: normalizeAppSyncManifest, ' +
     'changed: getChangedAppSyncTables, ' +
+    'deltaPlan: getAppSyncDeltaPlan, ' +
     'setPrevious(value) { lastLoadedCloudManifest = value; }, ' +
     'setLocalStorageFallback(value) { localStorageFallbackSnapshot = value; }, ' +
     'setAdminRecordsCenterOpen(value) { adminRecordsCenterOpen = value === true; }, ' +
@@ -128,7 +129,7 @@ Deno.test("cloud refresh uses a manifest gate and guards every full-table reques
   assert(start >= 0 && end > start, "Cloud refresh implementation must exist");
   const load = html.slice(start, end);
   assert(load.includes("nextManifest = await fetchAppSyncManifest()"), "Each refresh must check the small manifest first");
-  assert(load.includes("const changedTables = nextManifest") && load.includes("getChangedAppSyncTables(nextManifest, offlineSnapshotAvailable)"), "A valid manifest must select changed tables");
+  assert(load.includes("let changedTables = nextManifest") && load.includes("getChangedAppSyncTables(nextManifest, offlineSnapshotAvailable)"), "A valid manifest must select changed tables");
   assert(load.includes(": [...APP_SYNC_TABLES]"), "A missing manifest RPC or first load must retain the compatibility full-sync fallback");
   assert(load.includes("manifestCode === 'PGRST202'") && load.includes("manifestCode === '42883'"), "Only a known missing RPC may trigger legacy full sync after a manifest error");
   assert(load.includes("offlineSnapshotAvailable && lastLoadedCloudManifest && !manifestRpcMissing"), "A transient manifest failure with a trusted snapshot must avoid all full-table downloads");
@@ -140,9 +141,24 @@ Deno.test("cloud refresh uses a manifest gate and guards every full-table reques
   const noChangeEnd = load.indexOf("const shouldLoad =", noChangeStart);
   assert(noChangeStart >= 0 && noChangeEnd > noChangeStart, "No-change branch must return before table fetch setup");
   assert(!load.slice(noChangeStart, noChangeEnd).includes("fetchAllPaginated("), "No-change refresh must not download any school table");
-  for (const table of logic.tables) {
-    assert(load.includes(`shouldLoad('${table}') ? await fetchAllPaginated('${table}'`), `${table} download must be guarded by its revision and awaited sequentially`);
+  assert(load.includes("const loadChangedDatasets = async (allowDelta)"),
+    "Changed data reads must be kept inside the bounded sequential loader");
+  for (const table of ["classes", "teachers", "school_settings", "duty_reports"]) {
+    assert(load.includes(`shouldLoad('${table}') ? await fetchAllPaginated('${table}'`),
+      `${table} download must remain guarded by its revision`);
   }
+  for (const table of ["students", "attendance", "behaviors"]) {
+    assert(load.includes(`shouldLoad('${table}')`) &&
+      load.includes(`await fetchAllPaginated('${table}'`),
+      `${table} must retain a full-table fallback when delta sync is unavailable`);
+  }
+  assert(load.includes("loadChangedDatasets(true)") && load.includes("loadChangedDatasets(false)"),
+    "The sync loader must use delta mode first and a full sensitive-data fallback after scope invalidation");
+  assert(load.includes("scopeRevisionChanged = true") &&
+    load.includes("!scopeRevisionChanged && rosterReadExpected"),
+    "A changed scope must permit an authoritative empty roster and clear stale local class data");
+  assert(load.includes("shouldLoad('students') && !scopeRevisionChanged"),
+    "Student delete intents must not be reconciled against a newly reduced permission scope");
 });
 
 Deno.test("local edits made during cloud requests are recaptured before replacing datasets", () => {
@@ -313,8 +329,8 @@ Deno.test("scope revision changes force full refresh of all sensitive tables", (
       change_cursors: { students: "1", attendance: "1", behaviors: "1" }
     }
   }, true);
-  assert(["students", "attendance", "behaviors"].every(table => changed.includes(table)),
-    "Permission/timetable scope changes must not use a delta based on the previous scope");
+  assert(["classes", "students", "teachers", "attendance", "behaviors"].every(table => changed.includes(table)),
+    "Permission/timetable scope changes must fully refresh classes, current teacher metadata, and sensitive datasets");
 });
 
 Deno.test("change cursor advancement schedules a delta even if table revision is unchanged", () => {
@@ -354,4 +370,51 @@ Deno.test("delta planning is limited to changed sensitive tables with matching s
     attendance: 2,
     __sync: { scope_revision: "1", change_cursors: { students: "0", attendance: "0", behaviors: "0" } }
   }, true, true) === null, "localStorage fallback must continue using complete history reads");
+});
+
+
+Deno.test("scope invalidation also refreshes classes and current teacher metadata", () => {
+  logic.setPrevious({ ...syncBase });
+  const changed = logic.changed({
+    ...syncBase,
+    __sync: {
+      scope_revision: "3",
+      change_cursors: { students: "0", attendance: "0", behaviors: "0" }
+    }
+  }, true);
+  assert(["classes", "students", "teachers", "attendance", "behaviors"].every(table => changed.includes(table)),
+    "A scope revision must refresh all datasets used to derive the principal's current scope");
+});
+
+Deno.test("delta client validates and merges rows without replacing untouched local datasets", () => {
+  const start = html.indexOf("async function fetchAppDataDelta(");
+  const end = html.indexOf("async function loadSystemDataFromCloud()", start);
+  assert(start >= 0 && end > start, "Client delta reader and merge helpers must exist before cloud loading");
+  const source = html.slice(start, end);
+  assert(source.includes("after_id: cursor") && source.includes("through_id: plan.throughId"),
+    "Delta reader must use bounded server cursors");
+  assert(source.includes("expected_scope_revision: plan.scopeRevision"),
+    "Every delta page must validate the expected scope revision on the server");
+  assert(source.includes("pageCount > 1000") && source.includes("limit: 500"),
+    "Delta pagination must stay within explicit page and row limits");
+  assert(source.includes("page.has_more") && source.includes("nextCursor !== plan.throughId"),
+    "The final delta page must reach the exact manifest cursor");
+  assert(source.includes("applyStudentRosterDelta") && source.includes("applyAttendanceBehaviorDelta"),
+    "Delta application must merge roster entries and keyed records rather than replace entire tables");
+  assert(source.includes("clearCompletedStudentDeleteIntentsFromDelta"),
+    "Only server-confirmed student-removal intents may be acknowledged from a delta");
+});
+
+Deno.test("scope changes trigger full sensitive refresh and do not clear local delete intents on partial-scope snapshots", () => {
+  const start = html.indexOf("async function loadSystemDataFromCloud()");
+  const end = html.indexOf("async function saveSystemDataToCloud(", start);
+  const load = html.slice(start, end);
+  assert(load.includes("const scopeChanged = [\\"APP_SYNC_SCOPE_CHANGED\\", \\"APP_SYNC_CURSOR_INVALID\\"]"),
+    "Scope/cursor invalidation must be distinguished from ordinary network failures");
+  assert(load.includes("nextManifest = await fetchAppSyncManifest()"),
+    "A new server scope manifest must be fetched before the full fallback");
+  assert(load.includes("changedTables = [...new Set([") && load.includes("...APP_SYNC_DELTA_TABLES"),
+    "The fallback must refresh every sensitive dataset from the current scope");
+  assert(load.includes("if (studentsDelta)") && load.includes("else if (shouldLoad('students') && !scopeRevisionChanged)"),
+    "Pending deletion intents must be acknowledged only when a full roster snapshot is scope-stable");
 });
