@@ -1310,7 +1310,7 @@ test("WhatsApp daily message contains only the selected day period rosters", asy
     state.examSchedule = [{
       id:"wa-wednesday", stageId:"grade9", grade:"تاسع", day:"الأربعاء",
       date:"2026/12/23", periodId:"1", start:"08:00", end:"10:00",
-      startMin:480, endMin:600, hours:2, subject:"الفيزياء", subjKeys:["العلوم"]
+      startMin:480, endMin:600, hours:2, subject:"الفيزياء", subjKeys:["الفيزياء"]
     }];
     state.assignments = [{
       uid:"wa-wednesday_c1", inv1Id:"duty-swap-teacher-4", inv2Id:null
@@ -1465,7 +1465,7 @@ function buildCorrectionReleaseFixture(includeFloorConflict = false) {
       endMin: 600,
       hours: 2,
       subject: "الفيزياء",
-      subjKeys: ["العلوم"]
+      subjKeys: ["الفيزياء"]
     });
     assignments.push({
       uid: "correction-release-science-exam_c1",
@@ -1527,7 +1527,7 @@ test("correction release cohort blocks an individual committee move and preserve
     id: "correction-release-science-exam",
     stageId: "grade9", grade: "تاسع", day: "الخميس", date: releaseDate,
     periodId: "1", start: "08:00", end: "10:00", startMin: 480, endMin: 600,
-    hours: 2, subject: "الفيزياء", subjKeys: ["العلوم"]
+    hours: 2, subject: "الفيزياء", subjKeys: ["الفيزياء"]
   });
   payload.assignments.push({
     uid: "correction-release-science-exam_c1", inv1Id: oldMonitorId, inv2Id: null
@@ -1617,7 +1617,7 @@ test("correction release cohort blocks a direct SWAP between occupied committee 
     id: "correction-release-science-exam",
     stageId: "grade9", grade: "تاسع", day: "الخميس", date: releaseDate,
     periodId: "1", start: "08:00", end: "10:00", startMin: 480, endMin: 600,
-    hours: 2, subject: "الفيزياء", subjKeys: ["العلوم"]
+    hours: 2, subject: "الفيزياء", subjKeys: ["الفيزياء"]
   });
   payload.examStages[0].sections = 2;
   payload.examStages[0].committeeNumbers = [1, 2];
@@ -11507,7 +11507,7 @@ function buildDateOnlyMovePayload() {
         hours: 2, periodId: "1", subject: "اللغة العربية", subjKeys: ["اللغة العربية"] },
       { id: "date-move-b", stageId: "grade9", grade: "تاسع", day: "الجمعة",
         date: "2026/12/25", start: "10:30", end: "12:30", startMin: 630, endMin: 750,
-        hours: 2, periodId: "2", subject: "الفيزياء", subjKeys: ["العلوم", "علوم بيئية"] }
+        hours: 2, periodId: "2", subject: "الفيزياء", subjKeys: ["الفيزياء"] }
     ],
     monitorCountByStageDate: {
       "grade9|2026/12/22": 2,
@@ -11577,7 +11577,7 @@ test("date-only schedule edit moves committee and manual floor-monitor assignmen
   }));
   expect(after.schedule.find(item => item.id === "date-move-b")).toMatchObject({
     date: "2026/12/22", subject: "الفيزياء", hours: 2,
-    periodId: "2", subjKeys: ["العلوم", "علوم بيئية"]
+    periodId: "2", subjKeys: ["الفيزياء"]
   });
   expect(after.floorMonitorAssignments).toContainEqual({
     date: "2026/12/22", periodId: "2", subjectKey: "العلوم", teacherId: "date-move-teacher-7"
@@ -18126,10 +18126,10 @@ test("special committee permits multiple non-overlapping sessions and reports ac
       subject: "التربية الإسلامية", subjKeys: ["التربية الإسلامية"] },
     { id: "special-g9-next-day-morning", stageId: "grade9", grade: "تاسع", day: "الاثنين", date: "2026/12/21",
       periodId: "1", start: "08:00", end: "09:30", startMin: 480, endMin: 570, hours: 1.5,
-      subject: "الفيزياء", subjKeys: ["العلوم"] },
+      subject: "الفيزياء", subjKeys: ["الفيزياء"] },
     { id: "special-g10-next-day-morning", stageId: "grade10", grade: "عاشر", day: "الاثنين", date: "2026/12/21",
       periodId: "1", start: "08:00", end: "09:30", startMin: 480, endMin: 570, hours: 1.5,
-      subject: "الفيزياء", subjKeys: ["العلوم"] }
+      subject: "الفيزياء", subjKeys: ["الفيزياء"] }
   ];
   payload.monitorCountByStageDate = {};
   payload.monitorNationalityByStageDate = {};
@@ -18287,13 +18287,13 @@ test("preserves and labels a saved special session after its exam date leaves th
       id: "special-rescheduled-grade9", stageId: "grade9", grade: "تاسع",
       day: "الاثنين", date: "2026/12/21", periodId: "1",
       start: "08:00", end: "09:00", startMin: 480, endMin: 540, hours: 1,
-      subject: "الفيزياء", subjKeys: ["العلوم"]
+      subject: "الفيزياء", subjKeys: ["الفيزياء"]
     },
     {
       id: "special-rescheduled-grade10", stageId: "grade10", grade: "عاشر",
       day: "الاثنين", date: "2026/12/21", periodId: "1",
       start: "08:00", end: "09:00", startMin: 480, endMin: 540, hours: 1,
-      subject: "الفيزياء", subjKeys: ["العلوم"]
+      subject: "الفيزياء", subjKeys: ["الفيزياء"]
     }
   ];
   payload.assignments = [];
@@ -25153,7 +25153,7 @@ test("cross-duty transfer rejects a teacher in a subject correction-release coho
   payload.examSchedule.push({
     id:"correction-release-science-exam", stageId:"grade9", grade:"تاسع",
     day:"الخميس", date:releaseDate, periodId:"1", start:"08:00", end:"10:00",
-    startMin:480, endMin:600, hours:2, subject:"الفيزياء", subjKeys:["العلوم"]
+    startMin:480, endMin:600, hours:2, subject:"الفيزياء", subjKeys:["الفيزياء"]
   });
   payload.examStages[0].sections = 2;
   payload.examStages[0].committeeNumbers = [1,2];
