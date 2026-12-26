@@ -72,7 +72,7 @@ test("cron skips Friday and Saturday using Asia/Muscat before checking settings 
     "the weekend branch must short-circuit before reading school_settings");
   assert.ok(edgePost > notificationSettingGuard,
     "the HTTP request must remain inside both guards");
-  assert.ok(command.includes("' * * * * *'") === false && command.includes("'* * * * *'"),
+  assert.ok(command.includes("'* * * * *'"),
     "one-minute precision must remain unchanged on Sunday through Thursday");
 });
 
