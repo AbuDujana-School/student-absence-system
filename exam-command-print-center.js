@@ -4347,15 +4347,17 @@
     return previewOfficialPopupFromSnapshot(kind);
   }
 
-  function previewOfficialPopupFromSnapshot(kind) {
-    var dates = printDatesFromControls();
+  function previewOfficialPopupFromSnapshot(kind, snapshotDates, snapshotHtml, autoDownload) {
+    var dates = Array.isArray(snapshotDates) && snapshotDates.length
+      ? snapshotDates.slice() : printDatesFromControls();
     if (!dates.length) { notify('لا توجد أيام اختبارات فعلية ضمن نطاق الطباعة المحدد.'); return false; }
     var access = accessGate(kind);
     if (!access.ok) { notify(access.message); return false; }
     if (kind === 'matrix' && !checkMatrixGate(activeRecords(dates))) return false;
     if (kind === 'signature' && !canPrintSignatureDates(dates)) return false;
     if (kind === 'comprehensive' && !canPrintSignatureDates(dates)) return false;
-    var html = officialReportHtmlForKind(kind, dates);
+    var html = typeof snapshotHtml === 'string' && snapshotHtml.trim()
+      ? snapshotHtml : officialReportHtmlForKind(kind, dates);
     if (!html || !String(html).trim()) {
       notify('لا توجد سجلات فعلية مناسبة لهذا المستند في نطاق التاريخ المحدد.');
       return false;
@@ -4373,6 +4375,7 @@
     var pageHeightPx = landscape ? 794 : 1122;
     var margin = pageMarginFor(kind);
     var title = officialDocumentTitle(kind);
+    var pdfEngineUrl = new URL('./assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1', document.baseURI).href;
     var pageRules = kind === 'matrix'
       ? '@page{size:297mm 210mm;margin:4.5mm;}'
       : '@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:'+margin+';}';
@@ -4383,8 +4386,155 @@
       popup.document.write(source);
       popup.document.close();
       var popupRoot = popup.document.getElementById(ROOT_ID);
+      var pdfEngineLoadError = false;
+      var pdfEngineLoadDiagnostic = {
+        src:pdfEngineUrl,startedAt:Date.now(),loaded:false,failed:false,
+        engineType:'pending',popupClosed:false,
+        rootConnected:!!(popupRoot && popupRoot.isConnected),
+        loadMode:'fetch-in-opener-inject-in-popup'
+      };
+      // WebViews may leave external @font-face requests in "loading" without
+      // ever issuing the font request from a popup/clone document. Fetch the
+      // exact bundled WOFF2 files from the opener, then inline those same bytes
+      // into the popup's existing @font-face rules. Family, weights, unicode
+      // ranges and all report CSS remain unchanged.
+      var pdfFontPreparationError = null;
+      var pdfFontPreparationDiagnostic = {
+        status:'loading',startedAt:Date.now(),sourceCount:0,loadedCount:0,
+        loadedBytes:0,ready:false
+      };
+      var pdfFontPreparationPromise = (function () {
+        try {
+          if (typeof root.fetch !== 'function') throw new Error('واجهة fetch غير متاحة لتحميل خطوط التقرير.');
+          var styleElement = popup.document.querySelector('head style');
+          if (!styleElement) throw new Error('تعذر العثور على تنسيق التقرير لتحضير الخطوط المحلية.');
+          var originalCss = String(styleElement.textContent || '');
+          var fontUrls = [], seenFontUrls = Object.create(null);
+          var fontPattern = /url\((['"]?)([^'")]+\.woff2(?:\?[^'")]*)?)\1\)/gi;
+          var fontMatch;
+          while ((fontMatch = fontPattern.exec(originalCss))) {
+            var fontUrl = new URL(fontMatch[2],document.baseURI).href;
+            if (fontUrl.indexOf('/assets/fonts/noto-sans-arabic/') < 0 || seenFontUrls[fontUrl]) continue;
+            seenFontUrls[fontUrl] = true;
+            fontUrls.push(fontUrl);
+          }
+          pdfFontPreparationDiagnostic.sourceCount = fontUrls.length;
+          if (!fontUrls.length) throw new Error('لم يتم العثور على ملفات Noto Sans Arabic المحلية داخل تنسيق التقرير.');
+          function bufferToBase64(buffer) {
+            var bytes = new Uint8Array(buffer), chunks = [];
+            for (var offset = 0; offset < bytes.length; offset += 0x8000) {
+              chunks.push(String.fromCharCode.apply(null,Array.prototype.slice.call(bytes,offset,Math.min(offset + 0x8000,bytes.length))));
+            }
+            return root.btoa(chunks.join(''));
+          }
+          return Promise.all(fontUrls.map(function (url) {
+            return root.fetch(url,{credentials:'same-origin',cache:'force-cache'}).then(function (response) {
+              if (!response.ok) throw new Error('تعذر تحميل خط التقرير المحلي (HTTP ' + response.status + '): ' + url);
+              return response.arrayBuffer();
+            }).then(function (buffer) {
+              if (!buffer || !buffer.byteLength) throw new Error('ملف خط التقرير المحلي فارغ: ' + url);
+              return {url:url,dataUrl:'data:font/woff2;base64,' + bufferToBase64(buffer),bytes:buffer.byteLength};
+            });
+          })).then(function (loadedFonts) {
+            if (popup.closed) throw new Error('أُغلقت نافذة المعاينة أثناء تحميل خطوط التقرير.');
+            var inlineCss = originalCss;
+            loadedFonts.forEach(function (font) {
+              inlineCss = inlineCss.split(font.url).join(font.dataUrl);
+              pdfFontPreparationDiagnostic.loadedBytes += font.bytes;
+            });
+            styleElement.textContent = inlineCss;
+            pdfFontPreparationDiagnostic.loadedCount = loadedFonts.length;
+            pdfFontPreparationDiagnostic.inlined = true;
+            // Force both Arabic and Latin unicode-range faces at every weight
+            // to load before html2canvas clones this document.
+            var loadPromises = [];
+            [500,600,700,800].forEach(function (weight) {
+              loadPromises.push(popup.document.fonts.load(weight + ' 12px "Noto Sans Arabic"','العربية ١٢٣'));
+              loadPromises.push(popup.document.fonts.load(weight + ' 12px "Noto Sans Arabic"','ABC 123'));
+            });
+            return Promise.all(loadPromises).then(function (loadedFaces) {
+              var loadedFaceCount = loadedFaces.reduce(function (total,faces) {
+                return total + (Array.isArray(faces) ? faces.length : 0);
+              },0);
+              pdfFontPreparationDiagnostic.loadedFaceCount = loadedFaceCount;
+              if (loadedFaceCount < 8) throw new Error('لم يتم تحميل كل أوزان وخطوط Noto Sans Arabic المطلوبة.');
+              // The document-wide ready promise can remain pending even after
+              // all required report faces have loaded in a mobile popup.
+              var faceSet = popup.document.fonts;
+              var requiredFaces = Array.from(faceSet).filter(function (face) {
+                return String(face.family || '').replace(/['"]/g,'') === 'Noto Sans Arabic';
+              });
+              if (requiredFaces.length < 8 || requiredFaces.some(function (face) { return face.status !== 'loaded'; })) {
+                throw new Error('لم تكتمل جاهزية خطوط التقرير داخل نافذة المعاينة.');
+              }
+              pdfFontPreparationDiagnostic.fontSetStatus = String(faceSet.status || 'unknown');
+              pdfFontPreparationDiagnostic.fontFaceCount = Number(faceSet.size || 0);
+              pdfFontPreparationDiagnostic.requiredFacesReady = true;
+              pdfFontPreparationDiagnostic.status = 'ready';
+              pdfFontPreparationDiagnostic.ready = true;
+              pdfFontPreparationDiagnostic.readyAt = Date.now();
+              try { fitPopupPreview(); } catch (_) {}
+              return pdfFontPreparationDiagnostic;
+            });
+          });
+        } catch (fontSetupError) {
+          return Promise.reject(fontSetupError);
+        }
+      })();
+      popup.__examPdfFontPreparation = pdfFontPreparationPromise;
+      pdfFontPreparationPromise.catch(function (fontError) {
+        pdfFontPreparationError = String(fontError && fontError.message || fontError);
+        pdfFontPreparationDiagnostic.status = 'failed';
+        pdfFontPreparationDiagnostic.error = pdfFontPreparationError;
+        pdfFontPreparationDiagnostic.failedAt = Date.now();
+      });
+      root.__examPrintCenterDiagnostics = root.__examPrintCenterDiagnostics || {};
+      root.__examPrintCenterDiagnostics.lastPdfEngineLoad = pdfEngineLoadDiagnostic;
+      root.__examPrintCenterDiagnostics.lastPdfFontPreparation = pdfFontPreparationDiagnostic;
+
+      // The blank popup's parser does not reliably start external scripts in
+      // every embedded browser, even though the script element is present.
+      // Fetch the already-served, same-origin vendor asset from the opener,
+      // then execute its source inside the preview window so html2pdf and the
+      // report element have exactly the same document/window realm.
+      try {
+        if (typeof root.fetch !== 'function') throw new Error('واجهة fetch غير متاحة في صفحة الكنترول.');
+        pdfEngineLoadDiagnostic.fetchStarted = true;
+        pdfEngineLoadDiagnostic.fetchStartedAt = Date.now();
+        root.fetch(pdfEngineUrl,{credentials:'same-origin',cache:'force-cache'}).then(function(response) {
+          pdfEngineLoadDiagnostic.responseStatus = response.status;
+          if (!response.ok) throw new Error('تعذر تحميل محرك PDF: HTTP ' + response.status);
+          return response.text();
+        }).then(function(scriptSource) {
+          if (popup.closed) throw new Error('أُغلقت نافذة المعاينة قبل تحميل محرك PDF.');
+          if (!scriptSource || !scriptSource.includes('html2pdf')) {
+            throw new Error('استجابة محرك PDF فارغة أو غير صالحة.');
+          }
+          pdfEngineLoadDiagnostic.sourceLength = scriptSource.length;
+          var pdfEngineScript = popup.document.createElement('script');
+          pdfEngineScript.id = 'official-pdf-engine-injected';
+          pdfEngineScript.textContent = scriptSource;
+          popup.document.head.appendChild(pdfEngineScript);
+          pdfEngineLoadDiagnostic.engineType = typeof popup.html2pdf;
+          pdfEngineLoadDiagnostic.loaded = typeof popup.html2pdf === 'function';
+          pdfEngineLoadDiagnostic.loadedAt = Date.now();
+          if (!pdfEngineLoadDiagnostic.loaded) {
+            throw new Error('تم إدراج ملف المحرك لكن لم تُنشأ الدالة html2pdf داخل نافذة المعاينة.');
+          }
+        }).catch(function(error) {
+          pdfEngineLoadError = true;
+          pdfEngineLoadDiagnostic.failed = true;
+          pdfEngineLoadDiagnostic.error = String(error && error.message || error);
+          pdfEngineLoadDiagnostic.failedAt = Date.now();
+        });
+      } catch (loadError) {
+        pdfEngineLoadError = true;
+        pdfEngineLoadDiagnostic.failed = true;
+        pdfEngineLoadDiagnostic.error = String(loadError && loadError.message || loadError);
+        pdfEngineLoadDiagnostic.failedAt = Date.now();
+      }
       function fitPopupPreview() {
-        if (!popupRoot) return;
+        if (!popupRoot || popup.closed) return;
         var availableWidth = Math.max(240, Number(popup.innerWidth || root.innerWidth || pageWidthPx) - 24);
         var scale = Math.min(1, availableWidth / pageWidthPx);
         var horizontalOffset = Math.max(0, (availableWidth - pageWidthPx * scale) / 2);
@@ -4400,15 +4550,77 @@
       var closeButton = popup.document.getElementById('official-preview-close');
       var downloadButton = popup.document.getElementById('official-preview-download');
       if (closeButton) closeButton.addEventListener('click',function(){ try { popup.close(); } catch (_) {} });
+      function startPopupPdfDownload(autoClose, lockAlreadyHeld) {
+        if (!lockAlreadyHeld) {
+          if (printing) {
+            notify('يجري حالياً تجهيز مستند PDF آخر. انتظر اكتماله ثم أعد المحاولة.');
+            return false;
+          }
+          printing = true;
+        }
+        if (downloadButton) {
+          downloadButton.disabled = true;
+          downloadButton.textContent = 'جارٍ إنشاء PDF…';
+        }
+        var attempts = 0;
+        function waitForPdfEngine() {
+          pdfEngineLoadDiagnostic.popupClosed = !!popup.closed;
+          pdfEngineLoadDiagnostic.engineType = popup.closed ? 'closed' : typeof popup.html2pdf;
+          pdfEngineLoadDiagnostic.rootConnected = !!(popupRoot && popupRoot.isConnected);
+          pdfEngineLoadDiagnostic.documentReadyState = popup.closed ? 'closed' : popup.document.readyState;
+          pdfEngineLoadDiagnostic.baseURI = popup.closed ? '' : String(popup.document.baseURI || '');
+          var injectedPdfScript = popup.closed ? null : popup.document.getElementById('official-pdf-engine-injected');
+          pdfEngineLoadDiagnostic.injectedScriptPresent = !!injectedPdfScript;
+          pdfEngineLoadDiagnostic.scriptTextLength = injectedPdfScript
+            ? String(injectedPdfScript.textContent || '').length : 0;
+          if (popup.closed) {
+            printing = false;
+            root.__examPrintCenterDiagnostics.lastPdfError = {
+              kind:kind,reason:'preview-popup-closed-before-engine-ready',
+              engineLoad:pdfEngineLoadDiagnostic,at:Date.now()
+            };
+            notify('أُغلقت نافذة تجهيز التقرير قبل اكتمال ملف PDF. أعد المحاولة.','error');
+            return;
+          }
+          if (typeof popup.html2pdf === 'function' && popupRoot && popupRoot.isConnected &&
+              pdfFontPreparationDiagnostic.ready === true) {
+            pdfEngineLoadDiagnostic.ready = true;
+            pdfEngineLoadDiagnostic.readyAt = Date.now();
+            root.__examPrintCenterDiagnostics.lastPdfFontPreparation = pdfFontPreparationDiagnostic;
+            downloadOfficialPdfInPopup(popup,kind,dates,!!autoClose,downloadButton);
+            return;
+          }
+          if (pdfEngineLoadError || pdfFontPreparationError || ++attempts > 300) {
+            printing = false;
+            root.__examPrintCenterDiagnostics.lastPdfError = {
+              kind:kind,
+              reason:pdfEngineLoadError ? 'pdf-engine-script-load-error' :
+                (pdfFontPreparationError ? 'pdf-font-preparation-error' : 'pdf-engine-or-fonts-not-ready'),
+              fontPreparation:pdfFontPreparationDiagnostic,
+              engineLoad:pdfEngineLoadDiagnostic,at:Date.now()
+            };
+            if (downloadButton) {
+              downloadButton.disabled = false;
+              downloadButton.textContent = 'إعادة المحاولة';
+            }
+            notify(pdfFontPreparationError
+              ? 'تعذر تحميل خطوط التقرير الأصلية. بقيت المعاينة متاحة، ولم يتم إنشاء PDF بتنسيق بديل. ' + pdfFontPreparationError
+              : 'تعذر تحميل محرك PDF داخل نافذة التقرير. بقيت المعاينة متاحة ويمكن إعادة المحاولة بعد التحقق من الاتصال.','error');
+            return;
+          }
+          root.setTimeout(waitForPdfEngine,100);
+        }
+        waitForPdfEngine();
+        return true;
+      }
       if (downloadButton) downloadButton.addEventListener('click',function(){
-        try { downloadButton.disabled = true; downloadButton.textContent = 'جارٍ إنشاء PDF…'; } catch (_) {}
-        printOfficialFromSnapshot(kind, dates, html);
-        root.setTimeout(function(){
-          try { if (downloadButton.isConnected) { downloadButton.disabled = false; downloadButton.textContent = 'تنزيل PDF'; } } catch (_) {}
-        },2500);
-      });
-      try { popup.focus(); } catch (_) {}
-      root.__examPrintCenterLastPreview = { kind:kind, mode:'independent-popup', at:Date.now(), title:title };
+        startPopupPdfDownload(false,false);
+      });      try { popup.focus(); } catch (_) {}
+      root.__examPrintCenterLastPreview = {
+        kind:kind, mode:'independent-popup', at:Date.now(), title:title,
+        pdfEngineContext:'same-visible-preview-document'
+      };
+      if (autoDownload) startPopupPdfDownload(true,true);
       return true;
     } catch (error) {
       try { popup.close(); } catch (_) {}
@@ -4416,7 +4628,6 @@
       return false;
     }
   }
-
   function officialPdfFilename(kind, dates) {
     var label = dates.length === 1 ? displayDate(dates[0]).split('/').join('-') :
       displayDate(dates[0]).split('/').join('-') + '_إلى_' +
@@ -4424,262 +4635,378 @@
     return officialDocumentTitle(kind).replace(/[/:*?"<>|]/g,'-') + '_' + label + '.pdf';
   }
 
-  function downloadOfficialPdfFromSnapshot(kind, existingFrame, snapshotDates, snapshotHtml) {
-    var dates = Array.isArray(snapshotDates) && snapshotDates.length ? snapshotDates.slice() : printDatesFromControls();
-    function recordPdfAbort(reason, details) {
-      root.__examPrintCenterDiagnostics = root.__examPrintCenterDiagnostics || {};
-      root.__examPrintCenterDiagnostics.lastPdfAbort = Object.assign({
-        kind:kind,
-        reason:reason,
-        selectedMode:(document.getElementById('official-print-date-mode') || {}).value || 'all',
-        dates:dates.slice()
-      },details || {});
-    }
-    if (!dates.length) {
-      recordPdfAbort('no-selected-dates',{ availableDates:availableOfficialPrintDates() });
-      notify('لا توجد أيام اختبارات فعلية ضمن نطاق الطباعة المحدد.');
-      return false;
-    }
-    var access = accessGate(kind);
-    if (!access.ok) {
-      recordPdfAbort('access-gate',{ message:access.message });
-      notify(access.message);
-      return false;
-    }
-    if (!snapshotHtml && kind === 'matrix' && !checkMatrixGate(activeRecords(dates))) {
-      recordPdfAbort('matrix-gate');
-      return false;
-    }
-    if (!snapshotHtml && kind === 'signature' && !canPrintSignatureDates(dates)) {
-      recordPdfAbort('signature-gate');
-      return false;
-    }
-    if (!snapshotHtml && kind === 'comprehensive' && !canPrintSignatureDates(dates)) {
-      recordPdfAbort('comprehensive-gate');
-      return false;
-    }
-    if (typeof root.html2pdf !== 'function') {
-      recordPdfAbort('pdf-engine-unavailable');
-      notify('أداة إنشاء PDF غير متاحة. تحقق من تحميل ملفات الطباعة ثم أعد المحاولة.','error');
-      return false;
-    }
-    var releaseRows = kind === 'release'
-      ? releaseModel(dates).map(function(row) {
-          return {key:row.key,status:row.status,examDate:row.examDate,releaseDate:row.releaseDate,subject:row.subject};
-        })
-      : null;
-    var reportHtml = existingFrame ? '' : (typeof snapshotHtml === 'string' && snapshotHtml.trim() ? snapshotHtml : officialReportHtmlForKind(kind, dates));
-    if (!existingFrame && (!reportHtml || !String(reportHtml).trim())) {
-      recordPdfAbort('empty-report-html',{
-        releaseRows:releaseRows,
-        releaseModelUnfiltered:kind === 'release'
-          ? releaseModel().map(function(row) {
-              return {key:row.key,status:row.status,examDate:row.examDate,releaseDate:row.releaseDate,subject:row.subject};
-            })
-          : null
-      });
-      notify('لا توجد سجلات فعلية مناسبة لهذا المستند في نطاق التاريخ المحدد.','error');
-      return false;
-    }
-    root.__examPrintCenterDiagnostics = root.__examPrintCenterDiagnostics || {};
-    root.__examPrintCenterDiagnostics.lastPdfStart = {
-      kind:kind,dates:dates.slice(),htmlLength:String(reportHtml || '').length,
-      releaseRows:releaseRows
-    };
-
-    var frame = existingFrame || document.createElement('iframe');
-    var ownedFrame = !existingFrame;
-    var landscape = paperIsLandscape(kind);
-    var pageWidth = landscape ? '297mm' : '210mm';
-    var pageHeight = landscape ? '210mm' : '297mm';
-    var margin = kind === 'signature' ? [9,10,9,10] : (kind === 'matrix' ? 4.5 : (kind === 'hours' ? 8 : 10));
-    var documentTitle = officialDocumentTitle(kind);
-    var frameWidth = landscape ? 1122 : 794;
-    var frameHeight = landscape ? 794 : 1122;
-    var frameSource = '';
-    if (ownedFrame) {
-      var pageRules = kind === 'matrix'
-        ? '@page{size:297mm 210mm;margin:4.5mm;}'
-        : '@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:'+pageMarginFor(kind)+';}';
-      var screenRules = '@media screen{html,body{margin:0!important;padding:0!important;background:#fff!important;min-height:100%!important;}body{overflow:visible!important;}#'+ROOT_ID+'{display:block!important;width:'+pageWidth+'!important;max-width:none!important;margin:0!important;transform:none!important;}#'+ROOT_ID+' .op-page,#'+ROOT_ID+' .om-page,#'+ROOT_ID+' .os-page,#'+ROOT_ID+' .oh-page,#'+ROOT_ID+' .summary-page,#'+ROOT_ID+' .release-page,#'+ROOT_ID+' .cr-page{width:'+pageWidth+'!important;min-height:'+pageHeight+'!important;box-sizing:border-box!important;margin:0!important;background:#fff!important;box-shadow:none!important;overflow:visible!important;break-after:page;page-break-after:always;}}#'+ROOT_ID+' .op-page:last-child,#'+ROOT_ID+' .om-page:last-child,#'+ROOT_ID+' .os-page:last-child,#'+ROOT_ID+' .oh-page:last-child,#'+ROOT_ID+' .summary-page:last-child,#'+ROOT_ID+' .release-page:last-child,#'+ROOT_ID+' .cr-page:last-child{break-after:auto!important;page-break-after:auto!important;}';
-      frameSource = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="' + esc(new URL('.', document.baseURI).href) + '"><title>' +
-        esc(documentTitle) + '</title><style>' + pageRules + printCss() + screenRules +
-        '#'+ROOT_ID+'{display:block!important;transform:none!important;}#'+ROOT_ID+' .op-page,#'+ROOT_ID+' .om-page,#'+ROOT_ID+' .os-page,#'+ROOT_ID+' .oh-page,#'+ROOT_ID+' .summary-page,#'+ROOT_ID+' .release-page,#'+ROOT_ID+' .cr-page{break-inside:avoid;page-break-inside:avoid;}' +
-        '</style><script src="' + esc(new URL('./assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1', document.baseURI).href) + '"></script></head><body class="exam-official-print-mode"><main id="' + ROOT_ID + '" class="official-print-root" dir="rtl">' +
-        reportHtml + '</main></body></html>';
-      frame.title = 'مستند الاختبارات الرسمي لإنشاء PDF';
-      frame.setAttribute('aria-hidden','true');
-      frame.style.cssText = 'position:fixed;left:-12000px;top:0;width:'+frameWidth+'px;height:'+frameHeight+'px;border:0;opacity:0;pointer-events:none;';
-      document.body.appendChild(frame);
-    }
-
-    var started = false, finished = false, pollTimer = null, timeoutTimer = null, fallbackTimer = null, fallbackAttempts = 0;
-    function cleanup() {
-      if (pollTimer !== null) root.clearInterval(pollTimer);
-      if (timeoutTimer !== null) root.clearTimeout(timeoutTimer);
-      if (fallbackTimer !== null) root.clearTimeout(fallbackTimer);
-      if (ownedFrame && frame.parentNode) frame.parentNode.removeChild(frame);
+  function downloadOfficialPdfInPopup(popup, kind, dates, autoClose, downloadButton) {
+    var doc = null, printableRoot = null, engine = null;
+    try {
+      doc = popup && popup.document;
+      printableRoot = doc && doc.getElementById(ROOT_ID);
+      engine = popup && popup.html2pdf;
+    } catch (_) {}
+    if (!doc || popup.closed || !printableRoot || !printableRoot.children.length || typeof engine !== 'function') {
       printing = false;
-    }
-    function fail(message) {
-      if (finished) return;
-      finished = true;
-      cleanup();
-      notify(message,'error');
-    }
-    function writePdfFrameFallback() {
-      if (!ownedFrame || started || finished || fallbackAttempts >= 2) return false;
-      var fallbackDocument = null;
-      try { fallbackDocument = frame.contentDocument; } catch (_) {}
-      if (!fallbackDocument) return false;
-      try {
-        if (fallbackDocument.getElementById(ROOT_ID)) {
-          startPdfWhenReady();
-          return true;
-        }
-        // Only recover an untouched about:blank document. Never overwrite a
-        // srcdoc navigation that is still committing in a slower mobile WebView.
-        if (fallbackDocument.readyState === 'loading' && fallbackDocument.URL !== 'about:blank') return false;
-        fallbackAttempts++;
-        root.__examPrintCenterDiagnostics = Object.assign(root.__examPrintCenterDiagnostics || {}, { pdfFrameFallbackAt:Date.now() });
-        fallbackDocument.open();
-        fallbackDocument.write(frameSource);
-        fallbackDocument.close();
-        root.setTimeout(startPdfWhenReady,0);
-        return true;
-      } catch (error) {
-        root.__examPrintCenterDiagnostics = Object.assign(root.__examPrintCenterDiagnostics || {}, {
-          pdfFrameFallbackError:String(error && error.message || error)
-        });
-        return false;
+      notify('تعذر الوصول إلى مستند المعاينة أو محرك PDF. لم يتم تنزيل ملف فارغ.','error');
+      if (downloadButton) {
+        downloadButton.disabled = false;
+        downloadButton.textContent = 'تنزيل PDF';
       }
+      return false;
     }
-    function schedulePdfFrameFallback(delay) {
-      if (!ownedFrame || started || finished || fallbackTimer !== null || fallbackAttempts >= 2) return;
-      fallbackTimer = root.setTimeout(function () {
-        fallbackTimer = null;
-        if (finished || writePdfFrameFallback()) return;
-        if (fallbackAttempts < 2) schedulePdfFrameFallback(900);
-      },delay);
-    }
-    function startPdfWhenReady() {
-      if (started || finished) return;
-      var doc = null, printableRoot = null;
-      try {
-        doc = frame.contentDocument;
-        printableRoot = doc && doc.getElementById(ROOT_ID);
-      } catch (_) {}
-      if (!doc || doc.readyState === 'loading' || !printableRoot || !printableRoot.children.length) return;
-      var framePdfEngine = doc.defaultView && doc.defaultView.html2pdf;
-      if (typeof framePdfEngine !== 'function') return;
-      started = true;
-      root.__examPrintCenterDiagnostics = root.__examPrintCenterDiagnostics || {};
-      root.__examPrintCenterDiagnostics.lastPdfFrameCapture = {
-        kind:kind,
-        engineContext:'report-iframe',
-        sameDocument:printableRoot.ownerDocument === doc,
-        htmlLength:String(printableRoot.outerHTML || '').length,
-        textLength:String(printableRoot.textContent || '').trim().length,
-        rootWidth:Math.max(printableRoot.scrollWidth || 0, printableRoot.clientWidth || 0),
-        rootHeight:Math.max(printableRoot.scrollHeight || 0, printableRoot.clientHeight || 0),
-        pageCount:printableRoot.querySelectorAll('.op-page,.om-page,.os-page,.oh-page,.summary-page,.release-page,.cr-page').length,
-        matrixSnapshot:kind === 'matrix' ? (function () {
-          var firstPage = printableRoot.querySelector('.om-page');
-          var text = String(printableRoot.textContent || '');
-          return {
-            pages:printableRoot.querySelectorAll('.om-page').length,
-            dateHeaders:firstPage
-              ? Array.prototype.slice.call(firstPage.querySelectorAll('thead .day-head')).map(function (header) {
-                  return String(header.textContent || '').trim();
-                })
-              : [],
-            hasGrade12:text.includes('الصفوف: 9 - 10 - 11 - 12'),
-            hasReportTitle:text.includes('كشف توزيع المراقبين'),
-            referenceRows:firstPage ? firstPage.querySelectorAll('.om-reference-table tbody tr').length : 0
-          };
-        })() : null
+
+    var styleProperties = ['transform','transform-origin','margin-left','margin-right','margin-bottom'];
+    var previousStyles = {}, stylesRestored = false;
+    styleProperties.forEach(function (property) {
+      previousStyles[property] = {
+        value:printableRoot.style.getPropertyValue(property),
+        priority:printableRoot.style.getPropertyPriority(property)
       };
-      if (pollTimer !== null) { root.clearInterval(pollTimer); pollTimer = null; }
-      var fontPromise = doc.fonts && doc.fonts.ready ? doc.fonts.ready : Promise.resolve();
-      Promise.resolve(fontPromise).catch(function(){ return null; }).then(function() {
-        if (!printableRoot.isConnected) throw new Error('تعذر الوصول إلى محتوى التقرير بعد تحميل الخطوط.');
-        var previousTransform = printableRoot.style.transform;
-        var previousOrigin = printableRoot.style.transformOrigin;
-        printableRoot.style.transform = 'none';
-        printableRoot.style.transformOrigin = 'top right';
-        // html2pdf validates margin arrays against the iframe's Array constructor.
-        // Recreate the unchanged values in that same realm to avoid cross-window rejection.
-        var pdfMargin = doc.defaultView.JSON.parse(JSON.stringify(margin));
-        root.__examPrintCenterDiagnostics.lastPdfFrameCapture.marginArrayRealmMatches =
-          !Array.isArray(pdfMargin) || pdfMargin.constructor === doc.defaultView.Array;
-        root.__examPrintCenterDiagnostics.lastPdfFrameCapture.marginValues =
-          Array.isArray(pdfMargin) ? Array.prototype.slice.call(pdfMargin) : pdfMargin;
-        var options = {
-          margin:pdfMargin,
-          filename:officialPdfFilename(kind,dates),
-          image:{type:'jpeg',quality:0.96},
-          html2canvas:{
-            // Signature and comprehensive reports may span many A4 pages.
-            // Use a lower raster density for these long documents to avoid an
-            // oversized full-height canvas on mobile/WebView devices; physical
-            // page size, CSS, columns, fonts and pagination remain unchanged.
-            scale:(kind === 'comprehensive' || kind === 'signature') ? 1.1 : 1.6,
-            useCORS:true,allowTaint:false,backgroundColor:'#ffffff',
-            logging:false,windowWidth:frameWidth,scrollX:0,scrollY:0
-          },
-          jsPDF:{unit:'mm',format:'a4',orientation:landscape?'landscape':'portrait'},
-          pagebreak:{mode:['css','legacy']}
-        };
-        return framePdfEngine().set(options).from(printableRoot).outputPdf('blob').then(function(blob) {
-          if (finished) return;
-          if (!blob || blob.size < 100 || blob.type !== 'application/pdf') {
-            throw new Error('لم ينتج محرك PDF ملفاً صالحاً.');
+    });
+    function restorePreviewStyles() {
+      if (stylesRestored) return;
+      stylesRestored = true;
+      styleProperties.forEach(function (property) {
+        var previous = previousStyles[property];
+        try {
+          if (previous && previous.value) printableRoot.style.setProperty(property,previous.value,previous.priority);
+          else printableRoot.style.removeProperty(property);
+        } catch (_) {}
+      });
+    }
+    printableRoot.style.setProperty('transform','none','important');
+    printableRoot.style.setProperty('transform-origin','top right','important');
+    printableRoot.style.setProperty('margin-left','0','important');
+    printableRoot.style.setProperty('margin-right','0','important');
+    printableRoot.style.setProperty('margin-bottom','0','important');
+
+    var audit = {
+      kind:kind,
+      engineContext:'standalone-preview-popup',
+      canvasCount:0,
+      sampledPixels:0,
+      nonWhiteSamples:0,
+      greenSamples:0,
+      canvasWidth:0,
+      canvasHeight:0,
+      renderScale:(kind === 'comprehensive' || kind === 'signature' || kind === 'matrix') ? 1.1 : 1.6,
+      fontsReady:'pending',
+      workerType:'',
+      workerStages:[],
+      currentWorkerStage:'not-started'
+    };
+    try {
+      popup.__examPrintCenterCanvasAudit = audit;
+      var Canvas = popup.HTMLCanvasElement;
+      if (!Canvas || !Canvas.prototype) throw new Error('واجهة Canvas غير متاحة في نافذة المعاينة.');
+      var prototype = Canvas.prototype;
+      if (!prototype.__examPdfCanvasAuditInstalled) {
+        var nativeToDataURL = prototype.toDataURL;
+        Object.defineProperty(prototype,'__examPdfCanvasAuditInstalled',{value:true});
+        prototype.toDataURL = function () {
+          var activeAudit = popup.__examPrintCenterCanvasAudit;
+          if (activeAudit && this.width > 0 && this.height > 0) {
+            try {
+              var context = this.getContext('2d',{willReadFrequently:true});
+              if (context) {
+                var rowCount = Math.min(160,Math.max(16,this.height));
+                activeAudit.canvasCount++;
+                activeAudit.canvasWidth = Math.max(activeAudit.canvasWidth,this.width);
+                activeAudit.canvasHeight = Math.max(activeAudit.canvasHeight,this.height);
+                for (var rowIndex = 0; rowIndex < rowCount; rowIndex++) {
+                  var y = Math.min(this.height - 1,Math.floor((rowIndex + 0.5) * this.height / rowCount));
+                  var pixels = context.getImageData(0,y,this.width,1).data;
+                  for (var x = 0; x < this.width; x += 4) {
+                    var offset = x * 4;
+                    var red = pixels[offset], green = pixels[offset + 1], blue = pixels[offset + 2];
+                    if (pixels[offset + 3] > 240) {
+                      activeAudit.sampledPixels++;
+                      if (red < 245 || green < 245 || blue < 245) activeAudit.nonWhiteSamples++;
+                      if (Math.abs(red - 220) <= 3 && Math.abs(green - 252) <= 3 &&
+                          Math.abs(blue - 231) <= 3) activeAudit.greenSamples++;
+                    }
+                  }
+                }
+              }
+            } catch (auditError) {
+              activeAudit.auditError = String(auditError && auditError.message || auditError);
+            }
           }
-          var url = URL.createObjectURL(blob);
-          var link = document.createElement('a');
-          link.href = url;
-          link.download = officialPdfFilename(kind,dates);
-          link.style.display = 'none';
-          document.body.appendChild(link);
-          link.click();
-          link.remove();
-          root.setTimeout(function(){ URL.revokeObjectURL(url); },60000);
-          finished = true;
-          notify('تم إنشاء ملف PDF وتنزيله.','success');
-        }).finally(function() {
-          printableRoot.style.transform = previousTransform;
-          printableRoot.style.transformOrigin = previousOrigin;
-          cleanup();
-        });
-      }).catch(function(error) {
+          return nativeToDataURL.apply(this,arguments);
+        };
+      }
+    } catch (auditSetupError) {
+      audit.auditSetupError = String(auditSetupError && auditSetupError.message || auditSetupError);
+    }
+
+    var landscape = paperIsLandscape(kind);
+    var margin = kind === 'signature' ? [9,10,9,10] : (kind === 'matrix' ? 4.5 : (kind === 'hours' ? 8 : 10));
+    var options;
+    try {
+      // Recreate every option, including any margin array, inside the popup's
+      // own JavaScript realm. html2pdf and its DOM target now share one window.
+      options = popup.JSON.parse(JSON.stringify({
+        margin:margin,
+        filename:officialPdfFilename(kind,dates),
+        image:{type:'jpeg',quality:0.96},
+        html2canvas:{
+          // Matrix, signature, and comprehensive reports contain large,
+          // multi-page tables. Keep the CSS/page geometry unchanged while
+          // rendering those dense documents at the same safe raster scale.
+          scale:(kind === 'comprehensive' || kind === 'signature' || kind === 'matrix') ? 1.1 : 1.6,
+          useCORS:true,allowTaint:false,backgroundColor:'#ffffff',
+          logging:false,windowWidth:landscape ? 1122 : 794,scrollX:0,scrollY:0
+        },
+        jsPDF:{unit:'mm',format:'a4',orientation:landscape?'landscape':'portrait'},
+        pagebreak:{mode:['css','legacy']}
+      }));
+    } catch (optionsError) {
+      printing = false;
+      restorePreviewStyles();
+      notify('تعذر إعداد خيارات PDF: ' + val(optionsError && optionsError.message || optionsError),'error');
+      return false;
+    }
+
+    var capture = {
+      kind:kind,
+      engineContext:'standalone-preview-popup',
+      sameDocument:printableRoot.ownerDocument === doc,
+      htmlLength:String(printableRoot.outerHTML || '').length,
+      textLength:String(printableRoot.textContent || '').trim().length,
+      rootWidth:Math.max(printableRoot.scrollWidth || 0,printableRoot.clientWidth || 0),
+      rootHeight:Math.max(printableRoot.scrollHeight || 0,printableRoot.clientHeight || 0),
+      pageCount:printableRoot.querySelectorAll('.op-page,.om-page,.os-page,.oh-page,.summary-page,.release-page,.cr-page').length,
+      elementCount:printableRoot.querySelectorAll('*').length,
+      tableCount:printableRoot.querySelectorAll('table').length,
+      tableRowCount:printableRoot.querySelectorAll('tr').length,
+      tableCellCount:printableRoot.querySelectorAll('td,th').length,
+      computedDisplay:popup.getComputedStyle(printableRoot).display,
+      computedVisibility:popup.getComputedStyle(printableRoot).visibility,
+      marginArrayRealmMatches:!Array.isArray(options.margin) || options.margin.constructor === popup.Array,
+      marginValues:Array.isArray(options.margin) ? Array.prototype.slice.call(options.margin) : options.margin,
+      matrixSnapshot:kind === 'matrix' ? (function () {
+        var firstPage = printableRoot.querySelector('.om-page');
+        var text = String(printableRoot.textContent || '');
+        return {
+          pages:printableRoot.querySelectorAll('.om-page').length,
+          dateHeaders:firstPage
+            ? Array.prototype.slice.call(firstPage.querySelectorAll('thead .day-head')).map(function (header) {
+                return String(header.textContent || '').trim();
+              })
+            : [],
+          hasGrade12:text.includes('الصفوف: 9 - 10 - 11 - 12'),
+          hasReportTitle:text.includes('كشف توزيع المراقبين'),
+          referenceRows:firstPage ? firstPage.querySelectorAll('.om-reference-table tbody tr').length : 0
+        };
+      })() : null
+    };
+    root.__examPrintCenterDiagnostics = root.__examPrintCenterDiagnostics || {};
+    root.__examPrintCenterDiagnostics.lastPdfFrameCapture = capture;
+
+    var fontSet = doc.fonts || null;
+    var explicitFontPreparation = popup && popup.__examPdfFontPreparation;
+    var fontPromise = explicitFontPreparation
+      ? Promise.resolve(explicitFontPreparation).then(function () { return fontSet && fontSet.ready ? fontSet.ready : null; })
+      : (fontSet && fontSet.ready ? fontSet.ready : Promise.resolve());
+    audit.fontSetStatus = fontSet ? String(fontSet.status || 'unknown') : 'unavailable';
+    audit.fontFaceCount = fontSet ? Number(fontSet.size || 0) : 0;
+    // WebViews can leave FontFaceSet.ready pending indefinitely for an unused
+    // local font face. The report CSS already defines its exact fallback stack
+    // and font-display:swap, so do not block PDF generation forever. Wait up to
+    // 10 seconds for local fonts, then render with the CSS-selected fallback.
+    var boundedFontPromise = new Promise(function (resolve) {
+      var finished = false;
+      var fontTimer = root.setTimeout(function () {
         if (finished) return;
         finished = true;
-        root.__examPrintCenterDiagnostics = root.__examPrintCenterDiagnostics || {};
-        root.__examPrintCenterDiagnostics.lastPdfError = {
-          kind:kind,
-          message:String(error && error.message || error),
-          name:String(error && error.name || ''),
-          at:Date.now()
-        };
-        cleanup();
-        notify('تعذر إنشاء ملف PDF: ' + val(error && error.message || error),'error');
+        audit.fontsReady = 'timeout-fallback';
+        audit.fontWaitTimedOut = true;
+        audit.fontsReadyAt = Date.now();
+        if (fontSet) {
+          audit.fontSetStatus = String(fontSet.status || 'unknown');
+          try {
+            audit.pendingFontFaces = Array.from(fontSet).filter(function (face) {
+              return face && face.status !== 'loaded';
+            }).map(function (face) {
+              return {family:String(face.family || ''),weight:String(face.weight || ''),
+                style:String(face.style || ''),status:String(face.status || '')};
+            }).slice(0,12);
+          } catch (_) {}
+        }
+        resolve();
+      },10000);
+      Promise.resolve(fontPromise).then(function () {
+        if (finished) return;
+        finished = true;
+        root.clearTimeout(fontTimer);
+        audit.fontsReady = 'resolved';
+        audit.fontsReadyAt = Date.now();
+        if (fontSet) audit.fontSetStatus = String(fontSet.status || 'unknown');
+        resolve();
+      },function (fontError) {
+        if (finished) return;
+        finished = true;
+        root.clearTimeout(fontTimer);
+        audit.fontsReady = 'rejected';
+        audit.fontError = String(fontError && fontError.message || fontError);
+        audit.fontsReadyAt = Date.now();
+        if (fontSet) audit.fontSetStatus = String(fontSet.status || 'unknown');
+        resolve();
       });
-    }
-    if (ownedFrame) {
-      frame.addEventListener('load',startPdfWhenReady);
-      frame.addEventListener('error',function(){ writePdfFrameFallback(); },{once:true});
-      frame.srcdoc = frameSource;
-      schedulePdfFrameFallback(1200);
-    }
-    printing = true;
-    pollTimer = root.setInterval(startPdfWhenReady,150);
-    timeoutTimer = root.setTimeout(function(){
-      if (!finished) fail('انتهت مهلة تجهيز ملف PDF. لم يتم تنزيل ملف ناقص.');
-    },(kind === 'comprehensive' || kind === 'signature') ? 120000 : 60000);
-    startPdfWhenReady();
+    });
+    var settled = false;
+    var timeoutTimer = root.setTimeout(function () {
+      if (settled) return;
+      settled = true;
+      printing = false;
+      restorePreviewStyles();
+      root.__examPrintCenterDiagnostics.lastPdfError = {
+        kind:kind,message:'PDF render timed out in the standalone preview document.',
+        at:Date.now(),canvasAudit:audit,
+        fontsReady:audit.fontsReady,
+        currentWorkerStage:audit.currentWorkerStage,
+        workerStages:audit.workerStages.slice()
+      };
+      notify('انتهت مهلة إنشاء ملف PDF. لم يتم تنزيل ملف ناقص.','error');
+      if (downloadButton) {
+        downloadButton.disabled = false;
+        downloadButton.textContent = 'إعادة المحاولة';
+      }
+    },(kind === 'comprehensive' || kind === 'signature' || kind === 'matrix') ? 120000 : 60000);
+
+    Promise.resolve(boundedFontPromise).then(function () {
+      if (popup.closed || !printableRoot.isConnected) {
+        throw new Error('أُغلقت نافذة المعاينة قبل تجهيز محتوى PDF.');
+      }
+      return new Promise(function (resolve) {
+        try { popup.requestAnimationFrame(function(){ resolve(); }); }
+        catch (_) { resolve(); }
+      });
+    }).then(function () {
+      var WorkerCtor = engine.Worker;
+      var workerPrototype = WorkerCtor && WorkerCtor.prototype;
+      audit.workerType = typeof WorkerCtor;
+      if (workerPrototype) {
+        ['set','from','toContainer','toCanvas','toPdf','outputPdf'].forEach(function (methodName) {
+          var originalMethod = workerPrototype[methodName];
+          if (typeof originalMethod !== 'function' || originalMethod.__examPdfStageAudit) return;
+          var wrappedMethod = function () {
+            var startedAt = Date.now();
+            var stage = {method:methodName,at:startedAt};
+            audit.currentWorkerStage = methodName;
+            audit.workerStages.push(stage);
+            var result = originalMethod.apply(this,arguments);
+            if (result && typeof result.then === 'function') {
+              Promise.resolve(result).then(function () {
+                stage.resolvedAt = Date.now();
+                stage.durationMs = stage.resolvedAt - startedAt;
+                if (audit.currentWorkerStage === methodName) {
+                  audit.currentWorkerStage = methodName + ':resolved';
+                }
+              },function (stageError) {
+                stage.rejectedAt = Date.now();
+                stage.durationMs = stage.rejectedAt - startedAt;
+                stage.error = String(stageError && stageError.message || stageError);
+                if (audit.currentWorkerStage === methodName) {
+                  audit.currentWorkerStage = methodName + ':rejected';
+                }
+              });
+            } else {
+              stage.resolvedAt = Date.now();
+              stage.durationMs = stage.resolvedAt - startedAt;
+            }
+            return result;
+          };
+          wrappedMethod.__examPdfStageAudit = true;
+          wrappedMethod.__examPdfStageOriginal = originalMethod;
+          workerPrototype[methodName] = wrappedMethod;
+        });
+      }
+      audit.currentWorkerStage = 'engine-starting';
+      return engine().set(options).from(printableRoot).outputPdf('blob');
+    }).then(function (blob) {
+      if (settled) return;
+      if (!blob || blob.size < 1000 || blob.type !== 'application/pdf') {
+        throw new Error('لم ينتج محرك PDF ملفاً صالحاً.');
+      }
+      root.__examPrintCenterDiagnostics.lastPdfCanvasAudit = audit;
+      // A syntactically valid PDF can still contain only white raster pages.
+      // Refuse that output rather than letting an empty report reach the user.
+      if (audit.canvasCount < 1 || audit.nonWhiteSamples < 1) {
+        throw new Error('التقرير لم يُرسم داخل ملف PDF؛ أوقفنا تنزيل صفحة بيضاء.');
+      }
+      var url = URL.createObjectURL(blob);
+      var link = document.createElement('a');
+      link.href = url;
+      link.download = officialPdfFilename(kind,dates);
+      link.style.display = 'none';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      root.setTimeout(function(){ URL.revokeObjectURL(url); },60000);
+      settled = true;
+      root.clearTimeout(timeoutTimer);
+      printing = false;
+      notify('تم إنشاء ملف PDF والتحقق من احتوائه على محتوى مرئي.','success');
+      if (downloadButton) {
+        downloadButton.disabled = false;
+        downloadButton.textContent = 'تم تنزيل PDF';
+      }
+      if (autoClose) root.setTimeout(function(){ try { if (!popup.closed) popup.close(); } catch (_) {} },1200);
+    }).catch(function (error) {
+      if (settled) return;
+      settled = true;
+      root.clearTimeout(timeoutTimer);
+      printing = false;
+      root.__examPrintCenterDiagnostics.lastPdfCanvasAudit = audit;
+      root.__examPrintCenterDiagnostics.lastPdfError = {
+        kind:kind,
+        message:String(error && error.message || error),
+        name:String(error && error.name || ''),
+        at:Date.now(),
+        canvasAudit:audit
+      };
+      notify('تعذر إنشاء ملف PDF: ' + val(error && error.message || error) + ' لم يتم تنزيل ملف فارغ.','error');
+      if (downloadButton) {
+        downloadButton.disabled = false;
+        downloadButton.textContent = 'إعادة المحاولة';
+      }
+    }).finally(function () {
+      restorePreviewStyles();
+    });
     return true;
   }
 
+  function downloadOfficialPdfFromSnapshot(kind, existingFrame, snapshotDates, snapshotHtml) {
+    var dates = Array.isArray(snapshotDates) && snapshotDates.length
+      ? snapshotDates.slice() : printDatesFromControls();
+    if (!dates.length) {
+      notify('لا توجد أيام اختبارات فعلية ضمن نطاق الطباعة المحدد.','error');
+      return false;
+    }
+    var access = accessGate(kind);
+    if (!access.ok) { notify(access.message,'error'); return false; }
+    // Keep a direct-print validation as well as the shared preview validation;
+    // all selected dates must remain real calendar dates before any popup opens.
+    if (kind === 'signature' && !canPrintSignatureDates(dates)) return false;
+    if (kind === 'comprehensive' && !canPrintSignatureDates(dates)) return false;
+    if (printing) {
+      notify('يجري حالياً تجهيز ملف PDF آخر. انتظر اكتماله ثم أعد المحاولة.');
+      return false;
+    }
+    printing = true;
+    root.__examPrintCenterDiagnostics = root.__examPrintCenterDiagnostics || {};
+    root.__examPrintCenterDiagnostics.lastPdfStart = {
+      kind:kind,
+      dates:dates.slice(),
+      htmlLength:typeof snapshotHtml === 'string' ? snapshotHtml.length : 0,
+      engineContext:'standalone-preview-popup'
+    };
+    var opened = previewOfficialPopupFromSnapshot(kind,dates,snapshotHtml,true);
+    if (!opened) {
+      printing = false;
+      delete root.__examPrintCenterDiagnostics.lastPdfStart;
+      return false;
+    }
+    return true;
+  }
   function printOfficial(kind) {
     return withPrintDataSnapshot(function () { return printOfficialFromSnapshot(kind); });
   }

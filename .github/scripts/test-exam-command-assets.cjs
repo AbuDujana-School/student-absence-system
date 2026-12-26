@@ -96,7 +96,7 @@ const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=2026
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261224-floor-monitor-reserve-checklist-1';
 const reserveManagerScriptHref = './exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1';
 const pdfEngineScriptHref = './assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261226-pdf-margin-realm-3';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261226-inline-local-fonts-pdf-6';
 const pdfEngine = fs.readFileSync('assets/vendor/html2pdf.bundle.min.js', 'utf8');
 const pdfEngineLicense = fs.readFileSync('assets/vendor/html2pdf.LICENSE', 'utf8');
 const pdfThirdPartyLicenses = fs.readFileSync('assets/vendor/html2pdf.bundle.min.js.LICENSE.txt', 'utf8');
@@ -104,24 +104,38 @@ assert.ok(html.includes(pdfEngineScriptHref) && sw.includes(pdfEngineScriptHref)
   pdfEngine.length > 500000 && pdfEngine.includes('html2pdf') &&
   pdfEngineLicense.includes('MIT License') && pdfThirdPartyLicenses.includes('MIT License'),
   'The local PDF engine and its license notices must be complete, loaded before Print Center, and precached for offline use.');
-assert.ok(officialPrintCenterScriptHref.endsWith('20261226-pdf-margin-realm-3') &&
+assert.ok(officialPrintCenterScriptHref.endsWith('20261226-inline-local-fonts-pdf-6') &&
   officialPrintCenter.includes("root.addEventListener('touchend',dispatchPrintCenterTouch") &&
   officialPrintCenter.includes("root.addEventListener('pointerup'") &&
   officialPrintCenter.includes("if (officialAction) return;") &&
   officialPrintCenter.includes("source:'section-click'") &&
-  officialPrintCenter.includes("function previewOfficialPopupFromSnapshot(kind)") &&
+  officialPrintCenter.includes("function previewOfficialPopupFromSnapshot(kind, snapshotDates, snapshotHtml, autoDownload)") &&
   officialPrintCenter.includes("function fitPopupPreview()") &&
   officialPrintCenter.includes("mode:'independent-popup'") &&
-  officialPrintCenter.includes("function downloadOfficialPdfFromSnapshot(kind, existingFrame, snapshotDates, snapshotHtml)") &&
-  officialPrintCenter.includes("function writePdfFrameFallback()") &&
-  officialPrintCenter.includes("schedulePdfFrameFallback(1200)") &&
+  officialPrintCenter.includes("function downloadOfficialPdfInPopup(popup, kind, dates, autoClose, downloadButton)") &&
+  officialPrintCenter.includes("engine = popup && popup.html2pdf") &&
+  officialPrintCenter.includes("sameDocument:printableRoot.ownerDocument === doc") &&
   officialPrintCenter.includes("outputPdf('blob')") &&
-  officialPrintCenter.includes("link.download = officialPdfFilename(kind,dates)") &&
-  officialPrintCenter.includes("return downloadOfficialPdfFromSnapshot(kind, null, snapshotDates, snapshotHtml)") &&
+  officialPrintCenter.includes("audit.nonWhiteSamples < 1") &&
+  officialPrintCenter.includes("var boundedFontPromise = new Promise(function (resolve)") &&
+  officialPrintCenter.includes("fontWaitTimedOut = true") &&
+  officialPrintCenter.includes("Promise.resolve(boundedFontPromise).then(function ()") &&
+  officialPrintCenter.includes("var pdfFontPreparationPromise = (function () {") &&
+  officialPrintCenter.includes("function bufferToBase64(buffer)") &&
+  officialPrintCenter.includes("data:font/woff2;base64,' + bufferToBase64(buffer)") &&
+  officialPrintCenter.includes("popup.document.fonts.load") &&
+  officialPrintCenter.includes("pdfFontPreparationDiagnostic.ready = true") &&
+  officialPrintCenter.includes("pdfFontPreparationDiagnostic.ready === true") &&
+  officialPrintCenter.includes("explicitFontPreparation") &&
+  officialPrintCenter.includes("لم يتم تنزيل ملف فارغ") &&
+  officialPrintCenter.includes("function downloadOfficialPdfFromSnapshot(kind, existingFrame, snapshotDates, snapshotHtml)") &&
+  officialPrintCenter.includes("previewOfficialPopupFromSnapshot(kind,dates,snapshotHtml,true)") &&
   officialPrintCenter.includes("function safeRefreshDateOptions()") &&
+  !officialPrintCenter.includes("function writePdfFrameFallback()") &&
+  !officialPrintCenter.includes("left:-12000px") &&
   !officialPrintCenter.includes("official-print-preview-dialog") &&
   !officialPrintCenter.includes("printWindow.print()"),
-  'The print-center asset must preserve desktop delegation and touch routing while opening standalone popup previews and downloading a local PDF Blob');
+  'The print-center asset must preserve touch routing and render PDF in the same visible preview document, rejecting empty raster output');
 assert.ok(officialPrintCenter.includes('function buildNativeSignatureDocx(') &&
   officialPrintCenter.includes('function signatureWordMainTable(') &&
   officialPrintCenter.includes('function signatureWordDutySection(') &&
@@ -153,18 +167,22 @@ assert.match(officialPrintCenter, /reportCommitteeMinutes\(record\)[\s\S]*?fallb
   'Missing committee duration must use the one configured report fallback.');
 assert.match(officialPrintCenter, /oh-total-progress/,
   'The hours report must include a relative total-hours progress bar.');
-assert.match(officialPrintCenter, /function downloadOfficialPdfFromSnapshot[\s\S]*?blob\.type !== 'application\/pdf'/,
-  'Official print must validate a generated application/pdf Blob before download.');
+assert.match(officialPrintCenter, /function downloadOfficialPdfInPopup[\s\S]*?blob\.type !== 'application\/pdf'/,
+  'Official print must validate the PDF Blob produced from the standalone preview document before download.');
+assert.match(officialPrintCenter, /audit\.canvasCount < 1 \|\| audit\.nonWhiteSamples < 1/,
+  'Official print must refuse to download a PDF when the actual rendered canvas is blank.');
 assert.match(officialPrintCenter, /link\.download = officialPdfFilename\(kind,dates\)/,
   'Official PDF output must use a deterministic report filename and an actual download link.');
 assert.doesNotMatch(officialPrintCenter, /\.print\(\)/,
   'Official print and preview actions must not delegate PDF creation to native window.print().');
 
-assert.ok(officialPrintCenter.includes("assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1") &&
-  officialPrintCenter.includes("var framePdfEngine = doc.defaultView && doc.defaultView.html2pdf") &&
-  officialPrintCenter.includes("engineContext:'report-iframe'") &&
-  officialPrintCenter.includes("framePdfEngine().set(options).from(printableRoot).outputPdf('blob')"),
-  'Official PDF rendering must execute the existing local PDF engine in the same document as the unchanged report HTML and CSS');
+assert.ok(officialPrintCenter.includes("var pdfEngineUrl = new URL('./assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1'") &&
+  officialPrintCenter.includes("engine = popup && popup.html2pdf") &&
+  officialPrintCenter.includes("sameDocument:printableRoot.ownerDocument === doc") &&
+  officialPrintCenter.includes("engine().set(options).from(printableRoot).outputPdf('blob')") &&
+  !officialPrintCenter.includes("function writePdfFrameFallback()") &&
+  !officialPrintCenter.includes("left:-12000px"),
+  'Official PDF rendering must run the local engine against the visible standalone preview document, not a hidden iframe');
 const specialCommitteeScriptHref = './exam-command-special-committee.js?v=20261218-special-session-overlap-3';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
@@ -407,18 +425,21 @@ assert.ok(officialPrintCenter.includes("function previewOfficialFromSnapshot(kin
   officialPrintCenter.includes("return previewOfficialPopupFromSnapshot(kind);") &&
   officialPrintCenter.includes("function printOfficialFromSnapshot(kind, snapshotDates, snapshotHtml)") &&
   officialPrintCenter.includes("return downloadOfficialPdfFromSnapshot(kind, null, snapshotDates, snapshotHtml);") &&
-  officialPrintCenter.includes("typeof root.html2pdf !== 'function'") &&
+  officialPrintCenter.includes("previewOfficialPopupFromSnapshot(kind,dates,snapshotHtml,true)") &&
+  officialPrintCenter.includes("function startPopupPdfDownload(autoClose, lockAlreadyHeld)") &&
+  officialPrintCenter.includes("startPopupPdfDownload(false,false)") &&
+  officialPrintCenter.includes("if (autoDownload) startPopupPdfDownload(true,true)") &&
   !officialPrintCenter.includes("function previewOfficialOverlayFromSnapshot(") &&
   !officialPrintCenter.includes("window.print("),
-  'Official previews must use standalone popups and every official print action must download a PDF Blob without a native print fallback');
+  'Official previews and print actions must use the same standalone popup and create a content-verified PDF without native print');
 assert.ok(!officialPrintCenter.includes('لا تفريغ') && !officialPrintCenter.includes('لم يعتمد المدير القرار بعد'),
   'Correction-release printout must use a neutral dash instead of pending/no-release wording');
 assert.ok(officialPrintCenter.includes("releaseModel(dateFilter).filter(function(row) {") &&
   officialPrintCenter.includes("return row.status === 'release' && dateParts(row.releaseDate);"),
   'Correction-release printout must include only administrator-approved materials with a valid correction date');
 assert.ok(officialPrintCenter.includes("if (kind === 'release') return releaseHtml(dates);") &&
-  officialPrintCenter.includes("var html = officialReportHtmlForKind(kind, dates);") &&
-  officialPrintCenter.includes("officialReportHtmlForKind(kind, dates));"),
+  officialPrintCenter.includes("var html = typeof snapshotHtml === 'string' && snapshotHtml.trim()") &&
+  officialPrintCenter.includes("snapshotHtml : officialReportHtmlForKind(kind, dates);"),
   'The seventh correction-release document must flow through the shared report builder for preview and PDF download');
 assert.ok(!html.includes('function executePrintForSelectedDates(') &&
   !html.includes('function shareMonitorListToWhatsApp(') &&
@@ -522,7 +543,7 @@ assert.ok(html.includes('src="' + interactiveEditorScriptHref + '"'),
 assert.ok(sw.includes("'" + interactiveEditorScriptHref + "'") &&
   sw.includes("'" + officialPrintCenterScriptHref + "'"),
   'The Service Worker must precache the exact versioned editor and print assets loaded by Exam Control');
-assert.match(sw, /const CACHE_NAME = 'abudujana-app-v398';/,
+assert.match(sw, /const CACHE_NAME = 'abudujana-app-v401';/,
   'The app-shell cache must advance when versioned Exam Control assets change');
 assert.ok(html.includes('لجنتين أو أكثر في اليوم نفسه') &&
   html.includes('التوزيع الجديد لا يسمح بهذا الاستثناء'),
@@ -1511,7 +1532,7 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v398['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v401['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
 assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v254['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
@@ -1551,6 +1572,9 @@ assert.doesNotMatch(officialPrintCenter, /fonts\.googleapis\.com|fonts\.gstatic\
   'The official print center must not depend on an external font CDN');
 assert.match(officialPrintCenter, /assets\/fonts\/noto-sans-arabic/,
   'The print CSS must load Noto Sans Arabic from local school assets');
+assert.ok(browserTests.includes(': extension === ".woff2" ? "font/woff2"') &&
+  browserTests.includes('item.url.includes("/assets/fonts/noto-sans-arabic/")'),
+  'The isolated browser must serve WOFF2 fonts with the correct MIME type and capture their requests.');
 assert.match(officialPrintCenter, /data-official-grade12-print/ ,
   'The paid Grade 12 monitoring report must remain a separate official print section');
 assert.match(officialPrintCenter, /data-official-grade12-print/,
@@ -1811,13 +1835,15 @@ assert.ok(sw.includes(specialCommitteeScriptHref),
   'The Service Worker must precache the special-committee engine for offline and mobile use');
 assert.ok(sw.includes(officialPrintCenterScriptHref),
   'The Service Worker must precache the official print center');
-assert.ok(officialPrintCenter.includes("var frame = existingFrame || document.createElement('iframe')") &&
-  officialPrintCenter.includes("frame.srcdoc = frameSource") &&
-  officialPrintCenter.includes("framePdfEngine().set(options).from(printableRoot).outputPdf('blob')") &&
+assert.ok(officialPrintCenter.includes("function downloadOfficialPdfInPopup(popup, kind, dates, autoClose, downloadButton)") &&
+  officialPrintCenter.includes("engine = popup && popup.html2pdf") &&
+  officialPrintCenter.includes("sameDocument:printableRoot.ownerDocument === doc") &&
+  officialPrintCenter.includes("engine().set(options).from(printableRoot).outputPdf('blob')") &&
+  officialPrintCenter.includes("format:'a4'") &&
   officialPrintCenter.includes("link.download = officialPdfFilename(kind,dates)") &&
-  officialPrintCenter.includes("schedulePdfFrameFallback(1200)") &&
-  officialPrintCenter.includes("size:A4 "),
-  'Official PDF download must render the isolated report snapshot through the local PDF engine and recover safely if an embedded frame does not commit');
+  !officialPrintCenter.includes("var frame = existingFrame") &&
+  !officialPrintCenter.includes("frame.srcdoc = frameSource"),
+  'Official PDF download must render the same visible standalone report snapshot using the local PDF engine without a secondary hidden iframe');
 assert.ok(officialPrintCenter.includes("function previewOfficialFromSnapshot(kind)") &&
   officialPrintCenter.includes("return previewOfficialPopupFromSnapshot(kind);") &&
   officialPrintCenter.includes("root.open('', '_blank')") &&
@@ -1925,7 +1951,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261225-five-minute-hom
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v398['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v401['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 
@@ -1937,7 +1963,7 @@ assert.ok(officialPrintCenter.includes('function comprehensiveReportHtml(dateFil
   'The comprehensive report must show saved floor monitors only, separately by scope, and paginate the output');
 assert.ok(officialPrintCenter.includes("if (kind === 'comprehensive') return comprehensiveReportHtml(dates);") &&
   officialPrintCenter.includes("function printOfficialFromSnapshot(kind, snapshotDates, snapshotHtml)") &&
-  officialPrintCenter.includes("officialReportHtmlForKind(kind, dates));") &&
+  officialPrintCenter.includes("snapshotHtml : officialReportHtmlForKind(kind, dates);") &&
   officialPrintCenter.includes('data-official-preview-kind="comprehensive"') &&
   officialPrintCenter.includes('data-official-print-kind="comprehensive"') &&
   officialPrintCenter.includes("comprehensive: 'الكشف الشامل للجان والمراقبين (9–12)'"),
@@ -2439,12 +2465,14 @@ assert.ok(officialPrintCenter.includes("if (kind === 'matrix') return '4.5mm';")
   officialPrintCenter.includes('background:#FFF1F2!important') &&
   officialPrintCenter.includes('unicode-bidi:isolate!important'),
   'The matrix PDF keeps the complete date span within landscape A4 width with exact Arabic font, RTL layout and isolated Latin codes');
-assert.ok(officialPrintCenter.includes("function cleanup()") &&
-  officialPrintCenter.includes("if (ownedFrame && frame.parentNode) frame.parentNode.removeChild(frame)") &&
+assert.ok(officialPrintCenter.includes("function restorePreviewStyles()") &&
+  officialPrintCenter.includes("restorePreviewStyles();") &&
   officialPrintCenter.includes("URL.revokeObjectURL(url)") &&
-  officialPrintCenter.includes("notify('تم إنشاء ملف PDF وتنزيله.','success')") &&
+  officialPrintCenter.includes("notify('تم إنشاء ملف PDF والتحقق من احتوائه على محتوى مرئي.','success')") &&
+  officialPrintCenter.includes("audit.nonWhiteSamples < 1") &&
+  !officialPrintCenter.includes("var frame = existingFrame") &&
   !officialPrintCenter.includes("addEventListener('afterprint'"),
-  'PDF generation must clean up its hidden iframe and temporary object URL without relying on the browser print dialog');
+  'PDF generation must restore preview styling, revoke its temporary URL, and reject empty raster output without a hidden iframe');
 assert.ok(dayMatrixHtml.includes('<th class="om-index-head" rowspan="2">#</th>') &&
   dayMatrixHtml.includes('<th class="om-teacher-head" rowspan="2">اسم المعلم</th>') &&
   !dayMatrixHtml.includes('صفحة __PAGE__') &&
