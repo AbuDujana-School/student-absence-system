@@ -13,6 +13,8 @@ import {
   isLessonNotificationEventWithinWindow,
   obsoleteLessonNotificationRetryIds,
   muscatWallTimeToIso,
+  muscatDateAndWeekday,
+  isMuscatSchoolDay,
   type LessonCell,
   type PeriodTiming,
 } from "../lesson-notifications/policy.ts";
@@ -28,6 +30,7 @@ type LessonNotificationRuntimeConfig = {
   vapid_public_key: string;
   vapid_private_key: string;
   vapid_subject: string;
+  notifications_enabled: boolean | null;
 };
 
 async function loadNotificationConfig(): Promise<LessonNotificationRuntimeConfig | null> {
@@ -40,8 +43,19 @@ async function loadNotificationConfig(): Promise<LessonNotificationRuntimeConfig
     vapid_public_key: value("vapid_public_key"),
     vapid_private_key: value("vapid_private_key"),
     vapid_subject: value("vapid_subject"),
+    // Older deployed RPCs do not include the flag; null keeps the legacy
+    // authenticated read fallback until the additive migration is deployed.
+    notifications_enabled: typeof config.notifications_enabled === "boolean"
+      ? config.notifications_enabled
+      : null,
   };
-  return Object.values(result).every(Boolean) ? result : null;
+  const requiredSecrets = [
+    result.teacher_lesson_cron_secret,
+    result.vapid_public_key,
+    result.vapid_private_key,
+    result.vapid_subject,
+  ];
+  return requiredSecrets.every(Boolean) ? result : null;
 }
 
 const jsonHeaders = {
@@ -72,17 +86,6 @@ function constantTimeEqual(left: string, right: string): boolean {
     difference |= left.charCodeAt(index) ^ right.charCodeAt(index);
   }
   return difference === 0;
-}
-
-function muscatDateAndWeekday(now: Date): { date: string; weekday: string } {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Muscat", year: "numeric", month: "2-digit", day: "2-digit",
-  }).formatToParts(now);
-  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
-  const weekday = new Intl.DateTimeFormat("ar-OM", {
-    timeZone: "Asia/Muscat", weekday: "long",
-  }).format(now);
-  return { date: `${values.year}-${values.month}-${values.day}`, weekday };
 }
 
 function teacherIdentityKey(value: unknown): string {
@@ -176,23 +179,32 @@ Deno.serve(async (request: Request) => {
     return reply(401, { error: "Unauthorized." });
   }
 
+  const now = new Date();
+  const { date, weekday } = muscatDateAndWeekday(now);
+  // Authenticate first, then stop on Friday/Saturday before any school-setting,
+  // timetable, delivery-ledger or push-provider work.
+  if (!isMuscatSchoolDay(now)) {
+    return reply(200, { ok: true, skipped: "weekend", date, weekday });
+  }
+
   try {
-    const { data: globalNotificationSetting, error: globalNotificationSettingError } = await db.from("school_settings")
-      .select("value").eq("key", "teacher_lesson_notifications").maybeSingle();
-    if (globalNotificationSettingError) throw globalNotificationSettingError;
-    const globalNotificationValue = globalNotificationSetting?.value && typeof globalNotificationSetting.value === "object"
-      ? globalNotificationSetting.value as Record<string, unknown>
-      : {};
-    if (globalNotificationValue.enabled === false) {
+    if (notificationConfig.notifications_enabled === false) {
       return reply(200, { ok: true, skipped: "disabled_by_general_admin" });
+    }
+    if (notificationConfig.notifications_enabled === null) {
+      // Backward compatibility while the new Vault RPC migration is not live.
+      const { data: globalNotificationSetting, error: globalNotificationSettingError } = await db.from("school_settings")
+        .select("value").eq("key", "teacher_lesson_notifications").maybeSingle();
+      if (globalNotificationSettingError) throw globalNotificationSettingError;
+      const globalNotificationValue = globalNotificationSetting?.value && typeof globalNotificationSetting.value === "object"
+        ? globalNotificationSetting.value as Record<string, unknown>
+        : {};
+      if (globalNotificationValue.enabled === false) {
+        return reply(200, { ok: true, skipped: "disabled_by_general_admin" });
+      }
     }
 
     webpush.setVapidDetails(notificationConfig.vapid_subject, notificationConfig.vapid_public_key, notificationConfig.vapid_private_key);
-    const now = new Date();
-    const { date, weekday } = muscatDateAndWeekday(now);
-    if (!["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"].includes(weekday)) {
-      return reply(200, { ok: true, skipped: "weekend", date, weekday });
-    }
 
     const [{ data: version, error: versionError }, { data: settings, error: settingsError }] = await Promise.all([
       db.from("timetable_weekly_versions").select("id,period_count").eq("status", "active").maybeSingle(),

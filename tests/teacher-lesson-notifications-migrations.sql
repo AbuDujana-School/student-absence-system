@@ -11,6 +11,13 @@ CREATE TABLE vault.decrypted_secrets (
   decrypted_secret text NOT NULL
 );
 
+-- Minimal setting table used only to verify the service-role config projection.
+CREATE TABLE public.school_settings (
+  key text PRIMARY KEY,
+  value jsonb NOT NULL DEFAULT '{}'::jsonb
+);
+GRANT SELECT ON public.school_settings TO service_role;
+
 CREATE TABLE public.school_data_sentinel (
   id integer PRIMARY KEY,
   note text NOT NULL
@@ -21,11 +28,13 @@ VALUES (1, 'school data must remain unchanged');
 \i supabase/migrations/20261202010000_teacher_push_subscriptions.sql
 \i supabase/migrations/20261202020000_teacher_lesson_notification_ledger.sql
 \i supabase/migrations/20261202050000_teacher_lesson_notification_vault_config.sql
+\i supabase/migrations/20261226150000_teacher_lesson_notification_vault_config_enabled_flag.sql
 
 -- Reapplying must be safe and must not create duplicate objects or fail.
 \i supabase/migrations/20261202010000_teacher_push_subscriptions.sql
 \i supabase/migrations/20261202020000_teacher_lesson_notification_ledger.sql
 \i supabase/migrations/20261202050000_teacher_lesson_notification_vault_config.sql
+\i supabase/migrations/20261226150000_teacher_lesson_notification_vault_config_enabled_flag.sql
 
 DO $$
 DECLARE
@@ -77,7 +86,7 @@ INSERT INTO vault.decrypted_secrets(name,decrypted_secret) VALUES
   ('project_url','https://project.example.test'),
   ('publishable_key','dummy-publishable-key');
 
-DO $$
+DO $vault_config_privileges$
 DECLARE
   config jsonb;
 BEGIN
@@ -88,10 +97,25 @@ BEGIN
   IF NOT has_function_privilege('service_role', 'public.get_teacher_lesson_notification_config()', 'EXECUTE') THEN
     RAISE EXCEPTION 'service_role must execute the Vault config function';
   END IF;
-END $$;
+END $vault_config_privileges$;
+
+DO $settings_grants$
+BEGIN
+  IF has_table_privilege('anon', 'public.school_settings', 'SELECT')
+     OR has_table_privilege('authenticated', 'public.school_settings', 'SELECT') THEN
+    RAISE EXCEPTION 'Browser roles must not read the notification setting fixture directly';
+  END IF;
+  IF NOT has_table_privilege('service_role', 'public.school_settings', 'SELECT') THEN
+    RAISE EXCEPTION 'service_role must read the global notification switch server-side';
+  END IF;
+END $settings_grants$;
+
+INSERT INTO public.school_settings(key, value)
+VALUES ('teacher_lesson_notifications', '{"enabled": false}'::jsonb)
+ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;
 
 SET ROLE service_role;
-DO $$
+DO $notification_config_disabled$
 DECLARE
   config jsonb;
 BEGIN
@@ -102,7 +126,41 @@ BEGIN
      OR config->>'vapid_subject' IS DISTINCT FROM 'https://school.example.test' THEN
     RAISE EXCEPTION 'Vault config RPC did not return the expected server-side test settings';
   END IF;
-END $$;
+  IF config->>'notifications_enabled' IS DISTINCT FROM 'false' THEN
+    RAISE EXCEPTION 'The server-only RPC did not return the disabled notification switch';
+  END IF;
+END $notification_config_disabled$;
+RESET ROLE;
+
+UPDATE public.school_settings
+SET value = '{"enabled": true}'::jsonb
+WHERE key = 'teacher_lesson_notifications';
+
+SET ROLE service_role;
+DO $notification_config_enabled$
+DECLARE
+  config jsonb;
+BEGIN
+  config := public.get_teacher_lesson_notification_config();
+  IF config->>'notifications_enabled' IS DISTINCT FROM 'true' THEN
+    RAISE EXCEPTION 'The server-only RPC did not return the enabled notification switch';
+  END IF;
+END $notification_config_enabled$;
+RESET ROLE;
+
+DELETE FROM public.school_settings
+WHERE key = 'teacher_lesson_notifications';
+
+SET ROLE service_role;
+DO $notification_config_default$
+DECLARE
+  config jsonb;
+BEGIN
+  config := public.get_teacher_lesson_notification_config();
+  IF config->>'notifications_enabled' IS DISTINCT FROM 'true' THEN
+    RAISE EXCEPTION 'Missing global setting must preserve the existing default-enabled behavior';
+  END IF;
+END $notification_config_default$;
 RESET ROLE;
 
 INSERT INTO public.teacher_lesson_notification_events (
