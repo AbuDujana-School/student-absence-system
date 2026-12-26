@@ -30,6 +30,13 @@ CREATE INDEX IF NOT EXISTS app_sync_changes_v2_transaction_id_id_idx
 CREATE INDEX IF NOT EXISTS app_sync_changes_v2_table_transaction_id_id_idx
   ON private.app_sync_changes_v2 (table_name, transaction_id, id);
 
+-- Drain writers that might still be running the earlier trigger body before
+-- switching its destination. The baseline snapshot is captured while these
+-- short-lived locks are held, so no pre-cutover write can commit unnoticed.
+SET LOCAL lock_timeout = '5s';
+LOCK TABLE public.students, public.attendance, public.behaviors
+  IN SHARE ROW EXCLUSIVE MODE;
+
 CREATE TABLE IF NOT EXISTS private.app_sync_feed_state (
   singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton IS TRUE),
   baseline_cursor text NOT NULL
