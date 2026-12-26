@@ -9209,12 +9209,19 @@ function normalizeAppSyncManifest(value) {
   return normalized;
 }
 
+function isValidAppSyncDeltaCursor(value) {
+  // The server cursor is PostgreSQL's exact MVCC snapshot text (xmin:xmax:xip),
+  // not an ISO timestamp. Keep it as a bounded string and never coerce XIDs.
+  return typeof value === 'string' && value.length > 0 && value.length <= 65536 &&
+    /^[0-9]{1,20}:[0-9]{1,20}:(?:[0-9]{1,20}(?:,[0-9]{1,20})*)?$/.test(value);
+}
+
 function normalizeAppSyncDeltaState(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const cursor = typeof value.cursor === 'string' ? value.cursor : '';
   const scopeFingerprint = typeof value.scope_fingerprint === 'string' ? value.scope_fingerprint : '';
   const principalKey = typeof value.principal_key === 'string' ? value.principal_key : '';
-  if (Number(value.version) !== 1 || !Number.isFinite(Date.parse(cursor)) ||
+  if (Number(value.version) !== 1 || !isValidAppSyncDeltaCursor(cursor) ||
       !/^[0-9a-f]{64}$/.test(scopeFingerprint) || !principalKey) return null;
   return { version: 1, cursor, scope_fingerprint: scopeFingerprint, principal_key: principalKey };
 }
@@ -9226,7 +9233,7 @@ function getAppSyncDeltaPrincipalKey(user = activeUser) {
 
 function createAppSyncDeltaState(payload, user = activeUser) {
   if (!payload || payload.reset_required !== false ||
-      typeof payload.cursor !== "string" ||
+      !isValidAppSyncDeltaCursor(payload.cursor) ||
       !/^[0-9a-f]{64}$/.test(String(payload.scope_fingerprint || ""))) return null;
   return normalizeAppSyncDeltaState({
     version: 1,
@@ -9274,7 +9281,7 @@ async function fetchAppSyncDelta(since, expectedScopeFingerprint = null) {
     "APP_SYNC_DELTA_TIMEOUT"
   );
   if (!result || typeof result !== "object" ||
-      typeof result.cursor !== "string" || !Number.isFinite(Date.parse(result.cursor)) ||
+      !isValidAppSyncDeltaCursor(result.cursor) ||
       typeof result.reset_required !== "boolean" ||
       !/^[0-9a-f]{64}$/.test(String(result.scope_fingerprint || "")) ||
       !Array.isArray(result.changes) ||
