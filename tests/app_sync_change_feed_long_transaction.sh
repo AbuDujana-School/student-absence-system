@@ -84,9 +84,8 @@ fi
 wait "$long_pid"
 long_pid=""
 
-# After Session A commits, both the older and later transaction must be visible
-# from the returned boundary cursor. This is the regression that a time-window
-# or sequence-only cursor can miss.
+# After Session A commits, only its previously deferred row must be returned.
+# The later committed row was already delivered by the first snapshot response.
 second_count="$(psql -XAt -v ON_ERROR_STOP=1 -c \
   "SELECT (public.get_app_sync_change_feed_v2(
      '$first_cursor', ARRAY['$marker']::text[], ARRAY[]::text[], ARRAY[]::text[], 100
