@@ -97,6 +97,7 @@ DECLARE
   v_invalid jsonb;
   v_future jsonb;
   v_future_cursor text;
+  v_future_xmax numeric;
 BEGIN
   SELECT base_cursor INTO v_since FROM pg_temp.app_sync_feed_test_context;
 
@@ -205,12 +206,8 @@ BEGIN
     RAISE EXCEPTION 'Malformed transaction cursors must request a full refresh';
   END IF;
 
-  v_future_cursor := (
-    ((pg_snapshot_xmax(pg_current_snapshot())::text)::numeric + 100)::text
-    || ':' ||
-    ((pg_snapshot_xmax(pg_current_snapshot())::text)::numeric + 100)::text
-    || ':'
-  );
+  v_future_xmax := (pg_snapshot_xmax(pg_current_snapshot())::text)::numeric + 100;
+  v_future_cursor := v_future_xmax::text || ':' || v_future_xmax::text || ':';
   SELECT public.get_app_sync_change_feed_v2(
     v_future_cursor, ARRAY[]::text[], ARRAY[]::text[], ARRAY[]::text[], 100
   ) INTO v_future;
