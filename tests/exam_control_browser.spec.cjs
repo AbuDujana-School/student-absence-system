@@ -26121,7 +26121,7 @@ test("actual-hours print restores legacy Science correction rows and preserves g
     omani: [
       { id: "legacy-hours-physics", name: "معلم الفيزياء", nat: "عماني", subject: "الفيزياء", directoryGroup: "science-physics", stageIds: ["grade9"], excludedDates: [] },
       { id: "legacy-hours-chemistry", name: "معلم الكيمياء", nat: "عماني", subject: "الكيمياء", directoryGroup: "science-chemistry", stageIds: ["grade9"], excludedDates: [] },
-      { id: "legacy-hours-biology", name: "إسلام أحمد ابوالمجد", nat: "عماني", specialty: "العلوم", subject: "الأحياء", directoryGroup: "science", stageIds: ["grade9"], excludedDates: [] }
+      { id: "legacy-hours-biology", name: "إسلام أحمد ابوالمجد", nat: "عماني", specialty: "الأحياء", subject: "العلوم", directoryGroup: "science", stageIds: ["grade9"], excludedDates: [] }
     ],
     expat: []
   };
