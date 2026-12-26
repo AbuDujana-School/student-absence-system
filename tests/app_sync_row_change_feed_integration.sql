@@ -87,6 +87,7 @@ COMMIT;
 DO $changes$
 DECLARE
   v_since text;
+  v_stale_cursor text;
   v_feed jsonb;
   v_student_move jsonb;
   v_attendance_delete jsonb;
@@ -100,6 +101,9 @@ DECLARE
   v_future_xmax numeric;
 BEGIN
   SELECT base_cursor INTO v_since FROM pg_temp.app_sync_feed_test_context;
+  v_stale_cursor :=
+    GREATEST(0, split_part(v_since, ':', 1)::numeric - 1)::text || ':' ||
+    GREATEST(0, split_part(v_since, ':', 2)::numeric - 1)::text || ':';
 
   SELECT public.get_app_sync_change_feed_v2(
     v_since, ARRAY['__sync_feed_probe__A']::text[],
@@ -180,12 +184,12 @@ BEGIN
   END IF;
 
   SELECT public.get_app_sync_change_feed_v2(
-    '0:0:', ARRAY[]::text[], ARRAY[]::text[], ARRAY[]::text[], 100
+    v_stale_cursor, ARRAY[]::text[], ARRAY[]::text[], ARRAY[]::text[], 100
   ) INTO v_stale;
 
   IF (v_stale->>'reset_required')::boolean IS DISTINCT FROM true
      OR v_stale->>'reason' <> 'cursor_before_feed' THEN
-    RAISE EXCEPTION 'A cursor from before feed installation must request a full refresh';
+    RAISE EXCEPTION 'A cursor from before feed installation must request a full refresh (cursor %, result %)', v_stale_cursor, v_stale;
   END IF;
 
   SELECT public.get_app_sync_change_feed_v2(
