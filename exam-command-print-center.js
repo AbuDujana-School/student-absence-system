@@ -4580,6 +4580,9 @@
         sameDocument:printableRoot.ownerDocument === doc,
         htmlLength:String(printableRoot.outerHTML || '').length,
         textLength:String(printableRoot.textContent || '').trim().length,
+        rootWidth:Math.max(printableRoot.scrollWidth || 0, printableRoot.clientWidth || 0),
+        rootHeight:Math.max(printableRoot.scrollHeight || 0, printableRoot.clientHeight || 0),
+        pageCount:printableRoot.querySelectorAll('.op-page,.om-page,.os-page,.oh-page,.summary-page,.release-page,.cr-page').length,
         matrixSnapshot:kind === 'matrix' ? (function () {
           var firstPage = printableRoot.querySelector('.om-page');
           var text = String(printableRoot.textContent || '');
@@ -4640,6 +4643,13 @@
           cleanup();
         });
       }).catch(function(error) {
+        root.__examPrintCenterDiagnostics = root.__examPrintCenterDiagnostics || {};
+        root.__examPrintCenterDiagnostics.lastPdfError = {
+          kind:kind,
+          message:String(error && error.message || error),
+          name:String(error && error.name || ''),
+          at:Date.now()
+        };
         cleanup();
         notify('تعذر إنشاء ملف PDF: ' + val(error && error.message || error),'error');
       });
