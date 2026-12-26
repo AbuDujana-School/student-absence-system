@@ -1,7 +1,7 @@
 -- Transaction-safe cursor for the private school-data delta feed.
 -- A timestamp/sequence cursor can skip a row written by a long-running transaction
--- that commits after a later transaction. This version advances only below the
--- oldest transaction that was still in progress in the snapshot.
+-- that commits after a later transaction. This version stores a PostgreSQL MVCC
+-- snapshot and returns transactions completed since that prior snapshot.
 --
 -- Existing school tables and rows are not rewritten. The existing three row
 -- triggers remain attached; only their private metadata destination is upgraded.
@@ -32,19 +32,16 @@ CREATE INDEX IF NOT EXISTS app_sync_changes_v2_table_transaction_id_id_idx
 
 CREATE TABLE IF NOT EXISTS private.app_sync_feed_state (
   singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton IS TRUE),
-  baseline_transaction_id xid8 NOT NULL
+  baseline_cursor text NOT NULL
 );
 
 ALTER TABLE private.app_sync_feed_state ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE private.app_sync_feed_state FROM PUBLIC, anon, authenticated;
 
 DO $bootstrap$
-DECLARE
-  v_migration_transaction xid8;
 BEGIN
-  v_migration_transaction := pg_current_xact_id();
-  INSERT INTO private.app_sync_feed_state (singleton, baseline_transaction_id)
-  VALUES (true, v_migration_transaction)
+  INSERT INTO private.app_sync_feed_state (singleton, baseline_cursor)
+  VALUES (true, pg_current_snapshot()::text)
   ON CONFLICT (singleton) DO NOTHING;
 END;
 $bootstrap$;
@@ -109,136 +106,46 @@ SET search_path = pg_catalog, private
 AS $function$
 DECLARE
   v_snapshot pg_snapshot := pg_current_snapshot();
-  v_safe_cursor xid8 := pg_snapshot_xmin(v_snapshot);
-  v_since_cursor xid8;
-  v_baseline_cursor xid8;
+  v_since_snapshot pg_snapshot;
+  v_baseline_snapshot pg_snapshot;
   v_limit integer := LEAST(GREATEST(COALESCE(p_limit, 2000), 1), 5000);
   v_count integer := 0;
   v_changes jsonb := '[]'::jsonb;
   v_reason text;
 BEGIN
-  SELECT baseline_transaction_id
-    INTO v_baseline_cursor
+  SELECT baseline_cursor::pg_snapshot
+    INTO v_baseline_snapshot
     FROM private.app_sync_feed_state
    WHERE singleton = true;
 
-  IF v_baseline_cursor IS NULL THEN
+  IF v_baseline_snapshot IS NULL THEN
     RAISE EXCEPTION 'The private school-data change-feed baseline is missing';
   END IF;
 
   IF p_since IS NULL OR btrim(p_since) = '' THEN
     v_reason := 'missing_cursor';
-  ELSIF p_since !~ '^[0-9]{1,20}
-
-  IF v_reason IS NULL AND v_since_cursor < v_baseline_cursor THEN
-    v_reason := 'cursor_before_feed';
-  ELSIF v_reason IS NULL AND v_since_cursor > v_safe_cursor THEN
-    v_reason := 'invalid_future_cursor';
-  END IF;
-
-  IF v_reason IS NOT NULL THEN
-    RETURN jsonb_build_object(
-      'cursor', v_safe_cursor::text,
-      'reset_required', true,
-      'reason', v_reason,
-      'count', 0,
-      'has_more', false,
-      'changes', '[]'::jsonb
-    );
-  END IF;
-
-  -- Only transactions with IDs lower than snapshot xmin are known to have
-  -- completed before this snapshot. Keep the boundary transaction itself
-  -- for the next call (>= cursor), so an in-flight transaction cannot vanish
-  -- behind the cursor if it commits after this request returns.
-  WITH matched AS MATERIALIZED (
-    SELECT c.id, c.transaction_id, c.table_name, c.operation, c.record_id,
-      c.old_record_key, c.new_record_key,
-      c.old_class_name, c.new_class_name,
-      c.old_student_name, c.new_student_name, c.changed_at
-    FROM private.app_sync_changes_v2 c
-    WHERE c.transaction_id >= v_since_cursor
-      AND c.transaction_id < v_safe_cursor
-      AND (
-        (c.table_name = 'students' AND (
-          c.old_class_name = ANY(COALESCE(p_student_classes, ARRAY[]::text[]))
-          OR c.new_class_name = ANY(COALESCE(p_student_classes, ARRAY[]::text[]))
-        ))
-        OR
-        (c.table_name = 'attendance' AND (
-          c.old_class_name = ANY(COALESCE(p_attendance_classes, ARRAY[]::text[]))
-          OR c.new_class_name = ANY(COALESCE(p_attendance_classes, ARRAY[]::text[]))
-        ))
-        OR
-        (c.table_name = 'behaviors' AND (
-          c.old_class_name = ANY(COALESCE(p_behavior_classes, ARRAY[]::text[]))
-          OR c.new_class_name = ANY(COALESCE(p_behavior_classes, ARRAY[]::text[]))
-        ))
-      )
-    ORDER BY c.transaction_id, c.id
-    LIMIT v_limit + 1
-  ),
-  stats AS (SELECT count(*)::integer AS total FROM matched),
-  page AS (SELECT * FROM matched ORDER BY transaction_id, id LIMIT v_limit)
-  SELECT stats.total,
-    CASE WHEN stats.total > v_limit THEN '[]'::jsonb
-      ELSE COALESCE(
-        jsonb_agg(jsonb_build_object(
-          'id', page.id,
-          'transaction_id', page.transaction_id::text,
-          'table_name', page.table_name,
-          'operation', page.operation,
-          'record_id', page.record_id,
-          'old_record_key', page.old_record_key,
-          'new_record_key', page.new_record_key,
-          'old_class_name', page.old_class_name,
-          'new_class_name', page.new_class_name,
-          'old_student_name', page.old_student_name,
-          'new_student_name', page.new_student_name,
-          'changed_at', page.changed_at
-        ) ORDER BY page.transaction_id, page.id) FILTER (WHERE page.id IS NOT NULL),
-        '[]'::jsonb
-      )
-    END
-  INTO v_count, v_changes
-  FROM stats LEFT JOIN page ON true
-  GROUP BY stats.total;
-
-  RETURN jsonb_build_object(
-    'cursor', v_safe_cursor::text,
-    'reset_required', v_count > v_limit,
-    'reason', CASE WHEN v_count > v_limit THEN 'change_limit_exceeded' ELSE null END,
-    'count', LEAST(v_count, v_limit),
-    'has_more', v_count > v_limit,
-    'changes', v_changes
-  );
-END;
-$function$;
-
-REVOKE ALL ON FUNCTION public.get_app_sync_change_feed_v2(text, text[], text[], text[], integer)
-  FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.get_app_sync_change_feed_v2(text, text[], text[], text[], integer)
-  TO service_role;
- THEN
+  ELSIF p_since !~ '^[0-9]{1,20}:[0-9]{1,20}:(?:[0-9]{1,20}(?:,[0-9]{1,20})*)?$' THEN
     v_reason := 'invalid_cursor';
   ELSE
     BEGIN
-      v_since_cursor := p_since::xid8;
+      v_since_snapshot := p_since::pg_snapshot;
     EXCEPTION
-      WHEN invalid_text_representation OR numeric_value_out_of_range THEN
+      WHEN invalid_text_representation THEN
         v_reason := 'invalid_cursor';
     END;
   END IF;
 
-  IF v_reason IS NULL AND v_since_cursor < v_baseline_cursor THEN
+  IF v_reason IS NULL
+     AND pg_snapshot_xmax(v_since_snapshot) < pg_snapshot_xmax(v_baseline_snapshot) THEN
     v_reason := 'cursor_before_feed';
-  ELSIF v_reason IS NULL AND v_since_cursor > v_safe_cursor THEN
+  ELSIF v_reason IS NULL
+     AND pg_snapshot_xmax(v_since_snapshot) > pg_snapshot_xmax(v_snapshot) THEN
     v_reason := 'invalid_future_cursor';
   END IF;
 
   IF v_reason IS NOT NULL THEN
     RETURN jsonb_build_object(
-      'cursor', v_safe_cursor::text,
+      'cursor', v_snapshot::text,
       'reset_required', true,
       'reason', v_reason,
       'count', 0,
@@ -247,18 +154,34 @@ GRANT EXECUTE ON FUNCTION public.get_app_sync_change_feed_v2(text, text[], text[
     );
   END IF;
 
-  -- Only transactions with IDs lower than snapshot xmin are known to have
-  -- completed before this snapshot. Keep the boundary transaction itself
-  -- for the next call (>= cursor), so an in-flight transaction cannot vanish
-  -- behind the cursor if it commits after this request returns.
-  WITH matched AS MATERIALIZED (
+  -- A transaction is new since the previous snapshot if it was either still
+  -- active in that snapshot, or was assigned after its xmax. Include it only
+  -- once it is no longer active in the current snapshot. This avoids skipping
+  -- late commits without blocking unrelated later transactions.
+  WITH previous_active AS MATERIALIZED (
+    SELECT pg_snapshot_xip(v_since_snapshot) AS transaction_id
+  ),
+  current_active AS MATERIALIZED (
+    SELECT pg_snapshot_xip(v_snapshot) AS transaction_id
+  ),
+  matched AS MATERIALIZED (
     SELECT c.id, c.transaction_id, c.table_name, c.operation, c.record_id,
       c.old_record_key, c.new_record_key,
       c.old_class_name, c.new_class_name,
       c.old_student_name, c.new_student_name, c.changed_at
     FROM private.app_sync_changes_v2 c
-    WHERE c.transaction_id >= v_since_cursor
-      AND c.transaction_id < v_safe_cursor
+    WHERE (
+        c.transaction_id >= pg_snapshot_xmax(v_since_snapshot)
+        OR EXISTS (
+          SELECT 1 FROM previous_active p
+          WHERE p.transaction_id = c.transaction_id
+        )
+      )
+      AND c.transaction_id < pg_snapshot_xmax(v_snapshot)
+      AND NOT EXISTS (
+        SELECT 1 FROM current_active a
+        WHERE a.transaction_id = c.transaction_id
+      )
       AND (
         (c.table_name = 'students' AND (
           c.old_class_name = ANY(COALESCE(p_student_classes, ARRAY[]::text[]))
@@ -305,7 +228,7 @@ GRANT EXECUTE ON FUNCTION public.get_app_sync_change_feed_v2(text, text[], text[
   GROUP BY stats.total;
 
   RETURN jsonb_build_object(
-    'cursor', v_safe_cursor::text,
+    'cursor', v_snapshot::text,
     'reset_required', v_count > v_limit,
     'reason', CASE WHEN v_count > v_limit THEN 'change_limit_exceeded' ELSE null END,
     'count', LEAST(v_count, v_limit),
