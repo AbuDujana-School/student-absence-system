@@ -86,7 +86,7 @@ INSERT INTO vault.decrypted_secrets(name,decrypted_secret) VALUES
   ('project_url','https://project.example.test'),
   ('publishable_key','dummy-publishable-key');
 
-DO $$
+DO $vault_config_privileges$
 DECLARE
   config jsonb;
 BEGIN
@@ -97,7 +97,7 @@ BEGIN
   IF NOT has_function_privilege('service_role', 'public.get_teacher_lesson_notification_config()', 'EXECUTE') THEN
     RAISE EXCEPTION 'service_role must execute the Vault config function';
   END IF;
-END $;
+END $vault_config_privileges$;
 
 DO $settings_grants$
 BEGIN
