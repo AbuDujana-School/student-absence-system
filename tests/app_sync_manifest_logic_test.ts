@@ -630,3 +630,53 @@ Deno.test("sequential delta batches preserve earlier changed keys while applying
   assert(twice.behaviors["beh-1"]?.records?.positive === true, "Later batches must apply newly inserted behavior records");
 });
 
+
+
+Deno.test("two independently cached devices converge after offline historical-record changes while preserving pending edits", () => {
+  const admin = { type: "admin", name: "Synthetic Admin", adminScope: "general" };
+  const scope = "a".repeat(64);
+  const cursor0 = "9007199254740993:9007199254740995:9007199254740993";
+  const cursor1 = "9007199254740993:9007199254740996:9007199254740993";
+  const cursor2 = "9007199254740996:9007199254740996:";
+  const initial = { attendance: { old: { className: "Archived", records: { stale: true } } }, behaviors: {} };
+  const originalState = logic.createDelta({ reset_required: false, cursor: cursor0, scope_fingerprint: scope }, admin);
+  const deviceA: { data: { attendance: Record<string, any>; behaviors: Record<string, any> }; cursor: any } =
+    structuredClone({ data: initial, cursor: originalState });
+  let deviceB = structuredClone(deviceA);
+  const first = {
+    reset_required: false, cursor: cursor1, scope_fingerprint: scope,
+    changes: [{ table_name: "attendance", operation: "UPDATE", old_record_key: "old", new_record_key: "moved" }],
+    rows: { attendance: [{ record_key: "moved", class_name: "Archived", records: { remote: true } }], behaviors: [] },
+  };
+  // Device A receives a later transaction while the first transaction remains active.
+  deviceA.data = logic.applyRecordDelta(deviceA.data, first);
+  deviceA.cursor = logic.createDelta(first, admin);
+  assert(deviceA.cursor?.cursor === cursor1, "A must retain the exact active-transaction list");
+  // B is disconnected, with an independently pending local edit.
+  const pending = { db: { attendance: { local: { className: "Archived", records: { pending: true } } } }, dirty: { attendance: ["local"] } };
+  assert(deviceB.cursor?.cursor === cursor0 && !!deviceB.data.attendance.old, "Offline B must retain its own prior snapshot");
+  const late = {
+    reset_required: false, cursor: cursor2, scope_fingerprint: scope,
+    changes: [
+      { table_name: "attendance", operation: "DELETE", old_record_key: "moved", new_record_key: null },
+      { table_name: "behaviors", operation: "INSERT", old_record_key: null, new_record_key: "historic" },
+    ],
+    rows: { attendance: [], behaviors: [{ record_key: "historic", class_name: "Archived", records: { late: true } }] },
+  };
+  deviceA.data = logic.applyRecordDelta(deviceA.data, late);
+  deviceA.cursor = logic.createDelta(late, admin);
+  // B reconnects and applies the same two server batches from its saved cursor.
+  deviceB.data = logic.applyRecordDelta(logic.applyRecordDelta(deviceB.data, first), late);
+  deviceB.cursor = logic.createDelta(late, admin);
+  assert(JSON.stringify(deviceB) === JSON.stringify(deviceA), "Independent devices must converge before local dirty-state overlay");
+  const begin = html.indexOf("function cloneOfflineValue(");
+  const end = html.indexOf("function applyPendingLocalDeletions()", begin);
+  assert(begin >= 0 && end > begin, "Actual dirty-state merge implementation must be available");
+  const mergePending = new Function("db", "snapshot", html.slice(begin, end) + "\nmergeDirtyLocalState(snapshot); return db;");
+  deviceB.data = mergePending(deviceB.data, pending);
+  assert(deviceB.data.attendance.local?.records?.pending === true, "B must preserve the pending offline edit");
+  assert(!deviceB.data.attendance.old && !deviceB.data.attendance.moved, "Historical tombstones must survive reconnection");
+  assert(deviceB.data.behaviors.historic?.records?.late === true, "Late committed change must be retained");
+  assert(deviceB.cursor?.cursor === cursor2, "B must preserve the exact final MVCC cursor");
+  assert(JSON.stringify(logic.applyRecordDelta(deviceB.data, late)) === JSON.stringify(deviceB.data), "Repeated delivery must not duplicate or remove unrelated offline records");
+});

@@ -103,7 +103,8 @@ CREATE OR REPLACE FUNCTION public.get_app_sync_change_feed_v2(
   p_student_classes text[],
   p_attendance_classes text[],
   p_behavior_classes text[],
-  p_limit integer DEFAULT 2000
+  p_limit integer DEFAULT 2000,
+  p_schoolwide boolean DEFAULT false
 )
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -203,8 +204,11 @@ BEGIN
         SELECT 1 FROM current_active a
         WHERE a.transaction_id = c.transaction_id
       )
+      -- Only the trusted Edge gateway may opt into this mode after verifying
+      -- the live general-admin identity. NULL and omitted flags remain scoped.
       AND (
-        (c.table_name = 'students' AND (
+        p_schoolwide IS TRUE
+        OR (c.table_name = 'students' AND (
           c.old_class_name = ANY(COALESCE(p_student_classes, ARRAY[]::text[]))
           OR c.new_class_name = ANY(COALESCE(p_student_classes, ARRAY[]::text[]))
         ))
@@ -259,7 +263,8 @@ BEGIN
 END;
 $function$;
 
-REVOKE ALL ON FUNCTION public.get_app_sync_change_feed_v2(text, text[], text[], text[], integer)
+REVOKE ALL ON FUNCTION public.get_app_sync_change_feed_v2(text, text[], text[], text[], integer, boolean)
   FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.get_app_sync_change_feed_v2(text, text[], text[], text[], integer)
+GRANT EXECUTE ON FUNCTION public.get_app_sync_change_feed_v2(text, text[], text[], text[], integer, boolean)
   TO service_role;
+

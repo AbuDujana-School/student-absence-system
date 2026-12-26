@@ -16,17 +16,17 @@ BEGIN
     RAISE EXCEPTION 'Browser roles must not read private feed or cursor metadata';
   END IF;
   IF NOT has_function_privilege('service_role',
-      'public.get_app_sync_change_feed_v2(text,text[],text[],text[],integer)','EXECUTE')
+      'public.get_app_sync_change_feed_v2(text,text[],text[],text[],integer,boolean)','EXECUTE')
      OR has_function_privilege('anon',
-      'public.get_app_sync_change_feed_v2(text,text[],text[],text[],integer)','EXECUTE')
+      'public.get_app_sync_change_feed_v2(text,text[],text[],text[],integer,boolean)','EXECUTE')
      OR has_function_privilege('authenticated',
-      'public.get_app_sync_change_feed_v2(text,text[],text[],text[],integer)','EXECUTE') THEN
+      'public.get_app_sync_change_feed_v2(text,text[],text[],text[],integer,boolean)','EXECUTE') THEN
     RAISE EXCEPTION 'Only service_role may execute the transaction-safe sync feed RPC';
   END IF;
   IF (SELECT prosecdef FROM pg_proc
       WHERE oid='private.capture_app_sync_row_change()'::regprocedure) IS DISTINCT FROM true
      OR (SELECT prosecdef FROM pg_proc
-      WHERE oid='public.get_app_sync_change_feed_v2(text,text[],text[],text[],integer)'::regprocedure) IS DISTINCT FROM true THEN
+      WHERE oid='public.get_app_sync_change_feed_v2(text,text[],text[],text[],integer,boolean)'::regprocedure) IS DISTINCT FROM true THEN
     RAISE EXCEPTION 'Private trigger and feed functions must use controlled definer privileges';
   END IF;
   IF (SELECT count(*) FROM pg_trigger t
@@ -163,6 +163,22 @@ BEGIN
          AND item->>'operation'='UPDATE'
      ) THEN
     RAISE EXCEPTION 'The destination class must see the student transfer event';
+  END IF;
+
+  -- Schoolwide mode sees historical events even when their class is not in
+  -- the current directory; the default and explicit false/null remain scoped.
+  SELECT public.get_app_sync_change_feed_v2(
+    v_since, ARRAY[]::text[], ARRAY[]::text[], ARRAY[]::text[], 100, true
+  ) INTO v_other_scope;
+  IF (v_other_scope->>'reset_required')::boolean IS DISTINCT FROM false
+     OR jsonb_array_length(v_other_scope->'changes') <> 6 THEN
+    RAISE EXCEPTION 'Schoolwide feed must retain all six historical events';
+  END IF;
+  SELECT public.get_app_sync_change_feed_v2(
+    v_since, ARRAY[]::text[], ARRAY[]::text[], ARRAY[]::text[], 100, NULL
+  ) INTO v_other_scope;
+  IF jsonb_array_length(v_other_scope->'changes') <> 0 THEN
+    RAISE EXCEPTION 'NULL schoolwide flag must not broaden the feed';
   END IF;
 
   SELECT public.get_app_sync_change_feed_v2(
