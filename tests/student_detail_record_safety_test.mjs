@@ -26,18 +26,18 @@ test("Service Worker does not rewrite or inject scripts into HTML responses", ()
 });
 
 test("notice history batches selected names per class using the deployed server-side scope", () => {
-  assert.equal((feature.match(/report_mode:\\s*'notice_history'/g) || []).length, 1);
-  assert.match(feature, /notice_classes:\\s*\\[className\\],\\s*student_names:\\s*batchNames/);
+  assert.equal((feature.match(/report_mode:\s*'notice_history'/g) || []).length, 1);
+  assert.match(feature, /notice_classes:\s*\[className\],\s*student_names:\s*batchNames/);
   assert.match(feature, /noticeHistoryBatchSize = 1000/);
-  assert.match(feature, /offset \\+= noticeHistoryBatchSize/);
+  assert.match(feature, /offset \+= noticeHistoryBatchSize/);
   assert.match(feature, /noticeClass !== className/);
-  assert.match(feature, /noticeHistoryByStudent\\.set\\(keyOf\\(item\\)/);
-  assert.doesNotMatch(feature, /student_name:\\s*item\\.name/);
+  assert.match(feature, /noticeHistoryByStudent\.set\(keyOf\(item\)/);
+  assert.doesNotMatch(feature, /student_name:\s*item\.name/);
   assert.match(edge, /requestedStudentNames/);
-  assert.match(edge, /body\\.student_names\\.length > 1000/);
-  assert.match(edge, /areClassesAllowed\\(noticeClasses, allowedNoticeClasses\\)/);
-  assert.match(edge, /\\.in\\("student_name",\\s*requestedStudentNames\\)/);
-  assert.match(edge, /filterNoticeHistoryRows\\(data\\s*\\|\\|\\s*\\[\\],\\s*studentName,\\s*requestedStudentNames\\)/);
+  assert.match(edge, /body\.student_names\.length > 1000/);
+  assert.match(edge, /areClassesAllowed\(noticeClasses, allowedNoticeClasses\)/);
+  assert.match(edge, /\.in\("student_name",\s*requestedStudentNames\)/);
+  assert.match(edge, /filterNoticeHistoryRows\(data\s*\|\|\s*\[\],\s*studentName,\s*requestedStudentNames\)/);
 });
 
 test("multi-student search locks mutable selection controls while results are loading", () => {
