@@ -1352,7 +1352,18 @@ async function revalidateExamAccess() {
   if (Date.now() - lastExamAccessCheckAt < 20000) return;
   lastExamAccessCheckAt = Date.now();
   try {
-    const latest = await examControlRequest('get_access');
+    const isIdle = () => !examCloudSaving && !examCloudPendingPayload && !examCloudConflict &&
+      !isExamEditableControlFocused();
+    const requestedRevision = examCloudRevision;
+    // The state endpoint already revalidates the session, live access and freeze.
+    // Older Edge versions omit the access metadata and fall back to get_access.
+    const cloud = isIdle() ? await examControlRequest('get_state', {
+      known_revision: requestedRevision
+    }) : null;
+    const latest = cloud?.can_view === true && typeof cloud.can_manage === 'boolean' &&
+      typeof cloud.is_general_admin === 'boolean'
+      ? cloud
+      : await examControlRequest('get_access');
     if (latest.can_view !== true) {
       examCloudAccess = null;
       showExamBootFailure('تم سحب صلاحية الاطلاع على كنترول الاختبارات أو انتهت الجلسة. ارجع إلى تطبيق المدرسة وسجّل الدخول مجدداً.', false);
@@ -1367,10 +1378,14 @@ async function revalidateExamAccess() {
     // Another authorized device or tab may have saved since this page opened.
     // Refresh only while the local editor is idle; never replace a pending save,
     // an active conflict recovery, or text currently being edited in a form.
-    if (examCloudSaving || examCloudPendingPayload || examCloudConflict ||
-        isExamEditableControlFocused()) return;
-    const cloud = await examControlRequest('get_state');
+    // Recheck after the network wait as edits/saves may have started meanwhile.
+    if (!cloud || !isIdle() || examCloudRevision !== requestedRevision) return;
     const latestRevision = Number(cloud.revision) || 0;
+    if (cloud.not_modified === true) {
+      // Never hydrate an omitted payload (even if a malformed response claims
+      // a different revision). The next live poll can retry safely.
+      return;
+    }
     if (latestRevision === examCloudRevision) return;
 
     if (cloud.payload) {

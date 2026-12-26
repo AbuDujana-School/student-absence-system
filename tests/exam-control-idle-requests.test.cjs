@@ -153,3 +153,142 @@ test('response from an earlier account is not applied after token changes', asyn
   await old;
   assert.equal(f.button.dataset.frozen,'false');
 });
+// Exercise the actual conditional state gateway and idle client in isolated VMs.
+const cloudSource = fs.readFileSync(path.join(__dirname, '../exam-command-cloud.js'), 'utf8');
+const edgeSource = fs.readFileSync(path.join(__dirname, '../supabase/functions/exam-control/index.ts'), 'utf8');
+const actionStart = edgeSource.indexOf('if (body.action === "get_state")');
+const actionEnd = edgeSource.indexOf('if (body.action === "save_floor_monitor_assignments")', actionStart);
+const pollStart = cloudSource.indexOf('async function revalidateExamAccess()');
+const pollEnd = cloudSource.indexOf('function applyExamReadOnlyMode()', pollStart);
+assert.ok(actionStart >= 0 && actionEnd > actionStart && pollStart >= 0 && pollEnd > pollStart);
+
+function stateGateway() {
+  let access = { can_view: true, can_manage: true, is_general_admin: true };
+  let stored = { revision: 4, payload: { teachers: Array.from({ length: 500 }, (_, i) => ({
+    id: 'synthetic-' + i, name: 'Synthetic teacher ' + i, subject: 'Synthetic subject'
+  })) }, updated_at: null, updated_by: 'fixture' };
+  let accessChecks = 0, reads = 0;
+  const handle = vm.runInNewContext('async function handle(body, principal) {' +
+    edgeSource.slice(actionStart, actionEnd) + '}\nhandle', {
+    getAccess: async () => { accessChecks++; return access; },
+    db: { rpc: async name => { assert.equal(name, 'exam_control_fetch_state'); reads++; return { data: stored, error: null }; } },
+    reply: (status, body) => ({ status, body })
+  });
+  return {
+    read: extra => handle({ action: 'get_state', ...extra }, { type: 'admin', name: 'fixture' }),
+    get accessChecks() { return accessChecks; }, get reads() { return reads; },
+    setAccess: value => { access = value; },
+    setState: value => { stored = value; },
+    get stored() { return stored; },
+    get access() { return access; }
+  };
+}
+function idleDevice(gateway, { legacy = false } = {}) {
+  const calls = [], hydrated = [], cached = [], errors = [];
+  let reloads = 0;
+  const context = {
+    examCloudAccess: { canManage: true, isGeneralAdmin: true },
+    examCloudRevision: 4, lastExamAccessCheckAt: 0,
+    examCloudSaving: false, examCloudPendingPayload: null, examCloudConflict: null,
+    document: { visibilityState: 'visible' },
+    isExamEditableControlFocused: () => false,
+    examControlRequest: async (action, extra) => {
+      calls.push({ action, extra });
+      if (action === 'get_access') return gateway.access;
+      const result = await gateway.read(legacy ? {} : extra);
+      if (result.status !== 200) throw Object.assign(new Error('denied'), { status: result.status });
+      if (legacy) {
+        const { can_view, is_general_admin, ...old } = result.body;
+        return old;
+      }
+      return result.body;
+    },
+    StorageManager: { hydrate: payload => { hydrated.push(payload); return true; }, serialize: () => ({}) },
+    writeExamLocalCache: (payload, revision) => { cached.push({ payload, revision }); return true; },
+    recomputeDerivedState: () => {}, renderAll: () => {}, EXAM_COMMITTEES_VIEWER_MODE: false,
+    showToast: () => {}, setExamCloudStatus: () => {}, showExamBootFailure: message => errors.push(message),
+    location: { reload: () => { reloads++; } }
+  };
+  const poll = vm.runInNewContext(cloudSource.slice(pollStart, pollEnd) + '\nrevalidateExamAccess', context);
+  return { context, calls, hydrated, cached, errors, get reloads() { return reloads; },
+    poll: async () => { context.lastExamAccessCheckAt = 0; await poll(); } };
+}
+
+test('unchanged revision omits the payload only after live access and authoritative freeze checks', async () => {
+  const gateway = stateGateway();
+  const baseline = await gateway.read({});
+  const unchanged = await gateway.read({ known_revision: 4 });
+  const changed = await gateway.read({ known_revision: 3 });
+  const invalid = await gateway.read({ known_revision: '4' });
+  assert.equal(baseline.status, 200);
+  assert.equal(unchanged.body.not_modified, true);
+  assert.equal(Object.hasOwn(unchanged.body, 'payload'), false);
+  assert.equal(changed.body.payload.teachers.length, 500);
+  assert.equal(invalid.body.payload.teachers.length, 500);
+  const before = Buffer.byteLength(JSON.stringify(baseline.body));
+  const after = Buffer.byteLength(JSON.stringify(unchanged.body));
+  assert.ok(after < before / 10);
+  console.log('Synthetic exam-state response bytes: ' + before + ' -> ' + after);
+  assert.equal(gateway.accessChecks, 4);
+  assert.equal(gateway.reads, 4); // This phase does not reduce the underlying DB payload.
+  gateway.setState({ is_frozen: true });
+  assert.equal((await gateway.read({ known_revision: 4 })).status, 423);
+  gateway.setAccess({ can_view: false, can_manage: false, is_general_admin: false });
+  const previousReads = gateway.reads;
+  assert.equal((await gateway.read({ known_revision: 4 })).status, 403);
+  assert.equal(gateway.reads, previousReads);
+});
+
+test('idle devices use one live request, skip unchanged hydration, and receive a changed revision', async () => {
+  const gateway = stateGateway();
+  const a = idleDevice(gateway), b = idleDevice(gateway);
+  await a.poll(); await b.poll();
+  assert.equal(a.calls.length, 1); assert.equal(b.calls.length, 1);
+  assert.equal(a.calls[0].extra.known_revision, 4);
+  assert.equal(a.hydrated.length, 0); assert.equal(b.hydrated.length, 0);
+  gateway.setState({ ...gateway.stored, revision: 5, payload: { synthetic: 'remote update' } });
+  await a.poll(); await b.poll();
+  assert.equal(a.context.examCloudRevision, 5); assert.equal(b.context.examCloudRevision, 5);
+  assert.equal(a.hydrated.length, 1); assert.equal(b.hydrated.length, 1);
+  assert.equal(a.cached[0].revision, 5); assert.equal(b.cached[0].revision, 5);
+});
+
+test('pending edits still recheck access without reading or overwriting state; legacy Edge falls back', async () => {
+  const gateway = stateGateway();
+  const busy = idleDevice(gateway);
+  busy.context.examCloudPendingPayload = { local: true };
+  await busy.poll();
+  assert.deepEqual(busy.calls.map(c => c.action), ['get_access']);
+  assert.equal(busy.hydrated.length, 0);
+  assert.equal(gateway.reads, 0);
+  const legacy = idleDevice(gateway, { legacy: true });
+  await legacy.poll();
+  assert.deepEqual(legacy.calls.map(c => c.action), ['get_state', 'get_access']);
+  assert.equal(legacy.hydrated.length, 0);
+  gateway.setAccess({ can_view: true, can_manage: false, is_general_admin: false });
+  await busy.poll(); assert.equal(busy.reloads, 1);
+});
+
+test('freeze, revocation and a local edit beginning in flight never hydrate state', async () => {
+  const gateway = stateGateway();
+  const frozen = idleDevice(gateway);
+  gateway.setState({ is_frozen: true });
+  await frozen.poll(); assert.equal(frozen.context.examCloudAccess, null);
+  assert.equal(frozen.errors.length, 1);
+  const revoked = idleDevice(gateway);
+  gateway.setAccess({ can_view: false, can_manage: false, is_general_admin: false });
+  await revoked.poll(); assert.equal(revoked.context.examCloudAccess, null);
+  gateway.setAccess({ can_view: true, can_manage: true, is_general_admin: true });
+  gateway.setState({ revision: 5, payload: { synthetic: 'changed' } });
+  const editing = idleDevice(gateway);
+  const request = editing.context.examControlRequest;
+  editing.context.examControlRequest = async (...args) => {
+    const response = await request(...args);
+    editing.context.examCloudPendingPayload = { local: true };
+    return response;
+  };
+  await editing.poll();
+  assert.equal(editing.hydrated.length, 0);
+  assert.equal(editing.context.examCloudRevision, 4);
+});
+
