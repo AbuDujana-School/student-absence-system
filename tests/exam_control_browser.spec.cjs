@@ -8848,7 +8848,17 @@ test("Science correction dates use Physics-only, Chemistry-only and shared Biolo
     const selectedBiology = selectedRow("الأحياء");
     const selectedEnvironmental = selectedRow("العلوم البيئية");
     const isReleased = (teacher, date) => ConstraintValidator.isGradingReleaseDay(teacher, date, selected);
+    const legacyPhysics = { id:"legacy-physics-release", subject:"العلوم", specialty:"الفيزياء", directoryGroup:"science", stageIds:["grade9"] };
+    const legacyChemistry = { id:"legacy-chemistry-release", subject:"العلوم", specialty:"الكيمياء", directoryGroup:"science", stageIds:["grade9"] };
+    const legacyBiology = { id:"legacy-biology-release", subject:"العلوم", specialty:"الأحياء", directoryGroup:"science", stageIds:["grade9"] };
+    const releaseDates = ["2033/06/07","2033/06/09","2033/06/13","2033/06/16"];
     return {
+      legacyPhysicsGroup:getTeacherGradingReleaseGroupId(legacyPhysics),
+      legacyChemistryGroup:getTeacherGradingReleaseGroupId(legacyChemistry),
+      legacyBiologyGroup:getTeacherGradingReleaseGroupId(legacyBiology),
+      legacyPhysicsDays:releaseDates.map(date=>isReleased(legacyPhysics,date)),
+      legacyChemistryDays:releaseDates.map(date=>isReleased(legacyChemistry,date)),
+      legacyBiologyDays:releaseDates.map(date=>isReleased(legacyBiology,date)),
       allFourRowsFound: !!physics && !!chemistry && !!biology && !!environmental,
       correctGroups: [selectedPhysics?.groupId,selectedChemistry?.groupId,selectedBiology?.groupId,selectedEnvironmental?.groupId],
       biologyAndEnvironmentalShareCohort: selectedBiology?.groupId === "science-biology" &&
@@ -8868,6 +8878,12 @@ test("Science correction dates use Physics-only, Chemistry-only and shared Biolo
       biologyTeacherCountForEnvironmental: selectedEnvironmental?.teacherCount
     };
   });
+  expect(result.legacyPhysicsGroup).toBe("science-physics");
+  expect(result.legacyChemistryGroup).toBe("science-chemistry");
+  expect(result.legacyBiologyGroup).toBe("science-biology");
+  expect(result.legacyPhysicsDays).toEqual([true,false,false,false]);
+  expect(result.legacyChemistryDays).toEqual([false,true,false,false]);
+  expect(result.legacyBiologyDays).toEqual([false,false,true,true]);
   expect(result.allFourRowsFound).toBe(true);
   expect(result.correctGroups).toEqual([
     "science-physics","science-chemistry","science-biology","science-biology"
