@@ -4583,6 +4583,7 @@
       greenSamples:0,
       canvasWidth:0,
       canvasHeight:0,
+      renderScale:(kind === 'comprehensive' || kind === 'signature' || kind === 'matrix') ? 1.1 : 1.6,
       fontsReady:'pending',
       workerType:'',
       workerStages:[],
@@ -4643,7 +4644,10 @@
         filename:officialPdfFilename(kind,dates),
         image:{type:'jpeg',quality:0.96},
         html2canvas:{
-          scale:(kind === 'comprehensive' || kind === 'signature') ? 1.1 : 1.6,
+          // Matrix, signature, and comprehensive reports contain large,
+          // multi-page tables. Keep the CSS/page geometry unchanged while
+          // rendering those dense documents at the same safe raster scale.
+          scale:(kind === 'comprehensive' || kind === 'signature' || kind === 'matrix') ? 1.1 : 1.6,
           useCORS:true,allowTaint:false,backgroundColor:'#ffffff',
           logging:false,windowWidth:landscape ? 1122 : 794,scrollX:0,scrollY:0
         },
