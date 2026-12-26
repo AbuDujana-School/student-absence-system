@@ -32,12 +32,11 @@ fi
 
 # Session A writes an event, then deliberately remains open. Its transaction ID
 # is therefore the snapshot xmin while Session B commits a later transaction.
-psql -Xq -v ON_ERROR_STOP=1 -c \
+PGAPPNAME="$app_name" psql -Xq -v ON_ERROR_STOP=1 -c \
   "BEGIN;
    INSERT INTO public.students(class_name, student_name)
    VALUES ('$marker', '$marker-student');
-   SET application_name = '$app_name';
-   SELECT pg_sleep(8);
+   SELECT pg_sleep(15);
    COMMIT;" >/tmp/app-sync-long-transaction-probe.log 2>&1 &
 long_pid=$!
 
@@ -45,7 +44,9 @@ active=0
 for attempt in $(seq 1 40); do
   active="$(psql -XAt -v ON_ERROR_STOP=1 -c \
     "SELECT count(*) FROM pg_stat_activity
-      WHERE application_name = '$app_name' AND state = 'active'")"
+      WHERE application_name = '$app_name'
+        AND state = 'active'
+        AND wait_event = 'PgSleep'")"
   if [[ "$active" -gt 0 ]]; then break; fi
   sleep 0.25
 done
