@@ -16,16 +16,16 @@ test("cron setup checks extensions and Vault secrets before touching the named j
   assert.ok(unschedule > preflight, "preflight must run before unscheduling");
   assert.ok(schedule > unschedule, "schedule must run after the guarded unschedule");
 
-  assert.match(sql, /to_regnamespace\\('cron'\\)/, "pg_cron must be checked");
-  assert.match(sql, /to_regnamespace\\('net'\\)/, "pg_net must be checked");
-  assert.match(sql, /to_regclass\\('vault\\.decrypted_secrets'\\)/, "Vault must be checked");
+  assert.match(sql, /to_regnamespace\('cron'\)/, "pg_cron must be checked");
+  assert.match(sql, /to_regnamespace\('net'\)/, "pg_net must be checked");
+  assert.match(sql, /to_regclass\('vault\.decrypted_secrets'\)/, "Vault must be checked");
   assert.match(sql, /project_url/);
   assert.match(sql, /publishable_key/);
   assert.match(sql, /teacher_lesson_cron_secret/);
   assert.match(sql, /VAPID_PUBLIC_KEY/);
   assert.match(sql, /VAPID_PRIVATE_KEY/);
   assert.match(sql, /VAPID_SUBJECT/);
-  assert.match(sql, /length\\(btrim\\(coalesce\\(stored\\.decrypted_secret, ''\\)\\)\\) > 0/,
+  assert.match(sql, /length\(btrim\(coalesce\(stored\.decrypted_secret, ''\)\)\) > 0/,
     "empty Vault values must not pass preflight");
   assert.match(sql, /raise exception 'Missing non-empty Vault secrets: %'/,
     "missing requirements must stop cron setup");
@@ -35,7 +35,7 @@ test("cron setup manages only its own every-minute dispatcher job", () => {
   const jobName = "teacher-lesson-notifications-every-minute";
   assert.match(sql, new RegExp(jobName));
   assert.match(sql, /where jobname = 'teacher-lesson-notifications-every-minute'/);
-  assert.match(sql, /'\\* \\* \\* \\* \\*'/, "dispatcher cadence should remain once per minute");
+  assert.match(sql, /\* \* \* \* \*/, "dispatcher cadence should remain once per minute");
   assert.match(sql, /timeout_milliseconds := 55000/);
 });
 
@@ -52,9 +52,9 @@ test("Muscat Sunday-to-Thursday guard runs before settings, Vault reads, and HTT
   assert.ok(settingsGuard > dayGuard, "the existing enabled-setting lookup must be nested after the workday gate");
   assert.ok(post > settingsGuard, "the HTTP dispatcher must remain inside both guards");
   assert.ok(vaultRead > post, "Vault lookups must occur only inside the permitted HTTP-dispatch branch");
-  assert.match(command, /extract\\(dow from \\(clock_timestamp\\(\\) at time zone 'Asia\\/Muscat'\\)\\)::integer between 0 and 4/i,
+  assert.match(command, /extract\(dow from \(clock_timestamp\(\) at time zone 'Asia\/Muscat'\)\)::integer between 0 and 4/i,
     "PostgreSQL DOW 0..4 must represent Sunday through Thursday in Muscat time");
-  assert.match(command, /else null\\s+end\\s+else null\\s+end as request_id/i,
+  assert.match(command, /else null\s+end\s+else null\s+end as request_id/i,
     "both a weekend and an explicitly disabled setting must return without issuing a request");
 
   const workdays = new Set(["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"]);
