@@ -3,7 +3,7 @@ on:
   pull_request:
     paths:
       - "supabase/operations/teacher-lesson-notifications-cron*.sql"
-      - "tests/teacher-lesson-notification-cron-activation.sql"
+      - "tests/teacher-lesson-notification-cron-activation*.sql"
       - ".github/workflows/notification-cron-activation-tests.yml"
   workflow_dispatch:
 
@@ -35,3 +35,35 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f tests/teacher-lesson-notification-cron-activation.sql
+
+  real-pg-cron:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build disposable PostgreSQL with real pg_cron
+        run: |
+          docker build -t school-cron-isolated-test - <<'DOCKER'
+          FROM postgres:16
+          RUN apt-get update && apt-get install -y --no-install-recommends postgresql-16-cron && rm -rf /var/lib/apt/lists/*
+          DOCKER
+      - name: Test real extension without any external dispatch
+        run: |
+          set -eu
+          docker run --rm --detach --name school-cron-isolated-test \
+            --network none \
+            -e POSTGRES_PASSWORD=synthetic-test-only \
+            -v "$PWD:/workspace:ro" \
+            school-cron-isolated-test \
+            -c shared_preload_libraries=pg_cron \
+            -c cron.database_name=postgres \
+            -c cron.use_background_workers=on
+          trap 'docker stop school-cron-isolated-test >/dev/null 2>&1 || true' EXIT
+          for i in $(seq 1 40); do
+            if docker exec school-cron-isolated-test pg_isready -h localhost -U postgres >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+          docker exec school-cron-isolated-test psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
+            -f /workspace/tests/teacher-lesson-notification-cron-activation-real.sql
