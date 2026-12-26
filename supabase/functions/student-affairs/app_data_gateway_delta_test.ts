@@ -677,3 +677,30 @@ Deno.test("delta gateway preserves decimal-string BIGINT identifiers and rejects
   assertEquals(malformedResponse.status, 500);
   assertEquals(malformed.calls.filter(call => call.kind === "row-query").length, 0);
 });
+
+
+Deno.test("delta gateway does not promote an admin by display name without general scope", async () => {
+  const namedAdmin: AppDataPrincipal = {
+    type: "admin",
+    name: "مدير النظام العام",
+  };
+  const { deps, calls } = fixture({
+    session: { principal: namedAdmin },
+    scope: {
+      allowedClasses: ["6/1"],
+      allowedAttendanceClasses: ["5/1"],
+      allowedBehaviorClasses: ["7/1"],
+    },
+  });
+  const response = await request({ since: "1000:1000:" }, deps);
+  const body = await responseBody(response);
+  const feedCall = calls.find(call => call.kind === "rpc" && call.table === "get_app_sync_change_feed_v2");
+
+  assertEquals(response.status, 200);
+  assertEquals(calls.filter(call => call.kind === "class-directory").length, 0);
+  assert(feedCall, "The live authenticated scope must be sent to the private change feed");
+  assertEquals(feedCall.args.p_student_classes, ["6/1"]);
+  assertEquals(feedCall.args.p_attendance_classes, []);
+  assertEquals(feedCall.args.p_behavior_classes, []);
+  assertEquals(body.rows, { students: [], attendance: [], behaviors: [] });
+});
