@@ -8469,7 +8469,7 @@ test("science invigilation permits cross-specialty support but blocks own subjec
     { group:null, blocked:["الفيزياء","الكيمياء","الأحياء","العلوم البيئية"] }
   ]);
   expect(result.legacyDirectoryGroups).toEqual([
-    "science-physics","science-chemistry","science-biology"
+    "science-physics","science-chemistry","science-biology","science-unclassified"
   ]);
   expect(result.individual).toMatchObject({
     groupId: "activities-individual-skills",
