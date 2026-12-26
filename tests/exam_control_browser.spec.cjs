@@ -5914,6 +5914,46 @@ test("final exams home entry is separate from the Control Panel and freeze is ma
   await expect(page.locator("#examControlDashboardCard")).toBeVisible();
 });
 
+test("closed Alerts panel does not query freeze settings and reopens with live state", async ({ page }) => {
+  const calls = await openSchoolIntegration(page, { role: "admin" });
+  await expect(page.locator("#examControlDashboardCard")).toBeVisible();
+  // Mirror the production ancestor structure rather than the flat fixture.
+  await page.evaluate(() => {
+    document.getElementById("dashboardSelectionView").classList.add("hidden");
+    const modal = document.getElementById("adminModal");
+    const content = document.createElement("div");
+    content.id = "adminContentSection";
+    modal.append(content);
+    // The original fixture has no content wrapper; the shared observer
+    // already observes the outer modal and the selected section.
+    const alerts = document.getElementById("sec-alerts");
+    content.append(alerts);
+    alerts.classList.remove("hidden");
+  });
+  const settingsCalls = () => calls.filter(call => call.action === "get_control_settings").length;
+  await page.evaluate(async () => {
+    for (let i = 0; i < 12; i++) await window.examControlRefreshAdminPanels();
+  });
+  expect(settingsCalls()).toBe(0);
+
+  await page.locator("#adminModal").evaluate(element => element.classList.remove("hidden"));
+  await expect(page.locator("#examFinalFreezePanel")).toBeVisible();
+  await expect(page.locator("#examFinalFreezeStatus")).toContainText("القسم نشط");
+  const openCount = settingsCalls();
+  expect(openCount).toBeGreaterThan(0);
+
+  await page.locator("#adminModal").evaluate(element => element.classList.add("hidden"));
+  await page.evaluate(async () => {
+    for (let i = 0; i < 12; i++) await window.examControlRefreshAdminPanels();
+  });
+  expect(settingsCalls()).toBe(openCount);
+
+  calls.setFrozen(true);
+  await page.locator("#adminModal").evaluate(element => element.classList.remove("hidden"));
+  await expect(page.locator("#examFinalFreezeStatus")).toContainText("القسم مجمّد");
+  expect(settingsCalls()).toBeGreaterThan(openCount);
+});
+
 test("legacy exam-control grants populate the native teacher permission checkboxes before saving", async ({ page }) => {
   const calls = await openSchoolIntegration(page, {
     role: "admin",

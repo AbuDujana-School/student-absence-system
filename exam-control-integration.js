@@ -11,6 +11,7 @@
   let accessCache = null;
   let accessPromise = null;
   let permissionSyncPromise = null;
+  let adminSettingsRequestId = 0;
   let homeAccessWasGranted = false;
   let homeAccessNeedsRecheck = false;
   const examControlSessionHandoffWindows = new Map();
@@ -260,7 +261,10 @@
 
   function adminPanelIsOpen(id) {
     const element = document.getElementById(id);
-    return !!element && !element.classList.contains('hidden');
+    // A section can retain its selected class when the outer Control Panel
+    // closes or returns to its launcher. Treat hidden ancestors as closed too.
+    return document.visibilityState !== 'hidden' &&
+      !!element && !element.closest('.hidden, [hidden]');
   }
 
   function showToast(message, tone = 'info') {
@@ -313,12 +317,17 @@
   async function refreshAdminPanels() {
     // The school app retains only the emergency freeze/unfreeze switch in Alerts.
     // Destructive Exam Control reset actions live inside the isolated module admin page.
-    const alertsOpen = adminPanelIsOpen('sec-alerts');
-    if (!alertsOpen) return;
+    const requestId = ++adminSettingsRequestId;
+    if (!adminPanelIsOpen('sec-alerts')) return;
 
+    const token = appToken();
+    const isCurrent = () => requestId === adminSettingsRequestId &&
+      token === appToken() && adminPanelIsOpen('sec-alerts');
     const freezePanel = document.getElementById('examFinalFreezePanel');
     try {
+      // Every visible refresh still performs the existing live server check.
       const settings = await request('get_control_settings');
+      if (!isCurrent()) return;
       const canAdmin = settings.can_admin === true;
       freezePanel?.classList.toggle('hidden', !canAdmin);
       if (!canAdmin) return;
@@ -339,6 +348,7 @@
           : 'rounded-2xl bg-rose-700 hover:bg-rose-800 px-5 py-3 text-xs font-black text-white shadow';
       }
     } catch (error) {
+      if (!isCurrent()) return;
       freezePanel?.classList.add('hidden');
       const state = document.getElementById('examFinalFreezeStatus');
       if (state) state.textContent = error.message || 'تعذر تحميل إعدادات إدارة الاختبارات.';
@@ -425,8 +435,17 @@
       document.getElementById('sec-alerts'),
       document.getElementById('teacherPermissionsModal')
     ].filter(Boolean);
-    const observer = new MutationObserver(() => { refreshAccessUI(); });
-    observed.forEach(target => observer.observe(target, {
+    // Reopen Alerts immediately even if its own selected class never changed.
+    // Container-only changes need no unrelated home/legacy permission refresh.
+    const adminContainers = [
+      document.getElementById('adminModal'),
+      document.getElementById('adminContentSection')
+    ].filter(Boolean);
+    const observer = new MutationObserver(records => {
+      if (records.some(record => observed.includes(record.target))) void refreshAccessUI();
+      else void refreshAdminPanels();
+    });
+    [...observed, ...adminContainers].forEach(target => observer.observe(target, {
       attributes: true,
       attributeFilter: ['class']
     }));
