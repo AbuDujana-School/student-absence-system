@@ -395,21 +395,37 @@
         attendance.push.apply(attendance, a);
         behaviors.push.apply(behaviors, b);
       }
-      // Read official notice history once per selected class, scoped server-side
-      // to the selected student names. No other students' notices are returned.
-      // Use the currently deployed, server-supported single-student filter.
-      // The batch student_names endpoint is present in source but must not be
-      // assumed live until the Edge Function is explicitly deployed.
+      // The deployed Student Affairs Edge Function supports up to 1,000 names
+      // per notice_history request. Batch by class so server-side class scope is
+      // retained, and map only the requested students' notices back to profiles.
       const noticeHistoryByStudent = new Map();
-      for (const item of items) {
-        const history = await saRequest({
-          action: 'reports', report_mode: 'notice_history',
-          notice_classes: [item.className], student_name: item.name, to: today
-        });
-        noticeHistoryByStudent.set(
-          keyOf(item),
-          Array.isArray(history?.notices) ? history.notices : []
-        );
+      const noticeHistoryBatchSize = 1000;
+      for (const className of classNames) {
+        const classItems = items.filter(item => item.className === className);
+        const studentNames = Array.from(new Set(
+          classItems.map(item => String(item.name || '').trim()).filter(Boolean)
+        ));
+        for (let offset = 0; offset < studentNames.length; offset += noticeHistoryBatchSize) {
+          const batchNames = studentNames.slice(offset, offset + noticeHistoryBatchSize);
+          const batchNameSet = new Set(batchNames);
+          const history = await saRequest({
+            action: 'reports', report_mode: 'notice_history',
+            notice_classes: [className], student_names: batchNames, to: today
+          });
+          const noticesByStudentName = new Map(batchNames.map(name => [name, []]));
+          for (const notice of Array.isArray(history?.notices) ? history.notices : []) {
+            const noticeName = String(notice?.student_name || '').trim();
+            const noticeClass = String(notice?.class_name || className).trim();
+            if (noticeClass !== className || !batchNameSet.has(noticeName)) continue;
+            noticesByStudentName.get(noticeName).push(notice);
+          }
+          for (const item of classItems) {
+            const itemName = String(item.name || '').trim();
+            if (batchNameSet.has(itemName)) {
+              noticeHistoryByStudent.set(keyOf(item), noticesByStudentName.get(itemName) || []);
+            }
+          }
+        }
       }
 
       const cards = [];
