@@ -4652,7 +4652,12 @@
       return false;
     }
 
-    var styleProperties = ['transform','transform-origin','margin-left','margin-right','margin-bottom'];
+    // html2pdf sizes its clone container to the PDF page width minus its own margin.
+    // The preview root is already a full A4 sheet, so put the intended page inset
+    // inside that root and let html2pdf use the full A4 container. This preserves
+    // the report layout while preventing the clone container from cropping RTL edges.
+    var pdfPageInsetMm = kind === 'matrix' ? 4.5 : (kind === 'hours' ? 8 : 0);
+    var styleProperties = ['transform','transform-origin','margin-left','margin-right','margin-bottom','padding','box-sizing'];
     var previousStyles = {}, stylesRestored = false;
     styleProperties.forEach(function (property) {
       previousStyles[property] = {
@@ -4670,6 +4675,10 @@
           else printableRoot.style.removeProperty(property);
         } catch (_) {}
       });
+    }
+    if (pdfPageInsetMm > 0) {
+      printableRoot.style.setProperty('box-sizing','border-box','important');
+      printableRoot.style.setProperty('padding',pdfPageInsetMm + 'mm','important');
     }
     printableRoot.style.setProperty('transform','none','important');
     printableRoot.style.setProperty('transform-origin','top right','important');
@@ -4737,7 +4746,11 @@
     }
 
     var landscape = paperIsLandscape(kind);
-    var margin = kind === 'signature' ? [9,10,9,10] : (kind === 'matrix' ? 4.5 : (kind === 'hours' ? 8 : 10));
+    // For landscape matrix/hours reports, move the same page inset into the root
+    // padding above. A zero html2pdf margin makes its clone width match the full
+    // 297mm report root instead of cropping the outer RTL columns by 9–16mm.
+    var margin = (kind === 'matrix' || kind === 'hours') ? 0 :
+      (kind === 'signature' ? [9,10,9,10] : 10);
     var options;
     try {
       // Recreate every option, including any margin array, inside the popup's
@@ -4772,6 +4785,40 @@
       textLength:String(printableRoot.textContent || '').trim().length,
       rootWidth:Math.max(printableRoot.scrollWidth || 0,printableRoot.clientWidth || 0),
       rootHeight:Math.max(printableRoot.scrollHeight || 0,printableRoot.clientHeight || 0),
+      pdfFit:pdfPageInsetMm > 0 ? (function () {
+        var rootStyle = popup.getComputedStyle(printableRoot);
+        var rootRect = printableRoot.getBoundingClientRect();
+        var paddingLeft = parseFloat(rootStyle.paddingLeft) || 0;
+        var paddingRight = parseFloat(rootStyle.paddingRight) || 0;
+        var contentBounds = {left:rootRect.left + paddingLeft,right:rootRect.right - paddingRight};
+        var reportPage = printableRoot.querySelector(kind === 'matrix' ? '.om-reference-page' : '.oh-hours-document');
+        var reportTable = reportPage && reportPage.querySelector(kind === 'matrix' ? '.om-reference-table' : '.oh-table');
+        var edgeElement = reportPage && reportPage.querySelector(kind === 'matrix'
+          ? '.om-ref-header-left' : '.oh-total-head');
+        var floorHeader = reportPage && reportPage.querySelector('.om-reference-table thead .om-floor-head');
+        function isInside(element, bounds) {
+          if (!element || !bounds) return false;
+          var rect = element.getBoundingClientRect();
+          return rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1;
+        }
+        function overflowsX(element) {
+          return !!element && Number(element.scrollWidth || 0) > Number(element.clientWidth || 0) + 1;
+        }
+        var pageRect = reportPage ? reportPage.getBoundingClientRect() : null;
+        return {
+          strategy:'full-a4-container-with-original-inset-inside-root',
+          engineMarginMm:Number(options.margin) || 0,
+          insetMm:pdfPageInsetMm,
+          rootWidthMm:rootRect.width * 25.4 / 96,
+          rootContentWidthMm:(rootRect.width - paddingLeft - paddingRight) * 25.4 / 96,
+          reportPageOverflowX:overflowsX(reportPage),
+          reportTableOverflowX:overflowsX(reportTable),
+          matrixFloorHeaderWithinPage:kind === 'matrix' ? isInside(floorHeader,pageRect) : null,
+          matrixTermHeaderWithinPage:kind === 'matrix' ? isInside(edgeElement,pageRect) : null,
+          hoursTotalHeaderWithinPage:kind === 'hours' ? isInside(edgeElement,pageRect) : null,
+          hoursTotalHeaderWithinRootContent:kind === 'hours' ? isInside(edgeElement,contentBounds) : null
+        };
+      })() : null,
       pageCount:printableRoot.querySelectorAll('.op-page,.om-page,.os-page,.oh-page,.summary-page,.release-page,.cr-page').length,
       elementCount:printableRoot.querySelectorAll('*').length,
       tableCount:printableRoot.querySelectorAll('table').length,
