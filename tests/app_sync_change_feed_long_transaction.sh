@@ -37,30 +37,27 @@ PGAPPNAME="$app_name" psql -Xq -v ON_ERROR_STOP=1 -c \
    INSERT INTO public.students(class_name, student_name)
    VALUES ('$marker', '$marker-student');
    SELECT pg_advisory_lock(80465121);
-   SELECT pg_sleep(15);
+   SELECT pg_sleep(30);
    COMMIT;" >/tmp/app-sync-long-transaction-probe.log 2>&1 &
 long_pid=$!
 
+sleep 2
 ready="$(psql -XAt -v ON_ERROR_STOP=1 -c \
-  "DO \$wait\$
-   DECLARE
-     v_ready boolean := false;
-   BEGIN
-     FOR attempt IN 1..100 LOOP
-       IF pg_try_advisory_lock(80465121) THEN
-         PERFORM pg_advisory_unlock(80465121);
-       ELSE
-         v_ready := true;
-         EXIT;
-       END IF;
-       PERFORM pg_sleep(0.05);
-     END LOOP;
-     IF NOT v_ready THEN
-       RAISE EXCEPTION 'The delayed transaction did not acquire its post-insert synchronization lock';
-     END IF;
-   END;
-   \$wait\$;
-   SELECT 'ready';")"
+  "SELECT count(*)
+     FROM pg_locks l
+     JOIN pg_stat_activity a ON a.pid = l.pid
+    WHERE l.locktype = 'advisory'
+      AND l.granted
+      AND l.classid = 0
+      AND l.objid = 80465121
+      AND l.objsubid = 1
+      AND a.application_name = '$app_name'
+      AND a.state = 'active'")"
+if [[ "$ready" -lt 1 ]]; then
+  echo "The delayed transaction did not reach its post-insert advisory-lock phase." >&2
+  cat /tmp/app-sync-long-transaction-probe.log >&2 || true
+  exit 1
+fi
 
 # Session B commits a later-XID row while Session A is still uncommitted.
 psql -Xq -v ON_ERROR_STOP=1 -c \
