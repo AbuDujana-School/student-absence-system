@@ -4693,16 +4693,6 @@
     var fontPromise = fontSet && fontSet.ready ? fontSet.ready : Promise.resolve();
     audit.fontSetStatus = fontSet ? String(fontSet.status || 'unknown') : 'unavailable';
     audit.fontFaceCount = fontSet ? Number(fontSet.size || 0) : 0;
-    Promise.resolve(fontPromise).then(function () {
-      audit.fontsReady = 'resolved';
-      audit.fontsReadyAt = Date.now();
-      if (fontSet) audit.fontSetStatus = String(fontSet.status || 'unknown');
-    },function (fontError) {
-      audit.fontsReady = 'rejected';
-      audit.fontError = String(fontError && fontError.message || fontError);
-      audit.fontsReadyAt = Date.now();
-      if (fontSet) audit.fontSetStatus = String(fontSet.status || 'unknown');
-    });
     // WebViews can leave FontFaceSet.ready pending indefinitely for an unused
     // local font face. The report CSS already defines its exact fallback stack
     // and font-display:swap, so do not block PDF generation forever. Wait up to
