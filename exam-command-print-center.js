@@ -4458,14 +4458,18 @@
               },0);
               pdfFontPreparationDiagnostic.loadedFaceCount = loadedFaceCount;
               if (loadedFaceCount < 8) throw new Error('لم يتم تحميل كل أوزان وخطوط Noto Sans Arabic المطلوبة.');
-              return popup.document.fonts.ready;
-            }).then(function () {
+              // The document-wide ready promise can remain pending even after
+              // all required report faces have loaded in a mobile popup.
               var faceSet = popup.document.fonts;
-              pdfFontPreparationDiagnostic.fontSetStatus = faceSet ? String(faceSet.status || 'unknown') : 'unavailable';
-              pdfFontPreparationDiagnostic.fontFaceCount = faceSet ? Number(faceSet.size || 0) : 0;
-              if (!faceSet || faceSet.status !== 'loaded') {
+              var requiredFaces = Array.from(faceSet).filter(function (face) {
+                return String(face.family || '').replace(/['"]/g,'') === 'Noto Sans Arabic';
+              });
+              if (requiredFaces.length < 8 || requiredFaces.some(function (face) { return face.status !== 'loaded'; })) {
                 throw new Error('لم تكتمل جاهزية خطوط التقرير داخل نافذة المعاينة.');
               }
+              pdfFontPreparationDiagnostic.fontSetStatus = String(faceSet.status || 'unknown');
+              pdfFontPreparationDiagnostic.fontFaceCount = Number(faceSet.size || 0);
+              pdfFontPreparationDiagnostic.requiredFacesReady = true;
               pdfFontPreparationDiagnostic.status = 'ready';
               pdfFontPreparationDiagnostic.ready = true;
               pdfFontPreparationDiagnostic.readyAt = Date.now();
