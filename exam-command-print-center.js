@@ -4607,8 +4607,11 @@
         var previousOrigin = printableRoot.style.transformOrigin;
         printableRoot.style.transform = 'none';
         printableRoot.style.transformOrigin = 'top right';
+        // html2pdf validates margin arrays against the iframe's Array constructor.
+        // Recreate the unchanged values in that same realm to avoid cross-window rejection.
+        var pdfMargin = doc.defaultView.JSON.parse(JSON.stringify(margin));
         var options = {
-          margin:margin,
+          margin:pdfMargin,
           filename:officialPdfFilename(kind,dates),
           image:{type:'jpeg',quality:0.96},
           html2canvas:{
