@@ -1028,12 +1028,15 @@ jobs:
             status text NOT NULL DEFAULT 'pending'
           );
           SQL
-      - name: Apply app sync revision migrations to isolated PostgreSQL
+      - name: Apply app sync revision and row-change migrations to isolated PostgreSQL
         run: |
           psql "postgres://postgres:postgres@localhost:5432/app_sync_test" -v ON_ERROR_STOP=1 -f supabase/migrations/20261119000000_app_sync_revision_manifest.sql
           psql "postgres://postgres:postgres@localhost:5432/app_sync_test" -v ON_ERROR_STOP=1 -f supabase/migrations/20261119001000_harden_sync_manifest_access.sql
-      - name: Verify RPC permissions and INSERT UPDATE DELETE revision triggers
-        run: psql "postgres://postgres:postgres@localhost:5432/app_sync_test" -v ON_ERROR_STOP=1 -f tests/app_sync_revision_manifest_integration.sql
+          psql "postgres://postgres:postgres@localhost:5432/app_sync_test" -v ON_ERROR_STOP=1 -f supabase/migrations/20261226090000_app_sync_row_change_feed.sql
+      - name: Verify revision manifest and private row-change feed isolation
+        run: |
+          psql "postgres://postgres:postgres@localhost:5432/app_sync_test" -v ON_ERROR_STOP=1 -f tests/app_sync_revision_manifest_integration.sql
+          psql "postgres://postgres:postgres@localhost:5432/app_sync_test" -v ON_ERROR_STOP=1 -f tests/app_sync_row_change_feed_integration.sql
 
   browser-readers:
     name: Chromium isolated analytics, supervision, and notice preview
