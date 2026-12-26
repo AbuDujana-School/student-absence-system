@@ -4473,7 +4473,10 @@
           pdfEngineLoadDiagnostic.rootConnected = !!(popupRoot && popupRoot.isConnected);
           pdfEngineLoadDiagnostic.documentReadyState = popup.closed ? 'closed' : popup.document.readyState;
           pdfEngineLoadDiagnostic.baseURI = popup.closed ? '' : String(popup.document.baseURI || '');
-          pdfEngineLoadDiagnostic.scriptReadyState = pdfEngineScript.readyState || '';
+          var injectedPdfScript = popup.closed ? null : popup.document.getElementById('official-pdf-engine-injected');
+          pdfEngineLoadDiagnostic.injectedScriptPresent = !!injectedPdfScript;
+          pdfEngineLoadDiagnostic.scriptTextLength = injectedPdfScript
+            ? String(injectedPdfScript.textContent || '').length : 0;
           if (popup.closed) {
             printing = false;
             root.__examPrintCenterDiagnostics.lastPdfError = {
