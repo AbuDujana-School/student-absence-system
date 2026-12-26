@@ -68,10 +68,10 @@ Deno.test("a delta capability transition forces one authoritative baseline refre
   assert(disabled.length === 5, "Removing delta capability must re-baseline the same datasets");
 });
 
-Deno.test("delta cursor normalization binds a valid timestamp and SHA-256 scope to a principal", () => {
+Deno.test("delta cursor normalization binds a PostgreSQL snapshot and SHA-256 scope to a principal", () => {
   const state = logic.normalizeDelta({
     version: 1,
-    cursor: "2026-12-26T08:00:00.000Z",
+    cursor: "1000:1001:",
     scope_fingerprint: "a".repeat(64),
     principal_key: "teacher\u001fTeacher A\u001f",
   });
@@ -80,8 +80,8 @@ Deno.test("delta cursor normalization binds a valid timestamp and SHA-256 scope 
   assert(state?.principal_key === "teacher\u001fTeacher A\u001f", "Principal binding must be retained");
   assert(logic.normalizeDelta({ ...state, scope_fingerprint: "bad" }) === null,
     "Malformed scope fingerprints must invalidate the cursor");
-  assert(logic.normalizeDelta({ ...state, cursor: "not-a-time" }) === null,
-    "Malformed timestamps must invalidate the cursor");
+  assert(logic.normalizeDelta({ ...state, cursor: "not-a-snapshot" }) === null,
+    "Malformed PostgreSQL snapshot strings must invalidate the cursor");
   assert(logic.normalizeDelta({ ...state, version: 2 }) === null,
     "Unknown cursor versions must invalidate the cursor");
 });
@@ -107,7 +107,7 @@ Deno.test("PostgreSQL MVCC delta cursors retain exact text and reject ISO dates"
 Deno.test("successful delta responses create a cursor bound to the active principal", () => {
   const payload = {
     reset_required: false,
-    cursor: "2026-12-26T08:00:00.000Z",
+    cursor: "1000:1001:",
     scope_fingerprint: "b".repeat(64),
   };
   const state = logic.createDelta(payload, { type: "teacher", name: "Teacher A" });
@@ -165,7 +165,7 @@ Deno.test("record deltas are applied before dirty local edits are merged", () =>
   const start = html.indexOf("async function loadSystemDataFromCloud()");
   const end = html.indexOf("async function saveSystemDataToCloud(", start);
   const load = html.slice(start, end);
-  const apply = load.indexOf("applyAppSyncRecordDelta(deltaPayloadToApply)");
+  const apply = load.indexOf("for (const payload of deltaPayloads) applyAppSyncRecordDelta(payload)");
   const merge = load.indexOf("mergeDirtyLocalState(pendingLocalState)");
   const recapture = load.indexOf("pendingLocalState = captureDirtyLocalState()");
   assert(apply >= 0 && merge > apply, "Server deltas must be applied before re-merging local dirty edits");
