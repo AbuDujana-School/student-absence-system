@@ -6432,6 +6432,7 @@ async function appAuthRequest(body, token, signal) {
   if (!response.ok) {
     const error = new Error(data.error || "تعذر تنفيذ تسجيل الدخول الآمن.");
     error.status = response.status;
+    error.code = typeof data?.error === "string" ? data.error : "";
     if (response.status === 401 && action !== "app_login") {
       if (action === "app_session") {
         const currentToken = appAuthSession?.token || readAppAuthToken();
@@ -9187,6 +9188,13 @@ let lastLoadedCloudManifest = null;
 let localStorageFallbackSnapshot = false;
 let cloudWritesBlockedByManifestFailure = false;
 
+function isAppSyncCursor(value) {
+  if (typeof value !== 'string' || !/^(0|[1-9]\d{0,18})$/.test(value)) return false;
+  try { return BigInt(value) <= 9223372036854775807n; } catch (_) { return false; }
+}
+
+const APP_SYNC_DELTA_TABLES = ['students', 'attendance', 'behaviors'];
+
 function normalizeAppSyncManifest(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const normalized = {};
@@ -9195,6 +9203,19 @@ function normalizeAppSyncManifest(value) {
     if (!Number.isSafeInteger(revision) || revision < 1) return null;
     normalized[table] = revision;
   }
+  const sync = value.__sync;
+  const cursors = sync?.change_cursors;
+  if (sync && typeof sync === 'object' && !Array.isArray(sync) &&
+      isAppSyncCursor(sync.scope_revision) && cursors &&
+      typeof cursors === 'object' && !Array.isArray(cursors) &&
+      APP_SYNC_DELTA_TABLES.every(table => isAppSyncCursor(cursors[table]))) {
+    normalized.__sync = {
+      scope_revision: sync.scope_revision,
+      change_cursors: Object.fromEntries(APP_SYNC_DELTA_TABLES.map(table => [table, cursors[table]]))
+    };
+  }
+  // Older backends may still return only the seven table revisions. Such a
+  // manifest remains usable for full refreshes but never qualifies for deltas.
   return normalized;
 }
 
@@ -9286,6 +9307,32 @@ function getChangedAppSyncTables(nextManifest, hasSnapshot, localStorageFallback
   const changed = APP_SYNC_TABLES.filter(table =>
     Number(nextManifest[table]) !== Number(lastLoadedCloudManifest[table])
   );
+  const nextSync = nextManifest?.__sync;
+  const previousSync = lastLoadedCloudManifest?.__sync;
+  const metadataAddedOrLost = !!nextSync !== !!previousSync;
+  const scopeRevisionChanged = !!nextSync && !!previousSync &&
+    nextSync.scope_revision !== previousSync.scope_revision;
+  if (metadataAddedOrLost || scopeRevisionChanged) {
+    // Class membership and current teacher metadata can also be affected by
+    // role, timetable, or Student Affairs grant changes. Refresh them together
+    // with the sensitive school datasets before adopting the new scope cursor.
+    for (const table of ['classes', 'students', 'teachers', 'attendance', 'behaviors']) {
+      if (!changed.includes(table)) changed.push(table);
+    }
+  } else if (nextSync && previousSync) {
+    for (const table of APP_SYNC_DELTA_TABLES) {
+      const previousCursor = previousSync.change_cursors?.[table];
+      const nextCursor = nextSync.change_cursors?.[table];
+      if (!isAppSyncCursor(previousCursor) || !isAppSyncCursor(nextCursor) ||
+          BigInt(nextCursor) < BigInt(previousCursor)) {
+        if (!changed.includes(table)) changed.push(table);
+      } else if (nextCursor !== previousCursor && !changed.includes(table)) {
+        // The change cursor is authoritative even if a table-level revision
+        // trigger was delayed or a future compatibility path omitted it.
+        changed.push(table);
+      }
+    }
+  }
   // localStorage intentionally keeps only the latest 14 days of attendance and
   // behavior data. Re-fetch those two complete datasets when it is the active
   // fallback snapshot, while still using revisions for the other five tables.
@@ -9318,6 +9365,27 @@ function getChangedAppSyncTables(nextManifest, hasSnapshot, localStorageFallback
   // the visible roster mapping even when the student table itself is unchanged.
   if (changed.includes('classes') && !changed.includes('students')) changed.push('students');
   return changed;
+}
+
+function getAppSyncDeltaPlan(table, nextManifest, hasSnapshot, localStorageFallback = localStorageFallbackSnapshot) {
+  if (!APP_SYNC_DELTA_TABLES.includes(table) || !hasSnapshot || !lastLoadedCloudManifest ||
+      localStorageFallback) return null;
+  const currentSync = nextManifest?.__sync;
+  const previousSync = lastLoadedCloudManifest?.__sync;
+  if (!currentSync || !previousSync ||
+      currentSync.scope_revision !== previousSync.scope_revision) return null;
+  const afterId = previousSync.change_cursors?.[table];
+  const throughId = currentSync.change_cursors?.[table];
+  if (!isAppSyncCursor(afterId) || !isAppSyncCursor(throughId) ||
+      BigInt(afterId) > BigInt(throughId)) return null;
+  if (Number(nextManifest[table]) === Number(lastLoadedCloudManifest[table]) &&
+      afterId === throughId) return null;
+  return {
+    table,
+    afterId,
+    throughId,
+    scopeRevision: currentSync.scope_revision
+  };
 }
 
 function hasCompleteOfflineCredentialSnapshot(teacherRows, snapshot, principal = activeUser) {
@@ -9403,6 +9471,176 @@ function mergeOwnTeacherDirectoryRow(teacherRows, user, currentDb, offlineCreden
     else teachers.push(updated);
   }
   return { teachers, customUsers };
+}
+
+
+async function fetchAppDataDelta(table, plan) {
+  if (!APP_SYNC_DELTA_TABLES.includes(table) || !plan?.throughId || !plan?.scopeRevision) {
+    throw new Error("خطة المزامنة التفاضلية غير صالحة.");
+  }
+  if (!canReadAppDataGatewayTable(table)) {
+    return {
+      table, rows: [],
+      ...(table === "students" ? { removed: [] } : { deleted_record_keys: [] }),
+      next_cursor: plan.throughId,
+      scope_revision: plan.scopeRevision
+    };
+  }
+  const token = appAuthSession?.token || readAppAuthToken();
+  if (!token) throw new Error("انتهت جلسة الدخول الآمنة قبل المزامنة التفاضلية.");
+
+  let cursor = plan.afterId;
+  const rows = [];
+  const removed = [];
+  const deletedRecordKeys = new Set();
+  const seenRows = new Set();
+  const seenRemoved = new Set();
+  let pageCount = 0;
+
+  while (true) {
+    pageCount++;
+    if (pageCount > 1000) throw new Error("تجاوزت المزامنة التفاضلية الحد الآمن للصفحات.");
+    const page = await appAuthRequest({
+      action: "app_data_gateway_read",
+      table,
+      sync_delta: true,
+      after_id: cursor,
+      through_id: plan.throughId,
+      expected_scope_revision: plan.scopeRevision,
+      limit: 500
+    }, token);
+
+    if (page?.sync_delta !== true || page?.table !== table ||
+        page?.scope_revision !== plan.scopeRevision ||
+        !Array.isArray(page?.rows) ||
+        !isAppSyncCursor(page?.next_cursor) ||
+        typeof page?.has_more !== "boolean") {
+      throw new Error("استجابة المزامنة التفاضلية غير صالحة؛ لم يتم استبدال البيانات المحلية.");
+    }
+    if (table === "students") {
+      if (!Array.isArray(page.removed)) throw new Error("قائمة حذف الطلاب غير صالحة.");
+      for (const item of page.removed) {
+        const className = String(item?.class_name || "").trim();
+        const studentName = String(item?.student_name || "").trim();
+        const key = className + "\u001f" + studentName;
+        if (!className || !studentName || seenRemoved.has(key)) continue;
+        removed.push({ class_name: className, student_name: studentName });
+        seenRemoved.add(key);
+      }
+    } else {
+      if (!Array.isArray(page.deleted_record_keys)) throw new Error("قائمة حذف سجلات الغياب والسلوك غير صالحة.");
+      for (const keyValue of page.deleted_record_keys) {
+        const key = String(keyValue || "").trim();
+        if (key && !deletedRecordKeys.has(key)) deletedRecordKeys.add(key);
+      }
+    }
+
+    for (const row of page.rows) {
+      if (!row || typeof row !== "object" || Array.isArray(row)) {
+        throw new Error("تحتوي صفحة المزامنة على سجل غير صالح.");
+      }
+      const key = table === "students"
+        ? String(row.class_name || "").trim() + "\u001f" + String(row.student_name || "").trim()
+        : String(row.record_key || "").trim();
+      if (!key.trim() || seenRows.has(key)) continue;
+      rows.push(row);
+      seenRows.add(key);
+    }
+
+    const nextCursor = page.next_cursor;
+    if (BigInt(nextCursor) < BigInt(cursor) || BigInt(nextCursor) > BigInt(plan.throughId)) {
+      throw new Error("مؤشر المزامنة التفاضلية خارج النطاق.");
+    }
+    if (page.has_more) {
+      if (nextCursor === cursor) throw new Error("لم يتقدم مؤشر المزامنة التفاضلية.");
+      cursor = nextCursor;
+      continue;
+    }
+    if (nextCursor !== plan.throughId) {
+      throw new Error("لم تصل المزامنة التفاضلية إلى المؤشر المطلوب؛ يلزم تحديث كامل آمن.");
+    }
+    return {
+      table,
+      rows,
+      ...(table === "students"
+        ? { removed }
+        : { deleted_record_keys: [...deletedRecordKeys] }),
+      next_cursor: nextCursor,
+      scope_revision: page.scope_revision
+    };
+  }
+}
+
+function applyStudentRosterDelta(delta) {
+  const next = {};
+  for (const [className, names] of Object.entries(db.students || {})) {
+    next[className] = Array.isArray(names) ? [...names] : [];
+  }
+  for (const item of delta?.removed || []) {
+    const className = String(item?.class_name || "").trim();
+    const studentName = String(item?.student_name || "").trim();
+    if (!className || !studentName || !Array.isArray(next[className])) continue;
+    next[className] = next[className].filter(name => String(name || "").trim() !== studentName);
+  }
+  for (const row of delta?.rows || []) {
+    const className = String(row?.class_name || "").trim();
+    const studentName = String(row?.student_name || "").trim();
+    if (!className || !studentName) throw new Error("بيانات الطالب الواردة في المزامنة التفاضلية غير مكتملة.");
+    if (!Array.isArray(next[className])) next[className] = [];
+    if (!next[className].some(name => String(name || "").trim() === studentName)) {
+      next[className].push(studentName);
+    }
+  }
+  Object.keys(next).forEach(className => {
+    next[className] = arabicSort(next[className].filter(name => String(name || "").trim()));
+  });
+  sortClassesList(db.classes || []).forEach(className => {
+    if (!Array.isArray(next[className])) next[className] = [];
+  });
+  db.students = next;
+}
+
+function applyAttendanceBehaviorDelta(table, delta) {
+  const target = table === "attendance" ? { ...(db.attendance || {}) } : { ...(db.behaviors || {}) };
+  for (const key of delta?.deleted_record_keys || []) delete target[String(key)];
+  for (const row of delta?.rows || []) {
+    const key = String(row?.record_key || "").trim();
+    if (!key) throw new Error("مفتاح سجل الغياب أو السلوك غير صالح.");
+    target[key] = {
+      teacher: row.teacher_name,
+      date: row.date_str,
+      className: row.class_name,
+      period: row.period,
+      records: row.records || {},
+      timestamp: row.updated_at
+    };
+  }
+  if (table === "attendance") db.attendance = target;
+  else db.behaviors = target;
+}
+
+async function clearCompletedStudentDeleteIntentsFromDelta(removedRows) {
+  if (!Array.isArray(removedRows) || !removedRows.length) return 0;
+  const removed = new Set(removedRows.map(item =>
+    String(item?.class_name || "").trim() + "\u001f" + String(item?.student_name || "").trim()
+  ));
+  const previous = getPendingDeletes().map(item => ({ ...item }));
+  const next = previous.filter(item => {
+    if (item?.table !== "students") return true;
+    const key = String(item?.filters?.class_name || "").trim() + "\u001f" +
+      String(item?.filters?.student_name || "").trim();
+    return !removed.has(key);
+  });
+  const removedCount = previous.length - next.length;
+  if (!removedCount) return 0;
+  const localSaved = setPendingDeletes(next);
+  const durableSaved = await persistOfflineState();
+  if (!localSaved && !durableSaved) {
+    setPendingDeletes(previous);
+    await persistOfflineState();
+    throw new Error("تعذر تثبيت تأكيد الحذف محلياً؛ بقيت نوايا الحذف كما هي.");
+  }
+  return removedCount;
 }
 
 async function loadSystemDataFromCloud() {
@@ -9492,10 +9730,27 @@ async function loadSystemDataFromCloud() {
       }
     }
 
-    const changedTables = nextManifest
+    let scopeRevisionChanged = (!!lastLoadedCloudManifest && (
+      (!!nextManifest?.__sync !== !!lastLoadedCloudManifest?.__sync) ||
+      (!!nextManifest?.__sync && !!lastLoadedCloudManifest?.__sync &&
+        nextManifest.__sync.scope_revision !== lastLoadedCloudManifest.__sync.scope_revision)
+    )) || (!!offlineSnapshotAvailable && !lastLoadedCloudManifest);
+    let changedTables = nextManifest
       ? getChangedAppSyncTables(nextManifest, offlineSnapshotAvailable)
       : [...APP_SYNC_TABLES];
-    const fullSync = changedTables.length === APP_SYNC_TABLES.length;
+    let studentsDelta = null;
+    let attendanceDelta = null;
+    let behaviorsDelta = null;
+    const deltaPlans = {};
+    if (nextManifest && offlineSnapshotAvailable) {
+      for (const table of APP_SYNC_DELTA_TABLES) {
+        if (!changedTables.includes(table)) continue;
+        const plan = getAppSyncDeltaPlan(table, nextManifest, offlineSnapshotAvailable);
+        if (plan && canReadAppDataGatewayTable(table)) deltaPlans[table] = plan;
+      }
+    }
+    let fullSync = changedTables.length === APP_SYNC_TABLES.length &&
+      Object.keys(deltaPlans).length === 0;
 
     if (nextManifest && changedTables.length === 0) {
       cloudWritesBlockedByManifestFailure = false;
@@ -9535,9 +9790,16 @@ async function loadSystemDataFromCloud() {
     // session/lock queue. Each read remains independently paginated and the
     // complete sequence is still bounded by the shared sync timeout.
     let offlineCredentialSnapshot = null;
-    const [classesData, studentsData, teachersData, attendanceData, behaviorsData, settingsData, drData] = await withAppSyncTimeout((async () => {
+    const loadChangedDatasets = async (allowDelta) => {
+      studentsDelta = null;
+      attendanceDelta = null;
+      behaviorsDelta = null;
       const classes = shouldLoad('classes') ? await fetchAllPaginated('classes', 'name') : null;
-      const students = shouldLoad('students') ? await fetchAllPaginated('students', 'class_name, student_name') : null;
+      const students = shouldLoad('students')
+        ? (allowDelta && deltaPlans.students
+          ? (studentsDelta = await fetchAppDataDelta('students', deltaPlans.students), null)
+          : await fetchAllPaginated('students', 'class_name, student_name'))
+        : null;
       // Generic teacher reads return only safe directory metadata. PIN verifiers
       // are fetched separately: all accounts may refresh their own verifier,
       // while only the general administrator may refresh the shared-device directory.
@@ -9550,12 +9812,70 @@ async function loadSystemDataFromCloud() {
           throw new Error("لم تكتمل نسخة تحقق الدخول المصرح بها؛ احتُفظت بيانات الدخول المحلية كما هي.");
         }
       }
-      const attendance = shouldLoad('attendance') ? await fetchAllPaginated('attendance', 'record_key,date_str,class_name,teacher_name,period,records,updated_at') : null;
-      const behaviors = shouldLoad('behaviors') ? await fetchAllPaginated('behaviors', 'record_key,date_str,class_name,teacher_name,period,records,updated_at') : null;
+      const attendance = shouldLoad('attendance')
+        ? (allowDelta && deltaPlans.attendance
+          ? (attendanceDelta = await fetchAppDataDelta('attendance', deltaPlans.attendance), null)
+          : await fetchAllPaginated('attendance', 'record_key,date_str,class_name,teacher_name,period,records,updated_at'))
+        : null;
+      const behaviors = shouldLoad('behaviors')
+        ? (allowDelta && deltaPlans.behaviors
+          ? (behaviorsDelta = await fetchAppDataDelta('behaviors', deltaPlans.behaviors), null)
+          : await fetchAllPaginated('behaviors', 'record_key,date_str,class_name,teacher_name,period,records,updated_at'))
+        : null;
       const settings = shouldLoad('school_settings') ? await fetchAllPaginated('school_settings', 'key,value') : null;
       const dutyReports = shouldLoad('duty_reports') ? await fetchAllPaginated('duty_reports', 'id,date_str,day_num,period,class_name,subject,teacher_name,reported_by,status,reviewed_by,reviewed_at,created_at') : null;
+
+      // A permission/timetable scope may change while full reads are in flight.
+      // Verify it again before any returned arrays are allowed to replace local
+      // state. One full retry below will run under the newly resolved scope.
+      if (nextManifest?.__sync && (scopeRevisionChanged || Object.keys(deltaPlans).length)) {
+        const verifiedManifest = await fetchAppSyncManifest();
+        const verifiedRevision = verifiedManifest?.__sync?.scope_revision;
+        if (!isAppSyncCursor(verifiedRevision) ||
+            verifiedRevision !== nextManifest.__sync.scope_revision) {
+          scopeRevisionChanged = true;
+          const error = new Error("تغير نطاق الصلاحيات أثناء المزامنة؛ يجب إعادة تحميل البيانات ضمن النطاق الجديد.");
+          error.code = "APP_SYNC_SCOPE_CHANGED";
+          throw error;
+        }
+      }
       return [classes, students, teachers, attendance, behaviors, settings, dutyReports];
-    })(), APP_SYNC_TABLES_TIMEOUT_MS, 'تأخر تحميل بيانات المدرسة من الخادم.', 'APP_SYNC_TABLES_TIMEOUT');
+    };
+
+    let loadedDatasets;
+    try {
+      loadedDatasets = await withAppSyncTimeout(
+        loadChangedDatasets(true),
+        APP_SYNC_TABLES_TIMEOUT_MS,
+        'تأخر تحميل بيانات المدرسة من الخادم.',
+        'APP_SYNC_TABLES_TIMEOUT'
+      );
+    } catch (deltaError) {
+      const scopeChanged = ["APP_SYNC_SCOPE_CHANGED", "APP_SYNC_CURSOR_INVALID"].includes(String(deltaError?.code || ""));
+      if (!scopeChanged) throw deltaError;
+      scopeRevisionChanged = true;
+
+      // Never apply a partial delta or a full snapshot captured across two
+      // authorization scopes. Refresh the metadata and re-read every sensitive
+      // dataset under the new server-derived permissions before local replacement.
+      nextManifest = await fetchAppSyncManifest();
+      if (!nextManifest?.__sync) throw deltaError;
+      scopeRevisionChanged = true;
+      changedTables = [...new Set([
+        ...getChangedAppSyncTables(nextManifest, offlineSnapshotAvailable),
+        ...APP_SYNC_DELTA_TABLES
+      ])];
+      Object.keys(deltaPlans).forEach(table => delete deltaPlans[table]);
+      fullSync = changedTables.length === APP_SYNC_TABLES.length;
+      loadedDatasets = await withAppSyncTimeout(
+        loadChangedDatasets(false),
+        APP_SYNC_TABLES_TIMEOUT_MS,
+        'تأخر تحميل البيانات بعد تغير صلاحيات الوصول.',
+        'APP_SYNC_TABLES_TIMEOUT'
+      );
+    }
+
+    const [classesData, studentsData, teachersData, attendanceData, behaviorsData, settingsData, drData] = loadedDatasets;
 
     console.info('[AUTH_TRACE] sync:tables-loaded', { changedTables, fullSync });
 
@@ -9564,7 +9884,8 @@ async function loadSystemDataFromCloud() {
     // keep the previous local snapshot intact; never interpret it as deletions.
     const rosterReadExpected = isGeneralAdminUser(activeUser) || activeUser?.type === 'teacher';
     const loadedClassCount = shouldLoad('classes') ? classesData.length : (db.classes || []).length;
-    if (shouldLoad('students') && rosterReadExpected && loadedClassCount > 0 && studentsData.length === 0) {
+    if (shouldLoad('students') && !studentsDelta && !scopeRevisionChanged &&
+        rosterReadExpected && loadedClassCount > 0 && studentsData.length === 0) {
       throw new Error('لم تصل أسماء الطلاب من الخادم؛ احتفظ النظام بالقائمة المحلية ولم يغيّر أي سجل غياب أو سلوك.');
     }
     if (shouldLoad('teachers') && teachersData.length === 0 &&
@@ -9592,7 +9913,11 @@ async function loadSystemDataFromCloud() {
       dutyModule: db.dutyModule ? { ...db.dutyModule } : db.dutyModule
     };
 
-    if (shouldLoad('students')) {
+    if (studentsDelta) {
+      console.info('[AUTH_TRACE] sync:student-delete-intents:delta-start');
+      await clearCompletedStudentDeleteIntentsFromDelta(studentsDelta.removed);
+      console.info('[AUTH_TRACE] sync:student-delete-intents:delta-done');
+    } else if (shouldLoad('students') && !scopeRevisionChanged) {
       console.info('[AUTH_TRACE] sync:student-delete-intents:start');
       await clearCompletedStudentDeleteIntentsFromCloud(studentsData);
       console.info('[AUTH_TRACE] sync:student-delete-intents:done');
@@ -9612,7 +9937,14 @@ async function loadSystemDataFromCloud() {
       console.info('[AUTH_TRACE] sync:map-classes:done', { count: db.classes.length });
     }
 
-    if (shouldLoad('students')) {
+    if (studentsDelta) {
+      console.info('[AUTH_TRACE] sync:map-students-delta:start');
+      applyStudentRosterDelta(studentsDelta);
+      console.info('[AUTH_TRACE] sync:map-students-delta:done', {
+        rows: studentsDelta.rows.length,
+        removed: studentsDelta.removed.length
+      });
+    } else if (shouldLoad('students')) {
       console.info('[AUTH_TRACE] sync:map-students:start');
       db.students = {};
       studentsData.forEach(r => {
@@ -9700,7 +10032,14 @@ async function loadSystemDataFromCloud() {
         }));
     }
 
-    if (shouldLoad('attendance')) {
+    if (attendanceDelta) {
+      console.info('[AUTH_TRACE] sync:map-attendance-delta:start');
+      applyAttendanceBehaviorDelta('attendance', attendanceDelta);
+      console.info('[AUTH_TRACE] sync:map-attendance-delta:done', {
+        rows: attendanceDelta.rows.length,
+        deleted: attendanceDelta.deleted_record_keys.length
+      });
+    } else if (shouldLoad('attendance')) {
       db.attendance = {};
       for (const r of attendanceData) {
         const newKey = r.record_key;
@@ -9717,7 +10056,14 @@ async function loadSystemDataFromCloud() {
       }
     }
 
-    if (shouldLoad('behaviors')) {
+    if (behaviorsDelta) {
+      console.info('[AUTH_TRACE] sync:map-behaviors-delta:start');
+      applyAttendanceBehaviorDelta('behaviors', behaviorsDelta);
+      console.info('[AUTH_TRACE] sync:map-behaviors-delta:done', {
+        rows: behaviorsDelta.rows.length,
+        deleted: behaviorsDelta.deleted_record_keys.length
+      });
+    } else if (shouldLoad('behaviors')) {
       db.behaviors = {};
       for (const r of behaviorsData) {
         const newKey = r.record_key;
@@ -9782,6 +10128,20 @@ async function loadSystemDataFromCloud() {
     console.warn('[AUTH_TRACE] sync:caught-error', { message: e?.message || String(e), code: e?.code || null });
     cloudDataLoadState = 'failed';
     console.error('Cloud load failed:', e);
+    if (scopeRevisionChanged) {
+      // Do not restore a snapshot from an authorization scope that the server
+      // has already invalidated. Keep the durable offline snapshot and dirty
+      // queues untouched, but hide the sensitive in-memory datasets and block
+      // uploads until a complete refresh under the current scope succeeds.
+      cloudWritesBlockedByManifestFailure = true;
+      db.classes = [];
+      db.students = {};
+      db.attendance = {};
+      db.behaviors = {};
+      cloudDataLoadState = 'failed';
+      updateSyncStatus(false, "تغير نطاق الصلاحيات وتعذر تحديث البيانات كاملة؛ أُخفيت البيانات القديمة مؤقتاً وحُفظت التعديلات المحلية دون رفعها.");
+      return false;
+    }
     const saved = localStorage.getItem('abuDujana_db_v30');
     if (offlineSnapshotAvailable || saved) {
       try {
