@@ -4380,17 +4380,15 @@
       ? '@page{size:297mm 210mm;margin:4.5mm;}'
       : '@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:'+margin+';}';
     var screenRules = '@media screen{html,body{margin:0!important;padding:0!important;background:#e2e8f0!important;min-height:100%!important;}body{overflow-y:auto!important;overflow-x:hidden!important;padding:68px 12px 20px!important;box-sizing:border-box!important;}#official-preview-toolbar{position:fixed;z-index:99999;top:0;left:0;right:0;display:flex;gap:10px;align-items:center;justify-content:center;padding:10px;background:#0b192c;color:#fff;font:700 14px Arial,sans-serif;box-shadow:0 2px 8px #0003;}#official-preview-toolbar button{border:1px solid #cbd5e1;border-radius:9px;padding:10px 16px;background:#fff;color:#111827;font-weight:800;}#official-preview-toolbar .close{background:#334155;color:#fff;}#'+ROOT_ID+'{display:block!important;width:'+pageWidth+'!important;min-height:'+pageHeight+'!important;max-width:none!important;background:#fff!important;box-shadow:0 2px 16px #0002!important;}}@media print{#official-preview-toolbar{display:none!important}html,body{background:#fff!important;padding:0!important;margin:0!important;}}';
-    var source = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="'+esc(new URL('.', document.baseURI).href)+'"><title>'+esc(title)+'</title><style>'+pageRules+printCss()+screenRules+'</style><script id="official-pdf-engine" defer src="'+esc(pdfEngineUrl)+'"></script></head><body class="exam-official-print-mode"><div id="official-preview-toolbar" role="toolbar" aria-label="أدوات المعاينة"><strong>'+esc(title)+' | '+esc(printDateRangeLabel(dates))+'</strong><button type="button" id="official-preview-download">تنزيل PDF</button><button type="button" class="close" id="official-preview-close">إغلاق</button></div><main id="'+ROOT_ID+'" class="official-print-root" dir="rtl">'+html+'</main></body></html>';
+    var source = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="'+esc(new URL('.', document.baseURI).href)+'"><title>'+esc(title)+'</title><style>'+pageRules+printCss()+screenRules+'</style><script id="official-pdf-engine" async src="'+esc(pdfEngineUrl)+'"></script></head><body class="exam-official-print-mode"><div id="official-preview-toolbar" role="toolbar" aria-label="أدوات المعاينة"><strong>'+esc(title)+' | '+esc(printDateRangeLabel(dates))+'</strong><button type="button" id="official-preview-download">تنزيل PDF</button><button type="button" class="close" id="official-preview-close">إغلاق</button></div><main id="'+ROOT_ID+'" class="official-print-root" dir="rtl">'+html+'</main></body></html>';
     try {
       popup.document.open();
       popup.document.write(source);
-      popup.document.close();
-      var popupRoot = popup.document.getElementById(ROOT_ID);
       var pdfEngineLoadError = false;
       var pdfEngineLoadDiagnostic = {
         src:pdfEngineUrl,startedAt:Date.now(),loaded:false,failed:false,
         engineType:'pending',popupClosed:false,rootConnected:!!(popupRoot && popupRoot.isConnected),
-        loadMode:'parser-inserted-defer'
+        loadMode:'parser-inserted-async'
       };
       root.__examPrintCenterDiagnostics = root.__examPrintCenterDiagnostics || {};
       root.__examPrintCenterDiagnostics.lastPdfEngineLoad = pdfEngineLoadDiagnostic;
@@ -4400,6 +4398,8 @@
       // about:blank/WebView popup implementations.
       var pdfEngineScript = popup.document.getElementById('official-pdf-engine');
       if (pdfEngineScript) {
+        // Attach listeners before closing the document; an async script can
+        // finish quickly after the parser reaches the end of the written markup.
         pdfEngineScript.onload = function () {
           pdfEngineLoadDiagnostic.loaded = true;
           pdfEngineLoadDiagnostic.engineType = typeof popup.html2pdf;
@@ -4414,8 +4414,11 @@
       } else {
         pdfEngineLoadError = true;
         pdfEngineLoadDiagnostic.failed = true;
-        pdfEngineLoadDiagnostic.error = 'deferred PDF engine script element was not parsed';
+        pdfEngineLoadDiagnostic.error = 'async PDF engine script element was not parsed';
       }
+      popup.document.close();
+      var popupRoot = popup.document.getElementById(ROOT_ID);
+      pdfEngineLoadDiagnostic.rootConnected = !!(popupRoot && popupRoot.isConnected);
       function fitPopupPreview() {
         if (!popupRoot || popup.closed) return;
         var availableWidth = Math.max(240, Number(popup.innerWidth || root.innerWidth || pageWidthPx) - 24);
