@@ -9730,12 +9730,11 @@ async function loadSystemDataFromCloud() {
       }
     }
 
-    let scopeRevisionChanged = !!offlineSnapshotAvailable && (
-      !lastLoadedCloudManifest ||
+    let scopeRevisionChanged = (!!lastLoadedCloudManifest && (
       (!!nextManifest?.__sync !== !!lastLoadedCloudManifest?.__sync) ||
       (!!nextManifest?.__sync && !!lastLoadedCloudManifest?.__sync &&
         nextManifest.__sync.scope_revision !== lastLoadedCloudManifest.__sync.scope_revision)
-    );
+    )) || (!!offlineSnapshotAvailable && !lastLoadedCloudManifest);
     let changedTables = nextManifest
       ? getChangedAppSyncTables(nextManifest, offlineSnapshotAvailable)
       : [...APP_SYNC_TABLES];
@@ -9825,6 +9824,21 @@ async function loadSystemDataFromCloud() {
         : null;
       const settings = shouldLoad('school_settings') ? await fetchAllPaginated('school_settings', 'key,value') : null;
       const dutyReports = shouldLoad('duty_reports') ? await fetchAllPaginated('duty_reports', 'id,date_str,day_num,period,class_name,subject,teacher_name,reported_by,status,reviewed_by,reviewed_at,created_at') : null;
+
+      // A permission/timetable scope may change while full reads are in flight.
+      // Verify it again before any returned arrays are allowed to replace local
+      // state. One full retry below will run under the newly resolved scope.
+      if (nextManifest?.__sync && (scopeRevisionChanged || Object.keys(deltaPlans).length)) {
+        const verifiedManifest = await fetchAppSyncManifest();
+        const verifiedRevision = verifiedManifest?.__sync?.scope_revision;
+        if (!isAppSyncCursor(verifiedRevision) ||
+            verifiedRevision !== nextManifest.__sync.scope_revision) {
+          scopeRevisionChanged = true;
+          const error = new Error("تغير نطاق الصلاحيات أثناء المزامنة؛ يجب إعادة تحميل البيانات ضمن النطاق الجديد.");
+          error.code = "APP_SYNC_SCOPE_CHANGED";
+          throw error;
+        }
+      }
       return [classes, students, teachers, attendance, behaviors, settings, dutyReports];
     };
 
@@ -9838,11 +9852,12 @@ async function loadSystemDataFromCloud() {
       );
     } catch (deltaError) {
       const scopeChanged = ["APP_SYNC_SCOPE_CHANGED", "APP_SYNC_CURSOR_INVALID"].includes(String(deltaError?.code || ""));
-      if (!scopeChanged || !Object.keys(deltaPlans).length) throw deltaError;
+      if (!scopeChanged) throw deltaError;
+      scopeRevisionChanged = true;
 
-      // Never apply a partial delta from an obsolete authorization scope. Refresh
-      // the metadata and re-read every sensitive dataset in full under the new
-      // server-derived permissions before any local dataset is replaced.
+      // Never apply a partial delta or a full snapshot captured across two
+      // authorization scopes. Refresh the metadata and re-read every sensitive
+      // dataset under the new server-derived permissions before local replacement.
       nextManifest = await fetchAppSyncManifest();
       if (!nextManifest?.__sync) throw deltaError;
       scopeRevisionChanged = true;
