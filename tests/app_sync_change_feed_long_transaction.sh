@@ -32,10 +32,11 @@ fi
 
 # Session A writes an event, then deliberately remains open. Its transaction ID
 # is therefore the snapshot xmin while Session B commits a later transaction.
-PGAPPNAME="$app_name" psql -Xq -v ON_ERROR_STOP=1 -c \
+psql -Xq -v ON_ERROR_STOP=1 -c \
   "BEGIN;
    INSERT INTO public.students(class_name, student_name)
    VALUES ('$marker', '$marker-student');
+   SET application_name = '$app_name';
    SELECT pg_sleep(8);
    COMMIT;" >/tmp/app-sync-long-transaction-probe.log 2>&1 &
 long_pid=$!
@@ -69,6 +70,12 @@ first_count="$(psql -XAt -v ON_ERROR_STOP=1 -c \
    )->>'count')::integer")"
 
 if [[ ! "$first_cursor" =~ ^[0-9]{1,20}:[0-9]{1,20}:[0-9]{0,20}(,[0-9]{1,20})*$ || "$first_count" -ne 1 ]]; then
+  echo "First page diagnostics: count=$first_count cursor=$first_cursor" >&2
+  psql -XAt -v ON_ERROR_STOP=1 -c \
+    "SELECT transaction_id::text, table_name, operation, new_student_name
+       FROM private.app_sync_changes_v2
+      WHERE old_class_name = '$marker' OR new_class_name = '$marker'
+      ORDER BY transaction_id, id" >&2 || true
   echo "The feed did not defer exactly the in-flight transaction while returning the later committed row." >&2
   exit 1
 fi
