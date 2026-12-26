@@ -683,7 +683,7 @@ function getTeacherGradingReleaseGroupId(teacherObj) {
   const directoryGroup = String(teacherObj?.directoryGroup || '').trim();
   const subject = normalizeTeacherExamSubject(teacherObj?.subject);
   const explicit = getTeacherDirectorySubjectClassification(subject);
-  if (explicit) {
+  if (explicit && !(explicit.groupId === 'science-unclassified' && ['science-physics','science-chemistry','science-biology','science-environmental'].includes(directoryGroup))) {
     return ['science-physics','science-chemistry','science-biology','science-environmental'].includes(explicit.groupId)
       ? 'science' : explicit.groupId;
   }
@@ -739,8 +739,9 @@ function getTeacherGradingReleaseSubjectKeys(teacherObj, options = {}) {
   const subject = normalizeTeacherExamSubject(teacherObj?.subject);
   if (groupId === 'science') {
     // Keep persisted cohort IDs compatible, but match only actual correction specialties.
-    if (subject === 'الأحياء') return ['الأحياء','العلوم البيئية'];
-    if (subject === 'الفيزياء' || subject === 'الكيمياء') return [subject];
+    const specialty = ['الفيزياء','الكيمياء','الأحياء','العلوم البيئية'].includes(subject) ? subject : ({'science-physics':'الفيزياء','science-chemistry':'الكيمياء','science-biology':'الأحياء','science-environmental':'العلوم البيئية'})[teacherObj?.directoryGroup];
+    if (specialty === 'الأحياء') return ['الأحياء','العلوم البيئية'];
+    if (specialty === 'الفيزياء' || specialty === 'الكيمياء') return [specialty];
     return [];
   }
 
@@ -977,7 +978,7 @@ const ConstraintValidator = {
   getBlockedKeys(subject, directoryGroup) {
     const normalizedSubject = normalizeTeacherExamSubject(subject);
     const explicit = getTeacherDirectorySubjectClassification(normalizedSubject);
-    const group = explicit?.groupId || String(directoryGroup || '').trim();
+    const group = explicit?.groupId === 'science-unclassified' && ['science-physics','science-chemistry','science-biology','science-environmental'].includes(String(directoryGroup || '').trim()) ? String(directoryGroup).trim() : (explicit?.groupId || String(directoryGroup || '').trim());
     const normalizedSubjectToken = normalizeArabicExamToken(subject);
     const isMathTeacher = group === 'math' || normalizedSubjectToken.includes('رياضيات');
     const scienceKeys = ['العلوم','الفيزياء','الكيمياء','الأحياء','العلوم البيئية'];
@@ -1297,7 +1298,7 @@ const ConstraintValidator = {
           const isCombinedScienceEvent = subjectKey === 'العلوم' ||
             subjectKey === 'العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)';
           const groupMeta = EXAM_GRADING_RELEASE_GROUP_META[group.groupId];
-          const groupSubjectMatchKeys = legacyBiologyOnly ? [subjectKey] :
+          const groupSubjectMatchKeys = group.groupId === 'science' ? [subjectKey] : legacyBiologyOnly ? [subjectKey] :
             (group.groupId === 'science-biology' ||
               (isCombinedScienceEvent && isNamedScienceGroup)
               ? (groupMeta?.matchSubjects || subjectMatchKeys).map(normalizeKey)
