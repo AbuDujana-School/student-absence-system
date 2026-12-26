@@ -96,7 +96,7 @@ const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=2026
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261224-floor-monitor-reserve-checklist-1';
 const reserveManagerScriptHref = './exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1';
 const pdfEngineScriptHref = './assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261226-bounded-font-pdf-5';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261226-inline-local-fonts-pdf-6';
 const pdfEngine = fs.readFileSync('assets/vendor/html2pdf.bundle.min.js', 'utf8');
 const pdfEngineLicense = fs.readFileSync('assets/vendor/html2pdf.LICENSE', 'utf8');
 const pdfThirdPartyLicenses = fs.readFileSync('assets/vendor/html2pdf.bundle.min.js.LICENSE.txt', 'utf8');
@@ -104,7 +104,7 @@ assert.ok(html.includes(pdfEngineScriptHref) && sw.includes(pdfEngineScriptHref)
   pdfEngine.length > 500000 && pdfEngine.includes('html2pdf') &&
   pdfEngineLicense.includes('MIT License') && pdfThirdPartyLicenses.includes('MIT License'),
   'The local PDF engine and its license notices must be complete, loaded before Print Center, and precached for offline use.');
-assert.ok(officialPrintCenterScriptHref.endsWith('20261226-bounded-font-pdf-5') &&
+assert.ok(officialPrintCenterScriptHref.endsWith('20261226-inline-local-fonts-pdf-6') &&
   officialPrintCenter.includes("root.addEventListener('touchend',dispatchPrintCenterTouch") &&
   officialPrintCenter.includes("root.addEventListener('pointerup'") &&
   officialPrintCenter.includes("if (officialAction) return;") &&
@@ -120,6 +120,13 @@ assert.ok(officialPrintCenterScriptHref.endsWith('20261226-bounded-font-pdf-5') 
   officialPrintCenter.includes("var boundedFontPromise = new Promise(function (resolve)") &&
   officialPrintCenter.includes("fontWaitTimedOut = true") &&
   officialPrintCenter.includes("Promise.resolve(boundedFontPromise).then(function ()") &&
+  officialPrintCenter.includes("var pdfFontPreparationPromise = (function () {") &&
+  officialPrintCenter.includes("function bufferToBase64(buffer)") &&
+  officialPrintCenter.includes("data:font/woff2;base64,' + bufferToBase64(buffer)") &&
+  officialPrintCenter.includes("popup.document.fonts.load") &&
+  officialPrintCenter.includes("pdfFontPreparationDiagnostic.ready = true") &&
+  officialPrintCenter.includes("pdfFontPreparationDiagnostic.ready === true") &&
+  officialPrintCenter.includes("explicitFontPreparation") &&
   officialPrintCenter.includes("لم يتم تنزيل ملف فارغ") &&
   officialPrintCenter.includes("function downloadOfficialPdfFromSnapshot(kind, existingFrame, snapshotDates, snapshotHtml)") &&
   officialPrintCenter.includes("previewOfficialPopupFromSnapshot(kind,dates,snapshotHtml,true)") &&
@@ -536,7 +543,7 @@ assert.ok(html.includes('src="' + interactiveEditorScriptHref + '"'),
 assert.ok(sw.includes("'" + interactiveEditorScriptHref + "'") &&
   sw.includes("'" + officialPrintCenterScriptHref + "'"),
   'The Service Worker must precache the exact versioned editor and print assets loaded by Exam Control');
-assert.match(sw, /const CACHE_NAME = 'abudujana-app-v400';/,
+assert.match(sw, /const CACHE_NAME = 'abudujana-app-v401';/,
   'The app-shell cache must advance when versioned Exam Control assets change');
 assert.ok(html.includes('لجنتين أو أكثر في اليوم نفسه') &&
   html.includes('التوزيع الجديد لا يسمح بهذا الاستثناء'),
@@ -1525,7 +1532,7 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v400['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v401['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
 assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v254['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
@@ -1944,7 +1951,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261225-five-minute-hom
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v400['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v401['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 
