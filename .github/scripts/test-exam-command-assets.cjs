@@ -96,7 +96,7 @@ const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=2026
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261224-floor-monitor-reserve-checklist-1';
 const reserveManagerScriptHref = './exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1';
 const pdfEngineScriptHref = './assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261225-viewer-correction-days-1';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261226-pdf-margin-realm-3';
 const pdfEngine = fs.readFileSync('assets/vendor/html2pdf.bundle.min.js', 'utf8');
 const pdfEngineLicense = fs.readFileSync('assets/vendor/html2pdf.LICENSE', 'utf8');
 const pdfThirdPartyLicenses = fs.readFileSync('assets/vendor/html2pdf.bundle.min.js.LICENSE.txt', 'utf8');
@@ -104,7 +104,7 @@ assert.ok(html.includes(pdfEngineScriptHref) && sw.includes(pdfEngineScriptHref)
   pdfEngine.length > 500000 && pdfEngine.includes('html2pdf') &&
   pdfEngineLicense.includes('MIT License') && pdfThirdPartyLicenses.includes('MIT License'),
   'The local PDF engine and its license notices must be complete, loaded before Print Center, and precached for offline use.');
-assert.ok(officialPrintCenterScriptHref.endsWith('20261225-viewer-correction-days-1') &&
+assert.ok(officialPrintCenterScriptHref.endsWith('20261226-pdf-margin-realm-3') &&
   officialPrintCenter.includes("root.addEventListener('touchend',dispatchPrintCenterTouch") &&
   officialPrintCenter.includes("root.addEventListener('pointerup'") &&
   officialPrintCenter.includes("if (officialAction) return;") &&
@@ -159,6 +159,12 @@ assert.match(officialPrintCenter, /link\.download = officialPdfFilename\(kind,da
   'Official PDF output must use a deterministic report filename and an actual download link.');
 assert.doesNotMatch(officialPrintCenter, /\.print\(\)/,
   'Official print and preview actions must not delegate PDF creation to native window.print().');
+
+assert.ok(officialPrintCenter.includes("assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1") &&
+  officialPrintCenter.includes("var framePdfEngine = doc.defaultView && doc.defaultView.html2pdf") &&
+  officialPrintCenter.includes("engineContext:'report-iframe'") &&
+  officialPrintCenter.includes("framePdfEngine().set(options).from(printableRoot).outputPdf('blob')"),
+  'Official PDF rendering must execute the existing local PDF engine in the same document as the unchanged report HTML and CSS');
 const specialCommitteeScriptHref = './exam-command-special-committee.js?v=20261218-special-session-overlap-3';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
@@ -1076,6 +1082,16 @@ assert.ok(!html.includes("normalizeExamDutyDate(current.date) === normalizeExamD
 assert.ok(html.includes('function openSwapModal(') && html.includes('function commitDutyExchange(') &&
   html.includes('function getDutyExchangeEligibilityError(') && html.includes('function openDutyExchangeModal('),
   'Dialog open/commit and final eligibility checks must remain in the main application');
+
+const replacementToastIndex = html.indexOf('تعذر الاستبدال بسبب:');
+const replacementValidationIndex = html.lastIndexOf('if (!state.lastValidation?.ok)', replacementToastIndex);
+const capturedValidationIndex = html.indexOf('const failedValidation = state.lastValidation', replacementValidationIndex);
+const restoredSnapshotIndex = html.indexOf('restoreDutyEditSnapshot(snapshot)', replacementValidationIndex);
+assert.ok(replacementToastIndex >= 0 && replacementValidationIndex >= 0 &&
+  capturedValidationIndex > replacementValidationIndex &&
+  restoredSnapshotIndex > capturedValidationIndex &&
+  html.indexOf('failedValidation.violations', capturedValidationIndex) < restoredSnapshotIndex,
+  'A rejected monitor replacement must display the exact final-validation violations captured before rollback');
 assert.ok(!dialogViews.includes('StorageManager.save(') && !dialogViews.includes('function commitDutyExchange(') &&
   !dialogViews.includes('function openSwapModal(') && !dialogViews.includes('function runDistribution('),
   'Dialog views must not absorb persistence, authorization actions or allocation orchestration');
@@ -1797,7 +1813,7 @@ assert.ok(sw.includes(officialPrintCenterScriptHref),
   'The Service Worker must precache the official print center');
 assert.ok(officialPrintCenter.includes("var frame = existingFrame || document.createElement('iframe')") &&
   officialPrintCenter.includes("frame.srcdoc = frameSource") &&
-  officialPrintCenter.includes("root.html2pdf().set(options).from(printableRoot).outputPdf('blob')") &&
+  officialPrintCenter.includes("framePdfEngine().set(options).from(printableRoot).outputPdf('blob')") &&
   officialPrintCenter.includes("link.download = officialPdfFilename(kind,dates)") &&
   officialPrintCenter.includes("schedulePdfFrameFallback(1200)") &&
   officialPrintCenter.includes("size:A4 "),

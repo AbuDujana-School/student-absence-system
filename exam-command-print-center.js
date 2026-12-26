@@ -4505,7 +4505,7 @@
       frameSource = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="' + esc(new URL('.', document.baseURI).href) + '"><title>' +
         esc(documentTitle) + '</title><style>' + pageRules + printCss() + screenRules +
         '#'+ROOT_ID+'{display:block!important;transform:none!important;}#'+ROOT_ID+' .op-page,#'+ROOT_ID+' .om-page,#'+ROOT_ID+' .os-page,#'+ROOT_ID+' .oh-page,#'+ROOT_ID+' .summary-page,#'+ROOT_ID+' .release-page,#'+ROOT_ID+' .cr-page{break-inside:avoid;page-break-inside:avoid;}' +
-        '</style></head><body class="exam-official-print-mode"><main id="' + ROOT_ID + '" class="official-print-root" dir="rtl">' +
+        '</style><script src="' + esc(new URL('./assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1', document.baseURI).href) + '"></script></head><body class="exam-official-print-mode"><main id="' + ROOT_ID + '" class="official-print-root" dir="rtl">' +
         reportHtml + '</main></body></html>';
       frame.title = 'مستند الاختبارات الرسمي لإنشاء PDF';
       frame.setAttribute('aria-hidden','true');
@@ -4513,7 +4513,7 @@
       document.body.appendChild(frame);
     }
 
-    var finished = false, pollTimer = null, timeoutTimer = null, fallbackTimer = null, fallbackAttempts = 0;
+    var started = false, finished = false, pollTimer = null, timeoutTimer = null, fallbackTimer = null, fallbackAttempts = 0;
     function cleanup() {
       if (pollTimer !== null) root.clearInterval(pollTimer);
       if (timeoutTimer !== null) root.clearTimeout(timeoutTimer);
@@ -4528,7 +4528,7 @@
       notify(message,'error');
     }
     function writePdfFrameFallback() {
-      if (!ownedFrame || finished || fallbackAttempts >= 2) return false;
+      if (!ownedFrame || started || finished || fallbackAttempts >= 2) return false;
       var fallbackDocument = null;
       try { fallbackDocument = frame.contentDocument; } catch (_) {}
       if (!fallbackDocument) return false;
@@ -4555,7 +4555,7 @@
       }
     }
     function schedulePdfFrameFallback(delay) {
-      if (!ownedFrame || finished || fallbackTimer !== null || fallbackAttempts >= 2) return;
+      if (!ownedFrame || started || finished || fallbackTimer !== null || fallbackAttempts >= 2) return;
       fallbackTimer = root.setTimeout(function () {
         fallbackTimer = null;
         if (finished || writePdfFrameFallback()) return;
@@ -4563,14 +4563,42 @@
       },delay);
     }
     function startPdfWhenReady() {
-      if (finished) return;
+      if (started || finished) return;
       var doc = null, printableRoot = null;
       try {
         doc = frame.contentDocument;
         printableRoot = doc && doc.getElementById(ROOT_ID);
       } catch (_) {}
       if (!doc || doc.readyState === 'loading' || !printableRoot || !printableRoot.children.length) return;
-      finished = true;
+      var framePdfEngine = doc.defaultView && doc.defaultView.html2pdf;
+      if (typeof framePdfEngine !== 'function') return;
+      started = true;
+      root.__examPrintCenterDiagnostics = root.__examPrintCenterDiagnostics || {};
+      root.__examPrintCenterDiagnostics.lastPdfFrameCapture = {
+        kind:kind,
+        engineContext:'report-iframe',
+        sameDocument:printableRoot.ownerDocument === doc,
+        htmlLength:String(printableRoot.outerHTML || '').length,
+        textLength:String(printableRoot.textContent || '').trim().length,
+        rootWidth:Math.max(printableRoot.scrollWidth || 0, printableRoot.clientWidth || 0),
+        rootHeight:Math.max(printableRoot.scrollHeight || 0, printableRoot.clientHeight || 0),
+        pageCount:printableRoot.querySelectorAll('.op-page,.om-page,.os-page,.oh-page,.summary-page,.release-page,.cr-page').length,
+        matrixSnapshot:kind === 'matrix' ? (function () {
+          var firstPage = printableRoot.querySelector('.om-page');
+          var text = String(printableRoot.textContent || '');
+          return {
+            pages:printableRoot.querySelectorAll('.om-page').length,
+            dateHeaders:firstPage
+              ? Array.prototype.slice.call(firstPage.querySelectorAll('thead .day-head')).map(function (header) {
+                  return String(header.textContent || '').trim();
+                })
+              : [],
+            hasGrade12:text.includes('الصفوف: 9 - 10 - 11 - 12'),
+            hasReportTitle:text.includes('كشف توزيع المراقبين'),
+            referenceRows:firstPage ? firstPage.querySelectorAll('.om-reference-table tbody tr').length : 0
+          };
+        })() : null
+      };
       if (pollTimer !== null) { root.clearInterval(pollTimer); pollTimer = null; }
       var fontPromise = doc.fonts && doc.fonts.ready ? doc.fonts.ready : Promise.resolve();
       Promise.resolve(fontPromise).catch(function(){ return null; }).then(function() {
@@ -4579,23 +4607,31 @@
         var previousOrigin = printableRoot.style.transformOrigin;
         printableRoot.style.transform = 'none';
         printableRoot.style.transformOrigin = 'top right';
+        // html2pdf validates margin arrays against the iframe's Array constructor.
+        // Recreate the unchanged values in that same realm to avoid cross-window rejection.
+        var pdfMargin = doc.defaultView.JSON.parse(JSON.stringify(margin));
+        root.__examPrintCenterDiagnostics.lastPdfFrameCapture.marginArrayRealmMatches =
+          !Array.isArray(pdfMargin) || pdfMargin.constructor === doc.defaultView.Array;
+        root.__examPrintCenterDiagnostics.lastPdfFrameCapture.marginValues =
+          Array.isArray(pdfMargin) ? Array.prototype.slice.call(pdfMargin) : pdfMargin;
         var options = {
-          margin:margin,
+          margin:pdfMargin,
           filename:officialPdfFilename(kind,dates),
           image:{type:'jpeg',quality:0.96},
           html2canvas:{
-            // The comprehensive school report may contain many A4 pages.
-            // Use a lower raster density for that document to avoid a massive
-            // full-height canvas on mobile/WebView devices; page size, CSS,
-            // columns, fonts and pagination remain unchanged.
-            scale:kind === 'comprehensive' ? 1.1 : 1.6,
+            // Signature and comprehensive reports may span many A4 pages.
+            // Use a lower raster density for these long documents to avoid an
+            // oversized full-height canvas on mobile/WebView devices; physical
+            // page size, CSS, columns, fonts and pagination remain unchanged.
+            scale:(kind === 'comprehensive' || kind === 'signature') ? 1.1 : 1.6,
             useCORS:true,allowTaint:false,backgroundColor:'#ffffff',
             logging:false,windowWidth:frameWidth,scrollX:0,scrollY:0
           },
           jsPDF:{unit:'mm',format:'a4',orientation:landscape?'landscape':'portrait'},
           pagebreak:{mode:['css','legacy']}
         };
-        return root.html2pdf().set(options).from(printableRoot).outputPdf('blob').then(function(blob) {
+        return framePdfEngine().set(options).from(printableRoot).outputPdf('blob').then(function(blob) {
+          if (finished) return;
           if (!blob || blob.size < 100 || blob.type !== 'application/pdf') {
             throw new Error('لم ينتج محرك PDF ملفاً صالحاً.');
           }
@@ -4608,6 +4644,7 @@
           link.click();
           link.remove();
           root.setTimeout(function(){ URL.revokeObjectURL(url); },60000);
+          finished = true;
           notify('تم إنشاء ملف PDF وتنزيله.','success');
         }).finally(function() {
           printableRoot.style.transform = previousTransform;
@@ -4615,6 +4652,15 @@
           cleanup();
         });
       }).catch(function(error) {
+        if (finished) return;
+        finished = true;
+        root.__examPrintCenterDiagnostics = root.__examPrintCenterDiagnostics || {};
+        root.__examPrintCenterDiagnostics.lastPdfError = {
+          kind:kind,
+          message:String(error && error.message || error),
+          name:String(error && error.name || ''),
+          at:Date.now()
+        };
         cleanup();
         notify('تعذر إنشاء ملف PDF: ' + val(error && error.message || error),'error');
       });
@@ -4629,7 +4675,7 @@
     pollTimer = root.setInterval(startPdfWhenReady,150);
     timeoutTimer = root.setTimeout(function(){
       if (!finished) fail('انتهت مهلة تجهيز ملف PDF. لم يتم تنزيل ملف ناقص.');
-    },kind === 'comprehensive' ? 120000 : 60000);
+    },(kind === 'comprehensive' || kind === 'signature') ? 120000 : 60000);
     startPdfWhenReady();
     return true;
   }

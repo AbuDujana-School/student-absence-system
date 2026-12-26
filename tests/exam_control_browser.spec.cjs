@@ -7116,19 +7116,15 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
   const matrixPdfBytes = fs.readFileSync(matrixPdfPath);
   expect(matrixPdfBytes.subarray(0, 4).toString("ascii")).toBe("%PDF");
   const capturedMatrix = await page.evaluate(() => {
-    const markup = window.__officialPdfCapture || "";
-    if (!markup.includes("om-page") || !markup.includes("om-reference-table")) {
-      throw new Error("The actual html2pdf input did not capture the official Grade 9–12 matrix snapshot.");
+    const capture = window.__examPrintCenterDiagnostics?.lastPdfFrameCapture;
+    const snapshot = capture?.matrixSnapshot;
+    if (capture?.engineContext !== "report-iframe" || !capture.sameDocument) {
+      throw new Error("The PDF engine did not capture the matrix inside its report document.");
     }
-    const doc = new DOMParser().parseFromString(markup, "text/html");
-    const firstPage = doc.querySelector(".om-page");
-    if (!firstPage) throw new Error("The captured PDF source contains no matrix page.");
-    return {
-      pages:doc.querySelectorAll(".om-page").length,
-      dateHeaders:[...firstPage.querySelectorAll("thead .day-head")].map(node => node.textContent.trim()),
-      hasGrade12:doc.body.textContent.includes("الصفوف: 9 - 10 - 11 - 12"),
-      hasReportTitle:doc.body.textContent.includes("كشف توزيع المراقبين")
-    };
+    if (!snapshot || snapshot.pages < 1 || !snapshot.hasReportTitle) {
+      throw new Error("The actual iframe PDF input did not capture the official matrix snapshot.");
+    }
+    return snapshot;
   });
   expect(capturedMatrix.pages).toBe(6);
   expect(capturedMatrix.dateHeaders).toHaveLength(2);
@@ -7334,7 +7330,7 @@ test("mobile preview download button creates and downloads a real PDF", async ({
 });
 
 test("all populated official reports download PDF files on a mobile viewport", async ({ page }) => {
-  test.setTimeout(240000);
+  test.setTimeout(480000);
   await page.setViewportSize({ width:390, height:844 });
   await page.clock.setFixedTime(new Date("2026-12-20T04:00:00.000Z"));
   await openExam(page, { role:"admin", payload:buildPrintCenterPayload(), workspaceMode:false });
@@ -7379,7 +7375,11 @@ test("all populated official reports download PDF files on a mobile viewport", a
   for (const kind of ["timetable","matrix","signature","hours","release","summary","comprehensive"]) {
     const button = page.locator('[data-official-print-kind="' + kind + '"]');
     await expect(button).toBeVisible();
-    const downloadPromise = page.waitForEvent("download", { timeout:30000 });
+    // Large mobile reports (especially the nine-day signature sheet) can
+    // take longer to rasterize than small desktop sheets. Match the renderer's
+    // own 60s / 120s safety limits rather than timing out at 30s.
+    const downloadTimeout = (kind === "comprehensive" || kind === "signature") ? 125000 : 65000;
+    const downloadPromise = page.waitForEvent("download", { timeout:downloadTimeout });
     await button.click();
     let download;
     try {
@@ -7403,6 +7403,15 @@ test("all populated official reports download PDF files on a mobile viewport", a
     const bytes = fs.readFileSync(await download.path());
     expect(bytes.subarray(0,4).toString("ascii"), kind).toBe("%PDF");
     expect(bytes.length, kind).toBeGreaterThan(1000);
+    const frameCapture = await page.evaluate(() => window.__examPrintCenterDiagnostics?.lastPdfFrameCapture || null);
+    expect(frameCapture, kind).not.toBeNull();
+    expect(frameCapture.kind, kind).toBe(kind);
+    expect(frameCapture.engineContext, kind).toBe("report-iframe");
+    expect(frameCapture.sameDocument, kind).toBe(true);
+    expect(frameCapture.htmlLength, kind).toBeGreaterThan(100);
+    expect(frameCapture.textLength, kind).toBeGreaterThan(0);
+    expect(frameCapture.marginArrayRealmMatches, kind).toBe(true);
+    if (kind === "signature") expect(frameCapture.marginValues, kind).toEqual([9,10,9,10]);
     await expect(page.locator('iframe[title="مستند الاختبارات الرسمي لإنشاء PDF"]')).toHaveCount(0, { timeout:15000 });
   }
 });
@@ -26097,28 +26106,54 @@ test("actual-hours print restores legacy Science correction rows and preserves g
   // Verify the PDF produced by the real Print Center download action. This
   // exercises the vendored html2pdf Blob path rather than Playwright page.pdf().
   await page.evaluate(() => {
-    const nativeToDataURL = HTMLCanvasElement.prototype.toDataURL;
-    window.__actualHoursPdfCanvas = { count:0, greenPixels:0 };
-    HTMLCanvasElement.prototype.toDataURL = function (...args) {
-      try {
-        if (this.width && this.height) {
-          const context = this.getContext("2d", { willReadFrequently:true });
-          const pixels = context.getImageData(0,0,this.width,this.height).data;
-          let greenPixels = 0;
-          // Sample the actual html2pdf raster canvas before it is embedded in the PDF.
-          for (let pixel = 0; pixel < this.width * this.height; pixel += 4) {
-            const offset = pixel * 4;
-            if (Math.abs(pixels[offset] - 220) <= 2 &&
-                Math.abs(pixels[offset + 1] - 252) <= 2 &&
-                Math.abs(pixels[offset + 2] - 231) <= 2 &&
-                pixels[offset + 3] > 240) greenPixels++;
-          }
-          window.__actualHoursPdfCanvas.count++;
-          window.__actualHoursPdfCanvas.greenPixels += greenPixels;
-        }
-      } catch (_) {}
-      return nativeToDataURL.apply(this,args);
+    const capture = window.__actualHoursPdfCanvas = {
+      count:0, greenPixels:0, iframePatched:false
     };
+    const patchFrameCanvas = frame => {
+      const frameWindow = frame.contentWindow;
+      const FrameCanvas = frameWindow && frameWindow.HTMLCanvasElement;
+      if (!FrameCanvas) throw new Error("PDF report iframe canvas API is unavailable");
+      const prototype = FrameCanvas.prototype;
+      if (prototype.__actualHoursPdfCapturePatched) return;
+      const nativeToDataURL = prototype.toDataURL;
+      Object.defineProperty(prototype, "__actualHoursPdfCapturePatched", { value:true });
+      prototype.toDataURL = function (...args) {
+        try {
+          if (this.width && this.height) {
+            const context = this.getContext("2d", { willReadFrequently:true });
+            const pixels = context.getImageData(0,0,this.width,this.height).data;
+            let greenPixels = 0;
+            // Sample the actual iframe html2pdf raster canvas before PDF embedding.
+            for (let pixel = 0; pixel < this.width * this.height; pixel += 4) {
+              const offset = pixel * 4;
+              if (Math.abs(pixels[offset] - 220) <= 2 &&
+                  Math.abs(pixels[offset + 1] - 252) <= 2 &&
+                  Math.abs(pixels[offset + 2] - 231) <= 2 &&
+                  pixels[offset + 3] > 240) greenPixels++;
+            }
+            capture.count++;
+            capture.greenPixels += greenPixels;
+          }
+        } catch (_) {}
+        return nativeToDataURL.apply(this,args);
+      };
+      capture.iframePatched = true;
+    };
+    const watchFrame = frame => {
+      if (frame.title !== "مستند الاختبارات الرسمي لإنشاء PDF") return;
+      frame.addEventListener("load", () => patchFrameCanvas(frame), { once:true });
+    };
+    const observer = new MutationObserver(records => {
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          if (node.nodeType !== Node.ELEMENT_NODE) continue;
+          if (node.tagName === "IFRAME") watchFrame(node);
+          node.querySelectorAll("iframe").forEach(watchFrame);
+        }
+      }
+    });
+    observer.observe(document.body, { childList:true, subtree:true });
+    window.__actualHoursPdfObserver = observer;
   });
   const actualHoursDownloadPromise = page.waitForEvent("download", { timeout:60000 });
   await page.locator('[data-official-print-kind="hours"]').click();
@@ -26128,7 +26163,11 @@ test("actual-hours print restores legacy Science correction rows and preserves g
   expect(actualHoursPdf.subarray(0,4).toString("ascii")).toBe("%PDF");
   expect(actualHoursPdf.length).toBeGreaterThan(1000);
   expect(actualHoursPdf.toString("latin1")).toMatch(/\/Subtype\s*\/Image\b/);
-  const actualCanvas = await page.evaluate(() => window.__actualHoursPdfCanvas);
+  const actualCanvas = await page.evaluate(() => {
+    window.__actualHoursPdfObserver?.disconnect();
+    return window.__actualHoursPdfCanvas;
+  });
+  expect(actualCanvas.iframePatched, "the report iframe canvas must be instrumented").toBe(true);
   expect(actualCanvas.count, "html2pdf must rasterize the actual correction-hours report").toBeGreaterThan(0);
   expect(actualCanvas.greenPixels,
     "The actual raster canvas embedded by html2pdf must contain the correction green").toBeGreaterThan(0);
