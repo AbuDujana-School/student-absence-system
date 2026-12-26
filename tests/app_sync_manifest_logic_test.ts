@@ -155,7 +155,8 @@ Deno.test("cloud refresh uses a manifest gate and guards every full-table reques
   assert(load.includes("loadChangedDatasets(true)") && load.includes("loadChangedDatasets(false)"),
     "The sync loader must use delta mode first and a full sensitive-data fallback after scope invalidation");
   assert(load.includes("scopeRevisionChanged = true") &&
-    load.includes("!scopeRevisionChanged && rosterReadExpected"),
+    load.includes("!studentsDelta && !scopeRevisionChanged &&") &&
+    load.includes("rosterReadExpected && loadedClassCount > 0 && studentsData.length === 0"),
     "A changed scope must permit an authoritative empty roster and clear stale local class data");
   assert(load.includes("shouldLoad('students') && !scopeRevisionChanged"),
     "Student delete intents must not be reconciled against a newly reduced permission scope");
