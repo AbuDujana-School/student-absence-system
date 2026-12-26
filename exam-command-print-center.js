@@ -4706,6 +4706,10 @@
     }
     var access = accessGate(kind);
     if (!access.ok) { notify(access.message,'error'); return false; }
+    // Keep a direct-print validation as well as the shared preview validation;
+    // all selected dates must remain real calendar dates before any popup opens.
+    if (kind === 'signature' && !canPrintSignatureDates(dates)) return false;
+    if (kind === 'comprehensive' && !canPrintSignatureDates(dates)) return false;
     if (printing) {
       notify('يجري حالياً تجهيز ملف PDF آخر. انتظر اكتماله ثم أعد المحاولة.');
       return false;
