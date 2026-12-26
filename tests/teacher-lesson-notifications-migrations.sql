@@ -111,7 +111,7 @@ BEGIN
 END $settings_grants$;
 
 SET ROLE service_role;
-DO $
+DO $notification_config_test$
 DECLARE
   config jsonb;
 BEGIN
@@ -142,7 +142,7 @@ BEGIN
   IF config->>'notifications_enabled' IS DISTINCT FROM 'true' THEN
     RAISE EXCEPTION 'The server-only RPC did not return the enabled notification switch';
   END IF;
-END $$;
+END $notification_config_test$;
 RESET ROLE;
 
 INSERT INTO public.teacher_lesson_notification_events (
