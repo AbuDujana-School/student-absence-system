@@ -7342,7 +7342,7 @@ test("all populated official reports download PDF files on a mobile viewport", a
   test.setTimeout(480000);
   await page.setViewportSize({ width:390, height:844 });
   await page.clock.setFixedTime(new Date("2026-12-20T04:00:00.000Z"));
-  await openExam(page, { role:"admin", payload:buildPrintCenterPayload(), workspaceMode:false });
+  const calls = await openExam(page, { role:"admin", payload:buildPrintCenterPayload(), workspaceMode:false });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout:15000 });
   // Verify the correction decision was loaded from the official fixture before
   // opening Print Center; never mutate unsaved UI state to satisfy a print test.
