@@ -9727,10 +9727,22 @@ async function loadSystemDataFromCloud() {
       }
     }
 
-    const changedTables = nextManifest
+    let changedTables = nextManifest
       ? getChangedAppSyncTables(nextManifest, offlineSnapshotAvailable)
       : [...APP_SYNC_TABLES];
-    const fullSync = changedTables.length === APP_SYNC_TABLES.length;
+    let studentsDelta = null;
+    let attendanceDelta = null;
+    let behaviorsDelta = null;
+    const deltaPlans = {};
+    if (nextManifest && offlineSnapshotAvailable) {
+      for (const table of APP_SYNC_DELTA_TABLES) {
+        if (!changedTables.includes(table)) continue;
+        const plan = getAppSyncDeltaPlan(table, nextManifest, offlineSnapshotAvailable);
+        if (plan) deltaPlans[table] = plan;
+      }
+    }
+    let fullSync = changedTables.length === APP_SYNC_TABLES.length &&
+      Object.keys(deltaPlans).length === 0;
 
     if (nextManifest && changedTables.length === 0) {
       cloudWritesBlockedByManifestFailure = false;
@@ -9770,9 +9782,16 @@ async function loadSystemDataFromCloud() {
     // session/lock queue. Each read remains independently paginated and the
     // complete sequence is still bounded by the shared sync timeout.
     let offlineCredentialSnapshot = null;
-    const [classesData, studentsData, teachersData, attendanceData, behaviorsData, settingsData, drData] = await withAppSyncTimeout((async () => {
+    const loadChangedDatasets = async (allowDelta) => {
+      studentsDelta = null;
+      attendanceDelta = null;
+      behaviorsDelta = null;
       const classes = shouldLoad('classes') ? await fetchAllPaginated('classes', 'name') : null;
-      const students = shouldLoad('students') ? await fetchAllPaginated('students', 'class_name, student_name') : null;
+      const students = shouldLoad('students')
+        ? (allowDelta && deltaPlans.students
+          ? (studentsDelta = await fetchAppDataDelta('students', deltaPlans.students), null)
+          : await fetchAllPaginated('students', 'class_name, student_name'))
+        : null;
       // Generic teacher reads return only safe directory metadata. PIN verifiers
       // are fetched separately: all accounts may refresh their own verifier,
       // while only the general administrator may refresh the shared-device directory.
@@ -9785,12 +9804,53 @@ async function loadSystemDataFromCloud() {
           throw new Error("لم تكتمل نسخة تحقق الدخول المصرح بها؛ احتُفظت بيانات الدخول المحلية كما هي.");
         }
       }
-      const attendance = shouldLoad('attendance') ? await fetchAllPaginated('attendance', 'record_key,date_str,class_name,teacher_name,period,records,updated_at') : null;
-      const behaviors = shouldLoad('behaviors') ? await fetchAllPaginated('behaviors', 'record_key,date_str,class_name,teacher_name,period,records,updated_at') : null;
+      const attendance = shouldLoad('attendance')
+        ? (allowDelta && deltaPlans.attendance
+          ? (attendanceDelta = await fetchAppDataDelta('attendance', deltaPlans.attendance), null)
+          : await fetchAllPaginated('attendance', 'record_key,date_str,class_name,teacher_name,period,records,updated_at'))
+        : null;
+      const behaviors = shouldLoad('behaviors')
+        ? (allowDelta && deltaPlans.behaviors
+          ? (behaviorsDelta = await fetchAppDataDelta('behaviors', deltaPlans.behaviors), null)
+          : await fetchAllPaginated('behaviors', 'record_key,date_str,class_name,teacher_name,period,records,updated_at'))
+        : null;
       const settings = shouldLoad('school_settings') ? await fetchAllPaginated('school_settings', 'key,value') : null;
       const dutyReports = shouldLoad('duty_reports') ? await fetchAllPaginated('duty_reports', 'id,date_str,day_num,period,class_name,subject,teacher_name,reported_by,status,reviewed_by,reviewed_at,created_at') : null;
       return [classes, students, teachers, attendance, behaviors, settings, dutyReports];
-    })(), APP_SYNC_TABLES_TIMEOUT_MS, 'تأخر تحميل بيانات المدرسة من الخادم.', 'APP_SYNC_TABLES_TIMEOUT');
+    };
+
+    let loadedDatasets;
+    try {
+      loadedDatasets = await withAppSyncTimeout(
+        loadChangedDatasets(true),
+        APP_SYNC_TABLES_TIMEOUT_MS,
+        'تأخر تحميل بيانات المدرسة من الخادم.',
+        'APP_SYNC_TABLES_TIMEOUT'
+      );
+    } catch (deltaError) {
+      const scopeChanged = ["APP_SYNC_SCOPE_CHANGED", "APP_SYNC_CURSOR_INVALID"].includes(String(deltaError?.code || ""));
+      if (!scopeChanged || !Object.keys(deltaPlans).length) throw deltaError;
+
+      // Never apply a partial delta from an obsolete authorization scope. Refresh
+      // the metadata and re-read every sensitive dataset in full under the new
+      // server-derived permissions before any local dataset is replaced.
+      nextManifest = await fetchAppSyncManifest();
+      if (!nextManifest?.__sync) throw deltaError;
+      changedTables = [...new Set([
+        ...getChangedAppSyncTables(nextManifest, offlineSnapshotAvailable),
+        ...APP_SYNC_DELTA_TABLES
+      ])];
+      Object.keys(deltaPlans).forEach(table => delete deltaPlans[table]);
+      fullSync = changedTables.length === APP_SYNC_TABLES.length;
+      loadedDatasets = await withAppSyncTimeout(
+        loadChangedDatasets(false),
+        APP_SYNC_TABLES_TIMEOUT_MS,
+        'تأخر تحميل البيانات بعد تغير صلاحيات الوصول.',
+        'APP_SYNC_TABLES_TIMEOUT'
+      );
+    }
+
+    const [classesData, studentsData, teachersData, attendanceData, behaviorsData, settingsData, drData] = loadedDatasets;
 
     console.info('[AUTH_TRACE] sync:tables-loaded', { changedTables, fullSync });
 
@@ -9799,7 +9859,7 @@ async function loadSystemDataFromCloud() {
     // keep the previous local snapshot intact; never interpret it as deletions.
     const rosterReadExpected = isGeneralAdminUser(activeUser) || activeUser?.type === 'teacher';
     const loadedClassCount = shouldLoad('classes') ? classesData.length : (db.classes || []).length;
-    if (shouldLoad('students') && rosterReadExpected && loadedClassCount > 0 && studentsData.length === 0) {
+    if (shouldLoad('students') && !studentsDelta && rosterReadExpected && loadedClassCount > 0 && studentsData.length === 0) {
       throw new Error('لم تصل أسماء الطلاب من الخادم؛ احتفظ النظام بالقائمة المحلية ولم يغيّر أي سجل غياب أو سلوك.');
     }
     if (shouldLoad('teachers') && teachersData.length === 0 &&
@@ -9827,7 +9887,11 @@ async function loadSystemDataFromCloud() {
       dutyModule: db.dutyModule ? { ...db.dutyModule } : db.dutyModule
     };
 
-    if (shouldLoad('students')) {
+    if (studentsDelta) {
+      console.info('[AUTH_TRACE] sync:student-delete-intents:delta-start');
+      await clearCompletedStudentDeleteIntentsFromDelta(studentsDelta.removed);
+      console.info('[AUTH_TRACE] sync:student-delete-intents:delta-done');
+    } else if (shouldLoad('students')) {
       console.info('[AUTH_TRACE] sync:student-delete-intents:start');
       await clearCompletedStudentDeleteIntentsFromCloud(studentsData);
       console.info('[AUTH_TRACE] sync:student-delete-intents:done');
@@ -9847,7 +9911,14 @@ async function loadSystemDataFromCloud() {
       console.info('[AUTH_TRACE] sync:map-classes:done', { count: db.classes.length });
     }
 
-    if (shouldLoad('students')) {
+    if (studentsDelta) {
+      console.info('[AUTH_TRACE] sync:map-students-delta:start');
+      applyStudentRosterDelta(studentsDelta);
+      console.info('[AUTH_TRACE] sync:map-students-delta:done', {
+        rows: studentsDelta.rows.length,
+        removed: studentsDelta.removed.length
+      });
+    } else if (shouldLoad('students')) {
       console.info('[AUTH_TRACE] sync:map-students:start');
       db.students = {};
       studentsData.forEach(r => {
@@ -9935,7 +10006,14 @@ async function loadSystemDataFromCloud() {
         }));
     }
 
-    if (shouldLoad('attendance')) {
+    if (attendanceDelta) {
+      console.info('[AUTH_TRACE] sync:map-attendance-delta:start');
+      applyAttendanceBehaviorDelta('attendance', attendanceDelta);
+      console.info('[AUTH_TRACE] sync:map-attendance-delta:done', {
+        rows: attendanceDelta.rows.length,
+        deleted: attendanceDelta.deleted_record_keys.length
+      });
+    } else if (shouldLoad('attendance')) {
       db.attendance = {};
       for (const r of attendanceData) {
         const newKey = r.record_key;
@@ -9952,7 +10030,14 @@ async function loadSystemDataFromCloud() {
       }
     }
 
-    if (shouldLoad('behaviors')) {
+    if (behaviorsDelta) {
+      console.info('[AUTH_TRACE] sync:map-behaviors-delta:start');
+      applyAttendanceBehaviorDelta('behaviors', behaviorsDelta);
+      console.info('[AUTH_TRACE] sync:map-behaviors-delta:done', {
+        rows: behaviorsDelta.rows.length,
+        deleted: behaviorsDelta.deleted_record_keys.length
+      });
+    } else if (shouldLoad('behaviors')) {
       db.behaviors = {};
       for (const r of behaviorsData) {
         const newKey = r.record_key;
