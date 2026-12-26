@@ -288,9 +288,10 @@ export async function handleAppDataGatewayDelta(
   }
 
   const since = body.since == null ? null : body.since;
-  // The cursor is a decimal xid8 transaction watermark. Keep it as text so
-  // JavaScript and JSON never round a 64-bit PostgreSQL transaction ID.
-  if (since !== null && (typeof since !== "string" || !/^[0-9]{1,20}$/.test(since))) {
+  // Cursor is a PostgreSQL MVCC snapshot token, kept as text end-to-end.
+  // Never parse it into a JavaScript number or timestamp.
+  if (since !== null && (typeof since !== "string" ||
+      !/^[0-9]{1,20}:[0-9]{1,20}:(?:[0-9]{1,20}(?:,[0-9]{1,20})*)?$/.test(since))) {
     return deltaReply(400, { error: "مؤشر المزامنة غير صالح." }, deps.headers);
   }
   const limit = body.limit === undefined ? 500 : Number(body.limit);
