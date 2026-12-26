@@ -6432,6 +6432,7 @@ async function appAuthRequest(body, token, signal) {
   if (!response.ok) {
     const error = new Error(data.error || "تعذر تنفيذ تسجيل الدخول الآمن.");
     error.status = response.status;
+    error.code = typeof data?.error === "string" ? data.error : "";
     if (response.status === 401 && action !== "app_login") {
       if (action === "app_session") {
         const currentToken = appAuthSession?.token || readAppAuthToken();
@@ -9188,7 +9189,7 @@ let localStorageFallbackSnapshot = false;
 let cloudWritesBlockedByManifestFailure = false;
 
 function isAppSyncCursor(value) {
-  if (typeof value !== 'string' || !/^(0|[1-9]\\d{0,18})$/.test(value)) return false;
+  if (typeof value !== 'string' || !/^(0|[1-9]\d{0,18})$/.test(value)) return false;
   try { return BigInt(value) <= 9223372036854775807n; } catch (_) { return false; }
 }
 
@@ -9467,6 +9468,176 @@ function mergeOwnTeacherDirectoryRow(teacherRows, user, currentDb, offlineCreden
     else teachers.push(updated);
   }
   return { teachers, customUsers };
+}
+
+
+async function fetchAppDataDelta(table, plan) {
+  if (!APP_SYNC_DELTA_TABLES.includes(table) || !plan?.throughId || !plan?.scopeRevision) {
+    throw new Error("خطة المزامنة التفاضلية غير صالحة.");
+  }
+  if (!canReadAppDataGatewayTable(table)) {
+    return {
+      table, rows: [],
+      ...(table === "students" ? { removed: [] } : { deleted_record_keys: [] }),
+      next_cursor: plan.throughId,
+      scope_revision: plan.scopeRevision
+    };
+  }
+  const token = appAuthSession?.token || readAppAuthToken();
+  if (!token) throw new Error("انتهت جلسة الدخول الآمنة قبل المزامنة التفاضلية.");
+
+  let cursor = plan.afterId;
+  const rows = [];
+  const removed = [];
+  const deletedRecordKeys = new Set();
+  const seenRows = new Set();
+  const seenRemoved = new Set();
+  let pageCount = 0;
+
+  while (true) {
+    pageCount++;
+    if (pageCount > 1000) throw new Error("تجاوزت المزامنة التفاضلية الحد الآمن للصفحات.");
+    const page = await appAuthRequest({
+      action: "app_data_gateway_read",
+      table,
+      sync_delta: true,
+      after_id: cursor,
+      through_id: plan.throughId,
+      expected_scope_revision: plan.scopeRevision,
+      limit: 500
+    }, token);
+
+    if (page?.sync_delta !== true || page?.table !== table ||
+        page?.scope_revision !== plan.scopeRevision ||
+        !Array.isArray(page?.rows) ||
+        !isAppSyncCursor(page?.next_cursor) ||
+        typeof page?.has_more !== "boolean") {
+      throw new Error("استجابة المزامنة التفاضلية غير صالحة؛ لم يتم استبدال البيانات المحلية.");
+    }
+    if (table === "students") {
+      if (!Array.isArray(page.removed)) throw new Error("قائمة حذف الطلاب غير صالحة.");
+      for (const item of page.removed) {
+        const className = String(item?.class_name || "").trim();
+        const studentName = String(item?.student_name || "").trim();
+        const key = className + "\u001f" + studentName;
+        if (!className || !studentName || seenRemoved.has(key)) continue;
+        removed.push({ class_name: className, student_name: studentName });
+        seenRemoved.add(key);
+      }
+    } else {
+      if (!Array.isArray(page.deleted_record_keys)) throw new Error("قائمة حذف سجلات الغياب والسلوك غير صالحة.");
+      for (const keyValue of page.deleted_record_keys) {
+        const key = String(keyValue || "").trim();
+        if (key && !deletedRecordKeys.has(key)) deletedRecordKeys.add(key);
+      }
+    }
+
+    for (const row of page.rows) {
+      if (!row || typeof row !== "object" || Array.isArray(row)) {
+        throw new Error("تحتوي صفحة المزامنة على سجل غير صالح.");
+      }
+      const key = table === "students"
+        ? String(row.class_name || "").trim() + "\u001f" + String(row.student_name || "").trim()
+        : String(row.record_key || "").trim();
+      if (!key.trim() || seenRows.has(key)) continue;
+      rows.push(row);
+      seenRows.add(key);
+    }
+
+    const nextCursor = page.next_cursor;
+    if (BigInt(nextCursor) < BigInt(cursor) || BigInt(nextCursor) > BigInt(plan.throughId)) {
+      throw new Error("مؤشر المزامنة التفاضلية خارج النطاق.");
+    }
+    if (page.has_more) {
+      if (nextCursor === cursor) throw new Error("لم يتقدم مؤشر المزامنة التفاضلية.");
+      cursor = nextCursor;
+      continue;
+    }
+    if (nextCursor !== plan.throughId) {
+      throw new Error("لم تصل المزامنة التفاضلية إلى المؤشر المطلوب؛ يلزم تحديث كامل آمن.");
+    }
+    return {
+      table,
+      rows,
+      ...(table === "students"
+        ? { removed }
+        : { deleted_record_keys: [...deletedRecordKeys] }),
+      next_cursor: nextCursor,
+      scope_revision: page.scope_revision
+    };
+  }
+}
+
+function applyStudentRosterDelta(delta) {
+  const next = {};
+  for (const [className, names] of Object.entries(db.students || {})) {
+    next[className] = Array.isArray(names) ? [...names] : [];
+  }
+  for (const item of delta?.removed || []) {
+    const className = String(item?.class_name || "").trim();
+    const studentName = String(item?.student_name || "").trim();
+    if (!className || !studentName || !Array.isArray(next[className])) continue;
+    next[className] = next[className].filter(name => String(name || "").trim() !== studentName);
+  }
+  for (const row of delta?.rows || []) {
+    const className = String(row?.class_name || "").trim();
+    const studentName = String(row?.student_name || "").trim();
+    if (!className || !studentName) throw new Error("بيانات الطالب الواردة في المزامنة التفاضلية غير مكتملة.");
+    if (!Array.isArray(next[className])) next[className] = [];
+    if (!next[className].some(name => String(name || "").trim() === studentName)) {
+      next[className].push(studentName);
+    }
+  }
+  Object.keys(next).forEach(className => {
+    next[className] = arabicSort(next[className].filter(name => String(name || "").trim()));
+  });
+  sortClassesList(db.classes || []).forEach(className => {
+    if (!Array.isArray(next[className])) next[className] = [];
+  });
+  db.students = next;
+}
+
+function applyAttendanceBehaviorDelta(table, delta) {
+  const target = table === "attendance" ? { ...(db.attendance || {}) } : { ...(db.behaviors || {}) };
+  for (const key of delta?.deleted_record_keys || []) delete target[String(key)];
+  for (const row of delta?.rows || []) {
+    const key = String(row?.record_key || "").trim();
+    if (!key) throw new Error("مفتاح سجل الغياب أو السلوك غير صالح.");
+    target[key] = {
+      teacher: row.teacher_name,
+      date: row.date_str,
+      className: row.class_name,
+      period: row.period,
+      records: row.records || {},
+      timestamp: row.updated_at
+    };
+  }
+  if (table === "attendance") db.attendance = target;
+  else db.behaviors = target;
+}
+
+async function clearCompletedStudentDeleteIntentsFromDelta(removedRows) {
+  if (!Array.isArray(removedRows) || !removedRows.length) return 0;
+  const removed = new Set(removedRows.map(item =>
+    String(item?.class_name || "").trim() + "\u001f" + String(item?.student_name || "").trim()
+  ));
+  const previous = getPendingDeletes().map(item => ({ ...item }));
+  const next = previous.filter(item => {
+    if (item?.table !== "students") return true;
+    const key = String(item?.filters?.class_name || "").trim() + "\u001f" +
+      String(item?.filters?.student_name || "").trim();
+    return !removed.has(key);
+  });
+  const removedCount = previous.length - next.length;
+  if (!removedCount) return 0;
+  const localSaved = setPendingDeletes(next);
+  const durableSaved = await persistOfflineState();
+  if (!localSaved && !durableSaved) {
+    setPendingDeletes(previous);
+    await persistOfflineState();
+    throw new Error("تعذر تثبيت تأكيد الحذف محلياً؛ بقيت نوايا الحذف كما هي.");
+  }
+  return removedCount;
 }
 
 async function loadSystemDataFromCloud() {
