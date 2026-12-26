@@ -215,7 +215,7 @@ assert.match(html, /const hasOfficialAssignments = Array\.isArray\(official\.ass
   'The edit workspace must recognize hydrated legacy nested committee seats as an existing official distribution.');
 assert.match(rules, /const grade11GroupedScience = false;/,
   'Grade 11 Science groups must use the same four-subject correction cohorts rather than a synthetic combined group.');
-assert.match(rules, /releaseScope: legacyBiologyOnly \? 'legacy-biology' :[\s\S]*?isScienceCorrectionGroup \? 'science-specialty'/,
+assert.match(rules, /releaseScope: legacyBiologyOnly \? 'legacy-biology' :[\s\S]*?specialtyScopedScience \? 'science-specialty'/,
   'Science correction rows must retain the exact per-specialty release scope.');
 assert.match(rules, /getTeacherGradingReleaseSubjectKeys\(teacherObj\)[\s\S]*?teacherKeys\.includes\(subjectKey\)/,
   'Correction validation must use the exact subject keys of the separate teacher cohort.');
