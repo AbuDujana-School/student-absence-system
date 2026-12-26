@@ -9203,11 +9203,23 @@ function normalizeAppSyncManifest(value) {
     if (!Number.isSafeInteger(revision) || revision < 1) return null;
     normalized[table] = revision;
   }
-  // Unknown/missing capability markers remain on the legacy full-table path.
+  // Delta requires both protocol and scope-source revisions. If a partially
+  // migrated backend advertises delta without its scope marker, fail closed to
+  // the legacy authenticated full-read path.
   if (Number(value.__sync?.delta_version) === 1) {
-    normalized.__sync = { delta_version: 1 };
+    const scopeRevision = Number(value.__sync?.scope_revision);
+    if (!Number.isSafeInteger(scopeRevision) || scopeRevision < 1) return null;
+    normalized.__sync = { delta_version: 1, scope_revision: scopeRevision };
   }
   return normalized;
+}
+
+function hasAppSyncScopeRevisionChanged(nextManifest) {
+  const current = Number(nextManifest?.__sync?.scope_revision || 0);
+  const previous = Number(lastLoadedCloudManifest?.__sync?.scope_revision || 0);
+  return Number.isSafeInteger(current) && current >= 1 &&
+    Number.isSafeInteger(previous) && previous >= 1 &&
+    current !== previous;
 }
 
 function isValidAppSyncDeltaCursor(value) {
@@ -9645,7 +9657,10 @@ async function loadSystemDataFromCloud() {
     let deltaStateToPersist = null;
     let deltaPayloadToApply = null;
     const deltaSupported = nextManifest?.__sync?.delta_version === 1 &&
+      Number.isSafeInteger(nextManifest?.__sync?.scope_revision) &&
       !localStorageFallbackSnapshot && !appSyncDeltaDisabledForSession;
+    const scopeRevisionChanged = deltaSupported && offlineSnapshotAvailable &&
+      hasAppSyncScopeRevisionChanged(nextManifest);
     const currentDeltaPrincipalKey = getAppSyncDeltaPrincipalKey(activeUser);
     const savedDeltaState = normalizeAppSyncDeltaState(lastLoadedCloudDeltaState);
     const deltaNeedsBootstrap = deltaSupported &&
@@ -9685,7 +9700,10 @@ async function loadSystemDataFromCloud() {
         }
         console.warn('Delta bootstrap unavailable; forcing an authoritative legacy baseline.', deltaError);
       }
-    } else if (deltaSupported && changedTables.some(table => APP_SYNC_DELTA_SCOPE_TABLES.includes(table))) {
+    } else if (deltaSupported && (
+      changedTables.some(table => APP_SYNC_DELTA_SCOPE_TABLES.includes(table)) ||
+      scopeRevisionChanged
+    )) {
       try {
         deltaResponse = await fetchAppSyncDelta(
           savedDeltaState.cursor,
@@ -9760,7 +9778,7 @@ async function loadSystemDataFromCloud() {
 
     const fullSync = changedTables.length === APP_SYNC_TABLES.length;
 
-    if (nextManifest && changedTables.length === 0) {
+    if (nextManifest && changedTables.length === 0 && !scopeRevisionChanged) {
       cloudWritesBlockedByManifestFailure = false;
       cloudDataLoadState = 'ready';
       // Keep queued local deletions visible and durable even when the cloud
