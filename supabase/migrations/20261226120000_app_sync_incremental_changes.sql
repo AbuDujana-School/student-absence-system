@@ -277,7 +277,7 @@ DECLARE
   v_has_more boolean;
   v_changes jsonb;
 BEGIN
-  IF p_table_name NOT IN ('students', 'attendance', 'behaviors')
+  IF p_table_name IS NULL OR p_table_name NOT IN ('students', 'attendance', 'behaviors')
     OR p_after_id IS NULL OR p_after_id < 0
     OR p_through_id IS NULL OR p_through_id < 0
     OR p_limit IS NULL OR p_limit < 1 OR p_limit > 500
@@ -341,11 +341,36 @@ $function$;
 REVOKE ALL ON FUNCTION public.get_app_sync_change_page(text, bigint, bigint, integer, text[]) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.get_app_sync_change_page(text, bigint, bigint, integer, text[]) TO service_role;
 
-CREATE OR REPLACE FUNCTION public.get_app_sync_manifest()
+-- The public manifest remains SECURITY INVOKER as established by the earlier
+-- hardening migration. A narrowly scoped SECURITY DEFINER helper exposes only
+-- opaque cursor/revision metadata; it never returns change rows or school data.
+CREATE OR REPLACE FUNCTION private.get_app_sync_metadata()
 RETURNS jsonb
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
+SET search_path = pg_catalog, private
+AS $function$
+  SELECT jsonb_build_object(
+    'scope_revision',
+    COALESCE((SELECT revision::text FROM private.app_sync_scope_state WHERE singleton = true), '1'),
+    'change_cursors',
+    jsonb_build_object(
+      'students', COALESCE((SELECT max(change_id)::text FROM private.app_sync_changes WHERE table_name = 'students'), '0'),
+      'attendance', COALESCE((SELECT max(change_id)::text FROM private.app_sync_changes WHERE table_name = 'attendance'), '0'),
+      'behaviors', COALESCE((SELECT max(change_id)::text FROM private.app_sync_changes WHERE table_name = 'behaviors'), '0')
+    )
+  );
+$function$;
+
+REVOKE ALL ON FUNCTION private.get_app_sync_metadata() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION private.get_app_sync_metadata() TO anon, authenticated, service_role;
+
+CREATE OR REPLACE FUNCTION public.get_app_sync_manifest()
+RETURNS jsonb
+LANGUAGE sql
+STABLE
+SECURITY INVOKER
 SET search_path = pg_catalog, private
 AS $function$
   SELECT
@@ -353,20 +378,7 @@ AS $function$
       SELECT jsonb_object_agg(table_name, revision ORDER BY table_name)
       FROM private.app_sync_revisions
     ), '{}'::jsonb)
-    ||
-    jsonb_build_object(
-      '__sync',
-      jsonb_build_object(
-        'scope_revision',
-        COALESCE((SELECT revision::text FROM private.app_sync_scope_state WHERE singleton = true), '1'),
-        'change_cursors',
-        jsonb_build_object(
-          'students', COALESCE((SELECT max(change_id)::text FROM private.app_sync_changes WHERE table_name = 'students'), '0'),
-          'attendance', COALESCE((SELECT max(change_id)::text FROM private.app_sync_changes WHERE table_name = 'attendance'), '0'),
-          'behaviors', COALESCE((SELECT max(change_id)::text FROM private.app_sync_changes WHERE table_name = 'behaviors'), '0')
-        )
-      )
-    );
+    || jsonb_build_object('__sync', private.get_app_sync_metadata());
 $function$;
 
 REVOKE ALL ON FUNCTION public.get_app_sync_manifest() FROM PUBLIC;
