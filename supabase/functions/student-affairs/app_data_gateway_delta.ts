@@ -288,7 +288,9 @@ export async function handleAppDataGatewayDelta(
   }
 
   const since = body.since == null ? null : body.since;
-  if (since !== null && (typeof since !== "string" || !Number.isFinite(Date.parse(since)))) {
+  // The cursor is a decimal xid8 transaction watermark. Keep it as text so
+  // JavaScript and JSON never round a 64-bit PostgreSQL transaction ID.
+  if (since !== null && (typeof since !== "string" || !/^[0-9]{1,20}$/.test(since))) {
     return deltaReply(400, { error: "مؤشر المزامنة غير صالح." }, deps.headers);
   }
   const limit = body.limit === undefined ? 500 : Number(body.limit);
@@ -315,7 +317,7 @@ export async function handleAppDataGatewayDelta(
       }, deps.headers);
     }
 
-    const { data: feed, error: feedError } = await deps.db.rpc("get_app_sync_change_feed", {
+    const { data: feed, error: feedError } = await deps.db.rpc("get_app_sync_change_feed_v2", {
       p_since: since,
       p_student_classes: studentClasses,
       p_attendance_classes: attendanceClasses,
@@ -382,7 +384,6 @@ export async function handleAppDataGatewayDelta(
       reset_required: false,
       count: Number(feed.count || changes.length),
       has_more: feed.has_more === true,
-      overlap_seconds: Number(feed.overlap_seconds || 600),
       scope_fingerprint: scopeFingerprint,
       changes,
       rows: { students, attendance, behaviors },
