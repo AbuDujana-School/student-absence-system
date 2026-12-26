@@ -155,10 +155,21 @@ jobs:
           if "exam-control" not in html + cloud:
               raise SystemExit("Cloud exam-control endpoint integration is missing")
           edge = Path("supabase/functions/exam-control/index.ts").read_text(encoding="utf-8")
-          if 'new Response(null, { status: 204, headers: corsHeaders })' not in edge:
+          preflight_responses = (
+              'new Response(null, { status: 204, headers: corsPreflightHeaders })',
+              'new Response(null, { status: 204, headers: corsHeaders })',
+          )
+          if not any(candidate in edge for candidate in preflight_responses):
               raise SystemExit("Exam-control OPTIONS must return a bodyless 204 response")
           if 'new Response("ok", { status: 204' in edge:
               raise SystemExit("Invalid OPTIONS response body with status 204 detected")
+          if "const corsPreflightHeaders" in edge:
+              if '"Access-Control-Max-Age": "600"' not in edge:
+                  raise SystemExit("Exam-control preflight cache lifetime must be explicitly bounded")
+              reply_start = edge.index("function reply(")
+              reply_end = edge.index("\n}", reply_start)
+              if "headers: corsHeaders" not in edge[reply_start:reply_end]:
+                  raise SystemExit("Exam-control JSON responses must retain no-store CORS headers")
           PY
           node --check /tmp/exam-command-inline.js
       - name: Smoke-test deployed Exam Control CORS preflight
