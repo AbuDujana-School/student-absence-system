@@ -418,3 +418,19 @@ Deno.test("scope changes trigger full sensitive refresh and do not clear local d
   assert(load.includes("if (studentsDelta)") && load.includes("else if (shouldLoad('students') && !scopeRevisionChanged)"),
     "Pending deletion intents must be acknowledged only when a full roster snapshot is scope-stable");
 });
+
+
+Deno.test("scope revocation failure hides stale sensitive in-memory data and blocks stale uploads", () => {
+  const start = html.indexOf("async function loadSystemDataFromCloud()");
+  const end = html.indexOf("async function saveSystemDataToCloud(", start);
+  const load = html.slice(start, end);
+  assert(load.includes("if (scopeRevisionChanged)"),
+    "A failed full refresh after scope invalidation must be handled separately");
+  const locked = load.slice(load.indexOf("if (scopeRevisionChanged)"), load.indexOf("const saved =", load.indexOf("if (scopeRevisionChanged)")));
+  assert(locked.includes("db.classes = [];") && locked.includes("db.students = {};") &&
+    locked.includes("db.attendance = {};") && locked.includes("db.behaviors = {};"),
+    "Stale class, roster, attendance, and behavior data must be removed from the active in-memory view");
+  assert(locked.includes("cloudWritesBlockedByManifestFailure = true") &&
+    locked.includes("return false"),
+    "The app must block uploads and stop before restoring an obsolete snapshot");
+});

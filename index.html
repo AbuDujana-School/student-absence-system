@@ -9730,8 +9730,11 @@ async function loadSystemDataFromCloud() {
       }
     }
 
-    let scopeRevisionChanged = !!nextManifest?.__sync && !!lastLoadedCloudManifest?.__sync &&
-      nextManifest.__sync.scope_revision !== lastLoadedCloudManifest.__sync.scope_revision;
+    let scopeRevisionChanged = !!lastLoadedCloudManifest && (
+      (!!nextManifest?.__sync !== !!lastLoadedCloudManifest?.__sync) ||
+      (!!nextManifest?.__sync && !!lastLoadedCloudManifest?.__sync &&
+        nextManifest.__sync.scope_revision !== lastLoadedCloudManifest.__sync.scope_revision)
+    );
     let changedTables = nextManifest
       ? getChangedAppSyncTables(nextManifest, offlineSnapshotAvailable)
       : [...APP_SYNC_TABLES];
@@ -10109,6 +10112,20 @@ async function loadSystemDataFromCloud() {
     console.warn('[AUTH_TRACE] sync:caught-error', { message: e?.message || String(e), code: e?.code || null });
     cloudDataLoadState = 'failed';
     console.error('Cloud load failed:', e);
+    if (scopeRevisionChanged) {
+      // Do not restore a snapshot from an authorization scope that the server
+      // has already invalidated. Keep the durable offline snapshot and dirty
+      // queues untouched, but hide the sensitive in-memory datasets and block
+      // uploads until a complete refresh under the current scope succeeds.
+      cloudWritesBlockedByManifestFailure = true;
+      db.classes = [];
+      db.students = {};
+      db.attendance = {};
+      db.behaviors = {};
+      cloudDataLoadState = 'failed';
+      updateSyncStatus(false, "تغير نطاق الصلاحيات وتعذر تحديث البيانات كاملة؛ أُخفيت البيانات القديمة مؤقتاً وحُفظت التعديلات المحلية دون رفعها.");
+      return false;
+    }
     const saved = localStorage.getItem('abuDujana_db_v30');
     if (offlineSnapshotAvailable || saved) {
       try {
