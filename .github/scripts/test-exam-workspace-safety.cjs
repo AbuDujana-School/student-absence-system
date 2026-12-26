@@ -186,17 +186,17 @@ assert.doesNotMatch(
 
 // Correction-release triggers and beneficiary cohorts are deliberately separate.
 assert.match(rules, /science:\s*\{\s*label:\s*'معلمو العلوم[\s\S]*?matchSubjects:\s*\['العلوم','الفيزياء','الكيمياء','العلوم البيئية','الأحياء'\]/,
-  'A qualifying Science release must benefit Physics, Chemistry, Biology and Environmental Science teachers.');
-assert.match(rules, /'الفيزياء':\s*\['science'\][\s\S]*?'الكيمياء':\s*\['science'\][\s\S]*?'العلوم البيئية':\s*\['science'\][\s\S]*?'الأحياء':\s*\[\]/,
-  'Physics, Chemistry and Environmental Science trigger Science release; Biology alone does not.');
+  'The persisted Science cohort metadata remains compatible with legacy records.');
+assert.match(rules, /'الفيزياء':\s*\['science'\][\s\S]*?'الكيمياء':\s*\['science'\][\s\S]*?'العلوم البيئية':\s*\['science'\][\s\S]*?'الأحياء':\s*\['science'\]/,
+  'All four actual Science papers trigger specialty-scoped correction release.');
 assert.match(rules, /social:\s*\{\s*label:\s*'معلمو الدراسات الاجتماعية'[\s\S]*?matchSubjects:\s*\['الدراسات الاجتماعية \(يشمل التاريخ والجغرافيا\)','الدراسات الاجتماعية','هذا وطني','التاريخ','الجغرافيا','الجغرافيا الاقتصادية','الحضارة الإسلامية'\]/,
   'A Social Studies release must include all linked History/Geography/This Is My Country/Civilization teachers.');
 assert.match(rules, /const subjectToGroups = \{[\s\S]*?'الدراسات الاجتماعية': \['social'\][\s\S]*?'هذا وطني': \['social'\][\s\S]*?'التاريخ': \[\][\s\S]*?'الجغرافيا': \[\][\s\S]*?'الجغرافيا الاقتصادية': \[\][\s\S]*?'الحضارة الإسلامية': \[\]/,
   'Only Social Studies and This Is My Country open a Social release; linked subjects are beneficiaries only.');
-assert.match(rules, /if \(options\.scienceSpecialty === true \|\| options\.grade11Grouped === true\)[\s\S]*?if \(subject === 'الأحياء'\) return \['الفيزياء','الكيمياء','العلوم البيئية'\]/,
-  'Subject-specific Science releases must include only their named specialist and Biology beneficiaries.');
-assert.match(rules, /const specialtyScopedScience = !legacyBiologyOnly && group\.groupId === 'science'[\s\S]*?\['الفيزياء','الكيمياء','العلوم البيئية'\]\.includes\(subjectKey\)[\s\S]*?!isCombinedScienceEvent/,
-  'Physics, Chemistry and Environmental Science trigger specialty-scoped release tokens in Grades 9–11; Biology remains a shared beneficiary and unified Science releases the full cohort.');
+assert.match(rules, /if \(specialty === 'الأحياء'\) return \['الأحياء','العلوم البيئية'\];[\s\S]*?if \(specialty === 'الفيزياء' \|\| specialty === 'الكيمياء'\) return \[specialty\];/,
+  'Biology corrects Biology and Environmental Science; Physics and Chemistry correct only their own subject.');
+assert.match(rules, /const specialtyScopedScience = !legacyBiologyOnly && group\.groupId === 'science'[\s\S]*?\['الفيزياء','الكيمياء','الأحياء','العلوم البيئية'\]\.includes\(subjectKey\)[\s\S]*?!isCombinedScienceEvent/,
+  'All four actual Science papers use specialty-scoped release tokens.');
 assert.match(html, /const hasOfficialAssignments = Array\.isArray\(official\.assignments\)[\s\S]*?item\?\.inv1\?\.id[\s\S]*?item\?\.inv2\?\.id/,
   'The edit workspace must recognize hydrated legacy nested committee seats as an existing official distribution.');
 assert.match(rules, /const grade11GroupedScience = !legacyBiologyOnly && group\.groupId === 'science'[\s\S]*?event\.stageId === 'grade11'[\s\S]*?hasExplicitReleaseSubjectGroups/,
@@ -204,7 +204,7 @@ assert.match(rules, /const grade11GroupedScience = !legacyBiologyOnly && group\.
 assert.match(rules, /releaseScope: legacyBiologyOnly \? 'legacy-biology' :[\s\S]*?grade11GroupedScience \? 'grade11-specialty' :[\s\S]*?specialtyScopedScience \? 'science-specialty'/,
   'Both Grade 11 grouped and standalone Science specialty scopes must be retained by each release row.');
 assert.match(rules, /scienceSpecialty: scope === 'science-specialty' \|\| scope === 'grade11-specialty'/,
-  'A scoped release token must block only its actual specialty plus Biology beneficiaries.');
+  'A scoped release token must preserve specialty matching.');
 assert.match(rules, /date, row\.groupId, row\.stageId, normalizeKey\(subjectKey\),\s*row\.releaseScope \|\| ''/,
   'The validated release-map rebuild must preserve Science specialty scope.');
 assert.match(rules, /if \(\/دراس\|وطني\|تاريخ\|جغراف\|حضار\/\.test\(v\)\) return \{ groupId: 'social'/,
