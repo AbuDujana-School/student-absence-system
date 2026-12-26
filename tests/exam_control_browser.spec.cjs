@@ -324,6 +324,7 @@ async function expectExamBootComplete(page, timeout = 20000) {
 async function openExam(page, options = {}) {
   const calls = [];
   calls.adminActions = [];
+  calls.appAssetRequests = [];
   let cloudPayload = options.payload || EMPTY_EXAM_PAYLOAD;
   let cloudRevision = 4;
   let saveAttempts = 0;
@@ -405,6 +406,11 @@ async function openExam(page, options = {}) {
   // the standalone PDF preview popup. page.route() on the opener alone does
   // not intercept the popup's PDF-engine asset request.
   await page.context().route(APP_ORIGIN + APP_BASE + "**", async (route) => {
+    calls.appAssetRequests.push({
+      url:route.request().url(),
+      method:route.request().method(),
+      resourceType:route.request().resourceType()
+    });
     const pathname = new URL(route.request().url()).pathname;
     const relativePath = pathname.startsWith(APP_BASE) ? pathname.slice(APP_BASE.length) : "";
     const safePath = path.resolve(REPO_ROOT, relativePath || "exam-command.html");
@@ -7366,7 +7372,20 @@ test("all populated official reports download PDF files on a mobile viewport", a
   );
   expect(printDateOptions).toContain(releaseExamDate);
   const popupRuntimeErrors = [];
+  const popupRuntimeRequests = [];
+  let pdfPreviewPopup = null;
   page.on("popup", popup => {
+    pdfPreviewPopup = popup;
+    popup.on("request", request => {
+      if (request.url().includes("html2pdf") || request.url().includes("student-absence-system/")) {
+        popupRuntimeRequests.push({type:"request",url:request.url(),resourceType:request.resourceType()});
+      }
+    });
+    popup.on("response", response => {
+      if (response.url().includes("html2pdf")) {
+        popupRuntimeRequests.push({type:"response",url:response.url(),status:response.status()});
+      }
+    });
     popup.on("pageerror", error => popupRuntimeErrors.push({
       type:"pageerror",message:String(error && error.message || error)
     }));
@@ -7415,6 +7434,38 @@ test("all populated official reports download PDF files on a mobile viewport", a
         bodyTail:document.body.innerText.slice(-1200)
       }), kind);
       diagnostic.popupRuntimeErrors = popupRuntimeErrors;
+      diagnostic.popupRuntimeRequests = popupRuntimeRequests;
+      diagnostic.routedAppAssetRequests = calls.appAssetRequests.filter(item =>
+        item.url.includes("html2pdf") || item.url.includes("/assets/vendor/")
+      ).slice(-12);
+      if (pdfPreviewPopup && !pdfPreviewPopup.isClosed()) {
+        try {
+          diagnostic.popupDocument = await pdfPreviewPopup.evaluate(() => {
+            const script = document.getElementById("official-pdf-engine");
+            const root = document.getElementById("official-exam-print-root");
+            return {
+              location:location.href,
+              readyState:document.readyState,
+              baseURI:document.baseURI,
+              scriptCount:document.scripts.length,
+              engine:typeof window.html2pdf,
+              script:script ? {
+                outerHTML:script.outerHTML,
+                src:script.src,
+                async:script.async,
+                defer:script.defer,
+                connected:script.isConnected,
+                readyState:script.readyState || "",
+                type:script.type
+              } : null,
+              rootConnected:!!(root && root.isConnected),
+              rootTextLength:root?.textContent?.length || 0
+            };
+          });
+        } catch (popupError) {
+          diagnostic.popupDocumentError = String(popupError && popupError.message || popupError);
+        }
+      }
       throw new Error("No PDF download for report " + kind + ": " +
         JSON.stringify(diagnostic) + " :: " + error.message);
     }
