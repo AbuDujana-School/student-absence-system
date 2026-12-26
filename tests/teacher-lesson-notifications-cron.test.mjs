@@ -55,3 +55,35 @@ test("disabled global setting prevents the scheduled Edge Function HTTP request"
   assert.ok(command.toLowerCase().includes("else null"),
     "the disabled branch must not issue a replacement HTTP request");
 });
+
+
+test("cron skips Friday and Saturday using Asia/Muscat before checking settings or invoking Edge", () => {
+  const jobStart = sql.indexOf("select cron.schedule");
+  const command = sql.slice(jobStart).toLowerCase();
+  const weekdayGuard = command.indexOf(
+    "when extract(isodow from (now() at time zone 'asia/muscat')) not in (5, 6)",
+  );
+  const notificationSettingGuard = command.indexOf("when not exists");
+  const edgePost = command.indexOf("then net.http_post");
+
+  assert.ok(jobStart >= 0, "the named dispatcher job must be scheduled");
+  assert.ok(weekdayGuard >= 0, "the job must use the Oman weekday, not the database timezone");
+  assert.ok(notificationSettingGuard > weekdayGuard,
+    "the weekend branch must short-circuit before reading school_settings");
+  assert.ok(edgePost > notificationSettingGuard,
+    "the HTTP request must remain inside both guards");
+  assert.ok(command.includes("'* * * * *'"),
+    "one-minute precision must remain unchanged on Sunday through Thursday");
+});
+
+test("Muscat weekend boundaries match Friday and Saturday even when UTC date differs", () => {
+  const weekday = (iso) => new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Muscat",
+    weekday: "short",
+  }).format(new Date(iso));
+
+  assert.equal(weekday("2026-12-24T20:00:00Z"), "Fri");
+  assert.equal(weekday("2026-12-25T19:59:00Z"), "Fri");
+  assert.equal(weekday("2026-12-25T20:00:00Z"), "Sat");
+  assert.equal(weekday("2026-12-26T20:00:00Z"), "Sun");
+});

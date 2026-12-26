@@ -50,27 +50,32 @@ select cron.schedule(
   'teacher-lesson-notifications-every-minute',
   '* * * * *',
   $job$
-    -- Keep the minute schedule ready for re-enablement, but do not invoke the
-    -- Edge Function or read Vault secrets while the administrator has disabled
-    -- lesson notifications. This matches the dispatcher's explicit-false rule.
+    -- Keep minute precision on official teaching days, but do not wake the Edge
+    -- Function on Friday/Saturday. Its own Asia/Muscat policy skips those days,
+    -- so this outer CASE avoids the otherwise unnecessary HTTP and Vault reads.
+    -- The nested CASE also avoids checking school_settings on weekends.
     select case
-      when not exists (
-        select 1
-        from public.school_settings
-        where key = 'teacher_lesson_notifications'
-          and value->>'enabled' = 'false'
-      )
-      then net.http_post(
-        url := (select decrypted_secret from vault.decrypted_secrets where name = 'project_url')
-          || '/functions/v1/send-teacher-lesson-notifications',
-        headers := jsonb_build_object(
-          'Content-Type', 'application/json',
-          'apikey', (select decrypted_secret from vault.decrypted_secrets where name = 'publishable_key'),
-          'x-cron-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'teacher_lesson_cron_secret')
-        ),
-        body := '{}'::jsonb,
-        timeout_milliseconds := 55000
-      )
+      when extract(isodow from (now() at time zone 'Asia/Muscat')) not in (5, 6)
+      then case
+        when not exists (
+          select 1
+          from public.school_settings
+          where key = 'teacher_lesson_notifications'
+            and value->>'enabled' = 'false'
+        )
+        then net.http_post(
+          url := (select decrypted_secret from vault.decrypted_secrets where name = 'project_url')
+            || '/functions/v1/send-teacher-lesson-notifications',
+          headers := jsonb_build_object(
+            'Content-Type', 'application/json',
+            'apikey', (select decrypted_secret from vault.decrypted_secrets where name = 'publishable_key'),
+            'x-cron-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'teacher_lesson_cron_secret')
+          ),
+          body := '{}'::jsonb,
+          timeout_milliseconds := 55000
+        )
+        else null
+      end
       else null
     end as request_id;
   $job$
