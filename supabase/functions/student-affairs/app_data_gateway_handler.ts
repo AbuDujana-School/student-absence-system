@@ -71,7 +71,15 @@ async function readAppDataSyncDelta(
     }, headers);
   }
 
-  if (tableClasses.length === 0 || afterId === throughId) {
+  if (tableClasses.length === 0) {
+    // An empty current scope must trigger an authoritative full read so the
+    // client clears stale rows rather than merging an empty delta over them.
+    return gatewayReply(409, {
+      error: "APP_SYNC_SCOPE_CHANGED",
+      scope_revision: currentScopeRevision,
+    }, headers);
+  }
+  if (afterId === throughId) {
     return gatewayReply(200, {
       sync_delta: true,
       table,

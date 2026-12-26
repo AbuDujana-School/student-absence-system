@@ -23,8 +23,8 @@ BEGIN
   IF (SELECT prosecdef FROM pg_proc WHERE oid='public.get_app_sync_manifest()'::regprocedure) THEN
     RAISE EXCEPTION 'public sync manifest must preserve SECURITY INVOKER hardening';
   END IF;
-  IF NOT has_function_privilege('anon', 'private.get_app_sync_metadata()', 'EXECUTE')
-    OR NOT has_function_privilege('authenticated', 'private.get_app_sync_metadata()', 'EXECUTE')
+  IF NOT has_function_privilege('anon', 'public.get_app_sync_metadata()', 'EXECUTE')
+    OR NOT has_function_privilege('authenticated', 'public.get_app_sync_metadata()', 'EXECUTE')
     OR has_table_privilege('anon', 'private.app_sync_scope_state', 'SELECT')
     OR has_table_privilege('authenticated', 'private.app_sync_scope_state', 'SELECT')
     OR has_table_privilege('anon', 'private.app_sync_changes', 'SELECT')

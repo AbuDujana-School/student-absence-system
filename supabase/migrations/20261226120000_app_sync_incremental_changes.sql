@@ -359,7 +359,7 @@ GRANT EXECUTE ON FUNCTION public.get_app_sync_change_page(text, bigint, bigint, 
 -- The public manifest remains SECURITY INVOKER as established by the earlier
 -- hardening migration. A narrowly scoped SECURITY DEFINER helper exposes only
 -- opaque cursor/revision metadata; it never returns change rows or school data.
-CREATE OR REPLACE FUNCTION private.get_app_sync_metadata()
+CREATE OR REPLACE FUNCTION public.get_app_sync_metadata()
 RETURNS jsonb
 LANGUAGE sql
 STABLE
@@ -378,8 +378,8 @@ AS $function$
   );
 $function$;
 
-REVOKE ALL ON FUNCTION private.get_app_sync_metadata() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION private.get_app_sync_metadata() TO anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.get_app_sync_metadata() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.get_app_sync_metadata() TO anon, authenticated, service_role;
 
 CREATE OR REPLACE FUNCTION public.get_app_sync_manifest()
 RETURNS jsonb
@@ -393,7 +393,7 @@ AS $function$
       SELECT jsonb_object_agg(table_name, revision ORDER BY table_name)
       FROM private.app_sync_revisions
     ), '{}'::jsonb)
-    || jsonb_build_object('__sync', private.get_app_sync_metadata());
+    || jsonb_build_object('__sync', public.get_app_sync_metadata());
 $function$;
 
 REVOKE ALL ON FUNCTION public.get_app_sync_manifest() FROM PUBLIC;
