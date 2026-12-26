@@ -401,7 +401,10 @@ async function openExam(page, options = {}) {
   // Serve the real, committed Exam Control HTML from this checkout under the
   // official hostname. This preserves the production-host guard while all API
   // traffic remains mocked and isolated from the school's live database.
-  await page.route(APP_ORIGIN + APP_BASE + "**", async (route) => {
+  // Route the app shell for every page in the browser context, including
+  // the standalone PDF preview popup. page.route() on the opener alone does
+  // not intercept the popup's PDF-engine asset request.
+  await page.context().route(APP_ORIGIN + APP_BASE + "**", async (route) => {
     const pathname = new URL(route.request().url()).pathname;
     const relativePath = pathname.startsWith(APP_BASE) ? pathname.slice(APP_BASE.length) : "";
     const safePath = path.resolve(REPO_ROOT, relativePath || "exam-command.html");
