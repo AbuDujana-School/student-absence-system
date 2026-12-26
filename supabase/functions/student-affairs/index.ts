@@ -14,6 +14,7 @@ import {
 import { createSupabaseAppSessionStore, type AppSessionDatabaseClient } from "./app_session_store.ts";
 import { offlineCredentialReadScope, type AppDataPrincipal, type AppDataScope } from "./app_data_gateway_policy.ts";
 import { handleAppDataGatewayRead } from "./app_data_gateway_handler.ts";
+import { handleAppDataGatewayDelta } from "./app_data_gateway_delta.ts";
 import { handleAppDataGatewayWrite } from "./app_data_gateway_write.ts";
 import { resolveAppDataScope } from "./app_data_gateway_resolver.ts";
 import { canAccessReportPermission, hasAdminRecordsCenterAccess } from "../_shared/report_access_policy.ts";
@@ -876,6 +877,15 @@ async function readAppDataGateway(req: Request, body: any): Promise<Response> {
   });
 }
 
+async function readAppDataGatewayDelta(req: Request, body: any): Promise<Response> {
+  return await handleAppDataGatewayDelta(req, body, {
+    db,
+    headers: cors,
+    readSession: (authorization) => readAuthorizedAppSession(authorization),
+    resolveScope: (principal) => resolveAppDataScopeForPrincipal(principal as AppPrincipal),
+  });
+}
+
 async function writeAppDataGateway(req: Request, body: any): Promise<Response> {
   return await handleAppDataGatewayWrite(req, body, {
     db,
@@ -1245,6 +1255,13 @@ async function handle(req: Request) {
     catch (error) {
       console.error("App data gateway read failed:", error);
       return reply(500, { error: "تعذر تحميل البيانات المطلوبة حالياً." });
+    }
+  }
+  if (body?.action === "app_data_gateway_delta") {
+    try { return await readAppDataGatewayDelta(req, body); }
+    catch (error) {
+      console.error("App data delta gateway failed:", error instanceof Error ? error.message : "unknown");
+      return reply(500, { error: "تعذر تحميل التغييرات التفاضلية بأمان حالياً." });
     }
   }
   if (body?.action === "app_data_gateway_write") {
