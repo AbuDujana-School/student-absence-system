@@ -15,6 +15,7 @@ function loadManifestLogic() {
     '\nreturn { ' +
     'tables: APP_SYNC_TABLES, ' +
     'normalize: normalizeAppSyncManifest, ' +
+    'scopeRevisionChanged: hasAppSyncScopeRevisionChanged, ' +
     'normalizeDelta: normalizeAppSyncDeltaState, ' +
     'validDeltaCursor: isValidAppSyncDeltaCursor, ' +
     'principalKey: getAppSyncDeltaPrincipalKey, ' +
@@ -455,6 +456,37 @@ Deno.test("a healthy schoolwide local roster does not trigger unnecessary studen
   logic.setRoster({ "5/1": ["Student A"], "6/1": ["Student B"] });
   const changed = logic.changed({ ...baseline }, true);
   assert(changed.length === 0, "A healthy local roster with unchanged revisions must remain a no-op");
+});
+
+Deno.test("scope revision is required and preserved with the delta capability", () => {
+  const manifest = { ...baseline, __sync: { delta_version: 1, scope_revision: 42 } };
+  const normalized = logic.normalize(manifest);
+  assert(normalized?.__sync?.delta_version === 1 && normalized.__sync.scope_revision === 42,
+    "The normalized manifest must preserve the scope revision as safe metadata");
+  assert(logic.normalize({ ...baseline, __sync: { delta_version: 1 } }) === null,
+    "A backend without the scope marker must not enable delta mode");
+});
+
+Deno.test("scope-only source changes request a delta check without implying school-table downloads", () => {
+  logic.setPrevious({ ...baseline, __sync: { delta_version: 1, scope_revision: 41 } });
+  const unchangedScope = { ...baseline, __sync: { delta_version: 1, scope_revision: 41 } };
+  const changedScope = { ...baseline, __sync: { delta_version: 1, scope_revision: 42 } };
+  assert(!logic.scopeRevisionChanged(unchangedScope), "An unchanged scope revision must not cause extra requests");
+  assert(logic.scopeRevisionChanged(changedScope), "A scope metadata revision must trigger server scope revalidation");
+  const next = logic.changed(changedScope, true);
+  assert(next.length === 0, "Scope-only updates must not mark any of the seven data tables as changed");
+});
+
+Deno.test("a scope-only revision runs the delta check rather than taking the no-change early return", () => {
+  const start = html.indexOf("async function loadSystemDataFromCloud()");
+  const end = html.indexOf("async function saveSystemDataToCloud(", start);
+  const load = html.slice(start, end);
+  assert(load.includes("changedTables.some(table => APP_SYNC_DELTA_SCOPE_TABLES.includes(table)) ||\n      scopeRevisionChanged"),
+    "A changed scope source must trigger authenticated delta scope verification");
+  assert(load.includes("changedTables.length === 0 && !scopeRevisionChanged"),
+    "The no-change return may only run after confirming the scope revision is unchanged");
+  assert(load.includes("!Number.isSafeInteger(scopeRevision) || scopeRevision < 1"),
+    "An incomplete scope manifest must fail closed rather than activate delta");
 });
 
 Deno.test("delta client checks every scope-driving revision, not just attendance and behavior", () => {
