@@ -469,6 +469,7 @@ Deno.test("scope revision is required and preserved with the delta capability", 
 
 Deno.test("scope-only source changes request a delta check without implying school-table downloads", () => {
   logic.setPrevious({ ...baseline, __sync: { delta_version: 1, scope_revision: 41 } });
+  logic.setRoster({ "5/1": ["Student A"], "6/1": ["Student B"] });
   const unchangedScope = { ...baseline, __sync: { delta_version: 1, scope_revision: 41 } };
   const changedScope = { ...baseline, __sync: { delta_version: 1, scope_revision: 42 } };
   assert(!logic.scopeRevisionChanged(unchangedScope), "An unchanged scope revision must not cause extra requests");
