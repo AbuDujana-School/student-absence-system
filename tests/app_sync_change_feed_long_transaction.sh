@@ -38,7 +38,7 @@ PGAPPNAME="$app_name" psql -Xq -v ON_ERROR_STOP=1 -c \
    INSERT INTO public.students(class_name, student_name)
    VALUES ('$marker', '$marker-student');
    SELECT pg_advisory_lock(80465121);
-   SELECT pg_sleep(30);
+   SELECT pg_sleep(15);
    COMMIT;" >/tmp/app-sync-long-transaction-probe.log 2>&1 &
 long_pid=$!
 
@@ -87,11 +87,14 @@ if [[ ! "$first_cursor" =~ ^[0-9]{1,20}:[0-9]{1,20}:[0-9]{0,20}(,[0-9]{1,20})*$ 
   exit 1
 fi
 first_event="$(psql -XAt -v ON_ERROR_STOP=1 -c \
-  "SELECT (public.get_app_sync_change_feed_v2(
-     '$base_cursor', ARRAY['$marker']::text[], ARRAY['$marker']::text[], ARRAY[]::text[], 100
-   )->'changes'->0->>'table_name') || ':' || (public.get_app_sync_change_feed_v2(
-     '$base_cursor', ARRAY['$marker']::text[], ARRAY['$marker']::text[], ARRAY[]::text[], 100
-   )->'changes'->0->>'new_record_key'")"
+  "WITH feed AS (
+     SELECT public.get_app_sync_change_feed_v2(
+       '$base_cursor', ARRAY['$marker']::text[], ARRAY['$marker']::text[], ARRAY[]::text[], 100
+     ) AS payload
+   )
+   SELECT (payload->'changes'->0->>'table_name') || ':' ||
+          (payload->'changes'->0->>'new_record_key')
+   FROM feed")"
 if [[ "$first_event" != "attendance:$marker-attendance" ]]; then
   echo "The first response did not return the later committed attendance transaction: $first_event" >&2
   exit 1
