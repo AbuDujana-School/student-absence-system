@@ -8581,7 +8581,8 @@ async function persistOfflineState() {
       db: JSON.parse(JSON.stringify(db)),
       dirtySets: serializeDirtySets(),
       pendingDeletes: getPendingDeletes(),
-      cloudSyncManifest: lastLoadedCloudManifest
+      cloudSyncManifest: lastLoadedCloudManifest,
+      cloudSyncDeltaState: lastLoadedCloudDeltaState
     };
     // Store one compact JSON string instead of a nested object graph. Some
     // mobile WebViews stall while IndexedDB clones nested school snapshots,
@@ -8648,6 +8649,7 @@ function restoreLocalStorageOfflineSnapshot() {
     const localDirtySets = localDb.__offlineDirtySets;
     const localPendingDeletes = localDb.__offlinePendingDeletes;
     lastLoadedCloudManifest = normalizeAppSyncManifest(localDb.__offlineCloudSyncManifest);
+    lastLoadedCloudDeltaState = null;
     delete localDb.__offlineDirtySets;
     delete localDb.__offlinePendingDeletes;
     delete localDb.__offlineCloudSyncManifest;
@@ -8664,6 +8666,7 @@ function restoreLocalStorageOfflineSnapshot() {
 }
 async function restoreOfflineState() {
   lastLoadedCloudManifest = null;
+  lastLoadedCloudDeltaState = null;
   localStorageFallbackSnapshot = false;
   try {
     // IndexedDB open/read can remain pending on some Android WebViews when an
@@ -8690,6 +8693,7 @@ async function restoreOfflineState() {
       return restoreLocalStorageOfflineSnapshot();
     }
     lastLoadedCloudManifest = normalizeAppSyncManifest(snapshot.cloudSyncManifest);
+    lastLoadedCloudDeltaState = normalizeAppSyncDeltaState(snapshot.cloudSyncDeltaState);
     db = { ...db, ...snapshot.db };
     if (!db.customUsers) db.customUsers = [];
     if (!db.customCategories) db.customCategories = [];
@@ -9183,7 +9187,10 @@ function ensureOfflineSnapshotRestored() {
 }
 let localOnlySession = false;
 const APP_SYNC_TABLES = ['classes','students','teachers','attendance','behaviors','school_settings','duty_reports'];
+const APP_SYNC_DELTA_TABLES = ['attendance','behaviors'];
 let lastLoadedCloudManifest = null;
+let lastLoadedCloudDeltaState = null;
+let appSyncDeltaDisabledForSession = false;
 let localStorageFallbackSnapshot = false;
 let cloudWritesBlockedByManifestFailure = false;
 
@@ -9195,7 +9202,26 @@ function normalizeAppSyncManifest(value) {
     if (!Number.isSafeInteger(revision) || revision < 1) return null;
     normalized[table] = revision;
   }
+  // Unknown/missing capability markers remain on the legacy full-table path.
+  if (Number(value.__sync?.delta_version) === 1) {
+    normalized.__sync = { delta_version: 1 };
+  }
   return normalized;
+}
+
+function normalizeAppSyncDeltaState(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const cursor = typeof value.cursor === 'string' ? value.cursor : '';
+  const scopeFingerprint = typeof value.scope_fingerprint === 'string' ? value.scope_fingerprint : '';
+  const principalKey = typeof value.principal_key === 'string' ? value.principal_key : '';
+  if (Number(value.version) !== 1 || !Number.isFinite(Date.parse(cursor)) ||
+      !/^[0-9a-f]{64}$/.test(scopeFingerprint) || !principalKey) return null;
+  return { version: 1, cursor, scope_fingerprint: scopeFingerprint, principal_key: principalKey };
+}
+
+function getAppSyncDeltaPrincipalKey(user = activeUser) {
+  if (!user?.type || !user?.name) return '';
+  return [String(user.type), String(user.name), String(user.adminScope || '')].join('\u001f');
 }
 
 const APP_LOGIN_TIMEOUT_MS = 120000;
@@ -9216,6 +9242,94 @@ function withAppSyncTimeout(promise, timeoutMs, message, code) {
   ]).finally(() => {
     if (timer !== null) clearTimeout(timer);
   });
+}
+
+const APP_SYNC_DELTA_TIMEOUT_MS = 120000;
+
+async function fetchAppSyncDelta(since, expectedScopeFingerprint = null) {
+  const token = appAuthSession?.token || readAppAuthToken();
+  if (!token) throw new Error("انتهت جلسة التطبيق قبل التحقق من المزامنة التفاضلية.");
+  const request = {
+    action: "app_data_gateway_delta",
+    since: since == null ? null : String(since),
+    limit: 500
+  };
+  if (expectedScopeFingerprint) request.expected_scope_fingerprint = expectedScopeFingerprint;
+  const result = await withAppSyncTimeout(
+    appAuthRequest(request, token),
+    APP_SYNC_DELTA_TIMEOUT_MS,
+    "تأخر التحقق من تغييرات بيانات المدرسة.",
+    "APP_SYNC_DELTA_TIMEOUT"
+  );
+  if (!result || typeof result !== "object" ||
+      typeof result.cursor !== "string" || !Number.isFinite(Date.parse(result.cursor)) ||
+      typeof result.reset_required !== "boolean" ||
+      !/^[0-9a-f]{64}$/.test(String(result.scope_fingerprint || "")) ||
+      !Array.isArray(result.changes) ||
+      !Array.isArray(result.rows?.attendance) ||
+      !Array.isArray(result.rows?.behaviors)) {
+    throw new Error("استجابة المزامنة التفاضلية غير مكتملة؛ لن يتم اعتماد المؤشر.");
+  }
+  return result;
+}
+
+/**
+ * Apply only attendance/behavior change events returned by the authenticated
+ * server gateway. The server filters old/new class scope and current rows.
+ * Remove old and new keys first, then add the current authorized rows; this is
+ * idempotent across the feed's deliberate overlap window.
+ */
+function applyAppSyncRecordDeltaToState(current, payload) {
+  if (!payload || payload.reset_required !== false ||
+      !Array.isArray(payload.changes) ||
+      !Array.isArray(payload.rows?.attendance) ||
+      !Array.isArray(payload.rows?.behaviors)) {
+    throw new Error("Cannot apply an incomplete school-data delta.");
+  }
+  const nextAttendance = { ...(current?.attendance || {}) };
+  const nextBehaviors = { ...(current?.behaviors || {}) };
+  const changedKeys = { attendance: new Set(), behaviors: new Set() };
+
+  for (const change of payload.changes) {
+    const table = change?.table_name;
+    if (table !== "attendance" && table !== "behaviors") continue;
+    const target = table === "attendance" ? nextAttendance : nextBehaviors;
+    for (const key of [change.old_record_key, change.new_record_key]) {
+      if (typeof key === "string" && key.length > 0) {
+        delete target[key];
+        changedKeys[table].add(key);
+      }
+    }
+  }
+
+  for (const [table, rows, target] of [
+    ["attendance", payload.rows.attendance, nextAttendance],
+    ["behaviors", payload.rows.behaviors, nextBehaviors]
+  ]) {
+    for (const row of rows) {
+      const key = typeof row?.record_key === "string" ? row.record_key : "";
+      if (!key || !changedKeys[table].has(key)) continue;
+      target[key] = {
+        teacher: row.teacher_name || "",
+        date: row.date_str || "",
+        className: row.class_name || "",
+        period: row.period,
+        records: row.records && typeof row.records === "object" ? row.records : {},
+        timestamp: row.updated_at || ""
+      };
+    }
+  }
+  return { attendance: nextAttendance, behaviors: nextBehaviors };
+}
+
+function applyAppSyncRecordDelta(payload) {
+  const updated = applyAppSyncRecordDeltaToState({
+    attendance: db.attendance,
+    behaviors: db.behaviors
+  }, payload);
+  db.attendance = updated.attendance;
+  db.behaviors = updated.behaviors;
+  return updated;
 }
 
 async function persistOfflineStateWithTimeout(timeoutMs = 5000) {
@@ -9313,6 +9427,16 @@ function getChangedAppSyncTables(nextManifest, hasSnapshot, localStorageFallback
   if (!rosterCompleteForEveryClass && schoolClasses.length > 0 && canRecoverSchoolwideRoster &&
       !changed.includes('students')) {
     changed.push('students');
+  }
+  // A capability transition requires one authoritative baseline refresh. This
+  // keeps older snapshots on the full-sync path until their three record tables
+  // and principal metadata have been reconciled with the supporting server.
+  const previousDeltaVersion = Number(lastLoadedCloudManifest?.__sync?.delta_version || 0);
+  const nextDeltaVersion = Number(nextManifest?.__sync?.delta_version || 0);
+  if (previousDeltaVersion !== nextDeltaVersion) {
+    for (const table of ['classes','students','teachers','attendance','behaviors']) {
+      if (!changed.includes(table)) changed.push(table);
+    }
   }
   // Class and student rosters are a coupled view: a class change can affect
   // the visible roster mapping even when the student table itself is unchanged.
