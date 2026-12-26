@@ -7377,12 +7377,13 @@ test("all populated official reports download PDF files on a mobile viewport", a
   page.on("popup", popup => {
     pdfPreviewPopup = popup;
     popup.on("request", request => {
-      if (request.url().includes("html2pdf") || request.url().includes("student-absence-system/")) {
+      if (request.url().includes("html2pdf") || request.url().includes("student-absence-system/") ||
+          request.url().includes(".woff2")) {
         popupRuntimeRequests.push({type:"request",url:request.url(),resourceType:request.resourceType()});
       }
     });
     popup.on("response", response => {
-      if (response.url().includes("html2pdf")) {
+      if (response.url().includes("html2pdf") || response.url().includes(".woff2")) {
         popupRuntimeRequests.push({type:"response",url:response.url(),status:response.status()});
       }
     });
@@ -7436,8 +7437,8 @@ test("all populated official reports download PDF files on a mobile viewport", a
       diagnostic.popupRuntimeErrors = popupRuntimeErrors;
       diagnostic.popupRuntimeRequests = popupRuntimeRequests;
       diagnostic.routedAppAssetRequests = calls.appAssetRequests.filter(item =>
-        item.url.includes("html2pdf") || item.url.includes("/assets/vendor/")
-      ).slice(-12);
+        item.url.includes("html2pdf") || item.url.includes("/assets/vendor/") || item.url.includes(".woff2")
+      ).slice(-30);
       if (pdfPreviewPopup && !pdfPreviewPopup.isClosed()) {
         try {
           diagnostic.popupDocument = await pdfPreviewPopup.evaluate(() => {
@@ -7459,7 +7460,13 @@ test("all populated official reports download PDF files on a mobile viewport", a
                 type:script.type
               } : null,
               rootConnected:!!(root && root.isConnected),
-              rootTextLength:root?.textContent?.length || 0
+              rootTextLength:root?.textContent?.length || 0,
+              fontsStatus:document.fonts?.status || "unavailable",
+              fontsCheckNotoArabic:document.fonts?.check('12px "Noto Sans Arabic"',"كشف توزيع المراقبين"),
+              fontFaces:Array.from(document.fonts || []).map(face => ({
+                family:face.family,status:face.status,weight:face.weight,style:face.style,
+                unicodeRange:face.unicodeRange
+              }))
             };
           });
         } catch (popupError) {
