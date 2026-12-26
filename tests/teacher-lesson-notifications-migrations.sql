@@ -11,6 +11,12 @@ CREATE TABLE vault.decrypted_secrets (
   decrypted_secret text NOT NULL
 );
 
+-- Minimal setting table used only to verify the service-role config projection.
+CREATE TABLE public.school_settings (
+  key text PRIMARY KEY,
+  value jsonb NOT NULL DEFAULT '{}'::jsonb
+);
+
 CREATE TABLE public.school_data_sentinel (
   id integer PRIMARY KEY,
   note text NOT NULL
@@ -21,11 +27,13 @@ VALUES (1, 'school data must remain unchanged');
 \i supabase/migrations/20261202010000_teacher_push_subscriptions.sql
 \i supabase/migrations/20261202020000_teacher_lesson_notification_ledger.sql
 \i supabase/migrations/20261202050000_teacher_lesson_notification_vault_config.sql
+\i supabase/migrations/20261226150000_teacher_lesson_notification_vault_config_enabled_flag.sql
 
 -- Reapplying must be safe and must not create duplicate objects or fail.
 \i supabase/migrations/20261202010000_teacher_push_subscriptions.sql
 \i supabase/migrations/20261202020000_teacher_lesson_notification_ledger.sql
 \i supabase/migrations/20261202050000_teacher_lesson_notification_vault_config.sql
+\i supabase/migrations/20261226150000_teacher_lesson_notification_vault_config_enabled_flag.sql
 
 DO $$
 DECLARE
@@ -101,6 +109,26 @@ BEGIN
      OR config->>'vapid_private_key' IS DISTINCT FROM 'dummy-private-key'
      OR config->>'vapid_subject' IS DISTINCT FROM 'https://school.example.test' THEN
     RAISE EXCEPTION 'Vault config RPC did not return the expected server-side test settings';
+  END IF;
+
+  IF config->>'notifications_enabled' IS DISTINCT FROM 'true' THEN
+    RAISE EXCEPTION 'Missing global setting must preserve the existing default-enabled behavior';
+  END IF;
+
+  INSERT INTO public.school_settings(key, value)
+  VALUES ('teacher_lesson_notifications', '{"enabled": false}'::jsonb)
+  ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;
+  config := public.get_teacher_lesson_notification_config();
+  IF config->>'notifications_enabled' IS DISTINCT FROM 'false' THEN
+    RAISE EXCEPTION 'The server-only RPC did not return the disabled notification switch';
+  END IF;
+
+  UPDATE public.school_settings
+  SET value = '{"enabled": true}'::jsonb
+  WHERE key = 'teacher_lesson_notifications';
+  config := public.get_teacher_lesson_notification_config();
+  IF config->>'notifications_enabled' IS DISTINCT FROM 'true' THEN
+    RAISE EXCEPTION 'The server-only RPC did not return the enabled notification switch';
   END IF;
 END $$;
 RESET ROLE;
