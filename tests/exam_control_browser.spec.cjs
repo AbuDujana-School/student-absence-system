@@ -8805,7 +8805,7 @@ test("Physics, Chemistry, Biology and Environmental Science correction releases 
     state.gradingReleaseDecisions = {
       [physics.key]: { status: "release", date: "2033/06/07" },
       [chemistry.key]: { status: "release", date: "2033/06/09" },
-      [biology.key]: { status: "release", date: "2033/06/11" },
+      [biology.key]: { status: "release", date: "2033/06/12" },
       [environmental.key]: { status: "none" }
     };
     const selectedPlan = ConstraintValidator.buildReleaseMap(records, teachers);
@@ -8824,8 +8824,8 @@ test("Physics, Chemistry, Biology and Environmental Science correction releases 
       chemistryDecisionIsIndependent: selectedChemistry?.status === "released" && selectedChemistry.releaseDate === "2033/06/09" &&
         ConstraintValidator.isGradingReleaseDay(teachers[1], "2033/06/09", selected) &&
         !ConstraintValidator.isGradingReleaseDay(teachers[1], "2033/06/07", selected),
-      biologyDecisionIsIndependent: selectedBiology?.status === "released" && selectedBiology.releaseDate === "2033/06/11" &&
-        ConstraintValidator.isGradingReleaseDay(teachers[2], "2033/06/11", selected) &&
+      biologyDecisionIsIndependent: selectedBiology?.status === "released" && selectedBiology.releaseDate === "2033/06/12" &&
+        ConstraintValidator.isGradingReleaseDay(teachers[2], "2033/06/12", selected) &&
         !ConstraintValidator.isGradingReleaseDay(teachers[2], "2033/06/07", selected) &&
         !ConstraintValidator.isGradingReleaseDay(teachers[2], "2033/06/09", selected),
       environmentalCanBeSetToNoRelease: selectedEnvironmental?.policyLocked === false && selectedEnvironmental.status === "none" &&
@@ -12481,9 +12481,9 @@ test("correction release is chosen independently for each subject and stage", as
     state.gradingReleaseDecisions[chemistry9.key] = { status: "release", date: "2032/05/06" };
     state.gradingReleaseDecisions[chemistry10.key] = { status: "release", date: "2032/05/09" };
     state.gradingReleaseDecisions[arabic9Row.key] = { status: "none" };
-    // Chemistry is a real trigger for the Science cohort; Biology is a
-    // beneficiary only, while History/Economic Geography benefit from the
-    // separately configured Social Studies trigger.
+    // Physics, Chemistry and Biology are independent Science triggers; the
+    // Biology correction pool also includes Environmental Science. History
+    // and Economic Geography remain linked to the Social Studies trigger.
     const selected = ConstraintValidator.buildReleaseMap(source, roster);
 
     const compatibility = {
@@ -12753,7 +12753,7 @@ test("correction release is chosen independently for each subject and stage", as
   await expect(page.locator("#grading-release-control-rows")).toContainText("ثاني عشر");
   const releaseSubjectRows = subject => page.locator("#grading-release-control-rows tr")
     .filter({ has: page.locator("td:first-child strong").filter({ hasText: subject }) });
-  await expect(releaseSubjectRows("الأحياء")).toHaveCount(0);
+  await expect(releaseSubjectRows("الأحياء")).toHaveCount(3);
   await expect(releaseSubjectRows("التاريخ")).toHaveCount(0);
   await expect(releaseSubjectRows("الجغرافيا الاقتصادية")).toHaveCount(0);
   const socialTriggerRow = page.locator("#grading-release-control-rows tr")
@@ -26091,7 +26091,7 @@ test("legacy approved Science correction keys remain visible in the general teac
     own: true, biologyUnaffected: true, physicsUnaffected: true, environmentUnaffected: true
   });
   expect(result.environment).toEqual({
-    own: true, biologyBeneficiary: true, physicsUnaffected: true, chemistryUnaffected: true
+    own: false, biologyBeneficiary: true, physicsUnaffected: true, chemistryUnaffected: true
   });
   expect(result.biology).toEqual({
     own: true, physicsUnaffected: true, chemistryUnaffected: true, environmentUnaffected: true
