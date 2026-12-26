@@ -12513,6 +12513,9 @@ test("correction release is chosen independently for each subject and stage", as
     const socialRow = findRow("grade11", "social-g11", "الدراسات الاجتماعية");
     const chemistry9 = findRow("grade9", "chemistry-g9", "الكيمياء");
     const chemistry10 = findRow("grade10", "chemistry-g10", "الكيمياء");
+    const biology9 = findRow("grade9", "biology-g9", "الأحياء");
+    const biology10 = findRow("grade10", "biology-g10", "الأحياء");
+    const biology11 = findRow("grade11", "biology-g11", "الأحياء");
     const arts = findRow("grade11", "arts-g11", "الفنون التشكيلية");
     const it = findRow("grade12", "it-g12", "تقنية المعلومات");
 
@@ -12520,20 +12523,22 @@ test("correction release is chosen independently for each subject and stage", as
     state.gradingReleaseDecisions[socialRow.key] = { status: "release", date: "2032/05/12" };
     state.gradingReleaseDecisions[chemistry9.key] = { status: "release", date: "2032/05/06" };
     state.gradingReleaseDecisions[chemistry10.key] = { status: "release", date: "2032/05/09" };
+    state.gradingReleaseDecisions[biology9.key] = { status: "release", date: "2032/05/13" };
+    state.gradingReleaseDecisions[biology10.key] = { status: "release", date: "2032/05/13" };
+    state.gradingReleaseDecisions[biology11.key] = { status: "release", date: "2032/05/13" };
+    state.gradingReleaseDecisions[environmental9.key] = { status: "release", date: "2032/05/17" };
     state.gradingReleaseDecisions[arabic9Row.key] = { status: "none" };
-    // Chemistry is a real trigger for the Science cohort; Biology is a
-    // beneficiary only, while History/Economic Geography benefit from the
-    // separately configured Social Studies trigger.
+    // Each Science subject has its own correction release row. Biology and
+    // Environmental Science share the Biology correction team, while Physics
+    // and Chemistry remain separate; linked Social subjects stay beneficiaries.
     const selected = ConstraintValidator.buildReleaseMap(source, roster);
 
     const compatibility = {
-      biologyIsBeneficiaryOnly: ConstraintValidator.getGradingGroupsForExam({ subject: "الأحياء", subjKeys: ["الأحياء"] }).length === 0 &&
-        getTeacherGradingReleaseGroupId(science9a) === "science" &&
-        ["الفيزياء","الكيمياء","العلوم البيئية","العلوم"].every(key =>
-          getTeacherGradingReleaseSubjectKeys(science9a).includes(key)) &&
-        !getTeacherGradingReleaseSubjectKeys(science9a).includes("الأحياء") &&
-        getTeacherGradingReleaseSubjectKeys(physicsTeacher).join("|") === "الفيزياء|العلوم" &&
-        getTeacherGradingReleaseSubjectKeys(chemistryTeacher).join("|") === "الكيمياء|العلوم",
+      biologyIsCorrectionTrigger: ConstraintValidator.getGradingGroupsForExam({ subject: "الأحياء" }).some(item=>item.groupId==="science-biology") &&
+        getTeacherGradingReleaseGroupId(science9a) === "science-biology" &&
+        getTeacherGradingReleaseSubjectKeys(science9a).join("|") === "الأحياء|العلوم البيئية" &&
+        getTeacherGradingReleaseSubjectKeys(physicsTeacher).join("|") === "الفيزياء" &&
+        getTeacherGradingReleaseSubjectKeys(chemistryTeacher).join("|") === "الكيمياء",
       historyDoesNotTriggerSocialRelease: !history &&
         ConstraintValidator.getGradingGroupsForExam({
           subject: "التاريخ", subjKeys: ["التاريخ", "الدراسات الاجتماعية"]
@@ -12546,7 +12551,9 @@ test("correction release is chosen independently for each subject and stage", as
         ConstraintValidator.getGradingGroupsForExam({ subject: "الدراسات الاجتماعية", subjKeys: ["الدراسات الاجتماعية"] }).some(item => item.groupId === "social"),
       artsIsEditable: arts?.policyLocked === false && arts.status === "pending",
       informationTechnologyIsEditable: it?.policyLocked === false && it.status === "pending",
-      biologySubjectsDoNotCreateIndependentRows: biologyRows.length === 0,
+      biologySubjectsCreateIndependentRows: biologyRows.length === 3 &&
+        biologyRows.every(row=>row.groupId==="science-biology") &&
+        [biology9,biology10,biology11].every(row=>!!row),
       environmentalScienceIsEditable: environmental9?.policyLocked === false && environmental9.status === "pending",
       socialDepartmentReleaseWorksForAllTeachers: [social11, socialHistory, socialGeography, socialNational, socialCivilization]
         .every(teacher => ConstraintValidator.isGradingReleaseDay(teacher, "2032/05/12", selected.releaseMap)),
@@ -12716,13 +12723,13 @@ test("correction release is chosen independently for each subject and stage", as
         getSchoolWorkingDayDate("2026/12/27", 3) === "2026-12-31" &&
         getSchoolWorkingDayDate("2026/12/28", 3) === "2027-01-03" &&
         !mathBasic?.recommendedReleaseDate,
-      biologyRowsRemainBeneficiaryOnly: biologyRows.length === 0,
+      biologyRowsCreateCorrectionEntries: biologyRows.length === 3 && biologyRows.every(row=>row.groupId==="science-biology"),
       separateArabicStages: !!arabic9Row && [
         ["grade10", "arabic-g10"],
         ["grade11", "arabic-g11"],
         ["grade12", "arabic-g12"]
       ].every(([stageId, examId]) => !!findRow(stageId, examId, "اللغة العربية")),
-      biologyHasNoIndependentReleaseRows: biologyRows.length === 0,
+      biologyHasIndependentReleaseRows: biologyRows.length === 3 && biologyRows.every(row=>row.groupId==="science-biology"),
       separateMathTracks: !!mathBasic && !!mathAdvanced && mathBasic.key !== mathAdvanced.key,
       historyAndGeographyDoNotTrigger: !history && !geography,
       socialTeacherCountIsFive: socialRow?.teacherCount === 5,
@@ -12733,9 +12740,16 @@ test("correction release is chosen independently for each subject and stage", as
       compatibility,
       selected: {
         exactDatePreserved: selected.scheduleRows.find(row => row.key === mathBasic.key)?.releaseDate === "2032/05/11",
-        allBiologyTeachersReleasedOnTheirStageChemistryDay: ConstraintValidator.isGradingReleaseDay(science9a, "2032/05/06", selected.releaseMap) &&
-          ConstraintValidator.isGradingReleaseDay(science9b, "2032/05/06", selected.releaseMap) &&
-          ConstraintValidator.isGradingReleaseDay(science10, "2032/05/09", selected.releaseMap),
+        biologyTeachersNotReleasedOnChemistryDays:
+          !ConstraintValidator.isGradingReleaseDay(science9a, "2032/05/06", selected.releaseMap) &&
+          !ConstraintValidator.isGradingReleaseDay(science9b, "2032/05/06", selected.releaseMap) &&
+          !ConstraintValidator.isGradingReleaseDay(science10, "2032/05/09", selected.releaseMap),
+        biologyAndEnvironmentalShareApprovedCorrectionDays:
+          ConstraintValidator.isGradingReleaseDay(science9a, "2032/05/13", selected.releaseMap) &&
+          ConstraintValidator.isGradingReleaseDay(science9b, "2032/05/13", selected.releaseMap) &&
+          ConstraintValidator.isGradingReleaseDay(science10, "2032/05/13", selected.releaseMap) &&
+          ConstraintValidator.isGradingReleaseDay(science11, "2032/05/13", selected.releaseMap) &&
+          ConstraintValidator.isGradingReleaseDay(science9a, "2032/05/17", selected.releaseMap),
         chemistryReleaseDatesRemainIndependent:
           selected.scheduleRows.find(row => row.key === chemistry9.key)?.releaseDate === "2032/05/06" &&
           selected.scheduleRows.find(row => row.key === chemistry10.key)?.releaseDate === "2032/05/09",
@@ -12769,13 +12783,13 @@ test("correction release is chosen independently for each subject and stage", as
   expect(result.standbyPlannerIsFunctional).toBe(true);
   expect(result.noUnselectedManualRelease).toBe(true);
   expect(result.workingDayOffsets).toBe(true);
-  expect(result.biologyRowsRemainBeneficiaryOnly).toBe(true);
+  expect(result.biologyRowsCreateCorrectionEntries).toBe(true);
   expect(result.compatibility.historyDoesNotTriggerSocialRelease).toBe(true);
   expect(result.compatibility.geographyDoesNotTriggerSocialRelease).toBe(true);
   expect(result.compatibility.artsIsEditable).toBe(true);
   expect(result.compatibility.informationTechnologyIsEditable).toBe(true);
-  expect(result.compatibility.biologyIsBeneficiaryOnly).toBe(true);
-  expect(result.compatibility.biologySubjectsDoNotCreateIndependentRows).toBe(true);
+  expect(result.compatibility.biologyIsCorrectionTrigger).toBe(true);
+  expect(result.compatibility.biologySubjectsCreateIndependentRows).toBe(true);
   expect(result.compatibility.environmentalScienceIsEditable).toBe(true);
   expect(result.compatibility.socialTriggerHasManualReleaseOption).toBe(true);
   expect(result.compatibility.socialDepartmentReleaseWorksForAllTeachers).toBe(true);
@@ -12793,7 +12807,7 @@ test("correction release is chosen independently for each subject and stage", as
   await expect(page.locator("#grading-release-control-rows")).toContainText("ثاني عشر");
   const releaseSubjectRows = subject => page.locator("#grading-release-control-rows tr")
     .filter({ has: page.locator("td:first-child strong").filter({ hasText: subject }) });
-  await expect(releaseSubjectRows("الأحياء")).toHaveCount(0);
+  await expect(releaseSubjectRows("الأحياء")).toHaveCount(3);
   await expect(releaseSubjectRows("التاريخ")).toHaveCount(0);
   await expect(releaseSubjectRows("الجغرافيا الاقتصادية")).toHaveCount(0);
   const socialTriggerRow = page.locator("#grading-release-control-rows tr")
@@ -12864,7 +12878,7 @@ test("correction release is chosen independently for each subject and stage", as
   expect(convertedNoReleaseDecision).toEqual({ status: "release", date: "2032/05/12" });
   await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 30000 })
     .toBeGreaterThan(savesBeforeRules);
-  expect(result.biologyHasNoIndependentReleaseRows).toBe(true);
+  expect(result.biologyHasIndependentReleaseRows).toBe(true);
   expect(result.separateMathTracks).toBe(true);
   expect(result.historyAndGeographyDoNotTrigger).toBe(true);
   expect(result.coverageOptimization.planOk).toBe(true);
@@ -12872,7 +12886,7 @@ test("correction release is chosen independently for each subject and stage", as
   expect(result.coverageOptimization.recommendedDate).toBe("");
   expect(result.coverageOptimization.reason).toContain("يحدد مدير النظام قرار التفريغ وتاريخه يدوياً");
   expect(result.coverageOptimization.savedReleaseMapUntouched).toBe(true);
-  expect(result.compatibility.biologyIsBeneficiaryOnly).toBe(true);
+  expect(result.compatibility.biologyIsCorrectionTrigger).toBe(true);
   expect(result.compatibility.socialTriggerHasManualReleaseOption).toBe(true);
   expect(result.compatibility.scienceCannotInvigilateBiology).toBe(true);
   expect(result.compatibility.biologyCanInvigilateChemistry).toBe(true);
@@ -12884,7 +12898,8 @@ test("correction release is chosen independently for each subject and stage", as
   expect(result.compatibility.scienceCanInvigilateHistory).toBe(true);
   expect(result.compatibility.socialCannotInvigilateHistory).toBe(true);
   expect(result.selected.exactDatePreserved).toBe(true);
-  expect(result.selected.allBiologyTeachersReleasedOnTheirStageChemistryDay).toBe(true);
+  expect(result.selected.biologyTeachersNotReleasedOnChemistryDays).toBe(true);
+  expect(result.selected.biologyAndEnvironmentalShareApprovedCorrectionDays).toBe(true);
   expect(result.selected.chemistryReleaseDatesRemainIndependent).toBe(true);
   expect(result.selected.noCrossStageLeak).toBe(true);
   expect(result.selected.scienceCohortNotReleasedOnMathOnlyDate).toBe(true);
