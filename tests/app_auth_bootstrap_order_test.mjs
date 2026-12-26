@@ -194,9 +194,10 @@ test("IndexedDB restore is bounded and falls back without blocking authenticated
 
 test("unchanged cloud manifests persist only queued deletion overlays", () => {
   const loader = section("async function loadSystemDataFromCloud()", "function syncValuesEqual");
-  const noChangeStart = loader.indexOf("if (nextManifest && changedTables.length === 0)");
+  const noChangeStart = loader.indexOf("if (nextManifest && changedTables.length === 0 && !scopeRevisionChanged)");
   const noChangeEnd = loader.indexOf("const shouldLoad =", noChangeStart);
   assert.ok(noChangeStart >= 0 && noChangeEnd > noChangeStart);
+  assert.match(loader.slice(noChangeStart, noChangeEnd), /!scopeRevisionChanged/);
   const noChange = loader.slice(noChangeStart, noChangeEnd);
   assert.match(noChange, /applyPendingLocalDeletions\(\)/);
   assert.match(noChange, /if \(getPendingDeletes\(\)\.length\)/);
