@@ -12,6 +12,9 @@ function fixture(options: {
   scope?: { allowedClasses: string[]; allowedAttendanceClasses?: string[]; allowedBehaviorClasses?: string[] };
   rows?: Record<string, unknown>[];
   classes?: Record<string, unknown>[];
+  scopeRevision?: string;
+  deltaPage?: Record<string, unknown>;
+  rpcError?: boolean;
 } = {}) {
   const calls: Array<[string, ...unknown[]]> = [];
   const data = options.rows ?? [{ class_name: "5/1", student_name: "Student A", pin_hash: "never-return" }];
@@ -30,7 +33,23 @@ function fixture(options: {
   };
   const deps = {
     headers,
-    db: { from(table: string) { calls.push(["from", table]); return query; } },
+    db: {
+      from(table: string) { calls.push(["from", table]); return query; },
+      async rpc(name: string, args?: Record<string, unknown>) {
+        calls.push(["rpc", name, args]);
+        if (options.rpcError) return { data: null, error: new Error("synthetic RPC failure") };
+        if (name === "get_app_sync_scope_revision") {
+          return { data: options.scopeRevision ?? "7", error: null };
+        }
+        if (name === "get_app_sync_change_page") {
+          return {
+            data: options.deltaPage ?? { next_cursor: "3", has_more: false, changes: [] },
+            error: null,
+          };
+        }
+        return { data: null, error: new Error("Unexpected RPC name") };
+      },
+    },
     async readSession(_authorization: string | null) { return options.session === undefined ? session : options.session; },
     async currentPrincipal(_type: string, _name: string) { return options.principal === undefined ? teacher : options.principal; },
     async resolveScope() { return options.scope ?? { allowedClasses: ["5/1"] }; },
@@ -455,4 +474,176 @@ Deno.test("generic school-settings reads are restricted to non-credential synchr
     name === "in" && column === "key" &&
     Array.isArray(values) && values.join() === "duty_module,custom_categories"
   ));
+});
+
+
+Deno.test("incremental attendance delta removes a moved record without returning its unauthorized destination row", async () => {
+  const { deps, calls } = fixture({
+    scope: { allowedClasses: ["5/1"], allowedAttendanceClasses: ["5/1"], allowedBehaviorClasses: [] },
+    scopeRevision: "12",
+    rows: [{
+      id: 41,
+      record_key: "new-key-outside",
+      date_str: "2026-12-26",
+      class_name: "6/1",
+      period: 1,
+      teacher_name: "Teacher A",
+      records: { Student: "absent" },
+      updated_at: "2026-12-26T08:00:00Z",
+    }],
+    deltaPage: {
+      next_cursor: "9",
+      has_more: false,
+      changes: [{
+        change_id: "9",
+        operation: "UPDATE",
+        row_id: "41",
+        old_record_key: "old-key-in-scope",
+        new_record_key: "new-key-outside",
+        old_class_name: "5/1",
+        new_class_name: "6/1",
+      }],
+    },
+  });
+  const response = await request({
+    table: "attendance",
+    sync_delta: true,
+    after_id: "4",
+    through_id: "9",
+    expected_scope_revision: "12",
+    limit: 100,
+  }, deps);
+  assertEquals(response.status, 200);
+  assertEquals(await body(response), {
+    sync_delta: true,
+    table: "attendance",
+    rows: [],
+    deleted_record_keys: ["old-key-in-scope"],
+    next_cursor: "9",
+    has_more: false,
+    scope_revision: "12",
+  });
+  assert(calls.some(([kind, name]) => kind === "rpc" && name === "get_app_sync_scope_revision"));
+  assert(calls.some(([kind, name, args]) =>
+    kind === "rpc" && name === "get_app_sync_change_page" &&
+    (args as Record<string, unknown>)?.p_allowed_classes?.toString() === "5/1"
+  ));
+});
+
+Deno.test("incremental student transfer returns the old-scope removal and only the currently authorized roster row", async () => {
+  const { deps } = fixture({
+    scope: { allowedClasses: ["5/1", "6/1"] },
+    scopeRevision: "15",
+    rows: [{ id: 52, class_name: "6/1", student_name: "Student After Transfer" }],
+    deltaPage: {
+      next_cursor: "20",
+      has_more: false,
+      changes: [{
+        change_id: "20",
+        operation: "UPDATE",
+        row_id: "52",
+        old_class_name: "5/1",
+        new_class_name: "6/1",
+        old_student_name: "Student Before Transfer",
+        new_student_name: "Student After Transfer",
+      }],
+    },
+  });
+  const response = await request({
+    table: "students",
+    sync_delta: true,
+    after_id: "19",
+    through_id: "20",
+    expected_scope_revision: "15",
+    limit: 50,
+  }, deps);
+  assertEquals(response.status, 200);
+  assertEquals(await body(response), {
+    sync_delta: true,
+    table: "students",
+    rows: [{ class_name: "6/1", student_name: "Student After Transfer" }],
+    removed: [{ class_name: "5/1", student_name: "Student Before Transfer" }],
+    next_cursor: "20",
+    has_more: false,
+    scope_revision: "15",
+  });
+});
+
+Deno.test("scope revision mismatch stops the delta before reading any changed school rows", async () => {
+  const { deps, calls } = fixture({
+    scope: { allowedClasses: ["5/1"] },
+    scopeRevision: "13",
+    rows: [{ id: 41, class_name: "5/1", student_name: "Must not be read" }],
+  });
+  const response = await request({
+    table: "students",
+    sync_delta: true,
+    after_id: "4",
+    through_id: "9",
+    expected_scope_revision: "12",
+    limit: 100,
+  }, deps);
+  assertEquals(response.status, 409);
+  assertEquals(await body(response), { error: "APP_SYNC_SCOPE_CHANGED", scope_revision: "13" });
+  assertEquals(calls.some(([kind, table]) => kind === "from" && table === "students"), false);
+  assertEquals(calls.some(([kind, name]) => kind === "rpc" && name === "get_app_sync_change_page"), false);
+});
+
+Deno.test("invalid delta cursors and unsupported tables are rejected before RPC access", async () => {
+  const { deps, calls } = fixture();
+  const invalid = await request({
+    table: "students",
+    sync_delta: true,
+    after_id: "-1",
+    through_id: "9",
+    expected_scope_revision: "7",
+  }, deps);
+  const unsupported = await request({
+    table: "classes",
+    sync_delta: true,
+    after_id: "1",
+    through_id: "9",
+    expected_scope_revision: "7",
+  }, deps);
+  assertEquals(invalid.status, 400);
+  assertEquals(unsupported.status, 400);
+  assertEquals(calls.some(([kind]) => kind === "rpc"), false);
+});
+
+Deno.test("empty server scope advances no data and keeps the current scope revision", async () => {
+  const { deps, calls } = fixture({
+    scope: { allowedClasses: [], allowedAttendanceClasses: [], allowedBehaviorClasses: [] },
+    scopeRevision: "18",
+  });
+  const response = await request({
+    table: "behaviors",
+    sync_delta: true,
+    after_id: "40",
+    through_id: "50",
+    expected_scope_revision: "18",
+  }, deps);
+  assertEquals(response.status, 200);
+  assertEquals(await body(response), {
+    sync_delta: true,
+    table: "behaviors",
+    rows: [],
+    deleted_record_keys: [],
+    next_cursor: "50",
+    has_more: false,
+    scope_revision: "18",
+  });
+  assertEquals(calls.some(([kind, name]) => kind === "rpc" && name === "get_app_sync_change_page"), false);
+});
+
+Deno.test("delta requests without a current app session cannot call the internal change feed", async () => {
+  const { deps, calls } = fixture({ session: null });
+  const response = await request({
+    table: "attendance",
+    sync_delta: true,
+    after_id: "0",
+    through_id: "9",
+    expected_scope_revision: "7",
+  }, deps);
+  assertEquals(response.status, 401);
+  assertEquals(calls.some(([kind]) => kind === "rpc"), false);
 });
