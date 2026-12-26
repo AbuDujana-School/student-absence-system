@@ -89,6 +89,92 @@ async function createScopeFingerprint(
     .join("");
 }
 
+type ResolvedDeltaScope = {
+  principal: AppDataPrincipal;
+  scope: AppDataScope;
+  studentClasses: string[];
+  attendanceClasses: string[];
+  behaviorClasses: string[];
+  scopeFingerprint: string;
+};
+
+/** Resolve every table scope from the live principal; never accept client class lists. */
+async function resolveDeltaScope(
+  principal: AppDataPrincipal,
+  deps: DeltaDependencies,
+): Promise<ResolvedDeltaScope> {
+  const resolvedScope = await deps.resolveScope(principal);
+  const generalAdmin = isGeneralAdmin(principal);
+  const fullAdmin = generalAdmin || isDelegatedFullAdmin(principal);
+  const allClasses = generalAdmin ? await loadCurrentSchoolClasses(deps.db) : [];
+
+  // General-admin classes come only from the current database directory.
+  // Other principals use the independently derived scope for each table.
+  const candidateStudentClasses = generalAdmin
+    ? allClasses
+    : normalizeClassList(resolvedScope.allowedClasses);
+  const candidateAttendanceClasses = generalAdmin
+    ? allClasses
+    : normalizeClassList(resolvedScope.allowedAttendanceClasses ?? resolvedScope.allowedClasses);
+  const candidateBehaviorClasses = generalAdmin
+    ? allClasses
+    : normalizeClassList(resolvedScope.allowedBehaviorClasses ?? resolvedScope.allowedClasses);
+
+  const scope: AppDataScope = {
+    ...resolvedScope,
+    allowedClasses: candidateStudentClasses,
+    allowedAttendanceClasses: candidateAttendanceClasses,
+    allowedBehaviorClasses: candidateBehaviorClasses,
+  };
+
+  const canReadStudents = fullAdmin || candidateStudentClasses.some(className =>
+    authorizeAppDataOperation(principal, "students", "read", { class_name: className }, scope));
+  const canReadAttendance = fullAdmin || candidateAttendanceClasses.some(className =>
+    authorizeAppDataOperation(principal, "attendance", "read", { class_name: className }, scope));
+  const canReadBehaviors = fullAdmin || candidateBehaviorClasses.some(className =>
+    authorizeAppDataOperation(principal, "behaviors", "read", { class_name: className }, scope));
+
+  const studentClasses = canReadStudents ? candidateStudentClasses : [];
+  const attendanceClasses = canReadAttendance ? candidateAttendanceClasses : [];
+  const behaviorClasses = canReadBehaviors ? candidateBehaviorClasses : [];
+  const scopeFingerprint = await createScopeFingerprint(
+    principal,
+    studentClasses,
+    attendanceClasses,
+    behaviorClasses,
+  );
+  return { principal, scope, studentClasses, attendanceClasses, behaviorClasses, scopeFingerprint };
+}
+
+/**
+ * Re-read the session and all three data scopes after querying the change feed.
+ * A permission revocation or role/scope update during the request returns no
+ * school rows; the client must perform an authoritative full reconciliation.
+ */
+async function verifyDeltaScopeStillCurrent(
+  authorization: string | null,
+  expected: ResolvedDeltaScope,
+  deps: DeltaDependencies,
+): Promise<Response | null> {
+  const latestSession = await deps.readSession(authorization);
+  if (!latestSession) {
+    return deltaReply(401, { error: "انتهت الجلسة. أعد تسجيل الدخول." }, deps.headers);
+  }
+  if (latestSession.principal.type !== expected.principal.type ||
+      latestSession.principal.name !== expected.principal.name) {
+    return deltaReply(409, { error: "APP_SYNC_SCOPE_CHANGED", retry_full_sync: true }, deps.headers);
+  }
+  const latestScope = await resolveDeltaScope(latestSession.principal, deps);
+  if (latestScope.scopeFingerprint !== expected.scopeFingerprint) {
+    return deltaReply(409, {
+      error: "APP_SYNC_SCOPE_CHANGED",
+      retry_full_sync: true,
+      scope_fingerprint: latestScope.scopeFingerprint,
+    }, deps.headers);
+  }
+  return null;
+}
+
 function isDeltaTable(value: unknown): value is DeltaTable {
   return value === "students" || value === "attendance" || value === "behaviors";
 }
@@ -133,8 +219,15 @@ function readRecordIds(changes: Record<string, unknown>[], table: DeltaTable): s
   const ids = new Set<string>();
   for (const change of changes) {
     if (change.table_name !== table || change.operation === "DELETE") continue;
-    const id = String(change.record_id ?? "");
-    if (!/^\d+$/.test(id)) throw new Error("The change feed returned an invalid row identifier");
+    const rawId = change.record_id;
+    const id = typeof rawId === "string" && /^\\d+$/.test(rawId)
+      ? rawId
+      : typeof rawId === "number" && Number.isSafeInteger(rawId) && rawId >= 0
+        ? String(rawId)
+        : "";
+    // PostgreSQL BIGINT may exceed JavaScript's exact integer range. Fail closed
+    // rather than silently querying a rounded identifier.
+    if (!id) throw new Error("The change feed returned an invalid or unsafe row identifier");
     ids.add(id);
   }
   return [...ids];
@@ -205,50 +298,8 @@ export async function handleAppDataGatewayDelta(
 
   try {
     const principal = session.principal;
-    const resolvedScope = await deps.resolveScope(principal);
-    const fullAdmin = isGeneralAdmin(principal) || isDelegatedFullAdmin(principal);
-
-    // The general administrator has a server-derived schoolwide scope. The
-    // resolver intentionally returns no class list for that identity, so read
-    // the canonical class directory afresh instead of trusting the browser.
-    const allClasses = fullAdmin && isGeneralAdmin(principal)
-      ? await loadCurrentSchoolClasses(deps.db)
-      : [];
-
-    const candidateStudentClasses = fullAdmin
-      ? (allClasses.length ? allClasses : normalizeClassList(resolvedScope.allowedClasses))
-      : normalizeClassList(resolvedScope.allowedClasses);
-    const candidateAttendanceClasses = fullAdmin
-      ? (allClasses.length ? allClasses : normalizeClassList(resolvedScope.allowedAttendanceClasses ?? resolvedScope.allowedClasses))
-      : normalizeClassList(resolvedScope.allowedAttendanceClasses ?? resolvedScope.allowedClasses);
-    const candidateBehaviorClasses = fullAdmin
-      ? (allClasses.length ? allClasses : normalizeClassList(resolvedScope.allowedBehaviorClasses ?? resolvedScope.allowedClasses))
-      : normalizeClassList(resolvedScope.allowedBehaviorClasses ?? resolvedScope.allowedClasses);
-
-    const scope: AppDataScope = {
-      ...resolvedScope,
-      allowedClasses: candidateStudentClasses,
-      allowedAttendanceClasses: candidateAttendanceClasses,
-      allowedBehaviorClasses: candidateBehaviorClasses,
-    };
-
-    const canReadStudents = fullAdmin || candidateStudentClasses.some(className =>
-      authorizeAppDataOperation(principal, "students", "read", { class_name: className }, scope));
-    const canReadAttendance = fullAdmin || candidateAttendanceClasses.some(className =>
-      authorizeAppDataOperation(principal, "attendance", "read", { class_name: className }, scope));
-    const canReadBehaviors = fullAdmin || candidateBehaviorClasses.some(className =>
-      authorizeAppDataOperation(principal, "behaviors", "read", { class_name: className }, scope));
-
-    const studentClasses = canReadStudents ? candidateStudentClasses : [];
-    const attendanceClasses = canReadAttendance ? candidateAttendanceClasses : [];
-    const behaviorClasses = canReadBehaviors ? candidateBehaviorClasses : [];
-
-    const scopeFingerprint = await createScopeFingerprint(
-      principal,
-      studentClasses,
-      attendanceClasses,
-      behaviorClasses,
-    );
+    const resolved = await resolveDeltaScope(principal, deps);
+    const { studentClasses, attendanceClasses, behaviorClasses, scopeFingerprint, scope } = resolved;
 
     const { data: feed, error: feedError } = await deps.db.rpc("get_app_sync_change_feed", {
       p_since: since,
@@ -264,6 +315,10 @@ export async function handleAppDataGatewayDelta(
     }
 
     if (feed.reset_required) {
+      const scopeChanged = await verifyDeltaScopeStillCurrent(
+        req.headers.get("authorization"), resolved, deps,
+      );
+      if (scopeChanged) return scopeChanged;
       return deltaReply(200, {
         cursor: feed.cursor,
         reset_required: true,
@@ -302,6 +357,11 @@ export async function handleAppDataGatewayDelta(
         behaviorClasses, principal, scope,
       ),
     ]);
+
+    const scopeChanged = await verifyDeltaScopeStillCurrent(
+      req.headers.get("authorization"), resolved, deps,
+    );
+    if (scopeChanged) return scopeChanged;
 
     return deltaReply(200, {
       cursor: feed.cursor,
