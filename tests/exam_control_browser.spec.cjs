@@ -7461,6 +7461,21 @@ test("all populated official reports download PDF files on a mobile viewport", a
                 readyState:script.readyState || "",
                 type:script.type
               } : null,
+              baseElements:Array.from(document.querySelectorAll("base")).map(base => base.href),
+              styleSheets:Array.from(document.styleSheets).map(sheet => sheet.href || "inline"),
+              fontSet:{
+                status:document.fonts?.status || "unavailable",
+                size:document.fonts?.size || 0,
+                faces:Array.from(document.fonts || []).map(face => ({
+                  family:face.family,weight:face.weight,style:face.style,status:face.status
+                }))
+              },
+              fontFaceRules:Array.from(document.styleSheets).flatMap(sheet => {
+                try {
+                  return Array.from(sheet.cssRules || []).filter(rule => rule.type === 5)
+                    .map(rule => ({cssText:rule.cssText,src:rule.style?.getPropertyValue("src") || ""}));
+                } catch (_) { return []; }
+              }),
               rootConnected:!!(root && root.isConnected),
               rootTextLength:root?.textContent?.length || 0,
               fontsStatus:document.fonts?.status || "unavailable",
