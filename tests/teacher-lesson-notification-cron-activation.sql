@@ -83,9 +83,9 @@ RESET ROLE;
 SET ROLE service_role;
 UPDATE public.school_settings SET value='{"enabled":true}' WHERE key='teacher_lesson_notifications';
 RESET ROLE;
-DO $ BEGIN
+DO $$ BEGIN
  IF (SELECT count(*) FROM cron.alter_calls) <> 4 THEN RAISE EXCEPTION 'Reinstall during pause changed activation'; END IF;
-END $;
+END $$;
 
 -- A maintenance-paused job must NOT be activated by the setting toggle.
 SELECT cron.alter_job(1,active:=false);
