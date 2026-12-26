@@ -7410,6 +7410,8 @@ test("all populated official reports download PDF files on a mobile viewport", a
     expect(frameCapture.sameDocument, kind).toBe(true);
     expect(frameCapture.htmlLength, kind).toBeGreaterThan(100);
     expect(frameCapture.textLength, kind).toBeGreaterThan(0);
+    expect(frameCapture.marginArrayRealmMatches, kind).toBe(true);
+    if (kind === "signature") expect(frameCapture.marginValues, kind).toEqual([9,10,9,10]);
     await expect(page.locator('iframe[title="مستند الاختبارات الرسمي لإنشاء PDF"]')).toHaveCount(0, { timeout:15000 });
   }
 });
