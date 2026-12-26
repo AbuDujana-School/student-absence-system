@@ -8023,9 +8023,22 @@
 
       recomputeDerivedState();
       if (!state.lastValidation?.ok) {
+        // Capture the exact validation result before restoring the snapshot,
+        // because restoration recomputes state.lastValidation again.
+        const failedValidation = state.lastValidation || {};
+        const validationIssues = Array.isArray(failedValidation.violations)
+          ? failedValidation.violations.map(issue =>
+              typeof issue === 'string' ? issue.trim() :
+                String(issue?.message || issue?.reason || issue?.label || '')
+            ).filter(Boolean)
+          : [];
+        const reasonSummary = validationIssues.length
+          ? validationIssues.slice(0, 2).join(' • ') +
+            (validationIssues.length > 2 ? ` • ومخالفات أخرى (${validationIssues.length - 2})` : '')
+          : 'لم يُرجع فاحص الجدول سبباً تفصيلياً؛ لم يتم اعتماد التعديل.';
         restoreDutyEditSnapshot(snapshot);
         renderAll();
-        showToast('تعذر الاستبدال بعد إعادة التحقق من أهلية اللجنة والتعارضات والنصاب؛ أُعيدت التكليفات كما كانت.', 'error');
+        showToast('تعذر الاستبدال بسبب: ' + reasonSummary + '؛ أُعيدت التكليفات كما كانت.', 'error');
         return;
       }
 
