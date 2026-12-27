@@ -1100,7 +1100,7 @@
       '<th class="matrix-total-head">إجمالي<br>الساعات</th></tr></thead>';
 
     const quotaHours=monitoringQuotaHours();
-    const centerMaxLoad=standaloneCenter()?Math.max(1,...Array.from(stats.values(),item=>Number(item.coreHours||0)+Number(item.paidHours||0))):1;
+    const centerMaxLoad=standaloneCenter()?Math.max(1,...Array.from(stats.values(),item=>item.slots?.length||0)):1;
     const body=orderedFiltered.map(teacher=>{
       const teacherId=String(teacher.id||'');
       const canMoveCorrection=which==='edit'&&
@@ -1198,7 +1198,7 @@
         '<td class="matrix-index">'+String(order+1)+'</td>'+
         '<th class="matrix-teacher"><b>'+esc(teacherName(teacher))+'</b><small>'+esc(teacher.subject||'التخصص غير محدد')+'</small>'+
         '<div class="matrix-status-badges">'+teacherBadges(teacher)+'</div>'+
-        (standaloneCenter()?'<div class="center-row-load" data-center-teacher="'+esc(teacherId)+'"><meter min="0" max="'+centerMaxLoad+'" value="'+totalHours+'"></meter> '+fmtHours(totalHours)+' س</div>':'')+'</th>'+
+        (standaloneCenter()?'<div class="center-row-load" data-center-teacher="'+esc(teacherId)+'"><meter min="0" max="'+centerMaxLoad+'" value="'+(stat.slots?.length||0)+'"></meter> '+(stat.slots?.length||0)+' تكليف • '+fmtHours(totalHours)+' س</div>':'')+'</th>'+
         cells+
         '<td class="matrix-days">'+String(allDutyDays.size)+'</td>'+
         '<td class="matrix-core-total">'+fmtHours(coreHours)+' س</td>'+
@@ -4407,7 +4407,8 @@ function renderKpis(rows,computed,validationDeferred=false) {
     if(!id)return;
     const item=centerStats?.get(id);if(!item)return;
     const all=[...centerStats.values()];const avg=all.length?all.reduce((sum,stat)=>sum+Number(stat.coreHours||0)+Number(stat.paidHours||0),0)/all.length:0;
-    const pill=document.createElement('div');pill.id=pillId;pill.className='center-xray-pill';pill.textContent=teacherName(item.teacher)+' • '+fmtHours(actualHoursForTeacher(item.teacher,centerStats))+' س • متوسط المدرسة '+fmtHours(avg)+' س';document.body.append(pill);
+    const meanCount=all.length?all.reduce((sum,stat)=>sum+(stat.slots?.length||0),0)/all.length:0;
+    const pill=document.createElement('div');pill.id=pillId;pill.className='center-xray-pill';pill.textContent=teacherName(item.teacher)+' • '+(item.slots?.length||0)+' تكليف • '+fmtHours(actualHoursForTeacher(item.teacher,centerStats))+' س • متوسط المدرسة '+meanCount.toFixed(1)+' تكليف / '+fmtHours(avg)+' س';document.body.append(pill);
   }
   function centerRedoMove(){
     if(!centerCanBulkEdit()||!centerRedo.length)return false;

@@ -1,3 +1,15 @@
+/* Independent entry action: keep the three established distribution cards intact. */
+#exam-distribution-manager #edm-home-interactive:not(.hidden) {
+  display:flex; align-items:center; gap:14px; width:100%; margin-top:14px; padding:14px 18px;
+  border:1px solid #168c79; border-radius:14px; background:linear-gradient(120deg,#0b3650,#096c65);
+  color:#fff; font:inherit; text-align:start; cursor:pointer; box-shadow:0 4px 14px rgba(9,108,101,.17);
+}
+#exam-distribution-manager #edm-home-interactive:hover {border-color:#4ee0bb;box-shadow:0 6px 20px rgba(9,108,101,.28)}
+#exam-distribution-manager #edm-home-interactive:focus-visible {outline:3px solid #2dd4bf;outline-offset:3px}
+#edm-home-interactive strong {display:block;font-size:16px;font-weight:700}
+#edm-home-interactive small {display:block;color:#d2f6ee;font-size:12px;margin-top:2px}
+#edm-home-interactive .edm-center-entry-icon {display:grid;place-items:center;background:#ffffff20;border-radius:10px;width:40px;height:40px;font-size:22px;flex:none}
+#edm-home-interactive .edm-center-entry-arrow {margin-inline-start:auto;font-size:20px}
 /* Standalone editing projection only. The official print styles are untouched. */
 body.exam-interactive-standalone #exam-distribution-manager {
   background:#f5f7fb; padding:0;

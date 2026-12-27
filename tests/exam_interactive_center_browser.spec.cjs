@@ -65,6 +65,7 @@ for(const memoryOnly of [false,true]){
     await expect(page.locator('body')).not.toHaveClass(/exam-booting/,{timeout:20000});
     await expect(page.locator('body')).not.toHaveClass(/exam-access-denied/);
     await page.evaluate(()=>window.openExamDistributionManager('home'));
+    await expect(page.locator('#edm-home-view .edm-home-card')).toHaveCount(3);
     const button=page.locator('#edm-home-interactive');
     await expect(button).toBeVisible();await expect(button).toBeEnabled();
     const popupPromise=page.waitForEvent('popup');
