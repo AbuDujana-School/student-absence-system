@@ -4663,6 +4663,7 @@
     var status = element('span',draft.canApproveOfficial
       ? 'التعديلات لا تمس النظام قبل اعتمادها رسمياً. يمكنك أيضاً تنزيل نسخة الطباعة بعد التعديل.'
       : 'اضغط على أي اسم أو بيانات لجنة أو ترويسة للتعديل. التعديلات لهذه النسخة فقط.',toolbar);
+    status.id = 'signature-edit-status';
     status.id = 'signature-edit-status'; status.setAttribute('role','status');
     function remember() { undo.push(JSON.stringify(sheets)); if (undo.length > 50) undo.shift(); }
     function restore(value) { sheets.splice.apply(sheets,[0,sheets.length].concat(JSON.parse(value))); }
