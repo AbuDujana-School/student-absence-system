@@ -195,7 +195,7 @@ assert.ok(officialPrintCenter.includes("var pdfEngineUrl = new URL('./assets/ven
   !officialPrintCenter.includes("function writePdfFrameFallback()") &&
   !officialPrintCenter.includes("left:-12000px"),
   'Official PDF rendering must run the local engine against the visible standalone preview document, not a hidden iframe');
-const specialCommitteeScriptHref = './exam-command-special-committee.js?v=20261227-signature-special-approval-1';
+const specialCommitteeScriptHref = './exam-command-special-committee.js?v=20261227-signature-special-approval-2';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.match(html, /function recomputeDerivedState\(options = \{\}\)[\s\S]*?skipRecommendationOptimization: options\.skipReleaseOptimization === true/,
@@ -287,7 +287,9 @@ assert.ok(specialCommittee.includes("function planSignaturePreviewChanges") &&
   specialCommittee.includes("validationIssue(teacher,change.event,change.slot,plannedRecords)") &&
   html.includes("specialManager.planSignaturePreviewChanges") &&
   html.includes("specialManager.stageSignaturePreviewChanges"),
-  'Special-committee signature edits must be staged only after the independent duty validator succeeds and inside the shared official approval transaction');
+  'Special-committee signature edits must be staged only after the independent duty validator succeeds and inside the shared official approval transaction');\nassert.ok(specialCommittee.includes("Number(after.requiredMonitorCount) !== Number(current.monitorCount)") &&
+  specialCommittee.includes("يمكن اعتماد تغيير أسماء مراقبي اللجنة الخاصة فقط"),
+  'Official signature approval must reject special committee seat-count and structural edits that are not part of the supported transaction');
 assert.ok(officialPrintCenter.includes("sourceSpecialUid:special ? val(record.uid) : ''") &&
   officialPrintCenter.includes("signatureDraftSyncSpecialCopies") &&
   officialPrintCenter.includes("specialStartMin") &&
