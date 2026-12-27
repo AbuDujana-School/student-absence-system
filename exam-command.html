@@ -3828,24 +3828,11 @@
       if (!plan.ok) {
         return {...plan,draftPending:true};
       }
-      // All three change groups are validated against the same planned
-      // ordinary assignments before any part is staged in the edit workspace.
+      // Plan ordinary committee seats and independent ledgers first. Special
+      // committee eligibility must then see the same proposed reserve/floor
+      // state, so a teacher released from floor duty in this exact package is
+      // not falsely rejected as still occupied.
       state.assignments = plan.rows;
-      const originalSpecialRows = payload.originalSheets.flatMap(sheet =>
-        Array.isArray(sheet?.model?.specialRows) ? sheet.model.specialRows : []);
-      const editedSpecialRows = payload.editedSheets.flatMap(sheet =>
-        Array.isArray(sheet?.model?.specialRows) ? sheet.model.specialRows : []);
-      const specialManager = window.ExamSpecialCommittee;
-      const specialPlan = originalSpecialRows.length || editedSpecialRows.length
-        ? (typeof specialManager?.planSignaturePreviewChanges === 'function'
-            ? specialManager.planSignaturePreviewChanges(originalSpecialRows,editedSpecialRows)
-            : {ok:false,reason:'محرك اعتماد اللجنة الخاصة غير متاح في هذه النسخة.'})
-        : {ok:true,changed:false,changedSeatCount:0};
-      if (!specialPlan.ok) {
-        state.assignments = liveRows;
-        recomputeDerivedState({skipReleaseOptimization:true});
-        return {...specialPlan,draftPending:true};
-      }
       const ledgerPlan = collectDailySignatureIndependentLedgerEdits(
         payload.originalSheets,payload.editedSheets,teachers
       );
@@ -3853,6 +3840,34 @@
         state.assignments = liveRows;
         recomputeDerivedState({skipReleaseOptimization:true});
         return {...ledgerPlan,draftPending:true};
+      }
+      const originalSpecialRows = payload.originalSheets.flatMap(sheet =>
+        Array.isArray(sheet?.model?.specialRows) ? sheet.model.specialRows : []);
+      const editedSpecialRows = payload.editedSheets.flatMap(sheet =>
+        Array.isArray(sheet?.model?.specialRows) ? sheet.model.specialRows : []);
+      const specialManager = window.ExamSpecialCommittee;
+      const liveIndependentLedgersBeforePlan = cloneExamIndependentLedgers({
+        reserveTeacherAssignments:state.reserveTeacherAssignments,
+        floorMonitorAssignments:state.floorMonitorAssignments,
+        floorMonitorSubjectLabels:state.floorMonitorSubjectLabels
+      });
+      let specialPlan;
+      try {
+        if (ledgerPlan.changed) setLiveExamIndependentLedgers(ledgerPlan.ledgers);
+        specialPlan = originalSpecialRows.length || editedSpecialRows.length
+          ? (typeof specialManager?.planSignaturePreviewChanges === 'function'
+              ? specialManager.planSignaturePreviewChanges(originalSpecialRows,editedSpecialRows)
+              : {ok:false,reason:'محرك اعتماد اللجنة الخاصة غير متاح في هذه النسخة.'})
+          : {ok:true,changed:false,changedSeatCount:0};
+      } finally {
+        // Preview validation is pure; restore live data before either ledger
+        // or special-committee change is staged for the official transaction.
+        setLiveExamIndependentLedgers(liveIndependentLedgersBeforePlan);
+      }
+      if (!specialPlan.ok) {
+        state.assignments = liveRows;
+        recomputeDerivedState({skipReleaseOptimization:true});
+        return {...specialPlan,draftPending:true};
       }
       if (!ledgerPlan.changed && !specialPlan.changed && !plan.changedCommitteeUids.length) {
         state.assignments = liveRows;
