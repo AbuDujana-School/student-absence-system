@@ -259,6 +259,8 @@ jobs:
           --reporter=line --workers=1
           --grep "daily signature preview editor swaps and adds print-only duties|mobile daily signature preview"
           --output signature-preview-test-results
+      - name: Verify signature monitor removal, enlarged duty cells and edited Word/PDF
+        run: npx playwright test tests/daily-signature-merge.browser.spec.cjs --reporter=line --workers=1
       - name: Measure isolated browser CORS request budget
         run: node .github/scripts/measure-exam-cors-preflight.cjs
       - name: Diagnose mobile PDF engine and export independently
