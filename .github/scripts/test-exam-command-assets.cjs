@@ -287,7 +287,8 @@ assert.ok(specialCommittee.includes("function planSignaturePreviewChanges") &&
   specialCommittee.includes("validationIssue(teacher,change.event,change.slot,plannedRecords)") &&
   html.includes("specialManager.planSignaturePreviewChanges") &&
   html.includes("specialManager.stageSignaturePreviewChanges"),
-  'Special-committee signature edits must be staged only after the independent duty validator succeeds and inside the shared official approval transaction');\nassert.ok(specialCommittee.includes("Number(after.requiredMonitorCount) !== Number(current.monitorCount)") &&
+  'Special-committee signature edits must be staged only after the independent duty validator succeeds and inside the shared official approval transaction');
+assert.ok(specialCommittee.includes("Number(after.requiredMonitorCount) !== Number(current.monitorCount)") &&
   specialCommittee.includes("يمكن اعتماد تغيير أسماء مراقبي اللجنة الخاصة فقط"),
   'Official signature approval must reject special committee seat-count and structural edits that are not part of the supported transaction');
 const arabicHarakatNormalizer = String.raw`.replace(/[\u064B-\u065F\u0670\u0640]/g, '')`;
