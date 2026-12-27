@@ -838,8 +838,13 @@
           beforeCopies.length !== afterCopies.length) {
         return reject('تكررت هوية تكليف اللجنة الخاصة بصورة غير متطابقة.');
       }
-      if (immutable.some(key => !same(before[key],after[key]))) {
-        return reject('لا يمكن تغيير تاريخ اللجنة الخاصة أو وقتها أو صفوفها أو عدد مقاعدها من كشف التوقيع.');
+      if (immutable.some(key => !same(before[key],after[key])) ||
+          !same(before.committeeNum,after.committeeNum) ||
+          !same(before.subject,after.subject) ||
+          !same(before.previewGrade,after.previewGrade) ||
+          !same(before.requiredMonitorCount,after.requiredMonitorCount) ||
+          Number(after.requiredMonitorCount) !== Number(current.monitorCount)) {
+        return reject('يمكن اعتماد تغيير أسماء مراقبي اللجنة الخاصة فقط. تغيير وصف اللجنة أو عدد المقاعد أو بياناتها يجب أن يتم من إدارة اللجنة الخاصة.');
       }
       if (String(event.date || '') !== String(before.specialDate || '') ||
           Number(event.startMin) !== Number(before.specialStartMin) ||
