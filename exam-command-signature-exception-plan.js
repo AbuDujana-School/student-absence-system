@@ -3,7 +3,11 @@
 // the existing authoritative approval pipeline and revision-checked write.
 (function (root) {
   'use strict';
-  const CORE = new Set(['grade9', 'grade10', 'grade11']);
+  const EDITABLE_STAGES = new Set(['grade9', 'grade10', 'grade11', 'grade12']);
+  // Grade 12 uses its separate paid-hours allocation and keeps the existing
+  // one-duty-per-day rule; only Grades 9–11 may use the explicit non-overlap
+  // multi-period exception marker.
+  const MULTI_PERIOD_EXCEPTION_STAGES = new Set(['grade9', 'grade10', 'grade11']);
   const seats = ['inv1', 'inv2'];
   const copy = value => JSON.parse(JSON.stringify(value));
   const idOf = person => String(person?.id || '');
@@ -61,7 +65,7 @@
       const before = change?.before;
       const uid = String(before?.uid || '');
       const old = rowMap.get(uid), row = nextMap.get(uid);
-      if (!old || touched.has(uid) || !CORE.has(String(old.stageId)))
+      if (!old || touched.has(uid) || !EDITABLE_STAGES.has(String(old.stageId)))
         return reject('اللجنة خارج نطاق تعديل اللجان الحالية للصفوف 9–11 أو مكررة.');
       const count = requiredCount(old), current = baseline(old, count);
       if (Object.keys(current).some(key => current[key] !== before[key]))
@@ -143,7 +147,7 @@
     for (const [key, list] of groups) {
       if (list.length < 2) continue;
       const [id] = JSON.parse(key);
-      if (!roster.has(id) || list.some(row => !CORE.has(String(row.stageId)) || !validTime(row)) ||
+      if (!roster.has(id) || list.some(row => !MULTI_PERIOD_EXCEPTION_STAGES.has(String(row.stageId)) || !validTime(row)) ||
           new Set(list.map(uidOf)).size !== list.length)
         return reject('تعدد التكليفات يتطلب لجاناً مختلفة ضمن النطاق وأوقاتاً معتمدة.');
       const sorted = list.slice().sort((a,b) => a.startMin-b.startMin);
