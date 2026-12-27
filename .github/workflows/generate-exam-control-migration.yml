@@ -62,3 +62,9 @@ jobs:
 
       - name: Test isolated Exam Control audit, freeze, reset and RPC grants
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/exam_control_atomic_audit.sql
+
+      - name: Test conditional exam state RPC candidate on isolated PostgreSQL
+        run: |
+          set -euo pipefail
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/fixtures/exam_control_conditional_state_rpc.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/exam_control_conditional_state.sql

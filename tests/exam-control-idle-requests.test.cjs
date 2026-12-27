@@ -162,21 +162,39 @@ const pollStart = cloudSource.indexOf('async function revalidateExamAccess()');
 const pollEnd = cloudSource.indexOf('function applyExamReadOnlyMode()', pollStart);
 assert.ok(actionStart >= 0 && actionEnd > actionStart && pollStart >= 0 && pollEnd > pollStart);
 
-function stateGateway() {
+function stateGateway({ conditionalError = null, inconsistent = false } = {}) {
   let access = { can_view: true, can_manage: true, is_general_admin: true };
   let stored = { revision: 4, payload: { teachers: Array.from({ length: 500 }, (_, i) => ({
     id: 'synthetic-' + i, name: 'Synthetic teacher ' + i, subject: 'Synthetic subject'
   })) }, updated_at: null, updated_by: 'fixture' };
   let accessChecks = 0, reads = 0;
+  const rpcCalls = [], dbBytes = [];
   const handle = vm.runInNewContext('async function handle(body, principal) {' +
     edgeSource.slice(actionStart, actionEnd) + '}\nhandle', {
     getAccess: async () => { accessChecks++; return access; },
-    db: { rpc: async name => { assert.equal(name, 'exam_control_fetch_state'); reads++; return { data: stored, error: null }; } },
+    db: { rpc: async (name, args) => {
+      rpcCalls.push(name);
+      reads++;
+      let data = stored;
+      if (name === 'exam_control_fetch_state_if_changed') {
+        if (conditionalError) return { data: null, error: { code: conditionalError } };
+        if (inconsistent) return { data: { not_modified: true, revision: 99 }, error: null };
+        if (stored && !stored.is_frozen && stored.revision === args.p_known_revision) {
+          const { payload, ...metadata } = stored;
+          data = { ...metadata, not_modified: true };
+        }
+      } else {
+        assert.equal(name, 'exam_control_fetch_state');
+      }
+      dbBytes.push(Buffer.byteLength(JSON.stringify(data)));
+      return { data, error: null };
+    } },
     reply: (status, body) => ({ status, body })
   });
   return {
     read: extra => handle({ action: 'get_state', ...extra }, { type: 'admin', name: 'fixture' }),
     get accessChecks() { return accessChecks; }, get reads() { return reads; },
+    rpcCalls, dbBytes,
     setAccess: value => { access = value; },
     setState: value => { stored = value; },
     get stored() { return stored; },
@@ -230,7 +248,11 @@ test('unchanged revision omits the payload only after live access and authoritat
   assert.ok(after < before / 10);
   console.log('Synthetic exam-state response bytes: ' + before + ' -> ' + after);
   assert.equal(gateway.accessChecks, 4);
-  assert.equal(gateway.reads, 4); // This phase does not reduce the underlying DB payload.
+  assert.equal(gateway.reads, 4);
+  assert.deepEqual(gateway.rpcCalls, ['exam_control_fetch_state', 'exam_control_fetch_state_if_changed',
+    'exam_control_fetch_state_if_changed', 'exam_control_fetch_state']);
+  assert.ok(gateway.dbBytes[1] < gateway.dbBytes[0] / 10);
+  console.log('Synthetic database RPC response bytes: ' + gateway.dbBytes[0] + ' -> ' + gateway.dbBytes[1]);
   gateway.setState({ is_frozen: true });
   assert.equal((await gateway.read({ known_revision: 4 })).status, 423);
   gateway.setAccess({ can_view: false, can_manage: false, is_general_admin: false });
@@ -292,3 +314,31 @@ test('freeze, revocation and a local edit beginning in flight never hydrate stat
   assert.equal(editing.context.examCloudRevision, 4);
 });
 
+
+test('conditional RPC falls back only when absent; other failures do not read legacy state', async () => {
+  const old = stateGateway({ conditionalError: 'PGRST202' });
+  assert.equal((await old.read({ known_revision: 4 })).body.not_modified, true);
+  assert.deepEqual(old.rpcCalls, ['exam_control_fetch_state_if_changed', 'exam_control_fetch_state']);
+  const denied = stateGateway({ conditionalError: '42501' });
+  await assert.rejects(denied.read({ known_revision: 4 }), /Unable to read/);
+  assert.deepEqual(denied.rpcCalls, ['exam_control_fetch_state_if_changed']);
+  const inconsistent = stateGateway({ inconsistent: true });
+  await assert.rejects(inconsistent.read({ known_revision: 4 }), /Invalid conditional/);
+});
+
+test('offline failure preserves the local revision; reconnect hydrates both devices once', async () => {
+  const gateway = stateGateway();
+  const a = idleDevice(gateway), b = idleDevice(gateway);
+  const request = a.context.examControlRequest;
+  a.context.examControlRequest = async () => { throw new Error('offline'); };
+  gateway.setState({ ...gateway.stored, revision: 5, payload: { synthetic: 'remote' } });
+  await a.poll(); await b.poll();
+  assert.equal(a.context.examCloudRevision, 4);
+  assert.equal(a.hydrated.length, 0);
+  assert.equal(b.context.examCloudRevision, 5);
+  a.context.examControlRequest = request;
+  await a.poll(); await b.poll();
+  assert.equal(a.context.examCloudRevision, 5);
+  assert.equal(a.hydrated.length, 1);
+  assert.equal(b.hydrated.length, 1);
+});
