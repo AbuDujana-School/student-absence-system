@@ -58,7 +58,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-interactive-center.css?v=20261227-center-1',
   './exam-command-floor-monitor-manager.js?v=20261224-floor-monitor-reserve-checklist-1',
   './exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1',
-  './exam-command-special-committee.js?v=20261227-signature-special-approval-2'
+  './exam-command-special-committee.js?v=20261227-signature-special-approval-3'
 ];
 const RUNTIME_CACHE = 'abudujana-static-v255';
 
