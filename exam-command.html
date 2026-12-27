@@ -3859,23 +3859,30 @@
         recomputeDerivedState({skipReleaseOptimization:true});
         return {ok:false,reason:'لم يتغير أي اسم أو سجل في هذه المعاينة.',draftPending:true};
       }
-      if (specialPlan.changed === true &&
-          !specialManager.stageSignaturePreviewChanges(specialPlan)) {
-        state.assignments = liveRows;
-        recomputeDerivedState({skipReleaseOptimization:true});
-        return {ok:false,reason:'تعذر وضع تكليفات اللجنة الخاصة في مسودة الاعتماد الرسمية؛ لم يُحفظ أي جزء.',draftPending:true};
-      }
+      const originalIndependentLedgers =
+        window.ExamDistributionWorkspace.getOfficialIndependentLedgers();
       if (ledgerPlan.changed &&
           !window.ExamDistributionWorkspace.stageSignatureIndependentLedgers(ledgerPlan.ledgers)) {
-        if (specialPlan.changed === true) {
-          specialManager.stageSignaturePreviewChanges({
-            ok:true,changed:true,baseSignature:JSON.stringify(specialPlan.nextConfig),
-            nextConfig:specialPlan.baseConfig
-          });
-        }
         state.assignments = liveRows;
         recomputeDerivedState({skipReleaseOptimization:true});
-        return {ok:false,reason:'تعذر وضع سجلات الاحتياط ومراقبي الدور داخل مسودة الاعتماد؛ أُعيدت اللجنة الخاصة إلى ما قبل هذه المحاولة.',draftPending:true};
+        return {ok:false,reason:'تعذر وضع سجلات الاحتياط ومراقبي الدور داخل مسودة الاعتماد؛ لم يُحفظ أي جزء.',draftPending:true};
+      }
+      if (specialPlan.changed === true) {
+        const stagedSpecial = specialManager.stageSignaturePreviewChanges(
+          originalSpecialRows,editedSpecialRows,specialPlan.baseSignature
+        );
+        if (!stagedSpecial || stagedSpecial.ok !== true) {
+          if (ledgerPlan.changed) {
+            window.ExamDistributionWorkspace.stageSignatureIndependentLedgers(originalIndependentLedgers);
+          }
+          state.assignments = liveRows;
+          recomputeDerivedState({skipReleaseOptimization:true});
+          return {
+            ok:false,
+            reason:stagedSpecial?.reason || 'تعذر إعادة التحقق من اللجنة الخاصة عند وضعها في مسودة الاعتماد؛ أُعيدت السجلات المستقلة.',
+            draftPending:true
+          };
+        }
       }
 
       const nextLocks = {...(state.lockedCommittees || {})};
