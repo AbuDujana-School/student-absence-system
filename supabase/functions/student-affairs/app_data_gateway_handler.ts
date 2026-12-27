@@ -86,7 +86,11 @@ export async function handleAppDataGatewayRead(
   }
 
   let scope: AppDataScope;
-  if (adminRecordsCenterAccess || isGeneralAdmin) {
+  if (teacherDirectoryRequested) {
+    // The explicit directory permission was checked above for every account,
+    // including general administrators. Return only safe staff metadata.
+    scope = { allowedClasses: [], teacherDirectory: true };
+  } else if (adminRecordsCenterAccess || isGeneralAdmin) {
     // Resolve the schoolwide class directory from the database for both the
     // general administrator and the explicitly authorized records-center view.
     // Never derive this scope from request JSON or an empty client-side scope.
@@ -104,10 +108,6 @@ export async function handleAppDataGatewayRead(
       allowedBehaviorClasses: schoolClasses,
       adminRecordsCenter: adminRecordsCenterAccess,
     };
-  } else if (teacherDirectoryRequested) {
-    // This trusted flag grants safe directory metadata only; the projection
-    // removes PIN hashes, salts, and nested credential fields before returning.
-    scope = { allowedClasses: [], teacherDirectory: true };
   } else {
     scope = isGeneralAdmin || table === "teachers" || table === "school_settings" ||
         (table === "duty_reports" && isDutyManager)
