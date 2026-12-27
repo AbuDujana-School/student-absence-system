@@ -819,7 +819,7 @@
     const changed = [];
     const immutable = [
       'sourceSpecialUid','specialDate','specialStartMin','specialEndMin',
-      'specialPeriodId','specialRequiredMonitorCount','specialInv1Id','specialInv2Id',
+      'specialPeriodId','specialStageIds','specialRequiredMonitorCount','specialInv1Id','specialInv2Id',
       'specialInv1ExternalName','specialInv2ExternalName','specialInv1Manual',
       'specialInv2Manual'
     ];
