@@ -5007,7 +5007,13 @@
       }
       function fitPopupPreview() {
         if (!popupRoot || popup.closed) return;
-        var availableWidth = Math.max(240, Number(popup.innerWidth || root.innerWidth || pageWidthPx) - 24);
+        // A blank popup in some mobile WebViews reports a desktop-sized layout viewport
+      // even when its opener is correctly constrained to the device width. Use the
+      // narrower real app viewport so the A4 page and its editable fields stay tappable.
+      var openerWidth = Number(root.innerWidth || 0);
+      var popupWidth = Number(popup.innerWidth || 0);
+      var screenWidth = openerWidth > 0 && popupWidth > 0 ? Math.min(openerWidth,popupWidth) : (openerWidth || popupWidth || pageWidthPx);
+      var availableWidth = Math.max(240, screenWidth - 24);
         var scale = Math.min(1, availableWidth / pageWidthPx);
         var horizontalOffset = Math.max(0, (availableWidth - pageWidthPx * scale) / 2);
         popupRoot.style.setProperty('transform','scale(' + scale + ')','important');
