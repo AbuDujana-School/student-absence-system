@@ -1643,7 +1643,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
         '<div class="main '+(editorView==='matrix'?'hours-sheet-main':'')+'"><div class="edm-ie-board-wrap">'+(editorView==='matrix'?renderTeacherDayMatrix(rowsCache,mode,stats):renderBoard(rowsCache,stats,mode))+'</div>'+renderStorage(rowsCache,stats,mode)+'</div>'+(editorView==='matrix'?renderHoursFooter():'');
       panel.classList.toggle('readonly',!editable);
       bindRootDragDrop(panel);
-      if(standaloneBoard()&&selected)paintStandaloneTargets(selected);
+      if(standaloneCenter()&&selected)paintStandaloneTargets(selected);
     }finally{renderBusy=false;renderFloorDutyChecker=previousFloorDutyChecker;activeRenderContext=null;}
   }
   function notify(message,type){if(typeof showToast==='function')showToast(message,type||'info');}
@@ -3570,7 +3570,8 @@ function renderKpis(rows,computed,validationDeferred=false) {
     return compilePendingMovement();
   }
 
-  const standaloneBoard=()=>window.ExamInteractiveCenter?.isStandalone()===true&&editorView==='board';
+  const standaloneCenter=()=>window.ExamInteractiveCenter?.isStandalone()===true;
+  const standaloneBoard=()=>standaloneCenter()&&editorView==='board';
   function standaloneSeatPlan(source,targetUid,targetSlot,context=null) {
     if(!isGeneralAdminManualEdit())return {ok:false,level:'blocked',reason:'ابدأ مسودة تعديل التوزيع المعتمد أولاً.'};
     const people=context?.people||rosterMap();
@@ -3619,7 +3620,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
     });
   }
   function paintStandaloneTargets(source) {
-    if(!standaloneBoard()||!root)return;
+    if(!standaloneCenter()||!root)return;
     const people=source?rosterMap():null;
     const context=people?{people,coreCount:getCoreDistributionTeacherRoster([...people.values()]).length}:null;
     root.querySelectorAll('[data-editor-drop="true"]').forEach(seat=>{
@@ -3667,7 +3668,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
 
   function move(source,targetUid,targetSlot) {
     const which=currentMode();if(!['proposal','edit'].includes(which)||!source?.teacherId)return false;
-    if(which==='edit'&&standaloneBoard())return applyStandaloneSeatMove(source,targetUid,targetSlot);
+    if(which==='edit'&&standaloneCenter())return applyStandaloneSeatMove(source,targetUid,targetSlot);
     if(which==='edit'&&source?.fromUid){
       const sourceSeatRow=rowsCache.find(row=>String(row.uid)===String(source.fromUid));
       const targetSeatRow=rowsCache.find(row=>String(row.uid)===String(targetUid));
@@ -4322,6 +4323,44 @@ function renderKpis(rows,computed,validationDeferred=false) {
     }
     return ok;
   }
+  function strictCenterConflicts(rows) {
+    const people=rosterMap(), seen=new Map(), conflicts=[];
+    const releaseMap=getReleaseMap();
+    for(const row of rows){
+      for(const slot of ['inv1','inv2']){
+        if(slot==='inv2'&&requiredSeats(row)!==2)continue;
+        if(!row[slot]?.id)continue;
+        const teacher=people.get(String(row[slot].id));
+        const id=String(row[slot].id),date=dateKey(row.date);
+        const key=id+'|'+date+'|'+String(getExamPeriodId(row));
+        const label=(teacher?teacherName(teacher):teacherName(row[slot]))+' — '+movementSeatLabel(row,slot);
+        const add=reason=>conflicts.push({uid:String(row.uid),slot,label,reason});
+        if(teacher){
+          if(ConstraintValidator.isSubjectConflict(teacher,row))add('تخصص المعلم يتعارض مع مادة الاختبار');
+          if(ConstraintValidator.isGradingReleaseDay(teacher,date,releaseMap))add('المعلم مفرّغ للتصحيح');
+          if(ConstraintValidator.isExcused(teacher,date))add('المعلم لديه عذر أو إعفاء');
+        }
+        if(seen.has(key))add('المعلم مكلّف مرتين في الفترة نفسها');
+        else seen.set(key,true);
+      }
+    }
+    return conflicts;
+  }
+  function showCenterConflicts(conflicts){
+    const dialog=document.createElement('dialog');dialog.className='exam-center-conflicts';
+    const title=document.createElement('h2');title.textContent='تعذر الحفظ — '+conflicts.length+' تعارض';dialog.append(title);
+    const list=document.createElement('div');list.className='exam-center-conflict-list';dialog.append(list);
+    for(const conflict of conflicts){
+      const button=document.createElement('button');button.type='button';button.textContent='✕ '+conflict.label+' — '+conflict.reason;
+      button.addEventListener('click',()=>{
+        dialog.close();editorView='board';searchQuery='';selected=null;render();
+        const seat=[...root.querySelectorAll('[data-editor-drop="true"]')].find(el=>el.dataset.editorUid===conflict.uid&&el.dataset.editorSlot===conflict.slot);
+        if(seat){seat.scrollIntoView({block:'center',inline:'center',behavior:'smooth'});seat.classList.add('interactive-blocked');seat.title=conflict.reason;seat.setAttribute('tabindex','-1');seat.focus({preventScroll:true});}
+      });list.append(button);
+    }
+    const close=document.createElement('button');close.type='button';close.textContent='إغلاق';close.addEventListener('click',()=>dialog.close());dialog.append(close);
+    dialog.addEventListener('close',()=>dialog.remove(),{once:true});document.body.append(dialog);dialog.showModal();
+  }
   async function saveAndApprove() {
     if(saveAndApproveBusy)return false;
     const api=window.ExamDistributionWorkspace;
@@ -4341,6 +4380,10 @@ function renderKpis(rows,computed,validationDeferred=false) {
     if(temporaryHoldIds.size||stagedSeatKeys.size){
       notify('لا يمكن الاعتماد مع وجود معلمين أو مقاعد لجان في الحفظ المؤقت. أعد إسنادهم أولاً.','error');
       return false;
+    }
+    if(standaloneCenter()){
+      const conflicts=strictCenterConflicts(getRows('edit',getActiveCommittees()));
+      if(conflicts.length){showCenterConflicts(conflicts);return false;}
     }
     if(!prepareForSave())return false;
     saveAndApproveBusy=true;
@@ -4463,6 +4506,13 @@ function renderKpis(rows,computed,validationDeferred=false) {
         matrixCard.classList.add('selected');
         matrixCard.setAttribute('aria-pressed','true');
         notify('تم تحديد بطاقة مصدر جديدة للمعلم نفسه.','info');
+        return true;
+      }
+      if(standaloneCenter()){
+        const source={...selected};
+        selected=null;
+        const ok=applyStandaloneSeatMove(source,uid,slot);
+        if(!ok){selected=source;paintStandaloneTargets(selected);}
         return true;
       }
       if(selected.fromUid){
@@ -4612,7 +4662,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
       const uid=seat.dataset.editorUid,slot=seat.dataset.editorSlot,row=rowsCache.find(item=>String(item.uid)===String(uid));
       dragPayload={kind:'seat',teacherId:String(row?.[slot]?.id||''),fromUid:uid,fromSlot:slot};
     } else dragPayload={kind:'storage',teacherId:String(storage.dataset.editorTeacher||''),fromHeld:storage.dataset.editorHeld==='true'};
-    if(event.type==='dragstart'&&standaloneBoard()&&['seat','storage'].includes(dragPayload?.kind))paintStandaloneTargets(dragPayload);
+    if(event.type==='dragstart'&&standaloneCenter()&&['seat','storage'].includes(dragPayload?.kind))paintStandaloneTargets(dragPayload);
     const serialized=JSON.stringify(dragPayload);
     // Isolate MIME writes: one unsupported custom type must not prevent the
     // standard text payload from being available to the drop handler.
@@ -4664,7 +4714,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
       (event.target?.nodeType===1?event.target:event.target?.parentElement);
     const leftSource=!!target&&!current.source.contains(target);
     if(!current.moved&&Math.hypot(dx,dy)<6&&!leftSource)return;
-    if(!current.moved&&standaloneBoard()&&['seat','storage'].includes(dragPayload?.kind))paintStandaloneTargets(dragPayload);
+    if(!current.moved&&standaloneCenter()&&['seat','storage'].includes(dragPayload?.kind))paintStandaloneTargets(dragPayload);
     current.moved=true;
     event.preventDefault?.();
     current.source.classList.add('pointer-dragging');
@@ -4704,6 +4754,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
     }
     if(!nativeStarted)dragPayload=null;
     clearPointerDragState();
+    if(!nativeStarted&&standaloneCenter())paintStandaloneTargets(selected);
   }
   function correctionMoveIssue(data,targetDate) {
     const date=dateKey(targetDate);
@@ -4746,6 +4797,14 @@ function renderKpis(rows,computed,validationDeferred=false) {
     const editable=mode==='proposal'||mode==='edit';
     const kind=dragPayload?.kind;
     const target=event.target;
+    const actualSeat=standaloneCenter()&&target.closest('[data-editor-drop="true"]');
+    if(actualSeat&&mode==='edit'&&['seat','storage'].includes(kind)){
+      event.preventDefault();
+      const blocked=actualSeat.classList.contains('interactive-blocked');
+      actualSeat.classList.toggle('drop-active',!blocked);
+      if(event.dataTransfer)event.dataTransfer.dropEffect=blocked?'none':'move';
+      return;
+    }
 
     if(editable&&kind==='storage'&&dragPayload.fromHeld){
       const pool=target.closest('[data-editor-pool]');
@@ -4881,6 +4940,11 @@ function renderKpis(rows,computed,validationDeferred=false) {
       event.preventDefault();staging.classList.remove('drop-active');
       stageCommitteeSeat(data);dragPayload=null;return;
     }
+    const directSeat=standaloneCenter()&&event.target.closest('[data-editor-drop="true"]');
+    if(directSeat&&currentMode()==='edit'&&['seat','storage'].includes(data?.kind)){
+      event.preventDefault();directSeat.classList.remove('drop-active');
+      dropMove(data,directSeat.dataset.editorUid,directSeat.dataset.editorSlot);dragPayload=null;paintStandaloneTargets(selected);return;
+    }
     const matrixCell=event.target.closest('[data-editor-matrix-drop="true"]');
     if(data?.kind==='staged-seat'&&matrixCell&&['edit','proposal'].includes(currentMode())){
       event.preventDefault();
@@ -4895,6 +4959,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
       event.preventDefault();
       matrixCell.classList.remove('matrix-drop-ready','matrix-drop-blocked');
       matrixCell.removeAttribute('title');
+      if(standaloneCenter()){notify('اختر بطاقة لجنة محددة أو مقعداً شاغراً في عرض اللجان.','info');dragPayload=null;return;}
       moveMatrixCardToTeacher(data,
         String(matrixCell.dataset.editorTargetTeacher||''),
         String(matrixCell.dataset.editorTargetDate||''));
@@ -4924,7 +4989,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
       dragPayload=null;
       clearPointerDragState();
       dragValidationCache.clear();
-      if(standaloneBoard())paintStandaloneTargets(selected);
+      if(standaloneCenter())paintStandaloneTargets(selected);
       panel.querySelectorAll('.drop-active,.matrix-drop-ready,.matrix-drop-blocked,.correction-drop-active,.correction-drop-blocked')
         .forEach(item=>item.classList.remove('drop-active','matrix-drop-ready','matrix-drop-blocked','correction-drop-active','correction-drop-blocked'));
       panel.querySelectorAll('[data-editor-matrix-drop][title]').forEach(item=>item.removeAttribute('title'));
@@ -5011,6 +5076,15 @@ function renderKpis(rows,computed,validationDeferred=false) {
       input?.setSelectionRange(pos,pos);
     });
     root.addEventListener('change',changeHandler);
+    document.addEventListener('keydown',event=>{
+      if(!standaloneCenter()||!root||event.defaultPrevented||document.querySelector('dialog[open]'))return;
+      const typing=event.target?.matches?.('input,textarea,select,[contenteditable=true]');
+      if(event.key==='Escape'&&selected){event.preventDefault();event.stopPropagation();selected=null;render();return;}
+      if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s'){event.preventDefault();if(currentMode()==='edit')saveAndApprove();return;}
+      if(typing)return;
+      if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='z'){event.preventDefault();undo();return;}
+      if(event.key==='/'){event.preventDefault();root.querySelector('[data-editor-search]')?.focus();}
+    },true);
     root.addEventListener('keydown',event=>{
       const activationKey=event.key==='Enter'||event.key===' ';
       const matrixCard=event.target.closest?.('[data-editor-matrix-select="true"]');

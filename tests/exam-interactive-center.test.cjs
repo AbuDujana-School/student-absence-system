@@ -109,3 +109,14 @@ test('paid seat boundary and stale source are rejected',()=>{
   assert.equal(plan(rows,{teacherId:'a',fromUid:'1',fromSlot:'inv1'},'2','inv1',rules).ok,false);
   assert.equal(plan(rows,{teacherId:'b',fromUid:'1',fromSlot:'inv1'},'2','inv1',rules).ok,false);
 });
+test('standalone preflight also rejects pre-existing subject, correction, excuse and same-period conflicts',()=>{
+  const editor=fs.readFileSync('exam-command-interactive-editor.js','utf8');
+  const start=editor.indexOf('  function strictCenterConflicts(rows) {'),end=editor.indexOf('  function showCenterConflicts',start);
+  assert.ok(start>=0&&end>start);
+  const a={id:'a',name:'معلم'},b={id:'b',name:'آخر'};
+  const context=vm.createContext({rosterMap:()=>new Map([['a',a],['b',b]]),getReleaseMap:()=>({}),requiredSeats:()=>2,dateKey:x=>x,getExamPeriodId:x=>x.period,teacherName:x=>x.name,movementSeatLabel:x=>x.uid,
+    ConstraintValidator:{isSubjectConflict:(teacher,row)=>row.subjectConflict&&teacher.id==='a',isGradingReleaseDay:(teacher,date)=>teacher.id==='a'&&date==='2',isExcused:teacher=>teacher.id==='b'}});
+  vm.runInContext(editor.slice(start,end),context);
+  const conflicts=context.strictCenterConflicts([{uid:'1',date:'2',period:1,subjectConflict:true,inv1:a,inv2:b},{uid:'2',date:'2',period:1,inv1:a}]);
+  assert.equal(conflicts.length,5);assert.ok(conflicts.some(x=>x.reason.includes('مرتين')));assert.ok(conflicts.some(x=>x.reason.includes('تصحيح')));assert.ok(conflicts.some(x=>x.reason.includes('عذر')));assert.ok(conflicts.some(x=>x.reason.includes('مادة الاختبار')));
+});

@@ -79,3 +79,10 @@ body.exam-interactive-standalone .edm-ie-seat.interactive-blocked {background:re
 body.exam-interactive-standalone .edm-ie-seat.interactive-safe::after {content:'⇄';font-weight:900}
 body.exam-interactive-standalone .edm-ie-seat.interactive-warning::after {content:'⚠';font-weight:900}
 body.exam-interactive-standalone .edm-ie-seat.interactive-blocked::after {content:'✕';font-weight:900}
+body.exam-interactive-standalone .exam-center-conflicts {color:#991b1b;border:1px solid #fecaca;border-radius:16px;max-width:min(90vw,720px);padding:20px;direction:rtl;background:#fff}
+body.exam-interactive-standalone .exam-center-conflicts::backdrop {background:rgba(15,23,42,.55);backdrop-filter:blur(3px)}
+body.exam-interactive-standalone .exam-center-conflict-list {display:grid;gap:8px;max-height:58vh;overflow:auto;margin-block:12px}
+body.exam-interactive-standalone .exam-center-conflicts button {text-align:start;color:#991b1b;border:1px solid #fecaca;background:#fef2f2;padding:10px;border-radius:8px;cursor:pointer;font:inherit}
+body.exam-interactive-standalone .matrix-task.committee.interactive-safe {background:#ecfdf5!important;border:2px solid #10b981!important;color:#065f46!important}
+body.exam-interactive-standalone .matrix-task.committee.interactive-warning {background:#fffbeb!important;border:2px solid #f59e0b!important;color:#92400e!important}
+body.exam-interactive-standalone .matrix-task.committee.interactive-blocked {background:repeating-linear-gradient(-45deg,#fef2f2,#fef2f2 5px,#fee2e2 5px,#fee2e2 10px)!important;border:1px solid #ef4444!important;color:#991b1b!important;cursor:not-allowed!important}
