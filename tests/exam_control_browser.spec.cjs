@@ -26862,6 +26862,79 @@ test("daily signature preview editor swaps and adds print-only duties, exports t
 });
 
 
+test("daily signature preview can approve an ordinary committee change through the official revision-checked workspace", async ({page}) => {
+  test.setTimeout(120000);
+  const payload = buildDutySwapFixture();
+  payload.monitorCountByStageDate = { "grade9|2026/12/20":1, "grade9|2026/12/21":1 };
+  payload.distributionDirty = false;
+  payload.assignments = [
+    { uid:"duty-day-one_c1", inv1Id:"duty-swap-teacher-1", inv2Id:null },
+    { uid:"duty-day-two_c1", inv1Id:"duty-swap-teacher-3", inv2Id:null }
+  ];
+  const calls = await openExam(page,{role:"admin",payload,workspaceMode:false});
+  await expectExamBootComplete(page);
+  const before = await page.evaluate(() => ({
+    version:Number(state.distributionVersion || 0),
+    revision:window.ExamDistributionWorkspace.revision,
+    canApprove:window.ExamDistributionWorkspace.canApplySignaturePreview
+  }));
+  expect(before.canApprove).toBe(true);
+  const savesBefore = calls.filter(call=>call.action==="save_state").length;
+
+  await page.locator("#btn-print-menu").click();
+  await page.locator("#official-print-date-mode").selectOption("single");
+  await page.evaluate(() => window.ExamOfficialPrintCenter.refreshDateOptions());
+  await page.locator('[data-wa-date="2026/12/20"]').click();
+  const popupPromise = page.waitForEvent("popup");
+  await page.locator('[data-official-preview-kind="signature"]').click();
+  const popup = await popupPromise;
+  const doc = popup.locator("#official-exam-print-root");
+  const slot = doc.locator('[data-sig-field="committee1"][data-sig-sheet="0"][data-sig-index="0"]');
+  await expect(slot).toHaveText("معلم تبديل 1");
+  const editor = popup.locator("#signature-editor");
+  await slot.click();
+  await editor.locator("select[size]").selectOption("id:duty-swap-teacher-10");
+  await editor.getByRole("button",{name:"تطبيق",exact:true}).click();
+  await expect(slot).toHaveText("معلم تبديل 10");
+
+  popup.on("dialog",async dialog=>{
+    if(dialog.type()==="prompt") await dialog.accept("اعتذار مراقب واستبداله بقرار إداري");
+    else if(dialog.type()==="confirm") await dialog.accept();
+    else await dialog.dismiss();
+  });
+  const approveButton = popup.locator("#signature-approve-official");
+  await expect(approveButton).toBeVisible();
+  await approveButton.click();
+  await expect(approveButton).toHaveText("تم الاعتماد رسمياً",{timeout:30000});
+  const result = await page.evaluate(() => {
+    const row = state.assignments.find(item=>item.uid==="duty-day-one_c1");
+    const stats = (state.coreTeacherStats || state.teacherStats || []).find(item=>item.id==="duty-swap-teacher-10");
+    return {
+      version:Number(state.distributionVersion || 0),
+      revision:window.ExamDistributionWorkspace.revision,
+      assignedId:row?.inv1?.id || row?.inv1Id || null,
+      teacherHours:Number(stats?.hours || 0),
+      hasSlot:(stats?.slots || []).some(item=>item.uid==="duty-day-one_c1"),
+      activeMode:window.ExamDistributionWorkspace.activeMode
+    };
+  });
+  expect(result.version).toBeGreaterThan(before.version);
+  expect(result.revision).toBeGreaterThanOrEqual(before.revision);
+  expect(result.assignedId).toBe("duty-swap-teacher-10");
+  expect(result.teacherHours).toBeGreaterThan(0);
+  expect(result.hasSlot).toBe(true);
+  expect(result.activeMode).toBe(null);
+  expect(calls.filter(call=>call.action==="save_state").length).toBeGreaterThan(savesBefore);
+
+  await popup.close();
+  const officialPopupPromise = page.waitForEvent("popup");
+  await page.locator('[data-official-preview-kind="signature"]').click();
+  const officialPopup = await officialPopupPromise;
+  await expect(officialPopup.locator('[data-sig-field="committee1"][data-sig-sheet="0"][data-sig-index="0"]'))
+    .toHaveText("معلم تبديل 10");
+  await officialPopup.close();
+});
+
 test.describe("mobile daily signature preview from home viewer route", () => {
   test.use({ viewport:{width:390,height:844}, isMobile:true, hasTouch:true, deviceScaleFactor:2 });
   for (const role of ["admin", "teacher"]) {
