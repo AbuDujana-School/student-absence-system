@@ -924,7 +924,7 @@
     return {
       ok:true,changed:true,changedSeatCount:slotChanges.length,
       changedUids:[...new Set(slotChanges.map(item=>item.uid))],
-      baseSignature,nextConfig:next
+      baseSignature,baseConfig:current,nextConfig:next
     };
   }
 
