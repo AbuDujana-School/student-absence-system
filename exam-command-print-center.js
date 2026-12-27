@@ -4685,25 +4685,25 @@
     row.inv1Key = '';
     return true;
   }
+  function signatureDraftSyncSpecialCopies(sheets,row) {
+    var uid = String(row && row.sourceSpecialUid || '');
+    if (!uid) return;
+    sheets.forEach(function(sheet) {
+      (sheet.model.specialRows || []).forEach(function(copy) {
+        if (copy === row || String(copy.sourceSpecialUid || '') !== uid) return;
+        ['inv1Name','inv1Key','inv2Name','inv2Key','previewAdditionalDutyKey'].forEach(function(key) {
+          if (Object.prototype.hasOwnProperty.call(row,key)) copy[key] = row[key];
+          else delete copy[key];
+        });
+        copy.requiredMonitorCount = row.requiredMonitorCount;
+        if (row.previewMergedMonitor === true) copy.previewMergedMonitor = true;
+        else delete copy.previewMergedMonitor;
+      });
+    });
+  }
   function signatureDraftAssign(sheets,slot,person,assignmentMode) {
     var previous = {name:slot.row[slot.name],key:slot.row[slot.key]};
     if (person.key === previous.key && person.name === previous.name) return false;
-    function syncSpecialCopies(row) {
-      var uid = String(row && row.sourceSpecialUid || '');
-      if (!uid) return;
-      sheets.forEach(function(sheet) {
-        (sheet.model.specialRows || []).forEach(function(copy) {
-          if (copy === row || String(copy.sourceSpecialUid || '') !== uid) return;
-          ['inv1Name','inv1Key','inv2Name','inv2Key','previewAdditionalDutyKey'].forEach(function(key) {
-            if (Object.prototype.hasOwnProperty.call(row,key)) copy[key] = row[key];
-            else delete copy[key];
-          });
-          copy.requiredMonitorCount = row.requiredMonitorCount;
-          if (row.previewMergedMonitor === true) copy.previewMergedMonitor = true;
-          else delete copy.previewMergedMonitor;
-        });
-      });
-    }
     var isCommitteeSeat = slot.name === 'inv1Name' || slot.name === 'inv2Name';
     var matches = isCommitteeSeat && person.key && slot.sheet.date ? signatureDraftSlots(sheets,slot.sheet.date).filter(function (other) {
       return (other.name === 'inv1Name' || other.name === 'inv2Name') &&
@@ -4720,11 +4720,11 @@
     if (swap) {
       swap.row[swap.name] = previous.name;
       swap.row[swap.key] = previous.key;
-      syncSpecialCopies(swap.row);
+      signatureDraftSyncSpecialCopies(sheets,swap.row);
     }
     slot.row[slot.name] = person.name;
     slot.row[slot.key] = person.key;
-    syncSpecialCopies(slot.row);
+    signatureDraftSyncSpecialCopies(sheets,slot.row);
     // Preserve the administrator's explicit "additional duty" choice for
     // the official approval adapter. It is never printed and is not a waiver
     // by itself; the authoritative planner still checks every date and time.
@@ -4870,14 +4870,22 @@
       list.addEventListener('change',function(){selectedKey=list.value;manual.disabled=selectedKey!=='manual-option';if(!manual.disabled)manual.focus();});
       if(rows&&rows.includes(row))button('حذف الاسم والخانة',d.actions,function(){remember();rows.splice(rows.indexOf(row),1);panel.hidden=true;render('حُذف الاسم من نسخة الطباعة فقط.');});
       if(!rows && (name==='inv1Name'||name==='inv2Name')) {
-        button(row.requiredMonitorCount===2?'حذف المراقب ودمج الخانتين':'حذف الاسم وإبقاء الخانة فارغة',d.actions,function(){
-          remember();signatureDraftRemoveMonitor(row,name==='inv1Name'?1:2);
-          panel.hidden=true;render('تم حذف المراقب من نسخة الطباعة فقط.');
-        });
-        if(row.requiredMonitorCount===1) button('إضافة خانة مراقب ثانٍ',d.actions,function(){
-          remember();row.requiredMonitorCount=2;delete row.previewMergedMonitor;
-          panel.hidden=true;render('أُضيفت خانة مراقب ثانٍ فارغة.');
-        });
+        if (row.sourceSpecialUid) {
+          button('إخلاء اسم المراقب مع إبقاء عدد المقاعد',d.actions,function(){
+            remember();row[name]='';row[key]='';delete row.previewAdditionalDutyKey;
+            signatureDraftSyncSpecialCopies(sheets,row);
+            panel.hidden=true;render('أُخلي اسم المراقب في المعاينة؛ سيبقى عدد المقاعد كما هو عند الاعتماد.');
+          });
+        } else {
+          button(row.requiredMonitorCount===2?'حذف المراقب ودمج الخانتين':'حذف الاسم وإبقاء الخانة فارغة',d.actions,function(){
+            remember();signatureDraftRemoveMonitor(row,name==='inv1Name'?1:2);
+            panel.hidden=true;render('تم حذف المراقب من نسخة الطباعة فقط.');
+          });
+          if(row.requiredMonitorCount===1) button('إضافة خانة مراقب ثانٍ',d.actions,function(){
+            remember();row.requiredMonitorCount=2;delete row.previewMergedMonitor;
+            panel.hidden=true;render('أُضيفت خانة مراقب ثانٍ فارغة.');
+          });
+        }
       }
       d.done(function(){
         var typed=val(manual.value), person=list.value==='manual-option'?{name:typed,key:typed?'manual:'+typed:''}:
