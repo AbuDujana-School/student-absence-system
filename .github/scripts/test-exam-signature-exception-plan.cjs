@@ -157,7 +157,7 @@ test('preview adapter rejects cosmetic date/class changes, new rows and duplicat
     x=>x[0].model.rows.push({...x[0].model.rows[0],sourceUid:'new'}),
     x=>x.push(structuredClone(x[0])),
     x=>x[0].model.rows[1].sourceUid=x[0].model.rows[0].sourceUid,
-    x=>x[0].model.floorMonitors.push({name:'fixture',key:'id:a'}),
+    x=>x[0].model.specialRows.push({name:'fixture',key:'id:a'}),
     x=>x[0].model.rows[0].inv1Name='typed label'
   ];
   for(const edit of edits){
