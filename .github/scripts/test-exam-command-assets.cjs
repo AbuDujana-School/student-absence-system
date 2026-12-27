@@ -299,6 +299,11 @@ assert.ok(html.includes("assignments:cloneExamSnapshot(") &&
   html.includes("setLiveExamIndependentLedgers(previous.independentLedgers)") &&
   html.includes("captureExamOfficialStateIdentity();"),
   'A failed local approval checkpoint must restore the hydrated official committee assignments, special committee and independent reserve/floor ledgers together');
+assert.ok(html.includes("if (ledgerPlan.changed) setLiveExamIndependentLedgers(ledgerPlan.ledgers)") &&
+  html.includes("finally {") &&
+  html.includes("setLiveExamIndependentLedgers(liveIndependentLedgersBeforePlan)") &&
+  html.indexOf("collectDailySignatureIndependentLedgerEdits(") < html.indexOf("specialManager.planSignaturePreviewChanges("),
+  'Special-committee eligibility must be evaluated against the proposed reserve/floor ledgers together, while restoring live data before staging');
 const arabicHarakatNormalizer = String.raw`.replace(/[\u064B-\u065F\u0670\u0640]/g, '')`;
 const whitespaceNormalizer = String.raw`.replace(/\s+/g, ' ')`;
 assert.ok(html.includes(arabicHarakatNormalizer) && html.includes(whitespaceNormalizer),
