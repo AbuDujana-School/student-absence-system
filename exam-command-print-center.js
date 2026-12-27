@@ -5010,9 +5010,14 @@
         // A blank popup in some mobile WebViews reports a desktop-sized layout viewport
       // even when its opener is correctly constrained to the device width. Use the
       // narrower real app viewport so the A4 page and its editable fields stay tappable.
-      var openerWidth = Number(root.innerWidth || 0);
-      var popupWidth = Number(popup.innerWidth || 0);
-      var screenWidth = openerWidth > 0 && popupWidth > 0 ? Math.min(openerWidth,popupWidth) : (openerWidth || popupWidth || pageWidthPx);
+      var viewportWidths = [
+        root.visualViewport && root.visualViewport.width,
+        popup.visualViewport && popup.visualViewport.width,
+        root.document && root.document.documentElement && root.document.documentElement.clientWidth,
+        popup.document && popup.document.documentElement && popup.document.documentElement.clientWidth,
+        root.innerWidth,popup.innerWidth
+      ].map(Number).filter(function (width) { return Number.isFinite(width) && width > 0; });
+      var screenWidth = viewportWidths.length ? Math.min.apply(null,viewportWidths) : pageWidthPx;
       var availableWidth = Math.max(240, screenWidth - 24);
         var scale = Math.min(1, availableWidth / pageWidthPx);
         var horizontalOffset = Math.max(0, (availableWidth - pageWidthPx * scale) / 2);
