@@ -16,8 +16,8 @@ function fixture(){
     enableGradingRelease:false,isDemoMode:false,distributionDirty:false,distributionVersion:3,lastDistributedAt:'2026-12-10T06:00:00.000Z',lockedCommittees:{},auditLog:[],
     assignments:[0,1,2].map(i=>({uid:'center-exam-'+i+'_c1',inv1Id:'test-center-'+(i*2),inv2Id:null}))};
 }
-async function isolated(context,{admin=true,memoryOnly=false,movement=false}={}){
-  const actions=[],payload=fixture(),token='a'.repeat(64);
+async function isolated(context,{admin=true,memoryOnly=false,movement=false,allowWrites=false}={}){
+  const actions=[],token='a'.repeat(64);let payload=fixture(),revision=4;actions.saves=[];
   if(movement){payload.teachers.omani[0].subject='رياضيات';payload.teachers.omani[0].directoryGroup='math';payload.examSchedule[2].subject='رياضيات';payload.examSchedule[2].subjKeys=['رياضيات'];}
   await context.addInitScript(({token,memoryOnly})=>{
     const standalone=new URLSearchParams(location.search).get('interactive')==='1';
@@ -40,11 +40,16 @@ async function isolated(context,{admin=true,memoryOnly=false,movement=false}={})
     if(url.pathname.endsWith('/functions/v1/exam-control')){
       const headers={'access-control-allow-origin':'*','access-control-allow-methods':'POST, OPTIONS','access-control-allow-headers':'authorization, apikey, content-type, x-app-session'};
       if(request.method()==='OPTIONS')return route.fulfill({status:204,headers,body:''});
-      const action=request.postDataJSON()?.action;
+      const body=request.postDataJSON()||{},action=body.action;
       actions.push(action);
       const access={can_view:true,can_manage:true,is_general_admin:admin,principal:{type:admin?'admin':'teacher',name:'حساب اختباري'}};
       if(action==='get_access')return route.fulfill({status:200,headers,json:access});
-      if(action==='get_state')return route.fulfill({status:200,headers,json:{...access,payload,revision:4,updated_at:'2026-12-09T00:00:00.000Z'}});
+      if(action==='get_state')return route.fulfill({status:200,headers,json:body.known_revision===revision?{...access,revision,not_modified:true}:{...access,payload,revision,updated_at:'2026-12-09T00:00:00.000Z'}});
+      if(action==='save_state'&&allowWrites){
+        if(body.expected_revision!==revision)return route.fulfill({status:409,headers,json:{error:'Mock concurrent revision',revision}});
+        payload=JSON.parse(JSON.stringify(body.payload));actions.saves.push(payload);revision++;
+        return route.fulfill({status:200,headers,json:{ok:true,revision,updated_at:'2026-12-09T00:01:00.000Z'}});
+      }
       return route.fulfill({status:403,headers,json:{error:'Unexpected write in isolated open-only test'}});
     }
     // The test must never fall through to the live school or CDN.
@@ -121,4 +126,32 @@ test('standalone tool controls and atomic seat swap work on the isolated actual 
   await expect(seat(0)).toContainText('معلم اختباري 0');await expect(seat(1)).toContainText('معلم اختباري 2');
   await page.locator('[data-editor-view="matrix"]').click();await expect(page.locator('.center-row-load')).not.toHaveCount(0);
   expect(actions.every(action=>['get_access','get_state'].includes(action))).toBe(true);
+});
+
+test('official approval updates signature, teacher matrix and hours reports in both tabs; draft stays isolated',async({page,context})=>{
+  const actions=await isolated(context,{allowWrites:true});
+  await page.goto(app,{waitUntil:'domcontentloaded'});await expect(page.locator('body')).not.toHaveClass(/exam-booting/,{timeout:20000});
+  const reports=page=>page.evaluate(()=>window.ExamDistributionWorkspace.withOfficialRead(()=>{
+    const api=window.ExamOfficialPrintCenter,date='2026/12/27',id='id:test-center-2|'+date;
+    return {signature:api.signatureModel(date,'core','1').rows[0]?.inv1Name||'',matrix:api.matrixModel().duties.get(id)?.assignments?.map(x=>x.uid)||[],minutes:api.hoursModel('combined').duties.get(id)?.totalMinutes||0};
+  }));
+  expect((await reports(page)).signature).toBe('معلم اختباري 4');
+  await page.evaluate(()=>window.openExamDistributionManager('home'));
+  const popupPromise=page.waitForEvent('popup');await page.locator('#edm-home-interactive').click();const popup=await popupPromise;
+  const matrix=popup.locator('.exam-interactive-committee-matrix');await expect(matrix).toBeVisible({timeout:20000});
+  await popup.locator('[data-editor-start-edit]').click();await expect.poll(()=>popup.evaluate(()=>window.ExamDistributionWorkspace.activeMode)).toBe('edit');
+  const seat=i=>matrix.locator('.edm-ie-seat[data-editor-uid="center-exam-'+i+'_c1"][data-editor-slot="inv1"]');
+  await seat(1).locator('[data-editor-pick-seat]').click();await seat(2).locator('[data-editor-pick-seat]').click();
+  await expect(seat(2)).toContainText('معلم اختباري 2');
+  expect((await reports(popup)).signature).toBe('معلم اختباري 4');expect(actions.saves).toHaveLength(0);
+  await popup.locator('[data-editor-save-approve]').click();
+  await expect.poll(()=>popup.evaluate(()=>window.ExamDistributionWorkspace.activeMode),{timeout:25000}).toBeNull();
+  const expected={signature:'معلم اختباري 2',matrix:['center-exam-2_c1'],minutes:120};
+  expect(await reports(popup)).toEqual(expected);
+  expect(actions.saves.length).toBeGreaterThanOrEqual(2);
+  expect(actions.saves[0].officialSnapshot.assignments.find(x=>x.uid==='center-exam-2_c1').inv1Id).toBe('test-center-4');
+  expect(actions.saves.at(-1).officialSnapshot.assignments.find(x=>x.uid==='center-exam-2_c1').inv1Id).toBe('test-center-2');
+  await page.bringToFront();
+  await expect.poll(()=>reports(page),{timeout:25000}).toEqual(expected);
+  await popup.close();
 });

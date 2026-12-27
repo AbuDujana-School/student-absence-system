@@ -188,18 +188,33 @@
     assign(nextTarget,targetSlot,incoming);
     const changes=[{row:nextTarget,slot:targetSlot,teacher:incoming}];
     if(nextFrom)changes.push({row:nextFrom,slot:source.fromSlot,teacher:returning});
-    const warnings=[];
+    const warnings=[];let replacementTeacherId=null;
     for(const change of changes){
       if(!change.teacher)continue;
       const result=rules.checkAssignment(change.teacher,change.row,change.slot,next);
-      if(result?.reason)return fail(result.reason);
+      if(result?.reason){
+        // An occupied destination can be moved across dates even if the returning
+        // teacher already works the source period, but only with an eligible
+        // substitute and an explicit confirmation. All other hard constraints stay red.
+        if(change.row!==nextFrom||result.code!=='duplicate_period'||String(from.date)===String(target.date)||rules.isPaid(from)||!rules.replacementCandidates)return fail(result.reason);
+        const displacedId=String(change.teacher.id);let replacement=null;
+        for(const candidate of rules.replacementCandidates(nextFrom,next)){
+          if(!candidate?.id||[String(incoming.id),displacedId].includes(String(candidate.id)))continue;
+          assign(nextFrom,change.slot,candidate);
+          const eligibility=rules.checkAssignment(candidate,nextFrom,change.slot,next);
+          if(!eligibility?.reason&&!eligibility?.warning){replacement=candidate;break;}
+        }
+        if(!replacement)return fail(result.reason+' لا يوجد بديل متاح للمقعد الأول.');
+        change.teacher=replacement;replacementTeacherId=String(replacement.id);
+        warnings.push('سيبقى المعلم الآخر في تكليفه الموجود، ويحلّ '+String(replacement.name||replacement.id)+' من الاحتياط في مقعد المصدر بعد التأكيد.');
+      }
       if(result?.warning){change.warning=result.warning;warnings.push(result.warning);}
     }
     if(!nextFrom&&outgoing?.id)warnings.push('سينتقل شاغل المقعد الحالي إلى سلة الانتظار بعد التأكيد.');
     if(nextFrom&&!returning)warnings.push('سيبقى مقعد المصدر شاغراً حتى إسناد مراقب بديل.');
     const extra=rules.warnings?.(changes,next,rows)||[];
     const reasons=[...new Set([...warnings,...extra])];
-    return {ok:true,level:reasons.length?'warning':'safe',reason:reasons.join(' • ')||'تبديل آمن بلا تعارض',rows:next,changes,heldTeacherId:!from&&outgoing?.id?String(outgoing.id):null};
+    return {ok:true,level:reasons.length?'warning':'safe',reason:reasons.join(' • ')||'تبديل آمن بلا تعارض',rows:next,changes,replacementTeacherId,heldTeacherId:!from&&outgoing?.id?String(outgoing.id):null};
   }
   // Pure exports contain seat identities, not a replacement copy of school policy.
   const requiredSlots=(row,rules)=>rules.requiredSeats(row)===2?['inv1','inv2']:['inv1'];

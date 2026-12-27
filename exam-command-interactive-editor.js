@@ -2,6 +2,7 @@
   'use strict';
   const ROOT_ID = 'edm-interactive-editor';
   let root = null, rowsCache = [], selected = null, storageDay = '', storageFilter = 'available';
+  let centerStoragePeriod='';
   let searchQuery = '', history = [], mode = 'hidden', renderBusy = false, dragPayload = null, hasUnsavedChanges = false, editorView = 'board';
   let pendingCrossDayMove = null;
   let centerDark=false,centerBusy=false,centerThemeInitialized=false,centerStats=null,centerXrayId='',centerRedo=[],centerHistoryReplay=false;
@@ -633,13 +634,15 @@
   function renderCommitteeMatrix(rows,stats,which) {
     const projection=window.ExamInteractiveCenter.projectCommitteeMatrix(
       rows,getExamPeriodGroups(rows),stageKey);
+    if(!storageDay&&projection.columns.length)storageDay=dateKey(projection.columns[0].date);
+    if(!centerStoragePeriod)centerStoragePeriod=String(projection.columns.find(column=>dateKey(column.date)===storageDay)?.periodId||'');
     const query=searchQuery.trim().toLocaleLowerCase('ar');
     const cellMatches=row=>!query||[row.subject,row.uid,row.committeeNum,row.inv1?.name,
       row.inv2?.name,row.inv1?.subject,row.inv2?.subject]
       .some(value=>String(value||'').toLocaleLowerCase('ar').includes(query));
     const columnClass=column=>(column.alternate?' day-alt':'')+(column.weekStart?' week-start':'');
-    const headers=projection.columns.map(column=>'<th scope="col" class="'+columnClass(column)+'"><strong>'+
-      esc(column.date)+'</strong><small>'+esc(column.label)+'</small></th>').join('');
+    const headers=projection.columns.map(column=>'<th scope="col" class="'+columnClass(column)+(dateKey(column.date)===storageDay&&String(column.periodId)===centerStoragePeriod?' center-active-period':'')+'"><button type="button" data-center-period-date="'+esc(dateKey(column.date))+'" data-center-period-id="'+esc(column.periodId)+'" title="عرض الاحتياط لهذه الفترة"><strong>'+
+      esc(column.date)+'</strong><small>'+esc(column.label)+'</small></button></th>').join('');
     const body=projection.rows.filter(entry=>!query||[...entry.cells.values()].flat().some(cellMatches))
       .map(entry=>'<tr><th scope="row" class="stage-'+esc(entry.stage)+'"><strong>لجنة '+esc(entry.committee)+'</strong>'+
         '<small>'+esc(entry.label||stageName(entry.stage))+'</small></th>'+
@@ -741,6 +744,18 @@
     standbyPlanCacheValue=nextPlan;
     return nextPlan;
   }
+  function centerPeriodStatus(teacher,date,period,rows,periodRows=null){
+    const targets=periodRows||rows.filter(row=>dateKey(row.date)===date&&String(getExamPeriodId(row))===period),id=String(teacher.id);
+    if(!targets.length)return {type:'busy',label:'لا توجد لجنة في هذه الفترة'};
+    if(ConstraintValidator.isExcused(teacher,date))return {type:'busy',label:'استثناء/إعفاء — غير متاح'};
+    if(ConstraintValidator.isGradingReleaseDay(teacher,date,getReleaseMap()))return {type:'busy',label:'مفرّغ للتصحيح'};
+    if((state.reserveTeacherAssignments||[]).some(item=>dateKey(item.date)===date&&String(item.teacherId||'')===id))return {type:'busy',label:'احتياط رسمي محفوظ — مسار مستقل'};
+    const same=assignmentsOnDate(rows,id,date,new Set());
+    if(same.some(row=>String(getExamPeriodId(row))===period))return {type:'busy',label:'مكلف بلجنة في الفترة نفسها'};
+    if(targets.some(row=>['inv1','inv2'].some(slot=>(slot==='inv1'||requiredSeats(row)===2)&&!centerAssignmentCheck(teacher,row,slot,rows).reason)))
+      return {type:'available',label:same.length?'متاح لفترة غير متداخلة':'متاح لبعض مقاعد الفترة'};
+    return {type:'busy',label:'لا يوجد مقعد مطابق للقيود في الفترة'};
+  }
   function renderStorage(rows,stats,which) {
     const dateSet=new Set((rows||[]).map(row=>dateKey(row.date)).filter(Boolean));
     // Include the full official calendar so empty committee days, Grade 12,
@@ -761,6 +776,9 @@
     const dates=[...dateSet].sort();
     if(!dates.length)return '<aside class="edm-ie-storage"><strong>المعلمون بلا تكليف والحفظ المؤقت</strong><p>لا توجد أيام اختبار.</p></aside>';
     if(!storageDay||!dates.includes(storageDay))storageDay=dates[0];
+    const centerPeriods=standaloneCenter()?getExamPeriodGroups(rows.filter(row=>dateKey(row.date)===storageDay)):[];
+    if(standaloneCenter()&&!centerPeriods.some(item=>String(item.periodId)===centerStoragePeriod))centerStoragePeriod=String(centerPeriods[0]?.periodId||'');
+    const centerPeriodRows=standaloneCenter()?rows.filter(row=>dateKey(row.date)===storageDay&&String(getExamPeriodId(row))===centerStoragePeriod):null;
     const query=searchQuery.trim().toLocaleLowerCase('ar');
     const people=activeRenderContext?.rows===rows?activeRenderContext.roster:roster();
     const coreRoster=getCoreDistributionTeacherRoster(people);
@@ -795,12 +813,12 @@
     if(activeRenderContext?.rows===rows)
       activeRenderContext.standbyBasicByTeacherDate=standbyBasicByTeacherDate;
     const availableForDay=sortTeachersByActualHours(people.filter(teacher=>
-      !assignmentsOnDate(rows,teacher.id,storageDay,new Set()).length
+      !assignmentsOnDate(rows,teacher.id,storageDay,new Set()).some(row=>!standaloneCenter()||String(getExamPeriodId(row))===centerStoragePeriod)
     ),stats).map(teacher=>{
-      const movementIssue=strictMovementDayIssue(teacher,storageDay,rows);
+      const movementIssue=standaloneCenter()?'':strictMovementDayIssue(teacher,storageDay,rows);
       return {
         teacher,
-        status:statusOnDay(teacher,storageDay,rows),
+        status:standaloneCenter()?centerPeriodStatus(teacher,storageDay,centerStoragePeriod,rows,centerPeriodRows):statusOnDay(teacher,storageDay,rows),
         movementIssue,
         movementEligible:!movementIssue
       };
@@ -817,7 +835,7 @@
     // never hide that card behind the "available/busy" filter, or the pending
     // approval blocker would become invisible and impossible to resolve.
     const held=sortTeachersByActualHours(people.filter(teacher=>temporaryHoldIds.has(String(teacher.id))),stats)
-      .map(teacher=>({teacher,status:statusOnDay(teacher,storageDay,rows)})).filter(item=>matches(item,false));
+      .map(teacher=>({teacher,status:standaloneCenter()?centerPeriodStatus(teacher,storageDay,centerStoragePeriod,rows,centerPeriodRows):statusOnDay(teacher,storageDay,rows)})).filter(item=>matches(item,false));
     const stagedEntries=[...stagedSeatKeys].map(key=>{
       const parsed=parseSeatKey(key);
       const row=parsed?rows.find(item=>String(item.uid)===parsed.uid):null;
@@ -830,7 +848,7 @@
     const renderPerson=(item,isHeld)=>{
       const teacher=item.teacher,stat=stats.get(String(teacher.id));
       const available=item.status.type!=='busy'&&(!standaloneCenter()||!['available-correction','available-floor-override'].includes(item.status.type));
-      const canUse=available&&(which==='proposal'||which==='edit');
+      const canUse=(available||isHeld&&standaloneCenter())&&(which==='proposal'||which==='edit');
       const statusLabel=item.movementIssue
         ?item.status.label+' · غير متاح لحركات 9–11'
         :item.status.label;
@@ -850,9 +868,11 @@
         (isHeld?'<button type="button" class="store" data-editor-unhold="'+esc(teacher.id)+'">إعادة إلى بلا تكليف</button>':'')+
         '</div></article>';
     };
+    const centerPeriodOptions=centerPeriods.map(item=>'<option value="'+esc(item.periodId)+'"'+(String(item.periodId)===centerStoragePeriod?' selected':'')+'>'+esc(item.label)+'</option>').join('');
     const options=dates.map(date=>'<option value="'+esc(date)+'"'+(date===storageDay?' selected':'')+'>'+dayNo(date)+' — '+esc(date)+'</option>').join('');
     return '<aside class="edm-ie-storage"><div class="edm-ie-storage-head">'+(standaloneCenter()?'<strong>الاحتياط وسلة الانتظار</strong>':'<strong>صندوق التخزين</strong>')+
-      '<label>تاريخ فحص الإتاحة <select data-editor-day>'+options+'</select></label><div class="filters">'+
+      '<label>تاريخ فحص الإتاحة <select data-editor-day>'+options+'</select></label>'+
+      (standaloneCenter()?'<label>الفترة <select data-center-storage-period>'+centerPeriodOptions+'</select></label>':'')+'<div class="filters">'+
       '<button type="button" data-editor-filter="all" class="'+(storageFilter==='all'?'active':'')+'">الكل</button>'+
       '<button type="button" data-editor-filter="available" class="'+(storageFilter==='available'?'active':'')+'">متاح</button>'+
       '<button type="button" data-editor-filter="busy" class="'+(storageFilter==='busy'?'active':'')+'">عليه التزام</button></div>'+
@@ -868,7 +888,7 @@
         '<button type="button" data-editor-unstage="'+esc(item.key)+'">إعادة إلى مقعد اللجنة</button></article>').join('')||
         '<div class="edm-ie-empty">لا توجد بطاقات لجان مخزنة.</div>')+
       '</section><div class="edm-ie-pools" data-editor-storage-drop>'+
-      '<section class="edm-ie-pool" data-editor-pool="unassigned"><h3>صندوق المعلمين بلا تكليف</h3><p>يعرض افتراضياً المعلمين غير الموزعين والمتاحين في اليوم المحدد فقط؛ ويُستبعد من لديهم اختبار في مادتهم أو تفريغ للتصحيح.</p>'+
+      '<section class="edm-ie-pool" data-editor-pool="unassigned">'+(standaloneCenter()?'<h3>الاحتياط المتاح</h3><p>حسب الفترة المختارة؛ يُتحقق من مادة اللجنة والوقت قبل النقل.</p>':'<h3>صندوق المعلمين بلا تكليف</h3><p>يعرض افتراضياً المعلمين غير الموزعين والمتاحين في اليوم المحدد فقط؛ ويُستبعد من لديهم اختبار في مادتهم أو تفريغ للتصحيح.</p>')+
       (unassigned.map(item=>renderPerson(item,false)).join('')||'<div class="edm-ie-empty">لا يوجد معلمون بلا تكليف.</div>')+'</section>'+
       '<section class="edm-ie-pool" data-editor-pool="held"><h3>صندوق الحفظ المؤقت</h3><p>معلمون أُخرجوا من مقاعدهم يدوياً؛ تبقى التزاماتهم السابقة محفوظة ويمكن إعادتهم إلى الصندوق الأول.</p>'+
       (held.map(item=>renderPerson(item,true)).join('')||'<div class="edm-ie-empty">لا يوجد معلمون في الحفظ المؤقت.</div>')+'</section></div>'+
@@ -1621,7 +1641,10 @@ function renderKpis(rows,computed,validationDeferred=false) {
       const discardDisabled=!discardButton||discardButton.disabled;
       const label=mode==='proposal'?'مسودة مقترح — لم تتغير التكليفات الرسمية':
         mode==='edit'?'تعديل التوزيع المعتمد — مسودة حتى الاعتماد':'التوزيع الرسمي المعتمد — عرض فقط حتى بدء التعديل';
-      if(standaloneCenter())centerXray('');
+      const currentBoard=standaloneCenter()&&panel.dataset.centerView===editorView?panel.querySelector('.edm-ie-board-wrap'):null;
+      const currentDock=standaloneCenter()?panel.querySelector('.edm-ie-storage'):null;
+      const scrolls={x:currentBoard?.scrollLeft||0,y:currentBoard?.scrollTop||0,dock:currentDock?.scrollTop||0};
+      if(standaloneCenter()){centerXray('');panel.dataset.centerView=editorView;}
       panel.innerHTML=(editorView==='matrix'?renderHoursHeader(rowsCache):'<div class="head"><div><h2>محرر التوزيع التفاعلي</h2><p class="hint">جميع اللجان حسب التاريخ والصف، مع ساعات المعلمين والتصحيح ومراقبة الدور والتكليفات المدفوعة.</p></div><span class="status">'+esc(label)+'</span></div>')+
         (editorView==='matrix'?renderHoursKpis(rowsCache,stats):renderKpis(rowsCache,renderSummary,validationDeferred))+'<div class="tools"><input type="search" data-editor-search placeholder="ابحث باسم المعلم أو اللجنة أو المادة..." value="'+esc(searchQuery)+'"><div class="actions">'+
         '<button type="button" class="btn'+(editorView==='matrix'?' primary':'')+'" data-editor-view="matrix">'+(standaloneCenter()?'حسب المعلمين':'كشف رصد ساعات المراقبة التفاعلي')+'</button>'+
@@ -1652,6 +1675,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
         '<div class="main '+(editorView==='matrix'?'hours-sheet-main':'')+'"><div class="edm-ie-board-wrap">'+(editorView==='matrix'?renderTeacherDayMatrix(rowsCache,mode,stats):renderBoard(rowsCache,stats,mode))+'</div>'+renderStorage(rowsCache,stats,mode)+'</div>'+(editorView==='matrix'?renderHoursFooter():'');
       panel.classList.toggle('readonly',!editable);
       bindRootDragDrop(panel);
+      if(standaloneCenter()){const board=panel.querySelector('.edm-ie-board-wrap'),dock=panel.querySelector('.edm-ie-storage');if(board){board.scrollLeft=scrolls.x;board.scrollTop=scrolls.y;}if(dock)dock.scrollTop=scrolls.dock;}
       if(standaloneCenter()&&selected)paintStandaloneTargets(selected);
     }finally{renderBusy=false;renderFloorDutyChecker=previousFloorDutyChecker;activeRenderContext=null;}
   }
@@ -2116,7 +2140,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
     derivedStateDirty=true;
     hasUnsavedChanges=true;
     selected=null;
-    if(editorView==='matrix'&&patchMatrixAfterSave(rows,oldSnapshot)){
+    if(editorView==='matrix'&&!standaloneCenter()&&patchMatrixAfterSave(rows,oldSnapshot)){
       notify('نُفّذت الحركة بتحديث صفوف المعلمين المتأثرين وصندوق التخزين فقط؛ لم يتغير التوزيع الرسمي.','info');
       return true;
     }
@@ -3593,7 +3617,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
         const ignored=new Set([String(row.uid)]);
         const otherRows=assignmentsOnDate(projected,id,date,ignored);
         if(otherRows.some(item=>String(getExamPeriodId(item))===String(getExamPeriodId(row))))
-          return {reason:'المعلم مكلف بلجنة أخرى في الفترة نفسها.'};
+          return {reason:'المعلم مكلف بلجنة أخرى في الفترة نفسها.',code:'duplicate_period'};
         const issue=candidateIssue(teacher,row,projected,ignored,slot);
         if(issue&&!isAllowedMovementGrade9NationalityOverride(issue,row))return {reason:issue};
         return {warning:issue||''};
@@ -3609,6 +3633,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
       teacherById:id=>people.get(String(id))||null,
       requiredSeats,isPaid:paid,
       checkAssignment:centerAssignmentCheck,
+      replacementCandidates:(row,projected)=>getCoreDistributionTeacherRoster([...people.values()]).filter(teacher=>!temporaryHoldIds.has(String(teacher.id))).sort((a,b)=>loadByTeacher(projected,a.id,false)-loadByTeacher(projected,b.id,false)||String(a.id).localeCompare(String(b.id))),
       warnings:(changes,next,previous)=>{
         const warnings=[];
         for(const change of changes){
@@ -3634,6 +3659,9 @@ function renderKpis(rows,computed,validationDeferred=false) {
     if(!standaloneCenter()||!root)return;
     const people=source?rosterMap():null;
     const context=people?{people,coreCount:getCoreDistributionTeacherRoster([...people.values()]).length}:null;
+    const priorFloorChecker=renderFloorDutyChecker;
+    if(source&&!renderFloorDutyChecker)renderFloorDutyChecker=getFloorDutyChecker();
+    try{
     root.querySelectorAll('.exam-interactive-committee-matrix .no-exam').forEach(cell=>{cell.classList.toggle('interactive-blocked',!!source);cell.title=source?'✕ لا يوجد اختبار لهذه اللجنة في الفترة':'';});
     root.querySelectorAll('[data-editor-drop="true"]').forEach(seat=>{
       seat.classList.remove('interactive-safe','interactive-warning','interactive-blocked');
@@ -3644,12 +3672,14 @@ function renderKpis(rows,computed,validationDeferred=false) {
       const prefix=plan.ok?(plan.level==='warning'?'⚠ ':'⇄ '):'✕ ';
       seat.title=prefix+plan.reason;seat.dataset.interactiveReason=seat.title;
     });
+    }finally{renderFloorDutyChecker=priorFloorChecker;}
   }
   function applyStandaloneSeatMove(source,targetUid,targetSlot) {
     const plan=standaloneSeatPlan(source,targetUid,targetSlot);
     if(!plan.ok){notify(plan.reason,'error');return false;}
     // Displacing a teacher without a source seat is an explicit hold action.
     if(plan.heldTeacherId&&!window.confirm(plan.reason+' هل تؤكد نقل الشاغل إلى سلة الانتظار؟'))return false;
+    if(plan.replacementTeacherId&&!window.confirm(plan.reason+' هل تؤكد إسناد البديل؟'))return false;
     const rows=cloneRows(plan.rows),before=makeSnapshot(rowsCache);
     const affectedIds=new Set();
     for(const change of plan.changes){
@@ -4218,8 +4248,8 @@ function renderKpis(rows,computed,validationDeferred=false) {
   }
   function chooseStorage(id) {
     const teacher=rosterTeacher(id);if(!teacher)return;
-    const status=dayStatus(teacher,storageDay,rowsCache);
-    if(status.type==='busy'){
+    const status=standaloneCenter()?centerPeriodStatus(teacher,storageDay,centerStoragePeriod,rowsCache):dayStatus(teacher,storageDay,rowsCache);
+    if(status.type==='busy'&&!(standaloneCenter()&&temporaryHoldIds.has(String(id)))){
       notify('لا يمكن إسناد المعلم في '+dayNo(storageDay)+': '+status.label+'؛ يجب إزالة التكليف الأصلي من إدارته أولاً.','warning');
       return;
     }
@@ -4655,6 +4685,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
     const button=event.target.closest('button');
     if(button){
       if(standaloneCenter()){
+        if(button.matches('[data-center-period-date]')){storageDay=dateKey(button.dataset.centerPeriodDate);centerStoragePeriod=String(button.dataset.centerPeriodId);render();return;}
         if(button.matches('[data-center-redo]')){centerRedoMove();return;}
         if(button.matches('[data-center-theme]')){centerDark=!centerDark;document.body.classList.toggle('exam-center-dark',centerDark);render();return;}
         if(button.matches('[data-center-csv]')){centerExport('csv');return;}
@@ -4763,8 +4794,9 @@ function renderKpis(rows,computed,validationDeferred=false) {
     else if(seat&&standaloneBoard()&&currentMode()==='edit')chooseSeat(seat.dataset.editorUid,seat.dataset.editorSlot);
   }
   function changeHandler(event) {
+    if(standaloneCenter()&&event.target.matches('[data-center-storage-period]')){centerStoragePeriod=event.target.value;render();return;}
     if(standaloneCenter()&&event.target.matches('[data-center-file]')){const file=event.target.files?.[0];event.target.value='';void centerRestore(file);return;}
-    if(event.target.matches('[data-editor-day]')){storageDay=event.target.value;render();return;}
+    if(event.target.matches('[data-editor-day]')){storageDay=event.target.value;centerStoragePeriod='';render();return;}
     if(event.target.matches('[data-editor-search]')){
       searchQuery=event.target.value;const pos=event.target.selectionStart;render();
       const input=root?.querySelector('[data-editor-search]');input?.focus();input?.setSelectionRange(pos,pos);

@@ -142,3 +142,12 @@ test('CSV is Arabic Excel-compatible and protects formula-like names',()=>{
   const csv=fixture().api.scheduleCsv([{uid:'a',date:'2026/12/20',committeeNum:1,subject:'رياضيات',inv1:{id:'a',name:'=1+1'},inv2:{id:'b',name:'اسم "معلم"'}}],{requiredSeats:()=>2,period:()=>1,stage:()=> 'التاسع'});
   assert.ok(csv.startsWith('\ufeff'));assert.ok(csv.includes('"\'=1+1"'));assert.ok(csv.includes('اسم ""معلم""'));assert.ok(csv.includes('الصف'));
 });
+test('cross-date duplicate for the returning teacher uses only an explicitly validated substitute',()=>{
+  const {rows,rules,plan}=moveFixture();rows[0].date='2026/12/20';rows[1].date='2026/12/21';const d={id:'d',name:'بديل'};
+  rules.checkAssignment=(teacher,row)=>teacher.id==='c'&&row.uid==='1'?{reason:'already assigned',code:'duplicate_period'}:{};
+  rules.replacementCandidates=()=>[d];
+  const before=JSON.stringify(rows),result=plan(rows,{teacherId:'a',fromUid:'1',fromSlot:'inv1'},'2','inv1',rules);
+  assert.equal(result.ok,true);assert.equal(result.level,'warning');assert.equal(result.replacementTeacherId,'d');assert.equal(result.rows[0].inv1Id,'d');assert.equal(result.rows[1].inv1Id,'a');assert.equal(JSON.stringify(rows),before);
+  rules.checkAssignment=(teacher,row)=>teacher.id==='c'&&row.uid==='1'?{reason:'subject conflict'}:{};
+  assert.equal(plan(rows,{teacherId:'a',fromUid:'1',fromSlot:'inv1'},'2','inv1',rules).ok,false);
+});

@@ -144,3 +144,6 @@ body.exam-interactive-standalone #edm-interactive-editor .edm-ie-staging:not(:ha
 body.exam-interactive-standalone .exam-interactive-committee-matrix .no-exam.interactive-blocked {background:repeating-linear-gradient(-45deg,#fef2f2,#fef2f2 5px,#fee2e2 5px,#fee2e2 10px)!important;color:#991b1b}
 body.exam-interactive-standalone.exam-center-dark .exam-interactive-committee-matrix .no-exam.interactive-blocked {background:repeating-linear-gradient(-45deg,#3b1116,#3b1116 5px,#4c151b 5px,#4c151b 10px)!important;color:#fca5a5}
 @media(max-width:740px){body.exam-interactive-standalone #edm-interactive-editor .edm-ie-storage{inset-inline:6px;bottom:4px;max-height:27vh}}
+body.exam-interactive-standalone .exam-interactive-committee-matrix thead th button {background:transparent;border:0;color:inherit;width:100%;font:inherit;cursor:pointer;padding:4px;border-radius:7px;box-shadow:none}
+body.exam-interactive-standalone .exam-interactive-committee-matrix th.center-active-period {background:#eef2ff;box-shadow:inset 0 -3px #4f46e5;color:#3730a3}
+body.exam-interactive-standalone.exam-center-dark .exam-interactive-committee-matrix th.center-active-period {background:#252453;color:#c7d2fe}
