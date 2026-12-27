@@ -4564,7 +4564,8 @@
           reserveTeachers:model.reserveTeachers.map(duty),floorMonitors:model.floorMonitors.map(duty)}});
     });
     return {sheets:sheets,roster:roster,officialVersion:Number(state.distributionVersion || 0),
-      officialRevision:root.ExamDistributionWorkspace?.revision ?? null};
+      officialRevision:root.ExamDistributionWorkspace?.revision ?? null,
+      canApproveOfficial:root.ExamDistributionWorkspace?.canApplySignaturePreview === true};
   }
   function signatureDraftHtml(sheets) {
     return sheets.map(function (sheet,index) {
@@ -4628,6 +4629,11 @@
     }
     slot.row[slot.name] = person.name;
     slot.row[slot.key] = person.key;
+    // Preserve the administrator's explicit "additional duty" choice for
+    // the official approval adapter. It is never printed and is not a waiver
+    // by itself; the authoritative planner still checks every date and time.
+    if (assignmentMode === 'additional' && person.key) slot.row.previewAdditionalDutyKey = person.key;
+    else delete slot.row.previewAdditionalDutyKey;
     return !!swap;
   }
   function installSignatureEditor(popup, printable, draft, fit) {
@@ -4654,7 +4660,9 @@
     var selected = element('select',null,toolbar);
     selected.setAttribute('aria-label','صفحة أو فترة للتعديل');
     selected.addEventListener('change',function(){var header=printable.querySelector('[data-sig-sheet="'+Number(selected.value)+'"][data-sig-field="header"]');if(header)header.scrollIntoView({block:'center'});});
-    var status = element('span','اضغط على أي اسم أو بيانات لجنة أو ترويسة للتعديل. التعديلات لهذه النسخة فقط.',toolbar);
+    var status = element('span',draft.canApproveOfficial
+      ? 'التعديلات لا تمس النظام قبل اعتمادها رسمياً. يمكنك أيضاً تنزيل نسخة الطباعة بعد التعديل.'
+      : 'اضغط على أي اسم أو بيانات لجنة أو ترويسة للتعديل. التعديلات لهذه النسخة فقط.',toolbar);
     status.id = 'signature-edit-status'; status.setAttribute('role','status');
     function remember() { undo.push(JSON.stringify(sheets)); if (undo.length > 50) undo.shift(); }
     function restore(value) { sheets.splice.apply(sheets,[0,sheets.length].concat(JSON.parse(value))); }
@@ -4773,6 +4781,53 @@
     }
     function newCommittee(sheet) {
       committee(sheet,sheet.model.rows,{committeeNum:'',previewGrade:'',subject:'',requiredMonitorCount:2,inv1Name:'',inv2Name:'',inv1Key:'',inv2Key:''},false);
+    }
+    if (draft.canApproveOfficial === true) {
+      var approvalButton = button('اعتماد التعديلات داخل النظام',toolbar,async function(){
+        if (printing || !root.ExamDistributionWorkspace ||
+            typeof root.ExamDistributionWorkspace.approveSignaturePreview !== 'function') return;
+        var reason = popup.prompt('اكتب سبب الاعتماد الإداري. سيظهر السبب في سجل عمليات الكنترول.','اعتذار مراقب / تعديل تكليف');
+        if (!reason || !String(reason).trim()) return;
+        if (!popup.confirm('سيُحفظ هذا التعديل في التوزيع الرسمي، وستتحدث الإحصائيات والكشوفات المرتبطة. هل تؤكد الاعتماد؟')) return;
+        approvalButton.disabled = true;
+        var originalLabel = approvalButton.textContent;
+        approvalButton.textContent = 'جارٍ التحقق والاعتماد...';
+        status.textContent = 'يُفحص التوزيع والتعارضات والصلاحية ثم يُرسل الاعتماد عبر المزامنة الرسمية.';
+        try {
+          var result = await root.ExamDistributionWorkspace.approveSignaturePreview({
+            originalSheets:JSON.parse(original),
+            editedSheets:JSON.parse(JSON.stringify(sheets)),
+            officialVersion:draft.officialVersion,
+            officialRevision:draft.officialRevision,
+            reason:String(reason).trim()
+          });
+          if (!result || result.ok !== true) {
+            status.textContent = result && result.reason
+              ? 'لم يُعتمد التعديل داخل النظام: ' + result.reason
+              : 'لم يكتمل الاعتماد. بقي التوزيع الرسمي دون تغيير.';
+            approvalButton.disabled = false;
+            approvalButton.textContent = originalLabel;
+            return;
+          }
+          sheets.forEach(function(sheet){
+            (sheet.model.rows || []).forEach(function(row){delete row.previewAdditionalDutyKey;});
+          });
+          original = JSON.stringify(sheets);
+          draft.officialVersion = Number(result.distributionVersion || draft.officialVersion);
+          draft.officialRevision = Number(result.revision || draft.officialRevision);
+          status.textContent = 'تم الاعتماد رسمياً. اللجان المحدّثة: ' + result.changedCommitteeCount +
+            ' • إصدار التوزيع: ' + draft.officialVersion + ' • المزامنة مؤكدة.';
+          approvalButton.disabled = true;
+          approvalButton.textContent = 'تم الاعتماد رسمياً';
+        } catch (error) {
+          status.textContent = 'تعذر تأكيد الاعتماد: ' + val(error && error.message || error);
+          approvalButton.disabled = false;
+          approvalButton.textContent = originalLabel;
+        }
+      });
+      approvalButton.id = 'signature-approve-official';
+      approvalButton.setAttribute('data-signature-approve-official','true');
+      approvalButton.title = 'اعتماد رسمي لمدير النظام العام فقط، بعد فحص التعارضات';
     }
     button('تحميل Word المعدّل',toolbar,function(){
       panel.hidden=true;
