@@ -302,6 +302,10 @@ assert.ok(html.includes("assignments:cloneExamSnapshot(") &&
   html.includes("setLiveExamIndependentLedgers(previous.independentLedgers)") &&
   html.includes("captureExamOfficialStateIdentity();"),
   'A failed local approval checkpoint must restore the hydrated official committee assignments, special committee and independent reserve/floor ledgers together');
+assert.ok(html.includes("const specialCommitteeChanged = canonicalExamJson(state.specialCommittee || null)") &&
+  html.includes("اعتماد تعديلات اللجنة الخاصة من كشف التوقيع") &&
+  html.includes("تعديلات مقاعد اللجنة الخاصة"),
+  'The official audit must identify special-committee seat edits instead of mislabeling them as an unchanged supporting-ledger update');
 assert.ok(html.includes("if (ledgerPlan.changed) setLiveExamIndependentLedgers(ledgerPlan.ledgers)") &&
   html.includes("finally {") &&
   html.includes("setLiveExamIndependentLedgers(liveIndependentLedgersBeforePlan)") &&
