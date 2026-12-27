@@ -4,6 +4,7 @@
   let root = null, rowsCache = [], selected = null, storageDay = '', storageFilter = 'available';
   let searchQuery = '', history = [], mode = 'hidden', renderBusy = false, dragPayload = null, hasUnsavedChanges = false, editorView = 'board';
   let pendingCrossDayMove = null;
+  let centerDark=false,centerBusy=false,centerThemeInitialized=false,centerStats=null,centerXrayId='',centerRedo=[],centerHistoryReplay=false;
   let pendingFreeDayPlan=null;
   let pendingMovementIntent=null, pendingMovementCommand=null;
   let selectedDutySource=null, pendingCrossDutyMovement=null, crossDutyMovementBusy=false;
@@ -612,13 +613,13 @@
     const rotateButton=which==='edit'&&!paid(row)&&['grade9','grade10','grade11'].includes(stageKey(row))
       ?'<button type="button" data-editor-rotate-pick data-editor-rotate-uid="'+uid+'" data-editor-rotate-slot="'+slot+'" aria-pressed="'+(rotationPicked?'true':'false')+'">'+(rotationPicked?'إلغاء التدوير':'اختيار للتدوير')+'</button>':'';
     return '<div class="edm-ie-seat occupied'+(override?' override':'')+(selected?' drop-ready':'')+'" data-editor-drop="true" data-editor-uid="'+uid+
-      '" data-editor-slot="'+slot+'"><div class="edm-ie-person" '+(editable?'draggable="true" data-editor-drag="seat" data-editor-uid="'+uid+
+      '" data-editor-slot="'+slot+'"'+(standaloneCenter()?' data-center-teacher="'+esc(teacher.id)+'"':'')+'><div class="edm-ie-person" '+(editable?'draggable="true" data-editor-drag="seat" data-editor-uid="'+uid+
       '" data-editor-slot="'+slot+'"':'')+'><div><strong>'+esc(teacherName(teacher))+'</strong><small>'+
       esc(teacher.subject||'التخصص غير محدد')+' · '+esc(teacherNat(teacher)||'الجنسية غير مؤكدة')+
       (override?' · <b>استثناء التاسع</b>':'')+'</small></div>'+
-      (editable?'<div class="edm-ie-seat-actions"><button type="button" data-editor-pick-seat="'+uid+'|'+slot+'">حركة</button>'+rotateButton+
-      (which==='edit'&&teacher?.externalManual!==true?'<button type="button" class="free-day" data-editor-free-day data-editor-free-day-uid="'+uid+'" data-editor-free-day-slot="'+slot+'" data-editor-free-day-teacher="'+esc(teacher.id)+'">إفراغ اليوم</button>':'')+
-      '<button type="button" class="store" data-editor-store="'+uid+'|'+slot+'">نقل للحفظ المؤقت</button></div>':'')+
+      (editable?'<div class="edm-ie-seat-actions"><button type="button" title="تحديد للتبديل" data-editor-pick-seat="'+uid+'|'+slot+'">'+(standaloneCenter()?'⇄':'حركة')+'</button>'+(standaloneCenter()?'':rotateButton)+
+      (which==='edit'&&!standaloneCenter()&&teacher?.externalManual!==true?'<button type="button" class="free-day" data-editor-free-day data-editor-free-day-uid="'+uid+'" data-editor-free-day-slot="'+slot+'" data-editor-free-day-teacher="'+esc(teacher.id)+'">إفراغ اليوم</button>':'')+
+      '<button type="button" class="store" title="نقل للحفظ المؤقت" data-editor-store="'+uid+'|'+slot+'">'+(standaloneCenter()?'انتظار':'نقل للحفظ المؤقت')+'</button></div>':'')+
       '</div>'+teacherMeta(teacher,stats.get(String(teacher.id)),rows)+'</div>';
   }
   function committeeMarkup(row,stats,which,rows) {
@@ -828,7 +829,7 @@
     ).filter(matches);
     const renderPerson=(item,isHeld)=>{
       const teacher=item.teacher,stat=stats.get(String(teacher.id));
-      const available=item.status.type!=='busy';
+      const available=item.status.type!=='busy'&&(!standaloneCenter()||!['available-correction','available-floor-override'].includes(item.status.type));
       const canUse=available&&(which==='proposal'||which==='edit');
       const statusLabel=item.movementIssue
         ?item.status.label+' · غير متاح لحركات 9–11'
@@ -850,7 +851,7 @@
         '</div></article>';
     };
     const options=dates.map(date=>'<option value="'+esc(date)+'"'+(date===storageDay?' selected':'')+'>'+dayNo(date)+' — '+esc(date)+'</option>').join('');
-    return '<aside class="edm-ie-storage"><div class="edm-ie-storage-head"><strong>صندوق التخزين</strong>'+
+    return '<aside class="edm-ie-storage"><div class="edm-ie-storage-head">'+(standaloneCenter()?'<strong>الاحتياط وسلة الانتظار</strong>':'<strong>صندوق التخزين</strong>')+
       '<label>تاريخ فحص الإتاحة <select data-editor-day>'+options+'</select></label><div class="filters">'+
       '<button type="button" data-editor-filter="all" class="'+(storageFilter==='all'?'active':'')+'">الكل</button>'+
       '<button type="button" data-editor-filter="available" class="'+(storageFilter==='available'?'active':'')+'">متاح</button>'+
@@ -1063,7 +1064,7 @@
           '" data-editor-rotate-slot="'+slot+'" aria-pressed="'+(rotationPicked?'true':'false')+'">'+(rotationPicked?'إلغاء التدوير':'تدوير +')+'</button>':'';
       return '<div class="matrix-task-wrap"><'+cardTag+(editable?' type="button"':'')+' class="matrix-task committee '+cardClass+' stage-'+stageKey(row)+(isSelected?' selected':'')+'"'+
         (editable?' draggable="true" tabindex="0" aria-pressed="'+(isSelected?'true':'false')+
-          '" data-editor-matrix-select="true" data-editor-drag="seat" data-editor-drop="true" data-editor-uid="'+esc(row.uid)+'" data-editor-slot="'+slot+'"':'')+'>'+
+          '" data-editor-matrix-select="true" data-editor-drag="seat" data-editor-drop="true" data-editor-uid="'+esc(row.uid)+'" data-editor-slot="'+slot+'"':'')+(standaloneCenter()?' data-center-teacher="'+esc(teacherId)+'"':'')+'>'+
         '<b>'+esc(label)+'</b><span>'+esc(stageName(stageKey(row)))+' · '+esc(row.subject||'المادة غير محددة')+'</span>'+
         '<small>'+esc(row.start||'')+' – '+esc(row.end||'')+' · '+fmtHours(committeeHours(row))+' س</small></'+cardTag+'>'+rotateAction+freeDayAction+'</div>';
     };
@@ -1078,6 +1079,7 @@
       '<th class="matrix-total-head">إجمالي<br>الساعات</th></tr></thead>';
 
     const quotaHours=monitoringQuotaHours();
+    const centerMaxLoad=standaloneCenter()?Math.max(1,...Array.from(stats.values(),item=>Number(item.coreHours||0)+Number(item.paidHours||0))):1;
     const body=orderedFiltered.map(teacher=>{
       const teacherId=String(teacher.id||'');
       const canMoveCorrection=which==='edit'&&
@@ -1174,7 +1176,8 @@
       return '<tr data-editor-matrix-teacher="'+esc(teacherId)+'" data-editor-matrix-order="'+String(order)+'">'+
         '<td class="matrix-index">'+String(order+1)+'</td>'+
         '<th class="matrix-teacher"><b>'+esc(teacherName(teacher))+'</b><small>'+esc(teacher.subject||'التخصص غير محدد')+'</small>'+
-        '<div class="matrix-status-badges">'+teacherBadges(teacher)+'</div></th>'+
+        '<div class="matrix-status-badges">'+teacherBadges(teacher)+'</div>'+
+        (standaloneCenter()?'<div class="center-row-load" data-center-teacher="'+esc(teacherId)+'"><meter min="0" max="'+centerMaxLoad+'" value="'+totalHours+'"></meter> '+fmtHours(totalHours)+' س</div>':'')+'</th>'+
         cells+
         '<td class="matrix-days">'+String(allDutyDays.size)+'</td>'+
         '<td class="matrix-core-total">'+fmtHours(coreHours)+' س</td>'+
@@ -1590,6 +1593,10 @@ function renderKpis(rows,computed,validationDeferred=false) {
       renderFloorDutyChecker=getFloorDutyChecker();
       activeRenderContext=buildRenderContext(rowsCache);
       const stats=statsFor(rowsCache);
+      if(standaloneCenter()){
+        centerStats=stats;
+        if(!centerThemeInitialized){centerThemeInitialized=true;centerDark=window.matchMedia?.('(prefers-color-scheme:dark)')?.matches===true;document.body.classList.toggle('exam-center-dark',centerDark);}
+      }
       // Every move is gated by targeted eligibility checks. Reuse the last full
       // validation for the fast redraw; saveDraft performs the full validation.
       const validationDeferred=options.skipValidation===true&&!!lastValidatedResult;
@@ -1614,10 +1621,12 @@ function renderKpis(rows,computed,validationDeferred=false) {
       const discardDisabled=!discardButton||discardButton.disabled;
       const label=mode==='proposal'?'مسودة مقترح — لم تتغير التكليفات الرسمية':
         mode==='edit'?'تعديل التوزيع المعتمد — مسودة حتى الاعتماد':'التوزيع الرسمي المعتمد — عرض فقط حتى بدء التعديل';
+      if(standaloneCenter())centerXray('');
       panel.innerHTML=(editorView==='matrix'?renderHoursHeader(rowsCache):'<div class="head"><div><h2>محرر التوزيع التفاعلي</h2><p class="hint">جميع اللجان حسب التاريخ والصف، مع ساعات المعلمين والتصحيح ومراقبة الدور والتكليفات المدفوعة.</p></div><span class="status">'+esc(label)+'</span></div>')+
         (editorView==='matrix'?renderHoursKpis(rowsCache,stats):renderKpis(rowsCache,renderSummary,validationDeferred))+'<div class="tools"><input type="search" data-editor-search placeholder="ابحث باسم المعلم أو اللجنة أو المادة..." value="'+esc(searchQuery)+'"><div class="actions">'+
-        '<button type="button" class="btn'+(editorView==='matrix'?' primary':'')+'" data-editor-view="matrix">كشف رصد ساعات المراقبة التفاعلي</button>'+
-        '<button type="button" class="btn'+(editorView==='board'?' primary':'')+'" data-editor-view="board">محرر التوزيع التفاعلي (حسب اللجان)</button>'+
+        '<button type="button" class="btn'+(editorView==='matrix'?' primary':'')+'" data-editor-view="matrix">'+(standaloneCenter()?'حسب المعلمين':'كشف رصد ساعات المراقبة التفاعلي')+'</button>'+
+        '<button type="button" class="btn'+(editorView==='board'?' primary':'')+'" data-editor-view="board">'+(standaloneCenter()?'حسب اللجان':'محرر التوزيع التفاعلي (حسب اللجان)')+'</button>'+
+        (standaloneCenter()?centerToolbar(mode):'')+
         (mode==='edit'?'<button type="button" class="btn" data-editor-rotate-run'+(rotationSeatIds.length<3?' disabled':'')+'>تدوير مقاعد اللجان ('+rotationSeatIds.length+')</button>':'')+
         (mode==='edit'&&editorView==='matrix'?'<button type="button" class="btn'+(crossDutyRotationMode?' primary':'')+'" data-cross-duty-rotation-toggle>'+
           (crossDutyRotationMode?'إلغاء تدوير المهام المختلطة ('+crossDutyRotationSources.length+')':'تحديد تدوير مهام مختلطة')+'</button>'+
@@ -1633,7 +1642,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
              ' title="يحفظ المسودة أولاً، ثم يعتمد التوزيع رسمياً بعد فحص جميع اللجان والقيود">'+(window.ExamInteractiveCenter?.isStandalone()===true?'حفظ في النظام':'حفظ واعتماد التوزيع بالكامل')+'</button>'
           :'<button type="button" class="btn primary" data-editor-approve'+(approvalDisabled?' disabled':'')+'>اعتماد المقترح وحفظه</button>') :
           '<button type="button" class="btn primary" data-editor-start-edit'+(editOfficialDisabled?' disabled':'')+'>تعديل التوزيع المعتمد</button>')+
-        '</div></div><div class="notice">'+
+        '</div></div>'+ (standaloneCenter()?'<div class="exam-center-legend"><span class="safe">⇄ تبديل آمن</span><span class="warning">⚠ تنبيه</span><span class="blocked">✕ ممنوع</span><span class="reserve">احتياط</span></div>':'')+'<div class="notice">'+
         (mode==='proposal'?'كل حركة تعدّل المقترح فقط؛ لا تتغير السجلات الرسمية قبل الاعتماد.':
          mode==='edit'?(hasUnsavedChanges?'توجد تغييرات غير محفوظة؛ تبقى في المحرر ولا يتغير التوزيع الرسمي حتى الحفظ ثم الاعتماد.':'المسودة محفوظة؛ لا يتغير التوزيع الرسمي إلا بعد الاعتماد الصريح.'):
          'هذه هي التشكيلة الرسمية التي تقرؤها بقية القوائم والتقارير والطباعة. ابدأ التعديل لفتح مسودة مستقلة.')+
@@ -2088,6 +2097,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
       notify('تم تحديث المقترح فقط. لم يتغير التوزيع الرسمي.','success');return true;
     }
     if(which!=='edit')return false;
+    if(standaloneCenter()&&!centerHistoryReplay)centerRedo=[];
     state.assignments=cloneRows(rows);
     if(details&&typeof logAudit==='function'){
       const auditText=String(details);
@@ -3572,17 +3582,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
 
   const standaloneCenter=()=>window.ExamInteractiveCenter?.isStandalone()===true;
   const standaloneBoard=()=>standaloneCenter()&&editorView==='board';
-  function standaloneSeatPlan(source,targetUid,targetSlot,context=null) {
-    if(!isGeneralAdminManualEdit())return {ok:false,level:'blocked',reason:'ابدأ مسودة تعديل التوزيع المعتمد أولاً.'};
-    const people=context?.people||rosterMap();
-    const coreCount=context?.coreCount??getCoreDistributionTeacherRoster([...people.values()]).length;
-    const loadByTeacher=(rows,teacher,isPaid)=>rows.reduce((total,row)=>
-      paid(row)===isPaid&&[row.inv1?.id,row.inv2?.id].some(id=>String(id||'')===String(teacher))
-        ?total+committeeHours(row):total,0);
-    return window.ExamInteractiveCenter.planSeatMove(rowsCache,source,targetUid,targetSlot,{
-      teacherById:id=>people.get(String(id))||null,
-      requiredSeats,isPaid:paid,
-      checkAssignment:(teacher,row,slot,projected)=>{
+  function centerAssignmentCheck(teacher,row,slot,projected){
         const date=dateKey(row.date),id=String(teacher.id);
         // Explicit saved reserve duties and the official correction/floor
         // ledgers remain independent; a seat-only move never removes them.
@@ -3597,7 +3597,18 @@ function renderKpis(rows,computed,validationDeferred=false) {
         const issue=candidateIssue(teacher,row,projected,ignored,slot);
         if(issue&&!isAllowedMovementGrade9NationalityOverride(issue,row))return {reason:issue};
         return {warning:issue||''};
-      },
+  }
+  function standaloneSeatPlan(source,targetUid,targetSlot,context=null) {
+    if(!isGeneralAdminManualEdit())return {ok:false,level:'blocked',reason:'ابدأ مسودة تعديل التوزيع المعتمد أولاً.'};
+    const people=context?.people||rosterMap();
+    const coreCount=context?.coreCount??getCoreDistributionTeacherRoster([...people.values()]).length;
+    const loadByTeacher=(rows,teacher,isPaid)=>rows.reduce((total,row)=>
+      paid(row)===isPaid&&[row.inv1?.id,row.inv2?.id].some(id=>String(id||'')===String(teacher))
+        ?total+committeeHours(row):total,0);
+    return window.ExamInteractiveCenter.planSeatMove(rowsCache,source,targetUid,targetSlot,{
+      teacherById:id=>people.get(String(id))||null,
+      requiredSeats,isPaid:paid,
+      checkAssignment:centerAssignmentCheck,
       warnings:(changes,next,previous)=>{
         const warnings=[];
         for(const change of changes){
@@ -3623,6 +3634,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
     if(!standaloneCenter()||!root)return;
     const people=source?rosterMap():null;
     const context=people?{people,coreCount:getCoreDistributionTeacherRoster([...people.values()]).length}:null;
+    root.querySelectorAll('.exam-interactive-committee-matrix .no-exam').forEach(cell=>{cell.classList.toggle('interactive-blocked',!!source);cell.title=source?'✕ لا يوجد اختبار لهذه اللجنة في الفترة':'';});
     root.querySelectorAll('[data-editor-drop="true"]').forEach(seat=>{
       seat.classList.remove('interactive-safe','interactive-warning','interactive-blocked');
       if(seat.hasAttribute('data-interactive-reason')){seat.removeAttribute('title');seat.removeAttribute('data-interactive-reason');}
@@ -4192,7 +4204,9 @@ function renderKpis(rows,computed,validationDeferred=false) {
     stagedSeatKeys=new Set(previous.stagedSeats||[]);
     if(previous.audit)state.auditLog=previous.audit.slice();
     if(which==='proposal'&&state.pendingDistributionProposal)state.pendingDistributionProposal.editorManualChanges=(previous.proposalChanges||[]).slice();
-    const ok=saveRows(previous.rows,which,current,'تراجع عن آخر حركة يدوية في المحرر.');
+    if(standaloneCenter()&&which==='edit'){centerRedo.push(current);centerHistoryReplay=true;}
+    let ok;try{ok=saveRows(previous.rows,which,current,'تراجع عن آخر حركة يدوية في المحرر.');}finally{centerHistoryReplay=false;}
+    if(!ok&&standaloneCenter()&&which==='edit')centerRedo.pop();
     if(!ok){history.push(previous);restoreMutationState(current);notify('تعذر تنفيذ التراجع؛ بقيت الحركة السابقة كما هي.','error');return false;}
     notify('تم التراجع عن آخر حركة.','success');
     return true;
@@ -4314,6 +4328,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
       // Preserve only seat-scoped movement deltas across a successful draft save.
       // Legacy full-snapshot undo entries intentionally remain transient.
       history=history.filter(entry=>['movement-delta','cross-duty-delta'].includes(entry?.kind)&&entry?.undoApplied!==true);
+      if(standaloneCenter())centerRedo=[];
       render();
       notify('حُفظت المسودة. لم يتغير التوزيع الرسمي؛ الاعتماد منفصل.','success');
     } else {
@@ -4322,6 +4337,105 @@ function renderKpis(rows,computed,validationDeferred=false) {
         notify('تعذر حفظ المسودة؛ بقيت التغييرات ظاهرة في المحرر ولم يتغير التوزيع الرسمي.','error');
     }
     return ok;
+  }
+  function centerXray(id){
+    id=String(id||'');if(!standaloneCenter()||centerXrayId===id)return;
+    centerXrayId=id;
+    const pillId='exam-center-xray-pill';document.getElementById(pillId)?.remove();
+    const nodes=root?.querySelectorAll('[data-center-teacher],[data-editor-teacher]')||[];
+    for(const el of nodes){const same=(el.dataset.centerTeacher||el.dataset.editorTeacher)===id;el.classList.toggle('center-xray-match',!!id&&same);el.classList.toggle('center-xray-dim',!!id&&!same);}
+    if(!id)return;
+    const item=centerStats?.get(id);if(!item)return;
+    const all=[...centerStats.values()];const avg=all.length?all.reduce((sum,stat)=>sum+Number(stat.coreHours||0)+Number(stat.paidHours||0),0)/all.length:0;
+    const pill=document.createElement('div');pill.id=pillId;pill.className='center-xray-pill';pill.textContent=teacherName(item.teacher)+' • '+fmtHours(actualHoursForTeacher(item.teacher,centerStats))+' س • متوسط المدرسة '+fmtHours(avg)+' س';document.body.append(pill);
+  }
+  function centerRedoMove(){
+    if(!centerCanBulkEdit()||!centerRedo.length)return false;
+    const target=centerRedo.pop(),current=makeSnapshot(rowsCache);
+    restoreMutationState(target);history.push(current);centerHistoryReplay=true;
+    try{if(!saveRows(target.rows,'edit',current,'إعادة الحركة السابقة')){history.pop();centerRedo.push(target);restoreMutationState(current);return false;}return true;}
+    finally{centerHistoryReplay=false;render();}
+  }
+  function centerToolbar(which){
+    const editable=which==='edit', disabled=centerBusy?' disabled':'';
+    return (editable?'<button type="button" class="btn" data-center-redo'+(!centerRedo.length?' disabled':'')+'>إعادة</button>':'')+'<button type="button" class="btn" data-center-theme aria-pressed="'+centerDark+'">'+(centerDark?'☀ الوضع الفاتح':'☾ الوضع الداكن')+'</button>'+
+      '<button type="button" class="btn" data-center-csv>تصدير Excel (CSV)</button><button type="button" class="btn" data-center-json>حفظ JSON</button>'+
+      (editable?'<button type="button" class="btn" data-center-import'+disabled+'>استرجاع JSON</button><input type="file" accept=".json,application/json" data-center-file hidden><button type="button" class="btn" data-center-fill'+disabled+'>املأ الشواغر</button>':'')+
+      (which==='official'?'<button type="button" class="btn" data-center-redistribute>وزّع من جديد</button>':'')+
+      '<button type="button" class="btn" data-center-print>مركز الطباعة (PDF)</button>';
+  }
+  function centerRules(){
+    const people=rosterMap(),coreIds=new Set(getCoreDistributionTeacherRoster([...people.values()]).map(teacher=>String(teacher.id)));
+    return {teacherById:id=>people.get(String(id)),requiredSeats,hours:committeeHours,period:getExamPeriodId,stage:row=>stageName(stageKey(row)),
+      eligible:(teacher,row)=>!temporaryHoldIds.has(String(teacher.id))&&(paid(row)||coreIds.has(String(teacher.id))),checkAssignment:centerAssignmentCheck};
+  }
+  function centerCanBulkEdit(){
+    if(!isGeneralAdminManualEdit()||centerBusy)return false;
+    if(temporaryHoldIds.size||stagedSeatKeys.size){notify('أعد إسناد عناصر سلة الانتظار قبل تنفيذ عملية جماعية.','warning');return false;}
+    return true;
+  }
+  function applyCenterBulk(plan,label){
+    if(!plan.ok||!plan.changes.length){notify(plan.reason||'لا توجد تغييرات قابلة للتطبيق.','info');return false;}
+    const rows=cloneRows(plan.rows),before=makeSnapshot(rowsCache),ids=new Set();
+    const byUid=new Map(rows.map(row=>[String(row.uid),row]));
+    for(const change of plan.changes){if(change.oldId)ids.add(change.oldId);if(change.teacher?.id)ids.add(String(change.teacher.id));}
+    if(!refreshManualSameDayOverrides(rows,[...ids])){notify('تعذرت مراجعة أوقات المقاعد؛ لم تُطبّق العملية.','error');return false;}
+    // Changes to school records are restricted to the actual assigned seat IDs.
+    for(const change of plan.changes){const row=byUid.get(String(change.row.uid));markNationalityException(row);setLock(row.uid,change.slot,change.teacher,'edit');}
+    syncAdminManualDutyOverrides(rows);
+    history.push(before);if(history.length>40)history.shift();
+    if(!saveRows(rows,'edit',before,label+' — '+plan.changes.length+' مقعد')){history.pop();restoreMutationState(before);return false;}
+    return true;
+  }
+  async function centerFill(){
+    if(!centerCanBulkEdit())return;
+    if(!rowsCache.some(row=>!row.inv1?.id||(requiredSeats(row)===2&&!row.inv2?.id))){notify('جميع المقاعد المطلوبة مكتملة.','info');return;}
+    centerBusy=true;render();
+    try{
+      const snapshot=rowsCache,revision=movementRevision();
+      await new Promise(resolve=>setTimeout(resolve,0));
+      if(currentMode()!=='edit'||rowsCache!==snapshot||movementRevision()!==revision)return;
+      const plan=window.ExamInteractiveCenter.planVacancies(rowsCache,roster(),centerRules());
+      if(!plan.changes.length){notify('لم نجد بديلاً مطابقاً للقيود؛ بقيت الشواغر دون تغيير.','warning');return;}
+      if(!window.confirm('يمكن ملء '+plan.changes.length+' مقعد دون تغيير أي تكليف موجود.'+(plan.remaining?' سيبقى '+plan.remaining+' شاغراً لعدم توفر بديل مطابق.':'')+' هل تطبّق المقترح على المسودة؟'))return;
+      if(applyCenterBulk(plan,'ملء الشواغر'))notify('مُلئ '+plan.changes.length+' مقعد. المتبقي '+plan.remaining+'؛ لم تتغير التشكيلة الرسمية.','success');
+    }catch(error){notify('تعذر ملء الشواغر: '+String(error?.message||error),'error');}
+    finally{centerBusy=false;render();}
+  }
+  function centerDownload(name,mime,content){
+    const url=URL.createObjectURL(new Blob([content],{type:mime}));
+    const a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
+  function centerExport(kind){
+    if(!standaloneCenter()||!examCloudAccess?.isGeneralAdmin)return;
+    const label=currentMode()==='official'?'official':'draft';
+    if(!window.confirm('سيُنزّل الملف على هذا الجهاز ويحتوي على تكليفات '+(label==='official'?'التوزيع الرسمي':'المسودة غير المعتمدة')+'. احفظه في مكان آمن.'))return;
+    const api=window.ExamInteractiveCenter, rules=centerRules();
+    if(kind==='csv'){centerDownload('abudujana-'+label+'-proctors.csv','text/csv;charset=utf-8',api.scheduleCsv(rowsCache,rules));return;}
+    if(temporaryHoldIds.size||stagedSeatKeys.size){notify('أعد إسناد عناصر سلة الانتظار قبل حفظ نسخة المقاعد.','warning');return;}
+    centerDownload('abudujana-'+label+'-seats.json','application/json',JSON.stringify(api.assignmentBackup(rowsCache,movementRevision(),rules),null,2));
+  }
+  async function centerRestore(file){
+    if(!file||!centerCanBulkEdit())return;
+    if(file.size>4*1024*1024){notify('حجم ملف المقاعد أكبر من الحد المسموح.','warning');return;}
+    const revision=movementRevision(),snapshot=rowsCache;
+    centerBusy=true;
+    try{
+      const backup=JSON.parse(await file.text());
+      if(currentMode()!=='edit'||movementRevision()!==revision||rowsCache!==snapshot){notify('تغيرت المسودة أثناء قراءة الملف؛ أعد المحاولة.','warning');return;}
+      const plan=window.ExamInteractiveCenter.restoreSeatBackup(rowsCache,backup,revision,centerRules());
+      if(!plan.ok){notify(plan.reason,'error');return;}
+      if(!plan.changes.length){notify('نسخة المقاعد مطابقة للمسودة.','info');return;}
+      if(window.confirm('استرجاع '+plan.changes.length+' مقعد في المسودة فقط؟ لا تُستبدل الأسماء أو الجداول أو الصلاحيات.'))applyCenterBulk(plan,'استرجاع نسخة المقاعد');
+    }catch(error){notify('ملف JSON غير صالح؛ لم تتغير أي تكليفات.','error');}
+    finally{centerBusy=false;render();}
+  }
+  function centerRedistribute(){
+    const api=window.ExamDistributionWorkspace;
+    if(currentMode()!=='official'||api?.activeMode||api?.hasDraft){notify('أنهِ المسودة المحفوظة أولاً لتجنب فقد التعديلات.','warning');return;}
+    if(!window.confirm('فتح مسار التوزيع الجديد المعتمد واحتساب مقترح كامل؟ لن تتغير السجلات الرسمية إلا بعد اعتماد صريح.'))return;
+    // Call the real allocation workflow, never implement a parallel allocator for a complete run.
+    const button=byId('edm-home-new');if(!button){notify('مسار التوزيع الجديد غير متاح.','error');return;}button.click();
   }
   function strictCenterConflicts(rows) {
     const people=rosterMap(), seen=new Map(), conflicts=[];
@@ -4361,6 +4475,12 @@ function renderKpis(rows,computed,validationDeferred=false) {
     const close=document.createElement('button');close.type='button';close.textContent='إغلاق';close.addEventListener('click',()=>dialog.close());dialog.append(close);
     dialog.addEventListener('close',()=>dialog.remove(),{once:true});document.body.append(dialog);dialog.showModal();
   }
+  function validateStandaloneApproval(){
+    if(!standaloneCenter())return true;
+    const conflicts=strictCenterConflicts(getRows('edit',getActiveCommittees()));
+    if(conflicts.length){showCenterConflicts(conflicts);return false;}
+    return true;
+  }
   async function saveAndApprove() {
     if(saveAndApproveBusy)return false;
     const api=window.ExamDistributionWorkspace;
@@ -4381,10 +4501,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
       notify('لا يمكن الاعتماد مع وجود معلمين أو مقاعد لجان في الحفظ المؤقت. أعد إسنادهم أولاً.','error');
       return false;
     }
-    if(standaloneCenter()){
-      const conflicts=strictCenterConflicts(getRows('edit',getActiveCommittees()));
-      if(conflicts.length){showCenterConflicts(conflicts);return false;}
-    }
+    if(!validateStandaloneApproval())return false;
     if(!prepareForSave())return false;
     saveAndApproveBusy=true;
     try{
@@ -4537,6 +4654,16 @@ function renderKpis(rows,computed,validationDeferred=false) {
   function clickHandler(event) {
     const button=event.target.closest('button');
     if(button){
+      if(standaloneCenter()){
+        if(button.matches('[data-center-redo]')){centerRedoMove();return;}
+        if(button.matches('[data-center-theme]')){centerDark=!centerDark;document.body.classList.toggle('exam-center-dark',centerDark);render();return;}
+        if(button.matches('[data-center-csv]')){centerExport('csv');return;}
+        if(button.matches('[data-center-json]')){centerExport('json');return;}
+        if(button.matches('[data-center-import]')){if(centerCanBulkEdit())root.querySelector('[data-center-file]')?.click();return;}
+        if(button.matches('[data-center-fill]')){void centerFill();return;}
+        if(button.matches('[data-center-redistribute]')){centerRedistribute();return;}
+        if(button.matches('[data-center-print]')){window.ExamOfficialPrintCenter?.openCenter?.();return;}
+      }
       if(button.matches('[data-cross-duty-rotation-toggle]')){
         crossDutyRotationMode=!crossDutyRotationMode;
         crossDutyRotationSources=[];selected=null;selectedDutySource=null;rotationSeatIds=[];
@@ -4636,6 +4763,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
     else if(seat&&standaloneBoard()&&currentMode()==='edit')chooseSeat(seat.dataset.editorUid,seat.dataset.editorSlot);
   }
   function changeHandler(event) {
+    if(standaloneCenter()&&event.target.matches('[data-center-file]')){const file=event.target.files?.[0];event.target.value='';void centerRestore(file);return;}
     if(event.target.matches('[data-editor-day]')){storageDay=event.target.value;render();return;}
     if(event.target.matches('[data-editor-search]')){
       searchQuery=event.target.value;const pos=event.target.selectionStart;render();
@@ -4724,7 +4852,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
     }
     current.lastTarget=target;
     dragOver({
-      target,
+      target,clientX:event.clientX,clientY:event.clientY,
       dataTransfer:{dropEffect:'move'},
       preventDefault(){},
       relatedTarget:null
@@ -4789,6 +4917,15 @@ function renderKpis(rows,computed,validationDeferred=false) {
     dragValidationCache.set(cacheKey,issue);
     return issue;
   }
+  function centerAutoScroll(event){
+    if(!standaloneCenter()||!dragPayload||!Number.isFinite(event.clientX)||!Number.isFinite(event.clientY))return;
+    const el=root?.querySelector('.edm-ie-board-wrap');if(!el)return;
+    const rect=el.getBoundingClientRect(),x=event.clientX,y=event.clientY,edge=45;
+    if(x<rect.left-edge||x>rect.right+edge||y<rect.top-edge||y>rect.bottom+edge)return;
+    const axis=(p,min,max)=>p<min+edge?-Math.min(24,Math.ceil((min+edge-p)/3)):p>max-edge?Math.min(24,Math.ceil((p-max+edge)/3)):0;
+    const dx=axis(x,rect.left,rect.right),dy=axis(y,rect.top,rect.bottom);
+    if(dx||dy)el.scrollBy({left:dx,top:dy,behavior:'instant'});
+  }
   function dragOver(event) {
     // Resolve only the relevant target for this card type. dragover fires
     // repeatedly while the pointer moves; walking five selector chains for
@@ -4797,6 +4934,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
     const editable=mode==='proposal'||mode==='edit';
     const kind=dragPayload?.kind;
     const target=event.target;
+    centerAutoScroll(event);
     const actualSeat=standaloneCenter()&&target.closest('[data-editor-drop="true"]');
     if(actualSeat&&mode==='edit'&&['seat','storage'].includes(kind)){
       event.preventDefault();
@@ -5066,6 +5204,9 @@ function renderKpis(rows,computed,validationDeferred=false) {
     document.addEventListener('pointerup',event=>pointerDragEnd(event,false),true);
     document.addEventListener('pointercancel',event=>pointerDragEnd(event,true),true);
     root.addEventListener('click',clickHandler);
+    root.addEventListener('pointerover',event=>{if(!standaloneCenter()||selected||dragPayload)return;const el=event.target.closest('[data-center-teacher],[data-editor-teacher]');centerXray(el?.dataset.centerTeacher||el?.dataset.editorTeacher||'');});
+    root.addEventListener('pointerleave',()=>centerXray(''));
+    root.addEventListener('dragstart',()=>centerXray(''),true);
     root.addEventListener('input',event=>{
       if(!event.target.matches('[data-editor-search]'))return;
       searchQuery=event.target.value;
@@ -5082,7 +5223,8 @@ function renderKpis(rows,computed,validationDeferred=false) {
       if(event.key==='Escape'&&selected){event.preventDefault();event.stopPropagation();selected=null;render();return;}
       if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s'){event.preventDefault();if(currentMode()==='edit')saveAndApprove();return;}
       if(typing)return;
-      if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='z'){event.preventDefault();undo();return;}
+      if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='z'){event.preventDefault();if(event.shiftKey)centerRedoMove();else undo();return;}
+      if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='y'){event.preventDefault();centerRedoMove();return;}
       if(event.key==='/'){event.preventDefault();root.querySelector('[data-editor-search]')?.focus();}
     },true);
     root.addEventListener('keydown',event=>{
@@ -5128,7 +5270,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
     if(api&&!api.__interactiveEditorPatched){
       ['begin','resume','pause','discard'].forEach(name=>{
         const original=api[name];if(typeof original!=='function')return;
-        api[name]=async function(...args){const result=await original.apply(this,args);if(result!==false){history=[];selected=null;}render();return result;};
+        api[name]=async function(...args){const result=await original.apply(this,args);if(result!==false){history=[];centerRedo=[];selected=null;}render();return result;};
       });
       api.__interactiveEditorPatched=true;
     }
@@ -5171,7 +5313,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
         },600);
     },true);
   }
-  window.ExamInteractiveAssignmentEditor={render,prepareForSave,prepareDraftSave,getMode:currentMode,
+  window.ExamInteractiveAssignmentEditor={render,prepareForSave,prepareDraftSave,validateStandaloneApproval,getMode:currentMode,
   setView:value=>{editorView=value==='matrix'?'matrix':'board';render();return editorView;},
   getRows:()=>cloneRows(rowsCache),getPersistentState:()=>({temporaryHoldIds:[...temporaryHoldIds],stagedSeatKeys:[...stagedSeatKeys]}),restoreState:value=>{
     temporaryHoldIds=new Set(Array.isArray(value?.temporaryHoldIds)?value.temporaryHoldIds.map(String):[]);
@@ -5199,6 +5341,6 @@ function renderKpis(rows,computed,validationDeferred=false) {
     return changed;
   },
   hasTemporaryHeldTeachers:()=>temporaryHoldIds.size>0,getTemporaryHeldTeacherCount:()=>temporaryHoldIds.size,
-  resetState:()=>{movementUndoBusy=false;selectedDutySource=null;pendingCrossDutyMovement=null;crossDutyMovementBusy=false;crossDutyRotationMode=false;crossDutyRotationSources=[];pendingCrossDutyRotation=null;temporaryHoldIds.clear();stagedSeatKeys.clear();pendingCrossDayMove=null;pendingFreeDayPlan=null;pendingMovementIntent=null;pendingMovementCommand=null;rotationSeatIds=[];standbyBasicByTeacherDateCache.clear();standbyPlanCacheKey='';standbyPlanCacheValue=null;dragValidationCache.clear();hasUnsavedChanges=false;derivedStateDirty=false;history=[];selected=null;render();},get hasUnsavedChanges(){return hasUnsavedChanges;},version:'1.3.0'};
+  resetState:()=>{movementUndoBusy=false;selectedDutySource=null;pendingCrossDutyMovement=null;crossDutyMovementBusy=false;crossDutyRotationMode=false;crossDutyRotationSources=[];pendingCrossDutyRotation=null;temporaryHoldIds.clear();stagedSeatKeys.clear();pendingCrossDayMove=null;pendingFreeDayPlan=null;pendingMovementIntent=null;pendingMovementCommand=null;rotationSeatIds=[];standbyBasicByTeacherDateCache.clear();standbyPlanCacheKey='';standbyPlanCacheValue=null;dragValidationCache.clear();hasUnsavedChanges=false;derivedStateDirty=false;history=[];centerRedo=[];selected=null;render();},get hasUnsavedChanges(){return hasUnsavedChanges;},version:'1.3.0'};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();

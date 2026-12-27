@@ -283,6 +283,11 @@ test('pending edits still recheck access without reading or overwriting state; l
   assert.deepEqual(busy.calls.map(c => c.action), ['get_access']);
   assert.equal(busy.hydrated.length, 0);
   assert.equal(gateway.reads, 0);
+  const unsaved = idleDevice(gateway);
+  unsaved.context.ExamInteractiveAssignmentEditor = { hasUnsavedChanges: true };
+  await unsaved.poll();
+  assert.deepEqual(unsaved.calls.map(c => c.action), ['get_access']);
+  assert.equal(unsaved.hydrated.length, 0);
   const legacy = idleDevice(gateway, { legacy: true });
   await legacy.poll();
   assert.deepEqual(legacy.calls.map(c => c.action), ['get_state', 'get_access']);
@@ -342,3 +347,4 @@ test('offline failure preserves the local revision; reconnect hydrates both devi
   assert.equal(a.hydrated.length, 1);
   assert.equal(b.hydrated.length, 1);
 });
+

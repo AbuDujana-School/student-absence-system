@@ -86,3 +86,61 @@ body.exam-interactive-standalone .exam-center-conflicts button {text-align:start
 body.exam-interactive-standalone .matrix-task.committee.interactive-safe {background:#ecfdf5!important;border:2px solid #10b981!important;color:#065f46!important}
 body.exam-interactive-standalone .matrix-task.committee.interactive-warning {background:#fffbeb!important;border:2px solid #f59e0b!important;color:#92400e!important}
 body.exam-interactive-standalone .matrix-task.committee.interactive-blocked {background:repeating-linear-gradient(-45deg,#fef2f2,#fef2f2 5px,#fee2e2 5px,#fee2e2 10px)!important;border:1px solid #ef4444!important;color:#991b1b!important;cursor:not-allowed!important}
+/* Compact controls and accessible visual states in the standalone center only. */
+body.exam-interactive-standalone #edm-interactive-editor .tools {backdrop-filter:blur(10px);position:sticky;top:0;z-index:11;background:rgba(245,247,251,.94)}
+body.exam-interactive-standalone #edm-interactive-editor .edm-ie-storage {backdrop-filter:blur(12px);background:rgba(255,255,255,.94);border-color:#a5b4fc}
+body.exam-interactive-standalone #edm-interactive-editor .edm-ie-storage-person.available {background:#f0f9ff;border-color:#7dd3fc}
+body.exam-interactive-standalone #edm-interactive-editor .edm-ie-seat {transition:background .14s,border-color .14s,box-shadow .14s}
+body.exam-interactive-standalone .edm-ie-seat.interactive-safe.drop-active {box-shadow:0 0 0 3px #34d39960;transform:scale(1.025)}
+body.exam-interactive-standalone .edm-ie-seat.interactive-warning.drop-active {box-shadow:0 0 0 3px #fbbf2460;transform:scale(1.025)}
+body.exam-interactive-standalone .exam-matrix-no-exam {cursor:not-allowed}
+body.exam-interactive-standalone .exam-center-legend {display:flex;gap:12px;flex-wrap:wrap;font-size:11px;margin-block:4px 8px}
+body.exam-interactive-standalone .exam-center-legend span {padding:3px 8px;border-radius:8px;font-weight:700}
+body.exam-interactive-standalone .exam-center-legend .safe {color:#065f46;background:#ecfdf5;border:1px solid #10b981}
+body.exam-interactive-standalone .exam-center-legend .warning {color:#92400e;background:#fffbeb;border:1px solid #f59e0b}
+body.exam-interactive-standalone .exam-center-legend .blocked {color:#991b1b;background:repeating-linear-gradient(-45deg,#fef2f2,#fef2f2 5px,#fee2e2 5px,#fee2e2 10px);border:1px solid #ef4444}
+body.exam-interactive-standalone .exam-center-legend .reserve {color:#075985;background:#f0f9ff;border:1px solid #0284c7}
+body.exam-interactive-standalone #edm-interactive-editor .edm-ie-person {cursor:pointer}
+body.exam-interactive-standalone #edm-interactive-editor .edm-ie-person[data-editor-drag] {cursor:grab}
+body.exam-interactive-standalone #edm-interactive-editor .center-xray-match {outline:2px solid #6366f1;outline-offset:1px;box-shadow:0 0 0 3px #6366f120}
+body.exam-interactive-standalone #edm-interactive-editor .center-xray-dim {opacity:.5}
+body.exam-interactive-standalone .center-xray-pill {position:fixed;z-index:5000;left:16px;bottom:16px;border-radius:18px;padding:7px 12px;color:#fff;background:#3730a3;font-size:12px;font-weight:700;pointer-events:none;box-shadow:0 4px 16px #171c4050}
+body.exam-interactive-standalone .center-row-load {display:flex;align-items:center;gap:4px;margin-top:4px;font-size:10px;color:#52647a}
+body.exam-interactive-standalone .center-row-load meter {width:64px;height:8px;accent-color:#10b981}
+body.exam-interactive-standalone #edm-interactive-editor .edm-ie-seat.empty:not(.interactive-safe):not(.interactive-warning):not(.interactive-blocked) {animation:centerVacancyPulse 2.6s ease-in-out infinite}
+@keyframes centerVacancyPulse {0%,100%{box-shadow:0 0 0 0 #e11d4810}50%{box-shadow:0 0 0 3px #e11d4825}}
+@media(prefers-reduced-motion:reduce){body.exam-interactive-standalone #edm-interactive-editor *{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+/* Color tokens are confined to the interactive manager; official print snapshots keep their original palette. */
+body.exam-interactive-standalone.exam-center-dark #exam-distribution-manager {color-scheme:dark;background:#0b1220;color:#e2e8f0}
+body.exam-interactive-standalone.exam-center-dark #exam-distribution-manager .edm-shell,
+body.exam-interactive-standalone.exam-center-dark #edm-interactive-editor {background:#111827!important;color:#e2e8f0;border-color:#334155}
+body.exam-interactive-standalone.exam-center-dark #exam-distribution-manager h1,
+body.exam-interactive-standalone.exam-center-dark #exam-distribution-manager .edm-header p {color:#e2e8f0}
+body.exam-interactive-standalone.exam-center-dark #edm-interactive-editor :is(.tools,.notice,.edm-ie-kpis>div,.edm-ie-storage,.edm-ie-pool,.edm-ie-committee,.edm-ie-staging,.edm-ie-staged-card,.edm-ie-seat:not(.empty):not(.interactive-safe):not(.interactive-warning):not(.interactive-blocked),.edm-ie-storage-person.available,.matrix-teacher,.matrix-index,.matrix-cell,.matrix-total,.matrix-core-total,.matrix-days,.matrix-grade12-total,.matrix-roster-caption) {background:#1e293b!important;color:#e2e8f0!important;border-color:#334155!important}
+body.exam-interactive-standalone.exam-center-dark #edm-interactive-editor :is(.btn,.edm-ie-seat-actions button,.edm-ie-pool-actions button,.filters button,input,select) {color:#f1f5f9;background:#243349;border-color:#475569}
+body.exam-interactive-standalone.exam-center-dark #edm-interactive-editor :is(.btn.primary,.filters button.active) {background:#3730a3;color:white;border-color:#818cf8}
+body.exam-interactive-standalone.exam-center-dark #edm-interactive-editor :is(.edm-ie-kpis strong,.edm-ie-person strong,.edm-ie-storage-person strong,.edm-ie-committee header strong,.edm-ie-pool h3,.matrix-teacher b,.matrix-total strong,.edm-ie-meta strong,.matrix-core-total strong) {color:#f1f5f9!important}
+body.exam-interactive-standalone.exam-center-dark #edm-interactive-editor :is(.edm-ie-person small,.edm-ie-storage-person small,.edm-ie-kpis small,.edm-ie-committee header span,.edm-ie-meta,.edm-ie-subject,.edm-ie-pool p,.matrix-teacher small,.center-row-load) {color:#b9c8db!important}
+body.exam-interactive-standalone.exam-center-dark .exam-interactive-committee-matrix,
+body.exam-interactive-standalone.exam-center-dark .exam-interactive-committee-matrix :is(th,td) {background:#111827;color:#e2e8f0;border-color:#334155}
+body.exam-interactive-standalone.exam-center-dark .exam-interactive-committee-matrix .day-alt {background:#1b2639}
+body.exam-interactive-standalone.exam-center-dark .exam-interactive-committee-matrix .no-exam {color:#9aaac0}
+body.exam-interactive-standalone.exam-center-dark .exam-interactive-committee-matrix :is(td,th).week-start {border-inline-start-color:#94a3b8}
+body.exam-interactive-standalone.exam-center-dark .exam-interactive-committee-matrix .edm-ie-seat.empty {background:#38182c;color:#fda4af;border-color:#fb7185}
+body.exam-interactive-standalone.exam-center-dark #edm-interactive-editor :is(.edm-ie-seat,.matrix-task).interactive-safe {background:#052e22!important;color:#a7f3d0!important;border-color:#34d399!important}
+body.exam-interactive-standalone.exam-center-dark #edm-interactive-editor :is(.edm-ie-seat,.matrix-task).interactive-warning {background:#382605!important;color:#fcd34d!important;border-color:#f59e0b!important}
+body.exam-interactive-standalone.exam-center-dark #edm-interactive-editor :is(.edm-ie-seat,.matrix-task).interactive-blocked {background:repeating-linear-gradient(-45deg,#3b1116,#3b1116 5px,#4c151b 5px,#4c151b 10px)!important;color:#fca5a5!important;border-color:#f87171!important}
+body.exam-interactive-standalone.exam-center-dark .exam-center-conflicts {background:#1e293b;color:#fecaca;border-color:#f87171}
+body.exam-interactive-standalone.exam-center-dark .exam-center-conflicts button {background:#3b1116;color:#fecaca;border-color:#f87171}
+body.exam-interactive-standalone.exam-center-dark .exam-interactive-committee-matrix th.stage-grade9 {border-inline-start-color:#60a5fa}
+body.exam-interactive-standalone.exam-center-dark .exam-interactive-committee-matrix th.stage-grade10 {border-inline-start-color:#2dd4bf}
+body.exam-interactive-standalone.exam-center-dark .exam-interactive-committee-matrix th.stage-grade11 {border-inline-start-color:#fb923c}
+body.exam-interactive-standalone.exam-center-dark .exam-interactive-committee-matrix th.stage-grade12 {border-inline-start-color:#a78bfa}
+body.exam-interactive-standalone #exam-distribution-manager .edm-shell {backdrop-filter:none;padding-bottom:34vh}
+body.exam-interactive-standalone #edm-interactive-editor .edm-ie-storage {position:fixed;inset-inline:12px;bottom:8px;z-index:20;width:auto;max-width:none;max-height:31vh;overflow:auto;box-shadow:0 -7px 24px #17255422}
+body.exam-interactive-standalone #edm-interactive-editor .edm-ie-staging:not(:has(.edm-ie-staged-card)) {padding:4px 7px;max-height:40px;margin:4px}
+body.exam-interactive-standalone #edm-interactive-editor .edm-ie-staging:not(:has(.edm-ie-staged-card)) >p,
+body.exam-interactive-standalone #edm-interactive-editor .edm-ie-staging:not(:has(.edm-ie-staged-card)) .edm-ie-empty {display:none}
+body.exam-interactive-standalone .exam-interactive-committee-matrix .no-exam.interactive-blocked {background:repeating-linear-gradient(-45deg,#fef2f2,#fef2f2 5px,#fee2e2 5px,#fee2e2 10px)!important;color:#991b1b}
+body.exam-interactive-standalone.exam-center-dark .exam-interactive-committee-matrix .no-exam.interactive-blocked {background:repeating-linear-gradient(-45deg,#3b1116,#3b1116 5px,#4c151b 5px,#4c151b 10px)!important;color:#fca5a5}
+@media(max-width:740px){body.exam-interactive-standalone #edm-interactive-editor .edm-ie-storage{inset-inline:6px;bottom:4px;max-height:27vh}}

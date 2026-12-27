@@ -1374,7 +1374,7 @@ async function revalidateExamAccess() {
   lastExamAccessCheckAt = Date.now();
   try {
     const isIdle = () => !examCloudSaving && !examCloudPendingPayload && !examCloudConflict &&
-      window.ExamInteractiveAssignmentEditor?.hasUnsavedChanges !== true &&
+      globalThis.ExamInteractiveAssignmentEditor?.hasUnsavedChanges !== true &&
       !isExamEditableControlFocused();
     const requestedRevision = examCloudRevision;
     // The state endpoint already revalidates the session, live access and freeze.

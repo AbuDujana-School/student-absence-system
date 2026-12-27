@@ -5261,6 +5261,10 @@
         showToast(reason, 'error');
         return {ok:false,reason,temporaryHeldTeachers:count};
       }
+      if (window.ExamInteractiveCenter?.isStandalone() === true &&
+          window.ExamInteractiveAssignmentEditor?.validateStandaloneApproval?.() !== true) {
+        return {ok:false,reason:'interactive_center_conflicts'};
+      }
       if (state.distributionDirty === true) {
         const reason = 'تغير الجدول أو دليل المعلمين أو القيود الأساسية. لا يمكن اعتماد تعديل موضعي على توزيع لم يعد مطابقاً لمدخلاته؛ ابدأ توزيعاً جديداً.';
         showToast(reason, 'error');

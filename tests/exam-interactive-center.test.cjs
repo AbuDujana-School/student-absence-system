@@ -120,3 +120,25 @@ test('standalone preflight also rejects pre-existing subject, correction, excuse
   const conflicts=context.strictCenterConflicts([{uid:'1',date:'2',period:1,subjectConflict:true,inv1:a,inv2:b},{uid:'2',date:'2',period:1,inv1:a}]);
   assert.equal(conflicts.length,5);assert.ok(conflicts.some(x=>x.reason.includes('مرتين')));assert.ok(conflicts.some(x=>x.reason.includes('تصحيح')));assert.ok(conflicts.some(x=>x.reason.includes('عذر')));assert.ok(conflicts.some(x=>x.reason.includes('مادة الاختبار')));
 });
+test('fill vacancies uses ranked eligible roster, preserves every occupied seat, and never assigns a blocked teacher',()=>{
+  const api=fixture().api, a={id:'a'},b={id:'b'},c={id:'c'};
+  const rows=[{uid:'1',date:'2026/12/20',stageId:'grade10',committeeNum:1,inv1:a,inv2:null},{uid:'2',date:'2026/12/21',stageId:'grade10',committeeNum:2,inv1:null,inv2:null}];
+  const original=JSON.stringify(rows),rules={requiredSeats:()=>2,hours:()=>2,eligible:()=>true,checkAssignment:(teacher,row,slot)=>row.uid==='1'&&teacher.id==='b'||row.inv1?.id===teacher.id||row.inv2?.id===teacher.id?{reason:'blocked'}:{}};
+  const result=api.planVacancies(rows,[a,b,c],rules);
+  assert.equal(JSON.stringify(rows),original);assert.equal(result.changes.length,3);assert.equal(result.remaining,0);
+  assert.equal(result.rows[0].inv1.id,'a');assert.equal(result.rows[0].inv2.id,'c');assert.notEqual(result.rows[1].inv1.id,result.rows[1].inv2.id);
+});
+test('JSON restore is versioned, schedule-bound and atomic with strict candidate validation',()=>{
+  const api=fixture().api,a={id:'a'},b={id:'b'},rows=[{uid:'1',date:'2026/12/20',stageId:'grade9',subject:'رياضيات',startMin:480,endMin:600,committeeNum:1,inv1:a,inv2:null}];
+  const rules={requiredSeats:()=>1,teacherById:id=>({a,b}[id]),checkAssignment:()=>({})};
+  const backup=api.assignmentBackup(rows,42,rules);assert.equal(backup.rows[0].inv1,'a');backup.rows[0].inv1='b';
+  const before=JSON.stringify(rows),ok=api.restoreSeatBackup(rows,backup,42,rules);assert.equal(ok.ok,true);assert.equal(ok.rows[0].inv1.id,'b');assert.equal(JSON.stringify(rows),before);
+  assert.equal(api.restoreSeatBackup(rows,backup,43,rules).ok,false);
+  assert.equal(api.restoreSeatBackup([{...rows[0],subject:'فيزياء'}],backup,42,rules).ok,false);
+  assert.equal(api.restoreSeatBackup(rows,backup,42,{...rules,checkAssignment:()=>({reason:'تصحيح'})}).ok,false);
+  backup.rows[0].inv1='unknown';assert.equal(api.restoreSeatBackup(rows,backup,42,rules).ok,false);
+});
+test('CSV is Arabic Excel-compatible and protects formula-like names',()=>{
+  const csv=fixture().api.scheduleCsv([{uid:'a',date:'2026/12/20',committeeNum:1,subject:'رياضيات',inv1:{id:'a',name:'=1+1'},inv2:{id:'b',name:'اسم "معلم"'}}],{requiredSeats:()=>2,period:()=>1,stage:()=> 'التاسع'});
+  assert.ok(csv.startsWith('\ufeff'));assert.ok(csv.includes('"\'=1+1"'));assert.ok(csv.includes('اسم ""معلم""'));assert.ok(csv.includes('الصف'));
+});

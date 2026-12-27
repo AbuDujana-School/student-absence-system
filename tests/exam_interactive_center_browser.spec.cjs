@@ -16,8 +16,9 @@ function fixture(){
     enableGradingRelease:false,isDemoMode:false,distributionDirty:false,distributionVersion:3,lastDistributedAt:'2026-12-10T06:00:00.000Z',lockedCommittees:{},auditLog:[],
     assignments:[0,1,2].map(i=>({uid:'center-exam-'+i+'_c1',inv1Id:'test-center-'+(i*2),inv2Id:null}))};
 }
-async function isolated(context,{admin=true,memoryOnly=false}={}){
+async function isolated(context,{admin=true,memoryOnly=false,movement=false}={}){
   const actions=[],payload=fixture(),token='a'.repeat(64);
+  if(movement){payload.teachers.omani[0].subject='رياضيات';payload.teachers.omani[0].directoryGroup='math';payload.examSchedule[2].subject='رياضيات';payload.examSchedule[2].subjKeys=['رياضيات'];}
   await context.addInitScript(({token,memoryOnly})=>{
     const standalone=new URLSearchParams(location.search).get('interactive')==='1';
     if(!standalone){
@@ -88,4 +89,36 @@ test('delegated manager direct standalone route is rejected before roster fetch'
   await expect(page.locator('#exam-boot-message')).toContainText('مدير النظام العام');
   expect(actions.filter(action=>action==='get_state')).toHaveLength(start);
   await expect(page.locator('.exam-interactive-committee-matrix')).toHaveCount(0);
+});
+
+test('standalone tool controls and atomic seat swap work on the isolated actual runtime',async({page,context})=>{
+  const actions=await isolated(context,{movement:true});
+  await page.goto(app,{waitUntil:'domcontentloaded'});
+  await expect(page.locator('body')).not.toHaveClass(/exam-booting/,{timeout:20000});
+  await page.goto(app+'&interactive=1',{waitUntil:'domcontentloaded'});
+  const matrix=page.locator('.exam-interactive-committee-matrix');await expect(matrix).toBeVisible({timeout:20000});
+  await page.locator('[data-editor-start-edit]').click();
+  await expect.poll(()=>page.evaluate(()=>window.ExamDistributionWorkspace.activeMode)).toBe('edit');
+  const seat=i=>matrix.locator('.edm-ie-seat[data-editor-uid="center-exam-'+i+'_c1"][data-editor-slot="inv1"]');
+  await expect(seat(0)).toContainText('معلم اختباري 0');
+  await page.locator('[data-center-theme]').click();await expect(page.locator('[data-center-theme]')).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('body')).toHaveClass(/exam-center-dark/);await page.locator('[data-center-theme]').click();
+  page.once('dialog',dialog=>dialog.accept());const jsonPromise=page.waitForEvent('download');
+  await page.locator('[data-center-json]').click();const json=await jsonPromise;const jsonPath=await json.path();
+  expect(JSON.parse(fs.readFileSync(jsonPath,'utf8')).format).toBe('abudujana-exam-center-seat-backup');
+  await seat(0).locator('[data-editor-pick-seat]').click();
+  await expect(seat(2)).toHaveClass(/interactive-blocked/);await expect(seat(2)).toHaveAttribute('title',/تخصص/);
+  await expect(seat(1)).toHaveClass(/interactive-safe|interactive-warning/);
+  await seat(2).locator('[data-editor-pick-seat]').click();await expect(seat(0)).toContainText('معلم اختباري 0');
+  await seat(1).locator('[data-editor-pick-seat]').click();
+  await expect(seat(0)).toContainText('معلم اختباري 2');await expect(seat(1)).toContainText('معلم اختباري 0');
+  expect(await page.evaluate(()=>window.ExamInteractiveAssignmentEditor.hasUnsavedChanges)).toBe(true);
+  await page.locator('[data-editor-undo]').click();await expect(seat(0)).toContainText('معلم اختباري 0');
+  await page.locator('[data-center-redo]').click();await expect(seat(0)).toContainText('معلم اختباري 2');
+  page.once('dialog',dialog=>dialog.accept());const csvPromise=page.waitForEvent('download');await page.locator('[data-center-csv]').click();const csv=await csvPromise;
+  expect(fs.readFileSync(await csv.path(),'utf8')).toContain('معلم اختباري 2');
+  page.once('dialog',dialog=>dialog.accept());await page.locator('[data-center-file]').setInputFiles(jsonPath);
+  await expect(seat(0)).toContainText('معلم اختباري 0');await expect(seat(1)).toContainText('معلم اختباري 2');
+  await page.locator('[data-editor-view="matrix"]').click();await expect(page.locator('.center-row-load')).not.toHaveCount(0);
+  expect(actions.every(action=>['get_access','get_state'].includes(action))).toBe(true);
 });

@@ -201,9 +201,83 @@
     const reasons=[...new Set([...warnings,...extra])];
     return {ok:true,level:reasons.length?'warning':'safe',reason:reasons.join(' • ')||'تبديل آمن بلا تعارض',rows:next,changes,heldTeacherId:!from&&outgoing?.id?String(outgoing.id):null};
   }
+  // Pure exports contain seat identities, not a replacement copy of school policy.
+  const requiredSlots=(row,rules)=>rules.requiredSeats(row)===2?['inv1','inv2']:['inv1'];
+  const seatId=(row,slot)=>String(Object.prototype.hasOwnProperty.call(row,slot)?row[slot]?.id||'':row[slot+'Id']||'');
+  function rowIdentity(row,rules){return [String(row.uid),String(row.date),String(row.stageId||''),String(row.subject||''),String(row.startMin??''),String(row.endMin??''),String(row.committeeNum??''),rules.requiredSeats(row)];}
+  function assignmentBackup(rows,revision,rules){
+    return {format:'abudujana-exam-center-seat-backup',version:1,revision,rows:rows.map(row=>({identity:rowIdentity(row,rules),inv1:seatId(row,'inv1'),inv2:rules.requiredSeats(row)===2?seatId(row,'inv2'):''}))};
+  }
+  function restoreSeatBackup(rows,backup,revision,rules){
+    const fail=reason=>({ok:false,reason});
+    if(backup?.format!=='abudujana-exam-center-seat-backup'||backup.version!==1||backup.revision!==revision||!Array.isArray(backup.rows)||backup.rows.length!==rows.length)
+      return fail('النسخة غير مطابقة لإصدار التوزيع الحالي أو ليست نسخة مقاعد صالحة.');
+    const saved=new Map();
+    for(const item of backup.rows){
+      if(!Array.isArray(item?.identity)||typeof item.inv1!=='string'||typeof item.inv2!=='string'||saved.has(item.identity[0]))return fail('نسخة المقاعد غير صالحة أو مكررة.');
+      saved.set(item.identity[0],item);
+    }
+    const next=rows.map(row=>({...row})),changes=[];
+    for(const row of next){
+      const item=saved.get(String(row.uid));
+      if(!item||JSON.stringify(item.identity)!==JSON.stringify(rowIdentity(row,rules)))return fail('تغير جدول الاختبارات أو عدد المقاعد؛ لم تُسترجع النسخة.');
+      if(rules.requiredSeats(row)!==2&&item.inv2)return fail('النسخة تحتوي مقعداً غير مطلوب.');
+      for(const slot of requiredSlots(row,rules)){
+        const old=seatId(row,slot),id=item[slot];if(old===id)continue;
+        if(old&&!rules.teacherById(old))return fail('لا يمكن تعديل تكليف مراقب خارجي من ملف المقاعد.');
+        const teacher=id?rules.teacherById(id):null;
+        if(id&&!teacher)return fail('يوجد معرف معلم غير معروف في النسخة.');
+        row[slot]=teacher?{...teacher}:null;row[slot+'Id']=id||null;
+        changes.push({row,slot,teacher,oldId:old});
+      }
+    }
+    for(const change of changes){
+      if(!change.teacher)continue;
+      const issue=rules.checkAssignment(change.teacher,change.row,change.slot,next);
+      if(issue?.reason||issue?.warning)return fail(issue.reason||issue.warning);
+    }
+    return {ok:true,rows:next,changes};
+  }
+  function planVacancies(rows,teachers,rules){
+    const next=rows.map(row=>({...row})),changes=[],load=new Map(),assigned=new Map();
+    const remember=(row,id)=>{load.set(id,(load.get(id)||0)+(Number(rules.hours(row))||0));if(!assigned.has(id))assigned.set(id,[]);assigned.get(id).push(row);};
+    for(const row of next)for(const slot of requiredSlots(row,rules)){
+      const id=seatId(row,slot);if(id)remember(row,id);
+    }
+    for(const row of next)for(const slot of requiredSlots(row,rules)){
+      if(seatId(row,slot))continue;
+      const candidates=teachers.filter(teacher=>teacher?.id&&rules.eligible(teacher,row)).map(teacher=>{
+        const id=String(teacher.id);let score=(load.get(id)||0)*100;
+        for(const other of assigned.get(id)||[]){
+          if(String(other.date)===String(row.date))score+=25;
+          if(String(other.stageId)===String(row.stageId)&&String(other.committeeNum)===String(row.committeeNum))score+=10;
+        }
+        return {teacher,score};
+      }).sort((a,b)=>a.score-b.score||String(a.teacher.id).localeCompare(String(b.teacher.id)));
+      for(const {teacher} of candidates){
+        const issue=rules.checkAssignment(teacher,row,slot,next);
+        if(issue?.reason||issue?.warning)continue;
+        row[slot]={...teacher};row[slot+'Id']=String(teacher.id);remember(row,String(teacher.id));
+        changes.push({row,slot,teacher,oldId:''});break;
+      }
+    }
+    const remaining=next.reduce((n,row)=>n+requiredSlots(row,rules).filter(slot=>!seatId(row,slot)).length,0);
+    return {ok:true,rows:next,changes,remaining};
+  }
+  function csvCell(value){
+    let input=String(value??'');
+    // Prevent spreadsheet formulas, including ones preceded by whitespace.
+    if(/^[\s\u0000-\u001f]*[=+@-]/.test(input)||/^[\t\r\n]/.test(input))input="'"+input;
+    return '"'+input.replace(/"/g,'""')+'"';
+  }
+  function scheduleCsv(rows,rules){
+    const header=['التاريخ','الفترة','اللجنة','الصف','المادة','البداية','النهاية','المراقب الأول','المراقب الثاني'];
+    const values=rows.map(row=>[row.date,rules.period(row),row.committeeLabel||row.committeeNum,rules.stage(row),row.subject,row.start,row.end,row.inv1?.name||row.inv1?.id||'',rules.requiredSeats(row)===2?(row.inv2?.name||row.inv2?.id||''):'']);
+    return '\ufeff'+[header,...values].map(line=>line.map(csvCell).join(',')).join('\r\n');
+  }
   window.ExamInteractiveCenter = Object.freeze({
     isStandalone:() => standalone, open, enter, refreshEntry, armRevisionBus,
-    announceOfficialRevision, projectCommitteeMatrix, planSeatMove
+    announceOfficialRevision, projectCommitteeMatrix, planSeatMove, planVacancies, assignmentBackup, restoreSeatBackup, scheduleCsv
   });
   document.getElementById('edm-home-interactive')?.addEventListener('click', open);
 })();
