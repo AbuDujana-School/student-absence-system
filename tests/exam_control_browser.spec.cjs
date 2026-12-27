@@ -26935,6 +26935,150 @@ test("daily signature preview can approve an ordinary committee change through t
   await officialPopup.close();
 });
 
+test("daily signature preview atomically approves reserve and floor-monitor ledger-only replacements", async ({page}) => {
+  test.setTimeout(120000);
+  const date = "2026/12/20";
+  const payload = buildDutySwapFixture();
+  payload.monitorCountByStageDate = { "grade9|2026/12/20":1, "grade9|2026/12/21":1 };
+  payload.monitorNationalityByStageDate = {};
+  payload.distributionDirty = false;
+  payload.distributionVersion = 12;
+  payload.assignments = [
+    {uid:"duty-day-one_c1",inv1Id:"duty-swap-teacher-1",inv2Id:null},
+    {uid:"duty-day-two_c1",inv1Id:"duty-swap-teacher-3",inv2Id:null}
+  ];
+  payload.reserveTeacherAssignments = [{
+    date,periodId:"1",teacherId:"duty-swap-teacher-4",
+    displayName:"معلم تبديل 4",manualOnly:false
+  }];
+  payload.floorMonitorAssignments = [{
+    date,periodId:"1",subjectKey:"اختبار أول",teacherId:"duty-swap-teacher-5"
+  }];
+  const calls = await openExam(page,{role:"admin",payload,workspaceMode:false});
+  await expectExamBootComplete(page);
+  const before = await page.evaluate(() => ({
+    version:Number(state.distributionVersion||0),
+    revision:window.ExamDistributionWorkspace.revision,
+    ledgers:window.ExamDistributionWorkspace.getOfficialIndependentLedgers()
+  }));
+  expect(before.ledgers.reserveTeacherAssignments[0].teacherId).toBe("duty-swap-teacher-4");
+  expect(before.ledgers.floorMonitorAssignments[0].teacherId).toBe("duty-swap-teacher-5");
+
+  await page.locator("#btn-print-menu").click();
+  await page.locator("#official-print-date-mode").selectOption("single");
+  await page.evaluate(() => window.ExamOfficialPrintCenter.refreshDateOptions());
+  await page.locator('[data-wa-date="2026/12/20"]').click();
+  const popupPromise = page.waitForEvent("popup");
+  await page.locator('[data-official-preview-kind="signature"]').click();
+  const popup = await popupPromise;
+  const editor = popup.locator("#signature-editor");
+  const reserve = popup.locator('[data-sig-field="reserve"][data-sig-sheet="0"][data-sig-index="0"]');
+  const floor = popup.locator('[data-sig-field="floor"][data-sig-sheet="0"][data-sig-index="0"]');
+  await expect(reserve).toHaveText("معلم تبديل 4");
+  await expect(floor).toHaveText("معلم تبديل 5");
+
+  await reserve.click();
+  await editor.locator("select[size]").selectOption("id:duty-swap-teacher-6");
+  await editor.getByRole("button",{name:"تطبيق",exact:true}).click();
+  await expect(reserve).toHaveText("معلم تبديل 6");
+  await floor.click();
+  await editor.locator("select[size]").selectOption("id:duty-swap-teacher-7");
+  await editor.getByRole("button",{name:"تطبيق",exact:true}).click();
+  await expect(floor).toHaveText("معلم تبديل 7");
+
+  popup.on("dialog",async dialog=>{
+    if(dialog.type()==="prompt") await dialog.accept("تصحيح تكليفات الاحتياط ومراقب الدور");
+    else if(dialog.type()==="confirm") await dialog.accept();
+    else await dialog.dismiss();
+  });
+  const approve = popup.locator("#signature-approve-official");
+  await expect(approve).toBeVisible();
+  await approve.click();
+  await expect(approve).toHaveText("تم الاعتماد رسمياً",{timeout:30000});
+  await expect(popup.locator("#signature-edit-status")).toContainText("الاحتياط: 1");
+  await expect(popup.locator("#signature-edit-status")).toContainText("مراقبو الدور: 1");
+
+  const after = await page.evaluate(() => ({
+    version:Number(state.distributionVersion||0),
+    revision:window.ExamDistributionWorkspace.revision,
+    activeMode:window.ExamDistributionWorkspace.activeMode,
+    ledgers:window.ExamDistributionWorkspace.getOfficialIndependentLedgers()
+  }));
+  expect(after.version).toBeGreaterThan(before.version);
+  expect(after.revision).toBeGreaterThanOrEqual(before.revision);
+  expect(after.activeMode).toBe(null);
+  expect(after.ledgers.reserveTeacherAssignments).toContainEqual(expect.objectContaining({
+    date,periodId:"1",teacherId:"duty-swap-teacher-6",displayName:"معلم تبديل 6",manualOnly:false
+  }));
+  expect(after.ledgers.reserveTeacherAssignments).not.toContainEqual(expect.objectContaining({teacherId:"duty-swap-teacher-4"}));
+  expect(after.ledgers.floorMonitorAssignments).toContainEqual(expect.objectContaining({
+    date,periodId:"1",subjectKey:"اختبار أول",teacherId:"duty-swap-teacher-7"
+  }));
+  expect(after.ledgers.floorMonitorAssignments).not.toContainEqual(expect.objectContaining({teacherId:"duty-swap-teacher-5"}));
+  expect(calls.filter(call=>call.action==="save_state").length).toBeGreaterThan(0);
+
+  await popup.close();
+  const verifyPopupPromise = page.waitForEvent("popup");
+  await page.locator('[data-official-preview-kind="signature"]').click();
+  const verifyPopup = await verifyPopupPromise;
+  await expect(verifyPopup.locator('[data-sig-field="reserve"][data-sig-sheet="0"][data-sig-index="0"]'))
+    .toHaveText("معلم تبديل 6");
+  await expect(verifyPopup.locator('[data-sig-field="floor"][data-sig-sheet="0"][data-sig-index="0"]'))
+    .toHaveText("معلم تبديل 7");
+  await verifyPopup.close();
+});
+
+test("daily signature approval rejects an unavailable floor-monitor replacement without changing official ledgers", async ({page}) => {
+  test.setTimeout(120000);
+  const date = "2026/12/20";
+  const payload = buildDutySwapFixture();
+  payload.monitorCountByStageDate = { "grade9|2026/12/20":1, "grade9|2026/12/21":1 };
+  payload.monitorNationalityByStageDate = {};
+  payload.distributionDirty = false;
+  payload.assignments = [
+    {uid:"duty-day-one_c1",inv1Id:"duty-swap-teacher-1",inv2Id:null},
+    {uid:"duty-day-two_c1",inv1Id:"duty-swap-teacher-3",inv2Id:null}
+  ];
+  payload.floorMonitorAssignments = [{
+    date,periodId:"1",subjectKey:"اختبار أول",teacherId:"duty-swap-teacher-5"
+  }];
+  const unavailable = [...payload.teachers.omani,...payload.teachers.expat]
+    .find(item=>item.id==="duty-swap-teacher-8");
+  unavailable.excludedDates = [date];
+  await openExam(page,{role:"admin",payload,workspaceMode:false});
+  await expectExamBootComplete(page);
+  const before = await page.evaluate(() => JSON.stringify(
+    window.ExamDistributionWorkspace.getOfficialIndependentLedgers()
+  ));
+
+  await page.locator("#btn-print-menu").click();
+  await page.locator("#official-print-date-mode").selectOption("single");
+  await page.evaluate(() => window.ExamOfficialPrintCenter.refreshDateOptions());
+  await page.locator('[data-wa-date="2026/12/20"]').click();
+  const popupPromise = page.waitForEvent("popup");
+  await page.locator('[data-official-preview-kind="signature"]').click();
+  const popup = await popupPromise;
+  const floor = popup.locator('[data-sig-field="floor"][data-sig-sheet="0"][data-sig-index="0"]');
+  await floor.click();
+  await popup.locator("#signature-editor").locator("select[size]").selectOption("id:duty-swap-teacher-8");
+  await popup.locator("#signature-editor").getByRole("button",{name:"تطبيق",exact:true}).click();
+  popup.on("dialog",async dialog=>{
+    if(dialog.type()==="prompt") await dialog.accept("اختبار رفض معلم غير متاح");
+    else if(dialog.type()==="confirm") await dialog.accept();
+    else await dialog.dismiss();
+  });
+  const approve = popup.locator("#signature-approve-official");
+  await approve.click();
+  await expect(popup.locator("#signature-edit-status")).toContainText("تعذر التحقق من أهلية");
+  const after = await page.evaluate(() => ({
+    activeMode:window.ExamDistributionWorkspace.activeMode,
+    ledgers:JSON.stringify(window.ExamDistributionWorkspace.getOfficialIndependentLedgers())
+  }));
+  expect(after.activeMode).toBe("edit");
+  expect(after.ledgers).toBe(before);
+  await popup.close();
+});
+
 test.describe("mobile daily signature preview from home viewer route", () => {
   test.use({ viewport:{width:390,height:844}, isMobile:true, hasTouch:true, deviceScaleFactor:2 });
   for (const role of ["admin", "teacher"]) {
