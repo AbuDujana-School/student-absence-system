@@ -1,5 +1,5 @@
--- Proposed additive RPC, tested only in isolated PostgreSQL.
--- The versioned migration must be generated and reviewed before production use.
+-- Additive, service-role-only conditional exam state read.
+-- No table/data/policy changes. Preserve the original RPC and freeze lock.
 begin;
 create function public.exam_control_fetch_state_if_changed(p_known_revision bigint)
 returns jsonb
