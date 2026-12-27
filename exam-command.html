@@ -1374,8 +1374,9 @@
 <script src="./exam-command-floor-monitor-manager.js?v=20261224-floor-monitor-reserve-checklist-1"></script>
 <script src="./exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1"></script>
 <script src="./exam-command-print-gates.js?v=20261214-unconditional-print-2"></script>
+<script src="./exam-command-signature-exception-plan.js?v=20261227-official-approval-1"></script>
 <script src="./assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1"></script>
-<script src="./exam-command-print-center.js?v=20261227-signature-monitor-merge-1"></script>
+<script src="./exam-command-print-center.js?v=20261227-signature-official-approval-1"></script>
 <script src="./exam-interactive-center.js?v=20261227-center-1"></script>
 <link rel="stylesheet" href="./exam-interactive-center.css?v=20261227-center-1">
 <script>
@@ -3516,8 +3517,139 @@
       return approveExamDistributionEditsInternal();
     }
 
+    function canApplyDailySignaturePreview() {
+      return examCloudAccess?.canManage === true &&
+        examCloudAccess?.isGeneralAdmin === true &&
+        EXAM_COMMITTEES_VIEWER_MODE !== true &&
+        examCloudConflict !== true &&
+        examDistributionWorkspace.activeMode == null &&
+        !examDistributionWorkspace.workspace &&
+        !examDistributionWorkspace.officialEditWorkspace &&
+        examDistributionWorkspace.approving !== true &&
+        state.distributionDirty !== true &&
+        Number(state.distributionVersion || 0) ===
+          Number(examDistributionWorkspace.officialSnapshot?.distributionVersion || 0) &&
+        isExamOfficialStateIdentityCurrent();
+    }
+
+    async function approveDailySignaturePreview(payload = {}) {
+      if (!canApplyDailySignaturePreview()) {
+        return {ok:false,reason:'الاعتماد من كشف المراقبة متاح لمدير النظام العام فقط، عند عدم وجود مسودة توزيع أخرى أو تعارض مزامنة.'};
+      }
+      if (examCloudSaving || examCloudPendingPayload || examCloudSaveTimer) {
+        return {ok:false,reason:'توجد مزامنة سابقة لم تكتمل. انتظر تأكيدها ثم افتح كشف المراقبة من جديد؛ لم يُحفظ أي تعديل.'};
+      }
+      const expectedVersion = Number(payload.officialVersion);
+      const expectedRevision = Number(payload.officialRevision);
+      if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 0 ||
+          !Number.isSafeInteger(expectedRevision) || expectedRevision < 0 ||
+          expectedVersion !== Number(state.distributionVersion || 0) ||
+          expectedRevision !== Number(examCloudRevision || 0)) {
+        return {ok:false,reason:'تغير إصدار التوزيع أو المزامنة بعد فتح المعاينة. أغلق الكشف وافتح معاينة حديثة قبل الاعتماد.'};
+      }
+      if (!Array.isArray(payload.originalSheets) || !Array.isArray(payload.editedSheets) ||
+          typeof payload.reason !== 'string' || !payload.reason.trim() || payload.reason.trim().length > 300) {
+        return {ok:false,reason:'بيانات الاعتماد أو سبب التعديل غير مكتمل.'};
+      }
+      const planner = window.ExamSignatureExceptionPlan;
+      if (!planner || typeof planner.collectExistingCommitteeChanges !== 'function' ||
+          typeof planner.buildPlan !== 'function') {
+        return {ok:false,reason:'محرك تخطيط الاستثناءات غير متاح في هذه النسخة. لم يتغير التوزيع.'};
+      }
+      const teachers = [
+        ...(Array.isArray(state.teachers?.omani) ? state.teachers.omani : []),
+        ...(Array.isArray(state.teachers?.expat) ? state.teachers.expat : [])
+      ].filter(person => person && person.id && person.name);
+      const collect = rows => planner.collectExistingCommitteeChanges({
+        originalSheets:payload.originalSheets,
+        editedSheets:payload.editedSheets,
+        officialRows:rows,
+        teachers,
+        requiredCount:getRequiredMonitorCount
+      });
+      const currentRows = Array.isArray(state.assignments) ? state.assignments : [];
+      const collected = collect(currentRows);
+      if (!collected.ok) return collected;
+      const makePlan = rows => planner.buildPlan({
+        rows,
+        teachers,
+        changes:collected.changes,
+        approveAdditionalDuty:collected.approveAdditionalDuty || [],
+        expectedVersion,
+        currentVersion:Number(state.distributionVersion || 0),
+        requiredCount:getRequiredMonitorCount,
+        reason:payload.reason.trim()
+      });
+      const previewPlan = makePlan(currentRows);
+      if (!previewPlan.ok) return previewPlan;
+
+      // Reuse the existing official edit workspace. Its base revision is the
+      // optimistic concurrency boundary; no allocator or parallel persistence
+      // path is introduced by this preview action.
+      const opened = await beginExamDistributionWorkspace('edit');
+      if (opened !== true || examDistributionWorkspace.activeMode !== 'edit') {
+        return {ok:false,reason:'تعذر فتح مسودة التعديل الرسمي. بقي التوزيع المعتمد دون تغيير.'};
+      }
+      const activeWorkspace = getActiveExamWorkspace();
+      if (!activeWorkspace ||
+          Number(activeWorkspace.baseRevision) !== expectedRevision ||
+          Number(activeWorkspace.baseDistributionVersion) !== expectedVersion ||
+          Number(state.distributionVersion || 0) !== expectedVersion) {
+        showToast('تغير التوزيع أثناء فتح مسودة الاعتماد. أوقف العملية وراجع النسخة الرسمية.', 'error');
+        return {ok:false,reason:'تغير إصدار التوزيع أثناء بدء الاعتماد؛ لم يُعتمد التعديل.',draftPending:true};
+      }
+      const liveRows = Array.isArray(state.assignments) ? state.assignments : [];
+      const plan = makePlan(liveRows);
+      if (!plan.ok) {
+        return {...plan,draftPending:true};
+      }
+
+      const nextLocks = {...(state.lockedCommittees || {})};
+      const changed = new Set(plan.changedCommitteeUids);
+      const plannedByUid = new Map(plan.rows.map(row => [String(row.uid),row]));
+      changed.forEach(uid => {
+        const row = plannedByUid.get(uid);
+        if (!row) return;
+        const lock = {
+          inv1Id:row.inv1 && row.inv1.externalManual !== true ? String(row.inv1.id || '') : null,
+          inv2Id:row.inv2 && row.inv2.externalManual !== true ? String(row.inv2.id || '') : null
+        };
+        if (lock.inv1Id || lock.inv2Id) nextLocks[uid] = lock;
+        else delete nextLocks[uid];
+      });
+      state.assignments = plan.rows;
+      state.lockedCommittees = nextLocks;
+      logAudit(
+        'طلب اعتماد استثناءات من كشف المراقبة اليومي',
+        payload.reason.trim() + ' — اللجان: ' + plan.changedCommitteeUids.join('، ') +
+          (plan.exceptionCommitteeUids.length
+            ? ' — استثناء تعدد الفترات: ' + plan.exceptionCommitteeUids.join('، ')
+            : '')
+      );
+      recomputeDerivedState({skipReleaseOptimization:true});
+      window.ExamInteractiveAssignmentEditor?.resetState?.();
+      const approved = await approveExamDistributionEditsInternal();
+      if (!approved || approved.ok !== true) {
+        return {
+          ok:false,
+          reason:approved?.reason || 'لم تكتمل فحوص الاعتماد؛ لم تتغير النسخة الرسمية.',
+          draftPending:true
+        };
+      }
+      return {
+        ok:true,
+        revision:Number(examCloudRevision || 0),
+        distributionVersion:Number(state.distributionVersion || 0),
+        changedCommitteeCount:plan.changedCommitteeUids.length,
+        changedCommitteeUids:plan.changedCommitteeUids.slice(),
+        exceptionCommitteeUids:plan.exceptionCommitteeUids.slice()
+      };
+    }
+
     window.ExamDistributionWorkspace = {
       get revision() { return Number(examCloudRevision) || 0; },
+      get canApplySignaturePreview() { return canApplyDailySignaturePreview(); },
+      applySignaturePreview: approveDailySignaturePreview,
       get canApproveOfficialEdit() {
         return examDistributionWorkspace.activeMode === 'edit' &&
           examCloudAccess?.canManage === true &&
