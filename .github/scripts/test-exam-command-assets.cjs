@@ -446,7 +446,7 @@ assert.ok(officialPrintCenter.includes("releaseModel(dateFilter).filter(function
   'Correction-release printout must include only administrator-approved materials with a valid correction date');
 assert.ok(officialPrintCenter.includes("if (kind === 'release') return releaseHtml(dates);") &&
   officialPrintCenter.includes("var html = typeof snapshotHtml === 'string' && snapshotHtml.trim()") &&
-  officialPrintCenter.includes("snapshotHtml : officialReportHtmlForKind(kind, dates);"),
+  officialPrintCenter.includes("snapshotHtml : signatureDraft ? signatureDraftHtml(signatureDraft.sheets) : officialReportHtmlForKind(kind, dates);"),
   'The seventh correction-release document must flow through the shared report builder for preview and PDF download');
 assert.ok(!html.includes('function executePrintForSelectedDates(') &&
   !html.includes('function shareMonitorListToWhatsApp(') &&
@@ -1970,7 +1970,7 @@ assert.ok(officialPrintCenter.includes('function comprehensiveReportHtml(dateFil
   'The comprehensive report must show saved floor monitors only, separately by scope, and paginate the output');
 assert.ok(officialPrintCenter.includes("if (kind === 'comprehensive') return comprehensiveReportHtml(dates);") &&
   officialPrintCenter.includes("function printOfficialFromSnapshot(kind, snapshotDates, snapshotHtml)") &&
-  officialPrintCenter.includes("snapshotHtml : officialReportHtmlForKind(kind, dates);") &&
+  officialPrintCenter.includes("snapshotHtml : signatureDraft ? signatureDraftHtml(signatureDraft.sheets) : officialReportHtmlForKind(kind, dates);") &&
   officialPrintCenter.includes('data-official-preview-kind="comprehensive"') &&
   officialPrintCenter.includes('data-official-print-kind="comprehensive"') &&
   officialPrintCenter.includes("comprehensive: 'الكشف الشامل للجان والمراقبين (9–12)'"),
