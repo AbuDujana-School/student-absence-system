@@ -96,7 +96,7 @@ const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=2026
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261224-floor-monitor-reserve-checklist-1';
 const reserveManagerScriptHref = './exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1';
 const pdfEngineScriptHref = './assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261227-signature-preview-editor-1';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261227-signature-preview-editor-2';
 const pdfEngine = fs.readFileSync('assets/vendor/html2pdf.bundle.min.js', 'utf8');
 const pdfEngineLicense = fs.readFileSync('assets/vendor/html2pdf.LICENSE', 'utf8');
 const pdfThirdPartyLicenses = fs.readFileSync('assets/vendor/html2pdf.bundle.min.js.LICENSE.txt', 'utf8');
@@ -104,7 +104,7 @@ assert.ok(html.includes(pdfEngineScriptHref) && sw.includes(pdfEngineScriptHref)
   pdfEngine.length > 500000 && pdfEngine.includes('html2pdf') &&
   pdfEngineLicense.includes('MIT License') && pdfThirdPartyLicenses.includes('MIT License'),
   'The local PDF engine and its license notices must be complete, loaded before Print Center, and precached for offline use.');
-assert.ok(officialPrintCenterScriptHref.endsWith('20261227-signature-preview-editor-1') &&
+assert.ok(officialPrintCenterScriptHref.endsWith('20261227-signature-preview-editor-2') &&
   officialPrintCenter.includes("root.addEventListener('touchend',dispatchPrintCenterTouch") &&
   officialPrintCenter.includes("root.addEventListener('pointerup'") &&
   officialPrintCenter.includes("if (officialAction) return;") &&
@@ -446,7 +446,7 @@ assert.ok(officialPrintCenter.includes("releaseModel(dateFilter).filter(function
   'Correction-release printout must include only administrator-approved materials with a valid correction date');
 assert.ok(officialPrintCenter.includes("if (kind === 'release') return releaseHtml(dates);") &&
   officialPrintCenter.includes("var html = typeof snapshotHtml === 'string' && snapshotHtml.trim()") &&
-  officialPrintCenter.includes("snapshotHtml : officialReportHtmlForKind(kind, dates);"),
+  officialPrintCenter.includes("snapshotHtml : signatureDraft ? signatureDraftHtml(signatureDraft.sheets) : officialReportHtmlForKind(kind, dates);"),
   'The seventh correction-release document must flow through the shared report builder for preview and PDF download');
 assert.ok(!html.includes('function executePrintForSelectedDates(') &&
   !html.includes('function shareMonitorListToWhatsApp(') &&
@@ -550,7 +550,7 @@ assert.ok(html.includes('src="' + interactiveEditorScriptHref + '"'),
 assert.ok(sw.includes("'" + interactiveEditorScriptHref + "'") &&
   sw.includes("'" + officialPrintCenterScriptHref + "'"),
   'The Service Worker must precache the exact versioned editor and print assets loaded by Exam Control');
-assert.match(sw, /const CACHE_NAME = 'abudujana-app-v406';/,
+assert.match(sw, /const CACHE_NAME = 'abudujana-app-v407';/,
   'The app-shell cache must advance when versioned Exam Control assets change');
 assert.ok(html.includes('لجنتين أو أكثر في اليوم نفسه') &&
   html.includes('التوزيع الجديد لا يسمح بهذا الاستثناء'),
@@ -1539,7 +1539,7 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v406['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v407['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
 assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v255['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
@@ -1958,7 +1958,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261226-hidden-alerts-i
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v406['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v407['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 
@@ -1970,7 +1970,7 @@ assert.ok(officialPrintCenter.includes('function comprehensiveReportHtml(dateFil
   'The comprehensive report must show saved floor monitors only, separately by scope, and paginate the output');
 assert.ok(officialPrintCenter.includes("if (kind === 'comprehensive') return comprehensiveReportHtml(dates);") &&
   officialPrintCenter.includes("function printOfficialFromSnapshot(kind, snapshotDates, snapshotHtml)") &&
-  officialPrintCenter.includes("snapshotHtml : officialReportHtmlForKind(kind, dates);") &&
+  officialPrintCenter.includes("snapshotHtml : signatureDraft ? signatureDraftHtml(signatureDraft.sheets) : officialReportHtmlForKind(kind, dates);") &&
   officialPrintCenter.includes('data-official-preview-kind="comprehensive"') &&
   officialPrintCenter.includes('data-official-print-kind="comprehensive"') &&
   officialPrintCenter.includes("comprehensive: 'الكشف الشامل للجان والمراقبين (9–12)'"),

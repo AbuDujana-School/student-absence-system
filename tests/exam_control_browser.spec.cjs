@@ -26860,3 +26860,65 @@ test("daily signature preview editor swaps and adds print-only duties, exports t
   await expect(allPopup.locator(".sig-date-value").filter({hasText:"30/12/2026"})).toHaveCount(0);
   await allPopup.close();
 });
+
+
+test.describe("mobile daily signature preview from home viewer route", () => {
+  test.use({ viewport:{width:390,height:844}, isMobile:true, hasTouch:true, deviceScaleFactor:2 });
+  for (const role of ["admin", "teacher"]) {
+    test(`mobile daily signature preview ${role} keeps manager-only editing and fits the toolbar`, async ({page}) => {
+      test.setTimeout(120000);
+      const calls = await openExam(page, { role, url:APP_URL + "?mode=viewer", payload:buildPrintCenterPayload(), workspaceMode:false });
+      await expectExamBootComplete(page);
+      await expect(page.locator("#exam-viewer-root")).toBeVisible();
+      const snapshot = await page.evaluate(() => JSON.stringify(StorageManager.serialize()));
+      const saves = calls.filter(call=>call.action==="save_state").length;
+      await page.locator("#exam-viewer-print-center-button").tap();
+      await expect(page.locator("#modal-print-center")).toBeVisible();
+      const popupPromise = page.waitForEvent("popup",{timeout:45000});
+      await page.locator('[data-official-preview-kind="signature"]').tap({timeout:15000});
+      console.log("mobile signature: tap handled", await page.evaluate(() => window.__examPrintCenterLastAction));
+      const popup = await popupPromise;
+      console.log("mobile signature: popup opened", role);
+      const toolbar = popup.locator("#official-preview-toolbar");
+      await expect(toolbar).toBeVisible();
+      await expect(popup.locator("#official-preview-download")).toBeVisible();
+      await expect(popup.locator("#official-preview-close")).toBeVisible();
+      const geometry = await toolbar.evaluate(el=>{const r=el.getBoundingClientRect();return {left:r.left,right:r.right,width:innerWidth,scrollWidth:el.scrollWidth,clientWidth:el.clientWidth};});
+      expect(geometry.left).toBeGreaterThanOrEqual(-1);
+      expect(geometry.right).toBeLessThanOrEqual(geometry.width+1);
+      expect(geometry.scrollWidth).toBeLessThanOrEqual(geometry.clientWidth+1);
+      if (role==="admin") {
+        await expect(toolbar.getByRole("button",{name:"إضافة لجنة",exact:true})).toBeVisible();
+        const slot = popup.locator('[data-sig-field="committee1"]').first();
+        console.log("mobile signature: editor toolbar visible", role);
+        const fieldGeometry = await slot.evaluate(el => {
+          const r = el.getBoundingClientRect();
+          const root = el.ownerDocument.documentElement;
+          const v = el.ownerDocument.defaultView;
+          const opener = v.opener;
+          return {
+            element:{x:r.x,y:r.y,width:r.width,height:r.height,right:r.right,bottom:r.bottom},
+            viewport:{innerWidth:v.innerWidth,innerHeight:v.innerHeight,visualWidth:v.visualViewport&&v.visualViewport.width,visualHeight:v.visualViewport&&v.visualViewport.height,clientWidth:root.clientWidth,clientHeight:root.clientHeight,scrollX:v.scrollX,scrollY:v.scrollY},
+            opener:opener?{innerWidth:opener.innerWidth,visualWidth:opener.visualViewport&&opener.visualViewport.width,clientWidth:opener.document.documentElement.clientWidth}:null
+          };
+        });
+        console.log("mobile signature: field geometry", JSON.stringify(fieldGeometry));
+        expect(fieldGeometry.element.x).toBeGreaterThanOrEqual(0);
+        expect(fieldGeometry.element.right).toBeLessThanOrEqual(fieldGeometry.viewport.innerWidth);
+        await slot.tap({timeout:15000});
+        const editor = popup.locator("#signature-editor");
+        await expect(editor).toBeVisible();
+        await editor.locator("select").selectOption("manual-option");
+        await editor.getByLabel("آخر — الاسم اليدوي").fill("اسم تجريبي للهاتف");
+        await editor.getByRole("button",{name:"تطبيق",exact:true}).tap({timeout:15000});
+        await expect(slot).toHaveText("اسم تجريبي للهاتف");
+      } else {
+        await expect(popup.locator("#signature-editor")).toHaveCount(0);
+        await expect(popup.locator("[data-sig-field]")).toHaveCount(0);
+      }
+      expect(await page.evaluate(() => JSON.stringify(StorageManager.serialize()))).toBe(snapshot);
+      expect(calls.filter(call=>call.action==="save_state")).toHaveLength(saves);
+      await popup.close();
+    });
+  }
+});

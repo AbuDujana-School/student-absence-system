@@ -4611,7 +4611,7 @@
     var doc = popup.document, sheets = draft.sheets, original = JSON.stringify(sheets), undo = [];
     var toolbar = doc.getElementById('official-preview-toolbar');
     var style = doc.createElement('style');
-    style.textContent = '@media screen{body{padding-top:0!important}#official-preview-toolbar{position:sticky!important;flex-wrap:wrap;gap:6px!important}#official-preview-toolbar button,#official-preview-toolbar select{font:700 13px Arial;padding:8px;border-radius:7px;max-width:100%}#official-preview-toolbar select{color:#0b192c;background:white}#signature-edit-status{flex-basis:100%;text-align:center;font-size:12px}#official-exam-print-root [data-sig-field]{cursor:pointer}#signature-editor{position:fixed;inset:0;z-index:100000;background:#0b192c88;display:grid;place-items:center;padding:12px;box-sizing:border-box}#signature-editor[hidden]{display:none!important}#signature-editor form{width:min(440px,100%);max-height:86vh;overflow:auto;background:white;border-radius:12px;padding:16px;box-sizing:border-box;color:#0b192c;font:14px Arial;text-align:right}#signature-editor label{display:grid;gap:5px;margin:10px 0}#signature-editor input,#signature-editor select,#signature-editor button{font:inherit;padding:9px;border:1px solid #94a3b8;border-radius:6px;box-sizing:border-box;max-width:100%}#signature-editor select,#signature-editor input{width:100%}#signature-editor button{cursor:pointer;margin:4px;background:#fff}#signature-editor button[type=submit]{background:#064e3b;color:white}#signature-editor .sig-editor-actions{display:flex;flex-wrap:wrap;gap:5px}}@media print{#signature-editor{display:none!important}}';
+    style.textContent = '@media screen{#official-preview-toolbar button,#official-preview-toolbar select{font:700 13px Arial;padding:8px;border-radius:7px;max-width:100%}#official-preview-toolbar select{color:#0b192c;background:white}#signature-edit-status{flex-basis:100%;min-width:0;text-align:center;font-size:12px;overflow-wrap:anywhere}#official-exam-print-root [data-sig-field]{cursor:pointer}#signature-editor{position:fixed;inset:0;z-index:100000;background:#0b192c88;display:grid;place-items:center;padding:12px;box-sizing:border-box}#signature-editor[hidden]{display:none!important}#signature-editor form{width:min(440px,100%);max-height:86vh;overflow:auto;background:white;border-radius:12px;padding:16px;box-sizing:border-box;color:#0b192c;font:14px Arial;text-align:right}#signature-editor label{display:grid;gap:5px;margin:10px 0}#signature-editor input,#signature-editor select,#signature-editor button{font:inherit;padding:9px;border:1px solid #94a3b8;border-radius:6px;box-sizing:border-box;max-width:100%}#signature-editor select,#signature-editor input{width:100%}#signature-editor button{cursor:pointer;margin:4px;background:#fff}#signature-editor button[type=submit]{background:#064e3b;color:white}#signature-editor .sig-editor-actions{display:flex;flex-wrap:wrap;gap:5px}}@media print{#signature-editor{display:none!important}}';
     doc.head.appendChild(style);
     var panel = doc.createElement('div');
     panel.id = 'signature-editor'; panel.hidden = true;
@@ -4635,9 +4635,9 @@
     status.id = 'signature-edit-status'; status.setAttribute('role','status');
     function remember() { undo.push(JSON.stringify(sheets)); if (undo.length > 50) undo.shift(); }
     function restore(value) { sheets.splice.apply(sheets,[0,sheets.length].concat(JSON.parse(value))); }
-    function render(message) {
+    function render(message, keepMarkup) {
       var index = Number(selected.value || 0);
-      printable.innerHTML = signatureDraftHtml(sheets);
+      if (!keepMarkup) printable.innerHTML = signatureDraftHtml(sheets);
       selected.replaceChildren();
       sheets.forEach(function (sheet,i) {
         var option = element('option',(i+1)+'. '+(displayDate(sheet.date)||'بدون تاريخ')+' — '+(sheet.period||'بدون فترة')+' — '+sheet.title,selected);
@@ -4764,7 +4764,7 @@
       else committee(sheet,rows,row,special);
     });
     doc.addEventListener('keydown',function(event){if(event.key==='Escape')panel.hidden=true;});
-    render();
+    render(null,true);
     return {dates:function(){return Array.from(new Set(sheets.map(function(sheet){return sheet.date;}).filter(dateParts))).sort();},
       beforeDownload:function(){panel.hidden=true; if(doc.activeElement)doc.activeElement.blur();return printable.children.length>0;}};
   }
@@ -4813,15 +4813,19 @@
     if (kind === 'matrix' && !checkMatrixGate(activeRecords(dates))) return false;
     if (kind === 'signature' && !canPrintSignatureDates(dates)) return false;
     if (kind === 'comprehensive' && !canPrintSignatureDates(dates)) return false;
+    // The home card deliberately opens viewer mode even for managers. Its print-only
+    // draft is safe for an already authorized manager; never grant it to view-only accounts.
+    var signatureDraft = kind === 'signature' && !autoDownload && !snapshotHtml &&
+      typeof examCloudAccess !== 'undefined' && examCloudAccess && examCloudAccess.canManage === true
+      ? signaturePreviewDraft(dates) : null;
+    // Render an editable draft once; the old path rendered the complete read-only
+    // report and then rebuilt it twice. Avoid excessive work before the popup on phones.
     var html = typeof snapshotHtml === 'string' && snapshotHtml.trim()
-      ? snapshotHtml : officialReportHtmlForKind(kind, dates);
+      ? snapshotHtml : signatureDraft ? signatureDraftHtml(signatureDraft.sheets) : officialReportHtmlForKind(kind, dates);
     if (!html || !String(html).trim()) {
       notify('لا توجد سجلات فعلية مناسبة لهذا المستند في نطاق التاريخ المحدد.');
       return false;
     }
-    var signatureDraft = kind === 'signature' && !autoDownload && !isAuthenticatedViewer() && !snapshotHtml &&
-      typeof examCloudAccess !== 'undefined' && examCloudAccess && examCloudAccess.canManage === true
-      ? signaturePreviewDraft(dates) : null;
     var popup = null;
     try { popup = root.open('', '_blank'); } catch (_) {}
     if (!popup) {
@@ -4839,7 +4843,7 @@
     var pageRules = kind === 'matrix'
       ? '@page{size:297mm 210mm;margin:4.5mm;}'
       : '@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:'+margin+';}';
-    var screenRules = '@media screen{html,body{margin:0!important;padding:0!important;background:#e2e8f0!important;min-height:100%!important;}body{overflow-y:auto!important;overflow-x:hidden!important;padding:68px 12px 20px!important;box-sizing:border-box!important;}#official-preview-toolbar{position:fixed;z-index:99999;top:0;left:0;right:0;display:flex;gap:10px;align-items:center;justify-content:center;padding:10px;background:#0b192c;color:#fff;font:700 14px Arial,sans-serif;box-shadow:0 2px 8px #0003;}#official-preview-toolbar button{border:1px solid #cbd5e1;border-radius:9px;padding:10px 16px;background:#fff;color:#111827;font-weight:800;}#official-preview-toolbar .close{background:#334155;color:#fff;}#'+ROOT_ID+'{display:block!important;width:'+pageWidth+'!important;min-height:'+pageHeight+'!important;max-width:none!important;background:#fff!important;box-shadow:0 2px 16px #0002!important;}}@media print{#official-preview-toolbar{display:none!important}html,body{background:#fff!important;padding:0!important;margin:0!important;}}';
+    var screenRules = '@media screen{html,body{margin:0!important;padding:0!important;background:#e2e8f0!important;min-height:100%!important;}html{overflow-x:hidden!important;width:100%!important;}body.exam-official-print-mode{overflow-x:clip!important;padding:0 12px 20px!important;box-sizing:border-box!important;width:100%!important;min-width:0!important;}#official-preview-toolbar{position:sticky;z-index:99999;top:0;display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;padding:8px;background:#0b192c;color:#fff;font:700 14px Arial,sans-serif;box-shadow:0 2px 8px #0003;width:100%;max-width:100%;min-width:0;box-sizing:border-box;max-height:45vh;overflow-y:auto;overflow-x:hidden;}#official-preview-toolbar strong{flex:1 1 100%;min-width:0;text-align:center;overflow-wrap:anywhere;}#official-preview-toolbar button{border:1px solid #cbd5e1;border-radius:9px;padding:8px 12px;background:#fff;color:#111827;font-weight:800;min-height:40px;max-width:100%;white-space:normal;}#official-preview-toolbar .close{background:#334155;color:#fff;}#'+ROOT_ID+'{display:block!important;width:'+pageWidth+'!important;min-height:'+pageHeight+'!important;max-width:none!important;background:#fff!important;box-shadow:0 2px 16px #0002!important;}}@media print{#official-preview-toolbar{display:none!important}html,body{background:#fff!important;padding:0!important;margin:0!important;}}';
     var source = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="'+esc(new URL('.', document.baseURI).href)+'"><title>'+esc(title)+'</title><style>'+pageRules+printCss()+screenRules+'</style></head><body class="exam-official-print-mode"><div id="official-preview-toolbar" role="toolbar" aria-label="أدوات المعاينة"><strong>'+esc(title)+' | '+esc(printDateRangeLabel(dates))+'</strong><button type="button" id="official-preview-download">تنزيل PDF</button><button type="button" class="close" id="official-preview-close">إغلاق</button></div><main id="'+ROOT_ID+'" class="official-print-root" dir="rtl">'+html+'</main></body></html>';
     try {
       popup.document.open();
@@ -5003,13 +5007,30 @@
       }
       function fitPopupPreview() {
         if (!popupRoot || popup.closed) return;
-        var availableWidth = Math.max(240, Number(popup.innerWidth || root.innerWidth || pageWidthPx) - 24);
+        // A blank popup in some mobile WebViews reports a desktop-sized layout viewport
+      // even when its opener is correctly constrained to the device width. Use the
+      // narrower real app viewport so the A4 page and its editable fields stay tappable.
+      var viewportWidths = [
+        root.visualViewport && root.visualViewport.width,
+        popup.visualViewport && popup.visualViewport.width,
+        root.document && root.document.documentElement && root.document.documentElement.clientWidth,
+        popup.document && popup.document.documentElement && popup.document.documentElement.clientWidth,
+        root.innerWidth,popup.innerWidth
+      ].map(Number).filter(function (width) { return Number.isFinite(width) && width > 0; });
+      var screenWidth = viewportWidths.length ? Math.min.apply(null,viewportWidths) : pageWidthPx;
+      var availableWidth = Math.max(240, screenWidth - 24);
         var scale = Math.min(1, availableWidth / pageWidthPx);
         var horizontalOffset = Math.max(0, (availableWidth - pageWidthPx * scale) / 2);
-        popupRoot.style.setProperty('transform','scale(' + scale + ')','important');
         popupRoot.style.setProperty('transform-origin','top left','important');
-        popupRoot.style.setProperty('margin-left',horizontalOffset + 'px','important');
-        popupRoot.style.setProperty('margin-right',horizontalOffset + 'px','important');
+        popupRoot.style.setProperty('margin-left','0','important');
+        popupRoot.style.setProperty('margin-right','0','important');
+        // RTL block layout can place an oversized A4 page to the left of the
+        // mobile viewport even after scaling. Measure its actual transformed
+        // edge, then compensate with a viewport-space translation.
+        popupRoot.style.setProperty('transform','scale(' + scale + ')','important');
+        var scaledLeft = popupRoot.getBoundingClientRect().left;
+        var horizontalCorrection = horizontalOffset - scaledLeft;
+        popupRoot.style.setProperty('transform','translateX(' + horizontalCorrection + 'px) scale(' + scale + ')','important');
         var contentHeight = Math.max(pageHeightPx, Number(popupRoot.scrollHeight || pageHeightPx));
         popupRoot.style.setProperty('margin-bottom',(-contentHeight * (1 - scale)) + 'px','important');
       }
