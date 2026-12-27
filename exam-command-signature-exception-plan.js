@@ -237,7 +237,45 @@
       }
     }
     if (!changes.length) return reject('لا توجد تغييرات رسمية في اللجان الحالية.');
-    return {ok:true,changes};
+
+    // "Keep the previous duty and add this one" in the preview is an explicit
+    // administrative request. Convert it to an exact same-day committee group;
+    // the planner and the normal approval validator still reject any overlap.
+    const explicitKeys = new Set();
+    for (let i=0;i<originalSheets.length;i++) {
+      const before = originalSheets[i], after = editedSheets[i];
+      for (const result of (after.model.rows || [])) {
+        const key = String(result.previewAdditionalDutyKey || '');
+        if (!key) continue;
+        const slot = key === result.inv1Key ? 'inv1' : key === result.inv2Key ? 'inv2' : '';
+        if (!slot) return reject('تعذر مطابقة موافقة تعدد الفترات مع اسم المراقب المحدد.');
+        const name = slot === 'inv1' ? result.inv1Name : result.inv2Name;
+        const id = identity(key,name,[]);
+        if (!id || !roster.has(id)) return reject('استثناء تعدد الفترات يتطلب اختيار معلم مسجل من القائمة.');
+        const uid = String(result.sourceUid || '');
+        const official = known.get(uid);
+        if (!official) return reject('تعذر تحديد اللجنة التي طلبت استثناء تعدد الفترات.');
+        explicitKeys.add(JSON.stringify([id,dayOf(official)]));
+      }
+    }
+    const changedByUid = new Map(changes.map(change=>[String(change.before.uid),change.after]));
+    const approveAdditionalDuty = [];
+    for (const key of explicitKeys) {
+      const [teacherId,date] = JSON.parse(key);
+      const committeeUids = [];
+      for (const official of officialRows) {
+        if (dayOf(official) !== date) continue;
+        const replacement = changedByUid.get(uidOf(official));
+        const inv1Id = replacement ? replacement.inv1Id : idOf(official.inv1);
+        const inv2Id = replacement ? replacement.inv2Id : idOf(official.inv2);
+        if (inv1Id === teacherId || inv2Id === teacherId) committeeUids.push(uidOf(official));
+      }
+      const uniqueUids = [...new Set(committeeUids)];
+      if (uniqueUids.length < 2)
+        return reject('اخترت إبقاء التكليف السابق، لكن لا يوجد تكليف ثانٍ فعلي للمعلم في اليوم نفسه.');
+      approveAdditionalDuty.push({teacherId,date,committeeUids:uniqueUids});
+    }
+    return {ok:true,changes,approveAdditionalDuty};
   }
   const api = Object.freeze({baseline, buildPlan, collectExistingCommitteeChanges});
   if (typeof module === 'object' && module.exports) module.exports = api;
