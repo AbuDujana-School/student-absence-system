@@ -35,7 +35,7 @@ assert.match(confirm, /لم تُمس مجموعة التصحيح/,
   "the audit entry must explicitly preserve the correction cohort");
 assert.ok(html.includes("./exam-command-interactive-editor.js?v=20261222-cross-duty-rotation-2"));
 assert.ok(sw.includes("./exam-command-interactive-editor.js?v=20261222-cross-duty-rotation-2"));
-assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v405'"));
+assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v406'"));
 assert.ok(sw.includes("const RUNTIME_CACHE = 'abudujana-static-v255'"));
 assert.ok(index.includes('content="2026-12-25-idle-request-reduction-8"'));
 assert.ok(index.includes('./sw.js?v=20261225-idle-request-reduction-8'));

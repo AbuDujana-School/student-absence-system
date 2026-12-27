@@ -26773,3 +26773,90 @@ test("all populated official Print Center reports preview on desktop", async ({ 
     await expect(page.locator("#modal-print-center")).toBeVisible();
   }
 });
+
+
+test("daily signature preview editor swaps and adds print-only duties, exports the edited dates", async ({ page }, testInfo) => {
+  test.setTimeout(120000);
+  const payload = buildDutySwapFixture();
+  payload.examStages[0].sections = 2;
+  payload.examStages[0].committeeNumbers = [1, 9];
+  payload.monitorCountByStageDate = { "grade9|2026/12/20":1, "grade9|2026/12/21":1 };
+  payload.distributionDirty = false;
+  payload.assignments = [
+    { uid:"duty-day-one_c1", inv1Id:"duty-swap-teacher-1", inv2Id:null },
+    { uid:"duty-day-one_c9", inv1Id:"duty-swap-teacher-2", inv2Id:null },
+    { uid:"duty-day-two_c1", inv1Id:"duty-swap-teacher-2", inv2Id:null }
+  ];
+  const calls = await openExam(page, { role:"admin", payload, workspaceMode:false });
+  await expectExamBootComplete(page);
+  const snapshot = await page.evaluate(() => JSON.stringify(StorageManager.serialize()));
+  const saves = calls.filter(call => call.action === "save_state").length;
+  await page.locator("#btn-print-menu").click();
+  await page.locator("#official-print-date-mode").selectOption("single");
+  await page.evaluate(() => window.ExamOfficialPrintCenter.refreshDateOptions());
+  await page.locator('[data-wa-date="2026/12/20"]').click();
+  await expect(page.locator("#official-print-date-single")).toHaveValue("2026/12/20");
+  const popupPromise = page.waitForEvent("popup");
+  await page.locator('[data-official-preview-kind="signature"]').click();
+  const popup = await popupPromise;
+  const doc = popup.locator("#official-exam-print-root");
+  await expect(doc.locator(".sig-date-value").first()).toHaveText("20/12/2026");
+  await expect(doc.locator(".sig-date-value").filter({hasText:"21/12/2026"})).toHaveCount(0);
+  const name = index => doc.locator('[data-sig-field="committee1"][data-sig-sheet="0"][data-sig-index="'+index+'"]');
+  await expect(name(0)).toHaveText("معلم تبديل 1");
+  await expect(name(1)).toHaveText("معلم تبديل 2");
+  const editor = popup.locator("#signature-editor");
+  const apply = () => editor.getByRole("button",{name:"تطبيق",exact:true}).click();
+  await name(0).click();
+  await editor.getByLabel("البحث في جميع الأسماء").fill("معلم تبديل 2");
+  await editor.locator("select").selectOption("id:duty-swap-teacher-2");
+  await apply();
+  await expect(name(0)).toHaveText("معلم تبديل 2");
+  await expect(name(1)).toHaveText("معلم تبديل 1");
+  await name(0).click();
+  await editor.locator("select").selectOption("id:duty-swap-teacher-10");
+  await apply();
+  await expect(name(0)).toHaveText("معلم تبديل 10");
+  await name(0).click();
+  await editor.locator("select").selectOption("manual-option");
+  await editor.getByLabel("آخر — الاسم اليدوي").fill("مراقب خارجي تجريبي");
+  await apply();
+  await expect(name(0)).toHaveText("مراقب خارجي تجريبي");
+  await popup.getByRole("button",{name:"إضافة لجنة",exact:true}).click();
+  await editor.getByLabel("رقم اللجنة").fill("15");
+  await editor.getByLabel("الصف / الشعبة").fill("10/2");
+  await editor.getByLabel("المادة",{exact:true}).fill("مادة إضافية");
+  await apply();
+  await expect(name(2)).toHaveText("");
+  await popup.getByRole("button",{name:"إضافة مراقب دور",exact:true}).click();
+  await editor.locator("select").selectOption("id:duty-swap-teacher-4");
+  await apply();
+  await expect(doc.locator('[data-sig-field="floor"]')).toHaveText("معلم تبديل 4");
+  await popup.getByRole("button",{name:"صفحة جديدة",exact:true}).click();
+  await editor.getByLabel("التاريخ",{exact:true}).fill("2026-12-30");
+  await editor.getByLabel("الفترة",{exact:true}).fill("الفترة الثانية");
+  await apply();
+  await expect(doc.locator(".sig-date-value").filter({hasText:"30/12/2026"})).toHaveCount(1);
+  await expect(doc.locator(".sig-period-heading").filter({hasText:"الفترة الثانية"})).toHaveCount(1);
+  await expect(doc.locator("input, select, button, #signature-editor, #official-preview-toolbar")).toHaveCount(0);
+  expect(await page.evaluate(() => JSON.stringify(StorageManager.serialize()))).toBe(snapshot);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(saves);
+  const intendedPages = await doc.locator(".os-page").count();
+  const downloadPromise = page.waitForEvent("download",{timeout:60000});
+  await popup.locator("#official-preview-download").click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toContain("30-12-2026");
+  const bytes = fs.readFileSync(await download.path());
+  expect(bytes.subarray(0,4).toString("ascii")).toBe("%PDF");
+  expect(bytes.length).toBeGreaterThan(1000);
+  expect([...bytes.toString("latin1").matchAll(/\/Type\s*\/Page(?!s)\b/g)]).toHaveLength(intendedPages);
+  await download.saveAs(testInfo.outputPath("daily-signature-edited.pdf"));
+  await popup.close();
+  await page.locator("#official-print-date-mode").selectOption("all");
+  const allPromise = page.waitForEvent("popup");
+  await page.locator('[data-official-preview-kind="signature"]').click();
+  const allPopup = await allPromise;
+  await expect(allPopup.locator(".sig-date-value").filter({hasText:"21/12/2026"}).first()).toBeVisible();
+  await expect(allPopup.locator(".sig-date-value").filter({hasText:"30/12/2026"})).toHaveCount(0);
+  await allPopup.close();
+});
