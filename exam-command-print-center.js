@@ -5021,10 +5021,16 @@
       var availableWidth = Math.max(240, screenWidth - 24);
         var scale = Math.min(1, availableWidth / pageWidthPx);
         var horizontalOffset = Math.max(0, (availableWidth - pageWidthPx * scale) / 2);
-        popupRoot.style.setProperty('transform','scale(' + scale + ')','important');
         popupRoot.style.setProperty('transform-origin','top left','important');
-        popupRoot.style.setProperty('margin-left',horizontalOffset + 'px','important');
-        popupRoot.style.setProperty('margin-right',horizontalOffset + 'px','important');
+        popupRoot.style.setProperty('margin-left','0','important');
+        popupRoot.style.setProperty('margin-right','0','important');
+        // RTL block layout can place an oversized A4 page to the left of the
+        // mobile viewport even after scaling. Measure its actual transformed
+        // edge, then compensate with a viewport-space translation.
+        popupRoot.style.setProperty('transform','scale(' + scale + ')','important');
+        var scaledLeft = popupRoot.getBoundingClientRect().left;
+        var horizontalCorrection = horizontalOffset - scaledLeft;
+        popupRoot.style.setProperty('transform','translateX(' + horizontalCorrection + 'px) scale(' + scale + ')','important');
         var contentHeight = Math.max(pageHeightPx, Number(popupRoot.scrollHeight || pageHeightPx));
         popupRoot.style.setProperty('margin-bottom',(-contentHeight * (1 - scale)) + 'px','important');
       }
