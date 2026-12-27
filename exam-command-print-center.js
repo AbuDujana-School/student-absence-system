@@ -4550,7 +4550,7 @@
     signatureHtml(dates,function(date,scope,title,periodId,period,model) {
       function row(record,special) {
         var first = val(record.inv1Name), second = Number(record.requiredMonitorCount) === 1 ? '' : val(record.inv2Name);
-        return {committeeNum:special ? 'اللجنة الخاصة' : val(record.committeeNum),
+        return {sourceUid:special ? '' : val(record.uid),committeeNum:special ? 'اللجنة الخاصة' : val(record.committeeNum),
           previewGrade:special ? '' : val(classCode(record)),subject:val(record.subject),
           requiredMonitorCount:Number(record.requiredMonitorCount) === 1 ? 1 : 2,
           inv1Name:first,inv2Name:second,inv1Key:nameKey(first,record.inv1Key || personKey(record.inv1)),
@@ -4563,7 +4563,8 @@
           specialRows:model.specialRows.map(function (record) { return row(record,true); }),
           reserveTeachers:model.reserveTeachers.map(duty),floorMonitors:model.floorMonitors.map(duty)}});
     });
-    return {sheets:sheets,roster:roster};
+    return {sheets:sheets,roster:roster,officialVersion:Number(state.distributionVersion || 0),
+      officialRevision:root.ExamDistributionWorkspace?.revision ?? null};
   }
   function signatureDraftHtml(sheets) {
     return sheets.map(function (sheet,index) {
@@ -4611,7 +4612,7 @@
     row.inv1Key = '';
     return true;
   }
-  function signatureDraftAssign(sheets,slot,person) {
+  function signatureDraftAssign(sheets,slot,person,assignmentMode) {
     var previous = {name:slot.row[slot.name],key:slot.row[slot.key]};
     if (person.key === previous.key && person.name === previous.name) return false;
     var matches = person.key && slot.sheet.date ? signatureDraftSlots(sheets,slot.sheet.date).filter(function (other) {
@@ -4619,8 +4620,8 @@
     }) : [];
     // A teacher may legitimately appear twice on one date in different periods.
     // Prefer the same sheet, then the same period, then the first other duty.
-    var swap = matches.find(function (other) { return other.sheet === slot.sheet; }) ||
-      matches.find(function (other) { return other.sheet.periodId === slot.sheet.periodId; }) || matches[0];
+    var swap = assignmentMode === 'additional' ? null : (matches.find(function (other) { return other.sheet === slot.sheet; }) ||
+      matches.find(function (other) { return other.sheet.periodId === slot.sheet.periodId; }) || matches[0]);
     if (swap) {
       swap.row[swap.name] = previous.name;
       swap.row[swap.key] = previous.key;
@@ -4733,6 +4734,9 @@
       var choices=element('label','المراقب',null);d.form.insertBefore(choices,d.actions);
       var list=element('select',null,choices);list.size=7;
       var manual=d.input('آخر — الاسم اليدوي','','text',100);
+      var assignmentMode=!rows && (name==='inv1Name'||name==='inv2Name')
+        ? d.select('إذا كان الاسم مكلفاً في اليوم نفسه',[{value:'swap',label:'تبديل الاسمين (الافتراضي)'},
+          {value:'additional',label:'إبقاء التكليف السابق وإضافة تكليف لهذه النسخة'}],'swap') : null;
       var selectedKey=row[key]||'';
       function options() {
         var query=val(search.value).toLocaleLowerCase('ar');
@@ -4760,8 +4764,10 @@
       d.done(function(){
         var typed=val(manual.value), person=list.value==='manual-option'?{name:typed,key:typed?'manual:'+typed:''}:
           (draft.roster.find(function(item){return item.key===list.value;})||{name:'',key:''});
-        var swapped=signatureDraftAssign(sheets,{sheet:sheet,row:row,name:name,key:key},person);
+        var additional=assignmentMode && assignmentMode.value==='additional';
+        var swapped=signatureDraftAssign(sheets,{sheet:sheet,row:row,name:name,key:key},person,additional?'additional':'swap');
         if(rows&&!rows.includes(row)) rows.push(row);
+        if(additional)return 'أُضيف التكليف دون تبديل سابق في نسخة الطباعة فقط؛ لم يُعتمد داخل النظام.';
         return swapped?'تم تبديل الاسمين تلقائيًا في اليوم نفسه.':'تم تحديث الاسم في نسخة الطباعة فقط.';
       });
     }

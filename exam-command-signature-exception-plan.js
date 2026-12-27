@@ -177,7 +177,69 @@
     return {ok:true, rows:next, beforeVersion:expectedVersion, reason:note,
       changedCommitteeUids:[...touched], exceptionCommitteeUids:[...markerRows], audit};
   }
-  const api = Object.freeze({baseline, buildPlan});
+  // Translate the editable print projection into stable, scoped operations.
+  // This first stage intentionally rejects unsupported modifications instead
+  // of silently dropping them or using editable labels as database keys.
+  function collectExistingCommitteeChanges({originalSheets, editedSheets, officialRows,
+      teachers, requiredCount} = {}) {
+    if (![originalSheets,editedSheets,officialRows,teachers].every(Array.isArray) ||
+        typeof requiredCount !== 'function' || originalSheets.length !== editedSheets.length)
+      return reject('حفظ اللجان أو الصفحات المستحدثة يحتاج مسار الاستثناءات المستقل.');
+    const known = new Map(officialRows.map(row=>[uidOf(row),row]));
+    const roster = new Map(teachers.map(person=>[idOf(person),person]));
+    const headerKeys = ['date','scope','periodId','period','title','country','ministry','school','range','term'];
+    const rowKeys = ['sourceUid','committeeNum','previewGrade','subject'];
+    const identity = (key,name,existing) => {
+      if (!key && !name) return '';
+      if (typeof key !== 'string' || !key.startsWith('id:')) return null;
+      const id = key.slice(3);
+      const person = roster.get(id) || existing.find(item=>idOf(item)===id);
+      return person && String(person.name || '') === String(name || '') ? id : null;
+    };
+    const changes = [], seen = new Set();
+    for (let i=0;i<originalSheets.length;i++) {
+      const before = originalSheets[i], after = editedSheets[i];
+      if (!before?.model || !after?.model ||
+          headerKeys.some(key=>before[key]!==after[key]) ||
+          before.model.day!==after.model.day)
+        return reject('تعديلات عنوان الكشف أو التاريخ أو الفترة تبقى للطباعة في هذه المرحلة.');
+      for (const field of ['specialRows','reserveTeachers','floorMonitors']) {
+        if (JSON.stringify(before.model[field])!==JSON.stringify(after.model[field]))
+          return reject('تعديل سجلات اللجنة الخاصة أو الاحتياط أو الدور يحتاج مسار الاعتماد الخاص بها.');
+      }
+      const original = before.model.rows, edited = after.model.rows;
+      if (!Array.isArray(original)||!Array.isArray(edited)||original.length!==edited.length)
+        return reject('استحداث أو حذف لجنة يحتاج مسار اعتماد اللجان الطارئة.');
+      const byUid = new Map(edited.map(row=>[String(row.sourceUid || ''),row]));
+      if (byUid.size!==edited.length || byUid.has(''))
+        return reject('تعذر تحديد هوية اللجنة من المعاينة؛ افتح كشفاً حديثاً.');
+      for (const row of original) {
+        const uid = String(row.sourceUid || ''), result = byUid.get(uid), official = known.get(uid);
+        if (!uid || seen.has(uid) || !result || !official ||
+            rowKeys.some(key=>row[key]!==result[key]))
+          return reject('تغير تعريف اللجنة أو تكررت في المعاينة؛ لم نطابق أي اسم بالعنوان.');
+        seen.add(uid);
+        const oldPeople = [official.inv1,official.inv2].filter(Boolean);
+        const oldFirst = identity(row.inv1Key,row.inv1Name,oldPeople);
+        const oldSecond = identity(row.inv2Key,row.inv2Name,oldPeople);
+        const count = requiredCount(official);
+        if (oldFirst!==idOf(official.inv1) || oldSecond!==idOf(official.inv2) ||
+            row.requiredMonitorCount!==count)
+          return reject('تغيرت أسماء اللجنة الرسمية منذ فتح المعاينة.');
+        const first = identity(result.inv1Key,result.inv1Name,oldPeople);
+        const second = identity(result.inv2Key,result.inv2Name,oldPeople);
+        if (first===null || second===null)
+          return reject('لا يمكن اعتماد اسم يدوي دون ربطه بهوية مراقب معتمدة.');
+        if (first===oldFirst && second===oldSecond && result.requiredMonitorCount===count) continue;
+        changes.push({before:baseline(official,count),
+          after:{inv1Id:first,inv2Id:second,requiredCount:result.requiredMonitorCount},
+          confirmSeatCount:result.requiredMonitorCount!==count});
+      }
+    }
+    if (!changes.length) return reject('لا توجد تغييرات رسمية في اللجان الحالية.');
+    return {ok:true,changes};
+  }
+  const api = Object.freeze({baseline, buildPlan, collectExistingCommitteeChanges});
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.ExamSignatureExceptionPlan = api;
 })(typeof window === 'undefined' ? globalThis : window);

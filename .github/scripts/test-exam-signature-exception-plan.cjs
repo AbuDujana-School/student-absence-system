@@ -131,3 +131,44 @@ test('compact IDs follow new occupants, original payload is not mutated',()=>{
   assert.equal(result.rows[0].inv2Id,null);
   assert.equal(rows[0].inv1Id,'a');
 });
+
+const {collectExistingCommitteeChanges:collect}=require('../../exam-command-signature-exception-plan.js');
+function preview(rows){
+  return [{date,scope:'core',periodId:'1',period:'First',title:'Fixture',
+    model:{day:'Monday',rows:rows.map(r=>({sourceUid:r.uid,committeeNum:r.committeeNum,
+      previewGrade:'10/1',subject:r.subject,requiredMonitorCount:requiredCount(r),
+      inv1Key:r.inv1?'id:'+r.inv1.id:'',inv2Key:r.inv2?'id:'+r.inv2.id:'',
+      inv1Name:r.inv1?.name||'',inv2Name:r.inv2?.name||''})),specialRows:[],floorMonitors:[],reserveTeachers:[]}}];
+}
+const project=(officialRows,originalSheets,editedSheets)=>collect({officialRows,originalSheets,editedSheets,teachers,requiredCount});
+test('preview adapter uses stable IDs and emits exact seat count delta',()=>{
+  const rows=fixtures(), original=preview(rows.slice(0,2)), edited=structuredClone(original);
+  Object.assign(edited[0].model.rows[0],{requiredMonitorCount:1,inv2Key:'',inv2Name:''});
+  const result=project(rows,original,edited);
+  assert.equal(result.ok,true);
+  assert.deepEqual(result.changes,[change(rows[0],'a','',1,true)]);
+  assert.equal(build(rows,result.changes).ok,true);
+});
+test('preview adapter rejects cosmetic date/class changes, new rows and duplicate sheets',()=>{
+  const rows=fixtures(), original=preview(rows.slice(0,2));
+  const edits=[
+    x=>x[0].date='2026/12/29',
+    x=>x[0].model.rows[0].previewGrade='11/1',
+    x=>x[0].model.rows.push({...x[0].model.rows[0],sourceUid:'new'}),
+    x=>x.push(structuredClone(x[0])),
+    x=>x[0].model.rows[1].sourceUid=x[0].model.rows[0].sourceUid,
+    x=>x[0].model.floorMonitors.push({name:'fixture',key:'id:a'}),
+    x=>x[0].model.rows[0].inv1Name='typed label'
+  ];
+  for(const edit of edits){
+    const altered=structuredClone(original);
+    edit(altered);
+    assert.equal(project(rows,original,altered).ok,false);
+  }
+});
+test('preview adapter rejects a changed authoritative assignment even on unchanged displayed row',()=>{
+  const rows=fixtures(),original=preview(rows.slice(0,2)),edited=structuredClone(original);
+  Object.assign(edited[0].model.rows[0],{requiredMonitorCount:1,inv2Key:'',inv2Name:''});
+  rows[1].inv1=p('h');
+  assert.equal(project(rows,original,edited).ok,false);
+});
