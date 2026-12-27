@@ -3562,6 +3562,18 @@
         context:snapshot.context, officialLedgers:snapshot.officialLedgers
       });
     },
+    validatePreviewSelection:function(date, periodId, teacherIds, ledgerOverride) {
+      return withActiveCommitteeDutyRead(() => {
+        const officialLedgers = ledgerOverride && typeof ledgerOverride === 'object'
+          ? ledgerOverride : getOfficialIndependentLedgerSnapshot();
+        const context = getReserveTeacherContext({ officialLedgers });
+        const available = new Map(getAvailableReserveTeachers(date, periodId, {
+          context, officialLedgers
+        }).map(person => [String(person.id),person]));
+        return [...new Set((Array.isArray(teacherIds) ? teacherIds : []).map(String))]
+          .every(id => available.get(id)?.isEligible === true);
+      });
+    },
     save:saveReserveTeacherSelection
   };
   window.ExamFloorMonitorManagerAPI = {
@@ -3595,6 +3607,21 @@
     },
     saveSelection:saveIndependentFloorMonitorSelection,
     saveManualDay:saveManualFloorMonitorDay,
+    validatePreviewSelection:function(date, periodId, subjectKey, teacherIds, ledgerOverride) {
+      return withActiveCommitteeDutyRead(() => {
+        const officialLedgers = ledgerOverride && typeof ledgerOverride === 'object'
+          ? ledgerOverride : getOfficialIndependentLedgerSnapshot();
+        const context = getIndependentFloorMonitorContext({ officialLedgers });
+        const candidates = getIndependentFloorMonitorCandidatesFromContext(
+          context, date, periodId, subjectKey, officialLedgers
+        );
+        const available = new Set([
+          ...(candidates.exception || []),...(candidates.subject || []),...(candidates.other || [])
+        ].map(person => String(person.id)));
+        return [...new Set((Array.isArray(teacherIds) ? teacherIds : []).map(String))]
+          .every(id => available.has(id));
+      });
+    },
     resolveLegacySelection:resolveLegacyFloorMonitorSelection
   };
 
