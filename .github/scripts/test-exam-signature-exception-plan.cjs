@@ -1,0 +1,133 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {baseline,buildPlan} = require('../../exam-command-signature-exception-plan.js');
+const teachers = ['a','b','c','d','e','f','g','h'].map(id=>({id,name:'Fixture '+id,nat:'عماني'}));
+const p = id=>teachers.find(x=>x.id===id);
+const date='2026/12/28';
+const row = (uid, first, second, startMin, endMin, extra={})=>({
+  uid,date,stageId:'grade10',committeeNum:uid,subject:'Fixture',periodId:startMin<600?'1':'2',
+  startMin,endMin,hours:(endMin-startMin)/60,requiredMonitorCount:2,inv1:p(first)||null,inv2:p(second)||null,...extra
+});
+const requiredCount = r=>r.dashboardManualOverride?.requiredMonitorCount || r.requiredMonitorCount;
+const fixtures=()=>[row('7','a','b',480,600),row('9','c','d',480,600),row('15','e','f',630,750),row('16','g','h',630,750)];
+const change=(r,inv1Id,inv2Id,requiredCountAfter=2,confirmSeatCount=false)=>({
+  before:baseline(r,requiredCount(r)),after:{inv1Id,inv2Id,requiredCount:requiredCountAfter},confirmSeatCount
+});
+const build=(rows,changes,opts={})=>buildPlan({rows,teachers,changes,expectedVersion:12,currentVersion:12,
+  requiredCount,reason:'fixture reason',...opts});
+const grant=(teacherId,committeeUids)=>({teacherId,date,committeeUids});
+
+test('remove second seat and preserve original stage policy and input',()=>{
+  const rows=fixtures(), original=JSON.stringify(rows);
+  const result=build(rows,[change(rows[0],'a','',1,true)]);
+  assert.equal(result.ok,true);
+  assert.equal(result.rows[0].inv2,null);
+  assert.equal(result.rows[0].dashboardManualOverride.requiredMonitorCount,1);
+  assert.equal(result.rows[0].requiredMonitorCount,2);
+  assert.deepEqual(result.rows.slice(1),rows.slice(1));
+  assert.equal(JSON.stringify(rows),original);
+  assert.deepEqual(result.changedCommitteeUids,['7']);
+  assert.equal(result.audit[0].before.inv2Id,'b');
+});
+test('delete first seat, move remaining monitor to first, no phantom second',()=>{
+  const rows=fixtures();
+  const result=build(rows,[change(rows[0],'b','',1,true)]);
+  assert.equal(result.ok,true);
+  assert.equal(result.rows[0].inv1.id,'b');
+  assert.equal(result.rows[0].inv2,null);
+});
+test('count change must be explicitly confirmed and cannot leave all seats vacant',()=>{
+  const rows=fixtures();
+  assert.equal(build(rows,[change(rows[0],'a','',1)]).ok,false);
+  assert.equal(build(rows,[change(rows[0],'','',1,true)]).ok,false);
+  assert.equal(build(rows,[change(rows[0],'a','',2,true)]).ok,false);
+});
+test('same-day swap is atomic and does not require multi-period exemption',()=>{
+  const rows=fixtures(), result=build(rows,[change(rows[0],'c','b'),change(rows[1],'a','d')]);
+  assert.equal(result.ok,true);
+  assert.equal(result.rows[0].inv1.id,'c');
+  assert.equal(result.rows[1].inv1.id,'a');
+  assert.deepEqual(result.rows.slice(2),rows.slice(2));
+});
+test('double assignment requires exact explicit group and counts both hours but one date',()=>{
+  const rows=fixtures(), edits=[change(rows[2],'a','f')];
+  assert.equal(build(rows,edits).ok,false);
+  assert.equal(build(rows,edits,{approveAdditionalDuty:[grant('a',['15','16'])]}).ok,false);
+  const result=build(rows,edits,{approveAdditionalDuty:[grant('a',['7','15'])]});
+  assert.equal(result.ok,true);
+  assert.deepEqual(result.rows[0].manualSameDayAssignmentOverrideTeacherIds,['a']);
+  assert.deepEqual(result.rows[2].manualSameDayAssignmentOverrideTeacherIds,['a']);
+  const duties=result.rows.filter(r=>[r.inv1?.id,r.inv2?.id].includes('a'));
+  assert.equal(duties.reduce((sum,r)=>sum+r.hours,0),4);
+  assert.equal(new Set(duties.map(r=>r.date)).size,1);
+  assert.deepEqual(result.rows[1],rows[1]);
+  assert.deepEqual(result.rows[3],rows[3]);
+});
+test('overlapping committee is never accepted even with an explicit exemption',()=>{
+  const rows=fixtures();
+  assert.equal(build(rows,[change(rows[1],'a','d')],{approveAdditionalDuty:[grant('a',['7','9'])]}).ok,false);
+  rows[2].startMin=590;
+  assert.equal(build(rows,[change(rows[2],'a','f')],{approveAdditionalDuty:[grant('a',['7','15'])]}).ok,false);
+});
+test('removing extra duty clears only obsolete exception markers',()=>{
+  const rows=fixtures();
+  rows[2].inv1=p('a');
+  rows[0].manualSameDayAssignmentOverrideTeacherIds=['a'];
+  rows[2].manualSameDayAssignmentOverrideTeacherIds=['a'];
+  rows.push(row('old','a','b',480,600,{date:'2026/12/27',manualSameDayAssignmentOverrideTeacherIds:['a']}));
+  const result=build(rows,[change(rows[2],'e','f')]);
+  assert.equal(result.ok,true);
+  assert.deepEqual(result.rows[0].manualSameDayAssignmentOverrideTeacherIds,[]);
+  assert.deepEqual(result.rows[2].manualSameDayAssignmentOverrideTeacherIds,[]);
+  assert.deepEqual(result.rows[4],rows[4]);
+});
+test('existing same-day exception survives unrelated change to paired monitor',()=>{
+  const rows=fixtures();
+  rows[2].inv1=p('a');
+  rows[0].manualSameDayAssignmentOverrideTeacherIds=['a'];
+  rows[2].manualSameDayAssignmentOverrideTeacherIds=['a'];
+  const result=build(rows,[change(rows[2],'a','e')]);
+  assert.equal(result.ok,true);
+  assert.deepEqual(result.rows[0].manualSameDayAssignmentOverrideTeacherIds,['a']);
+  assert.deepEqual(result.rows[2].manualSameDayAssignmentOverrideTeacherIds,['a']);
+});
+test('no inherited nationality or administrative waiver for replacement',()=>{
+  const rows=fixtures();
+  rows[0].dashboardManualOverride={requiredMonitorCount:1,nationalityOverride:true};
+  rows[0].inv2=null;
+  rows[0].adminManualDutyOverrideTeacherIds=['a'];
+  const result=build(rows,[change(rows[0],'b','',1)]);
+  assert.equal(result.ok,true);
+  assert.equal(result.rows[0].dashboardManualOverride.nationalityOverride,false);
+  assert.deepEqual(result.rows[0].adminManualDutyOverrideTeacherIds,[]);
+});
+test('stale revision, changed committee, unknown teacher, grade 12 and cosmetic rows are rejected',()=>{
+  const rows=fixtures(), edits=[change(rows[0],'b','',1,true)];
+  assert.equal(build(rows,edits,{currentVersion:13}).ok,false);
+  assert.equal(build(rows,edits,{reason:''}).ok,false);
+  const moved=fixtures(); moved[0].date='2026/12/29';
+  assert.equal(build(moved,edits).ok,false);
+  assert.equal(build(rows,[change(rows[0],'unknown','',1,true)]).ok,false);
+  const paid=fixtures(); paid[0].stageId='grade12';
+  assert.equal(build(paid,[change(paid[0],'b','',1,true)]).ok,false);
+  assert.equal(build(rows,[change({...rows[0],uid:'new'},'b','',1,true)]).ok,false);
+  assert.equal(build(rows,[edits[0],edits[0]]).ok,false);
+});
+test('existing external may remain but cannot be assigned by arbitrary typed identity',()=>{
+  const rows=fixtures();
+  rows[0].inv1={id:'external:fixture',name:'External',externalManual:true,externalScope:'committee-seat'};
+  const result=build(rows,[change(rows[0],'external:fixture','',1,true)]);
+  assert.equal(result.ok,true);
+  assert.deepEqual(result.rows[0].inv1,rows[0].inv1);
+  assert.equal(build(rows,[change(rows[1],'external:fixture','d')]).ok,false);
+});
+test('compact IDs follow new occupants, original payload is not mutated',()=>{
+  const rows=fixtures();
+  rows[0].inv1Id='a';rows[0].inv2Id='b';
+  const result=build(rows,[change(rows[0],'b','',1,true)]);
+  assert.equal(result.ok,true);
+  assert.equal(result.rows[0].inv1Id,'b');
+  assert.equal(result.rows[0].inv2Id,null);
+  assert.equal(rows[0].inv1Id,'a');
+});
