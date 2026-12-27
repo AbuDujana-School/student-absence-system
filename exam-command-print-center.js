@@ -4707,7 +4707,9 @@
     var isCommitteeSeat = slot.name === 'inv1Name' || slot.name === 'inv2Name';
     var matches = isCommitteeSeat && person.key && slot.sheet.date ? signatureDraftSlots(sheets,slot.sheet.date).filter(function (other) {
       return (other.name === 'inv1Name' || other.name === 'inv2Name') &&
-        !(other.row === slot.row && other.key === slot.key) && other.row[other.key] === person.key;
+        !(other.row === slot.row && other.key === slot.key) &&
+        !(slot.row.sourceSpecialUid && other.row.sourceSpecialUid === slot.row.sourceSpecialUid) &&
+        other.row[other.key] === person.key;
     }) : [];
     // A teacher may legitimately appear twice on one date in different periods.
     // Only committee seats participate in automatic swapping; reserve/floor
@@ -4937,6 +4939,7 @@
           status.textContent = 'تم الاعتماد رسمياً. اللجان المحدّثة: ' + result.changedCommitteeCount +
             ' • الاحتياط: ' + Number(result.changedReserveCount || 0) +
             ' • مراقبو الدور: ' + Number(result.changedFloorCount || 0) +
+            ' • اللجنة الخاصة: ' + Number(result.changedSpecialSeatCount || 0) +
             ' • إصدار التوزيع: ' + draft.officialVersion + ' • المزامنة مؤكدة.';
           approvalButton.disabled = true;
           approvalButton.textContent = 'تم الاعتماد رسمياً';
