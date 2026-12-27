@@ -5846,6 +5846,8 @@
           committeeAssignmentSignature(officialAssignments) ||
         officialScheduleSignature(currentCoreSnapshot) !==
           officialScheduleSignature(examDistributionWorkspace.officialSnapshot);
+      const specialCommitteeChanged = canonicalExamJson(state.specialCommittee || null) !==
+        canonicalExamJson(examDistributionWorkspace.officialSnapshot?.specialCommittee || null);
       const activeEditWorkspace = getActiveExamWorkspace();
       const previous={
         version:state.distributionVersion,
@@ -5879,11 +5881,18 @@
       state.lastDistributedAt=committeeAssignmentsChanged
         ? SecurityUtils.nowStamp() : previous.at;
       logAudit(
-        committeeAssignmentsChanged ? 'اعتماد تعديلات توزيع المراقبة' : 'اعتماد تحديث المهام المساندة للمراقبة',
+        committeeAssignmentsChanged
+          ? 'اعتماد تعديلات توزيع المراقبة'
+          : specialCommitteeChanged
+            ? 'اعتماد تعديلات اللجنة الخاصة من كشف التوقيع'
+            : 'اعتماد تحديث المهام المساندة للمراقبة',
         committeeAssignmentsChanged
           ? 'اعتمد مدير النظام العام تعديلات موضعية على '+committees.length+
-            ' لجنة دون إعادة تشغيل خوارزمية التوزيع.'
-          : 'اعتمد مدير النظام العام تحديث المهام المساندة دون تغيير أي اسم أو مقعد في لجان المراقبة.'
+            ' لجنة دون إعادة تشغيل خوارزمية التوزيع.' +
+            (specialCommitteeChanged ? ' كما اعتمد تعديلات مقاعد اللجنة الخاصة.' : '')
+          : specialCommitteeChanged
+            ? 'اعتمد مدير النظام العام تعديلات مقاعد اللجنة الخاصة من كشف التوقيع ضمن الاعتماد الرسمي، بعد التحقق من الأهلية والتعارضات.'
+            : 'اعتمد مدير النظام العام تحديث المهام المساندة دون تغيير أي اسم أو مقعد في اللجان العادية أو اللجنة الخاصة.'
       );
       recomputeDerivedState({skipReleaseOptimization:true});
       if(!StorageManager.save()){
