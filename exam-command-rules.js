@@ -273,7 +273,9 @@ function getRequiredMonitorNationality(committee) {
   return stageId === 'grade9' || stageId === 'تاسع' ? 'عماني' : '';
 }
 
-function getActiveCommittees(savedRooms = state.assignments) {
+function getActiveCommittees() {
+  // Hydration supplies the incoming compact seats before replacing live state.
+  const savedRooms = arguments.length ? arguments[0] : state.assignments;
   const list = [];
   const stages = Array.isArray(state.examStages) ? state.examStages : ExamConfig.getDefaultStages();
   const schedule = Array.isArray(state.examSchedule) ? state.examSchedule : ExamConfig.getDefaultSchedule();

@@ -3894,6 +3894,11 @@
       }
       const originalIndependentLedgers =
         window.ExamDistributionWorkspace.getOfficialIndependentLedgers();
+      // Keep the undo payload private to the approving popup. No parallel
+      // storage, client-provided replacement snapshot or background read.
+      const priorSeats = cloneExamSnapshot(liveRows);
+      const priorLocks = cloneExamSnapshot(state.lockedCommittees || {});
+      const priorSpecial = cloneExamSnapshot(state.specialCommittee || {});
       if (ledgerPlan.changed &&
           !window.ExamDistributionWorkspace.stageSignatureIndependentLedgers(ledgerPlan.ledgers)) {
         state.assignments = liveRows;
@@ -3959,8 +3964,29 @@
           draftPending:true
         };
       }
+      const approvedRevision = Number(examCloudRevision);
+      const approvedVersion = Number(state.distributionVersion);
+      const undoApproval = async () => {
+        const stale = {ok:false,reason:'تغيّرت النسخة أو الصلاحية أو توجد مسودة. افتح الكشف الرسمي وراجع التكليفات قبل التعديل.'};
+        if (!canApplyDailySignaturePreview() || examCloudSaving || examCloudPendingPayload || examCloudSaveTimer ||
+            Number(examCloudRevision)!==approvedRevision || Number(state.distributionVersion)!==approvedVersion)
+          return stale;
+        if (!await beginExamDistributionWorkspace('edit')) return stale;
+        const workspace = getActiveExamWorkspace();
+        if (!workspace || Number(workspace.baseRevision)!==approvedRevision ||
+            Number(workspace.baseDistributionVersion)!==approvedVersion ||
+            Number(examCloudRevision)!==approvedRevision || Number(state.distributionVersion)!==approvedVersion ||
+            !stageDailySignatureIndependentLedgers(originalIndependentLedgers)) return stale;
+        state.assignments = cloneExamSnapshot(priorSeats);
+        state.specialCommittee = cloneExamSnapshot(priorSpecial);
+        state.lockedCommittees = cloneExamSnapshot(priorLocks);
+        logAudit('تراجع عن اعتماد كشف المراقبة اليومي','إلغاء تعديل الإصدار '+approvedVersion+' — '+payload.reason.trim());
+        recomputeDerivedState({skipReleaseOptimization:true});
+        window.ExamInteractiveAssignmentEditor?.resetState?.();
+        return approveExamDistributionEditsInternal();
+      };
       return {
-        ok:true,
+        ok:true,undoApproval,
         revision:Number(examCloudRevision || 0),
         distributionVersion:Number(state.distributionVersion || 0),
         changedCommitteeCount:plan.changedCommitteeUids.length,

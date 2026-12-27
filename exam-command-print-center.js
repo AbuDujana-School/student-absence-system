@@ -4976,6 +4976,18 @@
             ' • إصدار التوزيع: ' + draft.officialVersion + ' • المزامنة مؤكدة.';
           approvalButton.disabled = true;
           approvalButton.textContent = 'تم الاعتماد رسمياً';
+          if (typeof result.undoApproval === 'function') {
+            var revert = button('تراجع عن الاعتماد الرسمي',toolbar,async function(){
+              if (!popup.confirm('ستُعاد تكليفات ما قبل هذا الاعتماد وتُحفظ بإصدار جديد بعد التحقق، ثم يُغلق الكشف. هل تؤكد التراجع؟')) return;
+              revert.disabled=true;
+              try {
+                var restored = await result.undoApproval();
+                if (restored && restored.ok) { popup.close(); return; }
+                status.textContent='تعذر التراجع: '+val(restored && restored.reason);
+              } catch(error) { status.textContent='تعذر تأكيد التراجع: '+val(error && error.message); }
+              revert.disabled=false;
+            });
+          }
         } catch (error) {
           status.textContent = 'تعذر تأكيد الاعتماد: ' + val(error && error.message || error);
           approvalButton.disabled = false;

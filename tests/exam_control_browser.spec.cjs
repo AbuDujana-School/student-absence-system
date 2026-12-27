@@ -27508,3 +27508,49 @@ test("daily signature approval persists a linked emergency room with an external
   await expect(restored.locator('[data-sig-field="committee2"][data-sig-index="1"]')).toHaveText("مراقب خارجي تجريبي");
   await restored.close();
 });
+
+
+test("daily signature approval merges seats, counts two periods once per day and reverses the whole package",async ({page})=>{
+  const payload=buildDutySwapFixture();
+  payload.distributionDirty=false;
+  const date="2026/12/20";
+  Object.assign(payload.examSchedule[1],{date,day:"الأحد",periodId:"2",start:"11:00",end:"13:00",startMin:660,endMin:780});
+  payload.monitorCountByStageDate={"grade9|2026/12/20":2};
+  payload.assignments=[
+    {uid:"duty-day-one_c1",inv1Id:"duty-swap-teacher-1",inv2Id:"duty-swap-teacher-2"},
+    {uid:"duty-day-two_c1",inv1Id:"duty-swap-teacher-3",inv2Id:"duty-swap-teacher-4"}
+  ];
+  const calls=await openExam(page,{role:"admin",payload,workspaceMode:false});
+  await expectExamBootComplete(page);
+  const reads=calls.filter(call=>call.action==="get_state").length;
+  const result=await page.evaluate(async ()=>{
+    const workspace=window.ExamDistributionWorkspace;
+    const originalSheets=state.assignments.map(row=>({date:row.date,periodId:row.periodId,scope:"core",
+      model:{day:row.day,rows:[{sourceUid:row.uid,committeeNum:row.committeeNum,subject:row.subject,
+        requiredMonitorCount:2,inv1Key:"id:"+row.inv1.id,inv1Name:row.inv1.name,
+        inv2Key:"id:"+row.inv2.id,inv2Name:row.inv2.name}]}}));
+    const editedSheets=structuredClone(originalSheets);
+    const first=editedSheets[0].model.rows[0];
+    Object.assign(first,{inv2Key:"",inv2Name:"",requiredMonitorCount:1});
+    Object.assign(editedSheets[1].model.rows[0],{inv1Key:first.inv1Key,inv1Name:first.inv1Name,
+      previewAdditionalDutyKey:first.inv1Key});
+    const request={originalSheets,editedSheets,reason:"تكليف فترتين",officialRevision:workspace.revision,
+      officialVersion:Number(state.distributionVersion||0)};
+    const approved=await workspace.applySignaturePreview(request);
+    if(!approved.ok) return {error:approved.reason};
+    const teacher=state.coreTeacherStats.find(t=>t.id==="duty-swap-teacher-1");
+    const removed=state.coreTeacherStats.find(t=>t.id==="duty-swap-teacher-2");
+    const summary={hours:teacher.hours,days:teacher.daysSet.size,removed:removed.hours,
+      seats:getRequiredMonitorCount(state.assignments[0]),version:state.distributionVersion};
+    const stale=await workspace.applySignaturePreview(request);
+    const undo=await approved.undoApproval();
+    const replay=await approved.undoApproval();
+    return {...summary,stale:stale.ok,undo:undo.ok,replay:replay.ok,reason:undo.reason,
+      restored:state.assignments.map(row=>[row.inv1?.id,row.inv2?.id]),
+      newVersion:state.distributionVersion};
+  });
+  expect(result).toMatchObject({hours:4,days:1,removed:0,seats:1,stale:false,undo:true,replay:false,
+    restored:payload.assignments.map(row=>[row.inv1Id,row.inv2Id])});
+  expect(result.newVersion).toBeGreaterThan(result.version);
+  expect(calls.filter(call=>call.action==="get_state")).toHaveLength(reads);
+});
