@@ -143,6 +143,7 @@
     return ({ grade9:'التاسع', grade10:'العاشر', grade11:'الحادي عشر', grade12:'الثاني عشر' })[id] || label;
   }
   function classCode(record) {
+    if (record.emergencyParentNumber != null) record = Object.assign({},record,{committeeNum:record.emergencyParentNumber});
     try {
       if (typeof examClassCode === 'function') return val(examClassCode(record.grade, record.committeeNum));
     } catch (_) {}
@@ -493,6 +494,9 @@
   }
   function resolveSavedPerson(assignment, slot, maps) {
     if (!assignment) return null;
+    var external = assignment[slot] || assignment[slot+'Manual'];
+    if (external && external.externalManual === true && external.externalScope === 'committee-seat')
+      return {id:external.id,name:external.name,key:personKey(external),source:external};
     if (assignment[slot]) return resolvePerson(assignment[slot], maps);
     var id = val(assignment[slot + 'Id']);
     if (id && maps.byId.has(id)) return maps.byId.get(id);
@@ -4575,7 +4579,7 @@
     });
     function nameKey(name, key) {
       if (!name) return '';
-      if (key && (/^id:manual-|^manual:/.test(key) || roster.some(function (person) { return person.key === key; }))) return key;
+      if (key && (/^id:external:|^id:manual-|^manual:/.test(key) || roster.some(function (person) { return person.key === key; }))) return key;
       var matches = roster.filter(function (person) { return person.name === name; });
       return matches.length === 1 ? matches[0].key : (key || 'manual:' + name);
     }
@@ -4718,8 +4722,15 @@
       (matches.find(function (other) { return other.sheet === slot.sheet; }) ||
        matches.find(function (other) { return other.sheet.periodId === slot.sheet.periodId; }) || matches[0]);
     if (swap) {
-      swap.row[swap.name] = previous.name;
-      swap.row[swap.key] = previous.key;
+      if (assignmentMode === 'move') {
+        if (swap.row === slot.row) return false;
+        if (!swap.row.sourceSpecialUid) signatureDraftRemoveMonitor(swap.row,swap.name==='inv1Name'?1:2);
+        else { swap.row[swap.name]=''; swap.row[swap.key]=''; }
+        delete swap.row.previewAdditionalDutyKey;
+      } else {
+        swap.row[swap.name] = previous.name;
+        swap.row[swap.key] = previous.key;
+      }
       signatureDraftSyncSpecialCopies(sheets,swap.row);
     }
     slot.row[slot.name] = person.name;
@@ -4824,10 +4835,22 @@
       var grade=isSpecial?null:d.input('الصف / الشعبة',row.previewGrade,'text',15);
       var subject=isSpecial?null:d.input('المادة',row.subject,'text',100);
       var count=d.select('عدد المراقبين',[{value:'1',label:'مراقب واحد'},{value:'2',label:'مراقبان'}],String(row.requiredMonitorCount));
+      var sources = !isSpecial && !rows.includes(row) && draft.canApproveOfficial
+        ? rows.filter(function(item){return item.sourceUid && !item.sourceUid.includes(':emergency:');}) : [];
+      var parent = sources.length ? d.select('ربط اللجنة الطارئة باختبار في هذه الفترة',
+        [{value:'',label:'إضافة للطباعة فقط'}].concat(sources.map(function(item){
+          return {value:item.sourceUid,label:item.previewGrade+' — '+item.subject+' (لجنة '+item.committeeNum+')'};
+        })), '') : null;
+      if (parent) parent.addEventListener('change',function(){
+        var source = sources.find(function(item){return item.sourceUid===parent.value;});
+        grade.readOnly=subject.readOnly=!!source;
+        if(source){grade.value=source.previewGrade;subject.value=source.subject;}
+      });
       if (rows.includes(row)) button('حذف اللجنة',d.actions,function(){
         remember();rows.splice(rows.indexOf(row),1);panel.hidden=true;render('حُذفت اللجنة من نسخة الطباعة فقط.');
       });
       d.done(function(){row.committeeNum=val(number.value);if(grade)row.previewGrade=val(grade.value);if(subject)row.subject=val(subject.value);
+        if (parent && parent.value) row.emergencyParentUid=parent.value;
         var requestedCount=Number(count.value);
         if(requestedCount===1 && row.requiredMonitorCount===2) signatureDraftRemoveMonitor(row,2);
         else if(requestedCount===2){row.requiredMonitorCount=2;delete row.previewMergedMonitor;}
@@ -4841,6 +4864,7 @@
       var manual=d.input('آخر — الاسم اليدوي','','text',100);
       var assignmentMode=!rows && (name==='inv1Name'||name==='inv2Name')
         ? d.select('إذا كان الاسم مكلفاً في اليوم نفسه',[{value:'swap',label:'تبديل الاسمين (الافتراضي)'},
+          {value:'move',label:'نقل من اللجنة السابقة دون تبديل'},
           {value:'additional',label:'إبقاء التكليف السابق وإضافة تكليف لهذه النسخة'}],'swap') : null;
       var selectedKey=row[key]||'';
       var addingFloor = rows === sheet.model.floorMonitors && !Array.isArray(row.sourceIndexes);
@@ -4902,7 +4926,8 @@
           row.subjectKeys = [val(floorSubject.value)]; row.subjectKey = val(floorSubject.value);
         }
         var additional=assignmentMode && assignmentMode.value==='additional';
-        var swapped=signatureDraftAssign(sheets,{sheet:sheet,row:row,name:name,key:key},person,additional?'additional':'swap');
+        var swapped=signatureDraftAssign(sheets,{sheet:sheet,row:row,name:name,key:key},person,assignmentMode ? assignmentMode.value : 'swap');
+        if (swapped && assignmentMode?.value==='move') return 'نُقل الاسم. راجع مقاعد اللجنة السابقة قبل الاعتماد.';
         if(rows&&!rows.includes(row)) rows.push(row);
         if(additional)return 'أُضيف التكليف دون تبديل سابق في نسخة الطباعة فقط؛ لم يُعتمد داخل النظام.';
         return swapped?'تم تبديل الاسمين تلقائيًا في اليوم نفسه.':'تم تحديث الاسم في نسخة الطباعة فقط.';

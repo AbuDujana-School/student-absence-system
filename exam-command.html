@@ -1356,7 +1356,7 @@
 
   <script src="./exam-command-core.js?v=20261214-science-directory-1"></script>
 <script src="./exam-command-date-utils.js?v=20261212-date-utils-2"></script>
-<script src="./exam-command-rules.js?v=20261221-manager-selected-release-dates-1"></script>
+<script src="./exam-command-rules.js?v=20261227-linked-emergency-rooms-1"></script>
 <script src="./exam-command-viewer.js?v=20261216-committee-overrides-1"></script>
 <script src="./exam-command-reports.js?v=20261218-grade12-paid-print-1"></script>
 <script src="./exam-command-allocation.js?v=20261219-release-independent-fairness-1"></script>
@@ -1374,9 +1374,9 @@
 <script src="./exam-command-floor-monitor-manager.js?v=20261224-floor-monitor-reserve-checklist-1"></script>
 <script src="./exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1"></script>
 <script src="./exam-command-print-gates.js?v=20261214-unconditional-print-2"></script>
-<script src="./exam-command-signature-exception-plan.js?v=20261227-official-approval-1"></script>
+<script src="./exam-command-signature-exception-plan.js?v=20261227-official-approval-2"></script>
 <script src="./assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1"></script>
-<script src="./exam-command-print-center.js?v=20261227-signature-official-approval-2"></script>
+<script src="./exam-command-print-center.js?v=20261227-signature-official-approval-3"></script>
 <script src="./exam-interactive-center.js?v=20261227-center-1"></script>
 <link rel="stylesheet" href="./exam-interactive-center.css?v=20261227-center-1">
 <script>
@@ -2182,7 +2182,7 @@
         if (Array.isArray(parsed.assignments)) {
           const allT = [...state.teachers.omani, ...state.teachers.expat];
           const tById = Object.fromEntries(allT.map(t => [t.id, t]));
-          const activeComms = getActiveCommittees();
+          const activeComms = getActiveCommittees(parsed.assignments);
           const savedByUid = Object.fromEntries(parsed.assignments.map(a => [a.uid, a]));
           state.assignments = activeComms.map(c => {
             const s = savedByUid[c.uid];
@@ -3068,6 +3068,10 @@
         }
         const draft = cloneExamSnapshot(official);
         if (mode === 'new') {
+          const exceptions = (official.assignments || []).filter(item =>
+            String(item.uid).includes(':emergency:') || item.dashboardManualOverride ||
+            item.manualSameDayAssignmentOverrideTeacherIds?.length || item.inv1Manual || item.inv2Manual);
+          if (exceptions.length && !window.confirm('يوجد '+exceptions.length+' لجنة باستثناءات أو مراقبين خارجيين. التوزيع الجديد قد يستبدلها عند اعتماده. هل تريد بدء مسودة جديدة؟')) return false;
           const grade12Uids = new Set(getActiveCommittees()
             .filter(isGrade12CommitteeRecord).map(item => String(item.uid)));
           draft.assignments = (official.assignments || [])
@@ -3781,6 +3785,10 @@
         ...(Array.isArray(state.teachers?.omani) ? state.teachers.omani : []),
         ...(Array.isArray(state.teachers?.expat) ? state.teachers.expat : [])
       ].filter(person => person && person.id && person.name);
+      const baseRows = Array.isArray(state.assignments) ? state.assignments : [];
+      const prepared = planner.prepareEmergencyRooms(payload.originalSheets,payload.editedSheets,baseRows,getRequiredMonitorCount);
+      if (!prepared.ok) return prepared;
+      payload = {...payload,originalSheets:prepared.originalSheets,editedSheets:prepared.editedSheets};
       const collect = rows => planner.collectExistingCommitteeChanges({
         originalSheets:payload.originalSheets,
         editedSheets:payload.editedSheets,
@@ -3789,10 +3797,10 @@
         requiredCount:getRequiredMonitorCount
       });
       const currentRows = Array.isArray(state.assignments) ? state.assignments : [];
-      const collected = collect(currentRows);
+      const collected = collect(currentRows.concat(prepared.added));
       if (!collected.ok) return collected;
       const makePlan = rows => planner.buildPlan({
-        rows,
+        rows:rows.concat(prepared.added),
         teachers,
         changes:collected.changes,
         approveAdditionalDuty:collected.approveAdditionalDuty || [],
@@ -3805,6 +3813,16 @@
         ? makePlan(currentRows)
         : {ok:true,rows:currentRows,changedCommitteeUids:[],exceptionCommitteeUids:[]};
       if (!previewPlan.ok) return previewPlan;
+      // Reject incompatible sole monitors before even opening a local draft.
+      // The full schedule validator runs again on the final staged package.
+      const editedUids = new Set(previewPlan.changedCommitteeUids);
+      for (const row of previewPlan.rows) {
+        if (!editedUids.has(row.uid) || row.dashboardManualOverride?.nationalityOverride === true ||
+            row.adminManualDutyOverrideTeacherIds?.includes(row.inv1?.id)) continue;
+        const nationality = getRequiredMonitorNationality(row);
+        if (nationality && (row.inv1?.externalManual || row.inv1?.nat !== nationality || row.inv1?.nationalityNeedsReview))
+          return {ok:false,reason:'يجب أن يكون المراقب الوحيد '+nationality+' وفق إعداد المرحلة والتاريخ: '+row.committeeLabel};
+      }
 
       // Reuse the existing official edit workspace. Its base revision is the
       // optimistic concurrency boundary; no allocator or parallel persistence
@@ -3917,7 +3935,9 @@
       state.lockedCommittees = nextLocks;
       logAudit(
         'طلب اعتماد استثناءات من كشف المراقبة اليومي',
-        payload.reason.trim() + ' — اللجان: ' + plan.changedCommitteeUids.join('، ') +
+        payload.reason.trim() + ' — اللجان: ' + (plan.audit || []).map(({before,after}) =>
+          before.uid+' ['+[before.inv1Id,before.inv2Id].filter(Boolean).join(',')+'] ← ['+
+          [after.inv1Id,after.inv2Id].filter(Boolean).join(',')+']').join('، ') +
           (plan.exceptionCommitteeUids.length
             ? ' — استثناء تعدد الفترات: ' + plan.exceptionCommitteeUids.join('، ')
             : '') +

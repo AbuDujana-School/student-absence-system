@@ -234,3 +234,65 @@ test('preview adapter rejects a false or mismatched additional-duty approval mar
   assert.equal(isolated.ok,false);
   assert.match(isolated.reason,/لا يوجد تكليف ثانٍ فعلي/);
 });
+
+test('manual external seat is stable across validation, isolated from roster and survives first-seat removal',()=>{
+  const rows=fixtures(), original=preview([rows[0]]), edited=structuredClone(original);
+  Object.assign(edited[0].model.rows[0],{inv2Key:'manual:مراقب خارجي',inv2Name:'مراقب خارجي'});
+  const projected=project(rows,original,edited);
+  const result=build(rows,projected.changes);
+  assert.equal(result.ok,true);
+  const person=result.rows[0].inv2;
+  assert.match(person.id,/^external:sig:/);
+  assert.equal(person.externalScope,'committee-seat');
+  assert.equal(person.externalManual,true);
+  assert.equal(teachers.length,8);
+  assert.equal(rows[0].inv2.id,'b');
+  assert.deepEqual(build(rows,projected.changes).rows[0].inv2,person);
+  const merged=build(result.rows,[change(result.rows[0],person.id,'',1,true)]);
+  assert.deepEqual(merged.rows[0].inv1,person);
+  assert.equal(merged.rows[0].inv2,null);
+});
+test('external entry cannot impersonate a directory teacher or duplicate a hidden same-day seat',()=>{
+  const rows=fixtures();
+  rows[2].inv2={id:'external:old',name:'أحمد سالم',externalManual:true,externalScope:'committee-seat'};
+  const original=preview([rows[0]]);
+  for(const name of ['Fixture A','احمد  سالم','<b>name</b>','x'.repeat(101)]){
+    const edited=structuredClone(original);
+    Object.assign(edited[0].model.rows[0],{inv2Key:'manual:'+name,inv2Name:name});
+    const projected=project(rows,original,edited);
+    assert.equal(build(rows,projected.changes).ok,false,name);
+  }
+});
+
+const {prepareEmergencyRooms,expandEmergencyRooms}=require('../../exam-command-signature-exception-plan.js');
+test('linked emergency committee uses authoritative dates and times, round trips via compact UID',()=>{
+  const rows=fixtures(),original=preview([rows[0]]),edited=structuredClone(original);
+  edited[0].model.rows.push({...edited[0].model.rows[0],sourceUid:'',emergencyParentUid:'7',
+    committeeNum:'27',inv1Key:'id:g',inv1Name:'Fixture g',inv2Key:'',inv2Name:'',requiredMonitorCount:1,startMin:1});
+  const prepared=prepareEmergencyRooms(original,edited,rows.slice(0,2),requiredCount);
+  assert.equal(prepared.ok,true);
+  const full=rows.slice(0,2).concat(prepared.added);
+  const changes=project(full,prepared.originalSheets,prepared.editedSheets);
+  const result=build(full,changes.changes);
+  assert.equal(result.ok,true);
+  assert.equal(result.rows[2].startMin,480);
+  assert.equal(result.rows[2].inv1.id,'g');
+  assert.equal(result.rows[2].dashboardManualOverride.requiredMonitorCount,1);
+  assert.equal(result.rows[2].inv2,null);
+  assert.equal(original[0].model.rows.length,1);
+  const compact=result.rows.map(({uid})=>({uid}));
+  const restored=expandEmergencyRooms(rows.slice(0,2),compact);
+  assert.equal(restored[2].committeeNum,27);
+  assert.equal(restored[2].emergencyParentNumber,'7');
+  assert.equal(restored[2].inv1,undefined);
+  assert.throws(()=>expandEmergencyRooms([rows[1]],compact));
+});
+test('reject forged, overlapping or unlinked emergency rooms',()=>{
+  const rows=fixtures(),original=preview([rows[0]]);
+  for(const patch of [{committeeNum:'9'},{subject:'fake'},{emergencyParentUid:'9'},
+      {committeeNum:'-3'},{inv1Key:''},{sourceUid:'forged'}]){
+    const edited=structuredClone(original);
+    edited[0].model.rows.push({...edited[0].model.rows[0],sourceUid:'',emergencyParentUid:'7',committeeNum:'27',...patch});
+    assert.equal(prepareEmergencyRooms(original,edited,rows,requiredCount).ok,false);
+  }
+});

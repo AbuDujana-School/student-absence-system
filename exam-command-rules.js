@@ -273,7 +273,7 @@ function getRequiredMonitorNationality(committee) {
   return stageId === 'grade9' || stageId === 'تاسع' ? 'عماني' : '';
 }
 
-function getActiveCommittees() {
+function getActiveCommittees(savedRooms = state.assignments) {
   const list = [];
   const stages = Array.isArray(state.examStages) ? state.examStages : ExamConfig.getDefaultStages();
   const schedule = Array.isArray(state.examSchedule) ? state.examSchedule : ExamConfig.getDefaultSchedule();
@@ -374,7 +374,7 @@ function getActiveCommittees() {
       });
     });
   });
-  return list;
+  return globalThis.ExamSignatureExceptionPlan?.expandEmergencyRooms?.(list,savedRooms) || list;
 }
 
 function isGrade12CommitteeRecord(committee) {

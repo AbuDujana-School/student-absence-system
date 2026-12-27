@@ -19,6 +19,16 @@
     row.startMin >= 0 && row.endMin <= 1440 && row.startMin < row.endMin;
   const reject = reason => ({ok:false, reason});
 
+  const normalizedName = name => String(name || '').normalize('NFKC')
+    .replace(/[\u064B-\u065F\u0670\u0640\s]/g,'').replace(/[إأآ]/g,'ا').replace(/ى/g,'ي').toLowerCase();
+  function externalSeat(id,name,directoryNames) {
+    if (!/^external:sig:[a-f0-9-]{36}$/.test(id) || typeof name !== 'string' ||
+        name !== name.trim() || name.length > 100 || !normalizedName(name) ||
+        /[<>\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/.test(name) ||
+        directoryNames.has(normalizedName(name))) return null;
+    return {id,name,nat:'خارجي',subject:'موظف خارجي',externalManual:true,externalScope:'committee-seat'};
+  }
+
   // A baseline includes placement and effective seat policy, not just names.
   // In particular, a popup may not assign a teacher to a different exam by
   // cosmetically editing its date, subject, class or period.
@@ -47,6 +57,9 @@
     const roster = new Map(teachers.map(person => [idOf(person), person]));
     if (rowMap.size !== rows.length || rowMap.has('') || roster.size !== teachers.length || roster.has(''))
       return reject('تعذر التحقق من هويات اللجان أو المعلمين.');
+    const directoryNames = new Set(teachers.map(person=>normalizedName(person.name)));
+    const externalIds = new Set(rows.flatMap(members));
+    const addedExternal = new Set();
     const next = copy(rows);
     const nextMap = new Map(next.map(row => [uidOf(row), row]));
     const affected = new Set(), touched = new Set(), audit = [];
@@ -66,7 +79,7 @@
       const uid = String(before?.uid || '');
       const old = rowMap.get(uid), row = nextMap.get(uid);
       if (!old || touched.has(uid) || !EDITABLE_STAGES.has(String(old.stageId)))
-        return reject('اللجنة خارج نطاق تعديل اللجان الحالية للصفوف 9–11 أو مكررة.');
+        return reject('اللجنة خارج نطاق تعديل اللجان الحالية للصفوف 9–12 أو مكررة.');
       const count = requiredCount(old), current = baseline(old, count);
       if (Object.keys(current).some(key => current[key] !== before[key]))
         return reject('تغيرت اللجنة أو مقاعدها بعد فتح المعاينة.');
@@ -83,10 +96,16 @@
       const originalPeople = new Map(seats.map(slot => [idOf(old[slot]), old[slot]]));
       for (const slot of seats) {
         const id = target[slot + 'Id'];
-        const person = id ? (roster.get(id) || originalPeople.get(id)) : null;
-        if (id && (!person || (!roster.has(id) &&
-            (idOf(old[slot]) !== id || person.externalManual !== true))))
+        let person = id ? (roster.get(id) || originalPeople.get(id)) : null;
+        const typed = target[slot+'ExternalName'];
+        if (typed !== undefined) {
+          if (externalIds.has(id) || roster.has(id) || !(person = externalSeat(id,typed,directoryNames)))
+            return reject('تعذر اعتماد الاسم الخارجي. استخدم الدليل للمعلمين المسجلين وتحقق من الاسم.');
+          externalIds.add(id);
+          addedExternal.add(id);
+        } else if (id && (!person || (!roster.has(id) && person.externalManual !== true))) {
           return reject('المراقب غير مرتبط بمعرف صالح في دليل المعلمين.');
+        }
         row[slot] = person ? copy(person) : null;
         // A hydrated row can carry compact legacy IDs alongside its objects.
         if (Object.hasOwn(row, slot+'Id')) row[slot+'Id'] = id || null;
@@ -113,6 +132,21 @@
         row.adminManualDutyOverrideTeacherIds = row.adminManualDutyOverrideTeacherIds
           .filter(id => oldIds.has(String(id)) && newIds.has(String(id)));
       audit.push({before:current, after:baseline(row, target.requiredCount)});
+    }
+
+    // External IDs belong to seats. A second ID must not conceal a duplicate
+    // external person on the same day, even on a sheet outside this preview.
+    if (addedExternal.size) {
+      const externalDays = new Map();
+      for (const row of next) for (const slot of seats) {
+        const person = row[slot];
+        if (!person?.externalManual) continue;
+        const key = groupKey(normalizedName(person.name),row);
+        const previous = externalDays.get(key);
+        if (previous && (addedExternal.has(previous) || addedExternal.has(person.id)))
+          return reject('تكرر اسم المراقب الخارجي في اليوم نفسه.');
+        externalDays.set(key,person.id);
+      }
     }
 
     // Index once, across the whole approved schedule, not only displayed sheets.
@@ -231,13 +265,23 @@
         if (oldFirst!==idOf(official.inv1) || oldSecond!==idOf(official.inv2) ||
             row.requiredMonitorCount!==count)
           return reject('تغيرت أسماء اللجنة الرسمية منذ فتح المعاينة.');
-        const first = identity(result.inv1Key,result.inv1Name,oldPeople);
-        const second = identity(result.inv2Key,result.inv2Name,oldPeople);
+        const external = {};
+        const editedId = slot => {
+          const key = result[slot+'Key'], name = result[slot+'Name'];
+          if (name && key === 'manual:'+name && root.crypto?.randomUUID) {
+            const retained = oldPeople.find(person=>person.externalManual && person.name===name);
+            if (retained) return retained.id;
+            external[slot+'ExternalName'] = name;
+            return 'external:sig:'+root.crypto.randomUUID();
+          }
+          return identity(key,name,oldPeople);
+        };
+        const first = editedId('inv1'), second = editedId('inv2');
         if (first===null || second===null)
           return reject('لا يمكن اعتماد اسم يدوي دون ربطه بهوية مراقب معتمدة.');
         if (first===oldFirst && second===oldSecond && result.requiredMonitorCount===count) continue;
         changes.push({before:baseline(official,count),
-          after:{inv1Id:first,inv2Id:second,requiredCount:result.requiredMonitorCount},
+          after:{...external,inv1Id:first,inv2Id:second,requiredCount:result.requiredMonitorCount},
           confirmSeatCount:result.requiredMonitorCount!==count});
       }
     }
@@ -284,7 +328,62 @@
     }
     return {ok:true,changes,approveAdditionalDuty};
   }
-  const api = Object.freeze({baseline, buildPlan, collectExistingCommitteeChanges});
+  // An emergency room inherits its exam, time, subject and class from one
+  // real timetable entry. Only its UID is needed by the existing v7 codec.
+  function expandEmergencyRooms(base, saved) {
+    if (!Array.isArray(saved)) return base;
+    const requests = saved.filter(row=>uidOf(row).includes(':emergency:'));
+    if (!requests.length) return base;
+    const byUid = new Map(base.map(row=>[uidOf(row),row]));
+    const result = base.slice();
+    for (const item of requests) {
+      const match = /^(.+):emergency:([1-9]\d{0,3})$/.exec(uidOf(item));
+      const source = match && byUid.get(match[1]);
+      const number = match && Number(match[2]);
+      if (!source || !validTime(source) || !EDITABLE_STAGES.has(source.stageId) ||
+          result.some(row=>uidOf(row)===item.uid || (dayOf(row)===dayOf(source) &&
+            Number(row.committeeNum)===number && row.startMin<source.endMin && source.startMin<row.endMin)))
+        throw new Error('تعذر مطابقة اللجنة الطارئة مع الاختبار أو تكرر رقمها في الوقت نفسه.');
+      const room = {...source,uid:item.uid,committeeNum:number,emergencyParentNumber:source.committeeNum,
+        committeeLabel:'لجنة طارئة '+number+' ('+(source.classLabel || source.grade || source.stageId)+')'};
+      for (const key of ['inv1','inv2','inv1Id','inv2Id','inv1Manual','inv2Manual','dashboardManualOverride',
+        'manualSameDayAssignmentOverrideTeacherIds','adminManualDutyOverrideTeacherIds']) delete room[key];
+      result.push(room);
+    }
+    return result;
+  }
+
+  function prepareEmergencyRooms(originalSheets,editedSheets,rows,requiredCount) {
+    if (!editedSheets.some(sheet=>sheet?.model?.rows?.some?.(row=>row?.emergencyParentUid)))
+      return {ok:true,originalSheets,editedSheets,added:[]};
+    const before=copy(originalSheets), after=copy(editedSheets), requests=[];
+    const byUid=new Map(rows.map(row=>[uidOf(row),row]));
+    for (const [index,sheet] of after.entries()) {
+      const original=before[index];
+      if (!Array.isArray(original?.model?.rows) || !Array.isArray(sheet?.model?.rows))
+        return reject('بيانات صفحة اللجنة الطارئة غير مكتملة.');
+      for (const row of sheet.model.rows) {
+        if (!row.emergencyParentUid) continue;
+        const source=byUid.get(row.emergencyParentUid);
+        const parent=original.model.rows.find(item=>item.sourceUid===row.emergencyParentUid);
+        if (row.sourceUid || !source || !parent || uidOf(source).includes(':emergency:') ||
+            dayOf(source)!==dayOf(sheet) || row.previewGrade!==parent.previewGrade ||
+            row.subject!==parent.subject || !/^[1-9]\d{0,3}$/.test(String(row.committeeNum)) ||
+            !row.inv1Key || (row.requiredMonitorCount===2 && !row.inv2Key))
+          return reject('اختر اختبار اللجنة الطارئة من الكشف نفسه وأكمل رقم اللجنة ومقاعدها.');
+        row.sourceUid=uidOf(source)+':emergency:'+row.committeeNum;
+        requests.push({uid:row.sourceUid});
+        original.model.rows.push({...row,inv1Name:'',inv2Name:'',inv1Key:'',inv2Key:'',
+          requiredMonitorCount:requiredCount({...source,dashboardManualOverride:null})});
+      }
+    }
+    try {
+      const added=expandEmergencyRooms(rows,requests).slice(rows.length);
+      return {ok:true,originalSheets:before,editedSheets:after,added};
+    } catch (error) { return reject(error.message); }
+  }
+
+  const api = Object.freeze({expandEmergencyRooms,prepareEmergencyRooms,baseline, buildPlan, collectExistingCommitteeChanges});
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.ExamSignatureExceptionPlan = api;
 })(typeof window === 'undefined' ? globalThis : window);

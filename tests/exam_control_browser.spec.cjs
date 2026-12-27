@@ -27436,3 +27436,75 @@ test.describe("mobile daily signature preview from home viewer route", () => {
     });
   }
 });
+
+test("daily signature approval persists a linked emergency room with an external monitor and counted school hours",async ({page})=>{
+  test.setTimeout(120000);
+  const payload = buildDutySwapFixture();
+  payload.monitorCountByStageDate = { "grade9|2026/12/20":1, "grade9|2026/12/21":1 };
+  payload.distributionDirty = false;
+  payload.assignments = [
+    { uid:"duty-day-one_c1", inv1Id:"duty-swap-teacher-1", inv2Id:null },
+    { uid:"duty-day-two_c1", inv1Id:"duty-swap-teacher-3", inv2Id:null }
+  ];
+  const calls = await openExam(page,{role:"admin",payload,workspaceMode:false});
+  await expectExamBootComplete(page);
+  const before = await page.evaluate(() => ({
+    version:Number(state.distributionVersion || 0),
+    revision:window.ExamDistributionWorkspace.revision,
+    canApprove:window.ExamDistributionWorkspace.canApplySignaturePreview
+  }));
+  expect(before.canApprove).toBe(true);
+  const savesBefore = calls.filter(call=>call.action==="save_state").length;
+
+  await page.locator("#btn-print-menu").click();
+  await page.locator("#official-print-date-mode").selectOption("single");
+  await page.evaluate(() => window.ExamOfficialPrintCenter.refreshDateOptions());
+  await page.locator('[data-wa-date="2026/12/20"]').click();
+  const popupPromise = page.waitForEvent("popup");
+  await page.locator('[data-official-preview-kind="signature"]').click();
+  const popup = await popupPromise;
+  const doc = popup.locator("#official-exam-print-root");
+  const slot = doc.locator('[data-sig-field="committee1"][data-sig-sheet="0"][data-sig-index="0"]');
+  await expect(slot).toHaveText("معلم تبديل 1");
+  const editor = popup.locator("#signature-editor");
+  const apply=()=>editor.getByRole("button",{name:"تطبيق",exact:true}).click();
+  await popup.getByRole("button",{name:"إضافة لجنة",exact:true}).click();
+  await editor.getByLabel("رقم اللجنة").fill("27");
+  await editor.getByLabel("ربط اللجنة الطارئة").selectOption("duty-day-one_c1");
+  await apply();
+  await doc.locator('[data-sig-field="committee1"][data-sig-index="1"]').click();
+  await editor.locator("select[size]").selectOption("id:duty-swap-teacher-9");
+  await apply();
+  await doc.locator('[data-sig-field="committee2"][data-sig-index="1"]').click();
+  await editor.locator("select[size]").selectOption("manual-option");
+  await editor.getByLabel("آخر — الاسم اليدوي").fill("مراقب خارجي تجريبي");
+  await apply();
+  popup.on("dialog",async dialog=>{
+    if(dialog.type()==="prompt") await dialog.accept("اعتذار مراقب واستبداله بقرار إداري");
+    else if(dialog.type()==="confirm") await dialog.accept();
+    else await dialog.dismiss();
+  });
+  const approveButton = popup.locator("#signature-approve-official");
+  await expect(approveButton).toBeVisible();
+  await approveButton.click();
+  const status = popup.locator("#signature-edit-status");
+  await expect(status).toContainText("تم الاعتماد رسمياً",{timeout:30000});
+  await expect(approveButton).toHaveText("تم الاعتماد رسمياً",{timeout:30000});
+  const result=await page.evaluate(()=>{
+    const saved=StorageManager.serializeCore();
+    const room=saved.assignments.find(item=>item.uid==="duty-day-one_c1:emergency:27");
+    const stats=state.coreTeacherStats.find(item=>item.id==="duty-swap-teacher-9");
+    return {room,hours:stats?.hours,teacherCount:state.teachers.omani.length+state.teachers.expat.length,
+      restored:StorageManager.hydrateCore(JSON.parse(JSON.stringify(saved)),{skipReleaseOptimization:true})};
+  });
+  expect(result.room.inv1Id).toBe("duty-swap-teacher-9");
+  expect(result.room.inv2Manual.name).toBe("مراقب خارجي تجريبي");
+  expect(result.teacherCount).toBe(10);
+  expect(result.hours).toBe(2);
+  expect(result.restored).toBe(true);
+  expect(calls.filter(call=>call.action==="save_state").length).toBeGreaterThan(savesBefore);
+  await popup.close();
+  const restored=await openOfficialPreviewPopup(page,"signature");
+  await expect(restored.locator('[data-sig-field="committee2"][data-sig-index="1"]')).toHaveText("مراقب خارجي تجريبي");
+  await restored.close();
+});
