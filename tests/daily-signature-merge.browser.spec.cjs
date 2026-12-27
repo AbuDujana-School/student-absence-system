@@ -10,8 +10,19 @@ test('signature draft removal merges seats, grows duties, and exports the curren
   expect(source.includes(hook)).toBe(true);
   const script = source.slice(0, source.indexOf(hook)) +
     'root.signatureTest = { signatureDraftHtml, installSignatureEditor, printCss, createSignatureDocx };\n})(window);';
-  await page.route('**/*', route => route.abort());
-  await page.setContent('<!doctype html><html dir="rtl"><head></head><body><div id="official-preview-toolbar"><strong>كشف</strong></div><main id="official-exam-print-root"></main></body></html>');
+  const fixtureUrl = 'https://signature-fixture.invalid/preview';
+  await page.route('**/*', async route => {
+    const url = new URL(route.request().url());
+    if (url.href === fixtureUrl) {
+      return route.fulfill({contentType:'text/html',body:'<!doctype html><html dir="rtl"><head></head><body><div id="official-preview-toolbar"><strong>كشف</strong></div><main id="official-exam-print-root"></main></body></html>'});
+    }
+    if (url.origin === 'https://signature-fixture.invalid' &&
+        /^\/assets\/fonts\/noto-sans-arabic\/noto-sans-arabic-(arabic|latin)-(500|600|700|800)-normal\.woff2$/.test(url.pathname)) {
+      return route.fulfill({contentType:'font/woff2',path:path.join(__dirname,'..',url.pathname.slice(1))});
+    }
+    return route.abort();
+  });
+  await page.goto(fixtureUrl);
   await page.addScriptTag({ content:script });
   await page.evaluate(() => {
     const row = (number, first, second) => ({ committeeNum:String(number),previewGrade:'10/1',subject:'اختبار',requiredMonitorCount:2,inv1Name:first,inv2Name:second,inv1Key:'id:'+first,inv2Key:'id:'+second });
@@ -23,7 +34,7 @@ test('signature draft removal merges seats, grows duties, and exports the curren
     const root = document.getElementById('official-exam-print-root');
     document.body.classList.add('exam-official-print-mode');
     const stylesheet = document.createElement('style');
-    stylesheet.textContent = '@page{size:A4 portrait;margin:9mm 10mm;}@media print{#official-preview-toolbar{display:none!important}}' + signatureTest.printCss();
+    stylesheet.textContent = '@page{size:A4 portrait;margin:9mm 10mm;}@media print{#official-preview-toolbar{display:none!important}}' + signatureTest.printCss() + '@media screen{#official-exam-print-root{display:block!important;width:210mm!important;min-height:297mm!important;max-width:none!important}}';
     document.head.appendChild(stylesheet);
     root.innerHTML = signatureTest.signatureDraftHtml(draft.sheets);
     signatureTest.installSignatureEditor(window,root,draft,()=>{});
@@ -59,6 +70,7 @@ test('signature draft removal merges seats, grows duties, and exports the curren
     await expect(rows).toHaveCount(14);
     await expect(rows.first().locator('..').locator('.floor-index')).toHaveText('1');
   }
+  await page.evaluate(() => document.fonts.ready);
   const inspection = await root.evaluate(node => ({
     pages:[...node.querySelectorAll('.os-page')].map(p=>({height:p.clientHeight,bottom:p.getBoundingClientRect().bottom,content:Math.max(...[...p.querySelectorAll('table')].map(t=>t.getBoundingClientRect().bottom))})),
     duties:[...node.querySelectorAll('.floor-duty-row')].map(r=>({height:r.getBoundingClientRect().height,mm:Number(r.dataset.reserveRowHeightMm||r.dataset.floorRowHeightMm)})),
