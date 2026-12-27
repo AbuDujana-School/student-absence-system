@@ -1161,11 +1161,14 @@
       ensureFloorGroup(savedPeriodId, savedSubjectKey, matchingRecords, label);
     });
     (Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [])
-      .filter(function (item) {
+      .map(function (item,index) { return {item:item,index:index}; })
+      .filter(function (entry) {
+        var item = entry.item;
         return dateKey(item.date) === date &&
           (periodId === undefined || val(item.periodId) === String(periodId || ''));
       })
-      .forEach(function (item) {
+      .forEach(function (entry) {
+        var item = entry.item, sourceIndex = entry.index;
         var currentPeriodId = val(item.periodId);
         var periodRecords = scheduledOnDate.filter(function (record) {
           return resolvedPeriod(record) === currentPeriodId &&
@@ -1181,30 +1184,52 @@
           ? { id:'manual-floor:' + String(item.displayName).trim().toLocaleLowerCase('ar'), name:String(item.displayName).trim() }
           : maps.byId.get(String(item.teacherId || ''));
         if (!person) return;
-        if (!group.names.some(function (entry) { return entry.id === String(person.id); })) {
-          group.names.push({ id:String(person.id), name:person.name });
+        var groupedPerson = group.names.find(function (entry) { return entry.id === String(person.id); });
+        if (!groupedPerson) {
+          groupedPerson = {id:String(person.id),name:person.name,sourceIndexes:[],subjectKeys:[]};
+          group.names.push(groupedPerson);
         }
+        groupedPerson.sourceIndexes.push(sourceIndex);
+        if (subjectKey && !groupedPerson.subjectKeys.includes(subjectKey)) groupedPerson.subjectKeys.push(subjectKey);
       });
     // List each person once per period (deduplicating subject groups), while
-    // retaining a second legitimate assignment on a different period.
-    var seenFloorMonitorSlots = new Set();
+    // retaining exact source-ledger positions for an approved edit from the
+    // interactive signature preview.
+    var floorByPeriod = new Map();
     floorGroups.forEach(function (group) {
       group.names.forEach(function (person) {
         var identity = String(person.id || person.name || '').trim();
         var slotKey = identity + '|' + String(group.periodId || '');
-        if (!identity || seenFloorMonitorSlots.has(slotKey)) return;
-        seenFloorMonitorSlots.add(slotKey);
-        floorMonitors.push({ name:person.name, periodId:group.periodId, periodLabel:group.label });
-        if (includePreviewIdentity) floorMonitors[floorMonitors.length-1].key = 'id:' + person.id;
+        if (!identity) return;
+        var output = floorByPeriod.get(slotKey);
+        if (!output) {
+          output = {name:person.name,periodId:group.periodId,periodLabel:group.label,
+            sourceIndexes:[],subjectKeys:[]};
+          floorByPeriod.set(slotKey,output);
+        }
+        (person.sourceIndexes || []).forEach(function(index) {
+          if (!output.sourceIndexes.includes(index)) output.sourceIndexes.push(index);
+        });
+        (person.subjectKeys || []).forEach(function(key) {
+          if (key && !output.subjectKeys.includes(key)) output.subjectKeys.push(key);
+        });
       });
+    });
+    floorByPeriod.forEach(function(item) {
+      floorMonitors.push(item);
+      if (includePreviewIdentity) floorMonitors[floorMonitors.length-1].key = 'id:' +
+        String(item.sourceIndexes.length ? state.floorMonitorAssignments[item.sourceIndexes[0]]?.teacherId || '' : '');
     });
     var reserveTeachers = [], seenReserveSlots = new Set();
     (Array.isArray(state.reserveTeacherAssignments) ? state.reserveTeacherAssignments : [])
-      .filter(function (item) {
+      .map(function (item,index) { return {item:item,index:index}; })
+      .filter(function (entry) {
+        var item = entry.item;
         return item && dateKey(item.date) === date &&
           (periodId === undefined || val(item.periodId) === String(periodId || ''));
       })
-      .forEach(function (item) {
+      .forEach(function (entry) {
+        var item = entry.item, sourceIndex = entry.index;
         var currentPeriodId = val(item.periodId);
         var periodRecords = scheduledOnDate.filter(function (record) {
           return resolvedPeriod(record) === currentPeriodId;
@@ -1229,8 +1254,15 @@
         var slotKey = identity + '|' + currentPeriodId;
         if (!identity || seenReserveSlots.has(slotKey)) return;
         seenReserveSlots.add(slotKey);
-        reserveTeachers.push({ name:val(person.name), periodId:currentPeriodId });
-        if (includePreviewIdentity) reserveTeachers[reserveTeachers.length-1].key = personKey(person);
+        var output = reserveTeachers.find(function(existing) {
+          return existing.periodId === currentPeriodId && existing.key === personKey(person);
+        });
+        if (!output) {
+          output = {name:val(person.name),periodId:currentPeriodId,sourceIndexes:[]};
+          if (includePreviewIdentity) output.key = personKey(person);
+          reserveTeachers.push(output);
+        }
+        output.sourceIndexes.push(sourceIndex);
       });
     var monitorNames = new Set();
     rows.forEach(function (x) { [x.inv1Key,x.inv2Key].forEach(function (key) { if (val(key)) monitorNames.add(val(key)); }); });
