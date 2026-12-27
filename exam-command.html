@@ -5839,11 +5839,16 @@
         audit:Array.isArray(state.auditLog)?state.auditLog.slice():[],
         // Roll back every live component staged by the signature preview if
         // the mandatory local checkpoint fails before the cloud commit.
-        assignments:cloneExamSnapshot(officialAssignments),
-        lockedCommittees:cloneExamSnapshot(examDistributionWorkspace.officialSnapshot?.lockedCommittees || {}),
+        assignments:cloneExamSnapshot(
+          examOfficialStateIdentity?.assignments ?? officialAssignments
+        ),
+        lockedCommittees:cloneExamSnapshot(
+          examOfficialStateIdentity?.lockedCommittees ??
+          examDistributionWorkspace.officialSnapshot?.lockedCommittees ?? {}
+        ),
         specialCommittee:cloneExamSnapshot(
-          examDistributionWorkspace.officialSnapshot?.specialCommittee ??
-          examOfficialStateIdentity?.specialCommittee ?? state.specialCommittee
+          examOfficialStateIdentity?.specialCommittee ??
+          examDistributionWorkspace.officialSnapshot?.specialCommittee ?? state.specialCommittee
         ),
         independentLedgers:cloneExamIndependentLedgers(
           activeEditWorkspace?.independentLedgersBase || examDistributionWorkspace.officialLedgers ||
@@ -5883,6 +5888,7 @@
         }
         setLiveExamIndependentLedgers(previous.independentLedgers);
         recomputeDerivedState({skipReleaseOptimization:true});
+        captureExamOfficialStateIdentity();
         return {ok:false,reason:'تعذر حفظ نقطة الاسترداد المحلية؛ أُعيدت المقاعد واللجنة الخاصة وسجلات الاحتياط ومراقبي الدور إلى النسخة الرسمية، ولم يُعتمد أي تعديل.'};
       }
       const committed=await commitExamDistributionWorkspace();
