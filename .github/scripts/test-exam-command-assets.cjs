@@ -291,6 +291,12 @@ assert.ok(specialCommittee.includes("function planSignaturePreviewChanges") &&
 assert.ok(specialCommittee.includes("Number(after.requiredMonitorCount) !== Number(current.monitorCount)") &&
   specialCommittee.includes("يمكن اعتماد تغيير أسماء مراقبي اللجنة الخاصة فقط"),
   'Official signature approval must reject special committee seat-count and structural edits that are not part of the supported transaction');
+assert.ok(html.includes("specialCommittee:cloneExamSnapshot(") &&
+  html.includes("assignments:cloneExamSnapshot(officialAssignments)") &&
+  html.includes("activeEditWorkspace.independentLedgers=cloneExamIndependentLedgers(previous.independentLedgers)") &&
+  html.includes("state.specialCommittee=cloneExamSnapshot(previous.specialCommittee)") &&
+  html.includes("setLiveExamIndependentLedgers(previous.independentLedgers)"),
+  'A failed local approval checkpoint must restore the official committee assignments, special committee and independent reserve/floor ledgers together');
 const arabicHarakatNormalizer = String.raw`.replace(/[\u064B-\u065F\u0670\u0640]/g, '')`;
 const whitespaceNormalizer = String.raw`.replace(/\s+/g, ' ')`;
 assert.ok(html.includes(arabicHarakatNormalizer) && html.includes(whitespaceNormalizer),
