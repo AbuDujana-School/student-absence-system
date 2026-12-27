@@ -3517,6 +3517,195 @@
       return approveExamDistributionEditsInternal();
     }
 
+    function collectDailySignatureIndependentLedgerEdits(originalSheets, editedSheets, teachers) {
+      const reject = reason => ({ok:false,reason});
+      const base = getOfficialExamIndependentLedgers();
+      const next = cloneExamIndependentLedgers(base);
+      const teacherById = new Map((Array.isArray(teachers) ? teachers : [])
+        .filter(item => item?.id && item?.name).map(item => [String(item.id),item]));
+      const reserveChecks = new Map(), floorChecks = new Map();
+      const reserveRemoved = new Set(), floorRemoved = new Set();
+      const reserveChanged = new Map(), floorChanged = new Map();
+      const reserveAdded = [], floorAdded = [];
+      const originalReserve = base.reserveTeacherAssignments;
+      const originalFloor = base.floorMonitorAssignments;
+      const normalizeId = key => /^id:(.+)$/.exec(String(key || ''))?.[1] || '';
+      const normalizeDate = value => String(value || '').slice(0,10).replace(/-/g,'/');
+      const same = (a,b) => canonicalExamJson(a) === canonicalExamJson(b);
+      const addCheck = (map, date, periodId, subjectKey, teacherId) => {
+        const key = [date,periodId,subjectKey || ''].join('|');
+        if (!map.has(key)) map.set(key,{date,periodId,subjectKey:subjectKey || '',teacherIds:new Set()});
+        map.get(key).teacherIds.add(String(teacherId));
+      };
+      if (!Array.isArray(originalSheets) || !Array.isArray(editedSheets) ||
+          originalSheets.length !== editedSheets.length || !originalSheets.length) {
+        return reject('لا يمكن اعتماد إضافة أو حذف صفحة أو كشف من داخل معاينة الطباعة. اعتمد التعديلات على اللجان الحالية فقط.');
+      }
+      const sheetFields = ['date','scope','periodId','period','title','term','country','ministry','school','range'];
+      for (let sheetIndex=0;sheetIndex<originalSheets.length;sheetIndex++) {
+        const original = originalSheets[sheetIndex], edited = editedSheets[sheetIndex];
+        if (!original || !edited || sheetFields.some(key => String(original[key] ?? '') !== String(edited[key] ?? '')) ||
+            String(original.model?.day || '') !== String(edited.model?.day || '')) {
+          return reject('تغيير عناوين الكشف أو التاريخ أو الفترة يخص نسخة الطباعة فقط. أعد بيانات الكشف الأصلية قبل الاعتماد الرسمي.');
+        }
+        const originalCore = Array.isArray(original.model?.rows) ? original.model.rows : [];
+        const editedCore = Array.isArray(edited.model?.rows) ? edited.model.rows : [];
+        if (originalCore.length !== editedCore.length) {
+          return reject('إضافة أو حذف لجنة من المعاينة لا يمكن اعتمادها على أنها لجنة رسمية؛ يجب أن تكون ضمن جدول الاختبارات المعتمد.');
+        }
+        const editedByUid = new Map(editedCore.map(row => [String(row?.sourceUid || ''),row]));
+        for (const row of originalCore) {
+          const uid = String(row?.sourceUid || '');
+          const updated = editedByUid.get(uid);
+          if (!uid || !updated || String(updated.committeeNum || '') !== String(row.committeeNum || '') ||
+              String(updated.previewGrade || '') !== String(row.previewGrade || '') ||
+              String(updated.subject || '') !== String(row.subject || '')) {
+            return reject('تغيير بيانات اللجنة أو الصف أو المادة أو حذفها من المعاينة غير مدعوم في الاعتماد الرسمي الحالي؛ لم نحفظ أي جزء.');
+          }
+        }
+        const originalSpecial = Array.isArray(original.model?.specialRows) ? original.model.specialRows : [];
+        const editedSpecial = Array.isArray(edited.model?.specialRows) ? edited.model.specialRows : [];
+        if (!same(originalSpecial,editedSpecial)) {
+          return reject('تعديلات اللجنة الخاصة أو إضافة لجان طارئة لم تُربط بعد بمسار اعتمادها الرسمي. لم نحفظ أي جزء من المعاينة.');
+        }
+
+        const processLedger = (kind, originalRows, editedRows) => {
+          const isReserve = kind === 'reserveTeachers';
+          const ledger = isReserve ? originalReserve : originalFloor;
+          const referenced = new Set();
+          const originalByIndex = new Map();
+          for (const row of originalRows) {
+            const indexes = Array.isArray(row?.sourceIndexes) ? row.sourceIndexes : [];
+            for (const rawIndex of indexes) {
+              const index = Number(rawIndex);
+              if (!Number.isSafeInteger(index) || index < 0 || index >= ledger.length ||
+                  originalByIndex.has(index)) return reject('تعذر مطابقة أحد سجلات الاحتياط أو مراقبي الدور مع مصدره الأصلي.');
+              originalByIndex.set(index,row);
+            }
+          }
+          const processRows = [];
+          for (const row of editedRows) {
+            const indexes = Array.isArray(row?.sourceIndexes) ? row.sourceIndexes.map(Number) : [];
+            const teacherId = normalizeId(row?.key);
+            const name = String(row?.name || '').trim();
+            if (!indexes.length) {
+              if (!teacherId && !name) continue;
+              const teacher = teacherById.get(teacherId);
+              if (!teacher || teacher.name !== name) {
+                return reject('اعتماد إضافة الاحتياط ومراقبي الدور يتطلب اختيار معلم مسجل في الدليل؛ الأسماء اليدوية تبقى في نسخة الطباعة أو تُدار من السجل المستقل.');
+              }
+              if (isReserve) {
+                const periodId = String(row.periodId || edited.periodId || '');
+                if (!periodId) return reject('لم يتم تحديد فترة سجل الاحتياط المضاف.');
+                reserveAdded.push({date:normalizeDate(edited.date),periodId,teacherId,displayName:teacher.name,manualOnly:false});
+                addCheck(reserveChecks,normalizeDate(edited.date),periodId,'',teacherId);
+              } else {
+                const subjectKey = String(row.subjectKey || row.subjectKeys?.[0] || '');
+                const subjectValid = (edited.floorSubjects || []).some(item =>
+                  normalizeDate(item.date) === normalizeDate(edited.date) &&
+                  String(item.periodId || '') === String(edited.periodId || '') &&
+                  String(item.subjectKey || '') === subjectKey
+                );
+                if (!subjectKey || !subjectValid) return reject('اختر مادة أو مجموعة اختبار فعلية من الجدول لمراقب الدور الجديد.');
+                const periodId = String(row.periodId || edited.periodId || '');
+                if (!periodId) return reject('لم يتم تحديد فترة مراقب الدور المضاف.');
+                floorAdded.push({date:normalizeDate(edited.date),periodId,subjectKey,teacherId,manualOnly:false});
+                addCheck(floorChecks,normalizeDate(edited.date),periodId,subjectKey,teacherId);
+              }
+              continue;
+            }
+            if (indexes.some(index => !Number.isSafeInteger(index) || !originalByIndex.has(index) || referenced.has(index))) {
+              return reject('تغير ربط أحد أسماء الاحتياط أو مراقبي الدور بمصدره الأصلي؛ أوقفنا الاعتماد حتى لا يتغير سجل آخر بالخطأ.');
+            }
+            const oldRow = originalByIndex.get(indexes[0]);
+            if (indexes.some(index => originalByIndex.get(index) !== oldRow)) {
+              return reject('تعذر مطابقة الأسماء المجمعة في السجل المستقل؛ لم يتم حفظ أي تغيير.');
+            }
+            const oldKey = String(oldRow.key || ''), oldName = String(oldRow.name || '');
+            if (!indexes.every(index => {
+              const item = ledger[index];
+              return item && normalizeDate(item.date) === normalizeDate(original.date) &&
+                String(item.periodId || '') === String(original.periodId || '') &&
+                String(item.teacherId || '') === normalizeId(oldKey);
+            })) return reject('اختلفت بيانات مصدر سجل الاحتياط أو مراقب الدور عن المعاينة الأصلية؛ افتح كشفاً حديثاً قبل الاعتماد.');
+            indexes.forEach(index => referenced.add(index));
+            if (!teacherId || !name) {
+              indexes.forEach(index => (isReserve ? reserveRemoved : floorRemoved).add(index));
+              continue;
+            }
+            if (teacherId !== normalizeId(oldKey) || name !== oldName) {
+              const teacher = teacherById.get(teacherId);
+              if (!teacher || teacher.name !== name) {
+                return reject('اعتماد استبدال مراقب في سجل مستقل يتطلب اختيار معلم مسجل في دليل المدرسة.');
+              }
+              indexes.forEach(index => {
+                const previous = ledger[index];
+                const updated = {...previous,teacherId};
+                if (isReserve) {
+                  updated.displayName = teacher.name;
+                  updated.manualOnly = false;
+                  reserveChanged.set(index,updated);
+                } else {
+                  delete updated.displayName;
+                  updated.manualOnly = false;
+                  floorChanged.set(index,updated);
+                  addCheck(floorChecks,normalizeDate(updated.date),String(updated.periodId || ''),
+                    String(updated.subjectKey || ''),teacherId);
+                }
+              });
+              if (isReserve) addCheck(reserveChecks,normalizeDate(ledger[indexes[0]].date),
+                String(ledger[indexes[0]].periodId || ''),'',teacherId);
+            }
+          }
+          for (const index of originalByIndex.keys()) {
+            if (!referenced.has(index)) (isReserve ? reserveRemoved : floorRemoved).add(index);
+          }
+          return {ok:true};
+        };
+        const reserveResult = processLedger('reserveTeachers',
+          Array.isArray(original.model?.reserveTeachers) ? original.model.reserveTeachers : [],
+          Array.isArray(edited.model?.reserveTeachers) ? edited.model.reserveTeachers : []);
+        if (!reserveResult.ok) return reserveResult;
+        const floorResult = processLedger('floorMonitors',
+          Array.isArray(original.model?.floorMonitors) ? original.model.floorMonitors : [],
+          Array.isArray(edited.model?.floorMonitors) ? edited.model.floorMonitors : []);
+        if (!floorResult.ok) return floorResult;
+      }
+      next.reserveTeacherAssignments = originalReserve
+        .filter((_,index) => !reserveRemoved.has(index))
+        .map((item,index) => item);
+      // Apply replacements by looking up the original source indexes, then append additions.
+      next.reserveTeacherAssignments = originalReserve.flatMap((item,index) => {
+        if (reserveRemoved.has(index)) return [];
+        return [reserveChanged.get(index) || item];
+      }).concat(reserveAdded);
+      next.floorMonitorAssignments = originalFloor.flatMap((item,index) => {
+        if (floorRemoved.has(index)) return [];
+        return [floorChanged.get(index) || item];
+      }).concat(floorAdded);
+      const changed = !same(next,base);
+      if (!changed) return {ok:true,ledgers:base,changed:false,reserveChecks:[],floorChecks:[]};
+      for (const check of reserveChecks.values()) {
+        if (typeof window.ExamReserveManagerAPI?.validatePreviewSelection !== 'function' ||
+            !window.ExamReserveManagerAPI.validatePreviewSelection(
+              check.date,check.periodId,[...check.teacherIds],next
+            )) return reject('تعذر التحقق من أهلية أحد الأسماء الجديدة في الاحتياط وفق قواعد النظام الحالية. لم يُعتمد أي جزء.');
+      }
+      for (const check of floorChecks.values()) {
+        if (typeof window.ExamFloorMonitorManagerAPI?.validatePreviewSelection !== 'function' ||
+            !window.ExamFloorMonitorManagerAPI.validatePreviewSelection(
+              check.date,check.periodId,check.subjectKey,[...check.teacherIds],next
+            )) return reject('تعذر التحقق من أهلية أحد الأسماء الجديدة لمراقبة الدور وفق قيود الجدول والسجلات الحالية. لم يُعتمد أي جزء.');
+      }
+      const allowed = validWorkspaceIndependentLedgers(next,examDistributionWorkspace.officialSnapshot);
+      if (!allowed) return reject('لم تجتز السجلات المستقلة فحوص سلامة البنية والجدول؛ لم نعتمد أي تغيير.');
+      return {
+        ok:true,ledgers:next,changed:true,
+        reserveChecks:[...reserveChecks.values()].map(item=>({...item,teacherIds:[...item.teacherIds]})),
+        floorChecks:[...floorChecks.values()].map(item=>({...item,teacherIds:[...item.teacherIds]}))
+      };
+    }
+
     function canApplyDailySignaturePreview() {
       return examCloudAccess?.canManage === true &&
         examCloudAccess?.isGeneralAdmin === true &&
@@ -3530,6 +3719,21 @@
         Number(state.distributionVersion || 0) ===
           Number(examDistributionWorkspace.officialSnapshot?.distributionVersion || 0) &&
         isExamOfficialStateIdentityCurrent();
+    }
+
+    function stageDailySignatureIndependentLedgers(value) {
+      const active = getActiveExamWorkspace();
+      if (examDistributionWorkspace.activeMode !== 'edit' || !active ||
+          !canApplyDailySignaturePreview() && !(
+            examCloudAccess?.canManage === true && examCloudAccess?.isGeneralAdmin === true &&
+            examDistributionWorkspace.activeMode === 'edit' && !examCloudConflict
+          )) return false;
+      const ledgers = cloneExamIndependentLedgers(value);
+      if (!validWorkspaceIndependentLedgers(ledgers,active.payload)) return false;
+      active.independentLedgers = cloneExamIndependentLedgers(ledgers);
+      setLiveExamIndependentLedgers(ledgers);
+      active.updatedAt = new Date().toISOString();
+      return true;
     }
 
     async function approveDailySignaturePreview(payload = {}) {
@@ -3650,6 +3854,7 @@
       get revision() { return Number(examCloudRevision) || 0; },
       get canApplySignaturePreview() { return canApplyDailySignaturePreview(); },
       applySignaturePreview: approveDailySignaturePreview,
+      stageSignatureIndependentLedgers:stageDailySignatureIndependentLedgers,
       get canApproveOfficialEdit() {
         return examDistributionWorkspace.activeMode === 'edit' &&
           examCloudAccess?.canManage === true &&
