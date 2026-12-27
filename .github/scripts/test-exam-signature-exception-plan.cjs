@@ -174,7 +174,7 @@ test('preview adapter rejects cosmetic date/class changes, new rows and duplicat
     x=>x[0].model.rows.push({...x[0].model.rows[0],sourceUid:'new'}),
     x=>x.push(structuredClone(x[0])),
     x=>x[0].model.rows[1].sourceUid=x[0].model.rows[0].sourceUid,
-    x=>x[0].model.specialRows.push({name:'fixture',key:'id:a'}),
+
     x=>x[0].model.rows[0].inv1Name='typed label'
   ];
   for(const edit of edits){
@@ -182,6 +182,11 @@ test('preview adapter rejects cosmetic date/class changes, new rows and duplicat
     edit(altered);
     assert.equal(project(rows,original,altered).ok,false);
   }
+  const specialPreview=structuredClone(original);
+  specialPreview[0].model.specialRows.push({sourceSpecialUid:'special-fixture',inv1Key:'id:a',inv1Name:'Fixture a'});
+  const specialChanges=project(rows,original,specialPreview);
+  assert.equal(specialChanges.ok,true);
+  assert.deepEqual(specialChanges.changes,[]);
 });
 test('preview adapter rejects a changed authoritative assignment even on unchanged displayed row',()=>{
   const rows=fixtures(),original=preview(rows.slice(0,2)),edited=structuredClone(original);
