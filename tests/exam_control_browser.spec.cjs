@@ -26935,6 +26935,179 @@ test("daily signature preview can approve an ordinary committee change through t
   await officialPopup.close();
 });
 
+test("daily signature preview atomically approves special-committee seat edits and updates linked reporting", async ({page}) => {
+  test.setTimeout(120000);
+  const payload = buildDutySwapFixture();
+  payload.monitorCountByStageDate = { "grade9|2026/12/20":1, "grade9|2026/12/21":1 };
+  payload.monitorNationalityByStageDate = {};
+  payload.distributionDirty = false;
+  payload.assignments = [
+    {uid:"duty-day-one_c1",inv1Id:"duty-swap-teacher-1",inv2Id:null},
+    {uid:"duty-day-two_c1",inv1Id:"duty-swap-teacher-3",inv2Id:null}
+  ];
+  payload.specialCommittee = {
+    enabled:true,
+    monitorCount:1,
+    stageIds:["grade9"],
+    assignments:[{
+      uid:"special_20261220_grade9_480_600",
+      date:"2026/12/20",
+      day:"الأحد",
+      start:"08:00",
+      end:"10:00",
+      startMin:480,
+      endMin:600,
+      actualMinutes:120,
+      hours:2,
+      segments:[{startMin:480,endMin:600,start:"08:00",end:"10:00"}],
+      periodId:"special-session",
+      stageIds:["grade9"],
+      inv1Id:"duty-swap-teacher-6",
+      inv2Id:"",
+      inv1Manual:true,
+      inv2Manual:false
+    }]
+  };
+  const calls = await openExam(page,{role:"admin",payload,workspaceMode:false});
+  await expectExamBootComplete(page);
+  const before = await page.evaluate(() => ({
+    version:Number(state.distributionVersion||0),
+    revision:window.ExamDistributionWorkspace.revision,
+    assignedId:state.specialCommittee.assignments[0]?.inv1Id || ""
+  }));
+  expect(before.assignedId).toBe("duty-swap-teacher-6");
+
+  await page.locator("#btn-print-menu").click();
+  await page.locator("#official-print-date-mode").selectOption("single");
+  await page.evaluate(() => window.ExamOfficialPrintCenter.refreshDateOptions());
+  await page.locator('[data-wa-date="2026/12/20"]').click();
+  const popupPromise = page.waitForEvent("popup");
+  await page.locator('[data-official-preview-kind="signature"]').click();
+  const popup = await popupPromise;
+  const specialSlot = popup.locator('[data-sig-field="special1"][data-sig-sheet="0"][data-sig-index="0"]');
+  await expect(specialSlot).toHaveText("معلم تبديل 6");
+  await specialSlot.click();
+  const editor = popup.locator("#signature-editor");
+  await editor.locator("select[size]").selectOption("id:duty-swap-teacher-7");
+  await editor.getByRole("button",{name:"تطبيق",exact:true}).click();
+  await expect(specialSlot).toHaveText("معلم تبديل 7");
+
+  popup.on("dialog",async dialog=>{
+    if(dialog.type()==="prompt") await dialog.accept("استبدال مراقب اللجنة الخاصة بقرار إداري");
+    else if(dialog.type()==="confirm") await dialog.accept();
+    else await dialog.dismiss();
+  });
+  const approve = popup.locator("#signature-approve-official");
+  await expect(approve).toBeVisible();
+  await approve.click();
+  await expect(approve).toHaveText("تم الاعتماد رسمياً",{timeout:30000});
+  await expect(popup.locator("#signature-edit-status")).toContainText("اللجنة الخاصة: 1");
+
+  const after = await page.evaluate(() => {
+    const assignment = state.specialCommittee.assignments.find(item=>item.uid==="special_20261220_grade9_480_600");
+    const record = window.ExamSpecialCommittee.getPrintRecords({date:"2026/12/20"})
+      .find(item=>item.uid==="special_20261220_grade9_480_600");
+    const reporting = window.ExamSpecialCommittee.augmentTeacherStats([
+      {id:"duty-swap-teacher-7",hours:0,daysSet:new Set(),slots:[]}
+    ])[0];
+    return {
+      version:Number(state.distributionVersion||0),
+      revision:window.ExamDistributionWorkspace.revision,
+      activeMode:window.ExamDistributionWorkspace.activeMode,
+      assignedId:assignment?.inv1Id || "",
+      printName:record?.inv1Name || "",
+      specialHours:Number(reporting?.specialCommitteeHours || 0)
+    };
+  });
+  expect(after.version).toBeGreaterThan(before.version);
+  expect(after.revision).toBeGreaterThanOrEqual(before.revision);
+  expect(after.activeMode).toBe(null);
+  expect(after.assignedId).toBe("duty-swap-teacher-7");
+  expect(after.printName).toBe("معلم تبديل 7");
+  expect(after.specialHours).toBe(2);
+
+  await popup.close();
+  const verifyPopupPromise = page.waitForEvent("popup");
+  await page.locator('[data-official-preview-kind="signature"]').click();
+  const verifyPopup = await verifyPopupPromise;
+  await expect(verifyPopup.locator('[data-sig-field="special1"][data-sig-sheet="0"][data-sig-index="0"]'))
+    .toHaveText("معلم تبديل 7");
+  await verifyPopup.close();
+});
+
+test("daily signature approval rejects a special-committee teacher who still has an overlapping ordinary duty", async ({page}) => {
+  test.setTimeout(120000);
+  const payload = buildDutySwapFixture();
+  payload.monitorCountByStageDate = { "grade9|2026/12/20":1, "grade9|2026/12/21":1 };
+  payload.monitorNationalityByStageDate = {};
+  payload.distributionDirty = false;
+  payload.assignments = [
+    {uid:"duty-day-one_c1",inv1Id:"duty-swap-teacher-1",inv2Id:null},
+    {uid:"duty-day-two_c1",inv1Id:"duty-swap-teacher-3",inv2Id:null}
+  ];
+  payload.specialCommittee = {
+    enabled:true,
+    monitorCount:1,
+    stageIds:["grade9"],
+    assignments:[{
+      uid:"special_20261220_grade9_480_600",
+      date:"2026/12/20",
+      day:"الأحد",
+      start:"08:00",
+      end:"10:00",
+      startMin:480,
+      endMin:600,
+      actualMinutes:120,
+      hours:2,
+      segments:[{startMin:480,endMin:600,start:"08:00",end:"10:00"}],
+      periodId:"special-session",
+      stageIds:["grade9"],
+      inv1Id:"duty-swap-teacher-6",
+      inv2Id:"",
+      inv1Manual:true,
+      inv2Manual:false
+    }]
+  };
+  await openExam(page,{role:"admin",payload,workspaceMode:false});
+  await expectExamBootComplete(page);
+  const before = await page.evaluate(() => ({
+    version:Number(state.distributionVersion||0),
+    assignedId:state.specialCommittee.assignments[0]?.inv1Id || ""
+  }));
+
+  await page.locator("#btn-print-menu").click();
+  await page.locator("#official-print-date-mode").selectOption("single");
+  await page.evaluate(() => window.ExamOfficialPrintCenter.refreshDateOptions());
+  await page.locator('[data-wa-date="2026/12/20"]').click();
+  const popupPromise = page.waitForEvent("popup");
+  await page.locator('[data-official-preview-kind="signature"]').click();
+  const popup = await popupPromise;
+  const specialSlot = popup.locator('[data-sig-field="special1"][data-sig-sheet="0"][data-sig-index="0"]');
+  await specialSlot.click();
+  const editor = popup.locator("#signature-editor");
+  await editor.locator("select[size]").selectOption("id:duty-swap-teacher-1");
+  await editor.locator("label").filter({hasText:"إذا كان الاسم مكلفاً في اليوم نفسه"})
+    .locator("select").selectOption("additional");
+  await editor.getByRole("button",{name:"تطبيق",exact:true}).click();
+  popup.on("dialog",async dialog=>{
+    if(dialog.type()==="prompt") await dialog.accept("فحص رفض التعارض الزمني للجنة الخاصة");
+    else if(dialog.type()==="confirm") await dialog.accept();
+    else await dialog.dismiss();
+  });
+  await popup.locator("#signature-approve-official").click();
+  await expect(popup.locator("#signature-edit-status"))
+    .toContainText("المعلم مكلف بلجنة مراقبة أخرى");
+  const after = await page.evaluate(() => ({
+    version:Number(state.distributionVersion||0),
+    assignedId:state.specialCommittee.assignments[0]?.inv1Id || "",
+    activeMode:window.ExamDistributionWorkspace.activeMode
+  }));
+  expect(after.version).toBe(before.version);
+  expect(after.assignedId).toBe(before.assignedId);
+  expect(after.activeMode).toBe("edit");
+  await popup.close();
+});
+
 test("daily signature preview atomically approves reserve and floor-monitor ledger-only replacements", async ({page}) => {
   test.setTimeout(120000);
   const date = "2026/12/20";
