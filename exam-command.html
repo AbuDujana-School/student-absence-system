@@ -5831,8 +5831,25 @@
           committeeAssignmentSignature(officialAssignments) ||
         officialScheduleSignature(currentCoreSnapshot) !==
           officialScheduleSignature(examDistributionWorkspace.officialSnapshot);
-      const previous={version:state.distributionVersion,at:state.lastDistributedAt,
-        dirty:state.distributionDirty,audit:Array.isArray(state.auditLog)?state.auditLog.slice():[]};
+      const activeEditWorkspace = getActiveExamWorkspace();
+      const previous={
+        version:state.distributionVersion,
+        at:state.lastDistributedAt,
+        dirty:state.distributionDirty,
+        audit:Array.isArray(state.auditLog)?state.auditLog.slice():[],
+        // Roll back every live component staged by the signature preview if
+        // the mandatory local checkpoint fails before the cloud commit.
+        assignments:cloneExamSnapshot(officialAssignments),
+        lockedCommittees:cloneExamSnapshot(examDistributionWorkspace.officialSnapshot?.lockedCommittees || {}),
+        specialCommittee:cloneExamSnapshot(
+          examDistributionWorkspace.officialSnapshot?.specialCommittee ??
+          examOfficialStateIdentity?.specialCommittee ?? state.specialCommittee
+        ),
+        independentLedgers:cloneExamIndependentLedgers(
+          activeEditWorkspace?.independentLedgersBase || examDistributionWorkspace.officialLedgers ||
+          getOfficialExamIndependentLedgers()
+        )
+      };
       state.assignments=committees;
       state.distributionDirty=false;
       // Advance the snapshot revision to invalidate parallel stale drafts, but
@@ -5850,12 +5867,23 @@
       );
       recomputeDerivedState({skipReleaseOptimization:true});
       if(!StorageManager.save()){
+        state.assignments=cloneExamSnapshot(previous.assignments);
+        state.lockedCommittees=cloneExamSnapshot(previous.lockedCommittees);
+        state.specialCommittee=cloneExamSnapshot(previous.specialCommittee);
         state.distributionVersion=previous.version;
         state.lastDistributedAt=previous.at;
         state.distributionDirty=previous.dirty;
         state.auditLog=previous.audit;
+        // Restore the official ledgers and clear their in-memory draft staging;
+        // nothing is promoted when the required local recovery checkpoint fails.
+        if (activeEditWorkspace) {
+          activeEditWorkspace.independentLedgers=cloneExamIndependentLedgers(previous.independentLedgers);
+          activeEditWorkspace.independentLedgersBase=cloneExamIndependentLedgers(previous.independentLedgers);
+          activeEditWorkspace.updatedAt=new Date().toISOString();
+        }
+        setLiveExamIndependentLedgers(previous.independentLedgers);
         recomputeDerivedState({skipReleaseOptimization:true});
-        return {ok:false,reason:'تعذر حفظ المسودة محلياً؛ لم يتغير التوزيع الرسمي.'};
+        return {ok:false,reason:'تعذر حفظ نقطة الاسترداد المحلية؛ أُعيدت المقاعد واللجنة الخاصة وسجلات الاحتياط ومراقبي الدور إلى النسخة الرسمية، ولم يُعتمد أي تعديل.'};
       }
       const committed=await commitExamDistributionWorkspace();
       if(!committed.ok){
