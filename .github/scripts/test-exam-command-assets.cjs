@@ -109,7 +109,7 @@ assert.ok(html.includes('src="' + signatureExceptionPlanScriptHref + '"') &&
   sw.includes("'" + signatureExceptionPlanScriptHref + "'") &&
   html.indexOf(signatureExceptionPlanScriptHref) < html.indexOf(officialPrintCenterScriptHref),
   'The official signature exception planner must load before the print center and be cached for offline use.');
-assert.ok(officialPrintCenterScriptHref.endsWith('20261227-signature-official-approval-1') &&
+assert.ok(officialPrintCenterScriptHref.endsWith('20261227-signature-official-approval-2') &&
   officialPrintCenter.includes("root.addEventListener('touchend',dispatchPrintCenterTouch") &&
   officialPrintCenter.includes("root.addEventListener('pointerup'") &&
   officialPrintCenter.includes("if (officialAction) return;") &&
