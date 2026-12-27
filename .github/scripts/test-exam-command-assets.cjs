@@ -290,6 +290,10 @@ assert.ok(specialCommittee.includes("function planSignaturePreviewChanges") &&
   'Special-committee signature edits must be staged only after the independent duty validator succeeds and inside the shared official approval transaction');\nassert.ok(specialCommittee.includes("Number(after.requiredMonitorCount) !== Number(current.monitorCount)") &&
   specialCommittee.includes("يمكن اعتماد تغيير أسماء مراقبي اللجنة الخاصة فقط"),
   'Official signature approval must reject special committee seat-count and structural edits that are not part of the supported transaction');
+const arabicHarakatNormalizer = String.raw`.replace(/[\u064B-\u065F\u0670\u0640]/g, '')`;
+const whitespaceNormalizer = String.raw`.replace(/\s+/g, ' ')`;
+assert.ok(html.includes(arabicHarakatNormalizer) && html.includes(whitespaceNormalizer),
+  'Arabic subject normalization must remove harakat and collapse whitespace before floor-monitor eligibility matching');
 assert.ok(officialPrintCenter.includes("sourceSpecialUid:special ? val(record.uid) : ''") &&
   officialPrintCenter.includes("signatureDraftSyncSpecialCopies") &&
   officialPrintCenter.includes("specialStartMin") &&
