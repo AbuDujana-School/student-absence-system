@@ -779,6 +779,182 @@
         'تم إخلاء مقعد المراقبة في اللجنة الخاصة.');
   }
 
+  // Plan special-committee seat edits from the daily signature preview.
+  // This is deliberately a pure plan: official persistence is performed only
+  // by the parent ExamDistributionWorkspace approval transaction.
+  function planSignaturePreviewChanges(originalRows, editedRows) {
+    const reject = reason => ({ok:false,reason});
+    if (!canManage() || window.ExamDistributionWorkspace?.activeMode !== 'edit') {
+      return reject('تعديل اللجنة الخاصة من المعاينة متاح لمدير النظام العام داخل مسودة التعديل الرسمي فقط.');
+    }
+    if (!Array.isArray(originalRows) || !Array.isArray(editedRows) ||
+        originalRows.length !== editedRows.length) {
+      return reject('تعذر مطابقة صفوف اللجنة الخاصة بين المعاينة الأصلية والمعدلة.');
+    }
+    const current = clone(config());
+    const baseSignature = JSON.stringify(current);
+    const events = activeRecords();
+    const eventByUid = new Map(events.map(event => [String(event.uid),event]));
+    const originals = new Map(), edits = new Map();
+    const push = (map,row) => {
+      const uid = String(row?.sourceSpecialUid || '');
+      if (!uid) return false;
+      const list = map.get(uid) || [];
+      list.push(row);
+      map.set(uid,list);
+      return true;
+    };
+    for (const row of originalRows) if (!push(originals,row)) {
+      return reject('يوجد تكليف للجنة الخاصة دون معرف ثابت؛ لم نعتمد أي تغيير.');
+    }
+    for (const row of editedRows) if (!push(edits,row)) {
+      return reject('فُقد المعرف الثابت لأحد تكليفات اللجنة الخاصة في المعاينة.');
+    }
+    if (originals.size !== edits.size ||
+        [...originals.keys()].some(uid => !edits.has(uid))) {
+      return reject('إضافة أو حذف لجنة خاصة من صفحة التوقيع لا يمكن اعتماده كتكليف رسمي؛ استخدم إدارة اللجنة الخاصة.');
+    }
+    const roster = new Map(directory().map(teacher => [String(teacher.id),teacher]));
+    const next = clone(current);
+    const changed = [];
+    const immutable = [
+      'sourceSpecialUid','specialDate','specialStartMin','specialEndMin',
+      'specialPeriodId','specialStageIds','specialRequiredMonitorCount','specialInv1Id','specialInv2Id',
+      'specialInv1ExternalName','specialInv2ExternalName','specialInv1Manual',
+      'specialInv2Manual'
+    ];
+    const same = (left,right) => JSON.stringify(left) === JSON.stringify(right);
+    const slotChanges = [];
+
+    for (const [uid, beforeCopies] of originals) {
+      const afterCopies = edits.get(uid) || [];
+      const event = eventByUid.get(uid);
+      if (!event || beforeCopies.length !== afterCopies.length) {
+        return reject('لم يعد تكليف اللجنة الخاصة يطابق جدول الاختبارات الحالي. أعد فتح المعاينة.');
+      }
+      const before = beforeCopies[0], after = afterCopies[0];
+      if (beforeCopies.some(row => immutable.some(key => !same(row[key],before[key]))) ||
+          afterCopies.some(row => immutable.some(key => !same(row[key],after[key]))) ||
+          beforeCopies.length !== afterCopies.length) {
+        return reject('تكررت هوية تكليف اللجنة الخاصة بصورة غير متطابقة.');
+      }
+      if (immutable.some(key => !same(before[key],after[key])) ||
+          !same(before.committeeNum,after.committeeNum) ||
+          !same(before.subject,after.subject) ||
+          !same(before.previewGrade,after.previewGrade) ||
+          !same(before.requiredMonitorCount,after.requiredMonitorCount) ||
+          Number(after.requiredMonitorCount) !== Number(current.monitorCount)) {
+        return reject('يمكن اعتماد تغيير أسماء مراقبي اللجنة الخاصة فقط. تغيير وصف اللجنة أو عدد المقاعد أو بياناتها يجب أن يتم من إدارة اللجنة الخاصة.');
+      }
+      if (String(event.date || '') !== String(before.specialDate || '') ||
+          Number(event.startMin) !== Number(before.specialStartMin) ||
+          Number(event.endMin) !== Number(before.specialEndMin) ||
+          String(event.periodId || '') !== String(before.specialPeriodId || '') ||
+          Number(current.monitorCount) !== Number(before.specialRequiredMonitorCount) ||
+          String(event.inv1Id || '') !== String(before.specialInv1Id || '') ||
+          String(event.inv2Id || '') !== String(before.specialInv2Id || '') ||
+          String(event.inv1ExternalName || '') !== String(before.specialInv1ExternalName || '') ||
+          String(event.inv2ExternalName || '') !== String(before.specialInv2ExternalName || '') ||
+          (event.stageIds || []).map(String).join('|') !==
+            (before.specialStageIds || []).map(String).join('|')) {
+        return reject('تغير مصدر اللجنة الخاصة منذ فتح المعاينة؛ أغلق الكشف وافتح نسخة حديثة.');
+      }
+      const displayFields = ['inv1Name','inv1Key','inv2Name','inv2Key'];
+      if (afterCopies.some(row => displayFields.some(key => !same(row[key],after[key])))) {
+        return reject('اختلفت نسخ اللجنة الخاصة المكررة داخل كشف التوقيع؛ وحّد التعديل ثم أعد المحاولة.');
+      }
+
+      for (const slot of ['inv1','inv2']) {
+        if (slot === 'inv2' && current.monitorCount !== 2) continue;
+        const nameField = slot + 'Name', keyField = slot + 'Key';
+        const beforeName = String(before[nameField] || '');
+        const afterName = String(after[nameField] || '');
+        const beforeKey = String(before[keyField] || '');
+        const afterKey = String(after[keyField] || '');
+        if (beforeName === afterName && beforeKey === afterKey) continue;
+
+        let nextId = '', nextTeacher = null;
+        if (!afterKey && !afterName) {
+          nextId = '';
+        } else {
+          const match = /^id:(.+)$/.exec(afterKey);
+          const teacher = match ? roster.get(match[1]) : null;
+          if (!teacher || String(teacher.name || '') !== afterName) {
+            return reject('اعتماد تعديل اللجنة الخاصة يتطلب اختيار معلم مسجل من دليل المدرسة؛ لا يمكن اعتماد اسم مكتوب يدوياً.');
+          }
+          nextId = String(teacher.id);
+          nextTeacher = teacher;
+        }
+        slotChanges.push({uid,slot,nextId,nextTeacher,event});
+      }
+    }
+
+    if (!slotChanges.length) {
+      return {ok:true,changed:false,changedSeatCount:0,baseSignature,nextConfig:current};
+    }
+    const assignmentByUid = new Map(next.assignments.map((item,index) => [String(item.uid || ''),index]));
+    for (const change of slotChanges) {
+      let index = assignmentByUid.get(change.uid);
+      if (index === undefined) {
+        const event = change.event;
+        index = next.assignments.length;
+        next.assignments.push({
+          uid:event.uid,date:event.date,start:event.start,end:event.end,
+          startMin:event.startMin,endMin:event.endMin,actualMinutes:event.actualMinutes,
+          hours:event.hours,segments:clone(event.segments),periodId:event.periodId,
+          stageIds:clone(event.stageIds),inv1Id:'',inv2Id:'',
+          inv1Manual:false,inv2Manual:false
+        });
+        assignmentByUid.set(change.uid,index);
+      }
+      const item = next.assignments[index];
+      item[change.slot + 'Id'] = change.nextId;
+      item[change.slot + 'Manual'] = !!change.nextTeacher;
+      delete item[change.slot + 'ExternalName'];
+      changed.push(change.uid + ':' + change.slot);
+    }
+
+    // Validate the complete proposed special-duty set against the newly
+    // planned ordinary committees, existing correction release and floor
+    // assignments. Validation happens before anything is staged or persisted.
+    const plannedRecords = buildActiveRecords(next.assignments);
+    for (const change of slotChanges) {
+      if (!change.nextId) continue;
+      const teacher = change.nextTeacher;
+      const issue = validationIssue(teacher,change.event,change.slot,plannedRecords);
+      if (issue) {
+        return reject(teacher.name + ': ' + issue);
+      }
+    }
+    return {
+      ok:true,changed:true,changedSeatCount:slotChanges.length,
+      changedUids:[...new Set(slotChanges.map(item=>item.uid))],
+      baseSignature,baseConfig:current,nextConfig:next
+    };
+  }
+
+  // Stage only in the already-open official edit workspace. The call does not
+  // write locally or remotely; approveExamDistributionEditsInternal() owns the
+  // single audited save and revision-checked cloud commit.
+  function stageSignaturePreviewChanges(originalRows, editedRows, expectedBaseSignature) {
+    if (!canManage() || window.ExamDistributionWorkspace?.activeMode !== 'edit') {
+      return {ok:false,reason:'لا يمكن وضع تكليفات اللجنة الخاصة خارج مسودة التعديل الرسمي.'};
+    }
+    // Re-run identity, schedule, roster and duty validation at the staging
+    // boundary. Never accept a caller-constructed plan/nextConfig object.
+    const plan = planSignaturePreviewChanges(originalRows,editedRows);
+    if (!plan.ok) return plan;
+    if (typeof expectedBaseSignature !== 'string' || !expectedBaseSignature ||
+        plan.baseSignature !== expectedBaseSignature) {
+      return {ok:false,reason:'توقيع إعدادات اللجنة الخاصة مفقود أو تغيّر أثناء الاعتماد؛ افتح المعاينة من جديد.'};
+    }
+    if (plan.changed !== true) return {ok:true,changed:false,changedSeatCount:0};
+    state.specialCommittee = clone(plan.nextConfig);
+    teacherDutyDateIndexCache = null;
+    proposal = null;
+    return {ok:true,changed:true,changedSeatCount:plan.changedSeatCount};
+  }
+
   function buildProposal() {
     if (!canManage()) return notify('التوزيع المقترح للجنة الخاصة متاح لمدير النظام العام فقط.', 'warning');
     const current = config();
@@ -1179,6 +1355,8 @@
     getPrintRecords,
     augmentTeacherStats,
     hasTeacherDutyOnDate,
+    planSignaturePreviewChanges,
+    stageSignaturePreviewChanges,
     buildEventsForTest: buildEvents,
     getActiveRecords: activeRecords
   });

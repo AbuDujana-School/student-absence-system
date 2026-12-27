@@ -26,10 +26,12 @@ test('signature draft removal merges seats, grows duties, and exports the curren
   await page.addScriptTag({ content:script });
   await page.evaluate(() => {
     const row = (number, first, second) => ({ committeeNum:String(number),previewGrade:'10/1',subject:'اختبار',requiredMonitorCount:2,inv1Name:first,inv2Name:second,inv1Key:'id:'+first,inv2Key:'id:'+second });
-    const duties = prefix => Array.from({length:15},(_,i)=>({name:prefix+(i+1),key:'id:'+prefix+(i+1)}));
+    const duties = prefix => Array.from({length:15},(_,i)=>({name:prefix+(i+1),key:'id:'+prefix+(i+1),
+      periodId:'1',sourceIndexes:[i],subjectKeys:prefix==='دور'?['اختبار']:[]}));
     const sheet = { date:'2026/12/27',scope:'core',title:'كشف التوقيع على المراقبة',periodId:'1',period:'الفترة الأولى',country:'سلطنة عمان',ministry:'وزارة التعليم',school:'مدرسة تجريبية',range:'(9-12)',term:'الفصل الأول',model:{day:'الأحد',rows:[row(7,'الأول','الثاني'),row(8,'الثالث','الرابع')],specialRows:[],reserveTeachers:duties('احتياط'),floorMonitors:duties('دور')} };
     window.originalSignatureFixture = JSON.stringify(sheet);
-    const draft = {sheets:[structuredClone(sheet)],roster:[]};
+    const draft = {sheets:[structuredClone(sheet)],roster:[],
+      floorSubjects:[{date:'2026/12/27',periodId:'1',subjectKey:'اختبار',subject:'اختبار',periodLabel:'الفترة الأولى'}]};
     window.signatureDraftFixture = draft;
     const root = document.getElementById('official-exam-print-root');
     document.body.classList.add('exam-official-print-mode');
@@ -99,4 +101,44 @@ test('signature draft removal merges seats, grows duties, and exports the curren
   const original = await page.evaluate(()=>JSON.parse(window.originalSignatureFixture));
   expect(original.model.rows[0].inv1Name).toBe('الأول');
   expect(original.model.reserveTeachers).toHaveLength(15);
+});
+
+test('signature preview explicitly retains a prior period instead of default swapping',async ({page})=>{
+  const source=fs.readFileSync(path.join(__dirname,'..','exam-command-print-center.js'),'utf8');
+  const hook='  if (root.document) {\n    if (document.readyState';
+  const script=source.slice(0,source.indexOf(hook))+
+    'root.signatureTest = { signatureDraftHtml, installSignatureEditor };\n})(window);';
+  await page.route('**/*',route=>route.abort());
+  await page.setContent('<!doctype html><html dir="rtl"><body><div id="official-preview-toolbar"><strong>كشف</strong></div><main id="official-exam-print-root"></main></body></html>');
+  await page.addScriptTag({content:script});
+  await page.evaluate(()=>{
+    const sheet=(periodId,uid,id,name)=>({date:'2026/12/28',scope:'core',title:'كشف',periodId,
+      period:'الفترة '+periodId,country:'سلطنة عمان',ministry:'وزارة التعليم',school:'مدرسة اختبار',
+      range:'(9-12)',term:'الفصل الأول',model:{day:'الاثنين',rows:[{sourceUid:uid,
+        committeeNum:uid,previewGrade:'10/1',subject:'اختبار',requiredMonitorCount:1,
+        inv1Name:name,inv1Key:'id:'+id,inv2Name:'',inv2Key:''}],
+        specialRows:[],floorMonitors:[],reserveTeachers:[]}});
+    const draft={sheets:[sheet('1','7','a','الأول'),sheet('2','15','b','الثاني')],
+      roster:[{name:'الأول',key:'id:a'},{name:'الثاني',key:'id:b'}]};
+    window.fixture=draft;
+    const root=document.getElementById('official-exam-print-root');
+    root.innerHTML=signatureTest.signatureDraftHtml(draft.sheets);
+    signatureTest.installSignatureEditor(window,root,draft,()=>{});
+  });
+  const editor=page.locator('#signature-editor');
+  const seats=page.locator('[data-sig-field="committee1"]');
+  await seats.nth(1).click();
+  await editor.locator('select[size="7"]').selectOption('id:a');
+  await editor.getByLabel('إذا كان الاسم مكلفاً في اليوم نفسه').selectOption('additional');
+  await editor.getByRole('button',{name:'تطبيق',exact:true}).click();
+  await expect(seats.nth(0)).toHaveText('الأول');
+  await expect(seats.nth(1)).toHaveText('الأول');
+  await expect(page.locator('#signature-edit-status')).toContainText('لم يُعتمد داخل النظام');
+  expect(await page.evaluate(()=>fixture.sheets.map(s=>s.model.rows[0].sourceUid))).toEqual(['7','15']);
+  await page.getByRole('button',{name:'تراجع',exact:true}).click();
+  await seats.nth(1).click();
+  await editor.locator('select[size="7"]').selectOption('id:a');
+  await editor.getByRole('button',{name:'تطبيق',exact:true}).click();
+  await expect(seats.nth(0)).toHaveText('الثاني');
+  await expect(seats.nth(1)).toHaveText('الأول');
 });

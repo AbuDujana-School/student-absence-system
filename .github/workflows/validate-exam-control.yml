@@ -23,6 +23,8 @@ on:
       - "exam-command-reserve-manager.js"
       - "exam-command-interactive-editor.js"
       - "exam-command-assignment-movement-engine.js"
+      - "exam-command-signature-exception-plan.js"
+      - ".github/scripts/test-exam-signature-exception-plan.cjs"
       - "exam-command-floor-monitor-manager.js"
       - "exam-command-reserve-manager.js"
       - "exam-command-special-committee.js"
@@ -136,6 +138,8 @@ jobs:
           node --check exam-command-allocation.js
           node --check exam-command-distribution-manager.js
           node --check exam-command-assignment-movement-engine.js
+          node --check exam-command-signature-exception-plan.js
+          node --test .github/scripts/test-exam-signature-exception-plan.cjs
           node --check exam-command-interactive-editor.js
           node --check .github/scripts/test-exam-assignment-movement-engine.cjs
           node --check exam-command-floor-monitor-manager.js
@@ -257,7 +261,7 @@ jobs:
         run: >-
           npx playwright test tests/exam_control_browser.spec.cjs
           --reporter=line --workers=1
-          --grep "daily signature preview editor swaps and adds print-only duties|mobile daily signature preview"
+          --grep "daily signature preview|daily signature approval"
           --output signature-preview-test-results
       - name: Verify signature monitor removal, enlarged duty cells and edited Word/PDF
         run: npx playwright test tests/daily-signature-merge.browser.spec.cjs --reporter=line --workers=1

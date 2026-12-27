@@ -26809,16 +26809,16 @@ test("daily signature preview editor swaps and adds print-only duties, exports t
   const apply = () => editor.getByRole("button",{name:"تطبيق",exact:true}).click();
   await name(0).click();
   await editor.getByLabel("البحث في جميع الأسماء").fill("معلم تبديل 2");
-  await editor.locator("select").selectOption("id:duty-swap-teacher-2");
+  await editor.locator("select[size]").selectOption("id:duty-swap-teacher-2");
   await apply();
   await expect(name(0)).toHaveText("معلم تبديل 2");
   await expect(name(1)).toHaveText("معلم تبديل 1");
   await name(0).click();
-  await editor.locator("select").selectOption("id:duty-swap-teacher-10");
+  await editor.locator("select[size]").selectOption("id:duty-swap-teacher-10");
   await apply();
   await expect(name(0)).toHaveText("معلم تبديل 10");
   await name(0).click();
-  await editor.locator("select").selectOption("manual-option");
+  await editor.locator("select[size]").selectOption("manual-option");
   await editor.getByLabel("آخر — الاسم اليدوي").fill("مراقب خارجي تجريبي");
   await apply();
   await expect(name(0)).toHaveText("مراقب خارجي تجريبي");
@@ -26829,7 +26829,7 @@ test("daily signature preview editor swaps and adds print-only duties, exports t
   await apply();
   await expect(name(2)).toHaveText("");
   await popup.getByRole("button",{name:"إضافة مراقب دور",exact:true}).click();
-  await editor.locator("select").selectOption("id:duty-swap-teacher-4");
+  await editor.locator("select[size]").selectOption("id:duty-swap-teacher-4");
   await apply();
   await expect(doc.locator('[data-sig-field="floor"]')).toHaveText("معلم تبديل 4");
   await popup.getByRole("button",{name:"صفحة جديدة",exact:true}).click();
@@ -26861,6 +26861,520 @@ test("daily signature preview editor swaps and adds print-only duties, exports t
   await allPopup.close();
 });
 
+
+for (const eligible of [true,false]) {
+test(eligible ? "daily signature preview can approve an ordinary committee change through the official revision-checked workspace"
+  : "daily signature approval keeps grade nine nationality constraints on replacement", async ({page}) => {
+  test.setTimeout(120000);
+  const payload = buildDutySwapFixture();
+  payload.monitorCountByStageDate = { "grade9|2026/12/20":1, "grade9|2026/12/21":1 };
+  payload.distributionDirty = false;
+  payload.assignments = [
+    { uid:"duty-day-one_c1", inv1Id:"duty-swap-teacher-1", inv2Id:null },
+    { uid:"duty-day-two_c1", inv1Id:"duty-swap-teacher-3", inv2Id:null }
+  ];
+  const calls = await openExam(page,{role:"admin",payload,workspaceMode:false});
+  await expectExamBootComplete(page);
+  const before = await page.evaluate(() => ({
+    version:Number(state.distributionVersion || 0),
+    revision:window.ExamDistributionWorkspace.revision,
+    canApprove:window.ExamDistributionWorkspace.canApplySignaturePreview
+  }));
+  expect(before.canApprove).toBe(true);
+  const savesBefore = calls.filter(call=>call.action==="save_state").length;
+
+  await page.locator("#btn-print-menu").click();
+  await page.locator("#official-print-date-mode").selectOption("single");
+  await page.evaluate(() => window.ExamOfficialPrintCenter.refreshDateOptions());
+  await page.locator('[data-wa-date="2026/12/20"]').click();
+  const popupPromise = page.waitForEvent("popup");
+  await page.locator('[data-official-preview-kind="signature"]').click();
+  const popup = await popupPromise;
+  const doc = popup.locator("#official-exam-print-root");
+  const slot = doc.locator('[data-sig-field="committee1"][data-sig-sheet="0"][data-sig-index="0"]');
+  await expect(slot).toHaveText("معلم تبديل 1");
+  const editor = popup.locator("#signature-editor");
+  await slot.click();
+  // Grade 9 defaults to an Omani sole monitor. Fixture 9 is eligible, 10 is not.
+  const replacement = eligible ? 9 : 10;
+  await editor.locator("select[size]").selectOption("id:duty-swap-teacher-"+replacement);
+  await editor.getByRole("button",{name:"تطبيق",exact:true}).click();
+  await expect(slot).toHaveText("معلم تبديل "+replacement);
+
+  popup.on("dialog",async dialog=>{
+    if(dialog.type()==="prompt") await dialog.accept("اعتذار مراقب واستبداله بقرار إداري");
+    else if(dialog.type()==="confirm") await dialog.accept();
+    else await dialog.dismiss();
+  });
+  const approveButton = popup.locator("#signature-approve-official");
+  await expect(approveButton).toBeVisible();
+  await approveButton.click();
+  const status = popup.locator("#signature-edit-status");
+  if (!eligible) {
+    await expect(status).toContainText("يجب أن يكون المراقب الوحيد عماني");
+    expect(await page.evaluate(()=>Number(state.distributionVersion || 0))).toBe(before.version);
+    expect(calls.filter(call=>call.action==="save_state")).toHaveLength(savesBefore);
+    await popup.close();
+    return;
+  }
+  await expect(status).toContainText("تم الاعتماد رسمياً",{timeout:30000});
+  await expect(approveButton).toHaveText("تم الاعتماد رسمياً",{timeout:30000});
+  const result = await page.evaluate(() => {
+    const row = state.assignments.find(item=>item.uid==="duty-day-one_c1");
+    const stats = (state.coreTeacherStats || state.teacherStats || []).find(item=>item.id==="duty-swap-teacher-9");
+    return {
+      version:Number(state.distributionVersion || 0),
+      revision:window.ExamDistributionWorkspace.revision,
+      assignedId:row?.inv1?.id || row?.inv1Id || null,
+      teacherHours:Number(stats?.hours || 0),
+      hasSlot:(stats?.slots || []).some(item=>item.uid==="duty-day-one_c1"),
+      activeMode:window.ExamDistributionWorkspace.activeMode
+    };
+  });
+  expect(result.version).toBeGreaterThan(before.version);
+  expect(result.revision).toBeGreaterThanOrEqual(before.revision);
+  expect(result.assignedId).toBe("duty-swap-teacher-9");
+  expect(result.teacherHours).toBeGreaterThan(0);
+  expect(result.hasSlot).toBe(true);
+  expect(result.activeMode).toBe(null);
+  expect(calls.filter(call=>call.action==="save_state").length).toBeGreaterThan(savesBefore);
+
+  await popup.close();
+  const officialPopupPromise = page.waitForEvent("popup");
+  await page.locator('[data-official-preview-kind="signature"]').click();
+  const officialPopup = await officialPopupPromise;
+  await expect(officialPopup.locator('[data-sig-field="committee1"][data-sig-sheet="0"][data-sig-index="0"]'))
+    .toHaveText("معلم تبديل 9");
+  await officialPopup.close();
+});
+
+}
+
+test("daily signature preview atomically approves special-committee seat edits and updates linked reporting", async ({page}) => {
+  test.setTimeout(120000);
+  const payload = buildDutySwapFixture();
+  payload.monitorCountByStageDate = { "grade9|2026/12/20":1, "grade9|2026/12/21":1 };
+  payload.monitorNationalityByStageDate = {};
+  payload.distributionDirty = false;
+  payload.assignments = [
+    {uid:"duty-day-one_c1",inv1Id:"duty-swap-teacher-1",inv2Id:null},
+    {uid:"duty-day-two_c1",inv1Id:"duty-swap-teacher-3",inv2Id:null}
+  ];
+  payload.specialCommittee = {
+    enabled:true,
+    monitorCount:1,
+    stageIds:["grade9"],
+    assignments:[{
+      uid:"special_20261220_grade9_480_600",
+      date:"2026/12/20",
+      day:"الأحد",
+      start:"08:00",
+      end:"10:00",
+      startMin:480,
+      endMin:600,
+      actualMinutes:120,
+      hours:2,
+      segments:[{startMin:480,endMin:600,start:"08:00",end:"10:00"}],
+      periodId:"special-session",
+      stageIds:["grade9"],
+      inv1Id:"duty-swap-teacher-6",
+      inv2Id:"",
+      inv1Manual:true,
+      inv2Manual:false
+    }]
+  };
+  const calls = await openExam(page,{role:"admin",payload,workspaceMode:false});
+  await expectExamBootComplete(page);
+  const before = await page.evaluate(() => ({
+    version:Number(state.distributionVersion||0),
+    revision:window.ExamDistributionWorkspace.revision,
+    assignedId:state.specialCommittee.assignments[0]?.inv1Id || ""
+  }));
+  expect(before.assignedId).toBe("duty-swap-teacher-6");
+
+  await page.locator("#btn-print-menu").click();
+  await page.locator("#official-print-date-mode").selectOption("single");
+  await page.evaluate(() => window.ExamOfficialPrintCenter.refreshDateOptions());
+  await page.locator('[data-wa-date="2026/12/20"]').click();
+  const popupPromise = page.waitForEvent("popup");
+  await page.locator('[data-official-preview-kind="signature"]').click();
+  const popup = await popupPromise;
+  const specialSlot = popup.locator('[data-sig-field="special1"][data-sig-sheet="0"][data-sig-index="0"]');
+  await expect(specialSlot).toHaveText("معلم تبديل 6");
+  await specialSlot.click();
+  const editor = popup.locator("#signature-editor");
+  await editor.locator("select[size]").selectOption("id:duty-swap-teacher-7");
+  await editor.getByRole("button",{name:"تطبيق",exact:true}).click();
+  await expect(specialSlot).toHaveText("معلم تبديل 7");
+
+  popup.on("dialog",async dialog=>{
+    if(dialog.type()==="prompt") await dialog.accept("استبدال مراقب اللجنة الخاصة بقرار إداري");
+    else if(dialog.type()==="confirm") await dialog.accept();
+    else await dialog.dismiss();
+  });
+  const approve = popup.locator("#signature-approve-official");
+  await expect(approve).toBeVisible();
+  await approve.click();
+  await expect(approve).toHaveText("تم الاعتماد رسمياً",{timeout:30000});
+  await expect(popup.locator("#signature-edit-status")).toContainText("اللجنة الخاصة: 1");
+
+  const after = await page.evaluate(() => {
+    const assignment = state.specialCommittee.assignments.find(item=>item.uid==="special_20261220_grade9_480_600");
+    const record = window.ExamSpecialCommittee.getPrintRecords({date:"2026/12/20"})
+      .find(item=>item.uid==="special_20261220_grade9_480_600");
+    const reporting = window.ExamSpecialCommittee.augmentTeacherStats([
+      {id:"duty-swap-teacher-7",hours:0,daysSet:new Set(),slots:[]}
+    ])[0];
+    return {
+      version:Number(state.distributionVersion||0),
+      revision:window.ExamDistributionWorkspace.revision,
+      activeMode:window.ExamDistributionWorkspace.activeMode,
+      assignedId:assignment?.inv1Id || "",
+      printName:record?.inv1Name || "",
+      specialHours:Number(reporting?.specialCommitteeHours || 0)
+    };
+  });
+  expect(after.version).toBeGreaterThan(before.version);
+  expect(after.revision).toBeGreaterThanOrEqual(before.revision);
+  expect(after.activeMode).toBe(null);
+  expect(after.assignedId).toBe("duty-swap-teacher-7");
+  expect(after.printName).toBe("معلم تبديل 7");
+  expect(after.specialHours).toBe(2);
+
+  await popup.close();
+  const verifyPopupPromise = page.waitForEvent("popup");
+  await page.locator('[data-official-preview-kind="signature"]').click();
+  const verifyPopup = await verifyPopupPromise;
+  await expect(verifyPopup.locator('[data-sig-field="special1"][data-sig-sheet="0"][data-sig-index="0"]'))
+    .toHaveText("معلم تبديل 7");
+  await verifyPopup.close();
+});
+
+test("daily signature approval fully restores official state when the mandatory local checkpoint fails", async ({page}) => {
+  test.setTimeout(120000);
+  const date = "2026/12/20";
+  const payload = buildDutySwapFixture();
+  payload.monitorCountByStageDate = { "grade9|2026/12/20":1, "grade9|2026/12/21":1 };
+  payload.monitorNationalityByStageDate = {};
+  payload.distributionDirty = false;
+  payload.assignments = [
+    {uid:"duty-day-one_c1",inv1Id:"duty-swap-teacher-1",inv2Id:null},
+    {uid:"duty-day-two_c1",inv1Id:"duty-swap-teacher-3",inv2Id:null}
+  ];
+  payload.reserveTeacherAssignments = [{
+    date,periodId:"1",teacherId:"duty-swap-teacher-4",
+    displayName:"معلم تبديل 4",manualOnly:false
+  }];
+  payload.floorMonitorAssignments = [{
+    date,periodId:"1",subjectKey:"اختبار أول",teacherId:"duty-swap-teacher-5"
+  }];
+  payload.specialCommittee = {
+    enabled:true,
+    monitorCount:1,
+    stageIds:["grade9"],
+    assignments:[{
+      uid:"special_20261220_grade9_480_600",
+      date,day:"الأحد",start:"08:00",end:"10:00",
+      startMin:480,endMin:600,actualMinutes:120,hours:2,
+      segments:[{startMin:480,endMin:600,start:"08:00",end:"10:00"}],
+      periodId:"special-session",stageIds:["grade9"],
+      inv1Id:"duty-swap-teacher-6",inv2Id:"",
+      inv1Manual:true,inv2Manual:false
+    }]
+  };
+  const calls = await openExam(page,{role:"admin",payload,workspaceMode:false});
+  await expectExamBootComplete(page);
+  const saveCallsBefore = calls.filter(call=>call.action==="save_state").length;
+  const before = await page.evaluate(() => ({
+    version:Number(state.distributionVersion||0),
+    assignments:state.assignments.map(item=>({
+      uid:item.uid,inv1Id:item.inv1?.id||item.inv1Id||"",inv2Id:item.inv2?.id||item.inv2Id||""
+    })),
+    specialId:state.specialCommittee.assignments[0]?.inv1Id||"",
+    reserve:state.reserveTeacherAssignments.map(item=>({...item})),
+    floor:state.floorMonitorAssignments.map(item=>({...item}))
+  }));
+
+  await page.locator("#btn-print-menu").click();
+  await page.locator("#official-print-date-mode").selectOption("single");
+  await page.evaluate(() => window.ExamOfficialPrintCenter.refreshDateOptions());
+  await page.locator('[data-wa-date="2026/12/20"]').click();
+  const popupPromise = page.waitForEvent("popup");
+  await page.locator('[data-official-preview-kind="signature"]').click();
+  const popup = await popupPromise;
+  const specialSlot = popup.locator('[data-sig-field="special1"][data-sig-sheet="0"][data-sig-index="0"]');
+  const reserve = popup.locator('[data-sig-field="reserve"][data-sig-sheet="0"][data-sig-index="0"]');
+  const floor = popup.locator('[data-sig-field="floor"][data-sig-sheet="0"][data-sig-index="0"]');
+
+  await specialSlot.click();
+  let editor = popup.locator("#signature-editor");
+  await editor.locator("select[size]").selectOption("id:duty-swap-teacher-5");
+  await editor.getByRole("button",{name:"تطبيق",exact:true}).click();
+
+  await reserve.click();
+  editor = popup.locator("#signature-editor");
+  await editor.locator("select[size]").selectOption("id:duty-swap-teacher-8");
+  await editor.getByRole("button",{name:"تطبيق",exact:true}).click();
+
+  await floor.click();
+  editor = popup.locator("#signature-editor");
+  await editor.locator("select[size]").selectOption("id:duty-swap-teacher-9");
+  await editor.getByRole("button",{name:"تطبيق",exact:true}).click();
+
+  popup.on("dialog",async dialog=>{
+    if(dialog.type()==="prompt") await dialog.accept("اختبار استعادة النسخة الرسمية عند فشل الحفظ المحلي");
+    else if(dialog.type()==="confirm") await dialog.accept();
+    else await dialog.dismiss();
+  });
+  await page.evaluate(() => {
+    window.__originalStorageSaveForSignatureFailure = StorageManager.save.bind(StorageManager);
+    StorageManager.save = () => false;
+  });
+  await popup.locator("#signature-approve-official").click();
+  await expect(popup.locator("#signature-edit-status"))
+    .toContainText("تعذر حفظ نقطة الاسترداد المحلية");
+
+  const after = await page.evaluate(() => ({
+    version:Number(state.distributionVersion||0),
+    assignments:state.assignments.map(item=>({
+      uid:item.uid,inv1Id:item.inv1?.id||item.inv1Id||"",inv2Id:item.inv2?.id||item.inv2Id||""
+    })),
+    specialId:state.specialCommittee.assignments[0]?.inv1Id||"",
+    reserve:state.reserveTeacherAssignments.map(item=>({...item})),
+    floor:state.floorMonitorAssignments.map(item=>({...item}))
+  }));
+  expect(after.version).toBe(before.version);
+  expect(after.assignments).toEqual(before.assignments);
+  expect(after.specialId).toBe(before.specialId);
+  expect(after.reserve).toEqual(before.reserve);
+  expect(after.floor).toEqual(before.floor);
+  expect(calls.filter(call=>call.action==="save_state").length).toBe(saveCallsBefore);
+
+  await page.evaluate(() => {
+    if (window.__originalStorageSaveForSignatureFailure) {
+      StorageManager.save = window.__originalStorageSaveForSignatureFailure;
+      delete window.__originalStorageSaveForSignatureFailure;
+    }
+  });
+  await popup.close();
+});
+
+test("daily signature approval rejects a special-committee teacher who still has an overlapping ordinary duty", async ({page}) => {
+  test.setTimeout(120000);
+  const payload = buildDutySwapFixture();
+  payload.monitorCountByStageDate = { "grade9|2026/12/20":1, "grade9|2026/12/21":1 };
+  payload.monitorNationalityByStageDate = {};
+  payload.distributionDirty = false;
+  payload.assignments = [
+    {uid:"duty-day-one_c1",inv1Id:"duty-swap-teacher-1",inv2Id:null},
+    {uid:"duty-day-two_c1",inv1Id:"duty-swap-teacher-3",inv2Id:null}
+  ];
+  payload.specialCommittee = {
+    enabled:true,
+    monitorCount:1,
+    stageIds:["grade9"],
+    assignments:[{
+      uid:"special_20261220_grade9_480_600",
+      date:"2026/12/20",
+      day:"الأحد",
+      start:"08:00",
+      end:"10:00",
+      startMin:480,
+      endMin:600,
+      actualMinutes:120,
+      hours:2,
+      segments:[{startMin:480,endMin:600,start:"08:00",end:"10:00"}],
+      periodId:"special-session",
+      stageIds:["grade9"],
+      inv1Id:"duty-swap-teacher-6",
+      inv2Id:"",
+      inv1Manual:true,
+      inv2Manual:false
+    }]
+  };
+  await openExam(page,{role:"admin",payload,workspaceMode:false});
+  await expectExamBootComplete(page);
+  const before = await page.evaluate(() => ({
+    version:Number(state.distributionVersion||0),
+    assignedId:state.specialCommittee.assignments[0]?.inv1Id || ""
+  }));
+
+  await page.locator("#btn-print-menu").click();
+  await page.locator("#official-print-date-mode").selectOption("single");
+  await page.evaluate(() => window.ExamOfficialPrintCenter.refreshDateOptions());
+  await page.locator('[data-wa-date="2026/12/20"]').click();
+  const popupPromise = page.waitForEvent("popup");
+  await page.locator('[data-official-preview-kind="signature"]').click();
+  const popup = await popupPromise;
+  const specialSlot = popup.locator('[data-sig-field="special1"][data-sig-sheet="0"][data-sig-index="0"]');
+  await specialSlot.click();
+  const editor = popup.locator("#signature-editor");
+  await editor.locator("select[size]").selectOption("id:duty-swap-teacher-1");
+  await editor.locator("label").filter({hasText:"إذا كان الاسم مكلفاً في اليوم نفسه"})
+    .locator("select").selectOption("additional");
+  await editor.getByRole("button",{name:"تطبيق",exact:true}).click();
+  popup.on("dialog",async dialog=>{
+    if(dialog.type()==="prompt") await dialog.accept("فحص رفض التعارض الزمني للجنة الخاصة");
+    else if(dialog.type()==="confirm") await dialog.accept();
+    else await dialog.dismiss();
+  });
+  await popup.locator("#signature-approve-official").click();
+  await expect(popup.locator("#signature-edit-status"))
+    .toContainText("المعلم مكلف بلجنة مراقبة أخرى");
+  const after = await page.evaluate(() => ({
+    version:Number(state.distributionVersion||0),
+    assignedId:state.specialCommittee.assignments[0]?.inv1Id || "",
+    activeMode:window.ExamDistributionWorkspace.activeMode
+  }));
+  expect(after.version).toBe(before.version);
+  expect(after.assignedId).toBe(before.assignedId);
+  expect(after.activeMode).toBe("edit");
+  await popup.close();
+});
+
+test("daily signature preview atomically approves reserve and floor-monitor ledger-only replacements", async ({page}) => {
+  test.setTimeout(120000);
+  const date = "2026/12/20";
+  const payload = buildDutySwapFixture();
+  payload.monitorCountByStageDate = { "grade9|2026/12/20":1, "grade9|2026/12/21":1 };
+  payload.monitorNationalityByStageDate = {};
+  payload.distributionDirty = false;
+  payload.distributionVersion = 12;
+  payload.assignments = [
+    {uid:"duty-day-one_c1",inv1Id:"duty-swap-teacher-1",inv2Id:null},
+    {uid:"duty-day-two_c1",inv1Id:"duty-swap-teacher-3",inv2Id:null}
+  ];
+  payload.reserveTeacherAssignments = [{
+    date,periodId:"1",teacherId:"duty-swap-teacher-4",
+    displayName:"معلم تبديل 4",manualOnly:false
+  }];
+  payload.floorMonitorAssignments = [{
+    date,periodId:"1",subjectKey:"اختبار أول",teacherId:"duty-swap-teacher-5"
+  }];
+  const calls = await openExam(page,{role:"admin",payload,workspaceMode:false});
+  await expectExamBootComplete(page);
+  const before = await page.evaluate(() => ({
+    version:Number(state.distributionVersion||0),
+    revision:window.ExamDistributionWorkspace.revision,
+    ledgers:window.ExamDistributionWorkspace.getOfficialIndependentLedgers()
+  }));
+  expect(before.ledgers.reserveTeacherAssignments[0].teacherId).toBe("duty-swap-teacher-4");
+  expect(before.ledgers.floorMonitorAssignments[0].teacherId).toBe("duty-swap-teacher-5");
+
+  await page.locator("#btn-print-menu").click();
+  await page.locator("#official-print-date-mode").selectOption("single");
+  await page.evaluate(() => window.ExamOfficialPrintCenter.refreshDateOptions());
+  await page.locator('[data-wa-date="2026/12/20"]').click();
+  const popupPromise = page.waitForEvent("popup");
+  await page.locator('[data-official-preview-kind="signature"]').click();
+  const popup = await popupPromise;
+  const editor = popup.locator("#signature-editor");
+  const reserve = popup.locator('[data-sig-field="reserve"][data-sig-sheet="0"][data-sig-index="0"]');
+  const floor = popup.locator('[data-sig-field="floor"][data-sig-sheet="0"][data-sig-index="0"]');
+  await expect(reserve).toHaveText("معلم تبديل 4");
+  await expect(floor).toHaveText("معلم تبديل 5");
+
+  await reserve.click();
+  await editor.locator("select[size]").selectOption("id:duty-swap-teacher-6");
+  await editor.getByRole("button",{name:"تطبيق",exact:true}).click();
+  await expect(reserve).toHaveText("معلم تبديل 6");
+  await floor.click();
+  await editor.locator("select[size]").selectOption("id:duty-swap-teacher-7");
+  await editor.getByRole("button",{name:"تطبيق",exact:true}).click();
+  await expect(floor).toHaveText("معلم تبديل 7");
+
+  popup.on("dialog",async dialog=>{
+    if(dialog.type()==="prompt") await dialog.accept("تصحيح تكليفات الاحتياط ومراقب الدور");
+    else if(dialog.type()==="confirm") await dialog.accept();
+    else await dialog.dismiss();
+  });
+  const approve = popup.locator("#signature-approve-official");
+  await expect(approve).toBeVisible();
+  await approve.click();
+  await expect(approve).toHaveText("تم الاعتماد رسمياً",{timeout:30000});
+  await expect(popup.locator("#signature-edit-status")).toContainText("الاحتياط: 1");
+  await expect(popup.locator("#signature-edit-status")).toContainText("مراقبو الدور: 1");
+
+  const after = await page.evaluate(() => ({
+    version:Number(state.distributionVersion||0),
+    revision:window.ExamDistributionWorkspace.revision,
+    activeMode:window.ExamDistributionWorkspace.activeMode,
+    ledgers:window.ExamDistributionWorkspace.getOfficialIndependentLedgers()
+  }));
+  expect(after.version).toBeGreaterThan(before.version);
+  expect(after.revision).toBeGreaterThanOrEqual(before.revision);
+  expect(after.activeMode).toBe(null);
+  expect(after.ledgers.reserveTeacherAssignments).toContainEqual(expect.objectContaining({
+    date,periodId:"1",teacherId:"duty-swap-teacher-6",displayName:"معلم تبديل 6",manualOnly:false
+  }));
+  expect(after.ledgers.reserveTeacherAssignments).not.toContainEqual(expect.objectContaining({teacherId:"duty-swap-teacher-4"}));
+  expect(after.ledgers.floorMonitorAssignments).toContainEqual(expect.objectContaining({
+    date,periodId:"1",subjectKey:"اختبار أول",teacherId:"duty-swap-teacher-7"
+  }));
+  expect(after.ledgers.floorMonitorAssignments).not.toContainEqual(expect.objectContaining({teacherId:"duty-swap-teacher-5"}));
+  expect(calls.filter(call=>call.action==="save_state").length).toBeGreaterThan(0);
+
+  await popup.close();
+  const verifyPopupPromise = page.waitForEvent("popup");
+  await page.locator('[data-official-preview-kind="signature"]').click();
+  const verifyPopup = await verifyPopupPromise;
+  await expect(verifyPopup.locator('[data-sig-field="reserve"][data-sig-sheet="0"][data-sig-index="0"]'))
+    .toHaveText("معلم تبديل 6");
+  await expect(verifyPopup.locator('[data-sig-field="floor"][data-sig-sheet="0"][data-sig-index="0"]'))
+    .toHaveText("معلم تبديل 7");
+  await verifyPopup.close();
+});
+
+test("daily signature approval rejects an unavailable floor-monitor replacement without changing official ledgers", async ({page}) => {
+  test.setTimeout(120000);
+  const date = "2026/12/20";
+  const payload = buildDutySwapFixture();
+  payload.monitorCountByStageDate = { "grade9|2026/12/20":1, "grade9|2026/12/21":1 };
+  payload.monitorNationalityByStageDate = {};
+  payload.distributionDirty = false;
+  payload.assignments = [
+    {uid:"duty-day-one_c1",inv1Id:"duty-swap-teacher-1",inv2Id:null},
+    {uid:"duty-day-two_c1",inv1Id:"duty-swap-teacher-3",inv2Id:null}
+  ];
+  payload.floorMonitorAssignments = [{
+    date,periodId:"1",subjectKey:"اختبار أول",teacherId:"duty-swap-teacher-5"
+  }];
+  const unavailable = [...payload.teachers.omani,...payload.teachers.expat]
+    .find(item=>item.id==="duty-swap-teacher-8");
+  unavailable.excludedDates = [date];
+  await openExam(page,{role:"admin",payload,workspaceMode:false});
+  await expectExamBootComplete(page);
+  const before = await page.evaluate(() => JSON.stringify(
+    window.ExamDistributionWorkspace.getOfficialIndependentLedgers()
+  ));
+
+  await page.locator("#btn-print-menu").click();
+  await page.locator("#official-print-date-mode").selectOption("single");
+  await page.evaluate(() => window.ExamOfficialPrintCenter.refreshDateOptions());
+  await page.locator('[data-wa-date="2026/12/20"]').click();
+  const popupPromise = page.waitForEvent("popup");
+  await page.locator('[data-official-preview-kind="signature"]').click();
+  const popup = await popupPromise;
+  const floor = popup.locator('[data-sig-field="floor"][data-sig-sheet="0"][data-sig-index="0"]');
+  await floor.click();
+  await popup.locator("#signature-editor").locator("select[size]").selectOption("id:duty-swap-teacher-8");
+  await popup.locator("#signature-editor").getByRole("button",{name:"تطبيق",exact:true}).click();
+  popup.on("dialog",async dialog=>{
+    if(dialog.type()==="prompt") await dialog.accept("اختبار رفض معلم غير متاح");
+    else if(dialog.type()==="confirm") await dialog.accept();
+    else await dialog.dismiss();
+  });
+  const approve = popup.locator("#signature-approve-official");
+  await approve.click();
+  await expect(popup.locator("#signature-edit-status")).toContainText("تعذر التحقق من أهلية");
+  const after = await page.evaluate(() => ({
+    activeMode:window.ExamDistributionWorkspace.activeMode,
+    ledgers:JSON.stringify(window.ExamDistributionWorkspace.getOfficialIndependentLedgers())
+  }));
+  expect(after.activeMode).toBe("edit");
+  expect(after.ledgers).toBe(before);
+  await popup.close();
+});
 
 test.describe("mobile daily signature preview from home viewer route", () => {
   test.use({ viewport:{width:390,height:844}, isMobile:true, hasTouch:true, deviceScaleFactor:2 });
@@ -26908,7 +27422,7 @@ test.describe("mobile daily signature preview from home viewer route", () => {
         await slot.tap({timeout:15000});
         const editor = popup.locator("#signature-editor");
         await expect(editor).toBeVisible();
-        await editor.locator("select").selectOption("manual-option");
+        await editor.locator("select[size]").selectOption("manual-option");
         await editor.getByLabel("آخر — الاسم اليدوي").fill("اسم تجريبي للهاتف");
         await editor.getByRole("button",{name:"تطبيق",exact:true}).tap({timeout:15000});
         await expect(slot).toHaveText("اسم تجريبي للهاتف");
@@ -26921,4 +27435,122 @@ test.describe("mobile daily signature preview from home viewer route", () => {
       await popup.close();
     });
   }
+});
+
+test("daily signature approval persists a linked emergency room with an external monitor and counted school hours",async ({page})=>{
+  test.setTimeout(120000);
+  const payload = buildDutySwapFixture();
+  payload.monitorCountByStageDate = { "grade9|2026/12/20":1, "grade9|2026/12/21":1 };
+  payload.distributionDirty = false;
+  payload.assignments = [
+    { uid:"duty-day-one_c1", inv1Id:"duty-swap-teacher-1", inv2Id:null },
+    { uid:"duty-day-two_c1", inv1Id:"duty-swap-teacher-3", inv2Id:null }
+  ];
+  const calls = await openExam(page,{role:"admin",payload,workspaceMode:false});
+  await expectExamBootComplete(page);
+  const before = await page.evaluate(() => ({
+    version:Number(state.distributionVersion || 0),
+    revision:window.ExamDistributionWorkspace.revision,
+    canApprove:window.ExamDistributionWorkspace.canApplySignaturePreview
+  }));
+  expect(before.canApprove).toBe(true);
+  const savesBefore = calls.filter(call=>call.action==="save_state").length;
+
+  await page.locator("#btn-print-menu").click();
+  await page.locator("#official-print-date-mode").selectOption("single");
+  await page.evaluate(() => window.ExamOfficialPrintCenter.refreshDateOptions());
+  await page.locator('[data-wa-date="2026/12/20"]').click();
+  const popupPromise = page.waitForEvent("popup");
+  await page.locator('[data-official-preview-kind="signature"]').click();
+  const popup = await popupPromise;
+  const doc = popup.locator("#official-exam-print-root");
+  const slot = doc.locator('[data-sig-field="committee1"][data-sig-sheet="0"][data-sig-index="0"]');
+  await expect(slot).toHaveText("معلم تبديل 1");
+  const editor = popup.locator("#signature-editor");
+  const apply=()=>editor.getByRole("button",{name:"تطبيق",exact:true}).click();
+  await popup.getByRole("button",{name:"إضافة لجنة",exact:true}).click();
+  await editor.getByLabel("رقم اللجنة").fill("27");
+  await editor.getByLabel("ربط اللجنة الطارئة").selectOption("duty-day-one_c1");
+  await apply();
+  await doc.locator('[data-sig-field="committee1"][data-sig-index="1"]').click();
+  await editor.locator("select[size]").selectOption("id:duty-swap-teacher-9");
+  await apply();
+  await doc.locator('[data-sig-field="committee2"][data-sig-index="1"]').click();
+  await editor.locator("select[size]").selectOption("manual-option");
+  await editor.getByLabel("آخر — الاسم اليدوي").fill("مراقب خارجي تجريبي");
+  await apply();
+  popup.on("dialog",async dialog=>{
+    if(dialog.type()==="prompt") await dialog.accept("اعتذار مراقب واستبداله بقرار إداري");
+    else if(dialog.type()==="confirm") await dialog.accept();
+    else await dialog.dismiss();
+  });
+  const approveButton = popup.locator("#signature-approve-official");
+  await expect(approveButton).toBeVisible();
+  await approveButton.click();
+  const status = popup.locator("#signature-edit-status");
+  await expect(status).toContainText("تم الاعتماد رسمياً",{timeout:30000});
+  await expect(approveButton).toHaveText("تم الاعتماد رسمياً",{timeout:30000});
+  const result=await page.evaluate(()=>{
+    const saved=StorageManager.serializeCore();
+    const room=saved.assignments.find(item=>item.uid==="duty-day-one_c1:emergency:27");
+    const stats=state.coreTeacherStats.find(item=>item.id==="duty-swap-teacher-9");
+    return {room,hours:stats?.hours,teacherCount:state.teachers.omani.length+state.teachers.expat.length,
+      restored:StorageManager.hydrateCore(JSON.parse(JSON.stringify(saved)),{skipReleaseOptimization:true})};
+  });
+  expect(result.room.inv1Id).toBe("duty-swap-teacher-9");
+  expect(result.room.inv2Manual.name).toBe("مراقب خارجي تجريبي");
+  expect(result.teacherCount).toBe(10);
+  expect(result.hours).toBe(2);
+  expect(result.restored).toBe(true);
+  expect(calls.filter(call=>call.action==="save_state").length).toBeGreaterThan(savesBefore);
+  await popup.close();
+  const restored=await openOfficialPreviewPopup(page,"signature");
+  await expect(restored.locator('[data-sig-field="committee2"][data-sig-index="1"]')).toHaveText("مراقب خارجي تجريبي");
+  await restored.close();
+});
+
+
+test("daily signature approval merges seats, counts two periods once per day and reverses the whole package",async ({page})=>{
+  const payload=buildDutySwapFixture();
+  payload.distributionDirty=false;
+  const date="2026/12/20";
+  Object.assign(payload.examSchedule[1],{date,day:"الأحد",periodId:"2",start:"11:00",end:"13:00",startMin:660,endMin:780});
+  payload.monitorCountByStageDate={"grade9|2026/12/20":2};
+  payload.assignments=[
+    {uid:"duty-day-one_c1",inv1Id:"duty-swap-teacher-1",inv2Id:"duty-swap-teacher-2"},
+    {uid:"duty-day-two_c1",inv1Id:"duty-swap-teacher-3",inv2Id:"duty-swap-teacher-4"}
+  ];
+  const calls=await openExam(page,{role:"admin",payload,workspaceMode:false});
+  await expectExamBootComplete(page);
+  const reads=calls.filter(call=>call.action==="get_state").length;
+  const result=await page.evaluate(async ()=>{
+    const workspace=window.ExamDistributionWorkspace;
+    const originalSheets=state.assignments.map(row=>({date:row.date,periodId:row.periodId,scope:"core",
+      model:{day:row.day,rows:[{sourceUid:row.uid,committeeNum:row.committeeNum,subject:row.subject,
+        requiredMonitorCount:2,inv1Key:"id:"+row.inv1.id,inv1Name:row.inv1.name,
+        inv2Key:"id:"+row.inv2.id,inv2Name:row.inv2.name}]}}));
+    const editedSheets=structuredClone(originalSheets);
+    const first=editedSheets[0].model.rows[0];
+    Object.assign(first,{inv2Key:"",inv2Name:"",requiredMonitorCount:1});
+    Object.assign(editedSheets[1].model.rows[0],{inv1Key:first.inv1Key,inv1Name:first.inv1Name,
+      previewAdditionalDutyKey:first.inv1Key});
+    const request={originalSheets,editedSheets,reason:"تكليف فترتين",officialRevision:workspace.revision,
+      officialVersion:Number(state.distributionVersion||0)};
+    const approved=await workspace.applySignaturePreview(request);
+    if(!approved.ok) return {error:approved.reason};
+    const teacher=state.coreTeacherStats.find(t=>t.id==="duty-swap-teacher-1");
+    const removed=state.coreTeacherStats.find(t=>t.id==="duty-swap-teacher-2");
+    const summary={hours:teacher.hours,days:teacher.daysSet.size,removed:removed.hours,
+      seats:getRequiredMonitorCount(state.assignments[0]),version:state.distributionVersion};
+    const stale=await workspace.applySignaturePreview(request);
+    const undo=await approved.undoApproval();
+    const replay=await approved.undoApproval();
+    return {...summary,stale:stale.ok,undo:undo.ok,replay:replay.ok,reason:undo.reason,
+      restored:state.assignments.map(row=>[row.inv1?.id,row.inv2?.id]),
+      newVersion:state.distributionVersion};
+  });
+  expect(result).toMatchObject({hours:4,days:1,removed:0,seats:1,stale:false,undo:true,replay:false,
+    restored:payload.assignments.map(row=>[row.inv1Id,row.inv2Id])});
+  expect(result.newVersion).toBeGreaterThan(result.version);
+  expect(calls.filter(call=>call.action==="get_state")).toHaveLength(reads);
 });

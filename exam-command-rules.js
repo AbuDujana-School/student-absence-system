@@ -274,6 +274,8 @@ function getRequiredMonitorNationality(committee) {
 }
 
 function getActiveCommittees() {
+  // Hydration supplies the incoming compact seats before replacing live state.
+  const savedRooms = arguments.length ? arguments[0] : state.assignments;
   const list = [];
   const stages = Array.isArray(state.examStages) ? state.examStages : ExamConfig.getDefaultStages();
   const schedule = Array.isArray(state.examSchedule) ? state.examSchedule : ExamConfig.getDefaultSchedule();
@@ -374,7 +376,7 @@ function getActiveCommittees() {
       });
     });
   });
-  return list;
+  return globalThis.ExamSignatureExceptionPlan?.expandEmergencyRooms?.(list,savedRooms) || list;
 }
 
 function isGrade12CommitteeRecord(committee) {

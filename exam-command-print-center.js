@@ -143,6 +143,7 @@
     return ({ grade9:'التاسع', grade10:'العاشر', grade11:'الحادي عشر', grade12:'الثاني عشر' })[id] || label;
   }
   function classCode(record) {
+    if (record.emergencyParentNumber != null) record = Object.assign({},record,{committeeNum:record.emergencyParentNumber});
     try {
       if (typeof examClassCode === 'function') return val(examClassCode(record.grade, record.committeeNum));
     } catch (_) {}
@@ -493,6 +494,9 @@
   }
   function resolveSavedPerson(assignment, slot, maps) {
     if (!assignment) return null;
+    var external = assignment[slot] || assignment[slot+'Manual'];
+    if (external && external.externalManual === true && external.externalScope === 'committee-seat')
+      return {id:external.id,name:external.name,key:personKey(external),source:external};
     if (assignment[slot]) return resolvePerson(assignment[slot], maps);
     var id = val(assignment[slot + 'Id']);
     if (id && maps.byId.has(id)) return maps.byId.get(id);
@@ -1161,11 +1165,14 @@
       ensureFloorGroup(savedPeriodId, savedSubjectKey, matchingRecords, label);
     });
     (Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [])
-      .filter(function (item) {
+      .map(function (item,index) { return {item:item,index:index}; })
+      .filter(function (entry) {
+        var item = entry.item;
         return dateKey(item.date) === date &&
           (periodId === undefined || val(item.periodId) === String(periodId || ''));
       })
-      .forEach(function (item) {
+      .forEach(function (entry) {
+        var item = entry.item, sourceIndex = entry.index;
         var currentPeriodId = val(item.periodId);
         var periodRecords = scheduledOnDate.filter(function (record) {
           return resolvedPeriod(record) === currentPeriodId &&
@@ -1181,30 +1188,52 @@
           ? { id:'manual-floor:' + String(item.displayName).trim().toLocaleLowerCase('ar'), name:String(item.displayName).trim() }
           : maps.byId.get(String(item.teacherId || ''));
         if (!person) return;
-        if (!group.names.some(function (entry) { return entry.id === String(person.id); })) {
-          group.names.push({ id:String(person.id), name:person.name });
+        var groupedPerson = group.names.find(function (entry) { return entry.id === String(person.id); });
+        if (!groupedPerson) {
+          groupedPerson = {id:String(person.id),name:person.name,sourceIndexes:[],subjectKeys:[]};
+          group.names.push(groupedPerson);
         }
+        groupedPerson.sourceIndexes.push(sourceIndex);
+        if (subjectKey && !groupedPerson.subjectKeys.includes(subjectKey)) groupedPerson.subjectKeys.push(subjectKey);
       });
     // List each person once per period (deduplicating subject groups), while
-    // retaining a second legitimate assignment on a different period.
-    var seenFloorMonitorSlots = new Set();
+    // retaining exact source-ledger positions for an approved edit from the
+    // interactive signature preview.
+    var floorByPeriod = new Map();
     floorGroups.forEach(function (group) {
       group.names.forEach(function (person) {
         var identity = String(person.id || person.name || '').trim();
         var slotKey = identity + '|' + String(group.periodId || '');
-        if (!identity || seenFloorMonitorSlots.has(slotKey)) return;
-        seenFloorMonitorSlots.add(slotKey);
-        floorMonitors.push({ name:person.name, periodId:group.periodId, periodLabel:group.label });
-        if (includePreviewIdentity) floorMonitors[floorMonitors.length-1].key = 'id:' + person.id;
+        if (!identity) return;
+        var output = floorByPeriod.get(slotKey);
+        if (!output) {
+          output = {name:person.name,periodId:group.periodId,periodLabel:group.label,
+            sourceIndexes:[],subjectKeys:[]};
+          floorByPeriod.set(slotKey,output);
+        }
+        (person.sourceIndexes || []).forEach(function(index) {
+          if (!output.sourceIndexes.includes(index)) output.sourceIndexes.push(index);
+        });
+        (person.subjectKeys || []).forEach(function(key) {
+          if (key && !output.subjectKeys.includes(key)) output.subjectKeys.push(key);
+        });
       });
+    });
+    floorByPeriod.forEach(function(item) {
+      floorMonitors.push(item);
+      if (includePreviewIdentity) floorMonitors[floorMonitors.length-1].key = 'id:' +
+        String(item.sourceIndexes.length ? state.floorMonitorAssignments[item.sourceIndexes[0]]?.teacherId || '' : '');
     });
     var reserveTeachers = [], seenReserveSlots = new Set();
     (Array.isArray(state.reserveTeacherAssignments) ? state.reserveTeacherAssignments : [])
-      .filter(function (item) {
+      .map(function (item,index) { return {item:item,index:index}; })
+      .filter(function (entry) {
+        var item = entry.item;
         return item && dateKey(item.date) === date &&
           (periodId === undefined || val(item.periodId) === String(periodId || ''));
       })
-      .forEach(function (item) {
+      .forEach(function (entry) {
+        var item = entry.item, sourceIndex = entry.index;
         var currentPeriodId = val(item.periodId);
         var periodRecords = scheduledOnDate.filter(function (record) {
           return resolvedPeriod(record) === currentPeriodId;
@@ -1229,8 +1258,15 @@
         var slotKey = identity + '|' + currentPeriodId;
         if (!identity || seenReserveSlots.has(slotKey)) return;
         seenReserveSlots.add(slotKey);
-        reserveTeachers.push({ name:val(person.name), periodId:currentPeriodId });
-        if (includePreviewIdentity) reserveTeachers[reserveTeachers.length-1].key = personKey(person);
+        var output = reserveTeachers.find(function(existing) {
+          return existing.periodId === currentPeriodId && existing.key === personKey(person);
+        });
+        if (!output) {
+          output = {name:val(person.name),periodId:currentPeriodId,sourceIndexes:[]};
+          if (includePreviewIdentity) output.key = personKey(person);
+          reserveTeachers.push(output);
+        }
+        output.sourceIndexes.push(sourceIndex);
       });
     var monitorNames = new Set();
     rows.forEach(function (x) { [x.inv1Key,x.inv2Key].forEach(function (key) { if (val(key)) monitorNames.add(val(key)); }); });
@@ -4543,27 +4579,69 @@
     });
     function nameKey(name, key) {
       if (!name) return '';
-      if (key && (/^id:manual-|^manual:/.test(key) || roster.some(function (person) { return person.key === key; }))) return key;
+      if (key && (/^id:external:|^id:manual-|^manual:/.test(key) || roster.some(function (person) { return person.key === key; }))) return key;
       var matches = roster.filter(function (person) { return person.name === name; });
       return matches.length === 1 ? matches[0].key : (key || 'manual:' + name);
     }
     signatureHtml(dates,function(date,scope,title,periodId,period,model) {
       function row(record,special) {
         var first = val(record.inv1Name), second = Number(record.requiredMonitorCount) === 1 ? '' : val(record.inv2Name);
-        return {committeeNum:special ? 'اللجنة الخاصة' : val(record.committeeNum),
+        var requiredMonitorCount = Number(record.requiredMonitorCount) === 1 ? 1 : 2;
+        return {sourceUid:special ? '' : val(record.uid),
+          sourceSpecialUid:special ? val(record.uid) : '',
+          specialDate:special ? val(record.date) : '',
+          specialStartMin:special ? Number(record.startMin) : null,
+          specialEndMin:special ? Number(record.endMin) : null,
+          specialPeriodId:special ? val(record.periodId) : '',
+          specialStageIds:special ? (Array.isArray(record.stageIds) ? record.stageIds.map(String) : []) : [],
+          specialRequiredMonitorCount:special ? requiredMonitorCount : null,
+          specialInv1Id:special ? val(record.inv1Id) : '',
+          specialInv2Id:special ? val(record.inv2Id) : '',
+          specialInv1ExternalName:special ? val(record.inv1ExternalName) : '',
+          specialInv2ExternalName:special ? val(record.inv2ExternalName) : '',
+          specialInv1Manual:special ? record.inv1Manual === true : false,
+          specialInv2Manual:special ? record.inv2Manual === true : false,
+          committeeNum:special ? 'اللجنة الخاصة' : val(record.committeeNum),
           previewGrade:special ? '' : val(classCode(record)),subject:val(record.subject),
-          requiredMonitorCount:Number(record.requiredMonitorCount) === 1 ? 1 : 2,
-          inv1Name:first,inv2Name:second,inv1Key:nameKey(first,record.inv1Key || personKey(record.inv1)),
-          inv2Key:nameKey(second,record.inv2Key || personKey(record.inv2))};
+          requiredMonitorCount:requiredMonitorCount,
+          inv1Name:first,inv2Name:second,
+          inv1Key:special
+            ? (record.inv1Id ? 'id:' + val(record.inv1Id) : nameKey(first,record.inv1Key || personKey(record.inv1)))
+            : nameKey(first,record.inv1Key || personKey(record.inv1)),
+          inv2Key:special
+            ? (requiredMonitorCount === 1 ? '' : (record.inv2Id ? 'id:' + val(record.inv2Id) : nameKey(second,record.inv2Key || personKey(record.inv2))))
+            : nameKey(second,record.inv2Key || personKey(record.inv2))};
       }
-      function duty(item) { return {name:val(item.name),key:nameKey(val(item.name),item.key),periodId:val(item.periodId)}; }
+      function duty(item) {
+        return {name:val(item.name),key:nameKey(val(item.name),item.key),periodId:val(item.periodId),
+          sourceIndexes:Array.isArray(item.sourceIndexes)?item.sourceIndexes.slice():[],
+          subjectKeys:Array.isArray(item.subjectKeys)?item.subjectKeys.slice():[]};
+      }
       sheets.push({date:date,scope:scope,title:title,periodId:periodId,period:period,
         country:'سلطنة عُمان',ministry:'وزارة التعليم',school:'مدرسة أبو دجانة الأنصاري للبنين',range:'(9-12)',term:termLabel(),
         model:{day:model.day,rows:model.rows.map(function (record) { return row(record,false); }),
           specialRows:model.specialRows.map(function (record) { return row(record,true); }),
           reserveTeachers:model.reserveTeachers.map(duty),floorMonitors:model.floorMonitors.map(duty)}});
     });
-    return {sheets:sheets,roster:roster};
+    var floorSubjects = [];
+    try {
+      var floorSnapshot = root.ExamFloorMonitorManagerAPI?.getCandidateSnapshot?.();
+      floorSubjects = (floorSnapshot?.context?.exams || []).map(function(exam) {
+        return {date:val(exam.date),periodId:val(exam.periodId),subjectKey:val(exam.subjectKey),
+          subject:val(exam.subject),periodLabel:val(exam.periodLabel)};
+      });
+    } catch (_) {}
+    var floorSubjectSeen = new Set();
+    floorSubjects = floorSubjects.filter(function(item) {
+      var key = [item.date,item.periodId,item.subjectKey].join('|');
+      if (floorSubjectSeen.has(key)) return false;
+      floorSubjectSeen.add(key); return true;
+    });
+    sheets.forEach(function(sheet){ sheet.floorSubjects = floorSubjects; });
+    return {sheets:sheets,roster:roster,floorSubjects:floorSubjects,
+      officialVersion:Number(state.distributionVersion || 0),
+      officialRevision:root.ExamDistributionWorkspace?.revision ?? null,
+      canApproveOfficial:root.ExamDistributionWorkspace?.canApplySignaturePreview === true};
   }
   function signatureDraftHtml(sheets) {
     return sheets.map(function (sheet,index) {
@@ -4611,22 +4689,58 @@
     row.inv1Key = '';
     return true;
   }
-  function signatureDraftAssign(sheets,slot,person) {
+  function signatureDraftSyncSpecialCopies(sheets,row) {
+    var uid = String(row && row.sourceSpecialUid || '');
+    if (!uid) return;
+    sheets.forEach(function(sheet) {
+      (sheet.model.specialRows || []).forEach(function(copy) {
+        if (copy === row || String(copy.sourceSpecialUid || '') !== uid) return;
+        ['inv1Name','inv1Key','inv2Name','inv2Key','previewAdditionalDutyKey'].forEach(function(key) {
+          if (Object.prototype.hasOwnProperty.call(row,key)) copy[key] = row[key];
+          else delete copy[key];
+        });
+        copy.requiredMonitorCount = row.requiredMonitorCount;
+        if (row.previewMergedMonitor === true) copy.previewMergedMonitor = true;
+        else delete copy.previewMergedMonitor;
+      });
+    });
+  }
+  function signatureDraftAssign(sheets,slot,person,assignmentMode) {
     var previous = {name:slot.row[slot.name],key:slot.row[slot.key]};
     if (person.key === previous.key && person.name === previous.name) return false;
-    var matches = person.key && slot.sheet.date ? signatureDraftSlots(sheets,slot.sheet.date).filter(function (other) {
-      return !(other.row === slot.row && other.key === slot.key) && other.row[other.key] === person.key;
+    var isCommitteeSeat = slot.name === 'inv1Name' || slot.name === 'inv2Name';
+    var matches = isCommitteeSeat && person.key && slot.sheet.date ? signatureDraftSlots(sheets,slot.sheet.date).filter(function (other) {
+      return (other.name === 'inv1Name' || other.name === 'inv2Name') &&
+        !(other.row === slot.row && other.key === slot.key) &&
+        !(slot.row.sourceSpecialUid && other.row.sourceSpecialUid === slot.row.sourceSpecialUid) &&
+        other.row[other.key] === person.key;
     }) : [];
     // A teacher may legitimately appear twice on one date in different periods.
-    // Prefer the same sheet, then the same period, then the first other duty.
-    var swap = matches.find(function (other) { return other.sheet === slot.sheet; }) ||
-      matches.find(function (other) { return other.sheet.periodId === slot.sheet.periodId; }) || matches[0];
+    // Only committee seats participate in automatic swapping; reserve/floor
+    // entries are independent ledgers and must never steal a committee seat.
+    var swap = !isCommitteeSeat || assignmentMode === 'additional' ? null :
+      (matches.find(function (other) { return other.sheet === slot.sheet; }) ||
+       matches.find(function (other) { return other.sheet.periodId === slot.sheet.periodId; }) || matches[0]);
     if (swap) {
-      swap.row[swap.name] = previous.name;
-      swap.row[swap.key] = previous.key;
+      if (assignmentMode === 'move') {
+        if (swap.row === slot.row) return false;
+        if (!swap.row.sourceSpecialUid) signatureDraftRemoveMonitor(swap.row,swap.name==='inv1Name'?1:2);
+        else { swap.row[swap.name]=''; swap.row[swap.key]=''; }
+        delete swap.row.previewAdditionalDutyKey;
+      } else {
+        swap.row[swap.name] = previous.name;
+        swap.row[swap.key] = previous.key;
+      }
+      signatureDraftSyncSpecialCopies(sheets,swap.row);
     }
     slot.row[slot.name] = person.name;
     slot.row[slot.key] = person.key;
+    signatureDraftSyncSpecialCopies(sheets,slot.row);
+    // Preserve the administrator's explicit "additional duty" choice for
+    // the official approval adapter. It is never printed and is not a waiver
+    // by itself; the authoritative planner still checks every date and time.
+    if (assignmentMode === 'additional' && person.key) slot.row.previewAdditionalDutyKey = person.key;
+    else delete slot.row.previewAdditionalDutyKey;
     return !!swap;
   }
   function installSignatureEditor(popup, printable, draft, fit) {
@@ -4653,7 +4767,10 @@
     var selected = element('select',null,toolbar);
     selected.setAttribute('aria-label','صفحة أو فترة للتعديل');
     selected.addEventListener('change',function(){var header=printable.querySelector('[data-sig-sheet="'+Number(selected.value)+'"][data-sig-field="header"]');if(header)header.scrollIntoView({block:'center'});});
-    var status = element('span','اضغط على أي اسم أو بيانات لجنة أو ترويسة للتعديل. التعديلات لهذه النسخة فقط.',toolbar);
+    var status = element('span',draft.canApproveOfficial
+      ? 'التعديلات لا تمس النظام قبل اعتمادها رسمياً. يمكنك أيضاً تنزيل نسخة الطباعة بعد التعديل.'
+      : 'اضغط على أي اسم أو بيانات لجنة أو ترويسة للتعديل. التعديلات لهذه النسخة فقط.',toolbar);
+    status.id = 'signature-edit-status';
     status.id = 'signature-edit-status'; status.setAttribute('role','status');
     function remember() { undo.push(JSON.stringify(sheets)); if (undo.length > 50) undo.shift(); }
     function restore(value) { sheets.splice.apply(sheets,[0,sheets.length].concat(JSON.parse(value))); }
@@ -4718,10 +4835,22 @@
       var grade=isSpecial?null:d.input('الصف / الشعبة',row.previewGrade,'text',15);
       var subject=isSpecial?null:d.input('المادة',row.subject,'text',100);
       var count=d.select('عدد المراقبين',[{value:'1',label:'مراقب واحد'},{value:'2',label:'مراقبان'}],String(row.requiredMonitorCount));
+      var sources = !isSpecial && !rows.includes(row) && draft.canApproveOfficial
+        ? rows.filter(function(item){return item.sourceUid && !item.sourceUid.includes(':emergency:');}) : [];
+      var parent = sources.length ? d.select('ربط اللجنة الطارئة باختبار في هذه الفترة',
+        [{value:'',label:'إضافة للطباعة فقط'}].concat(sources.map(function(item){
+          return {value:item.sourceUid,label:item.previewGrade+' — '+item.subject+' (لجنة '+item.committeeNum+')'};
+        })), '') : null;
+      if (parent) parent.addEventListener('change',function(){
+        var source = sources.find(function(item){return item.sourceUid===parent.value;});
+        grade.readOnly=subject.readOnly=!!source;
+        if(source){grade.value=source.previewGrade;subject.value=source.subject;}
+      });
       if (rows.includes(row)) button('حذف اللجنة',d.actions,function(){
         remember();rows.splice(rows.indexOf(row),1);panel.hidden=true;render('حُذفت اللجنة من نسخة الطباعة فقط.');
       });
       d.done(function(){row.committeeNum=val(number.value);if(grade)row.previewGrade=val(grade.value);if(subject)row.subject=val(subject.value);
+        if (parent && parent.value) row.emergencyParentUid=parent.value;
         var requestedCount=Number(count.value);
         if(requestedCount===1 && row.requiredMonitorCount===2) signatureDraftRemoveMonitor(row,2);
         else if(requestedCount===2){row.requiredMonitorCount=2;delete row.previewMergedMonitor;}
@@ -4733,7 +4862,24 @@
       var choices=element('label','المراقب',null);d.form.insertBefore(choices,d.actions);
       var list=element('select',null,choices);list.size=7;
       var manual=d.input('آخر — الاسم اليدوي','','text',100);
+      var assignmentMode=!rows && (name==='inv1Name'||name==='inv2Name')
+        ? d.select('إذا كان الاسم مكلفاً في اليوم نفسه',[{value:'swap',label:'تبديل الاسمين (الافتراضي)'},
+          {value:'move',label:'نقل من اللجنة السابقة دون تبديل'},
+          {value:'additional',label:'إبقاء التكليف السابق وإضافة تكليف لهذه النسخة'}],'swap') : null;
       var selectedKey=row[key]||'';
+      var addingFloor = rows === sheet.model.floorMonitors && !Array.isArray(row.sourceIndexes);
+      var addingReserve = rows === sheet.model.reserveTeachers && !Array.isArray(row.sourceIndexes);
+      var floorSubject = null;
+      if (addingFloor) {
+        var subjectOptions = draft.floorSubjects.filter(function(item) {
+          return item.date === sheet.date && item.periodId === sheet.periodId;
+        });
+        floorSubject = d.select('المادة / مجموعة الاختبار',
+          subjectOptions.map(function(item) {
+            return {value:item.subjectKey,label:item.subject + (item.periodLabel ? ' — ' + item.periodLabel : '')};
+          }), subjectOptions.length === 1 ? subjectOptions[0].subjectKey : '');
+        if (!subjectOptions.length) floorSubject.disabled = true;
+      }
       function options() {
         var query=val(search.value).toLocaleLowerCase('ar');
         list.replaceChildren();
@@ -4748,25 +4894,109 @@
       list.addEventListener('change',function(){selectedKey=list.value;manual.disabled=selectedKey!=='manual-option';if(!manual.disabled)manual.focus();});
       if(rows&&rows.includes(row))button('حذف الاسم والخانة',d.actions,function(){remember();rows.splice(rows.indexOf(row),1);panel.hidden=true;render('حُذف الاسم من نسخة الطباعة فقط.');});
       if(!rows && (name==='inv1Name'||name==='inv2Name')) {
-        button(row.requiredMonitorCount===2?'حذف المراقب ودمج الخانتين':'حذف الاسم وإبقاء الخانة فارغة',d.actions,function(){
-          remember();signatureDraftRemoveMonitor(row,name==='inv1Name'?1:2);
-          panel.hidden=true;render('تم حذف المراقب من نسخة الطباعة فقط.');
-        });
-        if(row.requiredMonitorCount===1) button('إضافة خانة مراقب ثانٍ',d.actions,function(){
-          remember();row.requiredMonitorCount=2;delete row.previewMergedMonitor;
-          panel.hidden=true;render('أُضيفت خانة مراقب ثانٍ فارغة.');
-        });
+        if (row.sourceSpecialUid) {
+          button('إخلاء اسم المراقب مع إبقاء عدد المقاعد',d.actions,function(){
+            remember();row[name]='';row[key]='';delete row.previewAdditionalDutyKey;
+            signatureDraftSyncSpecialCopies(sheets,row);
+            panel.hidden=true;render('أُخلي اسم المراقب في المعاينة؛ سيبقى عدد المقاعد كما هو عند الاعتماد.');
+          });
+        } else {
+          button(row.requiredMonitorCount===2?'حذف المراقب ودمج الخانتين':'حذف الاسم وإبقاء الخانة فارغة',d.actions,function(){
+            remember();signatureDraftRemoveMonitor(row,name==='inv1Name'?1:2);
+            panel.hidden=true;render('تم حذف المراقب من نسخة الطباعة فقط.');
+          });
+          if(row.requiredMonitorCount===1) button('إضافة خانة مراقب ثانٍ',d.actions,function(){
+            remember();row.requiredMonitorCount=2;delete row.previewMergedMonitor;
+            panel.hidden=true;render('أُضيفت خانة مراقب ثانٍ فارغة.');
+          });
+        }
       }
       d.done(function(){
         var typed=val(manual.value), person=list.value==='manual-option'?{name:typed,key:typed?'manual:'+typed:''}:
           (draft.roster.find(function(item){return item.key===list.value;})||{name:'',key:''});
-        var swapped=signatureDraftAssign(sheets,{sheet:sheet,row:row,name:name,key:key},person);
+        if ((addingReserve || addingFloor) && person.key && !/^id:/.test(person.key)) {
+          return 'لا يمكن اعتماد الاسم اليدوي في سجل الاحتياط أو مراقبي الدور من هذه المعاينة؛ اختر معلماً مسجلاً أو استخدم إدارة السجل المستقل.';
+        }
+        if (addingFloor && !val(floorSubject?.value)) {
+          return 'اختر مادة أو مجموعة اختبار لربط مراقب الدور بها.';
+        }
+        if (addingReserve) { row.periodId = sheet.periodId; row.sourceIndexes = []; row.subjectKeys = []; }
+        if (addingFloor) {
+          row.periodId = sheet.periodId; row.sourceIndexes = [];
+          row.subjectKeys = [val(floorSubject.value)]; row.subjectKey = val(floorSubject.value);
+        }
+        var additional=assignmentMode && assignmentMode.value==='additional';
+        var swapped=signatureDraftAssign(sheets,{sheet:sheet,row:row,name:name,key:key},person,assignmentMode ? assignmentMode.value : 'swap');
+        if (swapped && assignmentMode?.value==='move') return 'نُقل الاسم. راجع مقاعد اللجنة السابقة قبل الاعتماد.';
         if(rows&&!rows.includes(row)) rows.push(row);
+        if(additional)return 'أُضيف التكليف دون تبديل سابق في نسخة الطباعة فقط؛ لم يُعتمد داخل النظام.';
         return swapped?'تم تبديل الاسمين تلقائيًا في اليوم نفسه.':'تم تحديث الاسم في نسخة الطباعة فقط.';
       });
     }
     function newCommittee(sheet) {
       committee(sheet,sheet.model.rows,{committeeNum:'',previewGrade:'',subject:'',requiredMonitorCount:2,inv1Name:'',inv2Name:'',inv1Key:'',inv2Key:''},false);
+    }
+    if (draft.canApproveOfficial === true) {
+      var approvalButton = button('اعتماد التعديلات داخل النظام',toolbar,async function(){
+        if (printing || !root.ExamDistributionWorkspace ||
+            typeof root.ExamDistributionWorkspace.applySignaturePreview !== 'function') return;
+        var reason = popup.prompt('اكتب سبب الاعتماد الإداري. سيظهر السبب في سجل عمليات الكنترول.','اعتذار مراقب / تعديل تكليف');
+        if (!reason || !String(reason).trim()) return;
+        if (!popup.confirm('سيُحفظ هذا التعديل في التوزيع الرسمي، وستتحدث الإحصائيات والكشوفات المرتبطة. هل تؤكد الاعتماد؟')) return;
+        approvalButton.disabled = true;
+        var originalLabel = approvalButton.textContent;
+        approvalButton.textContent = 'جارٍ التحقق والاعتماد...';
+        status.textContent = 'يُفحص التوزيع والتعارضات والصلاحية ثم يُرسل الاعتماد عبر المزامنة الرسمية.';
+        try {
+          var result = await root.ExamDistributionWorkspace.applySignaturePreview({
+            originalSheets:JSON.parse(original),
+            editedSheets:JSON.parse(JSON.stringify(sheets)),
+            officialVersion:draft.officialVersion,
+            officialRevision:draft.officialRevision,
+            reason:String(reason).trim()
+          });
+          if (!result || result.ok !== true) {
+            status.textContent = result && result.reason
+              ? 'لم يُعتمد التعديل داخل النظام: ' + result.reason
+              : 'لم يكتمل الاعتماد. بقي التوزيع الرسمي دون تغيير.';
+            approvalButton.disabled = false;
+            approvalButton.textContent = originalLabel;
+            return;
+          }
+          sheets.forEach(function(sheet){
+            (sheet.model.rows || []).forEach(function(row){delete row.previewAdditionalDutyKey;});
+          });
+          original = JSON.stringify(sheets);
+          draft.officialVersion = Number(result.distributionVersion || draft.officialVersion);
+          draft.officialRevision = Number(result.revision || draft.officialRevision);
+          status.textContent = 'تم الاعتماد رسمياً. اللجان المحدّثة: ' + result.changedCommitteeCount +
+            ' • الاحتياط: ' + Number(result.changedReserveCount || 0) +
+            ' • مراقبو الدور: ' + Number(result.changedFloorCount || 0) +
+            ' • اللجنة الخاصة: ' + Number(result.changedSpecialSeatCount || 0) +
+            ' • إصدار التوزيع: ' + draft.officialVersion + ' • المزامنة مؤكدة.';
+          approvalButton.disabled = true;
+          approvalButton.textContent = 'تم الاعتماد رسمياً';
+          if (typeof result.undoApproval === 'function') {
+            var revert = button('تراجع عن الاعتماد الرسمي',toolbar,async function(){
+              if (!popup.confirm('ستُعاد تكليفات ما قبل هذا الاعتماد وتُحفظ بإصدار جديد بعد التحقق، ثم يُغلق الكشف. هل تؤكد التراجع؟')) return;
+              revert.disabled=true;
+              try {
+                var restored = await result.undoApproval();
+                if (restored && restored.ok) { popup.close(); return; }
+                status.textContent='تعذر التراجع: '+val(restored && restored.reason);
+              } catch(error) { status.textContent='تعذر تأكيد التراجع: '+val(error && error.message); }
+              revert.disabled=false;
+            });
+          }
+        } catch (error) {
+          status.textContent = 'تعذر تأكيد الاعتماد: ' + val(error && error.message || error);
+          approvalButton.disabled = false;
+          approvalButton.textContent = originalLabel;
+        }
+      });
+      approvalButton.id = 'signature-approve-official';
+      approvalButton.setAttribute('data-signature-approve-official','true');
+      approvalButton.title = 'اعتماد رسمي لمدير النظام العام فقط، بعد فحص التعارضات';
     }
     button('تحميل Word المعدّل',toolbar,function(){
       panel.hidden=true;

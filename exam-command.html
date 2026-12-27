@@ -1356,7 +1356,7 @@
 
   <script src="./exam-command-core.js?v=20261214-science-directory-1"></script>
 <script src="./exam-command-date-utils.js?v=20261212-date-utils-2"></script>
-<script src="./exam-command-rules.js?v=20261221-manager-selected-release-dates-1"></script>
+<script src="./exam-command-rules.js?v=20261227-linked-emergency-rooms-1"></script>
 <script src="./exam-command-viewer.js?v=20261216-committee-overrides-1"></script>
 <script src="./exam-command-reports.js?v=20261218-grade12-paid-print-1"></script>
 <script src="./exam-command-allocation.js?v=20261219-release-independent-fairness-1"></script>
@@ -1367,15 +1367,16 @@
 <script src="./exam-command-management-view.js?v=20261219-teacher-release-groups-2"></script>
 <script src="./exam-command-dialog-views.js?v=20261217-cross-day-exchange-2"></script>
 <script src="./exam-command-cloud.js?v=20261227-interactive-cache-fix-1"></script>
-<script src="./exam-command-distribution-manager.js?v=20261221-daily-free-candidates-1"></script>
+<script src="./exam-command-distribution-manager.js?v=20261227-signature-ledger-approval-1"></script>
 <script src="./exam-command-assignment-movement-engine.js?v=20261222-cross-duty-rotation-1"></script>
 <script src="./exam-command-interactive-editor.js?v=20261227-interactive-center-1"></script>
-<script src="./exam-command-special-committee.js?v=20261218-special-session-overlap-3"></script>
+<script src="./exam-command-special-committee.js?v=20261227-signature-special-approval-3"></script>
 <script src="./exam-command-floor-monitor-manager.js?v=20261224-floor-monitor-reserve-checklist-1"></script>
 <script src="./exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1"></script>
 <script src="./exam-command-print-gates.js?v=20261214-unconditional-print-2"></script>
+<script src="./exam-command-signature-exception-plan.js?v=20261227-official-approval-2"></script>
 <script src="./assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1"></script>
-<script src="./exam-command-print-center.js?v=20261227-signature-monitor-merge-1"></script>
+<script src="./exam-command-print-center.js?v=20261227-signature-official-approval-3"></script>
 <script src="./exam-interactive-center.js?v=20261227-center-1"></script>
 <link rel="stylesheet" href="./exam-interactive-center.css?v=20261227-center-1">
 <script>
@@ -2181,7 +2182,7 @@
         if (Array.isArray(parsed.assignments)) {
           const allT = [...state.teachers.omani, ...state.teachers.expat];
           const tById = Object.fromEntries(allT.map(t => [t.id, t]));
-          const activeComms = getActiveCommittees();
+          const activeComms = getActiveCommittees(parsed.assignments);
           const savedByUid = Object.fromEntries(parsed.assignments.map(a => [a.uid, a]));
           state.assignments = activeComms.map(c => {
             const s = savedByUid[c.uid];
@@ -3067,6 +3068,10 @@
         }
         const draft = cloneExamSnapshot(official);
         if (mode === 'new') {
+          const exceptions = (official.assignments || []).filter(item =>
+            String(item.uid).includes(':emergency:') || item.dashboardManualOverride ||
+            item.manualSameDayAssignmentOverrideTeacherIds?.length || item.inv1Manual || item.inv2Manual);
+          if (exceptions.length && !window.confirm('يوجد '+exceptions.length+' لجنة باستثناءات أو مراقبين خارجيين. التوزيع الجديد قد يستبدلها عند اعتماده. هل تريد بدء مسودة جديدة؟')) return false;
           const grade12Uids = new Set(getActiveCommittees()
             .filter(isGrade12CommitteeRecord).map(item => String(item.uid)));
           draft.assignments = (official.assignments || [])
@@ -3516,8 +3521,488 @@
       return approveExamDistributionEditsInternal();
     }
 
+    function collectDailySignatureIndependentLedgerEdits(originalSheets, editedSheets, teachers) {
+      const reject = reason => ({ok:false,reason});
+      const base = getOfficialExamIndependentLedgers();
+      const next = cloneExamIndependentLedgers(base);
+      const teacherById = new Map((Array.isArray(teachers) ? teachers : [])
+        .filter(item => item?.id && item?.name).map(item => [String(item.id),item]));
+      const reserveChecks = new Map(), floorChecks = new Map();
+      const reserveRemoved = new Set(), floorRemoved = new Set();
+      const reserveChanged = new Map(), floorChanged = new Map();
+      const reserveAdded = [], floorAdded = [];
+      const originalReserve = base.reserveTeacherAssignments;
+      const originalFloor = base.floorMonitorAssignments;
+      const normalizeId = key => /^id:(.+)$/.exec(String(key || ''))?.[1] || '';
+      const normalizeDate = value => String(value || '').slice(0,10).replace(/-/g,'/');
+      const normalizeSubjectKey = value => String(value || '').normalize('NFKC')
+        .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+        .replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+        .replace(/\s+/g, ' ').trim().toLocaleLowerCase('ar').slice(0,120);
+      const same = (a,b) => canonicalExamJson(a) === canonicalExamJson(b);
+      const addCheck = (map, date, periodId, subjectKey, teacherId) => {
+        const key = [date,periodId,subjectKey || ''].join('|');
+        if (!map.has(key)) map.set(key,{date,periodId,subjectKey:subjectKey || '',teacherIds:new Set()});
+        map.get(key).teacherIds.add(String(teacherId));
+      };
+      if (!Array.isArray(originalSheets) || !Array.isArray(editedSheets) ||
+          originalSheets.length !== editedSheets.length || !originalSheets.length) {
+        return reject('لا يمكن اعتماد إضافة أو حذف صفحة أو كشف من داخل معاينة الطباعة. اعتمد التعديلات على اللجان الحالية فقط.');
+      }
+      const sheetFields = ['date','scope','periodId','period','title','term','country','ministry','school','range'];
+      for (let sheetIndex=0;sheetIndex<originalSheets.length;sheetIndex++) {
+        const original = originalSheets[sheetIndex], edited = editedSheets[sheetIndex];
+        if (!original || !edited || sheetFields.some(key => String(original[key] ?? '') !== String(edited[key] ?? '')) ||
+            String(original.model?.day || '') !== String(edited.model?.day || '')) {
+          return reject('تغيير عناوين الكشف أو التاريخ أو الفترة يخص نسخة الطباعة فقط. أعد بيانات الكشف الأصلية قبل الاعتماد الرسمي.');
+        }
+        const originalCore = Array.isArray(original.model?.rows) ? original.model.rows : [];
+        const editedCore = Array.isArray(edited.model?.rows) ? edited.model.rows : [];
+        if (originalCore.length !== editedCore.length) {
+          return reject('إضافة أو حذف لجنة من المعاينة لا يمكن اعتمادها على أنها لجنة رسمية؛ يجب أن تكون ضمن جدول الاختبارات المعتمد.');
+        }
+        const editedByUid = new Map(editedCore.map(row => [String(row?.sourceUid || ''),row]));
+        for (const row of originalCore) {
+          const uid = String(row?.sourceUid || '');
+          const updated = editedByUid.get(uid);
+          if (!uid || !updated || String(updated.committeeNum || '') !== String(row.committeeNum || '') ||
+              String(updated.previewGrade || '') !== String(row.previewGrade || '') ||
+              String(updated.subject || '') !== String(row.subject || '')) {
+            return reject('تغيير بيانات اللجنة أو الصف أو المادة أو حذفها من المعاينة غير مدعوم في الاعتماد الرسمي الحالي؛ لم نحفظ أي جزء.');
+          }
+        }
+        // Special-committee rows are validated and staged by
+        // ExamSpecialCommittee.planSignaturePreviewChanges() in this same
+        // approval transaction. This adapter owns only the reserve/floor ledgers.
+
+        const processLedger = (kind, originalRows, editedRows) => {
+          const isReserve = kind === 'reserveTeachers';
+          const ledger = isReserve ? originalReserve : originalFloor;
+          const referenced = new Set();
+          const originalByIndex = new Map();
+          for (const row of originalRows) {
+            const indexes = Array.isArray(row?.sourceIndexes) ? row.sourceIndexes : [];
+            for (const rawIndex of indexes) {
+              const index = Number(rawIndex);
+              if (!Number.isSafeInteger(index) || index < 0 || index >= ledger.length ||
+                  originalByIndex.has(index)) return reject('تعذر مطابقة أحد سجلات الاحتياط أو مراقبي الدور مع مصدره الأصلي.');
+              originalByIndex.set(index,row);
+            }
+          }
+          const processRows = [];
+          for (const row of editedRows) {
+            const indexes = Array.isArray(row?.sourceIndexes) ? row.sourceIndexes.map(Number) : [];
+            const teacherId = normalizeId(row?.key);
+            const name = String(row?.name || '').trim();
+            if (!indexes.length) {
+              if (!teacherId && !name) continue;
+              const teacher = teacherById.get(teacherId);
+              if (!teacher || teacher.name !== name) {
+                return reject('اعتماد إضافة الاحتياط ومراقبي الدور يتطلب اختيار معلم مسجل في الدليل؛ الأسماء اليدوية تبقى في نسخة الطباعة أو تُدار من السجل المستقل.');
+              }
+              if (isReserve) {
+                const periodId = String(row.periodId || edited.periodId || '');
+                if (!periodId) return reject('لم يتم تحديد فترة سجل الاحتياط المضاف.');
+                reserveAdded.push({date:normalizeDate(edited.date),periodId,teacherId,displayName:teacher.name,manualOnly:false});
+                addCheck(reserveChecks,normalizeDate(edited.date),periodId,'',teacherId);
+              } else {
+                const subjectKey = String(row.subjectKey || row.subjectKeys?.[0] || '');
+                const subjectValid = (edited.floorSubjects || []).some(item =>
+                  normalizeDate(item.date) === normalizeDate(edited.date) &&
+                  String(item.periodId || '') === String(edited.periodId || '') &&
+                  String(item.subjectKey || '') === subjectKey
+                );
+                if (!subjectKey || !subjectValid) return reject('اختر مادة أو مجموعة اختبار فعلية من الجدول لمراقب الدور الجديد.');
+                const periodId = String(row.periodId || edited.periodId || '');
+                if (!periodId) return reject('لم يتم تحديد فترة مراقب الدور المضاف.');
+                floorAdded.push({date:normalizeDate(edited.date),periodId,subjectKey,teacherId,manualOnly:false});
+                addCheck(floorChecks,normalizeDate(edited.date),periodId,subjectKey,teacherId);
+              }
+              continue;
+            }
+            if (indexes.some(index => !Number.isSafeInteger(index) || !originalByIndex.has(index) || referenced.has(index))) {
+              return reject('تغير ربط أحد أسماء الاحتياط أو مراقبي الدور بمصدره الأصلي؛ أوقفنا الاعتماد حتى لا يتغير سجل آخر بالخطأ.');
+            }
+            const oldRow = originalByIndex.get(indexes[0]);
+            if (indexes.some(index => originalByIndex.get(index) !== oldRow)) {
+              return reject('تعذر مطابقة الأسماء المجمعة في السجل المستقل؛ لم يتم حفظ أي تغيير.');
+            }
+            const oldKey = String(oldRow.key || ''), oldName = String(oldRow.name || '');
+            if (!indexes.every(index => {
+              const item = ledger[index];
+              return item && normalizeDate(item.date) === normalizeDate(original.date) &&
+                String(item.periodId || '') === String(original.periodId || '') &&
+                String(item.teacherId || '') === normalizeId(oldKey);
+            })) return reject('اختلفت بيانات مصدر سجل الاحتياط أو مراقب الدور عن المعاينة الأصلية؛ افتح كشفاً حديثاً قبل الاعتماد.');
+            indexes.forEach(index => referenced.add(index));
+            if (!teacherId || !name) {
+              indexes.forEach(index => (isReserve ? reserveRemoved : floorRemoved).add(index));
+              continue;
+            }
+            if (teacherId !== normalizeId(oldKey) || name !== oldName) {
+              const teacher = teacherById.get(teacherId);
+              if (!teacher || teacher.name !== name) {
+                return reject('اعتماد استبدال مراقب في سجل مستقل يتطلب اختيار معلم مسجل في دليل المدرسة.');
+              }
+              indexes.forEach(index => {
+                const previous = ledger[index];
+                const updated = {...previous,teacherId};
+                if (isReserve) {
+                  updated.displayName = teacher.name;
+                  updated.manualOnly = false;
+                  reserveChanged.set(index,updated);
+                } else {
+                  delete updated.displayName;
+                  updated.manualOnly = false;
+                  floorChanged.set(index,updated);
+                  addCheck(floorChecks,normalizeDate(updated.date),String(updated.periodId || ''),
+                    String(updated.subjectKey || ''),teacherId);
+                }
+              });
+              if (isReserve) addCheck(reserveChecks,normalizeDate(ledger[indexes[0]].date),
+                String(ledger[indexes[0]].periodId || ''),'',teacherId);
+            }
+          }
+          for (const index of originalByIndex.keys()) {
+            if (!referenced.has(index)) (isReserve ? reserveRemoved : floorRemoved).add(index);
+          }
+          return {ok:true};
+        };
+        const reserveResult = processLedger('reserveTeachers',
+          Array.isArray(original.model?.reserveTeachers) ? original.model.reserveTeachers : [],
+          Array.isArray(edited.model?.reserveTeachers) ? edited.model.reserveTeachers : []);
+        if (!reserveResult.ok) return reserveResult;
+        const floorResult = processLedger('floorMonitors',
+          Array.isArray(original.model?.floorMonitors) ? original.model.floorMonitors : [],
+          Array.isArray(edited.model?.floorMonitors) ? edited.model.floorMonitors : []);
+        if (!floorResult.ok) return floorResult;
+      }
+      // Apply replacements by looking up the original source indexes, then append additions.
+      next.reserveTeacherAssignments = originalReserve.flatMap((item,index) => {
+        if (reserveRemoved.has(index)) return [];
+        return [reserveChanged.get(index) || item];
+      }).concat(reserveAdded);
+      next.floorMonitorAssignments = originalFloor.flatMap((item,index) => {
+        if (floorRemoved.has(index)) return [];
+        return [floorChanged.get(index) || item];
+      }).concat(floorAdded);
+      const changed = !same(next,base);
+      if (!changed) return {ok:true,ledgers:base,changed:false,reserveChecks:[],floorChecks:[]};
+      for (const check of reserveChecks.values()) {
+        if (typeof window.ExamReserveManagerAPI?.validatePreviewSelection !== 'function' ||
+            !window.ExamReserveManagerAPI.validatePreviewSelection(
+              check.date,check.periodId,[...check.teacherIds],next
+            )) return reject('تعذر التحقق من أهلية أحد الأسماء الجديدة في الاحتياط وفق قواعد النظام الحالية. لم يُعتمد أي جزء.');
+      }
+      for (const check of floorChecks.values()) {
+        if (typeof window.ExamFloorMonitorManagerAPI?.validatePreviewSelection !== 'function') {
+          return reject('محرك التحقق من أهلية مراقبي الدور غير متاح. لم نعتمد أي تغيير.');
+        }
+        // Remove only the group currently being evaluated. Passing the newly
+        // edited group as "already selected" would let its own IDs bypass the
+        // manager's hard exclusions (absence, correction, committee and reserve).
+        const eligibilityLedgers = cloneExamIndependentLedgers(next);
+        eligibilityLedgers.floorMonitorAssignments = eligibilityLedgers.floorMonitorAssignments.filter(item =>
+          normalizeDate(item.date) !== check.date ||
+          String(item.periodId || '') !== check.periodId ||
+          normalizeSubjectKey(item.subjectKey || '') !== normalizeSubjectKey(check.subjectKey)
+        );
+        if (!window.ExamFloorMonitorManagerAPI.validatePreviewSelection(
+          check.date,check.periodId,check.subjectKey,[...check.teacherIds],eligibilityLedgers
+        )) return reject('تعذر التحقق من أهلية أحد الأسماء الجديدة لمراقبة الدور وفق قيود الجدول والسجلات الحالية. لم يُعتمد أي جزء.');
+      }
+      for (const check of floorChecks.values()) {
+        const validSubject = validIndependentFloorMonitorAssignments(
+          next.floorMonitorAssignments,examDistributionWorkspace.officialSnapshot?.examSchedule,
+          examDistributionWorkspace.officialSnapshot?.teachers
+        );
+        if (!validSubject) return reject('سجل مراقبي الدور يحتوي تعارضاً في المادة أو التكليف أو التكرار. لم نعتمد أي تغيير.');
+      }
+      const allowed = validWorkspaceIndependentLedgers(next,examDistributionWorkspace.officialSnapshot);
+      if (!allowed) return reject('لم تجتز السجلات المستقلة فحوص سلامة البنية والجدول؛ لم نعتمد أي تغيير.');
+      return {
+        ok:true,ledgers:next,changed:true,
+        reserveChecks:[...reserveChecks.values()].map(item=>({...item,teacherIds:[...item.teacherIds]})),
+        floorChecks:[...floorChecks.values()].map(item=>({...item,teacherIds:[...item.teacherIds]}))
+      };
+    }
+
+    function canApplyDailySignaturePreview() {
+      return examCloudAccess?.canManage === true &&
+        examCloudAccess?.isGeneralAdmin === true &&
+        EXAM_COMMITTEES_VIEWER_MODE !== true &&
+        examCloudConflict !== true &&
+        examDistributionWorkspace.activeMode == null &&
+        !examDistributionWorkspace.workspace &&
+        !examDistributionWorkspace.officialEditWorkspace &&
+        examDistributionWorkspace.approving !== true &&
+        state.distributionDirty !== true &&
+        Number(state.distributionVersion || 0) ===
+          Number(examDistributionWorkspace.officialSnapshot?.distributionVersion || 0) &&
+        isExamOfficialStateIdentityCurrent();
+    }
+
+    function stageDailySignatureIndependentLedgers(value) {
+      const active = getActiveExamWorkspace();
+      if (examDistributionWorkspace.activeMode !== 'edit' || !active ||
+          !canApplyDailySignaturePreview() && !(
+            examCloudAccess?.canManage === true && examCloudAccess?.isGeneralAdmin === true &&
+            examDistributionWorkspace.activeMode === 'edit' && !examCloudConflict
+          )) return false;
+      const ledgers = cloneExamIndependentLedgers(value);
+      if (!validWorkspaceIndependentLedgers(ledgers,active.payload)) return false;
+      active.independentLedgers = cloneExamIndependentLedgers(ledgers);
+      setLiveExamIndependentLedgers(ledgers);
+      active.updatedAt = new Date().toISOString();
+      return true;
+    }
+
+    async function approveDailySignaturePreview(payload = {}) {
+      if (!canApplyDailySignaturePreview()) {
+        return {ok:false,reason:'الاعتماد من كشف المراقبة متاح لمدير النظام العام فقط، عند عدم وجود مسودة توزيع أخرى أو تعارض مزامنة.'};
+      }
+      if (examCloudSaving || examCloudPendingPayload || examCloudSaveTimer) {
+        return {ok:false,reason:'توجد مزامنة سابقة لم تكتمل. انتظر تأكيدها ثم افتح كشف المراقبة من جديد؛ لم يُحفظ أي تعديل.'};
+      }
+      const expectedVersion = Number(payload.officialVersion);
+      const expectedRevision = Number(payload.officialRevision);
+      if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 0 ||
+          !Number.isSafeInteger(expectedRevision) || expectedRevision < 0 ||
+          expectedVersion !== Number(state.distributionVersion || 0) ||
+          expectedRevision !== Number(examCloudRevision || 0)) {
+        return {ok:false,reason:'تغير إصدار التوزيع أو المزامنة بعد فتح المعاينة. أغلق الكشف وافتح معاينة حديثة قبل الاعتماد.'};
+      }
+      if (!Array.isArray(payload.originalSheets) || !Array.isArray(payload.editedSheets) ||
+          typeof payload.reason !== 'string' || !payload.reason.trim() || payload.reason.trim().length > 300) {
+        return {ok:false,reason:'بيانات الاعتماد أو سبب التعديل غير مكتمل.'};
+      }
+      const planner = window.ExamSignatureExceptionPlan;
+      if (!planner || typeof planner.collectExistingCommitteeChanges !== 'function' ||
+          typeof planner.buildPlan !== 'function') {
+        return {ok:false,reason:'محرك تخطيط الاستثناءات غير متاح في هذه النسخة. لم يتغير التوزيع.'};
+      }
+      const teachers = [
+        ...(Array.isArray(state.teachers?.omani) ? state.teachers.omani : []),
+        ...(Array.isArray(state.teachers?.expat) ? state.teachers.expat : [])
+      ].filter(person => person && person.id && person.name);
+      const baseRows = Array.isArray(state.assignments) ? state.assignments : [];
+      const prepared = planner.prepareEmergencyRooms(payload.originalSheets,payload.editedSheets,baseRows,getRequiredMonitorCount);
+      if (!prepared.ok) return prepared;
+      payload = {...payload,originalSheets:prepared.originalSheets,editedSheets:prepared.editedSheets};
+      const collect = rows => planner.collectExistingCommitteeChanges({
+        originalSheets:payload.originalSheets,
+        editedSheets:payload.editedSheets,
+        officialRows:rows,
+        teachers,
+        requiredCount:getRequiredMonitorCount
+      });
+      const currentRows = Array.isArray(state.assignments) ? state.assignments : [];
+      const collected = collect(currentRows.concat(prepared.added));
+      if (!collected.ok) return collected;
+      const makePlan = rows => planner.buildPlan({
+        rows:rows.concat(prepared.added),
+        teachers,
+        changes:collected.changes,
+        approveAdditionalDuty:collected.approveAdditionalDuty || [],
+        expectedVersion,
+        currentVersion:Number(state.distributionVersion || 0),
+        requiredCount:getRequiredMonitorCount,
+        reason:payload.reason.trim()
+      });
+      const previewPlan = collected.changes.length
+        ? makePlan(currentRows)
+        : {ok:true,rows:currentRows,changedCommitteeUids:[],exceptionCommitteeUids:[]};
+      if (!previewPlan.ok) return previewPlan;
+      // Reject incompatible sole monitors before even opening a local draft.
+      // The full schedule validator runs again on the final staged package.
+      const editedUids = new Set(previewPlan.changedCommitteeUids);
+      for (const row of previewPlan.rows) {
+        if (!editedUids.has(row.uid) || row.dashboardManualOverride?.nationalityOverride === true ||
+            row.adminManualDutyOverrideTeacherIds?.includes(row.inv1?.id)) continue;
+        const nationality = getRequiredMonitorNationality(row);
+        if (nationality && (row.inv1?.externalManual || row.inv1?.nat !== nationality || row.inv1?.nationalityNeedsReview))
+          return {ok:false,reason:'يجب أن يكون المراقب الوحيد '+nationality+' وفق إعداد المرحلة والتاريخ: '+row.committeeLabel};
+      }
+
+      // Reuse the existing official edit workspace. Its base revision is the
+      // optimistic concurrency boundary; no allocator or parallel persistence
+      // path is introduced by this preview action.
+      const opened = await beginExamDistributionWorkspace('edit');
+      if (opened !== true || examDistributionWorkspace.activeMode !== 'edit') {
+        return {ok:false,reason:'تعذر فتح مسودة التعديل الرسمي. بقي التوزيع المعتمد دون تغيير.'};
+      }
+      const activeWorkspace = getActiveExamWorkspace();
+      if (!activeWorkspace ||
+          Number(activeWorkspace.baseRevision) !== expectedRevision ||
+          Number(activeWorkspace.baseDistributionVersion) !== expectedVersion ||
+          Number(state.distributionVersion || 0) !== expectedVersion) {
+        showToast('تغير التوزيع أثناء فتح مسودة الاعتماد. أوقف العملية وراجع النسخة الرسمية.', 'error');
+        return {ok:false,reason:'تغير إصدار التوزيع أثناء بدء الاعتماد؛ لم يُعتمد التعديل.',draftPending:true};
+      }
+      const liveRows = Array.isArray(state.assignments) ? state.assignments : [];
+      const plan = collected.changes.length
+        ? makePlan(liveRows)
+        : {ok:true,rows:liveRows,changedCommitteeUids:[],exceptionCommitteeUids:[]};
+      if (!plan.ok) {
+        return {...plan,draftPending:true};
+      }
+      // Plan ordinary committee seats and independent ledgers first. Special
+      // committee eligibility must then see the same proposed reserve/floor
+      // state, so a teacher released from floor duty in this exact package is
+      // not falsely rejected as still occupied.
+      state.assignments = plan.rows;
+      const ledgerPlan = collectDailySignatureIndependentLedgerEdits(
+        payload.originalSheets,payload.editedSheets,teachers
+      );
+      if (!ledgerPlan.ok) {
+        state.assignments = liveRows;
+        recomputeDerivedState({skipReleaseOptimization:true});
+        return {...ledgerPlan,draftPending:true};
+      }
+      const originalSpecialRows = payload.originalSheets.flatMap(sheet =>
+        Array.isArray(sheet?.model?.specialRows) ? sheet.model.specialRows : []);
+      const editedSpecialRows = payload.editedSheets.flatMap(sheet =>
+        Array.isArray(sheet?.model?.specialRows) ? sheet.model.specialRows : []);
+      const specialManager = window.ExamSpecialCommittee;
+      const liveIndependentLedgersBeforePlan = cloneExamIndependentLedgers({
+        reserveTeacherAssignments:state.reserveTeacherAssignments,
+        floorMonitorAssignments:state.floorMonitorAssignments,
+        floorMonitorSubjectLabels:state.floorMonitorSubjectLabels
+      });
+      let specialPlan;
+      try {
+        if (ledgerPlan.changed) setLiveExamIndependentLedgers(ledgerPlan.ledgers);
+        specialPlan = originalSpecialRows.length || editedSpecialRows.length
+          ? (typeof specialManager?.planSignaturePreviewChanges === 'function'
+              ? specialManager.planSignaturePreviewChanges(originalSpecialRows,editedSpecialRows)
+              : {ok:false,reason:'محرك اعتماد اللجنة الخاصة غير متاح في هذه النسخة.'})
+          : {ok:true,changed:false,changedSeatCount:0};
+      } finally {
+        // Preview validation is pure; restore live data before either ledger
+        // or special-committee change is staged for the official transaction.
+        setLiveExamIndependentLedgers(liveIndependentLedgersBeforePlan);
+      }
+      if (!specialPlan.ok) {
+        state.assignments = liveRows;
+        recomputeDerivedState({skipReleaseOptimization:true});
+        return {...specialPlan,draftPending:true};
+      }
+      if (!ledgerPlan.changed && !specialPlan.changed && !plan.changedCommitteeUids.length) {
+        state.assignments = liveRows;
+        recomputeDerivedState({skipReleaseOptimization:true});
+        return {ok:false,reason:'لم يتغير أي اسم أو سجل في هذه المعاينة.',draftPending:true};
+      }
+      const originalIndependentLedgers =
+        window.ExamDistributionWorkspace.getOfficialIndependentLedgers();
+      // Keep the undo payload private to the approving popup. No parallel
+      // storage, client-provided replacement snapshot or background read.
+      const priorSeats = cloneExamSnapshot(liveRows);
+      const priorLocks = cloneExamSnapshot(state.lockedCommittees || {});
+      const priorSpecial = cloneExamSnapshot(state.specialCommittee || {});
+      if (ledgerPlan.changed &&
+          !window.ExamDistributionWorkspace.stageSignatureIndependentLedgers(ledgerPlan.ledgers)) {
+        state.assignments = liveRows;
+        recomputeDerivedState({skipReleaseOptimization:true});
+        return {ok:false,reason:'تعذر وضع سجلات الاحتياط ومراقبي الدور داخل مسودة الاعتماد؛ لم يُحفظ أي جزء.',draftPending:true};
+      }
+      if (specialPlan.changed === true) {
+        const stagedSpecial = specialManager.stageSignaturePreviewChanges(
+          originalSpecialRows,editedSpecialRows,specialPlan.baseSignature
+        );
+        if (!stagedSpecial || stagedSpecial.ok !== true) {
+          if (ledgerPlan.changed) {
+            window.ExamDistributionWorkspace.stageSignatureIndependentLedgers(originalIndependentLedgers);
+          }
+          state.assignments = liveRows;
+          recomputeDerivedState({skipReleaseOptimization:true});
+          return {
+            ok:false,
+            reason:stagedSpecial?.reason || 'تعذر إعادة التحقق من اللجنة الخاصة عند وضعها في مسودة الاعتماد؛ أُعيدت السجلات المستقلة.',
+            draftPending:true
+          };
+        }
+      }
+
+      const nextLocks = {...(state.lockedCommittees || {})};
+      const changed = new Set(plan.changedCommitteeUids);
+      const plannedByUid = new Map(plan.rows.map(row => [String(row.uid),row]));
+      changed.forEach(uid => {
+        const row = plannedByUid.get(uid);
+        if (!row) return;
+        const lock = {
+          inv1Id:row.inv1 && row.inv1.externalManual !== true ? String(row.inv1.id || '') : null,
+          inv2Id:row.inv2 && row.inv2.externalManual !== true ? String(row.inv2.id || '') : null
+        };
+        if (lock.inv1Id || lock.inv2Id) nextLocks[uid] = lock;
+        else delete nextLocks[uid];
+      });
+      state.assignments = plan.rows;
+      state.lockedCommittees = nextLocks;
+      logAudit(
+        'طلب اعتماد استثناءات من كشف المراقبة اليومي',
+        payload.reason.trim() + ' — اللجان: ' + (plan.audit || []).map(({before,after}) =>
+          before.uid+' ['+[before.inv1Id,before.inv2Id].filter(Boolean).join(',')+'] ← ['+
+          [after.inv1Id,after.inv2Id].filter(Boolean).join(',')+']').join('، ') +
+          (plan.exceptionCommitteeUids.length
+            ? ' — استثناء تعدد الفترات: ' + plan.exceptionCommitteeUids.join('، ')
+            : '') +
+          (ledgerPlan.changed
+            ? ' — الاحتياط: ' + ledgerPlan.reserveChecks.reduce((sum,item)=>sum+item.teacherIds.length,0) +
+              ' — مراقبو الدور: ' + ledgerPlan.floorChecks.reduce((sum,item)=>sum+item.teacherIds.length,0)
+            : '') +
+          (specialPlan.changed
+            ? ' — مقاعد اللجنة الخاصة: ' + specialPlan.changedSeatCount
+            : '')
+      );
+      recomputeDerivedState({skipReleaseOptimization:true});
+      window.ExamInteractiveAssignmentEditor?.resetState?.();
+      const approved = await approveExamDistributionEditsInternal();
+      if (!approved || approved.ok !== true) {
+        return {
+          ok:false,
+          reason:approved?.reason || 'لم تكتمل فحوص الاعتماد؛ لم تتغير النسخة الرسمية.',
+          draftPending:true
+        };
+      }
+      const approvedRevision = Number(examCloudRevision);
+      const approvedVersion = Number(state.distributionVersion);
+      const undoApproval = async () => {
+        const stale = {ok:false,reason:'تغيّرت النسخة أو الصلاحية أو توجد مسودة. افتح الكشف الرسمي وراجع التكليفات قبل التعديل.'};
+        if (!canApplyDailySignaturePreview() || examCloudSaving || examCloudPendingPayload || examCloudSaveTimer ||
+            Number(examCloudRevision)!==approvedRevision || Number(state.distributionVersion)!==approvedVersion)
+          return stale;
+        if (!await beginExamDistributionWorkspace('edit')) return stale;
+        const workspace = getActiveExamWorkspace();
+        if (!workspace || Number(workspace.baseRevision)!==approvedRevision ||
+            Number(workspace.baseDistributionVersion)!==approvedVersion ||
+            Number(examCloudRevision)!==approvedRevision || Number(state.distributionVersion)!==approvedVersion ||
+            !stageDailySignatureIndependentLedgers(originalIndependentLedgers)) return stale;
+        state.assignments = cloneExamSnapshot(priorSeats);
+        state.specialCommittee = cloneExamSnapshot(priorSpecial);
+        state.lockedCommittees = cloneExamSnapshot(priorLocks);
+        logAudit('تراجع عن اعتماد كشف المراقبة اليومي','إلغاء تعديل الإصدار '+approvedVersion+' — '+payload.reason.trim());
+        recomputeDerivedState({skipReleaseOptimization:true});
+        window.ExamInteractiveAssignmentEditor?.resetState?.();
+        return approveExamDistributionEditsInternal();
+      };
+      return {
+        ok:true,undoApproval,
+        revision:Number(examCloudRevision || 0),
+        distributionVersion:Number(state.distributionVersion || 0),
+        changedCommitteeCount:plan.changedCommitteeUids.length,
+        changedCommitteeUids:plan.changedCommitteeUids.slice(),
+        exceptionCommitteeUids:plan.exceptionCommitteeUids.slice(),
+        changedReserveCount:ledgerPlan.reserveChecks.reduce((sum,item)=>sum+item.teacherIds.length,0),
+        changedFloorCount:ledgerPlan.floorChecks.reduce((sum,item)=>sum+item.teacherIds.length,0),
+        changedSpecialSeatCount:Number(specialPlan.changedSeatCount || 0)
+      };
+    }
+
     window.ExamDistributionWorkspace = {
       get revision() { return Number(examCloudRevision) || 0; },
+      get canApplySignaturePreview() { return canApplyDailySignaturePreview(); },
+      applySignaturePreview: approveDailySignaturePreview,
+      stageSignatureIndependentLedgers:stageDailySignatureIndependentLedgers,
       get canApproveOfficialEdit() {
         return examDistributionWorkspace.activeMode === 'edit' &&
           examCloudAccess?.canManage === true &&
@@ -5407,8 +5892,32 @@
           committeeAssignmentSignature(officialAssignments) ||
         officialScheduleSignature(currentCoreSnapshot) !==
           officialScheduleSignature(examDistributionWorkspace.officialSnapshot);
-      const previous={version:state.distributionVersion,at:state.lastDistributedAt,
-        dirty:state.distributionDirty,audit:Array.isArray(state.auditLog)?state.auditLog.slice():[]};
+      const specialCommitteeChanged = canonicalExamJson(state.specialCommittee || null) !==
+        canonicalExamJson(examDistributionWorkspace.officialSnapshot?.specialCommittee || null);
+      const activeEditWorkspace = getActiveExamWorkspace();
+      const previous={
+        version:state.distributionVersion,
+        at:state.lastDistributedAt,
+        dirty:state.distributionDirty,
+        audit:Array.isArray(state.auditLog)?state.auditLog.slice():[],
+        // Roll back every live component staged by the signature preview if
+        // the mandatory local checkpoint fails before the cloud commit.
+        assignments:cloneExamSnapshot(
+          examOfficialStateIdentity?.assignments ?? officialAssignments
+        ),
+        lockedCommittees:cloneExamSnapshot(
+          examOfficialStateIdentity?.lockedCommittees ??
+          examDistributionWorkspace.officialSnapshot?.lockedCommittees ?? {}
+        ),
+        specialCommittee:cloneExamSnapshot(
+          examOfficialStateIdentity?.specialCommittee ??
+          examDistributionWorkspace.officialSnapshot?.specialCommittee ?? state.specialCommittee
+        ),
+        independentLedgers:cloneExamIndependentLedgers(
+          activeEditWorkspace?.independentLedgersBase || examDistributionWorkspace.officialLedgers ||
+          getOfficialExamIndependentLedgers()
+        )
+      };
       state.assignments=committees;
       state.distributionDirty=false;
       // Advance the snapshot revision to invalidate parallel stale drafts, but
@@ -5418,20 +5927,39 @@
       state.lastDistributedAt=committeeAssignmentsChanged
         ? SecurityUtils.nowStamp() : previous.at;
       logAudit(
-        committeeAssignmentsChanged ? 'اعتماد تعديلات توزيع المراقبة' : 'اعتماد تحديث المهام المساندة للمراقبة',
+        committeeAssignmentsChanged
+          ? 'اعتماد تعديلات توزيع المراقبة'
+          : specialCommitteeChanged
+            ? 'اعتماد تعديلات اللجنة الخاصة من كشف التوقيع'
+            : 'اعتماد تحديث المهام المساندة للمراقبة',
         committeeAssignmentsChanged
           ? 'اعتمد مدير النظام العام تعديلات موضعية على '+committees.length+
-            ' لجنة دون إعادة تشغيل خوارزمية التوزيع.'
-          : 'اعتمد مدير النظام العام تحديث المهام المساندة دون تغيير أي اسم أو مقعد في لجان المراقبة.'
+            ' لجنة دون إعادة تشغيل خوارزمية التوزيع.' +
+            (specialCommitteeChanged ? ' كما اعتمد تعديلات مقاعد اللجنة الخاصة.' : '')
+          : specialCommitteeChanged
+            ? 'اعتمد مدير النظام العام تعديلات مقاعد اللجنة الخاصة من كشف التوقيع ضمن الاعتماد الرسمي، بعد التحقق من الأهلية والتعارضات.'
+            : 'اعتمد مدير النظام العام تحديث المهام المساندة دون تغيير أي اسم أو مقعد في اللجان العادية أو اللجنة الخاصة.'
       );
       recomputeDerivedState({skipReleaseOptimization:true});
       if(!StorageManager.save()){
+        state.assignments=cloneExamSnapshot(previous.assignments);
+        state.lockedCommittees=cloneExamSnapshot(previous.lockedCommittees);
+        state.specialCommittee=cloneExamSnapshot(previous.specialCommittee);
         state.distributionVersion=previous.version;
         state.lastDistributedAt=previous.at;
         state.distributionDirty=previous.dirty;
         state.auditLog=previous.audit;
+        // Restore the official ledgers and clear their in-memory draft staging;
+        // nothing is promoted when the required local recovery checkpoint fails.
+        if (activeEditWorkspace) {
+          activeEditWorkspace.independentLedgers=cloneExamIndependentLedgers(previous.independentLedgers);
+          activeEditWorkspace.independentLedgersBase=cloneExamIndependentLedgers(previous.independentLedgers);
+          activeEditWorkspace.updatedAt=new Date().toISOString();
+        }
+        setLiveExamIndependentLedgers(previous.independentLedgers);
         recomputeDerivedState({skipReleaseOptimization:true});
-        return {ok:false,reason:'تعذر حفظ المسودة محلياً؛ لم يتغير التوزيع الرسمي.'};
+        captureExamOfficialStateIdentity();
+        return {ok:false,reason:'تعذر حفظ نقطة الاسترداد المحلية؛ أُعيدت المقاعد واللجنة الخاصة وسجلات الاحتياط ومراقبي الدور إلى النسخة الرسمية، ولم يُعتمد أي تعديل.'};
       }
       const committed=await commitExamDistributionWorkspace();
       if(!committed.ok){
