@@ -194,11 +194,21 @@ test('preview adapter rejects a false or mismatched additional-duty approval mar
     inv1Key:'id:c',inv1Name:'Fixture c',previewAdditionalDutyKey:'id:a'
   });
   assert.equal(project(rows,original,edited).ok,false);
-  const onlyOne=structuredClone(original);
-  Object.assign(onlyOne[0].model.rows[1],{
-    inv1Key:'id:e',inv1Name:'Fixture e',previewAdditionalDutyKey:'id:e'
+
+  const isolatedRows=fixtures().slice(2,3);
+  const isolatedTeacher={id:'z',name:'Fixture z'};
+  const isolatedOriginal=preview(isolatedRows);
+  const isolatedEdited=structuredClone(isolatedOriginal);
+  Object.assign(isolatedEdited[0].model.rows[0],{
+    inv1Key:'id:z',inv1Name:'Fixture z',previewAdditionalDutyKey:'id:z'
   });
-  // The selected teacher has no second assignment in the same day group.
-  const noDuplicate=project(rows.slice(2),preview([rows[2]]),preview([rows[2]]));
-  assert.equal(noDuplicate.ok,false);
+  const isolated=collect({
+    officialRows:isolatedRows,
+    originalSheets:isolatedOriginal,
+    editedSheets:isolatedEdited,
+    teachers:[...teachers,isolatedTeacher],
+    requiredCount
+  });
+  assert.equal(isolated.ok,false);
+  assert.match(isolated.reason,/لا يوجد تكليف ثانٍ فعلي/);
 });
