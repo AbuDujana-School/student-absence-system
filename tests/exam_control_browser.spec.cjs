@@ -26809,16 +26809,16 @@ test("daily signature preview editor swaps and adds print-only duties, exports t
   const apply = () => editor.getByRole("button",{name:"تطبيق",exact:true}).click();
   await name(0).click();
   await editor.getByLabel("البحث في جميع الأسماء").fill("معلم تبديل 2");
-  await editor.locator("select").selectOption("id:duty-swap-teacher-2");
+  await editor.locator("select[size]").selectOption("id:duty-swap-teacher-2");
   await apply();
   await expect(name(0)).toHaveText("معلم تبديل 2");
   await expect(name(1)).toHaveText("معلم تبديل 1");
   await name(0).click();
-  await editor.locator("select").selectOption("id:duty-swap-teacher-10");
+  await editor.locator("select[size]").selectOption("id:duty-swap-teacher-10");
   await apply();
   await expect(name(0)).toHaveText("معلم تبديل 10");
   await name(0).click();
-  await editor.locator("select").selectOption("manual-option");
+  await editor.locator("select[size]").selectOption("manual-option");
   await editor.getByLabel("آخر — الاسم اليدوي").fill("مراقب خارجي تجريبي");
   await apply();
   await expect(name(0)).toHaveText("مراقب خارجي تجريبي");
@@ -26829,7 +26829,7 @@ test("daily signature preview editor swaps and adds print-only duties, exports t
   await apply();
   await expect(name(2)).toHaveText("");
   await popup.getByRole("button",{name:"إضافة مراقب دور",exact:true}).click();
-  await editor.locator("select").selectOption("id:duty-swap-teacher-4");
+  await editor.locator("select[size]").selectOption("id:duty-swap-teacher-4");
   await apply();
   await expect(doc.locator('[data-sig-field="floor"]')).toHaveText("معلم تبديل 4");
   await popup.getByRole("button",{name:"صفحة جديدة",exact:true}).click();
@@ -26908,7 +26908,7 @@ test.describe("mobile daily signature preview from home viewer route", () => {
         await slot.tap({timeout:15000});
         const editor = popup.locator("#signature-editor");
         await expect(editor).toBeVisible();
-        await editor.locator("select").selectOption("manual-option");
+        await editor.locator("select[size]").selectOption("manual-option");
         await editor.getByLabel("آخر — الاسم اليدوي").fill("اسم تجريبي للهاتف");
         await editor.getByRole("button",{name:"تطبيق",exact:true}).tap({timeout:15000});
         await expect(slot).toHaveText("اسم تجريبي للهاتف");
