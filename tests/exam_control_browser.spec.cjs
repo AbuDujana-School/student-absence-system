@@ -26775,7 +26775,7 @@ test("all populated official Print Center reports preview on desktop", async ({ 
 });
 
 
-test("daily signature preview editor swaps and adds print-only duties, exports the edited dates", async ({ page }) => {
+test("daily signature preview editor swaps and adds print-only duties, exports the edited dates", async ({ page }, testInfo) => {
   test.setTimeout(120000);
   const payload = buildDutySwapFixture();
   payload.examStages[0].sections = 2;
@@ -26841,6 +26841,7 @@ test("daily signature preview editor swaps and adds print-only duties, exports t
   await expect(doc.locator("input, select, button, #signature-editor, #official-preview-toolbar")).toHaveCount(0);
   expect(await page.evaluate(() => JSON.stringify(StorageManager.serialize()))).toBe(snapshot);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(saves);
+  const intendedPages = await doc.locator(".os-page").count();
   const downloadPromise = page.waitForEvent("download",{timeout:60000});
   await popup.locator("#official-preview-download").click();
   const download = await downloadPromise;
@@ -26848,6 +26849,8 @@ test("daily signature preview editor swaps and adds print-only duties, exports t
   const bytes = fs.readFileSync(await download.path());
   expect(bytes.subarray(0,4).toString("ascii")).toBe("%PDF");
   expect(bytes.length).toBeGreaterThan(1000);
+  expect([...bytes.toString("latin1").matchAll(/\/Type\s*\/Page(?!s)\b/g)]).toHaveLength(intendedPages);
+  await download.saveAs(testInfo.outputPath("daily-signature-edited.pdf"));
   await popup.close();
   await page.locator("#official-print-date-mode").selectOption("all");
   const allPromise = page.waitForEvent("popup");
