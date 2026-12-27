@@ -3791,7 +3791,9 @@
         requiredCount:getRequiredMonitorCount,
         reason:payload.reason.trim()
       });
-      const previewPlan = makePlan(currentRows);
+      const previewPlan = collected.changes.length
+        ? makePlan(currentRows)
+        : {ok:true,rows:currentRows,changedCommitteeUids:[],exceptionCommitteeUids:[]};
       if (!previewPlan.ok) return previewPlan;
 
       // Reuse the existing official edit workspace. Its base revision is the
@@ -3810,7 +3812,9 @@
         return {ok:false,reason:'تغير إصدار التوزيع أثناء بدء الاعتماد؛ لم يُعتمد التعديل.',draftPending:true};
       }
       const liveRows = Array.isArray(state.assignments) ? state.assignments : [];
-      const plan = makePlan(liveRows);
+      const plan = collected.changes.length
+        ? makePlan(liveRows)
+        : {ok:true,rows:liveRows,changedCommitteeUids:[],exceptionCommitteeUids:[]};
       if (!plan.ok) {
         return {...plan,draftPending:true};
       }
@@ -3824,6 +3828,11 @@
         state.assignments = liveRows;
         recomputeDerivedState({skipReleaseOptimization:true});
         return {...ledgerPlan,draftPending:true};
+      }
+      if (!ledgerPlan.changed && !plan.changedCommitteeUids.length) {
+        state.assignments = liveRows;
+        recomputeDerivedState({skipReleaseOptimization:true});
+        return {ok:false,reason:'لم يتغير أي اسم أو سجل مستقل في هذه المعاينة.',draftPending:true};
       }
       if (ledgerPlan.changed &&
           !window.ExamDistributionWorkspace.stageSignatureIndependentLedgers(ledgerPlan.ledgers)) {
@@ -3874,7 +3883,9 @@
         distributionVersion:Number(state.distributionVersion || 0),
         changedCommitteeCount:plan.changedCommitteeUids.length,
         changedCommitteeUids:plan.changedCommitteeUids.slice(),
-        exceptionCommitteeUids:plan.exceptionCommitteeUids.slice()
+        exceptionCommitteeUids:plan.exceptionCommitteeUids.slice(),
+        changedReserveCount:ledgerPlan.reserveChecks.reduce((sum,item)=>sum+item.teacherIds.length,0),
+        changedFloorCount:ledgerPlan.floorChecks.reduce((sum,item)=>sum+item.teacherIds.length,0)
       };
     }
 
