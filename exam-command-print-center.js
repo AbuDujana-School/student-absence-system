@@ -4607,6 +4607,13 @@
           subject:val(exam.subject),periodLabel:val(exam.periodLabel)};
       });
     } catch (_) {}
+    var floorSubjectSeen = new Set();
+    floorSubjects = floorSubjects.filter(function(item) {
+      var key = [item.date,item.periodId,item.subjectKey].join('|');
+      if (floorSubjectSeen.has(key)) return false;
+      floorSubjectSeen.add(key); return true;
+    });
+    sheets.forEach(function(sheet){ sheet.floorSubjects = floorSubjects; });
     return {sheets:sheets,roster:roster,floorSubjects:floorSubjects,
       officialVersion:Number(state.distributionVersion || 0),
       officialRevision:root.ExamDistributionWorkspace?.revision ?? null,
@@ -4836,10 +4843,10 @@
         var typed=val(manual.value), person=list.value==='manual-option'?{name:typed,key:typed?'manual:'+typed:''}:
           (draft.roster.find(function(item){return item.key===list.value;})||{name:'',key:''});
         if ((addingReserve || addingFloor) && person.key && !/^id:/.test(person.key)) {
-          throw new Error('لا يمكن اعتماد الاسم اليدوي في سجل الاحتياط أو مراقبي الدور من هذه المعاينة؛ اختر معلماً مسجلاً أو استخدم إدارة السجل المستقل.');
+          return 'لا يمكن اعتماد الاسم اليدوي في سجل الاحتياط أو مراقبي الدور من هذه المعاينة؛ اختر معلماً مسجلاً أو استخدم إدارة السجل المستقل.';
         }
         if (addingFloor && !val(floorSubject?.value)) {
-          throw new Error('اختر مادة أو مجموعة اختبار لربط مراقب الدور بها.');
+          return 'اختر مادة أو مجموعة اختبار لربط مراقب الدور بها.';
         }
         if (addingReserve) { row.periodId = sheet.periodId; row.sourceIndexes = []; row.subjectKeys = []; }
         if (addingFloor) {
