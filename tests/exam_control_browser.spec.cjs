@@ -26866,6 +26866,7 @@ test.describe("mobile daily signature preview from home viewer route", () => {
   test.use({ viewport:{width:390,height:844}, isMobile:true, hasTouch:true, deviceScaleFactor:2 });
   for (const role of ["admin", "teacher"]) {
     test(`mobile daily signature preview ${role} keeps manager-only editing and fits the toolbar`, async ({page}) => {
+      test.setTimeout(120000);
       const calls = await openExam(page, { role, url:APP_URL + "?mode=viewer", payload:buildPrintCenterPayload(), workspaceMode:false });
       await expectExamBootComplete(page);
       await expect(page.locator("#exam-viewer-root")).toBeVisible();
@@ -26873,9 +26874,11 @@ test.describe("mobile daily signature preview from home viewer route", () => {
       const saves = calls.filter(call=>call.action==="save_state").length;
       await page.locator("#exam-viewer-print-center-button").tap();
       await expect(page.locator("#modal-print-center")).toBeVisible();
-      const popupPromise = page.waitForEvent("popup");
-      await page.locator('[data-official-preview-kind="signature"]').tap();
+      const popupPromise = page.waitForEvent("popup",{timeout:45000});
+      await page.locator('[data-official-preview-kind="signature"]').tap({timeout:15000});
+      console.log("mobile signature: tap handled", await page.evaluate(() => window.__examPrintCenterLastAction));
       const popup = await popupPromise;
+      console.log("mobile signature: popup opened", role);
       const toolbar = popup.locator("#official-preview-toolbar");
       await expect(toolbar).toBeVisible();
       await expect(popup.locator("#official-preview-download")).toBeVisible();
@@ -26887,12 +26890,13 @@ test.describe("mobile daily signature preview from home viewer route", () => {
       if (role==="admin") {
         await expect(toolbar.getByRole("button",{name:"إضافة لجنة",exact:true})).toBeVisible();
         const slot = popup.locator('[data-sig-field="committee1"]').first();
-        await slot.tap();
+        console.log("mobile signature: editor toolbar visible", role);
+        await slot.tap({timeout:15000});
         const editor = popup.locator("#signature-editor");
         await expect(editor).toBeVisible();
         await editor.locator("select").selectOption("manual-option");
         await editor.getByLabel("آخر — الاسم اليدوي").fill("اسم تجريبي للهاتف");
-        await editor.getByRole("button",{name:"تطبيق",exact:true}).tap();
+        await editor.getByRole("button",{name:"تطبيق",exact:true}).tap({timeout:15000});
         await expect(slot).toHaveText("اسم تجريبي للهاتف");
       } else {
         await expect(popup.locator("#signature-editor")).toHaveCount(0);

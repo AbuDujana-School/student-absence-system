@@ -4635,9 +4635,9 @@
     status.id = 'signature-edit-status'; status.setAttribute('role','status');
     function remember() { undo.push(JSON.stringify(sheets)); if (undo.length > 50) undo.shift(); }
     function restore(value) { sheets.splice.apply(sheets,[0,sheets.length].concat(JSON.parse(value))); }
-    function render(message) {
+    function render(message, keepMarkup) {
       var index = Number(selected.value || 0);
-      printable.innerHTML = signatureDraftHtml(sheets);
+      if (!keepMarkup) printable.innerHTML = signatureDraftHtml(sheets);
       selected.replaceChildren();
       sheets.forEach(function (sheet,i) {
         var option = element('option',(i+1)+'. '+(displayDate(sheet.date)||'بدون تاريخ')+' — '+(sheet.period||'بدون فترة')+' — '+sheet.title,selected);
@@ -4764,7 +4764,7 @@
       else committee(sheet,rows,row,special);
     });
     doc.addEventListener('keydown',function(event){if(event.key==='Escape')panel.hidden=true;});
-    render();
+    render(null,true);
     return {dates:function(){return Array.from(new Set(sheets.map(function(sheet){return sheet.date;}).filter(dateParts))).sort();},
       beforeDownload:function(){panel.hidden=true; if(doc.activeElement)doc.activeElement.blur();return printable.children.length>0;}};
   }
@@ -4813,17 +4813,19 @@
     if (kind === 'matrix' && !checkMatrixGate(activeRecords(dates))) return false;
     if (kind === 'signature' && !canPrintSignatureDates(dates)) return false;
     if (kind === 'comprehensive' && !canPrintSignatureDates(dates)) return false;
-    var html = typeof snapshotHtml === 'string' && snapshotHtml.trim()
-      ? snapshotHtml : officialReportHtmlForKind(kind, dates);
-    if (!html || !String(html).trim()) {
-      notify('لا توجد سجلات فعلية مناسبة لهذا المستند في نطاق التاريخ المحدد.');
-      return false;
-    }
     // The home card deliberately opens viewer mode even for managers. Its print-only
     // draft is safe for an already authorized manager; never grant it to view-only accounts.
     var signatureDraft = kind === 'signature' && !autoDownload && !snapshotHtml &&
       typeof examCloudAccess !== 'undefined' && examCloudAccess && examCloudAccess.canManage === true
       ? signaturePreviewDraft(dates) : null;
+    // Render an editable draft once; the old path rendered the complete read-only
+    // report and then rebuilt it twice. Avoid excessive work before the popup on phones.
+    var html = typeof snapshotHtml === 'string' && snapshotHtml.trim()
+      ? snapshotHtml : signatureDraft ? signatureDraftHtml(signatureDraft.sheets) : officialReportHtmlForKind(kind, dates);
+    if (!html || !String(html).trim()) {
+      notify('لا توجد سجلات فعلية مناسبة لهذا المستند في نطاق التاريخ المحدد.');
+      return false;
+    }
     var popup = null;
     try { popup = root.open('', '_blank'); } catch (_) {}
     if (!popup) {
