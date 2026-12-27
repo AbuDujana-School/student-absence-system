@@ -931,15 +931,23 @@
   // Stage only in the already-open official edit workspace. The call does not
   // write locally or remotely; approveExamDistributionEditsInternal() owns the
   // single audited save and revision-checked cloud commit.
-  function stageSignaturePreviewChanges(plan) {
-    if (!canManage() || window.ExamDistributionWorkspace?.activeMode !== 'edit' ||
-        !plan || plan.ok !== true || typeof plan.baseSignature !== 'string' ||
-        !plan.nextConfig || JSON.stringify(config()) !== plan.baseSignature) return false;
-    if (plan.changed !== true) return true;
+  function stageSignaturePreviewChanges(originalRows, editedRows, expectedBaseSignature) {
+    if (!canManage() || window.ExamDistributionWorkspace?.activeMode !== 'edit') {
+      return {ok:false,reason:'لا يمكن وضع تكليفات اللجنة الخاصة خارج مسودة التعديل الرسمي.'};
+    }
+    // Re-run identity, schedule, roster and duty validation at the staging
+    // boundary. Never accept a caller-constructed plan/nextConfig object.
+    const plan = planSignaturePreviewChanges(originalRows,editedRows);
+    if (!plan.ok) return plan;
+    if (typeof expectedBaseSignature === 'string' &&
+        plan.baseSignature !== expectedBaseSignature) {
+      return {ok:false,reason:'تغيرت إعدادات اللجنة الخاصة أثناء الاعتماد؛ افتح المعاينة من جديد.'};
+    }
+    if (plan.changed !== true) return {ok:true,changed:false,changedSeatCount:0};
     state.specialCommittee = clone(plan.nextConfig);
     teacherDutyDateIndexCache = null;
     proposal = null;
-    return true;
+    return {ok:true,changed:true,changedSeatCount:plan.changedSeatCount};
   }
 
   function buildProposal() {
