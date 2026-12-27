@@ -3567,11 +3567,9 @@
             return reject('تغيير بيانات اللجنة أو الصف أو المادة أو حذفها من المعاينة غير مدعوم في الاعتماد الرسمي الحالي؛ لم نحفظ أي جزء.');
           }
         }
-        const originalSpecial = Array.isArray(original.model?.specialRows) ? original.model.specialRows : [];
-        const editedSpecial = Array.isArray(edited.model?.specialRows) ? edited.model.specialRows : [];
-        if (!same(originalSpecial,editedSpecial)) {
-          return reject('تعديلات اللجنة الخاصة أو إضافة لجان طارئة لم تُربط بعد بمسار اعتمادها الرسمي. لم نحفظ أي جزء من المعاينة.');
-        }
+        // Special-committee rows are validated and staged by
+        // ExamSpecialCommittee.planSignaturePreviewChanges() in this same
+        // approval transaction. This adapter owns only the reserve/floor ledgers.
 
         const processLedger = (kind, originalRows, editedRows) => {
           const isReserve = kind === 'reserveTeachers';
@@ -3830,9 +3828,24 @@
       if (!plan.ok) {
         return {...plan,draftPending:true};
       }
-      // Revalidate the separate reserve/floor ledgers against the planned
-      // committee assignments, then stage them in the same official workspace.
+      // All three change groups are validated against the same planned
+      // ordinary assignments before any part is staged in the edit workspace.
       state.assignments = plan.rows;
+      const originalSpecialRows = payload.originalSheets.flatMap(sheet =>
+        Array.isArray(sheet?.model?.specialRows) ? sheet.model.specialRows : []);
+      const editedSpecialRows = payload.editedSheets.flatMap(sheet =>
+        Array.isArray(sheet?.model?.specialRows) ? sheet.model.specialRows : []);
+      const specialManager = window.ExamSpecialCommittee;
+      const specialPlan = originalSpecialRows.length || editedSpecialRows.length
+        ? (typeof specialManager?.planSignaturePreviewChanges === 'function'
+            ? specialManager.planSignaturePreviewChanges(originalSpecialRows,editedSpecialRows)
+            : {ok:false,reason:'محرك اعتماد اللجنة الخاصة غير متاح في هذه النسخة.'})
+        : {ok:true,changed:false,changedSeatCount:0};
+      if (!specialPlan.ok) {
+        state.assignments = liveRows;
+        recomputeDerivedState({skipReleaseOptimization:true});
+        return {...specialPlan,draftPending:true};
+      }
       const ledgerPlan = collectDailySignatureIndependentLedgerEdits(
         payload.originalSheets,payload.editedSheets,teachers
       );
@@ -3841,16 +3854,28 @@
         recomputeDerivedState({skipReleaseOptimization:true});
         return {...ledgerPlan,draftPending:true};
       }
-      if (!ledgerPlan.changed && !plan.changedCommitteeUids.length) {
+      if (!ledgerPlan.changed && !specialPlan.changed && !plan.changedCommitteeUids.length) {
         state.assignments = liveRows;
         recomputeDerivedState({skipReleaseOptimization:true});
-        return {ok:false,reason:'لم يتغير أي اسم أو سجل مستقل في هذه المعاينة.',draftPending:true};
+        return {ok:false,reason:'لم يتغير أي اسم أو سجل في هذه المعاينة.',draftPending:true};
+      }
+      if (specialPlan.changed === true &&
+          !specialManager.stageSignaturePreviewChanges(specialPlan)) {
+        state.assignments = liveRows;
+        recomputeDerivedState({skipReleaseOptimization:true});
+        return {ok:false,reason:'تعذر وضع تكليفات اللجنة الخاصة في مسودة الاعتماد الرسمية؛ لم يُحفظ أي جزء.',draftPending:true};
       }
       if (ledgerPlan.changed &&
           !window.ExamDistributionWorkspace.stageSignatureIndependentLedgers(ledgerPlan.ledgers)) {
+        if (specialPlan.changed === true) {
+          specialManager.stageSignaturePreviewChanges({
+            ok:true,changed:true,baseSignature:JSON.stringify(specialPlan.nextConfig),
+            nextConfig:specialPlan.baseConfig
+          });
+        }
         state.assignments = liveRows;
         recomputeDerivedState({skipReleaseOptimization:true});
-        return {ok:false,reason:'تعذر وضع سجلات الاحتياط ومراقبي الدور داخل مسودة الاعتماد؛ لم نحفظ أي جزء.',draftPending:true};
+        return {ok:false,reason:'تعذر وضع سجلات الاحتياط ومراقبي الدور داخل مسودة الاعتماد؛ أُعيدت اللجنة الخاصة إلى ما قبل هذه المحاولة.',draftPending:true};
       }
 
       const nextLocks = {...(state.lockedCommittees || {})};
@@ -3877,6 +3902,9 @@
           (ledgerPlan.changed
             ? ' — الاحتياط: ' + ledgerPlan.reserveChecks.reduce((sum,item)=>sum+item.teacherIds.length,0) +
               ' — مراقبو الدور: ' + ledgerPlan.floorChecks.reduce((sum,item)=>sum+item.teacherIds.length,0)
+            : '') +
+          (specialPlan.changed
+            ? ' — مقاعد اللجنة الخاصة: ' + specialPlan.changedSeatCount
             : '')
       );
       recomputeDerivedState({skipReleaseOptimization:true});
@@ -3897,7 +3925,8 @@
         changedCommitteeUids:plan.changedCommitteeUids.slice(),
         exceptionCommitteeUids:plan.exceptionCommitteeUids.slice(),
         changedReserveCount:ledgerPlan.reserveChecks.reduce((sum,item)=>sum+item.teacherIds.length,0),
-        changedFloorCount:ledgerPlan.floorChecks.reduce((sum,item)=>sum+item.teacherIds.length,0)
+        changedFloorCount:ledgerPlan.floorChecks.reduce((sum,item)=>sum+item.teacherIds.length,0),
+        changedSpecialSeatCount:Number(specialPlan.changedSeatCount || 0)
       };
     }
 
