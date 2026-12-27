@@ -23,6 +23,8 @@ on:
       - "exam-command-reserve-manager.js"
       - "exam-command-interactive-editor.js"
       - "exam-command-assignment-movement-engine.js"
+      - "exam-command-signature-exception-plan.js"
+      - ".github/scripts/test-exam-signature-exception-plan.cjs"
       - "exam-command-floor-monitor-manager.js"
       - "exam-command-reserve-manager.js"
       - "exam-command-special-committee.js"
@@ -40,6 +42,9 @@ on:
       - ".github/scripts/test-exam-assignment-movement-engine.cjs"
       - ".github/scripts/test-exam-workspace-safety.cjs"
       - "tests/exam_control_browser.spec.cjs"
+      - "tests/exam_interactive_center_browser.spec.cjs"
+      - "exam-interactive-center.js"
+      - "exam-interactive-center.css"
       - "tests/exam-control-idle-requests.test.cjs"
       - "supabase/functions/exam-control/**"
       - "supabase/migrations/*exam_control*"
@@ -91,6 +96,9 @@ on:
       - ".github/scripts/test-exam-command-assets.cjs"
       - ".github/scripts/test-exam-workspace-safety.cjs"
       - "tests/exam_control_browser.spec.cjs"
+      - "tests/exam_interactive_center_browser.spec.cjs"
+      - "exam-interactive-center.js"
+      - "exam-interactive-center.css"
       - "tests/exam-control-idle-requests.test.cjs"
       - "supabase/functions/exam-control/**"
       - "supabase/migrations/*exam_control*"
@@ -130,6 +138,8 @@ jobs:
           node --check exam-command-allocation.js
           node --check exam-command-distribution-manager.js
           node --check exam-command-assignment-movement-engine.js
+          node --check exam-command-signature-exception-plan.js
+          node --test .github/scripts/test-exam-signature-exception-plan.cjs
           node --check exam-command-interactive-editor.js
           node --check .github/scripts/test-exam-assignment-movement-engine.cjs
           node --check exam-command-floor-monitor-manager.js
@@ -239,6 +249,22 @@ jobs:
             fi
           done
           npx playwright install --with-deps chromium
+      - name: Verify standalone interactive center in a separate authenticated tab
+        env:
+          EXAM_CONTROL_TEST_ORIGIN: https://abudujana-school.github.io
+          EXAM_CONTROL_TEST_BASE: /student-absence-system/
+        run: npx playwright test tests/exam_interactive_center_browser.spec.cjs --reporter=line --workers=1
+      - name: Verify editable daily signature preview and actual PDF independently
+        env:
+          EXAM_CONTROL_TEST_ORIGIN: https://abudujana-school.github.io
+          EXAM_CONTROL_TEST_BASE: /student-absence-system/
+        run: >-
+          npx playwright test tests/exam_control_browser.spec.cjs
+          --reporter=line --workers=1
+          --grep "daily signature preview|daily signature approval"
+          --output signature-preview-test-results
+      - name: Verify signature monitor removal, enlarged duty cells and edited Word/PDF
+        run: npx playwright test tests/daily-signature-merge.browser.spec.cjs --reporter=line --workers=1
       - name: Measure isolated browser CORS request budget
         run: node .github/scripts/measure-exam-cors-preflight.cjs
       - name: Diagnose mobile PDF engine and export independently
@@ -302,6 +328,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: exam-control-browser-results
-          path: test-results/
+          path: |
+            test-results/
+            signature-preview-test-results/
           if-no-files-found: warn
           retention-days: 14
+

@@ -442,6 +442,31 @@ Deno.test("general administrator must explicitly request the safe teacher direct
   assertEquals((await body(response)).rows, []);
 });
 
+Deno.test("general administrator fresh bootstrap can explicitly read the safe teacher directory", async () => {
+  const admin = {
+    type: "admin" as const,
+    adminScope: "general" as const,
+    name: "مدير النظام العام",
+    permissions: {},
+  };
+  const { deps, calls } = fixture({
+    principal: admin,
+    session: { principal: { type: "admin", name: admin.name } },
+    rows: [
+      { name: "Teacher A", role: "teacher", pin_hash: "never-return", pin_salt: "never-return", permissions: { duty: true, refresh_token: "never-return" } },
+      { name: "Teacher B", role: "teacher", permissions: { attendance: true } },
+    ],
+  });
+  const response = await request({ table: "teachers", teacher_directory: true, offset: 0, limit: 500 }, deps);
+  assertEquals(response.status, 200);
+  assertEquals(calls.some(([name, column]) => name === "eq" && column === "name"), false);
+  assertEquals(calls.some(([name, source]) => name === "from" && source === "classes"), false);
+  assertEquals((await body(response)).rows, [
+    { name: "Teacher A", role: "teacher", permissions: { duty: true } },
+    { name: "Teacher B", role: "teacher", permissions: { attendance: true } },
+  ]);
+});
+
 Deno.test("generic school-settings reads are restricted to non-credential synchronization keys", async () => {
   const { deps, calls } = fixture({
     rows: [

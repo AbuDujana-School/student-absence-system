@@ -78,7 +78,7 @@ assert.ok(html.includes('function downloadRenderedPrintAreaPdf(') && !html.inclu
 const stylesheetHref = './exam-command.css?v=20261221-reserve-toast-layer-1';
 const coreScriptHref = './exam-command-core.js?v=20261214-science-directory-1';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
-const rulesScriptHref = './exam-command-rules.js?v=20261221-manager-selected-release-dates-1';
+const rulesScriptHref = './exam-command-rules.js?v=20261227-linked-emergency-rooms-1';
 const viewerScriptHref = './exam-command-viewer.js?v=20261216-committee-overrides-1';
 const reportsScriptHref = './exam-command-reports.js?v=20261218-grade12-paid-print-1';
 const allocationScriptHref = './exam-command-allocation.js?v=20261219-release-independent-fairness-1';
@@ -88,15 +88,16 @@ const dashboardScriptHref = './exam-command-dashboard.js?v=20261218-render-reuse
 const resultsViewScriptHref = './exam-command-results-view.js?v=20261216-committee-overrides-1';
 const managementViewScriptHref = './exam-command-management-view.js?v=20261219-teacher-release-groups-2';
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2';
-const cloudScriptHref = './exam-command-cloud.js?v=20261226-conditional-revision-1';
+const cloudScriptHref = './exam-command-cloud.js?v=20261227-interactive-cache-fix-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
-const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261221-daily-free-candidates-1';
+const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261227-signature-ledger-approval-1';
 const movementEngineScriptHref = './exam-command-assignment-movement-engine.js?v=20261222-cross-duty-rotation-1';
-const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261222-cross-duty-rotation-2';
+const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261227-interactive-center-1';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261224-floor-monitor-reserve-checklist-1';
 const reserveManagerScriptHref = './exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1';
 const pdfEngineScriptHref = './assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261226-hours-table-headers-1';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261227-signature-official-approval-3';
+const signatureExceptionPlanScriptHref = './exam-command-signature-exception-plan.js?v=20261227-official-approval-2';
 const pdfEngine = fs.readFileSync('assets/vendor/html2pdf.bundle.min.js', 'utf8');
 const pdfEngineLicense = fs.readFileSync('assets/vendor/html2pdf.LICENSE', 'utf8');
 const pdfThirdPartyLicenses = fs.readFileSync('assets/vendor/html2pdf.bundle.min.js.LICENSE.txt', 'utf8');
@@ -104,7 +105,11 @@ assert.ok(html.includes(pdfEngineScriptHref) && sw.includes(pdfEngineScriptHref)
   pdfEngine.length > 500000 && pdfEngine.includes('html2pdf') &&
   pdfEngineLicense.includes('MIT License') && pdfThirdPartyLicenses.includes('MIT License'),
   'The local PDF engine and its license notices must be complete, loaded before Print Center, and precached for offline use.');
-assert.ok(officialPrintCenterScriptHref.endsWith('20261226-hours-table-headers-1') &&
+assert.ok(html.includes('src="' + signatureExceptionPlanScriptHref + '"') &&
+  sw.includes("'" + signatureExceptionPlanScriptHref + "'") &&
+  html.indexOf(signatureExceptionPlanScriptHref) < html.indexOf(officialPrintCenterScriptHref),
+  'The official signature exception planner must load before the print center and be cached for offline use.');
+assert.ok(officialPrintCenterScriptHref.endsWith('20261227-signature-official-approval-3') &&
   officialPrintCenter.includes("root.addEventListener('touchend',dispatchPrintCenterTouch") &&
   officialPrintCenter.includes("root.addEventListener('pointerup'") &&
   officialPrintCenter.includes("if (officialAction) return;") &&
@@ -190,7 +195,7 @@ assert.ok(officialPrintCenter.includes("var pdfEngineUrl = new URL('./assets/ven
   !officialPrintCenter.includes("function writePdfFrameFallback()") &&
   !officialPrintCenter.includes("left:-12000px"),
   'Official PDF rendering must run the local engine against the visible standalone preview document, not a hidden iframe');
-const specialCommitteeScriptHref = './exam-command-special-committee.js?v=20261218-special-session-overlap-3';
+const specialCommitteeScriptHref = './exam-command-special-committee.js?v=20261227-signature-special-approval-3';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.match(html, /function recomputeDerivedState\(options = \{\}\)[\s\S]*?skipRecommendationOptimization: options\.skipReleaseOptimization === true/,
@@ -277,6 +282,45 @@ assert.ok(html.includes('sharedMonitoringGroups: state.sharedMonitoringGroups') 
 assert.ok(managementView.includes('window.ExamSpecialCommittee?.render?.()') &&
   specialCommittee.includes('directory().map(teacher =>'),
   'Every teacher-directory refresh must immediately refresh the saved special-committee teacher selectors');
+assert.ok(specialCommittee.includes("function planSignaturePreviewChanges") &&
+  specialCommittee.includes("function stageSignaturePreviewChanges") &&
+  specialCommittee.includes("validationIssue(teacher,change.event,change.slot,plannedRecords)") &&
+  html.includes("specialManager.planSignaturePreviewChanges") &&
+  html.includes("specialManager.stageSignaturePreviewChanges"),
+  'Special-committee signature edits must be staged only after the independent duty validator succeeds and inside the shared official approval transaction');
+assert.ok(specialCommittee.includes("typeof expectedBaseSignature !== 'string' || !expectedBaseSignature") &&
+  specialCommittee.includes("plan.baseSignature !== expectedBaseSignature"),
+  'Special-committee staging must require the same non-empty baseline signature produced by the immediately validated plan');
+assert.ok(specialCommittee.includes("Number(after.requiredMonitorCount) !== Number(current.monitorCount)") &&
+  specialCommittee.includes("يمكن اعتماد تغيير أسماء مراقبي اللجنة الخاصة فقط"),
+  'Official signature approval must reject special committee seat-count and structural edits that are not part of the supported transaction');
+assert.ok(html.includes("assignments:cloneExamSnapshot(") &&
+  html.includes("examOfficialStateIdentity?.assignments ?? officialAssignments") &&
+  html.includes("examOfficialStateIdentity?.specialCommittee") &&
+  html.includes("activeEditWorkspace.independentLedgers=cloneExamIndependentLedgers(previous.independentLedgers)") &&
+  html.includes("state.specialCommittee=cloneExamSnapshot(previous.specialCommittee)") &&
+  html.includes("setLiveExamIndependentLedgers(previous.independentLedgers)") &&
+  html.includes("captureExamOfficialStateIdentity();"),
+  'A failed local approval checkpoint must restore the hydrated official committee assignments, special committee and independent reserve/floor ledgers together');
+assert.ok(html.includes("const specialCommitteeChanged = canonicalExamJson(state.specialCommittee || null)") &&
+  html.includes("اعتماد تعديلات اللجنة الخاصة من كشف التوقيع") &&
+  html.includes("تعديلات مقاعد اللجنة الخاصة"),
+  'The official audit must identify special-committee seat edits instead of mislabeling them as an unchanged supporting-ledger update');
+assert.ok(html.includes("if (ledgerPlan.changed) setLiveExamIndependentLedgers(ledgerPlan.ledgers)") &&
+  html.includes("finally {") &&
+  html.includes("setLiveExamIndependentLedgers(liveIndependentLedgersBeforePlan)") &&
+  html.indexOf("const ledgerPlan = collectDailySignatureIndependentLedgerEdits(") <
+    html.indexOf("specialManager.planSignaturePreviewChanges("),
+  'Special-committee eligibility must be evaluated against the proposed reserve/floor ledgers together, while restoring live data before staging');
+const arabicHarakatNormalizer = String.raw`.replace(/[\u064B-\u065F\u0670\u0640]/g, '')`;
+const whitespaceNormalizer = String.raw`.replace(/\s+/g, ' ')`;
+assert.ok(html.includes(arabicHarakatNormalizer) && html.includes(whitespaceNormalizer),
+  'Arabic subject normalization must remove harakat and collapse whitespace before floor-monitor eligibility matching');
+assert.ok(officialPrintCenter.includes("sourceSpecialUid:special ? val(record.uid) : ''") &&
+  officialPrintCenter.includes("signatureDraftSyncSpecialCopies") &&
+  officialPrintCenter.includes("specialStartMin") &&
+  officialPrintCenter.includes("specialStageIds"),
+  'Daily signature rows must retain stable special-duty identity and keep duplicated scope projections in sync');
 assert.ok(specialCommittee.includes("function hasRegularDutyConflict") &&
   specialCommittee.includes("function hasFloorDutyConflict") &&
   specialCommittee.includes("function hasSpecialDutyConflict") &&
@@ -446,7 +490,7 @@ assert.ok(officialPrintCenter.includes("releaseModel(dateFilter).filter(function
   'Correction-release printout must include only administrator-approved materials with a valid correction date');
 assert.ok(officialPrintCenter.includes("if (kind === 'release') return releaseHtml(dates);") &&
   officialPrintCenter.includes("var html = typeof snapshotHtml === 'string' && snapshotHtml.trim()") &&
-  officialPrintCenter.includes("snapshotHtml : officialReportHtmlForKind(kind, dates);"),
+  officialPrintCenter.includes("snapshotHtml : signatureDraft ? signatureDraftHtml(signatureDraft.sheets) : officialReportHtmlForKind(kind, dates);"),
   'The seventh correction-release document must flow through the shared report builder for preview and PDF download');
 assert.ok(!html.includes('function executePrintForSelectedDates(') &&
   !html.includes('function shareMonitorListToWhatsApp(') &&
@@ -550,7 +594,7 @@ assert.ok(html.includes('src="' + interactiveEditorScriptHref + '"'),
 assert.ok(sw.includes("'" + interactiveEditorScriptHref + "'") &&
   sw.includes("'" + officialPrintCenterScriptHref + "'"),
   'The Service Worker must precache the exact versioned editor and print assets loaded by Exam Control');
-assert.match(sw, /const CACHE_NAME = 'abudujana-app-v405';/,
+assert.match(sw, /const CACHE_NAME = 'abudujana-app-v412';/,
   'The app-shell cache must advance when versioned Exam Control assets change');
 assert.ok(html.includes('لجنتين أو أكثر في اليوم نفسه') &&
   html.includes('التوزيع الجديد لا يسمح بهذا الاستثناء'),
@@ -1539,7 +1583,7 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v405['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v412['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
 assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v255['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
@@ -1958,7 +2002,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261226-hidden-alerts-i
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v405['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v412['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 
@@ -1970,7 +2014,7 @@ assert.ok(officialPrintCenter.includes('function comprehensiveReportHtml(dateFil
   'The comprehensive report must show saved floor monitors only, separately by scope, and paginate the output');
 assert.ok(officialPrintCenter.includes("if (kind === 'comprehensive') return comprehensiveReportHtml(dates);") &&
   officialPrintCenter.includes("function printOfficialFromSnapshot(kind, snapshotDates, snapshotHtml)") &&
-  officialPrintCenter.includes("snapshotHtml : officialReportHtmlForKind(kind, dates);") &&
+  officialPrintCenter.includes("snapshotHtml : signatureDraft ? signatureDraftHtml(signatureDraft.sheets) : officialReportHtmlForKind(kind, dates);") &&
   officialPrintCenter.includes('data-official-preview-kind="comprehensive"') &&
   officialPrintCenter.includes('data-official-print-kind="comprehensive"') &&
   officialPrintCenter.includes("comprehensive: 'الكشف الشامل للجان والمراقبين (9–12)'"),
@@ -2064,7 +2108,8 @@ const dailySignatureModelSource = officialPrintCenter.slice(
 assert.ok(dailySignaturePageSource.includes('function floorSectionHtml(items, heights)') &&
   dailySignaturePageSource.includes('floorSectionHtml(pageFloors,pageFloorHeights)') &&
   dailySignatureModelSource.includes('state.floorMonitorAssignments') &&
-  dailySignatureModelSource.includes('floorMonitors.push({ name:person.name') &&
+  dailySignatureModelSource.includes('floorMonitors.push(item)') &&
+  dailySignatureModelSource.includes('sourceIndexes.push(sourceIndex)') &&
   dailySignaturePageSource.includes('var floorOnlyPages = [];'),
   'The daily signature sheet must render saved floor-monitor assignments and add continuation pages when their list grows');
 assert.doesNotMatch(officialPrintCenter, /مرجع الاحتساب القياسي/,

@@ -149,13 +149,14 @@ async function navigate(path) {
   const dashboardCssUrl = scope + 'pearl-emerald-royale.css?v=20261220-dashboard-palette-2';
   const coreUrl = scope + './exam-command-core.js?v=20261214-science-directory-1';
   const dateUtilsUrl = scope + './exam-command-date-utils.js?v=20261212-date-utils-2';
-  const rulesUrl = scope + './exam-command-rules.js?v=20261221-manager-selected-release-dates-1';
+  const rulesUrl = scope + './exam-command-rules.js?v=20261227-linked-emergency-rooms-1';
   const viewerUrl = scope + './exam-command-viewer.js?v=20261216-committee-overrides-1';
   const reportsUrl = scope + './exam-command-reports.js?v=20261218-grade12-paid-print-1';
-  const officialPrintCenterUrl = scope + './exam-command-print-center.js?v=20261226-hours-table-headers-1';
+  const officialPrintCenterUrl = scope + './exam-command-print-center.js?v=20261227-signature-official-approval-3';
+  const signatureExceptionPlanUrl = scope + './exam-command-signature-exception-plan.js?v=20261227-official-approval-2';
   const pdfEngineUrl = scope + './assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1';
   const localNotoFontUrls = ["./assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-500-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-600-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-700-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-800-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-latin-500-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-latin-600-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-latin-700-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-latin-800-normal.woff2?v=20261218-noto-local-1"].map(url => scope + url);
-  const specialCommitteeUrl = scope + './exam-command-special-committee.js?v=20261218-special-session-overlap-3';
+  const specialCommitteeUrl = scope + './exam-command-special-committee.js?v=20261227-signature-special-approval-3';
   const allocationUrl = scope + './exam-command-allocation.js?v=20261219-release-independent-fairness-1';
   const fairnessUrl = scope + './exam-command-fairness.js?v=20261212-fairness-1';
   const uiHelpersUrl = scope + './exam-command-ui-helpers.js?v=20261219-subject-release-dates-1';
@@ -163,11 +164,11 @@ async function navigate(path) {
   const resultsViewUrl = scope + './exam-command-results-view.js?v=20261216-committee-overrides-1';
   const managementViewUrl = scope + './exam-command-management-view.js?v=20261219-teacher-release-groups-2';
   const dialogViewsUrl = scope + './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2';
-  const cloudUrl = scope + './exam-command-cloud.js?v=20261226-conditional-revision-1';
+  const cloudUrl = scope + './exam-command-cloud.js?v=20261227-interactive-cache-fix-1';
   const printGatesUrl = scope + './exam-command-print-gates.js?v=20261214-unconditional-print-2';
-  const distributionManagerUrl = scope + './exam-command-distribution-manager.js?v=20261221-daily-free-candidates-1';
+  const distributionManagerUrl = scope + './exam-command-distribution-manager.js?v=20261227-signature-ledger-approval-1';
   const movementEngineUrl = scope + './exam-command-assignment-movement-engine.js?v=20261222-cross-duty-rotation-1';
-  const interactiveEditorUrl = scope + './exam-command-interactive-editor.js?v=20261222-cross-duty-rotation-2';
+  const interactiveEditorUrl = scope + './exam-command-interactive-editor.js?v=20261227-interactive-center-1';
   const floorMonitorManagerUrl = scope + './exam-command-floor-monitor-manager.js?v=20261224-floor-monitor-reserve-checklist-1';
   const reserveManagerUrl = scope + './exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1';
   const runtimeCacheNameMatch = source.match(/const RUNTIME_CACHE = ['\"]([^'\"]+)['\"]/);
@@ -181,6 +182,7 @@ async function navigate(path) {
   const precachedViewer = await runtimeCache.match(viewerUrl);
   const precachedReports = await runtimeCache.match(reportsUrl);
   const precachedOfficialPrintCenter = await runtimeCache.match(officialPrintCenterUrl);
+  const precachedSignatureExceptionPlan = await runtimeCache.match(signatureExceptionPlanUrl);
   const precachedPdfEngine = await runtimeCache.match(pdfEngineUrl);
   const precachedLocalNotoFonts = await Promise.all(localNotoFontUrls.map(url => runtimeCache.match(url)));
   precachedLocalNotoFonts.forEach((response,index) => {
@@ -222,6 +224,7 @@ async function navigate(path) {
   assert.ok(precachedViewer, 'Exam Control read-only committee viewer must be precached for offline use');
   assert.ok(precachedReports, 'Exam Control print/report engine must be precached for offline use');
   assert.ok(precachedOfficialPrintCenter, 'Official exam print center must be precached for offline use');
+  assert.ok(precachedSignatureExceptionPlan, 'Daily signature official exception planner must be precached for offline use');
   assert.ok(precachedPdfEngine, 'Local PDF engine must be precached for offline PDF generation');
   assert.ok(precachedAllocation, 'Exam Control allocation engine must be precached for offline use');
   assert.ok(precachedFairness, 'Exam Control fairness metrics module must be precached for offline use');

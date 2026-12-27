@@ -143,6 +143,7 @@
     return ({ grade9:'التاسع', grade10:'العاشر', grade11:'الحادي عشر', grade12:'الثاني عشر' })[id] || label;
   }
   function classCode(record) {
+    if (record.emergencyParentNumber != null) record = Object.assign({},record,{committeeNum:record.emergencyParentNumber});
     try {
       if (typeof examClassCode === 'function') return val(examClassCode(record.grade, record.committeeNum));
     } catch (_) {}
@@ -493,6 +494,9 @@
   }
   function resolveSavedPerson(assignment, slot, maps) {
     if (!assignment) return null;
+    var external = assignment[slot] || assignment[slot+'Manual'];
+    if (external && external.externalManual === true && external.externalScope === 'committee-seat')
+      return {id:external.id,name:external.name,key:personKey(external),source:external};
     if (assignment[slot]) return resolvePerson(assignment[slot], maps);
     var id = val(assignment[slot + 'Id']);
     if (id && maps.byId.has(id)) return maps.byId.get(id);
@@ -1070,7 +1074,7 @@
     return output.join('');
   }
 
-    function signatureModel(date, scope, periodId) {
+    function signatureModel(date, scope, periodId, includePreviewIdentity) {
     var rows = recordsFor(date,scope,periodId), assignments = assignmentMap(), maps = mapsForRoster(false);
     rows.sort(function (a,b) {
       var order = ['grade9','grade10','grade11','grade12'];
@@ -1161,11 +1165,14 @@
       ensureFloorGroup(savedPeriodId, savedSubjectKey, matchingRecords, label);
     });
     (Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [])
-      .filter(function (item) {
+      .map(function (item,index) { return {item:item,index:index}; })
+      .filter(function (entry) {
+        var item = entry.item;
         return dateKey(item.date) === date &&
           (periodId === undefined || val(item.periodId) === String(periodId || ''));
       })
-      .forEach(function (item) {
+      .forEach(function (entry) {
+        var item = entry.item, sourceIndex = entry.index;
         var currentPeriodId = val(item.periodId);
         var periodRecords = scheduledOnDate.filter(function (record) {
           return resolvedPeriod(record) === currentPeriodId &&
@@ -1181,29 +1188,52 @@
           ? { id:'manual-floor:' + String(item.displayName).trim().toLocaleLowerCase('ar'), name:String(item.displayName).trim() }
           : maps.byId.get(String(item.teacherId || ''));
         if (!person) return;
-        if (!group.names.some(function (entry) { return entry.id === String(person.id); })) {
-          group.names.push({ id:String(person.id), name:person.name });
+        var groupedPerson = group.names.find(function (entry) { return entry.id === String(person.id); });
+        if (!groupedPerson) {
+          groupedPerson = {id:String(person.id),name:person.name,sourceIndexes:[],subjectKeys:[]};
+          group.names.push(groupedPerson);
         }
+        groupedPerson.sourceIndexes.push(sourceIndex);
+        if (subjectKey && !groupedPerson.subjectKeys.includes(subjectKey)) groupedPerson.subjectKeys.push(subjectKey);
       });
     // List each person once per period (deduplicating subject groups), while
-    // retaining a second legitimate assignment on a different period.
-    var seenFloorMonitorSlots = new Set();
+    // retaining exact source-ledger positions for an approved edit from the
+    // interactive signature preview.
+    var floorByPeriod = new Map();
     floorGroups.forEach(function (group) {
       group.names.forEach(function (person) {
         var identity = String(person.id || person.name || '').trim();
         var slotKey = identity + '|' + String(group.periodId || '');
-        if (!identity || seenFloorMonitorSlots.has(slotKey)) return;
-        seenFloorMonitorSlots.add(slotKey);
-        floorMonitors.push({ name:person.name, periodId:group.periodId, periodLabel:group.label });
+        if (!identity) return;
+        var output = floorByPeriod.get(slotKey);
+        if (!output) {
+          output = {name:person.name,periodId:group.periodId,periodLabel:group.label,
+            sourceIndexes:[],subjectKeys:[]};
+          floorByPeriod.set(slotKey,output);
+        }
+        (person.sourceIndexes || []).forEach(function(index) {
+          if (!output.sourceIndexes.includes(index)) output.sourceIndexes.push(index);
+        });
+        (person.subjectKeys || []).forEach(function(key) {
+          if (key && !output.subjectKeys.includes(key)) output.subjectKeys.push(key);
+        });
       });
+    });
+    floorByPeriod.forEach(function(item) {
+      floorMonitors.push(item);
+      if (includePreviewIdentity) floorMonitors[floorMonitors.length-1].key = 'id:' +
+        String(item.sourceIndexes.length ? state.floorMonitorAssignments[item.sourceIndexes[0]]?.teacherId || '' : '');
     });
     var reserveTeachers = [], seenReserveSlots = new Set();
     (Array.isArray(state.reserveTeacherAssignments) ? state.reserveTeacherAssignments : [])
-      .filter(function (item) {
+      .map(function (item,index) { return {item:item,index:index}; })
+      .filter(function (entry) {
+        var item = entry.item;
         return item && dateKey(item.date) === date &&
           (periodId === undefined || val(item.periodId) === String(periodId || ''));
       })
-      .forEach(function (item) {
+      .forEach(function (entry) {
+        var item = entry.item, sourceIndex = entry.index;
         var currentPeriodId = val(item.periodId);
         var periodRecords = scheduledOnDate.filter(function (record) {
           return resolvedPeriod(record) === currentPeriodId;
@@ -1228,7 +1258,15 @@
         var slotKey = identity + '|' + currentPeriodId;
         if (!identity || seenReserveSlots.has(slotKey)) return;
         seenReserveSlots.add(slotKey);
-        reserveTeachers.push({ name:val(person.name), periodId:currentPeriodId });
+        var output = reserveTeachers.find(function(existing) {
+          return existing.periodId === currentPeriodId && existing.key === personKey(person);
+        });
+        if (!output) {
+          output = {name:val(person.name),periodId:currentPeriodId,sourceIndexes:[]};
+          if (includePreviewIdentity) output.key = personKey(person);
+          reserveTeachers.push(output);
+        }
+        output.sourceIndexes.push(sourceIndex);
       });
     var monitorNames = new Set();
     rows.forEach(function (x) { [x.inv1Key,x.inv2Key].forEach(function (key) { if (val(key)) monitorNames.add(val(key)); }); });
@@ -1248,9 +1286,9 @@
     };
   }
   function signatureGradeHtml(record) {
-    var code = val(classCode(record));
+    var code = val(record.previewGrade !== undefined ? record.previewGrade : classCode(record));
     var match = code.match(/^(\d+)\/(\d+)$/);
-    if (!match) return '<span class="sig-grade-value" dir="rtl">' + esc(code || '—') + '</span>';
+    if (!match) return '<span class="sig-grade-value" dir="rtl">' + esc(code || (record.previewGrade !== undefined ? '' : '—')) + '</span>';
     // Keep the stored grade/section order (for example 9/1) and isolate it as LTR text.
     // Match the explicit LTR override used by examClassCodeMarkup. dir alone
     // is not sufficient for slash-separated digits embedded in Arabic table cells.
@@ -1356,7 +1394,7 @@
       : firstLines * nameLineHeight + 3.0;
     var subjectLines = signatureTextLineCount(record && record.subject || '—', 26.5, 11.8, 600);
     var subjectHeight = subjectLines * (11.8 * 0.35278 * 1.2) + 2.0;
-    var minimum = hasSecondMonitor ? 17.8 : (isSpecial ? 10.0 : 14.3);
+    var minimum = hasSecondMonitor || record.previewMergedMonitor ? 17.8 : (isSpecial ? 10.0 : 14.3);
     var height = Math.max(minimum, nameHeight, subjectHeight, 8.5);
     return Math.ceil(height * 10) / 10;
   }
@@ -1365,7 +1403,7 @@
     var fontSize = compactReserve ? 10 : 11.5;
     var textWidth = compactReserve ? 57 : 117;
     var lines = signatureTextLineCount(item && item.name || '—', textWidth, fontSize, 600);
-    return Math.ceil(Math.max(10.2, lines * (fontSize * 0.35278 * 1.2) + 2.4) * 10) / 10;
+    return Math.ceil(Math.max(17.8, lines * (fontSize * 0.35278 * 1.2) + 2.4) * 10) / 10;
   }
 
   function signaturePartitionRows(items, finalCapacityMm) {
@@ -1433,8 +1471,11 @@
     return cursor === count ? pages : [];
   }
 
-  function signaturePages(date,scope,title,periodId,periodHeading,reserveGroupsOverride) {
-    var model = signatureModel(date,scope,periodId);
+  function signaturePages(date,scope,title,periodId,periodHeading,reserveGroupsOverride,preview) {
+    var model = preview ? preview.model : signatureModel(date,scope,periodId);
+    function editAttr(field,index) {
+      return preview ? ' data-sig-sheet="' + preview.index + '" data-sig-field="' + field + '" data-sig-index="' + (index == null ? '' : index) + '"' : '';
+    }
     var rowItems = model.rows.map(function(record) {
       return { kind:'committee', record:record, height:signatureRowMetrics(record, false) };
     });
@@ -1452,10 +1493,10 @@
         },[])
       : (model.reserveTeachers || []);
     var reserveItems = reserveSource.filter(function(item) {
-      return val(item.name) && val(item.name) !== '—';
+      return preview || (val(item.name) && val(item.name) !== '—');
     }).map(function(item,index) {
       return {
-        name:val(item.name),serial:item.serial || index + 1,
+        name:val(item.name),previewIndex:index,serial:item.serial || index + 1,
         periodId:val(item.periodId || periodId),
         periodLabel:val(item.periodLabel || periodHeading),
         // Preserve the period's column assignment through the height/layout
@@ -1467,12 +1508,16 @@
       };
     });
     var floorItems = model.floorMonitors.filter(function(item) {
-      return val(item.name) && val(item.name) !== '—';
+      return preview || (val(item.name) && val(item.name) !== '—');
     }).map(function(item, index) {
       // Match the compact half-width row scale used by the reserve column.
-      return { name:val(item.name), serial:index + 1, minHeight:signatureFloorRowMetrics(item,true) };
+      return { name:val(item.name),previewIndex:index, serial:index + 1, minHeight:signatureFloorRowMetrics(item,true) };
     });
-    if (!rowItems.length && !reserveItems.length && !floorItems.length) return '';
+    if (!preview) {
+      if (!rowItems.length && !reserveItems.length && !floorItems.length) return '';
+    } else if (!rowItems.length && !reserveItems.length && !floorItems.length) {
+      return renderPage([],[],[],[],[],0,1,false);
+    }
 
     var pageBodyCapacityMm = 238;
     var reserveHeaderReserveMm = reserveItems.length ? 16.85 : 0;
@@ -1532,13 +1577,13 @@
 
     function headerHtml() {
       return '<header class="official-header sig-official-header">' +
-        '<div class="header-right" dir="rtl"><span class="sig-header-line">سلطنة عُمان</span>' +
-        '<span class="sig-header-line">وزارة التعليم</span>' +
-        '<span class="sig-school-name">مدرسة أبو دجانة الأنصاري للبنين ' +
-        '<bdi class="sig-school-range" dir="ltr" lang="en" style="direction:ltr;unicode-bidi:bidi-override">(9-12)</bdi></span></div>' +
-        '<div class="header-center"><h1>' + esc(title || 'كشف التوقيع على المراقبة') + '</h1>' +
+        '<div class="header-right" dir="rtl"' + editAttr('header') + '><span class="sig-header-line">' + esc(preview ? preview.country : 'سلطنة عُمان') + '</span>' +
+        '<span class="sig-header-line">' + esc(preview ? preview.ministry : 'وزارة التعليم') + '</span>' +
+        '<span class="sig-school-name">' + esc(preview ? preview.school : 'مدرسة أبو دجانة الأنصاري للبنين') + ' ' +
+        '<bdi class="sig-school-range" dir="ltr" lang="en" style="direction:ltr;unicode-bidi:bidi-override">' + esc(preview ? preview.range : '(9-12)') + '</bdi></span></div>' +
+        '<div class="header-center"' + editAttr('header') + '><h1>' + esc(preview ? title : (title || 'كشف التوقيع على المراقبة')) + '</h1>' +
         (periodHeading ? '<div class="sig-period-heading">' + esc(periodHeading) + '</div>' : '') +
-        '</div><div class="header-left" dir="rtl"><div class="sig-term-line">' + esc(termLabel()) + '</div>' +
+        '</div><div class="header-left" dir="rtl"' + editAttr('header') + '><div class="sig-term-line">' + esc(preview ? preview.term : termLabel()) + '</div>' +
         '<div class="sig-date-line">اليوم: ' + esc(model.day) + ' <span class="sig-date-separator">|</span> التاريخ: ' +
         '<bdi dir="ltr" class="sig-date-value">' + esc(displayDate(date)) + '</bdi></div></div>' +
         '<div class="sig-double-rule"><span></span><span></span></div></header>';
@@ -1557,9 +1602,9 @@
         var rows = group.items.map(function(entry,index) {
           var item = entry.item, rowHeight = entry.height;
           return '<tr class="floor-duty-row reserve-duty-row" style="height:' + rowHeight.toFixed(1) +
-            'mm;min-height:' + rowHeight.toFixed(1) + 'mm" data-reserve-row-height-mm="' +
+            'mm;min-height:' + rowHeight.toFixed(1) + 'mm;--sig-duty-row-height:' + rowHeight.toFixed(1) + 'mm" data-reserve-row-height-mm="' +
             rowHeight.toFixed(1) + '"><td class="floor-index"><bdi dir="ltr">' + (item.serial || (index + 1)) +
-            '</bdi></td><td class="floor-name">' + esc(item.name) +
+            '</bdi></td><td class="floor-name"' + editAttr('reserve',item.previewIndex) + '>' + esc(item.name) +
             '</td><td class="floor-signature"></td></tr>';
         }).join('');
         var title = multiplePeriods && group.label
@@ -1581,9 +1626,9 @@
       var rows = items.map(function(item, index) {
         var rowHeight = heights[index] || item.minHeight;
         return '<tr class="floor-duty-row" style="height:' + rowHeight.toFixed(1) +
-          'mm;min-height:' + rowHeight.toFixed(1) + 'mm" data-floor-row-height-mm="' +
+          'mm;min-height:' + rowHeight.toFixed(1) + 'mm;--sig-duty-row-height:' + rowHeight.toFixed(1) + 'mm" data-floor-row-height-mm="' +
           rowHeight.toFixed(1) + '"><td class="floor-index"><bdi dir="ltr">' + item.serial +
-          '</bdi></td><td class="floor-name">' + esc(item.name) +
+          '</bdi></td><td class="floor-name"' + editAttr('floor',item.previewIndex) + '>' + esc(item.name) +
           '</td><td class="floor-signature"></td></tr>';
       }).join('');
       return '<section class="floor-duty-section floor-monitor-duty-section"><div class="floor-duty-title">مراقب الدور</div>' +
@@ -1602,14 +1647,14 @@
       var averageFloorHeight = pageFloorHeights.length ? floorHeightTotal / pageFloorHeights.length : 0;
       var body = pageRows.map(function(item,index) {
         var record = item.record;
-        var firstName = val(record.inv1Name) || '—';
+        var firstName = val(record.inv1Name) || (preview ? '' : '—');
         var hasSecondMonitor = Number(record.requiredMonitorCount || 2) > 1;
-        var secondName = val(record.inv2Name) || '—';
+        var secondName = val(record.inv2Name) || (preview ? '' : '—');
         var names = hasSecondMonitor ? [firstName,secondName] : [firstName];
         var nameMarkup = names.map(function(name,nameIndex) {
           var monitorLabel = nameIndex === 0 ? 'المراقب الأول: ' : 'المراقب الثاني: ';
           var rowClass = hasSecondMonitor ? 'split-row' : 'sig-single-row';
-          return '<div class="' + rowClass + '" aria-label="' + monitorLabel + esc(name) + '">' +
+          return '<div class="' + rowClass + '"' + editAttr(item.kind + (nameIndex === 0 ? '1' : '2'),record.previewIndex) + ' aria-label="' + monitorLabel + esc(name) + '">' +
             esc(name) + '</div>';
         }).join('');
         var signatureMarkup = names.map(function(name,nameIndex) {
@@ -1623,16 +1668,16 @@
         if (item.kind === 'special') {
           return '<tr class="special-signature-row ' + rowClassName + '" data-signature-row-height-mm="' +
             item.height.toFixed(1) + '" style="' + heightStyle + '">' +
-            '<td class="sig-special-label" colspan="3">اللجنة الخاصة</td>' +
+            '<td class="sig-special-label" colspan="3"' + editAttr('special',record.previewIndex) + '>' + esc(preview ? record.committeeNum : 'اللجنة الخاصة') + '</td>' +
             '<td class="sig-invigilators">' + nameMarkup + '</td><td class="sig-signatures">' +
             signatureMarkup + '</td></tr>';
         }
         return '<tr class="sig-committee-row ' + rowClassName + '" data-signature-row-height-mm="' +
           item.height.toFixed(1) + '" style="' + heightStyle + '">' +
-          '<td class="sig-committee">لجنة رقم <bdi dir="ltr" lang="en">' +
+          '<td class="sig-committee"' + editAttr('committee',record.previewIndex) + '>' + (preview && !record.committeeNum ? '' : 'لجنة رقم ') + '<bdi dir="ltr" lang="en">' +
           esc(record.committeeNum) + '</bdi></td>' +
-          '<td class="sig-grade">' + signatureGradeHtml(record) + '</td>' +
-          '<td class="sig-subject">' + esc(record.subject || '—') + '</td>' +
+          '<td class="sig-grade"' + editAttr('committee',record.previewIndex) + '>' + signatureGradeHtml(record) + '</td>' +
+          '<td class="sig-subject"' + editAttr('committee',record.previewIndex) + '>' + esc(record.subject || (preview ? '' : '—')) + '</td>' +
           '<td class="sig-invigilators">' + nameMarkup + '</td><td class="sig-signatures">' +
           signatureMarkup + '</td></tr>';
       }).join('');
@@ -1698,7 +1743,7 @@
   }
   // Kept as a no-op compatibility hook; the daily sheet no longer prints approval blocks.
   function approvalHtml() { return ''; }
-  function signatureHtml(dateFilter) {
+  function signatureHtml(dateFilter, collectPreview) {
     var hasExplicitDateFilter = Array.isArray(dateFilter) ? dateFilter.length > 0 : !!dateFilter;
     var dates = Array.isArray(dateFilter) ? dateFilter.slice() :
       (dateFilter ? [dateKey(dateFilter)] : []);
@@ -1722,7 +1767,7 @@
       ].forEach(function(entry) {
         var periods = signaturePeriods(date,entry.scope);
         var periodModels = periods.map(function(period) {
-          return {period:period,model:signatureModel(date,entry.scope,period.id)};
+          return {period:period,model:signatureModel(date,entry.scope,period.id,!!collectPreview)};
         });
         periodModels.forEach(function(entryModel) {
           var period = entryModel.period, model = entryModel.model;
@@ -1730,14 +1775,16 @@
           // The page header identifies the period; the two list headings stay concise.
           if (!model.rows.length && !model.specialRows.length &&
               !model.reserveTeachers.length && !model.floorMonitors.length) return;
-          output.push(signaturePages(date,entry.scope,entry.title,period.id,period.label));
+          if (collectPreview) collectPreview(date,entry.scope,entry.title,period.id,period.label,model);
+          else output.push(signaturePages(date,entry.scope,entry.title,period.id,period.label));
         });
         // Preserve a genuine special-duty sheet if a saved special appointment
         // exists without an ordinary exam period for the selected scope.
         if (!periods.length && entry.scope !== 'grade12') {
-          var model = signatureModel(date,entry.scope);
+          var model = signatureModel(date,entry.scope,undefined,!!collectPreview);
           if (model.specialRows.length || model.reserveTeachers.some(function(item){return val(item.name) && val(item.name)!=='—';}) || model.floorMonitors.some(function(item){return val(item.name) && val(item.name)!=='—';})) {
-            output.push(signaturePages(date,entry.scope,entry.title,undefined,''));
+            if (collectPreview) collectPreview(date,entry.scope,entry.title,undefined,'',model);
+            else output.push(signaturePages(date,entry.scope,entry.title,undefined,''));
           }
         }
       });
@@ -2158,7 +2205,7 @@
         signatureWordCell(signatureWordParagraph(gradeText, {
           size:12, bold:true, color:'1B365D', align:'center', rtl:false, font:'Noto Kufi Arabic', lineSpacing:270
         }), widths[1], { shading:rowFill, vAlign:'center', margins:{ top:35, bottom:35, start:25, end:25 } }),
-        signatureWordCell(signatureWordParagraph(signatureWordText(subject) || '—', {
+        signatureWordCell(signatureWordParagraph(signatureWordText(subject), {
           size:11.8, bold:false, color:'0F172A', align:'center', font:'Noto Sans Arabic', lineSpacing:270
         }), widths[2], { shading:rowFill, vAlign:'center', margins:{ top:40, bottom:40, start:45, end:45 } }),
         signatureWordTextCell(names, widths[3], { size:12.2, align:'right', shading:rowFill,
@@ -2201,7 +2248,7 @@
     Array.from(source.querySelectorAll('tbody tr')).forEach(function (row, index) {
       var cells = Array.from(row.children);
       var rowHeight = Number(row.getAttribute('data-reserve-row-height-mm') ||
-        row.getAttribute('data-floor-row-height-mm') || 10.2);
+        row.getAttribute('data-floor-row-height-mm') || 17.8);
       var fill = index % 2 ? 'F4F6FA' : 'FFFFFF';
       rows.push(signatureWordRow([
         signatureWordCell(signatureWordParagraph(signatureWordText(cells[0]), {
@@ -2401,7 +2448,7 @@
         var bytes = createSignatureDocx(html);
         var blob = new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
         var url = URL.createObjectURL(blob);
-        var label = dates.length === 1 ? displayDate(dates[0]).replace(/\//g,'-') :
+        var label = !dates.length ? 'بدون-تاريخ' : dates.length === 1 ? displayDate(dates[0]).replace(/\//g,'-') :
           displayDate(dates[0]).replace(/\//g,'-') + '_إلى_' + displayDate(dates[dates.length-1]).replace(/\//g,'-');
         var link = document.createElement('a');
         link.href = url; link.download = 'كشف التوقيع اليومي_' + label + '.docx';
@@ -3727,6 +3774,7 @@
       '#'+ROOT_ID+' .os-page .floor-duty-table .floor-index{width:8%!important;text-align:center!important;font-family:"Noto Kufi Arabic","Cairo","Noto Sans Arabic",sans-serif!important;font-size:11.2pt!important;font-weight:600!important;color:#1B365D!important;}',
       '#'+ROOT_ID+' .os-page .floor-duty-table .floor-name{width:66%!important;padding:1mm 3mm!important;text-align:right!important;font-family:"Noto Sans Arabic",sans-serif!important;font-size:11.5pt!important;font-weight:600!important;line-height:1.18!important;color:#0F172A!important;white-space:normal!important;overflow-wrap:anywhere!important;}',
       '#'+ROOT_ID+' .os-page .floor-duty-table .floor-signature{width:26%!important;}',
+      '#'+ROOT_ID+' .os-page .floor-duty-table tr.floor-duty-row,#'+ROOT_ID+' .os-page .floor-duty-table tr.floor-duty-row>td{height:var(--sig-duty-row-height,17.8mm)!important;min-height:var(--sig-duty-row-height,17.8mm)!important;}',
       '#'+ROOT_ID+' .os-page .os-approvals{display:none!important;}#'+ROOT_ID+' .os-page .sig-daily-stats{display:none!important;}',
       '@media print{#'+ROOT_ID+' .os-page{width:190mm!important;height:279mm!important;min-height:279mm!important;max-height:279mm!important;margin:0!important;padding:0!important;box-shadow:none!important;overflow:hidden!important;break-after:page!important;page-break-after:always!important;}#'+ROOT_ID+' .os-page:last-child{break-after:auto!important;page-break-after:auto!important;}}',
       '#'+ROOT_ID+' .oh-table td.oh-correction-day,#'+ROOT_ID+' .oh-table td.oh-duty-day.has-correction,#'+ROOT_ID+' .oh-table td.oh-mixed-duty-day.has-correction{background:#dcfce7!important;background-color:#dcfce7!important;background-image:linear-gradient(#dcfce7,#dcfce7)!important;box-shadow:inset 0 0 0 9999px #dcfce7!important;border:1px solid #16a34a!important;border-right:1.2mm solid #16a34a!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;}',
@@ -4521,6 +4569,485 @@
       dates.every(function (date) { return !!dateParts(date); });
   }
 
+  // The editable report is a popup-local projection of the authorized print
+  // snapshot. No source record, teacher object, assignment, storage or API is
+  // retained by reference. All edits go through the existing A4 renderer.
+  function signaturePreviewDraft(dates) {
+    var sheets = [];
+    var roster = teacherRoster(false).map(function (person) {
+      return {key:person.key,name:person.name};
+    });
+    function nameKey(name, key) {
+      if (!name) return '';
+      if (key && (/^id:external:|^id:manual-|^manual:/.test(key) || roster.some(function (person) { return person.key === key; }))) return key;
+      var matches = roster.filter(function (person) { return person.name === name; });
+      return matches.length === 1 ? matches[0].key : (key || 'manual:' + name);
+    }
+    signatureHtml(dates,function(date,scope,title,periodId,period,model) {
+      function row(record,special) {
+        var first = val(record.inv1Name), second = Number(record.requiredMonitorCount) === 1 ? '' : val(record.inv2Name);
+        var requiredMonitorCount = Number(record.requiredMonitorCount) === 1 ? 1 : 2;
+        return {sourceUid:special ? '' : val(record.uid),
+          sourceSpecialUid:special ? val(record.uid) : '',
+          specialDate:special ? val(record.date) : '',
+          specialStartMin:special ? Number(record.startMin) : null,
+          specialEndMin:special ? Number(record.endMin) : null,
+          specialPeriodId:special ? val(record.periodId) : '',
+          specialStageIds:special ? (Array.isArray(record.stageIds) ? record.stageIds.map(String) : []) : [],
+          specialRequiredMonitorCount:special ? requiredMonitorCount : null,
+          specialInv1Id:special ? val(record.inv1Id) : '',
+          specialInv2Id:special ? val(record.inv2Id) : '',
+          specialInv1ExternalName:special ? val(record.inv1ExternalName) : '',
+          specialInv2ExternalName:special ? val(record.inv2ExternalName) : '',
+          specialInv1Manual:special ? record.inv1Manual === true : false,
+          specialInv2Manual:special ? record.inv2Manual === true : false,
+          committeeNum:special ? 'اللجنة الخاصة' : val(record.committeeNum),
+          previewGrade:special ? '' : val(classCode(record)),subject:val(record.subject),
+          requiredMonitorCount:requiredMonitorCount,
+          inv1Name:first,inv2Name:second,
+          inv1Key:special
+            ? (record.inv1Id ? 'id:' + val(record.inv1Id) : nameKey(first,record.inv1Key || personKey(record.inv1)))
+            : nameKey(first,record.inv1Key || personKey(record.inv1)),
+          inv2Key:special
+            ? (requiredMonitorCount === 1 ? '' : (record.inv2Id ? 'id:' + val(record.inv2Id) : nameKey(second,record.inv2Key || personKey(record.inv2))))
+            : nameKey(second,record.inv2Key || personKey(record.inv2))};
+      }
+      function duty(item) {
+        return {name:val(item.name),key:nameKey(val(item.name),item.key),periodId:val(item.periodId),
+          sourceIndexes:Array.isArray(item.sourceIndexes)?item.sourceIndexes.slice():[],
+          subjectKeys:Array.isArray(item.subjectKeys)?item.subjectKeys.slice():[]};
+      }
+      sheets.push({date:date,scope:scope,title:title,periodId:periodId,period:period,
+        country:'سلطنة عُمان',ministry:'وزارة التعليم',school:'مدرسة أبو دجانة الأنصاري للبنين',range:'(9-12)',term:termLabel(),
+        model:{day:model.day,rows:model.rows.map(function (record) { return row(record,false); }),
+          specialRows:model.specialRows.map(function (record) { return row(record,true); }),
+          reserveTeachers:model.reserveTeachers.map(duty),floorMonitors:model.floorMonitors.map(duty)}});
+    });
+    var floorSubjects = [];
+    try {
+      var floorSnapshot = root.ExamFloorMonitorManagerAPI?.getCandidateSnapshot?.();
+      floorSubjects = (floorSnapshot?.context?.exams || []).map(function(exam) {
+        return {date:val(exam.date),periodId:val(exam.periodId),subjectKey:val(exam.subjectKey),
+          subject:val(exam.subject),periodLabel:val(exam.periodLabel)};
+      });
+    } catch (_) {}
+    var floorSubjectSeen = new Set();
+    floorSubjects = floorSubjects.filter(function(item) {
+      var key = [item.date,item.periodId,item.subjectKey].join('|');
+      if (floorSubjectSeen.has(key)) return false;
+      floorSubjectSeen.add(key); return true;
+    });
+    sheets.forEach(function(sheet){ sheet.floorSubjects = floorSubjects; });
+    return {sheets:sheets,roster:roster,floorSubjects:floorSubjects,
+      officialVersion:Number(state.distributionVersion || 0),
+      officialRevision:root.ExamDistributionWorkspace?.revision ?? null,
+      canApproveOfficial:root.ExamDistributionWorkspace?.canApplySignaturePreview === true};
+  }
+  function signatureDraftHtml(sheets) {
+    return sheets.map(function (sheet,index) {
+      sheet.index = index;
+      [sheet.model.rows,sheet.model.specialRows].forEach(function (rows) {
+        rows.forEach(function (row,rowIndex) { row.previewIndex = rowIndex; });
+      });
+      return signaturePages(sheet.date,sheet.scope,sheet.title,sheet.periodId,sheet.period,undefined,sheet);
+    }).join('');
+  }
+  function signatureDraftSlots(sheets, date) {
+    var slots = [];
+    sheets.forEach(function (sheet) {
+      if (sheet.date !== date) return;
+      [sheet.model.rows,sheet.model.specialRows].forEach(function (rows) {
+        rows.forEach(function (row) {
+          slots.push({sheet:sheet,row:row,name:'inv1Name',key:'inv1Key'});
+          if (row.requiredMonitorCount === 2) slots.push({sheet:sheet,row:row,name:'inv2Name',key:'inv2Key'});
+        });
+      });
+      [sheet.model.reserveTeachers,sheet.model.floorMonitors].forEach(function (rows) {
+        rows.forEach(function (row) { slots.push({sheet:sheet,row:row,name:'name',key:'key'}); });
+      });
+    });
+    return slots;
+  }
+  // Remove a seat from the print-only projection, retaining the other
+  // person's identity and the combined signing area. A sole seat stays
+  // available as a blank, editable slot rather than deleting its committee.
+  function signatureDraftRemoveMonitor(row, position) {
+    if (!row || (position !== 1 && position !== 2)) return false;
+    if (row.requiredMonitorCount === 2) {
+      if (position === 1) {
+        row.inv1Name = row.inv2Name;
+        row.inv1Key = row.inv2Key;
+      }
+      row.inv2Name = '';
+      row.inv2Key = '';
+      row.requiredMonitorCount = 1;
+      row.previewMergedMonitor = true;
+      return true;
+    }
+    if (position !== 1) return false;
+    row.inv1Name = '';
+    row.inv1Key = '';
+    return true;
+  }
+  function signatureDraftSyncSpecialCopies(sheets,row) {
+    var uid = String(row && row.sourceSpecialUid || '');
+    if (!uid) return;
+    sheets.forEach(function(sheet) {
+      (sheet.model.specialRows || []).forEach(function(copy) {
+        if (copy === row || String(copy.sourceSpecialUid || '') !== uid) return;
+        ['inv1Name','inv1Key','inv2Name','inv2Key','previewAdditionalDutyKey'].forEach(function(key) {
+          if (Object.prototype.hasOwnProperty.call(row,key)) copy[key] = row[key];
+          else delete copy[key];
+        });
+        copy.requiredMonitorCount = row.requiredMonitorCount;
+        if (row.previewMergedMonitor === true) copy.previewMergedMonitor = true;
+        else delete copy.previewMergedMonitor;
+      });
+    });
+  }
+  function signatureDraftAssign(sheets,slot,person,assignmentMode) {
+    var previous = {name:slot.row[slot.name],key:slot.row[slot.key]};
+    if (person.key === previous.key && person.name === previous.name) return false;
+    var isCommitteeSeat = slot.name === 'inv1Name' || slot.name === 'inv2Name';
+    var matches = isCommitteeSeat && person.key && slot.sheet.date ? signatureDraftSlots(sheets,slot.sheet.date).filter(function (other) {
+      return (other.name === 'inv1Name' || other.name === 'inv2Name') &&
+        !(other.row === slot.row && other.key === slot.key) &&
+        !(slot.row.sourceSpecialUid && other.row.sourceSpecialUid === slot.row.sourceSpecialUid) &&
+        other.row[other.key] === person.key;
+    }) : [];
+    // A teacher may legitimately appear twice on one date in different periods.
+    // Only committee seats participate in automatic swapping; reserve/floor
+    // entries are independent ledgers and must never steal a committee seat.
+    var swap = !isCommitteeSeat || assignmentMode === 'additional' ? null :
+      (matches.find(function (other) { return other.sheet === slot.sheet; }) ||
+       matches.find(function (other) { return other.sheet.periodId === slot.sheet.periodId; }) || matches[0]);
+    if (swap) {
+      if (assignmentMode === 'move') {
+        if (swap.row === slot.row) return false;
+        if (!swap.row.sourceSpecialUid) signatureDraftRemoveMonitor(swap.row,swap.name==='inv1Name'?1:2);
+        else { swap.row[swap.name]=''; swap.row[swap.key]=''; }
+        delete swap.row.previewAdditionalDutyKey;
+      } else {
+        swap.row[swap.name] = previous.name;
+        swap.row[swap.key] = previous.key;
+      }
+      signatureDraftSyncSpecialCopies(sheets,swap.row);
+    }
+    slot.row[slot.name] = person.name;
+    slot.row[slot.key] = person.key;
+    signatureDraftSyncSpecialCopies(sheets,slot.row);
+    // Preserve the administrator's explicit "additional duty" choice for
+    // the official approval adapter. It is never printed and is not a waiver
+    // by itself; the authoritative planner still checks every date and time.
+    if (assignmentMode === 'additional' && person.key) slot.row.previewAdditionalDutyKey = person.key;
+    else delete slot.row.previewAdditionalDutyKey;
+    return !!swap;
+  }
+  function installSignatureEditor(popup, printable, draft, fit) {
+    var doc = popup.document, sheets = draft.sheets, original = JSON.stringify(sheets), undo = [];
+    var toolbar = doc.getElementById('official-preview-toolbar');
+    var style = doc.createElement('style');
+    style.textContent = '@media screen{#official-preview-toolbar button,#official-preview-toolbar select{font:700 13px Arial;padding:8px;border-radius:7px;max-width:100%}#official-preview-toolbar select{color:#0b192c;background:white}#signature-edit-status{flex-basis:100%;min-width:0;text-align:center;font-size:12px;overflow-wrap:anywhere}#official-exam-print-root [data-sig-field]{cursor:pointer}#signature-editor{position:fixed;inset:0;z-index:100000;background:#0b192c88;display:grid;place-items:center;padding:12px;box-sizing:border-box}#signature-editor[hidden]{display:none!important}#signature-editor form{width:min(440px,100%);max-height:86vh;overflow:auto;background:white;border-radius:12px;padding:16px;box-sizing:border-box;color:#0b192c;font:14px Arial;text-align:right}#signature-editor label{display:grid;gap:5px;margin:10px 0}#signature-editor input,#signature-editor select,#signature-editor button{font:inherit;padding:9px;border:1px solid #94a3b8;border-radius:6px;box-sizing:border-box;max-width:100%}#signature-editor select,#signature-editor input{width:100%}#signature-editor button{cursor:pointer;margin:4px;background:#fff}#signature-editor button[type=submit]{background:#064e3b;color:white}#signature-editor .sig-editor-actions{display:flex;flex-wrap:wrap;gap:5px}}@media print{#signature-editor{display:none!important}}';
+    doc.head.appendChild(style);
+    var panel = doc.createElement('div');
+    panel.id = 'signature-editor'; panel.hidden = true;
+    panel.setAttribute('role','dialog'); panel.setAttribute('aria-modal','true');
+    doc.body.appendChild(panel);
+    function element(tag,text,parent) {
+      var node = doc.createElement(tag);
+      if (text != null) node.textContent = text;
+      if (parent) parent.appendChild(node);
+      return node;
+    }
+    function button(label,parent,handler) {
+      var node = element('button',label,parent); node.type='button';
+      node.addEventListener('click',function () { if (!printing) handler(); });
+      return node;
+    }
+    var selected = element('select',null,toolbar);
+    selected.setAttribute('aria-label','صفحة أو فترة للتعديل');
+    selected.addEventListener('change',function(){var header=printable.querySelector('[data-sig-sheet="'+Number(selected.value)+'"][data-sig-field="header"]');if(header)header.scrollIntoView({block:'center'});});
+    var status = element('span',draft.canApproveOfficial
+      ? 'التعديلات لا تمس النظام قبل اعتمادها رسمياً. يمكنك أيضاً تنزيل نسخة الطباعة بعد التعديل.'
+      : 'اضغط على أي اسم أو بيانات لجنة أو ترويسة للتعديل. التعديلات لهذه النسخة فقط.',toolbar);
+    status.id = 'signature-edit-status';
+    status.id = 'signature-edit-status'; status.setAttribute('role','status');
+    function remember() { undo.push(JSON.stringify(sheets)); if (undo.length > 50) undo.shift(); }
+    function restore(value) { sheets.splice.apply(sheets,[0,sheets.length].concat(JSON.parse(value))); }
+    function render(message, keepMarkup) {
+      var index = Number(selected.value || 0);
+      if (!keepMarkup) printable.innerHTML = signatureDraftHtml(sheets);
+      selected.replaceChildren();
+      sheets.forEach(function (sheet,i) {
+        var option = element('option',(i+1)+'. '+(displayDate(sheet.date)||'بدون تاريخ')+' — '+(sheet.period||'بدون فترة')+' — '+sheet.title,selected);
+        option.value=String(i);
+      });
+      selected.value=String(Math.min(index,sheets.length-1));
+      var heading=toolbar.querySelector('strong');
+      if(heading)heading.textContent='كشف المراقبة اليومي — '+sheets.length+' كشف';
+      if (message) status.textContent=message;
+      fit();
+    }
+    function current() { return sheets[Number(selected.value)]; }
+    function dialog(title) {
+      panel.replaceChildren(); panel.hidden=false;
+      var form=element('form',null,panel);
+      element('h2',title,form);
+      var actions=element('div',null,form); actions.className='sig-editor-actions';
+      var save=element('button','تطبيق',actions); save.type='submit';
+      button('إلغاء',actions,function(){panel.hidden=true;});
+      function input(label,value,type,max) {
+        var wrapper=element('label',label,null); form.insertBefore(wrapper,actions);
+        var node=element('input',null,wrapper); node.type=type||'text'; node.value=value||'';
+        if (max) node.maxLength=max;
+        return node;
+      }
+      function select(label,values,value) {
+        var wrapper=element('label',label,null); form.insertBefore(wrapper,actions);
+        var node=element('select',null,wrapper);
+        values.forEach(function (item) { var option=element('option',item.label,node); option.value=item.value; });
+        node.value=value; return node;
+      }
+      function done(callback) {
+        form.addEventListener('submit',function(event) {
+          event.preventDefault(); if (printing) return;
+          remember(); var message=callback(); panel.hidden=true; render(message || 'تم تعديل نسخة الطباعة.');
+        });
+      }
+      popup.setTimeout(function(){var first=form.querySelector('input,select,button');if(first&&!panel.hidden)first.focus();},0);
+      return {form:form,actions:actions,input:input,select:select,done:done};
+    }
+    function headers(sheet) {
+      var d=dialog('بيانات الكشف');
+      var date=d.input('التاريخ',sheet.date.replace(/\//g,'-'),'date');
+      var day=d.input('اليوم',sheet.model.day,'text',30);
+      date.addEventListener('change',function(){day.value=dayName(date.value);});
+      var period=d.input('الفترة',sheet.period,'text',36), title=d.input('عنوان الكشف',sheet.title,'text',70);
+      var term=d.input('الفصل / الدور',sheet.term,'text',60);
+      var country=d.input('الدولة',sheet.country,'text',30), ministry=d.input('الوزارة',sheet.ministry,'text',40);
+      var school=d.input('المدرسة',sheet.school,'text',70), range=d.input('نطاق الصفوف',sheet.range,'text',15);
+      d.done(function(){sheet.date=dateKey(date.value);sheet.model.day=val(day.value);sheet.period=val(period.value);sheet.title=val(title.value);
+        sheet.term=val(term.value);sheet.country=val(country.value);sheet.ministry=val(ministry.value);sheet.school=val(school.value);sheet.range=val(range.value);});
+    }
+    function committee(sheet,rows,row,isSpecial) {
+      var d=dialog('بيانات اللجنة');
+      var number=d.input(isSpecial?'اسم اللجنة':'رقم اللجنة',row.committeeNum,'text',20);
+      var grade=isSpecial?null:d.input('الصف / الشعبة',row.previewGrade,'text',15);
+      var subject=isSpecial?null:d.input('المادة',row.subject,'text',100);
+      var count=d.select('عدد المراقبين',[{value:'1',label:'مراقب واحد'},{value:'2',label:'مراقبان'}],String(row.requiredMonitorCount));
+      var sources = !isSpecial && !rows.includes(row) && draft.canApproveOfficial
+        ? rows.filter(function(item){return item.sourceUid && !item.sourceUid.includes(':emergency:');}) : [];
+      var parent = sources.length ? d.select('ربط اللجنة الطارئة باختبار في هذه الفترة',
+        [{value:'',label:'إضافة للطباعة فقط'}].concat(sources.map(function(item){
+          return {value:item.sourceUid,label:item.previewGrade+' — '+item.subject+' (لجنة '+item.committeeNum+')'};
+        })), '') : null;
+      if (parent) parent.addEventListener('change',function(){
+        var source = sources.find(function(item){return item.sourceUid===parent.value;});
+        grade.readOnly=subject.readOnly=!!source;
+        if(source){grade.value=source.previewGrade;subject.value=source.subject;}
+      });
+      if (rows.includes(row)) button('حذف اللجنة',d.actions,function(){
+        remember();rows.splice(rows.indexOf(row),1);panel.hidden=true;render('حُذفت اللجنة من نسخة الطباعة فقط.');
+      });
+      d.done(function(){row.committeeNum=val(number.value);if(grade)row.previewGrade=val(grade.value);if(subject)row.subject=val(subject.value);
+        if (parent && parent.value) row.emergencyParentUid=parent.value;
+        var requestedCount=Number(count.value);
+        if(requestedCount===1 && row.requiredMonitorCount===2) signatureDraftRemoveMonitor(row,2);
+        else if(requestedCount===2){row.requiredMonitorCount=2;delete row.previewMergedMonitor;}
+        if(!rows.includes(row))rows.push(row);});
+    }
+    function editName(sheet,row,name,key,rows) {
+      var d=dialog('اختيار اسم المراقب');
+      var search=d.input('البحث في جميع الأسماء','','search');
+      var choices=element('label','المراقب',null);d.form.insertBefore(choices,d.actions);
+      var list=element('select',null,choices);list.size=7;
+      var manual=d.input('آخر — الاسم اليدوي','','text',100);
+      var assignmentMode=!rows && (name==='inv1Name'||name==='inv2Name')
+        ? d.select('إذا كان الاسم مكلفاً في اليوم نفسه',[{value:'swap',label:'تبديل الاسمين (الافتراضي)'},
+          {value:'move',label:'نقل من اللجنة السابقة دون تبديل'},
+          {value:'additional',label:'إبقاء التكليف السابق وإضافة تكليف لهذه النسخة'}],'swap') : null;
+      var selectedKey=row[key]||'';
+      var addingFloor = rows === sheet.model.floorMonitors && !Array.isArray(row.sourceIndexes);
+      var addingReserve = rows === sheet.model.reserveTeachers && !Array.isArray(row.sourceIndexes);
+      var floorSubject = null;
+      if (addingFloor) {
+        var subjectOptions = draft.floorSubjects.filter(function(item) {
+          return item.date === sheet.date && item.periodId === sheet.periodId;
+        });
+        floorSubject = d.select('المادة / مجموعة الاختبار',
+          subjectOptions.map(function(item) {
+            return {value:item.subjectKey,label:item.subject + (item.periodLabel ? ' — ' + item.periodLabel : '')};
+          }), subjectOptions.length === 1 ? subjectOptions[0].subjectKey : '');
+        if (!subjectOptions.length) floorSubject.disabled = true;
+      }
+      function options() {
+        var query=val(search.value).toLocaleLowerCase('ar');
+        list.replaceChildren();
+        [{key:'',name:'ترك الخانة فارغة'}].concat(draft.roster.filter(function(person){return person.name.toLocaleLowerCase('ar').includes(query);}),[{key:'manual-option',name:'آخر — إدخال اسم يدوي'}]).forEach(function(person){
+          var opt=element('option',person.name,list);opt.value=person.key;
+        });
+        list.value=Array.from(list.options).some(function(opt){return opt.value===selectedKey;})?selectedKey:'';
+        manual.disabled=list.value!=='manual-option';
+      }
+      if(selectedKey&&!draft.roster.some(function(person){return person.key===selectedKey;})){selectedKey='manual-option';manual.value=row[name]||'';}
+      options();search.addEventListener('input',options);
+      list.addEventListener('change',function(){selectedKey=list.value;manual.disabled=selectedKey!=='manual-option';if(!manual.disabled)manual.focus();});
+      if(rows&&rows.includes(row))button('حذف الاسم والخانة',d.actions,function(){remember();rows.splice(rows.indexOf(row),1);panel.hidden=true;render('حُذف الاسم من نسخة الطباعة فقط.');});
+      if(!rows && (name==='inv1Name'||name==='inv2Name')) {
+        if (row.sourceSpecialUid) {
+          button('إخلاء اسم المراقب مع إبقاء عدد المقاعد',d.actions,function(){
+            remember();row[name]='';row[key]='';delete row.previewAdditionalDutyKey;
+            signatureDraftSyncSpecialCopies(sheets,row);
+            panel.hidden=true;render('أُخلي اسم المراقب في المعاينة؛ سيبقى عدد المقاعد كما هو عند الاعتماد.');
+          });
+        } else {
+          button(row.requiredMonitorCount===2?'حذف المراقب ودمج الخانتين':'حذف الاسم وإبقاء الخانة فارغة',d.actions,function(){
+            remember();signatureDraftRemoveMonitor(row,name==='inv1Name'?1:2);
+            panel.hidden=true;render('تم حذف المراقب من نسخة الطباعة فقط.');
+          });
+          if(row.requiredMonitorCount===1) button('إضافة خانة مراقب ثانٍ',d.actions,function(){
+            remember();row.requiredMonitorCount=2;delete row.previewMergedMonitor;
+            panel.hidden=true;render('أُضيفت خانة مراقب ثانٍ فارغة.');
+          });
+        }
+      }
+      d.done(function(){
+        var typed=val(manual.value), person=list.value==='manual-option'?{name:typed,key:typed?'manual:'+typed:''}:
+          (draft.roster.find(function(item){return item.key===list.value;})||{name:'',key:''});
+        if ((addingReserve || addingFloor) && person.key && !/^id:/.test(person.key)) {
+          return 'لا يمكن اعتماد الاسم اليدوي في سجل الاحتياط أو مراقبي الدور من هذه المعاينة؛ اختر معلماً مسجلاً أو استخدم إدارة السجل المستقل.';
+        }
+        if (addingFloor && !val(floorSubject?.value)) {
+          return 'اختر مادة أو مجموعة اختبار لربط مراقب الدور بها.';
+        }
+        if (addingReserve) { row.periodId = sheet.periodId; row.sourceIndexes = []; row.subjectKeys = []; }
+        if (addingFloor) {
+          row.periodId = sheet.periodId; row.sourceIndexes = [];
+          row.subjectKeys = [val(floorSubject.value)]; row.subjectKey = val(floorSubject.value);
+        }
+        var additional=assignmentMode && assignmentMode.value==='additional';
+        var swapped=signatureDraftAssign(sheets,{sheet:sheet,row:row,name:name,key:key},person,assignmentMode ? assignmentMode.value : 'swap');
+        if (swapped && assignmentMode?.value==='move') return 'نُقل الاسم. راجع مقاعد اللجنة السابقة قبل الاعتماد.';
+        if(rows&&!rows.includes(row)) rows.push(row);
+        if(additional)return 'أُضيف التكليف دون تبديل سابق في نسخة الطباعة فقط؛ لم يُعتمد داخل النظام.';
+        return swapped?'تم تبديل الاسمين تلقائيًا في اليوم نفسه.':'تم تحديث الاسم في نسخة الطباعة فقط.';
+      });
+    }
+    function newCommittee(sheet) {
+      committee(sheet,sheet.model.rows,{committeeNum:'',previewGrade:'',subject:'',requiredMonitorCount:2,inv1Name:'',inv2Name:'',inv1Key:'',inv2Key:''},false);
+    }
+    if (draft.canApproveOfficial === true) {
+      var approvalButton = button('اعتماد التعديلات داخل النظام',toolbar,async function(){
+        if (printing || !root.ExamDistributionWorkspace ||
+            typeof root.ExamDistributionWorkspace.applySignaturePreview !== 'function') return;
+        var reason = popup.prompt('اكتب سبب الاعتماد الإداري. سيظهر السبب في سجل عمليات الكنترول.','اعتذار مراقب / تعديل تكليف');
+        if (!reason || !String(reason).trim()) return;
+        if (!popup.confirm('سيُحفظ هذا التعديل في التوزيع الرسمي، وستتحدث الإحصائيات والكشوفات المرتبطة. هل تؤكد الاعتماد؟')) return;
+        approvalButton.disabled = true;
+        var originalLabel = approvalButton.textContent;
+        approvalButton.textContent = 'جارٍ التحقق والاعتماد...';
+        status.textContent = 'يُفحص التوزيع والتعارضات والصلاحية ثم يُرسل الاعتماد عبر المزامنة الرسمية.';
+        try {
+          var result = await root.ExamDistributionWorkspace.applySignaturePreview({
+            originalSheets:JSON.parse(original),
+            editedSheets:JSON.parse(JSON.stringify(sheets)),
+            officialVersion:draft.officialVersion,
+            officialRevision:draft.officialRevision,
+            reason:String(reason).trim()
+          });
+          if (!result || result.ok !== true) {
+            status.textContent = result && result.reason
+              ? 'لم يُعتمد التعديل داخل النظام: ' + result.reason
+              : 'لم يكتمل الاعتماد. بقي التوزيع الرسمي دون تغيير.';
+            approvalButton.disabled = false;
+            approvalButton.textContent = originalLabel;
+            return;
+          }
+          sheets.forEach(function(sheet){
+            (sheet.model.rows || []).forEach(function(row){delete row.previewAdditionalDutyKey;});
+          });
+          original = JSON.stringify(sheets);
+          draft.officialVersion = Number(result.distributionVersion || draft.officialVersion);
+          draft.officialRevision = Number(result.revision || draft.officialRevision);
+          status.textContent = 'تم الاعتماد رسمياً. اللجان المحدّثة: ' + result.changedCommitteeCount +
+            ' • الاحتياط: ' + Number(result.changedReserveCount || 0) +
+            ' • مراقبو الدور: ' + Number(result.changedFloorCount || 0) +
+            ' • اللجنة الخاصة: ' + Number(result.changedSpecialSeatCount || 0) +
+            ' • إصدار التوزيع: ' + draft.officialVersion + ' • المزامنة مؤكدة.';
+          approvalButton.disabled = true;
+          approvalButton.textContent = 'تم الاعتماد رسمياً';
+          if (typeof result.undoApproval === 'function') {
+            var revert = button('تراجع عن الاعتماد الرسمي',toolbar,async function(){
+              if (!popup.confirm('ستُعاد تكليفات ما قبل هذا الاعتماد وتُحفظ بإصدار جديد بعد التحقق، ثم يُغلق الكشف. هل تؤكد التراجع؟')) return;
+              revert.disabled=true;
+              try {
+                var restored = await result.undoApproval();
+                if (restored && restored.ok) { popup.close(); return; }
+                status.textContent='تعذر التراجع: '+val(restored && restored.reason);
+              } catch(error) { status.textContent='تعذر تأكيد التراجع: '+val(error && error.message); }
+              revert.disabled=false;
+            });
+          }
+        } catch (error) {
+          status.textContent = 'تعذر تأكيد الاعتماد: ' + val(error && error.message || error);
+          approvalButton.disabled = false;
+          approvalButton.textContent = originalLabel;
+        }
+      });
+      approvalButton.id = 'signature-approve-official';
+      approvalButton.setAttribute('data-signature-approve-official','true');
+      approvalButton.title = 'اعتماد رسمي لمدير النظام العام فقط، بعد فحص التعارضات';
+    }
+    button('تحميل Word المعدّل',toolbar,function(){
+      panel.hidden=true;
+      try {
+        // Export exactly the current rendered draft, not a fresh cloud snapshot.
+        var bytes=createSignatureDocx(printable.innerHTML);
+        var blob=new popup.Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+        var url=popup.URL.createObjectURL(blob);
+        var link=element('a',null,doc.body);
+        link.href=url;link.download='كشف المراقبة اليومي_معدّل.docx';
+        link.style.display='none';link.click();link.remove();
+        root.setTimeout(function(){popup.URL.revokeObjectURL(url);},60000);
+        status.textContent='تم تجهيز ملف Word بالتعديلات الحالية.';
+      } catch(error) { status.textContent='تعذر إنشاء ملف Word: '+val(error&&error.message||error); }
+    });
+    button('بيانات الكشف',toolbar,function(){if(current())headers(current());});
+    button('إضافة لجنة',toolbar,function(){if(current())newCommittee(current());});
+    button('إضافة احتياط',toolbar,function(){var sheet=current();if(sheet)editName(sheet,{name:'',key:''},'name','key',sheet.model.reserveTeachers);});
+    button('إضافة مراقب دور',toolbar,function(){var sheet=current();if(sheet)editName(sheet,{name:'',key:''},'name','key',sheet.model.floorMonitors);});
+    button('صفحة جديدة',toolbar,function(){
+      var sheet=current();if(!sheet)return;
+      remember();var copy=JSON.parse(JSON.stringify(sheet));
+      copy.model.rows=[{committeeNum:'',previewGrade:'',subject:'',requiredMonitorCount:2,inv1Name:'',inv2Name:'',inv1Key:'',inv2Key:''}];
+      copy.model.specialRows=[];copy.model.reserveTeachers=[];copy.model.floorMonitors=[];sheets.push(copy);
+      render('أُضيفت صفحة جديدة. عدّل اليوم والتاريخ والفترة وبيانات اللجنة.');selected.value=String(sheets.length-1);headers(copy);
+    });
+    button('تكرار الكشف',toolbar,function(){if(current()){remember();sheets.push(JSON.parse(JSON.stringify(current())));render();selected.value=String(sheets.length-1);}});
+    button('حذف الكشف',toolbar,function(){if(sheets.length>1&&popup.confirm('حذف الكشف المحدد من نسخة الطباعة؟')){remember();sheets.splice(Number(selected.value),1);render();}});
+    button('تراجع',toolbar,function(){if(undo.length){restore(undo.pop());render('تم التراجع.');}});
+    button('استعادة الأصلي',toolbar,function(){if(popup.confirm('إلغاء التعديلات واستعادة الكشف الأصلي؟')){remember();restore(original);render('تمت استعادة الكشف الأصلي.');}});
+    printable.addEventListener('click',function(event){
+      if(printing)return;
+      var target=event.target.closest('[data-sig-field]');if(!target)return;
+      var sheet=sheets[Number(target.dataset.sigSheet)], field=target.dataset.sigField, index=Number(target.dataset.sigIndex);
+      if(!sheet)return;selected.value=target.dataset.sigSheet;
+      if(field==='header'){headers(sheet);return;}
+      if(field==='reserve'||field==='floor'){
+        var duties=field==='reserve'?sheet.model.reserveTeachers:sheet.model.floorMonitors;
+        editName(sheet,duties[index],'name','key',duties);return;
+      }
+      var special=field.indexOf('special')===0, rows=special?sheet.model.specialRows:sheet.model.rows, row=rows[index];
+      if(!row)return;
+      if(/^[a-z]+[12]$/.test(field)){var position=field.slice(-1);editName(sheet,row,'inv'+position+'Name','inv'+position+'Key');}
+      else committee(sheet,rows,row,special);
+    });
+    doc.addEventListener('keydown',function(event){if(event.key==='Escape')panel.hidden=true;});
+    render(null,true);
+    return {dates:function(){return Array.from(new Set(sheets.map(function(sheet){return sheet.date;}).filter(dateParts))).sort();},
+      beforeDownload:function(){panel.hidden=true; if(doc.activeElement)doc.activeElement.blur();return printable.children.length>0;}};
+  }
+
   function officialDocumentTitle(kind) {
     return ({
       timetable: 'جداول الاختبارات لجميع اللجان',
@@ -4565,8 +5092,15 @@
     if (kind === 'matrix' && !checkMatrixGate(activeRecords(dates))) return false;
     if (kind === 'signature' && !canPrintSignatureDates(dates)) return false;
     if (kind === 'comprehensive' && !canPrintSignatureDates(dates)) return false;
+    // The home card deliberately opens viewer mode even for managers. Its print-only
+    // draft is safe for an already authorized manager; never grant it to view-only accounts.
+    var signatureDraft = kind === 'signature' && !autoDownload && !snapshotHtml &&
+      typeof examCloudAccess !== 'undefined' && examCloudAccess && examCloudAccess.canManage === true
+      ? signaturePreviewDraft(dates) : null;
+    // Render an editable draft once; the old path rendered the complete read-only
+    // report and then rebuilt it twice. Avoid excessive work before the popup on phones.
     var html = typeof snapshotHtml === 'string' && snapshotHtml.trim()
-      ? snapshotHtml : officialReportHtmlForKind(kind, dates);
+      ? snapshotHtml : signatureDraft ? signatureDraftHtml(signatureDraft.sheets) : officialReportHtmlForKind(kind, dates);
     if (!html || !String(html).trim()) {
       notify('لا توجد سجلات فعلية مناسبة لهذا المستند في نطاق التاريخ المحدد.');
       return false;
@@ -4588,7 +5122,7 @@
     var pageRules = kind === 'matrix'
       ? '@page{size:297mm 210mm;margin:4.5mm;}'
       : '@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:'+margin+';}';
-    var screenRules = '@media screen{html,body{margin:0!important;padding:0!important;background:#e2e8f0!important;min-height:100%!important;}body{overflow-y:auto!important;overflow-x:hidden!important;padding:68px 12px 20px!important;box-sizing:border-box!important;}#official-preview-toolbar{position:fixed;z-index:99999;top:0;left:0;right:0;display:flex;gap:10px;align-items:center;justify-content:center;padding:10px;background:#0b192c;color:#fff;font:700 14px Arial,sans-serif;box-shadow:0 2px 8px #0003;}#official-preview-toolbar button{border:1px solid #cbd5e1;border-radius:9px;padding:10px 16px;background:#fff;color:#111827;font-weight:800;}#official-preview-toolbar .close{background:#334155;color:#fff;}#'+ROOT_ID+'{display:block!important;width:'+pageWidth+'!important;min-height:'+pageHeight+'!important;max-width:none!important;background:#fff!important;box-shadow:0 2px 16px #0002!important;}}@media print{#official-preview-toolbar{display:none!important}html,body{background:#fff!important;padding:0!important;margin:0!important;}}';
+    var screenRules = '@media screen{html,body{margin:0!important;padding:0!important;background:#e2e8f0!important;min-height:100%!important;}html{overflow-x:hidden!important;width:100%!important;}body.exam-official-print-mode{overflow-x:clip!important;padding:0 12px 20px!important;box-sizing:border-box!important;width:100%!important;min-width:0!important;}#official-preview-toolbar{position:sticky;z-index:99999;top:0;display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;padding:8px;background:#0b192c;color:#fff;font:700 14px Arial,sans-serif;box-shadow:0 2px 8px #0003;width:100%;max-width:100%;min-width:0;box-sizing:border-box;max-height:45vh;overflow-y:auto;overflow-x:hidden;}#official-preview-toolbar strong{flex:1 1 100%;min-width:0;text-align:center;overflow-wrap:anywhere;}#official-preview-toolbar button{border:1px solid #cbd5e1;border-radius:9px;padding:8px 12px;background:#fff;color:#111827;font-weight:800;min-height:40px;max-width:100%;white-space:normal;}#official-preview-toolbar .close{background:#334155;color:#fff;}#'+ROOT_ID+'{display:block!important;width:'+pageWidth+'!important;min-height:'+pageHeight+'!important;max-width:none!important;background:#fff!important;box-shadow:0 2px 16px #0002!important;}}@media print{#official-preview-toolbar{display:none!important}html,body{background:#fff!important;padding:0!important;margin:0!important;}}';
     var source = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="'+esc(new URL('.', document.baseURI).href)+'"><title>'+esc(title)+'</title><style>'+pageRules+printCss()+screenRules+'</style></head><body class="exam-official-print-mode"><div id="official-preview-toolbar" role="toolbar" aria-label="أدوات المعاينة"><strong>'+esc(title)+' | '+esc(printDateRangeLabel(dates))+'</strong><button type="button" id="official-preview-download">تنزيل PDF</button><button type="button" class="close" id="official-preview-close">إغلاق</button></div><main id="'+ROOT_ID+'" class="official-print-root" dir="rtl">'+html+'</main></body></html>';
     try {
       popup.document.open();
@@ -4752,22 +5286,42 @@
       }
       function fitPopupPreview() {
         if (!popupRoot || popup.closed) return;
-        var availableWidth = Math.max(240, Number(popup.innerWidth || root.innerWidth || pageWidthPx) - 24);
+        // A blank popup in some mobile WebViews reports a desktop-sized layout viewport
+      // even when its opener is correctly constrained to the device width. Use the
+      // narrower real app viewport so the A4 page and its editable fields stay tappable.
+      var viewportWidths = [
+        root.visualViewport && root.visualViewport.width,
+        popup.visualViewport && popup.visualViewport.width,
+        root.document && root.document.documentElement && root.document.documentElement.clientWidth,
+        popup.document && popup.document.documentElement && popup.document.documentElement.clientWidth,
+        root.innerWidth,popup.innerWidth
+      ].map(Number).filter(function (width) { return Number.isFinite(width) && width > 0; });
+      var screenWidth = viewportWidths.length ? Math.min.apply(null,viewportWidths) : pageWidthPx;
+      var availableWidth = Math.max(240, screenWidth - 24);
         var scale = Math.min(1, availableWidth / pageWidthPx);
         var horizontalOffset = Math.max(0, (availableWidth - pageWidthPx * scale) / 2);
-        popupRoot.style.setProperty('transform','scale(' + scale + ')','important');
         popupRoot.style.setProperty('transform-origin','top left','important');
-        popupRoot.style.setProperty('margin-left',horizontalOffset + 'px','important');
-        popupRoot.style.setProperty('margin-right',horizontalOffset + 'px','important');
+        popupRoot.style.setProperty('margin-left','0','important');
+        popupRoot.style.setProperty('margin-right','0','important');
+        // RTL block layout can place an oversized A4 page to the left of the
+        // mobile viewport even after scaling. Measure its actual transformed
+        // edge, then compensate with a viewport-space translation.
+        popupRoot.style.setProperty('transform','scale(' + scale + ')','important');
+        var scaledLeft = popupRoot.getBoundingClientRect().left;
+        var horizontalCorrection = horizontalOffset - scaledLeft;
+        popupRoot.style.setProperty('transform','translateX(' + horizontalCorrection + 'px) scale(' + scale + ')','important');
         var contentHeight = Math.max(pageHeightPx, Number(popupRoot.scrollHeight || pageHeightPx));
         popupRoot.style.setProperty('margin-bottom',(-contentHeight * (1 - scale)) + 'px','important');
       }
       fitPopupPreview();
+      var signatureEditor = signatureDraft && signatureDraft.sheets.length
+        ? installSignatureEditor(popup,popupRoot,signatureDraft,fitPopupPreview) : null;
       try { popup.addEventListener('resize',fitPopupPreview); } catch (_) {}
       var closeButton = popup.document.getElementById('official-preview-close');
       var downloadButton = popup.document.getElementById('official-preview-download');
       if (closeButton) closeButton.addEventListener('click',function(){ try { popup.close(); } catch (_) {} });
       function startPopupPdfDownload(autoClose, lockAlreadyHeld) {
+        if (signatureEditor && !signatureEditor.beforeDownload()) { notify('أضف لجنة أو اسمًا قبل التصدير.','error'); return false; }
         if (!lockAlreadyHeld) {
           if (printing) {
             notify('يجري حالياً تجهيز مستند PDF آخر. انتظر اكتماله ثم أعد المحاولة.');
@@ -4804,7 +5358,7 @@
             pdfEngineLoadDiagnostic.ready = true;
             pdfEngineLoadDiagnostic.readyAt = Date.now();
             root.__examPrintCenterDiagnostics.lastPdfFontPreparation = pdfFontPreparationDiagnostic;
-            downloadOfficialPdfInPopup(popup,kind,dates,!!autoClose,downloadButton);
+            downloadOfficialPdfInPopup(popup,kind,signatureEditor ? signatureEditor.dates() : dates,!!autoClose,downloadButton);
             return;
           }
           if (pdfEngineLoadError || pdfFontPreparationError || ++attempts > 300) {
