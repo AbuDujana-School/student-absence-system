@@ -26891,6 +26891,18 @@ test.describe("mobile daily signature preview from home viewer route", () => {
         await expect(toolbar.getByRole("button",{name:"إضافة لجنة",exact:true})).toBeVisible();
         const slot = popup.locator('[data-sig-field="committee1"]').first();
         console.log("mobile signature: editor toolbar visible", role);
+        const fieldGeometry = await slot.evaluate(el => {
+          const r = el.getBoundingClientRect();
+          const root = el.ownerDocument.documentElement;
+          const v = el.ownerDocument.defaultView;
+          const opener = v.opener;
+          return {
+            element:{x:r.x,y:r.y,width:r.width,height:r.height,right:r.right,bottom:r.bottom},
+            viewport:{innerWidth:v.innerWidth,innerHeight:v.innerHeight,visualWidth:v.visualViewport&&v.visualViewport.width,visualHeight:v.visualViewport&&v.visualViewport.height,clientWidth:root.clientWidth,clientHeight:root.clientHeight,scrollX:v.scrollX,scrollY:v.scrollY},
+            opener:opener?{innerWidth:opener.innerWidth,visualWidth:opener.visualViewport&&opener.visualViewport.width,clientWidth:opener.document.documentElement.clientWidth}:null
+          };
+        });
+        console.log("mobile signature: field geometry", JSON.stringify(fieldGeometry));
         await slot.tap({timeout:15000});
         const editor = popup.locator("#signature-editor");
         await expect(editor).toBeVisible();
