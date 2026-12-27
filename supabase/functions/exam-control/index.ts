@@ -24,6 +24,13 @@ const corsHeaders = {
   Pragma: "no-cache",
 };
 
+// Cache only the browser's CORS permission check. This does not cache POST
+// responses, app sessions, principals, freeze state, or authorization decisions.
+const corsPreflightHeaders = {
+  ...corsHeaders,
+  "Access-Control-Max-Age": "600",
+};
+
 function reply(status: number, body: Record<string, unknown>): Response {
   return new Response(JSON.stringify(body), { status, headers: corsHeaders });
 }
@@ -148,9 +155,16 @@ async function getAccess(principal: Principal) {
   if (!teacherBackedPrincipal) {
     return { can_view: false, can_manage: false, is_general_admin: false };
   }
-  const legacy = await readTeacherAccess(principal.name);
   const controlGrant = readExamPermission(principal, "examFinalControl");
   const viewGrant = readExamPermission(principal, "examFinalView");
+  // Explicit live grants override the legacy ledger. Only read that ledger
+  // when at least one effective decision still depends on it. This skips a
+  // redundant RPC without caching grants or weakening the session/freeze gates.
+  const requiresLegacyAccess = controlGrant === null ||
+    (controlGrant === false && viewGrant === null);
+  const legacy = requiresLegacyAccess
+    ? await readTeacherAccess(principal.name)
+    : { can_manage: false, can_view: false };
   const canManage = controlGrant === null ? legacy.can_manage === true : controlGrant;
   const canView = canManage || (viewGrant === null ? legacy.can_view === true : viewGrant);
   return {
@@ -382,7 +396,7 @@ function attachIndependentReserveAssignments(
 }
 
 async function handle(req: Request): Promise<Response> {
-  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders });
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsPreflightHeaders });
   if (req.method !== "POST") return reply(405, { error: "Method not allowed" });
 
   let body: any;
@@ -463,20 +477,44 @@ async function handle(req: Request): Promise<Response> {
     if (body.action === "get_state") {
       const access = await getAccess(principal);
       if (!access.can_view) return reply(403, { error: "لا تملك صلاحية الاطلاع على كنترول الاختبارات النهائية." });
-      const { data, error } = await db.rpc("exam_control_fetch_state");
+      const knownRevision = typeof body.known_revision === "number" &&
+        Number.isSafeInteger(body.known_revision) && body.known_revision > 0
+        ? body.known_revision : null;
+      let result = knownRevision !== null
+        ? await db.rpc("exam_control_fetch_state_if_changed", { p_known_revision: knownRevision })
+        : await db.rpc("exam_control_fetch_state");
+      // Compatibility with an older database schema. Do not fall back on
+      // permission, transport, or other database errors.
+      if (knownRevision !== null && result.error?.code === "PGRST202") {
+        result = await db.rpc("exam_control_fetch_state");
+      }
+      const { data, error } = result;
       if (error) throw new Error("Unable to read exam-control state");
       if (data?.is_frozen === true) return reply(423, {
         error: "قسم الاختبارات النهائية مجمّد حالياً من الإدارة.",
         is_frozen: true,
       });
-      return reply(200, {
-        payload: data?.payload ?? null,
-        revision: Number(data?.revision || 0),
+      const revision = Number(data?.revision || 0);
+      const metadata = {
+        revision,
         updated_at: data?.updated_at ?? null,
         updated_by: data?.updated_by ?? null,
+        can_view: access.can_view,
         can_manage: access.can_manage,
+        is_general_admin: access.is_general_admin,
         principal: { type: principal.type, name: principal.name },
-      });
+      };
+      // The live session, access and authoritative freeze gates above always run.
+      // Keep the same response contract, including on the legacy RPC path.
+      const unchanged = knownRevision !== null &&
+        Number.isSafeInteger(revision) && knownRevision === revision;
+      if (data?.not_modified === true && !unchanged) {
+        throw new Error("Invalid conditional exam-control state");
+      }
+      if (unchanged) {
+        return reply(200, { ...metadata, not_modified: true });
+      }
+      return reply(200, { payload: data?.payload ?? null, ...metadata });
     }
 
     if (body.action === "save_floor_monitor_assignments") {

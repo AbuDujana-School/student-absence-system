@@ -20,6 +20,7 @@ on:
       - "tests/teacher-lesson-notifications-sw.test.mjs"
       - "tests/teacher-lesson-notifications-ui.test.mjs"
       - "tests/teacher-lesson-notifications-cron.test.mjs"
+      - "tests/teacher-lesson-notifications-cron-real.sql"
       - "tests/teacher-lesson-notification-vault-config.test.mjs"
       - "tests/teacher-lesson-notification-vault-config.test.mjs"
       - "tests/teacher-lesson-notifications-migrations.sql"
@@ -40,6 +41,7 @@ on:
       - "tests/teacher-lesson-notifications-sw.test.mjs"
       - "tests/teacher-lesson-notifications-ui.test.mjs"
       - "tests/teacher-lesson-notifications-cron.test.mjs"
+      - "tests/teacher-lesson-notifications-cron-real.sql"
       - "tests/teacher-lesson-notification-vault-config.test.mjs"
       - "tests/teacher-lesson-notifications-migrations.sql"
       - ".github/workflows/lesson-notifications-policy-tests.yml"
@@ -113,3 +115,32 @@ jobs:
         run: |
           psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f tests/teacher-lesson-notifications-migrations.sql
 
+
+  real-cron-schedule:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build disposable PostgreSQL with pg_cron
+        run: |
+          docker build -t lesson-cron-schedule-test - <<'DOCKER'
+          FROM postgres:16
+          RUN apt-get update && apt-get install -y --no-install-recommends postgresql-16-cron && rm -rf /var/lib/apt/lists/*
+          DOCKER
+      - name: Test named job preservation without external network
+        run: |
+          set -eu
+          docker run --rm --detach --name lesson-cron-schedule-test \
+            --network none -e POSTGRES_PASSWORD=synthetic-test-only \
+            -v "$PWD:/workspace:ro" lesson-cron-schedule-test \
+            -c shared_preload_libraries=pg_cron -c cron.database_name=postgres \
+            -c cron.use_background_workers=on -c cron.timezone=GMT
+          trap 'docker stop lesson-cron-schedule-test >/dev/null 2>&1 || true' EXIT
+          for i in $(seq 1 40); do
+            if docker exec lesson-cron-schedule-test pg_isready -h localhost -U postgres >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+          docker exec lesson-cron-schedule-test psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
+            -f /workspace/tests/teacher-lesson-notifications-cron-real.sql

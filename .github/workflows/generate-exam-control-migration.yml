@@ -40,7 +40,8 @@ jobs:
             supabase/migrations/20261209154434_add_private_exam_control_rpc_gateway.sql \
             supabase/migrations/20261211113020_20261209184403_exam_control_atomic_audit.sql \
             supabase/migrations/20261211113043_20261211130000_exam_control_independent_management.sql \
-            supabase/migrations/20261215171500_exam_control_audit_schema_v7.sql; do
+            supabase/migrations/20261215171500_exam_control_audit_schema_v7.sql \
+            supabase/migrations/20261227042052_exam_control_conditional_state.sql; do
             test -s "$migration_file"
             echo "Testing $migration_file"
           done
@@ -60,5 +61,12 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261211113043_20261211130000_exam_control_independent_management.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261215171500_exam_control_audit_schema_v7.sql
 
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261227042052_exam_control_conditional_state.sql
+
       - name: Test isolated Exam Control audit, freeze, reset and RPC grants
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/exam_control_atomic_audit.sql
+
+      - name: Test versioned conditional exam state RPC on isolated PostgreSQL
+        run: |
+          set -euo pipefail
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/exam_control_conditional_state.sql

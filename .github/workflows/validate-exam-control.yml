@@ -40,6 +40,7 @@ on:
       - ".github/scripts/test-exam-assignment-movement-engine.cjs"
       - ".github/scripts/test-exam-workspace-safety.cjs"
       - "tests/exam_control_browser.spec.cjs"
+      - "tests/exam-control-idle-requests.test.cjs"
       - "supabase/functions/exam-control/**"
       - "supabase/migrations/*exam_control*"
       - "supabase/tests/**"
@@ -90,6 +91,7 @@ on:
       - ".github/scripts/test-exam-command-assets.cjs"
       - ".github/scripts/test-exam-workspace-safety.cjs"
       - "tests/exam_control_browser.spec.cjs"
+      - "tests/exam-control-idle-requests.test.cjs"
       - "supabase/functions/exam-control/**"
       - "supabase/migrations/*exam_control*"
       - ".github/workflows/validate-exam-control.yml"
@@ -155,7 +157,7 @@ jobs:
           if "exam-control" not in html + cloud:
               raise SystemExit("Cloud exam-control endpoint integration is missing")
           edge = Path("supabase/functions/exam-control/index.ts").read_text(encoding="utf-8")
-          if 'new Response(null, { status: 204, headers: corsHeaders })' not in edge:
+          if 'new Response(null, { status: 204, headers: corsPreflightHeaders })' not in edge:
               raise SystemExit("Exam-control OPTIONS must return a bodyless 204 response")
           if 'new Response("ok", { status: 204' in edge:
               raise SystemExit("Invalid OPTIONS response body with status 204 detected")
@@ -196,6 +198,8 @@ jobs:
           node .github/scripts/test-exam-readonly.cjs
           node .github/scripts/test-exam-control-authorization.cjs
           node .github/scripts/test-exam-committees-view.cjs
+      - name: Measure hidden Alerts request budget (mocked backend)
+        run: node --test tests/exam-control-idle-requests.test.cjs
       - name: Verify school app integration remains minimal
         shell: bash
         run: |
@@ -235,6 +239,8 @@ jobs:
             fi
           done
           npx playwright install --with-deps chromium
+      - name: Measure isolated browser CORS request budget
+        run: node .github/scripts/measure-exam-cors-preflight.cjs
       - name: Diagnose mobile PDF engine and export independently
         if: github.event_name != 'pull_request' || github.event.pull_request.number != 1117
         env:

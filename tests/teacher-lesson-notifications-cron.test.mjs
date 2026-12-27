@@ -9,12 +9,13 @@ const sql = await readFile(
 
 test("cron setup checks extensions and Vault secrets before touching the named job", () => {
   const preflight = sql.indexOf("do $preflight$");
-  const unschedule = sql.indexOf("select cron.unschedule");
-  const schedule = sql.indexOf("select cron.schedule");
-
+  const schedule = sql.indexOf("do $schedule$");
   assert.ok(preflight >= 0, "preflight block is required");
-  assert.ok(unschedule > preflight, "preflight must run before unscheduling");
-  assert.ok(schedule > unschedule, "schedule must run after the guarded unschedule");
+  assert.ok(schedule > preflight, "preflight must run before scheduling");
+  assert.doesNotMatch(sql, /cron\.unschedule/i);
+  assert.match(sql, /cron\.alter_job\(v_job_id, schedule := v_schedule, command := v_command\)/);
+  assert.doesNotMatch(sql, /active\s*:=/i);
+  assert.doesNotMatch(sql, /security definer|create (?:or replace )?trigger/i);
 
   assert.match(sql, /to_regnamespace\('cron'\)/, "pg_cron must be checked");
   assert.match(sql, /to_regnamespace\('net'\)/, "pg_net must be checked");
@@ -40,7 +41,7 @@ test("cron setup manages only its own every-minute dispatcher job", () => {
 });
 
 test("Muscat Sunday-to-Thursday guard runs before settings, Vault reads, and HTTP dispatch", () => {
-  const jobStart = sql.indexOf("select cron.schedule");
+  const jobStart = sql.indexOf("$job$");
   const command = sql.slice(jobStart);
   const dayGuard = command.toLowerCase().indexOf("when extract(dow");
   const settingsGuard = command.toLowerCase().indexOf("when not exists");
@@ -74,7 +75,7 @@ test("Muscat Sunday-to-Thursday guard runs before settings, Vault reads, and HTT
 });
 
 test("disabled global setting still prevents the scheduled Edge Function HTTP request", () => {
-  const jobStart = sql.indexOf("select cron.schedule");
+  const jobStart = sql.indexOf("$job$");
   const command = sql.slice(jobStart);
   const guard = command.toLowerCase().indexOf("when not exists");
   const post = command.toLowerCase().indexOf("then net.http_post");
@@ -88,4 +89,26 @@ test("disabled global setting still prevents the scheduled Edge Function HTTP re
     "only an explicit disabled flag should skip the dispatcher, matching the Edge Function behavior");
   assert.ok(command.toLowerCase().includes("else null"),
     "the disabled branch must not issue a replacement HTTP request");
+});
+
+test("UTC Friday can be omitted without losing a single Muscat school-day minute", () => {
+  assert.match(sql, /current_setting\('cron\.timezone', true\) in \('GMT', 'UTC', 'Etc\/UTC'\)/);
+  assert.match(sql, /then '\* \* \* \* 0-4,6'\s+else '\* \* \* \* \*'/);
+  const formatter = new Intl.DateTimeFormat("en-GB", {timeZone:"Asia/Muscat", weekday:"short"});
+  const weekStart = Date.parse("2026-12-27T00:00:00Z");
+  let baseline=0, scheduled=0, eligible=0, retained=0;
+  for (let i=0;i<7*24*60;i++) {
+    const instant=new Date(weekStart+i*60000);
+    const localWorkday=!["Fri","Sat"].includes(formatter.format(instant));
+    const scheduledUtc=instant.getUTCDay()!==5;
+    baseline++;
+    if(scheduledUtc) scheduled++;
+    if(localWorkday) eligible++;
+    if(localWorkday&&scheduledUtc) retained++;
+  }
+  assert.equal(baseline,10080);
+  assert.equal(scheduled,8640);
+  assert.equal(eligible,7200);
+  assert.equal(retained,eligible);
+  console.log("Synthetic weekly scheduler starts:",baseline,"->",scheduled,"; retained school-day minutes:",retained);
 });

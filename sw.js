@@ -1,6 +1,6 @@
 // 2026-12-23: refresh the exam command shell for reserve specialty labels and period-based floor monitors.
 // 2026-12-15: remove the two legacy general reports; retain the five independent official print outputs.
-const CACHE_NAME = 'abudujana-app-v403';
+const CACHE_NAME = 'abudujana-app-v405';
 const APP_SHELL = [
   './',
   './index.html',
@@ -12,7 +12,7 @@ const APP_SHELL = [
   './teacher-attendance-compliance-data.js?v=20261129-server-attendance-1',
   './teacher-attendance-compliance.js?v=20261129-independent-admin-1',
   './admin-comprehensive-absence-report-data.js?v=20261129-range-reader-2',
-  './exam-control-integration.js?v=20261225-five-minute-home-access-poll-1',
+  './exam-control-integration.js?v=20261226-hidden-alerts-idle-1',
   './exam-command.html',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -48,7 +48,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-results-view.js?v=20261216-committee-overrides-1',
   './exam-command-management-view.js?v=20261219-teacher-release-groups-2',
   './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2',
-  './exam-command-cloud.js?v=20261225-five-minute-access-poll-1',
+  './exam-command-cloud.js?v=20261226-conditional-revision-1',
   './exam-command-print-gates.js?v=20261214-unconditional-print-2',
   './exam-command-distribution-manager.js?v=20261221-daily-free-candidates-1',
   './exam-command-assignment-movement-engine.js?v=20261222-cross-duty-rotation-1',
@@ -57,7 +57,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1',
   './exam-command-special-committee.js?v=20261218-special-session-overlap-3'
 ];
-const RUNTIME_CACHE = 'abudujana-static-v254';
+const RUNTIME_CACHE = 'abudujana-static-v255';
 
 // Keep versioned assets durable across Service Worker releases. Cache.addAll()
 // fetches every URL again even when it is already stored, so only add missing
