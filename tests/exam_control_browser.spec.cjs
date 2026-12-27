@@ -26862,7 +26862,9 @@ test("daily signature preview editor swaps and adds print-only duties, exports t
 });
 
 
-test("daily signature preview can approve an ordinary committee change through the official revision-checked workspace", async ({page}) => {
+for (const eligible of [true,false]) {
+test(eligible ? "daily signature preview can approve an ordinary committee change through the official revision-checked workspace"
+  : "daily signature approval keeps grade nine nationality constraints on replacement", async ({page}) => {
   test.setTimeout(120000);
   const payload = buildDutySwapFixture();
   payload.monitorCountByStageDate = { "grade9|2026/12/20":1, "grade9|2026/12/21":1 };
@@ -26893,9 +26895,11 @@ test("daily signature preview can approve an ordinary committee change through t
   await expect(slot).toHaveText("معلم تبديل 1");
   const editor = popup.locator("#signature-editor");
   await slot.click();
-  await editor.locator("select[size]").selectOption("id:duty-swap-teacher-10");
+  // Grade 9 defaults to an Omani sole monitor. Fixture 9 is eligible, 10 is not.
+  const replacement = eligible ? 9 : 10;
+  await editor.locator("select[size]").selectOption("id:duty-swap-teacher-"+replacement);
   await editor.getByRole("button",{name:"تطبيق",exact:true}).click();
-  await expect(slot).toHaveText("معلم تبديل 10");
+  await expect(slot).toHaveText("معلم تبديل "+replacement);
 
   popup.on("dialog",async dialog=>{
     if(dialog.type()==="prompt") await dialog.accept("اعتذار مراقب واستبداله بقرار إداري");
@@ -26905,10 +26909,19 @@ test("daily signature preview can approve an ordinary committee change through t
   const approveButton = popup.locator("#signature-approve-official");
   await expect(approveButton).toBeVisible();
   await approveButton.click();
+  const status = popup.locator("#signature-edit-status");
+  if (!eligible) {
+    await expect(status).toContainText("يجب أن يكون المراقب الوحيد عماني");
+    expect(await page.evaluate(()=>Number(state.distributionVersion || 0))).toBe(before.version);
+    expect(calls.filter(call=>call.action==="save_state")).toHaveLength(savesBefore);
+    await popup.close();
+    return;
+  }
+  await expect(status).toContainText("تم الاعتماد رسمياً",{timeout:30000});
   await expect(approveButton).toHaveText("تم الاعتماد رسمياً",{timeout:30000});
   const result = await page.evaluate(() => {
     const row = state.assignments.find(item=>item.uid==="duty-day-one_c1");
-    const stats = (state.coreTeacherStats || state.teacherStats || []).find(item=>item.id==="duty-swap-teacher-10");
+    const stats = (state.coreTeacherStats || state.teacherStats || []).find(item=>item.id==="duty-swap-teacher-9");
     return {
       version:Number(state.distributionVersion || 0),
       revision:window.ExamDistributionWorkspace.revision,
@@ -26920,7 +26933,7 @@ test("daily signature preview can approve an ordinary committee change through t
   });
   expect(result.version).toBeGreaterThan(before.version);
   expect(result.revision).toBeGreaterThanOrEqual(before.revision);
-  expect(result.assignedId).toBe("duty-swap-teacher-10");
+  expect(result.assignedId).toBe("duty-swap-teacher-9");
   expect(result.teacherHours).toBeGreaterThan(0);
   expect(result.hasSlot).toBe(true);
   expect(result.activeMode).toBe(null);
@@ -26931,9 +26944,11 @@ test("daily signature preview can approve an ordinary committee change through t
   await page.locator('[data-official-preview-kind="signature"]').click();
   const officialPopup = await officialPopupPromise;
   await expect(officialPopup.locator('[data-sig-field="committee1"][data-sig-sheet="0"][data-sig-index="0"]'))
-    .toHaveText("معلم تبديل 10");
+    .toHaveText("معلم تبديل 9");
   await officialPopup.close();
 });
+
+}
 
 test("daily signature preview atomically approves special-committee seat edits and updates linked reporting", async ({page}) => {
   test.setTimeout(120000);
