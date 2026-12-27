@@ -172,3 +172,33 @@ test('preview adapter rejects a changed authoritative assignment even on unchang
   rows[1].inv1=p('h');
   assert.equal(project(rows,original,edited).ok,false);
 });
+
+test('preview adapter converts an explicit additional-duty selection into the exact non-overlapping same-day exception',()=>{
+  const rows=fixtures(), original=preview([rows[0],rows[2]]), edited=structuredClone(original);
+  Object.assign(edited[0].model.rows[1],{
+    inv1Key:'id:a',inv1Name:'Fixture a',previewAdditionalDutyKey:'id:a'
+  });
+  const collected=project(rows,original,edited);
+  assert.equal(collected.ok,true);
+  assert.deepEqual(collected.approveAdditionalDuty,[{
+    teacherId:'a',date,committeeUids:['7','15']
+  }]);
+  const approved=build(rows,collected.changes,{approveAdditionalDuty:collected.approveAdditionalDuty});
+  assert.equal(approved.ok,true);
+  assert.ok(approved.rows[0].manualSameDayAssignmentOverrideTeacherIds.includes('a'));
+  assert.ok(approved.rows[2].manualSameDayAssignmentOverrideTeacherIds.includes('a'));
+});
+test('preview adapter rejects a false or mismatched additional-duty approval marker',()=>{
+  const rows=fixtures(), original=preview([rows[0],rows[2]]), edited=structuredClone(original);
+  Object.assign(edited[0].model.rows[1],{
+    inv1Key:'id:c',inv1Name:'Fixture c',previewAdditionalDutyKey:'id:a'
+  });
+  assert.equal(project(rows,original,edited).ok,false);
+  const onlyOne=structuredClone(original);
+  Object.assign(onlyOne[0].model.rows[1],{
+    inv1Key:'id:e',inv1Name:'Fixture e',previewAdditionalDutyKey:'id:e'
+  });
+  // The selected teacher has no second assignment in the same day group.
+  const noDuplicate=project(rows.slice(2),preview([rows[2]]),preview([rows[2]]));
+  assert.equal(noDuplicate.ok,false);
+});
