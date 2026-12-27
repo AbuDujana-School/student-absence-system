@@ -3531,6 +3531,10 @@
       const originalFloor = base.floorMonitorAssignments;
       const normalizeId = key => /^id:(.+)$/.exec(String(key || ''))?.[1] || '';
       const normalizeDate = value => String(value || '').slice(0,10).replace(/-/g,'/');
+      const normalizeSubjectKey = value => String(value || '').normalize('NFKC')
+        .replace(/[\\u064B-\\u065F\\u0670\\u0640]/g, '')
+        .replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+        .replace(/\\s+/g, ' ').trim().toLocaleLowerCase('ar').slice(0,120);
       const same = (a,b) => canonicalExamJson(a) === canonicalExamJson(b);
       const addCheck = (map, date, periodId, subjectKey, teacherId) => {
         const key = [date,periodId,subjectKey || ''].join('|');
@@ -3671,9 +3675,6 @@
           Array.isArray(edited.model?.floorMonitors) ? edited.model.floorMonitors : []);
         if (!floorResult.ok) return floorResult;
       }
-      next.reserveTeacherAssignments = originalReserve
-        .filter((_,index) => !reserveRemoved.has(index))
-        .map((item,index) => item);
       // Apply replacements by looking up the original source indexes, then append additions.
       next.reserveTeacherAssignments = originalReserve.flatMap((item,index) => {
         if (reserveRemoved.has(index)) return [];
@@ -3702,7 +3703,7 @@
         eligibilityLedgers.floorMonitorAssignments = eligibilityLedgers.floorMonitorAssignments.filter(item =>
           normalizeDate(item.date) !== check.date ||
           String(item.periodId || '') !== check.periodId ||
-          String(item.subjectKey || '') !== check.subjectKey
+          normalizeSubjectKey(item.subjectKey || '') !== normalizeSubjectKey(check.subjectKey)
         );
         if (!window.ExamFloorMonitorManagerAPI.validatePreviewSelection(
           check.date,check.periodId,check.subjectKey,[...check.teacherIds],eligibilityLedgers
