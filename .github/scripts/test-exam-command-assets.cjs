@@ -2069,7 +2069,8 @@ const dailySignatureModelSource = officialPrintCenter.slice(
 assert.ok(dailySignaturePageSource.includes('function floorSectionHtml(items, heights)') &&
   dailySignaturePageSource.includes('floorSectionHtml(pageFloors,pageFloorHeights)') &&
   dailySignatureModelSource.includes('state.floorMonitorAssignments') &&
-  dailySignatureModelSource.includes('floorMonitors.push({ name:person.name') &&
+  dailySignatureModelSource.includes('floorMonitors.push(item)') &&
+  dailySignatureModelSource.includes('sourceIndexes.push(sourceIndex)') &&
   dailySignaturePageSource.includes('var floorOnlyPages = [];'),
   'The daily signature sheet must render saved floor-monitor assignments and add continuation pages when their list grows');
 assert.doesNotMatch(officialPrintCenter, /مرجع الاحتساب القياسي/,
