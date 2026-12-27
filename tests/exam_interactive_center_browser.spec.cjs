@@ -16,8 +16,9 @@ function fixture(){
     enableGradingRelease:false,isDemoMode:false,distributionDirty:false,distributionVersion:3,lastDistributedAt:'2026-12-10T06:00:00.000Z',lockedCommittees:{},auditLog:[],
     assignments:[0,1,2].map(i=>({uid:'center-exam-'+i+'_c1',inv1Id:'test-center-'+(i*2),inv2Id:null}))};
 }
-async function isolated(context,{admin=true,memoryOnly=false,movement=false,allowWrites=false}={}){
+async function isolated(context,{admin=true,memoryOnly=false,movement=false,allowWrites=false,noBasicReserve=false}={}){
   const actions=[],token='a'.repeat(64);let payload=fixture(),revision=4;actions.saves=[];
+  if(allowWrites||noBasicReserve)payload.standbyRequiredPerPeriod=0;
   if(movement){payload.teachers.omani[0].subject='رياضيات';payload.teachers.omani[0].directoryGroup='math';payload.examSchedule[2].subject='رياضيات';payload.examSchedule[2].subjKeys=['رياضيات'];}
   await context.addInitScript(({token,memoryOnly})=>{
     const standalone=new URLSearchParams(location.search).get('interactive')==='1';
@@ -154,4 +155,54 @@ test('official approval updates signature, teacher matrix and hours reports in b
   await page.bringToFront();
   await expect.poll(()=>reports(page),{timeout:25000}).toEqual(expected);
   await popup.close();
+});
+
+test('native drag, period reserve, waiting shelf and fill keep all writes local',async({page,context})=>{
+  await page.setViewportSize({width:1480,height:1000});
+  const actions=await isolated(context,{noBasicReserve:true});
+  await page.goto(app,{waitUntil:'domcontentloaded'});await expect(page.locator('body')).not.toHaveClass(/exam-booting/,{timeout:20000});
+  await page.goto(app+'&interactive=1',{waitUntil:'domcontentloaded'});
+  const matrix=page.locator('.exam-interactive-committee-matrix');await expect(matrix).toBeVisible({timeout:20000});
+  await page.locator('[data-editor-start-edit]').click();await expect.poll(()=>page.evaluate(()=>window.ExamDistributionWorkspace.activeMode)).toBe('edit');
+  const seat=i=>matrix.locator('.edm-ie-seat[data-editor-uid="center-exam-'+i+'_c1"][data-editor-slot="inv1"]');
+  await seat(0).locator('[data-editor-drag="seat"]').dragTo(seat(1));
+  await expect(seat(0)).toContainText('معلم اختباري 2');await expect(seat(1)).toContainText('معلم اختباري 0');
+  await seat(1).locator('[data-editor-store]').click();await expect(seat(1)).toHaveClass(/empty/);
+  const held=page.locator('[data-editor-pool="held"] [data-editor-teacher="test-center-0"]');await expect(held).toBeVisible();
+  await held.locator('[data-editor-pick-storage]').click();await seat(1).click();await expect(seat(1)).toContainText('معلم اختباري 0');
+  await expect(held).toHaveCount(0);
+  await matrix.locator('[data-center-period-date="2026/12/24"][data-center-period-id="2"]').click();
+  await expect(page.locator('[data-center-storage-period]')).toHaveValue('2');
+  await seat(1).locator('[data-editor-pick-seat]').click();page.once('dialog',dialog=>dialog.accept());
+  await page.locator('[data-editor-pool="unassigned"] h3').click();await expect(seat(1)).toHaveClass(/empty/);
+  await seat(1).locator('[data-center-suggest]').click();const suggest=page.locator('dialog.center-suggestion');await expect(suggest).toBeVisible();
+  const candidates=suggest.locator('.exam-center-conflict-list button');expect(await candidates.count()).toBeGreaterThan(0);expect(await candidates.count()).toBeLessThanOrEqual(3);
+  await candidates.first().click();await expect(seat(1)).not.toHaveClass(/empty/);
+  await page.locator('[data-editor-undo]').click();await expect(seat(1)).toHaveClass(/empty/);
+  page.once('dialog',dialog=>dialog.accept());await page.locator('[data-center-fill]').click();await expect(seat(1)).not.toHaveClass(/empty/);
+  await expect(seat(0)).toContainText('معلم اختباري 2');await expect(seat(2)).toContainText('معلم اختباري 4');
+  expect(await page.evaluate(()=>!window.dispatchEvent(new Event('beforeunload',{cancelable:true})))).toBe(true);
+  expect(actions.every(action=>['get_access','get_state'].includes(action))).toBe(true);
+});
+
+test('correction releases are blocked before movement and during final approval',async({page,context})=>{
+  const actions=await isolated(context,{noBasicReserve:true});
+  await page.goto(app,{waitUntil:'domcontentloaded'});await expect(page.locator('body')).not.toHaveClass(/exam-booting/,{timeout:20000});
+  await page.goto(app+'&interactive=1',{waitUntil:'domcontentloaded'});
+  const matrix=page.locator('.exam-interactive-committee-matrix');await expect(matrix).toBeVisible({timeout:20000});
+  await page.locator('[data-editor-start-edit]').click();await expect.poll(()=>page.evaluate(()=>window.ExamDistributionWorkspace.activeMode)).toBe('edit');
+  const marked=await page.evaluate(()=>{
+    const date='2026/12/27',people=state.teachers.omani.filter(t=>['test-center-0','test-center-4'].includes(t.id));
+    people.forEach(t=>{t.subject='لغة عربية';t.directoryGroup='arabic';t.stageIds=['grade9'];});
+    const teacher=people[0],key=normalizeTeacherExamSubject(getTeacherGradingReleaseSubjectKeys(teacher)[0]),group=getTeacherGradingReleaseGroupId(teacher);
+    state.coreReleaseMap={[date]:new Set(['__release__:'+group+'|grade9|'+key])};state.releaseMap=state.coreReleaseMap;
+    window.ExamInteractiveAssignmentEditor.render();return people.every(t=>ConstraintValidator.isGradingReleaseDay(t,date,state.releaseMap));
+  });expect(marked).toBe(true);
+  const seat=i=>matrix.locator('.edm-ie-seat[data-editor-uid="center-exam-'+i+'_c1"][data-editor-slot="inv1"]');
+  await seat(0).locator('[data-editor-pick-seat]').click();await expect(seat(2)).toHaveClass(/interactive-blocked/);await expect(seat(2)).toHaveAttribute('title',/تصحيح/);
+  await seat(2).locator('[data-editor-pick-seat]').click();await expect(seat(2)).toContainText('معلم اختباري 4');
+  await page.keyboard.press('Escape');await page.locator('[data-editor-save-approve]').click();
+  const report=page.locator('dialog.exam-center-conflicts');await expect(report).toBeVisible();await expect(report).toContainText('مفرّغ للتصحيح');
+  await report.locator('.exam-center-conflict-list button').first().click();await expect(seat(2)).toHaveClass(/interactive-blocked/);
+  expect(actions.saves).toHaveLength(0);
 });

@@ -147,3 +147,7 @@ body.exam-interactive-standalone.exam-center-dark .exam-interactive-committee-ma
 body.exam-interactive-standalone .exam-interactive-committee-matrix thead th button {background:transparent;border:0;color:inherit;width:100%;font:inherit;cursor:pointer;padding:4px;border-radius:7px;box-shadow:none}
 body.exam-interactive-standalone .exam-interactive-committee-matrix th.center-active-period {background:#eef2ff;box-shadow:inset 0 -3px #4f46e5;color:#3730a3}
 body.exam-interactive-standalone.exam-center-dark .exam-interactive-committee-matrix th.center-active-period {background:#252453;color:#c7d2fe}
+body.exam-interactive-standalone .center-suggestion {color:#065f46;border-color:#a7f3d0}
+body.exam-interactive-standalone .center-suggestion button {background:#ecfdf5;color:#065f46;border-color:#a7f3d0}
+body.exam-interactive-standalone.exam-center-dark .center-suggestion {color:#a7f3d0;border-color:#34d399}
+body.exam-interactive-standalone.exam-center-dark .center-suggestion button {background:#052e22;color:#a7f3d0;border-color:#34d399}
