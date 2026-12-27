@@ -3692,10 +3692,21 @@
             )) return reject('تعذر التحقق من أهلية أحد الأسماء الجديدة في الاحتياط وفق قواعد النظام الحالية. لم يُعتمد أي جزء.');
       }
       for (const check of floorChecks.values()) {
-        if (typeof window.ExamFloorMonitorManagerAPI?.validatePreviewSelection !== 'function' ||
-            !window.ExamFloorMonitorManagerAPI.validatePreviewSelection(
-              check.date,check.periodId,check.subjectKey,[...check.teacherIds],next
-            )) return reject('تعذر التحقق من أهلية أحد الأسماء الجديدة لمراقبة الدور وفق قيود الجدول والسجلات الحالية. لم يُعتمد أي جزء.');
+        if (typeof window.ExamFloorMonitorManagerAPI?.validatePreviewSelection !== 'function') {
+          return reject('محرك التحقق من أهلية مراقبي الدور غير متاح. لم نعتمد أي تغيير.');
+        }
+        // Remove only the group currently being evaluated. Passing the newly
+        // edited group as "already selected" would let its own IDs bypass the
+        // manager's hard exclusions (absence, correction, committee and reserve).
+        const eligibilityLedgers = cloneExamIndependentLedgers(next);
+        eligibilityLedgers.floorMonitorAssignments = eligibilityLedgers.floorMonitorAssignments.filter(item =>
+          normalizeDate(item.date) !== check.date ||
+          String(item.periodId || '') !== check.periodId ||
+          String(item.subjectKey || '') !== check.subjectKey
+        );
+        if (!window.ExamFloorMonitorManagerAPI.validatePreviewSelection(
+          check.date,check.periodId,check.subjectKey,[...check.teacherIds],eligibilityLedgers
+        )) return reject('تعذر التحقق من أهلية أحد الأسماء الجديدة لمراقبة الدور وفق قيود الجدول والسجلات الحالية. لم يُعتمد أي جزء.');
       }
       for (const check of floorChecks.values()) {
         const validSubject = validIndependentFloorMonitorAssignments(
