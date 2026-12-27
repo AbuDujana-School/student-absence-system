@@ -3697,6 +3697,13 @@
               check.date,check.periodId,check.subjectKey,[...check.teacherIds],next
             )) return reject('تعذر التحقق من أهلية أحد الأسماء الجديدة لمراقبة الدور وفق قيود الجدول والسجلات الحالية. لم يُعتمد أي جزء.');
       }
+      for (const check of floorChecks.values()) {
+        const validSubject = validIndependentFloorMonitorAssignments(
+          next.floorMonitorAssignments,examDistributionWorkspace.officialSnapshot?.examSchedule,
+          examDistributionWorkspace.officialSnapshot?.teachers
+        );
+        if (!validSubject) return reject('سجل مراقبي الدور يحتوي تعارضاً في المادة أو التكليف أو التكرار. لم نعتمد أي تغيير.');
+      }
       const allowed = validWorkspaceIndependentLedgers(next,examDistributionWorkspace.officialSnapshot);
       if (!allowed) return reject('لم تجتز السجلات المستقلة فحوص سلامة البنية والجدول؛ لم نعتمد أي تغيير.');
       return {
@@ -3807,6 +3814,23 @@
       if (!plan.ok) {
         return {...plan,draftPending:true};
       }
+      // Revalidate the separate reserve/floor ledgers against the planned
+      // committee assignments, then stage them in the same official workspace.
+      state.assignments = plan.rows;
+      const ledgerPlan = collectDailySignatureIndependentLedgerEdits(
+        payload.originalSheets,payload.editedSheets,teachers
+      );
+      if (!ledgerPlan.ok) {
+        state.assignments = liveRows;
+        recomputeDerivedState({skipReleaseOptimization:true});
+        return {...ledgerPlan,draftPending:true};
+      }
+      if (ledgerPlan.changed &&
+          !window.ExamDistributionWorkspace.stageSignatureIndependentLedgers(ledgerPlan.ledgers)) {
+        state.assignments = liveRows;
+        recomputeDerivedState({skipReleaseOptimization:true});
+        return {ok:false,reason:'تعذر وضع سجلات الاحتياط ومراقبي الدور داخل مسودة الاعتماد؛ لم نحفظ أي جزء.',draftPending:true};
+      }
 
       const nextLocks = {...(state.lockedCommittees || {})};
       const changed = new Set(plan.changedCommitteeUids);
@@ -3828,6 +3852,10 @@
         payload.reason.trim() + ' — اللجان: ' + plan.changedCommitteeUids.join('، ') +
           (plan.exceptionCommitteeUids.length
             ? ' — استثناء تعدد الفترات: ' + plan.exceptionCommitteeUids.join('، ')
+            : '') +
+          (ledgerPlan.changed
+            ? ' — الاحتياط: ' + ledgerPlan.reserveChecks.reduce((sum,item)=>sum+item.teacherIds.length,0) +
+              ' — مراقبو الدور: ' + ledgerPlan.floorChecks.reduce((sum,item)=>sum+item.teacherIds.length,0)
             : '')
       );
       recomputeDerivedState({skipReleaseOptimization:true});
