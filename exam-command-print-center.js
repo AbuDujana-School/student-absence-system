@@ -4582,11 +4582,31 @@
     signatureHtml(dates,function(date,scope,title,periodId,period,model) {
       function row(record,special) {
         var first = val(record.inv1Name), second = Number(record.requiredMonitorCount) === 1 ? '' : val(record.inv2Name);
-        return {sourceUid:special ? '' : val(record.uid),committeeNum:special ? 'اللجنة الخاصة' : val(record.committeeNum),
+        var requiredMonitorCount = Number(record.requiredMonitorCount) === 1 ? 1 : 2;
+        return {sourceUid:special ? '' : val(record.uid),
+          sourceSpecialUid:special ? val(record.uid) : '',
+          specialDate:special ? val(record.date) : '',
+          specialStartMin:special ? Number(record.startMin) : null,
+          specialEndMin:special ? Number(record.endMin) : null,
+          specialPeriodId:special ? val(record.periodId) : '',
+          specialStageIds:special ? (Array.isArray(record.stageIds) ? record.stageIds.map(String) : []) : [],
+          specialRequiredMonitorCount:special ? requiredMonitorCount : null,
+          specialInv1Id:special ? val(record.inv1Id) : '',
+          specialInv2Id:special ? val(record.inv2Id) : '',
+          specialInv1ExternalName:special ? val(record.inv1ExternalName) : '',
+          specialInv2ExternalName:special ? val(record.inv2ExternalName) : '',
+          specialInv1Manual:special ? record.inv1Manual === true : false,
+          specialInv2Manual:special ? record.inv2Manual === true : false,
+          committeeNum:special ? 'اللجنة الخاصة' : val(record.committeeNum),
           previewGrade:special ? '' : val(classCode(record)),subject:val(record.subject),
-          requiredMonitorCount:Number(record.requiredMonitorCount) === 1 ? 1 : 2,
-          inv1Name:first,inv2Name:second,inv1Key:nameKey(first,record.inv1Key || personKey(record.inv1)),
-          inv2Key:nameKey(second,record.inv2Key || personKey(record.inv2))};
+          requiredMonitorCount:requiredMonitorCount,
+          inv1Name:first,inv2Name:second,
+          inv1Key:special
+            ? (record.inv1Id ? 'id:' + val(record.inv1Id) : nameKey(first,record.inv1Key || personKey(record.inv1)))
+            : nameKey(first,record.inv1Key || personKey(record.inv1)),
+          inv2Key:special
+            ? (requiredMonitorCount === 1 ? '' : (record.inv2Id ? 'id:' + val(record.inv2Id) : nameKey(second,record.inv2Key || personKey(record.inv2))))
+            : nameKey(second,record.inv2Key || personKey(record.inv2))};
       }
       function duty(item) {
         return {name:val(item.name),key:nameKey(val(item.name),item.key),periodId:val(item.periodId),
@@ -4668,6 +4688,22 @@
   function signatureDraftAssign(sheets,slot,person,assignmentMode) {
     var previous = {name:slot.row[slot.name],key:slot.row[slot.key]};
     if (person.key === previous.key && person.name === previous.name) return false;
+    function syncSpecialCopies(row) {
+      var uid = String(row && row.sourceSpecialUid || '');
+      if (!uid) return;
+      sheets.forEach(function(sheet) {
+        (sheet.model.specialRows || []).forEach(function(copy) {
+          if (copy === row || String(copy.sourceSpecialUid || '') !== uid) return;
+          ['inv1Name','inv1Key','inv2Name','inv2Key','previewAdditionalDutyKey'].forEach(function(key) {
+            if (Object.prototype.hasOwnProperty.call(row,key)) copy[key] = row[key];
+            else delete copy[key];
+          });
+          copy.requiredMonitorCount = row.requiredMonitorCount;
+          if (row.previewMergedMonitor === true) copy.previewMergedMonitor = true;
+          else delete copy.previewMergedMonitor;
+        });
+      });
+    }
     var isCommitteeSeat = slot.name === 'inv1Name' || slot.name === 'inv2Name';
     var matches = isCommitteeSeat && person.key && slot.sheet.date ? signatureDraftSlots(sheets,slot.sheet.date).filter(function (other) {
       return (other.name === 'inv1Name' || other.name === 'inv2Name') &&
@@ -4682,9 +4718,11 @@
     if (swap) {
       swap.row[swap.name] = previous.name;
       swap.row[swap.key] = previous.key;
+      syncSpecialCopies(swap.row);
     }
     slot.row[slot.name] = person.name;
     slot.row[slot.key] = person.key;
+    syncSpecialCopies(slot.row);
     // Preserve the administrator's explicit "additional duty" choice for
     // the official approval adapter. It is never printed and is not a waiver
     // by itself; the authoritative planner still checks every date and time.
