@@ -944,9 +944,9 @@
     // boundary. Never accept a caller-constructed plan/nextConfig object.
     const plan = planSignaturePreviewChanges(originalRows,editedRows);
     if (!plan.ok) return plan;
-    if (typeof expectedBaseSignature === 'string' &&
+    if (typeof expectedBaseSignature !== 'string' || !expectedBaseSignature ||
         plan.baseSignature !== expectedBaseSignature) {
-      return {ok:false,reason:'تغيرت إعدادات اللجنة الخاصة أثناء الاعتماد؛ افتح المعاينة من جديد.'};
+      return {ok:false,reason:'توقيع إعدادات اللجنة الخاصة مفقود أو تغيّر أثناء الاعتماد؛ افتح المعاينة من جديد.'};
     }
     if (plan.changed !== true) return {ok:true,changed:false,changedSeatCount:0};
     state.specialCommittee = clone(plan.nextConfig);
