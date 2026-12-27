@@ -39,8 +39,8 @@ test('service worker updates rotate both application caches', () => {
     "Main-app scripts must not be precached into the unused app-shell cache");
   assert.ok(sw.includes("new Request(new URL(path, self.registration.scope), { cache: 'reload' })"));
   assert.ok(sw.includes("./exam-control-integration.js?v=20261226-hidden-alerts-idle-1"));
-  assert.ok(sw.includes("./exam-command-cloud.js?v=20261227-interactive-center-1"));
-  assert.ok(examHtml.includes("./exam-command-cloud.js?v=20261227-interactive-center-1"));
+  assert.ok(sw.includes("./exam-command-cloud.js?v=20261227-interactive-cache-fix-1"));
+  assert.ok(examHtml.includes("./exam-command-cloud.js?v=20261227-interactive-cache-fix-1"));
   assert.equal(sw.includes("./exam-command-cloud.js?v=20261225-five-minute-access-poll-1"), false);
   assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v408';"));
   assert.ok(sw.includes("const RUNTIME_CACHE = 'abudujana-static-v255';"));
