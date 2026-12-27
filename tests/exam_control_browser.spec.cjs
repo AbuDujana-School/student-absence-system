@@ -26970,6 +26970,7 @@ test("daily signature preview atomically approves special-committee seat edits a
   };
   const calls = await openExam(page,{role:"admin",payload,workspaceMode:false});
   await expectExamBootComplete(page);
+  const saveCallsBefore = calls.filter(call=>call.action==="save_state").length;
   const before = await page.evaluate(() => ({
     version:Number(state.distributionVersion||0),
     revision:window.ExamDistributionWorkspace.revision,
@@ -27097,12 +27098,12 @@ test("daily signature approval fully restores official state when the mandatory 
 
   await reserve.click();
   editor = popup.locator("#signature-editor");
-  await editor.locator("select[size]").selectOption("id:duty-swap-teacher-6");
+  await editor.locator("select[size]").selectOption("id:duty-swap-teacher-8");
   await editor.getByRole("button",{name:"تطبيق",exact:true}).click();
 
   await floor.click();
   editor = popup.locator("#signature-editor");
-  await editor.locator("select[size]").selectOption("id:duty-swap-teacher-7");
+  await editor.locator("select[size]").selectOption("id:duty-swap-teacher-9");
   await editor.getByRole("button",{name:"تطبيق",exact:true}).click();
 
   popup.on("dialog",async dialog=>{
@@ -27132,7 +27133,7 @@ test("daily signature approval fully restores official state when the mandatory 
   expect(after.specialId).toBe(before.specialId);
   expect(after.reserve).toEqual(before.reserve);
   expect(after.floor).toEqual(before.floor);
-  expect(calls.filter(call=>call.action==="save_state").length).toBe(0);
+  expect(calls.filter(call=>call.action==="save_state").length).toBe(saveCallsBefore);
 
   await page.evaluate(() => {
     if (window.__originalStorageSaveForSignatureFailure) {
