@@ -288,6 +288,11 @@ assert.ok(specialCommittee.includes("function planSignaturePreviewChanges") &&
   html.includes("specialManager.planSignaturePreviewChanges") &&
   html.includes("specialManager.stageSignaturePreviewChanges"),
   'Special-committee signature edits must be staged only after the independent duty validator succeeds and inside the shared official approval transaction');
+assert.ok(officialPrintCenter.includes("sourceSpecialUid:special ? val(record.uid) : ''") &&
+  officialPrintCenter.includes("signatureDraftSyncSpecialCopies") &&
+  officialPrintCenter.includes("specialStartMin") &&
+  officialPrintCenter.includes("specialStageIds"),
+  'Daily signature rows must retain stable special-duty identity and keep duplicated scope projections in sync');
 assert.ok(specialCommittee.includes("function hasRegularDutyConflict") &&
   specialCommittee.includes("function hasFloorDutyConflict") &&
   specialCommittee.includes("function hasSpecialDutyConflict") &&
