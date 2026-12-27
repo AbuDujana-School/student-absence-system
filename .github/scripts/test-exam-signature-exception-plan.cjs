@@ -102,17 +102,34 @@ test('no inherited nationality or administrative waiver for replacement',()=>{
   assert.equal(result.rows[0].dashboardManualOverride.nationalityOverride,false);
   assert.deepEqual(result.rows[0].adminManualDutyOverrideTeacherIds,[]);
 });
-test('stale revision, changed committee, unknown teacher, grade 12 and cosmetic rows are rejected',()=>{
+test('stale revision, changed committee, unknown teacher and cosmetic rows are rejected',()=>{
   const rows=fixtures(), edits=[change(rows[0],'b','',1,true)];
   assert.equal(build(rows,edits,{currentVersion:13}).ok,false);
   assert.equal(build(rows,edits,{reason:''}).ok,false);
   const moved=fixtures(); moved[0].date='2026/12/29';
   assert.equal(build(moved,edits).ok,false);
   assert.equal(build(rows,[change(rows[0],'unknown','',1,true)]).ok,false);
-  const paid=fixtures(); paid[0].stageId='grade12';
-  assert.equal(build(paid,[change(paid[0],'b','',1,true)]).ok,false);
   assert.equal(build(rows,[change({...rows[0],uid:'new'},'b','',1,true)]).ok,false);
   assert.equal(build(rows,[edits[0],edits[0]]).ok,false);
+});
+test('Grade 12 ordinary seat changes are supported without adding a paid multi-period waiver',()=>{
+  const rows=fixtures();
+  rows[0].stageId='grade12';
+  const extra={id:'i',name:'Fixture i',nat:'عماني'};
+  teachers.push(extra);
+  try {
+    const result=build(rows,[change(rows[0],'i','b')]);
+    assert.equal(result.ok,true);
+    assert.equal(result.rows[0].inv1.id,'i');
+    assert.deepEqual(result.rows[0].manualSameDayAssignmentOverrideTeacherIds || [],[]);
+    const groupRows=fixtures();
+    groupRows[0].stageId='grade12';groupRows[2].stageId='grade12';
+    const grouped=build(groupRows,[change(groupRows[0],'i','b'),change(groupRows[2],'i','f')],
+      {approveAdditionalDuty:[grant('i',['7','15'])]});
+    assert.equal(grouped.ok,false);
+  } finally {
+    teachers.pop();
+  }
 });
 test('existing external may remain but cannot be assigned by arbitrary typed identity',()=>{
   const rows=fixtures();
