@@ -483,14 +483,24 @@ async function handle(req: Request): Promise<Response> {
         error: "قسم الاختبارات النهائية مجمّد حالياً من الإدارة.",
         is_frozen: true,
       });
-      return reply(200, {
-        payload: data?.payload ?? null,
-        revision: Number(data?.revision || 0),
+      const revision = Number(data?.revision || 0);
+      const metadata = {
+        revision,
         updated_at: data?.updated_at ?? null,
         updated_by: data?.updated_by ?? null,
+        can_view: access.can_view,
         can_manage: access.can_manage,
+        is_general_admin: access.is_general_admin,
         principal: { type: principal.type, name: principal.name },
-      });
+      };
+      // The live session, access and authoritative freeze gates above always run.
+      // Suppress only the unchanged response payload, never the access check.
+      if (typeof body.known_revision === "number" &&
+          Number.isSafeInteger(body.known_revision) && body.known_revision > 0 &&
+          Number.isSafeInteger(revision) && body.known_revision === revision) {
+        return reply(200, { ...metadata, not_modified: true });
+      }
+      return reply(200, { payload: data?.payload ?? null, ...metadata });
     }
 
     if (body.action === "save_floor_monitor_assignments") {
