@@ -476,12 +476,15 @@ Deno.test("cloud sync uses safe teacher and settings projections while preservin
   const load = section("async function loadSystemDataFromCloud()", "async function saveSystemDataToCloud(");
   const projections = [
     "const teachers = shouldLoad('teachers') ? await fetchAllPaginated('teachers', 'name,role,permissions,must_change_pin') : null",
-    "const attendance = shouldLoad('attendance') ? await fetchAllPaginated('attendance', 'record_key,date_str,class_name,teacher_name,period,records,updated_at') : null",
-    "const behaviors = shouldLoad('behaviors') ? await fetchAllPaginated('behaviors', 'record_key,date_str,class_name,teacher_name,period,records,updated_at') : null",
+    "await fetchAllPaginated('attendance', 'record_key,date_str,class_name,teacher_name,period,records,updated_at')",
+    "await fetchAllPaginated('behaviors', 'record_key,date_str,class_name,teacher_name,period,records,updated_at')",
     "const settings = shouldLoad('school_settings') ? await fetchAllPaginated('school_settings', 'key,value') : null",
     "const dutyReports = shouldLoad('duty_reports') ? await fetchAllPaginated('duty_reports', 'id,date_str,day_num,period,class_name,subject,teacher_name,reported_by,status,reviewed_by,reviewed_at,created_at') : null",
   ];
-  for (const projection of projections) assert(load.includes(projection), "Missing narrow cloud projection: " + projection);
+  for (const projection of projections) assert(load.includes(projection), "Missing narrow cloud projection or full fallback: " + projection);
+  assert(load.includes("allowDelta && deltaPlans.attendance") &&
+    load.includes("allowDelta && deltaPlans.behaviors"),
+    "Attendance and behavior may use bounded delta pages only when the manifest scope and cursors are valid");
   assert(!load.includes("fetchAllPaginated('teachers', 'name,role,pin_hash,pin_salt"), "PIN verifiers must never use the generic teacher read");
   assert(load.includes("if (shouldLoad('teachers'))"), "Each authenticated principal must refresh its authorized offline credential snapshot");
   assert(load.includes('action: "app_offline_login_credentials_read"'), "Offline credentials must use the dedicated authenticated server action");
@@ -491,7 +494,7 @@ Deno.test("cloud sync uses safe teacher and settings projections while preservin
   assert(validator.includes("return snapshot.admin_pin == null"), "Non-general-admin snapshots must never carry the administrator PIN verifier");
   assert(load.includes("buildOfflineCredentialByName(teachersData, offlineCredentialSnapshot, db)"), "Directory refresh must merge only trusted or already-cached verifiers");
   assert(load.includes("mergeOwnTeacherDirectoryRow(teachersData, activeUser, db, offlineCredentialByName)"), "Non-directory readers must preserve other shared-device account caches");
-  const recordMappings = load.slice(load.indexOf("if (shouldLoad('attendance'))"), load.indexOf("mergeDirtyLocalState"));
+  const recordMappings = load.slice(load.indexOf("if (attendanceDelta)"), load.indexOf("mergeDirtyLocalState"));
   assert((recordMappings.match(/date: r\.date_str/g) || []).length === 2, "Attendance and behavior snapshots must both retain their date_str value");
   for (const table of ["teachers", "attendance", "behaviors", "school_settings", "duty_reports"]) {
     assert(!load.includes("fetchAllPaginated('" + table + "', '*')"), "Cloud sync must not fetch unused columns from " + table);
