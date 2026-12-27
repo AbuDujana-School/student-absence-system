@@ -4588,14 +4588,27 @@
           inv1Name:first,inv2Name:second,inv1Key:nameKey(first,record.inv1Key || personKey(record.inv1)),
           inv2Key:nameKey(second,record.inv2Key || personKey(record.inv2))};
       }
-      function duty(item) { return {name:val(item.name),key:nameKey(val(item.name),item.key),periodId:val(item.periodId)}; }
+      function duty(item) {
+        return {name:val(item.name),key:nameKey(val(item.name),item.key),periodId:val(item.periodId),
+          sourceIndexes:Array.isArray(item.sourceIndexes)?item.sourceIndexes.slice():[],
+          subjectKeys:Array.isArray(item.subjectKeys)?item.subjectKeys.slice():[]};
+      }
       sheets.push({date:date,scope:scope,title:title,periodId:periodId,period:period,
         country:'سلطنة عُمان',ministry:'وزارة التعليم',school:'مدرسة أبو دجانة الأنصاري للبنين',range:'(9-12)',term:termLabel(),
         model:{day:model.day,rows:model.rows.map(function (record) { return row(record,false); }),
           specialRows:model.specialRows.map(function (record) { return row(record,true); }),
           reserveTeachers:model.reserveTeachers.map(duty),floorMonitors:model.floorMonitors.map(duty)}});
     });
-    return {sheets:sheets,roster:roster,officialVersion:Number(state.distributionVersion || 0),
+    var floorSubjects = [];
+    try {
+      var floorSnapshot = root.ExamFloorMonitorManagerAPI?.getCandidateSnapshot?.();
+      floorSubjects = (floorSnapshot?.context?.exams || []).map(function(exam) {
+        return {date:val(exam.date),periodId:val(exam.periodId),subjectKey:val(exam.subjectKey),
+          subject:val(exam.subject),periodLabel:val(exam.periodLabel)};
+      });
+    } catch (_) {}
+    return {sheets:sheets,roster:roster,floorSubjects:floorSubjects,
+      officialVersion:Number(state.distributionVersion || 0),
       officialRevision:root.ExamDistributionWorkspace?.revision ?? null,
       canApproveOfficial:root.ExamDistributionWorkspace?.canApplySignaturePreview === true};
   }
@@ -4648,13 +4661,17 @@
   function signatureDraftAssign(sheets,slot,person,assignmentMode) {
     var previous = {name:slot.row[slot.name],key:slot.row[slot.key]};
     if (person.key === previous.key && person.name === previous.name) return false;
-    var matches = person.key && slot.sheet.date ? signatureDraftSlots(sheets,slot.sheet.date).filter(function (other) {
-      return !(other.row === slot.row && other.key === slot.key) && other.row[other.key] === person.key;
+    var isCommitteeSeat = slot.name === 'inv1Name' || slot.name === 'inv2Name';
+    var matches = isCommitteeSeat && person.key && slot.sheet.date ? signatureDraftSlots(sheets,slot.sheet.date).filter(function (other) {
+      return (other.name === 'inv1Name' || other.name === 'inv2Name') &&
+        !(other.row === slot.row && other.key === slot.key) && other.row[other.key] === person.key;
     }) : [];
     // A teacher may legitimately appear twice on one date in different periods.
-    // Prefer the same sheet, then the same period, then the first other duty.
-    var swap = assignmentMode === 'additional' ? null : (matches.find(function (other) { return other.sheet === slot.sheet; }) ||
-      matches.find(function (other) { return other.sheet.periodId === slot.sheet.periodId; }) || matches[0]);
+    // Only committee seats participate in automatic swapping; reserve/floor
+    // entries are independent ledgers and must never steal a committee seat.
+    var swap = !isCommitteeSeat || assignmentMode === 'additional' ? null :
+      (matches.find(function (other) { return other.sheet === slot.sheet; }) ||
+       matches.find(function (other) { return other.sheet.periodId === slot.sheet.periodId; }) || matches[0]);
     if (swap) {
       swap.row[swap.name] = previous.name;
       swap.row[swap.key] = previous.key;
@@ -4779,6 +4796,19 @@
         ? d.select('إذا كان الاسم مكلفاً في اليوم نفسه',[{value:'swap',label:'تبديل الاسمين (الافتراضي)'},
           {value:'additional',label:'إبقاء التكليف السابق وإضافة تكليف لهذه النسخة'}],'swap') : null;
       var selectedKey=row[key]||'';
+      var addingFloor = rows === sheet.model.floorMonitors && !Array.isArray(row.sourceIndexes);
+      var addingReserve = rows === sheet.model.reserveTeachers && !Array.isArray(row.sourceIndexes);
+      var floorSubject = null;
+      if (addingFloor) {
+        var subjectOptions = draft.floorSubjects.filter(function(item) {
+          return item.date === sheet.date && item.periodId === sheet.periodId;
+        });
+        floorSubject = d.select('المادة / مجموعة الاختبار',
+          subjectOptions.map(function(item) {
+            return {value:item.subjectKey,label:item.subject + (item.periodLabel ? ' — ' + item.periodLabel : '')};
+          }), subjectOptions.length === 1 ? subjectOptions[0].subjectKey : '');
+        if (!subjectOptions.length) floorSubject.disabled = true;
+      }
       function options() {
         var query=val(search.value).toLocaleLowerCase('ar');
         list.replaceChildren();
@@ -4805,6 +4835,17 @@
       d.done(function(){
         var typed=val(manual.value), person=list.value==='manual-option'?{name:typed,key:typed?'manual:'+typed:''}:
           (draft.roster.find(function(item){return item.key===list.value;})||{name:'',key:''});
+        if ((addingReserve || addingFloor) && person.key && !/^id:/.test(person.key)) {
+          throw new Error('لا يمكن اعتماد الاسم اليدوي في سجل الاحتياط أو مراقبي الدور من هذه المعاينة؛ اختر معلماً مسجلاً أو استخدم إدارة السجل المستقل.');
+        }
+        if (addingFloor && !val(floorSubject?.value)) {
+          throw new Error('اختر مادة أو مجموعة اختبار لربط مراقب الدور بها.');
+        }
+        if (addingReserve) { row.periodId = sheet.periodId; row.sourceIndexes = []; row.subjectKeys = []; }
+        if (addingFloor) {
+          row.periodId = sheet.periodId; row.sourceIndexes = [];
+          row.subjectKeys = [val(floorSubject.value)]; row.subjectKey = val(floorSubject.value);
+        }
         var additional=assignmentMode && assignmentMode.value==='additional';
         var swapped=signatureDraftAssign(sheets,{sheet:sheet,row:row,name:name,key:key},person,additional?'additional':'swap');
         if(rows&&!rows.includes(row)) rows.push(row);
