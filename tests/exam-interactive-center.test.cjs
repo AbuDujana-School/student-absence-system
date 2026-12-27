@@ -151,3 +151,34 @@ test('cross-date duplicate for the returning teacher uses only an explicitly val
   rules.checkAssignment=(teacher,row)=>teacher.id==='c'&&row.uid==='1'?{reason:'subject conflict'}:{};
   assert.equal(plan(rows,{teacherId:'a',fromUid:'1',fromSlot:'inv1'},'2','inv1',rules).ok,false);
 });
+
+test('standalone dock click guard preserves legacy seat movement and empty-selection clicks',()=>{
+  const editor=fs.readFileSync('exam-command-interactive-editor.js','utf8');
+  const start=editor.indexOf('  function clickHandler(event) {'),end=editor.indexOf('  function changeHandler(event) {',start);
+  assert.ok(start>=0&&end>start);
+  const handler=editor.slice(start,end);
+  const source={fromUid:'a',fromSlot:'inv1',teacherId:'t'};
+  const targetSeat={dataset:{editorUid:'b',editorSlot:'inv2'}};
+  function click({standalone,selection,pool=null}){
+    const calls=[];
+    const event={target:{closest(selector){
+      if(selector==='[data-editor-pool]')return pool?{dataset:{editorPool:pool}}:null;
+      if(selector==='[data-editor-drop="true"]')return targetSeat;
+      if(selector==='[data-editor-teacher]')return {dataset:{editorTeacher:'r'}};
+      return null;
+    }}};
+    vm.runInNewContext(handler+';clickHandler(event);',{
+      event,selected:selection,standaloneCenter:()=>standalone,standaloneBoard:()=>standalone,
+      editorView:'board',currentMode:()=> 'edit',move:(...args)=>calls.push(['move',...args]),
+      chooseSeat:(...args)=>calls.push(['choose',...args]),sendToStorage:(...args)=>calls.push(['hold',...args]),
+      centerMoveToReserve:(...args)=>calls.push(['reserve',...args])
+    });
+    return calls;
+  }
+  assert.deepEqual(click({standalone:false,selection:source}),[['move',source,'b','inv2']]);
+  assert.deepEqual(click({standalone:false,selection:null}),[]);
+  assert.deepEqual(click({standalone:true,selection:null}),[['choose','b','inv2']]);
+  assert.deepEqual(click({standalone:true,selection:source}),[['move',source,'b','inv2']]);
+  assert.deepEqual(click({standalone:true,selection:source,pool:'held'}),[['hold','a','inv1']]);
+  assert.deepEqual(click({standalone:true,selection:source,pool:'unassigned'}),[['reserve',source,'r']]);
+});

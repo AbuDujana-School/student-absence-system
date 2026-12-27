@@ -4821,9 +4821,13 @@ function renderKpis(rows,computed,validationDeferred=false) {
       if(matrixCard){activateMatrixCard(matrixCard);return;}
       if(matrixCell&&selected){activateMatrixTargetCell(matrixCell);return;}
     }
-    const dockPool=standaloneCenter()&&selected?.fromUid&&event.target.closest('[data-editor-pool]');
-    if(dockPool?.dataset.editorPool==='held'){sendToStorage(selected.fromUid,selected.fromSlot);return;}
-    if(dockPool?.dataset.editorPool==='unassigned'){centerMoveToReserve(selected,event.target.closest('[data-editor-teacher]')?.dataset.editorTeacher||'');return;}
+    // The standalone dock is optional; never pass a boolean into DOM lookup.
+    // Preserve the legacy seat-click path when standalone mode is disabled.
+    if(standaloneCenter()&&selected?.fromUid){
+      const dockPool=event.target.closest('[data-editor-pool]');
+      if(dockPool?.dataset.editorPool==='held'){sendToStorage(selected.fromUid,selected.fromSlot);return;}
+      if(dockPool?.dataset.editorPool==='unassigned'){centerMoveToReserve(selected,event.target.closest('[data-editor-teacher]')?.dataset.editorTeacher||'');return;}
+    }
     const seat=event.target.closest('[data-editor-drop="true"]');
     if(seat&&selected&&['proposal','edit'].includes(currentMode()))move(selected,seat.dataset.editorUid,seat.dataset.editorSlot);
     else if(seat&&standaloneBoard()&&currentMode()==='edit')chooseSeat(seat.dataset.editorUid,seat.dataset.editorSlot);
