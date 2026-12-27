@@ -1358,7 +1358,7 @@
       : firstLines * nameLineHeight + 3.0;
     var subjectLines = signatureTextLineCount(record && record.subject || '—', 26.5, 11.8, 600);
     var subjectHeight = subjectLines * (11.8 * 0.35278 * 1.2) + 2.0;
-    var minimum = hasSecondMonitor ? 17.8 : (isSpecial ? 10.0 : 14.3);
+    var minimum = hasSecondMonitor || record.previewMergedMonitor ? 17.8 : (isSpecial ? 10.0 : 14.3);
     var height = Math.max(minimum, nameHeight, subjectHeight, 8.5);
     return Math.ceil(height * 10) / 10;
   }
@@ -1367,7 +1367,7 @@
     var fontSize = compactReserve ? 10 : 11.5;
     var textWidth = compactReserve ? 57 : 117;
     var lines = signatureTextLineCount(item && item.name || '—', textWidth, fontSize, 600);
-    return Math.ceil(Math.max(10.2, lines * (fontSize * 0.35278 * 1.2) + 2.4) * 10) / 10;
+    return Math.ceil(Math.max(17.8, lines * (fontSize * 0.35278 * 1.2) + 2.4) * 10) / 10;
   }
 
   function signaturePartitionRows(items, finalCapacityMm) {
@@ -1566,7 +1566,7 @@
         var rows = group.items.map(function(entry,index) {
           var item = entry.item, rowHeight = entry.height;
           return '<tr class="floor-duty-row reserve-duty-row" style="height:' + rowHeight.toFixed(1) +
-            'mm;min-height:' + rowHeight.toFixed(1) + 'mm" data-reserve-row-height-mm="' +
+            'mm;min-height:' + rowHeight.toFixed(1) + 'mm;--sig-duty-row-height:' + rowHeight.toFixed(1) + 'mm" data-reserve-row-height-mm="' +
             rowHeight.toFixed(1) + '"><td class="floor-index"><bdi dir="ltr">' + (item.serial || (index + 1)) +
             '</bdi></td><td class="floor-name"' + editAttr('reserve',item.previewIndex) + '>' + esc(item.name) +
             '</td><td class="floor-signature"></td></tr>';
@@ -1590,7 +1590,7 @@
       var rows = items.map(function(item, index) {
         var rowHeight = heights[index] || item.minHeight;
         return '<tr class="floor-duty-row" style="height:' + rowHeight.toFixed(1) +
-          'mm;min-height:' + rowHeight.toFixed(1) + 'mm" data-floor-row-height-mm="' +
+          'mm;min-height:' + rowHeight.toFixed(1) + 'mm;--sig-duty-row-height:' + rowHeight.toFixed(1) + 'mm" data-floor-row-height-mm="' +
           rowHeight.toFixed(1) + '"><td class="floor-index"><bdi dir="ltr">' + item.serial +
           '</bdi></td><td class="floor-name"' + editAttr('floor',item.previewIndex) + '>' + esc(item.name) +
           '</td><td class="floor-signature"></td></tr>';
@@ -2169,7 +2169,7 @@
         signatureWordCell(signatureWordParagraph(gradeText, {
           size:12, bold:true, color:'1B365D', align:'center', rtl:false, font:'Noto Kufi Arabic', lineSpacing:270
         }), widths[1], { shading:rowFill, vAlign:'center', margins:{ top:35, bottom:35, start:25, end:25 } }),
-        signatureWordCell(signatureWordParagraph(signatureWordText(subject) || '—', {
+        signatureWordCell(signatureWordParagraph(signatureWordText(subject), {
           size:11.8, bold:false, color:'0F172A', align:'center', font:'Noto Sans Arabic', lineSpacing:270
         }), widths[2], { shading:rowFill, vAlign:'center', margins:{ top:40, bottom:40, start:45, end:45 } }),
         signatureWordTextCell(names, widths[3], { size:12.2, align:'right', shading:rowFill,
@@ -2212,7 +2212,7 @@
     Array.from(source.querySelectorAll('tbody tr')).forEach(function (row, index) {
       var cells = Array.from(row.children);
       var rowHeight = Number(row.getAttribute('data-reserve-row-height-mm') ||
-        row.getAttribute('data-floor-row-height-mm') || 10.2);
+        row.getAttribute('data-floor-row-height-mm') || 17.8);
       var fill = index % 2 ? 'F4F6FA' : 'FFFFFF';
       rows.push(signatureWordRow([
         signatureWordCell(signatureWordParagraph(signatureWordText(cells[0]), {
@@ -3738,6 +3738,7 @@
       '#'+ROOT_ID+' .os-page .floor-duty-table .floor-index{width:8%!important;text-align:center!important;font-family:"Noto Kufi Arabic","Cairo","Noto Sans Arabic",sans-serif!important;font-size:11.2pt!important;font-weight:600!important;color:#1B365D!important;}',
       '#'+ROOT_ID+' .os-page .floor-duty-table .floor-name{width:66%!important;padding:1mm 3mm!important;text-align:right!important;font-family:"Noto Sans Arabic",sans-serif!important;font-size:11.5pt!important;font-weight:600!important;line-height:1.18!important;color:#0F172A!important;white-space:normal!important;overflow-wrap:anywhere!important;}',
       '#'+ROOT_ID+' .os-page .floor-duty-table .floor-signature{width:26%!important;}',
+      '#'+ROOT_ID+' .os-page .floor-duty-table tr.floor-duty-row,#'+ROOT_ID+' .os-page .floor-duty-table tr.floor-duty-row>td{height:var(--sig-duty-row-height,17.8mm)!important;min-height:var(--sig-duty-row-height,17.8mm)!important;}',
       '#'+ROOT_ID+' .os-page .os-approvals{display:none!important;}#'+ROOT_ID+' .os-page .sig-daily-stats{display:none!important;}',
       '@media print{#'+ROOT_ID+' .os-page{width:190mm!important;height:279mm!important;min-height:279mm!important;max-height:279mm!important;margin:0!important;padding:0!important;box-shadow:none!important;overflow:hidden!important;break-after:page!important;page-break-after:always!important;}#'+ROOT_ID+' .os-page:last-child{break-after:auto!important;page-break-after:auto!important;}}',
       '#'+ROOT_ID+' .oh-table td.oh-correction-day,#'+ROOT_ID+' .oh-table td.oh-duty-day.has-correction,#'+ROOT_ID+' .oh-table td.oh-mixed-duty-day.has-correction{background:#dcfce7!important;background-color:#dcfce7!important;background-image:linear-gradient(#dcfce7,#dcfce7)!important;box-shadow:inset 0 0 0 9999px #dcfce7!important;border:1px solid #16a34a!important;border-right:1.2mm solid #16a34a!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;}',
@@ -4589,6 +4590,27 @@
     });
     return slots;
   }
+  // Remove a seat from the print-only projection, retaining the other
+  // person's identity and the combined signing area. A sole seat stays
+  // available as a blank, editable slot rather than deleting its committee.
+  function signatureDraftRemoveMonitor(row, position) {
+    if (!row || (position !== 1 && position !== 2)) return false;
+    if (row.requiredMonitorCount === 2) {
+      if (position === 1) {
+        row.inv1Name = row.inv2Name;
+        row.inv1Key = row.inv2Key;
+      }
+      row.inv2Name = '';
+      row.inv2Key = '';
+      row.requiredMonitorCount = 1;
+      row.previewMergedMonitor = true;
+      return true;
+    }
+    if (position !== 1) return false;
+    row.inv1Name = '';
+    row.inv1Key = '';
+    return true;
+  }
   function signatureDraftAssign(sheets,slot,person) {
     var previous = {name:slot.row[slot.name],key:slot.row[slot.key]};
     if (person.key === previous.key && person.name === previous.name) return false;
@@ -4700,7 +4722,10 @@
         remember();rows.splice(rows.indexOf(row),1);panel.hidden=true;render('حُذفت اللجنة من نسخة الطباعة فقط.');
       });
       d.done(function(){row.committeeNum=val(number.value);if(grade)row.previewGrade=val(grade.value);if(subject)row.subject=val(subject.value);
-        row.requiredMonitorCount=Number(count.value);if(row.requiredMonitorCount===1){row.inv2Name='';row.inv2Key='';}if(!rows.includes(row))rows.push(row);});
+        var requestedCount=Number(count.value);
+        if(requestedCount===1 && row.requiredMonitorCount===2) signatureDraftRemoveMonitor(row,2);
+        else if(requestedCount===2){row.requiredMonitorCount=2;delete row.previewMergedMonitor;}
+        if(!rows.includes(row))rows.push(row);});
     }
     function editName(sheet,row,name,key,rows) {
       var d=dialog('اختيار اسم المراقب');
@@ -4721,7 +4746,17 @@
       if(selectedKey&&!draft.roster.some(function(person){return person.key===selectedKey;})){selectedKey='manual-option';manual.value=row[name]||'';}
       options();search.addEventListener('input',options);
       list.addEventListener('change',function(){selectedKey=list.value;manual.disabled=selectedKey!=='manual-option';if(!manual.disabled)manual.focus();});
-      if(rows&&rows.includes(row))button('حذف الاسم والخانة',d.actions,function(){remember();rows.splice(rows.indexOf(row),1);panel.hidden=true;render();});
+      if(rows&&rows.includes(row))button('حذف الاسم والخانة',d.actions,function(){remember();rows.splice(rows.indexOf(row),1);panel.hidden=true;render('حُذف الاسم من نسخة الطباعة فقط.');});
+      if(!rows && (name==='inv1Name'||name==='inv2Name')) {
+        button(row.requiredMonitorCount===2?'حذف المراقب ودمج الخانتين':'حذف الاسم وإبقاء الخانة فارغة',d.actions,function(){
+          remember();signatureDraftRemoveMonitor(row,name==='inv1Name'?1:2);
+          panel.hidden=true;render('تم حذف المراقب من نسخة الطباعة فقط.');
+        });
+        if(row.requiredMonitorCount===1) button('إضافة خانة مراقب ثانٍ',d.actions,function(){
+          remember();row.requiredMonitorCount=2;delete row.previewMergedMonitor;
+          panel.hidden=true;render('أُضيفت خانة مراقب ثانٍ فارغة.');
+        });
+      }
       d.done(function(){
         var typed=val(manual.value), person=list.value==='manual-option'?{name:typed,key:typed?'manual:'+typed:''}:
           (draft.roster.find(function(item){return item.key===list.value;})||{name:'',key:''});
@@ -4733,6 +4768,20 @@
     function newCommittee(sheet) {
       committee(sheet,sheet.model.rows,{committeeNum:'',previewGrade:'',subject:'',requiredMonitorCount:2,inv1Name:'',inv2Name:'',inv1Key:'',inv2Key:''},false);
     }
+    button('تحميل Word المعدّل',toolbar,function(){
+      panel.hidden=true;
+      try {
+        // Export exactly the current rendered draft, not a fresh cloud snapshot.
+        var bytes=createSignatureDocx(printable.innerHTML);
+        var blob=new popup.Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+        var url=popup.URL.createObjectURL(blob);
+        var link=element('a',null,doc.body);
+        link.href=url;link.download='كشف المراقبة اليومي_معدّل.docx';
+        link.style.display='none';link.click();link.remove();
+        root.setTimeout(function(){popup.URL.revokeObjectURL(url);},60000);
+        status.textContent='تم تجهيز ملف Word بالتعديلات الحالية.';
+      } catch(error) { status.textContent='تعذر إنشاء ملف Word: '+val(error&&error.message||error); }
+    });
     button('بيانات الكشف',toolbar,function(){if(current())headers(current());});
     button('إضافة لجنة',toolbar,function(){if(current())newCommittee(current());});
     button('إضافة احتياط',toolbar,function(){var sheet=current();if(sheet)editName(sheet,{name:'',key:''},'name','key',sheet.model.reserveTeachers);});
