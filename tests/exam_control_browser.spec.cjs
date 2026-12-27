@@ -26970,7 +26970,6 @@ test("daily signature preview atomically approves special-committee seat edits a
   };
   const calls = await openExam(page,{role:"admin",payload,workspaceMode:false});
   await expectExamBootComplete(page);
-  const saveCallsBefore = calls.filter(call=>call.action==="save_state").length;
   const before = await page.evaluate(() => ({
     version:Number(state.distributionVersion||0),
     revision:window.ExamDistributionWorkspace.revision,
@@ -27070,6 +27069,7 @@ test("daily signature approval fully restores official state when the mandatory 
   };
   const calls = await openExam(page,{role:"admin",payload,workspaceMode:false});
   await expectExamBootComplete(page);
+  const saveCallsBefore = calls.filter(call=>call.action==="save_state").length;
   const before = await page.evaluate(() => ({
     version:Number(state.distributionVersion||0),
     assignments:state.assignments.map(item=>({
