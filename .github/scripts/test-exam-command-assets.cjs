@@ -288,6 +288,9 @@ assert.ok(specialCommittee.includes("function planSignaturePreviewChanges") &&
   html.includes("specialManager.planSignaturePreviewChanges") &&
   html.includes("specialManager.stageSignaturePreviewChanges"),
   'Special-committee signature edits must be staged only after the independent duty validator succeeds and inside the shared official approval transaction');
+assert.ok(specialCommittee.includes("typeof expectedBaseSignature !== 'string' || !expectedBaseSignature") &&
+  specialCommittee.includes("plan.baseSignature !== expectedBaseSignature"),
+  'Special-committee staging must require the same non-empty baseline signature produced by the immediately validated plan');
 assert.ok(specialCommittee.includes("Number(after.requiredMonitorCount) !== Number(current.monitorCount)") &&
   specialCommittee.includes("يمكن اعتماد تغيير أسماء مراقبي اللجنة الخاصة فقط"),
   'Official signature approval must reject special committee seat-count and structural edits that are not part of the supported transaction');
