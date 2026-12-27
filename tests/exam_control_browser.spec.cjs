@@ -27093,7 +27093,7 @@ test("daily signature approval fully restores official state when the mandatory 
 
   await specialSlot.click();
   let editor = popup.locator("#signature-editor");
-  await editor.locator("select[size]").selectOption("id:duty-swap-teacher-7");
+  await editor.locator("select[size]").selectOption("id:duty-swap-teacher-5");
   await editor.getByRole("button",{name:"تطبيق",exact:true}).click();
 
   await reserve.click();
