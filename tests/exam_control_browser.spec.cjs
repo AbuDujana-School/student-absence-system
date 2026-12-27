@@ -27035,6 +27035,114 @@ test("daily signature preview atomically approves special-committee seat edits a
   await verifyPopup.close();
 });
 
+test("daily signature approval fully restores official state when the mandatory local checkpoint fails", async ({page}) => {
+  test.setTimeout(120000);
+  const date = "2026/12/20";
+  const payload = buildDutySwapFixture();
+  payload.monitorCountByStageDate = { "grade9|2026/12/20":1, "grade9|2026/12/21":1 };
+  payload.monitorNationalityByStageDate = {};
+  payload.distributionDirty = false;
+  payload.assignments = [
+    {uid:"duty-day-one_c1",inv1Id:"duty-swap-teacher-1",inv2Id:null},
+    {uid:"duty-day-two_c1",inv1Id:"duty-swap-teacher-3",inv2Id:null}
+  ];
+  payload.reserveTeacherAssignments = [{
+    date,periodId:"1",teacherId:"duty-swap-teacher-4",
+    displayName:"معلم تبديل 4",manualOnly:false
+  }];
+  payload.floorMonitorAssignments = [{
+    date,periodId:"1",subjectKey:"اختبار أول",teacherId:"duty-swap-teacher-5"
+  }];
+  payload.specialCommittee = {
+    enabled:true,
+    monitorCount:1,
+    stageIds:["grade9"],
+    assignments:[{
+      uid:"special_20261220_grade9_480_600",
+      date,day:"الأحد",start:"08:00",end:"10:00",
+      startMin:480,endMin:600,actualMinutes:120,hours:2,
+      segments:[{startMin:480,endMin:600,start:"08:00",end:"10:00"}],
+      periodId:"special-session",stageIds:["grade9"],
+      inv1Id:"duty-swap-teacher-6",inv2Id:"",
+      inv1Manual:true,inv2Manual:false
+    }]
+  };
+  const calls = await openExam(page,{role:"admin",payload,workspaceMode:false});
+  await expectExamBootComplete(page);
+  const before = await page.evaluate(() => ({
+    version:Number(state.distributionVersion||0),
+    assignments:state.assignments.map(item=>({
+      uid:item.uid,inv1Id:item.inv1?.id||item.inv1Id||"",inv2Id:item.inv2?.id||item.inv2Id||""
+    })),
+    specialId:state.specialCommittee.assignments[0]?.inv1Id||"",
+    reserve:state.reserveTeacherAssignments.map(item=>({...item})),
+    floor:state.floorMonitorAssignments.map(item=>({...item}))
+  }));
+
+  await page.locator("#btn-print-menu").click();
+  await page.locator("#official-print-date-mode").selectOption("single");
+  await page.evaluate(() => window.ExamOfficialPrintCenter.refreshDateOptions());
+  await page.locator('[data-wa-date="2026/12/20"]').click();
+  const popupPromise = page.waitForEvent("popup");
+  await page.locator('[data-official-preview-kind="signature"]').click();
+  const popup = await popupPromise;
+  const specialSlot = popup.locator('[data-sig-field="special1"][data-sig-sheet="0"][data-sig-index="0"]');
+  const reserve = popup.locator('[data-sig-field="reserve"][data-sig-sheet="0"][data-sig-index="0"]');
+  const floor = popup.locator('[data-sig-field="floor"][data-sig-sheet="0"][data-sig-index="0"]');
+
+  await specialSlot.click();
+  let editor = popup.locator("#signature-editor");
+  await editor.locator("select[size]").selectOption("id:duty-swap-teacher-7");
+  await editor.getByRole("button",{name:"تطبيق",exact:true}).click();
+
+  await reserve.click();
+  editor = popup.locator("#signature-editor");
+  await editor.locator("select[size]").selectOption("id:duty-swap-teacher-6");
+  await editor.getByRole("button",{name:"تطبيق",exact:true}).click();
+
+  await floor.click();
+  editor = popup.locator("#signature-editor");
+  await editor.locator("select[size]").selectOption("id:duty-swap-teacher-7");
+  await editor.getByRole("button",{name:"تطبيق",exact:true}).click();
+
+  popup.on("dialog",async dialog=>{
+    if(dialog.type()==="prompt") await dialog.accept("اختبار استعادة النسخة الرسمية عند فشل الحفظ المحلي");
+    else if(dialog.type()==="confirm") await dialog.accept();
+    else await dialog.dismiss();
+  });
+  await page.evaluate(() => {
+    window.__originalStorageSaveForSignatureFailure = StorageManager.save.bind(StorageManager);
+    StorageManager.save = () => false;
+  });
+  await popup.locator("#signature-approve-official").click();
+  await expect(popup.locator("#signature-edit-status"))
+    .toContainText("تعذر حفظ نقطة الاسترداد المحلية");
+
+  const after = await page.evaluate(() => ({
+    version:Number(state.distributionVersion||0),
+    assignments:state.assignments.map(item=>({
+      uid:item.uid,inv1Id:item.inv1?.id||item.inv1Id||"",inv2Id:item.inv2?.id||item.inv2Id||""
+    })),
+    specialId:state.specialCommittee.assignments[0]?.inv1Id||"",
+    reserve:state.reserveTeacherAssignments.map(item=>({...item})),
+    floor:state.floorMonitorAssignments.map(item=>({...item}))
+  }));
+  expect(after.version).toBe(before.version);
+  expect(after.assignments).toEqual(before.assignments);
+  expect(after.specialId).toBe(before.specialId);
+  expect(after.reserve).toEqual(before.reserve);
+  expect(after.floor).toEqual(before.floor);
+  expect(calls.filter(call=>call.action==="save_state").length).toBe(0);
+
+  await page.evaluate(() => {
+    if (window.__originalStorageSaveForSignatureFailure) {
+      StorageManager.save = window.__originalStorageSaveForSignatureFailure;
+      delete window.__originalStorageSaveForSignatureFailure;
+    }
+  });
+  await popup.close();
+});
+
 test("daily signature approval rejects a special-committee teacher who still has an overlapping ordinary duty", async ({page}) => {
   test.setTimeout(120000);
   const payload = buildDutySwapFixture();
