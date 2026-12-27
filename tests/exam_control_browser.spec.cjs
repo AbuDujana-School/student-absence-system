@@ -26903,6 +26903,8 @@ test.describe("mobile daily signature preview from home viewer route", () => {
           };
         });
         console.log("mobile signature: field geometry", JSON.stringify(fieldGeometry));
+        expect(fieldGeometry.element.x).toBeGreaterThanOrEqual(0);
+        expect(fieldGeometry.element.right).toBeLessThanOrEqual(fieldGeometry.viewport.innerWidth);
         await slot.tap({timeout:15000});
         const editor = popup.locator("#signature-editor");
         await expect(editor).toBeVisible();
