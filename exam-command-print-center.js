@@ -4897,6 +4897,8 @@
           draft.officialVersion = Number(result.distributionVersion || draft.officialVersion);
           draft.officialRevision = Number(result.revision || draft.officialRevision);
           status.textContent = 'تم الاعتماد رسمياً. اللجان المحدّثة: ' + result.changedCommitteeCount +
+            ' • الاحتياط: ' + Number(result.changedReserveCount || 0) +
+            ' • مراقبو الدور: ' + Number(result.changedFloorCount || 0) +
             ' • إصدار التوزيع: ' + draft.officialVersion + ' • المزامنة مؤكدة.';
           approvalButton.disabled = true;
           approvalButton.textContent = 'تم الاعتماد رسمياً';
