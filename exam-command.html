@@ -1202,6 +1202,11 @@
             <small>إدارة الإعدادات من مكان موحد</small>
           </button>
         </div>
+        <button id="edm-home-interactive" type="button" class="edm-center-entry hidden" disabled aria-label="التعديل التفاعلي — فتح تبويب مستقل">
+          <span class="edm-center-entry-icon" aria-hidden="true">⇄</span>
+          <span><strong>التعديل التفاعلي</strong><small>جميع اللجان والأيام والفترات في تبويب مستقل</small></span>
+          <span class="edm-center-entry-arrow" aria-hidden="true">↗</span>
+        </button>
       </section>
 
       <div id="edm-main-view" class="edm-main-view hidden">
@@ -1361,16 +1366,18 @@
 <script src="./exam-command-results-view.js?v=20261216-committee-overrides-1"></script>
 <script src="./exam-command-management-view.js?v=20261219-teacher-release-groups-2"></script>
 <script src="./exam-command-dialog-views.js?v=20261217-cross-day-exchange-2"></script>
-<script src="./exam-command-cloud.js?v=20261226-conditional-revision-1"></script>
+<script src="./exam-command-cloud.js?v=20261227-interactive-center-1"></script>
 <script src="./exam-command-distribution-manager.js?v=20261221-daily-free-candidates-1"></script>
 <script src="./exam-command-assignment-movement-engine.js?v=20261222-cross-duty-rotation-1"></script>
-<script src="./exam-command-interactive-editor.js?v=20261222-cross-duty-rotation-2"></script>
+<script src="./exam-command-interactive-editor.js?v=20261227-interactive-center-1"></script>
 <script src="./exam-command-special-committee.js?v=20261218-special-session-overlap-3"></script>
 <script src="./exam-command-floor-monitor-manager.js?v=20261224-floor-monitor-reserve-checklist-1"></script>
 <script src="./exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1"></script>
 <script src="./exam-command-print-gates.js?v=20261214-unconditional-print-2"></script>
 <script src="./assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1"></script>
 <script src="./exam-command-print-center.js?v=20261227-signature-preview-editor-2"></script>
+<script src="./exam-interactive-center.js?v=20261227-center-1"></script>
+<link rel="stylesheet" href="./exam-interactive-center.css?v=20261227-center-1">
 <script>
     // =========================================================================
     // MODULE 3: Application State & Storage Manager
@@ -3342,6 +3349,7 @@
         'اعتماد رسمي محفوظ سحابياً؛ تعذر تحديث النسخة المحلية', localSaved ? 'good':'bad');
       renderExamDistributionWorkspace();
       if (typeof renderAll === 'function') renderAll();
+      window.ExamInteractiveCenter?.announceOfficialRevision(examCloudRevision);
       return {ok:true,revision:examCloudRevision,localSaved,committedMode};
     }
 
@@ -5251,6 +5259,10 @@
         const reason = 'لا يمكن اعتماد التوزيع وفي صندوق الحفظ المؤقت '+count+' معلماً لم يُعد إسنادهم. أعد كل معلم إلى تكليف مناسب أو أخرج اسمه من قائمة الحفظ قبل الاعتماد.';
         showToast(reason, 'error');
         return {ok:false,reason,temporaryHeldTeachers:count};
+      }
+      if (window.ExamInteractiveCenter?.isStandalone() === true &&
+          window.ExamInteractiveAssignmentEditor?.validateStandaloneApproval?.() !== true) {
+        return {ok:false,reason:'interactive_center_conflicts'};
       }
       if (state.distributionDirty === true) {
         const reason = 'تغير الجدول أو دليل المعلمين أو القيود الأساسية. لا يمكن اعتماد تعديل موضعي على توزيع لم يعد مطابقاً لمدخلاته؛ ابدأ توزيعاً جديداً.';
