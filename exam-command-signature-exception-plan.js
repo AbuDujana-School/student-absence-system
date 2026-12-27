@@ -236,7 +236,9 @@
           confirmSeatCount:result.requiredMonitorCount!==count});
       }
     }
-    if (!changes.length) return reject('لا توجد تغييرات رسمية في اللجان الحالية.');
+    // An empty committee change set is valid here because reserve/floor
+    // ledger edits are collected by the companion source-indexed adapter.
+    // The authoritative caller must still reject a completely empty package.
 
     // "Keep the previous duty and add this one" in the preview is an explicit
     // administrative request. Convert it to an exact same-day committee group;
