@@ -962,13 +962,6 @@ async function bootExamCloud() {
     const cloud = await examControlRequest('get_state');
     examCloudRevision = Number(cloud.revision) || 0;
     if (standaloneInteractive) {
-      const local = readExamLocalCache();
-      // Opening a second tab is read-only. Resolve any unsynchronized local
-      // recovery from the ordinary control page before entering this center.
-      if (local?.payload && canonicalExamJson(local.payload) !== canonicalExamJson(cloud.payload)) {
-        examCloudAccess = null;
-        throw new Error('توجد نسخة محلية مختلفة عن النسخة السحابية. عُد إلى الكنترول الرئيسي للمراجعة والمزامنة قبل فتح مركز التعديل.');
-      }
       if (!cloud.payload || Number(cloud.payload.schemaVersion) < 7) {
         examCloudAccess = null;
         throw new Error('لا يوجد توزيع سحابي حديث صالح للعرض. راجع الكنترول الرئيسي أولاً.');
@@ -1009,7 +1002,18 @@ async function bootExamCloud() {
           canonicalExamJson(localOfficial) === canonicalExamJson(cloudOfficial);
         const sameFullPayload = !!cloud.payload &&
           canonicalExamJson(localCache.payload) === canonicalExamJson(cloud.payload);
-        if (sameFullPayload) {
+        if (standaloneInteractive && !sameFullPayload) {
+          // The standalone tab must never promote a local recovery draft.
+          // Preserve divergent data durably before replacing the shared cache.
+          preserveExamLocalBackup(localCache);
+          const preserved = readExamQuarantinedLocalBackups().some(item =>
+            canonicalExamJson(item) === canonicalExamJson(localCache));
+          if (!preserved || !writeExamLocalCache(cloud.payload, examCloudRevision)) {
+            examCloudAccess = null;
+            throw new Error('تعذر تأمين نسخة الاسترداد المحلية. نزّلها من الكنترول الرئيسي قبل فتح مركز التعديل.');
+          }
+          showToast('فتحنا أحدث نسخة سحابية وحفظنا النسخة المحلية المختلفة للاسترداد دون اعتمادها.', 'warning');
+        } else if (sameFullPayload) {
           writeExamLocalCache(cloud.payload, examCloudRevision);
         } else if (localCache.cacheVersion === 1 &&
             localCache.baseRevision === examCloudRevision && sameOfficial &&

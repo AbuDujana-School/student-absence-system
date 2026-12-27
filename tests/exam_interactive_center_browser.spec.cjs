@@ -207,3 +207,23 @@ test('correction releases are blocked before movement and during final approval'
   await report.locator('.exam-center-conflict-list button').first().click();await expect(seat(2)).toHaveClass(/interactive-blocked/);
   expect(actions.saves).toHaveLength(0);
 });
+
+test('standalone opens authoritative cloud with divergent local recovery and never uploads it',async({page,context})=>{
+  const actions=await isolated(context);
+  await page.goto(app,{waitUntil:'domcontentloaded'});
+  await expect(page.locator('body')).not.toHaveClass(/exam-booting/,{timeout:20000});
+  const local=await page.evaluate(()=>{
+    const payload=StorageManager.serialize();
+    payload.officialSnapshot.assignments[0].inv1Id='test-center-8';
+    const cache={cacheVersion:1,baseRevision:3,savedAt:'2026-12-26T00:00:00Z',payload};
+    localStorage.setItem('exam_control_local_cache_v1',JSON.stringify(cache));
+    return cache;
+  });
+  await page.goto(app+'&interactive=1',{waitUntil:'domcontentloaded'});
+  const matrix=page.locator('.exam-interactive-committee-matrix');
+  await expect(matrix).toBeVisible({timeout:20000});
+  await expect(matrix.locator('[data-editor-uid="center-exam-0_c1"][data-editor-slot="inv1"]')).toContainText('معلم اختباري 0');
+  const recovery=await page.evaluate(()=>JSON.parse(localStorage.getItem('exam_control_local_quarantined_cache_v1')).snapshots);
+  expect(recovery).toContainEqual(local);
+  expect(actions.every(action=>['get_access','get_state'].includes(action))).toBe(true);
+});
