@@ -4786,7 +4786,7 @@
     if (draft.canApproveOfficial === true) {
       var approvalButton = button('اعتماد التعديلات داخل النظام',toolbar,async function(){
         if (printing || !root.ExamDistributionWorkspace ||
-            typeof root.ExamDistributionWorkspace.approveSignaturePreview !== 'function') return;
+            typeof root.ExamDistributionWorkspace.applySignaturePreview !== 'function') return;
         var reason = popup.prompt('اكتب سبب الاعتماد الإداري. سيظهر السبب في سجل عمليات الكنترول.','اعتذار مراقب / تعديل تكليف');
         if (!reason || !String(reason).trim()) return;
         if (!popup.confirm('سيُحفظ هذا التعديل في التوزيع الرسمي، وستتحدث الإحصائيات والكشوفات المرتبطة. هل تؤكد الاعتماد؟')) return;
@@ -4795,7 +4795,7 @@
         approvalButton.textContent = 'جارٍ التحقق والاعتماد...';
         status.textContent = 'يُفحص التوزيع والتعارضات والصلاحية ثم يُرسل الاعتماد عبر المزامنة الرسمية.';
         try {
-          var result = await root.ExamDistributionWorkspace.approveSignaturePreview({
+          var result = await root.ExamDistributionWorkspace.applySignaturePreview({
             originalSheets:JSON.parse(original),
             editedSheets:JSON.parse(JSON.stringify(sheets)),
             officialVersion:draft.officialVersion,
