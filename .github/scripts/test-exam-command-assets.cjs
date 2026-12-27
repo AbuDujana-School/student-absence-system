@@ -195,7 +195,7 @@ assert.ok(officialPrintCenter.includes("var pdfEngineUrl = new URL('./assets/ven
   !officialPrintCenter.includes("function writePdfFrameFallback()") &&
   !officialPrintCenter.includes("left:-12000px"),
   'Official PDF rendering must run the local engine against the visible standalone preview document, not a hidden iframe');
-const specialCommitteeScriptHref = './exam-command-special-committee.js?v=20261218-special-session-overlap-3';
+const specialCommitteeScriptHref = './exam-command-special-committee.js?v=20261227-signature-special-approval-1';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.match(html, /function recomputeDerivedState\(options = \{\}\)[\s\S]*?skipRecommendationOptimization: options\.skipReleaseOptimization === true/,
@@ -282,6 +282,12 @@ assert.ok(html.includes('sharedMonitoringGroups: state.sharedMonitoringGroups') 
 assert.ok(managementView.includes('window.ExamSpecialCommittee?.render?.()') &&
   specialCommittee.includes('directory().map(teacher =>'),
   'Every teacher-directory refresh must immediately refresh the saved special-committee teacher selectors');
+assert.ok(specialCommittee.includes("function planSignaturePreviewChanges") &&
+  specialCommittee.includes("function stageSignaturePreviewChanges") &&
+  specialCommittee.includes("validationIssue(teacher,change.event,change.slot,plannedRecords)") &&
+  html.includes("specialManager.planSignaturePreviewChanges") &&
+  html.includes("specialManager.stageSignaturePreviewChanges"),
+  'Special-committee signature edits must be staged only after the independent duty validator succeeds and inside the shared official approval transaction');
 assert.ok(specialCommittee.includes("function hasRegularDutyConflict") &&
   specialCommittee.includes("function hasFloorDutyConflict") &&
   specialCommittee.includes("function hasSpecialDutyConflict") &&
