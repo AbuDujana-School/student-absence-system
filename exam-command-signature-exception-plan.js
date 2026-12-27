@@ -203,10 +203,10 @@
           headerKeys.some(key=>before[key]!==after[key]) ||
           before.model.day!==after.model.day)
         return reject('تعديلات عنوان الكشف أو التاريخ أو الفترة تبقى للطباعة في هذه المرحلة.');
-      for (const field of ['specialRows','reserveTeachers','floorMonitors']) {
-        if (JSON.stringify(before.model[field])!==JSON.stringify(after.model[field]))
-          return reject('تعديل سجلات اللجنة الخاصة أو الاحتياط أو الدور يحتاج مسار الاعتماد الخاص بها.');
-      }
+      if (JSON.stringify(before.model.specialRows)!==JSON.stringify(after.model.specialRows))
+        return reject('تعديلات اللجنة الخاصة أو إضافة لجان طارئة لم تُربط بعد بمسار اعتمادها الرسمي. لم نحفظ أي جزء من المعاينة.');
+      // Reserve and floor-monitor rows are planned by the separate,
+      // source-indexed ledger adapter. Do not treat print labels as identities.
       const original = before.model.rows, edited = after.model.rows;
       if (!Array.isArray(original)||!Array.isArray(edited)||original.length!==edited.length)
         return reject('استحداث أو حذف لجنة يحتاج مسار اعتماد اللجان الطارئة.');
