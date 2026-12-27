@@ -1,0 +1,91 @@
+const {test,expect}=require('@playwright/test');
+const fs=require('node:fs');
+const path=require('node:path');
+const root=path.resolve(__dirname,'..');
+const origin='https://abudujana-school.github.io';
+const base='/student-absence-system/';
+const app=origin+base+'exam-command.html?mode=admin';
+test.use({serviceWorkers:'block'});
+function fixture(){
+  const roster=Array.from({length:10},(_,i)=>({id:'test-center-'+i,name:'معلم اختباري '+i,nat:i%2?'وافد':'عماني',subject:'أخصائي',directoryGroup:'specialists',excludedDates:[]}));
+  const makeExam=(i,date,period,start,end,startMin,endMin)=>({id:'center-exam-'+i,stageId:'grade9',grade:'تاسع',day:'يوم اختبار',date,periodId:period,start,end,startMin,endMin,hours:(endMin-startMin)/60,subject:'مادة اختبار '+i,subjKeys:['مادة اختبار '+i]});
+  return {schemaVersion:7,examStages:[{id:'grade9',label:'تاسع',sections:1,committeeNumbers:[1],sortOrder:9,tone:'grade9'}],
+    examSchedule:[makeExam(0,'2026/12/24','1','08:00','10:00',480,600),makeExam(1,'2026/12/24','2','11:00','13:00',660,780),makeExam(2,'2026/12/27','1','08:00','10:00',480,600)],
+    teachers:{omani:roster.filter(t=>t.nat==='عماني'),expat:roster.filter(t=>t.nat==='وافد')},
+    monitorCountByStageDate:{},floorMonitorAssignments:[],reserveTeacherAssignments:[],g11Selection:{},g11CommitteeSubjects:{},
+    enableGradingRelease:false,isDemoMode:false,distributionDirty:false,distributionVersion:3,lastDistributedAt:'2026-12-10T06:00:00.000Z',lockedCommittees:{},auditLog:[],
+    assignments:[0,1,2].map(i=>({uid:'center-exam-'+i+'_c1',inv1Id:'test-center-'+(i*2),inv2Id:null}))};
+}
+async function isolated(context,{admin=true,memoryOnly=false}={}){
+  const actions=[],payload=fixture(),token='a'.repeat(64);
+  await context.addInitScript(({token,memoryOnly})=>{
+    const standalone=new URLSearchParams(location.search).get('interactive')==='1';
+    if(!standalone){
+      if(memoryOnly)window.getExamControlSessionToken=()=>token;
+      else sessionStorage.setItem('abuDujana_appSession',token);
+    }
+    const addStyle=()=>{const style=document.createElement('style');style.textContent='.hidden{display:none!important}';document.documentElement.appendChild(style)};
+    if(document.documentElement)addStyle();else document.addEventListener('DOMContentLoaded',addStyle,{once:true});
+  },{token,memoryOnly});
+  await context.route('**/*',async route=>{
+    const request=route.request(),url=new URL(request.url());
+    if(url.origin===origin&&url.pathname.startsWith(base)){
+      const file=path.resolve(root,url.pathname.slice(base.length));
+      if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile())return route.fulfill({status:404,body:'Not found'});
+      const ext=path.extname(file);
+      const contentType=({'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.woff2':'font/woff2'})[ext]||'application/octet-stream';
+      return route.fulfill({status:200,contentType,body:fs.readFileSync(file)});
+    }
+    if(url.pathname.endsWith('/functions/v1/exam-control')){
+      const headers={'access-control-allow-origin':'*','access-control-allow-methods':'POST, OPTIONS','access-control-allow-headers':'authorization, apikey, content-type, x-app-session'};
+      if(request.method()==='OPTIONS')return route.fulfill({status:204,headers,body:''});
+      const action=request.postDataJSON()?.action;
+      actions.push(action);
+      const access={can_view:true,can_manage:true,is_general_admin:admin,principal:{type:admin?'admin':'teacher',name:'حساب اختباري'}};
+      if(action==='get_access')return route.fulfill({status:200,headers,json:access});
+      if(action==='get_state')return route.fulfill({status:200,headers,json:{...access,payload,revision:4,updated_at:'2026-12-09T00:00:00.000Z'}});
+      return route.fulfill({status:403,headers,json:{error:'Unexpected write in isolated open-only test'}});
+    }
+    // The test must never fall through to the live school or CDN.
+    return route.fulfill({status:200,contentType:'application/javascript',body:''});
+  });
+  return actions;
+}
+for(const memoryOnly of [false,true]){
+  test('interactive center opens separate authenticated browser tab without a write ('+(memoryOnly?'memory only':'session storage')+')',async({page,context})=>{
+    const actions=await isolated(context,{memoryOnly});
+    await page.goto(app,{waitUntil:'domcontentloaded'});
+    await expect(page.locator('body')).not.toHaveClass(/exam-booting/,{timeout:20000});
+    await expect(page.locator('body')).not.toHaveClass(/exam-access-denied/);
+    await page.evaluate(()=>window.openExamDistributionManager('home'));
+    const button=page.locator('#edm-home-interactive');
+    await expect(button).toBeVisible();await expect(button).toBeEnabled();
+    const popupPromise=page.waitForEvent('popup');
+    await button.click();const popup=await popupPromise;
+    await expect(popup.locator('body')).toHaveClass(/exam-interactive-standalone/,{timeout:20000});
+    const matrix=popup.locator('.exam-interactive-committee-matrix');
+    await expect(matrix).toBeVisible({timeout:15000});
+    expect(page.url()).toBe(app);
+    expect(new URL(popup.url()).searchParams.get('interactive')).toBe('1');
+    expect(popup.url()).not.toContain('a'.repeat(64));
+    await expect(matrix.locator('thead th')).toHaveCount(4);
+    await expect(matrix.locator('tbody tr')).toHaveCount(1);
+    for(let i=0;i<3;i++)await expect(matrix.locator('[data-editor-uid="center-exam-'+i+'_c1"][data-editor-slot="inv1"]')).toContainText('معلم اختباري '+(i*2));
+    await expect(matrix.locator('thead .week-start')).toHaveCount(1);
+    expect(await popup.evaluate(()=>window.ExamDistributionWorkspace.activeMode)).toBeNull();
+    expect(actions.every(action=>['get_access','get_state'].includes(action))).toBe(true);
+    await popup.close();
+  });
+}
+test('delegated manager direct standalone route is rejected before roster fetch',async({page,context})=>{
+  // Open via an ordinary authenticated tab so the direct route inherits a valid session.
+  const actions=await isolated(context,{admin:false});
+  await page.goto(app,{waitUntil:'domcontentloaded'});
+  await expect(page.locator('body')).not.toHaveClass(/exam-booting/,{timeout:20000});
+  const start=actions.filter(action=>action==='get_state').length;
+  await page.goto(app+'&interactive=1',{waitUntil:'domcontentloaded'});
+  await expect(page.locator('body')).toHaveClass(/exam-access-denied/,{timeout:15000});
+  await expect(page.locator('#exam-boot-message')).toContainText('مدير النظام العام');
+  expect(actions.filter(action=>action==='get_state')).toHaveLength(start);
+  await expect(page.locator('.exam-interactive-committee-matrix')).toHaveCount(0);
+});

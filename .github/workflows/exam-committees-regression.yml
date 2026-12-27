@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths:
       - 'exam-command.html'
+      - 'exam-interactive-center.js'
+      - 'exam-interactive-center.css'
+      - 'tests/exam-interactive-center.test.cjs'
       - 'exam-command.css'
       - 'exam-command-core.js'
       - 'exam-command-cloud.js'
@@ -39,6 +42,9 @@ on:
     branches: ['feature/exam-teacher-directory-redesign', 'feat/exam-shared-monitor-days-20261217']
     paths:
       - 'exam-command.html'
+      - 'exam-interactive-center.js'
+      - 'exam-interactive-center.css'
+      - 'tests/exam-interactive-center.test.cjs'
       - 'exam-command.css'
       - 'exam-command-core.js'
       - 'exam-command-cloud.js'
@@ -97,6 +103,7 @@ jobs:
           node --check exam-command-fairness.js
           node --check exam-command-assignment-movement-engine.js
           node --check exam-command-interactive-editor.js
+          node --check exam-interactive-center.js
           node --check .github/scripts/test-exam-assignment-movement-engine.cjs
           node --check sw.js
           node --check exam-command-fairness.js
@@ -123,6 +130,8 @@ jobs:
             console.log(file + ': ' + count + ' inline script(s) parsed');
           }
           NODE
+      - name: Run standalone interactive center safety tests
+        run: node --test tests/exam-interactive-center.test.cjs
       - name: Run Exam Control asset-boundary tests
         run: node .github/scripts/test-exam-command-assets.cjs
       - name: Run exam committees regression tests

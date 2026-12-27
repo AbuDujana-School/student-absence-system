@@ -40,6 +40,9 @@ on:
       - ".github/scripts/test-exam-assignment-movement-engine.cjs"
       - ".github/scripts/test-exam-workspace-safety.cjs"
       - "tests/exam_control_browser.spec.cjs"
+      - "tests/exam_interactive_center_browser.spec.cjs"
+      - "exam-interactive-center.js"
+      - "exam-interactive-center.css"
       - "tests/exam-control-idle-requests.test.cjs"
       - "supabase/functions/exam-control/**"
       - "supabase/migrations/*exam_control*"
@@ -91,6 +94,9 @@ on:
       - ".github/scripts/test-exam-command-assets.cjs"
       - ".github/scripts/test-exam-workspace-safety.cjs"
       - "tests/exam_control_browser.spec.cjs"
+      - "tests/exam_interactive_center_browser.spec.cjs"
+      - "exam-interactive-center.js"
+      - "exam-interactive-center.css"
       - "tests/exam-control-idle-requests.test.cjs"
       - "supabase/functions/exam-control/**"
       - "supabase/migrations/*exam_control*"
@@ -239,6 +245,11 @@ jobs:
             fi
           done
           npx playwright install --with-deps chromium
+      - name: Verify standalone interactive center in a separate authenticated tab
+        env:
+          EXAM_CONTROL_TEST_ORIGIN: https://abudujana-school.github.io
+          EXAM_CONTROL_TEST_BASE: /student-absence-system/
+        run: npx playwright test tests/exam_interactive_center_browser.spec.cjs --reporter=line --workers=1
       - name: Verify editable daily signature preview and actual PDF independently
         env:
           EXAM_CONTROL_TEST_ORIGIN: https://abudujana-school.github.io
@@ -316,3 +327,4 @@ jobs:
             signature-preview-test-results/
           if-no-files-found: warn
           retention-days: 14
+

@@ -1,0 +1,81 @@
+/* Standalone editing projection only. The official print styles are untouched. */
+body.exam-interactive-standalone #exam-distribution-manager {
+  background:#f5f7fb; padding:0;
+}
+body.exam-interactive-standalone #exam-distribution-manager .edm-shell {
+  max-width:none; width:100%; min-height:100dvh; padding:12px;
+  border:0; border-radius:0; box-shadow:none; background:#f5f7fb;
+}
+body.exam-interactive-standalone #edm-dates-panel {display:none!important}
+body.exam-interactive-standalone #edm-home-back {display:none!important}
+body.exam-interactive-standalone #edm-interactive-editor .main {
+  display:flex; flex-direction:column; gap:8px;
+}
+body.exam-interactive-standalone #edm-interactive-editor .edm-ie-board-wrap {
+  width:100%; max-height:52vh; min-height:160px; overflow:auto;
+  overscroll-behavior:contain; border:1px solid #dbe4ee; border-radius:12px;
+}
+body.exam-interactive-standalone #edm-interactive-editor .edm-ie-storage {
+  width:100%; max-width:none; max-height:32vh; overflow:auto; position:sticky;
+  bottom:0; z-index:9; box-shadow:0 -5px 18px rgba(15,42,68,.10);
+}
+body.exam-interactive-standalone #edm-interactive-editor .edm-ie-pools {
+  grid-template-columns:repeat(2,minmax(0,1fr)); max-height:none; min-height:0; overflow:visible;
+}
+body.exam-interactive-standalone #edm-interactive-editor .edm-ie-pool {
+  display:flex; flex-wrap:wrap; align-items:flex-start; gap:5px;
+}
+body.exam-interactive-standalone #edm-interactive-editor .edm-ie-pool>h3,
+body.exam-interactive-standalone #edm-interactive-editor .edm-ie-pool>p {width:100%}
+body.exam-interactive-standalone .exam-interactive-committee-matrix {
+  width:max-content; min-width:100%; border-collapse:separate; border-spacing:0;
+  background:#fff; color:#0f172a; text-align:right;
+}
+body.exam-interactive-standalone .exam-interactive-committee-matrix th,
+body.exam-interactive-standalone .exam-interactive-committee-matrix td {
+  border-inline-end:1px solid #e2e8f0; border-bottom:1px solid #e2e8f0; padding:6px; vertical-align:top;
+}
+body.exam-interactive-standalone .exam-interactive-committee-matrix tr>th:first-child {
+  position:sticky; inset-inline-start:0; z-index:3; min-width:125px; background:#fff;
+  border-inline-start:5px solid #94a3b8;
+}
+body.exam-interactive-standalone .exam-interactive-committee-matrix thead th {
+  position:sticky; top:0; z-index:4; min-width:180px; background:#f8fafc; text-align:center;
+}
+body.exam-interactive-standalone .exam-interactive-committee-matrix thead th:first-child {
+  z-index:5; color:#fff; background:#0b192c;
+}
+body.exam-interactive-standalone .exam-interactive-committee-matrix th strong,
+body.exam-interactive-standalone .exam-interactive-committee-matrix th small {display:block}
+body.exam-interactive-standalone .exam-interactive-committee-matrix td {min-width:180px; width:180px}
+body.exam-interactive-standalone .exam-interactive-committee-matrix .day-alt {background:#eef2f7}
+body.exam-interactive-standalone .exam-interactive-committee-matrix .week-start {border-inline-start:3px solid #64748b}
+body.exam-interactive-standalone .exam-interactive-committee-matrix .no-exam {
+  text-align:center; vertical-align:middle; color:#64748b;
+}
+body.exam-interactive-standalone .exam-interactive-committee-matrix th.stage-grade9 {border-inline-start-color:#2563eb}
+body.exam-interactive-standalone .exam-interactive-committee-matrix th.stage-grade10 {border-inline-start-color:#0d9488}
+body.exam-interactive-standalone .exam-interactive-committee-matrix th.stage-grade11 {border-inline-start-color:#ea580c}
+body.exam-interactive-standalone .exam-interactive-committee-matrix th.stage-grade12 {border-inline-start-color:#7c3aed}
+body.exam-interactive-standalone .exam-interactive-committee-matrix .edm-ie-committee {
+  min-width:0; width:100%; margin:0 0 4px; padding:5px;
+}
+body.exam-interactive-standalone .exam-interactive-committee-matrix .edm-ie-seats {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:4px;
+}
+body.exam-interactive-standalone .exam-interactive-committee-matrix .edm-ie-seat.empty {
+  background:#fff1f2; border:1px dashed #e11d48; color:#9f1239;
+}
+@media(max-width:740px){
+  body.exam-interactive-standalone #exam-distribution-manager .edm-shell {padding:6px}
+  body.exam-interactive-standalone #edm-interactive-editor .edm-ie-board-wrap {max-height:46vh}
+  body.exam-interactive-standalone #edm-interactive-editor .edm-ie-storage {max-height:27vh}
+  body.exam-interactive-standalone #edm-interactive-editor .edm-ie-pools {grid-template-columns:1fr}
+}
+/* Exact same plan drives the visible target and the eventual move. */
+body.exam-interactive-standalone .edm-ie-seat.interactive-safe {background:#ecfdf5!important;border:2px solid #10b981!important;color:#065f46!important}
+body.exam-interactive-standalone .edm-ie-seat.interactive-warning {background:#fffbeb!important;border:2px solid #f59e0b!important;border-inline-start-width:5px!important;color:#92400e!important}
+body.exam-interactive-standalone .edm-ie-seat.interactive-blocked {background:repeating-linear-gradient(-45deg,#fef2f2,#fef2f2 5px,#fee2e2 5px,#fee2e2 10px)!important;border:1px solid #ef4444!important;color:#991b1b!important;cursor:not-allowed!important}
+body.exam-interactive-standalone .edm-ie-seat.interactive-safe::after {content:'⇄';font-weight:900}
+body.exam-interactive-standalone .edm-ie-seat.interactive-warning::after {content:'⚠';font-weight:900}
+body.exam-interactive-standalone .edm-ie-seat.interactive-blocked::after {content:'✕';font-weight:900}

@@ -1,0 +1,111 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const source = fs.readFileSync('exam-interactive-center.js','utf8');
+function fixture({query='?mode=admin',admin=true,manage=true,preview=false,activeMode=null,unsaved=false,stored=true,blocked=false}={}) {
+  const token = 'a'.repeat(64), childMessages=[], sent=[], opened=[], toasts=[], channels=[], callbacks=new Map();
+  const child = {location:{replace:url=>opened.push(url)},close(){},postMessage:(message,origin)=>childMessages.push({message,origin})};
+  const button={classList:{toggle(){}},addEventListener(){}};
+  const window={ExamDistributionWorkspace:{activeMode},ExamInteractiveAssignmentEditor:{hasUnsavedChanges:unsaved},
+    open:(url,name)=>{assert.equal(url,'about:blank');assert.equal(name,'_blank');return blocked?null:child;},
+    addEventListener:(name,fn)=>callbacks.set(name,fn),removeEventListener:(name,fn)=>{if(callbacks.get(name)===fn)callbacks.delete(name);}
+  };
+  const context=vm.createContext({window,URL,URLSearchParams,Uint8Array,crypto:{getRandomValues:bytes=>bytes.fill(34)},
+    location:{search:query,origin:'https://school.invalid',href:'https://school.invalid/exam-command.html'+query},
+    document:{getElementById:()=>button,visibilityState:'visible',body:{classList:{add(){}}}},
+    EXAM_COMMITTEES_VIEWER_MODE:query.includes('mode=viewer'),EXAM_CONTROL_IS_PREVIEW:preview,
+    examCloudAccess:{canManage:manage,isGeneralAdmin:admin},examCloudRevision:10,examCloudPendingPayload:null,
+    examCloudSaving:false,examCloudConflict:false,examIndependentLedgerSaveInFlight:false,examIndependentLedgerSavePreparing:false,
+    examControlSessionTokenCache:token,sessionStorage:{getItem:()=>stored?token:''},
+    showToast:message=>toasts.push(message),setTimeout:()=>1,clearTimeout(){},lastExamAccessCheckAt:100,
+    revalidateExamAccess:()=>sent.push('revalidate'),
+    BroadcastChannel:class {constructor(name){this.name=name;channels.push(this)} postMessage(message){sent.push(message)} close(){}}
+  });
+  vm.runInContext(source,context);
+  return {api:window.ExamInteractiveCenter,context,window,child,opened,toasts,channels,callbacks,childMessages,sent,token};
+}
+test('launches a new tab with route, never a token in the URL',()=>{
+  const f=fixture();assert.equal(f.api.open(),true);assert.equal(f.opened.length,1);
+  assert.equal(f.opened[0],'https://school.invalid/exam-command.html?mode=admin&interactive=1');
+  assert.ok(!f.opened[0].includes(f.token));
+});
+test('denies viewers, delegated managers, isolated preview, and active unsaved work',()=>{
+  for(const options of [{query:'?mode=viewer'},{admin:false},{manage:false},{preview:true},{activeMode:'edit'},{unsaved:true}]){
+    const f=fixture(options);assert.equal(f.api.open(),false);assert.equal(f.opened.length,0);
+  }
+});
+test('popup failure preserves current tab',()=>{
+  const f=fixture({blocked:true});assert.equal(f.api.open(),false);assert.equal(f.opened.length,0);assert.equal(f.toasts.length,1);
+});
+test('in-memory handoff uses a random fragment, validates exact child and origin, and is one-shot',()=>{
+  const f=fixture({stored:false});assert.equal(f.api.open(),true);
+  assert.match(f.opened[0],/#exam-session=[a-f0-9]{48}$/);assert.ok(!f.opened[0].includes(f.token));
+  const receive=f.callbacks.get('message'),data={type:'abu-dujana:exam-control-session-request',requestId:'request-1234'};
+  receive({origin:'https://wrong.invalid',source:f.child,data});receive({origin:'https://school.invalid',source:{},data});
+  assert.equal(f.childMessages.length,0);
+  receive({origin:'https://school.invalid',source:f.child,data});receive({origin:'https://school.invalid',source:f.child,data});
+  assert.equal(f.childMessages.length,1);assert.equal(f.childMessages[0].message.token,f.token);
+});
+test('standalone routes cannot recursively launch tabs and use the existing editor',()=>{
+  const f=fixture({query:'?mode=admin&interactive=1'}),calls=[];
+  f.window.ExamInteractiveAssignmentEditor.setView=view=>calls.push(view);
+  f.window.openExamDistributionManager=view=>calls.push(view);
+  assert.equal(f.api.open(),false);assert.equal(f.api.enter(),true);
+  assert.deepEqual(calls,['board','workspace']);
+});
+test('matrix preserves real UIDs, separated stages, unequal record counts, and all periods',()=>{
+  const rows=[
+    {uid:'a',stageId:'grade9',committeeNum:1,classLabel:'9/1'},
+    {uid:'b',stageId:'grade9',committeeNum:1,classLabel:'9/1'},
+    {uid:'c',stageId:'grade12',committeeNum:1,classLabel:'12/1'},
+    {uid:'d',stageId:'grade11',committeeNum:21,classLabel:'11/7'},
+    {uid:'e',stageId:'grade11',committeeNum:21,classLabel:'11/7'}
+  ];
+  const groups=[
+    {key:'x',date:'2026/12/24',periodId:'1',committees:[rows[0],rows[2]]},
+    {key:'y',date:'2026/12/24',periodId:'2',committees:[rows[1]]},
+    {key:'z',date:'2026/12/27',periodId:'3',committees:[rows[3],rows[4]]}
+  ];
+  const matrix=fixture().api.projectCommitteeMatrix(rows,groups,r=>r.stageId);
+  assert.equal(matrix.rows.length,3);assert.equal(matrix.columns.length,3);
+  assert.equal(matrix.columns[2].weekStart,true);assert.equal(matrix.columns[1].weekStart,undefined);
+  assert.equal(matrix.rows[0].cells.get('x')[0],rows[0]);
+  assert.equal(matrix.rows[0].cells.get('y')[0],rows[1]);
+  assert.equal(matrix.rows[1].cells.get('z').length,2);
+  assert.equal(matrix.rows[2].cells.get('x')[0],rows[2]);
+  assert.throws(()=>fixture().api.projectCommitteeMatrix([rows[0]],[],r=>r.stageId),/تعذر ربط/);
+});
+test('cross-tab message announces revision only; trusted state is fetched through the existing gateway',()=>{
+  const f=fixture();f.api.armRevisionBus();f.api.announceOfficialRevision(11);
+  assert.equal(f.sent[0].type,'official-committed');assert.equal(f.sent[0].revision,11);
+  assert.equal(Object.keys(f.sent[0]).length,2);
+  const bus=f.channels[0];bus.onmessage({data:{type:'official-committed',revision:9}});
+  assert.equal(f.sent.length,1);bus.onmessage({data:{type:'official-committed',revision:12,payload:{untrusted:true}}});
+  assert.equal(f.sent[1],'revalidate');assert.equal(f.context.lastExamAccessCheckAt,0);
+});
+function moveFixture(){
+  const a={id:'a'},b={id:'b'},c={id:'c'};
+  const rows=[{uid:'1',inv1:a,inv1Id:'a',inv2:b,inv2Id:'b'},{uid:'2',inv1:c,inv1Id:'c',inv2:null,inv2Id:null}];
+  const rules={teacherById:id=>({a,b,c}[id]),requiredSeats:()=>2,isPaid:r=>!!r.paid,checkAssignment:()=>({})};
+  return {rows,rules,plan:fixture().api.planSeatMove};
+}
+test('seat move validates both directions against the same projected state without mutating live rows',()=>{
+  const {rows,rules,plan}=moveFixture();const before=JSON.stringify(rows),checks=[];
+  rules.checkAssignment=(teacher,row,slot,next)=>{checks.push(teacher.id);assert.equal(next[0].inv1.id,'c');assert.equal(next[1].inv1.id,'a');return teacher.id==='c'?{reason:'تخصص المعلم يتعارض مع مادة الاختبار'}:{};};
+  const result=plan(rows,{teacherId:'a',fromUid:'1',fromSlot:'inv1'},'2','inv1',rules);
+  assert.equal(result.ok,false);assert.deepEqual(checks,['a','c']);assert.equal(JSON.stringify(rows),before);
+});
+test('successful atomic swap preserves other seats; vacancy and displaced reserve require warnings',()=>{
+  const {rows,rules,plan}=moveFixture();
+  const source={teacherId:'a',fromUid:'1',fromSlot:'inv1'};
+  const result=plan(rows,source,'2','inv1',rules);assert.equal(result.level,'safe');assert.equal(result.rows[0].inv2.id,'b');assert.equal(result.rows[0].inv1Id,'c');assert.equal(result.rows[1].inv1Id,'a');
+  const vacancy=plan(rows,source,'2','inv2',rules);assert.equal(vacancy.level,'warning');assert.equal(vacancy.rows[0].inv1,null);
+  const displaced=plan(rows,{teacherId:'a'},'2','inv1',rules);assert.equal(displaced.level,'warning');assert.equal(displaced.heldTeacherId,'c');
+});
+test('paid seat boundary and stale source are rejected',()=>{
+  const {rows,rules,plan}=moveFixture();rows[1].paid=true;
+  assert.equal(plan(rows,{teacherId:'a',fromUid:'1',fromSlot:'inv1'},'2','inv1',rules).ok,false);
+  assert.equal(plan(rows,{teacherId:'b',fromUid:'1',fromSlot:'inv1'},'2','inv1',rules).ok,false);
+});

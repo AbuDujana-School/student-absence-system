@@ -946,6 +946,11 @@ async function bootExamCloud() {
     const access = await examControlRequest('get_access');
     if (access.can_view !== true) throw new Error('لا تملك صلاحية الاطلاع على الاختبارات النهائية.');
     const requestedAdminMode = new URLSearchParams(location.search).get('mode') === 'admin';
+    const standaloneInteractive = window.ExamInteractiveCenter?.isStandalone() === true;
+    // A URL alone must never grant administrative access to the new workspace.
+    if (standaloneInteractive && (!requestedAdminMode || access.can_manage !== true || access.is_general_admin !== true)) {
+      throw new Error('مركز التعديل التفاعلي متاح لمدير النظام العام فقط.');
+    }
     if (requestedAdminMode && access.can_manage !== true) {
       throw new Error('لا تملك صلاحية دخول كنترول الاختبارات النهائية. يمكنك الاطلاع فقط من صفحة الاختبارات.');
     }
@@ -956,6 +961,19 @@ async function bootExamCloud() {
     };
     const cloud = await examControlRequest('get_state');
     examCloudRevision = Number(cloud.revision) || 0;
+    if (standaloneInteractive) {
+      const local = readExamLocalCache();
+      // Opening a second tab is read-only. Resolve any unsynchronized local
+      // recovery from the ordinary control page before entering this center.
+      if (local?.payload && canonicalExamJson(local.payload) !== canonicalExamJson(cloud.payload)) {
+        examCloudAccess = null;
+        throw new Error('توجد نسخة محلية مختلفة عن النسخة السحابية. عُد إلى الكنترول الرئيسي للمراجعة والمزامنة قبل فتح مركز التعديل.');
+      }
+      if (!cloud.payload || Number(cloud.payload.schemaVersion) < 7) {
+        examCloudAccess = null;
+        throw new Error('لا يوجد توزيع سحابي حديث صالح للعرض. راجع الكنترول الرئيسي أولاً.');
+      }
+    }
     if (cloud.payload) {
       if (!StorageManager.hydrate(cloud.payload, {
         skipReleaseOptimization: true,
@@ -1041,6 +1059,8 @@ async function bootExamCloud() {
         document.getElementById('btn-exam-download-local-recovery')?.classList.remove('hidden');
       }
     }
+    window.ExamInteractiveCenter?.refreshEntry();
+    window.ExamInteractiveCenter?.armRevisionBus();
     // One-time, explicit migration from the original standalone browser key.
     // The old key is never deleted or overwritten; import is offered only when
     // the isolated cloud store is empty and no newer recovery cache exists.
@@ -1136,6 +1156,7 @@ async function bootExamCloud() {
     setExamCloudStatus('متصل', 'good');
     const cloudStatus = document.getElementById('exam-cloud-status');
     if (cloudStatus) cloudStatus.title = examCloudAccess.canManage ? 'اتصال سحابي — صلاحية الإدارة' : 'اتصال سحابي — عرض مباشر';
+    if (standaloneInteractive) window.ExamInteractiveCenter?.enter();
     if (examCloudPendingPayload && examCloudAccess.canManage) flushExamCloudSave();
   } catch (error) {
     showExamBootFailure(error.message || 'تعذر التحقق من صلاحية الدخول إلى الكنترول.');
@@ -1353,6 +1374,7 @@ async function revalidateExamAccess() {
   lastExamAccessCheckAt = Date.now();
   try {
     const isIdle = () => !examCloudSaving && !examCloudPendingPayload && !examCloudConflict &&
+      window.ExamInteractiveAssignmentEditor?.hasUnsavedChanges !== true &&
       !isExamEditableControlFocused();
     const requestedRevision = examCloudRevision;
     // The state endpoint already revalidates the session, live access and freeze.
