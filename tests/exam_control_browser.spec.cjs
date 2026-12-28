@@ -27502,15 +27502,21 @@ test("print center opens before building only the selected WhatsApp day and reus
   }));
   expect(startup).toEqual({dateBuilds:0,whatsappBuilds:0});
 
-  const openClickTaskMs = await page.evaluate(() => {
+  const openClickTask = await page.evaluate(() => {
     const button = document.querySelector("#exam-viewer-print-center-button");
     const started = performance.now();
     button.click();
-    return performance.now() - started;
+    return {
+      duration:performance.now() - started,
+      dateBuilds:Number(window.__examPrintCenterDiagnostics?.dateContextBuilds || 0),
+      whatsappBuilds:Number(window.__examPrintCenterDiagnostics?.whatsappModelBuilds || 0)
+    };
   });
-  // The click only reveals the modal shell. Date and WhatsApp data preparation
-  // is scheduled after paint and must not block the interaction task.
-  expect(openClickTaskMs).toBeLessThan(250);
+  // The click only reveals the modal shell. No date or WhatsApp data is built
+  // synchronously; hydration is queued after two frames so the shell can paint.
+  expect(openClickTask.duration).toBeLessThan(250);
+  expect(openClickTask.dateBuilds).toBe(0);
+  expect(openClickTask.whatsappBuilds).toBe(0);
   await expect(page.locator("#modal-print-center")).toBeVisible();
   await page.waitForFunction(() =>
     Number(window.__examPrintCenterDiagnostics?.dateContextBuilds || 0) === 1 &&
