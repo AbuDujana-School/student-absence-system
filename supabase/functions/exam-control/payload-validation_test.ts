@@ -1139,6 +1139,33 @@ Deno.test("delegated managers can edit seats but cannot change administrator-onl
       "A delegated manager cannot inject a General Admin-only page exception: " + markerField);
   }
 
+  const externalNameAddition = structuredClone(savedWorkspace);
+  externalNameAddition.mode = "edit";
+  externalNameAddition.updatedAt = "2026-12-18T04:02:30.000Z";
+  externalNameAddition.payload.assignments![0].inv1 = {
+    id:"external:delegated-test:inv1:abc123",
+    name:"مراقب يدوي",
+    nat:"خارجي",
+    subject:"موظف خارجي",
+    externalManual:true,
+    externalScope:"committee-seat",
+  };
+  assert(!isDelegatedExamWorkspaceSaveAllowed(
+    current, savedWorkspace,
+    {schemaVersion:8,officialSnapshot:structuredClone(current),workspace:externalNameAddition},
+    13,13
+  ), "A delegated manager cannot add a manual external committee-seat name.");
+
+  const externalNameBaseline = structuredClone(externalNameAddition);
+  const externalNameEdit = structuredClone(externalNameBaseline);
+  externalNameEdit.updatedAt = "2026-12-18T04:02:45.000Z";
+  externalNameEdit.payload.assignments![0].inv1.name = "اسم خارجي معدّل";
+  assert(!isDelegatedExamWorkspaceSaveAllowed(
+    current, externalNameBaseline,
+    {schemaVersion:8,officialSnapshot:structuredClone(current),workspace:externalNameEdit},
+    13,13
+  ), "A delegated manager cannot rename a saved external committee-seat monitor.");
+
   const pageExceptionBaseline = structuredClone(savedWorkspace);
   pageExceptionBaseline.mode = "edit";
   pageExceptionBaseline.payload.assignments![0].manualCorrectionAfternoonOverrideTeacherIds = ["teacher-1"];
