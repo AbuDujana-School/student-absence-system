@@ -182,3 +182,56 @@ Deno.test("database failure returns a safe error without claiming success", asyn
   assertEquals(response.status, 500);
   assertEquals((await responseBody(response)).error.includes("sensitive database detail"), false);
 });
+
+Deno.test("roster replay uses atomic key-conflict ignore without extra reads and acknowledges all rows", async () => {
+  const rows = Array.from({ length: 500 }, (_, i) => ({ class_name: "10/1", student_name: "Synthetic " + i }));
+  for (const principal of [admin, { ...teacher, permissions: { admin: true } }]) {
+    const { deps, calls } = fixture({ principal });
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const response = await request({ table: "students", rows }, deps);
+      assertEquals(response.status, 200);
+      assertEquals(await responseBody(response), { ok: true, table: "students", saved_count: rows.length });
+    }
+    assertEquals(calls, [
+      ["from", "students"], ["upsert", rows, { onConflict: "class_name,student_name", ignoreDuplicates: true }],
+      ["from", "students"], ["upsert", rows, { onConflict: "class_name,student_name", ignoreDuplicates: true }],
+    ]);
+  }
+});
+
+Deno.test("roster optimization cannot bypass current authorization, payload validation or database errors", async () => {
+  const row = { class_name: "10/1", student_name: "Synthetic A" };
+  for (const principal of [null, teacher, { ...teacher, permissions: { admin: true, additionalAdmin: true } },
+    { ...admin, adminScope: "additional" as const }]) {
+    const { deps, calls } = fixture({ principal });
+    const response = await request({ table: "students", rows: [row] }, deps);
+    assertEquals(response.status, principal === null ? 401 : 403);
+    assertEquals(calls.length, 0);
+  }
+  const invalid = fixture({ principal: admin });
+  assertEquals((await request({ table: "students", rows: [{ ...row, id: 1 }] }, invalid.deps)).status, 400);
+  assertEquals(invalid.calls.length, 0);
+  const failed = fixture({ principal: admin, dbError: { code: "23503" } });
+  assertEquals((await request({ table: "students", rows: [row] }, failed.deps)).status, 500);
+  assertEquals(failed.calls[1][2], { onConflict: "class_name,student_name", ignoreDuplicates: true });
+});
+
+Deno.test("ambiguous roster batches keep legacy validation and non-roster writes keep merge semantics", async () => {
+  const row = { class_name: "10/1", student_name: "Synthetic A" };
+  for (const rows of [[row, row], [{ class_name: "10/1" }], [{ ...row, student_name: "" }], [{ ...row, student_name: null }]]) {
+    const { deps, calls } = fixture({ principal: admin, dbError: { code: "23502" } });
+    const response = await request({ table: "students", rows }, deps);
+    assertEquals(response.status, 500);
+    assertEquals(calls[1][2], { onConflict: "class_name,student_name" });
+  }
+  const { deps, calls } = fixture({ principal: admin });
+  for (const [table, rows, onConflict] of [
+    ["classes", [{ name: "10/1" }], "name"],
+    ["attendance", [{ record_key: "a" }], "record_key"],
+    ["behaviors", [{ record_key: "b" }], "record_key"],
+    ["school_settings", [{ key: "custom_categories", value: [] }], "key"],
+  ] as const) {
+    assertEquals((await request({ table, rows }, deps)).status, 200);
+    assertEquals(calls.at(-1)?.[2], { onConflict });
+  }
+});
