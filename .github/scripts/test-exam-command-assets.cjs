@@ -211,7 +211,7 @@ assert.ok(officialPrintCenter.includes("var pdfEngineUrl = new URL('./assets/ven
   !officialPrintCenter.includes("function writePdfFrameFallback()") &&
   !officialPrintCenter.includes("left:-12000px"),
   'Official PDF rendering must run the local engine against the visible standalone preview document, not a hidden iframe');
-const specialCommitteeScriptHref = './exam-command-special-committee.js?v=20261227-signature-special-approval-3';
+const specialCommitteeScriptHref = './exam-command-special-committee.js?v=20261228-viewer-signature-approval-1';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.match(html, /function recomputeDerivedState\(options = \{\}\)[\s\S]*?skipRecommendationOptimization: options\.skipReleaseOptimization === true/,
