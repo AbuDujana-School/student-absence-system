@@ -21,7 +21,7 @@ BEGIN
   SELECT jsonb_object_agg(student_name, to_jsonb(s)) INTO before_ids
     FROM public.students s WHERE class_name = '__roster_replay_test_class__';
   SELECT revision INTO before_revision FROM private.app_sync_revisions WHERE table_name = 'students';
-  SELECT count(*) INTO before_feed FROM private.app_sync_changes;
+  SELECT count(*) INTO before_feed FROM private.app_sync_changes_v2;
 
   INSERT INTO public.students(class_name, student_name)
     SELECT '__roster_replay_test_class__', 'Synthetic ' || n FROM generate_series(1, 500) n
@@ -29,7 +29,7 @@ BEGIN
       SET class_name = EXCLUDED.class_name, student_name = EXCLUDED.student_name;
   GET DIAGNOSTICS old_rows = ROW_COUNT;
   SELECT revision - before_revision INTO old_revision_delta FROM private.app_sync_revisions WHERE table_name = 'students';
-  IF old_rows <> 500 OR (SELECT count(*) FROM private.app_sync_changes) <> before_feed THEN
+  IF old_rows <> 500 OR (SELECT count(*) FROM private.app_sync_changes_v2) <> before_feed THEN
     RAISE EXCEPTION 'Unexpected merge replay or identical-update feed semantics';
   END IF;
   SELECT revision INTO before_revision FROM private.app_sync_revisions WHERE table_name = 'students';
@@ -40,7 +40,7 @@ BEGIN
   GET DIAGNOSTICS new_rows = ROW_COUNT;
   SELECT revision - before_revision INTO new_revision_delta FROM private.app_sync_revisions WHERE table_name = 'students';
   IF new_rows <> 0 OR old_revision_delta <> 2 OR new_revision_delta <> 1
-    OR (SELECT count(*) FROM private.app_sync_changes) <> before_feed THEN
+    OR (SELECT count(*) FROM private.app_sync_changes_v2) <> before_feed THEN
     RAISE EXCEPTION 'Unexpected conflict-ignore or revision/feed behavior';
   END IF;
 
@@ -55,11 +55,11 @@ BEGIN
     FROM public.students s WHERE class_name = '__roster_replay_test_class__' AND student_name <> 'Synthetic 501';
   IF new_insert_rows <> 1 OR after_ids IS DISTINCT FROM before_ids
     OR (SELECT count(*) FROM public.students WHERE class_name = '__roster_replay_test_class__') <> 501
-    OR (SELECT count(*) FROM private.app_sync_changes) <> before_feed + 1 THEN
+    OR (SELECT count(*) FROM private.app_sync_changes_v2) <> before_feed + 1 THEN
     RAISE EXCEPTION 'Mixed insert/replay changed existing rows or missed a real insert';
   END IF;
   IF NOT EXISTS (
-    SELECT 1 FROM private.app_sync_changes WHERE table_name = 'students' AND operation = 'INSERT'
+    SELECT 1 FROM private.app_sync_changes_v2 WHERE table_name = 'students' AND operation = 'INSERT'
       AND new_class_name = '__roster_replay_test_class__' AND new_student_name = 'Synthetic 501'
   ) THEN RAISE EXCEPTION 'New roster row missing from feed'; END IF;
   RAISE NOTICE 'Roster replay: affected rows % -> %; revision increments % -> %; mixed insert %; existing identity and feed verified',

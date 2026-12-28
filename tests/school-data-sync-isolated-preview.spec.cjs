@@ -1030,3 +1030,132 @@ test("Tester1 teacher account with full administration access can enter while cl
     },
   });
 });
+
+
+// Synthetic browser-only delta integration: distinct browser storage partitions,
+// no school data, no Supabase requests, and no production credentials.
+test("two isolated browser devices retain exact MVCC cursors and converge after offline edits", async ({ browser }) => {
+  const { readFileSync } = require("node:fs");
+  const html = readFileSync(require("node:path").join(__dirname, "../index.html"), "utf8");
+  const slice = (start, end) => {
+    const a = html.indexOf(start), b = html.indexOf(end, a);
+    if (a < 0 || b <= a) throw new Error("Missing production helper: " + start);
+    return html.slice(a, b);
+  };
+  const cursorSource = slice("function isValidAppSyncDeltaCursor(", "const APP_LOGIN_TIMEOUT_MS");
+  const applySource = slice("function applyAppSyncRecordDeltaToState(", "function applyAppSyncRecordDelta(payload)");
+  const dirtySource = slice("function cloneOfflineValue(", "function applyPendingLocalDeletions()");
+  const admin = { type: "admin", name: "Synthetic Admin", adminScope: "general" };
+  const scope = "a".repeat(64);
+  const cursor0 = "9007199254740993:9007199254740995:9007199254740993";
+  const cursor1 = "9007199254740993:9007199254740996:9007199254740993";
+  const cursor2 = "9007199254740996:9007199254740996:";
+  const first = {
+    reset_required: false, cursor: cursor1, scope_fingerprint: scope,
+    changes: [{ table_name: "attendance", operation: "UPDATE", old_record_key: "old", new_record_key: "moved" }],
+    rows: { attendance: [{ record_key: "moved", class_name: "Archived", records: { remote: true } }], behaviors: [], students: [] },
+  };
+  const late = {
+    reset_required: false, cursor: cursor2, scope_fingerprint: scope,
+    changes: [
+      { table_name: "attendance", operation: "DELETE", old_record_key: "moved", new_record_key: null },
+      { table_name: "behaviors", operation: "INSERT", old_record_key: null, new_record_key: "historic" },
+    ],
+    rows: { attendance: [], behaviors: [{ record_key: "historic", class_name: "Archived", records: { late: true } }], students: [] },
+  };
+  const contexts = [];
+  try {
+    const openDevice = async () => {
+      const context = await browser.newContext({ serviceWorkers: "block" });
+      contexts.push(context);
+      // All network requests are intercepted. The origin exists only in this test.
+      await context.route("**/*", route => route.request().url() === "https://delta-fixture.invalid/"
+        ? route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><title>Synthetic delta fixture</title>" })
+        : route.abort());
+      const page = await context.newPage();
+      await page.goto("https://delta-fixture.invalid/");
+      await page.evaluate(({ cursorSource, applySource, dirtySource, admin, scope, cursor0 }) => {
+        const logic = new Function("activeUser", cursorSource + "\n" + applySource +
+          "\nreturn { create: createAppSyncDeltaState, apply: applyAppSyncRecordDeltaToState };")(admin);
+        const merge = new Function("db", "snapshot", dirtySource + "\nmergeDirtyLocalState(snapshot); return db;");
+        const open = () => new Promise((resolve, reject) => {
+          const req = indexedDB.open("synthetic-delta-test", 1);
+          req.onupgradeneeded = () => req.result.createObjectStore("state");
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+        const transact = async (snapshot, write) => {
+          const db = await open();
+          try {
+            return await new Promise((resolve, reject) => {
+              const tx = db.transaction("state", write ? "readwrite" : "readonly");
+              const request = write ? tx.objectStore("state").put(snapshot, "snapshot") : tx.objectStore("state").get("snapshot");
+              tx.oncomplete = () => resolve(request.result);
+              tx.onabort = () => reject(tx.error || request.error);
+              tx.onerror = () => reject(tx.error || request.error);
+            });
+          } finally { db.close(); }
+        };
+        window.qaDelta = {
+          read: () => transact(null, false),
+          write: snapshot => transact(snapshot, true),
+          async apply(batch) {
+            const snapshot = await this.read();
+            const next = logic.create(batch, admin);
+            if (!next) throw new Error("Invalid cursor");
+            snapshot.data = logic.apply(snapshot.data, batch);
+            snapshot.cursor = next;
+            await this.write(snapshot);
+          },
+          async overlay() {
+            const snapshot = await this.read();
+            snapshot.data = merge(snapshot.data, snapshot.pending);
+            await this.write(snapshot);
+          },
+        };
+        return window.qaDelta.write({
+          data: { attendance: { old: { className: "Archived", records: { stale: true } } }, behaviors: {} },
+          cursor: logic.create({ reset_required: false, cursor: cursor0, scope_fingerprint: scope }, admin),
+          pending: null,
+        });
+      }, { cursorSource, applySource, dirtySource, admin, scope, cursor0 });
+      return { context, page };
+    };
+    const a = await openDevice();
+    const b = await openDevice();
+    await b.context.setOffline(true);
+    expect(await b.page.evaluate(() => navigator.onLine)).toBe(false);
+    await a.page.evaluate(batch => window.qaDelta.apply(batch), first);
+    await b.page.evaluate(async () => {
+      const snapshot = await window.qaDelta.read();
+      snapshot.pending = { db: { attendance: { local: { className: "Archived", records: { pending: true } } } }, dirty: { attendance: ["local"] } };
+      await window.qaDelta.write(snapshot);
+    });
+    const offline = await b.page.evaluate(() => window.qaDelta.read());
+    expect(offline.cursor.cursor).toBe(cursor0);
+    expect(offline.data.attendance.old.records.stale).toBe(true);
+    expect((await a.page.evaluate(() => window.qaDelta.read())).cursor.cursor).toBe(cursor1);
+    await a.page.evaluate(batch => window.qaDelta.apply(batch), late);
+    await b.context.setOffline(false);
+    expect(await b.page.evaluate(() => navigator.onLine)).toBe(true);
+    await b.page.evaluate(async ([first, late]) => {
+      await window.qaDelta.apply(first);
+      await window.qaDelta.apply(late);
+    }, [first, late]);
+    const remoteA = await a.page.evaluate(() => window.qaDelta.read());
+    const remoteB = await b.page.evaluate(() => window.qaDelta.read());
+    expect(remoteB.data).toEqual(remoteA.data);
+    expect(remoteB.cursor).toEqual(remoteA.cursor);
+    await b.page.evaluate(() => window.qaDelta.overlay());
+    const after = await b.page.evaluate(() => window.qaDelta.read());
+    expect(after.cursor.cursor).toBe(cursor2);
+    expect(after.data.attendance.old).toBeUndefined();
+    expect(after.data.attendance.moved).toBeUndefined();
+    expect(after.data.attendance.local.records.pending).toBe(true);
+    expect(after.data.behaviors.historic.records.late).toBe(true);
+    await b.page.evaluate(batch => window.qaDelta.apply(batch), late);
+    expect((await b.page.evaluate(() => window.qaDelta.read())).data).toEqual(after.data);
+  } finally {
+    await Promise.all(contexts.map(context => context.close()));
+  }
+});
