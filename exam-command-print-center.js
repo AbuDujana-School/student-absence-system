@@ -6153,9 +6153,13 @@
       }
     };
     if (typeof root.requestAnimationFrame === 'function') {
-      root.requestAnimationFrame(prepareDates);
+      // requestAnimationFrame runs before paint. Queue the heavy date-context
+      // build as a separate task so the modal shell gets one visible frame first.
+      root.requestAnimationFrame(function () {
+        root.setTimeout(prepareDates,0);
+      });
     } else {
-      root.setTimeout(prepareDates,0);
+      root.setTimeout(prepareDates,32);
     }
   }
 
