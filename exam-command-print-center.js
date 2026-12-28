@@ -1400,10 +1400,13 @@
   }
 
   function signatureFloorRowMetrics(item, compactReserve) {
-    var fontSize = compactReserve ? 10 : 11.5;
+    var fontSize = compactReserve ? 14 : 11.5;
     var textWidth = compactReserve ? 57 : 117;
     var lines = signatureTextLineCount(item && item.name || '—', textWidth, fontSize, 600);
-    return Math.ceil(Math.max(17.8, lines * (fontSize * 0.35278 * 1.2) + 2.4) * 10) / 10;
+    // A Grade 10/11 committee row is 17.8mm tall with two equal monitor seats.
+    // Reserve and floor rows use one of those seat heights (8.9mm), expanding only
+    // when the actual printed name needs additional wrapped lines.
+    return Math.ceil(Math.max(8.9, lines * (fontSize * 0.35278 * 1.2) + 2.4) * 10) / 10;
   }
 
   function signaturePartitionRows(items, finalCapacityMm) {
@@ -1613,7 +1616,7 @@
         return '<section class="floor-duty-section reserve-duty-section"' + gridColumn + '><div class="floor-duty-title">' + esc(title) + '</div>' +
           '<table class="os-table floor-duty-table reserve-duty-table" dir="rtl"><colgroup>' +
           '<col style="width:8%"><col style="width:66%"><col style="width:26%"></colgroup>' +
-          '<thead><tr><th>م</th><th>اسم الموظف</th><th>التوقيع</th></tr></thead>' +
+          '<thead><tr><th>م</th><th>اسم المعلم</th><th>التوقيع</th></tr></thead>' +
           '<tbody>' + rows + '</tbody></table></section>';
       }).join('');
       return multiplePeriods
@@ -3723,8 +3726,8 @@
       '#'+ROOT_ID+' .os-page .floor-duty-table .floor-index{width:7%!important;padding-left:.4mm!important;padding-right:.4mm!important;}',
       '#'+ROOT_ID+' .os-page .floor-duty-table .floor-name{width:68%!important;text-align:right!important;font-family:"Times New Roman",serif!important;font-size:14pt!important;font-weight:400!important;line-height:1.08!important;white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important;padding:1mm 2mm!important;}',
       '#'+ROOT_ID+' .os-page .floor-duty-table .floor-signature{width:25%!important;}',
-      '#'+ROOT_ID+' .os-page .floor-duty-table tr{height:var(--sig-floor-row-height)!important;min-height:var(--sig-floor-row-height)!important;break-inside:avoid!important;page-break-inside:avoid!important;}',
-      '#'+ROOT_ID+' .os-page .floor-duty-table td{height:var(--sig-floor-row-height)!important;}',
+      '#'+ROOT_ID+' .os-page .floor-duty-table tr.floor-duty-row{height:var(--sig-duty-row-height,8.9mm)!important;min-height:var(--sig-duty-row-height,8.9mm)!important;break-inside:avoid!important;page-break-inside:avoid!important;}',
+      '#'+ROOT_ID+' .os-page .floor-duty-table tr.floor-duty-row>td{height:var(--sig-duty-row-height,8.9mm)!important;}',
       // The daily signature sheet is a data-driven A4 portrait document; its layout is isolated from every other print report.
       '#'+ROOT_ID+' .os-page{width:190mm!important;height:279mm!important;min-height:279mm!important;max-height:279mm!important;box-sizing:border-box!important;display:flex!important;flex-direction:column!important;overflow:hidden!important;position:relative!important;direction:rtl!important;background:#fff!important;color:#0F172A!important;break-inside:avoid!important;page-break-inside:avoid!important;}',
       '#'+ROOT_ID+' .os-page:last-child{break-after:auto!important;page-break-after:auto!important;}',
