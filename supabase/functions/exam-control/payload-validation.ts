@@ -265,16 +265,36 @@ function validManualSameDayCommitteeAssignments(
         markerIds.add(rawId);
       }
     }
+    const assignedCommitteeIds = new Set<string>(["inv1","inv2"].map(slot => {
+      const person = row[slot];
+      const rawId = isPlainObject(person) ? person.id : row[slot + "Id"];
+      return typeof rawId === "string" ? rawId : "";
+    }).filter(Boolean));
+    const rawCorrectionAfternoonOverride = row.manualCorrectionAfternoonOverrideTeacherIds;
+    if (rawCorrectionAfternoonOverride !== undefined) {
+      if (!Array.isArray(rawCorrectionAfternoonOverride) ||
+          rawCorrectionAfternoonOverride.length > 2 ||
+          (rawCorrectionAfternoonOverride.length > 0 && !allowManualSameDay)) return false;
+      const correctionIds = new Set<string>();
+      for (const rawId of rawCorrectionAfternoonOverride) {
+        if (typeof rawId !== "string" || !rawId.trim() || rawId.length > 256 ||
+            rawId.startsWith("external:") ||
+            correctionIds.has(rawId) || !assignedCommitteeIds.has(rawId)) return false;
+        correctionIds.add(rawId);
+      }
+    }
+    const rawDashboardOverride = row.dashboardManualOverride;
+    if (rawDashboardOverride !== undefined && rawDashboardOverride !== null) {
+      if (!isPlainObject(rawDashboardOverride) ||
+          (rawDashboardOverride.requiredMonitorCount !== 1 && rawDashboardOverride.requiredMonitorCount !== 2) ||
+          typeof rawDashboardOverride.nationalityOverride !== "boolean") return false;
+    }
     const rawAdminOverride = row.adminManualDutyOverrideTeacherIds;
     if (rawAdminOverride !== undefined) {
       if (!Array.isArray(rawAdminOverride) || rawAdminOverride.length > 2 ||
           (rawAdminOverride.length > 0 && !allowManualSameDay)) return false;
       const adminIds = new Set<string>();
-      const assignedIds = new Set<string>(["inv1","inv2"].map(slot => {
-        const person = row[slot];
-        const rawId = isPlainObject(person) ? person.id : row[slot + "Id"];
-        return typeof rawId === "string" ? rawId : "";
-      }).filter(Boolean));
+      const assignedIds = assignedCommitteeIds;
       for (const rawId of rawAdminOverride) {
         if (typeof rawId !== "string" || !rawId.trim() || rawId.length > 256 ||
             adminIds.has(rawId) || !assignedIds.has(rawId)) return false;
@@ -681,7 +701,22 @@ function adminManualDutyOverrideSignature(value: unknown): string {
     teacherIds: Array.isArray(row.adminManualDutyOverrideTeacherIds)
       ? row.adminManualDutyOverrideTeacherIds.map(String).sort()
       : [],
-  })).filter((row) => row.teacherIds.length > 0)
+    sameDayExceptionTeacherIds: Array.isArray(row.manualSameDayAssignmentOverrideTeacherIds)
+      ? row.manualSameDayAssignmentOverrideTeacherIds.map(String).sort()
+      : [],
+    correctionAfternoonTeacherIds: Array.isArray(row.manualCorrectionAfternoonOverrideTeacherIds)
+      ? row.manualCorrectionAfternoonOverrideTeacherIds.map(String).sort()
+      : [],
+    dashboardManualOverride: isPlainObject(row.dashboardManualOverride)
+      ? {
+          requiredMonitorCount: row.dashboardManualOverride.requiredMonitorCount,
+          nationalityOverride: row.dashboardManualOverride.nationalityOverride,
+        }
+      : null,
+  })).filter((row) => row.teacherIds.length > 0 ||
+    row.sameDayExceptionTeacherIds.length > 0 ||
+    row.correctionAfternoonTeacherIds.length > 0 ||
+    row.dashboardManualOverride !== null)
     .sort((a, b) => a.uid.localeCompare(b.uid));
   return stableJson(signature);
 }
