@@ -1623,7 +1623,8 @@ async function approveScopedAdminDraft(page) {
   await page.locator("#exam-workspace-approve-edit").click();
   await expect.poll(()=>page.evaluate(()=>window.__scopedAdminApprovalResult),{timeout:20000})
     .not.toBeNull();
-  expect(await page.evaluate(()=>window.__scopedAdminApprovalResult)).toMatchObject({ok:true});
+  const approvalResult = await page.evaluate(()=>window.__scopedAdminApprovalResult);
+  expect(approvalResult, JSON.stringify(approvalResult)).toMatchObject({ok:true});
   await expect.poll(()=>page.evaluate(()=>window.ExamDistributionWorkspace.activeMode),
     {timeout:20000}).toBeNull();
 }
@@ -1951,12 +1952,24 @@ test("admin edit exposes only the first-period reserve and floor pairings with s
   await expect.poll(() => {
     const cloud=calls.latestCloudPayload();
     return cloud?.reserveTeacherAssignments?.some(row=>row.teacherId==="admin-page-monitor-3"&&row.periodId==="1") &&
-      cloud?.floorMonitorAssignments?.some(row=>row.teacherId==="admin-page-monitor-4"&&row.periodId==="1");
+      cloud?.floorMonitorAssignments?.some(row=>row.teacherId==="admin-page-monitor-4"&&row.periodId==="1"&&row.subjectKey==="الرياضيات") &&
+      cloud?.floorMonitorSubjectLabels?.["2026/12/20|1|الرياضيات"]==="الرياضيات";
   },{timeout:20000}).toBe(true);
   await approveScopedAdminDraft(page);
   const official = calls.latestCloudPayload();
   expect(official.reserveTeacherAssignments.some(row=>row.teacherId==="admin-page-monitor-3"&&row.periodId==="1")).toBe(true);
-  expect(official.floorMonitorAssignments.some(row=>row.teacherId==="admin-page-monitor-4"&&row.periodId==="1")).toBe(true);
+  expect(official.floorMonitorAssignments.some(row=>row.teacherId==="admin-page-monitor-4"&&row.periodId==="1"&&row.subjectKey==="الرياضيات")).toBe(true);
+  expect(official.floorMonitorSubjectLabels["2026/12/20|1|الرياضيات"]).toBe("الرياضيات");
+  const reports = await page.evaluate(() => {
+    const signature = ExamOfficialPrintCenter.signatureHtml(["2026/12/20"]);
+    return {
+      reserve:signature.includes("مراقب الفترة الثانية"),
+      floor:signature.includes("مراقب وافد للفترة الثانية"),
+      subjectLinked:state.floorMonitorAssignments.some(row=>
+        row.teacherId==="admin-page-monitor-4" && row.subjectKey==="الرياضيات")
+    };
+  });
+  expect(reports).toEqual({reserve:true,floor:true,subjectLinked:true});
 });
 
 test("correction release cohort blocks an individual committee move and preserves the current monitor", async ({ page }) => {

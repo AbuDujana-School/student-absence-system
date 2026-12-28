@@ -621,6 +621,24 @@
     return '';
   }
 
+  // The independent floor ledger requires an actual subject, even though
+  // corridor-duty eligibility remains period-wide and not subject-restricted.
+  // Use the same normalization as the independent subject-based manager.
+  function floorPeriodSubjectOptions(group) {
+    const options = new Map();
+    (group?.committees || []).forEach(committee => {
+      const subjects = Array.isArray(committee.releaseSubjectGroups) && committee.releaseSubjectGroups.length
+        ? committee.releaseSubjectGroups.map(item => item?.subject)
+        : [committee.subject];
+      subjects.forEach(value => {
+        const label = String(value || '').trim();
+        const key = floorSubjectKey(label);
+        if (key && !options.has(key)) options.set(key, label);
+      });
+    });
+    return options;
+  }
+
   function renderFloorMonitorAssignments(date, list) {
     const target = byId('edm-floor-monitor-list');
     if (!target) return;
@@ -641,6 +659,14 @@
         dayKey(item.date) === dayKey(date) && String(item.periodId) === periodId
       );
       const selectedIds = new Set(selected.map(item => String(item.teacherId)));
+      const subjectOptions = floorPeriodSubjectOptions(group);
+      const subjectChoice = subjectOptions.size > 1
+        ? '<label class="edm-floor-monitor-add"><span>المادة المرتبط بها سجل مراقب الدور</span>' +
+          '<select data-edm-floor-monitor-subject' + (disabled ? ' disabled' : '') +
+          '><option value="">اختر مادة الفترة</option>' +
+          [...subjectOptions].map(([key,label]) => '<option value="' + esc(key) + '">' + esc(label) + '</option>').join('') +
+          '</select></label>'
+        : '';
       const selectedHtml = selected.map(item => {
         const teacher = floorRoster.find(record => String(record.id) === String(item.teacherId));
         const conflict = item.displayName ? '' : floorMonitorConflict(item.teacherId, date, periodId, group, list || [], groups);
@@ -676,7 +702,7 @@
       return '<article class="edm-floor-monitor-period">' +
         '<div class="edm-floor-monitor-period-head"><strong>' + esc(group.label || 'الفترة') +
         '</strong><span>' + selected.length + ' مراقب دور</span></div>' +
-        (selectedHtml || '<p class="edm-policy-hint">لم يُكلّف مراقب دور لهذه الفترة.</p>') +
+        (selectedHtml || '<p class="edm-policy-hint">لم يُكلّف مراقب دور لهذه الفترة.</p>') + subjectChoice +
         '<label class="edm-floor-monitor-add"><span>اختيار مراقب الدور من دليل معلمي المدرسة — تُرتّب الأسماء حسب ساعات المراقبة الفعلية</span>' +
         '<select data-edm-floor-monitor-add="true" data-date="' + esc(date) +
         '" data-period-id="' + esc(periodId) + '"' + (disabled || !options ? ' disabled' : '') + '>' +
@@ -734,7 +760,7 @@
     return saved;
   }
 
-  async function saveFloorMonitorAssignment(date, periodId, teacherId, remove = false) {
+  async function saveFloorMonitorAssignment(date, periodId, teacherId, remove = false, requestedSubjectKey = '') {
     if (examCloudAccess?.canManage !== true || examCloudAccess?.isGeneralAdmin !== true ||
         EXAM_COMMITTEES_VIEWER_MODE || EXAM_CONTROL_IS_PREVIEW || examCloudConflict ||
         !window.ExamControlCloud?.saveFloorMonitorAssignments) {
@@ -743,7 +769,7 @@
       showToast(reason, 'warning');
       return false;
     }
-    const key = String(date) + '|' + String(periodId);
+    let subjectKey = '', subjectLabel = '';
     const officialLedgers = getOfficialIndependentLedgerSnapshot();
     const existing = officialLedgers.floorMonitorAssignments;
     const teacher = (state.teachers?.omani || []).concat(state.teachers?.expat || [])
@@ -765,6 +791,16 @@
         renderDetails(activeDate);
         return false;
       }
+      const subjects = floorPeriodSubjectOptions(targetGroup);
+      subjectKey = subjects.size === 1 ? subjects.keys().next().value : floorSubjectKey(requestedSubjectKey);
+      if (!subjectKey || !subjects.has(subjectKey)) {
+        const reason = 'اختر مادة فعلية من هذه الفترة لربط سجل مراقب الدور قبل الحفظ.';
+        setStatus(reason, 'bad');
+        showToast(reason, 'warning');
+        renderDetails(activeDate);
+        return false;
+      }
+      subjectLabel = subjects.get(subjectKey);
       const conflict = floorMonitorConflict(teacherId, date, periodId, targetGroup, dayRecords, groups);
       if (conflict) {
         setStatus(conflict + ' اختر معلماً آخر متاحاً.', 'bad');
@@ -789,8 +825,9 @@
           !(dayKey(item.date) === dayKey(date) && String(item.periodId || '') === String(periodId || '') &&
             String(item.teacherId) === String(teacherId))
         )
-      : [...existing, { date, periodId, teacherId: String(teacher.id) }];
+      : [...existing, { date, periodId, subjectKey, teacherId: String(teacher.id) }];
     const labels = { ...officialLedgers.floorMonitorSubjectLabels };
+    if (!remove) labels[dayKey(date) + '|' + String(periodId) + '|' + subjectKey] = subjectLabel;
     const saved = await window.ExamControlCloud.saveFloorMonitorAssignments(nextAssignments, labels);
     if (saved) {
       recomputeDerivedState();
@@ -2876,7 +2913,8 @@
         dayKey(select.dataset.date),
         String(select.dataset.periodId || ''),
         String(select.value),
-        false
+        false,
+        String(select.closest('.edm-floor-monitor-period')?.querySelector('[data-edm-floor-monitor-subject]')?.value || '')
       );
     });
     byId('edm-floor-monitor-list')?.addEventListener('click', event => {
