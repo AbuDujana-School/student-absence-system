@@ -3875,16 +3875,32 @@
         correctionDates
       ).filter(Boolean))).sort();
       var dayByDate = new Map();
+      var recordsByDate = new Map();
+      var specialByDate = new Map();
+      var scheduleByDate = new Map();
       records.forEach(function (record) {
         if (!dayByDate.has(record.date)) dayByDate.set(record.date, record.day);
+        if (!recordsByDate.has(record.date)) recordsByDate.set(record.date,[]);
+        recordsByDate.get(record.date).push(record);
       });
       special.forEach(function (record) {
         var key = dateKey(record.date);
         if (!dayByDate.has(key)) dayByDate.set(key, record.day);
+        if (!specialByDate.has(key)) specialByDate.set(key,[]);
+        specialByDate.get(key).push(record);
+      });
+      (Array.isArray(state.examSchedule) ? state.examSchedule : []).forEach(function (record) {
+        var key = dateKey(record && record.date);
+        if (!key) return;
+        if (!scheduleByDate.has(key)) scheduleByDate.set(key,[]);
+        scheduleByDate.get(key).push(record);
       });
       return {
         records:records,
         special:special,
+        recordsByDate:recordsByDate,
+        specialByDate:specialByDate,
+        scheduleByDate:scheduleByDate,
         dates:dates,
         whatsappDates:whatsappDailyDatesFromSnapshot(),
         dayByDate:dayByDate,
@@ -4040,20 +4056,27 @@
       var selectedDates = new Set(dateFilter.map(dateKey).filter(Boolean));
       reportDates = reportDates.filter(function(date) { return selectedDates.has(date); });
     }
-    var officialDateSet = new Set(reportDates);
-    var records = (context && Array.isArray(context.records) ? context.records : activeRecords()).filter(function (record) {
-      return officialDateSet.has(dateKey(record.date));
-    });
-    var specialSource = (context && Array.isArray(context.special) ? context.special : specialCommitteeRecords()).filter(function (record) {
-      return officialDateSet.has(dateKey(record.date));
-    });
+    var recordsByDate = context && context.recordsByDate instanceof Map ? context.recordsByDate : null;
+    var specialByDate = context && context.specialByDate instanceof Map ? context.specialByDate : null;
+    var records = recordsByDate ? null :
+      (context && Array.isArray(context.records) ? context.records : activeRecords()).filter(function (record) {
+        return reportDates.includes(dateKey(record.date));
+      });
+    var specialSource = specialByDate ? null :
+      (context && Array.isArray(context.special) ? context.special : specialCommitteeRecords()).filter(function (record) {
+        return reportDates.includes(dateKey(record.date));
+      });
     var assignments = assignmentMap(), maps = mapsForRoster(false);
     var floorSource = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
     var reserveSource = Array.isArray(reserveAssignmentsOverride) ? reserveAssignmentsOverride :
       (Array.isArray(state.reserveTeacherAssignments) ? state.reserveTeacherAssignments : []);
     return reportDates.map(function (date) {
-      var dayRecords = records.filter(function (record) { return record.date === date; });
-      var specialDayRows = specialSource.filter(function (record) { return dateKey(record.date) === date; });
+      var dayRecords = recordsByDate
+        ? (recordsByDate.get(date) || []).slice()
+        : records.filter(function (record) { return record.date === date; });
+      var specialDayRows = specialByDate
+        ? (specialByDate.get(date) || []).slice()
+        : specialSource.filter(function (record) { return dateKey(record.date) === date; });
       var periodMap = new Map();
       dayRecords.sort(function (a,b) {
         var order = {grade9:9,grade10:10,grade11:11,grade12:12};
@@ -4135,10 +4158,12 @@
         var start = whatsappClockMinutes(special);
         var end = timeMinutes(special.end);
         var stageIds = Array.isArray(special.stageIds) ? special.stageIds : [];
-        var matchingExams = activeRecords([date]).concat(
-          (Array.isArray(state.examSchedule) ? state.examSchedule : []).filter(function (exam) {
-            return dateKey(exam.date) === date;
-          })
+        var matchingExams = dayRecords.concat(
+          context && context.scheduleByDate instanceof Map
+            ? (context.scheduleByDate.get(date) || [])
+            : (Array.isArray(state.examSchedule) ? state.examSchedule : []).filter(function (exam) {
+                return dateKey(exam.date) === date;
+              })
         ).filter(function (exam) {
           if (dateKey(exam.date) !== date || !stageIds.includes(String(exam.stageId || ''))) return false;
           var examStart = whatsappClockMinutes(exam), examEnd = timeMinutes(exam.end);
