@@ -2174,6 +2174,10 @@ assert.ok(printDateContextSource.includes('var recordsByDate = new Map()') &&
   officialPrintCenter.includes('var selectedDate = dateKey(date)') &&
   officialPrintCenter.includes('whatsappDailyModelFromSnapshot(context.reserveAssignments,context,[selectedDate])'),
   'The print center must index official records by date and build/cache only the selected WhatsApp day rather than rescanning all exam days');
+assert.ok(officialPrintCenter.includes('root.requestAnimationFrame(function () {') &&
+  officialPrintCenter.includes('root.setTimeout(prepareDates,0);') &&
+  officialPrintCenter.includes('root.requestAnimationFrame(function () {\\n        // One paint occurs between these frames;'),
+  'Opening Print Center must give the modal shell a visible paint before expensive date hydration begins');
 assert.ok(officialPrintCenter.includes('function paperIsLandscape(kind)') &&
   officialPrintCenter.includes("return kind === 'matrix' || kind === 'hours';") &&
   officialPrintCenter.includes('size:A4 '),
