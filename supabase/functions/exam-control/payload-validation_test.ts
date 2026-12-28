@@ -1559,6 +1559,73 @@ Deno.test("validates General-Admin-only second-period correction and per-committ
   assert(!validExamPayload(legacyV7SeatOverride),
     "Legacy schema-v7 writes cannot introduce a new per-committee seat override.");
 });
+Deno.test("rejects page-scoped committee exceptions on serialized Grade 12 rows", () => {
+  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  payload.examStages[3] = {
+    id:"grade12",label:"ثاني عشر",sections:2,committeeNumbers:[22,23],
+  };
+  payload.examSchedule = [{
+    id:"paid-exam",stageId:"grade12",grade:"ثاني عشر",subject:"العلوم",
+    date:"2026/12/20",start:"08:00",end:"10:00",startMin:480,endMin:600,
+  }];
+  payload.teachers = {
+    omani:[{id:"teacher-1",name:"معلم مدفوع"}],
+    expat:[],
+  };
+  const makeEnvelope = (rows: Array<Record<string, unknown>>) => {
+    const snapshot = {...structuredClone(payload),assignments:structuredClone(rows)};
+    return {
+      schemaVersion:8,
+      officialSnapshot:structuredClone(snapshot),
+      workspace:{
+        mode:"edit",
+        createdAt:"2026-12-18T04:00:00.000Z",
+        updatedAt:"2026-12-18T04:01:00.000Z",
+        baseRevision:12,
+        baseDistributionVersion:4,
+        payload:snapshot,
+      },
+    };
+  };
+
+  // The persisted committee row intentionally omits stageId, grade and periodId.
+  // Its stable UID must still be resolved against the separate Grade 12 schedule.
+  const sameDayRows = [
+    {
+      uid:"paid-exam_c22",date:"2026/12/20",startMin:480,endMin:540,
+      inv1Id:"teacher-1",
+      manualSameDayAssignmentOverrideTeacherIds:["teacher-1"],
+    },
+    {
+      uid:"paid-exam_c23",date:"2026/12/20",startMin:540,endMin:600,
+      inv1Id:"teacher-1",
+      manualSameDayAssignmentOverrideTeacherIds:["teacher-1"],
+    },
+  ];
+  assert(!validExamPayload(makeEnvelope(sameDayRows)),
+    "The General Admin two-period committee exception must not change Grade 12 paid assignments.");
+
+  const dashboardRows = [{
+    uid:"paid-exam_c22",date:"2026/12/20",startMin:480,endMin:600,
+    inv1Id:"teacher-1",
+    dashboardManualOverride:{requiredMonitorCount:1,nationalityOverride:false},
+  }];
+  assert(!validExamPayload(makeEnvelope(dashboardRows)),
+    "A page-specific one-seat committee override must not be applied to Grade 12.");
+
+  const externalId = "external:grade12-paid:inv1:test123";
+  const externalRows = [{
+    uid:"paid-exam_c22",date:"2026/12/20",startMin:480,endMin:600,
+    inv1Id:externalId,
+    inv1Manual:{
+      id:externalId,name:"مراقب خارجي",nat:"خارجي",subject:"موظف خارجي",
+      externalManual:true,externalScope:"committee-seat",
+    },
+  }];
+  assert(!validExamPayload(makeEnvelope(externalRows)),
+    "Manual external committee-seat names must remain outside the separate Grade 12 workflow.");
+});
+
 Deno.test("preserves three or more marked non-overlapping same-day committee assignments", () => {
   const payload = basePayload();
   payload.assignments = [480,600,720].map((startMin,index)=>({

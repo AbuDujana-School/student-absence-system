@@ -332,7 +332,7 @@ function validManualSameDayCommitteeAssignments(
     const rawMarker = row.manualSameDayAssignmentOverrideTeacherIds;
     if (rawMarker !== undefined) {
       if (!Array.isArray(rawMarker) || rawMarker.length > 2 ||
-          (rawMarker.length > 0 && !allowManualSameDay)) return false;
+          (rawMarker.length > 0 && (!allowManualSameDay || isGrade12(row)))) return false;
       const markerIds = new Set<string>();
       for (const rawId of rawMarker) {
         if (typeof rawId !== "string" || !rawId.trim() || rawId.length > 256 || markerIds.has(rawId)) return false;
@@ -359,7 +359,7 @@ function validManualSameDayCommitteeAssignments(
         const allowedManualFields = new Set([
           "id", "name", "nat", "subject", "externalManual", "externalScope",
         ]);
-        if (!allowManualSameDay ||
+        if (isGrade12(row) || !allowManualSameDay ||
             Object.keys(person).some(key => !allowedManualFields.has(key)) ||
             !/^external:[A-Za-z0-9:_-]{1,180}$/.test(id) ||
             id !== storedId || !name || rawName.length > 160 || name.length > 160 ||
@@ -401,7 +401,7 @@ function validManualSameDayCommitteeAssignments(
 
     const rawDashboardOverride = row.dashboardManualOverride;
     if (rawDashboardOverride !== undefined && rawDashboardOverride !== null) {
-      if (!allowManualSameDay || !isPlainObject(rawDashboardOverride) ||
+      if (isGrade12(row) || !allowManualSameDay || !isPlainObject(rawDashboardOverride) ||
           Object.keys(rawDashboardOverride).some(key =>
             key !== "requiredMonitorCount" && key !== "nationalityOverride") ||
           (rawDashboardOverride.requiredMonitorCount !== 1 && rawDashboardOverride.requiredMonitorCount !== 2) ||
