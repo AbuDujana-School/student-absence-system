@@ -572,13 +572,21 @@
     // A dirty distribution is still the currently saved duty roster until a new
     // distribution is approved and persisted. Never allow a manual floor duty to
     // overlap an existing committee assignment merely because a rerun is pending.
-    const coreConflict = withReserveOfficialRead(() => (state.assignments || []).some(item =>
+    const coreConflictRows = withReserveOfficialRead(() => (state.assignments || []).filter(item =>
       dayKey(item.date) === dateValue &&
       item.stageId !== 'grade12' && item.grade !== 'ثاني عشر' &&
       [item.inv1?.id, item.inv2?.id].some(value => String(value || '') === id)
     ));
-    if (coreConflict) {
-      return 'ممنوع جمع مراقبة اللجنة ومراقب الدور للمعلم في اليوم نفسه، حتى لو اختلفت الفترة.';
+    const targetPeriodOrdinal = committeePeriodOrdinal(
+      {...targetGroup,date:dateValue}, dayRecords || []
+    );
+    const floorCommitteePair = canUseAdminPageDutyExceptions() && targetPeriodOrdinal === 1 &&
+      coreConflictRows.length === 1 &&
+      committeePeriodOrdinal(coreConflictRows[0], state.assignments || []) === 2 &&
+      !isGrade12DutyCommittee(coreConflictRows[0]) &&
+      dutyIntervalsDoNotOverlap(targetGroup, coreConflictRows[0]);
+    if (coreConflictRows.length && !floorCommitteePair) {
+      return 'ممنوع جمع مراقبة اللجنة ومراقب الدور في اليوم نفسه إلا للفترة الأولى مع لجنة الفترة الثانية أثناء تعديل مدير النظام.';
     }
     const activePeriodKeys = withReserveOfficialRead(() => new Set(getExamPeriodGroups(
       getActiveCommittees().filter(record => dayKey(record.date) === dateValue)
@@ -3707,9 +3715,24 @@
         hasCorrectionDuty(source) ? 'لديه تفريغ تصحيح في هذا اليوم' :
         (typeof isTeacherAssignedToGrade12OnDateForTeacher === 'function' &&
           isTeacherAssignedToGrade12OnDateForTeacher(source, keyDate)) ? 'لديه تكليف للصف الثاني عشر في هذا اليوم' : '';
-      const dutyConflictReason = committeeIds.has(id) ? 'لديه مراقبة لجنة في اليوم نفسه' :
-        floorIds.has(id) ? 'لديه تكليف مراقب دور في اليوم نفسه' :
-        specialIds.has(id) ? 'لديه تكليف لجنة خاصة في اليوم نفسه' : '';
+      const reserveGroups = pageSupportPairGroups(keyDate);
+    const reserveFirstPeriodId = reserveGroups ? periodGroupId(reserveGroups.first) : '';
+    const reserveSecondPeriodId = reserveGroups ? periodGroupId(reserveGroups.second) : '';
+    const committeeDutyRows = [...new Map(committeeSources
+      .filter(item => dayKey(item?.date) === keyDate &&
+        [item?.inv1?.id,item?.inv2?.id,item?.inv1Id,item?.inv2Id]
+          .some(value => String(value || '') === id))
+      .map(item => [String(item.uid || ''),item])).values()];
+    const reserveCommitteePair = canUseAdminPageDutyExceptions() &&
+      !!reserveGroups && keyPeriod === reserveFirstPeriodId &&
+      committeeDutyRows.length === 1 &&
+      committeePeriodOrdinal(committeeDutyRows[0], committeeSources) === 2 &&
+      String(committeeDutyRows[0].periodId || getExamPeriodId(committeeDutyRows[0]) || '') === reserveSecondPeriodId &&
+      !isGrade12DutyCommittee(committeeDutyRows[0]) &&
+      !floorIds.has(id) && !specialIds.has(id);
+    const dutyConflictReason = floorIds.has(id) ? 'لديه تكليف مراقب دور في اليوم نفسه' :
+        specialIds.has(id) ? 'لديه تكليف لجنة خاصة في اليوم نفسه' :
+        (committeeIds.has(id) && !reserveCommitteePair) ? 'لديه مراقبة لجنة في اليوم نفسه' : '';
       const reason = hardUnavailableReason || dutyConflictReason;
       const isExpat = person.isExpat === true;
       const isSubjectTeacher = !!source && isSameSubjectTeacher(source);
