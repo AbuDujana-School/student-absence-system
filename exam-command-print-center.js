@@ -4752,7 +4752,7 @@
     var doc = popup.document, sheets = draft.sheets, original = JSON.stringify(sheets), undo = [];
     var toolbar = doc.getElementById('official-preview-toolbar');
     var style = doc.createElement('style');
-    style.textContent = '@media screen{#official-preview-toolbar button,#official-preview-toolbar select{font:700 13px Arial;padding:8px;border-radius:7px;max-width:100%}#official-preview-toolbar select{color:#0b192c;background:white}#signature-edit-status{flex-basis:100%;min-width:0;text-align:center;font-size:12px;overflow-wrap:anywhere}#official-exam-print-root [data-sig-field]{cursor:pointer}#signature-editor{position:fixed;inset:0;z-index:100000;background:#0b192c88;display:grid;place-items:center;padding:12px;box-sizing:border-box}#signature-editor[hidden]{display:none!important}#signature-editor form{width:min(440px,100%);max-height:86vh;overflow:auto;background:white;border-radius:12px;padding:16px;box-sizing:border-box;color:#0b192c;font:14px Arial;text-align:right}#signature-editor label{display:grid;gap:5px;margin:10px 0}#signature-editor input,#signature-editor select,#signature-editor button{font:inherit;padding:9px;border:1px solid #94a3b8;border-radius:6px;box-sizing:border-box;max-width:100%}#signature-editor select,#signature-editor input{width:100%}#signature-editor button{cursor:pointer;margin:4px;background:#fff}#signature-editor button[type=submit]{background:#064e3b;color:white}#signature-editor .sig-editor-actions{display:flex;flex-wrap:wrap;gap:5px}}@media print{#signature-editor{display:none!important}}';
+    style.textContent = '@media screen{#official-preview-toolbar button,#official-preview-toolbar select,#signature-open-admin{font:700 13px Arial;padding:8px;border-radius:7px;max-width:100%}#official-preview-toolbar select{color:#0b192c;background:white}#signature-edit-status{flex-basis:100%;min-width:0;text-align:center;font-size:12px;overflow-wrap:anywhere}#official-exam-print-root [data-sig-field]{cursor:pointer}#signature-editor{position:fixed;inset:0;z-index:100000;background:#0b192c88;display:grid;place-items:center;padding:12px;box-sizing:border-box}#signature-editor[hidden]{display:none!important}#signature-editor form{width:min(440px,100%);max-height:86vh;overflow:auto;background:white;border-radius:12px;padding:16px;box-sizing:border-box;color:#0b192c;font:14px Arial;text-align:right}#signature-editor label{display:grid;gap:5px;margin:10px 0}#signature-editor input,#signature-editor select,#signature-editor button{font:inherit;padding:9px;border:1px solid #94a3b8;border-radius:6px;box-sizing:border-box;max-width:100%}#signature-editor select,#signature-editor input{width:100%}#signature-editor button{cursor:pointer;margin:4px;background:#fff}#signature-editor button[type=submit]{background:#064e3b;color:white}#signature-editor .sig-editor-actions{display:flex;flex-wrap:wrap;gap:5px}}@media print{#signature-editor{display:none!important}}';
     doc.head.appendChild(style);
     var panel = doc.createElement('div');
     panel.id = 'signature-editor'; panel.hidden = true;
@@ -5018,6 +5018,14 @@
       approvalButton.id = 'signature-approve-official';
       approvalButton.setAttribute('data-signature-approve-official','true');
       approvalButton.title = 'حفظ واعتماد التعديلات رسمياً في جميع كشوف النظام — لمدير النظام العام فقط';
+      if (draft.approvalStatus?.adminModeRequired) {
+        var adminLink=element('a','فتح الكنترول الإداري للحفظ',toolbar);
+        adminLink.href=new URL('./exam-command.html?mode=admin',root.location.href).href;
+        adminLink.target='_blank'; adminLink.rel='noopener';
+        adminLink.id='signature-open-admin';
+        adminLink.style.cssText='background:#fff;color:#064e3b;text-decoration:underline;box-sizing:border-box';
+        adminLink.title='افتح الكشف من الكنترول الإداري قبل إجراء التعديلات الرسمية.';
+      }
     }
     button('تحميل Word المعدّل',toolbar,function(){
       panel.hidden=true;

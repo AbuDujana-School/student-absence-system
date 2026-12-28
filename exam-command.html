@@ -1374,7 +1374,7 @@
 <script src="./exam-command-floor-monitor-manager.js?v=20261224-floor-monitor-reserve-checklist-1"></script>
 <script src="./exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1"></script>
 <script src="./exam-command-print-gates.js?v=20261214-unconditional-print-2"></script>
-<script src="./exam-command-signature-exception-plan.js?v=20261227-official-approval-2"></script>
+<script src="./exam-command-signature-exception-plan.js?v=20261228-signature-independent-duty-3"></script>
 <script src="./assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1"></script>
 <script src="./exam-command-print-center.js?v=20261228-signature-save-3"></script>
 <script src="./exam-interactive-center.js?v=20261227-center-1"></script>
@@ -3750,9 +3750,11 @@
 
     function dailySignatureApprovalStatus() {
       const authorized = examCloudAccess?.canManage === true &&
-        examCloudAccess?.isGeneralAdmin === true && EXAM_COMMITTEES_VIEWER_MODE !== true;
+        examCloudAccess?.isGeneralAdmin === true;
       const blocked = reason => ({authorized,ready:false,reason});
       if (!authorized) return blocked('الاعتماد الرسمي متاح لمدير النظام العام فقط.');
+      if (EXAM_COMMITTEES_VIEWER_MODE === true)
+        return {...blocked('أنت في وضع العرض. افتح الكنترول الإداري ثم كشف المراقبة للحفظ الرسمي.'),adminModeRequired:true};
       if (examCloudConflict) return blocked('يوجد تعارض مزامنة. راجع النسخة الرسمية قبل الحفظ.');
       if (examDistributionWorkspace.activeMode != null || examDistributionWorkspace.workspace ||
           examDistributionWorkspace.officialEditWorkspace)
@@ -3830,7 +3832,8 @@
         editedSheets:payload.editedSheets,
         officialRows:rows,
         teachers,
-        requiredCount:getRequiredMonitorCount
+        requiredCount:getRequiredMonitorCount,
+        allowIndependentDuty:true
       });
       const currentRows = Array.isArray(state.assignments) ? state.assignments : [];
       const collected = collect(currentRows.concat(prepared.added));
@@ -3909,7 +3912,27 @@
       let specialPlan;
       try {
         if (ledgerPlan.changed) setLiveExamIndependentLedgers(ledgerPlan.ledgers);
-        specialPlan = originalSpecialRows.length || editedSpecialRows.length
+        // The single-committee additional-duty request is not a waiver.
+        // Prove its second-period relationship against the proposed ledgers
+        // or the actual correction release, then let normal approval recheck.
+        for (const request of collected.independentDutyRequests || []) {
+          const row = plan.rows.find(item => String(item.uid) === request.committeeUid);
+          const teacher = teachers.find(item => String(item.id) === request.teacherId);
+          const scoped = row && teacher && scopedAdminSecondPeriodDuty(row,request.teacherId,plan.rows,getActiveCommittees());
+          const correction = scoped && ConstraintValidator.isGradingReleaseDay(
+            teacher,row.date,state.coreReleaseMap || state.releaseMap || {});
+          const support = scoped && [...scoped.floor,...scoped.reserve];
+          if (scoped && correction && support.length === 0) {
+            row.manualCorrectionAfternoonOverrideTeacherIds = [...new Set([
+              ...(row.manualCorrectionAfternoonOverrideTeacherIds || []),request.teacherId
+            ])];
+          } else if (!scoped || correction || support.length !== 1 ||
+              String(support[0].periodId) !== scoped.firstPeriodId) {
+            specialPlan = {ok:false,reason:'لا يوجد تكليف صباحي صالح غير متداخل يبرر الإضافة الاستثنائية لهذا المعلم.'};
+            break;
+          }
+        }
+        if (!specialPlan) specialPlan = originalSpecialRows.length || editedSpecialRows.length
           ? (typeof specialManager?.planSignaturePreviewChanges === 'function'
               ? specialManager.planSignaturePreviewChanges(originalSpecialRows,editedSpecialRows)
               : {ok:false,reason:'محرك اعتماد اللجنة الخاصة غير متاح في هذه النسخة.'})

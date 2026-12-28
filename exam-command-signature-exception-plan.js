@@ -128,6 +128,9 @@
       const oldIds = new Set(members(old)), newIds = new Set(members(row));
       for (const id of [...oldIds, ...newIds]) affected.add(groupKey(id, row));
       // Never transfer a personal administrative waiver to a replacement.
+      if (Array.isArray(row.manualCorrectionAfternoonOverrideTeacherIds))
+        row.manualCorrectionAfternoonOverrideTeacherIds = row.manualCorrectionAfternoonOverrideTeacherIds
+          .filter(id => oldIds.has(String(id)) && newIds.has(String(id)));
       if (Array.isArray(row.adminManualDutyOverrideTeacherIds))
         row.adminManualDutyOverrideTeacherIds = row.adminManualDutyOverrideTeacherIds
           .filter(id => oldIds.has(String(id)) && newIds.has(String(id)));
@@ -219,7 +222,7 @@
   // This first stage intentionally rejects unsupported modifications instead
   // of silently dropping them or using editable labels as database keys.
   function collectExistingCommitteeChanges({originalSheets, editedSheets, officialRows,
-      teachers, requiredCount} = {}) {
+      teachers, requiredCount, allowIndependentDuty = false} = {}) {
     if (![originalSheets,editedSheets,officialRows,teachers].every(Array.isArray) ||
         typeof requiredCount !== 'function' || originalSheets.length !== editedSheets.length)
       return reject('حفظ اللجان أو الصفحات المستحدثة يحتاج مسار الاستثناءات المستقل.');
@@ -310,7 +313,7 @@
       }
     }
     const changedByUid = new Map(changes.map(change=>[String(change.before.uid),change.after]));
-    const approveAdditionalDuty = [];
+    const approveAdditionalDuty = [], independentDutyRequests = [];
     for (const key of explicitKeys) {
       const [teacherId,date] = JSON.parse(key);
       const committeeUids = [];
@@ -322,11 +325,16 @@
         if (inv1Id === teacherId || inv2Id === teacherId) committeeUids.push(uidOf(official));
       }
       const uniqueUids = [...new Set(committeeUids)];
-      if (uniqueUids.length < 2)
+      if (uniqueUids.length < 2) {
+        if (allowIndependentDuty && uniqueUids.length === 1) {
+          independentDutyRequests.push({teacherId,date,committeeUid:uniqueUids[0]});
+          continue;
+        }
         return reject('اخترت إبقاء التكليف السابق، لكن لا يوجد تكليف ثانٍ فعلي للمعلم في اليوم نفسه.');
+      }
       approveAdditionalDuty.push({teacherId,date,committeeUids:uniqueUids});
     }
-    return {ok:true,changes,approveAdditionalDuty};
+    return {ok:true,changes,approveAdditionalDuty,...(allowIndependentDuty ? {independentDutyRequests} : {})};
   }
   // An emergency room inherits its exam, time, subject and class from one
   // real timetable entry. Only its UID is needed by the existing v7 codec.

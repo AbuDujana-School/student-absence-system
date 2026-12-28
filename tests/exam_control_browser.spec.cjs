@@ -27889,6 +27889,10 @@ test.describe("mobile daily signature preview from home viewer route", () => {
       expect(geometry.right).toBeLessThanOrEqual(geometry.width+1);
       expect(geometry.scrollWidth).toBeLessThanOrEqual(geometry.clientWidth+1);
       if (role==="admin") {
+        await expect(toolbar.locator("#signature-approve-official")).toBeVisible();
+        await expect(toolbar.locator("#signature-open-admin")).toHaveAttribute("href",/exam-command\.html\?mode=admin$/);
+        await toolbar.locator("#signature-approve-official").click();
+        await expect(toolbar.locator("#signature-edit-status")).toContainText("أنت في وضع العرض");
         await expect(toolbar.getByRole("button",{name:"إضافة لجنة",exact:true})).toBeVisible();
         const slot = popup.locator('[data-sig-field="committee1"]').first();
         console.log("mobile signature: editor toolbar visible", role);
@@ -28040,4 +28044,57 @@ test("daily signature approval merges seats, counts two periods once per day and
     restored:payload.assignments.map(row=>[row.inv1Id,row.inv2Id])});
   expect(result.newVersion).toBeGreaterThan(result.version);
   expect(calls.filter(call=>call.action==="get_state")).toHaveLength(reads);
+});
+
+test("daily signature preview approves a real morning correction plus afternoon committee without changing correction release",async ({page})=>{
+  test.setTimeout(120000);
+  const payload = buildAdminPageDutyExceptionFixture();
+  // A legitimate correction release follows an earlier subject exam.
+  // Explicitly enable the existing correction policy; never relax its date rules.
+  payload.enableGradingRelease = true;
+  payload.examSchedule[0].subject = "اللغة العربية";
+  payload.examSchedule[0].subjKeys = ["اللغة العربية"];
+  payload.examSchedule.push({
+    id:"admin-page-previous-math",stageId:"grade10",grade:"عاشر",
+    day:"الخميس",date:"2026/12/17",periodId:"1",start:"08:00",end:"10:00",
+    startMin:480,endMin:600,hours:2,subject:"الرياضيات",subjKeys:["الرياضيات"]
+  });
+  payload.monitorCountByStageDate["grade10|2026/12/17"] = 2;
+  payload.assignments.push({
+    uid:"admin-page-previous-math_c1",inv1Id:"admin-page-monitor-3",inv2Id:"admin-page-monitor-4"
+  });
+  payload.gradingReleaseDecisions[JSON.stringify([
+    "grade10","admin-page-previous-math","الرياضيات","math"
+  ])] = {status:"release",date:"2026/12/20"};
+  const calls = await openExam(page,{
+    role:"admin",payload,workspaceMode:false,url:APP_URL+"?mode=admin"
+  });
+  await expectExamBootComplete(page);
+  const releaseStatus = await page.evaluate(() => {
+    const teacher = state.teachers.omani.find(item=>item.id==="admin-page-correction-teacher");
+    return !!teacher && ConstraintValidator.isGradingReleaseDay(
+      teacher,"2026/12/20",state.coreReleaseMap || state.releaseMap || {}
+    );
+  });
+  expect(releaseStatus).toBe(true);
+
+
+  const result=await page.evaluate(async ()=>{
+    const workspace=window.ExamDistributionWorkspace;
+    const rows=state.assignments.filter(row=>row.date==="2026/12/20");
+    const originalSheets=rows.map(row=>({date:row.date,periodId:row.periodId,scope:"core",
+      model:{day:row.day,rows:[{sourceUid:row.uid,committeeNum:row.committeeNum,subject:row.subject,
+        requiredMonitorCount:2,inv1Key:"id:"+row.inv1.id,inv1Name:row.inv1.name,
+        inv2Key:"id:"+row.inv2.id,inv2Name:row.inv2.name}]}}));
+    const editedSheets=structuredClone(originalSheets);
+    const row=editedSheets.flatMap(s=>s.model.rows).find(r=>r.sourceUid==="admin-page-science-period-two_c1");
+    Object.assign(row,{inv1Key:"id:admin-page-correction-teacher",inv1Name:"معلم الرياضيات",previewAdditionalDutyKey:"id:admin-page-correction-teacher"});
+    const status=await workspace.applySignaturePreview({originalSheets,editedSheets,
+      officialVersion:Number(state.distributionVersion),officialRevision:workspace.revision,reason:"تصحيح صباحاً ومراقبة الفترة الثانية"});
+    const approved=state.assignments.find(r=>r.uid==="admin-page-science-period-two_c1");
+    return {ok:status.ok,reason:status.reason,marker:approved?.manualCorrectionAfternoonOverrideTeacherIds,instructor:approved?.inv1?.id};
+  });
+  expect(result).toMatchObject({ok:true,marker:["admin-page-correction-teacher"],instructor:"admin-page-correction-teacher"});
+  expect(calls.latestCloudPayload()?.officialSnapshot?.assignments?.find(row=>row.uid==="admin-page-science-period-two_c1"))
+    .toMatchObject({inv1Id:"admin-page-correction-teacher",manualCorrectionAfternoonOverrideTeacherIds:["admin-page-correction-teacher"]});
 });
