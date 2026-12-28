@@ -67,7 +67,9 @@
       adminManualDutyOverrideTeacherIds:Array.isArray(row.adminManualDutyOverrideTeacherIds)
         ? row.adminManualDutyOverrideTeacherIds.map(String) : [],
       manualSameDayAssignmentOverrideTeacherIds:Array.isArray(row.manualSameDayAssignmentOverrideTeacherIds)
-        ? row.manualSameDayAssignmentOverrideTeacherIds.map(String) : []
+        ? row.manualSameDayAssignmentOverrideTeacherIds.map(String) : [],
+      manualCorrectionAfternoonOverrideTeacherIds:Array.isArray(row.manualCorrectionAfternoonOverrideTeacherIds)
+        ? row.manualCorrectionAfternoonOverrideTeacherIds.map(String) : []
     };
   });
   const roster = () => [...(state?.teachers?.omani || []), ...(state?.teachers?.expat || [])].filter(item => item?.id);
@@ -499,8 +501,42 @@
       inv2Id:slot==='inv2'?String(teacher?.id||'')||null:(old.inv2Id||null)};
     if(!next.inv1Id&&!next.inv2Id)delete state.lockedCommittees[key];else state.lockedCommittees[key]=next;
   }
+  function syncManualCorrectionAfternoonOverrides(rows) {
+    if(currentMode()!=='edit')return;
+    const byDate=new Map();
+    (Array.isArray(rows)?rows:[]).forEach(row=>{
+      const date=dateKey(row?.date);
+      if(!date)return;
+      if(!byDate.has(date))byDate.set(date,[]);
+      byDate.get(date).push(row);
+    });
+    const secondPeriodByDate=new Map();
+    byDate.forEach((items,date)=>{
+      const groups=typeof getExamPeriodGroups==='function'
+        ? getExamPeriodGroups(items).slice().sort((a,b)=>
+            Number(a.startMin||0)-Number(b.startMin||0)) : [];
+      const second=groups.length>=2?groups[1]:null;
+      const id=String(second?.periodId||String(second?.key||'').split('|').slice(1).join('|'));
+      secondPeriodByDate.set(date,id);
+    });
+    const teachers=new Map(roster().map(person=>[String(person.id),person]));
+    (Array.isArray(rows)?rows:[]).forEach(row=>{
+      const current=Array.isArray(row.manualCorrectionAfternoonOverrideTeacherIds)
+        ? row.manualCorrectionAfternoonOverrideTeacherIds.map(String) : [];
+      const assigned=new Set([row.inv1?.id,row.inv2?.id].map(value=>String(value||'')).filter(Boolean));
+      const periodId=String(row.periodId||getExamPeriodId(row)||'');
+      const isSecondPeriod=!paid(row)&&!!periodId&&periodId===secondPeriodByDate.get(dateKey(row.date));
+      row.manualCorrectionAfternoonOverrideTeacherIds=[...new Set(current.filter(id=>{
+        const teacher=teachers.get(id);
+        return assigned.has(id)&&isSecondPeriod&&!!teacher&&
+          ConstraintValidator.isGradingReleaseDay(teacher,dateKey(row.date),getReleaseMap());
+      }))];
+    });
+  }
+
   function validateRows(rows,requireComplete) {
     syncAdminManualDutyOverrides(rows);
+    syncManualCorrectionAfternoonOverrides(rows);
     const base=ConstraintValidator.validateSchedule(rows,getReleaseMap());
     const extra=[],people=rosterMap(),floorChecker=getFloorDutyChecker();
     rows.forEach(row=>['inv1','inv2'].forEach(slot=>{
@@ -1713,6 +1749,8 @@ function renderKpis(rows,computed,validationDeferred=false) {
       const lockKey=slot==='inv1'?'inv1Id':'inv2Id';
       const sameMarkers=Array.isArray(row.manualSameDayAssignmentOverrideTeacherIds)
         ?row.manualSameDayAssignmentOverrideTeacherIds.map(String):[];
+      const correctionMarkers=Array.isArray(row.manualCorrectionAfternoonOverrideTeacherIds)
+        ?row.manualCorrectionAfternoonOverrideTeacherIds.map(String):[];
       const adminMarkers=Array.isArray(row.adminManualDutyOverrideTeacherIds)
         ?row.adminManualDutyOverrideTeacherIds.map(String):[];
       return {
@@ -1720,6 +1758,8 @@ function renderKpis(rows,computed,validationDeferred=false) {
         lock:{had:Object.prototype.hasOwnProperty.call(lock,lockKey),value:lock[lockKey]??null},
         sameDay:{hadArray:Array.isArray(row.manualSameDayAssignmentOverrideTeacherIds),
           memberships:affectedTeacherIds.map(teacherId=>({teacherId,had:sameMarkers.includes(teacherId)}))},
+        correction:{hadArray:Array.isArray(row.manualCorrectionAfternoonOverrideTeacherIds),
+          memberships:affectedTeacherIds.map(teacherId=>({teacherId,had:correctionMarkers.includes(teacherId)}))},
         admin:{hadArray:Array.isArray(row.adminManualDutyOverrideTeacherIds),
           memberships:affectedTeacherIds.map(teacherId=>({teacherId,had:adminMarkers.includes(teacherId)}))},
         dashboard:slot==='inv1'
@@ -1754,6 +1794,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
       const row=(rows||[]).find(item=>String(item.uid)===String(meta.uid));
       if(!row)continue;
       setMembership(row,'manualSameDayAssignmentOverrideTeacherIds',meta.sameDay);
+      setMembership(row,'manualCorrectionAfternoonOverrideTeacherIds',meta.correction);
       setMembership(row,'adminManualDutyOverrideTeacherIds',meta.admin);
       if(meta.dashboard){
         if(meta.dashboard.had)row.dashboardManualOverride=meta.dashboard.value==null
@@ -2123,6 +2164,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
     }
     if(which!=='edit')return false;
     if(standaloneCenter()&&!centerHistoryReplay)centerRedo=[];
+    syncManualCorrectionAfternoonOverrides(rows);
     state.assignments=cloneRows(rows);
     if(details&&typeof logAudit==='function'){
       const auditText=String(details);

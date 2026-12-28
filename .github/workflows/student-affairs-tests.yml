@@ -1065,6 +1065,7 @@ jobs:
         run: |
           psql "postgres://postgres:postgres@localhost:5432/app_sync_test" -v ON_ERROR_STOP=1 -f tests/app_sync_revision_manifest_integration.sql
           psql "postgres://postgres:postgres@localhost:5432/app_sync_test" -v ON_ERROR_STOP=1 -f tests/app_sync_row_change_feed_integration.sql
+          psql "postgres://postgres:postgres@localhost:5432/app_sync_test" -v ON_ERROR_STOP=1 -f tests/app_sync_roster_replay_integration.sql
       - name: Verify transaction-safe cursor with a delayed commit
         env:
           PGHOST: 127.0.0.1

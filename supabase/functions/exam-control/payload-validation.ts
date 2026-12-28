@@ -249,52 +249,197 @@ export function validReserveTeacherAssignments(value: unknown): boolean {
 function validManualSameDayCommitteeAssignments(
   value: unknown,
   allowManualSameDay: boolean,
+  examSchedule: unknown[] = [],
+  teacherDirectory: unknown = null,
 ): boolean {
   if (value === undefined || value === null) return true;
   if (!Array.isArray(value) || value.length > 5000) return false;
   const byTeacherDate = new Map<string, Array<Record<string, unknown>>>();
+  const externalSeatIds = new Set<string>();
+  const directoryIds = new Set<string>();
+  if (isPlainObject(teacherDirectory)) {
+    for (const group of ["omani", "expat"] as const) {
+      if (!Array.isArray(teacherDirectory[group])) continue;
+      for (const teacher of teacherDirectory[group] as unknown[]) {
+        if (isPlainObject(teacher) && typeof teacher.id === "string" && teacher.id.trim()) {
+          directoryIds.add(teacher.id);
+        }
+      }
+    }
+  }
   const rows = value.filter(isPlainObject);
+  const hasGrade12Stage = (row: Record<string, unknown>) => {
+    const stageId = String(row.stageId || "").trim().toLowerCase();
+    const grade = String(row.grade || "").trim();
+    return stageId === "grade12" || stageId === "grade_12" ||
+      /^12$/.test(grade) || /ثاني\s*عشر|الصف\s*الثاني\s*عشر/.test(grade);
+  };
+  // Serialized seats omit stageId and grade. Resolve their stable committee
+  // UID against the exam schedule, including split and linked emergency rooms.
+  const grade12ExamIds = (Array.isArray(examSchedule) ? examSchedule : [])
+    .filter(isPlainObject).filter(hasGrade12Stage)
+    .map(exam => String(exam.id || "")).filter(Boolean);
+  const isGrade12 = (row: Record<string, unknown>) => {
+    if (hasGrade12Stage(row)) return true;
+    const uid = String(row.uid || "");
+    return grade12ExamIds.some(id => uid.startsWith(id + "_c") &&
+      /^\d+(?:_room_|:emergency:|$)/.test(uid.slice(id.length + 2)));
+  };
+  const periodsByDate = new Map<string, Map<string, { startMin: number; endMin: number }>>();
+  const explicitPeriodKey = (row: Record<string, unknown>) =>
+    String(row.periodId || row.periodNumber || row.period || "").trim();
+  const periodKey = (row: Record<string, unknown>) => {
+    const explicit = explicitPeriodKey(row);
+    if (explicit) return explicit;
+    const date = String(row.date || "");
+    const start = Number(row.startMin), end = Number(row.endMin);
+    const datePeriods = periodsByDate.get(date);
+    if (datePeriods && Number.isSafeInteger(start) && Number.isSafeInteger(end) && end > start) {
+      const matches = [...datePeriods.entries()].filter(([, period]) =>
+        start >= period.startMin && end <= period.endMin
+      );
+      if (matches.length === 1) return matches[0][0];
+    }
+    return Number.isSafeInteger(start) ? "start-" + start : "";
+  };
+  const addPeriod = (candidate: unknown) => {
+    if (!isPlainObject(candidate) || !validCalendarDate(candidate.date) || isGrade12(candidate)) return;
+    const start = Number(candidate.startMin), end = Number(candidate.endMin);
+    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || end <= start) return;
+    const date = String(candidate.date);
+    if (!periodsByDate.has(date)) periodsByDate.set(date, new Map());
+    const datePeriods = periodsByDate.get(date)!;
+    let id = explicitPeriodKey(candidate);
+    if (!id) {
+      const matches = [...datePeriods.entries()].filter(([, period]) =>
+        start >= period.startMin && end <= period.endMin
+      );
+      // Assignment snapshots omit periodId. Resolve them against the authoritative
+      // exam schedule instead of creating synthetic start-* periods.
+      if (matches.length === 1) return;
+      id = "start-" + start;
+    }
+    const current = datePeriods.get(id);
+    datePeriods.set(id, current
+      ? { startMin: Math.min(current.startMin, start), endMin: Math.max(current.endMin, end) }
+      : { startMin: start, endMin: end });
+  };
+  (Array.isArray(examSchedule) ? examSchedule : []).forEach(addPeriod);
+  rows.forEach(addPeriod);
+
   for (const row of rows) {
     const date = typeof row.date === "string" ? row.date : "";
     const rawMarker = row.manualSameDayAssignmentOverrideTeacherIds;
     if (rawMarker !== undefined) {
-      if (!Array.isArray(rawMarker) || rawMarker.length > 2 || (rawMarker.length > 0 && !allowManualSameDay)) return false;
+      if (!Array.isArray(rawMarker) || rawMarker.length > 2 ||
+          (rawMarker.length > 0 && !allowManualSameDay)) return false;
       const markerIds = new Set<string>();
       for (const rawId of rawMarker) {
         if (typeof rawId !== "string" || !rawId.trim() || rawId.length > 256 || markerIds.has(rawId)) return false;
         markerIds.add(rawId);
       }
     }
+    const assignedCommitteeIds = new Set<string>();
+    for (const slot of ["inv1", "inv2"] as const) {
+      const legacyPerson = row[slot];
+      const manualPerson = row[slot + "Manual"];
+      const person = isPlainObject(manualPerson) && manualPerson.externalManual === true
+        ? manualPerson
+        : isPlainObject(legacyPerson) && legacyPerson.externalManual === true
+          ? legacyPerson
+          : null;
+      const storedId = typeof row[slot + "Id"] === "string"
+        ? String(row[slot + "Id"])
+        : isPlainObject(legacyPerson) && typeof legacyPerson.id === "string"
+          ? legacyPerson.id : "";
+      if (person) {
+        const id = typeof person.id === "string" ? person.id : "";
+        const rawName = typeof person.name === "string" ? person.name : "";
+        const name = rawName.trim();
+        const allowedManualFields = new Set([
+          "id", "name", "nat", "subject", "externalManual", "externalScope",
+        ]);
+        if (isGrade12(row) || !allowManualSameDay ||
+            Object.keys(person).some(key => !allowedManualFields.has(key)) ||
+            !/^external:[A-Za-z0-9:_-]{1,180}$/.test(id) ||
+            id !== storedId || !name || rawName.length > 160 || name.length > 160 ||
+            person.externalManual !== true || person.externalScope !== "committee-seat" ||
+            (person.nat !== undefined && person.nat !== "خارجي") ||
+            (person.subject !== undefined &&
+              (typeof person.subject !== "string" || person.subject.length > 120)) ||
+            directoryIds.has(id) || externalSeatIds.has(id)) return false;
+        externalSeatIds.add(id);
+        continue;
+      }
+      if ((manualPerson !== undefined && manualPerson !== null) ||
+          storedId.startsWith("external:")) return false;
+      const rawId = isPlainObject(legacyPerson) ? legacyPerson.id : storedId || row[slot + "Id"];
+      if (typeof rawId === "string" && rawId.trim()) assignedCommitteeIds.add(rawId);
+    }
+
+    const rawCorrectionAfternoonOverride = row.manualCorrectionAfternoonOverrideTeacherIds;
+    if (rawCorrectionAfternoonOverride !== undefined) {
+      if (!Array.isArray(rawCorrectionAfternoonOverride) ||
+          rawCorrectionAfternoonOverride.length > 2 ||
+          (rawCorrectionAfternoonOverride.length > 0 && !allowManualSameDay)) return false;
+      const correctionIds = new Set<string>();
+      for (const rawId of rawCorrectionAfternoonOverride) {
+        if (typeof rawId !== "string" || !rawId.trim() || rawId.length > 256 ||
+            rawId.startsWith("external:") ||
+            correctionIds.has(rawId) || !assignedCommitteeIds.has(rawId)) return false;
+        correctionIds.add(rawId);
+      }
+      if (correctionIds.size) {
+        const datePeriods = periodsByDate.get(date);
+        const orderedPeriods = [...(datePeriods?.entries() || [])]
+          .sort((a, b) => a[1].startMin - b[1].startMin || a[1].endMin - b[1].endMin);
+        if (isGrade12(row) || orderedPeriods.length < 2 ||
+            orderedPeriods[0][1].endMin > orderedPeriods[1][1].startMin ||
+            periodKey(row) !== orderedPeriods[1][0]) return false;
+      }
+    }
+
+    const rawDashboardOverride = row.dashboardManualOverride;
+    if (rawDashboardOverride !== undefined && rawDashboardOverride !== null) {
+      if (!allowManualSameDay || !isPlainObject(rawDashboardOverride) ||
+          Object.keys(rawDashboardOverride).some(key =>
+            key !== "requiredMonitorCount" && key !== "nationalityOverride") ||
+          (rawDashboardOverride.requiredMonitorCount !== 1 && rawDashboardOverride.requiredMonitorCount !== 2) ||
+          typeof rawDashboardOverride.nationalityOverride !== "boolean") return false;
+    }
     const rawAdminOverride = row.adminManualDutyOverrideTeacherIds;
     if (rawAdminOverride !== undefined) {
       if (!Array.isArray(rawAdminOverride) || rawAdminOverride.length > 2 ||
           (rawAdminOverride.length > 0 && !allowManualSameDay)) return false;
       const adminIds = new Set<string>();
-      const assignedIds = new Set<string>(["inv1","inv2"].map(slot => {
-        const person = row[slot];
-        const rawId = isPlainObject(person) ? person.id : row[slot + "Id"];
-        return typeof rawId === "string" ? rawId : "";
-      }).filter(Boolean));
       for (const rawId of rawAdminOverride) {
         if (typeof rawId !== "string" || !rawId.trim() || rawId.length > 256 ||
-            adminIds.has(rawId) || !assignedIds.has(rawId)) return false;
+            adminIds.has(rawId) || !assignedCommitteeIds.has(rawId)) return false;
         adminIds.add(rawId);
       }
     }
+
     if (!validCalendarDate(date)) continue;
     for (const slot of ["inv1", "inv2"] as const) {
-      const person = row[slot];
-      const rawId = isPlainObject(person) ? person.id : row[slot + "Id"];
-      const external = isPlainObject(person) && person.externalManual === true;
+      const legacyPerson = row[slot];
+      const manualPerson = row[slot + "Manual"];
+      const rawId = typeof row[slot + "Id"] === "string"
+        ? row[slot + "Id"]
+        : isPlainObject(legacyPerson) ? legacyPerson.id : "";
+      const external = (isPlainObject(manualPerson) && manualPerson.externalManual === true) ||
+        (isPlainObject(legacyPerson) && legacyPerson.externalManual === true) ||
+        (typeof rawId === "string" && rawId.startsWith("external:"));
       if (external || typeof rawId !== "string" || !rawId.trim()) continue;
       const key = rawId + "|" + date;
       if (!byTeacherDate.has(key)) byTeacherDate.set(key, []);
       byTeacherDate.get(key)!.push(row);
     }
   }
+
   for (const [key, assignedRows] of byTeacherDate) {
-    if (assignedRows.length <= 1) continue;
+    if (assignedRows.length === 1) continue;
     const teacherId = key.slice(0, key.lastIndexOf("|"));
+    const date = key.slice(key.lastIndexOf("|") + 1);
     const distinctCommitteeUids = new Set(assignedRows.map(row => String(row.uid || "")));
     if (!allowManualSameDay || assignedRows.length < 2 ||
         distinctCommitteeUids.size !== assignedRows.length || distinctCommitteeUids.has("") ||
@@ -302,6 +447,7 @@ function validManualSameDayCommitteeAssignments(
           Array.isArray(row.manualSameDayAssignmentOverrideTeacherIds) &&
           (row.manualSameDayAssignmentOverrideTeacherIds as unknown[]).includes(teacherId)
         )) return false;
+
     const intervals = assignedRows.map(row => ({
       start: row.startMin,
       end: row.endMin,
@@ -311,9 +457,6 @@ function validManualSameDayCommitteeAssignments(
       typeof item.end === "number" && Number.isSafeInteger(item.end) &&
       item.start >= 0 && item.end <= 1440 && item.end > item.start
     )) return false;
-    // Compare each start against the furthest end seen so far. Checking only
-    // the immediately preceding interval misses nested overlaps such as
-    // [08:00–12:00], [09:00–10:00], [11:00–13:00].
     let furthestEnd = -1;
     for (const item of intervals) {
       const start = item.start as number;
@@ -322,6 +465,7 @@ function validManualSameDayCommitteeAssignments(
       furthestEnd = Math.max(furthestEnd, end);
     }
   }
+
   for (const row of rows) {
     const marker = row.manualSameDayAssignmentOverrideTeacherIds;
     if (!Array.isArray(marker) || marker.length === 0) continue;
@@ -391,7 +535,7 @@ function validExamCorePayload(value: unknown, allowManualSameDayAssignments = fa
   if (teachers.omani.length + teachers.expat.length > 3000) return false;
   if (value.assignments !== null && value.assignments !== undefined && !Array.isArray(value.assignments)) return false;
   if (Array.isArray(value.assignments) && value.assignments.length > 5000) return false;
-  if (!validManualSameDayCommitteeAssignments(value.assignments, allowManualSameDayAssignments)) return false;
+  if (!validManualSameDayCommitteeAssignments(value.assignments, allowManualSameDayAssignments, value.examSchedule, teachers)) return false;
   if (value.pendingDistributionProposal !== undefined && value.pendingDistributionProposal !== null) {
     if (!isPlainObject(value.pendingDistributionProposal)) return false;
     const proposal = value.pendingDistributionProposal;
@@ -681,7 +825,45 @@ function adminManualDutyOverrideSignature(value: unknown): string {
     teacherIds: Array.isArray(row.adminManualDutyOverrideTeacherIds)
       ? row.adminManualDutyOverrideTeacherIds.map(String).sort()
       : [],
-  })).filter((row) => row.teacherIds.length > 0)
+    sameDayExceptionTeacherIds: Array.isArray(row.manualSameDayAssignmentOverrideTeacherIds)
+      ? row.manualSameDayAssignmentOverrideTeacherIds.map(String).sort()
+      : [],
+    correctionAfternoonTeacherIds: Array.isArray(row.manualCorrectionAfternoonOverrideTeacherIds)
+      ? row.manualCorrectionAfternoonOverrideTeacherIds.map(String).sort()
+      : [],
+    dashboardManualOverride: isPlainObject(row.dashboardManualOverride)
+      ? {
+          requiredMonitorCount: row.dashboardManualOverride.requiredMonitorCount,
+          nationalityOverride: row.dashboardManualOverride.nationalityOverride,
+        }
+      : null,
+    externalMonitorSeats: (["inv1", "inv2"] as const).flatMap((slot) => {
+      const legacyPerson = row[slot];
+      const manualPerson = row[slot + "Manual"];
+      const person = isPlainObject(manualPerson) && manualPerson.externalManual === true
+        ? manualPerson
+        : isPlainObject(legacyPerson) && legacyPerson.externalManual === true
+          ? legacyPerson : null;
+      const storedId = String(row[slot + "Id"] || (isPlainObject(legacyPerson) ? legacyPerson.id || "" : ""));
+      if (person) {
+        return [{
+          slot,
+          id: String(person.id || storedId),
+          name: String(person.name || ""),
+          scope: String(person.externalScope || ""),
+          nationality: String(person.nat || ""),
+          subject: String(person.subject || ""),
+        }];
+      }
+      return storedId.startsWith("external:")
+        ? [{ slot, id: storedId, name: "__missing_external_name__", scope: "__missing_external_scope__" }]
+        : [];
+    }),
+  })).filter((row) => row.teacherIds.length > 0 ||
+    row.sameDayExceptionTeacherIds.length > 0 ||
+    row.correctionAfternoonTeacherIds.length > 0 ||
+    row.dashboardManualOverride !== null ||
+    row.externalMonitorSeats.length > 0)
     .sort((a, b) => a.uid.localeCompare(b.uid));
   return stableJson(signature);
 }
