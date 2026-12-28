@@ -4962,9 +4962,19 @@
           return;
         }
         var reason = popup.prompt('اكتب سبب الاعتماد الإداري. سيظهر السبب في سجل عمليات الكنترول.','اعتذار مراقب / تعديل تكليف');
-        if (!reason || !String(reason).trim()) return;
-        if (!popup.confirm('سيُحفظ هذا التعديل في التوزيع الرسمي، وستتحدث الإحصائيات والكشوفات المرتبطة. هل تؤكد الاعتماد؟')) return;
+        if (!reason || !String(reason).trim()) {
+          status.textContent = 'لم يُحفظ التعديل. يجب كتابة سبب الاعتماد.';
+          return;
+        }
+        if (!popup.confirm('سيُحفظ هذا التعديل في التوزيع الرسمي، وستتحدث الإحصائيات والكشوفات المرتبطة. هل تؤكد الاعتماد؟')) {
+          status.textContent = 'أُلغي الاعتماد قبل الحفظ. التعديلات في هذه النافذة فقط.';
+          return;
+        }
         approvalButton.disabled = true;
+        var closeControl = doc.getElementById('official-preview-close');
+        if (closeControl) closeControl.disabled = true;
+        var savingGuard = function(event){event.preventDefault();event.returnValue='';};
+        popup.addEventListener('beforeunload',savingGuard);
         var originalLabel = approvalButton.textContent;
         approvalButton.textContent = 'جارٍ التحقق والاعتماد...';
         status.textContent = 'يُفحص التوزيع والتعارضات والصلاحية ثم يُرسل الاعتماد عبر المزامنة الرسمية.';
@@ -5013,6 +5023,9 @@
           status.textContent = 'تعذر تأكيد الاعتماد: ' + val(error && error.message || error);
           approvalButton.disabled = false;
           approvalButton.textContent = originalLabel;
+        } finally {
+          popup.removeEventListener('beforeunload',savingGuard);
+          if (closeControl) closeControl.disabled = false;
         }
       });
       approvalButton.id = 'signature-approve-official';
