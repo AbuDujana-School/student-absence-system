@@ -1527,6 +1527,11 @@
                 ? [...new Set(c.manualSameDayAssignmentOverrideTeacherIds
                     .filter(id => typeof id === 'string' && id.trim()).map(String))]
                 : [],
+            manualCorrectionAfternoonOverrideTeacherIds:
+              Array.isArray(c.manualCorrectionAfternoonOverrideTeacherIds)
+                ? [...new Set(c.manualCorrectionAfternoonOverrideTeacherIds
+                    .filter(id => typeof id === 'string' && id.trim()).map(String))]
+                : [],
             adminManualDutyOverrideTeacherIds:
               Array.isArray(c.adminManualDutyOverrideTeacherIds)
                 ? [...new Set(c.adminManualDutyOverrideTeacherIds
@@ -1677,6 +1682,14 @@
                   typeof id === 'string' && id.trim().length > 0 && id.length <= 256) &&
                 new Set(item.manualSameDayAssignmentOverrideTeacherIds).size ===
                   item.manualSameDayAssignmentOverrideTeacherIds.length)) &&
+            (item.manualCorrectionAfternoonOverrideTeacherIds == null ||
+              (Array.isArray(item.manualCorrectionAfternoonOverrideTeacherIds) &&
+                item.manualCorrectionAfternoonOverrideTeacherIds.length <= 2 &&
+                item.manualCorrectionAfternoonOverrideTeacherIds.every(id =>
+                  typeof id === 'string' && id.trim().length > 0 && id.length <= 256 &&
+                    [String(item.inv1Id || ''), String(item.inv2Id || '')].includes(id)) &&
+                new Set(item.manualCorrectionAfternoonOverrideTeacherIds).size ===
+                  item.manualCorrectionAfternoonOverrideTeacherIds.length)) &&
             (item.adminManualDutyOverrideTeacherIds == null ||
               (Array.isArray(item.adminManualDutyOverrideTeacherIds) &&
                 item.adminManualDutyOverrideTeacherIds.length <= 2 &&
@@ -2196,6 +2209,12 @@
                 Array.isArray(s?.manualSameDayAssignmentOverrideTeacherIds)
                   ? [...new Set(s.manualSameDayAssignmentOverrideTeacherIds
                       .filter(id => typeof id === 'string' && id.trim() && id.length <= 256).map(String))]
+                  : [],
+              manualCorrectionAfternoonOverrideTeacherIds:
+                Array.isArray(s?.manualCorrectionAfternoonOverrideTeacherIds)
+                  ? [...new Set(s.manualCorrectionAfternoonOverrideTeacherIds
+                      .filter(id => typeof id === 'string' && id.trim() && id.length <= 256 &&
+                        [s.inv1Id,s.inv2Id].map(String).includes(id)).map(String))]
                   : [],
               adminManualDutyOverrideTeacherIds:
                 Array.isArray(s?.adminManualDutyOverrideTeacherIds)
