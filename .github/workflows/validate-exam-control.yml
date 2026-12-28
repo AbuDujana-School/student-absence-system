@@ -261,7 +261,7 @@ jobs:
         run: >-
           npx playwright test tests/exam_control_browser.spec.cjs
           --reporter=line --workers=1
-          --grep "daily signature preview|daily signature approval"
+          --grep "daily signature preview|daily signature approval|print center opens before building only the selected WhatsApp day and reuses cached daily models"
           --output signature-preview-test-results
       - name: Verify signature monitor removal, enlarged duty cells and edited Word/PDF
         run: npx playwright test tests/daily-signature-merge.browser.spec.cjs --reporter=line --workers=1

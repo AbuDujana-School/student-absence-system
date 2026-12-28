@@ -7871,6 +7871,12 @@ test("all populated official reports download PDF files on a mobile viewport", a
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
   const releaseExamDate = await page.evaluate(() => window.__mobileReleasePdfFixture.examDate);
+  // Print Center now paints its shell first, then hydrates official date choices.
+  // Wait for the real option rather than assuming synchronous population on open.
+  await page.waitForFunction(date => {
+    const select = document.querySelector("#official-print-date-from");
+    return !!select && Array.from(select.options).some(option => option.value === date);
+  }, releaseExamDate, { timeout:15000 });
   const printDateOptions = await page.locator("#official-print-date-from option").evaluateAll(options =>
     options.map(option => option.value).filter(Boolean)
   );
