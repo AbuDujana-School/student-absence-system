@@ -834,6 +834,23 @@ assert.ok(officialPrintCenter.includes('signature-duty-grid') &&
 assert.ok(officialPrintCenter.includes('signatureFloorRowMetrics(item,true)') &&
   officialPrintCenter.includes('.signature-duty-grid .floor-duty-table .floor-name{width:66%!important;padding:.55mm 1mm!important;font-size:10pt!important;'),
   'Reserve and floor-monitor rows must share the compact measured typography and size');
+assert.ok(officialPrintCenter.includes('Math.max(8.9, lines * (fontSize * 0.35278 * 1.2) + 2.4)') &&
+  officialPrintCenter.includes('var(--sig-duty-row-height,8.9mm)!important') &&
+  officialPrintCenter.includes('<th>اسم المعلم</th>'),
+  'Reserve and floor rows must match one half-row monitor seat in Grade 10/11 and use the correct reserve heading');
+assert.ok(/function canUseAdminPageDutyExceptions\(\)[\\s\\S]*?isGeneralAdmin\\s*===\\s*true[\\s\\S]*?activeMode\\s*===\\s*'edit'/.test(distributionManager) &&
+  distributionManager.includes('manualSameDayAssignmentOverrideTeacherIds') &&
+  distributionManager.includes('manualCorrectionAfternoonOverrideTeacherIds') &&
+  distributionManager.includes('isFirstPeriodSupportPair') &&
+  distributionManager.includes('reserveCommitteePair') &&
+  distributionManager.includes('dashboardManualOverride'),
+  'Scoped duty exceptions and one-seat overrides must remain restricted to General Admin in approved edit mode');
+assert.ok(browserTests.includes('admin edit permits and persists one monitor across two non-overlapping periods only') &&
+  browserTests.includes('admin edit allows morning correction release with a second-period committee') &&
+  browserTests.includes('manual external committee-seat name saves and reloads without a directory user id') &&
+  browserTests.includes('admin can save one monitor on one committee without changing the stage-wide two-seat policy') &&
+  browserTests.includes('admin edit exposes only the first-period reserve and floor pairings with second-period committees'),
+  'Browser regressions must exercise all newly requested administrator-only exception scenarios');
 assert.ok(html.includes('reserveTeacherAssignments: officialLedgers.reserveTeacherAssignments') &&
   html.includes('delete core.reserveTeacherAssignments') &&
   html.includes('activeWorkspace.independentLedgers = cloneExamIndependentLedgers') &&
