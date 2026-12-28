@@ -401,7 +401,7 @@
     if (requiredNationality && (teacher.nat !== requiredNationality || teacher.nationalityNeedsReview === true)) {
       return 'إعداد هذه اللجنة يتطلب مراقباً واحداً من فئة ' + requiredNationality + '.';
     }
-    if (isTeacherAssignedToGrade12OnDateForTeacher(teacher, committee.date, committee)) {
+    if (isTeacherAssignedToGrade12OnDateForTeacher(teacher, committee.date, String(committee.uid || ''))) {
       return 'المعلم مخصص للثاني عشر أو مكلف في لجنة للثاني عشر في اليوم نفسه.';
     }
     if (ConstraintValidator.isExcused(teacher, committee.date)) return 'المعلم لديه عذر أو استثناء في هذا اليوم.';
