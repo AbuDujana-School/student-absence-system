@@ -26,14 +26,14 @@ const STARTUP_ASSETS = [
 ];
 // Standalone Exam Control assets must be available offline, including rules, views, cloud session management and synchronization.
 const EXAM_CONTROL_ASSETS = [
-  './exam-command.css?v=20261228-admin-duty-exceptions-1',
+  './exam-command.css?v=20261228-admin-duty-exceptions-2',
   './exam-command-core.js?v=20261214-science-directory-1',
   './exam-command-date-utils.js?v=20261212-date-utils-2',
-  './exam-command-rules.js?v=20261228-admin-duty-exceptions-1',
+  './exam-command-rules.js?v=20261228-admin-duty-exceptions-2',
   './exam-command-viewer.js?v=20261216-committee-overrides-1',
   './exam-command-reports.js?v=20261218-grade12-paid-print-1',
   './assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1',
-  './exam-command-print-center.js?v=20261228-compact-duty-cells-1',
+  './exam-command-print-center.js?v=20261228-compact-duty-cells-2',
   './assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-500-normal.woff2?v=20261218-noto-local-1',
   './assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-600-normal.woff2?v=20261218-noto-local-1',
   './assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-700-normal.woff2?v=20261218-noto-local-1',
@@ -52,7 +52,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-cloud.js?v=20261227-interactive-cache-fix-1',
   './exam-command-print-gates.js?v=20261214-unconditional-print-2',
   './exam-command-signature-exception-plan.js?v=20261227-official-approval-2',
-  './exam-command-distribution-manager.js?v=20261228-admin-duty-exceptions-1',
+  './exam-command-distribution-manager.js?v=20261228-admin-duty-exceptions-2',
   './exam-command-assignment-movement-engine.js?v=20261222-cross-duty-rotation-1',
   './exam-command-interactive-editor.js?v=20261227-interactive-center-1',
   './exam-interactive-center.js?v=20261227-center-1',
