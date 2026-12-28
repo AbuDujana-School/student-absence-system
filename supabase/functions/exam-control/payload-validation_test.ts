@@ -1174,6 +1174,19 @@ Deno.test("delegated managers can edit seats but cannot change administrator-onl
 
   const pageExceptionBaseline = structuredClone(savedWorkspace);
   pageExceptionBaseline.mode = "edit";
+  pageExceptionBaseline.payload.examSchedule = [
+    {
+      id:"page-exception-first-period",stageId:"grade10",grade:"عاشر",subject:"الرياضيات",
+      date:"2026/12/20",periodId:"1",start:"08:00",end:"10:00",startMin:480,endMin:600,
+    },
+    {
+      id:"page-exception-second-period",stageId:"grade10",grade:"عاشر",subject:"العلوم",
+      date:"2026/12/20",periodId:"2",start:"11:00",end:"13:00",startMin:660,endMin:780,
+    },
+  ];
+  pageExceptionBaseline.payload.assignments![0].date = "2026/12/20";
+  pageExceptionBaseline.payload.assignments![0].startMin = 660;
+  pageExceptionBaseline.payload.assignments![0].endMin = 780;
   pageExceptionBaseline.payload.assignments![0].manualCorrectionAfternoonOverrideTeacherIds = ["teacher-1"];
   pageExceptionBaseline.payload.assignments![0].dashboardManualOverride = {
     requiredMonitorCount: 1, nationalityOverride: false,
