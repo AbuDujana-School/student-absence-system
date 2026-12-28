@@ -6156,7 +6156,11 @@
       // requestAnimationFrame runs before paint. Queue the heavy date-context
       // build as a separate task so the modal shell gets one visible frame first.
       root.requestAnimationFrame(function () {
-        root.setTimeout(prepareDates,0);
+        // One paint occurs between these frames; the second frame then queues
+        // the data work for a later task instead of blocking the first display.
+        root.requestAnimationFrame(function () {
+          root.setTimeout(prepareDates,0);
+        });
       });
     } else {
       root.setTimeout(prepareDates,32);
