@@ -3714,6 +3714,17 @@
       const own = normalizeTeacherExamSubject(source?.subject || source?.specialization || source?.specialty || '');
       return !!own && periodSubjects.has(own);
     };
+    const reserveGroups = pageSupportPairGroups(keyDate);
+    const reserveFirstPeriodId = reserveGroups ? periodGroupId(reserveGroups.first) : '';
+    const reserveSecondPeriodId = reserveGroups ? periodGroupId(reserveGroups.second) : '';
+    const committeeDutyRowsByTeacher = new Map();
+    committeeSources.filter(item => dayKey(item?.date) === keyDate).forEach(item => {
+      [item?.inv1?.id,item?.inv2?.id,item?.inv1Id,item?.inv2Id].filter(Boolean).forEach(value => {
+        const id = String(value);
+        if (!committeeDutyRowsByTeacher.has(id)) committeeDutyRowsByTeacher.set(id, new Map());
+        committeeDutyRowsByTeacher.get(id).set(String(item.uid || ''), item);
+      });
+    });
     return context.teachers.map(person => {
       const id = String(person.id);
       const source = sourceById.get(id);
@@ -3727,14 +3738,7 @@
         hasCorrectionDuty(source) ? 'لديه تفريغ تصحيح في هذا اليوم' :
         (typeof isTeacherAssignedToGrade12OnDateForTeacher === 'function' &&
           isTeacherAssignedToGrade12OnDateForTeacher(source, keyDate)) ? 'لديه تكليف للصف الثاني عشر في هذا اليوم' : '';
-      const reserveGroups = pageSupportPairGroups(keyDate);
-    const reserveFirstPeriodId = reserveGroups ? periodGroupId(reserveGroups.first) : '';
-    const reserveSecondPeriodId = reserveGroups ? periodGroupId(reserveGroups.second) : '';
-    const committeeDutyRows = [...new Map(committeeSources
-      .filter(item => dayKey(item?.date) === keyDate &&
-        [item?.inv1?.id,item?.inv2?.id,item?.inv1Id,item?.inv2Id]
-          .some(value => String(value || '') === id))
-      .map(item => [String(item.uid || ''),item])).values()];
+      const committeeDutyRows = [...(committeeDutyRowsByTeacher.get(id)?.values() || [])];
     const reserveCommitteePair = canUseAdminPageDutyExceptions() &&
       !!reserveGroups && keyPeriod === reserveFirstPeriodId &&
       committeeDutyRows.length === 1 &&
