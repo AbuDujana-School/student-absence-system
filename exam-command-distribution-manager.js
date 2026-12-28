@@ -323,7 +323,14 @@
     );
     const committeeRows = records().filter(item => dayKey(item.date) === date &&
       [item.inv1?.id,item.inv2?.id].some(value => String(value || '') === id));
-    if (specialDuty || committeeRows.length !== 0) return false;
+    // A pair may be evaluated while creating the second-period seat (zero
+    // committee rows) or while revalidating that already-saved seat (one row
+    // whose UID is the exact committee being edited). Never permit a second
+    // committee assignment or a different committee to reuse this exception.
+    if (specialDuty || committeeRows.length > 1 ||
+        (committeeRows.length === 1 && String(committeeRows[0].uid || '') !== String(committee.uid || ''))) {
+      return false;
+    }
     if (kind === 'floor') {
       return floorRows.length === 1 && String(floorRows[0].periodId || '') === firstPeriodId &&
         reserveRows.length === 0 && String(committee.periodId || getExamPeriodId(committee) || '') === secondPeriodId;
