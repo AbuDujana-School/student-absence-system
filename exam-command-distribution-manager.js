@@ -300,6 +300,14 @@
       Number.isFinite(secondStart) && Number.isFinite(secondEnd) && secondEnd > secondStart &&
       (firstEnd <= secondStart || secondEnd <= firstStart);
   }
+  function pageSupportPairGroups(date, source) {
+    const groups = periodGroupsForDate(date, source);
+    if (groups.length < 2) return null;
+    const first = groups[0], second = groups[1];
+    if (!periodGroupId(first) || !periodGroupId(second) ||
+        !dutyIntervalsDoNotOverlap(first, second)) return null;
+    return { first, second };
+  }
   function isFirstPeriodSupportPair(teacherId, committee, kind) {
     if (!canUseAdminPageDutyExceptions() || !committee || isGrade12DutyCommittee(committee) ||
         committeePeriodOrdinal(committee) !== 2) return false;
