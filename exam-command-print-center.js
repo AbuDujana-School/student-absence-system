@@ -4028,6 +4028,7 @@
   function whatsappDailyModel(date) {
     var selectedDate = dateKey(date);
     if (!selectedDate) return [];
+    var buildStartedAt = Date.now();
     var context = getPrintCenterDateContext();
     var modelsByDate = context.whatsappModelsByDate instanceof Map
       ? context.whatsappModelsByDate
@@ -4035,6 +4036,7 @@
     if (modelsByDate.has(selectedDate)) {
       var diagnostics = root.__examPrintCenterDiagnostics = root.__examPrintCenterDiagnostics || {};
       diagnostics.whatsappModelCacheHits = Number(diagnostics.whatsappModelCacheHits || 0) + 1;
+      diagnostics.lastWhatsAppModelCacheHitMs = Date.now() - buildStartedAt;
       return modelsByDate.get(selectedDate);
     }
     var build = function () {
@@ -4045,6 +4047,7 @@
     modelsByDate.set(selectedDate,model);
     var diagnostics = root.__examPrintCenterDiagnostics = root.__examPrintCenterDiagnostics || {};
     diagnostics.whatsappModelBuilds = Number(diagnostics.whatsappModelBuilds || 0) + 1;
+    diagnostics.lastWhatsAppModelBuildMs = Date.now() - buildStartedAt;
     return model;
   }
 
