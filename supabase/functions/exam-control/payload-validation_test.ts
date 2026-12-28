@@ -1377,10 +1377,22 @@ Deno.test("rejects unmarked or overlapping same-day committee assignments", () =
 });
 
 Deno.test("accepts only two marked, non-overlapping assignments in an edit workspace or official snapshot", () => {
-  const payload = basePayload();
+  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  payload.examSchedule = [
+    {
+      id:"period-one-exam",stageId:"grade10",grade:"عاشر",subject:"الرياضيات",
+      date:"2026/12/20",periodId:"1",start:"08:00",end:"10:00",startMin:480,endMin:600,
+    },
+    {
+      id:"period-two-exam",stageId:"grade10",grade:"عاشر",subject:"العلوم",
+      date:"2026/12/20",periodId:"2",start:"10:00",end:"11:30",startMin:600,endMin:690,
+    },
+  ];
+  // StorageManager.serialize persists committee assignments without periodId,
+  // stageId, or embedded teacher objects: only the slot ID and timing remain.
   payload.assignments = [
-    { uid:"c1", date:"2026/12/20", periodId:"1", stageId:"grade10", startMin:480, endMin:600, inv1:{ id:"teacher-1" }, manualSameDayAssignmentOverrideTeacherIds:["teacher-1"] },
-    { uid:"c2", date:"2026/12/20", periodId:"2", stageId:"grade10", startMin:600, endMin:690, inv1:{ id:"teacher-1" }, manualSameDayAssignmentOverrideTeacherIds:["teacher-1"] },
+    { uid:"c1", date:"2026/12/20", startMin:480, endMin:600, inv1Id:"teacher-1", manualSameDayAssignmentOverrideTeacherIds:["teacher-1"] },
+    { uid:"c2", date:"2026/12/20", startMin:600, endMin:690, inv1Id:"teacher-1", manualSameDayAssignmentOverrideTeacherIds:["teacher-1"] },
   ];
   assert(!validExamPayload(payload), "Legacy schema-v7 writes cannot introduce the manual exception.");
   const envelope = {
@@ -1410,12 +1422,12 @@ Deno.test("validates General-Admin-only second-period correction and per-committ
   ];
   payload.assignments = [
     {
-      uid:"correction-first-seat",date:"2026/12/20",stageId:"grade10",grade:"عاشر",
-      periodId:"1",startMin:480,endMin:600,inv1:{id:"first-period-monitor"},
+      uid:"correction-first-seat",date:"2026/12/20",
+      startMin:480,endMin:600,inv1Id:"first-period-monitor",
     },
     {
-      uid:"correction-afternoon-seat",date:"2026/12/20",stageId:"grade10",grade:"عاشر",
-      periodId:"2",startMin:660,endMin:780,inv1:{id:"correction-teacher"},inv2:null,
+      uid:"correction-afternoon-seat",date:"2026/12/20",
+      startMin:660,endMin:780,inv1Id:"correction-teacher",inv2Id:null,
       manualCorrectionAfternoonOverrideTeacherIds:["correction-teacher"],
       dashboardManualOverride:{requiredMonitorCount:1,nationalityOverride:false},
     },
