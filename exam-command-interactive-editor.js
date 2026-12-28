@@ -2164,6 +2164,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
     }
     if(which!=='edit')return false;
     if(standaloneCenter()&&!centerHistoryReplay)centerRedo=[];
+    syncManualCorrectionAfternoonOverrides(rows);
     state.assignments=cloneRows(rows);
     if(details&&typeof logAudit==='function'){
       const auditText=String(details);
