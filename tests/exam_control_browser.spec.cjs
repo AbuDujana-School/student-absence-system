@@ -26271,6 +26271,10 @@ test("daily signature Word export downloads an editable DOCX using the selected 
   await expect(page.locator("#official-print-center-controls")).toBeVisible();
   await page.locator("#official-print-date-mode").selectOption("single");
   await page.evaluate(() => window.ExamOfficialPrintCenter.refreshDateOptions());
+  // The print-center shell is intentionally painted before date/WhatsApp data
+  // is hydrated. Wait for the selected official dates instead of assuming the
+  // deferred preparation runs synchronously with the open click.
+  await expect(page.locator('[data-wa-date="2026/12/20"]')).toBeVisible({timeout:15000});
   const availableDates = await page.locator("#official-whatsapp-days [data-wa-date]").evaluateAll(nodes =>
     nodes.map(node => node.getAttribute("data-wa-date"))
   );
