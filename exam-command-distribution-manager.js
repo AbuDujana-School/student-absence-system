@@ -444,12 +444,14 @@
         '</span>';
     }
     if (current?.externalManual === true) {
+      const actions = canUseAdminPageDutyExceptions()
+        ? '<button type="button" class="edm-external-action" data-edm-external-edit="true" data-edm-uid="' + esc(committee.uid) +
+          '" data-edm-slot="' + slot + '">تعديل الاسم</button> ' +
+          '<button type="button" class="edm-external-action" data-edm-external-remove="true" data-edm-uid="' + esc(committee.uid) +
+          '" data-edm-slot="' + slot + '">حذف</button>'
+        : '';
       return '<span class="edm-proposal-monitor">' + esc(current.name) +
-        '<small>تكليف خارجي — لا يدخل في إحصاءات المعلمين</small>' +
-        '<button type="button" class="edm-external-action" data-edm-external-edit="true" data-edm-uid="' + esc(committee.uid) +
-        '" data-edm-slot="' + slot + '">تعديل الاسم</button> ' +
-        '<button type="button" class="edm-external-action" data-edm-external-remove="true" data-edm-uid="' + esc(committee.uid) +
-        '" data-edm-slot="' + slot + '">حذف</button></span>';
+        '<small>تكليف خارجي — لا يدخل في إحصاءات المعلمين</small>' + actions + '</span>';
     }
     const directory = roster();
     const floorDutyChecker = ConstraintValidator.createFloorMonitorConflictChecker(getActiveCommittees());
@@ -471,7 +473,7 @@
       '" data-edm-uid="' + esc(committee.uid) + '" aria-label="' +
       (slot === 'inv1' ? 'اختيار المراقب الأول' : 'اختيار المراقب الثاني') + '"' +
       (disabled ? ' disabled' : '') + '>' + list + '</select>' +
-      (!current && !disabled && (options.length === 0 || canUseAdminPageDutyExceptions())
+      (!current && !disabled && canUseAdminPageDutyExceptions()
         ? ' <button type="button" class="edm-external-action" data-edm-external-add="true" data-edm-uid="' +
           esc(committee.uid) + '" data-edm-slot="' + slot + '">إدخال اسم يدوي</button>'
         : '') +
@@ -2233,6 +2235,11 @@
       setStatus('تعذر العثور على اللجنة في الجدول الحالي.', 'bad');
       return;
     }
+    if ((externalRecord || committee[slot]?.externalManual === true) &&
+        !canUseAdminPageDutyExceptions()) {
+      setStatus('إضافة الاسم الخارجي أو تعديله أو حذفه متاحة لمدير النظام داخل وضع التعديل فقط.', 'bad');
+      return;
+    }
     if (!externalRecord && (committee[slot]?.id || '') === selectedId) return;
     const selected = externalRecord || (selectedId ? roster().find(item => item.id === selectedId) : null);
     if (slot === 'inv2' && getRequiredMonitorCount(committee) === 1 && (selectedId || externalRecord)) {
@@ -2778,15 +2785,11 @@
       const externalAction = event.target.closest('[data-edm-external-add], [data-edm-external-edit], [data-edm-external-remove]');
       if (externalAction) {
         event.preventDefault();
-        if (!requireExamManageAccess() || saving || activeProposal()) return;
+        if (!canUseAdminPageDutyExceptions() || !requireExamManageAccess() || saving || activeProposal()) return;
         const uid = String(externalAction.dataset.edmUid || '');
         const slot = String(externalAction.dataset.edmSlot || 'inv2');
         const committee = records().find(item => String(item.uid) === uid);
         if (!committee || !['inv1','inv2'].includes(slot)) return;
-        if (externalAction.hasAttribute('data-edm-external-add') && !canUseAdminPageDutyExceptions() &&
-            !(slot === 'inv2' && ![...root().querySelectorAll('select[data-edm-edit="true"]')]
-              .some(select => select.dataset.edmUid === uid && select.dataset.edmSlot === slot &&
-                !select.disabled && select.options.length <= 1))) return;
         if (externalAction.hasAttribute('data-edm-external-remove')) {
           saveManualChange(uid, slot, '');
           return;
