@@ -4319,7 +4319,7 @@
   }
 
   function whatsappDailyMessage(date, modelOverride) {
-    var model = (Array.isArray(modelOverride) ? modelOverride : whatsappDailyModel())
+    var model = (Array.isArray(modelOverride) ? modelOverride : whatsappDailyModel(date))
       .find(function (item) { return item.date === dateKey(date); });
     if (!model) return '';
     // The message is a daily list of approved period rosters only. Committee
