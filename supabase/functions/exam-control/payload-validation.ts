@@ -268,11 +268,22 @@ function validManualSameDayCommitteeAssignments(
     }
   }
   const rows = value.filter(isPlainObject);
-  const isGrade12 = (row: Record<string, unknown>) => {
+  const hasGrade12Stage = (row: Record<string, unknown>) => {
     const stageId = String(row.stageId || "").trim().toLowerCase();
     const grade = String(row.grade || "").trim();
     return stageId === "grade12" || stageId === "grade_12" ||
-      /^12$/.test(grade) || /ثاني\\s*عشر|الصف\\s*الثاني\\s*عشر/.test(grade);
+      /^12$/.test(grade) || /ثاني\s*عشر|الصف\s*الثاني\s*عشر/.test(grade);
+  };
+  // Serialized seats omit stageId and grade. Resolve their stable committee
+  // UID against the exam schedule, including split and linked emergency rooms.
+  const grade12ExamIds = (Array.isArray(examSchedule) ? examSchedule : [])
+    .filter(isPlainObject).filter(hasGrade12Stage)
+    .map(exam => String(exam.id || "")).filter(Boolean);
+  const isGrade12 = (row: Record<string, unknown>) => {
+    if (hasGrade12Stage(row)) return true;
+    const uid = String(row.uid || "");
+    return grade12ExamIds.some(id => uid.startsWith(id + "_c") &&
+      /^\d+(?:_room_|:emergency:|$)/.test(uid.slice(id.length + 2)));
   };
   const periodsByDate = new Map<string, Map<string, { startMin: number; endMin: number }>>();
   const explicitPeriodKey = (row: Record<string, unknown>) =>
@@ -840,6 +851,8 @@ function adminManualDutyOverrideSignature(value: unknown): string {
           id: String(person.id || storedId),
           name: String(person.name || ""),
           scope: String(person.externalScope || ""),
+          nationality: String(person.nat || ""),
+          subject: String(person.subject || ""),
         }];
       }
       return storedId.startsWith("external:")

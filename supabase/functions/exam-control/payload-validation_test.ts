@@ -1172,6 +1172,32 @@ Deno.test("delegated managers can edit seats but cannot change administrator-onl
     13,13
   ), "A delegated manager cannot rename a saved external committee-seat monitor.");
 
+  const externalOrdinaryEdit = structuredClone(externalNameBaseline);
+  externalOrdinaryEdit.payload.assignments![0].inv2Id = "teacher-3";
+  assert(isDelegatedExamWorkspaceSaveAllowed(
+    current, externalNameBaseline,
+    {schemaVersion:8,officialSnapshot:structuredClone(current),workspace:externalOrdinaryEdit},
+    13,13
+  ), "A delegated manager may edit an ordinary seat while preserving the external monitor.");
+
+  const externalNameRemoval = structuredClone(externalNameBaseline);
+  externalNameRemoval.payload.assignments![0].inv1Id = null;
+  delete externalNameRemoval.payload.assignments![0].inv1Manual;
+  assert(!isDelegatedExamWorkspaceSaveAllowed(
+    current, externalNameBaseline,
+    {schemaVersion:8,officialSnapshot:structuredClone(current),workspace:externalNameRemoval},
+    13,13
+  ), "A delegated manager cannot remove the external monitor.");
+
+  const externalMetadataEdit = structuredClone(externalNameBaseline);
+  const externalMetadataSeat = externalMetadataEdit.payload.assignments![0].inv1Manual as Record<string, unknown>;
+  externalMetadataSeat.subject = "تخصص معدل";
+  assert(!isDelegatedExamWorkspaceSaveAllowed(
+    current, externalNameBaseline,
+    {schemaVersion:8,officialSnapshot:structuredClone(current),workspace:externalMetadataEdit},
+    13,13
+  ), "A delegated manager cannot change the external monitor's printed metadata.");
+
   const pageExceptionBaseline = structuredClone(savedWorkspace);
   pageExceptionBaseline.mode = "edit";
   pageExceptionBaseline.payload.examSchedule = [
@@ -1485,6 +1511,31 @@ Deno.test("validates General-Admin-only second-period correction and per-committ
   grade12Override.workspace.payload.assignments![1].stageId = "grade12";
   grade12Override.workspace.payload.assignments![1].grade = "ثاني عشر";
   assert(!validExamPayload(grade12Override), "The correction exception must never be used for Grade 12.");
+
+  // The actual StorageManager wire format omits grade, stageId and periodId.
+  // A Grade 12 committee at the same time as a core afternoon exam must
+  // therefore be recognized from its stable UID and official schedule.
+  const compactGrade12 = structuredClone(envelope);
+  for (const snapshot of [compactGrade12.officialSnapshot, compactGrade12.workspace.payload]) {
+    snapshot.examStages.find(stage => stage.id === "grade12")!.committeeNumbers = [21];
+    snapshot.examStages.find(stage => stage.id === "grade12")!.sections = 1;
+    snapshot.examSchedule.push({
+      id:"paid-afternoon",stageId:"grade12",grade:"ثاني عشر",subject:"العلوم",
+      date:"2026/12/20",periodId:"2",start:"11:00",end:"13:00",startMin:660,endMin:780,
+    });
+    snapshot.assignments![1].uid = "paid-afternoon_c21";
+  }
+  assert(!validExamPayload(compactGrade12),
+    "The compact Grade 12 seat must be rejected even without its stage or period fields.");
+
+  const overlappingPeriods = structuredClone(envelope);
+  for (const snapshot of [overlappingPeriods.officialSnapshot, overlappingPeriods.workspace.payload]) {
+    snapshot.examSchedule[0].end = "11:30";
+    snapshot.examSchedule[0].endMin = 690;
+    snapshot.assignments![0].endMin = 690;
+  }
+  assert(!validExamPayload(overlappingPeriods),
+    "Correction exceptions cannot be accepted when the official first and second periods overlap.");
 
   const invalidDashboardOverride = structuredClone(envelope);
   invalidDashboardOverride.workspace.payload.assignments![1].dashboardManualOverride =

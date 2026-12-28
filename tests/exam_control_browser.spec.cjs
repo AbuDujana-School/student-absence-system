@@ -4571,9 +4571,9 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.signaturePaginationAudit.rowHeightsMm).toHaveLength(result.signaturePaginationAudit.pageCounts.length);
   expect(result.signaturePaginationAudit.rowHeightsMm.every(height => height >= 20)).toBe(true);
   expect(result.signaturePaginationAudit.floorRowHeightsMm).toHaveLength(result.signaturePaginationAudit.pageCounts.length);
-  // Reserve and floor-monitor duties now share half-width columns, so compact row heights are expected.
-  expect(result.signaturePaginationAudit.floorRowHeightsMm.at(-1)).toBeGreaterThanOrEqual(10.2);
-  expect(result.signaturePaginationAudit.floorRowHeightsMm.at(-1)).toBeLessThan(20);
+  // This short floor-monitor name must occupy one compact 8.9mm monitor seat.
+  // Long names are separately exercised by the signature renderer's wrapping tests.
+  expect(result.signaturePaginationAudit.floorRowHeightsMm.at(-1)).toBeCloseTo(8.9, 1);
   expect(result.signaturePaginationAudit.committeeCodes)
     .toEqual(Array.from({ length: 25 }, (_, index) => "9/" + (index + 1)));
   expect(result.signaturePaginationAudit.allCommitteesExactlyOnce).toBe(true);
