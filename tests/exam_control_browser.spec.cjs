@@ -3743,8 +3743,11 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   const saveCallsBeforePrint = calls.filter(call => call.action === "save_state").length;
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
-  // The selector lists all official exam days; sharing stays disabled without saved assignments.
-  await expect(page.locator("#official-whatsapp-days [data-wa-date]")).toHaveCount(9);
+  // The fixture's official schedule spans 20–29 December: eight Oman workdays.
+  // The day buttons cover the complete weekday span; sharing stays disabled
+  // because this fixture has intentionally incomplete saved assignments.
+  await expect(page.locator("#official-whatsapp-days [data-wa-date]")).toHaveCount(8);
+  await expect(page.locator("#official-whatsapp-days")).toContainText("29/12/2026");
   await expect(page.locator("[data-wa-open]")).toBeDisabled();
   const result = await page.evaluate(async () => {
     const timetableModel = ExamOfficialPrintCenter.timetableModel();
