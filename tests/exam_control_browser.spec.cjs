@@ -27372,7 +27372,8 @@ test(eligible ? "daily signature preview can approve an ordinary committee chang
   expect(before.canApprove).toBe(true);
   const savesBefore = calls.filter(call=>call.action==="save_state").length;
 
-  await page.locator("#btn-print-menu").click();
+  await page.locator("#exam-viewer-print-center-button").click();
+  await expect(page.locator("#modal-print-center")).toBeVisible();
   await page.locator("#official-print-date-mode").selectOption("single");
   await page.evaluate(() => window.ExamOfficialPrintCenter.refreshDateOptions());
   await page.locator('[data-wa-date="2026/12/20"]').click();
