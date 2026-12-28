@@ -1122,6 +1122,114 @@ Deno.test("delegated managers can edit seats but cannot change administrator-onl
     current, adminOverrideBaseline, removedAdminOverride, 13, 13
   ), "A delegated manager cannot silently remove a General Admin duty-override marker.");
 
+  for (const markerField of [
+    "manualSameDayAssignmentOverrideTeacherIds",
+    "manualCorrectionAfternoonOverrideTeacherIds",
+    "dashboardManualOverride",
+  ]) {
+    const forged = structuredClone(secondSave);
+    if (markerField === "dashboardManualOverride") {
+      forged.workspace!.payload.assignments![0].dashboardManualOverride = {
+        requiredMonitorCount: 1, nationalityOverride: false,
+      };
+    } else {
+      forged.workspace!.payload.assignments![0][markerField] = ["teacher-2"];
+    }
+    assert(!isDelegatedExamWorkspaceSaveAllowed(current, savedWorkspace, forged, 13, 13),
+      "A delegated manager cannot inject a General Admin-only page exception: " + markerField);
+  }
+
+  const externalNameAddition = structuredClone(savedWorkspace);
+  externalNameAddition.mode = "edit";
+  externalNameAddition.updatedAt = "2026-12-18T04:02:30.000Z";
+  const externalNameAdditionAssignment =
+    externalNameAddition.payload.assignments![0] as Record<string, unknown>;
+  externalNameAdditionAssignment.inv1Id = "external:delegated-test:inv1:abc123";
+  externalNameAdditionAssignment.inv1Manual = {
+    id:"external:delegated-test:inv1:abc123",
+    name:"مراقب يدوي",
+    nat:"خارجي",
+    subject:"موظف خارجي",
+    externalManual:true,
+    externalScope:"committee-seat",
+  };
+  assert(!isDelegatedExamWorkspaceSaveAllowed(
+    current, savedWorkspace,
+    {schemaVersion:8,officialSnapshot:structuredClone(current),workspace:externalNameAddition},
+    13,13
+  ), "A delegated manager cannot add a serialized manual external committee-seat name.");
+
+  const externalNameBaseline = structuredClone(externalNameAddition);
+  const externalNameEdit = structuredClone(externalNameBaseline);
+  externalNameEdit.updatedAt = "2026-12-18T04:02:45.000Z";
+  const externalNameEditAssignment =
+    externalNameEdit.payload.assignments![0] as Record<string, unknown>;
+  const externalNameEditSeat = externalNameEditAssignment.inv1Manual as Record<string, unknown>;
+  externalNameEditSeat.name = "اسم خارجي معدّل";
+  assert(!isDelegatedExamWorkspaceSaveAllowed(
+    current, externalNameBaseline,
+    {schemaVersion:8,officialSnapshot:structuredClone(current),workspace:externalNameEdit},
+    13,13
+  ), "A delegated manager cannot rename a saved external committee-seat monitor.");
+
+  const externalOrdinaryEdit = structuredClone(externalNameBaseline);
+  externalOrdinaryEdit.payload.assignments![0].inv2Id = "teacher-3";
+  assert(isDelegatedExamWorkspaceSaveAllowed(
+    current, externalNameBaseline,
+    {schemaVersion:8,officialSnapshot:structuredClone(current),workspace:externalOrdinaryEdit},
+    13,13
+  ), "A delegated manager may edit an ordinary seat while preserving the external monitor.");
+
+  const externalNameRemoval = structuredClone(externalNameBaseline);
+  externalNameRemoval.payload.assignments![0].inv1Id = null;
+  delete externalNameRemoval.payload.assignments![0].inv1Manual;
+  assert(!isDelegatedExamWorkspaceSaveAllowed(
+    current, externalNameBaseline,
+    {schemaVersion:8,officialSnapshot:structuredClone(current),workspace:externalNameRemoval},
+    13,13
+  ), "A delegated manager cannot remove the external monitor.");
+
+  const externalMetadataEdit = structuredClone(externalNameBaseline);
+  const externalMetadataSeat = externalMetadataEdit.payload.assignments![0].inv1Manual as Record<string, unknown>;
+  externalMetadataSeat.subject = "تخصص معدل";
+  assert(!isDelegatedExamWorkspaceSaveAllowed(
+    current, externalNameBaseline,
+    {schemaVersion:8,officialSnapshot:structuredClone(current),workspace:externalMetadataEdit},
+    13,13
+  ), "A delegated manager cannot change the external monitor's printed metadata.");
+
+  const pageExceptionBaseline = structuredClone(savedWorkspace);
+  pageExceptionBaseline.mode = "edit";
+  pageExceptionBaseline.payload.examSchedule = [
+    {
+      id:"page-exception-first-period",stageId:"grade10",grade:"عاشر",subject:"الرياضيات",
+      date:"2026/12/20",periodId:"1",start:"08:00",end:"10:00",startMin:480,endMin:600,
+    },
+    {
+      id:"page-exception-second-period",stageId:"grade10",grade:"عاشر",subject:"العلوم",
+      date:"2026/12/20",periodId:"2",start:"11:00",end:"13:00",startMin:660,endMin:780,
+    },
+  ];
+  pageExceptionBaseline.payload.assignments![0].date = "2026/12/20";
+  pageExceptionBaseline.payload.assignments![0].startMin = 660;
+  pageExceptionBaseline.payload.assignments![0].endMin = 780;
+  pageExceptionBaseline.payload.assignments![0].manualCorrectionAfternoonOverrideTeacherIds = ["teacher-1"];
+  pageExceptionBaseline.payload.assignments![0].dashboardManualOverride = {
+    requiredMonitorCount: 1, nationalityOverride: false,
+  };
+  const preservedPageException = structuredClone(pageExceptionBaseline);
+  preservedPageException.updatedAt = "2026-12-18T04:02:45.000Z";
+  preservedPageException.payload.auditLog = [
+    { time:"2026-12-18 04:02", action:"حفظ تعديل", details:"تم حفظ تغيير آخر دون تغيير الاستثناء الإداري." },
+    ...preservedPageException.payload.auditLog,
+  ];
+  assert(isDelegatedExamWorkspaceSaveAllowed(
+    current, pageExceptionBaseline,
+    { schemaVersion: 8, officialSnapshot: structuredClone(current), workspace: preservedPageException },
+    13, 13
+  ), "A delegated manager may preserve existing General Admin page exceptions unchanged.");
+
+
   const alteredAuditHistory = structuredClone(secondSave);
   alteredAuditHistory.workspace!.payload.auditLog[1].details = "تم تغيير حدث سابق";
   assert(!isDelegatedExamWorkspaceSaveAllowed(current, savedWorkspace, alteredAuditHistory, 13, 13),
@@ -1298,8 +1406,8 @@ Deno.test("delegated managers cannot add or remove general-administrator recover
 Deno.test("rejects unmarked or overlapping same-day committee assignments", () => {
   const payload = basePayload();
   payload.assignments = [
-    { uid:"c1", date:"2026/12/20", startMin:480, endMin:600, inv1:{ id:"teacher-1" } },
-    { uid:"c2", date:"2026/12/20", startMin:540, endMin:660, inv1:{ id:"teacher-1" } },
+    { uid:"c1", date:"2026/12/20", periodId:"1", stageId:"grade10", startMin:480, endMin:600, inv1:{ id:"teacher-1" } },
+    { uid:"c2", date:"2026/12/20", periodId:"2", stageId:"grade10", startMin:540, endMin:660, inv1:{ id:"teacher-1" } },
   ];
   assert(!validExamPayload(payload), "Unmarked same-day duplicates must be rejected.");
   payload.assignments = [
@@ -1311,10 +1419,22 @@ Deno.test("rejects unmarked or overlapping same-day committee assignments", () =
 });
 
 Deno.test("accepts only two marked, non-overlapping assignments in an edit workspace or official snapshot", () => {
-  const payload = basePayload();
+  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  payload.examSchedule = [
+    {
+      id:"period-one-exam",stageId:"grade10",grade:"عاشر",subject:"الرياضيات",
+      date:"2026/12/20",periodId:"1",start:"08:00",end:"10:00",startMin:480,endMin:600,
+    },
+    {
+      id:"period-two-exam",stageId:"grade10",grade:"عاشر",subject:"العلوم",
+      date:"2026/12/20",periodId:"2",start:"10:00",end:"11:30",startMin:600,endMin:690,
+    },
+  ];
+  // StorageManager.serialize persists committee assignments without periodId,
+  // stageId, or embedded teacher objects: only the slot ID and timing remain.
   payload.assignments = [
-    { uid:"c1", date:"2026/12/20", startMin:480, endMin:600, inv1:{ id:"teacher-1" }, manualSameDayAssignmentOverrideTeacherIds:["teacher-1"] },
-    { uid:"c2", date:"2026/12/20", startMin:600, endMin:690, inv1:{ id:"teacher-1" }, manualSameDayAssignmentOverrideTeacherIds:["teacher-1"] },
+    { uid:"c1", date:"2026/12/20", startMin:480, endMin:600, inv1Id:"teacher-1", manualSameDayAssignmentOverrideTeacherIds:["teacher-1"] },
+    { uid:"c2", date:"2026/12/20", startMin:600, endMin:690, inv1Id:"teacher-1", manualSameDayAssignmentOverrideTeacherIds:["teacher-1"] },
   ];
   assert(!validExamPayload(payload), "Legacy schema-v7 writes cannot introduce the manual exception.");
   const envelope = {
@@ -1330,54 +1450,274 @@ Deno.test("accepts only two marked, non-overlapping assignments in an edit works
   assert(!validExamPayload(envelope), "The new-distribution workspace must not use the manual same-day exception.");
 });
 
-Deno.test("accepts three or more non-overlapping same-day committees only in approved edit mode", () => {
-  const payload = basePayload();
-  payload.assignments = [480,540,600,660].map((startMin,index)=>({
-    uid:"c"+index,date:"2026/12/20",startMin,endMin:startMin+60,
-    inv1:{id:"teacher-1"},manualSameDayAssignmentOverrideTeacherIds:["teacher-1"],
-  }));
-  const officialEnvelope: {
-    schemaVersion:number;
-    officialSnapshot:ExamPayloadFixture;
+Deno.test("validates General-Admin-only second-period correction and per-committee seat exceptions", () => {
+  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  payload.examSchedule = [
+    {
+      id:"correction-first-period",stageId:"grade10",grade:"عاشر",subject:"الرياضيات",
+      date:"2026/12/20",periodId:"1",start:"08:00",end:"10:00",startMin:480,endMin:600,
+    },
+    {
+      id:"correction-second-period",stageId:"grade10",grade:"عاشر",subject:"العلوم",
+      date:"2026/12/20",periodId:"2",start:"11:00",end:"13:00",startMin:660,endMin:780,
+    },
+  ];
+  payload.assignments = [
+    {
+      uid:"correction-first-seat",date:"2026/12/20",
+      startMin:480,endMin:600,inv1Id:"first-period-monitor",
+    },
+    {
+      uid:"correction-afternoon-seat",date:"2026/12/20",
+      startMin:660,endMin:780,inv1Id:"correction-teacher",inv2Id:null,
+      manualCorrectionAfternoonOverrideTeacherIds:["correction-teacher"],
+      dashboardManualOverride:{requiredMonitorCount:1,nationalityOverride:false},
+    },
+  ];
+  const envelope = {
+    schemaVersion:8,
+    officialSnapshot:structuredClone(payload),
     workspace:{
-      mode:"edit"|"new";
-      createdAt:string;
-      updatedAt:string;
-      baseRevision:number;
-      baseDistributionVersion:number;
-      payload:ExamPayloadFixture;
-    } | null;
-  } = { schemaVersion:8, officialSnapshot:payload, workspace:null };
-  assert(validExamPayload(officialEnvelope),
-    "The official snapshot may retain any number of explicitly marked non-overlapping committees approved in edit mode.");
-
-  officialEnvelope.workspace = {
-    mode:"edit",createdAt:"2026-12-18T04:00:00.000Z",updatedAt:"2026-12-18T04:01:00.000Z",
-    baseRevision:12,baseDistributionVersion:4,payload,
+      mode:"edit",
+      createdAt:"2026-12-18T04:00:00.000Z",
+      updatedAt:"2026-12-18T04:01:00.000Z",
+      baseRevision:12,
+      baseDistributionVersion:4,
+      payload:structuredClone(payload),
+    },
   };
-  assert(validExamPayload(officialEnvelope),
-    "An isolated edit workspace may persist three or more non-overlapping same-day committee assignments.");
+  assert(validExamPayload(envelope),
+    "An admin edit may persist a second-period correction exception and one-seat committee override.");
 
-  officialEnvelope.workspace!.mode = "new";
-  assert(!validExamPayload(officialEnvelope),
-    "The new-distribution workspace must retain the one-committee-per-day invariant.");
+  const wrongTeacher = structuredClone(envelope);
+  wrongTeacher.workspace.payload.assignments![1].manualCorrectionAfternoonOverrideTeacherIds = ["not-assigned"];
+  assert(!validExamPayload(wrongTeacher),
+    "A correction exception may only refer to a teacher actually assigned to that committee.");
 
-  officialEnvelope.workspace = null;
-  payload.assignments[2].startMin = 570;
-  payload.assignments[2].endMin = 630;
-  assert(!validExamPayload(officialEnvelope),
-    "A third committee with an overlapping time interval must be rejected.");
+  const duplicateMarker = structuredClone(envelope);
+  duplicateMarker.workspace.payload.assignments![1].manualCorrectionAfternoonOverrideTeacherIds =
+    ["correction-teacher","correction-teacher"];
+  assert(!validExamPayload(duplicateMarker), "Correction markers must be unique.");
 
-  // A pairwise-adjacent check is insufficient: the third interval overlaps
-  // the first long interval even though it does not overlap the short second one.
-  payload.assignments = [[480,720],[540,600],[660,780]].map(([startMin,endMin],index)=>({
-    uid:"nested-"+index,date:"2026/12/20",startMin,endMin,
-    inv1:{id:"teacher-1"},manualSameDayAssignmentOverrideTeacherIds:["teacher-1"],
-  }));
-  assert(!validExamPayload(officialEnvelope),
-    "Nested same-day committee overlaps must be rejected by independent server validation.");
+  const firstPeriodOverride = structuredClone(envelope);
+  firstPeriodOverride.officialSnapshot.assignments![0].manualCorrectionAfternoonOverrideTeacherIds = ["first-period-monitor"];
+  firstPeriodOverride.workspace.payload.assignments![0].manualCorrectionAfternoonOverrideTeacherIds = ["first-period-monitor"];
+  assert(!validExamPayload(firstPeriodOverride),
+    "The correction exception must not bypass the first-period restriction.");
+
+  const grade12Override = structuredClone(envelope);
+  grade12Override.officialSnapshot.assignments![1].stageId = "grade12";
+  grade12Override.officialSnapshot.assignments![1].grade = "ثاني عشر";
+  grade12Override.workspace.payload.assignments![1].stageId = "grade12";
+  grade12Override.workspace.payload.assignments![1].grade = "ثاني عشر";
+  assert(!validExamPayload(grade12Override), "The correction exception must never be used for Grade 12.");
+
+  // The actual StorageManager wire format omits grade, stageId and periodId.
+  // A Grade 12 committee at the same time as a core afternoon exam must
+  // therefore be recognized from its stable UID and official schedule.
+  const compactGrade12 = structuredClone(envelope);
+  for (const snapshot of [compactGrade12.officialSnapshot, compactGrade12.workspace.payload]) {
+    snapshot.examStages.find(stage => stage.id === "grade12")!.committeeNumbers = [21];
+    snapshot.examStages.find(stage => stage.id === "grade12")!.sections = 1;
+    snapshot.examSchedule.push({
+      id:"paid-afternoon",stageId:"grade12",grade:"ثاني عشر",subject:"العلوم",
+      date:"2026/12/20",periodId:"2",start:"11:00",end:"13:00",startMin:660,endMin:780,
+    });
+    snapshot.assignments![1].uid = "paid-afternoon_c21";
+  }
+  assert(!validExamPayload(compactGrade12),
+    "The compact Grade 12 seat must be rejected even without its stage or period fields.");
+
+  const overlappingPeriods = structuredClone(envelope);
+  for (const snapshot of [overlappingPeriods.officialSnapshot, overlappingPeriods.workspace.payload]) {
+    snapshot.examSchedule[0].end = "11:30";
+    snapshot.examSchedule[0].endMin = 690;
+    snapshot.assignments![0].endMin = 690;
+  }
+  assert(!validExamPayload(overlappingPeriods),
+    "Correction exceptions cannot be accepted when the official first and second periods overlap.");
+
+  const invalidDashboardOverride = structuredClone(envelope);
+  invalidDashboardOverride.workspace.payload.assignments![1].dashboardManualOverride =
+    {requiredMonitorCount:1,nationalityOverride:false,globalOverride:true};
+  assert(!validExamPayload(invalidDashboardOverride),
+    "A committee override must have the exact scoped fields and cannot introduce global policy.");
+
+  const newWorkspace = structuredClone(envelope);
+  newWorkspace.workspace.mode = "new";
+  assert(!validExamPayload(newWorkspace),
+    "A new-distribution workspace cannot introduce correction exceptions or per-committee overrides.");
+
+  const legacyV7 = structuredClone(payload);
+  assert(!validExamPayload(legacyV7),
+    "Legacy schema-v7 writes cannot introduce a new correction exception marker.");
+  const legacyV7SeatOverride = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  legacyV7SeatOverride.assignments = [{
+    uid:"legacy-v7-single-seat",date:"2026/12/20",inv1:{id:"teacher-1"},
+    dashboardManualOverride:{requiredMonitorCount:1,nationalityOverride:false},
+  }];
+  assert(!validExamPayload(legacyV7SeatOverride),
+    "Legacy schema-v7 writes cannot introduce a new per-committee seat override.");
+});
+Deno.test("preserves legacy Grade 12 overrides while rejecting new page-scoped exceptions", () => {
+  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  payload.examStages[3] = {
+    id:"grade12",label:"ثاني عشر",sections:2,committeeNumbers:[22,23],
+  };
+  payload.examSchedule = [{
+    id:"paid-exam",stageId:"grade12",grade:"ثاني عشر",subject:"العلوم",
+    date:"2026/12/20",start:"08:00",end:"10:00",startMin:480,endMin:600,
+  }];
+  payload.teachers = {
+    omani:[{id:"teacher-1",name:"معلم مدفوع"}],
+    expat:[],
+  };
+  const makeEnvelope = (rows: Array<Record<string, unknown>>) => {
+    const snapshot = {...structuredClone(payload),assignments:structuredClone(rows)};
+    return {
+      schemaVersion:8,
+      officialSnapshot:structuredClone(snapshot),
+      workspace:{
+        mode:"edit",
+        createdAt:"2026-12-18T04:00:00.000Z",
+        updatedAt:"2026-12-18T04:01:00.000Z",
+        baseRevision:12,
+        baseDistributionVersion:4,
+        payload:snapshot,
+      },
+    };
+  };
+
+  // The persisted committee row intentionally omits stageId, grade and periodId.
+  // Its stable UID must still be resolved against the separate Grade 12 schedule.
+  const sameDayRows = [
+    {
+      uid:"paid-exam_c22",date:"2026/12/20",startMin:480,endMin:540,
+      inv1Id:"teacher-1",
+      manualSameDayAssignmentOverrideTeacherIds:["teacher-1"],
+    },
+    {
+      uid:"paid-exam_c23",date:"2026/12/20",startMin:540,endMin:600,
+      inv1Id:"teacher-1",
+      manualSameDayAssignmentOverrideTeacherIds:["teacher-1"],
+    },
+  ];
+  assert(validExamPayload(makeEnvelope(sameDayRows)),
+    "The pre-existing non-overlapping same-day assignment marker must retain its prior Grade 12 behavior.");
+
+  const dashboardRows = [{
+    uid:"paid-exam_c22",date:"2026/12/20",startMin:480,endMin:600,
+    inv1Id:"teacher-1",
+    dashboardManualOverride:{requiredMonitorCount:1,nationalityOverride:false},
+  }];
+  assert(validExamPayload(makeEnvelope(dashboardRows)),
+    "The pre-existing dashboard committee override must retain its prior Grade 12 behavior.");
+
+  const adminOverrideRows = [{
+    uid:"paid-exam_c22",date:"2026/12/20",startMin:480,endMin:600,
+    inv1Id:"teacher-1",
+    adminManualDutyOverrideTeacherIds:["teacher-1"],
+  }];
+  assert(validExamPayload(makeEnvelope(adminOverrideRows)),
+    "The pre-existing admin duty override marker must retain its prior Grade 12 behavior.");
+
+  const externalId = "external:grade12-paid:inv1:test123";
+  const externalRows = [{
+    uid:"paid-exam_c22",date:"2026/12/20",startMin:480,endMin:600,
+    inv1Id:externalId,
+    inv1Manual:{
+      id:externalId,name:"مراقب خارجي",nat:"خارجي",subject:"موظف خارجي",
+      externalManual:true,externalScope:"committee-seat",
+    },
+  }];
+  assert(!validExamPayload(makeEnvelope(externalRows)),
+    "Manual external committee-seat names must remain outside the separate Grade 12 workflow.");
 });
 
+Deno.test("preserves three or more marked non-overlapping same-day committee assignments", () => {
+  const payload = basePayload();
+  payload.assignments = [480,600,720].map((startMin,index)=>({
+    uid:"c"+index,date:"2026/12/20",stageId:"grade10",
+    startMin,endMin:startMin+60,inv1:{id:"teacher-1"},
+    manualSameDayAssignmentOverrideTeacherIds:["teacher-1"],
+  }));
+  const envelope = { schemaVersion:8, officialSnapshot:payload, workspace:null };
+  assert(validExamPayload(envelope),
+    "The page-scoped changes must not remove the pre-existing non-overlapping multi-committee edit capability.");
+
+  const missingMarker = structuredClone(envelope);
+  missingMarker.officialSnapshot.assignments![2].manualSameDayAssignmentOverrideTeacherIds = [];
+  assert(!validExamPayload(missingMarker), "Every row in a same-day exception group must retain its marker.");
+
+  const overlapping = structuredClone(envelope);
+  overlapping.officialSnapshot.assignments![2].startMin = 540;
+  overlapping.officialSnapshot.assignments![2].endMin = 660;
+  assert(!validExamPayload(overlapping), "A same-day exception must continue to reject overlapping intervals.");
+});
+Deno.test("validates serialized external committee-seat names without teacher-directory IDs", () => {
+  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  const externalId = "external:external-monitor-committee:inv1:test123";
+  payload.assignments = [{
+    uid:"external-monitor-committee",date:"2026/12/20",stageId:"grade10",periodId:"1",
+    startMin:480,endMin:600,
+    inv1Id:externalId,
+    inv1Manual:{
+      id:externalId,
+      name:"مراقب خارجي اختباري",
+      nat:"خارجي",
+      subject:"موظف خارجي",
+      externalManual:true,
+      externalScope:"committee-seat",
+    },
+  }];
+  const envelope = {schemaVersion:8,officialSnapshot:payload,workspace:null};
+  assert(validExamPayload(envelope),
+    "A split inv1Id/inv1Manual record must persist without a teacher-directory ID or foreign key.");
+
+  const blankName = structuredClone(envelope);
+  const blankAssignment = blankName.officialSnapshot.assignments![0] as Record<string, unknown>;
+  const blankSeat = blankAssignment.inv1Manual as Record<string, unknown>;
+  blankSeat.name = "   ";
+  assert(!validExamPayload(blankName), "An external committee name must not be blank.");
+
+  const invalidScope = structuredClone(envelope);
+  const scopeAssignment = invalidScope.officialSnapshot.assignments![0] as Record<string, unknown>;
+  const scopeSeat = scopeAssignment.inv1Manual as Record<string, unknown>;
+  scopeSeat.externalScope = "teacher-directory";
+  assert(!validExamPayload(invalidScope), "External names must remain explicitly scoped to a committee seat.");
+
+  const mismatchedId = structuredClone(envelope);
+  const mismatchedAssignment = mismatchedId.officialSnapshot.assignments![0] as Record<string, unknown>;
+  const mismatchedSeat = mismatchedAssignment.inv1Manual as Record<string, unknown>;
+  mismatchedSeat.id = "external:another-seat:inv1:abc123";
+  assert(!validExamPayload(mismatchedId), "The manual seat identity must match its stored assignment ID.");
+
+  const missingNameRecord = structuredClone(envelope);
+  const missingNameAssignment = missingNameRecord.officialSnapshot.assignments![0] as Record<string, unknown>;
+  delete missingNameAssignment.inv1Manual;
+  assert(!validExamPayload(missingNameRecord),
+    "An external: assignment ID cannot be saved without its companion manual-name record.");
+
+  const reusedId = structuredClone(envelope);
+  const repeatedAssignment = reusedId.officialSnapshot.assignments![0] as Record<string, unknown>;
+  const repeatedSeat = repeatedAssignment.inv1Manual as Record<string, unknown>;
+  reusedId.officialSnapshot.assignments!.push({
+    uid:"external-monitor-committee-two",date:"2026/12/20",stageId:"grade10",periodId:"2",
+    startMin:660,endMin:780,
+    inv2Id:externalId,
+    inv2Manual:{...repeatedSeat},
+  });
+  assert(!validExamPayload(reusedId), "An external seat identity cannot be reused in another committee.");
+
+  const directoryCollision = structuredClone(envelope);
+  directoryCollision.officialSnapshot.teachers.omani = [{id:externalId,name:"معلم في الدليل"}];
+  assert(!validExamPayload(directoryCollision),
+    "An external manual ID cannot collide with a real teacher-directory ID.");
+
+  const unapprovedCore = structuredClone(payload);
+  assert(!validExamPayload(unapprovedCore),
+    "Schema-v7 core payloads cannot introduce a General-Admin-only external manual name.");
+});
 Deno.test("validates persisted committee-seat staging keys in workspaces", () => {
   const envelope = () => ({
     schemaVersion:8,

@@ -1400,10 +1400,13 @@
   }
 
   function signatureFloorRowMetrics(item, compactReserve) {
-    var fontSize = compactReserve ? 10 : 11.5;
-    var textWidth = compactReserve ? 57 : 117;
+    // Match a single Grade 10/11 invigilator cell: 59.5mm text width,
+    // 12.2pt Arabic type, 1.15 line-height and 0.5mm vertical cell padding.
+    var fontSize = 12.2;
+    var textWidth = 59.5;
     var lines = signatureTextLineCount(item && item.name || '—', textWidth, fontSize, 600);
-    return Math.ceil(Math.max(17.8, lines * (fontSize * 0.35278 * 1.2) + 2.4) * 10) / 10;
+    var oneSeatLineHeight = fontSize * 0.35278 * 1.15;
+    return Math.ceil(Math.max(8.9, lines * oneSeatLineHeight + 1) * 10) / 10;
   }
 
   function signaturePartitionRows(items, finalCapacityMm) {
@@ -1612,8 +1615,8 @@
         var gridColumn = multiplePeriods ? ' style="grid-column:' + (group.order === 2 ? '2' : '1') + '"' : '';
         return '<section class="floor-duty-section reserve-duty-section"' + gridColumn + '><div class="floor-duty-title">' + esc(title) + '</div>' +
           '<table class="os-table floor-duty-table reserve-duty-table" dir="rtl"><colgroup>' +
-          '<col style="width:8%"><col style="width:66%"><col style="width:26%"></colgroup>' +
-          '<thead><tr><th>م</th><th>اسم الموظف</th><th>التوقيع</th></tr></thead>' +
+          '<col style="width:8%"><col style="width:68%"><col style="width:24%"></colgroup>' +
+          '<thead><tr><th>م</th><th>اسم المعلم</th><th>التوقيع</th></tr></thead>' +
           '<tbody>' + rows + '</tbody></table></section>';
       }).join('');
       return multiplePeriods
@@ -1633,7 +1636,7 @@
       }).join('');
       return '<section class="floor-duty-section floor-monitor-duty-section"><div class="floor-duty-title">مراقب الدور</div>' +
         '<table class="os-table floor-duty-table reserve-duty-table" dir="rtl"><colgroup>' +
-        '<col style="width:8%"><col style="width:66%"><col style="width:26%"></colgroup>' +
+        '<col style="width:8%"><col style="width:68%"><col style="width:24%"></colgroup>' +
         '<thead><tr><th>م</th><th>اسم مراقب الدور</th><th>التوقيع</th></tr></thead>' +
         '<tbody>' + rows + '</tbody></table></section>';
     }
@@ -1951,7 +1954,7 @@
       '#' + ROOT_ID + ' .os-page .floor-duty-title{display:block!important;height:7mm!important;min-height:7mm!important;max-height:7mm!important;line-height:5mm!important;margin:0!important;padding:1mm 3.7mm!important;border:0!important;background:#2B4C7E!important;color:#FFFFFF!important;font-family:"Noto Kufi Arabic","Cairo","Noto Sans Arabic",sans-serif!important;font-size:11pt!important;font-weight:700!important;text-align:center!important;}',
       '#' + ROOT_ID + ' .os-page .floor-duty-table{display:table!important;width:100%!important;table-layout:fixed!important;border-collapse:collapse!important;margin:0!important;}',
       '#' + ROOT_ID + ' .os-page .floor-duty-table th{height:7.2mm!important;padding:1px 3px!important;border:1px solid #CBD5E1!important;background:#E8EEF5!important;color:#1B365D!important;font-family:"Noto Kufi Arabic","Cairo","Noto Sans Arabic",sans-serif!important;font-size:10.6pt!important;font-weight:700!important;text-align:center!important;line-height:1.15!important;}',
-      '#' + ROOT_ID + ' .os-page .floor-duty-table td{padding:0!important;border:1px solid #CBD5E1!important;vertical-align:middle!important;}',
+      '#' + ROOT_ID + ' .os-page .floor-duty-table td{height:var(--sig-duty-row-height,8.9mm)!important;padding:.5mm 1mm!important;border:1px solid #CBD5E1!important;vertical-align:middle!important;box-sizing:border-box!important;}',
       '#' + ROOT_ID + ' .os-page .sig-invigilators .split-row,#' + ROOT_ID + ' .os-page .sig-signatures .split-row{display:block!important;line-height:1.15!important;padding:.5mm 1mm!important;white-space:normal!important;overflow:visible!important;overflow-wrap:anywhere!important;word-break:normal!important;text-align:right!important;font-family:"Noto Sans Arabic",sans-serif!important;font-size:12.2pt!important;font-weight:600!important;color:#0F172A!important;box-sizing:border-box!important;}',
       '#' + ROOT_ID + ' .os-page .sig-invigilators .sig-single-row,#' + ROOT_ID + ' .os-page .sig-signatures .sig-single-row{display:block!important;line-height:1.15!important;padding:.7mm 2mm!important;white-space:normal!important;overflow:visible!important;overflow-wrap:anywhere!important;text-align:right!important;font-family:"Noto Sans Arabic",sans-serif!important;font-size:12.2pt!important;font-weight:600!important;color:#0F172A!important;box-sizing:border-box!important;}',
 
@@ -3406,8 +3409,8 @@
       '#'+ROOT_ID+' .os-page .floor-duty-table{margin:0;}',
       '#'+ROOT_ID+' .os-page .floor-duty-table th,#'+ROOT_ID+' .os-page .floor-duty-table td{font-size:12pt;padding:.8mm 1mm;height:8.5mm;}',
       '#'+ROOT_ID+' .os-page .floor-duty-table .floor-index{width:8%;text-align:center;font-weight:800;}',
-      '#'+ROOT_ID+' .os-page .floor-duty-table .floor-name{width:62%;text-align:right;padding-right:2mm;font-size:14pt;font-weight:800;}',
-      '#'+ROOT_ID+' .os-page .floor-duty-table .floor-signature{width:30%;}',
+      '#'+ROOT_ID+' .os-page .floor-duty-table .floor-name{width:68%;text-align:right;padding:.5mm 1mm;font-family:"Noto Sans Arabic",sans-serif;font-size:12.2pt;font-weight:600;line-height:1.15;box-sizing:border-box;}',
+      '#'+ROOT_ID+' .os-page .floor-duty-table .floor-signature{width:24%;}',
       '#'+ROOT_ID+' .os-page .os-approvals{grid-template-columns:repeat(2,minmax(0,1fr));gap:8mm;margin-top:2mm;padding:1.5mm 2mm;font-size:8.5pt;}',
       '#'+ROOT_ID+' .os-page .os-approvals .approval-line{margin-top:5mm;border-bottom:1px dotted #334155;min-height:5mm;}',
       '#'+ROOT_ID+' .os-page .split-row{height:auto;min-height:9mm;line-height:1.3;padding:4px 8px;white-space:normal;overflow-wrap:anywhere;word-break:break-word;display:flex;align-items:center;text-align:right;}',
@@ -3423,7 +3426,7 @@
       '#'+ROOT_ID+' .os-page .floor-duty-table tr{break-inside:avoid;page-break-inside:avoid;}',
       '#'+ROOT_ID+' .os-page .floor-duty-table th,#'+ROOT_ID+' .os-page .floor-duty-table td{padding:.8mm 1mm;height:8.5mm;}',
       '#'+ROOT_ID+' .os-page .reserve-duty-table th,#'+ROOT_ID+' .os-page .reserve-duty-table td{font-size:10pt!important;padding:.5mm .6mm!important;height:auto!important;}',
-      '#'+ROOT_ID+' .os-page .reserve-duty-table .floor-name{font-size:10pt!important;white-space:normal;overflow-wrap:anywhere;}',
+      '#'+ROOT_ID+' .os-page .reserve-duty-table .floor-name{width:68%!important;font-family:"Noto Sans Arabic",sans-serif!important;font-size:12.2pt!important;font-weight:600!important;line-height:1.15!important;padding:.5mm 1mm!important;box-sizing:border-box!important;white-space:normal;overflow-wrap:anywhere;}',
       '#'+ROOT_ID+' .os-page .signature-duty-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-auto-flow:row!important;align-items:start!important;gap:2mm!important;width:100%!important;margin:2.5mm 0 0!important;direction:rtl!important;flex:0 0 auto!important;min-width:0!important;}',
       '#'+ROOT_ID+' .os-page .signature-duty-grid>.reserve-duty-section{grid-column:1!important;}#'+ROOT_ID+' .os-page .signature-duty-grid>.floor-monitor-duty-section{grid-column:2!important;}',
       '#'+ROOT_ID+' .os-page .signature-duty-grid>.floor-duty-section{display:flex!important;flex:0 0 auto!important;flex-direction:column!important;align-self:start!important;width:100%!important;min-width:0!important;height:auto!important;min-height:0!important;margin:0!important;break-inside:avoid!important;page-break-inside:avoid!important;}',
@@ -3433,8 +3436,8 @@
       '#'+ROOT_ID+' .os-page .signature-duty-grid .floor-duty-table td{height:auto!important;padding:.55mm .6mm!important;font-size:10pt!important;line-height:1.15!important;vertical-align:middle!important;}',
       '#'+ROOT_ID+' .os-page .signature-duty-grid .floor-duty-table tr{height:auto!important;min-height:0!important;}',
       '#'+ROOT_ID+' .os-page .signature-duty-grid .floor-duty-table .floor-index{width:8%!important;padding:.5mm .3mm!important;font-size:10pt!important;font-weight:700!important;text-align:center!important;}',
-      '#'+ROOT_ID+' .os-page .signature-duty-grid .floor-duty-table .floor-name{width:66%!important;padding:.55mm 1mm!important;font-size:10pt!important;font-weight:600!important;line-height:1.15!important;text-align:right!important;white-space:normal!important;overflow-wrap:anywhere!important;}',
-      '#'+ROOT_ID+' .os-page .signature-duty-grid .floor-duty-table .floor-signature{width:26%!important;}',
+      '#'+ROOT_ID+' .os-page .signature-duty-grid .floor-duty-table .floor-name{width:68%!important;padding:.5mm 1mm!important;font-family:"Noto Sans Arabic",sans-serif!important;font-size:12.2pt!important;font-weight:600!important;line-height:1.15!important;text-align:right!important;white-space:normal!important;overflow-wrap:anywhere!important;box-sizing:border-box!important;}',
+      '#'+ROOT_ID+' .os-page .signature-duty-grid .floor-duty-table .floor-signature{width:24%!important;}',
       '@media print{#'+ROOT_ID+' .os-page .signature-duty-grid{break-inside:avoid!important;page-break-inside:avoid!important;}#'+ROOT_ID+' .os-page .signature-duty-grid>.floor-duty-section{break-inside:avoid!important;page-break-inside:avoid!important;}}',
       '#'+ROOT_ID+' .os-page{break-inside:avoid;page-break-inside:avoid;}',
 
@@ -3720,11 +3723,11 @@
       '#'+ROOT_ID+' .os-page .floor-duty-section{width:100%!important;margin-top:2mm!important;display:flex!important;flex:1 1 auto!important;flex-direction:column!important;min-height:0!important;break-inside:avoid!important;page-break-inside:avoid!important;}',
       '#'+ROOT_ID+' .os-page .floor-duty-title{text-align:center!important;}',
       '#'+ROOT_ID+' .os-page .floor-duty-table{width:100%!important;table-layout:fixed!important;margin-top:1mm!important;flex:1 1 auto!important;}',
-      '#'+ROOT_ID+' .os-page .floor-duty-table .floor-index{width:7%!important;padding-left:.4mm!important;padding-right:.4mm!important;}',
-      '#'+ROOT_ID+' .os-page .floor-duty-table .floor-name{width:68%!important;text-align:right!important;font-family:"Times New Roman",serif!important;font-size:14pt!important;font-weight:400!important;line-height:1.08!important;white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important;padding:1mm 2mm!important;}',
-      '#'+ROOT_ID+' .os-page .floor-duty-table .floor-signature{width:25%!important;}',
-      '#'+ROOT_ID+' .os-page .floor-duty-table tr{height:var(--sig-floor-row-height)!important;min-height:var(--sig-floor-row-height)!important;break-inside:avoid!important;page-break-inside:avoid!important;}',
-      '#'+ROOT_ID+' .os-page .floor-duty-table td{height:var(--sig-floor-row-height)!important;}',
+      '#'+ROOT_ID+' .os-page .floor-duty-table .floor-index{width:8%!important;padding-left:.4mm!important;padding-right:.4mm!important;}',
+      '#'+ROOT_ID+' .os-page .floor-duty-table .floor-name{width:68%!important;text-align:right!important;font-family:"Noto Sans Arabic",sans-serif!important;font-size:12.2pt!important;font-weight:600!important;line-height:1.15!important;white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important;padding:.5mm 1mm!important;box-sizing:border-box!important;}',
+      '#'+ROOT_ID+' .os-page .floor-duty-table .floor-signature{width:24%!important;}',
+      '#'+ROOT_ID+' .os-page .floor-duty-table tr.floor-duty-row{height:var(--sig-duty-row-height,8.9mm)!important;min-height:var(--sig-duty-row-height,8.9mm)!important;break-inside:avoid!important;page-break-inside:avoid!important;}',
+      '#'+ROOT_ID+' .os-page .floor-duty-table tr.floor-duty-row>td{height:var(--sig-duty-row-height,8.9mm)!important;}',
       // The daily signature sheet is a data-driven A4 portrait document; its layout is isolated from every other print report.
       '#'+ROOT_ID+' .os-page{width:190mm!important;height:279mm!important;min-height:279mm!important;max-height:279mm!important;box-sizing:border-box!important;display:flex!important;flex-direction:column!important;overflow:hidden!important;position:relative!important;direction:rtl!important;background:#fff!important;color:#0F172A!important;break-inside:avoid!important;page-break-inside:avoid!important;}',
       '#'+ROOT_ID+' .os-page:last-child{break-after:auto!important;page-break-after:auto!important;}',
@@ -3772,9 +3775,10 @@
       '#'+ROOT_ID+' .os-page .floor-duty-table td{height:auto!important;padding:0!important;border:1px solid #CBD5E1!important;vertical-align:middle!important;overflow:visible!important;}',
       '#'+ROOT_ID+' .os-page .floor-duty-table tr{height:auto!important;min-height:0!important;break-inside:avoid!important;page-break-inside:avoid!important;}',
       '#'+ROOT_ID+' .os-page .floor-duty-table .floor-index{width:8%!important;text-align:center!important;font-family:"Noto Kufi Arabic","Cairo","Noto Sans Arabic",sans-serif!important;font-size:11.2pt!important;font-weight:600!important;color:#1B365D!important;}',
-      '#'+ROOT_ID+' .os-page .floor-duty-table .floor-name{width:66%!important;padding:1mm 3mm!important;text-align:right!important;font-family:"Noto Sans Arabic",sans-serif!important;font-size:11.5pt!important;font-weight:600!important;line-height:1.18!important;color:#0F172A!important;white-space:normal!important;overflow-wrap:anywhere!important;}',
-      '#'+ROOT_ID+' .os-page .floor-duty-table .floor-signature{width:26%!important;}',
-      '#'+ROOT_ID+' .os-page .floor-duty-table tr.floor-duty-row,#'+ROOT_ID+' .os-page .floor-duty-table tr.floor-duty-row>td{height:var(--sig-duty-row-height,17.8mm)!important;min-height:var(--sig-duty-row-height,17.8mm)!important;}',
+      '#'+ROOT_ID+' .os-page .floor-duty-table .floor-name{width:68%!important;padding:.5mm 1mm!important;text-align:right!important;font-family:"Noto Sans Arabic",sans-serif!important;font-size:12.2pt!important;font-weight:600!important;line-height:1.15!important;color:#0F172A!important;white-space:normal!important;overflow-wrap:anywhere!important;box-sizing:border-box!important;}',
+      '#'+ROOT_ID+' .os-page .floor-duty-table .floor-signature{width:24%!important;}',
+      '#'+ROOT_ID+' .os-page .floor-duty-table tr.floor-duty-row{height:var(--sig-duty-row-height,8.9mm)!important;min-height:var(--sig-duty-row-height,8.9mm)!important;}',
+      '#'+ROOT_ID+' .os-page .floor-duty-table tr.floor-duty-row>td{height:var(--sig-duty-row-height,8.9mm)!important;}',
       '#'+ROOT_ID+' .os-page .os-approvals{display:none!important;}#'+ROOT_ID+' .os-page .sig-daily-stats{display:none!important;}',
       '@media print{#'+ROOT_ID+' .os-page{width:190mm!important;height:279mm!important;min-height:279mm!important;max-height:279mm!important;margin:0!important;padding:0!important;box-shadow:none!important;overflow:hidden!important;break-after:page!important;page-break-after:always!important;}#'+ROOT_ID+' .os-page:last-child{break-after:auto!important;page-break-after:auto!important;}}',
       '#'+ROOT_ID+' .oh-table td.oh-correction-day,#'+ROOT_ID+' .oh-table td.oh-duty-day.has-correction,#'+ROOT_ID+' .oh-table td.oh-mixed-duty-day.has-correction{background:#dcfce7!important;background-color:#dcfce7!important;background-image:linear-gradient(#dcfce7,#dcfce7)!important;box-shadow:inset 0 0 0 9999px #dcfce7!important;border:1px solid #16a34a!important;border-right:1.2mm solid #16a34a!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;}',
@@ -4912,8 +4916,18 @@
         }
       }
       d.done(function(){
-        var typed=val(manual.value), person=list.value==='manual-option'?{name:typed,key:typed?'manual:'+typed:''}:
-          (draft.roster.find(function(item){return item.key===list.value;})||{name:'',key:''});
+        var typed=val(manual.value);
+        // Keep the explicit manual choice even if the native select's value is
+        // transiently cleared during popup focus/submit. The change handler is
+        // the authoritative local selection and is kept in sync with the list.
+        var selectedValue = String(list.value || selectedKey || '');
+        // The select can lose its native value on popup/WebView submit even
+        // though the enabled manual input still holds the administrator's text.
+        // Only trust the input as a fallback when it is enabled and non-empty.
+        var manualSelected = selectedValue === 'manual-option' ||
+          (manual.disabled === false && !!typed);
+        var person=manualSelected?{name:typed,key:typed?'manual:'+typed:''}:
+          (draft.roster.find(function(item){return item.key===selectedValue;})||{name:'',key:''});
         if ((addingReserve || addingFloor) && person.key && !/^id:/.test(person.key)) {
           return 'لا يمكن اعتماد الاسم اليدوي في سجل الاحتياط أو مراقبي الدور من هذه المعاينة؛ اختر معلماً مسجلاً أو استخدم إدارة السجل المستقل.';
         }

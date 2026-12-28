@@ -5319,3 +5319,29 @@ html.exam-committees-viewer body:not(.theme-light) #exam-viewer-root .exam-viewe
   background:linear-gradient(150deg,#3F2A17 0%,#211B13 100%)!important;
   border-color:#D97706!important;
 }
+
+
+/* Per-committee monitor-seat exception: available only in the General Admin's
+   approved-distribution edit workspace; keep the action distinct from global policy. */
+#exam-distribution-manager .edm-seat-override-action{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  min-height:32px;margin:6px 0 2px;padding:6px 10px;
+  border:1px solid #9A7B36;border-radius:9px;
+  background:#FFF9E8;color:#654B12;
+  font-size:10px;font-weight:900;line-height:1.35;white-space:normal;
+  cursor:pointer;transition:background .15s ease,border-color .15s ease,transform .15s ease;
+}
+#exam-distribution-manager .edm-seat-override-action:hover{
+  background:#FDF0C4;border-color:#80601B;color:#513A0B;
+}
+#exam-distribution-manager .edm-seat-override-action:focus-visible{
+  outline:3px solid rgba(13,107,87,.28);outline-offset:2px;
+}
+#exam-distribution-manager .edm-seat-override-action:disabled{
+  opacity:.55;cursor:not-allowed;
+}
+@media(max-width:700px){
+  #exam-distribution-manager .edm-seat-override-action{
+    min-height:36px;max-width:100%;font-size:11px;padding:7px 10px;
+  }
+}

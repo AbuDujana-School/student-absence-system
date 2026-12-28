@@ -276,6 +276,30 @@ function getRequiredMonitorNationality(committee) {
 function getActiveCommittees() {
   // Hydration supplies the incoming compact seats before replacing live state.
   const savedRooms = arguments.length ? arguments[0] : state.assignments;
+  const savedByUid = new Map((Array.isArray(savedRooms) ? savedRooms : [])
+    .filter(item => item && typeof item.uid === 'string')
+    .map(item => [String(item.uid), item]));
+  const applySavedCommitteeOverrides = item => {
+    const saved = savedByUid.get(String(item?.uid || ''));
+    const source = saved?.dashboardManualOverride;
+    const dashboardManualOverride = source && [1,2].includes(Number(source.requiredMonitorCount))
+      ? {
+          requiredMonitorCount:Number(source.requiredMonitorCount),
+          nationalityOverride:source.nationalityOverride === true
+        }
+      : null;
+    return {
+      ...item,
+      ...(dashboardManualOverride ? { dashboardManualOverride } : {}),
+      manualSameDayAssignmentOverrideTeacherIds:Array.isArray(saved?.manualSameDayAssignmentOverrideTeacherIds)
+        ? [...new Set(saved.manualSameDayAssignmentOverrideTeacherIds.map(String).filter(Boolean))]
+        : [],
+      manualCorrectionAfternoonOverrideTeacherIds:Array.isArray(saved?.manualCorrectionAfternoonOverrideTeacherIds)
+        ? [...new Set(saved.manualCorrectionAfternoonOverrideTeacherIds.map(String).filter(Boolean))]
+        : [],
+      requiredMonitorCount:getRequiredMonitorCount({ ...item, dashboardManualOverride })
+    };
+  };
   const list = [];
   const stages = Array.isArray(state.examStages) ? state.examStages : ExamConfig.getDefaultStages();
   const schedule = Array.isArray(state.examSchedule) ? state.examSchedule : ExamConfig.getDefaultSchedule();
@@ -376,7 +400,8 @@ function getActiveCommittees() {
       });
     });
   });
-  return globalThis.ExamSignatureExceptionPlan?.expandEmergencyRooms?.(list,savedRooms) || list;
+  const expanded = globalThis.ExamSignatureExceptionPlan?.expandEmergencyRooms?.(list,savedRooms) || list;
+  return expanded.map(applySavedCommitteeOverrides);
 }
 
 function isGrade12CommitteeRecord(committee) {
@@ -2100,6 +2125,30 @@ const ConstraintValidator = {
     const externalMonitorIds = new Set();
     const roster = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])];
     const directoryTeacherIds = new Set(roster.map(teacher => String(teacher?.id || '')).filter(Boolean));
+    const secondPeriodByDate = new Map();
+    const isSecondPeriodCommittee = row => {
+      const date = String(row?.date || '').slice(0,10).replace(/-/g,'/');
+      if (!date) return false;
+      if (!secondPeriodByDate.has(date)) {
+        const dayRows = committees.filter(item =>
+          String(item?.date || '').slice(0,10).replace(/-/g,'/') === date);
+        const groups = typeof getExamPeriodGroups === 'function'
+          ? getExamPeriodGroups(dayRows).slice().sort((a,b) =>
+              Number(a.startMin || 0) - Number(b.startMin || 0))
+          : [];
+        const second = groups.length >= 2 ? groups[1] : null;
+        const secondId = String(second?.periodId ||
+          String(second?.key || '').split('|').slice(1).join('|'));
+        secondPeriodByDate.set(date, secondId);
+      }
+      const periodId = String(row?.periodId || getExamPeriodId(row) || '');
+      return !!periodId && !!secondPeriodByDate.get(date) &&
+        periodId === secondPeriodByDate.get(date);
+    };
+    const hasCorrectionAfternoonOverride = (row, teacherId) =>
+      isSecondPeriodCommittee(row) &&
+      Array.isArray(row?.manualCorrectionAfternoonOverrideTeacherIds) &&
+      row.manualCorrectionAfternoonOverrideTeacherIds.map(String).includes(String(teacherId || ''));
     // Index existing same-day assignments once. The previous validation path
     // rescanned every committee for each eligible teacher, for every committee
     // whose monitor pair had the same known nationality (O(committees² × roster)).
@@ -2139,8 +2188,9 @@ const ConstraintValidator = {
       const hasAdminDutyOverride = (row, teacherId) =>
         Array.isArray(row?.adminManualDutyOverrideTeacherIds) &&
         row.adminManualDutyOverrideTeacherIds.map(String).includes(String(teacherId || ''));
-      if (requiredNationality && !hasAdminDutyOverride(c,c.inv1.id) &&
-          (c.inv1.externalManual === true || c.inv1.nat !== requiredNationality || c.inv1.nationalityNeedsReview === true)) {
+      if (requiredNationality && c.inv1.externalManual !== true &&
+          !hasAdminDutyOverride(c,c.inv1.id) &&
+          (c.inv1.nat !== requiredNationality || c.inv1.nationalityNeedsReview === true)) {
         violations.push('يجب أن يكون المراقب الوحيد ' + requiredNationality + ' وفق إعداد المرحلة والتاريخ: ' + c.committeeLabel + ' يوم ' + c.date);
       }
       if (requiredMonitorCount === 2 && !c.inv2) {
@@ -2217,7 +2267,11 @@ const ConstraintValidator = {
         if (!hasAdminDutyOverride(c,inv.id)) {
           if (this.isSubjectConflict(inv, c)) violations.push(`تعارض تخصص (${inv.name}) في ${c.committeeLabel}`);
           if (this.isExcused(inv, c.date)) violations.push(`تعارض استثناء (${inv.name}) يوم ${c.date}`);
-          if (this.isGradingReleaseDay(inv, c.date, releaseMap)) violations.push(`ممنوع تكليف ${inv.name} بالمراقبة في يوم تصحيح مادته: ${c.date}`);
+        }
+        if (!hasAdminDutyOverride(c,inv.id) &&
+            !hasCorrectionAfternoonOverride(c,inv.id) &&
+            this.isGradingReleaseDay(inv, c.date, releaseMap)) {
+          violations.push(`ممنوع تكليف ${inv.name} بالمراقبة في يوم تصحيح مادته: ${c.date}`);
         }
         const key = `${inv.id}|${c.date}`;
         if (!byTeacherDate[key]) byTeacherDate[key] = [];
