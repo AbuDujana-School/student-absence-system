@@ -116,6 +116,21 @@ async function fetchImmutableVersionTimetableCells(
   return immutableTimetableCellsCache.get(cacheKey, loader);
 }
 
+
+/** Shared raw identity projection for the current activated weekly version.
+ * Resolve names, department membership and permissions against live data
+ * in each caller; never retain the resolved eligibility or authorization.
+ */
+async function fetchActiveTeachingIdentityCells(versionId: string): Promise<any[]> {
+  return fetchImmutableVersionTimetableCells(
+    versionId,
+    "substitution-department-teacher-index-v1",
+    () => fetchAllTimetableCells((from, to) => db.from("timetable_weekly_cells")
+      .select("matched_teacher_name,teacher_source_name").eq("version_id", versionId)
+      .eq("cell_status", "teaching").order("id").range(from, to)),
+  );
+}
+
 async function fetchUnresolvedTeacherTimetableCells(
   versionId: string,
   selectColumns: string,
@@ -1040,8 +1055,7 @@ async function handle(req: Request) {
       if (version) {
         const [{ data: teachers, error: teachersError }, cells] = await Promise.all([
           db.from("teachers").select("name,permissions").eq("role", "teacher").order("name"),
-          fetchAllTimetableCells((from,to)=>db.from("timetable_weekly_cells").select("matched_teacher_name,teacher_source_name")
-            .eq("version_id", version.id).eq("cell_status", "teaching").order("id").range(from,to)),
+          fetchActiveTeachingIdentityCells(version.id),
         ]);
         if (teachersError) throw teachersError;
         const systemTeachers: SystemTeacher[] = (teachers || []).map((item: any) => ({
@@ -1656,13 +1670,7 @@ async function handle(req: Request) {
     if(activeVersionResult.error)throw activeVersionResult.error;
     const activeVersionId=activeVersionResult.data?.id;
     if(!activeVersionId)return reply(200,{ok:true,departments:[]});
-    const teachingCells=await fetchImmutableVersionTimetableCells(
-      activeVersionId,
-      "substitution-department-teacher-index-v1",
-      () => fetchAllTimetableCells((from,to)=>db.from("timetable_weekly_cells")
-        .select("matched_teacher_name,teacher_source_name").eq("version_id",activeVersionId)
-        .eq("cell_status","teaching").order("id").range(from,to)),
-    );
+    const teachingCells=await fetchActiveTeachingIdentityCells(activeVersionId);
     const systemTeachers: SystemTeacher[] = directory.filter((teacher:any)=>teacher.role==="teacher");
     const teachersInActiveTimetable=new Set((teachingCells||[]).map((cell:any)=>
       resolveTimetableTeacherName(cell.matched_teacher_name,cell.teacher_source_name,systemTeachers)
