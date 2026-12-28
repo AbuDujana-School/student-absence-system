@@ -7,11 +7,17 @@
 -- service_role-only RPC public.get_teacher_lesson_notification_config().
 -- Never commit real secret values to the repository.
 --
--- This job invokes the dispatcher once per minute. All lesson time decisions
--- are made by the function in Asia/Muscat, not by the database server timezone.
--- Make re-application safe: remove only this feature's prior named job.
+-- This job keeps its one-minute cadence on school workdays. The dispatcher
+-- decides lesson times in Asia/Muscat. The outer database-side day guard uses
+-- that same timezone and prevents both Edge Function calls and Vault reads
+-- on Friday/Saturday, regardless of the database server timezone.
+-- PostgreSQL DOW is 0=Sunday through 6=Saturday; Oman workdays are 0..4.
+-- Preserve the existing named job ID, owner, database and active state.
 -- Refuse to schedule if the required extensions or Vault entries are missing.
--- This preflight intentionally runs before unscheduling/replacing the feature job.
+-- This preflight intentionally runs before touching the job.
+-- No trigger or new privilege is installed. Apply only with operator approval.
+BEGIN;
+SELECT pg_advisory_xact_lock(hashtextextended('teacher_lesson_notifications_cron_setup', 0));
 do $preflight$
 declare
   missing_secrets text;
@@ -42,36 +48,74 @@ begin
 end
 $preflight$;
 
-select cron.unschedule(jobid)
-from cron.job
-where jobname = 'teacher-lesson-notifications-every-minute';
-
-select cron.schedule(
-  'teacher-lesson-notifications-every-minute',
-  '* * * * *',
-  $job$
-    -- Keep the minute schedule ready for re-enablement, but do not invoke the
-    -- Edge Function or read Vault secrets while the administrator has disabled
-    -- lesson notifications. This matches the dispatcher's explicit-false rule.
+do $schedule$
+declare
+  v_job_id bigint;
+  v_owner text;
+  v_existing_schedule text;
+  v_existing_command text;
+  -- In UTC/GMT the entire UTC Friday is within the Muscat weekend.
+  -- UTC Saturday evening is already Sunday in Muscat, so preserve it.
+  -- If cron timezone changes, fall back to the original minute cadence.
+  v_schedule text := case
+    when current_setting('cron.timezone', true) in ('GMT', 'UTC', 'Etc/UTC')
+      then '* * * * 0-4,6'
+    else '* * * * *'
+  end;
+  v_command text := $job$
+    -- The outer CASE must pass the Muscat workday check before the disabled
+    -- setting is read; the inner CASE preserves the existing explicit-false
+    -- guard. Neither branch performs an HTTP request or reads Vault secrets
+    -- on Friday or Saturday.
     select case
-      when not exists (
-        select 1
-        from public.school_settings
-        where key = 'teacher_lesson_notifications'
-          and value->>'enabled' = 'false'
-      )
-      then net.http_post(
-        url := (select decrypted_secret from vault.decrypted_secrets where name = 'project_url')
-          || '/functions/v1/send-teacher-lesson-notifications',
-        headers := jsonb_build_object(
-          'Content-Type', 'application/json',
-          'apikey', (select decrypted_secret from vault.decrypted_secrets where name = 'publishable_key'),
-          'x-cron-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'teacher_lesson_cron_secret')
-        ),
-        body := '{}'::jsonb,
-        timeout_milliseconds := 55000
-      )
+      when extract(dow from (clock_timestamp() at time zone 'Asia/Muscat'))::integer between 0 and 4
+      then case
+        when not exists (
+          select 1
+          from public.school_settings
+          where key = 'teacher_lesson_notifications'
+            and value->>'enabled' = 'false'
+        )
+        then net.http_post(
+          url := (select decrypted_secret from vault.decrypted_secrets where name = 'project_url')
+            || '/functions/v1/send-teacher-lesson-notifications',
+          headers := jsonb_build_object(
+            'Content-Type', 'application/json',
+            'apikey', (select decrypted_secret from vault.decrypted_secrets where name = 'publishable_key'),
+            'x-cron-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'teacher_lesson_cron_secret')
+          ),
+          body := '{}'::jsonb,
+          timeout_milliseconds := 55000
+        )
+        else null
+      end
       else null
     end as request_id;
-  $job$
-);
+  $job$;
+begin
+  begin
+    select jobid, username, schedule, command
+      into strict v_job_id, v_owner, v_existing_schedule, v_existing_command
+    from cron.job
+    where jobname = 'teacher-lesson-notifications-every-minute'
+    for update;
+  exception
+    when no_data_found then
+      perform cron.schedule('teacher-lesson-notifications-every-minute', v_schedule, v_command);
+      return;
+    when too_many_rows then
+      raise exception 'Ambiguous notification job; setup refused';
+  end;
+  if v_owner is distinct from current_user
+     or v_existing_schedule not in ('* * * * *', '* * * * 0-4,6')
+     or position('/functions/v1/send-teacher-lesson-notifications' in v_existing_command) = 0
+     or position('teacher_lesson_notifications' in v_existing_command) = 0 then
+    raise exception 'Unexpected notification job definition; setup refused';
+  end if;
+  -- Preserve active, owner, database and job ID; do not reactivate a manual pause.
+  if v_existing_schedule is distinct from v_schedule or v_existing_command is distinct from v_command then
+    perform cron.alter_job(v_job_id, schedule := v_schedule, command := v_command);
+  end if;
+end
+$schedule$;
+COMMIT;
