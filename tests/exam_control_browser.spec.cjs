@@ -28299,11 +28299,12 @@ test("daily signature approval merges seats, counts two periods once per day and
   expect(result).toMatchObject({hours:4,days:1,removed:0,seats:1,stale:false,undo:true,replay:false,
     restored:payload.assignments.map(row=>[row.inv1Id,row.inv2Id])});
   expect(result.newVersion).toBeGreaterThan(result.version);
-  expect(calls.filter(call=>call.action==="get_state")).toHaveLength(reads);
+  // The preview approval needs exactly one authenticated read-back; no polling.
+  expect(calls.filter(call=>call.action==="get_state")).toHaveLength(reads+1);
 });
 
 for (const persists of [true,false]) {
-  test("daily signature same-day two-committee swap " + (persists ? "survives server reload" : "rejects false save acknowledgement"), async ({page}) => {
+  test("daily signature approval same-day two-committee swap " + (persists ? "survives server reload" : "rejects false save acknowledgement"), async ({page}) => {
     test.setTimeout(120000);
     const payload = buildDutySwapFixture();
     payload.examStages[0].sections=2;
