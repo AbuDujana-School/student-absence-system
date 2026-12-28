@@ -14885,6 +14885,8 @@ test("Exam Control date utilities preserve Oman-local dates and strict time pars
 
 
 test("Grade 12 committees appear in the daily timeline on 29 December by stable stage identity", async ({ page }) => {
+  // The date card must be upcoming, independent of the CI runner's clock.
+  await page.clock.setFixedTime(new Date("2026-12-28T06:00:00.000Z")); // 10:00 in Muscat
   const calls = await openExam(page, { role: "admin", url: APP_URL + "?mode=viewer", payload: EMPTY_EXAM_PAYLOAD });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await page.evaluate(() => {
