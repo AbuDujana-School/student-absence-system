@@ -1426,9 +1426,6 @@ function buildAdminPageDutyExceptionFixture() {
     stageIds:["grade10"], excludedDates:[]
   };
   const date = "2026/12/20";
-  const releaseKey = JSON.stringify([
-    "grade10","admin-page-math-period-one","الرياضيات","math"
-  ]);
   return {
     ...structuredClone(EMPTY_EXAM_PAYLOAD),
     schemaVersion:7,
@@ -1455,9 +1452,7 @@ function buildAdminPageDutyExceptionFixture() {
     },
     monitorCountByStageDate:{["grade10|"+date]:2},
     monitorNationalityByStageDate:{},
-    gradingReleaseDecisions:{
-      [releaseKey]:{status:"release",date}
-    },
+    gradingReleaseDecisions:{},
     reserveTeacherAssignments:[],
     floorMonitorAssignments:[],
     floorMonitorSubjectLabels:{},
@@ -1659,6 +1654,23 @@ test("admin edit permits and persists one monitor across two non-overlapping per
 
 test("admin edit allows morning correction release with a second-period committee and persists its narrow marker", async ({ page }) => {
   const payload = buildAdminPageDutyExceptionFixture();
+  // A legitimate correction release follows an earlier subject exam.
+  // Explicitly enable the existing correction policy; never relax its date rules.
+  payload.enableGradingRelease = true;
+  payload.examSchedule[0].subject = "اللغة العربية";
+  payload.examSchedule[0].subjKeys = ["اللغة العربية"];
+  payload.examSchedule.push({
+    id:"admin-page-previous-math",stageId:"grade10",grade:"عاشر",
+    day:"الخميس",date:"2026/12/17",periodId:"1",start:"08:00",end:"10:00",
+    startMin:480,endMin:600,hours:2,subject:"الرياضيات",subjKeys:["الرياضيات"]
+  });
+  payload.monitorCountByStageDate["grade10|2026/12/17"] = 2;
+  payload.assignments.push({
+    uid:"admin-page-previous-math_c1",inv1Id:"admin-page-monitor-3",inv2Id:"admin-page-monitor-4"
+  });
+  payload.gradingReleaseDecisions[JSON.stringify([
+    "grade10","admin-page-previous-math","الرياضيات","math"
+  ])] = {status:"release",date:"2026/12/20"};
   const calls = await openExam(page,{
     role:"admin",payload,workspaceMode:false,url:APP_URL+"?mode=admin"
   });
