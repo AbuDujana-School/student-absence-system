@@ -4009,27 +4009,37 @@
   // WhatsApp daily rosters are official school outputs just like PDF reports.
   // Read the approved snapshot while an edit/new workspace is active so unsaved
   // floor-monitor changes never leak into messages sent to staff.
-  function whatsappDailyModel() {
+  function whatsappDailyModel(date) {
+    var selectedDate = dateKey(date);
+    if (!selectedDate) return [];
     var context = getPrintCenterDateContext();
-    if (Array.isArray(context.whatsappModel)) return context.whatsappModel;
-    var model;
-    if (root.ExamDistributionWorkspace?.activeMode) {
-      model = withPrintDataSnapshot(function () {
-        return whatsappDailyModelFromSnapshot(context.reserveAssignments,context);
-      });
-    } else {
-      model = whatsappDailyModelFromSnapshot(context.reserveAssignments,context);
-      context.whatsappModel = model;
+    var modelsByDate = context.whatsappModelsByDate instanceof Map
+      ? context.whatsappModelsByDate
+      : (context.whatsappModelsByDate = new Map());
+    if (modelsByDate.has(selectedDate)) {
+      var diagnostics = root.__examPrintCenterDiagnostics = root.__examPrintCenterDiagnostics || {};
+      diagnostics.whatsappModelCacheHits = Number(diagnostics.whatsappModelCacheHits || 0) + 1;
+      return modelsByDate.get(selectedDate);
     }
+    var build = function () {
+      return whatsappDailyModelFromSnapshot(context.reserveAssignments,context,[selectedDate]);
+    };
+    var model = root.ExamDistributionWorkspace?.activeMode
+      ? withPrintDataSnapshot(build) : build();
+    modelsByDate.set(selectedDate,model);
     var diagnostics = root.__examPrintCenterDiagnostics = root.__examPrintCenterDiagnostics || {};
     diagnostics.whatsappModelBuilds = Number(diagnostics.whatsappModelBuilds || 0) + 1;
     return model;
   }
 
-  function whatsappDailyModelFromSnapshot(reserveAssignmentsOverride, context) {
+  function whatsappDailyModelFromSnapshot(reserveAssignmentsOverride, context, dateFilter) {
     context = context || null;
     var reportDates = context && Array.isArray(context.whatsappDates)
       ? context.whatsappDates : whatsappDailyDatesFromSnapshot();
+    if (Array.isArray(dateFilter) && dateFilter.length) {
+      var selectedDates = new Set(dateFilter.map(dateKey).filter(Boolean));
+      reportDates = reportDates.filter(function(date) { return selectedDates.has(date); });
+    }
     var officialDateSet = new Set(reportDates);
     var records = (context && Array.isArray(context.records) ? context.records : activeRecords()).filter(function (record) {
       return officialDateSet.has(dateKey(record.date));
@@ -4360,11 +4370,11 @@
     var openButton = section.querySelector('[data-wa-open]');
     var copyButton = section.querySelector('[data-wa-copy]');
     if (!daysHost || !statusHost || !openButton || !copyButton) return;
-    var savedDays = whatsappDailyModel();
-    var savedByDate = new Map(savedDays.map(function (item) { return [item.date, item]; }));
     var dates = whatsappDailyDates();
     var selected = preferredDate || section.dataset.whatsappSelectedDate || '';
     if (!dates.includes(selected)) selected = dates[0] || '';
+    var savedDays = selected ? whatsappDailyModel(selected) : [];
+    var chosen = savedDays[0] || null;
     section.dataset.whatsappSelectedDate = selected;
     var printMode = document.getElementById('official-print-date-mode');
     if (printMode && printMode.value === 'single') {
@@ -4372,7 +4382,6 @@
     }
     daysHost.innerHTML = dates.map(function (date) {
       var active = date === selected;
-      var item = savedByDate.get(date);
       return '<button type="button" data-wa-date="' + esc(date) + '" aria-pressed="' + String(active) +
         '" class="rounded-lg border px-3 py-2 text-xs font-extrabold ' +
         (active ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-slate-300 bg-white text-slate-800') +
@@ -4397,7 +4406,7 @@
   }
 
   function copyWhatsAppDailyMessage(date) {
-    var message = whatsappDailyMessage(date);
+    var message = whatsappDailyMessage(date,whatsappDailyModel(date));
     if (!message) return false;
     var status = document.getElementById('official-whatsapp-status');
     function report(ok) {
@@ -6227,7 +6236,8 @@
         }
         var openButton = event.target.closest('[data-wa-open]');
         if (openButton && !openButton.disabled) {
-          var message = whatsappDailyMessage(section.dataset.whatsappSelectedDate || '');
+          var selectedDate = section.dataset.whatsappSelectedDate || '';
+          var message = whatsappDailyMessage(selectedDate,whatsappDailyModel(selectedDate));
           if (message) root.open('https://wa.me/?text=' + encodeURIComponent(message),'_blank');
         }
       });
@@ -6352,7 +6362,7 @@
         }
         if (openButton) {
           if (openButton.disabled) return true;
-          var message = whatsappDailyMessage(selectedDate);
+          var message = whatsappDailyMessage(selectedDate,whatsappDailyModel(selectedDate));
           if (message) {
             var opened = root.open('https://wa.me/?text=' + encodeURIComponent(message), '_blank');
             if (!opened) notify('منع المتصفح فتح واتساب. استخدم «نسخ الرسالة» ثم افتح واتساب يدوياً.', 'error');
