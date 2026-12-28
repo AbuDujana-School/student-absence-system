@@ -4916,8 +4916,14 @@
         }
       }
       d.done(function(){
-        var typed=val(manual.value), person=list.value==='manual-option'?{name:typed,key:typed?'manual:'+typed:''}:
-          (draft.roster.find(function(item){return item.key===list.value;})||{name:'',key:''});
+        var typed=val(manual.value);
+        // Keep the explicit manual choice even if the native select's value is
+        // transiently cleared during popup focus/submit. The change handler is
+        // the authoritative local selection and is kept in sync with the list.
+        var selectedValue = String(list.value || selectedKey || '');
+        var manualSelected = selectedValue === 'manual-option';
+        var person=manualSelected?{name:typed,key:typed?'manual:'+typed:''}:
+          (draft.roster.find(function(item){return item.key===selectedValue;})||{name:'',key:''});
         if ((addingReserve || addingFloor) && person.key && !/^id:/.test(person.key)) {
           return 'لا يمكن اعتماد الاسم اليدوي في سجل الاحتياط أو مراقبي الدور من هذه المعاينة؛ اختر معلماً مسجلاً أو استخدم إدارة السجل المستقل.';
         }
