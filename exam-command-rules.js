@@ -2300,25 +2300,8 @@ const ConstraintValidator = {
         furthestEnd = Math.max(furthestEnd, item.end);
       });
       const distinctCommitteeCount = new Set(list.map(item => String(item.uid || ''))).size;
-      const dateRows = committees.filter(item =>
-        String(item?.date || '').slice(0,10).replace(/-/g,'/') ===
-        String(list[0]?.date || '').slice(0,10).replace(/-/g,'/')
-      );
-      const periodGroups = typeof getExamPeriodGroups === 'function'
-        ? getExamPeriodGroups(dateRows).slice().sort((a,b) =>
-            Number(a.startMin || 0) - Number(b.startMin || 0))
-        : [];
-      const firstPeriodId = String(periodGroups[0]?.periodId || '');
-      const secondPeriodId = String(periodGroups[1]?.periodId || '');
-      const assignedPeriodIds = list.map(item => String(item.periodId || getExamPeriodId(item) || ''));
-      const isExactFirstSecondPair = list.length === 2 && distinctCommitteeCount === 2 &&
-        !list.some(isGrade12CommitteeRecord) &&
-        periodGroups.length >= 2 && firstPeriodId && secondPeriodId &&
-        Number(periodGroups[0].endMin) <= Number(periodGroups[1].startMin) &&
-        assignedPeriodIds.filter(id => id === firstPeriodId).length === 1 &&
-        assignedPeriodIds.filter(id => id === secondPeriodId).length === 1;
-      if (!explicitlyMarked || !isExactFirstSecondPair || distinctCommitteeCount !== list.length || overlaps) {
-        violations.push(`ممنوع تكليف المعلم بأكثر من لجنة في اليوم نفسه؛ الاستثناء محصور في لجنة واحدة بالفترة الأولى وأخرى بالثانية دون تداخل: ${list[0].date}`);
+      if (!explicitlyMarked || distinctCommitteeCount !== list.length || overlaps) {
+        violations.push(`ممنوع تكليف المعلم بأكثر من لجنة في اليوم نفسه أو في فترتين متداخلتين: ${list[0].date}`);
       }
     });
 
