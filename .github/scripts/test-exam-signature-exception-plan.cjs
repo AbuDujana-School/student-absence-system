@@ -320,7 +320,7 @@ test('signature swap requires verified official read-back before local promotion
       examCloudAccess:{canManage:true,isGeneralAdmin:true}, EXAM_COMMITTEES_VIEWER_MODE:false,
       examCloudConflict:false,examCloudSaveTimer:null,examCloudSaving:false,examCloudPendingPayload:null,
       examCloudRevision:4,examCloudLastError:null,lastDurableExamSnapshot:null,window:{},
-      isExamDailySignaturePreviewApproval:()=>true,getActiveExamWorkspace:()=>workspace, cloneExamSnapshot:clone,cloneExamIndependentLedgers:clone,
+      isExamDailySignaturePreviewApproval:()=>false,isExamDailySignatureTransaction:()=>true,getActiveExamWorkspace:()=>workspace, cloneExamSnapshot:clone,cloneExamIndependentLedgers:clone,
       getOfficialExamIndependentLedgers:()=>clone(ledgers),canonicalExamJson:JSON.stringify,
       StorageManager:{serializeCore:()=>clone(candidate),serialize:()=>({workspace:'recovery'})},
       examControlRequest:async (action,payload)=>{

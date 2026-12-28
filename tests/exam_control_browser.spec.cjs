@@ -27426,7 +27426,8 @@ test("daily signature preview remains blocked while a manager edit workspace is 
   await popup.close();
 });
 
-test("daily signature approval preserves an inactive manager edit draft and commits the previewed assignment", async ({page}) => {
+for (const signatureEntryMode of ["viewer","admin"]) {
+test("daily signature approval preserves an inactive manager edit draft and commits the previewed assignment (" + signatureEntryMode + ")", async ({page}) => {
   test.setTimeout(120000);
   const payload = buildDutySwapFixture();
   payload.monitorCountByStageDate = { "grade9|2026/12/20":1, "grade9|2026/12/21":1 };
@@ -27457,7 +27458,7 @@ test("daily signature approval preserves an inactive manager edit draft and comm
 
   const viewerPage = await page.context().newPage();
   const calls = await openExam(viewerPage,{
-    role:"admin",payload:savedEnvelope,workspaceMode:false,url:APP_URL + "?mode=viewer"
+    role:"admin",payload:savedEnvelope,workspaceMode:false,url:APP_URL + "?mode=" + signatureEntryMode
   });
   await expectExamBootComplete(viewerPage);
   const before = await viewerPage.evaluate(() => ({
@@ -27469,7 +27470,7 @@ test("daily signature approval preserves an inactive manager edit draft and comm
   expect(before).toMatchObject({canApprove:true,hasSavedDraft:true});
 
   const savesBefore = calls.filter(call=>call.action==="save_state").length;
-  await viewerPage.locator("#exam-viewer-print-center-button").click();
+  await viewerPage.locator(signatureEntryMode==="viewer" ? "#exam-viewer-print-center-button" : "#btn-print-menu").click();
   await expect(viewerPage.locator("#modal-print-center")).toBeVisible();
   await viewerPage.locator("#official-print-date-mode").selectOption("single");
   await viewerPage.evaluate(() => window.ExamOfficialPrintCenter.refreshDateOptions());
@@ -27521,6 +27522,7 @@ test("daily signature approval preserves an inactive manager edit draft and comm
   expect(calls.filter(call=>call.action==="save_state").length).toBeGreaterThan(savesBefore);
   await popup.close();
 });
+}
 
 test("print center opens before building only the selected WhatsApp day and reuses cached daily models", async ({page}) => {
   const payload = buildDutySwapFixture();

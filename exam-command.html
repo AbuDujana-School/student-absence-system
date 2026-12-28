@@ -2271,13 +2271,16 @@
     // General Admin approval transaction launched by the daily signature preview.
     // It is never persisted and is cleared in a finally block on every outcome.
     let examDailySignaturePreviewApprovalInProgress = false;
-    function isExamDailySignaturePreviewApproval() {
+    function isExamDailySignatureTransaction() {
       return examDailySignaturePreviewApprovalInProgress === true &&
-        EXAM_COMMITTEES_VIEWER_MODE === true &&
         EXAM_CONTROL_IS_PREVIEW !== true &&
         examCloudAccess?.canManage === true &&
         examCloudAccess?.isGeneralAdmin === true &&
         examCloudConflict !== true;
+    }
+    function isExamDailySignaturePreviewApproval() {
+      return EXAM_COMMITTEES_VIEWER_MODE === true &&
+        isExamDailySignatureTransaction();
     }
     // The official state is hydrated before the administrator can enter edit mode.
     // Track persisted root identities so opening the editor never canonicalizes the
@@ -3064,7 +3067,7 @@
       // preview approval. Preserve it in the recovery archive and start this
       // transaction from the current official snapshot instead of trying to
       // resume a manager workspace in viewer mode.
-      const signatureApprovalSavedEditWorkspace = scopedSignatureApproval && mode === 'edit'
+      const signatureApprovalSavedEditWorkspace = isExamDailySignatureTransaction() && mode === 'edit'
         ? cloneExamSnapshot(examDistributionWorkspace.officialEditWorkspace)
         : null;
       const signatureApprovalRecoveryBefore = signatureApprovalSavedEditWorkspace
@@ -3385,6 +3388,7 @@
         floorMonitorAssignments:commitLedgers.floorMonitorAssignments,
         floorMonitorSubjectLabels:commitLedgers.floorMonitorSubjectLabels
       };
+      const verifySignatureReadback = committedMode === 'edit' && isExamDailySignatureTransaction();
       const commitBaseRevision = Number(examCloudRevision);
       let acknowledgedRevision = null;
       let saveError = null;
@@ -3393,14 +3397,14 @@
           expected_revision:commitBaseRevision, payload:candidate
         });
         const revision = Number(response?.revision);
-        if (scopedSignatureApproval && (response?.ok !== true || !Number.isSafeInteger(revision) || revision <= commitBaseRevision)) {
+        if (verifySignatureReadback && (response?.ok !== true || !Number.isSafeInteger(revision) || revision <= commitBaseRevision)) {
           throw new Error('لم يرسل الخادم تأكيداً صالحاً للاعتماد.');
         }
-        acknowledgedRevision = scopedSignatureApproval ? revision : (revision || commitBaseRevision + 1);
+        acknowledgedRevision = verifySignatureReadback ? revision : (revision || commitBaseRevision + 1);
       } catch (error) {
         saveError = error;
       }
-      if (scopedSignatureApproval || saveError) {
+      if (verifySignatureReadback || saveError) {
         // A signature preview must never report success based solely on an
         // HTTP 200. Verify the actual official snapshot and independent ledgers
         // through the authenticated gateway before promoting the local draft.
