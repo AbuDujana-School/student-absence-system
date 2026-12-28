@@ -303,10 +303,11 @@ function validManualSameDayCommitteeAssignments(
       const person = row[slot];
       if (isPlainObject(person) && person.externalManual === true) {
         const id = typeof person.id === "string" ? person.id : "";
-        const name = typeof person.name === "string" ? person.name.trim() : "";
+        const rawName = typeof person.name === "string" ? person.name : "";
+        const name = rawName.trim();
         if (!/^external:[A-Za-z0-9:_-]{1,180}$/.test(id) ||
-            !name || name.length > 160 || person.externalScope !== "committee-seat" ||
-            externalSeatIds.has(id)) return false;
+            !name || rawName.length > 160 || name.length > 160 ||
+            person.externalScope !== "committee-seat" || externalSeatIds.has(id)) return false;
         externalSeatIds.add(id);
         continue;
       }
@@ -331,6 +332,7 @@ function validManualSameDayCommitteeAssignments(
         const orderedPeriods = [...(datePeriods?.entries() || [])]
           .sort((a, b) => a[1].startMin - b[1].startMin || a[1].endMin - b[1].endMin);
         if (isGrade12(row) || orderedPeriods.length < 2 ||
+            orderedPeriods[0][1].endMin > orderedPeriods[1][1].startMin ||
             periodKey(row) !== orderedPeriods[1][0]) return false;
       }
     }
