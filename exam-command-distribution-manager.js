@@ -3096,9 +3096,29 @@
       if (withActiveCommitteeDutyRead(() => isCoreTeacherUnavailableOnDate(teacher, keyDate))) {
         showToast('لا يمكن اختيار ' + teacher.name + '؛ لديه تكليف للصف الثاني عشر في هذا اليوم.', 'warning'); return false;
       }
-      if (withActiveCommitteeDutyRead(() => (state.assignments || []).some(item => dayKey(item.date) === keyDate &&
-        [item.inv1?.id, item.inv2?.id, item.inv1Id, item.inv2Id].some(value => String(value || '') === id)))) {
-        showToast('لا يمكن اختيار ' + teacher.name + '؛ لديه مراقبة لجنة في اليوم نفسه.', 'warning'); return false;
+      const committeeDutyRows = withActiveCommitteeDutyRead(() => {
+        const sources = [
+          ...(typeof getActiveCommittees === 'function' ? getActiveCommittees() : []),
+          ...(Array.isArray(state.assignments) ? state.assignments : [])
+        ];
+        const byUid = new Map();
+        sources.filter(item => dayKey(item?.date) === keyDate &&
+          [item?.inv1?.id,item?.inv2?.id,item?.inv1Id,item?.inv2Id]
+            .some(value => String(value || '') === id))
+          .forEach(item => byUid.set(String(item.uid || ''),item));
+        return [...byUid.values()];
+      });
+      const supportPeriods = pageSupportPairGroups(keyDate);
+      const floorWithSecondCommittee = canUseAdminPageDutyExceptions() &&
+        !!supportPeriods && keyPeriod === periodGroupId(supportPeriods.first) &&
+        committeeDutyRows.length === 1 &&
+        committeePeriodOrdinal(committeeDutyRows[0]) === 2 &&
+        !isGrade12DutyCommittee(committeeDutyRows[0]) &&
+        dutyIntervalsDoNotOverlap(supportPeriods.first,committeeDutyRows[0]);
+      if (committeeDutyRows.length && !floorWithSecondCommittee) {
+        showToast('لا يمكن اختيار ' + teacher.name +
+          '؛ لا يُسمح إلا بجمع مراقب الدور في الفترة الأولى مع لجنة واحدة في الفترة الثانية أثناء تعديل مدير النظام.', 'warning');
+        return false;
       }
       if (otherAssignments.some(item => dayKey(item.date) === keyDate && String(item.teacherId || '') === id)) {
         showToast('لا يمكن اختيار ' + teacher.name + '؛ سبق اختياره مراقب دور في اختبار آخر اليوم نفسه.', 'warning'); return false;
