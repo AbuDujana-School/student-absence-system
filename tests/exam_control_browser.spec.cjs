@@ -1589,6 +1589,45 @@ function buildCorrectionReleaseFixture(includeFloorConflict = false) {
   };
 }
 
+// The official view deliberately opens after a reload. Await the exact cloud
+// draft (not any earlier save), then resume it through the normal UI.
+async function reloadScopedAdminDraft(page, calls, matchesDraft) {
+  await expect.poll(() => {
+    const envelope = calls.latestCloudPayload();
+    return envelope?.officialEditWorkspace?.mode === "edit" &&
+      matchesDraft(envelope.officialEditWorkspace.payload);
+  }, {timeout:20000}).toBe(true);
+  await page.evaluate(()=>localStorage.removeItem("exam_control_local_cache_v1"));
+  await page.reload({waitUntil:"domcontentloaded"});
+  await expectExamBootComplete(page);
+  expect(await page.evaluate(() => window.ExamDistributionWorkspace.activeMode)).toBeNull();
+  await ensureDistributionManagerOpen(page,{preserveView:true});
+  await page.locator("#edm-home-edit").click();
+  await expect(page.locator("#edm-workspace-view")).toBeVisible({timeout:15000});
+  await expect.poll(()=>page.evaluate(()=>window.ExamDistributionWorkspace.activeMode)).toBe("edit");
+}
+
+// Exercise the real button and retain the approval result for precise diagnosis.
+async function approveScopedAdminDraft(page) {
+  await page.evaluate(() => {
+    const original = window.approveExamDistributionEditsOnce;
+    if (typeof original !== "function") throw new Error("Approval function unavailable");
+    window.__scopedAdminApprovalResult = null;
+    window.approveExamDistributionEditsOnce = async function(...args) {
+      const result = await original.apply(this,args);
+      window.__scopedAdminApprovalResult = result;
+      return result;
+    };
+  });
+  await expect(page.locator("#exam-workspace-approve-edit")).toBeEnabled();
+  await page.locator("#exam-workspace-approve-edit").click();
+  await expect.poll(()=>page.evaluate(()=>window.__scopedAdminApprovalResult),{timeout:20000})
+    .not.toBeNull();
+  expect(await page.evaluate(()=>window.__scopedAdminApprovalResult)).toMatchObject({ok:true});
+  await expect.poll(()=>page.evaluate(()=>window.ExamDistributionWorkspace.activeMode),
+    {timeout:20000}).toBeNull();
+}
+
 test("admin edit permits and persists one monitor across two non-overlapping periods only", async ({ page }) => {
   const payload = buildAdminPageDutyExceptionFixture();
   const calls = await openExam(page,{
@@ -1629,9 +1668,10 @@ test("admin edit permits and persists one monitor across two non-overlapping per
     pageMode:"edit"
   });
   expect(calls.filter(call=>call.action==="save_state").length).toBeGreaterThan(0);
-  await page.evaluate(()=>localStorage.removeItem("exam_control_local_cache_v1"));
-  await page.reload();
-  await expectExamBootComplete(page);
+  await reloadScopedAdminDraft(page,calls,core => {
+    const rows=(core?.assignments||[]).filter(row=>[row.inv1Id,row.inv2Id].includes("admin-page-monitor-1"));
+    return rows.length===2 && rows.every(row=>row.manualSameDayAssignmentOverrideTeacherIds?.includes("admin-page-monitor-1"));
+  });
   const reloaded=await page.evaluate(()=>{
     const rows=state.assignments.filter(item=>item.date==="2026/12/20" &&
       [item.inv1?.id,item.inv2?.id].includes("admin-page-monitor-1"));
@@ -1643,11 +1683,7 @@ test("admin edit permits and persists one monitor across two non-overlapping per
     };
   });
   expect(reloaded).toEqual({count:2,markers:true,validation:null});
-  await page.evaluate(() => window.openExamDistributionManager("workspace"));
-  await expect(page.locator("#exam-workspace-approve-edit")).toBeEnabled();
-  await page.locator("#exam-workspace-approve-edit").click();
-  await expect.poll(() => page.evaluate(() => window.ExamDistributionWorkspace.activeMode),
-    {timeout:20000}).toBeNull();
+  await approveScopedAdminDraft(page);
   const official = calls.latestCloudPayload()?.officialSnapshot;
   expect(official?.assignments?.filter(row=>row.inv1Id==="admin-page-monitor-1")).toHaveLength(2);
 });
@@ -1699,9 +1735,11 @@ test("admin edit allows morning correction release with a second-period committe
       state.lastValidation?.violations?.every(item=>!/يوم تصحيح مادته/.test(item));
   }),{timeout:20000}).toBe(true);
   expect(calls.filter(call=>call.action==="save_state").length).toBeGreaterThan(0);
-  await page.evaluate(()=>localStorage.removeItem("exam_control_local_cache_v1"));
-  await page.reload();
-  await expectExamBootComplete(page);
+  await reloadScopedAdminDraft(page,calls,core => {
+    const row=core?.assignments?.find(item=>item.uid==="admin-page-science-period-two_c1");
+    return row?.inv1Id==="admin-page-correction-teacher" &&
+      row?.manualCorrectionAfternoonOverrideTeacherIds?.includes("admin-page-correction-teacher");
+  });
   const reloaded=await page.evaluate(()=>{
     const row=state.assignments.find(item=>item.uid==="admin-page-science-period-two_c1");
     return {
@@ -1711,11 +1749,7 @@ test("admin edit allows morning correction release with a second-period committe
     };
   });
   expect(reloaded).toEqual({name:"معلم الرياضيات",marker:true,violations:[]});
-  await page.evaluate(() => window.openExamDistributionManager("workspace"));
-  await expect(page.locator("#exam-workspace-approve-edit")).toBeEnabled();
-  await page.locator("#exam-workspace-approve-edit").click();
-  await expect.poll(() => page.evaluate(() => window.ExamDistributionWorkspace.activeMode),
-    {timeout:20000}).toBeNull();
+  await approveScopedAdminDraft(page);
   const official = calls.latestCloudPayload()?.officialSnapshot;
   expect(official?.assignments?.find(row => row.uid==="admin-page-science-period-two_c1"))
     .toMatchObject({inv1Id:"admin-page-correction-teacher",manualCorrectionAfternoonOverrideTeacherIds:["admin-page-correction-teacher"]});
@@ -1747,9 +1781,10 @@ test("manual external committee-seat name saves and reloads without a directory 
       /^external:/.test(String(row?.inv1?.id||"")) &&
       ![...state.teachers.omani,...state.teachers.expat].some(person=>String(person.id)===String(row.inv1.id));
   }),{timeout:20000}).toBe(true);
-  await page.evaluate(()=>localStorage.removeItem("exam_control_local_cache_v1"));
-  await page.reload();
-  await expectExamBootComplete(page);
+  await reloadScopedAdminDraft(page,calls,core => {
+    const row=core?.assignments?.find(item=>item.uid==="admin-page-science-period-two_c1");
+    return row?.inv1Manual?.name==="مراقب خارجي تجريبي" && /^external:/.test(row?.inv1Id||"");
+  });
   const reloaded=await page.evaluate(()=>{
     const row=state.assignments.find(item=>item.uid==="admin-page-science-period-two_c1");
     return {name:row?.inv1?.name,external:row?.inv1?.externalManual,id:row?.inv1?.id};
@@ -1758,11 +1793,7 @@ test("manual external committee-seat name saves and reloads without a directory 
   expect(reloaded.external).toBe(true);
   expect(reloaded.id).toMatch(/^external:/);
   expect(calls.filter(call=>call.action==="save_state").length).toBeGreaterThan(0);
-  await page.evaluate(() => window.openExamDistributionManager("workspace"));
-  await expect(page.locator("#exam-workspace-approve-edit")).toBeEnabled();
-  await page.locator("#exam-workspace-approve-edit").click();
-  await expect.poll(() => page.evaluate(() => window.ExamDistributionWorkspace.activeMode),
-    {timeout:20000}).toBeNull();
+  await approveScopedAdminDraft(page);
   const saved = calls.latestCloudPayload()?.officialSnapshot?.assignments?.find(row=>row.uid==="admin-page-science-period-two_c1");
   expect(saved?.inv1Manual?.name).toBe("مراقب خارجي تجريبي");
   expect(saved?.inv1Id).toBe(reloaded.id);
@@ -1803,9 +1834,12 @@ test("admin can save one monitor on one committee without changing the stage-wid
       Number(state.monitorCountByStageDate?.["grade10|2026/12/20"]||0)===2;
   }),{timeout:20000}).toBe(true);
   expect(calls.filter(call=>call.action==="save_state").length).toBeGreaterThan(0);
-  await page.evaluate(()=>localStorage.removeItem("exam_control_local_cache_v1"));
-  await page.reload();
-  await expectExamBootComplete(page);
+  await reloadScopedAdminDraft(page,calls,core => {
+    const row=core?.assignments?.find(item=>item.uid==="admin-page-science-period-two_c1");
+    return row?.dashboardManualOverride?.requiredMonitorCount===1 && !row.inv2Id &&
+      core?.monitorCountByStageDate?.["grade10|2026/12/20"]===2 &&
+      core.assignments.every(item=>!item.manualSameDayAssignmentOverrideTeacherIds?.includes("admin-page-monitor-4"));
+  });
   const reloaded=await page.evaluate(()=>{
     const row=state.assignments.find(item=>item.uid==="admin-page-science-period-two_c1");
     return {
@@ -1823,11 +1857,7 @@ test("admin can save one monitor on one committee without changing the stage-wid
     otherSeat:state.assignments.find(item=>item.uid==="admin-page-math-period-one_c1")?.inv2?.id
   }));
   expect(markerAudit).toEqual({orphan:false,otherSeat:"admin-page-monitor-4"});
-  await page.evaluate(() => window.openExamDistributionManager("workspace"));
-  await expect(page.locator("#exam-workspace-approve-edit")).toBeEnabled();
-  await page.locator("#exam-workspace-approve-edit").click();
-  await expect.poll(() => page.evaluate(() => window.ExamDistributionWorkspace.activeMode),
-    {timeout:20000}).toBeNull();
+  await approveScopedAdminDraft(page);
   const official = calls.latestCloudPayload()?.officialSnapshot;
   expect(official?.assignments?.find(row=>row.uid==="admin-page-science-period-two_c1"))
     .toMatchObject({inv2Id:null,dashboardManualOverride:{requiredMonitorCount:1,nationalityOverride:false}});
@@ -1864,9 +1894,8 @@ test("admin edit can assign a first-period floor monitor to one non-overlapping 
   }),{timeout:20000}).toBe(true);
   expect(calls.filter(call=>call.action==="save_state").length).toBeGreaterThan(0);
 
-  await page.evaluate(()=>localStorage.removeItem("exam_control_local_cache_v1"));
-  await page.reload();
-  await expectExamBootComplete(page);
+  await reloadScopedAdminDraft(page,calls,core =>
+    core?.assignments?.find(item=>item.uid==="admin-page-science-period-two_c1")?.inv2Id==="admin-page-monitor-4");
   const reloaded=await page.evaluate(()=>{
     const row=state.assignments.find(item=>item.uid==="admin-page-science-period-two_c1");
     return {
@@ -1876,11 +1905,7 @@ test("admin edit can assign a first-period floor monitor to one non-overlapping 
     };
   });
   expect(reloaded).toEqual({monitor:"admin-page-monitor-4",floor:true});
-  await page.evaluate(() => window.openExamDistributionManager("workspace"));
-  await expect(page.locator("#exam-workspace-approve-edit")).toBeEnabled();
-  await page.locator("#exam-workspace-approve-edit").click();
-  await expect.poll(() => page.evaluate(() => window.ExamDistributionWorkspace.activeMode),
-    {timeout:20000}).toBeNull();
+  await approveScopedAdminDraft(page);
   const official = calls.latestCloudPayload();
   expect(official?.officialSnapshot?.assignments?.find(row => row.uid==="admin-page-science-period-two_c1")?.inv2Id)
     .toBe("admin-page-monitor-4");
@@ -1923,10 +1948,12 @@ test("admin edit exposes only the first-period reserve and floor pairings with s
       item.date==="2026/12/20"&&item.periodId==="1"&&item.teacherId==="admin-page-monitor-4")
   }));
   expect(ledgers).toEqual({reserve:true,floor:true});
-  await expect(page.locator("#exam-workspace-approve-edit")).toBeEnabled();
-  await page.locator("#exam-workspace-approve-edit").click();
-  await expect.poll(() => page.evaluate(() => window.ExamDistributionWorkspace.activeMode),
-    {timeout:20000}).toBeNull();
+  await expect.poll(() => {
+    const cloud=calls.latestCloudPayload();
+    return cloud?.reserveTeacherAssignments?.some(row=>row.teacherId==="admin-page-monitor-3"&&row.periodId==="1") &&
+      cloud?.floorMonitorAssignments?.some(row=>row.teacherId==="admin-page-monitor-4"&&row.periodId==="1");
+  },{timeout:20000}).toBe(true);
+  await approveScopedAdminDraft(page);
   const official = calls.latestCloudPayload();
   expect(official.reserveTeacherAssignments.some(row=>row.teacherId==="admin-page-monitor-3"&&row.periodId==="1")).toBe(true);
   expect(official.floorMonitorAssignments.some(row=>row.teacherId==="admin-page-monitor-4"&&row.periodId==="1")).toBe(true);
