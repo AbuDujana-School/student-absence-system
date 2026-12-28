@@ -410,7 +410,7 @@ function validManualSameDayCommitteeAssignments(
     const rawAdminOverride = row.adminManualDutyOverrideTeacherIds;
     if (rawAdminOverride !== undefined) {
       if (!Array.isArray(rawAdminOverride) || rawAdminOverride.length > 2 ||
-          (rawAdminOverride.length > 0 && (!allowManualSameDay || isGrade12(row)))) return false;
+          (rawAdminOverride.length > 0 && !allowManualSameDay)) return false;
       const adminIds = new Set<string>();
       for (const rawId of rawAdminOverride) {
         if (typeof rawId !== "string" || !rawId.trim() || rawId.length > 256 ||

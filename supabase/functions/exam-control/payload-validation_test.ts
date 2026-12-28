@@ -1618,8 +1618,8 @@ Deno.test("rejects page-scoped committee exceptions on serialized Grade 12 rows"
     inv1Id:"teacher-1",
     adminManualDutyOverrideTeacherIds:["teacher-1"],
   }];
-  assert(!validExamPayload(makeEnvelope(adminOverrideRows)),
-    "The manual floor-duty override marker must not enter the separate Grade 12 workflow.");
+  assert(validExamPayload(makeEnvelope(adminOverrideRows)),
+    "The pre-existing admin duty override marker must retain its prior Grade 12 behavior.");
 
   const externalId = "external:grade12-paid:inv1:test123";
   const externalRows = [{
