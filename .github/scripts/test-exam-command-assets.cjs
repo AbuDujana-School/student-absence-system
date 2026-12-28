@@ -92,7 +92,7 @@ const cloudScriptHref = './exam-command-cloud.js?v=20261227-interactive-cache-fi
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261228-admin-duty-exceptions-2';
 const movementEngineScriptHref = './exam-command-assignment-movement-engine.js?v=20261222-cross-duty-rotation-1';
-const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261227-interactive-center-1';
+const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261228-admin-duty-exceptions-1';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261224-floor-monitor-reserve-checklist-1';
 const reserveManagerScriptHref = './exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1';
 const pdfEngineScriptHref = './assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1';
@@ -834,7 +834,7 @@ assert.ok(officialPrintCenter.includes('signature-duty-grid') &&
 assert.ok(officialPrintCenter.includes('signatureFloorRowMetrics(item,true)') &&
   officialPrintCenter.includes('.signature-duty-grid .floor-duty-table .floor-name{width:68%!important;padding:.5mm 1mm!important;font-family:"Noto Sans Arabic",sans-serif!important;font-size:12.2pt!important;'),
   'Reserve and floor-monitor rows must share the compact measured typography and size');
-assert.ok(examCommandHtml.includes('exam-command-interactive-editor.js?v=20261228-admin-duty-exceptions-1'),
+assert.ok(html.includes('exam-command-interactive-editor.js?v=20261228-admin-duty-exceptions-1'),
   'The refreshed interactive distribution editor must be included in the page assets.');
 assert.ok(officialPrintCenter.includes('Math.max(8.9, lines * oneSeatLineHeight + 1)') &&
   officialPrintCenter.includes('var(--sig-duty-row-height,8.9mm)!important') &&
