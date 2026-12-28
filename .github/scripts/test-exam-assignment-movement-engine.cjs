@@ -457,10 +457,10 @@ assert.match(html, /saveAssignmentMovementDraft/);
 assert.match(html, /get revision\(\) \{ return Number\(examCloudRevision\) \|\| 0; \}/);
 assert.ok(sw.includes("./exam-command-assignment-movement-engine.js?v=20261222-cross-duty-rotation-1"));
 assert.ok(sw.includes("./exam-command-interactive-editor.js?v=20261227-interactive-center-1"));
-assert.match(html, /exam-command-cloud\.js\?v=20261227-interactive-cache-fix-1/);
-assert.ok(sw.includes("./exam-command-cloud.js?v=20261227-interactive-cache-fix-1"));
-assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v412'"));
-assert.ok(sw.includes("const RUNTIME_CACHE = 'abudujana-static-v255'"));
+assert.match(html, /exam-command-cloud\.js\?v=20261228-viewer-boot-budget-1/);
+assert.ok(sw.includes("./exam-command-cloud.js?v=20261228-viewer-boot-budget-1"));
+assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v413'"));
+assert.ok(sw.includes("const RUNTIME_CACHE = 'abudujana-static-v256'"));
 assert.ok(index.includes('content="2026-12-25-idle-request-reduction-8"'));
 assert.ok(index.includes('./sw.js?v=20261225-idle-request-reduction-8'));
 
