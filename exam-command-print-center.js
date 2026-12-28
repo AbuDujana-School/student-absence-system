@@ -4921,7 +4921,11 @@
         // transiently cleared during popup focus/submit. The change handler is
         // the authoritative local selection and is kept in sync with the list.
         var selectedValue = String(list.value || selectedKey || '');
-        var manualSelected = selectedValue === 'manual-option';
+        // The select can lose its native value on popup/WebView submit even
+        // though the enabled manual input still holds the administrator's text.
+        // Only trust the input as a fallback when it is enabled and non-empty.
+        var manualSelected = selectedValue === 'manual-option' ||
+          (manual.disabled === false && !!typed);
         var person=manualSelected?{name:typed,key:typed?'manual:'+typed:''}:
           (draft.roster.find(function(item){return item.key===selectedValue;})||{name:'',key:''});
         if ((addingReserve || addingFloor) && person.key && !/^id:/.test(person.key)) {
