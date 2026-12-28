@@ -430,21 +430,12 @@ function validManualSameDayCommitteeAssignments(
     const teacherId = key.slice(0, key.lastIndexOf("|"));
     const date = key.slice(key.lastIndexOf("|") + 1);
     const distinctCommitteeUids = new Set(assignedRows.map(row => String(row.uid || "")));
-    if (!allowManualSameDay || assignedRows.length !== 2 ||
-        distinctCommitteeUids.size !== 2 || distinctCommitteeUids.has("") ||
+    if (!allowManualSameDay || assignedRows.length < 2 ||
+        distinctCommitteeUids.size !== assignedRows.length || distinctCommitteeUids.has("") ||
         !assignedRows.every(row =>
           Array.isArray(row.manualSameDayAssignmentOverrideTeacherIds) &&
           (row.manualSameDayAssignmentOverrideTeacherIds as unknown[]).includes(teacherId)
-        ) || assignedRows.some(isGrade12)) return false;
-
-    const datePeriods = periodsByDate.get(date);
-    const orderedPeriods = [...(datePeriods?.entries() || [])]
-      .sort((a, b) => a[1].startMin - b[1].startMin || a[1].endMin - b[1].endMin);
-    if (orderedPeriods.length < 2 ||
-        orderedPeriods[0][1].endMin > orderedPeriods[1][1].startMin) return false;
-    const assignedPeriodIds = assignedRows.map(periodKey);
-    if (assignedPeriodIds.filter(id => id === orderedPeriods[0][0]).length !== 1 ||
-        assignedPeriodIds.filter(id => id === orderedPeriods[1][0]).length !== 1) return false;
+        )) return false;
 
     const intervals = assignedRows.map(row => ({
       start: row.startMin,
@@ -470,7 +461,7 @@ function validManualSameDayCommitteeAssignments(
     const date = String(row.date || "");
     for (const teacherId of marker) {
       const group = byTeacherDate.get(String(teacherId) + "|" + date);
-      if (!group || group.length !== 2 || !group.includes(row)) return false;
+      if (!group || group.length < 2 || !group.includes(row)) return false;
     }
   }
   return true;
