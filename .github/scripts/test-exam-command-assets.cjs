@@ -836,6 +836,7 @@ assert.ok(officialPrintCenter.includes('signatureFloorRowMetrics(item,true)') &&
   'Reserve and floor-monitor rows must share the compact measured typography and size');
 assert.ok(officialPrintCenter.includes('Math.max(8.9, lines * oneSeatLineHeight + 1)') &&
   officialPrintCenter.includes('var(--sig-duty-row-height,8.9mm)!important') &&
+  officialPrintCenter.includes('.reserve-duty-table .floor-name{width:68%!important;font-family:"Noto Sans Arabic",sans-serif!important;font-size:12.2pt!important;') &&
   officialPrintCenter.includes('<th>اسم المعلم</th>'),
   'Reserve and floor rows must match one half-row monitor seat in Grade 10/11 and use the correct reserve heading');
 assert.ok(distributionManager.includes('function canUseAdminPageDutyExceptions()') &&
