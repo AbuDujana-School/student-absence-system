@@ -450,10 +450,17 @@ const printWhatsAppSource = extractFunction(printCenter, "whatsappDailyModel");
 const printDateContextSource = extractFunction(printCenter, "getPrintCenterDateContext");
 assert.match(printDateContextSource, /withPrintDataSnapshot\(\s*function\s*\(\s*\)/);
 assert.match(printDateContextSource, /state.reserveTeacherAssignments/);
-assert.match(printWhatsAppSource, /if\s*\(root\.ExamDistributionWorkspace\?\.activeMode\)\s*\{\s*model\s*=\s*withPrintDataSnapshot/);
+assert.match(printWhatsAppSource, /var selectedDate = dateKey\(date\)/);
+assert.match(printWhatsAppSource, /whatsappDailyModelFromSnapshot\(context\.reserveAssignments,context,\[selectedDate\]\)/);
+assert.match(printWhatsAppSource, /root\.ExamDistributionWorkspace\?\.activeMode\s*\?\s*withPrintDataSnapshot\(build\)\s*:\s*build\(\)/);
+assert.match(printWhatsAppSource, /modelsByDate\.has\(selectedDate\)/);
+assert.match(printWhatsAppSource, /modelsByDate\.set\(selectedDate,model\)/);
+assert.ok(printDateContextSource.indexOf("withPrintDataSnapshot") <
+  printDateContextSource.indexOf("reserveAssignments:Array.isArray(state.reserveTeacherAssignments)"),
+  "WhatsApp must capture official reserve assignments only inside the approved snapshot read");
 assert.ok(printWhatsAppSource.indexOf("withPrintDataSnapshot") <
-  printWhatsAppSource.indexOf("whatsappDailyModelFromSnapshot(context.reserveAssignments,context)"),
-  "WhatsApp must read from the official snapshot during an active edit and reuse the prebuilt official context only when no workspace is active");
+  printWhatsAppSource.indexOf("modelsByDate.set(selectedDate,model)"),
+  "A per-day WhatsApp model must be derived from the approved snapshot before it is cached");
 assert.match(browserTests, /cross-duty draft remains invisible to official signature print and WhatsApp until committee approval promotes both ledgers/);
 assert.match(html, /exam-command-assignment-movement-engine\.js\?v=20261222-cross-duty-rotation-1[\s\S]*exam-command-interactive-editor\.js\?v=20261228-admin-duty-exceptions-1/);
 assert.match(html, /atomicAssignmentMovement/);
