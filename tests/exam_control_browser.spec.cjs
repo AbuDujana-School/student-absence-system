@@ -510,12 +510,26 @@ async function openExam(page, options = {}) {
     }
 
     if (body.action === "get_state") {
+      if (options.modernStateAccess === true && (options.frozen === true || options.accessStatus === 423)) {
+        return jsonResponse(route, 423, { error: "قسم الاختبارات النهائية مجمّد حالياً من الإدارة.", is_frozen: true });
+      }
+      if (options.modernStateAccess === true && options.accessStatus === 403) {
+        return jsonResponse(route, 403, { error: "لا تملك صلاحية الاطلاع على الاختبارات النهائية." });
+      }
+      const isGeneralAdmin = options.role !== "teacher";
       return jsonResponse(route, 200, {
         payload: cloudPayload,
         revision: cloudRevision,
         updated_at: "2026-12-09T00:00:00.000Z",
         updated_by: "fixture",
-        can_manage: options.role !== "teacher" || options.canManage === true
+        can_manage: isGeneralAdmin || options.canManage === true,
+        ...(options.modernStateAccess === true ? {
+          can_view: true,
+          is_general_admin: isGeneralAdmin,
+          principal: isGeneralAdmin
+            ? { type: "admin", name: "Synthetic admin" }
+            : { type: "teacher", name: "Synthetic teacher" }
+        } : {})
       });
     }
 
@@ -5652,6 +5666,25 @@ test("unauthorized teacher is rejected before the exam state is requested", asyn
   await expect(page.locator("#exam-boot-title")).toContainText("تعذر");
   expect(calls.map((call) => call.action)).toEqual(["get_access"]);
   expect(calls.some((call) => call.action === "get_state" || call.action === "save_state")).toBe(false);
+});
+
+test("modern read-only exam viewer boots with one authorization-checked state request", async ({ page }) => {
+  const calls = await openExam(page, { role: "teacher", modernStateAccess: true, url: APP_URL + "?mode=viewer" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await expect(page.locator("#exam-viewer-control-button")).toBeHidden();
+  expect(calls.map(call => call.action)).toEqual(["get_state"]);
+  // The same teacher must still be denied an administrative URL before state is read.
+  await page.goto(APP_URL + "?mode=admin", { waitUntil: "domcontentloaded" });
+  await expect(page.locator("#exam-boot-message")).toContainText("لا تملك صلاحية دخول كنترول الاختبارات");
+  expect(calls.map(call => call.action)).toEqual(["get_state", "get_access"]);
+});
+
+test("modern read-only exam viewer denies revoked access without extra access requests", async ({ page }) => {
+  const calls = await openExam(page, { role: "teacher", modernStateAccess: true, accessStatus: 403, url: APP_URL + "?mode=viewer" });
+  await expect(page.locator("#exam-boot-overlay")).toBeVisible({ timeout: 10000 });
+  await expect(page.locator("#exam-boot-message")).toContainText("لا تملك صلاحية");
+  expect(calls.map(call => call.action)).toEqual(["get_state"]);
+  await expect(page.locator("#exam-viewer-root")).toHaveAttribute("aria-hidden", "true");
 });
 
 test("view-only teacher cannot see the control icon or open the admin URL", async ({ page }) => {

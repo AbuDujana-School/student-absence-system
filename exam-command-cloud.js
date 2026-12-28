@@ -937,29 +937,55 @@ window.ExamControlCloud = {
   clearDraftRecoveryBackups: clearExamLocalRecoveryBackups
 };
 
+// The view-only page may use get_state as its live authorization check: the
+// deployed gateway checks the current session, access and freeze before reading
+// state, then returns the same permissions and principal as get_access.
+async function readExamBootState(requestedAdminMode, standaloneInteractive) {
+  const viewerOnly = EXAM_COMMITTEES_VIEWER_MODE === true &&
+    !requestedAdminMode && !standaloneInteractive;
+  let cloud = null;
+  let access = null;
+  if (viewerOnly) {
+    cloud = await examControlRequest('get_state');
+    if (cloud?.can_view === false || cloud?.is_frozen === true) {
+      throw new Error('لا تملك صلاحية الاطلاع على الاختبارات النهائية.');
+    }
+    // Older Edge releases omit these fields. Do not infer grants from a
+    // payload or a remembered session; perform the existing live access check.
+    if (cloud?.can_view === true && typeof cloud.can_manage === 'boolean' &&
+        typeof cloud.is_general_admin === 'boolean' &&
+        typeof cloud.principal?.type === 'string' &&
+        typeof cloud.principal?.name === 'string') {
+      access = cloud;
+    }
+  }
+  if (!access) access = await examControlRequest('get_access');
+  if (access.can_view !== true) throw new Error('لا تملك صلاحية الاطلاع على الاختبارات النهائية.');
+  // Administrative/standalone modes still authorize before requesting state.
+  if (standaloneInteractive && (!requestedAdminMode || access.can_manage !== true || access.is_general_admin !== true)) {
+    throw new Error('مركز التعديل التفاعلي متاح لمدير النظام العام فقط.');
+  }
+  if (requestedAdminMode && access.can_manage !== true) {
+    throw new Error('لا تملك صلاحية دخول كنترول الاختبارات النهائية. يمكنك الاطلاع فقط من صفحة الاختبارات.');
+  }
+  if (!cloud) cloud = await examControlRequest('get_state');
+  return { access, cloud };
+}
+
 async function bootExamCloud() {
   try {
     if (EXAM_CONTROL_IS_PREVIEW) {
       throw new Error('كنترول الاختبارات معطّل في بيئة المعاينة المعزولة؛ لا يتم توصيلها ببيانات الكنترول الرسمية.');
     }
     setExamCloudStatus('التحقق من الصلاحية...', 'busy');
-    const access = await examControlRequest('get_access');
-    if (access.can_view !== true) throw new Error('لا تملك صلاحية الاطلاع على الاختبارات النهائية.');
     const requestedAdminMode = new URLSearchParams(location.search).get('mode') === 'admin';
     const standaloneInteractive = window.ExamInteractiveCenter?.isStandalone() === true;
-    // A URL alone must never grant administrative access to the new workspace.
-    if (standaloneInteractive && (!requestedAdminMode || access.can_manage !== true || access.is_general_admin !== true)) {
-      throw new Error('مركز التعديل التفاعلي متاح لمدير النظام العام فقط.');
-    }
-    if (requestedAdminMode && access.can_manage !== true) {
-      throw new Error('لا تملك صلاحية دخول كنترول الاختبارات النهائية. يمكنك الاطلاع فقط من صفحة الاختبارات.');
-    }
+    const { access, cloud } = await readExamBootState(requestedAdminMode, standaloneInteractive);
     examCloudAccess = {
       canManage: access.can_manage === true,
       isGeneralAdmin: access.is_general_admin === true,
       principal: access.principal || null
     };
-    const cloud = await examControlRequest('get_state');
     examCloudRevision = Number(cloud.revision) || 0;
     if (standaloneInteractive) {
       if (!cloud.payload || Number(cloud.payload.schemaVersion) < 7) {
