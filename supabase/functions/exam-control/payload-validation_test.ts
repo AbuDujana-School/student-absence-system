@@ -1142,7 +1142,10 @@ Deno.test("delegated managers can edit seats but cannot change administrator-onl
   const externalNameAddition = structuredClone(savedWorkspace);
   externalNameAddition.mode = "edit";
   externalNameAddition.updatedAt = "2026-12-18T04:02:30.000Z";
-  externalNameAddition.payload.assignments![0].inv1 = {
+  const externalNameAdditionAssignment =
+    externalNameAddition.payload.assignments![0] as Record<string, unknown>;
+  externalNameAdditionAssignment.inv1Id = "external:delegated-test:inv1:abc123";
+  externalNameAdditionAssignment.inv1Manual = {
     id:"external:delegated-test:inv1:abc123",
     name:"مراقب يدوي",
     nat:"خارجي",
@@ -1154,14 +1157,14 @@ Deno.test("delegated managers can edit seats but cannot change administrator-onl
     current, savedWorkspace,
     {schemaVersion:8,officialSnapshot:structuredClone(current),workspace:externalNameAddition},
     13,13
-  ), "A delegated manager cannot add a manual external committee-seat name.");
+  ), "A delegated manager cannot add a serialized manual external committee-seat name.");
 
   const externalNameBaseline = structuredClone(externalNameAddition);
   const externalNameEdit = structuredClone(externalNameBaseline);
   externalNameEdit.updatedAt = "2026-12-18T04:02:45.000Z";
   const externalNameEditAssignment =
     externalNameEdit.payload.assignments![0] as Record<string, unknown>;
-  const externalNameEditSeat = externalNameEditAssignment.inv1 as Record<string, unknown>;
+  const externalNameEditSeat = externalNameEditAssignment.inv1Manual as Record<string, unknown>;
   externalNameEditSeat.name = "اسم خارجي معدّل";
   assert(!isDelegatedExamWorkspaceSaveAllowed(
     current, externalNameBaseline,
@@ -1502,13 +1505,15 @@ Deno.test("rejects three or more same-day assignments and pairs outside periods 
   ];
   assert(!validExamPayload(envelope), "The same-day exception must never override Grade 12 restrictions.");
 });
-Deno.test("validates external committee-seat names without teacher-directory IDs", () => {
+Deno.test("validates serialized external committee-seat names without teacher-directory IDs", () => {
   const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  const externalId = "external:external-monitor-committee:inv1:test123";
   payload.assignments = [{
     uid:"external-monitor-committee",date:"2026/12/20",stageId:"grade10",periodId:"1",
     startMin:480,endMin:600,
-    inv1:{
-      id:"external:external-monitor-committee:inv1:test123",
+    inv1Id:externalId,
+    inv1Manual:{
+      id:externalId,
       name:"مراقب خارجي اختباري",
       nat:"خارجي",
       subject:"موظف خارجي",
@@ -1518,31 +1523,52 @@ Deno.test("validates external committee-seat names without teacher-directory IDs
   }];
   const envelope = {schemaVersion:8,officialSnapshot:payload,workspace:null};
   assert(validExamPayload(envelope),
-    "An explicit manual name may persist in the committee JSON without a directory user ID or foreign key.");
+    "A split inv1Id/inv1Manual record must persist without a teacher-directory ID or foreign key.");
 
   const blankName = structuredClone(envelope);
-  const blankNameAssignment =
-    blankName.officialSnapshot.assignments![0] as Record<string, unknown>;
-  const blankNameSeat = blankNameAssignment.inv1 as Record<string, unknown>;
-  blankNameSeat.name = "   ";
+  const blankAssignment = blankName.officialSnapshot.assignments![0] as Record<string, unknown>;
+  const blankSeat = blankAssignment.inv1Manual as Record<string, unknown>;
+  blankSeat.name = "   ";
   assert(!validExamPayload(blankName), "An external committee name must not be blank.");
 
   const invalidScope = structuredClone(envelope);
-  const invalidScopeAssignment =
-    invalidScope.officialSnapshot.assignments![0] as Record<string, unknown>;
-  const invalidScopeSeat = invalidScopeAssignment.inv1 as Record<string, unknown>;
-  invalidScopeSeat.externalScope = "teacher-directory";
+  const scopeAssignment = invalidScope.officialSnapshot.assignments![0] as Record<string, unknown>;
+  const scopeSeat = scopeAssignment.inv1Manual as Record<string, unknown>;
+  scopeSeat.externalScope = "teacher-directory";
   assert(!validExamPayload(invalidScope), "External names must remain explicitly scoped to a committee seat.");
 
-  const repeatedId = structuredClone(envelope);
-  repeatedId.officialSnapshot.assignments!.push({
+  const mismatchedId = structuredClone(envelope);
+  const mismatchedAssignment = mismatchedId.officialSnapshot.assignments![0] as Record<string, unknown>;
+  const mismatchedSeat = mismatchedAssignment.inv1Manual as Record<string, unknown>;
+  mismatchedSeat.id = "external:another-seat:inv1:abc123";
+  assert(!validExamPayload(mismatchedId), "The manual seat identity must match its stored assignment ID.");
+
+  const missingNameRecord = structuredClone(envelope);
+  const missingNameAssignment = missingNameRecord.officialSnapshot.assignments![0] as Record<string, unknown>;
+  delete missingNameAssignment.inv1Manual;
+  assert(!validExamPayload(missingNameRecord),
+    "An external: assignment ID cannot be saved without its companion manual-name record.");
+
+  const reusedId = structuredClone(envelope);
+  const repeatedAssignment = reusedId.officialSnapshot.assignments![0] as Record<string, unknown>;
+  const repeatedSeat = repeatedAssignment.inv1Manual as Record<string, unknown>;
+  reusedId.officialSnapshot.assignments!.push({
     uid:"external-monitor-committee-two",date:"2026/12/20",stageId:"grade10",periodId:"2",
     startMin:660,endMin:780,
-    inv1:{...((repeatedId.officialSnapshot.assignments![0] as Record<string, unknown>).inv1 as Record<string, unknown>)},
+    inv2Id:externalId,
+    inv2Manual:{...repeatedSeat},
   });
-  assert(!validExamPayload(repeatedId), "An external seat identity cannot be reused in another committee.");
-});
+  assert(!validExamPayload(reusedId), "An external seat identity cannot be reused in another committee.");
 
+  const directoryCollision = structuredClone(envelope);
+  directoryCollision.officialSnapshot.teachers.omani = [{id:externalId,name:"معلم في الدليل"}];
+  assert(!validExamPayload(directoryCollision),
+    "An external manual ID cannot collide with a real teacher-directory ID.");
+
+  const unapprovedCore = structuredClone(payload);
+  assert(!validExamPayload(unapprovedCore),
+    "Schema-v7 core payloads cannot introduce a General-Admin-only external manual name.");
+});
 Deno.test("validates persisted committee-seat staging keys in workspaces", () => {
   const envelope = () => ({
     schemaVersion:8,
