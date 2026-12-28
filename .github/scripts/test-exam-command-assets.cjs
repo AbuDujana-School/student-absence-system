@@ -116,6 +116,10 @@ assert.ok(html.includes('let examDailySignaturePreviewApprovalInProgress = false
   html.includes('(EXAM_COMMITTEES_VIEWER_MODE && !scopedSignatureApproval)') &&
   html.includes('isExamDailySignaturePreviewApproval()'),
   'Daily signature approval from the viewer route must use a short-lived General Admin-only capability; all other viewer-route writes remain blocked.');
+assert.ok(html.includes('get isDailySignaturePreviewApprovalInProgress()') &&
+  specialCommittee.includes('canManageDailySignaturePreviewApproval') &&
+  specialCommittee.includes('window.ExamDistributionWorkspace?.isDailySignaturePreviewApprovalInProgress === true'),
+  'Special-committee staging may use the viewer route only inside the parent General Admin signature approval transaction.');
 assert.ok(officialPrintCenter.includes('if (draft.canShowApproval === true)') &&
   officialPrintCenter.includes('approvalButton.disabled = draft.canApproveOfficial !== true;') &&
   officialPrintCenter.includes('الحفظ الرسمي غير متاح حالياً:') &&
