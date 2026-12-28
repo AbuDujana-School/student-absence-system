@@ -27478,16 +27478,21 @@ test("daily signature preview atomically approves special-committee seat edits a
       inv2Manual:false
     }]
   };
-  const calls = await openExam(page,{role:"admin",payload,workspaceMode:false});
+  const calls = await openExam(page,{
+    role:"admin",payload,workspaceMode:false,url:APP_URL + "?mode=viewer"
+  });
   await expectExamBootComplete(page);
   const before = await page.evaluate(() => ({
     version:Number(state.distributionVersion||0),
     revision:window.ExamDistributionWorkspace.revision,
+    canApprove:window.ExamDistributionWorkspace.canApplySignaturePreview,
     assignedId:state.specialCommittee.assignments[0]?.inv1Id || ""
   }));
+  expect(before.canApprove).toBe(true);
   expect(before.assignedId).toBe("duty-swap-teacher-6");
 
-  await page.locator("#btn-print-menu").click();
+  await page.locator("#exam-viewer-print-center-button").click();
+  await expect(page.locator("#modal-print-center")).toBeVisible();
   await page.locator("#official-print-date-mode").selectOption("single");
   await page.evaluate(() => window.ExamOfficialPrintCenter.refreshDateOptions());
   await page.locator('[data-wa-date="2026/12/20"]').click();
