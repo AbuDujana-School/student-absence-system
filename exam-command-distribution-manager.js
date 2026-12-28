@@ -265,13 +265,122 @@
     try { return examClassCode(item.grade, item.committeeNum); }
     catch (_) { return String(item.grade || '') + '/' + String(item.committeeNum || ''); }
   }
+  function canUseAdminPageDutyExceptions() {
+    return examCloudAccess?.canManage === true &&
+      examCloudAccess?.isGeneralAdmin === true &&
+      !EXAM_COMMITTEES_VIEWER_MODE && !examCloudConflict && !activeProposal() &&
+      window.ExamDistributionWorkspace?.activeMode === 'edit';
+  }
+  function isGrade12DutyCommittee(item) {
+    return String(item?.stageId || '') === 'grade12' ||
+      /ثاني\s*عشر|الصف\s*الثاني\s*عشر/.test(String(item?.grade || ''));
+  }
+  function periodGroupsForDate(date, source) {
+    const rows = (Array.isArray(source) ? source : records()).filter(item =>
+      dayKey(item.date) === dayKey(date)
+    );
+    return (typeof getExamPeriodGroups === 'function' ? getExamPeriodGroups(rows) : [])
+      .slice().sort((a,b) => Number(a.startMin || 0) - Number(b.startMin || 0));
+  }
+  function periodGroupId(group) {
+    return String(group?.periodId || String(group?.key || '').split('|').slice(1).join('|'));
+  }
+  function committeePeriodOrdinal(committee, source) {
+    if (!committee) return 0;
+    const key = String(committee.periodId || getExamPeriodId(committee) || '');
+    if (!key) return 0;
+    const groups = periodGroupsForDate(committee.date, source);
+    const index = groups.findIndex(group => periodGroupId(group) === key);
+    return index < 0 ? 0 : index + 1;
+  }
+  function dutyIntervalsDoNotOverlap(first, second) {
+    const firstStart = Number(first?.startMin), firstEnd = Number(first?.endMin);
+    const secondStart = Number(second?.startMin), secondEnd = Number(second?.endMin);
+    return Number.isFinite(firstStart) && Number.isFinite(firstEnd) && firstEnd > firstStart &&
+      Number.isFinite(secondStart) && Number.isFinite(secondEnd) && secondEnd > secondStart &&
+      (firstEnd <= secondStart || secondEnd <= firstStart);
+  }
+  function isFirstPeriodSupportPair(teacherId, committee, kind) {
+    if (!canUseAdminPageDutyExceptions() || !committee || isGrade12DutyCommittee(committee) ||
+        committeePeriodOrdinal(committee) !== 2) return false;
+    const groups = periodGroupsForDate(committee.date);
+    if (groups.length < 2 || !dutyIntervalsDoNotOverlap(groups[0], groups[1])) return false;
+    const id = String(teacherId || '');
+    if (!id) return false;
+    const date = dayKey(committee.date);
+    const firstPeriodId = periodGroupId(groups[0]);
+    const secondPeriodId = periodGroupId(groups[1]);
+    const ledgers = getOfficialIndependentLedgerSnapshot();
+    const floorRows = (ledgers.floorMonitorAssignments || []).filter(item =>
+      dayKey(item.date) === date && String(item.teacherId || '') === id
+    );
+    const reserveRows = (ledgers.reserveTeacherAssignments || []).filter(item =>
+      dayKey(item.date) === date && item.manualOnly !== true && String(item.teacherId || '') === id
+    );
+    const specialDuty = (window.ExamSpecialCommittee?.getActiveRecords?.() || []).some(item =>
+      dayKey(item.date) === date &&
+      [item.inv1?.id,item.inv2?.id,item.inv1Id,item.inv2Id].some(value => String(value || '') === id)
+    );
+    const committeeRows = records().filter(item => dayKey(item.date) === date &&
+      [item.inv1?.id,item.inv2?.id].some(value => String(value || '') === id));
+    if (specialDuty || committeeRows.length !== 0) return false;
+    if (kind === 'floor') {
+      return floorRows.length === 1 && String(floorRows[0].periodId || '') === firstPeriodId &&
+        reserveRows.length === 0 && String(committee.periodId || getExamPeriodId(committee) || '') === secondPeriodId;
+    }
+    if (kind === 'reserve') {
+      return reserveRows.length === 1 && String(reserveRows[0].periodId || '') === firstPeriodId &&
+        floorRows.length === 0 && String(committee.periodId || getExamPeriodId(committee) || '') === secondPeriodId;
+    }
+    return false;
+  }
+  function canUseSecondPeriodCorrectionOverride(teacher, committee) {
+    if (!canUseAdminPageDutyExceptions() || !teacher?.id || !committee ||
+        isGrade12DutyCommittee(committee) || committeePeriodOrdinal(committee) !== 2) return false;
+    const date = dayKey(committee.date), id = String(teacher.id);
+    const hasOtherCommittee = records().some(item => dayKey(item.date) === date &&
+      item.uid !== committee.uid && [item.inv1?.id,item.inv2?.id].some(value => String(value || '') === id));
+    const ledgers = getOfficialIndependentLedgerSnapshot();
+    const hasFloorOrReserve = (ledgers.floorMonitorAssignments || []).some(item =>
+      dayKey(item.date) === date && String(item.teacherId || '') === id) ||
+      (ledgers.reserveTeacherAssignments || []).some(item =>
+        dayKey(item.date) === date && String(item.teacherId || '') === id);
+    const hasSpecial = (window.ExamSpecialCommittee?.getActiveRecords?.() || []).some(item =>
+      dayKey(item.date) === date &&
+      [item.inv1?.id,item.inv2?.id,item.inv1Id,item.inv2Id].some(value => String(value || '') === id));
+    return !hasOtherCommittee && !hasFloorOrReserve && !hasSpecial;
+  }
+  function canUseTwoPeriodCommitteeException(teacher, committee, source) {
+    if (!canUseAdminPageDutyExceptions() || !teacher?.id || !committee ||
+        isGrade12DutyCommittee(committee)) return false;
+    const rows = Array.isArray(source) ? source : records();
+    const existing = rows.filter(item => dayKey(item.date) === dayKey(committee.date) &&
+      item.uid !== committee.uid &&
+      [item.inv1?.id,item.inv2?.id].some(value => String(value || '') === String(teacher.id)));
+    if (existing.length !== 1 || isGrade12DutyCommittee(existing[0])) return false;
+    const ordinals = [committeePeriodOrdinal(existing[0], rows), committeePeriodOrdinal(committee, rows)].sort();
+    if (ordinals[0] !== 1 || ordinals[1] !== 2 ||
+        !dutyIntervalsDoNotOverlap(existing[0], committee)) return false;
+    const ledgers = getOfficialIndependentLedgerSnapshot();
+    const id = String(teacher.id), date = dayKey(committee.date);
+    const supportDutyExists = (ledgers.floorMonitorAssignments || []).some(item =>
+      dayKey(item.date) === date && String(item.teacherId || '') === id) ||
+      (ledgers.reserveTeacherAssignments || []).some(item =>
+        dayKey(item.date) === date && String(item.teacherId || '') === id);
+    const hasSpecial = (window.ExamSpecialCommittee?.getActiveRecords?.() || []).some(item =>
+      dayKey(item.date) === date &&
+      [item.inv1?.id,item.inv2?.id,item.inv1Id,item.inv2Id].some(value => String(value || '') === id));
+    return !supportDutyExists && !hasSpecial;
+  }
   function candidateError(teacher, committee, slot, floorDutyChecker) {
     if (!teacher?.id) return 'اختر معلماً صالحاً.';
     const other = slot === 'inv1' ? committee.inv2 : committee.inv1;
     if (other?.id === teacher.id) return 'لا يجوز إسناد المعلم نفسه للمقعدين في اللجنة.';
     const occupied = records().find(item => item.uid !== committee.uid && dayKey(item.date) === dayKey(committee.date) &&
       (item.inv1?.id === teacher.id || item.inv2?.id === teacher.id));
-    if (occupied) return 'المعلم مكلف بالفعل في ' + (occupied.committeeLabel || 'لجنة أخرى') + ' في اليوم نفسه.';
+    if (occupied && !canUseTwoPeriodCommitteeException(teacher, committee)) {
+      return 'المعلم مكلف بالفعل في ' + (occupied.committeeLabel || 'لجنة أخرى') + ' في اليوم نفسه.';
+    }
     if (!teacherCanMonitorExamStage(teacher, committee.stageId || committee.grade)) return 'بيانات المعلم غير موجودة في دليل المدرسة.';
     const requiredNationality = getRequiredMonitorNationality(committee);
     if (requiredNationality && (teacher.nat !== requiredNationality || teacher.nationalityNeedsReview === true)) {
@@ -280,9 +389,19 @@
     if (isCoreTeacherUnavailableOnDate(teacher, committee.date, committee)) return 'المعلم مخصص للثاني عشر أو مكلف في لجنة للثاني عشر في اليوم نفسه.';
     if (ConstraintValidator.isExcused(teacher, committee.date)) return 'المعلم لديه عذر أو استثناء في هذا اليوم.';
     if (ConstraintValidator.isSubjectConflict(teacher, committee)) return 'تخصص المعلم يتعارض مع مادة الاختبار.';
-    if (ConstraintValidator.isGradingReleaseDay(teacher, committee.date, activeProposal()?.releaseMap || state.coreReleaseMap || {})) return 'هذا يوم تصحيح مادة المعلم.';
+    if (ConstraintValidator.isGradingReleaseDay(teacher, committee.date, activeProposal()?.releaseMap || state.coreReleaseMap || {}) &&
+        !canUseSecondPeriodCorrectionOverride(teacher, committee)) return 'هذا يوم تصحيح مادة المعلم.';
     if (isTeacherAssignedToSpecialCommitteeOnDate(teacher.id, committee.date, committee)) return 'المعلم مكلف باللجنة الخاصة في اليوم نفسه.';
-    if ((floorDutyChecker || ConstraintValidator.createFloorMonitorConflictChecker(getActiveCommittees()))(teacher, committee)) return 'لدى المعلم تكليف مراقب دور في اليوم نفسه؛ يُمنع تكرار أي تكليف مراقبة في التاريخ ذاته.';
+    if ((floorDutyChecker || ConstraintValidator.createFloorMonitorConflictChecker(getActiveCommittees()))(teacher, committee) &&
+        !isFirstPeriodSupportPair(teacher.id, committee, 'floor')) {
+      return 'لدى المعلم تكليف مراقب دور في اليوم نفسه؛ لا يُسمح إلا باستثناء الفترة الأولى مع لجنة الفترة الثانية في تعديل مدير النظام.';
+    }
+    const reserveRows = (getOfficialIndependentLedgerSnapshot().reserveTeacherAssignments || []).filter(item =>
+      dayKey(item.date) === dayKey(committee.date) && item.manualOnly !== true &&
+      String(item.teacherId || '') === String(teacher.id));
+    if (reserveRows.length && !isFirstPeriodSupportPair(teacher.id, committee, 'reserve')) {
+      return 'المعلم مكلف بالاحتياط في اليوم نفسه؛ لا يُسمح إلا باستثناء الفترة الأولى مع لجنة الفترة الثانية في تعديل مدير النظام.';
+    }
     return '';
   }
   function externalMonitorRecord(name, committee, slot, existingId) {
