@@ -16822,9 +16822,13 @@ test("a missing second monitor is saved as a repairable vacancy and an external 
     distributionVersion:4,
     lastDistributedAt:"2026-12-22T06:00:00.000Z"
   };
-  const calls = await openExam(page, { role:"admin", payload });
-  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout:15000 });
-  await ensureDistributionManagerOpen(page, { view:"home" });
+  const calls = await openExam(page, {
+    role:"admin",payload,workspaceMode:false,url:APP_URL+"?mode=admin"
+  });
+  await expectExamBootComplete(page);
+  await ensureDistributionManagerOpen(page,{preserveView:true});
+  await page.locator("#edm-home-edit").click();
+  await expect(page.locator("#edm-workspace-view")).toBeVisible({timeout:15000});
 
   const prepared = await page.evaluate(async () => {
     const teacher = [...state.teachers.omani, ...state.teachers.expat]
@@ -16861,7 +16865,7 @@ test("a missing second monitor is saved as a repairable vacancy and an external 
   expect(prepared.missingSecondCount).toBe(1);
   expect(prepared.missingFirstRejected).toBe(true);
 
-  await page.locator('.edm-date-card[data-edm-date="2026/12/23"]').click();
+  await page.locator('#edm-date-list [data-edm-date="2026/12/23"]').click();
   const externalButton = page.locator('[data-edm-external-add="true"][data-edm-uid="' + prepared.uid + '"]');
   await expect(externalButton).toBeVisible();
   page.once("dialog", dialog => dialog.accept("موظف خارجي للاختبار"));
