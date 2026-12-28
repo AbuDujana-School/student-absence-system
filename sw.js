@@ -1,7 +1,7 @@
 // 2026-12-28: refresh scoped admin duty exceptions and compact daily signature duty cells.
 // 2026-12-23: refresh the exam command shell for reserve specialty labels and period-based floor monitors.
 // 2026-12-15: remove the two legacy general reports; retain the five independent official print outputs.
-const CACHE_NAME = 'abudujana-app-v417';
+const CACHE_NAME = 'abudujana-app-v418';
 const APP_SHELL = [
   './',
   './index.html',
@@ -33,7 +33,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-viewer.js?v=20261216-committee-overrides-1',
   './exam-command-reports.js?v=20261218-grade12-paid-print-1',
   './assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1',
-  './exam-command-print-center.js?v=20261228-compact-duty-cells-2',
+  './exam-command-print-center.js?v=20261228-signature-save-3',
   './assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-500-normal.woff2?v=20261218-noto-local-1',
   './assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-600-normal.woff2?v=20261218-noto-local-1',
   './assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-700-normal.woff2?v=20261218-noto-local-1',

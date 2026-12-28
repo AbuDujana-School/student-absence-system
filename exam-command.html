@@ -1376,7 +1376,7 @@
 <script src="./exam-command-print-gates.js?v=20261214-unconditional-print-2"></script>
 <script src="./exam-command-signature-exception-plan.js?v=20261227-official-approval-2"></script>
 <script src="./assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1"></script>
-<script src="./exam-command-print-center.js?v=20261228-compact-duty-cells-2"></script>
+<script src="./exam-command-print-center.js?v=20261228-signature-save-3"></script>
 <script src="./exam-interactive-center.js?v=20261227-center-1"></script>
 <link rel="stylesheet" href="./exam-interactive-center.css?v=20261227-center-1">
 <script>
@@ -2300,11 +2300,13 @@
       )
     );
     let examOfficialStateIdentity = null;
+    let examOfficialSignaturePreviewBaseline = null;
     let examOfficialReleaseInputSignature = null;
     function captureExamOfficialStateIdentity() {
       const identity = {};
       examOfficialStateIdentityKeys.forEach(key => { identity[key] = state[key]; });
       examOfficialStateIdentity = identity;
+      examOfficialSignaturePreviewBaseline = JSON.stringify(canonicalizeExamReleaseInput(identity));
       // Record a normalized baseline after the official snapshot has hydrated.
       // Comparing against the raw server object can falsely detect defaults or
       // legacy schema normalization as user changes in the official edit workspace.
@@ -3746,19 +3748,34 @@
       };
     }
 
+    function dailySignatureApprovalStatus() {
+      const authorized = examCloudAccess?.canManage === true &&
+        examCloudAccess?.isGeneralAdmin === true && EXAM_COMMITTEES_VIEWER_MODE !== true;
+      const blocked = reason => ({authorized,ready:false,reason});
+      if (!authorized) return blocked('الاعتماد الرسمي متاح لمدير النظام العام فقط.');
+      if (examCloudConflict) return blocked('يوجد تعارض مزامنة. راجع النسخة الرسمية قبل الحفظ.');
+      if (examDistributionWorkspace.activeMode != null || examDistributionWorkspace.workspace ||
+          examDistributionWorkspace.officialEditWorkspace)
+        return blocked('توجد مسودة توزيع أخرى. اعتمدها أو أغلقها من غرفة العمليات ثم افتح الكشف مجدداً.');
+      if (examDistributionWorkspace.approving || examDistributionWorkspace.opening || examDistributionWorkspace.deleting ||
+          examCloudSaving || examCloudPendingPayload || examCloudSaveTimer)
+        return blocked('توجد عملية حفظ أو مزامنة جارية. انتظر اكتمالها ثم أعد المحاولة.');
+      if (state.distributionDirty === true ||
+          Number(state.distributionVersion || 0) !== Number(examDistributionWorkspace.officialSnapshot?.distributionVersion || 0))
+        return blocked('التوزيع الحالي غير معتمد أو تغير إصداره. راجع النسخة الرسمية أولاً.');
+      // Rendering can replace equivalent object references. Require exact
+      // canonical equality with the hydrated official state in that case.
+      if (!isExamOfficialStateIdentityCurrent()) {
+        const current = Object.fromEntries(examOfficialStateIdentityKeys.map(key => [key,state[key]]));
+        if (!examOfficialSignaturePreviewBaseline ||
+            JSON.stringify(canonicalizeExamReleaseInput(current)) !== examOfficialSignaturePreviewBaseline)
+          return blocked('توجد تغييرات غير معتمدة في بيانات الكنترول. راجع النسخة الرسمية قبل الحفظ.');
+      }
+      return {authorized:true,ready:true,reason:''};
+    }
+
     function canApplyDailySignaturePreview() {
-      return examCloudAccess?.canManage === true &&
-        examCloudAccess?.isGeneralAdmin === true &&
-        EXAM_COMMITTEES_VIEWER_MODE !== true &&
-        examCloudConflict !== true &&
-        examDistributionWorkspace.activeMode == null &&
-        !examDistributionWorkspace.workspace &&
-        !examDistributionWorkspace.officialEditWorkspace &&
-        examDistributionWorkspace.approving !== true &&
-        state.distributionDirty !== true &&
-        Number(state.distributionVersion || 0) ===
-          Number(examDistributionWorkspace.officialSnapshot?.distributionVersion || 0) &&
-        isExamOfficialStateIdentityCurrent();
+      return dailySignatureApprovalStatus().ready;
     }
 
     function stageDailySignatureIndependentLedgers(value) {
@@ -3778,7 +3795,7 @@
 
     async function approveDailySignaturePreview(payload = {}) {
       if (!canApplyDailySignaturePreview()) {
-        return {ok:false,reason:'الاعتماد من كشف المراقبة متاح لمدير النظام العام فقط، عند عدم وجود مسودة توزيع أخرى أو تعارض مزامنة.'};
+        return {ok:false,reason:dailySignatureApprovalStatus().reason};
       }
       if (examCloudSaving || examCloudPendingPayload || examCloudSaveTimer) {
         return {ok:false,reason:'توجد مزامنة سابقة لم تكتمل. انتظر تأكيدها ثم افتح كشف المراقبة من جديد؛ لم يُحفظ أي تعديل.'};
@@ -3839,7 +3856,8 @@
         if (!editedUids.has(row.uid) || row.dashboardManualOverride?.nationalityOverride === true ||
             row.adminManualDutyOverrideTeacherIds?.includes(row.inv1?.id)) continue;
         const nationality = getRequiredMonitorNationality(row);
-        if (nationality && (row.inv1?.externalManual || row.inv1?.nat !== nationality || row.inv1?.nationalityNeedsReview))
+        if (nationality && row.inv1?.externalManual !== true &&
+            (row.inv1?.nat !== nationality || row.inv1?.nationalityNeedsReview))
           return {ok:false,reason:'يجب أن يكون المراقب الوحيد '+nationality+' وفق إعداد المرحلة والتاريخ: '+row.committeeLabel};
       }
 
@@ -4020,6 +4038,7 @@
     window.ExamDistributionWorkspace = {
       get revision() { return Number(examCloudRevision) || 0; },
       get canApplySignaturePreview() { return canApplyDailySignaturePreview(); },
+      get signaturePreviewApprovalStatus() { return dailySignatureApprovalStatus(); },
       applySignaturePreview: approveDailySignaturePreview,
       stageSignatureIndependentLedgers:stageDailySignatureIndependentLedgers,
       get canApproveOfficialEdit() {
