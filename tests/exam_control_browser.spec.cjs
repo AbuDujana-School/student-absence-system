@@ -1773,6 +1773,50 @@ test("admin can save one monitor on one committee without changing the stage-wid
   expect(reloaded).toEqual({required:1,dashboardOverride:1,second:null,global:2});
 });
 
+test("admin edit can assign a first-period floor monitor to one non-overlapping second-period committee", async ({ page }) => {
+  const payload = buildAdminPageDutyExceptionFixture();
+  payload.assignments[1].inv2Id = null;
+  payload.floorMonitorAssignments = [{
+    date:"2026/12/20",periodId:"1",subjectKey:"الرياضيات",
+    teacherId:"admin-page-monitor-4"
+  }];
+  const calls = await openExam(page,{
+    role:"admin",payload,workspaceMode:false,url:APP_URL+"?mode=admin"
+  });
+  await expectExamBootComplete(page);
+  await ensureDistributionManagerOpen(page,{preserveView:true});
+  await page.locator("#edm-home-edit").click();
+  await expect(page.locator("#edm-workspace-view")).toBeVisible({timeout:15000});
+  await page.locator('#edm-date-list [data-edm-date="2026/12/20"]').click();
+
+  const secondPeriodSeat = page.locator(
+    'tr[data-edm-row="admin-page-science-period-two_c1"] select[data-edm-slot="inv2"]'
+  );
+  await expect(secondPeriodSeat.locator('option[value="admin-page-monitor-4"]')).toHaveCount(1);
+  await secondPeriodSeat.selectOption("admin-page-monitor-4");
+
+  await expect.poll(()=>page.evaluate(()=>{
+    const row=state.assignments.find(item=>item.uid==="admin-page-science-period-two_c1");
+    return row?.inv2?.id==="admin-page-monitor-4" &&
+      (state.floorMonitorAssignments||[]).some(item=>
+        item.date==="2026/12/20"&&item.periodId==="1"&&item.teacherId==="admin-page-monitor-4");
+  }),{timeout:20000}).toBe(true);
+  expect(calls.filter(call=>call.action==="save_state").length).toBeGreaterThan(0);
+
+  await page.evaluate(()=>localStorage.removeItem("exam_control_local_cache_v1"));
+  await page.reload();
+  await expectExamBootComplete(page);
+  const reloaded=await page.evaluate(()=>{
+    const row=state.assignments.find(item=>item.uid==="admin-page-science-period-two_c1");
+    return {
+      monitor:row?.inv2?.id,
+      floor:(state.floorMonitorAssignments||[]).some(item=>
+        item.date==="2026/12/20"&&item.periodId==="1"&&item.teacherId==="admin-page-monitor-4")
+    };
+  });
+  expect(reloaded).toEqual({monitor:"admin-page-monitor-4",floor:true});
+});
+
 test("admin edit exposes only the first-period reserve and floor pairings with second-period committees", async ({ page }) => {
   const payload = buildAdminPageDutyExceptionFixture();
   await openExam(page,{
