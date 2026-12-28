@@ -41,13 +41,13 @@ test('service worker updates rotate both application caches', () => {
   assert.ok(sw.includes("./exam-control-integration.js?v=20261226-hidden-alerts-idle-1"));
   assert.ok(sw.includes("./exam-command-cloud.js?v=20261227-interactive-cache-fix-1"));
   assert.ok(examHtml.includes("./exam-command-cloud.js?v=20261227-interactive-cache-fix-1"));
-  assert.ok(examHtml.includes("./exam-command-print-center.js?v=20261228-signature-preview-approval-1"));
-  assert.ok(sw.includes("./exam-command-print-center.js?v=20261228-signature-preview-approval-1"));
+  assert.ok(examHtml.includes("./exam-command-print-center.js?v=20261228-signature-preview-speed-1"));
+  assert.ok(sw.includes("./exam-command-print-center.js?v=20261228-signature-preview-speed-1"));
   assert.ok(examHtml.includes("./exam-command-special-committee.js?v=20261228-viewer-signature-approval-1"));
   assert.ok(sw.includes("./exam-command-special-committee.js?v=20261228-viewer-signature-approval-1"));
   assert.equal(sw.includes("./exam-command-cloud.js?v=20261225-five-minute-access-poll-1"), false);
-  assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v418';"));
-  assert.ok(sw.includes("const RUNTIME_CACHE = 'abudujana-static-v261';"));
+  assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v419';"));
+  assert.ok(sw.includes("const RUNTIME_CACHE = 'abudujana-static-v262';"));
   assert.equal(sw.includes("./exam-control-integration.js?v=20261215-home-exam-card-only-1"), false);
   assert.equal(sw.includes("./exam-command-cloud.js?v=20261222-cross-duty-rotation-1"), false);
   assert.doesNotMatch(sw, /cache\.addAll\(EXAM_CONTROL_ASSETS\)/,
