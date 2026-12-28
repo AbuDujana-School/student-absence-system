@@ -447,9 +447,13 @@ assert.match(edge, /: hasActiveEditWorkspace\s*\? currentFloorLedger/);
 assert.match(payloadValidator, /independentLedgersBase/);
 assert.match(payloadValidator, /validWorkspaceIndependentLedgers\(workspace\.independentLedgers/);
 const printWhatsAppSource = extractFunction(printCenter, "whatsappDailyModel");
-assert.match(printWhatsAppSource, /withPrintDataSnapshot\(\s*function\s*\(\s*\)/);
-assert.ok(printWhatsAppSource.indexOf("withPrintDataSnapshot") < printWhatsAppSource.indexOf("state.reserveTeacherAssignments"),
-  "WhatsApp must snapshot official reserves only after entering the official-read context");
+const printDateContextSource = extractFunction(printCenter, "getPrintCenterDateContext");
+assert.match(printDateContextSource, /withPrintDataSnapshot\(\s*function\s*\(\s*\)/);
+assert.match(printDateContextSource, /state.reserveTeacherAssignments/);
+assert.match(printWhatsAppSource, /if\s*\(root\.ExamDistributionWorkspace\?\.activeMode\)\s*\{\s*model\s*=\s*withPrintDataSnapshot/);
+assert.ok(printWhatsAppSource.indexOf("withPrintDataSnapshot") <
+  printWhatsAppSource.indexOf("whatsappDailyModelFromSnapshot(context.reserveAssignments,context)"),
+  "WhatsApp must read from the official snapshot during an active edit and reuse the prebuilt official context only when no workspace is active");
 assert.match(browserTests, /cross-duty draft remains invisible to official signature print and WhatsApp until committee approval promotes both ledgers/);
 assert.match(html, /exam-command-assignment-movement-engine\.js\?v=20261222-cross-duty-rotation-1[\s\S]*exam-command-interactive-editor\.js\?v=20261228-admin-duty-exceptions-1/);
 assert.match(html, /atomicAssignmentMovement/);
