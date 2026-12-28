@@ -274,29 +274,47 @@ function validManualSameDayCommitteeAssignments(
     return stageId === "grade12" || stageId === "grade_12" ||
       /^12$/.test(grade) || /ثاني\\s*عشر|الصف\\s*الثاني\\s*عشر/.test(grade);
   };
+  const periodsByDate = new Map<string, Map<string, { startMin: number; endMin: number }>>();
+  const explicitPeriodKey = (row: Record<string, unknown>) =>
+    String(row.periodId || row.periodNumber || row.period || "").trim();
   const periodKey = (row: Record<string, unknown>) => {
-    const explicit = String(row.periodId || row.periodNumber || row.period || "").trim();
+    const explicit = explicitPeriodKey(row);
     if (explicit) return explicit;
-    const start = Number(row.startMin);
+    const date = String(row.date || "");
+    const start = Number(row.startMin), end = Number(row.endMin);
+    const datePeriods = periodsByDate.get(date);
+    if (datePeriods && Number.isSafeInteger(start) && Number.isSafeInteger(end) && end > start) {
+      const matches = [...datePeriods.entries()].filter(([, period]) =>
+        start >= period.startMin && end <= period.endMin
+      );
+      if (matches.length === 1) return matches[0][0];
+    }
     return Number.isSafeInteger(start) ? "start-" + start : "";
   };
-  const periodsByDate = new Map<string, Map<string, { startMin: number; endMin: number }>>();
   const addPeriod = (candidate: unknown) => {
     if (!isPlainObject(candidate) || !validCalendarDate(candidate.date) || isGrade12(candidate)) return;
-    const id = periodKey(candidate);
-    if (!id) return;
     const start = Number(candidate.startMin), end = Number(candidate.endMin);
     if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || end <= start) return;
     const date = String(candidate.date);
     if (!periodsByDate.has(date)) periodsByDate.set(date, new Map());
     const datePeriods = periodsByDate.get(date)!;
+    let id = explicitPeriodKey(candidate);
+    if (!id) {
+      const matches = [...datePeriods.entries()].filter(([, period]) =>
+        start >= period.startMin && end <= period.endMin
+      );
+      // Assignment snapshots omit periodId. Resolve them against the authoritative
+      // exam schedule instead of creating synthetic start-* periods.
+      if (matches.length === 1) return;
+      id = "start-" + start;
+    }
     const current = datePeriods.get(id);
     datePeriods.set(id, current
       ? { startMin: Math.min(current.startMin, start), endMin: Math.max(current.endMin, end) }
       : { startMin: start, endMin: end });
   };
-  rows.forEach(addPeriod);
   (Array.isArray(examSchedule) ? examSchedule : []).forEach(addPeriod);
+  rows.forEach(addPeriod);
 
   for (const row of rows) {
     const date = typeof row.date === "string" ? row.date : "";
