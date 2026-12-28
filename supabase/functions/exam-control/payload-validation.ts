@@ -249,27 +249,71 @@ export function validReserveTeacherAssignments(value: unknown): boolean {
 function validManualSameDayCommitteeAssignments(
   value: unknown,
   allowManualSameDay: boolean,
+  examSchedule: unknown[] = [],
 ): boolean {
   if (value === undefined || value === null) return true;
   if (!Array.isArray(value) || value.length > 5000) return false;
   const byTeacherDate = new Map<string, Array<Record<string, unknown>>>();
+  const externalSeatIds = new Set<string>();
   const rows = value.filter(isPlainObject);
+  const isGrade12 = (row: Record<string, unknown>) => {
+    const stageId = String(row.stageId || "").trim().toLowerCase();
+    const grade = String(row.grade || "").trim();
+    return stageId === "grade12" || stageId === "grade_12" ||
+      /^12$/.test(grade) || /ثاني\\s*عشر|الصف\\s*الثاني\\s*عشر/.test(grade);
+  };
+  const periodKey = (row: Record<string, unknown>) => {
+    const explicit = String(row.periodId || row.periodNumber || row.period || "").trim();
+    if (explicit) return explicit;
+    const start = Number(row.startMin);
+    return Number.isSafeInteger(start) ? "start-" + start : "";
+  };
+  const periodsByDate = new Map<string, Map<string, { startMin: number; endMin: number }>>();
+  const addPeriod = (candidate: unknown) => {
+    if (!isPlainObject(candidate) || !validCalendarDate(candidate.date) || isGrade12(candidate)) return;
+    const id = periodKey(candidate);
+    if (!id) return;
+    const start = Number(candidate.startMin), end = Number(candidate.endMin);
+    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || end <= start) return;
+    const date = String(candidate.date);
+    if (!periodsByDate.has(date)) periodsByDate.set(date, new Map());
+    const datePeriods = periodsByDate.get(date)!;
+    const current = datePeriods.get(id);
+    datePeriods.set(id, current
+      ? { startMin: Math.min(current.startMin, start), endMin: Math.max(current.endMin, end) }
+      : { startMin: start, endMin: end });
+  };
+  rows.forEach(addPeriod);
+  (Array.isArray(examSchedule) ? examSchedule : []).forEach(addPeriod);
+
   for (const row of rows) {
     const date = typeof row.date === "string" ? row.date : "";
     const rawMarker = row.manualSameDayAssignmentOverrideTeacherIds;
     if (rawMarker !== undefined) {
-      if (!Array.isArray(rawMarker) || rawMarker.length > 2 || (rawMarker.length > 0 && !allowManualSameDay)) return false;
+      if (!Array.isArray(rawMarker) || rawMarker.length > 2 ||
+          (rawMarker.length > 0 && !allowManualSameDay)) return false;
       const markerIds = new Set<string>();
       for (const rawId of rawMarker) {
         if (typeof rawId !== "string" || !rawId.trim() || rawId.length > 256 || markerIds.has(rawId)) return false;
         markerIds.add(rawId);
       }
     }
-    const assignedCommitteeIds = new Set<string>(["inv1","inv2"].map(slot => {
+    const assignedCommitteeIds = new Set<string>();
+    for (const slot of ["inv1", "inv2"] as const) {
       const person = row[slot];
+      if (isPlainObject(person) && person.externalManual === true) {
+        const id = typeof person.id === "string" ? person.id : "";
+        const name = typeof person.name === "string" ? person.name.trim() : "";
+        if (!/^external:[A-Za-z0-9:_-]{1,180}$/.test(id) ||
+            !name || name.length > 160 || person.externalScope !== "committee-seat" ||
+            externalSeatIds.has(id)) return false;
+        externalSeatIds.add(id);
+        continue;
+      }
       const rawId = isPlainObject(person) ? person.id : row[slot + "Id"];
-      return typeof rawId === "string" ? rawId : "";
-    }).filter(Boolean));
+      if (typeof rawId === "string" && rawId.trim()) assignedCommitteeIds.add(rawId);
+    }
+
     const rawCorrectionAfternoonOverride = row.manualCorrectionAfternoonOverrideTeacherIds;
     if (rawCorrectionAfternoonOverride !== undefined) {
       if (!Array.isArray(rawCorrectionAfternoonOverride) ||
@@ -282,7 +326,15 @@ function validManualSameDayCommitteeAssignments(
             correctionIds.has(rawId) || !assignedCommitteeIds.has(rawId)) return false;
         correctionIds.add(rawId);
       }
+      if (correctionIds.size) {
+        const datePeriods = periodsByDate.get(date);
+        const orderedPeriods = [...(datePeriods?.entries() || [])]
+          .sort((a, b) => a[1].startMin - b[1].startMin || a[1].endMin - b[1].endMin);
+        if (isGrade12(row) || orderedPeriods.length < 2 ||
+            periodKey(row) !== orderedPeriods[1][0]) return false;
+      }
     }
+
     const rawDashboardOverride = row.dashboardManualOverride;
     if (rawDashboardOverride !== undefined && rawDashboardOverride !== null) {
       if (!allowManualSameDay || !isPlainObject(rawDashboardOverride) ||
@@ -296,34 +348,46 @@ function validManualSameDayCommitteeAssignments(
       if (!Array.isArray(rawAdminOverride) || rawAdminOverride.length > 2 ||
           (rawAdminOverride.length > 0 && !allowManualSameDay)) return false;
       const adminIds = new Set<string>();
-      const assignedIds = assignedCommitteeIds;
       for (const rawId of rawAdminOverride) {
         if (typeof rawId !== "string" || !rawId.trim() || rawId.length > 256 ||
-            adminIds.has(rawId) || !assignedIds.has(rawId)) return false;
+            adminIds.has(rawId) || !assignedCommitteeIds.has(rawId)) return false;
         adminIds.add(rawId);
       }
     }
+
     if (!validCalendarDate(date)) continue;
     for (const slot of ["inv1", "inv2"] as const) {
       const person = row[slot];
-      const rawId = isPlainObject(person) ? person.id : row[slot + "Id"];
       const external = isPlainObject(person) && person.externalManual === true;
+      const rawId = isPlainObject(person) ? person.id : row[slot + "Id"];
       if (external || typeof rawId !== "string" || !rawId.trim()) continue;
       const key = rawId + "|" + date;
       if (!byTeacherDate.has(key)) byTeacherDate.set(key, []);
       byTeacherDate.get(key)!.push(row);
     }
   }
+
   for (const [key, assignedRows] of byTeacherDate) {
-    if (assignedRows.length <= 1) continue;
+    if (assignedRows.length === 1) continue;
     const teacherId = key.slice(0, key.lastIndexOf("|"));
+    const date = key.slice(key.lastIndexOf("|") + 1);
     const distinctCommitteeUids = new Set(assignedRows.map(row => String(row.uid || "")));
-    if (!allowManualSameDay || assignedRows.length < 2 ||
-        distinctCommitteeUids.size !== assignedRows.length || distinctCommitteeUids.has("") ||
+    if (!allowManualSameDay || assignedRows.length !== 2 ||
+        distinctCommitteeUids.size !== 2 || distinctCommitteeUids.has("") ||
         !assignedRows.every(row =>
           Array.isArray(row.manualSameDayAssignmentOverrideTeacherIds) &&
           (row.manualSameDayAssignmentOverrideTeacherIds as unknown[]).includes(teacherId)
-        )) return false;
+        ) || assignedRows.some(isGrade12)) return false;
+
+    const datePeriods = periodsByDate.get(date);
+    const orderedPeriods = [...(datePeriods?.entries() || [])]
+      .sort((a, b) => a[1].startMin - b[1].startMin || a[1].endMin - b[1].endMin);
+    if (orderedPeriods.length < 2 ||
+        orderedPeriods[0][1].endMin > orderedPeriods[1][1].startMin) return false;
+    const assignedPeriodIds = assignedRows.map(periodKey);
+    if (assignedPeriodIds.filter(id => id === orderedPeriods[0][0]).length !== 1 ||
+        assignedPeriodIds.filter(id => id === orderedPeriods[1][0]).length !== 1) return false;
+
     const intervals = assignedRows.map(row => ({
       start: row.startMin,
       end: row.endMin,
@@ -333,9 +397,6 @@ function validManualSameDayCommitteeAssignments(
       typeof item.end === "number" && Number.isSafeInteger(item.end) &&
       item.start >= 0 && item.end <= 1440 && item.end > item.start
     )) return false;
-    // Compare each start against the furthest end seen so far. Checking only
-    // the immediately preceding interval misses nested overlaps such as
-    // [08:00–12:00], [09:00–10:00], [11:00–13:00].
     let furthestEnd = -1;
     for (const item of intervals) {
       const start = item.start as number;
@@ -344,13 +405,14 @@ function validManualSameDayCommitteeAssignments(
       furthestEnd = Math.max(furthestEnd, end);
     }
   }
+
   for (const row of rows) {
     const marker = row.manualSameDayAssignmentOverrideTeacherIds;
     if (!Array.isArray(marker) || marker.length === 0) continue;
     const date = String(row.date || "");
     for (const teacherId of marker) {
       const group = byTeacherDate.get(String(teacherId) + "|" + date);
-      if (!group || group.length < 2 || !group.includes(row)) return false;
+      if (!group || group.length !== 2 || !group.includes(row)) return false;
     }
   }
   return true;
@@ -413,7 +475,7 @@ function validExamCorePayload(value: unknown, allowManualSameDayAssignments = fa
   if (teachers.omani.length + teachers.expat.length > 3000) return false;
   if (value.assignments !== null && value.assignments !== undefined && !Array.isArray(value.assignments)) return false;
   if (Array.isArray(value.assignments) && value.assignments.length > 5000) return false;
-  if (!validManualSameDayCommitteeAssignments(value.assignments, allowManualSameDayAssignments)) return false;
+  if (!validManualSameDayCommitteeAssignments(value.assignments, allowManualSameDayAssignments, value.examSchedule)) return false;
   if (value.pendingDistributionProposal !== undefined && value.pendingDistributionProposal !== null) {
     if (!isPlainObject(value.pendingDistributionProposal)) return false;
     const proposal = value.pendingDistributionProposal;
@@ -715,10 +777,22 @@ function adminManualDutyOverrideSignature(value: unknown): string {
           nationalityOverride: row.dashboardManualOverride.nationalityOverride,
         }
       : null,
+    externalMonitorSeats: (["inv1", "inv2"] as const).flatMap((slot) => {
+      const person = row[slot];
+      return isPlainObject(person) && person.externalManual === true
+        ? [{
+            slot,
+            id: String(person.id || ""),
+            name: String(person.name || ""),
+            scope: String(person.externalScope || ""),
+          }]
+        : [];
+    }),
   })).filter((row) => row.teacherIds.length > 0 ||
     row.sameDayExceptionTeacherIds.length > 0 ||
     row.correctionAfternoonTeacherIds.length > 0 ||
-    row.dashboardManualOverride !== null)
+    row.dashboardManualOverride !== null ||
+    row.externalMonitorSeats.length > 0)
     .sort((a, b) => a.uid.localeCompare(b.uid));
   return stableJson(signature);
 }
