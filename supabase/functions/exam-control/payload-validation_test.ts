@@ -1193,7 +1193,10 @@ Deno.test("delegated managers can edit seats but cannot change administrator-onl
   };
   const preservedPageException = structuredClone(pageExceptionBaseline);
   preservedPageException.updatedAt = "2026-12-18T04:02:45.000Z";
-  preservedPageException.payload.assignments![0].inv2Id = "teacher-3";
+  preservedPageException.payload.auditLog = [
+    { time:"2026-12-18 04:02", action:"حفظ تعديل", details:"تم حفظ تغيير آخر دون تغيير الاستثناء الإداري." },
+    ...preservedPageException.payload.auditLog,
+  ];
   assert(isDelegatedExamWorkspaceSaveAllowed(
     current, pageExceptionBaseline,
     { schemaVersion: 8, officialSnapshot: structuredClone(current), workspace: preservedPageException },
