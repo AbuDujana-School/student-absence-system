@@ -454,9 +454,9 @@
       '" data-edm-uid="' + esc(committee.uid) + '" aria-label="' +
       (slot === 'inv1' ? 'اختيار المراقب الأول' : 'اختيار المراقب الثاني') + '"' +
       (disabled ? ' disabled' : '') + '>' + list + '</select>' +
-      (slot === 'inv2' && !current && !disabled && options.length === 0
+      (!current && !disabled && (options.length === 0 || canUseAdminPageDutyExceptions())
         ? ' <button type="button" class="edm-external-action" data-edm-external-add="true" data-edm-uid="' +
-          esc(committee.uid) + '" data-edm-slot="inv2">إدخال اسم يدوي</button>'
+          esc(committee.uid) + '" data-edm-slot="' + slot + '">إدخال اسم يدوي</button>'
         : '') +
       (slot === 'inv2' && exclusions.length
         ? '<details class="edm-candidate-exclusions"><summary>أسباب عدم أهلية ' + exclusions.length + ' مرشحاً</summary><ul>' +
@@ -2571,13 +2571,17 @@
         const uid = String(externalAction.dataset.edmUid || '');
         const slot = String(externalAction.dataset.edmSlot || 'inv2');
         const committee = records().find(item => String(item.uid) === uid);
-        if (!committee || slot !== 'inv2') return;
+        if (!committee || !['inv1','inv2'].includes(slot)) return;
+        if (externalAction.hasAttribute('data-edm-external-add') && !canUseAdminPageDutyExceptions() &&
+            !(slot === 'inv2' && ![...root().querySelectorAll('select[data-edm-edit="true"]')]
+              .some(select => select.dataset.edmUid === uid && select.dataset.edmSlot === slot &&
+                !select.disabled && select.options.length <= 1))) return;
         if (externalAction.hasAttribute('data-edm-external-remove')) {
           saveManualChange(uid, slot, '');
           return;
         }
         const existing = committee[slot]?.externalManual === true ? committee[slot] : null;
-        const entered = window.prompt(existing ? 'عدّل اسم المراقب الخارجي:' : 'أدخل اسم الموظف أو المراقب الخارجي: ', existing?.name || '');
+        const entered = window.prompt(existing ? 'عدّل اسم المراقب الخارجي:' : 'أدخل اسم المراقب الخارجي:', existing?.name || '');
         if (entered == null) return;
         const name = String(entered).trim();
         if (!name || name.length > 160) {
