@@ -3140,18 +3140,7 @@
         }
         const stamp = new Date().toISOString();
         const officialLedgersAtOpen = getOfficialExamIndependentLedgers();
-        if (signatureApprovalSavedEditWorkspace) {
-          // Keep the previous manager draft recoverable before the temporary
-          // signature-approval workspace takes its slot. The recovery cap is
-          // checked above; no older recovery record is silently evicted.
-          examDistributionWorkspace.recoveryWorkspaces = appendExamWorkspaceRecovery(
-            signatureApprovalRecoveryBefore,
-            signatureApprovalSavedEditWorkspace,
-            Number(official.distributionVersion || 0)
-          );
-          setExamWorkspaceForMode('edit', null);
-        }
-        setExamWorkspaceForMode(mode, {
+        const nextWorkspace = {
           mode,
           createdAt: stamp,
           updatedAt: stamp,
@@ -3160,7 +3149,7 @@
           payload: draft,
           independentLedgers:cloneExamIndependentLedgers(officialLedgersAtOpen),
           independentLedgersBase:cloneExamIndependentLedgers(officialLedgersAtOpen)
-        });
+        };
         examDistributionWorkspace.officialSnapshot = cloneExamSnapshot(official);
         // In edit mode, the page is already hydrated from this official
         // snapshot. Reuse that live state only when its persisted representation
@@ -3171,10 +3160,20 @@
           isExamOfficialStateIdentityCurrent();
         if (!canReuseHydratedOfficialState &&
             !StorageManager.hydrateCore(draft, { skipReleaseOptimization: true })) {
-          setExamWorkspaceForMode(mode, null);
-          showToast('تعذر تحميل المسودة؛ بقي التوزيع الرسمي كما هو.', 'error');
+          showToast('تعذر تحميل مسودة اعتماد كشف المراقبة؛ بقي التوزيع الرسمي والمسودة السابقة كما هما.', 'error');
           return false;
         }
+        if (signatureApprovalSavedEditWorkspace) {
+          // Move the previous manager draft to recovery only after the
+          // temporary official snapshot has loaded successfully.
+          examDistributionWorkspace.recoveryWorkspaces = appendExamWorkspaceRecovery(
+            signatureApprovalRecoveryBefore,
+            signatureApprovalSavedEditWorkspace,
+            Number(official.distributionVersion || 0)
+          );
+          setExamWorkspaceForMode('edit', null);
+        }
+        setExamWorkspaceForMode(mode, nextWorkspace);
         examDistributionWorkspace.activeMode = mode;
         const activeLedgerDraft = getActiveExamWorkspace()?.independentLedgers || getOfficialExamIndependentLedgers();
         setLiveExamIndependentLedgers(activeLedgerDraft);
@@ -3817,7 +3816,7 @@
         return 'هناك عملية إدارية أخرى قيد التنفيذ. انتظر اكتمالها ثم أعد فتح الكشف.';
       }
       if (examDistributionWorkspace.activeMode != null) {
-        return 'توجد مسودة توزيع مفتوحة أو عملية تعديل نشطة. أغلقها أو أكمل حفظها أولاً.';
+        return 'توجد مسودة توزيع مفتوحة أو محفوظة. أغلقها أو عالجها من مساحة تعديل التوزيع أولاً.';
       }
       if (!examDistributionWorkspace.officialSnapshot) {
         return 'لم تكتمل قراءة النسخة الرسمية من الخادم؛ أعد تحميل الكنترول بعد اكتمال المزامنة.';
