@@ -1,7 +1,7 @@
-// 2026-12-28: refresh scoped admin duty exceptions and compact daily signature duty cells.
+// 2026-12-28: allow General Admin to approve daily signature edits from viewer-route print preview.
 // 2026-12-23: refresh the exam command shell for reserve specialty labels and period-based floor monitors.
 // 2026-12-15: remove the two legacy general reports; retain the five independent official print outputs.
-const CACHE_NAME = 'abudujana-app-v417';
+const CACHE_NAME = 'abudujana-app-v418';
 const APP_SHELL = [
   './',
   './index.html',
