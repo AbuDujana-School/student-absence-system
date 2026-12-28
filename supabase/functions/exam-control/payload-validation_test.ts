@@ -1559,7 +1559,7 @@ Deno.test("validates General-Admin-only second-period correction and per-committ
   assert(!validExamPayload(legacyV7SeatOverride),
     "Legacy schema-v7 writes cannot introduce a new per-committee seat override.");
 });
-Deno.test("rejects page-scoped committee exceptions on serialized Grade 12 rows", () => {
+Deno.test("preserves legacy Grade 12 overrides while rejecting new page-scoped exceptions", () => {
   const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
   payload.examStages[3] = {
     id:"grade12",label:"ثاني عشر",sections:2,committeeNumbers:[22,23],
@@ -1610,8 +1610,8 @@ Deno.test("rejects page-scoped committee exceptions on serialized Grade 12 rows"
     inv1Id:"teacher-1",
     dashboardManualOverride:{requiredMonitorCount:1,nationalityOverride:false},
   }];
-  assert(!validExamPayload(makeEnvelope(dashboardRows)),
-    "A page-specific one-seat committee override must not be applied to Grade 12.");
+  assert(validExamPayload(makeEnvelope(dashboardRows)),
+    "The pre-existing dashboard committee override must retain its prior Grade 12 behavior.");
 
   const adminOverrideRows = [{
     uid:"paid-exam_c22",date:"2026/12/20",startMin:480,endMin:600,
