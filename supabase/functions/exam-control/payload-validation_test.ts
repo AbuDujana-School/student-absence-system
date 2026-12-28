@@ -1145,7 +1145,6 @@ Deno.test("delegated managers can edit seats but cannot change administrator-onl
   pageExceptionBaseline.payload.assignments![0].dashboardManualOverride = {
     requiredMonitorCount: 1, nationalityOverride: false,
   };
-  pageExceptionBaseline.payload.assignments![0].manualSameDayAssignmentOverrideTeacherIds = ["teacher-1"];
   const preservedPageException = structuredClone(pageExceptionBaseline);
   preservedPageException.updatedAt = "2026-12-18T04:02:45.000Z";
   preservedPageException.payload.assignments![0].inv2Id = "teacher-3";
@@ -1362,6 +1361,60 @@ Deno.test("accepts only two marked, non-overlapping assignments in an edit works
   assert(validExamPayload(envelope), "The official snapshot and isolated edit workspace may retain the marked non-overlapping pair.");
   envelope.workspace.mode = "new";
   assert(!validExamPayload(envelope), "The new-distribution workspace must not use the manual same-day exception.");
+});
+
+Deno.test("validates General-Admin-only correction and per-committee seat exceptions", () => {
+  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  payload.assignments = [{
+    uid:"correction-afternoon-seat",
+    date:"2026/12/20",
+    startMin:660,
+    endMin:780,
+    inv1:{id:"correction-teacher"},
+    inv2:{id:"other-monitor"},
+    manualCorrectionAfternoonOverrideTeacherIds:["correction-teacher"],
+    dashboardManualOverride:{requiredMonitorCount:1,nationalityOverride:false},
+  }];
+  const envelope = {
+    schemaVersion:8,
+    officialSnapshot:structuredClone(payload),
+    workspace:{
+      mode:"edit",
+      createdAt:"2026-12-18T04:00:00.000Z",
+      updatedAt:"2026-12-18T04:01:00.000Z",
+      baseRevision:12,
+      baseDistributionVersion:4,
+      payload:structuredClone(payload),
+    },
+  };
+  assert(validExamPayload(envelope),
+    "An admin edit and its approved official snapshot may persist a marked correction exception and one-seat override.");
+
+  const wrongTeacher = structuredClone(envelope);
+  wrongTeacher.workspace.payload.assignments![0].manualCorrectionAfternoonOverrideTeacherIds = ["not-assigned"];
+  assert(!validExamPayload(wrongTeacher),
+    "A correction exception may only refer to a teacher actually assigned to that committee.");
+
+  const duplicateMarker = structuredClone(envelope);
+  duplicateMarker.workspace.payload.assignments![0].manualCorrectionAfternoonOverrideTeacherIds =
+    ["correction-teacher","correction-teacher"];
+  assert(!validExamPayload(duplicateMarker),
+    "Correction markers must be unique.");
+
+  const invalidDashboardOverride = structuredClone(envelope);
+  invalidDashboardOverride.workspace.payload.assignments![0].dashboardManualOverride =
+    {requiredMonitorCount:1,nationalityOverride:false,globalOverride:true};
+  assert(!validExamPayload(invalidDashboardOverride),
+    "A committee override must have the exact scoped fields and cannot introduce global policy.");
+
+  const newWorkspace = structuredClone(envelope);
+  newWorkspace.workspace.mode = "new";
+  assert(!validExamPayload(newWorkspace),
+    "A new-distribution workspace cannot introduce correction exceptions or per-committee overrides.");
+
+  const legacyV7 = structuredClone(payload);
+  assert(!validExamPayload(legacyV7),
+    "Legacy schema-v7 writes cannot introduce a new correction exception marker.");
 });
 
 Deno.test("accepts three or more non-overlapping same-day committees only in approved edit mode", () => {
