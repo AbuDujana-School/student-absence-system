@@ -27349,6 +27349,31 @@ test("daily signature preview editor swaps and adds print-only duties, exports t
 });
 
 
+test("daily signature preview explains why official approval is blocked while an edit workspace is open", async ({page}) => {
+  const payload = buildDutySwapFixture();
+  payload.distributionDirty = false;
+  const calls = await openExam(page,{role:"admin",payload,workspaceMode:false});
+  await expectExamBootComplete(page);
+  const opened = await page.evaluate(() => window.ExamDistributionWorkspace.begin("edit"));
+  expect(opened).toBe(true);
+
+  await page.locator("#btn-print-menu").click();
+  await expect(page.locator("#modal-print-center")).toBeVisible();
+  await page.locator("#official-print-date-mode").selectOption("single");
+  await page.evaluate(() => window.ExamOfficialPrintCenter.refreshDateOptions());
+  await page.locator('[data-wa-date="2026/12/20"]').click();
+  const popupPromise = page.waitForEvent("popup");
+  await page.locator('[data-official-preview-kind="signature"]').click();
+  const popup = await popupPromise;
+  const approval = popup.locator("#signature-approve-official");
+  await expect(approval).toBeVisible();
+  await expect(approval).toBeDisabled();
+  await expect(popup.locator("#signature-edit-status"))
+    .toContainText("توجد مسودة توزيع مفتوحة أو محفوظة");
+  expect(calls.filter(call=>call.action==="save_state")).toHaveLength(0);
+  await popup.close();
+});
+
 for (const eligible of [true,false]) {
 test(eligible ? "daily signature preview can approve an ordinary committee change through the official revision-checked workspace"
   : "daily signature approval keeps grade nine nationality constraints on replacement", async ({page}) => {
