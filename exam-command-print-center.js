@@ -4656,10 +4656,20 @@
     var roster = teacherRoster(false).map(function (person) {
       return {key:person.key,name:person.name};
     });
+    // Build the identity index once; the previous per-seat some()/filter()
+    // scans made name resolution quadratic for large school rosters.
+    var rosterKeys = new Set();
+    var rosterByName = new Map();
+    roster.forEach(function(person) {
+      rosterKeys.add(person.key);
+      var matches = rosterByName.get(person.name) || [];
+      matches.push(person);
+      rosterByName.set(person.name,matches);
+    });
     function nameKey(name, key) {
       if (!name) return '';
-      if (key && (/^id:external:|^id:manual-|^manual:/.test(key) || roster.some(function (person) { return person.key === key; }))) return key;
-      var matches = roster.filter(function (person) { return person.name === name; });
+      if (key && (/^id:external:|^id:manual-|^manual:/.test(key) || rosterKeys.has(key))) return key;
+      var matches = rosterByName.get(name) || [];
       return matches.length === 1 ? matches[0].key : (key || 'manual:' + name);
     }
     signatureHtml(dates,function(date,scope,title,periodId,period,model) {
@@ -4722,6 +4732,7 @@
       officialRevision:root.ExamDistributionWorkspace?.revision ?? null,
       canShowApproval:root.ExamDistributionWorkspace?.canShowSignaturePreviewApproval === true,
       canApproveOfficial:root.ExamDistributionWorkspace?.canApplySignaturePreview === true,
+      approvalPreservesExistingEditDraft:root.ExamDistributionWorkspace?.hasSavedOfficialEditDraft === true,
       approvalBlockReason:val(root.ExamDistributionWorkspace?.signaturePreviewApprovalBlockReason)};
   }
   function signatureDraftHtml(sheets) {
@@ -4859,6 +4870,17 @@
     status.id = 'signature-edit-status'; status.setAttribute('role','status');
     function remember() { undo.push(JSON.stringify(sheets)); if (undo.length > 50) undo.shift(); }
     function restore(value) { sheets.splice.apply(sheets,[0,sheets.length].concat(JSON.parse(value))); }
+    var fitScheduled = false;
+    function scheduleFit() {
+      if (fitScheduled) return;
+      fitScheduled = true;
+      var runFit = function() {
+        fitScheduled = false;
+        fit();
+      };
+      if (typeof popup.requestAnimationFrame === 'function') popup.requestAnimationFrame(runFit);
+      else popup.setTimeout(runFit,0);
+    }
     function render(message, keepMarkup) {
       var index = Number(selected.value || 0);
       if (!keepMarkup) printable.innerHTML = signatureDraftHtml(sheets);
@@ -4871,7 +4893,9 @@
       var heading=toolbar.querySelector('strong');
       if(heading)heading.textContent='كشف المراقبة اليومي — '+sheets.length+' كشف';
       if (message) status.textContent=message;
-      fit();
+      // Batch forced layout after the DOM update so each Apply action does not
+      // synchronously block the popup's input thread while measuring every page.
+      scheduleFit();
     }
     function current() { return sheets[Number(selected.value)]; }
     function dialog(title) {
@@ -5096,6 +5120,9 @@
       approvalButton.title = draft.canApproveOfficial
         ? 'اعتماد رسمي لمدير النظام العام فقط، بعد فحص التعارضات'
         : val(draft.approvalBlockReason || 'الحفظ الرسمي غير متاح حالياً.');
+      if (draft.canApproveOfficial && draft.approvalPreservesExistingEditDraft) {
+        status.textContent = 'توجد مسودة تعديل سابقة محفوظة؛ سيُحتفظ بها في أرشيف الاسترداد قبل اعتماد هذا الكشف، ولن تُستبدل بصمت.';
+      }
     }
     button('تحميل Word المعدّل',toolbar,function(){
       panel.hidden=true;
