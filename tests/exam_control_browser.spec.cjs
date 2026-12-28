@@ -1399,6 +1399,85 @@ test("edit workspace approval uses optimistic cloud revision and preserves offic
   expect(final.conflict).toContain("تعارض نسخة");
 });
 
+function buildAdminPageDutyExceptionFixture() {
+  const mathTeacher = {
+    id:"admin-page-correction-teacher", name:"معلم الرياضيات",
+    nat:"عماني", subject:"الرياضيات", directoryGroup:"math",
+    stageIds:["grade10"], excludedDates:[]
+  };
+  const monitorOne = {
+    id:"admin-page-monitor-1", name:"مراقب الفترة الأولى",
+    nat:"عماني", subject:"أخصائي", directoryGroup:"specialists",
+    stageIds:["grade10"], excludedDates:[]
+  };
+  const monitorTwo = {
+    id:"admin-page-monitor-2", name:"مراقب وافد للفترة الأولى",
+    nat:"وافد", subject:"أخصائي", directoryGroup:"specialists",
+    stageIds:["grade10"], excludedDates:[]
+  };
+  const monitorThree = {
+    id:"admin-page-monitor-3", name:"مراقب الفترة الثانية",
+    nat:"عماني", subject:"أخصائي", directoryGroup:"specialists",
+    stageIds:["grade10"], excludedDates:[]
+  };
+  const monitorFour = {
+    id:"admin-page-monitor-4", name:"مراقب وافد للفترة الثانية",
+    nat:"وافد", subject:"أخصائي", directoryGroup:"specialists",
+    stageIds:["grade10"], excludedDates:[]
+  };
+  const date = "2026/12/20";
+  const releaseKey = JSON.stringify([
+    "grade10","admin-page-math-period-one","الرياضيات","math"
+  ]);
+  return {
+    ...structuredClone(EMPTY_EXAM_PAYLOAD),
+    schemaVersion:7,
+    examStages:[{
+      id:"grade10",label:"عاشر",sections:1,committeeNumbers:[1],
+      sortOrder:10,tone:"grade10"
+    }],
+    examSchedule:[
+      {
+        id:"admin-page-math-period-one",stageId:"grade10",grade:"عاشر",
+        day:"الأحد",date,periodId:"1",start:"08:00",end:"10:00",
+        startMin:480,endMin:600,hours:2,subject:"الرياضيات",subjKeys:["الرياضيات"]
+      },
+      {
+        id:"admin-page-science-period-two",stageId:"grade10",grade:"عاشر",
+        day:"الأحد",date,periodId:"2",start:"11:00",end:"13:00",
+        startMin:660,endMin:780,hours:2,subject:"العلوم",subjKeys:["العلوم"]
+      }
+    ],
+    g11Selection:{},g11CommitteeSubjects:{},g11ClassSettings:{},
+    teachers:{
+      omani:[mathTeacher,monitorOne,monitorThree],
+      expat:[monitorTwo,monitorFour]
+    },
+    monitorCountByStageDate:{["grade10|"+date]:2},
+    monitorNationalityByStageDate:{},
+    gradingReleaseDecisions:{
+      [releaseKey]:{status:"release",date}
+    },
+    reserveTeacherAssignments:[],
+    floorMonitorAssignments:[],
+    floorMonitorSubjectLabels:{},
+    assignments:[
+      {
+        uid:"admin-page-math-period-one_c1",
+        inv1Id:monitorOne.id,inv2Id:monitorTwo.id
+      },
+      {
+        uid:"admin-page-science-period-two_c1",
+        inv1Id:monitorThree.id,inv2Id:monitorFour.id
+      }
+    ],
+    lockedCommittees:{},
+    distributionDirty:false,
+    distributionVersion:12,
+    lastDistributedAt:"2026-12-18T06:00:00.000Z"
+  };
+}
+
 function buildCorrectionReleaseFixture(includeFloorConflict = false) {
   const mathTeacher = {
     id: "correction-release-math-teacher",
@@ -1514,6 +1593,184 @@ function buildCorrectionReleaseFixture(includeFloorConflict = false) {
     lastDistributedAt: "2026-12-18T06:00:00.000Z"
   };
 }
+
+test("admin edit permits and persists one monitor across two non-overlapping periods only", async ({ page }) => {
+  const payload = buildAdminPageDutyExceptionFixture();
+  const calls = await openExam(page,{
+    role:"admin",payload,workspaceMode:false,url:APP_URL+"?mode=admin"
+  });
+  await expectExamBootComplete(page);
+  await ensureDistributionManagerOpen(page,{preserveView:true});
+  await page.locator("#edm-home-edit").click();
+  await expect(page.locator("#edm-workspace-view")).toBeVisible({timeout:15000});
+  await page.locator('#edm-date-list [data-edm-date="2026/12/20"]').click();
+
+  const secondPeriodSeat = page.locator(
+    'tr[data-edm-row="admin-page-science-period-two_c1"] select[data-edm-slot="inv1"]'
+  );
+  await expect(secondPeriodSeat.locator('option[value="admin-page-monitor-1"]')).toHaveCount(1);
+  await secondPeriodSeat.selectOption("admin-page-monitor-1");
+
+  await expect.poll(() => page.evaluate(() => {
+    const rows = state.assignments.filter(item =>
+      item.date === "2026/12/20" &&
+      [item.inv1?.id,item.inv2?.id].includes("admin-page-monitor-1")
+    );
+    return rows.length === 2 && rows.every(item =>
+      (item.manualSameDayAssignmentOverrideTeacherIds || [])
+        .map(String).includes("admin-page-monitor-1")
+    );
+  }),{timeout:20000}).toBe(true);
+  const result = await page.evaluate(() => ({
+    first:state.assignments.find(item=>item.uid==="admin-page-math-period-one_c1")?.inv1?.id,
+    second:state.assignments.find(item=>item.uid==="admin-page-science-period-two_c1")?.inv1?.id,
+    violation:state.lastValidation?.violations?.find(item=>/أكثر من لجنة في اليوم نفسه/.test(item))||null,
+    pageMode:window.ExamDistributionWorkspace?.activeMode
+  }));
+  expect(result).toEqual({
+    first:"admin-page-monitor-1",
+    second:"admin-page-monitor-1",
+    violation:null,
+    pageMode:"edit"
+  });
+  expect(calls.filter(call=>call.action==="save_state").length).toBeGreaterThan(0);
+});
+
+test("admin edit allows morning correction release with a second-period committee and persists its narrow marker", async ({ page }) => {
+  const payload = buildAdminPageDutyExceptionFixture();
+  const calls = await openExam(page,{
+    role:"admin",payload,workspaceMode:false,url:APP_URL+"?mode=admin"
+  });
+  await expectExamBootComplete(page);
+  const releaseStatus = await page.evaluate(() => {
+    const teacher = state.teachers.omani.find(item=>item.id==="admin-page-correction-teacher");
+    return !!teacher && ConstraintValidator.isGradingReleaseDay(
+      teacher,"2026/12/20",state.coreReleaseMap || state.releaseMap || {}
+    );
+  });
+  expect(releaseStatus).toBe(true);
+
+  await ensureDistributionManagerOpen(page,{preserveView:true});
+  await page.locator("#edm-home-edit").click();
+  await expect(page.locator("#edm-workspace-view")).toBeVisible({timeout:15000});
+  await page.locator('#edm-date-list [data-edm-date="2026/12/20"]').click();
+  const secondPeriodSeat = page.locator(
+    'tr[data-edm-row="admin-page-science-period-two_c1"] select[data-edm-slot="inv1"]'
+  );
+  await expect(secondPeriodSeat.locator('option[value="admin-page-correction-teacher"]')).toHaveCount(1);
+  await secondPeriodSeat.selectOption("admin-page-correction-teacher");
+
+  await expect.poll(() => page.evaluate(() => {
+    const row = state.assignments.find(item=>item.uid==="admin-page-science-period-two_c1");
+    return row?.manualCorrectionAfternoonOverrideTeacherIds?.map(String).includes("admin-page-correction-teacher") === true &&
+      state.lastValidation?.violations?.every(item=>!/يوم تصحيح مادته/.test(item));
+  }),{timeout:20000}).toBe(true);
+  expect(calls.filter(call=>call.action==="save_state").length).toBeGreaterThan(0);
+});
+
+test("manual external committee-seat name saves and reloads without a directory user id", async ({ page }) => {
+  const payload = buildAdminPageDutyExceptionFixture();
+  payload.assignments[1].inv1Id = null;
+  const calls = await openExam(page,{
+    role:"admin",payload,workspaceMode:false,url:APP_URL+"?mode=admin"
+  });
+  await expectExamBootComplete(page);
+  await ensureDistributionManagerOpen(page,{preserveView:true});
+  await page.locator("#edm-home-edit").click();
+  await expect(page.locator("#edm-workspace-view")).toBeVisible({timeout:15000});
+  await page.locator('#edm-date-list [data-edm-date="2026/12/20"]').click();
+  const addManual = page.locator(
+    'button[data-edm-external-add="true"][data-edm-uid="admin-page-science-period-two_c1"][data-edm-slot="inv1"]'
+  );
+  await expect(addManual).toBeVisible();
+  page.once("dialog",dialog=>dialog.accept("مراقب خارجي تجريبي"));
+  await addManual.click();
+
+  await expect.poll(()=>page.evaluate(()=>{
+    const row=state.assignments.find(item=>item.uid==="admin-page-science-period-two_c1");
+    return row?.inv1?.name==="مراقب خارجي تجريبي" &&
+      row?.inv1?.externalManual===true &&
+      row?.inv1?.externalScope==="committee-seat" &&
+      /^external:/.test(String(row?.inv1?.id||"")) &&
+      ![...state.teachers.omani,...state.teachers.expat].some(person=>String(person.id)===String(row.inv1.id));
+  }),{timeout:20000}).toBe(true);
+  await page.evaluate(()=>localStorage.removeItem("exam_control_local_cache_v1"));
+  await page.reload();
+  await expectExamBootComplete(page);
+  const reloaded=await page.evaluate(()=>{
+    const row=state.assignments.find(item=>item.uid==="admin-page-science-period-two_c1");
+    return {name:row?.inv1?.name,external:row?.inv1?.externalManual,id:row?.inv1?.id};
+  });
+  expect(reloaded.name).toBe("مراقب خارجي تجريبي");
+  expect(reloaded.external).toBe(true);
+  expect(reloaded.id).toMatch(/^external:/);
+  expect(calls.filter(call=>call.action==="save_state").length).toBeGreaterThan(0);
+});
+
+test("admin can save one monitor on one committee without changing the stage-wide two-seat policy", async ({ page }) => {
+  const payload = buildAdminPageDutyExceptionFixture();
+  const calls = await openExam(page,{
+    role:"admin",payload,workspaceMode:false,url:APP_URL+"?mode=admin"
+  });
+  await expectExamBootComplete(page);
+  await ensureDistributionManagerOpen(page,{preserveView:true});
+  await page.locator("#edm-home-edit").click();
+  await expect(page.locator("#edm-workspace-view")).toBeVisible({timeout:15000});
+  await page.locator('#edm-date-list [data-edm-date="2026/12/20"]').click();
+
+  const targetRow=page.locator('tr[data-edm-row="admin-page-science-period-two_c1"]');
+  const singleSeat=targetRow.locator('[data-edm-seat-count="1"]');
+  await expect(singleSeat).toBeVisible();
+  await singleSeat.click();
+  await expect(page.locator("#modal-confirm")).toBeVisible();
+  await page.locator("#btn-confirm-ok").click();
+
+  await expect.poll(()=>page.evaluate(()=>{
+    const row=state.assignments.find(item=>item.uid==="admin-page-science-period-two_c1");
+    return Number(row?.dashboardManualOverride?.requiredMonitorCount)===1 &&
+      !row?.inv2 && getRequiredMonitorCount(row)===1 &&
+      Number(state.monitorCountByStageDate?.["grade10|2026/12/20"]||0)===2;
+  }),{timeout:20000}).toBe(true);
+  expect(calls.filter(call=>call.action==="save_state").length).toBeGreaterThan(0);
+});
+
+test("admin edit exposes only the first-period reserve and floor pairings with second-period committees", async ({ page }) => {
+  const payload = buildAdminPageDutyExceptionFixture();
+  await openExam(page,{
+    role:"admin",payload,workspaceMode:false,url:APP_URL+"?mode=admin"
+  });
+  await expectExamBootComplete(page);
+  await ensureDistributionManagerOpen(page,{preserveView:true});
+  await page.locator("#edm-home-edit").click();
+  await expect(page.locator("#edm-workspace-view")).toBeVisible({timeout:15000});
+  await page.locator('#edm-date-list [data-edm-date="2026/12/20"]').click();
+
+  const reserveAvailability=await page.evaluate(()=>{
+    const available=ExamReserveManagerAPI.getAvailable("2026/12/20","1");
+    return available.find(item=>item.id==="admin-page-monitor-3") || null;
+  });
+  expect(reserveAvailability?.isEligible).toBe(true);
+  const reserveSaved=await page.evaluate(async()=>{
+    return await ExamReserveManagerAPI.save(
+      "2026/12/20","1",["admin-page-monitor-3"],[]
+    );
+  });
+  expect(reserveSaved).toBe(true);
+
+  const floorSelect=page.locator('#edm-floor-monitor-list select[data-edm-floor-monitor-add][data-period-id="1"]');
+  await expect(floorSelect.locator('option[value="admin-page-monitor-4"]')).toHaveCount(1);
+  await floorSelect.selectOption("admin-page-monitor-4");
+  await expect.poll(()=>page.evaluate(()=>(
+    state.floorMonitorAssignments||[]
+  ).some(item=>item.date==="2026/12/20"&&item.periodId==="1"&&item.teacherId==="admin-page-monitor-4")),{timeout:20000}).toBe(true);
+  const ledgers=await page.evaluate(()=>({
+    reserve:(state.reserveTeacherAssignments||[]).some(item=>
+      item.date==="2026/12/20"&&item.periodId==="1"&&item.teacherId==="admin-page-monitor-3"),
+    floor:(state.floorMonitorAssignments||[]).some(item=>
+      item.date==="2026/12/20"&&item.periodId==="1"&&item.teacherId==="admin-page-monitor-4")
+  }));
+  expect(ledgers).toEqual({reserve:true,floor:true});
+});
 
 test("correction release cohort blocks an individual committee move and preserves the current monitor", async ({ page }) => {
   const payload = buildCorrectionReleaseFixture(false);
