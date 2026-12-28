@@ -26377,6 +26377,10 @@ test("daily signature Word export includes the 22 December reserve and floor-mon
   await expect(page.locator("#official-print-center-controls")).toBeVisible();
   await page.locator("#official-print-date-mode").selectOption("single");
   await page.evaluate(() => window.ExamOfficialPrintCenter.refreshDateOptions());
+  // The daily WhatsApp buttons are hydrated during the deferred idle phase.
+  // Wait for the selected day instead of reading the empty shell immediately.
+  await expect(page.locator('[data-wa-date="' + selectedDate + '"]'))
+    .toBeVisible({timeout:15000});
   const dates = await page.locator("#official-whatsapp-days [data-wa-date]").evaluateAll(nodes =>
     nodes.map(node => node.getAttribute("data-wa-date"))
   );
