@@ -296,3 +296,26 @@ test('reject forged, overlapping or unlinked emergency rooms',()=>{
     assert.equal(prepareEmergencyRooms(original,edited,rows,requiredCount).ok,false);
   }
 });
+
+test('preview delegates single-committee additional requests to the official independent-duty validator only with explicit opt-in',()=>{
+  const rows=fixtures().slice(2,3), original=preview(rows), edited=structuredClone(original);
+  Object.assign(edited[0].model.rows[0],{inv1Key:'id:a',inv1Name:'Fixture a',previewAdditionalDutyKey:'id:a'});
+  assert.equal(project(rows,original,edited).ok,false);
+  const result=collect({officialRows:rows,originalSheets:original,editedSheets:edited,
+    teachers,requiredCount,allowIndependentDuty:true});
+  assert.equal(result.ok,true);
+  assert.deepEqual(result.approveAdditionalDuty,[]);
+  assert.deepEqual(result.independentDutyRequests,[{teacherId:'a',date,committeeUid:'15'}]);
+  const planned=build(rows,result.changes);
+  assert.equal(planned.ok,true);
+  assert.equal(planned.rows[0].manualCorrectionAfternoonOverrideTeacherIds,undefined);
+});
+test('preview removes a correction override when its teacher is replaced',()=>{
+  const rows=fixtures();
+  rows[2].manualCorrectionAfternoonOverrideTeacherIds=['e'];
+  const planned=build(rows,[change(rows[2],'','f',1,true)]);
+  assert.equal(planned.ok,false); // an empty first seat is never a valid sole-monitor request
+  const replaced=build(rows,[change(rows[2],'f','',1,true)]);
+  assert.equal(replaced.ok,true);
+  assert.deepEqual(replaced.rows[2].manualCorrectionAfternoonOverrideTeacherIds,[]);
+});
