@@ -447,9 +447,20 @@ assert.match(edge, /: hasActiveEditWorkspace\s*\? currentFloorLedger/);
 assert.match(payloadValidator, /independentLedgersBase/);
 assert.match(payloadValidator, /validWorkspaceIndependentLedgers\(workspace\.independentLedgers/);
 const printWhatsAppSource = extractFunction(printCenter, "whatsappDailyModel");
-assert.match(printWhatsAppSource, /withPrintDataSnapshot\(\s*function\s*\(\s*\)/);
-assert.ok(printWhatsAppSource.indexOf("withPrintDataSnapshot") < printWhatsAppSource.indexOf("state.reserveTeacherAssignments"),
-  "WhatsApp must snapshot official reserves only after entering the official-read context");
+const printDateContextSource = extractFunction(printCenter, "getPrintCenterDateContext");
+assert.match(printDateContextSource, /withPrintDataSnapshot\(\s*function\s*\(\s*\)/);
+assert.match(printDateContextSource, /state.reserveTeacherAssignments/);
+assert.match(printWhatsAppSource, /var selectedDate = dateKey\(date\)/);
+assert.match(printWhatsAppSource, /whatsappDailyModelFromSnapshot\(context\.reserveAssignments,context,\[selectedDate\]\)/);
+assert.match(printWhatsAppSource, /root\.ExamDistributionWorkspace\?\.activeMode\s*\?\s*withPrintDataSnapshot\(build\)\s*:\s*build\(\)/);
+assert.match(printWhatsAppSource, /modelsByDate\.has\(selectedDate\)/);
+assert.match(printWhatsAppSource, /modelsByDate\.set\(selectedDate,model\)/);
+assert.ok(printDateContextSource.indexOf("withPrintDataSnapshot") <
+  printDateContextSource.indexOf("reserveAssignments:Array.isArray(state.reserveTeacherAssignments)"),
+  "WhatsApp must capture official reserve assignments only inside the approved snapshot read");
+assert.ok(printWhatsAppSource.indexOf("withPrintDataSnapshot") <
+  printWhatsAppSource.indexOf("modelsByDate.set(selectedDate,model)"),
+  "A per-day WhatsApp model must be derived from the approved snapshot before it is cached");
 assert.match(browserTests, /cross-duty draft remains invisible to official signature print and WhatsApp until committee approval promotes both ledgers/);
 assert.match(html, /exam-command-assignment-movement-engine\.js\?v=20261222-cross-duty-rotation-1[\s\S]*exam-command-interactive-editor\.js\?v=20261228-admin-duty-exceptions-1/);
 assert.match(html, /atomicAssignmentMovement/);
@@ -459,8 +470,8 @@ assert.ok(sw.includes("./exam-command-assignment-movement-engine.js?v=20261222-c
 assert.ok(sw.includes("./exam-command-interactive-editor.js?v=20261228-admin-duty-exceptions-1"));
 assert.match(html, /exam-command-cloud\.js\?v=20261227-interactive-cache-fix-1/);
 assert.ok(sw.includes("./exam-command-cloud.js?v=20261227-interactive-cache-fix-1"));
-assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v418'"));
-assert.ok(sw.includes("const RUNTIME_CACHE = 'abudujana-static-v261'"));
+assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v419'"));
+assert.ok(sw.includes("const RUNTIME_CACHE = 'abudujana-static-v262'"));
 assert.ok(index.includes('content="2026-12-25-idle-request-reduction-8"'));
 assert.ok(index.includes('./sw.js?v=20261225-idle-request-reduction-8'));
 

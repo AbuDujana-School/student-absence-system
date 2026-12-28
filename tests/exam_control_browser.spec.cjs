@@ -3743,8 +3743,11 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   const saveCallsBeforePrint = calls.filter(call => call.action === "save_state").length;
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
-  // The selector lists all official exam days; sharing stays disabled without saved assignments.
-  await expect(page.locator("#official-whatsapp-days [data-wa-date]")).toHaveCount(9);
+  // The fixture's official schedule spans 20–29 December: eight Oman workdays.
+  // The day buttons cover the complete weekday span; sharing stays disabled
+  // because this fixture has intentionally incomplete saved assignments.
+  await expect(page.locator("#official-whatsapp-days [data-wa-date]")).toHaveCount(8);
+  await expect(page.locator("#official-whatsapp-days")).toContainText("29/12/2026");
   await expect(page.locator("[data-wa-open]")).toBeDisabled();
   const result = await page.evaluate(async () => {
     const timetableModel = ExamOfficialPrintCenter.timetableModel();
@@ -7868,6 +7871,12 @@ test("all populated official reports download PDF files on a mobile viewport", a
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
   const releaseExamDate = await page.evaluate(() => window.__mobileReleasePdfFixture.examDate);
+  // Print Center now paints its shell first, then hydrates official date choices.
+  // Wait for the real option rather than assuming synchronous population on open.
+  await page.waitForFunction(date => {
+    const select = document.querySelector("#official-print-date-from");
+    return !!select && Array.from(select.options).some(option => option.value === date);
+  }, releaseExamDate, { timeout:15000 });
   const printDateOptions = await page.locator("#official-print-date-from option").evaluateAll(options =>
     options.map(option => option.value).filter(Boolean)
   );
@@ -26271,6 +26280,10 @@ test("daily signature Word export downloads an editable DOCX using the selected 
   await expect(page.locator("#official-print-center-controls")).toBeVisible();
   await page.locator("#official-print-date-mode").selectOption("single");
   await page.evaluate(() => window.ExamOfficialPrintCenter.refreshDateOptions());
+  // The print-center shell is intentionally painted before date/WhatsApp data
+  // is hydrated. Wait for the selected official dates instead of assuming the
+  // deferred preparation runs synchronously with the open click.
+  await expect(page.locator('[data-wa-date="2026/12/20"]')).toBeVisible({timeout:15000});
   const availableDates = await page.locator("#official-whatsapp-days [data-wa-date]").evaluateAll(nodes =>
     nodes.map(node => node.getAttribute("data-wa-date"))
   );
@@ -26364,6 +26377,10 @@ test("daily signature Word export includes the 22 December reserve and floor-mon
   await expect(page.locator("#official-print-center-controls")).toBeVisible();
   await page.locator("#official-print-date-mode").selectOption("single");
   await page.evaluate(() => window.ExamOfficialPrintCenter.refreshDateOptions());
+  // The daily WhatsApp buttons are hydrated during the deferred idle phase.
+  // Wait for the selected day instead of reading the empty shell immediately.
+  await expect(page.locator('[data-wa-date="' + selectedDate + '"]'))
+    .toBeVisible({timeout:15000});
   const dates = await page.locator("#official-whatsapp-days [data-wa-date]").evaluateAll(nodes =>
     nodes.map(node => node.getAttribute("data-wa-date"))
   );
@@ -27349,7 +27366,7 @@ test("daily signature preview editor swaps and adds print-only duties, exports t
 });
 
 
-test("daily signature preview explains why official approval is blocked while an edit workspace is open", async ({page}) => {
+test("daily signature preview remains blocked while a manager edit workspace is actively open", async ({page}) => {
   const payload = buildDutySwapFixture();
   payload.monitorCountByStageDate = { "grade9|2026/12/20":1, "grade9|2026/12/21":1 };
   payload.monitorNationalityByStageDate = {};
@@ -27378,6 +27395,174 @@ test("daily signature preview explains why official approval is blocked while an
     .toContainText("توجد مسودة توزيع مفتوحة أو محفوظة");
   expect(calls.filter(call=>call.action==="save_state")).toHaveLength(0);
   await popup.close();
+});
+
+test("daily signature approval preserves an inactive manager edit draft and commits the previewed assignment", async ({page}) => {
+  test.setTimeout(120000);
+  const payload = buildDutySwapFixture();
+  payload.monitorCountByStageDate = { "grade9|2026/12/20":1, "grade9|2026/12/21":1 };
+  payload.monitorNationalityByStageDate = {};
+  payload.distributionDirty = false;
+  payload.assignments = [
+    {uid:"duty-day-one_c1",inv1Id:"duty-swap-teacher-1",inv2Id:null},
+    {uid:"duty-day-two_c1",inv1Id:"duty-swap-teacher-3",inv2Id:null}
+  ];
+
+  // Reproduce the reported navigation: enter the approved-distribution editor,
+  // return to the official view (leaving a saved inactive edit draft), then open
+  // the viewer print center from the same authenticated admin session.
+  const managerCalls = await openExam(page,{
+    role:"admin",payload,workspaceMode:false,url:APP_URL + "?mode=admin"
+  });
+  await expectExamBootComplete(page);
+  const paused = await page.evaluate(async () => {
+    const opened = await window.ExamDistributionWorkspace.begin("edit");
+    if (!opened) return {opened:false,paused:false};
+    return {opened:true,paused:await window.ExamDistributionWorkspace.pause()};
+  });
+  expect(paused).toEqual({opened:true,paused:true});
+  const savedEnvelope = managerCalls.latestCloudPayload();
+  expect(savedEnvelope?.schemaVersion).toBe(8);
+  expect(savedEnvelope?.officialEditWorkspace?.mode).toBe("edit");
+  const previousDraftUpdatedAt = savedEnvelope.officialEditWorkspace.updatedAt;
+
+  const viewerPage = await page.context().newPage();
+  const calls = await openExam(viewerPage,{
+    role:"admin",payload:savedEnvelope,workspaceMode:false,url:APP_URL + "?mode=viewer"
+  });
+  await expectExamBootComplete(viewerPage);
+  const before = await viewerPage.evaluate(() => ({
+    canApprove:window.ExamDistributionWorkspace.canApplySignaturePreview,
+    hasSavedDraft:window.ExamDistributionWorkspace.hasSavedOfficialEditDraft,
+    revision:window.ExamDistributionWorkspace.revision,
+    version:Number(state.distributionVersion || 0)
+  }));
+  expect(before).toMatchObject({canApprove:true,hasSavedDraft:true});
+
+  const savesBefore = calls.filter(call=>call.action==="save_state").length;
+  await viewerPage.locator("#exam-viewer-print-center-button").click();
+  await expect(viewerPage.locator("#modal-print-center")).toBeVisible();
+  await viewerPage.locator("#official-print-date-mode").selectOption("single");
+  await viewerPage.evaluate(() => window.ExamOfficialPrintCenter.refreshDateOptions());
+  await viewerPage.locator('[data-wa-date="2026/12/20"]').click();
+  const popupPromise = viewerPage.waitForEvent("popup");
+  await viewerPage.locator('[data-official-preview-kind="signature"]').click();
+  const popup = await popupPromise;
+  const slot = popup.locator('[data-sig-field="committee1"][data-sig-sheet="0"][data-sig-index="0"]');
+  await expect(slot).toHaveText("معلم تبديل 1");
+  const editor = popup.locator("#signature-editor");
+  await slot.click();
+  await editor.locator("select[size]").selectOption("id:duty-swap-teacher-9");
+  await editor.getByRole("button",{name:"تطبيق",exact:true}).click();
+  await expect(slot).toHaveText("معلم تبديل 9");
+
+  popup.on("dialog",async dialog=>{
+    if(dialog.type()==="prompt") await dialog.accept("اعتذار مراقب واستبداله بقرار إداري");
+    else if(dialog.type()==="confirm") await dialog.accept();
+    else await dialog.dismiss();
+  });
+  const approval = popup.locator("#signature-approve-official");
+  await expect(approval).toBeVisible();
+  await expect(approval).toBeEnabled();
+  await approval.click();
+  await expect(popup.locator("#signature-edit-status"))
+    .toContainText("تم الاعتماد رسمياً",{timeout:30000});
+
+  const result = await viewerPage.evaluate(stamp => {
+    const envelope = StorageManager.serialize();
+    const assigned = state.assignments.find(item=>item.uid==="duty-day-one_c1");
+    const archived = (envelope.recoveryWorkspaces || []).find(record =>
+      record.workspace?.mode === "edit" &&
+      record.workspace.updatedAt === stamp
+    );
+    return {
+      assignedId:assigned?.inv1?.id || assigned?.inv1Id || null,
+      hasActiveEditDraft:!!envelope.officialEditWorkspace,
+      archivedPreviousDraft:!!archived,
+      recoveryCount:(envelope.recoveryWorkspaces || []).length,
+      activeMode:window.ExamDistributionWorkspace.activeMode
+    };
+  },previousDraftUpdatedAt);
+  expect(result).toMatchObject({
+    assignedId:"duty-swap-teacher-9",
+    hasActiveEditDraft:false,
+    archivedPreviousDraft:true,
+    activeMode:null
+  });
+  expect(calls.filter(call=>call.action==="save_state").length).toBeGreaterThan(savesBefore);
+  await popup.close();
+});
+
+test("print center opens before building only the selected WhatsApp day and reuses cached daily models", async ({page}) => {
+  const payload = buildDutySwapFixture();
+  payload.monitorCountByStageDate = { "grade9|2026/12/20":1, "grade9|2026/12/21":1 };
+  payload.monitorNationalityByStageDate = {};
+  payload.distributionDirty = false;
+  payload.assignments = [
+    {uid:"duty-day-one_c1",inv1Id:"duty-swap-teacher-1",inv2Id:null},
+    {uid:"duty-day-two_c1",inv1Id:"duty-swap-teacher-3",inv2Id:null}
+  ];
+  await openExam(page,{
+    role:"admin",payload,workspaceMode:false,url:APP_URL + "?mode=viewer"
+  });
+  await expectExamBootComplete(page);
+  const startup = await page.evaluate(() => ({
+    dateBuilds:Number(window.__examPrintCenterDiagnostics?.dateContextBuilds || 0),
+    whatsappBuilds:Number(window.__examPrintCenterDiagnostics?.whatsappModelBuilds || 0)
+  }));
+  expect(startup).toEqual({dateBuilds:0,whatsappBuilds:0});
+
+  const openClickTask = await page.evaluate(() => {
+    const button = document.querySelector("#exam-viewer-print-center-button");
+    const started = performance.now();
+    button.click();
+    return {
+      duration:performance.now() - started,
+      dateBuilds:Number(window.__examPrintCenterDiagnostics?.dateContextBuilds || 0),
+      whatsappBuilds:Number(window.__examPrintCenterDiagnostics?.whatsappModelBuilds || 0)
+    };
+  });
+  // The click only reveals the modal shell. No date or WhatsApp data is built
+  // synchronously; hydration is queued after two frames so the shell can paint.
+  expect(openClickTask.duration).toBeLessThan(250);
+  expect(openClickTask.dateBuilds).toBe(0);
+  expect(openClickTask.whatsappBuilds).toBe(0);
+  await expect(page.locator("#modal-print-center")).toBeVisible();
+  await page.waitForFunction(() =>
+    Number(window.__examPrintCenterDiagnostics?.dateContextBuilds || 0) === 1 &&
+    Number(window.__examPrintCenterDiagnostics?.whatsappModelBuilds || 0) === 1 &&
+    document.querySelectorAll('[data-wa-date]').length > 0,
+    null,{timeout:15000}
+  );
+  const afterCenterOpen = await page.evaluate(() => ({
+    whatsappBuilds:Number(window.__examPrintCenterDiagnostics?.whatsappModelBuilds || 0),
+    cachedDays:window.__examPrintCenterDiagnostics?.whatsappModelCacheHits || 0,
+    lastDayBuildMs:Number(window.__examPrintCenterDiagnostics?.lastWhatsAppModelBuildMs || 0),
+    dateHydrationMs:Number(window.__examPrintCenterDiagnostics?.lastCenterDateHydrationMs || 0)
+  }));
+  expect(afterCenterOpen.whatsappBuilds).toBe(1);
+  expect(afterCenterOpen.lastDayBuildMs).toBeGreaterThanOrEqual(0);
+  expect(afterCenterOpen.dateHydrationMs).toBeGreaterThanOrEqual(0);
+  await page.locator('[data-wa-date="2026/12/20"]').click();
+  await page.locator('[data-wa-date="2026/12/21"]').click();
+  await page.locator('[data-wa-date="2026/12/20"]').click();
+  const afterSelections = await page.evaluate(() => ({
+    dateBuilds:Number(window.__examPrintCenterDiagnostics?.dateContextBuilds || 0),
+    dateCacheHits:Number(window.__examPrintCenterDiagnostics?.dateContextCacheHits || 0),
+    whatsappBuilds:Number(window.__examPrintCenterDiagnostics?.whatsappModelBuilds || 0)
+  }));
+  expect(afterSelections.dateBuilds).toBe(1);
+  // Opening builds only the initially selected day; the second day is built
+  // on demand once, and returning to the first day is served from its cache.
+  expect(afterSelections.whatsappBuilds).toBe(2);
+  expect(afterSelections.dateCacheHits).toBeGreaterThan(0);
+  await page.locator('[data-wa-date="2026/12/21"]').click();
+  const repeatedDay = await page.evaluate(() => ({
+    builds:Number(window.__examPrintCenterDiagnostics?.whatsappModelBuilds || 0),
+    hits:Number(window.__examPrintCenterDiagnostics?.whatsappModelCacheHits || 0)
+  }));
+  expect(repeatedDay.builds).toBe(2);
+  expect(repeatedDay.hits).toBeGreaterThan(0);
 });
 
 for (const eligible of [true,false]) {

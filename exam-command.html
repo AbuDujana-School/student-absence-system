@@ -1376,7 +1376,7 @@
 <script src="./exam-command-print-gates.js?v=20261214-unconditional-print-2"></script>
 <script src="./exam-command-signature-exception-plan.js?v=20261227-official-approval-2"></script>
 <script src="./assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1"></script>
-<script src="./exam-command-print-center.js?v=20261228-signature-preview-approval-1"></script>
+<script src="./exam-command-print-center.js?v=20261228-signature-preview-speed-1"></script>
 <script src="./exam-interactive-center.js?v=20261227-center-1"></script>
 <link rel="stylesheet" href="./exam-interactive-center.css?v=20261227-center-1">
 <script>
@@ -3060,7 +3060,25 @@
         return false;
       }
       if (!['new', 'edit'].includes(mode) || examDistributionWorkspace.activeMode) return false;
-      if (isExamWorkspaceStale(getExamWorkspaceForMode(mode))) {
+      // A saved, inactive official-edit draft must not block a one-off signature
+      // preview approval. Preserve it in the recovery archive and start this
+      // transaction from the current official snapshot instead of trying to
+      // resume a manager workspace in viewer mode.
+      const signatureApprovalSavedEditWorkspace = scopedSignatureApproval && mode === 'edit'
+        ? cloneExamSnapshot(examDistributionWorkspace.officialEditWorkspace)
+        : null;
+      const signatureApprovalRecoveryBefore = signatureApprovalSavedEditWorkspace
+        ? cloneExamSnapshot(examDistributionWorkspace.recoveryWorkspaces || [])
+        : null;
+      const signatureApprovalRecoveryDuplicate = signatureApprovalSavedEditWorkspace &&
+        signatureApprovalRecoveryBefore.some(record =>
+          canonicalExamJson(record?.workspace || null) === canonicalExamJson(signatureApprovalSavedEditWorkspace));
+      if (signatureApprovalSavedEditWorkspace && !signatureApprovalRecoveryDuplicate &&
+          signatureApprovalRecoveryBefore.length >= 10) {
+        showToast('أرشيف الاسترداد ممتلئ. لم نستبدل المسودة السابقة ولم نبدأ اعتماداً جديداً حتى لا نفقد أي مسودة محفوظة.', 'warning');
+        return false;
+      }
+      if (isExamWorkspaceStale(getExamWorkspaceForMode(mode)) && !signatureApprovalSavedEditWorkspace) {
         examDistributionWorkspace.opening = true;
         renderExamDistributionWorkspace();
         try {
@@ -3070,7 +3088,9 @@
           renderExamDistributionWorkspace();
         }
       }
-      if (getExamWorkspaceForMode(mode)) return resumeExamDistributionWorkspace(mode);
+      if (getExamWorkspaceForMode(mode) && !signatureApprovalSavedEditWorkspace) {
+        return resumeExamDistributionWorkspace(mode);
+      }
 
       // Drain any pending recovery/migration write before capturing the official
       // base revision. A late empty envelope must never erase a newly opened draft.
@@ -3120,7 +3140,7 @@
         }
         const stamp = new Date().toISOString();
         const officialLedgersAtOpen = getOfficialExamIndependentLedgers();
-        setExamWorkspaceForMode(mode, {
+        const nextWorkspace = {
           mode,
           createdAt: stamp,
           updatedAt: stamp,
@@ -3129,7 +3149,7 @@
           payload: draft,
           independentLedgers:cloneExamIndependentLedgers(officialLedgersAtOpen),
           independentLedgersBase:cloneExamIndependentLedgers(officialLedgersAtOpen)
-        });
+        };
         examDistributionWorkspace.officialSnapshot = cloneExamSnapshot(official);
         // In edit mode, the page is already hydrated from this official
         // snapshot. Reuse that live state only when its persisted representation
@@ -3140,10 +3160,20 @@
           isExamOfficialStateIdentityCurrent();
         if (!canReuseHydratedOfficialState &&
             !StorageManager.hydrateCore(draft, { skipReleaseOptimization: true })) {
-          setExamWorkspaceForMode(mode, null);
-          showToast('تعذر تحميل المسودة؛ بقي التوزيع الرسمي كما هو.', 'error');
+          showToast('تعذر تحميل مسودة اعتماد كشف المراقبة؛ بقي التوزيع الرسمي والمسودة السابقة كما هما.', 'error');
           return false;
         }
+        if (signatureApprovalSavedEditWorkspace) {
+          // Move the previous manager draft to recovery only after the
+          // temporary official snapshot has loaded successfully.
+          examDistributionWorkspace.recoveryWorkspaces = appendExamWorkspaceRecovery(
+            signatureApprovalRecoveryBefore,
+            signatureApprovalSavedEditWorkspace,
+            Number(official.distributionVersion || 0)
+          );
+          setExamWorkspaceForMode('edit', null);
+        }
+        setExamWorkspaceForMode(mode, nextWorkspace);
         examDistributionWorkspace.activeMode = mode;
         const activeLedgerDraft = getActiveExamWorkspace()?.independentLedgers || getOfficialExamIndependentLedgers();
         setLiveExamIndependentLedgers(activeLedgerDraft);
@@ -3158,9 +3188,13 @@
         // actual user edit queues the envelope; no automatic distribution is saved.
         if (!persistExamWorkspaceEnvelope(false)) {
           setExamWorkspaceForMode(mode, null);
+          if (signatureApprovalSavedEditWorkspace) {
+            setExamWorkspaceForMode('edit', signatureApprovalSavedEditWorkspace);
+            examDistributionWorkspace.recoveryWorkspaces = signatureApprovalRecoveryBefore;
+          }
           examDistributionWorkspace.activeMode = null;
           StorageManager.hydrateCore(official, { skipReleaseOptimization: true });
-          showToast('تعذر حفظ بداية المسودة محلياً؛ لم تتغير النسخة الرسمية.', 'error');
+          showToast('تعذر حفظ بداية مسودة اعتماد كشف المراقبة محلياً؛ أُعيدت المسودة السابقة كما كانت ولم تتغير النسخة الرسمية.', 'error');
           return false;
         }
         renderExamDistributionWorkspace();
@@ -3781,8 +3815,7 @@
           examDistributionWorkspace.deleting) {
         return 'هناك عملية إدارية أخرى قيد التنفيذ. انتظر اكتمالها ثم أعد فتح الكشف.';
       }
-      if (examDistributionWorkspace.activeMode != null || examDistributionWorkspace.workspace ||
-          examDistributionWorkspace.officialEditWorkspace) {
+      if (examDistributionWorkspace.activeMode != null) {
         return 'توجد مسودة توزيع مفتوحة أو محفوظة. أغلقها أو عالجها من مساحة تعديل التوزيع أولاً.';
       }
       if (!examDistributionWorkspace.officialSnapshot) {
@@ -4091,6 +4124,10 @@
         return examCloudAccess?.canManage === true &&
           examCloudAccess?.isGeneralAdmin === true &&
           EXAM_CONTROL_IS_PREVIEW !== true;
+      },
+      get hasSavedOfficialEditDraft() {
+        return examDistributionWorkspace.activeMode === null &&
+          !!examDistributionWorkspace.officialEditWorkspace;
       },
       get isDailySignaturePreviewApprovalInProgress() {
         return isExamDailySignaturePreviewApproval() &&

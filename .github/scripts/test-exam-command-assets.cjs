@@ -96,7 +96,7 @@ const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=2026
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261224-floor-monitor-reserve-checklist-1';
 const reserveManagerScriptHref = './exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1';
 const pdfEngineScriptHref = './assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261228-signature-preview-approval-1';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261228-signature-preview-speed-1';
 const signatureExceptionPlanScriptHref = './exam-command-signature-exception-plan.js?v=20261227-official-approval-2';
 const pdfEngine = fs.readFileSync('assets/vendor/html2pdf.bundle.min.js', 'utf8');
 const pdfEngineLicense = fs.readFileSync('assets/vendor/html2pdf.LICENSE', 'utf8');
@@ -125,7 +125,7 @@ assert.ok(officialPrintCenter.includes('if (draft.canShowApproval === true)') &&
   officialPrintCenter.includes('الحفظ الرسمي غير متاح حالياً:') &&
   officialPrintCenter.includes('approvalBlockReason'),
   'The daily signature preview must show the General Admin approval control and explain why it is disabled.');
-assert.ok(officialPrintCenterScriptHref.endsWith('20261228-signature-preview-approval-1') &&
+assert.ok(officialPrintCenterScriptHref.endsWith('20261228-signature-preview-speed-1') &&
   officialPrintCenter.includes("root.addEventListener('touchend',dispatchPrintCenterTouch") &&
   officialPrintCenter.includes("root.addEventListener('pointerup'") &&
   officialPrintCenter.includes("if (officialAction) return;") &&
@@ -610,7 +610,7 @@ assert.ok(html.includes('src="' + interactiveEditorScriptHref + '"'),
 assert.ok(sw.includes("'" + interactiveEditorScriptHref + "'") &&
   sw.includes("'" + officialPrintCenterScriptHref + "'"),
   'The Service Worker must precache the exact versioned editor and print assets loaded by Exam Control');
-assert.match(sw, /const CACHE_NAME = 'abudujana-app-v418';/,
+assert.match(sw, /const CACHE_NAME = 'abudujana-app-v419';/,
   'The app-shell cache must advance when versioned Exam Control assets change');
 assert.ok(html.includes('لجنتين أو أكثر في اليوم نفسه') &&
   html.includes('التوزيع الجديد لا يسمح بهذا الاستثناء'),
@@ -1619,9 +1619,9 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v418['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v419['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v261['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v262['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -2038,7 +2038,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261226-hidden-alerts-i
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v418['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v419['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 
@@ -2152,13 +2152,37 @@ assert.doesNotMatch(officialPrintCenter, /مرجع الاحتساب القياس
   'The official hours sheet must not display internal calculation-reference wording');
 
 
-assert.ok(officialPrintCenter.includes('function printDatesFromControls()') &&
+assert.ok(officialPrintCenter.includes('function printDatesFromControls(availableDates)') &&
+  officialPrintCenter.includes('Array.isArray(availableDates)') &&
+  officialPrintCenter.includes('getPrintCenterDateContext().dates') &&
   officialPrintCenter.includes('كل أيام الاختبارات والمراقبة') &&
   officialPrintCenter.includes('يوم واحد محدد') &&
   officialPrintCenter.includes('من تاريخ إلى تاريخ') &&
   officialPrintCenter.includes('official-print-date-from') &&
   officialPrintCenter.includes('official-print-date-to'),
-  'All five official forms must share all-days, single-day and date-range controls');
+  'All five official forms must share all-days, single-day and date-range controls using the shared official date context');
+const printDateContextSource = officialPrintCenter.slice(
+  officialPrintCenter.indexOf('function getPrintCenterDateContext()'),
+  officialPrintCenter.indexOf('function availableOfficialPrintDates()')
+);
+assert.ok(printDateContextSource.includes('var recordsByDate = new Map()') &&
+  printDateContextSource.includes('var specialByDate = new Map()') &&
+  printDateContextSource.includes('var scheduleByDate = new Map()') &&
+  officialPrintCenter.includes('recordsByDate.get(date)') &&
+  officialPrintCenter.includes('specialByDate.get(date)') &&
+  officialPrintCenter.includes('context.scheduleByDate.get(date)') &&
+  officialPrintCenter.includes('var selectedDate = dateKey(date)') &&
+  officialPrintCenter.includes('whatsappDailyModelFromSnapshot(context.reserveAssignments,context,[selectedDate])'),
+  'The print center must index official records by date and build/cache only the selected WhatsApp day rather than rescanning all exam days');
+const printCenterHydrationSource = officialPrintCenter.slice(
+  officialPrintCenter.indexOf('function schedulePrintCenterHydration()'),
+  officialPrintCenter.indexOf('function openSharedCenter(')
+);
+assert.match(printCenterHydrationSource,
+  /requestAnimationFrame\(function\s*\(\)\s*\{[\s\S]*requestAnimationFrame\(function\s*\(\)\s*\{[\s\S]*setTimeout\(prepareDates,\s*0\)/,
+  'Opening Print Center must allow a visible modal paint before the scheduled date hydration task.');
+assert.match(printCenterHydrationSource, /setTimeout\(prepareDates,\s*32\)/,
+  'Browsers without requestAnimationFrame must retain a deferred hydration fallback.');
 assert.ok(officialPrintCenter.includes('function paperIsLandscape(kind)') &&
   officialPrintCenter.includes("return kind === 'matrix' || kind === 'hours';") &&
   officialPrintCenter.includes('size:A4 '),
@@ -2291,7 +2315,8 @@ assert.ok(officialPrintCenter.includes('var floorMonitors = [], floorGroups = ne
 
 assert.ok(officialPrintCenter.includes('function whatsappDailyDates()') &&
   officialPrintCenter.includes('uniqueDates(Array.isArray(state.examSchedule) ? state.examSchedule : [])') &&
-  officialPrintCenter.includes('var reportDates = whatsappDailyDatesFromSnapshot()') &&
+  officialPrintCenter.includes('var reportDates = context && Array.isArray(context.whatsappDates)') &&
+  officialPrintCenter.includes(': whatsappDailyDatesFromSnapshot()') &&
   !officialPrintCenter.includes('2026/12/20') &&
   !officialPrintCenter.includes('2026/12/30') &&
   officialPrintCenter.includes("'*📋 كشف مراقبي الاختبارات ليوم ' + titleDay + '*'") &&

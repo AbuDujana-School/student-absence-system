@@ -67,6 +67,8 @@
   // not called repeatedly from nested report loops.
   var printBaseRecords = null;
   var printSnapshotCache = null;
+  var printCenterDateContext = null;
+  var printCenterHydrationScheduled = false;
   var previewBuilding = false;
   var printOfficialReadActive = false;
   function withPrintDataSnapshot(callback) {
@@ -3836,27 +3838,104 @@
     return true;
   }
 
-  function availableOfficialPrintDates() {
-    // Print date selectors must cover every official date represented by a
-    // report: exams, special sessions and approved grading-release duties.
-    // Read the same approved snapshot used by the report renderers so a draft
-    // cannot add or remove dates from an official print range.
-    return withPrintDataSnapshot(function () {
+  function printCenterDateContextMatches(context) {
+    if (!context || root.ExamDistributionWorkspace?.activeMode) return false;
+    return context.revision === Number(examCloudRevision || 0) &&
+      context.distributionVersion === Number(state.distributionVersion || 0) &&
+      context.distributionDirty === (state.distributionDirty === true) &&
+      context.schedule === state.examSchedule &&
+      context.assignments === state.assignments &&
+      context.specialCommittee === state.specialCommittee &&
+      context.teachers === state.teachers &&
+      context.floorAssignments === state.floorMonitorAssignments &&
+      context.reserveAssignmentsRef === state.reserveTeacherAssignments &&
+      context.floorLabels === state.floorMonitorSubjectLabels &&
+      context.releaseDecisions === state.gradingReleaseDecisions &&
+      context.releaseSchedule === state.gradingReleaseSchedule &&
+      context.releaseMap === state.releaseMap &&
+      context.examStages === state.examStages;
+  }
+  function getPrintCenterDateContext() {
+    if (printCenterDateContextMatches(printCenterDateContext)) {
+      var diagnostics = root.__examPrintCenterDiagnostics = root.__examPrintCenterDiagnostics || {};
+      diagnostics.dateContextCacheHits = Number(diagnostics.dateContextCacheHits || 0) + 1;
+      return printCenterDateContext;
+    }
+    var startedAt = Date.now();
+    var hadActiveWorkspace = !!root.ExamDistributionWorkspace?.activeMode;
+    var context = withPrintDataSnapshot(function () {
       var records = activeRecords();
       var special = specialCommitteeRecords();
       var correctionDates = approvedCorrectionReleaseRowsForPrint(records)
         .map(function (row) {
           return dateKey(row.releaseDate || row.savedReleaseDate || row.date);
         });
-      return Array.from(new Set(uniqueDates(records).concat(
+      var dates = Array.from(new Set(uniqueDates(records).concat(
         special.map(function (record) { return dateKey(record.date); }),
         correctionDates
       ).filter(Boolean))).sort();
+      var dayByDate = new Map();
+      var recordsByDate = new Map();
+      var specialByDate = new Map();
+      var scheduleByDate = new Map();
+      records.forEach(function (record) {
+        if (!dayByDate.has(record.date)) dayByDate.set(record.date, record.day);
+        if (!recordsByDate.has(record.date)) recordsByDate.set(record.date,[]);
+        recordsByDate.get(record.date).push(record);
+      });
+      special.forEach(function (record) {
+        var key = dateKey(record.date);
+        if (!dayByDate.has(key)) dayByDate.set(key, record.day);
+        if (!specialByDate.has(key)) specialByDate.set(key,[]);
+        specialByDate.get(key).push(record);
+      });
+      (Array.isArray(state.examSchedule) ? state.examSchedule : []).forEach(function (record) {
+        var key = dateKey(record && record.date);
+        if (!key) return;
+        if (!scheduleByDate.has(key)) scheduleByDate.set(key,[]);
+        scheduleByDate.get(key).push(record);
+      });
+      return {
+        records:records,
+        special:special,
+        recordsByDate:recordsByDate,
+        specialByDate:specialByDate,
+        scheduleByDate:scheduleByDate,
+        dates:dates,
+        whatsappDates:whatsappDailyDatesFromSnapshot(),
+        dayByDate:dayByDate,
+        reserveAssignments:Array.isArray(state.reserveTeacherAssignments)
+          ? state.reserveTeacherAssignments.map(function (item) { return Object.assign({},item); })
+          : [],
+        revision:Number(examCloudRevision || 0),
+        distributionVersion:Number(state.distributionVersion || 0),
+        distributionDirty:state.distributionDirty === true,
+        schedule:state.examSchedule,
+        assignments:state.assignments,
+        specialCommittee:state.specialCommittee,
+        teachers:state.teachers,
+        floorAssignments:state.floorMonitorAssignments,
+        reserveAssignmentsRef:state.reserveTeacherAssignments,
+        floorLabels:state.floorMonitorSubjectLabels,
+        releaseDecisions:state.gradingReleaseDecisions,
+        releaseSchedule:state.gradingReleaseSchedule,
+        releaseMap:state.releaseMap,
+        examStages:state.examStages
+      };
     });
+    var diagnostics = root.__examPrintCenterDiagnostics = root.__examPrintCenterDiagnostics || {};
+    diagnostics.dateContextBuilds = Number(diagnostics.dateContextBuilds || 0) + 1;
+    diagnostics.lastDateContextBuildMs = Date.now() - startedAt;
+    if (!hadActiveWorkspace) printCenterDateContext = context;
+    return context;
+  }
+  function availableOfficialPrintDates() {
+    return getPrintCenterDateContext().dates.slice();
   }
 
-  function printDatesFromControls() {
-    var available = availableOfficialPrintDates();
+  function printDatesFromControls(availableDates) {
+    var available = Array.isArray(availableDates)
+      ? availableDates : getPrintCenterDateContext().dates;
     var mode = document.getElementById('official-print-date-mode');
     var selectedMode = mode ? mode.value : 'all';
     if (selectedMode === 'single') {
@@ -3877,14 +3956,14 @@
     if (dates.length === 1) return dayName(dates[0]) + ' ' + displayDate(dates[0]);
     return displayDate(dates[0]) + ' — ' + displayDate(dates[dates.length-1]);
   }
-  function updateDateFilterControls() {
+  function updateDateFilterControls(context) {
     var mode = document.getElementById('official-print-date-mode');
     var selected = mode ? mode.value : 'all';
     var singleWrap = document.getElementById('official-print-date-single-wrap');
     var rangeWrap = document.getElementById('official-print-date-range-wrap');
     if (singleWrap) singleWrap.classList.toggle('hidden',selected !== 'single');
     if (rangeWrap) rangeWrap.classList.toggle('hidden',selected !== 'range');
-    var dates = printDatesFromControls();
+    var dates = printDatesFromControls(context && context.dates);
     var status = document.getElementById('official-print-date-status');
     if (status) status.textContent = dates.length
       ? (selected === 'single'
@@ -3892,15 +3971,16 @@
         : 'سيُطبّق هذا النطاق على المستندات الرسمية: ' + printDateRangeLabel(dates))
       : 'اختر يوماً من الأيام المتاحة أو نطاقاً يحتوي أيام اختبارات أو تفريغ معتمدة.';
   }
-  function renderOfficialPrintSingleDates(preferredDate) {
+  function renderOfficialPrintSingleDates(preferredDate, context) {
     var valueInput = document.getElementById('official-print-date-single');
     var section = document.getElementById('official-print-center-controls');
     if (!valueInput) return;
+    context = context || getPrintCenterDateContext();
     // Single-day printing reuses the actual WhatsApp day choice. The selected
     // print date remains separate, but follows that button only while single
     // mode is active. No WhatsApp message or sharing logic is changed.
-    var available = availableOfficialPrintDates();
-    var choices = whatsappDailyDates().filter(function (date) {
+    var available = context.dates;
+    var choices = context.whatsappDates.filter(function (date) {
       return available.includes(date);
     });
     if (!choices.length) choices = available.slice();
@@ -3926,7 +4006,7 @@
     return calendarDateSpan(scheduledDates);
   }
   function whatsappDailyDates() {
-    return withPrintDataSnapshot(function () { return whatsappDailyDatesFromSnapshot(); });
+    return getPrintCenterDateContext().whatsappDates.slice();
   }
 
   function whatsappClockMinutes(record) {
@@ -3945,31 +4025,68 @@
   // WhatsApp daily rosters are official school outputs just like PDF reports.
   // Read the approved snapshot while an edit/new workspace is active so unsaved
   // floor-monitor changes never leak into messages sent to staff.
-  function whatsappDailyModel() {
-    return withPrintDataSnapshot(function () {
-      var officialReserveAssignments = Array.isArray(state.reserveTeacherAssignments)
-        ? state.reserveTeacherAssignments.map(function (item) { return Object.assign({},item); })
-        : [];
-      return whatsappDailyModelFromSnapshot(officialReserveAssignments);
-    });
+  function whatsappDailyModel(date, sharedContext) {
+    var context = sharedContext || getPrintCenterDateContext();
+    var selectedDate = dateKey(date);
+    // Preserve the exported all-days API for diagnostics and existing callers,
+    // while building and caching each day independently. Normal UI rendering
+    // always passes the selected date and therefore never builds unused days.
+    if (!selectedDate) {
+      return context.whatsappDates.reduce(function (all, day) {
+        return all.concat(whatsappDailyModel(day,context));
+      },[]);
+    }
+    var buildStartedAt = Date.now();
+    var modelsByDate = context.whatsappModelsByDate instanceof Map
+      ? context.whatsappModelsByDate
+      : (context.whatsappModelsByDate = new Map());
+    if (modelsByDate.has(selectedDate)) {
+      var diagnostics = root.__examPrintCenterDiagnostics = root.__examPrintCenterDiagnostics || {};
+      diagnostics.whatsappModelCacheHits = Number(diagnostics.whatsappModelCacheHits || 0) + 1;
+      diagnostics.lastWhatsAppModelCacheHitMs = Date.now() - buildStartedAt;
+      return modelsByDate.get(selectedDate);
+    }
+    var build = function () {
+      return whatsappDailyModelFromSnapshot(context.reserveAssignments,context,[selectedDate]);
+    };
+    var model = root.ExamDistributionWorkspace?.activeMode
+      ? withPrintDataSnapshot(build) : build();
+    modelsByDate.set(selectedDate,model);
+    var diagnostics = root.__examPrintCenterDiagnostics = root.__examPrintCenterDiagnostics || {};
+    diagnostics.whatsappModelBuilds = Number(diagnostics.whatsappModelBuilds || 0) + 1;
+    diagnostics.lastWhatsAppModelBuildMs = Date.now() - buildStartedAt;
+    return model;
   }
 
-  function whatsappDailyModelFromSnapshot(reserveAssignmentsOverride) {
-    var reportDates = whatsappDailyDatesFromSnapshot();
-    var officialDateSet = new Set(reportDates);
-    var records = activeRecords().filter(function (record) {
-      return officialDateSet.has(dateKey(record.date));
-    });
-    var specialSource = specialCommitteeRecords().filter(function (record) {
-      return officialDateSet.has(dateKey(record.date));
-    });
+  function whatsappDailyModelFromSnapshot(reserveAssignmentsOverride, context, dateFilter) {
+    context = context || null;
+    var reportDates = context && Array.isArray(context.whatsappDates)
+      ? context.whatsappDates : whatsappDailyDatesFromSnapshot();
+    if (Array.isArray(dateFilter) && dateFilter.length) {
+      var selectedDates = new Set(dateFilter.map(dateKey).filter(Boolean));
+      reportDates = reportDates.filter(function(date) { return selectedDates.has(date); });
+    }
+    var recordsByDate = context && context.recordsByDate instanceof Map ? context.recordsByDate : null;
+    var specialByDate = context && context.specialByDate instanceof Map ? context.specialByDate : null;
+    var records = recordsByDate ? null :
+      (context && Array.isArray(context.records) ? context.records : activeRecords()).filter(function (record) {
+        return reportDates.includes(dateKey(record.date));
+      });
+    var specialSource = specialByDate ? null :
+      (context && Array.isArray(context.special) ? context.special : specialCommitteeRecords()).filter(function (record) {
+        return reportDates.includes(dateKey(record.date));
+      });
     var assignments = assignmentMap(), maps = mapsForRoster(false);
     var floorSource = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
     var reserveSource = Array.isArray(reserveAssignmentsOverride) ? reserveAssignmentsOverride :
       (Array.isArray(state.reserveTeacherAssignments) ? state.reserveTeacherAssignments : []);
     return reportDates.map(function (date) {
-      var dayRecords = records.filter(function (record) { return record.date === date; });
-      var specialDayRows = specialSource.filter(function (record) { return dateKey(record.date) === date; });
+      var dayRecords = recordsByDate
+        ? (recordsByDate.get(date) || []).slice()
+        : records.filter(function (record) { return record.date === date; });
+      var specialDayRows = specialByDate
+        ? (specialByDate.get(date) || []).slice()
+        : specialSource.filter(function (record) { return dateKey(record.date) === date; });
       var periodMap = new Map();
       dayRecords.sort(function (a,b) {
         var order = {grade9:9,grade10:10,grade11:11,grade12:12};
@@ -4051,10 +4168,12 @@
         var start = whatsappClockMinutes(special);
         var end = timeMinutes(special.end);
         var stageIds = Array.isArray(special.stageIds) ? special.stageIds : [];
-        var matchingExams = activeRecords([date]).concat(
-          (Array.isArray(state.examSchedule) ? state.examSchedule : []).filter(function (exam) {
-            return dateKey(exam.date) === date;
-          })
+        var matchingExams = dayRecords.concat(
+          context && context.scheduleByDate instanceof Map
+            ? (context.scheduleByDate.get(date) || [])
+            : (Array.isArray(state.examSchedule) ? state.examSchedule : []).filter(function (exam) {
+                return dateKey(exam.date) === date;
+              })
         ).filter(function (exam) {
           if (dateKey(exam.date) !== date || !stageIds.includes(String(exam.stageId || ''))) return false;
           var examStart = whatsappClockMinutes(exam), examEnd = timeMinutes(exam.end);
@@ -4234,8 +4353,9 @@
     });
   }
 
-  function whatsappDailyMessage(date) {
-    var model = whatsappDailyModel().find(function (item) { return item.date === dateKey(date); });
+  function whatsappDailyMessage(date, modelOverride) {
+    var model = (Array.isArray(modelOverride) ? modelOverride : whatsappDailyModel(date))
+      .find(function (item) { return item.date === dateKey(date); });
     if (!model) return '';
     // The message is a daily list of approved period rosters only. Committee
     // details, correction notes and reserve labels are intentionally omitted.
@@ -4285,11 +4405,11 @@
     var openButton = section.querySelector('[data-wa-open]');
     var copyButton = section.querySelector('[data-wa-copy]');
     if (!daysHost || !statusHost || !openButton || !copyButton) return;
-    var savedDays = whatsappDailyModel();
-    var savedByDate = new Map(savedDays.map(function (item) { return [item.date, item]; }));
     var dates = whatsappDailyDates();
     var selected = preferredDate || section.dataset.whatsappSelectedDate || '';
     if (!dates.includes(selected)) selected = dates[0] || '';
+    var savedDays = selected ? whatsappDailyModel(selected) : [];
+    var chosen = savedDays[0] || null;
     section.dataset.whatsappSelectedDate = selected;
     var printMode = document.getElementById('official-print-date-mode');
     if (printMode && printMode.value === 'single') {
@@ -4297,14 +4417,13 @@
     }
     daysHost.innerHTML = dates.map(function (date) {
       var active = date === selected;
-      var item = savedByDate.get(date);
       return '<button type="button" data-wa-date="' + esc(date) + '" aria-pressed="' + String(active) +
         '" class="rounded-lg border px-3 py-2 text-xs font-extrabold ' +
         (active ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-slate-300 bg-white text-slate-800') +
         '">' + esc(dayName(date) + ' — ' + displayDate(date)) + '</button>';
     }).join('');
     var chosen = savedByDate.get(selected);
-    var message = chosen ? whatsappDailyMessage(selected) : '';
+    var message = chosen ? whatsappDailyMessage(selected,savedDays) : '';
     var warnings = [];
     if (chosen && chosen.missingSeats.length) {
       warnings.push('تنبيه: توجد مقاعد مراقبة غير مسندة في ' +
@@ -4322,7 +4441,7 @@
   }
 
   function copyWhatsAppDailyMessage(date) {
-    var message = whatsappDailyMessage(date);
+    var message = whatsappDailyMessage(date,whatsappDailyModel(date));
     if (!message) return false;
     var status = document.getElementById('official-whatsapp-status');
     function report(ok) {
@@ -4581,10 +4700,20 @@
     var roster = teacherRoster(false).map(function (person) {
       return {key:person.key,name:person.name};
     });
+    // Build the identity index once; the previous per-seat some()/filter()
+    // scans made name resolution quadratic for large school rosters.
+    var rosterKeys = new Set();
+    var rosterByName = new Map();
+    roster.forEach(function(person) {
+      rosterKeys.add(person.key);
+      var matches = rosterByName.get(person.name) || [];
+      matches.push(person);
+      rosterByName.set(person.name,matches);
+    });
     function nameKey(name, key) {
       if (!name) return '';
-      if (key && (/^id:external:|^id:manual-|^manual:/.test(key) || roster.some(function (person) { return person.key === key; }))) return key;
-      var matches = roster.filter(function (person) { return person.name === name; });
+      if (key && (/^id:external:|^id:manual-|^manual:/.test(key) || rosterKeys.has(key))) return key;
+      var matches = rosterByName.get(name) || [];
       return matches.length === 1 ? matches[0].key : (key || 'manual:' + name);
     }
     signatureHtml(dates,function(date,scope,title,periodId,period,model) {
@@ -4647,6 +4776,7 @@
       officialRevision:root.ExamDistributionWorkspace?.revision ?? null,
       canShowApproval:root.ExamDistributionWorkspace?.canShowSignaturePreviewApproval === true,
       canApproveOfficial:root.ExamDistributionWorkspace?.canApplySignaturePreview === true,
+      approvalPreservesExistingEditDraft:root.ExamDistributionWorkspace?.hasSavedOfficialEditDraft === true,
       approvalBlockReason:val(root.ExamDistributionWorkspace?.signaturePreviewApprovalBlockReason)};
   }
   function signatureDraftHtml(sheets) {
@@ -4784,6 +4914,17 @@
     status.id = 'signature-edit-status'; status.setAttribute('role','status');
     function remember() { undo.push(JSON.stringify(sheets)); if (undo.length > 50) undo.shift(); }
     function restore(value) { sheets.splice.apply(sheets,[0,sheets.length].concat(JSON.parse(value))); }
+    var fitScheduled = false;
+    function scheduleFit() {
+      if (fitScheduled) return;
+      fitScheduled = true;
+      var runFit = function() {
+        fitScheduled = false;
+        fit();
+      };
+      if (typeof popup.requestAnimationFrame === 'function') popup.requestAnimationFrame(runFit);
+      else popup.setTimeout(runFit,0);
+    }
     function render(message, keepMarkup) {
       var index = Number(selected.value || 0);
       if (!keepMarkup) printable.innerHTML = signatureDraftHtml(sheets);
@@ -4796,7 +4937,9 @@
       var heading=toolbar.querySelector('strong');
       if(heading)heading.textContent='كشف المراقبة اليومي — '+sheets.length+' كشف';
       if (message) status.textContent=message;
-      fit();
+      // Batch forced layout after the DOM update so each Apply action does not
+      // synchronously block the popup's input thread while measuring every page.
+      scheduleFit();
     }
     function current() { return sheets[Number(selected.value)]; }
     function dialog(title) {
@@ -5021,6 +5164,9 @@
       approvalButton.title = draft.canApproveOfficial
         ? 'اعتماد رسمي لمدير النظام العام فقط، بعد فحص التعارضات'
         : val(draft.approvalBlockReason || 'الحفظ الرسمي غير متاح حالياً.');
+      if (draft.canApproveOfficial && draft.approvalPreservesExistingEditDraft) {
+        status.textContent = 'توجد مسودة تعديل سابقة محفوظة؛ سيُحتفظ بها في أرشيف الاسترداد قبل اعتماد هذا الكشف، ولن تُستبدل بصمت.';
+      }
     }
     button('تحميل Word المعدّل',toolbar,function(){
       panel.hidden=true;
@@ -5896,9 +6042,9 @@
   }
 
   function refreshDateOptions() {
-    var records = activeRecords();
-    var special = specialCommitteeRecords();
-    var dates = availableOfficialPrintDates();
+    var context = getPrintCenterDateContext();
+    var records = context.records;
+    var dates = context.dates;
     var fields = [
       ['official-print-date-from','من تاريخ'],
       ['official-print-date-to','إلى تاريخ']
@@ -5908,9 +6054,7 @@
       if (!select) return;
       var current = select.value;
       select.innerHTML = '<option value="">'+pair[1]+'</option>' + dates.map(function (date) {
-        var item = records.find(function (x) { return x.date === date; }) ||
-          special.find(function (x) { return dateKey(x.date) === date; });
-        return '<option value="'+esc(date)+'">'+esc(dayName(date,item&&item.day)+' '+displayDate(date))+'</option>';
+        return '<option value="'+esc(date)+'">'+esc(dayName(date,context.dayByDate.get(date))+' '+displayDate(date))+'</option>';
       }).join('');
       if (dates.includes(current)) select.value = current;
     });
@@ -5922,8 +6066,9 @@
       var single = document.getElementById('official-print-date-single');
       if (single && !dates.includes(single.value)) single.value = dates[0];
     }
-    renderOfficialPrintSingleDates();
-    updateDateFilterControls();
+    renderOfficialPrintSingleDates(null,context);
+    updateDateFilterControls(context);
+    return dates.slice();
   }
   function isAuthenticatedViewer() {
     return typeof EXAM_COMMITTEES_VIEWER_MODE !== 'undefined' &&
@@ -5975,6 +6120,53 @@
     openSharedCenter(true);
   }
 
+  function schedulePrintCenterHydration() {
+    if (printCenterHydrationScheduled) return;
+    var modal = document.getElementById('modal-print-center');
+    if (!modal || modal.classList.contains('hidden')) return;
+    printCenterHydrationScheduled = true;
+    var prepareDates = function () {
+      printCenterHydrationScheduled = false;
+      if (!modal || modal.classList.contains('hidden')) return;
+      var status = document.getElementById('official-print-date-status');
+      if (status) status.textContent = 'جار تجهيز تواريخ المستندات الرسمية…';
+      var startedAt = Date.now();
+      safeRefreshDateOptions();
+      var diagnostics = root.__examPrintCenterDiagnostics = root.__examPrintCenterDiagnostics || {};
+      diagnostics.lastCenterDateHydrationMs = Date.now() - startedAt;
+      var prepareWhatsApp = function () {
+        if (!modal || modal.classList.contains('hidden')) return;
+        try {
+          renderWhatsAppDailyControls();
+          diagnostics.lastWhatsAppHydrationAt = Date.now();
+        } catch (error) {
+          var whatsappStatus = document.getElementById('official-whatsapp-status');
+          if (whatsappStatus) whatsappStatus.textContent =
+            'تعذر تجهيز أدوات واتساب؛ تبقى المعاينة والطباعة متاحتين.';
+          diagnostics.whatsappRenderError = String(error && error.message || error);
+        }
+      };
+      if (typeof root.requestIdleCallback === 'function') {
+        root.requestIdleCallback(prepareWhatsApp,{timeout:900});
+      } else {
+        root.setTimeout(prepareWhatsApp,120);
+      }
+    };
+    if (typeof root.requestAnimationFrame === 'function') {
+      // requestAnimationFrame runs before paint. Queue the heavy date-context
+      // build as a separate task so the modal shell gets one visible frame first.
+      root.requestAnimationFrame(function () {
+        // One paint occurs between these frames; the second frame then queues
+        // the data work for a later task instead of blocking the first display.
+        root.requestAnimationFrame(function () {
+          root.setTimeout(prepareDates,0);
+        });
+      });
+    } else {
+      root.setTimeout(prepareDates,32);
+    }
+  }
+
   function openSharedCenter(useAllDates) {
     // Opening is read-only. Keep the authorization decision explicit.
     var stateReady = typeof state !== 'undefined' && !!state;
@@ -6004,11 +6196,13 @@
       var dateMode = document.getElementById('official-print-date-mode');
       if (dateMode) dateMode.value = 'all';
     }
-    safeRefreshDateOptions();
     if (modal) {
       modal.classList.remove('hidden');
       modal.style.setProperty('display','flex','important');
     }
+    // Paint the center shell first. Official dates and optional WhatsApp
+    // rosters are hydrated afterward, outside the click's blocking task.
+    schedulePrintCenterHydration();
     root.__examPrintCenterViewerDebug.opened = !!modal && !modal.classList.contains('hidden');
     root.__examPrintCenterViewerDebug.display = modal ? getComputedStyle(modal).display : '';
     return !!modal && !modal.classList.contains('hidden');
@@ -6085,7 +6279,8 @@
         }
         var openButton = event.target.closest('[data-wa-open]');
         if (openButton && !openButton.disabled) {
-          var message = whatsappDailyMessage(section.dataset.whatsappSelectedDate || '');
+          var selectedDate = section.dataset.whatsappSelectedDate || '';
+          var message = whatsappDailyMessage(selectedDate,whatsappDailyModel(selectedDate));
           if (message) root.open('https://wa.me/?text=' + encodeURIComponent(message),'_blank');
         }
       });
@@ -6136,16 +6331,8 @@
           notify('تعذر تنفيذ أمر المعاينة أو الطباعة: ' + String(error && error.message || error), 'error');
         }
       });
-      // WhatsApp is optional: failure to render it must not disable official
-      // preview and print actions.
-      try {
-        renderWhatsAppDailyControls();
-      } catch (error) {
-        var whatsappStatus = document.getElementById('official-whatsapp-status');
-        if (whatsappStatus) whatsappStatus.textContent = 'تعذر تجهيز أدوات واتساب؛ تبقى المعاينة والطباعة متاحتين.';
-        root.__examPrintCenterDiagnostics = root.__examPrintCenterDiagnostics || {};
-        root.__examPrintCenterDiagnostics.whatsappRenderError = String(error && error.message || error);
-      }
+      // WhatsApp is optional and potentially expensive. It is prepared lazily
+      // after the print-center shell becomes visible, not during app startup.
     }
     var viewerActions = document.querySelector('#exam-viewer-root .exam-viewer-header .flex.flex-wrap.items-center.gap-2');
     if (viewerActions && !document.getElementById('exam-viewer-print-center-button')) {
@@ -6218,7 +6405,7 @@
         }
         if (openButton) {
           if (openButton.disabled) return true;
-          var message = whatsappDailyMessage(selectedDate);
+          var message = whatsappDailyMessage(selectedDate,whatsappDailyModel(selectedDate));
           if (message) {
             var opened = root.open('https://wa.me/?text=' + encodeURIComponent(message), '_blank');
             if (!opened) notify('منع المتصفح فتح واتساب. استخدم «نسخ الرسالة» ثم افتح واتساب يدوياً.', 'error');
@@ -6350,7 +6537,10 @@
       handleViewerPrintClick(event);
     },true);
     document.getElementById('btn-print-menu')?.addEventListener('click',function () {
-      root.setTimeout(safeRefreshDateOptions,0);
+      root.setTimeout(function () {
+        var modal = document.getElementById('modal-print-center');
+        if (modal && !modal.classList.contains('hidden')) schedulePrintCenterHydration();
+      },0);
     });
     // All core event routes are now installed. Render the optional control
     // surface afterward and keep its errors from preventing future actions.
@@ -6361,7 +6551,6 @@
       root.__examPrintCenterDiagnostics.injectError = String(error && error.message || error);
       notify('تعذر تجهيز بعض عناصر مركز الطباعة؛ أعد فتح المركز بعد اكتمال تحميل البيانات.','error');
     }
-    safeRefreshDateOptions();
     root.__examPrintCenterDiagnostics = Object.assign(root.__examPrintCenterDiagnostics || {}, {
       initialized:true,
       eventRoutesReady:true,

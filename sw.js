@@ -1,7 +1,7 @@
 // 2026-12-28: allow General Admin to approve daily signature edits from viewer-route print preview.
 // 2026-12-23: refresh the exam command shell for reserve specialty labels and period-based floor monitors.
 // 2026-12-15: remove the two legacy general reports; retain the five independent official print outputs.
-const CACHE_NAME = 'abudujana-app-v418';
+const CACHE_NAME = 'abudujana-app-v419';
 const APP_SHELL = [
   './',
   './index.html',
@@ -33,7 +33,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-viewer.js?v=20261216-committee-overrides-1',
   './exam-command-reports.js?v=20261218-grade12-paid-print-1',
   './assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1',
-  './exam-command-print-center.js?v=20261228-signature-preview-approval-1',
+  './exam-command-print-center.js?v=20261228-signature-preview-speed-1',
   './assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-500-normal.woff2?v=20261218-noto-local-1',
   './assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-600-normal.woff2?v=20261218-noto-local-1',
   './assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-700-normal.woff2?v=20261218-noto-local-1',
@@ -61,7 +61,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1',
   './exam-command-special-committee.js?v=20261228-viewer-signature-approval-1'
 ];
-const RUNTIME_CACHE = 'abudujana-static-v261';
+const RUNTIME_CACHE = 'abudujana-static-v262';
 
 // Keep versioned assets durable across Service Worker releases. Cache.addAll()
 // fetches every URL again even when it is already stored, so only add missing
