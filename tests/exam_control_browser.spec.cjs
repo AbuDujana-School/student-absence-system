@@ -27476,7 +27476,7 @@ test("daily signature approval preserves an inactive manager edit draft and comm
   await popup.close();
 });
 
-test("print center reuses one official snapshot and does not rebuild the WhatsApp model on each date selection", async ({page}) => {
+test("print center opens before building only the selected WhatsApp day and reuses cached daily models", async ({page}) => {
   const payload = buildDutySwapFixture();
   payload.monitorCountByStageDate = { "grade9|2026/12/20":1, "grade9|2026/12/21":1 };
   payload.monitorNationalityByStageDate = {};
@@ -27499,9 +27499,15 @@ test("print center reuses one official snapshot and does not rebuild the WhatsAp
   await expect(page.locator("#modal-print-center")).toBeVisible();
   await page.waitForFunction(() =>
     Number(window.__examPrintCenterDiagnostics?.dateContextBuilds || 0) === 1 &&
-    Number(window.__examPrintCenterDiagnostics?.whatsappModelBuilds || 0) === 1,
+    Number(window.__examPrintCenterDiagnostics?.whatsappModelBuilds || 0) === 1 &&
+    document.querySelectorAll('[data-wa-date]').length > 0,
     null,{timeout:15000}
   );
+  const afterCenterOpen = await page.evaluate(() => ({
+    whatsappBuilds:Number(window.__examPrintCenterDiagnostics?.whatsappModelBuilds || 0),
+    cachedDays:window.__examPrintCenterDiagnostics?.whatsappModelCacheHits || 0
+  }));
+  expect(afterCenterOpen.whatsappBuilds).toBe(1);
   await page.locator('[data-wa-date="2026/12/20"]').click();
   await page.locator('[data-wa-date="2026/12/21"]').click();
   await page.locator('[data-wa-date="2026/12/20"]').click();
@@ -27511,8 +27517,17 @@ test("print center reuses one official snapshot and does not rebuild the WhatsAp
     whatsappBuilds:Number(window.__examPrintCenterDiagnostics?.whatsappModelBuilds || 0)
   }));
   expect(afterSelections.dateBuilds).toBe(1);
-  expect(afterSelections.whatsappBuilds).toBe(1);
+  // Opening builds only the initially selected day; the second day is built
+  // on demand once, and returning to the first day is served from its cache.
+  expect(afterSelections.whatsappBuilds).toBe(2);
   expect(afterSelections.dateCacheHits).toBeGreaterThan(0);
+  await page.locator('[data-wa-date="2026/12/21"]').click();
+  const repeatedDay = await page.evaluate(() => ({
+    builds:Number(window.__examPrintCenterDiagnostics?.whatsappModelBuilds || 0),
+    hits:Number(window.__examPrintCenterDiagnostics?.whatsappModelCacheHits || 0)
+  }));
+  expect(repeatedDay.builds).toBe(2);
+  expect(repeatedDay.hits).toBeGreaterThan(0);
 });
 
 for (const eligible of [true,false]) {
