@@ -2188,10 +2188,7 @@ const ConstraintValidator = {
       const hasAdminDutyOverride = (row, teacherId) =>
         Array.isArray(row?.adminManualDutyOverrideTeacherIds) &&
         row.adminManualDutyOverrideTeacherIds.map(String).includes(String(teacherId || ''));
-      const hasExplicitManualExternalFirstSeat =
-        c.inv1.externalManual === true && c.inv1.externalScope === 'committee-seat';
       if (requiredNationality && !hasAdminDutyOverride(c,c.inv1.id) &&
-          !hasExplicitManualExternalFirstSeat &&
           (c.inv1.nat !== requiredNationality || c.inv1.nationalityNeedsReview === true)) {
         violations.push('يجب أن يكون المراقب الوحيد ' + requiredNationality + ' وفق إعداد المرحلة والتاريخ: ' + c.committeeLabel + ' يوم ' + c.date);
       }
