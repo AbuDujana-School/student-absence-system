@@ -262,3 +262,47 @@ END
 $rollback$;
 
 SELECT 'transaction-safe app sync row-change feed integration checks passed' AS result;
+
+-- Large historical fixture: prove that a recent cursor excludes old metadata
+-- from the index candidate range, without deleting or changing school rows.
+-- All fixture writes are rolled back; no production use.
+BEGIN;
+DO $history_budget$
+DECLARE
+  v_cursor pg_snapshot := pg_current_snapshot();
+  v_old xid8 := ((pg_snapshot_xmin(v_cursor)::text::numeric)-1)::text::xid8;
+  v_all bigint;
+  v_candidates bigint;
+  v_feed jsonb;
+  v_plan json;
+BEGIN
+  INSERT INTO private.app_sync_changes_v2
+    (transaction_id,table_name,operation,record_id,new_class_name,new_record_key)
+  SELECT v_old,'attendance','INSERT',n,'__history_budget__','__history_budget__'||n
+  FROM generate_series(1,20000) n;
+  ANALYZE private.app_sync_changes_v2;
+  SELECT count(*) INTO v_all FROM private.app_sync_changes_v2
+    WHERE new_class_name='__history_budget__';
+  SELECT count(*) INTO v_candidates FROM private.app_sync_changes_v2
+    WHERE transaction_id >= pg_snapshot_xmin(v_cursor)
+      AND new_class_name='__history_budget__';
+  IF v_all <> 20000 OR v_candidates <> 0 THEN
+    RAISE EXCEPTION 'Expected 20,000 historical entries and no eligible candidates, got % / %',v_all,v_candidates;
+  END IF;
+  SELECT public.get_app_sync_change_feed_v2(v_cursor::text,
+    ARRAY[]::text[],ARRAY[]::text[],ARRAY[]::text[],500,true) INTO v_feed;
+  IF (v_feed->>'reset_required')::boolean IS DISTINCT FROM false
+      OR jsonb_array_length(v_feed->'changes') <> 0 THEN
+    RAISE EXCEPTION 'Recent cursor must not return historical entries: %',v_feed;
+  END IF;
+  IF position('c.transaction_id >= pg_snapshot_xmin(v_since_snapshot)' IN
+      pg_get_functiondef('public.get_app_sync_change_feed_v2(text,text[],text[],text[],integer,boolean)'::regprocedure))=0 THEN
+    RAISE EXCEPTION 'The feed reader must expose its safe lower bound to the planner';
+  END IF;
+  -- Diagnostic, not a latency or billing assertion. The actual index condition
+  -- can be inspected in CI even on a small, synthetic database.
+  EXECUTE format('EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) SELECT id FROM private.app_sync_changes_v2 WHERE transaction_id >= %L::xid8 ORDER BY transaction_id,id LIMIT 501',pg_snapshot_xmin(v_cursor)::text) INTO v_plan;
+  RAISE NOTICE 'History budget: % historical rows, % eligible; plan: %',v_all,v_candidates,v_plan;
+END
+$history_budget$;
+ROLLBACK;

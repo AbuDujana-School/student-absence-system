@@ -192,7 +192,12 @@ BEGIN
       c.old_class_name, c.new_class_name,
       c.old_student_name, c.new_student_name, c.changed_at
     FROM private.app_sync_changes_v2 c
-    WHERE (
+    -- All transactions below the prior xmin had already finished at that
+    -- snapshot. Give the transaction_id index an explicit lower bound before
+    -- evaluating the recent-or-previously-active predicate. A delayed commit
+    -- has an ID at or above xmin, so this does not discard late changes.
+    WHERE c.transaction_id >= pg_snapshot_xmin(v_since_snapshot)
+      AND (
         c.transaction_id >= pg_snapshot_xmax(v_since_snapshot)
         OR EXISTS (
           SELECT 1 FROM previous_active p
