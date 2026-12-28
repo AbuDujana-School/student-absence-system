@@ -27158,9 +27158,15 @@ test("daily signature preview editor swaps and adds print-only duties, exports t
   await apply();
   await expect(name(0)).toHaveText("معلم تبديل 10");
   await name(0).click();
-  await editor.locator("select[size]").selectOption("manual-option");
-  await editor.getByLabel("آخر — الاسم اليدوي").fill("مراقب خارجي تجريبي");
+  const manualList = editor.locator("select[size]");
+  await manualList.selectOption("manual-option");
+  await expect(manualList).toHaveValue("manual-option");
+  const manualName = editor.getByLabel("آخر — الاسم اليدوي");
+  await expect(manualName).toBeEnabled();
+  await manualName.fill("مراقب خارجي تجريبي");
+  await expect(manualName).toHaveValue("مراقب خارجي تجريبي");
   await apply();
+  await expect(editor).toBeHidden();
   await expect(name(0)).toHaveText("مراقب خارجي تجريبي");
   await popup.getByRole("button",{name:"إضافة لجنة",exact:true}).click();
   await editor.getByLabel("رقم اللجنة").fill("15");
