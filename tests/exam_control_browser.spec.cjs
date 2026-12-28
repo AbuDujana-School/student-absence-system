@@ -27360,7 +27360,9 @@ test(eligible ? "daily signature preview can approve an ordinary committee chang
     { uid:"duty-day-one_c1", inv1Id:"duty-swap-teacher-1", inv2Id:null },
     { uid:"duty-day-two_c1", inv1Id:"duty-swap-teacher-3", inv2Id:null }
   ];
-  const calls = await openExam(page,{role:"admin",payload,workspaceMode:false});
+  const calls = await openExam(page,{
+    role:"admin",payload,workspaceMode:false,url:APP_URL + "?mode=viewer"
+  });
   await expectExamBootComplete(page);
   const before = await page.evaluate(() => ({
     version:Number(state.distributionVersion || 0),
@@ -27424,6 +27426,11 @@ test(eligible ? "daily signature preview can approve an ordinary committee chang
   expect(result.teacherHours).toBeGreaterThan(0);
   expect(result.hasSlot).toBe(true);
   expect(result.activeMode).toBe(null);
+  // The temporary permission must not remain available after this single approval.
+  const unauthorizedFollowUpEdit = await page.evaluate(() =>
+    window.ExamDistributionWorkspace.begin("edit")
+  );
+  expect(unauthorizedFollowUpEdit).toBe(false);
   expect(calls.filter(call=>call.action==="save_state").length).toBeGreaterThan(savesBefore);
 
   await popup.close();
