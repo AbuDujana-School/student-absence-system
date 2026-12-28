@@ -308,6 +308,11 @@
         !dutyIntervalsDoNotOverlap(first, second)) return null;
     return { first, second };
   }
+  function pageSupportPairGroups(date) {
+    const groups = periodGroupsForDate(date);
+    if (groups.length < 2 || !dutyIntervalsDoNotOverlap(groups[0], groups[1])) return null;
+    return { first:groups[0], second:groups[1] };
+  }
   function isFirstPeriodSupportPair(teacherId, committee, kind) {
     if (!canUseAdminPageDutyExceptions() || !committee || isGrade12DutyCommittee(committee) ||
         committeePeriodOrdinal(committee) !== 2) return false;
