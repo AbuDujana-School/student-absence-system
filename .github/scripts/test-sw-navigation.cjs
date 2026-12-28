@@ -168,7 +168,7 @@ async function navigate(path) {
   const printGatesUrl = scope + './exam-command-print-gates.js?v=20261214-unconditional-print-2';
   const distributionManagerUrl = scope + './exam-command-distribution-manager.js?v=20261228-admin-duty-exceptions-2';
   const movementEngineUrl = scope + './exam-command-assignment-movement-engine.js?v=20261222-cross-duty-rotation-1';
-  const interactiveEditorUrl = scope + './exam-command-interactive-editor.js?v=20261227-interactive-center-1';
+  const interactiveEditorUrl = scope + './exam-command-interactive-editor.js?v=20261228-admin-duty-exceptions-1';
   const floorMonitorManagerUrl = scope + './exam-command-floor-monitor-manager.js?v=20261224-floor-monitor-reserve-checklist-1';
   const reserveManagerUrl = scope + './exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1';
   const runtimeCacheNameMatch = source.match(/const RUNTIME_CACHE = ['\"]([^'\"]+)['\"]/);
