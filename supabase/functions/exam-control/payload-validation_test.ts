@@ -1415,6 +1415,15 @@ Deno.test("validates General-Admin-only correction and per-committee seat except
   const legacyV7 = structuredClone(payload);
   assert(!validExamPayload(legacyV7),
     "Legacy schema-v7 writes cannot introduce a new correction exception marker.");
+  const legacyV7SeatOverride = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  legacyV7SeatOverride.assignments = [{
+    uid:"legacy-v7-single-seat",
+    date:"2026/12/20",
+    inv1:{id:"teacher-1"},
+    dashboardManualOverride:{requiredMonitorCount:1,nationalityOverride:false},
+  }];
+  assert(!validExamPayload(legacyV7SeatOverride),
+    "Legacy schema-v7 writes cannot introduce a new per-committee seat override.");
 });
 
 Deno.test("accepts three or more non-overlapping same-day committees only in approved edit mode", () => {
