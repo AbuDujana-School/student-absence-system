@@ -4126,6 +4126,10 @@
           examCloudAccess?.isGeneralAdmin === true &&
           EXAM_CONTROL_IS_PREVIEW !== true;
       },
+      get hasSavedOfficialEditDraft() {
+        return examDistributionWorkspace.activeMode === null &&
+          !!examDistributionWorkspace.officialEditWorkspace;
+      },
       get isDailySignaturePreviewApprovalInProgress() {
         return isExamDailySignaturePreviewApproval() &&
           examDistributionWorkspace.activeMode === 'edit';
