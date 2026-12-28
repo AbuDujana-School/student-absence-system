@@ -1400,7 +1400,7 @@
   }
 
   function signatureFloorRowMetrics(item, compactReserve) {
-    var fontSize = compactReserve ? 10 : 11.5;
+    var fontSize = compactReserve ? 14 : 11.5;
     var textWidth = compactReserve ? 57 : 117;
     var lines = signatureTextLineCount(item && item.name || '—', textWidth, fontSize, 600);
     // A Grade 10/11 committee row is 17.8mm tall with two equal monitor seats.
