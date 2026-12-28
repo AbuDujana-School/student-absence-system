@@ -3085,6 +3085,7 @@
     }) : [];
     return {
       exams,
+      activeCommittees:canOpen ? schedule : [],
       teachers: canOpen ? teachers.map(teacher => ({
         id:String(teacher.id), name:String(teacher.name || ''), subject:String(teacher.subject || ''),
         subjectKey:floorSubjectKey(teacher.subject),
@@ -3476,8 +3477,11 @@
     const activeFloorPeriodKeys = new Set(context.exams.map(exam => exam.date + '|' + exam.periodId));
     const releaseMap = activeProposal()?.releaseMap || state.coreReleaseMap || state.releaseMap || {};
     const hasCorrectionRelease = teacher => hasTeacherCorrectionRelease(teacher, keyDate, releaseMap);
+    const activeCommittees = Array.isArray(context.activeCommittees)
+      ? context.activeCommittees
+      : (typeof getActiveCommittees === 'function' ? getActiveCommittees() : []);
     const committeeSources = [
-      ...(typeof getActiveCommittees === 'function' ? getActiveCommittees() : []),
+      ...activeCommittees,
       ...(Array.isArray(state.assignments) ? state.assignments : [])
     ];
     const committeeRowsByTeacher = new Map();
@@ -3489,7 +3493,7 @@
       });
     });
     const coreIds = new Set(committeeRowsByTeacher.keys());
-    const floorPairGroups = pageSupportPairGroups(keyDate);
+    const floorPairGroups = pageSupportPairGroups(keyDate, activeCommittees);
     const canUseFirstPeriodFloorPair = teacherId => {
       if (!canUseAdminPageDutyExceptions() || !floorPairGroups ||
           keyPeriod !== periodGroupId(floorPairGroups.first)) return false;
@@ -3844,7 +3848,7 @@
       const own = normalizeTeacherExamSubject(source?.subject || source?.specialization || source?.specialty || '');
       return !!own && periodSubjects.has(own);
     };
-    const reserveGroups = pageSupportPairGroups(keyDate);
+    const reserveGroups = pageSupportPairGroups(keyDate, activeCommittees);
     const reserveFirstPeriodId = reserveGroups ? periodGroupId(reserveGroups.first) : '';
     const reserveSecondPeriodId = reserveGroups ? periodGroupId(reserveGroups.second) : '';
     const committeeDutyRowsByTeacher = new Map();
