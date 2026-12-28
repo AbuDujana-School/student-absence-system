@@ -25,12 +25,18 @@ assert.doesNotMatch(settingsSource, /const hasUnresumedOfficialEditDraft = works
 const payloadValidation = fs.readFileSync('supabase/functions/exam-control/payload-validation.ts', 'utf8');
 assert.match(printCenter, /function whatsappDailyDatesFromSnapshot\(\)[\s\S]*?uniqueDates\(Array\.isArray\(state\.examSchedule\)/,
   'WhatsApp daily dates must derive from the current official exam schedule.');
-assert.match(printCenter, /function whatsappDailyDates\(\)[\s\S]*?withPrintDataSnapshot\(function \(\) \{ return whatsappDailyDatesFromSnapshot\(\); \}\)/,
-  'The WhatsApp date list must restore the approved snapshot before reading the official schedule.');
-assert.match(printCenter, /function whatsappDailyDates\(\)[\s\S]*?withPrintDataSnapshot\(function \(\) \{ return whatsappDailyDatesFromSnapshot\(\); \}\)/,
-  'The displayed WhatsApp date list must be read from the approved official snapshot.');
-assert.match(printCenter, /var reportDates = whatsappDailyDatesFromSnapshot\(\)/,
-  'The WhatsApp model must include every school day in the official date span, even without saved committees.');
+const printDateContextSource = printCenter.slice(
+  printCenter.indexOf('function getPrintCenterDateContext()'),
+  printCenter.indexOf('function availableOfficialPrintDates()')
+);
+assert.match(printDateContextSource, /withPrintDataSnapshot\(function \(\)/);
+assert.match(printDateContextSource, /whatsappDates:whatsappDailyDatesFromSnapshot\(\)/);
+assert.match(printCenter, /function whatsappDailyDates\(\)[\s\S]*?getPrintCenterDateContext\(\)\.whatsappDates\.slice\(\)/,
+  'The WhatsApp date list must reuse the date context built from the approved snapshot before reading the official schedule.');
+assert.match(printCenter, /function whatsappDailyDates\(\)[\s\S]*?getPrintCenterDateContext\(\)\.whatsappDates\.slice\(\)/,
+  'The displayed WhatsApp date list must be read from the approved official snapshot context.');
+assert.match(printCenter, /var reportDates = context && Array\.isArray\(context\.whatsappDates\)[\s\S]*?: whatsappDailyDatesFromSnapshot\(\)/,
+  'The WhatsApp model must include every school day in the official date span, even without saved committees, while reusing the approved context.');
 const whatsappReleaseTokenStart = printCenter.indexOf('var tokens = new Set();', printCenter.indexOf('function whatsappDailyModelFromSnapshot'));
 const whatsappReleaseTokenEnd = printCenter.indexOf('if (!tokens.size) return;', whatsappReleaseTokenStart);
 assert.ok(whatsappReleaseTokenStart >= 0 && whatsappReleaseTokenEnd > whatsappReleaseTokenStart,
