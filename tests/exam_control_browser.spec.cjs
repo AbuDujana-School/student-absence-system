@@ -182,7 +182,31 @@ function mockRebaseIndependentLedgerEnvelope(envelope, officialLedgers, previous
 function mockSaveEnvelopePreservingReserve(requested, current) {
   if (!requested || requested.schemaVersion !== 8) return requested;
   const next = JSON.parse(JSON.stringify(requested));
-  next.reserveTeacherAssignments = JSON.parse(JSON.stringify(reserveRowsFromMockPayload(current)));
+  // Mirror the Edge transaction: promote independent ledgers only from a
+  // saved edit workspace based on the current official ledgers.
+  const currentOfficial = current?.schemaVersion === 8 ? current.officialSnapshot : current;
+  const edit = current?.officialEditWorkspace || (current?.workspace?.mode === 'edit' ? current.workspace : null);
+  const floorBefore = floorLedgerFromMockPayload(current);
+  const currentLedgers = {
+    reserveTeacherAssignments:reserveRowsFromMockPayload(current),
+    floorMonitorAssignments:floorBefore.assignments,
+    floorMonitorSubjectLabels:floorBefore.subjectLabels
+  };
+  const canonical = value => JSON.stringify(value, (key,item) =>
+    item && typeof item === 'object' && !Array.isArray(item)
+      ? Object.fromEntries(Object.keys(item).sort().map(k=>[k,item[k]])) : item);
+  const requestedLedgers = {
+    reserveTeacherAssignments:requested.reserveTeacherAssignments,
+    floorMonitorAssignments:requested.floorMonitorAssignments,
+    floorMonitorSubjectLabels:requested.floorMonitorSubjectLabels
+  };
+  const promote = edit?.independentLedgers && edit?.independentLedgersBase &&
+    canonical(edit.independentLedgersBase) === canonical(currentLedgers) &&
+    canonical(edit.independentLedgers) === canonical(requestedLedgers) &&
+    Number(requested.officialSnapshot?.distributionVersion) === Number(currentOfficial?.distributionVersion || 0) + 1 &&
+    requested.officialEditWorkspace == null && requested.workspace?.mode !== 'edit';
+  next.reserveTeacherAssignments = JSON.parse(JSON.stringify(promote
+    ? requestedLedgers.reserveTeacherAssignments : currentLedgers.reserveTeacherAssignments));
   const requestedHasFloorLedger =
     Object.prototype.hasOwnProperty.call(requested, "floorMonitorAssignments") ||
     Object.prototype.hasOwnProperty.call(requested, "floorMonitorSubjectLabels");
@@ -729,7 +753,12 @@ async function openExam(page, options = {}) {
           revision: 5
         });
       }
-      cloudPayload = mockSaveEnvelopePreservingReserve(body.payload, cloudPayload);
+      const priorOfficial = cloudPayload?.schemaVersion === 8 ? cloudPayload.officialSnapshot : cloudPayload;
+      if (!(options.acknowledgeWithoutOfficialCommit &&
+          body.payload?.schemaVersion === 8 && body.payload.officialEditWorkspace == null &&
+          Number(body.payload.officialSnapshot?.distributionVersion) > Number(priorOfficial?.distributionVersion || 0))) {
+        cloudPayload = mockSaveEnvelopePreservingReserve(body.payload, cloudPayload);
+      }
       cloudRevision = Number(body.expected_revision || cloudRevision) + 1;
       return jsonResponse(route, 200, {
         ok: true,
@@ -3743,12 +3772,24 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   const saveCallsBeforePrint = calls.filter(call => call.action === "save_state").length;
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
-  // The fixture's official schedule spans 20–29 December: eight Oman workdays.
-  // The day buttons cover the complete weekday span; sharing stays disabled
-  // because this fixture has intentionally incomplete saved assignments.
+  // The fixture spans eight Oman workdays. The 20 December assignments
+  // fill every required seat, while 29 December has a missing Grade 12 seat.
+  // A different day's incomplete roster must not block a complete selected day.
   await expect(page.locator("#official-whatsapp-days [data-wa-date]")).toHaveCount(8);
   await expect(page.locator("#official-whatsapp-days")).toContainText("29/12/2026");
+  const completeDay = page.locator('[data-wa-date="2026/12/20"]');
+  const incompleteDay = page.locator('[data-wa-date="2026/12/29"]');
+  await completeDay.click();
+  await expect(completeDay).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("[data-wa-open]")).toBeEnabled();
+  await expect(page.locator("[data-wa-copy]")).toBeEnabled();
+  await incompleteDay.click();
+  await expect(incompleteDay).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#official-whatsapp-status")).toContainText("مقاعد مراقبة غير مسندة");
   await expect(page.locator("[data-wa-open]")).toBeDisabled();
+  await expect(page.locator("[data-wa-copy]")).toBeEnabled();
+  await completeDay.click();
+  await expect(page.locator("[data-wa-open]")).toBeEnabled();
   const result = await page.evaluate(async () => {
     const timetableModel = ExamOfficialPrintCenter.timetableModel();
     const timetable = ExamOfficialPrintCenter.timetableHtml();
@@ -14844,6 +14885,8 @@ test("Exam Control date utilities preserve Oman-local dates and strict time pars
 
 
 test("Grade 12 committees appear in the daily timeline on 29 December by stable stage identity", async ({ page }) => {
+  // The date card must be upcoming, independent of the CI runner's clock.
+  await page.clock.setFixedTime(new Date("2026-12-28T06:00:00.000Z")); // 10:00 in Muscat
   const calls = await openExam(page, { role: "admin", url: APP_URL + "?mode=viewer", payload: EMPTY_EXAM_PAYLOAD });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await page.evaluate(() => {
@@ -27397,7 +27440,8 @@ test("daily signature preview remains blocked while a manager edit workspace is 
   await popup.close();
 });
 
-test("daily signature approval preserves an inactive manager edit draft and commits the previewed assignment", async ({page}) => {
+for (const signatureEntryMode of ["viewer","admin"]) {
+test("daily signature approval preserves an inactive manager edit draft and commits the previewed assignment (" + signatureEntryMode + ")", async ({page}) => {
   test.setTimeout(120000);
   const payload = buildDutySwapFixture();
   payload.monitorCountByStageDate = { "grade9|2026/12/20":1, "grade9|2026/12/21":1 };
@@ -27428,7 +27472,7 @@ test("daily signature approval preserves an inactive manager edit draft and comm
 
   const viewerPage = await page.context().newPage();
   const calls = await openExam(viewerPage,{
-    role:"admin",payload:savedEnvelope,workspaceMode:false,url:APP_URL + "?mode=viewer"
+    role:"admin",payload:savedEnvelope,workspaceMode:false,url:APP_URL + "?mode=" + signatureEntryMode
   });
   await expectExamBootComplete(viewerPage);
   const before = await viewerPage.evaluate(() => ({
@@ -27440,7 +27484,7 @@ test("daily signature approval preserves an inactive manager edit draft and comm
   expect(before).toMatchObject({canApprove:true,hasSavedDraft:true});
 
   const savesBefore = calls.filter(call=>call.action==="save_state").length;
-  await viewerPage.locator("#exam-viewer-print-center-button").click();
+  await viewerPage.locator(signatureEntryMode==="viewer" ? "#exam-viewer-print-center-button" : "#btn-print-menu").click();
   await expect(viewerPage.locator("#modal-print-center")).toBeVisible();
   await viewerPage.locator("#official-print-date-mode").selectOption("single");
   await viewerPage.evaluate(() => window.ExamOfficialPrintCenter.refreshDateOptions());
@@ -27492,6 +27536,7 @@ test("daily signature approval preserves an inactive manager edit draft and comm
   expect(calls.filter(call=>call.action==="save_state").length).toBeGreaterThan(savesBefore);
   await popup.close();
 });
+}
 
 test("print center opens before building only the selected WhatsApp day and reuses cached daily models", async ({page}) => {
   const payload = buildDutySwapFixture();
@@ -28268,5 +28313,67 @@ test("daily signature approval merges seats, counts two periods once per day and
   expect(result).toMatchObject({hours:4,days:1,removed:0,seats:1,stale:false,undo:true,replay:false,
     restored:payload.assignments.map(row=>[row.inv1Id,row.inv2Id])});
   expect(result.newVersion).toBeGreaterThan(result.version);
-  expect(calls.filter(call=>call.action==="get_state")).toHaveLength(reads);
+  // The preview approval needs exactly one authenticated read-back; no polling.
+  expect(calls.filter(call=>call.action==="get_state")).toHaveLength(reads+1);
 });
+
+for (const persists of [true,false]) {
+  test("daily signature approval same-day two-committee swap " + (persists ? "survives server reload" : "rejects false save acknowledgement"), async ({page}) => {
+    test.setTimeout(120000);
+    const payload = buildDutySwapFixture();
+    payload.examStages[0].sections=2;
+    payload.examStages[0].committeeNumbers=[1,2];
+    payload.examSchedule=payload.examSchedule.slice(0,1);
+    payload.monitorCountByStageDate={"grade9|2026/12/20":1};
+    payload.distributionDirty=false;
+    payload.distributionVersion=12;
+    payload.assignments=[
+      {uid:"duty-day-one_c1",inv1Id:"duty-swap-teacher-1",inv2Id:null},
+      {uid:"duty-day-one_c2",inv1Id:"duty-swap-teacher-3",inv2Id:null}
+    ];
+    const calls=await openExam(page,{role:"admin",payload,workspaceMode:false,acknowledgeWithoutOfficialCommit:!persists});
+    await expectExamBootComplete(page);
+    async function openDaily() {
+      await page.locator("#btn-print-menu").click();
+      await page.locator("#official-print-date-mode").selectOption("single");
+      await page.evaluate(()=>window.ExamOfficialPrintCenter.refreshDateOptions());
+      await page.locator('[data-wa-date="2026/12/20"]').click();
+      const opening=page.waitForEvent("popup");
+      await page.locator('[data-official-preview-kind="signature"]').click();
+      return opening;
+    }
+    const popup=await openDaily();
+    const first=popup.locator('[data-sig-field="committee1"][data-sig-sheet="0"][data-sig-index="0"]');
+    const second=popup.locator('[data-sig-field="committee1"][data-sig-sheet="0"][data-sig-index="1"]');
+    await expect(first).toHaveText("معلم تبديل 1");
+    await expect(second).toHaveText("معلم تبديل 3");
+    await first.click();
+    await popup.locator("#signature-editor").locator("select[size]").selectOption("id:duty-swap-teacher-3");
+    await popup.locator("#signature-editor").getByRole("button",{name:"تطبيق",exact:true}).click();
+    await expect(first).toHaveText("معلم تبديل 3");
+    await expect(second).toHaveText("معلم تبديل 1");
+    popup.on("dialog",async dialog=>{
+      if(dialog.type()==="prompt") await dialog.accept("تبديل مراقبين");
+      else if(dialog.type()==="confirm") await dialog.accept();
+      else await dialog.dismiss();
+    });
+    const baseline=calls.length;
+    await popup.locator("#signature-approve-official").click();
+    if(!persists){
+      await expect(popup.locator("#signature-edit-status")).toContainText("لم نجد التعديلات في النسخة الرسمية",{timeout:30000});
+      await expect(popup.locator("#signature-approve-official")).not.toHaveText("تم الاعتماد رسمياً");
+      expect(await page.evaluate(()=>window.ExamDistributionWorkspace.activeMode)).toBe("edit");
+      await popup.close();
+      return;
+    }
+    await expect(popup.locator("#signature-approve-official")).toHaveText("تم الاعتماد رسمياً",{timeout:30000});
+    expect(calls.slice(baseline).some(call=>call.action==="get_state")).toBe(true);
+    await popup.close();
+    await page.reload({waitUntil:"domcontentloaded"});
+    await expectExamBootComplete(page);
+    const reopened=await openDaily();
+    await expect(reopened.locator('[data-sig-field="committee1"][data-sig-sheet="0"][data-sig-index="0"]')).toHaveText("معلم تبديل 3");
+    await expect(reopened.locator('[data-sig-field="committee1"][data-sig-sheet="0"][data-sig-index="1"]')).toHaveText("معلم تبديل 1");
+    await reopened.close();
+  });
+}
