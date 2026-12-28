@@ -2435,6 +2435,7 @@
       dirty:state.distributionDirty, version:state.distributionVersion,
       lastDistributedAt:state.lastDistributedAt
     };
+    const previousHardViolations = new Set((state.lastValidation?.violations || []));
     const target = state.assignments.find(item => String(item.uid) === String(uid));
     if (!target) return false;
     if (setSingle) {
@@ -2451,7 +2452,7 @@
     const isSeatVacancyViolation = message =>
       /^نقص المراقب الأول في /.test(String(message)) || /^نقص مراقبين في /.test(String(message));
     const introduced = (state.lastValidation?.violations || []).filter(message =>
-      !isSeatVacancyViolation(message) && !(oldMeta.dirty && oldMeta.version === state.distributionVersion));
+      !isSeatVacancyViolation(message) && !previousHardViolations.has(message));
     if (introduced.length) {
       state.assignments = oldAssignments;
       state.lockedCommittees = oldLocks;
@@ -2464,9 +2465,13 @@
     }
     const vacancies = state.lastValidation?.missingSecondSeats || [];
     state.lastOptimizationDiagnostics = null;
-    state.distributionDirty = false;
-    state.distributionVersion = Number(state.distributionVersion || 0) + 1;
-    state.lastDistributedAt = SecurityUtils.nowStamp();
+    if (state.lastValidation?.ok === true) {
+      state.distributionDirty = false;
+      state.distributionVersion = Number(state.distributionVersion || 0) + 1;
+      state.lastDistributedAt = SecurityUtils.nowStamp();
+    } else {
+      state.distributionDirty = true;
+    }
     logAudit('استثناء عدد مراقبي لجنة', (target.committeeLabel || target.uid) + ' — ' +
       (setSingle ? 'اعتماد مراقب واحد لهذه اللجنة فقط' : 'استعادة الإعداد الأصلي لهذه اللجنة'));
     saving = true;
