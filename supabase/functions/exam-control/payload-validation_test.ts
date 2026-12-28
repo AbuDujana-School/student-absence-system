@@ -1122,6 +1122,40 @@ Deno.test("delegated managers can edit seats but cannot change administrator-onl
     current, adminOverrideBaseline, removedAdminOverride, 13, 13
   ), "A delegated manager cannot silently remove a General Admin duty-override marker.");
 
+  for (const markerField of [
+    "manualSameDayAssignmentOverrideTeacherIds",
+    "manualCorrectionAfternoonOverrideTeacherIds",
+    "dashboardManualOverride",
+  ]) {
+    const forged = structuredClone(secondSave);
+    if (markerField === "dashboardManualOverride") {
+      forged.workspace!.payload.assignments![0].dashboardManualOverride = {
+        requiredMonitorCount: 1, nationalityOverride: false,
+      };
+    } else {
+      forged.workspace!.payload.assignments![0][markerField] = ["teacher-2"];
+    }
+    assert(!isDelegatedExamWorkspaceSaveAllowed(current, savedWorkspace, forged, 13, 13),
+      "A delegated manager cannot inject a General Admin-only page exception: " + markerField);
+  }
+
+  const pageExceptionBaseline = structuredClone(savedWorkspace);
+  pageExceptionBaseline.mode = "edit";
+  pageExceptionBaseline.payload.assignments![0].manualCorrectionAfternoonOverrideTeacherIds = ["teacher-1"];
+  pageExceptionBaseline.payload.assignments![0].dashboardManualOverride = {
+    requiredMonitorCount: 1, nationalityOverride: false,
+  };
+  pageExceptionBaseline.payload.assignments![0].manualSameDayAssignmentOverrideTeacherIds = ["teacher-1"];
+  const preservedPageException = structuredClone(pageExceptionBaseline);
+  preservedPageException.updatedAt = "2026-12-18T04:02:45.000Z";
+  preservedPageException.payload.assignments![0].inv2Id = "teacher-3";
+  assert(isDelegatedExamWorkspaceSaveAllowed(
+    current, pageExceptionBaseline,
+    { schemaVersion: 8, officialSnapshot: structuredClone(current), workspace: preservedPageException },
+    13, 13
+  ), "A delegated manager may preserve existing General Admin page exceptions unchanged.");
+
+
   const alteredAuditHistory = structuredClone(secondSave);
   alteredAuditHistory.workspace!.payload.auditLog[1].details = "تم تغيير حدث سابق";
   assert(!isDelegatedExamWorkspaceSaveAllowed(current, savedWorkspace, alteredAuditHistory, 13, 13),
