@@ -27495,7 +27495,15 @@ test("print center opens before building only the selected WhatsApp day and reus
   }));
   expect(startup).toEqual({dateBuilds:0,whatsappBuilds:0});
 
-  await page.locator("#exam-viewer-print-center-button").click();
+  const openClickTaskMs = await page.evaluate(() => {
+    const button = document.querySelector("#exam-viewer-print-center-button");
+    const started = performance.now();
+    button.click();
+    return performance.now() - started;
+  });
+  // The click only reveals the modal shell. Date and WhatsApp data preparation
+  // is scheduled after paint and must not block the interaction task.
+  expect(openClickTaskMs).toBeLessThan(250);
   await expect(page.locator("#modal-print-center")).toBeVisible();
   await page.waitForFunction(() =>
     Number(window.__examPrintCenterDiagnostics?.dateContextBuilds || 0) === 1 &&
@@ -27505,9 +27513,13 @@ test("print center opens before building only the selected WhatsApp day and reus
   );
   const afterCenterOpen = await page.evaluate(() => ({
     whatsappBuilds:Number(window.__examPrintCenterDiagnostics?.whatsappModelBuilds || 0),
-    cachedDays:window.__examPrintCenterDiagnostics?.whatsappModelCacheHits || 0
+    cachedDays:window.__examPrintCenterDiagnostics?.whatsappModelCacheHits || 0,
+    lastDayBuildMs:Number(window.__examPrintCenterDiagnostics?.lastWhatsAppModelBuildMs || 0),
+    dateHydrationMs:Number(window.__examPrintCenterDiagnostics?.lastCenterDateHydrationMs || 0)
   }));
   expect(afterCenterOpen.whatsappBuilds).toBe(1);
+  expect(afterCenterOpen.lastDayBuildMs).toBeGreaterThanOrEqual(0);
+  expect(afterCenterOpen.dateHydrationMs).toBeGreaterThanOrEqual(0);
   await page.locator('[data-wa-date="2026/12/20"]').click();
   await page.locator('[data-wa-date="2026/12/21"]').click();
   await page.locator('[data-wa-date="2026/12/20"]').click();
