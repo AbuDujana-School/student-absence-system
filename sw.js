@@ -1,7 +1,7 @@
 // 2026-12-28: refresh scoped admin duty exceptions and compact daily signature duty cells.
 // 2026-12-23: refresh the exam command shell for reserve specialty labels and period-based floor monitors.
 // 2026-12-15: remove the two legacy general reports; retain the five independent official print outputs.
-const CACHE_NAME = 'abudujana-app-v414';
+const CACHE_NAME = 'abudujana-app-v415';
 const APP_SHELL = [
   './',
   './index.html',
@@ -52,7 +52,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-cloud.js?v=20261227-interactive-cache-fix-1',
   './exam-command-print-gates.js?v=20261214-unconditional-print-2',
   './exam-command-signature-exception-plan.js?v=20261227-official-approval-2',
-  './exam-command-distribution-manager.js?v=20261228-admin-duty-exceptions-2',
+  './exam-command-distribution-manager.js?v=20261228-admin-duty-exceptions-3',
   './exam-command-assignment-movement-engine.js?v=20261222-cross-duty-rotation-1',
   './exam-command-interactive-editor.js?v=20261228-admin-duty-exceptions-1',
   './exam-interactive-center.js?v=20261227-center-1',
@@ -61,7 +61,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1',
   './exam-command-special-committee.js?v=20261227-signature-special-approval-3'
 ];
-const RUNTIME_CACHE = 'abudujana-static-v257';
+const RUNTIME_CACHE = 'abudujana-static-v258';
 
 // Keep versioned assets durable across Service Worker releases. Cache.addAll()
 // fetches every URL again even when it is already stored, so only add missing

@@ -353,6 +353,7 @@
     if (!canUseAdminPageDutyExceptions() || !teacher?.id || !committee ||
         isGrade12DutyCommittee(committee) || committeePeriodOrdinal(committee) !== 2) return false;
     const date = dayKey(committee.date), id = String(teacher.id);
+    if (!pageSupportPairGroups(date)) return false;
     const hasOtherCommittee = records().some(item => dayKey(item.date) === date &&
       item.uid !== committee.uid && [item.inv1?.id,item.inv2?.id].some(value => String(value || '') === id));
     const ledgers = getOfficialIndependentLedgerSnapshot();
@@ -2224,6 +2225,26 @@
     return state.assignments;
   }
 
+  // Keep marker membership tied to the actual occupied seat. Removing one
+  // member of a same-day group must not erase the remaining valid group.
+  function clearRemovedSeatExceptionMarkers(rows, target, teacherId) {
+    const id = String(teacherId || '');
+    if (!id) return;
+    for (const field of ['adminManualDutyOverrideTeacherIds',
+      'manualCorrectionAfternoonOverrideTeacherIds','manualSameDayAssignmentOverrideTeacherIds']) {
+      target[field] = (target[field] || []).filter(value => String(value) !== id);
+    }
+    const sameDate = rows.filter(item => dayKey(item.date) === dayKey(target.date));
+    const remaining = sameDate.filter(item =>
+      [item.inv1?.id,item.inv2?.id].some(value => String(value || '') === id));
+    if (remaining.length <= 1) {
+      sameDate.forEach(item => {
+        item.manualSameDayAssignmentOverrideTeacherIds =
+          (item.manualSameDayAssignmentOverrideTeacherIds || []).filter(value => String(value) !== id);
+      });
+    }
+  }
+
   async function saveManualChange(uid, slot, selectedId, externalRecord = null) {
     if (activeProposal()) {
       setStatus('المعاينة الحالية للقراءة فقط. ألغِها قبل إجراء أي تعديل يدوي.', 'warn');
@@ -2241,6 +2262,16 @@
       return;
     }
     if (!externalRecord && (committee[slot]?.id || '') === selectedId) return;
+    const savedSeat = (state.assignments || []).find(item => item.uid === uid) || committee;
+    const previousId = String(committee[slot]?.id || '');
+    if (previousId && !canUseAdminPageDutyExceptions() &&
+        ['adminManualDutyOverrideTeacherIds','manualCorrectionAfternoonOverrideTeacherIds',
+          'manualSameDayAssignmentOverrideTeacherIds'].some(field =>
+          (savedSeat[field] || []).map(String).includes(previousId))) {
+      setStatus('لا يمكن تغيير مقعد مرتبط باستثناء إداري قائم إلا بواسطة مدير النظام.', 'bad');
+      renderManager();
+      return;
+    }
     const selected = externalRecord || (selectedId ? roster().find(item => item.id === selectedId) : null);
     if (slot === 'inv2' && getRequiredMonitorCount(committee) === 1 && (selectedId || externalRecord)) {
       setStatus('هذه اللجنة مضبوطة على مراقب واحد؛ لا يمكن إضافة مراقب ثانٍ.', 'bad');
@@ -2290,18 +2321,7 @@
       ? String(selected.id || '') : '';
     target[slot] = selected ? (selected.externalManual === true ? { ...selected } : toTeacherAssignmentRecord(selected)) : null;
     if (previousAssignedTeacherId && previousAssignedTeacherId !== selectedTeacherId) {
-      target.manualCorrectionAfternoonOverrideTeacherIds =
-        (target.manualCorrectionAfternoonOverrideTeacherIds || []).filter(id => String(id) !== previousAssignedTeacherId);
-      const remainingSameDay = state.assignments.filter(item =>
-        dayKey(item.date) === dayKey(target.date) &&
-        [item.inv1?.id,item.inv2?.id].some(value => String(value || '') === previousAssignedTeacherId));
-      if (remainingSameDay.length <= 1) {
-        state.assignments.forEach(item => {
-          if (dayKey(item.date) !== dayKey(target.date)) return;
-          item.manualSameDayAssignmentOverrideTeacherIds =
-            (item.manualSameDayAssignmentOverrideTeacherIds || []).filter(id => String(id) !== previousAssignedTeacherId);
-        });
-      }
+      clearRemovedSeatExceptionMarkers(state.assignments, target, previousAssignedTeacherId);
     }
     if (selectedTeacherId) {
       const assignedRows = state.assignments.filter(item =>
@@ -2463,10 +2483,18 @@
     const target = state.assignments.find(item => String(item.uid) === String(uid));
     if (!target) return false;
     if (setSingle) {
+      const removedTeacherId = target.inv2?.externalManual !== true ? target.inv2?.id : null;
       target.dashboardManualOverride = { requiredMonitorCount:1, nationalityOverride:false };
+      target.requiredMonitorCount = 1;
       target.inv2 = null;
+      clearRemovedSeatExceptionMarkers(state.assignments, target, removedTeacherId);
     } else {
       delete target.dashboardManualOverride;
+      // Do not fall back to the cached one-seat value when the stage has no
+      // explicit date-specific setting: restore the original stage policy.
+      target.requiredMonitorCount = getRequiredMonitorCount({
+        ...target, requiredMonitorCount:undefined, dashboardManualOverride:null
+      });
     }
     const firstId = target.inv1 && target.inv1.externalManual !== true ? target.inv1.id : null;
     const secondId = target.inv2 && target.inv2.externalManual !== true ? target.inv2.id : null;

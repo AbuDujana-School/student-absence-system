@@ -459,8 +459,8 @@ assert.ok(sw.includes("./exam-command-assignment-movement-engine.js?v=20261222-c
 assert.ok(sw.includes("./exam-command-interactive-editor.js?v=20261228-admin-duty-exceptions-1"));
 assert.match(html, /exam-command-cloud\.js\?v=20261227-interactive-cache-fix-1/);
 assert.ok(sw.includes("./exam-command-cloud.js?v=20261227-interactive-cache-fix-1"));
-assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v414'"));
-assert.ok(sw.includes("const RUNTIME_CACHE = 'abudujana-static-v257'"));
+assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v415'"));
+assert.ok(sw.includes("const RUNTIME_CACHE = 'abudujana-static-v258'"));
 assert.ok(index.includes('content="2026-12-25-idle-request-reduction-8"'));
 assert.ok(index.includes('./sw.js?v=20261225-idle-request-reduction-8'));
 

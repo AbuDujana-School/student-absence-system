@@ -1735,6 +1735,13 @@ test("manual external committee-seat name saves and reloads without a directory 
 
 test("admin can save one monitor on one committee without changing the stage-wide two-seat policy", async ({ page }) => {
   const payload = buildAdminPageDutyExceptionFixture();
+  // The second seat is part of a valid marked, non-overlapping same-day pair.
+  // Reducing to one seat must clean the orphan marker on BOTH committees.
+  payload.assignments[0].inv2Id = "admin-page-monitor-4";
+  for (const row of payload.assignments) {
+    row.manualSameDayAssignmentOverrideTeacherIds = ["admin-page-monitor-4"];
+  }
+  payload.assignments[1].adminManualDutyOverrideTeacherIds = ["admin-page-monitor-4"];
   const calls = await openExam(page,{
     role:"admin",payload,workspaceMode:false,url:APP_URL+"?mode=admin"
   });
@@ -1755,6 +1762,9 @@ test("admin can save one monitor on one committee without changing the stage-wid
     const row=state.assignments.find(item=>item.uid==="admin-page-science-period-two_c1");
     return Number(row?.dashboardManualOverride?.requiredMonitorCount)===1 &&
       !row?.inv2 && getRequiredMonitorCount(row)===1 &&
+      !(row?.adminManualDutyOverrideTeacherIds||[]).includes("admin-page-monitor-4") &&
+      state.assignments.every(item=>!(item.manualSameDayAssignmentOverrideTeacherIds||[]).includes("admin-page-monitor-4")) &&
+      state.assignments.find(item=>item.uid==="admin-page-math-period-one_c1")?.inv2?.id==="admin-page-monitor-4" &&
       Number(state.monitorCountByStageDate?.["grade10|2026/12/20"]||0)===2;
   }),{timeout:20000}).toBe(true);
   expect(calls.filter(call=>call.action==="save_state").length).toBeGreaterThan(0);
@@ -1771,6 +1781,13 @@ test("admin can save one monitor on one committee without changing the stage-wid
     };
   });
   expect(reloaded).toEqual({required:1,dashboardOverride:1,second:null,global:2});
+  const markerAudit = await page.evaluate(() => ({
+    orphan:state.assignments.some(item=>
+      (item.manualSameDayAssignmentOverrideTeacherIds||[]).includes("admin-page-monitor-4") ||
+      (item.adminManualDutyOverrideTeacherIds||[]).includes("admin-page-monitor-4")),
+    otherSeat:state.assignments.find(item=>item.uid==="admin-page-math-period-one_c1")?.inv2?.id
+  }));
+  expect(markerAudit).toEqual({orphan:false,otherSeat:"admin-page-monitor-4"});
 });
 
 test("admin edit can assign a first-period floor monitor to one non-overlapping second-period committee", async ({ page }) => {
