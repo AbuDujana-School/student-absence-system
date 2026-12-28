@@ -4025,11 +4025,18 @@
   // WhatsApp daily rosters are official school outputs just like PDF reports.
   // Read the approved snapshot while an edit/new workspace is active so unsaved
   // floor-monitor changes never leak into messages sent to staff.
-  function whatsappDailyModel(date) {
+  function whatsappDailyModel(date, sharedContext) {
+    var context = sharedContext || getPrintCenterDateContext();
     var selectedDate = dateKey(date);
-    if (!selectedDate) return [];
+    // Preserve the exported all-days API for diagnostics and existing callers,
+    // while building and caching each day independently. Normal UI rendering
+    // always passes the selected date and therefore never builds unused days.
+    if (!selectedDate) {
+      return context.whatsappDates.reduce(function (all, day) {
+        return all.concat(whatsappDailyModel(day,context));
+      },[]);
+    }
     var buildStartedAt = Date.now();
-    var context = getPrintCenterDateContext();
     var modelsByDate = context.whatsappModelsByDate instanceof Map
       ? context.whatsappModelsByDate
       : (context.whatsappModelsByDate = new Map());
