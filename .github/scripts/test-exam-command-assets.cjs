@@ -75,10 +75,10 @@ assert.equal((html.match(/function executePrint\(/g) || []).length, 1,
 assert.ok(html.includes('function downloadRenderedPrintAreaPdf(') && !html.includes('window.print();'),
   'The independent Grade 12 and daily print routes must download local PDF files rather than invoke native printing.');
 
-const stylesheetHref = './exam-command.css?v=20261228-admin-duty-exceptions-1';
+const stylesheetHref = './exam-command.css?v=20261228-admin-duty-exceptions-2';
 const coreScriptHref = './exam-command-core.js?v=20261214-science-directory-1';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
-const rulesScriptHref = './exam-command-rules.js?v=20261228-admin-duty-exceptions-1';
+const rulesScriptHref = './exam-command-rules.js?v=20261228-admin-duty-exceptions-2';
 const viewerScriptHref = './exam-command-viewer.js?v=20261216-committee-overrides-1';
 const reportsScriptHref = './exam-command-reports.js?v=20261218-grade12-paid-print-1';
 const allocationScriptHref = './exam-command-allocation.js?v=20261219-release-independent-fairness-1';
@@ -90,13 +90,13 @@ const managementViewScriptHref = './exam-command-management-view.js?v=20261219-t
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2';
 const cloudScriptHref = './exam-command-cloud.js?v=20261227-interactive-cache-fix-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
-const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261228-admin-duty-exceptions-1';
+const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261228-admin-duty-exceptions-2';
 const movementEngineScriptHref = './exam-command-assignment-movement-engine.js?v=20261222-cross-duty-rotation-1';
 const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261227-interactive-center-1';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261224-floor-monitor-reserve-checklist-1';
 const reserveManagerScriptHref = './exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1';
 const pdfEngineScriptHref = './assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261228-compact-duty-cells-1';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261228-compact-duty-cells-2';
 const signatureExceptionPlanScriptHref = './exam-command-signature-exception-plan.js?v=20261227-official-approval-2';
 const pdfEngine = fs.readFileSync('assets/vendor/html2pdf.bundle.min.js', 'utf8');
 const pdfEngineLicense = fs.readFileSync('assets/vendor/html2pdf.LICENSE', 'utf8');
@@ -109,7 +109,7 @@ assert.ok(html.includes('src="' + signatureExceptionPlanScriptHref + '"') &&
   sw.includes("'" + signatureExceptionPlanScriptHref + "'") &&
   html.indexOf(signatureExceptionPlanScriptHref) < html.indexOf(officialPrintCenterScriptHref),
   'The official signature exception planner must load before the print center and be cached for offline use.');
-assert.ok(officialPrintCenterScriptHref.endsWith('20261228-compact-duty-cells-1') &&
+assert.ok(officialPrintCenterScriptHref.endsWith('20261228-compact-duty-cells-2') &&
   officialPrintCenter.includes("root.addEventListener('touchend',dispatchPrintCenterTouch") &&
   officialPrintCenter.includes("root.addEventListener('pointerup'") &&
   officialPrintCenter.includes("if (officialAction) return;") &&
