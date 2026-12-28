@@ -33,7 +33,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-viewer.js?v=20261216-committee-overrides-1',
   './exam-command-reports.js?v=20261218-grade12-paid-print-1',
   './assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1',
-  './exam-command-print-center.js?v=20261228-compact-duty-cells-2',
+  './exam-command-print-center.js?v=20261228-signature-preview-approval-1',
   './assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-500-normal.woff2?v=20261218-noto-local-1',
   './assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-600-normal.woff2?v=20261218-noto-local-1',
   './assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-700-normal.woff2?v=20261218-noto-local-1',
@@ -61,7 +61,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1',
   './exam-command-special-committee.js?v=20261227-signature-special-approval-3'
 ];
-const RUNTIME_CACHE = 'abudujana-static-v260';
+const RUNTIME_CACHE = 'abudujana-static-v261';
 
 // Keep versioned assets durable across Service Worker releases. Cache.addAll()
 // fetches every URL again even when it is already stored, so only add missing
