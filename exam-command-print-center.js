@@ -4422,7 +4422,6 @@
         (active ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-slate-300 bg-white text-slate-800') +
         '">' + esc(dayName(date) + ' — ' + displayDate(date)) + '</button>';
     }).join('');
-    var chosen = savedByDate.get(selected);
     var message = chosen ? whatsappDailyMessage(selected,savedDays) : '';
     var warnings = [];
     if (chosen && chosen.missingSeats.length) {
