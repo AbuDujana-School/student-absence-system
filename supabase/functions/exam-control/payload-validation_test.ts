@@ -1159,7 +1159,10 @@ Deno.test("delegated managers can edit seats but cannot change administrator-onl
   const externalNameBaseline = structuredClone(externalNameAddition);
   const externalNameEdit = structuredClone(externalNameBaseline);
   externalNameEdit.updatedAt = "2026-12-18T04:02:45.000Z";
-  externalNameEdit.payload.assignments![0].inv1.name = "اسم خارجي معدّل";
+  const externalNameEditAssignment =
+    externalNameEdit.payload.assignments![0] as Record<string, unknown>;
+  const externalNameEditSeat = externalNameEditAssignment.inv1 as Record<string, unknown>;
+  externalNameEditSeat.name = "اسم خارجي معدّل";
   assert(!isDelegatedExamWorkspaceSaveAllowed(
     current, externalNameBaseline,
     {schemaVersion:8,officialSnapshot:structuredClone(current),workspace:externalNameEdit},
@@ -1518,18 +1521,24 @@ Deno.test("validates external committee-seat names without teacher-directory IDs
     "An explicit manual name may persist in the committee JSON without a directory user ID or foreign key.");
 
   const blankName = structuredClone(envelope);
-  blankName.officialSnapshot.assignments![0].inv1.name = "   ";
+  const blankNameAssignment =
+    blankName.officialSnapshot.assignments![0] as Record<string, unknown>;
+  const blankNameSeat = blankNameAssignment.inv1 as Record<string, unknown>;
+  blankNameSeat.name = "   ";
   assert(!validExamPayload(blankName), "An external committee name must not be blank.");
 
   const invalidScope = structuredClone(envelope);
-  invalidScope.officialSnapshot.assignments![0].inv1.externalScope = "teacher-directory";
+  const invalidScopeAssignment =
+    invalidScope.officialSnapshot.assignments![0] as Record<string, unknown>;
+  const invalidScopeSeat = invalidScopeAssignment.inv1 as Record<string, unknown>;
+  invalidScopeSeat.externalScope = "teacher-directory";
   assert(!validExamPayload(invalidScope), "External names must remain explicitly scoped to a committee seat.");
 
   const repeatedId = structuredClone(envelope);
   repeatedId.officialSnapshot.assignments!.push({
     uid:"external-monitor-committee-two",date:"2026/12/20",stageId:"grade10",periodId:"2",
     startMin:660,endMin:780,
-    inv1:{...repeatedId.officialSnapshot.assignments![0].inv1},
+    inv1:{...((repeatedId.officialSnapshot.assignments![0] as Record<string, unknown>).inv1 as Record<string, unknown>)},
   });
   assert(!validExamPayload(repeatedId), "An external seat identity cannot be reused in another committee.");
 });
