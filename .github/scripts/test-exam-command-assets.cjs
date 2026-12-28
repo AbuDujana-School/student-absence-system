@@ -2176,7 +2176,7 @@ assert.ok(printDateContextSource.includes('var recordsByDate = new Map()') &&
   'The print center must index official records by date and build/cache only the selected WhatsApp day rather than rescanning all exam days');
 const printCenterHydrationSource = officialPrintCenter.slice(
   officialPrintCenter.indexOf('function schedulePrintCenterHydration()'),
-  officialPrintCenter.indexOf('function openSharedCenter()')
+  officialPrintCenter.indexOf('function openSharedCenter(')
 );
 assert.match(printCenterHydrationSource,
   /requestAnimationFrame\(function\s*\(\)\s*\{[\s\S]*requestAnimationFrame\(function\s*\(\)\s*\{[\s\S]*setTimeout\(prepareDates,\s*0\)/,
