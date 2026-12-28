@@ -1613,6 +1613,14 @@ Deno.test("rejects page-scoped committee exceptions on serialized Grade 12 rows"
   assert(!validExamPayload(makeEnvelope(dashboardRows)),
     "A page-specific one-seat committee override must not be applied to Grade 12.");
 
+  const adminOverrideRows = [{
+    uid:"paid-exam_c22",date:"2026/12/20",startMin:480,endMin:600,
+    inv1Id:"teacher-1",
+    adminManualDutyOverrideTeacherIds:["teacher-1"],
+  }];
+  assert(!validExamPayload(makeEnvelope(adminOverrideRows)),
+    "The manual floor-duty override marker must not enter the separate Grade 12 workflow.");
+
   const externalId = "external:grade12-paid:inv1:test123";
   const externalRows = [{
     uid:"paid-exam_c22",date:"2026/12/20",startMin:480,endMin:600,
