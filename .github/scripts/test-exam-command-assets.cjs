@@ -2152,13 +2152,15 @@ assert.doesNotMatch(officialPrintCenter, /مرجع الاحتساب القياس
   'The official hours sheet must not display internal calculation-reference wording');
 
 
-assert.ok(officialPrintCenter.includes('function printDatesFromControls()') &&
+assert.ok(officialPrintCenter.includes('function printDatesFromControls(availableDates)') &&
+  officialPrintCenter.includes('Array.isArray(availableDates)') &&
+  officialPrintCenter.includes('getPrintCenterDateContext().dates') &&
   officialPrintCenter.includes('كل أيام الاختبارات والمراقبة') &&
   officialPrintCenter.includes('يوم واحد محدد') &&
   officialPrintCenter.includes('من تاريخ إلى تاريخ') &&
   officialPrintCenter.includes('official-print-date-from') &&
   officialPrintCenter.includes('official-print-date-to'),
-  'All five official forms must share all-days, single-day and date-range controls');
+  'All five official forms must share all-days, single-day and date-range controls using the shared official date context');
 assert.ok(officialPrintCenter.includes('function paperIsLandscape(kind)') &&
   officialPrintCenter.includes("return kind === 'matrix' || kind === 'hours';") &&
   officialPrintCenter.includes('size:A4 '),
