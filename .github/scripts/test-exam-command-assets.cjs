@@ -594,7 +594,7 @@ assert.ok(html.includes('src="' + interactiveEditorScriptHref + '"'),
 assert.ok(sw.includes("'" + interactiveEditorScriptHref + "'") &&
   sw.includes("'" + officialPrintCenterScriptHref + "'"),
   'The Service Worker must precache the exact versioned editor and print assets loaded by Exam Control');
-assert.match(sw, /const CACHE_NAME = 'abudujana-app-v413';/,
+assert.match(sw, /const CACHE_NAME = 'abudujana-app-v414';/,
   'The app-shell cache must advance when versioned Exam Control assets change');
 assert.ok(html.includes('لجنتين أو أكثر في اليوم نفسه') &&
   html.includes('التوزيع الجديد لا يسمح بهذا الاستثناء'),
@@ -832,9 +832,9 @@ assert.ok(officialPrintCenter.includes('signature-duty-grid') &&
   officialPrintCenter.includes('var periodModels = periods.map'),
   'Daily signature PDF must put the exact reserve and floor-monitor headings side by side while keeping each period separate');
 assert.ok(officialPrintCenter.includes('signatureFloorRowMetrics(item,true)') &&
-  officialPrintCenter.includes('.signature-duty-grid .floor-duty-table .floor-name{width:66%!important;padding:.55mm 1mm!important;font-size:10pt!important;'),
+  officialPrintCenter.includes('.signature-duty-grid .floor-duty-table .floor-name{width:68%!important;padding:.5mm 1mm!important;font-family:"Noto Sans Arabic",sans-serif!important;font-size:12.2pt!important;'),
   'Reserve and floor-monitor rows must share the compact measured typography and size');
-assert.ok(officialPrintCenter.includes('Math.max(8.9, lines * (fontSize * 0.35278 * 1.2) + 2.4)') &&
+assert.ok(officialPrintCenter.includes('Math.max(8.9, lines * oneSeatLineHeight + 1)') &&
   officialPrintCenter.includes('var(--sig-duty-row-height,8.9mm)!important') &&
   officialPrintCenter.includes('<th>اسم المعلم</th>'),
   'Reserve and floor rows must match one half-row monitor seat in Grade 10/11 and use the correct reserve heading');
@@ -1600,9 +1600,9 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v413['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v414['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v256['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v257['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -2019,7 +2019,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261226-hidden-alerts-i
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v413['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v414['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 
