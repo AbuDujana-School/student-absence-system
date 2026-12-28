@@ -2161,6 +2161,19 @@ assert.ok(officialPrintCenter.includes('function printDatesFromControls(availabl
   officialPrintCenter.includes('official-print-date-from') &&
   officialPrintCenter.includes('official-print-date-to'),
   'All five official forms must share all-days, single-day and date-range controls using the shared official date context');
+const printDateContextSource = officialPrintCenter.slice(
+  officialPrintCenter.indexOf('function getPrintCenterDateContext()'),
+  officialPrintCenter.indexOf('function availableOfficialPrintDates()')
+);
+assert.ok(printDateContextSource.includes('var recordsByDate = new Map()') &&
+  printDateContextSource.includes('var specialByDate = new Map()') &&
+  printDateContextSource.includes('var scheduleByDate = new Map()') &&
+  officialPrintCenter.includes('recordsByDate.get(date)') &&
+  officialPrintCenter.includes('specialByDate.get(date)') &&
+  officialPrintCenter.includes('context.scheduleByDate.get(date)') &&
+  officialPrintCenter.includes('var selectedDate = dateKey(date)') &&
+  officialPrintCenter.includes('whatsappDailyModelFromSnapshot(context.reserveAssignments,context,[selectedDate])'),
+  'The print center must index official records by date and build/cache only the selected WhatsApp day rather than rescanning all exam days');
 assert.ok(officialPrintCenter.includes('function paperIsLandscape(kind)') &&
   officialPrintCenter.includes("return kind === 'matrix' || kind === 'hours';") &&
   officialPrintCenter.includes('size:A4 '),
