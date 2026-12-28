@@ -3388,8 +3388,29 @@
     const activeFloorPeriodKeys = new Set(context.exams.map(exam => exam.date + '|' + exam.periodId));
     const releaseMap = activeProposal()?.releaseMap || state.coreReleaseMap || state.releaseMap || {};
     const hasCorrectionRelease = teacher => hasTeacherCorrectionRelease(teacher, keyDate, releaseMap);
-    const coreIds = new Set((state.assignments || []).filter(item => dayKey(item.date) === keyDate)
-      .flatMap(item => [item.inv1?.id, item.inv2?.id, item.inv1Id, item.inv2Id]).filter(Boolean).map(String));
+    const committeeSources = [
+      ...(typeof getActiveCommittees === 'function' ? getActiveCommittees() : []),
+      ...(Array.isArray(state.assignments) ? state.assignments : [])
+    ];
+    const committeeRowsByTeacher = new Map();
+    committeeSources.filter(item => dayKey(item?.date) === keyDate).forEach(item => {
+      [item?.inv1?.id,item?.inv2?.id,item?.inv1Id,item?.inv2Id].filter(Boolean).forEach(value => {
+        const id = String(value);
+        if (!committeeRowsByTeacher.has(id)) committeeRowsByTeacher.set(id,new Map());
+        committeeRowsByTeacher.get(id).set(String(item.uid || ''),item);
+      });
+    });
+    const coreIds = new Set(committeeRowsByTeacher.keys());
+    const floorPairGroups = pageSupportPairGroups(keyDate);
+    const canUseFirstPeriodFloorPair = teacherId => {
+      if (!canUseAdminPageDutyExceptions() || !floorPairGroups ||
+          keyPeriod !== periodGroupId(floorPairGroups.first)) return false;
+      const rows = [...(committeeRowsByTeacher.get(String(teacherId))?.values() || [])];
+      return rows.length === 1 &&
+        committeePeriodOrdinal(rows[0],committeeSources) === 2 &&
+        !isGrade12DutyCommittee(rows[0]) &&
+        dutyIntervalsDoNotOverlap(floorPairGroups.first,rows[0]);
+    };
     const specialDutyIds = new Set((window.ExamSpecialCommittee?.getActiveRecords?.() || [])
       .filter(item => dayKey(item.date) === keyDate)
       .flatMap(item => [item.inv1?.id, item.inv2?.id, item.inv1Id, item.inv2Id])
@@ -3420,7 +3441,8 @@
       const repeatAllowed = !previousFloorDays?.size ||
         (hasKnownHours(teacher.hours) && Number(teacher.hours) <= highestHours - 5);
       if (currentGroupIds.has(teacher.id)) return !!source;
-      return source && repeatAllowed && !coreIds.has(teacher.id) &&
+      return source && repeatAllowed &&
+        (!coreIds.has(teacher.id) || canUseFirstPeriodFloorPair(teacher.id)) &&
         !specialDutyIds.has(teacher.id) && !reserveDutyIds.has(teacher.id) &&
         !assignedElsewhere.has(teacher.id) && !hasTeacherDayException(source, keyDate) &&
         !hasCorrectionRelease(source) &&
