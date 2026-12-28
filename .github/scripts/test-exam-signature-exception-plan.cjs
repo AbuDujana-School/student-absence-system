@@ -319,3 +319,65 @@ test('preview removes a correction override when its teacher is replaced',()=>{
   assert.equal(replaced.ok,true);
   assert.deepEqual(replaced.rows[2].manualCorrectionAfternoonOverrideTeacherIds,[]);
 });
+
+
+// Exercise the real workspace commit function with the same-day swap plan.
+// A mocked HTTP success without persisted seats must not be promoted.
+test('signature swap requires verified official read-back before local promotion', async () => {
+  const fs = require('node:fs'), vm = require('node:vm');
+  const source = fs.readFileSync(require('node:path').join(__dirname,'../../exam-command.html'),'utf8');
+  const start = source.indexOf('    async function commitExamDistributionWorkspace(');
+  const end = source.indexOf('    async function switchExamDistributionWorkspace(',start);
+  assert.ok(start >= 0 && end > start);
+  const oldRows = fixtures();
+  const swap = build(oldRows,[change(oldRows[0],'c','b'),change(oldRows[1],'a','d')]);
+  assert.equal(swap.ok,true);
+  const official = {distributionVersion:12,assignments:oldRows};
+  const candidate = {distributionVersion:13,assignments:swap.rows};
+  const ledgers = {reserveTeacherAssignments:[],floorMonitorAssignments:[],floorMonitorSubjectLabels:{}};
+  for (const outcome of ['persisted','stale','unreachable','lost-response','newer-revision']) {
+    const clone = value => JSON.parse(JSON.stringify(value));
+    const workspace = {baseDistributionVersion:12,independentLedgers:ledgers,independentLedgersBase:ledgers};
+    let sent, backup, writes = 0, reads = 0;
+    const context = {
+      examDistributionWorkspace:{activeMode:'edit',officialSnapshot:clone(official),workspace:null,officialEditWorkspace:workspace,recoveryWorkspaces:[]},
+      examCloudAccess:{canManage:true,isGeneralAdmin:true}, EXAM_COMMITTEES_VIEWER_MODE:false,
+      examCloudConflict:false,examCloudSaveTimer:null,examCloudSaving:false,examCloudPendingPayload:null,
+      examCloudRevision:4,examCloudLastError:null,lastDurableExamSnapshot:null,window:{},
+      getActiveExamWorkspace:()=>workspace, cloneExamSnapshot:clone,cloneExamIndependentLedgers:clone,
+      getOfficialExamIndependentLedgers:()=>clone(ledgers),canonicalExamJson:JSON.stringify,
+      StorageManager:{serializeCore:()=>clone(candidate),serialize:()=>({workspace:'recovery'})},
+      examControlRequest:async (action,payload)=>{
+        if(action==='save_state'){
+          writes++;sent=clone(payload.payload);assert.equal(payload.expected_revision,4);
+          if(outcome==='lost-response') throw Error('network timeout');
+          return {ok:true,revision:5};
+        }
+        assert.equal(action,'get_state'); reads++;
+        if(outcome==='unreachable') throw Error('offline');
+        return {revision:outcome==='newer-revision'?6:5,payload:outcome==='stale'
+          ? {...sent,officialSnapshot:official}:sent};
+      },
+      setLiveExamIndependentLedgers:()=>{},captureExamOfficialStateIdentity:()=>{},
+      writeExamLocalCache:()=>true,preserveExamLocalBackup:value=>{backup=value;},
+      setExamCloudStatus:()=>{},renderExamDistributionWorkspace:()=>{}
+    };
+    vm.createContext(context);
+    vm.runInContext(source.slice(start,end),context);
+    const result = await vm.runInContext('commitExamDistributionWorkspace({verifyOfficialReadback:true})',context);
+    assert.equal(writes,1,outcome);assert.equal(reads,1,outcome);
+    const accepted = ['persisted','lost-response'].includes(outcome);
+    assert.equal(result.ok,accepted,outcome);
+    assert.equal(context.examDistributionWorkspace.officialSnapshot.assignments[0].inv1.id,accepted?'c':'a',outcome);
+    assert.equal(context.examDistributionWorkspace.officialSnapshot.assignments[1].inv1.id,accepted?'a':'c',outcome);
+    if(accepted) {
+      assert.equal(context.examCloudRevision,5);
+      assert.equal(context.examDistributionWorkspace.activeMode,null);
+    } else {
+      assert.equal(context.examCloudRevision,4);
+      assert.equal(context.examDistributionWorkspace.activeMode,'edit');
+      assert.ok(backup);
+      assert.equal(context.examCloudConflict,true);
+    }
+  }
+});
