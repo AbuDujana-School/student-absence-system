@@ -3265,7 +3265,7 @@
       }
     }
 
-    async function commitExamDistributionWorkspace() {
+    async function commitExamDistributionWorkspace({verifyOfficialReadback = false} = {}) {
       const committedMode = examDistributionWorkspace.activeMode;
       const activeWorkspace = getActiveExamWorkspace();
       if (!committedMode || !activeWorkspace ||
@@ -3335,18 +3335,39 @@
         floorMonitorAssignments:commitLedgers.floorMonitorAssignments,
         floorMonitorSubjectLabels:commitLedgers.floorMonitorSubjectLabels
       };
+      const commitBaseRevision = Number(examCloudRevision);
+      let acknowledgedRevision = null;
+      let saveError = null;
       try {
         const response = await examControlRequest('save_state', {
-          expected_revision:examCloudRevision, payload:candidate
+          expected_revision:commitBaseRevision, payload:candidate
         });
-        examCloudRevision = Number(response.revision) || examCloudRevision + 1;
+        const revision = Number(response?.revision);
+        if (verifyOfficialReadback && (response?.ok !== true || !Number.isSafeInteger(revision) || revision <= commitBaseRevision)) {
+          throw new Error('لم يرسل الخادم تأكيداً صالحاً للاعتماد.');
+        }
+        acknowledgedRevision = verifyOfficialReadback ? revision : (revision || commitBaseRevision + 1);
       } catch (error) {
+        saveError = error;
+      }
+      if (verifyOfficialReadback || saveError) {
+        // A signature preview must never report success based solely on an
+        // HTTP 200. Verify the actual official snapshot and independent ledgers
+        // through the authenticated gateway before promoting the local draft.
         let readBack = null;
         try { readBack = await examControlRequest('get_state'); } catch (_) {}
-        if (readBack?.payload && canonicalExamJson(readBack.payload) === canonicalExamJson(candidate)) {
-          examCloudRevision = Number(readBack.revision) || examCloudRevision + 1;
+        const revision = Number(readBack?.revision);
+        if (readBack?.payload && Number.isSafeInteger(revision) &&
+            revision > commitBaseRevision &&
+            (acknowledgedRevision === null || revision === acknowledgedRevision) &&
+            canonicalExamJson(readBack.payload) === canonicalExamJson(candidate)) {
+          acknowledgedRevision = revision;
         } else {
-          if (error?.status === 409) examCloudConflict = true;
+          const error = saveError || new Error('لم نجد التعديلات في النسخة الرسمية المقروءة من الخادم. احتُفظ بالمسودة للاسترداد؛ راجع المزامنة قبل إعادة المحاولة.');
+          // An acknowledged or newer revision with nonmatching contents is
+          // not safe to retry over. Preserve the draft and fail closed.
+          if (error?.status === 409 || acknowledgedRevision !== null ||
+              (Number.isSafeInteger(revision) && revision > commitBaseRevision)) examCloudConflict = true;
           examCloudLastError = error;
           preserveExamLocalBackup({
             cacheVersion:1, baseRevision:examCloudRevision, savedAt:new Date().toISOString(),
@@ -3357,6 +3378,7 @@
           return {ok:false,error:error?.message || 'تعذر تأكيد الاعتماد السحابي.'};
         }
       }
+      examCloudRevision = acknowledgedRevision;
       examCloudPendingPayload = null;
       examCloudLastError = null;
       examDistributionWorkspace.officialSnapshot = cloneExamSnapshot(officialCandidate);
@@ -4016,7 +4038,7 @@
       );
       recomputeDerivedState({skipReleaseOptimization:true});
       window.ExamInteractiveAssignmentEditor?.resetState?.();
-      const approved = await approveExamDistributionEditsInternal();
+      const approved = await approveExamDistributionEditsInternal({verifyOfficialReadback:true});
       if (!approved || approved.ok !== true) {
         return {
           ok:false,
@@ -4043,7 +4065,7 @@
         logAudit('تراجع عن اعتماد كشف المراقبة اليومي','إلغاء تعديل الإصدار '+approvedVersion+' — '+payload.reason.trim());
         recomputeDerivedState({skipReleaseOptimization:true});
         window.ExamInteractiveAssignmentEditor?.resetState?.();
-        return approveExamDistributionEditsInternal();
+        return approveExamDistributionEditsInternal({verifyOfficialReadback:true});
       };
       return {
         ok:true,undoApproval,
@@ -5805,7 +5827,7 @@
       return { ok: false, saved: false, reason };
     }
 
-    async function approveExamDistributionEditsInternal() {
+    async function approveExamDistributionEditsInternal(options = {}) {
       if (examDistributionWorkspace.approving) {
         return {ok:false,reason:'approval_in_progress'};
       }
@@ -5813,7 +5835,7 @@
       renderExamDistributionWorkspace();
       window.ExamInteractiveAssignmentEditor?.render?.();
       try {
-        return await approveExamDistributionEditsOnce();
+        return await approveExamDistributionEditsOnce(options);
       } finally {
         examDistributionWorkspace.approving = false;
         renderExamDistributionWorkspace();
@@ -5821,7 +5843,7 @@
       }
     }
 
-    async function approveExamDistributionEditsOnce() {
+    async function approveExamDistributionEditsOnce(options = {}) {
       if (!requireExamManageAccess()) return {ok:false,reason:'no_manage_access'};
       if (examCloudAccess?.isGeneralAdmin !== true || examDistributionWorkspace.activeMode !== 'edit') {
         const reason = 'اعتماد التعديلات متاح داخل وضع تعديل التوزيع المعتمد لمدير النظام العام فقط.';
@@ -6063,7 +6085,7 @@
         captureExamOfficialStateIdentity();
         return {ok:false,reason:'تعذر حفظ نقطة الاسترداد المحلية؛ أُعيدت المقاعد واللجنة الخاصة وسجلات الاحتياط ومراقبي الدور إلى النسخة الرسمية، ولم يُعتمد أي تعديل.'};
       }
-      const committed=await commitExamDistributionWorkspace();
+      const committed=await commitExamDistributionWorkspace(options);
       if(!committed.ok){
         showToast(committed.error || 'تعذر تأكيد الاعتماد؛ بقيت النسخة الرسمية دون تغيير.','error');
         return {ok:false,reason:committed.error};
