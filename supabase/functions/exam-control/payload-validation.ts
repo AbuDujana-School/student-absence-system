@@ -285,7 +285,7 @@ function validManualSameDayCommitteeAssignments(
     }
     const rawDashboardOverride = row.dashboardManualOverride;
     if (rawDashboardOverride !== undefined && rawDashboardOverride !== null) {
-      if (!isPlainObject(rawDashboardOverride) ||
+      if (!allowManualSameDay || !isPlainObject(rawDashboardOverride) ||
           Object.keys(rawDashboardOverride).some(key =>
             key !== "requiredMonitorCount" && key !== "nationalityOverride") ||
           (rawDashboardOverride.requiredMonitorCount !== 1 && rawDashboardOverride.requiredMonitorCount !== 2) ||
