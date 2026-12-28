@@ -3764,19 +3764,44 @@
       };
     }
 
+    function dailySignaturePreviewApprovalBlockReason() {
+      if (examCloudAccess?.canManage !== true || examCloudAccess?.isGeneralAdmin !== true) {
+        return 'اعتماد كشف المراقبة متاح لمدير النظام العام فقط.';
+      }
+      if (EXAM_CONTROL_IS_PREVIEW === true) {
+        return 'لا يمكن اعتماد التعديلات من نسخة معاينة أو عنوان غير الموقع الرسمي.';
+      }
+      if (examCloudConflict === true) {
+        return 'يوجد تعارض في المزامنة السحابية. عالج التعارض أولاً؛ لم يتغير التوزيع الرسمي.';
+      }
+      if (examCloudSaving || examCloudPendingPayload || examCloudSaveTimer || examCloudLastError) {
+        return 'توجد عملية حفظ أو مزامنة لم يكتمل تأكيدها. انتظر اكتمالها ثم افتح الكشف من جديد.';
+      }
+      if (examDistributionWorkspace.opening || examDistributionWorkspace.approving ||
+          examDistributionWorkspace.deleting) {
+        return 'هناك عملية إدارية أخرى قيد التنفيذ. انتظر اكتمالها ثم أعد فتح الكشف.';
+      }
+      if (examDistributionWorkspace.activeMode != null || examDistributionWorkspace.workspace ||
+          examDistributionWorkspace.officialEditWorkspace) {
+        return 'توجد مسودة توزيع مفتوحة أو محفوظة. أغلقها أو عالجها من مساحة تعديل التوزيع أولاً.';
+      }
+      if (!examDistributionWorkspace.officialSnapshot) {
+        return 'لم تكتمل قراءة النسخة الرسمية من الخادم؛ أعد تحميل الكنترول بعد اكتمال المزامنة.';
+      }
+      if (state.distributionDirty === true) {
+        return 'تغير جدول الاختبارات أو دليل المعلمين أو أحد مدخلات التوزيع. راجع المدخلات قبل الاعتماد.';
+      }
+      if (Number(state.distributionVersion || 0) !==
+          Number(examDistributionWorkspace.officialSnapshot.distributionVersion || 0)) {
+        return 'تغير إصدار التوزيع الرسمي منذ تحميل الصفحة. أعد تحميل الكشف قبل الاعتماد.';
+      }
+      if (!isExamOfficialStateIdentityCurrent()) {
+        return 'تغيرت بيانات النسخة الرسمية في هذه الجلسة. أعد تحميل الكنترول لتجنب اعتماد بيانات قديمة.';
+      }
+      return '';
+    }
     function canApplyDailySignaturePreview() {
-      return examCloudAccess?.canManage === true &&
-        examCloudAccess?.isGeneralAdmin === true &&
-        EXAM_CONTROL_IS_PREVIEW !== true &&
-        examCloudConflict !== true &&
-        examDistributionWorkspace.activeMode == null &&
-        !examDistributionWorkspace.workspace &&
-        !examDistributionWorkspace.officialEditWorkspace &&
-        examDistributionWorkspace.approving !== true &&
-        state.distributionDirty !== true &&
-        Number(state.distributionVersion || 0) ===
-          Number(examDistributionWorkspace.officialSnapshot?.distributionVersion || 0) &&
-        isExamOfficialStateIdentityCurrent();
+      return dailySignaturePreviewApprovalBlockReason() === '';
     }
 
     function stageDailySignatureIndependentLedgers(value) {
@@ -4061,6 +4086,14 @@
     window.ExamDistributionWorkspace = {
       get revision() { return Number(examCloudRevision) || 0; },
       get canApplySignaturePreview() { return canApplyDailySignaturePreview(); },
+      get canShowSignaturePreviewApproval() {
+        return examCloudAccess?.canManage === true &&
+          examCloudAccess?.isGeneralAdmin === true &&
+          EXAM_CONTROL_IS_PREVIEW !== true;
+      },
+      get signaturePreviewApprovalBlockReason() {
+        return dailySignaturePreviewApprovalBlockReason();
+      },
       applySignaturePreview: approveDailySignaturePreview,
       stageSignatureIndependentLedgers:stageDailySignatureIndependentLedgers,
       get canApproveOfficialEdit() {
