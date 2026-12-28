@@ -1367,7 +1367,7 @@
 <script src="./exam-command-management-view.js?v=20261219-teacher-release-groups-2"></script>
 <script src="./exam-command-dialog-views.js?v=20261217-cross-day-exchange-2"></script>
 <script src="./exam-command-cloud.js?v=20261227-interactive-cache-fix-1"></script>
-<script src="./exam-command-distribution-manager.js?v=20261228-admin-duty-exceptions-3"></script>
+<script src="./exam-command-distribution-manager.js?v=20261228-admin-duty-exceptions-4"></script>
 <script src="./exam-command-assignment-movement-engine.js?v=20261222-cross-duty-rotation-1"></script>
 <script src="./exam-command-interactive-editor.js?v=20261228-admin-duty-exceptions-1"></script>
 <script src="./exam-command-special-committee.js?v=20261227-signature-special-approval-3"></script>
@@ -5352,7 +5352,37 @@
       return { ok: true, proposal: state.pendingDistributionProposal };
     }
 
-    function getFloorMonitorApprovalViolations(committees, activeSchedule, approvedReleaseMap = null) {
+    // These checks are used only by General Admin approval of an existing
+    // distribution edit. New automatic distributions keep their old rules.
+    function scopedAdminSecondPeriodDuty(committee, teacherId, committees, activeSchedule) {
+      if (examCloudAccess?.canManage !== true || examCloudAccess?.isGeneralAdmin !== true ||
+          EXAM_COMMITTEES_VIEWER_MODE || examCloudConflict ||
+          examDistributionWorkspace.activeMode !== 'edit' || state.pendingDistributionProposal ||
+          isGrade12CommitteeRecord(committee)) return null;
+      const id = String(teacherId || '');
+      const day = value => String(value || '').slice(0, 10).replace(/-/g, '/');
+      const date = day(committee?.date);
+      if (!id || !date) return null;
+      const own = (Array.isArray(committees) ? committees : []).filter(row =>
+        day(row.date) === date && [row.inv1?.id,row.inv2?.id].some(value => String(value || '') === id));
+      if (own.length !== 1 || String(own[0].uid) !== String(committee.uid)) return null;
+      const groups = getExamPeriodGroups((Array.isArray(activeSchedule) ? activeSchedule : []).filter(row =>
+        day(row.date) === date && !isGrade12CommitteeRecord(row))).slice().sort((a,b) => a.startMin-b.startMin);
+      const [first, second] = groups;
+      if (!first || !second || !first.periodId || !second.periodId ||
+          ![first.startMin,first.endMin,second.startMin,second.endMin].every(Number.isFinite) ||
+          first.endMin <= first.startMin || second.endMin <= second.startMin ||
+          first.endMin > second.startMin || String(getExamPeriodId(committee)) !== String(second.periodId) ||
+          Number(committee.startMin) < second.startMin || Number(committee.endMin) > second.endMin ||
+          Number(committee.endMin) <= Number(committee.startMin) ||
+          window.ExamSpecialCommittee?.hasTeacherDutyOnDate?.(id,date)) return null;
+      const forTeacher = rows => (Array.isArray(rows) ? rows : []).filter(row =>
+        row.manualOnly !== true && day(row.date) === date && String(row.teacherId || '') === id);
+      return {firstPeriodId:String(first.periodId),floor:forTeacher(state.floorMonitorAssignments),
+        reserve:forTeacher(state.reserveTeacherAssignments)};
+    }
+
+    function getFloorMonitorApprovalViolations(committees, activeSchedule, approvedReleaseMap = null, allowPageDutyExceptions = false) {
       if (typeof ConstraintValidator.createFloorMonitorConflictChecker !== 'function') {
         return ['تعذر التحقق من سجلات مراقبة الدور؛ أوقفنا الاعتماد حفاظاً على سلامة التوزيع.'];
       }
@@ -5423,7 +5453,11 @@
           person?.id && person.externalManual !== true
         ).forEach(person => {
           if (hasFloorDuty(person, committee) && !hasAdminDutyOverride(committee,person.id)) {
-            conflicts.push('المعلم ' + (person.name || person.id) +
+            const scoped = allowPageDutyExceptions
+              ? scopedAdminSecondPeriodDuty(committee,person.id,committees,activeSchedule) : null;
+            const permittedPair = scoped && scoped.floor.length === 1 && scoped.reserve.length === 0 &&
+              String(scoped.floor[0].periodId || '') === scoped.firstPeriodId;
+            if (!permittedPair) conflicts.push('المعلم ' + (person.name || person.id) +
               ' مكلف بمراقبة الدور في تاريخ ' + committee.date +
               ' ولا يجوز إسناده إلى لجنة مراقبة في اليوم نفسه.');
           }
@@ -5432,7 +5466,7 @@
       return [...new Set(conflicts)];
     }
 
-    function getInteractiveAssignmentApprovalViolations(committees, activeSchedule, releaseMap) {
+    function getInteractiveAssignmentApprovalViolations(committees, activeSchedule, releaseMap, allowPageDutyExceptions = false) {
       const roster = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])];
       const byId = new Map(roster.map(teacher => [String(teacher?.id || ''), teacher]));
       const violations = [];
@@ -5467,7 +5501,12 @@
           if (ConstraintValidator.isExcused(teacher, committee.date)) {
             violations.push('المعلم ' + teacherName + ' لديه استثناء مراقبة بتاريخ ' + committee.date + '.');
           }
-          if (!overridden &&
+          const correctionMarker = Array.isArray(committee.manualCorrectionAfternoonOverrideTeacherIds) &&
+            committee.manualCorrectionAfternoonOverrideTeacherIds.map(String).includes(String(teacher.id));
+          const scoped = allowPageDutyExceptions && correctionMarker
+            ? scopedAdminSecondPeriodDuty(committee,teacher.id,committees,activeSchedule) : null;
+          const permittedCorrection = scoped && scoped.floor.length === 0 && scoped.reserve.length === 0;
+          if (!overridden && !permittedCorrection &&
               ConstraintValidator.isGradingReleaseDay(teacher, committee.date, resolvedReleaseMap)) {
             violations.push('ممنوع تكليف ' + teacherName + ' بالمراقبة في يوم تصحيح مادته: ' + committee.date + '.');
           }
@@ -5867,8 +5906,8 @@
         return {ok:false,reason,validation};
       }
       const independentAssignmentViolations = [
-        ...getFloorMonitorApprovalViolations(committees, active, release.releaseMap),
-        ...getInteractiveAssignmentApprovalViolations(committees, active, release.releaseMap)
+        ...getFloorMonitorApprovalViolations(committees, active, release.releaseMap, true),
+        ...getInteractiveAssignmentApprovalViolations(committees, active, release.releaseMap, true)
       ];
       if(independentAssignmentViolations.length){
         const reason=[...new Set(independentAssignmentViolations)].slice(0,6).join('؛ ');
@@ -5890,6 +5929,8 @@
           inv2Manual:item?.inv2?.externalManual === true ? item.inv2 : (item?.inv2Manual || null),
           manualSameDayAssignmentOverrideTeacherIds:Array.isArray(item?.manualSameDayAssignmentOverrideTeacherIds)
             ? [...item.manualSameDayAssignmentOverrideTeacherIds].map(String).sort() : [],
+          manualCorrectionAfternoonOverrideTeacherIds:Array.isArray(item?.manualCorrectionAfternoonOverrideTeacherIds)
+            ? [...item.manualCorrectionAfternoonOverrideTeacherIds].map(String).sort() : [],
           adminManualDutyOverrideTeacherIds:Array.isArray(item?.adminManualDutyOverrideTeacherIds)
             ? [...item.adminManualDutyOverrideTeacherIds].map(String).sort() : [],
           dashboardManualOverride:item?.dashboardManualOverride || null

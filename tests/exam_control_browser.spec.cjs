@@ -1648,6 +1648,13 @@ test("admin edit permits and persists one monitor across two non-overlapping per
     };
   });
   expect(reloaded).toEqual({count:2,markers:true,validation:null});
+  await page.evaluate(() => window.openExamDistributionManager("workspace"));
+  await expect(page.locator("#exam-workspace-approve-edit")).toBeEnabled();
+  await page.locator("#exam-workspace-approve-edit").click();
+  await expect.poll(() => page.evaluate(() => window.ExamDistributionWorkspace.activeMode),
+    {timeout:20000}).toBeNull();
+  const official = calls.latestCloudPayload()?.officialSnapshot;
+  expect(official?.assignments?.filter(row=>row.inv1Id==="admin-page-monitor-1")).toHaveLength(2);
 });
 
 test("admin edit allows morning correction release with a second-period committee and persists its narrow marker", async ({ page }) => {
@@ -1692,6 +1699,14 @@ test("admin edit allows morning correction release with a second-period committe
     };
   });
   expect(reloaded).toEqual({name:"معلم الرياضيات",marker:true,violations:[]});
+  await page.evaluate(() => window.openExamDistributionManager("workspace"));
+  await expect(page.locator("#exam-workspace-approve-edit")).toBeEnabled();
+  await page.locator("#exam-workspace-approve-edit").click();
+  await expect.poll(() => page.evaluate(() => window.ExamDistributionWorkspace.activeMode),
+    {timeout:20000}).toBeNull();
+  const official = calls.latestCloudPayload()?.officialSnapshot;
+  expect(official?.assignments?.find(row => row.uid==="admin-page-science-period-two_c1"))
+    .toMatchObject({inv1Id:"admin-page-correction-teacher",manualCorrectionAfternoonOverrideTeacherIds:["admin-page-correction-teacher"]});
 });
 
 test("manual external committee-seat name saves and reloads without a directory user id", async ({ page }) => {
@@ -1731,6 +1746,14 @@ test("manual external committee-seat name saves and reloads without a directory 
   expect(reloaded.external).toBe(true);
   expect(reloaded.id).toMatch(/^external:/);
   expect(calls.filter(call=>call.action==="save_state").length).toBeGreaterThan(0);
+  await page.evaluate(() => window.openExamDistributionManager("workspace"));
+  await expect(page.locator("#exam-workspace-approve-edit")).toBeEnabled();
+  await page.locator("#exam-workspace-approve-edit").click();
+  await expect.poll(() => page.evaluate(() => window.ExamDistributionWorkspace.activeMode),
+    {timeout:20000}).toBeNull();
+  const saved = calls.latestCloudPayload()?.officialSnapshot?.assignments?.find(row=>row.uid==="admin-page-science-period-two_c1");
+  expect(saved?.inv1Manual?.name).toBe("مراقب خارجي تجريبي");
+  expect(saved?.inv1Id).toBe(reloaded.id);
 });
 
 test("admin can save one monitor on one committee without changing the stage-wide two-seat policy", async ({ page }) => {
@@ -1788,6 +1811,15 @@ test("admin can save one monitor on one committee without changing the stage-wid
     otherSeat:state.assignments.find(item=>item.uid==="admin-page-math-period-one_c1")?.inv2?.id
   }));
   expect(markerAudit).toEqual({orphan:false,otherSeat:"admin-page-monitor-4"});
+  await page.evaluate(() => window.openExamDistributionManager("workspace"));
+  await expect(page.locator("#exam-workspace-approve-edit")).toBeEnabled();
+  await page.locator("#exam-workspace-approve-edit").click();
+  await expect.poll(() => page.evaluate(() => window.ExamDistributionWorkspace.activeMode),
+    {timeout:20000}).toBeNull();
+  const official = calls.latestCloudPayload()?.officialSnapshot;
+  expect(official?.assignments?.find(row=>row.uid==="admin-page-science-period-two_c1"))
+    .toMatchObject({inv2Id:null,dashboardManualOverride:{requiredMonitorCount:1,nationalityOverride:false}});
+  expect(official?.monitorCountByStageDate?.["grade10|2026/12/20"]).toBe(2);
 });
 
 test("admin edit can assign a first-period floor monitor to one non-overlapping second-period committee", async ({ page }) => {
@@ -1832,11 +1864,20 @@ test("admin edit can assign a first-period floor monitor to one non-overlapping 
     };
   });
   expect(reloaded).toEqual({monitor:"admin-page-monitor-4",floor:true});
+  await page.evaluate(() => window.openExamDistributionManager("workspace"));
+  await expect(page.locator("#exam-workspace-approve-edit")).toBeEnabled();
+  await page.locator("#exam-workspace-approve-edit").click();
+  await expect.poll(() => page.evaluate(() => window.ExamDistributionWorkspace.activeMode),
+    {timeout:20000}).toBeNull();
+  const official = calls.latestCloudPayload();
+  expect(official?.officialSnapshot?.assignments?.find(row => row.uid==="admin-page-science-period-two_c1")?.inv2Id)
+    .toBe("admin-page-monitor-4");
+  expect(official?.floorMonitorAssignments?.some(row=>row.teacherId==="admin-page-monitor-4"&&row.periodId==="1")).toBe(true);
 });
 
 test("admin edit exposes only the first-period reserve and floor pairings with second-period committees", async ({ page }) => {
   const payload = buildAdminPageDutyExceptionFixture();
-  await openExam(page,{
+  const calls = await openExam(page,{
     role:"admin",payload,workspaceMode:false,url:APP_URL+"?mode=admin"
   });
   await expectExamBootComplete(page);
@@ -1870,6 +1911,13 @@ test("admin edit exposes only the first-period reserve and floor pairings with s
       item.date==="2026/12/20"&&item.periodId==="1"&&item.teacherId==="admin-page-monitor-4")
   }));
   expect(ledgers).toEqual({reserve:true,floor:true});
+  await expect(page.locator("#exam-workspace-approve-edit")).toBeEnabled();
+  await page.locator("#exam-workspace-approve-edit").click();
+  await expect.poll(() => page.evaluate(() => window.ExamDistributionWorkspace.activeMode),
+    {timeout:20000}).toBeNull();
+  const official = calls.latestCloudPayload();
+  expect(official.reserveTeacherAssignments.some(row=>row.teacherId==="admin-page-monitor-3"&&row.periodId==="1")).toBe(true);
+  expect(official.floorMonitorAssignments.some(row=>row.teacherId==="admin-page-monitor-4"&&row.periodId==="1")).toBe(true);
 });
 
 test("correction release cohort blocks an individual committee move and preserves the current monitor", async ({ page }) => {

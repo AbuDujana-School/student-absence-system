@@ -2384,10 +2384,14 @@
       state.distributionDirty = false;
       state.distributionVersion = (state.distributionVersion || 0) + 1;
       state.lastDistributedAt = SecurityUtils.nowStamp();
-      logAudit(hasVacancies ? 'حفظ توزيع أولي مع مقاعد شاغرة' : 'اعتماد توزيع يدوي',
-        hasVacancies
-          ? 'حُفظ التوزيع دون تعارض؛ بقيت مقاعد مراقب ثانٍ محددة للاستكمال اليدوي دون إعادة توزيع اللجان الأخرى.'
-          : 'اكتملت مقاعد جميع اللجان واجتاز التوزيع اليدوي التحقق المستقل دون تشغيل خوارزمية التوزيع الآلي.');
+      const editingDraft = window.ExamDistributionWorkspace?.activeMode === 'edit';
+      logAudit(editingDraft ? 'حفظ تعديل مسودة التوزيع' :
+        hasVacancies ? 'حفظ توزيع أولي مع مقاعد شاغرة' : 'اعتماد توزيع يدوي',
+        editingDraft
+          ? 'حُفظ تعديل المسودة دون إعادة توزيع؛ لا يصبح رسمياً إلا بعد تأكيد اعتماد التعديلات.'
+          : hasVacancies
+            ? 'حُفظ التوزيع دون تعارض؛ بقيت مقاعد مراقب ثانٍ محددة للاستكمال اليدوي دون إعادة توزيع اللجان الأخرى.'
+            : 'اكتملت مقاعد جميع اللجان واجتاز التوزيع اليدوي التحقق المستقل دون تشغيل خوارزمية التوزيع الآلي.');
     } else {
       state.distributionDirty = true;
     }
@@ -2445,8 +2449,13 @@
         setStatus(warning, 'warn');
         showToast(warning, 'warning');
       } else if (!state.distributionDirty) {
-        setStatus('تم اعتماد التوزيع اليدوي وحفظه سحابياً بعد اكتمال اللجان.', 'good');
-        showToast('تم اعتماد التوزيع اليدوي وحفظه سحابياً. لم تُشغّل خوارزمية التوزيع الآلي.', 'success');
+        if (window.ExamDistributionWorkspace?.activeMode === 'edit') {
+          setStatus('تم حفظ مسودة التعديل سحابياً. اضغط حفظ واعتماد التعديلات الرسمية لنشرها في الكشوف.', 'good');
+          showToast('تم حفظ المسودة؛ لم يتغير التوزيع الرسمي بعد.', 'success');
+        } else {
+          setStatus('تم اعتماد التوزيع اليدوي وحفظه سحابياً بعد اكتمال اللجان.', 'good');
+          showToast('تم اعتماد التوزيع اليدوي وحفظه سحابياً. لم تُشغّل خوارزمية التوزيع الآلي.', 'success');
+        }
       } else {
         setStatus('تم حفظ التعديل يدوياً. أكمل مقعدي جميع اللجان لاعتماد الخطة.', 'good');
         showToast('تم حفظ تعديل المراقبة بنجاح.', 'success');
