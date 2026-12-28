@@ -84,7 +84,25 @@ export async function handleAppDataGatewayWrite(
     }
   }
 
-  const { error } = await deps.db.from(table).upsert(rows, { onConflict: conflictColumn });
+  // Roster synchronization sends only the two fields that form its unique key.
+  // Existing exact keys already satisfy that intent; use atomic conflict-ignore
+  // instead of rewriting them or introducing a race-prone existence read.
+  // Preserve the legacy path for malformed/duplicate batches (and every other
+  // table), including its database validation and error behavior.
+  const rosterKeys = new Set<string>();
+  const insertOnlyRoster = table === "students" && rows.every((row) => {
+    if (Object.keys(row).length !== 2 ||
+        typeof row.class_name !== "string" || !row.class_name.trim() ||
+        typeof row.student_name !== "string" || !row.student_name.trim()) return false;
+    const key = JSON.stringify([row.class_name, row.student_name]);
+    if (rosterKeys.has(key)) return false;
+    rosterKeys.add(key);
+    return true;
+  });
+  const config = insertOnlyRoster
+    ? { onConflict: conflictColumn, ignoreDuplicates: true }
+    : { onConflict: conflictColumn };
+  const { error } = await deps.db.from(table).upsert(rows, config);
   if (error) {
     console.error("App data gateway write failed", { table, code: (error as any)?.code || null });
     return gatewayWriteReply(500, { error: "تعذر حفظ بيانات المدرسة حالياً. بقيت التعديلات المحلية محفوظة للمزامنة." }, deps.headers);
