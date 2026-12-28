@@ -2159,7 +2159,12 @@
   }
   function cloneAssignments(source) {
     return Array.isArray(source) ? source.map(item => ({
-      ...item, inv1: item.inv1 ? { ...item.inv1 } : null, inv2: item.inv2 ? { ...item.inv2 } : null
+      ...item, inv1: item.inv1 ? { ...item.inv1 } : null, inv2: item.inv2 ? { ...item.inv2 } : null,
+      manualSameDayAssignmentOverrideTeacherIds:Array.isArray(item.manualSameDayAssignmentOverrideTeacherIds)
+        ? item.manualSameDayAssignmentOverrideTeacherIds.slice() : [],
+      manualCorrectionAfternoonOverrideTeacherIds:Array.isArray(item.manualCorrectionAfternoonOverrideTeacherIds)
+        ? item.manualCorrectionAfternoonOverrideTeacherIds.slice() : [],
+      dashboardManualOverride:item.dashboardManualOverride ? { ...item.dashboardManualOverride } : item.dashboardManualOverride
     })) : null;
   }
   function ensureAssignmentRows() {
@@ -2234,7 +2239,47 @@
       return;
     }
 
+    const previousAssignedTeacherId = target[slot] && target[slot].externalManual !== true
+      ? String(target[slot].id || '') : '';
+    const selectedTeacherId = selected && selected.externalManual !== true
+      ? String(selected.id || '') : '';
     target[slot] = selected ? (selected.externalManual === true ? { ...selected } : toTeacherAssignmentRecord(selected)) : null;
+    if (previousAssignedTeacherId && previousAssignedTeacherId !== selectedTeacherId) {
+      target.manualCorrectionAfternoonOverrideTeacherIds =
+        (target.manualCorrectionAfternoonOverrideTeacherIds || []).filter(id => String(id) !== previousAssignedTeacherId);
+      const remainingSameDay = state.assignments.filter(item =>
+        dayKey(item.date) === dayKey(target.date) &&
+        [item.inv1?.id,item.inv2?.id].some(value => String(value || '') === previousAssignedTeacherId));
+      if (remainingSameDay.length <= 1) {
+        state.assignments.forEach(item => {
+          if (dayKey(item.date) !== dayKey(target.date)) return;
+          item.manualSameDayAssignmentOverrideTeacherIds =
+            (item.manualSameDayAssignmentOverrideTeacherIds || []).filter(id => String(id) !== previousAssignedTeacherId);
+        });
+      }
+    }
+    if (selectedTeacherId) {
+      const assignedRows = state.assignments.filter(item =>
+        dayKey(item.date) === dayKey(target.date) &&
+        [item.inv1?.id,item.inv2?.id].some(value => String(value || '') === selectedTeacherId));
+      if (assignedRows.length === 2 && canUseTwoPeriodCommitteeException(selected, target, state.assignments)) {
+        assignedRows.forEach(item => {
+          item.manualSameDayAssignmentOverrideTeacherIds = [...new Set([
+            ...(item.manualSameDayAssignmentOverrideTeacherIds || []).map(String), selectedTeacherId
+          ])];
+        });
+      }
+      const correctionOverride = canUseSecondPeriodCorrectionOverride(selected, target);
+      if (correctionOverride && ConstraintValidator.isGradingReleaseDay(
+          selected, target.date, activeProposal()?.releaseMap || state.coreReleaseMap || {})) {
+        target.manualCorrectionAfternoonOverrideTeacherIds = [...new Set([
+          ...(target.manualCorrectionAfternoonOverrideTeacherIds || []).map(String), selectedTeacherId
+        ])];
+      } else {
+        target.manualCorrectionAfternoonOverrideTeacherIds =
+          (target.manualCorrectionAfternoonOverrideTeacherIds || []).filter(id => String(id) !== selectedTeacherId);
+      }
+    }
     // External names are committee-only records, never teacher-directory IDs.
     // Do not serialize them into the allocator's teacher lock map.
     const firstId = target.inv1 && target.inv1.externalManual !== true ? target.inv1.id : null;
@@ -2284,6 +2329,14 @@
 
     logAudit('تعديل يدوي للمراقبة', (target.committeeLabel || target.uid) + ' — ' +
       (slot === 'inv1' ? 'المراقب الأول: ' : 'المراقب الثاني: ') + (selected?.name || 'إلغاء التعيين'));
+    if (selectedTeacherId && (target.manualSameDayAssignmentOverrideTeacherIds || []).includes(selectedTeacherId)) {
+      logAudit('استثناء إداري لفترتين', (selected?.name || selectedTeacherId) +
+        ' — تكليف في الفترة الأولى والثانية دون تداخل زمني.');
+    }
+    if (selectedTeacherId && (target.manualCorrectionAfternoonOverrideTeacherIds || []).includes(selectedTeacherId)) {
+      logAudit('استثناء إداري لتفريغ التصحيح', (selected?.name || selectedTeacherId) +
+        ' — مراقبة الفترة الثانية مع بقاء تفريغ التصحيح الصباحي.');
+    }
     saving = true;
     const currentSave = ++saveSequence;
     setStatus('جارٍ حفظ التعديل سحابياً...', 'busy');
