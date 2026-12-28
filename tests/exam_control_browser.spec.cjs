@@ -3772,12 +3772,24 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   const saveCallsBeforePrint = calls.filter(call => call.action === "save_state").length;
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
-  // The fixture's official schedule spans 20–29 December: eight Oman workdays.
-  // The day buttons cover the complete weekday span; sharing stays disabled
-  // because this fixture has intentionally incomplete saved assignments.
+  // The fixture spans eight Oman workdays. The 20 December assignments
+  // fill every required seat, while 29 December has a missing Grade 12 seat.
+  // A different day's incomplete roster must not block a complete selected day.
   await expect(page.locator("#official-whatsapp-days [data-wa-date]")).toHaveCount(8);
   await expect(page.locator("#official-whatsapp-days")).toContainText("29/12/2026");
+  const completeDay = page.locator('[data-wa-date="2026/12/20"]');
+  const incompleteDay = page.locator('[data-wa-date="2026/12/29"]');
+  await completeDay.click();
+  await expect(completeDay).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("[data-wa-open]")).toBeEnabled();
+  await expect(page.locator("[data-wa-copy]")).toBeEnabled();
+  await incompleteDay.click();
+  await expect(incompleteDay).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#official-whatsapp-status")).toContainText("مقاعد مراقبة غير مسندة");
   await expect(page.locator("[data-wa-open]")).toBeDisabled();
+  await expect(page.locator("[data-wa-copy]")).toBeEnabled();
+  await completeDay.click();
+  await expect(page.locator("[data-wa-open]")).toBeEnabled();
   const result = await page.evaluate(async () => {
     const timetableModel = ExamOfficialPrintCenter.timetableModel();
     const timetable = ExamOfficialPrintCenter.timetableHtml();
