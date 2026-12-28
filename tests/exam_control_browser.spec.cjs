@@ -27351,7 +27351,13 @@ test("daily signature preview editor swaps and adds print-only duties, exports t
 
 test("daily signature preview explains why official approval is blocked while an edit workspace is open", async ({page}) => {
   const payload = buildDutySwapFixture();
+  payload.monitorCountByStageDate = { "grade9|2026/12/20":1, "grade9|2026/12/21":1 };
+  payload.monitorNationalityByStageDate = {};
   payload.distributionDirty = false;
+  payload.assignments = [
+    {uid:"duty-day-one_c1",inv1Id:"duty-swap-teacher-1",inv2Id:null},
+    {uid:"duty-day-two_c1",inv1Id:"duty-swap-teacher-3",inv2Id:null}
+  ];
   const calls = await openExam(page,{role:"admin",payload,workspaceMode:false});
   await expectExamBootComplete(page);
   const opened = await page.evaluate(() => window.ExamDistributionWorkspace.begin("edit"));
