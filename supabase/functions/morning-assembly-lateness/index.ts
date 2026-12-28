@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { fetchMorningAssemblyYears } from "./report_years.ts";
 import { academicYearKey, canAccessMorningLateness, canUseMorningLateness, canViewMorningLatenessReport } from "./policy.ts";
 import { buildAdditionalAdminPermissions, isAdditionalAdminTeacher } from "../_shared/admin_principal_policy.ts";
 import { hasAdminRecordsCenterAccess } from "../_shared/report_access_policy.ts";
@@ -110,17 +111,16 @@ async function handle(req:Request) {
     }
     const requestedYear = String(body?.academic_year || ctx.academicYear);
     if (!/^[0-9]{4}\/[0-9]{4}$/.test(requestedYear)) return reply(400,{error:"العام الدراسي المحدد غير صالح."});
-    const yearRows:any[] = [];
-    for (let from=0; ; from+=1000) {
-      const {data,error}=await db.from("morning_assembly_lateness")
+    const years = await fetchMorningAssemblyYears(async (before, limit) => {
+      let query = db.from("morning_assembly_lateness")
         .select("academic_year")
         .order("academic_year",{ascending:false})
-        .range(from,from+999);
+        .limit(limit);
+      if (before !== null) query = query.lt("academic_year", before);
+      const {data,error} = await query;
       if (error) throw error;
-      yearRows.push(...(data||[]));
-      if (!data || data.length<1000) break;
-    }
-    const years = [...new Set(yearRows.map(row=>String(row.academic_year)))].sort((a,b)=>b.localeCompare(a));
+      return (data || []).map(row => String(row.academic_year));
+    });
     const selectedYear = years.includes(requestedYear) || requestedYear===ctx.academicYear ? requestedYear : (years[0] || ctx.academicYear);
     const reportRows:any[] = [];
     for (let from=0; ; from+=1000) {

@@ -54,7 +54,7 @@ jobs:
       - name: Verify report date filters and PWA cache release
         run: node --test tests/morning_assembly_report_filters_test.mjs tests/morning_assembly_theme_contrast_test.mjs tests/pwa_update_strategy_test.mjs
       - name: Run edge-function policy tests
-        run: deno test supabase/functions/morning-assembly-lateness/policy.test.ts
+        run: deno test supabase/functions/morning-assembly-lateness/policy.test.ts supabase/functions/morning-assembly-lateness/report_years_test.ts
       - name: Prepare isolated PostgreSQL roles and school roster fixture
         env:
           PGPASSWORD: postgres
