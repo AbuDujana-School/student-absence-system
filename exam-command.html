@@ -3820,8 +3820,9 @@
     }
 
     async function approveDailySignaturePreview(payload = {}) {
-      if (!canApplyDailySignaturePreview()) {
-        return {ok:false,reason:'الاعتماد من كشف المراقبة متاح لمدير النظام العام فقط، عند عدم وجود مسودة توزيع أخرى أو تعارض مزامنة.'};
+      const approvalBlockReason = dailySignaturePreviewApprovalBlockReason();
+      if (approvalBlockReason) {
+        return {ok:false,reason:approvalBlockReason};
       }
       if (examCloudSaving || examCloudPendingPayload || examCloudSaveTimer) {
         return {ok:false,reason:'توجد مزامنة سابقة لم تكتمل. انتظر تأكيدها ثم افتح كشف المراقبة من جديد؛ لم يُحفظ أي تعديل.'};
