@@ -2,7 +2,7 @@ const { test, expect } = require('@playwright/test');
 const fs = require('node:fs');
 const path = require('node:path');
 
-test('signature draft removal merges seats, grows duties, and exports the current print-only document', async ({ page }, testInfo) => {
+test('signature draft removal merges seats, matches one monitor-seat duty height, and exports the current print-only document', async ({ page }, testInfo) => {
   const source = fs.readFileSync(path.join(__dirname, '..', 'exam-command-print-center.js'), 'utf8');
   // Isolate the report renderer/editor in a real browser, with no app boot,
   // network, storage, credentials, or school records.
@@ -79,7 +79,8 @@ test('signature draft removal merges seats, grows duties, and exports the curren
     controls:node.querySelectorAll('button,input,select').length
   }));
   expect(inspection.duties).toHaveLength(28);
-  expect(inspection.duties.every(r=>r.mm>=17.8 && r.height>=17.8*96/25.4-1)).toBe(true);
+  expect(inspection.duties.every(r=>r.mm>=8.9 && r.mm<17.8 &&
+    r.height>=8.9*96/25.4-1 && r.height<=17.8*96/25.4+1)).toBe(true);
   expect(inspection.pages.every(p=>p.content<=p.bottom+1)).toBe(true);
   expect(inspection.controls).toBe(0);
   const downloadPromise = page.waitForEvent('download');
@@ -93,7 +94,8 @@ test('signature draft removal merges seats, grows duties, and exports the curren
   expect(xml).toContain('الثالث');
   expect(xml).not.toContain('الرابع');
   expect(xml).not.toContain('حذف المراقب');
-  expect(xml).toContain('w:val="1009"');
+  expect(xml).toContain('w:val="1009"'); // merged committee row keeps its full 17.8mm height
+  expect(xml).toContain('w:val="505"'); // reserve and floor rows use one 8.9mm monitor seat
   await download.saveAs(testInfo.outputPath('edited-signature.docx'));
   const pdf = await page.pdf({path:testInfo.outputPath('edited-signature.pdf'),preferCSSPageSize:true,printBackground:true});
   expect(pdf.subarray(0,4).toString()).toBe('%PDF');
