@@ -250,11 +250,23 @@ function validManualSameDayCommitteeAssignments(
   value: unknown,
   allowManualSameDay: boolean,
   examSchedule: unknown[] = [],
+  teacherDirectory: unknown = null,
 ): boolean {
   if (value === undefined || value === null) return true;
   if (!Array.isArray(value) || value.length > 5000) return false;
   const byTeacherDate = new Map<string, Array<Record<string, unknown>>>();
   const externalSeatIds = new Set<string>();
+  const directoryIds = new Set<string>();
+  if (isPlainObject(teacherDirectory)) {
+    for (const group of ["omani", "expat"] as const) {
+      if (!Array.isArray(teacherDirectory[group])) continue;
+      for (const teacher of teacherDirectory[group] as unknown[]) {
+        if (isPlainObject(teacher) && typeof teacher.id === "string" && teacher.id.trim()) {
+          directoryIds.add(teacher.id);
+        }
+      }
+    }
+  }
   const rows = value.filter(isPlainObject);
   const isGrade12 = (row: Record<string, unknown>) => {
     const stageId = String(row.stageId || "").trim().toLowerCase();
@@ -300,18 +312,39 @@ function validManualSameDayCommitteeAssignments(
     }
     const assignedCommitteeIds = new Set<string>();
     for (const slot of ["inv1", "inv2"] as const) {
-      const person = row[slot];
-      if (isPlainObject(person) && person.externalManual === true) {
+      const legacyPerson = row[slot];
+      const manualPerson = row[slot + "Manual"];
+      const person = isPlainObject(manualPerson) && manualPerson.externalManual === true
+        ? manualPerson
+        : isPlainObject(legacyPerson) && legacyPerson.externalManual === true
+          ? legacyPerson
+          : null;
+      const storedId = typeof row[slot + "Id"] === "string"
+        ? String(row[slot + "Id"])
+        : isPlainObject(legacyPerson) && typeof legacyPerson.id === "string"
+          ? legacyPerson.id : "";
+      if (person) {
         const id = typeof person.id === "string" ? person.id : "";
         const rawName = typeof person.name === "string" ? person.name : "";
         const name = rawName.trim();
-        if (!/^external:[A-Za-z0-9:_-]{1,180}$/.test(id) ||
-            !name || rawName.length > 160 || name.length > 160 ||
-            person.externalScope !== "committee-seat" || externalSeatIds.has(id)) return false;
+        const allowedManualFields = new Set([
+          "id", "name", "nat", "subject", "externalManual", "externalScope",
+        ]);
+        if (!allowManualSameDay ||
+            Object.keys(person).some(key => !allowedManualFields.has(key)) ||
+            !/^external:[A-Za-z0-9:_-]{1,180}$/.test(id) ||
+            id !== storedId || !name || rawName.length > 160 || name.length > 160 ||
+            person.externalManual !== true || person.externalScope !== "committee-seat" ||
+            (person.nat !== undefined && person.nat !== "خارجي") ||
+            (person.subject !== undefined &&
+              (typeof person.subject !== "string" || person.subject.length > 120)) ||
+            directoryIds.has(id) || externalSeatIds.has(id)) return false;
         externalSeatIds.add(id);
         continue;
       }
-      const rawId = isPlainObject(person) ? person.id : row[slot + "Id"];
+      if ((manualPerson !== undefined && manualPerson !== null) ||
+          storedId.startsWith("external:")) return false;
+      const rawId = isPlainObject(legacyPerson) ? legacyPerson.id : storedId || row[slot + "Id"];
       if (typeof rawId === "string" && rawId.trim()) assignedCommitteeIds.add(rawId);
     }
 
@@ -359,9 +392,14 @@ function validManualSameDayCommitteeAssignments(
 
     if (!validCalendarDate(date)) continue;
     for (const slot of ["inv1", "inv2"] as const) {
-      const person = row[slot];
-      const external = isPlainObject(person) && person.externalManual === true;
-      const rawId = isPlainObject(person) ? person.id : row[slot + "Id"];
+      const legacyPerson = row[slot];
+      const manualPerson = row[slot + "Manual"];
+      const rawId = typeof row[slot + "Id"] === "string"
+        ? row[slot + "Id"]
+        : isPlainObject(legacyPerson) ? legacyPerson.id : "";
+      const external = (isPlainObject(manualPerson) && manualPerson.externalManual === true) ||
+        (isPlainObject(legacyPerson) && legacyPerson.externalManual === true) ||
+        (typeof rawId === "string" && rawId.startsWith("external:"));
       if (external || typeof rawId !== "string" || !rawId.trim()) continue;
       const key = rawId + "|" + date;
       if (!byTeacherDate.has(key)) byTeacherDate.set(key, []);
@@ -477,7 +515,7 @@ function validExamCorePayload(value: unknown, allowManualSameDayAssignments = fa
   if (teachers.omani.length + teachers.expat.length > 3000) return false;
   if (value.assignments !== null && value.assignments !== undefined && !Array.isArray(value.assignments)) return false;
   if (Array.isArray(value.assignments) && value.assignments.length > 5000) return false;
-  if (!validManualSameDayCommitteeAssignments(value.assignments, allowManualSameDayAssignments, value.examSchedule)) return false;
+  if (!validManualSameDayCommitteeAssignments(value.assignments, allowManualSameDayAssignments, value.examSchedule, teachers)) return false;
   if (value.pendingDistributionProposal !== undefined && value.pendingDistributionProposal !== null) {
     if (!isPlainObject(value.pendingDistributionProposal)) return false;
     const proposal = value.pendingDistributionProposal;
@@ -780,14 +818,23 @@ function adminManualDutyOverrideSignature(value: unknown): string {
         }
       : null,
     externalMonitorSeats: (["inv1", "inv2"] as const).flatMap((slot) => {
-      const person = row[slot];
-      return isPlainObject(person) && person.externalManual === true
-        ? [{
-            slot,
-            id: String(person.id || ""),
-            name: String(person.name || ""),
-            scope: String(person.externalScope || ""),
-          }]
+      const legacyPerson = row[slot];
+      const manualPerson = row[slot + "Manual"];
+      const person = isPlainObject(manualPerson) && manualPerson.externalManual === true
+        ? manualPerson
+        : isPlainObject(legacyPerson) && legacyPerson.externalManual === true
+          ? legacyPerson : null;
+      const storedId = String(row[slot + "Id"] || (isPlainObject(legacyPerson) ? legacyPerson.id || "" : ""));
+      if (person) {
+        return [{
+          slot,
+          id: String(person.id || storedId),
+          name: String(person.name || ""),
+          scope: String(person.externalScope || ""),
+        }];
+      }
+      return storedId.startsWith("external:")
+        ? [{ slot, id: storedId, name: "__missing_external_name__", scope: "__missing_external_scope__" }]
         : [];
     }),
   })).filter((row) => row.teacherIds.length > 0 ||
