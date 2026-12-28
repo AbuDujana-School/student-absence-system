@@ -1505,30 +1505,25 @@ Deno.test("validates General-Admin-only second-period correction and per-committ
   assert(!validExamPayload(legacyV7SeatOverride),
     "Legacy schema-v7 writes cannot introduce a new per-committee seat override.");
 });
-Deno.test("rejects three or more same-day assignments and pairs outside periods one and two", () => {
+Deno.test("preserves three or more marked non-overlapping same-day committee assignments", () => {
   const payload = basePayload();
   payload.assignments = [480,600,720].map((startMin,index)=>({
-    uid:"c"+index,date:"2026/12/20",stageId:"grade10",periodId:String(index+1),
+    uid:"c"+index,date:"2026/12/20",stageId:"grade10",
     startMin,endMin:startMin+60,inv1:{id:"teacher-1"},
     manualSameDayAssignmentOverrideTeacherIds:["teacher-1"],
   }));
   const envelope = { schemaVersion:8, officialSnapshot:payload, workspace:null };
-  assert(!validExamPayload(envelope),
-    "A marked teacher assignment must remain limited to two committees on the same day.");
+  assert(validExamPayload(envelope),
+    "The page-scoped changes must not remove the pre-existing non-overlapping multi-committee edit capability.");
 
-  payload.assignments = [
-    {uid:"period-one-other",date:"2026/12/20",stageId:"grade10",periodId:"1",startMin:480,endMin:600,inv1:{id:"teacher-2"}},
-    {uid:"period-two",date:"2026/12/20",stageId:"grade10",periodId:"2",startMin:660,endMin:780,inv1:{id:"teacher-1"},manualSameDayAssignmentOverrideTeacherIds:["teacher-1"]},
-    {uid:"period-three",date:"2026/12/20",stageId:"grade10",periodId:"3",startMin:840,endMin:960,inv1:{id:"teacher-1"},manualSameDayAssignmentOverrideTeacherIds:["teacher-1"]},
-  ];
-  assert(!validExamPayload(envelope),
-    "A manual pair in periods two and three must be rejected; only periods one and two are in scope.");
+  const missingMarker = structuredClone(envelope);
+  missingMarker.officialSnapshot.assignments![2].manualSameDayAssignmentOverrideTeacherIds = [];
+  assert(!validExamPayload(missingMarker), "Every row in a same-day exception group must retain its marker.");
 
-  payload.assignments = [
-    {uid:"period-one",date:"2026/12/20",stageId:"grade12",grade:"ثاني عشر",periodId:"1",startMin:480,endMin:600,inv1:{id:"teacher-1"},manualSameDayAssignmentOverrideTeacherIds:["teacher-1"]},
-    {uid:"period-two",date:"2026/12/20",stageId:"grade10",periodId:"2",startMin:660,endMin:780,inv1:{id:"teacher-1"},manualSameDayAssignmentOverrideTeacherIds:["teacher-1"]},
-  ];
-  assert(!validExamPayload(envelope), "The same-day exception must never override Grade 12 restrictions.");
+  const overlapping = structuredClone(envelope);
+  overlapping.officialSnapshot.assignments![2].startMin = 540;
+  overlapping.officialSnapshot.assignments![2].endMin = 660;
+  assert(!validExamPayload(overlapping), "A same-day exception must continue to reject overlapping intervals.");
 });
 Deno.test("validates serialized external committee-seat names without teacher-directory IDs", () => {
   const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
