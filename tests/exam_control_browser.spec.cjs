@@ -4724,7 +4724,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(signaturePreviewCss).toContain('font-family:"Noto Sans Arabic",sans-serif!important;');
   expect(signaturePreviewCss).toContain('.os-page .sig-signature-table .sig-committee{width:15%!important;font-family:"Noto Kufi Arabic","Cairo","Noto Sans Arabic",sans-serif!important;font-size:11.2pt!important;font-weight:700!important;');
   expect(signaturePreviewCss).toContain('.os-page .signature-duty-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;');
-  expect(signaturePreviewCss).toContain('.os-page .signature-duty-grid .floor-duty-table .floor-name{width:66%!important;padding:.55mm 1mm!important;font-size:10pt!important;font-weight:600!important;');
+  expect(signaturePreviewCss).toContain('.os-page .signature-duty-grid .floor-duty-table .floor-name{width:68%!important;padding:.5mm 1mm!important;font-family:"Noto Sans Arabic",sans-serif!important;font-size:12.2pt!important;font-weight:600!important;line-height:1.15!important;');
   expect(signaturePreviewCss).toContain('.os-page .signature-duty-grid .floor-duty-title{height:7mm!important;min-height:7mm!important;max-height:7mm!important;display:flex!important;align-items:center!important;justify-content:center!important;');
   expect(signaturePreviewCss).toContain('.os-page .signature-duty-grid .floor-duty-table .floor-index{width:8%!important;');
   expect(signaturePreviewCss).toContain('.os-page .sig-invigilators .split-row');
