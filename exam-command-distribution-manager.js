@@ -464,6 +464,19 @@
             esc(entry.reason) + '</li>').join('') + '</ul></details>'
         : '');
   }
+  function renderCommitteeSeatOverrideAction(committee) {
+    if (!canUseAdminPageDutyExceptions() || !canManage()) return '';
+    const hasSingleOverride = Number(committee?.dashboardManualOverride?.requiredMonitorCount) === 1;
+    if (hasSingleOverride) {
+      return '<button type="button" class="edm-seat-override-action" data-edm-seat-count="default" data-edm-uid="' +
+        esc(committee.uid) + '">استعادة عدد المراقبين الافتراضي</button>';
+    }
+    if (getRequiredMonitorCount(committee) === 2) {
+      return '<button type="button" class="edm-seat-override-action" data-edm-seat-count="1" data-edm-uid="' +
+        esc(committee.uid) + '">اعتماد مراقب واحد لهذه اللجنة</button>';
+    }
+    return '';
+  }
   function pill(committee, summary) {
     const required = getRequiredMonitorCount(committee);
     const filled = Number(!!committee.inv1) + Number(!!committee.inv2);
@@ -946,7 +959,7 @@
         '<td><strong>' + esc(item.subject || '') + '</strong><small>' + esc(item.start || '') + ' – ' + esc(item.end || '') + '</small></td>' +
         '<td>' + first + '</td><td class="edm-number">' + (item.inv1 ? monitorWorkload(item.inv1.id, stats) : '—') +
         '<td>' + second + '</td><td class="edm-number">' + (item.inv2 ? monitorWorkload(item.inv2.id, stats) : '—') +
-        '</td><td>' + pill(item, summary) + '</td></tr>';
+        '</td><td>' + pill(item, summary) + renderCommitteeSeatOverrideAction(item) + '</td></tr>';
     }).join('') || '<tr><td colspan="7" class="edm-empty">لا توجد لجان مسجلة لهذا التاريخ.</td></tr>';
   }
 
@@ -2396,6 +2409,101 @@
     }
   }
 
+  async function saveCommitteeSeatCountOverride(uid, mode) {
+    if (!canUseAdminPageDutyExceptions() || !requireExamManageAccess() || saving) return false;
+    const source = records().find(item => String(item.uid) === String(uid));
+    if (!source || !['1','default'].includes(String(mode))) return false;
+    const setSingle = String(mode) === '1';
+    if (setSingle && Number(source.dashboardManualOverride?.requiredMonitorCount) === 1) return true;
+    if (!setSingle && !source.dashboardManualOverride) return true;
+
+    ensureAssignmentRows();
+    recomputeDerivedState();
+    const oldAssignments = cloneAssignments(state.assignments);
+    const oldLocks = { ...(state.lockedCommittees || {}) };
+    const oldAudit = Array.isArray(state.auditLog) ? state.auditLog.slice() : [];
+    const oldDiagnostics = state.lastOptimizationDiagnostics;
+    const oldMeta = {
+      dirty:state.distributionDirty, version:state.distributionVersion,
+      lastDistributedAt:state.lastDistributedAt
+    };
+    const target = state.assignments.find(item => String(item.uid) === String(uid));
+    if (!target) return false;
+    if (setSingle) {
+      target.dashboardManualOverride = { requiredMonitorCount:1, nationalityOverride:false };
+      target.inv2 = null;
+    } else {
+      delete target.dashboardManualOverride;
+    }
+    const firstId = target.inv1 && target.inv1.externalManual !== true ? target.inv1.id : null;
+    const secondId = target.inv2 && target.inv2.externalManual !== true ? target.inv2.id : null;
+    if (firstId || secondId) state.lockedCommittees[uid] = {inv1Id:firstId || null,inv2Id:secondId || null};
+    else delete state.lockedCommittees[uid];
+    recomputeDerivedState();
+    const isSeatVacancyViolation = message =>
+      /^نقص المراقب الأول في /.test(String(message)) || /^نقص مراقبين في /.test(String(message));
+    const introduced = (state.lastValidation?.violations || []).filter(message =>
+      !isSeatVacancyViolation(message) && !(oldMeta.dirty && oldMeta.version === state.distributionVersion));
+    if (introduced.length) {
+      state.assignments = oldAssignments;
+      state.lockedCommittees = oldLocks;
+      state.auditLog = oldAudit;
+      state.lastOptimizationDiagnostics = oldDiagnostics;
+      recomputeDerivedState();
+      setStatus('تعذر تطبيق الاستثناء بسبب تعارض: ' + introduced[0], 'bad');
+      renderManager();
+      return false;
+    }
+    const vacancies = state.lastValidation?.missingSecondSeats || [];
+    state.lastOptimizationDiagnostics = null;
+    state.distributionDirty = false;
+    state.distributionVersion = Number(state.distributionVersion || 0) + 1;
+    state.lastDistributedAt = SecurityUtils.nowStamp();
+    logAudit('استثناء عدد مراقبي لجنة', (target.committeeLabel || target.uid) + ' — ' +
+      (setSingle ? 'اعتماد مراقب واحد لهذه اللجنة فقط' : 'استعادة الإعداد الأصلي لهذه اللجنة'));
+    saving = true;
+    const currentSave = ++saveSequence;
+    setStatus('جارٍ حفظ استثناء عدد المراقبين...', 'busy');
+    renderManager();
+    let result = null;
+    try {
+      if (StorageManager.save() !== true) throw new Error('تعذر حفظ نسخة الاسترداد المحلية.');
+      result = await flushExamCloudSave();
+    } catch (error) {
+      state.assignments = oldAssignments;
+      state.lockedCommittees = oldLocks;
+      state.auditLog = oldAudit;
+      state.lastOptimizationDiagnostics = oldDiagnostics;
+      state.distributionDirty = oldMeta.dirty;
+      state.distributionVersion = oldMeta.version;
+      state.lastDistributedAt = oldMeta.lastDistributedAt;
+      recomputeDerivedState();
+      result = {ok:false,error:error?.message || 'تعذر حفظ الاستثناء.'};
+    } finally {
+      if (currentSave === saveSequence) saving = false;
+    }
+    if (currentSave !== saveSequence) return false;
+    saving = false;
+    if (result?.ok === true && !examCloudPendingPayload && !examCloudConflict) {
+      recomputeDerivedState();
+      renderAll();
+      renderManager();
+      const message = vacancies.length
+        ? 'تم حفظ الإعداد لهذه اللجنة فقط. توجد ' + vacancies.length + ' لجنة أخرى تحتاج استكمال المراقب الثاني.'
+        : 'تم حفظ الإعداد لهذه اللجنة فقط دون تغيير الإعداد العام.';
+      setStatus(message, vacancies.length ? 'warn' : 'good');
+      showToast(message, vacancies.length ? 'warning' : 'success');
+      return true;
+    }
+    const message = examCloudConflict
+      ? 'تعارض إصدار الكنترول؛ احتُفظ بنسخة الاسترداد المحلية ولم تُستبدل بيانات الخادم.'
+      : result?.error || 'لم يؤكد الخادم حفظ استثناء عدد المراقبين.';
+    setStatus(message, 'bad');
+    renderManager();
+    showToast(message, 'error');
+    return false;
+  }
+
   async function runAutoAllocation() {
     if (!requireExamManageAccess() || saving) return;
     if (!freshDistributionWorkspaceActive()) {
@@ -2615,6 +2723,26 @@
       if (applyPolicy) {
         event.preventDefault();
         applyPreDistributionStage(applyPolicy.dataset.preApply);
+        return;
+      }
+      const seatOverride = event.target.closest('[data-edm-seat-count][data-edm-uid]');
+      if (seatOverride) {
+        event.preventDefault();
+        if (!canUseAdminPageDutyExceptions() || saving) return;
+        const uid = String(seatOverride.dataset.edmUid || '');
+        const mode = String(seatOverride.dataset.edmSeatCount || '');
+        const committee = records().find(item => String(item.uid) === uid);
+        if (!committee || !['1','default'].includes(mode)) return;
+        const apply = () => saveCommitteeSeatCountOverride(uid, mode);
+        if (mode === '1' && committee.inv2) {
+          openConfirmModal(
+            'اعتماد مراقب واحد لهذه اللجنة',
+            'سيُزال إسناد المراقب الثاني من هذه اللجنة فقط. سيبقى الإعداد العام وبقية اللجان كما هما. هل تؤكد؟',
+            apply
+          );
+        } else {
+          apply();
+        }
         return;
       }
       const externalAction = event.target.closest('[data-edm-external-add], [data-edm-external-edit], [data-edm-external-remove]');
