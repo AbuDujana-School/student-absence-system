@@ -6011,8 +6011,10 @@ test("floor monitor assignments persist separately, preserve core seats, and app
   expect(finalCloudEnvelope?.floorMonitorAssignments).toContainEqual({
     date: "2026/12/20",
     periodId: "1",
+    subjectKey: "اختبار اول",
     teacherId: seeded.spare.id
   });
+  expect(finalCloudEnvelope?.floorMonitorSubjectLabels?.["2026/12/20|1|اختبار اول"]).toBe("اختبار أول");
 });
 
 test("floor-monitor dot stays in the existing narrow daily column and WhatsApp names remain ordinary", async ({ page }) => {
