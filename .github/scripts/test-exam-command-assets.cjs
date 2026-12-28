@@ -109,6 +109,18 @@ assert.ok(html.includes('src="' + signatureExceptionPlanScriptHref + '"') &&
   sw.includes("'" + signatureExceptionPlanScriptHref + "'") &&
   html.indexOf(signatureExceptionPlanScriptHref) < html.indexOf(officialPrintCenterScriptHref),
   'The official signature exception planner must load before the print center and be cached for offline use.');
+assert.ok(html.includes('let examDailySignaturePreviewApprovalInProgress = false;') &&
+  html.includes('function isExamDailySignaturePreviewApproval()') &&
+  html.includes('get canShowSignaturePreviewApproval()') &&
+  html.includes('function dailySignaturePreviewApprovalBlockReason()') &&
+  html.includes('(EXAM_COMMITTEES_VIEWER_MODE && !scopedSignatureApproval)') &&
+  html.includes('isExamDailySignaturePreviewApproval()'),
+  'Daily signature approval from the viewer route must use a short-lived General Admin-only capability; all other viewer-route writes remain blocked.');
+assert.ok(officialPrintCenter.includes('if (draft.canShowApproval === true)') &&
+  officialPrintCenter.includes('approvalButton.disabled = draft.canApproveOfficial !== true;') &&
+  officialPrintCenter.includes('الحفظ الرسمي غير متاح حالياً:') &&
+  officialPrintCenter.includes('approvalBlockReason'),
+  'The daily signature preview must show the General Admin approval control and explain why it is disabled.');
 assert.ok(officialPrintCenterScriptHref.endsWith('20261228-signature-preview-approval-1') &&
   officialPrintCenter.includes("root.addEventListener('touchend',dispatchPrintCenterTouch") &&
   officialPrintCenter.includes("root.addEventListener('pointerup'") &&
