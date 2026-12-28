@@ -22,8 +22,25 @@ BEGIN
     RAISE EXCEPTION 'Unexpected anon privileges on revision metadata';
   END IF;
   IF NOT has_function_privilege('anon','public.get_app_sync_manifest()','EXECUTE')
-    OR has_function_privilege('anon','private.bump_app_sync_revision()','EXECUTE') THEN
+    OR has_function_privilege('anon','private.bump_app_sync_revision()','EXECUTE')
+    OR has_function_privilege('anon','private.bump_app_sync_scope_revision()','EXECUTE') THEN
     RAISE EXCEPTION 'Unexpected anon function privileges';
+  END IF;
+  IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid='private.app_sync_scope_revision'::regclass)
+    OR NOT has_table_privilege('anon','private.app_sync_scope_revision','SELECT')
+    OR has_table_privilege('anon','private.app_sync_scope_revision','INSERT')
+    OR has_table_privilege('anon','private.app_sync_scope_revision','UPDATE')
+    OR has_table_privilege('anon','private.app_sync_scope_revision','DELETE') THEN
+    RAISE EXCEPTION 'Unexpected anon privileges on scope revision metadata';
+  END IF;
+  IF (SELECT count(*) FROM pg_trigger t
+      JOIN pg_class c ON c.oid=t.tgrelid
+      JOIN pg_namespace n ON n.oid=c.relnamespace
+      WHERE n.nspname='public'
+        AND t.tgname LIKE 'app_sync_scope_revision_%'
+        AND NOT t.tgisinternal
+        AND t.tgenabled='O') <> 3 THEN
+    RAISE EXCEPTION 'Expected exactly three enabled scope-revision triggers';
   END IF;
   IF (SELECT count(*) FROM pg_trigger t
       JOIN pg_class c ON c.oid=t.tgrelid
@@ -35,9 +52,13 @@ BEGIN
     RAISE EXCEPTION 'Expected exactly seven enabled revision triggers';
   END IF;
   SELECT public.get_app_sync_manifest() INTO manifest;
-  IF (SELECT count(*) FROM jsonb_object_keys(manifest)) <> 7
-    OR NOT (manifest ?& ARRAY['classes','students','teachers','attendance','behaviors','school_settings','duty_reports']) THEN
-    RAISE EXCEPTION 'Manifest must expose exactly the seven synchronized tables';
+  IF (SELECT count(*) FROM jsonb_object_keys(manifest)) <> 8
+    OR NOT (manifest ?& ARRAY['classes','students','teachers','attendance','behaviors','school_settings','duty_reports'])
+    OR jsonb_typeof(manifest->'__sync') <> 'object'
+    OR manifest->'__sync'->>'delta_version' <> '1'
+    OR jsonb_typeof(manifest->'__sync'->'scope_revision') <> 'number'
+    OR (SELECT count(*) FROM jsonb_object_keys(manifest->'__sync')) <> 2 THEN
+    RAISE EXCEPTION 'Manifest must expose seven table revisions plus delta and scope revision metadata';
   END IF;
 END
 $test$;
@@ -48,10 +69,13 @@ DO $anon_test$
 DECLARE manifest jsonb;
 BEGIN
   manifest := public.get_app_sync_manifest();
-  IF (SELECT count(*) FROM jsonb_object_keys(manifest)) <> 7 THEN
-    RAISE EXCEPTION 'anon cannot read the complete manifest';
+  IF (SELECT count(*) FROM jsonb_object_keys(manifest)) <> 8
+     OR manifest->'__sync'->>'delta_version' <> '1'
+     OR jsonb_typeof(manifest->'__sync'->'scope_revision') <> 'number' THEN
+    RAISE EXCEPTION 'anon cannot read the complete manifest and optional delta/scope markers';
   END IF;
-  IF (SELECT count(*) FROM private.app_sync_revisions) <> 7 THEN
+  IF (SELECT count(*) FROM private.app_sync_revisions) <> 7
+     OR (SELECT count(*) FROM private.app_sync_scope_revision) <> 1 THEN
     RAISE EXCEPTION 'anon cannot read revision metadata';
   END IF;
 END
@@ -65,9 +89,24 @@ DECLARE
   expected integer;
   tbl text;
   suffix text := '__app_sync_revision_probe__';
+  base_scope_revision bigint;
 BEGIN
   SELECT jsonb_object_agg(table_name, revision) INTO base
   FROM private.app_sync_revisions;
+  SELECT revision INTO base_scope_revision
+  FROM private.app_sync_scope_revision WHERE singleton = true;
+
+  -- Statement-level triggers must advance the scope marker even when the
+  -- predicate matches zero rows. These statements delete no school data.
+  DELETE FROM public.timetable_weekly_versions WHERE false;
+  DELETE FROM public.timetable_weekly_cells WHERE false;
+  DELETE FROM public.student_affairs_permissions WHERE false;
+  IF (SELECT revision FROM private.app_sync_scope_revision WHERE singleton = true) <> base_scope_revision + 3 THEN
+    RAISE EXCEPTION 'Timetable and Student Affairs scope-source statements must increment the scope revision';
+  END IF;
+  IF (public.get_app_sync_manifest()->'__sync'->>'scope_revision')::bigint <> base_scope_revision + 3 THEN
+    RAISE EXCEPTION 'The manifest must publish the current scope revision';
+  END IF;
 
   INSERT INTO public.classes(name) VALUES (suffix);
   INSERT INTO public.students(class_name, student_name) VALUES (suffix, suffix);

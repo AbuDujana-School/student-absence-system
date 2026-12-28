@@ -128,7 +128,7 @@ Deno.test("queued deletions remain local and are reapplied after cloud data is m
   }
   assert(helper.includes("dirtySets.classes.delete(name)"), "A locally deleted class must not be re-upserted by the dirty class set");
   assert(helper.includes("dirtySets.attendance.delete(key)"), "A locally deleted attendance record must not be re-upserted");
-  const noChangeStart = load.indexOf("if (nextManifest && changedTables.length === 0)");
+  const noChangeStart = load.indexOf("if (nextManifest && changedTables.length === 0 && !scopeRevisionChanged)");
   const noChangeEnd = load.indexOf("const shouldLoad =", noChangeStart);
   assert(noChangeStart >= 0 && noChangeEnd > noChangeStart, "Manifest no-change path must be explicit");
   const noChangePath = load.slice(noChangeStart, noChangeEnd);
