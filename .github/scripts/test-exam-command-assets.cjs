@@ -834,6 +834,8 @@ assert.ok(officialPrintCenter.includes('signature-duty-grid') &&
 assert.ok(officialPrintCenter.includes('signatureFloorRowMetrics(item,true)') &&
   officialPrintCenter.includes('.signature-duty-grid .floor-duty-table .floor-name{width:68%!important;padding:.5mm 1mm!important;font-family:"Noto Sans Arabic",sans-serif!important;font-size:12.2pt!important;'),
   'Reserve and floor-monitor rows must share the compact measured typography and size');
+assert.ok(examCommandHtml.includes('exam-command-interactive-editor.js?v=20261228-admin-duty-exceptions-1'),
+  'The refreshed interactive distribution editor must be included in the page assets.');
 assert.ok(officialPrintCenter.includes('Math.max(8.9, lines * oneSeatLineHeight + 1)') &&
   officialPrintCenter.includes('var(--sig-duty-row-height,8.9mm)!important') &&
   officialPrintCenter.includes('.reserve-duty-table .floor-name{width:68%!important;font-family:"Noto Sans Arabic",sans-serif!important;font-size:12.2pt!important;') &&
