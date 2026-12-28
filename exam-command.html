@@ -4092,6 +4092,10 @@
           examCloudAccess?.isGeneralAdmin === true &&
           EXAM_CONTROL_IS_PREVIEW !== true;
       },
+      get isDailySignaturePreviewApprovalInProgress() {
+        return isExamDailySignaturePreviewApproval() &&
+          examDistributionWorkspace.activeMode === 'edit';
+      },
       get signaturePreviewApprovalBlockReason() {
         return dailySignaturePreviewApprovalBlockReason();
       },
