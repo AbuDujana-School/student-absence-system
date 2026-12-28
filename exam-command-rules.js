@@ -276,6 +276,30 @@ function getRequiredMonitorNationality(committee) {
 function getActiveCommittees() {
   // Hydration supplies the incoming compact seats before replacing live state.
   const savedRooms = arguments.length ? arguments[0] : state.assignments;
+  const savedByUid = new Map((Array.isArray(savedRooms) ? savedRooms : [])
+    .filter(item => item && typeof item.uid === 'string')
+    .map(item => [String(item.uid), item]));
+  const applySavedCommitteeOverrides = item => {
+    const saved = savedByUid.get(String(item?.uid || ''));
+    const source = saved?.dashboardManualOverride;
+    const dashboardManualOverride = source && [1,2].includes(Number(source.requiredMonitorCount))
+      ? {
+          requiredMonitorCount:Number(source.requiredMonitorCount),
+          nationalityOverride:source.nationalityOverride === true
+        }
+      : null;
+    return {
+      ...item,
+      ...(dashboardManualOverride ? { dashboardManualOverride } : {}),
+      manualSameDayAssignmentOverrideTeacherIds:Array.isArray(saved?.manualSameDayAssignmentOverrideTeacherIds)
+        ? [...new Set(saved.manualSameDayAssignmentOverrideTeacherIds.map(String).filter(Boolean))]
+        : [],
+      manualCorrectionAfternoonOverrideTeacherIds:Array.isArray(saved?.manualCorrectionAfternoonOverrideTeacherIds)
+        ? [...new Set(saved.manualCorrectionAfternoonOverrideTeacherIds.map(String).filter(Boolean))]
+        : [],
+      requiredMonitorCount:getRequiredMonitorCount({ ...item, dashboardManualOverride })
+    };
+  };
   const list = [];
   const stages = Array.isArray(state.examStages) ? state.examStages : ExamConfig.getDefaultStages();
   const schedule = Array.isArray(state.examSchedule) ? state.examSchedule : ExamConfig.getDefaultSchedule();
@@ -376,7 +400,8 @@ function getActiveCommittees() {
       });
     });
   });
-  return globalThis.ExamSignatureExceptionPlan?.expandEmergencyRooms?.(list,savedRooms) || list;
+  const expanded = globalThis.ExamSignatureExceptionPlan?.expandEmergencyRooms?.(list,savedRooms) || list;
+  return expanded.map(applySavedCommitteeOverrides);
 }
 
 function isGrade12CommitteeRecord(committee) {
