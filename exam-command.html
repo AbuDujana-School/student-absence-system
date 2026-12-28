@@ -1370,13 +1370,13 @@
 <script src="./exam-command-distribution-manager.js?v=20261228-admin-duty-exceptions-5"></script>
 <script src="./exam-command-assignment-movement-engine.js?v=20261222-cross-duty-rotation-1"></script>
 <script src="./exam-command-interactive-editor.js?v=20261228-admin-duty-exceptions-1"></script>
-<script src="./exam-command-special-committee.js?v=20261227-signature-special-approval-3"></script>
+<script src="./exam-command-special-committee.js?v=20261228-viewer-signature-approval-1"></script>
 <script src="./exam-command-floor-monitor-manager.js?v=20261224-floor-monitor-reserve-checklist-1"></script>
 <script src="./exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1"></script>
 <script src="./exam-command-print-gates.js?v=20261214-unconditional-print-2"></script>
 <script src="./exam-command-signature-exception-plan.js?v=20261227-official-approval-2"></script>
 <script src="./assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1"></script>
-<script src="./exam-command-print-center.js?v=20261228-compact-duty-cells-2"></script>
+<script src="./exam-command-print-center.js?v=20261228-signature-preview-approval-1"></script>
 <script src="./exam-interactive-center.js?v=20261227-center-1"></script>
 <link rel="stylesheet" href="./exam-interactive-center.css?v=20261227-center-1">
 <script>
@@ -2267,6 +2267,18 @@
       approving: false,
       deleting: false
     };
+    // The only write exception from the home viewer route is this single, in-flight
+    // General Admin approval transaction launched by the daily signature preview.
+    // It is never persisted and is cleared in a finally block on every outcome.
+    let examDailySignaturePreviewApprovalInProgress = false;
+    function isExamDailySignaturePreviewApproval() {
+      return examDailySignaturePreviewApprovalInProgress === true &&
+        EXAM_COMMITTEES_VIEWER_MODE === true &&
+        EXAM_CONTROL_IS_PREVIEW !== true &&
+        examCloudAccess?.canManage === true &&
+        examCloudAccess?.isGeneralAdmin === true &&
+        examCloudConflict !== true;
+    }
     // The official state is hydrated before the administrator can enter edit mode.
     // Track persisted root identities so opening the editor never canonicalizes the
     // complete school snapshot merely to prove that the official state is unchanged.
@@ -3038,8 +3050,11 @@
     }
 
     async function beginExamDistributionWorkspace(mode) {
+      const scopedSignatureApproval =
+        mode === 'edit' && isExamDailySignaturePreviewApproval();
       if (examCloudAccess?.canManage !== true ||
-          EXAM_COMMITTEES_VIEWER_MODE || examCloudConflict ||
+          (EXAM_COMMITTEES_VIEWER_MODE && !scopedSignatureApproval) ||
+          examCloudConflict ||
           examDistributionWorkspace.opening || examDistributionWorkspace.deleting) {
         showToast('بدء التوزيع أو تعديله متاح لمدير الكنترول بعد اكتمال المزامنة.', 'warning');
         return false;
@@ -3266,9 +3281,12 @@
     async function commitExamDistributionWorkspace() {
       const committedMode = examDistributionWorkspace.activeMode;
       const activeWorkspace = getActiveExamWorkspace();
+      const scopedSignatureApproval =
+        committedMode === 'edit' && isExamDailySignaturePreviewApproval();
       if (!committedMode || !activeWorkspace ||
           examCloudAccess?.canManage !== true || examCloudAccess?.isGeneralAdmin !== true ||
-          EXAM_COMMITTEES_VIEWER_MODE || examCloudConflict || examDistributionWorkspace.deleting) {
+          (EXAM_COMMITTEES_VIEWER_MODE && !scopedSignatureApproval) ||
+          examCloudConflict || examDistributionWorkspace.deleting) {
         return { ok:false, error:'لا توجد مسودة صالحة للاعتماد.' };
       }
       if (examCloudSaveTimer) { clearTimeout(examCloudSaveTimer); examCloudSaveTimer = null; }
@@ -3746,19 +3764,44 @@
       };
     }
 
+    function dailySignaturePreviewApprovalBlockReason() {
+      if (examCloudAccess?.canManage !== true || examCloudAccess?.isGeneralAdmin !== true) {
+        return 'اعتماد كشف المراقبة متاح لمدير النظام العام فقط.';
+      }
+      if (EXAM_CONTROL_IS_PREVIEW === true) {
+        return 'لا يمكن اعتماد التعديلات من نسخة معاينة أو عنوان غير الموقع الرسمي.';
+      }
+      if (examCloudConflict === true) {
+        return 'يوجد تعارض في المزامنة السحابية. عالج التعارض أولاً؛ لم يتغير التوزيع الرسمي.';
+      }
+      if (examCloudSaving || examCloudPendingPayload || examCloudSaveTimer || examCloudLastError) {
+        return 'توجد عملية حفظ أو مزامنة لم يكتمل تأكيدها. انتظر اكتمالها ثم افتح الكشف من جديد.';
+      }
+      if (examDistributionWorkspace.opening || examDistributionWorkspace.approving ||
+          examDistributionWorkspace.deleting) {
+        return 'هناك عملية إدارية أخرى قيد التنفيذ. انتظر اكتمالها ثم أعد فتح الكشف.';
+      }
+      if (examDistributionWorkspace.activeMode != null || examDistributionWorkspace.workspace ||
+          examDistributionWorkspace.officialEditWorkspace) {
+        return 'توجد مسودة توزيع مفتوحة أو محفوظة. أغلقها أو عالجها من مساحة تعديل التوزيع أولاً.';
+      }
+      if (!examDistributionWorkspace.officialSnapshot) {
+        return 'لم تكتمل قراءة النسخة الرسمية من الخادم؛ أعد تحميل الكنترول بعد اكتمال المزامنة.';
+      }
+      if (state.distributionDirty === true) {
+        return 'تغير جدول الاختبارات أو دليل المعلمين أو أحد مدخلات التوزيع. راجع المدخلات قبل الاعتماد.';
+      }
+      if (Number(state.distributionVersion || 0) !==
+          Number(examDistributionWorkspace.officialSnapshot.distributionVersion || 0)) {
+        return 'تغير إصدار التوزيع الرسمي منذ تحميل الصفحة. أعد تحميل الكشف قبل الاعتماد.';
+      }
+      if (!isExamOfficialStateIdentityCurrent()) {
+        return 'تغيرت بيانات النسخة الرسمية في هذه الجلسة. أعد تحميل الكنترول لتجنب اعتماد بيانات قديمة.';
+      }
+      return '';
+    }
     function canApplyDailySignaturePreview() {
-      return examCloudAccess?.canManage === true &&
-        examCloudAccess?.isGeneralAdmin === true &&
-        EXAM_COMMITTEES_VIEWER_MODE !== true &&
-        examCloudConflict !== true &&
-        examDistributionWorkspace.activeMode == null &&
-        !examDistributionWorkspace.workspace &&
-        !examDistributionWorkspace.officialEditWorkspace &&
-        examDistributionWorkspace.approving !== true &&
-        state.distributionDirty !== true &&
-        Number(state.distributionVersion || 0) ===
-          Number(examDistributionWorkspace.officialSnapshot?.distributionVersion || 0) &&
-        isExamOfficialStateIdentityCurrent();
+      return dailySignaturePreviewApprovalBlockReason() === '';
     }
 
     function stageDailySignatureIndependentLedgers(value) {
@@ -3777,8 +3820,9 @@
     }
 
     async function approveDailySignaturePreview(payload = {}) {
-      if (!canApplyDailySignaturePreview()) {
-        return {ok:false,reason:'الاعتماد من كشف المراقبة متاح لمدير النظام العام فقط، عند عدم وجود مسودة توزيع أخرى أو تعارض مزامنة.'};
+      const approvalBlockReason = dailySignaturePreviewApprovalBlockReason();
+      if (approvalBlockReason) {
+        return {ok:false,reason:approvalBlockReason};
       }
       if (examCloudSaving || examCloudPendingPayload || examCloudSaveTimer) {
         return {ok:false,reason:'توجد مزامنة سابقة لم تكتمل. انتظر تأكيدها ثم افتح كشف المراقبة من جديد؛ لم يُحفظ أي تعديل.'};
@@ -3846,6 +3890,11 @@
       // Reuse the existing official edit workspace. Its base revision is the
       // optimistic concurrency boundary; no allocator or parallel persistence
       // path is introduced by this preview action.
+      if (examDailySignaturePreviewApprovalInProgress) {
+        return {ok:false,reason:'يوجد اعتماد آخر من كشف المراقبة قيد التنفيذ.'};
+      }
+      examDailySignaturePreviewApprovalInProgress = true;
+      try {
       const opened = await beginExamDistributionWorkspace('edit');
       if (opened !== true || examDistributionWorkspace.activeMode !== 'edit') {
         return {ok:false,reason:'تعذر فتح مسودة التعديل الرسمي. بقي التوزيع المعتمد دون تغيير.'};
@@ -4015,11 +4064,41 @@
         changedFloorCount:ledgerPlan.floorChecks.reduce((sum,item)=>sum+item.teacherIds.length,0),
         changedSpecialSeatCount:Number(specialPlan.changedSeatCount || 0)
       };
+      } finally {
+        examDailySignaturePreviewApprovalInProgress = false;
+        // A failed viewer-route approval may leave a validated edit workspace.
+        // Persist it as an unapproved draft and restore the official read-only
+        // snapshot; never strand the viewer page in a half-open edit mode.
+        if (EXAM_COMMITTEES_VIEWER_MODE === true &&
+            examDistributionWorkspace.activeMode === 'edit') {
+          try {
+            const paused = await pauseExamDistributionWorkspace();
+            if (!paused) {
+              showToast('لم يكتمل الاعتماد. بقيت النسخة الرسمية دون تغيير، وتعذر إغلاق مسودة التعديل تلقائياً؛ افتح الكنترول بوضع المدير العام لمراجعة الاسترداد.', 'warning');
+            }
+          } catch (error) {
+            showToast('لم يكتمل الاعتماد. بقيت المسودة محلية للمراجعة: ' +
+              String(error?.message || error), 'warning');
+          }
+        }
+      }
     }
 
     window.ExamDistributionWorkspace = {
       get revision() { return Number(examCloudRevision) || 0; },
       get canApplySignaturePreview() { return canApplyDailySignaturePreview(); },
+      get canShowSignaturePreviewApproval() {
+        return examCloudAccess?.canManage === true &&
+          examCloudAccess?.isGeneralAdmin === true &&
+          EXAM_CONTROL_IS_PREVIEW !== true;
+      },
+      get isDailySignaturePreviewApprovalInProgress() {
+        return isExamDailySignaturePreviewApproval() &&
+          examDistributionWorkspace.activeMode === 'edit';
+      },
+      get signaturePreviewApprovalBlockReason() {
+        return dailySignaturePreviewApprovalBlockReason();
+      },
       applySignaturePreview: approveDailySignaturePreview,
       stageSignatureIndependentLedgers:stageDailySignatureIndependentLedgers,
       get canApproveOfficialEdit() {
@@ -5780,7 +5859,12 @@
     }
 
     async function approveExamDistributionEditsOnce() {
-      if (!requireExamManageAccess()) return {ok:false,reason:'no_manage_access'};
+      const scopedSignatureApproval =
+        isExamDailySignaturePreviewApproval() &&
+        examDistributionWorkspace.activeMode === 'edit';
+      if (!scopedSignatureApproval && !requireExamManageAccess()) {
+        return {ok:false,reason:'no_manage_access'};
+      }
       if (examCloudAccess?.isGeneralAdmin !== true || examDistributionWorkspace.activeMode !== 'edit') {
         const reason = 'اعتماد التعديلات متاح داخل وضع تعديل التوزيع المعتمد لمدير النظام العام فقط.';
         showToast(reason, 'warning');

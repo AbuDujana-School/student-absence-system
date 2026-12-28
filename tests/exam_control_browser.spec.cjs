@@ -27349,6 +27349,37 @@ test("daily signature preview editor swaps and adds print-only duties, exports t
 });
 
 
+test("daily signature preview explains why official approval is blocked while an edit workspace is open", async ({page}) => {
+  const payload = buildDutySwapFixture();
+  payload.monitorCountByStageDate = { "grade9|2026/12/20":1, "grade9|2026/12/21":1 };
+  payload.monitorNationalityByStageDate = {};
+  payload.distributionDirty = false;
+  payload.assignments = [
+    {uid:"duty-day-one_c1",inv1Id:"duty-swap-teacher-1",inv2Id:null},
+    {uid:"duty-day-two_c1",inv1Id:"duty-swap-teacher-3",inv2Id:null}
+  ];
+  const calls = await openExam(page,{role:"admin",payload,workspaceMode:false});
+  await expectExamBootComplete(page);
+  const opened = await page.evaluate(() => window.ExamDistributionWorkspace.begin("edit"));
+  expect(opened).toBe(true);
+
+  await page.locator("#btn-print-menu").click();
+  await expect(page.locator("#modal-print-center")).toBeVisible();
+  await page.locator("#official-print-date-mode").selectOption("single");
+  await page.evaluate(() => window.ExamOfficialPrintCenter.refreshDateOptions());
+  await page.locator('[data-wa-date="2026/12/20"]').click();
+  const popupPromise = page.waitForEvent("popup");
+  await page.locator('[data-official-preview-kind="signature"]').click();
+  const popup = await popupPromise;
+  const approval = popup.locator("#signature-approve-official");
+  await expect(approval).toBeVisible();
+  await expect(approval).toBeDisabled();
+  await expect(popup.locator("#signature-edit-status"))
+    .toContainText("توجد مسودة توزيع مفتوحة أو محفوظة");
+  expect(calls.filter(call=>call.action==="save_state")).toHaveLength(0);
+  await popup.close();
+});
+
 for (const eligible of [true,false]) {
 test(eligible ? "daily signature preview can approve an ordinary committee change through the official revision-checked workspace"
   : "daily signature approval keeps grade nine nationality constraints on replacement", async ({page}) => {
@@ -27360,7 +27391,9 @@ test(eligible ? "daily signature preview can approve an ordinary committee chang
     { uid:"duty-day-one_c1", inv1Id:"duty-swap-teacher-1", inv2Id:null },
     { uid:"duty-day-two_c1", inv1Id:"duty-swap-teacher-3", inv2Id:null }
   ];
-  const calls = await openExam(page,{role:"admin",payload,workspaceMode:false});
+  const calls = await openExam(page,{
+    role:"admin",payload,workspaceMode:false,url:APP_URL + "?mode=viewer"
+  });
   await expectExamBootComplete(page);
   const before = await page.evaluate(() => ({
     version:Number(state.distributionVersion || 0),
@@ -27370,7 +27403,8 @@ test(eligible ? "daily signature preview can approve an ordinary committee chang
   expect(before.canApprove).toBe(true);
   const savesBefore = calls.filter(call=>call.action==="save_state").length;
 
-  await page.locator("#btn-print-menu").click();
+  await page.locator("#exam-viewer-print-center-button").click();
+  await expect(page.locator("#modal-print-center")).toBeVisible();
   await page.locator("#official-print-date-mode").selectOption("single");
   await page.evaluate(() => window.ExamOfficialPrintCenter.refreshDateOptions());
   await page.locator('[data-wa-date="2026/12/20"]').click();
@@ -27424,6 +27458,11 @@ test(eligible ? "daily signature preview can approve an ordinary committee chang
   expect(result.teacherHours).toBeGreaterThan(0);
   expect(result.hasSlot).toBe(true);
   expect(result.activeMode).toBe(null);
+  // The temporary permission must not remain available after this single approval.
+  const unauthorizedFollowUpEdit = await page.evaluate(() =>
+    window.ExamDistributionWorkspace.begin("edit")
+  );
+  expect(unauthorizedFollowUpEdit).toBe(false);
   expect(calls.filter(call=>call.action==="save_state").length).toBeGreaterThan(savesBefore);
 
   await popup.close();
@@ -27470,16 +27509,21 @@ test("daily signature preview atomically approves special-committee seat edits a
       inv2Manual:false
     }]
   };
-  const calls = await openExam(page,{role:"admin",payload,workspaceMode:false});
+  const calls = await openExam(page,{
+    role:"admin",payload,workspaceMode:false,url:APP_URL + "?mode=viewer"
+  });
   await expectExamBootComplete(page);
   const before = await page.evaluate(() => ({
     version:Number(state.distributionVersion||0),
     revision:window.ExamDistributionWorkspace.revision,
+    canApprove:window.ExamDistributionWorkspace.canApplySignaturePreview,
     assignedId:state.specialCommittee.assignments[0]?.inv1Id || ""
   }));
+  expect(before.canApprove).toBe(true);
   expect(before.assignedId).toBe("duty-swap-teacher-6");
 
-  await page.locator("#btn-print-menu").click();
+  await page.locator("#exam-viewer-print-center-button").click();
+  await expect(page.locator("#modal-print-center")).toBeVisible();
   await page.locator("#official-print-date-mode").selectOption("single");
   await page.evaluate(() => window.ExamOfficialPrintCenter.refreshDateOptions());
   await page.locator('[data-wa-date="2026/12/20"]').click();

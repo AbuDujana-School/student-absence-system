@@ -51,6 +51,14 @@
   const canManage = () => examCloudAccess?.canManage === true &&
     examCloudAccess?.isGeneralAdmin === true && EXAM_COMMITTEES_VIEWER_MODE !== true &&
     ['new', 'edit'].includes(window.ExamDistributionWorkspace?.activeMode);
+  // This exception is read-only everywhere except the two pure-plan/stage
+  // methods called inside the parent daily-signature approval transaction.
+  const canManageDailySignaturePreviewApproval = () =>
+    examCloudAccess?.canManage === true &&
+    examCloudAccess?.isGeneralAdmin === true &&
+    EXAM_CONTROL_IS_PREVIEW !== true &&
+    EXAM_COMMITTEES_VIEWER_MODE === true &&
+    window.ExamDistributionWorkspace?.isDailySignaturePreviewApprovalInProgress === true;
 
   function buildEvents(stageIds) {
     const selected = new Set((Array.isArray(stageIds) ? stageIds : []).filter(id => STAGE_ORDER.includes(id)));
@@ -784,7 +792,8 @@
   // by the parent ExamDistributionWorkspace approval transaction.
   function planSignaturePreviewChanges(originalRows, editedRows) {
     const reject = reason => ({ok:false,reason});
-    if (!canManage() || window.ExamDistributionWorkspace?.activeMode !== 'edit') {
+    if ((!canManage() && !canManageDailySignaturePreviewApproval()) ||
+        window.ExamDistributionWorkspace?.activeMode !== 'edit') {
       return reject('تعديل اللجنة الخاصة من المعاينة متاح لمدير النظام العام داخل مسودة التعديل الرسمي فقط.');
     }
     if (!Array.isArray(originalRows) || !Array.isArray(editedRows) ||
@@ -937,7 +946,8 @@
   // write locally or remotely; approveExamDistributionEditsInternal() owns the
   // single audited save and revision-checked cloud commit.
   function stageSignaturePreviewChanges(originalRows, editedRows, expectedBaseSignature) {
-    if (!canManage() || window.ExamDistributionWorkspace?.activeMode !== 'edit') {
+    if ((!canManage() && !canManageDailySignaturePreviewApproval()) ||
+        window.ExamDistributionWorkspace?.activeMode !== 'edit') {
       return {ok:false,reason:'لا يمكن وضع تكليفات اللجنة الخاصة خارج مسودة التعديل الرسمي.'};
     }
     // Re-run identity, schedule, roster and duty validation at the staging
