@@ -1376,7 +1376,7 @@
 <script src="./exam-command-print-gates.js?v=20261214-unconditional-print-2"></script>
 <script src="./exam-command-signature-exception-plan.js?v=20261227-official-approval-2"></script>
 <script src="./assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1"></script>
-<script src="./exam-command-print-center.js?v=20261228-signature-preview-speed-1"></script>
+<script src="./exam-command-print-center.js?v=20261228-signature-verified-save-1"></script>
 <script src="./exam-interactive-center.js?v=20261227-center-1"></script>
 <link rel="stylesheet" href="./exam-interactive-center.css?v=20261227-center-1">
 <script>
@@ -3385,18 +3385,39 @@
         floorMonitorAssignments:commitLedgers.floorMonitorAssignments,
         floorMonitorSubjectLabels:commitLedgers.floorMonitorSubjectLabels
       };
+      const commitBaseRevision = Number(examCloudRevision);
+      let acknowledgedRevision = null;
+      let saveError = null;
       try {
         const response = await examControlRequest('save_state', {
-          expected_revision:examCloudRevision, payload:candidate
+          expected_revision:commitBaseRevision, payload:candidate
         });
-        examCloudRevision = Number(response.revision) || examCloudRevision + 1;
+        const revision = Number(response?.revision);
+        if (scopedSignatureApproval && (response?.ok !== true || !Number.isSafeInteger(revision) || revision <= commitBaseRevision)) {
+          throw new Error('لم يرسل الخادم تأكيداً صالحاً للاعتماد.');
+        }
+        acknowledgedRevision = scopedSignatureApproval ? revision : (revision || commitBaseRevision + 1);
       } catch (error) {
+        saveError = error;
+      }
+      if (scopedSignatureApproval || saveError) {
+        // A signature preview must never report success based solely on an
+        // HTTP 200. Verify the actual official snapshot and independent ledgers
+        // through the authenticated gateway before promoting the local draft.
         let readBack = null;
         try { readBack = await examControlRequest('get_state'); } catch (_) {}
-        if (readBack?.payload && canonicalExamJson(readBack.payload) === canonicalExamJson(candidate)) {
-          examCloudRevision = Number(readBack.revision) || examCloudRevision + 1;
+        const revision = Number(readBack?.revision);
+        if (readBack?.payload && Number.isSafeInteger(revision) &&
+            revision > commitBaseRevision &&
+            (acknowledgedRevision === null || revision === acknowledgedRevision) &&
+            canonicalExamJson(readBack.payload) === canonicalExamJson(candidate)) {
+          acknowledgedRevision = revision;
         } else {
-          if (error?.status === 409) examCloudConflict = true;
+          const error = saveError || new Error('لم نجد التعديلات في النسخة الرسمية المقروءة من الخادم. احتُفظ بالمسودة للاسترداد؛ راجع المزامنة قبل إعادة المحاولة.');
+          // An acknowledged or newer revision with nonmatching contents is
+          // not safe to retry over. Preserve the draft and fail closed.
+          if (error?.status === 409 || acknowledgedRevision !== null ||
+              (Number.isSafeInteger(revision) && revision > commitBaseRevision)) examCloudConflict = true;
           examCloudLastError = error;
           preserveExamLocalBackup({
             cacheVersion:1, baseRevision:examCloudRevision, savedAt:new Date().toISOString(),
@@ -3407,6 +3428,7 @@
           return {ok:false,error:error?.message || 'تعذر تأكيد الاعتماد السحابي.'};
         }
       }
+      examCloudRevision = acknowledgedRevision;
       examCloudPendingPayload = null;
       examCloudLastError = null;
       examDistributionWorkspace.officialSnapshot = cloneExamSnapshot(officialCandidate);

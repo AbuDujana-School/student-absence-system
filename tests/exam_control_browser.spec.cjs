@@ -182,7 +182,31 @@ function mockRebaseIndependentLedgerEnvelope(envelope, officialLedgers, previous
 function mockSaveEnvelopePreservingReserve(requested, current) {
   if (!requested || requested.schemaVersion !== 8) return requested;
   const next = JSON.parse(JSON.stringify(requested));
-  next.reserveTeacherAssignments = JSON.parse(JSON.stringify(reserveRowsFromMockPayload(current)));
+  // Mirror the Edge transaction: promote independent ledgers only from a
+  // saved edit workspace based on the current official ledgers.
+  const currentOfficial = current?.schemaVersion === 8 ? current.officialSnapshot : current;
+  const edit = current?.officialEditWorkspace || (current?.workspace?.mode === 'edit' ? current.workspace : null);
+  const floorBefore = floorLedgerFromMockPayload(current);
+  const currentLedgers = {
+    reserveTeacherAssignments:reserveRowsFromMockPayload(current),
+    floorMonitorAssignments:floorBefore.assignments,
+    floorMonitorSubjectLabels:floorBefore.subjectLabels
+  };
+  const canonical = value => JSON.stringify(value, (key,item) =>
+    item && typeof item === 'object' && !Array.isArray(item)
+      ? Object.fromEntries(Object.keys(item).sort().map(k=>[k,item[k]])) : item);
+  const requestedLedgers = {
+    reserveTeacherAssignments:requested.reserveTeacherAssignments,
+    floorMonitorAssignments:requested.floorMonitorAssignments,
+    floorMonitorSubjectLabels:requested.floorMonitorSubjectLabels
+  };
+  const promote = edit?.independentLedgers && edit?.independentLedgersBase &&
+    canonical(edit.independentLedgersBase) === canonical(currentLedgers) &&
+    canonical(edit.independentLedgers) === canonical(requestedLedgers) &&
+    Number(requested.officialSnapshot?.distributionVersion) === Number(currentOfficial?.distributionVersion || 0) + 1 &&
+    requested.officialEditWorkspace == null && requested.workspace?.mode !== 'edit';
+  next.reserveTeacherAssignments = JSON.parse(JSON.stringify(promote
+    ? requestedLedgers.reserveTeacherAssignments : currentLedgers.reserveTeacherAssignments));
   const requestedHasFloorLedger =
     Object.prototype.hasOwnProperty.call(requested, "floorMonitorAssignments") ||
     Object.prototype.hasOwnProperty.call(requested, "floorMonitorSubjectLabels");
@@ -729,7 +753,12 @@ async function openExam(page, options = {}) {
           revision: 5
         });
       }
-      cloudPayload = mockSaveEnvelopePreservingReserve(body.payload, cloudPayload);
+      const priorOfficial = cloudPayload?.schemaVersion === 8 ? cloudPayload.officialSnapshot : cloudPayload;
+      if (!(options.acknowledgeWithoutOfficialCommit &&
+          body.payload?.schemaVersion === 8 && body.payload.officialEditWorkspace == null &&
+          Number(body.payload.officialSnapshot?.distributionVersion) > Number(priorOfficial?.distributionVersion || 0))) {
+        cloudPayload = mockSaveEnvelopePreservingReserve(body.payload, cloudPayload);
+      }
       cloudRevision = Number(body.expected_revision || cloudRevision) + 1;
       return jsonResponse(route, 200, {
         ok: true,
@@ -28270,3 +28299,64 @@ test("daily signature approval merges seats, counts two periods once per day and
   expect(result.newVersion).toBeGreaterThan(result.version);
   expect(calls.filter(call=>call.action==="get_state")).toHaveLength(reads);
 });
+
+for (const persists of [true,false]) {
+  test("daily signature same-day two-committee swap " + (persists ? "survives server reload" : "rejects false save acknowledgement"), async ({page}) => {
+    test.setTimeout(120000);
+    const payload = buildDutySwapFixture();
+    payload.examStages[0].sections=2;
+    payload.examStages[0].committeeNumbers=[1,2];
+    payload.examSchedule=payload.examSchedule.slice(0,1);
+    payload.monitorCountByStageDate={"grade9|2026/12/20":1};
+    payload.distributionDirty=false;
+    payload.distributionVersion=12;
+    payload.assignments=[
+      {uid:"duty-day-one_c1",inv1Id:"duty-swap-teacher-1",inv2Id:null},
+      {uid:"duty-day-one_c2",inv1Id:"duty-swap-teacher-3",inv2Id:null}
+    ];
+    const calls=await openExam(page,{role:"admin",payload,workspaceMode:false,acknowledgeWithoutOfficialCommit:!persists});
+    await expectExamBootComplete(page);
+    async function openDaily() {
+      await page.locator("#btn-print-menu").click();
+      await page.locator("#official-print-date-mode").selectOption("single");
+      await page.evaluate(()=>window.ExamOfficialPrintCenter.refreshDateOptions());
+      await page.locator('[data-wa-date="2026/12/20"]').click();
+      const opening=page.waitForEvent("popup");
+      await page.locator('[data-official-preview-kind="signature"]').click();
+      return opening;
+    }
+    const popup=await openDaily();
+    const first=popup.locator('[data-sig-field="committee1"][data-sig-sheet="0"][data-sig-index="0"]');
+    const second=popup.locator('[data-sig-field="committee1"][data-sig-sheet="0"][data-sig-index="1"]');
+    await expect(first).toHaveText("معلم تبديل 1");
+    await expect(second).toHaveText("معلم تبديل 3");
+    await first.click();
+    await popup.locator("#signature-editor").locator("select[size]").selectOption("id:duty-swap-teacher-3");
+    await popup.locator("#signature-editor").getByRole("button",{name:"تطبيق",exact:true}).click();
+    await expect(first).toHaveText("معلم تبديل 3");
+    await expect(second).toHaveText("معلم تبديل 1");
+    popup.on("dialog",async dialog=>{
+      if(dialog.type()==="prompt") await dialog.accept("تبديل مراقبين");
+      else if(dialog.type()==="confirm") await dialog.accept();
+      else await dialog.dismiss();
+    });
+    const baseline=calls.length;
+    await popup.locator("#signature-approve-official").click();
+    if(!persists){
+      await expect(popup.locator("#signature-edit-status")).toContainText("لم نجد التعديلات في النسخة الرسمية",{timeout:30000});
+      await expect(popup.locator("#signature-approve-official")).not.toHaveText("تم الاعتماد رسمياً");
+      expect(await page.evaluate(()=>window.ExamDistributionWorkspace.activeMode)).toBe("edit");
+      await popup.close();
+      return;
+    }
+    await expect(popup.locator("#signature-approve-official")).toHaveText("تم الاعتماد رسمياً",{timeout:30000});
+    expect(calls.slice(baseline).some(call=>call.action==="get_state")).toBe(true);
+    await popup.close();
+    await page.reload({waitUntil:"domcontentloaded"});
+    await expectExamBootComplete(page);
+    const reopened=await openDaily();
+    await expect(reopened.locator('[data-sig-field="committee1"][data-sig-sheet="0"][data-sig-index="0"]')).toHaveText("معلم تبديل 3");
+    await expect(reopened.locator('[data-sig-field="committee1"][data-sig-sheet="0"][data-sig-index="1"]')).toHaveText("معلم تبديل 1");
+    await reopened.close();
+  });
+}

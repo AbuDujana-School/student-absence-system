@@ -5104,9 +5104,24 @@
         if (printing || approvalButton.disabled || !root.ExamDistributionWorkspace ||
             typeof root.ExamDistributionWorkspace.applySignaturePreview !== 'function') return;
         var reason = popup.prompt('اكتب سبب الاعتماد الإداري. سيظهر السبب في سجل عمليات الكنترول.','اعتذار مراقب / تعديل تكليف');
-        if (!reason || !String(reason).trim()) return;
-        if (!popup.confirm('سيُحفظ هذا التعديل في التوزيع الرسمي، وستتحدث الإحصائيات والكشوفات المرتبطة. هل تؤكد الاعتماد؟')) return;
+        if (!reason || !String(reason).trim()) {
+          status.textContent = 'لم يُحفظ التعديل. يجب كتابة سبب الاعتماد.';
+          return;
+        }
+        if (!popup.confirm('سيُحفظ هذا التعديل في التوزيع الرسمي، وستتحدث الإحصائيات والكشوفات المرتبطة. هل تؤكد الاعتماد؟')) {
+          status.textContent = 'أُلغي الاعتماد قبل الحفظ. التعديلات في هذه النافذة فقط.';
+          return;
+        }
         approvalButton.disabled = true;
+        // Freeze the exact draft sent for approval. Editing or closing during
+        // the request must not turn unsaved changes into an apparent success.
+        var pausedControls = Array.from(toolbar.querySelectorAll('button,select')).filter(function(control){
+          return control !== approvalButton && !control.disabled;
+        });
+        pausedControls.forEach(function(control){control.disabled=true;});
+        printable.inert=true; panel.inert=true;
+        var savingGuard = function(event){event.preventDefault();event.returnValue='';};
+        popup.addEventListener('beforeunload',savingGuard);
         var originalLabel = approvalButton.textContent;
         approvalButton.textContent = 'جارٍ التحقق والاعتماد...';
         status.textContent = 'يُفحص التوزيع والتعارضات والصلاحية ثم يُرسل الاعتماد عبر المزامنة الرسمية.';
@@ -5155,6 +5170,10 @@
           status.textContent = 'تعذر تأكيد الاعتماد: ' + val(error && error.message || error);
           approvalButton.disabled = false;
           approvalButton.textContent = originalLabel;
+        } finally {
+          popup.removeEventListener('beforeunload',savingGuard);
+          printable.inert=false; panel.inert=false;
+          pausedControls.forEach(function(control){control.disabled=false;});
         }
       });
       approvalButton.id = 'signature-approve-official';
