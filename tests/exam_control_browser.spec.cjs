@@ -1634,6 +1634,20 @@ test("admin edit permits and persists one monitor across two non-overlapping per
     pageMode:"edit"
   });
   expect(calls.filter(call=>call.action==="save_state").length).toBeGreaterThan(0);
+  await page.evaluate(()=>localStorage.removeItem("exam_control_local_cache_v1"));
+  await page.reload();
+  await expectExamBootComplete(page);
+  const reloaded=await page.evaluate(()=>{
+    const rows=state.assignments.filter(item=>item.date==="2026/12/20" &&
+      [item.inv1?.id,item.inv2?.id].includes("admin-page-monitor-1"));
+    return {
+      count:rows.length,
+      markers:rows.every(item=>(item.manualSameDayAssignmentOverrideTeacherIds||[])
+        .map(String).includes("admin-page-monitor-1")),
+      validation:state.lastValidation?.violations?.find(item=>/أكثر من لجنة في اليوم نفسه/.test(item))||null
+    };
+  });
+  expect(reloaded).toEqual({count:2,markers:true,validation:null});
 });
 
 test("admin edit allows morning correction release with a second-period committee and persists its narrow marker", async ({ page }) => {
@@ -1666,6 +1680,18 @@ test("admin edit allows morning correction release with a second-period committe
       state.lastValidation?.violations?.every(item=>!/يوم تصحيح مادته/.test(item));
   }),{timeout:20000}).toBe(true);
   expect(calls.filter(call=>call.action==="save_state").length).toBeGreaterThan(0);
+  await page.evaluate(()=>localStorage.removeItem("exam_control_local_cache_v1"));
+  await page.reload();
+  await expectExamBootComplete(page);
+  const reloaded=await page.evaluate(()=>{
+    const row=state.assignments.find(item=>item.uid==="admin-page-science-period-two_c1");
+    return {
+      name:row?.inv1?.name,
+      marker:row?.manualCorrectionAfternoonOverrideTeacherIds?.map(String).includes("admin-page-correction-teacher"),
+      violations:state.lastValidation?.violations?.filter(item=>/يوم تصحيح مادته/.test(item))||[]
+    };
+  });
+  expect(reloaded).toEqual({name:"معلم الرياضيات",marker:true,violations:[]});
 });
 
 test("manual external committee-seat name saves and reloads without a directory user id", async ({ page }) => {
@@ -1732,6 +1758,19 @@ test("admin can save one monitor on one committee without changing the stage-wid
       Number(state.monitorCountByStageDate?.["grade10|2026/12/20"]||0)===2;
   }),{timeout:20000}).toBe(true);
   expect(calls.filter(call=>call.action==="save_state").length).toBeGreaterThan(0);
+  await page.evaluate(()=>localStorage.removeItem("exam_control_local_cache_v1"));
+  await page.reload();
+  await expectExamBootComplete(page);
+  const reloaded=await page.evaluate(()=>{
+    const row=state.assignments.find(item=>item.uid==="admin-page-science-period-two_c1");
+    return {
+      required:getRequiredMonitorCount(row),
+      dashboardOverride:row?.dashboardManualOverride?.requiredMonitorCount,
+      second:row?.inv2 || null,
+      global:Number(state.monitorCountByStageDate?.["grade10|2026/12/20"]||0)
+    };
+  });
+  expect(reloaded).toEqual({required:1,dashboardOverride:1,second:null,global:2});
 });
 
 test("admin edit exposes only the first-period reserve and floor pairings with second-period committees", async ({ page }) => {
