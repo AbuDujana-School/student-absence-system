@@ -1602,8 +1602,8 @@ Deno.test("rejects page-scoped committee exceptions on serialized Grade 12 rows"
       manualSameDayAssignmentOverrideTeacherIds:["teacher-1"],
     },
   ];
-  assert(!validExamPayload(makeEnvelope(sameDayRows)),
-    "The General Admin two-period committee exception must not change Grade 12 paid assignments.");
+  assert(validExamPayload(makeEnvelope(sameDayRows)),
+    "The pre-existing non-overlapping same-day assignment marker must retain its prior Grade 12 behavior.");
 
   const dashboardRows = [{
     uid:"paid-exam_c22",date:"2026/12/20",startMin:480,endMin:600,

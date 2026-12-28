@@ -332,7 +332,7 @@ function validManualSameDayCommitteeAssignments(
     const rawMarker = row.manualSameDayAssignmentOverrideTeacherIds;
     if (rawMarker !== undefined) {
       if (!Array.isArray(rawMarker) || rawMarker.length > 2 ||
-          (rawMarker.length > 0 && (!allowManualSameDay || isGrade12(row)))) return false;
+          (rawMarker.length > 0 && !allowManualSameDay)) return false;
       const markerIds = new Set<string>();
       for (const rawId of rawMarker) {
         if (typeof rawId !== "string" || !rawId.trim() || rawId.length > 256 || markerIds.has(rawId)) return false;
