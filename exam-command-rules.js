@@ -2100,6 +2100,30 @@ const ConstraintValidator = {
     const externalMonitorIds = new Set();
     const roster = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])];
     const directoryTeacherIds = new Set(roster.map(teacher => String(teacher?.id || '')).filter(Boolean));
+    const secondPeriodByDate = new Map();
+    const isSecondPeriodCommittee = row => {
+      const date = String(row?.date || '').slice(0,10).replace(/-/g,'/');
+      if (!date) return false;
+      if (!secondPeriodByDate.has(date)) {
+        const dayRows = committees.filter(item =>
+          String(item?.date || '').slice(0,10).replace(/-/g,'/') === date);
+        const groups = typeof getExamPeriodGroups === 'function'
+          ? getExamPeriodGroups(dayRows).slice().sort((a,b) =>
+              Number(a.startMin || 0) - Number(b.startMin || 0))
+          : [];
+        const second = groups.length >= 2 ? groups[1] : null;
+        const secondId = String(second?.periodId ||
+          String(second?.key || '').split('|').slice(1).join('|'));
+        secondPeriodByDate.set(date, secondId);
+      }
+      const periodId = String(row?.periodId || getExamPeriodId(row) || '');
+      return !!periodId && !!secondPeriodByDate.get(date) &&
+        periodId === secondPeriodByDate.get(date);
+    };
+    const hasCorrectionAfternoonOverride = (row, teacherId) =>
+      isSecondPeriodCommittee(row) &&
+      Array.isArray(row?.manualCorrectionAfternoonOverrideTeacherIds) &&
+      row.manualCorrectionAfternoonOverrideTeacherIds.map(String).includes(String(teacherId || ''));
     // Index existing same-day assignments once. The previous validation path
     // rescanned every committee for each eligible teacher, for every committee
     // whose monitor pair had the same known nationality (O(committees² × roster)).
@@ -2217,7 +2241,11 @@ const ConstraintValidator = {
         if (!hasAdminDutyOverride(c,inv.id)) {
           if (this.isSubjectConflict(inv, c)) violations.push(`تعارض تخصص (${inv.name}) في ${c.committeeLabel}`);
           if (this.isExcused(inv, c.date)) violations.push(`تعارض استثناء (${inv.name}) يوم ${c.date}`);
-          if (this.isGradingReleaseDay(inv, c.date, releaseMap)) violations.push(`ممنوع تكليف ${inv.name} بالمراقبة في يوم تصحيح مادته: ${c.date}`);
+        }
+        if (!hasAdminDutyOverride(c,inv.id) &&
+            !hasCorrectionAfternoonOverride(c,inv.id) &&
+            this.isGradingReleaseDay(inv, c.date, releaseMap)) {
+          violations.push(`ممنوع تكليف ${inv.name} بالمراقبة في يوم تصحيح مادته: ${c.date}`);
         }
         const key = `${inv.id}|${c.date}`;
         if (!byTeacherDate[key]) byTeacherDate[key] = [];
