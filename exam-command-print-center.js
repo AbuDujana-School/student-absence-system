@@ -5186,9 +5186,11 @@
             return;
           }
           sheets.forEach(function(sheet){
-            (sheet.model.rows || []).forEach(function(row){
-              delete row.previewAdditionalDutyKey;
-              delete row.previewAdminExceptionKey;
+            [sheet.model.rows || [],sheet.model.specialRows || []].forEach(function(rows){
+              rows.forEach(function(row){
+                delete row.previewAdditionalDutyKey;
+                delete row.previewAdminExceptionKey;
+              });
             });
           });
           original = JSON.stringify(sheets);
