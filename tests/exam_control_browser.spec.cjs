@@ -27830,19 +27830,27 @@ test("daily signature General Admin exception approves foreign sole monitor and 
   await page.reload();
   await expectExamBootComplete(page);
   const rehydrated = await page.evaluate(() => {
-    const first = getActiveCommittees().find(item=>item.uid==="duty-day-one_c1");
-    const second = getActiveCommittees().find(item=>item.uid==="duty-day-two_c1");
+    const active = getActiveCommittees();
+    const firstActive = active.find(item=>item.uid==="duty-day-one_c1");
+    const secondActive = active.find(item=>item.uid==="duty-day-two_c1");
+    const first = state.assignments.find(item=>item.uid==="duty-day-one_c1");
     const id = "duty-swap-teacher-10";
     const includes = (row,key) => Array.isArray(row?.[key]) && row[key].map(String).includes(id);
     return {
-      firstTeacher:first?.inv1?.id || state.assignments.find(item=>item.uid===first?.uid)?.inv1?.id || null,
-      firstDutyOverride:includes(first,"adminManualDutyOverrideTeacherIds"),
-      secondSameDayOverride:includes(second,"adminManualSameDayAssignmentOverrideTeacherIds"),
-      validation:ConstraintValidator.validateSchedule(getActiveCommittees(),{enforceCoreScope:true}).ok
+      firstTeacher:first?.inv1?.id || null,
+      activeFirstDutyOverride:includes(firstActive,"adminManualDutyOverrideTeacherIds"),
+      activeSecondSameDayOverride:includes(secondActive,"adminManualSameDayAssignmentOverrideTeacherIds"),
+      savedFirstDutyOverride:includes(first,"adminManualDutyOverrideTeacherIds"),
+      savedSecondSameDayOverride:includes(state.assignments.find(item=>item.uid==="duty-day-two_c1"),
+        "adminManualSameDayAssignmentOverrideTeacherIds"),
+      validation:ConstraintValidator.validateSchedule(state.assignments,{enforceCoreScope:true}).ok
     };
   });
-  expect(rehydrated.firstDutyOverride).toBe(true);
-  expect(rehydrated.secondSameDayOverride).toBe(true);
+  expect(rehydrated.firstTeacher).toBe("duty-swap-teacher-10");
+  expect(rehydrated.activeFirstDutyOverride).toBe(true);
+  expect(rehydrated.activeSecondSameDayOverride).toBe(true);
+  expect(rehydrated.savedFirstDutyOverride).toBe(true);
+  expect(rehydrated.savedSecondSameDayOverride).toBe(true);
   expect(rehydrated.validation).toBe(true);
 });
 
