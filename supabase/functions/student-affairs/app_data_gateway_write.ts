@@ -117,6 +117,28 @@ export async function handleAppDataGatewayWrite(
     const dutyReportDate = new Intl.DateTimeFormat("en-CA", {
       timeZone: "Asia/Muscat", year: "numeric", month: "2-digit", day: "2-digit",
     }).format(new Date());
+    const timeParts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Muscat", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+    }).formatToParts(new Date());
+    const timeValues = Object.fromEntries(timeParts.map(part => [part.type, part.value]));
+    const currentMinutes = Number(timeValues.hour) * 60 + Number(timeValues.minute);
+    const periods = Array.isArray(dutySetting?.value?.periods) ? dutySetting.value.periods : [];
+    const rawGrace = Number(dutySetting?.value?.graceMinutes);
+    const graceMinutes = Number.isFinite(rawGrace) ? Math.max(0, Math.min(30, rawGrace)) : 5;
+    const parseMinutes = (value: unknown): number | null => {
+      const match = /^([01]\\d|2[0-3]):([0-5]\\d)$/.exec(String(value || ""));
+      return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+    };
+    for (const row of rows) {
+      const period = Number(row.period);
+      const time = periods[period - 1] as Record<string, unknown> | undefined;
+      const start = parseMinutes(time?.start);
+      const end = parseMinutes(time?.end);
+      if (start === null || end === null || end <= start ||
+          currentMinutes < start + graceMinutes || currentMinutes > end) {
+        return gatewayWriteReply(403, { error: "لا يمكن إرسال بلاغ المناوبة خارج نافذة الحصة المعتمدة." }, deps.headers);
+      }
+    }
     scope = { ...scope, dutyReportDays, dutyReportDate };
   }
 
