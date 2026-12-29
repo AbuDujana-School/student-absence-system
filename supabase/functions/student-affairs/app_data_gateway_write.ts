@@ -74,7 +74,7 @@ export async function handleAppDataGatewayWrite(
   const conflictColumn = WRITE_CONFLICT_COLUMNS[table];
   if (!conflictColumn) return gatewayWriteReply(400, { error: "لا يوجد مفتاح حفظ معتمد لهذا الجدول." }, deps.headers);
 
-  const rows = table === "teachers"
+  let rows = table === "teachers"
     ? validateTeacherWriteRows(body?.rows)
     : table === "duty_reports"
       ? validateDutyReportWriteRows(body?.rows)
@@ -111,12 +111,65 @@ export async function handleAppDataGatewayWrite(
       const assignedDay = personalDay || categoryDay;
       if (weekdays.includes(assignedDay)) dutyReportDays = [assignedDay];
     }
-    scope = { ...scope, dutyReportDays };
+    const dutyReportDate = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Muscat", year: "numeric", month: "2-digit", day: "2-digit",
+    }).format(new Date());
+    scope = { ...scope, dutyReportDays, dutyReportDate };
   }
 
   for (const row of rows) {
     if (!authorizeAppDataOperation(principal, table, "write", row, scope)) {
       return gatewayWriteReply(403, { error: "ليست لديك صلاحية حفظ هذا النوع من البيانات أو هذا الصف." }, deps.headers);
+    }
+  }
+
+  // Duty-report writes are intentionally narrower than generic upserts:
+  // teachers may create only today's assigned pending reports for real school
+  // classes; managers may update status on existing reports only.
+  if (table === "duty_reports") {
+    const ids = rows.map(row => String(row.id));
+    if (isFullAdmin || principal.permissions?.dutyManagement === true) {
+      const { data: existingRows, error: existingError } = await deps.db.from("duty_reports")
+        .select("id,date_str,day_num,period,class_name,subject,teacher_name,reported_by,created_at")
+        .in("id", ids);
+      if (existingError) {
+        console.error("Duty report review writer could not load existing reports.");
+        return gatewayWriteReply(500, { error: "تعذر التحقق من سجلات المناوبة المطلوب مراجعتها." }, deps.headers);
+      }
+      const existingById = new Map<string, Record<string, unknown>>(
+        (existingRows || []).map((row: Record<string, unknown>) => [String(row.id), row]),
+      );
+      if (existingById.size !== rows.length || rows.some(row => !existingById.has(String(row.id)))) {
+        return gatewayWriteReply(409, { error: "لا يمكن إنشاء بلاغ جديد من شاشة المراجعة؛ أعد تحميل السجلات." }, deps.headers);
+      }
+      const reviewedAt = new Date().toISOString();
+      rows = rows.map(row => ({
+        ...existingById.get(String(row.id))!,
+        status: row.status,
+        reviewed_by: principal.name,
+        reviewed_at: reviewedAt,
+      }));
+    } else {
+      const classNames = [...new Set(rows.map(row => String(row.class_name)))];
+      const { data: schoolClasses, error: classError } = await deps.db.from("classes")
+        .select("name").in("name", classNames);
+      if (classError) {
+        console.error("Duty report writer could not verify school classes.");
+        return gatewayWriteReply(500, { error: "تعذر التحقق من الصفوف المدرسية الحالية." }, deps.headers);
+      }
+      const knownClasses = new Set<string>((schoolClasses || []).map((row: Record<string, unknown>) => String(row.name || "")));
+      if (classNames.some(name => !knownClasses.has(name))) {
+        return gatewayWriteReply(403, { error: "يتضمن البلاغ صفاً غير موجود في سجلات المدرسة." }, deps.headers);
+      }
+      const { data: existingRows, error: duplicateCheckError } = await deps.db.from("duty_reports")
+        .select("id").in("id", ids);
+      if (duplicateCheckError) {
+        console.error("Duty report writer could not verify report IDs.");
+        return gatewayWriteReply(500, { error: "تعذر التحقق من رقم بلاغ المناوبة." }, deps.headers);
+      }
+      if ((existingRows || []).length) {
+        return gatewayWriteReply(409, { error: "رقم البلاغ مستخدم مسبقاً؛ أعد المحاولة." }, deps.headers);
+      }
     }
   }
 
