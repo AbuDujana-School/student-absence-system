@@ -112,8 +112,15 @@ export function authorizeAppDataOperation(
     if (isRecord(row) && row.key === "admin_pin") return false;
     if (operation === "read") return isRecord(row) &&
       (row.key === "duty_module" || row.key === "custom_categories");
-    if (operation === "write") return isGeneralAdmin && isRecord(row) &&
-      (row.key === "duty_module" || row.key === "custom_categories");
+    if (operation === "write" && isRecord(row)) {
+      if (row.key === "duty_module") {
+        return isFullAdmin || principal.permissions?.dutyManagement === true;
+      }
+      if (row.key === "custom_categories") {
+        return isFullAdmin || principal.permissions?.teachers === true || principal.permissions?.users === true;
+      }
+    }
+    return false;
     return false;
   }
 
