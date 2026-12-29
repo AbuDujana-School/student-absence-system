@@ -29,7 +29,7 @@
    if(!Number.isInteger(nextOffset)||nextOffset!==offset+page.length||page.length!==requestedPageSize||nextOffset<=offset){
     throw new Error('تسلسل صفحات سجلات الغياب غير صالح؛ أوقفنا إعداد التقرير لحماية دقة النتائج.');
    }
-   if(nextOffset>=MAX_ROWS)throw new RangeError('عدد سجلات الفترة يتجاوز الحد الآمن لإعداد التقرير. قلّص الفترة الزمنية.');
+   if(nextOffset>MAX_ROWS)throw new RangeError('عدد سجلات الفترة يتجاوز الحد الآمن لإعداد التقرير. قلّص الفترة الزمنية.');
    offset=nextOffset;
   }
   return {rows:rows,pages:pages,from:from,to:to};
