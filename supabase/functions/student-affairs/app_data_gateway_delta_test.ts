@@ -760,3 +760,48 @@ Deno.test("general administrator with an empty directory keeps the full-read emp
   assertEquals(calls.find(call => call.kind === "rpc")?.args.p_schoolwide, false);
   assertEquals((await responseBody(response)).rows, { students: [], attendance: [], behaviors: [] });
 });
+
+Deno.test("attendance-only sparse delta reads one current record and no unrelated tables", async () => {
+  // Synthetic history only: count chosen to match the earlier approximate
+  // attendance table size, never actual student names or school rows.
+  const attendance = Array.from({ length: 1887 }, (_, i) => ({
+    id: i + 1, record_key: "synthetic-attendance-" + String(i + 1),
+    class_name: "5/1", date_str: "2026-12-01", period: 1,
+    teacher_name: "Synthetic Teacher", records: { "Synthetic Student": "absent" },
+    updated_at: "2026-12-29T00:00:00.000Z",
+  }));
+  const changed = attendance[attendance.length - 1];
+  const { deps, calls } = fixture({
+    scope: { allowedClasses: ["5/1"], allowedAttendanceClasses: ["5/1"], allowedBehaviorClasses: [] },
+    rows: { attendance },
+    feed: { cursor: "1001:1001:", reset_required: false, count: 1, has_more: false, changes: [{
+      table_name: "attendance", operation: "UPDATE", record_id: changed.id,
+      old_class_name: changed.class_name, new_class_name: changed.class_name,
+      old_record_key: changed.record_key, new_record_key: changed.record_key,
+      changed_at: changed.updated_at,
+    }] },
+  });
+  const response = await request({ since: "1000:1000:", limit: 500 }, deps);
+  const responseText = await response.text();
+  const body = JSON.parse(responseText);
+  assertEquals(response.status, 200);
+  assertEquals(body.rows.attendance.length, 1);
+  assertEquals(body.rows.students, []);
+  assertEquals(body.rows.behaviors, []);
+  assertEquals(body.rows.attendance[0].record_key, changed.record_key);
+  assertEquals(calls.filter(call => call.kind === "rpc").length, 1);
+  const queries = calls.filter(call => call.kind === "row-query");
+  assertEquals(queries.length, 1);
+  assertEquals(queries[0].table, "attendance");
+  assertEquals(queries[0].args.filters, [["id", [String(changed.id)]], ["class_name", ["5/1"]]]);
+  const fullBytes = new TextEncoder().encode(JSON.stringify({
+    attendance: attendance.map(({ id: _id, ...row }) => row),
+  })).length;
+  const deltaBytes = new TextEncoder().encode(responseText).length;
+  assert(deltaBytes < fullBytes * 0.01, "Sparse attendance change should return less than 1% of synthetic full history bytes");
+  console.info("[ATTENDANCE_DELTA_BENCHMARK]", JSON.stringify({
+    fullHistoryRows: attendance.length, deltaRows: body.rows.attendance.length,
+    fullBytes, deltaBytes, payloadReductionPercent: Number((100 * (1 - deltaBytes / fullBytes)).toFixed(3)),
+    feedRpcCalls: 1, currentRowQueries: queries.length,
+  }));
+});
