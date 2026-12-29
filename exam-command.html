@@ -1535,17 +1535,20 @@
             adminManualDutyOverrideTeacherIds:
               Array.isArray(c.adminManualDutyOverrideTeacherIds)
                 ? [...new Set(c.adminManualDutyOverrideTeacherIds
-                    .filter(id => typeof id === 'string' && id.trim()).map(String))]
+                    .filter(id => typeof id === 'string' && id.trim() &&
+                      [c.inv1?.id,c.inv2?.id].map(String).includes(String(id))).map(String))]
                 : [],
             adminManualSameDayAssignmentOverrideTeacherIds:
               Array.isArray(c.adminManualSameDayAssignmentOverrideTeacherIds)
                 ? [...new Set(c.adminManualSameDayAssignmentOverrideTeacherIds
-                    .filter(id => typeof id === 'string' && id.trim()).map(String))]
+                    .filter(id => typeof id === 'string' && id.trim() &&
+                      [c.inv1?.id,c.inv2?.id].map(String).includes(String(id))).map(String))]
                 : [],
             adminManualGrade12MultiCommitteeOverrideTeacherIds:
               Array.isArray(c.adminManualGrade12MultiCommitteeOverrideTeacherIds)
                 ? [...new Set(c.adminManualGrade12MultiCommitteeOverrideTeacherIds
-                    .filter(id => typeof id === 'string' && id.trim()).map(String))]
+                    .filter(id => typeof id === 'string' && id.trim() &&
+                      [c.inv1?.id,c.inv2?.id].map(String).includes(String(id))).map(String))]
                 : [],
             dashboardManualOverride: c.dashboardManualOverride
               ? { requiredMonitorCount: c.dashboardManualOverride.requiredMonitorCount,
@@ -1708,6 +1711,22 @@
                     [String(item.inv1Id || ''), String(item.inv2Id || '')].includes(id)) &&
                 new Set(item.adminManualDutyOverrideTeacherIds).size ===
                   item.adminManualDutyOverrideTeacherIds.length)) &&
+            (item.adminManualSameDayAssignmentOverrideTeacherIds == null ||
+              (Array.isArray(item.adminManualSameDayAssignmentOverrideTeacherIds) &&
+                item.adminManualSameDayAssignmentOverrideTeacherIds.length <= 2 &&
+                item.adminManualSameDayAssignmentOverrideTeacherIds.every(id =>
+                  typeof id === 'string' && id.trim().length > 0 && id.length <= 256 &&
+                    [String(item.inv1Id || ''), String(item.inv2Id || '')].includes(id)) &&
+                new Set(item.adminManualSameDayAssignmentOverrideTeacherIds).size ===
+                  item.adminManualSameDayAssignmentOverrideTeacherIds.length)) &&
+            (item.adminManualGrade12MultiCommitteeOverrideTeacherIds == null ||
+              (Array.isArray(item.adminManualGrade12MultiCommitteeOverrideTeacherIds) &&
+                item.adminManualGrade12MultiCommitteeOverrideTeacherIds.length <= 2 &&
+                item.adminManualGrade12MultiCommitteeOverrideTeacherIds.every(id =>
+                  typeof id === 'string' && id.trim().length > 0 && id.length <= 256 &&
+                    [String(item.inv1Id || ''), String(item.inv2Id || '')].includes(id)) &&
+                new Set(item.adminManualGrade12MultiCommitteeOverrideTeacherIds).size ===
+                  item.adminManualGrade12MultiCommitteeOverrideTeacherIds.length)) &&
             (!String(item.inv1Id || '').startsWith('external:') || !!item.inv1Manual) &&
             (!String(item.inv2Id || '').startsWith('external:') || !!item.inv2Manual) &&
             validManualMonitor(item.inv1Manual, item.inv1Id) &&
