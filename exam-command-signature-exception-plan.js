@@ -144,6 +144,12 @@
       if (Array.isArray(row.adminManualSignatureExceptionTeacherIds))
         row.adminManualSignatureExceptionTeacherIds = row.adminManualSignatureExceptionTeacherIds
           .filter(id => oldIds.has(String(id)) && newIds.has(String(id)));
+      if (Array.isArray(row.adminManualSignatureSameDayExceptionTeacherIds))
+        row.adminManualSignatureSameDayExceptionTeacherIds = row.adminManualSignatureSameDayExceptionTeacherIds
+          .filter(id => newIds.has(String(id)));
+      if (Array.isArray(row.adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds))
+        row.adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds =
+          row.adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds.filter(id => newIds.has(String(id)));
       if (Array.isArray(row.adminManualSameDayAssignmentOverrideTeacherIds))
         row.adminManualSameDayAssignmentOverrideTeacherIds = row.adminManualSameDayAssignmentOverrideTeacherIds
           .filter(id => newIds.has(String(id)));
@@ -151,9 +157,8 @@
         row.adminManualGrade12MultiCommitteeOverrideTeacherIds = row.adminManualGrade12MultiCommitteeOverrideTeacherIds
           .filter(id => newIds.has(String(id)));
       if (adminExceptionTeacherId) {
-        row.adminManualDutyOverrideTeacherIds = [...new Set([
-          ...(row.adminManualDutyOverrideTeacherIds || []), adminExceptionTeacherId
-        ])];
+        // A daily-signature exception is kept in its own marker family.
+        // Do not reuse the legacy manual-editor waiver fields.
         row.adminManualSignatureExceptionTeacherIds = [...new Set([
           ...(row.adminManualSignatureExceptionTeacherIds || []), adminExceptionTeacherId
         ])];
@@ -239,15 +244,12 @@
         return reject('يتطلب تكليف المعلم بأكثر من لجنة في اليوم نفسه استثناءً صريحاً.');
       if (authorized) usedExplicit.add(key);
       for (const row of list) {
-        row.manualSameDayAssignmentOverrideTeacherIds = [...new Set([
-          ...(row.manualSameDayAssignmentOverrideTeacherIds || []), id
-        ])];
         if (adminAuthorized) {
-          // The broad eligibility waiver belongs only to the committee where
-          // the General Admin selected it. Other same-day rows receive only
-          // the narrow multiple-duty marker needed to validate that group.
-          row.adminManualSameDayAssignmentOverrideTeacherIds = [...new Set([
-            ...(row.adminManualSameDayAssignmentOverrideTeacherIds || []), id
+          // Only the daily-signature approval validator recognizes this marker.
+          // It grants same-day multiplicity for this exact group, not a general
+          // manual-editor or allocator override.
+          row.adminManualSignatureSameDayExceptionTeacherIds = [...new Set([
+            ...(row.adminManualSignatureSameDayExceptionTeacherIds || []), id
           ])];
           adminExceptionCommitteeUids.add(uidOf(row));
           if (!touched.has(uidOf(row))) {
@@ -260,6 +262,10 @@
             });
           }
           touched.add(uidOf(row));
+        } else {
+          row.manualSameDayAssignmentOverrideTeacherIds = [...new Set([
+            ...(row.manualSameDayAssignmentOverrideTeacherIds || []), id
+          ])];
         }
         markerRows.add(uidOf(row));
       }
@@ -271,8 +277,8 @@
       const grade12Rows = next.filter(row => isGrade12Row(row) && members(row).includes(id));
       if (grade12Rows.length < 2) continue;
       for (const row of grade12Rows) {
-        row.adminManualGrade12MultiCommitteeOverrideTeacherIds = [...new Set([
-          ...(row.adminManualGrade12MultiCommitteeOverrideTeacherIds || []), id
+        row.adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds = [...new Set([
+          ...(row.adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds || []), id
         ])];
         const uid = uidOf(row);
         adminExceptionCommitteeUids.add(uid);
@@ -445,7 +451,8 @@
         committeeLabel:'لجنة طارئة '+number+' ('+(source.classLabel || source.grade || source.stageId)+')'};
       for (const key of ['inv1','inv2','inv1Id','inv2Id','inv1Manual','inv2Manual','dashboardManualOverride',
         'manualSameDayAssignmentOverrideTeacherIds','adminManualDutyOverrideTeacherIds',
-        'adminManualSignatureExceptionTeacherIds']) delete room[key];
+        'adminManualSignatureExceptionTeacherIds','adminManualSignatureSameDayExceptionTeacherIds',
+        'adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds']) delete room[key];
       result.push(room);
     }
     return result;
