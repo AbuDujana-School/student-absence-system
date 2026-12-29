@@ -1,9 +1,10 @@
 /** Read all authorized attendance report rows, not a silently capped first page. */
-const COLUMNS = "record_key,date_str,class_name,period,teacher_name,records";
+const REPORT_COLUMNS = "record_key,date_str,class_name,period,teacher_name,records";
+const ANALYTICS_COLUMNS = "record_key,date_str,class_name,records";
 const PAGE_SIZE = 1000;
 const MAX_ROWS = 60000;
 
-export async function fetchAttendanceReportRows(db: any, classes: string[], from: string, to: string) {
+export async function fetchAttendanceReportRows(db: any, classes: string[], from: string, to: string, projection: "report" | "analytics" = "report") {
   const allowed = new Set(classes);
   if (!allowed.size) return { data: [], error: null };
   const rows: any[] = [];
@@ -13,7 +14,7 @@ export async function fetchAttendanceReportRows(db: any, classes: string[], from
   try {
     do {
       let query = db.from("attendance")
-        .select(COLUMNS, total === null ? { count: "exact" } : undefined)
+        .select(projection === "analytics" ? ANALYTICS_COLUMNS : REPORT_COLUMNS, total === null ? { count: "exact" } : undefined)
         .in("class_name", [...allowed]).gte("date_str", from).lte("date_str", to)
         .order("record_key", { ascending: true }).limit(PAGE_SIZE);
       if (cursor !== null) query = query.gt("record_key", cursor);
