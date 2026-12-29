@@ -740,9 +740,9 @@ assert.ok(specialCandidatePolicy.includes('if(specialDuty(teacher,target))') &&
   specialCandidatePolicy.includes("return 'يتعارض توقيت اللجنة مع جلسة اللجنة الخاصة؛ اختر جلسة غير متداخلة.';") &&
   specialApprovalGuard.includes('window.ExamSpecialCommittee?.hasTeacherDutyOnDate?.(') &&
   floorApprovalGuard.includes('allowPageDutyExceptions === true') &&
-  floorApprovalGuard.includes('const hasAdminDutyOverride = (row,teacherId) =>\n        allowPageDutyExceptions === true &&') &&
+  floorApprovalGuard.includes('const hasAdminDutyOverride = (row,teacherId) =>\\n        allowPageDutyExceptions === true &&') &&
   floorApprovalGuard.includes('adminManualSignatureExceptionTeacherIds') &&
-  specialApprovalGuard.includes('const hasAdminDutyOverride = (row, teacherId) =>\n        allowPageDutyExceptions === true &&') &&
+  specialApprovalGuard.includes('const hasAdminDutyOverride = (row, teacherId) =>\\n        allowPageDutyExceptions === true &&') &&
   specialApprovalGuard.includes('const overridden = hasAdminDutyOverride(committee,teacher.id)') &&
   specialApprovalGuard.includes('signatureAdminExplicit = allowPageDutyExceptions === true') &&
   specialApprovalGuard.includes('adminManualSignatureSameDayExceptionTeacherIds') &&
@@ -753,6 +753,10 @@ assert.ok(specialCandidatePolicy.includes('if(specialDuty(teacher,target))') &&
   rules.includes('options.allowPageSignatureExceptions === true') &&
   rules.includes('adminManualSignatureSameDayExceptionTeacherIds') &&
   rules.includes('adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds') &&
+  payloadValidation.includes('adminManualSignatureSameDayExceptionTeacherIds') &&
+  payloadValidation.includes('adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds') &&
+  payloadValidation.includes('signatureSameDayExceptionTeacherIds') &&
+  payloadValidation.includes('signatureGrade12ExceptionTeacherIds') &&
   !specialCandidatePolicy.includes('hasAdminApprovedOverlapWithDuty') &&
   browserTests.includes('General Admin duty override never bypasses a real special-committee time overlap') &&
   browserTests.includes('daily signature General Admin exception approves a special committee overlap and persists its exact scope') &&
