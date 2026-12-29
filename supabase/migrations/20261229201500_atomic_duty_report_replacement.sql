@@ -68,6 +68,15 @@ begin
   if tg_op = 'INSERT' then
     perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(
       pg_catalog.jsonb_build_array(new.reported_by,new.date_str,new.period)::text, 1163));
+  else
+    -- UPDATE already holds a row lock. Never wait for the group lock (the
+    -- replacement transaction may be waiting for this row); retry instead.
+    if not pg_catalog.pg_try_advisory_xact_lock(pg_catalog.hashtextextended(
+      pg_catalog.jsonb_build_array(old.reported_by,old.date_str,old.period)::text,1163))
+      or not pg_catalog.pg_try_advisory_xact_lock(pg_catalog.hashtextextended(
+      pg_catalog.jsonb_build_array(new.reported_by,new.date_str,new.period)::text,1163)) then
+      raise exception 'Duty report changed concurrently; refresh and retry' using errcode='40001';
+    end if;
   end if;
   select exists(select 1 from public.duty_report_group_revisions g
     where g.reported_by=new.reported_by and g.date_str=new.date_str and g.period=new.period
@@ -169,8 +178,8 @@ begin
       from jsonb_array_elements(v_prior_observations) o) =
       (select coalesce(jsonb_agg(o order by o->>'teacher_name'),'[]'::jsonb) from jsonb_array_elements(p_observations) o)
     and not exists(select 1 from jsonb_array_elements(v_prior) r join jsonb_array_elements(p_rows) n on r->>'class_name'=n->>'class_name'
-      where (coalesce(r->>'teacher_name','')='' and coalesce(n->>'teacher_name','')<>'') or
-            (coalesce(r->>'subject','')='' and coalesce(n->>'subject','')<>''))
+      where coalesce(r->>'teacher_name','') is distinct from coalesce(n->>'teacher_name','') or
+            coalesce(r->>'subject','') is distinct from coalesce(n->>'subject',''))
   then return jsonb_build_object('ok',true,'revision',v_revision,'rows',v_prior); end if;
   v_revision:=v_revision+1;
   insert into public.duty_report_group_revisions(reported_by,date_str,period,revision)
@@ -191,14 +200,14 @@ begin
       and status='pending' and reviewed_at is null and coalesce(reviewed_by,'')='';
   end if;
   if exists(select 1 from public.duty_reports r join jsonb_array_elements(p_rows) n on r.class_name=n->>'class_name'
-      where r.id=any(v_keep_ids) and ((coalesce(r.teacher_name,'')='' and coalesce(n->>'teacher_name','')<>'') or
-             (coalesce(r.subject,'')='' and coalesce(n->>'subject','')<>''))) then
-    update public.duty_reports r set teacher_name=coalesce(nullif(r.teacher_name,''),nullif(n->>'teacher_name','')),
-      subject=coalesce(nullif(r.subject,''),nullif(n->>'subject',''))
+      where r.id=any(v_keep_ids) and (coalesce(r.teacher_name,'') is distinct from coalesce(n->>'teacher_name','') or
+             coalesce(r.subject,'') is distinct from coalesce(n->>'subject',''))) then
+    update public.duty_reports r set teacher_name=nullif(n->>'teacher_name',''),
+      subject=nullif(n->>'subject','')
       from jsonb_array_elements(p_rows) n where r.id=any(v_keep_ids) and r.class_name=n->>'class_name'
       and r.status='pending' and r.reviewed_at is null and coalesce(r.reviewed_by,'')=''
-      and ((coalesce(r.teacher_name,'')='' and coalesce(n->>'teacher_name','')<>'') or
-           (coalesce(r.subject,'')='' and coalesce(n->>'subject','')<>''));
+      and (coalesce(r.teacher_name,'') is distinct from coalesce(n->>'teacher_name','') or
+           coalesce(r.subject,'') is distinct from coalesce(n->>'subject',''));
   end if;
   if exists(select 1 from jsonb_array_elements(p_rows) n where not exists(
       select 1 from public.duty_reports r where r.id=any(v_keep_ids) and r.class_name=n->>'class_name')) then
@@ -252,7 +261,7 @@ create function public.read_current_duty_observations_v1(p_from date,p_to date,p
 returns table(late_date date,period integer,academic_term_label text,timetable_version_id uuid,
   teacher_name text,department_name text,class_names text[],subjects text[],reported_by text,created_at timestamptz)
 language sql stable security invoker set search_path = '' as $$
-  with candidates as not materialized (
+  with candidates as (
     select l.late_date,l.period::integer as period,l.academic_term_label,l.timetable_version_id,l.teacher_name,l.department_name,l.class_names,l.subjects,l.reported_by,l.created_at
     from public.duty_teacher_lateness_ledger l
     where l.late_date between p_from and p_to
@@ -262,11 +271,13 @@ language sql stable security invoker set search_path = '' as $$
     select o.late_date,o.period,o.academic_term_label,o.timetable_version_id,o.teacher_name,o.department_name,o.class_names,o.subjects,o.reported_by,o.created_at
     from public.duty_report_current_observations o where o.late_date between p_from and p_to
       and (p_after_date is null or (o.late_date,o.period,o.teacher_name)>(p_after_date,p_after_period,p_after_teacher))
-  ), page_keys as materialized (
-    select distinct s.late_date,s.period,s.teacher_name from candidates s
-    order by s.late_date,s.period,s.teacher_name limit least(greatest(p_limit,1),1000)
+  ), ranked as (
+    -- Rank the sorted source once rather than joining page keys back through
+    -- both candidate scans. A key group remains intact even at a page boundary.
+    select s.*,dense_rank() over(order by s.late_date,s.period,s.teacher_name) as page_rank
+    from candidates s
   ), source as materialized (
-    select s.* from candidates s join page_keys k using(late_date,period,teacher_name)
+    select s.* from ranked s where s.page_rank <= least(greatest(p_limit,1),1000)
   ), chosen as (
     select distinct on (s.late_date,s.period,s.teacher_name) s.late_date,s.period,s.teacher_name,s.academic_term_label,s.timetable_version_id,s.department_name
     from source s order by s.late_date,s.period,s.teacher_name,s.created_at desc,s.reported_by,s.timetable_version_id

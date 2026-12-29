@@ -53,6 +53,18 @@ begin
  exception when unique_violation then null;
  end;
  if exists(select 1 from public.duty_reports where reported_by='Reporter C') or exists(select 1 from public.duty_report_group_revisions where reported_by='Reporter C') then raise exception 'transaction rollback failed'; end if;
+ -- Repeating the same selection under a new request is a read-only no-op.
+ r:=public.replace_duty_report_v1('Metadata Reporter','2026-12-07','الاثنين',6,'00000000-0000-0000-0000-000000000031','[]',selected,observations);
+ current_id:=r->'rows'->0->>'id';
+ expected:=jsonb_build_array(jsonb_build_object('id',current_id,'class_name','2/9','status','pending'));
+ r:=public.replace_duty_report_v1('Metadata Reporter','2026-12-07','الاثنين',6,'00000000-0000-0000-0000-000000000032',expected,selected,observations);
+ if (r->>'revision')::int<>1 or (select count(*) from public.duty_report_revision_history where reported_by='Metadata Reporter')<>1 then raise exception 'unchanged selection generated a revision'; end if;
+ selected:='[{"class_name":"2/9","teacher_name":"Corrected Teacher","subject":"Science"}]';
+ observations:='[{"teacher_name":"Corrected Teacher","department_name":"Science","class_names":["2/9"],"subjects":["Science"],"academic_term_label":"Term","timetable_version_id":"00000000-0000-0000-0000-000000000001"}]';
+ r:=public.replace_duty_report_v1('Metadata Reporter','2026-12-07','الاثنين',6,'00000000-0000-0000-0000-000000000033',expected,selected,observations);
+ if r->'rows'->0->>'id'<>current_id or r->'rows'->0->>'teacher_name'<>'Corrected Teacher'
+    or exists(select 1 from public.read_current_duty_observations_v1('2026-12-07','2026-12-07',null,null,null,1000) where teacher_name='New Teacher' and period=6)
+    or not exists(select 1 from public.read_current_duty_observations_v1('2026-12-07','2026-12-07',null,null,null,1000) where teacher_name='Corrected Teacher' and period=6) then raise exception 'metadata and projection disagree'; end if;
 end $$;
 reset role;
 set role anon;
@@ -62,6 +74,7 @@ do $$ begin
  begin perform public.review_duty_report_v1('other-period','absence','late',null,'Forged');raise exception 'anon review allowed';exception when insufficient_privilege then null;end;
  begin perform count(*) from public.duty_report_revision_history;raise exception 'anon archive allowed';exception when insufficient_privilege then null;end;
  begin insert into public.duty_reports(id,date_str,period,class_name,reported_by) values('old-a','2026-12-07',1,'1/9','Reporter A');raise exception 'legacy reinsertion allowed';exception when insufficient_privilege then null;end;
+ begin update public.duty_reports set status='absence' where reported_by='Metadata Reporter' and period=6;raise exception 'legacy direct review allowed';exception when insufficient_privilege then null;end;
  -- Existing legacy unupgraded group remains writable; direct delete stays denied.
  insert into public.duty_reports(id,date_str,period,class_name,reported_by) values('legacy-new','2026-12-07',4,'3/9','Legacy Other');
  begin delete from public.duty_reports where id='legacy-new';raise exception 'public delete allowed';exception when insufficient_privilege then null;end;

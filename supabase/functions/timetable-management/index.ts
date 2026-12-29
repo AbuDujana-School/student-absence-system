@@ -533,7 +533,7 @@ async function handle(req: Request) {
       const date = String(body.date || "").trim();
       const weekday = String(body.weekday || "").trim();
       const period = Number(body.period);
-      const classNames = replacement ? replacement.classes : Array.isArray(body.classNames)
+      const classNames: string[] = replacement ? replacement.classes : Array.isArray(body.classNames)
         ? body.classNames.map((value: unknown) => String(value || "").trim()).filter(Boolean)
         : [];
       // Keep administrative reporting available outside school hours, including
@@ -770,7 +770,7 @@ async function handle(req: Request) {
       const rows: any[] = [];
       let cursor: {late_date:string,period:number,teacher_name:string} | null = null;
       for (;;) {
-        const { data, error } = await db.rpc("read_current_duty_observations_v1", {
+        const { data, error }: { data: Array<{late_date:string;period:number;teacher_name:string;[key:string]:unknown}> | null; error: unknown } = await db.rpc("read_current_duty_observations_v1", {
           p_from: dateFrom, p_to: dateTo, p_after_date: cursor?.late_date ?? null,
           p_after_period: cursor?.period ?? null, p_after_teacher: cursor?.teacher_name ?? null, p_limit: 1000,
         });
