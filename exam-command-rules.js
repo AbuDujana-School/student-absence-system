@@ -281,6 +281,8 @@ function getActiveCommittees() {
     .map(item => [String(item.uid), item]));
   const applySavedCommitteeOverrides = item => {
     const saved = savedByUid.get(String(item?.uid || ''));
+    const savedTeacherIds = [saved?.inv1Id,saved?.inv2Id,saved?.inv1?.id,saved?.inv2?.id]
+      .filter(Boolean).map(String);
     const source = saved?.dashboardManualOverride;
     const dashboardManualOverride = source && [1,2].includes(Number(source.requiredMonitorCount))
       ? {
@@ -299,15 +301,15 @@ function getActiveCommittees() {
         : [],
       adminManualDutyOverrideTeacherIds:Array.isArray(saved?.adminManualDutyOverrideTeacherIds)
         ? [...new Set(saved.adminManualDutyOverrideTeacherIds.map(String).filter(id =>
-            [saved.inv1Id,saved.inv2Id].map(String).includes(String(id))))]
+            savedTeacherIds.includes(String(id))))]
         : [],
       adminManualSameDayAssignmentOverrideTeacherIds:Array.isArray(saved?.adminManualSameDayAssignmentOverrideTeacherIds)
         ? [...new Set(saved.adminManualSameDayAssignmentOverrideTeacherIds.map(String).filter(id =>
-            [saved.inv1Id,saved.inv2Id].map(String).includes(String(id))))]
+            savedTeacherIds.includes(String(id))))]
         : [],
       adminManualGrade12MultiCommitteeOverrideTeacherIds:Array.isArray(saved?.adminManualGrade12MultiCommitteeOverrideTeacherIds)
         ? [...new Set(saved.adminManualGrade12MultiCommitteeOverrideTeacherIds.map(String).filter(id =>
-            [saved.inv1Id,saved.inv2Id].map(String).includes(String(id))))]
+            savedTeacherIds.includes(String(id))))]
         : [],
       requiredMonitorCount:getRequiredMonitorCount({ ...item, dashboardManualOverride })
     };
