@@ -715,6 +715,24 @@
       : true;
   }
 
+  function hasAdminApprovedOverlapWithDuty(teacherId, date, candidateDuty = null) {
+    const id = String(teacherId || '');
+    const normalizedDate = dayKey(date);
+    if (!id || !normalizedDate || !config().enabled) return false;
+    const marked = activeRecords().filter(record =>
+      dayKey(record.date) === normalizedDate &&
+      Array.isArray(record.adminManualDutyOverrideTeacherIds) &&
+      record.adminManualDutyOverrideTeacherIds.map(String).includes(id)
+    );
+    if (!marked.length) return false;
+    // A durable marker is written only by the daily-signature General Admin
+    // exception flow. It waives the overlap with this exact marked special
+    // duty, but it does not make the teacher globally available to allocators.
+    return candidateDuty
+      ? marked.some(record => dutyIntervalsOverlap(candidateDuty, record))
+      : true;
+  }
+
   function notify(message, tone) {
     if (typeof showToast === 'function') showToast(message, tone || 'info');
   }
@@ -1398,6 +1416,7 @@
     getPrintRecords,
     augmentTeacherStats,
     hasTeacherDutyOnDate,
+    hasAdminApprovedOverlapWithDuty,
     planSignaturePreviewChanges,
     stageSignaturePreviewChanges,
     buildEventsForTest: buildEvents,
