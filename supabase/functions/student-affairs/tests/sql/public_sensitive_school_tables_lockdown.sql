@@ -47,6 +47,13 @@ begin
   if not has_function_privilege('service_role', 'public.admin_rotate_general_admin_pin(text,text)', 'EXECUTE') then
     raise exception 'service_role must execute the administrator PIN rotation function';
   end if;
+  if has_function_privilege('anon', 'public.app_rotate_own_teacher_pin(text,text,text)', 'EXECUTE')
+    or has_function_privilege('authenticated', 'public.app_rotate_own_teacher_pin(text,text,text)', 'EXECUTE') then
+    raise exception 'Browser roles must not execute teacher PIN rotation';
+  end if;
+  if not has_function_privilege('service_role', 'public.app_rotate_own_teacher_pin(text,text,text)', 'EXECUTE') then
+    raise exception 'service_role must execute teacher PIN rotation';
+  end if;
 end
 $$;
 
@@ -74,7 +81,7 @@ begin
    where principal_type = 'admin' and principal_name = 'مدير النظام العام';
   select count(*) into v_other_sessions from public.app_sessions
    where principal_name <> 'مدير النظام العام';
-  if v_admin_sessions <> 0 or v_other_sessions <> 1 then
+  if v_admin_sessions <> 0 or v_other_sessions <> 2 then
     raise exception 'PIN rotation did not revoke only General Admin app sessions';
   end if;
 
@@ -82,14 +89,61 @@ begin
    where principal_type = 'admin' and principal_name = 'مدير النظام العام';
   select count(*) into v_other_sa_sessions from public.student_affairs_sessions
    where principal_name <> 'مدير النظام العام';
-  if v_admin_sessions <> 0 or v_other_sa_sessions <> 1 then
+  if v_admin_sessions <> 0 or v_other_sa_sessions <> 2 then
     raise exception 'PIN rotation did not revoke only General Admin Student Affairs sessions';
   end if;
 
   select count(*) into v_teachers from public.teachers;
   select count(*) into v_duty_reports from public.duty_reports;
-  if v_teachers <> 1 or v_duty_reports <> 1 then
+  if v_teachers <> 2 or v_duty_reports <> 1 then
     raise exception 'PIN rotation changed teacher or duty-report data';
   end if;
 end
-$$;
+$;
+
+-- Forced teacher PIN change is permitted only for that teacher's own pending
+-- change and revokes only that teacher sessions.
+set role service_role;
+select public.app_rotate_own_teacher_pin('Forced Teacher', repeat('c', 64), repeat('d', 32));
+reset role;
+
+do $
+declare
+  v_hash text;
+  v_salt text;
+  v_must_change boolean;
+  v_permissions jsonb;
+  v_forced_sessions bigint;
+  v_other_sessions bigint;
+  v_forced_sa_sessions bigint;
+  v_other_sa_sessions bigint;
+begin
+  select pin_hash, pin_salt, must_change_pin, permissions
+    into v_hash, v_salt, v_must_change, v_permissions
+    from public.teachers where name = 'Forced Teacher' and role = 'teacher';
+  if v_hash <> repeat('c', 64) or v_salt <> repeat('d', 32)
+    or v_must_change is true or v_permissions ? 'mustChangePin' then
+    raise exception 'Forced teacher PIN was not updated or required-change flags remain';
+  end if;
+
+  select count(*) into v_forced_sessions from public.app_sessions
+   where principal_type = 'teacher' and principal_name = 'Forced Teacher';
+  select count(*) into v_other_sessions from public.app_sessions
+   where principal_name = 'Synthetic Teacher';
+  if v_forced_sessions <> 0 or v_other_sessions <> 1 then
+    raise exception 'Teacher PIN rotation did not revoke only the forced teacher app sessions';
+  end if;
+
+  select count(*) into v_forced_sa_sessions from public.student_affairs_sessions
+   where principal_type = 'teacher' and principal_name = 'Forced Teacher';
+  select count(*) into v_other_sa_sessions from public.student_affairs_sessions
+   where principal_name = 'Synthetic Teacher';
+  if v_forced_sa_sessions <> 0 or v_other_sa_sessions <> 1 then
+    raise exception 'Teacher PIN rotation did not revoke only the forced teacher Student Affairs sessions';
+  end if;
+
+  if (select count(*) from public.teachers) <> 2 then
+    raise exception 'Teacher PIN rotation changed the number of school accounts';
+  end if;
+end
+$;
