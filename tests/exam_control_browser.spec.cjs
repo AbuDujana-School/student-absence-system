@@ -28235,6 +28235,85 @@ test("daily signature approval rejects a special-committee teacher who still has
   await popup.close();
 });
 
+test("daily signature General Admin exception approves a special committee overlap and persists its exact scope", async ({page}) => {
+  test.setTimeout(120000);
+  const payload = buildDutySwapFixture();
+  payload.monitorCountByStageDate = { "grade9|2026/12/20":1, "grade9|2026/12/21":1 };
+  payload.monitorNationalityByStageDate = {};
+  payload.distributionDirty = false;
+  payload.assignments = [
+    {uid:"duty-day-one_c1",inv1Id:"duty-swap-teacher-1",inv2Id:null},
+    {uid:"duty-day-two_c1",inv1Id:"duty-swap-teacher-3",inv2Id:null}
+  ];
+  payload.specialCommittee = {
+    enabled:true,monitorCount:1,stageIds:["grade9"],
+    assignments:[{
+      uid:"special_20261220_grade9_480_600",
+      date:"2026/12/20",day:"الأحد",start:"08:00",end:"10:00",
+      startMin:480,endMin:600,actualMinutes:120,hours:2,
+      segments:[{startMin:480,endMin:600,start:"08:00",end:"10:00"}],
+      periodId:"special-session",stageIds:["grade9"],
+      inv1Id:"duty-swap-teacher-6",inv2Id:"",
+      inv1Manual:true,inv2Manual:false
+    }]
+  };
+  const calls = await openExam(page,{role:"admin",payload,workspaceMode:false});
+  await expectExamBootComplete(page);
+  const before = await page.evaluate(()=>Number(state.distributionVersion || 0));
+
+  await page.locator("#btn-print-menu").click();
+  await page.locator("#official-print-date-mode").selectOption("single");
+  await page.evaluate(()=>window.ExamOfficialPrintCenter.refreshDateOptions());
+  await page.locator('[data-wa-date="2026/12/20"]').click();
+  const popupPromise = page.waitForEvent("popup");
+  await page.locator('[data-official-preview-kind="signature"]').click();
+  const popup = await popupPromise;
+  const specialSlot = popup.locator('[data-sig-field="special1"][data-sig-sheet="0"][data-sig-index="0"]');
+  await specialSlot.click();
+  const editor = popup.locator("#signature-editor");
+  await editor.locator("select[size]").selectOption("id:duty-swap-teacher-1");
+  await editor.locator("label").filter({hasText:"إذا كان الاسم مكلفاً في اليوم نفسه"})
+    .locator("select").selectOption("admin-exception");
+  await editor.getByRole("button",{name:"تطبيق",exact:true}).click();
+  await expect(specialSlot).toHaveText("معلم تبديل 1");
+
+  popup.on("dialog",async dialog=>{
+    if(dialog.type()==="prompt") await dialog.accept("استثناء إداري شامل للجنة الخاصة مع تعارض زمني مع لجنة عادية");
+    else if(dialog.type()==="confirm") await dialog.accept();
+    else await dialog.dismiss();
+  });
+  await popup.locator("#signature-approve-official").click();
+  await expect(popup.locator("#signature-edit-status"))
+    .toContainText("تم الاعتماد رسمياً",{timeout:30000});
+
+  const result = await page.evaluate(()=>{
+    const item=state.specialCommittee.assignments.find(row=>row.uid==="special_20261220_grade9_480_600");
+    const id="duty-swap-teacher-1";
+    return {
+      version:Number(state.distributionVersion || 0),
+      assignedId:item?.inv1Id || "",
+      exceptionIds:item?.adminManualDutyOverrideTeacherIds || [],
+      coreStillAssigned:state.assignments.some(row=>row.inv1?.id===id || row.inv2?.id===id),
+      audit:state.auditLog.some(row=>String(row.details || "").includes("استثناءات اللجنة الخاصة") &&
+        String(row.details || "").includes("معلم تبديل 1"))
+    };
+  });
+  expect(result.version).toBeGreaterThan(before);
+  expect(result.assignedId).toBe("duty-swap-teacher-1");
+  expect(result.exceptionIds).toContain("duty-swap-teacher-1");
+  expect(result.coreStillAssigned).toBe(true);
+  expect(result.audit).toBe(true);
+  expect(calls.filter(call=>call.action==="save_state").length).toBeGreaterThan(0);
+  await popup.close();
+  await page.reload();
+  await expectExamBootComplete(page);
+  const reloaded = await page.evaluate(()=>{
+    const item=state.specialCommittee.assignments.find(row=>row.uid==="special_20261220_grade9_480_600");
+    return item?.adminManualDutyOverrideTeacherIds || [];
+  });
+  expect(reloaded).toContain("duty-swap-teacher-1");
+});
+
 test("daily signature preview atomically approves reserve and floor-monitor ledger-only replacements", async ({page}) => {
   test.setTimeout(120000);
   const date = "2026/12/20";
