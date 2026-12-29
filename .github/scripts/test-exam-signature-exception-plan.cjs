@@ -357,3 +357,22 @@ test('signature swap requires verified official read-back before local promotion
     }
   }
 });
+
+test('daily preview swaps monitors when the printed directory name collapses whitespace',()=>{
+  const directory=teachers.map(t=>({...t,name:t.id==='a'?'Fixture   a':t.id==='d'?'Fixture\u00a0d':t.name}));
+  const rows=fixtures().map(r=>({...r,inv1:directory.find(t=>t.id===r.inv1?.id)||null,inv2:directory.find(t=>t.id===r.inv2?.id)||null}));
+  const original=preview(rows.slice(0,2));
+  for(const r of original[0].model.rows) for(const slot of ['inv1','inv2']) r[slot+'Name']=r[slot+'Name'].trim().replace(/\s+/g,' ');
+  const edited=structuredClone(original);
+  Object.assign(edited[0].model.rows[0],{inv1Key:'id:c',inv1Name:'Fixture c'});
+  Object.assign(edited[0].model.rows[1],{inv1Key:'id:a',inv1Name:'Fixture a'});
+  const result=collect({officialRows:rows,originalSheets:original,editedSheets:edited,teachers:directory,requiredCount});
+  assert.equal(result.ok,true,result.reason);
+  const plan=buildPlan({rows,teachers:directory,changes:result.changes,expectedVersion:12,currentVersion:12,requiredCount,reason:'fixture swap'});
+  assert.equal(plan.ok,true,plan.reason);
+  assert.equal(plan.rows[1].inv1.name,'Fixture   a');
+  assert.equal(plan.rows[0].inv1.id,'c');
+  assert.deepEqual(plan.rows.slice(2),rows.slice(2));
+  edited[0].model.rows[1].inv1Name='Fixture other';
+  assert.equal(collect({officialRows:rows,originalSheets:original,editedSheets:edited,teachers:directory,requiredCount}).ok,false);
+});
