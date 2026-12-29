@@ -138,12 +138,14 @@ test('General Admin full exception allows overlapping same-day assignment but wa
   const selected={...change(rows[2],'a','f'),adminExceptionTeacherId:'a'};
   const result=build(rows,[selected]);
   assert.equal(result.ok,true);
-  assert.deepEqual(result.rows[2].adminManualDutyOverrideTeacherIds,['a']);
+  assert.deepEqual(result.rows[2].adminManualDutyOverrideTeacherIds || [],[]);
   assert.deepEqual(result.rows[2].adminManualSignatureExceptionTeacherIds,['a']);
   assert.deepEqual(result.rows[0].adminManualSignatureExceptionTeacherIds || [],[]);
   assert.deepEqual(result.rows[0].adminManualDutyOverrideTeacherIds || [],[]);
-  assert.deepEqual(result.rows[0].adminManualSameDayAssignmentOverrideTeacherIds,['a']);
-  assert.deepEqual(result.rows[2].adminManualSameDayAssignmentOverrideTeacherIds,['a']);
+  assert.deepEqual(result.rows[0].adminManualSameDayAssignmentOverrideTeacherIds || [],[]);
+  assert.deepEqual(result.rows[2].adminManualSameDayAssignmentOverrideTeacherIds || [],[]);
+  assert.deepEqual(result.rows[0].adminManualSignatureSameDayExceptionTeacherIds,['a']);
+  assert.deepEqual(result.rows[2].adminManualSignatureSameDayExceptionTeacherIds,['a']);
   assert.ok(result.adminExceptionCommitteeUids.includes('15'));
   assert.ok(result.adminExceptionCommitteeUids.includes('7'));
   assert.ok(result.audit.some(item=>item.adminExceptionTeacherId==='a'));
@@ -156,8 +158,10 @@ test('Grade 12 multi-committee waiver requires an explicit exception on a Grade 
   rows[2].inv1=p('a');
   const result=build(rows,[{...change(rows[0],'a','b'),adminExceptionTeacherId:'a'}]);
   assert.equal(result.ok,true);
-  assert.deepEqual(result.rows[0].adminManualGrade12MultiCommitteeOverrideTeacherIds,['a']);
-  assert.deepEqual(result.rows[2].adminManualGrade12MultiCommitteeOverrideTeacherIds,['a']);
+  assert.deepEqual(result.rows[0].adminManualGrade12MultiCommitteeOverrideTeacherIds || [],[]);
+  assert.deepEqual(result.rows[2].adminManualGrade12MultiCommitteeOverrideTeacherIds || [],[]);
+  assert.deepEqual(result.rows[0].adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds,['a']);
+  assert.deepEqual(result.rows[2].adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds,['a']);
 });
 test('a non-Grade-12 exception never silently waives the paid Grade 12 one-committee rule',()=>{
   const rows=fixtures();
@@ -171,6 +175,8 @@ test('a non-Grade-12 exception never silently waives the paid Grade 12 one-commi
   assert.equal(result.ok,true);
   assert.deepEqual(result.rows[2].adminManualGrade12MultiCommitteeOverrideTeacherIds || [],[]);
   assert.deepEqual(result.rows[3].adminManualGrade12MultiCommitteeOverrideTeacherIds || [],[]);
+  assert.deepEqual(result.rows[2].adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds || [],[]);
+  assert.deepEqual(result.rows[3].adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds || [],[]);
 });
 
 test('existing external may remain but cannot be assigned by arbitrary typed identity',()=>{
