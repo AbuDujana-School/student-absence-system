@@ -168,3 +168,24 @@ Deno.test("only the General System Admin may grant or change academic-performanc
     throw new Error("The General System Admin was incorrectly blocked from granting academic access");
   }
 });
+
+Deno.test("additional administrators preserve the independently granted duty-teacher-lateness report permission", async () => {
+  const { buildAdditionalAdminPermissions } = await import("./admin_principal_policy.ts");
+  const denied = buildAdditionalAdminPermissions({
+    role: "teacher",
+    permissions: { additionalAdmin: true },
+  });
+  if (denied.reportDutyTeacherLateness !== false) {
+    throw new Error("The duty-teacher-lateness report must default to denied");
+  }
+  const granted = buildAdditionalAdminPermissions({
+    role: "teacher",
+    permissions: {
+      additionalAdmin: true,
+      additionalAdminOverrides: { reportDutyTeacherLateness: true },
+    },
+  });
+  if (granted.reportDutyTeacherLateness !== true) {
+    throw new Error("The explicit duty-teacher-lateness report grant was dropped from the effective session permissions");
+  }
+});
