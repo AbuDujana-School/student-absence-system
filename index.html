@@ -12615,7 +12615,7 @@ async function loadComprehensiveAbsenceReportData(from,to,options){
       window.__arcAttendanceReportIndex=cached.index;
       return {...cached.meta,cacheHit:true};
     }catch(error){
-      if(error?.status===401||error?.status===403)throw error;
+      if(error?.status>=400&&error?.status<500)throw error;
       if(typeof navigator!=='undefined'&&navigator.onLine===false){
         window.__arcAttendanceReportIndex=cached.index;
         return {...cached.meta,source:'session-cache-offline',warning:error?.message||'تعذر التحقق من صلاحية التقرير دون اتصال.'};
@@ -12657,7 +12657,7 @@ async function loadComprehensiveAbsenceReportData(from,to,options){
     if(status){status.textContent=useLocalFallback?'لم يُرجع الخادم سجلات لهذه الفترة؛ عُرضت النسخة المحلية المحفوظة على هذا الجهاز.':'تم تحميل '+result.rows.length+' سجلاً محفوظاً من بوابة المدرسة الموثقة للفترة المحددة.';status.classList.remove('hidden');}
   }catch(error){
     // Never use a local cache to bypass an explicit server-side denial or expired session.
-    if(error?.status===401||error?.status===403)throw error;
+    if(error?.status>=400&&error?.status<500)throw error;
     if(!localRows.length)throw error;
     index=window.AdminAttendanceReportData.buildIndex(localRows,localDirtyRows,from,to);
     meta={source:'local-cache',rows:localRows.length,localDirtyRows:localDirtyRows.length,pages:0,from:from,to:to,actor:actorKey,warning:error?.message||'تعذر تحديث الخادم'};
