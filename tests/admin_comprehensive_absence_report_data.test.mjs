@@ -23,7 +23,6 @@ const pages = [
     ok: true,
     rows: [
       { record_key: "r3", date_str: "2026-12-03", class_name: "10/1", period: 1, teacher_name: "Teacher B", records: {} },
-      { record_key: "outside", date_str: "2026-12-10", class_name: "10/1", period: 1, teacher_name: "Teacher B", records: {} },
     ],
     next_offset: null,
   },
@@ -74,6 +73,18 @@ await assert.rejects(
     fetchPage: async () => ({ ok: true, rows: [{ record_key: "r1", date_str: "2026-12-01", class_name: "9/1", period: 1 }], next_offset: 7 }),
   }),
   error => error.status === 422 && /تسلسل صفحات/.test(error.message),
+);
+
+
+await assert.rejects(
+  reader.fetchRange({
+    from: "2026-12-01", to: "2026-12-02", pageSize: 1,
+    fetchPage: async () => ({ ok: true, rows: [{
+      record_key: "malformed", date_str: "2026-12-01", class_name: "9/1",
+      period: 0, records: {},
+    }], next_offset: null }),
+  }),
+  error => error.status === 422 && /حقول غير صالحة/.test(error.message),
 );
 
 console.log("Comprehensive absence report uses bounded authenticated pagination and preserves report index normalization.");
