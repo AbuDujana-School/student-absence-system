@@ -91,7 +91,7 @@ export async function handleAppDataGatewayWrite(
     ? { allowedClasses: [] }
     : await deps.resolveScope(principal);
 
-  if (table === "duty_reports" && !isFullAdmin && principal.permissions?.dutyManagement !== true) {
+  if (table === "duty_reports" && !isFullAdmin && principal.type === "teacher") {
     if (principal.type !== "teacher") {
       return gatewayWriteReply(403, { error: "إرسال بلاغ المناوبة يتطلب تكليفاً يومياً معتمداً." }, deps.headers);
     }
@@ -148,25 +148,31 @@ export async function handleAppDataGatewayWrite(
     }
   }
 
-  // Duty-report writes are intentionally narrower than generic upserts:
-  // teachers may create only today's assigned pending reports for real school
-  // classes; managers may update status on existing reports only.
+  // Duty-report upserts preserve the existing UI roles:
+  // - teachers create only their own pending report for today's assigned period;
+  // - a full administrator may create today's report outside the teacher period window;
+  // - any duty manager may update an existing report, but cannot mint a new one.
   if (table === "duty_reports") {
     const ids = rows.map(row => String(row.id));
-    if (isFullAdmin || principal.permissions?.dutyManagement === true) {
-      const { data: existingRows, error: existingError } = await deps.db.from("duty_reports")
-        .select("id,date_str,day_num,period,class_name,subject,teacher_name,reported_by,created_at")
-        .in("id", ids);
-      if (existingError) {
-        console.error("Duty report review writer could not load existing reports.");
-        return gatewayWriteReply(500, { error: "تعذر التحقق من سجلات المناوبة المطلوب مراجعتها." }, deps.headers);
+    const { data: existingRows, error: existingError } = await deps.db.from("duty_reports")
+      .select("id,date_str,day_num,period,class_name,subject,teacher_name,reported_by,created_at")
+      .in("id", ids);
+    if (existingError) {
+      console.error("Duty report writer could not verify submitted report IDs.");
+      return gatewayWriteReply(500, { error: "تعذر التحقق من سجلات المناوبة الحالية." }, deps.headers);
+    }
+
+    const existingById = new Map<string, Record<string, unknown>>(
+      (existingRows || []).map((row: Record<string, unknown>) => [String(row.id), row]),
+    );
+    const isDutyManager = isFullAdmin || principal.permissions?.dutyManagement === true;
+
+    if (existingById.size === rows.length) {
+      if (!isDutyManager) {
+        return gatewayWriteReply(409, { error: "رقم البلاغ مستخدم مسبقاً ولا تملك صلاحية مراجعته." }, deps.headers);
       }
-      const existingById = new Map<string, Record<string, unknown>>(
-        (existingRows || []).map((row: Record<string, unknown>) => [String(row.id), row]),
-      );
-      if (existingById.size !== rows.length || rows.some(row => !existingById.has(String(row.id)))) {
-        return gatewayWriteReply(409, { error: "لا يمكن إنشاء بلاغ جديد من شاشة المراجعة؛ أعد تحميل السجلات." }, deps.headers);
-      }
+      // A review can update status only. Identity, reporter, date, class and
+      // creation timestamp come from the already-existing server row.
       const reviewedAt = new Date().toISOString();
       rows = rows.map(row => ({
         ...existingById.get(String(row.id))!,
@@ -174,7 +180,18 @@ export async function handleAppDataGatewayWrite(
         reviewed_by: principal.name,
         reviewed_at: reviewedAt,
       }));
+      if (!isFullAdmin) scope = { ...scope, dutyReportManagerUpdate: true };
+    } else if (existingById.size > 0) {
+      // Never partially review a mixed batch of existing and unknown IDs.
+      return gatewayWriteReply(409, { error: "تحتوي الدفعة على بلاغات موجودة وأرقام جديدة؛ أعد تحميل السجلات ثم حاول مجدداً." }, deps.headers);
     } else {
+      // Creation is available to the authenticated General/Delegated Full Admin
+      // and to a teacher submitting their own assigned duty report. Additional
+      // Admins/custom duty managers are review-only.
+      if (!isFullAdmin && principal.type !== "teacher") {
+        return gatewayWriteReply(403, { error: "صلاحية إدارة المناوبة تسمح بالمراجعة ولا تسمح بإنشاء بلاغ نيابة عن المعلم." }, deps.headers);
+      }
+
       const classNames = [...new Set(rows.map(row => String(row.class_name)))];
       const { data: schoolClasses, error: classError } = await deps.db.from("classes")
         .select("name").in("name", classNames);
@@ -186,15 +203,22 @@ export async function handleAppDataGatewayWrite(
       if (classNames.some(name => !knownClasses.has(name))) {
         return gatewayWriteReply(403, { error: "يتضمن البلاغ صفاً غير موجود في سجلات المدرسة." }, deps.headers);
       }
-      const { data: existingRows, error: duplicateCheckError } = await deps.db.from("duty_reports")
-        .select("id").in("id", ids);
-      if (duplicateCheckError) {
-        console.error("Duty report writer could not verify report IDs.");
-        return gatewayWriteReply(500, { error: "تعذر التحقق من رقم بلاغ المناوبة." }, deps.headers);
+
+      if (isFullAdmin) {
+        const currentOmanDate = new Intl.DateTimeFormat("en-CA", {
+          timeZone: "Asia/Muscat", year: "numeric", month: "2-digit", day: "2-digit",
+        }).format(new Date());
+        if (rows.some(row =>
+          String(row.date_str || "") !== currentOmanDate ||
+          String(row.reported_by || "") !== principal.name ||
+          String(row.status || "") !== "pending" ||
+          !!row.reviewed_by || !!row.reviewed_at
+        )) {
+          return gatewayWriteReply(403, { error: "يمكن لمدير النظام إرسال بلاغ اليوم باسمه فقط؛ أما تعديل السجلات السابقة فيتم من شاشة المراجعة." }, deps.headers);
+        }
       }
-      if ((existingRows || []).length) {
-        return gatewayWriteReply(409, { error: "رقم البلاغ مستخدم مسبقاً؛ أعد المحاولة." }, deps.headers);
-      }
+      // Teacher rows were additionally checked above against the current Oman
+      // date, assigned duty day, and configured period window.
     }
   }
 
