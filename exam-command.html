@@ -1376,7 +1376,7 @@
 <script src="./exam-command-print-gates.js?v=20261214-unconditional-print-2"></script>
 <script src="./exam-command-signature-exception-plan.js?v=20261229-general-admin-exception-2"></script>
 <script src="./assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1"></script>
-<script src="./exam-command-print-center.js?v=20261229-reserve-report-1"></script>
+<script src="./exam-command-print-center.js?v=20261229-signature-approval-diagnostics-1"></script>
 <script src="./exam-interactive-center.js?v=20261227-center-1"></script>
 <link rel="stylesheet" href="./exam-interactive-center.css?v=20261227-center-1">
 <script>
@@ -3370,7 +3370,7 @@
       return true;
     }
 
-    async function pauseExamDistributionWorkspace() {
+    async function pauseExamDistributionWorkspace(options = {}) {
       if (!examDistributionWorkspace.activeMode || examDistributionWorkspace.deleting) return false;
       if (window.ExamInteractiveAssignmentEditor?.hasUnsavedChanges === true) {
         showToast('لديك تغييرات لم تحفظها. احفظ المسودة أولاً أو تراجع عن التغييرات قبل العودة إلى العرض الرسمي.', 'warning');
@@ -3396,7 +3396,9 @@
       renderExamDistributionWorkspace();
       if (typeof renderAll === 'function') renderAll();
       window.refreshExamDistributionManager?.();
-      showToast('حُفظت المسودة وعدنا إلى عرض التوزيع الرسمي.', 'success');
+      if (options.suppressSuccessToast !== true) {
+        showToast('حُفظت المسودة وعدنا إلى عرض التوزيع الرسمي.', 'success');
+      }
       return true;
     }
 
@@ -4112,6 +4114,7 @@
         return {ok:false,reason:'يوجد اعتماد آخر من كشف المراقبة قيد التنفيذ.'};
       }
       examDailySignaturePreviewApprovalInProgress = true;
+      let failedApprovalResult = null;
       try {
       const opened = await beginExamDistributionWorkspace('edit');
       if (opened !== true || examDistributionWorkspace.activeMode !== 'edit') {
@@ -4263,13 +4266,58 @@
       );
       recomputeDerivedState({skipReleaseOptimization:true});
       window.ExamInteractiveAssignmentEditor?.resetState?.();
-      const approved = await approveExamDistributionEditsInternal();
-      if (!approved || approved.ok !== true) {
-        return {
+      let approved;
+      try {
+        approved = await approveExamDistributionEditsInternal();
+      } catch (error) {
+        approved = {
           ok:false,
-          reason:approved?.reason || 'لم تكتمل فحوص الاعتماد؛ لم تتغير النسخة الرسمية.',
-          draftPending:true
+          reason:String(error?.message || 'حدث خطأ غير متوقع أثناء فحوص الاعتماد.'),
+          failureStage:'unexpected-error'
         };
+      }
+      if (!approved || approved.ok !== true) {
+        const failureReason = String(approved?.reason ||
+          'لم تكتمل فحوص الاعتماد؛ لم تتغير النسخة الرسمية.');
+        const failureStage = /^[a-z0-9-]{1,64}$/.test(String(approved?.failureStage || ''))
+          ? String(approved.failureStage) : 'approval-rejected';
+        const safeFailureReasonByStage = {
+          permission:'تعذر اجتياز فحص صلاحية الاعتماد.',
+          'workspace-mode':'مساحة العمل ليست في وضع التعديل الرسمي المسموح.',
+          'editor-unsaved':'توجد تغييرات غير محفوظة في المحرر.',
+          'staged-seats':'يوجد مقعد غير مسند في صندوق التخزين المؤقت.',
+          'temporary-held-teachers':'يوجد معلم لم يُعد إسناده من الحفظ المؤقت.',
+          'standalone-validation':'فشل التحقق المستقل لمحرر التوزيع.',
+          'distribution-dirty':'مدخلات التوزيع تغيرت وتحتاج إلى إعادة احتساب.',
+          'committee-set-mismatch':'قائمة اللجان لا تطابق جدول الاختبارات.',
+          'incomplete-seats':'توجد مقاعد غير مكتملة أو لا تطابق نصاب اللجنة.',
+          'unknown-teacher':'يوجد تكليف لا يرتبط بدليل المعلمين أو بيانات مراقب خارجي صحيحة.',
+          'release-validation':'تعذر التحقق من خطة التفريغ للتصحيح.',
+          'schedule-validation':'فشل فحص الجدول أو أهلية المقاعد أو تعارضاتها.',
+          'independent-duty-validation':'فشل فحص الاحتياط أو مراقبة الدور أو اللجنة الخاصة.',
+          'local-checkpoint':'تعذر حفظ نقطة الاسترداد المحلية.',
+          'cloud-commit':'تعذر تأكيد حفظ الإصدار الرسمي من الخادم.',
+          'unexpected-error':'حدث استثناء أثناء تنفيذ فحوص الاعتماد.'
+        };
+        const safeFailureReason = safeFailureReasonByStage[failureStage] ||
+          'تعذر تحديد مرحلة الرفض بدقة؛ راجع رسالة المعاينة المباشرة.';
+        try {
+          logAudit(
+            'تعذر اعتماد استثناءات كشف المراقبة اليومي',
+            'مرحلة الفحص: ' + failureStage + ' — ' + safeFailureReason +
+              ' — لم تُنسخ أسماء أو معرفات معلمين إلى سجل التشخيص. بقي التوزيع الرسمي دون تغيير.'
+          );
+        } catch (auditError) {
+          console.warn('Could not append daily signature approval diagnostic to the draft audit log.');
+        }
+        failedApprovalResult = {
+          ok:false,
+          reason:failureReason,
+          failureStage,
+          draftPending:true,
+          draftPersisted:false
+        };
+        return failedApprovalResult;
       }
       const approvedRevision = Number(examCloudRevision);
       const approvedVersion = Number(state.distributionVersion);
@@ -4311,7 +4359,8 @@
         if (EXAM_COMMITTEES_VIEWER_MODE === true &&
             examDistributionWorkspace.activeMode === 'edit') {
           try {
-            const paused = await pauseExamDistributionWorkspace();
+            const paused = await pauseExamDistributionWorkspace({suppressSuccessToast:true});
+            if (failedApprovalResult) failedApprovalResult.draftPersisted = paused === true;
             if (!paused) {
               showToast('لم يكتمل الاعتماد. بقيت النسخة الرسمية دون تغيير، وتعذر إغلاق مسودة التعديل تلقائياً؛ افتح الكنترول بوضع المدير العام لمراجعة الاسترداد.', 'warning');
             }
@@ -6136,38 +6185,38 @@
         isExamDailySignaturePreviewApproval() &&
         examDistributionWorkspace.activeMode === 'edit';
       if (!scopedSignatureApproval && !requireExamManageAccess()) {
-        return {ok:false,reason:'no_manage_access'};
+        return {ok:false,reason:'no_manage_access',failureStage:'permission'};
       }
       if (examCloudAccess?.isGeneralAdmin !== true || examDistributionWorkspace.activeMode !== 'edit') {
         const reason = 'اعتماد التعديلات متاح داخل وضع تعديل التوزيع المعتمد لمدير النظام العام فقط.';
         showToast(reason, 'warning');
-        return {ok:false,reason};
+        return {ok:false,reason,failureStage:'workspace-mode'};
       }
       if (window.ExamInteractiveAssignmentEditor?.hasUnsavedChanges === true) {
         const reason = 'توجد تغييرات غير محفوظة في محرر التوزيع. احفظ المسودة أولاً قبل الاعتماد.';
         showToast(reason, 'warning');
-        return {ok:false,reason};
+        return {ok:false,reason,failureStage:'editor-unsaved'};
       }
       if (window.ExamInteractiveAssignmentEditor?.hasStagedSeats?.() === true) {
         const count = window.ExamInteractiveAssignmentEditor?.getStagedSeatCount?.() || 0;
         const reason = 'لا يمكن اعتماد التوزيع وفي صندوق تخزين بطاقات اللجان '+count+' مقعداً غير مسند. أعد البطاقات إلى اللجان وأسند لها مراقبين أولاً.';
         showToast(reason, 'error');
-        return {ok:false,reason,stagedSeats:count};
+        return {ok:false,reason,stagedSeats:count,failureStage:'staged-seats'};
       }
       if (window.ExamInteractiveAssignmentEditor?.hasTemporaryHeldTeachers?.() === true) {
         const count = window.ExamInteractiveAssignmentEditor?.getTemporaryHeldTeacherCount?.() || 0;
         const reason = 'لا يمكن اعتماد التوزيع وفي صندوق الحفظ المؤقت '+count+' معلماً لم يُعد إسنادهم. أعد كل معلم إلى تكليف مناسب أو أخرج اسمه من قائمة الحفظ قبل الاعتماد.';
         showToast(reason, 'error');
-        return {ok:false,reason,temporaryHeldTeachers:count};
+        return {ok:false,reason,temporaryHeldTeachers:count,failureStage:'temporary-held-teachers'};
       }
       if (window.ExamInteractiveCenter?.isStandalone() === true &&
           window.ExamInteractiveAssignmentEditor?.validateStandaloneApproval?.() !== true) {
-        return {ok:false,reason:'interactive_center_conflicts'};
+        return {ok:false,reason:'interactive_center_conflicts',failureStage:'standalone-validation'};
       }
       if (state.distributionDirty === true) {
         const reason = 'تغير الجدول أو دليل المعلمين أو القيود الأساسية. لا يمكن اعتماد تعديل موضعي على توزيع لم يعد مطابقاً لمدخلاته؛ ابدأ توزيعاً جديداً.';
         showToast(reason, 'error');
-        return {ok:false,reason};
+        return {ok:false,reason,failureStage:'distribution-dirty'};
       }
       const active = getActiveCommittees();
       const saved = Array.isArray(state.assignments) ? state.assignments : [];
@@ -6176,7 +6225,7 @@
       if (byUid.size !== expected.size || [...expected].some(uid => !byUid.has(uid))) {
         const reason = 'قائمة اللجان في المسودة لا تطابق جدول الاختبارات. لم يتم اعتماد أي تعديل.';
         showToast(reason, 'error');
-        return {ok:false,reason};
+        return {ok:false,reason,failureStage:'committee-set-mismatch'};
       }
       const committees = active.map(committee => {
         const row = byUid.get(String(committee.uid));
@@ -6193,7 +6242,7 @@
         const reason = 'لا يمكن الاعتماد قبل استكمال المقاعد ومطابقة عدد المراقبين: ' +
           incomplete.slice(0,5).map(item => item.committeeLabel || item.uid).join('، ');
         showToast(reason,'error');
-        return {ok:false,reason,incomplete};
+        return {ok:false,reason,incomplete,failureStage:'incomplete-seats'};
       }
       const roster = [...(state.teachers?.omani || []),...(state.teachers?.expat || [])];
       const ids = new Set(roster.map(item=>String(item.id || '')).filter(Boolean));
@@ -6212,7 +6261,7 @@
       if(unknown.length){
         const reason=[...new Set(unknown)].slice(0,5).join('؛ ');
         showToast(reason,'error');
-        return {ok:false,reason};
+        return {ok:false,reason,failureStage:'unknown-teacher'};
       }
       // Committee-seat, reserve, and floor-monitor edits do not rewrite the
       // correction schedule or the manager's release decisions. A change to
@@ -6255,24 +6304,184 @@
           ? 'تعذر اعتماد التعديلات بسبب استحقاقات التفريغ التالية: ' + releaseDetails.join('؛ ')
           : 'تعذر التحقق من قرارات التفريغ للتصحيح؛ راجع جدول التفريغ قبل الاعتماد.';
         showToast(reason,'error');
-        return {ok:false,reason,releaseUnresolved:release.unresolved || []};
+        return {ok:false,reason,releaseUnresolved:release.unresolved || [],failureStage:'release-validation'};
       }
+      const collectOfficialBaselineViolations = () => {
+        const officialSnapshot = examDistributionWorkspace.officialSnapshot;
+        const officialRows = Array.isArray(officialSnapshot?.assignments)
+          ? officialSnapshot.assignments : [];
+        const officialByUid = new Map(officialRows.map(row => [String(row?.uid || ''),row]));
+        const officialTeachers = officialSnapshot?.teachers;
+        if (!officialTeachers || !Array.isArray(officialTeachers.omani) ||
+            !Array.isArray(officialTeachers.expat) ||
+            officialByUid.size !== expected.size ||
+            [...expected].some(uid => !officialByUid.has(uid))) return null;
+
+        // A baseline is evaluated with the complete official inputs, not only
+        // official seats. In particular, draft correction-release decisions
+        // must never leak into the baseline release map and hide a new conflict.
+        const baselineStateKeys = [...new Set([
+          ...examOfficialStateIdentityKeys,
+          'reserveTeacherAssignments','floorMonitorAssignments','floorMonitorSubjectLabels',
+          'releaseMap','coreReleaseMap','gradingReleaseSchedule',
+          'gradingReleasePlanOk','gradingReleaseUnresolved'
+        ])];
+        const savedState = Object.fromEntries(baselineStateKeys.map(key => [key,state[key]]));
+        const officialLedgers = getOfficialExamIndependentLedgers();
+        try {
+          baselineStateKeys.forEach(key => {
+            if (Object.prototype.hasOwnProperty.call(officialSnapshot,key)) {
+              state[key] = cloneExamSnapshot(officialSnapshot[key]);
+            }
+          });
+          state.reserveTeacherAssignments = cloneExamSnapshot(officialLedgers.reserveTeacherAssignments || []);
+          state.floorMonitorAssignments = cloneExamSnapshot(officialLedgers.floorMonitorAssignments || []);
+          state.floorMonitorSubjectLabels = cloneExamSnapshot(officialLedgers.floorMonitorSubjectLabels || {});
+
+          const baselineActive = getActiveCommittees(officialRows);
+          if (baselineActive.length !== expected.size ||
+              baselineActive.some(committee => !expected.has(String(committee.uid)))) return null;
+          const officialRoster = [...state.teachers.omani,...state.teachers.expat];
+          const teachersById = new Map(officialRoster.map(person => [String(person?.id || ''),person]));
+          const resolveOfficialSeat = (row, side) => {
+            const embedded = row?.[side];
+            if (embedded && typeof embedded === 'object' && !Array.isArray(embedded)) return {...embedded};
+            const manual = row?.[side + 'Manual'];
+            if (manual && typeof manual === 'object' && !Array.isArray(manual)) {
+              return {...manual,externalManual:true};
+            }
+            const id = String(row?.[side + 'Id'] || '').trim();
+            if (!id) return null;
+            if (id.startsWith('external:')) return null;
+            const teacher = teachersById.get(id);
+            return teacher ? {...teacher} : null;
+          };
+          const baselineCommittees = baselineActive.map(committee => {
+            const row = officialByUid.get(String(committee.uid));
+            if (!row) return null;
+            const inv1 = resolveOfficialSeat(row,'inv1');
+            const inv2 = resolveOfficialSeat(row,'inv2');
+            const hasOfficialFirstSeat = !!(row.inv1Id || row.inv1?.id || row.inv1Manual);
+            const hasOfficialSecondSeat = !!(row.inv2Id || row.inv2?.id || row.inv2Manual);
+            if ((hasOfficialFirstSeat && !inv1) || (hasOfficialSecondSeat && !inv2)) return null;
+            return {...committee,...row,inv1,inv2};
+          });
+          if (baselineCommittees.some(row => !row)) return null;
+
+          const officialReleasePlan = ConstraintValidator.buildReleaseMap(
+            baselineActive,undefined,{skipRecommendationOptimization:true}
+          );
+          if (officialReleasePlan?.ok !== true || !officialReleasePlan.releaseMap) return null;
+          state.assignments = baselineCommittees;
+          state.lockedCommittees = cloneExamSnapshot(officialSnapshot.lockedCommittees || {});
+          state.specialCommittee = cloneExamSnapshot(officialSnapshot.specialCommittee || {});
+          state.releaseMap = officialReleasePlan.releaseMap;
+          state.coreReleaseMap = officialReleasePlan.releaseMap;
+          state.gradingReleaseSchedule = officialReleasePlan.scheduleRows || [];
+          state.gradingReleasePlanOk = true;
+          state.gradingReleaseUnresolved = officialReleasePlan.unresolved || [];
+
+          // Re-run the exact same guards with the saved official schedule,
+          // teacher roster, correction decisions, assignments and independent
+          // ledgers. Draft-only correction dates cannot be treated as legacy.
+          const scheduleResult = ConstraintValidator.validateSchedule(
+            baselineCommittees,officialReleasePlan.releaseMap,{allowPageSignatureExceptions:true}
+          );
+          const baselineInteractiveResult = getInteractiveAssignmentApprovalViolations(
+            baselineCommittees,baselineActive,officialReleasePlan.releaseMap,true
+          );
+          // Only an unchanged specialization conflict may be inherited from the
+          // official baseline. Eligibility, correction-release, excuse, special-
+          // committee and same-day duty conflicts are never baseline-waived.
+          const interactiveSubjectConflicts = (
+            Array.isArray(baselineInteractiveResult) ? baselineInteractiveResult : []
+          ).filter(message => String(message || '').startsWith('تعارض تخصص ('));
+          return {
+            schedule:Array.isArray(scheduleResult?.violations) ? scheduleResult.violations : [],
+            interactiveSubjectConflicts
+          };
+        } catch (error) {
+          console.warn('Official baseline validation could not be completed; daily approval remains fail-closed.');
+          return null;
+        } finally {
+          baselineStateKeys.forEach(key => { state[key] = savedState[key]; });
+        }
+      };
+      const onlyNewApprovalViolations = (current, baseline) => {
+        const remaining = new Map();
+        (Array.isArray(baseline) ? baseline : []).forEach(message => {
+          const key = String(message || '');
+          remaining.set(key,(remaining.get(key) || 0) + 1);
+        });
+        return (Array.isArray(current) ? current : []).filter(message => {
+          const key = String(message || '');
+          const count = remaining.get(key) || 0;
+          if (count > 0) {
+            remaining.set(key,count - 1);
+            return false;
+          }
+          return true;
+        });
+      };
       const validation=ConstraintValidator.validateSchedule(committees,release.releaseMap,{
         allowPageSignatureExceptions:true
       });
-      if(!validation.ok){
-        const reason=(validation.violations || []).slice(0,6).join('؛ ') || 'فشل فحص تعارضات التشكيلة.';
+      const independentFloorViolations =
+        getFloorMonitorApprovalViolations(committees,active,release.releaseMap,true);
+      const independentInteractiveViolations =
+        getInteractiveAssignmentApprovalViolations(committees,active,release.releaseMap,true);
+      // Baseline comparison is deliberately scoped to schedule-level
+      // conflicts. Independent duty-ledger conflicts below are never waived.
+      const officialBaseline = !validation.ok ? collectOfficialBaselineViolations() : null;
+      if (!validation.ok && !officialBaseline) {
+        const reason = 'تعذر مقارنة المخالفات الحالية بالنسخة الرسمية السابقة؛ أوقفنا الاعتماد دون تغيير التوزيع.';
         showToast(reason,'error');
-        return {ok:false,reason,validation};
+        return {ok:false,reason,failureStage:'official-baseline-validation'};
       }
+      const newScheduleViolations = onlyNewApprovalViolations(
+        validation.violations,officialBaseline?.schedule || []
+      );
+      if(newScheduleViolations.length){
+        const reason=newScheduleViolations.slice(0,6).join('؛ ') || 'فشل فحص تعارضات التشكيلة.';
+        showToast(reason,'error');
+        return {
+          ok:false,reason,
+          validation:{...validation,ok:false,violations:newScheduleViolations},
+          failureStage:'schedule-validation',
+          ignoredPreExistingViolationCount:validation.violations.length-newScheduleViolations.length
+        };
+      }
+      // Floor-monitor conflicts are unconditional blockers. Within interactive
+      // assignment checks, only unchanged subject-specialization conflicts may
+      // be inherited from the official baseline; all other duty/eligibility
+      // conflicts remain unconditional blockers.
+      const newIndependentFloorViolations = independentFloorViolations;
+      const currentInteractiveSubjectConflicts = independentInteractiveViolations.filter(
+        message => String(message || '').startsWith('تعارض تخصص (')
+      );
+      const currentInteractiveNonSubjectViolations = independentInteractiveViolations.filter(
+        message => !String(message || '').startsWith('تعارض تخصص (')
+      );
+      const newInteractiveSubjectConflicts = onlyNewApprovalViolations(
+        currentInteractiveSubjectConflicts,officialBaseline?.interactiveSubjectConflicts || []
+      );
+      const newIndependentInteractiveViolations = [
+        ...newInteractiveSubjectConflicts,
+        ...currentInteractiveNonSubjectViolations
+      ];
       const independentAssignmentViolations = [
-        ...getFloorMonitorApprovalViolations(committees, active, release.releaseMap, true),
-        ...getInteractiveAssignmentApprovalViolations(committees, active, release.releaseMap, true)
+        ...newIndependentFloorViolations,
+        ...newIndependentInteractiveViolations
       ];
       if(independentAssignmentViolations.length){
         const reason=[...new Set(independentAssignmentViolations)].slice(0,6).join('؛ ');
         showToast(reason,'error');
-        return {ok:false,reason};
+        return {
+          ok:false,reason,failureStage:'independent-duty-validation',
+          ignoredPreExistingViolationCount:
+            (independentFloorViolations.length+independentInteractiveViolations.length)-
+            independentAssignmentViolations.length
+        };
       }
       const officialAssignments = Array.isArray(examDistributionWorkspace.officialSnapshot?.assignments)
         ? examDistributionWorkspace.officialSnapshot.assignments : [];
@@ -6389,12 +6598,12 @@
         setLiveExamIndependentLedgers(previous.independentLedgers);
         recomputeDerivedState({skipReleaseOptimization:true});
         captureExamOfficialStateIdentity();
-        return {ok:false,reason:'تعذر حفظ نقطة الاسترداد المحلية؛ أُعيدت المقاعد واللجنة الخاصة وسجلات الاحتياط ومراقبي الدور إلى النسخة الرسمية، ولم يُعتمد أي تعديل.'};
+        return {ok:false,reason:'تعذر حفظ نقطة الاسترداد المحلية؛ أُعيدت المقاعد واللجنة الخاصة وسجلات الاحتياط ومراقبي الدور إلى النسخة الرسمية، ولم يُعتمد أي تعديل.',failureStage:'local-checkpoint'};
       }
       const committed=await commitExamDistributionWorkspace();
       if(!committed.ok){
         showToast(committed.error || 'تعذر تأكيد الاعتماد؛ بقيت النسخة الرسمية دون تغيير.','error');
-        return {ok:false,reason:committed.error};
+        return {ok:false,reason:committed.error,failureStage:'cloud-commit'};
       }
       examOfficialReleaseInputSignature = examReleaseInputSignature(StorageManager.serializeCore());
       captureExamOfficialStateIdentity();

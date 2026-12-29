@@ -85,7 +85,7 @@ assert.match(saveDraftSource, /finally\s*\{\s*examInteractiveDraftSaveAuthorized
   'The explicit persistence authorization must always be released.');
 
 // Pausing is a save-and-return operation, not a draft deletion.
-const pauseStart = html.indexOf('async function pauseExamDistributionWorkspace()');
+const pauseStart = html.indexOf('async function pauseExamDistributionWorkspace(options = {})');
 const pauseEnd = html.indexOf('function withOfficialExamRead(', pauseStart);
 assert.ok(pauseStart >= 0 && pauseEnd > pauseStart,
   'Workspace pause function must be available.');
@@ -100,6 +100,10 @@ assert.ok(pauseSource.indexOf('flushExamCloudSave()') < pauseSource.indexOf('Sto
   'The official snapshot must not be restored before the draft save succeeds.');
 assert.match(pauseSource, /examDistributionWorkspace\.activeMode\s*=\s*null/,
   'A successful pause must return to the official read-only view.');
+assert.match(pauseSource, /options\.suppressSuccessToast !== true/,
+  'A failed daily-signature approval must be able to persist its draft without a misleading generic success toast.');
+assert.ok(html.includes('pauseExamDistributionWorkspace({suppressSuccessToast:true})'),
+  'The failed daily-signature approval path must use the silent persistence pause.');
 
 // Draft cancellation must not be exposed or reachable through an administrator control.
 const workspaceExportStart = html.indexOf('window.ExamDistributionWorkspace = {');
