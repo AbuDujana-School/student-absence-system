@@ -78,7 +78,7 @@ assert.ok(html.includes('function downloadRenderedPrintAreaPdf(') && !html.inclu
 const stylesheetHref = './exam-command.css?v=20261228-admin-duty-exceptions-2';
 const coreScriptHref = './exam-command-core.js?v=20261214-science-directory-1';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
-const rulesScriptHref = './exam-command-rules.js?v=20261228-admin-duty-exceptions-2';
+const rulesScriptHref = './exam-command-rules.js?v=20261229-general-admin-exception-1';
 const viewerScriptHref = './exam-command-viewer.js?v=20261216-committee-overrides-1';
 const reportsScriptHref = './exam-command-reports.js?v=20261218-grade12-paid-print-1';
 const allocationScriptHref = './exam-command-allocation.js?v=20261219-release-independent-fairness-1';
@@ -96,8 +96,8 @@ const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=2026
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261224-floor-monitor-reserve-checklist-1';
 const reserveManagerScriptHref = './exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1';
 const pdfEngineScriptHref = './assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261229-signature-duties-1';
-const signatureExceptionPlanScriptHref = './exam-command-signature-exception-plan.js?v=20261229-display-identity-1';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261229-general-admin-exception-1';
+const signatureExceptionPlanScriptHref = './exam-command-signature-exception-plan.js?v=20261229-general-admin-exception-1';
 const pdfEngine = fs.readFileSync('assets/vendor/html2pdf.bundle.min.js', 'utf8');
 const pdfEngineLicense = fs.readFileSync('assets/vendor/html2pdf.LICENSE', 'utf8');
 const pdfThirdPartyLicenses = fs.readFileSync('assets/vendor/html2pdf.bundle.min.js.LICENSE.txt', 'utf8');
@@ -125,7 +125,7 @@ assert.ok(officialPrintCenter.includes('if (draft.canShowApproval === true)') &&
   officialPrintCenter.includes('الحفظ الرسمي غير متاح حالياً:') &&
   officialPrintCenter.includes('approvalBlockReason'),
   'The daily signature preview must show the General Admin approval control and explain why it is disabled.');
-assert.ok(officialPrintCenterScriptHref.endsWith('20261229-signature-duties-1') &&
+assert.ok(officialPrintCenterScriptHref.endsWith('20261229-general-admin-exception-1') &&
   officialPrintCenter.includes("root.addEventListener('touchend',dispatchPrintCenterTouch") &&
   officialPrintCenter.includes("root.addEventListener('pointerup'") &&
   officialPrintCenter.includes("if (officialAction) return;") &&
