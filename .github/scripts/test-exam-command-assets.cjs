@@ -78,7 +78,7 @@ assert.ok(html.includes('function downloadRenderedPrintAreaPdf(') && !html.inclu
 const stylesheetHref = './exam-command.css?v=20261228-admin-duty-exceptions-2';
 const coreScriptHref = './exam-command-core.js?v=20261214-science-directory-1';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
-const rulesScriptHref = './exam-command-rules.js?v=20261229-general-admin-exception-1';
+const rulesScriptHref = './exam-command-rules.js?v=20261229-general-admin-exception-2';
 const viewerScriptHref = './exam-command-viewer.js?v=20261216-committee-overrides-1';
 const reportsScriptHref = './exam-command-reports.js?v=20261218-grade12-paid-print-1';
 const allocationScriptHref = './exam-command-allocation.js?v=20261219-release-independent-fairness-1';
@@ -97,7 +97,7 @@ const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v
 const reserveManagerScriptHref = './exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1';
 const pdfEngineScriptHref = './assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1';
 const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261229-general-admin-exception-1';
-const signatureExceptionPlanScriptHref = './exam-command-signature-exception-plan.js?v=20261229-general-admin-exception-1';
+const signatureExceptionPlanScriptHref = './exam-command-signature-exception-plan.js?v=20261229-general-admin-exception-2';
 const pdfEngine = fs.readFileSync('assets/vendor/html2pdf.bundle.min.js', 'utf8');
 const pdfEngineLicense = fs.readFileSync('assets/vendor/html2pdf.LICENSE', 'utf8');
 const pdfThirdPartyLicenses = fs.readFileSync('assets/vendor/html2pdf.bundle.min.js.LICENSE.txt', 'utf8');
@@ -611,7 +611,7 @@ assert.ok(html.includes('src="' + interactiveEditorScriptHref + '"'),
 assert.ok(sw.includes("'" + interactiveEditorScriptHref + "'") &&
   sw.includes("'" + officialPrintCenterScriptHref + "'"),
   'The Service Worker must precache the exact versioned editor and print assets loaded by Exam Control');
-assert.match(sw, /const CACHE_NAME = 'abudujana-app-v424';/,
+assert.match(sw, /const CACHE_NAME = 'abudujana-app-v425';/,
   'The app-shell cache must advance when versioned Exam Control assets change');
 assert.ok(html.includes('لجنتين أو أكثر في اليوم نفسه') &&
   html.includes('التوزيع الجديد لا يسمح بهذا الاستثناء'),
@@ -738,10 +738,14 @@ assert.ok(specialCandidatePolicy.includes('if(specialDuty(teacher,target))') &&
   specialCandidatePolicy.includes("return 'يتعارض توقيت اللجنة مع جلسة اللجنة الخاصة؛ اختر جلسة غير متداخلة.';") &&
   specialApprovalGuard.includes('window.ExamSpecialCommittee?.hasTeacherDutyOnDate?.(') &&
   specialApprovalGuard.includes('window.ExamSpecialCommittee?.hasAdminApprovedOverlapWithDuty?.(') &&
-  specialApprovalGuard.includes('if (hasSpecialDuty && !approvedSpecialOverlap)') &&
+  specialApprovalGuard.includes('const approvedSignatureOverlap = hasAdminSignatureException(committee,teacher.id)') &&
+  specialApprovalGuard.includes('if (hasSpecialDuty && !approvedSpecialOverlap && !approvedSignatureOverlap)') &&
+  specialApprovalGuard.includes('allowPageDutyExceptions === true') &&
+  specialApprovalGuard.includes('adminManualSignatureExceptionTeacherIds') &&
   !specialCandidatePolicy.includes('hasAdminApprovedOverlapWithDuty') &&
   browserTests.includes('General Admin duty override never bypasses a real special-committee time overlap') &&
-  browserTests.includes('daily signature General Admin exception approves a special committee overlap and persists its exact scope'),
+  browserTests.includes('daily signature General Admin exception approves a special committee overlap and persists its exact scope') &&
+  browserTests.includes('admin-special-page-approved-overlap'),
   'Only the explicit daily-signature General Admin exception may waive a real special-session overlap; the normal interactive editor and automatic allocator must continue rejecting it.');
 
 const storageSelectionPolicy = interactiveEditor.split('function dayStatus')[1]?.split('function dropMove')[0] || '';
@@ -1623,7 +1627,7 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v424['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v425['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
 assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v262['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
@@ -2044,7 +2048,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261226-hidden-alerts-i
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v424['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v425['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 
