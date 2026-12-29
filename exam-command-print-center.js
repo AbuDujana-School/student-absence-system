@@ -4849,7 +4849,13 @@
   function signatureDraftAssign(sheets,slot,person,assignmentMode) {
     var previous = {name:slot.row[slot.name],key:slot.row[slot.key]};
     if (person.key === previous.key && person.name === previous.name &&
-        assignmentMode !== 'admin-exception') return false;
+        assignmentMode !== 'admin-exception') {
+      if (String(slot.row.previewAdminExceptionKey || '') === String(previous.key || '')) {
+        delete slot.row.previewAdminExceptionKey;
+        return 'admin-exception-cleared';
+      }
+      return false;
+    }
     var isCommitteeSeat = slot.name === 'inv1Name' || slot.name === 'inv2Name';
     var matches = isCommitteeSeat && person.key && slot.sheet.date ? signatureDraftSlots(sheets,slot.sheet.date).filter(function (other) {
       return (other.name === 'inv1Name' || other.name === 'inv2Name') &&
@@ -5119,6 +5125,8 @@
         if (adminException && (!/^id:.+/.test(String(person.key || '')) || !person.name))
           return d.fail('الاستثناء الإداري الشامل يتطلب اختيار معلم مسجل من دليل المدرسة، ولا يقبل اسماً يدوياً أو خانة فارغة.');
         var swapped=signatureDraftAssign(sheets,{sheet:sheet,row:row,name:name,key:key},person,mode);
+        if (swapped === 'admin-exception-cleared')
+          return 'تم إلغاء الاستثناء الإداري لهذا المعلم في هذه اللجنة.';
         if (swapped && mode==='move') return 'نُقل الاسم. راجع مقاعد اللجنة السابقة قبل الاعتماد.';
         if(rows&&!rows.includes(row)) rows.push(row);
         if (adminException) return 'تم اختيار استثناء إداري شامل لهذا المعلم في هذه اللجنة. سيُسجل السبب واللجان المتأثرة عند الاعتماد الرسمي.';
