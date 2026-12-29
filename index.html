@@ -9575,6 +9575,7 @@ function mergeOwnTeacherDirectoryRow(teacherRows, user, currentDb, offlineCreden
 }
 
 async function loadSystemDataFromCloud() {
+  if (submitDutyReport.inProgress || updateDutyRecordStatus.inProgress) return false;
   // Defense in depth: callers outside the normal login flow must not trigger
   // school-table reads while the application has no authenticated principal.
   if (!activeUser) {
@@ -9593,6 +9594,7 @@ async function loadSystemDataFromCloud() {
     updateSyncStatus(false, 'انتهت جلسة الدخول الآمنة أو لم تُوثّق؛ أعد تسجيل الدخول لمزامنة بيانات المدرسة');
     return false;
   }
+  if (submitDutyReport.inProgress || updateDutyRecordStatus.inProgress) return false;
   console.info("[AUTH_TRACE] cloud-sync:auth-check-done", { cloudAuthReady: true });
   cloudDataLoadState = 'loading';
   console.info("[AUTH_TRACE] cloud-sync:status-local-start");
@@ -15120,6 +15122,8 @@ function selectDutyPeriod(period) {
     showToast('خارج وقت الحصة أو لست مكلفاً بالمناوبة اليوم.', 'error'); return;
   }
   selectedDutyPeriod = period;
+  submitDutyReport.selectionSnapshot = { user: activeUser, date: getOmanLocalDate(), period, expected: dutyExpectedRows(getOmanLocalDate(), period, activeUser.name) };
+  submitDutyReport.pendingRequest = null;
 
   const badge = document.getElementById('dutyClassesPeriodBadge');
   if (badge) badge.innerHTML = `<i class="fa-solid fa-clock"></i> ${periodNamesMap[period] || 'الحصة ' + period} · ${getOmanLocalDate()}`;
@@ -15166,8 +15170,8 @@ function updateDutySelectionCount() {
 }
 
 /* ============ WhatsApp Message ============ */
-async function buildDutyWhatsAppMessage(classes, period) {
-  const date = getOmanLocalDate();
+async function buildDutyWhatsAppMessage(classes, period, serverResult, reportDate = getOmanLocalDate()) {
+  const date = reportDate;
   const day = dutyDayForDate(date);
   const time = getOmanLocalTime();
   const periodName = periodNamesMap[period] || ("الحصة " + period);
@@ -15178,38 +15182,9 @@ async function buildDutyWhatsAppMessage(classes, period) {
   let detailsByClass = new Map();
 
   if (sortedClasses.length) {
-    try {
-      const token = appAuthSession?.token || readAppAuthToken();
-      if (!token) { const authError = new Error("انتهت جلسة الدخول الآمنة."); authError.status = 401; throw authError; }
-      const result = await appAuthRequest({
-        action: "timetable_duty_report_context",
-        date: date,
-        weekday: day,
-        period: Number(period),
-        classNames: sortedClasses
-      }, token);
-      if (!result?.version?.id || !Array.isArray(result.classes)) {
-        throw new Error("لا توجد نسخة جدول معتمدة متاحة.");
-      }
-      detailsByClass = new Map(result.classes.map(item => [String(item.className), item]));
-    } catch (error) {
-      contextLoaded = false;
-      const status = Number(error?.status || 0);
-      if (status === 401) {
-        contextUnavailableMessage = "انتهت جلسة الدخول الآمنة أو لم تعد صالحة. سجّل الدخول مجدداً ثم أعد إرسال تقرير المناوبة.";
-      } else if (status === 403) {
-        contextUnavailableMessage = "حسابك لا يملك صلاحية قراءة بيانات جدول المناوبة. راجع مدير النظام لمنح صلاحية المناوبة.";
-      } else if (status === 400) {
-        contextUnavailableMessage = String(error?.message || "بيانات اليوم أو الحصة لا تطابق إعدادات الجدول.");
-      } else if (status === 500) {
-        contextUnavailableMessage = "تعذر على خدمة الجدول قراءة البيانات حالياً. أعد المحاولة، وإذا تكرر الخطأ يلزم فحص سجل الخدمة.";
-      } else if (status === 0) {
-        contextUnavailableMessage = "تعذر الاتصال بخدمة الجدول. تحقق من الإنترنت ثم أعد إرسال التقرير.";
-      } else {
-        contextUnavailableMessage = String(error?.message || "تعذر تحميل بيانات الجدول.");
-      }
-      console.warn("Duty WhatsApp timetable context unavailable:", { status, message: error?.message || "unknown" });
-    }
+    contextLoaded = !!serverResult?.version?.id && Array.isArray(serverResult.classes);
+    if (contextLoaded) detailsByClass = new Map(serverResult.classes.map(item => [String(item.className), item]));
+    else contextUnavailableMessage = "لا توجد بيانات جدول معتمدة موثوقة لهذه الحصة";
   }
 
   let msg = "";
@@ -15250,142 +15225,99 @@ async function buildDutyWhatsAppMessage(classes, period) {
     msg += "\n";
   }
   msg += "🏫 مدرسة أبو دجانة الأنصاري";
-  // Bind the same verified timetable context used in WhatsApp to the saved
-  // class report, without a second context request. Never guess a teacher when
-  // the approved timetable has no match or contains multiple distinct names.
-  const reportTargets = new Map();
-  if (contextLoaded) for (const className of sortedClasses) {
-    const lessons = detailsByClass.get(String(className))?.lessons || [];
-    const names = [...new Set(lessons.map(lesson => String(lesson.teacherName || '').trim()).filter(Boolean))];
-    const subjects = [...new Set(lessons.map(lesson => String(lesson.subject || '').trim()).filter(Boolean))];
-    if (names.length === 1 && lessons.every(lesson => String(lesson.teacherName || '').trim() === names[0])) {
-      reportTargets.set(className, { teacherName: names[0], subject: subjects.join('، ') });
-    }
-  }
-  return { message: msg, contextLoaded: contextLoaded, contextError: contextLoaded ? null : contextUnavailableMessage, reportTargets };
+  return { message: msg, contextLoaded, contextError: contextLoaded ? null : contextUnavailableMessage };
+}
+function dutyExpectedRows(date, period, reporter) {
+  return dutyData().records.filter(r => r.date === date && Number(r.period) === period && r.reportedBy === reporter && r.className !== '__CLEAN__')
+    .map(r => ({id:String(r.id),class_name:r.className ?? null,status:r.status ?? null}));
 }
 async function submitDutyReport() {
   if (!selectedDutyPeriod || !activeUser || submitDutyReport.inProgress) return;
-  submitDutyReport.inProgress = true;
-  try {
-  const selected = [...document.querySelectorAll('#dutyClassesPageGrid button[data-no-teacher="true"]')];
-  const selectedClasses = selected.map(b => b.dataset.className);
+  const reportingUser = activeUser, reportingPeriod = Number(selectedDutyPeriod);
   const date = getOmanLocalDate(), day = dutyDayForDate(date);
-  const createdAt = getTrustedDate().toISOString();
-
-  const isAT = canBypassDutyPeriodWindow(activeUser);
-  if (!isAT) {
-    const nowMin = omanNowParts().minutes;
-    if (!isTeacherAssignedToDutyToday(activeUser) || !isDutyPeriodOpen(selectedDutyPeriod, nowMin)) {
-      showToast('انتهت نافذة المناوبة أو لم يعد هذا المعلم مكلفاً بها اليوم.', 'error'); return;
-    }
+  if (!canBypassDutyPeriodWindow(reportingUser) &&
+      (!isTeacherAssignedToDutyToday(reportingUser) || !isDutyPeriodOpen(reportingPeriod))) {
+    showToast('انتهت نافذة المناوبة أو لم يعد هذا المعلم مكلفاً بها اليوم.', 'error'); return;
   }
-
-  // The validation helpers normalize dutyData(), so obtain the current records only afterwards.
-  const d = dutyData();
-  const oldRecords = d.records.filter(r => r.date === date && Number(r.period) === selectedDutyPeriod && r.reportedBy === activeUser.name);
-
-  if (selectedClasses.length === 0) {
-    if (oldRecords.length > 0) {
-      const oldIds = new Set(oldRecords.map(r => String(r.id)));
-      const currentDuty = dutyData();
-      currentDuty.records = currentDuty.records.filter(r => !oldIds.has(String(r.id)));
-      for (const oldR of oldRecords) { await queueCloudDelete('duty_reports', { id: String(oldR.id) }); }
-      renderDutyTodayRecords();
+  if (localOnlySession || !navigator.onLine || cloudDataLoadState !== 'ready' || cloudSaveInProgress ||
+      cloudRefreshInProgress || cloudWritesBlockedByManifestFailure) {
+    showToast('يلزم اتصال آمن واكتمال المزامنة قبل حفظ المناوبة. لم يُرسل بلاغ جديد.', 'error'); return;
+  }
+  const selectedClasses = sortClassesList([...document.querySelectorAll('#dutyClassesPageGrid button[data-no-teacher="true"]')].map(b => b.dataset.className));
+  const snapshot = submitDutyReport.selectionSnapshot;
+  const expected = snapshot && snapshot.user === reportingUser && snapshot.date === date && snapshot.period === reportingPeriod
+    ? snapshot.expected : dutyExpectedRows(date,reportingPeriod,reportingUser.name);
+  // A previously queued legacy unsynced report must be reconciled before
+  // editing this group; do not discard unrelated offline edits.
+  if (dutyExpectedRows(date,reportingPeriod,reportingUser.name).some(r => dirtySets.duty_reports.has(r.id))) {
+    showToast('توجد تعديلات مناوبة محلية غير متزامنة لهذه الحصة. راجع المزامنة أولاً.', 'error'); return;
+  }
+  const token = appAuthSession?.token || readAppAuthToken();
+  if (!token || !window.crypto?.randomUUID) { showToast('أعد تسجيل الدخول الآمن قبل حفظ المناوبة.', 'error'); return; }
+  const key = JSON.stringify([reportingUser.name,date,reportingPeriod,selectedClasses,expected]);
+  const pending = submitDutyReport.pendingRequest;
+  const requestId = pending?.key === key ? pending.id : window.crypto.randomUUID();
+  submitDutyReport.pendingRequest = {key,id:requestId};
+  submitDutyReport.inProgress = true;
+  cloudSaveInProgress = true;
+  try {
+    // One authenticated request resolves context, replaces raw reports and
+    // updates the active teacher observation projection atomically.
+    const result = await appAuthRequest({
+      action: 'timetable_duty_report_replace_v1',date,weekday:day,period:reportingPeriod,
+      classNames:selectedClasses,expected,requestId
+    }, token);
+    if (activeUser !== reportingUser) return;
+    if (!result || typeof result.ok !== 'boolean' || !Array.isArray(result.rows) ||
+        result.rows.some(r => !r.id || r.date_str !== date || Number(r.period) !== reportingPeriod || r.reported_by !== reportingUser.name)) {
+      throw new Error('تعذر التحقق من نتيجة حفظ البلاغ.');
     }
-    const builtMessage = await buildDutyWhatsAppMessage([], selectedDutyPeriod);
+    const oldIds = new Set(dutyExpectedRows(date,reportingPeriod,reportingUser.name).map(r=>r.id));
+    const nextRows = result.rows.map(r => ({id:r.id,date:r.date_str,day:r.day_num,period:r.period,
+      className:r.class_name,subject:r.subject || '',teacherName:r.teacher_name || '',reportedBy:r.reported_by,
+      status:r.status,reviewedBy:r.reviewed_by,reviewedAt:r.reviewed_at,createdAt:r.created_at}));
+    const d = dutyData();
+    d.records = d.records.filter(r => !(r.date===date && Number(r.period)===reportingPeriod &&
+      r.reportedBy===reportingUser.name && r.className!=='__CLEAN__')).concat(nextRows);
+    // Retire only stale local delete intents belonging to this authoritative
+    // group; never execute a DELETE or remove unrelated queued changes.
+    for (const row of nextRows) oldIds.add(String(row.id));
+    const deletes = getPendingDeletes();
+    const remaining = deletes.filter(item => item.table !== 'duty_reports' || !oldIds.has(String(item.filters?.id)));
+    if (remaining.length !== deletes.length) setPendingDeletes(remaining);
+    const localSaved = saveToLocalStorageSafe();
+    const durableSaved = await persistOfflineState();
+    refreshVisibleDutyRecords();
+    if (!result.ok) {
+      // Keep the current view but require reopening the selection on conflict.
+      submitDutyReport.selectionSnapshot = null;
+      submitDutyReport.pendingRequest = null;
+      showToast(result.code==='reviewed' ? 'اعتمدت الإدارة هذا البلاغ؛ لا يمكن استبداله دون مراجعتها.' :
+        'تغيّر البلاغ على جهاز آخر. تم تحميل النسخة الحالية؛ أعد فتح الحصة قبل التعديل.', 'error');
+      if (selectedDutyPeriod===reportingPeriod) backToDutyPeriods();
+      return;
+    }
+    submitDutyReport.pendingRequest = null;
+    submitDutyReport.selectionSnapshot = {user:reportingUser,date,period:reportingPeriod,expected:dutyExpectedRows(date,reportingPeriod,reportingUser.name)};
+    if (selectedDutyPeriod !== reportingPeriod || activeUser !== reportingUser) return;
+    const builtMessage = await buildDutyWhatsAppMessage(selectedClasses,reportingPeriod,result,date);
+    if (activeUser !== reportingUser || selectedDutyPeriod !== reportingPeriod) return;
     lastDutyMessage = builtMessage.message;
-    showToast('✓ سليم — لا يوجد صف بدون معلم. تم إرسال التقرير.', 'success');
     openWhatsAppSafely(lastDutyMessage);
-    setTimeout(() => { backToDutyPeriods(); }, 800);
-    return;
+    const warnings = [];
+    if (selectedClasses.length && result.contextComplete !== true) warnings.push('بعض بيانات المعلمين أو الفصل الدراسي غير موثقة؛ راجع التقرير.');
+    if (!localSaved && !durableSaved) warnings.push('تم الحفظ سحابياً؛ تعذر تحديث التخزين المحلي.');
+    showToast((selectedClasses.length ? 'تم حفظ '+selectedClasses.length+' صف.' : '✓ سليم — لا يوجد صف بدون معلم.') +
+      (warnings.length?' '+warnings.join(' '):''), warnings.length?'info':'success');
+    setTimeout(()=>{ if (activeUser===reportingUser && selectedDutyPeriod===reportingPeriod) backToDutyPeriods(); },900);
+  } catch(error) {
+    // The result may have committed before the response was lost: retain the
+    // same request ID for retry, never send WhatsApp or claim rollback.
+    showToast(error?.message || 'تعذر تأكيد حفظ البلاغ. أعد المحاولة بنفس التحديد.', 'error');
+  } finally {
+    cloudSaveInProgress = false;
+    submitDutyReport.inProgress = false;
   }
-
-  const reportingUser = activeUser;
-  const reportingPeriod = selectedDutyPeriod;
-  const builtMessage = await buildDutyWhatsAppMessage(selectedClasses, reportingPeriod);
-  // Context retrieval is asynchronous; re-check the identity, date and period
-  // before storing anything, including when a teacher's window has closed.
-  if (activeUser !== reportingUser || selectedDutyPeriod !== reportingPeriod || getOmanLocalDate() !== date ||
-      (!canBypassDutyPeriodWindow(activeUser) &&
-       (!isTeacherAssignedToDutyToday(activeUser) || !isDutyPeriodOpen(reportingPeriod)))) {
-    showToast('تغيرت جلسة المناوبة أو انتهت نافذة الرصد. أعد فتح الحصة.', 'error');
-    return;
-  }
-  const newRecords = selectedClasses.map(cn => ({
-    id: (window.crypto && window.crypto.randomUUID ? window.crypto.randomUUID() : `${Date.now()}-${Math.random()}`),
-    date, day, period: reportingPeriod, className: cn,
-    teacherName: builtMessage.reportTargets?.get(cn)?.teacherName || '',
-    subject: builtMessage.reportTargets?.get(cn)?.subject || '',
-    reportedBy: activeUser.name, status: 'pending', createdAt
-  }));
-
-  dutyData().records.push(...newRecords);
-  for (const r of newRecords) dirtySets.duty_reports.add(r.id);
-
-  const saveOk = await saveSystemDataToCloud();
-  if (!saveOk) {
-    const newIds = new Set(newRecords.map(r => String(r.id)));
-    const currentDuty = dutyData();
-    currentDuty.records = currentDuty.records.filter(r => !newIds.has(String(r.id)));
-    for (const id of newIds) dirtySets.duty_reports.delete(id);
-    showToast('فشل الحفظ. لم يتم أي تغيير.', 'error');
-    return;
-  }
-
-  if (oldRecords.length > 0) {
-    const oldIds = new Set(oldRecords.map(r => String(r.id)));
-    const currentDuty = dutyData();
-    currentDuty.records = currentDuty.records.filter(r => !oldIds.has(String(r.id)));
-    for (const oldR of oldRecords) { await queueCloudDelete('duty_reports', { id: String(oldR.id) }); }
-  }
-
-  if (activeUser !== reportingUser) return;
-  renderDutyTodayRecords();
-  lastDutyMessage = builtMessage.message;
-
-  // Hand the report to WhatsApp first. The browser cannot inspect whether the
-  // user presses Send inside WhatsApp, so this ledger marks the in-app share
-  // handoff rather than claiming a delivery receipt.
-  openWhatsAppSafely(lastDutyMessage);
-
-  // This is a separate, append-only observation ledger. It runs only for a
-  // submitted "class without a teacher" report and resolves teacher identities
-  // again on the server from the approved timetable.
-  let latenessLedgerNotice = '';
-  if (builtMessage.contextLoaded) {
-    try {
-      const token = appAuthSession?.token || readAppAuthToken();
-      if (!token) throw new Error('انتهت جلسة الدخول الآمنة.');
-      const ledgerResult = await appAuthRequest({
-        action: 'timetable_duty_teacher_lateness_record',
-        date,
-        weekday: day,
-        period: Number(reportingPeriod),
-        classNames: selectedClasses
-      }, token);
-      if (!ledgerResult?.ok) throw new Error(ledgerResult?.error || 'لم يؤكد الخادم تسجيل الرصد.');
-      if (Number(ledgerResult.logged_count || 0) > 0) {
-        latenessLedgerNotice = ` تم توثيق ${Number(ledgerResult.logged_count)} رصد للمعلمين.`;
-      } else if (Number(ledgerResult.duplicate_events_ignored || 0) > 0) {
-        latenessLedgerNotice = ' سبق تسجيل المعلمين لهذه الحصة، ولم تُكرر أسماؤهم.';
-      } else if (Array.isArray(ledgerResult.unresolved_classes) && ledgerResult.unresolved_classes.length) {
-        latenessLedgerNotice = ' لم تُسجل بعض الصفوف لعدم وجود اسم معلم موثق لها في الجدول.';
-      }
-    } catch (ledgerError) {
-      console.error('Duty teacher lateness ledger save failed:', ledgerError);
-      latenessLedgerNotice = ' تنبيه: تعذر حفظ سجل رصد المعلمين؛ تم الإبقاء على بلاغ المناوبة دون تغيير.';
-    }
-  } else {
-    latenessLedgerNotice = ' لم يسجل رصد المعلمين لأن بيانات الجدول لم تُحمّل بصورة موثوقة.';
-  }
-
-  const baseMessage = builtMessage.contextLoaded
-    ? `تم حفظ ${selectedClasses.length} صف.`
-    : (builtMessage.contextError || 'تم حفظ البلاغ، لكن تعذر تحميل بيانات الجدول.');
-  showToast(baseMessage + latenessLedgerNotice, builtMessage.contextLoaded && !latenessLedgerNotice.includes('تعذر') ? 'success' : 'error');
-  setTimeout(() => { backToDutyPeriods(); }, 900);
-  } finally { submitDutyReport.inProgress = false; }
 }
 function openWhatsAppSafely(msg) {
   const url = 'https://wa.me/?text=' + encodeURIComponent(msg);
@@ -15471,16 +15403,33 @@ function renderDutyAdminReview() {
   }).join('') : '<p class="text-slate-400 text-xs">لا بلاغات.</p>';
 }
 async function updateDutyRecordStatus(sel) {
-  const isA = canManageDuty(activeUser);
-  if (!isA) { showToast('لا تملك صلاحية مراجعة البلاغات.', 'error'); renderDutyAdminReview(); return; }
-  const id = sel.dataset.id;
-  const r = dutyData().records.find(x => String(x.id) === id); if (!r) return;
+  if (!canManageDuty(activeUser)) { showToast('لا تملك صلاحية مراجعة البلاغات.', 'error'); renderDutyAdminReview(); return; }
+  const id = String(sel.dataset.id), r = dutyData().records.find(x => String(x.id) === id);
+  if (!r) return;
   if (r.className === '__CLEAN__') { showToast('سجل "سليم" لا يمكن تعديل حالته.', 'info'); renderDutyAdminReview(); return; }
-  r.status = sel.value; r.reviewedBy = activeUser?.name || 'الإدارة'; r.reviewedAt = getTrustedDate().toISOString();
-  dirtySets.duty_reports.add(id);
-  const ok = await saveSystemDataToCloud();
-  renderDutyAdminReview();
-  showToast(ok ? 'تم.' : 'حُفظ محلياً.', ok ? 'success' : 'info');
+  if (localOnlySession || !navigator.onLine || cloudDataLoadState!=='ready' || cloudSaveInProgress || cloudRefreshInProgress ||
+      cloudWritesBlockedByManifestFailure || dirtySets.duty_reports.has(id)) {
+    showToast('أكمل المزامنة الآمنة أولاً قبل مراجعة البلاغ.', 'error'); renderDutyAdminReview(); return;
+  }
+  const reviewer=activeUser, token=appAuthSession?.token || readAppAuthToken(), status=sel.value;
+  if (!token) { showToast('أعد تسجيل الدخول الآمن.', 'error'); renderDutyAdminReview(); return; }
+  cloudSaveInProgress=true;
+  updateDutyRecordStatus.inProgress=true;
+  try {
+    const result=await appAuthRequest({action:'timetable_duty_report_review_v1',id,status,
+      expectedStatus:r.status ?? null,expectedReviewedAt:r.reviewedAt ?? null},token);
+    if (activeUser!==reviewer) return;
+    if (!result || typeof result.ok!=='boolean' || (result.row && String(result.row.id)!==id)) throw new Error('تعذر تأكيد نتيجة المراجعة.');
+    const d=dutyData();
+    if (result.code==='missing') d.records=d.records.filter(x=>String(x.id)!==id);
+    else if (result.row) {
+      const row=result.row, target=d.records.find(x=>String(x.id)===id);
+      if(target) Object.assign(target,{status:row.status,reviewedBy:row.reviewed_by,reviewedAt:row.reviewed_at});
+    }
+    const localSaved=saveToLocalStorageSafe(), durableSaved=await persistOfflineState();
+    showToast(result.ok ? (localSaved||durableSaved?'تم.':'تم الحفظ سحابياً، وتعذر تحديث التخزين المحلي.') : 'تغيّر البلاغ على جهاز آخر؛ حدّثت النسخة الحالية.',result.ok?'success':'info');
+  } catch(error) { showToast(error?.message||'تعذر تأكيد المراجعة. حدّث البيانات ثم أعد المحاولة.','error'); }
+  finally { cloudSaveInProgress=false;updateDutyRecordStatus.inProgress=false;if(activeUser===reviewer) renderDutyAdminReview(); }
 }
 function exportDutyReportsCSV() {
   if (!canManageDuty(activeUser)) { showToast('لا تملك صلاحية تصدير سجلات المناوبة.', 'error'); return; }

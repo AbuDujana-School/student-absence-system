@@ -5,6 +5,7 @@ import { matchSystemTeacherName, parseTimetableWorkbook, validateWorkbookSchema,
 import { aggregateClassTimetables } from "./timetable_class_grid.ts";
 import { buildDutyReportContext, type DutyReportClassContext } from "./duty_report_context.ts";
 import { buildDutyTeacherLatenessEvents } from "./duty_teacher_lateness_policy.ts";
+import { DUTY_REPLACE_ACTION, parseDutyReplacement, dutyReplacementRows } from "./duty_report_replacement.ts";
 import { canReadDutyReportPeriod, isDutyReportEligibleOnDay } from "./duty_report_access.ts";
 import { fetchAllTimetablePages } from "./timetable_pagination.ts";
 import {
@@ -13,7 +14,7 @@ import {
   TEACHER_TIMETABLE_FALLBACK_FILTER,
 } from "./teacher_timetable_cells.ts";
 import { buildBatchSubstitutionPlan, countTeacherTeachingPeriods, getAbsentTeacherLessons, getAvailableSubstitutionCandidates, getVisibleAbsentTeachers, isValidSubstitutionDate, type TimetableEntry, type SubstitutionAssignment, type SubstitutionTeacher } from "./substitution_policy.ts";
-import { canAccessTeacherTimetablePortal, canIncludeOtherDepartments, canUseTimetableAction, resolveTimetablePrincipal, type TimetableAuthStore, type TimetablePrincipal } from "./session_auth.ts";
+import { canAccessTeacherTimetablePortal, canIncludeOtherDepartments, canUseTimetableAction, canReviewDutyReports, resolveTimetablePrincipal, type TimetableAuthStore, type TimetablePrincipal } from "./session_auth.ts";
 import { canCustomCoordinatorManageDepartment, canViewSchoolwideReserveArchive, canViewReserveStatsForDepartment } from "./reserve_authorization.ts";
 import { isSubstitutionDayOpen } from "./reserve_edit_window.ts";
 
@@ -485,9 +486,10 @@ async function handle(req: Request) {
     (principal.type === "custom" && hasTimetableGrant) || hasExplicitSchoolwideArchivePermission;
   const hasArchivePermission = principal.type === "admin" || hasReservePermission ||
     hasTimetableGrant || hasExplicitSchoolwideArchivePermission;
-  const hasDutyReportPermission = new Set(["timetable_duty_report_context", "timetable_duty_teacher_lateness_record"]).has(action) && (
+  const hasDutyReportPermission = new Set(["timetable_duty_report_context", "timetable_duty_teacher_lateness_record", DUTY_REPLACE_ACTION]).has(action) && (
     principal.type === "admin" || principal.dutyReportAccess === true || principal.dutyReportOnly === true
   );
+  const hasDutyReviewPermission = action === "timetable_duty_report_review_v1" && canReviewDutyReports(principal.type, principal.permissions);
   const hasDutyTeacherLatenessReportPermission = action === "timetable_duty_teacher_lateness_report" && (
     principal.type === "admin" || principal.dutyTeacherLatenessReportOnly === true
   );
@@ -499,6 +501,7 @@ async function handle(req: Request) {
   );
   if (!canUseTimetableAction(principal.type, action, principal.portalOnly === true, hasReservePermission, principal.reserveStatsOnly === true, principal.schoolwideReserveStats === true, principal.dutyReportOnly === true)
     && !hasDutyReportPermission
+    && !hasDutyReviewPermission
     && !(["timetable_substitution_archive","timetable_substitution_archive_access"].includes(action) && hasArchivePermission)
     && !hasTeacherActivityPermission
     && !hasSubstitutionReportPermission
@@ -506,19 +509,41 @@ async function handle(req: Request) {
     return reply(403, { error: "تحتاج هذه العملية إلى صلاحية توزيع الاحتياط أو حساب منسق غياب مخوّل." });
   }
 
-  if (action === "timetable_duty_report_context") {
+  if (action === "timetable_duty_report_review_v1") {
+    if (!hasDutyReviewPermission) return reply(403, {error:"لا تملك صلاحية مراجعة المناوبة."});
+    const id = body.id, status = body.status, expectedStatus = body.expectedStatus, expectedReviewedAt = body.expectedReviewedAt;
+    if (typeof id !== "string" || !id || id.length > 150 || !["pending","absence","late","swap","excused","dismissed"].includes(status) ||
+        !(expectedStatus === null || typeof expectedStatus === "string" && expectedStatus.length <= 50) ||
+        !(expectedReviewedAt === null || typeof expectedReviewedAt === "string" && Number.isFinite(Date.parse(expectedReviewedAt)))) {
+      return reply(400,{error:"بيانات مراجعة البلاغ غير صالحة."});
+    }
+    const {data,error} = await db.rpc("review_duty_report_v1",{p_id:id,p_status:status,p_expected_status:expectedStatus,
+      p_expected_reviewed_at:expectedReviewedAt,p_reviewer:principal.name});
+    if (error) return reply(500,{error:"تعذر تأكيد مراجعة البلاغ."});
+    return reply(200,data);
+  }
+
+  if (action === "timetable_duty_report_context" || action === DUTY_REPLACE_ACTION) {
+    const replacing = action === DUTY_REPLACE_ACTION;
+    const replacement = replacing ? parseDutyReplacement(body) : null;
+    if (replacing && !replacement) return reply(400, { error: "بيانات استبدال البلاغ غير صالحة." });
     if (!hasDutyReportPermission) return reply(403, { error: "تحتاج إلى صلاحية المناوبة لقراءة بيانات الحصة." });
     try {
       const { date: today, weekday: todayWeekday } = muscatDateAndWeekday();
       const date = String(body.date || "").trim();
       const weekday = String(body.weekday || "").trim();
       const period = Number(body.period);
-      const classNames = Array.isArray(body.classNames)
+      const classNames = replacement ? replacement.classes : Array.isArray(body.classNames)
         ? body.classNames.map((value: unknown) => String(value || "").trim()).filter(Boolean)
         : [];
-      if (date !== today || weekday !== todayWeekday || !DAYS.includes(weekday) ||
+      // Keep administrative reporting available outside school hours, including
+      // a weekend, while keeping the teacher's existing school-day gate.
+      const administrativeWeekend = replacing && principal.type === "admin" && !todayWeekday
+        ? ["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"][new Date(today+"T12:00:00Z").getUTCDay()]
+        : "";
+      if (date !== today || weekday !== (todayWeekday || administrativeWeekend) || (!DAYS.includes(weekday) && !administrativeWeekend) ||
           !Number.isInteger(period) || period < 1 || period > 8 ||
-          classNames.length < 1 || classNames.length > 50 ||
+          (!replacing && classNames.length < 1) || classNames.length > 50 ||
           classNames.some((name: string) => name.length > 100) ||
           new Set(classNames).size !== classNames.length) {
         return reply(400, { error: "بيانات تقرير المناوبة غير صالحة أو لا تخص اليوم الحالي." });
@@ -527,6 +552,37 @@ async function handle(req: Request) {
           await timetableAuthStore.canReadDutyReportContext?.(principal.type, principal.name, date, weekday, period, principal.permissions) !== true) {
         return reply(403, { error: "يمكن للمعلم المناوب قراءة بيانات الجدول خلال وقت الحصة المخصصة لمناوبته فقط." });
       }
+      // The RPC receives only server-resolved identities and the live principal.
+      // A clean report needs no timetable/term/directory read.
+      const finishReplacement = async (contexts: DutyReportClassContext[], version: any, directory: any[], term: {label: string} | null) => {
+        if (!replacement) throw new Error("Missing replacement input");
+        const rows = dutyReplacementRows(classNames, contexts);
+        const events = buildDutyTeacherLatenessEvents(contexts);
+        // Do not retire earlier attributed observations on an incomplete
+        // replacement. Initial unresolved observations remain valid raw reports.
+        if (replacement.expected.length && classNames.length &&
+            (!version || !term || classNames.some(name => !contexts.some(c => c.className === name && c.lessons.length && c.lessons.every(l => l.teacherName))))) {
+          return reply(409, { error: "تعذر توثيق بيانات الجدول لجميع الصفوف؛ لم يُستبدل البلاغ السابق." });
+        }
+        const departments = new Map<string,string>(directory.filter(t => t.role === "teacher")
+          .map((t): [string,string] => [String(t.name),String(t.departmentName || t.department || "")]));
+        const observations = version && term ? events.map(event => ({
+          teacher_name: event.teacherName, department_name: departments.get(event.teacherName) || "",
+          class_names: [...event.classNames].sort(), subjects: [...event.subjects].sort(),
+          academic_term_label: term.label, timetable_version_id: version.id
+        })) : [];
+        const {data, error} = await db.rpc("replace_duty_report_v1", {
+          p_reported_by: principal.name, p_date: date, p_weekday: weekday, p_period: period,
+          p_request_id: replacement.requestId, p_expected: replacement.expected,
+          p_rows: rows, p_observations: observations
+        });
+        if (error) throw error;
+        if (!data || typeof data.ok !== "boolean" || !Array.isArray(data.rows)) throw new Error("Invalid duty transaction result");
+        return reply(200, {...data, version: version ? {id:version.id,number:version.version} : null,
+          classes: contexts, observedCount: observations.length,
+          contextComplete: !classNames.length || !!version && !!term && rows.every(r => !!r.teacher_name)});
+      };
+      if (replacing && !classNames.length) return await finishReplacement([], null, [], null);
       const [classDirectory, versionResult] = await Promise.all([
         schoolClassDirectory(),
         db.from("timetable_weekly_versions").select("id,version,status,period_count").eq("status", "active").maybeSingle(),
@@ -535,7 +591,7 @@ async function handle(req: Request) {
       if (classNames.some((name: string) => !classDirectory.includes(name))) {
         return reply(400, { error: "توجد صفوف غير معتمدة ضمن طلب تقرير المناوبة." });
       }
-      if (!versionResult.data) return reply(200, { ok: true, version: null, classes: [] });
+      if (!versionResult.data) return replacing ? await finishReplacement([], null, [], null) : reply(200, { ok: true, version: null, classes: [] });
       const version = versionResult.data;
       const [cells, assignments, directory] = await Promise.all([
         fetchImmutableVersionTimetableCells(
@@ -564,10 +620,14 @@ async function handle(req: Request) {
         ),
       }));
       const classes = buildDutyReportContext(classNames, resolvedCells, assignments || []);
+      if (replacing) {
+        const term = dutyTeacherLatenessTermForDate(await readDutyTeacherLatenessTerms(), date);
+        return await finishReplacement(classes, version, directory, term);
+      }
       return reply(200, { ok: true, version: { id: version.id, number: version.version }, classes });
     } catch (error) {
       console.error("Duty report timetable context failed:", error instanceof Error ? error.message : "unknown");
-      return reply(500, { error: "تعذر تحميل بيانات جدول الحصص والاحتياط لتقرير المناوبة." });
+      return reply(500, { error: replacing ? "تعذر تأكيد حفظ البلاغ. أعد المحاولة أو حدّث بياناتك قبل تغيير التحديد." : "تعذر تحميل بيانات جدول الحصص والاحتياط لتقرير المناوبة." });
     }
   }
 
@@ -708,16 +768,18 @@ async function handle(req: Request) {
       if (days > 370) return reply(400, { error: "الفترة المحددة تتجاوز الحد الآمن للتقرير." });
 
       const rows: any[] = [];
-      for (let from = 0; ; from += 1000) {
-        const { data, error } = await db.from("duty_teacher_lateness_ledger")
-          .select("late_date,period,academic_term_label,timetable_version_id,teacher_name,department_name,class_names,subjects,reported_by,created_at")
-          .gte("late_date", dateFrom).lte("late_date", dateTo)
-          .order("late_date", { ascending: true }).order("period", { ascending: true }).order("teacher_name", { ascending: true })
-          .range(from, from + 999);
+      let cursor: {late_date:string,period:number,teacher_name:string} | null = null;
+      for (;;) {
+        const { data, error } = await db.rpc("read_current_duty_observations_v1", {
+          p_from: dateFrom, p_to: dateTo, p_after_date: cursor?.late_date ?? null,
+          p_after_period: cursor?.period ?? null, p_after_teacher: cursor?.teacher_name ?? null, p_limit: 1000,
+        });
         if (error) throw error;
         rows.push(...(data || []));
         if (!data || data.length < 1000) break;
         if (rows.length >= 100000) throw new Error("تجاوز التقرير الحد الأعلى الآمن لعدد السجلات.");
+        const last = data[data.length - 1];
+        cursor = {late_date: String(last.late_date), period: Number(last.period), teacher_name: String(last.teacher_name)};
       }
       const directory = await teacherDirectory();
       const teachersByName = new Map<string, { name: string; department_name: string }>();

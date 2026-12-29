@@ -27,7 +27,7 @@ function device(server,activeUser,storage={}) {
  return new Function('server','activeUser','storage','state','node','init',`
  let db=structuredClone(init);
  const dirtySets={classes:new Set(),teachers:new Set(),students:new Set(),attendance:new Set(),behaviors:new Set(),duty_reports:new Set(),admin_pin:false,duty_module:false,custom_categories:false};
- const navigator={onLine:true},window={}; let localOnlySession=false,cloudDataLoadState='ready',cloudWritesBlockedByManifestFailure=false,cloudSaveInProgress=false;
+ const navigator={onLine:true},window={}; let localOnlySession=false,cloudDataLoadState='ready',cloudWritesBlockedByManifestFailure=false,cloudSaveInProgress=false,cloudRefreshInProgress=false; const appAuthSession={token:'test'};
  const document={getElementById:node,createElement:()=>({click(){state.download=this.download}})};
  const URL={createObjectURL(b){state.csv=b;return 'blob:test'}};
  function getTrustedDate(){return new Date('2026-12-07T04:20:00Z')}
@@ -51,6 +51,14 @@ function device(server,activeUser,storage={}) {
   server.writes.push({table,rows:structuredClone(rows),conflict,chunk});
   for(const row of rows)server.rows.set(row.id,structuredClone(row));
  }
+ async function appAuthRequest(payload){
+  if(payload.action!=='timetable_duty_report_review_v1'||!canManageDuty(activeUser))throw Error('unauthorized');
+  const row=server.rows.get(payload.id);if(!row)return {ok:false,code:'missing',row:null};
+  if(row.status!==payload.expectedStatus || (row.reviewed_at??null)!==payload.expectedReviewedAt)return {ok:false,code:'conflict',row:structuredClone(row)};
+  row.status=payload.status;row.reviewed_by=activeUser.name;row.reviewed_at=getTrustedDate().toISOString();
+  server.writes.push({table:'duty_reports',review:true});return {ok:true,row:structuredClone(row)};
+ }
+ function readAppAuthToken(){return 'test'}
  function assertWrite(t,c,n){if(t!=='duty_reports'||c!=='id'||n!==100)throw Error('unexpected write '+t)}
  function renderTeachersList(){}function renderSubjectDutyDays(){}function renderCustomUsersList(){}function renderClassesGrid(){}function renderBehaviorClassesGrid(){}function refreshDutyDashboardCard(){}
  ${code}
@@ -91,4 +99,10 @@ test('admin panel already open reflects latest cloud data without manual rerende
 });
 test('unresolved legacy report is clearly identified after approval without inventing a teacher',async()=>{
  const c=cloud(),a=device(c,user);a.add(record('a'));await a.save();const b=device(c,admin);b.load();await b.review({dataset:{id:'a'},value:'absence'});assert.equal(c.rows.get('a').teacher_name,null);assert.match(b.node('dutyTeacherStats').innerHTML,/غير محدد في البلاغ/);assert.match(b.node('dutyTeacherStats').innerHTML,/غياب: 1/);
+});
+
+test('stale admin review cannot recreate an archived report; fresh view removes it without queued writes',async()=>{
+ const c=cloud(),a=device(c,user),b=device(c,admin);a.add(record('a'));await a.save();b.load();
+ c.rows.delete('a');await b.review({dataset:{id:'a'},value:'absence'});
+ assert.equal(b.db.dutyModule.records.length,0);assert.equal(c.rows.size,0);assert.deepEqual(b.dirty().duty_reports,[]);assert.equal(c.writes.length,1);
 });
