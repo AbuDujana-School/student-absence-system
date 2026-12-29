@@ -28,8 +28,11 @@ export function isValidAbsenceReportRange(fromValue: unknown, toValue: unknown):
     const parsed = new Date(value + "T00:00:00Z");
     return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
   };
-  if (!valid(fromValue) || !valid(toValue) || fromValue > toValue) return false;
-  const days = (Date.parse(toValue + "T00:00:00Z") - Date.parse(fromValue + "T00:00:00Z")) / 86_400_000 + 1;
+  if (!valid(fromValue) || !valid(toValue)) return false;
+  const from = fromValue as string;
+  const to = toValue as string;
+  if (from > to) return false;
+  const days = (Date.parse(to + "T00:00:00Z") - Date.parse(from + "T00:00:00Z")) / 86_400_000 + 1;
   return days >= 1 && days <= MAX_ABSENCE_REPORT_DAYS;
 }
 
@@ -39,7 +42,7 @@ export function normalizeAbsenceReportPagination(offsetValue: unknown, limitValu
 } | null {
   const offset = offsetValue === undefined ? 0 : offsetValue;
   const limit = limitValue === undefined ? MAX_ABSENCE_REPORT_PAGE_SIZE : limitValue;
-  if (!Number.isInteger(offset) || Number(offset) < 0 || Number(offset) > MAX_ABSENCE_REPORT_ROWS) return null;
-  if (!Number.isInteger(limit) || Number(limit) < 1 || Number(limit) > MAX_ABSENCE_REPORT_PAGE_SIZE) return null;
-  return { offset: Number(offset), limit: Number(limit) };
+  if (typeof offset !== "number" || !Number.isInteger(offset) || offset < 0 || offset > MAX_ABSENCE_REPORT_ROWS) return null;
+  if (typeof limit !== "number" || !Number.isInteger(limit) || limit < 1 || limit > MAX_ABSENCE_REPORT_PAGE_SIZE) return null;
+  return { offset, limit };
 }
