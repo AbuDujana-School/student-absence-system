@@ -300,10 +300,11 @@ assert.ok(managementView.includes('window.ExamSpecialCommittee?.render?.()') &&
   'Every teacher-directory refresh must immediately refresh the saved special-committee teacher selectors');
 assert.ok(specialCommittee.includes("function planSignaturePreviewChanges") &&
   specialCommittee.includes("function stageSignaturePreviewChanges") &&
-  specialCommittee.includes("validationIssue(teacher,change.event,change.slot,plannedRecords)") &&
+  specialCommittee.includes("validationIssue(teacher,change.event,change.slot,plannedRecords,null,change.adminOverride)") &&
+  specialCommittee.includes("if (adminOverride === true) return ''") &&
   html.includes("specialManager.planSignaturePreviewChanges") &&
   html.includes("specialManager.stageSignaturePreviewChanges"),
-  'Special-committee signature edits must be staged only after the independent duty validator succeeds and inside the shared official approval transaction');
+  'Special-committee signature edits must pass the independent duty validator and may bypass its operational rules only through the explicit per-teacher General Admin approval marker inside the shared official transaction');
 assert.ok(specialCommittee.includes("typeof expectedBaseSignature !== 'string' || !expectedBaseSignature") &&
   specialCommittee.includes("plan.baseSignature !== expectedBaseSignature"),
   'Special-committee staging must require the same non-empty baseline signature produced by the immediately validated plan');
