@@ -4742,7 +4742,13 @@
             : nameKey(first,record.inv1Key || personKey(record.inv1)),
           inv2Key:special
             ? (requiredMonitorCount === 1 ? '' : (record.inv2Id ? 'id:' + val(record.inv2Id) : nameKey(second,record.inv2Key || personKey(record.inv2))))
-            : nameKey(second,record.inv2Key || personKey(record.inv2))};
+            : nameKey(second,record.inv2Key || personKey(record.inv2)),
+          previewAdminExceptionKey:special && Array.isArray(record.adminManualDutyOverrideTeacherIds)
+            ? (record.adminManualDutyOverrideTeacherIds.map(String).includes(String(record.inv1Id || ''))
+                ? 'id:' + val(record.inv1Id)
+                : record.adminManualDutyOverrideTeacherIds.map(String).includes(String(record.inv2Id || ''))
+                  ? 'id:' + val(record.inv2Id) : '')
+            : ''};
       }
       function duty(item) {
         return {name:val(item.name),key:nameKey(val(item.name),item.key),periodId:val(item.periodId),
@@ -5037,7 +5043,7 @@
       var choices=element('label','المراقب',null);d.form.insertBefore(choices,d.actions);
       var list=element('select',null,choices);list.size=7;
       var manual=d.input('آخر — الاسم اليدوي','','text',100);
-      var assignmentMode=!rows && !row.sourceSpecialUid && (name==='inv1Name'||name==='inv2Name')
+      var assignmentMode=!rows && (name==='inv1Name'||name==='inv2Name')
         ? d.select('إذا كان الاسم مكلفاً في اليوم نفسه',[{value:'swap',label:'تبديل الاسمين (الافتراضي)'},
           {value:'move',label:'نقل من اللجنة السابقة دون تبديل'},
           {value:'additional',label:'إبقاء التكليف السابق وإضافة تكليف لهذه النسخة'},
