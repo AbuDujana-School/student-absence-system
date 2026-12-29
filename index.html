@@ -11516,13 +11516,42 @@ async function saveAttendanceSession() {
   try {
     const period = document.getElementById('sessionPeriodSelect').value;
     const today = getOmanLocalDate();
-    const key = `${today}_${selectedClass}_p${period}`;
-    db.attendance[key] = { teacher: activeUser.name, className: selectedClass, period: parseInt(period), records: { ...currentAttendanceRecord }, timestamp: getTrustedDate().toISOString() };
+    const targetClass = selectedClass;
+    const targetUser = activeUser;
+    const key = `${today}_${targetClass}_p${period}`;
+    const existing = db.attendance[key];
+    const submittedRecords = { ...currentAttendanceRecord };
+    // An already-recorded, unchanged lesson owned by the same teacher needs
+    // no new write. Never skip an initial, pending, offline or blocked save.
+    if (existing?.timestamp && existing.teacher === targetUser.name &&
+        !attendanceDirty && syncValuesEqual(existing.records || {}, submittedRecords) &&
+        !hasPendingOfflineRecordChanges() && !localOnlySession && navigator.onLine &&
+        hasUnexpiredAppAuthSession() && cloudDataLoadState === 'ready' &&
+        !cloudWritesBlockedByManifestFailure && !cloudSaveInProgress) {
+      document.getElementById('unsavedStatusIndicator').textContent = "تم الحفظ سابقاً";
+      showToast("الحصة محفوظة بالفعل، لا توجد تغييرات.", 'info');
+      return;
+    }
+    db.attendance[key] = { teacher: targetUser.name, className: targetClass, period: parseInt(period), records: submittedRecords, timestamp: getTrustedDate().toISOString() };
     dirtySets.attendance.add(key);
     const success = await saveSystemDataToCloud();
     if (typeof window.refreshSchoolDayPulse === 'function') window.refreshSchoolDayPulse();
-    if (success) { attendanceDirty = false; attendanceUndoStack = []; document.getElementById('unsavedStatusIndicator').textContent = "تم الحفظ"; showToast("تم حفظ الحصة!", 'success'); loadSessionAttendance(); saRefreshCompetitionAfterRecordSave(); }
-    else document.getElementById('unsavedStatusIndicator').textContent = "فشل الحفظ السحابي، حُفظ محلياً";
+    const sameSession = activeUser === targetUser && selectedClass === targetClass &&
+      document.getElementById('sessionPeriodSelect').value === period && getOmanLocalDate() === today &&
+      !document.getElementById('attendanceView').classList.contains('hidden');
+    if (success) {
+      if (sameSession && syncValuesEqual(currentAttendanceRecord, submittedRecords)) {
+        attendanceDirty = false; attendanceUndoStack = [];
+        document.getElementById('unsavedStatusIndicator').textContent = "تم الحفظ";
+        showToast("تم حفظ الحصة!", 'success'); loadSessionAttendance();
+      } else if (sameSession) {
+        // A teacher can continue marking students while the previous save is in flight.
+        // Do not replace that newer draft with the uploaded snapshot.
+        attendanceDirty = true;
+        document.getElementById('unsavedStatusIndicator').textContent = "توجد تغييرات أحدث غير محفوظة";
+      }
+      saRefreshCompetitionAfterRecordSave();
+    } else if (sameSession) document.getElementById('unsavedStatusIndicator').textContent = "فشل الحفظ السحابي، حُفظ محلياً";
   } catch(e) { console.error(e); showToast('حدث خطأ.', 'error'); }
   finally { b.disabled = false; b.innerHTML = `<i class="fa-solid fa-floppy-disk"></i> <span>حفظ الرصد</span>`; }
 }
