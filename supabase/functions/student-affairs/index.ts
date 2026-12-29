@@ -1272,7 +1272,7 @@ async function handle(req: Request) {
       }
       const pagination = normalizeAbsenceReportPagination(body.offset, body.limit);
       if (!pagination) return reply(400, { error: "موضع الصفحة أو حجمها غير صالح." });
-      if (pagination.offset >= MAX_ABSENCE_REPORT_ROWS) {
+      if (pagination.offset > MAX_ABSENCE_REPORT_ROWS) {
         return reply(400, { error: "تجاوز التقرير الحد الأعلى الآمن لعدد السجلات." });
       }
 
