@@ -12598,8 +12598,31 @@ function getAttendanceReportDates(from,to,classes){
   });
 }
 async function loadComprehensiveAbsenceReportData(from,to,options){
-  options=options||{};const key=from+'|'+to;
-  if(!options.force&&window.__arcAttendanceReportCache?.key===key&&window.__arcAttendanceReportCache.index){window.__arcAttendanceReportIndex=window.__arcAttendanceReportCache.index;return window.__arcAttendanceReportCache.meta;}
+  options=options||{};
+  const actorKey=String(activeUser?.type||'')+'|'+String(activeUser?.name||'');
+  const key=actorKey+'|'+from+'|'+to;
+  const cached=window.__arcAttendanceReportCache;
+  if(!options.force&&cached?.key===key&&cached.index){
+    if(typeof navigator!=='undefined'&&navigator.onLine===false){
+      window.__arcAttendanceReportIndex=cached.index;
+      return {...cached.meta,source:'session-cache-offline',warning:'تعذر التحقق من الصلاحية دون اتصال؛ عُرضت نسخة التقرير الموثقة السابقة لهذا الحساب.'};
+    }
+    const token=appAuthSession?.token||readAppAuthToken();
+    if(!token){const error=new Error('انتهت جلسة الدخول الآمنة قبل إعادة التحقق من صلاحية التقرير.');error.status=401;throw error;}
+    try{
+      const authorization=await appAuthRequest({action:'admin_comprehensive_absence_report_authorize'},token);
+      if(authorization?.ok!==true){const error=new Error(authorization?.error||'لا تملك صلاحية تقرير الغياب الشامل.');error.status=Number(authorization?.status)||403;throw error;}
+      window.__arcAttendanceReportIndex=cached.index;
+      return {...cached.meta,cacheHit:true};
+    }catch(error){
+      if(error?.status===401||error?.status===403)throw error;
+      if(typeof navigator!=='undefined'&&navigator.onLine===false){
+        window.__arcAttendanceReportIndex=cached.index;
+        return {...cached.meta,source:'session-cache-offline',warning:error?.message||'تعذر التحقق من صلاحية التقرير دون اتصال.'};
+      }
+      throw error;
+    }
+  }
   const status=document.getElementById('arcReportDataStatus');
   if(status){status.textContent='جارٍ تحميل سجلات الغياب المحفوظة من الخادم للفترة المحددة...';status.classList.remove('hidden');}
   const toReportRows=function(source){return Object.entries(source||{}).map(function(entry){const recordKey=entry[0],row=entry[1];return {record_key:recordKey,date_str:row.date,class_name:row.className,teacher_name:row.teacher,period:row.period,records:row.records,updated_at:row.timestamp};}).filter(function(row){return row.date_str>=from&&row.date_str<=to;});};
@@ -12609,7 +12632,7 @@ async function loadComprehensiveAbsenceReportData(from,to,options){
   let index,meta;
   try{
     const token=appAuthSession?.token||readAppAuthToken();
-    if(!token)throw new Error('انتهت جلسة الدخول الآمنة قبل تحديث تقرير الغياب. سجّل الدخول مجدداً.');
+    if(!token){const error=new Error('انتهت جلسة الدخول الآمنة قبل تحديث تقرير الغياب. سجّل الدخول مجدداً.');error.status=401;throw error;}
     const result=await window.AdminAttendanceReportData.fetchRange({
       from:from,to:to,pageSize:500,
       fetchPage:async function(page){
@@ -12621,19 +12644,23 @@ async function loadComprehensiveAbsenceReportData(from,to,options){
           limit:page.limit
         },token);
         if(response?.ok!==true||!Array.isArray(response.rows)){
-          throw new Error(response?.error||'لم تؤكد بوابة بيانات المدرسة تحميل صفحة تقرير الغياب.');
+          const error=new Error(response?.error||'لم تؤكد بوابة بيانات المدرسة تحميل صفحة تقرير الغياب.');
+          error.status=Number(response?.status)||0;
+          throw error;
         }
         return response;
       }
     });
     const useLocalFallback=result.rows.length===0&&localRows.length>0;
     index=window.AdminAttendanceReportData.buildIndex(useLocalFallback?localRows:result.rows,localDirtyRows,from,to);
-    meta={source:useLocalFallback?'local-cache':'cloud',rows:useLocalFallback?localRows.length:result.rows.length,localDirtyRows:localDirtyRows.length,pages:result.pages,from:from,to:to};
+    meta={source:useLocalFallback?'local-cache':'cloud',rows:useLocalFallback?localRows.length:result.rows.length,localDirtyRows:localDirtyRows.length,pages:result.pages,from:from,to:to,actor:actorKey};
     if(status){status.textContent=useLocalFallback?'لم يُرجع الخادم سجلات لهذه الفترة؛ عُرضت النسخة المحلية المحفوظة على هذا الجهاز.':'تم تحميل '+result.rows.length+' سجلاً محفوظاً من بوابة المدرسة الموثقة للفترة المحددة.';status.classList.remove('hidden');}
   }catch(error){
+    // Never use a local cache to bypass an explicit server-side denial or expired session.
+    if(error?.status===401||error?.status===403)throw error;
     if(!localRows.length)throw error;
     index=window.AdminAttendanceReportData.buildIndex(localRows,localDirtyRows,from,to);
-    meta={source:'local-cache',rows:localRows.length,localDirtyRows:localDirtyRows.length,pages:0,from:from,to:to,warning:error?.message||'تعذر تحديث الخادم'};
+    meta={source:'local-cache',rows:localRows.length,localDirtyRows:localDirtyRows.length,pages:0,from:from,to:to,actor:actorKey,warning:error?.message||'تعذر تحديث الخادم'};
     if(status){status.textContent='تعذر تحديث الخادم؛ عُرضت النسخة المحلية المحفوظة على هذا الجهاز. '+(error?.message||'');status.classList.remove('hidden');}
   }
   window.__arcAttendanceReportCache={key:key,index:index,meta:meta};window.__arcAttendanceReportIndex=index;
