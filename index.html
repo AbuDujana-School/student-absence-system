@@ -8350,15 +8350,10 @@ async function appDataGatewayUpsert(table, rows, onConflictCols) {
 }
 
 function shouldUseAppDataGatewayForTable(table) {
-  if (!APP_DATA_GATEWAY_WRITE_TABLES.has(table)) return false;
-  // The deployed writer currently grants school-setting changes to the general
-  // administrator only. Preserve the existing delegated-admin UI paths until
-  // the production function has a separately reviewed permission update.
-  if (table === "school_settings") {
-    return activeUser?.type === "admin" &&
-      (activeUser.adminScope === "general" || activeUser.name === "مدير النظام العام");
-  }
-  return true;
+  // All allowlisted school settings use the authenticated gateway. The server
+  // checks the exact key against the principal's live permissions; never fall
+  // back to a public REST write for delegated administrators or custom users.
+  return APP_DATA_GATEWAY_WRITE_TABLES.has(table);
 }
 
 async function robustUpsert(table, rows, onConflictCols, chunkSize = 200) {
