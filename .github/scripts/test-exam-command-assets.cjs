@@ -736,10 +736,13 @@ const specialCandidatePolicy = interactiveEditor.split('function candidateIssue'
   ?.split('function refreshManualSameDayOverrides')[0] || '';
 assert.ok(specialCandidatePolicy.includes('if(specialDuty(teacher,target))') &&
   specialCandidatePolicy.includes("return 'يتعارض توقيت اللجنة مع جلسة اللجنة الخاصة؛ اختر جلسة غير متداخلة.';") &&
-  specialApprovalGuard.includes('if (window.ExamSpecialCommittee?.hasTeacherDutyOnDate?.(') &&
-  !specialApprovalGuard.includes('if (!overridden && window.ExamSpecialCommittee?.hasTeacherDutyOnDate?.(') &&
-  browserTests.includes('General Admin duty override never bypasses a real special-committee time overlap'),
-  'General Admin policy exceptions must never waive a real overlapping special-session interval, and a browser regression must prove it.');
+  specialApprovalGuard.includes('window.ExamSpecialCommittee?.hasTeacherDutyOnDate?.(') &&
+  specialApprovalGuard.includes('window.ExamSpecialCommittee?.hasAdminApprovedOverlapWithDuty?.(') &&
+  specialApprovalGuard.includes('if (hasSpecialDuty && !approvedSpecialOverlap)') &&
+  !specialCandidatePolicy.includes('hasAdminApprovedOverlapWithDuty') &&
+  browserTests.includes('General Admin duty override never bypasses a real special-committee time overlap') &&
+  browserTests.includes('daily signature General Admin exception approves a special committee overlap and persists its exact scope'),
+  'Only the explicit daily-signature General Admin exception may waive a real special-session overlap; the normal interactive editor and automatic allocator must continue rejecting it.');
 
 const storageSelectionPolicy = interactiveEditor.split('function dayStatus')[1]?.split('function dropMove')[0] || '';
 assert.ok(storageSelectionPolicy.includes('available-special') &&
