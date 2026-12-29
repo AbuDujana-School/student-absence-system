@@ -90,16 +90,14 @@ returns jsonb
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_rows integer;
 begin
   if p_principal_name is null or length(btrim(p_principal_name)) = 0
     or length(p_principal_name) > 200
-    or p_hash is null or p_hash !~ '^[a-f0-9]{64,128}
-
-    or p_salt is null or p_salt !~ '^[a-f0-9]{16,128}
- then
+    or p_hash is null or p_hash !~ '^[a-f0-9]{64,128}$'
+    or p_salt is null or p_salt !~ '^[a-f0-9]{16,128}$' then
     raise exception 'Invalid teacher PIN rotation input' using errcode = '22023';
   end if;
 
@@ -130,7 +128,7 @@ begin
 
   return jsonb_build_object('ok', true, 'sessions_revoked', true);
 end;
-$;
+$$;
 
 revoke all on function public.app_rotate_own_teacher_pin(text, text, text)
   from public, anon, authenticated;
