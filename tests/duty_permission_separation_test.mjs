@@ -57,10 +57,11 @@ test("daily duty applies every school day and does not depend on weekly dutyToda
   assert.match(duty, /function canTeacherUseDutyModule/);
 });
 
-test("the home duty card and reporting flow are assignment-only, not management access", () => {
+test("the home duty card matches existing reporting access without granting management-only access", () => {
   const refresh = section(html, "function refreshDutyDashboardCard()", "function openDutyView()");
   assert.match(refresh, /const assignedTeacher = canTeacherUseDutyModule\(activeUser\)/);
-  assert.match(refresh, /const show = assignedTeacher/);
+  assert.match(refresh, /const adminBypass = canBypassDutyPeriodWindow\(activeUser\)/);
+  assert.match(refresh, /const show = \(adminBypass \|\| assignedTeacher\) && !distronDashboardStagePending\(10000\)/);
   assert.doesNotMatch(refresh, /canManageDuty/);
 
   const open = section(html, "function openDutyView()", "function closeDutyView()");
@@ -128,4 +129,200 @@ test("duty report data is schoolwide for managers and own-submission-only for re
   assert.match(policy, /permissions\.dutyManagement === true/);
   assert.match(policy, /row\.reported_by[\s\S]*principal\.name/);
   assert.doesNotMatch(policy, /permissions\.duty === true &&[\s\S]*classes\.has/);
+});
+
+
+// Execute the real inline duty handlers against synthetic data, not a school database.
+function dutyHarness() {
+  const nodes = new Map();
+  const node = id => {
+    if (!nodes.has(id)) {
+      const classes = new Set(["hidden"]);
+      nodes.set(id, { textContent: "", innerHTML: "", classList: {
+        add: key => classes.add(key),
+        remove: key => classes.delete(key),
+        contains: key => classes.has(key),
+        toggle: (key, force) => force ? classes.add(key) : classes.delete(key),
+      }});
+    }
+    return nodes.get(id);
+  };
+  const state = { date: "2026-12-06", minutes: 8 * 60 + 10,
+    staged: false, selected: ["1/9"], requests: [], toasts: [], saveOk: true };
+  const db = { teachers: [], dutyModule: {
+    subjectDays: { TestSubject: "الأحد" }, graceMinutes: 5,
+    periods: [{ start: "08:00", end: "08:45" }, ...Array.from({length: 7}, () => ({start: "", end: ""}))],
+    records: [],
+  }};
+  const dirtySets = { duty_reports: new Set() };
+  const document = { getElementById: node, querySelectorAll: () =>
+    state.selected.map(className => ({dataset: {className}})) };
+  const logic = [
+    section(html, "const SCHOOL_DAYS =", "const ADMIN_TAB_PERMISSIONS ="),
+    section(html, "function dutyDayForDate(", "/* ============ DB ============ */"),
+    section(html, "function normalizeDutyModule(", "/* ============ Durable Offline Storage"),
+    section(html, "function isGeneralAdminUser(", "// Reserve management"),
+    section(html, "function canManageDuty(", "function closeDutyView()"),
+    section(html, "async function submitDutyReport()", "function openWhatsAppSafely"),
+    section(html, "function renderDutyTodayRecords()", "function initDutyAdminPanel()"),
+  ].join("\n");
+  return new Function("state", "db", "document", "dirtySets", 'node', "let activeUser = null, selectedDutyPeriod = 1, lastDutyMessage = ''; const appAuthSession = null; const window = {crypto:{randomUUID:()=>'synthetic-id'}};\n" + logic + [
+    "",
+    "return { setUser(user) { activeUser = user; }, refresh: refreshDutyDashboardCard,",
+    "  open: openDutyView, submit: submitDutyReport, render: renderDutyTodayRecords,",
+    "  periodOpen: isDutyPeriodOpen, state, db, dirtySets, node,",
+    "  visible: () => !node('dutyDashboardCard').classList.contains('hidden') };",
+    "function refreshMorningAssemblyLatenessCard() {}",
+    "function getOmanLocalDate() { return state.date; }",
+    "function omanNowParts() { return {minutes: state.minutes}; }",
+    "function distronDashboardStagePending() { return state.staged; }",
+    "function isAdminAuthorized() { return false; }",
+    "function renderDutyPeriods() {}",
+    "function showToast(message) { state.toasts.push(message); }",
+    "function getTrustedDate() { return new Date(state.date + 'T04:10:00Z'); }",
+    "function saveSystemDataToCloud() { state.requests.push('save'); dutyData(); return Promise.resolve(state.saveOk); }",
+    "function queueCloudDelete() { state.requests.push('delete'); return Promise.resolve(); }",
+    "function buildDutyWhatsAppMessage() { state.requests.push('context'); return Promise.resolve({message: 'synthetic', contextLoaded: true}); }",
+    "function appAuthRequest(payload) { state.requests.push(payload.action); return Promise.resolve({ok:true, logged_count:1}); }",
+    "function readAppAuthToken() { return 'test-token'; }",
+    "function openWhatsAppSafely() { state.requests.push('share'); }",
+    "function ltrHtml(value) { return String(value); }",
+    "function escapeHtml(value) { return String(value); }",
+    "function setTimeout() {}",
+  ].join("\n") + "\n", 
+  )(state, db, document, dirtySets, node);
+}
+
+function teacher(permissions = {}) {
+  return {name: "Synthetic Teacher", type: "teacher", permissions};
+}
+
+test("general and delegated full admins see and can open the existing duty card outside school hours", () => {
+  for (const user of [{type:"admin", adminScope:"general", name:"Admin"}, teacher({admin:true})]) {
+    const h = dutyHarness();
+    h.state.date = "2026-12-04"; // Friday
+    h.state.minutes = 20 * 60;
+    h.setUser(user);
+    h.refresh();
+    assert.equal(h.visible(), true);
+    assert.match(h.node("dutyDashboardTime").textContent, /صلاحية إدارية/);
+    h.open();
+    assert.equal(h.node("dutyView").classList.contains("hidden"), false);
+    assert.deepEqual(h.state.requests, []);
+  }
+});
+
+test("management-only, non-duty teachers, and logged-out users cannot see or open the reporting card", () => {
+  for (const user of [null, teacher({dutyManagement:true}), {type:"admin", adminScope:"additional", name:"Limited", permissions:{dutyManagement:true}}, teacher({dutyToday:false})]) {
+    const h = dutyHarness();
+    h.setUser(user);
+    h.db.teachers = [{name:"Synthetic Teacher", permissions:{dutyDay:"الاثنين"}}];
+    h.refresh();
+    assert.equal(h.visible(), false);
+    h.open();
+    assert.equal(h.node("dutyView").classList.contains("hidden"), true);
+    assert.deepEqual(h.state.requests, []);
+  }
+});
+
+test("weekly rotation, personal override, permanent duty, time limit and staged pilot remain enforced", () => {
+  const h = dutyHarness();
+  const user = teacher({category:"TestSubject"});
+  h.setUser(user);
+  h.refresh();
+  assert.equal(h.visible(), false); // no hydrated teacher row yet
+  h.db.teachers = [user];
+  h.refresh();
+  assert.equal(h.visible(), true);
+  assert.equal(h.periodOpen(1), true);
+  h.state.staged = true;
+  h.refresh();
+  assert.equal(h.visible(), false);
+  h.state.staged = false;
+  h.refresh();
+  assert.equal(h.visible(), true);
+  user.permissions.dutyDay = "الاثنين";
+  h.refresh();
+  assert.equal(h.visible(), false);
+  user.permissions.duty = true;
+  user.permissions.dutyToday = false;
+  h.refresh();
+  assert.equal(h.visible(), true);
+  h.state.minutes = 9 * 60 + 16;
+  h.refresh();
+  assert.equal(h.visible(), false); // 30-minute end-of-day grace ended
+  h.state.minutes = 8 * 60 + 2;
+  h.refresh();
+  assert.equal(h.visible(), true);
+  assert.equal(h.periodOpen(1), false); // five-minute period grace
+  h.state.date = "2026-12-04";
+  h.refresh();
+  assert.equal(h.visible(), false);
+  assert.deepEqual(h.state.requests, []); // refresh/eligibility triggers no network calls
+});
+
+test("async post-login hydration refreshes the card from the existing load without a new query", () => {
+  const finalize = section(html, "async function finalizeLoginState()", "function getAssignedAdminPermissionKeys(");
+  assert.match(finalize, /const loaded = await loadSystemDataFromCloud\(\);[\s\S]*?if \(loaded && activeUser\) refreshDutyDashboardCard\(\);/);
+});
+
+test("the authorized teacher can save a selected class and see its report without unrelated writes", async () => {
+  const h = dutyHarness();
+  const user = teacher({dutyDay:"الأحد"});
+  h.setUser(user);
+  h.db.teachers = [user];
+  await h.submit();
+  h.render();
+  assert.equal(h.db.dutyModule.records.length, 1);
+  assert.equal(h.db.dutyModule.records[0].className, "1/9");
+  assert.equal(h.db.dutyModule.records[0].status, "pending");
+  assert.ok(h.dirtySets.duty_reports.has("synthetic-id"));
+  assert.match(h.node("dutyTodayRecords").innerHTML, /1\/9/);
+  assert.deepEqual(h.state.requests, ["save", "context", "share", "timetable_duty_teacher_lateness_record"]);
+  // Synthetic hydrated snapshot remains readable after a new harness/login.
+  const reopened = dutyHarness();
+  reopened.setUser(user);
+  reopened.db.teachers = [user];
+  reopened.db.dutyModule = JSON.parse(JSON.stringify(h.db.dutyModule));
+  reopened.refresh();
+  reopened.render();
+  assert.equal(reopened.visible(), true);
+  assert.match(reopened.node("dutyTodayRecords").innerHTML, /1\/9/);
+  assert.deepEqual(reopened.state.requests, []);
+});
+
+test("unauthorized or failed saves do not create report records or send a lateness ledger request", async () => {
+  const h = dutyHarness();
+  const user = teacher({dutyDay:"الاثنين"});
+  h.setUser(user);
+  h.db.teachers = [user];
+  await h.submit();
+  assert.equal(h.db.dutyModule.records.length, 0);
+  assert.deepEqual(h.state.requests, []);
+  user.permissions.dutyDay = "الأحد";
+  h.state.saveOk = false;
+  await h.submit();
+  assert.equal(h.db.dutyModule.records.length, 0);
+  assert.equal(h.dirtySets.duty_reports.size, 0);
+  assert.deepEqual(h.state.requests, ["save"]);
+});
+
+test("replacing a report updates only the current reporter's local rows after the save normalizes duty data", async () => {
+  const h = dutyHarness();
+  const user = teacher({dutyDay:"الأحد"});
+  h.setUser(user);
+  h.db.teachers = [user];
+  h.db.dutyModule.records = [
+    {id:"previous-own", date:h.state.date, period:1, reportedBy:user.name, className:"2/9"},
+    {id:"other-teacher", date:h.state.date, period:1, reportedBy:"Other Synthetic Teacher", className:"3/9"},
+    {id:"other-period", date:h.state.date, period:2, reportedBy:user.name, className:"4/9"},
+  ];
+  await h.submit();
+  assert.deepEqual(h.db.dutyModule.records.map(r => r.id), ["other-teacher", "other-period", "synthetic-id"]);
+  assert.deepEqual(h.state.requests, ["save", "delete", "context", "share", "timetable_duty_teacher_lateness_record"]);
+  h.render();
+  assert.doesNotMatch(h.node("dutyTodayRecords").innerHTML, /3\/9/);
+  h.setUser({type:"admin", adminScope:"general", name:"Admin"});
+  h.render();
+  assert.match(h.node("dutyTodayRecords").innerHTML, /3\/9/);
 });

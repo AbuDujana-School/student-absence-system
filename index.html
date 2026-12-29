@@ -10966,6 +10966,9 @@ async function finalizeLoginState() {
         }
       }
       const loaded = await loadSystemDataFromCloud();
+      // Recalculate duty visibility immediately after assignment/settings hydration.
+      // This reads the loaded snapshot; it does not schedule another cloud request.
+      if (loaded && activeUser) refreshDutyDashboardCard();
       if (!loaded) console.warn('Authenticated session is using the available local school snapshot.');
     })().catch(error => {
       console.warn('Background cloud load failed after login.', error);
@@ -15015,12 +15018,15 @@ function canBypassDutyPeriodWindow(user = activeUser) {
 function refreshDutyDashboardCard() {
   refreshMorningAssemblyLatenessCard();
   const card = document.getElementById('dutyDashboardCard'); if (!card) return;
+  const adminBypass = canBypassDutyPeriodWindow(activeUser);
   const assignedTeacher = canTeacherUseDutyModule(activeUser);
-  const show = assignedTeacher && !distronDashboardStagePending(10000);
+  const show = (adminBypass || assignedTeacher) && !distronDashboardStagePending(10000);
   card.classList.toggle('hidden', !show);
   if (!show) return;
   const label = document.getElementById('dutyDashboardTime'); if (!label) return;
-  if (activeUser?.permissions?.duty === true) {
+  if (adminBypass) {
+    label.textContent = 'صلاحية إدارية — اضغط للفتح';
+  } else if (activeUser?.permissions?.duty === true) {
     label.textContent = 'المناوبة اليومية الدائمة';
   } else {
     const cat = getTeacherCategory(activeUser?.name) || '—';
@@ -15242,7 +15248,7 @@ async function submitDutyReport() {
   if (!selectedDutyPeriod || !activeUser) return;
   const selected = [...document.querySelectorAll('#dutyClassesPageGrid button[data-no-teacher="true"]')];
   const selectedClasses = selected.map(b => b.dataset.className);
-  const date = getOmanLocalDate(), day = dutyDayForDate(date), d = dutyData();
+  const date = getOmanLocalDate(), day = dutyDayForDate(date);
   const createdAt = getTrustedDate().toISOString();
 
   const isAT = canBypassDutyPeriodWindow(activeUser);
@@ -15253,12 +15259,15 @@ async function submitDutyReport() {
     }
   }
 
+  // The validation helpers normalize dutyData(), so obtain the current records only afterwards.
+  const d = dutyData();
   const oldRecords = d.records.filter(r => r.date === date && Number(r.period) === selectedDutyPeriod && r.reportedBy === activeUser.name);
 
   if (selectedClasses.length === 0) {
     if (oldRecords.length > 0) {
       const oldIds = new Set(oldRecords.map(r => String(r.id)));
-      d.records = d.records.filter(r => !oldIds.has(String(r.id)));
+      const currentDuty = dutyData();
+      currentDuty.records = currentDuty.records.filter(r => !oldIds.has(String(r.id)));
       for (const oldR of oldRecords) { await queueCloudDelete('duty_reports', { id: String(oldR.id) }); }
       renderDutyTodayRecords();
     }
@@ -15282,7 +15291,8 @@ async function submitDutyReport() {
   const saveOk = await saveSystemDataToCloud();
   if (!saveOk) {
     const newIds = new Set(newRecords.map(r => String(r.id)));
-    d.records = d.records.filter(r => !newIds.has(String(r.id)));
+    const currentDuty = dutyData();
+    currentDuty.records = currentDuty.records.filter(r => !newIds.has(String(r.id)));
     for (const id of newIds) dirtySets.duty_reports.delete(id);
     showToast('فشل الحفظ. لم يتم أي تغيير.', 'error');
     return;
@@ -15290,7 +15300,8 @@ async function submitDutyReport() {
 
   if (oldRecords.length > 0) {
     const oldIds = new Set(oldRecords.map(r => String(r.id)));
-    d.records = d.records.filter(r => !oldIds.has(String(r.id)));
+    const currentDuty = dutyData();
+    currentDuty.records = currentDuty.records.filter(r => !oldIds.has(String(r.id)));
     for (const oldR of oldRecords) { await queueCloudDelete('duty_reports', { id: String(oldR.id) }); }
   }
 
