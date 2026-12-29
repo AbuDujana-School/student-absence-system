@@ -152,7 +152,7 @@ async function navigate(path) {
   const rulesUrl = scope + './exam-command-rules.js?v=20261228-admin-duty-exceptions-2';
   const viewerUrl = scope + './exam-command-viewer.js?v=20261216-committee-overrides-1';
   const reportsUrl = scope + './exam-command-reports.js?v=20261218-grade12-paid-print-1';
-  const officialPrintCenterUrl = scope + './exam-command-print-center.js?v=20261228-signature-verified-save-1';
+  const officialPrintCenterUrl = scope + './exam-command-print-center.js?v=20261229-signature-duties-1';
   const signatureExceptionPlanUrl = scope + './exam-command-signature-exception-plan.js?v=20261229-display-identity-1';
   const pdfEngineUrl = scope + './assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1';
   const localNotoFontUrls = ["./assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-500-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-600-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-700-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-800-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-latin-500-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-latin-600-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-latin-700-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-latin-800-normal.woff2?v=20261218-noto-local-1"].map(url => scope + url);
@@ -166,7 +166,7 @@ async function navigate(path) {
   const dialogViewsUrl = scope + './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2';
   const cloudUrl = scope + './exam-command-cloud.js?v=20261227-interactive-cache-fix-1';
   const printGatesUrl = scope + './exam-command-print-gates.js?v=20261214-unconditional-print-2';
-  const distributionManagerUrl = scope + './exam-command-distribution-manager.js?v=20261228-admin-duty-exceptions-5';
+  const distributionManagerUrl = scope + './exam-command-distribution-manager.js?v=20261229-signature-duties-1';
   const movementEngineUrl = scope + './exam-command-assignment-movement-engine.js?v=20261222-cross-duty-rotation-1';
   const interactiveEditorUrl = scope + './exam-command-interactive-editor.js?v=20261228-admin-duty-exceptions-1';
   const floorMonitorManagerUrl = scope + './exam-command-floor-monitor-manager.js?v=20261224-floor-monitor-reserve-checklist-1';
