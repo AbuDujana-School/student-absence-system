@@ -12077,12 +12077,56 @@ function filterStudentList(containerId) {
   c.querySelectorAll('.student-row').forEach(r => { const n = r.querySelector('.student-name')?.textContent?.toLowerCase() || ''; r.style.display = (!q || n.includes(q)) ? '' : 'none'; });
 }
 
-async function loadStudentAffairsActivityStats() {
+// Read only when the dashboard monitor is approached, and share only an
+// identical in-flight read. Completed reports are never cached for new reads.
+let studentAffairsActivityPending = null;
+let studentAffairsActivityObserver = null;
+function cancelStudentAffairsActivitySchedule() {
+  studentAffairsActivityObserver?.disconnect();
+  studentAffairsActivityObserver = null;
+}
+function clearStudentAffairsActivityDisplay() {
+  window.studentAffairsActivitySnapshot = null;
+  window.studentAffairsActivitySelectedTeacher = '';
+  for (const id of ['saActivityTeacherTable','saActivityEventTable']) {
+    const node=document.getElementById(id);
+    if(node)node.innerHTML='';
+  }
+}
+function scheduleStudentAffairsActivityStats() {
+  cancelStudentAffairsActivitySchedule();
   const panel=document.getElementById('studentAffairsActivityMonitor');
   if(!panel)return;
   const allowed=canAccessAdminTab('studstats',activeUser);
   panel.classList.toggle('hidden',!allowed);
-  if(!allowed)return;
+  if(!allowed){clearStudentAffairsActivityDisplay();return;}
+  const user=activeUser,token=appAuthSession?.token||readAppAuthToken();
+  const current=()=>activeUser===user && (appAuthSession?.token||readAppAuthToken())===token &&
+    canAccessAdminTab('studstats',activeUser) && !document.getElementById('sec-dashboard')?.classList.contains('hidden');
+  if(!studentAffairsActivityPending || studentAffairsActivityPending.user!==user || studentAffairsActivityPending.token!==token){
+    clearStudentAffairsActivityDisplay();
+    const summary=document.getElementById('saActivitySummary');
+    if(summary)summary.textContent='سيتم تحميل سجل الأنشطة عند عرض هذا القسم.';
+  }
+  if(typeof IntersectionObserver!=='function'){
+    if(current())loadStudentAffairsActivityStats();
+    return;
+  }
+  const observer=new IntersectionObserver(entries=>{
+    if(studentAffairsActivityObserver!==observer || !entries.some(entry=>entry.isIntersecting))return;
+    cancelStudentAffairsActivitySchedule();
+    if(current())loadStudentAffairsActivityStats();
+  },{rootMargin:'200px 0px'});
+  studentAffairsActivityObserver=observer;
+  observer.observe(panel);
+}
+function loadStudentAffairsActivityStats() {
+  cancelStudentAffairsActivitySchedule();
+  const panel=document.getElementById('studentAffairsActivityMonitor');
+  if(!panel)return;
+  const allowed=canAccessAdminTab('studstats',activeUser);
+  panel.classList.toggle('hidden',!allowed);
+  if(!allowed){clearStudentAffairsActivityDisplay();return;}
   const fromEl=document.getElementById('saActivityFrom'),toEl=document.getElementById('saActivityTo');
   const today=getOmanLocalDate();
   // The activity audit began on 2026-11-23; default to the full tracked period,
@@ -12093,11 +12137,21 @@ async function loadStudentAffairsActivityStats() {
   const from=fromEl?.value||today,to=toEl?.value||today;
   const summary=document.getElementById('saActivitySummary'),teacherBox=document.getElementById('saActivityTeacherTable'),eventBox=document.getElementById('saActivityEventTable');
   if(from>to){showToast('تاريخ البداية يجب ألا يتجاوز تاريخ النهاية.','error');return;}
+  const token=appAuthSession?.token||readAppAuthToken(),user=activeUser;
+  if(!token){clearStudentAffairsActivityDisplay();if(summary)summary.textContent='انتهت الجلسة. أعد تسجيل الدخول.';return;}
+  const pending=studentAffairsActivityPending;
+  if(pending && pending.token===token && pending.user===user && pending.from===from && pending.to===to)return pending.promise;
+  const request={token,user,from,to,promise:null};
+  studentAffairsActivityPending=request;
+  clearStudentAffairsActivityDisplay();
   if(summary)summary.innerHTML='<p class="col-span-full rounded-xl bg-slate-50 p-4 text-xs text-slate-500">جارٍ تحميل سجل الأنشطة...</p>';
-  const token=appAuthSession?.token||readAppAuthToken();
-  if(!token){if(summary)summary.textContent='انتهت الجلسة. أعد تسجيل الدخول.';return;}
+  const isCurrent=()=>studentAffairsActivityPending===request && activeUser===user &&
+    (appAuthSession?.token||readAppAuthToken())===token && canAccessAdminTab('studstats',activeUser) &&
+    (fromEl?.value||today)===from && (toEl?.value||today)===to;
+  request.promise=(async()=>{
   try{
     const result=await appAuthRequest({action:'student_affairs_activity_list',from_date:from,to_date:to},token);
+    if(!isCurrent())return;
     const teachers=Array.isArray(result.teachers)?result.teachers:[];
     const events=(Array.isArray(result.events)?result.events:[]).filter(ev=>ev?.actor_type==='teacher');
     const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -12140,7 +12194,10 @@ async function loadStudentAffairsActivityStats() {
     }
     renderStudentAffairsActivityEventDetails('');
     filterStudentAffairsActivityTeachers();
-  }catch(error){if(summary)summary.innerHTML='<p class="col-span-full rounded-xl bg-rose-50 p-4 text-xs font-bold text-rose-700">'+String(error?.message||'تعذر تحميل التقرير.')+'</p>';}
+  }catch(error){if(isCurrent()&&summary)summary.textContent=String(error?.message||'تعذر تحميل التقرير.');}
+  finally{if(studentAffairsActivityPending===request)studentAffairsActivityPending=null;}
+  })();
+  return request.promise;
 }
 
 function filterStudentAffairsActivityTeachers(){
@@ -13493,6 +13550,7 @@ function switchAdminTab(tab) {
   if (tab === 'academic-control' && !canManageAcademicControl) { showToast('مركز قيادة التحصيل متاح لمدير النظام العام فقط.', 'error'); return; }
   if (tab === 'timetable' && !isGeneralAdminUser(activeUser) && !timetableCanAccess) { showToast('لا تملك صلاحية منظومة الجداول والاحتياط.', 'error'); return; }
   if (tab === 'dashboard' ? !canDashboard : tab === 'beneficiaries' ? !canBeneficiaries : tab === 'academic-control' ? !canManageAcademicControl : !has(tab)) return;
+  cancelStudentAffairsActivitySchedule();
   document.getElementById('sec-dashboard')?.classList.add('hidden');
   document.getElementById('sec-beneficiaries')?.classList.add('hidden');
   document.getElementById('saAssignmentsPanel')?.classList.add('hidden');
@@ -13521,7 +13579,7 @@ function switchAdminTab(tab) {
   if (ab) ab.className = 'admin-tab menu-tab-btn flex items-center justify-center gap-2 p-3 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 shadow-sm font-bold ring-1 ring-emerald-200 dark:ring-emerald-900 transition-all';
   if (tab === 'dashboard') {
     renderAdminOverview();
-    if (canAccessAdminTab('studstats', activeUser)) setTimeout(() => loadStudentAffairsActivityStats(), 80);
+    scheduleStudentAffairsActivityStats();
   }
   if (tab === 'behaviorstats') renderBehaviorReportsSection();
   if (tab === 'users') renderCustomUsersList();
