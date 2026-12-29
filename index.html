@@ -8900,6 +8900,7 @@ function refreshCloudDependentViews() {
       if (isGeneralAdminUser(activeUser) || activeUser.permissions?.teachers) { renderTeachersList(); renderSubjectDutyDays(); }
       if (isGeneralAdminUser(activeUser) || activeUser.permissions?.users) renderCustomUsersList();
     }
+    refreshCleanAttendanceSession();
     if (!document.getElementById('classesView')?.classList.contains('hidden')) renderClassesGrid();
     if (!document.getElementById('behaviorClassesView')?.classList.contains('hidden')) renderBehaviorClassesGrid();
     refreshDutyDashboardCard();
@@ -11450,11 +11451,28 @@ async function backToClasses() { if (attendanceDirty) { const ok = await showCon
 async function backToBehaviorClasses() { if (behaviorDirty) { const ok = await showConfirm('مغادرة؟', { danger: true }); if (!ok) return; } behaviorDirty = false; behaviorUndoStack = []; selectedBehaviorClass = null; document.getElementById('behaviorSessionView').classList.add('hidden'); document.getElementById('behaviorClassesView').classList.remove('hidden'); renderBehaviorClassesGrid(); }
 
 /* ============ Attendance Session ============ */
+let attendanceRenderedSnapshot = null;
+function attendanceSessionSnapshot(key) {
+  return JSON.stringify([key, db.attendance[key] ?? null, db.students[selectedClass] || []]);
+}
+function refreshCleanAttendanceSession() {
+  if (!activeUser || !selectedClass || attendanceDirty || cloudSaveInProgress ||
+      hasPendingOfflineRecordChanges() || document.getElementById('saveSessionBtn')?.disabled ||
+      document.getElementById('attendanceView')?.classList.contains('hidden') !== false) return;
+  const period = document.getElementById('sessionPeriodSelect')?.value;
+  if (!period) return;
+  const key = `${getOmanLocalDate()}_${selectedClass}_p${period}`;
+  if (attendanceSessionSnapshot(key) === attendanceRenderedSnapshot) return;
+  loadSessionAttendance();
+  filterStudentList('studentsListContainer');
+  document.getElementById('unsavedStatusIndicator').textContent = db.attendance[key]?.timestamp ? "تم التحديث" : "جاهز للحفظ";
+}
 function loadSessionAttendance() {
   const period = document.getElementById('sessionPeriodSelect').value;
   const today = getOmanLocalDate();
   const key = `${today}_${selectedClass}_p${period}`;
   const sd = db.attendance[key] || { teacher: activeUser?.name || 'معلم', records: {} };
+  attendanceRenderedSnapshot = attendanceSessionSnapshot(key);
   currentAttendanceRecord = sd.records ? { ...sd.records } : {};
   attendanceDirty = false; attendanceUndoStack = [];
   const tl = escapeHtml(sd.teacher || 'معلم');

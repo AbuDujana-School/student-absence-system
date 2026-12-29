@@ -104,3 +104,44 @@ test('clicking the effective existing status does not dirty the record or cause 
   assert.equal(ctx.attendanceUndoStack.length,1);
   await run();assert.equal(calls.cloud,1);
 });
+
+function cleanRefreshFixture(){
+  const nodes={attendanceView:{classList:{contains:()=>false}},sessionPeriodSelect:{value:'1'},
+    saveSessionBtn:{disabled:false},unsavedStatusIndicator:{textContent:''}};
+  const calls={load:0,filter:0};
+  const ctx={activeUser:{name:'Synthetic Teacher'},selectedClass:'9/1',attendanceDirty:false,
+    cloudSaveInProgress:false,db:{attendance:{[key]:old},students:{'9/1':['Synthetic Student']}},
+    hasPendingOfflineRecordChanges:()=>false,getOmanLocalDate:()=> '2026-12-29',
+    document:{getElementById:id=>nodes[id]},filterStudentList:id=>{assert.equal(id,'studentsListContainer');calls.filter++;},
+    loadSessionAttendance:()=>{calls.load++;vm.runInContext('attendanceRenderedSnapshot = attendanceSessionSnapshot("'+key+'")',ctx);}
+  };
+  const a=source.indexOf('let attendanceRenderedSnapshot'),b=source.indexOf('function loadSessionAttendance()',a);
+  assert.ok(a>=0&&b>a);vm.createContext(ctx);vm.runInContext(source.slice(a,b),ctx);
+  vm.runInContext('attendanceRenderedSnapshot = attendanceSessionSnapshot("'+key+'")',ctx);
+  return {ctx,calls,nodes,run:()=>ctx.refreshCleanAttendanceSession()};
+}
+test('remote attendance update or deletion refreshes the clean visible sheet once without a DB request',()=>{
+  const {ctx,calls,nodes,run}=cleanRefreshFixture();
+  run();assert.equal(calls.load,0);
+  ctx.db.attendance[key]={...old,records:{'Synthetic Student':'absent'}};run();run();
+  assert.deepEqual(calls,{load:1,filter:1});assert.equal(nodes.unsavedStatusIndicator.textContent,'تم التحديث');
+  delete ctx.db.attendance[key];run();assert.equal(calls.load,2);
+  assert.equal(nodes.unsavedStatusIndicator.textContent,'جاهز للحفظ');
+});
+test('remote updates never overwrite dirty, pending, saving or hidden attendance sheets',()=>{
+  for(const block of [
+    f=>f.ctx.attendanceDirty=true,
+    f=>f.ctx.hasPendingOfflineRecordChanges=()=>true,
+    f=>f.ctx.cloudSaveInProgress=true,
+    f=>f.nodes.saveSessionBtn.disabled=true,
+    f=>f.nodes.attendanceView.classList.contains=()=>true
+  ]){
+    const f=cleanRefreshFixture();f.ctx.db.attendance[key]={...old,records:{'Synthetic Student':'late'}};
+    block(f);f.run();assert.deepEqual(f.calls,{load:0,filter:0});
+  }
+});
+test('roster changes refresh the same clean sheet while unrelated class changes do not',()=>{
+  const {ctx,calls,run}=cleanRefreshFixture();
+  ctx.db.students['10/1']=['Other Synthetic Student'];run();assert.equal(calls.load,0);
+  ctx.db.students['9/1'].push('New Synthetic Student');run();assert.equal(calls.load,1);
+});
