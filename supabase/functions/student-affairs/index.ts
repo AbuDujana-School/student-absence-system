@@ -1256,6 +1256,20 @@ async function handle(req: Request) {
     }
   }
 
+  if (body?.action === "admin_comprehensive_absence_report_authorize") {
+    try {
+      const session = await readAuthorizedAppSession(req.headers.get("authorization"));
+      if (!session) return reply(401, { error: "انتهت الجلسة. أعد تسجيل الدخول." });
+      if (!hasComprehensiveAbsenceReportAccess(session.principal)) {
+        return reply(403, { error: "لا تملك صلاحية تقرير الغياب الشامل." });
+      }
+      return reply(200, { ok: true });
+    } catch (error) {
+      console.error("Comprehensive absence report authorization check failed:", error instanceof Error ? error.message : "unknown");
+      return reply(500, { error: "تعذر التحقق من صلاحية تقرير الغياب الشامل." });
+    }
+  }
+
   if (body?.action === "admin_comprehensive_absence_report_range") {
     try {
       const session = await readAuthorizedAppSession(req.headers.get("authorization"));
