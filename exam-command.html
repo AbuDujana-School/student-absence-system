@@ -6306,22 +6306,141 @@
         showToast(reason,'error');
         return {ok:false,reason,releaseUnresolved:release.unresolved || [],failureStage:'release-validation'};
       }
+      const collectOfficialBaselineViolations = () => {
+        const officialSnapshot = examDistributionWorkspace.officialSnapshot;
+        const officialRows = Array.isArray(officialSnapshot?.assignments)
+          ? officialSnapshot.assignments : [];
+        const officialByUid = new Map(officialRows.map(row => [String(row?.uid || ''),row]));
+        const teachersById = new Map(roster.map(person => [String(person?.id || ''),person]));
+        if (officialByUid.size !== expected.size ||
+            [...expected].some(uid => !officialByUid.has(uid))) return null;
+        const resolveOfficialSeat = (row, side) => {
+          const embedded = row?.[side];
+          if (embedded && typeof embedded === 'object' && !Array.isArray(embedded)) return {...embedded};
+          const manual = row?.[side + 'Manual'];
+          if (manual && typeof manual === 'object' && !Array.isArray(manual)) {
+            return {...manual,externalManual:true};
+          }
+          const id = String(row?.[side + 'Id'] || '').trim();
+          if (!id) return null;
+          if (id.startsWith('external:')) return null;
+          const teacher = teachersById.get(id);
+          return teacher ? {...teacher} : null;
+        };
+        const baselineCommittees = active.map(committee => {
+          const row = officialByUid.get(String(committee.uid));
+          if (!row) return null;
+          const inv1 = resolveOfficialSeat(row,'inv1');
+          const inv2 = resolveOfficialSeat(row,'inv2');
+          const hasOfficialFirstSeat = !!(row.inv1Id || row.inv1?.id || row.inv1Manual);
+          const hasOfficialSecondSeat = !!(row.inv2Id || row.inv2?.id || row.inv2Manual);
+          if ((hasOfficialFirstSeat && !inv1) || (hasOfficialSecondSeat && !inv2)) return null;
+          return {...committee,...row,inv1,inv2};
+        });
+        if (baselineCommittees.some(row => !row)) return null;
+
+        const savedState = {
+          assignments:state.assignments,
+          lockedCommittees:state.lockedCommittees,
+          specialCommittee:state.specialCommittee,
+          reserveTeacherAssignments:state.reserveTeacherAssignments,
+          floorMonitorAssignments:state.floorMonitorAssignments,
+          floorMonitorSubjectLabels:state.floorMonitorSubjectLabels
+        };
+        const officialLedgers = getOfficialExamIndependentLedgers();
+        try {
+          // Re-run the exact same guards against the last official snapshot.
+          // This isolates pre-existing issues from anything introduced by this
+          // edit without relaxing a rule for the changed committee.
+          state.assignments = baselineCommittees;
+          state.lockedCommittees = cloneExamSnapshot(officialSnapshot.lockedCommittees || {});
+          state.specialCommittee = cloneExamSnapshot(officialSnapshot.specialCommittee || {});
+          state.reserveTeacherAssignments = cloneExamSnapshot(officialLedgers.reserveTeacherAssignments || []);
+          state.floorMonitorAssignments = cloneExamSnapshot(officialLedgers.floorMonitorAssignments || []);
+          state.floorMonitorSubjectLabels = cloneExamSnapshot(officialLedgers.floorMonitorSubjectLabels || {});
+          const scheduleResult = ConstraintValidator.validateSchedule(
+            baselineCommittees,release.releaseMap,{allowPageSignatureExceptions:true}
+          );
+          return {
+            schedule:Array.isArray(scheduleResult?.violations) ? scheduleResult.violations : [],
+            floor:getFloorMonitorApprovalViolations(baselineCommittees,active,release.releaseMap,true),
+            interactive:getInteractiveAssignmentApprovalViolations(baselineCommittees,active,release.releaseMap,true)
+          };
+        } catch (error) {
+          console.warn('Official baseline validation could not be completed; daily approval remains fail-closed.');
+          return null;
+        } finally {
+          state.assignments = savedState.assignments;
+          state.lockedCommittees = savedState.lockedCommittees;
+          state.specialCommittee = savedState.specialCommittee;
+          state.reserveTeacherAssignments = savedState.reserveTeacherAssignments;
+          state.floorMonitorAssignments = savedState.floorMonitorAssignments;
+          state.floorMonitorSubjectLabels = savedState.floorMonitorSubjectLabels;
+        }
+      };
+      const onlyNewApprovalViolations = (current, baseline) => {
+        const remaining = new Map();
+        (Array.isArray(baseline) ? baseline : []).forEach(message => {
+          const key = String(message || '');
+          remaining.set(key,(remaining.get(key) || 0) + 1);
+        });
+        return (Array.isArray(current) ? current : []).filter(message => {
+          const key = String(message || '');
+          const count = remaining.get(key) || 0;
+          if (count > 0) {
+            remaining.set(key,count - 1);
+            return false;
+          }
+          return true;
+        });
+      };
       const validation=ConstraintValidator.validateSchedule(committees,release.releaseMap,{
         allowPageSignatureExceptions:true
       });
-      if(!validation.ok){
-        const reason=(validation.violations || []).slice(0,6).join('؛ ') || 'فشل فحص تعارضات التشكيلة.';
+      const independentFloorViolations =
+        getFloorMonitorApprovalViolations(committees,active,release.releaseMap,true);
+      const independentInteractiveViolations =
+        getInteractiveAssignmentApprovalViolations(committees,active,release.releaseMap,true);
+      const needsBaselineComparison = !validation.ok ||
+        independentFloorViolations.length > 0 || independentInteractiveViolations.length > 0;
+      const officialBaseline = needsBaselineComparison ? collectOfficialBaselineViolations() : null;
+      if (needsBaselineComparison && !officialBaseline) {
+        const reason = 'تعذر مقارنة المخالفات الحالية بالنسخة الرسمية السابقة؛ أوقفنا الاعتماد دون تغيير التوزيع.';
         showToast(reason,'error');
-        return {ok:false,reason,validation,failureStage:'schedule-validation'};
+        return {ok:false,reason,failureStage:'official-baseline-validation'};
       }
+      const newScheduleViolations = onlyNewApprovalViolations(
+        validation.violations,officialBaseline?.schedule || []
+      );
+      if(newScheduleViolations.length){
+        const reason=newScheduleViolations.slice(0,6).join('؛ ') || 'فشل فحص تعارضات التشكيلة.';
+        showToast(reason,'error');
+        return {
+          ok:false,reason,
+          validation:{...validation,ok:false,violations:newScheduleViolations},
+          failureStage:'schedule-validation',
+          ignoredPreExistingViolationCount:validation.violations.length-newScheduleViolations.length
+        };
+      }
+      const newIndependentFloorViolations = onlyNewApprovalViolations(
+        independentFloorViolations,officialBaseline?.floor || []
+      );
+      const newIndependentInteractiveViolations = onlyNewApprovalViolations(
+        independentInteractiveViolations,officialBaseline?.interactive || []
+      );
       const independentAssignmentViolations = [
-        ...getFloorMonitorApprovalViolations(committees, active, release.releaseMap, true),
-        ...getInteractiveAssignmentApprovalViolations(committees, active, release.releaseMap, true)
+        ...newIndependentFloorViolations,
+        ...newIndependentInteractiveViolations
       ];
       if(independentAssignmentViolations.length){
         const reason=[...new Set(independentAssignmentViolations)].slice(0,6).join('؛ ');
         showToast(reason,'error');
-        return {ok:false,reason,failureStage:'independent-duty-validation'};
+        return {
+          ok:false,reason,failureStage:'independent-duty-validation',
+          ignoredPreExistingViolationCount:
+            (independentFloorViolations.length+independentInteractiveViolations.length)-
+            independentAssignmentViolations.length
+        };
       }
       const officialAssignments = Array.isArray(examDistributionWorkspace.officialSnapshot?.assignments)
         ? examDistributionWorkspace.officialSnapshot.assignments : [];
