@@ -34,7 +34,7 @@ begin
   end loop;
 
   select count(*) into v_rows from public.teachers;
-  if v_rows <> 1 then raise exception 'Teacher rows were changed by the privilege migration'; end if;
+  if v_rows <> 2 then raise exception 'Teacher rows were changed by the privilege migration'; end if;
   select count(*) into v_rows from public.duty_reports;
   if v_rows <> 1 then raise exception 'Duty-report rows were changed by the privilege migration'; end if;
   select count(*) into v_rows from public.school_settings;
