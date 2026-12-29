@@ -26,6 +26,14 @@ assert.doesNotMatch(saveBlock, /sb\s*\.\s*from\s*\(\s*["']school_settings["']\s*
 const pinAction = html.slice(html.indexOf("async function saveNewAdminPin()"), html.indexOf("async function executeFullReset()", html.indexOf("async function saveNewAdminPin()")));
 assert.ok(pinAction.includes("action: 'admin_rotate_pin'"), "PIN rotation must use the dedicated server-side action");
 
+const selfPinStart = html.indexOf("async function submitNewTeacherPin()");
+const selfPinEnd = html.indexOf("\n\n/* ============ Navigation", selfPinStart);
+assert.ok(selfPinStart >= 0 && selfPinEnd > selfPinStart, "Normal teacher PIN change handler must exist");
+const selfPin = html.slice(selfPinStart, selfPinEnd);
+assert.ok(selfPin.includes("action: 'teacher_change_own_pin'"), "Normal teacher PIN change must use the verified self-service action");
+assert.equal(selfPin.includes("dirtySets.teachers.add"), false, "Normal teacher PIN change must not enqueue a generic teacher-profile write");
+assert.equal(selfPin.includes("saveSystemDataToCloud"), false, "Normal teacher PIN change must not use generic school-data sync");
+
 const forcedTeacherStart = html.indexOf("async function submitForcedPinChange()");
 const forcedTeacherEnd = html.indexOf("async function submitForcedAdminPinChange()", forcedTeacherStart);
 assert.ok(forcedTeacherStart >= 0 && forcedTeacherEnd > forcedTeacherStart, "Forced teacher PIN handler must exist");
