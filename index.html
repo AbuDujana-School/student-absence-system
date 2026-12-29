@@ -11300,20 +11300,66 @@ function _performLogout() {
 function openChangePinModal() { document.getElementById('currentPinCheck').value = ''; document.getElementById('newPinInput').value = ''; document.getElementById('changePinError').classList.add('hidden'); document.getElementById('changePinModal').classList.remove('hidden'); }
 function closeChangePinModal() { document.getElementById('changePinModal').classList.add('hidden'); }
 async function submitNewTeacherPin() {
-  const currentPin = document.getElementById('currentPinCheck').value.trim(), newPin = document.getElementById('newPinInput').value.trim();
-  const errorEl = document.getElementById('changePinError'); errorEl.classList.add('hidden');
+  const currentPin = document.getElementById('currentPinCheck').value.trim();
+  const newPin = document.getElementById('newPinInput').value.trim();
+  const errorEl = document.getElementById('changePinError');
+  errorEl.classList.add('hidden');
+  if (!activeUser || activeUser.type !== 'teacher') {
+    errorEl.textContent = 'تغيير الرمز متاح لصاحب حساب المعلم فقط.';
+    errorEl.classList.remove('hidden');
+    return;
+  }
   const teacher = db.teachers.find(t => t.name === activeUser.name);
   if (!teacher) { errorEl.textContent = 'لم يتم العثور على حسابك.'; errorEl.classList.remove('hidden'); return; }
-  if (!await verifyPinAgainstRecord(currentPin, { hash: teacher.pin_hash, salt: teacher.pin_salt })) { errorEl.textContent = 'الرمز الحالي غير صحيح!'; errorEl.classList.remove('hidden'); return; }
-  if (!newPin || newPin.length < 4) { errorEl.textContent = 'الرمز الجديد 4 أرقام على الأقل!'; errorEl.classList.remove('hidden'); return; }
+  if (!await verifyPinAgainstRecord(currentPin, { hash: teacher.pin_hash, salt: teacher.pin_salt })) {
+    errorEl.textContent = 'الرمز الحالي غير صحيح!';
+    errorEl.classList.remove('hidden');
+    return;
+  }
+  if (!/^[0-9]{4,10}$/.test(newPin)) {
+    errorEl.textContent = 'الرمز الجديد من 4 إلى 10 أرقام.';
+    errorEl.classList.remove('hidden');
+    return;
+  }
+  if (newPin === currentPin) {
+    errorEl.textContent = 'اختر رمزاً جديداً مختلفاً عن الرمز الحالي.';
+    errorEl.classList.remove('hidden');
+    return;
+  }
   if (await isPinTaken(newPin, activeUser.name)) { errorEl.textContent = 'هذا الرمز مستخدم.'; errorEl.classList.remove('hidden'); return; }
-  const rec = await createPinRecord(newPin);
-  teacher.pin_hash = rec.hash; teacher.pin_salt = rec.salt;
-  dirtySets.teachers.add(teacher.name);
-  const success = await saveSystemDataToCloud();
-  try { const ss = await deriveSessionSecret(newPin, rec.salt); await createSignedSession(activeUser.name, activeUser.type, ss); } catch(e) {}
-  closeChangePinModal();
-  showToast(success ? 'تم تغيير الرمز!' : 'تم محلياً.', success ? 'success' : 'info');
+  const button = document.querySelector('#changePinModal button[onclick="submitNewTeacherPin()"]');
+  const oldHtml = button?.innerHTML || '';
+  if (button) { button.disabled = true; button.innerHTML = '<i class="fa-solid fa-spinner fa-spin ml-1"></i> جارٍ تغيير الرمز بأمان...'; }
+  try {
+    const rec = await createPinRecord(newPin);
+    const token = appAuthSession?.token || readAppAuthToken();
+    if (!token) throw new Error('انتهت جلسة الدخول الآمنة. أعد تسجيل الدخول.');
+    const result = await appAuthRequest({
+      action: 'teacher_change_own_pin',
+      current_pin: currentPin,
+      new_pin: newPin,
+      pin_hash: rec.hash,
+      pin_salt: rec.salt
+    }, token);
+    if (result?.ok !== true) throw new Error(result?.error || 'لم يؤكد الخادم تغيير رمز المعلم.');
+
+    teacher.pin_hash = rec.hash;
+    teacher.pin_salt = rec.salt;
+    teacher.mustChangePin = false;
+    if (teacher.permissions && typeof teacher.permissions === 'object') delete teacher.permissions.mustChangePin;
+    dirtySets.teachers.delete(teacher.name);
+    saveToLocalStorageSafe();
+    await persistOfflineState();
+    closeChangePinModal();
+    showToast('تم تغيير الرمز وإبطال الجلسات السابقة. سجّل الدخول بالرمز الجديد.', 'success');
+    _performLogout();
+    setTimeout(() => window.location.reload(), 300);
+  } catch (error) {
+    errorEl.textContent = error?.message || 'تعذر تغيير الرمز. لم يتم اعتماد التغيير.';
+    errorEl.classList.remove('hidden');
+  } finally {
+    if (button) { button.disabled = false; button.innerHTML = oldHtml; }
+  }
 }
 
 /* ============ Navigation ============ */
