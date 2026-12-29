@@ -28380,3 +28380,105 @@ for (const persists of [true,false]) {
     await reopened.close();
   });
 }
+
+for (const persists of [true]) {
+  test("daily signature viewer swap plus registered and manual reserve and floor additions " + (persists ? "survives server reload" : "rejects false save acknowledgement"), async ({page}) => {
+    test.setTimeout(120000);
+    const payload = buildDutySwapFixture();
+    // Print projection collapses display whitespace; retain the directory names unchanged.
+    payload.teachers.omani.find(t=>t.id==="duty-swap-teacher-1").name="معلم   تبديل 1";
+    payload.teachers.omani.find(t=>t.id==="duty-swap-teacher-3").name="معلم\u00a0تبديل 3";
+    payload.examStages[0].sections=2;
+    payload.examStages[0].committeeNumbers=[1,2];
+    payload.examSchedule=payload.examSchedule.slice(0,1);
+    payload.monitorCountByStageDate={"grade9|2026/12/20":1};
+    payload.distributionDirty=false;
+    payload.distributionVersion=12;
+    payload.assignments=[
+      {uid:"duty-day-one_c1",inv1Id:"duty-swap-teacher-1",inv2Id:null},
+      {uid:"duty-day-one_c2",inv1Id:"duty-swap-teacher-3",inv2Id:null}
+    ];
+    const calls=await openExam(page,{role:"admin",payload,workspaceMode:false,url:APP_URL+"?mode=viewer",acknowledgeWithoutOfficialCommit:!persists});
+    await expectExamBootComplete(page);
+    async function openDaily() {
+      await page.locator("#exam-viewer-print-center-button").click();
+      await page.locator("#official-print-date-mode").selectOption("single");
+      await page.evaluate(()=>window.ExamOfficialPrintCenter.refreshDateOptions());
+      await page.locator('[data-wa-date="2026/12/20"]').click();
+      const opening=page.waitForEvent("popup");
+      await page.locator('[data-official-preview-kind="signature"]').click();
+      return opening;
+    }
+    const popup=await openDaily();
+    const first=popup.locator('[data-sig-field="committee1"][data-sig-sheet="0"][data-sig-index="0"]');
+    const second=popup.locator('[data-sig-field="committee1"][data-sig-sheet="0"][data-sig-index="1"]');
+    await expect(first).toHaveText("معلم تبديل 1");
+    await expect(second).toHaveText("معلم تبديل 3");
+    await first.click();
+    await popup.locator("#signature-editor").locator("select[size]").selectOption("id:duty-swap-teacher-3");
+    await popup.locator("#signature-editor").getByRole("button",{name:"تطبيق",exact:true}).click();
+    await expect(first).toHaveText("معلم تبديل 3");
+    await expect(second).toHaveText("معلم تبديل 1");
+    const editor=popup.locator("#signature-editor");
+    const apply=()=>editor.getByRole("button",{name:"تطبيق",exact:true}).click();
+    await popup.getByRole("button",{name:"إضافة احتياط",exact:true}).click();
+    await apply();
+    await expect(editor.getByRole("alert")).toContainText("اختر اسم المعلم");
+    await editor.locator("select[size]").selectOption("id:duty-swap-teacher-6");
+    await apply();
+    await expect(popup.locator('[data-sig-field="reserve"]')).toHaveText("معلم تبديل 6");
+    await popup.getByRole("button",{name:"إضافة مراقب دور",exact:true}).click();
+    await editor.locator("select[size]").selectOption("id:duty-swap-teacher-7");
+    await apply();
+    await expect(popup.locator('[data-sig-field="floor"]')).toHaveText("معلم تبديل 7");
+    for(const [button,name,field] of [
+      ["إضافة احتياط","احتياط خارجي تجريبي","reserve"],
+      ["إضافة مراقب دور","مراقب دور خارجي تجريبي","floor"]
+    ]){
+      await popup.getByRole("button",{name:button,exact:true}).click();
+      await editor.locator("select[size]").selectOption("manual-option");
+      await editor.getByLabel("آخر — الاسم اليدوي").fill(name);
+      await apply();
+      await expect(popup.locator('[data-sig-field="'+field+'"]').last()).toHaveText(name);
+    }
+    popup.on("dialog",async dialog=>{
+      if(dialog.type()==="prompt") await dialog.accept("تبديل مراقبين");
+      else if(dialog.type()==="confirm") await dialog.accept();
+      else await dialog.dismiss();
+    });
+    const baseline=calls.length;
+    await popup.locator("#signature-approve-official").click();
+    if(!persists){
+      await expect(popup.locator("#signature-edit-status")).toContainText("لم نجد التعديلات في النسخة الرسمية",{timeout:30000});
+      await expect(popup.locator("#signature-approve-official")).not.toHaveText("تم الاعتماد رسمياً");
+      expect(await page.evaluate(()=>window.ExamDistributionWorkspace.activeMode)).toBe("edit");
+      await popup.close();
+      return;
+    }
+    await expect(popup.locator("#signature-approve-official")).toHaveText("تم الاعتماد رسمياً",{timeout:30000});
+    expect(calls.slice(baseline).some(call=>call.action==="get_state")).toBe(true);
+    await popup.close();
+    await page.reload({waitUntil:"domcontentloaded"});
+    await expectExamBootComplete(page);
+    const reopened=await openDaily();
+    await expect(reopened.locator('[data-sig-field="committee1"][data-sig-sheet="0"][data-sig-index="0"]')).toHaveText("معلم تبديل 3");
+    await expect(reopened.locator('[data-sig-field="committee1"][data-sig-sheet="0"][data-sig-index="1"]')).toHaveText("معلم تبديل 1");
+    await expect(reopened.locator('[data-sig-field="reserve"]')).toHaveText(["معلم تبديل 6","احتياط خارجي تجريبي"]);
+    await expect(reopened.locator('[data-sig-field="floor"]')).toHaveText(["معلم تبديل 7","مراقب دور خارجي تجريبي"]);
+    const stored=await page.evaluate(()=>window.ExamDistributionWorkspace.getOfficialIndependentLedgers());
+    expect(stored.reserveTeacherAssignments).toEqual(expect.arrayContaining([
+      expect.objectContaining({teacherId:"duty-swap-teacher-6",date:"2026/12/20",periodId:"1"}),
+      expect.objectContaining({teacherId:expect.stringMatching(/^manual-reserve:/),displayName:"احتياط خارجي تجريبي",manualOnly:true})
+    ]));
+    expect(stored.floorMonitorAssignments).toEqual(expect.arrayContaining([
+      expect.objectContaining({teacherId:"duty-swap-teacher-7",date:"2026/12/20",periodId:"1"}),
+      expect.objectContaining({teacherId:expect.stringMatching(/^manual-floor:/),displayName:"مراقب دور خارجي تجريبي",manualOnly:true})
+    ]));
+    // The independent manager remains read-only in the viewer outside this transaction.
+    expect(await page.evaluate(()=>({
+      reserve:window.ExamReserveManagerAPI.getContext().canOpen,
+      floor:window.ExamFloorMonitorManagerAPI.getContext().canOpen
+    }))).toEqual({reserve:false,floor:false});
+    await reopened.close();
+  });
+}
