@@ -311,6 +311,7 @@ Deno.test("only full administrators may submit validated teacher profile batches
   const delegated = { type: "teacher" as const, name: "Delegated", permissions: { admin: true } };
   const row = { name: "Teacher B", role: "teacher", permissions: { attendance: true }, pin_hash: "a".repeat(64), pin_salt: "b".repeat(32) };
   assertEquals(validateTeacherWriteRows([row]), [row]);
+  assertEquals(validateTeacherWriteRows([{ name: "Teacher C", role: "teacher", permissions: {} }]), null);
   assertEquals(validateTeacherWriteRows([{ ...row, pin_salt: undefined }]), null);
   assertEquals(validateTeacherWriteRows([{ ...row, permissions: { ...row.permissions, api_token: "secret" } }]), null);
   assertEquals(validateTeacherWriteRows([{ ...row, extra_field: true }]), null);
