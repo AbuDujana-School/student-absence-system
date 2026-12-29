@@ -202,7 +202,7 @@ test('unchanged manifest retries only the durable snapshot after a storage failu
   const dirty=Object.fromEntries(['classes','teachers','students','attendance','behaviors','duty_reports'].map(k=>[k,new Set()]));
   let pending=true,saved=false;
   const ctx={nextManifest:{attendance:1},changedTables:[],scopeRevisionChanged:false,cloudWritesBlockedByManifestFailure:true,
-    cloudDataLoadState:'loading',dirtySets:dirty,snapshotOwnerToken:'synthetic',console:{info(){}},
+    cloudDataLoadState:'loading',dirtySets:dirty,assertCloudLoadOwner(){},snapshotOwnerToken:'synthetic',console:{info(){}},
     applyPendingLocalDeletions(){},getPendingDeletes:()=>[],hasPendingAuthenticatedSnapshotPersistence:()=>pending,
     persistOfflineStateWithTimeout:async()=>{calls.persist++;return saved;},
     noteCloudSnapshotPersistence(v,token){assert.equal(token,'synthetic');calls.notes.push(v);pending=!v;},
@@ -244,4 +244,89 @@ test('failed checks and pending writes or local snapshot persistence bypass resu
 test('a scheduled resume belonging to an earlier login does not read under a new login',async()=>{
   const f=resumeFixture();f.resume();f.ctx.appAuthSession={token:'synthetic-b'};await f.flush();assert.equal(f.calls.read,0);
   f.resume();await f.flush();assert.equal(f.calls.read,1);
+});
+
+function cloudOwnerFixture({manifestChange=['attendance','behaviors'], stage, reject=false, delta=false}={}) {
+  const calls={manifest:0,tables:[],persist:0,status:[],merge:0,rollback:0};
+  const originalUser={type:'teacher',name:'Synthetic A'};
+  const nextUser={type:'teacher',name:'Synthetic B'};
+  const ctx={activeUser:originalUser,appAuthSession:{token:'owner-a'},localOnlySession:false,navigator:{onLine:true},
+    cloudDataLoadState:'ready',cloudWritesBlockedByManifestFailure:false,offlineSnapshotRestoredAtBoot:true,
+    readAppAuthToken:()=>ctx.appAuthSession?.token||'',ensureAppAuthSession:async()=>true,
+    performance:{now:()=>0},console:{info(){},warn(){},error(){}},
+    updateSyncStatus:(...args)=>calls.status.push(args),ensureOfflineSnapshotRestored:async()=>true,
+    loadDirtySetsFromLocal(){},captureDirtyLocalState:()=>({}),getChangedAppSyncTables:()=>manifestChange.slice(),
+    fetchAppSyncManifest:async()=>{calls.manifest++;if(stage==='manifest')await pause();return {attendance:2,behaviors:2,...(delta?{__sync:{delta_version:1,scope_revision:1}}:{})};},
+    fetchAppSyncDelta:async()=>{if(stage==='delta')await pause();throw new Error('unexpected unguarded delta');},
+    localStorageFallbackSnapshot:false,canAttemptAppSyncDelta:()=>true,hasAppSyncScopeRevisionChanged:()=>false,
+    getAppSyncDeltaPrincipalKey:()=> 'teacher-a',normalizeAppSyncDeltaState:()=>delta?{cursor:'1000:1000:',principal_key:'teacher-a',scope_fingerprint:'a'.repeat(64)}:null,lastLoadedCloudDeltaState:null,lastLoadedCloudManifest:{attendance:1},
+    APP_SYNC_TABLES:['classes','students','teachers','attendance','behaviors','school_settings','duty_reports'],
+    APP_SYNC_DELTA_TABLES:['attendance','behaviors'],APP_SYNC_DELTA_SCOPE_TABLES:['classes','students','teachers','attendance','behaviors'],
+    APP_SYNC_TABLES_TIMEOUT_MS:100,canReadAppDataGatewayTable:()=>false,withAppSyncTimeout:async p=>p,
+    fetchAllPaginated:async table=>{calls.tables.push(table);if(stage===table)await pause();return table==='attendance'?[{record_key:key,teacher_name:'Synthetic A',date_str:'2026-12-29',class_name:'9/1',period:1,records:{synthetic:'absent'},updated_at:'2026-12-29T10:00:00Z'}]:[];},
+    isGeneralAdminUser:()=>false,db:{classes:['9/1'],attendance:{local:{records:{synthetic:'late'}}},behaviors:{},students:{},teachers:[]},
+    applyPendingLocalDeletions(){},mergeDirtyLocalState(){calls.merge++;},getPendingDeletes:()=>[],
+    hasPendingAuthenticatedSnapshotPersistence:()=>stage==='unchanged-persist',
+    persistOfflineStateWithTimeout:async()=>{calls.persist++;if(stage==='unchanged-persist'||stage==='persist')await pause();return true;},
+    noteCloudSnapshotPersistence(){},saveToLocalStorageSafe(){return true;},
+    dirtySets:Object.fromEntries(['classes','teachers','students','attendance','behaviors','duty_reports'].map(k=>[k,new Set()])),
+    localStorage:{getItem(){calls.rollback++;return null;}}};
+  let enter,release;const entered=new Promise(r=>enter=r),released=new Promise(r=>release=r);
+  async function pause(){enter();await released;if(reject)throw new Error('obsolete failure');}
+  vm.createContext(ctx);vm.runInContext(extract('async function loadSystemDataFromCloud()','function syncValuesEqual'),ctx);
+  function switchAccount(){ctx.activeUser=nextUser;ctx.appAuthSession={token:'owner-b'};ctx.cloudDataLoadState='not-started';ctx.db.attendance={newAccount:{records:{synthetic:'present'}}};ctx.lastLoadedCloudManifest={attendance:99};}
+  return {ctx,calls,entered,release,switchAccount,run:()=>ctx.loadSystemDataFromCloud()};
+}
+test('old cloud response after new login never reads attendance, changes status or rolls back new data',async()=>{
+  for (const reject of [false,true]) {
+    const f=cloudOwnerFixture({stage:'manifest',reject});const result=f.run();await f.entered;f.switchAccount();
+    const statusCount=f.calls.status.length;f.release();assert.equal(await result,false);assert.deepEqual(f.calls.tables,[]);
+    assert.equal(f.calls.status.length,statusCount);assert.equal(f.calls.rollback,0);assert.equal(f.ctx.cloudDataLoadState,'not-started');
+    assert.equal(f.ctx.lastLoadedCloudManifest.attendance,99);assert.ok(f.ctx.db.attendance.newAccount);
+  }
+});
+test('switching accounts while attendance page is pending does not read behavior or apply stale records',async()=>{
+  const f=cloudOwnerFixture({stage:'attendance'});const result=f.run();await f.entered;f.switchAccount();f.release();
+  assert.equal(await result,false);assert.deepEqual(f.calls.tables,['attendance']);assert.equal(f.calls.merge,0);
+  assert.equal(f.calls.persist,0);assert.ok(f.ctx.db.attendance.newAccount);assert.equal(f.ctx.lastLoadedCloudManifest.attendance,99);
+});
+test('unchanged manifest persistence from an earlier login cannot report new session ready',async()=>{
+  const f=cloudOwnerFixture({stage:'unchanged-persist',manifestChange:[]});const result=f.run();await f.entered;f.switchAccount();
+  const statusCount=f.calls.status.length;f.release();assert.equal(await result,false);assert.equal(f.calls.status.length,statusCount);
+  assert.equal(f.ctx.cloudDataLoadState,'not-started');assert.equal(f.calls.rollback,0);
+});
+test('same login can still load and persist attendance; an actually revoked token fails without stale rollback',async()=>{
+  const f=cloudOwnerFixture();assert.equal(await f.run(),true);assert.equal(f.ctx.db.attendance[key].records.synthetic,'absent');
+  assert.deepEqual(f.calls.tables,['attendance','behaviors']);assert.equal(f.calls.persist,1);assert.equal(f.ctx.cloudDataLoadState,'ready');
+  const expired=cloudOwnerFixture({stage:'attendance',reject:true});const result=expired.run();await expired.entered;
+  expired.ctx.appAuthSession=null;expired.release();assert.equal(await result,false);assert.equal(expired.ctx.cloudDataLoadState,'failed');
+  assert.equal(expired.calls.rollback,0);assert.ok(expired.ctx.db.attendance.local);
+});
+test('paginated attendance gateway stops after first returned page when token changes',async()=>{
+  const calls=[];const ctx={activeUser:{type:'teacher'},appAuthSession:{token:'a'},APP_SYNC_TABLES:['attendance'],
+    readAppAuthToken:()=>ctx.appAuthSession?.token||'',isGeneralAdminUser:()=>false,isAdminRecordsCenterScopedAccess:()=>false,
+    appAuthRequest:async(body,token)=>{calls.push([body.offset,token]);ctx.appAuthSession={token:'b'};return {rows:[{record_key:key}],next_offset:500};},
+    console:{info(){}}};
+  vm.createContext(ctx);vm.runInContext(extract('const APP_DATA_GATEWAY_READ_TABLES =','function openOfflineDatabase'),ctx);
+  await assert.rejects(ctx.fetchAllPaginated('attendance'),e=>e.code==='APP_SYNC_OWNER_CHANGED');
+  assert.deepEqual(calls,[[0,'a']]);
+});
+test('late secure session validation cannot restore a previous account or clear the new token',async()=>{
+  for(const fail of [false,true]){
+    let release, entered;const ready=new Promise(r=>entered=r),hold=new Promise(r=>release=r);
+    const ctx={activeUser:{type:'teacher',name:'A'},appAuthSession:null,localOnlySession:false,storedToken:'old',
+      hasUnexpiredAppAuthSession:()=>false,readAppAuthToken:()=>ctx.appAuthSession?.token||ctx.storedToken,
+      clearAppAuthSession(){ctx.appAuthSession=null;ctx.storedToken='';},console:{warn(){}},
+      appAuthRequest:async()=>{entered();await hold;if(fail)throw Object.assign(new Error('expired'),{status:401});return {principal:{type:'teacher',name:'A'},expires_at:'2099-01-01T00:00:00Z'};}};
+    vm.createContext(ctx);vm.runInContext(extract('async function ensureAppAuthSession()','async function revokeAppAuthSession()'),ctx);
+    const pending=ctx.ensureAppAuthSession();await ready;
+    ctx.appAuthSession={token:'new'};ctx.activeUser={type:'teacher',name:'B'};release();
+    assert.equal(await pending,false);assert.equal(ctx.appAuthSession.token,'new');assert.equal(ctx.activeUser.name,'B');
+  }
+});
+
+test('obsolete differential response cannot trigger the fallback full history refresh',async()=>{
+  const f=cloudOwnerFixture({stage:'delta',delta:true,reject:true});const result=f.run();await f.entered;f.switchAccount();f.release();
+  assert.equal(await result,false);assert.deepEqual(f.calls.tables,[]);assert.equal(f.calls.persist,0);
+  assert.equal(f.ctx.lastLoadedCloudManifest.attendance,99);assert.ok(f.ctx.db.attendance.newAccount);
 });

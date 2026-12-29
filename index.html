@@ -6539,6 +6539,7 @@ async function ensureAppAuthSession() {
     // Re-validate it with the server before treating a missing in-memory
     // session object as a logout; never infer validity from the token shape.
     const result = await appAuthRequest({ action: "app_session" }, token);
+    if (readAppAuthToken() !== token || !activeUser) return false;
     const principal = result?.principal;
     const expiresAt = result?.expires_at;
     if (!principal?.type || !principal?.name ||
@@ -6552,7 +6553,7 @@ async function ensureAppAuthSession() {
     localOnlySession = false;
     return true;
   } catch (error) {
-    if (error?.status === 401 || error?.status === 403) clearAppAuthSession();
+    if (readAppAuthToken() === token && (error?.status === 401 || error?.status === 403)) clearAppAuthSession();
     console.warn("Unable to restore the verified application session before cloud sync.", error);
     return false;
   }
@@ -8142,8 +8143,8 @@ async function clearStudentDeleteIntents(className, studentNames = null) {
   }
   return true;
 }
-async function clearCompletedStudentDeleteIntentsFromCloud(serverStudents) {
-  if (!Array.isArray(serverStudents)) return 0;
+async function clearCompletedStudentDeleteIntentsFromCloud(serverStudents, isCurrent = () => true) {
+  if (!isCurrent() || !Array.isArray(serverStudents)) return 0;
   const serverMemberships = new Set(serverStudents.map(row =>
     String(row?.class_name || '').trim() + '\u001f' + String(row?.student_name || '').trim()
   ));
@@ -8159,6 +8160,7 @@ async function clearCompletedStudentDeleteIntentsFromCloud(serverStudents) {
   if (!removed) return 0;
   const localSaved = setPendingDeletes(next);
   const durableSaved = await persistOfflineState();
+  if (!isCurrent()) return 0;
   if (!localSaved && !durableSaved) {
     setPendingDeletes(previous);
     await persistOfflineState();
@@ -8446,7 +8448,15 @@ async function fetchAllPaginated(tableName, selectCols = '*', pageSize = 1000) {
     const allRows = [];
     const gatewayPageSize = Math.min(500, Number.isInteger(pageSize) && pageSize > 0 ? pageSize : 500);
     let offset = 0;
+    const assertPageOwner = () => {
+      if ((appAuthSession?.token || readAppAuthToken()) !== token) {
+        const error = new Error("تغيرت جلسة الدخول أثناء قراءة بيانات المدرسة.");
+        error.code = "APP_SYNC_OWNER_CHANGED";
+        throw error;
+      }
+    };
     while (true) {
+      assertPageOwner();
       const result = await appAuthRequest({
         action: "app_data_gateway_read",
         table: tableName,
@@ -8455,6 +8465,7 @@ async function fetchAllPaginated(tableName, selectCols = '*', pageSize = 1000) {
         ...(adminRecordsCenterRead ? { admin_records_center: true } : {}),
         ...(tableName === "teachers" && canReadTeacherDirectory(activeUser) ? { teacher_directory: true } : {})
       }, token);
+      assertPageOwner();
       if (!Array.isArray(result?.rows)) throw new Error("استجابة بوابة قراءة بيانات المدرسة غير صالحة.");
       allRows.push(...result.rows);
       if (result.next_offset === null || result.next_offset === undefined) break;
@@ -8923,10 +8934,12 @@ async function refreshCloudDataSilently() {
   if (localOnlySession || cloudRefreshInProgress || cloudSaveInProgress || !navigator.onLine || !activeUser ||
       document.hidden || cloudDataLoadState !== 'ready' || attendanceDirty || behaviorDirty ||
       hasPendingOfflineRecordChanges()) return false;
+  const ownerToken = readAppAuthToken();
   cloudRefreshInProgress = true;
   try {
     const success = await loadSystemDataFromCloud();
-    if (success && activeUser) refreshCloudDependentViews();
+    if (readAppAuthToken() !== ownerToken || !activeUser) return false;
+    if (success) refreshCloudDependentViews();
     return success;
   } finally {
     cloudRefreshInProgress = false;
@@ -9658,15 +9671,41 @@ async function loadSystemDataFromCloud() {
     updateSyncStatus(false, 'وضع محلي فقط؛ أعد تسجيل الدخول الآمن قبل الاتصال ببيانات المدرسة');
     return false;
   }
+  const requestedOwnerToken = readAppAuthToken();
+  const requestedOwnerUser = activeUser;
   console.info("[AUTH_TRACE] cloud-sync:auth-check-start");
   if (navigator.onLine && !await ensureAppAuthSession()) {
+    if (!activeUser || localOnlySession ||
+        (readAppAuthToken() !== requestedOwnerToken &&
+          (readAppAuthToken() || activeUser !== requestedOwnerUser))) return false;
     console.info("[AUTH_TRACE] cloud-sync:auth-check-done", { cloudAuthReady: false });
     cloudDataLoadState = 'failed';
     updateSyncStatus(false, 'انتهت جلسة الدخول الآمنة أو لم تُوثّق؛ أعد تسجيل الدخول لمزامنة بيانات المدرسة');
     return false;
   }
   console.info("[AUTH_TRACE] cloud-sync:auth-check-done", { cloudAuthReady: true });
-  const snapshotOwnerToken = appAuthSession?.token;
+  const snapshotOwnerToken = appAuthSession?.token || readAppAuthToken();
+  const snapshotOwnerUser = activeUser;
+  const ownsCloudLoad = () => !!snapshotOwnerToken && !!activeUser && !localOnlySession &&
+    readAppAuthToken() === snapshotOwnerToken;
+  const assertCloudLoadOwner = () => {
+    if (!ownsCloudLoad()) {
+      const error = new Error("تغيرت جلسة الدخول أثناء مزامنة بيانات المدرسة.");
+      error.code = "APP_SYNC_OWNER_CHANGED";
+      throw error;
+    }
+  };
+  const stopObsoleteCloudLoad = () => {
+    // An expired token with the original UI still active must not leave that
+    // session stuck in "loading". Never touch a replacement session.
+    if (!readAppAuthToken() && !localOnlySession && activeUser === snapshotOwnerUser) {
+      cloudDataLoadState = 'failed';
+      cloudWritesBlockedByManifestFailure = true;
+      updateSyncStatus(false, 'انتهت جلسة الدخول الآمنة؛ أعد تسجيل الدخول للمزامنة');
+    }
+    return false;
+  };
+  if (!ownsCloudLoad() || requestedOwnerToken !== snapshotOwnerToken) return false;
   cloudDataLoadState = 'loading';
   console.info("[AUTH_TRACE] cloud-sync:status-local-start");
   updateSyncStatus(false, "جارِ استعادة البيانات المحلية...");
@@ -9678,6 +9717,7 @@ async function loadSystemDataFromCloud() {
   // restoration when boot could not obtain a usable local snapshot.
   console.info("[AUTH_TRACE] cloud-sync:offline-restore-start");
   const offlineSnapshotAvailable = await ensureOfflineSnapshotRestored();
+  if (!ownsCloudLoad()) return stopObsoleteCloudLoad();
   console.info("[AUTH_TRACE] cloud-sync:offline-restore-done", { offlineSnapshotAvailable });
   offlineSnapshotRestoredAtBoot = offlineSnapshotAvailable;
   console.info("[AUTH_TRACE] cloud-sync:dirty-sets-start");
@@ -9704,10 +9744,12 @@ async function loadSystemDataFromCloud() {
     try {
       const manifestStartedAt = performance.now();
       nextManifest = await fetchAppSyncManifest();
+      assertCloudLoadOwner();
       console.info("[AUTH_TRACE] cloud-sync:manifest-stage-done", {
         elapsedMs: Math.round(performance.now() - manifestStartedAt)
       });
     } catch (manifestError) {
+      assertCloudLoadOwner();
       // A transient manifest/network failure must not fan out into seven full-table
       // downloads on every 60-second refresh. Keep a trusted local snapshot and retry
       // the lightweight manifest on the next refresh. Only a missing RPC keeps the
@@ -9766,12 +9808,14 @@ async function loadSystemDataFromCloud() {
     if (deltaNeedsBootstrap) {
       try {
         const baseline = await fetchAppSyncDelta(null);
+        assertCloudLoadOwner();
         if (!baseline.reset_required) throw new Error("Delta bootstrap did not request a full baseline.");
         deltaBaseline = {
           cursor: baseline.cursor,
           scope_fingerprint: baseline.scope_fingerprint
         };
         nextManifest = await fetchAppSyncManifest();
+        assertCloudLoadOwner();
         if (nextManifest?.__sync?.delta_version !== 1) {
           throw new Error("The manifest no longer advertises the expected delta protocol.");
         }
@@ -9783,6 +9827,7 @@ async function loadSystemDataFromCloud() {
           principalChanged: !!savedDeltaState && savedDeltaState.principal_key !== currentDeltaPrincipalKey
         });
       } catch (deltaError) {
+        assertCloudLoadOwner();
         if (deltaError?.status === 401 || deltaError?.status === 403) throw deltaError;
         deferAppSyncDeltaRetry(deltaError, snapshotOwnerToken);
         lastLoadedCloudDeltaState = null;
@@ -9803,6 +9848,7 @@ async function loadSystemDataFromCloud() {
           savedDeltaState.cursor,
           savedDeltaState.scope_fingerprint
         );
+        assertCloudLoadOwner();
         if (deltaResponse.reset_required) {
           const resetReason = deltaResponse.reason || 'cursor_reset';
           deltaBaseline = {
@@ -9823,6 +9869,7 @@ async function loadSystemDataFromCloud() {
           }
         }
       } catch (deltaError) {
+        assertCloudLoadOwner();
         if (deltaError?.status === 401 || deltaError?.status === 403) throw deltaError;
         if (deltaError?.status === 409) {
           // The server rejected a cursor from a previous scope. Establish a new
@@ -9830,12 +9877,14 @@ async function loadSystemDataFromCloud() {
           // metadata before accepting any new cursor.
           try {
             const baseline = await fetchAppSyncDelta(null);
+            assertCloudLoadOwner();
             if (!baseline.reset_required) throw new Error("Delta scope reset did not request a full baseline.");
             deltaBaseline = {
               cursor: baseline.cursor,
               scope_fingerprint: baseline.scope_fingerprint
             };
             nextManifest = await fetchAppSyncManifest();
+            assertCloudLoadOwner();
             if (nextManifest?.__sync?.delta_version !== 1) {
               throw new Error("The manifest no longer advertises the expected delta protocol.");
             }
@@ -9846,6 +9895,7 @@ async function loadSystemDataFromCloud() {
             deltaResponse = null;
             console.info('[APP_SYNC_DELTA] scope-change-reconciliation-required');
           } catch (baselineError) {
+            assertCloudLoadOwner();
             if (baselineError?.status === 401 || baselineError?.status === 403) throw baselineError;
             deferAppSyncDeltaRetry(baselineError, snapshotOwnerToken);
             lastLoadedCloudDeltaState = null;
@@ -9870,6 +9920,7 @@ async function loadSystemDataFromCloud() {
       }
     }
 
+    assertCloudLoadOwner();
     const fullSync = changedTables.length === APP_SYNC_TABLES.length;
 
     if (nextManifest && changedTables.length === 0 && !scopeRevisionChanged) {
@@ -9884,6 +9935,7 @@ async function loadSystemDataFromCloud() {
       let deletionOverlaySaved = true, durableSnapshotRetrySaved = true;
       if (getPendingDeletes().length || retrySnapshotPersistence) {
         const durableSaved = await persistOfflineStateWithTimeout();
+        assertCloudLoadOwner();
         if (retrySnapshotPersistence) {
           durableSnapshotRetrySaved = durableSaved;
           noteCloudSnapshotPersistence(durableSaved, snapshotOwnerToken);
@@ -9920,26 +9972,35 @@ async function loadSystemDataFromCloud() {
     let offlineCredentialSnapshot = null;
     let [classesData, studentsData, teachersData, attendanceData, behaviorsData, settingsData, drData] = await withAppSyncTimeout((async () => {
       const classes = shouldLoad('classes') ? await fetchAllPaginated('classes', 'name') : null;
+      assertCloudLoadOwner();
       const students = shouldLoad('students') ? await fetchAllPaginated('students', 'class_name, student_name') : null;
+      assertCloudLoadOwner();
       // Generic teacher reads return only safe directory metadata. PIN verifiers
       // are fetched separately: all accounts may refresh their own verifier,
       // while only the general administrator may refresh the shared-device directory.
       const teachers = shouldLoad('teachers') ? await fetchAllPaginated('teachers', 'name,role,permissions,must_change_pin') : null;
+      assertCloudLoadOwner();
       if (shouldLoad('teachers')) {
         const token = appAuthSession?.token || readAppAuthToken();
         if (!token) throw new Error("انتهت جلسة التطبيق قبل تحديث نسخة الدخول دون اتصال.");
         offlineCredentialSnapshot = await appAuthRequest({ action: "app_offline_login_credentials_read" }, token);
+        assertCloudLoadOwner();
         if (!hasCompleteOfflineCredentialSnapshot(teachers, offlineCredentialSnapshot, activeUser)) {
           throw new Error("لم تكتمل نسخة تحقق الدخول المصرح بها؛ احتُفظت بيانات الدخول المحلية كما هي.");
         }
       }
       const attendance = shouldLoad('attendance') ? await fetchAllPaginated('attendance', 'record_key,date_str,class_name,teacher_name,period,records,updated_at') : null;
+      assertCloudLoadOwner();
       const behaviors = shouldLoad('behaviors') ? await fetchAllPaginated('behaviors', 'record_key,date_str,class_name,teacher_name,period,records,updated_at') : null;
+      assertCloudLoadOwner();
       const settings = shouldLoad('school_settings') ? await fetchAllPaginated('school_settings', 'key,value') : null;
+      assertCloudLoadOwner();
       const dutyReports = shouldLoad('duty_reports') ? await fetchAllPaginated('duty_reports', 'id,date_str,day_num,period,class_name,subject,teacher_name,reported_by,status,reviewed_by,reviewed_at,created_at') : null;
+      assertCloudLoadOwner();
       return [classes, students, teachers, attendance, behaviors, settings, dutyReports];
     })(), APP_SYNC_TABLES_TIMEOUT_MS, 'تأخر تحميل بيانات المدرسة من الخادم.', 'APP_SYNC_TABLES_TIMEOUT');
 
+    assertCloudLoadOwner();
     // Replay the feed after the baseline. Student roster changes require a
     // complete roster read (the local roster is name-keyed); then read the feed
     // again so changes committed during pagination cannot be skipped. If the
@@ -9950,6 +10011,7 @@ async function loadSystemDataFromCloud() {
       let reconciled = false;
       for (let attempt = 0; attempt < 4; attempt++) {
         const catchup = await fetchAppSyncDelta(cursor.cursor, cursor.scope_fingerprint);
+        assertCloudLoadOwner();
         if (catchup.reset_required) {
           if (attempt === 3) throw new Error("APP_SYNC_DELTA_RECONCILIATION_BUSY");
           cursor = {
@@ -9962,10 +10024,14 @@ async function loadSystemDataFromCloud() {
           }
           [studentsData, attendanceData, behaviorsData] = await withAppSyncTimeout((async () => {
             const students = await fetchAllPaginated('students', 'class_name, student_name');
+            assertCloudLoadOwner();
             const attendance = await fetchAllPaginated('attendance', 'record_key,date_str,class_name,teacher_name,period,records,updated_at');
+            assertCloudLoadOwner();
             const behaviors = await fetchAllPaginated('behaviors', 'record_key,date_str,class_name,teacher_name,period,records,updated_at');
+            assertCloudLoadOwner();
             return [students, attendance, behaviors];
           })(), APP_SYNC_TABLES_TIMEOUT_MS, 'تأخر تحديث سجلات الطلاب والحضور والسلوك أثناء تسوية المزامنة.', 'APP_SYNC_TABLES_TIMEOUT');
+          assertCloudLoadOwner();
           continue;
         }
 
@@ -9985,6 +10051,7 @@ async function loadSystemDataFromCloud() {
             'تأخر تحديث قائمة الطلاب أثناء تسوية المزامنة.',
             'APP_SYNC_TABLES_TIMEOUT'
           );
+          assertCloudLoadOwner();
           continue;
         }
 
@@ -9998,6 +10065,7 @@ async function loadSystemDataFromCloud() {
       deltaPayloadToApply = [deltaResponse];
     }
 
+    assertCloudLoadOwner();
     console.info('[AUTH_TRACE] sync:tables-loaded', { changedTables, fullSync });
 
     // A schoolwide reader must never replace a non-empty class directory with
@@ -10037,12 +10105,14 @@ async function loadSystemDataFromCloud() {
 
     if (shouldLoad('students')) {
       console.info('[AUTH_TRACE] sync:student-delete-intents:start');
-      await clearCompletedStudentDeleteIntentsFromCloud(studentsData);
+      await clearCompletedStudentDeleteIntentsFromCloud(studentsData, ownsCloudLoad);
+      assertCloudLoadOwner();
       console.info('[AUTH_TRACE] sync:student-delete-intents:done');
     }
 
     // Re-capture only dirty local records after network awaits so edits made
     // while tables were loading are merged instead of being overwritten.
+    assertCloudLoadOwner();
     pendingLocalState = captureDirtyLocalState();
     console.info('[AUTH_TRACE] sync:dirty-state-recaptured');
 
@@ -10209,6 +10279,7 @@ async function loadSystemDataFromCloud() {
     // are synchronous and can freeze Android WebViews with a large school dataset.
     console.info('[AUTH_TRACE] sync:persist-snapshot:start');
     const localSnapshotSaved = await persistOfflineStateWithTimeout();
+    assertCloudLoadOwner();
     console.info('[AUTH_TRACE] sync:persist-snapshot:done', { localSnapshotSaved });
     noteCloudSnapshotPersistence(localSnapshotSaved, snapshotOwnerToken);
     if (!localSnapshotSaved) saveToLocalStorageSafe();
@@ -10226,6 +10297,7 @@ async function loadSystemDataFromCloud() {
     console.info('[AUTH_TRACE] sync:return-success');
     return true;
   } catch(e) {
+    if (!ownsCloudLoad()) return stopObsoleteCloudLoad();
     console.warn('[AUTH_TRACE] sync:caught-error', { message: e?.message || String(e), code: e?.code || null });
     cloudDataLoadState = 'failed';
     console.error('Cloud load failed:', e);
@@ -10240,10 +10312,12 @@ async function loadSystemDataFromCloud() {
         Object.keys(db.students || {}).forEach(k => db.students[k] = arabicSort(db.students[k]));
         loadDirtySetsFromLocal();
         await persistOfflineStateWithTimeout();
+        if (!ownsCloudLoad()) return stopObsoleteCloudLoad();
         updateSyncStatus(false, "محفوظ محلياً - بانتظار الاتصال");
         return false;
       } catch(pe) { console.warn('Local fallback restore failed', pe); }
     }
+    if (!ownsCloudLoad()) return stopObsoleteCloudLoad();
     updateSyncStatus(false, "تعذر التحميل؛ أُوقف الحفظ السحابي لحماية البيانات");
     return false;
   }
@@ -10489,7 +10563,9 @@ function forceSyncWithCloud() {
   doForceSync();
 }
 function doForceSync() {
+  const ownerToken = readAppAuthToken();
   loadSystemDataFromCloud().then(async (success) => {
+    if (readAppAuthToken() !== ownerToken || !activeUser) return;
     showToast(success ? 'تم التحديث!' : 'تعذر الجلب.', success ? 'success' : 'error');
     if (success && activeUser) {
       try {
@@ -11034,6 +11110,8 @@ async function finalizeLoginState() {
     updateSyncStatus(false, 'وضع محلي فقط - البيانات والتعديلات محفوظة على هذا الجهاز؛ أعد تسجيل الدخول الآمن عند عودة الاتصال');
   } else if (navigator.onLine && cloudDataLoadState !== 'ready') {
     updateSyncStatus(false, 'تم تسجيل الدخول؛ جارِ تحميل بيانات المدرسة...');
+    const bootstrapOwnerToken = readAppAuthToken();
+    const bootstrapOwnerCurrent = () => !!bootstrapOwnerToken && !!activeUser && readAppAuthToken() === bootstrapOwnerToken;
     void (async () => {
       // If a refresh started under the previous account is still unwinding,
       // let its finally block release the shared refresh lock before starting
@@ -11058,12 +11136,15 @@ async function finalizeLoginState() {
           if (pollTimer !== null) clearTimeout(pollTimer);
         }
       }
+      if (!bootstrapOwnerCurrent()) return;
       const loaded = await loadSystemDataFromCloud();
+      if (!bootstrapOwnerCurrent()) return;
       // Recalculate duty visibility immediately after assignment/settings hydration.
       // This reads the loaded snapshot; it does not schedule another cloud request.
       if (loaded && activeUser) refreshDutyDashboardCard();
       if (!loaded) console.warn('Authenticated session is using the available local school snapshot.');
     })().catch(error => {
+      if (!bootstrapOwnerCurrent()) return;
       console.warn('Background cloud load failed after login.', error);
       updateSyncStatus(false, 'تم تسجيل الدخول؛ تعذر تحميل البيانات الآن، أعد المحاولة من زر المزامنة');
     });
