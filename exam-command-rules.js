@@ -303,6 +303,10 @@ function getActiveCommittees() {
         ? [...new Set(saved.adminManualDutyOverrideTeacherIds.map(String).filter(id =>
             savedTeacherIds.includes(String(id))))]
         : [],
+      adminManualSignatureExceptionTeacherIds:Array.isArray(saved?.adminManualSignatureExceptionTeacherIds)
+        ? [...new Set(saved.adminManualSignatureExceptionTeacherIds.map(String).filter(id =>
+            savedTeacherIds.includes(String(id))))]
+        : [],
       adminManualSameDayAssignmentOverrideTeacherIds:Array.isArray(saved?.adminManualSameDayAssignmentOverrideTeacherIds)
         ? [...new Set(saved.adminManualSameDayAssignmentOverrideTeacherIds.map(String).filter(id =>
             savedTeacherIds.includes(String(id))))]

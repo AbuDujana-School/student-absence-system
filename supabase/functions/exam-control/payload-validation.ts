@@ -418,6 +418,17 @@ function validManualSameDayCommitteeAssignments(
         adminIds.add(rawId);
       }
     }
+    const rawSignatureException = row.adminManualSignatureExceptionTeacherIds;
+    if (rawSignatureException !== undefined) {
+      if (!Array.isArray(rawSignatureException) || rawSignatureException.length > 2 ||
+          (rawSignatureException.length > 0 && !allowManualSameDay)) return false;
+      const signatureExceptionIds = new Set<string>();
+      for (const rawId of rawSignatureException) {
+        if (typeof rawId !== "string" || !rawId.trim() || rawId.length > 256 ||
+            signatureExceptionIds.has(rawId) || !assignedCommitteeIds.has(rawId)) return false;
+        signatureExceptionIds.add(rawId);
+      }
+    }
 
     if (!validCalendarDate(date)) continue;
     for (const slot of ["inv1", "inv2"] as const) {
@@ -825,6 +836,9 @@ function adminManualDutyOverrideSignature(value: unknown): string {
     teacherIds: Array.isArray(row.adminManualDutyOverrideTeacherIds)
       ? row.adminManualDutyOverrideTeacherIds.map(String).sort()
       : [],
+    signatureExceptionTeacherIds: Array.isArray(row.adminManualSignatureExceptionTeacherIds)
+      ? row.adminManualSignatureExceptionTeacherIds.map(String).sort()
+      : [],
     sameDayExceptionTeacherIds: Array.isArray(row.manualSameDayAssignmentOverrideTeacherIds)
       ? row.manualSameDayAssignmentOverrideTeacherIds.map(String).sort()
       : [],
@@ -860,6 +874,7 @@ function adminManualDutyOverrideSignature(value: unknown): string {
         : [];
     }),
   })).filter((row) => row.teacherIds.length > 0 ||
+    row.signatureExceptionTeacherIds.length > 0 ||
     row.sameDayExceptionTeacherIds.length > 0 ||
     row.correctionAfternoonTeacherIds.length > 0 ||
     row.dashboardManualOverride !== null ||

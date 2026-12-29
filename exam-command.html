@@ -1538,6 +1538,12 @@
                     .filter(id => typeof id === 'string' && id.trim() &&
                       [c.inv1?.id,c.inv2?.id].map(String).includes(String(id))).map(String))]
                 : [],
+            adminManualSignatureExceptionTeacherIds:
+              Array.isArray(c.adminManualSignatureExceptionTeacherIds)
+                ? [...new Set(c.adminManualSignatureExceptionTeacherIds
+                    .filter(id => typeof id === 'string' && id.trim() &&
+                      [c.inv1?.id,c.inv2?.id].map(String).includes(String(id))).map(String))]
+                : [],
             adminManualSameDayAssignmentOverrideTeacherIds:
               Array.isArray(c.adminManualSameDayAssignmentOverrideTeacherIds)
                 ? [...new Set(c.adminManualSameDayAssignmentOverrideTeacherIds
@@ -1711,6 +1717,14 @@
                     [String(item.inv1Id || ''), String(item.inv2Id || '')].includes(id)) &&
                 new Set(item.adminManualDutyOverrideTeacherIds).size ===
                   item.adminManualDutyOverrideTeacherIds.length)) &&
+            (item.adminManualSignatureExceptionTeacherIds == null ||
+              (Array.isArray(item.adminManualSignatureExceptionTeacherIds) &&
+                item.adminManualSignatureExceptionTeacherIds.length <= 2 &&
+                item.adminManualSignatureExceptionTeacherIds.every(id =>
+                  typeof id === 'string' && id.trim().length > 0 && id.length <= 256 &&
+                    [String(item.inv1Id || ''), String(item.inv2Id || '')].includes(id)) &&
+                new Set(item.adminManualSignatureExceptionTeacherIds).size ===
+                  item.adminManualSignatureExceptionTeacherIds.length)) &&
             (item.adminManualSameDayAssignmentOverrideTeacherIds == null ||
               (Array.isArray(item.adminManualSameDayAssignmentOverrideTeacherIds) &&
                 item.adminManualSameDayAssignmentOverrideTeacherIds.length <= 2 &&
@@ -2257,6 +2271,12 @@
               adminManualDutyOverrideTeacherIds:
                 Array.isArray(s?.adminManualDutyOverrideTeacherIds)
                   ? [...new Set(s.adminManualDutyOverrideTeacherIds
+                      .filter(id => typeof id === 'string' && id.trim() && id.length <= 256 &&
+                        [s.inv1Id,s.inv2Id].map(String).includes(id)).map(String))]
+                  : [],
+              adminManualSignatureExceptionTeacherIds:
+                Array.isArray(s?.adminManualSignatureExceptionTeacherIds)
+                  ? [...new Set(s.adminManualSignatureExceptionTeacherIds
                       .filter(id => typeof id === 'string' && id.trim() && id.length <= 256 &&
                         [s.inv1Id,s.inv2Id].map(String).includes(id)).map(String))]
                   : [],
@@ -5738,6 +5758,10 @@
       const hasAdminDutyOverride = (row, teacherId) =>
         Array.isArray(row?.adminManualDutyOverrideTeacherIds) &&
         row.adminManualDutyOverrideTeacherIds.map(String).includes(String(teacherId || ''));
+      const hasAdminSignatureException = (row, teacherId) =>
+        allowPageDutyExceptions === true &&
+        Array.isArray(row?.adminManualSignatureExceptionTeacherIds) &&
+        row.adminManualSignatureExceptionTeacherIds.map(String).includes(String(teacherId || ''));
       (Array.isArray(committees) ? committees : []).forEach(committee => {
         [committee?.inv1, committee?.inv2].filter(person =>
           person?.id && person.externalManual !== true
@@ -5775,18 +5799,21 @@
                 ConstraintValidator.isGradingReleaseDay(teacher, committee.date, resolvedReleaseMap)) {
               violations.push('ممنوع تكليف ' + teacherName + ' بالمراقبة في يوم تصحيح مادته: ' + committee.date + '.');
             }
-            // Other special-session duties are also bypassed only by the selected page exception.
-            const hasSpecialDuty = window.ExamSpecialCommittee?.hasTeacherDutyOnDate?.(
-              String(teacher.id), committee.date, committee
-            );
-            const approvedSpecialOverlap =
-              window.ExamSpecialCommittee?.hasAdminApprovedOverlapWithDuty?.(
-                String(teacher.id),committee.date,committee
-              ) === true;
-            if (hasSpecialDuty && !approvedSpecialOverlap) {
-              violations.push('المعلم ' + teacherName +
-                ' لديه تكليف في اللجنة الخاصة بتاريخ ' + committee.date + '.');
-            }
+          }
+          // A broad legacy duty marker cannot authorize an overlap with a real
+          // special session. Only the dedicated marker from this page's explicit
+          // approval can waive this check, and only inside this page validator.
+          const hasSpecialDuty = window.ExamSpecialCommittee?.hasTeacherDutyOnDate?.(
+            String(teacher.id), committee.date, committee
+          );
+          const approvedSpecialOverlap =
+            window.ExamSpecialCommittee?.hasAdminApprovedOverlapWithDuty?.(
+              String(teacher.id),committee.date,committee
+            ) === true;
+          const approvedSignatureOverlap = hasAdminSignatureException(committee,teacher.id);
+          if (hasSpecialDuty && !approvedSpecialOverlap && !approvedSignatureOverlap) {
+            violations.push('المعلم ' + teacherName +
+              ' لديه تكليف في اللجنة الخاصة بتاريخ ' + committee.date + '.');
           }
           const key = String(teacher.id) + '|' + String(committee.date || '');
           if (!byTeacherDate.has(key)) byTeacherDate.set(key, []);
@@ -6213,6 +6240,8 @@
             ? [...item.manualCorrectionAfternoonOverrideTeacherIds].map(String).sort() : [],
           adminManualDutyOverrideTeacherIds:Array.isArray(item?.adminManualDutyOverrideTeacherIds)
             ? [...item.adminManualDutyOverrideTeacherIds].map(String).sort() : [],
+          adminManualSignatureExceptionTeacherIds:Array.isArray(item?.adminManualSignatureExceptionTeacherIds)
+            ? [...item.adminManualSignatureExceptionTeacherIds].map(String).sort() : [],
           adminManualSameDayAssignmentOverrideTeacherIds:Array.isArray(item?.adminManualSameDayAssignmentOverrideTeacherIds)
             ? [...item.adminManualSameDayAssignmentOverrideTeacherIds].map(String).sort() : [],
           adminManualGrade12MultiCommitteeOverrideTeacherIds:Array.isArray(item?.adminManualGrade12MultiCommitteeOverrideTeacherIds)

@@ -141,6 +141,9 @@
       if (Array.isArray(row.adminManualDutyOverrideTeacherIds))
         row.adminManualDutyOverrideTeacherIds = row.adminManualDutyOverrideTeacherIds
           .filter(id => oldIds.has(String(id)) && newIds.has(String(id)));
+      if (Array.isArray(row.adminManualSignatureExceptionTeacherIds))
+        row.adminManualSignatureExceptionTeacherIds = row.adminManualSignatureExceptionTeacherIds
+          .filter(id => oldIds.has(String(id)) && newIds.has(String(id)));
       if (Array.isArray(row.adminManualSameDayAssignmentOverrideTeacherIds))
         row.adminManualSameDayAssignmentOverrideTeacherIds = row.adminManualSameDayAssignmentOverrideTeacherIds
           .filter(id => newIds.has(String(id)));
@@ -150,6 +153,9 @@
       if (adminExceptionTeacherId) {
         row.adminManualDutyOverrideTeacherIds = [...new Set([
           ...(row.adminManualDutyOverrideTeacherIds || []), adminExceptionTeacherId
+        ])];
+        row.adminManualSignatureExceptionTeacherIds = [...new Set([
+          ...(row.adminManualSignatureExceptionTeacherIds || []), adminExceptionTeacherId
         ])];
         adminOverrideKeys.add(JSON.stringify([adminExceptionTeacherId,dayOf(row)]));
         if (isGrade12Row(row)) adminExceptionGrade12Teachers.add(adminExceptionTeacherId);
@@ -438,7 +444,8 @@
       const room = {...source,uid:item.uid,committeeNum:number,emergencyParentNumber:source.committeeNum,
         committeeLabel:'لجنة طارئة '+number+' ('+(source.classLabel || source.grade || source.stageId)+')'};
       for (const key of ['inv1','inv2','inv1Id','inv2Id','inv1Manual','inv2Manual','dashboardManualOverride',
-        'manualSameDayAssignmentOverrideTeacherIds','adminManualDutyOverrideTeacherIds']) delete room[key];
+        'manualSameDayAssignmentOverrideTeacherIds','adminManualDutyOverrideTeacherIds',
+        'adminManualSignatureExceptionTeacherIds']) delete room[key];
       result.push(room);
     }
     return result;

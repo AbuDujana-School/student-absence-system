@@ -21934,7 +21934,16 @@ test("General Admin duty override never bypasses a real special-committee time o
     const overlapping = getInteractiveAssignmentApprovalViolations(
       [makeCommittee("admin-special-overlap",690,750)],
       getActiveCommittees(),
-      {}
+      {},
+      true
+    );
+    const explicitlyApprovedOverlapRow = makeCommittee("admin-special-page-approved-overlap",690,750);
+    explicitlyApprovedOverlapRow.adminManualSignatureExceptionTeacherIds = [teacherId];
+    const explicitlyApprovedOverlap = getInteractiveAssignmentApprovalViolations(
+      [explicitlyApprovedOverlapRow],
+      getActiveCommittees(),
+      {},
+      true
     );
 
     // The operational override may bypass the correction-day prohibition,
@@ -21981,6 +21990,7 @@ test("General Admin duty override never bypasses a real special-committee time o
         .some(record => record.date === "2026/12/20" && record.inv1?.id === teacherId),
       separate,
       overlapping,
+      explicitlyApprovedOverlap,
       stageEligibilityViolations,
       specialtyViolations,
       nestedOverlapViolations
@@ -21990,6 +22000,7 @@ test("General Admin duty override never bypasses a real special-committee time o
   expect(result.specialRecordPresent).toBe(true);
   expect(result.separate).toEqual([]);
   expect(result.overlapping.join(" ")).toContain("لديه تكليف في اللجنة الخاصة");
+  expect(result.explicitlyApprovedOverlap).toEqual([]);
   expect(result.stageEligibilityViolations.join(" ")).toContain("غير مؤهل للمرحلة");
   expect(result.specialtyViolations.join(" ")).toContain("تعارض تخصص");
   expect(result.nestedOverlapViolations.join(" ")).toContain("أكثر من لجنة");
@@ -27710,7 +27721,7 @@ test("daily signature General Admin exception approves foreign sole monitor and 
   test.setTimeout(120000);
   const payload = buildDutySwapFixture();
   payload.examStages.push({
-    id:"grade10",label:"عاشر",sections:1,committeeNumbers:[1],sortOrder:10,tone:"grade10"
+    id:"grade10",label:"عاشر",sections:1,committeeNumbers:[2],sortOrder:10,tone:"grade10"
   });
   payload.examSchedule[0].subject = "الرياضيات";
   payload.examSchedule[0].subjKeys = ["الرياضيات"];
@@ -27730,7 +27741,7 @@ test("daily signature General Admin exception approves foreign sole monitor and 
   payload.distributionDirty = false;
   payload.assignments = [
     { uid:"duty-day-one_c1", inv1Id:"duty-swap-teacher-1", inv2Id:null },
-    { uid:"duty-day-two_c1", inv1Id:"duty-swap-teacher-10", inv2Id:null }
+    { uid:"duty-day-two_c2", inv1Id:"duty-swap-teacher-10", inv2Id:null }
   ];
   const calls = await openExam(page,{
     role:"admin",payload,workspaceMode:false,url:APP_URL + "?mode=viewer"
@@ -27771,7 +27782,7 @@ test("daily signature General Admin exception approves foreign sole monitor and 
 
   const result = await page.evaluate(() => {
     const first = state.assignments.find(item=>item.uid==="duty-day-one_c1");
-    const second = state.assignments.find(item=>item.uid==="duty-day-two_c1");
+    const second = state.assignments.find(item=>item.uid==="duty-day-two_c2");
     const id = "duty-swap-teacher-10";
     const includes = (row,key) => Array.isArray(row?.[key]) && row[key].map(String).includes(id);
     return {
@@ -27781,6 +27792,8 @@ test("daily signature General Admin exception approves foreign sole monitor and 
       firstCount:first?.dashboardManualOverride?.requiredMonitorCount || null,
       firstDutyOverride:includes(first,"adminManualDutyOverrideTeacherIds"),
       secondDutyOverride:includes(second,"adminManualDutyOverrideTeacherIds"),
+      firstSignatureException:includes(first,"adminManualSignatureExceptionTeacherIds"),
+      secondSignatureException:includes(second,"adminManualSignatureExceptionTeacherIds"),
       firstSameDayOverride:includes(first,"adminManualSameDayAssignmentOverrideTeacherIds"),
       secondSameDayOverride:includes(second,"adminManualSameDayAssignmentOverrideTeacherIds"),
       firstLegacySameDayMarker:includes(first,"manualSameDayAssignmentOverrideTeacherIds"),
@@ -27799,6 +27812,8 @@ test("daily signature General Admin exception approves foreign sole monitor and 
   expect(result.firstTeacher).toBe("duty-swap-teacher-10");
   expect(result.secondTeacher).toBe("duty-swap-teacher-10");
   expect(result.firstDutyOverride).toBe(true);
+  expect(result.firstSignatureException).toBe(true);
+  expect(result.secondSignatureException).toBe(false);
   // The other committee receives only the narrow same-day marker; its own
   // nationality/subject/absence rules are not waived by the first committee.
   expect(result.secondDutyOverride).toBe(false);
@@ -27815,8 +27830,10 @@ test("daily signature General Admin exception approves foreign sole monitor and 
   const committedOfficial = committedEnvelope?.schemaVersion === 8
     ? committedEnvelope.officialSnapshot : committedEnvelope;
   const savedFirst = committedOfficial?.assignments?.find(item=>item.uid==="duty-day-one_c1");
-  const savedSecond = committedOfficial?.assignments?.find(item=>item.uid==="duty-day-two_c1");
+  const savedSecond = committedOfficial?.assignments?.find(item=>item.uid==="duty-day-two_c2");
   expect(savedFirst?.adminManualDutyOverrideTeacherIds).toContain("duty-swap-teacher-10");
+  expect(savedFirst?.adminManualSignatureExceptionTeacherIds).toContain("duty-swap-teacher-10");
+  expect(savedSecond?.adminManualSignatureExceptionTeacherIds || []).not.toContain("duty-swap-teacher-10");
   expect(savedSecond?.adminManualSameDayAssignmentOverrideTeacherIds).toContain("duty-swap-teacher-10");
 
   await popup.close();
@@ -27832,7 +27849,7 @@ test("daily signature General Admin exception approves foreign sole monitor and 
   const rehydrated = await page.evaluate(() => {
     const active = getActiveCommittees();
     const firstActive = active.find(item=>item.uid==="duty-day-one_c1");
-    const secondActive = active.find(item=>item.uid==="duty-day-two_c1");
+    const secondActive = active.find(item=>item.uid==="duty-day-two_c2");
     const first = state.assignments.find(item=>item.uid==="duty-day-one_c1");
     const id = "duty-swap-teacher-10";
     const includes = (row,key) => Array.isArray(row?.[key]) && row[key].map(String).includes(id);
@@ -27841,7 +27858,10 @@ test("daily signature General Admin exception approves foreign sole monitor and 
       activeFirstDutyOverride:includes(firstActive,"adminManualDutyOverrideTeacherIds"),
       activeSecondSameDayOverride:includes(secondActive,"adminManualSameDayAssignmentOverrideTeacherIds"),
       savedFirstDutyOverride:includes(first,"adminManualDutyOverrideTeacherIds"),
-      savedSecondSameDayOverride:includes(state.assignments.find(item=>item.uid==="duty-day-two_c1"),
+      savedFirstSignatureException:includes(first,"adminManualSignatureExceptionTeacherIds"),
+      savedSecondSignatureException:includes(state.assignments.find(item=>item.uid==="duty-day-two_c2"),
+        "adminManualSignatureExceptionTeacherIds"),
+      savedSecondSameDayOverride:includes(state.assignments.find(item=>item.uid==="duty-day-two_c2"),
         "adminManualSameDayAssignmentOverrideTeacherIds"),
       validation:ConstraintValidator.validateSchedule(state.assignments,{enforceCoreScope:true}).ok
     };
@@ -27850,6 +27870,8 @@ test("daily signature General Admin exception approves foreign sole monitor and 
   expect(rehydrated.activeFirstDutyOverride).toBe(true);
   expect(rehydrated.activeSecondSameDayOverride).toBe(true);
   expect(rehydrated.savedFirstDutyOverride).toBe(true);
+  expect(rehydrated.savedFirstSignatureException).toBe(true);
+  expect(rehydrated.savedSecondSignatureException).toBe(false);
   expect(rehydrated.savedSecondSameDayOverride).toBe(true);
   expect(rehydrated.validation).toBe(true);
 });
