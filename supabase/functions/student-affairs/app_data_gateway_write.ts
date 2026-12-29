@@ -91,57 +91,6 @@ export async function handleAppDataGatewayWrite(
     ? { allowedClasses: [] }
     : await deps.resolveScope(principal);
 
-  if (table === "duty_reports" && !isFullAdmin && principal.type === "teacher") {
-    if (principal.type !== "teacher") {
-      return gatewayWriteReply(403, { error: "إرسال بلاغ المناوبة يتطلب تكليفاً يومياً معتمداً." }, deps.headers);
-    }
-    const { data: dutySetting, error: dutySettingError } = await deps.db.from("school_settings")
-      .select("value").eq("key", "duty_module").maybeSingle();
-    if (dutySettingError) {
-      console.error("Duty report writer could not load the approved duty schedule.");
-      return gatewayWriteReply(500, { error: "تعذر التحقق من تكليف المناوبة الحالي." }, deps.headers);
-    }
-    const permissions = principal.permissions || {};
-    const weekdays = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"];
-    let dutyReportDays: string[] = [];
-    if (permissions.duty === true) {
-      dutyReportDays = weekdays;
-    } else if (permissions.dutyToday !== false) {
-      const subjectDays = dutySetting?.value?.subjectDays && typeof dutySetting.value.subjectDays === "object"
-        ? dutySetting.value.subjectDays as Record<string, unknown> : {};
-      const personalDay = String(permissions.dutyDay || "").trim();
-      const categoryDay = String(subjectDays[String(permissions.category || "").trim()] || "").trim();
-      const assignedDay = weekdays.includes(personalDay) ? personalDay : categoryDay;
-      if (weekdays.includes(assignedDay)) dutyReportDays = [assignedDay];
-    }
-    const dutyReportDate = new Intl.DateTimeFormat("en-CA", {
-      timeZone: "Asia/Muscat", year: "numeric", month: "2-digit", day: "2-digit",
-    }).format(new Date());
-    const timeParts = new Intl.DateTimeFormat("en-GB", {
-      timeZone: "Asia/Muscat", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-    }).formatToParts(new Date());
-    const timeValues = Object.fromEntries(timeParts.map(part => [part.type, part.value]));
-    const currentMinutes = Number(timeValues.hour) * 60 + Number(timeValues.minute);
-    const periods = Array.isArray(dutySetting?.value?.periods) ? dutySetting.value.periods : [];
-    const rawGrace = Number(dutySetting?.value?.graceMinutes);
-    const graceMinutes = Number.isFinite(rawGrace) ? Math.max(0, Math.min(30, rawGrace)) : 5;
-    const parseMinutes = (value: unknown): number | null => {
-      const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(value || ""));
-      return match ? Number(match[1]) * 60 + Number(match[2]) : null;
-    };
-    for (const row of rows) {
-      const period = Number(row.period);
-      const time = periods[period - 1] as Record<string, unknown> | undefined;
-      const start = parseMinutes(time?.start);
-      const end = parseMinutes(time?.end);
-      if (start === null || end === null || end <= start ||
-          currentMinutes < start + graceMinutes || currentMinutes > end) {
-        return gatewayWriteReply(403, { error: "لا يمكن إرسال بلاغ المناوبة خارج نافذة الحصة المعتمدة." }, deps.headers);
-      }
-    }
-    scope = { ...scope, dutyReportDays, dutyReportDate };
-  }
-
   for (const row of rows) {
     if (!authorizeAppDataOperation(principal, table, "write", row, scope)) {
       return gatewayWriteReply(403, { error: "ليست لديك صلاحية حفظ هذا النوع من البيانات أو هذا الصف." }, deps.headers);
@@ -202,6 +151,54 @@ export async function handleAppDataGatewayWrite(
       const knownClasses = new Set<string>((schoolClasses || []).map((row: Record<string, unknown>) => String(row.name || "")));
       if (classNames.some(name => !knownClasses.has(name))) {
         return gatewayWriteReply(403, { error: "يتضمن البلاغ صفاً غير موجود في سجلات المدرسة." }, deps.headers);
+      }
+
+      if (!isFullAdmin && principal.type === "teacher") {
+        const { data: dutySetting, error: dutySettingError } = await deps.db.from("school_settings")
+          .select("value").eq("key", "duty_module").maybeSingle();
+        if (dutySettingError) {
+          console.error("Duty report writer could not load the approved duty schedule.");
+          return gatewayWriteReply(500, { error: "تعذر التحقق من تكليف المناوبة الحالي." }, deps.headers);
+        }
+        const permissions = principal.permissions || {};
+        const weekdays = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"];
+        let dutyReportDays: string[] = [];
+        if (permissions.duty === true) {
+          dutyReportDays = weekdays;
+        } else if (permissions.dutyToday !== false) {
+          const subjectDays = dutySetting?.value?.subjectDays && typeof dutySetting.value.subjectDays === "object"
+            ? dutySetting.value.subjectDays as Record<string, unknown> : {};
+          const personalDay = String(permissions.dutyDay || "").trim();
+          const categoryDay = String(subjectDays[String(permissions.category || "").trim()] || "").trim();
+          const assignedDay = weekdays.includes(personalDay) ? personalDay : categoryDay;
+          if (weekdays.includes(assignedDay)) dutyReportDays = [assignedDay];
+        }
+        const dutyReportDate = new Intl.DateTimeFormat("en-CA", {
+          timeZone: "Asia/Muscat", year: "numeric", month: "2-digit", day: "2-digit",
+        }).format(new Date());
+        const timeParts = new Intl.DateTimeFormat("en-GB", {
+          timeZone: "Asia/Muscat", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+        }).formatToParts(new Date());
+        const timeValues = Object.fromEntries(timeParts.map(part => [part.type, part.value]));
+        const currentMinutes = Number(timeValues.hour) * 60 + Number(timeValues.minute);
+        const periods = Array.isArray(dutySetting?.value?.periods) ? dutySetting.value.periods : [];
+        const rawGrace = Number(dutySetting?.value?.graceMinutes);
+        const graceMinutes = Number.isFinite(rawGrace) ? Math.max(0, Math.min(30, rawGrace)) : 5;
+        const parseMinutes = (value: unknown): number | null => {
+          const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(value || ""));
+          return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+        };
+        for (const row of rows) {
+          const period = Number(row.period);
+          const time = periods[period - 1] as Record<string, unknown> | undefined;
+          const start = parseMinutes(time?.start);
+          const end = parseMinutes(time?.end);
+          if (start === null || end === null || end <= start ||
+              currentMinutes < start + graceMinutes || currentMinutes > end) {
+            return gatewayWriteReply(403, { error: "لا يمكن إرسال بلاغ المناوبة خارج نافذة الحصة المعتمدة." }, deps.headers);
+          }
+        }
+        scope = { ...scope, dutyReportDays, dutyReportDate };
       }
 
       if (isFullAdmin) {
