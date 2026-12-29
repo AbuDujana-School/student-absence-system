@@ -268,7 +268,9 @@
   function canUseAdminPageDutyExceptions() {
     return examCloudAccess?.canManage === true &&
       examCloudAccess?.isGeneralAdmin === true &&
-      !EXAM_COMMITTEES_VIEWER_MODE && !examCloudConflict && !activeProposal() &&
+      (!EXAM_COMMITTEES_VIEWER_MODE ||
+        (typeof isExamDailySignaturePreviewApproval === 'function' && isExamDailySignaturePreviewApproval())) &&
+      !examCloudConflict && !activeProposal() &&
       window.ExamDistributionWorkspace?.activeMode === 'edit';
   }
   function isGrade12DutyCommittee(item) {
@@ -3070,8 +3072,11 @@
     }).filter(exam => exam.date && exam.periodId && exam.subjectKey);
     // General administrators may inspect official floor-monitor records before
     // starting a draft; only edit operations require an active workspace.
+    const scopedSignatureValidation = options.signaturePreviewValidation === true &&
+      typeof isExamDailySignaturePreviewApproval === 'function' && isExamDailySignaturePreviewApproval() &&
+      window.ExamDistributionWorkspace?.activeMode === 'edit';
     const canOpen = examCloudAccess?.canManage === true &&
-      examCloudAccess?.isGeneralAdmin === true && !EXAM_COMMITTEES_VIEWER_MODE;
+      examCloudAccess?.isGeneralAdmin === true && (!EXAM_COMMITTEES_VIEWER_MODE || scopedSignatureValidation);
     const subjectsByPeriod = new Map();
     exams.forEach(exam => {
       const key = exam.date + '|' + exam.periodId;
@@ -3099,7 +3104,7 @@
       subjectLabels: canOpen ? { ...officialLedgers.floorMonitorSubjectLabels } : {},
       legacyAssignments,
       canOpen,
-      editable: canOpen && !floorMonitorLedgerSaving
+      editable: canOpen && !EXAM_COMMITTEES_VIEWER_MODE && !floorMonitorLedgerSaving
     };
     });
   }
@@ -3785,15 +3790,18 @@
       isExpat:expatIds.has(String(teacher.id))
     })).filter(teacher => teacher.name);
     const officialLedgers = options.officialLedgers || getOfficialIndependentLedgerSnapshot();
+    const scopedSignatureValidation = options.signaturePreviewValidation === true &&
+      typeof isExamDailySignaturePreviewApproval === 'function' && isExamDailySignaturePreviewApproval() &&
+      window.ExamDistributionWorkspace?.activeMode === 'edit';
     const canOpen = examCloudAccess?.canManage === true &&
-      examCloudAccess?.isGeneralAdmin === true && !EXAM_COMMITTEES_VIEWER_MODE;
+      examCloudAccess?.isGeneralAdmin === true && (!EXAM_COMMITTEES_VIEWER_MODE || scopedSignatureValidation);
     return {
       dates,
       teachers:canOpen ? teachers : [],
       assignments:canOpen ? officialLedgers.reserveTeacherAssignments.map(item => ({...item})) : [],
       activeCommittees:canOpen ? schedule : [],
       canOpen,
-      editable:canOpen && !saving
+      editable:canOpen && !EXAM_COMMITTEES_VIEWER_MODE && !saving
     };
     });
   }
@@ -4043,7 +4051,7 @@
       return withActiveCommitteeDutyRead(() => {
         const officialLedgers = ledgerOverride && typeof ledgerOverride === 'object'
           ? ledgerOverride : getOfficialIndependentLedgerSnapshot();
-        const context = getReserveTeacherContext({ officialLedgers });
+        const context = getReserveTeacherContext({ officialLedgers, signaturePreviewValidation:true });
         const available = new Map(getAvailableReserveTeachers(date, periodId, {
           context, officialLedgers
         }).map(person => [String(person.id),person]));
@@ -4088,7 +4096,7 @@
       return withActiveCommitteeDutyRead(() => {
         const officialLedgers = ledgerOverride && typeof ledgerOverride === 'object'
           ? ledgerOverride : getOfficialIndependentLedgerSnapshot();
-        const context = getIndependentFloorMonitorContext({ officialLedgers });
+        const context = getIndependentFloorMonitorContext({ officialLedgers, signaturePreviewValidation:true });
         const candidates = getIndependentFloorMonitorCandidatesFromContext(
           context, date, periodId, subjectKey, officialLedgers
         );

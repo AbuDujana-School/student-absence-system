@@ -2,7 +2,7 @@
 // 2026-12-23: refresh the exam command shell for reserve specialty labels and period-based floor monitors.
 // 2026-12-15: remove the two legacy general reports; retain the five independent official print outputs.
 // 2026-12-29: defer unseen dashboard activity monitor reads without caching results.
-const CACHE_NAME = 'abudujana-app-v421';
+const CACHE_NAME = 'abudujana-app-v422';
 const APP_SHELL = [
   './',
   './index.html',
@@ -34,7 +34,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-viewer.js?v=20261216-committee-overrides-1',
   './exam-command-reports.js?v=20261218-grade12-paid-print-1',
   './assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1',
-  './exam-command-print-center.js?v=20261228-signature-verified-save-1',
+  './exam-command-print-center.js?v=20261229-signature-duties-1',
   './assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-500-normal.woff2?v=20261218-noto-local-1',
   './assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-600-normal.woff2?v=20261218-noto-local-1',
   './assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-700-normal.woff2?v=20261218-noto-local-1',
@@ -52,8 +52,8 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2',
   './exam-command-cloud.js?v=20261227-interactive-cache-fix-1',
   './exam-command-print-gates.js?v=20261214-unconditional-print-2',
-  './exam-command-signature-exception-plan.js?v=20261227-official-approval-2',
-  './exam-command-distribution-manager.js?v=20261228-admin-duty-exceptions-5',
+  './exam-command-signature-exception-plan.js?v=20261229-display-identity-1',
+  './exam-command-distribution-manager.js?v=20261229-signature-duties-1',
   './exam-command-assignment-movement-engine.js?v=20261222-cross-duty-rotation-1',
   './exam-command-interactive-editor.js?v=20261228-admin-duty-exceptions-1',
   './exam-interactive-center.js?v=20261227-center-1',

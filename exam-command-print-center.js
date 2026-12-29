@@ -4759,7 +4759,7 @@
     try {
       var floorSnapshot = root.ExamFloorMonitorManagerAPI?.getCandidateSnapshot?.();
       floorSubjects = (floorSnapshot?.context?.exams || []).map(function(exam) {
-        return {date:val(exam.date),periodId:val(exam.periodId),subjectKey:val(exam.subjectKey),
+        return {date:dateKey(exam.date),periodId:val(exam.periodId),subjectKey:val(exam.subjectKey),
           subject:val(exam.subject),periodLabel:val(exam.periodLabel)};
       });
     } catch (_) {}
@@ -4945,6 +4945,8 @@
       panel.replaceChildren(); panel.hidden=false;
       var form=element('form',null,panel);
       element('h2',title,form);
+      var error=element('p','',form); error.setAttribute('role','alert'); error.hidden=true;
+      error.style.color='#991b1b';
       var actions=element('div',null,form); actions.className='sig-editor-actions';
       var save=element('button','تطبيق',actions); save.type='submit';
       button('إلغاء',actions,function(){panel.hidden=true;});
@@ -4963,11 +4965,13 @@
       function done(callback) {
         form.addEventListener('submit',function(event) {
           event.preventDefault(); if (printing) return;
-          remember(); var message=callback(); panel.hidden=true; render(message || 'تم تعديل نسخة الطباعة.');
+          remember(); error.hidden=true; var message=callback();
+          if (message === false) { undo.pop(); return; }
+          panel.hidden=true; render(message || 'تم تعديل نسخة الطباعة.');
         });
       }
       popup.setTimeout(function(){var first=form.querySelector('input,select,button');if(first&&!panel.hidden)first.focus();},0);
-      return {form:form,actions:actions,input:input,select:select,done:done};
+      return {form:form,actions:actions,input:input,select:select,done:done,fail:function(message){error.textContent=message;error.hidden=false;return false;}};
     }
     function headers(sheet) {
       var d=dialog('بيانات الكشف');
@@ -5024,12 +5028,12 @@
       var floorSubject = null;
       if (addingFloor) {
         var subjectOptions = draft.floorSubjects.filter(function(item) {
-          return item.date === sheet.date && item.periodId === sheet.periodId;
+          return dateKey(item.date) === dateKey(sheet.date) && val(item.periodId) === val(sheet.periodId);
         });
         floorSubject = d.select('المادة / مجموعة الاختبار',
-          subjectOptions.map(function(item) {
+          [{value:'',label:'اختر المادة / مجموعة الاختبار'}].concat(subjectOptions.map(function(item) {
             return {value:item.subjectKey,label:item.subject + (item.periodLabel ? ' — ' + item.periodLabel : '')};
-          }), subjectOptions.length === 1 ? subjectOptions[0].subjectKey : '');
+          })), subjectOptions.length === 1 ? subjectOptions[0].subjectKey : '');
         if (!subjectOptions.length) floorSubject.disabled = true;
       }
       function options() {
@@ -5076,16 +5080,24 @@
           (manual.disabled === false && !!typed);
         var person=manualSelected?{name:typed,key:typed?'manual:'+typed:''}:
           (draft.roster.find(function(item){return item.key===selectedValue;})||{name:'',key:''});
-        if ((addingReserve || addingFloor) && person.key && !/^id:/.test(person.key)) {
-          return 'لا يمكن اعتماد الاسم اليدوي في سجل الاحتياط أو مراقبي الدور من هذه المعاينة؛ اختر معلماً مسجلاً أو استخدم إدارة السجل المستقل.';
+        if (addingReserve || addingFloor) {
+          if (!person.key || !person.name) return d.fail('اختر اسم المعلم أولاً.');
+          if (manualSelected && draft.roster.some(function(item){
+            return item.name.trim().replace(/\s+/g,' ') === person.name.trim().replace(/\s+/g,' ');
+          })) return d.fail('هذا الاسم موجود في الدليل؛ اختر المعلم من القائمة.');
+          if (rows.some(function(item){return item.key===person.key || val(item.name)===person.name;})) return d.fail('هذا الاسم موجود بالفعل في هذا السجل.');
         }
         if (addingFloor && !val(floorSubject?.value)) {
-          return 'اختر مادة أو مجموعة اختبار لربط مراقب الدور بها.';
+          return d.fail('اختر مادة أو مجموعة اختبار لربط مراقب الدور بها.');
         }
         if (addingReserve) { row.periodId = sheet.periodId; row.sourceIndexes = []; row.subjectKeys = []; }
         if (addingFloor) {
           row.periodId = sheet.periodId; row.sourceIndexes = [];
           row.subjectKeys = [val(floorSubject.value)]; row.subjectKey = val(floorSubject.value);
+        }
+        if (rows && !addingReserve && !addingFloor && manualSelected) {
+          if (person.name === row[name]) person.key = row[key];
+          else return d.fail('لتغيير اسم يدوي محفوظ، احذف صفه ثم أضف الاسم الجديد.');
         }
         var additional=assignmentMode && assignmentMode.value==='additional';
         var swapped=signatureDraftAssign(sheets,{sheet:sheet,row:row,name:name,key:key},person,assignmentMode ? assignmentMode.value : 'swap');

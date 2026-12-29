@@ -1367,16 +1367,16 @@
 <script src="./exam-command-management-view.js?v=20261219-teacher-release-groups-2"></script>
 <script src="./exam-command-dialog-views.js?v=20261217-cross-day-exchange-2"></script>
 <script src="./exam-command-cloud.js?v=20261227-interactive-cache-fix-1"></script>
-<script src="./exam-command-distribution-manager.js?v=20261228-admin-duty-exceptions-5"></script>
+<script src="./exam-command-distribution-manager.js?v=20261229-signature-duties-1"></script>
 <script src="./exam-command-assignment-movement-engine.js?v=20261222-cross-duty-rotation-1"></script>
 <script src="./exam-command-interactive-editor.js?v=20261228-admin-duty-exceptions-1"></script>
 <script src="./exam-command-special-committee.js?v=20261228-viewer-signature-approval-1"></script>
 <script src="./exam-command-floor-monitor-manager.js?v=20261224-floor-monitor-reserve-checklist-1"></script>
 <script src="./exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1"></script>
 <script src="./exam-command-print-gates.js?v=20261214-unconditional-print-2"></script>
-<script src="./exam-command-signature-exception-plan.js?v=20261227-official-approval-2"></script>
+<script src="./exam-command-signature-exception-plan.js?v=20261229-display-identity-1"></script>
 <script src="./assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1"></script>
-<script src="./exam-command-print-center.js?v=20261228-signature-verified-save-1"></script>
+<script src="./exam-command-print-center.js?v=20261229-signature-duties-1"></script>
 <script src="./exam-interactive-center.js?v=20261227-center-1"></script>
 <link rel="stylesheet" href="./exam-interactive-center.css?v=20261227-center-1">
 <script>
@@ -3637,6 +3637,21 @@
         .replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
         .replace(/\s+/g, ' ').trim().toLocaleLowerCase('ar').slice(0,120);
       const same = (a,b) => canonicalExamJson(a) === canonicalExamJson(b);
+      const manualNameKey = name => normalizeSubjectKey(name);
+      const directoryNameKeys = new Set(teachers.map(teacher => manualNameKey(teacher.name)));
+      const manualDuty = (kind,date,periodId,subjectKey,name) => {
+        if (!name || name.length < 2 || name.length > 100 ||
+            /[<>\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/.test(name) ||
+            !manualNameKey(name) || directoryNameKeys.has(manualNameKey(name))) return null;
+        const source = [date,periodId,subjectKey,manualNameKey(name)].join('|');
+        let hash = 2166136261;
+        for (let i=0;i<source.length;i++) {
+          hash ^= source.charCodeAt(i); hash = Math.imul(hash,16777619);
+        }
+        return {date,periodId,teacherId:(kind === 'reserveTeachers' ? 'manual-reserve:' : 'manual-floor:typed-') +
+          (hash >>> 0).toString(36),displayName:name,manualOnly:true,
+          ...(kind === 'floorMonitors' ? {subjectKey} : {})};
+      };
       const addCheck = (map, date, periodId, subjectKey, teacherId) => {
         const key = [date,periodId,subjectKey || ''].join('|');
         if (!map.has(key)) map.set(key,{date,periodId,subjectKey:subjectKey || '',teacherIds:new Set()});
@@ -3693,27 +3708,40 @@
             const name = String(row?.name || '').trim();
             if (!indexes.length) {
               if (!teacherId && !name) continue;
+              const date = normalizeDate(edited.date);
+              const periodId = String(row.periodId || edited.periodId || '');
+              if (!periodId || periodId !== String(edited.periodId || '')) return reject('لم يتم تحديد فترة السجل المضاف بشكل صحيح.');
+              const subjectKey = isReserve ? '' : String(row.subjectKey || row.subjectKeys?.[0] || '');
+              // Use the actual active schedule for manual and directory entries,
+              // not the caller's editable floorSubjects list.
+              const validGroup = isReserve
+                ? (window.ExamReserveManagerAPI?.getContext?.()?.dates || []).some(day =>
+                    normalizeDate(day.date) === date && day.periods.some(period => String(period.id) === periodId))
+                : (window.ExamFloorMonitorManagerAPI?.getContext?.()?.exams || []).some(exam =>
+                    normalizeDate(exam.date) === date && String(exam.periodId) === periodId &&
+                    String(exam.subjectKey) === subjectKey);
+              if (!validGroup) return reject('اختر فترة ومادة فعلية من جدول الاختبارات للسجل المضاف.');
               const teacher = teacherById.get(teacherId);
-              if (!teacher || teacher.name !== name) {
-                return reject('اعتماد إضافة الاحتياط ومراقبي الدور يتطلب اختيار معلم مسجل في الدليل؛ الأسماء اليدوية تبقى في نسخة الطباعة أو تُدار من السجل المستقل.');
-              }
-              if (isReserve) {
-                const periodId = String(row.periodId || edited.periodId || '');
-                if (!periodId) return reject('لم يتم تحديد فترة سجل الاحتياط المضاف.');
-                reserveAdded.push({date:normalizeDate(edited.date),periodId,teacherId,displayName:teacher.name,manualOnly:false});
-                addCheck(reserveChecks,normalizeDate(edited.date),periodId,'',teacherId);
+              const manual = String(row.key || '') === 'manual:' + name;
+              if (manual) {
+                const entry = manualDuty(kind,date,periodId,subjectKey,name);
+                if (!entry) return reject('الاسم اليدوي غير صالح أو موجود في دليل المعلمين؛ اختر المعلم المسجل من القائمة.');
+                const pending = isReserve ? reserveAdded : floorAdded;
+                if ([...ledger,...pending].some(item => normalizeDate(item.date) === date &&
+                    String(item.periodId) === periodId && manualNameKey(item.displayName) === manualNameKey(name)))
+                  return reject('الاسم اليدوي مكرر في سجل هذه الفترة.');
+                pending.push(entry);
               } else {
-                const subjectKey = String(row.subjectKey || row.subjectKeys?.[0] || '');
-                const subjectValid = (edited.floorSubjects || []).some(item =>
-                  normalizeDate(item.date) === normalizeDate(edited.date) &&
-                  String(item.periodId || '') === String(edited.periodId || '') &&
-                  String(item.subjectKey || '') === subjectKey
-                );
-                if (!subjectKey || !subjectValid) return reject('اختر مادة أو مجموعة اختبار فعلية من الجدول لمراقب الدور الجديد.');
-                const periodId = String(row.periodId || edited.periodId || '');
-                if (!periodId) return reject('لم يتم تحديد فترة مراقب الدور المضاف.');
-                floorAdded.push({date:normalizeDate(edited.date),periodId,subjectKey,teacherId,manualOnly:false});
-                addCheck(floorChecks,normalizeDate(edited.date),periodId,subjectKey,teacherId);
+                if (!teacher || String(teacher.name || '').trim().replace(/\s+/g,' ') !== name.replace(/\s+/g,' ')) {
+                  return reject('تعذر مطابقة المعلم المضاف مع دليل المدرسة.');
+                }
+                if (isReserve) {
+                  reserveAdded.push({date,periodId,teacherId,displayName:teacher.name,manualOnly:false});
+                  addCheck(reserveChecks,date,periodId,'',teacherId);
+                } else {
+                  floorAdded.push({date,periodId,subjectKey,teacherId,manualOnly:false});
+                  addCheck(floorChecks,date,periodId,subjectKey,teacherId);
+                }
               }
               continue;
             }
@@ -3733,12 +3761,13 @@
             })) return reject('اختلفت بيانات مصدر سجل الاحتياط أو مراقب الدور عن المعاينة الأصلية؛ افتح كشفاً حديثاً قبل الاعتماد.');
             indexes.forEach(index => referenced.add(index));
             if (!teacherId || !name) {
+              if (name) return reject('لتغيير اسم يدوي محفوظ، احذف صفه وأضف الاسم الجديد بدلاً من استبداله.');
               indexes.forEach(index => (isReserve ? reserveRemoved : floorRemoved).add(index));
               continue;
             }
             if (teacherId !== normalizeId(oldKey) || name !== oldName) {
               const teacher = teacherById.get(teacherId);
-              if (!teacher || teacher.name !== name) {
+              if (!teacher || String(teacher.name || '').trim().replace(/\s+/g,' ') !== name.replace(/\s+/g,' ')) {
                 return reject('اعتماد استبدال مراقب في سجل مستقل يتطلب اختيار معلم مسجل في دليل المدرسة.');
               }
               indexes.forEach(index => {
@@ -3783,6 +3812,16 @@
         if (floorRemoved.has(index)) return [];
         return [floorChanged.get(index) || item];
       }).concat(floorAdded);
+      // Honor the independent manager limits for newly touched groups.
+      for (const entry of reserveAdded) {
+        if (next.reserveTeacherAssignments.filter(item => item.date === entry.date && item.periodId === entry.periodId).length > 80)
+          return reject('الحد الأقصى 80 اسماً للاحتياط في الفترة الواحدة.');
+      }
+      for (const entry of floorAdded) {
+        if (next.floorMonitorAssignments.filter(item => item.date === entry.date && item.periodId === entry.periodId &&
+            normalizeSubjectKey(item.subjectKey) === normalizeSubjectKey(entry.subjectKey)).length > 30)
+          return reject('الحد الأقصى 30 اسماً لمراقبي الدور لكل مادة وفترة.');
+      }
       const changed = !same(next,base);
       if (!changed) return {ok:true,ledgers:base,changed:false,reserveChecks:[],floorChecks:[]};
       for (const check of reserveChecks.values()) {
@@ -3819,6 +3858,8 @@
       if (!allowed) return reject('لم تجتز السجلات المستقلة فحوص سلامة البنية والجدول؛ لم نعتمد أي تغيير.');
       return {
         ok:true,ledgers:next,changed:true,
+        changedReserveCount:reserveAdded.length+reserveRemoved.size+reserveChanged.size,
+        changedFloorCount:floorAdded.length+floorRemoved.size+floorChanged.size,
         reserveChecks:[...reserveChecks.values()].map(item=>({...item,teacherIds:[...item.teacherIds]})),
         floorChecks:[...floorChecks.values()].map(item=>({...item,teacherIds:[...item.teacherIds]}))
       };
@@ -4074,8 +4115,8 @@
             ? ' — استثناء تعدد الفترات: ' + plan.exceptionCommitteeUids.join('، ')
             : '') +
           (ledgerPlan.changed
-            ? ' — الاحتياط: ' + ledgerPlan.reserveChecks.reduce((sum,item)=>sum+item.teacherIds.length,0) +
-              ' — مراقبو الدور: ' + ledgerPlan.floorChecks.reduce((sum,item)=>sum+item.teacherIds.length,0)
+            ? ' — الاحتياط: ' + Number(ledgerPlan.changedReserveCount || 0) +
+              ' — مراقبو الدور: ' + Number(ledgerPlan.changedFloorCount || 0)
             : '') +
           (specialPlan.changed
             ? ' — مقاعد اللجنة الخاصة: ' + specialPlan.changedSeatCount
@@ -4119,8 +4160,8 @@
         changedCommitteeCount:plan.changedCommitteeUids.length,
         changedCommitteeUids:plan.changedCommitteeUids.slice(),
         exceptionCommitteeUids:plan.exceptionCommitteeUids.slice(),
-        changedReserveCount:ledgerPlan.reserveChecks.reduce((sum,item)=>sum+item.teacherIds.length,0),
-        changedFloorCount:ledgerPlan.floorChecks.reduce((sum,item)=>sum+item.teacherIds.length,0),
+        changedReserveCount:Number(ledgerPlan.changedReserveCount || 0),
+        changedFloorCount:Number(ledgerPlan.changedFloorCount || 0),
         changedSpecialSeatCount:Number(specialPlan.changedSeatCount || 0)
       };
       } finally {
@@ -5498,7 +5539,7 @@
     // distribution edit. New automatic distributions keep their old rules.
     function scopedAdminSecondPeriodDuty(committee, teacherId, committees, activeSchedule) {
       if (examCloudAccess?.canManage !== true || examCloudAccess?.isGeneralAdmin !== true ||
-          EXAM_COMMITTEES_VIEWER_MODE || examCloudConflict ||
+          (EXAM_COMMITTEES_VIEWER_MODE && !isExamDailySignaturePreviewApproval()) || examCloudConflict ||
           examDistributionWorkspace.activeMode !== 'edit' || state.pendingDistributionProposal ||
           isGrade12CommitteeRecord(committee)) return null;
       const id = String(teacherId || '');
