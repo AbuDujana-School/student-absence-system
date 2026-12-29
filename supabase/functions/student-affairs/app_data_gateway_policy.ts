@@ -42,6 +42,8 @@ export type AppDataScope = {
   teacherDirectory?: boolean;
   /** Server-derived duty weekdays for the signed-in teacher, never accepted from request JSON. */
   dutyReportDays?: readonly string[];
+  /** Current Oman calendar date, derived by the Edge Function for new duty submissions. */
+  dutyReportDate?: string;
 };
 
 const TABLE_FIELDS: Record<AppDataTable, readonly string[]> = {
@@ -178,6 +180,7 @@ export function authorizeAppDataOperation(
         String(row.reported_by || "") === principal.name &&
         String(row.status || "") === "pending" &&
         !row.reviewed_by && !row.reviewed_at &&
+        String(row.date_str || "") === String(scope?.dutyReportDate || "") &&
         (scope?.dutyReportDays || []).includes(String(row.day_num || ""));
     }
     return false;
