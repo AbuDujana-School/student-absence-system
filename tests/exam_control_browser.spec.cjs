@@ -27828,6 +27828,100 @@ test("daily signature General Admin exception approves foreign sole monitor and 
   await refreshedPopup.close();
 });
 
+test("daily signature preview lets General Admin change a committee between one and two monitors", async ({page}) => {
+  test.setTimeout(120000);
+  const payload = buildDutySwapFixture();
+  payload.monitorCountByStageDate = { "grade9|2026/12/20":1 };
+  payload.monitorNationalityByStageDate = { "grade9|2026/12/20":"عماني" };
+  payload.distributionDirty = false;
+  payload.assignments = [
+    {uid:"duty-day-one_c1",inv1Id:"duty-swap-teacher-1",inv2Id:null},
+    {uid:"duty-day-two_c1",inv1Id:"duty-swap-teacher-3",inv2Id:null}
+  ];
+  const calls = await openExam(page,{role:"admin",payload,workspaceMode:false,url:APP_URL + "?mode=viewer"});
+  await expectExamBootComplete(page);
+  const versionBefore = await page.evaluate(()=>Number(state.distributionVersion || 0));
+  const savesBefore = calls.filter(call=>call.action==="save_state").length;
+  await page.locator("#exam-viewer-print-center-button").click();
+  await expect(page.locator("#modal-print-center")).toBeVisible();
+  await page.locator("#official-print-date-mode").selectOption("single");
+  await page.evaluate(()=>window.ExamOfficialPrintCenter.refreshDateOptions());
+  await page.locator('[data-wa-date="2026/12/20"]').click();
+
+  const firstPopupPromise = page.waitForEvent("popup");
+  await page.locator('[data-official-preview-kind="signature"]').click();
+  const firstPopup = await firstPopupPromise;
+  const committee = firstPopup.locator('[data-sig-field="committee"][data-sig-sheet="0"][data-sig-index="0"]');
+  await committee.click();
+  const editor = firstPopup.locator("#signature-editor");
+  await editor.getByLabel("عدد المراقبين").selectOption("2");
+  await editor.getByRole("button",{name:"تطبيق",exact:true}).click();
+  const secondSeat = firstPopup.locator('[data-sig-field="committee2"][data-sig-sheet="0"][data-sig-index="0"]');
+  await expect(secondSeat).toBeVisible();
+  await secondSeat.click();
+  await editor.locator("select[size]").selectOption("id:duty-swap-teacher-2");
+  await editor.getByRole("button",{name:"تطبيق",exact:true}).click();
+  await expect(secondSeat).toHaveText("معلم تبديل 2");
+
+  firstPopup.on("dialog",async dialog=>{
+    if(dialog.type()==="prompt") await dialog.accept("اعتماد استثناء عدد المراقبين من مراقب واحد إلى مراقبين");
+    else if(dialog.type()==="confirm") await dialog.accept();
+    else await dialog.dismiss();
+  });
+  await firstPopup.locator("#signature-approve-official").click();
+  await expect(firstPopup.locator("#signature-edit-status"))
+    .toContainText("تم الاعتماد رسمياً",{timeout:30000});
+  const afterTwo = await page.evaluate(()=>{
+    const row=state.assignments.find(item=>item.uid==="duty-day-one_c1");
+    return {
+      count:row?.dashboardManualOverride?.requiredMonitorCount || getRequiredMonitorCount(row),
+      first:row?.inv1?.id || row?.inv1Id || null,
+      second:row?.inv2?.id || row?.inv2Id || null,
+      valid:state.lastValidation?.ok === true
+    };
+  });
+  expect(afterTwo).toMatchObject({
+    count:2,first:"duty-swap-teacher-1",second:"duty-swap-teacher-2",valid:true
+  });
+  expect(calls.filter(call=>call.action==="save_state").length).toBeGreaterThan(savesBefore);
+  await firstPopup.close();
+
+  const secondPopupPromise = page.waitForEvent("popup");
+  await page.locator('[data-official-preview-kind="signature"]').click();
+  const secondPopup = await secondPopupPromise;
+  const committeeAgain = secondPopup.locator('[data-sig-field="committee"][data-sig-sheet="0"][data-sig-index="0"]');
+  await committeeAgain.click();
+  const editorAgain = secondPopup.locator("#signature-editor");
+  await editorAgain.getByLabel("عدد المراقبين").selectOption("1");
+  await editorAgain.getByRole("button",{name:"تطبيق",exact:true}).click();
+  await expect(secondPopup.locator('[data-sig-field="committee2"][data-sig-sheet="0"][data-sig-index="0"]'))
+    .toHaveCount(0);
+
+  secondPopup.on("dialog",async dialog=>{
+    if(dialog.type()==="prompt") await dialog.accept("اعتماد استثناء عدد المراقبين من مراقبين إلى مراقب واحد");
+    else if(dialog.type()==="confirm") await dialog.accept();
+    else await dialog.dismiss();
+  });
+  await secondPopup.locator("#signature-approve-official").click();
+  await expect(secondPopup.locator("#signature-edit-status"))
+    .toContainText("تم الاعتماد رسمياً",{timeout:30000});
+  const afterOne = await page.evaluate(()=>{
+    const row=state.assignments.find(item=>item.uid==="duty-day-one_c1");
+    return {
+      count:row?.dashboardManualOverride?.requiredMonitorCount || getRequiredMonitorCount(row),
+      first:row?.inv1?.id || row?.inv1Id || null,
+      second:row?.inv2?.id || row?.inv2Id || null,
+      valid:state.lastValidation?.ok === true,
+      version:Number(state.distributionVersion || 0)
+    };
+  });
+  expect(afterOne).toMatchObject({
+    count:1,first:"duty-swap-teacher-1",second:null,valid:true
+  });
+  expect(afterOne.version).toBeGreaterThan(versionBefore + 1);
+  await secondPopup.close();
+});
+
 test("daily signature preview atomically approves special-committee seat edits and updates linked reporting", async ({page}) => {
   test.setTimeout(120000);
   const payload = buildDutySwapFixture();
