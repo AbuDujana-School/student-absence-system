@@ -5709,13 +5709,11 @@
           }
           const teacherName = teacher.name || teacher.id;
           const overridden = hasAdminDutyOverride(committee,teacher.id);
-          // A General Admin exception is narrowly scoped to explicit operational
-          // conflicts (for example a correction-release day or floor-monitor
-          // assignment). It can never turn an unqualified stage, subject clash,
-          // or recorded absence/excuse into an eligible committee assignment.
-          // This marker is created only by the explicit General Admin option in
-          // the daily-signature exception page and applies to this teacher/committee.
-          // Identity and directory membership above remain mandatory.
+          // A General Admin may explicitly waive all teacher-eligibility rules
+          // for this one teacher/committee from the daily-signature exception page.
+          // The selected override does not alter the allocation algorithm or any
+          // other committee. Directory identity and the underlying committee data
+          // remain mandatory and are checked independently before this point.
           if (!overridden) {
             if (!teacherCanMonitorExamStage(teacher, committee.stageId || committee.grade)) {
               violations.push('المعلم ' + teacherName +
