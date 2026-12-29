@@ -2865,6 +2865,16 @@ assert.ok(floorApprovalStart >= 0 && floorApprovalEnd > floorApprovalStart &&
   rules.includes('this.isExcused(inv, c.date)') && allocation.includes('!ConstraintValidator.isExcused(teacher, committee.date)') &&
   allocation.includes('!ConstraintValidator.isGradingReleaseDay(teacher, committee.date, releaseMap)'),
   'Floor-monitor assignment validation and official approval must reject correction-release dates, while personal committee exceptions stay independent and committee allocation rejects unavailable teachers and same-day committee/floor double-booking');
+assert.ok(html.includes('const collectOfficialBaselineViolations = () =>') &&
+  html.includes('const onlyNewApprovalViolations = (current, baseline) =>') &&
+  html.includes("failureStage:'official-baseline-validation'") &&
+  html.includes('newScheduleViolations') &&
+  html.includes('newIndependentFloorViolations') &&
+  html.includes('newIndependentInteractiveViolations') &&
+  html.includes('state.assignments = savedState.assignments') &&
+  html.includes('state.floorMonitorAssignments = savedState.floorMonitorAssignments'),
+  'Daily signature approval must compare full-schedule validation results with the prior official snapshot, ignore only unchanged pre-existing violations, restore the active draft state after baseline checks, and fail closed when the baseline cannot be validated.');
+
 console.log('Exam Control external asset and offline stylesheet tests passed.');
 
 
