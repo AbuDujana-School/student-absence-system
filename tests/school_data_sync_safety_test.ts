@@ -291,7 +291,7 @@ Deno.test("sync settings button invokes the explicit local upload workflow", () 
 
 Deno.test("in-flight local edits remain dirty after an earlier snapshot is uploaded", () => {
   const save = section("async function saveSystemDataToCloud(", "function forceSyncWithCloud()");
-  assert(save.includes("const syncSnapshotDb = cloneOfflineValue(db)"), "The upload must freeze a local data snapshot before asynchronous persistence or network work");
+  assert(save.includes("const syncSnapshotDb = captureCloudUploadSnapshot(db, syncDirty)"), "The upload must freeze a local data snapshot before asynchronous persistence or network work");
   assert(save.includes("const syncDirty = serializeDirtySets()"), "The upload must freeze the exact dirty-key set");
   assert(save.includes("syncSnapshotDb.students?.[c]"), "Student upload rows must come from the frozen snapshot");
   assert(save.includes("clearSyncedDirtyKeys('students', studentKeys, syncSnapshotDb)"), "Student dirty markers must be cleared selectively");
@@ -322,7 +322,7 @@ Deno.test("boolean sync flags are cleared only when the uploaded setting still m
 
 Deno.test("each cloud payload is built from the frozen upload snapshot, not live mutable state", () => {
   const save = section("async function saveSystemDataToCloud(", "function forceSyncWithCloud()");
-  assert(save.includes("const syncSnapshotDb = cloneOfflineValue(db)"), "Snapshot must be captured before awaiting persistence");
+  assert(save.includes("const syncSnapshotDb = captureCloudUploadSnapshot(db, syncDirty)"), "Snapshot must be captured before awaiting persistence");
   assert(save.includes("const syncDirty = serializeDirtySets()"), "Dirty intent must be frozen before awaiting persistence");
   assert(!save.includes("for (const name of dirtySets.teachers)"), "Teacher iteration must not read the live dirty set");
   assert(!save.includes("(db.students[c] || [])"), "Student rows must not be read from the live database");

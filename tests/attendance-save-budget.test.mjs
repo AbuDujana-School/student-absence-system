@@ -145,3 +145,70 @@ test('roster changes refresh the same clean sheet while unrelated class changes 
   ctx.db.students['10/1']=['Other Synthetic Student'];run();assert.equal(calls.load,0);
   ctx.db.students['9/1'].push('New Synthetic Student');run();assert.equal(calls.load,1);
 });
+
+function extract(from,to){
+  const a=source.indexOf(from),b=source.indexOf(to,a);
+  assert.ok(a>=0&&b>a,from);return source.slice(a,b);
+}
+test('attendance-only immutable upload intent copies only dirty rows; mixed edits retain the full path',()=>{
+  const {captureCloudUploadSnapshot}=vm.runInNewContext(extract('function captureCloudUploadSnapshot','async function saveSystemDataToCloud')+';({captureCloudUploadSnapshot})',{cloneOfflineValue:x=>JSON.parse(JSON.stringify(x))});
+  const live={attendance:{[key]:{records:{student:'absent'}},other:{records:{student:'late'}}},students:{x:['Synthetic']},behaviors:{a:{}}};
+  const captured=captureCloudUploadSnapshot(live,{attendance:[key],students:[],admin_pin:false});
+  assert.deepEqual(Object.keys(captured),['attendance']);
+  assert.deepEqual(Object.keys(captured.attendance),[key]);
+  live.attendance[key].records.student='late';
+  assert.equal(captured.attendance[key].records.student,'absent');
+  assert.deepEqual(captureCloudUploadSnapshot(live,{attendance:[key],students:['x']}),live);
+  assert.deepEqual(captureCloudUploadSnapshot(live,{attendance:[],behaviors:['a']}),live);
+});
+test('failed durable storage keeps the complete RAM snapshot only for the same login; successful retry restores ordinary durable state',async()=>{
+  let restores=0;
+  const ctx={appAuthSession:{token:'synthetic-a'},localStorageFallbackSnapshot:true,offlineSnapshotRestoredAtBoot:false,
+    restoreOfflineState:async()=>{restores++;return false;}};
+  vm.createContext(ctx);
+  vm.runInContext(extract('let offlineSnapshotRestorePromise = null;','let localOnlySession = false;'),ctx);
+  ctx.noteCloudSnapshotPersistence(false,'synthetic-a');
+  assert.equal(ctx.localStorageFallbackSnapshot,false);
+  assert.equal(ctx.hasPendingAuthenticatedSnapshotPersistence(),true);
+  assert.equal(await ctx.ensureOfflineSnapshotRestored(),true);
+  assert.equal(restores,0);
+  ctx.noteCloudSnapshotPersistence(true,'synthetic-a');
+  assert.equal(ctx.hasPendingAuthenticatedSnapshotPersistence(),false);
+  assert.equal(ctx.offlineSnapshotRestoredAtBoot,true);
+  assert.equal(await ctx.ensureOfflineSnapshotRestored(),true);
+  ctx.noteCloudSnapshotPersistence(false,'synthetic-a');
+  ctx.appAuthSession={token:'synthetic-b'};
+  assert.equal(ctx.hasPendingAuthenticatedSnapshotPersistence(),false);
+  ctx.noteCloudSnapshotPersistence(true,'synthetic-a');
+  assert.equal(await ctx.ensureOfflineSnapshotRestored(),false);
+  assert.equal(restores,1);
+});
+test('IndexedDB open errors and blocked requests do not poison later persistence attempts',async()=>{
+  const requests=[],closed=[];
+  const ctx={window:{indexedDB:{}},indexedDB:{open(){const r={};requests.push(r);return r;}}};
+  vm.createContext(ctx);vm.runInContext(extract("const OFFLINE_DB_NAME =","function serializeDirtySets"),ctx);
+  const first=ctx.openOfflineDatabase();requests[0].error=new Error('temporary');requests[0].onerror();
+  await assert.rejects(first,/temporary/);
+  const second=ctx.openOfflineDatabase();requests[1].onblocked();await assert.rejects(second,/مشغول/);
+  const third=ctx.openOfflineDatabase();
+  requests[1].result={close(){closed.push('abandoned');}};requests[1].onsuccess();
+  const db={close(){closed.push('current');}};requests[2].result=db;requests[2].onsuccess();
+  assert.equal(await third,db);assert.equal(await ctx.openOfflineDatabase(),db);
+  assert.deepEqual(closed,['abandoned']);
+});
+test('unchanged manifest retries only the durable snapshot after a storage failure and never claims success prematurely',async()=>{
+  const body=extract('if (nextManifest && changedTables.length === 0 && !scopeRevisionChanged)',"// An account without duty-log read scope");
+  const calls={persist:0,notes:[],statuses:[],local:0};
+  const dirty=Object.fromEntries(['classes','teachers','students','attendance','behaviors','duty_reports'].map(k=>[k,new Set()]));
+  let pending=true,saved=false;
+  const ctx={nextManifest:{attendance:1},changedTables:[],scopeRevisionChanged:false,cloudWritesBlockedByManifestFailure:true,
+    cloudDataLoadState:'loading',dirtySets:dirty,snapshotOwnerToken:'synthetic',console:{info(){}},
+    applyPendingLocalDeletions(){},getPendingDeletes:()=>[],hasPendingAuthenticatedSnapshotPersistence:()=>pending,
+    persistOfflineStateWithTimeout:async()=>{calls.persist++;return saved;},
+    noteCloudSnapshotPersistence(v,token){assert.equal(token,'synthetic');calls.notes.push(v);pending=!v;},
+    saveToLocalStorageSafe:()=>{calls.local++;return true;},updateSyncStatus:(...args)=>calls.statuses.push(args)};
+  vm.createContext(ctx);const fn=vm.runInContext('(async()=>{'+body+';throw new Error("unexpected full read");})',ctx);
+  assert.equal(await fn(),true);assert.equal(calls.persist,1);assert.equal(calls.statuses.at(-1)[0],false);
+  saved=true;assert.equal(await fn(),true);assert.equal(calls.persist,2);assert.equal(calls.statuses.at(-1)[0],true);
+  assert.equal(await fn(),true);assert.equal(calls.persist,2);assert.equal(calls.local,0);
+});

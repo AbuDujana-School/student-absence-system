@@ -8563,13 +8563,24 @@ const OFFLINE_DB_VERSION = 1;
 let offlineDbPromise = null;
 function openOfflineDatabase() {
   if (!('indexedDB' in window)) return Promise.reject(new Error('IndexedDB غير مدعوم'));
-  if (!offlineDbPromise) offlineDbPromise = new Promise((resolve, reject) => {
+  if (!offlineDbPromise) {
+    let abandoned = false;
+    const attempt = new Promise((resolve, reject) => {
     const request = indexedDB.open(OFFLINE_DB_NAME, OFFLINE_DB_VERSION);
     request.onupgradeneeded = () => { if (!request.result.objectStoreNames.contains('state')) request.result.createObjectStore('state', { keyPath: 'key' }); };
-    request.onsuccess = () => { const database = request.result; database.onversionchange = () => { database.close(); offlineDbPromise = null; }; resolve(database); };
+    request.onsuccess = () => {
+      const database = request.result;
+      if (abandoned) { database.close(); return; }
+      database.onversionchange = () => { database.close(); if (offlineDbPromise === attempt) offlineDbPromise = null; };
+      resolve(database);
+    };
     request.onerror = () => reject(request.error || new Error('تعذر فتح التخزين المحلي'));
-    request.onblocked = () => reject(new Error('التخزين المحلي مشغول في نافذة أخرى'));
-  });
+    request.onblocked = () => { abandoned = true; reject(new Error('التخزين المحلي مشغول في نافذة أخرى')); };
+    });
+    offlineDbPromise = attempt;
+    // A transient open error must not poison all later durable save attempts.
+    void attempt.catch(() => { if (offlineDbPromise === attempt) offlineDbPromise = null; });
+  }
   return offlineDbPromise;
 }
 function serializeDirtySets() {
@@ -9192,7 +9203,27 @@ let cloudDataLoadState = 'not-started';
 let offlineSnapshotRestoredAtBoot = false;
 // Share the boot-time IndexedDB restore with login; never start a competing read.
 let offlineSnapshotRestorePromise = null;
+// An authoritative cloud snapshot can be complete in RAM even if the durable
+// write failed. Trust it only within the same authenticated login, and retry
+// the local write without replacing it with an older 14-day fallback.
+let offlineSnapshotPendingPersistenceToken = null;
+function hasPendingAuthenticatedSnapshotPersistence() {
+  return !!offlineSnapshotPendingPersistenceToken && offlineSnapshotPendingPersistenceToken === appAuthSession?.token;
+}
+function noteCloudSnapshotPersistence(saved, ownerToken) {
+  if (!ownerToken || ownerToken !== appAuthSession?.token) return;
+  localStorageFallbackSnapshot = false;
+  if (saved) {
+    offlineSnapshotPendingPersistenceToken = null;
+    offlineSnapshotRestorePromise = Promise.resolve(true);
+    offlineSnapshotRestoredAtBoot = true;
+  } else {
+    offlineSnapshotPendingPersistenceToken = ownerToken;
+    offlineSnapshotRestorePromise = null;
+  }
+}
 function ensureOfflineSnapshotRestored() {
+  if (hasPendingAuthenticatedSnapshotPersistence()) return Promise.resolve(true);
   if (!offlineSnapshotRestorePromise) offlineSnapshotRestorePromise = restoreOfflineState();
   return offlineSnapshotRestorePromise;
 }
@@ -9601,6 +9632,7 @@ async function loadSystemDataFromCloud() {
     return false;
   }
   console.info("[AUTH_TRACE] cloud-sync:auth-check-done", { cloudAuthReady: true });
+  const snapshotOwnerToken = appAuthSession?.token;
   cloudDataLoadState = 'loading';
   console.info("[AUTH_TRACE] cloud-sync:status-local-start");
   updateSyncStatus(false, "جارِ استعادة البيانات المحلية...");
@@ -9802,12 +9834,18 @@ async function loadSystemDataFromCloud() {
       cloudDataLoadState = 'ready';
       // Keep queued local deletions visible and durable even when the cloud
       // revision is unchanged. Persist only when there is a deletion overlay;
-      // ordinary no-change refreshes remain lightweight.
+      // ordinary no-change refreshes remain lightweight, except when the
+      // previous authoritative in-memory snapshot still needs a durable write.
       applyPendingLocalDeletions();
-      let deletionOverlaySaved = true;
-      if (getPendingDeletes().length) {
-        deletionOverlaySaved = await persistOfflineStateWithTimeout();
-        if (!deletionOverlaySaved) deletionOverlaySaved = saveToLocalStorageSafe();
+      const retrySnapshotPersistence = hasPendingAuthenticatedSnapshotPersistence();
+      let deletionOverlaySaved = true, durableSnapshotRetrySaved = true;
+      if (getPendingDeletes().length || retrySnapshotPersistence) {
+        const durableSaved = await persistOfflineStateWithTimeout();
+        if (retrySnapshotPersistence) {
+          durableSnapshotRetrySaved = durableSaved;
+          noteCloudSnapshotPersistence(durableSaved, snapshotOwnerToken);
+        }
+        if (!durableSaved && getPendingDeletes().length) deletionOverlaySaved = saveToLocalStorageSafe();
       }
       if (!deletionOverlaySaved) {
         cloudDataLoadState = 'failed';
@@ -9819,9 +9857,9 @@ async function loadSystemDataFromCloud() {
         dirtySets.students.size || dirtySets.attendance.size || dirtySets.behaviors.size ||
         dirtySets.duty_reports.size || dirtySets.admin_pin || dirtySets.duty_module ||
         dirtySets.custom_categories;
-      updateSyncStatus(!pendingSync, pendingSync
-        ? "محفوظ محلياً - بانتظار المزامنة"
-        : "متزامن");
+      updateSyncStatus(!pendingSync && durableSnapshotRetrySaved, !durableSnapshotRetrySaved
+        ? "تم التحقق من الخادم؛ تعذر تحديث النسخة المحلية الدائمة الآن."
+        : pendingSync ? "محفوظ محلياً - بانتظار المزامنة" : "متزامن");
       return true;
     }
 
@@ -10128,21 +10166,8 @@ async function loadSystemDataFromCloud() {
     console.info('[AUTH_TRACE] sync:persist-snapshot:start');
     const localSnapshotSaved = await persistOfflineStateWithTimeout();
     console.info('[AUTH_TRACE] sync:persist-snapshot:done', { localSnapshotSaved });
-    if (localSnapshotSaved) {
-      // The boot-time restore promise may have resolved to false before the first
-      // successful online sync. Promote that memoized result only after the new
-      // full snapshot and manifest have actually committed to IndexedDB; otherwise
-      // every later refresh would keep believing there is no local snapshot and
-      // download all seven tables again.
-      offlineSnapshotRestorePromise = Promise.resolve(true);
-      offlineSnapshotRestoredAtBoot = true;
-      localStorageFallbackSnapshot = false;
-    } else {
-      saveToLocalStorageSafe();
-      // Allow the next refresh to re-check IndexedDB/localStorage after a failed
-      // durable write rather than pinning a stale boot-time false result.
-      offlineSnapshotRestorePromise = null;
-    }
+    noteCloudSnapshotPersistence(localSnapshotSaved, snapshotOwnerToken);
+    if (!localSnapshotSaved) saveToLocalStorageSafe();
 
     const pendingSync = dirtySets.classes.size || dirtySets.teachers.size ||
       dirtySets.students.size || dirtySets.attendance.size || dirtySets.behaviors.size ||
@@ -10216,6 +10241,19 @@ function clearSyncedDirtyFlag(kind, uploadedSnapshot) {
   if (syncValuesEqual(before, now)) dirtySets[kind] = false;
 }
 
+function captureCloudUploadSnapshot(sourceDb, syncDirty) {
+  const attendanceKeys = syncDirty.attendance || [];
+  const hasOtherDirty = Object.entries(syncDirty).some(([kind, value]) =>
+    kind !== 'attendance' && (Array.isArray(value) ? value.length > 0 : !!value));
+  if (!attendanceKeys.length || hasOtherDirty) return cloneOfflineValue(sourceDb);
+  // The durable full offline snapshot is still written before upload. Only the
+  // separate immutable upload intent can be narrowed to explicitly dirty rows.
+  const attendance = Object.fromEntries(attendanceKeys.filter(key =>
+    Object.prototype.hasOwnProperty.call(sourceDb.attendance || {}, key)
+  ).map(key => [key, sourceDb.attendance[key]]));
+  return cloneOfflineValue({ attendance });
+}
+
 async function saveSystemDataToCloud(options = {}) {
   if (localOnlySession || (navigator.onLine && !hasUnexpiredAppAuthSession())) {
     const localCacheSaved = saveToLocalStorageSafe();
@@ -10246,8 +10284,8 @@ async function saveSystemDataToCloud(options = {}) {
   try {
   // Freeze the exact upload intent before the first await. Edits made while the
   // network request is in flight remain dirty and are never accidentally cleared.
-  const syncSnapshotDb = cloneOfflineValue(db);
   const syncDirty = serializeDirtySets();
+  const syncSnapshotDb = captureCloudUploadSnapshot(db, syncDirty);
   updateSyncStatus(false, "جارِ الحفظ...");
   const localCacheSaved = saveToLocalStorageSafe();
   const durableSaved = await persistOfflineState();
@@ -11222,6 +11260,7 @@ function _performLogout() {
   // the school snapshot before the UI can claim that synchronization is complete.
   cloudDataLoadState = 'not-started';
   cloudWritesBlockedByManifestFailure = false;
+  offlineSnapshotPendingPersistenceToken = null;
   activeUser = null; selectedClass = null; selectedBehaviorClass = null;
   attendanceDirty = false; behaviorDirty = false;
   attendanceUndoStack = []; behaviorUndoStack = [];
