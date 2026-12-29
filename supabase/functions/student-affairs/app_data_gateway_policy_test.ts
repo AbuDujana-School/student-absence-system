@@ -323,12 +323,13 @@ Deno.test("only full administrators may submit validated teacher profile batches
 Deno.test("duty reporters may add only their own pending reports on a server-derived duty day", () => {
   const teacher = { type: "teacher" as const, name: "Teacher A", permissions: { dutyDay: "الأحد" } };
   const row = { id: "duty-1", date_str: "2026-12-27", day_num: "الأحد", period: 1, class_name: "9/1", reported_by: "Teacher A", status: "pending" };
-  const scope = { allowedClasses: [], dutyReportDays: ["الأحد"] };
+  const scope = { allowedClasses: [], dutyReportDays: ["الأحد"], dutyReportDate: "2026-12-27" };
   assertEquals(authorizeAppDataOperation(teacher, "duty_reports", "write", row, scope), true);
   assertEquals(authorizeAppDataOperation(teacher, "duty_reports", "write", { ...row, reported_by: "Teacher B" }, scope), false);
   assertEquals(authorizeAppDataOperation(teacher, "duty_reports", "write", { ...row, status: "absence" }, scope), false);
   assertEquals(authorizeAppDataOperation(teacher, "duty_reports", "write", { ...row, reviewed_by: "Admin" }, scope), false);
-  assertEquals(authorizeAppDataOperation(teacher, "duty_reports", "write", row, { allowedClasses: [], dutyReportDays: ["الاثنين"] }), false);
+  assertEquals(authorizeAppDataOperation(teacher, "duty_reports", "write", row, { allowedClasses: [], dutyReportDays: ["الاثنين"], dutyReportDate: "2026-12-27" }), false);
+  assertEquals(authorizeAppDataOperation(teacher, "duty_reports", "write", row, { ...scope, dutyReportDate: "2026-12-28" }), false);
 });
 
 Deno.test("duty report validators reject inconsistent dates, statuses and incomplete records", () => {
