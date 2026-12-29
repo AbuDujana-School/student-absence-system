@@ -882,7 +882,7 @@
             (before.specialStageIds || []).map(String).join('|')) {
         return reject('تغير مصدر اللجنة الخاصة منذ فتح المعاينة؛ أغلق الكشف وافتح نسخة حديثة.');
       }
-      const displayFields = ['inv1Name','inv1Key','inv2Name','inv2Key'];
+      const displayFields = ['inv1Name','inv1Key','inv2Name','inv2Key','previewAdminExceptionKey'];
       if (afterCopies.some(row => displayFields.some(key => !same(row[key],after[key])))) {
         return reject('اختلفت نسخ اللجنة الخاصة المكررة داخل كشف التوقيع؛ وحّد التعديل ثم أعد المحاولة.');
       }
