@@ -27636,7 +27636,7 @@ test("print center opens before building only the selected WhatsApp day and reus
   expect(repeatedDay.hits).toBeGreaterThan(0);
 });
 
-test("daily signature final-validation rejection persists a safe diagnostic draft and restores the official snapshot", async ({page}) => {
+test("daily signature approval final-validation rejection persists a safe diagnostic draft and restores the official snapshot", async ({page}) => {
   test.setTimeout(120000);
   const payload = buildDutySwapFixture();
   payload.monitorCountByStageDate = { "grade9|2026/12/20":1, "grade9|2026/12/21":1 };
