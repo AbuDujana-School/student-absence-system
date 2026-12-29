@@ -92,7 +92,7 @@ test("all allowlisted school-data writes use the authenticated app session and p
   }
 });
 
-test("delegated administrators retain existing duty and category settings while generic PIN writes stay blocked", async () => {
+test("delegated administrators use the secure settings gateway; server permissions choose the exact allowed setting", async () => {
   const additionalAdmin = createWriter({
     activeUser: {
       type: "admin",
@@ -101,15 +101,15 @@ test("delegated administrators retain existing duty and category settings while 
       permissions: { teachers: true, dutyManagement: true }
     }
   });
-  assert.equal(additionalAdmin.shouldUseAppDataGatewayForTable("school_settings"), false);
+  assert.equal(additionalAdmin.shouldUseAppDataGatewayForTable("school_settings"), true);
   await additionalAdmin.robustUpsert("school_settings", [{
     key: "custom_categories", value: ["مهارات رقمية"]
   }], "key");
   await additionalAdmin.robustUpsert("school_settings", [{
     key: "duty_module", value: { graceMinutes: 5 }
   }], "key");
-  assert.equal(additionalAdmin.gatewayCalls.length, 0);
-  assert.deepEqual(additionalAdmin.directCalls.map(call => call.table), ["school_settings", "school_settings"]);
+  assert.equal(additionalAdmin.gatewayCalls.length, 2);
+  assert.equal(additionalAdmin.directCalls.length, 0);
 
   const delegatedTeacher = createWriter({
     activeUser: {
@@ -118,11 +118,12 @@ test("delegated administrators retain existing duty and category settings while 
       permissions: { admin: true, teachers: true, dutyManagement: true }
     }
   });
-  assert.equal(delegatedTeacher.shouldUseAppDataGatewayForTable("school_settings"), false);
+  assert.equal(delegatedTeacher.shouldUseAppDataGatewayForTable("school_settings"), true);
   await delegatedTeacher.robustUpsert("school_settings", [{
     key: "duty_module", value: { graceMinutes: 10 }
   }], "key");
-  assert.deepEqual(delegatedTeacher.directCalls.map(call => call.table), ["school_settings"]);
+  assert.equal(delegatedTeacher.gatewayCalls.length, 1);
+  assert.equal(delegatedTeacher.directCalls.length, 0);
 
   for (const writer of [additionalAdmin, delegatedTeacher]) {
     await assert.rejects(
@@ -132,8 +133,10 @@ test("delegated administrators retain existing duty and category settings while 
       /مفتاح إعدادات المدرسة غير مفعّل/
     );
   }
-  assert.deepEqual(additionalAdmin.directCalls.map(call => call.table), ["school_settings", "school_settings"]);
-  assert.deepEqual(delegatedTeacher.directCalls.map(call => call.table), ["school_settings"]);
+  assert.equal(additionalAdmin.gatewayCalls.length, 2);
+  assert.equal(delegatedTeacher.gatewayCalls.length, 1);
+  assert.equal(additionalAdmin.directCalls.length, 0);
+  assert.equal(delegatedTeacher.directCalls.length, 0);
 });
 
 test("teacher profiles and duty reports use the authenticated gateway while administrator PIN uses a dedicated server action", async () => {
