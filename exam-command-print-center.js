@@ -5085,9 +5085,10 @@
       if(!rows && (name==='inv1Name'||name==='inv2Name')) {
         if (row.sourceSpecialUid) {
           button('إخلاء اسم المراقب مع إبقاء عدد المقاعد',d.actions,function(){
-            remember();row[name]='';row[key]='';delete row.previewAdditionalDutyKey;
-            if (String(row.previewAdminExceptionKey || '') === String(row[key] || '')) delete row.previewAdminExceptionKey;
-            else if (!row.inv1Key && !row.inv2Key) delete row.previewAdminExceptionKey;
+            remember();
+            var clearedKey = String(row[key] || '');
+            row[name]='';row[key]='';delete row.previewAdditionalDutyKey;
+            if (String(row.previewAdminExceptionKey || '') === clearedKey) delete row.previewAdminExceptionKey;
             signatureDraftSyncSpecialCopies(sheets,row);
             panel.hidden=true;render('أُخلي اسم المراقب في المعاينة؛ سيبقى عدد المقاعد كما هو عند الاعتماد.');
           });
