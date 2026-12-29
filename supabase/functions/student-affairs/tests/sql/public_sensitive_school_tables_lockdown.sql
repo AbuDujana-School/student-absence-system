@@ -98,8 +98,7 @@ begin
   if v_teachers <> 2 or v_duty_reports <> 1 then
     raise exception 'PIN rotation changed teacher or duty-report data';
   end if;
-end
-$;
+end $;
 
 -- Forced teacher PIN change is permitted only for that teacher's own pending
 -- change and revokes only that teacher sessions.
@@ -145,5 +144,4 @@ begin
   if (select count(*) from public.teachers) <> 2 then
     raise exception 'Teacher PIN rotation changed the number of school accounts';
   end if;
-end
-$;
+end $;
