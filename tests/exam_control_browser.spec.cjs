@@ -21945,6 +21945,11 @@ test("General Admin duty override never bypasses a real special-committee time o
       {},
       true
     );
+    const signatureOverrideOutsidePage = getInteractiveAssignmentApprovalViolations(
+      [explicitlyApprovedOverlapRow],
+      getActiveCommittees(),
+      {}
+    );
 
     // The operational override may bypass the correction-day prohibition,
     // but it must never bypass the teacher's actual stage scope or specialty.
@@ -21991,6 +21996,7 @@ test("General Admin duty override never bypasses a real special-committee time o
       separate,
       overlapping,
       explicitlyApprovedOverlap,
+      signatureOverrideOutsidePage,
       stageEligibilityViolations,
       specialtyViolations,
       nestedOverlapViolations
@@ -22001,6 +22007,7 @@ test("General Admin duty override never bypasses a real special-committee time o
   expect(result.separate).toEqual([]);
   expect(result.overlapping.join(" ")).toContain("لديه تكليف في اللجنة الخاصة");
   expect(result.explicitlyApprovedOverlap).toEqual([]);
+  expect(result.signatureOverrideOutsidePage.join(" ")).toContain("لديه تكليف في اللجنة الخاصة");
   expect(result.stageEligibilityViolations.join(" ")).toContain("غير مؤهل للمرحلة");
   expect(result.specialtyViolations.join(" ")).toContain("تعارض تخصص");
   expect(result.nestedOverlapViolations.join(" ")).toContain("أكثر من لجنة");
