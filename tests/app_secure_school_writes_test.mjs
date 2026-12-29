@@ -74,11 +74,15 @@ assert.ok(absenceCallStart >= 0 && absenceCallEnd > absenceCallStart, "Comprehen
 const absenceCall = html.slice(absenceCallStart, absenceCallEnd);
 assert.ok(absenceCall.includes("action:'admin_comprehensive_absence_report_range'"), "Comprehensive absence report must use its permission-checked server action");
 assert.ok(absenceCall.includes("appAuthRequest("), "Comprehensive absence report must use the authenticated app session");
+assert.ok(absenceCall.includes("action:'admin_comprehensive_absence_report_authorize'"), "Cached absence reports must revalidate the current server permission");
+assert.ok(absenceCall.includes("actorKey"), "Cached absence reports must be bound to the current account identity");
+assert.ok(absenceCall.includes("error?.status===401||error?.status===403"), "Unauthorized report reads must not fall back to local attendance data");
 assert.equal(/AdminAttendanceReportData\.fetchRange\(\{baseUrl:SUPABASE_URL/.test(absenceCall), false, "Comprehensive absence report must not pass public REST credentials");
 
 assert.doesNotMatch(absenceReader, /\/rest\/v1\/attendance|XMLHttpRequest|SUPABASE_URL/, "The absence reader must never issue public PostgREST requests");
 assert.ok(absenceReader.includes("fetchPage"), "The absence reader must accept only the authenticated page provider");
 assert.ok(edge.includes('body?.action === "admin_comprehensive_absence_report_range"'), "The server-side absence report action must exist");
+assert.ok(edge.includes('body?.action === "admin_comprehensive_absence_report_authorize"'), "The cached-report authorization endpoint must exist");
 assert.ok(edge.includes("hasComprehensiveAbsenceReportAccess(principal)"), "The server must check the report-specific grant");
 assert.ok(edge.includes('.gte("date_str", fromDate)') && edge.includes('.lte("date_str", toDate)'), "The server query must be bounded by the requested date range");
 
