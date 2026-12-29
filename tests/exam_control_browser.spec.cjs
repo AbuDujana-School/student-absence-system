@@ -27712,11 +27712,11 @@ test("daily signature General Admin exception approves foreign sole monitor and 
   payload.examStages.push({
     id:"grade10",label:"عاشر",sections:1,committeeNumbers:[1],sortOrder:10,tone:"grade10"
   });
-  payload.examSchedule[0].subject = "اللغة الإنجليزية";
-  payload.examSchedule[0].subjKeys = ["اللغة الإنجليزية"];
+  payload.examSchedule[0].subject = "الرياضيات";
+  payload.examSchedule[0].subjKeys = ["الرياضيات"];
   const foreignTeacher = payload.teachers.expat.find(teacher=>teacher.id==="duty-swap-teacher-10");
-  foreignTeacher.subject = "اللغة الإنجليزية";
-  foreignTeacher.directoryGroup = "english";
+  foreignTeacher.subject = "الرياضيات";
+  foreignTeacher.directoryGroup = "math";
   foreignTeacher.classificationNeedsReview = false;
   payload.examSchedule[1].stageId = "grade10";
   payload.examSchedule[1].grade = "عاشر";
@@ -27790,7 +27790,7 @@ test("daily signature General Admin exception approves foreign sole monitor and 
       ),
       auditReasonIncluded:state.auditLog.some(item=>
         String(item.details || "").includes("استثناء إداري شامل") &&
-        String(item.details || "").includes("اللغة الإنجليزية")
+        String(item.details || "").includes("معلم تبديل 10")
       ),
       validationOk:state.lastValidation?.ok === true
     };
