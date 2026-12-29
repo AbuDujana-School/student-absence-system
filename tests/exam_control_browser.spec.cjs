@@ -27706,6 +27706,103 @@ test(eligible ? "daily signature preview can approve an ordinary committee chang
 
 }
 
+test("daily signature General Admin exception approves foreign sole monitor and overlapping same-day duties only when explicitly selected", async ({page}) => {
+  test.setTimeout(120000);
+  const payload = buildDutySwapFixture();
+  payload.examSchedule[1].date = "2026/12/20";
+  payload.examSchedule[1].day = "الأحد";
+  payload.monitorCountByStageDate = { "grade9|2026/12/20":1 };
+  payload.monitorNationalityByStageDate = { "grade9|2026/12/20":"عماني" };
+  payload.distributionDirty = false;
+  payload.assignments = [
+    { uid:"duty-day-one_c1", inv1Id:"duty-swap-teacher-1", inv2Id:null },
+    { uid:"duty-day-two_c1", inv1Id:"duty-swap-teacher-10", inv2Id:null }
+  ];
+  const calls = await openExam(page,{
+    role:"admin",payload,workspaceMode:false,url:APP_URL + "?mode=viewer"
+  });
+  await expectExamBootComplete(page);
+  const beforeVersion = await page.evaluate(() => Number(state.distributionVersion || 0));
+  const savesBefore = calls.filter(call=>call.action==="save_state").length;
+
+  await page.locator("#exam-viewer-print-center-button").click();
+  await expect(page.locator("#modal-print-center")).toBeVisible();
+  await page.locator("#official-print-date-mode").selectOption("single");
+  await page.evaluate(() => window.ExamOfficialPrintCenter.refreshDateOptions());
+  await page.locator('[data-wa-date="2026/12/20"]').click();
+  const popupPromise = page.waitForEvent("popup");
+  await page.locator('[data-official-preview-kind="signature"]').click();
+  const popup = await popupPromise;
+  const slot = popup.locator('[data-sig-field="committee1"][data-sig-sheet="0"][data-sig-index="0"]');
+  await expect(slot).toHaveText("معلم تبديل 1");
+  await slot.click();
+
+  const editor = popup.locator("#signature-editor");
+  await editor.locator("select[size]").selectOption("id:duty-swap-teacher-10");
+  await editor.locator("label").filter({hasText:"طريقة اعتماد تعيين هذا المعلم"})
+    .locator("select").selectOption("admin-exception");
+  await editor.getByRole("button",{name:"تطبيق",exact:true}).click();
+  await expect(slot).toHaveText("معلم تبديل 10");
+
+  popup.on("dialog",async dialog=>{
+    if(dialog.type()==="prompt") await dialog.accept("استثناء إداري شامل: اعتماد معلم وافد مع الإبقاء على تكليفه المتداخل في اليوم نفسه");
+    else if(dialog.type()==="confirm") await dialog.accept();
+    else await dialog.dismiss();
+  });
+  const approveButton = popup.locator("#signature-approve-official");
+  await expect(approveButton).toBeVisible();
+  await approveButton.click();
+  await expect(popup.locator("#signature-edit-status"))
+    .toContainText("تم الاعتماد رسمياً",{timeout:30000});
+
+  const result = await page.evaluate(() => {
+    const first = state.assignments.find(item=>item.uid==="duty-day-one_c1");
+    const second = state.assignments.find(item=>item.uid==="duty-day-two_c1");
+    const id = "duty-swap-teacher-10";
+    const includes = (row,key) => Array.isArray(row?.[key]) && row[key].map(String).includes(id);
+    return {
+      version:Number(state.distributionVersion || 0),
+      firstTeacher:first?.inv1?.id || first?.inv1Id || null,
+      secondTeacher:second?.inv1?.id || second?.inv1Id || null,
+      firstCount:first?.dashboardManualOverride?.requiredMonitorCount || null,
+      firstDutyOverride:includes(first,"adminManualDutyOverrideTeacherIds"),
+      secondDutyOverride:includes(second,"adminManualDutyOverrideTeacherIds"),
+      firstSameDayOverride:includes(first,"adminManualSameDayAssignmentOverrideTeacherIds"),
+      secondSameDayOverride:includes(second,"adminManualSameDayAssignmentOverrideTeacherIds"),
+      firstLegacySameDayMarker:includes(first,"manualSameDayAssignmentOverrideTeacherIds"),
+      secondLegacySameDayMarker:includes(second,"manualSameDayAssignmentOverrideTeacherIds"),
+      validationOk:state.lastValidation?.ok === true
+    };
+  });
+  expect(result.version).toBeGreaterThan(beforeVersion);
+  expect(result.firstTeacher).toBe("duty-swap-teacher-10");
+  expect(result.secondTeacher).toBe("duty-swap-teacher-10");
+  expect(result.firstDutyOverride).toBe(true);
+  expect(result.secondDutyOverride).toBe(true);
+  expect(result.firstSameDayOverride).toBe(true);
+  expect(result.secondSameDayOverride).toBe(true);
+  expect(result.firstLegacySameDayMarker).toBe(true);
+  expect(result.secondLegacySameDayMarker).toBe(true);
+  expect(result.validationOk).toBe(true);
+  expect(calls.filter(call=>call.action==="save_state").length).toBeGreaterThan(savesBefore);
+
+  const committedEnvelope = calls.filter(call=>call.action==="save_state").at(-1)?.payload;
+  const committedOfficial = committedEnvelope?.schemaVersion === 8
+    ? committedEnvelope.officialSnapshot : committedEnvelope;
+  const savedFirst = committedOfficial?.assignments?.find(item=>item.uid==="duty-day-one_c1");
+  const savedSecond = committedOfficial?.assignments?.find(item=>item.uid==="duty-day-two_c1");
+  expect(savedFirst?.adminManualDutyOverrideTeacherIds).toContain("duty-swap-teacher-10");
+  expect(savedSecond?.adminManualSameDayAssignmentOverrideTeacherIds).toContain("duty-swap-teacher-10");
+
+  await popup.close();
+  const refreshedPopupPromise = page.waitForEvent("popup");
+  await page.locator('[data-official-preview-kind="signature"]').click();
+  const refreshedPopup = await refreshedPopupPromise;
+  await expect(refreshedPopup.locator('[data-sig-field="committee1"][data-sig-sheet="0"][data-sig-index="0"]'))
+    .toHaveText("معلم تبديل 10");
+  await refreshedPopup.close();
+});
+
 test("daily signature preview atomically approves special-committee seat edits and updates linked reporting", async ({page}) => {
   test.setTimeout(120000);
   const payload = buildDutySwapFixture();
