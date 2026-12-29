@@ -63,8 +63,10 @@
     const next = copy(rows);
     const nextMap = new Map(next.map(row => [uidOf(row), row]));
     const affected = new Set(), touched = new Set(), audit = [];
-    const adminOverrideKeys = new Set(), adminExceptionTeachers = new Set();
+    const adminOverrideKeys = new Set(), adminExceptionGrade12Teachers = new Set();
     const adminExceptionCommitteeUids = new Set(), explicit = new Map();
+    const isGrade12Row = row => String(row?.stageId || '').toLowerCase() === 'grade12' ||
+      /الثاني عشر|grade\s*12|\b12\b/i.test(String(row?.grade || ''));
     for (const entry of approveAdditionalDuty) {
       if (!entry || !roster.has(String(entry.teacherId || '')) ||
           !/^\d{4}\/\d{2}\/\d{2}$/.test(String(entry.date || '')) ||
@@ -150,7 +152,7 @@
           ...(row.adminManualDutyOverrideTeacherIds || []), adminExceptionTeacherId
         ])];
         adminOverrideKeys.add(JSON.stringify([adminExceptionTeacherId,dayOf(row)]));
-        adminExceptionTeachers.add(adminExceptionTeacherId);
+        if (isGrade12Row(row)) adminExceptionGrade12Teachers.add(adminExceptionTeacherId);
         adminExceptionCommitteeUids.add(uid);
       }
       audit.push({before:current, after:baseline(row, target.requiredCount),
@@ -259,9 +261,7 @@
     // Grade 12 remains a paid one-off allocation by default. A General Admin
     // may explicitly override that rule for the selected teacher, scoped to
     // the exact Grade 12 committees where that teacher is actually assigned.
-    const isGrade12Row = row => String(row?.stageId || '').toLowerCase() === 'grade12' ||
-      /الثاني عشر|grade\s*12|\b12\b/i.test(String(row?.grade || ''));
-    for (const id of adminExceptionTeachers) {
+    for (const id of adminExceptionGrade12Teachers) {
       const grade12Rows = next.filter(row => isGrade12Row(row) && members(row).includes(id));
       if (grade12Rows.length < 2) continue;
       for (const row of grade12Rows) {
