@@ -376,3 +376,48 @@ test('daily preview swaps monitors when the printed directory name collapses whi
   edited[0].model.rows[1].inv1Name='Fixture other';
   assert.equal(collect({officialRows:rows,originalSheets:original,editedSheets:edited,teachers:directory,requiredCount}).ok,false);
 });
+
+test('daily signature ledger planner adds registered and manual support duties, rejects directory impersonation and fake subjects',()=>{
+  const fs=require('node:fs'), vm=require('node:vm');
+  const source=fs.readFileSync(require('node:path').join(__dirname,'../../exam-command.html'),'utf8');
+  const start=source.indexOf('    function collectDailySignatureIndependentLedgerEdits(');
+  const end=source.indexOf('    function dailySignaturePreviewApprovalBlockReason()',start);
+  assert.ok(start>=0 && end>start);
+  const date='2026/12/29',periodId='1',subjectKey='fixture';
+  const directory=[{id:'a',name:'Demo  A'},{id:'b',name:'Demo B'}];
+  const base={reserveTeacherAssignments:[],floorMonitorAssignments:[],floorMonitorSubjectLabels:{}};
+  const context={cloneExamIndependentLedgers:structuredClone,getOfficialExamIndependentLedgers:()=>base,
+    canonicalExamJson:JSON.stringify,validIndependentFloorMonitorAssignments:()=>true,
+    validWorkspaceIndependentLedgers:()=>true,examDistributionWorkspace:{officialSnapshot:{}},
+    window:{ExamReserveManagerAPI:{getContext:()=>({dates:[{date,periods:[{id:periodId}]}]}),
+      validatePreviewSelection:(d,p,ids)=>ids.every(id=>id==='a')},
+      ExamFloorMonitorManagerAPI:{getContext:()=>({exams:[{date,periodId,subjectKey}]}),
+      validatePreviewSelection:(d,p,s,ids)=>ids.every(id=>id==='b')}}};
+  vm.createContext(context);
+  vm.runInContext(source.slice(start,end),context);
+  const before=[{date,periodId,scope:'core',model:{day:'Tuesday',rows:[],reserveTeachers:[],floorMonitors:[]}}];
+  const after=structuredClone(before);
+  after[0].model.reserveTeachers=[{name:'Demo A',key:'id:a',periodId,sourceIndexes:[]},
+    {name:'External reserve',key:'manual:External reserve',periodId,sourceIndexes:[]}];
+  after[0].model.floorMonitors=[{name:'Demo B',key:'id:b',periodId,subjectKey,sourceIndexes:[]},
+    {name:'External floor',key:'manual:External floor',periodId,subjectKey,sourceIndexes:[]}];
+  const plan=(edited)=>context.collectDailySignatureIndependentLedgerEdits(before,edited,directory);
+  const result=plan(after);
+  assert.equal(result.ok,true,result.reason);
+  assert.equal(result.changedReserveCount,2);
+  assert.equal(result.changedFloorCount,2);
+  assert.equal(result.ledgers.reserveTeacherAssignments[0].displayName,'Demo  A');
+  assert.equal(result.ledgers.reserveTeacherAssignments[1].manualOnly,true);
+  assert.equal(result.ledgers.floorMonitorAssignments[1].manualOnly,true);
+  assert.equal(base.reserveTeacherAssignments.length,0);
+  assert.equal(base.floorMonitorAssignments.length,0);
+  const forged=structuredClone(after);
+  forged[0].model.reserveTeachers[1]={name:'Demo A',key:'manual:Demo A',periodId,sourceIndexes:[]};
+  assert.equal(plan(forged).ok,false);
+  const invalid=structuredClone(after);
+  invalid[0].model.floorMonitors[1].subjectKey='fake';
+  assert.equal(plan(invalid).ok,false);
+  const ineligible=structuredClone(after);
+  ineligible[0].model.floorMonitors[0]={name:'Demo A',key:'id:a',periodId,subjectKey,sourceIndexes:[]};
+  assert.equal(plan(ineligible).ok,false);
+});
