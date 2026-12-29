@@ -29066,12 +29066,28 @@ for (const persists of [true]) {
         await expect(root.locator(".cr-reserve-table")).toContainText("احتياط خارجي تجريبي");
         await expect(root.locator(".cr-floor-table")).toContainText("مراقب دور خارجي تجريبي");
       }
+      if(kind==="matrix" || kind==="comprehensive"){
+        const expectedPages=await root.locator(kind==="matrix"?".om-page":".cr-page").count();
+        const downloadPromise=page.waitForEvent("download",{timeout:60000});
+        await report.locator("#official-preview-download").click();
+        const download=await downloadPromise;
+        const bytes=fs.readFileSync(await download.path());
+        expect(bytes.subarray(0,4).toString("ascii")).toBe("%PDF");
+        expect([...bytes.toString("latin1").matchAll(/\/Type\s*\/Page(?!s)\b/g)]).toHaveLength(expectedPages);
+        if(kind==="comprehensive"){
+          const fit=await page.evaluate(()=>window.__examPrintCenterDiagnostics.lastPdfFrameCapture.pdfFit);
+          expect(fit).toMatchObject({engineHorizontalMarginsMm:[0,0],engineVerticalMarginsMm:[10,10],
+            insetMm:10,reportPageOverflowX:false,reportTableOverflowX:false,comprehensiveEdgeHeaderWithinRootContent:true});
+        }
+        await download.saveAs(test.info().outputPath("reopened-"+kind+"-no-blank.pdf"));
+      }
       await report.close();
     }
   });
 }
 
 test("reserve report projection retains active periods and external names without inflating directory rows",async ({page})=>{
+  test.setTimeout(90000);
   const payload=buildDutySwapFixture();
   payload.distributionDirty=false;
   payload.assignments=[
@@ -29101,4 +29117,20 @@ test("reserve report projection retains active periods and external names withou
   });
   expect(result).toMatchObject({matrixAppendix:2,directory:10,teacherRows:10,reserveCounts:[18,4],selected:true,other:false,orphan:false,otherDate:false});
   expect(result.external).toHaveLength(21);
+  await page.locator("#btn-print-menu").click();
+  await expect(page.locator("#official-print-center-controls")).toBeVisible();
+  await page.locator("#official-print-date-mode").selectOption("single");
+  await page.evaluate(()=>window.ExamOfficialPrintCenter.refreshDateOptions());
+  await page.locator('[data-wa-date="2026/12/20"]').click();
+  const popup=await openOfficialPreviewPopup(page,"comprehensive");
+  const root=popup.locator("#official-exam-print-root");
+  await expect(root.locator(".cr-page")).toHaveCount(3);
+  const downloadPromise=page.waitForEvent("download",{timeout:60000});
+  await popup.locator("#official-preview-download").click();
+  const download=await downloadPromise;
+  const bytes=fs.readFileSync(await download.path());
+  expect(bytes.subarray(0,4).toString("ascii")).toBe("%PDF");
+  expect([...bytes.toString("latin1").matchAll(/\/Type\s*\/Page(?!s)\b/g)]).toHaveLength(3);
+  await download.saveAs(test.info().outputPath("comprehensive-reserve-multipage.pdf"));
+  await popup.close();
 });

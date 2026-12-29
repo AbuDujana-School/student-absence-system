@@ -5745,7 +5745,7 @@
     // The preview root is already a full A4 sheet, so put the intended page inset
     // inside that root and let html2pdf use the full A4 container. This preserves
     // the report layout while preventing the clone container from cropping RTL edges.
-    var pdfPageInsetMm = kind === 'matrix' ? 4.5 : (kind === 'hours' ? 8 : 0);
+    var pdfPageInsetMm = kind === 'matrix' ? 4.5 : (kind === 'hours' ? 8 : (kind === 'comprehensive' ? 10 : 0));
     var styleProperties = ['transform','transform-origin','margin-left','margin-right','margin-bottom','padding','box-sizing','min-height'];
     var previousStyles = {}, stylesRestored = false;
     styleProperties.forEach(function (property) {
@@ -5776,8 +5776,9 @@
     printableRoot.style.setProperty('margin-bottom','0','important');
 
     // Preview's viewport-sized root must not extend the PDF canvas beyond
-    // the actual signature page. 281.5mm sheets need >=281.5mm inside A4.
-    if (kind === 'signature') printableRoot.style.setProperty('min-height','0','important');
+    // the actual report pages (especially short comprehensive support sheets).
+    // Signature sheets also need >=281.5mm inside A4.
+    if (kind === 'signature' || kind === 'comprehensive') printableRoot.style.setProperty('min-height','0','important');
     var audit = {
       kind:kind,
       engineContext:'standalone-preview-popup',
@@ -5842,7 +5843,7 @@
     // margins move into the root's left/right padding, so html2pdf's clone is 297mm
     // wide and cannot crop the outer RTL columns or change vertical page breaks.
     var margin = kind === 'matrix' ? [4.5,0,4.5,0] :
-      (kind === 'hours' ? [8,0,8,0] : (kind === 'signature' ? [7,10,7,10] : 10));
+      (kind === 'hours' ? [8,0,8,0] : (kind === 'signature' ? [7,10,7,10] : (kind === 'comprehensive' ? [10,0,10,0] : 10)));
     var options;
     try {
       // Recreate every option, including any margin array, inside the popup's
@@ -5883,10 +5884,10 @@
         var paddingLeft = parseFloat(rootStyle.paddingLeft) || 0;
         var paddingRight = parseFloat(rootStyle.paddingRight) || 0;
         var contentBounds = {left:rootRect.left + paddingLeft,right:rootRect.right - paddingRight};
-        var reportPage = printableRoot.querySelector(kind === 'matrix' ? '.om-reference-page' : '.oh-hours-document');
-        var reportTable = reportPage && reportPage.querySelector(kind === 'matrix' ? '.om-reference-table' : '.oh-table');
+        var reportPage = printableRoot.querySelector(kind === 'matrix' ? '.om-reference-page' : (kind === 'comprehensive' ? '.cr-page' : '.oh-hours-document'));
+        var reportTable = reportPage && reportPage.querySelector(kind === 'matrix' ? '.om-reference-table' : (kind === 'comprehensive' ? '.cr-table' : '.oh-table'));
         var edgeElement = reportPage && reportPage.querySelector(kind === 'matrix'
-          ? '.om-ref-header-left' : '.oh-total-head');
+          ? '.om-ref-header-left' : (kind === 'comprehensive' ? '.cr-table thead th:last-child' : '.oh-total-head'));
         var floorHeader = reportPage && reportPage.querySelector('.om-reference-table thead .om-floor-head');
         function isInside(element, bounds) {
           if (!element || !bounds) return false;
@@ -5912,7 +5913,8 @@
           matrixFloorHeaderWithinPage:kind === 'matrix' ? isInside(floorHeader,pageRect) : null,
           matrixTermHeaderWithinPage:kind === 'matrix' ? isInside(edgeElement,pageRect) : null,
           hoursTotalHeaderWithinPage:kind === 'hours' ? isInside(edgeElement,pageRect) : null,
-          hoursTotalHeaderWithinRootContent:kind === 'hours' ? isInside(edgeElement,contentBounds) : null
+          hoursTotalHeaderWithinRootContent:kind === 'hours' ? isInside(edgeElement,contentBounds) : null,
+          comprehensiveEdgeHeaderWithinRootContent:kind === 'comprehensive' ? isInside(edgeElement,contentBounds) : null
         };
       })() : null,
       pageCount:printableRoot.querySelectorAll('.op-page,.om-page,.os-page,.oh-page,.summary-page,.release-page,.cr-page').length,
