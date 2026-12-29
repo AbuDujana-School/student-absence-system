@@ -472,7 +472,7 @@ assert.match(html, /exam-command-cloud\.js\?v=20261227-interactive-cache-fix-1/)
 assert.ok(sw.includes("./exam-command-cloud.js?v=20261227-interactive-cache-fix-1"));
 assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v424'"));
 assert.ok(sw.includes("const RUNTIME_CACHE = 'abudujana-static-v262'"));
-assert.ok(index.includes('content="2026-12-25-idle-request-reduction-8"'));
-assert.ok(index.includes('./sw.js?v=20261225-idle-request-reduction-8'));
+assert.ok(index.includes('content="2026-12-29-general-admin-exception-1"'));
+assert.ok(index.includes('./sw.js?v=20261229-general-admin-exception-1'));
 
 console.log("Exam assignment movement engine safety tests passed.");
