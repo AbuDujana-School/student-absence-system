@@ -233,13 +233,13 @@ export function validateTeacherWriteRows(rows: unknown): Record<string, unknown>
     if (seen.has(name)) return null;
     seen.add(name);
     if (!isRecord(value.permissions) || hasUnsafePermissionKey(value.permissions)) return null;
-    const hasHash = value.pin_hash !== undefined && value.pin_hash !== null && value.pin_hash !== "";
-    const hasSalt = value.pin_salt !== undefined && value.pin_salt !== null && value.pin_salt !== "";
-    if (hasHash !== hasSalt) return null;
-    if (hasHash && (
-      typeof value.pin_hash !== "string" || !/^[a-f0-9]{64,128}$/i.test(value.pin_hash) ||
-      typeof value.pin_salt !== "string" || !/^[a-f0-9]{16,128}$/i.test(value.pin_salt)
-    )) return null;
+    const hasHash = typeof value.pin_hash === "string" && value.pin_hash !== "";
+    const hasSalt = typeof value.pin_salt === "string" && value.pin_salt !== "";
+    // A profile upsert must never turn an omitted credential field into NULL.
+    // Existing accounts are migrated before sync; reject incomplete credentials.
+    if (!hasHash || !hasSalt ||
+        !/^[a-f0-9]{64,128}$/i.test(value.pin_hash as string) ||
+        !/^[a-f0-9]{16,128}$/i.test(value.pin_salt as string)) return null;
     if (value.must_change_pin !== undefined && typeof value.must_change_pin !== "boolean") return null;
     output.push({
       ...value,
