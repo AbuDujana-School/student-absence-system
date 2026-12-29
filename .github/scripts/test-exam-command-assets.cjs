@@ -2871,9 +2871,15 @@ assert.ok(html.includes('const collectOfficialBaselineViolations = () =>') &&
   html.includes('newScheduleViolations') &&
   html.includes('newIndependentFloorViolations') &&
   html.includes('newIndependentInteractiveViolations') &&
-  html.includes('state.assignments = savedState.assignments') &&
-  html.includes('state.floorMonitorAssignments = savedState.floorMonitorAssignments'),
-  'Daily signature approval must compare full-schedule validation results with the prior official snapshot, ignore only unchanged pre-existing violations, restore the active draft state after baseline checks, and fail closed when the baseline cannot be validated.');
+  html.includes('baselineStateKeys = [...new Set([') &&
+  html.includes("'gradingReleaseDecisions'") &&
+  html.includes('state[key] = cloneExamSnapshot(officialSnapshot[key])') &&
+  html.includes('const baselineActive = getActiveCommittees(officialRows)') &&
+  html.includes('const officialReleasePlan = ConstraintValidator.buildReleaseMap(') &&
+  html.includes('baselineActive,undefined,{skipRecommendationOptimization:true}') &&
+  html.includes('officialReleasePlan.releaseMap') &&
+  html.includes('baselineStateKeys.forEach(key => { state[key] = savedState[key]; })'),
+  'Daily signature approval must compare complete official inputs, including correction-release decisions and an independently rebuilt official release map; it may ignore only unchanged pre-existing violations, restore every active draft state pointer, and fail closed when the baseline cannot be validated.');
 
 console.log('Exam Control external asset and offline stylesheet tests passed.');
 
