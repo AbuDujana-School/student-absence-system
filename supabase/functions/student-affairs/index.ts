@@ -1351,6 +1351,77 @@ async function handle(req: Request) {
     }
   }
 
+  if (body?.action === "admin_force_rotate_pin") {
+    try {
+      const session = await readAuthorizedAppSession(req.headers.get("authorization"));
+      if (!session || !isGeneralAdminPrincipal(session.principal)) {
+        return reply(403, { error: "تأمين رمز المدير الافتراضي متاح لمدير النظام العام فقط." });
+      }
+      const newPin = body.new_pin;
+      if (!validPin(newPin) || newPin === "1234") {
+        return reply(400, { error: "اختر رمزاً جديداً من 4 إلى 10 أرقام ولا تستخدم الرمز الافتراضي." });
+      }
+
+      const [{ data: adminSetting, error: adminError }, { data: adminSecure, error: secureError }] = await Promise.all([
+        db.from("school_settings").select("value").eq("key", "admin_pin").maybeSingle(),
+        db.from("student_affairs_credentials").select("pin_salt,pin_hash,source_hash,source_salt")
+          .eq("principal_type", "admin").eq("principal_name", "مدير النظام العام").maybeSingle(),
+      ]);
+      if (adminError || secureError) throw new Error("Unable to load the administrator credential");
+      const record = adminSetting?.value;
+      if (!record?.hash || !record?.salt) return reply(409, { error: "سجل رمز المدير غير مكتمل؛ لم يتم تغييره." });
+
+      const secure = adminSecure as any;
+      const isStillDefault = secure && secure.source_hash === record.hash && secure.source_salt === record.salt
+        ? await verifyNewPin("1234", secure.pin_salt, secure.pin_hash, await getPepper())
+        : await verifyExistingPin("1234", record.salt, record.hash, await getLegacyPeppers());
+      if (!isStillDefault) return reply(409, { error: "لم يعد رمز المدير الافتراضي فعالاً؛ استخدم تغيير الرمز المعتاد." });
+
+      const legacyPeppers = await getLegacyPeppers();
+      const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
+      const hash = await pbkdf2(legacyPeppers.pbkdf2 + ":" + salt + ":" + newPin, salt, PIN_ITERATIONS);
+      const { data: result, error: rotateError } = await db.rpc("admin_rotate_general_admin_pin", {
+        p_hash: hash,
+        p_salt: salt,
+      });
+      if (rotateError || result?.ok !== true) throw new Error(rotateError?.message || "Default PIN rotation was not confirmed");
+      return reply(200, { ok: true, admin_pin: { hash, salt } });
+    } catch (error) {
+      console.error("Default administrator PIN rotation failed:", error instanceof Error ? error.message : "unknown");
+      return reply(500, { error: "تعذر تأمين رمز المدير الافتراضي. لم يتم تأكيد العملية." });
+    }
+  }
+
+  if (body?.action === "teacher_rotate_own_pin") {
+    try {
+      const session = await readAuthorizedAppSession(req.headers.get("authorization"));
+      if (!session || session.principal.type !== "teacher") {
+        return reply(403, { error: "تغيير الرمز الإجباري متاح لصاحب حساب المعلم فقط." });
+      }
+      const principal = await currentAppPrincipal("teacher", session.principal.name);
+      if (!principal || principal.type !== "teacher" || principal.mustChangePin !== true) {
+        return reply(403, { error: "لا يوجد تغيير إجباري معلّق على هذا الحساب." });
+      }
+      const pinHash = typeof body.pin_hash === "string" ? body.pin_hash.toLowerCase() : "";
+      const pinSalt = typeof body.pin_salt === "string" ? body.pin_salt.toLowerCase() : "";
+      if (!/^[a-f0-9]{64,128}$/.test(pinHash) || !/^[a-f0-9]{16,128}$/.test(pinSalt)) {
+        return reply(400, { error: "بيانات رمز الدخول الجديد غير صالحة." });
+      }
+      const { data: result, error: rotateError } = await db.rpc("app_rotate_own_teacher_pin", {
+        p_principal_name: session.principal.name,
+        p_hash: pinHash,
+        p_salt: pinSalt,
+      });
+      if (rotateError || result?.ok !== true) {
+        throw new Error(rotateError?.message || "Teacher PIN rotation was not confirmed");
+      }
+      return reply(200, { ok: true, sessions_revoked: true });
+    } catch (error) {
+      console.error("Teacher forced PIN rotation failed:", error instanceof Error ? error.message : "unknown");
+      return reply(500, { error: "تعذر تغيير رمز المعلم. لم يتم تأكيد العملية." });
+    }
+  }
+
   if (body?.action === "admin_save_student_roster") {
     try {
       const appSession = await readAuthorizedAppSession(req.headers.get("authorization"));
