@@ -232,7 +232,10 @@
       if (typeof key !== 'string' || !key.startsWith('id:')) return null;
       const id = key.slice(3);
       const person = roster.get(id) || existing.find(item=>idOf(item)===id);
-      return person && String(person.name || '') === String(name || '') ? id : null;
+      // Match the print roster's display-only whitespace normalization.
+      // The original directory name and stable ID remain authoritative.
+      const displayName = value => String(value || '').trim().replace(/\s+/g, ' ');
+      return person && displayName(person.name) === displayName(name) ? id : null;
     };
     const changes = [], seen = new Set();
     for (let i=0;i<originalSheets.length;i++) {
