@@ -27749,11 +27749,22 @@ test(eligible ? "daily signature preview can approve an ordinary committee chang
   });
   await expectExamBootComplete(page);
   if (eligible) {
-    const existingViolations = await page.evaluate(() =>
-      ConstraintValidator.validateSchedule(
-        getActiveCommittees(),state.releaseMap,{allowPageSignatureExceptions:true}
-      ).violations
-    );
+    const existingViolations = await page.evaluate(() => {
+      const active = getActiveCommittees();
+      const savedByUid = new Map((state.assignments || []).map(item => [String(item.uid), item]));
+      const assigned = active.map(committee => {
+        const row = savedByUid.get(String(committee.uid));
+        return {
+          ...committee,
+          ...(row || {}),
+          inv1:row?.inv1 ? {...row.inv1}:null,
+          inv2:row?.inv2 ? {...row.inv2}:null
+        };
+      });
+      return ConstraintValidator.validateSchedule(
+        assigned,state.releaseMap,{allowPageSignatureExceptions:true}
+      ).violations;
+    });
     expect(existingViolations.some(message =>
       message.includes("تعارض تخصص") && message.includes("معلم تبديل 3")
     )).toBe(true);
