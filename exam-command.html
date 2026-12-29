@@ -4143,9 +4143,16 @@
             ? ' — استثناء تعدد الفترات: ' + plan.exceptionCommitteeUids.join('، ')
             : '') +
           (plan.adminExceptionCommitteeUids?.length
-            ? ' — استثناءات إدارية شاملة للجان: ' + plan.adminExceptionCommitteeUids.join('، ') +
+            ? ' — استثناءات إدارية شاملة للجان: ' + plan.adminExceptionCommitteeUids.map(uid => {
+                const row = plan.rows.find(item => String(item.uid) === String(uid));
+                return (row?.committeeLabel || uid) + ' (' + String(row?.date || '') + ')';
+              }).join('، ') +
               ' — المعلمون: ' + [...new Set((plan.audit || [])
-                .map(item => item.adminExceptionTeacherId).filter(Boolean))].join('، ')
+                .map(item => item.adminExceptionTeacherId).filter(Boolean))].map(id => {
+                  const teacher = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]
+                    .find(item => String(item.id) === String(id));
+                  return teacher ? teacher.name + ' [' + id + ']' : id;
+                }).join('، ')
             : '') +
           (ledgerPlan.changed
             ? ' — الاحتياط: ' + Number(ledgerPlan.changedReserveCount || 0) +
