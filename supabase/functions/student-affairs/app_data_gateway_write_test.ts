@@ -400,6 +400,93 @@ Deno.test("duty report gateway rejects wrong reporter, wrong weekday, old dates 
   assertEquals(closedPeriod.calls.some(([kind]) => kind === "upsert"), false);
 });
 
+Deno.test("General Admin retains the existing teacher-window bypass to submit only today's own duty report", async () => {
+  const row = {
+    id: "admin-duty-new",
+    date_str: CURRENT_OMAN_DATE,
+    day_num: CURRENT_OMAN_WEEKDAY,
+    period: 1,
+    class_name: "9/1",
+    reported_by: admin.name,
+    status: "pending",
+    reviewed_by: null,
+    reviewed_at: null,
+    created_at: new Date().toISOString(),
+  };
+  const general = fixture({
+    principal: admin,
+    session: { principal: { type: "admin", name: admin.name } },
+    dutySetting: {
+      periods: [{ start: formatClock((CURRENT_OMAN_MINUTES + 10) % (24 * 60)), end: formatClock((CURRENT_OMAN_MINUTES + 20) % (24 * 60)) }],
+      graceMinutes: 5,
+    },
+  });
+  assertEquals((await request({ table: "duty_reports", rows: [row] }, general.deps)).status, 200);
+  assertEquals(general.calls.find(([kind]) => kind === "upsert")?.[2], { onConflict: "id" });
+
+  const historical = fixture({
+    principal: admin,
+    session: { principal: { type: "admin", name: admin.name } },
+  });
+  assertEquals((await request({
+    table: "duty_reports",
+    rows: [{ ...row, id: "admin-duty-old", date_str: "2026-12-27", day_num: "الأحد" }],
+  }, historical.deps)).status, 403);
+  assertEquals(historical.calls.some(([kind]) => kind === "upsert"), false);
+});
+
+Deno.test("a delegated duty manager is review-only and cannot create a new duty report", async () => {
+  const delegatedAdmin = {
+    type: "admin" as const, adminScope: "additional" as const, name: "Duty Manager",
+    permissions: { dutyManagement: true },
+  };
+  const delegated = fixture({
+    principal: delegatedAdmin,
+    session: { principal: { type: "admin", name: delegatedAdmin.name } },
+  });
+  const row = {
+    id: "new-delegated-duty", date_str: CURRENT_OMAN_DATE, day_num: CURRENT_OMAN_WEEKDAY,
+    period: 1, class_name: "9/1", reported_by: delegatedAdmin.name, status: "pending",
+    created_at: new Date().toISOString(),
+  };
+  assertEquals((await request({ table: "duty_reports", rows: [row] }, delegated.deps)).status, 403);
+  assertEquals(delegated.calls.some(([kind]) => kind === "upsert"), false);
+});
+
+Deno.test("a teacher who also manages duty may report on their own assigned period and review existing reports outside that period", async () => {
+  const teacherManager: AppDataPrincipal = {
+    type: "teacher", name: "Teacher A",
+    permissions: { category: "الرياضيات", dutyManagement: true },
+  };
+  const submitted = fixture({
+    principal: teacherManager,
+    dutySetting: {
+      subjectDays: { "الرياضيات": CURRENT_OMAN_WEEKDAY },
+      periods: [{ start: "00:00", end: "23:59" }],
+      graceMinutes: 0,
+    },
+  });
+  const ownRow = {
+    id: "teacher-manager-new", date_str: CURRENT_OMAN_DATE, day_num: CURRENT_OMAN_WEEKDAY,
+    period: 1, class_name: "9/1", reported_by: "Teacher A", status: "pending",
+    reviewed_by: null, reviewed_at: null, created_at: new Date().toISOString(),
+  };
+  assertEquals((await request({ table: "duty_reports", rows: [ownRow] }, submitted.deps)).status, 200);
+
+  const existing = { ...ownRow, id: "teacher-manager-existing", reported_by: "Teacher B", status: "pending" };
+  const review = fixture({
+    principal: teacherManager,
+    existingDutyReports: [existing],
+    dutySettingError: { code: "XX000" },
+  });
+  assertEquals((await request({
+    table: "duty_reports", rows: [{ ...existing, status: "absence" }],
+  }, review.deps)).status, 200);
+  const saved = review.calls.find(([kind]) => kind === "upsert")?.[1] as Record<string, unknown>[];
+  assertEquals(saved[0].reported_by, "Teacher B");
+  assertEquals(saved[0].reviewed_by, "Teacher A");
+});
+
 Deno.test("General Admin and delegated duty managers retain their authorized duty-report review writes", async () => {
   const row = {
     id: "duty-3", date_str: "2026-12-27", day_num: "الأحد", period: 1,
@@ -420,7 +507,7 @@ Deno.test("General Admin and delegated duty managers retain their authorized dut
   assertEquals(savedGeneral[0].class_name, "9/1");
 
   const missingRow = fixture({ principal: admin, session: { principal: { type: "admin", name: admin.name } } });
-  assertEquals((await request({ table: "duty_reports", rows: [row] }, missingRow.deps)).status, 409);
+  assertEquals((await request({ table: "duty_reports", rows: [row] }, missingRow.deps)).status, 403);
   assertEquals(missingRow.calls.some(([kind]) => kind === "upsert"), false);
 
   const delegatedAdmin = {
