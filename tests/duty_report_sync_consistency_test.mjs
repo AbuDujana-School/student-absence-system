@@ -120,3 +120,11 @@ test("double click while timetable context is loading produces one save, one Wha
  await Promise.all([h.submit(),h.submit()]);
  assert.equal(h.db.dutyModule.records.length,1);assert.equal(h.state.requests.filter(r=>r.action==="save").length,1);assert.equal(h.state.links.length,1);
 });
+test("manual, reconnect and silent sync paths refresh mounted duty views without a new cloud read",()=>{
+ const manual=section("function doForceSync()","function updateSyncStatus(");
+ assert.match(manual,/loadSystemDataFromCloud\(\)[\s\S]*refreshVisibleDutyRecords\(\)/);
+ assert.equal((manual.match(/loadSystemDataFromCloud\(/g)||[]).length,1);
+ const silent=section("function refreshCloudDependentViews()","async function refreshCloudDataSilently()");
+ assert.match(silent,/refreshVisibleDutyRecords\(\)/);
+ assert.doesNotMatch(silent,/appAuthRequest\(|loadSystemDataFromCloud\(/);
+});

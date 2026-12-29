@@ -8958,6 +8958,7 @@ async function syncPendingLocalChanges() {
       showToast('تعذر استعادة الاتصال بالخادم. بقيت التعديلات المحلية محفوظة ولم يتم رفعها.', 'error');
       return false;
     }
+    refreshVisibleDutyRecords();
   }
 
   const pendingDeletes = getPendingDeletes().length;
@@ -9108,8 +9109,10 @@ window.addEventListener('DOMContentLoaded', async () => {
           if (!recovered) return;
           recoveredCloud = true;
         }
-        if (hasPendingOfflineRecordChanges()) await retryOfflineSyncSilently();
-        else if (recoveredCloud) refreshCloudDependentViews();
+        if (hasPendingOfflineRecordChanges()) {
+          if (recoveredCloud) refreshVisibleDutyRecords();
+          await retryOfflineSyncSilently();
+        } else if (recoveredCloud) refreshCloudDependentViews();
         else await refreshCloudDataSilently();
         if (activeUser?.type === "teacher") void teacherShowDailySubstitutionWelcome();
       } catch (error) {
@@ -10405,6 +10408,7 @@ function doForceSync() {
         if (!document.getElementById('classesView')?.classList.contains('hidden')) renderClassesGrid();
         if (!document.getElementById('behaviorClassesView')?.classList.contains('hidden')) renderBehaviorClassesGrid();
         refreshDutyDashboardCard();
+        refreshVisibleDutyRecords();
       } catch(e) { console.error(e); }
     }
   });
