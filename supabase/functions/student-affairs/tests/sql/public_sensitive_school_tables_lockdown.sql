@@ -61,6 +61,7 @@ declare
   v_value jsonb;
   v_admin_sessions bigint;
   v_other_sessions bigint;
+  v_other_sa_sessions bigint;
   v_teachers bigint;
   v_duty_reports bigint;
 begin
@@ -79,8 +80,10 @@ begin
 
   select count(*) into v_admin_sessions from public.student_affairs_sessions
    where principal_type = 'admin' and principal_name = 'مدير النظام العام';
-  if v_admin_sessions <> 0 then
-    raise exception 'PIN rotation did not revoke General Admin Student Affairs sessions';
+  select count(*) into v_other_sa_sessions from public.student_affairs_sessions
+   where principal_name <> 'مدير النظام العام';
+  if v_admin_sessions <> 0 or v_other_sa_sessions <> 1 then
+    raise exception 'PIN rotation did not revoke only General Admin Student Affairs sessions';
   end if;
 
   select count(*) into v_teachers from public.teachers;
