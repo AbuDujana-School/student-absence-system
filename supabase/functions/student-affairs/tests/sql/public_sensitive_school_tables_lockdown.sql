@@ -144,4 +144,36 @@ begin
   if (select count(*) from public.teachers) <> 2 then
     raise exception 'Teacher PIN rotation changed the number of school accounts';
   end if;
-end $$;
+end $;
+
+-- Voluntary self-service PIN change uses the same server-only RPC after the
+-- Edge Function verifies the teacher's existing PIN.
+set role service_role;
+select public.app_rotate_own_teacher_pin('Synthetic Teacher', repeat('e', 64), repeat('f', 32));
+reset role;
+
+do $
+declare
+  v_hash text;
+  v_salt text;
+  v_sessions bigint;
+  v_sa_sessions bigint;
+begin
+  select pin_hash, pin_salt into v_hash, v_salt
+    from public.teachers where name = 'Synthetic Teacher' and role = 'teacher';
+  if v_hash <> repeat('e', 64) or v_salt <> repeat('f', 32) then
+    raise exception 'Voluntary teacher PIN change did not update the account';
+  end if;
+
+  select count(*) into v_sessions from public.app_sessions
+   where principal_type = 'teacher' and principal_name = 'Synthetic Teacher';
+  select count(*) into v_sa_sessions from public.student_affairs_sessions
+   where principal_type = 'teacher' and principal_name = 'Synthetic Teacher';
+  if v_sessions <> 0 or v_sa_sessions <> 0 then
+    raise exception 'Voluntary teacher PIN change did not revoke only the teacher sessions';
+  end if;
+
+  if (select count(*) from public.teachers) <> 2 then
+    raise exception 'Voluntary teacher PIN change changed the number of school accounts';
+  end if;
+end $;
