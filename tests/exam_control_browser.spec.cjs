@@ -27712,6 +27712,12 @@ test("daily signature General Admin exception approves foreign sole monitor and 
   payload.examStages.push({
     id:"grade10",label:"عاشر",sections:1,committeeNumbers:[1],sortOrder:10,tone:"grade10"
   });
+  payload.examSchedule[0].subject = "اللغة الإنجليزية";
+  payload.examSchedule[0].subjKeys = ["اللغة الإنجليزية"];
+  const foreignTeacher = payload.teachers.expat.find(teacher=>teacher.id==="duty-swap-teacher-10");
+  foreignTeacher.subject = "اللغة الإنجليزية";
+  foreignTeacher.directoryGroup = "english";
+  foreignTeacher.classificationNeedsReview = false;
   payload.examSchedule[1].stageId = "grade10";
   payload.examSchedule[1].grade = "عاشر";
   payload.examSchedule[1].date = "2026/12/20";
@@ -27779,6 +27785,13 @@ test("daily signature General Admin exception approves foreign sole monitor and 
       secondSameDayOverride:includes(second,"adminManualSameDayAssignmentOverrideTeacherIds"),
       firstLegacySameDayMarker:includes(first,"manualSameDayAssignmentOverrideTeacherIds"),
       secondLegacySameDayMarker:includes(second,"manualSameDayAssignmentOverrideTeacherIds"),
+      originalSubjectConflict:ConstraintValidator.isSubjectConflict(
+        state.teachers.expat.find(teacher=>teacher.id===id),first
+      ),
+      auditReasonIncluded:state.auditLog.some(item=>
+        String(item.details || "").includes("استثناء إداري شامل") &&
+        String(item.details || "").includes("اللغة الإنجليزية")
+      ),
       validationOk:state.lastValidation?.ok === true
     };
   });
@@ -27793,6 +27806,8 @@ test("daily signature General Admin exception approves foreign sole monitor and 
   expect(result.secondSameDayOverride).toBe(true);
   expect(result.firstLegacySameDayMarker).toBe(true);
   expect(result.secondLegacySameDayMarker).toBe(true);
+  expect(result.originalSubjectConflict).toBe(true);
+  expect(result.auditReasonIncluded).toBe(true);
   expect(result.validationOk).toBe(true);
   expect(calls.filter(call=>call.action==="save_state").length).toBeGreaterThan(savesBefore);
 
