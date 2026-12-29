@@ -27724,7 +27724,7 @@ test(eligible ? "daily signature preview can approve an ordinary committee chang
 
 }
 
-test("daily signature General Admin exception approves foreign sole monitor and overlapping same-day duties only when explicitly selected", async ({page}) => {
+test("daily signature approval General Admin exception approves foreign sole monitor and overlapping same-day duties only when explicitly selected", async ({page}) => {
   test.setTimeout(120000);
   const payload = buildDutySwapFixture();
   payload.examStages.push({
@@ -27771,7 +27771,7 @@ test("daily signature General Admin exception approves foreign sole monitor and 
 
   const editor = popup.locator("#signature-editor");
   await editor.locator("select[size]").selectOption("id:duty-swap-teacher-10");
-  await editor.locator("label").filter({hasText:"طريقة اعتماد تعيين هذا المعلم"})
+  await editor.locator("label").filter({hasText:"إذا كان الاسم مكلفاً في اليوم نفسه"})
     .locator("select").selectOption("admin-exception");
   await editor.getByRole("button",{name:"تطبيق",exact:true}).click();
   await expect(slot).toHaveText("معلم تبديل 10");
@@ -27840,6 +27840,9 @@ test("daily signature General Admin exception approves foreign sole monitor and 
   expect(calls.filter(call=>call.action==="save_state").length).toBeGreaterThan(savesBefore);
 
   const committedEnvelope = calls.filter(call=>call.action==="save_state").at(-1)?.payload;
+  // Exercise the actual server payload validator, not only the mocked response.
+  const {validExamPayload} = await import("../supabase/functions/exam-control/payload-validation.ts");
+  expect(validExamPayload(committedEnvelope)).toBe(true);
   const committedOfficial = committedEnvelope?.schemaVersion === 8
     ? committedEnvelope.officialSnapshot : committedEnvelope;
   const savedFirst = committedOfficial?.assignments?.find(item=>item.uid==="duty-day-one_c1");
@@ -28279,7 +28282,7 @@ test("daily signature approval rejects a special-committee teacher who still has
   await popup.close();
 });
 
-test("daily signature General Admin exception approves a special committee overlap and persists its exact scope", async ({page}) => {
+test("daily signature approval General Admin exception approves a special committee overlap and persists its exact scope", async ({page}) => {
   test.setTimeout(120000);
   const payload = buildDutySwapFixture();
   payload.monitorCountByStageDate = { "grade9|2026/12/20":1, "grade9|2026/12/21":1 };

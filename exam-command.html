@@ -4094,8 +4094,10 @@
         const effectiveCount = [1,2].includes(row.dashboardManualOverride?.requiredMonitorCount)
           ? row.dashboardManualOverride.requiredMonitorCount : getRequiredMonitorCount(row);
         const firstId = String(row.inv1?.id || '');
-        const explicitlyOverridden = Array.isArray(row.adminManualDutyOverrideTeacherIds) &&
-          row.adminManualDutyOverrideTeacherIds.map(String).includes(firstId);
+        const explicitlyOverridden = (Array.isArray(row.adminManualDutyOverrideTeacherIds) &&
+          row.adminManualDutyOverrideTeacherIds.map(String).includes(firstId)) ||
+          (Array.isArray(row.adminManualSignatureExceptionTeacherIds) &&
+            row.adminManualSignatureExceptionTeacherIds.map(String).includes(firstId));
         if (!editedUids.has(row.uid) || effectiveCount !== 1 || explicitlyOverridden ||
             row.dashboardManualOverride?.nationalityOverride === true) continue;
         const nationality = getRequiredMonitorNationality(row);
