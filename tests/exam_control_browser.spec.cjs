@@ -27797,14 +27797,16 @@ test("daily signature General Admin exception approves foreign sole monitor and 
       firstTeacher:first?.inv1?.id || first?.inv1Id || null,
       secondTeacher:second?.inv1?.id || second?.inv1Id || null,
       firstCount:first?.dashboardManualOverride?.requiredMonitorCount || null,
-      firstDutyOverride:includes(first,"adminManualDutyOverrideTeacherIds"),
-      secondDutyOverride:includes(second,"adminManualDutyOverrideTeacherIds"),
+      firstLegacyDutyOverride:includes(first,"adminManualDutyOverrideTeacherIds"),
+      secondLegacyDutyOverride:includes(second,"adminManualDutyOverrideTeacherIds"),
       firstSignatureException:includes(first,"adminManualSignatureExceptionTeacherIds"),
       secondSignatureException:includes(second,"adminManualSignatureExceptionTeacherIds"),
-      firstSameDayOverride:includes(first,"adminManualSameDayAssignmentOverrideTeacherIds"),
-      secondSameDayOverride:includes(second,"adminManualSameDayAssignmentOverrideTeacherIds"),
-      firstLegacySameDayMarker:includes(first,"manualSameDayAssignmentOverrideTeacherIds"),
-      secondLegacySameDayMarker:includes(second,"manualSameDayAssignmentOverrideTeacherIds"),
+      firstLegacySameDayOverride:includes(first,"adminManualSameDayAssignmentOverrideTeacherIds"),
+      secondLegacySameDayOverride:includes(second,"adminManualSameDayAssignmentOverrideTeacherIds"),
+      firstSignatureSameDayException:includes(first,"adminManualSignatureSameDayExceptionTeacherIds"),
+      secondSignatureSameDayException:includes(second,"adminManualSignatureSameDayExceptionTeacherIds"),
+      firstLegacyManualSameDayMarker:includes(first,"manualSameDayAssignmentOverrideTeacherIds"),
+      secondLegacyManualSameDayMarker:includes(second,"manualSameDayAssignmentOverrideTeacherIds"),
       originalSubjectConflict:ConstraintValidator.isSubjectConflict(
         state.teachers.expat.find(teacher=>teacher.id===id),first
       ),
@@ -27812,22 +27814,26 @@ test("daily signature General Admin exception approves foreign sole monitor and 
         String(item.details || "").includes("استثناء إداري شامل") &&
         String(item.details || "").includes("معلم تبديل 10")
       ),
-      validationOk:state.lastValidation?.ok === true
+      validationOk:ConstraintValidator.validateSchedule(
+        state.assignments,state.releaseMap || {},{allowPageSignatureExceptions:true}
+      ).ok === true
     };
   });
   expect(result.version).toBeGreaterThan(beforeVersion);
   expect(result.firstTeacher).toBe("duty-swap-teacher-10");
   expect(result.secondTeacher).toBe("duty-swap-teacher-10");
-  expect(result.firstDutyOverride).toBe(true);
+  expect(result.firstLegacyDutyOverride).toBe(false);
+  expect(result.secondLegacyDutyOverride).toBe(false);
   expect(result.firstSignatureException).toBe(true);
   expect(result.secondSignatureException).toBe(false);
-  // The other committee receives only the narrow same-day marker; its own
-  // nationality/subject/absence rules are not waived by the first committee.
-  expect(result.secondDutyOverride).toBe(false);
-  expect(result.firstSameDayOverride).toBe(true);
-  expect(result.secondSameDayOverride).toBe(true);
-  expect(result.firstLegacySameDayMarker).toBe(true);
-  expect(result.secondLegacySameDayMarker).toBe(true);
+  // The second committee receives only the dedicated same-day group marker;
+  // it does not inherit the broad committee-specific eligibility waiver.
+  expect(result.firstLegacySameDayOverride).toBe(false);
+  expect(result.secondLegacySameDayOverride).toBe(false);
+  expect(result.firstSignatureSameDayException).toBe(true);
+  expect(result.secondSignatureSameDayException).toBe(true);
+  expect(result.firstLegacyManualSameDayMarker).toBe(false);
+  expect(result.secondLegacyManualSameDayMarker).toBe(false);
   expect(result.originalSubjectConflict).toBe(true);
   expect(result.auditReasonIncluded).toBe(true);
   expect(result.validationOk).toBe(true);
@@ -27838,10 +27844,12 @@ test("daily signature General Admin exception approves foreign sole monitor and 
     ? committedEnvelope.officialSnapshot : committedEnvelope;
   const savedFirst = committedOfficial?.assignments?.find(item=>item.uid==="duty-day-one_c1");
   const savedSecond = committedOfficial?.assignments?.find(item=>item.uid==="duty-day-two_c2");
-  expect(savedFirst?.adminManualDutyOverrideTeacherIds).toContain("duty-swap-teacher-10");
+  expect(savedFirst?.adminManualDutyOverrideTeacherIds || []).not.toContain("duty-swap-teacher-10");
   expect(savedFirst?.adminManualSignatureExceptionTeacherIds).toContain("duty-swap-teacher-10");
   expect(savedSecond?.adminManualSignatureExceptionTeacherIds || []).not.toContain("duty-swap-teacher-10");
-  expect(savedSecond?.adminManualSameDayAssignmentOverrideTeacherIds).toContain("duty-swap-teacher-10");
+  expect(savedFirst?.adminManualSignatureSameDayExceptionTeacherIds).toContain("duty-swap-teacher-10");
+  expect(savedSecond?.adminManualSignatureSameDayExceptionTeacherIds).toContain("duty-swap-teacher-10");
+  expect(savedSecond?.adminManualSameDayAssignmentOverrideTeacherIds || []).not.toContain("duty-swap-teacher-10");
 
   await popup.close();
   const refreshedPopupPromise = page.waitForEvent("popup");
@@ -27862,24 +27870,31 @@ test("daily signature General Admin exception approves foreign sole monitor and 
     const includes = (row,key) => Array.isArray(row?.[key]) && row[key].map(String).includes(id);
     return {
       firstTeacher:first?.inv1?.id || null,
-      activeFirstDutyOverride:includes(firstActive,"adminManualDutyOverrideTeacherIds"),
-      activeSecondSameDayOverride:includes(secondActive,"adminManualSameDayAssignmentOverrideTeacherIds"),
-      savedFirstDutyOverride:includes(first,"adminManualDutyOverrideTeacherIds"),
+      activeFirstSignatureException:includes(firstActive,"adminManualSignatureExceptionTeacherIds"),
+      activeSecondSignatureSameDayException:includes(secondActive,"adminManualSignatureSameDayExceptionTeacherIds"),
+      savedFirstLegacyDutyOverride:includes(first,"adminManualDutyOverrideTeacherIds"),
       savedFirstSignatureException:includes(first,"adminManualSignatureExceptionTeacherIds"),
       savedSecondSignatureException:includes(state.assignments.find(item=>item.uid==="duty-day-two_c2"),
         "adminManualSignatureExceptionTeacherIds"),
-      savedSecondSameDayOverride:includes(state.assignments.find(item=>item.uid==="duty-day-two_c2"),
+      savedFirstSignatureSameDayException:includes(first,"adminManualSignatureSameDayExceptionTeacherIds"),
+      savedSecondSignatureSameDayException:includes(state.assignments.find(item=>item.uid==="duty-day-two_c2"),
+        "adminManualSignatureSameDayExceptionTeacherIds"),
+      savedSecondLegacySameDayOverride:includes(state.assignments.find(item=>item.uid==="duty-day-two_c2"),
         "adminManualSameDayAssignmentOverrideTeacherIds"),
-      validation:ConstraintValidator.validateSchedule(state.assignments,{enforceCoreScope:true}).ok
+      validation:ConstraintValidator.validateSchedule(state.assignments,state.releaseMap || {},{
+        enforceCoreScope:true,allowPageSignatureExceptions:true
+      }).ok
     };
   });
   expect(rehydrated.firstTeacher).toBe("duty-swap-teacher-10");
-  expect(rehydrated.activeFirstDutyOverride).toBe(true);
-  expect(rehydrated.activeSecondSameDayOverride).toBe(true);
-  expect(rehydrated.savedFirstDutyOverride).toBe(true);
+  expect(rehydrated.activeFirstSignatureException).toBe(true);
+  expect(rehydrated.activeSecondSignatureSameDayException).toBe(true);
+  expect(rehydrated.savedFirstLegacyDutyOverride).toBe(false);
   expect(rehydrated.savedFirstSignatureException).toBe(true);
   expect(rehydrated.savedSecondSignatureException).toBe(false);
-  expect(rehydrated.savedSecondSameDayOverride).toBe(true);
+  expect(rehydrated.savedFirstSignatureSameDayException).toBe(true);
+  expect(rehydrated.savedSecondSignatureSameDayException).toBe(true);
+  expect(rehydrated.savedSecondLegacySameDayOverride).toBe(false);
   expect(rehydrated.validation).toBe(true);
 });
 
