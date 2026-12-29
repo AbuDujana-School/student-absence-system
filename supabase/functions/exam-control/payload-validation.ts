@@ -429,6 +429,28 @@ function validManualSameDayCommitteeAssignments(
         signatureExceptionIds.add(rawId);
       }
     }
+    const rawSignatureSameDayException = row.adminManualSignatureSameDayExceptionTeacherIds;
+    if (rawSignatureSameDayException !== undefined) {
+      if (!Array.isArray(rawSignatureSameDayException) || rawSignatureSameDayException.length > 2 ||
+          (rawSignatureSameDayException.length > 0 && !allowManualSameDay)) return false;
+      const sameDayExceptionIds = new Set<string>();
+      for (const rawId of rawSignatureSameDayException) {
+        if (typeof rawId !== "string" || !rawId.trim() || rawId.length > 256 ||
+            sameDayExceptionIds.has(rawId) || !assignedCommitteeIds.has(rawId)) return false;
+        sameDayExceptionIds.add(rawId);
+      }
+    }
+    const rawSignatureGrade12Exception = row.adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds;
+    if (rawSignatureGrade12Exception !== undefined) {
+      if (!Array.isArray(rawSignatureGrade12Exception) || rawSignatureGrade12Exception.length > 2 ||
+          (rawSignatureGrade12Exception.length > 0 && !allowManualSameDay)) return false;
+      const grade12ExceptionIds = new Set<string>();
+      for (const rawId of rawSignatureGrade12Exception) {
+        if (typeof rawId !== "string" || !rawId.trim() || rawId.length > 256 ||
+            grade12ExceptionIds.has(rawId) || !assignedCommitteeIds.has(rawId)) return false;
+        grade12ExceptionIds.add(rawId);
+      }
+    }
 
     if (!validCalendarDate(date)) continue;
     for (const slot of ["inv1", "inv2"] as const) {
@@ -839,6 +861,12 @@ function adminManualDutyOverrideSignature(value: unknown): string {
     signatureExceptionTeacherIds: Array.isArray(row.adminManualSignatureExceptionTeacherIds)
       ? row.adminManualSignatureExceptionTeacherIds.map(String).sort()
       : [],
+    signatureSameDayExceptionTeacherIds: Array.isArray(row.adminManualSignatureSameDayExceptionTeacherIds)
+      ? row.adminManualSignatureSameDayExceptionTeacherIds.map(String).sort()
+      : [],
+    signatureGrade12ExceptionTeacherIds: Array.isArray(row.adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds)
+      ? row.adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds.map(String).sort()
+      : [],
     sameDayExceptionTeacherIds: Array.isArray(row.manualSameDayAssignmentOverrideTeacherIds)
       ? row.manualSameDayAssignmentOverrideTeacherIds.map(String).sort()
       : [],
@@ -875,6 +903,8 @@ function adminManualDutyOverrideSignature(value: unknown): string {
     }),
   })).filter((row) => row.teacherIds.length > 0 ||
     row.signatureExceptionTeacherIds.length > 0 ||
+    row.signatureSameDayExceptionTeacherIds.length > 0 ||
+    row.signatureGrade12ExceptionTeacherIds.length > 0 ||
     row.sameDayExceptionTeacherIds.length > 0 ||
     row.correctionAfternoonTeacherIds.length > 0 ||
     row.dashboardManualOverride !== null ||
