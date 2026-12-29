@@ -740,9 +740,11 @@ assert.ok(specialCandidatePolicy.includes('if(specialDuty(teacher,target))') &&
   specialCandidatePolicy.includes("return 'يتعارض توقيت اللجنة مع جلسة اللجنة الخاصة؛ اختر جلسة غير متداخلة.';") &&
   specialApprovalGuard.includes('window.ExamSpecialCommittee?.hasTeacherDutyOnDate?.(') &&
   floorApprovalGuard.includes('allowPageDutyExceptions === true') &&
-  floorApprovalGuard.includes('const hasAdminDutyOverride = (row,teacherId) =>\\n        allowPageDutyExceptions === true &&') &&
+  floorApprovalGuard.includes('const hasAdminDutyOverride = (row,teacherId) =>\n        (Array.isArray(row?.adminManualDutyOverrideTeacherIds)') &&
+  floorApprovalGuard.includes('allowPageDutyExceptions === true &&\n          Array.isArray(row?.adminManualSignatureExceptionTeacherIds)') &&
   floorApprovalGuard.includes('adminManualSignatureExceptionTeacherIds') &&
-  specialApprovalGuard.includes('const hasAdminDutyOverride = (row, teacherId) =>\\n        allowPageDutyExceptions === true &&') &&
+  specialApprovalGuard.includes('const hasAdminDutyOverride = (row, teacherId) =>\n        (Array.isArray(row?.adminManualDutyOverrideTeacherIds)') &&
+  specialApprovalGuard.includes('allowPageDutyExceptions === true &&\n          Array.isArray(row?.adminManualSignatureExceptionTeacherIds)') &&
   specialApprovalGuard.includes('const overridden = hasAdminDutyOverride(committee,teacher.id)') &&
   specialApprovalGuard.includes('signatureAdminExplicit = allowPageDutyExceptions === true') &&
   specialApprovalGuard.includes('adminManualSignatureSameDayExceptionTeacherIds') &&
@@ -755,6 +757,8 @@ assert.ok(specialCandidatePolicy.includes('if(specialDuty(teacher,target))') &&
   rules.includes('adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds') &&
   payloadValidation.includes('adminManualSignatureSameDayExceptionTeacherIds') &&
   payloadValidation.includes('adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds') &&
+  payloadValidation.includes('signatureSameDayExceptionTeacherIds') &&
+  payloadValidation.includes('signatureGrade12ExceptionTeacherIds') &&
   payloadValidation.includes('signatureSameDayExceptionTeacherIds') &&
   payloadValidation.includes('signatureGrade12ExceptionTeacherIds') &&
   !specialCandidatePolicy.includes('hasAdminApprovedOverlapWithDuty') &&
