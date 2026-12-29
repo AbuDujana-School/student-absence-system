@@ -715,18 +715,20 @@
     const id = String(teacherId || '');
     const normalizedDate = dayKey(date);
     if (!id || !normalizedDate || !config().enabled) return false;
-    const marked = activeRecords().filter(record =>
+    const related = activeRecords().filter(record =>
       dayKey(record.date) === normalizedDate &&
+      [record.inv1Id,record.inv2Id].map(String).includes(id) &&
+      (!candidateDuty || dutyIntervalsOverlap(candidateDuty, record))
+    );
+    if (!related.length) return false;
+    // Every matching overlapping special session must carry the administrator's
+    // marker. One approved session can never hide a second, unapproved conflict.
+    // The marker is used only during the linked approval check; allocators and
+    // availability lists continue to see all special duties as occupied.
+    return related.every(record =>
       Array.isArray(record.adminManualDutyOverrideTeacherIds) &&
       record.adminManualDutyOverrideTeacherIds.map(String).includes(id)
     );
-    if (!marked.length) return false;
-    // A durable marker is written only by the daily-signature General Admin
-    // exception flow. It waives the overlap with this exact marked special
-    // duty, but it does not make the teacher globally available to allocators.
-    return candidateDuty
-      ? marked.some(record => dutyIntervalsOverlap(candidateDuty, record))
-      : true;
   }
 
   function notify(message, tone) {
