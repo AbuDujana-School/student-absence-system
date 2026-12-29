@@ -139,6 +139,8 @@ test('General Admin full exception allows overlapping same-day assignment but wa
   const result=build(rows,[selected]);
   assert.equal(result.ok,true);
   assert.deepEqual(result.rows[2].adminManualDutyOverrideTeacherIds,['a']);
+  assert.deepEqual(result.rows[2].adminManualSignatureExceptionTeacherIds,['a']);
+  assert.deepEqual(result.rows[0].adminManualSignatureExceptionTeacherIds || [],[]);
   assert.deepEqual(result.rows[0].adminManualDutyOverrideTeacherIds || [],[]);
   assert.deepEqual(result.rows[0].adminManualSameDayAssignmentOverrideTeacherIds,['a']);
   assert.deepEqual(result.rows[2].adminManualSameDayAssignmentOverrideTeacherIds,['a']);
