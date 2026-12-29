@@ -1399,13 +1399,11 @@ async function handle(req: Request) {
         return reply(403, { error: "تغيير الرمز متاح لصاحب حساب المعلم فقط." });
       }
       const currentPin = body.current_pin;
-      const pinHash = typeof body.pin_hash === "string" ? body.pin_hash.toLowerCase() : "";
-      const pinSalt = typeof body.pin_salt === "string" ? body.pin_salt.toLowerCase() : "";
-      if (!validPin(currentPin) || !/^[a-f0-9]{64,128}$/.test(pinHash) ||
-          !/^[a-f0-9]{16,128}$/.test(pinSalt)) {
-        return reply(400, { error: "بيانات رمز الدخول الحالي أو الجديد غير صالحة." });
+      const newPin = body.new_pin;
+      if (!validPin(currentPin) || !validPin(newPin)) {
+        return reply(400, { error: "يجب أن يتكون الرمز الحالي والجديد من 4 إلى 10 أرقام." });
       }
-      if (currentPin === body.new_pin) {
+      if (currentPin === newPin) {
         return reply(400, { error: "اختر رمزاً جديداً مختلفاً عن الرمز الحالي." });
       }
 
@@ -1432,6 +1430,9 @@ async function handle(req: Request) {
       }
       await clearFailedLogin(rate.key);
 
+      const legacyPeppers = await getLegacyPeppers();
+      const pinSalt = hex(crypto.getRandomValues(new Uint8Array(16)));
+      const pinHash = await pbkdf2(legacyPeppers.pbkdf2 + ":" + pinSalt + ":" + newPin, pinSalt, PIN_ITERATIONS);
       const { data: result, error: rotateError } = await db.rpc("app_rotate_own_teacher_pin", {
         p_principal_name: session.principal.name,
         p_hash: pinHash,
@@ -1440,7 +1441,7 @@ async function handle(req: Request) {
       if (rotateError || result?.ok !== true) {
         throw new Error(rotateError?.message || "Teacher PIN update was not confirmed");
       }
-      return reply(200, { ok: true, sessions_revoked: true });
+      return reply(200, { ok: true, pin: { hash: pinHash, salt: pinSalt }, sessions_revoked: true });
     } catch (error) {
       console.error("Teacher self-service PIN change failed:", error instanceof Error ? error.message : "unknown");
       return reply(500, { error: "تعذر تغيير رمز المعلم. لم يتم تأكيد العملية." });
@@ -1457,11 +1458,13 @@ async function handle(req: Request) {
       if (!principal || principal.type !== "teacher" || principal.mustChangePin !== true) {
         return reply(403, { error: "لا يوجد تغيير إجباري معلّق على هذا الحساب." });
       }
-      const pinHash = typeof body.pin_hash === "string" ? body.pin_hash.toLowerCase() : "";
-      const pinSalt = typeof body.pin_salt === "string" ? body.pin_salt.toLowerCase() : "";
-      if (!/^[a-f0-9]{64,128}$/.test(pinHash) || !/^[a-f0-9]{16,128}$/.test(pinSalt)) {
-        return reply(400, { error: "بيانات رمز الدخول الجديد غير صالحة." });
+      const newPin = body.new_pin;
+      if (!validPin(newPin)) {
+        return reply(400, { error: "يجب أن يتكون رمز الدخول الجديد من 4 إلى 10 أرقام." });
       }
+      const legacyPeppers = await getLegacyPeppers();
+      const pinSalt = hex(crypto.getRandomValues(new Uint8Array(16)));
+      const pinHash = await pbkdf2(legacyPeppers.pbkdf2 + ":" + pinSalt + ":" + newPin, pinSalt, PIN_ITERATIONS);
       const { data: result, error: rotateError } = await db.rpc("app_rotate_own_teacher_pin", {
         p_principal_name: session.principal.name,
         p_hash: pinHash,
@@ -1470,7 +1473,7 @@ async function handle(req: Request) {
       if (rotateError || result?.ok !== true) {
         throw new Error(rotateError?.message || "Teacher PIN rotation was not confirmed");
       }
-      return reply(200, { ok: true, sessions_revoked: true });
+      return reply(200, { ok: true, pin: { hash: pinHash, salt: pinSalt }, sessions_revoked: true });
     } catch (error) {
       console.error("Teacher forced PIN rotation failed:", error instanceof Error ? error.message : "unknown");
       return reply(500, { error: "تعذر تغيير رمز المعلم. لم يتم تأكيد العملية." });
