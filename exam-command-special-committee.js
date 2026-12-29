@@ -230,10 +230,13 @@
           ? (teacherLookup.get(String(item.inv2Id || ''))?.name || String(item.inv2ExternalName || '').trim()) : '',
         inv1Manual: item.inv1Manual === true,
         inv2Manual: current.monitorCount === 2 && item.inv2Manual === true,
-        adminManualDutyOverrideTeacherIds:Array.isArray(item.adminManualDutyOverrideTeacherIds)
-          ? [...new Set(item.adminManualDutyOverrideTeacherIds.map(String).filter(id =>
-              [item.inv1Id,item.inv2Id].map(String).includes(String(id))))]
-          : []
+        ...(Array.isArray(item.adminManualDutyOverrideTeacherIds)
+          ? (() => {
+              const ids = [...new Set(item.adminManualDutyOverrideTeacherIds.map(String).filter(id =>
+                [item.inv1Id,item.inv2Id].map(String).includes(String(id))))];
+              return ids.length ? {adminManualDutyOverrideTeacherIds:ids} : {};
+            })()
+          : {})
       };
     });
 
@@ -964,8 +967,10 @@
       if (change.adminOverride && change.nextId) overrideIds.add(String(change.nextId));
       else if (previousId && (previousId !== String(change.nextId || '') || change.clearAdminOverride))
         overrideIds.delete(previousId);
-      item.adminManualDutyOverrideTeacherIds = [...overrideIds].filter(id =>
+      const scopedOverrideIds = [...overrideIds].filter(id =>
         [item.inv1Id,item.inv2Id].map(String).includes(String(id)));
+      if (scopedOverrideIds.length) item.adminManualDutyOverrideTeacherIds = scopedOverrideIds;
+      else delete item.adminManualDutyOverrideTeacherIds;
       changed.push(change.uid + ':' + change.slot);
     }
 
