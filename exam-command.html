@@ -6387,11 +6387,18 @@
           const scheduleResult = ConstraintValidator.validateSchedule(
             baselineCommittees,officialReleasePlan.releaseMap,{allowPageSignatureExceptions:true}
           );
-          // Only full-schedule legacy violations may be baseline-filtered.
-          // Independent floor and interactive duty conflicts are always hard stops,
-          // even when the same conflict was already present in the official snapshot.
+          const baselineInteractiveResult = getInteractiveAssignmentApprovalViolations(
+            baselineCommittees,baselineActive,officialReleasePlan.releaseMap,true
+          );
+          // Only an unchanged specialization conflict may be inherited from the
+          // official baseline. Eligibility, correction-release, excuse, special-
+          // committee and same-day duty conflicts are never baseline-waived.
+          const interactiveSubjectConflicts = (
+            Array.isArray(baselineInteractiveResult) ? baselineInteractiveResult : []
+          ).filter(message => String(message || '').startsWith('تعارض تخصص ('));
           return {
-            schedule:Array.isArray(scheduleResult?.violations) ? scheduleResult.violations : []
+            schedule:Array.isArray(scheduleResult?.violations) ? scheduleResult.violations : [],
+            interactiveSubjectConflicts
           };
         } catch (error) {
           console.warn('Official baseline validation could not be completed; daily approval remains fail-closed.');
@@ -6444,10 +6451,24 @@
           ignoredPreExistingViolationCount:validation.violations.length-newScheduleViolations.length
         };
       }
-      // These ledgers are outside the legacy schedule-warning exception:
-      // every current independent-duty conflict remains an approval blocker.
+      // Floor-monitor conflicts are unconditional blockers. Within interactive
+      // assignment checks, only unchanged subject-specialization conflicts may
+      // be inherited from the official baseline; all other duty/eligibility
+      // conflicts remain unconditional blockers.
       const newIndependentFloorViolations = independentFloorViolations;
-      const newIndependentInteractiveViolations = independentInteractiveViolations;
+      const currentInteractiveSubjectConflicts = independentInteractiveViolations.filter(
+        message => String(message || '').startsWith('تعارض تخصص (')
+      );
+      const currentInteractiveNonSubjectViolations = independentInteractiveViolations.filter(
+        message => !String(message || '').startsWith('تعارض تخصص (')
+      );
+      const newInteractiveSubjectConflicts = onlyNewApprovalViolations(
+        currentInteractiveSubjectConflicts,officialBaseline?.interactiveSubjectConflicts || []
+      );
+      const newIndependentInteractiveViolations = [
+        ...newInteractiveSubjectConflicts,
+        ...currentInteractiveNonSubjectViolations
+      ];
       const independentAssignmentViolations = [
         ...newIndependentFloorViolations,
         ...newIndependentInteractiveViolations
