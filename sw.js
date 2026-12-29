@@ -2,7 +2,7 @@
 // 2026-12-23: refresh the exam command shell for reserve specialty labels and period-based floor monitors.
 // 2026-12-15: remove the two legacy general reports; retain the five independent official print outputs.
 // 2026-12-29: defer unseen dashboard activity monitor reads without caching results.
-const CACHE_NAME = 'abudujana-app-v423';
+const CACHE_NAME = 'abudujana-app-v424';
 const APP_SHELL = [
   './',
   './index.html',
@@ -60,7 +60,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-interactive-center.css?v=20261227-center-1',
   './exam-command-floor-monitor-manager.js?v=20261224-floor-monitor-reserve-checklist-1',
   './exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1',
-  './exam-command-special-committee.js?v=20261228-viewer-signature-approval-1'
+  './exam-command-special-committee.js?v=20261229-general-admin-exception-1'
 ];
 const RUNTIME_CACHE = 'abudujana-static-v262';
 
