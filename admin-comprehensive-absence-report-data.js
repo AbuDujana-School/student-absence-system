@@ -28,8 +28,17 @@
    if(!Array.isArray(response.rows))throw reportError('استجابة بوابة سجلات الغياب لا تحتوي على قائمة سجلات صالحة.',422);
    const page=response.rows;
    if(page.length>requestedPageSize)throw reportError('حجم صفحة سجلات الغياب تجاوز الحد المطلوب.',422);
-   if(page.some(row=>!row||typeof row.record_key!=='string'||!row.record_key||typeof row.date_str!=='string'||row.date_str<from||row.date_str>to)){
-    throw reportError('تحتوي صفحة سجلات الغياب على سجل ناقص أو خارج الفترة المحددة.',422);
+   if(page.some(row=>{
+    const period=Number(row?.period);
+    const records=row?.records;
+    const validDate=typeof row?.date_str==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(row.date_str);
+    return !row||typeof row.record_key!=='string'||!row.record_key||!validDate||
+      row.date_str<from||row.date_str>to||
+      typeof row.class_name!=='string'||!row.class_name.trim()||
+      !Number.isInteger(period)||period<1||period>8||
+      !records||typeof records!=='object'||Array.isArray(records);
+   })){
+    throw reportError('تحتوي صفحة سجلات الغياب على سجل ناقص أو خارج الفترة أو بحقول غير صالحة.',422);
    }
    pages++;
    page.forEach(row=>rows.push(row));
