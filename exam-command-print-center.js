@@ -5225,7 +5225,7 @@
           status.textContent = 'لم يُحفظ التعديل. يجب كتابة سبب الاعتماد.';
           return;
         }
-        if (!popup.confirm('سيُحفظ هذا التعديل في التوزيع الرسمي، وستتحدث الإحصائيات والكشوفات المرتبطة. هل تؤكد الاعتماد؟')) {
+        if (!popup.confirm('سيبدأ الآن فحص التعديل والتحقق من شروط الاعتماد. لن يصبح التعديل رسمياً إلا بعد ظهور رسالة «تم الاعتماد رسمياً» مع تأكيد المزامنة. عند رفض أي فحص سيبقى التوزيع الرسمي كما هو. هل تريد بدء الفحص؟')) {
           status.textContent = 'أُلغي الاعتماد قبل الحفظ. التعديلات في هذه النافذة فقط.';
           return;
         }
@@ -5251,9 +5251,16 @@
             reason:String(reason).trim()
           });
           if (!result || result.ok !== true) {
-            status.textContent = result && result.reason
-              ? 'لم يُعتمد التعديل داخل النظام: ' + result.reason
-              : 'لم يكتمل الاعتماد. بقي التوزيع الرسمي دون تغيير.';
+            var failureStageText = result && result.failureStage
+              ? ' • مرحلة الفحص: ' + val(result.failureStage)
+              : '';
+            var draftPersistenceText = result && result.draftPersisted === true
+              ? ' تم حفظ نسخة التعديل في المسودة للمراجعة؛ لم يتغير التوزيع الرسمي.'
+              : ' لم يتغير التوزيع الرسمي، وتعذر تأكيد حفظ المسودة السحابية تلقائياً.';
+            status.textContent = (result && result.reason
+              ? 'لم يُعتمد التعديل رسمياً: ' + result.reason
+              : 'لم يكتمل الاعتماد. بقي التوزيع الرسمي دون تغيير.') +
+              failureStageText + draftPersistenceText;
             approvalButton.disabled = false;
             approvalButton.textContent = originalLabel;
             return;

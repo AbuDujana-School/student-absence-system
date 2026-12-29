@@ -96,7 +96,7 @@ const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=2026
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261224-floor-monitor-reserve-checklist-1';
 const reserveManagerScriptHref = './exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1';
 const pdfEngineScriptHref = './assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261229-reserve-report-1';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261229-signature-approval-diagnostics-1';
 const signatureExceptionPlanScriptHref = './exam-command-signature-exception-plan.js?v=20261229-general-admin-exception-2';
 const pdfEngine = fs.readFileSync('assets/vendor/html2pdf.bundle.min.js', 'utf8');
 const pdfEngineLicense = fs.readFileSync('assets/vendor/html2pdf.LICENSE', 'utf8');
@@ -125,7 +125,24 @@ assert.ok(officialPrintCenter.includes('if (draft.canShowApproval === true)') &&
   officialPrintCenter.includes('الحفظ الرسمي غير متاح حالياً:') &&
   officialPrintCenter.includes('approvalBlockReason'),
   'The daily signature preview must show the General Admin approval control and explain why it is disabled.');
-assert.ok(officialPrintCenterScriptHref.endsWith('20261229-reserve-report-1') &&
+assert.ok(html.includes("failureStage:'schedule-validation'") &&
+  html.includes("failureStage:'independent-duty-validation'") &&
+  html.includes("failureStage:'cloud-commit'") &&
+  html.includes("failureStage:'local-checkpoint'") &&
+  html.includes("logAudit(\n            'تعذر اعتماد استثناءات كشف المراقبة اليومي'") &&
+  html.includes("failedApprovalResult.draftPersisted = paused === true"),
+  'A failed daily-signature approval must record its validation stage in the isolated draft and preserve the official snapshot.');
+assert.ok(officialPrintCenter.includes('سيبدأ الآن فحص التعديل والتحقق من شروط الاعتماد') &&
+  officialPrintCenter.includes('لن يصبح التعديل رسمياً إلا بعد ظهور رسالة') &&
+  officialPrintCenter.includes('لم يُعتمد التعديل رسمياً: ') &&
+  officialPrintCenter.includes('تم حفظ نسخة التعديل في المسودة للمراجعة') &&
+  !officialPrintCenter.includes('سيُحفظ هذا التعديل في التوزيع الرسمي'),
+  'The daily signature preview must not promise an official save before validation and must clearly distinguish rejected drafts from confirmed approvals.');
+assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v427'") &&
+  sw.includes(officialPrintCenterScriptHref) &&
+  html.includes('src="' + officialPrintCenterScriptHref + '"'),
+  'The new approval-diagnostics asset must be versioned consistently in HTML and the Service Worker.');
+assert.ok(officialPrintCenterScriptHref.endsWith('20261229-signature-approval-diagnostics-1') &&
   officialPrintCenter.includes("root.addEventListener('touchend',dispatchPrintCenterTouch") &&
   officialPrintCenter.includes("root.addEventListener('pointerup'") &&
   officialPrintCenter.includes("if (officialAction) return;") &&

@@ -1376,7 +1376,7 @@
 <script src="./exam-command-print-gates.js?v=20261214-unconditional-print-2"></script>
 <script src="./exam-command-signature-exception-plan.js?v=20261229-general-admin-exception-2"></script>
 <script src="./assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1"></script>
-<script src="./exam-command-print-center.js?v=20261229-reserve-report-1"></script>
+<script src="./exam-command-print-center.js?v=20261229-signature-approval-diagnostics-1"></script>
 <script src="./exam-interactive-center.js?v=20261227-center-1"></script>
 <link rel="stylesheet" href="./exam-interactive-center.css?v=20261227-center-1">
 <script>
@@ -3370,7 +3370,7 @@
       return true;
     }
 
-    async function pauseExamDistributionWorkspace() {
+    async function pauseExamDistributionWorkspace(options = {}) {
       if (!examDistributionWorkspace.activeMode || examDistributionWorkspace.deleting) return false;
       if (window.ExamInteractiveAssignmentEditor?.hasUnsavedChanges === true) {
         showToast('لديك تغييرات لم تحفظها. احفظ المسودة أولاً أو تراجع عن التغييرات قبل العودة إلى العرض الرسمي.', 'warning');
@@ -3396,7 +3396,9 @@
       renderExamDistributionWorkspace();
       if (typeof renderAll === 'function') renderAll();
       window.refreshExamDistributionManager?.();
-      showToast('حُفظت المسودة وعدنا إلى عرض التوزيع الرسمي.', 'success');
+      if (options.suppressSuccessToast !== true) {
+        showToast('حُفظت المسودة وعدنا إلى عرض التوزيع الرسمي.', 'success');
+      }
       return true;
     }
 
@@ -4112,6 +4114,7 @@
         return {ok:false,reason:'يوجد اعتماد آخر من كشف المراقبة قيد التنفيذ.'};
       }
       examDailySignaturePreviewApprovalInProgress = true;
+      let failedApprovalResult = null;
       try {
       const opened = await beginExamDistributionWorkspace('edit');
       if (opened !== true || examDistributionWorkspace.activeMode !== 'edit') {
@@ -4263,13 +4266,48 @@
       );
       recomputeDerivedState({skipReleaseOptimization:true});
       window.ExamInteractiveAssignmentEditor?.resetState?.();
-      const approved = await approveExamDistributionEditsInternal();
-      if (!approved || approved.ok !== true) {
-        return {
+      let approved;
+      try {
+        approved = await approveExamDistributionEditsInternal();
+      } catch (error) {
+        approved = {
           ok:false,
-          reason:approved?.reason || 'لم تكتمل فحوص الاعتماد؛ لم تتغير النسخة الرسمية.',
-          draftPending:true
+          reason:String(error?.message || 'حدث خطأ غير متوقع أثناء فحوص الاعتماد.'),
+          failureStage:'unexpected-error'
         };
+      }
+      if (!approved || approved.ok !== true) {
+        const failureReason = String(approved?.reason ||
+          'لم تكتمل فحوص الاعتماد؛ لم تتغير النسخة الرسمية.');
+        const failureStage = /^[a-z0-9-]{1,64}$/.test(String(approved?.failureStage || ''))
+          ? String(approved.failureStage) : 'approval-rejected';
+        let safeFailureReason = failureReason;
+        // Audit entries must not copy real teacher names or directory IDs.
+        [...teachers].sort((a,b) => String(b?.name || '').length - String(a?.name || '').length)
+          .forEach(person => {
+            [person?.name, person?.id].forEach(value => {
+              const token = String(value || '').trim();
+              if (token.length >= 3) safeFailureReason = safeFailureReason.split(token).join('[بيانات محجوبة]');
+            });
+          });
+        safeFailureReason = safeFailureReason.slice(0,700);
+        try {
+          logAudit(
+            'تعذر اعتماد استثناءات كشف المراقبة اليومي',
+            'مرحلة الفحص: ' + failureStage + ' — السبب بعد حجب بيانات المعلمين: ' +
+              safeFailureReason + ' — بقي التوزيع الرسمي دون تغيير.'
+          );
+        } catch (auditError) {
+          console.warn('Could not append daily signature approval diagnostic to the draft audit log.');
+        }
+        failedApprovalResult = {
+          ok:false,
+          reason:failureReason,
+          failureStage,
+          draftPending:true,
+          draftPersisted:false
+        };
+        return failedApprovalResult;
       }
       const approvedRevision = Number(examCloudRevision);
       const approvedVersion = Number(state.distributionVersion);
@@ -4311,7 +4349,8 @@
         if (EXAM_COMMITTEES_VIEWER_MODE === true &&
             examDistributionWorkspace.activeMode === 'edit') {
           try {
-            const paused = await pauseExamDistributionWorkspace();
+            const paused = await pauseExamDistributionWorkspace({suppressSuccessToast:true});
+            if (failedApprovalResult) failedApprovalResult.draftPersisted = paused === true;
             if (!paused) {
               showToast('لم يكتمل الاعتماد. بقيت النسخة الرسمية دون تغيير، وتعذر إغلاق مسودة التعديل تلقائياً؛ افتح الكنترول بوضع المدير العام لمراجعة الاسترداد.', 'warning');
             }
@@ -6136,38 +6175,38 @@
         isExamDailySignaturePreviewApproval() &&
         examDistributionWorkspace.activeMode === 'edit';
       if (!scopedSignatureApproval && !requireExamManageAccess()) {
-        return {ok:false,reason:'no_manage_access'};
+        return {ok:false,reason:'no_manage_access',failureStage:'permission'};
       }
       if (examCloudAccess?.isGeneralAdmin !== true || examDistributionWorkspace.activeMode !== 'edit') {
         const reason = 'اعتماد التعديلات متاح داخل وضع تعديل التوزيع المعتمد لمدير النظام العام فقط.';
         showToast(reason, 'warning');
-        return {ok:false,reason};
+        return {ok:false,reason,failureStage:'workspace-mode'};
       }
       if (window.ExamInteractiveAssignmentEditor?.hasUnsavedChanges === true) {
         const reason = 'توجد تغييرات غير محفوظة في محرر التوزيع. احفظ المسودة أولاً قبل الاعتماد.';
         showToast(reason, 'warning');
-        return {ok:false,reason};
+        return {ok:false,reason,failureStage:'editor-unsaved'};
       }
       if (window.ExamInteractiveAssignmentEditor?.hasStagedSeats?.() === true) {
         const count = window.ExamInteractiveAssignmentEditor?.getStagedSeatCount?.() || 0;
         const reason = 'لا يمكن اعتماد التوزيع وفي صندوق تخزين بطاقات اللجان '+count+' مقعداً غير مسند. أعد البطاقات إلى اللجان وأسند لها مراقبين أولاً.';
         showToast(reason, 'error');
-        return {ok:false,reason,stagedSeats:count};
+        return {ok:false,reason,stagedSeats:count,failureStage:'staged-seats'};
       }
       if (window.ExamInteractiveAssignmentEditor?.hasTemporaryHeldTeachers?.() === true) {
         const count = window.ExamInteractiveAssignmentEditor?.getTemporaryHeldTeacherCount?.() || 0;
         const reason = 'لا يمكن اعتماد التوزيع وفي صندوق الحفظ المؤقت '+count+' معلماً لم يُعد إسنادهم. أعد كل معلم إلى تكليف مناسب أو أخرج اسمه من قائمة الحفظ قبل الاعتماد.';
         showToast(reason, 'error');
-        return {ok:false,reason,temporaryHeldTeachers:count};
+        return {ok:false,reason,temporaryHeldTeachers:count,failureStage:'temporary-held-teachers'};
       }
       if (window.ExamInteractiveCenter?.isStandalone() === true &&
           window.ExamInteractiveAssignmentEditor?.validateStandaloneApproval?.() !== true) {
-        return {ok:false,reason:'interactive_center_conflicts'};
+        return {ok:false,reason:'interactive_center_conflicts',failureStage:'standalone-validation'};
       }
       if (state.distributionDirty === true) {
         const reason = 'تغير الجدول أو دليل المعلمين أو القيود الأساسية. لا يمكن اعتماد تعديل موضعي على توزيع لم يعد مطابقاً لمدخلاته؛ ابدأ توزيعاً جديداً.';
         showToast(reason, 'error');
-        return {ok:false,reason};
+        return {ok:false,reason,failureStage:'distribution-dirty'};
       }
       const active = getActiveCommittees();
       const saved = Array.isArray(state.assignments) ? state.assignments : [];
@@ -6176,7 +6215,7 @@
       if (byUid.size !== expected.size || [...expected].some(uid => !byUid.has(uid))) {
         const reason = 'قائمة اللجان في المسودة لا تطابق جدول الاختبارات. لم يتم اعتماد أي تعديل.';
         showToast(reason, 'error');
-        return {ok:false,reason};
+        return {ok:false,reason,failureStage:'committee-set-mismatch'};
       }
       const committees = active.map(committee => {
         const row = byUid.get(String(committee.uid));
@@ -6193,7 +6232,7 @@
         const reason = 'لا يمكن الاعتماد قبل استكمال المقاعد ومطابقة عدد المراقبين: ' +
           incomplete.slice(0,5).map(item => item.committeeLabel || item.uid).join('، ');
         showToast(reason,'error');
-        return {ok:false,reason,incomplete};
+        return {ok:false,reason,incomplete,failureStage:'incomplete-seats'};
       }
       const roster = [...(state.teachers?.omani || []),...(state.teachers?.expat || [])];
       const ids = new Set(roster.map(item=>String(item.id || '')).filter(Boolean));
@@ -6212,7 +6251,7 @@
       if(unknown.length){
         const reason=[...new Set(unknown)].slice(0,5).join('؛ ');
         showToast(reason,'error');
-        return {ok:false,reason};
+        return {ok:false,reason,failureStage:'unknown-teacher'};
       }
       // Committee-seat, reserve, and floor-monitor edits do not rewrite the
       // correction schedule or the manager's release decisions. A change to
@@ -6255,7 +6294,7 @@
           ? 'تعذر اعتماد التعديلات بسبب استحقاقات التفريغ التالية: ' + releaseDetails.join('؛ ')
           : 'تعذر التحقق من قرارات التفريغ للتصحيح؛ راجع جدول التفريغ قبل الاعتماد.';
         showToast(reason,'error');
-        return {ok:false,reason,releaseUnresolved:release.unresolved || []};
+        return {ok:false,reason,releaseUnresolved:release.unresolved || [],failureStage:'release-validation'};
       }
       const validation=ConstraintValidator.validateSchedule(committees,release.releaseMap,{
         allowPageSignatureExceptions:true
@@ -6263,7 +6302,7 @@
       if(!validation.ok){
         const reason=(validation.violations || []).slice(0,6).join('؛ ') || 'فشل فحص تعارضات التشكيلة.';
         showToast(reason,'error');
-        return {ok:false,reason,validation};
+        return {ok:false,reason,validation,failureStage:'schedule-validation'};
       }
       const independentAssignmentViolations = [
         ...getFloorMonitorApprovalViolations(committees, active, release.releaseMap, true),
@@ -6272,7 +6311,7 @@
       if(independentAssignmentViolations.length){
         const reason=[...new Set(independentAssignmentViolations)].slice(0,6).join('؛ ');
         showToast(reason,'error');
-        return {ok:false,reason};
+        return {ok:false,reason,failureStage:'independent-duty-validation'};
       }
       const officialAssignments = Array.isArray(examDistributionWorkspace.officialSnapshot?.assignments)
         ? examDistributionWorkspace.officialSnapshot.assignments : [];
@@ -6389,12 +6428,12 @@
         setLiveExamIndependentLedgers(previous.independentLedgers);
         recomputeDerivedState({skipReleaseOptimization:true});
         captureExamOfficialStateIdentity();
-        return {ok:false,reason:'تعذر حفظ نقطة الاسترداد المحلية؛ أُعيدت المقاعد واللجنة الخاصة وسجلات الاحتياط ومراقبي الدور إلى النسخة الرسمية، ولم يُعتمد أي تعديل.'};
+        return {ok:false,reason:'تعذر حفظ نقطة الاسترداد المحلية؛ أُعيدت المقاعد واللجنة الخاصة وسجلات الاحتياط ومراقبي الدور إلى النسخة الرسمية، ولم يُعتمد أي تعديل.',failureStage:'local-checkpoint'};
       }
       const committed=await commitExamDistributionWorkspace();
       if(!committed.ok){
         showToast(committed.error || 'تعذر تأكيد الاعتماد؛ بقيت النسخة الرسمية دون تغيير.','error');
-        return {ok:false,reason:committed.error};
+        return {ok:false,reason:committed.error,failureStage:'cloud-commit'};
       }
       examOfficialReleaseInputSignature = examReleaseInputSignature(StorageManager.serializeCore());
       captureExamOfficialStateIdentity();
