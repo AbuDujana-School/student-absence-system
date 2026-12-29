@@ -27915,7 +27915,7 @@ test("daily signature preview lets General Admin change a committee between one 
   const secondPopupPromise = page.waitForEvent("popup");
   await page.locator('[data-official-preview-kind="signature"]').click();
   const secondPopup = await secondPopupPromise;
-  const committeeAgain = secondPopup.locator('[data-sig-field="committee"][data-sig-sheet="0"][data-sig-index="0"]');
+  const committeeAgain = secondPopup.locator('td.sig-committee[data-sig-field="committee"][data-sig-sheet="0"][data-sig-index="0"]');
   await committeeAgain.click();
   const editorAgain = secondPopup.locator("#signature-editor");
   await editorAgain.getByLabel("عدد المراقبين").selectOption("1");
