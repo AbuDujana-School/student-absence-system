@@ -8,29 +8,39 @@ const end = source.indexOf('/* ============ Morning Assembly Lateness', start);
 assert.ok(start >= 0 && end > start);
 const implementation = source.slice(start, end);
 const key = '2026-12-29_9/1_p1';
-function fixture({existing = null, records = {}, dirty = false, pending = false, online = true, localOnly = false, save} = {}) {
+function fixture({existing = null, records = {}, dirty = false, pending = false, online = true, localOnly = false, competitionVisible = false, save} = {}) {
   const calls = {cloud: 0, load: 0, pulse: 0, competition: 0};
   const nodes = {
     saveSessionBtn: {disabled: false, innerHTML: ''},
     sessionPeriodSelect: {value: '1'},
     attendanceView: {classList: {contains: () => false}},
-    unsavedStatusIndicator: {textContent: ''}
+    unsavedStatusIndicator: {textContent: ''},
+    saCompetitionPanel: {closest: () => competitionVisible ? null : {}},
+    undoAttendanceBtn: {disabled:true}
   };
   const ctx = {
     selectedClass: '9/1', activeUser: {name: 'Synthetic Teacher'}, db: {students: {'9/1': ['Synthetic Student']}, attendance: existing ? {[key]: existing} : {}},
     currentAttendanceRecord: {...records}, dirtySets: {attendance: new Set(pending ? [key] : [])},
     attendanceDirty: dirty, attendanceUndoStack: [], localOnlySession: localOnly, navigator: {onLine: online},
     cloudDataLoadState: 'ready', cloudWritesBlockedByManifestFailure: false, cloudSaveInProgress: false,
-    document: {getElementById: id => nodes[id]}, window: {refreshSchoolDayPulse: () => calls.pulse++},
+    document: {visibilityState:"visible",getElementById: id => nodes[id],querySelector:()=>null}, CSS:{escape:s=>s}, updateLiveStats(){}, window: {refreshSchoolDayPulse: () => calls.pulse++},
     showToast() {}, console, getOmanLocalDate: () => '2026-12-29',
     getTrustedDate: () => new Date('2026-12-29T10:00:00Z'),
     syncValuesEqual: (a,b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null),
     hasPendingOfflineRecordChanges: () => ctx.dirtySets.attendance.size > 0,
     hasUnexpiredAppAuthSession: () => true,
     saveSystemDataToCloud: async () => { calls.cloud++; return save ? save(ctx) : true; },
-    loadSessionAttendance: () => calls.load++, saRefreshCompetitionAfterRecordSave: () => calls.competition++
+    loadSessionAttendance: () => calls.load++, saCompetitionSetupInFlight:false, saCanViewCompetition:()=>true, saLoadCompetition:()=>calls.competition++
   };
   vm.createContext(ctx); vm.runInContext(implementation, ctx);
+  for(const [from,to] of [
+    ['function saCompetitionPanelIsVisible','let saCompetitionSetupInFlight'],
+    ['function saRefreshCompetitionAfterRecordSave','let saCompetitionCutoffRefreshTimer'],
+    ['function setStudentStatus','function undoLastAttendanceChange']
+  ]) {
+    const a=source.indexOf(from),b=source.indexOf(to,a);assert.ok(a>=0&&b>a);
+    vm.runInContext(source.slice(a,b),ctx);
+  }
   return {ctx, calls, nodes, run: () => ctx.saveAttendanceSession()};
 }
 const old = {teacher: 'Synthetic Teacher', records: {}, timestamp: '2026-12-29T09:00:00Z'};
@@ -70,4 +80,27 @@ test('navigation during save does not clear the next lesson draft', async () => 
 test('failed cloud save preserves dirty draft and local queued record', async () => {
   const {ctx,calls,run} = fixture({dirty:true,save:()=>false}); await run();
   assert.equal(calls.load,0); assert.equal(ctx.attendanceDirty,true); assert.ok(ctx.dirtySets.attendance.has(key));
+});
+
+test('successful changed save refreshes visible competition exactly once, hidden panel zero times', async()=>{
+  for(const visible of [true,false]){
+    const {calls,run}=fixture({existing:old,records:{'Synthetic Student':'absent'},dirty:true,competitionVisible:visible});
+    await run();assert.equal(calls.competition,visible?1:0);
+  }
+});
+test('unchanged or failed saves never refresh competition even when visible', async()=>{
+  for(const args of [{existing:old},{dirty:true,save:()=>false}]){
+    const {calls,run}=fixture({...args,competitionVisible:true});await run();assert.equal(calls.competition,0);
+  }
+});
+test('clicking the effective existing status does not dirty the record or cause a save', async()=>{
+  const {ctx,calls,run}=fixture({existing:old});
+  ctx.setStudentStatus('Synthetic Student','present');
+  assert.equal(ctx.attendanceDirty,false);assert.equal(ctx.attendanceUndoStack.length,0);
+  await run();assert.equal(calls.cloud,0);
+  ctx.setStudentStatus('Synthetic Student','absent');
+  assert.equal(ctx.attendanceDirty,true);assert.equal(ctx.attendanceUndoStack.length,1);
+  ctx.setStudentStatus('Synthetic Student','absent');
+  assert.equal(ctx.attendanceUndoStack.length,1);
+  await run();assert.equal(calls.cloud,1);
 });

@@ -6067,6 +6067,7 @@ function saSwitchMainSection(secNumber){
     };
     if(typeof requestAnimationFrame==="function")requestAnimationFrame(resizeCharts);
     else resizeCharts();
+    document.dispatchEvent(new Event("sa:indicators-open"));
   }
 }
 </script>
@@ -6779,27 +6780,37 @@ function saSetCompetitionPeriod(period){
   const rangeLabel=document.getElementById("saCompetitionRangeLabel");if(rangeLabel)rangeLabel.textContent=labels[period]||"نتائج البطولة";
   return saLoadCompetition();
 }
+function saCompetitionPanelIsVisible(){
+  const panel=document.getElementById("saCompetitionPanel");
+  return !!panel && !panel.closest(".hidden") && document.visibilityState==="visible" &&
+    navigator.onLine && saCanViewCompetition();
+}
+let saCompetitionSetupInFlight=false;
 async function saSetupCompetitionPanel(){
   const panel=document.getElementById("saCompetitionPanel");
   if(!panel)return;
   const enabled=saCanViewCompetition();
   panel.classList.toggle("hidden",!enabled);
-  if(!enabled)return;
+  if(!enabled || !saCompetitionPanelIsVisible() || saCompetitionSetupInFlight)return;
+  saCompetitionSetupInFlight=true;
   try{
     await saCompetitionLoadSettings();
+    if(!saCompetitionPanelIsVisible())return;
     if(!panel.dataset.initialized){panel.dataset.initialized="true";await saSetCompetitionPeriod("weekly");}
     else await saLoadCompetition();
   }catch(error){
     const status=document.getElementById("saCompetitionStatus");
     if(status){status.textContent=error?.message||"تعذر تحميل إعدادات البطولة.";status.classList.remove("hidden");}
-  }
+  }finally{saCompetitionSetupInFlight=false;}
 }
-function saRefreshCompetitionAfterRecordSave(){const panel=document.getElementById("saCompetitionPanel");if(panel&&!panel.classList.contains("hidden")&&saCanViewCompetition())saLoadCompetition();}
+document.addEventListener("sa:indicators-open",()=>{void saSetupCompetitionPanel();});
+function saRefreshCompetitionAfterRecordSave(){
+  if(saCompetitionPanelIsVisible() && !saCompetitionSetupInFlight)saLoadCompetition();
+}
 let saCompetitionCutoffRefreshTimer=null;
 function saScheduleCompetitionCutoffRefresh(){
   if(saCompetitionCutoffRefreshTimer!==null){clearTimeout(saCompetitionCutoffRefreshTimer);saCompetitionCutoffRefreshTimer=null;}
-  const panel=document.getElementById("saCompetitionPanel");
-  if(!panel||panel.classList.contains("hidden")||!saCanViewCompetition())return;
+  if(!saCompetitionPanelIsVisible())return;
   const today=getOmanLocalDate();
   const weekday=new Date(today+"T12:00:00.000Z").getUTCDay();
   const minutes=omanNowParts().minutes;
@@ -6814,19 +6825,18 @@ function saScheduleCompetitionCutoffRefresh(){
   const delay=Math.max(1000,targetUtc-getTrustedDate().getTime());
   saCompetitionCutoffRefreshTimer=setTimeout(()=>{
     saCompetitionCutoffRefreshTimer=null;
-    const currentPanel=document.getElementById("saCompetitionPanel");
-    if(currentPanel&&!currentPanel.classList.contains("hidden")&&navigator.onLine&&saCanViewCompetition())saLoadCompetition();
+    if(saCompetitionPanelIsVisible() && !saCompetitionSetupInFlight)saLoadCompetition();
   },delay);
 }
 let saCompetitionLastResumeRefreshAt=0;
 function saRefreshCompetitionOnReturn(){
-  if(document.visibilityState!=="visible"||!navigator.onLine)return;
+  if(!saCompetitionPanelIsVisible() || saCompetitionSetupInFlight)return;
   const panel=document.getElementById("saCompetitionPanel");
-  if(!panel||panel.classList.contains("hidden")||!saCanViewCompetition())return;
   const now=Date.now();
   if(now-saCompetitionLastResumeRefreshAt<1500)return;
   saCompetitionLastResumeRefreshAt=now;
-  saLoadCompetition();
+  if(!panel.dataset.initialized)void saSetupCompetitionPanel();
+  else saLoadCompetition();
 }
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")saRefreshCompetitionOnReturn();});
 window.addEventListener("focus",saRefreshCompetitionOnReturn);
@@ -11492,6 +11502,7 @@ function loadSessionAttendance() {
 }
 function setStudentStatus(student, status, skipUndo = false) {
   const prev = currentAttendanceRecord[student] || 'present';
+  if (prev === status) return;
   if (!skipUndo && prev !== status) { attendanceUndoStack.push({ student, prevStatus: prev }); if (attendanceUndoStack.length > 50) attendanceUndoStack.shift(); document.getElementById('undoAttendanceBtn').disabled = false; }
   currentAttendanceRecord[student] = status;
   const row = document.querySelector(`#studentsListContainer .student-row[data-student="${CSS.escape(student)}"]`);
