@@ -469,3 +469,20 @@ test('daily signature ledger planner adds registered and manual support duties, 
   ineligible[0].model.floorMonitors[0]={name:'Demo A',key:'id:a',periodId,subjectKey,sourceIndexes:[]};
   assert.equal(plan(ineligible).ok,false);
 });
+
+test('daily signature full exception survives unrelated edits and clears a dissolved group',()=>{
+  const rows=fixtures();
+  const approved=build(rows,[{...change(rows[1],'a','d'),adminExceptionTeacherId:'a'}]);
+  assert.equal(approved.ok,true,approved.reason);
+  assert.deepEqual(approved.rows[0].adminManualSignatureSameDayExceptionTeacherIds,['a']);
+  assert.deepEqual(approved.rows[1].adminManualSignatureSameDayExceptionTeacherIds,['a']);
+  const unrelated=build(approved.rows,[change(approved.rows[0],'a','c')]);
+  assert.equal(unrelated.ok,true,unrelated.reason);
+  assert.deepEqual(unrelated.rows[0].adminManualSignatureSameDayExceptionTeacherIds,['a']);
+  assert.deepEqual(unrelated.rows[1].adminManualSignatureSameDayExceptionTeacherIds,['a']);
+  const dissolved=build(unrelated.rows,[change(unrelated.rows[1],'b','d')]);
+  assert.equal(dissolved.ok,true,dissolved.reason);
+  assert.deepEqual(dissolved.rows[0].adminManualSignatureSameDayExceptionTeacherIds,[]);
+  assert.deepEqual(dissolved.rows[1].adminManualSignatureSameDayExceptionTeacherIds,[]);
+  assert.ok(dissolved.changedCommitteeUids.includes('7'));
+});

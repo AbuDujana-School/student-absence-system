@@ -206,18 +206,31 @@
         group.push(row);
         groups.set(key, group);
       }
-      if (Array.isArray(row.manualSameDayAssignmentOverrideTeacherIds)) {
-        const kept = row.manualSameDayAssignmentOverrideTeacherIds
-          .filter(id => !affected.has(groupKey(String(id), row)));
-        if (kept.length !== row.manualSameDayAssignmentOverrideTeacherIds.length)
-          row.manualSameDayAssignmentOverrideTeacherIds = kept;
+      for (const field of ['manualSameDayAssignmentOverrideTeacherIds',
+        'adminManualSignatureSameDayExceptionTeacherIds']) {
+        if (!Array.isArray(row[field])) continue;
+        const kept = row[field].filter(id => !affected.has(groupKey(String(id), row)));
+        if (kept.length !== row[field].length) {
+          row[field] = kept;
+          if (field === 'adminManualSignatureSameDayExceptionTeacherIds') {
+            touched.add(uidOf(row));
+            adminExceptionCommitteeUids.add(uidOf(row));
+          }
+        }
       }
     }
     const usedExplicit = new Set(), markerRows = new Set();
     for (const [key, list] of groups) {
       if (list.length < 2) continue;
       const [id] = JSON.parse(key);
-      const adminAuthorized = adminOverrideKeys.has(key);
+      const previous = previousGroups.get(key) || [];
+      const previousUids = new Set(previous.map(uidOf));
+      // A previously approved group may shrink (or stay unchanged), but must
+      // never expand to a new committee without explicit approval.
+      const preservedSignature = previous.length >= list.length &&
+        list.every(row => previousUids.has(uidOf(row))) &&
+        previous.every(row => row.adminManualSignatureSameDayExceptionTeacherIds?.includes(id));
+      const adminAuthorized = adminOverrideKeys.has(key) || preservedSignature;
       if (!roster.has(id) ||
           list.some(row => !validTime(row) ||
             (!adminAuthorized && !MULTI_PERIOD_EXCEPTION_STAGES.has(String(row.stageId)))) ||
@@ -232,8 +245,6 @@
       }
       // Existing accepted group may stay only if membership is unchanged.
       // Any new group must name every committee explicitly.
-      const previous = previousGroups.get(key) || [];
-      const previousUids = new Set(previous.map(uidOf));
       const alreadyApproved = previous.length === list.length &&
         list.every(row => previousUids.has(uidOf(row))) &&
         previous.every(row => row.manualSameDayAssignmentOverrideTeacherIds?.includes(id));
