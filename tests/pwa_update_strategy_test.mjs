@@ -50,7 +50,7 @@ test('service worker updates rotate both application caches', () => {
   assert.ok(examHtml.includes("./exam-command-special-committee.js?v=20261229-general-admin-exception-1"));
   assert.ok(sw.includes("./exam-command-special-committee.js?v=20261229-general-admin-exception-1"));
   assert.equal(sw.includes("./exam-command-cloud.js?v=20261225-five-minute-access-poll-1"), false);
-  assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v428';"));
+  assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v430';"));
   assert.ok(sw.includes("const RUNTIME_CACHE = 'abudujana-static-v262';"));
   assert.equal(sw.includes("./exam-control-integration.js?v=20261215-home-exam-card-only-1"), false);
   assert.equal(sw.includes("./exam-command-cloud.js?v=20261222-cross-duty-rotation-1"), false);
@@ -58,12 +58,12 @@ test('service worker updates rotate both application caches', () => {
     "unchanged Exam Control assets must not be downloaded again during every worker installation");
   assert.doesNotMatch(sw, /const CACHE_NAME = 'abudujana-app-v107';/, 'A new release must not reuse the retired app-shell cache');
   assert.doesNotMatch(sw, /const RUNTIME_CACHE = 'abudujana-static-v100';/, 'A new release must not reuse the retired runtime cache');
-  assert.equal(appBuildVersion, '2026-12-29-general-admin-exception-2');
+  assert.equal(appBuildVersion, '2026-12-30-attendance-audit-1');
   assert.ok(html.includes('<link rel="preload" as="image" href="./assets/1796025364571.jpeg" fetchpriority="high">'));
   assert.ok(html.includes('<link rel="preload" as="image" href="./logo.png" fetchpriority="high">'));
   assert.ok(sw.includes('./teacher-attendance-compliance-data.js?v=20261129-server-attendance-1'));
-  assert.ok(sw.includes('./teacher-attendance-compliance.js?v=20261129-independent-admin-1'));
-  assert.ok(sw.includes('./admin-comprehensive-absence-report-data.js?v=20261129-range-reader-2'));
+  assert.ok(sw.includes('./teacher-attendance-compliance.js?v=20261230-demand-owner-1'));
+  assert.ok(sw.includes('./admin-comprehensive-absence-report-data.js?v=20261229-protected-range-1'));
   assert.match(sw, /fetch\(request,\s*\{\s*cache:\s*'no-store'/);
 });
 

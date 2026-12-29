@@ -68,7 +68,9 @@ test("dashboard and administrative compliance reports keep separate request and 
   assert.match(module, /requestIds:\s*\{\s*dashboard:\s*0,\s*arc:\s*0\s*\}/);
   assert.match(module, /reports:\s*\{\s*dashboard:\s*null,\s*arc:\s*null\s*\}/);
   assert.match(module, /state\.hostPrefix = options\?\.hostPrefix === "arc" \? "arc" : ""/);
-  assert.match(module, /state\.reports\[hostKey\] = report/);
+  assert.match(module, /state\.reports\[hostKey\] = \{ report, token, body, scoped:/);
+  assert.match(module, /saved\.token === currentToken\(\)/);
+  assert.match(module, /saved\.body === reportElement\("teachersActivityTableBody"\)/);
 });
 
 
