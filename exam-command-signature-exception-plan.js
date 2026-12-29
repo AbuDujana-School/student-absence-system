@@ -235,9 +235,9 @@
           ...(row.manualSameDayAssignmentOverrideTeacherIds || []), id
         ])];
         if (adminAuthorized) {
-          row.adminManualDutyOverrideTeacherIds = [...new Set([
-            ...(row.adminManualDutyOverrideTeacherIds || []), id
-          ])];
+          // The broad eligibility waiver belongs only to the committee where
+          // the General Admin selected it. Other same-day rows receive only
+          // the narrow multiple-duty marker needed to validate that group.
           row.adminManualSameDayAssignmentOverrideTeacherIds = [...new Set([
             ...(row.adminManualSameDayAssignmentOverrideTeacherIds || []), id
           ])];
@@ -265,9 +265,6 @@
       const grade12Rows = next.filter(row => isGrade12Row(row) && members(row).includes(id));
       if (grade12Rows.length < 2) continue;
       for (const row of grade12Rows) {
-        row.adminManualDutyOverrideTeacherIds = [...new Set([
-          ...(row.adminManualDutyOverrideTeacherIds || []), id
-        ])];
         row.adminManualGrade12MultiCommitteeOverrideTeacherIds = [...new Set([
           ...(row.adminManualGrade12MultiCommitteeOverrideTeacherIds || []), id
         ])];
