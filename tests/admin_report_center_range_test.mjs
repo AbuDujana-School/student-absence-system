@@ -231,19 +231,28 @@ function loadAttendanceReportData(XMLHttpRequestImpl) {
   vm.runInNewContext(attendanceReportModule, context);
   return context.window.AdminAttendanceReportData;
 }
-test("comprehensive absence report reads only saved attendance rows within the selected range and paginates", async () => {
+test("comprehensive absence report reads every saved attendance page through the authenticated fetch provider", async () => {
   const requests=[];
-  class FakeXHR {
-    open(method,url){this.method=method;this.url=url;}
-    setRequestHeader(){}
-    send(){requests.push(this.url);const page=requests.length===1?[{record_key:"2026-11-20_9/1_p1",date_str:"2026-11-20",class_name:"9/1",teacher_name:"معلم",period:1,records:{طالب:"absent"}}]:[];this.status=200;this.responseText=JSON.stringify(page);this.onload();}
-  }
-  const reader=loadAttendanceReportData(FakeXHR);
-  const result=await reader.fetchRange({baseUrl:"https://school.example.supabase.co",from:"2026-11-20",to:"2026-11-26",headers:{apikey:"public"},pageSize:1});
-  assert.equal(result.rows.length,1);assert.equal(result.pages,2);
-  const first=new URL(requests[0]);assert.equal(first.pathname,"/rest/v1/attendance");
-  assert.equal(first.searchParams.get("and"),"(date_str.gte.2026-11-20,date_str.lte.2026-11-26)");
-  assert.equal(first.searchParams.get("select"),"record_key,date_str,class_name,teacher_name,period,records,updated_at");
+  const reader=loadAttendanceReportData();
+  const result=await reader.fetchRange({
+    from:"2026-11-20",
+    to:"2026-11-26",
+    pageSize:1,
+    async fetchPage(request){
+      requests.push(request);
+      if(requests.length===1)return {ok:true,rows:[{record_key:"2026-11-20_9/1_p1",date_str:"2026-11-20",class_name:"9/1",teacher_name:"معلم",period:1,records:{طالب:"absent"}}],next_offset:1};
+      return {ok:true,rows:[],next_offset:null};
+    }
+  });
+  assert.equal(result.rows.length,1);
+  assert.equal(result.pages,2);
+  assert.equal(requests.length,2);
+  assert.equal(requests[0].from,"2026-11-20");
+  assert.equal(requests[0].to,"2026-11-26");
+  assert.equal(requests[0].offset,0);
+  assert.equal(requests[1].offset,1);
+  assert.equal(requests[0].limit,1);
+  assert.doesNotMatch(attendanceReportModule,/\/rest\/v1\/attendance|XMLHttpRequest|SUPABASE_URL/);
 });
 test("comprehensive absence report index merges unsynced dirty records and excludes rows outside the range", () => {
   const reader=loadAttendanceReportData();
@@ -270,19 +279,23 @@ test("comprehensive absence report normalizes legacy record keys to the renderer
   assert.equal(index["legacy-or-external-key"], undefined);
 });
 
-test("administrative report falls back to the fully synced attendance snapshot when a range-index key is absent", () => {
+test("administrative report treats the complete authenticated range index as authoritative", () => {
   const start=html.indexOf("function getAttendanceReportRecord(");
   const end=html.indexOf("\nfunction getAttendanceReportDates(",start);
   assert.ok(start>=0&&end>start);
   const source=html.slice(start,end);
   const context={
     window:{__arcReportHostPrefix:"arc",__arcAttendanceReportIndex:{}},
-    db:{attendance:{"2026-11-20_9/1_p1":{teacher:"Loaded snapshot",records:{طالب:"absent"}}}}
+    db:{attendance:{"2026-11-20_9/1_p1":{teacher:"Stale local snapshot",records:{طالب:"absent"}}}}
   };
   vm.runInNewContext(source,context);
+  assert.equal(context.getAttendanceReportRecord("2026-11-20","9/1",1),null,
+    "stale local records must not be appended to the authenticated report snapshot");
+
+  context.window.__arcAttendanceReportIndex["2026-11-20_9/1_p1"]={teacher:"Cloud",records:{طالب:"present"}};
   const record=context.getAttendanceReportRecord("2026-11-20","9/1",1);
-  assert.equal(record.teacher,"Loaded snapshot");
-  assert.equal(record.records["طالب"],"absent");
+  assert.equal(record.teacher,"Cloud");
+  assert.equal(record.records["طالب"],"present");
 });
 
 test("report host element resolves dashboard IDs and isolated administrative report IDs", () => {
