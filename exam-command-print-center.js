@@ -4893,7 +4893,6 @@
     }
     slot.row[slot.name] = person.name;
     slot.row[slot.key] = person.key;
-    signatureDraftSyncSpecialCopies(sheets,slot.row);
     // Preserve the administrator's explicit "additional duty" choice for
     // the official approval adapter. It is never printed and is not a waiver
     // by itself; the authoritative planner still checks every date and time.
@@ -4902,6 +4901,7 @@
     if (assignmentMode === 'admin-exception' && /^id:.+/.test(String(person.key || '')))
       slot.row.previewAdminExceptionKey = person.key;
     else delete slot.row.previewAdminExceptionKey;
+    signatureDraftSyncSpecialCopies(sheets,slot.row);
     return !!swap;
   }
   function installSignatureEditor(popup, printable, draft, fit) {
@@ -5086,6 +5086,8 @@
         if (row.sourceSpecialUid) {
           button('إخلاء اسم المراقب مع إبقاء عدد المقاعد',d.actions,function(){
             remember();row[name]='';row[key]='';delete row.previewAdditionalDutyKey;
+            if (String(row.previewAdminExceptionKey || '') === String(row[key] || '')) delete row.previewAdminExceptionKey;
+            else if (!row.inv1Key && !row.inv2Key) delete row.previewAdminExceptionKey;
             signatureDraftSyncSpecialCopies(sheets,row);
             panel.hidden=true;render('أُخلي اسم المراقب في المعاينة؛ سيبقى عدد المقاعد كما هو عند الاعتماد.');
           });
