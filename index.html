@@ -9252,7 +9252,22 @@ const APP_SYNC_DELTA_TABLES = ['attendance','behaviors'];
 const APP_SYNC_DELTA_SCOPE_TABLES = ['classes','students','teachers','attendance','behaviors'];
 let lastLoadedCloudManifest = null;
 let lastLoadedCloudDeltaState = null;
-let appSyncDeltaDisabledForSession = false;
+// Retry state is in memory and belongs to one authenticated login. A temporary
+// network/service failure must not force full history loads for the whole day.
+let appSyncDeltaRetry = null;
+function canAttemptAppSyncDelta(token, now = Date.now()) {
+  return !appSyncDeltaRetry || appSyncDeltaRetry.token !== token || now >= appSyncDeltaRetry.retryAt;
+}
+function deferAppSyncDeltaRetry(error, token, now = Date.now()) {
+  // Old Edge deployments can advertise the manifest before the route is ready.
+  // Do not hammer them, but permit recovery without closing the application.
+  const unsupported = error?.status === 404 ||
+    (error?.status === 400 && String(error?.message || '').trim() === 'Unknown action');
+  appSyncDeltaRetry = { token, retryAt: now + (unsupported ? 30 : 5) * 60 * 1000 };
+}
+function clearAppSyncDeltaRetry(token) {
+  if (appSyncDeltaRetry?.token === token) appSyncDeltaRetry = null;
+}
 let localStorageFallbackSnapshot = false;
 let cloudWritesBlockedByManifestFailure = false;
 
@@ -9726,11 +9741,20 @@ async function loadSystemDataFromCloud() {
     let deltaBaseline = null;
     let deltaStateToPersist = null;
     let deltaPayloadToApply = null;
-    const deltaSupported = nextManifest?.__sync?.delta_version === 1 &&
-      Number.isSafeInteger(nextManifest?.__sync?.scope_revision) &&
-      !localStorageFallbackSnapshot && !appSyncDeltaDisabledForSession;
-    const scopeRevisionChanged = deltaSupported && offlineSnapshotAvailable &&
+    const deltaAdvertised = nextManifest?.__sync?.delta_version === 1 &&
+      Number.isSafeInteger(nextManifest?.__sync?.scope_revision);
+    const deltaSupported = deltaAdvertised && !localStorageFallbackSnapshot &&
+      canAttemptAppSyncDelta(snapshotOwnerToken);
+    const scopeRevisionChanged = deltaAdvertised && offlineSnapshotAvailable &&
       hasAppSyncScopeRevisionChanged(nextManifest);
+    // A cooldown must never hide a scope revocation. Reconcile via the same
+    // authenticated full reader while the delta route is unavailable.
+    if (!deltaSupported && scopeRevisionChanged) {
+      for (const table of APP_SYNC_DELTA_SCOPE_TABLES) {
+        if (!changedTables.includes(table)) changedTables.push(table);
+      }
+      lastLoadedCloudDeltaState = null;
+    }
     const currentDeltaPrincipalKey = getAppSyncDeltaPrincipalKey(activeUser);
     const savedDeltaState = normalizeAppSyncDeltaState(lastLoadedCloudDeltaState);
     const deltaNeedsBootstrap = deltaSupported &&
@@ -9760,7 +9784,7 @@ async function loadSystemDataFromCloud() {
         });
       } catch (deltaError) {
         if (deltaError?.status === 401 || deltaError?.status === 403) throw deltaError;
-        appSyncDeltaDisabledForSession = true;
+        deferAppSyncDeltaRetry(deltaError, snapshotOwnerToken);
         lastLoadedCloudDeltaState = null;
         deltaBaseline = null;
         // A missing/old Edge route must not let a shared device keep the prior
@@ -9823,7 +9847,7 @@ async function loadSystemDataFromCloud() {
             console.info('[APP_SYNC_DELTA] scope-change-reconciliation-required');
           } catch (baselineError) {
             if (baselineError?.status === 401 || baselineError?.status === 403) throw baselineError;
-            appSyncDeltaDisabledForSession = true;
+            deferAppSyncDeltaRetry(baselineError, snapshotOwnerToken);
             lastLoadedCloudDeltaState = null;
             deltaBaseline = null;
             deltaResponse = null;
@@ -9833,7 +9857,7 @@ async function loadSystemDataFromCloud() {
             console.warn('Scope reset could not be confirmed; using a full authenticated table refresh.', baselineError);
           }
         } else {
-          appSyncDeltaDisabledForSession = true;
+          deferAppSyncDeltaRetry(deltaError, snapshotOwnerToken);
           deltaResponse = null;
           deltaBaseline = null;
           // If a scope-driving revision changed but delta is unavailable, refresh
@@ -10177,6 +10201,7 @@ async function loadSystemDataFromCloud() {
     if (nextManifest) lastLoadedCloudManifest = nextManifest;
     if (deltaStateToPersist) {
       lastLoadedCloudDeltaState = deltaStateToPersist;
+      clearAppSyncDeltaRetry(snapshotOwnerToken);
     } else if (nextManifest?.__sync?.delta_version !== 1) {
       lastLoadedCloudDeltaState = null;
     }
