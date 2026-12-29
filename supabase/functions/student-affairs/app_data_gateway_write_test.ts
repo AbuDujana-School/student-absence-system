@@ -6,6 +6,12 @@ const headers = { "Content-Type": "application/json", "Cache-Control": "no-store
 const teacher: AppDataPrincipal = { type: "teacher", name: "Teacher A", permissions: { attendance: true, behavior: false } };
 const admin: AppDataPrincipal = { type: "admin", adminScope: "general", name: "مدير النظام العام", permissions: {} };
 const session = { principal: { type: "teacher", name: "Teacher A" } };
+const OMAN_WEEKDAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+const CURRENT_OMAN_DATE = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Muscat", year: "numeric", month: "2-digit", day: "2-digit",
+}).format(new Date());
+const CURRENT_OMAN_WEEKDAY = OMAN_WEEKDAYS[new Date(CURRENT_OMAN_DATE + "T12:00:00Z").getUTCDay()];
+const OTHER_OMAN_WEEKDAY = OMAN_WEEKDAYS.find(day => day !== CURRENT_OMAN_WEEKDAY)!;
 
 function fixture(options: {
   session?: typeof session | null;
@@ -13,6 +19,8 @@ function fixture(options: {
   scope?: { allowedClasses: string[]; allowedAttendanceClasses?: string[]; allowedBehaviorClasses?: string[] };
   dutySetting?: { subjectDays?: Record<string, string> } | null;
   dutySettingError?: unknown;
+  schoolClasses?: string[];
+  existingDutyReports?: Record<string, unknown>[];
   dbError?: unknown;
 } = {}) {
   const calls: Array<[string, ...unknown[]]> = [];
@@ -25,14 +33,27 @@ function fixture(options: {
           select(columns: string) { calls.push(["select", table, columns]); return query; },
           eq(column: string, value: unknown) {
             calls.push(["eq", table, column, value]);
-            return {
-              async maybeSingle() {
-                return { data: options.dutySetting ? { value: options.dutySetting } : null, error: options.dutySettingError ?? null };
-              },
-            };
+            return query;
+          },
+          async maybeSingle() {
+            return { data: options.dutySetting ? { value: options.dutySetting } : null, error: options.dutySettingError ?? null };
           },
           in(column: string, values: unknown[]) {
             calls.push(["in", table, column, values]);
+            if (table === "classes" && column === "name") {
+              const available = options.schoolClasses ?? ["9/1"];
+              return Promise.resolve({
+                data: available.filter(name => values.includes(name)).map(name => ({ name })),
+                error: null,
+              });
+            }
+            if (table === "duty_reports" && column === "id") {
+              const available = options.existingDutyReports ?? [];
+              return Promise.resolve({
+                data: available.filter(row => values.includes(row.id)),
+                error: null,
+              });
+            }
             return Promise.resolve({ data: [], error: null });
           },
           async upsert(rows: unknown, config: unknown) {
@@ -268,42 +289,49 @@ Deno.test("ambiguous roster batches keep legacy validation and non-roster writes
 });
 
 
-Deno.test("assigned teacher can upload only their own pending duty report through the authenticated gateway", async () => {
+Deno.test("assigned teacher can upload only today's own pending duty report for a real school class", async () => {
   const reporter: AppDataPrincipal = {
     type: "teacher", name: "Teacher A", permissions: { category: "الرياضيات" },
   };
   const { deps, calls } = fixture({
     principal: reporter,
-    dutySetting: { subjectDays: { "الرياضيات": "الأحد" } },
+    dutySetting: { subjectDays: { "الرياضيات": CURRENT_OMAN_WEEKDAY } },
   });
   const response = await request({ table: "duty_reports", rows: [{
-    id: "duty-1", date_str: "2026-12-27", day_num: "الأحد", period: 1,
+    id: "duty-1", date_str: CURRENT_OMAN_DATE, day_num: CURRENT_OMAN_WEEKDAY, period: 1,
     class_name: "9/1", subject: null, teacher_name: null, reported_by: "Teacher A",
     status: "pending", reviewed_by: null, reviewed_at: null,
-    created_at: "2026-12-27T03:30:00.000Z",
+    created_at: new Date().toISOString(),
   }] }, deps);
   assertEquals(response.status, 200);
   assertEquals(calls.find(([kind]) => kind === "upsert")?.[2], { onConflict: "id" });
+  assert(calls.some(([kind, table]) => kind === "from" && table === "classes"));
 });
 
-Deno.test("duty report gateway rejects a wrong reporter, unassigned weekday and teacher review changes", async () => {
+Deno.test("duty report gateway rejects wrong reporter, wrong weekday, old dates and teacher review changes", async () => {
   const reporter: AppDataPrincipal = {
     type: "teacher", name: "Teacher A", permissions: { category: "الرياضيات" },
   };
   const makeRow = (overrides: Record<string, unknown> = {}) => ({
-    id: "duty-2", date_str: "2026-12-27", day_num: "الأحد", period: 1,
+    id: "duty-2", date_str: CURRENT_OMAN_DATE, day_num: CURRENT_OMAN_WEEKDAY, period: 1,
     class_name: "9/1", reported_by: "Teacher A", status: "pending",
-    created_at: "2026-12-27T03:30:00.000Z", ...overrides,
+    created_at: new Date().toISOString(), ...overrides,
   });
-  const wrongReporter = fixture({ principal: reporter, dutySetting: { subjectDays: { "الرياضيات": "الأحد" } } });
+  const wrongReporter = fixture({ principal: reporter, dutySetting: { subjectDays: { "الرياضيات": CURRENT_OMAN_WEEKDAY } } });
   assertEquals((await request({ table: "duty_reports", rows: [makeRow({ reported_by: "Teacher B" })] }, wrongReporter.deps)).status, 403);
   assertEquals(wrongReporter.calls.some(([kind]) => kind === "upsert"), false);
 
-  const wrongDay = fixture({ principal: reporter, dutySetting: { subjectDays: { "الرياضيات": "الاثنين" } } });
+  const wrongDay = fixture({ principal: reporter, dutySetting: { subjectDays: { "الرياضيات": OTHER_OMAN_WEEKDAY } } });
   assertEquals((await request({ table: "duty_reports", rows: [makeRow()] }, wrongDay.deps)).status, 403);
   assertEquals(wrongDay.calls.some(([kind]) => kind === "upsert"), false);
 
-  const reviewChange = fixture({ principal: reporter, dutySetting: { subjectDays: { "الرياضيات": "الأحد" } } });
+  const oldDate = fixture({ principal: reporter, dutySetting: { subjectDays: { "الرياضيات": CURRENT_OMAN_WEEKDAY } } });
+  assertEquals((await request({ table: "duty_reports", rows: [makeRow({ date_str: "2026-12-27", day_num: "الأحد" })] }, oldDate.deps)).status, CURRENT_OMAN_DATE === "2026-12-27" ? 200 : 403);
+
+  const unknownClass = fixture({ principal: reporter, dutySetting: { subjectDays: { "الرياضيات": CURRENT_OMAN_WEEKDAY } }, schoolClasses: ["10/1"] });
+  assertEquals((await request({ table: "duty_reports", rows: [makeRow()] }, unknownClass.deps)).status, 403);
+
+  const reviewChange = fixture({ principal: reporter, dutySetting: { subjectDays: { "الرياضيات": CURRENT_OMAN_WEEKDAY } } });
   assertEquals((await request({ table: "duty_reports", rows: [makeRow({ status: "absence", reviewed_by: "Teacher A" })] }, reviewChange.deps)).status, 403);
   assertEquals(reviewChange.calls.some(([kind]) => kind === "upsert"), false);
 });
@@ -315,12 +343,30 @@ Deno.test("General Admin and delegated duty managers retain their authorized dut
     reviewed_by: "مدير النظام العام", reviewed_at: "2026-12-27T05:00:00.000Z",
     created_at: "2026-12-27T03:30:00.000Z",
   };
-  const general = fixture({ principal: admin, session: { principal: { type: "admin", name: admin.name } } });
+  const existingRow = { ...row, reviewed_by: "Previous Admin", reviewed_at: "2026-12-27T04:00:00.000Z" };
+  const general = fixture({
+    principal: admin,
+    session: { principal: { type: "admin", name: admin.name } },
+    existingDutyReports: [existingRow],
+  });
   assertEquals((await request({ table: "duty_reports", rows: [row] }, general.deps)).status, 200);
+  const savedGeneral = general.calls.find(([kind]) => kind === "upsert")?.[1] as Record<string, unknown>[];
+  assertEquals(savedGeneral[0].reported_by, "Teacher A");
+  assertEquals(savedGeneral[0].reviewed_by, admin.name);
+  assertEquals(savedGeneral[0].class_name, "9/1");
+
+  const missingRow = fixture({ principal: admin, session: { principal: { type: "admin", name: admin.name } } });
+  assertEquals((await request({ table: "duty_reports", rows: [row] }, missingRow.deps)).status, 409);
+  assertEquals(missingRow.calls.some(([kind]) => kind === "upsert"), false);
+
   const delegatedAdmin = {
     type: "admin" as const, adminScope: "additional" as const, name: "Duty Manager",
     permissions: { dutyManagement: true },
   };
-  const delegated = fixture({ principal: delegatedAdmin, session: { principal: { type: "admin", name: delegatedAdmin.name } } });
+  const delegated = fixture({
+    principal: delegatedAdmin,
+    session: { principal: { type: "admin", name: delegatedAdmin.name } },
+    existingDutyReports: [existingRow],
+  });
   assertEquals((await request({ table: "duty_reports", rows: [row] }, delegated.deps)).status, 200);
 });
