@@ -444,7 +444,41 @@ test("administrative-records access unlocks the center only while its modal is o
   assert.ok(panelAccess.includes("return canBypassDashboard(user) || hasDashboardPermission(user);"));
   assert.doesNotMatch(panelAccess, /adminRecords/);
   assert.ok(html.includes("function isAdminAuthorized() { if (isGeneralAdminUser() || isAdditionalAdminUser()) return true;"));
-  assert.ok(centerScript.includes("function close(){if(!modal)return;delete window.__arcReportRange;window.__arcReportHostPrefix='';restoreRepPanel();modal.classList.add('hidden');document.body.style.overflow='';document.getElementById('dashboardSelectionView')?.classList.remove('hidden');view='hub';if(typeof refreshReportPanelsVisibility==='function')refreshReportPanelsVisibility();}"));
+  assert.ok(centerScript.includes("function close(){if(!modal)return;delete window.__arcReportRange;window.__arcReportHostPrefix='';delete window.__arcAttendanceReportIndex;delete window.__arcAttendanceReportOwner;restoreRepPanel();modal.classList.add('hidden');document.body.style.overflow='';document.getElementById('dashboardSelectionView')?.classList.remove('hidden');view='hub';if(typeof refreshReportPanelsVisibility==='function')refreshReportPanelsVisibility();}"));
+});
+
+test("closing the records center removes report ownership and scoped access at runtime", () => {
+  const closeSource = centerScript.match(/function close\(\)\{[^\n]*\}/)?.[0];
+  const scopeStart = html.indexOf("function isAdminRecordsCenterScopedAccess(user = activeUser)");
+  const scopeEnd = html.indexOf("\n// Statistics are separately granted", scopeStart);
+  assert.ok(closeSource && scopeStart >= 0 && scopeEnd > scopeStart);
+  let hidden = false, dashboardShown = false, restored = 0, refreshed = 0;
+  const user = {permissions: {adminRecords: true}};
+  const modal = {classList: {
+    contains: key => key === "hidden" && hidden,
+    add: key => { assert.equal(key, "hidden"); hidden = true; }
+  }};
+  const window = {__arcReportRange: {}, __arcReportHostPrefix: "arc",
+    __arcAttendanceReportIndex: {}, __arcAttendanceReportOwner: {}};
+  const document = {body: {style: {overflow: "hidden"}}, getElementById: id =>
+    id === "adminRecordsCenterModal" ? modal : id === "dashboardSelectionView" ?
+      {classList: {remove: key => {assert.equal(key, "hidden"); dashboardShown = true;}}} : null};
+  const ctx = vm.createContext({window, document, modal, activeUser: user, view: "reports",
+    isGeneralAdminUser: () => false, restoreRepPanel: () => restored++,
+    refreshReportPanelsVisibility: () => { assert.equal(hidden, true); refreshed++; }});
+  vm.runInContext(html.slice(scopeStart, scopeEnd) + "\n" + closeSource, ctx);
+  assert.equal(vm.runInContext("isAdminRecordsCenterScopedAccess()", ctx), true);
+  vm.runInContext("close()", ctx);
+  assert.equal(vm.runInContext("isAdminRecordsCenterScopedAccess()", ctx), false);
+  assert.equal(vm.runInContext("view", ctx), "hub");
+  assert.equal(window.__arcReportHostPrefix, "");
+  for (const key of ["__arcReportRange", "__arcAttendanceReportIndex", "__arcAttendanceReportOwner"]) {
+    assert.equal(Object.hasOwn(window, key), false, key + " must be cleared on close");
+  }
+  assert.equal(document.body.style.overflow, "");
+  assert.equal(dashboardShown, true);
+  assert.equal(restored, 1);
+  assert.equal(refreshed, 1);
 });
 
 test("Student Affairs and morning-assembly reports retain their independent access checks", () => {
@@ -627,7 +661,7 @@ test("PWA release identifier updates the worker URL and rotates only school app 
   const workerMarker = 'workerContainer.register("./sw.js?v=';
   const workerBuild = html.split(workerMarker)[1]?.split('"')[0];
 
-  assert.equal(appBuild, "2026-12-29-general-admin-exception-2");
+  assert.equal(appBuild, "2026-12-30-attendance-audit-1");
   const expectedWorkerBuild = appBuild?.replace(/^(\d{4})-(\d{2})-(\d{2})-/, "$1$2$3-");
   assert.equal(workerBuild, expectedWorkerBuild, "The worker URL must use the compact form of the app build identifier");
   assert.match(serviceWorker, /const CACHE_NAME = 'abudujana-app-v[0-9]+';/, 'PWA release must declare a numeric app-shell cache version');
