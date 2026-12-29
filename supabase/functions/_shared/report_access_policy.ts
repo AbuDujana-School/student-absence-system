@@ -4,6 +4,7 @@ export const REPORT_PERMISSION_KEYS = [
   "reportComprehensiveAbsence",
   "reportClassLatenessFollowup",
   "reportSubstitutionDistribution",
+  "reportDutyTeacherLateness",
 ] as const;
 
 export type ReportPermissionKey = typeof REPORT_PERMISSION_KEYS[number];
