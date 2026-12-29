@@ -60,3 +60,11 @@ Deno.test("administrative-records access is an explicit, center-scoped report gr
   assert(canAccessReportPermission("teacher", {}, "reportStudentAffairs", false, true), "center grant should unlock Student Affairs reports within the center");
   assert(!canAccessReportPermission("teacher", {}, "reportSubstitutionDistribution", false, true), "center report bypass must not become a generic per-report backend grant");
 });
+
+Deno.test("duty teacher lateness is a granular report permission and never inherits legacy reports access", () => {
+  const permissions = { reports: true, reportDutyTeacherLateness: true };
+  assert(hasExplicitReportPermissions(permissions), "duty teacher lateness must be recognized as an explicit report flag");
+  assert(canAccessReportPermission("admin", permissions, "reportDutyTeacherLateness", false), "explicit Additional Admin report grant should be allowed");
+  assert(!canAccessReportPermission("admin", { reports: true }, "reportDutyTeacherLateness", false), "legacy broad reports must not grant duty lateness");
+  assert(!canAccessReportPermission("teacher", {}, "reportDutyTeacherLateness"), "missing duty lateness report grant must be denied");
+});
