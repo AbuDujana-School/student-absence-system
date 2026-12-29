@@ -26,4 +26,4 @@ assert.doesNotMatch(saveBlock, /sb\s*\.\s*from\s*\(\s*["']school_settings["']\s*
 const pinAction = html.slice(html.indexOf("async function saveNewAdminPin()"), html.indexOf("async function executeFullReset()", html.indexOf("async function saveNewAdminPin()")));
 assert.ok(pinAction.includes("action: 'admin_rotate_pin'"), "PIN rotation must use the dedicated server-side action");
 
-console.log("Sensitive school-table writes use the authenticated gateway and dedicated PIN rotation action.");
+console.log("Sensitive school-table writes and all forced PIN changes use authenticated server actions.");
