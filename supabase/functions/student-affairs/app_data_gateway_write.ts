@@ -2,6 +2,8 @@ import {
   APP_DATA_TABLES,
   authorizeAppDataOperation,
   validateAppDataWriteRows,
+  validateTeacherWriteRows,
+  validateDutyReportWriteRows,
   type AppDataPrincipal,
   type AppDataScope,
   type AppDataTable,
@@ -21,7 +23,9 @@ const WRITE_CONFLICT_COLUMNS: Partial<Record<AppDataTable, string>> = {
   students: "class_name,student_name",
   attendance: "record_key",
   behaviors: "record_key",
+  teachers: "name",
   school_settings: "key",
+  duty_reports: "id",
 };
 
 const GATEWAY_WRITE_TABLES = new Set<AppDataTable>([
@@ -29,7 +33,9 @@ const GATEWAY_WRITE_TABLES = new Set<AppDataTable>([
   "students",
   "attendance",
   "behaviors",
+  "teachers",
   "school_settings",
+  "duty_reports",
 ]);
 
 function gatewayWriteReply(status: number, body: Record<string, unknown>, headers: HeadersInit): Response {
@@ -68,15 +74,45 @@ export async function handleAppDataGatewayWrite(
   const conflictColumn = WRITE_CONFLICT_COLUMNS[table];
   if (!conflictColumn) return gatewayWriteReply(400, { error: "لا يوجد مفتاح حفظ معتمد لهذا الجدول." }, deps.headers);
 
-  const rows = validateAppDataWriteRows(table, body?.rows);
+  const rows = table === "teachers"
+    ? validateTeacherWriteRows(body?.rows)
+    : table === "duty_reports"
+      ? validateDutyReportWriteRows(body?.rows)
+      : validateAppDataWriteRows(table, body?.rows);
   if (!rows) return gatewayWriteReply(400, { error: "بيانات الحفظ غير صالحة أو تحتوي حقولاً غير مسموح بها." }, deps.headers);
 
   const isFullAdmin =
     (principal.type === "admin" && principal.adminScope === "general") ||
     (principal.type === "teacher" && principal.permissions?.admin === true && principal.permissions?.additionalAdmin !== true);
-  const scope: AppDataScope = isFullAdmin || table === "teachers" || table === "school_settings"
+  let scope: AppDataScope = isFullAdmin || table === "teachers" || table === "school_settings"
     ? { allowedClasses: [] }
     : await deps.resolveScope(principal);
+
+  if (table === "duty_reports" && !isFullAdmin && principal.permissions?.dutyManagement !== true) {
+    if (principal.type !== "teacher") {
+      return gatewayWriteReply(403, { error: "إرسال بلاغ المناوبة يتطلب تكليفاً يومياً معتمداً." }, deps.headers);
+    }
+    const { data: dutySetting, error: dutySettingError } = await deps.db.from("school_settings")
+      .select("value").eq("key", "duty_module").maybeSingle();
+    if (dutySettingError) {
+      console.error("Duty report writer could not load the approved duty schedule.");
+      return gatewayWriteReply(500, { error: "تعذر التحقق من تكليف المناوبة الحالي." }, deps.headers);
+    }
+    const permissions = principal.permissions || {};
+    const weekdays = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"];
+    let dutyReportDays: string[] = [];
+    if (permissions.duty === true) {
+      dutyReportDays = weekdays;
+    } else if (permissions.dutyToday !== false) {
+      const subjectDays = dutySetting?.value?.subjectDays && typeof dutySetting.value.subjectDays === "object"
+        ? dutySetting.value.subjectDays as Record<string, unknown> : {};
+      const personalDay = String(permissions.dutyDay || "").trim();
+      const categoryDay = String(subjectDays[String(permissions.category || "").trim()] || "").trim();
+      const assignedDay = personalDay || categoryDay;
+      if (weekdays.includes(assignedDay)) dutyReportDays = [assignedDay];
+    }
+    scope = { ...scope, dutyReportDays };
+  }
 
   for (const row of rows) {
     if (!authorizeAppDataOperation(principal, table, "write", row, scope)) {
