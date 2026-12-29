@@ -5679,6 +5679,7 @@
         .replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
         .replace(/\s+/g, ' ').trim().toLocaleLowerCase('ar').slice(0, 120);
       const hasAdminDutyOverride = (row,teacherId) =>
+        allowPageDutyExceptions === true &&
         Array.isArray(row?.adminManualDutyOverrideTeacherIds) &&
         row.adminManualDutyOverrideTeacherIds.map(String).includes(String(teacherId||''));
       const assignedTeacherDays = new Set();
@@ -5711,6 +5712,7 @@
 
         const hasSpecialDuty = window.ExamSpecialCommittee?.hasTeacherDutyOnDate?.(teacherId, date);
         const approvedSpecialOverlap =
+          allowPageDutyExceptions === true &&
           window.ExamSpecialCommittee?.hasAdminApprovedOverlapWithDuty?.(teacherId,date,item) === true;
         if (hasSpecialDuty && !approvedSpecialOverlap) {
           conflicts.push('المعلم ' + (teacher.name || teacherId) +
@@ -5756,6 +5758,7 @@
       const resolvedReleaseMap = releaseMap || {};
       const byTeacherDate = new Map();
       const hasAdminDutyOverride = (row, teacherId) =>
+        allowPageDutyExceptions === true &&
         Array.isArray(row?.adminManualDutyOverrideTeacherIds) &&
         row.adminManualDutyOverrideTeacherIds.map(String).includes(String(teacherId || ''));
       const hasAdminSignatureException = (row, teacherId) =>
@@ -5807,6 +5810,7 @@
             String(teacher.id), committee.date, committee
           );
           const approvedSpecialOverlap =
+            allowPageDutyExceptions === true &&
             window.ExamSpecialCommittee?.hasAdminApprovedOverlapWithDuty?.(
               String(teacher.id),committee.date,committee
             ) === true;
