@@ -11,6 +11,8 @@ function fixture(options: {
   session?: typeof session | null;
   principal?: AppDataPrincipal | null;
   scope?: { allowedClasses: string[]; allowedAttendanceClasses?: string[]; allowedBehaviorClasses?: string[] };
+  dutySetting?: { subjectDays?: Record<string, string> } | null;
+  dutySettingError?: unknown;
   dbError?: unknown;
 } = {}) {
   const calls: Array<[string, ...unknown[]]> = [];
@@ -19,12 +21,26 @@ function fixture(options: {
     db: {
       from(table: string) {
         calls.push(["from", table]);
-        return {
+        const query: any = {
+          select(columns: string) { calls.push(["select", table, columns]); return query; },
+          eq(column: string, value: unknown) {
+            calls.push(["eq", table, column, value]);
+            return {
+              async maybeSingle() {
+                return { data: options.dutySetting ? { value: options.dutySetting } : null, error: options.dutySettingError ?? null };
+              },
+            };
+          },
+          in(column: string, values: unknown[]) {
+            calls.push(["in", table, column, values]);
+            return Promise.resolve({ data: [], error: null });
+          },
           async upsert(rows: unknown, config: unknown) {
             calls.push(["upsert", rows, config]);
             return { error: options.dbError ?? null };
           },
         };
+        return query;
       },
     },
     async readSession(_authorization: string | null) {
@@ -102,16 +118,31 @@ Deno.test("a mixed-scope batch is rejected in full before any row is saved", asy
   assertEquals(calls.length, 0);
 });
 
-Deno.test("general administrator can write allowlisted roster rows but cannot use the generic writer for teacher profiles", async () => {
+Deno.test("general administrator can write authenticated teacher profile batches with validated PIN verifier pairs", async () => {
   const { deps: studentsDeps, calls: studentCalls } = fixture({ principal: admin, session: { principal: { type: "admin", name: admin.name } } });
   const students = await request({ table: "students", rows: [{ class_name: "5/1", student_name: "Student A" }] }, studentsDeps);
   assertEquals(students.status, 200);
   assert(studentCalls.some(([kind, table]) => kind === "from" && table === "students"));
 
   const { deps: teachersDeps, calls: teacherCalls } = fixture({ principal: admin, session: { principal: { type: "admin", name: admin.name } } });
-  const teachers = await request({ table: "teachers", rows: [{ name: "Teacher B", role: "teacher", permissions: { attendance: true } }] }, teachersDeps);
-  assertEquals(teachers.status, 403);
-  assertEquals(teacherCalls.length, 0);
+  const teachers = await request({ table: "teachers", rows: [{
+    name: "Teacher B", role: "teacher", permissions: { attendance: true },
+    pin_hash: "a".repeat(64), pin_salt: "b".repeat(32),
+  }] }, teachersDeps);
+  assertEquals(teachers.status, 200);
+  const save = teacherCalls.find(([kind]) => kind === "upsert");
+  assert(save);
+  assertEquals(save[2], { onConflict: "name" });
+
+  const { deps: delegatedDeps, calls: delegatedCalls } = fixture({
+    principal: { type: "admin", adminScope: "additional", name: "Delegated", permissions: { teachers: true } },
+    session: { principal: { type: "admin", name: "Delegated" } },
+  });
+  const delegated = await request({ table: "teachers", rows: [{
+    name: "Teacher C", role: "teacher", permissions: {}, pin_hash: "c".repeat(64), pin_salt: "d".repeat(32),
+  }] }, delegatedDeps);
+  assertEquals(delegated.status, 403);
+  assertEquals(delegatedCalls.length, 0);
 });
 
 
@@ -161,18 +192,18 @@ Deno.test("teacher cannot use the administrator-only settings writer", async () 
   assertEquals(calls.length, 0);
 });
 
-Deno.test("PIN hashes, salts, admin PIN settings, unknown columns, deletes and duty reports never use the generic writer", async () => {
+Deno.test("the generic writer rejects malformed credential material, admin PIN settings, unknown columns and deletes", async () => {
   const { deps, calls } = fixture({ principal: admin, session: { principal: { type: "admin", name: admin.name } } });
   const credential = await request({ table: "teachers", rows: [{ name: "Teacher B", pin_hash: "secret", pin_salt: "salt" }] }, deps);
   const adminPin = await request({ table: "school_settings", rows: [{ key: "admin_pin", value: { hash: "secret", salt: "salt" } }] }, deps);
   const unknown = await request({ table: "students", rows: [{ class_name: "5/1", student_name: "Student A", is_admin: true }] }, deps);
   const deleteLike = await request({ table: "attendance", operation: "delete", rows: [{ record_key: "r1", class_name: "5/1", teacher_name: "Teacher A" }] }, deps);
   const duty = await request({ table: "duty_reports", rows: [{ id: "d1", reported_by: "Teacher A" }] }, deps);
-  assertEquals(credential.status, 403);
+  assertEquals(credential.status, 400);
   assertEquals(adminPin.status, 400);
   assertEquals(unknown.status, 400);
   assertEquals(deleteLike.status, 400);
-  assertEquals(duty.status, 403);
+  assertEquals(duty.status, 400);
   assert(calls.every(([kind]) => kind === "from" || kind === "upsert"));
 });
 
@@ -234,4 +265,62 @@ Deno.test("ambiguous roster batches keep legacy validation and non-roster writes
     assertEquals((await request({ table, rows }, deps)).status, 200);
     assertEquals(calls.at(-1)?.[2], { onConflict });
   }
+});
+
+
+Deno.test("assigned teacher can upload only their own pending duty report through the authenticated gateway", async () => {
+  const reporter: AppDataPrincipal = {
+    type: "teacher", name: "Teacher A", permissions: { category: "الرياضيات" },
+  };
+  const { deps, calls } = fixture({
+    principal: reporter,
+    dutySetting: { subjectDays: { "الرياضيات": "الأحد" } },
+  });
+  const response = await request({ table: "duty_reports", rows: [{
+    id: "duty-1", date_str: "2026-12-27", day_num: "الأحد", period: 1,
+    class_name: "9/1", subject: null, teacher_name: null, reported_by: "Teacher A",
+    status: "pending", reviewed_by: null, reviewed_at: null,
+    created_at: "2026-12-27T03:30:00.000Z",
+  }] }, deps);
+  assertEquals(response.status, 200);
+  assertEquals(calls.find(([kind]) => kind === "upsert")?.[2], { onConflict: "id" });
+});
+
+Deno.test("duty report gateway rejects a wrong reporter, unassigned weekday and teacher review changes", async () => {
+  const reporter: AppDataPrincipal = {
+    type: "teacher", name: "Teacher A", permissions: { category: "الرياضيات" },
+  };
+  const makeRow = (overrides: Record<string, unknown> = {}) => ({
+    id: "duty-2", date_str: "2026-12-27", day_num: "الأحد", period: 1,
+    class_name: "9/1", reported_by: "Teacher A", status: "pending",
+    created_at: "2026-12-27T03:30:00.000Z", ...overrides,
+  });
+  const wrongReporter = fixture({ principal: reporter, dutySetting: { subjectDays: { "الرياضيات": "الأحد" } } });
+  assertEquals((await request({ table: "duty_reports", rows: [makeRow({ reported_by: "Teacher B" })] }, wrongReporter.deps)).status, 403);
+  assertEquals(wrongReporter.calls.some(([kind]) => kind === "upsert"), false);
+
+  const wrongDay = fixture({ principal: reporter, dutySetting: { subjectDays: { "الرياضيات": "الاثنين" } } });
+  assertEquals((await request({ table: "duty_reports", rows: [makeRow()] }, wrongDay.deps)).status, 403);
+  assertEquals(wrongDay.calls.some(([kind]) => kind === "upsert"), false);
+
+  const reviewChange = fixture({ principal: reporter, dutySetting: { subjectDays: { "الرياضيات": "الأحد" } } });
+  assertEquals((await request({ table: "duty_reports", rows: [makeRow({ status: "absence", reviewed_by: "Teacher A" })] }, reviewChange.deps)).status, 403);
+  assertEquals(reviewChange.calls.some(([kind]) => kind === "upsert"), false);
+});
+
+Deno.test("General Admin and delegated duty managers retain their authorized duty-report review writes", async () => {
+  const row = {
+    id: "duty-3", date_str: "2026-12-27", day_num: "الأحد", period: 1,
+    class_name: "9/1", reported_by: "Teacher A", status: "absence",
+    reviewed_by: "مدير النظام العام", reviewed_at: "2026-12-27T05:00:00.000Z",
+    created_at: "2026-12-27T03:30:00.000Z",
+  };
+  const general = fixture({ principal: admin, session: { principal: { type: "admin", name: admin.name } } });
+  assertEquals((await request({ table: "duty_reports", rows: [row] }, general.deps)).status, 200);
+  const delegatedAdmin = {
+    type: "admin" as const, adminScope: "additional" as const, name: "Duty Manager",
+    permissions: { dutyManagement: true },
+  };
+  const delegated = fixture({ principal: delegatedAdmin, session: { principal: { type: "admin", name: delegatedAdmin.name } } });
+  assertEquals((await request({ table: "duty_reports", rows: [row] }, delegated.deps)).status, 200);
 });
