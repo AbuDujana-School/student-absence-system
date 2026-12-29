@@ -799,9 +799,10 @@ async function handle(req: Request) {
     if(!Number.isFinite(fromMs)||!Number.isFinite(toMs)||toMs<fromMs||(principal.type!=="admin"&&!hasReservePermission&&toMs-fromMs>366*86400000)) {
       return reply(400,{error:principal.type==="admin"?"نطاق التاريخ غير صحيح.":"الفترة القصوى لطباعة أرشيف الاحتياط هي 366 يوماً."});
     }
-    const [directory,activeVersion]=await Promise.all([
+    const [directory,activeVersion,periodTimings]=await Promise.all([
       teacherDirectory(),
       db.from("timetable_weekly_versions").select("id").eq("status","active").maybeSingle(),
+      loadSubstitutionPeriodTimings(),
     ]);
     if(activeVersion.error)throw activeVersion.error;
     const actor=directory.find((teacher:any)=>teacher.name===principal.name);
@@ -1871,7 +1872,8 @@ async function handle(req: Request) {
         if(batchCancelError)throw batchCancelError;
         return reply(200,{ok:true,result:data,cancelledCount:batchRows.length});
       }
-      const [dayCells,weeklyLoad,pointsLedger,periodTimings]=await Promise.all([
+      const [weeklyDirectory,dayCells,weeklyLoad,pointsLedger,periodTimings]=await Promise.all([
+        Promise.resolve(directory),
         fetchImmutableVersionTimetableCells(
           activeVersion.id,
           "reserve-day-cells-v1:" + weekday,
