@@ -108,7 +108,7 @@ export async function handleAppDataGatewayWrite(
         ? dutySetting.value.subjectDays as Record<string, unknown> : {};
       const personalDay = String(permissions.dutyDay || "").trim();
       const categoryDay = String(subjectDays[String(permissions.category || "").trim()] || "").trim();
-      const assignedDay = personalDay || categoryDay;
+      const assignedDay = weekdays.includes(personalDay) ? personalDay : categoryDay;
       if (weekdays.includes(assignedDay)) dutyReportDays = [assignedDay];
     }
     const dutyReportDate = new Intl.DateTimeFormat("en-CA", {
