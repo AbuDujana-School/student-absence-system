@@ -12120,7 +12120,7 @@ function scheduleStudentAffairsActivityStats() {
   studentAffairsActivityObserver=observer;
   observer.observe(panel);
 }
-function loadStudentAffairsActivityStats() {
+async function loadStudentAffairsActivityStats() {
   cancelStudentAffairsActivitySchedule();
   const panel=document.getElementById('studentAffairsActivityMonitor');
   if(!panel)return;
