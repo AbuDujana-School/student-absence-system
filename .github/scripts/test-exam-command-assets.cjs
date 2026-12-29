@@ -2881,10 +2881,16 @@ assert.ok(html.includes('const collectOfficialBaselineViolations = () =>') &&
   html.includes('baselineStateKeys.forEach(key => { state[key] = savedState[key]; })') &&
   html.includes('const officialBaseline = !validation.ok ? collectOfficialBaselineViolations() : null;') &&
   html.includes('const newIndependentFloorViolations = independentFloorViolations;') &&
-  html.includes('const newIndependentInteractiveViolations = independentInteractiveViolations;') &&
+  html.includes("startsWith('تعارض تخصص (')") &&
+  html.includes('const baselineInteractiveResult = getInteractiveAssignmentApprovalViolations(') &&
+  html.includes('interactiveSubjectConflicts') &&
+  html.includes('const currentInteractiveNonSubjectViolations = independentInteractiveViolations.filter(') &&
+  html.includes('const newIndependentInteractiveViolations = [') &&
+  html.includes('officialBaseline?.interactiveSubjectConflicts || []') &&
   !html.includes('officialBaseline?.floor') &&
-  !html.includes('officialBaseline?.interactive'),
-  'Daily signature approval may ignore only unchanged pre-existing full-schedule violations using an independently rebuilt official release map; independent floor and interactive duty conflicts must remain unconditional approval blockers, all active draft state pointers must be restored, and the baseline must fail closed when it cannot be validated.');
+  !html.includes('officialBaseline?.interactive || []') &&
+  html.includes('getFloorMonitorApprovalViolations(committees,active,release.releaseMap,true)'),
+  'Daily signature approval may ignore only unchanged official subject-specialization warnings and other pre-existing schedule-level warnings using an independently rebuilt official release map; all floor-monitor conflicts and every non-subject interactive duty/eligibility conflict remain hard blockers, all active draft state pointers are restored, and the baseline fails closed when it cannot be validated.');
 
 console.log('Exam Control external asset and offline stylesheet tests passed.');
 
