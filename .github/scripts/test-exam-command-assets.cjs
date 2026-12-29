@@ -130,7 +130,9 @@ assert.ok(html.includes("failureStage:'schedule-validation'") &&
   html.includes("failureStage:'cloud-commit'") &&
   html.includes("failureStage:'local-checkpoint'") &&
   html.includes("logAudit(\n            'تعذر اعتماد استثناءات كشف المراقبة اليومي'") &&
-  html.includes("failedApprovalResult.draftPersisted = paused === true"),
+  html.includes("failedApprovalResult.draftPersisted = paused === true") &&
+  html.includes("const safeFailureReasonByStage = {") &&
+  html.includes("لم تُنسخ أسماء أو معرفات معلمين إلى سجل التشخيص"),
   'A failed daily-signature approval must record its validation stage in the isolated draft and preserve the official snapshot.');
 assert.ok(officialPrintCenter.includes('سيبدأ الآن فحص التعديل والتحقق من شروط الاعتماد') &&
   officialPrintCenter.includes('لن يصبح التعديل رسمياً إلا بعد ظهور رسالة') &&
