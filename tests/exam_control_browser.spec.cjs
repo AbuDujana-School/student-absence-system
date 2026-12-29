@@ -27709,9 +27709,17 @@ test(eligible ? "daily signature preview can approve an ordinary committee chang
 test("daily signature General Admin exception approves foreign sole monitor and overlapping same-day duties only when explicitly selected", async ({page}) => {
   test.setTimeout(120000);
   const payload = buildDutySwapFixture();
+  payload.examStages.push({
+    id:"grade10",label:"عاشر",sections:1,committeeNumbers:[1],sortOrder:10,tone:"grade10"
+  });
+  payload.examSchedule[1].stageId = "grade10";
+  payload.examSchedule[1].grade = "عاشر";
   payload.examSchedule[1].date = "2026/12/20";
   payload.examSchedule[1].day = "الأحد";
-  payload.monitorCountByStageDate = { "grade9|2026/12/20":1 };
+  payload.monitorCountByStageDate = {
+    "grade9|2026/12/20":1,
+    "grade10|2026/12/20":1
+  };
   payload.monitorNationalityByStageDate = { "grade9|2026/12/20":"عماني" };
   payload.distributionDirty = false;
   payload.assignments = [
