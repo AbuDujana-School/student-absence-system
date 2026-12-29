@@ -674,10 +674,6 @@
         [...new Set(incompatibleNationalities)].join(' أو ') + '.';
     }
 
-    const otherSlot = slot === 'inv1' ? 'inv2Id' : 'inv1Id';
-    if (records.find(record => record.uid === event.uid)?.[otherSlot] === teacherId) {
-      return 'لا يمكن إسناد المراقب نفسه إلى المقعدين.';
-    }
     return '';
   }
 
