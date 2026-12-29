@@ -297,6 +297,18 @@ function getActiveCommittees() {
       manualCorrectionAfternoonOverrideTeacherIds:Array.isArray(saved?.manualCorrectionAfternoonOverrideTeacherIds)
         ? [...new Set(saved.manualCorrectionAfternoonOverrideTeacherIds.map(String).filter(Boolean))]
         : [],
+      adminManualDutyOverrideTeacherIds:Array.isArray(saved?.adminManualDutyOverrideTeacherIds)
+        ? [...new Set(saved.adminManualDutyOverrideTeacherIds.map(String).filter(id =>
+            [saved.inv1Id,saved.inv2Id].map(String).includes(String(id))))]
+        : [],
+      adminManualSameDayAssignmentOverrideTeacherIds:Array.isArray(saved?.adminManualSameDayAssignmentOverrideTeacherIds)
+        ? [...new Set(saved.adminManualSameDayAssignmentOverrideTeacherIds.map(String).filter(id =>
+            [saved.inv1Id,saved.inv2Id].map(String).includes(String(id))))]
+        : [],
+      adminManualGrade12MultiCommitteeOverrideTeacherIds:Array.isArray(saved?.adminManualGrade12MultiCommitteeOverrideTeacherIds)
+        ? [...new Set(saved.adminManualGrade12MultiCommitteeOverrideTeacherIds.map(String).filter(id =>
+            [saved.inv1Id,saved.inv2Id].map(String).includes(String(id))))]
+        : [],
       requiredMonitorCount:getRequiredMonitorCount({ ...item, dashboardManualOverride })
     };
   };
