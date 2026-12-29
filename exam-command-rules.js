@@ -2264,8 +2264,14 @@ const ConstraintValidator = {
           if (!teacherCanMonitorExamStage(inv, c.stageId || c.grade)) {
             violations.push('بيانات أحد المراقبين غير موجودة في دليل المدرسة.');
           }
+          const hasSpecialCommitteeDuty =
+            isTeacherAssignedToSpecialCommitteeOnDate(inv.id, c.date, c);
+          const approvedSpecialCommitteeOverlap =
+            window.ExamSpecialCommittee?.hasAdminApprovedOverlapWithDuty?.(
+              String(inv.id),c.date,c
+            ) === true;
           if (isCoreTeacherUnavailableOnDate(inv, c.date, c) ||
-              isTeacherAssignedToSpecialCommitteeOnDate(inv.id, c.date, c)) {
+              (hasSpecialCommitteeDuty && !approvedSpecialCommitteeOverlap)) {
             violations.push('المعلم ' + inv.name + ' مخصص للثاني عشر أو مكلف فيه في اليوم نفسه.');
           }
         }
