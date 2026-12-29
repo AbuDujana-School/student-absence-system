@@ -989,6 +989,8 @@
       adminExceptionUids:[...new Set(slotChanges.filter(item=>item.adminOverride).map(item=>item.uid))],
       adminExceptionTeacherIds:[...new Set(slotChanges.filter(item=>item.adminOverride && item.nextId)
         .map(item=>item.nextId))],
+      adminExceptions:slotChanges.filter(item=>item.adminOverride && item.nextId)
+        .map(item=>({uid:item.uid,teacherId:item.nextId})),
       baseSignature,baseConfig:current,nextConfig:next
     };
   }
