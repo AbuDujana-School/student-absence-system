@@ -144,7 +144,7 @@ begin
   if (select count(*) from public.teachers) <> 2 then
     raise exception 'Teacher PIN rotation changed the number of school accounts';
   end if;
-end $;
+end $$;
 
 -- Voluntary self-service PIN change uses the same server-only RPC after the
 -- Edge Function verifies the teacher's existing PIN.
@@ -176,4 +176,4 @@ begin
   if (select count(*) from public.teachers) <> 2 then
     raise exception 'Voluntary teacher PIN change changed the number of school accounts';
   end if;
-end $;
+end $$;
