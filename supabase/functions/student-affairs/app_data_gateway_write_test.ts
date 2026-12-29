@@ -12,6 +12,11 @@ const CURRENT_OMAN_DATE = new Intl.DateTimeFormat("en-CA", {
 }).format(new Date());
 const CURRENT_OMAN_WEEKDAY = OMAN_WEEKDAYS[new Date(CURRENT_OMAN_DATE + "T12:00:00Z").getUTCDay()];
 const OTHER_OMAN_WEEKDAY = OMAN_WEEKDAYS.find(day => day !== CURRENT_OMAN_WEEKDAY)!;
+const CURRENT_OMAN_TIME = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Asia/Muscat", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+}).formatToParts(new Date()).reduce((value, part) => ({ ...value, [part.type]: part.value }), {} as Record<string, string>);
+const CURRENT_OMAN_MINUTES = Number(CURRENT_OMAN_TIME.hour) * 60 + Number(CURRENT_OMAN_TIME.minute);
+const formatClock = (minutes: number) => String(Math.floor(minutes / 60)).padStart(2, "0") + ":" + String(minutes % 60).padStart(2, "0");
 
 function fixture(options: {
   session?: typeof session | null;
@@ -36,7 +41,13 @@ function fixture(options: {
             return query;
           },
           async maybeSingle() {
-            return { data: options.dutySetting ? { value: options.dutySetting } : null, error: options.dutySettingError ?? null };
+            const value = {
+              subjectDays: {},
+              periods: Array.from({ length: 8 }, () => ({ start: "00:00", end: "23:59" })),
+              graceMinutes: 0,
+              ...(options.dutySetting || {}),
+            };
+            return { data: { value }, error: options.dutySettingError ?? null };
           },
           in(column: string, values: unknown[]) {
             calls.push(["in", table, column, values]);
@@ -374,6 +385,19 @@ Deno.test("duty report gateway rejects wrong reporter, wrong weekday, old dates 
   const reviewChange = fixture({ principal: reporter, dutySetting: { subjectDays: { "الرياضيات": CURRENT_OMAN_WEEKDAY } } });
   assertEquals((await request({ table: "duty_reports", rows: [makeRow({ status: "absence", reviewed_by: "Teacher A" })] }, reviewChange.deps)).status, 403);
   assertEquals(reviewChange.calls.some(([kind]) => kind === "upsert"), false);
+
+  const closedStart = (CURRENT_OMAN_MINUTES + 2) % (24 * 60);
+  const closedEnd = (CURRENT_OMAN_MINUTES + 3) % (24 * 60);
+  const closedPeriod = fixture({
+    principal: reporter,
+    dutySetting: {
+      subjectDays: { "الرياضيات": CURRENT_OMAN_WEEKDAY },
+      periods: [{ start: formatClock(closedStart), end: formatClock(closedEnd) }],
+      graceMinutes: 0,
+    },
+  });
+  assertEquals((await request({ table: "duty_reports", rows: [makeRow()] }, closedPeriod.deps)).status, 403);
+  assertEquals(closedPeriod.calls.some(([kind]) => kind === "upsert"), false);
 });
 
 Deno.test("General Admin and delegated duty managers retain their authorized duty-report review writes", async () => {
