@@ -28321,6 +28321,9 @@ for (const persists of [true,false]) {
   test("daily signature approval same-day two-committee swap " + (persists ? "survives server reload" : "rejects false save acknowledgement"), async ({page}) => {
     test.setTimeout(120000);
     const payload = buildDutySwapFixture();
+    // Print projection collapses display whitespace; retain the directory names unchanged.
+    payload.teachers.omani.find(t=>t.id==="duty-swap-teacher-1").name="معلم   تبديل 1";
+    payload.teachers.omani.find(t=>t.id==="duty-swap-teacher-3").name="معلم\u00a0تبديل 3";
     payload.examStages[0].sections=2;
     payload.examStages[0].committeeNumbers=[1,2];
     payload.examSchedule=payload.examSchedule.slice(0,1);
