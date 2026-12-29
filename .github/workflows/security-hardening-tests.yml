@@ -209,19 +209,25 @@ jobs:
           CREATE POLICY public_all_settings ON public.school_settings FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
           CREATE POLICY "Enable all for duty_reports" ON public.duty_reports FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
 
-          INSERT INTO public.teachers(name, role, pin_hash, pin_salt, permissions)
-          VALUES ('Synthetic Teacher', 'teacher', repeat('1',64), repeat('2',32), '{}'::jsonb);
+          INSERT INTO public.teachers(name, role, pin_hash, pin_salt, permissions, must_change_pin)
+          VALUES
+            ('Synthetic Teacher', 'teacher', repeat('1',64), repeat('2',32), '{}'::jsonb, false),
+            ('Forced Teacher', 'teacher', repeat('5',64), repeat('6',32), '{"mustChangePin": true}'::jsonb, true);
           INSERT INTO public.school_settings(key, value)
           VALUES ('admin_pin', jsonb_build_object('hash', repeat('3',64), 'salt', repeat('4',32)));
           INSERT INTO public.duty_reports(id, date_str, day_num, period, class_name, reported_by, status)
           VALUES ('synthetic-duty', '2026-12-27', 'الأحد', 1, '9/1', 'Synthetic Teacher', 'pending');
 
           INSERT INTO public.app_sessions(token_hash, principal_type, principal_name, expires_at)
-          VALUES (repeat('a',64), 'admin', 'مدير النظام العام', now() + interval '1 hour'),
-                 (repeat('b',64), 'teacher', 'Synthetic Teacher', now() + interval '1 hour');
+          VALUES
+            (repeat('a',64), 'admin', 'مدير النظام العام', now() + interval '1 hour'),
+            (repeat('b',64), 'teacher', 'Synthetic Teacher', now() + interval '1 hour'),
+            (repeat('e',64), 'teacher', 'Forced Teacher', now() + interval '1 hour');
           INSERT INTO public.student_affairs_sessions(token_hash, principal_type, principal_name, expires_at, app_session_hash)
-          VALUES (repeat('c',64), 'admin', 'مدير النظام العام', now() + interval '1 hour', repeat('a',64)),
-                 (repeat('d',64), 'teacher', 'Synthetic Teacher', now() + interval '1 hour', repeat('b',64));
+          VALUES
+            (repeat('c',64), 'admin', 'مدير النظام العام', now() + interval '1 hour', repeat('a',64)),
+            (repeat('d',64), 'teacher', 'Synthetic Teacher', now() + interval '1 hour', repeat('b',64)),
+            (repeat('f',64), 'teacher', 'Forced Teacher', now() + interval '1 hour', repeat('e',64));
           SQL
 
       - name: Apply sensitive school-table lockdown migration
