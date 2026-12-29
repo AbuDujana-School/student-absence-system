@@ -730,6 +730,8 @@ const heldPoolPolicy = interactiveEditor.split('const held=')[1]?.split('const s
 assert.ok(heldPoolPolicy.includes('matches(item,false)') &&
   interactiveEditor.includes('const matches=(item,applyAvailabilityFilter=true)'),
   'Temporary-held teachers must stay visible and recoverable even when another same-day duty makes them busy.');
+const floorApprovalGuard = html.split('function getFloorMonitorApprovalViolations')[1]
+  ?.split('function getInteractiveAssignmentApprovalViolations')[0] || '';
 const specialApprovalGuard = html.split('function getInteractiveAssignmentApprovalViolations')[1]
   ?.split('async function approveExamDistributionProposal')[0] || '';
 const specialCandidatePolicy = interactiveEditor.split('function candidateIssue')[1]
@@ -737,7 +739,13 @@ const specialCandidatePolicy = interactiveEditor.split('function candidateIssue'
 assert.ok(specialCandidatePolicy.includes('if(specialDuty(teacher,target))') &&
   specialCandidatePolicy.includes("return 'يتعارض توقيت اللجنة مع جلسة اللجنة الخاصة؛ اختر جلسة غير متداخلة.';") &&
   specialApprovalGuard.includes('window.ExamSpecialCommittee?.hasTeacherDutyOnDate?.(') &&
+  floorApprovalGuard.includes('allowPageDutyExceptions === true') &&
+  floorApprovalGuard.includes('const hasAdminDutyOverride = (row,teacherId) =>') &&
+  floorApprovalGuard.includes('const approvedSpecialOverlap =\n          allowPageDutyExceptions === true &&') &&
+  specialApprovalGuard.includes('const hasAdminDutyOverride = (row, teacherId) =>\n        allowPageDutyExceptions === true &&') &&
   specialApprovalGuard.includes('window.ExamSpecialCommittee?.hasAdminApprovedOverlapWithDuty?.(') &&
+  specialApprovalGuard.includes('const approvedSpecialOverlap =\n            allowPageDutyExceptions === true &&') &&
+  specialApprovalGuard.includes('const overridden = hasAdminDutyOverride(committee,teacher.id)') &&
   specialApprovalGuard.includes('const approvedSignatureOverlap = hasAdminSignatureException(committee,teacher.id)') &&
   specialApprovalGuard.includes('if (hasSpecialDuty && !approvedSpecialOverlap && !approvedSignatureOverlap)') &&
   specialApprovalGuard.includes('allowPageDutyExceptions === true') &&
