@@ -203,6 +203,46 @@ Deno.test("general administrator can save only the two allowlisted non-credentia
   assertEquals(saves[1][2], { onConflict: "key" });
 });
 
+Deno.test("delegated duty managers and teacher-directory managers retain only their existing settings capabilities", async () => {
+  const dutyManager = {
+    type: "admin" as const, adminScope: "additional" as const, name: "Duty Manager",
+    permissions: { dutyManagement: true },
+  };
+  const dutyFixture = fixture({
+    principal: dutyManager,
+    session: { principal: { type: "admin", name: dutyManager.name } },
+  });
+  assertEquals((await request({
+    table: "school_settings", rows: [{ key: "duty_module", value: { graceMinutes: 5 } }],
+  }, dutyFixture.deps)).status, 200);
+  assertEquals((await request({
+    table: "school_settings", rows: [{ key: "custom_categories", value: ["مادة جديدة"] }],
+  }, dutyFixture.deps)).status, 403);
+
+  const teacherManager = {
+    type: "admin" as const, adminScope: "additional" as const, name: "Teacher Manager",
+    permissions: { teachers: true },
+  };
+  const teacherFixture = fixture({
+    principal: teacherManager,
+    session: { principal: { type: "admin", name: teacherManager.name } },
+  });
+  assertEquals((await request({
+    table: "school_settings", rows: [{ key: "custom_categories", value: ["مادة جديدة"] }],
+  }, teacherFixture.deps)).status, 200);
+  assertEquals((await request({
+    table: "school_settings", rows: [{ key: "duty_module", value: { graceMinutes: 5 } }],
+  }, teacherFixture.deps)).status, 403);
+
+  const delegatedFull = fixture({
+    principal: { type: "teacher", name: "Delegated Full", permissions: { admin: true } },
+    session: { principal: { type: "teacher", name: "Delegated Full" } },
+  });
+  assertEquals((await request({
+    table: "school_settings", rows: [{ key: "duty_module", value: { graceMinutes: 10 } }],
+  }, delegatedFull.deps)).status, 200);
+});
+
 Deno.test("teacher cannot use the administrator-only settings writer", async () => {
   const { deps, calls } = fixture();
   const response = await request({
