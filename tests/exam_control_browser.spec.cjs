@@ -21990,7 +21990,13 @@ test("General Admin duty override never bypasses a real special-committee time o
       {}
     );
 
+    // Unsupported legacy marker names cannot grant an overlapping group exception.
+    nestedRows.forEach(row=>{row.adminManualSameDayAssignmentOverrideTeacherIds=[teacherId];});
+    const unsupportedLegacyOverlap = getInteractiveAssignmentApprovalViolations(nestedRows,[],{},true);
+    const unsupportedLegacySchedule = ConstraintValidator.validateSchedule(nestedRows,{}, {allowPageSignatureExceptions:true});
     return {
+      unsupportedLegacyOverlap,
+      unsupportedLegacySchedule:unsupportedLegacySchedule.violations,
       specialRecordPresent: window.ExamSpecialCommittee.getPrintRecords()
         .some(record => record.date === "2026/12/20" && record.inv1?.id === teacherId),
       separate,
@@ -22011,6 +22017,8 @@ test("General Admin duty override never bypasses a real special-committee time o
   expect(result.stageEligibilityViolations.join(" ")).toContain("غير مؤهل للمرحلة");
   expect(result.specialtyViolations.join(" ")).toContain("تعارض تخصص");
   expect(result.nestedOverlapViolations.join(" ")).toContain("أكثر من لجنة");
+  expect(result.unsupportedLegacyOverlap.join(" ")).toContain("أكثر من لجنة");
+  expect(result.unsupportedLegacySchedule.join(" ")).toContain("أكثر من لجنة");
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 

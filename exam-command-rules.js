@@ -2217,6 +2217,10 @@ const ConstraintValidator = {
         (options.allowPageSignatureExceptions === true &&
           Array.isArray(row?.adminManualSignatureExceptionTeacherIds) &&
           row.adminManualSignatureExceptionTeacherIds.map(String).includes(String(teacherId || '')));
+      const hasPageSignatureException = (row, teacherId) =>
+        options.allowPageSignatureExceptions === true &&
+        Array.isArray(row?.adminManualSignatureExceptionTeacherIds) &&
+        row.adminManualSignatureExceptionTeacherIds.map(String).includes(String(teacherId || ''));
       if (requiredNationality && c.inv1.externalManual !== true &&
           !hasAdminDutyOverride(c,c.inv1.id) &&
           (c.inv1.nat !== requiredNationality || c.inv1.nationalityNeedsReview === true)) {
@@ -2275,7 +2279,7 @@ const ConstraintValidator = {
         warnings.push(`تحتاج جنسية أحد مراقبي اللجنة إلى تأكيد قبل اعتماد اختلاطها: ${c.committeeLabel}`);
       }
       [c.inv1, c.inv2].filter(Boolean).filter(inv => inv.externalManual !== true).forEach(inv => {
-        if (options.enforceCoreScope === true && !hasAdminDutyOverride(c,inv.id)) {
+        if (options.enforceCoreScope === true && !hasPageSignatureException(c,inv.id)) {
           if (!teacherCanMonitorExamStage(inv, c.stageId || c.grade)) {
             violations.push('بيانات أحد المراقبين غير موجودة في دليل المدرسة.');
           }
@@ -2290,7 +2294,7 @@ const ConstraintValidator = {
             violations.push('المعلم ' + inv.name + ' مخصص للثاني عشر أو مكلف فيه في اليوم نفسه.');
           }
         }
-        if (!hasAdminDutyOverride(c,inv.id)) {
+        if (!hasPageSignatureException(c,inv.id)) {
           if (!['عماني', 'وافد'].includes(inv.nat) || inv.nationalityNeedsReview === true) {
             requiresReview.push(`تأكيد جنسية ${inv.name} في ${c.committeeLabel}`);
           }
@@ -2323,10 +2327,6 @@ const ConstraintValidator = {
         Array.isArray(item.manualSameDayAssignmentOverrideTeacherIds) &&
         item.manualSameDayAssignmentOverrideTeacherIds.map(String).includes(String(teacherId))
       );
-      const explicitlyAdminMarked = list.every(item =>
-        Array.isArray(item.adminManualSameDayAssignmentOverrideTeacherIds) &&
-        item.adminManualSameDayAssignmentOverrideTeacherIds.map(String).includes(String(teacherId))
-      );
       const explicitlySignatureApproved = options.allowPageSignatureExceptions === true &&
         list.every(item =>
           Array.isArray(item.adminManualSignatureSameDayExceptionTeacherIds) &&
@@ -2348,7 +2348,7 @@ const ConstraintValidator = {
       const distinctCommitteeCount = new Set(list.map(item => String(item.uid || ''))).size;
       if ((!explicitlyMarked && !explicitlySignatureApproved) ||
           distinctCommitteeCount !== list.length || !hasReliableIntervals ||
-          (overlaps && !explicitlyAdminMarked && !explicitlySignatureApproved)) {
+          (overlaps && !explicitlySignatureApproved)) {
         violations.push(`ممنوع تكليف المعلم بأكثر من لجنة في اليوم نفسه أو في فترتين متداخلتين: ${list[0].date}`);
       }
     });
@@ -2370,16 +2370,12 @@ const ConstraintValidator = {
     });
     grade12ByTeacher.forEach((committeeIds, teacherId) => {
       const rows = grade12RowsByTeacher.get(teacherId) || [];
-      const explicitlyAdminApproved = rows.length > 1 && rows.every(row =>
-        Array.isArray(row.adminManualGrade12MultiCommitteeOverrideTeacherIds) &&
-        row.adminManualGrade12MultiCommitteeOverrideTeacherIds.map(String).includes(String(teacherId))
-      );
       const explicitlySignatureApproved = options.allowPageSignatureExceptions === true &&
         rows.length > 1 && rows.every(row =>
           Array.isArray(row.adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds) &&
           row.adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds.map(String).includes(String(teacherId))
         );
-      if (committeeIds.size > 1 && !explicitlyAdminApproved && !explicitlySignatureApproved) {
+      if (committeeIds.size > 1 && !explicitlySignatureApproved) {
         const teacher = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]
           .find(item => String(item.id) === teacherId);
         violations.push(`لا يجوز تكليف المعلم ${teacher?.name || teacherId} بأكثر من لجنة واحدة في الصف الثاني عشر طوال فترة الاختبارات.`);

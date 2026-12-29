@@ -5827,7 +5827,7 @@
           // The selected override does not alter the allocation algorithm or any
           // other committee. Directory identity and the underlying committee data
           // remain mandatory and are checked independently before this point.
-          if (!overridden) {
+          if (!hasAdminSignatureException(committee,teacher.id)) {
             if (!teacherCanMonitorExamStage(teacher, committee.stageId || committee.grade)) {
               violations.push('المعلم ' + teacherName +
                 ' غير مؤهل للمرحلة ' + (committee.grade || committee.stageId || '') + '.');
@@ -5844,7 +5844,7 @@
             const scoped = allowPageDutyExceptions && correctionMarker
               ? scopedAdminSecondPeriodDuty(committee,teacher.id,committees,activeSchedule) : null;
             const permittedCorrection = scoped && scoped.floor.length === 0 && scoped.reserve.length === 0;
-            if (!permittedCorrection &&
+            if (!overridden && !permittedCorrection &&
                 ConstraintValidator.isGradingReleaseDay(teacher, committee.date, resolvedReleaseMap)) {
               violations.push('ممنوع تكليف ' + teacherName + ' بالمراقبة في يوم تصحيح مادته: ' + committee.date + '.');
             }
@@ -5877,10 +5877,6 @@
           Array.isArray(row.manualSameDayAssignmentOverrideTeacherIds) &&
           row.manualSameDayAssignmentOverrideTeacherIds.map(String).includes(teacherId)
         );
-        const adminExplicit = rows.every(row =>
-          Array.isArray(row.adminManualSameDayAssignmentOverrideTeacherIds) &&
-          row.adminManualSameDayAssignmentOverrideTeacherIds.map(String).includes(teacherId)
-        );
         const signatureAdminExplicit = allowPageDutyExceptions === true && rows.every(row =>
           Array.isArray(row.adminManualSignatureSameDayExceptionTeacherIds) &&
           row.adminManualSignatureSameDayExceptionTeacherIds.map(String).includes(teacherId)
@@ -5899,7 +5895,7 @@
         const distinct = new Set(intervals.map(item=>item.uid)).size===rows.length&&
           intervals.every(item=>item.uid);
         if((!explicit && !signatureAdminExplicit) ||
-           ((!adminExplicit && !signatureAdminExplicit) && overlaps) ||
+           (!signatureAdminExplicit && overlaps) ||
            !reliable || !distinct){
           violations.push('ممنوع تكليف المعلم '+(teacher?.name||teacherId)+
             ' بأكثر من لجنة في اليوم نفسه أو في فترتين متداخلتين: '+rows[0].date+'.');
