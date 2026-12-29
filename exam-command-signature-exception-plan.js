@@ -373,7 +373,7 @@
         changes.push({before:baseline(official,count),
           after:{...external,inv1Id:first,inv2Id:second,requiredCount:result.requiredMonitorCount},
           confirmSeatCount:result.requiredMonitorCount!==count,
-          adminExceptionTeacherId:adminExceptionTeacherId || null});
+          ...(adminExceptionTeacherId ? {adminExceptionTeacherId} : {})});
       }
     }
     // An empty committee change set is valid here because reserve/floor
