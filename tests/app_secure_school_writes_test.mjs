@@ -26,4 +26,18 @@ assert.doesNotMatch(saveBlock, /sb\s*\.\s*from\s*\(\s*["']school_settings["']\s*
 const pinAction = html.slice(html.indexOf("async function saveNewAdminPin()"), html.indexOf("async function executeFullReset()", html.indexOf("async function saveNewAdminPin()")));
 assert.ok(pinAction.includes("action: 'admin_rotate_pin'"), "PIN rotation must use the dedicated server-side action");
 
+const forcedTeacherStart = html.indexOf("async function submitForcedPinChange()");
+const forcedTeacherEnd = html.indexOf("async function submitForcedAdminPinChange()", forcedTeacherStart);
+assert.ok(forcedTeacherStart >= 0 && forcedTeacherEnd > forcedTeacherStart, "Forced teacher PIN handler must exist");
+const forcedTeacher = html.slice(forcedTeacherStart, forcedTeacherEnd);
+assert.ok(forcedTeacher.includes("action: 'teacher_rotate_own_pin'"), "Forced teacher PIN must use its own authenticated server action");
+assert.doesNotMatch(forcedTeacher, /dirtySets\\.teachers\\.add|saveSystemDataToCloud/, "Forced teacher PIN must not use generic teacher-profile sync");
+
+const forcedAdminStart = html.indexOf("async function submitForcedAdminPinChange()");
+const forcedAdminEnd = html.indexOf("async function isPinTaken(", forcedAdminStart);
+assert.ok(forcedAdminStart >= 0 && forcedAdminEnd > forcedAdminStart, "Forced administrator PIN handler must exist");
+const forcedAdmin = html.slice(forcedAdminStart, forcedAdminEnd);
+assert.ok(forcedAdmin.includes("action: 'admin_force_rotate_pin'"), "Default administrator PIN must use the default-only server action");
+assert.doesNotMatch(forcedAdmin, /dirtySets\\.admin_pin\\s*=\\s*true|saveSystemDataToCloud/, "Forced administrator PIN must not use generic settings sync");
+
 console.log("Sensitive school-table writes and all forced PIN changes use authenticated server actions.");
