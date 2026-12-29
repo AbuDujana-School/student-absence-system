@@ -1807,13 +1807,13 @@ async function handle(req: Request) {
       const {data:activeVersion,error:versionError}=await db.from("timetable_weekly_versions").select("id,version,status,period_count").eq("status","active").maybeSingle();
       if (versionError) throw versionError;
       if (!activeVersion) return reply(200,{ok:true,active:false,absentTeachers:[],lessons:[]});
-      const directory=await teacherDirectory();
-      const actorDirectoryEntry=directory.find((t:any)=>t.name===principal.name);
+      const actorDirectory=await teacherDirectory();
+      const actorDirectoryEntry=actorDirectory.find((t:any)=>t.name===principal.name);
       const actorDepartmentId=actorDirectoryEntry?.departmentId||"";
       const customReserveScopeAllows=(absentName:string, substituteName?:string)=>{
-        const absentTeacher=directory.find((teacher:any)=>teacher.role==="teacher"&&teacher.name===absentName);
+        const absentTeacher=actorDirectory.find((teacher:any)=>teacher.role==="teacher"&&teacher.name===absentName);
         const substituteTeacher=substituteName
-          ? directory.find((teacher:any)=>teacher.role==="teacher"&&teacher.name===substituteName)
+          ? actorDirectory.find((teacher:any)=>teacher.role==="teacher"&&teacher.name===substituteName)
           : undefined;
         return canCustomCoordinatorManageDepartment({
           actorType:principal.type,
@@ -1872,8 +1872,8 @@ async function handle(req: Request) {
         if(batchCancelError)throw batchCancelError;
         return reply(200,{ok:true,result:data,cancelledCount:batchRows.length});
       }
-      const [weeklyDirectory,dayCells,weeklyLoad,pointsLedger,periodTimings]=await Promise.all([
-        Promise.resolve(directory),
+      const [directory,dayCells,weeklyLoad,pointsLedger,periodTimings]=await Promise.all([
+        Promise.resolve(actorDirectory),
         fetchImmutableVersionTimetableCells(
           activeVersion.id,
           "reserve-day-cells-v1:" + weekday,
@@ -1950,6 +1950,33 @@ async function handle(req: Request) {
       // Keep the full available history for fair cumulative ranking. The policy
       // separately scopes hard double-booking checks to the selected date/cell.
       const assignments:SubstitutionAssignment[]=(assignmentRows||[]).map((x:any)=>({substituteTeacherId:String(x.teacher_name),absentTeacherId:String(x.absent_teacher_name||""),weekday:String(x.weekday),period:Number(x.period),assignmentDate:x.assignment_date||null,versionId:String(x.version_id),assignmentType:String(x.assignment_type||""),absenceReason:String(x.absence_reason||""),status:x.status}));
+      if(body.action==="timetable_substitution_archive"){
+        const requestedDate=String(body.assignmentDate||"").trim();
+        if(requestedDate&&!isValidSubstitutionDate(requestedDate))return reply(400,{error:"تاريخ الأرشيف غير صالح."});
+        const visibleNames=new Set(directory.filter((teacher:any)=>teacher.role==="teacher"&&
+          (canViewSchoolwideReserveArchive(principal.type,hasSchoolwideArchiveGrant)||Boolean(actorDepartmentId&&teacher.departmentId===actorDepartmentId))).map((teacher:any)=>teacher.name));
+        const archive=(assignmentRows||[]).filter((row:any)=>row.assignment_type==="substitution"&&
+          visibleNames.has(String(row.absent_teacher_name||""))&&
+          (!requestedDate||String(row.assignment_date||"")===requestedDate))
+          .sort((a:any,b:any)=>String(b.assignment_date||"").localeCompare(String(a.assignment_date||""))||
+            Number(a.period)-Number(b.period)||String(a.absent_teacher_name||"").localeCompare(String(b.absent_teacher_name||""),"ar"))
+          .map((row:any)=>({
+            id:String(row.id),assignmentDate:row.assignment_date||null,weekday:String(row.weekday||""),
+            canEdit:String(row.version_id)===String(activeVersion.id)&&["assigned","confirmed"].includes(String(row.status||""))&&
+              (principal.type==="admin"?isSubstitutionAssignmentEditableUntilDayEnd(row.assignment_date,todayInMuscat):
+                hasReservePermission&&isSubstitutionAssignmentEditableUntilDayEnd(row.assignment_date,todayInMuscat)),
+            canDelete:String(row.version_id)===String(activeVersion.id)&&
+              (principal.type==="admin"?isSubstitutionAssignmentEditableUntilDayEnd(row.assignment_date,todayInMuscat)&&["assigned","confirmed","completed"].includes(String(row.status||"")):
+                hasReservePermission&&["assigned","confirmed"].includes(String(row.status||""))&&isSubstitutionAssignmentEditableUntilDayEnd(row.assignment_date,todayInMuscat)),
+            absentTeacherName:String(row.absent_teacher_name||""),substituteTeacherName:String(row.teacher_name||""),
+            departmentName:String(directory.find((teacher:any)=>teacher.name===String(row.absent_teacher_name||""))?.departmentName||
+              directory.find((teacher:any)=>teacher.name===String(row.absent_teacher_name||""))?.department||""),
+            period:Number(row.period),className:Array.isArray(row.class_sections)?row.class_sections.join("، "):"",
+            subject:String(row.subject||""),reason:String(row.reserve_reason||"-"),absenceReason:String(row.absence_reason||"-"),
+            status:String(row.status||"assigned"),versionId:String(row.version_id||""),
+          }));
+        return reply(200,{ok:true,archive});
+      }
       if(body.action==="timetable_substitution_update_batch"){
         const proposed=Array.isArray(body.assignments)?body.assignments:[];
         if(!proposed.length||proposed.length>500)return reply(400,{error:"حدد تعديلات الأرشيف قبل الحفظ."});
