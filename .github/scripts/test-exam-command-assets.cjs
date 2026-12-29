@@ -2878,8 +2878,13 @@ assert.ok(html.includes('const collectOfficialBaselineViolations = () =>') &&
   html.includes('const officialReleasePlan = ConstraintValidator.buildReleaseMap(') &&
   html.includes('baselineActive,undefined,{skipRecommendationOptimization:true}') &&
   html.includes('officialReleasePlan.releaseMap') &&
-  html.includes('baselineStateKeys.forEach(key => { state[key] = savedState[key]; })'),
-  'Daily signature approval must compare complete official inputs, including correction-release decisions and an independently rebuilt official release map; it may ignore only unchanged pre-existing violations, restore every active draft state pointer, and fail closed when the baseline cannot be validated.');
+  html.includes('baselineStateKeys.forEach(key => { state[key] = savedState[key]; })') &&
+  html.includes('const officialBaseline = !validation.ok ? collectOfficialBaselineViolations() : null;') &&
+  html.includes('const newIndependentFloorViolations = independentFloorViolations;') &&
+  html.includes('const newIndependentInteractiveViolations = independentInteractiveViolations;') &&
+  !html.includes('officialBaseline?.floor') &&
+  !html.includes('officialBaseline?.interactive'),
+  'Daily signature approval may ignore only unchanged pre-existing full-schedule violations using an independently rebuilt official release map; independent floor and interactive duty conflicts must remain unconditional approval blockers, all active draft state pointers must be restored, and the baseline must fail closed when it cannot be validated.');
 
 console.log('Exam Control external asset and offline stylesheet tests passed.');
 
