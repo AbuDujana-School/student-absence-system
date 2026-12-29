@@ -2206,6 +2206,13 @@
                     .filter(id => ['grade9','grade10','grade11','grade12'].includes(String(id))).map(String))],
                   inv1Id: String(item.inv1Id || ''), inv2Id: String(item.inv2Id || ''),
                   inv1Manual: item.inv1Manual === true, inv2Manual: item.inv2Manual === true,
+                  adminManualDutyOverrideTeacherIds:
+                    Array.isArray(item.adminManualDutyOverrideTeacherIds)
+                      ? [...new Set(item.adminManualDutyOverrideTeacherIds
+                          .filter(id => typeof id === 'string' && id.trim() && id.length <= 256 &&
+                            [String(item.inv1Id || ''),String(item.inv2Id || '')].includes(id))
+                          .map(String))].slice(0,2)
+                      : [],
                   ...(typeof item.inv1ExternalName === 'string' && item.inv1ExternalName.trim()
                     ? { inv1ExternalName: item.inv1ExternalName.trim().slice(0, 160) } : {}),
                   ...(typeof item.inv2ExternalName === 'string' && item.inv2ExternalName.trim()
