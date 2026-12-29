@@ -152,7 +152,7 @@ set role service_role;
 select public.app_rotate_own_teacher_pin('Synthetic Teacher', repeat('e', 64), repeat('f', 32));
 reset role;
 
-do $
+do $$
 declare
   v_hash text;
   v_salt text;
