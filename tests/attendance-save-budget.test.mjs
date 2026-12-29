@@ -212,3 +212,36 @@ test('unchanged manifest retries only the durable snapshot after a storage failu
   saved=true;assert.equal(await fn(),true);assert.equal(calls.persist,2);assert.equal(calls.statuses.at(-1)[0],true);
   assert.equal(await fn(),true);assert.equal(calls.persist,2);assert.equal(calls.local,0);
 });
+function resumeFixture(){
+  let clock=10000;
+  const timers=[],calls={read:0,retry:0,welcome:0,load:0},flags={dirty:false,persist:false,success:true};
+  const ctx={appAuthSession:{token:'synthetic-a'},activeUser:{type:'teacher'},navigator:{onLine:true},document:{hidden:false},
+    localOnlySession:false,cloudSaveInProgress:false,cloudRefreshInProgress:false,manualOfflineSyncInProgress:false,
+    attendanceDirty:false,behaviorDirty:false,cloudDataLoadState:'ready',cloudWritesBlockedByManifestFailure:false,
+    hasUnexpiredAppAuthSession:()=>true,hasPendingOfflineRecordChanges:()=>flags.dirty,
+    hasPendingAuthenticatedSnapshotPersistence:()=>flags.persist,performance:{now:()=>clock},console:{warn(){}},
+    setTimeout:(fn,delay)=>{assert.equal(delay,1200);timers.push(fn);},
+    refreshCloudDataSilently:async()=>{calls.read++;return flags.success;},
+    loadSystemDataFromCloud:async()=>{calls.load++;return flags.success;},
+    refreshCloudDependentViews(){},retryOfflineSyncSilently:async()=>{calls.retry++;},
+    teacherShowDailySubstitutionWelcome:()=>{calls.welcome++;}
+  };
+  vm.createContext(ctx);
+  const resume=vm.runInContext(extract('let cloudResumeInProgress = false;', "window.addEventListener('online',")+ ';resumeCloudSync',ctx);
+  return {ctx,flags,calls,timers,resume,advance:ms=>{clock+=ms;},flush:async()=>{while(timers.length)await timers.shift()();}};
+}
+test('resume duplicates coalesce after a successful manifest check but true reconnect and later checks still run',async()=>{
+  const f=resumeFixture();f.resume();f.resume();assert.equal(f.timers.length,1);await f.flush();assert.equal(f.calls.read,1);
+  f.advance(1000);f.resume();await f.flush();assert.equal(f.calls.read,1);
+  f.resume('online');await f.flush();assert.equal(f.calls.read,2);
+  f.advance(3000);f.resume();await f.flush();assert.equal(f.calls.read,3);
+});
+test('failed checks and pending writes or local snapshot persistence bypass resume suppression',async()=>{
+  const f=resumeFixture();f.flags.success=false;f.resume();await f.flush();f.resume();await f.flush();assert.equal(f.calls.read,2);
+  f.flags.success=true;f.resume();await f.flush();f.flags.dirty=true;f.resume();await f.flush();assert.equal(f.calls.retry,1);
+  f.flags.dirty=false;f.resume();await f.flush();f.flags.persist=true;f.resume();await f.flush();assert.equal(f.calls.read,5);
+});
+test('a scheduled resume belonging to an earlier login does not read under a new login',async()=>{
+  const f=resumeFixture();f.resume();f.ctx.appAuthSession={token:'synthetic-b'};await f.flush();assert.equal(f.calls.read,0);
+  f.resume();await f.flush();assert.equal(f.calls.read,1);
+});

@@ -9113,27 +9113,46 @@ window.addEventListener('DOMContentLoaded', async () => {
     updateSyncStatus(false, hasPendingOfflineChanges() ? "غير متصل - التغييرات محفوظة محلياً" : "غير متصل - البيانات المحلية متاحة");
   });
   let cloudResumeInProgress = false;
-  const resumeCloudSync = () => {
+  let cloudResumeLastSuccess = null;
+  const resumeCloudSync = (reason) => {
     if (localOnlySession || !hasUnexpiredAppAuthSession() || !navigator.onLine || !activeUser || document.hidden || cloudResumeInProgress ||
         cloudSaveInProgress || cloudRefreshInProgress || manualOfflineSyncInProgress ||
         attendanceDirty || behaviorDirty) return;
+    const ownerToken = appAuthSession?.token;
+    const elapsed = cloudResumeLastSuccess ? performance.now() - cloudResumeLastSuccess.at : Infinity;
+    // Coalesce staggered pageshow/visibility/heartbeat events after an actual
+    // successful check. Never delay network recovery, offline writes, a new
+    // login, a failed check, or a pending durable local snapshot.
+    if (reason !== 'online' && ownerToken && cloudResumeLastSuccess?.token === ownerToken &&
+        elapsed >= 0 && elapsed < 3000 && cloudDataLoadState === 'ready' &&
+        !cloudWritesBlockedByManifestFailure && !hasPendingOfflineRecordChanges() &&
+        !hasPendingAuthenticatedSnapshotPersistence()) return;
     cloudResumeInProgress = true;
     setTimeout(async () => {
       try {
-        if (localOnlySession || !hasUnexpiredAppAuthSession() || !navigator.onLine || !activeUser || document.hidden || cloudDataLoadState === 'loading' ||
+        if (localOnlySession || !hasUnexpiredAppAuthSession() || ownerToken !== appAuthSession?.token || !navigator.onLine || !activeUser || document.hidden || cloudDataLoadState === 'loading' ||
             cloudSaveInProgress || cloudRefreshInProgress || manualOfflineSyncInProgress ||
             attendanceDirty || behaviorDirty) return;
         let recoveredCloud = false;
         if (cloudDataLoadState !== 'ready') {
           const recovered = await loadSystemDataFromCloud();
-          if (!recovered) return;
+          if (!recovered) { cloudResumeLastSuccess = null; return; }
           recoveredCloud = true;
         }
+        let checked = false;
         if (hasPendingOfflineRecordChanges()) await retryOfflineSyncSilently();
-        else if (recoveredCloud) refreshCloudDependentViews();
-        else await refreshCloudDataSilently();
-        if (activeUser?.type === "teacher") void teacherShowDailySubstitutionWelcome();
+        else if (recoveredCloud) { refreshCloudDependentViews(); checked = true; }
+        else checked = await refreshCloudDataSilently();
+        if (checked && ownerToken && ownerToken === appAuthSession?.token &&
+            !cloudWritesBlockedByManifestFailure && !hasPendingOfflineRecordChanges() &&
+            !hasPendingAuthenticatedSnapshotPersistence()) {
+          cloudResumeLastSuccess = {token: ownerToken, at: performance.now()};
+        } else {
+          cloudResumeLastSuccess = null;
+        }
+        if (ownerToken === appAuthSession?.token && activeUser?.type === "teacher") void teacherShowDailySubstitutionWelcome();
       } catch (error) {
+        cloudResumeLastSuccess = null;
         console.warn('Cloud reconnect recovery failed; local changes remain محفوظة.', error);
       } finally {
         cloudResumeInProgress = false;
@@ -9146,7 +9165,7 @@ window.addEventListener('DOMContentLoaded', async () => {
       return;
     }
     updateSyncStatus(false, hasPendingOfflineChanges() ? "عاد الاتصال - بانتظار مزامنة التعديلات" : "تم الاتصال - جارِ تحديث البيانات");
-    resumeCloudSync();
+    resumeCloudSync('online');
   });
   window.addEventListener('pageshow', resumeCloudSync);
   document.addEventListener('visibilitychange', () => {
