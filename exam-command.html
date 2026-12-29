@@ -4281,21 +4281,31 @@
           'لم تكتمل فحوص الاعتماد؛ لم تتغير النسخة الرسمية.');
         const failureStage = /^[a-z0-9-]{1,64}$/.test(String(approved?.failureStage || ''))
           ? String(approved.failureStage) : 'approval-rejected';
-        let safeFailureReason = failureReason;
-        // Audit entries must not copy real teacher names or directory IDs.
-        [...teachers].sort((a,b) => String(b?.name || '').length - String(a?.name || '').length)
-          .forEach(person => {
-            [person?.name, person?.id].forEach(value => {
-              const token = String(value || '').trim();
-              if (token.length >= 3) safeFailureReason = safeFailureReason.split(token).join('[بيانات محجوبة]');
-            });
-          });
-        safeFailureReason = safeFailureReason.slice(0,700);
+        const safeFailureReasonByStage = {
+          permission:'تعذر اجتياز فحص صلاحية الاعتماد.',
+          'workspace-mode':'مساحة العمل ليست في وضع التعديل الرسمي المسموح.',
+          'editor-unsaved':'توجد تغييرات غير محفوظة في المحرر.',
+          'staged-seats':'يوجد مقعد غير مسند في صندوق التخزين المؤقت.',
+          'temporary-held-teachers':'يوجد معلم لم يُعد إسناده من الحفظ المؤقت.',
+          'standalone-validation':'فشل التحقق المستقل لمحرر التوزيع.',
+          'distribution-dirty':'مدخلات التوزيع تغيرت وتحتاج إلى إعادة احتساب.',
+          'committee-set-mismatch':'قائمة اللجان لا تطابق جدول الاختبارات.',
+          'incomplete-seats':'توجد مقاعد غير مكتملة أو لا تطابق نصاب اللجنة.',
+          'unknown-teacher':'يوجد تكليف لا يرتبط بدليل المعلمين أو بيانات مراقب خارجي صحيحة.',
+          'release-validation':'تعذر التحقق من خطة التفريغ للتصحيح.',
+          'schedule-validation':'فشل فحص الجدول أو أهلية المقاعد أو تعارضاتها.',
+          'independent-duty-validation':'فشل فحص الاحتياط أو مراقبة الدور أو اللجنة الخاصة.',
+          'local-checkpoint':'تعذر حفظ نقطة الاسترداد المحلية.',
+          'cloud-commit':'تعذر تأكيد حفظ الإصدار الرسمي من الخادم.',
+          'unexpected-error':'حدث استثناء أثناء تنفيذ فحوص الاعتماد.'
+        };
+        const safeFailureReason = safeFailureReasonByStage[failureStage] ||
+          'تعذر تحديد مرحلة الرفض بدقة؛ راجع رسالة المعاينة المباشرة.';
         try {
           logAudit(
             'تعذر اعتماد استثناءات كشف المراقبة اليومي',
-            'مرحلة الفحص: ' + failureStage + ' — السبب بعد حجب بيانات المعلمين: ' +
-              safeFailureReason + ' — بقي التوزيع الرسمي دون تغيير.'
+            'مرحلة الفحص: ' + failureStage + ' — ' + safeFailureReason +
+              ' — لم تُنسخ أسماء أو معرفات معلمين إلى سجل التشخيص. بقي التوزيع الرسمي دون تغيير.'
           );
         } catch (auditError) {
           console.warn('Could not append daily signature approval diagnostic to the draft audit log.');
