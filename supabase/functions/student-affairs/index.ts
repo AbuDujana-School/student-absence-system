@@ -6,6 +6,7 @@ import { buildCompetitionTeams, findCompetitionClassesOutsidePersonalScope, proj
 import { projectCompetitionClassComparison } from "./competition_response_policy.ts";
 import { applyTeamLeaderNoticePrintAccess, buildVisitorAccess, projectSupervisionReportPermissions, resolveSupervisionTeacher } from "./supervision_access_policy.ts";
 import { fetchAnalyticsBatch } from "./analytics_batch_fetch.ts";
+import { fetchAttendanceReportRows } from "./attendance_report_fetch.ts";
 import { fetchSupervisionTrendRows } from "./supervision_trend_fetch.ts";
 import {
   resolveAppPrincipal, issueAppSession, readAppSession, revokeAppSession, appCredentialLookupKey, createSingleFlightAsyncLoader,
@@ -2956,7 +2957,7 @@ async function handle(req: Request) {
     const filterBehavior = (rows: any[]) => (rows || []).map(row => ({ ...row, records: filterBehaviorRecordMap(row.records) })).filter(row => Object.keys(row.records).length > 0);
     const [attendance, behaviors] = await Promise.all([
       wantsAttendance && permissions.can_read_attendance && requestedAttendance.length
-        ? db.from("attendance").select("record_key,date_str,class_name,period,teacher_name,records").in("class_name", requestedAttendance).gte("date_str", from).lte("date_str", to).order("date_str", { ascending: false }).limit(5000)
+        ? fetchAttendanceReportRows(db, requestedAttendance, from, to)
         : Promise.resolve({ data: [], error: null } as any),
       wantsBehavior && permissions.can_read_behavior && requestedBehavior.length
         ? db.from("behaviors").select("record_key,date_str,class_name,period,teacher_name,records").in("class_name", requestedBehavior).gte("date_str", from).lte("date_str", to).order("date_str", { ascending: false }).limit(5000)
