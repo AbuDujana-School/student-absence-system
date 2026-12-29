@@ -4179,6 +4179,17 @@
             : '') +
           (specialPlan.changed
             ? ' — مقاعد اللجنة الخاصة: ' + specialPlan.changedSeatCount
+            : '') +
+          (specialPlan.adminExceptionUids?.length
+            ? ' — استثناءات اللجنة الخاصة: ' + specialPlan.adminExceptionUids.map(uid => {
+                const record = (state.specialCommittee?.assignments || []).find(item => String(item.uid) === String(uid));
+                const teacherNames = (specialPlan.adminExceptionTeacherIds || []).map(id => {
+                  const teacher = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]
+                    .find(item => String(item.id) === String(id));
+                  return teacher?.name || id;
+                });
+                return String(uid) + ' (' + String(record?.date || '') + ') — ' + teacherNames.join('، ');
+              }).join('؛ ')
             : '')
       );
       recomputeDerivedState({skipReleaseOptimization:true});
