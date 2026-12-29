@@ -38,5 +38,5 @@ assert.ok(sw.includes("./exam-command-interactive-editor.js?v=20261228-admin-dut
 assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v424'"));
 assert.ok(sw.includes("const RUNTIME_CACHE = 'abudujana-static-v262'"));
 assert.ok(index.includes('content="2026-12-29-general-admin-exception-1"'));
-assert.ok(index.includes('./sw.js?v=20261225-idle-request-reduction-8'));
+assert.ok(index.includes('./sw.js?v=20261229-general-admin-exception-1'));
 console.log("Free-day auto-cover safety guards passed.");
