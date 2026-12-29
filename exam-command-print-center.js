@@ -5044,11 +5044,17 @@
       var choices=element('label','المراقب',null);d.form.insertBefore(choices,d.actions);
       var list=element('select',null,choices);list.size=7;
       var manual=d.input('آخر — الاسم اليدوي','','text',100);
+      var assignmentModeOptions=[
+        {value:'swap',label:'تبديل الاسمين (الافتراضي)'},
+        {value:'move',label:'نقل من اللجنة السابقة دون تبديل'},
+        {value:'additional',label:'إبقاء التكليف السابق وإضافة تكليف لهذه النسخة'}
+      ];
+      if (draft.canShowApproval === true) assignmentModeOptions.push({
+        value:'admin-exception',
+        label:'استثناء إداري شامل — تجاوز جميع قيود هذا المعلم لهذه اللجنة'
+      });
       var assignmentMode=!rows && (name==='inv1Name'||name==='inv2Name')
-        ? d.select('إذا كان الاسم مكلفاً في اليوم نفسه',[{value:'swap',label:'تبديل الاسمين (الافتراضي)'},
-          {value:'move',label:'نقل من اللجنة السابقة دون تبديل'},
-          {value:'additional',label:'إبقاء التكليف السابق وإضافة تكليف لهذه النسخة'},
-          {value:'admin-exception',label:'استثناء إداري شامل — تجاوز جميع قيود هذا المعلم لهذه اللجنة'}],'swap') : null;
+        ? d.select('إذا كان الاسم مكلفاً في اليوم نفسه',assignmentModeOptions,'swap') : null;
       var selectedKey=row[key]||'';
       var addingFloor = rows === sheet.model.floorMonitors && !Array.isArray(row.sourceIndexes);
       var addingReserve = rows === sheet.model.reserveTeachers && !Array.isArray(row.sourceIndexes);
