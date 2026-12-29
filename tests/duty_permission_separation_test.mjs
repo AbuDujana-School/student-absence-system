@@ -263,7 +263,7 @@ test("weekly rotation, personal override, permanent duty, time limit and staged 
 
 test("async post-login hydration refreshes the card from the existing load without a new query", () => {
   const finalize = section(html, "async function finalizeLoginState()", "function getAssignedAdminPermissionKeys(");
-  assert.match(finalize, /const loaded = await loadSystemDataFromCloud\(\);[\s\S]*?if \(loaded && activeUser\) refreshDutyDashboardCard\(\);/);
+  assert.match(finalize, /const loaded = await loadSystemDataFromCloud\(\);[\s\S]*?if \(loaded && activeUser\) \{\s*refreshDutyDashboardCard\(\);\s*refreshVisibleDutyRecords\(\);/);
 });
 
 test("the authorized teacher can save a selected class and see its report without unrelated writes", async () => {
@@ -278,7 +278,7 @@ test("the authorized teacher can save a selected class and see its report withou
   assert.equal(h.db.dutyModule.records[0].status, "pending");
   assert.ok(h.dirtySets.duty_reports.has("synthetic-id"));
   assert.match(h.node("dutyTodayRecords").innerHTML, /1\/9/);
-  assert.deepEqual(h.state.requests, ["save", "context", "share", "timetable_duty_teacher_lateness_record"]);
+  assert.deepEqual(h.state.requests, ["context", "save", "share", "timetable_duty_teacher_lateness_record"]);
   // Synthetic hydrated snapshot remains readable after a new harness/login.
   const reopened = dutyHarness();
   reopened.setUser(user);
@@ -304,7 +304,7 @@ test("unauthorized or failed saves do not create report records or send a latene
   await h.submit();
   assert.equal(h.db.dutyModule.records.length, 0);
   assert.equal(h.dirtySets.duty_reports.size, 0);
-  assert.deepEqual(h.state.requests, ["save"]);
+  assert.deepEqual(h.state.requests, ["context", "save"]);
 });
 
 test("replacing a report updates only the current reporter's local rows after the save normalizes duty data", async () => {
@@ -319,7 +319,7 @@ test("replacing a report updates only the current reporter's local rows after th
   ];
   await h.submit();
   assert.deepEqual(h.db.dutyModule.records.map(r => r.id), ["other-teacher", "other-period", "synthetic-id"]);
-  assert.deepEqual(h.state.requests, ["save", "delete", "context", "share", "timetable_duty_teacher_lateness_record"]);
+  assert.deepEqual(h.state.requests, ["context", "save", "delete", "share", "timetable_duty_teacher_lateness_record"]);
   h.render();
   assert.doesNotMatch(h.node("dutyTodayRecords").innerHTML, /3\/9/);
   h.setUser({type:"admin", adminScope:"general", name:"Admin"});

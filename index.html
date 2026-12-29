@@ -8893,6 +8893,7 @@ function refreshCloudDependentViews() {
     if (!document.getElementById('classesView')?.classList.contains('hidden')) renderClassesGrid();
     if (!document.getElementById('behaviorClassesView')?.classList.contains('hidden')) renderBehaviorClassesGrid();
     refreshDutyDashboardCard();
+    refreshVisibleDutyRecords();
     if (typeof window.refreshSchoolDayPulse === 'function') window.refreshSchoolDayPulse();
   } catch (error) { console.error('Cloud refresh view update failed:', error); }
 }
@@ -10968,7 +10969,10 @@ async function finalizeLoginState() {
       const loaded = await loadSystemDataFromCloud();
       // Recalculate duty visibility immediately after assignment/settings hydration.
       // This reads the loaded snapshot; it does not schedule another cloud request.
-      if (loaded && activeUser) refreshDutyDashboardCard();
+      if (loaded && activeUser) {
+        refreshDutyDashboardCard();
+        refreshVisibleDutyRecords();
+      }
       if (!loaded) console.warn('Authenticated session is using the available local school snapshot.');
     })().catch(error => {
       console.warn('Background cloud load failed after login.', error);
@@ -15242,10 +15246,24 @@ async function buildDutyWhatsAppMessage(classes, period) {
     msg += "\n";
   }
   msg += "🏫 مدرسة أبو دجانة الأنصاري";
-  return { message: msg, contextLoaded: contextLoaded, contextError: contextLoaded ? null : contextUnavailableMessage };
+  // Bind the same verified timetable context used in WhatsApp to the saved
+  // class report, without a second context request. Never guess a teacher when
+  // the approved timetable has no match or contains multiple distinct names.
+  const reportTargets = new Map();
+  if (contextLoaded) for (const className of sortedClasses) {
+    const lessons = detailsByClass.get(String(className))?.lessons || [];
+    const names = [...new Set(lessons.map(lesson => String(lesson.teacherName || '').trim()).filter(Boolean))];
+    const subjects = [...new Set(lessons.map(lesson => String(lesson.subject || '').trim()).filter(Boolean))];
+    if (names.length === 1 && lessons.every(lesson => String(lesson.teacherName || '').trim() === names[0])) {
+      reportTargets.set(className, { teacherName: names[0], subject: subjects.join('، ') });
+    }
+  }
+  return { message: msg, contextLoaded: contextLoaded, contextError: contextLoaded ? null : contextUnavailableMessage, reportTargets };
 }
 async function submitDutyReport() {
-  if (!selectedDutyPeriod || !activeUser) return;
+  if (!selectedDutyPeriod || !activeUser || submitDutyReport.inProgress) return;
+  submitDutyReport.inProgress = true;
+  try {
   const selected = [...document.querySelectorAll('#dutyClassesPageGrid button[data-no-teacher="true"]')];
   const selectedClasses = selected.map(b => b.dataset.className);
   const date = getOmanLocalDate(), day = dutyDayForDate(date);
@@ -15279,13 +15297,26 @@ async function submitDutyReport() {
     return;
   }
 
+  const reportingUser = activeUser;
+  const reportingPeriod = selectedDutyPeriod;
+  const builtMessage = await buildDutyWhatsAppMessage(selectedClasses, reportingPeriod);
+  // Context retrieval is asynchronous; re-check the identity, date and period
+  // before storing anything, including when a teacher's window has closed.
+  if (activeUser !== reportingUser || selectedDutyPeriod !== reportingPeriod || getOmanLocalDate() !== date ||
+      (!canBypassDutyPeriodWindow(activeUser) &&
+       (!isTeacherAssignedToDutyToday(activeUser) || !isDutyPeriodOpen(reportingPeriod)))) {
+    showToast('تغيرت جلسة المناوبة أو انتهت نافذة الرصد. أعد فتح الحصة.', 'error');
+    return;
+  }
   const newRecords = selectedClasses.map(cn => ({
     id: (window.crypto && window.crypto.randomUUID ? window.crypto.randomUUID() : `${Date.now()}-${Math.random()}`),
-    date, day, period: selectedDutyPeriod, className: cn, teacherName: '',
+    date, day, period: reportingPeriod, className: cn,
+    teacherName: builtMessage.reportTargets?.get(cn)?.teacherName || '',
+    subject: builtMessage.reportTargets?.get(cn)?.subject || '',
     reportedBy: activeUser.name, status: 'pending', createdAt
   }));
 
-  d.records.push(...newRecords);
+  dutyData().records.push(...newRecords);
   for (const r of newRecords) dirtySets.duty_reports.add(r.id);
 
   const saveOk = await saveSystemDataToCloud();
@@ -15305,8 +15336,8 @@ async function submitDutyReport() {
     for (const oldR of oldRecords) { await queueCloudDelete('duty_reports', { id: String(oldR.id) }); }
   }
 
+  if (activeUser !== reportingUser) return;
   renderDutyTodayRecords();
-  const builtMessage = await buildDutyWhatsAppMessage(selectedClasses, selectedDutyPeriod);
   lastDutyMessage = builtMessage.message;
 
   // Hand the report to WhatsApp first. The browser cannot inspect whether the
@@ -15326,7 +15357,7 @@ async function submitDutyReport() {
         action: 'timetable_duty_teacher_lateness_record',
         date,
         weekday: day,
-        period: Number(selectedDutyPeriod),
+        period: Number(reportingPeriod),
         classNames: selectedClasses
       }, token);
       if (!ledgerResult?.ok) throw new Error(ledgerResult?.error || 'لم يؤكد الخادم تسجيل الرصد.');
@@ -15350,6 +15381,7 @@ async function submitDutyReport() {
     : (builtMessage.contextError || 'تم حفظ البلاغ، لكن تعذر تحميل بيانات الجدول.');
   showToast(baseMessage + latenessLedgerNotice, builtMessage.contextLoaded && !latenessLedgerNotice.includes('تعذر') ? 'success' : 'error');
   setTimeout(() => { backToDutyPeriods(); }, 900);
+  } finally { submitDutyReport.inProgress = false; }
 }
 function openWhatsAppSafely(msg) {
   const url = 'https://wa.me/?text=' + encodeURIComponent(msg);
@@ -15368,6 +15400,19 @@ function renderDutyTodayRecords() {
   const rows = dutyData().records.filter(r => r.date === today && (isA || r.reportedBy === activeUser?.name));
   if (!rows.length) { el.innerHTML = '<p class="text-slate-400 text-xs">لا بلاغات.</p>'; return; }
   el.innerHTML = rows.map(r => `<div class="border border-slate-200 dark:border-slate-700 rounded-xl p-3 bg-white dark:bg-slate-800"><strong>صف ${ltrHtml(r.className)}</strong> · ح${r.period}${r.teacherName ? ' · ' + escapeHtml(r.teacherName) : ''} · <span class="text-amber-700 dark:text-amber-400">${escapeHtml(dutyStatusLabel(r.status))}</span></div>`).join('');
+}
+// Refresh only mounted, visible duty views from the already-loaded snapshot.
+function refreshVisibleDutyRecords() {
+  if (!activeUser) return;
+  const visible = id => {
+    const el = document.getElementById(id);
+    return !!el && !el.classList.contains('hidden');
+  };
+  if (visible('dutyView')) renderDutyTodayRecords();
+  if (visible('adminModal') && visible('adminContentSection') && visible('sec-duty')) {
+    // The renderer rechecks duty management permission and clears restricted data.
+    renderDutyAdminReview();
+  }
 }
 function initDutyAdminPanel() {
   if (!canManageDuty(activeUser)) { showToast('لا تملك صلاحية إدارة المناوبة.', 'error'); return; }
@@ -15409,8 +15454,8 @@ function renderDutyAdminReview() {
   if (!el || !st) return;
   const counts = { pending: d.records.filter(r => r.status === 'pending').length, absence: d.records.filter(r => r.status === 'absence').length, late: d.records.filter(r => r.status === 'late').length };
   st.innerHTML = [['بانتظار', counts.pending], ['غياب', counts.absence], ['تأخر', counts.late]].map(([l, v]) => `<div class="bg-white dark:bg-slate-800 border rounded-2xl p-4"><div class="text-xs text-slate-500">${l}</div><div class="text-2xl font-black mt-1">${v}</div></div>`).join('');
-  const byT = {};
-  d.records.filter(r => ['absence', 'late'].includes(r.status)).forEach(r => { if (!byT[r.teacherName]) byT[r.teacherName] = { absence: 0, late: 0 }; byT[r.teacherName][r.status]++; });
+  const byT = Object.create(null);
+  d.records.filter(r => ['absence', 'late'].includes(r.status)).forEach(r => { const name = String(r.teacherName || '').trim() || 'غير محدد في البلاغ'; if (!byT[name]) byT[name] = { absence: 0, late: 0 }; byT[name][r.status]++; });
   if (ts) { const names = Object.keys(byT).sort((a, b) => a.localeCompare(b, 'ar')); ts.innerHTML = names.length ? '<h5 class="font-bold text-xs mt-3">حسب المعلم</h5>' + names.map(n => `<div class="border rounded-xl p-3 text-xs flex justify-between gap-2"><strong>${escapeHtml(n)}</strong><span>غياب: ${byT[n].absence} · تأخر: ${byT[n].late}</span></div>`).join('') : '<p class="text-xs text-slate-400 mt-3">لا حالات.</p>'; }
   const rows = d.records.slice().sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
   el.innerHTML = rows.length ? rows.map(r => {
@@ -15438,7 +15483,7 @@ function exportDutyReportsCSV() {
   const recs = dutyData().records || [];
   if (recs.length === 0) { showToast('لا بلاغات.', 'info'); return; }
   let csv = '\uFEFFالتاريخ,اليوم,الحصة,الصف,المعلم,المبلّغ,الحالة,المراجع,وقت المراجعة\n';
-  recs.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')).forEach(r => {
+  recs.slice().sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')).forEach(r => {
     const displayName = r.className === '__CLEAN__' ? 'سليم' : formatClassName(r.className);
     csv += [escapeCsvField(r.date), escapeCsvField(r.day), escapeCsvField(r.period), escapeCsvField(displayName), escapeCsvField(r.teacherName || ''), escapeCsvField(r.reportedBy), escapeCsvField(dutyStatusLabel(r.status)), escapeCsvField(r.reviewedBy || ''), escapeCsvField(r.reviewedAt || '')].join(',') + '\n';
   });
