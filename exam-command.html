@@ -6311,71 +6311,96 @@
         const officialRows = Array.isArray(officialSnapshot?.assignments)
           ? officialSnapshot.assignments : [];
         const officialByUid = new Map(officialRows.map(row => [String(row?.uid || ''),row]));
-        const teachersById = new Map(roster.map(person => [String(person?.id || ''),person]));
-        if (officialByUid.size !== expected.size ||
+        const officialTeachers = officialSnapshot?.teachers;
+        if (!officialTeachers || !Array.isArray(officialTeachers.omani) ||
+            !Array.isArray(officialTeachers.expat) ||
+            officialByUid.size !== expected.size ||
             [...expected].some(uid => !officialByUid.has(uid))) return null;
-        const resolveOfficialSeat = (row, side) => {
-          const embedded = row?.[side];
-          if (embedded && typeof embedded === 'object' && !Array.isArray(embedded)) return {...embedded};
-          const manual = row?.[side + 'Manual'];
-          if (manual && typeof manual === 'object' && !Array.isArray(manual)) {
-            return {...manual,externalManual:true};
-          }
-          const id = String(row?.[side + 'Id'] || '').trim();
-          if (!id) return null;
-          if (id.startsWith('external:')) return null;
-          const teacher = teachersById.get(id);
-          return teacher ? {...teacher} : null;
-        };
-        const baselineCommittees = active.map(committee => {
-          const row = officialByUid.get(String(committee.uid));
-          if (!row) return null;
-          const inv1 = resolveOfficialSeat(row,'inv1');
-          const inv2 = resolveOfficialSeat(row,'inv2');
-          const hasOfficialFirstSeat = !!(row.inv1Id || row.inv1?.id || row.inv1Manual);
-          const hasOfficialSecondSeat = !!(row.inv2Id || row.inv2?.id || row.inv2Manual);
-          if ((hasOfficialFirstSeat && !inv1) || (hasOfficialSecondSeat && !inv2)) return null;
-          return {...committee,...row,inv1,inv2};
-        });
-        if (baselineCommittees.some(row => !row)) return null;
 
-        const savedState = {
-          assignments:state.assignments,
-          lockedCommittees:state.lockedCommittees,
-          specialCommittee:state.specialCommittee,
-          reserveTeacherAssignments:state.reserveTeacherAssignments,
-          floorMonitorAssignments:state.floorMonitorAssignments,
-          floorMonitorSubjectLabels:state.floorMonitorSubjectLabels
-        };
+        // A baseline is evaluated with the complete official inputs, not only
+        // official seats. In particular, draft correction-release decisions
+        // must never leak into the baseline release map and hide a new conflict.
+        const baselineStateKeys = [...new Set([
+          ...examOfficialStateIdentityKeys,
+          'reserveTeacherAssignments','floorMonitorAssignments','floorMonitorSubjectLabels',
+          'releaseMap','coreReleaseMap','gradingReleaseSchedule',
+          'gradingReleasePlanOk','gradingReleaseUnresolved'
+        ])];
+        const savedState = Object.fromEntries(baselineStateKeys.map(key => [key,state[key]]));
         const officialLedgers = getOfficialExamIndependentLedgers();
         try {
-          // Re-run the exact same guards against the last official snapshot.
-          // This isolates pre-existing issues from anything introduced by this
-          // edit without relaxing a rule for the changed committee.
-          state.assignments = baselineCommittees;
-          state.lockedCommittees = cloneExamSnapshot(officialSnapshot.lockedCommittees || {});
-          state.specialCommittee = cloneExamSnapshot(officialSnapshot.specialCommittee || {});
+          baselineStateKeys.forEach(key => {
+            if (Object.prototype.hasOwnProperty.call(officialSnapshot,key)) {
+              state[key] = cloneExamSnapshot(officialSnapshot[key]);
+            }
+          });
           state.reserveTeacherAssignments = cloneExamSnapshot(officialLedgers.reserveTeacherAssignments || []);
           state.floorMonitorAssignments = cloneExamSnapshot(officialLedgers.floorMonitorAssignments || []);
           state.floorMonitorSubjectLabels = cloneExamSnapshot(officialLedgers.floorMonitorSubjectLabels || {});
+
+          const baselineActive = getActiveCommittees(officialRows);
+          if (baselineActive.length !== expected.size ||
+              baselineActive.some(committee => !expected.has(String(committee.uid)))) return null;
+          const officialRoster = [...state.teachers.omani,...state.teachers.expat];
+          const teachersById = new Map(officialRoster.map(person => [String(person?.id || ''),person]));
+          const resolveOfficialSeat = (row, side) => {
+            const embedded = row?.[side];
+            if (embedded && typeof embedded === 'object' && !Array.isArray(embedded)) return {...embedded};
+            const manual = row?.[side + 'Manual'];
+            if (manual && typeof manual === 'object' && !Array.isArray(manual)) {
+              return {...manual,externalManual:true};
+            }
+            const id = String(row?.[side + 'Id'] || '').trim();
+            if (!id) return null;
+            if (id.startsWith('external:')) return null;
+            const teacher = teachersById.get(id);
+            return teacher ? {...teacher} : null;
+          };
+          const baselineCommittees = baselineActive.map(committee => {
+            const row = officialByUid.get(String(committee.uid));
+            if (!row) return null;
+            const inv1 = resolveOfficialSeat(row,'inv1');
+            const inv2 = resolveOfficialSeat(row,'inv2');
+            const hasOfficialFirstSeat = !!(row.inv1Id || row.inv1?.id || row.inv1Manual);
+            const hasOfficialSecondSeat = !!(row.inv2Id || row.inv2?.id || row.inv2Manual);
+            if ((hasOfficialFirstSeat && !inv1) || (hasOfficialSecondSeat && !inv2)) return null;
+            return {...committee,...row,inv1,inv2};
+          });
+          if (baselineCommittees.some(row => !row)) return null;
+
+          const officialReleasePlan = ConstraintValidator.buildReleaseMap(
+            baselineActive,undefined,{skipRecommendationOptimization:true}
+          );
+          if (officialReleasePlan?.ok !== true || !officialReleasePlan.releaseMap) return null;
+          state.assignments = baselineCommittees;
+          state.lockedCommittees = cloneExamSnapshot(officialSnapshot.lockedCommittees || {});
+          state.specialCommittee = cloneExamSnapshot(officialSnapshot.specialCommittee || {});
+          state.releaseMap = officialReleasePlan.releaseMap;
+          state.coreReleaseMap = officialReleasePlan.releaseMap;
+          state.gradingReleaseSchedule = officialReleasePlan.scheduleRows || [];
+          state.gradingReleasePlanOk = true;
+          state.gradingReleaseUnresolved = officialReleasePlan.unresolved || [];
+
+          // Re-run the exact same guards with the saved official schedule,
+          // teacher roster, correction decisions, assignments and independent
+          // ledgers. Draft-only correction dates cannot be treated as legacy.
           const scheduleResult = ConstraintValidator.validateSchedule(
-            baselineCommittees,release.releaseMap,{allowPageSignatureExceptions:true}
+            baselineCommittees,officialReleasePlan.releaseMap,{allowPageSignatureExceptions:true}
           );
           return {
             schedule:Array.isArray(scheduleResult?.violations) ? scheduleResult.violations : [],
-            floor:getFloorMonitorApprovalViolations(baselineCommittees,active,release.releaseMap,true),
-            interactive:getInteractiveAssignmentApprovalViolations(baselineCommittees,active,release.releaseMap,true)
+            floor:getFloorMonitorApprovalViolations(
+              baselineCommittees,baselineActive,officialReleasePlan.releaseMap,true
+            ),
+            interactive:getInteractiveAssignmentApprovalViolations(
+              baselineCommittees,baselineActive,officialReleasePlan.releaseMap,true
+            )
           };
         } catch (error) {
           console.warn('Official baseline validation could not be completed; daily approval remains fail-closed.');
           return null;
         } finally {
-          state.assignments = savedState.assignments;
-          state.lockedCommittees = savedState.lockedCommittees;
-          state.specialCommittee = savedState.specialCommittee;
-          state.reserveTeacherAssignments = savedState.reserveTeacherAssignments;
-          state.floorMonitorAssignments = savedState.floorMonitorAssignments;
-          state.floorMonitorSubjectLabels = savedState.floorMonitorSubjectLabels;
+          baselineStateKeys.forEach(key => { state[key] = savedState[key]; });
         }
       };
       const onlyNewApprovalViolations = (current, baseline) => {
