@@ -44,6 +44,8 @@ export type AppDataScope = {
   dutyReportDays?: readonly string[];
   /** Current Oman calendar date, derived by the Edge Function for new duty submissions. */
   dutyReportDate?: string;
+  /** Trusted server marker set only after confirming that all reviewed duty-report IDs exist. */
+  dutyReportManagerUpdate?: boolean;
 };
 
 const TABLE_FIELDS: Record<AppDataTable, readonly string[]> = {
@@ -180,7 +182,7 @@ export function authorizeAppDataOperation(
     if (operation === "write") {
       // Administrative reviewers may update the duty ledger. Deletion is
       // deliberately excluded; legacy delete intents remain review-only.
-      if (isFullAdmin || permissions.dutyManagement === true) return true;
+      if (isFullAdmin || (permissions.dutyManagement === true && scope?.dutyReportManagerUpdate === true)) return true;
       // A teacher may add only their own pending report, and only on a
       // server-derived assigned duty weekday. They cannot alter review fields.
       return principal.type === "teacher" &&
