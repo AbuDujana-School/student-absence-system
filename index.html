@@ -12608,11 +12608,28 @@ async function loadComprehensiveAbsenceReportData(from,to,options){
   const localDirtyRows=dirtyKeys.map(function(recordKey){const row=db.attendance?.[recordKey];if(!row)return null;return {record_key:recordKey,date_str:row.date,class_name:row.className,teacher_name:row.teacher,period:row.period,records:row.records,updated_at:row.timestamp};}).filter(Boolean);
   let index,meta;
   try{
-    const result=await window.AdminAttendanceReportData.fetchRange({baseUrl:SUPABASE_URL,from:from,to:to,headers:getSupabasePublicDataHeaders(),XMLHttpRequestImpl:XMLHttpRequest});
+    const token=appAuthSession?.token||readAppAuthToken();
+    if(!token)throw new Error('انتهت جلسة الدخول الآمنة قبل تحديث تقرير الغياب. سجّل الدخول مجدداً.');
+    const result=await window.AdminAttendanceReportData.fetchRange({
+      from:from,to:to,pageSize:500,
+      fetchPage:async function(page){
+        const response=await appAuthRequest({
+          action:'admin_comprehensive_absence_report_range',
+          from_date:page.from,
+          to_date:page.to,
+          offset:page.offset,
+          limit:page.limit
+        },token);
+        if(response?.ok!==true||!Array.isArray(response.rows)){
+          throw new Error(response?.error||'لم تؤكد بوابة بيانات المدرسة تحميل صفحة تقرير الغياب.');
+        }
+        return response;
+      }
+    });
     const useLocalFallback=result.rows.length===0&&localRows.length>0;
     index=window.AdminAttendanceReportData.buildIndex(useLocalFallback?localRows:result.rows,localDirtyRows,from,to);
     meta={source:useLocalFallback?'local-cache':'cloud',rows:useLocalFallback?localRows.length:result.rows.length,localDirtyRows:localDirtyRows.length,pages:result.pages,from:from,to:to};
-    if(status){status.textContent=useLocalFallback?'لم يُرجع الخادم سجلات لهذه الفترة؛ عُرضت النسخة المحلية المحفوظة على هذا الجهاز.':'تم تحميل '+result.rows.length+' سجلاً محفوظاً من الخادم للفترة المحددة.';status.classList.remove('hidden');}
+    if(status){status.textContent=useLocalFallback?'لم يُرجع الخادم سجلات لهذه الفترة؛ عُرضت النسخة المحلية المحفوظة على هذا الجهاز.':'تم تحميل '+result.rows.length+' سجلاً محفوظاً من بوابة المدرسة الموثقة للفترة المحددة.';status.classList.remove('hidden');}
   }catch(error){
     if(!localRows.length)throw error;
     index=window.AdminAttendanceReportData.buildIndex(localRows,localDirtyRows,from,to);
