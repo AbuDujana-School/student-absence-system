@@ -109,11 +109,7 @@ begin
          must_change_pin = false,
          permissions = coalesce(permissions, '{}'::jsonb) - 'mustChangePin'
    where name = p_principal_name
-     and role = 'teacher'
-     and (
-       must_change_pin is true
-       or coalesce(permissions, '{}'::jsonb) ->> 'mustChangePin' = 'true'
-     );
+     and role = 'teacher';
   get diagnostics v_rows = row_count;
   if v_rows <> 1 then
     raise exception 'Teacher PIN change is not pending or account is unavailable' using errcode = 'P0002';
@@ -136,6 +132,6 @@ grant execute on function public.app_rotate_own_teacher_pin(text, text, text)
   to service_role;
 
 comment on function public.app_rotate_own_teacher_pin(text, text, text) is
-  'Changes a teacher PIN only while a forced PIN change is pending; the authenticated Edge Function supplies the current teacher identity and revokes only that teacher sessions.';
+  'Updates one teacher PIN after the authenticated Edge Function verifies the teacher session and, for voluntary changes, the current PIN; revokes only that teacher sessions.';
 
 commit;
