@@ -1356,7 +1356,7 @@
 
   <script src="./exam-command-core.js?v=20261214-science-directory-1"></script>
 <script src="./exam-command-date-utils.js?v=20261212-date-utils-2"></script>
-<script src="./exam-command-rules.js?v=20261228-admin-duty-exceptions-2"></script>
+<script src="./exam-command-rules.js?v=20261229-general-admin-exception-2"></script>
 <script src="./exam-command-viewer.js?v=20261216-committee-overrides-1"></script>
 <script src="./exam-command-reports.js?v=20261218-grade12-paid-print-1"></script>
 <script src="./exam-command-allocation.js?v=20261219-release-independent-fairness-1"></script>
@@ -1370,13 +1370,13 @@
 <script src="./exam-command-distribution-manager.js?v=20261229-signature-duties-1"></script>
 <script src="./exam-command-assignment-movement-engine.js?v=20261222-cross-duty-rotation-1"></script>
 <script src="./exam-command-interactive-editor.js?v=20261228-admin-duty-exceptions-1"></script>
-<script src="./exam-command-special-committee.js?v=20261228-viewer-signature-approval-1"></script>
+<script src="./exam-command-special-committee.js?v=20261229-general-admin-exception-1"></script>
 <script src="./exam-command-floor-monitor-manager.js?v=20261224-floor-monitor-reserve-checklist-1"></script>
 <script src="./exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1"></script>
 <script src="./exam-command-print-gates.js?v=20261214-unconditional-print-2"></script>
-<script src="./exam-command-signature-exception-plan.js?v=20261229-display-identity-1"></script>
+<script src="./exam-command-signature-exception-plan.js?v=20261229-general-admin-exception-2"></script>
 <script src="./assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1"></script>
-<script src="./exam-command-print-center.js?v=20261229-signature-duties-1"></script>
+<script src="./exam-command-print-center.js?v=20261229-general-admin-exception-1"></script>
 <script src="./exam-interactive-center.js?v=20261227-center-1"></script>
 <link rel="stylesheet" href="./exam-interactive-center.css?v=20261227-center-1">
 <script>
@@ -1535,7 +1535,38 @@
             adminManualDutyOverrideTeacherIds:
               Array.isArray(c.adminManualDutyOverrideTeacherIds)
                 ? [...new Set(c.adminManualDutyOverrideTeacherIds
-                    .filter(id => typeof id === 'string' && id.trim()).map(String))]
+                    .filter(id => typeof id === 'string' && id.trim() &&
+                      [c.inv1?.id,c.inv2?.id].map(String).includes(String(id))).map(String))]
+                : [],
+            adminManualSignatureExceptionTeacherIds:
+              Array.isArray(c.adminManualSignatureExceptionTeacherIds)
+                ? [...new Set(c.adminManualSignatureExceptionTeacherIds
+                    .filter(id => typeof id === 'string' && id.trim() &&
+                      [c.inv1?.id,c.inv2?.id].map(String).includes(String(id))).map(String))]
+                : [],
+            adminManualSignatureSameDayExceptionTeacherIds:
+              Array.isArray(c.adminManualSignatureSameDayExceptionTeacherIds)
+                ? [...new Set(c.adminManualSignatureSameDayExceptionTeacherIds
+                    .filter(id => typeof id === 'string' && id.trim() &&
+                      [c.inv1?.id,c.inv2?.id].map(String).includes(String(id))).map(String))]
+                : [],
+            adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds:
+              Array.isArray(c.adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds)
+                ? [...new Set(c.adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds
+                    .filter(id => typeof id === 'string' && id.trim() &&
+                      [c.inv1?.id,c.inv2?.id].map(String).includes(String(id))).map(String))]
+                : [],
+            adminManualSameDayAssignmentOverrideTeacherIds:
+              Array.isArray(c.adminManualSameDayAssignmentOverrideTeacherIds)
+                ? [...new Set(c.adminManualSameDayAssignmentOverrideTeacherIds
+                    .filter(id => typeof id === 'string' && id.trim() &&
+                      [c.inv1?.id,c.inv2?.id].map(String).includes(String(id))).map(String))]
+                : [],
+            adminManualGrade12MultiCommitteeOverrideTeacherIds:
+              Array.isArray(c.adminManualGrade12MultiCommitteeOverrideTeacherIds)
+                ? [...new Set(c.adminManualGrade12MultiCommitteeOverrideTeacherIds
+                    .filter(id => typeof id === 'string' && id.trim() &&
+                      [c.inv1?.id,c.inv2?.id].map(String).includes(String(id))).map(String))]
                 : [],
             dashboardManualOverride: c.dashboardManualOverride
               ? { requiredMonitorCount: c.dashboardManualOverride.requiredMonitorCount,
@@ -1698,6 +1729,46 @@
                     [String(item.inv1Id || ''), String(item.inv2Id || '')].includes(id)) &&
                 new Set(item.adminManualDutyOverrideTeacherIds).size ===
                   item.adminManualDutyOverrideTeacherIds.length)) &&
+            (item.adminManualSignatureExceptionTeacherIds == null ||
+              (Array.isArray(item.adminManualSignatureExceptionTeacherIds) &&
+                item.adminManualSignatureExceptionTeacherIds.length <= 2 &&
+                item.adminManualSignatureExceptionTeacherIds.every(id =>
+                  typeof id === 'string' && id.trim().length > 0 && id.length <= 256 &&
+                    [String(item.inv1Id || ''), String(item.inv2Id || '')].includes(id)) &&
+                new Set(item.adminManualSignatureExceptionTeacherIds).size ===
+                  item.adminManualSignatureExceptionTeacherIds.length)) &&
+            (item.adminManualSignatureSameDayExceptionTeacherIds == null ||
+              (Array.isArray(item.adminManualSignatureSameDayExceptionTeacherIds) &&
+                item.adminManualSignatureSameDayExceptionTeacherIds.length <= 2 &&
+                item.adminManualSignatureSameDayExceptionTeacherIds.every(id =>
+                  typeof id === 'string' && id.trim().length > 0 && id.length <= 256 &&
+                    [String(item.inv1Id || ''), String(item.inv2Id || '')].includes(id)) &&
+                new Set(item.adminManualSignatureSameDayExceptionTeacherIds).size ===
+                  item.adminManualSignatureSameDayExceptionTeacherIds.length)) &&
+            (item.adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds == null ||
+              (Array.isArray(item.adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds) &&
+                item.adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds.length <= 2 &&
+                item.adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds.every(id =>
+                  typeof id === 'string' && id.trim().length > 0 && id.length <= 256 &&
+                    [String(item.inv1Id || ''), String(item.inv2Id || '')].includes(id)) &&
+                new Set(item.adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds).size ===
+                  item.adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds.length)) &&
+            (item.adminManualSameDayAssignmentOverrideTeacherIds == null ||
+              (Array.isArray(item.adminManualSameDayAssignmentOverrideTeacherIds) &&
+                item.adminManualSameDayAssignmentOverrideTeacherIds.length <= 2 &&
+                item.adminManualSameDayAssignmentOverrideTeacherIds.every(id =>
+                  typeof id === 'string' && id.trim().length > 0 && id.length <= 256 &&
+                    [String(item.inv1Id || ''), String(item.inv2Id || '')].includes(id)) &&
+                new Set(item.adminManualSameDayAssignmentOverrideTeacherIds).size ===
+                  item.adminManualSameDayAssignmentOverrideTeacherIds.length)) &&
+            (item.adminManualGrade12MultiCommitteeOverrideTeacherIds == null ||
+              (Array.isArray(item.adminManualGrade12MultiCommitteeOverrideTeacherIds) &&
+                item.adminManualGrade12MultiCommitteeOverrideTeacherIds.length <= 2 &&
+                item.adminManualGrade12MultiCommitteeOverrideTeacherIds.every(id =>
+                  typeof id === 'string' && id.trim().length > 0 && id.length <= 256 &&
+                    [String(item.inv1Id || ''), String(item.inv2Id || '')].includes(id)) &&
+                new Set(item.adminManualGrade12MultiCommitteeOverrideTeacherIds).size ===
+                  item.adminManualGrade12MultiCommitteeOverrideTeacherIds.length)) &&
             (!String(item.inv1Id || '').startsWith('external:') || !!item.inv1Manual) &&
             (!String(item.inv2Id || '').startsWith('external:') || !!item.inv2Manual) &&
             validManualMonitor(item.inv1Manual, item.inv1Id) &&
@@ -2177,6 +2248,15 @@
                     .filter(id => ['grade9','grade10','grade11','grade12'].includes(String(id))).map(String))],
                   inv1Id: String(item.inv1Id || ''), inv2Id: String(item.inv2Id || ''),
                   inv1Manual: item.inv1Manual === true, inv2Manual: item.inv2Manual === true,
+                  ...(Array.isArray(item.adminManualDutyOverrideTeacherIds)
+                    ? (() => {
+                        const ids = [...new Set(item.adminManualDutyOverrideTeacherIds
+                          .filter(id => typeof id === 'string' && id.trim() && id.length <= 256 &&
+                            [String(item.inv1Id || ''),String(item.inv2Id || '')].includes(id))
+                          .map(String))].slice(0,2);
+                        return ids.length ? {adminManualDutyOverrideTeacherIds:ids} : {};
+                      })()
+                    : {}),
                   ...(typeof item.inv1ExternalName === 'string' && item.inv1ExternalName.trim()
                     ? { inv1ExternalName: item.inv1ExternalName.trim().slice(0, 160) } : {}),
                   ...(typeof item.inv2ExternalName === 'string' && item.inv2ExternalName.trim()
@@ -2219,6 +2299,36 @@
               adminManualDutyOverrideTeacherIds:
                 Array.isArray(s?.adminManualDutyOverrideTeacherIds)
                   ? [...new Set(s.adminManualDutyOverrideTeacherIds
+                      .filter(id => typeof id === 'string' && id.trim() && id.length <= 256 &&
+                        [s.inv1Id,s.inv2Id].map(String).includes(id)).map(String))]
+                  : [],
+              adminManualSignatureExceptionTeacherIds:
+                Array.isArray(s?.adminManualSignatureExceptionTeacherIds)
+                  ? [...new Set(s.adminManualSignatureExceptionTeacherIds
+                      .filter(id => typeof id === 'string' && id.trim() && id.length <= 256 &&
+                        [s.inv1Id,s.inv2Id].map(String).includes(id)).map(String))]
+                  : [],
+              adminManualSignatureSameDayExceptionTeacherIds:
+                Array.isArray(s?.adminManualSignatureSameDayExceptionTeacherIds)
+                  ? [...new Set(s.adminManualSignatureSameDayExceptionTeacherIds
+                      .filter(id => typeof id === 'string' && id.trim() && id.length <= 256 &&
+                        [s.inv1Id,s.inv2Id].map(String).includes(id)).map(String))]
+                  : [],
+              adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds:
+                Array.isArray(s?.adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds)
+                  ? [...new Set(s.adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds
+                      .filter(id => typeof id === 'string' && id.trim() && id.length <= 256 &&
+                        [s.inv1Id,s.inv2Id].map(String).includes(id)).map(String))]
+                  : [],
+              adminManualSameDayAssignmentOverrideTeacherIds:
+                Array.isArray(s?.adminManualSameDayAssignmentOverrideTeacherIds)
+                  ? [...new Set(s.adminManualSameDayAssignmentOverrideTeacherIds
+                      .filter(id => typeof id === 'string' && id.trim() && id.length <= 256 &&
+                        [s.inv1Id,s.inv2Id].map(String).includes(id)).map(String))]
+                  : [],
+              adminManualGrade12MultiCommitteeOverrideTeacherIds:
+                Array.isArray(s?.adminManualGrade12MultiCommitteeOverrideTeacherIds)
+                  ? [...new Set(s.adminManualGrade12MultiCommitteeOverrideTeacherIds
                       .filter(id => typeof id === 'string' && id.trim() && id.length <= 256 &&
                         [s.inv1Id,s.inv2Id].map(String).includes(id)).map(String))]
                   : [],
@@ -3976,12 +4086,20 @@
         ? makePlan(currentRows)
         : {ok:true,rows:currentRows,changedCommitteeUids:[],exceptionCommitteeUids:[]};
       if (!previewPlan.ok) return previewPlan;
-      // Reject incompatible sole monitors before even opening a local draft.
-      // The full schedule validator runs again on the final staged package.
+      // The General Admin's explicit exception is scoped to this committee/teacher.
+      // Without that marker, the original single-seat nationality rule remains intact.
+      // The full schedule validator rechecks all unapproved assignments.
       const editedUids = new Set(previewPlan.changedCommitteeUids);
       for (const row of previewPlan.rows) {
-        if (!editedUids.has(row.uid) || row.dashboardManualOverride?.nationalityOverride === true ||
-            row.adminManualDutyOverrideTeacherIds?.includes(row.inv1?.id)) continue;
+        const effectiveCount = [1,2].includes(row.dashboardManualOverride?.requiredMonitorCount)
+          ? row.dashboardManualOverride.requiredMonitorCount : getRequiredMonitorCount(row);
+        const firstId = String(row.inv1?.id || '');
+        const explicitlyOverridden = (Array.isArray(row.adminManualDutyOverrideTeacherIds) &&
+          row.adminManualDutyOverrideTeacherIds.map(String).includes(firstId)) ||
+          (Array.isArray(row.adminManualSignatureExceptionTeacherIds) &&
+            row.adminManualSignatureExceptionTeacherIds.map(String).includes(firstId));
+        if (!editedUids.has(row.uid) || effectiveCount !== 1 || explicitlyOverridden ||
+            row.dashboardManualOverride?.nationalityOverride === true) continue;
         const nationality = getRequiredMonitorNationality(row);
         if (nationality && (row.inv1?.externalManual || row.inv1?.nat !== nationality || row.inv1?.nationalityNeedsReview))
           return {ok:false,reason:'يجب أن يكون المراقب الوحيد '+nationality+' وفق إعداد المرحلة والتاريخ: '+row.committeeLabel};
@@ -4114,12 +4232,33 @@
           (plan.exceptionCommitteeUids.length
             ? ' — استثناء تعدد الفترات: ' + plan.exceptionCommitteeUids.join('، ')
             : '') +
+          (plan.adminExceptionCommitteeUids?.length
+            ? ' — استثناءات إدارية شاملة للجان: ' + plan.adminExceptionCommitteeUids.map(uid => {
+                const row = plan.rows.find(item => String(item.uid) === String(uid));
+                return (row?.committeeLabel || uid) + ' (' + String(row?.date || '') + ')';
+              }).join('، ') +
+              ' — المعلمون: ' + [...new Set((plan.audit || [])
+                .map(item => item.adminExceptionTeacherId).filter(Boolean))].map(id => {
+                  const teacher = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]
+                    .find(item => String(item.id) === String(id));
+                  return teacher ? teacher.name + ' [' + id + ']' : id;
+                }).join('، ')
+            : '') +
           (ledgerPlan.changed
             ? ' — الاحتياط: ' + Number(ledgerPlan.changedReserveCount || 0) +
               ' — مراقبو الدور: ' + Number(ledgerPlan.changedFloorCount || 0)
             : '') +
           (specialPlan.changed
             ? ' — مقاعد اللجنة الخاصة: ' + specialPlan.changedSeatCount
+            : '') +
+          (specialPlan.adminExceptions?.length
+            ? ' — استثناءات اللجنة الخاصة: ' + specialPlan.adminExceptions.map(({uid,teacherId}) => {
+                const record = (state.specialCommittee?.assignments || []).find(item => String(item.uid) === String(uid));
+                const teacher = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]
+                  .find(item => String(item.id) === String(teacherId));
+                return String(uid) + ' (' + String(record?.date || '') + ') — ' +
+                  (teacher?.name || teacherId);
+              }).join('؛ ')
             : '')
       );
       recomputeDerivedState({skipReleaseOptimization:true});
@@ -5582,8 +5721,11 @@
         .replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
         .replace(/\s+/g, ' ').trim().toLocaleLowerCase('ar').slice(0, 120);
       const hasAdminDutyOverride = (row,teacherId) =>
-        Array.isArray(row?.adminManualDutyOverrideTeacherIds) &&
-        row.adminManualDutyOverrideTeacherIds.map(String).includes(String(teacherId||''));
+        (Array.isArray(row?.adminManualDutyOverrideTeacherIds) &&
+          row.adminManualDutyOverrideTeacherIds.map(String).includes(String(teacherId||''))) ||
+        (allowPageDutyExceptions === true &&
+          Array.isArray(row?.adminManualSignatureExceptionTeacherIds) &&
+          row.adminManualSignatureExceptionTeacherIds.map(String).includes(String(teacherId||'')));
       const assignedTeacherDays = new Set();
 
       // Validate the independent floor-duty ledger as well as committee seats.
@@ -5612,7 +5754,10 @@
           assignedTeacherDays.add(identityKey);
         }
 
-        if (window.ExamSpecialCommittee?.hasTeacherDutyOnDate?.(teacherId, date)) {
+        const hasSpecialDuty = window.ExamSpecialCommittee?.hasTeacherDutyOnDate?.(teacherId, date);
+        const approvedSpecialOverlap =
+          window.ExamSpecialCommittee?.hasAdminApprovedOverlapWithDuty?.(teacherId,date,item) === true;
+        if (hasSpecialDuty && !approvedSpecialOverlap) {
           conflicts.push('المعلم ' + (teacher.name || teacherId) +
             ' مكلف باللجنة الخاصة بتاريخ ' + date + ' ويتعارض مع مراقبة الدور.');
         }
@@ -5656,8 +5801,15 @@
       const resolvedReleaseMap = releaseMap || {};
       const byTeacherDate = new Map();
       const hasAdminDutyOverride = (row, teacherId) =>
-        Array.isArray(row?.adminManualDutyOverrideTeacherIds) &&
-        row.adminManualDutyOverrideTeacherIds.map(String).includes(String(teacherId || ''));
+        (Array.isArray(row?.adminManualDutyOverrideTeacherIds) &&
+          row.adminManualDutyOverrideTeacherIds.map(String).includes(String(teacherId || ''))) ||
+        (allowPageDutyExceptions === true &&
+          Array.isArray(row?.adminManualSignatureExceptionTeacherIds) &&
+          row.adminManualSignatureExceptionTeacherIds.map(String).includes(String(teacherId || '')));
+      const hasAdminSignatureException = (row, teacherId) =>
+        allowPageDutyExceptions === true &&
+        Array.isArray(row?.adminManualSignatureExceptionTeacherIds) &&
+        row.adminManualSignatureExceptionTeacherIds.map(String).includes(String(teacherId || ''));
       (Array.isArray(committees) ? committees : []).forEach(committee => {
         [committee?.inv1, committee?.inv2].filter(person =>
           person?.id && person.externalManual !== true
@@ -5668,36 +5820,47 @@
             return;
           }
           const teacherName = teacher.name || teacher.id;
-          const overridden = hasAdminDutyOverride(committee,teacher.id);
-          // A General Admin exception is narrowly scoped to explicit operational
-          // conflicts (for example a correction-release day or floor-monitor
-          // assignment). It can never turn an unqualified stage, subject clash,
-          // or recorded absence/excuse into an eligible committee assignment.
-          if (!teacherCanMonitorExamStage(teacher, committee.stageId || committee.grade)) {
-            violations.push('المعلم ' + teacherName +
-              ' غير مؤهل للمرحلة ' + (committee.grade || committee.stageId || '') + '.');
+          const overridden = hasAdminDutyOverride(committee,teacher.id) ||
+            hasAdminSignatureException(committee,teacher.id);
+          // A General Admin may explicitly waive all teacher-eligibility rules
+          // for this one teacher/committee from the daily-signature exception page.
+          // The selected override does not alter the allocation algorithm or any
+          // other committee. Directory identity and the underlying committee data
+          // remain mandatory and are checked independently before this point.
+          if (!hasAdminSignatureException(committee,teacher.id)) {
+            if (!teacherCanMonitorExamStage(teacher, committee.stageId || committee.grade)) {
+              violations.push('المعلم ' + teacherName +
+                ' غير مؤهل للمرحلة ' + (committee.grade || committee.stageId || '') + '.');
+            }
+            if (ConstraintValidator.isSubjectConflict(teacher, committee)) {
+              violations.push('تعارض تخصص (' + teacherName + ') في ' +
+                (committee.committeeLabel || committee.uid || 'اللجنة') + '.');
+            }
+            if (ConstraintValidator.isExcused(teacher, committee.date)) {
+              violations.push('المعلم ' + teacherName + ' لديه استثناء مراقبة بتاريخ ' + committee.date + '.');
+            }
+            const correctionMarker = Array.isArray(committee.manualCorrectionAfternoonOverrideTeacherIds) &&
+              committee.manualCorrectionAfternoonOverrideTeacherIds.map(String).includes(String(teacher.id));
+            const scoped = allowPageDutyExceptions && correctionMarker
+              ? scopedAdminSecondPeriodDuty(committee,teacher.id,committees,activeSchedule) : null;
+            const permittedCorrection = scoped && scoped.floor.length === 0 && scoped.reserve.length === 0;
+            if (!overridden && !permittedCorrection &&
+                ConstraintValidator.isGradingReleaseDay(teacher, committee.date, resolvedReleaseMap)) {
+              violations.push('ممنوع تكليف ' + teacherName + ' بالمراقبة في يوم تصحيح مادته: ' + committee.date + '.');
+            }
           }
-          if (ConstraintValidator.isSubjectConflict(teacher, committee)) {
-            violations.push('تعارض تخصص (' + teacherName + ') في ' +
-              (committee.committeeLabel || committee.uid || 'اللجنة') + '.');
-          }
-          if (ConstraintValidator.isExcused(teacher, committee.date)) {
-            violations.push('المعلم ' + teacherName + ' لديه استثناء مراقبة بتاريخ ' + committee.date + '.');
-          }
-          const correctionMarker = Array.isArray(committee.manualCorrectionAfternoonOverrideTeacherIds) &&
-            committee.manualCorrectionAfternoonOverrideTeacherIds.map(String).includes(String(teacher.id));
-          const scoped = allowPageDutyExceptions && correctionMarker
-            ? scopedAdminSecondPeriodDuty(committee,teacher.id,committees,activeSchedule) : null;
-          const permittedCorrection = scoped && scoped.floor.length === 0 && scoped.reserve.length === 0;
-          if (!overridden && !permittedCorrection &&
-              ConstraintValidator.isGradingReleaseDay(teacher, committee.date, resolvedReleaseMap)) {
-            violations.push('ممنوع تكليف ' + teacherName + ' بالمراقبة في يوم تصحيح مادته: ' + committee.date + '.');
-          }
-          // A real overlapping special-session interval is a hard stop for
-          // every role. Non-overlapping sessions on the same date remain valid.
-          if (window.ExamSpecialCommittee?.hasTeacherDutyOnDate?.(
+          // A broad legacy duty marker cannot authorize an overlap with a real
+          // special session. Only the dedicated marker from this page's explicit
+          // approval can waive this check, and only inside this page validator.
+          const hasSpecialDuty = window.ExamSpecialCommittee?.hasTeacherDutyOnDate?.(
             String(teacher.id), committee.date, committee
-          )) {
+          );
+          const approvedSpecialOverlap =
+            window.ExamSpecialCommittee?.hasAdminApprovedOverlapWithDuty?.(
+              String(teacher.id),committee.date,committee
+            ) === true;
+          const approvedSignatureOverlap = hasAdminSignatureException(committee,teacher.id);
+          if (hasSpecialDuty && !approvedSpecialOverlap && !approvedSignatureOverlap) {
             violations.push('المعلم ' + teacherName +
               ' لديه تكليف في اللجنة الخاصة بتاريخ ' + committee.date + '.');
           }
@@ -5714,6 +5877,10 @@
           Array.isArray(row.manualSameDayAssignmentOverrideTeacherIds) &&
           row.manualSameDayAssignmentOverrideTeacherIds.map(String).includes(teacherId)
         );
+        const signatureAdminExplicit = allowPageDutyExceptions === true && rows.every(row =>
+          Array.isArray(row.adminManualSignatureSameDayExceptionTeacherIds) &&
+          row.adminManualSignatureSameDayExceptionTeacherIds.map(String).includes(teacherId)
+        );
         const intervals = rows.map(row => ({
           start:Number(row.startMin),end:Number(row.endMin),uid:String(row.uid || '')
         })).sort((a,b)=>a.start-b.start||a.end-b.end);
@@ -5727,7 +5894,9 @@
         });
         const distinct = new Set(intervals.map(item=>item.uid)).size===rows.length&&
           intervals.every(item=>item.uid);
-        if(!explicit||overlaps||!distinct){
+        if((!explicit && !signatureAdminExplicit) ||
+           (!signatureAdminExplicit && overlaps) ||
+           !reliable || !distinct){
           violations.push('ممنوع تكليف المعلم '+(teacher?.name||teacherId)+
             ' بأكثر من لجنة في اليوم نفسه أو في فترتين متداخلتين: '+rows[0].date+'.');
         }
@@ -6016,7 +6185,8 @@
           inv2:row?.inv2 ? {...row.inv2}:null};
       });
       const incomplete = committees.filter(item => {
-        const needed = getRequiredMonitorCount(item);
+        const needed = [1,2].includes(item.dashboardManualOverride?.requiredMonitorCount)
+          ? item.dashboardManualOverride.requiredMonitorCount : getRequiredMonitorCount(item);
         return !item.inv1 || (needed === 2 && !item.inv2) || (needed === 1 && !!item.inv2);
       });
       if (incomplete.length) {
@@ -6087,7 +6257,9 @@
         showToast(reason,'error');
         return {ok:false,reason,releaseUnresolved:release.unresolved || []};
       }
-      const validation=ConstraintValidator.validateSchedule(committees,release.releaseMap);
+      const validation=ConstraintValidator.validateSchedule(committees,release.releaseMap,{
+        allowPageSignatureExceptions:true
+      });
       if(!validation.ok){
         const reason=(validation.violations || []).slice(0,6).join('؛ ') || 'فشل فحص تعارضات التشكيلة.';
         showToast(reason,'error');
@@ -6121,6 +6293,16 @@
             ? [...item.manualCorrectionAfternoonOverrideTeacherIds].map(String).sort() : [],
           adminManualDutyOverrideTeacherIds:Array.isArray(item?.adminManualDutyOverrideTeacherIds)
             ? [...item.adminManualDutyOverrideTeacherIds].map(String).sort() : [],
+          adminManualSignatureExceptionTeacherIds:Array.isArray(item?.adminManualSignatureExceptionTeacherIds)
+            ? [...item.adminManualSignatureExceptionTeacherIds].map(String).sort() : [],
+          adminManualSignatureSameDayExceptionTeacherIds:Array.isArray(item?.adminManualSignatureSameDayExceptionTeacherIds)
+            ? [...item.adminManualSignatureSameDayExceptionTeacherIds].map(String).sort() : [],
+          adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds:Array.isArray(item?.adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds)
+            ? [...item.adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds].map(String).sort() : [],
+          adminManualSameDayAssignmentOverrideTeacherIds:Array.isArray(item?.adminManualSameDayAssignmentOverrideTeacherIds)
+            ? [...item.adminManualSameDayAssignmentOverrideTeacherIds].map(String).sort() : [],
+          adminManualGrade12MultiCommitteeOverrideTeacherIds:Array.isArray(item?.adminManualGrade12MultiCommitteeOverrideTeacherIds)
+            ? [...item.adminManualGrade12MultiCommitteeOverrideTeacherIds].map(String).sort() : [],
           dashboardManualOverride:item?.dashboardManualOverride || null
         })).sort((a,b) => a.uid.localeCompare(b.uid))
       );

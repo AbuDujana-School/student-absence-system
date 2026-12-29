@@ -1125,6 +1125,9 @@ Deno.test("delegated managers can edit seats but cannot change administrator-onl
   for (const markerField of [
     "manualSameDayAssignmentOverrideTeacherIds",
     "manualCorrectionAfternoonOverrideTeacherIds",
+    "adminManualSignatureExceptionTeacherIds",
+    "adminManualSignatureSameDayExceptionTeacherIds",
+    "adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds",
     "dashboardManualOverride",
   ]) {
     const forged = structuredClone(secondSave);
@@ -1809,4 +1812,33 @@ Deno.test("validates reserve teacher names independently by exam date and period
   (invalidDate.reserveTeacherAssignments as Array<Record<string,unknown>>)[0].date = "2026/02/31";
   assert(!validExamPayload(invalidDate),
     "Reserve assignments must use a real calendar date.");
+});
+
+Deno.test("daily signature full administrator exception accepts exact overlapping group only", () => {
+  const payload = basePayload();
+  payload.assignments = [
+    {uid:"c1",date:"2026/12/20",startMin:480,endMin:600,inv1Id:"teacher-1",
+      adminManualSignatureExceptionTeacherIds:["teacher-1"],
+      adminManualSignatureSameDayExceptionTeacherIds:["teacher-1"]},
+    {uid:"c2",date:"2026/12/20",startMin:540,endMin:660,inv1Id:"teacher-1",
+      adminManualSignatureSameDayExceptionTeacherIds:["teacher-1"]},
+  ];
+  const envelope = {schemaVersion:8,officialSnapshot:payload,workspace:null};
+  assert(validExamPayload(envelope), "The real serialized official snapshot must accept a complete administrator signature group.");
+  assert(!validExamPayload(payload), "A legacy schema-v7 write cannot introduce the full exception.");
+  const incomplete = structuredClone(envelope);
+  incomplete.officialSnapshot.assignments![1].adminManualSignatureSameDayExceptionTeacherIds = [];
+  assert(!validExamPayload(incomplete), "A partial group cannot authorize overlap.");
+  const orphan = structuredClone(envelope);
+  orphan.officialSnapshot.assignments!.pop();
+  assert(!validExamPayload(orphan), "An orphan group marker must not be accepted.");
+  const wrongId = structuredClone(envelope);
+  wrongId.officialSnapshot.assignments![0].adminManualSignatureExceptionTeacherIds = ["not-assigned"];
+  assert(!validExamPayload(wrongId), "A marker cannot waive another teacher's restrictions.");
+  const invalidDate = structuredClone(envelope);
+  invalidDate.officialSnapshot.assignments![0].date = "invalid";
+  assert(!validExamPayload(invalidDate), "The group must have an actual calendar date.");
+  const invalidGrade12 = structuredClone(envelope);
+  invalidGrade12.officialSnapshot.assignments![0].adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds = ["teacher-1"];
+  assert(!validExamPayload(invalidGrade12), "A Grade 12 marker is invalid on an ordinary committee.");
 });

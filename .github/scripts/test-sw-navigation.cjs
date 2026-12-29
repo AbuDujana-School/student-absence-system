@@ -149,14 +149,14 @@ async function navigate(path) {
   const dashboardCssUrl = scope + 'pearl-emerald-royale.css?v=20261220-dashboard-palette-2';
   const coreUrl = scope + './exam-command-core.js?v=20261214-science-directory-1';
   const dateUtilsUrl = scope + './exam-command-date-utils.js?v=20261212-date-utils-2';
-  const rulesUrl = scope + './exam-command-rules.js?v=20261228-admin-duty-exceptions-2';
+  const rulesUrl = scope + './exam-command-rules.js?v=20261229-general-admin-exception-2';
   const viewerUrl = scope + './exam-command-viewer.js?v=20261216-committee-overrides-1';
   const reportsUrl = scope + './exam-command-reports.js?v=20261218-grade12-paid-print-1';
-  const officialPrintCenterUrl = scope + './exam-command-print-center.js?v=20261229-signature-duties-1';
-  const signatureExceptionPlanUrl = scope + './exam-command-signature-exception-plan.js?v=20261229-display-identity-1';
+  const officialPrintCenterUrl = scope + './exam-command-print-center.js?v=20261229-general-admin-exception-1';
+  const signatureExceptionPlanUrl = scope + './exam-command-signature-exception-plan.js?v=20261229-general-admin-exception-2';
   const pdfEngineUrl = scope + './assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1';
   const localNotoFontUrls = ["./assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-500-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-600-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-700-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-800-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-latin-500-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-latin-600-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-latin-700-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-latin-800-normal.woff2?v=20261218-noto-local-1"].map(url => scope + url);
-  const specialCommitteeUrl = scope + './exam-command-special-committee.js?v=20261228-viewer-signature-approval-1';
+  const specialCommitteeUrl = scope + './exam-command-special-committee.js?v=20261229-general-admin-exception-1';
   const allocationUrl = scope + './exam-command-allocation.js?v=20261219-release-independent-fairness-1';
   const fairnessUrl = scope + './exam-command-fairness.js?v=20261212-fairness-1';
   const uiHelpersUrl = scope + './exam-command-ui-helpers.js?v=20261219-subject-release-dates-1';

@@ -4742,7 +4742,13 @@
             : nameKey(first,record.inv1Key || personKey(record.inv1)),
           inv2Key:special
             ? (requiredMonitorCount === 1 ? '' : (record.inv2Id ? 'id:' + val(record.inv2Id) : nameKey(second,record.inv2Key || personKey(record.inv2))))
-            : nameKey(second,record.inv2Key || personKey(record.inv2))};
+            : nameKey(second,record.inv2Key || personKey(record.inv2)),
+          previewAdminExceptionKey:special && Array.isArray(record.adminManualDutyOverrideTeacherIds)
+            ? (record.adminManualDutyOverrideTeacherIds.map(String).includes(String(record.inv1Id || ''))
+                ? 'id:' + val(record.inv1Id)
+                : record.adminManualDutyOverrideTeacherIds.map(String).includes(String(record.inv2Id || ''))
+                  ? 'id:' + val(record.inv2Id) : '')
+            : ''};
       }
       function duty(item) {
         return {name:val(item.name),key:nameKey(val(item.name),item.key),periodId:val(item.periodId),
@@ -4808,11 +4814,16 @@
   // available as a blank, editable slot rather than deleting its committee.
   function signatureDraftRemoveMonitor(row, position) {
     if (!row || (position !== 1 && position !== 2)) return false;
+    var exceptionKey = String(row.previewAdminExceptionKey || '');
     if (row.requiredMonitorCount === 2) {
       if (position === 1) {
+        var removedFirstKey = row.inv1Key;
         row.inv1Name = row.inv2Name;
         row.inv1Key = row.inv2Key;
+        if (exceptionKey && exceptionKey === row.inv2Key) row.previewAdminExceptionKey = row.inv1Key;
+        else if (exceptionKey && exceptionKey === removedFirstKey) delete row.previewAdminExceptionKey;
       }
+      if (position === 2 && exceptionKey === row.inv2Key) delete row.previewAdminExceptionKey;
       row.inv2Name = '';
       row.inv2Key = '';
       row.requiredMonitorCount = 1;
@@ -4822,6 +4833,7 @@
     if (position !== 1) return false;
     row.inv1Name = '';
     row.inv1Key = '';
+    delete row.previewAdminExceptionKey;
     return true;
   }
   function signatureDraftSyncSpecialCopies(sheets,row) {
@@ -4830,7 +4842,7 @@
     sheets.forEach(function(sheet) {
       (sheet.model.specialRows || []).forEach(function(copy) {
         if (copy === row || String(copy.sourceSpecialUid || '') !== uid) return;
-        ['inv1Name','inv1Key','inv2Name','inv2Key','previewAdditionalDutyKey'].forEach(function(key) {
+        ['inv1Name','inv1Key','inv2Name','inv2Key','previewAdditionalDutyKey','previewAdminExceptionKey'].forEach(function(key) {
           if (Object.prototype.hasOwnProperty.call(row,key)) copy[key] = row[key];
           else delete copy[key];
         });
@@ -4842,7 +4854,15 @@
   }
   function signatureDraftAssign(sheets,slot,person,assignmentMode) {
     var previous = {name:slot.row[slot.name],key:slot.row[slot.key]};
-    if (person.key === previous.key && person.name === previous.name) return false;
+    if (person.key === previous.key && person.name === previous.name &&
+        assignmentMode !== 'admin-exception') {
+      if (String(slot.row.previewAdminExceptionKey || '') === String(previous.key || '')) {
+        delete slot.row.previewAdminExceptionKey;
+        signatureDraftSyncSpecialCopies(sheets,slot.row);
+        return 'admin-exception-cleared';
+      }
+      return false;
+    }
     var isCommitteeSeat = slot.name === 'inv1Name' || slot.name === 'inv2Name';
     var matches = isCommitteeSeat && person.key && slot.sheet.date ? signatureDraftSlots(sheets,slot.sheet.date).filter(function (other) {
       return (other.name === 'inv1Name' || other.name === 'inv2Name') &&
@@ -4853,7 +4873,8 @@
     // A teacher may legitimately appear twice on one date in different periods.
     // Only committee seats participate in automatic swapping; reserve/floor
     // entries are independent ledgers and must never steal a committee seat.
-    var swap = !isCommitteeSeat || assignmentMode === 'additional' ? null :
+    var swap = !isCommitteeSeat || assignmentMode === 'additional' ||
+      assignmentMode === 'admin-exception' ? null :
       (matches.find(function (other) { return other.sheet === slot.sheet; }) ||
        matches.find(function (other) { return other.sheet.periodId === slot.sheet.periodId; }) || matches[0]);
     if (swap) {
@@ -4862,20 +4883,25 @@
         if (!swap.row.sourceSpecialUid) signatureDraftRemoveMonitor(swap.row,swap.name==='inv1Name'?1:2);
         else { swap.row[swap.name]=''; swap.row[swap.key]=''; }
         delete swap.row.previewAdditionalDutyKey;
+        delete swap.row.previewAdminExceptionKey;
       } else {
         swap.row[swap.name] = previous.name;
         swap.row[swap.key] = previous.key;
+        delete swap.row.previewAdminExceptionKey;
       }
       signatureDraftSyncSpecialCopies(sheets,swap.row);
     }
     slot.row[slot.name] = person.name;
     slot.row[slot.key] = person.key;
-    signatureDraftSyncSpecialCopies(sheets,slot.row);
     // Preserve the administrator's explicit "additional duty" choice for
     // the official approval adapter. It is never printed and is not a waiver
     // by itself; the authoritative planner still checks every date and time.
     if (assignmentMode === 'additional' && person.key) slot.row.previewAdditionalDutyKey = person.key;
     else delete slot.row.previewAdditionalDutyKey;
+    if (assignmentMode === 'admin-exception' && /^id:.+/.test(String(person.key || '')))
+      slot.row.previewAdminExceptionKey = person.key;
+    else delete slot.row.previewAdminExceptionKey;
+    signatureDraftSyncSpecialCopies(sheets,slot.row);
     return !!swap;
   }
   function installSignatureEditor(popup, printable, draft, fit) {
@@ -5018,10 +5044,17 @@
       var choices=element('label','المراقب',null);d.form.insertBefore(choices,d.actions);
       var list=element('select',null,choices);list.size=7;
       var manual=d.input('آخر — الاسم اليدوي','','text',100);
+      var assignmentModeOptions=[
+        {value:'swap',label:'تبديل الاسمين (الافتراضي)'},
+        {value:'move',label:'نقل من اللجنة السابقة دون تبديل'},
+        {value:'additional',label:'إبقاء التكليف السابق وإضافة تكليف لهذه النسخة'}
+      ];
+      if (draft.canShowApproval === true) assignmentModeOptions.push({
+        value:'admin-exception',
+        label:'استثناء إداري شامل — تجاوز جميع قيود هذا المعلم لهذه اللجنة'
+      });
       var assignmentMode=!rows && (name==='inv1Name'||name==='inv2Name')
-        ? d.select('إذا كان الاسم مكلفاً في اليوم نفسه',[{value:'swap',label:'تبديل الاسمين (الافتراضي)'},
-          {value:'move',label:'نقل من اللجنة السابقة دون تبديل'},
-          {value:'additional',label:'إبقاء التكليف السابق وإضافة تكليف لهذه النسخة'}],'swap') : null;
+        ? d.select('إذا كان الاسم مكلفاً في اليوم نفسه',assignmentModeOptions,'swap') : null;
       var selectedKey=row[key]||'';
       var addingFloor = rows === sheet.model.floorMonitors && !Array.isArray(row.sourceIndexes);
       var addingReserve = rows === sheet.model.reserveTeachers && !Array.isArray(row.sourceIndexes);
@@ -5052,7 +5085,10 @@
       if(!rows && (name==='inv1Name'||name==='inv2Name')) {
         if (row.sourceSpecialUid) {
           button('إخلاء اسم المراقب مع إبقاء عدد المقاعد',d.actions,function(){
-            remember();row[name]='';row[key]='';delete row.previewAdditionalDutyKey;
+            remember();
+            var clearedKey = String(row[key] || '');
+            row[name]='';row[key]='';delete row.previewAdditionalDutyKey;
+            if (String(row.previewAdminExceptionKey || '') === clearedKey) delete row.previewAdminExceptionKey;
             signatureDraftSyncSpecialCopies(sheets,row);
             panel.hidden=true;render('أُخلي اسم المراقب في المعاينة؛ سيبقى عدد المقاعد كما هو عند الاعتماد.');
           });
@@ -5099,10 +5135,17 @@
           if (person.name === row[name]) person.key = row[key];
           else return d.fail('لتغيير اسم يدوي محفوظ، احذف صفه ثم أضف الاسم الجديد.');
         }
-        var additional=assignmentMode && assignmentMode.value==='additional';
-        var swapped=signatureDraftAssign(sheets,{sheet:sheet,row:row,name:name,key:key},person,assignmentMode ? assignmentMode.value : 'swap');
-        if (swapped && assignmentMode?.value==='move') return 'نُقل الاسم. راجع مقاعد اللجنة السابقة قبل الاعتماد.';
+        var mode=assignmentMode ? assignmentMode.value : 'swap';
+        var additional=mode==='additional';
+        var adminException=mode==='admin-exception';
+        if (adminException && (!/^id:.+/.test(String(person.key || '')) || !person.name))
+          return d.fail('الاستثناء الإداري الشامل يتطلب اختيار معلم مسجل من دليل المدرسة، ولا يقبل اسماً يدوياً أو خانة فارغة.');
+        var swapped=signatureDraftAssign(sheets,{sheet:sheet,row:row,name:name,key:key},person,mode);
+        if (swapped === 'admin-exception-cleared')
+          return 'تم إلغاء الاستثناء الإداري لهذا المعلم في هذه اللجنة.';
+        if (swapped && mode==='move') return 'نُقل الاسم. راجع مقاعد اللجنة السابقة قبل الاعتماد.';
         if(rows&&!rows.includes(row)) rows.push(row);
+        if (adminException) return 'تم اختيار استثناء إداري شامل لهذا المعلم في هذه اللجنة. سيُسجل السبب واللجان المتأثرة عند الاعتماد الرسمي.';
         if(additional)return 'أُضيف التكليف دون تبديل سابق في نسخة الطباعة فقط؛ لم يُعتمد داخل النظام.';
         return swapped?'تم تبديل الاسمين تلقائيًا في اليوم نفسه.':'تم تحديث الاسم في نسخة الطباعة فقط.';
       });
@@ -5153,7 +5196,12 @@
             return;
           }
           sheets.forEach(function(sheet){
-            (sheet.model.rows || []).forEach(function(row){delete row.previewAdditionalDutyKey;});
+            [sheet.model.rows || [],sheet.model.specialRows || []].forEach(function(rows){
+              rows.forEach(function(row){
+                delete row.previewAdditionalDutyKey;
+                delete row.previewAdminExceptionKey;
+              });
+            });
           });
           original = JSON.stringify(sheets);
           draft.officialVersion = Number(result.distributionVersion || draft.officialVersion);

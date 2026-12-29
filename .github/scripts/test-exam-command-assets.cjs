@@ -78,7 +78,7 @@ assert.ok(html.includes('function downloadRenderedPrintAreaPdf(') && !html.inclu
 const stylesheetHref = './exam-command.css?v=20261228-admin-duty-exceptions-2';
 const coreScriptHref = './exam-command-core.js?v=20261214-science-directory-1';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
-const rulesScriptHref = './exam-command-rules.js?v=20261228-admin-duty-exceptions-2';
+const rulesScriptHref = './exam-command-rules.js?v=20261229-general-admin-exception-2';
 const viewerScriptHref = './exam-command-viewer.js?v=20261216-committee-overrides-1';
 const reportsScriptHref = './exam-command-reports.js?v=20261218-grade12-paid-print-1';
 const allocationScriptHref = './exam-command-allocation.js?v=20261219-release-independent-fairness-1';
@@ -96,8 +96,8 @@ const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=2026
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261224-floor-monitor-reserve-checklist-1';
 const reserveManagerScriptHref = './exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1';
 const pdfEngineScriptHref = './assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261229-signature-duties-1';
-const signatureExceptionPlanScriptHref = './exam-command-signature-exception-plan.js?v=20261229-display-identity-1';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261229-general-admin-exception-1';
+const signatureExceptionPlanScriptHref = './exam-command-signature-exception-plan.js?v=20261229-general-admin-exception-2';
 const pdfEngine = fs.readFileSync('assets/vendor/html2pdf.bundle.min.js', 'utf8');
 const pdfEngineLicense = fs.readFileSync('assets/vendor/html2pdf.LICENSE', 'utf8');
 const pdfThirdPartyLicenses = fs.readFileSync('assets/vendor/html2pdf.bundle.min.js.LICENSE.txt', 'utf8');
@@ -125,7 +125,7 @@ assert.ok(officialPrintCenter.includes('if (draft.canShowApproval === true)') &&
   officialPrintCenter.includes('الحفظ الرسمي غير متاح حالياً:') &&
   officialPrintCenter.includes('approvalBlockReason'),
   'The daily signature preview must show the General Admin approval control and explain why it is disabled.');
-assert.ok(officialPrintCenterScriptHref.endsWith('20261229-signature-duties-1') &&
+assert.ok(officialPrintCenterScriptHref.endsWith('20261229-general-admin-exception-1') &&
   officialPrintCenter.includes("root.addEventListener('touchend',dispatchPrintCenterTouch") &&
   officialPrintCenter.includes("root.addEventListener('pointerup'") &&
   officialPrintCenter.includes("if (officialAction) return;") &&
@@ -211,7 +211,7 @@ assert.ok(officialPrintCenter.includes("var pdfEngineUrl = new URL('./assets/ven
   !officialPrintCenter.includes("function writePdfFrameFallback()") &&
   !officialPrintCenter.includes("left:-12000px"),
   'Official PDF rendering must run the local engine against the visible standalone preview document, not a hidden iframe');
-const specialCommitteeScriptHref = './exam-command-special-committee.js?v=20261228-viewer-signature-approval-1';
+const specialCommitteeScriptHref = './exam-command-special-committee.js?v=20261229-general-admin-exception-1';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.match(html, /function recomputeDerivedState\(options = \{\}\)[\s\S]*?skipRecommendationOptimization: options\.skipReleaseOptimization === true/,
@@ -300,10 +300,11 @@ assert.ok(managementView.includes('window.ExamSpecialCommittee?.render?.()') &&
   'Every teacher-directory refresh must immediately refresh the saved special-committee teacher selectors');
 assert.ok(specialCommittee.includes("function planSignaturePreviewChanges") &&
   specialCommittee.includes("function stageSignaturePreviewChanges") &&
-  specialCommittee.includes("validationIssue(teacher,change.event,change.slot,plannedRecords)") &&
+  specialCommittee.includes("validationIssue(teacher,change.event,change.slot,plannedRecords,null,change.adminOverride)") &&
+  specialCommittee.includes("if (adminOverride === true) return ''") &&
   html.includes("specialManager.planSignaturePreviewChanges") &&
   html.includes("specialManager.stageSignaturePreviewChanges"),
-  'Special-committee signature edits must be staged only after the independent duty validator succeeds and inside the shared official approval transaction');
+  'Special-committee signature edits must pass the independent duty validator and may bypass its operational rules only through the explicit per-teacher General Admin approval marker inside the shared official transaction');
 assert.ok(specialCommittee.includes("typeof expectedBaseSignature !== 'string' || !expectedBaseSignature") &&
   specialCommittee.includes("plan.baseSignature !== expectedBaseSignature"),
   'Special-committee staging must require the same non-empty baseline signature produced by the immediately validated plan');
@@ -610,7 +611,7 @@ assert.ok(html.includes('src="' + interactiveEditorScriptHref + '"'),
 assert.ok(sw.includes("'" + interactiveEditorScriptHref + "'") &&
   sw.includes("'" + officialPrintCenterScriptHref + "'"),
   'The Service Worker must precache the exact versioned editor and print assets loaded by Exam Control');
-assert.match(sw, /const CACHE_NAME = 'abudujana-app-v422';/,
+assert.match(sw, /const CACHE_NAME = 'abudujana-app-v425';/,
   'The app-shell cache must advance when versioned Exam Control assets change');
 assert.ok(html.includes('لجنتين أو أكثر في اليوم نفسه') &&
   html.includes('التوزيع الجديد لا يسمح بهذا الاستثناء'),
@@ -729,16 +730,41 @@ const heldPoolPolicy = interactiveEditor.split('const held=')[1]?.split('const s
 assert.ok(heldPoolPolicy.includes('matches(item,false)') &&
   interactiveEditor.includes('const matches=(item,applyAvailabilityFilter=true)'),
   'Temporary-held teachers must stay visible and recoverable even when another same-day duty makes them busy.');
+const floorApprovalGuard = html.split('function getFloorMonitorApprovalViolations')[1]
+  ?.split('function getInteractiveAssignmentApprovalViolations')[0] || '';
 const specialApprovalGuard = html.split('function getInteractiveAssignmentApprovalViolations')[1]
   ?.split('async function approveExamDistributionProposal')[0] || '';
 const specialCandidatePolicy = interactiveEditor.split('function candidateIssue')[1]
   ?.split('function refreshManualSameDayOverrides')[0] || '';
 assert.ok(specialCandidatePolicy.includes('if(specialDuty(teacher,target))') &&
   specialCandidatePolicy.includes("return 'يتعارض توقيت اللجنة مع جلسة اللجنة الخاصة؛ اختر جلسة غير متداخلة.';") &&
-  specialApprovalGuard.includes('if (window.ExamSpecialCommittee?.hasTeacherDutyOnDate?.(') &&
-  !specialApprovalGuard.includes('if (!overridden && window.ExamSpecialCommittee?.hasTeacherDutyOnDate?.(') &&
-  browserTests.includes('General Admin duty override never bypasses a real special-committee time overlap'),
-  'General Admin policy exceptions must never waive a real overlapping special-session interval, and a browser regression must prove it.');
+  specialApprovalGuard.includes('window.ExamSpecialCommittee?.hasTeacherDutyOnDate?.(') &&
+  floorApprovalGuard.includes('allowPageDutyExceptions === true') &&
+  floorApprovalGuard.includes('const hasAdminDutyOverride = (row,teacherId) =>\n        (Array.isArray(row?.adminManualDutyOverrideTeacherIds)') &&
+  floorApprovalGuard.includes('allowPageDutyExceptions === true &&\n          Array.isArray(row?.adminManualSignatureExceptionTeacherIds)') &&
+  floorApprovalGuard.includes('adminManualSignatureExceptionTeacherIds') &&
+  specialApprovalGuard.includes('const hasAdminDutyOverride = (row, teacherId) =>\n        (Array.isArray(row?.adminManualDutyOverrideTeacherIds)') &&
+  specialApprovalGuard.includes('allowPageDutyExceptions === true &&\n          Array.isArray(row?.adminManualSignatureExceptionTeacherIds)') &&
+  specialApprovalGuard.includes('const overridden = hasAdminDutyOverride(committee,teacher.id)') &&
+  specialApprovalGuard.includes('signatureAdminExplicit = allowPageDutyExceptions === true') &&
+  specialApprovalGuard.includes('adminManualSignatureSameDayExceptionTeacherIds') &&
+  specialApprovalGuard.includes('const approvedSignatureOverlap = hasAdminSignatureException(committee,teacher.id)') &&
+  specialApprovalGuard.includes('if (hasSpecialDuty && !approvedSpecialOverlap && !approvedSignatureOverlap)') &&
+  specialApprovalGuard.includes('allowPageDutyExceptions === true') &&
+  specialApprovalGuard.includes('adminManualSignatureExceptionTeacherIds') &&
+  rules.includes('options.allowPageSignatureExceptions === true') &&
+  rules.includes('adminManualSignatureSameDayExceptionTeacherIds') &&
+  rules.includes('adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds') &&
+  payloadValidation.includes('adminManualSignatureSameDayExceptionTeacherIds') &&
+  payloadValidation.includes('adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds') &&
+  payloadValidation.includes('signatureSameDayExceptionTeacherIds') &&
+  payloadValidation.includes('signatureGrade12ExceptionTeacherIds') &&
+  !specialCandidatePolicy.includes('hasAdminApprovedOverlapWithDuty') &&
+  browserTests.includes('General Admin duty override never bypasses a real special-committee time overlap') &&
+  browserTests.includes('daily signature approval General Admin exception approves a special committee overlap and persists its exact scope') &&
+  browserTests.includes('admin-special-page-approved-overlap') &&
+  browserTests.includes('signatureOverrideOutsidePage'),
+  'Only the explicit daily-signature General Admin exception may waive a real special-session overlap; the normal interactive editor and automatic allocator must continue rejecting it.');
 
 const storageSelectionPolicy = interactiveEditor.split('function dayStatus')[1]?.split('function dropMove')[0] || '';
 assert.ok(storageSelectionPolicy.includes('available-special') &&
@@ -1619,7 +1645,7 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v422['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v425['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
 assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v262['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
@@ -2040,7 +2066,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261226-hidden-alerts-i
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v422['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v425['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 

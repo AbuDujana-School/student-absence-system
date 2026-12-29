@@ -63,7 +63,10 @@
     const next = copy(rows);
     const nextMap = new Map(next.map(row => [uidOf(row), row]));
     const affected = new Set(), touched = new Set(), audit = [];
-    const explicit = new Map();
+    const adminOverrideKeys = new Set(), adminExceptionGrade12Teachers = new Set();
+    const adminExceptionCommitteeUids = new Set(), explicit = new Map();
+    const isGrade12Row = row => String(row?.stageId || '').toLowerCase() === 'grade12' ||
+      /الثاني عشر|grade\s*12|\b12\b/i.test(String(row?.grade || ''));
     for (const entry of approveAdditionalDuty) {
       if (!entry || !roster.has(String(entry.teacherId || '')) ||
           !/^\d{4}\/\d{2}\/\d{2}$/.test(String(entry.date || '')) ||
@@ -91,6 +94,12 @@
           !target.inv1Id || (target.requiredCount === 2) !== Boolean(target.inv2Id) ||
           target.inv1Id === target.inv2Id)
         return reject('يجب أن يشغل اللجنة مراقب واحد على الأقل دون مقاعد ناقصة أو مكررة.');
+      const adminExceptionTeacherId = change.adminExceptionTeacherId == null
+        ? '' : String(change.adminExceptionTeacherId);
+      if (adminExceptionTeacherId &&
+          (!roster.has(adminExceptionTeacherId) ||
+            ![target.inv1Id,target.inv2Id].includes(adminExceptionTeacherId)))
+        return reject('الاستثناء الإداري غير مرتبط بمعلم مسجل في أحد مقاعد اللجنة المحددة.');
       if (count !== target.requiredCount && change.confirmSeatCount !== true)
         return reject('يتطلب تعديل عدد المراقبين موافقة صريحة لهذه اللجنة.');
       const originalPeople = new Map(seats.map(slot => [idOf(old[slot]), old[slot]]));
@@ -113,7 +122,8 @@
           person?.externalManual === true ? copy(person) : null;
       }
       if (current.inv1Id === target.inv1Id && current.inv2Id === target.inv2Id &&
-          count === target.requiredCount) return reject('تتضمن الحزمة لجنة دون تغيير.');
+          count === target.requiredCount && !adminExceptionTeacherId)
+        return reject('تتضمن الحزمة لجنة دون تغيير.');
       if (count !== target.requiredCount) {
         // No nationality waiver is granted by reducing or expanding a seat.
         row.dashboardManualOverride = {
@@ -131,7 +141,33 @@
       if (Array.isArray(row.adminManualDutyOverrideTeacherIds))
         row.adminManualDutyOverrideTeacherIds = row.adminManualDutyOverrideTeacherIds
           .filter(id => oldIds.has(String(id)) && newIds.has(String(id)));
-      audit.push({before:current, after:baseline(row, target.requiredCount)});
+      if (Array.isArray(row.adminManualSignatureExceptionTeacherIds))
+        row.adminManualSignatureExceptionTeacherIds = row.adminManualSignatureExceptionTeacherIds
+          .filter(id => oldIds.has(String(id)) && newIds.has(String(id)));
+      if (Array.isArray(row.adminManualSignatureSameDayExceptionTeacherIds))
+        row.adminManualSignatureSameDayExceptionTeacherIds = row.adminManualSignatureSameDayExceptionTeacherIds
+          .filter(id => newIds.has(String(id)));
+      if (Array.isArray(row.adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds))
+        row.adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds =
+          row.adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds.filter(id => newIds.has(String(id)));
+      if (Array.isArray(row.adminManualSameDayAssignmentOverrideTeacherIds))
+        row.adminManualSameDayAssignmentOverrideTeacherIds = row.adminManualSameDayAssignmentOverrideTeacherIds
+          .filter(id => newIds.has(String(id)));
+      if (Array.isArray(row.adminManualGrade12MultiCommitteeOverrideTeacherIds))
+        row.adminManualGrade12MultiCommitteeOverrideTeacherIds = row.adminManualGrade12MultiCommitteeOverrideTeacherIds
+          .filter(id => newIds.has(String(id)));
+      if (adminExceptionTeacherId) {
+        // A daily-signature exception is kept in its own marker family.
+        // Do not reuse the legacy manual-editor waiver fields.
+        row.adminManualSignatureExceptionTeacherIds = [...new Set([
+          ...(row.adminManualSignatureExceptionTeacherIds || []), adminExceptionTeacherId
+        ])];
+        adminOverrideKeys.add(JSON.stringify([adminExceptionTeacherId,dayOf(row)]));
+        if (isGrade12Row(row)) adminExceptionGrade12Teachers.add(adminExceptionTeacherId);
+        adminExceptionCommitteeUids.add(uid);
+      }
+      audit.push({before:current, after:baseline(row, target.requiredCount),
+        adminExceptionTeacherId:adminExceptionTeacherId || null});
     }
 
     // External IDs belong to seats. A second ID must not conceal a duplicate
@@ -170,50 +206,110 @@
         group.push(row);
         groups.set(key, group);
       }
-      if (Array.isArray(row.manualSameDayAssignmentOverrideTeacherIds)) {
-        const kept = row.manualSameDayAssignmentOverrideTeacherIds
-          .filter(id => !affected.has(groupKey(String(id), row)));
-        if (kept.length !== row.manualSameDayAssignmentOverrideTeacherIds.length)
-          row.manualSameDayAssignmentOverrideTeacherIds = kept;
+      for (const field of ['manualSameDayAssignmentOverrideTeacherIds',
+        'adminManualSignatureSameDayExceptionTeacherIds']) {
+        if (!Array.isArray(row[field])) continue;
+        const kept = row[field].filter(id => !affected.has(groupKey(String(id), row)));
+        if (kept.length !== row[field].length) {
+          row[field] = kept;
+          if (field === 'adminManualSignatureSameDayExceptionTeacherIds') {
+            touched.add(uidOf(row));
+            adminExceptionCommitteeUids.add(uidOf(row));
+          }
+        }
       }
     }
     const usedExplicit = new Set(), markerRows = new Set();
     for (const [key, list] of groups) {
       if (list.length < 2) continue;
       const [id] = JSON.parse(key);
-      if (!roster.has(id) || list.some(row => !MULTI_PERIOD_EXCEPTION_STAGES.has(String(row.stageId)) || !validTime(row)) ||
+      const previous = previousGroups.get(key) || [];
+      const previousUids = new Set(previous.map(uidOf));
+      // A previously approved group may shrink (or stay unchanged), but must
+      // never expand to a new committee without explicit approval.
+      const preservedSignature = previous.length >= list.length &&
+        list.every(row => previousUids.has(uidOf(row))) &&
+        previous.every(row => row.adminManualSignatureSameDayExceptionTeacherIds?.includes(id));
+      const adminAuthorized = adminOverrideKeys.has(key) || preservedSignature;
+      if (!roster.has(id) ||
+          list.some(row => !validTime(row) ||
+            (!adminAuthorized && !MULTI_PERIOD_EXCEPTION_STAGES.has(String(row.stageId)))) ||
           new Set(list.map(uidOf)).size !== list.length)
-        return reject('تعدد التكليفات يتطلب لجاناً مختلفة ضمن النطاق وأوقاتاً معتمدة.');
+        return reject('تعدد التكليفات يتطلب هويات لجان وأوقاتاً معتمدة.');
       const sorted = list.slice().sort((a,b) => a.startMin-b.startMin);
       let end = -1;
       for (const row of sorted) {
-        if (row.startMin < end) return reject('تعارض زمني لا يمكن تجاوزه باستثناء.');
+        if (row.startMin < end && !adminAuthorized)
+          return reject('تعارض زمني لا يمكن تجاوزه دون اختيار الاستثناء الإداري الشامل.');
         end = row.endMin;
       }
       // Existing accepted group may stay only if membership is unchanged.
       // Any new group must name every committee explicitly.
-      const previous = previousGroups.get(key) || [];
-      const previousUids = new Set(previous.map(uidOf));
       const alreadyApproved = previous.length === list.length &&
         list.every(row => previousUids.has(uidOf(row))) &&
         previous.every(row => row.manualSameDayAssignmentOverrideTeacherIds?.includes(id));
       const authorized = explicit.get(key);
       if (authorized && (authorized.size !== list.length || !list.every(row => authorized.has(uidOf(row)))))
         return reject('نطاق استثناء تعدد الفترات لا يطابق اللجان الفعلية.');
-      if (!alreadyApproved && !authorized)
+      if (!alreadyApproved && !authorized && !adminAuthorized)
         return reject('يتطلب تكليف المعلم بأكثر من لجنة في اليوم نفسه استثناءً صريحاً.');
       if (authorized) usedExplicit.add(key);
       for (const row of list) {
-        row.manualSameDayAssignmentOverrideTeacherIds = [...new Set([
-          ...(row.manualSameDayAssignmentOverrideTeacherIds || []), id
-        ])];
+        if (adminAuthorized) {
+          // Only the daily-signature approval validator recognizes this marker.
+          // It grants same-day multiplicity for this exact group, not a general
+          // manual-editor or allocator override.
+          row.adminManualSignatureSameDayExceptionTeacherIds = [...new Set([
+            ...(row.adminManualSignatureSameDayExceptionTeacherIds || []), id
+          ])];
+          adminExceptionCommitteeUids.add(uidOf(row));
+          if (!touched.has(uidOf(row))) {
+            const original = rowMap.get(uidOf(row));
+            if (original) audit.push({
+              before:baseline(original,requiredCount(original)),
+              after:baseline(row,row.dashboardManualOverride?.requiredMonitorCount || requiredCount(row)),
+              adminExceptionTeacherId:id,
+              exceptionScope:'same-day'
+            });
+          }
+          touched.add(uidOf(row));
+        } else {
+          row.manualSameDayAssignmentOverrideTeacherIds = [...new Set([
+            ...(row.manualSameDayAssignmentOverrideTeacherIds || []), id
+          ])];
+        }
         markerRows.add(uidOf(row));
+      }
+    }
+    // Grade 12 remains a paid one-off allocation by default. A General Admin
+    // may explicitly override that rule for the selected teacher, scoped to
+    // the exact Grade 12 committees where that teacher is actually assigned.
+    for (const id of adminExceptionGrade12Teachers) {
+      const grade12Rows = next.filter(row => isGrade12Row(row) && members(row).includes(id));
+      if (grade12Rows.length < 2) continue;
+      for (const row of grade12Rows) {
+        row.adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds = [...new Set([
+          ...(row.adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds || []), id
+        ])];
+        const uid = uidOf(row);
+        adminExceptionCommitteeUids.add(uid);
+        if (!touched.has(uid)) {
+          const original = rowMap.get(uid);
+          if (original) audit.push({
+            before:baseline(original,requiredCount(original)),
+            after:baseline(row,row.dashboardManualOverride?.requiredMonitorCount || requiredCount(row)),
+            adminExceptionTeacherId:id,
+            exceptionScope:'grade12-multiple-committees'
+          });
+        }
+        touched.add(uid);
       }
     }
     if (usedExplicit.size !== explicit.size)
       return reject('يوجد استثناء غير مرتبط بتكليف فعلي في الحزمة.');
     return {ok:true, rows:next, beforeVersion:expectedVersion, reason:note,
-      changedCommitteeUids:[...touched], exceptionCommitteeUids:[...markerRows], audit};
+      changedCommitteeUids:[...touched], exceptionCommitteeUids:[...markerRows],
+      adminExceptionCommitteeUids:[...adminExceptionCommitteeUids], audit};
   }
   // Translate the editable print projection into stable, scoped operations.
   // This first stage intentionally rejects unsupported modifications instead
@@ -282,10 +378,25 @@
         const first = editedId('inv1'), second = editedId('inv2');
         if (first===null || second===null)
           return reject('لا يمكن اعتماد اسم يدوي دون ربطه بهوية مراقب معتمدة.');
-        if (first===oldFirst && second===oldSecond && result.requiredMonitorCount===count) continue;
+        const exceptionKey = String(result.previewAdminExceptionKey || '');
+        let adminExceptionTeacherId = '';
+        if (exceptionKey) {
+          const exceptionSlot = exceptionKey === result.inv1Key ? 'inv1' :
+            exceptionKey === result.inv2Key ? 'inv2' : '';
+          const exceptionName = exceptionSlot === 'inv1' ? result.inv1Name :
+            exceptionSlot === 'inv2' ? result.inv2Name : '';
+          const exceptionId = exceptionSlot ? identity(exceptionKey,exceptionName,oldPeople) : null;
+          if (!exceptionId || !roster.has(exceptionId) ||
+              ![first,second].includes(exceptionId))
+            return reject('اختر المعلم من أحد مقاعد اللجنة نفسها لتفعيل الاستثناء الإداري الشامل.');
+          adminExceptionTeacherId = exceptionId;
+        }
+        if (first===oldFirst && second===oldSecond &&
+            result.requiredMonitorCount===count && !adminExceptionTeacherId) continue;
         changes.push({before:baseline(official,count),
           after:{...external,inv1Id:first,inv2Id:second,requiredCount:result.requiredMonitorCount},
-          confirmSeatCount:result.requiredMonitorCount!==count});
+          confirmSeatCount:result.requiredMonitorCount!==count,
+          ...(adminExceptionTeacherId ? {adminExceptionTeacherId} : {})});
       }
     }
     // An empty committee change set is valid here because reserve/floor
@@ -350,7 +461,9 @@
       const room = {...source,uid:item.uid,committeeNum:number,emergencyParentNumber:source.committeeNum,
         committeeLabel:'لجنة طارئة '+number+' ('+(source.classLabel || source.grade || source.stageId)+')'};
       for (const key of ['inv1','inv2','inv1Id','inv2Id','inv1Manual','inv2Manual','dashboardManualOverride',
-        'manualSameDayAssignmentOverrideTeacherIds','adminManualDutyOverrideTeacherIds']) delete room[key];
+        'manualSameDayAssignmentOverrideTeacherIds','adminManualDutyOverrideTeacherIds',
+        'adminManualSignatureExceptionTeacherIds','adminManualSignatureSameDayExceptionTeacherIds',
+        'adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds']) delete room[key];
       result.push(room);
     }
     return result;

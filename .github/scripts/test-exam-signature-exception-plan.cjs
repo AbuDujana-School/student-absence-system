@@ -131,6 +131,54 @@ test('Grade 12 ordinary seat changes are supported without adding a paid multi-p
     teachers.pop();
   }
 });
+test('General Admin full exception allows overlapping same-day assignment but waives only the selected committee rules',()=>{
+  const rows=fixtures();
+  rows[2].startMin=590;
+  rows[2].periodId='1';
+  const selected={...change(rows[2],'a','f'),adminExceptionTeacherId:'a'};
+  const result=build(rows,[selected]);
+  assert.equal(result.ok,true);
+  assert.deepEqual(result.rows[2].adminManualDutyOverrideTeacherIds || [],[]);
+  assert.deepEqual(result.rows[2].adminManualSignatureExceptionTeacherIds,['a']);
+  assert.deepEqual(result.rows[0].adminManualSignatureExceptionTeacherIds || [],[]);
+  assert.deepEqual(result.rows[0].adminManualDutyOverrideTeacherIds || [],[]);
+  assert.deepEqual(result.rows[0].adminManualSameDayAssignmentOverrideTeacherIds || [],[]);
+  assert.deepEqual(result.rows[2].adminManualSameDayAssignmentOverrideTeacherIds || [],[]);
+  assert.deepEqual(result.rows[0].adminManualSignatureSameDayExceptionTeacherIds,['a']);
+  assert.deepEqual(result.rows[2].adminManualSignatureSameDayExceptionTeacherIds,['a']);
+  assert.ok(result.adminExceptionCommitteeUids.includes('15'));
+  assert.ok(result.adminExceptionCommitteeUids.includes('7'));
+  assert.ok(result.audit.some(item=>item.adminExceptionTeacherId==='a'));
+});
+test('Grade 12 multi-committee waiver requires an explicit exception on a Grade 12 committee',()=>{
+  const rows=fixtures();
+  rows[0].stageId='grade12';
+  rows[2].stageId='grade12';
+  rows[2].date='2026/12/29';
+  rows[2].inv1=p('a');
+  const result=build(rows,[{...change(rows[0],'a','b'),adminExceptionTeacherId:'a'}]);
+  assert.equal(result.ok,true);
+  assert.deepEqual(result.rows[0].adminManualGrade12MultiCommitteeOverrideTeacherIds || [],[]);
+  assert.deepEqual(result.rows[2].adminManualGrade12MultiCommitteeOverrideTeacherIds || [],[]);
+  assert.deepEqual(result.rows[0].adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds,['a']);
+  assert.deepEqual(result.rows[2].adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds,['a']);
+});
+test('a non-Grade-12 exception never silently waives the paid Grade 12 one-committee rule',()=>{
+  const rows=fixtures();
+  rows[2].stageId='grade12';
+  rows[2].date='2026/12/29';
+  rows[2].inv1=p('a');
+  rows[3].stageId='grade12';
+  rows[3].date='2026/12/30';
+  rows[3].inv1=p('a');
+  const result=build(rows,[{...change(rows[0],'a','b'),adminExceptionTeacherId:'a'}]);
+  assert.equal(result.ok,true);
+  assert.deepEqual(result.rows[2].adminManualGrade12MultiCommitteeOverrideTeacherIds || [],[]);
+  assert.deepEqual(result.rows[3].adminManualGrade12MultiCommitteeOverrideTeacherIds || [],[]);
+  assert.deepEqual(result.rows[2].adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds || [],[]);
+  assert.deepEqual(result.rows[3].adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds || [],[]);
+});
+
 test('existing external may remain but cannot be assigned by arbitrary typed identity',()=>{
   const rows=fixtures();
   rows[0].inv1={id:'external:fixture',name:'External',externalManual:true,externalScope:'committee-seat'};
@@ -420,4 +468,21 @@ test('daily signature ledger planner adds registered and manual support duties, 
   const ineligible=structuredClone(after);
   ineligible[0].model.floorMonitors[0]={name:'Demo A',key:'id:a',periodId,subjectKey,sourceIndexes:[]};
   assert.equal(plan(ineligible).ok,false);
+});
+
+test('daily signature full exception survives unrelated edits and clears a dissolved group',()=>{
+  const rows=fixtures();
+  const approved=build(rows,[{...change(rows[1],'a','d'),adminExceptionTeacherId:'a'}]);
+  assert.equal(approved.ok,true,approved.reason);
+  assert.deepEqual(approved.rows[0].adminManualSignatureSameDayExceptionTeacherIds,['a']);
+  assert.deepEqual(approved.rows[1].adminManualSignatureSameDayExceptionTeacherIds,['a']);
+  const unrelated=build(approved.rows,[change(approved.rows[0],'a','c')]);
+  assert.equal(unrelated.ok,true,unrelated.reason);
+  assert.deepEqual(unrelated.rows[0].adminManualSignatureSameDayExceptionTeacherIds,['a']);
+  assert.deepEqual(unrelated.rows[1].adminManualSignatureSameDayExceptionTeacherIds,['a']);
+  const dissolved=build(unrelated.rows,[change(unrelated.rows[1],'b','d')]);
+  assert.equal(dissolved.ok,true,dissolved.reason);
+  assert.deepEqual(dissolved.rows[0].adminManualSignatureSameDayExceptionTeacherIds,[]);
+  assert.deepEqual(dissolved.rows[1].adminManualSignatureSameDayExceptionTeacherIds,[]);
+  assert.ok(dissolved.changedCommitteeUids.includes('7'));
 });

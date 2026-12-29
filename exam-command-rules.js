@@ -281,6 +281,8 @@ function getActiveCommittees() {
     .map(item => [String(item.uid), item]));
   const applySavedCommitteeOverrides = item => {
     const saved = savedByUid.get(String(item?.uid || ''));
+    const savedTeacherIds = [saved?.inv1Id,saved?.inv2Id,saved?.inv1?.id,saved?.inv2?.id]
+      .filter(Boolean).map(String);
     const source = saved?.dashboardManualOverride;
     const dashboardManualOverride = source && [1,2].includes(Number(source.requiredMonitorCount))
       ? {
@@ -296,6 +298,30 @@ function getActiveCommittees() {
         : [],
       manualCorrectionAfternoonOverrideTeacherIds:Array.isArray(saved?.manualCorrectionAfternoonOverrideTeacherIds)
         ? [...new Set(saved.manualCorrectionAfternoonOverrideTeacherIds.map(String).filter(Boolean))]
+        : [],
+      adminManualDutyOverrideTeacherIds:Array.isArray(saved?.adminManualDutyOverrideTeacherIds)
+        ? [...new Set(saved.adminManualDutyOverrideTeacherIds.map(String).filter(id =>
+            savedTeacherIds.includes(String(id))))]
+        : [],
+      adminManualSignatureExceptionTeacherIds:Array.isArray(saved?.adminManualSignatureExceptionTeacherIds)
+        ? [...new Set(saved.adminManualSignatureExceptionTeacherIds.map(String).filter(id =>
+            savedTeacherIds.includes(String(id))))]
+        : [],
+      adminManualSignatureSameDayExceptionTeacherIds:Array.isArray(saved?.adminManualSignatureSameDayExceptionTeacherIds)
+        ? [...new Set(saved.adminManualSignatureSameDayExceptionTeacherIds.map(String).filter(id =>
+            savedTeacherIds.includes(String(id))))]
+        : [],
+      adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds:Array.isArray(saved?.adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds)
+        ? [...new Set(saved.adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds.map(String).filter(id =>
+            savedTeacherIds.includes(String(id))))]
+        : [],
+      adminManualSameDayAssignmentOverrideTeacherIds:Array.isArray(saved?.adminManualSameDayAssignmentOverrideTeacherIds)
+        ? [...new Set(saved.adminManualSameDayAssignmentOverrideTeacherIds.map(String).filter(id =>
+            savedTeacherIds.includes(String(id))))]
+        : [],
+      adminManualGrade12MultiCommitteeOverrideTeacherIds:Array.isArray(saved?.adminManualGrade12MultiCommitteeOverrideTeacherIds)
+        ? [...new Set(saved.adminManualGrade12MultiCommitteeOverrideTeacherIds.map(String).filter(id =>
+            savedTeacherIds.includes(String(id))))]
         : [],
       requiredMonitorCount:getRequiredMonitorCount({ ...item, dashboardManualOverride })
     };
@@ -2186,8 +2212,15 @@ const ConstraintValidator = {
         return;
       }
       const hasAdminDutyOverride = (row, teacherId) =>
-        Array.isArray(row?.adminManualDutyOverrideTeacherIds) &&
-        row.adminManualDutyOverrideTeacherIds.map(String).includes(String(teacherId || ''));
+        (Array.isArray(row?.adminManualDutyOverrideTeacherIds) &&
+          row.adminManualDutyOverrideTeacherIds.map(String).includes(String(teacherId || ''))) ||
+        (options.allowPageSignatureExceptions === true &&
+          Array.isArray(row?.adminManualSignatureExceptionTeacherIds) &&
+          row.adminManualSignatureExceptionTeacherIds.map(String).includes(String(teacherId || '')));
+      const hasPageSignatureException = (row, teacherId) =>
+        options.allowPageSignatureExceptions === true &&
+        Array.isArray(row?.adminManualSignatureExceptionTeacherIds) &&
+        row.adminManualSignatureExceptionTeacherIds.map(String).includes(String(teacherId || ''));
       if (requiredNationality && c.inv1.externalManual !== true &&
           !hasAdminDutyOverride(c,c.inv1.id) &&
           (c.inv1.nat !== requiredNationality || c.inv1.nationalityNeedsReview === true)) {
@@ -2246,23 +2279,31 @@ const ConstraintValidator = {
         warnings.push(`تحتاج جنسية أحد مراقبي اللجنة إلى تأكيد قبل اعتماد اختلاطها: ${c.committeeLabel}`);
       }
       [c.inv1, c.inv2].filter(Boolean).filter(inv => inv.externalManual !== true).forEach(inv => {
-        if (options.enforceCoreScope === true) {
+        if (options.enforceCoreScope === true && !hasPageSignatureException(c,inv.id)) {
           if (!teacherCanMonitorExamStage(inv, c.stageId || c.grade)) {
             violations.push('بيانات أحد المراقبين غير موجودة في دليل المدرسة.');
           }
+          const hasSpecialCommitteeDuty =
+            isTeacherAssignedToSpecialCommitteeOnDate(inv.id, c.date, c);
+          const approvedSpecialCommitteeOverlap =
+            window.ExamSpecialCommittee?.hasAdminApprovedOverlapWithDuty?.(
+              String(inv.id),c.date,c
+            ) === true;
           if (isCoreTeacherUnavailableOnDate(inv, c.date, c) ||
-              isTeacherAssignedToSpecialCommitteeOnDate(inv.id, c.date, c)) {
+              (hasSpecialCommitteeDuty && !approvedSpecialCommitteeOverlap)) {
             violations.push('المعلم ' + inv.name + ' مخصص للثاني عشر أو مكلف فيه في اليوم نفسه.');
           }
         }
-        if (!['عماني', 'وافد'].includes(inv.nat) || inv.nationalityNeedsReview === true) {
-          requiresReview.push(`تأكيد جنسية ${inv.name} في ${c.committeeLabel}`);
-        }
-        const hasExplicitSubjectClassification = !!getTeacherDirectorySubjectClassification(inv.subject);
-        if ((inv.classificationNeedsReview === true && !hasExplicitSubjectClassification) ||
-            !inv.subject || String(inv.subject).includes('غير محدد') ||
-            String(inv.subject).includes('يلزم تحديد التخصص')) {
-          requiresReview.push(`تأكيد تخصص ${inv.name} في ${c.committeeLabel}`);
+        if (!hasPageSignatureException(c,inv.id)) {
+          if (!['عماني', 'وافد'].includes(inv.nat) || inv.nationalityNeedsReview === true) {
+            requiresReview.push(`تأكيد جنسية ${inv.name} في ${c.committeeLabel}`);
+          }
+          const hasExplicitSubjectClassification = !!getTeacherDirectorySubjectClassification(inv.subject);
+          if ((inv.classificationNeedsReview === true && !hasExplicitSubjectClassification) ||
+              !inv.subject || String(inv.subject).includes('غير محدد') ||
+              String(inv.subject).includes('يلزم تحديد التخصص')) {
+            requiresReview.push(`تأكيد تخصص ${inv.name} في ${c.committeeLabel}`);
+          }
         }
         if (!hasAdminDutyOverride(c,inv.id)) {
           if (this.isSubjectConflict(inv, c)) violations.push(`تعارض تخصص (${inv.name}) في ${c.committeeLabel}`);
@@ -2286,6 +2327,11 @@ const ConstraintValidator = {
         Array.isArray(item.manualSameDayAssignmentOverrideTeacherIds) &&
         item.manualSameDayAssignmentOverrideTeacherIds.map(String).includes(String(teacherId))
       );
+      const explicitlySignatureApproved = options.allowPageSignatureExceptions === true &&
+        list.every(item =>
+          Array.isArray(item.adminManualSignatureSameDayExceptionTeacherIds) &&
+          item.adminManualSignatureSameDayExceptionTeacherIds.map(String).includes(String(teacherId))
+        );
       const intervals = list.map(item => ({ start:Number(item.startMin), end:Number(item.endMin) }))
         .sort((a,b) => a.start-b.start || a.end-b.end);
       const hasReliableIntervals = intervals.every(item =>
@@ -2300,7 +2346,9 @@ const ConstraintValidator = {
         furthestEnd = Math.max(furthestEnd, item.end);
       });
       const distinctCommitteeCount = new Set(list.map(item => String(item.uid || ''))).size;
-      if (!explicitlyMarked || distinctCommitteeCount !== list.length || overlaps) {
+      if ((!explicitlyMarked && !explicitlySignatureApproved) ||
+          distinctCommitteeCount !== list.length || !hasReliableIntervals ||
+          (overlaps && !explicitlySignatureApproved)) {
         violations.push(`ممنوع تكليف المعلم بأكثر من لجنة في اليوم نفسه أو في فترتين متداخلتين: ${list[0].date}`);
       }
     });
@@ -2308,16 +2356,26 @@ const ConstraintValidator = {
     // Grade 12 is a paid one-off duty: each directory teacher may receive
     // at most one Grade 12 committee assignment across the entire exam period.
     const grade12ByTeacher = new Map();
+    const grade12RowsByTeacher = new Map();
     committees.filter(isGrade12CommitteeRecord).forEach(committee => {
       [committee.inv1, committee.inv2].filter(inv => inv && inv.externalManual !== true).forEach(inv => {
         const id = String(inv.id || '');
         if (!id) return;
         if (!grade12ByTeacher.has(id)) grade12ByTeacher.set(id, new Set());
         grade12ByTeacher.get(id).add(String(committee.uid));
+        const rows = grade12RowsByTeacher.get(id) || [];
+        rows.push(committee);
+        grade12RowsByTeacher.set(id, rows);
       });
     });
     grade12ByTeacher.forEach((committeeIds, teacherId) => {
-      if (committeeIds.size > 1) {
+      const rows = grade12RowsByTeacher.get(teacherId) || [];
+      const explicitlySignatureApproved = options.allowPageSignatureExceptions === true &&
+        rows.length > 1 && rows.every(row =>
+          Array.isArray(row.adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds) &&
+          row.adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds.map(String).includes(String(teacherId))
+        );
+      if (committeeIds.size > 1 && !explicitlySignatureApproved) {
         const teacher = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]
           .find(item => String(item.id) === teacherId);
         violations.push(`لا يجوز تكليف المعلم ${teacher?.name || teacherId} بأكثر من لجنة واحدة في الصف الثاني عشر طوال فترة الاختبارات.`);

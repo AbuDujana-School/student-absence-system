@@ -229,7 +229,14 @@
         inv2Name: current.monitorCount === 2
           ? (teacherLookup.get(String(item.inv2Id || ''))?.name || String(item.inv2ExternalName || '').trim()) : '',
         inv1Manual: item.inv1Manual === true,
-        inv2Manual: current.monitorCount === 2 && item.inv2Manual === true
+        inv2Manual: current.monitorCount === 2 && item.inv2Manual === true,
+        ...(Array.isArray(item.adminManualDutyOverrideTeacherIds)
+          ? (() => {
+              const ids = [...new Set(item.adminManualDutyOverrideTeacherIds.map(String).filter(id =>
+                [item.inv1Id,item.inv2Id].map(String).includes(String(id))))];
+              return ids.length ? {adminManualDutyOverrideTeacherIds:ids} : {};
+            })()
+          : {})
       };
     });
 
@@ -614,11 +621,21 @@
     return duties.some(record => record.uid !== event.uid && dutyIntervalsOverlap(event, record));
   }
 
-  function validationIssue(teacher, event, slot, records, validationContext = null) {
+  function validationIssue(teacher, event, slot, records, validationContext = null, adminOverride = false) {
     if (!teacher) return 'اختر معلماً من دليل المدرسة.';
     const teacherId = String(teacher.id || '');
     const date = dayKey(event?.date);
     if (!teacherId || !date) return 'بيانات المعلم أو موعد اللجنة غير مكتملة.';
+    const otherSlot = slot === 'inv1' ? 'inv2Id' : 'inv1Id';
+    const currentRecord = (Array.isArray(records) ? records : []).find(record =>
+      String(record?.uid || '') === String(event?.uid || '')
+    );
+    if (currentRecord && String(currentRecord[otherSlot] || '') === teacherId)
+      return 'لا يمكن إسناد المراقب نفسه إلى المقعدين.';
+    // The daily-signature General Admin exception bypasses this special
+    // committee's operational eligibility checks only for this teacher/event.
+    // Teacher identity, event identity, and the two-seat distinctness check remain.
+    if (adminOverride === true) return ''; 
     if (hasExcuse(teacher, date)) return 'المعلم لديه استثناء أو إعفاء مسجل في هذا اليوم.';
     const regularConflict = validationContext
       ? hasRegularDutyConflictForProposal(teacherId, event, validationContext)
@@ -660,10 +677,6 @@
         [...new Set(incompatibleNationalities)].join(' أو ') + '.';
     }
 
-    const otherSlot = slot === 'inv1' ? 'inv2Id' : 'inv1Id';
-    if (records.find(record => record.uid === event.uid)?.[otherSlot] === teacherId) {
-      return 'لا يمكن إسناد المراقب نفسه إلى المقعدين.';
-    }
     return '';
   }
 
@@ -699,6 +712,26 @@
     return candidateDuty
       ? records.some(record => dutyIntervalsOverlap(candidateDuty, record))
       : true;
+  }
+
+  function hasAdminApprovedOverlapWithDuty(teacherId, date, candidateDuty = null) {
+    const id = String(teacherId || '');
+    const normalizedDate = dayKey(date);
+    if (!id || !normalizedDate || !config().enabled) return false;
+    const related = activeRecords().filter(record =>
+      dayKey(record.date) === normalizedDate &&
+      [record.inv1Id,record.inv2Id].map(String).includes(id) &&
+      (!candidateDuty || dutyIntervalsOverlap(candidateDuty, record))
+    );
+    if (!related.length) return false;
+    // Every matching overlapping special session must carry the administrator's
+    // marker. One approved session can never hide a second, unapproved conflict.
+    // The marker is used only during the linked approval check; allocators and
+    // availability lists continue to see all special duties as occupied.
+    return related.every(record =>
+      Array.isArray(record.adminManualDutyOverrideTeacherIds) &&
+      record.adminManualDutyOverrideTeacherIds.map(String).includes(id)
+    );
   }
 
   function notify(message, tone) {
@@ -868,7 +901,7 @@
             (before.specialStageIds || []).map(String).join('|')) {
         return reject('تغير مصدر اللجنة الخاصة منذ فتح المعاينة؛ أغلق الكشف وافتح نسخة حديثة.');
       }
-      const displayFields = ['inv1Name','inv1Key','inv2Name','inv2Key'];
+      const displayFields = ['inv1Name','inv1Key','inv2Name','inv2Key','previewAdminExceptionKey'];
       if (afterCopies.some(row => displayFields.some(key => !same(row[key],after[key])))) {
         return reject('اختلفت نسخ اللجنة الخاصة المكررة داخل كشف التوقيع؛ وحّد التعديل ثم أعد المحاولة.');
       }
@@ -880,7 +913,12 @@
         const afterName = String(after[nameField] || '');
         const beforeKey = String(before[keyField] || '');
         const afterKey = String(after[keyField] || '');
-        if (beforeName === afterName && beforeKey === afterKey) continue;
+        const beforeOverrideKey = String(before.previewAdminExceptionKey || '');
+        const afterOverrideKey = String(after.previewAdminExceptionKey || '');
+        const adminOverride = !!afterKey && afterOverrideKey === afterKey &&
+          /^id:.+/.test(afterOverrideKey);
+        if (beforeName === afterName && beforeKey === afterKey &&
+            beforeOverrideKey === afterOverrideKey) continue;
 
         let nextId = '', nextTeacher = null;
         if (!afterKey && !afterName) {
@@ -894,7 +932,10 @@
           nextId = String(teacher.id);
           nextTeacher = teacher;
         }
-        slotChanges.push({uid,slot,nextId,nextTeacher,event});
+        slotChanges.push({
+          uid,slot,nextId,nextTeacher,event,adminOverride,
+          clearAdminOverride:beforeOverrideKey !== afterOverrideKey && !adminOverride
+        });
       }
     }
 
@@ -917,9 +958,19 @@
         assignmentByUid.set(change.uid,index);
       }
       const item = next.assignments[index];
+      const previousId = String(item[change.slot + 'Id'] || '');
       item[change.slot + 'Id'] = change.nextId;
       item[change.slot + 'Manual'] = !!change.nextTeacher;
       delete item[change.slot + 'ExternalName'];
+      const overrideIds = new Set((Array.isArray(item.adminManualDutyOverrideTeacherIds)
+        ? item.adminManualDutyOverrideTeacherIds : []).map(String));
+      if (change.adminOverride && change.nextId) overrideIds.add(String(change.nextId));
+      else if (previousId && (previousId !== String(change.nextId || '') || change.clearAdminOverride))
+        overrideIds.delete(previousId);
+      const scopedOverrideIds = [...overrideIds].filter(id =>
+        [item.inv1Id,item.inv2Id].map(String).includes(String(id)));
+      if (scopedOverrideIds.length) item.adminManualDutyOverrideTeacherIds = scopedOverrideIds;
+      else delete item.adminManualDutyOverrideTeacherIds;
       changed.push(change.uid + ':' + change.slot);
     }
 
@@ -930,7 +981,7 @@
     for (const change of slotChanges) {
       if (!change.nextId) continue;
       const teacher = change.nextTeacher;
-      const issue = validationIssue(teacher,change.event,change.slot,plannedRecords);
+      const issue = validationIssue(teacher,change.event,change.slot,plannedRecords,null,change.adminOverride);
       if (issue) {
         return reject(teacher.name + ': ' + issue);
       }
@@ -938,6 +989,11 @@
     return {
       ok:true,changed:true,changedSeatCount:slotChanges.length,
       changedUids:[...new Set(slotChanges.map(item=>item.uid))],
+      adminExceptionUids:[...new Set(slotChanges.filter(item=>item.adminOverride).map(item=>item.uid))],
+      adminExceptionTeacherIds:[...new Set(slotChanges.filter(item=>item.adminOverride && item.nextId)
+        .map(item=>item.nextId))],
+      adminExceptions:slotChanges.filter(item=>item.adminOverride && item.nextId)
+        .map(item=>({uid:item.uid,teacherId:item.nextId})),
       baseSignature,baseConfig:current,nextConfig:next
     };
   }
@@ -1365,6 +1421,7 @@
     getPrintRecords,
     augmentTeacherStats,
     hasTeacherDutyOnDate,
+    hasAdminApprovedOverlapWithDuty,
     planSignaturePreviewChanges,
     stageSignaturePreviewChanges,
     buildEventsForTest: buildEvents,

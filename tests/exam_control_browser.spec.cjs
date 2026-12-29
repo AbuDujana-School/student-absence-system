@@ -21934,6 +21934,20 @@ test("General Admin duty override never bypasses a real special-committee time o
     const overlapping = getInteractiveAssignmentApprovalViolations(
       [makeCommittee("admin-special-overlap",690,750)],
       getActiveCommittees(),
+      {},
+      true
+    );
+    const explicitlyApprovedOverlapRow = makeCommittee("admin-special-page-approved-overlap",690,750);
+    explicitlyApprovedOverlapRow.adminManualSignatureExceptionTeacherIds = [teacherId];
+    const explicitlyApprovedOverlap = getInteractiveAssignmentApprovalViolations(
+      [explicitlyApprovedOverlapRow],
+      getActiveCommittees(),
+      {},
+      true
+    );
+    const signatureOverrideOutsidePage = getInteractiveAssignmentApprovalViolations(
+      [explicitlyApprovedOverlapRow],
+      getActiveCommittees(),
       {}
     );
 
@@ -21976,11 +21990,19 @@ test("General Admin duty override never bypasses a real special-committee time o
       {}
     );
 
+    // Unsupported legacy marker names cannot grant an overlapping group exception.
+    nestedRows.forEach(row=>{row.adminManualSameDayAssignmentOverrideTeacherIds=[teacherId];});
+    const unsupportedLegacyOverlap = getInteractiveAssignmentApprovalViolations(nestedRows,[],{},true);
+    const unsupportedLegacySchedule = ConstraintValidator.validateSchedule(nestedRows,{}, {allowPageSignatureExceptions:true});
     return {
+      unsupportedLegacyOverlap,
+      unsupportedLegacySchedule:unsupportedLegacySchedule.violations,
       specialRecordPresent: window.ExamSpecialCommittee.getPrintRecords()
         .some(record => record.date === "2026/12/20" && record.inv1?.id === teacherId),
       separate,
       overlapping,
+      explicitlyApprovedOverlap,
+      signatureOverrideOutsidePage,
       stageEligibilityViolations,
       specialtyViolations,
       nestedOverlapViolations
@@ -21990,9 +22012,13 @@ test("General Admin duty override never bypasses a real special-committee time o
   expect(result.specialRecordPresent).toBe(true);
   expect(result.separate).toEqual([]);
   expect(result.overlapping.join(" ")).toContain("لديه تكليف في اللجنة الخاصة");
+  expect(result.explicitlyApprovedOverlap).toEqual([]);
+  expect(result.signatureOverrideOutsidePage.join(" ")).toContain("لديه تكليف في اللجنة الخاصة");
   expect(result.stageEligibilityViolations.join(" ")).toContain("غير مؤهل للمرحلة");
   expect(result.specialtyViolations.join(" ")).toContain("تعارض تخصص");
   expect(result.nestedOverlapViolations.join(" ")).toContain("أكثر من لجنة");
+  expect(result.unsupportedLegacyOverlap.join(" ")).toContain("أكثر من لجنة");
+  expect(result.unsupportedLegacySchedule.join(" ")).toContain("أكثر من لجنة");
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
@@ -27706,6 +27732,277 @@ test(eligible ? "daily signature preview can approve an ordinary committee chang
 
 }
 
+test("daily signature approval General Admin exception approves foreign sole monitor and overlapping same-day duties only when explicitly selected", async ({page}) => {
+  test.setTimeout(120000);
+  const payload = buildDutySwapFixture();
+  payload.examStages.push({
+    id:"grade10",label:"عاشر",sections:1,committeeNumbers:[2],sortOrder:10,tone:"grade10"
+  });
+  payload.examSchedule[0].subject = "الرياضيات";
+  payload.examSchedule[0].subjKeys = ["الرياضيات"];
+  const foreignTeacher = payload.teachers.expat.find(teacher=>teacher.id==="duty-swap-teacher-10");
+  foreignTeacher.subject = "الرياضيات";
+  foreignTeacher.directoryGroup = "math";
+  foreignTeacher.classificationNeedsReview = false;
+  payload.examSchedule[1].stageId = "grade10";
+  payload.examSchedule[1].grade = "عاشر";
+  payload.examSchedule[1].date = "2026/12/20";
+  payload.examSchedule[1].day = "الأحد";
+  payload.monitorCountByStageDate = {
+    "grade9|2026/12/20":1,
+    "grade10|2026/12/20":1
+  };
+  payload.monitorNationalityByStageDate = { "grade9|2026/12/20":"عماني" };
+  payload.distributionDirty = false;
+  payload.assignments = [
+    { uid:"duty-day-one_c1", inv1Id:"duty-swap-teacher-1", inv2Id:null },
+    { uid:"duty-day-two_c2", inv1Id:"duty-swap-teacher-10", inv2Id:null }
+  ];
+  const calls = await openExam(page,{
+    role:"admin",payload,workspaceMode:false,url:APP_URL + "?mode=viewer"
+  });
+  await expectExamBootComplete(page);
+  const beforeVersion = await page.evaluate(() => Number(state.distributionVersion || 0));
+  const savesBefore = calls.filter(call=>call.action==="save_state").length;
+
+  await page.locator("#exam-viewer-print-center-button").click();
+  await expect(page.locator("#modal-print-center")).toBeVisible();
+  await page.locator("#official-print-date-mode").selectOption("single");
+  await page.evaluate(() => window.ExamOfficialPrintCenter.refreshDateOptions());
+  await page.locator('[data-wa-date="2026/12/20"]').click();
+  const popupPromise = page.waitForEvent("popup");
+  await page.locator('[data-official-preview-kind="signature"]').click();
+  const popup = await popupPromise;
+  const slot = popup.locator('[data-sig-field="committee1"][data-sig-sheet="0"][data-sig-index="0"]');
+  await expect(slot).toHaveText("معلم تبديل 1");
+  await slot.click();
+
+  const editor = popup.locator("#signature-editor");
+  await editor.locator("select[size]").selectOption("id:duty-swap-teacher-10");
+  await editor.locator("label").filter({hasText:"إذا كان الاسم مكلفاً في اليوم نفسه"})
+    .locator("select").selectOption("admin-exception");
+  await editor.getByRole("button",{name:"تطبيق",exact:true}).click();
+  await expect(slot).toHaveText("معلم تبديل 10");
+
+  popup.on("dialog",async dialog=>{
+    if(dialog.type()==="prompt") await dialog.accept("استثناء إداري شامل: اعتماد معلم وافد مع الإبقاء على تكليفه المتداخل في اليوم نفسه");
+    else if(dialog.type()==="confirm") await dialog.accept();
+    else await dialog.dismiss();
+  });
+  const approveButton = popup.locator("#signature-approve-official");
+  await expect(approveButton).toBeVisible();
+  await approveButton.click();
+  await expect(popup.locator("#signature-edit-status"))
+    .toContainText("تم الاعتماد رسمياً",{timeout:30000});
+
+  const result = await page.evaluate(() => {
+    const first = state.assignments.find(item=>item.uid==="duty-day-one_c1");
+    const second = state.assignments.find(item=>item.uid==="duty-day-two_c2");
+    const id = "duty-swap-teacher-10";
+    const includes = (row,key) => Array.isArray(row?.[key]) && row[key].map(String).includes(id);
+    return {
+      version:Number(state.distributionVersion || 0),
+      firstTeacher:first?.inv1?.id || first?.inv1Id || null,
+      secondTeacher:second?.inv1?.id || second?.inv1Id || null,
+      firstCount:first?.dashboardManualOverride?.requiredMonitorCount || null,
+      firstLegacyDutyOverride:includes(first,"adminManualDutyOverrideTeacherIds"),
+      secondLegacyDutyOverride:includes(second,"adminManualDutyOverrideTeacherIds"),
+      firstSignatureException:includes(first,"adminManualSignatureExceptionTeacherIds"),
+      secondSignatureException:includes(second,"adminManualSignatureExceptionTeacherIds"),
+      firstLegacySameDayOverride:includes(first,"adminManualSameDayAssignmentOverrideTeacherIds"),
+      secondLegacySameDayOverride:includes(second,"adminManualSameDayAssignmentOverrideTeacherIds"),
+      firstSignatureSameDayException:includes(first,"adminManualSignatureSameDayExceptionTeacherIds"),
+      secondSignatureSameDayException:includes(second,"adminManualSignatureSameDayExceptionTeacherIds"),
+      firstLegacyManualSameDayMarker:includes(first,"manualSameDayAssignmentOverrideTeacherIds"),
+      secondLegacyManualSameDayMarker:includes(second,"manualSameDayAssignmentOverrideTeacherIds"),
+      originalSubjectConflict:ConstraintValidator.isSubjectConflict(
+        state.teachers.expat.find(teacher=>teacher.id===id),first
+      ),
+      auditReasonIncluded:state.auditLog.some(item=>
+        String(item.details || "").includes("استثناء إداري شامل") &&
+        String(item.details || "").includes("معلم تبديل 10")
+      ),
+      validationOk:ConstraintValidator.validateSchedule(
+        state.assignments,state.releaseMap || {},{allowPageSignatureExceptions:true}
+      ).ok === true
+    };
+  });
+  expect(result.version).toBeGreaterThan(beforeVersion);
+  expect(result.firstTeacher).toBe("duty-swap-teacher-10");
+  expect(result.secondTeacher).toBe("duty-swap-teacher-10");
+  expect(result.firstLegacyDutyOverride).toBe(false);
+  expect(result.secondLegacyDutyOverride).toBe(false);
+  expect(result.firstSignatureException).toBe(true);
+  expect(result.secondSignatureException).toBe(false);
+  // The second committee receives only the dedicated same-day group marker;
+  // it does not inherit the broad committee-specific eligibility waiver.
+  expect(result.firstLegacySameDayOverride).toBe(false);
+  expect(result.secondLegacySameDayOverride).toBe(false);
+  expect(result.firstSignatureSameDayException).toBe(true);
+  expect(result.secondSignatureSameDayException).toBe(true);
+  expect(result.firstLegacyManualSameDayMarker).toBe(false);
+  expect(result.secondLegacyManualSameDayMarker).toBe(false);
+  expect(result.originalSubjectConflict).toBe(true);
+  expect(result.auditReasonIncluded).toBe(true);
+  expect(result.validationOk).toBe(true);
+  expect(calls.filter(call=>call.action==="save_state").length).toBeGreaterThan(savesBefore);
+
+  const committedEnvelope = calls.filter(call=>call.action==="save_state").at(-1)?.payload;
+  // Exercise the actual server payload validator, not only the mocked response.
+  const {validExamPayload} = await import("../supabase/functions/exam-control/payload-validation.ts");
+  expect(validExamPayload(committedEnvelope)).toBe(true);
+  const committedOfficial = committedEnvelope?.schemaVersion === 8
+    ? committedEnvelope.officialSnapshot : committedEnvelope;
+  const savedFirst = committedOfficial?.assignments?.find(item=>item.uid==="duty-day-one_c1");
+  const savedSecond = committedOfficial?.assignments?.find(item=>item.uid==="duty-day-two_c2");
+  expect(savedFirst?.adminManualDutyOverrideTeacherIds || []).not.toContain("duty-swap-teacher-10");
+  expect(savedFirst?.adminManualSignatureExceptionTeacherIds).toContain("duty-swap-teacher-10");
+  expect(savedSecond?.adminManualSignatureExceptionTeacherIds || []).not.toContain("duty-swap-teacher-10");
+  expect(savedFirst?.adminManualSignatureSameDayExceptionTeacherIds).toContain("duty-swap-teacher-10");
+  expect(savedSecond?.adminManualSignatureSameDayExceptionTeacherIds).toContain("duty-swap-teacher-10");
+  expect(savedSecond?.adminManualSameDayAssignmentOverrideTeacherIds || []).not.toContain("duty-swap-teacher-10");
+
+  await popup.close();
+  const refreshedPopupPromise = page.waitForEvent("popup");
+  await page.locator('[data-official-preview-kind="signature"]').click();
+  const refreshedPopup = await refreshedPopupPromise;
+  await expect(refreshedPopup.locator('[data-sig-field="committee1"][data-sig-sheet="0"][data-sig-index="0"]'))
+    .toHaveText("معلم تبديل 10");
+  await refreshedPopup.close();
+
+  await page.reload();
+  await expectExamBootComplete(page);
+  const rehydrated = await page.evaluate(() => {
+    const active = getActiveCommittees();
+    const firstActive = active.find(item=>item.uid==="duty-day-one_c1");
+    const secondActive = active.find(item=>item.uid==="duty-day-two_c2");
+    const first = state.assignments.find(item=>item.uid==="duty-day-one_c1");
+    const id = "duty-swap-teacher-10";
+    const includes = (row,key) => Array.isArray(row?.[key]) && row[key].map(String).includes(id);
+    return {
+      firstTeacher:first?.inv1?.id || null,
+      activeFirstSignatureException:includes(firstActive,"adminManualSignatureExceptionTeacherIds"),
+      activeSecondSignatureSameDayException:includes(secondActive,"adminManualSignatureSameDayExceptionTeacherIds"),
+      savedFirstLegacyDutyOverride:includes(first,"adminManualDutyOverrideTeacherIds"),
+      savedFirstSignatureException:includes(first,"adminManualSignatureExceptionTeacherIds"),
+      savedSecondSignatureException:includes(state.assignments.find(item=>item.uid==="duty-day-two_c2"),
+        "adminManualSignatureExceptionTeacherIds"),
+      savedFirstSignatureSameDayException:includes(first,"adminManualSignatureSameDayExceptionTeacherIds"),
+      savedSecondSignatureSameDayException:includes(state.assignments.find(item=>item.uid==="duty-day-two_c2"),
+        "adminManualSignatureSameDayExceptionTeacherIds"),
+      savedSecondLegacySameDayOverride:includes(state.assignments.find(item=>item.uid==="duty-day-two_c2"),
+        "adminManualSameDayAssignmentOverrideTeacherIds"),
+      validation:ConstraintValidator.validateSchedule(state.assignments,state.releaseMap || {},{
+        enforceCoreScope:true,allowPageSignatureExceptions:true
+      }).ok
+    };
+  });
+  expect(rehydrated.firstTeacher).toBe("duty-swap-teacher-10");
+  expect(rehydrated.activeFirstSignatureException).toBe(true);
+  expect(rehydrated.activeSecondSignatureSameDayException).toBe(true);
+  expect(rehydrated.savedFirstLegacyDutyOverride).toBe(false);
+  expect(rehydrated.savedFirstSignatureException).toBe(true);
+  expect(rehydrated.savedSecondSignatureException).toBe(false);
+  expect(rehydrated.savedFirstSignatureSameDayException).toBe(true);
+  expect(rehydrated.savedSecondSignatureSameDayException).toBe(true);
+  expect(rehydrated.savedSecondLegacySameDayOverride).toBe(false);
+  expect(rehydrated.validation).toBe(true);
+});
+
+test("daily signature preview lets General Admin change a committee between one and two monitors", async ({page}) => {
+  test.setTimeout(120000);
+  const payload = buildDutySwapFixture();
+  payload.monitorCountByStageDate = { "grade9|2026/12/20":1 };
+  payload.monitorNationalityByStageDate = { "grade9|2026/12/20":"عماني" };
+  payload.distributionDirty = false;
+  payload.assignments = [
+    {uid:"duty-day-one_c1",inv1Id:"duty-swap-teacher-1",inv2Id:null},
+    {uid:"duty-day-two_c1",inv1Id:"duty-swap-teacher-3",inv2Id:null}
+  ];
+  const calls = await openExam(page,{role:"admin",payload,workspaceMode:false,url:APP_URL + "?mode=viewer"});
+  await expectExamBootComplete(page);
+  const versionBefore = await page.evaluate(()=>Number(state.distributionVersion || 0));
+  const savesBefore = calls.filter(call=>call.action==="save_state").length;
+  await page.locator("#exam-viewer-print-center-button").click();
+  await expect(page.locator("#modal-print-center")).toBeVisible();
+  await page.locator("#official-print-date-mode").selectOption("single");
+  await page.evaluate(()=>window.ExamOfficialPrintCenter.refreshDateOptions());
+  await page.locator('[data-wa-date="2026/12/20"]').click();
+
+  const firstPopupPromise = page.waitForEvent("popup");
+  await page.locator('[data-official-preview-kind="signature"]').click();
+  const firstPopup = await firstPopupPromise;
+  const committee = firstPopup.locator('td.sig-committee[data-sig-field="committee"][data-sig-sheet="0"][data-sig-index="0"]');
+  await committee.click();
+  const editor = firstPopup.locator("#signature-editor");
+  await editor.getByLabel("عدد المراقبين").selectOption("2");
+  await editor.getByRole("button",{name:"تطبيق",exact:true}).click();
+  const secondSeat = firstPopup.locator('[data-sig-field="committee2"][data-sig-sheet="0"][data-sig-index="0"]');
+  await expect(secondSeat).toBeVisible();
+  await secondSeat.click();
+  await editor.locator("select[size]").selectOption("id:duty-swap-teacher-2");
+  await editor.getByRole("button",{name:"تطبيق",exact:true}).click();
+  await expect(secondSeat).toHaveText("معلم تبديل 2");
+
+  firstPopup.on("dialog",async dialog=>{
+    if(dialog.type()==="prompt") await dialog.accept("اعتماد استثناء عدد المراقبين من مراقب واحد إلى مراقبين");
+    else if(dialog.type()==="confirm") await dialog.accept();
+    else await dialog.dismiss();
+  });
+  await firstPopup.locator("#signature-approve-official").click();
+  await expect(firstPopup.locator("#signature-edit-status"))
+    .toContainText("تم الاعتماد رسمياً",{timeout:30000});
+  const afterTwo = await page.evaluate(()=>{
+    const row=state.assignments.find(item=>item.uid==="duty-day-one_c1");
+    return {
+      count:row?.dashboardManualOverride?.requiredMonitorCount || getRequiredMonitorCount(row),
+      first:row?.inv1?.id || row?.inv1Id || null,
+      second:row?.inv2?.id || row?.inv2Id || null,
+      valid:state.lastValidation?.ok === true
+    };
+  });
+  expect(afterTwo).toMatchObject({
+    count:2,first:"duty-swap-teacher-1",second:"duty-swap-teacher-2",valid:true
+  });
+  expect(calls.filter(call=>call.action==="save_state").length).toBeGreaterThan(savesBefore);
+  await firstPopup.close();
+
+  const secondPopupPromise = page.waitForEvent("popup");
+  await page.locator('[data-official-preview-kind="signature"]').click();
+  const secondPopup = await secondPopupPromise;
+  const committeeAgain = secondPopup.locator('td.sig-committee[data-sig-field="committee"][data-sig-sheet="0"][data-sig-index="0"]');
+  await committeeAgain.click();
+  const editorAgain = secondPopup.locator("#signature-editor");
+  await editorAgain.getByLabel("عدد المراقبين").selectOption("1");
+  await editorAgain.getByRole("button",{name:"تطبيق",exact:true}).click();
+  await expect(secondPopup.locator('[data-sig-field="committee2"][data-sig-sheet="0"][data-sig-index="0"]'))
+    .toHaveCount(0);
+
+  secondPopup.on("dialog",async dialog=>{
+    if(dialog.type()==="prompt") await dialog.accept("اعتماد استثناء عدد المراقبين من مراقبين إلى مراقب واحد");
+    else if(dialog.type()==="confirm") await dialog.accept();
+    else await dialog.dismiss();
+  });
+  await secondPopup.locator("#signature-approve-official").click();
+  await expect(secondPopup.locator("#signature-edit-status"))
+    .toContainText("تم الاعتماد رسمياً",{timeout:30000});
+  const afterOne = await page.evaluate(()=>{
+    const row=state.assignments.find(item=>item.uid==="duty-day-one_c1");
+    return {
+      count:row?.dashboardManualOverride?.requiredMonitorCount || getRequiredMonitorCount(row),
+      first:row?.inv1?.id || row?.inv1Id || null,
+      second:row?.inv2?.id || row?.inv2Id || null,
+      valid:state.lastValidation?.ok === true,
+      version:Number(state.distributionVersion || 0)
+    };
+  });
+  expect(afterOne).toMatchObject({
+    count:1,first:"duty-swap-teacher-1",second:null,valid:true
+  });
+  expect(afterOne.version).toBeGreaterThan(versionBefore + 1);
+  await secondPopup.close();
+});
+
 test("daily signature preview atomically approves special-committee seat edits and updates linked reporting", async ({page}) => {
   test.setTimeout(120000);
   const payload = buildDutySwapFixture();
@@ -27991,6 +28288,85 @@ test("daily signature approval rejects a special-committee teacher who still has
   expect(after.assignedId).toBe(before.assignedId);
   expect(after.activeMode).toBe("edit");
   await popup.close();
+});
+
+test("daily signature approval General Admin exception approves a special committee overlap and persists its exact scope", async ({page}) => {
+  test.setTimeout(120000);
+  const payload = buildDutySwapFixture();
+  payload.monitorCountByStageDate = { "grade9|2026/12/20":1, "grade9|2026/12/21":1 };
+  payload.monitorNationalityByStageDate = {};
+  payload.distributionDirty = false;
+  payload.assignments = [
+    {uid:"duty-day-one_c1",inv1Id:"duty-swap-teacher-1",inv2Id:null},
+    {uid:"duty-day-two_c1",inv1Id:"duty-swap-teacher-3",inv2Id:null}
+  ];
+  payload.specialCommittee = {
+    enabled:true,monitorCount:1,stageIds:["grade9"],
+    assignments:[{
+      uid:"special_20261220_grade9_480_600",
+      date:"2026/12/20",day:"الأحد",start:"08:00",end:"10:00",
+      startMin:480,endMin:600,actualMinutes:120,hours:2,
+      segments:[{startMin:480,endMin:600,start:"08:00",end:"10:00"}],
+      periodId:"special-session",stageIds:["grade9"],
+      inv1Id:"duty-swap-teacher-6",inv2Id:"",
+      inv1Manual:true,inv2Manual:false
+    }]
+  };
+  const calls = await openExam(page,{role:"admin",payload,workspaceMode:false});
+  await expectExamBootComplete(page);
+  const before = await page.evaluate(()=>Number(state.distributionVersion || 0));
+
+  await page.locator("#btn-print-menu").click();
+  await page.locator("#official-print-date-mode").selectOption("single");
+  await page.evaluate(()=>window.ExamOfficialPrintCenter.refreshDateOptions());
+  await page.locator('[data-wa-date="2026/12/20"]').click();
+  const popupPromise = page.waitForEvent("popup");
+  await page.locator('[data-official-preview-kind="signature"]').click();
+  const popup = await popupPromise;
+  const specialSlot = popup.locator('[data-sig-field="special1"][data-sig-sheet="0"][data-sig-index="0"]');
+  await specialSlot.click();
+  const editor = popup.locator("#signature-editor");
+  await editor.locator("select[size]").selectOption("id:duty-swap-teacher-1");
+  await editor.locator("label").filter({hasText:"إذا كان الاسم مكلفاً في اليوم نفسه"})
+    .locator("select").selectOption("admin-exception");
+  await editor.getByRole("button",{name:"تطبيق",exact:true}).click();
+  await expect(specialSlot).toHaveText("معلم تبديل 1");
+
+  popup.on("dialog",async dialog=>{
+    if(dialog.type()==="prompt") await dialog.accept("استثناء إداري شامل للجنة الخاصة مع تعارض زمني مع لجنة عادية");
+    else if(dialog.type()==="confirm") await dialog.accept();
+    else await dialog.dismiss();
+  });
+  await popup.locator("#signature-approve-official").click();
+  await expect(popup.locator("#signature-edit-status"))
+    .toContainText("تم الاعتماد رسمياً",{timeout:30000});
+
+  const result = await page.evaluate(()=>{
+    const item=state.specialCommittee.assignments.find(row=>row.uid==="special_20261220_grade9_480_600");
+    const id="duty-swap-teacher-1";
+    return {
+      version:Number(state.distributionVersion || 0),
+      assignedId:item?.inv1Id || "",
+      exceptionIds:item?.adminManualDutyOverrideTeacherIds || [],
+      coreStillAssigned:state.assignments.some(row=>row.inv1?.id===id || row.inv2?.id===id),
+      audit:state.auditLog.some(row=>String(row.details || "").includes("استثناءات اللجنة الخاصة") &&
+        String(row.details || "").includes("معلم تبديل 1"))
+    };
+  });
+  expect(result.version).toBeGreaterThan(before);
+  expect(result.assignedId).toBe("duty-swap-teacher-1");
+  expect(result.exceptionIds).toContain("duty-swap-teacher-1");
+  expect(result.coreStillAssigned).toBe(true);
+  expect(result.audit).toBe(true);
+  expect(calls.filter(call=>call.action==="save_state").length).toBeGreaterThan(0);
+  await popup.close();
+  await page.reload();
+  await expectExamBootComplete(page);
+  const reloaded = await page.evaluate(()=>{
+    const item=state.specialCommittee.assignments.find(row=>row.uid==="special_20261220_grade9_480_600");
+    return item?.adminManualDutyOverrideTeacherIds || [];
+  });
+  expect(reloaded).toContain("duty-swap-teacher-1");
 });
 
 test("daily signature preview atomically approves reserve and floor-monitor ledger-only replacements", async ({page}) => {
