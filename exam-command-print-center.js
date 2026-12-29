@@ -4858,6 +4858,7 @@
         assignmentMode !== 'admin-exception') {
       if (String(slot.row.previewAdminExceptionKey || '') === String(previous.key || '')) {
         delete slot.row.previewAdminExceptionKey;
+        signatureDraftSyncSpecialCopies(sheets,slot.row);
         return 'admin-exception-cleared';
       }
       return false;
