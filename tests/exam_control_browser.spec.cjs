@@ -4380,8 +4380,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       signatureOmitsGrade12OnlyReserve: !signatureWithReserve.includes("معلم ثاني عشر حصري"),
       signatureOmitsLegacyReserveTitle: !signatureWithReserve.includes("معلمو الاحتياط"),
       signatureOmitsLegacyReserveNamesProperty: !Object.hasOwn(signatureWithReserveModel, "reserveNames"),
-      matrixHasNoLegacyReserve: !matrixWithReserve.includes("om-reserve-cell") &&
-        !Object.hasOwn(matrixWithReserveModel.duties.get("id:official-print-12-only|2026/12/20") || {}, "reserve"),
+      matrixHasSavedReserve: matrixWithReserve.includes("om-reserve-indicator") &&
+        matrixWithReserveModel.duties.get("id:official-print-12-only|2026/12/20")?.reserve === true,
       matrixHasFirstPeriod: matrix.includes('<td class="om-day-cell om-assigned-cell om-ref-committee-cell">'),
       matrixGrade9FirstPeriod: matrixModel.duties.get("id:official-print-1|2026/12/20")?.assignments.some(item => item.stageId === "grade9" && item.periodMark === "x1") === true,
       matrixGrade9SecondPeriod: matrixModel.duties.get("id:official-print-5|2026/12/20")?.assignments.some(item => item.stageId === "grade9" && item.periodMark === "x2") === true,
@@ -4881,7 +4881,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.matrixHasGrayDuty).toBe(true);
   expect(result.matrixHasReadableFloorMonitor).toBe(true);
   expect(result.matrixHasNoReserveStyles).toBe(true);
-  expect(result.matrixHasNoLegacyReserve).toBe(true);
+  expect(result.matrixHasSavedReserve).toBe(true);
   expect({
     savedReserve:result.signatureIncludesSavedReserve,
     unapprovedSuggestionExcluded:result.signatureOmitsUnapprovedReserveSuggestion,
@@ -8059,7 +8059,7 @@ test("all populated official reports download PDF files on a mobile viewport", a
     expect(frameCapture.htmlLength, kind).toBeGreaterThan(100);
     expect(frameCapture.textLength, kind).toBeGreaterThan(0);
     expect(frameCapture.marginArrayRealmMatches, kind).toBe(true);
-    if (kind === "signature") expect(frameCapture.marginValues, kind).toEqual([9,10,9,10]);
+    if (kind === "signature") expect(frameCapture.marginValues, kind).toEqual([7,10,7,10]);
     if (kind === "matrix" || kind === "hours") {
       const fit = frameCapture.pdfFit;
       expect(fit, kind + " must record its PDF page-fit geometry").not.toBeNull();
@@ -28776,6 +28776,11 @@ for (const persists of [true]) {
     ];
     const calls=await openExam(page,{role:"admin",payload,workspaceMode:false,url:APP_URL+"?mode=viewer",acknowledgeWithoutOfficialCommit:!persists});
     await expectExamBootComplete(page);
+    const scheduleBefore=await page.evaluate(()=>{
+      const p=window.ExamOfficialPrintCenter,d="2026/12/20";
+      return {timetable:p.timetableModel([d]),summary:p.summaryModel([d]),
+        roster:state.teachers.omani.length+state.teachers.expat.length};
+    });
     async function openDaily() {
       await page.locator("#exam-viewer-print-center-button").click();
       await page.locator("#official-print-date-mode").selectOption("single");
@@ -28855,6 +28860,125 @@ for (const persists of [true]) {
       reserve:window.ExamReserveManagerAPI.getContext().canOpen,
       floor:window.ExamFloorMonitorManagerAPI.getContext().canOpen
     }))).toEqual({reserve:false,floor:false});
+    // Rebuild every relevant reporting projection from the reloaded official payload.
+    const reports=await page.evaluate(()=>{
+      const p=window.ExamOfficialPrintCenter,d="2026/12/20",id=n=>"duty-swap-teacher-"+n;
+      const norm=x=>String(x||"").replace(/\s+/g," ").trim();
+      const matrix=p.matrixModel([d]),hours=p.hoursModel("combined",[d]);
+      const duty=(model,n)=>model.duties.get("id:"+id(n)+"|"+d);
+      const uids=(m,n,k)=>(duty(m,n)?.[k]||[]).map(x=>x.uid);
+      const whatsapp=p.whatsappDailyModel(d).find(x=>x.date===d),period=whatsapp.periods.find(x=>String(x.id)==="1");
+      const parser=new DOMParser(), matrixDoc=parser.parseFromString(p.matrixHtml([d]),"text/html");
+      const comprehensive=parser.parseFromString(p.comprehensiveReportHtml([d]),"text/html");
+      const teacherRow=name=>Array.from(matrixDoc.querySelectorAll(".om-reference-row")).find(row=>norm(row.querySelector(".om-teacher")?.textContent)===name);
+      return {
+        matrix:[uids(matrix,1,"assignments"),uids(matrix,3,"assignments")],
+        hours:[uids(hours,1,"entries"),uids(hours,3,"entries")],
+        reserve:!!duty(matrix,6)?.reserve,floor:!!duty(matrix,7)?.floorMonitor,
+        matrixReserveMarker:!!teacherRow("معلم تبديل 6")?.querySelector(".om-reserve-indicator"),
+        matrixReserveNotFloor:!teacherRow("معلم تبديل 6")?.querySelector(".om-floor-indicator"),
+        externalReserve:matrixDoc.querySelector(".om-reserve-appendix")?.textContent.includes("احتياط خارجي تجريبي"),
+        externalInDirectory:matrix.roster.some(x=>/خارجي تجريبي/.test(x.name)) || hours.roster.some(x=>/خارجي تجريبي/.test(x.name)),
+        dutyFlags:{reserve:duty(hours,6)?.reserve,floor:duty(hours,7)?.floorMonitor},
+        totals:[1,3,6,7].map(n=>{const t=hours.roster.find(x=>x.id===id(n));return [t?.actualMinutes,t?.actualDutyCount]}),
+        roster:state.teachers.omani.length+state.teachers.expat.length,
+        whatsapp:p.whatsappDailyMessage(d),
+        whatsappCommittees:period.committeeDetails.map(x=>[x.uid,x.monitors.map(y=>norm(y.name))]),
+        comprehensiveRows:[...comprehensive.querySelectorAll(".cr-row")].map(e=>[norm(e.querySelector(".cr-number")?.textContent),norm(e.querySelector(".cr-monitors")?.textContent)]),
+        comprehensiveReserve:comprehensive.querySelector(".cr-reserve-table")?.textContent,
+        comprehensiveFloor:comprehensive.querySelector(".cr-floor-table")?.textContent,
+        timetable:p.timetableModel([d]),summary:p.summaryModel([d])
+      };
+    });
+    expect(reports.matrix).toEqual([["duty-day-one_c2"],["duty-day-one_c1"]]);
+    expect(reports.hours).toEqual(reports.matrix);
+    expect(reports).toMatchObject({reserve:true,floor:true,matrixReserveMarker:true,matrixReserveNotFloor:true,
+      externalReserve:true,externalInDirectory:false,dutyFlags:{reserve:true,floor:true},
+      totals:[[120,1],[120,1],[0,0],[0,0]],roster:scheduleBefore.roster});
+    expect(reports.whatsappCommittees).toEqual([["duty-day-one_c1",["معلم تبديل 3"]],[ "duty-day-one_c2",["معلم تبديل 1"]]]);
+    for(const name of ["معلم تبديل 6","معلم تبديل 7","احتياط خارجي تجريبي","مراقب دور خارجي تجريبي"]) expect(reports.whatsapp).toContain(name);
+    expect(reports.comprehensiveRows).toEqual([["لجنة رقم 1","معلم تبديل 3غير مطلوب"],["لجنة رقم 2","معلم تبديل 1غير مطلوب"]]);
+    for(const name of ["معلم تبديل 6","احتياط خارجي تجريبي"]) expect(reports.comprehensiveReserve).toContain(name);
+    for(const name of ["معلم تبديل 7","مراقب دور خارجي تجريبي"]) expect(reports.comprehensiveFloor).toContain(name);
+    expect(reports.timetable).toEqual(scheduleBefore.timetable);
+    expect(reports.summary).toEqual(scheduleBefore.summary);
+    // A new manager session loads the same mocked server payload, not the viewer cache.
+    const adminContext=await page.context().browser().newContext({serviceWorkers:"block"});
+    try {
+      const adminPage=await adminContext.newPage();
+      await openExam(adminPage,{role:"admin",payload:structuredClone(calls.latestCloudPayload()),workspaceMode:false});
+      await expectExamBootComplete(adminPage);
+      const stats=await adminPage.evaluate(()=>{
+        const ids=[1,3,6,7].map(n=>"duty-swap-teacher-"+n);
+        return state.coreTeacherStats.filter(x=>ids.includes(x.id)).map(x=>({id:x.id,hours:x.hours,days:x.daysSet.size,slots:x.slots.map(y=>y.uid)})).sort((a,b)=>a.id.localeCompare(b.id));
+      });
+      expect(stats).toEqual([
+        {id:"duty-swap-teacher-1",hours:2,days:1,slots:["duty-day-one_c2"]},
+        {id:"duty-swap-teacher-3",hours:2,days:1,slots:["duty-day-one_c1"]},
+        {id:"duty-swap-teacher-6",hours:0,days:0,slots:[]},
+        {id:"duty-swap-teacher-7",hours:0,days:0,slots:[]}
+      ]);
+    } finally { await adminContext.close(); }
+    const beforePdf=await reopened.locator(".os-page").count();
+    const pdfPromise=page.waitForEvent("download",{timeout:60000});
+    await reopened.locator("#official-preview-download").click();
+    const pdf=await pdfPromise;
+    const pdfBytes=fs.readFileSync(await pdf.path());
+    expect(pdfBytes.subarray(0,4).toString("ascii")).toBe("%PDF");
+    expect([...pdfBytes.toString("latin1").matchAll(/\/Type\s*\/Page(?!s)\b/g)]).toHaveLength(beforePdf);
+    await pdf.saveAs(test.info().outputPath("reopened-signature-no-blank.pdf"));
     await reopened.close();
+    const wordPromise=page.waitForEvent("download",{timeout:30000});
+    await page.locator('[data-official-word-kind="signature"]').click();
+    const word=await wordPromise;
+    const xml=fs.readFileSync(await word.path()).toString("utf8");
+    for(const name of ["معلم تبديل 1","معلم تبديل 3","معلم تبديل 6","معلم تبديل 7","احتياط خارجي تجريبي","مراقب دور خارجي تجريبي"]) expect(xml).toContain(name);
+    for(const kind of ["timetable","matrix","hours","summary","comprehensive"]){
+      const report=await openOfficialPreviewPopup(page,kind);
+      const root=report.locator("#official-exam-print-root");
+      if(kind==="matrix"){
+        await expect(root.locator(".om-reserve-indicator").first()).toBeVisible();
+        await expect(root.locator(".om-reserve-appendix")).toContainText("احتياط خارجي تجريبي");
+      } else if(kind==="hours"){
+        await expect(root.locator(".oh-reserve-monitor").first()).toBeVisible();
+        await expect(root.locator(".oh-floor-monitor").first()).toBeVisible();
+      } else if(kind==="comprehensive"){
+        await expect(root.locator(".cr-reserve-table")).toContainText("احتياط خارجي تجريبي");
+        await expect(root.locator(".cr-floor-table")).toContainText("مراقب دور خارجي تجريبي");
+      }
+      await report.close();
+    }
   });
 }
+
+test("reserve report projection retains active periods and external names without inflating directory rows",async ({page})=>{
+  const payload=buildDutySwapFixture();
+  payload.distributionDirty=false;
+  payload.assignments=[
+    {uid:"duty-day-one_c1",inv1Id:"duty-swap-teacher-1",inv2Id:null},
+    {uid:"duty-day-two_c1",inv1Id:"duty-swap-teacher-3",inv2Id:null}
+  ];
+  payload.reserveTeacherAssignments=[
+    {date:"2026/12/20",periodId:"1",teacherId:"duty-swap-teacher-6",displayName:"معلم تبديل 6"},
+    {date:"2026/12/21",periodId:"1",teacherId:"duty-swap-teacher-7",displayName:"معلم تبديل 7"},
+    ...Array.from({length:21},(_,i)=>({date:"2026/12/20",periodId:"1",teacherId:"manual-reserve:sample-"+i,displayName:"احتياط خارجي "+i,manualOnly:true})),
+    {date:"2026/12/20",periodId:"2",teacherId:"manual-reserve:orphan",displayName:"احتياط فترة غير موجودة",manualOnly:true}
+  ];
+  await openExam(page,{role:"admin",payload,workspaceMode:false});
+  await expectExamBootComplete(page);
+  const result=await page.evaluate(()=>{
+    const p=window.ExamOfficialPrintCenter,d="2026/12/20";
+    const matrix=p.matrixModel([d]),parser=new DOMParser();
+    const matrixDoc=parser.parseFromString(p.matrixHtml([d]),"text/html");
+    const report=parser.parseFromString(p.comprehensiveReportHtml([d]),"text/html");
+    return {external:matrix.externalReserves.map(x=>x.name),matrixAppendix:matrixDoc.querySelectorAll(".om-reserve-appendix").length,
+      directory:matrix.roster.length,teacherRows:matrixDoc.querySelectorAll(".om-reference-row").length,
+      reserveCounts:[...report.querySelectorAll(".cr-reserve-table")].map(t=>t.querySelectorAll("tbody tr").length),
+      selected:matrix.duties.get("id:duty-swap-teacher-6|"+d)?.reserve,
+      other:matrix.duties.get("id:duty-swap-teacher-7|"+d)?.reserve===true,
+      orphan:report.body.textContent.includes("احتياط فترة غير موجودة"),
+      otherDate:report.body.textContent.includes("معلم تبديل 7")};
+  });
+  expect(result).toMatchObject({matrixAppendix:2,directory:10,teacherRows:10,reserveCounts:[18,4],selected:true,other:false,orphan:false,otherDate:false});
+  expect(result.external).toHaveLength(21);
+});
