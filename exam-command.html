@@ -6387,14 +6387,11 @@
           const scheduleResult = ConstraintValidator.validateSchedule(
             baselineCommittees,officialReleasePlan.releaseMap,{allowPageSignatureExceptions:true}
           );
+          // Only full-schedule legacy violations may be baseline-filtered.
+          // Independent floor and interactive duty conflicts are always hard stops,
+          // even when the same conflict was already present in the official snapshot.
           return {
-            schedule:Array.isArray(scheduleResult?.violations) ? scheduleResult.violations : [],
-            floor:getFloorMonitorApprovalViolations(
-              baselineCommittees,baselineActive,officialReleasePlan.releaseMap,true
-            ),
-            interactive:getInteractiveAssignmentApprovalViolations(
-              baselineCommittees,baselineActive,officialReleasePlan.releaseMap,true
-            )
+            schedule:Array.isArray(scheduleResult?.violations) ? scheduleResult.violations : []
           };
         } catch (error) {
           console.warn('Official baseline validation could not be completed; daily approval remains fail-closed.');
@@ -6426,10 +6423,10 @@
         getFloorMonitorApprovalViolations(committees,active,release.releaseMap,true);
       const independentInteractiveViolations =
         getInteractiveAssignmentApprovalViolations(committees,active,release.releaseMap,true);
-      const needsBaselineComparison = !validation.ok ||
-        independentFloorViolations.length > 0 || independentInteractiveViolations.length > 0;
-      const officialBaseline = needsBaselineComparison ? collectOfficialBaselineViolations() : null;
-      if (needsBaselineComparison && !officialBaseline) {
+      // Baseline comparison is deliberately scoped to schedule-level
+      // conflicts. Independent duty-ledger conflicts below are never waived.
+      const officialBaseline = !validation.ok ? collectOfficialBaselineViolations() : null;
+      if (!validation.ok && !officialBaseline) {
         const reason = 'تعذر مقارنة المخالفات الحالية بالنسخة الرسمية السابقة؛ أوقفنا الاعتماد دون تغيير التوزيع.';
         showToast(reason,'error');
         return {ok:false,reason,failureStage:'official-baseline-validation'};
@@ -6447,12 +6444,10 @@
           ignoredPreExistingViolationCount:validation.violations.length-newScheduleViolations.length
         };
       }
-      const newIndependentFloorViolations = onlyNewApprovalViolations(
-        independentFloorViolations,officialBaseline?.floor || []
-      );
-      const newIndependentInteractiveViolations = onlyNewApprovalViolations(
-        independentInteractiveViolations,officialBaseline?.interactive || []
-      );
+      // These ledgers are outside the legacy schedule-warning exception:
+      // every current independent-duty conflict remains an approval blocker.
+      const newIndependentFloorViolations = independentFloorViolations;
+      const newIndependentInteractiveViolations = independentInteractiveViolations;
       const independentAssignmentViolations = [
         ...newIndependentFloorViolations,
         ...newIndependentInteractiveViolations
