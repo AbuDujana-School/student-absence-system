@@ -84,7 +84,10 @@ export async function handleAppDataGatewayWrite(
   const isFullAdmin =
     (principal.type === "admin" && principal.adminScope === "general") ||
     (principal.type === "teacher" && principal.permissions?.admin === true && principal.permissions?.additionalAdmin !== true);
-  let scope: AppDataScope = isFullAdmin || table === "teachers" || table === "school_settings"
+  // Teacher profile, setting and duty-report writes do not depend on a class scope.
+  // Avoid unrelated timetable/permission reads before authorizing these narrow actions.
+  let scope: AppDataScope = isFullAdmin || table === "teachers" ||
+    table === "school_settings" || table === "duty_reports"
     ? { allowedClasses: [] }
     : await deps.resolveScope(principal);
 
