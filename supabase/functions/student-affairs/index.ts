@@ -16,6 +16,12 @@ import { offlineCredentialReadScope, type AppDataPrincipal, type AppDataScope } 
 import { handleAppDataGatewayRead } from "./app_data_gateway_handler.ts";
 import { handleAppDataGatewayDelta } from "./app_data_gateway_delta.ts";
 import { handleAppDataGatewayWrite } from "./app_data_gateway_write.ts";
+import {
+  hasComprehensiveAbsenceReportAccess,
+  isValidAbsenceReportRange,
+  normalizeAbsenceReportPagination,
+  MAX_ABSENCE_REPORT_ROWS,
+} from "./comprehensive_absence_report_policy.ts";
 import { resolveAppDataScope } from "./app_data_gateway_resolver.ts";
 import { canAccessReportPermission, hasAdminRecordsCenterAccess } from "../_shared/report_access_policy.ts";
 import { isAdminStudentAffairsAccessEnabled } from "./admin_student_affairs_access_policy.ts";
@@ -1247,6 +1253,49 @@ async function handle(req: Request) {
     } catch (error) {
       console.error("Offline login credential snapshot failed:", error instanceof Error ? error.message : "unknown");
       return reply(500, { error: "تعذر تجهيز نسخة الدخول دون اتصال حالياً." });
+    }
+  }
+
+  if (body?.action === "admin_comprehensive_absence_report_range") {
+    try {
+      const session = await readAuthorizedAppSession(req.headers.get("authorization"));
+      if (!session) return reply(401, { error: "انتهت الجلسة. أعد تسجيل الدخول." });
+      const principal = session.principal;
+      if (!hasComprehensiveAbsenceReportAccess(principal)) {
+        return reply(403, { error: "لا تملك صلاحية تقرير الغياب الشامل." });
+      }
+
+      const fromDate = body.from_date;
+      const toDate = body.to_date;
+      if (!isValidAbsenceReportRange(fromDate, toDate)) {
+        return reply(400, { error: "الفترة الزمنية غير صحيحة أو تتجاوز 370 يوماً." });
+      }
+      const pagination = normalizeAbsenceReportPagination(body.offset, body.limit);
+      if (!pagination) return reply(400, { error: "موضع الصفحة أو حجمها غير صالح." });
+      if (pagination.offset >= MAX_ABSENCE_REPORT_ROWS) {
+        return reply(400, { error: "تجاوز التقرير الحد الأعلى الآمن لعدد السجلات." });
+      }
+
+      const { data, error } = await db.from("attendance")
+        .select("record_key,date_str,class_name,teacher_name,period,records,updated_at")
+        .gte("date_str", fromDate)
+        .lte("date_str", toDate)
+        .order("date_str", { ascending: true })
+        .order("record_key", { ascending: true })
+        .range(pagination.offset, pagination.offset + pagination.limit - 1);
+      if (error) throw new Error("Comprehensive absence report query failed");
+      const rows = Array.isArray(data) ? data : [];
+      if (pagination.offset + rows.length > MAX_ABSENCE_REPORT_ROWS) {
+        return reply(413, { error: "عدد سجلات الفترة يتجاوز الحد الآمن للتقرير. قلّص الفترة الزمنية." });
+      }
+      return reply(200, {
+        ok: true,
+        rows,
+        next_offset: rows.length === pagination.limit ? pagination.offset + rows.length : null,
+      });
+    } catch (error) {
+      console.error("Comprehensive absence report range read failed:", error instanceof Error ? error.message : "unknown");
+      return reply(500, { error: "تعذر تحميل سجلات الغياب الشامل من الخادم." });
     }
   }
 
