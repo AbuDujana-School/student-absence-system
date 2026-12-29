@@ -1074,6 +1074,16 @@ jobs:
           PGPASSWORD: postgres
           PGDATABASE: app_sync_test
         run: bash tests/app_sync_change_feed_long_transaction.sh
+      - name: Verify bounded derived-only retention and concurrent cursor safety
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGUSER: postgres
+          PGPASSWORD: postgres
+          PGDATABASE: app_sync_test
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -f tests/app_sync_feed_retention_integration.sql
+          bash tests/app_sync_feed_retention_race.sh
 
   browser-readers:
     name: Chromium isolated analytics, supervision, and notice preview

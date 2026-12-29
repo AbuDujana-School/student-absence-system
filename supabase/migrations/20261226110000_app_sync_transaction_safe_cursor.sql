@@ -30,6 +30,10 @@ CREATE INDEX IF NOT EXISTS app_sync_changes_v2_transaction_id_id_idx
 CREATE INDEX IF NOT EXISTS app_sync_changes_v2_table_transaction_id_id_idx
   ON private.app_sync_changes_v2 (table_name, transaction_id, id);
 
+-- Retention scans use age order; the transaction cutoff remains mandatory.
+CREATE INDEX IF NOT EXISTS app_sync_changes_v2_changed_at_id_idx
+  ON private.app_sync_changes_v2 (changed_at, id);
+
 -- Drain writers that might still be running the earlier trigger body before
 -- switching its destination. The baseline snapshot is captured while these
 -- short-lived locks are held, so no pre-cutover write can commit unnoticed.
@@ -41,6 +45,8 @@ CREATE TABLE IF NOT EXISTS private.app_sync_feed_state (
   singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton IS TRUE),
   baseline_cursor text NOT NULL
 );
+
+ALTER TABLE private.app_sync_feed_state ADD COLUMN IF NOT EXISTS retention_floor xid8;
 
 ALTER TABLE private.app_sync_feed_state ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE private.app_sync_feed_state FROM PUBLIC, anon, authenticated;
@@ -116,13 +122,14 @@ DECLARE
   v_snapshot pg_snapshot := pg_current_snapshot();
   v_since_snapshot pg_snapshot;
   v_baseline_snapshot pg_snapshot;
+  v_retention_floor xid8;
   v_limit integer := LEAST(GREATEST(COALESCE(p_limit, 2000), 1), 5000);
   v_count integer := 0;
   v_changes jsonb := '[]'::jsonb;
   v_reason text;
 BEGIN
-  SELECT baseline_cursor::pg_snapshot
-    INTO v_baseline_snapshot
+  SELECT baseline_cursor::pg_snapshot, retention_floor
+    INTO v_baseline_snapshot, v_retention_floor
     FROM private.app_sync_feed_state
    WHERE singleton = true;
 
@@ -144,7 +151,8 @@ BEGIN
   END IF;
 
   IF v_reason IS NULL AND (
-       pg_snapshot_xmax(v_since_snapshot) < pg_snapshot_xmax(v_baseline_snapshot)
+       (v_retention_floor IS NOT NULL AND pg_snapshot_xmin(v_since_snapshot) <= v_retention_floor)
+       OR pg_snapshot_xmax(v_since_snapshot) < pg_snapshot_xmax(v_baseline_snapshot)
        OR pg_snapshot_xmin(v_since_snapshot) < pg_snapshot_xmin(v_baseline_snapshot)
      ) THEN
     v_reason := 'cursor_before_feed';
@@ -257,6 +265,24 @@ BEGIN
   FROM stats LEFT JOIN page ON true
   GROUP BY stats.total;
 
+  -- In READ COMMITTED, pruning may commit between the initial state read
+  -- and the metadata query. Re-read the monotonic floor AFTER the query:
+  -- a cursor that might have missed removed events must never advance.
+  -- Under repeatable read, both reads and the metadata share one snapshot.
+  SELECT retention_floor INTO v_retention_floor
+    FROM private.app_sync_feed_state WHERE singleton = true;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'The private school-data change-feed baseline is missing';
+  END IF;
+  IF v_retention_floor IS NOT NULL
+     AND pg_snapshot_xmin(v_since_snapshot) <= v_retention_floor THEN
+    RETURN jsonb_build_object(
+      'cursor', pg_current_snapshot()::text,
+      'reset_required', true, 'reason', 'cursor_before_feed',
+      'count', 0, 'has_more', false, 'changes', '[]'::jsonb
+    );
+  END IF;
+
   RETURN jsonb_build_object(
     'cursor', v_snapshot::text,
     'reset_required', v_count > v_limit,
@@ -273,3 +299,64 @@ REVOKE ALL ON FUNCTION public.get_app_sync_change_feed_v2(text, text[], text[], 
 GRANT EXECUTE ON FUNCTION public.get_app_sync_change_feed_v2(text, text[], text[], text[], integer, boolean)
   TO service_role;
 
+
+-- Owner-only, opt-in maintenance. Installing this function does NOT run it or
+-- schedule it. Never invoke in production without a separate approved plan.
+-- Delete only derived feed metadata, never a school row. The floor advances in
+-- the same transaction, so rollback cannot leave a falsely valid cursor.
+CREATE OR REPLACE FUNCTION private.prune_app_sync_changes_v2(
+  p_cutoff timestamptz,
+  p_limit integer DEFAULT 5000
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+VOLATILE
+SECURITY INVOKER
+SET search_path = pg_catalog, private
+AS $prune$
+DECLARE
+  v_snapshot pg_snapshot;
+  v_floor xid8;
+  v_removed_max xid8;
+  v_removed integer;
+BEGIN
+  IF p_cutoff IS NULL OR NOT isfinite(p_cutoff)
+     OR p_cutoff > clock_timestamp() - interval '30 days'
+     OR p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 5000 THEN
+    RAISE EXCEPTION 'Retention requires a finite cutoff at least 30 days old and a batch of 1–5000'
+      USING ERRCODE = '22023';
+  END IF;
+  -- Serialize maintenance attempts, but never wait behind another one.
+  SELECT retention_floor INTO v_floor
+    FROM private.app_sync_feed_state WHERE singleton = true FOR UPDATE NOWAIT;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'The private school-data change-feed baseline is missing';
+  END IF;
+  v_snapshot := pg_current_snapshot();
+
+  WITH candidates AS MATERIALIZED (
+    SELECT id FROM private.app_sync_changes_v2
+     WHERE changed_at < p_cutoff
+       AND transaction_id < pg_snapshot_xmin(v_snapshot)
+     ORDER BY changed_at, id
+     LIMIT p_limit
+  ), removed AS (
+    DELETE FROM private.app_sync_changes_v2 c
+    USING candidates a WHERE c.id = a.id
+    RETURNING c.transaction_id
+  )
+  SELECT count(*)::integer,
+    (SELECT transaction_id FROM removed ORDER BY transaction_id DESC LIMIT 1)
+    INTO v_removed, v_removed_max FROM removed;
+
+  IF v_removed > 0 THEN
+    v_floor := GREATEST(v_floor, v_removed_max);
+    UPDATE private.app_sync_feed_state SET retention_floor = v_floor
+      WHERE singleton = true;
+  END IF;
+  RETURN jsonb_build_object('removed', v_removed, 'retention_floor', v_floor::text);
+END;
+$prune$;
+
+REVOKE ALL ON FUNCTION private.prune_app_sync_changes_v2(timestamptz, integer)
+  FROM PUBLIC, anon, authenticated, service_role;
