@@ -12632,7 +12632,7 @@ async function loadComprehensiveAbsenceReportData(from,to,options){
   let index,meta;
   try{
     const token=appAuthSession?.token||readAppAuthToken();
-    if(!token){const error=new Error('انتهت جلسة الدخول الآمنة قبل تحديث تقرير الغياب. سجّل الدخول مجدداً.');error.status=401;throw error;}
+    if(!token){const error=new Error('انتهت جلسة الدخول الآمنة قبل تحديث تقرير الغياب. سجّل الدخول مجدداً.');error.status=typeof navigator!=='undefined'&&navigator.onLine===false?0:401;throw error;}
     const result=await window.AdminAttendanceReportData.fetchRange({
       from:from,to:to,pageSize:500,
       fetchPage:async function(page){
@@ -12645,7 +12645,7 @@ async function loadComprehensiveAbsenceReportData(from,to,options){
         },token);
         if(response?.ok!==true||!Array.isArray(response.rows)){
           const error=new Error(response?.error||'لم تؤكد بوابة بيانات المدرسة تحميل صفحة تقرير الغياب.');
-          error.status=Number(response?.status)||0;
+          error.status=Number(response?.status)||403;
           throw error;
         }
         return response;
