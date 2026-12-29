@@ -761,7 +761,7 @@ assert.ok(specialCandidatePolicy.includes('if(specialDuty(teacher,target))') &&
   payloadValidation.includes('signatureGrade12ExceptionTeacherIds') &&
   !specialCandidatePolicy.includes('hasAdminApprovedOverlapWithDuty') &&
   browserTests.includes('General Admin duty override never bypasses a real special-committee time overlap') &&
-  browserTests.includes('daily signature General Admin exception approves a special committee overlap and persists its exact scope') &&
+  browserTests.includes('daily signature approval General Admin exception approves a special committee overlap and persists its exact scope') &&
   browserTests.includes('admin-special-page-approved-overlap') &&
   browserTests.includes('signatureOverrideOutsidePage'),
   'Only the explicit daily-signature General Admin exception may waive a real special-session overlap; the normal interactive editor and automatic allocator must continue rejecting it.');
