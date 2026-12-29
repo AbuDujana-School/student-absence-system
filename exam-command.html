@@ -4180,15 +4180,13 @@
           (specialPlan.changed
             ? ' — مقاعد اللجنة الخاصة: ' + specialPlan.changedSeatCount
             : '') +
-          (specialPlan.adminExceptionUids?.length
-            ? ' — استثناءات اللجنة الخاصة: ' + specialPlan.adminExceptionUids.map(uid => {
+          (specialPlan.adminExceptions?.length
+            ? ' — استثناءات اللجنة الخاصة: ' + specialPlan.adminExceptions.map(({uid,teacherId}) => {
                 const record = (state.specialCommittee?.assignments || []).find(item => String(item.uid) === String(uid));
-                const teacherNames = (specialPlan.adminExceptionTeacherIds || []).map(id => {
-                  const teacher = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]
-                    .find(item => String(item.id) === String(id));
-                  return teacher?.name || id;
-                });
-                return String(uid) + ' (' + String(record?.date || '') + ') — ' + teacherNames.join('، ');
+                const teacher = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]
+                  .find(item => String(item.id) === String(teacherId));
+                return String(uid) + ' (' + String(record?.date || '') + ') — ' +
+                  (teacher?.name || teacherId);
               }).join('؛ ')
             : '')
       );
