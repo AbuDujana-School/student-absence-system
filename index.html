@@ -12585,10 +12585,10 @@ function adminReportHostElement(id) {
 function getAttendanceReportRecord(date,className,period){
   const key=date+'_'+className+'_p'+period;
   if(window.__arcReportHostPrefix==='arc'&&window.__arcAttendanceReportIndex){
-    // The range query is an optimization, not a replacement for the fully synced
-    // in-memory school snapshot. Fall back per key so a partial/legacy response
-    // can never hide an attendance record that is already loaded in db.attendance.
-    return window.__arcAttendanceReportIndex[key]||db.attendance?.[key]||null;
+    // The report index is a complete authenticated date-range snapshot with
+    // unsynced local-dirty rows merged before display. Never add an arbitrary
+    // cached db.attendance row after a successful cloud read.
+    return window.__arcAttendanceReportIndex[key]||null;
   }
   return db.attendance?.[key]||null;
 }
