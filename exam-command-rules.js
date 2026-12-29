@@ -2246,7 +2246,7 @@ const ConstraintValidator = {
         warnings.push(`تحتاج جنسية أحد مراقبي اللجنة إلى تأكيد قبل اعتماد اختلاطها: ${c.committeeLabel}`);
       }
       [c.inv1, c.inv2].filter(Boolean).filter(inv => inv.externalManual !== true).forEach(inv => {
-        if (options.enforceCoreScope === true) {
+        if (options.enforceCoreScope === true && !hasAdminDutyOverride(c,inv.id)) {
           if (!teacherCanMonitorExamStage(inv, c.stageId || c.grade)) {
             violations.push('بيانات أحد المراقبين غير موجودة في دليل المدرسة.');
           }
@@ -2286,6 +2286,10 @@ const ConstraintValidator = {
         Array.isArray(item.manualSameDayAssignmentOverrideTeacherIds) &&
         item.manualSameDayAssignmentOverrideTeacherIds.map(String).includes(String(teacherId))
       );
+      const explicitlyAdminMarked = list.every(item =>
+        Array.isArray(item.adminManualSameDayAssignmentOverrideTeacherIds) &&
+        item.adminManualSameDayAssignmentOverrideTeacherIds.map(String).includes(String(teacherId))
+      );
       const intervals = list.map(item => ({ start:Number(item.startMin), end:Number(item.endMin) }))
         .sort((a,b) => a.start-b.start || a.end-b.end);
       const hasReliableIntervals = intervals.every(item =>
@@ -2300,7 +2304,8 @@ const ConstraintValidator = {
         furthestEnd = Math.max(furthestEnd, item.end);
       });
       const distinctCommitteeCount = new Set(list.map(item => String(item.uid || ''))).size;
-      if (!explicitlyMarked || distinctCommitteeCount !== list.length || overlaps) {
+      if (!explicitlyMarked || distinctCommitteeCount !== list.length ||
+          !hasReliableIntervals || (overlaps && !explicitlyAdminMarked)) {
         violations.push(`ممنوع تكليف المعلم بأكثر من لجنة في اليوم نفسه أو في فترتين متداخلتين: ${list[0].date}`);
       }
     });
@@ -2308,16 +2313,25 @@ const ConstraintValidator = {
     // Grade 12 is a paid one-off duty: each directory teacher may receive
     // at most one Grade 12 committee assignment across the entire exam period.
     const grade12ByTeacher = new Map();
+    const grade12RowsByTeacher = new Map();
     committees.filter(isGrade12CommitteeRecord).forEach(committee => {
       [committee.inv1, committee.inv2].filter(inv => inv && inv.externalManual !== true).forEach(inv => {
         const id = String(inv.id || '');
         if (!id) return;
         if (!grade12ByTeacher.has(id)) grade12ByTeacher.set(id, new Set());
         grade12ByTeacher.get(id).add(String(committee.uid));
+        const rows = grade12RowsByTeacher.get(id) || [];
+        rows.push(committee);
+        grade12RowsByTeacher.set(id, rows);
       });
     });
     grade12ByTeacher.forEach((committeeIds, teacherId) => {
-      if (committeeIds.size > 1) {
+      const rows = grade12RowsByTeacher.get(teacherId) || [];
+      const explicitlyAdminApproved = rows.length > 1 && rows.every(row =>
+        Array.isArray(row.adminManualGrade12MultiCommitteeOverrideTeacherIds) &&
+        row.adminManualGrade12MultiCommitteeOverrideTeacherIds.map(String).includes(String(teacherId))
+      );
+      if (committeeIds.size > 1 && !explicitlyAdminApproved) {
         const teacher = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]
           .find(item => String(item.id) === teacherId);
         violations.push(`لا يجوز تكليف المعلم ${teacher?.name || teacherId} بأكثر من لجنة واحدة في الصف الثاني عشر طوال فترة الاختبارات.`);
