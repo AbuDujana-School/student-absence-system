@@ -50,11 +50,11 @@ function createWriter(options = {}) {
   return { ...api, gatewayCalls, directCalls };
 }
 
-test("only non-credential roster, record, and explicitly allowlisted settings use the authenticated gateway", () => {
+test("roster, records, teacher profiles, duty reports, and allowlisted settings use the authenticated gateway", () => {
   const writer = createWriter();
   assert.deepEqual(
     Array.from(writer.APP_DATA_GATEWAY_WRITE_TABLES).sort(),
-    ["attendance", "behaviors", "classes", "school_settings", "students"]
+    ["attendance", "behaviors", "classes", "duty_reports", "school_settings", "students", "teachers"]
   );
   assert.deepEqual(
     Array.from(writer.APP_DATA_GATEWAY_WRITE_SETTING_KEYS).sort(),
@@ -62,8 +62,8 @@ test("only non-credential roster, record, and explicitly allowlisted settings us
   );
   assert.equal(writer.shouldUseAppDataGatewayForTable("school_settings"), true);
   assert.equal(writer.shouldUseAppDataGatewayForTable("classes"), true);
-  for (const excluded of ["teachers", "duty_reports"]) {
-    assert.equal(writer.APP_DATA_GATEWAY_WRITE_TABLES.has(excluded), false);
+  for (const protectedTable of ["teachers", "duty_reports"]) {
+    assert.equal(writer.APP_DATA_GATEWAY_WRITE_TABLES.has(protectedTable), true);
   }
 });
 
@@ -74,19 +74,21 @@ test("all allowlisted school-data writes use the authenticated app session and p
     ["students", "class_name,student_name", [{ class_name: "5/1", student_name: "Student A" }, { class_name: "5/1", student_name: "Student B" }]],
     ["attendance", "record_key", [{ record_key: "a1", class_name: "5/1", teacher_name: "Teacher A" }, { record_key: "a2", class_name: "5/1", teacher_name: "Teacher A" }]],
     ["behaviors", "record_key", [{ record_key: "b1", class_name: "5/1", teacher_name: "Teacher A" }, { record_key: "b2", class_name: "5/1", teacher_name: "Teacher A" }]],
+    ["teachers", "name", [{ name: "Teacher A", role: "teacher", permissions: { attendance: true }, pin_hash: "a".repeat(64), pin_salt: "b".repeat(32) }]],
+    ["duty_reports", "id", [{ id: "d1", date_str: "2026-12-29", day_num: "الثلاثاء", period: 1, class_name: "9/1", reported_by: "Teacher A", status: "pending" }]],
     ["school_settings", "key", [{ key: "custom_categories", value: ["مهارات رقمية"] }, { key: "duty_module", value: { graceMinutes: 5 } }]]
   ];
   for (const [table, conflict, rows] of cases) {
     await writer.robustUpsert(table, rows, conflict, 1);
   }
-  assert.equal(writer.gatewayCalls.length, 10);
+  assert.equal(writer.gatewayCalls.length, 12);
   assert.equal(writer.directCalls.length, 0);
   for (const call of writer.gatewayCalls) {
     assert.equal(call.body.action, "app_data_gateway_write");
     assert.equal(typeof call.token, "string");
     assert.equal(call.token.length, 64);
     assert.equal(call.body.rows.length, 1);
-    assert.ok(["classes", "students", "attendance", "behaviors", "school_settings"].includes(call.body.table));
+    assert.ok(["classes", "students", "attendance", "behaviors", "teachers", "duty_reports", "school_settings"].includes(call.body.table));
   }
 });
 
@@ -134,27 +136,32 @@ test("delegated administrators retain existing duty and category settings while 
   assert.deepEqual(delegatedTeacher.directCalls.map(call => call.table), ["school_settings"]);
 });
 
-test("teacher credentials and duty reports stay direct while admin PIN is rejected by the generic settings writer", async () => {
+test("teacher profiles and duty reports use the authenticated gateway while administrator PIN uses a dedicated server action", async () => {
   const writer = createWriter();
-  await writer.robustUpsert("teachers", [{ name: "Teacher A", pin_hash: "hash", pin_salt: "salt" }], "name");
-  await writer.robustUpsert("duty_reports", [{ id: "d1", reported_by: "Teacher A" }], "id");
-  assert.equal(writer.gatewayCalls.length, 0);
-  assert.deepEqual(writer.directCalls.map(call => call.table), ["teachers", "duty_reports"]);
+  await writer.robustUpsert("teachers", [{
+    name: "Teacher A", role: "teacher", permissions: { attendance: true },
+    pin_hash: "a".repeat(64), pin_salt: "b".repeat(32)
+  }], "name");
+  await writer.robustUpsert("duty_reports", [{
+    id: "d1", date_str: "2026-12-29", day_num: "الثلاثاء", period: 1,
+    class_name: "9/1", reported_by: "Teacher A", status: "pending"
+  }], "id");
+  assert.equal(writer.gatewayCalls.length, 2);
+  assert.deepEqual(writer.gatewayCalls.map(call => call.body.table), ["teachers", "duty_reports"]);
+  assert.equal(writer.directCalls.length, 0);
 
-  const credentialWriter = createWriter();
-  await assert.rejects(
-    credentialWriter.robustUpsert("school_settings", [{ key: "admin_pin", value: { hash: "hash", salt: "salt" } }], "key"),
-    /مفتاح إعدادات المدرسة غير مفعّل/
-  );
-  assert.equal(credentialWriter.gatewayCalls.length, 0);
-  assert.equal(credentialWriter.directCalls.length, 0);
-
-  const pinStart = html.indexOf("if (syncDirty.admin_pin)");
-  const categoriesStart = html.indexOf("if (syncDirty.custom_categories)", pinStart);
-  assert.ok(pinStart >= 0 && categoriesStart > pinStart, "Dedicated admin PIN sync block must remain present");
-  const pinSync = html.slice(pinStart, categoriesStart);
-  assert.ok(pinSync.includes("sb.from('school_settings')"), "Admin PIN must retain its dedicated path");
+  const pinSyncStart = html.indexOf("if (syncDirty.admin_pin)");
+  const categoriesStart = html.indexOf("if (syncDirty.custom_categories)", pinSyncStart);
+  assert.ok(pinSyncStart >= 0 && categoriesStart > pinSyncStart, "Dedicated admin PIN sync block must remain present");
+  const pinSync = html.slice(pinSyncStart, categoriesStart);
+  assert.ok(pinSync.includes("action: 'admin_pin_sync'"), "Admin PIN synchronization must use its dedicated server action");
+  assert.ok(!pinSync.includes("sb.from"), "Admin PIN must never be written through public PostgREST");
   assert.ok(!pinSync.includes("robustUpsert"), "Admin PIN must never be passed to the generic writer");
+
+  const pinActionStart = html.indexOf("async function saveNewAdminPin()");
+  const pinActionEnd = html.indexOf("async function executeFullReset()", pinActionStart);
+  const pinAction = html.slice(pinActionStart, pinActionEnd);
+  assert.ok(pinAction.includes("action: 'admin_rotate_pin'"), "Manual PIN rotation must verify the current PIN on the server");
 });
 
 test("gateway denial never falls back to public direct REST writes", async () => {
