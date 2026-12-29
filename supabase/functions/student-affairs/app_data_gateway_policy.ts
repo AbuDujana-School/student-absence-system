@@ -40,6 +40,8 @@ export type AppDataScope = {
   adminRecordsCenter?: boolean;
   /** Trusted server-derived flag for a principal explicitly authorized to view safe staff-directory metadata. */
   teacherDirectory?: boolean;
+  /** Server-derived duty weekdays for the signed-in teacher, never accepted from request JSON. */
+  dutyReportDays?: readonly string[];
 };
 
 const TABLE_FIELDS: Record<AppDataTable, readonly string[]> = {
@@ -158,12 +160,27 @@ export function authorizeAppDataOperation(
   }
 
   if (table === "duty_reports") {
-    if (operation !== "read" || !isRecord(row)) return false;
-    if (permissions.dutyManagement === true) return true;
-    // Daily/weekly duty grants permit a teacher to see only the records they submitted.
-    return principal.type === "teacher" &&
-      (permissions.duty === true || permissions.dutyToday !== false) &&
-      String(row.reported_by || "") === principal.name;
+    if (!isRecord(row)) return false;
+    if (operation === "read") {
+      if (isFullAdmin || permissions.dutyManagement === true) return true;
+      // Daily/weekly duty grants permit a teacher to see only the records they submitted.
+      return principal.type === "teacher" &&
+        (permissions.duty === true || permissions.dutyToday !== false) &&
+        String(row.reported_by || "") === principal.name;
+    }
+    if (operation === "write") {
+      // Administrative reviewers may update the duty ledger. Deletion is
+      // deliberately excluded; legacy delete intents remain review-only.
+      if (isFullAdmin || permissions.dutyManagement === true) return true;
+      // A teacher may add only their own pending report, and only on a
+      // server-derived assigned duty weekday. They cannot alter review fields.
+      return principal.type === "teacher" &&
+        String(row.reported_by || "") === principal.name &&
+        String(row.status || "") === "pending" &&
+        !row.reviewed_by && !row.reviewed_at &&
+        (scope?.dutyReportDays || []).includes(String(row.day_num || ""));
+    }
+    return false;
   }
 
   return false;
@@ -179,6 +196,85 @@ export function projectAppDataRow(table: AppDataTable, row: unknown): Record<str
   }
   if (table === "school_settings" && projected.key === "admin_pin") return null;
   return projected;
+}
+
+/** Validate teacher profile batches without ever exposing credential fields in read projections. */
+export function validateTeacherWriteRows(rows: unknown): Record<string, unknown>[] | null {
+  if (!Array.isArray(rows) || rows.length < 1 || rows.length > 500) return null;
+  const allowed = new Set(["name", "role", "permissions", "pin_hash", "pin_salt", "must_change_pin"]);
+  const seen = new Set<string>();
+  const hasUnsafePermissionKey = (value: unknown): boolean => {
+    if (Array.isArray(value)) return value.some(hasUnsafePermissionKey);
+    if (!isRecord(value)) return false;
+    return Object.entries(value).some(([key, nested]) =>
+      (!/^must_?change_?pin$/i.test(key) && !/^mustChangePin$/i.test(key) && SECRET_KEY.test(key)) ||
+      hasUnsafePermissionKey(nested)
+    );
+  };
+  const output: Record<string, unknown>[] = [];
+  for (const value of rows) {
+    if (!isRecord(value)) return null;
+    const keys = Object.keys(value);
+    if (!keys.length || keys.some((key) => !allowed.has(key))) return null;
+    const name = typeof value.name === "string" ? value.name.trim() : "";
+    if (!name || name.length > 200 || !["teacher", "custom"].includes(String(value.role || ""))) return null;
+    if (seen.has(name)) return null;
+    seen.add(name);
+    if (!isRecord(value.permissions) || hasUnsafePermissionKey(value.permissions)) return null;
+    const hasHash = value.pin_hash !== undefined && value.pin_hash !== null && value.pin_hash !== "";
+    const hasSalt = value.pin_salt !== undefined && value.pin_salt !== null && value.pin_salt !== "";
+    if (hasHash !== hasSalt) return null;
+    if (hasHash && (
+      typeof value.pin_hash !== "string" || !/^[a-f0-9]{64,128}$/i.test(value.pin_hash) ||
+      typeof value.pin_salt !== "string" || !/^[a-f0-9]{16,128}$/i.test(value.pin_salt)
+    )) return null;
+    if (value.must_change_pin !== undefined && typeof value.must_change_pin !== "boolean") return null;
+    output.push({
+      ...value,
+      name,
+      role: String(value.role),
+      permissions: { ...value.permissions as Record<string, unknown> },
+    });
+  }
+  return output;
+}
+
+/** Validate duty-report upserts before checking the authenticated reporter/reviewer. */
+export function validateDutyReportWriteRows(rows: unknown): Record<string, unknown>[] | null {
+  const validated = validateAppDataWriteRows("duty_reports", rows);
+  if (!validated) return null;
+  const seen = new Set<string>();
+  const validStatuses = new Set(["pending", "absence", "late", "swap", "excused", "dismissed"]);
+  const validDate = (value: unknown): boolean => {
+    if (typeof value !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+    const parsed = new Date(value + "T12:00:00Z");
+    return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+  };
+  const weekdayForDate = (date: string): string => {
+    const days = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+    return days[new Date(date + "T12:00:00Z").getUTCDay()];
+  };
+  for (const row of validated) {
+    const id = String(row.id || "").trim();
+    const date = row.date_str;
+    const day = String(row.day_num || "").trim();
+    const period = Number(row.period);
+    const className = String(row.class_name || "").trim();
+    const reporter = String(row.reported_by || "").trim();
+    if (!id || id.length > 100 || seen.has(id) || !validDate(date) ||
+        !day || day !== weekdayForDate(String(date)) ||
+        !Number.isInteger(period) || period < 1 || period > 8 ||
+        !className || className.length > 120 || !reporter || reporter.length > 200 ||
+        !validStatuses.has(String(row.status || ""))) return null;
+    if (row.reviewed_by !== undefined && row.reviewed_by !== null &&
+        (typeof row.reviewed_by !== "string" || row.reviewed_by.length > 200)) return null;
+    if (row.reviewed_at !== undefined && row.reviewed_at !== null &&
+        (typeof row.reviewed_at !== "string" || !Number.isFinite(Date.parse(row.reviewed_at)))) return null;
+    if (row.created_at !== undefined && row.created_at !== null &&
+        (typeof row.created_at !== "string" || !Number.isFinite(Date.parse(row.created_at)))) return null;
+    seen.add(id);
+  }
+  return validated;
 }
 
 export function validateAppDataWriteRows(
