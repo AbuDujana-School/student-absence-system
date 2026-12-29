@@ -47,12 +47,12 @@ assert.equal(result.rows.every(row => row.date_str >= result.from && row.date_st
 
 const index = reader.buildIndex(
   result.rows,
-  [{ record_key: "local", date_str: "2026-12-01", class_name: "9/1", period: 1, teacher_name: "Teacher Local", records: { StudentA: "present" } }],
+  [{ record_key: "r1", date_str: "2026-12-01", class_name: "9/1", period: 1, teacher_name: "Teacher Local", records: { StudentA: "present" } }],
   "2026-12-01",
   "2026-12-03",
 );
-assert.equal(index["2026-12-01_9/1_p1"].teacher, "Teacher A");
-assert.equal(index["2026-12-01_9/1_p1"].records.StudentA, "absent");
+assert.equal(index["2026-12-01_9/1_p1"].teacher, "Teacher Local");
+assert.equal(index["2026-12-01_9/1_p1"].records.StudentA, "present");
 assert.equal(index["2026-12-01_9/1_p1"] !== undefined, true);
 assert.equal(index["2026-12-10_10/1_p1"], undefined);
 
