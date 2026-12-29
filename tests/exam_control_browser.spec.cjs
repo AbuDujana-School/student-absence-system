@@ -27778,7 +27778,9 @@ test("daily signature General Admin exception approves foreign sole monitor and 
   expect(result.firstTeacher).toBe("duty-swap-teacher-10");
   expect(result.secondTeacher).toBe("duty-swap-teacher-10");
   expect(result.firstDutyOverride).toBe(true);
-  expect(result.secondDutyOverride).toBe(true);
+  // The other committee receives only the narrow same-day marker; its own
+  // nationality/subject/absence rules are not waived by the first committee.
+  expect(result.secondDutyOverride).toBe(false);
   expect(result.firstSameDayOverride).toBe(true);
   expect(result.secondSameDayOverride).toBe(true);
   expect(result.firstLegacySameDayMarker).toBe(true);
