@@ -63,7 +63,7 @@ Deno.test("self-scoped timetable and daily notice actions defer authorization to
 });
 
 Deno.test("request handler reuses the principal snapshot instead of issuing duplicate permission reads", () => {
-  const handler = section("async function handle(req: Request)", 'if (action === "timetable_duty_report_context") {');
+  const handler = section("async function handle(req: Request)", 'if (action === "timetable_duty_report_context" || action === DUTY_REPLACE_ACTION) {');
   if (!handler.includes("requirePrincipal(req, authAction)") ||
       !handler.includes('"admin_records_center:timetable_substitution_report"') ||
       !handler.includes('"admin_records_center:timetable_activity_report_data"')) {
@@ -102,8 +102,14 @@ Deno.test("duty context performs one authoritative duty-module check", () => {
   const authEnd = authSource.indexOf("export function canUseTimetableAction(", authStart);
   if (authStart < 0 || authEnd <= authStart) throw new Error("Missing timetable principal resolver");
   const resolver = authSource.slice(authStart, authEnd);
-  if (!resolver.includes('requestedAction !== "timetable_duty_report_context"')) {
-    throw new Error("The resolver must skip the preliminary duty-module read for the context action");
+  if (!resolver.includes('!["timetable_duty_report_context", "timetable_duty_report_replace_v1"].includes(requestedAction)')) {
+    throw new Error("The resolver must skip preliminary duty-module reads for both context and atomic replacement");
+  }
+  const route = section('if (action === "timetable_duty_report_context" || action === DUTY_REPLACE_ACTION) {',
+    'if (action === "timetable_duty_teacher_lateness_record")');
+  if ((route.match(/canReadDutyReportContext\?\./g) || []).length !== 1 ||
+      (route.match(/db\.rpc\("replace_duty_report_v1"/g) || []).length !== 1) {
+    throw new Error("Both report paths must share one live period check and the replacement must use a single RPC");
   }
 });
 
@@ -134,3 +140,4 @@ Deno.test("department subject resolution reuses an already loaded teacher direct
     throw new Error("Department workflows must reuse the directory they already loaded");
   }
 });
+

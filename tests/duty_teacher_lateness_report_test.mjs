@@ -28,10 +28,10 @@ test("the new independent report permission is editable and appears only in the 
 
 test("the duty submit flow records only selected no-teacher reports and never rewrites attendance or behavior", () => {
   const submit = section(html, "async function submitDutyReport()", "function openWhatsAppSafely");
-  assert.match(submit, /if \(selectedClasses\.length === 0\)/);
-  assert.match(submit, /action:\s*'timetable_duty_teacher_lateness_record'/);
+  assert.match(submit, /classNames:selectedClasses,expected,requestId/);
+  assert.match(submit, /action:\s*'timetable_duty_report_replace_v1'/);
   assert.match(submit, /classNames:\s*selectedClasses/);
-  assert.match(submit, /if \(builtMessage\.contextLoaded\)/);
+  assert.doesNotMatch(submit, /queueCloudDelete\(|saveSystemDataToCloud\(/);
   assert.doesNotMatch(submit, /from\(['"]attendance['"]\)\.update/);
   assert.doesNotMatch(submit, /from\(['"]behaviors['"]\)\.update/);
   assert.match(timetable, /upsert\(payload, \{ onConflict: "late_date,period,teacher_name", ignoreDuplicates: true \}\)/);
@@ -55,7 +55,7 @@ test("the report API enforces the current semester and reports date, period, tea
   assert.match(route, /readDutyTeacherLatenessTerms\(\)/);
   assert.match(route, /dateFrom < currentTerm\.start/);
   assert.match(route, /dateTo > today/);
-  assert.match(route, /teacher_name,department_name,class_names,subjects/);
+  assert.match(route, /read_current_duty_observations_v1/);
   assert.match(reportUi, /طباعة تقرير المدرسة PDF/);
   assert.match(reportUi, /طباعة القسم PDF/);
   assert.match(reportUi, /طباعة المعلم المحدد PDF/);

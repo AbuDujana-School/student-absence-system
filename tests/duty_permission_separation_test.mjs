@@ -89,7 +89,7 @@ test("only duty managers can edit settings, review the administrative log, and e
   const reviewList = section(html, "function renderDutyAdminReview()", "async function updateDutyRecordStatus(sel)");
   assert.match(reviewList, /if \(!canManageDuty\(activeUser\)\)/);
   const review = section(html, "async function updateDutyRecordStatus(sel)", "function exportDutyReportsCSV()");
-  assert.match(review, /const isA = canManageDuty\(activeUser\)/);
+  assert.match(review, /if \(!canManageDuty\(activeUser\)\)/);
   assert.doesNotMatch(review, /permissions\?\.duty\s*;/);
   const exportReport = section(html, "function exportDutyReportsCSV()", "</script>");
   assert.match(exportReport, /if \(!canManageDuty\(activeUser\)\)/);
@@ -163,10 +163,10 @@ function dutyHarness() {
     section(html, "function normalizeDutyModule(", "/* ============ Durable Offline Storage"),
     section(html, "function isGeneralAdminUser(", "// Reserve management"),
     section(html, "function canManageDuty(", "function closeDutyView()"),
-    section(html, "async function submitDutyReport()", "function openWhatsAppSafely"),
+    section(html, "function dutyExpectedRows(", "function openWhatsAppSafely"),
     section(html, "function renderDutyTodayRecords()", "function initDutyAdminPanel()"),
   ].join("\n");
-  return new Function("state", "db", "document", "dirtySets", 'node', "let activeUser = null, selectedDutyPeriod = 1, lastDutyMessage = ''; const appAuthSession = null; const window = {crypto:{randomUUID:()=>'synthetic-id'}};\n" + logic + [
+  return new Function("state", "db", "document", "dirtySets", 'node', "let activeUser = null, selectedDutyPeriod = 1, lastDutyMessage = ''; const appAuthSession = null; const navigator={onLine:true}; let localOnlySession=false,cloudDataLoadState='ready',cloudSaveInProgress=false,cloudRefreshInProgress=false,cloudWritesBlockedByManifestFailure=false; const window = {crypto:{randomUUID:()=>'synthetic-id'}};\n" + logic + [
     "",
     "return { setUser(user) { activeUser = user; }, refresh: refreshDutyDashboardCard,",
     "  open: openDutyView, submit: submitDutyReport, render: renderDutyTodayRecords,",
@@ -180,10 +180,11 @@ function dutyHarness() {
     "function renderDutyPeriods() {}",
     "function showToast(message) { state.toasts.push(message); }",
     "function getTrustedDate() { return new Date(state.date + 'T04:10:00Z'); }",
-    "function saveSystemDataToCloud() { state.requests.push('save'); dutyData(); return Promise.resolve(state.saveOk); }",
+    "function sortClassesList(v) { return v.slice().sort(); }",
+    "function getPendingDeletes() { return []; } function setPendingDeletes() { return true; } function saveToLocalStorageSafe() { return true; } async function persistOfflineState() { return true; } function renderDutyAdminReview() {} function backToDutyPeriods() {}",
     "function queueCloudDelete() { state.requests.push('delete'); return Promise.resolve(); }",
-    "function buildDutyWhatsAppMessage() { state.requests.push('context'); return Promise.resolve({message: 'synthetic', contextLoaded: true}); }",
-    "function appAuthRequest(payload) { state.requests.push(payload.action); return Promise.resolve({ok:true, logged_count:1}); }",
+    "function buildDutyWhatsAppMessage() { return Promise.resolve({message: 'synthetic', contextLoaded: true}); }",
+    "function appAuthRequest(payload) { state.requests.push(payload.action); if(!state.saveOk) return Promise.reject(new Error('synthetic failure')); return Promise.resolve({ok:true, contextComplete:true, rows:payload.classNames.map(class_name=>({id:'synthetic-id',date_str:payload.date,day_num:payload.weekday,period:payload.period,class_name,reported_by:activeUser.name,status:'pending'}))}); }",
     "function readAppAuthToken() { return 'test-token'; }",
     "function openWhatsAppSafely() { state.requests.push('share'); }",
     "function ltrHtml(value) { return String(value); }",
@@ -263,7 +264,7 @@ test("weekly rotation, personal override, permanent duty, time limit and staged 
 
 test("async post-login hydration refreshes the card from the existing load without a new query", () => {
   const finalize = section(html, "async function finalizeLoginState()", "function getAssignedAdminPermissionKeys(");
-  assert.match(finalize, /const loaded = await loadSystemDataFromCloud\(\);[\s\S]*?if \(loaded && activeUser\) refreshDutyDashboardCard\(\);/);
+  assert.match(finalize, /const loaded = await loadSystemDataFromCloud\(\);[\s\S]*?if \(loaded && activeUser\) \{\s*refreshDutyDashboardCard\(\);\s*refreshVisibleDutyRecords\(\);/);
 });
 
 test("the authorized teacher can save a selected class and see its report without unrelated writes", async () => {
@@ -276,9 +277,9 @@ test("the authorized teacher can save a selected class and see its report withou
   assert.equal(h.db.dutyModule.records.length, 1);
   assert.equal(h.db.dutyModule.records[0].className, "1/9");
   assert.equal(h.db.dutyModule.records[0].status, "pending");
-  assert.ok(h.dirtySets.duty_reports.has("synthetic-id"));
+  assert.equal(h.dirtySets.duty_reports.size,0);
   assert.match(h.node("dutyTodayRecords").innerHTML, /1\/9/);
-  assert.deepEqual(h.state.requests, ["save", "context", "share", "timetable_duty_teacher_lateness_record"]);
+  assert.deepEqual(h.state.requests, ["timetable_duty_report_replace_v1", "share"]);
   // Synthetic hydrated snapshot remains readable after a new harness/login.
   const reopened = dutyHarness();
   reopened.setUser(user);
@@ -304,7 +305,7 @@ test("unauthorized or failed saves do not create report records or send a latene
   await h.submit();
   assert.equal(h.db.dutyModule.records.length, 0);
   assert.equal(h.dirtySets.duty_reports.size, 0);
-  assert.deepEqual(h.state.requests, ["save"]);
+  assert.deepEqual(h.state.requests, ["timetable_duty_report_replace_v1"]);
 });
 
 test("replacing a report updates only the current reporter's local rows after the save normalizes duty data", async () => {
@@ -319,7 +320,7 @@ test("replacing a report updates only the current reporter's local rows after th
   ];
   await h.submit();
   assert.deepEqual(h.db.dutyModule.records.map(r => r.id), ["other-teacher", "other-period", "synthetic-id"]);
-  assert.deepEqual(h.state.requests, ["save", "delete", "context", "share", "timetable_duty_teacher_lateness_record"]);
+  assert.deepEqual(h.state.requests, ["timetable_duty_report_replace_v1", "share"]);
   h.render();
   assert.doesNotMatch(h.node("dutyTodayRecords").innerHTML, /3\/9/);
   h.setUser({type:"admin", adminScope:"general", name:"Admin"});
