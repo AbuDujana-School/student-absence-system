@@ -27826,6 +27826,24 @@ test("daily signature General Admin exception approves foreign sole monitor and 
   await expect(refreshedPopup.locator('[data-sig-field="committee1"][data-sig-sheet="0"][data-sig-index="0"]'))
     .toHaveText("معلم تبديل 10");
   await refreshedPopup.close();
+
+  await page.reload();
+  await expectExamBootComplete(page);
+  const rehydrated = await page.evaluate(() => {
+    const first = getActiveCommittees().find(item=>item.uid==="duty-day-one_c1");
+    const second = getActiveCommittees().find(item=>item.uid==="duty-day-two_c1");
+    const id = "duty-swap-teacher-10";
+    const includes = (row,key) => Array.isArray(row?.[key]) && row[key].map(String).includes(id);
+    return {
+      firstTeacher:first?.inv1?.id || state.assignments.find(item=>item.uid===first?.uid)?.inv1?.id || null,
+      firstDutyOverride:includes(first,"adminManualDutyOverrideTeacherIds"),
+      secondSameDayOverride:includes(second,"adminManualSameDayAssignmentOverrideTeacherIds"),
+      validation:ConstraintValidator.validateSchedule(getActiveCommittees(),{enforceCoreScope:true}).ok
+    };
+  });
+  expect(rehydrated.firstDutyOverride).toBe(true);
+  expect(rehydrated.secondSameDayOverride).toBe(true);
+  expect(rehydrated.validation).toBe(true);
 });
 
 test("daily signature preview lets General Admin change a committee between one and two monitors", async ({page}) => {
