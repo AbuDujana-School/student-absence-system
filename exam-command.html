@@ -5719,9 +5719,11 @@
         .replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
         .replace(/\s+/g, ' ').trim().toLocaleLowerCase('ar').slice(0, 120);
       const hasAdminDutyOverride = (row,teacherId) =>
-        allowPageDutyExceptions === true &&
-        Array.isArray(row?.adminManualSignatureExceptionTeacherIds) &&
-        row.adminManualSignatureExceptionTeacherIds.map(String).includes(String(teacherId||''));
+        (Array.isArray(row?.adminManualDutyOverrideTeacherIds) &&
+          row.adminManualDutyOverrideTeacherIds.map(String).includes(String(teacherId||''))) ||
+        (allowPageDutyExceptions === true &&
+          Array.isArray(row?.adminManualSignatureExceptionTeacherIds) &&
+          row.adminManualSignatureExceptionTeacherIds.map(String).includes(String(teacherId||'')));
       const assignedTeacherDays = new Set();
 
       // Validate the independent floor-duty ledger as well as committee seats.
@@ -5797,9 +5799,11 @@
       const resolvedReleaseMap = releaseMap || {};
       const byTeacherDate = new Map();
       const hasAdminDutyOverride = (row, teacherId) =>
-        allowPageDutyExceptions === true &&
-        Array.isArray(row?.adminManualSignatureExceptionTeacherIds) &&
-        row.adminManualSignatureExceptionTeacherIds.map(String).includes(String(teacherId || ''));
+        (Array.isArray(row?.adminManualDutyOverrideTeacherIds) &&
+          row.adminManualDutyOverrideTeacherIds.map(String).includes(String(teacherId || ''))) ||
+        (allowPageDutyExceptions === true &&
+          Array.isArray(row?.adminManualSignatureExceptionTeacherIds) &&
+          row.adminManualSignatureExceptionTeacherIds.map(String).includes(String(teacherId || '')));
       const hasAdminSignatureException = (row, teacherId) =>
         allowPageDutyExceptions === true &&
         Array.isArray(row?.adminManualSignatureExceptionTeacherIds) &&
