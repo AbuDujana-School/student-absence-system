@@ -9,7 +9,11 @@ on:
       - "supabase/functions/student-affairs/tests/sql/public_sensitive_school_tables_lockdown.sql"
       - "tests/app_secure_school_reads_test.mjs"
       - "tests/app_secure_school_writes_test.mjs"
+      - "tests/admin_comprehensive_absence_report_data.test.mjs"
+      - "admin-comprehensive-absence-report-data.js"
       - "supabase/functions/student-affairs/app_data_gateway_policy.ts"
+      - "supabase/functions/student-affairs/comprehensive_absence_report_policy.ts"
+      - "supabase/functions/student-affairs/comprehensive_absence_report_policy_test.ts"
       - "supabase/functions/student-affairs/app_data_gateway_write.ts"
       - "supabase/functions/student-affairs/index.ts"
       - "supabase/functions/_shared/admin_principal_policy.ts"
@@ -239,4 +243,5 @@ jobs:
       - name: Verify browser writes are routed through authenticated server actions
         run: |
           node tests/app_secure_school_writes_test.mjs
+          node tests/admin_comprehensive_absence_report_data.test.mjs
           node tests/app_secure_school_reads_test.mjs
