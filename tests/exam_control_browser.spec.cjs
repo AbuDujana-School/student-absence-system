@@ -27730,6 +27730,16 @@ test(eligible ? "daily signature preview can approve an ordinary committee chang
   const payload = buildDutySwapFixture();
   payload.monitorCountByStageDate = { "grade9|2026/12/20":1, "grade9|2026/12/21":1 };
   payload.distributionDirty = false;
+  if (eligible) {
+    // Model a pre-existing, unrelated official subject conflict. It must not
+    // prevent approval of a separate valid signature replacement.
+    const legacyTeacher = payload.teachers.omani.find(item=>item.id==="duty-swap-teacher-3");
+    legacyTeacher.subject = "الفيزياء";
+    legacyTeacher.directoryGroup = "science-physics";
+    legacyTeacher.classificationNeedsReview = false;
+    payload.examSchedule[1].subject = "الفيزياء";
+    payload.examSchedule[1].subjKeys = ["الفيزياء"];
+  }
   payload.assignments = [
     { uid:"duty-day-one_c1", inv1Id:"duty-swap-teacher-1", inv2Id:null },
     { uid:"duty-day-two_c1", inv1Id:"duty-swap-teacher-3", inv2Id:null }
@@ -27738,6 +27748,16 @@ test(eligible ? "daily signature preview can approve an ordinary committee chang
     role:"admin",payload,workspaceMode:false,url:APP_URL + "?mode=viewer"
   });
   await expectExamBootComplete(page);
+  if (eligible) {
+    const existingViolations = await page.evaluate(() =>
+      ConstraintValidator.validateSchedule(
+        getActiveCommittees(),state.releaseMap,{allowPageSignatureExceptions:true}
+      ).violations
+    );
+    expect(existingViolations.some(message =>
+      message.includes("تعارض تخصص") && message.includes("معلم تبديل 3")
+    )).toBe(true);
+  }
   const before = await page.evaluate(() => ({
     version:Number(state.distributionVersion || 0),
     revision:window.ExamDistributionWorkspace.revision,
@@ -27792,6 +27812,7 @@ test(eligible ? "daily signature preview can approve an ordinary committee chang
       assignedId:row?.inv1?.id || row?.inv1Id || null,
       teacherHours:Number(stats?.hours || 0),
       hasSlot:(stats?.slots || []).some(item=>item.uid==="duty-day-one_c1"),
+      unchangedLegacyTeacherId:state.assignments.find(item=>item.uid==="duty-day-two_c1")?.inv1?.id || null,
       activeMode:window.ExamDistributionWorkspace.activeMode
     };
   });
@@ -27800,6 +27821,7 @@ test(eligible ? "daily signature preview can approve an ordinary committee chang
   expect(result.assignedId).toBe("duty-swap-teacher-9");
   expect(result.teacherHours).toBeGreaterThan(0);
   expect(result.hasSlot).toBe(true);
+  expect(result.unchangedLegacyTeacherId).toBe("duty-swap-teacher-3");
   expect(result.activeMode).toBe(null);
   // The temporary permission must not remain available after this single approval.
   const unauthorizedFollowUpEdit = await page.evaluate(() =>
