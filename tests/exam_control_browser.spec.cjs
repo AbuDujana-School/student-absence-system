@@ -27636,7 +27636,6 @@ test("print center opens before building only the selected WhatsApp day and reus
   expect(repeatedDay.hits).toBeGreaterThan(0);
 });
 
-for (const eligible of [true,false]) {
 test("daily signature final-validation rejection persists a safe diagnostic draft and restores the official snapshot", async ({page}) => {
   test.setTimeout(120000);
   const payload = buildDutySwapFixture();
@@ -27723,6 +27722,8 @@ test("daily signature final-validation rejection persists a safe diagnostic draf
   expect(await page.evaluate(() => window.ExamDistributionWorkspace.revision)).toBeGreaterThanOrEqual(before.revision);
 });
 
+
+for (const eligible of [true,false]) {
 test(eligible ? "daily signature preview can approve an ordinary committee change through the official revision-checked workspace"
   : "daily signature approval keeps grade nine nationality constraints on replacement", async ({page}) => {
   test.setTimeout(120000);
