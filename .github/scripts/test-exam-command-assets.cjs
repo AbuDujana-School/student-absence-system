@@ -96,7 +96,7 @@ const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=2026
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261224-floor-monitor-reserve-checklist-1';
 const reserveManagerScriptHref = './exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1';
 const pdfEngineScriptHref = './assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261229-general-admin-exception-1';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261229-reserve-report-1';
 const signatureExceptionPlanScriptHref = './exam-command-signature-exception-plan.js?v=20261229-general-admin-exception-2';
 const pdfEngine = fs.readFileSync('assets/vendor/html2pdf.bundle.min.js', 'utf8');
 const pdfEngineLicense = fs.readFileSync('assets/vendor/html2pdf.LICENSE', 'utf8');
@@ -125,7 +125,7 @@ assert.ok(officialPrintCenter.includes('if (draft.canShowApproval === true)') &&
   officialPrintCenter.includes('الحفظ الرسمي غير متاح حالياً:') &&
   officialPrintCenter.includes('approvalBlockReason'),
   'The daily signature preview must show the General Admin approval control and explain why it is disabled.');
-assert.ok(officialPrintCenterScriptHref.endsWith('20261229-general-admin-exception-1') &&
+assert.ok(officialPrintCenterScriptHref.endsWith('20261229-reserve-report-1') &&
   officialPrintCenter.includes("root.addEventListener('touchend',dispatchPrintCenterTouch") &&
   officialPrintCenter.includes("root.addEventListener('pointerup'") &&
   officialPrintCenter.includes("if (officialAction) return;") &&
@@ -611,7 +611,7 @@ assert.ok(html.includes('src="' + interactiveEditorScriptHref + '"'),
 assert.ok(sw.includes("'" + interactiveEditorScriptHref + "'") &&
   sw.includes("'" + officialPrintCenterScriptHref + "'"),
   'The Service Worker must precache the exact versioned editor and print assets loaded by Exam Control');
-assert.match(sw, /const CACHE_NAME = 'abudujana-app-v425';/,
+assert.match(sw, /const CACHE_NAME = 'abudujana-app-v426';/,
   'The app-shell cache must advance when versioned Exam Control assets change');
 assert.ok(html.includes('لجنتين أو أكثر في اليوم نفسه') &&
   html.includes('التوزيع الجديد لا يسمح بهذا الاستثناء'),
@@ -1645,7 +1645,7 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v425['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v426['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
 assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v262['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
@@ -2066,7 +2066,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261226-hidden-alerts-i
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v425['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v426['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 
@@ -2074,8 +2074,8 @@ assert.ok(officialPrintCenter.includes('function comprehensiveReportHtml(dateFil
   officialPrintCenter.includes('model.floorMonitors.length') &&
   officialPrintCenter.includes('مراقبو الدور — تعيين يدوي') &&
   officialPrintCenter.includes('صفحة ') &&
-  !officialPrintCenter.includes('comprehensiveStandby') && !officialPrintCenter.includes('reserve-table'),
-  'The comprehensive report must show saved floor monitors only, separately by scope, and paginate the output');
+  !officialPrintCenter.includes('comprehensiveStandby') && officialPrintCenter.includes('model.reserveTeachers') && officialPrintCenter.includes('supportHtml'),
+  'The comprehensive report must show saved floor monitors and reserves, separately by scope, and paginate the output');
 assert.ok(officialPrintCenter.includes("if (kind === 'comprehensive') return comprehensiveReportHtml(dates);") &&
   officialPrintCenter.includes("function printOfficialFromSnapshot(kind, snapshotDates, snapshotHtml)") &&
   officialPrintCenter.includes("snapshotHtml : signatureDraft ? signatureDraftHtml(signatureDraft.sheets) : officialReportHtmlForKind(kind, dates);") &&
@@ -2124,7 +2124,7 @@ assert.ok(officialPrintCenter.includes('function computeColumnWidthsMm(dayCount)
   officialPrintCenter.includes('class="om-index-head" rowspan="2">#</th>') &&
   officialPrintCenter.includes('class="om-teacher-head" rowspan="2">اسم المعلم</th>') &&
   officialPrintCenter.includes('class="day-head om-day-head ') &&
-  officialPrintCenter.includes('class="stage-subhead floor-subhead om-floor-head">د</th>') &&
+  officialPrintCenter.includes('class="stage-subhead floor-subhead om-floor-head" title="مراقب الدور / الاحتياط">د/ح</th>') &&
   officialPrintCenter.includes("gradeCell(teacher, date, 'grade12', band)") &&
   officialPrintCenter.includes("floorCell(teacher, date, band)") &&
   officialPrintCenter.includes('background:#FEF3C7!important') &&
@@ -2225,8 +2225,8 @@ assert.ok(officialPrintCenter.includes('function hasTwoExplicitStagePeriods(date
   officialPrintCenter.includes('om-reference-warning no-print') &&
   officialPrintCenter.includes('data-open-floor-manager') &&
   !officialPrintCenter.slice(officialPrintCenter.indexOf('function matrixHtml('),officialPrintCenter.indexOf('function signatureModel(')).includes('om-grade12-matrix-table') &&
-  !officialPrintCenter.slice(officialPrintCenter.indexOf('function matrixHtml('),officialPrintCenter.indexOf('function signatureModel(')).includes('om-reserve-cell'),
-  'Grade 12 and saved floor-monitor duties must be integrated by teacher/date; ambiguous manual floor names are not silently duplicated and reserve is not shown as floor duty');
+  officialPrintCenter.slice(officialPrintCenter.indexOf('function matrixHtml('),officialPrintCenter.indexOf('function signatureModel(')).includes('om-reserve-indicator'),
+  'Grade 12 and saved floor-monitor duties must be integrated by teacher/date; ambiguous manual floor names are not silently duplicated and reserve has a distinct marker rather than a floor dot');
 assert.ok(officialPrintCenter.includes('function canPrintSignatureDates(dates)') &&
   (officialPrintCenter.match(/!canPrintSignatureDates\(dates\)/g) || []).length === 5 &&
   officialPrintCenter.includes('function downloadSignatureWord(kind)'),
@@ -2581,7 +2581,7 @@ const dailyMatrixChecks = {
   grade10Header: dayMatrixHtml.includes('class="stage-subhead om-stage-head day-a">10</th>'),
   grade11Header: dayMatrixHtml.includes('class="stage-subhead om-stage-head day-a">11</th>'),
   grade12Header: dayMatrixHtml.includes('class="stage-subhead om-stage-head day-a">12</th>'),
-  floorHeader: dayMatrixHtml.includes('class="stage-subhead floor-subhead om-floor-head">د</th>'),
+  floorHeader: dayMatrixHtml.includes('class="stage-subhead floor-subhead om-floor-head" title="مراقب الدور / الاحتياط">د/ح</th>'),
   serialColumn: dayMatrixHtml.includes('class="om-index"'),
   legend: dayMatrixHtml.includes('class="om-reference-legend"'),
   oneDirectoryFloorDot: (dayMatrixHtml.match(/class="om-floor-indicator"/g) || []).length === 1,
@@ -2589,7 +2589,7 @@ const dailyMatrixChecks = {
     !dayMatrixHtml.includes('مراقب خارجي مجهول') && !dayMatrixHtml.includes('هشام البدوي'),
   committeeCode9_1: dayMatrixHtml.includes('<bdi dir="ltr" class="om-ref-committee-code">9/1</bdi>'),
   committeeCode9_2: dayMatrixHtml.includes('<bdi dir="ltr" class="om-ref-committee-code">9/2</bdi>'),
-  noDutySubjectOrReserve: !dayMatrixHtml.includes('om-duty-subject') && !dayMatrixHtml.includes('om-reserve-cell'),
+  noDutySubject: !dayMatrixHtml.includes('om-duty-subject'),
   manualOnlyNamesStayOutOfMatrix: !dayMatrixHtml.includes('هشام البدوي') &&
     !dayMatrixHtml.includes('اسم خارجي رقم 1') && !dayMatrixHtml.includes('مراقب خارجي مجهول'),
   noManualOnlyWarning: !dayMatrixHtml.includes('om-reference-warning no-print'),
@@ -2629,8 +2629,8 @@ assert.equal((fullPeriodHtml.match(/class="day-head om-day-head /g) || []).lengt
 const nineDayHtml = printApi.matrixHtml([printDate1,matrixRangeStart,matrixRangeEnd]);
 assert.equal((nineDayHtml.match(/class="day-head om-day-head /g) || []).length,9,
   'The nine-day reference matrix must keep all nine dates on every page');
-assert.equal((nineDayHtml.match(/<col style="width:5\.7000mm">/g) || []).length,36,
-  'The nine-day reference matrix must use exactly 36 grade columns at 5.70mm each');
+assert.equal((nineDayHtml.match(/<col style="width:5\.6900mm">/g) || []).length,36,
+  'The nine-day reference matrix must use exactly 36 grade columns at 5.69mm each with a 0.36mm collapsed-border allowance');
 assert.equal((nineDayHtml.match(/<col style="width:3\.7500mm">/g) || []).length,9,
   'The nine-day reference matrix must use exactly nine floor-monitor columns at 3.75mm each');
 assert.ok(nineDayHtml.includes('<col style="width:6mm">') && nineDayHtml.includes('<col style="width:43mm">'),
@@ -2716,8 +2716,8 @@ assert.ok(comprehensiveDay.includes('الكشف الشامل للجان والم
   comprehensiveDay.includes('مراقبو الدور — تعيين يدوي') &&
   comprehensiveDay.includes('معلم احتياط قديم') &&
   comprehensiveDay.includes('cr-special-row') &&
-  !comprehensiveDay.includes('reserve-table'),
-  'The comprehensive report must show the special-committee monitor as a special duty, preserve manual floor monitors and omit the reserve table');
+  comprehensiveDay.includes('cr-floor-table'),
+  'The comprehensive report must show the special-committee monitor as a special duty, preserve manual floor monitors and show saved reserve duties when present');
 printMetrics.activeCommitteeReads = 0;
 const rankedHoursHtml = printApi.hoursHtml([printDate1]);
 assert.equal(printMetrics.activeCommitteeReads,1,

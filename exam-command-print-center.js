@@ -702,7 +702,7 @@
       var dutyKey = key + '|' + date;
       if (!duties.has(dutyKey)) duties.set(dutyKey, {
         assignments:[],assignmentsByStage:null,seenUids:new Set(),grade9:false,grade10:false,
-        grade11:new Set(),grade12:new Set(),floorMonitor:false
+        grade11:new Set(),grade12:new Set(),floorMonitor:false,reserve:false
       });
       return duties.get(dutyKey);
     }
@@ -800,6 +800,27 @@
       var duty = ensureDuty(person,date);
       if (duty) duty.floorMonitor = true;
     });
+    // The saved reserve ledger is independent of committee assignments. Use
+    // the same day/period boundary as the floor projection; never infer a
+    // reserve duty from unapproved suggestions or turn an external name into a teacher.
+    var externalReserves = [], seenExternalReserves = new Set();
+    (Array.isArray(state.reserveTeacherAssignments) ? state.reserveTeacherAssignments : []).forEach(function (assignment) {
+      if (!assignment) return;
+      var date = dateKey(assignment.date), periodId = val(assignment.periodId);
+      if (!dates.includes(date) || !activeFloorPeriodKeys.has(date + '|' + periodId)) return;
+      var teacherId = val(assignment.teacherId);
+      if (assignment.manualOnly === true || teacherId.indexOf('manual-reserve:') === 0) {
+        var name = val(assignment.displayName), key = [date,periodId,teacherId || name].join('|');
+        if (!name || seenExternalReserves.has(key)) return;
+        seenExternalReserves.add(key);
+        externalReserves.push({date:date,periodId:periodId,name:name});
+        return;
+      }
+      var person = maps.byId.get(teacherId);
+      if (!person) return;
+      var duty = ensureDuty(person,date);
+      if (duty) duty.reserve = true;
+    });
     duties.forEach(function (duty) {
       // Keep every real same-day assignment in the requested grade order:
       // 9, 10, 11, then 12. Committee and period are stable tie-breakers.
@@ -869,13 +890,15 @@
         return ConstraintValidator.isGradingReleaseDay(source, date, releaseMap);
       });
     }
-    return {roster:roster,dates:dates,duties:duties,records:records,
+    return {roster:roster,dates:dates,duties:duties,records:records,externalReserves:externalReserves,
       releaseMap:releaseMap,hasCorrectionRelease:hasCorrectionRelease,
       doublePeriodDates:doublePeriodDates,doublePeriodStageDates:doublePeriodStageDates};
   }
 
   function computeColumnWidthsMm(dayCount) {
-    var pageWidthMm = 287.95;
+    // Reserve 0.36mm for the collapsed outer table border so its content
+    // cannot extend outside the 287.95mm printable sheet on Chromium/WebView.
+    var pageWidthMm = 287.59;
     var numberMm = 6;
     var nameMm = dayCount <= 9 ? 43 : 39;
     var perDayMm = (pageWidthMm - numberMm - nameMm) / Math.max(1, Number(dayCount) || 1);
@@ -990,7 +1013,7 @@
         '<th class="stage-subhead om-stage-head ' + band + '">10</th>' +
         '<th class="stage-subhead om-stage-head ' + band + '">11</th>' +
         '<th class="stage-subhead om-stage-head ' + band + '">12</th>' +
-        '<th class="stage-subhead floor-subhead om-floor-head">د</th>';
+        '<th class="stage-subhead floor-subhead om-floor-head" title="مراقب الدور / الاحتياط">د/ح</th>';
     }).join('');
 
     function gradeCell(teacher, date, stage, band) {
@@ -1028,9 +1051,12 @@
     function floorCell(teacher, date, band) {
       var duty = model.duties.get(personKey(teacher) + '|' + date);
       var active = !!(duty && duty.floorMonitor) || manualFloorDots.has(personKey(teacher) + '|' + date);
+      var reserve = !!(duty && duty.reserve);
       return '<td class="om-day-cell om-floor-cell ' +
-        (active ? 'om-monitor-cell om-floor-active' : 'om-empty-grade ' + band) + '">' +
-        (active ? '<span class="om-floor-indicator" role="img" aria-label="مراقب الدور">●</span>' : '') + '</td>';
+        (active ? 'om-monitor-cell om-floor-active' : reserve ? 'om-reserve-cell' : 'om-empty-grade ' + band) +
+        (active && reserve ? ' om-reserve-cell om-combined-support' : '') + '">' +
+        (active ? '<span class="om-floor-indicator" role="img" aria-label="مراقب الدور">●</span>' : '') +
+        (reserve ? '<span class="om-reserve-indicator" role="img" aria-label="احتياط">ح</span>' : '') + '</td>';
     }
 
     var output = [];
@@ -1053,7 +1079,7 @@
           '<div class="om-reference-legend">' +
           '<div class="om-ref-legend-item om-ref-legend-correction"><span class="om-ref-legend-symbol">ت</span><span>تصحيح</span></div>' +
           '<div class="om-ref-legend-item om-ref-legend-special"><span class="om-ref-legend-symbol">خ</span><span>خاصة</span></div>' +
-          '<div class="om-ref-legend-item om-ref-legend-floor"><span class="om-ref-legend-symbol">●</span><span>مراقب دور</span></div></div>'
+          '<div class="om-ref-legend-item om-ref-legend-floor"><span class="om-ref-legend-symbol">●</span><span>مراقب دور</span></div><div class="om-ref-legend-item om-ref-legend-reserve"><span class="om-ref-legend-symbol">ح</span><span>احتياط</span></div></div>'
         : '';
       var rows = teacherPage.map(function (teacher) {
         var number = serial++;
@@ -1073,6 +1099,18 @@
         '<th class="om-teacher-head" rowspan="2">اسم المعلم</th>' + dayHeaders +
         '</tr><tr>' + subHeaders + '</tr></thead><tbody>' + rows + '</tbody></table></section>');
     });
+    // External reserve names remain a separate print-only appendix, not new
+    // directory rows or workload records. Keep five columns per day intact.
+    for (var externalOffset = 0; externalOffset < model.externalReserves.length; externalOffset += 18) {
+      var externalRows = model.externalReserves.slice(externalOffset,externalOffset + 18);
+      output.push('<section class="om-page om-reference-page om-reserve-appendix">' +
+        '<header class="om-reference-header"><div class="om-ref-header-center"><h1>الاحتياط — أسماء خارج دليل المعلمين</h1></div></header>' +
+        '<table class="om-reference-table om-reserve-appendix-table" dir="rtl"><thead><tr><th>التاريخ</th><th>الفترة</th><th>اسم الاحتياط</th></tr></thead><tbody>' +
+        externalRows.map(function(item) {
+          return '<tr><td>' + esc(displayDate(item.date)) + '</td><td>' +
+            esc(periodLabel(Number(item.periodId)) || item.periodId) + '</td><td>' + esc(item.name) + '</td></tr>';
+        }).join('') + '</tbody></table></section>');
+    }
     return output.join('');
   }
 
@@ -2537,10 +2575,40 @@
       if (!dateParts(date)) return;
       scopes.forEach(function(scope) {
         var model = signatureModel(date,scope.key);
-        if (!model.rows.length && !model.floorMonitors.length && !model.specialRows.length) return;
+        if (!model.rows.length && !model.floorMonitors.length && !model.reserveTeachers.length && !model.specialRows.length) return;
         var pages = [];
         for (var i=0;i<model.rows.length;i+=8) pages.push(model.rows.slice(i,i+8));
         if (!pages.length && model.specialRows.length) pages.push([]);
+        var support = model.reserveTeachers.map(function(item) {
+          return {kind:'reserve',name:item.name,period:periodLabel(Number(item.periodId)) || item.periodId};
+        }).concat(model.floorMonitors.map(function(item) {
+          return {kind:'floor',name:item.name,period:item.periodLabel};
+        }));
+        var supportOnLastPage = pages.length && support.length <= 8 &&
+          pages[pages.length-1].length + model.specialRows.length <= 5;
+        var supportPages = [];
+        if (!supportOnLastPage) {
+          for (var offset=0;offset<support.length;offset+=18) supportPages.push(support.slice(offset,offset+18));
+        }
+        function supportHtml(items) {
+          return ['reserve','floor'].map(function(kind) {
+            var rows = items.filter(function(item) { return item.kind === kind; });
+            if (!rows.length) return '';
+            var label = kind === 'reserve' ? 'الاحتياط' : 'مراقبو الدور — تعيين يدوي';
+            return '<div class="cr-section-title">' + label + '</div><table class="cr-table cr-' + kind +
+              '-table"><thead><tr><th>الاسم</th><th>الفترة</th></tr></thead><tbody>' +
+              rows.map(function(item) { return '<tr><td>' + esc(item.name) + '</td><td>' + esc(item.period) + '</td></tr>'; }).join('') +
+              '</tbody></table>';
+          }).join('');
+        }
+        var header = '<header class="cr-header"><div class="cr-header-right">سلطنة عُمان<br>وزارة التعليم<br>'+
+          'المديرية العامة للتعليم بالسويق<br>مدرسة أبو دجانة الأنصاري للبنين (9–12)</div>'+
+          '<div class="cr-header-center"><h1>الكشف الشامل للجان والمراقبين</h1><p>'+esc(termLabel())+'</p>'+
+          '<p>'+esc(model.day)+' — '+esc(displayDate(date))+' — '+esc(scope.label)+'</p></div>'+
+          '<div class="cr-header-left">كشف رسمي<br>مراقبة الاختبارات<br>الصفوف 9–12</div></header>';
+        var approvals = '<div class="cr-approvals"><span>مسؤول الكنترول: __________________</span>'+
+          '<span>رئيس لجنة الكنترول: __________________</span><span>اعتماد مدير المدرسة: __________________</span></div>';
+        var footer = '<footer class="cr-footer">مدرسة أبو دجانة الأنصاري للبنين (9–12) | مستخرج من بيانات الكنترول المحفوظة</footer></section>';
         pages.forEach(function(pageRows,pageIndex) {
           var body = pageRows.map(function(record) {
             var time = record.start && record.end ? '<bdi dir="ltr">'+esc(record.start)+' – '+esc(record.end)+'</bdi>' : 'غير محدد';
@@ -2562,26 +2630,16 @@
               '<td class="cr-time"><bdi dir="ltr">' + esc(specialTimeLabel(record)) + '</bdi></td></tr>';
           }).join('') : '');
           var lastPage = pageIndex === pages.length-1;
-          var floorDuty = lastPage && model.floorMonitors.length
-            ? '<div class="cr-section-title">مراقبو الدور — تعيين يدوي</div>' +
-              '<table class="cr-table"><thead><tr><th>اسم مراقب الدور</th><th>الفترة</th></tr></thead><tbody>' +
-              model.floorMonitors.map(function (item) {
-                return '<tr><td>'+esc(item.name)+'</td><td>'+esc(item.periodLabel)+'</td></tr>';
-              }).join('') + '</tbody></table>'
-            : '';
-          var header = '<header class="cr-header"><div class="cr-header-right">سلطنة عُمان<br>وزارة التعليم<br>'+
-            'المديرية العامة للتعليم بالسويق<br>مدرسة أبو دجانة الأنصاري للبنين (9–12)</div>'+
-            '<div class="cr-header-center"><h1>الكشف الشامل للجان والمراقبين</h1><p>'+esc(termLabel())+'</p>'+
-            '<p>'+esc(model.day)+' — '+esc(displayDate(date))+' — '+esc(scope.label)+'</p></div>'+
-            '<div class="cr-header-left">كشف رسمي<br>مراقبة الاختبارات<br>الصفوف 9–12</div></header>';
           output.push('<section class="cr-page">'+header+
             '<div class="cr-section-title">'+scope.label+'</div><table class="cr-table"><thead><tr>'+
             '<th>رقم اللجنة</th><th>الصف / الشعبة</th><th>المادة الاختبارية</th>'+
             '<th>أسماء المراقبين</th><th>التوقيع</th><th>وقت الاختبار</th></tr></thead><tbody>'+body+'</tbody></table>'+
-            floorDuty +
-            (lastPage ? '<div class="cr-approvals"><span>مسؤول الكنترول: __________________</span>'+
-              '<span>رئيس لجنة الكنترول: __________________</span><span>اعتماد مدير المدرسة: __________________</span></div>' : '')+
-            '<footer class="cr-footer">مدرسة أبو دجانة الأنصاري للبنين (9–12) | مستخرج من بيانات الكنترول المحفوظة</footer></section>');
+            (lastPage && supportOnLastPage ? supportHtml(support) : '') +
+            (lastPage && !supportPages.length ? approvals : '') + footer);
+        });
+        supportPages.forEach(function(items,index) {
+          output.push('<section class="cr-page">'+header+supportHtml(items)+
+            (index === supportPages.length-1 ? approvals : '')+footer);
         });
 
       });
@@ -3670,7 +3728,7 @@
       '#'+ROOT_ID+' .om-ref-meta{font-size:7.6pt;color:#334155!important;margin-top:.8mm;line-height:1.2;font-weight:600;}',
       '#'+ROOT_ID+' .om-ref-header-left{width:25%;text-align:left;font-size:7.6pt;color:#334155!important;line-height:1.35;}',
       '#'+ROOT_ID+' .om-reference-legend{display:table!important;width:100%!important;table-layout:fixed;border-collapse:collapse;margin:0 0 2.4mm;border:.5pt solid #CBD5E1;direction:rtl;}',
-      '#'+ROOT_ID+' .om-ref-legend-item{display:table-cell!important;width:33.333%;text-align:center;vertical-align:middle;padding:1.2mm 2mm;font-size:7.8pt;font-weight:700;border-left:.5pt solid #CBD5E1;}',
+      '#'+ROOT_ID+' .om-ref-legend-item{display:table-cell!important;width:25%;text-align:center;vertical-align:middle;padding:1.2mm 2mm;font-size:7.8pt;font-weight:700;border-left:.5pt solid #CBD5E1;}',
       '#'+ROOT_ID+' .om-ref-legend-item:last-child{border-left:0;}',
       '#'+ROOT_ID+' .om-ref-legend-correction{background:#DCFCE7!important;color:#14532D!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .om-ref-legend-special{background:#E0E7FF!important;color:#3730A3!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
@@ -3687,7 +3745,7 @@
       '#'+ROOT_ID+' .om-ref-day-date{font-size:5.5pt;font-weight:600;color:#475569!important;direction:ltr;line-height:1.1;margin-top:.3mm;}',
       '#'+ROOT_ID+' .om-reference-table .om-stage-head{height:4.3mm;color:#0F172A!important;font-size:6.2pt!important;font-weight:700;border-bottom:.9pt solid #1E3A5F!important;}',
       '#'+ROOT_ID+' .om-reference-table .om-stage-head.day-a{background:#F1F5F9!important;}#'+ROOT_ID+' .om-reference-table .om-stage-head.day-b{background:#E6EEF6!important;}',
-      '#'+ROOT_ID+' .om-reference-table .om-floor-head{background:#FEE2E2!important;color:#B91C1C!important;font-size:6.2pt!important;font-weight:800;border-bottom:.9pt solid #1E3A5F!important;border-left:.95pt solid #475569!important;}',
+      '#'+ROOT_ID+' .om-reference-table .om-floor-head{background:#FEE2E2!important;color:#B91C1C!important;font-size:4.8pt!important;font-weight:800;border-bottom:.9pt solid #1E3A5F!important;border-left:.95pt solid #475569!important;}',
       '#'+ROOT_ID+' .om-reference-page-first .om-reference-table tbody tr{height:7.35mm!important;min-height:7.35mm!important;max-height:7.35mm!important;break-inside:avoid;page-break-inside:avoid;}',
       '#'+ROOT_ID+' .om-reference-page-cont .om-reference-table tbody tr{height:7.9mm!important;min-height:7.9mm!important;max-height:7.9mm!important;break-inside:avoid;page-break-inside:avoid;}',
       '#'+ROOT_ID+' .om-reference-table tbody td.om-index{width:6mm!important;font-size:6.4pt!important;font-weight:700;color:#475569!important;}',
@@ -3708,6 +3766,11 @@
       '#'+ROOT_ID+' .om-reference-table thead tr th.om-floor-head{background:#CFFAFE!important;color:#155E75!important;border-color:#67E8F9!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .om-reference-table tbody tr td.om-floor-cell.om-empty-grade,#'+ROOT_ID+' .om-reference-table tbody tr td.om-floor-cell.om-monitor-cell{background:#CFFAFE!important;color:#155E75!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .om-reference-table tbody tr td.om-floor-cell.om-monitor-cell .om-floor-indicator{color:#155E75!important;}',
+      '#'+ROOT_ID+' .om-reference-table td.om-reserve-cell{background:#FEF3C7!important;color:#92400E!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
+      '#'+ROOT_ID+' .om-reserve-indicator{display:inline-block;font-size:7pt;line-height:.9;font-weight:900;color:#92400E!important;}',
+      '#'+ROOT_ID+' .om-combined-support .om-floor-indicator,#'+ROOT_ID+' .om-combined-support .om-reserve-indicator{display:block!important;line-height:.85!important;}',
+      '#'+ROOT_ID+' .om-reserve-appendix-table{width:100%!important;table-layout:auto!important;}#'+ROOT_ID+' .om-reserve-appendix-table th,#'+ROOT_ID+' .om-reserve-appendix-table td{padding:1mm!important;text-align:center!important;}',
+      '#'+ROOT_ID+' .cr-reserve-table th,#'+ROOT_ID+' .cr-floor-table th{width:50%!important;}',
       '@media print{#'+ROOT_ID+' .no-print{display:none!important;}#'+ROOT_ID+' .om-page.om-reference-page{height:auto!important;min-height:0!important;max-height:none!important;width:287.95mm!important;margin:0!important;padding:0!important;overflow:hidden!important;}}',
       // Daily signature sheet: consistent Times New Roman typography and full-height,
       // evenly distributed rows. Later rules intentionally override legacy print sizing.
@@ -5676,7 +5739,7 @@
     // inside that root and let html2pdf use the full A4 container. This preserves
     // the report layout while preventing the clone container from cropping RTL edges.
     var pdfPageInsetMm = kind === 'matrix' ? 4.5 : (kind === 'hours' ? 8 : 0);
-    var styleProperties = ['transform','transform-origin','margin-left','margin-right','margin-bottom','padding','box-sizing'];
+    var styleProperties = ['transform','transform-origin','margin-left','margin-right','margin-bottom','padding','box-sizing','min-height'];
     var previousStyles = {}, stylesRestored = false;
     styleProperties.forEach(function (property) {
       previousStyles[property] = {
@@ -5705,6 +5768,9 @@
     printableRoot.style.setProperty('margin-right','0','important');
     printableRoot.style.setProperty('margin-bottom','0','important');
 
+    // Preview's viewport-sized root must not extend the PDF canvas beyond
+    // the actual signature page. 281.5mm sheets need >=281.5mm inside A4.
+    if (kind === 'signature') printableRoot.style.setProperty('min-height','0','important');
     var audit = {
       kind:kind,
       engineContext:'standalone-preview-popup',
@@ -5769,7 +5835,7 @@
     // margins move into the root's left/right padding, so html2pdf's clone is 297mm
     // wide and cannot crop the outer RTL columns or change vertical page breaks.
     var margin = kind === 'matrix' ? [4.5,0,4.5,0] :
-      (kind === 'hours' ? [8,0,8,0] : (kind === 'signature' ? [9,10,9,10] : 10));
+      (kind === 'hours' ? [8,0,8,0] : (kind === 'signature' ? [7,10,7,10] : 10));
     var options;
     try {
       // Recreate every option, including any margin array, inside the popup's
