@@ -740,20 +740,24 @@ assert.ok(specialCandidatePolicy.includes('if(specialDuty(teacher,target))') &&
   specialCandidatePolicy.includes("return 'يتعارض توقيت اللجنة مع جلسة اللجنة الخاصة؛ اختر جلسة غير متداخلة.';") &&
   specialApprovalGuard.includes('window.ExamSpecialCommittee?.hasTeacherDutyOnDate?.(') &&
   floorApprovalGuard.includes('allowPageDutyExceptions === true') &&
-  floorApprovalGuard.includes('const hasAdminDutyOverride = (row,teacherId) =>') &&
-  floorApprovalGuard.includes('const approvedSpecialOverlap =\n          allowPageDutyExceptions === true &&') &&
+  floorApprovalGuard.includes('const hasAdminDutyOverride = (row,teacherId) =>\n        allowPageDutyExceptions === true &&') &&
+  floorApprovalGuard.includes('adminManualSignatureExceptionTeacherIds') &&
   specialApprovalGuard.includes('const hasAdminDutyOverride = (row, teacherId) =>\n        allowPageDutyExceptions === true &&') &&
-  specialApprovalGuard.includes('window.ExamSpecialCommittee?.hasAdminApprovedOverlapWithDuty?.(') &&
-  specialApprovalGuard.includes('const approvedSpecialOverlap =\n            allowPageDutyExceptions === true &&') &&
   specialApprovalGuard.includes('const overridden = hasAdminDutyOverride(committee,teacher.id)') &&
+  specialApprovalGuard.includes('signatureAdminExplicit = allowPageDutyExceptions === true') &&
+  specialApprovalGuard.includes('adminManualSignatureSameDayExceptionTeacherIds') &&
   specialApprovalGuard.includes('const approvedSignatureOverlap = hasAdminSignatureException(committee,teacher.id)') &&
   specialApprovalGuard.includes('if (hasSpecialDuty && !approvedSpecialOverlap && !approvedSignatureOverlap)') &&
   specialApprovalGuard.includes('allowPageDutyExceptions === true') &&
   specialApprovalGuard.includes('adminManualSignatureExceptionTeacherIds') &&
+  rules.includes('options.allowPageSignatureExceptions === true') &&
+  rules.includes('adminManualSignatureSameDayExceptionTeacherIds') &&
+  rules.includes('adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds') &&
   !specialCandidatePolicy.includes('hasAdminApprovedOverlapWithDuty') &&
   browserTests.includes('General Admin duty override never bypasses a real special-committee time overlap') &&
   browserTests.includes('daily signature General Admin exception approves a special committee overlap and persists its exact scope') &&
-  browserTests.includes('admin-special-page-approved-overlap'),
+  browserTests.includes('admin-special-page-approved-overlap') &&
+  browserTests.includes('signatureOverrideOutsidePage'),
   'Only the explicit daily-signature General Admin exception may waive a real special-session overlap; the normal interactive editor and automatic allocator must continue rejecting it.');
 
 const storageSelectionPolicy = interactiveEditor.split('function dayStatus')[1]?.split('function dropMove')[0] || '';
