@@ -1392,6 +1392,61 @@ async function handle(req: Request) {
     }
   }
 
+  if (body?.action === "teacher_change_own_pin") {
+    try {
+      const session = await readAuthorizedAppSession(req.headers.get("authorization"));
+      if (!session || session.principal.type !== "teacher") {
+        return reply(403, { error: "تغيير الرمز متاح لصاحب حساب المعلم فقط." });
+      }
+      const currentPin = body.current_pin;
+      const pinHash = typeof body.pin_hash === "string" ? body.pin_hash.toLowerCase() : "";
+      const pinSalt = typeof body.pin_salt === "string" ? body.pin_salt.toLowerCase() : "";
+      if (!validPin(currentPin) || !/^[a-f0-9]{64,128}$/.test(pinHash) ||
+          !/^[a-f0-9]{16,128}$/.test(pinSalt)) {
+        return reply(400, { error: "بيانات رمز الدخول الحالي أو الجديد غير صالحة." });
+      }
+      if (currentPin === body.new_pin) {
+        return reply(400, { error: "اختر رمزاً جديداً مختلفاً عن الرمز الحالي." });
+      }
+
+      const rate = await rateLimit(req);
+      if (rate.blocked) return reply(429, { error: "محاولات كثيرة. حاول بعد 15 دقيقة." });
+      const [{ data: teacher, error: teacherError }, { data: secureRecord, error: secureError }] = await Promise.all([
+        db.from("teachers").select("name,role,pin_hash,pin_salt")
+          .eq("name", session.principal.name).eq("role", "teacher").maybeSingle(),
+        db.from("student_affairs_credentials").select("pin_salt,pin_hash,source_hash,source_salt")
+          .eq("principal_type", "teacher").eq("principal_name", session.principal.name).maybeSingle(),
+      ]);
+      if (teacherError || secureError) throw new Error("Unable to load the current teacher credential");
+      if (!teacher?.pin_hash || !teacher?.pin_salt) {
+        return reply(409, { error: "سجل رمز المعلم غير مكتمل؛ لم يتم تغييره." });
+      }
+
+      const secure = secureRecord as any;
+      const currentMatches = secure && secure.source_hash === teacher.pin_hash && secure.source_salt === teacher.pin_salt
+        ? await verifyNewPin(currentPin, secure.pin_salt, secure.pin_hash, await getPepper())
+        : await verifyExistingPin(currentPin, teacher.pin_salt, teacher.pin_hash, await getLegacyPeppers());
+      if (!currentMatches) {
+        await failedLogin(rate.key);
+        return reply(401, { error: "الرمز الحالي غير صحيح." });
+      }
+      await clearFailedLogin(rate.key);
+
+      const { data: result, error: rotateError } = await db.rpc("app_rotate_own_teacher_pin", {
+        p_principal_name: session.principal.name,
+        p_hash: pinHash,
+        p_salt: pinSalt,
+      });
+      if (rotateError || result?.ok !== true) {
+        throw new Error(rotateError?.message || "Teacher PIN update was not confirmed");
+      }
+      return reply(200, { ok: true, sessions_revoked: true });
+    } catch (error) {
+      console.error("Teacher self-service PIN change failed:", error instanceof Error ? error.message : "unknown");
+      return reply(500, { error: "تعذر تغيير رمز المعلم. لم يتم تأكيد العملية." });
+    }
+  }
+
   if (body?.action === "teacher_rotate_own_pin") {
     try {
       const session = await readAuthorizedAppSession(req.headers.get("authorization"));
