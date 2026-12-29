@@ -58,22 +58,22 @@ assert.equal(index["2026-12-10_10/1_p1"], undefined);
 
 await assert.rejects(
   reader.fetchRange({ from: "2026-02-30", to: "2026-03-01", fetchPage: async () => ({ ok: true, rows: [], next_offset: null }) }),
-  /الفترة الزمنية غير صحيحة/,
+  error => error.status === 400 && /الفترة الزمنية غير صحيحة/.test(error.message),
 );
 await assert.rejects(
   reader.fetchRange({ from: "2026-01-01", to: "2026-12-31", fetchPage: async () => ({ ok: true, rows: [], next_offset: null }) }),
-  /370 يوماً/,
+  error => error.status === 400 && /370 يوماً/.test(error.message),
 );
 await assert.rejects(
   reader.fetchRange({ from: "2026-12-01", to: "2026-12-02" }),
-  /بوابة بيانات المدرسة/,
+  error => error.status === 400 && /بوابة بيانات المدرسة/.test(error.message),
 );
 await assert.rejects(
   reader.fetchRange({
     from: "2026-12-01", to: "2026-12-02", pageSize: 1,
     fetchPage: async () => ({ ok: true, rows: [{ record_key: "r1", date_str: "2026-12-01", class_name: "9/1", period: 1 }], next_offset: 7 }),
   }),
-  /تسلسل صفحات/,
+  error => error.status === 422 && /تسلسل صفحات/.test(error.message),
 );
 
 console.log("Comprehensive absence report uses bounded authenticated pagination and preserves report index normalization.");
