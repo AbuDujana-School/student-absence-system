@@ -27637,6 +27637,92 @@ test("print center opens before building only the selected WhatsApp day and reus
 });
 
 for (const eligible of [true,false]) {
+test("daily signature final-validation rejection persists a safe diagnostic draft and restores the official snapshot", async ({page}) => {
+  test.setTimeout(120000);
+  const payload = buildDutySwapFixture();
+  payload.monitorCountByStageDate = { "grade9|2026/12/20":1, "grade9|2026/12/21":1 };
+  payload.monitorNationalityByStageDate = {};
+  payload.distributionDirty = false;
+  payload.assignments = [
+    {uid:"duty-day-one_c1",inv1Id:"duty-swap-teacher-1",inv2Id:null},
+    // Keep a pre-existing incomplete committee elsewhere in the official snapshot.
+    // The previewed swap is valid, but final approval must reject the whole schedule.
+    {uid:"duty-day-two_c1",inv1Id:null,inv2Id:null}
+  ];
+  const calls = await openExam(page,{
+    role:"admin",payload,workspaceMode:false,url:APP_URL + "?mode=viewer"
+  });
+  await expectExamBootComplete(page);
+  const before = await page.evaluate(() => ({
+    version:Number(state.distributionVersion || 0),
+    revision:window.ExamDistributionWorkspace.revision
+  }));
+  async function openDaily() {
+    await page.locator("#exam-viewer-print-center-button").click();
+    await expect(page.locator("#modal-print-center")).toBeVisible();
+    await page.locator("#official-print-date-mode").selectOption("single");
+    await page.evaluate(() => window.ExamOfficialPrintCenter.refreshDateOptions());
+    await page.locator('[data-wa-date="2026/12/20"]').click();
+    const opening = page.waitForEvent("popup");
+    await page.locator('[data-official-preview-kind="signature"]').click();
+    return opening;
+  }
+  const popup = await openDaily();
+  const slot = popup.locator('[data-sig-field="committee1"][data-sig-sheet="0"][data-sig-index="0"]');
+  await expect(slot).toHaveText("معلم تبديل 1");
+  await slot.click();
+  await popup.locator("#signature-editor").locator("select[size]").selectOption("id:duty-swap-teacher-9");
+  await popup.locator("#signature-editor").getByRole("button",{name:"تطبيق",exact:true}).click();
+  await expect(slot).toHaveText("معلم تبديل 9");
+  popup.on("dialog",async dialog=>{
+    if(dialog.type()==="prompt") await dialog.accept("اختبار حفظ سبب رفض الاعتماد النهائي");
+    else if(dialog.type()==="confirm") await dialog.accept();
+    else await dialog.dismiss();
+  });
+  await popup.locator("#signature-approve-official").click();
+  const status = popup.locator("#signature-edit-status");
+  await expect(status).toContainText("لا يمكن الاعتماد قبل استكمال المقاعد",{timeout:30000});
+  await expect(status).toContainText("مرحلة الفحص: incomplete-seats");
+  await expect(status).toContainText("تم حفظ نسخة التعديل في المسودة للمراجعة");
+  const persisted = calls.latestCloudPayload();
+  const saved = await page.evaluate(envelope => {
+    const official = envelope?.officialSnapshot?.assignments?.find(row=>row.uid==="duty-day-one_c1");
+    const draft = envelope?.officialEditWorkspace?.payload;
+    const edited = draft?.assignments?.find(row=>row.uid==="duty-day-one_c1");
+    const diagnostic = (draft?.auditLog || []).find(item =>
+      item.action === "تعذر اعتماد استثناءات كشف المراقبة اليومي");
+    const id = row => row?.inv1?.id || row?.inv1Id || null;
+    return {
+      officialId:id(official),
+      draftId:id(edited),
+      draftMode:envelope?.officialEditWorkspace?.mode || null,
+      diagnosticAction:diagnostic?.action || null,
+      diagnosticDetails:diagnostic?.details || "",
+      activeMode:window.ExamDistributionWorkspace.activeMode,
+      liveOfficialId:id(state.assignments.find(row=>row.uid==="duty-day-one_c1"))
+    };
+  },persisted);
+  expect(saved).toMatchObject({
+    officialId:"duty-swap-teacher-1",
+    draftId:"duty-swap-teacher-9",
+    draftMode:"edit",
+    diagnosticAction:"تعذر اعتماد استثناءات كشف المراقبة اليومي",
+    activeMode:null,
+    liveOfficialId:"duty-swap-teacher-1"
+  });
+  expect(saved.diagnosticDetails).toContain("مرحلة الفحص: incomplete-seats");
+  expect(saved.diagnosticDetails).not.toContain("معلم تبديل 9");
+  await popup.close();
+  await page.reload({waitUntil:"domcontentloaded"});
+  await expectExamBootComplete(page);
+  const reopened = await openDaily();
+  await expect(reopened.locator('[data-sig-field="committee1"][data-sig-sheet="0"][data-sig-index="0"]'))
+    .toHaveText("معلم تبديل 1");
+  await reopened.close();
+  expect(await page.evaluate(() => Number(state.distributionVersion || 0))).toBe(before.version);
+  expect(await page.evaluate(() => window.ExamDistributionWorkspace.revision)).toBeGreaterThanOrEqual(before.revision);
+});
+
 test(eligible ? "daily signature preview can approve an ordinary committee change through the official revision-checked workspace"
   : "daily signature approval keeps grade nine nationality constraints on replacement", async ({page}) => {
   test.setTimeout(120000);
