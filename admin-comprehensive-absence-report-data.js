@@ -14,15 +14,19 @@
   const from=options?.from,to=options?.to;
   validateRange(from,to);
   if(typeof options.fetchPage!=='function')throw new TypeError('قارئ التقرير يتطلب اتصالاً موثقاً ببوابة بيانات المدرسة.');
-  const requestedPageSize=Number(options.pageSize)||PAGE_SIZE;
+  const requestedPageSize=options.pageSize===undefined?PAGE_SIZE:Number(options.pageSize);
   if(!Number.isInteger(requestedPageSize)||requestedPageSize<1||requestedPageSize>PAGE_SIZE)throw new RangeError('حجم صفحة التقرير غير صالح.');
   const rows=[];let offset=0,pages=0;
   while(true){
    const response=await options.fetchPage({from:from,to:to,offset:offset,limit:requestedPageSize});
    if(!response||response.ok!==true||!Array.isArray(response.rows))throw new Error(response?.error||'استجابة بوابة سجلات الغياب غير صالحة.');
    const page=response.rows;
+   if(page.length>requestedPageSize)throw new Error('حجم صفحة سجلات الغياب تجاوز الحد المطلوب.');
+   if(page.some(row=>!row||typeof row.record_key!=='string'||!row.record_key||typeof row.date_str!=='string'||row.date_str<from||row.date_str>to)){
+    throw new Error('تحتوي صفحة سجلات الغياب على سجل ناقص أو خارج الفترة المحددة.');
+   }
    pages++;
-   page.forEach(row=>{const date=String(row?.date_str||'');if(date>=from&&date<=to&&row?.record_key)rows.push(row);});
+   page.forEach(row=>rows.push(row));
    if(rows.length>MAX_ROWS)throw new RangeError('عدد سجلات الفترة يتجاوز الحد الآمن لإعداد التقرير. قلّص الفترة الزمنية.');
    const nextOffset=response.next_offset;
    if(nextOffset===null||nextOffset===undefined)break;
