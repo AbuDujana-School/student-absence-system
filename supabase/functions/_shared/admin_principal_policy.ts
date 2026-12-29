@@ -14,7 +14,8 @@ const ADDITIONAL_ADMIN_PERMISSION_DEFAULTS: Record<string, boolean> = {
   studentAffairs: true, morningAssemblyLateness: true,
   reserve: false, schoolwideReserveArchive: false, reportSubstitutionDistribution: false,
   reportClassLatenessFollowup: false, reportComprehensiveAbsence: false,
-  reportMorningAssemblyLateness: false, reportStudentAffairs: false, adminRecords: false,
+  reportMorningAssemblyLateness: false, reportStudentAffairs: false,
+  reportDutyTeacherLateness: false, adminRecords: false,
 };
 
 /** Apply explicit per-account overrides without mixing them with ordinary teacher permissions. */
