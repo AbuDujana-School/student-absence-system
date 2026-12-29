@@ -19,7 +19,21 @@ export function hasComprehensiveAbsenceReportAccess(
     (principal.adminScope === "general" || principal.name === "مدير النظام العام");
   const delegatedFullAdmin = principal.type === "teacher" &&
     permissions.admin === true && permissions.additionalAdmin !== true;
-  return generalAdmin || delegatedFullAdmin || permissions.reportComprehensiveAbsence === true;
+  if (generalAdmin || delegatedFullAdmin) return true;
+  // Preserve the legacy UI contract for this report only: an account with the
+  // broad reports flag and no granular report flags may still open the
+  // comprehensive absence report. As soon as any granular key exists, the
+  // explicit reportComprehensiveAbsence value is authoritative.
+  const hasExplicitReportFlags = [
+    "reportMorningAssemblyLateness",
+    "reportStudentAffairs",
+    "reportComprehensiveAbsence",
+    "reportClassLatenessFollowup",
+    "reportSubstitutionDistribution",
+    "reportDutyTeacherLateness",
+  ].some((key) => Object.prototype.hasOwnProperty.call(permissions, key));
+  if (hasExplicitReportFlags) return permissions.reportComprehensiveAbsence === true;
+  return permissions.reports === true;
 }
 
 export function isValidAbsenceReportRange(fromValue: unknown, toValue: unknown): boolean {
