@@ -8305,21 +8305,25 @@ const APP_DATA_GATEWAY_WRITE_TABLES = new Set([
   "students",
   "attendance",
   "behaviors",
+  "teachers",
   "school_settings",
+  "duty_reports",
 ]);
 const APP_DATA_GATEWAY_WRITE_CONFLICTS = {
   classes: "name",
   students: "class_name,student_name",
   attendance: "record_key",
   behaviors: "record_key",
+  teachers: "name",
   school_settings: "key",
+  duty_reports: "id",
 };
 const APP_DATA_GATEWAY_WRITE_SETTING_KEYS = new Set(["custom_categories", "duty_module"]);
 
 /**
- * Send only non-credential school records through the authenticated app-session gateway.
- * Teacher credentials, administrator PIN settings, and duty-report workflows remain on
- * their existing dedicated paths until their server-side replacements are complete.
+ * Send school-record synchronization through the authenticated app-session gateway.
+ * Teacher profile writes are restricted to full administrators; duty reports use
+ * server-derived reporter/reviewer permissions. The administrator PIN has a separate action.
  */
 async function appDataGatewayUpsert(table, rows, onConflictCols) {
   if (!APP_DATA_GATEWAY_WRITE_TABLES.has(table)) {
@@ -10314,11 +10318,15 @@ async function saveSystemDataToCloud(options = {}) {
     }
 
     if (syncDirty.admin_pin) {
-      if (syncSnapshotDb.adminPin?.hash) {
-        const { error } = await sb.from('school_settings').upsert({
-          key: 'admin_pin', value: { hash: syncSnapshotDb.adminPin.hash, salt: syncSnapshotDb.adminPin.salt }
-        }, { onConflict: 'key' });
-        if (error) throw new Error('admin_pin: ' + error.message);
+      if (syncSnapshotDb.adminPin?.hash && syncSnapshotDb.adminPin?.salt) {
+        const token = appAuthSession?.token || readAppAuthToken();
+        if (!token) throw new Error('انتهت الجلسة قبل حفظ سجل رمز المدير.');
+        const result = await appAuthRequest({
+          action: 'admin_pin_sync',
+          hash: syncSnapshotDb.adminPin.hash,
+          salt: syncSnapshotDb.adminPin.salt,
+        }, token);
+        if (result?.ok !== true) throw new Error(result?.error || 'لم يؤكد الخادم حفظ سجل رمز المدير.');
       }
       clearSyncedDirtyFlag('admin_pin', syncSnapshotDb);
     }
@@ -14770,18 +14778,36 @@ async function deleteCustomUser(idx) {
 }
 /* ============ Admin PIN & reset ============ */
 async function saveNewAdminPin() {
+  if (!isGeneralAdminUser(activeUser)) { showToast('تغيير رمز المدير متاح لمدير النظام العام فقط.', 'error'); return; }
   const np = document.getElementById('settingAdminPin').value.trim();
-  if (!np) { showToast('أدخل الرمز.', 'error'); return; }
-  if (np.length < 4) { showToast('4 أرقام على الأقل.', 'error'); return; }
+  if (!/^[0-9]{4,10}$/.test(np)) { showToast('أدخل رمزاً من 4 إلى 10 أرقام.', 'error'); return; }
   const cp = await showPrompt('أدخل الرمز الحالي للتأكيد:', { title: 'تأكيد', inputMode: 'numeric' });
   if (cp === null || !cp.trim()) return;
   if (!await verifyPinAgainstRecord(cp.trim(), db.adminPin)) { showToast('الرمز غير صحيح.', 'error'); return; }
-  if (await isPinTaken(np, 'admin')) { showToast('مستخدم.', 'error'); return; }
-  const rec = await createPinRecord(np);
-  db.adminPin = rec; dirtySets.admin_pin = true;
-  const s = await saveSystemDataToCloud();
-  document.getElementById('settingAdminPin').value = '';
-  showToast(s ? 'تم!' : 'حُفظ محلياً.', s ? 'success' : 'info');
+  if (await isPinTaken(np, 'admin')) { showToast('هذا الرمز مستخدم لحساب آخر.', 'error'); return; }
+  const button = document.querySelector('[onclick="saveNewAdminPin()"]');
+  const oldHtml = button?.innerHTML || '';
+  if (button) { button.disabled = true; button.innerHTML = '<i class="fa-solid fa-spinner fa-spin ml-1"></i> جارٍ تحديث الرمز بأمان...'; }
+  try {
+    const token = appAuthSession?.token || readAppAuthToken();
+    if (!token) throw new Error('انتهت الجلسة الآمنة. أعد تسجيل الدخول.');
+    const result = await appAuthRequest({ action: 'admin_rotate_pin', current_pin: cp.trim(), new_pin: np }, token);
+    if (result?.ok !== true || !result.admin_pin?.hash || !result.admin_pin?.salt) {
+      throw new Error(result?.error || 'لم يؤكد الخادم تغيير رمز المدير.');
+    }
+    db.adminPin = { hash: result.admin_pin.hash, salt: result.admin_pin.salt };
+    dirtySets.admin_pin = false;
+    saveToLocalStorageSafe();
+    await persistOfflineState();
+    document.getElementById('settingAdminPin').value = '';
+    showToast('تم تغيير رمز المدير وإبطال الجلسات السابقة. سجّل الدخول بالرمز الجديد.', 'success');
+    clearAppAuthSession();
+    setTimeout(() => window.location.reload(), 250);
+  } catch (error) {
+    showToast(error?.message || 'تعذر تغيير رمز المدير. لم يتم تأكيد العملية.', 'error');
+  } finally {
+    if (button) { button.disabled = false; button.innerHTML = oldHtml; }
+  }
 }
 async function executeFullReset() {
   const p1 = document.getElementById('resetPin1').value.trim();
