@@ -31,6 +31,18 @@ Deno.test("only General Admin, delegated full admin, or an explicit report grant
   assertEquals(hasComprehensiveAbsenceReportAccess({
     type: "teacher", name: "Additional", permissions: { admin: true, additionalAdmin: true },
   }), false);
+  assertEquals(hasComprehensiveAbsenceReportAccess({
+    type: "admin", adminScope: "additional", name: "Legacy Reports Admin",
+    permissions: { reports: true },
+  }), true);
+  assertEquals(hasComprehensiveAbsenceReportAccess({
+    type: "admin", adminScope: "additional", name: "Explicitly Denied",
+    permissions: { reports: true, reportStudentAffairs: false },
+  }), false);
+  assertEquals(hasComprehensiveAbsenceReportAccess({
+    type: "admin", adminScope: "additional", name: "Legacy Without Broad Reports",
+    permissions: { teachers: true },
+  }), false);
   assertEquals(hasComprehensiveAbsenceReportAccess(null), false);
 });
 
