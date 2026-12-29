@@ -76,7 +76,7 @@ assert.ok(absenceCall.includes("action:'admin_comprehensive_absence_report_range
 assert.ok(absenceCall.includes("appAuthRequest("), "Comprehensive absence report must use the authenticated app session");
 assert.ok(absenceCall.includes("action:'admin_comprehensive_absence_report_authorize'"), "Cached absence reports must revalidate the current server permission");
 assert.ok(absenceCall.includes("actorKey"), "Cached absence reports must be bound to the current account identity");
-assert.ok(absenceCall.includes("error?.status===401||error?.status===403"), "Unauthorized report reads must not fall back to local attendance data");
+assert.ok(absenceCall.includes("error?.status>=400&&error?.status<500"), "Report client errors and authorization denials must not fall back to local attendance data");
 assert.equal(/AdminAttendanceReportData\.fetchRange\(\{baseUrl:SUPABASE_URL/.test(absenceCall), false, "Comprehensive absence report must not pass public REST credentials");
 
 assert.doesNotMatch(absenceReader, /\/rest\/v1\/attendance|XMLHttpRequest|SUPABASE_URL/, "The absence reader must never issue public PostgREST requests");
