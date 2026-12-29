@@ -4811,9 +4811,11 @@
     var exceptionKey = String(row.previewAdminExceptionKey || '');
     if (row.requiredMonitorCount === 2) {
       if (position === 1) {
+        var removedFirstKey = row.inv1Key;
         row.inv1Name = row.inv2Name;
         row.inv1Key = row.inv2Key;
         if (exceptionKey && exceptionKey === row.inv2Key) row.previewAdminExceptionKey = row.inv1Key;
+        else if (exceptionKey && exceptionKey === removedFirstKey) delete row.previewAdminExceptionKey;
       }
       if (position === 2 && exceptionKey === row.inv2Key) delete row.previewAdminExceptionKey;
       row.inv2Name = '';
