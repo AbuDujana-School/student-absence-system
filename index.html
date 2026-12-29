@@ -14882,8 +14882,8 @@ async function saveNewAdminPin() {
     await persistOfflineState();
     document.getElementById('settingAdminPin').value = '';
     showToast('تم تغيير رمز المدير وإبطال الجلسات السابقة. سجّل الدخول بالرمز الجديد.', 'success');
-    clearAppAuthSession();
-    setTimeout(() => window.location.reload(), 250);
+    _performLogout();
+    setTimeout(() => window.location.reload(), 300);
   } catch (error) {
     showToast(error?.message || 'تعذر تغيير رمز المدير. لم يتم تأكيد العملية.', 'error');
   } finally {
