@@ -5682,7 +5682,10 @@
           assignedTeacherDays.add(identityKey);
         }
 
-        if (window.ExamSpecialCommittee?.hasTeacherDutyOnDate?.(teacherId, date)) {
+        const hasSpecialDuty = window.ExamSpecialCommittee?.hasTeacherDutyOnDate?.(teacherId, date);
+        const approvedSpecialOverlap =
+          window.ExamSpecialCommittee?.hasAdminApprovedOverlapWithDuty?.(teacherId,date,item) === true;
+        if (hasSpecialDuty && !approvedSpecialOverlap) {
           conflicts.push('المعلم ' + (teacher.name || teacherId) +
             ' مكلف باللجنة الخاصة بتاريخ ' + date + ' ويتعارض مع مراقبة الدور.');
         }
@@ -5766,9 +5769,14 @@
               violations.push('ممنوع تكليف ' + teacherName + ' بالمراقبة في يوم تصحيح مادته: ' + committee.date + '.');
             }
             // Other special-session duties are also bypassed only by the selected page exception.
-            if (window.ExamSpecialCommittee?.hasTeacherDutyOnDate?.(
+            const hasSpecialDuty = window.ExamSpecialCommittee?.hasTeacherDutyOnDate?.(
               String(teacher.id), committee.date, committee
-            )) {
+            );
+            const approvedSpecialOverlap =
+              window.ExamSpecialCommittee?.hasAdminApprovedOverlapWithDuty?.(
+                String(teacher.id),committee.date,committee
+              ) === true;
+            if (hasSpecialDuty && !approvedSpecialOverlap) {
               violations.push('المعلم ' + teacherName +
                 ' لديه تكليف في اللجنة الخاصة بتاريخ ' + committee.date + '.');
             }
