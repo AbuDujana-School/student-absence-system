@@ -131,6 +131,46 @@ test('Grade 12 ordinary seat changes are supported without adding a paid multi-p
     teachers.pop();
   }
 });
+test('General Admin full exception allows overlapping same-day assignment but waives only the selected committee rules',()=>{
+  const rows=fixtures();
+  rows[2].startMin=590;
+  rows[2].periodId='1';
+  const selected={...change(rows[2],'a','f'),adminExceptionTeacherId:'a'};
+  const result=build(rows,[selected]);
+  assert.equal(result.ok,true);
+  assert.deepEqual(result.rows[2].adminManualDutyOverrideTeacherIds,['a']);
+  assert.deepEqual(result.rows[0].adminManualDutyOverrideTeacherIds || [],[]);
+  assert.deepEqual(result.rows[0].adminManualSameDayAssignmentOverrideTeacherIds,['a']);
+  assert.deepEqual(result.rows[2].adminManualSameDayAssignmentOverrideTeacherIds,['a']);
+  assert.ok(result.adminExceptionCommitteeUids.includes('15'));
+  assert.ok(result.adminExceptionCommitteeUids.includes('7'));
+  assert.ok(result.audit.some(item=>item.adminExceptionTeacherId==='a'));
+});
+test('Grade 12 multi-committee waiver requires an explicit exception on a Grade 12 committee',()=>{
+  const rows=fixtures();
+  rows[0].stageId='grade12';
+  rows[2].stageId='grade12';
+  rows[2].date='2026/12/29';
+  rows[2].inv1=p('a');
+  const result=build(rows,[{...change(rows[0],'a','b'),adminExceptionTeacherId:'a'}]);
+  assert.equal(result.ok,true);
+  assert.deepEqual(result.rows[0].adminManualGrade12MultiCommitteeOverrideTeacherIds,['a']);
+  assert.deepEqual(result.rows[2].adminManualGrade12MultiCommitteeOverrideTeacherIds,['a']);
+});
+test('a non-Grade-12 exception never silently waives the paid Grade 12 one-committee rule',()=>{
+  const rows=fixtures();
+  rows[2].stageId='grade12';
+  rows[2].date='2026/12/29';
+  rows[2].inv1=p('a');
+  rows[3].stageId='grade12';
+  rows[3].date='2026/12/30';
+  rows[3].inv1=p('a');
+  const result=build(rows,[{...change(rows[0],'a','b'),adminExceptionTeacherId:'a'}]);
+  assert.equal(result.ok,true);
+  assert.deepEqual(result.rows[2].adminManualGrade12MultiCommitteeOverrideTeacherIds || [],[]);
+  assert.deepEqual(result.rows[3].adminManualGrade12MultiCommitteeOverrideTeacherIds || [],[]);
+});
+
 test('existing external may remain but cannot be assigned by arbitrary typed identity',()=>{
   const rows=fixtures();
   rows[0].inv1={id:'external:fixture',name:'External',externalManual:true,externalScope:'committee-seat'};
