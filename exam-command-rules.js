@@ -307,6 +307,14 @@ function getActiveCommittees() {
         ? [...new Set(saved.adminManualSignatureExceptionTeacherIds.map(String).filter(id =>
             savedTeacherIds.includes(String(id))))]
         : [],
+      adminManualSignatureSameDayExceptionTeacherIds:Array.isArray(saved?.adminManualSignatureSameDayExceptionTeacherIds)
+        ? [...new Set(saved.adminManualSignatureSameDayExceptionTeacherIds.map(String).filter(id =>
+            savedTeacherIds.includes(String(id))))]
+        : [],
+      adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds:Array.isArray(saved?.adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds)
+        ? [...new Set(saved.adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds.map(String).filter(id =>
+            savedTeacherIds.includes(String(id))))]
+        : [],
       adminManualSameDayAssignmentOverrideTeacherIds:Array.isArray(saved?.adminManualSameDayAssignmentOverrideTeacherIds)
         ? [...new Set(saved.adminManualSameDayAssignmentOverrideTeacherIds.map(String).filter(id =>
             savedTeacherIds.includes(String(id))))]
@@ -2204,8 +2212,11 @@ const ConstraintValidator = {
         return;
       }
       const hasAdminDutyOverride = (row, teacherId) =>
-        Array.isArray(row?.adminManualDutyOverrideTeacherIds) &&
-        row.adminManualDutyOverrideTeacherIds.map(String).includes(String(teacherId || ''));
+        (Array.isArray(row?.adminManualDutyOverrideTeacherIds) &&
+          row.adminManualDutyOverrideTeacherIds.map(String).includes(String(teacherId || ''))) ||
+        (options.allowPageSignatureExceptions === true &&
+          Array.isArray(row?.adminManualSignatureExceptionTeacherIds) &&
+          row.adminManualSignatureExceptionTeacherIds.map(String).includes(String(teacherId || '')));
       if (requiredNationality && c.inv1.externalManual !== true &&
           !hasAdminDutyOverride(c,c.inv1.id) &&
           (c.inv1.nat !== requiredNationality || c.inv1.nationalityNeedsReview === true)) {
@@ -2316,6 +2327,11 @@ const ConstraintValidator = {
         Array.isArray(item.adminManualSameDayAssignmentOverrideTeacherIds) &&
         item.adminManualSameDayAssignmentOverrideTeacherIds.map(String).includes(String(teacherId))
       );
+      const explicitlySignatureApproved = options.allowPageSignatureExceptions === true &&
+        list.every(item =>
+          Array.isArray(item.adminManualSignatureSameDayExceptionTeacherIds) &&
+          item.adminManualSignatureSameDayExceptionTeacherIds.map(String).includes(String(teacherId))
+        );
       const intervals = list.map(item => ({ start:Number(item.startMin), end:Number(item.endMin) }))
         .sort((a,b) => a.start-b.start || a.end-b.end);
       const hasReliableIntervals = intervals.every(item =>
@@ -2330,8 +2346,9 @@ const ConstraintValidator = {
         furthestEnd = Math.max(furthestEnd, item.end);
       });
       const distinctCommitteeCount = new Set(list.map(item => String(item.uid || ''))).size;
-      if (!explicitlyMarked || distinctCommitteeCount !== list.length ||
-          !hasReliableIntervals || (overlaps && !explicitlyAdminMarked)) {
+      if ((!explicitlyMarked && !explicitlySignatureApproved) ||
+          distinctCommitteeCount !== list.length || !hasReliableIntervals ||
+          (overlaps && !explicitlyAdminMarked && !explicitlySignatureApproved)) {
         violations.push(`ممنوع تكليف المعلم بأكثر من لجنة في اليوم نفسه أو في فترتين متداخلتين: ${list[0].date}`);
       }
     });
@@ -2357,7 +2374,12 @@ const ConstraintValidator = {
         Array.isArray(row.adminManualGrade12MultiCommitteeOverrideTeacherIds) &&
         row.adminManualGrade12MultiCommitteeOverrideTeacherIds.map(String).includes(String(teacherId))
       );
-      if (committeeIds.size > 1 && !explicitlyAdminApproved) {
+      const explicitlySignatureApproved = options.allowPageSignatureExceptions === true &&
+        rows.length > 1 && rows.every(row =>
+          Array.isArray(row.adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds) &&
+          row.adminManualSignatureGrade12MultiCommitteeExceptionTeacherIds.map(String).includes(String(teacherId))
+        );
+      if (committeeIds.size > 1 && !explicitlyAdminApproved && !explicitlySignatureApproved) {
         const teacher = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]
           .find(item => String(item.id) === teacherId);
         violations.push(`لا يجوز تكليف المعلم ${teacher?.name || teacherId} بأكثر من لجنة واحدة في الصف الثاني عشر طوال فترة الاختبارات.`);
