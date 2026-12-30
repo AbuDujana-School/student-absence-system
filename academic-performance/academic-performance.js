@@ -3371,7 +3371,7 @@ $("componentRefresh").addEventListener("click",async()=>{
 });
 $("componentSave").addEventListener("click",async()=>{
  if(componentBusy||!canManageAcademicWorkspace()||liveBootstrap?.capabilities?.can_manage_component_archive!==true||!componentDrafts.length||componentPeriod!==$("academicTerm").value)return;
- if(!confirm("حفظ الكشوف المصنفة لهذه الفترة؟ لن يُستبدل أي كشف موجود تلقائياً."))return;
+ if(!confirm("حفظ الكشوف المصنفة لهذه الفترة؟ إذا وُجد كشف نشط لنفس الفترة والشعبة والمادة ونوع الدرجة فسيُستبدل بالنسخة الجديدة، مع الاحتفاظ بالنسخة السابقة وملفها وسجل التدقيق."))return;
  componentLock(true);let saved=0;const drafts=[...componentDrafts],period=componentPeriod;
  try{
   for(const {file,kind} of drafts){
