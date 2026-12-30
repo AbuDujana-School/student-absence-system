@@ -85,7 +85,7 @@ export function initComponentStudentControl({root,apiRequest,getPeriod,canManage
    const result=await apiRequest("component_student_grades",{period_id:period,student_id:Number(selected.id)});
    if(sequence!==requestSequence||String(getPeriod()||"")!==period)return;
    const data=result.student_grades||{};
-   if(data.student){selected={...selected,...data.student};studentName.textContent=String(data.student.student_name||selected.name||"الطالب المحدد");}
+   if(data.student){selected={...selected,...data.student,name:String(data.student.student_name||selected.name||"")};studentName.textContent=String(data.student.student_name||selected.name||"الطالب المحدد");}
    periodName.textContent=document.querySelector("#academicTerm")?.selectedOptions?.[0]?.textContent||"الفترة المحددة";
    busy=false;renderGrades(Array.isArray(data.grades)?data.grades:[]);
    say("تظهر الدرجات النشطة فقط. يمكن تعديل الدرجة أو إكمال الخانة الناقصة، مع توثيق السبب والاحتفاظ بالنسخة السابقة.");
