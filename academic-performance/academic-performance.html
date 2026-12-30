@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#06131E"><meta name="robots" content="noindex,nofollow"><title>التحصيل الدراسي وتحليل الأداء المدرسي | مدرسة أبو دجانة الأنصاري للبنين (9–12)</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="./academic-performance.css"></head>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#06131E"><meta name="robots" content="noindex,nofollow"><title>التحصيل الدراسي وتحليل الأداء المدرسي | مدرسة أبو دجانة الأنصاري للبنين (9–12)</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="./academic-performance.css"><link rel="stylesheet" href="./component-manual-entry.css"></head>
 <body><main class="ap-shell">
 <div id="apSidebarBackdrop" class="ap-sidebar-backdrop" hidden aria-hidden="true"></div>
 <aside id="apSidebar" class="ap-sidebar" aria-label="التنقل الرئيسي في منظومة التحصيل">
@@ -244,6 +244,7 @@
   </select></label>
   <label>نطاق التقرير<select id="reportScopeType"><option value="school">المدرسة كاملة</option><option value="grade">صف دراسي</option><option value="class">شعبة</option><option value="subject">مادة</option><option value="student">طالب</option></select></label>
   <label>النطاق المحدد<select id="reportScopeKey"></select></label>
+  <label id="reportMarksSubjectWrap" hidden>المادة<select id="reportMarksSubject"></select></label>
   <label id="reportStudentIdWrap" hidden>الرقم الداخلي للطالب<input id="reportStudentId" inputmode="numeric" placeholder="معرّف الطالب من سجل المدرسة"></label>
   <button id="generateAcademicReport" class="ap-primary" type="button">إنشاء التقرير</button>
  </div>
@@ -310,6 +311,31 @@
 </section>
 <section id="importWorkspace" class="ap-section-head"><div><span class="ap-kicker">01 / IMPORT WORKSPACE</span><h2>استيراد كشوف النتائج</h2><p>اختر الفترة والشعبة ثم أرفق كشوف المواد دفعة واحدة.</p></div><span class="ap-step">01 — 03</span></section>
 <section id="componentArchivePanel" class="ap-card panel" hidden>
+<section id="componentManualEntry" class="ap-manual-entry">
+ <div class="ap-manual-entry-head"><div><span class="ap-kicker">MANUAL GRADE ENTRY • BATCHED WORKFLOW</span><h4>الإدخال اليدوي للدرجات</h4><p>أدخل درجات كل مادة وشعبة على دفعات. يبقى التقويم المستمر والاختبار النهائي مسارين مستقلين، وتُحفظ كل دفعة في الأرشيف المركزي مع سجلها.</p></div><span class="ap-manual-shield">حفظ مركزي موثق</span></div>
+ <div class="ap-manual-lanes" role="group" aria-label="نوع الدرجات">
+  <button type="button" class="is-active" data-manual-kind="continuous" aria-pressed="true">التقويم المستمر <strong>40</strong></button>
+  <button type="button" data-manual-kind="final" aria-pressed="false">الاختبار النهائي <strong>60</strong></button>
+ </div>
+ <div class="ap-manual-context-grid">
+  <label>الشعبة / الصف<select id="componentManualClass"><option value="">اختر الشعبة</option></select></label>
+  <label>المادة<select id="componentManualSubject"><option value="">اختر المادة</option></select><small>إن لم تجد المادة، أضفها في دليل المواد والأسماء البديلة؛ ستظهر هنا تلقائياً.</small></label>
+  <label>المعلم المرتبط بالشعبة والمادة<select id="componentManualTeacher"><option value="">يُحدد من الجدول أو يُربط يدوياً</option></select></label>
+ </div>
+ <p id="componentManualTeacherStatus" class="ap-manual-mapping-note" role="status">سيبحث النظام عن المعلم في نسخة الجدول المرتبطة بالفترة. عند عدم وجود تطابق وحيد، يلزم اختيار المعلم يدوياً.</p>
+ <div class="ap-manual-batch-bar">
+  <label>اسم / مرحلة الدفعة<input id="componentManualBatchLabel" type="text" maxlength="120" placeholder="مثال: الدفعة الأولى — المجموعة أ"></label>
+  <button id="componentManualLoad" type="button" class="ap-secondary">تحميل طلاب الشعبة</button>
+ </div>
+ <div id="componentManualRoster" class="ap-manual-roster" hidden>
+  <div class="ap-manual-roster-head"><div><strong id="componentManualRosterTitle">سجل الطلاب</strong><p id="componentManualRosterMeta">تُعرض أسماء الطلاب حسب السجل الفعلي للشعبة.</p></div><label class="ap-manual-search">بحث في الطلاب<input id="componentManualStudentSearch" type="search" placeholder="ابحث باسم الطالب أو رقمه"></label></div>
+  <div id="componentManualTableHost" class="ap-manual-table-wrap"></div>
+  <div class="ap-manual-row-actions"><button id="componentManualAddRow" type="button" class="ap-secondary">إضافة صف وربط طالب يدوياً</button><span>يمكنك تعديل اسم المصدر واختيار الطالب الصحيح من القائمة بالمعرّف الداخلي عند اختلاف الاسم أو التباسه.</span></div>
+  <div class="ap-manual-save-bar"><div><strong id="componentManualBatchCaption">الدفعة الأولى</strong><small>سيُحفظ فقط ما أُدخل أو عُدّل في هذه الدفعة. الخانات الفارغة لا تُسجل كصفر.</small></div><button id="componentManualSave" type="button" class="ap-primary" disabled>حفظ الدفعة في الأرشيف المركزي</button></div>
+ </div>
+ <p id="componentManualStatus" class="ap-manual-status" role="status" aria-live="polite">اختر الشعبة والمادة ونوع الدرجات، ثم حمّل قائمة الطلاب.</p>
+ <div id="componentManualHistory" class="ap-manual-history" hidden></div>
+</section>
 <div class="ap-card-title"><div><h3>كشوف درجات البوابة التعليمية</h3><p>اختر الفترة الدراسية. يحدد النظام الصف والمادة من كل ملف؛ لا يستبدل كشفاً محفوظاً تلقائياً.</p></div></div>
 <div class="ap-file-list">
 <label class="ap-dropzone"><strong>درجات التقويم المستمر (40)</strong><input id="componentContinuous" type="file" accept=".xls,.xlsx" multiple></label>

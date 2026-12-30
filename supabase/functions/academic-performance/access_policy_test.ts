@@ -266,6 +266,8 @@ Deno.test("direct plan creation API is denied to every non-general-admin princip
  const generalAdmin={type:"admin" as const,name:"مدير النظام العام",isGeneralAdmin:true};
  for(const principal of [teacher,firstTeacher,schoolReader,delegatedAdmin]){
   assertEquals(academicActionDenial(principal,"plan_save"),"general_admin_only");
+  assertEquals(academicActionDenial(principal,"component_plan_measure"),"general_admin_only");
+  assertEquals(academicActionDenial(principal,"component_plan_measurements"),"general_admin_only");
   assertEquals(academicActionDenial(principal,"plan_approve"),"general_admin_only");
   assertEquals(academicActionDenial(principal,"plan_action_update"),"general_admin_only");
   assertEquals(academicActionDenial(principal,"plan_evidence_add"),"general_admin_only");
@@ -288,4 +290,15 @@ Deno.test("academic stage label recognizes both section key orders",()=>{
  assertEquals(academicStageLabelForClassName("8/1"),"الصف الثامن");
  assertEquals(academicStageLabelForClassName("8/10"),"الصف العاشر");
  assertEquals(academicStageLabelForClassName("10/8"),"الصف العاشر");
+});
+
+Deno.test("manual component entry and context are General-Admin-only operations",()=>{
+ const teacher={type:"teacher" as const,name:"معلم",isGeneralAdmin:false};
+ const custom={type:"custom" as const,name:"مشرف",isGeneralAdmin:false};
+ const delegated={type:"admin" as const,name:"إداري مفوض",isGeneralAdmin:false};
+ const general={type:"admin" as const,name:"مدير النظام العام",isGeneralAdmin:true};
+ for(const action of ["component_manual_context","component_manual_save"]){
+  for(const principal of [teacher,custom,delegated])assertEquals(academicActionDenial(principal,action),"general_admin_only");
+  assertEquals(academicActionDenial(general,action),null);
+ }
 });
