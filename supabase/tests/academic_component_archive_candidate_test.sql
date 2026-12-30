@@ -1,7 +1,7 @@
 -- Disposable PostgreSQL only. All fixture mutations rolled back.
 begin;
 do $$
-declare p uuid; y uuid; s uuid; f uuid; c uuid; i integer; other uuid; blocked boolean:=false; report_id uuid; evidence jsonb; saved jsonb; rows jsonb:='[{"name":"طالب مكون اختباري","score":45}]';
+declare p uuid; y uuid; s uuid; f uuid; c uuid; i integer; other uuid; blocked boolean:=false; report_id uuid; evidence jsonb; saved jsonb; p2 uuid; plan_id uuid; measured jsonb; current_evidence jsonb; rows jsonb:='[{"name":"طالب مكون اختباري","score":45}]';
 begin
  update academic_performance.academic_years set status='planned' where status='active';
  insert into academic_performance.academic_years(label,status,created_by) values('2090/2091','active','fixture') returning id into y;
@@ -46,6 +46,27 @@ begin
  raise exception 'tampered report accepted';
  exception when others then if sqlerrm<>'ACADEMIC_COMPONENT_REPORT_STALE' then raise;end if;end;
  if has_function_privilege('authenticated','public.academic_component_save_mastery_report(uuid,uuid,text,text,jsonb,text)','execute') then raise exception 'unexpected report grant';end if;
+ insert into academic_performance.academic_periods(academic_year_id,term_code,created_by) values(y,'second','fixture') returning id into p2;
+ insert into academic_performance.academic_improvement_plans(academic_period_id,scope_type,scope_key,title,focus_area,baseline_snapshot,target_snapshot,status,created_by,approved_by,approved_at)
+ values(p,'subject','fixture-component-5','fixture plan','fixture focus',
+ jsonb_build_object('final_exam_mastery',evidence||jsonb_build_object('period_id',p,'threshold',45,'max_score',60)),
+ '{"target_final_exam_mastery_pct":100}','approved','fixture','fixture',now()) returning id into plan_id;
+ perform public.academic_component_save(p2,'1/11',s,'final',repeat('d',64),'followup.xls','[{"name":"طالب مكون اختباري","score":30}]','fixture','components/'||p2::text||'/'||gen_random_uuid()::text||'.xls');
+ current_evidence:=public.academic_component_mastery(p2,null,null,null,'fixture-component-5');
+ measured:=public.academic_component_measure_plan(plan_id,p2,current_evidence,'fixture');
+ if measured->>'delta_pct' not in ('-100.00','-100') then raise exception 'impact calculation incorrect';end if;
+ if public.academic_component_measure_plan(plan_id,p2,current_evidence,'fixture')->>'id'<>measured->>'id' then raise exception 'impact not idempotent';end if;
+ if jsonb_array_length(public.academic_component_plan_measurements(plan_id))<>1 then raise exception 'saved impact missing';end if;
+ begin
+ perform public.academic_component_measure_plan(plan_id,p,evidence,'fixture');
+ raise exception 'same period allowed';
+ exception when others then if sqlerrm<>'ACADEMIC_COMPONENT_PLAN_PERIOD_ORDER' then raise;end if;end;
+ begin
+ perform public.academic_component_measure_plan(plan_id,p2,current_evidence||'{"mastery_pct":100}'::jsonb,'fixture');
+ raise exception 'tampered impact accepted';
+ exception when others then if sqlerrm<>'ACADEMIC_COMPONENT_PLAN_STALE' then raise;end if;end;
+ if has_function_privilege('authenticated','public.academic_component_measure_plan(uuid,uuid,jsonb,text)','execute') then raise exception 'unexpected impact grant';end if;
+
 
  begin
  other:=public.academic_component_save(p,'1/11',s,'final',repeat('c',64),'new.xls',rows,'fixture','components/'||p::text||'/'||gen_random_uuid()::text||'.xls')->>'id';

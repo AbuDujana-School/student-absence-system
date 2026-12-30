@@ -74,7 +74,7 @@ function safeErrorCode(error:unknown):string{
  return message.match(/\bACADEMIC_[A-Z0-9_]+\b/)?.[0]||"UNEXPECTED_ERROR";
 }
 const SCOPE_ACTIONS=new Set([
- "component_save","component_list","component_withdraw","component_mastery",
+ "component_save","component_list","component_withdraw","component_mastery","component_plan_measure","component_plan_measurements",
  "bootstrap","scope_options","roster","student_timeline","period_analytics","period_comparison","grade_toppers","plan_list","plan_save","plan_approve","plan_action_update","plan_evidence_add","report_list","report_get","report_save","resolve_student_match","verify_teacher_assignments",
  "create_import_batch","record_batch_error","upload_source","create_sheet_import","stage_import_rows",
  "record_import_errors","correct_result","finalize_import","import_review","import_analytics",
@@ -544,6 +544,27 @@ async function handle(req:Request):Promise<Response>{
    });
    if(error)throw error;
    return reply(200,{saved_report:data});
+  }
+  if(body.action==="component_plan_measure"||body.action==="component_plan_measurements"){
+   if(!principal.isGeneralAdmin)return reply(403,{error:"حفظ وعرض قياسات الأثر الموثقة متاح لمدير النظام العام فقط."});
+   const planId=String(body.plan_id||"");
+   const isUuid=(value:string)=>/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+   if(!isUuid(planId))return reply(400,{error:"معرّف الخطة غير صالح."});
+   if(body.action==="component_plan_measurements"){
+    const {data,error}=await db.rpc("academic_component_plan_measurements",{p_plan:planId});
+    if(error)throw error;
+    return reply(200,{measurements:data||[]});
+   }
+   const periodId=String(body.period_id||"");
+   if(!isUuid(periodId)||!record(body.expected))return reply(400,{error:"اختر فترة القياس واعرض النتيجة قبل الحفظ."});
+   const {data,error}=await db.rpc("academic_component_measure_plan",{p_plan:planId,p_period:periodId,p_expected:body.expected,p_actor:principal.name});
+   if(error){
+    if(error.message?.includes("ACADEMIC_COMPONENT_PLAN_STALE"))return reply(409,{error:"تغيرت درجات الاختبار النهائي؛ أعد القياس قبل حفظه."});
+    if(error.message?.includes("ACADEMIC_COMPONENT_PLAN_NOT_APPROVED"))return reply(400,{error:"اعتمد الخطة قبل حفظ قياس الأثر."});
+    if(error.message?.includes("ACADEMIC_COMPONENT_PLAN_PERIOD_ORDER"))return reply(400,{error:"فترة القياس يجب أن تكون لاحقة لخط الأساس."});
+    throw error;
+   }
+   return reply(200,{measurement:data});
   }
   if(body.action==="plan_list"){
    if(!scope.canView)return reply(403,{error:"لا تملك صلاحية عرض خطط التحسين."});

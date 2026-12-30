@@ -205,4 +205,65 @@ begin
 end $$;
 revoke all on function public.academic_component_save_mastery_report(uuid,uuid,text,text,jsonb,text) from public,anon,authenticated;
 grant execute on function public.academic_component_save_mastery_report(uuid,uuid,text,text,jsonb,text) to service_role;
+
+-- Immutable before/after measurements for approved improvement plans.
+create table academic_performance.academic_component_plan_measurements (
+ id uuid primary key default gen_random_uuid(),
+ plan_id uuid not null references academic_performance.academic_improvement_plans(id),
+ period_id uuid not null references academic_performance.academic_periods(id),
+ baseline jsonb not null check(jsonb_typeof(baseline)='object'),
+ measurement jsonb not null check(jsonb_typeof(measurement)='object'),
+ delta_pct numeric not null,
+ created_by text not null,
+ created_at timestamptz not null default now()
+);
+create index academic_component_plan_measurements_plan on academic_performance.academic_component_plan_measurements(plan_id,created_at desc,id);
+alter table academic_performance.academic_component_plan_measurements enable row level security;
+revoke all on academic_performance.academic_component_plan_measurements from public,anon,authenticated;
+grant select,insert on academic_performance.academic_component_plan_measurements to service_role;
+
+create function public.academic_component_measure_plan(p_plan uuid,p_period uuid,p_expected jsonb,p_actor text)
+returns jsonb language plpgsql security invoker set search_path=pg_catalog as $$
+declare v_plan academic_performance.academic_improvement_plans%rowtype;
+ v_base jsonb; v_current jsonb; v_delta numeric; v_id uuid; v_measure academic_performance.academic_component_plan_measurements%rowtype;
+ v_baseline_order integer; v_current_order integer;
+begin
+ if nullif(btrim(p_actor),'') is null then raise exception 'ACADEMIC_COMPONENT_PLAN_ACTOR_REQUIRED';end if;
+ select * into v_plan from academic_performance.academic_improvement_plans where id=p_plan for update;
+ if not found or v_plan.status not in ('approved','in_progress','completed') then raise exception 'ACADEMIC_COMPONENT_PLAN_NOT_APPROVED';end if;
+ v_base:=v_plan.baseline_snapshot->'final_exam_mastery';
+ if v_base is null or coalesce((v_base->>'tested_count')::int,0)<=0 or v_base->>'threshold'<>'45' or v_base->>'max_score'<>'60'
+ then raise exception 'ACADEMIC_COMPONENT_PLAN_NO_BASELINE';end if;
+ select split_part(y.label,'/',1)::int*2+case when a.term_code='second' then 1 else 0 end into v_baseline_order
+ from academic_performance.academic_periods a join academic_performance.academic_years y on y.id=a.academic_year_id
+ where a.id=v_plan.academic_period_id and a.id=(v_base->>'period_id')::uuid;
+ select split_part(y.label,'/',1)::int*2+case when a.term_code='second' then 1 else 0 end into v_current_order
+ from academic_performance.academic_periods a join academic_performance.academic_years y on y.id=a.academic_year_id
+ where a.id=p_period for update of a;
+ if v_current_order is null or v_baseline_order is null or v_current_order<=v_baseline_order
+ then raise exception 'ACADEMIC_COMPONENT_PLAN_PERIOD_ORDER';end if;
+ v_current:=public.academic_component_mastery(p_period,case when v_plan.scope_type='class' then v_plan.scope_key end,null,
+ case when v_plan.scope_type='grade' then v_plan.scope_key end,case when v_plan.scope_type='subject' then v_plan.scope_key end);
+ if coalesce((v_current->>'tested_count')::int,0)<=0 then raise exception 'ACADEMIC_COMPONENT_PLAN_NO_MEASUREMENT';end if;
+ if v_current is distinct from p_expected then raise exception 'ACADEMIC_COMPONENT_PLAN_STALE';end if;
+ v_delta:=round((v_current->>'mastery_pct')::numeric-(v_base->>'mastery_pct')::numeric,2);
+ -- Identical evidence is idempotent. A later changed source becomes a new measurement.
+ select * into v_measure from academic_performance.academic_component_plan_measurements
+ where plan_id=p_plan and period_id=p_period and baseline=v_base and measurement=v_current order by created_at,id limit 1;
+ if found then return to_jsonb(v_measure);end if;
+ insert into academic_performance.academic_component_plan_measurements(plan_id,period_id,baseline,measurement,delta_pct,created_by)
+ values(p_plan,p_period,v_base,v_current,v_delta,p_actor) returning * into v_measure;
+ insert into academic_performance.academic_audit_events(event_type,actor_name,target_type,target_id,details)
+ values('improvement_plan_updated',p_actor,'academic_component_plan_measurement',v_measure.id::text,
+ jsonb_build_object('plan_id',p_plan,'period_id',p_period,'delta_pct',v_delta));
+ return to_jsonb(v_measure);
+end $$;
+
+create function public.academic_component_plan_measurements(p_plan uuid)
+returns jsonb language sql stable security invoker set search_path=pg_catalog as $$
+ select coalesce(jsonb_agg(to_jsonb(m) order by m.created_at desc,m.id),'[]'::jsonb)
+ from academic_performance.academic_component_plan_measurements m where m.plan_id=p_plan
+$$;
+revoke all on function public.academic_component_measure_plan(uuid,uuid,jsonb,text),public.academic_component_plan_measurements(uuid) from public,anon,authenticated;
+grant execute on function public.academic_component_measure_plan(uuid,uuid,jsonb,text),public.academic_component_plan_measurements(uuid) to service_role;
 commit;

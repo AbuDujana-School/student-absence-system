@@ -1515,19 +1515,49 @@ function renderImprovementPlans(plans){
     select.append(option((year?.label||"عام")+" — "+(period.term_code==="first"?"الفصل الأول":"الفصل الثاني"),period.id));
    }
    select.setAttribute("aria-label","فترة قياس أثر الخطة");
+   let preview=null;
+   const canSaveMeasurement=canManageAcademicWorkspace()&&["approved","in_progress","completed"].includes(plan.status);
+   const savedMeasurements=el("div","ap-plan-evidence-list");
+   const renderMeasurements=measurements=>{
+    savedMeasurements.replaceChildren();
+    for(const item of measurements||[]){
+     const current=item.measurement||{};
+     savedMeasurements.append(el("p","","قياس موثق — "+String(item.created_at||"")+" • "+current.mastery_pct+"% ("+current.mastered_count+"/"+current.tested_count+") • الفرق "+item.delta_pct+" نقطة مئوية."));
+    }
+    if(!savedMeasurements.childElementCount)savedMeasurements.append(el("p","","لا توجد قياسات موثقة بعد."));
+   };
+   const saveMeasurement=planButton("حفظ قياس الأثر",async()=>{
+    if(!preview||preview.period!==select.value)return;
+    const evidence=preview;saveMeasurement.disabled=true;
+    try{
+     const response=await academicRequest("component_plan_measure",{plan_id:plan.id,period_id:evidence.period,expected:evidence.mastery});
+     if(preview!==evidence)return;
+     result.textContent="حُفظ قياس نسبة الإتقان في الاختبار النهائي: "+response.measurement.delta_pct+" نقطة مئوية (مقارنة وصفية).";
+     preview=null;renderMeasurements([response.measurement]);
+    }catch(error){result.textContent=error.message;if(preview===evidence)saveMeasurement.disabled=false;}
+   });
+   saveMeasurement.disabled=true;
+   const listMeasurements=planButton("عرض القياسات المحفوظة",async()=>{
+    listMeasurements.disabled=true;
+    try{const response=await academicRequest("component_plan_measurements",{plan_id:plan.id});renderMeasurements(response.measurements);}
+    catch(error){savedMeasurements.textContent=error.message;}finally{listMeasurements.disabled=false;}
+   });
    const button=planButton("قياس فرق نسبة الإتقان في الاختبار النهائي",async()=>{
     if(!select.value){result.textContent="اختر فترة القياس.";return;}
-    const selected=select.value;button.disabled=true;
+    const selected=select.value;button.disabled=true;preview=null;saveMeasurement.disabled=true;
     try{
      const {mastery}=await academicRequest("component_mastery",{period_id:selected,...finalMasteryScope(plan.scope_type,plan.scope_key)});
      if(select.value!==selected)return;
      const impact=finalMasteryImpact(masteryBaseline,mastery);
+     if(impact!=null&&canSaveMeasurement){preview={period:selected,mastery};saveMeasurement.disabled=false;}
      result.textContent=impact==null?"لا توجد درجات اختبار نهائي للقياس.":"القياس: "+mastery.mastery_pct+"% ("+mastery.mastered_count+"/"+mastery.tested_count+")؛ الفرق: "+impact+" نقطة مئوية. مقارنة وصفية، وليست إثباتاً للأثر السببي.";
     }catch(error){result.textContent=error.message;}
     finally{button.disabled=false;}
    });
-   select.addEventListener("change",()=>{result.textContent="";});
-   panel.append(select,button,result);card.append(panel);
+   select.addEventListener("change",()=>{result.textContent="";preview=null;saveMeasurement.disabled=true;});
+   panel.append(select,button,result);
+   if(canSaveMeasurement)panel.append(saveMeasurement,listMeasurements,savedMeasurements);
+   card.append(panel);
   }
   const actions=el("div","ap-plan-actions");
   for(const action of plan.actions||[]){
