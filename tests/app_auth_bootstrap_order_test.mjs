@@ -200,10 +200,10 @@ test("unchanged cloud manifests persist only queued deletion overlays", () => {
   assert.match(loader.slice(noChangeStart, noChangeEnd), /!scopeRevisionChanged/);
   const noChange = loader.slice(noChangeStart, noChangeEnd);
   assert.match(noChange, /applyPendingLocalDeletions\(\)/);
-  assert.match(noChange, /if \(getPendingDeletes\(\)\.length\)/);
-  assert.match(noChange, /deletionOverlaySaved = await persistOfflineStateWithTimeout\(\)/);
-  assert.match(noChange, /if \(!deletionOverlaySaved\) deletionOverlaySaved = saveToLocalStorageSafe\(\)/);
-  assert.match(noChange, /updateSyncStatus\(!pendingSync, pendingSync/);
+  assert.match(noChange, /if \(getPendingDeletes\(\)\.length \|\| retrySnapshotPersistence\)/);
+  assert.match(noChange, /const durableSaved = await persistOfflineStateWithTimeout\(\)/);
+  assert.match(noChange, /if \(!durableSaved && getPendingDeletes\(\)\.length\) deletionOverlaySaved = saveToLocalStorageSafe\(\)/);
+  assert.match(noChange, /updateSyncStatus\(!pendingSync && durableSnapshotRetrySaved/);
 
   const capture = section("function captureDirtyLocalState()", "function mergeDirtyLocalState");
   assert.match(capture, /pickDirtyEntries\(db\.students, dirty\.students\)/);
@@ -215,13 +215,15 @@ test("unchanged cloud manifests persist only queued deletion overlays", () => {
   const finalPersist = loader.indexOf("const localSnapshotSaved = await persistOfflineStateWithTimeout()", manifestSave);
   const fallbackSave = loader.indexOf("saveToLocalStorageSafe()", finalPersist);
   assert.ok(manifestSave >= 0 && finalPersist > manifestSave && fallbackSave > finalPersist);
-  const snapshotStateEnd = loader.indexOf("offlineSnapshotRestorePromise = null", fallbackSave);
-  const snapshotStateUpdate = loader.slice(finalPersist, snapshotStateEnd + "offlineSnapshotRestorePromise = null".length);
-  assert.match(snapshotStateUpdate, /if \(localSnapshotSaved\)/);
+  assert.match(loader.slice(finalPersist, fallbackSave), /noteCloudSnapshotPersistence\(localSnapshotSaved, snapshotOwnerToken\)/);
+  const snapshotStateUpdate = section("function noteCloudSnapshotPersistence", "function ensureOfflineSnapshotRestored");
+  assert.match(snapshotStateUpdate, /if \(!ownerToken \|\| ownerToken !== appAuthSession\?\.token\) return/);
+  assert.match(snapshotStateUpdate, /if \(saved\)/);
   assert.match(snapshotStateUpdate, /offlineSnapshotRestorePromise = Promise\.resolve\(true\)/);
   assert.match(snapshotStateUpdate, /offlineSnapshotRestoredAtBoot = true/);
   assert.match(snapshotStateUpdate, /else/);
   assert.match(snapshotStateUpdate, /offlineSnapshotRestorePromise = null/);
+  assert.match(snapshotStateUpdate, /offlineSnapshotPendingPersistenceToken = ownerToken/);
   assert.equal((loader.match(/await persistOfflineStateWithTimeout\(\)/g) || []).length, 3);
 });
 

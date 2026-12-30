@@ -802,7 +802,7 @@ jobs:
       - name: Run Student Affairs trend and competition UI regression tests
         run: node --test tests/student-affairs-trend-regression.test.mjs tests/student-affairs-activity-demand.test.mjs
       - name: Test authenticated school-data sync write routing
-        run: node --test tests/app-sync-gateway-write-routing.test.mjs
+        run: node --test tests/app-sync-gateway-write-routing.test.mjs tests/attendance-save-budget.test.mjs
       - name: Test role-scoped duty report read routing
         run: node --test tests/app-sync-gateway-read-routing.test.mjs
       - name: Run combined report PDF layout regression tests

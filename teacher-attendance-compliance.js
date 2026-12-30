@@ -2,7 +2,37 @@
    behavior records are never accessed. */
 (function () {
   "use strict";
-  const state = { mode: "today", requestIds: { dashboard: 0, arc: 0 }, reports: { dashboard: null, arc: null }, lastReport: null, loading: false, hostPrefix: "" };
+  const state = {
+    modes: { dashboard: "today", arc: "range" },
+    requestIds: { dashboard: 0, arc: 0 },
+    reports: { dashboard: null, arc: null },
+    pendingRequests: new Map(),
+    hostPrefix: ""
+  };
+  const hostKeyFor = prefix => prefix === "arc" ? "arc" : "dashboard";
+  const currentToken = () => appAuthSession?.token || readAppAuthToken();
+  function withHost(prefix, callback) {
+    const previous = state.hostPrefix;
+    state.hostPrefix = prefix;
+    try { return callback(); }
+    finally { state.hostPrefix = previous; }
+  }
+  function fetchComplianceOnce(request, token) {
+    // Share only an identical in-flight request; completed data and decisions
+    // about authorization are never cached for a later visit or refresh.
+    const key = JSON.stringify([token, request]);
+    const existing = state.pendingRequests.get(key);
+    if (existing) return existing;
+    const promise = Promise.resolve().then(() => {
+      if (token !== currentToken() || !activeUser) throw new Error("تغيرت جلسة الدخول.");
+      if (request.admin_records_center && !isAdminRecordsCenterScopedAccess(activeUser)) throw new Error("أُغلق مركز التقارير.");
+      return appAuthRequest(request, token);
+    });
+    state.pendingRequests.set(key, promise);
+    const clear = () => { if (state.pendingRequests.get(key) === promise) state.pendingRequests.delete(key); };
+    promise.then(clear, clear);
+    return promise;
+  }
   function reportId(id) {
     return state.hostPrefix ? "arc" + id.charAt(0).toUpperCase() + id.slice(1) : id;
   }
@@ -48,8 +78,9 @@
   const slotKey = (date, period, className) => date + "|" + Number(period) + "|" + normalize(className);
   function getDates() {
     const today = typeof getOmanLocalDate === "function" ? getOmanLocalDate() : new Date().toISOString().slice(0,10);
-    const from = state.mode === "today" ? today : (reportElement("teachersActivityFrom")?.value || "");
-    const to = state.mode === "today" ? today : (reportElement("teachersActivityTo")?.value || "");
+    const mode = state.modes[hostKeyFor(state.hostPrefix)];
+    const from = mode === "today" ? today : (reportElement("teachersActivityFrom")?.value || "");
+    const to = mode === "today" ? today : (reportElement("teachersActivityTo")?.value || "");
     return { from, to, today };
   }
   function setStatus(message, kind) {
@@ -63,14 +94,15 @@
     el.classList.remove("hidden");
   }
   function setMode(mode) {
-    state.mode = mode === "range" ? "range" : "today";
+    state.hostPrefix = "";
+    state.modes.dashboard = mode === "range" ? "range" : "today";
     const range = reportElement("teachersActivityRange");
-    range?.classList.toggle("hidden", state.mode !== "range");
-    reportElement("teachersActivityTodayBtn")?.classList.toggle("bg-slate-900", state.mode === "today");
-    reportElement("teachersActivityTodayBtn")?.classList.toggle("text-white", state.mode === "today");
-    reportElement("teachersActivityRangeBtn")?.classList.toggle("bg-slate-900", state.mode === "range");
-    reportElement("teachersActivityRangeBtn")?.classList.toggle("text-white", state.mode === "range");
-    if (state.mode === "range") {
+    range?.classList.toggle("hidden", state.modes.dashboard !== "range");
+    reportElement("teachersActivityTodayBtn")?.classList.toggle("bg-slate-900", state.modes.dashboard === "today");
+    reportElement("teachersActivityTodayBtn")?.classList.toggle("text-white", state.modes.dashboard === "today");
+    reportElement("teachersActivityRangeBtn")?.classList.toggle("bg-slate-900", state.modes.dashboard === "range");
+    reportElement("teachersActivityRangeBtn")?.classList.toggle("text-white", state.modes.dashboard === "range");
+    if (state.modes.dashboard === "range") {
       const today = getOmanLocalDate();
       const from = reportElement("teachersActivityFrom");
       const to = reportElement("teachersActivityTo");
@@ -186,39 +218,16 @@
       '<li><span class="lesson-marker" aria-hidden="true">' + marker + '</span><span>' + esc(item) + '</span></li>'
     ).join("") + '</ul>';
   }
-  function render(report) {
-    const body = reportElement("teachersActivityTableBody");
-    if (!body) return;
-    const rows = report.rows;
-    if (!rows.length) {
-      body.innerHTML = '<tr><td colspan="5" class="p-8 text-center text-slate-500">لا توجد حصص تدريس أو احتياط مطلوبة ضمن الفترة المحددة.</td></tr>';
-    } else {
-      body.innerHTML = rows.map((row,index) =>
-        '<tr class="align-top hover:bg-slate-50/80">'+
-        '<td class="compliance-cell compliance-cell--name font-black text-slate-800">'+esc(row.name)+'</td>'+
-        '<td class="compliance-cell compliance-cell--count text-center font-black tabular-nums">'+row.total+'</td>'+
-        '<td class="compliance-cell compliance-cell--lessons">'+listHtml(row.complete,"complete")+'</td>'+
-        '<td class="compliance-cell compliance-cell--lessons">'+listHtml(row.pending,"pending")+'</td>'+
-        '<td class="p-3 text-center"><span class="inline-flex min-w-[76px] justify-center rounded-full px-3 py-1.5 text-xs font-black tabular-nums '+(row.percentage>=80?"bg-emerald-100 text-emerald-800":row.percentage>=50?"bg-amber-100 text-amber-800":"bg-rose-100 text-rose-800")+'">'+row.percentage.toFixed(1)+'%</span></td>'+
-        '</tr>'
-      ).join("");
-    }
-    const rangeLabel = formatCompliancePeriod(report.from, report.to);
-    const summary = reportElement("teachersActivitySummary");
-    if (summary) summary.innerHTML =
-      '<span class="rounded-xl bg-slate-100 px-3 py-2">الفترة: <b>'+esc(rangeLabel)+'</b></span>'+
-      '<span class="rounded-xl bg-slate-100 px-3 py-2">إجمالي الحصص: <b>'+report.totalLessons+'</b></span>'+
-      '<span class="rounded-xl bg-emerald-50 px-3 py-2 text-emerald-800">رُصدت: <b>'+report.completeLessons+'</b></span>'+
-      '<span class="rounded-xl bg-rose-50 px-3 py-2 text-rose-800">لم تُرصد: <b>'+report.pendingLessons+'</b></span>';
-    const printButton = reportElement("teachersActivityPrintBtn");
-    if (printButton) printButton.disabled = !rows.length;
-  }
   async function loadReport(fromOverride, toOverride, options) {
-    state.hostPrefix = options?.hostPrefix === "arc" ? "arc" : "";
+    const hostPrefix = options?.hostPrefix === "arc" ? "arc" : "";
+    state.hostPrefix = hostPrefix;
     installComplianceQuickRangeControls();
-    const hostKey = state.hostPrefix === "arc" ? "arc" : "dashboard";
+    const hostKey = hostKeyFor(hostPrefix);
     const requestId = ++state.requestIds[hostKey];
-    if (typeof fromOverride === "string" || typeof toOverride === "string") state.mode = "range";
+    state.reports[hostKey] = null;
+    const printButton = reportElement("teachersActivityPrintBtn");
+    if (printButton) printButton.disabled = true;
+    if (typeof fromOverride === "string" || typeof toOverride === "string") state.modes[hostKey] = "range";
     const dates = getDates();
     if (typeof fromOverride === "string") dates.from = fromOverride;
     if (typeof toOverride === "string") dates.to = toOverride;
@@ -232,30 +241,38 @@
       setStatus("الفترة القصوى للتقرير 367 يوماً.", "error"); return;
     }
     const body = reportElement("teachersActivityTableBody");
-    if (body) body.innerHTML = '<tr><td colspan="5" class="p-8 text-center text-slate-500"><i class="fa-solid fa-spinner fa-spin ml-2"></i> جارٍ احتساب الحصص والتحقق من كشوف الرصد...</td></tr>';
+    if (!body) return;
+    const token = currentToken();
+    const reportRequest = { action:"timetable_activity_report_data", dateFrom:dates.from, dateTo:dates.to };
+    // The records-center grant belongs only to its own modal, never the dashboard.
+    if (hostKey === "arc" && typeof isAdminRecordsCenterScopedAccess === "function" && isAdminRecordsCenterScopedAccess(activeUser)) {
+      reportRequest.admin_records_center = true;
+    }
+    const isCurrent = () => requestId === state.requestIds[hostKey] &&
+      token === currentToken() && !!activeUser &&
+      withHost(hostPrefix, () => reportElement("teachersActivityTableBody") === body) &&
+      (!reportRequest.admin_records_center || isAdminRecordsCenterScopedAccess(activeUser));
+    body.innerHTML = '<tr><td colspan="5" class="p-8 text-center text-slate-500"><i class="fa-solid fa-spinner fa-spin ml-2"></i> جارٍ احتساب الحصص والتحقق من كشوف الرصد...</td></tr>';
     setStatus("جارٍ تحميل الجدول الأسبوعي وتكليفات الاحتياط وسجلات الحفظ.", "info");
     try {
-      const token = appAuthSession?.token || readAppAuthToken();
       if (!token) throw new Error("انتهت جلسة الدخول. سجّل الدخول مجدداً.");
-      const reportRequest = { action:"timetable_activity_report_data", dateFrom:dates.from, dateTo:dates.to };
-      if (typeof isAdminRecordsCenterScopedAccess === "function" && isAdminRecordsCenterScopedAccess(activeUser)) {
-        reportRequest.admin_records_center = true;
-      }
-      const data = await appAuthRequest(reportRequest, token);
-      if (requestId !== state.requestIds[hostKey]) return;
+      const data = await fetchComplianceOnce(reportRequest, token);
+      if (!isCurrent()) return;
       if (!data?.version) throw new Error("لا توجد نسخة جدول أسبوعي نشطة. لا يمكن احتساب الالتزام بدقة.");
       const report = makeReport(data, dates.from, dates.to, dates.today);
-      state.lastReport = report;
-      state.reports[hostKey] = report;
-      render(report);
-      setStatus("تم تحديث التقرير. الحصة مكتملة فقط إذا وُجد سجل حفظ للحصة وكان اسم المعلم المسجل مطابقاً للمعلم المكلف.", "success");
+      state.reports[hostKey] = { report, token, body, scoped: !!reportRequest.admin_records_center };
+      withHost(hostPrefix, () => {
+        render(report);
+        setStatus("تم تحديث التقرير. الحصة مكتملة فقط إذا وُجد سجل حفظ للحصة وكان اسم المعلم المسجل مطابقاً للمعلم المكلف.", "success");
+      });
     } catch (error) {
-      if (requestId !== state.requestIds[hostKey]) return;
-      if (body) body.innerHTML = '<tr><td colspan="5" class="p-8 text-center text-rose-700">'+esc(error?.message || "تعذر تحميل التقرير.")+'</td></tr>';
-      state.lastReport = null;
+      if (!isCurrent()) return;
       state.reports[hostKey] = null;
-      reportElement("teachersActivityPrintBtn")?.setAttribute("disabled","disabled");
-      setStatus(error?.message || "تعذر تحميل التقرير.", "error");
+      withHost(hostPrefix, () => {
+        body.innerHTML = '<tr><td colspan="5" class="p-8 text-center text-rose-700">'+esc(error?.message || "تعذر تحميل التقرير.")+'</td></tr>';
+        reportElement("teachersActivityPrintBtn")?.setAttribute("disabled","disabled");
+        setStatus(error?.message || "تعذر تحميل التقرير.", "error");
+      });
     }
   }
   const COMPLIANCE_PRINT_SCOPES = Object.freeze({
@@ -284,7 +301,11 @@
   }
   function printReport(options) {
     state.hostPrefix = options?.hostPrefix === "arc" ? "arc" : "";
-    const sourceReport = state.reports[state.hostPrefix === "arc" ? "arc" : "dashboard"] || (state.hostPrefix === "arc" ? null : state.lastReport);
+    const saved = state.reports[hostKeyFor(state.hostPrefix)];
+    const sourceReport = saved && saved.token === currentToken() && !!activeUser &&
+      saved.body === reportElement("teachersActivityTableBody") &&
+      (!saved.scoped || (typeof isAdminRecordsCenterScopedAccess === "function" && isAdminRecordsCenterScopedAccess(activeUser)))
+      ? saved.report : null;
     if (!sourceReport?.rows?.length) { setStatus("لا توجد بيانات جاهزة للطباعة.", "error"); return; }
     const selection = getCompliancePrintSelection(sourceReport.rows, options?.scope);
     if (!selection.rows.length) { setStatus("لا يوجد معلمون ضمن خيار الطباعة المحدد.", "error"); return; }
@@ -385,7 +406,28 @@
   window.setTeachersActivityMode = setMode;
   window.loadTeachersActivityCompliance = loadReport;
   window.printTeachersActivityPDF = printReport;
-  window.renderTeachersActivity = loadReport;
+  window.renderTeachersActivity = function(from, to) {
+    const panel = document.getElementById("dashboardTeachersActivity");
+    if (!panel || panel.closest(".hidden")) return;
+    return loadReport(from, to, { hostPrefix: "" });
+  };
+  window.invalidateTeacherAttendanceCompliance = function() {
+    for (const host of ["dashboard", "arc"]) {
+      state.requestIds[host]++;
+      state.reports[host] = null;
+      state.modes[host] = host === "arc" ? "range" : "today";
+      withHost(host === "arc" ? "arc" : "", () => {
+        const body = reportElement("teachersActivityTableBody");
+        const summary = reportElement("teachersActivitySummary");
+        const print = reportElement("teachersActivityPrintBtn");
+        if (body) body.textContent = "";
+        if (summary) summary.textContent = "";
+        if (print) print.disabled = true;
+      });
+    }
+    state.pendingRequests.clear();
+    window.closeTeachersActivityPdfPreview?.();
+  };
   document.addEventListener("DOMContentLoaded", () => {
     const today = typeof getOmanLocalDate === "function" ? getOmanLocalDate() : new Date().toISOString().slice(0,10);
     const from = document.getElementById("teachersActivityFrom");
@@ -397,6 +439,7 @@
 
 
   function installComplianceQuickRangeControls() {
+    const hostPrefix = state.hostPrefix;
     const from = reportElement("teachersActivityFrom");
     const to = reportElement("teachersActivityTo");
     if (!from || !to) return;
@@ -428,14 +471,14 @@
           const today = typeof getOmanLocalDate === "function" ? getOmanLocalDate() : "";
           const range = getComplianceQuickRange(preset.key, today);
           if (!range) {
-            setStatus("تعذر تحديد الفترة. تحقق من تاريخ اليوم.", "error");
+            withHost(hostPrefix, () => setStatus("تعذر تحديد الفترة. تحقق من تاريخ اليوم.", "error"));
             return;
           }
           from.value = range.from;
           to.value = range.to;
-          state.mode = "range";
+          state.modes[hostKeyFor(hostPrefix)] = "range";
           updateActivePreset(preset.key);
-          loadReport(range.from, range.to, { hostPrefix: state.hostPrefix });
+          loadReport(range.from, range.to, { hostPrefix });
         });
         group.appendChild(button);
       });
@@ -491,14 +534,15 @@
   function installComplianceModernUI() {
     installComplianceQuickRangeControls();
     const styleId = state.hostPrefix === "arc" ? "teacherComplianceModernStylesArc" : "teacherComplianceModernStyles";
-    if (document.getElementById(styleId)) return;
-    const style = document.createElement("style");
-    style.id = styleId;
-    style.textContent = "#teachersActivityReportHeader{direction:rtl;text-align:center;padding:16px 12px;margin:0 0 14px;border:1px solid #dbe4ee;border-radius:16px;background:linear-gradient(145deg,#fff,#f4f8fc);color:#17324d}#teachersActivityReportHeader .official-lines{font-size:clamp(12px,2vw,16px);font-weight:800;line-height:1.85}#teachersActivityReportHeader h2{font-size:clamp(18px,2.5vw,24px);font-weight:900;margin:8px 0 2px;color:#123653}#teachersActivityReportHeader .report-period{font-size:12px;color:#64748b;font-weight:700}#teachersActivityKpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 14px;direction:rtl}#teachersActivityKpis .kpi{border:1px solid;border-radius:14px;padding:12px;display:flex;align-items:center;justify-content:space-between;gap:8px}#teachersActivityKpis .kpi-label{font-size:12px;font-weight:800;line-height:1.5}#teachersActivityKpis .kpi-value{font-size:28px;font-weight:900;line-height:1}#teachersActivityKpis .kpi--full{background:#ecfdf5;border-color:#a7f3d0;color:#065f46}#teachersActivityKpis .kpi--partial{background:#fffbeb;border-color:#fde68a;color:#92400e}#teachersActivityKpis .kpi--zero{background:#fff1f2;border-color:#fecdd3;color:#9f1239}#teachersActivityTableBody tr.compliance-row--full{background:#ecfdf5!important}#teachersActivityTableBody tr.compliance-row--partial{background:#fffbeb!important}#teachersActivityTableBody tr.compliance-row--zero{background:#fff1f2!important}#teachersActivityTableBody .compliance-status{display:inline-flex;border-radius:99px;padding:5px 9px;font-size:11px;font-weight:900;white-space:nowrap}#teachersActivityTableBody .compliance-status--full{background:#d1fae5;color:#065f46}#teachersActivityTableBody .compliance-status--partial{background:#fef3c7;color:#92400e}#teachersActivityTableBody .compliance-status--zero{background:#ffe4e6;color:#9f1239}#teachersActivityTableBody .compliance-progress{height:5px;background:#e2e8f0;border-radius:99px;overflow:hidden;margin-top:7px;min-width:60px}#teachersActivityTableBody .compliance-progress>span{display:block;height:100%;border-radius:99px}#teachersActivityTableBody .compliance-row--full .compliance-progress>span{background:#059669}#teachersActivityTableBody .compliance-row--partial .compliance-progress>span{background:#d97706}#teachersActivityTableBody .compliance-row--zero .compliance-progress>span{background:#e11d48}.teachers-activity-table-scroll{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:12px}.teachers-activity-table-scroll table{min-width:850px;width:100%}#teachersActivityTableBody td{overflow-wrap:anywhere;line-height:1.7}@media(max-width:640px){#teachersActivityKpis{gap:6px}#teachersActivityKpis .kpi{display:block;text-align:center;padding:9px 6px}#teachersActivityKpis .kpi-label{font-size:10px;min-height:30px;display:flex;align-items:center;justify-content:center}#teachersActivityKpis .kpi-value{font-size:24px;margin-top:5px}#teachersActivityReportHeader{padding:12px 8px}#teachersActivityReportHeader .official-lines{font-size:11px}}@media print{#teachersActivityReportHeader{box-shadow:none;border:1.5px solid #183653;border-radius:0;padding:7px;margin-bottom:7px}#teachersActivityKpis{gap:6px;margin-bottom:7px}#teachersActivityKpis .kpi{padding:6px 8px;border-radius:5px}.teachers-activity-table-scroll{overflow:visible!important}.teachers-activity-table-scroll table{min-width:0!important;width:100%!important}#teachersActivityTableBody tr{break-inside:avoid;page-break-inside:avoid}}";
-    style.textContent += "#teachersActivityTableBody td{font-size:14px!important;padding:8px 9px!important;line-height:1.55!important}#teachersActivityTableBody td:first-child{font-size:16px!important;font-weight:900!important;color:#172b45!important}#teachersActivityTableBody .compliance-status{font-size:12px!important;padding:5px 10px!important}#teachersActivityTableBody .compliance-empty{font-size:14px;color:#64748b}#teachersActivityTableBody .compliance-lesson-list{display:flex;flex-direction:column;align-items:stretch;gap:4px;list-style:none;margin:0;padding:0}#teachersActivityTableBody .compliance-lesson-list li{display:flex;align-items:flex-start;gap:7px;font-size:14px;line-height:1.45;padding:2px 0;overflow-wrap:anywhere}#teachersActivityTableBody .lesson-marker{flex:0 0 17px;font-weight:900;color:#047857}#teachersActivityTableBody td:nth-child(4) .lesson-marker{color:#be123c}#teachersActivityKpis .kpi-label{font-size:14px!important;line-height:1.45!important}#teachersActivityKpis .kpi{min-height:76px;padding:12px 14px!important}@media(max-width:640px){#teachersActivityTableBody td{font-size:14px!important;padding:8px!important}#teachersActivityTableBody td:first-child{font-size:16px!important}#teachersActivityKpis .kpi-label{font-size:12px!important;min-height:42px}#teachersActivityKpis .kpi{min-height:84px}}@media print{#teachersActivityTableBody td{font-size:14px!important}#teachersActivityTableBody td:first-child{font-size:16px!important}}";
-    style.textContent += "#teachersActivityTableBody{font-size:14px!important}#teachersActivityTableBody tr{height:auto}#teachersActivityTableBody td.compliance-cell{padding:5px 6px!important;vertical-align:top!important;font-size:14px!important;line-height:1.45!important;min-width:0!important}#teachersActivityTableBody td.compliance-cell--name{width:23%;min-width:135px;font-size:16px!important;font-weight:900!important;line-height:1.55!important}#teachersActivityTableBody td.compliance-cell--count{width:8%;min-width:48px;white-space:nowrap}#teachersActivityTableBody td.compliance-cell--lessons{min-width:0}#teachersActivityTableBody td.compliance-cell--lessons:nth-child(3){width:25%}#teachersActivityTableBody td.compliance-cell--lessons:nth-child(4){width:31%}#teachersActivityTableBody td.compliance-cell--percentage{width:13%;min-width:76px;white-space:nowrap}#teachersActivityTableBody .compliance-lesson-list{gap:2px!important;margin:0!important;padding:0!important}#teachersActivityTableBody .compliance-lesson-list li{gap:4px!important;padding:1px 0!important;font-size:14px!important;line-height:1.4!important}#teachersActivityTableBody .lesson-marker{flex-basis:13px!important}#teachersActivityTableBody .compliance-status{padding:4px 7px!important;font-size:12px!important}#teachersActivityTableBody .compliance-progress{margin-top:5px!important;height:4px!important}.teachers-activity-table-scroll table{width:100%!important;min-width:620px!important;table-layout:fixed!important;border-collapse:collapse!important}.teachers-activity-table-scroll th{padding:7px 5px!important;font-size:13px!important;line-height:1.35!important;white-space:normal!important}.teachers-activity-table-scroll th:nth-child(1){width:23%!important}.teachers-activity-table-scroll th:nth-child(2){width:8%!important}.teachers-activity-table-scroll th:nth-child(3){width:25%!important}.teachers-activity-table-scroll th:nth-child(4){width:31%!important}.teachers-activity-table-scroll th:nth-child(5){width:13%!important}@media(max-width:640px){.teachers-activity-table-scroll table{min-width:620px!important}.teachers-activity-table-scroll{overflow-x:auto!important}.teachers-activity-table-scroll th{font-size:13px!important}#teachersActivityTableBody td.compliance-cell{padding:5px!important}#teachersActivityTableBody td.compliance-cell--name{min-width:135px;font-size:16px!important}}@media print{.teachers-activity-table-scroll{overflow:visible!important}.teachers-activity-table-scroll table{min-width:0!important;width:100%!important;table-layout:fixed!important}#teachersActivityTableBody td.compliance-cell{padding:4px 5px!important;font-size:14px!important}#teachersActivityTableBody td.compliance-cell--name{font-size:16px!important}#teachersActivityTableBody .compliance-lesson-list li{font-size:13px!important;line-height:1.35!important}}";
-    if (state.hostPrefix === "arc") style.textContent = style.textContent.replaceAll("#teachersActivity", "#arcTeachersActivity");
-    document.head.appendChild(style);
+    if (!document.getElementById(styleId)) {
+      const style = document.createElement("style");
+      style.id = styleId;
+      style.textContent = "#teachersActivityReportHeader{direction:rtl;text-align:center;padding:16px 12px;margin:0 0 14px;border:1px solid #dbe4ee;border-radius:16px;background:linear-gradient(145deg,#fff,#f4f8fc);color:#17324d}#teachersActivityReportHeader .official-lines{font-size:clamp(12px,2vw,16px);font-weight:800;line-height:1.85}#teachersActivityReportHeader h2{font-size:clamp(18px,2.5vw,24px);font-weight:900;margin:8px 0 2px;color:#123653}#teachersActivityReportHeader .report-period{font-size:12px;color:#64748b;font-weight:700}#teachersActivityKpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 14px;direction:rtl}#teachersActivityKpis .kpi{border:1px solid;border-radius:14px;padding:12px;display:flex;align-items:center;justify-content:space-between;gap:8px}#teachersActivityKpis .kpi-label{font-size:12px;font-weight:800;line-height:1.5}#teachersActivityKpis .kpi-value{font-size:28px;font-weight:900;line-height:1}#teachersActivityKpis .kpi--full{background:#ecfdf5;border-color:#a7f3d0;color:#065f46}#teachersActivityKpis .kpi--partial{background:#fffbeb;border-color:#fde68a;color:#92400e}#teachersActivityKpis .kpi--zero{background:#fff1f2;border-color:#fecdd3;color:#9f1239}#teachersActivityTableBody tr.compliance-row--full{background:#ecfdf5!important}#teachersActivityTableBody tr.compliance-row--partial{background:#fffbeb!important}#teachersActivityTableBody tr.compliance-row--zero{background:#fff1f2!important}#teachersActivityTableBody .compliance-status{display:inline-flex;border-radius:99px;padding:5px 9px;font-size:11px;font-weight:900;white-space:nowrap}#teachersActivityTableBody .compliance-status--full{background:#d1fae5;color:#065f46}#teachersActivityTableBody .compliance-status--partial{background:#fef3c7;color:#92400e}#teachersActivityTableBody .compliance-status--zero{background:#ffe4e6;color:#9f1239}#teachersActivityTableBody .compliance-progress{height:5px;background:#e2e8f0;border-radius:99px;overflow:hidden;margin-top:7px;min-width:60px}#teachersActivityTableBody .compliance-progress>span{display:block;height:100%;border-radius:99px}#teachersActivityTableBody .compliance-row--full .compliance-progress>span{background:#059669}#teachersActivityTableBody .compliance-row--partial .compliance-progress>span{background:#d97706}#teachersActivityTableBody .compliance-row--zero .compliance-progress>span{background:#e11d48}.teachers-activity-table-scroll{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:12px}.teachers-activity-table-scroll table{min-width:850px;width:100%}#teachersActivityTableBody td{overflow-wrap:anywhere;line-height:1.7}@media(max-width:640px){#teachersActivityKpis{gap:6px}#teachersActivityKpis .kpi{display:block;text-align:center;padding:9px 6px}#teachersActivityKpis .kpi-label{font-size:10px;min-height:30px;display:flex;align-items:center;justify-content:center}#teachersActivityKpis .kpi-value{font-size:24px;margin-top:5px}#teachersActivityReportHeader{padding:12px 8px}#teachersActivityReportHeader .official-lines{font-size:11px}}@media print{#teachersActivityReportHeader{box-shadow:none;border:1.5px solid #183653;border-radius:0;padding:7px;margin-bottom:7px}#teachersActivityKpis{gap:6px;margin-bottom:7px}#teachersActivityKpis .kpi{padding:6px 8px;border-radius:5px}.teachers-activity-table-scroll{overflow:visible!important}.teachers-activity-table-scroll table{min-width:0!important;width:100%!important}#teachersActivityTableBody tr{break-inside:avoid;page-break-inside:avoid}}";
+      style.textContent += "#teachersActivityTableBody td{font-size:14px!important;padding:8px 9px!important;line-height:1.55!important}#teachersActivityTableBody td:first-child{font-size:16px!important;font-weight:900!important;color:#172b45!important}#teachersActivityTableBody .compliance-status{font-size:12px!important;padding:5px 10px!important}#teachersActivityTableBody .compliance-empty{font-size:14px;color:#64748b}#teachersActivityTableBody .compliance-lesson-list{display:flex;flex-direction:column;align-items:stretch;gap:4px;list-style:none;margin:0;padding:0}#teachersActivityTableBody .compliance-lesson-list li{display:flex;align-items:flex-start;gap:7px;font-size:14px;line-height:1.45;padding:2px 0;overflow-wrap:anywhere}#teachersActivityTableBody .lesson-marker{flex:0 0 17px;font-weight:900;color:#047857}#teachersActivityTableBody td:nth-child(4) .lesson-marker{color:#be123c}#teachersActivityKpis .kpi-label{font-size:14px!important;line-height:1.45!important}#teachersActivityKpis .kpi{min-height:76px;padding:12px 14px!important}@media(max-width:640px){#teachersActivityTableBody td{font-size:14px!important;padding:8px!important}#teachersActivityTableBody td:first-child{font-size:16px!important}#teachersActivityKpis .kpi-label{font-size:12px!important;min-height:42px}#teachersActivityKpis .kpi{min-height:84px}}@media print{#teachersActivityTableBody td{font-size:14px!important}#teachersActivityTableBody td:first-child{font-size:16px!important}}";
+      style.textContent += "#teachersActivityTableBody{font-size:14px!important}#teachersActivityTableBody tr{height:auto}#teachersActivityTableBody td.compliance-cell{padding:5px 6px!important;vertical-align:top!important;font-size:14px!important;line-height:1.45!important;min-width:0!important}#teachersActivityTableBody td.compliance-cell--name{width:23%;min-width:135px;font-size:16px!important;font-weight:900!important;line-height:1.55!important}#teachersActivityTableBody td.compliance-cell--count{width:8%;min-width:48px;white-space:nowrap}#teachersActivityTableBody td.compliance-cell--lessons{min-width:0}#teachersActivityTableBody td.compliance-cell--lessons:nth-child(3){width:25%}#teachersActivityTableBody td.compliance-cell--lessons:nth-child(4){width:31%}#teachersActivityTableBody td.compliance-cell--percentage{width:13%;min-width:76px;white-space:nowrap}#teachersActivityTableBody .compliance-lesson-list{gap:2px!important;margin:0!important;padding:0!important}#teachersActivityTableBody .compliance-lesson-list li{gap:4px!important;padding:1px 0!important;font-size:14px!important;line-height:1.4!important}#teachersActivityTableBody .lesson-marker{flex-basis:13px!important}#teachersActivityTableBody .compliance-status{padding:4px 7px!important;font-size:12px!important}#teachersActivityTableBody .compliance-progress{margin-top:5px!important;height:4px!important}.teachers-activity-table-scroll table{width:100%!important;min-width:620px!important;table-layout:fixed!important;border-collapse:collapse!important}.teachers-activity-table-scroll th{padding:7px 5px!important;font-size:13px!important;line-height:1.35!important;white-space:normal!important}.teachers-activity-table-scroll th:nth-child(1){width:23%!important}.teachers-activity-table-scroll th:nth-child(2){width:8%!important}.teachers-activity-table-scroll th:nth-child(3){width:25%!important}.teachers-activity-table-scroll th:nth-child(4){width:31%!important}.teachers-activity-table-scroll th:nth-child(5){width:13%!important}@media(max-width:640px){.teachers-activity-table-scroll table{min-width:620px!important}.teachers-activity-table-scroll{overflow-x:auto!important}.teachers-activity-table-scroll th{font-size:13px!important}#teachersActivityTableBody td.compliance-cell{padding:5px!important}#teachersActivityTableBody td.compliance-cell--name{min-width:135px;font-size:16px!important}}@media print{.teachers-activity-table-scroll{overflow:visible!important}.teachers-activity-table-scroll table{min-width:0!important;width:100%!important;table-layout:fixed!important}#teachersActivityTableBody td.compliance-cell{padding:4px 5px!important;font-size:14px!important}#teachersActivityTableBody td.compliance-cell--name{font-size:16px!important}#teachersActivityTableBody .compliance-lesson-list li{font-size:13px!important;line-height:1.35!important}}";
+      if (state.hostPrefix === "arc") style.textContent = style.textContent.replaceAll("#teachersActivity", "#arcTeachersActivity");
+      document.head.appendChild(style);
+    }
     const summary = reportElement("teachersActivitySummary");
     if (!summary) return;
     if (!reportElement("teachersActivityReportHeader")) {
@@ -521,7 +565,7 @@
       wrap.appendChild(table);
     }
   }
-  render = function(report) {
+  function render(report) {
     installComplianceModernUI();
     const body = reportElement("teachersActivityTableBody");
     if (!body) return;
@@ -548,7 +592,7 @@
     if (summaryEl) summaryEl.innerHTML = '<span class="rounded-xl bg-slate-100 px-3 py-2">الفترة: <b>' + esc(period) + '</b></span><span class="rounded-xl bg-slate-100 px-3 py-2">إجمالي الحصص: <b>' + report.totalLessons + '</b></span><span class="rounded-xl bg-emerald-50 px-3 py-2 text-emerald-800">رُصدت: <b>' + report.completeLessons + '</b></span><span class="rounded-xl bg-rose-50 px-3 py-2 text-rose-800">لم تُرصد: <b>' + report.pendingLessons + '</b></span>';
     const button = reportElement("teachersActivityPrintBtn");
     if (button) button.disabled = !rows.length;
-  };
+  }
   document.addEventListener("DOMContentLoaded", installComplianceModernUI);
 
 })();

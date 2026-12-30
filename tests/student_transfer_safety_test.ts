@@ -88,7 +88,10 @@ Deno.test("old student deletion intents are pruned only after a successful cloud
   assert(helper.includes("serverMemberships.has(className + '\\u001f' + studentName)"), "Cleanup must compare both class and exact student name");
   assert(helper.includes("item?.table !== 'students'"), "Other queued table deletions must remain untouched");
   const load = section(html, "async function loadSystemDataFromCloud()", "async function saveSystemDataToCloud(");
-  assert(load.includes("await clearCompletedStudentDeleteIntentsFromCloud(studentsData)"), "Completed student deletions must be reconciled after an authoritative cloud read");
+  assert(load.includes("if (shouldLoad('students'))"), "Cleanup must run only for an authoritative student-table read");
+  assert(load.includes("await clearCompletedStudentDeleteIntentsFromCloud(studentsData, ownsCloudLoad);\n      assertCloudLoadOwner();"), "Completed student deletions must be reconciled after an authoritative cloud read owned by the current login");
+  assert(helper.includes("if (!isCurrent() || !Array.isArray(serverStudents)) return 0;"), "A stale login or invalid response must not prune deletions");
+  assert(helper.includes("const durableSaved = await persistOfflineState();\n  if (!isCurrent()) return 0;"), "A changed login must never roll back the new owner's deletion queue");
 });
 
 Deno.test("Edge Function roster save requires an active fully authorized administrative session and uses its database transaction", () => {

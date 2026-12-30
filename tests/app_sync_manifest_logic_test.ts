@@ -16,6 +16,7 @@ function loadManifestLogic() {
     'tables: APP_SYNC_TABLES, ' +
     'normalize: normalizeAppSyncManifest, ' +
     'scopeRevisionChanged: hasAppSyncScopeRevisionChanged, ' +
+    'canAttemptDelta: canAttemptAppSyncDelta, deferDelta: deferAppSyncDeltaRetry, clearDeltaRetry: clearAppSyncDeltaRetry, ' +
     'normalizeDelta: normalizeAppSyncDeltaState, ' +
     'validDeltaCursor: isValidAppSyncDeltaCursor, ' +
     'principalKey: getAppSyncDeltaPrincipalKey, ' +
@@ -152,14 +153,14 @@ Deno.test("client delta reads are gated by the manifest marker and preserve the 
   const load = html.slice(start, end);
   assert(load.includes("nextManifest?.__sync?.delta_version === 1"),
     "The client must require an explicit server capability marker");
-  assert(load.includes("!localStorageFallbackSnapshot && !appSyncDeltaDisabledForSession"),
-    "Truncated localStorage and disabled/old Edge sessions must remain on the full path");
+  assert(load.includes("deltaAdvertised && !localStorageFallbackSnapshot") && load.includes("canAttemptAppSyncDelta(snapshotOwnerToken)"),
+    "Truncated localStorage and cooling-down Edge sessions must remain on the full path");
   assert(load.includes("!(canApplyRecordDelta && APP_SYNC_DELTA_TABLES.includes(table))"),
     "Only a validated delta response may suppress full attendance/behavior reads");
   assert(load.includes("if (deltaError?.status === 401 || deltaError?.status === 403) throw deltaError"),
     "Authentication and authorization failures must never fall through to public full-table reads");
-  assert(load.includes("appSyncDeltaDisabledForSession = true"),
-    "An unavailable delta endpoint must disable repeated attempts for the current page session");
+  assert(load.includes("deferAppSyncDeltaRetry(deltaError, snapshotOwnerToken)"),
+    "An unavailable delta endpoint must defer repeated attempts for the same authenticated login");
 });
 
 Deno.test("record deltas are applied before dirty local edits are merged", () => {
@@ -335,7 +336,7 @@ Deno.test("local edits made during cloud requests are recaptured before replacin
   const end = html.indexOf("async function saveSystemDataToCloud(", start);
   const load = html.slice(start, end);
   const initialCapture = load.indexOf("let pendingLocalState = captureDirtyLocalState()");
-  const postFetchAwait = load.indexOf("await clearCompletedStudentDeleteIntentsFromCloud(studentsData)");
+  const postFetchAwait = load.indexOf("await clearCompletedStudentDeleteIntentsFromCloud(studentsData, ownsCloudLoad)");
   const refreshedCapture = load.indexOf("pendingLocalState = captureDirtyLocalState()", initialCapture + "let ".length + 1);
   const firstCloudReplace = load.indexOf("db.classes = [...new Set(classesData.map(r => r.name))]");
   const merge = load.indexOf("mergeDirtyLocalState(pendingLocalState)");
@@ -590,14 +591,14 @@ Deno.test("delta payload batches are applied in order after cloud baseline mappi
     "Every catch-up page must be applied in order to preserve deletes and key transfers");
 });
 
-Deno.test("legacy fallback fetches every scope table and disables repeated delta attempts for the page session", () => {
+Deno.test("legacy fallback fetches every scope table and defers repeated delta attempts for the same login", () => {
   const start = html.indexOf("async function loadSystemDataFromCloud()");
   const end = html.indexOf("async function saveSystemDataToCloud(", start);
   const load = html.slice(start, end);
-  const fallback = load.indexOf("appSyncDeltaDisabledForSession = true");
+  const fallback = load.indexOf("deferAppSyncDeltaRetry(deltaError, snapshotOwnerToken)");
   const forceAll = load.indexOf("for (const table of APP_SYNC_DELTA_SCOPE_TABLES)", fallback);
   assert(fallback >= 0 && forceAll > fallback,
-    "A failed delta route must disable repeated requests and force the authenticated complete baseline");
+    "A failed delta route must defer repeated requests and force the authenticated complete baseline");
   assert(load.includes("if (deltaError?.status === 401 || deltaError?.status === 403) throw deltaError"),
     "Authentication or authorization failures must never fall through to a broader reader");
 });
@@ -679,4 +680,41 @@ Deno.test("two independently cached devices converge after offline historical-re
   assert(deviceB.data.behaviors.historic?.records?.late === true, "Late committed change must be retained");
   assert(deviceB.cursor?.cursor === cursor2, "B must preserve the exact final MVCC cursor");
   assert(JSON.stringify(logic.applyRecordDelta(deviceB.data, late)) === JSON.stringify(deviceB.data), "Repeated delivery must not duplicate or remove unrelated offline records");
+});
+
+Deno.test("transient delta failure retries after five minutes without suppressing a different login", () => {
+  const local = loadManifestLogic();
+  const t = 1000000;
+  assert(local.canAttemptDelta("login-a", t), "first request is allowed");
+  local.deferDelta({status:503}, "login-a", t);
+  assert(!local.canAttemptDelta("login-a", t+299999), "no repeated failed route during cooldown");
+  assert(local.canAttemptDelta("login-a", t+300000), "temporary failure recovers automatically");
+  assert(local.canAttemptDelta("login-b", t+1), "new session is independent");
+  local.clearDeltaRetry("login-b");
+  assert(!local.canAttemptDelta("login-a", t+1), "another session cannot clear this session's retry gate");
+  local.clearDeltaRetry("login-a");
+  assert(local.canAttemptDelta("login-a", t+1), "successful recovery clears retry gate");
+});
+Deno.test("old Edge routes receive a bounded thirty minute retry window", () => {
+  const local = loadManifestLogic();
+  const t = 1000000;
+  local.deferDelta({status:400,message:"Unknown action"}, "login-a", t);
+  assert(!local.canAttemptDelta("login-a", t+1799999), "old route does not get hammered");
+  assert(local.canAttemptDelta("login-a", t+1800000), "deployed route can recover without a page reload");
+});
+Deno.test("scope revision reconciliation is independent of delta cooldown", () => {
+  const start = html.indexOf("const deltaAdvertised =");
+  const end = html.indexOf("const currentDeltaPrincipalKey", start);
+  const source = html.slice(start,end);
+  const run = new Function("nextManifest", "offlineSnapshotAvailable", "changedTables",
+    "hasAppSyncScopeRevisionChanged", "canAttemptAppSyncDelta",
+    "let localStorageFallbackSnapshot=false; const snapshotOwnerToken='synthetic'; let lastLoadedCloudDeltaState={cursor:'old'}; const APP_SYNC_DELTA_SCOPE_TABLES=['classes','students','teachers','attendance','behaviors'];\n" +
+    source + "\nreturn {changedTables,lastLoadedCloudDeltaState,scopeRevisionChanged,deltaSupported};");
+  const manifest={__sync:{delta_version:1,scope_revision:2}};
+  const result=run(manifest,true,["school_settings"],()=>true,()=>false);
+  assert(result.scopeRevisionChanged && !result.deltaSupported, "cooldown cannot hide a scope revision");
+  assert(result.changedTables.length===6 && result.changedTables.includes("attendance"), "all scoped tables must reconcile");
+  assert(result.lastLoadedCloudDeltaState===null, "old scope cursor must not survive the fallback");
+  const noChange=run(manifest,true,[],()=>false,()=>false);
+  assert(noChange.changedTables.length===0 && noChange.lastLoadedCloudDeltaState.cursor==="old", "ordinary no-change checks stay lightweight");
 });

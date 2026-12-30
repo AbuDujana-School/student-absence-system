@@ -69,7 +69,7 @@ body.login-mode>main{display:flex;flex-direction:column;align-items:stretch;just
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#04121f">
-<meta name="app-build" content="2026-12-29-general-admin-exception-2">
+<meta name="app-build" content="2026-12-30-attendance-audit-1">
 <title>مدرسة ابو دجانة</title>
 
 
@@ -6067,6 +6067,7 @@ function saSwitchMainSection(secNumber){
     };
     if(typeof requestAnimationFrame==="function")requestAnimationFrame(resizeCharts);
     else resizeCharts();
+    document.dispatchEvent(new Event("sa:indicators-open"));
   }
 }
 </script>
@@ -6538,6 +6539,7 @@ async function ensureAppAuthSession() {
     // Re-validate it with the server before treating a missing in-memory
     // session object as a logout; never infer validity from the token shape.
     const result = await appAuthRequest({ action: "app_session" }, token);
+    if (readAppAuthToken() !== token || !activeUser) return false;
     const principal = result?.principal;
     const expiresAt = result?.expires_at;
     if (!principal?.type || !principal?.name ||
@@ -6551,7 +6553,7 @@ async function ensureAppAuthSession() {
     localOnlySession = false;
     return true;
   } catch (error) {
-    if (error?.status === 401 || error?.status === 403) clearAppAuthSession();
+    if (readAppAuthToken() === token && (error?.status === 401 || error?.status === 403)) clearAppAuthSession();
     console.warn("Unable to restore the verified application session before cloud sync.", error);
     return false;
   }
@@ -6779,27 +6781,37 @@ function saSetCompetitionPeriod(period){
   const rangeLabel=document.getElementById("saCompetitionRangeLabel");if(rangeLabel)rangeLabel.textContent=labels[period]||"نتائج البطولة";
   return saLoadCompetition();
 }
+function saCompetitionPanelIsVisible(){
+  const panel=document.getElementById("saCompetitionPanel");
+  return !!panel && !panel.closest(".hidden") && document.visibilityState==="visible" &&
+    navigator.onLine && saCanViewCompetition();
+}
+let saCompetitionSetupInFlight=false;
 async function saSetupCompetitionPanel(){
   const panel=document.getElementById("saCompetitionPanel");
   if(!panel)return;
   const enabled=saCanViewCompetition();
   panel.classList.toggle("hidden",!enabled);
-  if(!enabled)return;
+  if(!enabled || !saCompetitionPanelIsVisible() || saCompetitionSetupInFlight)return;
+  saCompetitionSetupInFlight=true;
   try{
     await saCompetitionLoadSettings();
+    if(!saCompetitionPanelIsVisible())return;
     if(!panel.dataset.initialized){panel.dataset.initialized="true";await saSetCompetitionPeriod("weekly");}
     else await saLoadCompetition();
   }catch(error){
     const status=document.getElementById("saCompetitionStatus");
     if(status){status.textContent=error?.message||"تعذر تحميل إعدادات البطولة.";status.classList.remove("hidden");}
-  }
+  }finally{saCompetitionSetupInFlight=false;}
 }
-function saRefreshCompetitionAfterRecordSave(){const panel=document.getElementById("saCompetitionPanel");if(panel&&!panel.classList.contains("hidden")&&saCanViewCompetition())saLoadCompetition();}
+document.addEventListener("sa:indicators-open",()=>{void saSetupCompetitionPanel();});
+function saRefreshCompetitionAfterRecordSave(){
+  if(saCompetitionPanelIsVisible() && !saCompetitionSetupInFlight)saLoadCompetition();
+}
 let saCompetitionCutoffRefreshTimer=null;
 function saScheduleCompetitionCutoffRefresh(){
   if(saCompetitionCutoffRefreshTimer!==null){clearTimeout(saCompetitionCutoffRefreshTimer);saCompetitionCutoffRefreshTimer=null;}
-  const panel=document.getElementById("saCompetitionPanel");
-  if(!panel||panel.classList.contains("hidden")||!saCanViewCompetition())return;
+  if(!saCompetitionPanelIsVisible())return;
   const today=getOmanLocalDate();
   const weekday=new Date(today+"T12:00:00.000Z").getUTCDay();
   const minutes=omanNowParts().minutes;
@@ -6814,19 +6826,18 @@ function saScheduleCompetitionCutoffRefresh(){
   const delay=Math.max(1000,targetUtc-getTrustedDate().getTime());
   saCompetitionCutoffRefreshTimer=setTimeout(()=>{
     saCompetitionCutoffRefreshTimer=null;
-    const currentPanel=document.getElementById("saCompetitionPanel");
-    if(currentPanel&&!currentPanel.classList.contains("hidden")&&navigator.onLine&&saCanViewCompetition())saLoadCompetition();
+    if(saCompetitionPanelIsVisible() && !saCompetitionSetupInFlight)saLoadCompetition();
   },delay);
 }
 let saCompetitionLastResumeRefreshAt=0;
 function saRefreshCompetitionOnReturn(){
-  if(document.visibilityState!=="visible"||!navigator.onLine)return;
+  if(!saCompetitionPanelIsVisible() || saCompetitionSetupInFlight)return;
   const panel=document.getElementById("saCompetitionPanel");
-  if(!panel||panel.classList.contains("hidden")||!saCanViewCompetition())return;
   const now=Date.now();
   if(now-saCompetitionLastResumeRefreshAt<1500)return;
   saCompetitionLastResumeRefreshAt=now;
-  saLoadCompetition();
+  if(!panel.dataset.initialized)void saSetupCompetitionPanel();
+  else saLoadCompetition();
 }
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")saRefreshCompetitionOnReturn();});
 window.addEventListener("focus",saRefreshCompetitionOnReturn);
@@ -8132,8 +8143,8 @@ async function clearStudentDeleteIntents(className, studentNames = null) {
   }
   return true;
 }
-async function clearCompletedStudentDeleteIntentsFromCloud(serverStudents) {
-  if (!Array.isArray(serverStudents)) return 0;
+async function clearCompletedStudentDeleteIntentsFromCloud(serverStudents, isCurrent = () => true) {
+  if (!isCurrent() || !Array.isArray(serverStudents)) return 0;
   const serverMemberships = new Set(serverStudents.map(row =>
     String(row?.class_name || '').trim() + '\u001f' + String(row?.student_name || '').trim()
   ));
@@ -8149,6 +8160,7 @@ async function clearCompletedStudentDeleteIntentsFromCloud(serverStudents) {
   if (!removed) return 0;
   const localSaved = setPendingDeletes(next);
   const durableSaved = await persistOfflineState();
+  if (!isCurrent()) return 0;
   if (!localSaved && !durableSaved) {
     setPendingDeletes(previous);
     await persistOfflineState();
@@ -8436,7 +8448,15 @@ async function fetchAllPaginated(tableName, selectCols = '*', pageSize = 1000) {
     const allRows = [];
     const gatewayPageSize = Math.min(500, Number.isInteger(pageSize) && pageSize > 0 ? pageSize : 500);
     let offset = 0;
+    const assertPageOwner = () => {
+      if ((appAuthSession?.token || readAppAuthToken()) !== token) {
+        const error = new Error("تغيرت جلسة الدخول أثناء قراءة بيانات المدرسة.");
+        error.code = "APP_SYNC_OWNER_CHANGED";
+        throw error;
+      }
+    };
     while (true) {
+      assertPageOwner();
       const result = await appAuthRequest({
         action: "app_data_gateway_read",
         table: tableName,
@@ -8445,6 +8465,7 @@ async function fetchAllPaginated(tableName, selectCols = '*', pageSize = 1000) {
         ...(adminRecordsCenterRead ? { admin_records_center: true } : {}),
         ...(tableName === "teachers" && canReadTeacherDirectory(activeUser) ? { teacher_directory: true } : {})
       }, token);
+      assertPageOwner();
       if (!Array.isArray(result?.rows)) throw new Error("استجابة بوابة قراءة بيانات المدرسة غير صالحة.");
       allRows.push(...result.rows);
       if (result.next_offset === null || result.next_offset === undefined) break;
@@ -8553,13 +8574,24 @@ const OFFLINE_DB_VERSION = 1;
 let offlineDbPromise = null;
 function openOfflineDatabase() {
   if (!('indexedDB' in window)) return Promise.reject(new Error('IndexedDB غير مدعوم'));
-  if (!offlineDbPromise) offlineDbPromise = new Promise((resolve, reject) => {
+  if (!offlineDbPromise) {
+    let abandoned = false;
+    const attempt = new Promise((resolve, reject) => {
     const request = indexedDB.open(OFFLINE_DB_NAME, OFFLINE_DB_VERSION);
     request.onupgradeneeded = () => { if (!request.result.objectStoreNames.contains('state')) request.result.createObjectStore('state', { keyPath: 'key' }); };
-    request.onsuccess = () => { const database = request.result; database.onversionchange = () => { database.close(); offlineDbPromise = null; }; resolve(database); };
+    request.onsuccess = () => {
+      const database = request.result;
+      if (abandoned) { database.close(); return; }
+      database.onversionchange = () => { database.close(); if (offlineDbPromise === attempt) offlineDbPromise = null; };
+      resolve(database);
+    };
     request.onerror = () => reject(request.error || new Error('تعذر فتح التخزين المحلي'));
-    request.onblocked = () => reject(new Error('التخزين المحلي مشغول في نافذة أخرى'));
-  });
+    request.onblocked = () => { abandoned = true; reject(new Error('التخزين المحلي مشغول في نافذة أخرى')); };
+    });
+    offlineDbPromise = attempt;
+    // A transient open error must not poison all later durable save attempts.
+    void attempt.catch(() => { if (offlineDbPromise === attempt) offlineDbPromise = null; });
+  }
   return offlineDbPromise;
 }
 function serializeDirtySets() {
@@ -8890,6 +8922,7 @@ function refreshCloudDependentViews() {
       if (isGeneralAdminUser(activeUser) || activeUser.permissions?.teachers) { renderTeachersList(); renderSubjectDutyDays(); }
       if (isGeneralAdminUser(activeUser) || activeUser.permissions?.users) renderCustomUsersList();
     }
+    refreshCleanAttendanceSession();
     if (!document.getElementById('classesView')?.classList.contains('hidden')) renderClassesGrid();
     if (!document.getElementById('behaviorClassesView')?.classList.contains('hidden')) renderBehaviorClassesGrid();
     refreshDutyDashboardCard();
@@ -8901,10 +8934,12 @@ async function refreshCloudDataSilently() {
   if (localOnlySession || cloudRefreshInProgress || cloudSaveInProgress || !navigator.onLine || !activeUser ||
       document.hidden || cloudDataLoadState !== 'ready' || attendanceDirty || behaviorDirty ||
       hasPendingOfflineRecordChanges()) return false;
+  const ownerToken = readAppAuthToken();
   cloudRefreshInProgress = true;
   try {
     const success = await loadSystemDataFromCloud();
-    if (success && activeUser) refreshCloudDependentViews();
+    if (readAppAuthToken() !== ownerToken || !activeUser) return false;
+    if (success) refreshCloudDependentViews();
     return success;
   } finally {
     cloudRefreshInProgress = false;
@@ -9091,27 +9126,46 @@ window.addEventListener('DOMContentLoaded', async () => {
     updateSyncStatus(false, hasPendingOfflineChanges() ? "غير متصل - التغييرات محفوظة محلياً" : "غير متصل - البيانات المحلية متاحة");
   });
   let cloudResumeInProgress = false;
-  const resumeCloudSync = () => {
+  let cloudResumeLastSuccess = null;
+  const resumeCloudSync = (reason) => {
     if (localOnlySession || !hasUnexpiredAppAuthSession() || !navigator.onLine || !activeUser || document.hidden || cloudResumeInProgress ||
         cloudSaveInProgress || cloudRefreshInProgress || manualOfflineSyncInProgress ||
         attendanceDirty || behaviorDirty) return;
+    const ownerToken = appAuthSession?.token;
+    const elapsed = cloudResumeLastSuccess ? performance.now() - cloudResumeLastSuccess.at : Infinity;
+    // Coalesce staggered pageshow/visibility/heartbeat events after an actual
+    // successful check. Never delay network recovery, offline writes, a new
+    // login, a failed check, or a pending durable local snapshot.
+    if (reason !== 'online' && ownerToken && cloudResumeLastSuccess?.token === ownerToken &&
+        elapsed >= 0 && elapsed < 3000 && cloudDataLoadState === 'ready' &&
+        !cloudWritesBlockedByManifestFailure && !hasPendingOfflineRecordChanges() &&
+        !hasPendingAuthenticatedSnapshotPersistence()) return;
     cloudResumeInProgress = true;
     setTimeout(async () => {
       try {
-        if (localOnlySession || !hasUnexpiredAppAuthSession() || !navigator.onLine || !activeUser || document.hidden || cloudDataLoadState === 'loading' ||
+        if (localOnlySession || !hasUnexpiredAppAuthSession() || ownerToken !== appAuthSession?.token || !navigator.onLine || !activeUser || document.hidden || cloudDataLoadState === 'loading' ||
             cloudSaveInProgress || cloudRefreshInProgress || manualOfflineSyncInProgress ||
             attendanceDirty || behaviorDirty) return;
         let recoveredCloud = false;
         if (cloudDataLoadState !== 'ready') {
           const recovered = await loadSystemDataFromCloud();
-          if (!recovered) return;
+          if (!recovered) { cloudResumeLastSuccess = null; return; }
           recoveredCloud = true;
         }
+        let checked = false;
         if (hasPendingOfflineRecordChanges()) await retryOfflineSyncSilently();
-        else if (recoveredCloud) refreshCloudDependentViews();
-        else await refreshCloudDataSilently();
-        if (activeUser?.type === "teacher") void teacherShowDailySubstitutionWelcome();
+        else if (recoveredCloud) { refreshCloudDependentViews(); checked = true; }
+        else checked = await refreshCloudDataSilently();
+        if (checked && ownerToken && ownerToken === appAuthSession?.token &&
+            !cloudWritesBlockedByManifestFailure && !hasPendingOfflineRecordChanges() &&
+            !hasPendingAuthenticatedSnapshotPersistence()) {
+          cloudResumeLastSuccess = {token: ownerToken, at: performance.now()};
+        } else {
+          cloudResumeLastSuccess = null;
+        }
+        if (ownerToken === appAuthSession?.token && activeUser?.type === "teacher") void teacherShowDailySubstitutionWelcome();
       } catch (error) {
+        cloudResumeLastSuccess = null;
         console.warn('Cloud reconnect recovery failed; local changes remain محفوظة.', error);
       } finally {
         cloudResumeInProgress = false;
@@ -9124,7 +9178,7 @@ window.addEventListener('DOMContentLoaded', async () => {
       return;
     }
     updateSyncStatus(false, hasPendingOfflineChanges() ? "عاد الاتصال - بانتظار مزامنة التعديلات" : "تم الاتصال - جارِ تحديث البيانات");
-    resumeCloudSync();
+    resumeCloudSync('online');
   });
   window.addEventListener('pageshow', resumeCloudSync);
   document.addEventListener('visibilitychange', () => {
@@ -9181,7 +9235,27 @@ let cloudDataLoadState = 'not-started';
 let offlineSnapshotRestoredAtBoot = false;
 // Share the boot-time IndexedDB restore with login; never start a competing read.
 let offlineSnapshotRestorePromise = null;
+// An authoritative cloud snapshot can be complete in RAM even if the durable
+// write failed. Trust it only within the same authenticated login, and retry
+// the local write without replacing it with an older 14-day fallback.
+let offlineSnapshotPendingPersistenceToken = null;
+function hasPendingAuthenticatedSnapshotPersistence() {
+  return !!offlineSnapshotPendingPersistenceToken && offlineSnapshotPendingPersistenceToken === appAuthSession?.token;
+}
+function noteCloudSnapshotPersistence(saved, ownerToken) {
+  if (!ownerToken || ownerToken !== appAuthSession?.token) return;
+  localStorageFallbackSnapshot = false;
+  if (saved) {
+    offlineSnapshotPendingPersistenceToken = null;
+    offlineSnapshotRestorePromise = Promise.resolve(true);
+    offlineSnapshotRestoredAtBoot = true;
+  } else {
+    offlineSnapshotPendingPersistenceToken = ownerToken;
+    offlineSnapshotRestorePromise = null;
+  }
+}
 function ensureOfflineSnapshotRestored() {
+  if (hasPendingAuthenticatedSnapshotPersistence()) return Promise.resolve(true);
   if (!offlineSnapshotRestorePromise) offlineSnapshotRestorePromise = restoreOfflineState();
   return offlineSnapshotRestorePromise;
 }
@@ -9191,7 +9265,22 @@ const APP_SYNC_DELTA_TABLES = ['attendance','behaviors'];
 const APP_SYNC_DELTA_SCOPE_TABLES = ['classes','students','teachers','attendance','behaviors'];
 let lastLoadedCloudManifest = null;
 let lastLoadedCloudDeltaState = null;
-let appSyncDeltaDisabledForSession = false;
+// Retry state is in memory and belongs to one authenticated login. A temporary
+// network/service failure must not force full history loads for the whole day.
+let appSyncDeltaRetry = null;
+function canAttemptAppSyncDelta(token, now = Date.now()) {
+  return !appSyncDeltaRetry || appSyncDeltaRetry.token !== token || now >= appSyncDeltaRetry.retryAt;
+}
+function deferAppSyncDeltaRetry(error, token, now = Date.now()) {
+  // Old Edge deployments can advertise the manifest before the route is ready.
+  // Do not hammer them, but permit recovery without closing the application.
+  const unsupported = error?.status === 404 ||
+    (error?.status === 400 && String(error?.message || '').trim() === 'Unknown action');
+  appSyncDeltaRetry = { token, retryAt: now + (unsupported ? 30 : 5) * 60 * 1000 };
+}
+function clearAppSyncDeltaRetry(token) {
+  if (appSyncDeltaRetry?.token === token) appSyncDeltaRetry = null;
+}
 let localStorageFallbackSnapshot = false;
 let cloudWritesBlockedByManifestFailure = false;
 
@@ -9582,14 +9671,41 @@ async function loadSystemDataFromCloud() {
     updateSyncStatus(false, 'وضع محلي فقط؛ أعد تسجيل الدخول الآمن قبل الاتصال ببيانات المدرسة');
     return false;
   }
+  const requestedOwnerToken = readAppAuthToken();
+  const requestedOwnerUser = activeUser;
   console.info("[AUTH_TRACE] cloud-sync:auth-check-start");
   if (navigator.onLine && !await ensureAppAuthSession()) {
+    if (!activeUser || localOnlySession ||
+        (readAppAuthToken() !== requestedOwnerToken &&
+          (readAppAuthToken() || activeUser !== requestedOwnerUser))) return false;
     console.info("[AUTH_TRACE] cloud-sync:auth-check-done", { cloudAuthReady: false });
     cloudDataLoadState = 'failed';
     updateSyncStatus(false, 'انتهت جلسة الدخول الآمنة أو لم تُوثّق؛ أعد تسجيل الدخول لمزامنة بيانات المدرسة');
     return false;
   }
   console.info("[AUTH_TRACE] cloud-sync:auth-check-done", { cloudAuthReady: true });
+  const snapshotOwnerToken = appAuthSession?.token || readAppAuthToken();
+  const snapshotOwnerUser = activeUser;
+  const ownsCloudLoad = () => !!snapshotOwnerToken && !!activeUser && !localOnlySession &&
+    readAppAuthToken() === snapshotOwnerToken;
+  const assertCloudLoadOwner = () => {
+    if (!ownsCloudLoad()) {
+      const error = new Error("تغيرت جلسة الدخول أثناء مزامنة بيانات المدرسة.");
+      error.code = "APP_SYNC_OWNER_CHANGED";
+      throw error;
+    }
+  };
+  const stopObsoleteCloudLoad = () => {
+    // An expired token with the original UI still active must not leave that
+    // session stuck in "loading". Never touch a replacement session.
+    if (!readAppAuthToken() && !localOnlySession && activeUser === snapshotOwnerUser) {
+      cloudDataLoadState = 'failed';
+      cloudWritesBlockedByManifestFailure = true;
+      updateSyncStatus(false, 'انتهت جلسة الدخول الآمنة؛ أعد تسجيل الدخول للمزامنة');
+    }
+    return false;
+  };
+  if (!ownsCloudLoad() || requestedOwnerToken !== snapshotOwnerToken) return false;
   cloudDataLoadState = 'loading';
   console.info("[AUTH_TRACE] cloud-sync:status-local-start");
   updateSyncStatus(false, "جارِ استعادة البيانات المحلية...");
@@ -9601,6 +9717,7 @@ async function loadSystemDataFromCloud() {
   // restoration when boot could not obtain a usable local snapshot.
   console.info("[AUTH_TRACE] cloud-sync:offline-restore-start");
   const offlineSnapshotAvailable = await ensureOfflineSnapshotRestored();
+  if (!ownsCloudLoad()) return stopObsoleteCloudLoad();
   console.info("[AUTH_TRACE] cloud-sync:offline-restore-done", { offlineSnapshotAvailable });
   offlineSnapshotRestoredAtBoot = offlineSnapshotAvailable;
   console.info("[AUTH_TRACE] cloud-sync:dirty-sets-start");
@@ -9627,10 +9744,12 @@ async function loadSystemDataFromCloud() {
     try {
       const manifestStartedAt = performance.now();
       nextManifest = await fetchAppSyncManifest();
+      assertCloudLoadOwner();
       console.info("[AUTH_TRACE] cloud-sync:manifest-stage-done", {
         elapsedMs: Math.round(performance.now() - manifestStartedAt)
       });
     } catch (manifestError) {
+      assertCloudLoadOwner();
       // A transient manifest/network failure must not fan out into seven full-table
       // downloads on every 60-second refresh. Keep a trusted local snapshot and retry
       // the lightweight manifest on the next refresh. Only a missing RPC keeps the
@@ -9664,11 +9783,20 @@ async function loadSystemDataFromCloud() {
     let deltaBaseline = null;
     let deltaStateToPersist = null;
     let deltaPayloadToApply = null;
-    const deltaSupported = nextManifest?.__sync?.delta_version === 1 &&
-      Number.isSafeInteger(nextManifest?.__sync?.scope_revision) &&
-      !localStorageFallbackSnapshot && !appSyncDeltaDisabledForSession;
-    const scopeRevisionChanged = deltaSupported && offlineSnapshotAvailable &&
+    const deltaAdvertised = nextManifest?.__sync?.delta_version === 1 &&
+      Number.isSafeInteger(nextManifest?.__sync?.scope_revision);
+    const deltaSupported = deltaAdvertised && !localStorageFallbackSnapshot &&
+      canAttemptAppSyncDelta(snapshotOwnerToken);
+    const scopeRevisionChanged = deltaAdvertised && offlineSnapshotAvailable &&
       hasAppSyncScopeRevisionChanged(nextManifest);
+    // A cooldown must never hide a scope revocation. Reconcile via the same
+    // authenticated full reader while the delta route is unavailable.
+    if (!deltaSupported && scopeRevisionChanged) {
+      for (const table of APP_SYNC_DELTA_SCOPE_TABLES) {
+        if (!changedTables.includes(table)) changedTables.push(table);
+      }
+      lastLoadedCloudDeltaState = null;
+    }
     const currentDeltaPrincipalKey = getAppSyncDeltaPrincipalKey(activeUser);
     const savedDeltaState = normalizeAppSyncDeltaState(lastLoadedCloudDeltaState);
     const deltaNeedsBootstrap = deltaSupported &&
@@ -9680,12 +9808,14 @@ async function loadSystemDataFromCloud() {
     if (deltaNeedsBootstrap) {
       try {
         const baseline = await fetchAppSyncDelta(null);
+        assertCloudLoadOwner();
         if (!baseline.reset_required) throw new Error("Delta bootstrap did not request a full baseline.");
         deltaBaseline = {
           cursor: baseline.cursor,
           scope_fingerprint: baseline.scope_fingerprint
         };
         nextManifest = await fetchAppSyncManifest();
+        assertCloudLoadOwner();
         if (nextManifest?.__sync?.delta_version !== 1) {
           throw new Error("The manifest no longer advertises the expected delta protocol.");
         }
@@ -9697,8 +9827,9 @@ async function loadSystemDataFromCloud() {
           principalChanged: !!savedDeltaState && savedDeltaState.principal_key !== currentDeltaPrincipalKey
         });
       } catch (deltaError) {
+        assertCloudLoadOwner();
         if (deltaError?.status === 401 || deltaError?.status === 403) throw deltaError;
-        appSyncDeltaDisabledForSession = true;
+        deferAppSyncDeltaRetry(deltaError, snapshotOwnerToken);
         lastLoadedCloudDeltaState = null;
         deltaBaseline = null;
         // A missing/old Edge route must not let a shared device keep the prior
@@ -9717,6 +9848,7 @@ async function loadSystemDataFromCloud() {
           savedDeltaState.cursor,
           savedDeltaState.scope_fingerprint
         );
+        assertCloudLoadOwner();
         if (deltaResponse.reset_required) {
           const resetReason = deltaResponse.reason || 'cursor_reset';
           deltaBaseline = {
@@ -9737,6 +9869,7 @@ async function loadSystemDataFromCloud() {
           }
         }
       } catch (deltaError) {
+        assertCloudLoadOwner();
         if (deltaError?.status === 401 || deltaError?.status === 403) throw deltaError;
         if (deltaError?.status === 409) {
           // The server rejected a cursor from a previous scope. Establish a new
@@ -9744,12 +9877,14 @@ async function loadSystemDataFromCloud() {
           // metadata before accepting any new cursor.
           try {
             const baseline = await fetchAppSyncDelta(null);
+            assertCloudLoadOwner();
             if (!baseline.reset_required) throw new Error("Delta scope reset did not request a full baseline.");
             deltaBaseline = {
               cursor: baseline.cursor,
               scope_fingerprint: baseline.scope_fingerprint
             };
             nextManifest = await fetchAppSyncManifest();
+            assertCloudLoadOwner();
             if (nextManifest?.__sync?.delta_version !== 1) {
               throw new Error("The manifest no longer advertises the expected delta protocol.");
             }
@@ -9760,8 +9895,9 @@ async function loadSystemDataFromCloud() {
             deltaResponse = null;
             console.info('[APP_SYNC_DELTA] scope-change-reconciliation-required');
           } catch (baselineError) {
+            assertCloudLoadOwner();
             if (baselineError?.status === 401 || baselineError?.status === 403) throw baselineError;
-            appSyncDeltaDisabledForSession = true;
+            deferAppSyncDeltaRetry(baselineError, snapshotOwnerToken);
             lastLoadedCloudDeltaState = null;
             deltaBaseline = null;
             deltaResponse = null;
@@ -9771,7 +9907,7 @@ async function loadSystemDataFromCloud() {
             console.warn('Scope reset could not be confirmed; using a full authenticated table refresh.', baselineError);
           }
         } else {
-          appSyncDeltaDisabledForSession = true;
+          deferAppSyncDeltaRetry(deltaError, snapshotOwnerToken);
           deltaResponse = null;
           deltaBaseline = null;
           // If a scope-driving revision changed but delta is unavailable, refresh
@@ -9784,6 +9920,7 @@ async function loadSystemDataFromCloud() {
       }
     }
 
+    assertCloudLoadOwner();
     const fullSync = changedTables.length === APP_SYNC_TABLES.length;
 
     if (nextManifest && changedTables.length === 0 && !scopeRevisionChanged) {
@@ -9791,12 +9928,19 @@ async function loadSystemDataFromCloud() {
       cloudDataLoadState = 'ready';
       // Keep queued local deletions visible and durable even when the cloud
       // revision is unchanged. Persist only when there is a deletion overlay;
-      // ordinary no-change refreshes remain lightweight.
+      // ordinary no-change refreshes remain lightweight, except when the
+      // previous authoritative in-memory snapshot still needs a durable write.
       applyPendingLocalDeletions();
-      let deletionOverlaySaved = true;
-      if (getPendingDeletes().length) {
-        deletionOverlaySaved = await persistOfflineStateWithTimeout();
-        if (!deletionOverlaySaved) deletionOverlaySaved = saveToLocalStorageSafe();
+      const retrySnapshotPersistence = hasPendingAuthenticatedSnapshotPersistence();
+      let deletionOverlaySaved = true, durableSnapshotRetrySaved = true;
+      if (getPendingDeletes().length || retrySnapshotPersistence) {
+        const durableSaved = await persistOfflineStateWithTimeout();
+        assertCloudLoadOwner();
+        if (retrySnapshotPersistence) {
+          durableSnapshotRetrySaved = durableSaved;
+          noteCloudSnapshotPersistence(durableSaved, snapshotOwnerToken);
+        }
+        if (!durableSaved && getPendingDeletes().length) deletionOverlaySaved = saveToLocalStorageSafe();
       }
       if (!deletionOverlaySaved) {
         cloudDataLoadState = 'failed';
@@ -9808,9 +9952,9 @@ async function loadSystemDataFromCloud() {
         dirtySets.students.size || dirtySets.attendance.size || dirtySets.behaviors.size ||
         dirtySets.duty_reports.size || dirtySets.admin_pin || dirtySets.duty_module ||
         dirtySets.custom_categories;
-      updateSyncStatus(!pendingSync, pendingSync
-        ? "محفوظ محلياً - بانتظار المزامنة"
-        : "متزامن");
+      updateSyncStatus(!pendingSync && durableSnapshotRetrySaved, !durableSnapshotRetrySaved
+        ? "تم التحقق من الخادم؛ تعذر تحديث النسخة المحلية الدائمة الآن."
+        : pendingSync ? "محفوظ محلياً - بانتظار المزامنة" : "متزامن");
       return true;
     }
 
@@ -9828,26 +9972,35 @@ async function loadSystemDataFromCloud() {
     let offlineCredentialSnapshot = null;
     let [classesData, studentsData, teachersData, attendanceData, behaviorsData, settingsData, drData] = await withAppSyncTimeout((async () => {
       const classes = shouldLoad('classes') ? await fetchAllPaginated('classes', 'name') : null;
+      assertCloudLoadOwner();
       const students = shouldLoad('students') ? await fetchAllPaginated('students', 'class_name, student_name') : null;
+      assertCloudLoadOwner();
       // Generic teacher reads return only safe directory metadata. PIN verifiers
       // are fetched separately: all accounts may refresh their own verifier,
       // while only the general administrator may refresh the shared-device directory.
       const teachers = shouldLoad('teachers') ? await fetchAllPaginated('teachers', 'name,role,permissions,must_change_pin') : null;
+      assertCloudLoadOwner();
       if (shouldLoad('teachers')) {
         const token = appAuthSession?.token || readAppAuthToken();
         if (!token) throw new Error("انتهت جلسة التطبيق قبل تحديث نسخة الدخول دون اتصال.");
         offlineCredentialSnapshot = await appAuthRequest({ action: "app_offline_login_credentials_read" }, token);
+        assertCloudLoadOwner();
         if (!hasCompleteOfflineCredentialSnapshot(teachers, offlineCredentialSnapshot, activeUser)) {
           throw new Error("لم تكتمل نسخة تحقق الدخول المصرح بها؛ احتُفظت بيانات الدخول المحلية كما هي.");
         }
       }
       const attendance = shouldLoad('attendance') ? await fetchAllPaginated('attendance', 'record_key,date_str,class_name,teacher_name,period,records,updated_at') : null;
+      assertCloudLoadOwner();
       const behaviors = shouldLoad('behaviors') ? await fetchAllPaginated('behaviors', 'record_key,date_str,class_name,teacher_name,period,records,updated_at') : null;
+      assertCloudLoadOwner();
       const settings = shouldLoad('school_settings') ? await fetchAllPaginated('school_settings', 'key,value') : null;
+      assertCloudLoadOwner();
       const dutyReports = shouldLoad('duty_reports') ? await fetchAllPaginated('duty_reports', 'id,date_str,day_num,period,class_name,subject,teacher_name,reported_by,status,reviewed_by,reviewed_at,created_at') : null;
+      assertCloudLoadOwner();
       return [classes, students, teachers, attendance, behaviors, settings, dutyReports];
     })(), APP_SYNC_TABLES_TIMEOUT_MS, 'تأخر تحميل بيانات المدرسة من الخادم.', 'APP_SYNC_TABLES_TIMEOUT');
 
+    assertCloudLoadOwner();
     // Replay the feed after the baseline. Student roster changes require a
     // complete roster read (the local roster is name-keyed); then read the feed
     // again so changes committed during pagination cannot be skipped. If the
@@ -9858,6 +10011,7 @@ async function loadSystemDataFromCloud() {
       let reconciled = false;
       for (let attempt = 0; attempt < 4; attempt++) {
         const catchup = await fetchAppSyncDelta(cursor.cursor, cursor.scope_fingerprint);
+        assertCloudLoadOwner();
         if (catchup.reset_required) {
           if (attempt === 3) throw new Error("APP_SYNC_DELTA_RECONCILIATION_BUSY");
           cursor = {
@@ -9870,10 +10024,14 @@ async function loadSystemDataFromCloud() {
           }
           [studentsData, attendanceData, behaviorsData] = await withAppSyncTimeout((async () => {
             const students = await fetchAllPaginated('students', 'class_name, student_name');
+            assertCloudLoadOwner();
             const attendance = await fetchAllPaginated('attendance', 'record_key,date_str,class_name,teacher_name,period,records,updated_at');
+            assertCloudLoadOwner();
             const behaviors = await fetchAllPaginated('behaviors', 'record_key,date_str,class_name,teacher_name,period,records,updated_at');
+            assertCloudLoadOwner();
             return [students, attendance, behaviors];
           })(), APP_SYNC_TABLES_TIMEOUT_MS, 'تأخر تحديث سجلات الطلاب والحضور والسلوك أثناء تسوية المزامنة.', 'APP_SYNC_TABLES_TIMEOUT');
+          assertCloudLoadOwner();
           continue;
         }
 
@@ -9893,6 +10051,7 @@ async function loadSystemDataFromCloud() {
             'تأخر تحديث قائمة الطلاب أثناء تسوية المزامنة.',
             'APP_SYNC_TABLES_TIMEOUT'
           );
+          assertCloudLoadOwner();
           continue;
         }
 
@@ -9906,6 +10065,7 @@ async function loadSystemDataFromCloud() {
       deltaPayloadToApply = [deltaResponse];
     }
 
+    assertCloudLoadOwner();
     console.info('[AUTH_TRACE] sync:tables-loaded', { changedTables, fullSync });
 
     // A schoolwide reader must never replace a non-empty class directory with
@@ -9945,12 +10105,14 @@ async function loadSystemDataFromCloud() {
 
     if (shouldLoad('students')) {
       console.info('[AUTH_TRACE] sync:student-delete-intents:start');
-      await clearCompletedStudentDeleteIntentsFromCloud(studentsData);
+      await clearCompletedStudentDeleteIntentsFromCloud(studentsData, ownsCloudLoad);
+      assertCloudLoadOwner();
       console.info('[AUTH_TRACE] sync:student-delete-intents:done');
     }
 
     // Re-capture only dirty local records after network awaits so edits made
     // while tables were loading are merged instead of being overwritten.
+    assertCloudLoadOwner();
     pendingLocalState = captureDirtyLocalState();
     console.info('[AUTH_TRACE] sync:dirty-state-recaptured');
 
@@ -10109,6 +10271,7 @@ async function loadSystemDataFromCloud() {
     if (nextManifest) lastLoadedCloudManifest = nextManifest;
     if (deltaStateToPersist) {
       lastLoadedCloudDeltaState = deltaStateToPersist;
+      clearAppSyncDeltaRetry(snapshotOwnerToken);
     } else if (nextManifest?.__sync?.delta_version !== 1) {
       lastLoadedCloudDeltaState = null;
     }
@@ -10116,22 +10279,10 @@ async function loadSystemDataFromCloud() {
     // are synchronous and can freeze Android WebViews with a large school dataset.
     console.info('[AUTH_TRACE] sync:persist-snapshot:start');
     const localSnapshotSaved = await persistOfflineStateWithTimeout();
+    assertCloudLoadOwner();
     console.info('[AUTH_TRACE] sync:persist-snapshot:done', { localSnapshotSaved });
-    if (localSnapshotSaved) {
-      // The boot-time restore promise may have resolved to false before the first
-      // successful online sync. Promote that memoized result only after the new
-      // full snapshot and manifest have actually committed to IndexedDB; otherwise
-      // every later refresh would keep believing there is no local snapshot and
-      // download all seven tables again.
-      offlineSnapshotRestorePromise = Promise.resolve(true);
-      offlineSnapshotRestoredAtBoot = true;
-      localStorageFallbackSnapshot = false;
-    } else {
-      saveToLocalStorageSafe();
-      // Allow the next refresh to re-check IndexedDB/localStorage after a failed
-      // durable write rather than pinning a stale boot-time false result.
-      offlineSnapshotRestorePromise = null;
-    }
+    noteCloudSnapshotPersistence(localSnapshotSaved, snapshotOwnerToken);
+    if (!localSnapshotSaved) saveToLocalStorageSafe();
 
     const pendingSync = dirtySets.classes.size || dirtySets.teachers.size ||
       dirtySets.students.size || dirtySets.attendance.size || dirtySets.behaviors.size ||
@@ -10146,6 +10297,7 @@ async function loadSystemDataFromCloud() {
     console.info('[AUTH_TRACE] sync:return-success');
     return true;
   } catch(e) {
+    if (!ownsCloudLoad()) return stopObsoleteCloudLoad();
     console.warn('[AUTH_TRACE] sync:caught-error', { message: e?.message || String(e), code: e?.code || null });
     cloudDataLoadState = 'failed';
     console.error('Cloud load failed:', e);
@@ -10160,10 +10312,12 @@ async function loadSystemDataFromCloud() {
         Object.keys(db.students || {}).forEach(k => db.students[k] = arabicSort(db.students[k]));
         loadDirtySetsFromLocal();
         await persistOfflineStateWithTimeout();
+        if (!ownsCloudLoad()) return stopObsoleteCloudLoad();
         updateSyncStatus(false, "محفوظ محلياً - بانتظار الاتصال");
         return false;
       } catch(pe) { console.warn('Local fallback restore failed', pe); }
     }
+    if (!ownsCloudLoad()) return stopObsoleteCloudLoad();
     updateSyncStatus(false, "تعذر التحميل؛ أُوقف الحفظ السحابي لحماية البيانات");
     return false;
   }
@@ -10205,6 +10359,19 @@ function clearSyncedDirtyFlag(kind, uploadedSnapshot) {
   if (syncValuesEqual(before, now)) dirtySets[kind] = false;
 }
 
+function captureCloudUploadSnapshot(sourceDb, syncDirty) {
+  const attendanceKeys = syncDirty.attendance || [];
+  const hasOtherDirty = Object.entries(syncDirty).some(([kind, value]) =>
+    kind !== 'attendance' && (Array.isArray(value) ? value.length > 0 : !!value));
+  if (!attendanceKeys.length || hasOtherDirty) return cloneOfflineValue(sourceDb);
+  // The durable full offline snapshot is still written before upload. Only the
+  // separate immutable upload intent can be narrowed to explicitly dirty rows.
+  const attendance = Object.fromEntries(attendanceKeys.filter(key =>
+    Object.prototype.hasOwnProperty.call(sourceDb.attendance || {}, key)
+  ).map(key => [key, sourceDb.attendance[key]]));
+  return cloneOfflineValue({ attendance });
+}
+
 async function saveSystemDataToCloud(options = {}) {
   if (localOnlySession || (navigator.onLine && !hasUnexpiredAppAuthSession())) {
     const localCacheSaved = saveToLocalStorageSafe();
@@ -10235,8 +10402,8 @@ async function saveSystemDataToCloud(options = {}) {
   try {
   // Freeze the exact upload intent before the first await. Edits made while the
   // network request is in flight remain dirty and are never accidentally cleared.
-  const syncSnapshotDb = cloneOfflineValue(db);
   const syncDirty = serializeDirtySets();
+  const syncSnapshotDb = captureCloudUploadSnapshot(db, syncDirty);
   updateSyncStatus(false, "جارِ الحفظ...");
   const localCacheSaved = saveToLocalStorageSafe();
   const durableSaved = await persistOfflineState();
@@ -10396,7 +10563,9 @@ function forceSyncWithCloud() {
   doForceSync();
 }
 function doForceSync() {
+  const ownerToken = readAppAuthToken();
   loadSystemDataFromCloud().then(async (success) => {
+    if (readAppAuthToken() !== ownerToken || !activeUser) return;
     showToast(success ? 'تم التحديث!' : 'تعذر الجلب.', success ? 'success' : 'error');
     if (success && activeUser) {
       try {
@@ -10941,6 +11110,8 @@ async function finalizeLoginState() {
     updateSyncStatus(false, 'وضع محلي فقط - البيانات والتعديلات محفوظة على هذا الجهاز؛ أعد تسجيل الدخول الآمن عند عودة الاتصال');
   } else if (navigator.onLine && cloudDataLoadState !== 'ready') {
     updateSyncStatus(false, 'تم تسجيل الدخول؛ جارِ تحميل بيانات المدرسة...');
+    const bootstrapOwnerToken = readAppAuthToken();
+    const bootstrapOwnerCurrent = () => !!bootstrapOwnerToken && !!activeUser && readAppAuthToken() === bootstrapOwnerToken;
     void (async () => {
       // If a refresh started under the previous account is still unwinding,
       // let its finally block release the shared refresh lock before starting
@@ -10965,12 +11136,15 @@ async function finalizeLoginState() {
           if (pollTimer !== null) clearTimeout(pollTimer);
         }
       }
+      if (!bootstrapOwnerCurrent()) return;
       const loaded = await loadSystemDataFromCloud();
+      if (!bootstrapOwnerCurrent()) return;
       // Recalculate duty visibility immediately after assignment/settings hydration.
       // This reads the loaded snapshot; it does not schedule another cloud request.
       if (loaded && activeUser) refreshDutyDashboardCard();
       if (!loaded) console.warn('Authenticated session is using the available local school snapshot.');
     })().catch(error => {
+      if (!bootstrapOwnerCurrent()) return;
       console.warn('Background cloud load failed after login.', error);
       updateSyncStatus(false, 'تم تسجيل الدخول؛ تعذر تحميل البيانات الآن، أعد المحاولة من زر المزامنة');
     });
@@ -11196,6 +11370,7 @@ function logoutUser() {
   _performLogout();
 }
 function _performLogout() {
+  try { window.invalidateTeacherAttendanceCompliance?.(); } catch (error) { console.warn('Attendance report cleanup failed.', error); }
   revokeAppAuthSession();
   clearAppAuthSession();
   // Student Affairs bridge sessions belong to the previous authenticated app login.
@@ -11211,6 +11386,7 @@ function _performLogout() {
   // the school snapshot before the UI can claim that synchronization is complete.
   cloudDataLoadState = 'not-started';
   cloudWritesBlockedByManifestFailure = false;
+  offlineSnapshotPendingPersistenceToken = null;
   activeUser = null; selectedClass = null; selectedBehaviorClass = null;
   attendanceDirty = false; behaviorDirty = false;
   attendanceUndoStack = []; behaviorUndoStack = [];
@@ -11440,11 +11616,28 @@ async function backToClasses() { if (attendanceDirty) { const ok = await showCon
 async function backToBehaviorClasses() { if (behaviorDirty) { const ok = await showConfirm('مغادرة؟', { danger: true }); if (!ok) return; } behaviorDirty = false; behaviorUndoStack = []; selectedBehaviorClass = null; document.getElementById('behaviorSessionView').classList.add('hidden'); document.getElementById('behaviorClassesView').classList.remove('hidden'); renderBehaviorClassesGrid(); }
 
 /* ============ Attendance Session ============ */
+let attendanceRenderedSnapshot = null;
+function attendanceSessionSnapshot(key) {
+  return JSON.stringify([key, db.attendance[key] ?? null, db.students[selectedClass] || []]);
+}
+function refreshCleanAttendanceSession() {
+  if (!activeUser || !selectedClass || attendanceDirty || cloudSaveInProgress ||
+      hasPendingOfflineRecordChanges() || document.getElementById('saveSessionBtn')?.disabled ||
+      document.getElementById('attendanceView')?.classList.contains('hidden') !== false) return;
+  const period = document.getElementById('sessionPeriodSelect')?.value;
+  if (!period) return;
+  const key = `${getOmanLocalDate()}_${selectedClass}_p${period}`;
+  if (attendanceSessionSnapshot(key) === attendanceRenderedSnapshot) return;
+  loadSessionAttendance();
+  filterStudentList('studentsListContainer');
+  document.getElementById('unsavedStatusIndicator').textContent = db.attendance[key]?.timestamp ? "تم التحديث" : "جاهز للحفظ";
+}
 function loadSessionAttendance() {
   const period = document.getElementById('sessionPeriodSelect').value;
   const today = getOmanLocalDate();
   const key = `${today}_${selectedClass}_p${period}`;
   const sd = db.attendance[key] || { teacher: activeUser?.name || 'معلم', records: {} };
+  attendanceRenderedSnapshot = attendanceSessionSnapshot(key);
   currentAttendanceRecord = sd.records ? { ...sd.records } : {};
   attendanceDirty = false; attendanceUndoStack = [];
   const tl = escapeHtml(sd.teacher || 'معلم');
@@ -11492,6 +11685,7 @@ function loadSessionAttendance() {
 }
 function setStudentStatus(student, status, skipUndo = false) {
   const prev = currentAttendanceRecord[student] || 'present';
+  if (prev === status) return;
   if (!skipUndo && prev !== status) { attendanceUndoStack.push({ student, prevStatus: prev }); if (attendanceUndoStack.length > 50) attendanceUndoStack.shift(); document.getElementById('undoAttendanceBtn').disabled = false; }
   currentAttendanceRecord[student] = status;
   const row = document.querySelector(`#studentsListContainer .student-row[data-student="${CSS.escape(student)}"]`);
@@ -11516,13 +11710,42 @@ async function saveAttendanceSession() {
   try {
     const period = document.getElementById('sessionPeriodSelect').value;
     const today = getOmanLocalDate();
-    const key = `${today}_${selectedClass}_p${period}`;
-    db.attendance[key] = { teacher: activeUser.name, className: selectedClass, period: parseInt(period), records: { ...currentAttendanceRecord }, timestamp: getTrustedDate().toISOString() };
+    const targetClass = selectedClass;
+    const targetUser = activeUser;
+    const key = `${today}_${targetClass}_p${period}`;
+    const existing = db.attendance[key];
+    const submittedRecords = { ...currentAttendanceRecord };
+    // An already-recorded, unchanged lesson owned by the same teacher needs
+    // no new write. Never skip an initial, pending, offline or blocked save.
+    if (existing?.timestamp && existing.teacher === targetUser.name &&
+        !attendanceDirty && syncValuesEqual(existing.records || {}, submittedRecords) &&
+        !hasPendingOfflineRecordChanges() && !localOnlySession && navigator.onLine &&
+        hasUnexpiredAppAuthSession() && cloudDataLoadState === 'ready' &&
+        !cloudWritesBlockedByManifestFailure && !cloudSaveInProgress) {
+      document.getElementById('unsavedStatusIndicator').textContent = "تم الحفظ سابقاً";
+      showToast("الحصة محفوظة بالفعل، لا توجد تغييرات.", 'info');
+      return;
+    }
+    db.attendance[key] = { teacher: targetUser.name, className: targetClass, period: parseInt(period), records: submittedRecords, timestamp: getTrustedDate().toISOString() };
     dirtySets.attendance.add(key);
     const success = await saveSystemDataToCloud();
     if (typeof window.refreshSchoolDayPulse === 'function') window.refreshSchoolDayPulse();
-    if (success) { attendanceDirty = false; attendanceUndoStack = []; document.getElementById('unsavedStatusIndicator').textContent = "تم الحفظ"; showToast("تم حفظ الحصة!", 'success'); loadSessionAttendance(); saRefreshCompetitionAfterRecordSave(); }
-    else document.getElementById('unsavedStatusIndicator').textContent = "فشل الحفظ السحابي، حُفظ محلياً";
+    const sameSession = activeUser === targetUser && selectedClass === targetClass &&
+      document.getElementById('sessionPeriodSelect').value === period && getOmanLocalDate() === today &&
+      !document.getElementById('attendanceView').classList.contains('hidden');
+    if (success) {
+      if (sameSession && syncValuesEqual(currentAttendanceRecord, submittedRecords)) {
+        attendanceDirty = false; attendanceUndoStack = [];
+        document.getElementById('unsavedStatusIndicator').textContent = "تم الحفظ";
+        showToast("تم حفظ الحصة!", 'success'); loadSessionAttendance();
+      } else if (sameSession) {
+        // A teacher can continue marking students while the previous save is in flight.
+        // Do not replace that newer draft with the uploaded snapshot.
+        attendanceDirty = true;
+        document.getElementById('unsavedStatusIndicator').textContent = "توجد تغييرات أحدث غير محفوظة";
+      }
+      saRefreshCompetitionAfterRecordSave();
+    } else if (sameSession) document.getElementById('unsavedStatusIndicator').textContent = "فشل الحفظ السحابي، حُفظ محلياً";
   } catch(e) { console.error(e); showToast('حدث خطأ.', 'error'); }
   finally { b.disabled = false; b.innerHTML = `<i class="fa-solid fa-floppy-disk"></i> <span>حفظ الرصد</span>`; }
 }
@@ -12495,11 +12718,11 @@ function adminReportHostElement(id) {
 }
 function getAttendanceReportRecord(date,className,period){
   const key=date+'_'+className+'_p'+period;
-  if(window.__arcReportHostPrefix==='arc'&&window.__arcAttendanceReportIndex){
-    // The range query is an optimization, not a replacement for the fully synced
-    // in-memory school snapshot. Fall back per key so a partial/legacy response
-    // can never hide an attendance record that is already loaded in db.attendance.
-    return window.__arcAttendanceReportIndex[key]||db.attendance?.[key]||null;
+  if(window.__arcReportHostPrefix==='arc'){
+    if(window.__arcAttendanceReportOwner!==activeUser)return null;
+    // An authoritative range may legitimately be empty. Never resurrect a
+    // deleted or out-of-scope row from the old full-school cache.
+    return window.__arcAttendanceReportIndex?.[key]||null;
   }
   return db.attendance?.[key]||null;
 }
@@ -12508,44 +12731,63 @@ function getAttendanceReportDates(from,to,classes){
     return (classes||[]).some(function(cn){for(var p=1;p<=8;p++)if(getAttendanceReportRecord(td,cn,p))return true;return false;});
   });
 }
+let arcAttendanceReportPending=null,arcAttendanceReportSequence=0;
 async function loadComprehensiveAbsenceReportData(from,to,options){
-  options=options||{};const key=from+'|'+to;
-  if(!options.force&&window.__arcAttendanceReportCache?.key===key&&window.__arcAttendanceReportCache.index){window.__arcAttendanceReportIndex=window.__arcAttendanceReportCache.index;return window.__arcAttendanceReportCache.meta;}
-  const status=document.getElementById('arcReportDataStatus');
-  if(status){status.textContent='جارٍ تحميل سجلات الغياب المحفوظة من الخادم للفترة المحددة...';status.classList.remove('hidden');}
-  const toReportRows=function(source){return Object.entries(source||{}).map(function(entry){const recordKey=entry[0],row=entry[1];return {record_key:recordKey,date_str:row.date,class_name:row.className,teacher_name:row.teacher,period:row.period,records:row.records,updated_at:row.timestamp};}).filter(function(row){return row.date_str>=from&&row.date_str<=to;});};
-  const localRows=toReportRows(db.attendance);
-  const dirtyKeys=Array.from(dirtySets?.attendance||[]);
-  const localDirtyRows=dirtyKeys.map(function(recordKey){const row=db.attendance?.[recordKey];if(!row)return null;return {record_key:recordKey,date_str:row.date,class_name:row.className,teacher_name:row.teacher,period:row.period,records:row.records,updated_at:row.timestamp};}).filter(Boolean);
-  let index,meta;
-  try{
-    const result=await window.AdminAttendanceReportData.fetchRange({baseUrl:SUPABASE_URL,from:from,to:to,headers:getSupabasePublicDataHeaders(),XMLHttpRequestImpl:XMLHttpRequest});
-    const useLocalFallback=result.rows.length===0&&localRows.length>0;
-    index=window.AdminAttendanceReportData.buildIndex(useLocalFallback?localRows:result.rows,localDirtyRows,from,to);
-    meta={source:useLocalFallback?'local-cache':'cloud',rows:useLocalFallback?localRows.length:result.rows.length,localDirtyRows:localDirtyRows.length,pages:result.pages,from:from,to:to};
-    if(status){status.textContent=useLocalFallback?'لم يُرجع الخادم سجلات لهذه الفترة؛ عُرضت النسخة المحلية المحفوظة على هذا الجهاز.':'تم تحميل '+result.rows.length+' سجلاً محفوظاً من الخادم للفترة المحددة.';status.classList.remove('hidden');}
-  }catch(error){
-    if(!localRows.length)throw error;
-    index=window.AdminAttendanceReportData.buildIndex(localRows,localDirtyRows,from,to);
-    meta={source:'local-cache',rows:localRows.length,localDirtyRows:localDirtyRows.length,pages:0,from:from,to:to,warning:error?.message||'تعذر تحديث الخادم'};
-    if(status){status.textContent='تعذر تحديث الخادم؛ عُرضت النسخة المحلية المحفوظة على هذا الجهاز. '+(error?.message||'');status.classList.remove('hidden');}
+  window.AdminAttendanceReportData.validateRange(from,to);
+  const user=activeUser, token=appAuthSession?.token||readAppAuthToken();
+  if(!isAdminRecordsCenterScopedAccess(user)||!canAccessReport('reportComprehensiveAbsence',user))throw new Error('لا تملك صلاحية قراءة تقرير الغياب.');
+  const offline=localOnlySession||navigator.onLine===false;
+  const toReportRow=([recordKey,row])=>{
+    const parsed=parseAttendanceKey(recordKey);
+    return {record_key:recordKey,date_str:row.date||parsed.date,class_name:row.className||parsed.className,teacher_name:row.teacher,period:row.period||parsed.period,records:row.records,updated_at:row.timestamp};
+  };
+  const readLocalDirtyRows=()=>Array.from(dirtySets.attendance||[]).filter(key=>db.attendance?.[key]).map(key=>toReportRow([key,db.attendance[key]])).filter(row=>row.date_str>=from&&row.date_str<=to);
+  if(offline){
+    const localDirtyRows=readLocalDirtyRows();
+    const localRows=Object.entries(db.attendance||{}).map(toReportRow).filter(row=>row.date_str>=from&&row.date_str<=to);
+    return {index:window.AdminAttendanceReportData.buildIndex(localRows,localDirtyRows,from,to),
+      meta:{source:'local-cache',rows:localRows.length,localDirtyRows:localDirtyRows.length,pages:0,from,to}};
   }
-  window.__arcAttendanceReportCache={key:key,index:index,meta:meta};window.__arcAttendanceReportIndex=index;
-  return meta;
+  if(!token)throw new Error('انتهت جلسة الدخول الآمنة.');
+  // Only identical requests that are still running may share work. Never
+  // reuse a completed authorization decision or a completed date-only cache.
+  let pending=arcAttendanceReportPending;
+  if(!pending||pending.user!==user||pending.token!==token||pending.from!==from||pending.to!==to){
+    pending={user,token,from,to,promise:window.AdminAttendanceReportData.fetchRange({from,to,requestPage:body=>appAuthRequest(body,token)})};
+    arcAttendanceReportPending=pending;
+  }
+  let result;
+  try{result=await pending.promise;}finally{if(arcAttendanceReportPending===pending)arcAttendanceReportPending=null;}
+  if(activeUser!==user||(appAuthSession?.token||readAppAuthToken())!==token||!isAdminRecordsCenterScopedAccess(user)||!canAccessReport('reportComprehensiveAbsence',user))throw new Error('تغيرت جلسة التقرير؛ أعد فتحه.');
+  const localDirtyRows=readLocalDirtyRows();
+  return {index:window.AdminAttendanceReportData.buildIndex(result.rows,localDirtyRows,from,to),
+    meta:{source:'cloud',rows:result.rows.length,localDirtyRows:localDirtyRows.length,pages:result.pages,from,to}};
 }
 async function refreshComprehensiveAbsenceReport(options){
   options=options||{};
+  const sequence=++arcAttendanceReportSequence,user=activeUser;
   const from=document.getElementById('arcReportFromDate')?.value||window.__arcReportRange?.from||getOmanLocalDate();
   const to=adminReportHostElement('reportDatePicker')?.value||getOmanLocalDate();
   const container=adminReportHostElement('reportClassesContainer');
+  const status=document.getElementById('arcReportDataStatus');
+  const summary=document.getElementById('arcReportSummary');
+  const current=()=>sequence===arcAttendanceReportSequence&&activeUser===user&&window.__arcReportHostPrefix==='arc'&&isAdminRecordsCenterScopedAccess(user)&&container===adminReportHostElement('reportClassesContainer');
+  delete window.__arcAttendanceReportIndex;delete window.__arcAttendanceReportOwner;
+  if(summary)summary.replaceChildren();
   if(!from||!to||from>to){if(container)container.innerHTML='<div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm font-bold text-amber-900">يرجى تحديد فترة زمنية صحيحة.</div>';return;}
   window.__arcReportRange={from:from,to:to};
-  delete window.__arcAttendanceReportIndex;
+  if(status){status.textContent='جارٍ تحميل سجلات الغياب للفترة المحددة...';status.classList.remove('hidden');}
   if(container)container.innerHTML='<div class="rounded-xl border border-slate-200 bg-slate-50 p-5 text-center text-sm font-bold text-slate-600">جارٍ تحميل سجلات الغياب...</div>';
-  try{await loadComprehensiveAbsenceReportData(from,to,{force:!!options.force});renderReportsSection();}
-  catch(error){
+  try{
+    const {index,meta}=await loadComprehensiveAbsenceReportData(from,to,options);
+    if(!current())return;
+    window.__arcAttendanceReportIndex=index;window.__arcAttendanceReportOwner=user;
+    if(status){status.textContent=meta.source==='cloud'?'تم تحميل '+meta.rows+' سجلاً محفوظاً من الخادم للفترة المحددة.':'غير متصل: عرض النسخة المحلية فقط؛ قد لا تشمل كامل الفترة.';status.classList.remove('hidden');}
+    renderReportsSection();
+  }catch(error){
+    if(!current())return;
     if(container)container.innerHTML='<div class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-bold text-red-800">'+escapeHtml(error?.message||'تعذر تحميل سجلات الغياب من الخادم.')+'</div>';
-    const status=document.getElementById('arcReportDataStatus');if(status){status.textContent='تعذر تحديث سجلات الغياب من الخادم.';status.classList.remove('hidden');}
+    if(status){status.textContent='تعذر تحديث سجلات الغياب من الخادم.';status.classList.remove('hidden');}
     console.error('Comprehensive absence report range load failed:',error);
   }
 }
@@ -15495,7 +15737,7 @@ if (!IS_UI_REVIEW_PREVIEW && "serviceWorker" in navigator) {
   try {
     const workerContainer = navigator.serviceWorker;
     if (workerContainer && typeof workerContainer.register === "function") {
-      Promise.resolve(workerContainer.register("./sw.js?v=20261229-general-admin-exception-2", { updateViaCache: "none" }))
+      Promise.resolve(workerContainer.register("./sw.js?v=20261230-attendance-audit-1", { updateViaCache: "none" }))
         .then(registration => {
           if (registration && typeof registration.update === "function") return registration.update();
           return undefined;
@@ -19323,10 +19565,10 @@ html.dark #teacherTimetableWeekGrid tr.teacher-timetable-current-day-row > td.te
 </style>
 <script defer src="./reserve-workflow.js?v=20261207-native-date-picker-showpicker-2"></script>
 <script defer src="./teacher-attendance-compliance-data.js?v=20261129-server-attendance-1"></script>
-<script defer src="./teacher-attendance-compliance.js?v=20261129-independent-admin-1"></script>
+<script defer src="./teacher-attendance-compliance.js?v=20261230-demand-owner-1"></script>
 <script defer src="./admin-duty-teacher-lateness-report.js?v=20261129-duty-teacher-lateness-1"></script>
 <script defer src="./admin-report-center-adapters.js?v=20261129-duty-teacher-lateness-1"></script>
-<script defer src="./admin-comprehensive-absence-report-data.js?v=20261129-range-reader-2"></script>
+<script defer src="./admin-comprehensive-absence-report-data.js?v=20261229-protected-range-1"></script>
 
 <style id="substitution-single-screen-theme-v3">
 #substitutionView{position:relative;min-height:100vh;overflow-x:hidden;background:#e9eff5;color:#0f2338}html.dark #substitutionView{background:#0b1622;color:#f1f6fa}#substitutionView .subx-bg-layer{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0}#substitutionView .subx-glow{position:absolute;border-radius:50%;filter:blur(75px);opacity:.2}#substitutionView .subx-glow-1{width:320px;height:320px;top:-80px;right:-60px;background:#183653}#substitutionView .subx-glow-2{width:280px;height:280px;bottom:-60px;left:-60px;background:#168c85}#substitutionView .subx-glow-3{width:200px;height:200px;top:45%;left:30%;background:#d5a64a}#substitutionView .subx-wrapper{z-index:1}
@@ -19875,7 +20117,7 @@ function restoreRepPanel(){
  if(repPanelHome){var panel=document.getElementById('repStudentAffairsPanel');if(panel&&repPanelHome.parent){if(repPanelHome.next&&repPanelHome.next.parentNode===repPanelHome.parent)repPanelHome.parent.insertBefore(panel,repPanelHome.next);else repPanelHome.parent.appendChild(panel);}repPanelHome=null;}
  if(teacherActivityHome){var activity=document.getElementById('dashboardTeachersActivity');if(activity&&teacherActivityHome.parent){if(teacherActivityHome.next&&teacherActivityHome.next.parentNode===teacherActivityHome.parent)teacherActivityHome.parent.insertBefore(activity,teacherActivityHome.next);else teacherActivityHome.parent.appendChild(activity);}teacherActivityHome=null;}
 }
- function close(){if(!modal)return;delete window.__arcReportRange;window.__arcReportHostPrefix='';restoreRepPanel();modal.classList.add('hidden');document.body.style.overflow='';document.getElementById('dashboardSelectionView')?.classList.remove('hidden');view='hub';if(typeof refreshReportPanelsVisibility==='function')refreshReportPanelsVisibility();}
+ function close(){if(!modal)return;delete window.__arcReportRange;window.__arcReportHostPrefix='';delete window.__arcAttendanceReportIndex;delete window.__arcAttendanceReportOwner;restoreRepPanel();modal.classList.add('hidden');document.body.style.overflow='';document.getElementById('dashboardSelectionView')?.classList.remove('hidden');view='hub';if(typeof refreshReportPanelsVisibility==='function')refreshReportPanelsVisibility();}
 function head(t,s,b,pulseHeader){var title=modal.querySelector('#arcTitle'),subtitle=modal.querySelector('#arcSubtitle');title.textContent=t;subtitle.textContent=s;title.style.display=pulseHeader?'none':'';subtitle.style.display=pulseHeader?'none':'';modal.querySelector('#arcBack').classList.add('hidden');modal.classList.toggle('arc-pulse-mode',!!pulseHeader);var h=modal.querySelector('.arc-head'),old=h.querySelector('#arcPulseMeta');if(old)old.remove();var nav=h.querySelector('.arc-executive-nav');if(nav){var stats=nav.querySelector('[data-arc-view="stats"]'),reports=nav.querySelector('[data-arc-view="reports"]');if(stats)stats.classList.toggle('hidden',!tab('studstats'));if(reports)reports.classList.toggle('hidden',!reportCatalog().some(function(item){return item.allowed;}));nav.querySelectorAll('[data-arc-view]').forEach(function(button){var active=button.dataset.arcView===view;button.classList.toggle('is-active',active);button.setAttribute('aria-current',active?'page':'false');});}}
 function hub(){if(!allowed())return close();pulseView();pulseRefreshOnOpen();}
 function table(rows,cols){if(!rows.length)return '<div class="arc-muted p-6 text-center border border-dashed rounded-xl">لا توجد سجلات متاحة لهذه الفئة.</div>';return '<div class="arc-table"><table><thead><tr>'+cols.map(function(c){return '<th>'+c[0]+'</th>';}).join('')+'</tr></thead><tbody>'+rows.map(function(r){return '<tr>'+cols.map(function(c){return '<td>'+esc(r[c[1]]||'—')+'</td>';}).join('')+'</tr>';}).join('')+'</tbody></table></div>';}

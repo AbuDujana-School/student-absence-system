@@ -231,20 +231,27 @@ function loadAttendanceReportData(XMLHttpRequestImpl) {
   vm.runInNewContext(attendanceReportModule, context);
   return context.window.AdminAttendanceReportData;
 }
-test("comprehensive absence report reads only saved attendance rows within the selected range and paginates", async () => {
+test("comprehensive absence report reads only authorized saved attendance rows through the date-bounded gateway", async () => {
   const requests=[];
-  class FakeXHR {
-    open(method,url){this.method=method;this.url=url;}
-    setRequestHeader(){}
-    send(){requests.push(this.url);const page=requests.length===1?[{record_key:"2026-11-20_9/1_p1",date_str:"2026-11-20",class_name:"9/1",teacher_name:"معلم",period:1,records:{طالب:"absent"}}]:[];this.status=200;this.responseText=JSON.stringify(page);this.onload();}
-  }
-  const reader=loadAttendanceReportData(FakeXHR);
-  const result=await reader.fetchRange({baseUrl:"https://school.example.supabase.co",from:"2026-11-20",to:"2026-11-26",headers:{apikey:"public"},pageSize:1});
+  const reader=loadAttendanceReportData();
+  const row={record_key:"2026-11-20_9/1_p1",date_str:"2026-11-20",class_name:"9/1",teacher_name:"معلم",period:1,records:{طالب:"absent"}};
+  const result=await reader.fetchRange({from:"2026-11-20",to:"2026-11-26",pageSize:1,requestPage:async body=>{
+    requests.push({...body});
+    return requests.length===1?{rows:[row],next_offset:1}:{rows:[],next_offset:null};
+  }});
   assert.equal(result.rows.length,1);assert.equal(result.pages,2);
-  const first=new URL(requests[0]);assert.equal(first.pathname,"/rest/v1/attendance");
-  assert.equal(first.searchParams.get("and"),"(date_str.gte.2026-11-20,date_str.lte.2026-11-26)");
-  assert.equal(first.searchParams.get("select"),"record_key,date_str,class_name,teacher_name,period,records,updated_at");
+  assert.deepEqual(requests,[0,1].map(offset=>({action:"app_data_gateway_read",table:"attendance",admin_records_center:true,from_date:"2026-11-20",to_date:"2026-11-26",offset,limit:1})));
 });
+test("range reader rejects partial, duplicate and out-of-range pages; empty cloud result remains empty",async()=>{
+  const reader=loadAttendanceReportData(),from="2026-11-20",to="2026-11-26";
+  const row={record_key:"synthetic",date_str:from,class_name:"9/1"};
+  const read=async responses=>reader.fetchRange({from,to,pageSize:1,requestPage:async()=>responses.shift()});
+  assert.equal((await read([{rows:[],next_offset:null}])).rows.length,0);
+  await assert.rejects(()=>read([{rows:[row],next_offset:null}]),/غير مكتمل/);
+  await assert.rejects(()=>read([{rows:[row],next_offset:1},{rows:[row],next_offset:2}]),/مكرر/);
+  await assert.rejects(()=>read([{rows:[{...row,date_str:"2026-11-19"}],next_offset:null}]),/خارج الفترة/);
+});
+
 test("comprehensive absence report index merges unsynced dirty records and excludes rows outside the range", () => {
   const reader=loadAttendanceReportData();
   const index=reader.buildIndex([{record_key:"2026-11-20_9/1_p1",date_str:"2026-11-20",class_name:"9/1",teacher_name:"Cloud",period:1,records:{طالب:"present"}}],
@@ -270,19 +277,62 @@ test("comprehensive absence report normalizes legacy record keys to the renderer
   assert.equal(index["legacy-or-external-key"], undefined);
 });
 
-test("administrative report falls back to the fully synced attendance snapshot when a range-index key is absent", () => {
+test("administrative report never resurrects a missing cloud record or exposes a prior user's index", () => {
   const start=html.indexOf("function getAttendanceReportRecord(");
   const end=html.indexOf("\nfunction getAttendanceReportDates(",start);
   assert.ok(start>=0&&end>start);
-  const source=html.slice(start,end);
+  const source=html.slice(start,end),user={name:"Synthetic Admin"};
   const context={
-    window:{__arcReportHostPrefix:"arc",__arcAttendanceReportIndex:{}},
+    activeUser:user,
+    window:{__arcReportHostPrefix:"arc",__arcAttendanceReportOwner:user,__arcAttendanceReportIndex:{}},
     db:{attendance:{"2026-11-20_9/1_p1":{teacher:"Loaded snapshot",records:{طالب:"absent"}}}}
   };
   vm.runInNewContext(source,context);
-  const record=context.getAttendanceReportRecord("2026-11-20","9/1",1);
-  assert.equal(record.teacher,"Loaded snapshot");
-  assert.equal(record.records["طالب"],"absent");
+  assert.equal(context.getAttendanceReportRecord("2026-11-20","9/1",1),null);
+  context.window.__arcAttendanceReportIndex["2026-11-20_9/1_p1"]={teacher:"Cloud"};
+  assert.equal(context.getAttendanceReportRecord("2026-11-20","9/1",1).teacher,"Cloud");
+  context.activeUser={name:"Other Synthetic Admin"};
+  assert.equal(context.getAttendanceReportRecord("2026-11-20","9/1",1),null);
+  context.window.__arcReportHostPrefix="";
+  assert.equal(context.getAttendanceReportRecord("2026-11-20","9/1",1).teacher,"Loaded snapshot");
+});
+function rangeLoaderFixture({request,online=true,localOnly=false}={}){
+  const reader=loadAttendanceReportData(),user={name:"Synthetic Admin"},key="2026-11-20_9/1_p1";
+  const ctx={window:{AdminAttendanceReportData:reader},activeUser:user,appAuthSession:{token:"synthetic"},
+    readAppAuthToken:()=>null,isAdminRecordsCenterScopedAccess:u=>u===ctx.activeUser,canAccessReport:()=>true,
+    localOnlySession:localOnly,navigator:{onLine:online},db:{attendance:{[key]:{teacher:"Local",className:"9/1",period:1,records:{student:"absent"}}}},
+    dirtySets:{attendance:new Set()},parseAttendanceKey:()=>({date:"2026-11-20",className:"9/1",period:1}),
+    appAuthRequest:async(body,token)=>{assert.equal(token,"synthetic");return request(body);}
+  };
+  const start=html.indexOf("let arcAttendanceReportPending="),end=html.indexOf("async function refreshComprehensiveAbsenceReport",start);
+  vm.runInNewContext(html.slice(start,end),ctx);
+  return {ctx,key,run:()=>ctx.loadComprehensiveAbsenceReportData("2026-11-20","2026-11-26",{})};
+}
+test("online empty and denied report responses never fall back to stale local records",async()=>{
+  const empty=rangeLoaderFixture({request:()=>({rows:[],next_offset:null})});
+  const r=await empty.run();assert.equal(r.meta.source,"cloud");assert.equal(Object.keys(r.index).length,0);
+  const denied=rangeLoaderFixture({request:()=>{throw Object.assign(new Error("denied"),{status:403});}});
+  await assert.rejects(denied.run,/denied/);
+});
+test("only simultaneous identical range requests share a read; subsequent reads revalidate",async()=>{
+  let calls=0,resolve;
+  const f=rangeLoaderFixture({request:()=>{calls++;return new Promise(r=>{resolve=r;});}});
+  const a=f.run(),b=f.run();assert.equal(calls,1);resolve({rows:[],next_offset:null});await Promise.all([a,b]);
+  const c=f.run();assert.equal(calls,2);resolve({rows:[],next_offset:null});await c;
+});
+test("offline local report remains usable and explicitly separate from authoritative cloud",async()=>{
+  const f=rangeLoaderFixture({online:false,request:()=>{throw new Error("must not request");}});
+  const r=await f.run();assert.equal(r.meta.source,"local-cache");assert.equal(r.index[f.key].teacher,"Local");
+});
+test("a dirty record created during the range read is included without resurrecting other cached rows",async()=>{
+  let resolve;const f=rangeLoaderFixture({request:()=>new Promise(r=>{resolve=r;})});
+  const p=f.run();f.ctx.dirtySets.attendance.add(f.key);
+  resolve({rows:[],next_offset:null});const result=await p;
+  assert.equal(result.meta.localDirtyRows,1);assert.equal(result.index[f.key].teacher,"Local");
+});
+test("identity changes during a range read prevent adopting the response",async()=>{
+  let resolve;const f=rangeLoaderFixture({request:()=>new Promise(r=>{resolve=r;})});
+  const p=f.run();f.ctx.activeUser={name:"Other Synthetic Admin"};resolve({rows:[],next_offset:null});await assert.rejects(p,/تغيرت جلسة التقرير/);
 });
 
 test("report host element resolves dashboard IDs and isolated administrative report IDs", () => {
@@ -554,7 +604,7 @@ test("teacher compliance report injects three visible quick-range buttons in the
   assert.ok(source.includes('button.setAttribute("aria-pressed", active ? "true" : "false")'));
   assert.ok(source.includes("from.value = range.from"));
   assert.ok(source.includes("to.value = range.to"));
-  assert.ok(source.includes("loadReport(range.from, range.to, { hostPrefix: state.hostPrefix })"));
+  assert.ok(source.includes("loadReport(range.from, range.to, { hostPrefix })"));
   assert.ok(source.includes("dateGrid.parentNode.insertBefore(group, dateGrid)"), "quick choices must appear above the date fields");
   const loadStart = complianceModule.indexOf("async function loadReport(");
   const loadEnd = complianceModule.indexOf("const COMPLIANCE_PRINT_SCOPES", loadStart);
@@ -620,4 +670,92 @@ test("static feature stylesheets keep only the final copy of identical cascade r
   const reducedMotionBlock = "@media(prefers-reduced-motion:reduce){#substitutionView *,#substitutionView *:before,#substitutionView *:after{animation:none!important;transition:none!important}}";
   assert.equal(count(reserveBase, reducedMotionBlock), 0);
   assert.equal(count(reserveRedesign, reducedMotionBlock), 1);
+});
+
+function complianceRuntime() {
+  const dates = { today:"2026-12-29", earlier:"2026-12-28" };
+  const nodes = new Map(), calls = [];
+  const node = (id, extra={}) => {
+    const value = { id, value:"", innerHTML:"", textContent:"", disabled:false,
+      classList:{remove(){},toggle(){},contains(){return false;}}, setAttribute(){},
+      closest(){return null;}, ...extra };
+    nodes.set(id,value); return value;
+  };
+  for(const prefix of ["","arc"]) {
+    const id = name => prefix ? prefix+name[0].toUpperCase()+name.slice(1) : name;
+    for(const name of ["teachersActivityFrom","teachersActivityTo","teachersActivityTableBody","teachersActivitySummary","teachersActivityStatus","teachersActivityPrintBtn","teachersActivityReportHeader","teachersActivityKpis","teachersActivityFullCount","teachersActivityPartialCount","teachersActivityZeroCount","teachersActivityHeaderPeriod"]) node(id(name));
+  }
+  node("teacherComplianceModernStyles");node("teacherComplianceModernStylesArc");
+  let hidden=false, scoped=false, closed=0;
+  node("dashboardTeachersActivity",{closest:selector=>selector===".hidden"&&hidden?{}:null});
+  const ctx={window:{},document:{getElementById:id=>nodes.get(id)||null,addEventListener(){},createElement(){throw Error("unexpected markup creation in fixture");}},
+    activeUser:{type:"admin",name:"Synthetic A"},appAuthSession:{token:"a"},readAppAuthToken:()=>ctx.appAuthSession?.token||"",
+    getOmanLocalDate:()=>dates.today,isAdminRecordsCenterScopedAccess:()=>scoped,
+    appAuthRequest:(request,token)=>new Promise((resolve,reject)=>calls.push({request,token,resolve,reject})),
+  };
+  ctx.window.closeTeachersActivityPdfPreview=()=>closed++;
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(new URL("../teacher-attendance-compliance-data.js",import.meta.url),"utf8"),ctx);
+  vm.runInContext(complianceModule,ctx);
+  const makeData=(name,day,weekday)=>({version:{id:"v"},versions:[{id:"v",activatedDate:"2026-12-01"}],
+    teachers:[name],cells:[{versionId:"v",teacherName:name,weekday,period:1,status:"teaching",classSections:["9/1"]}],
+    assignments:[],attendance:[{date_str:day,class_name:"9/1",period:1,teacher_name:name}]});
+  return {ctx,nodes,calls,dates,makeData,setHidden:v=>hidden=v,setScoped:v=>scoped=v,closed:()=>closed,
+    flush:()=>new Promise(r=>setImmediate(r))};
+}
+test("hidden dashboard makes no compliance request; identical overlapping refreshes make one, later refresh reads fresh data",async()=>{
+  const f=complianceRuntime(),w=f.ctx.window;
+  f.setHidden(true);await w.renderTeachersActivity();await f.flush();assert.equal(f.calls.length,0);
+  f.setHidden(false);const first=w.renderTeachersActivity(),second=w.renderTeachersActivity();await f.flush();
+  assert.equal(f.calls.length,1);assert.equal(f.calls[0].request.dateFrom,f.dates.today);
+  f.calls[0].resolve(f.makeData("Synthetic First",f.dates.today,"الثلاثاء"));await Promise.all([first,second]);
+  assert.match(f.nodes.get("teachersActivityTableBody").innerHTML,/Synthetic First/);
+  const fresh=w.loadTeachersActivityCompliance();await f.flush();assert.equal(f.calls.length,2);
+  f.calls[1].resolve(f.makeData("Synthetic Second",f.dates.today,"الثلاثاء"));await fresh;
+  assert.match(f.nodes.get("teachersActivityTableBody").innerHTML,/Synthetic Second/);
+});
+test("dashboard and records-center reports render in their own host even when requests resolve out of order",async()=>{
+  const f=complianceRuntime(),w=f.ctx.window;
+  const dashboard=w.renderTeachersActivity(),arc=w.loadTeachersActivityCompliance(f.dates.earlier,f.dates.earlier,{hostPrefix:"arc"});
+  await f.flush();assert.equal(f.calls.length,2);
+  f.calls[1].resolve(f.makeData("Synthetic Arc",f.dates.earlier,"الاثنين"));await arc;
+  f.calls[0].resolve(f.makeData("Synthetic Dashboard",f.dates.today,"الثلاثاء"));await dashboard;
+  assert.match(f.nodes.get("arcTeachersActivityTableBody").innerHTML,/Synthetic Arc/);
+  assert.doesNotMatch(f.nodes.get("arcTeachersActivityTableBody").innerHTML,/Synthetic Dashboard/);
+  assert.match(f.nodes.get("teachersActivityTableBody").innerHTML,/Synthetic Dashboard/);
+  assert.match(f.nodes.get("arcTeachersActivityHeaderPeriod").textContent,/28\/12\/2026/);
+  assert.match(f.nodes.get("teachersActivityHeaderPeriod").textContent,/29\/12\/2026/);
+  const refresh=w.renderTeachersActivity();await f.flush();assert.equal(f.calls[2].request.dateFrom,f.dates.today);
+  f.calls[2].resolve(f.makeData("Synthetic Dashboard",f.dates.today,"الثلاثاء"));await refresh;
+});
+test("records-center grant is not reused for dashboard; scoped response cannot render after modal grant closes",async()=>{
+  const f=complianceRuntime(),w=f.ctx.window;f.setScoped(true);
+  const dashboard=w.renderTeachersActivity(),arc=w.loadTeachersActivityCompliance(f.dates.today,f.dates.today,{hostPrefix:"arc"});
+  await f.flush();assert.equal(f.calls.length,2);assert.equal(f.calls[0].request.admin_records_center,undefined);assert.equal(f.calls[1].request.admin_records_center,true);
+  f.setScoped(false);f.calls[1].resolve(f.makeData("Synthetic Scoped",f.dates.today,"الثلاثاء"));await arc;
+  assert.doesNotMatch(f.nodes.get("arcTeachersActivityTableBody").innerHTML,/Synthetic Scoped/);
+  assert.equal(f.nodes.get("arcTeachersActivityPrintBtn").disabled,true);
+  f.calls[0].resolve(f.makeData("Synthetic Dashboard",f.dates.today,"الثلاثاء"));await dashboard;
+  assert.match(f.nodes.get("teachersActivityTableBody").innerHTML,/Synthetic Dashboard/);
+});
+test("logout and a new token discard old report responses and prohibit printing a report from the previous login",async()=>{
+  const f=complianceRuntime(),w=f.ctx.window;const prior=w.renderTeachersActivity();await f.flush();
+  w.invalidateTeacherAttendanceCompliance();assert.equal(f.closed(),1);
+  f.ctx.activeUser={type:"admin",name:"Synthetic B"};f.ctx.appAuthSession={token:"b"};
+  const next=w.renderTeachersActivity();await f.flush();assert.equal(f.calls.length,2);assert.equal(f.calls[1].token,"b");
+  f.calls[0].resolve(f.makeData("Synthetic Old",f.dates.today,"الثلاثاء"));await prior;
+  assert.doesNotMatch(f.nodes.get("teachersActivityTableBody").innerHTML,/Synthetic Old/);
+  f.calls[1].resolve(f.makeData("Synthetic New",f.dates.today,"الثلاثاء"));await next;
+  assert.match(f.nodes.get("teachersActivityTableBody").innerHTML,/Synthetic New/);
+  f.ctx.appAuthSession={token:"c"};w.printTeachersActivityPDF();
+  assert.match(f.nodes.get("teachersActivityStatus").textContent,/لا توجد بيانات جاهزة للطباعة/);
+});
+test("failed shared report requests are removed, so explicit retry still contacts the server",async()=>{
+  const f=complianceRuntime(),w=f.ctx.window;
+  const a=w.renderTeachersActivity(),b=w.renderTeachersActivity();await f.flush();assert.equal(f.calls.length,1);
+  f.calls[0].reject(Error("synthetic offline"));await Promise.all([a,b]);
+  assert.match(f.nodes.get("teachersActivityStatus").textContent,/synthetic offline/);
+  const retry=w.renderTeachersActivity();await f.flush();assert.equal(f.calls.length,2);
+  f.calls[1].resolve(f.makeData("Synthetic Retry",f.dates.today,"الثلاثاء"));await retry;
+  assert.match(f.nodes.get("teachersActivityTableBody").innerHTML,/Synthetic Retry/);
 });

@@ -24,32 +24,74 @@ test("chaos chart and legend use a distinct amber color", () => {
   assert.match(html, /\["الفوضى","chaos","#a16207"\]/);
   assert.match(html, /style="background:#a16207"><\/i>الفوضى/);
 });
-test("attendance and behavior saves refresh a visible competition panel", () => {
-  assert.match(html, /loadSessionAttendance\(\); saRefreshCompetitionAfterRecordSave\(\);/);
-  assert.match(html, /loadSessionBehavior\(\); saRefreshCompetitionAfterRecordSave\(\);/);
+function competitionFixture({ancestorHidden=false, online=true, authorized=true, visibility="visible", initialized=true}={}){
+  const calls={settings:0,loads:0,timers:[]}, events={};
+  const state={ancestorHidden,online,authorized,visibility,hidden:false};
+  const panel={dataset: initialized?{initialized:"true"}:{},
+    closest:selector=>{assert.equal(selector,".hidden");return state.hidden||state.ancestorHidden?panel:null;},
+    classList:{toggle:(name,value)=>{assert.equal(name,"hidden");state.hidden=value;}}};
+  const context={
+    document:{getElementById:id=>id==="saCompetitionPanel"?panel:null,
+      get visibilityState(){return state.visibility;},addEventListener:(name,fn)=>events[name]=fn},
+    window:{addEventListener:(name,fn)=>events[name]=fn},
+    navigator:{get onLine(){return state.online;}},
+    saCanViewCompetition:()=>state.authorized,
+    saCompetitionLoadSettings:async()=>{calls.settings++;},
+    saSetCompetitionPeriod:async period=>{assert.equal(period,"weekly");calls.loads++;},
+    saLoadCompetition:async()=>{calls.loads++;},
+    getOmanLocalDate:()=>"2026-12-31",omanNowParts:()=>({minutes:13*60+51}),
+    getTrustedDate:()=>new Date("2026-12-31T09:51:00Z"),
+    setTimeout:(fn,delay)=>{calls.timers.push({fn,delay});return calls.timers.length;},
+    clearTimeout:()=>{}
+  };
+  const start=html.indexOf("function saCompetitionPanelIsVisible(){");
+  const end=html.indexOf("function saNormalizeCompetitionResponse",start);
+  assert.ok(start>=0&&end>start);
+  vm.createContext(context);vm.runInContext(html.slice(start,end),context);
+  return {context,state,calls,events,panel};
+}
+test("record saves refresh only a visible authorized online competition panel",()=>{
+  const visible=competitionFixture();visible.context.saRefreshCompetitionAfterRecordSave();
+  assert.equal(visible.calls.loads,1);
+  for(const options of [{ancestorHidden:true},{online:false},{authorized:false},{visibility:"hidden"}]){
+    const f=competitionFixture(options);f.context.saRefreshCompetitionAfterRecordSave();
+    assert.equal(f.calls.loads,0,JSON.stringify(options));
+  }
+  // Attendance success/failure and unchanged-save integration is exercised in attendance-save-budget.
+  assert.match(html,/loadSessionBehavior\(\); saRefreshCompetitionAfterRecordSave\(\);/);
 });
-test("visible competition refreshes when the app returns without polling", () => {
-  assert.match(html, /function saRefreshCompetitionOnReturn\(\)/);
-  assert.match(html, /document\.addEventListener\("visibilitychange"/);
-  assert.match(html, /window\.addEventListener\("focus",saRefreshCompetitionOnReturn\)/);
-  assert.match(html, /window\.addEventListener\("online",saRefreshCompetitionOnReturn\)/);
-  assert.match(html, /now-saCompetitionLastResumeRefreshAt<1500/);
-  assert.doesNotMatch(html, /setInterval\([^\n]*saLoadCompetition/);
+test("hidden landing page does not load competition; indicators entry initializes once",async()=>{
+  const f=competitionFixture({ancestorHidden:true,initialized:false});
+  await f.context.saSetupCompetitionPanel();
+  assert.equal(f.calls.settings,0);assert.equal(f.calls.loads,0);
+  f.state.ancestorHidden=false;
+  assert.match(html,/document\.dispatchEvent\(new Event\("sa:indicators-open"\)\)/);
+  f.events["sa:indicators-open"]();f.events["sa:indicators-open"]();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(f.calls.settings,1);assert.equal(f.calls.loads,1);
+  assert.equal(f.panel.dataset.initialized,"true");
 });
-
-test("competition refresh is scheduled for Thursday after the 13:51 Oman cutoff", () => {
-  assert.match(html, /function saScheduleCompetitionCutoffRefresh\(\)/);
-  assert.match(html, /let targetMinutes=13\*60\+56/);
-  assert.match(html, /targetMinutes=14\*60\+6/);
-  assert.match(html, /saScheduleCompetitionCutoffRefresh\(\);/);
-  assert.match(html, /setTimeout\(\(\)=>\{/);
-  assert.doesNotMatch(html, /setInterval\([^\n]*saLoadCompetition/);
+test("visible competition refreshes on return without polling or duplicate focus requests",()=>{
+  const f=competitionFixture();
+  f.events.visibilitychange();f.events.focus();f.events.online();
+  assert.equal(f.calls.loads,1);
+  f.state.ancestorHidden=true;f.events.focus();
+  assert.equal(f.calls.loads,1);
+  assert.doesNotMatch(html,/setInterval\([^\n]*saLoadCompetition/);
 });
-test("competition cutoff refresh remains limited to the visible authorized panel", () => {
-  assert.match(html, /if\(!panel\|\|panel\.classList\.contains\("hidden"\)\|\|!saCanViewCompetition\(\)\)return;/);
-  assert.match(html, /navigator\.onLine&&saCanViewCompetition\(\)\)saLoadCompetition\(\)/);
+test("competition cutoff schedules Thursday 13:56 Oman and rechecks visibility at execution",()=>{
+  const f=competitionFixture();f.context.saScheduleCompetitionCutoffRefresh();
+  assert.equal(f.calls.timers.length,1);assert.equal(f.calls.timers[0].delay,5*60*1000);
+  f.calls.timers[0].fn();assert.equal(f.calls.loads,1);
+  for(const change of [{ancestorHidden:true},{online:false},{authorized:false},{visibility:"hidden"}]){
+    const v=competitionFixture();v.context.saScheduleCompetitionCutoffRefresh();
+    Object.assign(v.state,change);v.calls.timers[0].fn();assert.equal(v.calls.loads,0);
+    v.context.saScheduleCompetitionCutoffRefresh();assert.equal(v.calls.timers.length,1);
+  }
+  assert.match(html,/targetMinutes=14\*60\+6/);
+  assert.match(html,/saScheduleCompetitionCutoffRefresh\(\);/);
+  assert.doesNotMatch(html,/setInterval\([^\n]*saLoadCompetition/);
 });
-
 
 test("competition API complete snapshots are normalized to the UI approved contract", () => {
   const helperStart = html.indexOf("function saNormalizeCompetitionResponse(data){");
