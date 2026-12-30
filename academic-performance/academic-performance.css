@@ -2248,3 +2248,8 @@ html[data-theme="dark"] #historyQuery,
  .royal-dot.has-gap{stroke:var(--crimson-600);stroke-width:1.5}
  .ap-royal-filter button[aria-pressed=true]{background:var(--gold-100);border-color:var(--gold-500);color:var(--royal-gold-ink)}
 }
+
+/* Assessment configuration uses the existing theme tokens and responsive grid. */
+#assessmentPolicyControls { display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));padding:16px; }
+#assessmentPolicyControls h3,#assessmentReadinessOutput {grid-column:1/-1;}
+#assessmentPolicyControls label {display:grid;gap:6px;min-width:0;}

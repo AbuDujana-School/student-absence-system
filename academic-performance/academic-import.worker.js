@@ -77,7 +77,7 @@ async function parseWorkbook(message){
       const overrides=overrideSet[name]&&typeof overrideSet[name]==="object"
         ?overrideSet[name]:{};
       const {inspectPortalComponent}=await import("./portal-pair-preview.mjs");
-      const portalComponent=inspectPortalComponent(rows,fileName);
+      const portalComponent=inspectPortalComponent(rows,fileName,message.expectedKind);
       const extraction=portalComponent
         ? {ok:false,sheetName:name,error:"كشف تقييم جزئي؛ لا يُحفظ كدرجة كلية.",records:[]}
         : self.AcademicImportCore.extractRecords(rows,name,overrides);

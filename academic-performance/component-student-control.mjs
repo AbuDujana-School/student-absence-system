@@ -3,7 +3,7 @@ function node(tag,className,text){const item=document.createElement(tag);if(clas
 export function normalizeComponentCorrection(rawScore,maxScore,rawReason){
  const digits={"٠":"0","١":"1","٢":"2","٣":"3","٤":"4","٥":"5","٦":"6","٧":"7","٨":"8","٩":"9","۰":"0","۱":"1","۲":"2","۳":"3","۴":"4","۵":"5","۶":"6","۷":"7","۸":"8","۹":"9"};
  const text=String(rawScore??"").replace(/[٠-٩۰-۹]/g,c=>digits[c]).replace(/٫/g,".").replace(/[٬,\s]/g,"").trim();
- if(![40,60].includes(Number(maxScore))||!/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(text))throw new Error("أدخل درجة رقمية صحيحة.");
+ if(![40,60,100].includes(Number(maxScore))||!/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(text))throw new Error("أدخل درجة رقمية صحيحة.");
  const score=Number(text),reason=String(rawReason??"").trim();
  if(!Number.isFinite(score)||score<0||score>Number(maxScore))throw new Error("الدرجة يجب أن تكون بين صفر و"+maxScore+".");
  if(reason.length<5||reason.length>500)throw new Error("اكتب سبب التعديل بوضوح (5 أحرف على الأقل).");
@@ -16,8 +16,8 @@ export function initComponentStudentControl({root,apiRequest,getPeriod,canManage
  const status=root.querySelector("#componentStudentGradesStatus"),list=root.querySelector("#componentStudentGradesList");
  const studentName=root.querySelector("#componentStudentGradesName"),periodName=root.querySelector("#componentStudentGradesPeriod");
  let selected=null,requestSequence=0,busy=false;
- const maximum=kind=>kind==="continuous"?40:60;
- const kindLabel=kind=>kind==="continuous"?"التقويم المستمر":"الاختبار النهائي";
+ const maximum=kind=>kind==="full"?100:kind==="continuous"?40:60;
+ const kindLabel=kind=>kind==="full"?"درجة كلية من 100":kind==="continuous"?"التقويم المستمر":"الاختبار النهائي";
  function say(message,isError=false){status.textContent=message;status.dataset.state=isError?"error":"";}
  function displayNumber(value){return value===null||value===undefined?"غير مسجل":fmt(value);}
  function clearEditors(){root.querySelectorAll(".ap-component-control-editor-row").forEach(item=>{item.previousElementSibling?.querySelector("button")?.removeAttribute("disabled");item.remove();});}

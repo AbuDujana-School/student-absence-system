@@ -190,6 +190,8 @@
 <div class="ap-file-list">
 <label class="ap-dropzone"><strong>درجات التقويم المستمر (40)</strong><input id="componentContinuous" type="file" accept=".xls,.xlsx" multiple></label>
 <label class="ap-dropzone"><strong>درجات الاختبار النهائي (60)</strong><input id="componentFinal" type="file" accept=".xls,.xlsx" multiple></label>
+<label id="componentFullLane" class="ap-dropzone" hidden><strong>درجة واحدة من 100 — بلا اختبار نهائي</strong><small>للمواد التي حُدد نمط تقييمها مسبقاً.</small><input id="componentFull" type="file" accept=".xls,.xlsx" multiple></label>
+<div id="assessmentPolicyControls" hidden class="ap-card"><h3>نمط تقييم المادة</h3><label>الشعبة <select id="assessmentClass"></select></label><label>المادة <select id="assessmentSubject"></select></label><label>التقييم <select id="assessmentMode"><option value="paired">تقويم 40 + اختبار 60</option><option value="full">درجة واحدة من 100 بلا اختبار</option><option value="excluded">غير محتسبة</option></select></label><label>سبب التحديد <input id="assessmentReason" maxlength="500"></label><button id="assessmentSavePolicy" class="ap-secondary" type="button">حفظ نمط التقييم</button><button id="assessmentReadiness" class="ap-secondary" type="button">عرض اكتمال الشعبة</button><div id="assessmentReadinessOutput" aria-live="polite"></div></div>
 </div><p id="componentStatus" role="status">اختر الملفات للمعاينة.</p>
 <div id="componentPreview" class="ap-file-list"></div>
 <button type="button" id="componentRead" class="ap-secondary">معاينة الملفات</button>

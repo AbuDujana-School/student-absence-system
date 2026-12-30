@@ -41,6 +41,9 @@ on:
       - "supabase/tests/academic_performance_read_scope_test.sql"
       - "supabase/tests/academic_performance_grade_toppers_test.sql"
       - "tests/academic-component-manual-entry.test.mjs"
+      - "tests/academic-assessment-unification.test.mjs"
+      - "supabase/candidates/academic_assessment_unification.sql"
+      - "supabase/tests/academic_assessment_unification_candidate_test.sql"
       - "supabase/migrations/20261230130000_academic_component_manual_entry.sql"
       - "supabase/tests/academic_component_archive_candidate_test.sql"
       - ".github/scripts/bootstrap-academic-performance-test-db.sql"
@@ -74,7 +77,7 @@ jobs:
           node --check tests/academic-performance-browser.spec.cjs
           node --test tests/beneficiary-admin-actions.test.mjs
       - name: Run import core regression tests
-        run: node --test tests/academic-performance-import.test.mjs tests/academic-portal-pair-preview.test.mjs tests/academic-component-archive.test.mjs tests/academic-component-manual-entry.test.mjs tests/academic-mastery*.test.mjs tests/oman-portal*.test.mjs
+        run: node --test tests/academic-performance-import.test.mjs tests/academic-portal-pair-preview.test.mjs tests/academic-component-archive.test.mjs tests/academic-component-manual-entry.test.mjs tests/academic-assessment-unification.test.mjs tests/academic-mastery*.test.mjs tests/oman-portal*.test.mjs
       - name: Install isolated browser test dependencies
         run: |
           npm install --no-save --no-package-lock @playwright/test
@@ -231,3 +234,7 @@ jobs:
         run: |
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261230130000_academic_component_manual_entry.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/academic_component_archive_candidate_test.sql
+      - name: Test full-score candidate in disposable PostgreSQL only
+        run: |
+          psql -v ON_ERROR_STOP=1 -f supabase/candidates/academic_assessment_unification.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/academic_assessment_unification_candidate_test.sql

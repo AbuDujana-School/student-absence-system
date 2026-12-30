@@ -2,13 +2,13 @@ import { normalizeArabicText } from "./oman-portal-parser.mjs";
 import { normalizeNumericText, computeGroupMetrics } from "./mastery-engine.mjs";
 
 export function validateComponent(component, expectedKind, subjects, classes) {
-  if (!component || !["continuous","final"].includes(expectedKind) || component.kind !== expectedKind)
+  if (!component || !["continuous","final","full"].includes(expectedKind) || component.kind !== expectedKind)
     throw new Error("COMPONENT_KIND_MISMATCH");
   if (!classes.includes(component.className)) throw new Error("COMPONENT_CLASS_UNKNOWN");
   const hint=normalizeArabicText(component.subject);
   const candidates=subjects.filter(s=>s.is_active!==false && [s.name,...(s.aliases||[])].some(n=>normalizeArabicText(n)===hint));
   if (!hint || candidates.length!==1) throw new Error("COMPONENT_SUBJECT_AMBIGUOUS");
-  const max=expectedKind==="final"?60:40;
+  const max=expectedKind==="full"?100:expectedKind==="final"?60:40;
   const names=new Set();
   if (!component.records?.length || component.records.length>1000) throw new Error("COMPONENT_ROW_LIMIT");
   const rows=component.records.map(r=>{
@@ -26,12 +26,13 @@ export function summarizeArchivedComponents(records) {
   const groups=new Map();
   for(const item of records){
     const key=JSON.stringify([item.class_name,item.subject_id]);
-    if(!groups.has(key))groups.set(key,{class_name:item.class_name,subject_id:item.subject_id,subject_name:item.subject_name,continuous:null,final:null});
+    if(!groups.has(key))groups.set(key,{class_name:item.class_name,subject_id:item.subject_id,subject_name:item.subject_name,continuous:null,final:null,full:null});
     const group=groups.get(key);
-    if(!["continuous","final"].includes(item.kind)||group[item.kind])throw new Error("COMPONENT_ARCHIVE_CONFLICT");
+    if(!["continuous","final","full"].includes(item.kind)||group[item.kind])throw new Error("COMPONENT_ARCHIVE_CONFLICT");
     group[item.kind]=item;
   }
   return [...groups.values()].map(group=>{
+    if(group.full&&(group.continuous||group.final))throw new Error("COMPONENT_ARCHIVE_CONFLICT");
     const rows=new Map();
     for(const kind of ["continuous","final"])for(const row of group[kind]?.rows||[]){
       const id=String(row.student_id);

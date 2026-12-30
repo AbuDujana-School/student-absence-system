@@ -93,7 +93,7 @@ function safeErrorCode(error:unknown):string{
  return message.match(/\bACADEMIC_[A-Z0-9_]+\b/)?.[0]||"UNEXPECTED_ERROR";
 }
 const SCOPE_ACTIONS=new Set([
- "component_save","component_list","component_withdraw","component_mastery","component_marks","component_student_grades","component_correct_score","component_plan_measure","component_plan_measurements",
+ "assessment_configure","assessment_readiness","component_save","component_list","component_withdraw","component_mastery","component_marks","component_student_grades","component_correct_score","component_plan_measure","component_plan_measurements",
  "bootstrap","scope_options","roster","student_timeline","period_analytics","period_comparison","grade_toppers","plan_list","plan_save","plan_approve","plan_action_update","plan_evidence_add","report_list","report_get","report_save","resolve_student_match","verify_teacher_assignments",
  "create_import_batch","record_batch_error","upload_source","create_sheet_import","stage_import_rows",
  "record_import_errors","correct_result","finalize_import","import_review","import_analytics",
@@ -354,6 +354,22 @@ async function handle(req:Request):Promise<Response>{
   if(actionDenial==="custom_read_only"){
    return reply(403,{error:"حساب المشرف/الزائر مخصص للاطلاع والتقارير ضمن نطاقه فقط."});
   }
+  if(body.action==="assessment_configure"||body.action==="assessment_readiness"){
+   if(!principal.isGeneralAdmin)return reply(403,{error:"هذه العملية متاحة لمدير النظام العام فقط."});
+   const period=String(body.period_id||""),cls=String(body.class_name||"");
+   const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+   if(!uuid.test(period)||!scope.classes.includes(cls))return reply(400,{error:"حدد الفترة والشعبة الصحيحة."});
+   if(body.action==="assessment_readiness"){
+    const {data,error}=await db.rpc("academic_assessment_readiness",{p_period:period,p_class:cls});
+    if(error)return reply(503,{error:"فحص اكتمال الشعبة غير متاح."});
+    return reply(200,{readiness:data});
+   }
+   const subject=String(body.subject_id||""),mode=String(body.mode||""),reason=String(body.reason||"").trim();
+   if(!uuid.test(subject)||!["paired","full","excluded"].includes(mode)||reason.length<5||reason.length>500)return reply(400,{error:"حدد المادة ونمط التقييم والسبب."});
+   const {data,error}=await db.rpc("academic_assessment_configure",{p_period:period,p_class:cls,p_subject:subject,p_mode:mode,p_reason:reason,p_actor:principal.name});
+   if(error||data!==true)return reply(409,{error:"تعذر حفظ النمط؛ تحقق من الجدول الرسمي والكشوف النشطة والفترة."});
+   return reply(200,{saved:true});
+  }
   // Aggregate component statistics: no raw rows, no polling, exact pair scope.
   if(body.action==="component_mastery"){
    if(!scope.canView)return reply(403,{error:"لا تملك صلاحية الاطلاع على التحصيل الدراسي."});
@@ -369,6 +385,11 @@ async function handle(req:Request):Promise<Response>{
     return reply(403,{error:"المادة خارج نطاق صلاحياتك."});
    const {data,error}=await db.rpc("academic_component_mastery",{p_period:period,p_class:className,p_pairs:principal.isGeneralAdmin?null:scope.classSubjects,p_grade:grade,p_subject:subject});
    if(error)return reply(503,{error:"تحليل الاختبار النهائي غير متاح بعد."});
+   if(body.include_saved_groups===true){
+    const {data:groups,error:groupError}=await db.rpc("academic_assessment_saved_groups",{p_period:period,p_class:className,p_pairs:principal.isGeneralAdmin?null:scope.classSubjects});
+    if(groupError)return reply(503,{error:"تعذر عرض الكشوف المحفوظة."});
+    return reply(200,{mastery:{...data,saved_groups:groups}});
+   }
    return reply(200,{mastery:data});
   }
   if(body.action==="component_marks"){
@@ -530,7 +551,7 @@ async function handle(req:Request):Promise<Response>{
   if(body.action==="component_correct_score"){
    if(!principal.isGeneralAdmin)return reply(403,{error:"تصحيح درجات المكونات متاح لمدير النظام العام فقط."});
    const period=String(body.period_id||""),versionId=String(body.version_id||""),studentId=Number(body.student_id);
-   const score=strictComponentScore(body.score,60),expected=body.expected_score===null?null:strictComponentScore(body.expected_score,60);
+   const score=strictComponentScore(body.score,100),expected=body.expected_score===null?null:strictComponentScore(body.expected_score,100);
    const reason=String(body.reason||"").trim();
    const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
    if(!uuid.test(period)||!uuid.test(versionId)||!Number.isSafeInteger(studentId)||studentId<1||
@@ -573,7 +594,7 @@ async function handle(req:Request):Promise<Response>{
    if(!file)return reply(400,{error:"أرفق ملف Excel الأصلي."});
    try{
     const bytes=new Uint8Array(await file.arrayBuffer());
-    const component=await parsePortalWorkbook(bytes,file.name);
+    const component=await parsePortalWorkbook(bytes,file.name,String(body.kind||""));
     const validated=validateComponent(component,String(body.kind||""),Array.isArray(archive.academic_subjects)?archive.academic_subjects:[],scope.classes);
     const periodRecord=(Array.isArray(archive.academic_periods)?archive.academic_periods:[]).find((p:any)=>p.id===period);
     const year=(Array.isArray(archive.academic_years)?archive.academic_years:[]).find((y:any)=>y.id===periodRecord?.academic_year_id);
@@ -659,7 +680,9 @@ async function handle(req:Request):Promise<Response>{
    if(!scope.canView)return reply(403,{error:"لا تملك صلاحية دخول منظومة التحصيل الدراسي."});
    const subjects=(Array.isArray(archive.academic_subjects)?archive.academic_subjects:[])
     .filter((s:any)=>principal.isGeneralAdmin||scope.subjects.includes(String(s?.name||"")));
+   const {data:assessmentCapability}=await db.rpc("academic_assessment_capability");
    return reply(200,{principal:{type:principal.type,name:principal.name,is_general_admin:principal.isGeneralAdmin},capabilities:{
+    can_view_assessment_unification:assessmentCapability===true,
     can_view:scope.canView,can_import:scope.canImport,can_approve:scope.canApprove,
     can_manage_access:scope.canManageAccess,can_view_schoolwide:scope.isSchoolwideReader,can_view_subject_wide:scope.isSubjectWideReader,
     can_view_grade_toppers:scope.canView&&(principal.isGeneralAdmin||scope.isSchoolwideReader),

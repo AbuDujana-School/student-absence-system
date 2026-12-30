@@ -10,7 +10,12 @@ const isHeader = row => {
   return cells.includes("درجه عنصر الماده") && cells.some(x => x.includes("اسم الطالب"));
 };
 
-export function inspectPortalComponent(rows, fileName) {
+export function inspectPortalComponent(rows, fileName, expectedKind) {
+  // A full-score source is an explicit import lane, never inferred from scores.
+  if (expectedKind === "full") {
+    rows = rows.map((row,i) => i < 30 && row.some(c=>normalizeArabicText(c).includes("اسم الطالب"))
+      ? row.map(c=>["الدرجه الكليه","المجموع","درجه الماده","الدرجه"].includes(normalizeArabicText(c))?"درجة عنصر المادة":c) : row);
+  }
   if (!rows.slice(0, 30).some(isHeader)) return null;
   const parsed = parsePortalFileWithFallback(rows, fileName);
   const fromName = parsePortalFilename(fileName);
@@ -20,11 +25,15 @@ export function inspectPortalComponent(rows, fileName) {
   const explicit = types.size === 1 ? [...types][0] : null;
   const kind = explicit && explicit !== "unknown" ? explicit :
     types.size === 0 ? fromName.assessmentKind : "unknown";
-  const conflict = types.size > 1 || (fromName.assessmentKind !== "unknown" && kind !== fromName.assessmentKind) ||
+  const full = expectedKind === "full";
+  const fullConflict = full && (fromName.assessmentKind === "final" ||
+    parsed.records.some(r=>/اختبار|امتحان/.test(normalizeArabicText(r.element))) ||
+    types.size > 1 || rows.slice(0,30).some(row=>row.some(cell=>/^(?:الدرجه العظمي|النهايه العظمي|من)\s*[:：]?\s*(?:40|60|٤٠|٦٠)$/.test(normalizeArabicText(cell)))));
+  const conflict = fullConflict || types.size > 1 || (!full && fromName.assessmentKind !== "unknown" && kind !== fromName.assessmentKind) ||
     (fromName.classInfo?.dbClassName && parsed.metadata.dbClassName && fromName.classInfo.dbClassName !== parsed.metadata.dbClassName) ||
     (fromName.subject && parsed.metadata.subject && fromName.subject !== parsed.metadata.subject);
   return {
-    kind: conflict ? "unknown" : kind,
+    kind: conflict ? "unknown" : full ? "full" : kind,
     className: parsed.metadata.dbClassName,
     subject: parsed.metadata.subject,
     academicYear: parsed.metadata.academicYear,

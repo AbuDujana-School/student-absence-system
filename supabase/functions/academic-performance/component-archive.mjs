@@ -13,13 +13,13 @@ function normalizeNumericText(value){
   .replace(/[۰-۹]/g,d=>String(d.charCodeAt(0)-0x06f0)).replace(/٬/g,"").replace(/٫/g,".").trim();
 }
 export function validateComponent(component,expectedKind,subjects,classes){
- if(!component||!["continuous","final"].includes(expectedKind)||component.kind!==expectedKind)
+ if(!component||!["continuous","final","full"].includes(expectedKind)||component.kind!==expectedKind)
   throw new Error("COMPONENT_KIND_MISMATCH");
  if(!classes.includes(component.className))throw new Error("COMPONENT_CLASS_UNKNOWN");
  const hint=normalizeArabicText(component.subject);
  const candidates=subjects.filter(s=>s.is_active!==false&&[s.name,...(s.aliases||[])].some(n=>normalizeArabicText(n)===hint));
  if(!hint||candidates.length!==1)throw new Error("COMPONENT_SUBJECT_AMBIGUOUS");
- const max=expectedKind==="final"?60:40,names=new Set();
+ const max=expectedKind==="full"?100:expectedKind==="final"?60:40,names=new Set();
  if(!component.records?.length||component.records.length>1000)throw new Error("COMPONENT_ROW_LIMIT");
  const rows=component.records.map(r=>{
   const name=String(r.name??"").trim().normalize("NFKC").replace(/\s+/g," ");

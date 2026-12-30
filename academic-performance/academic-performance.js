@@ -281,6 +281,7 @@ function applyLiveBootstrap(data){
  $("importWorkspace").hidden=!canManage;
  $("academicFilesPanel").hidden=!canManage;
  $("componentArchivePanel").hidden=!canManage||data?.capabilities?.can_manage_component_archive!==true;
+ setupAssessmentControls(data,canManage);
  $("finalMasteryPanel").hidden=!canView||data?.capabilities?.can_view_component_mastery!==true;
  $("planFinalMasteryTargetWrap").hidden=!canManage||data?.capabilities?.can_manage_component_archive!==true;
  const masteryReportOption=$("reportType").querySelector('option[value="final_exam_mastery"]');
@@ -645,7 +646,7 @@ async function stageFiles(){
   busy=false;updateSelection();updateStageButton();
  }
 }
-function parseOneFile(worker,file){
+function parseOneFile(worker,file,expectedKind){
  return new Promise(async(resolve,reject)=>{
   let timer=null,settled=false;
   const cleanup=()=>{if(timer!==null)clearTimeout(timer);worker.removeEventListener("message",onMessage);worker.removeEventListener("error",onError);};
@@ -661,7 +662,7 @@ function parseOneFile(worker,file){
    const buffer=await file.arrayBuffer();
    worker.addEventListener("message",onMessage);worker.addEventListener("error",onError);
    timer=setTimeout(()=>{const error=new Error("تجاوزت معالجة الملف دقيقتين. جرى إيقاف هذا الملف ومتابعة بقية الدفعة.");error.workerFailed=true;finish(reject,error);},WORKER_TIMEOUT_MS);
-   worker.postMessage({type:"parseWorkbook",fileName:file.name,buffer},[buffer]);
+   worker.postMessage({type:"parseWorkbook",fileName:file.name,buffer,expectedKind},[buffer]);
   }catch(error){finish(reject,error);}
  });
 }
@@ -1112,10 +1113,10 @@ async function generateAcademicReport(){
    if(type!==$("reportType").value||periodId!==$("academicTerm").value||scopeKey!==$("reportScopeKey").value||subject!==$("reportMarksSubject").value)return;
    if(!marks)throw new Error("تعذر استلام كشف الدرجات.");
    sections.push(reportTableSection("مصادر الدرجات والمعلمون حسب نوع التقييم",["نوع التقييم","المعلمون المرتبطون بالجدول الرسمي"],
-    ["kind","teachers"],(marks.sources||[]).map(row=>({kind:row.kind==="final"?"الاختبار النهائي":"التقويم المستمر",teachers:(row.teachers||[]).join("، ")}))));
+    ["kind","teachers"],(marks.sources||[]).map(row=>({kind:row.kind==="full"?"درجة واحدة من 100":row.kind==="final"?"الاختبار النهائي":"التقويم المستمر",teachers:(row.teachers||[]).join("، ")}))));
    sections.push(reportTableSection("كشف درجات "+subject+" — "+scopeKey,["الطالب","التقويم المستمر /40","الاختبار النهائي /60","المجموع /100","الإتقان في الاختبار النهائي"],
     ["student_name","continuous_score","final_score","total_score","final_mastered"],(marks.rows||[]).map(row=>({...row,final_mastered:row.final_mastered==null?"—":row.final_mastered?"متقن":"غير متقن"}))));
-   intro="لا يُحتسب المجموع إلا عند وجود الجزأين للطالب. الإتقان في الاختبار النهائي من 45/60 فقط.";
+   intro=(marks.sources||[]).some(s=>s.kind==="full")?"درجة واحدة من 100 بلا اختبار نهائي؛ لا يدخل هذا الكشف في إتقان الاختبارات.":"لا يُحتسب المجموع إلا عند وجود الجزأين للطالب. الإتقان في الاختبار النهائي من 45/60 فقط.";
   }else if(type==="final_exam_mastery"){
    if(liveBootstrap?.capabilities?.can_view_component_mastery!==true)throw new Error("خدمة الاختبار النهائي غير متاحة.");
    const requestScope=finalMasteryScope(scopeType,scopeKey);
@@ -3345,7 +3346,7 @@ button.addEventListener("click",processFiles);updateSelection();void loadAcademi
 
 // Component uploads are isolated from the legacy total-score importer.
 let componentDrafts=[],componentBusy=false,componentPeriod="";
-const componentIds=["componentContinuous","componentFinal"];
+const componentIds=["componentContinuous","componentFinal","componentFull"].filter(id=>$(id));
 function componentReset(){
  componentDrafts=[];componentPeriod="";$("componentPreview").replaceChildren();$("componentSave").disabled=true;
 }
@@ -3360,7 +3361,7 @@ $("componentRead").addEventListener("click",async()=>{
  if(componentBusy||!canManageAcademicWorkspace()||liveBootstrap?.capabilities?.can_manage_component_archive!==true)return;
  componentReset();
  const period=$("academicTerm").value;
- const files=componentIds.flatMap((id,index)=>Array.from($(id).files||[]).map(file=>({file,kind:index?"final":"continuous"})));
+ const files=componentIds.flatMap((id,index)=>Array.from($(id).files||[]).map(file=>({file,kind:["continuous","final","full"][index]})));
  if(!period||!files.length||files.length>MAX_FILES_PER_BATCH||files.reduce((n,x)=>n+x.file.size,0)>MAX_BATCH_BYTES){
   $("componentStatus").textContent="حدد الفترة واختر من 1 إلى 20 ملفاً (100 MB للدفعة).";return;
  }
@@ -3370,7 +3371,7 @@ $("componentRead").addEventListener("click",async()=>{
   for(const item of files){
    const line=el("p","",item.file.name+" — ");
    try{
-    const parsed=await parseOneFile(worker,item.file);
+    const parsed=await parseOneFile(worker,item.file,item.kind);
     if(parsed.sheets?.length!==1)throw new Error("COMPONENT_SINGLE_SHEET_REQUIRED");
     const resolved=validateComponent(parsed.sheets[0].portalComponent,item.kind,currentSubjects(),liveBootstrap.scope.classes);
     const key=JSON.stringify([resolved.className,resolved.subjectId,item.kind]);
@@ -3395,10 +3396,10 @@ async function refreshComponentArchive(){
   const card=el("article","ap-file-card");
   card.append(el("h4","",group.class_name+" • "+group.subject_name));
   card.append(el("p","","نسبة الإتقان في الاختبار النهائي: "+(group.metrics.masteryPct==null?"—":group.metrics.masteryPct+"%")+" • "+group.metrics.masteredCount+"/"+group.metrics.testedCount));
-  for(const kind of ["continuous","final"]){
+  for(const kind of ["continuous","final","full"]){
    const version=group[kind];if(!version)continue;
-   const label=kind==="final"?"الاختبار النهائي":"التقويم المستمر";
-   const row=el("div","ap-sheet");row.append(el("span","",label+" • "+version.file_name+" • "+count(version.rows.length)+" درجة"));
+   const label=kind==="full"?"درجة كلية من 100":kind==="final"?"الاختبار النهائي":"التقويم المستمر";
+   const row=el("div","ap-sheet");row.append(el("span","",label+" • "+version.file_name+" • "+count(version.row_count??version.rows?.length??0)+" درجة"));
    const withdraw=el("button","ap-secondary","إزالة الكشف النشط");withdraw.type="button";
    withdraw.addEventListener("click",async()=>{
     if(componentBusy||period!==$("academicTerm").value)return;
@@ -3460,17 +3461,18 @@ async function loadLiveComponentMarks(){
   if(!Array.isArray(marks?.rows))throw new Error("تعذر استلام كشف الدرجات.");
   royalTeacherAccept(key,marks);
   if(!marks.rows.length){status.textContent="لا توجد درجات محفوظة لهذه الشعبة والمادة.";return;}
+  const fullMode=(marks.sources||[]).some(s=>s.kind==="full");
   const rows=marks.rows,c=rows.filter(r=>r.continuous_score!=null).length,f=rows.filter(r=>r.final_score!=null).length;
-  status.textContent=count(rows.length)+" طالب • التقويم: "+count(c)+" • الاختبار: "+count(f);
+  status.textContent=fullMode?count(rows.length)+" طالب • درجة واحدة من 100 — بلا اختبار":count(rows.length)+" طالب • التقويم: "+count(c)+" • الاختبار: "+count(f);
   if(!componentResultsAvailable)showComponentOverview(true,"درجات محفوظة متاحة الآن • النتائج الكلية الرسمية منفصلة.");
-  for(const source of marks.sources||[])host.append(el("p","ap-review-muted",(source.kind==="final"?"معلم الاختبار النهائي: ":"معلم التقويم المستمر: ")+(source.teachers||[]).join("، ")));
+  for(const source of marks.sources||[])host.append(el("p","ap-review-muted",(source.kind==="full"?"معلم المادة: ":source.kind==="final"?"معلم الاختبار النهائي: ":"معلم التقويم المستمر: ")+(source.teachers||[]).join("، ")));
   const table=el("table",""),head=el("thead",""),tr=el("tr","");
-  for(const label of ["الطالب","التقويم /40","الاختبار /60","المجموع /100","الإتقان"])tr.append(el("th","",label));
+  for(const label of (fullMode?["الطالب","الدرجة /100","الاختبار النهائي"]:["الطالب","التقويم /40","الاختبار /60","المجموع /100","الإتقان"]))tr.append(el("th","",label));
   head.append(tr);table.append(head);const body=el("tbody","");
   for(const row of rows){
    const line=el("tr","");
    const nameCell=el("td",""),nameButton=el("button","ap-royal-student-link",row.student_name||"—");nameButton.type="button";nameButton.addEventListener("click",()=>royalStudent(row,className,subject,marks.sources));nameCell.append(nameButton);line.append(nameCell);
-   for(const value of [row.continuous_score,row.final_score,row.total_score,row.final_mastered==null?"—":row.final_mastered?"متقن":"غير متقن"])line.append(el("td","",value==null?"—":String(value)));
+   for(const value of (fullMode?[row.total_score,"لا ينطبق"]:[row.continuous_score,row.final_score,row.total_score,row.final_mastered==null?"—":row.final_mastered?"متقن":"غير متقن"]))line.append(el("td","",value==null?"—":String(value)));
    body.append(line);
   }
   table.append(body);host.append(table);royalPairChart(rows,className,subject,marks.sources,table);
@@ -3489,16 +3491,16 @@ async function loadSavedComponentResults(preferred){
  $("loadFinalMastery").disabled=true;$("finalMasteryStatus").textContent="جارٍ تحميل الدرجات المحفوظة...";
  const current=()=>serial===masteryRequestSerial&&period===$("academicTerm").value&&className===$("analyticsClass").value;
  try{
-  const {mastery}=await academicRequest("component_mastery",{period_id:period,class_name:className||null});
+  const {mastery}=await academicRequest("component_mastery",{period_id:period,class_name:className||null,include_saved_groups:liveBootstrap?.capabilities?.can_view_assessment_unification===true});
   if(!current())return;
   if(!Array.isArray(mastery?.groups))throw new Error("تعذر استلام تحليل الاختبار النهائي.");
-  let groups=mastery.groups;
-  if(!groups.length&&canManageAcademicWorkspace()&&liveBootstrap.capabilities.can_manage_component_archive===true){
+  let groups=mastery.saved_groups??mastery.groups;
+  if(!mastery.saved_groups&&!groups.length&&canManageAcademicWorkspace()&&liveBootstrap.capabilities.can_manage_component_archive===true){
    const {components}=await academicRequest("component_list",{period_id:period});
    if(!current())return;
    groups=(Array.isArray(components)?components:[]).filter(x=>!className||x.class_name===className);
   }
-  if(groups.length)showComponentOverview(true,"درجات محفوظة متاحة الآن • "+(mastery.tested_count?count(mastery.tested_count)+" سجل اختبار نهائي • الإتقان: "+mastery.mastery_pct+"%":"تقويم مستمر محفوظ")+" • لا يلزم اكتمال جميع المواد.");
+  if(groups.length)showComponentOverview(true,"درجات محفوظة متاحة الآن • "+(mastery.tested_count?count(mastery.tested_count)+" سجل اختبار نهائي • الإتقان: "+mastery.mastery_pct+"%":"درجات محفوظة بلا اختبار نهائي")+" • لا يلزم اكتمال جميع المواد.");
   $("finalMasteryStatus").textContent=mastery.tested_count?"نسبة الإتقان في الاختبار النهائي: "+mastery.mastery_pct+"% ("+mastery.mastered_count+"/"+mastery.tested_count+")":"لا توجد درجات اختبار نهائي محفوظة في النطاق؛ اختر الشعبة والمادة لعرض التقويم المستمر.";
   royalMasteryCard(mastery);
   for(const group of mastery.groups){
@@ -3553,12 +3555,12 @@ function royalStudent(row,className,subject,sources){
  $("royalStudentScope").textContent=className+" • "+subject;
  body.replaceChildren();
  const scores=el("div","ap-royal-score-grid");
- for(const [label,value,max] of [["التقويم المستمر",row.continuous_score,40],["الاختبار النهائي",row.final_score,60],["المجموع",row.total_score,100]]){
+ for(const [label,value,max] of ((sources||[]).some(s=>s.kind==="full")?[["الدرجة الكلية — بلا اختبار",row.total_score,100]]:[["التقويم المستمر",row.continuous_score,40],["الاختبار النهائي",row.final_score,60],["المجموع",row.total_score,100]])){
   const card=el("div","ap-royal-score"),number=royalNumeric(value,max);
   card.append(el("span","",label),el("strong","",number===null?"—":number+" / "+max));scores.append(card);
  }
  body.append(scores,el("p","ap-review-muted","الإتقان النهائي: "+(row.final_mastered==null?"غير متاح":row.final_mastered?"متقن":"دون الإتقان")));
- for(const source of sources||[])body.append(el("p","ap-review-muted",(source.kind==="final"?"معلم الاختبار: ":"معلم التقويم: ")+(source.teachers||[]).join("، ")));
+ for(const source of sources||[])body.append(el("p","ap-review-muted",(source.kind==="full"?"معلم المادة: ":source.kind==="final"?"معلم الاختبار: ":"معلم التقويم: ")+(source.teachers||[]).join("، ")));
  body.append(el("p","ap-review-muted","بطاقة نتائج للاطلاع — ليست شهادة رسمية. الشهادة الرسمية للأوائل تبقى مرتبطة بالاستحقاق والتغطية المعتمدة."));
  const studentId=Number(row.student_id);
  history.hidden=!Number.isSafeInteger(studentId)||studentId<=0;
@@ -3568,6 +3570,7 @@ function royalStudent(row,className,subject,sources){
 }
 function royalPairChart(rows,className,subject,sources,table){
  const host=$("royalPairAnalysis");host.replaceChildren();host.hidden=false;
+ if((sources||[]).some(s=>s.kind==="full")){host.append(el("p","ap-review-muted","هذه المادة درجة واحدة من 100؛ التباين والإتقان في الاختبار النهائي لا ينطبقان."));return;}
  const eligible=rows.filter(r=>royalLevel(r)!==null), paired=rows.map((r,index)=>({row:r,index,c:royalNumeric(r.continuous_score,40),f:royalNumeric(r.final_score,60)})).filter(r=>r.c!==null&&r.f!==null);
  const levels=el("div","ap-royal-levels"),intro=el("div","ap-royal-chart-heading");
  intro.append(el("h4","","مستويات الأداء"),el("p","ap-review-muted","تصنيف متابعة وصفي مقترح؛ الإتقان من النتيجة المعتمدة للنهائي فقط. الدرجات الناقصة مستبعدة."));
@@ -3678,7 +3681,7 @@ function royalTeacherInit(groups){
 }
 function royalTeacherOptions(){
  const keys=new Set([...royalTeacherKnown.keys(),...royalTeacherData.keys()]);
- const teacher=$("royalTeacherName"),priorName=teacher.value,names=[...new Set([...royalTeacherData.values()].flatMap(r=>[...r.finalTeachers,...r.continuousTeachers]))].sort((a,b)=>a.localeCompare(b,"ar"));
+ const teacher=$("royalTeacherName"),priorName=teacher.value,names=[...new Set([...royalTeacherData.values()].flatMap(r=>[...r.finalTeachers,...r.continuousTeachers,...(r.fullTeachers||[])]))].sort((a,b)=>a.localeCompare(b,"ar"));
  teacher.replaceChildren(option("جميع الإسنادات",""),...names.map(n=>option(n,n)));if(names.includes(priorName))teacher.value=priorName;
  for(const [id,index,label] of [["royalTeacherClass",0,"جميع الشعب"],["royalTeacherSubject",1,"جميع المواد"]]){
   const ctl=$(id),prior=ctl.value,values=[...new Set([...keys].map(k=>JSON.parse(k)[index]))].sort((a,b)=>a.localeCompare(b,"ar",{numeric:true}));
@@ -3693,8 +3696,8 @@ function royalTeacherAccept(key,marks){
  const tested=rows.filter(r=>royalNumeric(r.final_score,60)!==null&&typeof r.final_mastered==="boolean");
  const mastered=tested.filter(r=>r.final_mastered).length;
  const paired=rows.map(r=>[royalNumeric(r.continuous_score,40),royalNumeric(r.final_score,60)]).filter(r=>r[0]!==null&&r[1]!==null);
- const cMean=royalMean(continuous),fMean=royalMean(final);
- royalTeacherData.set(key,{className,subject,continuousTeachers:royalNames(marks.sources,"continuous"),finalTeachers:royalNames(marks.sources,"final"),cCount:continuous.length,fCount:final.length,tested:tested.length,mastered,
+ const cMean=royalMean(continuous),fMean=royalMean(final),fullMode=(marks.sources||[]).some(s=>s.kind==="full"),fullMean=royalMean(rows.map(r=>royalNumeric(r.full_score,100)).filter(v=>v!==null));
+ royalTeacherData.set(key,{className,subject,fullMode,fullMean,fullTeachers:royalNames(marks.sources,"full"),continuousTeachers:royalNames(marks.sources,"continuous"),finalTeachers:royalNames(marks.sources,"final"),cCount:continuous.length,fCount:final.length,tested:tested.length,mastered,
   mastery:tested.length?100*mastered/tested.length:null,cMean,fMean,paired:paired.length,gap:royalMean(paired.map(([c,f])=>100*c/40-100*f/60))});
  if(royalTeacherKnown.size||rows.length){$("royalTeacherPanel").hidden=false;royalTeacherOptions();royalTeacherRender();}
 }
@@ -3707,7 +3710,7 @@ function royalTeacherRender(){
  const known=[...royalTeacherKnown.keys()].filter(royalTeacherMatches),loaded=known.filter(k=>royalTeacherData.has(k)).length;
  const remaining=known.filter(k=>!royalTeacherData.has(k));
  const teacher=$("royalTeacherName").value;
- const data=[...royalTeacherData.entries()].filter(([k,v])=>royalTeacherMatches(k)&&(!teacher||v.finalTeachers.includes(teacher)||v.continuousTeachers.includes(teacher))).map(([,v])=>v);
+ const data=[...royalTeacherData.entries()].filter(([k,v])=>royalTeacherMatches(k)&&(!teacher||v.finalTeachers.includes(teacher)||v.continuousTeachers.includes(teacher)||v.fullTeachers?.includes(teacher))).map(([,v])=>v);
  const sorting=$("royalTeacherSort").value;
  data.sort((a,b)=>sorting==="name"?(a.finalTeachers.join("، ")||a.className).localeCompare(b.finalTeachers.join("، ")||b.className,"ar"):(a.mastery===null&&b.mastery===null?0:a.mastery===null?1:b.mastery===null?-1:sorting==="high"?b.mastery-a.mastery:a.mastery-b.mastery));
  $("royalTeacherLoad").disabled=royalTeacherBusy||!remaining.length;
@@ -3715,9 +3718,10 @@ function royalTeacherRender(){
  if(!data.length){host.append(el("p","ap-review-muted","اختر مادة أو حمّل الدفعة الأولى لعرض المعلمين المرتبطين."));return;}
  for(const item of data){
   const card=el("article","ap-royal-teacher-card"),head=el("div","ap-royal-teacher-head");
-  const names=item.finalTeachers.length?item.finalTeachers.join("، "):"إسناد الاختبار غير متاح";
+  const names=item.fullMode?(item.fullTeachers.join("، ")||"إسناد المادة غير متاح"):item.finalTeachers.length?item.finalTeachers.join("، "):"إسناد الاختبار غير متاح";
   const title=el("div","");title.append(el("span","ap-royal-kpi-caption",item.className+" • "+item.subject),el("h5","",names));
-  const pct=el("strong","ap-royal-teacher-pct",royalPercent(item.mastery));head.append(title,pct);card.append(head);
+  const pct=el("strong","ap-royal-teacher-pct",item.fullMode?(item.fullMean==null?"—":item.fullMean.toFixed(1)+"/100"):royalPercent(item.mastery));head.append(title,pct);card.append(head);
+  if(item.fullMode){card.append(el("p","ap-review-muted","متوسط الدرجة الكلية — لا ينطبق إتقان الاختبار النهائي."));host.append(card);continue;}
   if(item.finalTeachers.length>1)card.append(el("p","ap-review-muted","إسناد مشترك للكشف؛ لا تُنسب النتيجة لكل معلم منفرداً."));
   const track=el("div","ap-royal-bar-track"),fill=el("i","");fill.style.width=(item.mastery??0)+"%";track.append(fill);card.append(track);
   card.append(el("p","ap-review-muted","الإتقان: "+count(item.mastered)+" / "+count(item.tested)+" سجل اختبار"));
@@ -3764,16 +3768,16 @@ function royalProfileStart(row,className,subject,sources){
  const key=royalKey(className,subject);
  royalProfile={studentId,period,className,admin:canManageAcademicWorkspace(),rows:new Map(),done:new Set([key]),busy:false,allLoaded:false,failed:0,
   keys:[...royalPairs.keys()].filter(k=>JSON.parse(k)[0]===className&&k!==key)};
- royalProfile.rows.set(key,{subject,className,c:royalNumeric(row.continuous_score,40),f:royalNumeric(row.final_score,60),mastered:row.final_mastered,ct:royalNames(sources,"continuous"),ft:royalNames(sources,"final")});
+ royalProfile.rows.set(key,{subject,className,c:royalNumeric(row.continuous_score,40),f:royalNumeric(row.final_score,60),mastered:row.final_mastered,fullMode:(sources||[]).some(s=>s.kind==="full"),full:royalNumeric(row.full_score,100),ct:royalNames(sources,"continuous"),ft:royalNames(sources,"final"),fullTeachers:royalNames(sources,"full")});
  $("royalStudentProfile").hidden=false;royalProfileRender();
 }
 function royalProfileRender(){
  const p=royalProfile;if(!p)return;
  const host=$("royalStudentSubjects");host.replaceChildren();
  const rows=[...p.rows.values()].sort((a,b)=>a.subject.localeCompare(b.subject,"ar")||a.className.localeCompare(b.className,"ar"));
- const complete=rows.filter(r=>r.c!==null&&r.f!==null),tested=rows.filter(r=>r.f!==null&&typeof r.mastered==="boolean"),mastered=tested.filter(r=>r.mastered===true);
+ const complete=rows.filter(r=>r.fullMode?r.full!=null:r.c!==null&&r.f!==null),tested=rows.filter(r=>r.f!==null&&typeof r.mastered==="boolean"),mastered=tested.filter(r=>r.mastered===true);
  const metrics=el("div","ap-royal-score-grid");
- for(const [label,value] of [["متوسط المواد المكتملة",complete.length?royalMean(complete.map(r=>r.c+r.f)).toFixed(1)+"%":"—"],["المواد المكتملة",count(complete.length)+" / "+count(rows.length)],["إتقان النهائي",count(mastered.length)+" / "+count(tested.length)]]){
+ for(const [label,value] of [["متوسط المواد المكتملة",complete.length?royalMean(complete.map(r=>r.fullMode?r.full:r.c+r.f)).toFixed(1)+"%":"—"],["المواد المكتملة",count(complete.length)+" / "+count(rows.length)],["إتقان النهائي",count(mastered.length)+" / "+count(tested.length)]]){
   const card=el("div","ap-royal-score");card.append(el("span","",label),el("strong","",value));metrics.append(card);
  }
  host.append(metrics);
@@ -3781,12 +3785,12 @@ function royalProfileRender(){
  for(const r of rows){
   const card=el("article","ap-royal-subject-card"),head=el("div","ap-royal-panel-head");
   const title=el("div","");title.append(el("small","ap-review-muted",r.className),el("h5","",r.subject));
-  const total=el("strong","ap-royal-subject-total",r.c===null||r.f===null?"—":(r.c+r.f).toFixed(1)+"/100");head.append(title,total);card.append(head);
-  for(const [label,value,max,kind] of [["التقويم",r.c,40,"continuous"],["النهائي",r.f,60,"final"]]){
+  const total=el("strong","ap-royal-subject-total",r.fullMode?(r.full==null?"—":r.full+"/100"):r.c===null||r.f===null?"—":(r.c+r.f).toFixed(1)+"/100");head.append(title,total);card.append(head);
+  for(const [label,value,max,kind] of (r.fullMode?[["الدرجة الكلية",r.full,100,"continuous"]]:[["التقويم",r.c,40,"continuous"],["النهائي",r.f,60,"final"]])){
    const line=el("div","ap-royal-bar");line.append(el("span","",label),el("strong","",value===null?"—":value+"/"+max));const track=el("div","ap-royal-bar-track"),fill=el("i","");fill.className=kind;fill.style.width=(value===null?0:100*value/max)+"%";track.append(fill);line.append(track);card.append(line);
   }
   card.append(el("p","ap-review-muted","الإتقان: "+(r.mastered==null?"غير متاح":r.mastered?"متقن":"دون الإتقان")));
-  card.append(el("small","ap-review-muted","معلم التقويم: "+(r.ct.join("، ")||"—")),el("small","ap-review-muted","معلم النهائي: "+(r.ft.join("، ")||"—")));table.append(card);
+  if(r.fullMode)card.append(el("small","ap-review-muted","معلم المادة: "+(r.fullTeachers?.join("، ")||"—")));else card.append(el("small","ap-review-muted","معلم التقويم: "+(r.ct.join("، ")||"—")),el("small","ap-review-muted","معلم النهائي: "+(r.ft.join("، ")||"—")));table.append(card);
  }
  host.append(table);
  const remaining=p.keys.filter(k=>!p.done.has(k)).length;
@@ -3807,10 +3811,10 @@ async function royalProfileLoad(){
    if(!Array.isArray(data?.grades)||Number(data?.student?.id)!==p.studentId)throw new Error("invalid student");
    const next=new Map();
    for(const g of data.grades){
-    if(!g.class_name||!g.subject_name||!["continuous","final"].includes(g.kind))continue;
+    if(!g.class_name||!g.subject_name||!["continuous","final","full"].includes(g.kind))continue;
     const key=royalKey(g.class_name,g.subject_name),r=next.get(key)||{subject:g.subject_name,className:g.class_name,c:null,f:null,mastered:null,ct:[],ft:[]};
     const teachers=Array.isArray(g.teacher_names)?g.teacher_names.filter(t=>typeof t==="string"):[];
-    if(g.kind==="continuous"){r.c=royalNumeric(g.score,40);r.ct=teachers;}else{r.f=royalNumeric(g.score,60);r.ft=teachers;r.mastered=r.f===null?null:r.f>=45;}
+    if(g.kind==="full"){r.fullMode=true;r.full=royalNumeric(g.score,100);r.fullTeachers=teachers;}else if(g.kind==="continuous"){r.c=royalNumeric(g.score,40);r.ct=teachers;}else{r.f=royalNumeric(g.score,60);r.ft=teachers;r.mastered=r.f===null?null:r.f>=45;}
     next.set(key,r);
    }
    if(next.size)p.rows=next;p.allLoaded=true;
@@ -3827,7 +3831,7 @@ async function royalProfileLoad(){
     if(!Array.isArray(marks?.rows))throw new Error("invalid marks");
     royalTeacherAccept(key,marks);p.done.add(key);
     const row=marks.rows.find(r=>Number(r.student_id)===p.studentId);
-    if(row)p.rows.set(key,{subject,className,c:royalNumeric(row.continuous_score,40),f:royalNumeric(row.final_score,60),mastered:row.final_mastered,ct:royalNames(marks.sources,"continuous"),ft:royalNames(marks.sources,"final")});
+    if(row)p.rows.set(key,{subject,className,c:royalNumeric(row.continuous_score,40),f:royalNumeric(row.final_score,60),mastered:row.final_mastered,fullMode:(marks.sources||[]).some(s=>s.kind==="full"),full:royalNumeric(row.full_score,100),ct:royalNames(marks.sources,"continuous"),ft:royalNames(marks.sources,"final"),fullTeachers:royalNames(marks.sources,"full")});
    }catch(error){if(current())p.failed++;}
   }
  }
@@ -3836,3 +3840,38 @@ async function royalProfileLoad(){
 $("royalStudentLoad").addEventListener("click",()=>void royalProfileLoad());
 $("royalStudentDialog").addEventListener("close",()=>{if(!$("royalStudentDialog").open)royalProfileReset();});
 $("royalStudentPrint").addEventListener("click",()=>{document.body.classList.add("ap-print-royal-student");try{window.print();}finally{document.body.classList.remove("ap-print-royal-student");}});
+
+
+// Assessment policy management is only enabled after the database capability exists.
+function setupAssessmentControls(data,canManage){
+ const lane=$("componentFullLane"),panel=$("assessmentPolicyControls");
+ if(!lane||!panel)return;
+ const enabled=canManage&&data?.capabilities?.can_view_assessment_unification===true;
+ lane.hidden=panel.hidden=!enabled;
+ if(!enabled)return;
+ const classes=$("assessmentClass"),subjects=$("assessmentSubject");
+ classes.replaceChildren(option("اختر الشعبة",""),...(data.scope?.classes||[]).map(x=>option(x,x)));
+ subjects.replaceChildren(option("اختر المادة",""),...(data.archive?.academic_subjects||[]).filter(x=>x.is_active!==false).map(x=>option(x.name,x.id)));
+ const output=$("assessmentReadinessOutput");
+ const refresh=async()=>{
+  const period=$("academicTerm").value,cls=classes.value;
+  if(!period||!cls){output.textContent="حدد الفترة والشعبة.";return;}
+  output.textContent="جارٍ التحقق…";
+  try{
+   const {readiness}=await academicRequest("assessment_readiness",{period_id:period,class_name:cls});
+   if(period!==$("academicTerm").value||cls!==classes.value)return;
+   output.replaceChildren(el("strong","",readiness.status==="ready_for_review"?"مكتملة للمراجعة — ليست معتمدة رسمياً":"غير مكتملة"));
+   for(const r of readiness.pairs||[])output.append(el("p","",r.subject_name+" • "+(!r.matched?"المادة غير مطابقة للدليل":r.mode==="excluded"?"غير محتسبة":!r.mode?"لم يُحدد نمط التقييم":count(r.complete_count)+" / "+count(r.expected_count)+" طالب")));
+  }catch(error){if(period===$("academicTerm").value&&cls===classes.value)output.textContent=error.message;}
+ };
+ $("assessmentReadiness").onclick=refresh;
+ $("assessmentSavePolicy").onclick=async()=>{
+  const period=$("academicTerm").value,cls=classes.value,subject=subjects.value,mode=$("assessmentMode").value,reason=$("assessmentReason").value.trim();
+  if(!period||!cls||!subject||reason.length<5){output.textContent="حدد الفترة والشعبة والمادة واكتب سبباً واضحاً.";return;}
+  if(!confirm("تأكيد نمط التقييم لهذه المادة والشعبة فقط؟ لن تُحذف أو تُحوّل أي درجة."))return;
+  const button=$("assessmentSavePolicy");button.disabled=true;
+  try{await academicRequest("assessment_configure",{period_id:period,class_name:cls,subject_id:subject,mode,reason});await refresh();}
+  catch(error){output.textContent=error.message;}finally{button.disabled=false;}
+ };
+ classes.onchange=()=>{output.replaceChildren();};
+}
