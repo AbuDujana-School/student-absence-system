@@ -1,0 +1,486 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>تحليل النتائج ونسبة الإتقان — مدرسة أبو دجانة الأنصاري</title>
+  <style>
+    :root {
+      --bg: #f4f7f6;
+      --card: #ffffff;
+      --ink: #0f172a;
+      --muted: #64748b;
+      --line: #e2e8f0;
+      --brand: #0f766e;
+      --brand-dark: #115e59;
+      --brand-soft: #ccfbf1;
+      --accent: #0284c7;
+      --warn: #d97706;
+      --danger: #dc2626;
+      --radius: 16px;
+      --shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Tajawal", "Cairo", "Segoe UI", Tahoma, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.55;
+    }
+    .wrap { max-width: 1240px; margin: 0 auto; padding: 20px; }
+    .hero {
+      background: linear-gradient(135deg, #0f766e 0%, #0e7490 100%);
+      color: #fff;
+      border-radius: 22px;
+      padding: 24px 28px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      box-shadow: var(--shadow);
+    }
+    .hero h1 { margin: 0 0 6px; font-size: 1.55rem; font-weight: 800; }
+    .hero p { margin: 0; opacity: 0.92; font-size: 0.95rem; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .btn {
+      border: 0;
+      border-radius: 12px;
+      padding: 10px 16px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: transform 0.12s ease, opacity 0.12s ease;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn-light { background: #fff; color: var(--brand-dark); }
+    .btn-ghost { background: rgba(255,255,255,0.16); color: #fff; border: 1px solid rgba(255,255,255,0.35); }
+    .btn-brand { background: var(--brand); color: #fff; }
+    .toolbar {
+      margin: 18px 0;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      box-shadow: var(--shadow);
+    }
+    .field label { display: block; font-size: 0.78rem; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
+    .field select, .field input {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 0.9rem;
+      background: #f8fafc;
+      color: var(--ink);
+    }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .kpi {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: var(--shadow);
+      position: relative;
+      overflow: hidden;
+    }
+    .kpi::before {
+      content: "";
+      position: absolute;
+      inset-inline-start: 0;
+      top: 0;
+      bottom: 0;
+      width: 5px;
+      background: var(--bar, var(--brand));
+    }
+    .kpi .lbl { font-size: 0.85rem; color: var(--muted); font-weight: 700; }
+    .kpi .val { font-size: 2rem; font-weight: 800; margin: 4px 0; letter-spacing: -0.5px; }
+    .kpi .sub { font-size: 0.78rem; color: var(--muted); }
+    .badge {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #fff;
+    }
+    .grid2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      box-shadow: var(--shadow);
+    }
+    .card h2 {
+      margin: 0 0 14px;
+      font-size: 1.05rem;
+      font-weight: 800;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .card h2 span { font-size: 0.78rem; color: var(--muted); font-weight: 600; }
+    .bar-row { margin-bottom: 12px; }
+    .bar-head { display: flex; justify-content: space-between; font-size: 0.86rem; font-weight: 700; margin-bottom: 4px; }
+    .track { height: 14px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+    .fill { height: 100%; border-radius: 999px; transition: width 0.35s ease; }
+    .gap-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .donut-wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 22px; }
+    .legend { display: grid; gap: 8px; min-width: 190px; }
+    .legend-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 0.86rem; }
+    .dot { width: 12px; height: 12px; border-radius: 4px; display: inline-block; margin-inline-end: 6px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: right; }
+    th { background: #f8fafc; font-weight: 800; color: var(--muted); font-size: 0.8rem; }
+    tr:last-child td { border-bottom: 0; }
+    .note {
+      margin-top: 12px;
+      padding: 10px 14px;
+      background: #f0fdfa;
+      border: 1px solid #99f6e4;
+      border-radius: 12px;
+      color: #115e59;
+      font-size: 0.82rem;
+    }
+    .cert {
+      border: 3px double var(--brand);
+      border-radius: 18px;
+      padding: 26px;
+      text-align: center;
+      background: linear-gradient(180deg, #ffffff 0%, #f0fdfa 100%);
+    }
+    .cert h3 { margin: 0 0 6px; color: var(--brand-dark); font-size: 1.4rem; }
+    .cert .student { font-size: 1.35rem; font-weight: 800; color: #0f172a; margin: 10px 0; }
+    .hidden { display: none; }
+    @media print {
+      body { background: #fff; }
+      .no-print { display: none !important; }
+      .card, .kpi { box-shadow: none; border-color: #cbd5e1; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="hero">
+      <div>
+        <h1>لوحة تحليل النتائج ونسبة الإتقان (40 + 60)</h1>
+        <p>مدرسة أبو دجانة الأنصاري — سلطنة عُمان (الصفوف 5–12) · حساب الإتقان من الاختبار النهائي فقط (≥ 45 من 60)</p>
+      </div>
+      <div class="actions no-print">
+        <label class="btn btn-light" for="excelInput">📥 رفع ملف Excel / CSV</label>
+        <input id="excelInput" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
+        <button class="btn btn-ghost" id="sampleBtn" type="button">📊 عرض بيانات تجريبية</button>
+        <button class="btn btn-ghost" onclick="window.print()" type="button">🖨️ طباعة / PDF</button>
+      </div>
+    </header>
+
+    <section class="toolbar no-print">
+      <div class="field">
+        <label>المرحلة / الصف</label>
+        <select id="gradeFilter"><option value="">كل المراحل</option></select>
+      </div>
+      <div class="field">
+        <label>الشعبة</label>
+        <select id="sectionFilter"><option value="">كل الشعب</option></select>
+      </div>
+      <div class="field">
+        <label>المادة</label>
+        <select id="subjectFilter"><option value="">كل المواد</option></select>
+      </div>
+      <div class="field">
+        <label>عتبة الإتقان (من 60)</label>
+        <input id="thresholdInput" type="number" min="1" max="60" step="0.5" value="45" />
+      </div>
+    </section>
+
+    <section class="kpis" id="kpiGrid"></section>
+
+    <section class="grid2">
+      <div class="card">
+        <h2>نسبة الإتقان حسب الشعبة والمرحلة <span>من الاختبار النهائي (60)</span></h2>
+        <div id="sectionBars"></div>
+      </div>
+      <div class="card">
+        <h2>توزيع مستويات الطلبة <span>حسب المجموع الكلي (100)</span></h2>
+        <div class="donut-wrap" id="donutArea"></div>
+      </div>
+    </section>
+
+    <section class="grid2">
+      <div class="card">
+        <h2>التقويم المستمر (40) مقابل الاختبار النهائي (60) <span>كشف الفجوات بين التقييمين</span></h2>
+        <div id="gapBars"></div>
+      </div>
+      <div class="card">
+        <h2>ملخص المراحل (الإتقان المُجمّع) <span>مجموع المتقنين ÷ مجموع الممتحنين</span></h2>
+        <div style="overflow-x:auto">
+          <table>
+            <thead><tr><th>المرحلة</th><th>ممتحنون</th><th>متقنون (≥45)</th><th>نسبة الإتقان</th><th>الحكم</th></tr></thead>
+            <tbody id="gradeTable"></tbody>
+          </table>
+        </div>
+        <div class="note" id="denomNote"></div>
+      </div>
+    </section>
+
+    <section class="grid2">
+      <div class="card">
+        <h2>الطلبة المجيدون <span>المجموع ≥ 90 أو النهائي ≥ 54</span></h2>
+        <div style="overflow-x:auto">
+          <table>
+            <thead><tr><th>الطالب</th><th>الشعبة</th><th>المادة</th><th>المستمر</th><th>النهائي</th><th>المجموع</th><th>شهادة</th></tr></thead>
+            <tbody id="toppersTable"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <h2>معاينة شهادة التقدير <span>جاهزة للطباعة العربية (RTL)</span></h2>
+        <div class="cert" id="certBox">
+          <div style="font-size:.85rem;color:#0f766e;font-weight:700">سلطنة عُمان · وزارة التربية والتعليم</div>
+          <h3>شهادة شكر وتقدير</h3>
+          <p style="margin:4px 0;color:#475569">تُمنح إدارة مدرسة أبو دجانة الأنصاري هذه الشهادة للطالب المجيد</p>
+          <div class="student" id="certName">—</div>
+          <p id="certMeta" style="margin:0;color:#334155;font-weight:600">اختر طالباً من قائمة المجيدين لمعاينة الشهادة</p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="./vendor/xlsx.full.min.js"></script>
+  <script>
+    const ABSENCE = new Set(["","-","—","–","غ","غائب","غياب","معفى","إعفاء","اعفاء","مؤجل","منقطع","منسحب","abs","absent","excused","n/a","na"]);
+    const BANDS = [
+      { min: 70, label: "متميز", color: "#0f766e" },
+      { min: 60, label: "جيد", color: "#0284c7" },
+      { min: 50, label: "ملائم", color: "#d97706" },
+      { min: 40, label: "غير ملائم", color: "#ea580c" },
+      { min: 0, label: "تدخل", color: "#dc2626" },
+    ];
+    const SAMPLE = [
+      { grade:"التاسع", section:"التاسع أول", subject:"الرياضيات", teacher:"أ. أحمد", student:"محمد سالم الحارثي", continuous:38, final:55 },
+      { grade:"التاسع", section:"التاسع أول", subject:"الرياضيات", teacher:"أ. أحمد", student:"خالد سعيد المعمري", continuous:36, final:48 },
+      { grade:"التاسع", section:"التاسع أول", subject:"الرياضيات", teacher:"أ. أحمد", student:"علي ناصر البلوشي", continuous:34, final:46 },
+      { grade:"التاسع", section:"التاسع أول", subject:"الرياضيات", teacher:"أ. أحمد", student:"راشد حمد الكندي", continuous:30, final:40 },
+      { grade:"التاسع", section:"التاسع أول", subject:"الرياضيات", teacher:"أ. أحمد", student:"يوسف مبارك السعدي", continuous:32, final:"غائب" },
+      { grade:"التاسع", section:"التاسع ثاني", subject:"الرياضيات", teacher:"أ. سالم", student:"عمر خلفان الرواحي", continuous:37, final:56 },
+      { grade:"التاسع", section:"التاسع ثاني", subject:"الرياضيات", teacher:"أ. سالم", student:"سلطان سيف الشحي", continuous:33, final:45 },
+      { grade:"التاسع", section:"التاسع ثاني", subject:"الرياضيات", teacher:"أ. سالم", student:"هيثم بدر السيابي", continuous:29, final:36 },
+      { grade:"التاسع", section:"التاسع ثاني", subject:"الرياضيات", teacher:"أ. سالم", student:"مازن ناصر الحبسي", continuous:26, final:30 },
+      { grade:"العاشر", section:"العاشر أول", subject:"العلوم", teacher:"أ. ناصر", student:"سعيد وليد المزروعي", continuous:39, final:57 },
+      { grade:"العاشر", section:"العاشر أول", subject:"العلوم", teacher:"أ. ناصر", student:"بدر علي الشكيلي", continuous:35, final:50 },
+      { grade:"العاشر", section:"العاشر أول", subject:"العلوم", teacher:"أ. ناصر", student:"فيصل حمد العبري", continuous:31, final:44 },
+      { grade:"العاشر", section:"العاشر أول", subject:"اللغة العربية", teacher:"أ. سعيد", student:"تركي صالح الغافري", continuous:38, final:52 },
+      { grade:"العاشر", section:"العاشر أول", subject:"اللغة العربية", teacher:"أ. سعيد", student:"عبدالله ماجد الزدجالي", continuous:34, final:47 },
+      { grade:"الحادي عشر", section:"الحادي عشر أول", subject:"الفيزياء", teacher:"أ. حمد", student:"يزن خالد النبهاني", continuous:39, final:58 },
+      { grade:"الحادي عشر", section:"الحادي عشر أول", subject:"الفيزياء", teacher:"أ. حمد", student:"مؤيد سيف الخروصي", continuous:28, final:34 },
+      { grade:"الحادي عشر", section:"الحادي عشر أول", subject:"الفيزياء", teacher:"أ. حمد", student:"أنس راشد العامري", continuous:32, final:41 },
+    ];
+
+    let allRows = SAMPLE.slice();
+    const normNum = (v) => String(v ?? "").replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 1632)).replace(/٫/g, ".").trim();
+    function parseScore(v, max) {
+      if (v === null || v === undefined) return null;
+      if (typeof v === "number") return Number.isFinite(v) && v >= 0 && v <= max ? v : null;
+      const t = normNum(v);
+      if (ABSENCE.has(t.toLowerCase())) return null;
+      const n = Number(t);
+      return Number.isFinite(n) && n >= 0 && n <= max ? n : null;
+    }
+    const bandOf = (pct) => pct === null ? { label: "لا توجد بيانات", color: "#64748b" } : BANDS.find(b => pct >= b.min) || BANDS[4];
+    const r2 = (n) => Math.round(n * 100) / 100;
+
+    function calc(rows, minFinal) {
+      let tested = 0, excluded = 0, mastered = 0, passed = 0, cSum = 0, cCnt = 0, fSum = 0, tSum = 0, tCnt = 0;
+      const tiers = [0,0,0,0,0];
+      rows.forEach(r => {
+        const c = parseScore(r.continuous, 40);
+        const f = parseScore(r.final, 60);
+        if (c !== null) { cSum += c; cCnt++; }
+        if (f === null) { excluded++; return; }
+        tested++; fSum += f;
+        if (f >= minFinal) mastered++;
+        if (c !== null) {
+          const tot = c + f; tSum += tot; tCnt++;
+          if (tot >= 50) passed++;
+          if (tot >= 90) tiers[0]++;
+          else if (tot >= 80) tiers[1]++;
+          else if (tot >= 65) tiers[2]++;
+          else if (tot >= 50) tiers[3]++;
+          else tiers[4]++;
+        }
+      });
+      const masteryPct = tested ? r2(mastered / tested * 100) : null;
+      return {
+        tested, excluded, mastered, masteryPct,
+        band: bandOf(masteryPct),
+        passPct: tCnt ? r2(passed / tCnt * 100) : null,
+        avgTotal: tCnt ? r2(tSum / tCnt) : null,
+        avgCPct: cCnt ? r2((cSum / cCnt) / 40 * 100) : 0,
+        avgFPct: tested ? r2((fSum / tested) / 60 * 100) : 0,
+        tiers,
+      };
+    }
+
+    function fillFilters() {
+      const fill = (id, key, allLabel) => {
+        const sel = document.getElementById(id);
+        const prev = sel.value;
+        const vals = [...new Set(allRows.map(r => r[key]).filter(Boolean))];
+        sel.innerHTML = `<option value="">${allLabel}</option>` + vals.map(v => `<option value="${v}">${v}</option>`).join("");
+        if (vals.includes(prev)) sel.value = prev;
+      };
+      fill("gradeFilter", "grade", "كل المراحل");
+      fill("sectionFilter", "section", "كل الشعب");
+      fill("subjectFilter", "subject", "كل المواد");
+    }
+
+    function group(rows, key) {
+      const m = new Map();
+      rows.forEach(r => { const k = r[key] || "غير محدد"; if (!m.has(k)) m.set(k, []); m.get(k).push(r); });
+      return [...m.entries()];
+    }
+
+    function render() {
+      const g = document.getElementById("gradeFilter").value;
+      const s = document.getElementById("sectionFilter").value;
+      const sub = document.getElementById("subjectFilter").value;
+      const minFinal = Math.max(1, Math.min(60, Number(document.getElementById("thresholdInput").value) || 45));
+      const rows = allRows.filter(r => (!g || r.grade === g) && (!s || r.section === s) && (!sub || r.subject === sub));
+      const school = calc(rows, minFinal);
+      const toppers = rows.filter(r => {
+        const c = parseScore(r.continuous, 40), f = parseScore(r.final, 60);
+        return (f !== null && f >= 54) || (c !== null && f !== null && c + f >= 90);
+      });
+
+      document.getElementById("kpiGrid").innerHTML = `
+        <div class="kpi" style="--bar:${school.band.color}">
+          <div class="lbl">نسبة الإتقان (النهائي ≥ ${minFinal}/60)</div>
+          <div class="val">${school.masteryPct ?? "—"}%</div>
+          <div class="sub"><span class="badge" style="background:${school.band.color}">${school.band.label}</span> · ${school.mastered} من ${school.tested} ممتحن</div>
+        </div>
+        <div class="kpi" style="--bar:#0284c7">
+          <div class="lbl">نسبة النجاح (المجموع ≥ 50/100)</div>
+          <div class="val">${school.passPct ?? "—"}%</div>
+          <div class="sub">منفصلة عن نسبة الإتقان</div>
+        </div>
+        <div class="kpi" style="--bar:#0f766e">
+          <div class="lbl">المتوسط العام (من 100)</div>
+          <div class="val">${school.avgTotal ?? "—"}</div>
+          <div class="sub">مستبعد: ${school.excluded} غياب/رمز نصي</div>
+        </div>
+        <div class="kpi" style="--bar:#d97706">
+          <div class="lbl">عدد المجيدين</div>
+          <div class="val">${toppers.length}</div>
+          <div class="sub">المجموع ≥ 90 أو النهائي ≥ 54</div>
+        </div>`;
+
+      document.getElementById("sectionBars").innerHTML = group(rows, "section").map(([sec, list]) => {
+        const m = calc(list, minFinal);
+        return `<div class="bar-row">
+          <div class="bar-head"><span>${sec}</span><span>${m.masteryPct ?? 0}% (${m.mastered}/${m.tested}) · ${m.band.label}</span></div>
+          <div class="track"><div class="fill" style="width:${m.masteryPct ?? 0}%;background:${m.band.color}"></div></div>
+        </div>`;
+      }).join("") || "<p style='color:#64748b'>لا توجد بيانات مطابقة.</p>";
+
+      document.getElementById("gapBars").innerHTML = group(rows, "subject").map(([subj, list]) => {
+        const m = calc(list, minFinal);
+        const gap = r2(m.avgCPct - m.avgFPct);
+        return `<div class="bar-row">
+          <div class="bar-head"><span>${subj}</span><span>المستمر ${m.avgCPct}% · النهائي ${m.avgFPct}% (فجوة ${gap > 0 ? "+" : ""}${gap}%)</span></div>
+          <div class="gap-pair">
+            <div class="track"><div class="fill" style="width:${m.avgCPct}%;background:#0284c7"></div></div>
+            <div class="track"><div class="fill" style="width:${m.avgFPct}%;background:#0f766e"></div></div>
+          </div>
+        </div>`;
+      }).join("") || "<p style='color:#64748b'>لا توجد بيانات مطابقة.</p>";
+
+      const tierMeta = [
+        ["متميز (90–100)", "#0f766e"], ["جيد جداً (80–89)", "#0284c7"],
+        ["جيد (65–79)", "#2563eb"], ["مقبول (50–64)", "#d97706"], ["بحاجة لدعم (<50)", "#dc2626"],
+      ];
+      const totalT = school.tiers.reduce((a, b) => a + b, 0) || 1;
+      let acc = 0;
+      const stops = school.tiers.map((c, i) => {
+        const start = (acc / totalT) * 100; acc += c; const end = (acc / totalT) * 100;
+        return `${tierMeta[i][1]} ${start.toFixed(1)}% ${end.toFixed(1)}%`;
+      }).join(", ");
+      document.getElementById("donutArea").innerHTML = `
+        <div style="width:168px;height:168px;border-radius:50%;background:conic-gradient(${stops});display:grid;place-items:center">
+          <div style="width:104px;height:104px;border-radius:50%;background:#fff;display:grid;place-items:center;text-align:center">
+            <div><strong style="font-size:1.3rem">${school.tested}</strong><div style="font-size:.72rem;color:#64748b">طالب ممتحن</div></div>
+          </div>
+        </div>
+        <div class="legend">${tierMeta.map((m, i) => `<div class="legend-item"><span><i class="dot" style="background:${m[1]}"></i>${m[0]}</span><strong>${school.tiers[i]}</strong></div>`).join("")}</div>`;
+
+      document.getElementById("gradeTable").innerHTML = group(rows, "grade").map(([gr, list]) => {
+        const m = calc(list, minFinal);
+        return `<tr><td><strong>${gr}</strong></td><td>${m.tested}</td><td>${m.mastered}</td><td>${m.masteryPct ?? "—"}%</td><td><span class="badge" style="background:${m.band.color}">${m.band.label}</span></td></tr>`;
+      }).join("");
+      document.getElementById("denomNote").textContent = `المقام المعتمد: ${school.tested} طالب ممتحن فعلياً (استُبعد ${school.excluded} غياب/رمز نصي حتى لا يُحسب صفراً).`;
+
+      document.getElementById("toppersTable").innerHTML = toppers.map((r, idx) => {
+        const c = parseScore(r.continuous, 40) ?? 0, f = parseScore(r.final, 60) ?? 0;
+        return `<tr><td><strong>${r.student}</strong></td><td>${r.section}</td><td>${r.subject}</td><td>${c}</td><td>${f}</td><td><strong>${r2(c + f)}</strong></td><td><button class="btn btn-brand" style="padding:4px 10px;font-size:.75rem" onclick="showCert(${idx})">عرض</button></td></tr>`;
+      }).join("") || `<tr><td colspan="7" style="text-align:center;color:#64748b">لا يوجد طلاب مجيدون ضمن الفلتر الحالي.</td></tr>`;
+      window._toppers = toppers;
+    }
+
+    window.showCert = (i) => {
+      const r = (window._toppers || [])[i];
+      if (!r) return;
+      document.getElementById("certName").textContent = r.student;
+      document.getElementById("certMeta").textContent = `لتفوقه في مادة ${r.subject} — ${r.section} (الاختبار النهائي: ${r.final}/60 · المجموع: ${(parseScore(r.continuous,40)||0)+(parseScore(r.final,60)||0)}/100)`;
+    };
+
+    function pick(obj, keys) {
+      for (const k of keys) if (obj[k] !== undefined && obj[k] !== "") return obj[k];
+      return "";
+    }
+
+    document.getElementById("excelInput").addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      if (typeof XLSX === "undefined") { alert("مكتبة SheetJS (vendor/xlsx.full.min.js) غير محملة في المعاينة السريعة. شغّل الصفحة من داخل المشروع أو على Cloudflare Pages لقراءة ملفات Excel."); return; }
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(buf, { type: "array" });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const raw = XLSX.utils.sheet_to_json(ws, { defval: "" });
+      const mapped = raw.map(r => ({
+        grade: String(pick(r, ["المرحلة","الصف","grade","Grade"]) || "غير محدد").trim(),
+        section: String(pick(r, ["الشعبة","الصف الدراسي","section","class_name","Class"]) || "غير محدد").trim(),
+        subject: String(pick(r, ["المادة","subject","Subject"]) || "غير محدد").trim(),
+        teacher: String(pick(r, ["المعلم","teacher","Teacher"]) || "").trim(),
+        student: String(pick(r, ["اسم الطالب","الطالب","student","student_name","Name"]) || "").trim(),
+        continuous: pick(r, ["التقويم المستمر","المستمر","continuous","Continuous","40"]),
+        final: pick(r, ["الاختبار النهائي","النهائي","final","Final","60"]),
+      })).filter(r => r.student);
+      if (mapped.length) { allRows = mapped; fillFilters(); render(); }
+    });
+
+    document.getElementById("sampleBtn").addEventListener("click", () => { allRows = SAMPLE.slice(); fillFilters(); render(); });
+    ["gradeFilter","sectionFilter","subjectFilter","thresholdInput"].forEach(id => document.getElementById(id).addEventListener("input", render));
+
+    fillFilters();
+    render();
+  </script>
+</body>
+</html>
