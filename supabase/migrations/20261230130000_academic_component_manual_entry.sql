@@ -312,7 +312,7 @@ create table academic_performance.academic_component_entry_batches (
  kind text not null check(kind in ('continuous','final')),
  batch_number integer not null check(batch_number>0),
  batch_label text not null check(length(btrim(batch_label)) between 1 and 120),
- batch_sha256 text not null check(batch_sha256 ~ '^[a-f0-9]{64}),
+ batch_sha256 text not null check(batch_sha256 ~ '^[a-f0-9]{64}$'),
  teacher_id bigint not null references public.teachers(id),
  teacher_binding_source text not null check(teacher_binding_source in ('timetable','manual')),
  rows_count integer not null check(rows_count between 1 and 1000),
@@ -342,7 +342,7 @@ grant select,insert on academic_performance.academic_component_entry_batch_score
 create function public.academic_component_manual_save(
  p_period uuid,p_class text,p_subject uuid,p_kind text,p_teacher_id bigint,
  p_rows jsonb,p_batch_label text,p_actor text,p_sha text
-) returns jsonb language plpgsql security invoker set search_path=pg_catalog as $
+) returns jsonb language plpgsql security invoker set search_path=pg_catalog as $fn$
 declare
  v_period academic_performance.academic_periods%rowtype;
  v_subject academic_performance.academic_subjects%rowtype;
@@ -368,15 +368,15 @@ begin
     or jsonb_array_length(p_rows) not between 1 and 1000
     or nullif(btrim(p_actor),'') is null
     or length(btrim(coalesce(p_batch_label,''))) not between 1 and 120
-    or coalesce(p_sha,'') !~ '^[a-f0-9]{64} then
+    or coalesce(p_sha,'') !~ '^[a-f0-9]{64}$' then
   raise exception 'ACADEMIC_COMPONENT_MANUAL_INVALID';
  end if;
  v_max:=case when p_kind='continuous' then 40 else 60 end;
  if exists(
   select 1 from jsonb_array_elements(p_rows) r
   where jsonb_typeof(r) is distinct from 'object'
-    or coalesce(r->>'student_id','') !~ '^[0-9]+
-    or coalesce(r->>'score','') !~ '^[0-9]+([.][0-9]+)?
+    or coalesce(r->>'student_id','') !~ '^[0-9]+$'
+    or coalesce(r->>'score','') !~ '^[0-9]+([.][0-9]+)?$'
     or length(btrim(coalesce(r->>'source_name',''))) not between 1 and 240
  ) then raise exception 'ACADEMIC_COMPONENT_MANUAL_ROW_INVALID'; end if;
  select * into v_period from academic_performance.academic_periods where id=p_period for update;
@@ -482,7 +482,7 @@ begin
  return jsonb_build_object('batch_id',v_batch_id,'version_id',v_version_id,
   'batch_number',v_batch_number,'rows_count',v_row_count,
   'teacher_binding_source',v_teacher_binding,'idempotent',false);
-end $;
+end $fn$;
 revoke all on function public.academic_component_manual_save(uuid,text,uuid,text,bigint,jsonb,text,text,text) from public,anon,authenticated;
 grant execute on function public.academic_component_manual_save(uuid,text,uuid,text,bigint,jsonb,text,text,text) to service_role;
 

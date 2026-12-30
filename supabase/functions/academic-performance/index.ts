@@ -369,7 +369,7 @@ async function handle(req:Request):Promise<Response>{
    if(!principal.isGeneralAdmin)return reply(403,{error:"إدخال الدرجات اليدوي متاح لمدير النظام العام فقط."});
    const periodId=String(body.period_id||""),className=String(body.class_name||"").trim(),subjectId=String(body.subject_id||"");
    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(periodId)||
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(subjectId)||!className)
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(subjectId)||!className||!["continuous","final"].includes(String(body.kind||"continuous")))
     return reply(400,{error:"حدد الفترة والشعبة والمادة قبل تحميل سجل الطلاب."});
    const {data:period,error:periodError}=await db.schema("academic_performance").from("academic_periods")
     .select("id,academic_year_id,ends_on,status").eq("id",periodId).maybeSingle();
@@ -406,8 +406,8 @@ async function handle(req:Request):Promise<Response>{
     if(versionError)throw versionError;
     timetableVersionId=Array.isArray(versions)&&versions[0]?.id?String(versions[0].id):null;
    }
-   const normalize=(value:string)=>String(value||"").normalize("NFKC").replace(/[ـ\\u064B-\\u065F\\u0670]/g,"")
-    .replace(/[\\u200E\\u200F\\u202A-\\u202E]/g,"").replace(/\\s+/g," ").trim().toLocaleLowerCase("ar");
+   const normalize=(value:string)=>String(value||"").normalize("NFKC").replace(/[ـ\u064B-\u065F\u0670]/g,"")
+    .replace(/[\u200E\u200F\u202A-\u202E]/g,"").replace(/\s+/g," ").trim().toLocaleLowerCase("ar");
    const acceptedSubjects=new Set([subject.name,...(Array.isArray(subject.aliases)?subject.aliases:[])].map(normalize));
    let cells:any[]=[];
    if(timetableVersionId){
@@ -466,7 +466,7 @@ async function handle(req:Request):Promise<Response>{
    const seen=new Set<string>();
    const rows:any[]=[];
    for(const source of body.rows){
-    const studentId=Number(source?.student_id),score=Number(source?.score),sourceName=String(source?.source_name||"").normalize("NFKC").replace(/\\s+/g," ").trim();
+    const studentId=Number(source?.student_id),score=Number(source?.score),sourceName=String(source?.source_name||"").normalize("NFKC").replace(/\s+/g," ").trim();
     if(!Number.isSafeInteger(studentId)||studentId<1||!sourceName||sourceName.length>240||
        !Number.isFinite(score)||score<0||score>maxScore||seen.has(String(studentId)))
      return reply(400,{error:"يوجد طالب غير مربوط أو درجة خارج الحد أو تكرار في الصفوف. راجع الربط والدرجات."});

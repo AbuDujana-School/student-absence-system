@@ -1,4 +1,4 @@
-import { normalizeManualScoreRows, chooseManualTeacher, sortManualStudents } from "./component-manual-entry-core.mjs";
+import { normalizeManualScoreRows, chooseManualTeacher, resolveManualStudentLink, sortManualStudents } from "./component-manual-entry-core.mjs";
 const byId=id=>document.getElementById(id);
 const create=(tag,cls,text)=>{const node=document.createElement(tag);if(cls)node.className=cls;if(text!==undefined)node.textContent=text;return node;};
 const uuidLike=value=>typeof value==="string"&&/^[0-9a-f-]{36}$/i.test(value);
@@ -70,7 +70,14 @@ export function initManualComponentEntry({apiRequest,getBootstrap,sortClasses}){
   const tr=create("tr","ap-manual-score-row");tr.dataset.dirty=isExisting?"0":"1";
   const sourceCell=create("td"),source=create("input","ap-manual-source-name");
   source.type="text";source.maxLength=240;source.placeholder="اسم الطالب كما ورد في المصدر";source.value=student?.student_name||"";
-  source.addEventListener("input",()=>{tr.dataset.dirty="1";updateSaveState();});
+  source.addEventListener("input",()=>{
+   tr.dataset.dirty="1";
+   if(!studentSelect.value){
+    try{const matched=resolveManualStudentLink(source.value,context.students);studentSelect.value=String(matched.studentId);}
+    catch(error){/* ambiguous or unknown names remain unlinked until a manual choice */}
+   }
+   updateSaveState();
+  });
   sourceCell.append(source);
   const studentCell=create("td"),studentSelect=makeStudentOptions(student?.id);
   studentSelect.addEventListener("change",()=>{tr.dataset.dirty="1";updateSaveState();});
