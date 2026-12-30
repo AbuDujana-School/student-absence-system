@@ -2147,15 +2147,25 @@ function drawCertificateToCanvas(stu, rankLabel, dateText) {
 }
 function formatIsoDateAr(v){if(!v)return "";const p=String(v).split("-").map(Number);return new Date(p[0],p[1]-1,p[2]).toLocaleDateString("ar-OM",{day:"numeric",month:"long",year:"numeric"});}
 function rankWord(rank){return ({1:"المركز الأول",2:"المركز الثاني",3:"المركز الثالث",4:"المركز الرابع",5:"المركز الخامس",6:"المركز السادس",7:"المركز السابع",8:"المركز الثامن",9:"المركز التاسع",10:"المركز العاشر"})[Number(rank)]||("المركز "+count(Number(rank)||0));}
+function certificateClassLabel(value,grade){
+ const raw=String(value??"").trim();
+ const parts=raw.split(/[\/／]/).map(part=>part.trim()).filter(Boolean);
+ const gradeNumber=Number(grade),gradeText=String(gradeNumber);
+ if(parts.length===2&&Number.isFinite(gradeNumber)){
+  const gradeIndex=parts.findIndex(part=>Number(part)===gradeNumber);
+  if(gradeIndex>=0)return gradeText+"\\"+parts[1-gradeIndex];
+ }
+ return raw.replace(/[\/／]/g,"\\");
+}
 function renderCertificate(detail,row){
- const grade=Number($("topperGrade").value),rank=rankWord(row.originalRank);
+ const grade=Number($("topperGrade").value),rank=rankWord(row.originalRank),certificateClass=certificateClassLabel(detail.class_name,grade);
  $("cName").textContent=String(detail.student_name);
  const line=$("cGrade");line.replaceChildren(document.createTextNode("المقيد بالصف "+gradeLabel(grade)+" — الشعبة "));
- const classCode=document.createElement("bdi");classCode.dir="ltr";classCode.textContent=String(detail.class_name);line.append(classCode);
+ const classCode=document.createElement("bdi");classCode.dir="ltr";classCode.textContent=certificateClass;line.append(classCode);
  $("cRank").textContent=rank;$("cMedRank").textContent=rank;$("certMinistryTxt").textContent=state.certConfig.ministry;$("certSchoolTxt").textContent=state.certConfig.school;$("certPrincipalTxt").textContent=state.certConfig.principal;
  $("certificatePeriodLabel").textContent=gradeTopperPeriodLabel();const date=state.printDateISO?"تحريراً في "+formatIsoDateAr(state.printDateISO):"";$("cDate").textContent=date;$("cDate").hidden=!date;
  $("certificateRank").textContent=count(detail.rank);$("certificateStudentName").textContent=String(detail.student_name);
- $("certificateClassName").replaceChildren(document.createTextNode("الصف "+gradeLabel(grade)+" — "));const bdi=document.createElement("bdi");bdi.dir="ltr";bdi.textContent=String(detail.class_name);$("certificateClassName").append(bdi);
+ $("certificateClassName").replaceChildren(document.createTextNode("الصف "+gradeLabel(grade)+" — "));const bdi=document.createElement("bdi");bdi.dir="ltr";bdi.textContent=certificateClass;$("certificateClassName").append(bdi);
  $("certificateTotalScore").textContent=detail.total_score==null?"—":count(detail.total_score);$("certificateMaxScore").textContent=detail.max_total_score==null?"—":count(detail.max_total_score);$("certificatePercentage").textContent=detail.percentage==null?"—":Number(detail.percentage).toFixed(2)+"%";
  const tbody=$("certificateSubjects");tbody.replaceChildren();for(const [i,s] of (detail.subjects||[]).entries()){const tr=document.createElement("tr");tr.append(el("td","",count(i+1)),el("td","",s.subject_name||"—"),el("td","",s.score==null?"—":count(s.score)),el("td","",s.max_score==null?"—":count(s.max_score)),el("td","",s.grade_label||"—"));tbody.append(tr);}
  $("certificateFootnote").textContent="احتُسب المجموع من الدرجات النهائية للمواد والشعب المعتمدة فقط. لا تدخل النتائج الناقصة في الترتيب.";
