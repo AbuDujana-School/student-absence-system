@@ -859,6 +859,8 @@ test("General Admin command center unlocks full academic management only in embe
  await page.goto(origin+"/academic-performance/academic-performance.html?mode=admin&embed=1");
  await expect(page.locator("#importWorkspace")).toBeVisible();
  await expect(page.locator("#academicFilesPanel")).toBeVisible();
+ await expect(page.locator("#componentArchivePanel")).toBeHidden();
+ await expect(page.locator("#finalMasteryPanel")).toBeHidden();
  await expect(page.locator("#gradeScalePanel")).toBeVisible();
  await expect(page.locator("#academicSubjectsPanel")).toBeVisible();
  await expect(page.locator("#planDraftForm")).toBeVisible();
@@ -1611,4 +1613,35 @@ test("official import workspace previews a genuine BIFF8 pair without saving par
  await expect(page.locator("#portalPairPreview")).toBeHidden();
  await expect(page.locator("#processFiles")).toBeDisabled();
  await expect(page.locator("#stageFiles")).toBeDisabled();
+});
+
+test("final exam mastery is on demand and read only within the existing analytics workspace",async({page})=>{
+ const token="c".repeat(64),period="11111111-1111-4111-8111-111111111111";
+ const calls=[];
+ await page.addInitScript(value=>sessionStorage.setItem("abuDujana_appSession",value),token);
+ await page.route("**/functions/v1/academic-performance",async route=>{
+  if(route.request().method()==="OPTIONS"){await route.fulfill({status:204,headers:{"access-control-allow-origin":"*","access-control-allow-methods":"POST, OPTIONS","access-control-allow-headers":"authorization, apikey, content-type"}});return;}
+  const body=route.request().postDataJSON();calls.push(body);
+  const data=body.action==="bootstrap"?{
+   principal:{type:"teacher",name:"معلم تجريبي",is_general_admin:false},
+   capabilities:{can_view:true,can_view_component_mastery:true,can_manage_component_archive:false,can_import:false},
+   scope:{classes:["1/9"],subjects:["اللغة العربية"],class_subjects:["1/9\u001fاللغة العربية"]},
+   archive:{academic_years:[{id:"year",label:"2026/2027",status:"active"}],
+    academic_periods:[{id:period,academic_year_id:"year",term_code:"first",status:"active"}],
+    academic_subjects:[{id:"ar",name:"اللغة العربية",aliases:[],is_active:true}],school_classes:[{name:"1/9"}]}
+  }:body.action==="component_mastery"?{mastery:{tested_count:2,mastered_count:1,mastery_pct:50,
+   groups:[{class_name:"1/9",subject_name:"اللغة العربية",tested_count:2,mastered_count:1,mastery_pct:50}]}}:{};
+  await route.fulfill({status:200,headers:{"access-control-allow-origin":"*","content-type":"application/json"},body:JSON.stringify(data)});
+ });
+ await page.goto(origin+"/academic-performance/academic-performance.html");
+ await expect(page.locator("#finalMasteryPanel")).toBeVisible();
+ await expect(page.locator("#componentArchivePanel")).toBeHidden();
+ expect(calls.map(c=>c.action)).toEqual(["bootstrap"]);
+ await page.locator("#analyticsClass").selectOption("1/9");
+ await page.locator("#loadFinalMastery").click();
+ await expect(page.locator("#finalMasteryStatus")).toContainText("50%");
+ await expect(page.locator("#finalMasteryResults")).toContainText("اللغة العربية");
+ expect(calls.filter(c=>c.action==="component_mastery")).toEqual([{action:"component_mastery",period_id:period,class_name:"1/9"}]);
+ await page.locator("#analyticsClass").selectOption("");
+ await expect(page.locator("#finalMasteryResults")).toBeEmpty();
 });

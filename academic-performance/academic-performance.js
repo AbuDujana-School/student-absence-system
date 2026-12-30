@@ -270,7 +270,8 @@ function applyLiveBootstrap(data){
  for(const [id,visible] of Object.entries(navVisibility)){const link=$(id);if(link)link.hidden=!visible;}
  $("importWorkspace").hidden=!canManage;
  $("academicFilesPanel").hidden=!canManage;
- $("componentArchivePanel").hidden=!canManage;
+ $("componentArchivePanel").hidden=!canManage||data?.capabilities?.can_manage_component_archive!==true;
+ $("finalMasteryPanel").hidden=!canView||data?.capabilities?.can_view_component_mastery!==true;
  $("processingPanel").hidden=!canManage;
  $("resultsPanel").hidden=!canManage;
  $("importsPanel").hidden=!canManage;
@@ -3165,7 +3166,7 @@ function componentLock(value){
  $("componentSave").disabled=value||!componentDrafts.length;
 }
 $("componentRead").addEventListener("click",async()=>{
- if(componentBusy||!canManageAcademicWorkspace())return;
+ if(componentBusy||!canManageAcademicWorkspace()||liveBootstrap?.capabilities?.can_manage_component_archive!==true)return;
  componentReset();
  const period=$("academicTerm").value;
  const files=componentIds.flatMap((id,index)=>Array.from($(id).files||[]).map(file=>({file,kind:index?"final":"continuous"})));
@@ -3195,7 +3196,7 @@ $("componentRead").addEventListener("click",async()=>{
 });
 async function refreshComponentArchive(){
  const period=$("academicTerm").value;
- if(!period||!canManageAcademicWorkspace())return;
+ if(!period||!canManageAcademicWorkspace()||liveBootstrap?.capabilities?.can_manage_component_archive!==true)return;
  const host=$("componentArchive");host.replaceChildren();
  const data=await academicRequest("component_list",{period_id:period});
  if(period!==$("academicTerm").value)return;
@@ -3226,7 +3227,7 @@ $("componentRefresh").addEventListener("click",async()=>{
  try{await refreshComponentArchive();}catch(error){$("componentStatus").textContent=error.message;}finally{componentLock(false);}
 });
 $("componentSave").addEventListener("click",async()=>{
- if(componentBusy||!canManageAcademicWorkspace()||!componentDrafts.length||componentPeriod!==$("academicTerm").value)return;
+ if(componentBusy||!canManageAcademicWorkspace()||liveBootstrap?.capabilities?.can_manage_component_archive!==true||!componentDrafts.length||componentPeriod!==$("academicTerm").value)return;
  if(!confirm("حفظ الكشوف المصنفة لهذه الفترة؟ لن يُستبدل أي كشف موجود تلقائياً."))return;
  componentLock(true);let saved=0;const drafts=[...componentDrafts],period=componentPeriod;
  try{
@@ -3241,4 +3242,37 @@ $("componentSave").addEventListener("click",async()=>{
   $("componentStatus").textContent="تم قبول "+saved+" من "+drafts.length+" كشوف. راجع أي كشف لم يُحفظ.";
   await refreshComponentArchive();
  }catch(error){$("componentStatus").textContent=error.message;}finally{componentDrafts=[];componentLock(false);}
+});
+
+
+// Separate on-demand aggregate; no additional request during bootstrap or existing analytics.
+let masteryRequestSerial=0;
+function clearFinalMastery(){
+ masteryRequestSerial++;
+ $("finalMasteryResults").replaceChildren();
+ $("finalMasteryStatus").textContent="";
+ $("loadFinalMastery").disabled=false;
+}
+for(const id of ["academicTerm","analyticsClass"])$(id).addEventListener("change",clearFinalMastery);
+$("loadFinalMastery").addEventListener("click",async()=>{
+ if(liveBootstrap?.capabilities?.can_view_component_mastery!==true)return;
+ const serial=++masteryRequestSerial,period=$("academicTerm").value,className=$("analyticsClass").value;
+ if(!period)return;
+ $("loadFinalMastery").disabled=true;
+ $("finalMasteryResults").replaceChildren();
+ $("finalMasteryStatus").textContent="جارٍ تحميل بيانات الاختبار النهائي...";
+ try{
+  const data=await academicRequest("component_mastery",{period_id:period,class_name:className||null});
+  if(serial!==masteryRequestSerial||period!==$("academicTerm").value||className!==$("analyticsClass").value)return;
+  const mastery=data.mastery;
+  if(!mastery?.tested_count){$("finalMasteryStatus").textContent="لا توجد درجات اختبار نهائي محفوظة في النطاق المحدد.";return;}
+  $("finalMasteryStatus").textContent="نسبة الإتقان في الاختبار النهائي: "+mastery.mastery_pct+"% ("+mastery.mastered_count+"/"+mastery.tested_count+")";
+  const host=$("finalMasteryResults");
+  for(const group of mastery.groups||[]){
+   const row=el("div","ap-sheet");
+   row.append(el("strong","",group.class_name+" • "+group.subject_name),el("span","",group.mastery_pct+"% • "+group.mastered_count+"/"+group.tested_count));
+   host.append(row);
+  }
+ }catch(error){if(serial===masteryRequestSerial)$("finalMasteryStatus").textContent=error.message;}
+ finally{if(serial===masteryRequestSerial)$("loadFinalMastery").disabled=false;}
 });

@@ -8,6 +8,7 @@ create table academic_performance.academic_component_versions (
  kind text not null check(kind in ('continuous','final')),
  sha256 text not null check(sha256 ~ '^[a-f0-9]{64}$'),
  file_name text not null check(length(file_name) between 1 and 240),
+ storage_path text not null unique check(storage_path ~ '^components/[0-9a-f-]{36}/[0-9a-f-]{36}\.(xls|xlsx)$'),
  timetable_version_id uuid not null references public.timetable_weekly_versions(id),
  teacher_ids bigint[] not null check(cardinality(teacher_ids)>0),
  created_at timestamptz not null default now(),
@@ -42,20 +43,20 @@ revoke all on academic_performance.academic_component_versions,academic_performa
 grant select,insert,update on academic_performance.academic_component_versions to service_role;
 grant select,insert on academic_performance.academic_component_scores to service_role;
 
-create function public.academic_component_save(p_period uuid,p_class text,p_subject uuid,p_kind text,p_sha text,p_file text,p_rows jsonb,p_actor text)
-returns uuid language plpgsql security invoker set search_path=pg_catalog as $$
-declare v_id uuid; v_period academic_performance.academic_periods%rowtype; v_name text; v_aliases text[];
+create function public.academic_component_save(p_period uuid,p_class text,p_subject uuid,p_kind text,p_sha text,p_file text,p_rows jsonb,p_actor text,p_storage_path text)
+returns jsonb language plpgsql security invoker set search_path=pg_catalog as $$
+declare v_id uuid; v_storage_path text; v_period academic_performance.academic_periods%rowtype; v_name text; v_aliases text[];
  v_version uuid; v_teachers bigint[]; v_count integer; v_distinct integer; v_rows jsonb;
 begin
- if p_kind not in ('continuous','final') or p_kind is null or jsonb_typeof(p_rows) is distinct from 'array'
+ if p_storage_path is null or p_storage_path !~ ('^components/'||p_period::text||'/[0-9a-f-]{36}\.(xls|xlsx)$') or p_kind not in ('continuous','final') or p_kind is null or jsonb_typeof(p_rows) is distinct from 'array'
  or jsonb_array_length(p_rows) not between 1 and 1000 or nullif(btrim(p_actor),'') is null then raise exception 'ACADEMIC_COMPONENT_INVALID'; end if;
  select * into v_period from academic_performance.academic_periods where id=p_period for update;
  if not found or v_period.status='archived' then raise exception 'ACADEMIC_COMPONENT_PERIOD_CLOSED'; end if;
  select name,aliases into v_name,v_aliases from academic_performance.academic_subjects where id=p_subject and is_active;
  if not found then raise exception 'ACADEMIC_COMPONENT_SUBJECT_UNKNOWN'; end if;
- select id into v_id from academic_performance.academic_component_versions
+ select id,storage_path into v_id,v_storage_path from academic_performance.academic_component_versions
  where period_id=p_period and class_name=p_class and subject_id=p_subject and kind=p_kind and sha256=p_sha and withdrawn_at is null;
- if found then return v_id; end if;
+ if found then return jsonb_build_object('id',v_id,'storage_path',v_storage_path); end if;
  if exists(select 1 from academic_performance.academic_component_versions where period_id=p_period and class_name=p_class and subject_id=p_subject and kind=p_kind and withdrawn_at is null) then raise exception 'ACADEMIC_COMPONENT_ALREADY_ACTIVE'; end if;
  if v_period.ends_on is not null then
  select id into v_version from public.timetable_weekly_versions where status in ('active','superseded') and activated_at < (v_period.ends_on+1)::timestamptz order by activated_at desc,version desc limit 1;
@@ -75,13 +76,13 @@ begin
  select count(*) filter(where matches=1 and score between 0 and case when p_kind='final' then 60 else 40 end),
  count(distinct student_id),jsonb_agg(jsonb_build_object('student_id',student_id,'score',score)) into v_count,v_distinct,v_rows from matched;
  if v_count<>jsonb_array_length(p_rows) or v_distinct<>v_count then raise exception 'ACADEMIC_COMPONENT_MATCH_REVIEW'; end if;
- insert into academic_performance.academic_component_versions(period_id,class_name,subject_id,kind,sha256,file_name,timetable_version_id,teacher_ids,created_by)
- values(p_period,p_class,p_subject,p_kind,p_sha,p_file,v_version,v_teachers,p_actor) returning id into v_id;
+ insert into academic_performance.academic_component_versions(period_id,class_name,subject_id,kind,sha256,file_name,storage_path,timetable_version_id,teacher_ids,created_by)
+ values(p_period,p_class,p_subject,p_kind,p_sha,p_file,p_storage_path,v_version,v_teachers,p_actor) returning id into v_id;
  insert into academic_performance.academic_component_scores(version_id,student_id,score)
  select v_id,(r->>'student_id')::bigint,(r->>'score')::numeric from jsonb_array_elements(v_rows) r;
  insert into academic_performance.academic_component_audit(event_type,actor_name,target_type,target_id,details)
  values('component_saved',p_actor,'academic_component_version',v_id::text,jsonb_build_object('kind',p_kind,'period_id',p_period,'class_name',p_class,'subject_id',p_subject,'row_count',v_count));
- return v_id;
+ return jsonb_build_object('id',v_id,'storage_path',p_storage_path);
 end $$;
 
 create function public.academic_component_withdraw(p_id uuid,p_period uuid,p_class text,p_subject uuid,p_kind text,p_reason text,p_actor text)
@@ -100,10 +101,36 @@ end $$;
 
 create function public.academic_component_list(p_period uuid)
 returns jsonb language sql stable security invoker set search_path=pg_catalog as $$
- select coalesce(jsonb_agg(to_jsonb(v)||jsonb_build_object('subject_name',s.name,'rows',(
+ select coalesce(jsonb_agg((to_jsonb(v)-'storage_path')||jsonb_build_object('subject_name',s.name,'rows',(
  select coalesce(jsonb_agg(jsonb_build_object('student_id',r.student_id,'score',r.score) order by r.student_id),'[]') from academic_performance.academic_component_scores r where r.version_id=v.id
  )) order by v.class_name,s.name,v.kind),'[]') from academic_performance.academic_component_versions v join academic_performance.academic_subjects s on s.id=v.subject_id where v.period_id=p_period and v.withdrawn_at is null
 $$;
-revoke all on function public.academic_component_save(uuid,text,uuid,text,text,text,jsonb,text),public.academic_component_withdraw(uuid,uuid,text,uuid,text,text,text),public.academic_component_list(uuid) from public,anon,authenticated;
-grant execute on function public.academic_component_save(uuid,text,uuid,text,text,text,jsonb,text),public.academic_component_withdraw(uuid,uuid,text,uuid,text,text,text),public.academic_component_list(uuid) to service_role;
+-- Return aggregate counts only, restricted to the server-resolved exact class/subject pairs.
+-- NULL pairs are reserved for the General Admin; an empty array grants no results.
+create function public.academic_component_mastery(p_period uuid,p_class text,p_pairs text[])
+returns jsonb language sql stable security invoker set search_path=pg_catalog as $$
+ with grouped as (
+  select v.class_name,v.subject_id,s.name subject_name,
+   count(*)::integer tested_count,count(*) filter(where r.score>=45)::integer mastered_count
+  from academic_performance.academic_component_versions v
+  join academic_performance.academic_subjects s on s.id=v.subject_id
+  join academic_performance.academic_component_scores r on r.version_id=v.id
+  where v.period_id=p_period and v.kind='final' and v.withdrawn_at is null
+    and (p_class is null or v.class_name=p_class)
+    and (p_pairs is null or (v.class_name||chr(31)||s.name)=any(p_pairs))
+  group by v.class_name,v.subject_id,s.name
+ )
+ select jsonb_build_object(
+  'tested_count',coalesce(sum(tested_count),0),
+  'mastered_count',coalesce(sum(mastered_count),0),
+  'mastery_pct',round(100.0*sum(mastered_count)/nullif(sum(tested_count),0),2),
+  'groups',coalesce(jsonb_agg(jsonb_build_object('class_name',class_name,'subject_id',subject_id,'subject_name',subject_name,
+    'tested_count',tested_count,'mastered_count',mastered_count,'mastery_pct',round(100.0*mastered_count/nullif(tested_count,0),2))
+    order by class_name,subject_name),'[]'::jsonb)
+ ) from grouped
+$$;
+revoke all on function public.academic_component_mastery(uuid,text,text[]) from public,anon,authenticated;
+grant execute on function public.academic_component_mastery(uuid,text,text[]) to service_role;
+revoke all on function public.academic_component_save(uuid,text,uuid,text,text,text,jsonb,text,text),public.academic_component_withdraw(uuid,uuid,text,uuid,text,text,text),public.academic_component_list(uuid) from public,anon,authenticated;
+grant execute on function public.academic_component_save(uuid,text,uuid,text,text,text,jsonb,text,text),public.academic_component_withdraw(uuid,uuid,text,uuid,text,text,text),public.academic_component_list(uuid) to service_role;
 commit;

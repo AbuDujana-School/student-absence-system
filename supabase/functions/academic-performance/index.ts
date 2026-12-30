@@ -74,7 +74,7 @@ function safeErrorCode(error:unknown):string{
  return message.match(/\bACADEMIC_[A-Z0-9_]+\b/)?.[0]||"UNEXPECTED_ERROR";
 }
 const SCOPE_ACTIONS=new Set([
- "component_save","component_list","component_withdraw",
+ "component_save","component_list","component_withdraw","component_mastery",
  "bootstrap","scope_options","roster","student_timeline","period_analytics","period_comparison","grade_toppers","plan_list","plan_save","plan_approve","plan_action_update","plan_evidence_add","report_list","report_get","report_save","resolve_student_match","verify_teacher_assignments",
  "create_import_batch","record_batch_error","upload_source","create_sheet_import","stage_import_rows",
  "record_import_errors","correct_result","finalize_import","import_review","import_analytics",
@@ -335,6 +335,17 @@ async function handle(req:Request):Promise<Response>{
   if(actionDenial==="custom_read_only"){
    return reply(403,{error:"حساب المشرف/الزائر مخصص للاطلاع والتقارير ضمن نطاقه فقط."});
   }
+  // Aggregate component statistics: no raw rows, no polling, exact pair scope.
+  if(body.action==="component_mastery"){
+   if(!scope.canView)return reply(403,{error:"لا تملك صلاحية الاطلاع على التحصيل الدراسي."});
+   const period=String(body.period_id||"");
+   const className=typeof body.class_name==="string"&&body.class_name.trim()?body.class_name.trim():null;
+   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(period))return reply(400,{error:"الفترة الدراسية غير صالحة."});
+   if(className&&!principal.isGeneralAdmin&&!scope.classes.includes(className))return reply(403,{error:"الشعبة خارج نطاق صلاحياتك."});
+   const {data,error}=await db.rpc("academic_component_mastery",{p_period:period,p_class:className,p_pairs:principal.isGeneralAdmin?null:scope.classSubjects});
+   if(error)return reply(503,{error:"تحليل الاختبار النهائي غير متاح بعد."});
+   return reply(200,{mastery:data});
+  }
   // Independent component archive; no legacy total import replacement.
   if(body.action==="component_save"||body.action==="component_list"||body.action==="component_withdraw"){
    if(!principal.isGeneralAdmin)return reply(403,{error:"هذه العملية متاحة لمدير النظام العام فقط."});
@@ -363,9 +374,24 @@ async function handle(req:Request):Promise<Response>{
     if(component?.academicYear&&component.academicYear!==year.label)return reply(409,{error:"العام في الكشف غير مطابق للفترة المختارة."});
     const digest=await crypto.subtle.digest("SHA-256",bytes);
     const checksum=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
-    const {data,error}=await db.rpc("academic_component_save",{p_period:period,p_class:validated.className,p_subject:validated.subjectId,p_kind:validated.kind,p_sha:checksum,p_file:file.name,p_rows:validated.rows,p_actor:principal.name});
-    if(error)return reply(409,{error:"لم يُحفظ الكشف. تحقق من التكرار أو المطابقة أو جدول الحصص أو جاهزية الأرشيف."});
-    return reply(200,{id:data});
+    // Random object key, no user-controlled path and no overwrite. The private bucket
+    // already used by official imports retains the original even after withdrawal.
+    const extension=file.name.toLowerCase().endsWith(".xlsx")?"xlsx":"xls";
+    const storagePath="components/"+period+"/"+crypto.randomUUID()+"."+extension;
+    const mime=extension==="xlsx"?"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":"application/vnd.ms-excel";
+    const {error:uploadError}=await db.storage.from("academic-results-source").upload(storagePath,bytes,{contentType:mime,upsert:false});
+    if(uploadError)return reply(503,{error:"تعذر حفظ ملف Excel الأصلي في الأرشيف الخاص."});
+    const {data,error}=await db.rpc("academic_component_save",{p_period:period,p_class:validated.className,p_subject:validated.subjectId,p_kind:validated.kind,p_sha:checksum,p_file:file.name,p_rows:validated.rows,p_actor:principal.name,p_storage_path:storagePath});
+    if(error){
+     // A definite database rejection rolls back the insert. For transport/unknown
+     // failures retain the object to avoid deleting a potentially committed source.
+     if(error.code==="P0001"||error.code==="23505"||error.code==="23514"||error.code==="23503")await db.storage.from("academic-results-source").remove([storagePath]);
+     return reply(409,{error:"لم يُؤكد حفظ الكشف. تحقق من المطابقة أو التكرار أو جاهزية الأرشيف."});
+    }
+    if(!record(data)||typeof data.id!=="string"||typeof data.storage_path!=="string")return reply(503,{error:"تعذر تأكيد الأرشفة؛ أعد عرض الكشوف المحفوظة."});
+    // Idempotent retry: discard only this request's unused random object.
+    if(data.storage_path!==storagePath)await db.storage.from("academic-results-source").remove([storagePath]);
+    return reply(200,{id:data.id});
    }catch{return reply(400,{error:"تعذر التحقق من نوع الكشف أو المادة أو الصف أو الدرجات؛ لم تُحفظ أي نتائج."});}
   }
   if(body.action==="scope_options"){
@@ -428,7 +454,8 @@ async function handle(req:Request):Promise<Response>{
    return reply(200,{principal:{type:principal.type,name:principal.name,is_general_admin:principal.isGeneralAdmin},capabilities:{
     can_view:scope.canView,can_import:scope.canImport,can_approve:scope.canApprove,
     can_manage_access:scope.canManageAccess,can_view_schoolwide:scope.isSchoolwideReader,can_view_subject_wide:scope.isSubjectWideReader,
-    can_view_grade_toppers:scope.canView&&(principal.isGeneralAdmin||scope.isSchoolwideReader)
+    can_view_grade_toppers:scope.canView&&(principal.isGeneralAdmin||scope.isSchoolwideReader),
+    can_view_component_mastery:scope.canView,can_manage_component_archive:principal.isGeneralAdmin
    },scope:{classes:scope.classes,subjects:scope.subjects,class_subjects:scope.classSubjects},archive:{
     academic_years:archive.academic_years||[],academic_periods:archive.academic_periods||[],
     academic_subjects:subjects,school_classes:scope.classes.map(name=>({name})),

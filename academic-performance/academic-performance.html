@@ -99,6 +99,12 @@
   <button id="loadPeriodAnalytics" class="ap-primary" type="button">تحميل تحليل الفترة</button>
  </div>
  <p id="periodAnalyticsStatus" class="ap-review-muted">اختر الفترة والشعبة ثم حمّل التحليل عند الحاجة.</p>
+ <section id="finalMasteryPanel" class="ap-analytics-block" hidden>
+  <h4>نسبة الإتقان في الاختبار النهائي</h4>
+  <p class="ap-review-muted">من درجات الاختبار النهائي وحدها (45 من 60)، حسب الشعب والمواد المصرح بها.</p>
+  <button id="loadFinalMastery" type="button" class="ap-secondary">عرض نسبة الإتقان في الاختبار النهائي</button>
+  <p id="finalMasteryStatus" role="status"></p><div id="finalMasteryResults" class="ap-analytics-table"></div>
+ </section>
  <div id="periodAnalyticsResults" hidden>
   <div id="periodAnalyticsAwaiting" class="ap-awaiting-results ap-awaiting-results-light" role="status" aria-live="polite" hidden>
    <span class="ap-awaiting-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
