@@ -36,15 +36,15 @@ begin
   '[{"student_id":900001,"source_name":"اسم مصدر يحتاج ربطاً يدوياً","score":22}]',
   'الدفعة الأولى','fixture',repeat('c',64));
  manual_two:=public.academic_component_manual_save(p,'1/11',manual_subject,'continuous',manual_teacher,
-  '[{"student_id":900002,"source_name":"طالب دفعة ثانية","score":35}]',
+  '[{"student_id":900001,"source_name":"طالب مكون اختباري بعد التصحيح","score":24},{"student_id":900002,"source_name":"طالب دفعة ثانية","score":35}]',
   'الدفعة الثانية','fixture',repeat('d',64));
  if manual_one->>'batch_number'<>'1' or manual_two->>'batch_number'<>'2' then raise exception 'manual batch sequence incorrect';end if;
  if manual_two->>'teacher_binding_source'<>'manual' then raise exception 'manual teacher binding not audited';end if;
  if (select count(*) from academic_performance.academic_component_scores where version_id=(manual_two->>'version_id')::uuid)<>2 then raise exception 'manual batch did not carry forward prior students';end if;
- if (select score from academic_performance.academic_component_scores where version_id=(manual_two->>'version_id')::uuid and student_id=900001)<>22 then raise exception 'manual batch overwrote an unedited student';end if;
+ if (select score from academic_performance.academic_component_scores where version_id=(manual_two->>'version_id')::uuid and student_id=900001)<>24 then raise exception 'manual batch failed to update an existing student';end if;
  if (select score from academic_performance.academic_component_scores where version_id=(manual_two->>'version_id')::uuid and student_id=900002)<>35 then raise exception 'manual batch failed to add the next student';end if;
  if (public.academic_component_manual_save(p,'1/11',manual_subject,'continuous',manual_teacher,
-   '[{"student_id":900002,"source_name":"طالب دفعة ثانية","score":35}]',
+   '[{"student_id":900001,"source_name":"طالب مكون اختباري بعد التصحيح","score":24},{"student_id":900002,"source_name":"طالب دفعة ثانية","score":35}]',
    'الدفعة الثانية','fixture',repeat('d',64))->>'batch_id')<>manual_two->>'batch_id' then raise exception 'manual batch retry is not idempotent';end if;
  if (select source_kind from academic_performance.academic_component_versions where id=(manual_two->>'version_id')::uuid)<>'manual' then raise exception 'manual source kind missing';end if;
  if (select superseded_by from academic_performance.academic_component_versions where id=(manual_one->>'version_id')::uuid)<>(manual_two->>'version_id')::uuid then raise exception 'previous batch snapshot not superseded';end if;

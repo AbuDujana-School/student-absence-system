@@ -57,7 +57,7 @@ alter table academic_performance.academic_component_versions enable row level se
 alter table academic_performance.academic_component_scores enable row level security;
 revoke all on academic_performance.academic_component_versions,academic_performance.academic_component_scores from public,anon,authenticated;
 grant select,insert,update on academic_performance.academic_component_versions to service_role;
-grant select,insert on academic_performance.academic_component_scores to service_role;
+grant select,insert,update on academic_performance.academic_component_scores to service_role;
 
 create function public.academic_component_save(p_period uuid,p_class text,p_subject uuid,p_kind text,p_sha text,p_file text,p_rows jsonb,p_actor text,p_storage_path text)
 returns jsonb language plpgsql security invoker set search_path=pg_catalog as $$
