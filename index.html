@@ -13786,6 +13786,14 @@ function refreshReportPanelsVisibility() {
   Object.entries(visibility).forEach(([id, show]) => document.getElementById(id)?.classList.toggle('hidden', !show));
   document.getElementById('tab-reports')?.classList.toggle('hidden', !canAccessAnyReport());
 }
+let academicPreviousAdminTab = 'dashboard';
+window.addEventListener('message', event => {
+  if (event.origin !== window.location.origin || event.data?.type !== 'abudujana:close-academic-module') return;
+  const frame = document.getElementById('academicControlFrame');
+  const section = document.getElementById('sec-academic-control');
+  if (!frame || event.source !== frame.contentWindow || !section || section.classList.contains('hidden') || !isGeneralAdminUser(activeUser)) return;
+  switchAdminTab(academicPreviousAdminTab);
+});
 function switchAdminTab(tab) {
   refreshReportPanelsVisibility();
   const isA = canBypassDashboard(activeUser);
@@ -13797,6 +13805,13 @@ function switchAdminTab(tab) {
   if (tab === 'academic-control' && !canManageAcademicControl) { showToast('مركز قيادة التحصيل متاح لمدير النظام العام فقط.', 'error'); return; }
   if (tab === 'timetable' && !isGeneralAdminUser(activeUser) && !timetableCanAccess) { showToast('لا تملك صلاحية منظومة الجداول والاحتياط.', 'error'); return; }
   if (tab === 'dashboard' ? !canDashboard : tab === 'beneficiaries' ? !canBeneficiaries : tab === 'academic-control' ? !canManageAcademicControl : !has(tab)) return;
+  if (tab === 'academic-control') {
+    const previous = ['dashboard','beneficiaries','timetable',...ADMIN_TAB_PERMISSIONS].find(key => {
+      const section = document.getElementById('sec-' + key);
+      return section && !section.classList.contains('hidden');
+    });
+    if (previous) academicPreviousAdminTab = previous;
+  }
   cancelStudentAffairsActivitySchedule();
   document.getElementById('sec-dashboard')?.classList.add('hidden');
   document.getElementById('sec-beneficiaries')?.classList.add('hidden');

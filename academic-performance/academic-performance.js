@@ -3599,3 +3599,9 @@ $("royalSubjectFilter").addEventListener("change",()=>{
  const cls=$("royalClassFilter").value,sub=$("royalSubjectFilter").value,key=JSON.stringify([cls,sub]);
  if(royalPairs.has(key)&&$("componentLivePair").value!==key){$("componentLivePair").value=key;void loadLiveComponentMarks();}
 });
+
+// Embedded return: never navigate the parent or reload it from inside the frame.
+document.querySelectorAll('a[href="../index.html"]').forEach(link=>link.addEventListener("click",event=>{
+ if(window.self===window.top||!ACADEMIC_EMBEDDED)return;
+ event.preventDefault();window.parent.postMessage({type:"abudujana:close-academic-module"},window.location.origin);
+}));
