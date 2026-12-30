@@ -170,7 +170,7 @@ const CUSTOM_READ_ONLY_ACTIONS=new Set([
   "report_list","report_get","student_search","plan_list"
 ]);
 const GENERAL_ADMIN_ONLY_ACTIONS=new Set([
-  "assessment_configure","assessment_readiness","component_correct_score","component_student_grades",
+  "assessment_configure","assessment_readiness","assessment_approve","component_correct_score","component_student_grades",
   "component_save","component_list","component_withdraw","component_plan_measure","component_plan_measurements","component_manual_context","component_manual_save",
   "scope_options","subject_sync","subject_create","teacher_access_list","teacher_access_update","access_list","access_update","create_year",
   "plan_save","plan_approve","plan_action_update","plan_evidence_add","report_save",

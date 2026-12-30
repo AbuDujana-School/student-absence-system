@@ -2253,3 +2253,6 @@ html[data-theme="dark"] #historyQuery,
 #assessmentPolicyControls { display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));padding:16px; }
 #assessmentPolicyControls h3,#assessmentReadinessOutput {grid-column:1/-1;}
 #assessmentPolicyControls label {display:grid;gap:6px;min-width:0;}
+#assessmentRoster { grid-column:1/-1; display:grid; gap:8px; max-height:240px; overflow:auto; }
+#assessmentRoster label { display:flex; align-items:center; gap:8px; }
+#assessmentRoster input[type="checkbox"] { width:auto; }
