@@ -31,6 +31,7 @@ test("one unique timetable teacher is automatic but ambiguous or missing teacher
 });
 test("student names use a unique exact match only; duplicate names require an explicit student ID",()=>{
  assert.equal(resolveManualStudentLink("أَحمد",roster).studentId,3);
+ assert.throws(()=>resolveManualStudentLink("احمد",roster),/STUDENT_REQUIRES_MANUAL_LINK/);
  assert.throws(()=>resolveManualStudentLink("محمد سالم",roster),/AMBIGUOUS_STUDENT_REQUIRES_MANUAL_LINK/);
  assert.deepEqual(resolveManualStudentLink("محمد سالم",roster,1),{studentId:1,source:"manual",name:"محمد سالم"});
  assert.throws(()=>resolveManualStudentLink("اسم غير موجود",roster),/STUDENT_REQUIRES_MANUAL_LINK/);
@@ -53,7 +54,7 @@ test("manual entry UI wires both lanes, mapping controls and protected server ac
  assert.match(html,/componentManualClass/);assert.match(html,/componentManualSubject/);
  assert.match(html,/componentManualTeacher/);assert.match(html,/componentManualAddRow/);
  assert.match(moduleText,/component_manual_context/);assert.match(moduleText,/component_manual_save/);
- assert.match(moduleText,/resolveManualStudentLink/);assert.match(moduleText,/academic:subjects-updated/);assert.match(edge,/component_manual_context/);
+ assert.match(moduleText,/resolveManualStudentLink/);assert.match(moduleText,/studentSelect.value=""/);assert.match(moduleText,/academic:subjects-updated/);assert.match(edge,/component_manual_context/);
  assert.match(edge,/component_manual_save/);assert.match(edge,/import\("\.\/component-archive\.mjs"\)/);
  assert.match(edgeArchive,/export function validateComponent/);
 });

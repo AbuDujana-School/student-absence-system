@@ -406,9 +406,7 @@ async function handle(req:Request):Promise<Response>{
     if(versionError)throw versionError;
     timetableVersionId=Array.isArray(versions)&&versions[0]?.id?String(versions[0].id):null;
    }
-   const normalize=(value:string)=>String(value||"").normalize("NFKC").replace(/[ـ\u064B-\u065F\u0670]/g,"")
-    .replace(/[\u200E\u200F\u202A-\u202E]/g,"").replace(/\s+/g," ").trim().toLocaleLowerCase("ar");
-   const acceptedSubjects=new Set([subject.name,...(Array.isArray(subject.aliases)?subject.aliases:[])].map(normalize));
+   const acceptedSubjects=new Set([subject.name,...(Array.isArray(subject.aliases)?subject.aliases:[])].map((value:any)=>String(value??"")));
    let cells:any[]=[];
    if(timetableVersionId){
     const {data:cellRows,error:cellsError}=await db.from("timetable_weekly_cells")
@@ -416,7 +414,7 @@ async function handle(req:Request):Promise<Response>{
      .eq("version_id",timetableVersionId).eq("match_status","matched").eq("cell_status","teaching")
      .contains("class_sections",[className]).limit(5000);
     if(cellsError)throw cellsError;
-    cells=(Array.isArray(cellRows)?cellRows:[]).filter((cell:any)=>acceptedSubjects.has(normalize(String(cell.subject||""))));
+    cells=(Array.isArray(cellRows)?cellRows:[]).filter((cell:any)=>acceptedSubjects.has(String(cell.subject||"")));
    }
    const teacherByName=new Map((Array.isArray(teachers)?teachers:[]).map((teacher:any)=>[String(teacher.name),teacher]));
    const matchedTeachers=[...new Set(cells.map((cell:any)=>String(cell.matched_teacher_name||"").trim()).filter(Boolean))]

@@ -72,9 +72,11 @@ export function initManualComponentEntry({apiRequest,getBootstrap,sortClasses}){
   source.type="text";source.maxLength=240;source.placeholder="اسم الطالب كما ورد في المصدر";source.value=student?.student_name||"";
   source.addEventListener("input",()=>{
    tr.dataset.dirty="1";
-   if(!studentSelect.value){
-    try{const matched=resolveManualStudentLink(source.value,context.students);studentSelect.value=String(matched.studentId);}
-    catch(error){/* ambiguous or unknown names remain unlinked until a manual choice */}
+   try{
+    const matched=resolveManualStudentLink(source.value,context.students);
+    studentSelect.value=String(matched.studentId);
+   }catch(error){
+    studentSelect.value="";
    }
    updateSaveState();
   });
