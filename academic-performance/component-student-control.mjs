@@ -67,6 +67,7 @@ export function initComponentStudentControl({root,apiRequest,getPeriod,canManage
    try{
     await apiRequest("component_correct_score",{period_id:String(getPeriod()||""),version_id:String(grade.version_id),student_id:Number(selected.id),
      expected_score:grade.score===null?null:Number(grade.score),score:correction.score,reason:correction.reason});
+    window.dispatchEvent(new CustomEvent("academic:components-updated"));
     say("تم حفظ الدرجة الجديدة. النسخة السابقة وسبب التعديل محفوظان في سجل التدقيق.");await load();
    }catch(error){
     localStatus.textContent=error?.message||"تعذر حفظ التصحيح.";localStatus.dataset.state="error";

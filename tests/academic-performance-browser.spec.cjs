@@ -1615,7 +1615,7 @@ test("official import workspace previews a genuine BIFF8 pair without saving par
  await expect(page.locator("#stageFiles")).toBeDisabled();
 });
 
-test("final exam mastery is on demand and read only within the existing analytics workspace",async({page})=>{
+test("saved component results load automatically and remain read only within the existing analytics workspace",async({page})=>{
  const token="c".repeat(64),period="11111111-1111-4111-8111-111111111111";
  const calls=[];
  await page.addInitScript(value=>sessionStorage.setItem("abuDujana_appSession",value),token);
@@ -1627,7 +1627,7 @@ test("final exam mastery is on demand and read only within the existing analytic
    capabilities:{can_view:true,can_view_component_mastery:true,can_view_component_marks:true,can_manage_component_archive:false,can_import:false},
    scope:{classes:["1/9"],subjects:["اللغة العربية"],class_subjects:["1/9\u001fاللغة العربية"]},
    archive:{academic_years:[{id:"year",label:"2026/2027",status:"active"}],
-    academic_periods:[{id:period,academic_year_id:"year",term_code:"first",status:"active"}],
+    academic_periods:[{id:period,academic_year_id:"year",term_code:"first",status:"awaiting_results"}],
     academic_subjects:[{id:"ar",name:"اللغة العربية",aliases:[],is_active:true}],school_classes:[{name:"1/9"}]}
   }:body.action==="component_mastery"?{mastery:{tested_count:2,mastered_count:1,mastery_pct:50,
    groups:[{class_name:"1/9",subject_name:"اللغة العربية",tested_count:2,mastered_count:1,mastery_pct:50}]}}:body.action==="component_marks"?{marks:{
@@ -1638,14 +1638,17 @@ test("final exam mastery is on demand and read only within the existing analytic
  await page.goto(origin+"/academic-performance/academic-performance.html");
  await expect(page.locator("#finalMasteryPanel")).toBeVisible();
  await expect(page.locator("#componentArchivePanel")).toBeHidden();
- expect(calls.map(c=>c.action)).toEqual(["bootstrap"]);
+ await expect(page.locator("#componentLiveMarks")).toContainText("طالب تجريبي");
+ await expect(page.locator("#componentLiveOverview")).toContainText("50%");
+ await expect(page.locator("#awaitingResultsState")).toBeHidden();
+ await expect(page.locator("#componentLiveMarks")).toContainText("معلم تجريبي");
+ expect(calls.map(c=>c.action)).toEqual(["bootstrap","component_mastery","component_marks"]);
  await page.locator("#analyticsClass").selectOption("1/9");
- await page.locator("#loadFinalMastery").click();
  await expect(page.locator("#finalMasteryStatus")).toContainText("50%");
  await expect(page.locator("#finalMasteryResults")).toContainText("اللغة العربية");
- expect(calls.filter(c=>c.action==="component_mastery")).toEqual([{action:"component_mastery",period_id:period,class_name:"1/9"}]);
+ expect(calls.filter(c=>c.action==="component_mastery").at(-1)).toEqual({action:"component_mastery",period_id:period,class_name:"1/9"});
  await page.locator("#analyticsClass").selectOption("");
- await expect(page.locator("#finalMasteryResults")).toBeEmpty();
+ await expect(page.locator("#componentLiveMarks")).toContainText("طالب تجريبي");
  await page.locator("#reportType").selectOption("final_exam_mastery");
  await page.locator("#reportScopeType").selectOption("subject");
  await page.locator("#reportScopeKey").selectOption("اللغة العربية");
@@ -1665,7 +1668,7 @@ test("final exam mastery is on demand and read only within the existing analytic
  await expect(page.locator("#academicReportOutput")).toContainText("45");
  await expect(page.locator("#academicReportOutput")).toContainText("متقن");
  await expect(page.locator("#saveAcademicReport")).toBeHidden();
- expect(calls.filter(c=>c.action==="component_marks")).toEqual([{action:"component_marks",period_id:period,class_name:"1/9",subject_name:"اللغة العربية"}]);
+ expect(calls.filter(c=>c.action==="component_marks").at(-1)).toEqual({action:"component_marks",period_id:period,class_name:"1/9",subject_name:"اللغة العربية"});
 });
 
 test("General Admin saves authoritative final exam mastery report and reopens the archived snapshot",async({page})=>{

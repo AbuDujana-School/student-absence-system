@@ -53,6 +53,7 @@ const ACADEMIC_API_URL="https://ylsocrvwqibptuwfzbke.supabase.co/functions/v1/ac
 const ACADEMIC_API_KEY="sb_publishable_xHm5_31UUMAQwpegIxhOTg_iiGdFLW5";
 const APP_AUTH_SESSION_KEY="abuDujana_appSession";
 let liveBootstrap=null;
+let componentResultsAvailable=false;
 let componentStudentControl=null;
 const ACADEMIC_EMBEDDED_ADMIN_MODE=new URLSearchParams(location.search).get("mode")==="admin";
 const ACADEMIC_EMBEDDED=new URLSearchParams(location.search).get("embed")==="1";
@@ -431,6 +432,7 @@ async function loadAcademicBootstrap(){
  void loadGradeScale();
  void loadGradeScaleCoverage();
  void loadImports();
+ void loadSavedComponentResults();
 }
 function contextError(){
  const live=liveBootstrap!==null;
@@ -2236,9 +2238,9 @@ window.addEventListener("afterprint",()=>document.body.classList.remove("ap-prin
 function renderPeriodAnalytics(data){
  const analytics=data||{},summary=analytics.summary||{};
  if(Number(summary.total_results||0)===0){
-  const waiting=selectedAcademicPeriod()?.status==="awaiting_results";
+  const waiting=selectedAcademicPeriod()?.status==="awaiting_results"&&!componentResultsAvailable;
   showAwaitingPanel("periodAnalyticsAwaiting",waiting,awaitingPeriodLabel(),
-   waiting?"لم تصل النتائج الرسمية المعتمدة لهذه الفترة بعد. ستظهر المؤشرات والتوزيعات بعد مراجعة الكشوف واعتمادها.":"لا توجد نتائج معتمدة في الفترة أو الشعبة المحددة.");
+   componentResultsAvailable?"درجات التقويم والاختبار متاحة أعلاه؛ تحليل النتائج الكلية المعتمدة منفصل.":waiting?"لم تصل النتائج الرسمية المعتمدة لهذه الفترة بعد. ستظهر المؤشرات والتوزيعات بعد مراجعة الكشوف واعتمادها.":"لا توجد نتائج معتمدة في الفترة أو الشعبة المحددة.");
   $("periodAnalyticsData").hidden=true;
   $("periodAnalyticsResults").hidden=false;
   return;
@@ -2492,7 +2494,7 @@ async function loadPeriodAnalytics(){
   renderPeriodAnalytics(analytics);
   renderExecutiveCommandCenter(analytics,periodId,$("analyticsClass").value||"");
   $("periodAnalyticsStatus").textContent=Number(analytics.summary?.total_results||0)===0
-   ?(selectedAcademicPeriod()?.status==="awaiting_results"?"الفترة بانتظار وصول النتائج الرسمية واعتمادها.":"لا توجد نتائج معتمدة في هذا النطاق.")
+   ?(componentResultsAvailable?"درجات التقويم والاختبار متاحة في الكشف أعلاه؛ النتائج الكلية الرسمية منفصلة.":selectedAcademicPeriod()?.status==="awaiting_results"?"الفترة بانتظار وصول النتائج الرسمية واعتمادها.":"لا توجد نتائج معتمدة في هذا النطاق.")
    :"تحليل الفترة جاهز • يحتسب النسخ المعتمدة الحالية فقط.";
  }catch(error){$("periodAnalyticsResults").hidden=true;resetExecutiveCommandCenter(error?.message||"تعذر تحميل مخرجات period_analytics؛ لذلك لا يمكن إنشاء التقرير التنفيذي.");$("periodAnalyticsStatus").textContent=error?.message||"تعذر تحميل تحليل الفترة.";}
  finally{$("loadPeriodAnalytics").disabled=false;}
@@ -2539,7 +2541,7 @@ function renderPeriodOverview(){
  const selected=$("academicTerm");
  $("overviewPeriodLabel").textContent=selected?.selectedOptions?.[0]?.textContent||"الفترة المحددة";
  const period=selectedAcademicPeriod();
- const waiting=period?.status==="awaiting_results"&&approved===0;
+ const waiting=period?.status==="awaiting_results"&&approved===0&&!componentResultsAvailable;
  $("awaitingResultsState").hidden=!waiting;
  const awaitingLabel=$("awaitingResultsPeriod");if(awaitingLabel)awaitingLabel.textContent=awaitingPeriodLabel(period);
 }
@@ -3357,7 +3359,7 @@ async function refreshComponentArchive(){
     const reason=prompt("سبب سحب كشف "+label+" فقط ("+group.class_name+" / "+group.subject_name+"):");
     if(!reason||reason.trim().length<5||!confirm("إزالة هذا الكشف من النتائج النشطة؟ سيبقى ملف المصدر والدرجات وسبب السحب محفوظاً في سجل التدقيق."))return;
     componentLock(true);
-    try{await academicRequest("component_withdraw",{period_id:period,version_id:version.id,class_name:group.class_name,subject_id:group.subject_id,kind,reason:reason.trim()});await refreshComponentArchive();}
+    try{await academicRequest("component_withdraw",{period_id:period,version_id:version.id,class_name:group.class_name,subject_id:group.subject_id,kind,reason:reason.trim()});await refreshComponentArchive();void loadSavedComponentResults();}
     catch(error){$("componentStatus").textContent=error.message;}finally{componentLock(false);}
    });row.append(withdraw);card.append(row);
   }
@@ -3384,38 +3386,93 @@ $("componentSave").addEventListener("click",async()=>{
   }
   $("componentStatus").textContent="تم قبول "+saved+" من "+drafts.length+" كشوف. راجع أي كشف لم يُحفظ.";
   await refreshComponentArchive();
- }catch(error){$("componentStatus").textContent=error.message;}finally{componentDrafts=[];componentLock(false);}
+  if(saved&&period===$("academicTerm").value)void loadSavedComponentResults(drafts[0]?.resolved);
+ }catch(error){$("componentStatus").textContent=error.message;if(saved&&period===$("academicTerm").value)void loadSavedComponentResults(drafts[0]?.resolved);}finally{componentDrafts=[];componentLock(false);}
 });
 
 
-// Separate on-demand aggregate; no additional request during bootstrap or existing analytics.
-let masteryRequestSerial=0;
-function clearFinalMastery(){
- masteryRequestSerial++;
- $("finalMasteryResults").replaceChildren();
- $("finalMasteryStatus").textContent="";
- $("loadFinalMastery").disabled=false;
+// Load the independent archive, not the legacy official-total importer. No polling.
+let masteryRequestSerial=0,marksRequestSerial=0;
+function showComponentOverview(available,text=""){
+ componentResultsAvailable=available;
+ const node=$("componentLiveOverview");node.hidden=!available;node.textContent=text;
+ renderPeriodOverview();
+ if(available&&!$("periodAnalyticsAwaiting").hidden){
+  showAwaitingPanel("periodAnalyticsAwaiting",false,awaitingPeriodLabel(),"درجات التقويم والاختبار متاحة أعلاه؛ تحليل النتائج الكلية المعتمدة منفصل.");
+ }
 }
-for(const id of ["academicTerm","analyticsClass"])$(id).addEventListener("change",clearFinalMastery);
-$("loadFinalMastery").addEventListener("click",async()=>{
+async function loadLiveComponentMarks(){
+ const serial=++marksRequestSerial,period=$("academicTerm").value,key=$("componentLivePair").value;
+ const host=$("componentLiveMarks"),status=$("componentLiveMarksStatus");
+ host.replaceChildren();status.textContent="";
+ if(!key||!period||liveBootstrap?.capabilities?.can_view_component_marks!==true)return;
+ const [className,subject]=JSON.parse(key);
+ status.textContent="جارٍ تحميل درجات الشعبة والمادة…";
+ try{
+  const {marks}=await academicRequest("component_marks",{period_id:period,class_name:className,subject_name:subject});
+  if(serial!==marksRequestSerial||period!==$("academicTerm").value||key!==$("componentLivePair").value)return;
+  if(!Array.isArray(marks?.rows))throw new Error("تعذر استلام كشف الدرجات.");
+  if(!marks.rows.length){status.textContent="لا توجد درجات محفوظة لهذه الشعبة والمادة.";return;}
+  const rows=marks.rows,c=rows.filter(r=>r.continuous_score!=null).length,f=rows.filter(r=>r.final_score!=null).length;
+  status.textContent=count(rows.length)+" طالب • التقويم: "+count(c)+" • الاختبار: "+count(f);
+  if(!componentResultsAvailable)showComponentOverview(true,"درجات محفوظة متاحة الآن • النتائج الكلية الرسمية منفصلة.");
+  for(const source of marks.sources||[])host.append(el("p","ap-review-muted",(source.kind==="final"?"معلم الاختبار النهائي: ":"معلم التقويم المستمر: ")+(source.teachers||[]).join("، ")));
+  const table=el("table",""),head=el("thead",""),tr=el("tr","");
+  for(const label of ["الطالب","التقويم /40","الاختبار /60","المجموع /100","الإتقان"])tr.append(el("th","",label));
+  head.append(tr);table.append(head);const body=el("tbody","");
+  for(const row of rows){
+   const line=el("tr","");
+   for(const value of [row.student_name,row.continuous_score,row.final_score,row.total_score,row.final_mastered==null?"—":row.final_mastered?"متقن":"غير متقن"])line.append(el("td","",value==null?"—":String(value)));
+   body.append(line);
+  }
+  table.append(body);host.append(table);
+ }catch(error){if(serial===marksRequestSerial)status.textContent=error.message||"تعذر تحميل الدرجات.";}
+}
+async function loadSavedComponentResults(preferred){
  if(liveBootstrap?.capabilities?.can_view_component_mastery!==true)return;
  const serial=++masteryRequestSerial,period=$("academicTerm").value,className=$("analyticsClass").value;
- if(!period)return;
- $("loadFinalMastery").disabled=true;
+ marksRequestSerial++;
+ const select=$("componentLivePair"),prior=select.value;
+ select.replaceChildren(option("اختر الشعبة والمادة",""));
+ $("componentLiveMarks").replaceChildren();$("componentLiveMarksStatus").textContent="";
+ showComponentOverview(false);
  $("finalMasteryResults").replaceChildren();
- $("finalMasteryStatus").textContent="جارٍ تحميل بيانات الاختبار النهائي...";
+ if(!period)return;
+ $("loadFinalMastery").disabled=true;$("finalMasteryStatus").textContent="جارٍ تحميل الدرجات المحفوظة...";
+ const current=()=>serial===masteryRequestSerial&&period===$("academicTerm").value&&className===$("analyticsClass").value;
  try{
-  const data=await academicRequest("component_mastery",{period_id:period,class_name:className||null});
-  if(serial!==masteryRequestSerial||period!==$("academicTerm").value||className!==$("analyticsClass").value)return;
-  const mastery=data.mastery;
-  if(!mastery?.tested_count){$("finalMasteryStatus").textContent="لا توجد درجات اختبار نهائي محفوظة في النطاق المحدد.";return;}
-  $("finalMasteryStatus").textContent="نسبة الإتقان في الاختبار النهائي: "+mastery.mastery_pct+"% ("+mastery.mastered_count+"/"+mastery.tested_count+")";
-  const host=$("finalMasteryResults");
-  for(const group of mastery.groups||[]){
+  const {mastery}=await academicRequest("component_mastery",{period_id:period,class_name:className||null});
+  if(!current())return;
+  if(!Array.isArray(mastery?.groups))throw new Error("تعذر استلام تحليل الاختبار النهائي.");
+  let groups=mastery.groups;
+  if(!groups.length&&canManageAcademicWorkspace()&&liveBootstrap.capabilities.can_manage_component_archive===true){
+   const {components}=await academicRequest("component_list",{period_id:period});
+   if(!current())return;
+   groups=(Array.isArray(components)?components:[]).filter(x=>!className||x.class_name===className);
+  }
+  if(groups.length)showComponentOverview(true,"درجات محفوظة متاحة الآن • "+(mastery.tested_count?count(mastery.tested_count)+" سجل اختبار نهائي • الإتقان: "+mastery.mastery_pct+"%":"تقويم مستمر محفوظ")+" • لا يلزم اكتمال جميع المواد.");
+  $("finalMasteryStatus").textContent=mastery.tested_count?"نسبة الإتقان في الاختبار النهائي: "+mastery.mastery_pct+"% ("+mastery.mastered_count+"/"+mastery.tested_count+")":"لا توجد درجات اختبار نهائي محفوظة في النطاق؛ اختر الشعبة والمادة لعرض التقويم المستمر.";
+  for(const group of mastery.groups){
    const row=el("div","ap-sheet");
    row.append(el("strong","",group.class_name+" • "+group.subject_name),el("span","",group.mastery_pct+"% • "+group.mastered_count+"/"+group.tested_count));
-   host.append(row);
+   $("finalMasteryResults").append(row);
   }
- }catch(error){if(serial===masteryRequestSerial)$("finalMasteryStatus").textContent=error.message;}
- finally{if(serial===masteryRequestSerial)$("loadFinalMastery").disabled=false;}
-});
+  const pairs=new Map(),saved=new Set();
+  const add=(cls,sub,isSaved=false)=>{
+   if(!cls||!sub||(className&&cls!==className))return;
+   const key=JSON.stringify([cls,sub]);if(isSaved)saved.add(key);
+   if(!pairs.has(key))pairs.set(key,cls+" • "+sub);
+  };
+  for(const group of groups)add(group.class_name,group.subject_name,true);
+  for(const pair of liveBootstrap.scope?.class_subjects||[]){const [cls,sub]=pair.split("\u001f");add(cls,sub);}
+  for(const [key,label] of pairs)select.append(option(label+(saved.has(key)?" — محفوظ":""),key));
+  const wanted=preferred?JSON.stringify([preferred.className,preferred.subjectName]):"";
+  const auto=pairs.has(wanted)?wanted:pairs.has(prior)?prior:saved.size===1?[...saved][0]:pairs.size===1?[...pairs.keys()][0]:"";
+  if(auto){select.value=auto;await loadLiveComponentMarks();}
+ }catch(error){if(current())$("finalMasteryStatus").textContent=error.message||"تعذر تحميل الدرجات المحفوظة.";}
+ finally{if(current())$("loadFinalMastery").disabled=false;}
+}
+$("componentLivePair").addEventListener("change",()=>void loadLiveComponentMarks());
+$("loadFinalMastery").addEventListener("click",()=>void loadSavedComponentResults());
+for(const id of ["academicTerm","academicYearSelect","analyticsClass"])$(id).addEventListener("change",()=>void loadSavedComponentResults());
+window.addEventListener("academic:components-updated",event=>void loadSavedComponentResults(event.detail));
