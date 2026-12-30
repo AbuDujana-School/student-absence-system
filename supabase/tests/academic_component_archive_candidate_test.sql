@@ -50,6 +50,9 @@ begin
  if (select superseded_by from academic_performance.academic_component_versions where id=(manual_one->>'version_id')::uuid)<>(manual_two->>'version_id')::uuid then raise exception 'previous batch snapshot not superseded';end if;
  if (select count(*) from academic_performance.academic_component_entry_batch_scores where batch_id=(manual_one->>'batch_id')::uuid)<>1 then raise exception 'manual student identity audit missing';end if;
  if has_function_privilege('authenticated','public.academic_component_manual_save(uuid,text,uuid,text,bigint,jsonb,text,text,text)','execute') then raise exception 'manual save exposed to authenticated';end if;
+ if not exists(select 1 from pg_indexes where schemaname='academic_performance' and indexname='academic_component_scores_student_idx') then raise exception 'component student FK index missing';end if;
+ if not exists(select 1 from pg_indexes where schemaname='academic_performance' and indexname='academic_component_entry_batches_teacher_idx') then raise exception 'batch teacher FK index missing';end if;
+ if not exists(select 1 from pg_indexes where schemaname='academic_performance' and indexname='academic_component_versions_timetable_idx') then raise exception 'timetable version FK index missing';end if;
  begin
   perform public.academic_component_manual_save(p,'1/11',manual_subject,'continuous',manual_teacher,
    '[{"student_id":900001,"source_name":"طالب مكون اختباري","score":41}]',

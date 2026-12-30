@@ -28,12 +28,19 @@ create table academic_performance.academic_component_versions (
  unique(period_id,class_name,subject_id,kind,sha256)
 );
 create unique index academic_component_active_key on academic_performance.academic_component_versions(period_id,class_name,subject_id,kind) where withdrawn_at is null and superseded_at is null;
+create index academic_component_versions_period_idx on academic_performance.academic_component_versions(period_id);
+create index academic_component_versions_class_idx on academic_performance.academic_component_versions(class_name);
+create index academic_component_versions_subject_idx on academic_performance.academic_component_versions(subject_id);
+create index academic_component_versions_timetable_idx on academic_performance.academic_component_versions(timetable_version_id) where timetable_version_id is not null;
+create index academic_component_versions_superseded_by_idx on academic_performance.academic_component_versions(superseded_by) where superseded_by is not null;
+create index academic_component_versions_supersedes_idx on academic_performance.academic_component_versions(supersedes_version_id) where supersedes_version_id is not null;
 create table academic_performance.academic_component_scores (
  version_id uuid not null references academic_performance.academic_component_versions(id),
  student_id bigint not null references public.students(id),
  score numeric not null check(score between 0 and 60),
  primary key(version_id,student_id)
 );
+create index academic_component_scores_student_idx on academic_performance.academic_component_scores(student_id);
 create table academic_performance.academic_component_audit (
  id uuid primary key default gen_random_uuid(),
  event_type text not null check(event_type in ('component_saved','component_withdrawn')),
@@ -227,6 +234,7 @@ create table academic_performance.academic_component_plan_measurements (
  created_at timestamptz not null default now()
 );
 create index academic_component_plan_measurements_plan on academic_performance.academic_component_plan_measurements(plan_id,created_at desc,id);
+create index academic_component_plan_measurements_period_idx on academic_performance.academic_component_plan_measurements(period_id);
 alter table academic_performance.academic_component_plan_measurements enable row level security;
 revoke all on academic_performance.academic_component_plan_measurements from public,anon,authenticated;
 grant select,insert on academic_performance.academic_component_plan_measurements to service_role;
@@ -322,6 +330,10 @@ create table academic_performance.academic_component_entry_batches (
  unique(period_id,class_name,subject_id,kind,batch_number)
 );
 create index academic_component_entry_batches_version on academic_performance.academic_component_entry_batches(version_id,batch_number desc);
+create index academic_component_entry_batches_period_idx on academic_performance.academic_component_entry_batches(period_id);
+create index academic_component_entry_batches_class_idx on academic_performance.academic_component_entry_batches(class_name);
+create index academic_component_entry_batches_subject_idx on academic_performance.academic_component_entry_batches(subject_id);
+create index academic_component_entry_batches_teacher_idx on academic_performance.academic_component_entry_batches(teacher_id);
 create table academic_performance.academic_component_entry_batch_scores (
  batch_id uuid not null references academic_performance.academic_component_entry_batches(id),
  student_id bigint not null references public.students(id),
@@ -329,6 +341,7 @@ create table academic_performance.academic_component_entry_batch_scores (
  score numeric not null check(score between 0 and 60),
  primary key(batch_id,student_id)
 );
+create index academic_component_entry_batch_scores_student_idx on academic_performance.academic_component_entry_batch_scores(student_id);
 alter table academic_performance.academic_component_entry_batches enable row level security;
 alter table academic_performance.academic_component_entry_batch_scores enable row level security;
 revoke all on academic_performance.academic_component_entry_batches,academic_performance.academic_component_entry_batch_scores from public,anon,authenticated;
