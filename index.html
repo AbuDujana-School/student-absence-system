@@ -9376,7 +9376,9 @@ async function fetchAppSyncDelta(since, expectedScopeFingerprint = null) {
   const request = {
     action: "app_data_gateway_delta",
     since: since == null ? null : String(since),
-    limit: 500
+    limit: 500,
+    // The name-keyed roster always reconciles via the authoritative full reader.
+    roster_metadata_only: true
   };
   if (expectedScopeFingerprint) request.expected_scope_fingerprint = expectedScopeFingerprint;
   const result = await withAppSyncTimeout(
