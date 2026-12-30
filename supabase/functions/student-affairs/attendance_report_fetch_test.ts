@@ -23,7 +23,7 @@ function fixture(count: number, cap = 1000, fault?: string) {
         if(fault==="missing"&&cursor!==null)page=[];
         if(fault==="scope"&&page.length)page=[{...page[0],class_name:"10/1"},...page.slice(1)];
         if(fault==="duplicate"&&cursor!==null)page=[data[0],...page];
-        resolve({data:page,error:fault==="error"&&cursor!==null?new Error("network"):null,count:exact?count:null});
+        resolve({data:page,error:fault==="error"&&cursor!==null?new Error("network"):null,count:exact?(fault==="count-null"?null:fault==="count-invalid"?-1:fault==="count-excess"?60001:count):null});
       }
     };return query;
   }};
@@ -42,4 +42,14 @@ Deno.test("incomplete, unauthorized, duplicate or errored pages never return a p
 });
 Deno.test("empty authorized scope performs no reads",async()=>{
   const f=fixture(10);assert.deepEqual(await fetchAttendanceReportRows(f.db,[],"2026-12-01","2026-12-31"),{data:[],error:null});assert.equal(f.calls.length,0);
+});
+
+Deno.test("missing, negative, or excessive exact counts fail closed before pagination", async () => {
+  for (const fault of ["count-null", "count-invalid", "count-excess"]) {
+    const f = fixture(10, 1000, fault);
+    const result = await run(f.db);
+    assert.ok(result.error);
+    assert.deepEqual(result.data, []);
+    assert.equal(f.calls.length, 1);
+  }
 });
