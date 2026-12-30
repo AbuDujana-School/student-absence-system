@@ -7,7 +7,7 @@ begin
  insert into academic_performance.academic_years(label,status,created_by) values('2092/2093','active','fixture') returning id into y;
  insert into academic_performance.academic_periods(academic_year_id,term_code,created_by) values(y,'first','fixture') returning id into p;
  update public.timetable_weekly_versions set status='superseded' where status='active';
- insert into public.timetable_weekly_versions(version,status,activated_at) values(100,'active',now()) returning id into tv;
+ insert into public.timetable_weekly_versions(id,version,status,activated_at) values(gen_random_uuid(),100,'active',now()) returning id into tv;
  insert into public.classes(name) values('2/11') on conflict do nothing;
  insert into public.students(id,class_name,student_name) values(910001,'1/11','طالب ألف تجريبي'),(910002,'1/11','طالب باء تجريبي'),(910003,'2/11','طالب جيم تجريبي');
  insert into academic_performance.academic_subjects(name,normalized_name,created_by) values('fixture-core','fixture-core','fixture') returning id into core;
