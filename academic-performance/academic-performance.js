@@ -1013,7 +1013,7 @@ function renderAcademicReport(snapshot){
  }
  if(snapshot.notes?.length){host.append(el("h3","","ملاحظات منهجية"));for(const note of snapshot.notes)host.append(el("p","",note));}
  host.hidden=false;$("reportOutputActions").hidden=false;
- $("saveAcademicReport").hidden=!canManageAcademicWorkspace()||snapshot.report_type==="final_exam_mastery";
+ $("saveAcademicReport").hidden=!canManageAcademicWorkspace()||(snapshot.report_type==="final_exam_mastery"&&(!snapshot.mastery_preview?.tested_count||liveBootstrap?.capabilities?.can_manage_component_archive!==true));
  lastGeneratedReport=snapshot;
 }
 async function getPeriodAnalyticsForReport(periodId,scopeType,scopeKey){
@@ -1069,13 +1069,14 @@ async function generateAcademicReport(){
  };
  $("generateAcademicReport").disabled=true;$("academicReportStatus").textContent="جارٍ إعداد التقرير من البيانات المعتمدة…";
  try{
-  let sourcePeriodIds=[periodId],sections=[],intro="",summary={},reportPeriodLabel=periodLabel(periodId);
+  let sourcePeriodIds=[periodId],sections=[],intro="",summary={},masteryPreview=null,reportPeriodLabel=periodLabel(periodId);
   if(type==="final_exam_mastery"){
    if(liveBootstrap?.capabilities?.can_view_component_mastery!==true)throw new Error("خدمة الاختبار النهائي غير متاحة.");
    const requestScope=finalMasteryScope(scopeType,scopeKey);
    const {mastery}=await academicRequest("component_mastery",{period_id:periodId,...requestScope});
    if(type!==$("reportType").value||periodId!==$("academicTerm").value||scopeType!==$("reportScopeType").value||scopeKey!==$("reportScopeKey").value)return;
    if(!mastery)throw new Error("تعذر استلام بيانات الاختبار النهائي.");
+   masteryPreview=mastery;
    const percent=row=>row.mastery_pct==null?"—":row.mastery_pct+"%";
    sections.push(reportTableSection("نسبة الإتقان في الاختبار النهائي — ملخص النطاق",
     ["سجلات الاختبار النهائي","سجلات متقنة","نسبة الإتقان في الاختبار النهائي"],
@@ -1211,14 +1212,18 @@ async function generateAcademicReport(){
    notes:["تُبنى البيانات من الكشوف المعتمدة فقط.","الخانة الفارغة والحالة غير الرقمية لا تُعامل كدرجة صفرية.",
     "لا يُستخدم متوسط غير موزون بين المواد للحكم على الطالب.","تُحفظ أرقام الفترات ومصادر الاستيراد عند أرشفة النسخة.",
     "يعرض المسار الأكاديمي النسخ المعتمدة الحالية فقط؛ تبقى النسخ المستبدلة محفوظة في سجل المراجعة ولا تضاعف مؤشرات الأداء."]};
-  if(type==="final_exam_mastery")snapshot.notes=["المصدر: نسخ الاختبار النهائي النشطة في الأرشيف المخصص.","عدم وجود درجات اختبار نهائي لا يعني إتقاناً صفرياً.","هذا الكشف قابل للطباعة والتنزيل، ولا يُحفظ في أرشيف تقارير المجموع الكلي."];
+  if(type==="final_exam_mastery"){
+   snapshot.mastery_preview=masteryPreview;
+   snapshot.notes=["المصدر: نسخ الاختبار النهائي النشطة في الأرشيف المخصص.","عدم وجود درجات اختبار نهائي لا يعني إتقاناً صفرياً.","عند حفظ الكشف يعيد الخادم التحقق من النسخ ويثبت مصادرها دون استخدام نتائج المجموع الكلي."];
+  }
   renderAcademicReport(snapshot);
   $("academicReportStatus").textContent=type==="final_exam_mastery"?"تم إنشاء كشف الاختبار النهائي؛ متاح للطباعة والتنزيل.":"تم إنشاء التقرير من البيانات المتاحة والمعتمدة.";
  }catch(error){$("academicReportOutput").hidden=true;$("reportOutputActions").hidden=true;$("academicReportStatus").textContent=error?.message||"تعذر إنشاء التقرير.";}
  finally{$("generateAcademicReport").disabled=false;}
 }
 async function saveAcademicReport(){
- if(!canManageAcademicWorkspace()||!lastGeneratedReport||lastGeneratedReport.report_type==="final_exam_mastery")return;
+ if(!canManageAcademicWorkspace()||!lastGeneratedReport)return;
+ if(lastGeneratedReport.report_type==="final_exam_mastery"&&(!lastGeneratedReport.mastery_preview?.tested_count||liveBootstrap?.capabilities?.can_manage_component_archive!==true))return;
  const snapshot=lastGeneratedReport;
  $("saveAcademicReport").disabled=true;
  try{
@@ -1228,6 +1233,10 @@ async function saveAcademicReport(){
    title:snapshot.title,snapshot,source_metadata:{generated_at:snapshot.generated_at,scope_label:snapshot.scope_label}
   });
   snapshot.report_id=result.saved_report.id;
+  if(snapshot.report_type==="final_exam_mastery"&&lastGeneratedReport===snapshot){
+   if(!result.saved_report.snapshot)throw new Error("تعذر استلام نسخة الكشف المحفوظة.");
+   renderAcademicReport(result.saved_report.snapshot);
+  }
   const cached=reportArchiveCache.get(snapshot.period_id)||[];
   const prior=cached.find(item=>item.id===result.saved_report.id);
   const savedItem={id:result.saved_report.id,title:result.saved_report.title,report_type:snapshot.report_type,

@@ -518,6 +518,20 @@ async function handle(req:Request):Promise<Response>{
    if(scopeType==="school"&&scopeKey!=="school")return reply(400,{error:"نطاق التقرير المدرسي غير صالح."});
    const reportId=body.report_id?String(body.report_id):null;
    if(reportId&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(reportId))return reply(400,{error:"معرّف التقرير غير صالح."});
+   if(body.report_type==="final_exam_mastery"){
+    if(!principal.isGeneralAdmin)return reply(403,{error:"حفظ كشف الاختبار النهائي متاح لمدير النظام العام فقط."});
+    if(periodIds.length!==1||periodIds[0]!==periodId||!["school","grade","class","subject"].includes(scopeType)||
+       !record(body.snapshot)||!record(body.snapshot.mastery_preview))return reply(400,{error:"أعد إنشاء كشف الاختبار النهائي أولاً."});
+    const {data,error}=await db.rpc("academic_component_save_mastery_report",{
+     p_report:reportId,p_period:periodId,p_scope:scopeType,p_key:scopeKey,p_expected:body.snapshot.mastery_preview,p_actor:principal.name
+    });
+    if(error){
+     if(error.message?.includes("ACADEMIC_COMPONENT_REPORT_STALE"))return reply(409,{error:"تغيرت مصادر الاختبار النهائي. أعد إنشاء الكشف قبل حفظه."});
+     if(error.message?.includes("ACADEMIC_COMPONENT_REPORT_NO_SOURCE"))return reply(400,{error:"لا توجد درجات اختبار نهائي لحفظ الكشف."});
+     throw error;
+    }
+    return reply(200,{saved_report:data});
+   }
    const {data,error}=await db.rpc("academic_performance_save_report_snapshot",{
     p_report_id:reportId,p_period_id:periodId,p_source_period_ids:periodIds,
     p_report_type:String(body.report_type||""),p_scope_type:scopeType,p_scope_key:scopeKey,

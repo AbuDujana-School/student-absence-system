@@ -136,4 +136,73 @@ revoke all on function public.academic_component_mastery(uuid,text,text[],text,t
 grant execute on function public.academic_component_mastery(uuid,text,text[],text,text) to service_role;
 revoke all on function public.academic_component_save(uuid,text,uuid,text,text,text,jsonb,text,text),public.academic_component_withdraw(uuid,uuid,text,uuid,text,text,text),public.academic_component_list(uuid) from public,anon,authenticated;
 grant execute on function public.academic_component_save(uuid,text,uuid,text,text,text,jsonb,text,text),public.academic_component_withdraw(uuid,uuid,text,uuid,text,text,text),public.academic_component_list(uuid) to service_role;
+
+-- Versioned authoritative component report; reuse the established report archive.
+-- Only the server's General Admin route may invoke this service-role-only RPC.
+-- Recompute and verify preview evidence under the same period lock as component edits.
+create function public.academic_component_save_mastery_report(
+ p_report uuid,p_period uuid,p_scope text,p_key text,p_expected jsonb,p_actor text
+) returns jsonb language plpgsql security invoker set search_path=pg_catalog as $$
+declare
+ v_id uuid; v_version integer; v_period_label text; v_scope_label text;
+ v_mastery jsonb; v_snapshot jsonb; v_groups jsonb; v_ids jsonb; v_pairs jsonb;
+ v_title constant text:='نسبة الإتقان في الاختبار النهائي'; v_now timestamptz:=now();
+begin
+ if nullif(btrim(p_actor),'') is null or p_key is null or p_scope is null or not (
+  (p_scope='school' and p_key='school') or
+  (p_scope='grade' and p_key in ('9','10','11','12')) or
+  (p_scope='class' and exists(select 1 from public.classes where name=p_key)) or
+  (p_scope='subject' and exists(select 1 from academic_performance.academic_subjects where name=p_key))
+ ) then raise exception 'ACADEMIC_COMPONENT_REPORT_SCOPE_INVALID'; end if;
+ select y.label||' — '||case when a.term_code='first' then 'الفصل الأول' else 'الفصل الثاني' end
+ into v_period_label from academic_performance.academic_periods a
+ join academic_performance.academic_years y on y.id=a.academic_year_id
+ where a.id=p_period for update of a;
+ if not found then raise exception 'ACADEMIC_COMPONENT_PERIOD_UNKNOWN';end if;
+ v_mastery:=public.academic_component_mastery(p_period,case when p_scope='class' then p_key end,null,
+  case when p_scope='grade' then p_key end,case when p_scope='subject' then p_key end);
+ if coalesce((v_mastery->>'tested_count')::int,0)=0 then raise exception 'ACADEMIC_COMPONENT_REPORT_NO_SOURCE';end if;
+ if v_mastery is distinct from p_expected then raise exception 'ACADEMIC_COMPONENT_REPORT_STALE';end if;
+ select jsonb_agg(g||jsonb_build_object('mastery_pct',(g->>'mastery_pct')||'%') order by g->>'class_name',g->>'subject_name'),
+ jsonb_agg(g->'version_id' order by g->>'version_id'),
+ jsonb_agg((g->>'class_name')||chr(31)||(g->>'subject_name') order by g->>'class_name',g->>'subject_name')
+ into v_groups,v_ids,v_pairs from jsonb_array_elements(v_mastery->'groups') g;
+ v_scope_label:=case p_scope when 'school' then 'المدرسة كاملة' when 'grade' then 'الصف '||p_key
+  when 'class' then 'الشعبة '||p_key else 'المادة '||p_key end;
+ if p_report is not null then
+  select id into v_id from academic_performance.academic_reports
+  where id=p_report and academic_period_id=p_period and report_type='final_exam_mastery'
+   and scope_type=p_scope and scope_key=p_key for update;
+  if not found then raise exception 'ACADEMIC_COMPONENT_REPORT_SCOPE_MISMATCH';end if;
+ else
+  select id into v_id from academic_performance.academic_reports where academic_period_id=p_period
+   and report_type='final_exam_mastery' and scope_type=p_scope and scope_key=p_key order by created_at,id limit 1 for update;
+  if not found then
+   insert into academic_performance.academic_reports(academic_period_id,report_type,scope_type,scope_key,title,created_by)
+   values(p_period,'final_exam_mastery',p_scope,p_key,v_title,p_actor) returning id into v_id;
+  end if;
+ end if;
+ select coalesce(max(version_number),0)+1 into v_version from academic_performance.academic_report_versions where report_id=v_id;
+ v_snapshot:=jsonb_build_object('report_id',v_id,'report_type','final_exam_mastery','title',v_title,
+  'period_id',p_period,'source_period_ids',jsonb_build_array(p_period),'period_label',v_period_label,
+  'scope_type',p_scope,'scope_key',p_key,'scope_label',v_scope_label,
+  'generated_at',to_char(v_now at time zone 'Asia/Muscat','YYYY-MM-DD HH24:MI'),
+  'intro','الحد المعتمد 45 من 60 في الاختبار النهائي وحده. تُحتسب سجلات الطالب والمادة، لا عدد الطلاب الفريدين عبر المواد. لا يدخل التقويم المستمر في المؤشر.',
+  'notes',jsonb_build_array('المصدر: نسخ الاختبار النهائي النشطة عند حفظ التقرير.','لا تدخل درجات التقويم المستمر في المؤشر.','حُفظت معرفات نسخ المصدر لأغراض المراجعة.'),
+  'sections',jsonb_build_array(
+   jsonb_build_object('title',v_title||' — ملخص النطاق','headers',jsonb_build_array('سجلات الاختبار النهائي','سجلات متقنة',v_title),
+    'fields',jsonb_build_array('tested_count','mastered_count','mastery_pct'),'rows',jsonb_build_array(
+      (v_mastery-'groups')||jsonb_build_object('mastery_pct',(v_mastery->>'mastery_pct')||'%'))),
+   jsonb_build_object('title',v_title||' حسب الشعبة والمادة','headers',jsonb_build_array('الشعبة','المادة','سجلات الاختبار النهائي','سجلات متقنة',v_title),
+    'fields',jsonb_build_array('class_name','subject_name','tested_count','mastered_count','mastery_pct'),'rows',v_groups)));
+ insert into academic_performance.academic_report_versions(report_id,version_number,import_ids,snapshot,source_metadata,generated_by)
+ values(v_id,v_version,'{}'::uuid[],v_snapshot,jsonb_build_object('period_ids',jsonb_build_array(p_period),
+ 'source_kind','final_exam_components','source_import_ids','[]'::jsonb,'source_import_count',0,
+ 'source_component_version_ids',v_ids,'source_class_subject_pairs',v_pairs,'threshold',45,'max_score',60,'final_exam_mastery',v_mastery),p_actor);
+ insert into academic_performance.academic_audit_events(event_type,actor_name,target_type,target_id,details)
+ values('report_generated',p_actor,'academic_report',v_id::text,jsonb_build_object('report_type','final_exam_mastery','version',v_version,'source_component_version_ids',v_ids));
+ return jsonb_build_object('id',v_id,'version',v_version,'title',v_title,'snapshot',v_snapshot);
+end $$;
+revoke all on function public.academic_component_save_mastery_report(uuid,uuid,text,text,jsonb,text) from public,anon,authenticated;
+grant execute on function public.academic_component_save_mastery_report(uuid,uuid,text,text,jsonb,text) to service_role;
 commit;

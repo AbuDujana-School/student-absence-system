@@ -1,7 +1,7 @@
 -- Disposable PostgreSQL only. All fixture mutations rolled back.
 begin;
 do $$
-declare p uuid; y uuid; s uuid; f uuid; c uuid; i integer; other uuid; blocked boolean:=false; rows jsonb:='[{"name":"طالب مكون اختباري","score":45}]';
+declare p uuid; y uuid; s uuid; f uuid; c uuid; i integer; other uuid; blocked boolean:=false; report_id uuid; evidence jsonb; saved jsonb; rows jsonb:='[{"name":"طالب مكون اختباري","score":45}]';
 begin
  update academic_performance.academic_years set status='planned' where status='active';
  insert into academic_performance.academic_years(label,status,created_by) values('2090/2091','active','fixture') returning id into y;
@@ -26,6 +26,27 @@ begin
  if (public.academic_component_mastery(p,'1/11',null,null,'fixture-component-5')->'groups'->0->>'version_id')::uuid<>f then raise exception 'source version missing';end if;
  if exists(select 1 from jsonb_array_elements(public.academic_component_list(p)) j where j ? 'storage_path') then raise exception 'private path leaked';end if;
  if jsonb_array_length(public.academic_component_list(p))<>10 then raise exception 'ten versions expected';end if;
+ -- Archive whole subject using source version IDs, not legacy import ids.
+ evidence:=public.academic_component_mastery(p,null,null,null,'fixture-component-5');
+ saved:=public.academic_component_save_mastery_report(null,p,'subject','fixture-component-5',evidence,'fixture');
+ report_id:=(saved->>'id')::uuid;
+ if saved->>'version'<>'1' or saved->'snapshot'->>'title'<>'نسبة الإتقان في الاختبار النهائي' then raise exception 'mastery report missing';end if;
+ if not exists(select 1 from academic_performance.academic_report_versions v where v.report_id=(saved->>'id')::uuid and cardinality(v.import_ids)=0 and v.source_metadata->'source_component_version_ids'=jsonb_build_array(f)) then raise exception 'mastery source not archived';end if;
+ if jsonb_array_length(public.academic_performance_list_reports(p,array['1/11'],array['fixture-component-5'],array['1/11'||chr(31)||'fixture-component-5'],false))<>1 then raise exception 'authorized report not listed';end if;
+ if jsonb_array_length(public.academic_performance_list_reports(p,array['1/11'],array['fixture-component-5'],array[]::text[],false))<>0 then raise exception 'report leaked';end if;
+ if public.academic_performance_get_report_snapshot(report_id,1,array['1/11'],array['fixture-component-5'],array['1/11'||chr(31)||'fixture-component-5'],false)->'version'->'snapshot'->>'title'<>'نسبة الإتقان في الاختبار النهائي' then raise exception 'report reopen failed';end if;
+ begin
+ perform public.academic_performance_get_report_snapshot(report_id,1,array['1/11'],array['fixture-component-5'],array[]::text[],false);
+ raise exception 'unauthorized report opened';
+ exception when others then if sqlerrm<>'ACADEMIC_REPORT_SCOPE_FORBIDDEN' then raise;end if;end;
+ saved:=public.academic_component_save_mastery_report(null,p,'subject','fixture-component-5',evidence,'fixture');
+ if (saved->>'id')::uuid<>report_id or saved->>'version'<>'2' then raise exception 'report versioning failed';end if;
+ begin
+ perform public.academic_component_save_mastery_report(report_id,p,'subject','fixture-component-5',evidence||'{"mastery_pct":0}'::jsonb,'fixture');
+ raise exception 'tampered report accepted';
+ exception when others then if sqlerrm<>'ACADEMIC_COMPONENT_REPORT_STALE' then raise;end if;end;
+ if has_function_privilege('authenticated','public.academic_component_save_mastery_report(uuid,uuid,text,text,jsonb,text)','execute') then raise exception 'unexpected report grant';end if;
+
  begin
  other:=public.academic_component_save(p,'1/11',s,'final',repeat('c',64),'new.xls',rows,'fixture','components/'||p::text||'/'||gen_random_uuid()::text||'.xls')->>'id';
  exception when others then if sqlerrm='ACADEMIC_COMPONENT_ALREADY_ACTIVE' then blocked:=true;else raise;end if; end;
@@ -35,6 +56,12 @@ begin
  if (public.academic_component_mastery(p,null,null)->>'tested_count')::int<>5 then raise exception 'withdrawing continuous affected mastery';end if;
  if not exists(select 1 from academic_performance.academic_component_versions where id=f and withdrawn_at is null) then raise exception 'final affected';end if;
  if (select count(*) from academic_performance.academic_component_audit where target_id=c::text)<>2 then raise exception 'audit missing';end if;
+ perform public.academic_component_withdraw(f,p,'1/11',s,'final','fixture final withdrawal','fixture');
+ if public.academic_performance_get_report_snapshot(report_id,1,null,null,null,true)->'version'->'source_metadata'->'source_component_version_ids'<>jsonb_build_array(f) then raise exception 'withdrawal changed history';end if;
+ begin
+ perform public.academic_component_save_mastery_report(report_id,p,'subject','fixture-component-5',evidence,'fixture');
+ raise exception 'withdrawn source accepted';
+ exception when others then if sqlerrm<>'ACADEMIC_COMPONENT_REPORT_NO_SOURCE' then raise;end if;end;
  if has_function_privilege('authenticated','public.academic_component_save(uuid,text,uuid,text,text,text,jsonb,text,text)','execute') then raise exception 'unexpected client grant';end if;
 end $$;
 rollback;

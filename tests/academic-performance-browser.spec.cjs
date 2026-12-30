@@ -1655,3 +1655,48 @@ test("final exam mastery is on demand and read only within the existing analytic
  expect(calls.filter(c=>c.action==="component_mastery").at(-1)).toEqual({action:"component_mastery",period_id:period,subject_name:"اللغة العربية"});
  expect(calls.some(c=>c.action==="report_save")).toBe(false);
 });
+
+test("General Admin saves authoritative final exam mastery report and reopens the archived snapshot",async({page})=>{
+ const period="11111111-1111-4111-8111-111111111111",report="22222222-2222-4222-8222-222222222222";
+ const mastery={tested_count:2,mastered_count:1,mastery_pct:50,groups:[{class_name:"1/9",subject_name:"اللغة العربية",version_id:"33333333-3333-4333-8333-333333333333",tested_count:2,mastered_count:1,mastery_pct:50}]};
+ let saved=null,attempts=0;
+ await page.addInitScript(()=>sessionStorage.setItem("abuDujana_appSession","c".repeat(64)));
+ await page.route("**/functions/v1/academic-performance",async route=>{
+  if(route.request().method()==="OPTIONS"){await route.fulfill({status:204,headers:{"access-control-allow-origin":"*","access-control-allow-methods":"POST, OPTIONS","access-control-allow-headers":"authorization, apikey, content-type"}});return;}
+  const body=route.request().postDataJSON();let data={};
+  if(body.action==="bootstrap")data={
+   principal:{type:"admin",name:"مدير النظام العام",is_general_admin:true},
+   capabilities:{can_view:true,can_import:true,can_approve:true,can_manage_component_archive:true,can_view_component_mastery:true},
+   scope:{classes:["1/9"],subjects:["اللغة العربية"],class_subjects:["1/9\u001fاللغة العربية"]},
+   archive:{academic_years:[{id:"year",label:"2026/2027",status:"active"}],academic_periods:[{id:period,academic_year_id:"year",term_code:"first",status:"active"}],
+    academic_subjects:[{id:"ar",name:"اللغة العربية",aliases:[],is_active:true}],school_classes:[{name:"1/9"}]}};
+  if(body.action==="component_mastery")data={mastery};
+  if(body.action==="report_save"){
+   attempts++;
+   expect(body.snapshot.mastery_preview).toEqual(mastery);
+   if(attempts===1){await route.fulfill({status:409,headers:{"access-control-allow-origin":"*","content-type":"application/json"},body:JSON.stringify({error:"تغيرت مصادر الاختبار النهائي. أعد إنشاء الكشف قبل حفظه."})});return;}
+   saved={...body.snapshot,report_id:report,notes:["نسخة موثقة من الخادم"]};delete saved.mastery_preview;
+   data={saved_report:{id:report,version:1,title:saved.title,snapshot:saved}};
+  }
+  if(body.action==="report_get")data={saved_report:{version:{snapshot:saved}}};
+  await route.fulfill({status:200,headers:{"access-control-allow-origin":"*","content-type":"application/json"},body:JSON.stringify(data)});
+ });
+ await page.goto(origin+"/academic-performance/academic-performance.html?mode=admin&embed=1");
+ await expect(page.locator("#academicReportsPanel")).toBeVisible();
+ await page.locator("#reportType").selectOption("final_exam_mastery");
+ await page.locator("#reportScopeType").selectOption("subject");
+ await page.locator("#reportScopeKey").selectOption("اللغة العربية");
+ await page.locator("#generateAcademicReport").click();
+ await expect(page.locator("#saveAcademicReport")).toBeVisible();
+ await page.locator("#saveAcademicReport").click();
+ await expect(page.locator("#academicReportStatus")).toContainText("تغيرت مصادر الاختبار النهائي");
+ await page.locator("#generateAcademicReport").click();
+ await page.locator("#saveAcademicReport").click();
+ await expect(page.locator("#academicReportStatus")).toContainText("حُفظت النسخة رقم 1");
+ await expect(page.locator("#academicReportOutput")).toContainText("نسخة موثقة من الخادم");
+ await expect(page.locator("#saveAcademicReport")).toBeHidden();
+ await page.locator("#academicReportArchive").getByRole("button",{name:"فتح النسخة"}).click();
+ await expect(page.locator("#academicReportStatus")).toContainText("تم فتح نسخة محفوظة");
+ await expect(page.locator("#academicReportOutput")).toContainText("50%");
+ expect(attempts).toBe(2);
+});
