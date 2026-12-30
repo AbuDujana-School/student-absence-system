@@ -81,6 +81,14 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Test standalone UI, worker batch processing and mobile layout
         run: npx playwright test tests/academic-performance-browser.spec.cjs --reporter=line --workers=1
+      - name: Upload mock-data academic visual review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: academic-royal-visual-review
+          path: test-results/academic-royal-visual/
+          if-no-files-found: warn
+          retention-days: 14
 
       - uses: denoland/setup-deno@v2
         with:

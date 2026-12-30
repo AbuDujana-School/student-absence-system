@@ -576,9 +576,10 @@ test("premium academic workspace adapts its navigation and mobile side drawer ac
  await expect(page.locator(".ap-sidebar")).toBeVisible();
   await expect(page.locator("#apNavOverview")).toBeVisible();
   await expect(page.locator("#apSidebarToggle")).toBeVisible();
-  await expect(page.locator("#apWorkspaceNav")).toBeVisible();
+  await expect(page.locator("#apWorkspaceNav")).toBeHidden();
+  await expect(page.locator(".ap-royal-workspace-heading")).toHaveCount(4);
   const pageOrder=await page.evaluate(()=>{
-   const ids=["periodOverview","academicContextPanel","periodAnalyticsPanel","academicToppersPanel","periodComparisonPanel","importWorkspace","academicFilesPanel"];
+   const ids=["periodOverview","academicContextPanel","periodAnalyticsPanel","periodComparisonPanel","importWorkspace","academicFilesPanel","academicToppersPanel","academicReportsPanel","studentHistoryPanel","improvementPlansPanel","gradeScalePanel"];
    const nodes=ids.map(id=>document.getElementById(id));
    return nodes.every(Boolean)&&nodes.every((node,index)=>index===0||Boolean(nodes[index-1].compareDocumentPosition(node)&Node.DOCUMENT_POSITION_FOLLOWING));
   });
@@ -1552,7 +1553,7 @@ test("academic workspace light and dark themes keep the header and student-histo
    inputContrast:contrast(field.color,field.backgroundColor),
    candidateContrast:contrast(candidate.color,candidate.backgroundColor),
    historyHeadingContrast:contrast(headingStyle.color,panelStyle.backgroundColor),
-   topbarTextContrast:contrast(topbarText,"rgb(7,21,34)"),
+   topbarTextContrast:contrast(topbarText,getComputedStyle(document.querySelector(".ap-topbar")).backgroundColor),
    toggleLabel:document.querySelector("#apThemeToggleLabel").textContent
   };
  });
@@ -1631,7 +1632,7 @@ test("saved component results load automatically and remain read only within the
     academic_subjects:[{id:"ar",name:"اللغة العربية",aliases:[],is_active:true}],school_classes:[{name:"1/9"}]}
   }:body.action==="component_mastery"?{mastery:{tested_count:2,mastered_count:1,mastery_pct:50,
    groups:[{class_name:"1/9",subject_name:"اللغة العربية",tested_count:2,mastered_count:1,mastery_pct:50}]}}:body.action==="component_marks"?{marks:{
-   rows:[{student_name:"طالب تجريبي",continuous_score:null,final_score:45,total_score:null,final_mastered:true}],
+   rows:[{student_name:"طالب تجريبي",continuous_score:null,final_score:45,total_score:null,final_mastered:true},{student_name:"طالب مزدوج",continuous_score:38,final_score:35,total_score:73,final_mastered:false},{student_name:"طالب بلا نهائي",continuous_score:30,final_score:null,total_score:null,final_mastered:null}],
    sources:[{kind:"final",teachers:["معلم تجريبي"]}]}}:{};
   await route.fulfill({status:200,headers:{"access-control-allow-origin":"*","content-type":"application/json"},body:JSON.stringify(data)});
  });
@@ -1643,6 +1644,19 @@ test("saved component results load automatically and remain read only within the
  await expect(page.locator("#awaitingResultsState")).toBeHidden();
  await expect(page.locator("#componentLiveMarks")).toContainText("معلم تجريبي");
  expect(calls.map(c=>c.action)).toEqual(["bootstrap","component_mastery","component_marks"]);
+ await expect(page.locator("#royalMasterySummary")).toContainText("50.0%");
+ await expect(page.locator("#royalPairAnalysis .royal-dot")).toHaveCount(1);
+ await expect(page.locator("#royalPairAnalysis [data-level=mastered] strong")).toHaveText(/^[١1]$/);
+ await page.locator("#royalPairAnalysis [data-level=mastered]").click();
+ await expect(page.locator("#componentLiveMarks tbody tr:visible")).toHaveCount(1);
+ await page.locator("#componentLiveMarks .ap-royal-student-link:visible").click();
+ await expect(page.locator("#royalStudentDialog")).toBeVisible();
+ await expect(page.locator("#royalStudentDialog")).toContainText("45 / 60");
+ await page.locator("[data-royal-close=royalStudentDialog]").click();
+ await page.getByRole("button",{name:"عرض الكل",exact:true}).click();
+ await expect(page.locator("#componentLiveMarks tbody tr:visible")).toHaveCount(3);
+ expect(calls.map(c=>c.action)).toEqual(["bootstrap","component_mastery","component_marks"]);
+
  await page.locator("#analyticsClass").selectOption("1/9");
  await expect(page.locator("#finalMasteryStatus")).toContainText("50%");
  await expect(page.locator("#finalMasteryResults")).toContainText("اللغة العربية");
@@ -1714,4 +1728,107 @@ test("General Admin saves authoritative final exam mastery report and reopens th
  await expect(page.locator("#academicReportStatus")).toContainText("تم فتح نسخة محفوظة");
  await expect(page.locator("#academicReportOutput")).toContainText("50%");
  expect(attempts).toBe(2);
+});
+
+test("royal teacher and student view reads scoped pairs on demand, keeps missing scores and stays responsive",async({page})=>{
+ const token="d".repeat(64),period="11111111-1111-4111-8111-111111111111";
+ const pairs=[["4/10","الدراسات"],["4/10","الرياضيات"],...Array.from({length:6},(_,i)=>[String(i+1)+"/9","الدراسات"])];
+ const calls=[],errors=[];
+ page.on("pageerror",e=>errors.push(e.message));
+ await page.addInitScript(value=>sessionStorage.setItem("abuDujana_appSession",value),token);
+ await page.route("**/functions/v1/academic-performance",async route=>{
+  const headers={"access-control-allow-origin":"*","access-control-allow-methods":"POST, OPTIONS","access-control-allow-headers":"authorization, apikey, content-type","content-type":"application/json"};
+  if(route.request().method()==="OPTIONS")return route.fulfill({status:204,headers});
+  const body=route.request().postDataJSON();calls.push(body);let data={};
+  if(body.action==="bootstrap")data={principal:{type:"custom",name:"قارئ مدرسي",is_general_admin:false},capabilities:{can_view:true,can_view_schoolwide:true,can_view_component_mastery:true,can_view_component_marks:true},scope:{classes:[...new Set(pairs.map(p=>p[0]))],subjects:["الدراسات","الرياضيات"],class_subjects:pairs.map(p=>p.join("\u001f"))},archive:{academic_years:[{id:"year",label:"2026/2027",status:"active"}],academic_periods:[{id:period,academic_year_id:"year",term_code:"first",status:"active"}],academic_subjects:[{id:"social",name:"الدراسات",aliases:[],is_active:true},{id:"math",name:"الرياضيات",aliases:[],is_active:true}],school_classes:[]}};
+  if(body.action==="component_mastery")data={mastery:{tested_count:8,mastered_count:4,mastery_pct:50,groups:pairs.map(([c,s])=>({class_name:c,subject_name:s,tested_count:1,mastered_count:1,mastery_pct:100}))}};
+  if(body.action==="component_marks"){
+   if(!pairs.some(([c,s])=>c===body.class_name&&s===body.subject_name))return route.fulfill({status:403,headers,body:"{}"});
+   const math=body.subject_name==="الرياضيات";
+   data={marks:{rows:[{student_id:101,student_name:"طالب نموذجي",continuous_score:math?null:36,final_score:math?40:48,total_score:math?null:84,final_mastered:!math},{student_id:102,student_name:"طالب نموذجي",continuous_score:30,final_score:12,total_score:42,final_mastered:false}],sources:[{kind:"continuous",teachers:["معلم التقويم"]},{kind:"final",teachers:[math?"معلم الرياضيات":"معلم الدراسات"]}]}};
+  }
+  await route.fulfill({status:200,headers,body:JSON.stringify(data)});
+ });
+ await page.goto(origin+"/academic-performance/academic-performance.html");
+ await expect(page.locator("#royalTeacherPanel")).toBeVisible();
+ await expect(page.locator("#componentLivePair option")).toHaveCount(9);
+ expect(calls.filter(x=>x.action==="component_marks")).toHaveLength(0);
+ await page.locator("#royalClassFilter").selectOption("4/10");
+ await page.locator("#royalSubjectFilter").selectOption("الدراسات");
+ await expect(page.locator("#royalTeacherResults")).toContainText("معلم الدراسات");
+ await expect(page.locator("#royalPairAnalysis .royal-dot")).toHaveCount(2);
+ await expect(page.locator("#royalPairAnalysis .ap-royal-level-ribbon")).toBeVisible();
+ await page.locator("#royalPairAnalysis").screenshot({path:"test-results/academic-royal-visual/01-analysis-desktop-light.png",animations:"disabled"});
+
+ await page.locator("#componentLiveMarks .ap-royal-student-link").first().click();
+ await expect(page.locator("#royalStudentSubjects")).toContainText("84.0/100");
+ expect(calls.filter(x=>x.action==="component_marks")).toHaveLength(1);
+ await page.locator("#royalStudentLoad").click();
+ await expect(page.locator("#royalStudentSubjects .ap-royal-subject-card")).toHaveCount(2);
+ await expect(page.locator("#royalStudentSubjects")).toContainText("40/60");
+ await expect(page.locator("#royalStudentSubjects")).not.toContainText("12/60");
+ await expect(page.locator("#royalStudentSubjects")).toContainText("—");
+ await expect(page.locator("#royalStudentLoad")).toBeHidden();
+ expect(calls.filter(x=>x.action==="component_marks")).toHaveLength(2);
+ expect(calls.some(x=>x.action==="component_student_grades")).toBe(false);
+ for(const width of [360,560,768,1440]){
+  await page.setViewportSize({width,height:900});
+  const rect=await page.locator("#royalStudentDialog").boundingBox();
+  expect(rect.x).toBeGreaterThanOrEqual(0);expect(rect.x+rect.width).toBeLessThanOrEqual(width+1);
+  if(width===360||width===1440)await page.locator("#royalStudentDialog").screenshot({path:"test-results/academic-royal-visual/02-student-"+width+"-light.png",animations:"disabled"});
+
+ }
+ await page.locator("[data-royal-close=royalStudentDialog]").click();
+ await page.locator("#royalTeacherLoad").click();
+ await expect(page.locator("#royalTeacherResults .ap-royal-teacher-card")).toHaveCount(7);
+ expect(calls.filter(x=>x.action==="component_marks")).toHaveLength(7);
+ await page.locator("#royalTeacherName").selectOption("معلم الرياضيات");
+ await expect(page.locator("#royalTeacherResults .ap-royal-teacher-card")).toHaveCount(1);
+ expect(calls.filter(x=>x.action==="component_marks")).toHaveLength(7);
+ await page.locator("#apThemeToggle").click();
+ await expect(page.locator("html")).toHaveAttribute("data-theme","dark");
+ await page.locator("#royalTeacherName").selectOption("");
+ await page.locator("#royalTeacherPanel").screenshot({path:"test-results/academic-royal-visual/03-teachers-desktop-dark.png",animations:"disabled"});
+ await page.setViewportSize({width:360,height:800});
+ await page.locator("#royalPairAnalysis").screenshot({path:"test-results/academic-royal-visual/04-analysis-mobile-dark.png",animations:"disabled"});
+ expect(errors).toEqual([]);
+});
+
+test("royal full student profile uses a single admin-only request and preserves the original print and plan paths",async({page})=>{
+ const period="11111111-1111-4111-8111-111111111111",calls=[];
+ await page.addInitScript(()=>sessionStorage.setItem("abuDujana_appSession","e".repeat(64)));
+ await page.route("**/functions/v1/academic-performance",async route=>{
+  const headers={"access-control-allow-origin":"*","access-control-allow-methods":"POST, OPTIONS","access-control-allow-headers":"authorization, apikey, content-type","content-type":"application/json"};
+  if(route.request().method()==="OPTIONS")return route.fulfill({status:204,headers});
+  const body=route.request().postDataJSON();calls.push(body);let data={};
+  if(body.action==="bootstrap")data={principal:{type:"admin",name:"مدير النظام العام",is_general_admin:true},capabilities:{can_view:true,can_view_schoolwide:true,can_import:true,can_approve:true,can_manage_component_archive:true,can_view_component_mastery:true,can_view_component_marks:true},scope:{classes:["4/10"],subjects:["الدراسات","الرياضيات"],class_subjects:["4/10\u001fالدراسات","4/10\u001fالرياضيات"]},archive:{academic_years:[{id:"year",label:"2026/2027",status:"active"}],academic_periods:[{id:period,academic_year_id:"year",term_code:"first",status:"active"}],academic_subjects:[{id:"social",name:"الدراسات",aliases:[],is_active:true},{id:"math",name:"الرياضيات",aliases:[],is_active:true}],school_classes:[{name:"4/10"}]}};
+  if(body.action==="component_mastery")data={mastery:{tested_count:1,mastered_count:1,mastery_pct:100,groups:[{class_name:"4/10",subject_name:"الدراسات",tested_count:1,mastered_count:1,mastery_pct:100}]}};
+  if(body.action==="component_marks")data={marks:{rows:[{student_id:101,student_name:"طالب تجريبي",continuous_score:35,final_score:45,total_score:80,final_mastered:true}],sources:[{kind:"final",teachers:["معلم الدراسات"]}]}};
+  if(body.action==="component_student_grades")data={student_grades:{student:{id:101,student_name:"طالب تجريبي",class_name:"4/10"},grades:[{class_name:"4/10",subject_name:"الدراسات",kind:"continuous",score:35,teacher_names:["معلم الدراسات"]},{class_name:"4/10",subject_name:"الدراسات",kind:"final",score:45,teacher_names:["معلم الدراسات"]},{class_name:"4/10",subject_name:"الرياضيات",kind:"continuous",score:0,teacher_names:["معلم الرياضيات"]},{class_name:"4/10",subject_name:"الرياضيات",kind:"final",score:null,teacher_names:["معلم الرياضيات"]}]}};
+  if(body.action==="list_imports")data={imports:[]};
+  await route.fulfill({status:200,headers,body:JSON.stringify(data)});
+ });
+ await page.goto(origin+"/academic-performance/academic-performance.html?mode=admin&embed=1");
+ await expect(page.locator("#componentLiveMarks .ap-royal-student-link")).toBeVisible();
+ await page.locator("#componentLiveMarks .ap-royal-student-link").click();
+ await expect(page.locator("#royalStudentLoad")).toHaveText("عرض جميع المواد المحفوظة");
+ expect(calls.filter(x=>x.action==="component_student_grades")).toHaveLength(0);
+ await page.locator("#royalStudentLoad").click();
+ await expect(page.locator("#royalStudentSubjects .ap-royal-subject-card")).toHaveCount(2);
+ await expect(page.locator("#royalStudentSubjects")).toContainText("0/40");
+ await expect(page.locator("#royalStudentSubjects")).toContainText("غير متاح");
+ expect(calls.filter(x=>x.action==="component_student_grades")).toEqual([{action:"component_student_grades",period_id:period,student_id:101}]);
+ await page.evaluate(()=>{window.print=()=>{window.__royalPrinted=document.body.classList.contains("ap-print-royal-student");};});
+ await page.locator("#royalStudentPrint").click();
+ expect(await page.evaluate(()=>window.__royalPrinted)).toBe(true);
+ await page.locator("[data-royal-close=royalStudentDialog]").click();
+ await page.locator("#planTitle").fill("خطة اختبار");
+ await page.locator("#planFocus").fill("مهارة القراءة");
+ await page.locator("#royalPlanPreview").click();
+ await expect(page.locator("#royalPlanPrint")).toContainText("خطة اختبار");
+ await expect(page.locator("#royalPlanPrint")).toContainText("غير معتمدة");
+ await expect(page.locator("#royalPlanPrint")).toContainText("مهارة القراءة");
+ await page.locator("#royalPlanPrint").screenshot({path:"test-results/academic-royal-visual/05-plan-preview.png",animations:"disabled"});
+
+ expect(calls.some(x=>x.action==="plan_save")).toBe(false);
 });
