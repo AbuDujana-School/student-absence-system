@@ -2249,6 +2249,13 @@ html[data-theme="dark"] #historyQuery,
  .ap-royal-filter button[aria-pressed=true]{background:var(--gold-100);border-color:var(--gold-500);color:var(--royal-gold-ink)}
 }
 
+/* Assessment configuration uses the existing theme tokens and responsive grid. */
+#assessmentPolicyControls { display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));padding:16px; }
+#assessmentPolicyControls h3,#assessmentReadinessOutput {grid-column:1/-1;}
+#assessmentPolicyControls label {display:grid;gap:6px;min-width:0;}
+#assessmentRoster { grid-column:1/-1; display:grid; gap:8px; max-height:240px; overflow:auto; }
+#assessmentRoster label { display:flex; align-items:center; gap:8px; }
+#assessmentRoster input[type="checkbox"] { width:auto; }
 
 /* ---------------------------------------------------------------------------
    Approved certificate design: Science & Omani Heritage

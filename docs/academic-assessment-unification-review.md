@@ -1,0 +1,11 @@
+# Academic assessment unification — review-only
+- Explicit 40+60 and 100-only lanes, with period/class/subject policy, timetable binding and server range guards. No score-value guessing. Full-only subjects do not enter final-exam mastery.
+- Compact saved-group discovery and on-demand details; no polling or new whole-school raw archive fetch. Compatibility clients omit unsupported flags.
+- Second SQL candidate adds per-class review, elective enrollment, an immutable approval snapshot and review token; any change in current roster, source versions, grades or policy blocks official ranking until reviewed again.
+- Approved legacy totals are accepted only at /100. When legacy and components coexist they must agree for every enrolled student; partial, extra or conflicting rows block approval. No automatic movement/deletion/replacement of production records.
+- Class-level and grade-level ranking uses the same snapshot, true ties and unrounded ratios (equal denominators imply raw-total order). Grade 12 does not delay other grades. Batch certificate detail (up to 100/client call) reduces repeated RPCs; stable approval revision guards pagination/export.
+- Transfers use stable IDs, the same grade, the same official subject and explicit matching assessment modes. Equal repeated scores reconcile; conflicting grades remain unapproved. Source classes remain recorded, even when the student's current class changes.
+- Explicit grade-level archive sealing is immutable, admin-only, reasoned and independent of other grades. Historical ranking, normalized analytics, comparison and student history use the sealed approval IDs; ordinary active approvals must still match current sources. Legacy-only archives retain the original reporting path.
+- Shared scoped normalized result stream for dashboards and comparison; point-lookup student history indexes snapshot membership. Missing grading standards are identified, not treated as failed marks. The existing component mastery path remains exam-only.
+- A seal is deliberately final in this candidate; later corrections require a separately reviewed archive amendment procedure, not silently rewriting a sealed historical cohort.
+- SQL files are candidates only; no production migration or Edge deployment authorized. Only disposable PostgreSQL receives fixture changes. No private student records committed.

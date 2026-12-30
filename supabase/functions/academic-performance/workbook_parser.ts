@@ -315,7 +315,7 @@ export function parseAcademicWorkbook(bytes: Uint8Array, fileName: string, optio
 
 
 // The corrected portal parser is shared with the browser worker.
-export async function parsePortalWorkbook(bytes: Uint8Array,fileName:string) {
+export async function parsePortalWorkbook(bytes: Uint8Array,fileName:string,expectedKind?:string) {
   if (!bytes.length||bytes.length>MAX_FILE_BYTES||! /\.xlsx?$/i.test(fileName)) throw new Error("COMPONENT_FILE_INVALID");
   const workbook=XLSX.read(bytes,{type:"array",cellDates:true,dense:true,WTF:true});
   if(workbook.SheetNames.length!==1)throw new Error("COMPONENT_SINGLE_SHEET_REQUIRED");
@@ -323,5 +323,5 @@ export async function parsePortalWorkbook(bytes: Uint8Array,fileName:string) {
   const rows=XLSX.utils.sheet_to_json(sheet,{header:1,raw:true,defval:null,blankrows:false}) as unknown[][];
   if(rows.length>MAX_ROWS||rows.reduce((n,r)=>n+r.length,0)>MAX_CELLS)throw new Error("COMPONENT_LIMIT");
   for(const row of rows)for(const value of row)toJsonCell(value,workbook.SheetNames[0]);
-  return inspectPortalComponent(rows,fileName);
+  return inspectPortalComponent(rows,fileName,expectedKind);
 }
