@@ -416,10 +416,15 @@ async function handle(req:Request):Promise<Response>{
     if(cellsError)throw cellsError;
     cells=(Array.isArray(cellRows)?cellRows:[]).filter((cell:any)=>acceptedSubjects.has(String(cell.subject||"")));
    }
-   const teacherByName=new Map((Array.isArray(teachers)?teachers:[]).map((teacher:any)=>[String(teacher.name),teacher]));
-   const matchedTeachers=[...new Set(cells.map((cell:any)=>String(cell.matched_teacher_name||"").trim()).filter(Boolean))]
-    .map(name=>teacherByName.get(name)).filter(Boolean)
-    .sort((a:any,b:any)=>String(a.name).localeCompare(String(b.name),"ar"));
+   const teacherByName=new Map<string,any[]>();
+   for(const teacher of Array.isArray(teachers)?teachers:[]){
+    const name=String(teacher.name||"");
+    const matches=teacherByName.get(name)||[];
+    matches.push(teacher);teacherByName.set(name,matches);
+   }
+   const matchedTeachers=[...new Set(cells.map((cell:any)=>String(cell.matched_teacher_name||"")).filter(Boolean))]
+    .flatMap(name=>teacherByName.get(name)||[])
+    .sort((a:any,b:any)=>String(a.name).localeCompare(String(b.name),"ar")||Number(a.id)-Number(b.id));
    const activeQuery=db.schema("academic_performance").from("academic_component_versions")
     .select("id,teacher_ids,source_kind,batch_number,created_at")
     .eq("period_id",periodId).eq("class_name",className).eq("subject_id",subjectId)

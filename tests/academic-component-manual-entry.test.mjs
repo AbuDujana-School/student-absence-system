@@ -28,6 +28,8 @@ test("one unique timetable teacher is automatic but ambiguous or missing teacher
  assert.throws(()=>chooseManualTeacher({matched_teachers:[teachers[0]],teachers},8),/EXACT_TEACHER_MISMATCH/);
  assert.equal(chooseManualTeacher({matched_teachers:[],teachers},8).source,"manual");
  assert.throws(()=>chooseManualTeacher({matched_teachers:teachers,teachers},null),/MANUAL_TEACHER_REQUIRED/);
+ const sameName=[{id:9,name:"معلم متشابه"},{id:10,name:"معلم متشابه"}];
+ assert.throws(()=>chooseManualTeacher({matched_teachers:sameName,teachers:sameName},null),/MANUAL_TEACHER_REQUIRED/);
 });
 test("student names use a unique exact match only; duplicate names require an explicit student ID",()=>{
  assert.equal(resolveManualStudentLink("أَحمد",roster).studentId,3);
