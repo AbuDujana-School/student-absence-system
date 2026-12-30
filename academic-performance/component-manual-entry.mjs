@@ -175,6 +175,7 @@ export function initManualComponentEntry({apiRequest,getBootstrap,sortClasses}){
    });
    const batch=result.batch||{};
    say("تم حفظ الدفعة رقم "+fmt(batch.batch_number||"—")+" بنجاح. حُفظ "+fmt(batch.rows_count||rows.length)+" سجلاً، مع الاحتفاظ بالنسخ السابقة.");
+   window.dispatchEvent(new CustomEvent("academic:components-updated",{detail:{className:context.class_name,subjectName:context.subject_name}}));
    batchLabel.value="";
    busy=false;
    await loadContext();

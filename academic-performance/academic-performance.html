@@ -62,6 +62,7 @@
  <span class="ap-awaiting-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
  <span class="ap-awaiting-copy"><small>OFFICIAL ACADEMIC PERIOD</small><strong data-awaiting-title>بانتظار النتائج الرسمية</strong><span data-awaiting-copy>لم تُسجّل نتائج معتمدة لهذه الفترة بعد. ستظهر المؤشرات بعد وصول الكشوف ومراجعتها واعتمادها.</span><em id="awaitingResultsPeriod">الفترة المحددة</em></span>
 </div>
+<p id="componentLiveOverview" class="ap-notice" role="status" hidden></p>
 <section id="periodOverview" class="ap-overview-wrap" aria-live="polite">
  <div class="ap-overview-heading"><div><span class="ap-kicker">ACADEMIC SNAPSHOT</span><h2>مؤشرات الفترة المحددة</h2><p>ملخص من أحدث نسخة لكل مادة وشعبة، مع استبعاد النسخ التي استُبدلت.</p></div><span id="overviewPeriodLabel" class="ap-overview-period">بانتظار اختيار الفترة</span></div>
  <div class="ap-overview-grid">
@@ -104,6 +105,9 @@
   <p class="ap-review-muted">من درجات الاختبار النهائي وحدها (45 من 60)، حسب الشعب والمواد المصرح بها.</p>
   <button id="loadFinalMastery" type="button" class="ap-secondary">عرض نسبة الإتقان في الاختبار النهائي</button>
   <p id="finalMasteryStatus" role="status"></p><div id="finalMasteryResults" class="ap-analytics-table"></div>
+  <h4>درجات الطلاب المحفوظة</h4><p class="ap-review-muted">تظهر الدرجات المتاحة دون انتظار بقية المواد. الشرطة تعني أن الدرجة غير مرفوعة، وليست صفراً.</p>
+  <label>الشعبة والمادة<select id="componentLivePair"><option value="">اختر الشعبة والمادة</option></select></label>
+  <p id="componentLiveMarksStatus" role="status"></p><div id="componentLiveMarks" class="ap-analytics-table"></div>
  </section>
  <div id="periodAnalyticsResults" hidden>
   <div id="periodAnalyticsAwaiting" class="ap-awaiting-results ap-awaiting-results-light" role="status" aria-live="polite" hidden>
