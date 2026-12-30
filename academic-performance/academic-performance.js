@@ -2558,7 +2558,7 @@ async function loadPeriodAnalytics(){
   renderExecutiveCommandCenter(analytics,periodId,className);
   $("periodAnalyticsStatus").textContent=Number(analytics.summary?.total_results||0)===0
    ?(componentResultsAvailable?"درجات التقويم والاختبار متاحة في الكشف أعلاه؛ النتائج الكلية الرسمية منفصلة.":selectedAcademicPeriod()?.status==="awaiting_results"?"الفترة بانتظار وصول النتائج الرسمية واعتمادها.":"لا توجد نتائج معتمدة في هذا النطاق.")
-   :"تحليل الفترة جاهز • يحتسب النسخ المعتمدة الحالية فقط.";
+   :(analytics.unified===true?"تحليل موحد • "+count(analytics.approved_class_count)+" من "+count(analytics.configured_class_count)+" شعبة مهيأة معتمدة"+(analytics.unclassified_count?" • "+count(analytics.unclassified_count)+" سجلاً بلا معيار نجاح محفوظ":""):"تحليل الفترة جاهز • يحتسب النسخ المعتمدة الحالية فقط.");
  }catch(error){if(!current())return;$("periodAnalyticsResults").hidden=true;resetExecutiveCommandCenter(error?.message||"تعذر تحميل مخرجات period_analytics؛ لذلك لا يمكن إنشاء التقرير التنفيذي.");$("periodAnalyticsStatus").textContent=error?.message||"تعذر تحميل تحليل الفترة.";}
  finally{$("loadPeriodAnalytics").disabled=false;}
 }
@@ -3879,7 +3879,8 @@ function setupAssessmentControls(data,canManage){
  classes.replaceChildren(option("اختر الشعبة",""),...(data.scope?.classes||[]).map(x=>option(x,x)));
  subjects.replaceChildren(option("اختر المادة",""),...(data.archive?.academic_subjects||[]).filter(x=>x.is_active!==false).map(x=>option(x.name,x.id)));
  const output=$("assessmentReadinessOutput"),approvalEnabled=data?.capabilities?.can_view_assessment_approval===true;
- const enrollment=$("assessmentEnrollment"),roster=$("assessmentRoster"),approve=$("assessmentApprove");
+ const enrollment=$("assessmentEnrollment"),roster=$("assessmentRoster"),approve=$("assessmentApprove"),seal=$("assessmentSealGrade");
+ if(seal)seal.hidden=data?.capabilities?.can_view_assessment_history!==true;
  $("assessmentEnrollmentLabel").hidden=!approvalEnabled;approve.hidden=!approvalEnabled;
  let review=null,rosterClass="",generation=0;
  const resetReview=()=>{review=null;approve.disabled=true;};
@@ -3907,7 +3908,7 @@ function setupAssessmentControls(data,canManage){
    if(period!==$("academicTerm").value||cls!==classes.value)return;
    review={period,cls,token:readiness.review_token};
    approve.disabled=!approvalEnabled||readiness.status!=="ready_for_review"||!review.token;
-   output.replaceChildren(el("strong","",readiness.status==="approved"?"معتمدة رسمياً":readiness.status==="ready_for_review"?"مكتملة للمراجعة — جاهزة للاعتماد":readiness.previous_approval?"تغيرت النتائج بعد الاعتماد — يلزم مراجعتها من جديد":"غير مكتملة"));
+   output.replaceChildren(el("strong","",readiness.sealed?"أرشيف تاريخي مثبت — لا يتغير بانتقال الطلاب":readiness.status==="approved"?"معتمدة رسمياً":readiness.status==="ready_for_review"?"مكتملة للمراجعة — جاهزة للاعتماد":readiness.previous_approval?"تغيرت النتائج بعد الاعتماد — يلزم مراجعتها من جديد":"غير مكتملة"));
    for(const r of readiness.pairs||[])output.append(el("p","",r.subject_name+" • "+(!r.matched?"المادة غير مطابقة للدليل":r.roster_conflict||r.source_conflict?"تعارض في الطلاب أو مصادر الدرجات":r.mode==="excluded"?"غير محتسبة":!r.mode?"لم يُحدد نمط التقييم":count(r.complete_count)+" / "+count(r.expected_count)+" طالب")));
   }catch(error){if(period===$("academicTerm").value&&cls===classes.value)output.textContent=error.message;}
  };
@@ -3928,8 +3929,16 @@ function setupAssessmentControls(data,canManage){
   if(reason.length<5){output.textContent="اكتب سبب الاعتماد في خانة السبب.";return;}
   if(!confirm("اعتماد نتائج هذه الشعبة فقط؟ أي تغيير لاحق في مصادرها سيستلزم مراجعة واعتماداً جديدين."))return;
   const {period,cls,token}=review;approve.disabled=true;
-  try{await academicRequest("assessment_approve",{period_id:period,class_name:cls,review_token:token,reason});clearGradeToppers();await refresh();}
+  try{await academicRequest("assessment_approve",{period_id:period,class_name:cls,review_token:token,reason});clearGradeToppers();periodAnalyticsCache.clear();periodComparisonCache.clear();studentTimelineCache.clear();await refresh();}
   catch(error){output.textContent=error.message;resetReview();}
+ };
+ if(seal)seal.onclick=async()=>{
+  const period=$("academicTerm").value,cls=classes.value,grade=Number(cls.split("/").find(x=>["9","10","11","12"].includes(x))),reason=$("assessmentReason").value.trim();
+  if(!period||!grade||reason.length<5){output.textContent="حدد شعبة من الصف المطلوب واكتب سبب التثبيت.";return;}
+  if(!confirm("تثبيت أرشيف الصف "+grade+" بكامل شعبه نهائياً؟ لن تغير عمليات النقل اللاحقة النتائج المثبتة. لا يتم التثبيت إلا بعد اعتماد شعبه جميعها."))return;
+  seal.disabled=true;
+  try{await academicRequest("assessment_seal_grade",{period_id:period,grade,reason});clearGradeToppers();periodAnalyticsCache.clear();periodComparisonCache.clear();studentTimelineCache.clear();await refresh();}
+  catch(error){output.textContent=error.message;}finally{seal.disabled=false;}
  };
  classes.onchange=()=>{resetReview();output.replaceChildren();void loadRoster();};
  $("academicTerm").addEventListener("change",()=>{resetReview();output.replaceChildren();});

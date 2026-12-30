@@ -1,7 +1,7 @@
 -- Disposable database only. Synthetic names/IDs and rollback.
 begin;
 do $$
-declare y uuid;p uuid;tv uuid;core uuid;elective uuid;legacy uuid;batch uuid;src uuid;imp uuid;ready jsonb;ranked jsonb;approval uuid;v uuid;path text;
+declare y uuid;p uuid;tv uuid;core uuid;elective uuid;legacy uuid;batch uuid;src uuid;imp uuid;ready jsonb;ranked jsonb;approval uuid;v uuid;path text;seal uuid;frozen jsonb;analytics jsonb;
 begin
  update academic_performance.academic_years set status='planned' where status='active';
  insert into academic_performance.academic_years(label,status,created_by) values('2092/2093','active','fixture') returning id into y;
@@ -55,6 +55,34 @@ begin
  -- Conflicting new source invalidates only affected class and grade.
  perform public.academic_component_save(p,'2/11',legacy,'full',repeat('e',64),'new.xls','[{"name":"طالب جيم تجريبي","score":90}]','fixture','components/'||p||'/'||gen_random_uuid()||'.xls');
  if public.academic_assessment_readiness(p,'2/11')->>'status'<>'incomplete' or public.academic_assessment_get_toppers(p,11,null,null,0,100)->>'status'<>'partial' or public.academic_assessment_get_toppers(p,11,'1/11',null,0,100)->>'status'<>'ready' then raise exception 'stale/conflicting source not isolated';end if;
+ -- Repair synthetic conflict, then move a student within the same grade.
+ update academic_performance.academic_component_scores cs set score=95
+ from academic_performance.academic_component_versions cv where cs.version_id=cv.id and cv.period_id=p and cv.class_name='2/11' and cv.subject_id=legacy;
+ update public.students set class_name='2/11' where id=910002;
+ insert into public.timetable_weekly_cells(version_id,teacher_source_name,matched_teacher_name,match_status,weekday,period,cell_status,class_sections,subject,source_data)
+ values(tv,'معلم اختبار','معلم اختبار','matched','الأحد',4,'teaching','["2/11"]','fixture-core','{}');
+ perform public.academic_assessment_set_policy(p,'2/11',legacy,'full','fixture elective legacy','fixture',array[910003::bigint]);
+ perform public.academic_assessment_set_policy(p,'2/11',core,'paired','fixture transfer','fixture',array[910002::bigint]);
+ ready:=public.academic_assessment_readiness(p,'1/11');
+ if ready->>'status'<>'ready_for_review' then raise exception 'outbound transfer wrong: %',ready;end if;
+ perform public.academic_assessment_approve(p,'1/11','fixture','transfer review',ready->>'review_token');
+ ready:=public.academic_assessment_readiness(p,'2/11');
+ if ready->>'status'<>'ready_for_review' then raise exception 'inbound transfer wrong: %',ready;end if;
+ perform public.academic_assessment_approve(p,'2/11','fixture','transfer review',ready->>'review_token');
+ ranked:=public.academic_assessment_get_toppers(p,11,null,910002,0,100);
+ if ranked->>'status'<>'ready' or ranked->'student_detail'->>'class_name'<>'2/11' or (ranked->'student_detail'->>'total_score')::numeric<>100 or jsonb_array_length(ranked->'rankings')<>3 then raise exception 'transfer total or duplicate: %',ranked;end if;
+ analytics:=public.academic_assessment_get_period_analytics(p,null,null,null,null);
+ if (analytics->'summary'->>'total_results')::int<>4 or (analytics->'summary'->>'student_count')::int<>3 then raise exception 'unified statistics double count or loss: %',analytics;end if;
+ analytics:=public.academic_assessment_get_period_analytics(p,null,array['2/11'],array['fixture-core'],array['2/11'||chr(31)||'fixture-core']);
+ if (analytics->'summary'->>'total_results')::int<>1 or (analytics->'summary'->>'student_count')::int<>1 then raise exception 'summary scope leak: %',analytics;end if;
+ seal:=public.academic_assessment_seal_grade(p,11,'fixture','freeze test cohort');
+ if seal is null or public.academic_assessment_seal_grade(p,11,'fixture','repeat freeze')<>seal then raise exception 'seal not idempotent';end if;
+ frozen:=public.academic_assessment_get_toppers(p,11,null,910002,0,100);
+ update public.students set class_name='1/12' where id=910002;
+ update academic_performance.academic_periods set status='archived' where id=p;
+ if public.academic_assessment_get_toppers(p,11,null,910002,0,100)<>frozen then raise exception 'historical rank changed after promotion';end if;
+ if (public.academic_assessment_get_period_analytics(p,null,null,null,null)->'summary'->>'total_results')::int<>4 then raise exception 'historical summary changed after promotion';end if;
+ if has_function_privilege('authenticated','public.academic_assessment_seal_grade(uuid,integer,text,text)','execute') then raise exception 'seal permission leak';end if;
  if has_function_privilege('authenticated','public.academic_assessment_approve(uuid,text,text,text,text)','execute') or has_function_privilege('anon','public.academic_assessment_get_toppers(uuid,integer,text,bigint,integer,integer,bigint[])','execute') then raise exception 'unified permission leak';end if;
 end $$;
 rollback;

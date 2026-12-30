@@ -93,7 +93,7 @@ function safeErrorCode(error:unknown):string{
  return message.match(/\bACADEMIC_[A-Z0-9_]+\b/)?.[0]||"UNEXPECTED_ERROR";
 }
 const SCOPE_ACTIONS=new Set([
- "assessment_configure","assessment_readiness","assessment_approve","component_save","component_list","component_withdraw","component_mastery","component_marks","component_student_grades","component_correct_score","component_plan_measure","component_plan_measurements",
+ "assessment_configure","assessment_readiness","assessment_approve","assessment_seal_grade","component_save","component_list","component_withdraw","component_mastery","component_marks","component_student_grades","component_correct_score","component_plan_measure","component_plan_measurements",
  "bootstrap","scope_options","roster","student_timeline","period_analytics","period_comparison","grade_toppers","plan_list","plan_save","plan_approve","plan_action_update","plan_evidence_add","report_list","report_get","report_save","resolve_student_match","verify_teacher_assignments",
  "create_import_batch","record_batch_error","upload_source","create_sheet_import","stage_import_rows",
  "record_import_errors","correct_result","finalize_import","import_review","import_analytics",
@@ -353,6 +353,14 @@ async function handle(req:Request):Promise<Response>{
   }
   if(actionDenial==="custom_read_only"){
    return reply(403,{error:"حساب المشرف/الزائر مخصص للاطلاع والتقارير ضمن نطاقه فقط."});
+  }
+  if(body.action==="assessment_seal_grade"){
+   if(!principal.isGeneralAdmin)return reply(403,{error:"تثبيت الأرشيف لمدير النظام العام فقط."});
+   const period=String(body.period_id||""),grade=Number(body.grade),reason=String(body.reason||"").trim();
+   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(period)||![9,10,11,12].includes(grade)||reason.length<5||reason.length>500)return reply(400,{error:"حدد الفترة والصف وسبب التثبيت."});
+   const {data,error}=await db.rpc("academic_assessment_seal_grade",{p_period:period,p_grade:grade,p_actor:principal.name,p_reason:reason});
+   if(error||!data)return reply(409,{error:"لم يُثبت الأرشيف؛ يجب اعتماد جميع شعب الصف دون تعارض."});
+   return reply(200,{seal_id:data});
   }
   if(body.action==="assessment_configure"||body.action==="assessment_readiness"||body.action==="assessment_approve"){
    if(!principal.isGeneralAdmin)return reply(403,{error:"هذه العملية متاحة لمدير النظام العام فقط."});
@@ -692,8 +700,9 @@ async function handle(req:Request):Promise<Response>{
     .filter((s:any)=>principal.isGeneralAdmin||scope.subjects.includes(String(s?.name||"")));
    const {data:assessmentCapability}=await db.rpc("academic_assessment_capability");
    const {data:approvalCapability}=assessmentCapability===true?await db.rpc("academic_assessment_approval_capability"):{data:false};
+   const {data:historyCapability}=approvalCapability===true?await db.rpc("academic_assessment_history_capability"):{data:false};
    return reply(200,{principal:{type:principal.type,name:principal.name,is_general_admin:principal.isGeneralAdmin},capabilities:{
-    can_view_assessment_unification:assessmentCapability===true,can_view_assessment_approval:approvalCapability===true,
+    can_view_assessment_unification:assessmentCapability===true,can_view_assessment_approval:approvalCapability===true,can_view_assessment_history:historyCapability===true,
     can_view:scope.canView,can_import:scope.canImport,can_approve:scope.canApprove,
     can_manage_access:scope.canManageAccess,can_view_schoolwide:scope.isSchoolwideReader,can_view_subject_wide:scope.isSubjectWideReader,
     can_view_grade_toppers:scope.canView&&(principal.isGeneralAdmin||scope.isSchoolwideReader),
@@ -934,12 +943,14 @@ async function handle(req:Request):Promise<Response>{
    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(periodId))return reply(400,{error:"الفترة الدراسية غير صالحة."});
    const className=typeof body.class_name==="string"&&body.class_name.trim()?body.class_name.trim():null;
    if(className&&!principal.isGeneralAdmin&&!scope.classes.includes(className))return reply(403,{error:"الشعبة خارج نطاق صلاحياتك."});
-   const {data,error}=await db.rpc("academic_performance_get_period_analytics",{
+   const args={
     p_period_id:periodId,p_class_name:className,
     p_allowed_class_names:principal.isGeneralAdmin?null:scope.classes,
     p_allowed_subject_names:principal.isGeneralAdmin?null:scope.subjects,
     p_allowed_class_subjects:principal.isGeneralAdmin?null:scope.classSubjects
-   });
+   }; 
+   let {data,error}=await db.rpc("academic_assessment_get_period_analytics",args);
+   if(error?.code==="PGRST202")({data,error}=await db.rpc("academic_performance_get_period_analytics",args));
    if(error)throw error;
    return reply(200,{analytics:data});
   }
