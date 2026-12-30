@@ -302,3 +302,15 @@ Deno.test("manual component entry and context are General-Admin-only operations"
   assertEquals(academicActionDenial(general,action),null);
  }
 });
+
+import { strictComponentScore } from "./score_validation.ts";
+Deno.test("component score write boundary distinguishes missing values from explicit zero",()=>{
+ for(const value of [null,undefined,""," ",false,true,"0","40",{},[],NaN,Infinity,-1,40.1]){
+  assertEquals(strictComponentScore(value,40),null);
+ }
+ assertEquals(strictComponentScore(0,40),0);
+ assertEquals(strictComponentScore(40,40),40);
+ assertEquals(strictComponentScore(60,60),60);
+ assertEquals(strictComponentScore(42.5,60),42.5);
+ assertEquals(strictComponentScore(60.1,60),null);
+});

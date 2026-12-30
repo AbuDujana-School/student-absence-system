@@ -3,6 +3,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { academicActionDenial, academicStageLabelForClassName, canImportAcademicClassSubject, canReadAcademicClass, canReadAcademicClassSubject, validAcademicYearLabel, validateAccessGrant } from "./access_policy.ts";
 import { parseAcademicWorkbook, parsePortalWorkbook } from "./workbook_parser.ts";
 import { validateComponent } from "./component-archive.mjs";
+import { strictComponentScore } from "./score_validation.ts";
 const SUPABASE_URL=Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const GENERAL_ADMIN_NAME="مدير النظام العام";
@@ -487,9 +488,9 @@ async function handle(req:Request):Promise<Response>{
    const seen=new Set<string>();
    const rows:any[]=[];
    for(const source of body.rows){
-    const studentId=Number(source?.student_id),score=Number(source?.score),sourceName=String(source?.source_name||"").normalize("NFKC").replace(/\s+/g," ").trim();
+    const studentId=Number(source?.student_id),score=strictComponentScore(source?.score,maxScore),sourceName=String(source?.source_name||"").normalize("NFKC").replace(/\s+/g," ").trim();
     if(!Number.isSafeInteger(studentId)||studentId<1||!sourceName||sourceName.length>240||
-       !Number.isFinite(score)||score<0||score>maxScore||seen.has(String(studentId)))
+       score===null||seen.has(String(studentId)))
      return reply(400,{error:"يوجد طالب غير مربوط أو درجة خارج الحد أو تكرار في الصفوف. راجع الربط والدرجات."});
     seen.add(String(studentId));rows.push({student_id:studentId,source_name:sourceName,score});
    }
@@ -529,11 +530,11 @@ async function handle(req:Request):Promise<Response>{
   if(body.action==="component_correct_score"){
    if(!principal.isGeneralAdmin)return reply(403,{error:"تصحيح درجات المكونات متاح لمدير النظام العام فقط."});
    const period=String(body.period_id||""),versionId=String(body.version_id||""),studentId=Number(body.student_id);
-   const score=Number(body.score),expected=body.expected_score===null?null:Number(body.expected_score);
+   const score=strictComponentScore(body.score,60),expected=body.expected_score===null?null:strictComponentScore(body.expected_score,60);
    const reason=String(body.reason||"").trim();
    const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
    if(!uuid.test(period)||!uuid.test(versionId)||!Number.isSafeInteger(studentId)||studentId<1||
-      !Number.isFinite(score)||(expected!==null&&!Number.isFinite(expected))||
+      score===null||(body.expected_score!==null&&expected===null)||
       reason.length<5||reason.length>500)return reply(400,{error:"بيانات تصحيح الدرجة أو سبب التعديل غير مكتملة."});
    const canonical=JSON.stringify({period_id:period,version_id:versionId,student_id:studentId,expected_score:expected,score,reason});
    const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(canonical));
