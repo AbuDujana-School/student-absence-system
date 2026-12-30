@@ -1,4 +1,5 @@
 import { XLSX as SheetJS, cptable as codepageTable } from "./vendor/xlsx.full.min.mjs";
+import { inspectPortalComponent } from "./portal-pair-preview.mjs";
 
 // Use the exact SheetJS CE 0.20.3 full build already shipped with the school UI.
 // Keeping the parser fully local makes the Edge bundle deterministic and retains
@@ -322,6 +323,5 @@ export async function parsePortalWorkbook(bytes: Uint8Array,fileName:string) {
   const rows=XLSX.utils.sheet_to_json(sheet,{header:1,raw:true,defval:null,blankrows:false}) as unknown[][];
   if(rows.length>MAX_ROWS||rows.reduce((n,r)=>n+r.length,0)>MAX_CELLS)throw new Error("COMPONENT_LIMIT");
   for(const row of rows)for(const value of row)toJsonCell(value,workbook.SheetNames[0]);
-  const {inspectPortalComponent}=await import("../../../academic-performance/portal-pair-preview.mjs");
   return inspectPortalComponent(rows,fileName);
 }

@@ -1,0 +1,23 @@
+.ap-component-student-control{display:grid;gap:12px;margin:16px 0;padding:clamp(13px,2vw,20px);border:1px solid #cbded8;border-radius:18px;background:linear-gradient(145deg,#fbfdfb,#f0f6f3);color:#19394a}
+.ap-component-student-control-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.ap-component-student-control-head h4{margin:0;color:#123c42;font-size:16px;font-weight:950}
+.ap-component-student-control-head p{margin:5px 0 0;color:#627781;font-size:11px;line-height:1.8}
+.ap-component-student-control-meta{display:grid;gap:3px;text-align:left;color:#516c70;font-size:11px}
+.ap-component-control-table-wrap{max-width:100%;overflow:auto;border:1px solid #d7e4df;border-radius:12px;background:#fff}
+.ap-component-control-table{width:100%;min-width:830px;border-collapse:collapse;font-size:12px}
+.ap-component-control-table th{padding:10px;background:#eaf3ef;color:#284e4a;text-align:right;white-space:nowrap;font-weight:950}
+.ap-component-control-table td{padding:9px;border-top:1px solid #e7efeb;color:#294757;vertical-align:middle}
+.ap-component-control-subject{font-weight:900;color:#174b45}.ap-component-control-mark{font-weight:950;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ap-component-control-source{max-width:200px;overflow-wrap:anywhere;color:#718087;font-size:10px}
+.ap-component-control-actions button{min-width:106px;padding:7px 10px;font-size:10px}
+.ap-component-control-empty{margin:0;padding:12px;border:1px dashed #cbd9d7;border-radius:10px;background:#fff;color:#647981;font-size:12px}
+.ap-component-control-status{margin:0;color:#506d72;font-size:11px;line-height:1.8}.ap-component-control-status[data-state=error]{color:#9a3e35}
+.ap-component-control-editor-row>td{padding:10px;background:#f4f8f6}
+.ap-component-control-editor{display:grid;gap:9px;padding:12px;border:1px solid #cfe1d9;border-radius:12px;background:#fff}
+.ap-component-control-editor>strong{color:#174c43;font-size:13px}.ap-component-control-editor>small{color:#6a7e82;font-size:10px}
+.ap-component-control-editor-fields{display:grid;grid-template-columns:minmax(150px,.5fr) minmax(260px,1.5fr);gap:10px}
+.ap-component-control-editor-fields label{display:grid;gap:5px;color:#3d5d65;font-size:11px;font-weight:900}
+.ap-component-control-editor-fields input,.ap-component-control-editor-fields textarea{width:100%;min-width:0;padding:9px;border:1px solid #cfddda;border-radius:9px;background:#fff;color:#193b4a;font:inherit}
+.ap-component-control-editor-actions{display:flex;gap:8px;flex-wrap:wrap}.ap-component-control-editor-actions button{min-width:100px}
+.ap-component-control-editor-status{margin:0;color:#62757b;font-size:10px;line-height:1.8}.ap-component-control-editor-status[data-state=error]{color:#a43d35}
+@media(max-width:700px){.ap-component-student-control-meta{text-align:right}.ap-component-control-editor-fields{grid-template-columns:1fr}.ap-component-control-editor-actions{flex-direction:column}.ap-component-control-editor-actions button{width:100%}}

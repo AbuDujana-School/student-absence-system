@@ -70,12 +70,29 @@ function compactScope(principal:Principal,grant:Record<string,unknown>|null,data
  return{canView:true,canImport:false,canApprove:false,canManageAccess:false,isSchoolwideReader:false,isSubjectWideReader:grant.is_subject_wide_reader===true,
   classes,subjects,classSubjects,timetableVersionId};
 }
+function componentErrorMessage(error:unknown):{message:string;code:string}{
+ const code=error instanceof Error?error.message:"COMPONENT_VALIDATION_FAILED";
+ const messages:Record<string,string>={
+  COMPONENT_KIND_MISMATCH:"نوع الكشف لا يطابق نوع الملف المختار. تحقق من نوع التقييم.",
+  COMPONENT_CLASS_UNKNOWN:"لم يتعرف النظام على الشعبة من الملف.",
+  COMPONENT_SUBJECT_AMBIGUOUS:"لم يتمكن النظام من تحديد مادة واحدة مؤكدة.",
+  COMPONENT_ROW_LIMIT:"عدد سجلات الطلاب في الكشف غير صالح.",
+  COMPONENT_DUPLICATE_NAME:"يوجد اسم طالب مكرر في الكشف.",
+  COMPONENT_INVALID_SCORE:"توجد درجة غير رقمية أو تتجاوز الحد الأعلى.",
+  COMPONENT_SINGLE_SHEET_REQUIRED:"يجب أن يحتوي الكشف على ورقة واحدة فقط.",
+  COMPONENT_FILE_INVALID:"صيغة الملف أو حجمه غير مدعوم.",
+  COMPONENT_STUDENT_MATCH_REVIEW:"تعذر ربط أحد الطلاب ربطاً فريداً بالشعبة المحددة.",
+  ACADEMIC_COMPONENT_SOURCE_ALREADY_ARCHIVED:"هذا الملف محفوظ كنسخة تاريخية؛ ارفع ملفاً محدثاً إذا تغيرت درجاته."
+ };
+ return{message:messages[code]||"تعذر التحقق من الكشف. لم تُحفظ أي درجات؛ راجع نوع الكشف والمادة والشعبة والطلاب والدرجات.",
+  code:/^[A-Z0-9_]{3,80}$/.test(code)?code:"COMPONENT_VALIDATION_FAILED"};
+}
 function safeErrorCode(error:unknown):string{
  const message=error instanceof Error?error.message:"";
  return message.match(/\bACADEMIC_[A-Z0-9_]+\b/)?.[0]||"UNEXPECTED_ERROR";
 }
 const SCOPE_ACTIONS=new Set([
- "component_save","component_list","component_withdraw","component_mastery","component_marks","component_plan_measure","component_plan_measurements",
+ "component_save","component_list","component_withdraw","component_mastery","component_marks","component_student_grades","component_correct_score","component_plan_measure","component_plan_measurements",
  "bootstrap","scope_options","roster","student_timeline","period_analytics","period_comparison","grade_toppers","plan_list","plan_save","plan_approve","plan_action_update","plan_evidence_add","report_list","report_get","report_save","resolve_student_match","verify_teacher_assignments",
  "create_import_batch","record_batch_error","upload_source","create_sheet_import","stage_import_rows",
  "record_import_errors","correct_result","finalize_import","import_review","import_analytics",
@@ -497,6 +514,46 @@ async function handle(req:Request):Promise<Response>{
    return reply(200,{ok:true,batch:data});
   }
 
+  if(body.action==="component_student_grades"){
+   if(!principal.isGeneralAdmin)return reply(403,{error:"عرض درجات المكونات للتحكم اليدوي متاح لمدير النظام العام فقط."});
+   const period=String(body.period_id||""),studentId=Number(body.student_id);
+   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(period)||
+      !Number.isSafeInteger(studentId)||studentId<1)return reply(400,{error:"حدد الفترة والطالب بصورة صحيحة."});
+   const {data,error}=await db.rpc("academic_component_student_grades",{p_period:period,p_student_id:studentId});
+   if(error){
+    if(String(error.message||"").includes("ACADEMIC_COMPONENT_STUDENT_UNKNOWN"))return reply(404,{error:"الطالب غير موجود في سجل المدرسة."});
+    throw error;
+   }
+   return reply(200,{student_grades:data});
+  }
+  if(body.action==="component_correct_score"){
+   if(!principal.isGeneralAdmin)return reply(403,{error:"تصحيح درجات المكونات متاح لمدير النظام العام فقط."});
+   const period=String(body.period_id||""),versionId=String(body.version_id||""),studentId=Number(body.student_id);
+   const score=Number(body.score),expected=body.expected_score===null?null:Number(body.expected_score);
+   const reason=String(body.reason||"").trim();
+   const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+   if(!uuid.test(period)||!uuid.test(versionId)||!Number.isSafeInteger(studentId)||studentId<1||
+      !Number.isFinite(score)||(expected!==null&&!Number.isFinite(expected))||
+      reason.length<5||reason.length>500)return reply(400,{error:"بيانات تصحيح الدرجة أو سبب التعديل غير مكتملة."});
+   const canonical=JSON.stringify({period_id:period,version_id:versionId,student_id:studentId,expected_score:expected,score,reason});
+   const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(canonical));
+   const sha=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
+   const {data,error}=await db.rpc("academic_component_correct_score",{
+    p_period:period,p_version:versionId,p_student_id:studentId,p_expected_score:expected,
+    p_score:score,p_reason:reason,p_actor:principal.name,p_sha:sha
+   });
+   if(error){
+    const message=String(error.message||"");
+    if(message.includes("ACADEMIC_COMPONENT_SCORE_RANGE"))return reply(400,{error:"الدرجة تتجاوز الحد الأعلى لهذا المكوّن."});
+    if(message.includes("ACADEMIC_COMPONENT_SCORE_STALE"))return reply(409,{error:"تغيرت الدرجة منذ تحميلها. حدّث سجل الطالب ثم أعد المحاولة."});
+    if(message.includes("ACADEMIC_COMPONENT_VERSION_NOT_ACTIVE"))return reply(409,{error:"هذه نسخة قديمة من الكشف. حدّث سجل الطالب قبل تعديل الدرجة."});
+    if(message.includes("ACADEMIC_COMPONENT_PERIOD_CLOSED"))return reply(409,{error:"الفترة معتمدة أو مؤرشفة ولا تقبل تعديل الدرجات."});
+    if(message.includes("ACADEMIC_COMPONENT_STUDENT_CLASS_MISMATCH"))return reply(409,{error:"الطالب لا ينتمي إلى شعبة الكشف الحالي. لا يمكن إضافة درجة إليه في هذا الكشف."});
+    if(message.includes("ACADEMIC_COMPONENT_STUDENT_UNKNOWN"))return reply(404,{error:"الطالب غير موجود في سجل المدرسة."});
+    throw error;
+   }
+   return reply(200,{correction:data});
+  }
   // Independent component archive; no legacy total import replacement.
   if(body.action==="component_save"||body.action==="component_list"||body.action==="component_withdraw"){
    if(!principal.isGeneralAdmin)return reply(403,{error:"هذه العملية متاحة لمدير النظام العام فقط."});
@@ -542,7 +599,7 @@ async function handle(req:Request):Promise<Response>{
     // Idempotent retry: discard only this request's unused random object.
     if(data.storage_path!==storagePath)await db.storage.from("academic-results-source").remove([storagePath]);
     return reply(200,{id:data.id});
-   }catch{return reply(400,{error:"تعذر التحقق من نوع الكشف أو المادة أو الصف أو الدرجات؛ لم تُحفظ أي نتائج."});}
+   }catch(error){const detail=componentErrorMessage(error);return reply(400,{error:detail.message,code:detail.code});}
   }
   if(body.action==="scope_options"){
    if(!principal.isGeneralAdmin)return reply(403,{error:"عرض خيارات نطاق التحصيل متاح لمدير النظام العام فقط."});
