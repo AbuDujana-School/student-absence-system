@@ -512,7 +512,7 @@ async function handle(req:Request):Promise<Response>{
    try{
     const bytes=new Uint8Array(await file.arrayBuffer());
     const component=await parsePortalWorkbook(bytes,file.name);
-    const {validateComponent}=await import("../../../academic-performance/component-archive.mjs");
+    const {validateComponent}=await import("./component-archive.mjs");
     const validated=validateComponent(component,String(body.kind||""),Array.isArray(archive.academic_subjects)?archive.academic_subjects:[],scope.classes);
     const periodRecord=(Array.isArray(archive.academic_periods)?archive.academic_periods:[]).find((p:any)=>p.id===period);
     const year=(Array.isArray(archive.academic_years)?archive.academic_years:[]).find((y:any)=>y.id===periodRecord?.academic_year_id);

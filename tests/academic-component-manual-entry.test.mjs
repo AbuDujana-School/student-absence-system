@@ -48,10 +48,12 @@ test("manual entry UI wires both lanes, mapping controls and protected server ac
  const html=await readFile(new URL("../academic-performance/academic-performance.html",import.meta.url),"utf8");
  const moduleText=await readFile(new URL("../academic-performance/component-manual-entry.mjs",import.meta.url),"utf8");
  const edge=await readFile(new URL("../supabase/functions/academic-performance/index.ts",import.meta.url),"utf8");
+ const edgeArchive=await readFile(new URL("../supabase/functions/academic-performance/component-archive.mjs",import.meta.url),"utf8");
  assert.match(html,/data-manual-kind="continuous"/);assert.match(html,/data-manual-kind="final"/);
  assert.match(html,/componentManualClass/);assert.match(html,/componentManualSubject/);
  assert.match(html,/componentManualTeacher/);assert.match(html,/componentManualAddRow/);
  assert.match(moduleText,/component_manual_context/);assert.match(moduleText,/component_manual_save/);
  assert.match(moduleText,/resolveManualStudentLink/);assert.match(edge,/component_manual_context/);
- assert.match(edge,/component_manual_save/);
+ assert.match(edge,/component_manual_save/);assert.match(edge,/import\("\.\/component-archive\.mjs"\)/);
+ assert.match(edgeArchive,/export function validateComponent/);
 });
