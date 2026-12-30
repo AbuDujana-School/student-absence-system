@@ -166,7 +166,7 @@ export function validateAccessGrant(input:Record<string,unknown>) {
   return{ok:true,subjects,classes,classSubjects:pairs};
 }
 const CUSTOM_READ_ONLY_ACTIONS=new Set([
-  "bootstrap","roster","student_timeline","period_analytics","period_comparison","grade_toppers","component_mastery",
+  "bootstrap","roster","student_timeline","period_analytics","period_comparison","grade_toppers","component_mastery","component_marks",
   "report_list","report_get","student_search","plan_list"
 ]);
 const GENERAL_ADMIN_ONLY_ACTIONS=new Set([

@@ -26,6 +26,11 @@ begin
  if (public.academic_component_mastery(p,'1/11',null,null,'fixture-component-5')->'groups'->0->>'version_id')::uuid<>f then raise exception 'source version missing';end if;
  if exists(select 1 from jsonb_array_elements(public.academic_component_list(p)) j where j ? 'storage_path') then raise exception 'private path leaked';end if;
  if jsonb_array_length(public.academic_component_list(p))<>10 then raise exception 'ten versions expected';end if;
+ if public.academic_component_marks(p,'1/11','fixture-component-5',null)->'rows'->0->>'total_score'<>'85' then raise exception 'marks total wrong';end if;
+ if public.academic_component_marks(p,'1/11','fixture-component-5',null)->'rows'->0->>'final_mastered'<>'true' then raise exception 'final mastery not independent in marks';end if;
+ if jsonb_array_length(public.academic_component_marks(p,'1/11','fixture-component-5',array['1/11'||chr(31)||'fixture-component-4'])->'rows')<>0 then raise exception 'marks scope leaked';end if;
+ if jsonb_array_length(public.academic_component_marks(p,'1/11','fixture-component-5',null)->'sources')<>2 then raise exception 'component source not linked';end if;
+
  -- Archive whole subject using source version IDs, not legacy import ids.
  evidence:=public.academic_component_mastery(p,null,null,null,'fixture-component-5');
  saved:=public.academic_component_save_mastery_report(null,p,'subject','fixture-component-5',evidence,'fixture');
@@ -75,6 +80,9 @@ begin
  perform public.academic_component_withdraw(c,p,'1/11',s,'continuous','fixture reason','fixture');
  if jsonb_array_length(public.academic_component_list(p))<>9 then raise exception 'withdraw scope not isolated';end if;
  if (public.academic_component_mastery(p,null,null)->>'tested_count')::int<>5 then raise exception 'withdrawing continuous affected mastery';end if;
+ if public.academic_component_marks(p,'1/11','fixture-component-5',null)->'rows'->0->>'total_score' is not null then raise exception 'incomplete marks became total';end if;
+ if public.academic_component_marks(p,'1/11','fixture-component-5',null)->'rows'->0->>'final_mastered'<>'true' then raise exception 'continuous withdrawal changed marks mastery';end if;
+
  if not exists(select 1 from academic_performance.academic_component_versions where id=f and withdrawn_at is null) then raise exception 'final affected';end if;
  if (select count(*) from academic_performance.academic_component_audit where target_id=c::text)<>2 then raise exception 'audit missing';end if;
  perform public.academic_component_withdraw(f,p,'1/11',s,'final','fixture final withdrawal','fixture');

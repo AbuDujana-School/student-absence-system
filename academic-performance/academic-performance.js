@@ -275,9 +275,13 @@ function applyLiveBootstrap(data){
  $("finalMasteryPanel").hidden=!canView||data?.capabilities?.can_view_component_mastery!==true;
  $("planFinalMasteryTargetWrap").hidden=!canManage||data?.capabilities?.can_manage_component_archive!==true;
  const masteryReportOption=$("reportType").querySelector('option[value="final_exam_mastery"]');
+ const marksReportOption=$("reportType").querySelector('option[value="component_marks"]');
  if(canView&&data?.capabilities?.can_view_component_mastery===true){
   if(!masteryReportOption)$("reportType").append(option("نسبة الإتقان في الاختبار النهائي","final_exam_mastery"));
  }else masteryReportOption?.remove();
+ if(canView&&data?.capabilities?.can_view_component_marks===true){
+  if(!marksReportOption)$("reportType").append(option("كشف درجات التقويم المستمر والاختبار النهائي","component_marks"));
+ }else marksReportOption?.remove();
  $("processingPanel").hidden=!canManage;
  $("resultsPanel").hidden=!canManage;
  $("importsPanel").hidden=!canManage;
@@ -902,7 +906,7 @@ const reportTitles={
  top_students:"أوائل الصف حسب المجموع النهائي",below_level:"الطلاب دون المستوى",
  multi_subject_risk:"المتعثرون في عدة مواد",term_comparison:"مقارنة الفصلين",year_comparison:"مقارنة الأعوام",
  student_profile:"الملف الأكاديمي الفردي",strengths_followups:"جوانب القوة والتطوير",
- improvement_plans:"خطط التحسين",supervisory_visit_pack:"حقيبة الزيارة الإشرافية",final_exam_mastery:"نسبة الإتقان في الاختبار النهائي"
+ improvement_plans:"خطط التحسين",supervisory_visit_pack:"حقيبة الزيارة الإشرافية",final_exam_mastery:"نسبة الإتقان في الاختبار النهائي",component_marks:"كشف درجات التقويم المستمر والاختبار النهائي"
 };
 function academicGradeFromClassName(value){
  const parts=String(value||"").split("/").map(part=>part.trim());
@@ -931,10 +935,19 @@ function invalidateAcademicReport(){
 function resetReportArchiveView(){
  $("academicReportArchive").replaceChildren(renderHistoryEmpty("تغيرت الفترة المحددة؛ حدّث الأرشيف لعرض تقاريرها المحفوظة."));
 }
+function populateComponentMarksSubjects(){
+ const select=$("reportMarksSubject"),prior=select.value,className=$("reportScopeKey").value;
+ select.replaceChildren();
+ const scope=liveBootstrap?.scope||{},admin=liveBootstrap?.principal?.is_general_admin===true;
+ const subjects=(scope.subjects||[]).filter(subject=>admin||(scope.class_subjects||[]).includes(className+"\u001f"+subject));
+ for(const subject of subjects)select.append(option(subject,subject));
+ if(subjects.includes(prior))select.value=prior;
+}
 function onReportTypeChange(){
  invalidateAcademicReport();
  const type=$("reportType").value,schoolRead=canViewSchoolwideAcademic();
  $("reportStudentIdWrap").hidden=type!=="student_profile";
+ $("reportMarksSubjectWrap").hidden=type!=="component_marks";
  if(type==="student_profile"){
   if(schoolRead)$("reportScopeType").value="student";
   $("reportScopeType").disabled=true;
@@ -942,11 +955,13 @@ function onReportTypeChange(){
   $("reportScopeType").disabled=false;
   if($("reportScopeType").value==="student")$("reportScopeType").value=schoolRead?"school":"class";
   if(type==="by_grade"&&schoolRead)$("reportScopeType").value="grade";
-  if(type==="by_class")$("reportScopeType").value="class";
+  if(type==="by_class"||type==="component_marks")$("reportScopeType").value="class";
+  if(type==="component_marks")$("reportScopeType").disabled=true;
   if(type==="top_students"&&schoolRead)$("reportScopeType").value="grade";
   else if(["subject_detail","top_students"].includes(type))$("reportScopeType").value="subject";
  }
  populateReportScopeKeys();
+ if(type==="component_marks")populateComponentMarksSubjects();
 }
 function reportTableSection(title,headers,fields,rows){
  return {title,headers,fields,rows:Array.isArray(rows)?rows:[]};
@@ -1013,7 +1028,7 @@ function renderAcademicReport(snapshot){
  }
  if(snapshot.notes?.length){host.append(el("h3","","ملاحظات منهجية"));for(const note of snapshot.notes)host.append(el("p","",note));}
  host.hidden=false;$("reportOutputActions").hidden=false;
- $("saveAcademicReport").hidden=!canManageAcademicWorkspace()||(snapshot.report_type==="final_exam_mastery"&&(!snapshot.mastery_preview?.tested_count||liveBootstrap?.capabilities?.can_manage_component_archive!==true));
+ $("saveAcademicReport").hidden=!canManageAcademicWorkspace()||snapshot.report_type==="component_marks"||(snapshot.report_type==="final_exam_mastery"&&(!snapshot.mastery_preview?.tested_count||liveBootstrap?.capabilities?.can_manage_component_archive!==true));
  lastGeneratedReport=snapshot;
 }
 async function getPeriodAnalyticsForReport(periodId,scopeType,scopeKey){
@@ -1070,7 +1085,19 @@ async function generateAcademicReport(){
  $("generateAcademicReport").disabled=true;$("academicReportStatus").textContent="جارٍ إعداد التقرير من البيانات المعتمدة…";
  try{
   let sourcePeriodIds=[periodId],sections=[],intro="",summary={},masteryPreview=null,reportPeriodLabel=periodLabel(periodId);
-  if(type==="final_exam_mastery"){
+  if(type==="component_marks"){
+   if(liveBootstrap?.capabilities?.can_view_component_marks!==true||scopeType!=="class")throw new Error("حدد شعبة للكشف.");
+   const subject=$("reportMarksSubject").value;
+   if(!subject)throw new Error("اختر المادة.");
+   const {marks}=await academicRequest("component_marks",{period_id:periodId,class_name:scopeKey,subject_name:subject});
+   if(type!==$("reportType").value||periodId!==$("academicTerm").value||scopeKey!==$("reportScopeKey").value||subject!==$("reportMarksSubject").value)return;
+   if(!marks)throw new Error("تعذر استلام كشف الدرجات.");
+   sections.push(reportTableSection("مصادر الدرجات والمعلمون حسب نوع التقييم",["نوع التقييم","المعلمون المرتبطون بالجدول الرسمي"],
+    ["kind","teachers"],(marks.sources||[]).map(row=>({kind:row.kind==="final"?"الاختبار النهائي":"التقويم المستمر",teachers:(row.teachers||[]).join("، ")}))));
+   sections.push(reportTableSection("كشف درجات "+subject+" — "+scopeKey,["الطالب","التقويم المستمر /40","الاختبار النهائي /60","المجموع /100","الإتقان في الاختبار النهائي"],
+    ["student_name","continuous_score","final_score","total_score","final_mastered"],(marks.rows||[]).map(row=>({...row,final_mastered:row.final_mastered==null?"—":row.final_mastered?"متقن":"غير متقن"}))));
+   intro="لا يُحتسب المجموع إلا عند وجود الجزأين للطالب. الإتقان في الاختبار النهائي من 45/60 فقط.";
+  }else if(type==="final_exam_mastery"){
    if(liveBootstrap?.capabilities?.can_view_component_mastery!==true)throw new Error("خدمة الاختبار النهائي غير متاحة.");
    const requestScope=finalMasteryScope(scopeType,scopeKey);
    const {mastery}=await academicRequest("component_mastery",{period_id:periodId,...requestScope});
@@ -1212,17 +1239,19 @@ async function generateAcademicReport(){
    notes:["تُبنى البيانات من الكشوف المعتمدة فقط.","الخانة الفارغة والحالة غير الرقمية لا تُعامل كدرجة صفرية.",
     "لا يُستخدم متوسط غير موزون بين المواد للحكم على الطالب.","تُحفظ أرقام الفترات ومصادر الاستيراد عند أرشفة النسخة.",
     "يعرض المسار الأكاديمي النسخ المعتمدة الحالية فقط؛ تبقى النسخ المستبدلة محفوظة في سجل المراجعة ولا تضاعف مؤشرات الأداء."]};
+  if(type==="component_marks")snapshot.notes=["المصدر: النسخ النشطة من درجتي التقويم والاختبار.","الشرطة تعني أن الدرجة غير متوفرة، وليست صفراً.","الكشف الحالي للطباعة والتنزيل فقط، وليس كشف المجموع المعتمد المؤرشف."];
   if(type==="final_exam_mastery"){
    snapshot.mastery_preview=masteryPreview;
    snapshot.notes=["المصدر: نسخ الاختبار النهائي النشطة في الأرشيف المخصص.","عدم وجود درجات اختبار نهائي لا يعني إتقاناً صفرياً.","عند حفظ الكشف يعيد الخادم التحقق من النسخ ويثبت مصادرها دون استخدام نتائج المجموع الكلي."];
   }
   renderAcademicReport(snapshot);
-  $("academicReportStatus").textContent=type==="final_exam_mastery"?"تم إنشاء كشف الاختبار النهائي؛ متاح للطباعة والتنزيل.":"تم إنشاء التقرير من البيانات المتاحة والمعتمدة.";
+  $("academicReportStatus").textContent=["final_exam_mastery","component_marks"].includes(type)?"تم إنشاء الكشف؛ متاح للطباعة والتنزيل.":"تم إنشاء التقرير من البيانات المتاحة والمعتمدة.";
  }catch(error){$("academicReportOutput").hidden=true;$("reportOutputActions").hidden=true;$("academicReportStatus").textContent=error?.message||"تعذر إنشاء التقرير.";}
  finally{$("generateAcademicReport").disabled=false;}
 }
 async function saveAcademicReport(){
  if(!canManageAcademicWorkspace()||!lastGeneratedReport)return;
+ if(lastGeneratedReport.report_type==="component_marks")return;
  if(lastGeneratedReport.report_type==="final_exam_mastery"&&(!lastGeneratedReport.mastery_preview?.tested_count||liveBootstrap?.capabilities?.can_manage_component_archive!==true))return;
  const snapshot=lastGeneratedReport;
  $("saveAcademicReport").disabled=true;
@@ -1516,7 +1545,7 @@ function renderImprovementPlans(plans){
    }
    select.setAttribute("aria-label","فترة قياس أثر الخطة");
    let preview=null;
-   const canSaveMeasurement=canManageAcademicWorkspace()&&["approved","in_progress","completed"].includes(plan.status);
+   const canSaveMeasurement=canManageAcademicWorkspace()&&liveBootstrap?.capabilities?.can_manage_component_measurements===true&&["approved","in_progress","completed"].includes(plan.status);
    const savedMeasurements=el("div","ap-plan-evidence-list");
    const renderMeasurements=measurements=>{
     savedMeasurements.replaceChildren();
@@ -3155,7 +3184,8 @@ $("savePlanDraft")?.addEventListener("click",()=>void saveImprovementPlan());
 $("loadImprovementPlans")?.addEventListener("click",()=>void loadImprovementPlans(true));
 $("reportType")?.addEventListener("change",onReportTypeChange);
 $("reportScopeType")?.addEventListener("change",()=>{populateReportScopeKeys();invalidateAcademicReport();});
-$("reportScopeKey")?.addEventListener("change",invalidateAcademicReport);
+$("reportScopeKey")?.addEventListener("change",()=>{if($("reportType").value==="component_marks")populateComponentMarksSubjects();invalidateAcademicReport();});
+$("reportMarksSubject")?.addEventListener("change",invalidateAcademicReport);
 $("comparisonPeriodA")?.addEventListener("change",invalidateAcademicReport);
 $("comparisonPeriodB")?.addEventListener("change",invalidateAcademicReport);
 $("generateAcademicReport")?.addEventListener("click",()=>void generateAcademicReport());

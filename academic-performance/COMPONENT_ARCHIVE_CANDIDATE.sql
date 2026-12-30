@@ -266,4 +266,30 @@ returns jsonb language sql stable security invoker set search_path=pg_catalog as
 $$;
 revoke all on function public.academic_component_measure_plan(uuid,uuid,jsonb,text),public.academic_component_plan_measurements(uuid) from public,anon,authenticated;
 grant execute on function public.academic_component_measure_plan(uuid,uuid,jsonb,text),public.academic_component_plan_measurements(uuid) to service_role;
+
+-- On-demand one-class/one-subject marks sheet. Missing components stay null.
+create function public.academic_component_marks(p_period uuid,p_class text,p_subject text,p_pairs text[])
+returns jsonb language sql stable security invoker set search_path=pg_catalog as $$
+ with versions as (
+  select v.id,v.kind,v.teacher_ids
+  from academic_performance.academic_component_versions v
+  join academic_performance.academic_subjects s on s.id=v.subject_id
+  where v.period_id=p_period and v.class_name=p_class and s.name=p_subject and v.withdrawn_at is null
+  and (p_pairs is null or (v.class_name||chr(31)||s.name)=any(p_pairs))
+ ), marks as (
+  select r.student_id,max(r.score) filter(where v.kind='continuous') continuous_score,
+   max(r.score) filter(where v.kind='final') final_score
+  from versions v join academic_performance.academic_component_scores r on r.version_id=v.id group by r.student_id
+ )
+ select jsonb_build_object('class_name',p_class,'subject_name',p_subject,'period_id',p_period,
+  'sources',(select coalesce(jsonb_agg(jsonb_build_object('version_id',v.id,'kind',v.kind,
+   'teachers',(select coalesce(jsonb_agg(t.name order by t.name),'[]'::jsonb) from public.teachers t where t.id=any(v.teacher_ids))) order by v.kind),'[]'::jsonb) from versions v),
+  'rows',coalesce(jsonb_agg(jsonb_build_object('student_id',m.student_id,'student_name',st.student_name,
+   'continuous_score',m.continuous_score,'final_score',m.final_score,'total_score',m.continuous_score+m.final_score,
+   'final_mastered',case when m.final_score is null then null else m.final_score>=45 end)
+   order by st.student_name,m.student_id),'[]'::jsonb))
+ from marks m join public.students st on st.id=m.student_id
+$$;
+revoke all on function public.academic_component_marks(uuid,text,text,text[]) from public,anon,authenticated;
+grant execute on function public.academic_component_marks(uuid,text,text,text[]) to service_role;
 commit;

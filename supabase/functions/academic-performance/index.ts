@@ -74,7 +74,7 @@ function safeErrorCode(error:unknown):string{
  return message.match(/\bACADEMIC_[A-Z0-9_]+\b/)?.[0]||"UNEXPECTED_ERROR";
 }
 const SCOPE_ACTIONS=new Set([
- "component_save","component_list","component_withdraw","component_mastery","component_plan_measure","component_plan_measurements",
+ "component_save","component_list","component_withdraw","component_mastery","component_marks","component_plan_measure","component_plan_measurements",
  "bootstrap","scope_options","roster","student_timeline","period_analytics","period_comparison","grade_toppers","plan_list","plan_save","plan_approve","plan_action_update","plan_evidence_add","report_list","report_get","report_save","resolve_student_match","verify_teacher_assignments",
  "create_import_batch","record_batch_error","upload_source","create_sheet_import","stage_import_rows",
  "record_import_errors","correct_result","finalize_import","import_review","import_analytics",
@@ -352,6 +352,18 @@ async function handle(req:Request):Promise<Response>{
    if(error)return reply(503,{error:"تحليل الاختبار النهائي غير متاح بعد."});
    return reply(200,{mastery:data});
   }
+  if(body.action==="component_marks"){
+   if(!scope.canView)return reply(403,{error:"لا تملك صلاحية الاطلاع على التحصيل الدراسي."});
+   const period=String(body.period_id||""),className=String(body.class_name||"").trim(),subject=String(body.subject_name||"").trim();
+   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(period)||!className||!subject)
+    return reply(400,{error:"حدد الفترة والشعبة والمادة."});
+   if(!scope.classes.includes(className)||!scope.subjects.includes(subject)||
+      (!principal.isGeneralAdmin&&!scope.classSubjects.includes(className+"\u001f"+subject)))
+    return reply(403,{error:"الشعبة والمادة خارج نطاق صلاحياتك."});
+   const {data,error}=await db.rpc("academic_component_marks",{p_period:period,p_class:className,p_subject:subject,p_pairs:principal.isGeneralAdmin?null:scope.classSubjects});
+   if(error)throw error;
+   return reply(200,{marks:data});
+  }
   // Independent component archive; no legacy total import replacement.
   if(body.action==="component_save"||body.action==="component_list"||body.action==="component_withdraw"){
    if(!principal.isGeneralAdmin)return reply(403,{error:"هذه العملية متاحة لمدير النظام العام فقط."});
@@ -461,7 +473,7 @@ async function handle(req:Request):Promise<Response>{
     can_view:scope.canView,can_import:scope.canImport,can_approve:scope.canApprove,
     can_manage_access:scope.canManageAccess,can_view_schoolwide:scope.isSchoolwideReader,can_view_subject_wide:scope.isSubjectWideReader,
     can_view_grade_toppers:scope.canView&&(principal.isGeneralAdmin||scope.isSchoolwideReader),
-    can_view_component_mastery:scope.canView,can_manage_component_archive:principal.isGeneralAdmin
+    can_view_component_mastery:scope.canView,can_view_component_marks:scope.canView,can_manage_component_measurements:principal.isGeneralAdmin,can_manage_component_archive:principal.isGeneralAdmin
    },scope:{classes:scope.classes,subjects:scope.subjects,class_subjects:scope.classSubjects},archive:{
     academic_years:archive.academic_years||[],academic_periods:archive.academic_periods||[],
     academic_subjects:subjects,school_classes:scope.classes.map(name=>({name})),
