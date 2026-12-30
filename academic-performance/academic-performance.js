@@ -3404,7 +3404,7 @@ function showComponentOverview(available,text=""){
 async function loadLiveComponentMarks(){
  const serial=++marksRequestSerial,period=$("academicTerm").value,key=$("componentLivePair").value;
  const host=$("componentLiveMarks"),status=$("componentLiveMarksStatus");
- host.replaceChildren();status.textContent="";
+ host.replaceChildren();status.textContent="";royalClearPair();
  if(!key||!period||liveBootstrap?.capabilities?.can_view_component_marks!==true)return;
  const [className,subject]=JSON.parse(key);
  status.textContent="جارٍ تحميل درجات الشعبة والمادة…";
@@ -3422,10 +3422,11 @@ async function loadLiveComponentMarks(){
   head.append(tr);table.append(head);const body=el("tbody","");
   for(const row of rows){
    const line=el("tr","");
-   for(const value of [row.student_name,row.continuous_score,row.final_score,row.total_score,row.final_mastered==null?"—":row.final_mastered?"متقن":"غير متقن"])line.append(el("td","",value==null?"—":String(value)));
+   const nameCell=el("td",""),nameButton=el("button","ap-royal-student-link",row.student_name||"—");nameButton.type="button";nameButton.addEventListener("click",()=>royalStudent(row,className,subject,marks.sources));nameCell.append(nameButton);line.append(nameCell);
+   for(const value of [row.continuous_score,row.final_score,row.total_score,row.final_mastered==null?"—":row.final_mastered?"متقن":"غير متقن"])line.append(el("td","",value==null?"—":String(value)));
    body.append(line);
   }
-  table.append(body);host.append(table);
+  table.append(body);host.append(table);royalPairChart(rows,className,subject,marks.sources,table);
  }catch(error){if(serial===marksRequestSerial)status.textContent=error.message||"تعذر تحميل الدرجات.";}
 }
 async function loadSavedComponentResults(preferred){
@@ -3436,7 +3437,7 @@ async function loadSavedComponentResults(preferred){
  select.replaceChildren(option("اختر الشعبة والمادة",""));
  $("componentLiveMarks").replaceChildren();$("componentLiveMarksStatus").textContent="";
  showComponentOverview(false);
- $("finalMasteryResults").replaceChildren();
+ $("finalMasteryResults").replaceChildren();$("royalMasterySummary").replaceChildren();$("royalMasterySummary").hidden=true;royalClearPair();
  if(!period)return;
  $("loadFinalMastery").disabled=true;$("finalMasteryStatus").textContent="جارٍ تحميل الدرجات المحفوظة...";
  const current=()=>serial===masteryRequestSerial&&period===$("academicTerm").value&&className===$("analyticsClass").value;
@@ -3452,9 +3453,11 @@ async function loadSavedComponentResults(preferred){
   }
   if(groups.length)showComponentOverview(true,"درجات محفوظة متاحة الآن • "+(mastery.tested_count?count(mastery.tested_count)+" سجل اختبار نهائي • الإتقان: "+mastery.mastery_pct+"%":"تقويم مستمر محفوظ")+" • لا يلزم اكتمال جميع المواد.");
   $("finalMasteryStatus").textContent=mastery.tested_count?"نسبة الإتقان في الاختبار النهائي: "+mastery.mastery_pct+"% ("+mastery.mastered_count+"/"+mastery.tested_count+")":"لا توجد درجات اختبار نهائي محفوظة في النطاق؛ اختر الشعبة والمادة لعرض التقويم المستمر.";
+  royalMasteryCard(mastery);
   for(const group of mastery.groups){
-   const row=el("div","ap-sheet");
+   const row=el("button","ap-sheet ap-royal-group-link");row.type="button";
    row.append(el("strong","",group.class_name+" • "+group.subject_name),el("span","",group.mastery_pct+"% • "+group.mastered_count+"/"+group.tested_count));
+   row.addEventListener("click",()=>{const key=JSON.stringify([group.class_name,group.subject_name]);if(select.value!==key){select.value=key;void loadLiveComponentMarks();}$("componentLivePair").scrollIntoView({block:"center",behavior:"smooth"});});
    $("finalMasteryResults").append(row);
   }
   const pairs=new Map(),saved=new Set();
@@ -3476,3 +3479,96 @@ $("componentLivePair").addEventListener("change",()=>void loadLiveComponentMarks
 $("loadFinalMastery").addEventListener("click",()=>void loadSavedComponentResults());
 for(const id of ["academicTerm","academicYearSelect","analyticsClass"])$(id).addEventListener("change",()=>void loadSavedComponentResults());
 window.addEventListener("academic:components-updated",event=>void loadSavedComponentResults(event.detail));
+
+// Royal presentation layer: all visual diagnostics use the already-authorized response.
+// No new API, persistence, grade mutations or official mastery calculation.
+const royalNumeric=(value,max)=>value!==null&&value!==undefined&&value!==""&&Number.isFinite(Number(value))&&Number(value)>=0&&Number(value)<=max?Number(value):null;
+const royalPercent=value=>value==null?"—":Number(value).toFixed(1)+"%";
+const royalLevels=[{name:"متقن",key:"mastered"},{name:"قريب",key:"near"},{name:"متابعة",key:"follow"},{name:"تدخل",key:"support"}];
+function royalLevel(row){
+ const f=royalNumeric(row.final_score,60);
+ return f===null?null:row.final_mastered===true?"mastered":row.final_mastered===false?(f>=39?"near":f>=30?"follow":"support"):null;
+}
+function royalMasteryCard(mastery){
+ const host=$("royalMasterySummary");host.replaceChildren();host.hidden=true;
+ const pct=royalNumeric(mastery?.mastery_pct,100);
+ if(!mastery?.tested_count||pct===null)return;
+ const ring=el("div","ap-royal-ring");ring.style.setProperty("--royal-pct",pct+"%");
+ const inside=el("div","ap-royal-ring-inner");inside.append(el("strong","",royalPercent(pct)),el("span","","الإتقان النهائي"));ring.append(inside);
+ const detail=el("div","ap-royal-mastery-copy");detail.append(el("h4","","الإتقان في الاختبار النهائي"),el("p","",count(mastery.mastered_count)+" من "+count(mastery.tested_count)+" سجل اختبار"),el("small","","الحد المعتمد: 45 من 60 • النتائج المتاحة فقط"));
+ host.append(ring,detail);host.hidden=false;
+}
+function royalStudent(row,className,subject,sources){
+ const dialog=$("royalStudentDialog"),body=$("royalStudentBody"),history=$("royalStudentHistory");
+ $("royalStudentTitle").textContent=row.student_name||"بطاقة الطالب";
+ $("royalStudentScope").textContent=className+" • "+subject;
+ body.replaceChildren();
+ const scores=el("div","ap-royal-score-grid");
+ for(const [label,value,max] of [["التقويم المستمر",row.continuous_score,40],["الاختبار النهائي",row.final_score,60],["المجموع",row.total_score,100]]){
+  const card=el("div","ap-royal-score"),number=royalNumeric(value,max);
+  card.append(el("span","",label),el("strong","",number===null?"—":number+" / "+max));scores.append(card);
+ }
+ body.append(scores,el("p","ap-review-muted","الإتقان النهائي: "+(row.final_mastered==null?"غير متاح":row.final_mastered?"متقن":"دون الإتقان")));
+ for(const source of sources||[])body.append(el("p","ap-review-muted",(source.kind==="final"?"معلم الاختبار: ":"معلم التقويم: ")+(source.teachers||[]).join("، ")));
+ body.append(el("p","ap-review-muted","هذه بطاقة نتائج المادة المختارة. الشهادة الرسمية للأوائل تبقى مرتبطة بالاستحقاق والتغطية المعتمدة."));
+ const studentId=Number(row.student_id);
+ history.hidden=!Number.isSafeInteger(studentId)||studentId<=0;
+ history.onclick=()=>{dialog.close();$("studentHistoryPanel").scrollIntoView({block:"start",behavior:"smooth"});void loadStudentTimeline(studentId,{student_name:row.student_name,class_name:className});};
+ if(!dialog.open)dialog.showModal();
+}
+function royalPairChart(rows,className,subject,sources,table){
+ const host=$("royalPairAnalysis");host.replaceChildren();host.hidden=false;
+ const eligible=rows.filter(r=>royalLevel(r)!==null), paired=rows.map(r=>({row:r,c:royalNumeric(r.continuous_score,40),f:royalNumeric(r.final_score,60)})).filter(r=>r.c!==null&&r.f!==null);
+ const levels=el("div","ap-royal-levels"),intro=el("div","ap-royal-chart-heading");
+ intro.append(el("h4","","مستويات الأداء"),el("p","ap-review-muted","تصنيف متابعة وصفي مقترح؛ الإتقان من النتيجة المعتمدة للنهائي فقط. الدرجات الناقصة مستبعدة."));
+ host.append(intro,levels);
+ const controls=el("div","ap-royal-filter"),search=el("input",""),reset=el("button","ap-secondary","عرض الكل"),status=el("span","ap-review-muted");search.type="search";search.placeholder="ابحث في كشف الطلاب";search.setAttribute("aria-label","بحث في كشف الطلاب");reset.type="button";
+ let active="";
+ const update=()=>{let n=0;Array.from(table.tBodies[0].rows).forEach((line,i)=>{const r=rows[i],visible=(!active||royalLevel(r)===active)&&String(r.student_name||"").includes(search.value.trim());line.hidden=!visible;if(visible)n++;});status.textContent=count(n)+" من "+count(rows.length)+" طالب";for(const b of levels.querySelectorAll("button"))b.setAttribute("aria-pressed",String(b.dataset.level===active));};
+ for(const level of royalLevels){const n=eligible.filter(r=>royalLevel(r)===level.key).length,button=el("button","ap-royal-level",null);button.type="button";button.dataset.level=level.key;button.setAttribute("aria-pressed","false");button.append(el("span","",level.name),el("strong","",count(n)),el("small","",eligible.length?royalPercent(n/eligible.length*100):"—"));button.addEventListener("click",()=>{active=active===level.key?"":level.key;update();});levels.append(button);}
+ search.addEventListener("input",update);reset.addEventListener("click",()=>{active="";search.value="";update();});controls.append(search,reset,status);
+ const graph=el("section","ap-royal-scatter");graph.append(el("h4","","التباين بين التقويم والاختبار النهائي"),el("p","ap-review-muted","كل نقطة تمثل طالباً لديه الدرجتان. الانحراف عن خط التساوي يستحق الدراسة، ولا يثبت تضخماً أو تقصيراً."));
+ if(!paired.length)graph.append(el("p","ap-review-muted","لا توجد درجات مزدوجة في الكشف الحالي."));
+ else{
+  const mean=key=>paired.reduce((n,p)=>n+p[key],0)/paired.length;
+  const means=el("div","ap-royal-comparison");
+  for(const [label,pct] of [["التقويم المستمر",mean("c")/40*100],["الاختبار النهائي",mean("f")/60*100]]){
+   const block=el("div","ap-royal-bar"),bar=el("div","ap-royal-bar-track"),fill=el("i","");fill.style.width=pct+"%";bar.append(fill);block.append(el("span","",label),el("strong","",royalPercent(pct)),bar);means.append(block);
+  }
+  graph.append(means,el("p","ap-review-muted","الفجوة على السجلات المزدوجة: "+(mean("c")/40*100-mean("f")/60*100).toFixed(1)+" نقطة مئوية • "+count(paired.length)+" طالب"));
+  const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg");svg.setAttribute("viewBox","0 0 340 266");svg.setAttribute("role","group");svg.setAttribute("aria-label","مخطط التباين، المحور الأفقي التقويم والمحور الرأسي الاختبار النهائي");
+  function shape(tag,atts,text){const n=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(atts))n.setAttribute(k,String(v));if(text!=null)n.textContent=text;svg.append(n);return n;}
+  const x=v=>42+v*2.75,y=v=>218-v*2.0;
+  shape("rect",{x:42,y:18,width:275,height:200,rx:6,class:"royal-plot-bg"});
+  for(const t of [0,25,50,75,100]){
+   shape("line",{x1:x(t),x2:x(t),y1:18,y2:218,class:"royal-gridline"});shape("line",{x1:42,x2:317,y1:y(t),y2:y(t),class:"royal-gridline"});
+   shape("text",{x:x(t),y:233,"text-anchor":"middle",class:"royal-axis"},t);shape("text",{x:34,y:y(t)+3,"text-anchor":"end",class:"royal-axis"},t);
+  }
+  shape("line",{x1:x(0),y1:y(0),x2:x(100),y2:y(100),class:"royal-diagonal"});
+  shape("line",{x1:x(0),x2:x(100),y1:y(75),y2:y(75),class:"royal-threshold"});
+  shape("text",{x:55,y:y(75)-5,class:"royal-axis"},"75%");
+  shape("text",{x:180,y:254,"text-anchor":"middle",class:"royal-axis"},"التقويم المستمر (%)");
+  shape("text",{transform:"translate(12 118) rotate(-90)","text-anchor":"middle",class:"royal-axis"},"الاختبار النهائي (%)");
+  for(const p of paired){
+   const node=shape("circle",{cx:x(p.c/40*100),cy:y(p.f/60*100),r:4.6,class:"royal-dot "+(royalLevel(p.row)||""),tabindex:0,role:"button","aria-label":p.row.student_name+"، "+p.c+" من 40، "+p.f+" من 60"});
+   const title=document.createElementNS(ns,"title");title.textContent=p.row.student_name+" · "+p.c+"/40 · "+p.f+"/60";node.append(title);
+   const open=()=>royalStudent(p.row,className,subject,sources);
+   node.addEventListener("click",open);node.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();open();}});
+  }
+  graph.append(svg);
+ }
+ host.append(graph,controls);update();
+}
+function royalClearPair(){const host=$("royalPairAnalysis");host.replaceChildren();host.hidden=true;const dialog=$("royalStudentDialog");if(dialog.open)dialog.close();$("royalStudentBody").replaceChildren();$("royalStudentHistory").onclick=null;}
+for(const btn of document.querySelectorAll("[data-royal-close]"))btn.addEventListener("click",()=>$(btn.dataset.royalClose)?.close());
+$("royalPlanPreview").addEventListener("click",()=>{
+ const article=$("royalPlanPrint");article.replaceChildren();
+ article.append(el("p","ap-royal-plan-school","مدرسة أبو دجانة الأنصاري"),el("h2","","خطة علاجية وإثرائية"),el("p","ap-review-muted","معاينة مسودة • غير معتمدة"));
+ for(const [label,id] of [["عنوان الخطة","planTitle"],["النطاق","planScopeKey"],["المسؤول","planResponsible"],["المتابعة","planDueDate"],["مجال التركيز والسبب","planFocus"],["مستهدف النجاح %","planTargetPassRate"],["مستهدف الإتقان النهائي %","planFinalMasteryTarget"],["مستهدف عدد المتعثرين","planTargetRisk"],["إجراءات التنفيذ","planActionsText"]]){
+  const field=$(id);if(field.closest("[hidden]"))continue;
+  const section=el("div","ap-royal-plan-field");section.append(el("strong","",label),el("p","",field.tagName==="SELECT"?field.selectedOptions[0]?.textContent||"—":field.value||"—"));article.append(section);
+ }
+ article.append(el("p","ap-royal-plan-sign","معلم المادة  •  المعلم الأول  •  مدير المدرسة"));
+ $("royalPlanDialog").showModal();
+});
+$("royalPlanPrintBtn").addEventListener("click",()=>{document.body.classList.add("ap-print-royal-plan");try{window.print();}finally{document.body.classList.remove("ap-print-royal-plan");}});
