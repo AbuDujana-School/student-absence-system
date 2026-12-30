@@ -1590,7 +1590,7 @@ test("official import workspace previews a genuine BIFF8 pair without saving par
   const rows=[...Array.from({length:16},()=>[]),["اسم الطالب","عنصر المادة","درجة عنصر المادة"],[],
    ["طالب أول",kind,marks[0]],[],["طالب ثان",kind,marks[1]]];
   XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet(rows),"Sheet1");
-  return XLSX.write(book,{type:"buffer",bookType:"biff8"});
+  return Buffer.from(XLSX.write(book,{type:"buffer",bookType:"biff8"}));
  }
  await page.goto(origin+"/academic-performance/academic-performance.html");
  await page.locator("#academicYear").fill("2026/2027");
