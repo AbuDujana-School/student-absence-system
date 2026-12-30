@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>تحليل النتائج ونسبة الإتقان — مدرسة أبو دجانة الأنصاري</title>
+  <style>
+    :root {
+      --bg: #f4f7f6;
+      --card: #ffffff;
+      --ink: #0f172a;
+      --muted: #64748b;
+      --line: #e2e8f0;
+      --brand: #0f766e;
+      --brand-dark: #115e59;
+      --accent: #0284c7;
+      --warn: #d97706;
+      --danger: #dc2626;
+      --radius: 16px;
+      --shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Tajawal", "Cairo", "Segoe UI", Tahoma, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.55;
+    }
+    .wrap { max-width: 1260px; margin: 0 auto; padding: 20px; }
+    .hero {
+      background: linear-gradient(135deg, #0f766e 0%, #0e7490 100%);
+      color: #fff;
+      border-radius: 22px;
+      padding: 22px 26px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      box-shadow: var(--shadow);
+    }
+    .hero h1 { margin: 0 0 6px; font-size: 1.5rem; font-weight: 800; }
+    .hero p { margin: 0; opacity: 0.92; font-size: 0.92rem; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .btn {
+      border: 0;
+      border-radius: 12px;
+      padding: 10px 16px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: transform 0.12s ease;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn-ghost { background: rgba(255,255,255,0.16); color: #fff; border: 1px solid rgba(255,255,255,0.35); }
+    .btn-brand { background: var(--brand); color: #fff; }
+    .upload-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 14px;
+      margin: 18px 0;
+    }
+    .dropzone {
+      background: var(--card);
+      border: 2px dashed var(--line);
+      border-radius: 18px;
+      padding: 18px 20px;
+      box-shadow: var(--shadow);
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .dropzone.continuous { border-color: #38bdf8; }
+    .dropzone.final { border-color: #14b8a6; }
+    .dropzone:hover, .dropzone.dragover { background: #f0fdfa; }
+    .dropzone h3 { margin: 0; font-size: 1.02rem; font-weight: 800; display: flex; justify-content: space-between; align-items: center; }
+    .dropzone p { margin: 0; font-size: 0.82rem; color: var(--muted); }
+    .pill {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 800;
+      color: #fff;
+    }
+    .file-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .file-chip {
+      background: #f1f5f9;
+      color: #334155;
+      border-radius: 8px;
+      padding: 3px 8px;
+      font-size: 0.74rem;
+      font-weight: 600;
+    }
+    .status-bar {
+      background: #ecfeff;
+      border: 1px solid #a5f3fc;
+      color: #155e75;
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      margin-bottom: 14px;
+    }
+    .toolbar {
+      margin: 14px 0 18px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      box-shadow: var(--shadow);
+    }
+    .field label { display: block; font-size: 0.78rem; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
+    .field select, .field input {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 0.9rem;
+      background: #f8fafc;
+      color: var(--ink);
+    }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .kpi {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: var(--shadow);
+      position: relative;
+      overflow: hidden;
+    }
+    .kpi::before { content: ""; position: absolute; inset-inline-start: 0; top: 0; bottom: 0; width: 5px; background: var(--bar, var(--brand)); }
+    .kpi .lbl { font-size: 0.84rem; color: var(--muted); font-weight: 700; }
+    .kpi .val { font-size: 1.95rem; font-weight: 800; margin: 4px 0; }
+    .kpi .sub { font-size: 0.78rem; color: var(--muted); }
+    .badge { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 0.76rem; font-weight: 700; color: #fff; }
+    .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 16px; margin-bottom: 18px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; box-shadow: var(--shadow); }
+    .card h2 { margin: 0 0 14px; font-size: 1.03rem; font-weight: 800; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .card h2 span { font-size: 0.76rem; color: var(--muted); font-weight: 600; }
+    .bar-row { margin-bottom: 12px; }
+    .bar-head { display: flex; justify-content: space-between; font-size: 0.85rem; font-weight: 700; margin-bottom: 4px; }
+    .track { height: 14px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+    .fill { height: 100%; border-radius: 999px; transition: width 0.35s ease; }
+    .gap-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .donut-wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 22px; }
+    .legend { display: grid; gap: 8px; min-width: 190px; }
+    .legend-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 0.86rem; }
+    .dot { width: 12px; height: 12px; border-radius: 4px; display: inline-block; margin-inline-end: 6px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+    th, td { padding: 9px 7px; border-bottom: 1px solid var(--line); text-align: right; }
+    th { background: #f8fafc; font-weight: 800; color: var(--muted); font-size: 0.78rem; }
+    tr:last-child td { border-bottom: 0; }
+    .note { margin-top: 12px; padding: 10px 14px; background: #f0fdfa; border: 1px solid #99f6e4; border-radius: 12px; color: #115e59; font-size: 0.82rem; }
+    .cert { border: 3px double var(--brand); border-radius: 18px; padding: 26px; text-align: center; background: linear-gradient(180deg, #ffffff 0%, #f0fdfa 100%); }
+    .cert h3 { margin: 0 0 6px; color: var(--brand-dark); font-size: 1.4rem; }
+    .cert .student { font-size: 1.35rem; font-weight: 800; color: #0f172a; margin: 10px 0; }
+    .hidden { display: none; }
+    @media print { body { background: #fff; } .no-print { display: none !important; } .card, .kpi { box-shadow: none; border-color: #cbd5e1; break-inside: avoid; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="hero">
+      <div>
+        <h1>لوحة تحليل النتائج ونسبة الإتقان (40 + 60)</h1>
+        <p>مدرسة أبو دجانة الأنصاري — سلطنة عُمان · رفع جماعي في قسمين منفصلين مع فرز تلقائي لكل صف وشعبة ومادة وطالب</p>
+      </div>
+      <div class="actions no-print">
+        <button class="btn btn-ghost" id="sampleBtn" type="button">📊 عرض بيانات تجريبية</button>
+        <button class="btn btn-ghost" id="clearBtn" type="button">🧹 مسح الملفات المرفوعة</button>
+        <button class="btn btn-ghost" onclick="window.print()" type="button">🖨️ طباعة / PDF</button>
+      </div>
+    </header>
+
+    <section class="upload-grid no-print">
+      <label class="dropzone continuous" id="dzContinuous" for="continuousInput">
+        <h3>
+          <span>1️⃣ قسم رفع ملفات التقويم المستمر</span>
+          <span class="pill" style="background:#0284c7">من 40</span>
+        </h3>
+        <p>ارفع ملفاً أو كل ملفات المدرسة معاً (<code>XLSX / XLS / CSV / PDF</code>) — يتم فرز كل صف ومادة وشعبة وطالب تلقائياً.</p>
+        <div class="file-list" id="continuousList"></div>
+        <input id="continuousInput" type="file" accept=".xlsx,.xls,.csv,.pdf" multiple class="hidden" />
+      </label>
+
+      <label class="dropzone final" id="dzFinal" for="finalInput">
+        <h3>
+          <span>2️⃣ قسم رفع ملفات الاختبارات النهائية</span>
+          <span class="pill" style="background:#0f766e">من 60</span>
+        </h3>
+        <p>ارفع ملفاً أو كل ملفات المدرسة معاً (<code>XLSX / XLS / CSV / PDF</code>) — تُدمج تلقائياً مع التقويم المستمر لحساب الإتقان (≥ 45/60).</p>
+        <div class="file-list" id="finalList"></div>
+        <input id="finalInput" type="file" accept=".xlsx,.xls,.csv,.pdf" multiple class="hidden" />
+      </label>
+    </section>
+
+    <div class="status-bar no-print" id="statusBar">جاهز لرفع ملفات التقويم المستمر (40) والاختبارات النهائية (60) — يعرض حالياً بيانات تجريبية متعددة الصفوف.</div>
+
+    <section class="toolbar no-print">
+      <div class="field"><label>المرحلة / الصف</label><select id="gradeFilter"><option value="">كل المراحل</option></select></div>
+      <div class="field"><label>الشعبة</label><select id="sectionFilter"><option value="">كل الشعب</option></select></div>
+      <div class="field"><label>المادة</label><select id="subjectFilter"><option value="">كل المواد</option></select></div>
+      <div class="field"><label>عتبة الإتقان (من 60)</label><input id="thresholdInput" type="number" min="1" max="60" step="0.5" value="45" /></div>
+    </section>
+
+    <section class="kpis" id="kpiGrid"></section>
+
+    <section class="grid2">
+      <div class="card"><h2>نسبة الإتقان حسب الشعبة والمرحلة <span>من الاختبار النهائي (60)</span></h2><div id="sectionBars"></div></div>
+      <div class="card"><h2>توزيع مستويات الطلبة <span>حسب المجموع الكلي (100)</span></h2><div class="donut-wrap" id="donutArea"></div></div>
+    </section>
+
+    <section class="grid2">
+      <div class="card"><h2>التقويم المستمر (40) مقابل الاختبار النهائي (60) <span>كشف الفجوات بين التقييمين</span></h2><div id="gapBars"></div></div>
+      <div class="card">
+        <h2>ملخص المراحل (الإتقان المُجمّع) <span>مجموع المتقنين ÷ مجموع الممتحنين</span></h2>
+        <div style="overflow-x:auto">
+          <table>
+            <thead><tr><th>المرحلة</th><th>ممتحنون</th><th>متقنون</th><th>نسبة الإتقان</th><th>الحكم</th></tr></thead>
+            <tbody id="gradeTable"></tbody>
+          </table>
+        </div>
+        <div class="note" id="denomNote"></div>
+      </div>
+    </section>
+
+    <section class="grid2">
+      <div class="card">
+        <h2>الطلبة المجيدون <span>المجموع ≥ 90 أو النهائي ≥ 54</span></h2>
+        <div style="overflow-x:auto">
+          <table>
+            <thead><tr><th>الطالب</th><th>الشعبة</th><th>المادة</th><th>المستمر</th><th>النهائي</th><th>المجموع</th><th>شهادة</th></tr></thead>
+            <tbody id="toppersTable"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <h2>معاينة شهادة التقدير <span>جاهزة للطباعة العربية (RTL)</span></h2>
+        <div class="cert">
+          <div style="font-size:.85rem;color:#0f766e;font-weight:700">سلطنة عُمان · وزارة التربية والتعليم</div>
+          <h3>شهادة شكر وتقدير</h3>
+          <p style="margin:4px 0;color:#475569">تُمنح إدارة مدرسة أبو دجانة الأنصاري هذه الشهادة للطالب المجيد</p>
+          <div class="student" id="certName">—</div>
+          <p id="certMeta" style="margin:0;color:#334155;font-weight:600">اختر طالباً من قائمة المجيدين لمعاينة الشهادة</p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="./vendor/xlsx.full.min.js"></script>
+  <script type="module">
+    import { buildMasteryReport, parseScoreCell } from "./mastery-engine.mjs";
+    import { mergeOmanPortalSheets, parseOmanPortalSheetMatrix } from "./oman-portal-parser.mjs";
+
+    const SAMPLE = [
+      { grade:"التاسع", section:"التاسع (1)", subject:"الرياضيات", teacher:"", studentName:"محمد سالم الحارثي", continuous:38, final:55 },
+      { grade:"التاسع", section:"التاسع (1)", subject:"الرياضيات", teacher:"", studentName:"خالد سعيد المعمري", continuous:36, final:48 },
+      { grade:"التاسع", section:"التاسع (1)", subject:"الرياضيات", teacher:"", studentName:"علي ناصر البلوشي", continuous:34, final:46 },
+      { grade:"التاسع", section:"التاسع (1)", subject:"الرياضيات", teacher:"", studentName:"راشد حمد الكندي", continuous:30, final:40 },
+      { grade:"التاسع", section:"التاسع (1)", subject:"الرياضيات", teacher:"", studentName:"يوسف مبارك السعدي", continuous:32, final:"غائب" },
+      { grade:"التاسع", section:"التاسع (2)", subject:"الرياضيات", teacher:"", studentName:"عمر خلفان الرواحي", continuous:37, final:56 },
+      { grade:"التاسع", section:"التاسع (2)", subject:"الرياضيات", teacher:"", studentName:"سلطان سيف الشحي", continuous:33, final:45 },
+      { grade:"التاسع", section:"التاسع (2)", subject:"الرياضيات", teacher:"", studentName:"هيثم بدر السيابي", continuous:29, final:36 },
+      { grade:"العاشر", section:"العاشر (1)", subject:"العلوم", teacher:"", studentName:"سعيد وليد المزروعي", continuous:39, final:57 },
+      { grade:"العاشر", section:"العاشر (1)", subject:"العلوم", teacher:"", studentName:"بدر علي الشكيلي", continuous:35, final:50 },
+      { grade:"العاشر", section:"العاشر (1)", subject:"العلوم", teacher:"", studentName:"فيصل حمد العبري", continuous:31, final:44 },
+      { grade:"العاشر", section:"العاشر (1)", subject:"اللغة العربية", teacher:"", studentName:"تركي صالح الغافري", continuous:38, final:52 },
+      { grade:"الحادي عشر", section:"الحادي عشر (1)", subject:"الفيزياء", teacher:"", studentName:"يزن خالد النبهاني", continuous:39, final:58 },
+      { grade:"الحادي عشر", section:"الحادي عشر (1)", subject:"الفيزياء", teacher:"", studentName:"مؤيد سيف الخروصي", continuous:28, final:34 },
+    ];
+
+    let parsedContinuous = [];
+    let parsedFinal = [];
+    let allRows = SAMPLE.slice();
+    const r2 = (n) => Math.round(n * 100) / 100;
+
+    function updateFileChips() {
+      const renderList = (id, list) => {
+        document.getElementById(id).innerHTML = list.map((s) =>
+          `<span class="file-chip">${s.fileName} (${s.records.length} طالب${s.metadata.subject ? ` · ${s.metadata.subject}` : ""})</span>`
+        ).join("");
+      };
+      renderList("continuousList", parsedContinuous);
+      renderList("finalList", parsedFinal);
+    }
+
+    async function handleBulkUpload(files, overrideKind) {
+      const status = document.getElementById("statusBar");
+      const accepted = [];
+      const pdfSkipped = [];
+
+      for (const file of files) {
+        const lower = file.name.toLowerCase();
+        if (lower.endsWith(".pdf")) {
+          pdfSkipped.push(file.name);
+          continue;
+        }
+        if (typeof XLSX === "undefined") {
+          status.textContent = "مكتبة SheetJS (vendor/xlsx.full.min.js) غير متوفرة في هذه المعاينة. افتح الصفحة من المشروع أو Cloudflare Pages.";
+          return;
+        }
+        const buf = await file.arrayBuffer();
+        const wb = XLSX.read(buf, { type: "array" });
+        for (const sheetName of wb.SheetNames) {
+          const ws = wb.Sheets[sheetName];
+          const matrix = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+          const parsed = parseOmanPortalSheetMatrix(matrix, { overrideKind });
+          if (parsed.records.length) {
+            accepted.push({ ...parsed, fileName: wb.SheetNames.length > 1 ? `${file.name} / ${sheetName}` : file.name });
+          }
+        }
+      }
+
+      if (overrideKind === "continuous") parsedContinuous = [...parsedContinuous, ...accepted];
+      else parsedFinal = [...parsedFinal, ...accepted];
+
+      updateFileChips();
+      const merged = mergeOmanPortalSheets([...parsedContinuous, ...parsedFinal]);
+      if (merged.rows.length) {
+        allRows = merged.rows;
+        fillFilters();
+        render();
+      }
+
+      const pdfNote = pdfSkipped.length
+        ? ` · ملفات PDF (${pdfSkipped.length}): للاستخراج الآلي السريع داخل المتصفح ارفع صيغة Excel/CSV المصدّرة من البوابة التعليمية (أو أضف مكتبة pdf.js للمشروع).`
+        : "";
+      status.textContent = `ملفات المستمر: ${parsedContinuous.length} · ملفات النهائي: ${parsedFinal.length} · إجمالي الطلاب: ${merged.totalStudents} · متطابق (مستمر + نهائي): ${merged.pairedCount}${pdfNote}`;
+    }
+
+    function bindDropzone(dzId, inputId, kind) {
+      const dz = document.getElementById(dzId);
+      const inp = document.getElementById(inputId);
+      inp.addEventListener("change", (e) => { if (e.target.files?.length) handleBulkUpload(e.target.files, kind); inp.value = ""; });
+      dz.addEventListener("dragover", (e) => { e.preventDefault(); dz.classList.add("dragover"); });
+      dz.addEventListener("dragleave", () => dz.classList.remove("dragover"));
+      dz.addEventListener("drop", (e) => { e.preventDefault(); dz.classList.remove("dragover"); if (e.dataTransfer?.files?.length) handleBulkUpload(e.dataTransfer.files, kind); });
+    }
+
+    function fillFilters() {
+      const fill = (id, key, label) => {
+        const sel = document.getElementById(id);
+        const prev = sel.value;
+        const vals = [...new Set(allRows.map((r) => r[key]).filter(Boolean))];
+        sel.innerHTML = `<option value="">${label}</option>` + vals.map((v) => `<option value="${v}">${v}</option>`).join("");
+        if (vals.includes(prev)) sel.value = prev;
+      };
+      fill("gradeFilter", "grade", "كل المراحل");
+      fill("sectionFilter", "section", "كل الشعب");
+      fill("subjectFilter", "subject", "كل المواد");
+    }
+
+    function render() {
+      const g = document.getElementById("gradeFilter").value;
+      const s = document.getElementById("sectionFilter").value;
+      const sub = document.getElementById("subjectFilter").value;
+      const minFinal = Math.max(1, Math.min(60, Number(document.getElementById("thresholdInput").value) || 45));
+      const rows = allRows.filter((r) => (!g || r.grade === g) && (!s || r.section === s) && (!sub || r.subject === sub));
+      const report = buildMasteryReport(rows, { masteryMinFinal: minFinal });
+      const school = report.school;
+
+      const toppers = rows.filter((r) => {
+        const c = parseScoreCell(r.continuous, 40), f = parseScoreCell(r.final, 60);
+        return (f.status === "valid" && f.value >= 54) || (c.status === "valid" && f.status === "valid" && c.value + f.value >= 90);
+      });
+
+      document.getElementById("kpiGrid").innerHTML = `
+        <div class="kpi" style="--bar:${school.judgment.color}">
+          <div class="lbl">نسبة الإتقان (النهائي ≥ ${minFinal}/60)</div>
+          <div class="val">${school.masteryPct ?? "—"}%</div>
+          <div class="sub"><span class="badge" style="background:${school.judgment.color}">${school.judgment.label}</span> · ${school.masteredCount} من ${school.testedCount} ممتحن</div>
+        </div>
+        <div class="kpi" style="--bar:#0284c7">
+          <div class="lbl">نسبة النجاح (المجموع ≥ 50/100)</div>
+          <div class="val">${school.passPct ?? "—"}%</div>
+          <div class="sub">منفصلة عن نسبة الإتقان</div>
+        </div>
+        <div class="kpi" style="--bar:#0f766e">
+          <div class="lbl">المتوسط العام (من 100)</div>
+          <div class="val">${school.avgTotal ?? "—"}</div>
+          <div class="sub">الفجوة: ${school.gapContinuousVsFinalPct !== null ? `${school.gapContinuousVsFinalPct > 0 ? "+" : ""}${school.gapContinuousVsFinalPct}%` : "—"}</div>
+        </div>
+        <div class="kpi" style="--bar:#d97706">
+          <div class="lbl">عدد المجيدين</div>
+          <div class="val">${toppers.length}</div>
+          <div class="sub">المجموع ≥ 90 أو النهائي ≥ 54</div>
+        </div>`;
+
+      document.getElementById("sectionBars").innerHTML = report.bySection.map((sec) => `
+        <div class="bar-row">
+          <div class="bar-head"><span>${sec.section}</span><span>${sec.masteryPct ?? 0}% (${sec.masteredCount}/${sec.testedCount}) · ${sec.judgment.label}</span></div>
+          <div class="track"><div class="fill" style="width:${sec.masteryPct ?? 0}%;background:${sec.judgment.color}"></div></div>
+        </div>`).join("") || "<p style='color:#64748b'>لا توجد بيانات مطابقة.</p>";
+
+      document.getElementById("gapBars").innerHTML = report.bySubject.map((subj) => `
+        <div class="bar-row">
+          <div class="bar-head"><span>${subj.subject}</span><span>المستمر ${subj.avgContinuousPct ?? 0}% · النهائي ${subj.avgFinalPct ?? 0}% (فجوة ${subj.gapContinuousVsFinalPct > 0 ? "+" : ""}${subj.gapContinuousVsFinalPct ?? 0}%)</span></div>
+          <div class="gap-pair">
+            <div class="track"><div class="fill" style="width:${subj.avgContinuousPct ?? 0}%;background:#0284c7"></div></div>
+            <div class="track"><div class="fill" style="width:${subj.avgFinalPct ?? 0}%;background:#0f766e"></div></div>
+          </div>
+        </div>`).join("") || "<p style='color:#64748b'>لا توجد بيانات مطابقة.</p>";
+
+      const tiers = [
+        ["متميز (90–100)", school.tierCounts.outstanding, "#0f766e"],
+        ["جيد جداً (80–89)", school.tierCounts.very_good, "#0284c7"],
+        ["جيد (65–79)", school.tierCounts.good, "#2563eb"],
+        ["مقبول (50–64)", school.tierCounts.acceptable, "#d97706"],
+        ["بحاجة لدعم (<50)", school.tierCounts.needs_support, "#dc2626"],
+      ];
+      const totalT = tiers.reduce((a, t) => a + t[1], 0) || 1;
+      let acc = 0;
+      const stops = tiers.map((t) => { const st = (acc / totalT) * 100; acc += t[1]; return `${t[2]} ${st.toFixed(1)}% ${((acc / totalT) * 100).toFixed(1)}%`; }).join(", ");
+      document.getElementById("donutArea").innerHTML = `
+        <div style="width:168px;height:168px;border-radius:50%;background:conic-gradient(${stops});display:grid;place-items:center">
+          <div style="width:104px;height:104px;border-radius:50%;background:#fff;display:grid;place-items:center;text-align:center">
+            <div><strong style="font-size:1.3rem">${school.testedCount}</strong><div style="font-size:.72rem;color:#64748b">طالب ممتحن</div></div>
+          </div>
+        </div>
+        <div class="legend">${tiers.map((t) => `<div class="legend-item"><span><i class="dot" style="background:${t[2]}"></i>${t[0]}</span><strong>${t[1]}</strong></div>`).join("")}</div>`;
+
+      document.getElementById("gradeTable").innerHTML = report.byGrade.map((gr) =>
+        `<tr><td><strong>${gr.grade}</strong></td><td>${gr.testedCount}</td><td>${gr.masteredCount}</td><td>${gr.masteryPct ?? "—"}%</td><td><span class="badge" style="background:${gr.judgment.color}">${gr.judgment.label}</span></td></tr>`
+      ).join("");
+      document.getElementById("denomNote").textContent = school.denominatorNote;
+
+      document.getElementById("toppersTable").innerHTML = toppers.map((r, i) => {
+        const c = parseScoreCell(r.continuous, 40).value ?? 0;
+        const f = parseScoreCell(r.final, 60).value ?? 0;
+        return `<tr><td><strong>${r.studentName}</strong></td><td>${r.section}</td><td>${r.subject}</td><td>${c}</td><td>${f}</td><td><strong>${r2(c + f)}</strong></td><td><button class="btn btn-brand" style="padding:4px 10px;font-size:.75rem" data-idx="${i}">عرض</button></td></tr>`;
+      }).join("") || `<tr><td colspan="7" style="text-align:center;color:#64748b">لا يوجد طلاب مجيدون ضمن الفلتر الحالي.</td></tr>`;
+
+      document.querySelectorAll("#toppersTable button[data-idx]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const r = toppers[Number(btn.dataset.idx)];
+          const c = parseScoreCell(r.continuous, 40).value ?? 0;
+          const f = parseScoreCell(r.final, 60).value ?? 0;
+          document.getElementById("certName").textContent = r.studentName;
+          document.getElementById("certMeta").textContent = `لتفوقه في مادة ${r.subject} — ${r.section} (الاختبار النهائي: ${f}/60 · المجموع: ${r2(c + f)}/100)`;
+        });
+      });
+    }
+
+    bindDropzone("dzContinuous", "continuousInput", "continuous");
+    bindDropzone("dzFinal", "finalInput", "final");
+    document.getElementById("sampleBtn").addEventListener("click", () => { allRows = SAMPLE.slice(); fillFilters(); render(); document.getElementById("statusBar").textContent = "تم عرض البيانات التجريبية."; });
+    document.getElementById("clearBtn").addEventListener("click", () => { parsedContinuous = []; parsedFinal = []; allRows = []; updateFileChips(); fillFilters(); render(); document.getElementById("statusBar").textContent = "تم مسح الملفات. ارفع ملفات التقويم المستمر (40) والاختبارات النهائية (60)."; });
+    ["gradeFilter","sectionFilter","subjectFilter","thresholdInput"].forEach((id) => document.getElementById(id).addEventListener("input", render));
+
+    fillFilters();
+    render();
+  </script>
+</body>
+</html>
