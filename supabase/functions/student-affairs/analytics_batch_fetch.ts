@@ -1,4 +1,5 @@
 /** Batched attendance/behavior reads for Student Affairs analytics. */
+import { fetchAttendanceReportRows } from "./attendance_report_fetch.ts";
 export type AnalyticsSourceTable = "attendance" | "behaviors";
 
 const BATCH_ROW_LIMIT = 5000;
@@ -19,62 +20,18 @@ async function fetchAttendance(
   const countsByClass = new Map<string, number>();
   if (!classes.length) return { rowsByClass, countsByClass };
 
-  const batch = await db.from("attendance")
-    .select("record_key,date_str,class_name,records", { count: "exact" })
-    .in("class_name", classes)
-    .gte("date_str", from)
-    .lte("date_str", to)
-    .limit(BATCH_ROW_LIMIT);
-
-  if (batch.error) throw new Error("تعذر تحميل التحليلات");
-  const batchRows: any[] = Array.isArray(batch.data) ? batch.data : [];
-  const hasExactCount = typeof batch.count === "number" && Number.isFinite(batch.count);
-  const total = hasExactCount ? Number(batch.count) : batchRows.length;
-  const complete = hasExactCount && total <= BATCH_ROW_LIMIT && batchRows.length === total;
-
-  if (complete) {
-    for (const className of classes) {
-      rowsByClass.set(className, []);
-      countsByClass.set(className, 0);
-    }
-    for (const row of batchRows) {
-      const className = String(row.class_name || "");
-      if (!classes.includes(className)) throw new Error("تعذر تحميل التحليلات");
-      rowsByClass.get(className)!.push(row);
-      countsByClass.set(className, (countsByClass.get(className) || 0) + 1);
-    }
-    return { rowsByClass, countsByClass };
-  }
-
-  // Preserve the original per-class exact session count and 5,000-row
-  // response cap whenever a complete combined result cannot be proven.
+  // Reuse the complete scoped keyset reader. The old fallback discarded the
+  // first batch and re-read every class, and could still truncate a class.
+  const { data, error } = await fetchAttendanceReportRows(db, classes, from, to, "analytics");
+  if (error) throw new Error("تعذر تحميل التحليلات");
   for (const className of classes) {
     rowsByClass.set(className, []);
     countsByClass.set(className, 0);
   }
-  let cursor = 0;
-  const errors: Error[] = [];
-  const worker = async () => {
-    while (cursor < classes.length) {
-      const className = classes[cursor++];
-      try {
-        const result = await db.from("attendance")
-          .select("record_key,date_str,records", { count: "exact" })
-          .eq("class_name", className)
-          .gte("date_str", from)
-          .lte("date_str", to)
-          .limit(BATCH_ROW_LIMIT);
-        if (result.error) throw new Error("تعذر تحميل التحليلات");
-        const rows: any[] = Array.isArray(result.data) ? result.data : [];
-        rowsByClass.set(className, rows);
-        countsByClass.set(className, Number.isFinite(result.count) ? Number(result.count) : rows.length);
-      } catch (error) {
-        errors.push(error instanceof Error ? error : new Error("تعذر تحميل التحليلات"));
-      }
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(3, classes.length) }, () => worker()));
-  if (errors.length) throw errors[0];
+  for (const row of data) {
+    rowsByClass.get(row.class_name)!.push(row);
+    countsByClass.set(row.class_name, countsByClass.get(row.class_name)! + 1);
+  }
   return { rowsByClass, countsByClass };
 }
 

@@ -159,7 +159,10 @@ test("offline credential snapshots give the General Admin the school cache and a
   assert.match(route, /\.eq\("name", principal\.name\)/);
   assert.match(route, /const expectedRole = principal\.type === "custom" \? "custom"/);
   assert.match(route, /admin_pin: null/);
-  assert.match(edge.slice(0, 3700), /"Cache-Control": "no-store"/);
+  const cors = edge.match(/^const cors = \{[^\n]+\};$/m);
+  assert.ok(cors, "the actual shared HTTP response headers must exist");
+  assert.match(cors[0], /"Cache-Control": "no-store"/);
+  assert.match(edge, /function reply\([^\n]+headers: cors \}\);/);
 });
 
 test("server gateway restricts generic settings and protects the teacher directory", () => {
