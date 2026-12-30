@@ -342,7 +342,13 @@ async function handle(req:Request):Promise<Response>{
    const className=typeof body.class_name==="string"&&body.class_name.trim()?body.class_name.trim():null;
    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(period))return reply(400,{error:"الفترة الدراسية غير صالحة."});
    if(className&&!principal.isGeneralAdmin&&!scope.classes.includes(className))return reply(403,{error:"الشعبة خارج نطاق صلاحياتك."});
-   const {data,error}=await db.rpc("academic_component_mastery",{p_period:period,p_class:className,p_pairs:principal.isGeneralAdmin?null:scope.classSubjects});
+   const grade=typeof body.grade==="string"?body.grade:null;
+   const subject=typeof body.subject_name==="string"?body.subject_name:null;
+   if(grade&&(!["9","10","11","12"].includes(grade)||(!principal.isGeneralAdmin&&!scope.isSchoolwideReader)))
+    return reply(403,{error:"الصف خارج نطاق صلاحياتك."});
+   if(subject&&!principal.isGeneralAdmin&&!scope.subjects.includes(subject))
+    return reply(403,{error:"المادة خارج نطاق صلاحياتك."});
+   const {data,error}=await db.rpc("academic_component_mastery",{p_period:period,p_class:className,p_pairs:principal.isGeneralAdmin?null:scope.classSubjects,p_grade:grade,p_subject:subject});
    if(error)return reply(503,{error:"تحليل الاختبار النهائي غير متاح بعد."});
    return reply(200,{mastery:data});
   }
@@ -539,7 +545,11 @@ async function handle(req:Request):Promise<Response>{
    const availablePlans=Array.isArray(data?.plans)?data.plans:[];
    const plans=principal.isGeneralAdmin?availablePlans:availablePlans.filter((plan:any)=>
     ["approved","in_progress","completed"].includes(String(plan?.status||"")));
-   return reply(200,{plans});
+   return reply(200,{plans:principal.isGeneralAdmin||scope.isSchoolwideReader?plans:plans.map((plan:any)=>{
+    const baseline={...plan.baseline_snapshot};delete baseline.final_exam_mastery;
+    const target={...plan.target_snapshot};delete target.target_final_exam_mastery_pct;
+    return {...plan,baseline_snapshot:baseline,target_snapshot:target};
+   })});
   }
   if(body.action==="plan_save"){
    if(!principal.isGeneralAdmin)return reply(403,{error:"إنشاء خطط التحسين متاح لمدير النظام العام فقط."});
@@ -552,11 +562,31 @@ async function handle(req:Request):Promise<Response>{
    if(planId&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(planId))return reply(400,{error:"معرّف الخطة غير صالح."});
    if(Array.isArray(body.actions)&&body.actions.length>20)return reply(400,{error:"الحد الأقصى عشرون إجراءً لكل خطة."});
    const actions=Array.isArray(body.actions)?body.actions:[];
+   const baseline={...(record(body.baseline_snapshot)?body.baseline_snapshot:{})};
+   const target={...(record(body.target_snapshot)?body.target_snapshot:{})};
+   // Never trust client-supplied component evidence. Capture it from the current archive.
+   delete baseline.final_exam_mastery;
+   if(target.target_final_exam_mastery_pct!=null){
+    const pct=target.target_final_exam_mastery_pct;
+    if(typeof pct!=="number"||!Number.isFinite(pct)||pct<0||pct>100)
+     return reply(400,{error:"مستهدف نسبة الإتقان في الاختبار النهائي غير صالح."});
+    if(!["school","grade","class","subject"].includes(scopeType)||
+       (scopeType==="school"&&scopeKey!=="school")||
+       (scopeType==="grade"&&!["9","10","11","12"].includes(scopeKey))||
+       (scopeType==="class"&&!scope.classes.includes(scopeKey))||
+       (scopeType==="subject"&&!scope.subjects.includes(scopeKey)))
+     return reply(400,{error:"نطاق الخطة غير صالح."});
+    const {data:mastery,error:masteryError}=await db.rpc("academic_component_mastery",{
+     p_period:periodId,p_class:scopeType==="class"?scopeKey:null,p_pairs:null,
+     p_grade:scopeType==="grade"?scopeKey:null,p_subject:scopeType==="subject"?scopeKey:null});
+    if(masteryError||!mastery?.tested_count)return reply(400,{error:"لا توجد درجات اختبار نهائي لحفظ خط الأساس في هذا النطاق."});
+    baseline.final_exam_mastery={...mastery,period_id:periodId,threshold:45,max_score:60};
+   }
    const {data,error}=await db.rpc("academic_performance_save_improvement_plan",{
     p_plan_id:planId,p_period_id:periodId,p_scope_type:scopeType,p_scope_key:scopeKey,
     p_title:String(body.title||""),p_focus_area:String(body.focus_area||""),
-    p_baseline_snapshot:record(body.baseline_snapshot)?body.baseline_snapshot:{},
-    p_target_snapshot:record(body.target_snapshot)?body.target_snapshot:{},
+    p_baseline_snapshot:baseline,
+    p_target_snapshot:target,
     p_actions:actions,p_allowed_class_names:principal.isGeneralAdmin?null:scope.classes,
     p_allowed_subject_names:principal.isGeneralAdmin?null:scope.subjects,
     p_is_general_admin:principal.isGeneralAdmin,p_actor:principal.name

@@ -107,30 +107,33 @@ returns jsonb language sql stable security invoker set search_path=pg_catalog as
 $$;
 -- Return aggregate counts only, restricted to the server-resolved exact class/subject pairs.
 -- NULL pairs are reserved for the General Admin; an empty array grants no results.
-create function public.academic_component_mastery(p_period uuid,p_class text,p_pairs text[])
+create function public.academic_component_mastery(p_period uuid,p_class text,p_pairs text[],p_grade text default null,p_subject text default null)
 returns jsonb language sql stable security invoker set search_path=pg_catalog as $$
  with grouped as (
   select v.class_name,v.subject_id,s.name subject_name,
-   count(*)::integer tested_count,count(*) filter(where r.score>=45)::integer mastered_count
+   count(*)::integer tested_count,count(*) filter(where r.score>=45)::integer mastered_count,
+   v.id version_id
   from academic_performance.academic_component_versions v
   join academic_performance.academic_subjects s on s.id=v.subject_id
   join academic_performance.academic_component_scores r on r.version_id=v.id
   where v.period_id=p_period and v.kind='final' and v.withdrawn_at is null
     and (p_class is null or v.class_name=p_class)
     and (p_pairs is null or (v.class_name||chr(31)||s.name)=any(p_pairs))
-  group by v.class_name,v.subject_id,s.name
+    and (p_grade is null or split_part(v.class_name,'/',2)=p_grade)
+    and (p_subject is null or s.name=p_subject)
+  group by v.class_name,v.subject_id,s.name,v.id
  )
  select jsonb_build_object(
   'tested_count',coalesce(sum(tested_count),0),
   'mastered_count',coalesce(sum(mastered_count),0),
   'mastery_pct',round(100.0*sum(mastered_count)/nullif(sum(tested_count),0),2),
   'groups',coalesce(jsonb_agg(jsonb_build_object('class_name',class_name,'subject_id',subject_id,'subject_name',subject_name,
-    'tested_count',tested_count,'mastered_count',mastered_count,'mastery_pct',round(100.0*mastered_count/nullif(tested_count,0),2))
+    'version_id',version_id,'tested_count',tested_count,'mastered_count',mastered_count,'mastery_pct',round(100.0*mastered_count/nullif(tested_count,0),2))
     order by class_name,subject_name),'[]'::jsonb)
  ) from grouped
 $$;
-revoke all on function public.academic_component_mastery(uuid,text,text[]) from public,anon,authenticated;
-grant execute on function public.academic_component_mastery(uuid,text,text[]) to service_role;
+revoke all on function public.academic_component_mastery(uuid,text,text[],text,text) from public,anon,authenticated;
+grant execute on function public.academic_component_mastery(uuid,text,text[],text,text) to service_role;
 revoke all on function public.academic_component_save(uuid,text,uuid,text,text,text,jsonb,text,text),public.academic_component_withdraw(uuid,uuid,text,uuid,text,text,text),public.academic_component_list(uuid) from public,anon,authenticated;
 grant execute on function public.academic_component_save(uuid,text,uuid,text,text,text,jsonb,text,text),public.academic_component_withdraw(uuid,uuid,text,uuid,text,text,text),public.academic_component_list(uuid) to service_role;
 commit;

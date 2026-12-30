@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {validateComponent,summarizeArchivedComponents} from "../academic-performance/component-archive.mjs";
+import {validateComponent,summarizeArchivedComponents,finalMasteryScope,finalMasteryImpact} from "../academic-performance/component-archive.mjs";
 const subjects=Array.from({length:5},(_,i)=>({id:"subject-"+i,name:"مادة "+i,aliases:[]}));
 const classes=["1/9","2/9"];
 const component=(kind,subject,className,score)=>({kind,subject,className,records:[{name:"طالب اختبار",score}]});
@@ -27,4 +27,15 @@ test("final mastery survives different-day uploads and withdrawing continuous gr
  assert.equal(summarizeArchivedComponents([continuous])[0].metrics.testedCount,0);
  assert.equal(summarizeArchivedComponents([final,archived("final",60,"s2")]).length,2);
  assert.throws(()=>summarizeArchivedComponents([final,final]));
+});
+
+test("report and impact scopes use exact filters and no missing-score substitution",()=>{
+ assert.deepEqual(finalMasteryScope("class","1/11"),{class_name:"1/11"});
+ assert.deepEqual(finalMasteryScope("grade","11"),{grade:"11"});
+ assert.deepEqual(finalMasteryScope("subject","دراسات"),{subject_name:"دراسات"});
+ assert.deepEqual(finalMasteryScope("school","school"),{});
+ assert.throws(()=>finalMasteryScope("student","1"));
+ assert.equal(finalMasteryImpact({tested_count:29,mastery_pct:34.48},{tested_count:30,mastery_pct:50}),15.52);
+ assert.equal(finalMasteryImpact({tested_count:29,mastery_pct:34.48},{tested_count:0,mastery_pct:null}),null);
+ assert.equal(finalMasteryImpact({tested_count:29,mastery_pct:34.48},{tested_count:30,mastery_pct:0}),-34.48);
 });

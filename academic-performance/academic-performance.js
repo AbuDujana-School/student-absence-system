@@ -1,4 +1,5 @@
 import { validateComponent, summarizeArchivedComponents } from "./component-archive.mjs";
+import { finalMasteryScope, finalMasteryImpact } from "./component-archive.mjs";
 import { summarizePortalPairs } from "./portal-pair-preview.mjs";
 "use strict";
 const $=id=>document.getElementById(id);
@@ -272,6 +273,11 @@ function applyLiveBootstrap(data){
  $("academicFilesPanel").hidden=!canManage;
  $("componentArchivePanel").hidden=!canManage||data?.capabilities?.can_manage_component_archive!==true;
  $("finalMasteryPanel").hidden=!canView||data?.capabilities?.can_view_component_mastery!==true;
+ $("planFinalMasteryTargetWrap").hidden=!canManage||data?.capabilities?.can_manage_component_archive!==true;
+ const masteryReportOption=$("reportType").querySelector('option[value="final_exam_mastery"]');
+ if(canView&&data?.capabilities?.can_view_component_mastery===true){
+  if(!masteryReportOption)$("reportType").append(option("نسبة الإتقان في الاختبار النهائي","final_exam_mastery"));
+ }else masteryReportOption?.remove();
  $("processingPanel").hidden=!canManage;
  $("resultsPanel").hidden=!canManage;
  $("importsPanel").hidden=!canManage;
@@ -896,7 +902,7 @@ const reportTitles={
  top_students:"أوائل الصف حسب المجموع النهائي",below_level:"الطلاب دون المستوى",
  multi_subject_risk:"المتعثرون في عدة مواد",term_comparison:"مقارنة الفصلين",year_comparison:"مقارنة الأعوام",
  student_profile:"الملف الأكاديمي الفردي",strengths_followups:"جوانب القوة والتطوير",
- improvement_plans:"خطط التحسين",supervisory_visit_pack:"حقيبة الزيارة الإشرافية"
+ improvement_plans:"خطط التحسين",supervisory_visit_pack:"حقيبة الزيارة الإشرافية",final_exam_mastery:"نسبة الإتقان في الاختبار النهائي"
 };
 function academicGradeFromClassName(value){
  const parts=String(value||"").split("/").map(part=>part.trim());
@@ -1007,7 +1013,7 @@ function renderAcademicReport(snapshot){
  }
  if(snapshot.notes?.length){host.append(el("h3","","ملاحظات منهجية"));for(const note of snapshot.notes)host.append(el("p","",note));}
  host.hidden=false;$("reportOutputActions").hidden=false;
- $("saveAcademicReport").hidden=!canManageAcademicWorkspace();
+ $("saveAcademicReport").hidden=!canManageAcademicWorkspace()||snapshot.report_type==="final_exam_mastery";
  lastGeneratedReport=snapshot;
 }
 async function getPeriodAnalyticsForReport(periodId,scopeType,scopeKey){
@@ -1064,7 +1070,22 @@ async function generateAcademicReport(){
  $("generateAcademicReport").disabled=true;$("academicReportStatus").textContent="جارٍ إعداد التقرير من البيانات المعتمدة…";
  try{
   let sourcePeriodIds=[periodId],sections=[],intro="",summary={},reportPeriodLabel=periodLabel(periodId);
-  if(type==="term_comparison"||type==="year_comparison"){
+  if(type==="final_exam_mastery"){
+   if(liveBootstrap?.capabilities?.can_view_component_mastery!==true)throw new Error("خدمة الاختبار النهائي غير متاحة.");
+   const requestScope=finalMasteryScope(scopeType,scopeKey);
+   const {mastery}=await academicRequest("component_mastery",{period_id:periodId,...requestScope});
+   if(type!==$("reportType").value||periodId!==$("academicTerm").value||scopeType!==$("reportScopeType").value||scopeKey!==$("reportScopeKey").value)return;
+   if(!mastery)throw new Error("تعذر استلام بيانات الاختبار النهائي.");
+   const percent=row=>row.mastery_pct==null?"—":row.mastery_pct+"%";
+   sections.push(reportTableSection("نسبة الإتقان في الاختبار النهائي — ملخص النطاق",
+    ["سجلات الاختبار النهائي","سجلات متقنة","نسبة الإتقان في الاختبار النهائي"],
+    ["tested_count","mastered_count","mastery_pct"],[{...mastery,mastery_pct:percent(mastery)}]));
+   sections.push(reportTableSection("نسبة الإتقان في الاختبار النهائي حسب الشعبة والمادة",
+    ["الشعبة","المادة","سجلات الاختبار النهائي","سجلات متقنة","نسبة الإتقان في الاختبار النهائي"],
+    ["class_name","subject_name","tested_count","mastered_count","mastery_pct"],
+    (mastery.groups||[]).map(row=>({...row,mastery_pct:percent(row)}))));
+   intro="الحد المعتمد 45 من 60 في الاختبار النهائي وحده. تُحتسب سجلات الطالب والمادة، لا عدد الطلاب الفريدين عبر المواد. لا يدخل التقويم المستمر في المؤشر.";
+  }else if(type==="term_comparison"||type==="year_comparison"){
    const a=$("comparisonPeriodA").value,b=$("comparisonPeriodB").value,pa=periodRecords.find(item=>item.id===a),pb=periodRecords.find(item=>item.id===b);
    if(!a||!b||a===b)throw new Error("اختر فترتين مختلفتين من لوحة المقارنة.");
    if(type==="term_comparison"&&(pa?.academic_year_id!==pb?.academic_year_id||pa?.term_code===pb?.term_code))throw new Error("مقارنة الفصلين تتطلب الفصل الأول والثاني من العام الدراسي نفسه.");
@@ -1190,13 +1211,14 @@ async function generateAcademicReport(){
    notes:["تُبنى البيانات من الكشوف المعتمدة فقط.","الخانة الفارغة والحالة غير الرقمية لا تُعامل كدرجة صفرية.",
     "لا يُستخدم متوسط غير موزون بين المواد للحكم على الطالب.","تُحفظ أرقام الفترات ومصادر الاستيراد عند أرشفة النسخة.",
     "يعرض المسار الأكاديمي النسخ المعتمدة الحالية فقط؛ تبقى النسخ المستبدلة محفوظة في سجل المراجعة ولا تضاعف مؤشرات الأداء."]};
+  if(type==="final_exam_mastery")snapshot.notes=["المصدر: نسخ الاختبار النهائي النشطة في الأرشيف المخصص.","عدم وجود درجات اختبار نهائي لا يعني إتقاناً صفرياً.","هذا الكشف قابل للطباعة والتنزيل، ولا يُحفظ في أرشيف تقارير المجموع الكلي."];
   renderAcademicReport(snapshot);
-  $("academicReportStatus").textContent="تم إنشاء التقرير من البيانات المتاحة والمعتمدة.";
+  $("academicReportStatus").textContent=type==="final_exam_mastery"?"تم إنشاء كشف الاختبار النهائي؛ متاح للطباعة والتنزيل.":"تم إنشاء التقرير من البيانات المتاحة والمعتمدة.";
  }catch(error){$("academicReportOutput").hidden=true;$("reportOutputActions").hidden=true;$("academicReportStatus").textContent=error?.message||"تعذر إنشاء التقرير.";}
  finally{$("generateAcademicReport").disabled=false;}
 }
 async function saveAcademicReport(){
- if(!canManageAcademicWorkspace()||!lastGeneratedReport)return;
+ if(!canManageAcademicWorkspace()||!lastGeneratedReport||lastGeneratedReport.report_type==="final_exam_mastery")return;
  const snapshot=lastGeneratedReport;
  $("saveAcademicReport").disabled=true;
  try{
@@ -1392,7 +1414,7 @@ function populatePlanScopeKeys(){
  let values=[];
  if(type==="class")values=data.scope?.classes||[];
  else if(type==="subject")values=data.scope?.subjects||[];
- else if(type==="grade")values=isAdmin?[...new Set((data.scope?.classes||[]).map(value=>String(value).split("/")[0]))]:[];
+ else if(type==="grade")values=isAdmin?[...new Set((data.scope?.classes||[]).map(academicGradeFromClassName).filter(Boolean))]:[];
  else if(type==="school"&&isAdmin)values=["school"];
  for(const value of values)key.append(option(type==="school"?"المدرسة":value,value));
 }
@@ -1423,13 +1445,18 @@ async function saveImprovementPlan(){
   const targetSnapshot={target_pass_rate:$("planTargetPassRate").value===""?null:Number($("planTargetPassRate").value),
    target_students_at_risk:$("planTargetRisk").value===""?null:Number($("planTargetRisk").value),
    target_date:$("planDueDate").value||null};
+  if(!$("planFinalMasteryTargetWrap").hidden&&$("planFinalMasteryTarget").value!==""){
+   const value=Number($("planFinalMasteryTarget").value);
+   if(!Number.isFinite(value)||value<0||value>100)throw new Error("مستهدف نسبة الإتقان في الاختبار النهائي غير صالح.");
+   targetSnapshot.target_final_exam_mastery_pct=value;
+  }
   const baseline=planBaseline(analytics,scopeType,scopeKey);
   const response=await academicRequest("plan_save",{period_id:periodId,scope_type:scopeType,scope_key:scopeKey,
    title,focus_area:focus,baseline_snapshot:{...baseline,captured_at:new Date().toISOString(),source:"approved_results"},
    target_snapshot:targetSnapshot,actions:actionLines.map(line=>{const parts=line.split("|");return {title:parts.shift().trim(),description:parts.join("|").trim(),responsible:$("planResponsible").value.trim(),due_date:$("planDueDate").value||null};})});
   improvementPlanCache.delete(periodId);
   $("planTitle").value="";$("planFocus").value="";$("planActionsText").value="";$("planResponsible").value="";
-  $("planTargetPassRate").value="";$("planTargetRisk").value="";
+  $("planTargetPassRate").value="";$("planTargetRisk").value="";$("planFinalMasteryTarget").value="";
   await loadImprovementPlans(true);
   $("improvementPlansStatus").textContent="حُفظت الخطة كمسودة؛ لا تُعد خطة معتمدة قبل موافقة المسؤول المخول.";
  }catch(error){alert(error?.message||"تعذر حفظ مسودة الخطة.");}
@@ -1461,6 +1488,38 @@ function renderImprovementPlans(plans){
   const statusLabel={draft:"مسودة",approved:"معتمدة",in_progress:"قيد التنفيذ",completed:"مكتملة",cancelled:"ملغاة"}[plan.status]||plan.status;
   head.append(title,el("span","ap-status ap-plan-status is-"+safeStatus,statusLabel));
   card.append(head,el("p","ap-plan-meta",(plan.scope_type==="class"?"الشعبة: ":plan.scope_type==="subject"?"المادة: ":plan.scope_type==="grade"?"الصف: ":"النطاق: ")+plan.scope_key+" • "+plan.focus_area));
+  const masteryBaseline=plan.baseline_snapshot?.final_exam_mastery;
+  if(masteryBaseline?.tested_count>0&&liveBootstrap?.capabilities?.can_view_component_mastery===true){
+   const target=plan.target_snapshot?.target_final_exam_mastery_pct;
+   const panel=el("div","ap-plan-meta");
+   panel.append(el("strong","","نسبة الإتقان في الاختبار النهائي"),el("p","","خط الأساس: "+masteryBaseline.mastery_pct+"% ("+masteryBaseline.mastered_count+"/"+masteryBaseline.tested_count+") • المستهدف: "+(target==null?"—":target+"%")));
+   const select=document.createElement("select"),result=el("p","ap-review-muted"),periods=liveBootstrap?.archive?.academic_periods||[];
+   select.append(option("اختر فترة القياس اللاحق",""));
+   const periodOrder=period=>{
+    const year=liveBootstrap?.archive?.academic_years?.find(i=>i.id===period?.academic_year_id);
+    return Number(String(year?.label||"").split("/")[0])*2+(period?.term_code==="second"?1:0);
+   };
+   const baselinePeriod=periods.find(p=>p.id===masteryBaseline.period_id);
+   for(const period of periods){
+    if(!baselinePeriod||!(periodOrder(period)>periodOrder(baselinePeriod)))continue;
+    const year=liveBootstrap?.archive?.academic_years?.find(i=>i.id===period.academic_year_id);
+    select.append(option((year?.label||"عام")+" — "+(period.term_code==="first"?"الفصل الأول":"الفصل الثاني"),period.id));
+   }
+   select.setAttribute("aria-label","فترة قياس أثر الخطة");
+   const button=planButton("قياس فرق نسبة الإتقان في الاختبار النهائي",async()=>{
+    if(!select.value){result.textContent="اختر فترة القياس.";return;}
+    const selected=select.value;button.disabled=true;
+    try{
+     const {mastery}=await academicRequest("component_mastery",{period_id:selected,...finalMasteryScope(plan.scope_type,plan.scope_key)});
+     if(select.value!==selected)return;
+     const impact=finalMasteryImpact(masteryBaseline,mastery);
+     result.textContent=impact==null?"لا توجد درجات اختبار نهائي للقياس.":"القياس: "+mastery.mastery_pct+"% ("+mastery.mastered_count+"/"+mastery.tested_count+")؛ الفرق: "+impact+" نقطة مئوية. مقارنة وصفية، وليست إثباتاً للأثر السببي.";
+    }catch(error){result.textContent=error.message;}
+    finally{button.disabled=false;}
+   });
+   select.addEventListener("change",()=>{result.textContent="";});
+   panel.append(select,button,result);card.append(panel);
+  }
   const actions=el("div","ap-plan-actions");
   for(const action of plan.actions||[]){
    const item=el("div","ap-plan-action");

@@ -1644,4 +1644,14 @@ test("final exam mastery is on demand and read only within the existing analytic
  expect(calls.filter(c=>c.action==="component_mastery")).toEqual([{action:"component_mastery",period_id:period,class_name:"1/9"}]);
  await page.locator("#analyticsClass").selectOption("");
  await expect(page.locator("#finalMasteryResults")).toBeEmpty();
+ await page.locator("#reportType").selectOption("final_exam_mastery");
+ await page.locator("#reportScopeType").selectOption("subject");
+ await page.locator("#reportScopeKey").selectOption("اللغة العربية");
+ await page.locator("#generateAcademicReport").click();
+ await expect(page.locator("#academicReportOutput")).toContainText("نسبة الإتقان في الاختبار النهائي");
+ await expect(page.locator("#academicReportOutput")).toContainText("50%");
+ await expect(page.locator("#saveAcademicReport")).toBeHidden();
+ await expect(page.locator("#excelAcademicReport")).toBeVisible();
+ expect(calls.filter(c=>c.action==="component_mastery").at(-1)).toEqual({action:"component_mastery",period_id:period,subject_name:"اللغة العربية"});
+ expect(calls.some(c=>c.action==="report_save")).toBe(false);
 });

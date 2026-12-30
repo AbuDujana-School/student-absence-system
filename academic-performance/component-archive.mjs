@@ -41,3 +41,18 @@ export function summarizeArchivedComponents(records) {
     return {...group,metrics:computeGroupMetrics([...rows.values()])};
   }).sort((a,b)=>a.class_name.localeCompare(b.class_name,"ar",{numeric:true})||a.subject_name.localeCompare(b.subject_name,"ar"));
 }
+
+// Class keys in the component archive follow the official section/grade format.
+export function finalMasteryScope(type,key){
+ if(type==="school"&&key==="school")return {};
+ if(type==="class"&&typeof key==="string"&&key)return {class_name:key};
+ if(type==="subject"&&typeof key==="string"&&key)return {subject_name:key};
+ if(type==="grade"&&["9","10","11","12"].includes(key))return {grade:key};
+ throw new Error("نطاق نسبة الإتقان في الاختبار النهائي غير صالح.");
+}
+export function finalMasteryImpact(baseline,current){
+ if(!baseline?.tested_count||!current?.tested_count||baseline.mastery_pct==null||current.mastery_pct==null)return null;
+ const a=Number(baseline.mastery_pct),b=Number(current.mastery_pct);
+ if(!Number.isFinite(a)||!Number.isFinite(b))return null;
+ return Math.round((b-a)*100)/100;
+}

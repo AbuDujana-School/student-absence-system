@@ -19,6 +19,11 @@ begin
  if (public.academic_component_mastery(p,null,array[]::text[])->>'tested_count')::int<>0 then raise exception 'empty scope leaks';end if;
  if (public.academic_component_mastery(p,null,array['1/11'||chr(31)||'fixture-component-1'])->>'tested_count')::int<>1 then raise exception 'exact scope not enforced';end if;
  if (public.academic_component_mastery(p,'2/9',null)->>'tested_count')::int<>0 then raise exception 'class filter not enforced';end if;
+ if (public.academic_component_mastery(p,null,null,'11',null)->>'tested_count')::int<>5 then raise exception 'grade scope incorrect';end if;
+ if (public.academic_component_mastery(p,null,null,'9',null)->>'tested_count')::int<>0 then raise exception 'grade scope leaks';end if;
+ if (public.academic_component_mastery(p,null,null,null,'fixture-component-1')->>'tested_count')::int<>1 then raise exception 'subject scope incorrect';end if;
+ if (public.academic_component_mastery(p,null,array['1/11'||chr(31)||'fixture-component-1'],null,'fixture-component-2')->>'tested_count')::int<>0 then raise exception 'subject scope bypasses pair scope';end if;
+ if (public.academic_component_mastery(p,'1/11',null,null,'fixture-component-5')->'groups'->0->>'version_id')::uuid<>f then raise exception 'source version missing';end if;
  if exists(select 1 from jsonb_array_elements(public.academic_component_list(p)) j where j ? 'storage_path') then raise exception 'private path leaked';end if;
  if jsonb_array_length(public.academic_component_list(p))<>10 then raise exception 'ten versions expected';end if;
  begin
