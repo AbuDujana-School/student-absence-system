@@ -311,6 +311,12 @@ export async function handleAppDataGatewayDelta(
     return deltaReply(400, { error: "نطاق الصفوف يُحدد من الخادم ولا يُقبل من الجهاز." }, deps.headers);
   }
 
+  // Opt-in only: older clients retain the current student-row response.
+  if (body.roster_metadata_only !== undefined && typeof body.roster_metadata_only !== "boolean") {
+    return deltaReply(400, { error: "خيار مزامنة قائمة الطلاب غير صالح." }, deps.headers);
+  }
+  const rosterMetadataOnly = body.roster_metadata_only === true;
+
   const since = body.since == null ? null : body.since;
   // Cursor is a PostgreSQL MVCC snapshot token, kept as text end-to-end.
   // Never parse it into a JavaScript number or timestamp.
@@ -385,9 +391,13 @@ export async function handleAppDataGatewayDelta(
       return safe ? [safe] : [];
     });
 
+    // Validate student identifiers even when current rows are intentionally omitted.
+    // The scoped old/new membership metadata is unchanged and triggers the
+    // client's authoritative roster reconciliation (including delete intents).
+    const studentIds = readRecordIds(sourceChanges, "students", studentClasses, schoolwide);
     const [students, attendance, behaviors] = await Promise.all([
-      fetchAuthorizedCurrentRows(
-        deps.db, "students", readRecordIds(sourceChanges, "students", studentClasses, schoolwide),
+      rosterMetadataOnly ? Promise.resolve([]) : fetchAuthorizedCurrentRows(
+        deps.db, "students", studentIds,
         studentClasses, principal, scope, schoolwide,
       ),
       fetchAuthorizedCurrentRows(

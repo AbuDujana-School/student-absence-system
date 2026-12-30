@@ -805,3 +805,39 @@ Deno.test("attendance-only sparse delta reads one current record and no unrelate
     feedRpcCalls: 1, currentRowQueries: queries.length,
   }));
 });
+
+Deno.test("roster metadata opt-in preserves scoped transfer tombstones and skips unused student SELECT", async () => {
+  const options: FixtureOptions = {
+    scope: { allowedClasses: ["6/1"], allowedAttendanceClasses: ["6/1"], allowedBehaviorClasses: [] },
+    feed: { cursor: "1001:1001:", reset_required: false, count: 2, changes: [
+      { table_name: "students", operation: "UPDATE", record_id: 42, old_class_name: "5/1", new_class_name: "6/1", old_student_name: "Private Name", new_student_name: "Visible Name" },
+      { table_name: "attendance", operation: "UPDATE", record_id: 43, old_class_name: "6/1", new_class_name: "6/1", old_record_key: "a", new_record_key: "a" },
+    ] },
+    rows: { students: [{ id: 42, class_name: "6/1", student_name: "Visible Name" }], attendance: [{ id: 43, class_name: "6/1", record_key: "a" }] },
+  };
+  const legacy = fixture(options);
+  const legacyBody = await responseBody(await request({ since: "1000:1000:" }, legacy.deps));
+  const optimized = fixture(options);
+  const response = await request({ since: "1000:1000:", roster_metadata_only: true }, optimized.deps);
+  const body = await responseBody(response);
+  assertEquals(response.status, 200);
+  assertEquals(body.changes, legacyBody.changes);
+  assertEquals(body.changes[0].old_student_name, null);
+  assertEquals(body.rows.students, []);
+  assertEquals(body.rows.attendance, legacyBody.rows.attendance);
+  assertEquals(legacy.calls.filter(c => c.kind === "row-query").length, 2);
+  assertEquals(optimized.calls.filter(c => c.kind === "row-query").map(c => c.table), ["attendance"]);
+});
+
+Deno.test("roster metadata opt-in does not bypass scope revocation or invalid identifiers", async () => {
+  const feed = { cursor: "1001:1001:", reset_required: false, count: 1, changes: [
+    { table_name: "students", operation: "UPDATE", record_id: 42, old_class_name: "5/1", new_class_name: "5/1", old_student_name: "Student A", new_student_name: "Student A" },
+  ] };
+  const revoked = fixture({ feed, sessionSequence: [session, null] });
+  assertEquals((await request({ since: "1000:1000:", roster_metadata_only: true }, revoked.deps)).status, 401);
+  const invalid = fixture({ feed: { ...feed, changes: [{ ...feed.changes[0], record_id: "bad" }] } });
+  assertEquals((await request({ since: "1000:1000:", roster_metadata_only: true }, invalid.deps)).status, 500);
+  const malformed = fixture();
+  assertEquals((await request({ since: "1000:1000:", roster_metadata_only: "true" }, malformed.deps)).status, 400);
+  assertEquals(malformed.calls.length, 0);
+});
