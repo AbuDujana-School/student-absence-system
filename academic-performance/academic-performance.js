@@ -1,3 +1,6 @@
+import { validateComponent, summarizeArchivedComponents } from "./component-archive.mjs";
+import { finalMasteryScope, finalMasteryImpact } from "./component-archive.mjs";
+import { summarizePortalPairs } from "./portal-pair-preview.mjs";
 "use strict";
 const $=id=>document.getElementById(id);
 const ACADEMIC_THEME_STORAGE_KEY="abuDujana_academic_theme_v1";
@@ -177,12 +180,38 @@ function stageLabelForClass(className){
  const labels={7:"السابع",8:"الثامن",9:"التاسع",10:"العاشر",11:"الحادي عشر",12:"الثاني عشر"};
  return labels[grade]?"الصف "+labels[grade]:"الصف "+grade;
 }
+function portalComponents(){
+ return parsed.flatMap(result=>(result.sheets||[]).map(sheet=>sheet.portalComponent).filter(Boolean));
+}
+function renderPortalPreview(){
+ const host=$("portalPairPreview"),components=portalComponents();
+ host.replaceChildren();host.hidden=!components.length;
+ if(!components.length)return;
+ const heading=el("h3","","معاينة نسبة الإتقان في الاختبار النهائي والتقويم المستمر");
+ host.append(heading,el("p","","معاينة غير معتمدة وفق 40/60 وعتبتي 45/60 للإتقان و50/100 للنجاح، الإتقان من درجات الاختبار النهائي الصالحة وحدها، والنجاح والفجوة من الدرجات مكتملة الجزأين. لم تُطابق الهويات أو المعايير الرسمية أو تُحفظ النتائج بعد."));
+ const className=$("classNameSelect").value||$("className").value.trim();
+ const {summaries,errors}=summarizePortalPairs(components,className);
+ for(const error of errors)host.append(el("p","ap-duplicate",error));
+ for(const group of summaries){
+  const card=el("article","ap-file-card");
+  card.append(el("strong","",group.subject));
+  if(group.issue)card.append(el("p","ap-duplicate",group.issue));
+  if(group.metrics){
+   const m=group.metrics, pct=v=>v==null?"—":v+"%";
+   card.append(el("p","","الأسماء مكتملة الدرجات: "+count(group.pairedCount)+" • ناقصة: "+count(group.incompleteCount)));
+   card.append(el("p","","نسبة الإتقان في الاختبار النهائي: "+pct(m.masteryPct)+" ("+m.masteredCount+"/"+m.testedCount+") • النجاح الاسترشادي: "+pct(m.passPct)));
+   card.append(el("p","","متوسط التقويم: "+pct(m.avgContinuousPct)+" • متوسط الاختبار: "+pct(m.avgFinalPct)+" • الفجوة (نقطة مئوية): "+(m.gapContinuousVsFinalPct??"—")));
+  }
+  host.append(card);
+ }
+ host.append(el("p","ap-duplicate","الحفظ الرسمي لهذه الكشوف متوقف حتى اكتمال مسار الدمج الخادمي. لا تُرفع أي دفعة مختلطة معها."));
+}
 function updateStageButton(){
  if(!stageButton)return;
  const canImport=canManageAcademicWorkspace()&&liveBootstrap?.capabilities?.can_import===true;
  const validSheets=parsed.flatMap(result=>result.error?[]:(result.inspected?.sheets||[]).filter(sheet=>sheet.extraction?.ok));
  const allConfirmed=validSheets.length>0&&validSheets.every(sheet=>Boolean(sheet.selectedSubjectId));
- stageButton.disabled=!canImport||busy||batchStaged||!parsed.length||Boolean(contextError())||!allConfirmed;
+ stageButton.disabled=!canImport||busy||batchStaged||!parsed.length||Boolean(contextError())||!allConfirmed||portalComponents().length>0;
 }
 function option(label,value,disabled=false){
  const node=document.createElement("option");
@@ -242,6 +271,13 @@ function applyLiveBootstrap(data){
  for(const [id,visible] of Object.entries(navVisibility)){const link=$(id);if(link)link.hidden=!visible;}
  $("importWorkspace").hidden=!canManage;
  $("academicFilesPanel").hidden=!canManage;
+ $("componentArchivePanel").hidden=!canManage||data?.capabilities?.can_manage_component_archive!==true;
+ $("finalMasteryPanel").hidden=!canView||data?.capabilities?.can_view_component_mastery!==true;
+ $("planFinalMasteryTargetWrap").hidden=!canManage||data?.capabilities?.can_manage_component_archive!==true;
+ const masteryReportOption=$("reportType").querySelector('option[value="final_exam_mastery"]');
+ if(canView&&data?.capabilities?.can_view_component_mastery===true){
+  if(!masteryReportOption)$("reportType").append(option("نسبة الإتقان في الاختبار النهائي","final_exam_mastery"));
+ }else masteryReportOption?.remove();
  $("processingPanel").hidden=!canManage;
  $("resultsPanel").hidden=!canManage;
  $("importsPanel").hidden=!canManage;
@@ -400,9 +436,21 @@ function updateSelection(){
  const size=selected.reduce((sum,file)=>sum+file.size,0);
  status(selected.length?selected.length+" ملف • "+bytes(size)+(liveBootstrap?" • جاهز للقراءة والحفظ وفق الصلاحية":" • معاينة على هذا الجهاز"):"لم يتم اختيار ملفات بعد");
  button.disabled=!selected.length||busy||Boolean(contextError());
+ $("clearSelectedFiles").disabled=busy||(!selected.length&&!parsed.length);
  updateStageButton();
 }
+function clearLocalImportPreview(){
+ parsed=[];batchStaged=false;currentBatchId=null;
+ $("fileResults").replaceChildren();renderPortalPreview();
+ $("resultsPanel").hidden=true;$("processingPanel").hidden=true;
+}
+$("clearSelectedFiles").addEventListener("click",()=>{
+ if(busy)return;
+ selected.splice(0);input.value="";clearLocalImportPreview();updateSelection();
+});
 function addFiles(list){
+ if(busy)return;
+ const beforeCount=selected.length;
  const candidates=Array.from(list||[]),known=new Set(selected.map(file=>file.name+"|"+file.size+"|"+file.lastModified));
  let rejected=0;
  for(const file of candidates){
@@ -412,14 +460,15 @@ function addFiles(list){
      known.has(key)||selected.length>=MAX_FILES_PER_BATCH||nextSize>MAX_BATCH_BYTES){rejected++;continue;}
   known.add(key);selected.push(file);
  }
- batchStaged=false;input.value="";updateSelection();
+ if(selected.length!==beforeCount)clearLocalImportPreview();
+ input.value="";updateSelection();
  if(rejected)status($("selectionSummary").textContent+" • تم استبعاد "+rejected+" ملف لمخالفته حدود النوع أو الحجم أو العدد");
 }
 input.addEventListener("change",event=>addFiles(event.target.files));
 for(const name of["dragenter","dragover"])drop.addEventListener(name,event=>{event.preventDefault();drop.classList.add("is-dragging");});
 for(const name of["dragleave","drop"])drop.addEventListener(name,event=>{event.preventDefault();drop.classList.remove("is-dragging");});
 drop.addEventListener("drop",event=>addFiles(event.dataTransfer&&event.dataTransfer.files));
-for(const id of["academicYear","className"])$(id).addEventListener("input",updateSelection);
+for(const id of["academicYear","className"])$(id).addEventListener("input",()=>{renderPortalPreview();updateSelection();});
 $("academicYearSelect").addEventListener("change",()=>{
  if(liveBootstrap)populateLiveTerms();
  updateSelection();
@@ -439,7 +488,7 @@ $("academicTerm").addEventListener("change",()=>{
  void loadImprovementPlans(true);
 });
 $("classNameSelect").addEventListener("change",()=>{
- updateSelection();
+ renderPortalPreview();updateSelection();
  void loadGradeScale(true);
 });
 function renderFileResult(result,fileIndex){
@@ -508,7 +557,7 @@ function renderFileResult(result,fileIndex){
 async function stageFiles(){
  const contextErrorMessage=contextError();
  if(contextErrorMessage){$("processingMessage").textContent=contextErrorMessage;return;}
- if(busy||batchStaged||!parsed.length||liveBootstrap?.capabilities?.can_import!==true)return;
+ if(busy||batchStaged||!parsed.length||!canManageAcademicWorkspace()||liveBootstrap?.capabilities?.can_import!==true||portalComponents().length)return;
  const {periodId,className}=currentAcademicContext();
  if(!periodId||!className)return;
  const valid=parsed.filter(result=>!result.error&&result.sourceFile&&
@@ -600,7 +649,7 @@ function createWorker(){return new Worker(new URL("./academic-import.worker.js",
 async function processFiles(){
  const error=contextError();if(error){$("processingMessage").textContent=error;$("processingPanel").hidden=false;return;}
  if(busy||!selected.length)return;
- busy=true;updateSelection();parsed=[];$("fileResults").replaceChildren();$("resultsPanel").hidden=true;
+ busy=true;updateSelection();parsed=[];renderPortalPreview();$("fileResults").replaceChildren();$("resultsPanel").hidden=true;
  $("processingPanel").hidden=false;$("processingTitle").textContent="جاري تحليل الملفات";$("overallProgress").textContent="0%";$("overallProgressBar").style.width="0%";
  let worker=null,rowTotal=0,cellTotal=0,successCount=0,errorCount=0;
  try{
@@ -620,7 +669,7 @@ async function processFiles(){
    $("overallProgress").textContent=percent+"%";$("overallProgressBar").style.width=percent+"%";
   }
   for(let index=0;index<parsed.length;index++)$("fileResults").append(renderFileResult(parsed[index],index));
-  $("fileCount").textContent=count(parsed.length)+" ملفات";$("resultsPanel").hidden=false;
+  renderPortalPreview();$("fileCount").textContent=count(parsed.length)+" ملفات";$("resultsPanel").hidden=false;
   $("processingTitle").textContent=errorCount?"اكتملت الدفعة مع ملفات تحتاج مراجعة":"اكتملت القراءة المحلية";
   $("processingMessage").textContent="نجح تحليل "+count(successCount)+" ملف، وتعذر تحليل "+count(errorCount)+" ملف. إجمالي الصفوف المقروءة: "+count(rowTotal)+". اختر المادة صراحةً لكل ورقة صالحة قبل حفظ المصدر.";
   updateStageButton();
@@ -853,7 +902,7 @@ const reportTitles={
  top_students:"أوائل الصف حسب المجموع النهائي",below_level:"الطلاب دون المستوى",
  multi_subject_risk:"المتعثرون في عدة مواد",term_comparison:"مقارنة الفصلين",year_comparison:"مقارنة الأعوام",
  student_profile:"الملف الأكاديمي الفردي",strengths_followups:"جوانب القوة والتطوير",
- improvement_plans:"خطط التحسين",supervisory_visit_pack:"حقيبة الزيارة الإشرافية"
+ improvement_plans:"خطط التحسين",supervisory_visit_pack:"حقيبة الزيارة الإشرافية",final_exam_mastery:"نسبة الإتقان في الاختبار النهائي"
 };
 function academicGradeFromClassName(value){
  const parts=String(value||"").split("/").map(part=>part.trim());
@@ -964,7 +1013,7 @@ function renderAcademicReport(snapshot){
  }
  if(snapshot.notes?.length){host.append(el("h3","","ملاحظات منهجية"));for(const note of snapshot.notes)host.append(el("p","",note));}
  host.hidden=false;$("reportOutputActions").hidden=false;
- $("saveAcademicReport").hidden=!canManageAcademicWorkspace();
+ $("saveAcademicReport").hidden=!canManageAcademicWorkspace()||(snapshot.report_type==="final_exam_mastery"&&(!snapshot.mastery_preview?.tested_count||liveBootstrap?.capabilities?.can_manage_component_archive!==true));
  lastGeneratedReport=snapshot;
 }
 async function getPeriodAnalyticsForReport(periodId,scopeType,scopeKey){
@@ -1020,8 +1069,24 @@ async function generateAcademicReport(){
  };
  $("generateAcademicReport").disabled=true;$("academicReportStatus").textContent="جارٍ إعداد التقرير من البيانات المعتمدة…";
  try{
-  let sourcePeriodIds=[periodId],sections=[],intro="",summary={},reportPeriodLabel=periodLabel(periodId);
-  if(type==="term_comparison"||type==="year_comparison"){
+  let sourcePeriodIds=[periodId],sections=[],intro="",summary={},masteryPreview=null,reportPeriodLabel=periodLabel(periodId);
+  if(type==="final_exam_mastery"){
+   if(liveBootstrap?.capabilities?.can_view_component_mastery!==true)throw new Error("خدمة الاختبار النهائي غير متاحة.");
+   const requestScope=finalMasteryScope(scopeType,scopeKey);
+   const {mastery}=await academicRequest("component_mastery",{period_id:periodId,...requestScope});
+   if(type!==$("reportType").value||periodId!==$("academicTerm").value||scopeType!==$("reportScopeType").value||scopeKey!==$("reportScopeKey").value)return;
+   if(!mastery)throw new Error("تعذر استلام بيانات الاختبار النهائي.");
+   masteryPreview=mastery;
+   const percent=row=>row.mastery_pct==null?"—":row.mastery_pct+"%";
+   sections.push(reportTableSection("نسبة الإتقان في الاختبار النهائي — ملخص النطاق",
+    ["سجلات الاختبار النهائي","سجلات متقنة","نسبة الإتقان في الاختبار النهائي"],
+    ["tested_count","mastered_count","mastery_pct"],[{...mastery,mastery_pct:percent(mastery)}]));
+   sections.push(reportTableSection("نسبة الإتقان في الاختبار النهائي حسب الشعبة والمادة",
+    ["الشعبة","المادة","سجلات الاختبار النهائي","سجلات متقنة","نسبة الإتقان في الاختبار النهائي"],
+    ["class_name","subject_name","tested_count","mastered_count","mastery_pct"],
+    (mastery.groups||[]).map(row=>({...row,mastery_pct:percent(row)}))));
+   intro="الحد المعتمد 45 من 60 في الاختبار النهائي وحده. تُحتسب سجلات الطالب والمادة، لا عدد الطلاب الفريدين عبر المواد. لا يدخل التقويم المستمر في المؤشر.";
+  }else if(type==="term_comparison"||type==="year_comparison"){
    const a=$("comparisonPeriodA").value,b=$("comparisonPeriodB").value,pa=periodRecords.find(item=>item.id===a),pb=periodRecords.find(item=>item.id===b);
    if(!a||!b||a===b)throw new Error("اختر فترتين مختلفتين من لوحة المقارنة.");
    if(type==="term_comparison"&&(pa?.academic_year_id!==pb?.academic_year_id||pa?.term_code===pb?.term_code))throw new Error("مقارنة الفصلين تتطلب الفصل الأول والثاني من العام الدراسي نفسه.");
@@ -1147,13 +1212,18 @@ async function generateAcademicReport(){
    notes:["تُبنى البيانات من الكشوف المعتمدة فقط.","الخانة الفارغة والحالة غير الرقمية لا تُعامل كدرجة صفرية.",
     "لا يُستخدم متوسط غير موزون بين المواد للحكم على الطالب.","تُحفظ أرقام الفترات ومصادر الاستيراد عند أرشفة النسخة.",
     "يعرض المسار الأكاديمي النسخ المعتمدة الحالية فقط؛ تبقى النسخ المستبدلة محفوظة في سجل المراجعة ولا تضاعف مؤشرات الأداء."]};
+  if(type==="final_exam_mastery"){
+   snapshot.mastery_preview=masteryPreview;
+   snapshot.notes=["المصدر: نسخ الاختبار النهائي النشطة في الأرشيف المخصص.","عدم وجود درجات اختبار نهائي لا يعني إتقاناً صفرياً.","عند حفظ الكشف يعيد الخادم التحقق من النسخ ويثبت مصادرها دون استخدام نتائج المجموع الكلي."];
+  }
   renderAcademicReport(snapshot);
-  $("academicReportStatus").textContent="تم إنشاء التقرير من البيانات المتاحة والمعتمدة.";
+  $("academicReportStatus").textContent=type==="final_exam_mastery"?"تم إنشاء كشف الاختبار النهائي؛ متاح للطباعة والتنزيل.":"تم إنشاء التقرير من البيانات المتاحة والمعتمدة.";
  }catch(error){$("academicReportOutput").hidden=true;$("reportOutputActions").hidden=true;$("academicReportStatus").textContent=error?.message||"تعذر إنشاء التقرير.";}
  finally{$("generateAcademicReport").disabled=false;}
 }
 async function saveAcademicReport(){
  if(!canManageAcademicWorkspace()||!lastGeneratedReport)return;
+ if(lastGeneratedReport.report_type==="final_exam_mastery"&&(!lastGeneratedReport.mastery_preview?.tested_count||liveBootstrap?.capabilities?.can_manage_component_archive!==true))return;
  const snapshot=lastGeneratedReport;
  $("saveAcademicReport").disabled=true;
  try{
@@ -1163,6 +1233,10 @@ async function saveAcademicReport(){
    title:snapshot.title,snapshot,source_metadata:{generated_at:snapshot.generated_at,scope_label:snapshot.scope_label}
   });
   snapshot.report_id=result.saved_report.id;
+  if(snapshot.report_type==="final_exam_mastery"&&lastGeneratedReport===snapshot){
+   if(!result.saved_report.snapshot)throw new Error("تعذر استلام نسخة الكشف المحفوظة.");
+   renderAcademicReport(result.saved_report.snapshot);
+  }
   const cached=reportArchiveCache.get(snapshot.period_id)||[];
   const prior=cached.find(item=>item.id===result.saved_report.id);
   const savedItem={id:result.saved_report.id,title:result.saved_report.title,report_type:snapshot.report_type,
@@ -1349,7 +1423,7 @@ function populatePlanScopeKeys(){
  let values=[];
  if(type==="class")values=data.scope?.classes||[];
  else if(type==="subject")values=data.scope?.subjects||[];
- else if(type==="grade")values=isAdmin?[...new Set((data.scope?.classes||[]).map(value=>String(value).split("/")[0]))]:[];
+ else if(type==="grade")values=isAdmin?[...new Set((data.scope?.classes||[]).map(academicGradeFromClassName).filter(Boolean))]:[];
  else if(type==="school"&&isAdmin)values=["school"];
  for(const value of values)key.append(option(type==="school"?"المدرسة":value,value));
 }
@@ -1380,13 +1454,18 @@ async function saveImprovementPlan(){
   const targetSnapshot={target_pass_rate:$("planTargetPassRate").value===""?null:Number($("planTargetPassRate").value),
    target_students_at_risk:$("planTargetRisk").value===""?null:Number($("planTargetRisk").value),
    target_date:$("planDueDate").value||null};
+  if(!$("planFinalMasteryTargetWrap").hidden&&$("planFinalMasteryTarget").value!==""){
+   const value=Number($("planFinalMasteryTarget").value);
+   if(!Number.isFinite(value)||value<0||value>100)throw new Error("مستهدف نسبة الإتقان في الاختبار النهائي غير صالح.");
+   targetSnapshot.target_final_exam_mastery_pct=value;
+  }
   const baseline=planBaseline(analytics,scopeType,scopeKey);
   const response=await academicRequest("plan_save",{period_id:periodId,scope_type:scopeType,scope_key:scopeKey,
    title,focus_area:focus,baseline_snapshot:{...baseline,captured_at:new Date().toISOString(),source:"approved_results"},
    target_snapshot:targetSnapshot,actions:actionLines.map(line=>{const parts=line.split("|");return {title:parts.shift().trim(),description:parts.join("|").trim(),responsible:$("planResponsible").value.trim(),due_date:$("planDueDate").value||null};})});
   improvementPlanCache.delete(periodId);
   $("planTitle").value="";$("planFocus").value="";$("planActionsText").value="";$("planResponsible").value="";
-  $("planTargetPassRate").value="";$("planTargetRisk").value="";
+  $("planTargetPassRate").value="";$("planTargetRisk").value="";$("planFinalMasteryTarget").value="";
   await loadImprovementPlans(true);
   $("improvementPlansStatus").textContent="حُفظت الخطة كمسودة؛ لا تُعد خطة معتمدة قبل موافقة المسؤول المخول.";
  }catch(error){alert(error?.message||"تعذر حفظ مسودة الخطة.");}
@@ -1418,6 +1497,38 @@ function renderImprovementPlans(plans){
   const statusLabel={draft:"مسودة",approved:"معتمدة",in_progress:"قيد التنفيذ",completed:"مكتملة",cancelled:"ملغاة"}[plan.status]||plan.status;
   head.append(title,el("span","ap-status ap-plan-status is-"+safeStatus,statusLabel));
   card.append(head,el("p","ap-plan-meta",(plan.scope_type==="class"?"الشعبة: ":plan.scope_type==="subject"?"المادة: ":plan.scope_type==="grade"?"الصف: ":"النطاق: ")+plan.scope_key+" • "+plan.focus_area));
+  const masteryBaseline=plan.baseline_snapshot?.final_exam_mastery;
+  if(masteryBaseline?.tested_count>0&&liveBootstrap?.capabilities?.can_view_component_mastery===true){
+   const target=plan.target_snapshot?.target_final_exam_mastery_pct;
+   const panel=el("div","ap-plan-meta");
+   panel.append(el("strong","","نسبة الإتقان في الاختبار النهائي"),el("p","","خط الأساس: "+masteryBaseline.mastery_pct+"% ("+masteryBaseline.mastered_count+"/"+masteryBaseline.tested_count+") • المستهدف: "+(target==null?"—":target+"%")));
+   const select=document.createElement("select"),result=el("p","ap-review-muted"),periods=liveBootstrap?.archive?.academic_periods||[];
+   select.append(option("اختر فترة القياس اللاحق",""));
+   const periodOrder=period=>{
+    const year=liveBootstrap?.archive?.academic_years?.find(i=>i.id===period?.academic_year_id);
+    return Number(String(year?.label||"").split("/")[0])*2+(period?.term_code==="second"?1:0);
+   };
+   const baselinePeriod=periods.find(p=>p.id===masteryBaseline.period_id);
+   for(const period of periods){
+    if(!baselinePeriod||!(periodOrder(period)>periodOrder(baselinePeriod)))continue;
+    const year=liveBootstrap?.archive?.academic_years?.find(i=>i.id===period.academic_year_id);
+    select.append(option((year?.label||"عام")+" — "+(period.term_code==="first"?"الفصل الأول":"الفصل الثاني"),period.id));
+   }
+   select.setAttribute("aria-label","فترة قياس أثر الخطة");
+   const button=planButton("قياس فرق نسبة الإتقان في الاختبار النهائي",async()=>{
+    if(!select.value){result.textContent="اختر فترة القياس.";return;}
+    const selected=select.value;button.disabled=true;
+    try{
+     const {mastery}=await academicRequest("component_mastery",{period_id:selected,...finalMasteryScope(plan.scope_type,plan.scope_key)});
+     if(select.value!==selected)return;
+     const impact=finalMasteryImpact(masteryBaseline,mastery);
+     result.textContent=impact==null?"لا توجد درجات اختبار نهائي للقياس.":"القياس: "+mastery.mastery_pct+"% ("+mastery.mastered_count+"/"+mastery.tested_count+")؛ الفرق: "+impact+" نقطة مئوية. مقارنة وصفية، وليست إثباتاً للأثر السببي.";
+    }catch(error){result.textContent=error.message;}
+    finally{button.disabled=false;}
+   });
+   select.addEventListener("change",()=>{result.textContent="";});
+   panel.append(select,button,result);card.append(panel);
+  }
   const actions=el("div","ap-plan-actions");
   for(const action of plan.actions||[]){
    const item=el("div","ap-plan-action");
@@ -3107,3 +3218,129 @@ function bindCertificateControls(){
 }
 loadState();bindCertificateControls();renderCertificateSettings();
 button.addEventListener("click",processFiles);updateSelection();void loadAcademicBootstrap();
+
+
+// Component uploads are isolated from the legacy total-score importer.
+let componentDrafts=[],componentBusy=false,componentPeriod="";
+const componentIds=["componentContinuous","componentFinal"];
+function componentReset(){
+ componentDrafts=[];componentPeriod="";$("componentPreview").replaceChildren();$("componentSave").disabled=true;
+}
+for(const id of componentIds)$(id).addEventListener("change",componentReset);
+$("academicTerm").addEventListener("change",()=>{componentReset();$("componentArchive").replaceChildren();});
+function componentLock(value){
+ componentBusy=value;
+ for(const id of [...componentIds,"componentRead","componentRefresh"])$(id).disabled=value;
+ $("componentSave").disabled=value||!componentDrafts.length;
+}
+$("componentRead").addEventListener("click",async()=>{
+ if(componentBusy||!canManageAcademicWorkspace()||liveBootstrap?.capabilities?.can_manage_component_archive!==true)return;
+ componentReset();
+ const period=$("academicTerm").value;
+ const files=componentIds.flatMap((id,index)=>Array.from($(id).files||[]).map(file=>({file,kind:index?"final":"continuous"})));
+ if(!period||!files.length||files.length>MAX_FILES_PER_BATCH||files.reduce((n,x)=>n+x.file.size,0)>MAX_BATCH_BYTES){
+  $("componentStatus").textContent="حدد الفترة واختر من 1 إلى 20 ملفاً (100 MB للدفعة).";return;
+ }
+ componentLock(true);let worker=null;const keys=new Set();
+ try{
+  worker=createWorker();
+  for(const item of files){
+   const line=el("p","",item.file.name+" — ");
+   try{
+    const parsed=await parseOneFile(worker,item.file);
+    if(parsed.sheets?.length!==1)throw new Error("COMPONENT_SINGLE_SHEET_REQUIRED");
+    const resolved=validateComponent(parsed.sheets[0].portalComponent,item.kind,currentSubjects(),liveBootstrap.scope.classes);
+    const key=JSON.stringify([resolved.className,resolved.subjectId,item.kind]);
+    if(keys.has(key))throw new Error("COMPONENT_DUPLICATE_SCOPE");
+    keys.add(key);componentDrafts.push({...item,resolved});
+    line.append(document.createTextNode(resolved.className+" • "+resolved.subjectName+" • "+count(resolved.rows.length)+" سجل"));
+   }catch{line.append(document.createTextNode("يحتاج مراجعة النوع أو المادة أو الصف أو الدرجات؛ لن يُحفظ."));}
+   $("componentPreview").append(line);
+  }
+  if(period!==$("academicTerm").value||componentDrafts.length!==files.length)componentDrafts=[];
+  componentPeriod=period;
+  $("componentStatus").textContent=componentDrafts.length?"راجع التصنيف ثم أكد الحفظ؛ المطابقة النهائية تتم على الخادم.":"لم تُقبل الدفعة كاملة؛ صحح الملفات وأعد المعاينة.";
+ }finally{worker?.terminate();componentLock(false);}
+});
+async function refreshComponentArchive(){
+ const period=$("academicTerm").value;
+ if(!period||!canManageAcademicWorkspace()||liveBootstrap?.capabilities?.can_manage_component_archive!==true)return;
+ const host=$("componentArchive");host.replaceChildren();
+ const data=await academicRequest("component_list",{period_id:period});
+ if(period!==$("academicTerm").value)return;
+ for(const group of summarizeArchivedComponents(data.components||[])){
+  const card=el("article","ap-file-card");
+  card.append(el("h4","",group.class_name+" • "+group.subject_name));
+  card.append(el("p","","نسبة الإتقان في الاختبار النهائي: "+(group.metrics.masteryPct==null?"—":group.metrics.masteryPct+"%")+" • "+group.metrics.masteredCount+"/"+group.metrics.testedCount));
+  for(const kind of ["continuous","final"]){
+   const version=group[kind];if(!version)continue;
+   const label=kind==="final"?"الاختبار النهائي":"التقويم المستمر";
+   const row=el("div","ap-sheet");row.append(el("span","",label+" • "+version.file_name+" • "+count(version.rows.length)+" درجة"));
+   const withdraw=el("button","ap-secondary","سحب هذا الكشف");withdraw.type="button";
+   withdraw.addEventListener("click",async()=>{
+    if(componentBusy||period!==$("academicTerm").value)return;
+    const reason=prompt("سبب سحب كشف "+label+" فقط ("+group.class_name+" / "+group.subject_name+"):");
+    if(!reason||reason.trim().length<5||!confirm("تأكيد سحب هذا الكشف فقط؛ تبقى النسخة في سجل التدقيق؟"))return;
+    componentLock(true);
+    try{await academicRequest("component_withdraw",{period_id:period,version_id:version.id,class_name:group.class_name,subject_id:group.subject_id,kind,reason:reason.trim()});await refreshComponentArchive();}
+    catch(error){$("componentStatus").textContent=error.message;}finally{componentLock(false);}
+   });row.append(withdraw);card.append(row);
+  }
+  host.append(card);
+ }
+ if(!host.children.length)host.append(el("p","","لا توجد كشوف محفوظة لهذه الفترة."));
+}
+$("componentRefresh").addEventListener("click",async()=>{
+ if(componentBusy)return;componentLock(true);
+ try{await refreshComponentArchive();}catch(error){$("componentStatus").textContent=error.message;}finally{componentLock(false);}
+});
+$("componentSave").addEventListener("click",async()=>{
+ if(componentBusy||!canManageAcademicWorkspace()||liveBootstrap?.capabilities?.can_manage_component_archive!==true||!componentDrafts.length||componentPeriod!==$("academicTerm").value)return;
+ if(!confirm("حفظ الكشوف المصنفة لهذه الفترة؟ لن يُستبدل أي كشف موجود تلقائياً."))return;
+ componentLock(true);let saved=0;const drafts=[...componentDrafts],period=componentPeriod;
+ try{
+  for(const {file,kind} of drafts){
+   if(period!==$("academicTerm").value)break;
+   try{
+    const form=new FormData();form.append("payload",JSON.stringify({action:"component_save",period_id:period,kind}));form.append("file",file,file.name);
+    const response=await fetch(ACADEMIC_API_URL,{method:"POST",headers:{apikey:ACADEMIC_API_KEY,Authorization:"Bearer "+readAppSessionToken()},body:form,cache:"no-store",credentials:"omit"});
+    const data=await response.json();if(!response.ok)throw new Error(data.error||"تعذر الحفظ");saved++;
+   }catch(error){$("componentPreview").append(el("p","ap-duplicate",file.name+" — "+error.message));}
+  }
+  $("componentStatus").textContent="تم قبول "+saved+" من "+drafts.length+" كشوف. راجع أي كشف لم يُحفظ.";
+  await refreshComponentArchive();
+ }catch(error){$("componentStatus").textContent=error.message;}finally{componentDrafts=[];componentLock(false);}
+});
+
+
+// Separate on-demand aggregate; no additional request during bootstrap or existing analytics.
+let masteryRequestSerial=0;
+function clearFinalMastery(){
+ masteryRequestSerial++;
+ $("finalMasteryResults").replaceChildren();
+ $("finalMasteryStatus").textContent="";
+ $("loadFinalMastery").disabled=false;
+}
+for(const id of ["academicTerm","analyticsClass"])$(id).addEventListener("change",clearFinalMastery);
+$("loadFinalMastery").addEventListener("click",async()=>{
+ if(liveBootstrap?.capabilities?.can_view_component_mastery!==true)return;
+ const serial=++masteryRequestSerial,period=$("academicTerm").value,className=$("analyticsClass").value;
+ if(!period)return;
+ $("loadFinalMastery").disabled=true;
+ $("finalMasteryResults").replaceChildren();
+ $("finalMasteryStatus").textContent="جارٍ تحميل بيانات الاختبار النهائي...";
+ try{
+  const data=await academicRequest("component_mastery",{period_id:period,class_name:className||null});
+  if(serial!==masteryRequestSerial||period!==$("academicTerm").value||className!==$("analyticsClass").value)return;
+  const mastery=data.mastery;
+  if(!mastery?.tested_count){$("finalMasteryStatus").textContent="لا توجد درجات اختبار نهائي محفوظة في النطاق المحدد.";return;}
+  $("finalMasteryStatus").textContent="نسبة الإتقان في الاختبار النهائي: "+mastery.mastery_pct+"% ("+mastery.mastered_count+"/"+mastery.tested_count+")";
+  const host=$("finalMasteryResults");
+  for(const group of mastery.groups||[]){
+   const row=el("div","ap-sheet");
+   row.append(el("strong","",group.class_name+" • "+group.subject_name),el("span","",group.mastery_pct+"% • "+group.mastered_count+"/"+group.tested_count));
+   host.append(row);
+  }
+ }catch(error){if(serial===masteryRequestSerial)$("finalMasteryStatus").textContent=error.message;}
+ finally{if(serial===masteryRequestSerial)$("loadFinalMastery").disabled=false;}
+});

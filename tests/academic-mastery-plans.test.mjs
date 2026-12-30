@@ -97,3 +97,13 @@ test("buildSupervisionBriefcase supports compact and detailed modes without fabr
   assert.equal(detailed.bySection.length, 1);
   assert.ok(detailed.bySection[0].section.includes("\u206610/4\u2069"));
 });
+
+test("improving only continuous assessment cannot increase final-exam mastery impact",()=>{
+ const baseline=[{final:44,continuous:0},{final:45,continuous:null}];
+ const after=[{final:44,continuous:40},{final:45,continuous:40}];
+ const impact=evaluatePlanImpact({targetMasteryPct:75},baseline,after);
+ assert.equal(impact.masteryMetricLabel,"نسبة الإتقان في الاختبار النهائي");
+ assert.equal(impact.baselineMasteryPct,50);
+ assert.equal(impact.followUpMasteryPct,50);
+ assert.equal(impact.deltaMasteryPct,0);
+});

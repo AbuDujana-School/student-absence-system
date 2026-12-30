@@ -66,6 +66,7 @@ export function evaluatePlanImpact(plan = {}, baselineRows = [], followUpRows = 
     return {
       status: "awaiting_followup",
       statusLabel: "بانتظار القياس اللاحق",
+      masteryMetricLabel: "نسبة الإتقان في الاختبار النهائي",
       baselineMasteryPct: baseline.masteryPct,
       followUpMasteryPct: null,
       deltaMasteryPct: null,
@@ -120,6 +121,7 @@ export function evaluatePlanImpact(plan = {}, baselineRows = [], followUpRows = 
   return {
     status,
     statusLabel,
+    masteryMetricLabel: "نسبة الإتقان في الاختبار النهائي",
     baselineMasteryPct: baseline.masteryPct,
     followUpMasteryPct: followUp.masteryPct,
     deltaMasteryPct,
@@ -175,6 +177,7 @@ export function buildSupervisionBriefcase(bundle, options = {}) {
     isEmpty: !bundle || bundle.isEmpty,
     overview: bundle && !bundle.isEmpty
       ? {
+          masteryMetricLabel: "نسبة الإتقان في الاختبار النهائي",
           masteryPct: bundle.report.school.masteryPct,
           judgmentLabel: bundle.report.school.judgment.label,
           passPct: bundle.report.school.passPct,

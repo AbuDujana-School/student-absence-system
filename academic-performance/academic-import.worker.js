@@ -76,8 +76,12 @@ async function parseWorkbook(message){
         ?message.columnOverrides:{};
       const overrides=overrideSet[name]&&typeof overrideSet[name]==="object"
         ?overrideSet[name]:{};
-      const extraction=self.AcademicImportCore.extractRecords(rows,name,overrides);
-      sheets.push({name,rowCount:rows.length,extraction});
+      const {inspectPortalComponent}=await import("./portal-pair-preview.mjs");
+      const portalComponent=inspectPortalComponent(rows,fileName);
+      const extraction=portalComponent
+        ? {ok:false,sheetName:name,error:"كشف تقييم جزئي؛ لا يُحفظ كدرجة كلية.",records:[]}
+        : self.AcademicImportCore.extractRecords(rows,name,overrides);
+      sheets.push({name,rowCount:rows.length,extraction,portalComponent});
       self.postMessage({
         type:"progress",fileName,processed:index+1,total:names.length,
         percent:Math.round((index+1)/names.length*100),

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>تحليل النتائج ونسبة الإتقان — مدرسة أبو دجانة الأنصاري</title>
+  <title>تحليل النتائج ونسبة الإتقان في الاختبار النهائي — مدرسة أبو دجانة الأنصاري</title>
   <style>
     :root {
       --bg: #f4f7f6;
@@ -178,7 +178,7 @@
   <div class="wrap">
     <header class="hero">
       <div>
-        <h1>لوحة تحليل النتائج ونسبة الإتقان (40 + 60)</h1>
+        <h1>لوحة تحليل النتائج ونسبة الإتقان في الاختبار النهائي</h1>
         <p>مدرسة أبو دجانة الأنصاري — سلطنة عُمان · رفع جماعي في قسمين منفصلين مع فرز تلقائي لكل صف وشعبة ومادة وطالب</p>
       </div>
       <div class="actions no-print">
@@ -222,7 +222,7 @@
     <section class="kpis" id="kpiGrid"></section>
 
     <section class="grid2">
-      <div class="card"><h2>نسبة الإتقان حسب الشعبة والمرحلة <span>من الاختبار النهائي (60)</span></h2><div id="sectionBars"></div></div>
+      <div class="card"><h2>نسبة الإتقان في الاختبار النهائي حسب الشعبة والمرحلة <span>من الاختبار النهائي (60)</span></h2><div id="sectionBars"></div></div>
       <div class="card"><h2>توزيع مستويات الطلبة <span>حسب المجموع الكلي (100)</span></h2><div class="donut-wrap" id="donutArea"></div></div>
     </section>
 
@@ -232,7 +232,7 @@
         <h2>ملخص المراحل (الإتقان المُجمّع) <span>مجموع المتقنين ÷ مجموع الممتحنين</span></h2>
         <div style="overflow-x:auto">
           <table>
-            <thead><tr><th>المرحلة</th><th>ممتحنون</th><th>متقنون</th><th>نسبة الإتقان</th><th>الحكم</th></tr></thead>
+            <thead><tr><th>المرحلة</th><th>ممتحنون</th><th>متقنون</th><th>نسبة الإتقان في الاختبار النهائي</th><th>الحكم</th></tr></thead>
             <tbody id="gradeTable"></tbody>
           </table>
         </div>
@@ -382,14 +382,14 @@
 
       document.getElementById("kpiGrid").innerHTML = `
         <div class="kpi" style="--bar:${school.judgment.color}">
-          <div class="lbl">نسبة الإتقان (النهائي ≥ ${minFinal}/60)</div>
+          <div class="lbl">نسبة الإتقان في الاختبار النهائي (≥ ${minFinal}/60)</div>
           <div class="val">${school.masteryPct ?? "—"}%</div>
           <div class="sub"><span class="badge" style="background:${school.judgment.color}">${school.judgment.label}</span> · ${school.masteredCount} من ${school.testedCount} ممتحن</div>
         </div>
         <div class="kpi" style="--bar:#0284c7">
           <div class="lbl">نسبة النجاح (المجموع ≥ 50/100)</div>
           <div class="val">${school.passPct ?? "—"}%</div>
-          <div class="sub">منفصلة عن نسبة الإتقان</div>
+          <div class="sub">منفصلة عن نسبة الإتقان في الاختبار النهائي</div>
         </div>
         <div class="kpi" style="--bar:#0f766e">
           <div class="lbl">المتوسط العام (من 100)</div>

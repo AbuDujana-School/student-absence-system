@@ -139,7 +139,7 @@ export function classifyStudentDiagnostic(row, options = {}) {
   const continuousThresholdPct = Number.isFinite(cfg.continuousHighPct) ? cfg.continuousHighPct : 75;
   const finalThresholdPct = Number.isFinite(cfg.finalHighPct)
     ? cfg.finalHighPct
-    : cfg.masteryRatio * 100;
+    : (cfg.masteryMinFinal ?? cfg.finalMax * cfg.masteryRatio) / cfg.finalMax * 100;
 
   const cParsed = parseScoreCell(row?.continuous, cfg.continuousMax);
   const fParsed = parseScoreCell(row?.final, cfg.finalMax);
@@ -237,14 +237,14 @@ export function buildAlignedMasteryBundle(rows = [], options = {}) {
       subjectSupportMap.set(subject, { subject, testedCount: 0, belowThresholdCount: 0, negativeGapCount: 0 });
     }
     const subAgg = subjectSupportMap.get(subject);
-    if (diag.key !== "incomplete" && diag.key !== "out_of_range") {
-      subAgg.testedCount += 1;
-    }
-    if (diag.key === "priority_support" || diag.key === "negative_gap") {
+    const finalResult = parseScoreCell(row?.final, mergedOptions.finalMax);
+    const masteryLimit = mergedOptions.masteryMinFinal ?? mergedOptions.finalMax * mergedOptions.masteryRatio;
+    if (finalResult.status === "valid") subAgg.testedCount += 1;
+    if (finalResult.status === "valid" && finalResult.value < masteryLimit) {
       subAgg.belowThresholdCount += 1;
       if (diag.key === "negative_gap") subAgg.negativeGapCount += 1;
 
-      const studentKey = normalizeArabicText(row?.studentId || row?.studentName || "");
+      const studentKey = row?.studentId != null ? "id:" + row.studentId : "";
       if (studentKey) {
         if (!studentStruggleMap.has(studentKey)) {
           studentStruggleMap.set(studentKey, {
@@ -255,7 +255,8 @@ export function buildAlignedMasteryBundle(rows = [], options = {}) {
             subjects: [],
           });
         }
-        studentStruggleMap.get(studentKey).subjects.push({
+        const entries = studentStruggleMap.get(studentKey).subjects;
+        if (!entries.some(entry => entry.subject === subject)) entries.push({
           subject,
           pattern: diag.key,
           label: diag.label,

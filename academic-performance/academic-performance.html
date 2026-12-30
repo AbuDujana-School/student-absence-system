@@ -99,6 +99,12 @@
   <button id="loadPeriodAnalytics" class="ap-primary" type="button">تحميل تحليل الفترة</button>
  </div>
  <p id="periodAnalyticsStatus" class="ap-review-muted">اختر الفترة والشعبة ثم حمّل التحليل عند الحاجة.</p>
+ <section id="finalMasteryPanel" class="ap-analytics-block" hidden>
+  <h4>نسبة الإتقان في الاختبار النهائي</h4>
+  <p class="ap-review-muted">من درجات الاختبار النهائي وحدها (45 من 60)، حسب الشعب والمواد المصرح بها.</p>
+  <button id="loadFinalMastery" type="button" class="ap-secondary">عرض نسبة الإتقان في الاختبار النهائي</button>
+  <p id="finalMasteryStatus" role="status"></p><div id="finalMasteryResults" class="ap-analytics-table"></div>
+ </section>
  <div id="periodAnalyticsResults" hidden>
   <div id="periodAnalyticsAwaiting" class="ap-awaiting-results ap-awaiting-results-light" role="status" aria-live="polite" hidden>
    <span class="ap-awaiting-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
@@ -207,6 +213,7 @@
   <label>مجال التركيز والسبب<textarea id="planFocus" rows="2" maxlength="500" placeholder="حدد الجانب الذي يحتاج إلى تحسين وسبب اختياره من واقع النتائج."></textarea></label>
   <div class="ap-plan-grid">
    <label>مستهدف نسبة النجاح %<input id="planTargetPassRate" type="number" min="0" max="100" step="0.1" placeholder="مثال: 85"></label>
+   <label id="planFinalMasteryTargetWrap" hidden>مستهدف نسبة الإتقان في الاختبار النهائي %<input id="planFinalMasteryTarget" type="number" min="0" max="100" step="0.1"></label>
    <label>مستهدف عدد المتعثرين<input id="planTargetRisk" type="number" min="0" step="1" placeholder="مثال: 3"></label>
   </div>
   <label>إجراءات التنفيذ (كل إجراء في سطر مستقل)<textarea id="planActionsText" rows="3" maxlength="4000" placeholder="حصص علاجية أسبوعية | تنفيذ حصة دعم أسبوعية&#10;متابعة فردية للطلاب المتعثرين | إعداد سجل متابعة&#10;اختبار قصير لقياس أثر التدخل"></textarea></label>
@@ -302,9 +309,21 @@
  </section>
 </section>
 <section id="importWorkspace" class="ap-section-head"><div><span class="ap-kicker">01 / IMPORT WORKSPACE</span><h2>استيراد كشوف النتائج</h2><p>اختر الفترة والشعبة ثم أرفق كشوف المواد دفعة واحدة.</p></div><span class="ap-step">01 — 03</span></section>
-<section id="academicFilesPanel" class="ap-card panel ap-upload-card"><div class="ap-card-title"><span class="ap-icon ap-icon-gold">⇧</span><div><h3>ملفات المواد</h3><p>يمكن إرفاق عدة ملفات Excel في عملية واحدة، أو إعادة رفع ملف مادة واحدة فقط عند تحديثه.</p></div></div><label class="ap-dropzone" id="dropzone" for="excelFiles"><input id="excelFiles" type="file" accept=".xls,.xlsx,.xlsm,.xlsb" multiple><span class="ap-upload-symbol">↑</span><strong>اسحب ملفات النتائج إلى هنا</strong><span>أو اختر عدة ملفات من جهازك في دفعة واحدة</span><small>Excel • XLS / XLSX / XLSM / XLSB • حتى 25 MB للملف</small><span class="ap-browse">استعراض الملفات</span></label><div class="ap-upload-footer"><span id="selectionSummary">لم يتم اختيار ملفات بعد</span><button id="processFiles" class="ap-primary" type="button" disabled>بدء قراءة الملفات <span>←</span></button></div></section>
+<section id="componentArchivePanel" class="ap-card panel" hidden>
+<div class="ap-card-title"><div><h3>كشوف درجات البوابة التعليمية</h3><p>اختر الفترة الدراسية. يحدد النظام الصف والمادة من كل ملف؛ لا يستبدل كشفاً محفوظاً تلقائياً.</p></div></div>
+<div class="ap-file-list">
+<label class="ap-dropzone"><strong>درجات التقويم المستمر (40)</strong><input id="componentContinuous" type="file" accept=".xls,.xlsx" multiple></label>
+<label class="ap-dropzone"><strong>درجات الاختبار النهائي (60)</strong><input id="componentFinal" type="file" accept=".xls,.xlsx" multiple></label>
+</div><p id="componentStatus" role="status">اختر الملفات للمعاينة.</p>
+<div id="componentPreview" class="ap-file-list"></div>
+<button type="button" id="componentRead" class="ap-secondary">معاينة الملفات</button>
+<button type="button" id="componentSave" class="ap-primary" disabled>حفظ الكشوف المؤكدة</button>
+<button type="button" id="componentRefresh" class="ap-secondary">عرض الكشوف المحفوظة للفترة</button>
+<div id="componentArchive" class="ap-file-list"></div>
+</section>
+<section id="academicFilesPanel" class="ap-card panel ap-upload-card"><div class="ap-card-title"><span class="ap-icon ap-icon-gold">⇧</span><div><h3>ملفات المواد</h3><p>يمكن إرفاق عدة ملفات Excel في عملية واحدة، أو إعادة رفع ملف مادة واحدة فقط عند تحديثه.</p></div></div><label class="ap-dropzone" id="dropzone" for="excelFiles"><input id="excelFiles" type="file" accept=".xls,.xlsx,.xlsm,.xlsb" multiple><span class="ap-upload-symbol">↑</span><strong>اسحب ملفات النتائج إلى هنا</strong><span>أو اختر عدة ملفات من جهازك في دفعة واحدة</span><small>Excel • XLS / XLSX / XLSM / XLSB • حتى 25 MB للملف</small><span class="ap-browse">استعراض الملفات</span></label><div class="ap-upload-footer"><span id="selectionSummary">لم يتم اختيار ملفات بعد</span><button id="clearSelectedFiles" class="ap-secondary" type="button" disabled>مسح الملفات المختارة</button><button id="processFiles" class="ap-primary" type="button" disabled>بدء قراءة الملفات <span>←</span></button></div></section>
 <section id="processingPanel" class="ap-card panel ap-processing" hidden aria-live="polite"><div class="ap-processing-head"><div><span class="ap-kicker">LOCAL WORKER</span><h3 id="processingTitle">جاري تجهيز الملفات</h3></div><strong id="overallProgress">0%</strong></div><div class="ap-progress"><span id="overallProgressBar"></span></div><p id="processingMessage">ستتم قراءة كل ملف على حدة دون تعطيل واجهة التطبيق.</p></section>
-<section id="resultsPanel" class="ap-results" hidden><div class="ap-section-head ap-results-head"><div><span class="ap-kicker">02 / REVIEW BEFORE APPROVAL</span><h2>مراجعة الملفات والأوراق</h2><p>اقتراحات أولية فقط؛ راجع المادة والعناوين والصفوف قبل أي اعتماد.</p></div><span class="ap-result-count" id="fileCount">0 ملفات</span></div><div id="fileResults" class="ap-file-list"></div><div class="ap-review-footer"><div><strong>المراجعة قبل الاعتماد</strong><p>سيُحفظ المصدر وبصمته، ثم تُجهز نسخة مستقلة لكل مادة. تبقى النتائج قيد المراجعة حتى حل المطابقات والأخطاء وتوثيق المعلم.</p></div><button id="stageFiles" type="button" class="ap-primary" disabled>حفظ المصادر وتجهيز الاستيراد <span>←</span></button></div></section>
+<section id="resultsPanel" class="ap-results" hidden><div class="ap-section-head ap-results-head"><div><span class="ap-kicker">02 / REVIEW BEFORE APPROVAL</span><h2>مراجعة الملفات والأوراق</h2><p>اقتراحات أولية فقط؛ راجع المادة والعناوين والصفوف قبل أي اعتماد.</p></div><span class="ap-result-count" id="fileCount">0 ملفات</span></div><div id="fileResults" class="ap-file-list"></div><section id="portalPairPreview" class="ap-file-list" aria-live="polite" hidden></section><div class="ap-review-footer"><div><strong>المراجعة قبل الاعتماد</strong><p>سيُحفظ المصدر وبصمته، ثم تُجهز نسخة مستقلة لكل مادة. تبقى النتائج قيد المراجعة حتى حل المطابقات والأخطاء وتوثيق المعلم.</p></div><button id="stageFiles" type="button" class="ap-primary" disabled>حفظ المصادر وتجهيز الاستيراد <span>←</span></button></div></section>
 <section id="importsPanel" class="ap-results" hidden>
  <div class="ap-section-head ap-results-head"><div><span class="ap-kicker">03 / SAVED IMPORTS</span><h2>الاستيرادات المحفوظة</h2><p>تظهر هنا نسخ المواد وحالة مراجعتها في الفترة المحددة.</p></div><button id="refreshImports" type="button" class="ap-secondary">تحديث القائمة</button></div>
  <div id="importsList" class="ap-file-list"></div>

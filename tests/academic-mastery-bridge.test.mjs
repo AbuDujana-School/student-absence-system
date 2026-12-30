@@ -88,3 +88,15 @@ test("buildPortalImportPreview blocks duplicates and out-of-range scores without
   assert.equal(preview.errors.some((e) => e.code === "DUPLICATE_STUDENT_ROW"), true);
   assert.equal(preview.errors.some((e) => e.code === "SCORE_OUT_OF_RANGE"), true);
 });
+
+test("intervention threshold uses only final scores, even with no continuous mark",()=>{
+ const rows=[
+  {studentId:1,subject:"الرياضيات",section:"4/10",final:44,continuous:null},
+  {studentId:2,subject:"الرياضيات",section:"4/10",final:45,continuous:99},
+ ];
+ const bundle=buildAlignedMasteryBundle(rows);
+ assert.equal(bundle.report.school.masteryPct,50);
+ assert.equal(bundle.interventionPriorities[0].testedCount,2);
+ assert.equal(bundle.interventionPriorities[0].belowThresholdCount,1);
+ assert.equal(bundle.interventionPriorities[0].belowThresholdPct,50);
+});

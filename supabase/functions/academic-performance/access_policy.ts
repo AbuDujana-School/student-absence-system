@@ -166,10 +166,11 @@ export function validateAccessGrant(input:Record<string,unknown>) {
   return{ok:true,subjects,classes,classSubjects:pairs};
 }
 const CUSTOM_READ_ONLY_ACTIONS=new Set([
-  "bootstrap","roster","student_timeline","period_analytics","period_comparison","grade_toppers",
+  "bootstrap","roster","student_timeline","period_analytics","period_comparison","grade_toppers","component_mastery",
   "report_list","report_get","student_search","plan_list"
 ]);
 const GENERAL_ADMIN_ONLY_ACTIONS=new Set([
+  "component_save","component_list","component_withdraw",
   "scope_options","subject_sync","subject_create","teacher_access_list","teacher_access_update","access_list","access_update","create_year",
   "plan_save","plan_approve","plan_action_update","plan_evidence_add","report_save",
   "resolve_student_match","verify_teacher_assignments","create_import_batch","record_batch_error","upload_source",
