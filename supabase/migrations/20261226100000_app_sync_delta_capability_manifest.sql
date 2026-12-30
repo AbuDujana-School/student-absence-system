@@ -64,13 +64,23 @@ AS $function$
   SELECT COALESCE(
     jsonb_object_agg(table_name, revision ORDER BY table_name),
     '{}'::jsonb
-  ) || jsonb_build_object(
-    '__sync',
-    jsonb_build_object(
-      'delta_version', 1,
-      'scope_revision', (SELECT revision FROM private.app_sync_scope_revision WHERE singleton = true)
+  ) || CASE
+    -- This migration precedes the transaction-safe feed migration. A failed
+    -- or interrupted deployment must leave clients on the legacy path until
+    -- the precise v2 RPC is committed and executable by the gateway role.
+    WHEN has_function_privilege(
+      'service_role',
+      to_regprocedure('public.get_app_sync_change_feed_v2(text,text[],text[],text[],integer,boolean)'),
+      'EXECUTE'
+    ) IS TRUE THEN jsonb_build_object(
+      '__sync',
+      jsonb_build_object(
+        'delta_version', 1,
+        'scope_revision', (SELECT revision FROM private.app_sync_scope_revision WHERE singleton = true)
+      )
     )
-  )
+    ELSE '{}'::jsonb
+  END
   FROM private.app_sync_revisions;
 $function$;
 
