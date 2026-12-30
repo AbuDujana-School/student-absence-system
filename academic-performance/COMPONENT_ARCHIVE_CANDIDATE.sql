@@ -1,4 +1,4 @@
--- REVIEW CANDIDATE ONLY. CI disposable database; not a production migration.
+-- REVIEW CANDIDATE ONLY. CI disposable database and production migration source are kept aligned.
 begin;
 create table academic_performance.academic_component_versions (
  id uuid primary key default gen_random_uuid(),
@@ -8,17 +8,25 @@ create table academic_performance.academic_component_versions (
  kind text not null check(kind in ('continuous','final')),
  sha256 text not null check(sha256 ~ '^[a-f0-9]{64}$'),
  file_name text not null check(length(file_name) between 1 and 240),
- storage_path text not null unique check(storage_path ~ '^components/[0-9a-f-]{36}/[0-9a-f-]{36}\.(xls|xlsx)$'),
- timetable_version_id uuid not null references public.timetable_weekly_versions(id),
+ storage_path text unique check(storage_path is null or storage_path ~ '^components/[0-9a-f-]{36}/[0-9a-f-]{36}\.(xls|xlsx)$'),
+ timetable_version_id uuid references public.timetable_weekly_versions(id),
  teacher_ids bigint[] not null check(cardinality(teacher_ids)>0),
  created_at timestamptz not null default now(),
  created_by text not null,
  withdrawn_at timestamptz,
  withdrawn_by text,
  withdrawal_reason text,
+ source_kind text not null default 'excel' check(source_kind in ('excel','manual')),
+ batch_number integer not null default 1 check(batch_number>0),
+ teacher_binding_source text not null default 'timetable' check(teacher_binding_source in ('timetable','manual')),
+ superseded_at timestamptz,
+ superseded_by uuid references academic_performance.academic_component_versions(id),
+ supersedes_version_id uuid references academic_performance.academic_component_versions(id),
+ check((source_kind='excel' and storage_path is not null) or (source_kind='manual' and storage_path is null)),
+ check(source_kind='manual' or timetable_version_id is not null),
  unique(period_id,class_name,subject_id,kind,sha256)
 );
-create unique index academic_component_active_key on academic_performance.academic_component_versions(period_id,class_name,subject_id,kind) where withdrawn_at is null;
+create unique index academic_component_active_key on academic_performance.academic_component_versions(period_id,class_name,subject_id,kind) where withdrawn_at is null and superseded_at is null;
 create table academic_performance.academic_component_scores (
  version_id uuid not null references academic_performance.academic_component_versions(id),
  student_id bigint not null references public.students(id),
@@ -55,9 +63,9 @@ begin
  select name,aliases into v_name,v_aliases from academic_performance.academic_subjects where id=p_subject and is_active;
  if not found then raise exception 'ACADEMIC_COMPONENT_SUBJECT_UNKNOWN'; end if;
  select id,storage_path into v_id,v_storage_path from academic_performance.academic_component_versions
- where period_id=p_period and class_name=p_class and subject_id=p_subject and kind=p_kind and sha256=p_sha and withdrawn_at is null;
+ where period_id=p_period and class_name=p_class and subject_id=p_subject and kind=p_kind and sha256=p_sha and withdrawn_at is null and superseded_at is null;
  if found then return jsonb_build_object('id',v_id,'storage_path',v_storage_path); end if;
- if exists(select 1 from academic_performance.academic_component_versions where period_id=p_period and class_name=p_class and subject_id=p_subject and kind=p_kind and withdrawn_at is null) then raise exception 'ACADEMIC_COMPONENT_ALREADY_ACTIVE'; end if;
+ if exists(select 1 from academic_performance.academic_component_versions where period_id=p_period and class_name=p_class and subject_id=p_subject and kind=p_kind and withdrawn_at is null and superseded_at is null) then raise exception 'ACADEMIC_COMPONENT_ALREADY_ACTIVE'; end if;
  if v_period.ends_on is not null then
  select id into v_version from public.timetable_weekly_versions where status in ('active','superseded') and activated_at < (v_period.ends_on+1)::timestamptz order by activated_at desc,version desc limit 1;
  elsif exists(select 1 from academic_performance.academic_years where id=v_period.academic_year_id and status='active') then
@@ -92,7 +100,7 @@ begin
  perform 1 from academic_performance.academic_periods where id=p_period and status<>'archived' for update;
  if not found then raise exception 'ACADEMIC_COMPONENT_PERIOD_CLOSED'; end if;
  update academic_performance.academic_component_versions set withdrawn_at=now(),withdrawn_by=p_actor,withdrawal_reason=p_reason
- where id=p_id and period_id=p_period and class_name=p_class and subject_id=p_subject and kind=p_kind and withdrawn_at is null;
+ where id=p_id and period_id=p_period and class_name=p_class and subject_id=p_subject and kind=p_kind and withdrawn_at is null and superseded_at is null;
  if not found then raise exception 'ACADEMIC_COMPONENT_STALE_SCOPE'; end if;
  insert into academic_performance.academic_component_audit(event_type,actor_name,target_type,target_id,details)
  values('component_withdrawn',p_actor,'academic_component_version',p_id::text,jsonb_build_object('kind',p_kind,'period_id',p_period,'class_name',p_class,'subject_id',p_subject,'reason',p_reason));
@@ -103,7 +111,7 @@ create function public.academic_component_list(p_period uuid)
 returns jsonb language sql stable security invoker set search_path=pg_catalog as $$
  select coalesce(jsonb_agg((to_jsonb(v)-'storage_path')||jsonb_build_object('subject_name',s.name,'rows',(
  select coalesce(jsonb_agg(jsonb_build_object('student_id',r.student_id,'score',r.score) order by r.student_id),'[]') from academic_performance.academic_component_scores r where r.version_id=v.id
- )) order by v.class_name,s.name,v.kind),'[]') from academic_performance.academic_component_versions v join academic_performance.academic_subjects s on s.id=v.subject_id where v.period_id=p_period and v.withdrawn_at is null
+ )) order by v.class_name,s.name,v.kind),'[]') from academic_performance.academic_component_versions v join academic_performance.academic_subjects s on s.id=v.subject_id where v.period_id=p_period and v.withdrawn_at is null and v.superseded_at is null
 $$;
 -- Return aggregate counts only, restricted to the server-resolved exact class/subject pairs.
 -- NULL pairs are reserved for the General Admin; an empty array grants no results.
@@ -116,7 +124,7 @@ returns jsonb language sql stable security invoker set search_path=pg_catalog as
   from academic_performance.academic_component_versions v
   join academic_performance.academic_subjects s on s.id=v.subject_id
   join academic_performance.academic_component_scores r on r.version_id=v.id
-  where v.period_id=p_period and v.kind='final' and v.withdrawn_at is null
+  where v.period_id=p_period and v.kind='final' and v.withdrawn_at is null and v.superseded_at is null
     and (p_class is null or v.class_name=p_class)
     and (p_pairs is null or (v.class_name||chr(31)||s.name)=any(p_pairs))
     and (p_grade is null or split_part(v.class_name,'/',2)=p_grade)
@@ -274,7 +282,7 @@ returns jsonb language sql stable security invoker set search_path=pg_catalog as
   select v.id,v.kind,v.teacher_ids
   from academic_performance.academic_component_versions v
   join academic_performance.academic_subjects s on s.id=v.subject_id
-  where v.period_id=p_period and v.class_name=p_class and s.name=p_subject and v.withdrawn_at is null
+  where v.period_id=p_period and v.class_name=p_class and s.name=p_subject and v.withdrawn_at is null and v.superseded_at is null
   and (p_pairs is null or (v.class_name||chr(31)||s.name)=any(p_pairs))
  ), marks as (
   select r.student_id,max(r.score) filter(where v.kind='continuous') continuous_score,
@@ -292,4 +300,189 @@ returns jsonb language sql stable security invoker set search_path=pg_catalog as
 $$;
 revoke all on function public.academic_component_marks(uuid,text,text,text[]) from public,anon,authenticated;
 grant execute on function public.academic_component_marks(uuid,text,text,text[]) to service_role;
+
+-- Durable history of manual batches and exact student bindings.
+create table academic_performance.academic_component_entry_batches (
+ id uuid primary key default gen_random_uuid(),
+ version_id uuid not null references academic_performance.academic_component_versions(id),
+ period_id uuid not null references academic_performance.academic_periods(id),
+ class_name text not null references public.classes(name),
+ subject_id uuid not null references academic_performance.academic_subjects(id),
+ kind text not null check(kind in ('continuous','final')),
+ batch_number integer not null check(batch_number>0),
+ batch_label text not null check(length(btrim(batch_label)) between 1 and 120),
+ batch_sha256 text not null check(batch_sha256 ~ '^[a-f0-9]{64}),
+ teacher_id bigint not null references public.teachers(id),
+ teacher_binding_source text not null check(teacher_binding_source in ('timetable','manual')),
+ rows_count integer not null check(rows_count between 1 and 1000),
+ created_by text not null,
+ created_at timestamptz not null default now(),
+ unique(period_id,class_name,subject_id,kind,batch_sha256),
+ unique(period_id,class_name,subject_id,kind,batch_number)
+);
+create index academic_component_entry_batches_version on academic_performance.academic_component_entry_batches(version_id,batch_number desc);
+create table academic_performance.academic_component_entry_batch_scores (
+ batch_id uuid not null references academic_performance.academic_component_entry_batches(id),
+ student_id bigint not null references public.students(id),
+ source_name_snapshot text not null check(length(btrim(source_name_snapshot)) between 1 and 240),
+ score numeric not null check(score between 0 and 60),
+ primary key(batch_id,student_id)
+);
+alter table academic_performance.academic_component_entry_batches enable row level security;
+alter table academic_performance.academic_component_entry_batch_scores enable row level security;
+revoke all on academic_performance.academic_component_entry_batches,academic_performance.academic_component_entry_batch_scores from public,anon,authenticated;
+grant select,insert on academic_performance.academic_component_entry_batches to service_role;
+grant select,insert on academic_performance.academic_component_entry_batch_scores to service_role;
+
+-- Manually entered grades are tied to stable student IDs, a selected teacher,
+-- a period, a class, a subject, and one of the two independent score lanes.
+-- A later batch clones the previous active snapshot, changes only sent rows,
+-- and supersedes only that same component; it never resets another class/subject/lane.
+create function public.academic_component_manual_save(
+ p_period uuid,p_class text,p_subject uuid,p_kind text,p_teacher_id bigint,
+ p_rows jsonb,p_batch_label text,p_actor text,p_sha text
+) returns jsonb language plpgsql security invoker set search_path=pg_catalog as $
+declare
+ v_period academic_performance.academic_periods%rowtype;
+ v_subject academic_performance.academic_subjects%rowtype;
+ v_previous academic_performance.academic_component_versions%rowtype;
+ v_version_id uuid;
+ v_batch_id uuid;
+ v_batch_number integer;
+ v_max numeric;
+ v_row_count integer;
+ v_distinct_count integer;
+ v_invalid_students integer;
+ v_invalid_scores integer;
+ v_timetable_version uuid;
+ v_year_status text;
+ v_matched_teachers bigint[]:='{}'::bigint[];
+ v_teacher_binding text;
+ v_teacher_exists boolean;
+ v_existing academic_performance.academic_component_entry_batches%rowtype;
+begin
+ if p_kind not in ('continuous','final') or p_kind is null
+    or p_teacher_id is null or p_teacher_id<1
+    or jsonb_typeof(p_rows) is distinct from 'array'
+    or jsonb_array_length(p_rows) not between 1 and 1000
+    or nullif(btrim(p_actor),'') is null
+    or length(btrim(coalesce(p_batch_label,''))) not between 1 and 120
+    or coalesce(p_sha,'') !~ '^[a-f0-9]{64} then
+  raise exception 'ACADEMIC_COMPONENT_MANUAL_INVALID';
+ end if;
+ v_max:=case when p_kind='continuous' then 40 else 60 end;
+ if exists(
+  select 1 from jsonb_array_elements(p_rows) r
+  where jsonb_typeof(r) is distinct from 'object'
+    or coalesce(r->>'student_id','') !~ '^[0-9]+
+    or coalesce(r->>'score','') !~ '^[0-9]+([.][0-9]+)?
+    or length(btrim(coalesce(r->>'source_name',''))) not between 1 and 240
+ ) then raise exception 'ACADEMIC_COMPONENT_MANUAL_ROW_INVALID'; end if;
+ select * into v_period from academic_performance.academic_periods where id=p_period for update;
+ if not found or v_period.status in ('approved','archived') then
+  raise exception 'ACADEMIC_COMPONENT_MANUAL_PERIOD_CLOSED';
+ end if;
+ select * into v_subject from academic_performance.academic_subjects where id=p_subject and is_active=true;
+ if not found then raise exception 'ACADEMIC_COMPONENT_MANUAL_SUBJECT_UNKNOWN'; end if;
+ if not exists(select 1 from public.classes where name=p_class) then
+  raise exception 'ACADEMIC_COMPONENT_MANUAL_CLASS_UNKNOWN';
+ end if;
+ select count(*),count(distinct (r->>'student_id')::bigint),
+        count(*) filter(where st.id is null or st.class_name<>p_class),
+        count(*) filter(where (r->>'score')::numeric<0 or (r->>'score')::numeric>v_max)
+ into v_row_count,v_distinct_count,v_invalid_students,v_invalid_scores
+ from jsonb_array_elements(p_rows) r
+ left join public.students st on st.id=(r->>'student_id')::bigint;
+ if v_row_count<>jsonb_array_length(p_rows) or v_distinct_count<>v_row_count then
+  raise exception 'ACADEMIC_COMPONENT_MANUAL_DUPLICATE_STUDENT';
+ end if;
+ if v_invalid_students>0 then raise exception 'ACADEMIC_COMPONENT_MANUAL_STUDENT_CLASS_MISMATCH'; end if;
+ if v_invalid_scores>0 then raise exception 'ACADEMIC_COMPONENT_MANUAL_SCORE_RANGE'; end if;
+ select exists(select 1 from public.teachers where id=p_teacher_id and role='teacher') into v_teacher_exists;
+ if not v_teacher_exists then raise exception 'ACADEMIC_COMPONENT_MANUAL_TEACHER_UNKNOWN'; end if;
+ select y.status into v_year_status
+ from academic_performance.academic_years y where y.id=v_period.academic_year_id;
+ if v_period.ends_on is not null then
+  select id into v_timetable_version from public.timetable_weekly_versions
+  where status in ('active','superseded') and activated_at < (v_period.ends_on+1)::timestamptz
+  order by activated_at desc,version desc limit 1;
+ elsif v_year_status='active' then
+  select id into v_timetable_version from public.timetable_weekly_versions
+  where status='active' order by version desc limit 1;
+ end if;
+ if v_timetable_version is not null then
+  select coalesce(array_agg(distinct t.id order by t.id),'{}'::bigint[]) into v_matched_teachers
+  from public.timetable_weekly_cells c
+  join public.teachers t on t.name=c.matched_teacher_name and t.role='teacher'
+  where c.version_id=v_timetable_version and c.cell_status='teaching' and c.match_status='matched'
+    and c.class_sections @> jsonb_build_array(p_class)
+    and (c.subject=v_subject.name or c.subject=any(v_subject.aliases));
+ end if;
+ if cardinality(v_matched_teachers)=1 then
+  if v_matched_teachers[1]<>p_teacher_id then raise exception 'ACADEMIC_COMPONENT_MANUAL_TEACHER_MISMATCH'; end if;
+  v_teacher_binding:='timetable';
+ else
+  v_teacher_binding:='manual';
+ end if;
+ -- A retry with the same batch hash is idempotent.
+ select * into v_existing from academic_performance.academic_component_entry_batches
+ where period_id=p_period and class_name=p_class and subject_id=p_subject and kind=p_kind and batch_sha256=p_sha;
+ if found then
+  return jsonb_build_object('batch_id',v_existing.id,'version_id',v_existing.version_id,
+   'batch_number',v_existing.batch_number,'rows_count',v_existing.rows_count,
+   'teacher_binding_source',v_existing.teacher_binding_source,'idempotent',true);
+ end if;
+ select * into v_previous from academic_performance.academic_component_versions
+ where period_id=p_period and class_name=p_class and subject_id=p_subject and kind=p_kind
+   and withdrawn_at is null and superseded_at is null
+ for update;
+ select coalesce(max(batch_number),0)+1 into v_batch_number
+ from academic_performance.academic_component_entry_batches
+ where period_id=p_period and class_name=p_class and subject_id=p_subject and kind=p_kind;
+ if v_previous.id is not null then
+  update academic_performance.academic_component_versions
+   set superseded_at=now(),superseded_by=null
+   where id=v_previous.id;
+ end if;
+ insert into academic_performance.academic_component_versions(
+  period_id,class_name,subject_id,kind,sha256,file_name,storage_path,timetable_version_id,
+  teacher_ids,created_by,source_kind,batch_number,teacher_binding_source,supersedes_version_id
+ ) values(
+  p_period,p_class,p_subject,p_kind,p_sha,
+  'إدخال يدوي — '||btrim(p_batch_label),null,v_timetable_version,
+  array[p_teacher_id],p_actor,'manual',v_batch_number,v_teacher_binding,
+  case when v_previous.id is null then null else v_previous.id end
+ ) returning id into v_version_id;
+ if v_previous.id is not null then
+  insert into academic_performance.academic_component_scores(version_id,student_id,score)
+  select v_version_id,student_id,score from academic_performance.academic_component_scores
+  where version_id=v_previous.id;
+  update academic_performance.academic_component_versions set superseded_by=v_version_id where id=v_previous.id;
+ end if;
+ insert into academic_performance.academic_component_scores(version_id,student_id,score)
+ select v_version_id,(r->>'student_id')::bigint,(r->>'score')::numeric
+ from jsonb_array_elements(p_rows) r
+ on conflict(version_id,student_id) do update set score=excluded.score;
+ insert into academic_performance.academic_component_entry_batches(
+  version_id,period_id,class_name,subject_id,kind,batch_number,batch_label,batch_sha256,
+  teacher_id,teacher_binding_source,rows_count,created_by
+ ) values(
+  v_version_id,p_period,p_class,p_subject,p_kind,v_batch_number,btrim(p_batch_label),p_sha,
+  p_teacher_id,v_teacher_binding,v_row_count,p_actor
+ ) returning id into v_batch_id;
+ insert into academic_performance.academic_component_entry_batch_scores(batch_id,student_id,source_name_snapshot,score)
+ select v_batch_id,(r->>'student_id')::bigint,btrim(r->>'source_name'),(r->>'score')::numeric
+ from jsonb_array_elements(p_rows) r;
+ insert into academic_performance.academic_component_audit(event_type,actor_name,target_type,target_id,details)
+ values('component_saved',p_actor,'academic_component_manual_batch',v_batch_id::text,
+  jsonb_build_object('source_kind','manual','version_id',v_version_id,'batch_number',v_batch_number,
+   'period_id',p_period,'class_name',p_class,'subject_id',p_subject,'kind',p_kind,
+   'teacher_id',p_teacher_id,'teacher_binding_source',v_teacher_binding,'row_count',v_row_count));
+ return jsonb_build_object('batch_id',v_batch_id,'version_id',v_version_id,
+  'batch_number',v_batch_number,'rows_count',v_row_count,
+  'teacher_binding_source',v_teacher_binding,'idempotent',false);
+end $;
+revoke all on function public.academic_component_manual_save(uuid,text,uuid,text,bigint,jsonb,text,text,text) from public,anon,authenticated;
+grant execute on function public.academic_component_manual_save(uuid,text,uuid,text,bigint,jsonb,text,text,text) to service_role;
+
 commit;

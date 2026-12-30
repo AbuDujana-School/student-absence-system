@@ -364,6 +364,135 @@ async function handle(req:Request):Promise<Response>{
    if(error)throw error;
    return reply(200,{marks:data});
   }
+
+  if(body.action==="component_manual_context"){
+   if(!principal.isGeneralAdmin)return reply(403,{error:"إدخال الدرجات اليدوي متاح لمدير النظام العام فقط."});
+   const periodId=String(body.period_id||""),className=String(body.class_name||"").trim(),subjectId=String(body.subject_id||"");
+   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(periodId)||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(subjectId)||!className)
+    return reply(400,{error:"حدد الفترة والشعبة والمادة قبل تحميل سجل الطلاب."});
+   const {data:period,error:periodError}=await db.schema("academic_performance").from("academic_periods")
+    .select("id,academic_year_id,ends_on,status").eq("id",periodId).maybeSingle();
+   if(periodError)throw periodError;
+   if(!period)return reply(404,{error:"الفترة الدراسية غير موجودة."});
+   if(["approved","archived"].includes(String(period.status)))return reply(409,{error:"الفترة معتمدة أو مؤرشفة ولا تقبل إدخالات جديدة."});
+   const {data:schoolClass,error:classError}=await db.from("classes").select("name").eq("name",className).maybeSingle();
+   if(classError)throw classError;
+   if(!schoolClass)return reply(404,{error:"الشعبة غير موجودة في دليل المدرسة."});
+   const {data:subject,error:subjectError}=await db.schema("academic_performance").from("academic_subjects")
+    .select("id,name,aliases,is_active").eq("id",subjectId).maybeSingle();
+   if(subjectError)throw subjectError;
+   if(!subject||subject.is_active!==true)return reply(404,{error:"المادة غير موجودة أو غير مفعلة."});
+   const {data:students,error:studentsError}=await db.from("students").select("id,student_name")
+    .eq("class_name",className).order("student_name",{ascending:true}).order("id",{ascending:true}).limit(1000);
+   if(studentsError)throw studentsError;
+   const {data:teachers,error:teachersError}=await db.from("teachers").select("id,name")
+    .eq("role","teacher").order("name",{ascending:true}).order("id",{ascending:true}).limit(500);
+   if(teachersError)throw teachersError;
+   const {data:year,error:yearError}=await db.schema("academic_performance").from("academic_years")
+    .select("status,label").eq("id",period.academic_year_id).maybeSingle();
+   if(yearError)throw yearError;
+   let timetableVersionId:string|null=null;
+   let timetableQuery=db.from("timetable_weekly_versions").select("id,version,activated_at");
+   if(period.ends_on){
+    timetableQuery=timetableQuery.in("status",["active","superseded"]).lt("activated_at",String(period.ends_on)+"T23:59:59.999Z");
+   }else if(year?.status==="active"){
+    timetableQuery=timetableQuery.eq("status","active");
+   }else{
+    timetableQuery=null as any;
+   }
+   if(timetableQuery){
+    const {data:versions,error:versionError}=await timetableQuery.order("activated_at",{ascending:false}).order("version",{ascending:false}).limit(1);
+    if(versionError)throw versionError;
+    timetableVersionId=Array.isArray(versions)&&versions[0]?.id?String(versions[0].id):null;
+   }
+   const normalize=(value:string)=>String(value||"").normalize("NFKC").replace(/[ـ\\u064B-\\u065F\\u0670]/g,"")
+    .replace(/[\\u200E\\u200F\\u202A-\\u202E]/g,"").replace(/\\s+/g," ").trim().toLocaleLowerCase("ar");
+   const acceptedSubjects=new Set([subject.name,...(Array.isArray(subject.aliases)?subject.aliases:[])].map(normalize));
+   let cells:any[]=[];
+   if(timetableVersionId){
+    const {data:cellRows,error:cellsError}=await db.from("timetable_weekly_cells")
+     .select("matched_teacher_name,subject,match_status,cell_status,class_sections")
+     .eq("version_id",timetableVersionId).eq("match_status","matched").eq("cell_status","teaching")
+     .contains("class_sections",[className]).limit(5000);
+    if(cellsError)throw cellsError;
+    cells=(Array.isArray(cellRows)?cellRows:[]).filter((cell:any)=>acceptedSubjects.has(normalize(String(cell.subject||""))));
+   }
+   const teacherByName=new Map((Array.isArray(teachers)?teachers:[]).map((teacher:any)=>[String(teacher.name),teacher]));
+   const matchedTeachers=[...new Set(cells.map((cell:any)=>String(cell.matched_teacher_name||"").trim()).filter(Boolean))]
+    .map(name=>teacherByName.get(name)).filter(Boolean)
+    .sort((a:any,b:any)=>String(a.name).localeCompare(String(b.name),"ar"));
+   const activeQuery=db.schema("academic_performance").from("academic_component_versions")
+    .select("id,teacher_ids,source_kind,batch_number,created_at")
+    .eq("period_id",periodId).eq("class_name",className).eq("subject_id",subjectId)
+    .eq("kind",String(body.kind||"continuous")).is("withdrawn_at",null).is("superseded_at",null).limit(1);
+   const {data:activeRows,error:activeError}=await activeQuery;
+   if(activeError)throw activeError;
+   const activeVersion=Array.isArray(activeRows)?activeRows[0]||null:null;
+   let currentScores:Record<string,number>={};
+   let batches:any[]=[];
+   if(activeVersion){
+    const {data:scoreRows,error:scoreError}=await db.schema("academic_performance").from("academic_component_scores")
+     .select("student_id,score").eq("version_id",activeVersion.id);
+    if(scoreError)throw scoreError;
+    currentScores=Object.fromEntries((scoreRows||[]).map((row:any)=>[String(row.student_id),Number(row.score)]));
+    const {data:batchRows,error:batchError}=await db.schema("academic_performance").from("academic_component_entry_batches")
+     .select("id,batch_number,batch_label,rows_count,teacher_id,teacher_binding_source,created_by,created_at")
+     .eq("period_id",periodId).eq("class_name",className).eq("subject_id",subjectId)
+     .eq("kind",String(body.kind||"continuous")).order("batch_number",{ascending:false}).limit(30);
+    if(batchError)throw batchError;
+    batches=Array.isArray(batchRows)?batchRows:[];
+   }
+   return reply(200,{context:{
+    period_id:periodId,period_status:period.status,period_label:(year?.label||"")+(period.status?" • "+period.status:""),
+    class_name:className,subject_id:subjectId,subject_name:subject.name,kind:String(body.kind||"continuous"),
+    timetable_version_id:timetableVersionId,students:Array.isArray(students)?students:[],
+    teachers:Array.isArray(teachers)?teachers:[],matched_teachers:matchedTeachers,
+    teacher_match_status:matchedTeachers.length===1?"exact":matchedTeachers.length>1?"ambiguous":"unmatched",
+    active_version:activeVersion,current_scores:currentScores,batches,
+    next_batch_number:(batches.reduce((max:number,row:any)=>Math.max(max,Number(row.batch_number)||0),0)+1)
+   }});
+  }
+  if(body.action==="component_manual_save"){
+   if(!principal.isGeneralAdmin)return reply(403,{error:"حفظ الدرجات اليدوي متاح لمدير النظام العام فقط."});
+   const periodId=String(body.period_id||""),className=String(body.class_name||"").trim(),subjectId=String(body.subject_id||"");
+   const kind=String(body.kind||""),teacherId=Number(body.teacher_id),batchLabel=String(body.batch_label||"").trim();
+   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(periodId)||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(subjectId)||
+      !className||!["continuous","final"].includes(kind)||!Number.isSafeInteger(teacherId)||teacherId<1||
+      batchLabel.length<1||batchLabel.length>120||!Array.isArray(body.rows)||body.rows.length<1||body.rows.length>1000)
+    return reply(400,{error:"بيانات الدفعة أو الشعبة أو المادة أو المعلم غير مكتملة."});
+   const maxScore=kind==="continuous"?40:60;
+   const seen=new Set<string>();
+   const rows:any[]=[];
+   for(const source of body.rows){
+    const studentId=Number(source?.student_id),score=Number(source?.score),sourceName=String(source?.source_name||"").normalize("NFKC").replace(/\\s+/g," ").trim();
+    if(!Number.isSafeInteger(studentId)||studentId<1||!sourceName||sourceName.length>240||
+       !Number.isFinite(score)||score<0||score>maxScore||seen.has(String(studentId)))
+     return reply(400,{error:"يوجد طالب غير مربوط أو درجة خارج الحد أو تكرار في الصفوف. راجع الربط والدرجات."});
+    seen.add(String(studentId));rows.push({student_id:studentId,source_name:sourceName,score});
+   }
+   rows.sort((a,b)=>a.student_id-b.student_id);
+   const canonical=JSON.stringify({period_id:periodId,class_name:className,subject_id:subjectId,kind,teacher_id:teacherId,batch_label:batchLabel,rows});
+   const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(canonical));
+   const batchSha=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
+   const {data,error}=await db.rpc("academic_component_manual_save",{
+    p_period:periodId,p_class:className,p_subject:subjectId,p_kind:kind,p_teacher_id:teacherId,
+    p_rows:rows,p_batch_label:batchLabel,p_actor:principal.name,p_sha:batchSha
+   });
+   if(error){
+    const message=String(error.message||"");
+    if(message.includes("TEACHER_MISMATCH"))return reply(409,{error:"تغير إسناد المعلم في الجدول. أعد تحميل بيانات الشعبة واختر الربط الصحيح."});
+    if(message.includes("STUDENT_CLASS_MISMATCH"))return reply(409,{error:"أحد الطلاب لا ينتمي إلى الشعبة المحددة. أعد تحميل قائمة الطلاب."});
+    if(message.includes("DUPLICATE_STUDENT"))return reply(400,{error:"لا يمكن تكرار الطالب مرتين في الدفعة الواحدة."});
+    if(message.includes("SCORE_RANGE"))return reply(400,{error:"توجد درجة تتجاوز الحد الأعلى للمكوّن المحدد."});
+    if(message.includes("PERIOD_CLOSED"))return reply(409,{error:"الفترة معتمدة أو مؤرشفة ولا تقبل التعديل."});
+    if(message.includes("TEACHER_UNKNOWN"))return reply(400,{error:"المعلم المختار غير موجود في دليل المعلمين."});
+    throw error;
+   }
+   return reply(200,{ok:true,batch:data});
+  }
+
   // Independent component archive; no legacy total import replacement.
   if(body.action==="component_save"||body.action==="component_list"||body.action==="component_withdraw"){
    if(!principal.isGeneralAdmin)return reply(403,{error:"هذه العملية متاحة لمدير النظام العام فقط."});

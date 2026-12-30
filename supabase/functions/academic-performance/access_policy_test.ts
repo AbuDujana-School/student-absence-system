@@ -291,3 +291,14 @@ Deno.test("academic stage label recognizes both section key orders",()=>{
  assertEquals(academicStageLabelForClassName("8/10"),"الصف العاشر");
  assertEquals(academicStageLabelForClassName("10/8"),"الصف العاشر");
 });
+
+Deno.test("manual component entry and context are General-Admin-only operations",()=>{
+ const teacher={type:"teacher" as const,name:"معلم",isGeneralAdmin:false};
+ const custom={type:"custom" as const,name:"مشرف",isGeneralAdmin:false};
+ const delegated={type:"admin" as const,name:"إداري مفوض",isGeneralAdmin:false};
+ const general={type:"admin" as const,name:"مدير النظام العام",isGeneralAdmin:true};
+ for(const action of ["component_manual_context","component_manual_save"]){
+  for(const principal of [teacher,custom,delegated])assertEquals(academicActionDenial(principal,action),"general_admin_only");
+  assertEquals(academicActionDenial(general,action),null);
+ }
+});

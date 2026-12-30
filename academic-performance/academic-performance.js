@@ -1,4 +1,5 @@
 import { validateComponent, summarizeArchivedComponents } from "./component-archive.mjs";
+import { initManualComponentEntry } from "./component-manual-entry.mjs";
 import { finalMasteryScope, finalMasteryImpact } from "./component-archive.mjs";
 import { summarizePortalPairs } from "./portal-pair-preview.mjs";
 "use strict";
@@ -393,6 +394,11 @@ function applyLiveBootstrap(data){
   $("moduleNoticeMessage").textContent="يُفتح هذا القسم من لوحة التحكم لمدير النظام العام فقط.";
  }
  updateStageButton();
+ initManualComponentEntry({
+  apiRequest:academicRequest,
+  getBootstrap:()=>liveBootstrap,
+  sortClasses:sortAcademicClassNames
+ });
 }
 async function loadAcademicBootstrap(){
  if(!readAppSessionToken()){
