@@ -2176,3 +2176,10 @@ html[data-theme="dark"] #historyQuery,
  body.ap-print-royal-plan #royalPlanPrint {width:100%;font-size:11px;line-height:1.45;break-inside:avoid;print-color-adjust:exact}
  body.ap-print-royal-plan #royalPlanDialog::backdrop{display:none}
 }
+@media screen {
+ .ap-royal-explorer {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--surface);margin:12px 0}
+ .ap-royal-explorer label {min-width:0}
+ .ap-royal-explorer select {width:100%;min-width:0}
+ .ap-side-group:not(:has(.ap-side-link:not([hidden]))) {display:none}
+ @media(max-width:560px){.ap-royal-explorer{grid-template-columns:1fr}}
+}

@@ -3434,7 +3434,7 @@ async function loadSavedComponentResults(preferred){
  const serial=++masteryRequestSerial,period=$("academicTerm").value,className=$("analyticsClass").value;
  marksRequestSerial++;
  const select=$("componentLivePair"),prior=select.value;
- select.replaceChildren(option("اختر الشعبة والمادة",""));
+ select.replaceChildren(option("اختر الشعبة والمادة",""));royalExplorerReset();
  $("componentLiveMarks").replaceChildren();$("componentLiveMarksStatus").textContent="";
  showComponentOverview(false);
  $("finalMasteryResults").replaceChildren();$("royalMasterySummary").replaceChildren();$("royalMasterySummary").hidden=true;royalClearPair();
@@ -3457,7 +3457,7 @@ async function loadSavedComponentResults(preferred){
   for(const group of mastery.groups){
    const row=el("button","ap-sheet ap-royal-group-link");row.type="button";
    row.append(el("strong","",group.class_name+" • "+group.subject_name),el("span","",group.mastery_pct+"% • "+group.mastered_count+"/"+group.tested_count));
-   row.addEventListener("click",()=>{const key=JSON.stringify([group.class_name,group.subject_name]);if(select.value!==key){select.value=key;void loadLiveComponentMarks();}$("componentLivePair").scrollIntoView({block:"center",behavior:"smooth"});});
+   row.addEventListener("click",()=>{const key=JSON.stringify([group.class_name,group.subject_name]);if(select.value!==key){select.value=key;royalSyncExplorer(key);void loadLiveComponentMarks();}$("componentLivePair").scrollIntoView({block:"center",behavior:"smooth"});});
    $("finalMasteryResults").append(row);
   }
   const pairs=new Map(),saved=new Set();
@@ -3471,11 +3471,12 @@ async function loadSavedComponentResults(preferred){
   for(const [key,label] of pairs)select.append(option(label+(saved.has(key)?" — محفوظ":""),key));
   const wanted=preferred?JSON.stringify([preferred.className,preferred.subjectName]):"";
   const auto=pairs.has(wanted)?wanted:pairs.has(prior)?prior:saved.size===1?[...saved][0]:pairs.size===1?[...pairs.keys()][0]:"";
+  royalExplorerPopulate(pairs,auto);
   if(auto){select.value=auto;await loadLiveComponentMarks();}
  }catch(error){if(current())$("finalMasteryStatus").textContent=error.message||"تعذر تحميل الدرجات المحفوظة.";}
  finally{if(current())$("loadFinalMastery").disabled=false;}
 }
-$("componentLivePair").addEventListener("change",()=>void loadLiveComponentMarks());
+$("componentLivePair").addEventListener("change",()=>{royalSyncExplorer($("componentLivePair").value);void loadLiveComponentMarks();});
 $("loadFinalMastery").addEventListener("click",()=>void loadSavedComponentResults());
 for(const id of ["academicTerm","academicYearSelect","analyticsClass"])$(id).addEventListener("change",()=>void loadSavedComponentResults());
 window.addEventListener("academic:components-updated",event=>void loadSavedComponentResults(event.detail));
@@ -3572,3 +3573,29 @@ $("royalPlanPreview").addEventListener("click",()=>{
  $("royalPlanDialog").showModal();
 });
 $("royalPlanPrintBtn").addEventListener("click",()=>{document.body.classList.add("ap-print-royal-plan");try{window.print();}finally{document.body.classList.remove("ap-print-royal-plan");}});
+
+let royalPairs=new Map();
+function royalExplorerReset(){
+ royalPairs=new Map();$("royalExplorer").hidden=true;
+ $("royalClassFilter").replaceChildren(option("جميع الشعب",""));$("royalSubjectFilter").replaceChildren(option("اختر المادة",""));
+}
+function royalExplorerPopulate(pairs,selected){
+ royalPairs=new Map(pairs);const classes=new Set([...pairs.keys()].map(k=>JSON.parse(k)[0]));
+ $("royalClassFilter").replaceChildren(option("اختر الشعبة",""),...[...classes].map(c=>option(c,c)));
+ $("royalExplorer").hidden=!classes.size;
+ royalSyncExplorer(selected);
+}
+function royalSyncExplorer(key){
+ const [cls,sub]=royalPairs.has(key)?JSON.parse(key):["",""];
+ $("royalClassFilter").value=cls;royalExplorerSubjects(cls,sub);
+}
+function royalExplorerSubjects(cls,sub=""){
+ const subject=$("royalSubjectFilter");subject.replaceChildren(option("اختر المادة",""));
+ for(const key of royalPairs.keys()){const [c,s]=JSON.parse(key);if(c===cls)subject.append(option(s,s));}
+ subject.value=sub;
+}
+$("royalClassFilter").addEventListener("change",()=>royalExplorerSubjects($("royalClassFilter").value));
+$("royalSubjectFilter").addEventListener("change",()=>{
+ const cls=$("royalClassFilter").value,sub=$("royalSubjectFilter").value,key=JSON.stringify([cls,sub]);
+ if(royalPairs.has(key)&&$("componentLivePair").value!==key){$("componentLivePair").value=key;void loadLiveComponentMarks();}
+});

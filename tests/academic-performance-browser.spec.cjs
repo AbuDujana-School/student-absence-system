@@ -576,9 +576,10 @@ test("premium academic workspace adapts its navigation and mobile side drawer ac
  await expect(page.locator(".ap-sidebar")).toBeVisible();
   await expect(page.locator("#apNavOverview")).toBeVisible();
   await expect(page.locator("#apSidebarToggle")).toBeVisible();
-  await expect(page.locator("#apWorkspaceNav")).toBeVisible();
+  await expect(page.locator("#apWorkspaceNav")).toBeHidden();
+  await expect(page.locator(".ap-royal-workspace-heading")).toHaveCount(4);
   const pageOrder=await page.evaluate(()=>{
-   const ids=["periodOverview","academicContextPanel","periodAnalyticsPanel","academicToppersPanel","periodComparisonPanel","importWorkspace","academicFilesPanel"];
+   const ids=["periodOverview","academicContextPanel","periodAnalyticsPanel","periodComparisonPanel","importWorkspace","academicFilesPanel","academicToppersPanel","academicReportsPanel","studentHistoryPanel","improvementPlansPanel","gradeScalePanel"];
    const nodes=ids.map(id=>document.getElementById(id));
    return nodes.every(Boolean)&&nodes.every((node,index)=>index===0||Boolean(nodes[index-1].compareDocumentPosition(node)&Node.DOCUMENT_POSITION_FOLLOWING));
   });
@@ -1552,7 +1553,7 @@ test("academic workspace light and dark themes keep the header and student-histo
    inputContrast:contrast(field.color,field.backgroundColor),
    candidateContrast:contrast(candidate.color,candidate.backgroundColor),
    historyHeadingContrast:contrast(headingStyle.color,panelStyle.backgroundColor),
-   topbarTextContrast:contrast(topbarText,"rgb(7,21,34)"),
+   topbarTextContrast:contrast(topbarText,getComputedStyle(document.querySelector(".ap-topbar")).backgroundColor),
    toggleLabel:document.querySelector("#apThemeToggleLabel").textContent
   };
  });
@@ -1631,7 +1632,7 @@ test("saved component results load automatically and remain read only within the
     academic_subjects:[{id:"ar",name:"اللغة العربية",aliases:[],is_active:true}],school_classes:[{name:"1/9"}]}
   }:body.action==="component_mastery"?{mastery:{tested_count:2,mastered_count:1,mastery_pct:50,
    groups:[{class_name:"1/9",subject_name:"اللغة العربية",tested_count:2,mastered_count:1,mastery_pct:50}]}}:body.action==="component_marks"?{marks:{
-   rows:[{student_name:"طالب تجريبي",continuous_score:null,final_score:45,total_score:null,final_mastered:true}],
+   rows:[{student_name:"طالب تجريبي",continuous_score:null,final_score:45,total_score:null,final_mastered:true},{student_name:"طالب مزدوج",continuous_score:38,final_score:35,total_score:73,final_mastered:false},{student_name:"طالب بلا نهائي",continuous_score:30,final_score:null,total_score:null,final_mastered:null}],
    sources:[{kind:"final",teachers:["معلم تجريبي"]}]}}:{};
   await route.fulfill({status:200,headers:{"access-control-allow-origin":"*","content-type":"application/json"},body:JSON.stringify(data)});
  });
@@ -1643,6 +1644,19 @@ test("saved component results load automatically and remain read only within the
  await expect(page.locator("#awaitingResultsState")).toBeHidden();
  await expect(page.locator("#componentLiveMarks")).toContainText("معلم تجريبي");
  expect(calls.map(c=>c.action)).toEqual(["bootstrap","component_mastery","component_marks"]);
+ await expect(page.locator("#royalMasterySummary")).toContainText("50.0%");
+ await expect(page.locator("#royalPairAnalysis .royal-dot")).toHaveCount(1);
+ await expect(page.locator("#royalPairAnalysis [data-level=mastered] strong")).toHaveText(/^[١1]$/);
+ await page.locator("#royalPairAnalysis [data-level=mastered]").click();
+ await expect(page.locator("#componentLiveMarks tbody tr:visible")).toHaveCount(1);
+ await page.locator("#componentLiveMarks .ap-royal-student-link:visible").click();
+ await expect(page.locator("#royalStudentDialog")).toBeVisible();
+ await expect(page.locator("#royalStudentDialog")).toContainText("45 / 60");
+ await page.locator("[data-royal-close=royalStudentDialog]").click();
+ await page.getByRole("button",{name:"عرض الكل",exact:true}).click();
+ await expect(page.locator("#componentLiveMarks tbody tr:visible")).toHaveCount(3);
+ expect(calls.map(c=>c.action)).toEqual(["bootstrap","component_mastery","component_marks"]);
+
  await page.locator("#analyticsClass").selectOption("1/9");
  await expect(page.locator("#finalMasteryStatus")).toContainText("50%");
  await expect(page.locator("#finalMasteryResults")).toContainText("اللغة العربية");
