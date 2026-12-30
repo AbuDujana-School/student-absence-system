@@ -80,7 +80,17 @@
       flex-direction:column; font-size:12px!important; min-height:56px; padding:6px 1px!important; gap:4px;
     }
     .exam-four-enabled > main {padding-bottom:calc(96px + env(safe-area-inset-bottom))!important}
-    .exam-four-enabled .exam-command-header .exam-command-tabs {flex-wrap:wrap!important; max-width:100%}
+    /* The old header.no-print nav selector fixes every nav to the bottom on phones.
+       Only the primary destinations belong in that strip. */
+    body.exam-four-enabled header.no-print.exam-command-header nav.exam-command-tabs {
+      position:static!important; inset:auto!important; z-index:auto!important;
+      display:flex!important; flex-wrap:wrap!important; width:100%!important; max-width:100%;
+    }
+    body.exam-four-enabled header.no-print.exam-command-header nav.exam-four {
+      display:grid!important; position:fixed!important; inset-inline:0!important; bottom:0!important;
+      width:100%!important; z-index:45!important; background:var(--ef-surface)!important;
+      padding:5px 5px calc(6px + env(safe-area-inset-bottom))!important;
+    }
     .exam-day,.ef-guide {padding:13px}
     .ef-actions label {flex-basis:100%}
     .ef-actions button {flex:1 1 auto; padding:9px!important}

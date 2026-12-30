@@ -29136,6 +29136,7 @@ test("reserve report projection retains active periods and external names withou
 });
 
 test("four sections preserve the admin controls, date and official state across mobile and desktop", async ({page}) => {
+  page.setDefaultTimeout(7000);
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   const calls = await openExam(page, {role:"admin", url:APP_URL+"?mode=admin",
@@ -29150,6 +29151,11 @@ test("four sections preserve the admin controls, date and official state across 
     expect(await nav.evaluate(n => [...n.children].every(b => {
       const r=b.getBoundingClientRect();
       return r.left >= 0 && r.right <= innerWidth+1 && r.height >= 44;
+    }))).toBe(true);
+    // The legacy mobile nav used to occupy the same bottom inset as the new one.
+    await expect.poll(() => nav.evaluate(n => [...n.children].every(button => {
+      const r = button.getBoundingClientRect();
+      return button.contains(document.elementFromPoint(r.left+r.width/2, r.top+r.height/2));
     }))).toBe(true);
     await nav.locator('[data-tab="schedule"]').click();
     await expect(page.locator("#tab-schedule")).toBeVisible();
