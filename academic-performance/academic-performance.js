@@ -2828,6 +2828,7 @@ async function createAcademicSubject(){
    if(index>=0)subjects[index]=subject;else subjects.push(subject);
   }
   $("academicSubjectName").value="";$("academicSubjectAliases").value="";
+  window.dispatchEvent(new CustomEvent("academic:subjects-updated"));
   if(Array.isArray(parsed)&&parsed.length){
    $("fileResults").replaceChildren();
    for(let index=0;index<parsed.length;index++)$("fileResults").append(renderFileResult(parsed[index],index));

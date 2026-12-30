@@ -53,7 +53,7 @@ test("manual entry UI wires both lanes, mapping controls and protected server ac
  assert.match(html,/componentManualClass/);assert.match(html,/componentManualSubject/);
  assert.match(html,/componentManualTeacher/);assert.match(html,/componentManualAddRow/);
  assert.match(moduleText,/component_manual_context/);assert.match(moduleText,/component_manual_save/);
- assert.match(moduleText,/resolveManualStudentLink/);assert.match(edge,/component_manual_context/);
+ assert.match(moduleText,/resolveManualStudentLink/);assert.match(moduleText,/academic:subjects-updated/);assert.match(edge,/component_manual_context/);
  assert.match(edge,/component_manual_save/);assert.match(edge,/import\("\.\/component-archive\.mjs"\)/);
  assert.match(edgeArchive,/export function validateComponent/);
 });

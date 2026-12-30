@@ -188,6 +188,7 @@ export function initManualComponentEntry({apiRequest,getBootstrap,sortClasses}){
  saveButton.addEventListener("click",()=>void saveBatch());
  byId("componentManualAddRow").addEventListener("click",()=>{appendRow(null,null,false);updateSaveState();});
  search.addEventListener("input",visibleSearch);
+ window.addEventListener("academic:subjects-updated",()=>{populate();say("تم تحديث دليل المواد؛ أصبحت المادة الجديدة متاحة للاختيار.");});
  byId("academicTerm")?.addEventListener("change",()=>{context=null;rosterPanel.hidden=true;historyHost.hidden=true;updateSaveState();});
  populate();
  if(bootstrap()?.capabilities?.can_manage_component_archive===true)root.hidden=false;
