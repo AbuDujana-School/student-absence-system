@@ -1758,6 +1758,8 @@ test("royal teacher and student view reads scoped pairs on demand, keeps missing
  await expect(page.locator("#royalTeacherResults")).toContainText("معلم الدراسات");
  await expect(page.locator("#royalPairAnalysis .royal-dot")).toHaveCount(2);
  await expect(page.locator("#royalPairAnalysis .ap-royal-level-ribbon")).toBeVisible();
+ await page.locator("#royalPairAnalysis").screenshot({path:"test-results/academic-royal-visual/01-analysis-desktop-light.png",animations:"disabled"});
+
  await page.locator("#componentLiveMarks .ap-royal-student-link").first().click();
  await expect(page.locator("#royalStudentSubjects")).toContainText("84.0/100");
  expect(calls.filter(x=>x.action==="component_marks")).toHaveLength(1);
@@ -1773,6 +1775,8 @@ test("royal teacher and student view reads scoped pairs on demand, keeps missing
   await page.setViewportSize({width,height:900});
   const rect=await page.locator("#royalStudentDialog").boundingBox();
   expect(rect.x).toBeGreaterThanOrEqual(0);expect(rect.x+rect.width).toBeLessThanOrEqual(width+1);
+  if(width===360||width===1440)await page.locator("#royalStudentDialog").screenshot({path:"test-results/academic-royal-visual/02-student-"+width+"-light.png",animations:"disabled"});
+
  }
  await page.locator("[data-royal-close=royalStudentDialog]").click();
  await page.locator("#royalTeacherLoad").click();
@@ -1783,6 +1787,10 @@ test("royal teacher and student view reads scoped pairs on demand, keeps missing
  expect(calls.filter(x=>x.action==="component_marks")).toHaveLength(7);
  await page.locator("#apThemeToggle").click();
  await expect(page.locator("html")).toHaveAttribute("data-theme","dark");
+ await page.locator("#royalTeacherName").selectOption("");
+ await page.locator("#royalTeacherPanel").screenshot({path:"test-results/academic-royal-visual/03-teachers-desktop-dark.png",animations:"disabled"});
+ await page.setViewportSize({width:360,height:800});
+ await page.locator("#royalPairAnalysis").screenshot({path:"test-results/academic-royal-visual/04-analysis-mobile-dark.png",animations:"disabled"});
  expect(errors).toEqual([]);
 });
 
@@ -1820,5 +1828,7 @@ test("royal full student profile uses a single admin-only request and preserves 
  await expect(page.locator("#royalPlanPrint")).toContainText("خطة اختبار");
  await expect(page.locator("#royalPlanPrint")).toContainText("غير معتمدة");
  await expect(page.locator("#royalPlanPrint")).toContainText("مهارة القراءة");
+ await page.locator("#royalPlanPrint").screenshot({path:"test-results/academic-royal-visual/05-plan-preview.png",animations:"disabled"});
+
  expect(calls.some(x=>x.action==="plan_save")).toBe(false);
 });
