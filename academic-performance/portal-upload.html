@@ -1,0 +1,876 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>رفع وتحليل ملفات الإكسل (التقويم المستمر والاختبار النهائي) — مدرسة أبو دجانة</title>
+  <script src="./vendor/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --border: #dfe5ee;
+      --text: #1b2430;
+      --muted: #5a677a;
+      --primary: #0f4c81;
+      --primary-hover: #0c3d68;
+      --primary-soft: #eaf2fa;
+      --success: #15803d;
+      --success-soft: #dcfce7;
+      --warn: #b45309;
+      --warn-soft: #fef3c7;
+      --danger: #b91c1c;
+      --danger-soft: #fee2e2;
+      --radius: 12px;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Cairo", "Tajawal", "Segoe UI", Tahoma, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+
+    header {
+      background: linear-gradient(135deg, #0f4c81, #19649c);
+      color: #fff;
+      padding: 18px 24px;
+      box-shadow: 0 2px 12px rgba(15, 76, 129, 0.22);
+    }
+    .header-inner {
+      max-width: 1240px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    header h1 { margin: 0; font-size: 1.25rem; font-weight: 700; }
+    header p { margin: 4px 0 0; font-size: 0.9rem; opacity: 0.92; }
+    .back-link {
+      color: #fff;
+      text-decoration: none;
+      background: rgba(255, 255, 255, 0.16);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+    }
+    .back-link:hover { background: rgba(255, 255, 255, 0.25); }
+
+    main {
+      max-width: 1240px;
+      margin: 22px auto 48px;
+      padding: 0 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      box-shadow: var(--shadow);
+    }
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 1.05rem;
+      color: var(--primary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .dropzone {
+      border: 2px dashed #93b4d4;
+      background: var(--primary-soft);
+      border-radius: var(--radius);
+      padding: 28px 18px;
+      text-align: center;
+      transition: border-color 0.2s, background 0.2s;
+      cursor: pointer;
+    }
+    .dropzone.dragover {
+      border-color: var(--primary);
+      background: #dbeafe;
+    }
+    .dropzone strong { display: block; font-size: 1.05rem; margin-bottom: 6px; color: var(--primary); }
+    .dropzone span { font-size: 0.88rem; color: var(--muted); }
+
+    .upload-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 14px;
+      justify-content: center;
+    }
+    button, .btn-label {
+      font-family: inherit;
+      font-size: 0.9rem;
+      padding: 9px 16px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    button:hover, .btn-label:hover { background: #f1f5f9; }
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+      font-weight: 600;
+    }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-danger {
+      color: var(--danger);
+      border-color: #fecaca;
+      background: #fff;
+    }
+    .btn-danger:hover { background: var(--danger-soft); }
+
+    input[type="file"] { display: none; }
+
+    details.sync-box summary {
+      cursor: pointer;
+      font-weight: 600;
+      color: var(--primary);
+      font-size: 0.95rem;
+      user-select: none;
+    }
+    .sync-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .sync-grid input {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 0.88rem;
+      direction: ltr;
+      text-align: left;
+    }
+    .sync-note {
+      font-size: 0.83rem;
+      color: var(--muted);
+      margin: 8px 0 0;
+    }
+
+    .file-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: #f1f5f9;
+      border: 1px solid var(--border);
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 0.84rem;
+    }
+    .chip button {
+      border: none;
+      background: transparent;
+      padding: 0 4px;
+      color: var(--danger);
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+
+    .status-bar {
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      display: none;
+    }
+    .status-bar.show { display: block; }
+    .status-bar.info { background: var(--primary-soft); color: var(--primary); }
+    .status-bar.success { background: var(--success-soft); color: var(--success); }
+    .status-bar.error { background: var(--danger-soft); color: var(--danger); }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 12px;
+    }
+    .kpi {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      text-align: center;
+    }
+    .kpi .label { font-size: 0.82rem; color: var(--muted); }
+    .kpi .value { font-size: 1.45rem; font-weight: 700; margin: 4px 0 2px; color: var(--primary); }
+    .kpi .sub { font-size: 0.8rem; color: var(--muted); }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .badge-ok { background: var(--success-soft); color: var(--success); }
+    .badge-warn { background: var(--warn-soft); color: var(--warn); }
+    .badge-err { background: var(--danger-soft); color: var(--danger); }
+    .badge-info { background: var(--primary-soft); color: var(--primary); }
+
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+    }
+    .tab-btn {
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+    }
+    .tab-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+      font-weight: 600;
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+      min-width: 620px;
+    }
+    th, td {
+      padding: 9px 11px;
+      border-bottom: 1px solid var(--border);
+      text-align: right;
+    }
+    th {
+      background: #f1f5f9;
+      color: #334155;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    tbody tr:hover { background: #f8fafc; }
+    tbody tr:last-child td { border-bottom: none; }
+
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+      align-items: center;
+    }
+    .filters select, .filters input[type="search"] {
+      font-family: inherit;
+      font-size: 0.88rem;
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+    }
+    .empty-state {
+      text-align: center;
+      color: var(--muted);
+      padding: 26px 12px;
+      font-size: 0.92rem;
+    }
+    .hidden { display: none !important; }
+    bdi { unicode-bidi: isolate; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div>
+        <h1>رفع وتحليل ملفات الإكسل — منظومة التحصيل الدراسي</h1>
+        <p>ارفع يدوياً ملفاً واحداً أو عدة ملفات (تقويم مستمر 40 / اختبار نهائي 60) لأي مادة أو صف أو شعبة</p>
+      </div>
+      <a class="back-link" href="./academic-performance.html">العودة إلى لوحة التحصيل الدراسي</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>
+        <span>1. اختيار ملفات الإكسل من الجهاز</span>
+        <button id="clearAllBtn" class="btn-danger hidden" type="button">مسح الكل</button>
+      </h2>
+
+      <div id="dropzone" class="dropzone" role="button" tabindex="0">
+        <strong>اسحب ملفات الإكسل وأفلتها هنا</strong>
+        <span>يدعم صيغ <bdi dir="ltr">.xls</bdi> و<bdi dir="ltr">.xlsx</bdi> — يمكنك رفع مادة واحدة أو جميع المواد، صف واحد أو جميع الصفوف، دفعةً واحدة</span>
+        <div class="upload-actions">
+          <label class="btn-label btn-primary" for="fileInput">اختر الملفات من الجهاز</label>
+          <input id="fileInput" type="file" accept=".xls,.xlsx" multiple />
+          <label class="btn-label" for="timetableFileInput">تحميل جدول الحصص (JSON اختياري)</label>
+          <input id="timetableFileInput" type="file" accept=".json" />
+        </div>
+      </div>
+
+      <div id="fileChips" class="file-chips"></div>
+      <div id="statusBar" class="status-bar" style="margin-top:12px;"></div>
+
+      <details class="sync-box" style="margin-top:14px;">
+        <summary>ربط اختياري مع جدول الحصص وقائمة المواد في قاعدة البيانات (قراءة فقط)</summary>
+        <div class="sync-grid">
+          <input id="sbUrl" type="url" placeholder="Supabase URL (https://xxx.supabase.co)" />
+          <input id="sbKey" type="password" placeholder="Publishable / Anon Key" />
+        </div>
+        <div style="margin-top:10px; display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+          <button id="loadDbBtn" class="btn-primary" type="button">جلب المواد وجدول الحصص الآن</button>
+          <span id="dbStatus" class="sync-note" style="margin:0;">لم يُجلب جدول الحصص بعد (تستطيع التحليل فوراً بدونه).</span>
+        </div>
+        <p class="sync-note">تُحفظ الإعدادات محلياً في متصفحك فقط، ولا تُرسل لأي جهة خارج مشروع المدرسة، وتعمل بوضع القراءة فقط.</p>
+      </details>
+    </section>
+
+    <section id="resultsSection" class="hidden" style="display:flex; flex-direction:column; gap:18px;">
+      <section class="card">
+        <h2>
+          <span>2. ملخص الإتقان والنجاح</span>
+          <button id="exportCsvBtn" type="button">تصدير النتائج CSV</button>
+        </h2>
+        <div id="kpiGrid" class="kpi-grid"></div>
+        <p id="denominatorNote" class="sync-note" style="margin-top:10px;"></p>
+      </section>
+
+      <section class="card">
+        <h2>3. جدول الملفات المرفوعة والمطابقة</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>اسم الملف</th>
+                <th>المادة المكتشفة</th>
+                <th>الصف</th>
+                <th>رمز القاعدة</th>
+                <th>نوع التقييم</th>
+                <th>المعلم المطابق</th>
+                <th>عدد الطلاب</th>
+                <th>الحالة</th>
+              </tr>
+            </thead>
+            <tbody id="sheetsTbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="tabs" role="tablist">
+          <button class="tab-btn active" data-tab="bySection" type="button">حسب الصف والشعبة</button>
+          <button class="tab-btn" data-tab="bySubject" type="button">حسب المادة</button>
+          <button class="tab-btn" data-tab="byTeacher" type="button">حسب المعلم</button>
+          <button class="tab-btn" data-tab="students" type="button">الطلاب المفصّل</button>
+        </div>
+
+        <div id="tab-bySection" class="tab-panel active">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>الصف</th>
+                  <th>الشعبة</th>
+                  <th>الممتحنون</th>
+                  <th>المتقنون</th>
+                  <th>نسبة الإتقان</th>
+                  <th>الحكم</th>
+                  <th>نسبة النجاح</th>
+                  <th>متوسط التقويم (40)</th>
+                  <th>متوسط الاختبار (60)</th>
+                  <th>المجموع (100)</th>
+                  <th>الفجوة %</th>
+                </tr>
+              </thead>
+              <tbody id="bySectionTbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="tab-bySubject" class="tab-panel">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>المادة</th>
+                  <th>الممتحنون</th>
+                  <th>المتقنون</th>
+                  <th>نسبة الإتقان</th>
+                  <th>الحكم</th>
+                  <th>نسبة النجاح</th>
+                  <th>متوسط التقويم (40)</th>
+                  <th>متوسط الاختبار (60)</th>
+                  <th>المجموع (100)</th>
+                  <th>الفجوة %</th>
+                </tr>
+              </thead>
+              <tbody id="bySubjectTbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="tab-byTeacher" class="tab-panel">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>المعلم</th>
+                  <th>الممتحنون</th>
+                  <th>المتقنون</th>
+                  <th>نسبة الإتقان</th>
+                  <th>الحكم</th>
+                  <th>نسبة النجاح</th>
+                  <th>متوسط التقويم (40)</th>
+                  <th>متوسط الاختبار (60)</th>
+                  <th>المجموع (100)</th>
+                  <th>الفجوة %</th>
+                </tr>
+              </thead>
+              <tbody id="byTeacherTbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="tab-students" class="tab-panel">
+          <div class="filters">
+            <input id="studentSearch" type="search" placeholder="ابحث باسم الطالب..." />
+            <select id="filterSection"><option value="">كل الصفوف</option></select>
+            <select id="filterSubject"><option value="">كل المواد</option></select>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>اسم الطالب</th>
+                  <th>الصف</th>
+                  <th>المادة</th>
+                  <th>المعلم</th>
+                  <th>التقويم (40)</th>
+                  <th>الاختبار (60)</th>
+                  <th>المجموع (100)</th>
+                  <th>الإتقان</th>
+                </tr>
+              </thead>
+              <tbody id="studentsTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <script type="module">
+    import { analyzePortalFileBatch } from "./oman-portal-file-matcher.mjs";
+
+    const state = {
+      files: [], // { id, fileName, matrixRows }
+      catalogSubjects: [],
+      timetableCells: [],
+      lastResult: null,
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    // Restore optional Supabase settings from localStorage
+    $("sbUrl").value = localStorage.getItem("ad_sb_url") || "";
+    $("sbKey").value = localStorage.getItem("ad_sb_key") || "";
+
+    function showStatus(msg, type = "info") {
+      const bar = $("statusBar");
+      bar.textContent = msg;
+      bar.className = `status-bar show ${type}`;
+    }
+
+    function escapeHtml(v) {
+      return String(v ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function fmtNum(v, suffix = "") {
+      if (v === null || v === undefined || Number.isNaN(Number(v))) return "—";
+      return `${Number(v).toFixed(2).replace(/\.00$/, "")}${suffix}`;
+    }
+
+    function bidiCode(code) {
+      if (!code) return "—";
+      return `<bdi dir="ltr">${escapeHtml(code)}</bdi>`;
+    }
+
+    function kindLabel(kind) {
+      if (kind === "continuous") return `<span class="badge badge-info">تقويم مستمر (40)</span>`;
+      if (kind === "final") return `<span class="badge badge-ok">اختبار نهائي (60)</span>`;
+      return `<span class="badge badge-warn">غير محدد</span>`;
+    }
+
+    function judgmentBadge(j) {
+      if (!j || j.key === "no_data") return `<span class="badge badge-warn">لا توجد بيانات</span>`;
+      const cls = j.key === "intervention" ? "badge-err"
+        : j.key === "needs_support" ? "badge-warn"
+        : "badge-ok";
+      return `<span class="badge ${cls}">${escapeHtml(j.label)}</span>`;
+    }
+
+    async function handleExcelFiles(fileList) {
+      if (!window.XLSX) {
+        showStatus("تعذّر تحميل مكتبة قراءة الإكسل (xlsx.full.min.js).", "error");
+        return;
+      }
+      const incoming = [...fileList].filter((f) => /\.(xlsx?|csv)$/i.test(f.name));
+      if (incoming.length === 0) {
+        showStatus("اختر ملفات إكسل بصيغة .xls أو .xlsx فقط.", "error");
+        return;
+      }
+
+      showStatus(`جاري قراءة ${incoming.length} ملف/ملفات...`, "info");
+      let added = 0;
+      for (const file of incoming) {
+        try {
+          const buf = await file.arrayBuffer();
+          const wb = window.XLSX.read(buf, { type: "array" });
+          const sheetName = wb.SheetNames[0];
+          const ws = wb.Sheets[sheetName];
+          const matrixRows = window.XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+          state.files.push({
+            id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+            fileName: file.name,
+            matrixRows,
+          });
+          added += 1;
+        } catch (err) {
+          console.error(err);
+          showStatus(`تعذّر قراءة الملف: ${file.name}`, "error");
+        }
+      }
+
+      if (added > 0) {
+        renderFileChips();
+        recomputeAndRender();
+        showStatus(`تمت قراءة وتحليل ${state.files.length} ملف/ملفات بنجاح.`, "success");
+      }
+    }
+
+    function renderFileChips() {
+      const wrap = $("fileChips");
+      wrap.innerHTML = state.files.map((f) => `
+        <span class="chip">
+          <span>${escapeHtml(f.fileName)}</span>
+          <button type="button" data-remove="${escapeHtml(f.id)}" title="إزالة">×</button>
+        </span>
+      `).join("");
+      $("clearAllBtn").classList.toggle("hidden", state.files.length === 0);
+
+      wrap.querySelectorAll("button[data-remove]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.files = state.files.filter((x) => x.id !== btn.dataset.remove);
+          renderFileChips();
+          recomputeAndRender();
+        });
+      });
+    }
+
+    function recomputeAndRender() {
+      if (state.files.length === 0) {
+        $("resultsSection").classList.add("hidden");
+        state.lastResult = null;
+        return;
+      }
+
+      const res = analyzePortalFileBatch(state.files, {
+        catalogSubjects: state.catalogSubjects,
+        timetableCells: state.timetableCells,
+      });
+      state.lastResult = res;
+      $("resultsSection").classList.remove("hidden");
+
+      const s = res.report.school;
+      $("kpiGrid").innerHTML = `
+        <div class="kpi">
+          <div class="label">نسبة الإتقان (≥ 45/60)</div>
+          <div class="value">${fmtNum(s.masteryPct, "%")}</div>
+          <div class="sub">${s.masteredCount} من ${s.testedCount} ${judgmentBadge(s.judgment)}</div>
+        </div>
+        <div class="kpi">
+          <div class="label">نسبة النجاح (≥ 50/100)</div>
+          <div class="value">${fmtNum(s.passPct, "%")}</div>
+          <div class="sub">${s.passedCount} من ${s.totalTestedCount}</div>
+        </div>
+        <div class="kpi">
+          <div class="label">متوسط التقويم المستمر</div>
+          <div class="value">${fmtNum(s.avgContinuous)}</div>
+          <div class="sub">من 40 (${fmtNum(s.avgContinuousPct, "%")})</div>
+        </div>
+        <div class="kpi">
+          <div class="label">متوسط الاختبار النهائي</div>
+          <div class="value">${fmtNum(s.avgFinal)}</div>
+          <div class="sub">من 60 (${fmtNum(s.avgFinalPct, "%")})</div>
+        </div>
+        <div class="kpi">
+          <div class="label">المتوسط الكلي</div>
+          <div class="value">${fmtNum(s.avgTotal)}</div>
+          <div class="sub">من 100</div>
+        </div>
+        <div class="kpi">
+          <div class="label">الفجوة (تقويم − نهائي)</div>
+          <div class="value">${fmtNum(s.gapContinuousVsFinalPct, "%")}</div>
+          <div class="sub">طلاب متطابقون: ${res.merged.pairedCount}</div>
+        </div>
+      `;
+      $("denominatorNote").textContent = s.denominatorNote || "";
+
+      $("sheetsTbody").innerHTML = res.sheets.map((sh) => {
+        const statusBadge = sh.teacherMatchStatus === "matched"
+          ? `<span class="badge badge-ok">مطابق مع المعلم</span>`
+          : sh.teacherMatchStatus === "ambiguous"
+          ? `<span class="badge badge-warn">أكثر من معلم</span>`
+          : `<span class="badge badge-warn">بدون مطابقة معلم</span>`;
+        return `
+          <tr>
+            <td>${escapeHtml(sh.fileName)}</td>
+            <td>${escapeHtml(sh.subject || "غير محددة")}</td>
+            <td>${bidiCode(sh.section)}</td>
+            <td>${bidiCode(sh.dbClassName)}</td>
+            <td>${kindLabel(sh.kind)}</td>
+            <td>${escapeHtml(sh.teacher || "—")}</td>
+            <td>${sh.studentCount}</td>
+            <td>${statusBadge}</td>
+          </tr>
+        `;
+      }).join("");
+
+      const renderSummaryRows = (tbodyId, rows, firstCols) => {
+        const tb = $(tbodyId);
+        if (!rows || rows.length === 0) {
+          tb.innerHTML = `<tr><td colspan="${firstCols.length + 9}" class="empty-state">لا توجد بيانات مطابقة.</td></tr>`;
+          return;
+        }
+        tb.innerHTML = rows.map((r) => `
+          <tr>
+            ${firstCols.map((fn) => `<td>${fn(r)}</td>`).join("")}
+            <td>${r.testedCount}</td>
+            <td>${r.masteredCount}</td>
+            <td><strong>${fmtNum(r.masteryPct, "%")}</strong></td>
+            <td>${judgmentBadge(r.judgment)}</td>
+            <td>${fmtNum(r.passPct, "%")}</td>
+            <td>${fmtNum(r.avgContinuous)}</td>
+            <td>${fmtNum(r.avgFinal)}</td>
+            <td>${fmtNum(r.avgTotal)}</td>
+            <td>${fmtNum(r.gapContinuousVsFinalPct, "%")}</td>
+          </tr>
+        `).join("");
+      };
+
+      renderSummaryRows("bySectionTbody", res.report.bySection, [
+        (r) => escapeHtml(r.grade || "—"),
+        (r) => bidiCode(r.section),
+      ]);
+      renderSummaryRows("bySubjectTbody", res.report.bySubject, [
+        (r) => escapeHtml(r.subject || "—"),
+      ]);
+      renderSummaryRows("byTeacherTbody", res.report.byTeacher, [
+        (r) => escapeHtml(r.teacher || "غير محدد"),
+      ]);
+
+      populateStudentFilters(res.merged.rows);
+      renderStudentsTable();
+    }
+
+    function populateStudentFilters(rows) {
+      const sections = [...new Set(rows.map((r) => r.section).filter(Boolean))].sort();
+      const subjects = [...new Set(rows.map((r) => r.subject).filter(Boolean))].sort();
+      $("filterSection").innerHTML = `<option value="">كل الصفوف</option>` + sections.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
+      $("filterSubject").innerHTML = `<option value="">كل المواد</option>` + subjects.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
+    }
+
+    function renderStudentsTable() {
+      const tb = $("studentsTbody");
+      const rows = state.lastResult?.merged?.rows || [];
+      const q = $("studentSearch").value.trim().toLowerCase();
+      const fSec = $("filterSection").value;
+      const fSubj = $("filterSubject").value;
+
+      const filtered = rows.filter((r) => {
+        if (fSec && r.section !== fSec) return false;
+        if (fSubj && r.subject !== fSubj) return false;
+        if (q && !String(r.studentName || "").toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        tb.innerHTML = `<tr><td colspan="8" class="empty-state">لا توجد صفوف مطابقة للبحث.</td></tr>`;
+        return;
+      }
+
+      tb.innerHTML = filtered.map((r) => {
+        const cont = r.continuousScore ?? r.continuous ?? null;
+        const fin = r.finalScore ?? r.final ?? null;
+        const tot = (cont !== null && fin !== null) ? Number(cont) + Number(fin) : (r.totalScore ?? null);
+        const mastered = fin !== null && fin !== "" && !Number.isNaN(Number(fin)) && Number(fin) >= 45;
+        const masteryBadge = fin === null || fin === "" || Number.isNaN(Number(fin))
+          ? `<span class="badge badge-warn">لا يوجد نهائي</span>`
+          : mastered
+          ? `<span class="badge badge-ok">متقن</span>`
+          : `<span class="badge badge-err">غير متقن</span>`;
+
+        return `
+          <tr>
+            <td>${escapeHtml(r.studentName)}</td>
+            <td>${bidiCode(r.section)}</td>
+            <td>${escapeHtml(r.subject || "—")}</td>
+            <td>${escapeHtml(r.teacher || "—")}</td>
+            <td>${fmtNum(cont)}</td>
+            <td>${fmtNum(fin)}</td>
+            <td><strong>${fmtNum(tot)}</strong></td>
+            <td>${masteryBadge}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    // Export CSV (UTF-8 with BOM for Excel Arabic support)
+    $("exportCsvBtn").addEventListener("click", () => {
+      const rows = state.lastResult?.merged?.rows || [];
+      if (rows.length === 0) return;
+      const header = ["اسم الطالب", "الصف", "المادة", "المعلم", "التقويم المستمر (40)", "الاختبار النهائي (60)", "المجموع (100)"];
+      const lines = [header.join(",")];
+      for (const r of rows) {
+        const cont = r.continuousScore ?? r.continuous ?? "";
+        const fin = r.finalScore ?? r.final ?? "";
+        const tot = (cont !== "" && fin !== "") ? Number(cont) + Number(fin) : "";
+        const cells = [r.studentName, r.section, r.subject, r.teacher, cont, fin, tot]
+          .map((c) => `"${String(c ?? "").replace(/"/g, '""')}"`);
+        lines.push(cells.join(","));
+      }
+      const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "academic-mastery-report.csv";
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
+
+    // Optional Supabase read-only fetch
+    $("loadDbBtn").addEventListener("click", async () => {
+      const url = $("sbUrl").value.trim().replace(/\/+$/, "");
+      const key = $("sbKey").value.trim();
+      if (!url || !key) {
+        $("dbStatus").textContent = "أدخل رابط Supabase ومفتاح القراءة أولاً.";
+        return;
+      }
+      localStorage.setItem("ad_sb_url", url);
+      localStorage.setItem("ad_sb_key", key);
+      $("dbStatus").textContent = "جاري جلب المواد وجدول الحصص...";
+
+      try {
+        const headers = { apikey: key, Authorization: `Bearer ${key}` };
+        const [subjRes, ttRes] = await Promise.all([
+          fetch(`${url}/rest/v1/academic_subjects?select=id,name,aliases`, {
+            headers: { ...headers, "Accept-Profile": "academic_performance" },
+          }),
+          fetch(`${url}/rest/v1/timetable_weekly_cells?select=subject,class_sections,teacher_source_name,matched_teacher_name&limit=2000`, {
+            headers,
+          }),
+        ]);
+
+        if (!subjRes.ok && !ttRes.ok) {
+          throw new Error("تعذّر الاتصال أو الصلاحية غير كافية.");
+        }
+        state.catalogSubjects = subjRes.ok ? await subjRes.json() : [];
+        state.timetableCells = ttRes.ok ? await ttRes.json() : [];
+        $("dbStatus").textContent = `تم الجلب: ${state.catalogSubjects.length} مادة، و${state.timetableCells.length} خلية جدول حصص.`;
+        recomputeAndRender();
+      } catch (err) {
+        console.error(err);
+        $("dbStatus").textContent = "تعذّر الجلب من Supabase. تحقق من الرابط والمفتاح وصلاحيات القراءة.";
+      }
+    });
+
+    // Optional local JSON timetable file
+    $("timetableFileInput").addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const data = JSON.parse(await file.text());
+        if (Array.isArray(data)) {
+          state.timetableCells = data;
+        } else {
+          state.catalogSubjects = Array.isArray(data.catalogSubjects) ? data.catalogSubjects : [];
+          state.timetableCells = Array.isArray(data.timetableCells) ? data.timetableCells : [];
+        }
+        $("dbStatus").textContent = `تم تحميل ملف جدول الحصص محلياً (${state.timetableCells.length} صف).`;
+        recomputeAndRender();
+      } catch {
+        showStatus("ملف JSON لجدول الحصص غير صالح.", "error");
+      }
+    });
+
+    // Drag & Drop + File Picker wiring
+    const dz = $("dropzone");
+    dz.addEventListener("dragover", (e) => { e.preventDefault(); dz.classList.add("dragover"); });
+    dz.addEventListener("dragleave", () => dz.classList.remove("dragover"));
+    dz.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dz.classList.remove("dragover");
+      handleExcelFiles(e.dataTransfer.files);
+    });
+    $("fileInput").addEventListener("change", (e) => {
+      handleExcelFiles(e.target.files);
+      e.target.value = "";
+    });
+    $("clearAllBtn").addEventListener("click", () => {
+      state.files = [];
+      renderFileChips();
+      recomputeAndRender();
+      $("statusBar").className = "status-bar";
+    });
+
+    // Tabs wiring
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        $(`tab-${btn.dataset.tab}`).classList.add("active");
+      });
+    });
+
+    ["studentSearch", "filterSection", "filterSubject"].forEach((id) => {
+      $(id).addEventListener("input", renderStudentsTable);
+      $(id).addEventListener("change", renderStudentsTable);
+    });
+  </script>
+</body>
+</html>
