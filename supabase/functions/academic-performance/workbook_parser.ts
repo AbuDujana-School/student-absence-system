@@ -169,6 +169,15 @@ function extractSheet(
   rawRows: unknown[][],
   overrides: Record<string, number> = {}
 ): ParsedAcademicSheet {
+  // Component exports are not interchangeable with full term results. A
+  // separate paired-import contract must preserve their identities and scores;
+  // never fall back to a generic total-score column or column override.
+  const componentHeader = rawRows.slice(0, 30).some(row => {
+    if (!Array.isArray(row)) return false;
+    const cells = row.map(value => normalizeHeader(value).replace(/ة/g, "ه"));
+    return cells.includes("درجه عنصر الماده") && cells.some(value => value.includes("اسم الطالب"));
+  });
+  if (componentHeader) throw new Error("PORTAL_COMPONENT_REQUIRES_PAIRED_IMPORT");
   const header = detectHeader(rawRows);
   if (!header) throw new Error("STUDENT_NAME_HEADER_NOT_FOUND");
   const columns = { ...header.columns };
@@ -301,4 +310,18 @@ export function parseAcademicWorkbook(bytes: Uint8Array, fileName: string, optio
   }
   if (!sheets.length) throw new Error("NO_VALID_WORKSHEETS");
   return { sheets, sheetErrors, row_count: totalRows, cell_count: totalCells, sheet_count: selected.length };
+}
+
+
+// The corrected portal parser is shared with the browser worker.
+export async function parsePortalWorkbook(bytes: Uint8Array,fileName:string) {
+  if (!bytes.length||bytes.length>MAX_FILE_BYTES||! /\.xlsx?$/i.test(fileName)) throw new Error("COMPONENT_FILE_INVALID");
+  const workbook=XLSX.read(bytes,{type:"array",cellDates:true,dense:true,WTF:true});
+  if(workbook.SheetNames.length!==1)throw new Error("COMPONENT_SINGLE_SHEET_REQUIRED");
+  const sheet=workbook.Sheets[workbook.SheetNames[0]];
+  const rows=XLSX.utils.sheet_to_json(sheet,{header:1,raw:true,defval:null,blankrows:false}) as unknown[][];
+  if(rows.length>MAX_ROWS||rows.reduce((n,r)=>n+r.length,0)>MAX_CELLS)throw new Error("COMPONENT_LIMIT");
+  for(const row of rows)for(const value of row)toJsonCell(value,workbook.SheetNames[0]);
+  const {inspectPortalComponent}=await import("../../../academic-performance/portal-pair-preview.mjs");
+  return inspectPortalComponent(rows,fileName);
 }

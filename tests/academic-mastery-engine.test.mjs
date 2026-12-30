@@ -67,3 +67,21 @@ test("buildMasteryReport pools grade-level mastery properly (not unweighted sect
   assert.equal(charts.subjectGapBars.length, 1);
   assert.equal(charts.tierDistribution.length, 5);
 });
+
+test("final-exam mastery is invariant under changes, omission and invalidity of continuous scores",()=>{
+ const final = [45,44.99,60,0,"غائب",61,"0x30"];
+ const variants = [[40,40,40,40,40,40,40],[0,0,0,0,0,0,0],[null,"غياب",41,-1,"",undefined,"bad"]];
+ const analyses=variants.map(values=>computeGroupMetrics(final.map((score,index)=>({final:score,continuous:values[index]}))));
+ for(const m of analyses){
+   assert.equal(m.masteryPct,50);
+   assert.equal(m.testedCount,4);
+   assert.equal(m.masteredCount,2);
+   assert.equal(m.masteryThresholdScore,45);
+   assert.equal(m.masteryThresholdRatioPct,75);
+ }
+ assert.notEqual(analyses[0].passPct,analyses[1].passPct);
+ assert.equal(analyses[2].passPct,null);
+ assert.equal(analyses[2].gapContinuousVsFinalPct,null);
+ assert.equal(computeGroupMetrics([{final:45,continuous:100}],{masteryMinFinal:48}).masteryPct,0);
+ assert.equal(computeGroupMetrics([{final:48}],{masteryMinFinal:48}).masteryThresholdRatioPct,80);
+});

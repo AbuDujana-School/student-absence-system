@@ -84,6 +84,9 @@ export function parseScoreCell(raw, maxScore) {
     return { status: "excluded", value: null, reason: lowered || "empty" };
   }
 
+  if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(normalized)) {
+    return { status: "excluded", value: null, reason: "text_token" };
+  }
   const numeric = Number(normalized);
   if (!Number.isFinite(numeric)) {
     return { status: "excluded", value: null, reason: "text_token" };
@@ -126,6 +129,8 @@ export function computeGroupMetrics(rows, options = {}) {
   let excludedFinalCount = 0;
   let masteredCount = 0;
   let outOfRangeCount = 0;
+  let outOfRangeFinalCount = 0;
+  let pairedContinuousSum = 0, pairedFinalSum = 0;
 
   let continuousCount = 0;
   let continuousSum = 0;
@@ -151,7 +156,6 @@ export function computeGroupMetrics(rows, options = {}) {
 
     if (cParsed.status === "out_of_range" || fParsed.status === "out_of_range") {
       outOfRangeCount += 1;
-      continue;
     }
 
     if (cParsed.status === "valid") {
@@ -160,7 +164,8 @@ export function computeGroupMetrics(rows, options = {}) {
     }
 
     if (fParsed.status !== "valid") {
-      excludedFinalCount += 1;
+      if (fParsed.status === "out_of_range") outOfRangeFinalCount += 1;
+      else excludedFinalCount += 1;
       continue;
     }
 
@@ -176,6 +181,8 @@ export function computeGroupMetrics(rows, options = {}) {
 
     if (cParsed.status === "valid") {
       const total = cParsed.value + fParsed.value;
+      pairedContinuousSum += cParsed.value;
+      pairedFinalSum += fParsed.value;
       totalTestedCount += 1;
       totalSum += total;
       if (total >= cfg.passMinTotal) passedCount += 1;
@@ -197,8 +204,8 @@ export function computeGroupMetrics(rows, options = {}) {
 
   const avgContinuousPct = avgContinuous !== null ? round2((avgContinuous / cfg.continuousMax) * 100) : null;
   const avgFinalPct = avgFinal !== null ? round2((avgFinal / cfg.finalMax) * 100) : null;
-  const gapContinuousVsFinalPct = avgContinuousPct !== null && avgFinalPct !== null
-    ? round2(avgContinuousPct - avgFinalPct)
+  const gapContinuousVsFinalPct = totalTestedCount > 0
+    ? round2((pairedContinuousSum / cfg.continuousMax - pairedFinalSum / cfg.finalMax) / totalTestedCount * 100)
     : null;
 
   const judgment = classifyMastery(masteryPct);
@@ -208,9 +215,10 @@ export function computeGroupMetrics(rows, options = {}) {
     testedCount,
     excludedFinalCount,
     outOfRangeCount,
+    outOfRangeFinalCount,
     masteredCount,
     masteryThresholdScore: masteryMinFinal,
-    masteryThresholdRatioPct: round2(cfg.masteryRatio * 100),
+    masteryThresholdRatioPct: round2(masteryMinFinal / cfg.finalMax * 100),
     masteryPct,
     judgment,
     passPct,
@@ -226,7 +234,7 @@ export function computeGroupMetrics(rows, options = {}) {
     toppersByFinalCount,
     tierCounts,
     denominatorNote: testedCount > 0
-      ? `المقام: ${testedCount} طالب ممتحن فعلياً (استُبعد ${excludedFinalCount} غياب/رمز نصي${outOfRangeCount ? ` و${outOfRangeCount} خارج النطاق` : ""})`
+      ? `المقام: ${testedCount} سجل اختبار نهائي صالح (استُبعد ${excludedFinalCount} غياب/رمز نصي${outOfRangeFinalCount ? ` و${outOfRangeFinalCount} خارج نطاق الاختبار النهائي` : ""})`
       : "لا يوجد طلاب ممتحنون فعلياً لحساب نسبة الإتقان",
   };
 }

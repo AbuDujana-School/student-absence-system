@@ -6,6 +6,7 @@ on:
       - "supabase/functions/academic-performance/**"
       - "supabase/config.toml"
       - "tests/academic-performance-import.test.mjs"
+      - "tests/academic-portal-pair-preview.test.mjs"
       - "tests/academic-performance-browser.spec.cjs"
       - "tests/beneficiary-admin-actions.test.mjs"
       - "supabase/functions/student-affairs/beneficiary_academic_scope_policy.ts"
@@ -67,7 +68,7 @@ jobs:
           node --check tests/academic-performance-browser.spec.cjs
           node --test tests/beneficiary-admin-actions.test.mjs
       - name: Run import core regression tests
-        run: node --test tests/academic-performance-import.test.mjs
+        run: node --test tests/academic-performance-import.test.mjs tests/academic-portal-pair-preview.test.mjs tests/academic-component-archive.test.mjs tests/academic-mastery*.test.mjs tests/oman-portal*.test.mjs
       - name: Install isolated browser test dependencies
         run: |
           npm install --no-save --no-package-lock @playwright/test
@@ -212,3 +213,7 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/academic_performance_read_scope_test.sql
       - name: Verify grade-wide raw-total rankings, certificate detail and delayed Grade 12 readiness
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/academic_performance_grade_toppers_test.sql
+      - name: Test component archive SQL candidate in disposable PostgreSQL only
+        run: |
+          psql -v ON_ERROR_STOP=1 -f academic-performance/COMPONENT_ARCHIVE_CANDIDATE.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/academic_component_archive_candidate_test.sql

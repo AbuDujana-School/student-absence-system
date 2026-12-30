@@ -32,7 +32,7 @@ function fmtPct(value) {
  * Designed to mount inside any container in academic-performance.html with a single call.
  */
 export function renderMasteryPanelHtml(bundle, options = {}) {
-  const title = options.title || "تحليل الإتقان والفجوة (40 + 60)";
+  const title = options.title || "تحليل نسبة الإتقان في الاختبار النهائي والفجوة";
 
   if (!bundle || bundle.isEmpty) {
     return `<section class="ap-mastery-panel" dir="rtl" aria-label="${escapeHtml(title)}">
@@ -48,7 +48,7 @@ export function renderMasteryPanelHtml(bundle, options = {}) {
 
   const kpiCards = [
     {
-      label: `نسبة الإتقان المُجمّعة (≥ ${school.masteryThresholdScore}/${scaleConfig.finalMax})`,
+      label: `نسبة الإتقان في الاختبار النهائي (مجمّعة) (≥ ${school.masteryThresholdScore}/${scaleConfig.finalMax})`,
       value: fmtPct(school.masteryPct),
       sub: `${school.judgment.label} · ${school.masteredCount}/${school.testedCount}`,
       color: school.judgment.color,
@@ -56,7 +56,7 @@ export function renderMasteryPanelHtml(bundle, options = {}) {
     {
       label: "نسبة النجاح",
       value: fmtPct(school.passPct),
-      sub: "منفصلة عن نسبة الإتقان",
+      sub: "منفصلة عن نسبة الإتقان في الاختبار النهائي",
       color: "#0284c7",
     },
     {

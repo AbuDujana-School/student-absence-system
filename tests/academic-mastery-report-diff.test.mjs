@@ -74,3 +74,13 @@ test("buildReportExportPayload produces all 7 RTL-safe Excel sheets and handles 
   assert.equal(payload.sheets["متعددو_التعثر"].length, 2);
   assert.equal(payload.sheets["الشعب"][1][1].includes("\u206610/4\u2069"), true);
 });
+
+test("export and comparison consistently identify final exam mastery and preserve it when only continuous changes",()=>{
+ const baseline=[{studentId:"1",subject:"العلوم",final:45,continuous:20}];
+ const after=[{studentId:"1",subject:"العلوم",final:45,continuous:40}];
+ assert.equal(diffImportVersions(baseline,after).summary.masteryDeltaPct,0);
+ const payload=buildReportExportPayload(buildAlignedMasteryBundle(after));
+ for(const key of ["ملخص_الإتقان","المراحل_والصفوف","الشعب","المواد"]){
+  assert.ok(payload.sheets[key].flat().some(x=>String(x).includes("نسبة الإتقان في الاختبار النهائي")));
+ }
+});

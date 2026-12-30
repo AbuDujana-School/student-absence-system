@@ -86,7 +86,7 @@ export function parseOmanPortalSheetMatrix(matrixRows, options = {}) {
       cols = {
         seq: normCells.findIndex((c) => c === "م" || c === "#"),
         student: sIdx,
-        element: normCells.findIndex((c) => c.includes("عنصر الماده") || c === "العنصر"),
+        element: normCells.findIndex((c) => c === "عنصر الماده" || c === "العنصر"),
         score: scIdx,
         notes: normCells.findIndex((c) => c.includes("ملاحظات")),
       };
@@ -106,14 +106,14 @@ export function parseOmanPortalSheetMatrix(matrixRows, options = {}) {
   const start = headerIdx >= 0 ? headerIdx + 1 : 0;
   for (let i = start; i < rows.length; i++) {
     const row = Array.isArray(rows[i]) ? rows[i] : [];
-    const studentName = String(cols.student >= 0 ? row[cols.student] : "").trim();
+    const studentName = String((cols.student >= 0 ? row[cols.student] : "") ?? "").trim();
     if (!studentName) continue;
     const studentNorm = normalizeArabicText(studentName);
     if (studentNorm.includes("اسم الطالب") || studentNorm === "الطالب") continue;
 
-    const element = String(cols.element >= 0 ? row[cols.element] : "").trim();
+    const element = String((cols.element >= 0 ? row[cols.element] : "") ?? "").trim();
     const rawScore = cols.score >= 0 ? row[cols.score] : "";
-    const notes = String(cols.notes >= 0 ? row[cols.notes] : "").trim();
+    const notes = String((cols.notes >= 0 ? row[cols.notes] : "") ?? "").trim();
     const numTry = Number(normalizeNumericText(rawScore));
     if (Number.isFinite(numTry) && (maxScoreSeen === null || numTry > maxScoreSeen)) {
       maxScoreSeen = numTry;

@@ -10,7 +10,7 @@ test.beforeAll(async () => {
   if(!file.startsWith(root+path.sep)&&file!==root){res.writeHead(403);res.end("forbidden");return;}
   fs.readFile(file,(error,content)=>{
    if(error){res.writeHead(404);res.end("not found");return;}
-   const ext=path.extname(file).toLowerCase(),types={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".css":"text/css; charset=utf-8"};
+   const ext=path.extname(file).toLowerCase(),types={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".mjs":"text/javascript; charset=utf-8",".css":"text/css; charset=utf-8"};
    res.writeHead(200,{"content-type":types[ext]||"application/octet-stream","cache-control":"no-store"});res.end(content);
   });
  });
@@ -1581,4 +1581,34 @@ test("academic workspace light and dark themes keep the header and student-histo
  const mobile=await page.evaluate(()=>({width:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth}));
  expect(mobile.scrollWidth).toBeLessThanOrEqual(mobile.width+1);
  await expect(page.locator("html")).toHaveAttribute("data-theme","light");
+});
+
+test("official import workspace previews a genuine BIFF8 pair without saving partial scores",async({page})=>{
+ const XLSX=require("../academic-performance/vendor/xlsx.full.min.js");
+ function workbook(kind, marks){
+  const book=XLSX.utils.book_new();
+  const rows=[...Array.from({length:16},()=>[]),["اسم الطالب","عنصر المادة","درجة عنصر المادة"],[],
+   ["طالب أول",kind,marks[0]],[],["طالب ثان",kind,marks[1]]];
+  XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet(rows),"Sheet1");
+  return XLSX.write(book,{type:"buffer",bookType:"biff8"});
+ }
+ await page.goto(origin+"/academic-performance/academic-performance.html");
+ await page.locator("#academicYear").fill("2026/2027");
+ await page.locator("#academicTerm").selectOption("first");
+ await page.locator("#className").fill("4/10");
+ await page.locator("#excelFiles").setInputFiles([
+  {name:"دراسات 10.4 تقويم.xls",mimeType:"application/vnd.ms-excel",buffer:workbook("التقويم المستمر",[40,30])},
+  {name:"دراسات 10.4 اختبار.xls",mimeType:"application/vnd.ms-excel",buffer:workbook("اختبار",[45,40])}
+ ]);
+ await page.locator("#processFiles").click();
+ await expect(page.locator("#portalPairPreview")).toBeVisible();
+ await expect(page.locator("#portalPairPreview")).toContainText("نسبة الإتقان في الاختبار النهائي: 50%");
+ await expect(page.locator("#stageFiles")).toBeDisabled();
+ await page.locator("#className").fill("5/10");
+ await expect(page.locator("#portalPairPreview")).toContainText("تعذر تأكيد");
+ await expect(page.locator("#portalPairPreview")).not.toContainText("نسبة الإتقان في الاختبار النهائي: 50%");
+ await page.locator("#clearSelectedFiles").click();
+ await expect(page.locator("#portalPairPreview")).toBeHidden();
+ await expect(page.locator("#processFiles")).toBeDisabled();
+ await expect(page.locator("#stageFiles")).toBeDisabled();
 });

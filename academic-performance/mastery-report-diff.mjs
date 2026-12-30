@@ -151,12 +151,12 @@ export function buildEvidenceFindings(bundle) {
   if (report.school.masteryPct !== null && report.school.masteryPct >= 70) {
     verifiedStrengths.push({
       type: "confirmed_metric",
-      text: `نسبة الإتقان العامة بلغت ${report.school.masteryPct}% (${report.school.judgment.label}) — ${report.school.denominatorNote}.`,
+      text: `نسبة الإتقان في الاختبار النهائي (عامة) بلغت ${report.school.masteryPct}% (${report.school.judgment.label}) — ${report.school.denominatorNote}.`,
     });
   } else if (report.school.masteryPct !== null && report.school.masteryPct < 50) {
     verifiedDevelopmentAreas.push({
       type: "confirmed_metric",
-      text: `انخفاض نسبة الإتقان العامة إلى ${report.school.masteryPct}% (${report.school.judgment.label}) — ${report.school.denominatorNote}.`,
+      text: `انخفاض نسبة الإتقان في الاختبار النهائي (عامة) إلى ${report.school.masteryPct}% (${report.school.judgment.label}) — ${report.school.denominatorNote}.`,
     });
     draftRecommendations.push({
       status: "draft_pending_approval",
@@ -243,16 +243,16 @@ export function buildReportExportPayload(bundle, meta = {}) {
       ["العام الدراسي / الفترة", `${safeMeta.academicYear} ${safeMeta.periodLabel}`.trim(), ""],
       ["إصدار البيانات", safeMeta.dataVersion, ""],
       ["مصدر سلم الدرجات", scaleConfig.source, scaleConfig.matchedScope],
-      ["نسبة الإتقان المُجمّعة (%)", school.masteryPct ?? "", school.denominatorNote],
+      ["نسبة الإتقان في الاختبار النهائي (مجمّعة) (%)", school.masteryPct ?? "", school.denominatorNote],
       ["الحكم العام", school.judgment.label, ""],
-      ["نسبة النجاح (%)", school.passPct ?? "", "منفصلة عن نسبة الإتقان"],
+      ["نسبة النجاح (%)", school.passPct ?? "", "منفصلة عن نسبة الإتقان في الاختبار النهائي"],
       ["المتوسط العام (100)", school.avgTotal ?? "", ""],
       ["متوسط التقويم المستمر (%)", school.avgContinuousPct ?? "", ""],
       ["متوسط الاختبار النهائي (%)", school.avgFinalPct ?? "", ""],
       ["فجوة المستمر مقابل النهائي", school.gapContinuousVsFinalPct ?? "", "نقطة مئوية"],
     ],
     "المراحل_والصفوف": [
-      ["المرحلة / الصف", "الممتحنون", "المتقنون", "المستبعدون", "نسبة الإتقان (%)", "الحكم", "نسبة النجاح (%)"],
+      ["المرحلة / الصف", "الممتحنون", "المتقنون", "المستبعدون", "نسبة الإتقان في الاختبار النهائي (%)", "الحكم", "نسبة النجاح (%)"],
       ...report.byGrade.map((g) => [
         formatClassCodeLtr(g.grade),
         g.testedCount,
@@ -264,7 +264,7 @@ export function buildReportExportPayload(bundle, meta = {}) {
       ]),
     ],
     "الشعب": [
-      ["الصف", "الشعبة", "الممتحنون", "المتقنون", "نسبة الإتقان (%)", "الحكم", "الفجوة"],
+      ["الصف", "الشعبة", "الممتحنون", "المتقنون", "نسبة الإتقان في الاختبار النهائي (%)", "الحكم", "الفجوة"],
       ...report.bySection.map((s) => [
         formatClassCodeLtr(s.grade),
         formatClassCodeLtr(s.section),
@@ -276,7 +276,7 @@ export function buildReportExportPayload(bundle, meta = {}) {
       ]),
     ],
     "المواد": [
-      ["المادة", "الممتحنون", "المتقنون", "نسبة الإتقان (%)", "المتوسط المستمر (%)", "المتوسط النهائي (%)", "الفجوة"],
+      ["المادة", "الممتحنون", "المتقنون", "نسبة الإتقان في الاختبار النهائي (%)", "المتوسط المستمر (%)", "المتوسط النهائي (%)", "الفجوة"],
       ...report.bySubject.map((s) => [
         s.subject,
         s.testedCount,

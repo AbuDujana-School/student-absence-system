@@ -1,3 +1,5 @@
+import { validateComponent, summarizeArchivedComponents } from "./component-archive.mjs";
+import { summarizePortalPairs } from "./portal-pair-preview.mjs";
 "use strict";
 const $=id=>document.getElementById(id);
 const ACADEMIC_THEME_STORAGE_KEY="abuDujana_academic_theme_v1";
@@ -177,12 +179,38 @@ function stageLabelForClass(className){
  const labels={7:"السابع",8:"الثامن",9:"التاسع",10:"العاشر",11:"الحادي عشر",12:"الثاني عشر"};
  return labels[grade]?"الصف "+labels[grade]:"الصف "+grade;
 }
+function portalComponents(){
+ return parsed.flatMap(result=>(result.sheets||[]).map(sheet=>sheet.portalComponent).filter(Boolean));
+}
+function renderPortalPreview(){
+ const host=$("portalPairPreview"),components=portalComponents();
+ host.replaceChildren();host.hidden=!components.length;
+ if(!components.length)return;
+ const heading=el("h3","","معاينة نسبة الإتقان في الاختبار النهائي والتقويم المستمر");
+ host.append(heading,el("p","","معاينة غير معتمدة وفق 40/60 وعتبتي 45/60 للإتقان و50/100 للنجاح، الإتقان من درجات الاختبار النهائي الصالحة وحدها، والنجاح والفجوة من الدرجات مكتملة الجزأين. لم تُطابق الهويات أو المعايير الرسمية أو تُحفظ النتائج بعد."));
+ const className=$("classNameSelect").value||$("className").value.trim();
+ const {summaries,errors}=summarizePortalPairs(components,className);
+ for(const error of errors)host.append(el("p","ap-duplicate",error));
+ for(const group of summaries){
+  const card=el("article","ap-file-card");
+  card.append(el("strong","",group.subject));
+  if(group.issue)card.append(el("p","ap-duplicate",group.issue));
+  if(group.metrics){
+   const m=group.metrics, pct=v=>v==null?"—":v+"%";
+   card.append(el("p","","الأسماء مكتملة الدرجات: "+count(group.pairedCount)+" • ناقصة: "+count(group.incompleteCount)));
+   card.append(el("p","","نسبة الإتقان في الاختبار النهائي: "+pct(m.masteryPct)+" ("+m.masteredCount+"/"+m.testedCount+") • النجاح الاسترشادي: "+pct(m.passPct)));
+   card.append(el("p","","متوسط التقويم: "+pct(m.avgContinuousPct)+" • متوسط الاختبار: "+pct(m.avgFinalPct)+" • الفجوة (نقطة مئوية): "+(m.gapContinuousVsFinalPct??"—")));
+  }
+  host.append(card);
+ }
+ host.append(el("p","ap-duplicate","الحفظ الرسمي لهذه الكشوف متوقف حتى اكتمال مسار الدمج الخادمي. لا تُرفع أي دفعة مختلطة معها."));
+}
 function updateStageButton(){
  if(!stageButton)return;
  const canImport=canManageAcademicWorkspace()&&liveBootstrap?.capabilities?.can_import===true;
  const validSheets=parsed.flatMap(result=>result.error?[]:(result.inspected?.sheets||[]).filter(sheet=>sheet.extraction?.ok));
  const allConfirmed=validSheets.length>0&&validSheets.every(sheet=>Boolean(sheet.selectedSubjectId));
- stageButton.disabled=!canImport||busy||batchStaged||!parsed.length||Boolean(contextError())||!allConfirmed;
+ stageButton.disabled=!canImport||busy||batchStaged||!parsed.length||Boolean(contextError())||!allConfirmed||portalComponents().length>0;
 }
 function option(label,value,disabled=false){
  const node=document.createElement("option");
@@ -242,6 +270,7 @@ function applyLiveBootstrap(data){
  for(const [id,visible] of Object.entries(navVisibility)){const link=$(id);if(link)link.hidden=!visible;}
  $("importWorkspace").hidden=!canManage;
  $("academicFilesPanel").hidden=!canManage;
+ $("componentArchivePanel").hidden=!canManage;
  $("processingPanel").hidden=!canManage;
  $("resultsPanel").hidden=!canManage;
  $("importsPanel").hidden=!canManage;
@@ -400,9 +429,21 @@ function updateSelection(){
  const size=selected.reduce((sum,file)=>sum+file.size,0);
  status(selected.length?selected.length+" ملف • "+bytes(size)+(liveBootstrap?" • جاهز للقراءة والحفظ وفق الصلاحية":" • معاينة على هذا الجهاز"):"لم يتم اختيار ملفات بعد");
  button.disabled=!selected.length||busy||Boolean(contextError());
+ $("clearSelectedFiles").disabled=busy||(!selected.length&&!parsed.length);
  updateStageButton();
 }
+function clearLocalImportPreview(){
+ parsed=[];batchStaged=false;currentBatchId=null;
+ $("fileResults").replaceChildren();renderPortalPreview();
+ $("resultsPanel").hidden=true;$("processingPanel").hidden=true;
+}
+$("clearSelectedFiles").addEventListener("click",()=>{
+ if(busy)return;
+ selected.splice(0);input.value="";clearLocalImportPreview();updateSelection();
+});
 function addFiles(list){
+ if(busy)return;
+ const beforeCount=selected.length;
  const candidates=Array.from(list||[]),known=new Set(selected.map(file=>file.name+"|"+file.size+"|"+file.lastModified));
  let rejected=0;
  for(const file of candidates){
@@ -412,14 +453,15 @@ function addFiles(list){
      known.has(key)||selected.length>=MAX_FILES_PER_BATCH||nextSize>MAX_BATCH_BYTES){rejected++;continue;}
   known.add(key);selected.push(file);
  }
- batchStaged=false;input.value="";updateSelection();
+ if(selected.length!==beforeCount)clearLocalImportPreview();
+ input.value="";updateSelection();
  if(rejected)status($("selectionSummary").textContent+" • تم استبعاد "+rejected+" ملف لمخالفته حدود النوع أو الحجم أو العدد");
 }
 input.addEventListener("change",event=>addFiles(event.target.files));
 for(const name of["dragenter","dragover"])drop.addEventListener(name,event=>{event.preventDefault();drop.classList.add("is-dragging");});
 for(const name of["dragleave","drop"])drop.addEventListener(name,event=>{event.preventDefault();drop.classList.remove("is-dragging");});
 drop.addEventListener("drop",event=>addFiles(event.dataTransfer&&event.dataTransfer.files));
-for(const id of["academicYear","className"])$(id).addEventListener("input",updateSelection);
+for(const id of["academicYear","className"])$(id).addEventListener("input",()=>{renderPortalPreview();updateSelection();});
 $("academicYearSelect").addEventListener("change",()=>{
  if(liveBootstrap)populateLiveTerms();
  updateSelection();
@@ -439,7 +481,7 @@ $("academicTerm").addEventListener("change",()=>{
  void loadImprovementPlans(true);
 });
 $("classNameSelect").addEventListener("change",()=>{
- updateSelection();
+ renderPortalPreview();updateSelection();
  void loadGradeScale(true);
 });
 function renderFileResult(result,fileIndex){
@@ -508,7 +550,7 @@ function renderFileResult(result,fileIndex){
 async function stageFiles(){
  const contextErrorMessage=contextError();
  if(contextErrorMessage){$("processingMessage").textContent=contextErrorMessage;return;}
- if(busy||batchStaged||!parsed.length||liveBootstrap?.capabilities?.can_import!==true)return;
+ if(busy||batchStaged||!parsed.length||!canManageAcademicWorkspace()||liveBootstrap?.capabilities?.can_import!==true||portalComponents().length)return;
  const {periodId,className}=currentAcademicContext();
  if(!periodId||!className)return;
  const valid=parsed.filter(result=>!result.error&&result.sourceFile&&
@@ -600,7 +642,7 @@ function createWorker(){return new Worker(new URL("./academic-import.worker.js",
 async function processFiles(){
  const error=contextError();if(error){$("processingMessage").textContent=error;$("processingPanel").hidden=false;return;}
  if(busy||!selected.length)return;
- busy=true;updateSelection();parsed=[];$("fileResults").replaceChildren();$("resultsPanel").hidden=true;
+ busy=true;updateSelection();parsed=[];renderPortalPreview();$("fileResults").replaceChildren();$("resultsPanel").hidden=true;
  $("processingPanel").hidden=false;$("processingTitle").textContent="جاري تحليل الملفات";$("overallProgress").textContent="0%";$("overallProgressBar").style.width="0%";
  let worker=null,rowTotal=0,cellTotal=0,successCount=0,errorCount=0;
  try{
@@ -620,7 +662,7 @@ async function processFiles(){
    $("overallProgress").textContent=percent+"%";$("overallProgressBar").style.width=percent+"%";
   }
   for(let index=0;index<parsed.length;index++)$("fileResults").append(renderFileResult(parsed[index],index));
-  $("fileCount").textContent=count(parsed.length)+" ملفات";$("resultsPanel").hidden=false;
+  renderPortalPreview();$("fileCount").textContent=count(parsed.length)+" ملفات";$("resultsPanel").hidden=false;
   $("processingTitle").textContent=errorCount?"اكتملت الدفعة مع ملفات تحتاج مراجعة":"اكتملت القراءة المحلية";
   $("processingMessage").textContent="نجح تحليل "+count(successCount)+" ملف، وتعذر تحليل "+count(errorCount)+" ملف. إجمالي الصفوف المقروءة: "+count(rowTotal)+". اختر المادة صراحةً لكل ورقة صالحة قبل حفظ المصدر.";
   updateStageButton();
@@ -3107,3 +3149,96 @@ function bindCertificateControls(){
 }
 loadState();bindCertificateControls();renderCertificateSettings();
 button.addEventListener("click",processFiles);updateSelection();void loadAcademicBootstrap();
+
+
+// Component uploads are isolated from the legacy total-score importer.
+let componentDrafts=[],componentBusy=false,componentPeriod="";
+const componentIds=["componentContinuous","componentFinal"];
+function componentReset(){
+ componentDrafts=[];componentPeriod="";$("componentPreview").replaceChildren();$("componentSave").disabled=true;
+}
+for(const id of componentIds)$(id).addEventListener("change",componentReset);
+$("academicTerm").addEventListener("change",()=>{componentReset();$("componentArchive").replaceChildren();});
+function componentLock(value){
+ componentBusy=value;
+ for(const id of [...componentIds,"componentRead","componentRefresh"])$(id).disabled=value;
+ $("componentSave").disabled=value||!componentDrafts.length;
+}
+$("componentRead").addEventListener("click",async()=>{
+ if(componentBusy||!canManageAcademicWorkspace())return;
+ componentReset();
+ const period=$("academicTerm").value;
+ const files=componentIds.flatMap((id,index)=>Array.from($(id).files||[]).map(file=>({file,kind:index?"final":"continuous"})));
+ if(!period||!files.length||files.length>MAX_FILES_PER_BATCH||files.reduce((n,x)=>n+x.file.size,0)>MAX_BATCH_BYTES){
+  $("componentStatus").textContent="حدد الفترة واختر من 1 إلى 20 ملفاً (100 MB للدفعة).";return;
+ }
+ componentLock(true);let worker=null;const keys=new Set();
+ try{
+  worker=createWorker();
+  for(const item of files){
+   const line=el("p","",item.file.name+" — ");
+   try{
+    const parsed=await parseOneFile(worker,item.file);
+    if(parsed.sheets?.length!==1)throw new Error("COMPONENT_SINGLE_SHEET_REQUIRED");
+    const resolved=validateComponent(parsed.sheets[0].portalComponent,item.kind,currentSubjects(),liveBootstrap.scope.classes);
+    const key=JSON.stringify([resolved.className,resolved.subjectId,item.kind]);
+    if(keys.has(key))throw new Error("COMPONENT_DUPLICATE_SCOPE");
+    keys.add(key);componentDrafts.push({...item,resolved});
+    line.append(document.createTextNode(resolved.className+" • "+resolved.subjectName+" • "+count(resolved.rows.length)+" سجل"));
+   }catch{line.append(document.createTextNode("يحتاج مراجعة النوع أو المادة أو الصف أو الدرجات؛ لن يُحفظ."));}
+   $("componentPreview").append(line);
+  }
+  if(period!==$("academicTerm").value||componentDrafts.length!==files.length)componentDrafts=[];
+  componentPeriod=period;
+  $("componentStatus").textContent=componentDrafts.length?"راجع التصنيف ثم أكد الحفظ؛ المطابقة النهائية تتم على الخادم.":"لم تُقبل الدفعة كاملة؛ صحح الملفات وأعد المعاينة.";
+ }finally{worker?.terminate();componentLock(false);}
+});
+async function refreshComponentArchive(){
+ const period=$("academicTerm").value;
+ if(!period||!canManageAcademicWorkspace())return;
+ const host=$("componentArchive");host.replaceChildren();
+ const data=await academicRequest("component_list",{period_id:period});
+ if(period!==$("academicTerm").value)return;
+ for(const group of summarizeArchivedComponents(data.components||[])){
+  const card=el("article","ap-file-card");
+  card.append(el("h4","",group.class_name+" • "+group.subject_name));
+  card.append(el("p","","نسبة الإتقان في الاختبار النهائي: "+(group.metrics.masteryPct==null?"—":group.metrics.masteryPct+"%")+" • "+group.metrics.masteredCount+"/"+group.metrics.testedCount));
+  for(const kind of ["continuous","final"]){
+   const version=group[kind];if(!version)continue;
+   const label=kind==="final"?"الاختبار النهائي":"التقويم المستمر";
+   const row=el("div","ap-sheet");row.append(el("span","",label+" • "+version.file_name+" • "+count(version.rows.length)+" درجة"));
+   const withdraw=el("button","ap-secondary","سحب هذا الكشف");withdraw.type="button";
+   withdraw.addEventListener("click",async()=>{
+    if(componentBusy||period!==$("academicTerm").value)return;
+    const reason=prompt("سبب سحب كشف "+label+" فقط ("+group.class_name+" / "+group.subject_name+"):");
+    if(!reason||reason.trim().length<5||!confirm("تأكيد سحب هذا الكشف فقط؛ تبقى النسخة في سجل التدقيق؟"))return;
+    componentLock(true);
+    try{await academicRequest("component_withdraw",{period_id:period,version_id:version.id,class_name:group.class_name,subject_id:group.subject_id,kind,reason:reason.trim()});await refreshComponentArchive();}
+    catch(error){$("componentStatus").textContent=error.message;}finally{componentLock(false);}
+   });row.append(withdraw);card.append(row);
+  }
+  host.append(card);
+ }
+ if(!host.children.length)host.append(el("p","","لا توجد كشوف محفوظة لهذه الفترة."));
+}
+$("componentRefresh").addEventListener("click",async()=>{
+ if(componentBusy)return;componentLock(true);
+ try{await refreshComponentArchive();}catch(error){$("componentStatus").textContent=error.message;}finally{componentLock(false);}
+});
+$("componentSave").addEventListener("click",async()=>{
+ if(componentBusy||!canManageAcademicWorkspace()||!componentDrafts.length||componentPeriod!==$("academicTerm").value)return;
+ if(!confirm("حفظ الكشوف المصنفة لهذه الفترة؟ لن يُستبدل أي كشف موجود تلقائياً."))return;
+ componentLock(true);let saved=0;const drafts=[...componentDrafts],period=componentPeriod;
+ try{
+  for(const {file,kind} of drafts){
+   if(period!==$("academicTerm").value)break;
+   try{
+    const form=new FormData();form.append("payload",JSON.stringify({action:"component_save",period_id:period,kind}));form.append("file",file,file.name);
+    const response=await fetch(ACADEMIC_API_URL,{method:"POST",headers:{apikey:ACADEMIC_API_KEY,Authorization:"Bearer "+readAppSessionToken()},body:form,cache:"no-store",credentials:"omit"});
+    const data=await response.json();if(!response.ok)throw new Error(data.error||"تعذر الحفظ");saved++;
+   }catch(error){$("componentPreview").append(el("p","ap-duplicate",file.name+" — "+error.message));}
+  }
+  $("componentStatus").textContent="تم قبول "+saved+" من "+drafts.length+" كشوف. راجع أي كشف لم يُحفظ.";
+  await refreshComponentArchive();
+ }catch(error){$("componentStatus").textContent=error.message;}finally{componentDrafts=[];componentLock(false);}
+});

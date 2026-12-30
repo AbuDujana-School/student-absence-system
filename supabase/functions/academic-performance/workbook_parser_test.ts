@@ -31,3 +31,23 @@ for (const format of ["xlsx", "xls"] as const) {
     }
   });
 }
+
+Deno.test("component sheet must not become a full-term import even with an extra total column", () => {
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook,XLSX.utils.aoa_to_sheet([
+    ["اسم الطالب","درجة عنصر المادة","عنصر المادة","المجموع"],
+    ["طالب تجريبي",45,"اختبار",45],
+  ]),"component");
+  XLSX.utils.book_append_sheet(workbook,XLSX.utils.aoa_to_sheet([
+    ["اسم الطالب","المجموع النهائي","النهاية العظمى"],
+    ["طالب تجريبي",85,100],
+  ]),"ordinary");
+  const bytes = new Uint8Array(XLSX.write(workbook,{bookType:"xls",type:"array"}));
+  const parsed = parseAcademicWorkbook(bytes,"sample.xls");
+  if (parsed.sheets.length !== 1 || parsed.sheets[0].sheet_name !== "ordinary") {
+    throw new Error("Unexpected component accepted by legacy total import");
+  }
+  if (parsed.sheetErrors[0]?.error_code !== "PORTAL_COMPONENT_REQUIRES_PAIRED_IMPORT") {
+    throw new Error("Expected explicit component rejection");
+  }
+});
