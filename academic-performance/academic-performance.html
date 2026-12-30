@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#06131E"><meta name="robots" content="noindex,nofollow"><title>التحصيل الدراسي وتحليل الأداء المدرسي | مدرسة أبو دجانة الأنصاري للبنين (9–12)</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="./academic-performance.css"><link rel="stylesheet" href="./component-manual-entry.css"></head>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#06131E"><meta name="robots" content="noindex,nofollow"><title>التحصيل الدراسي وتحليل الأداء المدرسي | مدرسة أبو دجانة الأنصاري للبنين (9–12)</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="./academic-performance.css"><link rel="stylesheet" href="./component-manual-entry.css"><link rel="stylesheet" href="./component-student-control.css"></head>
 <body><main class="ap-shell">
 <div id="apSidebarBackdrop" class="ap-sidebar-backdrop" hidden aria-hidden="true"></div>
 <aside id="apSidebar" class="ap-sidebar" aria-label="التنقل الرئيسي في منظومة التحصيل">
@@ -336,7 +336,7 @@
  <p id="componentManualStatus" class="ap-manual-status" role="status" aria-live="polite">اختر الشعبة والمادة ونوع الدرجات، ثم حمّل قائمة الطلاب.</p>
  <div id="componentManualHistory" class="ap-manual-history" hidden></div>
 </section>
-<div class="ap-card-title"><div><h3>كشوف درجات البوابة التعليمية</h3><p>اختر الفترة الدراسية. يحدد النظام الصف والمادة من كل ملف؛ لا يستبدل كشفاً محفوظاً تلقائياً.</p></div></div>
+<div class="ap-card-title"><div><h3>كشوف درجات البوابة التعليمية</h3><p>اختر الفترة الدراسية. عند رفع كشف محدث للمادة والشعبة ونوع الدرجة نفسها، يحل محل النسخة النشطة وتبقى السابقة محفوظة للمراجعة.</p></div></div>
 <div class="ap-file-list">
 <label class="ap-dropzone"><strong>درجات التقويم المستمر (40)</strong><input id="componentContinuous" type="file" accept=".xls,.xlsx" multiple></label>
 <label class="ap-dropzone"><strong>درجات الاختبار النهائي (60)</strong><input id="componentFinal" type="file" accept=".xls,.xlsx" multiple></label>
@@ -370,6 +370,15 @@
    <button id="useStudentForReport" class="ap-secondary" type="button" hidden>استخدام هذا الطالب في تقرير الملف الأكاديمي</button>
   </div>
   <section id="historyTrendPanel" class="ap-history-chart"><h4>تطور التحصيل عبر الأعوام والفصول</h4><p class="ap-review-muted">يعرض متوسط النتائج المحتسبة المعتمدة، مع إبقاء اسم الطالب وشعبته التاريخية في السجل التفصيلي أدناه.</p><div id="historyTrendChart"></div></section>
+  <section id="componentStudentControl" class="ap-component-student-control" hidden>
+   <div class="ap-component-student-control-head">
+    <div><h4>التحكم بدرجات الطالب في جميع المواد</h4><p>يعرض التقويم المستمر والاختبار النهائي لكل مادة في الفترة المختارة. يحق لمدير النظام العام تعديل الدرجة أو استكمال الدرجة الناقصة مع تسجيل السبب والاحتفاظ بالنسخة السابقة.</p></div>
+    <div class="ap-component-student-control-meta"><strong id="componentStudentGradesName">—</strong><span id="componentStudentGradesPeriod">—</span></div>
+   </div>
+   <div id="componentStudentGradesList"></div>
+   <p id="componentStudentGradesStatus" class="ap-component-control-status" role="status" aria-live="polite">اختر طالباً لعرض درجاته.</p>
+   <button id="componentStudentGradesRefresh" class="ap-secondary" type="button">تحديث درجات الطالب</button>
+  </section>
   <div id="historyRecords" class="ap-history-records"></div>
   <button id="loadMoreHistory" class="ap-secondary" type="button" hidden>عرض سجلات أقدم</button>
  </div>

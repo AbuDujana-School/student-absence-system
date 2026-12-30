@@ -1,4 +1,5 @@
 import { validateComponent, summarizeArchivedComponents } from "./component-archive.mjs";
+import { initComponentStudentControl } from "./component-student-control.mjs";
 import { initManualComponentEntry } from "./component-manual-entry.mjs";
 import { finalMasteryScope, finalMasteryImpact } from "./component-archive.mjs";
 import { summarizePortalPairs } from "./portal-pair-preview.mjs";
@@ -52,6 +53,7 @@ const ACADEMIC_API_URL="https://ylsocrvwqibptuwfzbke.supabase.co/functions/v1/ac
 const ACADEMIC_API_KEY="sb_publishable_xHm5_31UUMAQwpegIxhOTg_iiGdFLW5";
 const APP_AUTH_SESSION_KEY="abuDujana_appSession";
 let liveBootstrap=null;
+let componentStudentControl=null;
 const ACADEMIC_EMBEDDED_ADMIN_MODE=new URLSearchParams(location.search).get("mode")==="admin";
 const ACADEMIC_EMBEDDED=new URLSearchParams(location.search).get("embed")==="1";
 function canManageAcademicWorkspace(){return ACADEMIC_EMBEDDED_ADMIN_MODE&&liveBootstrap?.principal?.is_general_admin===true;}
@@ -249,6 +251,11 @@ function populateLiveTerms(){
 }
 function applyLiveBootstrap(data){
  liveBootstrap=data;
+ if(!componentStudentControl)componentStudentControl=initComponentStudentControl({
+  root:$("componentStudentControl"),apiRequest:academicRequest,
+  getPeriod:()=>String($("academicTerm")?.value||""),
+  canManage:()=>canManageAcademicWorkspace()
+ });
  const isGeneralAdmin=data?.principal?.is_general_admin===true;
  const canManage=canManageAcademicWorkspace();
  const canView=data?.capabilities?.can_view===true;
@@ -858,6 +865,7 @@ async function loadStudentTimeline(studentId,student=null,append=false){
  if(!Number.isSafeInteger(studentId)||studentId<=0||historyBusy)return;
  if(!append){
   selectedHistoryStudentId=studentId;historyOffset=0;historyNextOffset=null;historyChartRecords=[];$("historyRecords").replaceChildren();$("historyTrendChart").replaceChildren();
+  componentStudentControl?.setStudent(studentId,student);
   const useStudentButton=$("useStudentForReport");
   if(useStudentButton){
    useStudentButton.hidden=!canViewSchoolwideAcademic();
@@ -3343,11 +3351,11 @@ async function refreshComponentArchive(){
    const version=group[kind];if(!version)continue;
    const label=kind==="final"?"الاختبار النهائي":"التقويم المستمر";
    const row=el("div","ap-sheet");row.append(el("span","",label+" • "+version.file_name+" • "+count(version.rows.length)+" درجة"));
-   const withdraw=el("button","ap-secondary","سحب هذا الكشف");withdraw.type="button";
+   const withdraw=el("button","ap-secondary","إزالة الكشف النشط");withdraw.type="button";
    withdraw.addEventListener("click",async()=>{
     if(componentBusy||period!==$("academicTerm").value)return;
     const reason=prompt("سبب سحب كشف "+label+" فقط ("+group.class_name+" / "+group.subject_name+"):");
-    if(!reason||reason.trim().length<5||!confirm("تأكيد سحب هذا الكشف فقط؛ تبقى النسخة في سجل التدقيق؟"))return;
+    if(!reason||reason.trim().length<5||!confirm("إزالة هذا الكشف من النتائج النشطة؟ سيبقى ملف المصدر والدرجات وسبب السحب محفوظاً في سجل التدقيق."))return;
     componentLock(true);
     try{await academicRequest("component_withdraw",{period_id:period,version_id:version.id,class_name:group.class_name,subject_id:group.subject_id,kind,reason:reason.trim()});await refreshComponentArchive();}
     catch(error){$("componentStatus").textContent=error.message;}finally{componentLock(false);}
