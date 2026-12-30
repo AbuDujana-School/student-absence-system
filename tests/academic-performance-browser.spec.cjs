@@ -938,6 +938,14 @@ test("grade-wide toppers rank by raw final subject totals and open a full studen
  await expect(page.locator("#certificateStudentName")).toHaveText("طالب المجموع الأعلى");
  await expect(page.locator("#certificateClassName")).toContainText("التاسع");
  await expect(page.locator("#certificateClassName bdi")).toHaveAttribute("dir","ltr");
+ await expect(page.locator("#certificateClassName bdi")).toHaveText("9\\1");
+ await expect(page.locator("#cGrade")).toContainText("المقيد بالصف التاسع — الشعبة 9\\1");
+ await expect(page.locator("#cGrade bdi")).toHaveAttribute("dir","ltr");
+ await expect(page.locator("#cGrade bdi")).toHaveText("9\\1");
+ await expect(page.locator("#certPrintArea")).toHaveAttribute("data-certificate-design","science-heritage-v1");
+ await expect(page.locator(".cp-khanjar-seal")).toBeVisible();
+ await expect(page.locator("#certPrintArea .cp-book-mark")).toHaveCount(1);
+ await expect(page.locator("#cName")).toHaveCSS("border-top-width","2px");
  await expect(page.locator("#certificateSubjects tr")).toHaveCount(2);
  await expect(page.locator("#certificateSubjects")).toContainText("اللغة العربية");
  await expect(page.locator("#certificateSubjects")).toContainText("الرياضيات");
