@@ -66,6 +66,24 @@ test("real BIFF8 binary round trip through the vendored Excel library", async()=
   assert.equal(summarizePortalPairs([c,f],"4/10").summaries[0].metrics.masteryPct,50);
 });
 
+test("Edge Function bundle includes a static, local portal workbook parser dependency graph",async()=>{
+ const {readFile}=await import("node:fs/promises");
+ const base=new URL("../supabase/functions/academic-performance/",import.meta.url);
+ const [edgeParser,edgePortal,edgeMatcher,edgeOman,edgeMastery]=await Promise.all([
+  readFile(new URL("workbook_parser.ts",base),"utf8"),
+  readFile(new URL("portal-pair-preview.mjs",base),"utf8"),
+  readFile(new URL("oman-portal-file-matcher.mjs",base),"utf8"),
+  readFile(new URL("oman-portal-parser.mjs",base),"utf8"),
+  readFile(new URL("mastery-engine.mjs",base),"utf8")
+ ]);
+ assert.match(edgeParser,/import \{ inspectPortalComponent \} from "\.\/portal-pair-preview\.mjs"/);
+ assert.doesNotMatch(edgeParser,/await import\("\.\.\/\.\.\/\.\.\/academic-performance\/portal-pair-preview\.mjs"\)/);
+ assert.match(edgePortal,/from "\.\/oman-portal-file-matcher\.mjs"/);
+ assert.match(edgeMatcher,/from "\.\/oman-portal-parser\.mjs"/);
+ assert.match(edgeOman,/from "\.\/mastery-engine\.mjs"/);
+ assert.match(edgeMastery,/export function normalizeNumericText/);
+});
+
 test("final-only preview is independent of missing, duplicate or invalid continuous assessment",()=>{
   const parts=pair();
   const withBoth=summarizePortalPairs(parts,"4/10").summaries[0].metrics;
