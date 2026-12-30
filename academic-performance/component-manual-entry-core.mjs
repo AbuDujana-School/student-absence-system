@@ -13,7 +13,7 @@ export function normalizeManualScoreRows(rows,maxScore,allowedStudentIds){
  const allowed=allowedStudentIds?new Set([...allowedStudentIds].map(Number)):null,seen=new Set(),result=[];
  for(const row of rows){
   const raw=String(row?.score??"").trim();if(!raw)continue;
-  const studentId=Number(row?.studentId??row?.student_id),score=numericValue(raw),sourceName=String(row?.sourceName??row?.source_name??"").normalize("NFKC").replace(/\\s+/g," ").trim();
+  const studentId=Number(row?.studentId??row?.student_id),score=numericValue(raw),sourceName=String(row?.sourceName??row?.source_name??"").normalize("NFKC").replace(/\s+/g," ").trim();
   if(!Number.isSafeInteger(studentId)||studentId<1||!sourceName||sourceName.length>240)throw new Error("STUDENT_LINK_REQUIRED");
   if(allowed&&!allowed.has(studentId))throw new Error("STUDENT_OUTSIDE_CLASS");
   if(seen.has(studentId))throw new Error("DUPLICATE_STUDENT");seen.add(studentId);

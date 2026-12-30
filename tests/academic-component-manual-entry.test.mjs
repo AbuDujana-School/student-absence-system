@@ -11,8 +11,8 @@ const subjects=[{id:"s1",name:"اللغة العربية",aliases:["عربي"]},
 
 test("manual score batches enforce the independent 40 and 60 point limits",()=>{
  assert.deepEqual(normalizeManualScoreRows([
-  {studentId:3,sourceName:"أحمد",score:"٤٠٫٥"},{studentId:2,sourceName:"محمد سالم",score:""}
- ],60,[1,2,3]),[{student_id:3,source_name:"أحمد",score:40.5}]);
+  {studentId:3,sourceName:"أحمد   سالم",score:"٤٠٫٥"},{studentId:2,sourceName:"محمد سالم",score:""}
+ ],60,[1,2,3]),[{student_id:3,source_name:"أحمد سالم",score:40.5}]);
  assert.throws(()=>normalizeManualScoreRows([{studentId:3,sourceName:"أحمد",score:41}],40,[1,2,3]),/SCORE_OUT_OF_RANGE/);
  assert.throws(()=>normalizeManualScoreRows([{studentId:3,sourceName:"أحمد",score:61}],60,[1,2,3]),/SCORE_OUT_OF_RANGE/);
 });
