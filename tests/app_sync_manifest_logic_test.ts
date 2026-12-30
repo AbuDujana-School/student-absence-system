@@ -718,3 +718,12 @@ Deno.test("scope revision reconciliation is independent of delta cooldown", () =
   const noChange=run(manifest,true,[],()=>false,()=>false);
   assert(noChange.changedTables.length===0 && noChange.lastLoadedCloudDeltaState.cursor==="old", "ordinary no-change checks stay lightweight");
 });
+
+Deno.test("the name-keyed roster opts out of unused delta rows while retaining authoritative refresh", () => {
+  const start = html.indexOf("async function fetchAppSyncDelta(");
+  const end = html.indexOf("function applyAppSyncRecordDeltaToState", start);
+  assert(start >= 0 && end > start, "Delta request must exist");
+  assert(html.slice(start, end).includes("roster_metadata_only: true"), "Client requests metadata-only roster changes");
+  assert(html.includes("catchup.changes.some(change => change?.table_name === 'students')"), "Roster catch-up remains authoritative");
+  assert(html.includes("await clearCompletedStudentDeleteIntentsFromCloud(studentsData, ownsCloudLoad)"), "Pending delete reconciliation remains unchanged");
+});
