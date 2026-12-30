@@ -928,12 +928,14 @@ async function handle(req:Request):Promise<Response>{
    if(className&&!principal.isGeneralAdmin&&!scope.classes.includes(className))return reply(403,{error:"الشعبة خارج نطاق صلاحياتك."});
    if(subjectName&&!principal.isGeneralAdmin&&!scope.subjects.includes(subjectName))return reply(403,{error:"المادة خارج نطاق صلاحياتك."});
    if(className&&subjectName&&!principal.isGeneralAdmin&&!scope.classSubjects.includes(className+"\u001f"+subjectName))return reply(403,{error:"تكليف المادة في الشعبة خارج نطاق صلاحياتك."});
-   const {data,error}=await db.rpc("academic_performance_get_period_comparison",{
+   const args={
     p_period_ids:periodIds,p_class_name:className,p_subject_name:subjectName,p_grade_prefix:gradePrefix,
     p_allowed_class_names:principal.isGeneralAdmin?null:scope.classes,
     p_allowed_subject_names:principal.isGeneralAdmin?null:scope.subjects,
     p_allowed_class_subjects:principal.isGeneralAdmin?null:scope.classSubjects
-   });
+   };
+   let {data,error}=await db.rpc("academic_assessment_get_period_comparison",args);
+   if(error?.code==="PGRST202")({data,error}=await db.rpc("academic_performance_get_period_comparison",args));
    if(error)throw error;
    return reply(200,{comparison:data});
   }
@@ -992,12 +994,14 @@ async function handle(req:Request):Promise<Response>{
    const classes=principal.isGeneralAdmin?null:scope.classes;
    const subjects=principal.isGeneralAdmin?null:scope.subjects;
    if(!principal.isGeneralAdmin&&(!classes||!classes.length))return reply(403,{error:"لا يوجد نطاق شعب مخول لعرض السجل."});
-   const {data,error}=await db.rpc("academic_performance_get_student_timeline",{
+   const args={
     p_student_id:studentId,p_allowed_class_names:classes,p_allowed_subject_names:subjects,
     p_allowed_class_subjects:principal.isGeneralAdmin?null:scope.classSubjects,
     p_include_superseded:principal.isGeneralAdmin&&body.include_versions===true,p_offset:Number.isSafeInteger(Number(body.offset))?Math.max(0,Number(body.offset)):0,
     p_limit:Number.isSafeInteger(Number(body.limit))?Math.min(500,Math.max(1,Number(body.limit))):100
-   });
+   };
+   let {data,error}=await db.rpc("academic_assessment_get_student_timeline",args);
+   if(error?.code==="PGRST202")({data,error}=await db.rpc("academic_performance_get_student_timeline",args));
    if(error)throw error;
    if(!record(data)||!Array.isArray(data.records)||data.records.length===0){
     return reply(404,{error:"لا يوجد سجل أكاديمي لهذا الطالب ضمن نطاق صلاحياتك."});

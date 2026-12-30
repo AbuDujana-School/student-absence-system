@@ -27,6 +27,7 @@ create table academic_performance.academic_assessment_class_approvals(
 alter table academic_performance.academic_assessment_class_approvals enable row level security;
 revoke all on academic_performance.academic_assessment_class_approvals from public,anon,authenticated;
 grant select,insert on academic_performance.academic_assessment_class_approvals to service_role;
+create index if not exists academic_assessment_component_student_lookup_idx on academic_performance.academic_component_scores(student_id,version_id);
 create index academic_assessment_approvals_latest_idx on academic_performance.academic_assessment_class_approvals(period_id,class_name,approved_at desc,id desc);
 
 -- A transfer is eligible only with the same immutable student ID, grade,
@@ -272,31 +273,19 @@ revoke execute on function public.academic_assessment_approval_capability() from
 grant execute on function public.academic_assessment_approval_capability() to service_role;
 revoke execute on function academic_performance.assessment_grade(text),academic_performance.assessment_transfer_valid(uuid,text,text,uuid,bigint),academic_performance.assessment_scope_docs(uuid,integer,text),public.academic_assessment_seal_grade(uuid,integer,text,text) from public,anon,authenticated;
 grant execute on function academic_performance.assessment_grade(text),academic_performance.assessment_transfer_valid(uuid,text,text,uuid,bigint),academic_performance.assessment_scope_docs(uuid,integer,text),public.academic_assessment_seal_grade(uuid,integer,text,text) to service_role;
-create or replace function public.academic_assessment_get_period_analytics(
-  p_period_id uuid,
-  p_class_name text default null,
-  p_allowed_class_names text[] default null,
-  p_allowed_subject_names text[] default null,
-  p_allowed_class_subjects text[] default null
-)
-returns jsonb
-language sql
-stable
-security invoker
-set search_path = pg_catalog
-as $$
-  with period_info as (
-    select p.id,p.term_code,p.starts_on,p.ends_on,p.status,y.label as academic_year_label
-      from academic_performance.academic_periods p
-      join academic_performance.academic_years y on y.id=p.academic_year_id
-     where p.id=p_period_id
-  ),
+-- One scoped, normalized result stream for analytics and period comparison.
+create or replace function academic_performance.assessment_result_rows(
+ p_period_id uuid,p_class_name text,p_allowed_class_names text[],p_allowed_subject_names text[],p_allowed_class_subjects text[]
+) returns table(student_id bigint,created_at timestamptz,source_name_snapshot text,matched_student_name_snapshot text,
+ score numeric,max_score numeric,normalized_score numeric,grade_label_snapshot text,result_status text,class_name text,subject_id uuid,subject_name text,pass_mark numeric)
+language sql stable set search_path=pg_catalog as $$
+with
   scoped_classes as materialized (
     select c.name,academic_performance.assessment_grade(c.name)::integer grade from public.classes c
     where academic_performance.assessment_grade(c.name) in ('9','10','11','12')
     and (p_class_name is null or c.name=p_class_name)
     and (p_allowed_class_names is null or c.name=any(p_allowed_class_names))
-    and exists(select 1 from academic_performance.academic_assessment_policies p where p.period_id=p_period_id and p.class_name=c.name)
+    and exists(select 1 from academic_performance.academic_assessment_class_approvals a where a.period_id=p_period_id and a.class_name=c.name)
   ),
   docs as materialized (
     select d.* from scoped_classes c cross join lateral academic_performance.assessment_scope_docs(p_period_id,c.grade,c.name) d
@@ -329,6 +318,37 @@ as $$
     and (p_allowed_class_subjects is null or (i.class_name||chr(31)||s.name)=any(p_allowed_class_subjects))
     and not exists(select 1 from academic_performance.academic_assessment_policies p where p.period_id=p_period_id and p.class_name=i.class_name)
     and not exists(select 1 from unified_rows u where u.student_id=r.student_id and u.subject_id=i.subject_id)
+  )
+select * from result_rows
+$$;
+revoke execute on function academic_performance.assessment_result_rows(uuid,text,text[],text[],text[]) from public,anon,authenticated;
+grant execute on function academic_performance.assessment_result_rows(uuid,text,text[],text[],text[]) to service_role;
+create or replace function public.academic_assessment_get_period_analytics(
+  p_period_id uuid,
+  p_class_name text default null,
+  p_allowed_class_names text[] default null,
+  p_allowed_subject_names text[] default null,
+  p_allowed_class_subjects text[] default null
+)
+returns jsonb
+language sql
+stable
+security invoker
+set search_path = pg_catalog
+as $$
+  with period_info as (
+    select p.id,p.term_code,p.starts_on,p.ends_on,p.status,y.label as academic_year_label
+      from academic_performance.academic_periods p
+      join academic_performance.academic_years y on y.id=p.academic_year_id
+     where p.id=p_period_id
+  ),
+  scoped_classes as materialized (
+    select distinct p.class_name name from academic_performance.academic_assessment_policies p
+    where p.period_id=p_period_id and (p_class_name is null or p.class_name=p_class_name)
+    and (p_allowed_class_names is null or p.class_name=any(p_allowed_class_names))
+  ),
+  result_rows as materialized (
+    select * from academic_performance.assessment_result_rows(p_period_id,p_class_name,p_allowed_class_names,p_allowed_subject_names,p_allowed_class_subjects)
   ),
   scored as (
     select * from result_rows where score is not null
@@ -411,7 +431,7 @@ as $$
   select case when not exists(select 1 from academic_performance.academic_assessment_policies where period_id=p_period_id)
     then public.academic_performance_get_period_analytics(p_period_id,p_class_name,p_allowed_class_names,p_allowed_subject_names,p_allowed_class_subjects)
     else jsonb_build_object(
-    'unified',true,'approved_class_count',(select count(*) from docs),
+    'unified',true,'approved_class_count',(select count(distinct r.class_name) from result_rows r join scoped_classes c on c.name=r.class_name),
     'configured_class_count',(select count(*) from scoped_classes),
     'unclassified_count',(select count(*) from result_rows where pass_mark is null),
     'period',(select to_jsonb(period_info) from period_info),
@@ -449,4 +469,162 @@ grant execute on function public.academic_assessment_get_period_analytics(uuid,t
 create or replace function public.academic_assessment_history_capability() returns boolean language sql stable set search_path=pg_catalog as $$select true$$;
 revoke execute on function public.academic_assessment_history_capability() from public,anon,authenticated;
 grant execute on function public.academic_assessment_history_capability() to service_role;
+-- Compare two to four periods using each import's own archived pass threshold.
+create or replace function public.academic_assessment_get_period_comparison(
+  p_period_ids uuid[],
+  p_class_name text default null,
+  p_subject_name text default null,
+  p_grade_prefix text default null,
+  p_allowed_class_names text[] default null,
+  p_allowed_subject_names text[] default null,
+  p_allowed_class_subjects text[] default null
+)
+returns jsonb
+language plpgsql
+stable
+security invoker
+set search_path = pg_catalog
+as $$
+declare
+  v_period_count integer;
+begin
+  if cardinality(p_period_ids) not between 2 and 4 then
+    raise exception 'ACADEMIC_COMPARISON_PERIOD_COUNT_INVALID';
+  end if;
+  select count(distinct id) into v_period_count
+    from academic_performance.academic_periods
+   where id=any(p_period_ids);
+  if v_period_count<>cardinality(p_period_ids) then
+    raise exception 'ACADEMIC_COMPARISON_PERIOD_NOT_FOUND';
+  end if;
+
+  return (
+    with selected_periods as (
+      select p.id,p.term_code,p.starts_on,p.ends_on,p.status,y.label as academic_year_label
+        from academic_performance.academic_periods p
+        join academic_performance.academic_years y on y.id=p.academic_year_id
+       where p.id=any(p_period_ids)
+    ),
+    result_rows as materialized (
+      select r.*,p.id academic_period_id
+      from selected_periods p cross join lateral academic_performance.assessment_result_rows(p.id,p_class_name,p_allowed_class_names,p_allowed_subject_names,p_allowed_class_subjects) r
+      where (p_subject_name is null or r.subject_name=p_subject_name)
+      and (p_grade_prefix is null or academic_performance.assessment_grade(r.class_name)=p_grade_prefix)
+    ),
+    scored as (
+      select * from result_rows where score is not null
+    ),
+    period_stats as (
+      select p.id,p.academic_year_label,p.term_code,p.starts_on,p.ends_on,p.status,
+        count(distinct r.student_id) as student_count,
+        count(r.student_id) as result_count,
+        count(distinct r.subject_id) as subject_count,
+        count(distinct r.class_name) as class_count,
+        count(r.student_id) filter(where r.score>=r.pass_mark) as passed_results,
+        count(r.student_id) filter(where r.score<r.pass_mark) as failed_results,
+        round(100.0*count(r.student_id) filter(where r.score>=r.pass_mark)/nullif(count(r.student_id) filter(where r.pass_mark is not null),0),1) as pass_rate,
+        round(avg(r.normalized_score),1) as average_normalized_score
+      from selected_periods p
+      left join scored r on r.academic_period_id=p.id
+      group by p.id,p.academic_year_label,p.term_code,p.starts_on,p.ends_on,p.status
+    ),
+    subject_stats as (
+      select r.academic_period_id,p.academic_year_label,p.term_code,r.class_name,r.subject_id,r.subject_name,
+        count(distinct r.student_id) as student_count,count(*) as result_count,
+        round(avg(r.normalized_score),1) as average_normalized_score,
+        round(100.0*count(*) filter(where r.score>=r.pass_mark)/nullif(count(*) filter(where r.pass_mark is not null),0),1) as pass_rate
+      from scored r
+      join selected_periods p on p.id=r.academic_period_id
+      group by r.academic_period_id,p.academic_year_label,p.term_code,r.class_name,r.subject_id,r.subject_name
+    ),
+    cohort as (
+      select
+        count(*) filter(where period_count=(select count(*) from selected_periods)) as shared_student_count,
+        count(*) as union_student_count
+      from (
+        select student_id,count(distinct academic_period_id) as period_count
+          from scored group by student_id
+      ) students
+    )
+    select jsonb_build_object(
+      'periods',coalesce((select jsonb_agg(to_jsonb(period_stats) order by starts_on,id) from period_stats),'[]'::jsonb),
+      'subjects',coalesce((select jsonb_agg(to_jsonb(subject_stats) order by subject_name,class_name,academic_period_id) from subject_stats),'[]'::jsonb),
+      'cohort',jsonb_build_object(
+        'shared_student_count',coalesce((select shared_student_count from cohort),0),
+        'union_student_count',coalesce((select union_student_count from cohort),0),
+        'overlap_rate',round(100.0*coalesce((select shared_student_count from cohort),0)/nullif((select union_student_count from cohort),0),1)
+      )
+    )
+  );
+end;
+$$;
+
+revoke all on function public.academic_assessment_get_period_comparison(uuid[],text,text,text,text[],text[],text[]) from public,anon,authenticated;
+grant execute on function public.academic_assessment_get_period_comparison(uuid[],text,text,text,text[],text[],text[]) to service_role;
+
+
+-- Student history is a point lookup; GIN identifies approvals containing the stable ID.
+create index academic_assessment_approval_students_idx on academic_performance.academic_assessment_class_approvals using gin ((snapshot->'students') jsonb_path_ops);
+create or replace function public.academic_assessment_get_student_timeline(
+ p_student_id bigint,p_allowed_class_names text[] default null,p_allowed_subject_names text[] default null,
+ p_allowed_class_subjects text[] default null,p_include_superseded boolean default false,p_offset integer default 0,p_limit integer default 200
+) returns jsonb language sql stable set search_path=pg_catalog as $$
+with candidates as materialized (
+ select a.* from academic_performance.academic_assessment_class_approvals a
+ where a.snapshot->'students' @> jsonb_build_array(jsonb_build_object('student_id',p_student_id))
+ and (p_allowed_class_names is null or a.class_name=any(p_allowed_class_names))
+), scopes as materialized (
+ select distinct period_id,class_name from candidates
+), current_docs as materialized (
+ select c.period_id,d.id from scopes c cross join lateral academic_performance.assessment_scope_docs(c.period_id,academic_performance.assessment_grade(c.class_name)::integer,c.class_name) d
+ where d.doc=d.snapshot and d.doc->>'status'='ready_for_review'
+), unified as materialized (
+ select a.period_id,a.class_name,m->>'subject_name' subject_name,(m->>'subject_id')::uuid subject_id,a.approved_at sort_at,
+ jsonb_build_object('result_id',a.id,'import_id',null,'academic_period_id',a.period_id,'source_name_snapshot',st->>'student_name',
+ 'matched_student_name_snapshot',st->>'student_name','class_name',a.class_name,'academic_year_label',y.label,'term_code',p.term_code,
+ 'subject_name',m->>'subject_name','score',m->'score','max_score',100,'normalized_score',m->'score','grade_label',m->>'grade_label',
+ 'result_status','included','import_status',case when d.id is not null then 'approved' else 'superseded' end,
+ 'is_current_analysis_version',d.id is not null,'continuous_score',m->'continuous_score','final_score',m->'final_score',
+ 'source',m->>'source','mode',m->>'mode') item,
+ y.starts_on,y.label,p.term_code,d.id is not null current_version
+ from candidates a left join current_docs d on d.period_id=a.period_id and d.id=a.id
+ join academic_performance.academic_periods p on p.id=a.period_id join academic_performance.academic_years y on y.id=p.academic_year_id
+ cross join lateral jsonb_array_elements(a.snapshot->'students') st cross join lateral jsonb_array_elements(st->'subjects') m
+ where (st->>'student_id')::bigint=p_student_id and (d.id is not null or p_include_superseded)
+ and (p_allowed_subject_names is null or (m->>'subject_name')=any(p_allowed_subject_names))
+ and (p_allowed_class_subjects is null or (a.class_name||chr(31)||(m->>'subject_name'))=any(p_allowed_class_subjects))
+), legacy as (
+ select i.academic_period_id period_id,i.class_name,i.subject_name_snapshot subject_name,i.subject_id,i.created_at sort_at,
+ jsonb_build_object('result_id',r.id,'import_id',i.id,'academic_period_id',i.academic_period_id,'source_row_number',r.source_row_number,
+ 'source_name_snapshot',r.student_name_snapshot,'matched_student_name_snapshot',r.matched_student_name_snapshot,'class_name',i.class_name,
+ 'academic_year_label',y.label,'term_code',p.term_code,'subject_name',i.subject_name_snapshot,'score',r.score,'max_score',r.max_score,
+ 'normalized_score',case when r.max_score>0 then round(r.score/r.max_score*100,3) else r.score end,
+ 'grade_label',r.grade_label_snapshot,'result_status',r.result_status,
+ 'import_status',case when i.status='approved' and not exists(select 1 from academic_performance.academic_assessment_policies ap where ap.period_id=i.academic_period_id and ap.class_name=i.class_name) then 'approved' else 'superseded' end,
+ 'is_current_analysis_version',i.status='approved' and not exists(select 1 from academic_performance.academic_assessment_policies ap where ap.period_id=i.academic_period_id and ap.class_name=i.class_name)) item,
+ y.starts_on,y.label,p.term_code,i.status='approved' current_version
+ from academic_performance.academic_results r join academic_performance.academic_imports i on i.id=r.import_id
+ join academic_performance.academic_periods p on p.id=i.academic_period_id join academic_performance.academic_years y on y.id=p.academic_year_id
+ where r.student_id=p_student_id and i.status in ('approved','superseded')
+ and (p_allowed_class_names is null or i.class_name=any(p_allowed_class_names))
+ and (p_allowed_subject_names is null or i.subject_name_snapshot=any(p_allowed_subject_names))
+ and (p_allowed_class_subjects is null or (i.class_name||chr(31)||i.subject_name_snapshot)=any(p_allowed_class_subjects))
+ and (p_include_superseded or (i.status='approved'
+ and not exists(select 1 from academic_performance.academic_assessment_policies ap where ap.period_id=i.academic_period_id and ap.class_name=i.class_name)
+ and not exists(select 1 from unified u where u.period_id=i.academic_period_id and u.subject_id=i.subject_id and u.current_version)))
+), records as materialized (select * from unified union all select * from legacy),
+ paged as (
+ select * from records order by starts_on nulls last,label,case term_code when 'first' then 1 when 'second' then 2 else 3 end,class_name,subject_name,sort_at,item->>'result_id'
+ offset greatest(0,least(coalesce(p_offset,0),100000)) limit greatest(1,least(coalesce(p_limit,200),500))
+ )
+ select case when exists(select 1 from records) then jsonb_build_object('student_id',p_student_id,
+ 'current_student',coalesce((select jsonb_build_object('student_id',st.id,'current_name',st.student_name,'current_class_name',st.class_name) from public.students st
+ where st.id=p_student_id and (p_allowed_class_names is null or st.class_name=any(p_allowed_class_names))),
+ (select jsonb_build_object('student_id',p_student_id,'current_name',item->>'source_name_snapshot','current_class_name',null) from records order by starts_on desc nulls last,sort_at desc limit 1)),
+ 'total_count',(select count(*) from records),'records',coalesce((select jsonb_agg(item order by starts_on nulls last,label,case term_code when 'first' then 1 when 'second' then 2 else 3 end,class_name,subject_name,sort_at,item->>'result_id') from paged),'[]'::jsonb),
+ 'next_offset',case when greatest(0,least(coalesce(p_offset,0),100000))+greatest(1,least(coalesce(p_limit,200),500))<(select count(*) from records) then greatest(0,least(coalesce(p_offset,0),100000))+greatest(1,least(coalesce(p_limit,200),500)) end) end
+$$;
+revoke execute on function public.academic_assessment_get_student_timeline(bigint,text[],text[],text[],boolean,integer,integer) from public,anon,authenticated;
+grant execute on function public.academic_assessment_get_student_timeline(bigint,text[],text[],text[],boolean,integer,integer) to service_role;
+
 commit;

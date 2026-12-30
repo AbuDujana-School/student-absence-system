@@ -1,7 +1,7 @@
 -- Disposable database only. Synthetic names/IDs and rollback.
 begin;
 do $$
-declare y uuid;p uuid;tv uuid;core uuid;elective uuid;legacy uuid;batch uuid;src uuid;imp uuid;ready jsonb;ranked jsonb;approval uuid;v uuid;path text;seal uuid;frozen jsonb;analytics jsonb;
+declare y uuid;p uuid;tv uuid;core uuid;elective uuid;legacy uuid;batch uuid;src uuid;imp uuid;ready jsonb;ranked jsonb;approval uuid;v uuid;path text;seal uuid;other_period uuid;frozen jsonb;analytics jsonb;history jsonb;comparison jsonb;
 begin
  update academic_performance.academic_years set status='planned' where status='active';
  insert into academic_performance.academic_years(label,status,created_by) values('2092/2093','active','fixture') returning id into y;
@@ -82,6 +82,12 @@ begin
  update academic_performance.academic_periods set status='archived' where id=p;
  if public.academic_assessment_get_toppers(p,11,null,910002,0,100)<>frozen then raise exception 'historical rank changed after promotion';end if;
  if (public.academic_assessment_get_period_analytics(p,null,null,null,null)->'summary'->>'total_results')::int<>4 then raise exception 'historical summary changed after promotion';end if;
+ history:=public.academic_assessment_get_student_timeline(910002,null,null,null,false,0,100);
+ if history->>'total_count'<>'1' or history->'records'->0->>'class_name'<>'2/11' or (history->'records'->0->>'score')::numeric<>100 then raise exception 'history not frozen or duplicated: %',history;end if;
+ if public.academic_assessment_get_student_timeline(910002,array['1/11'],array['fixture-core'],array['1/11'||chr(31)||'fixture-core'],false,0,100) is not null then raise exception 'historic scope leak';end if;
+ insert into academic_performance.academic_periods(academic_year_id,term_code,created_by) values(y,'second','fixture') returning id into other_period;
+ comparison:=public.academic_assessment_get_period_comparison(array[p,other_period],null,null,'11',null,null,null);
+ if (select (item->>'result_count')::int from jsonb_array_elements(comparison->'periods') item where item->>'id'=p::text)<>4 then raise exception 'comparison diverges from frozen report: %',comparison;end if;
  if has_function_privilege('authenticated','public.academic_assessment_seal_grade(uuid,integer,text,text)','execute') then raise exception 'seal permission leak';end if;
  if has_function_privilege('authenticated','public.academic_assessment_approve(uuid,text,text,text,text)','execute') or has_function_privilege('anon','public.academic_assessment_get_toppers(uuid,integer,text,bigint,integer,integer,bigint[])','execute') then raise exception 'unified permission leak';end if;
 end $$;

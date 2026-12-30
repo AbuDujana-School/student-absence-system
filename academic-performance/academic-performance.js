@@ -1964,13 +1964,13 @@ function renderPeriodComparison(data){
   ["academic_year_label","term_code","subject_name","class_name","student_count","pass_rate","average_normalized_score"]);
  $("periodComparisonResults").hidden=false;
 }
-async function loadPeriodComparison(){
+async function loadPeriodComparison(force=false){
  const periodA=$("comparisonPeriodA").value,periodB=$("comparisonPeriodB").value;
  if(!periodA||!periodB||periodA===periodB){$("periodComparisonStatus").textContent="اختر فترتين مختلفتين للمقارنة.";return;}
  const className=$("comparisonClass").value||null,key=[periodA,periodB].sort().join("|")+"|"+(className||"*");
  $("loadPeriodComparison").disabled=true;$("periodComparisonStatus").textContent="جارٍ إعداد المقارنة ضمن نطاق صلاحياتك…";
  try{
-  let comparison=periodComparisonCache.get(key);
+  let comparison=force?null:periodComparisonCache.get(key);
   if(!comparison){
    const data=await academicRequest("period_comparison",{period_ids:[periodA,periodB],class_name:className});
    comparison=data.comparison||{};periodComparisonCache.set(key,comparison);
@@ -2183,15 +2183,25 @@ function drawCertificateToCanvas(stu, rankLabel, dateText) {
 }
 function formatIsoDateAr(v){if(!v)return "";const p=String(v).split("-").map(Number);return new Date(p[0],p[1]-1,p[2]).toLocaleDateString("ar-OM",{day:"numeric",month:"long",year:"numeric"});}
 function rankWord(rank){return ({1:"المركز الأول",2:"المركز الثاني",3:"المركز الثالث",4:"المركز الرابع",5:"المركز الخامس",6:"المركز السادس",7:"المركز السابع",8:"المركز الثامن",9:"المركز التاسع",10:"المركز العاشر"})[Number(rank)]||("المركز "+count(Number(rank)||0));}
+function certificateClassLabel(value,grade){
+ const raw=String(value??"").trim();
+ const parts=raw.split(/[\/／]/).map(part=>part.trim()).filter(Boolean);
+ const gradeNumber=Number(grade),gradeText=String(gradeNumber);
+ if(parts.length===2&&Number.isFinite(gradeNumber)){
+  const gradeIndex=parts.findIndex(part=>Number(part)===gradeNumber);
+  if(gradeIndex>=0)return gradeText+"\\"+parts[1-gradeIndex];
+ }
+ return raw.replace(/[\/／]/g,"\\");
+}
 function renderCertificate(detail,row){
- const grade=Number($("topperGrade").value),rank=rankWord(row.originalRank)+($("topperClass")?.value?" على مستوى الشعبة":"");
+ const grade=Number($("topperGrade").value),rank=rankWord(row.originalRank)+($("topperClass")?.value?" على مستوى الشعبة":""),certificateClass=certificateClassLabel(detail.class_name,grade);
  $("cName").textContent=String(detail.student_name);
  const line=$("cGrade");line.replaceChildren(document.createTextNode("المقيد بالصف "+gradeLabel(grade)+" — الشعبة "));
- const classCode=document.createElement("bdi");classCode.dir="ltr";classCode.textContent=String(detail.class_name);line.append(classCode);
+ const classCode=document.createElement("bdi");classCode.dir="ltr";classCode.textContent=certificateClass;line.append(classCode);
  $("cRank").textContent=rank;$("cMedRank").textContent=rank;$("certMinistryTxt").textContent=state.certConfig.ministry;$("certSchoolTxt").textContent=state.certConfig.school;$("certPrincipalTxt").textContent=state.certConfig.principal;
  $("certificatePeriodLabel").textContent=gradeTopperPeriodLabel();const date=state.printDateISO?"تحريراً في "+formatIsoDateAr(state.printDateISO):"";$("cDate").textContent=date;$("cDate").hidden=!date;
  $("certificateRank").textContent=count(detail.rank);$("certificateStudentName").textContent=String(detail.student_name);
- $("certificateClassName").replaceChildren(document.createTextNode("الصف "+gradeLabel(grade)+" — "));const bdi=document.createElement("bdi");bdi.dir="ltr";bdi.textContent=String(detail.class_name);$("certificateClassName").append(bdi);
+ $("certificateClassName").replaceChildren(document.createTextNode("الصف "+gradeLabel(grade)+" — "));const bdi=document.createElement("bdi");bdi.dir="ltr";bdi.textContent=certificateClass;$("certificateClassName").append(bdi);
  $("certificateTotalScore").textContent=detail.total_score==null?"—":count(detail.total_score);$("certificateMaxScore").textContent=detail.max_total_score==null?"—":count(detail.max_total_score);$("certificatePercentage").textContent=detail.percentage==null?"—":Number(detail.percentage).toFixed(2)+"%";
  const tbody=$("certificateSubjects");tbody.replaceChildren();for(const [i,s] of (detail.subjects||[]).entries()){const tr=document.createElement("tr");tr.append(el("td","",count(i+1)),el("td","",s.subject_name||"—"),el("td","",s.score==null?"—":count(s.score)),el("td","",s.max_score==null?"—":count(s.max_score)),el("td","",s.grade_label||"—"));tbody.append(tr);}
  $("certificateFootnote").textContent="احتُسب المجموع من الدرجات النهائية للمواد والشعب المعتمدة فقط. لا تدخل النتائج الناقصة في الترتيب.";
@@ -2541,14 +2551,14 @@ async function exportExecutivePDF(){
  }
 }
 
-async function loadPeriodAnalytics(){
+async function loadPeriodAnalytics(force=false){
  const periodId=$("academicTerm").value;
  if(!periodId){$("periodAnalyticsStatus").textContent="اختر فترة دراسية أولاً.";return;}
  const className=$("analyticsClass").value||"",cacheKey=periodId+"|"+(className||"*");
  const current=()=>periodId===$("academicTerm").value&&className===($("analyticsClass").value||"");
  $("loadPeriodAnalytics").disabled=true;$("periodAnalyticsStatus").textContent="جارٍ تحليل النتائج المعتمدة ضمن نطاق صلاحياتك…";
  try{
-  let analytics=periodAnalyticsCache.get(cacheKey);
+  let analytics=force?null:periodAnalyticsCache.get(cacheKey);
   if(!analytics){
    const data=await academicRequest("period_analytics",{period_id:periodId,class_name:className||null});
    analytics=data.analytics||{};periodAnalyticsCache.set(cacheKey,analytics);
@@ -3261,14 +3271,14 @@ refreshImportsButton?.addEventListener("click",()=>void loadImports(true));
 $("loadAcademicAccess")?.addEventListener("click",()=>void loadAcademicAccess());
 $("addAcademicSubject")?.addEventListener("click",()=>void createAcademicSubject());
 $("syncSubjectsFromTimetable")?.addEventListener("click",()=>void syncSubjectsFromTimetable());
-$("loadPeriodAnalytics")?.addEventListener("click",()=>void loadPeriodAnalytics());
+$("loadPeriodAnalytics")?.addEventListener("click",()=>void loadPeriodAnalytics(true));
 $("loadGradeToppers")?.addEventListener("click",()=>void loadGradeToppers(false));
 $("loadMoreGradeToppers")?.addEventListener("click",()=>void loadGradeToppers(true));
 $("topperGrade")?.addEventListener("change",()=>{setupTopperScope(liveBootstrap);clearGradeToppers();});
 $("topperClass")?.addEventListener("change",clearGradeToppers);
 $("printTopperCertificate")?.addEventListener("click",printTopperCertificate);
 $("closeTopperCertificate")?.addEventListener("click",closeTopperCertificate);
-$("loadPeriodComparison")?.addEventListener("click",()=>void loadPeriodComparison());
+$("loadPeriodComparison")?.addEventListener("click",()=>void loadPeriodComparison(true));
 $("planScopeType")?.addEventListener("change",populatePlanScopeKeys);
 $("savePlanDraft")?.addEventListener("click",()=>void saveImprovementPlan());
 $("loadImprovementPlans")?.addEventListener("click",()=>void loadImprovementPlans(true));
@@ -3432,7 +3442,7 @@ async function refreshComponentArchive(){
     const reason=prompt("سبب سحب كشف "+label+" فقط ("+group.class_name+" / "+group.subject_name+"):");
     if(!reason||reason.trim().length<5||!confirm("إزالة هذا الكشف من النتائج النشطة؟ سيبقى ملف المصدر والدرجات وسبب السحب محفوظاً في سجل التدقيق."))return;
     componentLock(true);
-    try{await academicRequest("component_withdraw",{period_id:period,version_id:version.id,class_name:group.class_name,subject_id:group.subject_id,kind,reason:reason.trim()});await refreshComponentArchive();void loadSavedComponentResults();}
+    try{await academicRequest("component_withdraw",{period_id:period,version_id:version.id,class_name:group.class_name,subject_id:group.subject_id,kind,reason:reason.trim()});periodAnalyticsCache.clear();periodComparisonCache.clear();studentTimelineCache.clear();clearGradeToppers();await refreshComponentArchive();void loadSavedComponentResults();}
     catch(error){$("componentStatus").textContent=error.message;}finally{componentLock(false);}
    });row.append(withdraw);card.append(row);
   }
@@ -3920,7 +3930,7 @@ function setupAssessmentControls(data,canManage){
   const studentIds=approvalEnabled&&enrollment.value==="elective"?[...roster.querySelectorAll("input:checked")].map(x=>Number(x.value)):null;
   if(studentIds!==null&&(rosterClass!==cls||!studentIds.length)){output.textContent="حدد الطلاب المسجلين في المادة الاختيارية.";return;}
   const button=$("assessmentSavePolicy");button.disabled=true;resetReview();
-  try{await academicRequest("assessment_configure",{period_id:period,class_name:cls,subject_id:subject,mode,reason,...(approvalEnabled?{elective_capability:true,student_ids:studentIds}:{})});await refresh();}
+  try{await academicRequest("assessment_configure",{period_id:period,class_name:cls,subject_id:subject,mode,reason,...(approvalEnabled?{elective_capability:true,student_ids:studentIds}:{})});periodAnalyticsCache.clear();periodComparisonCache.clear();studentTimelineCache.clear();clearGradeToppers();await refresh();}
   catch(error){output.textContent=error.message;}finally{button.disabled=false;}
  };
  approve.onclick=async()=>{
