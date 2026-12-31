@@ -277,6 +277,18 @@ Deno.test("topper view and printing can be granted without schoolwide access or 
  assertEquals(caps.canIssueSubjectCertificates,false);
 });
 
+
+Deno.test("schoolwide academic read does not silently grant topper-list access",()=>{
+ const custom={type:"custom" as const,name:"مسؤول",isGeneralAdmin:false};
+ const scope=deriveAcademicScope(custom,{can_view:true,is_schoolwide_reader:true},[],["1/9"]);
+ const caps=deriveAcademicOutputCapabilities(custom,scope,{});
+ assertEquals(caps.canViewGradeToppers,false);
+ assertEquals(caps.canPrintGradeToppers,false);
+ const granted=deriveAcademicOutputCapabilities(custom,scope,{academicPerformanceGradeToppers:true});
+ assertEquals(granted.canViewGradeToppers,true);
+ assertEquals(granted.canPrintGradeToppers,false);
+});
+
 Deno.test("viewing school toppers does not implicitly allow printing their certificates",()=>{
  const principal={type:"teacher" as const,name:"معلم",isGeneralAdmin:false};
  const scope=deriveAcademicScope(principal,{can_view:true},
