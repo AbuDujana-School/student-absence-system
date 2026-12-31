@@ -248,6 +248,103 @@ revoke all on function public.academic_performance_get_request_context(bigint,te
 grant execute on function public.academic_performance_get_request_context(bigint,text,boolean,boolean) to service_role;
 
 
+
+-- The row-locked beneficiary update wrapper also protects the newly-separated
+-- first-teacher, schoolwide, print and certificate capabilities from delegated
+-- administrator changes, at the database boundary as well as the Edge Function.
+create or replace function public.admin_manage_beneficiary_academic_guarded(
+  p_action text,
+  p_principal_name text,
+  p_principal_role text,
+  p_permissions jsonb default null,
+  p_pin_hash text default null,
+  p_pin_salt text default null,
+  p_allow_academic_scope_change boolean default false
+) returns jsonb
+language plpgsql
+security definer
+set search_path=''
+as $$
+declare
+  v_existing_permissions jsonb;
+  v_existing_overrides jsonb;
+  v_next_overrides jsonb;
+  v_key text;
+  v_value jsonb;
+  v_keys text[]:=array[
+    'academicPerformance','academicPerformanceScope','academicPerformanceExtraScopes',
+    'academicPerformanceFirstTeacher','academicPerformanceSchoolwide',
+    'academicPerformanceReportsPrint','academicPerformanceGradeToppers',
+    'academicPerformanceGradeToppersPrint','academicPerformanceSubjectCertificates'
+  ];
+  v_has_academic_grant boolean:=false;
+begin
+  if p_action in ('update','delete') then
+    if p_action='update' and (p_permissions is null or jsonb_typeof(p_permissions)<>'object') then
+      raise exception 'A permissions object is required' using errcode='22023';
+    end if;
+
+    if not coalesce(p_allow_academic_scope_change,false) then
+      select coalesce(permissions,'{}'::jsonb)
+        into v_existing_permissions
+        from public.teachers
+       where name=p_principal_name and role=p_principal_role
+       for update;
+      if not found then raise exception 'Beneficiary not found' using errcode='P0002'; end if;
+
+      v_existing_overrides:=case
+        when jsonb_typeof(v_existing_permissions->'additionalAdminOverrides')='object'
+          then v_existing_permissions->'additionalAdminOverrides'
+        else '{}'::jsonb end;
+
+      if p_action='delete' then
+        foreach v_key in array v_keys loop
+          v_value:=v_existing_permissions->v_key;
+          if v_value is not null and v_value<>'false'::jsonb and v_value<>'null'::jsonb
+             and not (v_key='academicPerformanceScope' and v_value='"assigned"'::jsonb)
+             and not (v_key='academicPerformanceExtraScopes' and v_value='[]'::jsonb) then
+            v_has_academic_grant:=true;
+          end if;
+          v_value:=v_existing_overrides->v_key;
+          if v_value is not null and v_value<>'false'::jsonb and v_value<>'null'::jsonb
+             and not (v_key='academicPerformanceScope' and v_value='"assigned"'::jsonb)
+             and not (v_key='academicPerformanceExtraScopes' and v_value='[]'::jsonb) then
+            v_has_academic_grant:=true;
+          end if;
+        end loop;
+        if v_has_academic_grant then
+          raise exception 'Academic-performance access is managed by the General System Admin only'
+            using errcode='42501';
+        end if;
+      else
+        v_next_overrides:=case
+          when jsonb_typeof(p_permissions->'additionalAdminOverrides')='object'
+            then p_permissions->'additionalAdminOverrides'
+          else '{}'::jsonb end;
+        foreach v_key in array v_keys loop
+          if (v_existing_permissions->v_key) is distinct from (p_permissions->v_key)
+             or (v_existing_overrides->v_key) is distinct from (v_next_overrides->v_key) then
+            raise exception 'Academic-performance access is managed by the General System Admin only'
+              using errcode='42501';
+          end if;
+        end loop;
+      end if;
+    end if;
+  end if;
+
+  return public.admin_manage_beneficiary(
+    p_action,p_principal_name,p_principal_role,p_permissions,p_pin_hash,p_pin_salt
+  );
+end;
+$$;
+
+revoke all on function public.admin_manage_beneficiary_academic_guarded(
+  text,text,text,jsonb,text,text,boolean
+) from public,anon,authenticated;
+grant execute on function public.admin_manage_beneficiary_academic_guarded(
+  text,text,text,jsonb,text,text,boolean
+) to service_role;
+
 -- A first teacher is assigned to the teacher's existing department/category.
 -- The latest selection automatically replaces the previous first teacher in that
 -- department, while the unique index remains the final concurrency safeguard.
@@ -263,6 +360,8 @@ declare
   v_old public.teachers%rowtype;
   v_old_permissions jsonb;
   v_old_overrides jsonb;
+  v_first_teacher boolean := false;
+  v_schoolwide boolean := false;
 begin
   if new.role<>'teacher' then
     if coalesce((new.permissions->>'academicPerformanceFirstTeacher')::boolean,false)
@@ -282,6 +381,22 @@ begin
   v_category:=btrim(coalesce(new.permissions->>'category',''));
   if v_category='' then
     raise exception 'ACADEMIC_FIRST_TEACHER_SPECIALTY_REQUIRED';
+  end if;
+  v_first_teacher:=coalesce(
+    (new.permissions->>'academicPerformanceFirstTeacher')::boolean,
+    (new.permissions->'additionalAdminOverrides'->>'academicPerformanceFirstTeacher')::boolean,
+    false
+  );
+  v_schoolwide:=coalesce(
+    (new.permissions->>'academicPerformanceSchoolwide')::boolean,
+    (new.permissions->'additionalAdminOverrides'->>'academicPerformanceSchoolwide')::boolean,
+    false
+  );
+  if v_first_teacher and v_schoolwide then
+    raise exception 'ACADEMIC_FIRST_TEACHER_SCOPE_CONFLICT';
+  end if;
+  if position('فني' in v_category)>0 or position('إدار' in v_category)>0 or position('الادار' in v_category)>0 then
+    raise exception 'ACADEMIC_FIRST_TEACHER_CATEGORY_NOT_ELIGIBLE';
   end if;
 
   -- Serialize assignments by specialty. A later selection transfers the title
@@ -308,10 +423,12 @@ begin
   loop
     v_old_permissions:=coalesce(v_old.permissions,'{}'::jsonb);
     v_old_permissions:=jsonb_set(v_old_permissions,'{academicPerformanceFirstTeacher}','false'::jsonb,true);
+    v_old_permissions:=jsonb_set(v_old_permissions,'{academicPerformanceSchoolwide}','false'::jsonb,true);
     v_old_permissions:=jsonb_set(v_old_permissions,'{academicPerformanceScope}','"assigned"'::jsonb,true);
     if jsonb_typeof(v_old_permissions->'additionalAdminOverrides')='object' then
       v_old_overrides:=v_old_permissions->'additionalAdminOverrides';
       v_old_overrides:=jsonb_set(v_old_overrides,'{academicPerformanceFirstTeacher}','false'::jsonb,true);
+      v_old_overrides:=jsonb_set(v_old_overrides,'{academicPerformanceSchoolwide}','false'::jsonb,true);
       v_old_overrides:=jsonb_set(v_old_overrides,'{academicPerformanceScope}','"assigned"'::jsonb,true);
       v_old_permissions:=jsonb_set(v_old_permissions,'{additionalAdminOverrides}',v_old_overrides,true);
     end if;
