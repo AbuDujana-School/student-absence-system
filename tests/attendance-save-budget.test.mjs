@@ -36,6 +36,7 @@ function fixture({existing = null, records = {}, dirty = false, pending = false,
   for(const [from,to] of [
     ['function saCompetitionPanelIsVisible','let saCompetitionSetupInFlight'],
     ['function saRefreshCompetitionAfterRecordSave','let saCompetitionCutoffRefreshTimer'],
+    ['const ATTENDANCE_MARKS = Object.freeze','let attendanceRenderedSnapshot'],
     ['function setStudentStatus','function undoLastAttendanceChange']
   ]) {
     const a=source.indexOf(from),b=source.indexOf(to,a);assert.ok(a>=0&&b>a);
@@ -361,4 +362,17 @@ test('excused is excluded from administrative discipline alerts and notice types
   const alerts=source.slice(source.indexOf('function generateSmartAlerts()'),source.indexOf('/* ============ Duty Module'));
   assert.match(alerts,/\['absent','late','escape','outside'\]\.includes\(status\)/);
   assert.match(source,/{title:"سجلات الحضور",items:\["absent","late","escape","outside"\]}/);
+});
+
+test('one shared mark style keeps every existing selected and inactive button color identical', () => {
+  const {ctx}=fixture();
+  for (const [key,color] of Object.entries({
+    present:'bg-emerald-600',absent:'bg-black',late:'bg-orange-500',
+    escape:'bg-red-600',outside:'bg-purple-600',excused:'bg-sky-600'
+  })) {
+    assert.ok(ctx.attendanceStatusButtonClass(key,key).includes(color));
+    const inactive=ctx.attendanceStatusButtonClass(key,'unselected');
+    assert.ok(inactive.includes('bg-white dark:bg-slate-800'));
+    assert.equal(inactive.includes(color),false);
+  }
 });

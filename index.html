@@ -11634,6 +11634,18 @@ async function backToClasses() { if (attendanceDirty) { const ok = await showCon
 async function backToBehaviorClasses() { if (behaviorDirty) { const ok = await showConfirm('مغادرة؟', { danger: true }); if (!ok) return; } behaviorDirty = false; behaviorUndoStack = []; selectedBehaviorClass = null; document.getElementById('behaviorSessionView').classList.add('hidden'); document.getElementById('behaviorClassesView').classList.remove('hidden'); renderBehaviorClassesGrid(); }
 
 /* ============ Attendance Session ============ */
+const ATTENDANCE_MARKS = Object.freeze([
+    { key: 'present', label: 'حاضر 🟩', cls: 'bg-emerald-600 text-white border-emerald-600 shadow-md shadow-emerald-500/25' },
+    { key: 'absent', label: 'غائب ⬛', cls: 'bg-black text-white border-black shadow-md' },
+    { key: 'late', label: 'متأخر 🟧', cls: 'bg-orange-500 text-white border-orange-500 shadow-md shadow-orange-500/25' },
+    { key: 'escape', label: 'متسرب 🟥', cls: 'bg-red-600 text-white border-red-600 shadow-md shadow-red-500/25' },
+    { key: 'outside', label: 'خارج 🟪', cls: 'bg-purple-600 text-white border-purple-600 shadow-md shadow-purple-500/25' },
+    { key: 'excused', label: 'مستأذن 🟦', cls: 'bg-sky-600 text-white border-sky-600 shadow-md shadow-sky-500/25' }
+]);
+function attendanceStatusButtonClass(markKey, selectedStatus) {
+  const active = markKey === selectedStatus ? ATTENDANCE_MARKS.find(mark => mark.key === markKey) : null;
+  return `status-btn px-2 py-1.5 sm:px-3 sm:py-1.5 rounded-xl text-[10px] sm:text-xs font-bold border whitespace-nowrap ${active ? active.cls : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-400'}`;
+}
 let attendanceRenderedSnapshot = null;
 function attendanceSessionSnapshot(key) {
   return JSON.stringify([key, db.attendance[key] ?? null, db.students[selectedClass] || []]);
@@ -11666,14 +11678,7 @@ function loadSessionAttendance() {
   updateLiveStats();
   if (list.length === 0) { container.innerHTML = `<div class="text-center py-10 text-slate-400 text-xs font-bold">لا يوجد طلاب.</div>`; return; }
   
-  const btns = [
-    { key: 'present', label: 'حاضر 🟩', cls: 'bg-emerald-600 text-white border-emerald-600 shadow-md shadow-emerald-500/25' },
-    { key: 'absent', label: 'غائب ⬛', cls: 'bg-black text-white border-black shadow-md' },
-    { key: 'late', label: 'متأخر 🟧', cls: 'bg-orange-500 text-white border-orange-500 shadow-md shadow-orange-500/25' },
-    { key: 'escape', label: 'متسرب 🟥', cls: 'bg-red-600 text-white border-red-600 shadow-md shadow-red-500/25' },
-    { key: 'outside', label: 'خارج 🟪', cls: 'bg-purple-600 text-white border-purple-600 shadow-md shadow-purple-500/25' },
-    { key: 'excused', label: 'مستأذن 🟦', cls: 'bg-sky-600 text-white border-sky-600 shadow-md shadow-sky-500/25' }
-  ];
+
   
   list.forEach(student => {
     const cs = currentAttendanceRecord[student] || 'present';
@@ -11691,10 +11696,9 @@ function loadSessionAttendance() {
     const acts = document.createElement('div'); 
     acts.className = 'attendance-status-actions flex items-center gap-1 flex-nowrap overflow-x-auto custom-scrollbar w-full sm:w-auto';
     
-    btns.forEach(st => {
+    ATTENDANCE_MARKS.forEach(st => {
       const btn = document.createElement('button'); btn.type = 'button'; btn.dataset.status = st.key;
-      const a = cs === st.key;
-      btn.className = `status-btn px-2 py-1.5 sm:px-3 sm:py-1.5 rounded-xl text-[10px] sm:text-xs font-bold border whitespace-nowrap ${a ? st.cls : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-400'}`;
+      btn.className = attendanceStatusButtonClass(st.key, cs);
       const [label, emoji] = st.label.split(' ');
       btn.textContent = label;
       const icon = document.createElement('span'); icon.className = 'attendance-status-emoji'; icon.textContent = ' ' + emoji; icon.setAttribute('aria-hidden','true'); btn.appendChild(icon);
@@ -11708,12 +11712,11 @@ function loadSessionAttendance() {
 function setStudentStatus(student, status, skipUndo = false) {
   const prev = currentAttendanceRecord[student] || 'present';
   if (prev === status) return;
-  if (!skipUndo && prev !== status) { attendanceUndoStack.push({ student, prevStatus: prev }); if (attendanceUndoStack.length > 50) attendanceUndoStack.shift(); document.getElementById('undoAttendanceBtn').disabled = false; }
+  if (!skipUndo) { attendanceUndoStack.push({ student, prevStatus: prev }); if (attendanceUndoStack.length > 50) attendanceUndoStack.shift(); document.getElementById('undoAttendanceBtn').disabled = false; }
   currentAttendanceRecord[student] = status;
   const row = document.querySelector(`#studentsListContainer .student-row[data-student="${CSS.escape(student)}"]`);
   if (row) {
-    const cm = { present: 'bg-emerald-600 text-white border-emerald-600 shadow-md shadow-emerald-500/25', absent: 'bg-black text-white border-black shadow-md', late: 'bg-orange-500 text-white border-orange-500 shadow-md shadow-orange-500/25', escape: 'bg-red-600 text-white border-red-600 shadow-md shadow-red-500/25', outside: 'bg-purple-600 text-white border-purple-600 shadow-md shadow-purple-500/25', excused: 'bg-sky-600 text-white border-sky-600 shadow-md shadow-sky-500/25' };
-    row.querySelectorAll('.status-btn').forEach(b => { const a = b.dataset.status === status; b.className = `status-btn px-2 py-1.5 sm:px-3 sm:py-1.5 rounded-xl text-[10px] sm:text-xs font-bold border whitespace-nowrap ${a ? cm[status] : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-400'}`; });
+    row.querySelectorAll('.status-btn').forEach(b => { b.className = attendanceStatusButtonClass(b.dataset.status, status); });
   }
   attendanceDirty = true; updateLiveStats();
   document.getElementById('unsavedStatusIndicator').textContent = "⚠️ تغييرات غير محفوظة";
