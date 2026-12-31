@@ -49,6 +49,10 @@
         rows,
         assignedSubjects: Array.isArray(data?.assigned_subjects)
           ? [...new Set(data.assigned_subjects.map(value => String(value || "").trim()).filter(Boolean))]
+          : [],
+        teacherCategory: String(data?.teacher_category || "").trim(),
+        departmentSubjects: Array.isArray(data?.department_subjects)
+          ? [...new Set(data.department_subjects.map(value => String(value || "").trim()).filter(Boolean))]
           : []
       };
       cachedOptions.set(target, result);
@@ -99,6 +103,9 @@
     host.id = "academicPerformanceExtraScopeEditor";
     host.className = "mt-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/60 p-3 space-y-3";
     host.innerHTML = `
+      <details class="rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-950/60 p-3">
+       <summary class="cursor-pointer select-none text-xs font-black text-slate-700 dark:text-slate-100">تخصيص متقدم لنطاق الاطلاع (اختياري)</summary>
+       <div class="pt-3 space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <b class="text-xs font-black text-slate-800 dark:text-slate-100">إضافات يدوية لنطاق المعلم</b>
         <span data-count class="rounded-full bg-emerald-100 text-emerald-800 px-2 py-1 text-[10px] font-bold">0 إضافات</span>
@@ -109,19 +116,14 @@
         <input data-search type="search" autocomplete="off" placeholder="مثال: 1/9 أو اللغة العربية"
           class="mt-1.5 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-xs">
       </label>
-      <div data-leader-wrap class="rounded-lg border border-amber-200 dark:border-amber-900 p-2 space-y-1.5" hidden>
-        <label class="block text-[11px] font-bold text-slate-700 dark:text-slate-200">
-          المواد التي يشرف عليها المعلم الأول (تحديد صريح)
-          <select data-leader-subjects multiple size="4" class="mt-1.5 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-xs"></select>
-        </label>
-        <small class="text-[10px] leading-5 text-slate-500 dark:text-slate-400">تُتاح جميع الشعب الفعلية للمواد المختارة فقط، ولا تُستنتج مادة الإشراف تلقائيًا بعد حفظ هذا التحديد.</small>
-      </div>
       <div data-options class="max-h-56 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 p-2">
         <p class="text-[11px] text-slate-500 p-2">جارٍ تحميل الشعب والمواد من الجدول النشط…</p>
       </div>
       <p class="text-[10px] leading-5 text-slate-500 dark:text-slate-400">
         الإضافة تمنح قراءة زوج محدد من الشعبة والمادة فقط. لا تضيف مواد غير موجودة في الجدول النشط، ولا تمنح رفع نتائج أو تعديلها أو اعتمادها.
-      </p>`;
+      </p>
+       </div>
+      </details>`;
     const grid = scopeInput.closest(".grid");
     if (grid?.parentElement === section) grid.insertAdjacentElement("afterend", host);
     else section.appendChild(host);
@@ -140,8 +142,6 @@
     host.hidden = !entry?.checked || scope === "school_read";
     const hint = host.querySelector("[data-mode-hint]");
     if (!hint) return;
-    const leaderWrap = host.querySelector("[data-leader-wrap]");
-    if (leaderWrap) leaderWrap.hidden = !entry?.checked || scope !== "subject_wide";
     if (scope === "subject_wide") {
       hint.textContent = "نطاق المعلم الأول: اختر أولاً المواد التي يشرف عليها صراحةً؛ سيُتاح له الاطلاع على جميع شعب تلك المواد فقط في الصفوف 9–12. الإضافات أدناه تظل أزواجاً محددة.";
     } else {
@@ -168,10 +168,6 @@
       const selected = new Set(Array.isArray(permissions?.academicPerformanceExtraScopes)
         ? permissions.academicPerformanceExtraScopes.filter(value => typeof value === "string").map(encodeStoredPair).filter(Boolean) : []);
       list.querySelectorAll("[data-academic-pair]").forEach(input => { input.checked = selected.has(input.value); });
-      const leaderSelect=host.querySelector("[data-leader-subjects]");
-      const storedLeader=Array.isArray(permissions?.academicPerformanceLeaderSubjects)?permissions.academicPerformanceLeaderSubjects:
-        Array.isArray(permissions?.additionalAdminOverrides?.academicPerformanceLeaderSubjects)?permissions.additionalAdminOverrides.academicPerformanceLeaderSubjects:[];
-      if(leaderSelect)for(const option of leaderSelect.options)option.selected=storedLeader.includes(option.value);
       updateModeHint(host);
       updateCount(host);
       return;
@@ -183,18 +179,8 @@
       const optionData = await loadOptions(teacherName);
       if (host.dataset.targetName !== String(teacherName || "")) return;
       const rows = optionData.rows;
-      const storedLeaderSubjects = Array.isArray(permissions?.academicPerformanceLeaderSubjects)
-        ? permissions.academicPerformanceLeaderSubjects
-        : Array.isArray(permissions?.additionalAdminOverrides?.academicPerformanceLeaderSubjects)
-          ? permissions.additionalAdminOverrides.academicPerformanceLeaderSubjects : optionData.assignedSubjects;
-      const leaderSubjects = new Set(storedLeaderSubjects.map(value => String(value || "").trim()).filter(Boolean));
-      const leaderSelect = host.querySelector("[data-leader-subjects]");
-      const allSubjects = [...new Set(rows.map(row => row.subjectName))].sort((a,b)=>a.localeCompare(b,"ar"));
-      if (leaderSelect) {
-        leaderSelect.replaceChildren(...allSubjects.map(name => {
-          const item=document.createElement("option");item.value=name;item.textContent=name;item.selected=leaderSubjects.has(name);return item;
-        }));
-      }
+      host.dataset.teacherCategory=optionData.teacherCategory;
+      host.dataset.departmentSubjects=JSON.stringify(optionData.departmentSubjects);
       const selected = new Set(Array.isArray(permissions?.academicPerformanceExtraScopes)
         ? permissions.academicPerformanceExtraScopes.filter(value => typeof value === "string").map(encodeStoredPair).filter(Boolean) : []);
       if (!rows.length) {
@@ -230,11 +216,12 @@
   };
 
 
-  window.getAcademicBeneficiaryLeaderSubjects = function () {
+  window.getAcademicBeneficiaryDepartmentInfo = function () {
     const host=document.getElementById("academicPerformanceExtraScopeEditor");
     if(!host||host.dataset.ready!=="true")return null;
-    const select=host.querySelector("[data-leader-subjects]");
-    return select?Array.from(select.selectedOptions).map(option=>option.value):[];
+    let departmentSubjects=[];
+    try{departmentSubjects=JSON.parse(host.dataset.departmentSubjects||"[]");}catch(_){}
+    return {category:String(host.dataset.teacherCategory||""),subjects:Array.isArray(departmentSubjects)?departmentSubjects:[]};
   };
 
   window.getAcademicBeneficiaryExtraScopes = function () {
