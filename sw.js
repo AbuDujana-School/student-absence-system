@@ -3,7 +3,7 @@
 // 2026-12-15: remove the two legacy general reports; retain the five independent official print outputs.
 // 2026-12-29: persist daily signature approval failure stages in the isolated draft; clarify approval confirmation.
 // 2026-12-29: defer unseen dashboard activity monitor reads without caching results.
-const CACHE_NAME = 'abudujana-app-v433';
+const CACHE_NAME = 'abudujana-app-v434';
 const APP_SHELL = [
   './',
   './index.html',
