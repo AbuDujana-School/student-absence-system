@@ -15,18 +15,24 @@ Deno.test("sensitive school-table writes use app-session Edge handlers and never
   const upsert = section("async function robustUpsert(", "const APP_DATA_GATEWAY_READ_TABLES =");
   assert(upsert.includes("secureTeacherDirectoryUpsert(rows)"), "Teacher directory writes must use the verified beneficiary handlers");
   assert(upsert.includes("secureDutyReportWrite(rows.slice"), "Duty reports must use the session-protected report writer");
-  assert(upsert.includes("secureAdminPinWrite(rows[0].value)"), "Administrator PIN writes must use the dedicated server handler");
+  assert(upsert.includes("secureAdminPinSync(rows[0].value)"), "Admin PIN recovery sync must use the guarded server handler");
   assert(upsert.includes("appDataGatewayUpsert(table, chunk, onConflictCols)"), "Non-credential school records must keep the authenticated gateway");
   assert(!upsert.includes("sb.from("), "The generic school-table writer must never fall back to public REST");
 });
 
-Deno.test("sensitive write handlers bind each update to the authenticated current principal", () => {
-  const helper = section("async function appOwnTeacherPinWrite(", "async function shouldUseAppDataGatewayForTable(");
-  assert(helper.includes('action: "app_own_teacher_pin_write"'), "A teacher may change only their own verifier through the secure route");
-  assert(helper.includes('action: "app_admin_pin_write"'), "Administrator PIN replacement must be bound to the General Admin session");
-  assert(helper.includes('action: "app_duty_report_write"'), "Duty report synchronization must be session-protected");
-  assert(helper.includes("row.name !== activeUser?.name"), "A non-directory teacher session must not upload another account");
-  assert(helper.includes("hasFullAdministrativeAccess(activeUser)"), "Teacher directory changes require an administrative beneficiary permission");
+Deno.test("beneficiary, PIN rotation and duty-report writes bind to the authenticated principal", () => {
+  const beneficiary = section("async function secureTeacherDirectoryUpsert(", "async function secureAdminPinSync(");
+  assert(beneficiary.includes('action: current ? "admin_update_beneficiary" : "admin_create_beneficiary"'), "Teacher directory changes must use the guarded beneficiary actions");
+  assert(beneficiary.includes("hasFullAdministrativeAccess(activeUser)"), "Teacher directory changes require an administrative beneficiary permission");
+  assert(beneficiary.includes("fetchAllPaginated("), "Permission updates must merge server-owned role and scope fields");
+  assert(!beneficiary.includes("sb.from("), "Teacher credential updates must not use public REST");
+
+  const adminSync = section("async function secureAdminPinSync(", "async function secureDutyReportWrite(");
+  assert(adminSync.includes('action: "admin_pin_sync"'), "Only the non-overwriting bootstrap/recovery sync path may use admin_pin_sync");
+  assert(!adminSync.includes("sb.from("), "Administrator PIN sync must not use public REST");
+
+  const duty = section("async function secureDutyReportWrite(", "function shouldUseAppDataGatewayForTable(");
+  assert(duty.includes('action: "app_duty_report_write"'), "Duty report synchronization must be session-protected");
 });
 
 Deno.test("cloud writes are blocked until a complete cloud load succeeds", () => {
