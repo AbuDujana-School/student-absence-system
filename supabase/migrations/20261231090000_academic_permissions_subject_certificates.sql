@@ -503,11 +503,46 @@ begin
     return jsonb_build_object('status','subject_not_ready','class_name',p_class);
   end if;
 
-  select definition.value->>'label' into v_top_label
-    from jsonb_array_elements(coalesce(v_pair->'grading_scale'->'grade_definitions','[]'::jsonb)) definition(value)
-   where nullif(btrim(definition.value->>'label'),'') is not null
-     and coalesce(definition.value->>'min','') ~ '^-?[0-9]+([.][0-9]+)?$'
-   order by (definition.value->>'min')::numeric desc
+  -- The approved student snapshot already stores each score's grade label
+  -- calculated with the exact grade-scale snapshot used at class approval.
+  -- Select the label attached to the highest attained numeric score; do not
+  -- recompute a historical grade with a possibly changed current scale.
+  select subject.value->>'grade_label' into v_top_label
+    from jsonb_array_elements(coalesce(v_snapshot->'students','[]'::jsonb)) student(value)
+    cross join lateral jsonb_array_elements(coalesce(student.value->'subjects','[]'::jsonb)) subject(value)
+   where subject.value->>'subject_id'=p_subject::text
+     and coalesce(subject.value->>'score','') ~ '^-?[0-9]+([.][0-9]+)?
+
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'student_id',(student.value->>'student_id')::bigint,
+    'student_name',student.value->>'student_name',
+    'class_name',student.value->>'class_name',
+    'grade_label',subject.value->>'grade_label'
+  ) order by student.value->>'student_name',(student.value->>'student_id')::bigint),'[]'::jsonb)
+    into v_students
+    from jsonb_array_elements(coalesce(v_snapshot->'students','[]'::jsonb)) student(value)
+    cross join lateral jsonb_array_elements(coalesce(student.value->'subjects','[]'::jsonb)) subject(value)
+   where subject.value->>'subject_id'=p_subject::text
+     and subject.value->>'grade_label'=v_top_label
+     and nullif(subject.value->>'score','') is not null;
+
+  return jsonb_build_object(
+    'status','ready','approval_id',v_approval,'class_name',p_class,
+    'subject_name',v_pair->>'subject_name','subject_id',p_subject,
+    'top_grade_label',v_top_label,'students',v_students,
+    'eligible_count',jsonb_array_length(v_students)
+  );
+end;
+$$;
+
+revoke all on function public.academic_assessment_get_subject_merits(uuid,text,uuid) from public,anon,authenticated;
+grant execute on function public.academic_assessment_get_subject_merits(uuid,text,uuid) to service_role;
+
+commit;
+
+     and nullif(btrim(coalesce(subject.value->>'grade_label','')),'') is not null
+   order by (subject.value->>'score')::numeric desc,
+            (student.value->>'student_id')::bigint
    limit 1;
   if nullif(btrim(coalesce(v_top_label,'')),'') is null then
     return jsonb_build_object('status','grading_scale_unavailable','class_name',p_class);
