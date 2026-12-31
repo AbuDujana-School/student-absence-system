@@ -103,7 +103,8 @@ export function authorizeAppDataOperation(
 
   const overrides = isRecord(permissions.additionalAdminOverrides)
     ? permissions.additionalAdminOverrides : {};
-  const canManageDuty = isFullAdmin || permissions.dutyManagement === true ||
+  const canManageDuty = isFullAdmin || permissions.admin === true ||
+    permissions.dutyManagement === true ||
     (principal.type === "admin" && principal.adminScope === "additional" && overrides.dutyManagement === true);
 
   if (table === "school_settings") {
