@@ -149,6 +149,21 @@ Deno.test("Additional Admin marker cannot be combined with a generic admin flag 
   assertEquals(authorizeAppDataOperation(additional, "teachers", "write", { name: "Teacher B" }), false);
 });
 
+Deno.test("generic admin marker alone never grants delegated duty-manager access", () => {
+  const additionalAdmin = {
+    type: "admin" as const,
+    adminScope: "additional" as const,
+    name: "Additional Admin",
+    permissions: { admin: true, additionalAdmin: true },
+  };
+  assertEquals(authorizeAppDataOperation(
+    additionalAdmin, "school_settings", "write", { key: "duty_module", value: {} }
+  ), false);
+  assertEquals(authorizeAppDataOperation(
+    additionalAdmin, "duty_reports", "read", { id: "report-1", reported_by: "Other" }
+  ), false);
+});
+
 Deno.test("admin marker alone never grants additional-admin data access", () => {
   const additional = { type: "admin" as const, adminScope: "additional" as const, name: "Tester1", permissions: { admin: true, additionalAdmin: true } };
   assertEquals(authorizeAppDataOperation(additional, "students", "read", { class_name: "5/1" }, { allowedClasses: ["5/1"] }), false);
