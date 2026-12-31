@@ -241,14 +241,10 @@ test("notice class checklist supports multi-select and retains team target selec
 
 test("notice preview scans synthetic rows without issuing official notices", async ({ page }) => {
   const traffic = await openIsolatedApp(page);
-  const dates = await page.evaluate(() => {
-    const today = getOmanLocalDate();
-    const parts = today.split("-").map(Number);
-    const d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] - 2));
-    const from = [d.getUTCFullYear(), String(d.getUTCMonth() + 1).padStart(2, "0"), String(d.getUTCDate()).padStart(2, "0")].join("-");
-    return { today, from };
-  });
-  await page.evaluate(async ({ today, from }) => {
+  // Keep this synthetic preview fixture within one calendar year so the
+  // notice scanner creates one request even when CI runs across New Year's midnight.
+  const dates = { issueDate: "2026-12-31", from: "2026-12-29" };
+  await page.evaluate(async ({ issueDate, from }) => {
     saReportPermissions = {
       role: "admin", can_read_attendance: true, can_read_behavior: false,
       can_print_attendance: true, can_print_behavior: false, can_print_combined: true,
@@ -260,8 +256,8 @@ test("notice preview scans synthetic rows without issuing official notices", asy
     saOpenNoticeModal();
     document.getElementById("saNoticeThreshold").value = "2";
     document.getElementById("saNoticeFromDate").value = from;
-    document.getElementById("saNoticeToDate").value = today;
-    document.getElementById("saNoticeDate").value = today;
+    document.getElementById("saNoticeToDate").value = issueDate;
+    document.getElementById("saNoticeDate").value = issueDate;
     document.getElementById("saNoticeIssueMode").value = "test";
     const absent = document.querySelector('#saNoticeTypeFilters input[data-sa-notice-type="absent"]');
     if (!absent) throw new Error("Absent filter was not rendered for permitted synthetic scope");
