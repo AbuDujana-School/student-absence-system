@@ -140,7 +140,7 @@ export async function handleOwnTeacherPinWrite(
     .maybeSingle();
   if (updateError) return reply(500, { error: "تعذر حفظ رمز الدخول. لم يتم تأكيد التحديث." }, deps.headers);
   if (!updated) return reply(409, { error: "تغير سجل الحساب أثناء الحفظ؛ أعد تسجيل الدخول وحاول مجدداً." }, deps.headers);
-  return reply(200, { ok: true, name: principal.name });
+  return reply(200, { ok: true, name: principal.name }, deps.headers);
 }
 
 /** Only the canonical General System Administrator can replace the admin PIN verifier. */
@@ -166,7 +166,7 @@ export async function handleAdminPinWrite(
     value: { hash: String(body.hash).toLowerCase(), salt: String(body.salt).toLowerCase() },
   }, { onConflict: "key" });
   if (error) return reply(500, { error: "تعذر حفظ رمز مدير النظام. لم يتم تأكيد التحديث." }, deps.headers);
-  return reply(200, { ok: true });
+  return reply(200, { ok: true }, deps.headers);
 }
 
 /**
@@ -291,5 +291,5 @@ export async function handleDutyReportWrite(
     if (!updated) return reply(409, { error: "تمت مراجعة هذا التقرير من جلسة أخرى؛ حدّث السجلات قبل إعادة المحاولة." }, deps.headers);
     saved++;
   }
-  return reply(200, { ok: true, saved_count: saved });
+  return reply(200, { ok: true, saved_count: saved }, deps.headers);
 }
