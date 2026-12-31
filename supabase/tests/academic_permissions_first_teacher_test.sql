@@ -143,7 +143,7 @@ begin
   begin
     insert into public.teachers(id,name,role,permissions)
     values(991104,'__academic_non_teaching_first','teacher',
-      jsonb_build_object('category','فني','academicPerformanceFirstTeacher',true));
+      jsonb_build_object('category','فني','academicPerformance',true,'academicPerformanceFirstTeacher',true));
     raise exception 'non-teaching category unexpectedly accepted as first teacher';
   exception when others then
     if sqlerrm not in ('ACADEMIC_FIRST_TEACHER_CATEGORY_NOT_ELIGIBLE') then raise; end if;
