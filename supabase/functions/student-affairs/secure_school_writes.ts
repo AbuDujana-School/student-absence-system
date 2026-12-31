@@ -228,7 +228,7 @@ export async function handleDutyReportWrite(
         return reply(403, { error: "لا يمكنك تعديل حالة مراجعة تقرير المناوبة." }, deps.headers);
       }
     } else {
-      if (!submitter || row.reported_by !== principal.name ||
+      if (row.reported_by !== principal.name ||
           row.status !== "pending" || row.reviewed_by !== null || row.reviewed_at !== null) {
         return reply(403, { error: "إنشاء تقرير المناوبة مسموح للمبلّغ نفسه وبحالة انتظار فقط." }, deps.headers);
       }
@@ -239,7 +239,7 @@ export async function handleDutyReportWrite(
       if (classError) return reply(500, { error: "تعذر التحقق من الصف في تقرير المناوبة." }, deps.headers);
       if (!schoolClass) return reply(400, { error: "الصف المحدد غير موجود في دليل الصفوف الحالي." }, deps.headers);
     }
-    existingRows.push(existing ? (existingRows.length >= 0 ? parseDutyReport(existing) : null) : null);
+    existingRows.push(existing ? parseDutyReport(existing) : null);
   }
 
   let saved = 0;
