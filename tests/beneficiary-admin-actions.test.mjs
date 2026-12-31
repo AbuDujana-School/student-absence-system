@@ -261,6 +261,8 @@ test("academic reports, topper reading, topper printing, subject certificates an
  assert.match(academicPermissionMigration,/not_approved/);
  assert.match(academicPermissionMigration,/subject_not_ready/);
  assert.match(academicPermissionMigration,/v_certificate_scope:=public\.academic_performance_get_teacher_read_scope/);
+ assert.match(academicPermissionMigration,/p_include_certificate_scope boolean default false/);
+ assert.match(academicEdge,/p_include_certificate_scope:action==="bootstrap"\|\|action==="subject_merit_students"/);
  assert.match(academicPermissionMigration,/certificate_class_subjects/);
  assert.match(academicEdge,/certificateClassSubjects:string\[\]/);
  assert.match(academicEdge,/canIssueAcademicSubjectCertificateForPair\(principal,scope,principal\.permissions,className,subjectName,scope\.certificateClassSubjects\)/);
