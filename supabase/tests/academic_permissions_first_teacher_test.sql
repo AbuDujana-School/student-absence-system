@@ -65,15 +65,13 @@ begin
     raise exception 'first teacher did not receive all actual department class-subject pairs: %',v_scope;
   end if;
 
-  -- The designated first teacher receives the full actual department pair
-  -- scope for subject certificates, not merely their own personal timetable.
-  if jsonb_array_length(coalesce(v_scope->'certificate_class_subjects','[]'::jsonb))<>3
+  -- First-teacher analytics expand across the specialty, but subject certificates
+  -- remain restricted to the selected teacher's own active timetable assignments.
+  if jsonb_array_length(coalesce(v_scope->'certificate_class_subjects','[]'::jsonb))<>1
      or not (v_scope->'certificate_class_subjects' @> jsonb_build_array(
-       '1/9'||chr(31)||'fixture-arabic-department',
-       '2/9'||chr(31)||'fixture-arabic-department',
-       '1/10'||chr(31)||'fixture-arabic-department'
+       '1/9'||chr(31)||'fixture-arabic-department'
      )) then
-    raise exception 'first-teacher certificate scope did not expand to all specialty pairs: %',v_scope->'certificate_class_subjects';
+    raise exception 'first-teacher certificate scope exceeded personal timetable assignments: %',v_scope->'certificate_class_subjects';
   end if;
 
   -- Selecting another teacher in the same specialty automatically transfers
@@ -104,15 +102,19 @@ begin
   end if;
   -- The former first teacher's certificate scope falls back to their own
   -- personal timetable pairs after the designation is transferred.
-  v_context:=public.academic_performance_get_request_context(v_first_id,'__academic_first_teacher_a',false,false);
+  v_context:=public.academic_performance_get_request_context(v_first_id,'__academic_first_teacher_a',false,false,true);
   if jsonb_array_length(coalesce(v_context->'scope'->'certificate_class_subjects','[]'::jsonb))<>1
      or not (v_context->'scope'->'certificate_class_subjects' @> jsonb_build_array('1/9'||chr(31)||'fixture-arabic-department')) then
     raise exception 'former first teacher retained an expanded certificate scope: %',v_context->'scope'->'certificate_class_subjects';
   end if;
-  -- The newly designated first teacher receives the expanded certificate scope.
-  v_context:=public.academic_performance_get_request_context(v_second_id,'__academic_first_teacher_b',false,false);
-  if jsonb_array_length(coalesce(v_context->'scope'->'certificate_class_subjects','[]'::jsonb))<>3 then
-    raise exception 'new first teacher did not receive specialty certificate scope: %',v_context->'scope'->'certificate_class_subjects';
+  -- The newly designated first teacher also receives only their own live teaching pairs.
+  v_context:=public.academic_performance_get_request_context(v_second_id,'__academic_first_teacher_b',false,false,true);
+  if jsonb_array_length(coalesce(v_context->'scope'->'certificate_class_subjects','[]'::jsonb))<>2
+     or not (v_context->'scope'->'certificate_class_subjects' @> jsonb_build_array(
+       '2/9'||chr(31)||'fixture-arabic-department',
+       '1/10'||chr(31)||'fixture-arabic-department'
+     )) then
+    raise exception 'new first teacher certificate scope exceeded personal timetable assignments: %',v_context->'scope'->'certificate_class_subjects';
   end if;
 
   -- A technical teacher may still receive explicit school-wide read access,
