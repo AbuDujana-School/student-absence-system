@@ -1560,7 +1560,9 @@ async function handle(req: Request) {
           !Array.isArray(permissions.additionalAdminOverrides)
           ? permissions.additionalAdminOverrides as Record<string, unknown> : {};
         const requestedSchoolwide = permissions.academicPerformanceSchoolwide === true ||
-          academicOverrides.academicPerformanceSchoolwide === true;
+          academicOverrides.academicPerformanceSchoolwide === true ||
+          permissions.academicPerformanceScope === "school_read" ||
+          academicOverrides.academicPerformanceScope === "school_read";
         const requestedAcademicEntry = permissions.academicPerformance === true ||
           academicOverrides.academicPerformance === true;
         if ((requestedFirstTeacher || requestedSchoolwide) && !requestedAcademicEntry) {
