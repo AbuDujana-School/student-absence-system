@@ -222,7 +222,7 @@ export function deriveAcademicOutputCapabilities(
   return {
     canPrintReports:general||enabled("academicPerformanceReportsPrint"),
     canViewGradeToppers:general||scope.isSchoolwideReader||enabled("academicPerformanceGradeToppers"),
-    canPrintGradeToppers:general||enabled("academicPerformanceGradeToppers"),
+    canPrintGradeToppers:general||enabled("academicPerformanceGradeToppersPrint"),
     canIssueSubjectCertificates:general||
       (principal.type==="teacher"&&scope.canView&&enabled("academicPerformanceSubjectCertificates")),
   };
