@@ -2212,10 +2212,30 @@ function drawCertificateToCanvas(stu, rankLabel, dateText, awardPrefix='وذلك
   const mx=W/2,my=sy(1018),ribGrad=ctx.createLinearGradient(mx-80,my+40,mx+80,my+165);ribGrad.addColorStop(0,'#E7C97E');ribGrad.addColorStop(.5,'#C89E4A');ribGrad.addColorStop(1,'#F5E5B8');ctx.fillStyle=ribGrad;
   ctx.beginPath();ctx.moveTo(mx-42,my+52);ctx.lineTo(mx-4,my+66);ctx.lineTo(mx-58,my+158);ctx.lineTo(mx-72,my+132);ctx.lineTo(mx-102,my+142);ctx.closePath();ctx.fill();
   ctx.beginPath();ctx.moveTo(mx+42,my+52);ctx.lineTo(mx+4,my+66);ctx.lineTo(mx+58,my+158);ctx.lineTo(mx+72,my+132);ctx.lineTo(mx+102,my+142);ctx.closePath();ctx.fill();
+  // Omani flag-coloured silk ribbons behind the khanjar medal.
+  ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+  ctx.lineWidth=10;ctx.strokeStyle='#B63836';ctx.beginPath();ctx.moveTo(mx-82,my+63);ctx.bezierCurveTo(mx-43,my+39,mx-19,my+51,mx+4,my+65);ctx.bezierCurveTo(mx+30,my+81,mx+57,my+73,mx+83,my+53);ctx.stroke();
+  ctx.lineWidth=9;ctx.strokeStyle='#FFFDF5';ctx.beginPath();ctx.moveTo(mx-82,my+75);ctx.bezierCurveTo(mx-43,my+51,mx-17,my+63,mx+6,my+77);ctx.bezierCurveTo(mx+31,my+92,mx+57,my+85,mx+83,my+65);ctx.stroke();
+  ctx.lineWidth=10;ctx.strokeStyle='#0B785B';ctx.beginPath();ctx.moveTo(mx-80,my+87);ctx.bezierCurveTo(mx-42,my+66,mx-16,my+76,mx+8,my+89);ctx.bezierCurveTo(mx+32,my+103,mx+58,my+96,mx+81,my+77);ctx.stroke();
+  ctx.restore();
   const rimG=ctx.createLinearGradient(mx-90,my-90,mx+90,my+90);rimG.addColorStop(0,'#FFF0BF');rimG.addColorStop(.3,'#BE923E');rimG.addColorStop(.6,'#F2D78E');rimG.addColorStop(1,'#9A7025');ctx.fillStyle=rimG;ctx.strokeStyle='#9A7025';ctx.lineWidth=3;ctx.beginPath();ctx.arc(mx,my,92,0,Math.PI*2);ctx.fill();ctx.stroke();
   const faceG=ctx.createRadialGradient(mx,my,6,mx,my,78);faceG.addColorStop(0,'#FBE8B0');faceG.addColorStop(.5,'#D2A34A');faceG.addColorStop(1,'#9D7227');ctx.fillStyle=faceG;ctx.strokeStyle='#F6E4B0';ctx.lineWidth=2.6;ctx.beginPath();ctx.arc(mx,my,78,0,Math.PI*2);ctx.fill();ctx.stroke();
   ctx.strokeStyle='#855E1E';ctx.lineWidth=2;ctx.beginPath();ctx.arc(mx,my,64,0,Math.PI*2);ctx.stroke();
-  ctx.fillStyle='#3D270E';ctx.font='800 28px "Tajawal", sans-serif';ctx.fillText('المجيدون',mx,my-10);ctx.fillStyle='#2A1B0A';fitTextFont(ctx,rankLabel,20,13,114,sz=>`700 ${sz}px "Tajawal", sans-serif`);ctx.fillText(rankLabel,mx,my+24);
+  // Stylised Omani khanjar: curved hilt, collar and tapered blade.
+  ctx.save();ctx.lineJoin='round';ctx.lineCap='round';
+  const daggerGold=ctx.createLinearGradient(mx-24,my-38,mx+22,my+48);
+  daggerGold.addColorStop(0,'#FFF1BD');daggerGold.addColorStop(.38,'#D9B45E');daggerGold.addColorStop(.72,'#9A6B20');daggerGold.addColorStop(1,'#F5D98D');
+  ctx.fillStyle=daggerGold;ctx.strokeStyle='#704A17';ctx.lineWidth=2.4;
+  ctx.beginPath();ctx.moveTo(mx-23,my-31);ctx.quadraticCurveTo(mx,my-48,mx+23,my-31);
+  ctx.lineTo(mx+17,my-20);ctx.quadraticCurveTo(mx,my-10,mx-17,my-20);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.beginPath();ctx.moveTo(mx-13,my-21);ctx.lineTo(mx-11,my-8);ctx.quadraticCurveTo(mx,my+1,mx+11,my-8);ctx.lineTo(mx+13,my-21);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.beginPath();ctx.moveTo(mx-10,my-7);ctx.lineTo(mx-11,my+8);ctx.quadraticCurveTo(mx-18,my+24,mx-3,my+47);
+  ctx.quadraticCurveTo(mx+7,my+58,mx+15,my+38);ctx.lineTo(mx+8,my+8);ctx.lineTo(mx+10,my-7);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.strokeStyle='rgba(255,244,207,.88)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(mx-3,my-31);ctx.quadraticCurveTo(mx,my-35,mx+12,my-30);ctx.stroke();
+  ctx.fillStyle='#0D6B57';ctx.strokeStyle='#F5D994';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(mx,my-38,4,0,Math.PI*2);ctx.fill();ctx.stroke();
+  ctx.restore();
+  ctx.fillStyle='#F5DE9A';fitTextFont(ctx,'المجيدون',17,12,116,sz=>'800 '+sz+'px "Tajawal", sans-serif');ctx.fillText('المجيدون',mx,my+57);
+  ctx.fillStyle='#FFF5D8';fitTextFont(ctx,rankLabel,12,8,116,sz=>'700 '+sz+'px "Tajawal", sans-serif');ctx.fillText(rankLabel,mx,my+71);
   return canvas;
 }
 function formatIsoDateAr(v){if(!v)return "";const p=String(v).split("-").map(Number);return new Date(p[0],p[1]-1,p[2]).toLocaleDateString("ar-OM",{day:"numeric",month:"long",year:"numeric"});}
