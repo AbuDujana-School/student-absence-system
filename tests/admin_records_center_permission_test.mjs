@@ -733,7 +733,7 @@ test("saving a behavior session immediately refreshes the visible School Day Pul
   const end = html.indexOf("\nfunction filterStudentList", start);
   assert.ok(start >= 0 && end > start, "Could not locate the behavior save routine");
   const save = html.slice(start, end);
-  assert.match(save, /const success = await saveSystemDataToCloud\(\);\s*if \(typeof window\.refreshSchoolDayPulse === 'function'\) window\.refreshSchoolDayPulse\(\);/);
+  assert.match(save, /const success = await saveSystemDataToCloud\(\);\s*if \(!sameOwner\(\)\) return;\s*if \(typeof window\.refreshSchoolDayPulse === 'function'\) window\.refreshSchoolDayPulse\(\);/);
 });
 
 test("executive center opens on School Day Pulse with persistent permission-aware top navigation", () => {

@@ -8939,6 +8939,7 @@ function refreshCloudDependentViews() {
       if (isGeneralAdminUser(activeUser) || activeUser.permissions?.users) renderCustomUsersList();
     }
     refreshCleanAttendanceSession();
+    refreshCleanBehaviorSession();
     if (!document.getElementById('classesView')?.classList.contains('hidden')) renderClassesGrid();
     if (!document.getElementById('behaviorClassesView')?.classList.contains('hidden')) renderBehaviorClassesGrid();
     refreshDutyDashboardCard();
@@ -10378,16 +10379,17 @@ function clearSyncedDirtyFlag(kind, uploadedSnapshot) {
 }
 
 function captureCloudUploadSnapshot(sourceDb, syncDirty) {
-  const attendanceKeys = syncDirty.attendance || [];
+  const recordKinds = ['attendance', 'behaviors'];
+  const hasRecords = recordKinds.some(kind => (syncDirty[kind] || []).length);
   const hasOtherDirty = Object.entries(syncDirty).some(([kind, value]) =>
-    kind !== 'attendance' && (Array.isArray(value) ? value.length > 0 : !!value));
-  if (!attendanceKeys.length || hasOtherDirty) return cloneOfflineValue(sourceDb);
-  // The durable full offline snapshot is still written before upload. Only the
-  // separate immutable upload intent can be narrowed to explicitly dirty rows.
-  const attendance = Object.fromEntries(attendanceKeys.filter(key =>
-    Object.prototype.hasOwnProperty.call(sourceDb.attendance || {}, key)
-  ).map(key => [key, sourceDb.attendance[key]]));
-  return cloneOfflineValue({ attendance });
+    !recordKinds.includes(kind) && (Array.isArray(value) ? value.length > 0 : !!value));
+  if (!hasRecords || hasOtherDirty) return cloneOfflineValue(sourceDb);
+  // Keep the durable offline snapshot complete; only the immutable upload intent
+  // contains explicitly dirty record rows, including mixed attendance/behavior saves.
+  return cloneOfflineValue(Object.fromEntries(recordKinds.filter(kind => (syncDirty[kind] || []).length)
+    .map(kind => [kind, Object.fromEntries(syncDirty[kind].filter(key =>
+      Object.prototype.hasOwnProperty.call(sourceDb[kind] || {}, key)
+    ).map(key => [key, sourceDb[kind][key]]))])));
 }
 
 async function saveSystemDataToCloud(options = {}) {
@@ -10589,6 +10591,7 @@ function doForceSync() {
       try {
         if (isAdminAuthorized()) { if (isGeneralAdminUser(activeUser) || activeUser.permissions?.teachers) { renderTeachersList(); renderSubjectDutyDays(); } if (isGeneralAdminUser(activeUser) || activeUser.permissions?.users) renderCustomUsersList(); }
         if (!document.getElementById('classesView')?.classList.contains('hidden')) renderClassesGrid();
+        refreshCleanBehaviorSession();
         if (!document.getElementById('behaviorClassesView')?.classList.contains('hidden')) renderBehaviorClassesGrid();
         refreshDutyDashboardCard();
       } catch(e) { console.error(e); }
@@ -12232,22 +12235,7 @@ function normalizeBehaviorRecord(record){
   const types=getBehaviorTypesFromRecord(record);
   return {types,type:types[0]||"normal",note:String(record&&typeof record==="object"?record.note||"":"")};
 }
-function loadSessionBehavior() {
-  const period = document.getElementById('behaviorPeriodSelect').value;
-  const today = getOmanLocalDate();
-  const key = `${today}_${selectedBehaviorClass}_p${period}`;
-  if (!db.behaviors) db.behaviors = {};
-  const sd = db.behaviors[key] || { teacher: activeUser?.name || 'معلم', records: {} };
-  currentBehaviorRecord = sd.records ? JSON.parse(JSON.stringify(sd.records)) : {};
-  Object.keys(currentBehaviorRecord).forEach(student=>{currentBehaviorRecord[student]=normalizeBehaviorRecord(currentBehaviorRecord[student]);});
-  behaviorDirty = false; behaviorUndoStack = [];
-  const tl = escapeHtml(sd.teacher || 'معلم');
-  document.getElementById('behaviorSessionDateStatus').innerHTML = sd.timestamp ? `التاريخ: <span class="text-teal-700 font-bold">${today}</span> | الحصة ${period} | بواسطة: <span class="font-bold">${tl}</span>` : `التاريخ: <span class="text-teal-700 font-bold">${today}</span> | الحصة ${period} | <span class="text-amber-600">لم يتم الرصد</span>`;
-  const list = arabicSort(db.students[selectedBehaviorClass] || []);
-  const container = document.getElementById('behaviorStudentsListContainer'); container.innerHTML = '';
-  document.getElementById('behaviorStudentsCount').textContent = `إجمالي: ${list.length}`;
-  if (list.length === 0) { container.innerHTML = `<div class="text-center py-10 text-slate-400 text-xs font-bold">لا يوجد طلاب.</div>`; return; }
-  const btns = [
+const BEHAVIOR_MARKS = Object.freeze([
     { key: 'normal', label: 'منضبط 🟢', cls: 'bg-emerald-600 text-white border-emerald-600 shadow-md shadow-emerald-500/25' },
     { key: 'eating', label: 'الأكل 🍔', cls: 'bg-amber-500 text-white border-amber-500 shadow-md' },
     { key: 'talking', label: 'كلام 🗣️', cls: 'bg-orange-500 text-white border-orange-500 shadow-md' },
@@ -12256,7 +12244,53 @@ function loadSessionBehavior() {
     { key: 'sleeping', label: 'نوم 💤', cls: 'bg-indigo-600 text-white border-indigo-600 shadow-md' },
     { key: 'homework', label: 'واجب 📚', cls: 'bg-blue-600 text-white border-blue-600 shadow-md' },
     { key: 'other', label: 'أخرى ⚠️', cls: 'bg-rose-700 text-white border-rose-700 shadow-md' }
-  ];
+  ]);
+function behaviorStatusButtonClass(key, selected) {
+  const active = key === 'normal' ? !selected.size : selected.has(key);
+  const mark = BEHAVIOR_MARKS.find(item => item.key === key);
+  return `status-btn px-2 py-1.5 sm:px-2.5 sm:py-1.5 rounded-xl text-[10px] sm:text-xs font-bold border whitespace-nowrap ${active && mark ? mark.cls : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-400'}`;
+}
+let behaviorRenderedSnapshot = null;
+function behaviorSessionSnapshot(key) {
+  return JSON.stringify([key, db.behaviors?.[key] ?? null, db.students[selectedBehaviorClass] || []]);
+}
+function refreshCleanBehaviorSession() {
+  if (!activeUser || !selectedBehaviorClass || behaviorDirty || cloudSaveInProgress ||
+      hasPendingOfflineRecordChanges() || document.getElementById('saveBehaviorSessionBtn')?.disabled ||
+      document.getElementById('behaviorSessionView')?.classList.contains('hidden') !== false) return;
+  const period = document.getElementById('behaviorPeriodSelect')?.value;
+  if (!period) return;
+  const key = `${getOmanLocalDate()}_${selectedBehaviorClass}_p${period}`;
+  if (behaviorSessionSnapshot(key) === behaviorRenderedSnapshot) return;
+  loadSessionBehavior();
+  filterStudentList('behaviorStudentsListContainer');
+  document.getElementById('unsavedBehaviorStatusIndicator').textContent = db.behaviors?.[key]?.timestamp ? "تم التحديث" : "جاهز للحفظ";
+}
+// Postgres JSONB may return object keys in a different order from the local
+// draft. Compare maps without depending on insertion order; arrays remain ordered.
+function behaviorRecordsEqual(left, right) {
+  const canonical = value => Array.isArray(value) ? value.map(canonical) :
+    value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])])) : value;
+  return syncValuesEqual(canonical(left || {}), canonical(right || {}));
+}
+function snapshotBehaviorRecords(records) {
+  return Object.fromEntries(Object.entries(records || {}).map(([student, record]) => [student, normalizeBehaviorRecord(record)]));
+}
+function loadSessionBehavior() {
+  const period = document.getElementById('behaviorPeriodSelect').value;
+  const today = getOmanLocalDate();
+  const key = `${today}_${selectedBehaviorClass}_p${period}`;
+  if (!db.behaviors) db.behaviors = {};
+  const sd = db.behaviors[key] || { teacher: activeUser?.name || 'معلم', records: {} };
+  behaviorRenderedSnapshot = behaviorSessionSnapshot(key);
+  currentBehaviorRecord = Object.assign(Object.create(null), snapshotBehaviorRecords(sd.records));
+  behaviorDirty = false; behaviorUndoStack = [];
+  const tl = escapeHtml(sd.teacher || 'معلم');
+  document.getElementById('behaviorSessionDateStatus').innerHTML = sd.timestamp ? `التاريخ: <span class="text-teal-700 font-bold">${today}</span> | الحصة ${period} | بواسطة: <span class="font-bold">${tl}</span>` : `التاريخ: <span class="text-teal-700 font-bold">${today}</span> | الحصة ${period} | <span class="text-amber-600">لم يتم الرصد</span>`;
+  const list = arabicSort(db.students[selectedBehaviorClass] || []);
+  const container = document.getElementById('behaviorStudentsListContainer'); container.innerHTML = '';
+  document.getElementById('behaviorStudentsCount').textContent = `إجمالي: ${list.length}`;
+  if (list.length === 0) { container.innerHTML = `<div class="text-center py-10 text-slate-400 text-xs font-bold">لا يوجد طلاب.</div>`; return; }
   list.forEach(student => {
     if (!currentBehaviorRecord[student]) currentBehaviorRecord[student] = { types: [], type: 'normal', note: '' };
     currentBehaviorRecord[student] = normalizeBehaviorRecord(currentBehaviorRecord[student]);
@@ -12274,10 +12308,9 @@ function loadSessionBehavior() {
     </div>`;
     
     const acts = document.createElement('div'); acts.className = 'flex flex-wrap items-center gap-1 sm:gap-1.5';
-    btns.forEach(beh => {
+    BEHAVIOR_MARKS.forEach(beh => {
       const btn = document.createElement('button'); btn.type = 'button'; btn.dataset.behavior = beh.key;
-      const a = beh.key === 'normal' ? selectedTypes.size === 0 : selectedTypes.has(beh.key);
-      btn.className = `status-btn px-2 py-1.5 sm:px-2.5 sm:py-1.5 rounded-xl text-[10px] sm:text-xs font-bold border whitespace-nowrap ${a ? beh.cls : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-400'}`;
+      btn.className = behaviorStatusButtonClass(beh.key, selectedTypes);
       btn.textContent = beh.label; btn.onclick = () => setStudentBehaviorType(student, beh.key);
       acts.appendChild(btn);
     });
@@ -12290,35 +12323,70 @@ function loadSessionBehavior() {
   document.getElementById('undoBehaviorBtn').disabled = true;
 }
 function setStudentBehaviorType(student,type,skipUndo=false){
+  if (!Object.prototype.hasOwnProperty.call(currentBehaviorRecord, student) || !BEHAVIOR_MARKS.some(mark=>mark.key===type)) return;
   const current=normalizeBehaviorRecord(currentBehaviorRecord[student]),previous={types:[...current.types],note:current.note};
   const next=type==="normal"?[]:current.types.includes(type)?current.types.filter(x=>x!==type):[...current.types,type];
-  if(!skipUndo&&JSON.stringify(previous.types)!==JSON.stringify(next)){behaviorUndoStack.push({student,previous});if(behaviorUndoStack.length>50)behaviorUndoStack.shift();document.getElementById('undoBehaviorBtn').disabled=false;}
+  if(syncValuesEqual(previous.types,next))return;
+  if(!skipUndo){behaviorUndoStack.push({student,previous});if(behaviorUndoStack.length>50)behaviorUndoStack.shift();document.getElementById('undoBehaviorBtn').disabled=false;}
   currentBehaviorRecord[student]={types:next,type:next[0]||"normal",note:current.note};
   const row=document.querySelector(`#behaviorStudentsListContainer .student-row[data-student="${CSS.escape(student)}"]`);
-  if(row){const cm={normal:'bg-emerald-600 text-white border-emerald-600 shadow-md shadow-emerald-500/25',eating:'bg-amber-500 text-white border-amber-500 shadow-md',talking:'bg-orange-500 text-white border-orange-500 shadow-md',tools:'bg-yellow-600 text-white border-yellow-600 shadow-md',chaos:'bg-red-500 text-white border-red-500 shadow-md shadow-red-500/25',sleeping:'bg-indigo-600 text-white border-indigo-600 shadow-md',homework:'bg-blue-600 text-white border-blue-600 shadow-md',other:'bg-rose-700 text-white border-rose-700 shadow-md'},selected=new Set(next);
-    row.querySelectorAll('.status-btn').forEach(b=>{const key=b.dataset.behavior,active=key==="normal"?!selected.size:selected.has(key);b.className=`status-btn px-2 py-1.5 sm:px-2.5 sm:py-1.5 rounded-xl text-[10px] sm:text-xs font-bold border whitespace-nowrap ${active?cm[key]:'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-400'}`;});
+  if(row){const selected=new Set(next);
+    row.querySelectorAll('.status-btn').forEach(b=>{b.className=behaviorStatusButtonClass(b.dataset.behavior,selected);});
     const wrap=row.querySelector('.behavior-note-wrapper');if(wrap)wrap.classList.toggle('hidden',!selected.has('other'));
   }
   behaviorDirty=true;document.getElementById('unsavedBehaviorStatusIndicator').textContent="⚠️ تغييرات غير محفوظة";
 }
-function undoLastBehaviorChange(){const item=behaviorUndoStack.pop();if(!item)return;const prev=item.previous||{types:item.prevType&&item.prevType!=="normal"?[item.prevType]:[],note:""};currentBehaviorRecord[item.student]={types:[...prev.types],type:prev.types[0]||"normal",note:prev.note||""};const row=document.querySelector(`#behaviorStudentsListContainer .student-row[data-student="${CSS.escape(item.student)}"]`);if(row){const cm={normal:'bg-emerald-600 text-white border-emerald-600 shadow-md shadow-emerald-500/25',eating:'bg-amber-500 text-white border-amber-500 shadow-md',talking:'bg-orange-500 text-white border-orange-500 shadow-md',tools:'bg-yellow-600 text-white border-yellow-600 shadow-md',chaos:'bg-red-500 text-white border-red-500 shadow-md shadow-red-500/25',sleeping:'bg-indigo-600 text-white border-indigo-600 shadow-md',homework:'bg-blue-600 text-white border-blue-600 shadow-md',other:'bg-rose-700 text-white border-rose-700 shadow-md'},selected=new Set(prev.types);row.querySelectorAll('.status-btn').forEach(b=>{const key=b.dataset.behavior,active=key==="normal"?!selected.size:selected.has(key);b.className=`status-btn px-2 py-1.5 sm:px-2.5 sm:py-1.5 rounded-xl text-[10px] sm:text-xs font-bold border whitespace-nowrap ${active?cm[key]:'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-400'}`;});const wrap=row.querySelector('.behavior-note-wrapper');if(wrap)wrap.classList.toggle('hidden',!selected.has('other'));const input=wrap?.querySelector('input');if(input)input.value=prev.note||"";}behaviorDirty=true;document.getElementById('unsavedBehaviorStatusIndicator').textContent="⚠️ تغييرات غير محفوظة";if(!behaviorUndoStack.length)document.getElementById('undoBehaviorBtn').disabled=true;}
-function updateBehaviorNoteFromInput(input){const student=input.dataset.student;if(!student)return;const current=normalizeBehaviorRecord(currentBehaviorRecord[student]);current.note=input.value;if(!current.types.includes("other"))current.types.push("other");currentBehaviorRecord[student]={...current,type:current.types[0]||"normal"};behaviorDirty=true;document.getElementById('unsavedBehaviorStatusIndicator').textContent="⚠️ تغييرات غير محفوظة";}
+function undoLastBehaviorChange(){const item=behaviorUndoStack.pop();if(!item)return;const prev=item.previous||{types:item.prevType&&item.prevType!=="normal"?[item.prevType]:[],note:""};currentBehaviorRecord[item.student]={types:[...prev.types],type:prev.types[0]||"normal",note:prev.note||""};const row=document.querySelector(`#behaviorStudentsListContainer .student-row[data-student="${CSS.escape(item.student)}"]`);if(row){const selected=new Set(prev.types);row.querySelectorAll('.status-btn').forEach(b=>{b.className=behaviorStatusButtonClass(b.dataset.behavior,selected);});const wrap=row.querySelector('.behavior-note-wrapper');if(wrap)wrap.classList.toggle('hidden',!selected.has('other'));const input=wrap?.querySelector('input');if(input)input.value=prev.note||"";}behaviorDirty=true;document.getElementById('unsavedBehaviorStatusIndicator').textContent="⚠️ تغييرات غير محفوظة";if(!behaviorUndoStack.length)document.getElementById('undoBehaviorBtn').disabled=true;}
+function updateBehaviorNoteFromInput(input){const student=input.dataset.student;if(!student||!Object.prototype.hasOwnProperty.call(currentBehaviorRecord,student))return;const current=normalizeBehaviorRecord(currentBehaviorRecord[student]);if(current.note===input.value&&current.types.includes("other"))return;current.note=input.value;if(!current.types.includes("other"))current.types.push("other");currentBehaviorRecord[student]={...current,type:current.types[0]||"normal"};behaviorDirty=true;document.getElementById('unsavedBehaviorStatusIndicator').textContent="⚠️ تغييرات غير محفوظة";}
 async function saveBehaviorSession() {
-  if (!selectedBehaviorClass || !activeUser) return;
+  if (!selectedBehaviorClass || !activeUser || !canAccessBehavior()) return;
   if ((db.students[selectedBehaviorClass] || []).length === 0) { showToast('لا يوجد طلاب.', 'error'); return; }
   const b = document.getElementById('saveBehaviorSessionBtn'); if (b.disabled) return;
   b.disabled = true; b.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> جاري الحفظ...`;
   try {
     const period = document.getElementById('behaviorPeriodSelect').value;
-    const today = getOmanLocalDate();
-    const key = `${today}_${selectedBehaviorClass}_p${period}`;
+    const today = getOmanLocalDate(), targetClass = selectedBehaviorClass, targetUser = activeUser;
+    const targetToken = readAppAuthToken();
+    const key = `${today}_${targetClass}_p${period}`;
     if (!db.behaviors) db.behaviors = {};
-    db.behaviors[key] = { teacher: activeUser.name, className: selectedBehaviorClass, period: parseInt(period), records: Object.fromEntries(Object.entries(currentBehaviorRecord).map(([student,record])=>{const n=normalizeBehaviorRecord(record);return [student,{types:n.types,type:n.type,note:n.note}];})), timestamp: getTrustedDate().toISOString() };
+    const existing = db.behaviors[key];
+    const submittedRecords = snapshotBehaviorRecords(currentBehaviorRecord);
+    const sameOwner = () => activeUser === targetUser && readAppAuthToken() === targetToken;
+    const sameSession = () => sameOwner() && selectedBehaviorClass === targetClass &&
+      document.getElementById('behaviorPeriodSelect').value === period && getOmanLocalDate() === today &&
+      !document.getElementById('behaviorSessionView').classList.contains('hidden');
+    // Do not skip the first all-normal session, another teacher's session,
+    // pending changes, offline saves or any save without a verified connection.
+    if (existing?.timestamp && existing.teacher === targetUser.name &&
+        behaviorRecordsEqual(existing.records, submittedRecords) &&
+        !hasPendingOfflineRecordChanges() && !localOnlySession && navigator.onLine &&
+        hasUnexpiredAppAuthSession() && cloudDataLoadState === 'ready' &&
+        !cloudWritesBlockedByManifestFailure && !cloudSaveInProgress && !cloudRefreshInProgress) {
+      behaviorDirty = false; behaviorUndoStack = [];
+      document.getElementById('undoBehaviorBtn').disabled = true;
+      document.getElementById('unsavedBehaviorStatusIndicator').textContent = "تم الحفظ سابقاً";
+      showToast("الحصة محفوظة بالفعل، لا توجد تغييرات.", 'info');
+      return;
+    }
+    db.behaviors[key] = { teacher: targetUser.name, className: targetClass, period: parseInt(period), records: submittedRecords, timestamp: getTrustedDate().toISOString() };
     dirtySets.behaviors.add(key);
     const success = await saveSystemDataToCloud();
+    if (!sameOwner()) return;
     if (typeof window.refreshSchoolDayPulse === 'function') window.refreshSchoolDayPulse();
-    if (success) { behaviorDirty = false; behaviorUndoStack = []; document.getElementById('unsavedBehaviorStatusIndicator').textContent = "تم الحفظ"; showToast("تم حفظ السلوكيات!", 'success'); renderBehaviorClassesGrid(); loadSessionBehavior(); saRefreshCompetitionAfterRecordSave(); }
-    else document.getElementById('unsavedBehaviorStatusIndicator').textContent = "فشل الحفظ السحابي، حُفظ محلياً";
+    if (success) {
+      if (sameSession() && behaviorRecordsEqual(snapshotBehaviorRecords(currentBehaviorRecord), submittedRecords)) {
+        behaviorDirty = false; behaviorUndoStack = [];
+        document.getElementById('unsavedBehaviorStatusIndicator').textContent = "تم الحفظ";
+        showToast("تم حفظ السلوكيات!", 'success');
+        loadSessionBehavior();
+        filterStudentList('behaviorStudentsListContainer');
+      } else if (sameSession()) {
+        behaviorDirty = true;
+        document.getElementById('unsavedBehaviorStatusIndicator').textContent = "توجد تغييرات أحدث غير محفوظة";
+      }
+      if (!document.getElementById('behaviorClassesView')?.classList.contains('hidden')) renderBehaviorClassesGrid();
+      saRefreshCompetitionAfterRecordSave();
+    } else if (sameSession()) document.getElementById('unsavedBehaviorStatusIndicator').textContent = "فشل الحفظ السحابي، حُفظ محلياً";
   } catch(e) { console.error(e); showToast('حدث خطأ.', 'error'); }
   finally { b.disabled = false; b.innerHTML = `<i class="fa-solid fa-floppy-disk"></i> <span>حفظ الرصد</span>`; }
 }

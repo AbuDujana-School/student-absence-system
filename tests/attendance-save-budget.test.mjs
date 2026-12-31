@@ -160,7 +160,7 @@ test('attendance-only immutable upload intent copies only dirty rows; mixed edit
   live.attendance[key].records.student='late';
   assert.equal(captured.attendance[key].records.student,'absent');
   assert.deepEqual(captureCloudUploadSnapshot(live,{attendance:[key],students:['x']}),live);
-  assert.deepEqual(captureCloudUploadSnapshot(live,{attendance:[],behaviors:['a']}),live);
+  assert.deepEqual(Object.keys(captureCloudUploadSnapshot(live,{attendance:[],behaviors:['a']})),['behaviors']);
 });
 test('failed durable storage keeps the complete RAM snapshot only for the same login; successful retry restores ordinary durable state',async()=>{
   let restores=0;
