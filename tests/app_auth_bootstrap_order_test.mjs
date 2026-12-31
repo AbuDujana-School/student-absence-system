@@ -13,29 +13,34 @@ function section(start, end) {
   return html.slice(from, to);
 }
 
-test("online legacy browser sessions are not restored as authenticated cloud sessions", () => {
-  const auth = section("async function checkExistingSession()", "async function handleUserLogin");
-  const legacy = auth.indexOf("const token = await verifyStoredSession()");
-  const onlineGuard = auth.indexOf("if (navigator.onLine)", legacy);
-  const activation = auth.indexOf("activeUser = user;", legacy);
-  assert.ok(legacy >= 0 && onlineGuard > legacy && activation > onlineGuard);
-  const guard = auth.slice(onlineGuard, activation);
-  assert.match(guard, /localStorage.removeItem\("abuDujana_session"\)/);
-  assert.match(guard, /sessionStorage.removeItem\("abuDujana_session_secret"\)/);
-  assert.match(guard, /return;/);
+test("browser-controlled session tokens are never restored; server-issued sessions remain authoritative", () => {
+  const auth = section("async function checkExistingSession()", "function normalizeAppPinDigits");
+  const serverValidation = auth.indexOf('appAuthRequest({ action: "app_session" }, appToken, controller.signal)');
+  const serverPrincipal = auth.indexOf("activeUser = result.principal");
+  const discardLegacy = auth.indexOf("discardBrowserOnlySession()");
+  assert.ok(serverValidation >= 0 && serverPrincipal > serverValidation);
+  assert.ok(discardLegacy > serverPrincipal);
+  assert.doesNotMatch(auth, /verifyStoredSession|token\.role\s*===\s*["']admin["']/);
+  assert.doesNotMatch(auth, /activeUser\s*=\s*user/);
+  assert.match(auth, /localStorage\.removeItem\(["']abuDujana_activeUser["']\)/);
+  assert.match(auth, /if \(!navigator\.onLine\)/);
 });
 
-test("offline legacy login remains available without granting online cloud access", () => {
-  const auth = section("async function checkExistingSession()", "async function handleUserLogin");
-  const onlineGuard = auth.indexOf("if (navigator.onLine)");
-  const activation = auth.indexOf("activeUser = user;");
-  assert.ok(onlineGuard >= 0 && activation > onlineGuard);
+test("offline PIN login remains available without restoring browser-only sessions or granting cloud access", () => {
+  const login = section("async function handleUserLogin(e)", "async function findUserByPinWithRecord");
+  assert.match(login, /else if \(useLegacyLogin\)/);
+  assert.match(login, /await ensureOfflineSnapshotRestored\(\)/);
+  assert.match(login, /findUserByPinWithRecord\(pin\)/);
+  assert.match(login, /localOnlySession = true/);
+  assert.match(login, /await finalizeLoginState\(\)/);
+  assert.doesNotMatch(login, /createSignedSession|deriveSessionSecret/);
   const finalizerStart = html.indexOf("async function finalizeLoginState()");
   const finalizerEnd = html.indexOf("\nfunction ", finalizerStart);
   assert.ok(finalizerStart >= 0 && finalizerEnd > finalizerStart);
   const finalizer = html.slice(finalizerStart, finalizerEnd);
-  assert.match(finalizer, /else if \(!navigator\.onLine && cloudDataLoadState === 'not-started'\)/);
-  assert.match(finalizer, /offlineSnapshotRestoredAtBoot/);
+  assert.match(finalizer, /if \(localOnlySession\)/);
+  assert.match(finalizer, /وضع محلي فقط/);
+  assert.match(finalizer, /else if \(navigator\.onLine && cloudDataLoadState !== 'ready'\)/);
 });
 
 test("online cloud reads require an unexpired server-issued app session before any manifest request", () => {

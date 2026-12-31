@@ -7,6 +7,7 @@ on:
       - "supabase/functions/student-affairs/tests/sql/legacy_public_import_rpc_lockdown.sql"
       - "supabase/functions/student-affairs/tests/sql/private_school_record_reads.sql"
       - "tests/app_secure_school_reads_test.mjs"
+      - "tests/offline_login_fallback_test.mjs"
       - "index.html"
       - ".github/workflows/security-hardening-tests.yml"
   push:
@@ -110,7 +111,9 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Verify frontend uses the authenticated data gateway
-        run: node tests/app_secure_school_reads_test.mjs
+        run: |
+          node tests/app_secure_school_reads_test.mjs
+          node --test tests/offline_login_fallback_test.mjs
 
       - name: Start isolated PostgreSQL
         run: |
