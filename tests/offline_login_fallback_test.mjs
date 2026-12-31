@@ -115,6 +115,8 @@ test("browser-only sessions are discarded on startup, including forged offline a
   assert.doesNotMatch(restore, /verifyStoredSession|token\.role\s*===\s*["']admin["']/);
   assert.doesNotMatch(restore, /activeUser\s*=\s*user/);
   assert.match(restore, /discardBrowserOnlySession\(\)/);
+  assert.match(restore, /appAuthRequest\(\{ action: "app_session" \}, appToken/);
+  assert.match(restore, /activeUser = result\.principal/);
   assert.match(restore, /localStorage\.removeItem\(["']abuDujana_activeUser["']\)/);
 
   const cleanup = section("function discardBrowserOnlySession() {", "function clearSession()");
