@@ -245,6 +245,58 @@ Deno.test("access grant validation rejects teacher import and approval capabilit
  assertEquals(validateAccessGrant({can_view:true,can_import:false,can_approve:true}).error,"non_admin_write_privileges_forbidden");
 });
 
+
+Deno.test("print and certificate grants are independent from academic viewing scope",()=>{
+ const teacher={type:"teacher" as const,name:"معلم",isGeneralAdmin:false};
+ const teacherScope=deriveAcademicScope(teacher,{can_view:true},
+  [{matched_teacher_name:"معلم",subject:"الدراسات الاجتماعية",class_sections:["4/10"]}],["4/10"]);
+ const caps=deriveAcademicOutputCapabilities(teacher,teacherScope,{
+  academicPerformanceReportsPrint:true,
+  academicPerformanceGradeToppers:false,
+  academicPerformanceSubjectCertificates:true
+ });
+ assertEquals(caps.canPrintReports,true);
+ assertEquals(caps.canViewGradeToppers,false);
+ assertEquals(caps.canPrintGradeToppers,false);
+ assertEquals(caps.canIssueSubjectCertificates,true);
+ assertEquals(canIssueAcademicSubjectCertificateForPair(teacher,teacherScope,{
+  academicPerformanceSubjectCertificates:true
+ },"4/10","الدراسات الاجتماعية"),true);
+ assertEquals(canIssueAcademicSubjectCertificateForPair(teacher,teacherScope,{
+  academicPerformanceSubjectCertificates:true
+ },"4/10","الرياضيات"),false);
+});
+Deno.test("topper view and printing can be granted without schoolwide access or reports printing",()=>{
+ const principal={type:"teacher" as const,name:"مدير",isGeneralAdmin:false};
+ const scope=deriveAcademicScope(principal,{can_view:true,is_schoolwide_reader:true},
+  [{subject:"اللغة العربية",class_sections:["4/10"]}],["4/10"]);
+ const caps=deriveAcademicOutputCapabilities(principal,scope,{academicPerformanceGradeToppers:true});
+ assertEquals(caps.canViewGradeToppers,true);
+ assertEquals(caps.canPrintGradeToppers,true);
+ assertEquals(caps.canPrintReports,false);
+ assertEquals(caps.canIssueSubjectCertificates,false);
+});
+Deno.test("custom read-only users cannot issue subject certificates even with a forged local flag",()=>{
+ const principal={type:"custom" as const,name:"مشرف",isGeneralAdmin:false};
+ const scope=deriveAcademicScope(principal,{can_view:true,is_schoolwide_reader:true},[],["4/10"]);
+ const caps=deriveAcademicOutputCapabilities(principal,scope,{academicPerformanceSubjectCertificates:true});
+ assertEquals(caps.canIssueSubjectCertificates,false);
+ assertEquals(canIssueAcademicSubjectCertificateForPair(principal,scope,{
+  academicPerformanceSubjectCertificates:true
+ },"4/10","الدراسات الاجتماعية"),false);
+});
+Deno.test("additional-admin output permissions honor only explicit per-account overrides",()=>{
+ const principal={type:"admin" as const,name:"إداري مفوض",isGeneralAdmin:false};
+ const scope=deriveAcademicScope(principal,{can_view:true,is_schoolwide_reader:true},
+  [{subject:"اللغة العربية",class_sections:["4/10"]}],["4/10"]);
+ const caps=deriveAcademicOutputCapabilities(principal,scope,{
+  academicPerformanceReportsPrint:false,academicPerformanceGradeToppers:false,
+  additionalAdminOverrides:{academicPerformanceReportsPrint:true,academicPerformanceGradeToppers:false}
+ });
+ assertEquals(caps.canPrintReports,true);
+ assertEquals(caps.canPrintGradeToppers,false);
+});
+
 Deno.test("section matching preserves the exact stored section key",()=>{
  const scope={canView:true,classes:["11/3"]};
  assertEquals(canReadAcademicClass(scope,"11/3"),true);
