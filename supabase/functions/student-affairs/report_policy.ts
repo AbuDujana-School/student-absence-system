@@ -61,7 +61,7 @@ export function applyReportsEntryPermissions<T extends object>(permissions: T, c
     allowed_classes: uniqueClasses([...attendance, ...behavior]),
     allowed_attendance_classes: attendance,
     allowed_behavior_classes: behavior,
-    attendance_statuses: ["absent", "late", "escape", "outside"],
+    attendance_statuses: ["absent", "late", "escape", "outside", "excused"],
     can_read_attendance: true,
     can_read_behavior: true,
     can_view_analytics: true,
@@ -111,7 +111,7 @@ export function isValidIsoDate(value: unknown): value is string {
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
 
-export const ATTENDANCE_STATUS_KEYS = ["absent", "late", "escape", "outside"] as const;
+export const ATTENDANCE_STATUS_KEYS = ["absent", "late", "escape", "outside", "excused"] as const;
 export function filterAttendanceRecordMap(records: unknown, allowedStatuses: string[], selectedStatuses?: string | string[] | null): Record<string, unknown> {
   if (!records || typeof records !== "object" || Array.isArray(records)) return {};
   const allowed = new Set(allowedStatuses.filter(x => (ATTENDANCE_STATUS_KEYS as readonly string[]).includes(x)));

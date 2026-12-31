@@ -330,3 +330,35 @@ test('obsolete differential response cannot trigger the fallback full history re
   assert.equal(await result,false);assert.deepEqual(f.calls.tables,[]);assert.equal(f.calls.persist,0);
   assert.equal(f.ctx.lastLoadedCloudManifest.attendance,99);assert.ok(f.ctx.db.attendance.newAccount);
 });
+
+test('reverted draft with identical saved records makes zero writes and clears undo state', async () => {
+  const {ctx,calls,run,nodes} = fixture({existing:old,dirty:true});
+  ctx.attendanceUndoStack.push({student:'Synthetic Student',prevStatus:'absent'});
+  await run();
+  assert.equal(calls.cloud,0);
+  assert.equal(ctx.attendanceDirty,false);
+  assert.equal(ctx.attendanceUndoStack.length,0);
+  assert.equal(nodes.undoAttendanceBtn.disabled,true);
+});
+test('excused selection follows the existing mark and save contract', async () => {
+  const {ctx,calls,run} = fixture({existing:old});
+  ctx.setStudentStatus('Synthetic Student','excused');
+  assert.equal(ctx.attendanceDirty,true);
+  assert.equal(ctx.attendanceUndoStack.length,1);
+  ctx.setStudentStatus('Synthetic Student','excused');
+  assert.equal(ctx.attendanceUndoStack.length,1);
+  await run();
+  assert.equal(calls.cloud,1);
+  assert.equal(ctx.db.attendance[key].records['Synthetic Student'],'excused');
+});
+test('excused has an independent count, blue style and a single six-column mobile row', () => {
+  assert.match(source,/id="statExcused"/);
+  assert.match(source,/key: 'excused', label: 'مستأذن 🟦', cls: 'bg-sky-600/);
+  assert.match(source,/attendance-status-actions\{display:grid;grid-template-columns:repeat\(6,minmax\(0,1fr\)\)/);
+  assert.match(source,/else if \(v === 'excused'\) x\+\+/);
+});
+test('excused is excluded from administrative discipline alerts and notice types', () => {
+  const alerts=source.slice(source.indexOf('function generateSmartAlerts()'),source.indexOf('/* ============ Duty Module'));
+  assert.match(alerts,/\['absent','late','escape','outside'\]\.includes\(status\)/);
+  assert.match(source,/{title:"سجلات الحضور",items:\["absent","late","escape","outside"\]}/);
+});

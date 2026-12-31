@@ -283,7 +283,7 @@
       escapeHtml(item.name) + '</h4><p class="mt-1 text-xs text-white/85">' + escapeHtml(formatClassName(item.className)) +
       ' · ' + rows.length + ' واقعة · ' + notices.length + ' تنبيه رسمي</p></div><span class="rounded-xl bg-white/15 px-3 py-2 text-xs font-black">ملف طالب</span></div>' +
       '<div class="sa-sdm-profile-body"><div class="mb-3 flex flex-wrap gap-1">' + summary + '</div>' +
-      '<div class="sa-sdm-table-wrap"><table class="sa-sdm-table"><thead><tr><th>التاريخ</th><th>الحصة</th><th>المخالفة</th><th>التفاصيل</th></tr></thead><tbody>' +
+      '<div class="sa-sdm-table-wrap"><table class="sa-sdm-table"><thead><tr><th>التاريخ</th><th>الحصة</th><th>الحالة</th><th>التفاصيل</th></tr></thead><tbody>' +
       detailRows + '</tbody></table></div><h5 class="mt-5 mb-2 font-black">التنبيهات السابقة</h5><div class="space-y-2">' +
       noticeRows + '</div></div></article>';
   }
@@ -353,7 +353,7 @@
           action: 'reports', report_mode: 'view',
           attendance_classes: attendanceClasses, behavior_classes: behaviorClasses,
           attendance_status_filters: attendanceClasses.length
-            ? (p.attendance_statuses || []).filter(type => ['absent', 'late', 'escape', 'outside'].includes(type)) : [],
+            ? (p.attendance_statuses || []).filter(type => ['absent', 'late', 'escape', 'outside', 'excused'].includes(type)) : [],
           from, to
         });
         const a = Array.isArray(result?.attendance) ? result.attendance : [];
@@ -370,7 +370,7 @@
               attendance_classes: scope.attendance ? [className] : [],
               behavior_classes: scope.behavior ? [className] : [],
               attendance_status_filters: scope.attendance
-                ? (p.attendance_statuses || []).filter(type => ['absent', 'late', 'escape', 'outside'].includes(type)) : [],
+                ? (p.attendance_statuses || []).filter(type => ['absent', 'late', 'escape', 'outside', 'excused'].includes(type)) : [],
               from, to
             });
             const classAttendance = Array.isArray(classResult?.attendance) ? classResult.attendance : [];
