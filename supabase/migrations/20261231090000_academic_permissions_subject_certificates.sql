@@ -1,0 +1,292 @@
+-- Academic permission scopes and subject-merit certificate source.
+-- Additive functions only: no student, teacher, grade, or existing permission rows are modified.
+begin;
+
+create or replace function public.academic_performance_get_teacher_subject_read_scope(
+  p_allowed_subject_names text[],
+  p_extra_class_subjects text[] default '{}'::text[]
+) returns jsonb
+language plpgsql
+stable
+security invoker
+set search_path=pg_catalog
+as $$
+declare
+  v_options jsonb;
+  v_current_pairs text[] := '{}'::text[];
+  v_selected_pairs text[] := '{}'::text[];
+  v_extra_pairs text[] := '{}'::text[];
+  v_pairs text[] := '{}'::text[];
+  v_classes text[] := '{}'::text[];
+  v_subjects text[] := '{}'::text[];
+begin
+  v_options := public.academic_performance_get_current_timetable_pairs();
+  select coalesce(array_agg(distinct option_row.key order by option_row.key),'{}'::text[])
+    into v_current_pairs
+    from jsonb_to_recordset(coalesce(v_options->'options','[]'::jsonb))
+      as option_row(class_name text,subject_name text,key text)
+   where nullif(btrim(option_row.class_name),'') is not null
+     and nullif(btrim(option_row.subject_name),'') is not null
+     and nullif(btrim(option_row.key),'') is not null;
+
+  -- A first teacher's selected subjects expand only to real active timetable
+  -- pairs for those exact canonical subject names. No class/subject cross product.
+  select coalesce(array_agg(pair_key order by pair_key),'{}'::text[])
+    into v_selected_pairs
+    from (
+      select distinct option_row.key pair_key
+        from jsonb_to_recordset(coalesce(v_options->'options','[]'::jsonb))
+          as option_row(class_name text,subject_name text,key text)
+       where option_row.subject_name=any(coalesce(p_allowed_subject_names,'{}'::text[]))
+         and option_row.key=any(v_current_pairs)
+    ) selected;
+
+  -- Additional manual grants remain exact class-subject pairs and must still
+  -- exist in the live timetable before they can widen the read scope.
+  select coalesce(array_agg(distinct requested.pair_key order by requested.pair_key),'{}'::text[])
+    into v_extra_pairs
+    from unnest(coalesce(p_extra_class_subjects,'{}'::text[])) requested(pair_key)
+   where requested.pair_key=any(v_current_pairs);
+
+  select coalesce(array_agg(distinct pair_key order by pair_key),'{}'::text[])
+    into v_pairs
+    from unnest(v_selected_pairs||v_extra_pairs) pairs(pair_key);
+
+  select coalesce(array_agg(distinct split_part(pair_key,chr(31),1) order by split_part(pair_key,chr(31),1)),'{}'::text[]),
+         coalesce(array_agg(distinct substr(pair_key,strpos(pair_key,chr(31))+1) order by substr(pair_key,strpos(pair_key,chr(31))+1)),'{}'::text[])
+    into v_classes,v_subjects
+    from unnest(v_pairs) pairs(pair_key)
+   where strpos(pair_key,chr(31))>1;
+
+  return jsonb_build_object(
+    'active_timetable_id',v_options->'active_timetable_id',
+    'school_classes',to_jsonb(v_classes),
+    'classes',to_jsonb(v_classes),
+    'subjects',to_jsonb(v_subjects),
+    'class_subjects',to_jsonb(v_pairs)
+  );
+end;
+$$;
+
+revoke all on function public.academic_performance_get_teacher_subject_read_scope(text[],text[]) from public,anon,authenticated;
+grant execute on function public.academic_performance_get_teacher_subject_read_scope(text[],text[]) to service_role;
+
+-- Explicit first-teacher subjects are persisted in the existing teacher permissions JSON.
+-- Legacy subject_wide grants without the new list retain their previous timetable-derived
+-- behaviour; once the admin explicitly selects subjects, only that selection is used.
+create or replace function public.academic_performance_get_request_context(
+  p_teacher_id bigint,
+  p_teacher_name text,
+  p_is_general_admin boolean,
+  p_include_archive boolean default false
+) returns jsonb
+language plpgsql
+stable
+security invoker
+set search_path=pg_catalog
+as $$
+declare
+  v_teacher_permissions jsonb := '{}'::jsonb;
+  v_teacher_role text;
+  v_entry_allowed boolean := false;
+  v_grant jsonb := null;
+  v_scope jsonb;
+  v_archive jsonb := '{}'::jsonb;
+  v_overrides jsonb := '{}'::jsonb;
+  v_scope_mode text := 'assigned';
+  v_extra_class_subjects text[] := '{}'::text[];
+  v_leader_subject_names text[] := '{}'::text[];
+begin
+  if coalesce(p_is_general_admin,false) then
+    v_scope:=public.academic_performance_get_timetable_scope(null,p_teacher_name,true,false,'{}'::text[]);
+  else
+    if p_teacher_id is null or length(btrim(coalesce(p_teacher_name,'')))=0 then
+      raise exception 'ACADEMIC_CONTEXT_INVALID_PRINCIPAL';
+    end if;
+
+    select t.role,coalesce(t.permissions,'{}'::jsonb)
+      into v_teacher_role,v_teacher_permissions
+      from public.teachers t
+     where t.id=p_teacher_id and t.name=p_teacher_name;
+    if not found then raise exception 'ACADEMIC_CONTEXT_INVALID_PRINCIPAL'; end if;
+
+    v_overrides:=case
+      when jsonb_typeof(v_teacher_permissions->'additionalAdminOverrides')='object'
+        then v_teacher_permissions->'additionalAdminOverrides'
+      else '{}'::jsonb end;
+
+    if coalesce((v_teacher_permissions->>'additionalAdmin')::boolean,false)
+       and v_overrides ? 'academicPerformance' then
+      v_entry_allowed:=coalesce((v_overrides->>'academicPerformance')::boolean,false);
+    else
+      v_entry_allowed:=coalesce((v_teacher_permissions->>'academicPerformance')::boolean,false);
+    end if;
+
+    v_scope_mode:=case
+      when coalesce(v_teacher_permissions->>'academicPerformanceScope',v_overrides->>'academicPerformanceScope')
+        in ('assigned','subject_wide','school_read')
+        then coalesce(v_teacher_permissions->>'academicPerformanceScope',v_overrides->>'academicPerformanceScope')
+      else 'assigned' end;
+
+    if jsonb_typeof(v_teacher_permissions->'academicPerformanceExtraScopes')='array' then
+      select coalesce(array_agg(value),'{}'::text[]) into v_extra_class_subjects
+      from (select value from jsonb_array_elements_text(v_teacher_permissions->'academicPerformanceExtraScopes') limit 500) extras;
+    elsif jsonb_typeof(v_overrides->'academicPerformanceExtraScopes')='array' then
+      select coalesce(array_agg(value),'{}'::text[]) into v_extra_class_subjects
+      from (select value from jsonb_array_elements_text(v_overrides->'academicPerformanceExtraScopes') limit 500) extras;
+    end if;
+
+    if jsonb_typeof(v_teacher_permissions->'academicPerformanceLeaderSubjects')='array' then
+      select coalesce(array_agg(value),'{}'::text[]) into v_leader_subject_names
+      from (select value from jsonb_array_elements_text(v_teacher_permissions->'academicPerformanceLeaderSubjects') limit 80) subjects;
+    elsif jsonb_typeof(v_overrides->'academicPerformanceLeaderSubjects')='array' then
+      select coalesce(array_agg(value),'{}'::text[]) into v_leader_subject_names
+      from (select value from jsonb_array_elements_text(v_overrides->'academicPerformanceLeaderSubjects') limit 80) subjects;
+    end if;
+
+    if v_entry_allowed and v_teacher_role in ('teacher','custom') and v_scope_mode='school_read' then
+      v_grant:=jsonb_build_object(
+        'teacher_id',p_teacher_id,'teacher_name_snapshot',p_teacher_name,'can_view',true,
+        'can_import',false,'can_approve',false,'is_subject_leader',false,'is_supervisor',false,
+        'is_schoolwide_reader',true,'is_subject_wide_reader',false,'academic_scope_mode','school_read',
+        'allowed_subject_names','[]'::jsonb,'allowed_class_names','[]'::jsonb,'allowed_class_subjects','[]'::jsonb
+      );
+      v_scope:=public.academic_performance_get_school_read_scope();
+
+    elsif v_entry_allowed and v_teacher_role='custom' then
+      select jsonb_build_object(
+        'teacher_id',a.teacher_id,'teacher_name_snapshot',a.teacher_name_snapshot,
+        'can_view',a.can_view,'can_import',false,'can_approve',false,'is_subject_leader',false,
+        'is_supervisor',a.is_supervisor,'is_schoolwide_reader',false,'is_subject_wide_reader',false,
+        'academic_scope_mode','assigned','allowed_subject_names',to_jsonb(a.allowed_subject_names),
+        'allowed_class_names',to_jsonb(a.allowed_class_names),'allowed_class_subjects',to_jsonb(a.allowed_class_subjects),
+        'updated_by',a.updated_by,'updated_at',a.updated_at
+      ) into v_grant
+      from academic_performance.teacher_access a
+      where a.teacher_id=p_teacher_id and a.is_supervisor=true and a.can_view=true
+        and a.can_import=false and a.can_approve=false;
+
+      if v_grant is not null then
+        v_scope:=jsonb_build_object('active_timetable_id',null,
+          'school_classes',coalesce(v_grant->'allowed_class_names','[]'::jsonb),
+          'classes',coalesce(v_grant->'allowed_class_names','[]'::jsonb),
+          'subjects',coalesce(v_grant->'allowed_subject_names','[]'::jsonb),
+          'class_subjects',coalesce(v_grant->'allowed_class_subjects','[]'::jsonb));
+      else
+        v_scope:=jsonb_build_object('active_timetable_id',null,'school_classes','[]'::jsonb,
+          'classes','[]'::jsonb,'subjects','[]'::jsonb,'class_subjects','[]'::jsonb);
+      end if;
+
+    elsif v_entry_allowed and v_teacher_role='teacher' then
+      if v_scope_mode='subject_wide' and cardinality(v_leader_subject_names)>0 then
+        v_scope:=public.academic_performance_get_teacher_subject_read_scope(v_leader_subject_names,v_extra_class_subjects);
+      else
+        -- Compatibility for existing first-teacher grants that predate explicit subject selection.
+        v_scope:=public.academic_performance_get_teacher_read_scope(p_teacher_name,v_scope_mode,v_extra_class_subjects);
+      end if;
+      v_grant:=jsonb_build_object(
+        'teacher_id',p_teacher_id,'teacher_name_snapshot',p_teacher_name,'can_view',true,
+        'can_import',false,'can_approve',false,'is_subject_leader',v_scope_mode='subject_wide',
+        'is_supervisor',false,'is_schoolwide_reader',false,'is_subject_wide_reader',v_scope_mode='subject_wide',
+        'academic_scope_mode',v_scope_mode,
+        'allowed_subject_names',coalesce(v_scope->'subjects','[]'::jsonb),
+        'allowed_class_names',coalesce(v_scope->'classes','[]'::jsonb),
+        'allowed_class_subjects',coalesce(v_scope->'class_subjects','[]'::jsonb)
+      );
+    else
+      v_grant:=null;
+      v_scope:=jsonb_build_object('active_timetable_id',null,'school_classes','[]'::jsonb,
+        'classes','[]'::jsonb,'subjects','[]'::jsonb,'class_subjects','[]'::jsonb);
+    end if;
+  end if;
+
+  if coalesce(p_include_archive,false) then v_archive:=public.academic_performance_bootstrap(); end if;
+  return jsonb_build_object('grant',v_grant,'scope',v_scope,'archive',v_archive);
+end;
+$$;
+
+revoke all on function public.academic_performance_get_request_context(bigint,text,boolean,boolean) from public,anon,authenticated;
+grant execute on function public.academic_performance_get_request_context(bigint,text,boolean,boolean) to service_role;
+
+-- A subject certificate is issued only from the latest class approval snapshot.
+-- Incomplete or changed snapshots fail closed, even if component files exist.
+create or replace function public.academic_assessment_get_subject_merits(
+  p_period uuid,p_class text,p_subject uuid
+) returns jsonb
+language plpgsql
+stable
+security invoker
+set search_path=pg_catalog
+as $$
+declare
+  v_readiness jsonb;
+  v_snapshot jsonb;
+  v_pair jsonb;
+  v_approval uuid;
+  v_top_label text;
+  v_students jsonb;
+begin
+  if p_period is null or nullif(btrim(coalesce(p_class,'')),'') is null or p_subject is null then
+    raise exception 'SUBJECT_MERIT_INVALID_INPUT';
+  end if;
+  v_readiness:=public.academic_assessment_readiness(p_period,p_class);
+  if coalesce(v_readiness->>'status','')<>'approved'
+     or nullif(v_readiness->>'approval_id','') is null then
+    return jsonb_build_object('status','not_approved','class_name',p_class);
+  end if;
+  v_approval:=(v_readiness->>'approval_id')::uuid;
+  select a.snapshot into v_snapshot
+    from academic_performance.academic_assessment_class_approvals a
+   where a.id=v_approval and a.period_id=p_period and a.class_name=p_class;
+  if v_snapshot is null then
+    return jsonb_build_object('status','not_approved','class_name',p_class);
+  end if;
+  select pair.value into v_pair
+    from jsonb_array_elements(coalesce(v_snapshot->'pairs','[]'::jsonb)) pair(value)
+   where pair.value->>'subject_id'=p_subject::text
+   limit 1;
+  if v_pair is null or coalesce((v_pair->>'matched')::boolean,false) is not true
+     or coalesce(v_pair->>'mode','') not in ('paired','full')
+     or coalesce((v_pair->>'roster_conflict')::boolean,false)
+     or coalesce((v_pair->>'source_conflict')::boolean,false)
+     or coalesce((v_pair->>'expected_count')::integer,0)<1
+     or coalesce((v_pair->>'complete_count')::integer,0)<>coalesce((v_pair->>'expected_count')::integer,0) then
+    return jsonb_build_object('status','subject_not_ready','class_name',p_class);
+  end if;
+
+  select definition.value->>'label' into v_top_label
+    from jsonb_array_elements(coalesce(v_pair->'grading_scale'->'grade_definitions','[]'::jsonb)) definition(value)
+   where nullif(btrim(definition.value->>'label'),'') is not null
+     and coalesce(definition.value->>'min','') ~ '^-?[0-9]+([.][0-9]+)?$'
+   order by (definition.value->>'min')::numeric desc
+   limit 1;
+  if nullif(btrim(coalesce(v_top_label,'')),'') is null then
+    return jsonb_build_object('status','grading_scale_unavailable','class_name',p_class);
+  end if;
+
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'student_id',(student.value->>'student_id')::bigint,
+    'student_name',student.value->>'student_name',
+    'class_name',student.value->>'class_name',
+    'grade_label',subject.value->>'grade_label'
+  ) order by student.value->>'student_name',(student.value->>'student_id')::bigint),'[]'::jsonb)
+    into v_students
+    from jsonb_array_elements(coalesce(v_snapshot->'students','[]'::jsonb)) student(value)
+    cross join lateral jsonb_array_elements(coalesce(student.value->'subjects','[]'::jsonb)) subject(value)
+   where subject.value->>'subject_id'=p_subject::text
+     and subject.value->>'grade_label'=v_top_label
+     and nullif(subject.value->>'score','') is not null;
+
+  return jsonb_build_object(
+    'status','ready','approval_id',v_approval,'class_name',p_class,
+    'subject_name',v_pair->>'subject_name','subject_id',p_subject,
+    'top_grade_label',v_top_label,'students',v_students,
+    'eligible_count',jsonb_array_length(v_students)
+  );
+end;
+$$;
+
+revoke all on function public.academic_assessment_get_subject_merits(uuid,text,uuid) from public,anon,authenticated;
+grant execute on function public.academic_assessment_get_subject_merits(uuid,text,uuid) to service_role;
+
+commit;
