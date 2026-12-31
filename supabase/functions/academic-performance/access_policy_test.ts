@@ -324,6 +324,17 @@ Deno.test("custom read-only users cannot issue subject certificates even with a 
  },"4/10","الدراسات الاجتماعية"),false);
 });
 
+
+Deno.test("an additional administrator who remains a teacher may issue certificates only within assigned subject pairs",()=>{
+ const principal={type:"admin" as const,name:"معلم إداري",isGeneralAdmin:false};
+ const scope=deriveAcademicScope(principal,{can_view:true},
+  [{matched_teacher_name:"معلم إداري",subject:"الدراسات الاجتماعية",class_sections:["4/10"]}],["4/10","4/11"]);
+ const permissions={additionalAdmin:true,academicPerformanceSubjectCertificates:true};
+ assertEquals(deriveAcademicOutputCapabilities(principal,scope,permissions).canIssueSubjectCertificates,true);
+ assertEquals(canIssueAcademicSubjectCertificateForPair(principal,scope,permissions,"4/10","الدراسات الاجتماعية"),true);
+ assertEquals(canIssueAcademicSubjectCertificateForPair(principal,scope,permissions,"4/11","الدراسات الاجتماعية"),false);
+});
+
 Deno.test("delegated administration cannot issue subject certificates outside the teacher role",()=>{
  const principal={type:"admin" as const,name:"إداري مفوض",isGeneralAdmin:false};
  const scope=deriveAcademicScope(principal,{can_view:true,is_schoolwide_reader:true},
