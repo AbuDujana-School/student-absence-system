@@ -179,7 +179,7 @@ test("only the General System Admin may grant or change academic-performance sco
 
 test("General Admin can assign subject-wide and exact manual academic scopes from Beneficiary Permissions", () => {
   assert.match(html, /option value="subject_wide"/);
-  assert.match(html, /window\.renderAcademicBeneficiaryScopeEditor\?\.\(p, t\.name\)/);
+  assert.match(html, /window\.renderAcademicBeneficiaryScopeEditor\?\.\(p,t\.name\)/);
   assert.match(html, /getAcademicBeneficiaryExtraScopes/);
   assert.match(html, /academicPerformanceExtraScopes/);
   assert.match(academicScopeEditor, /action: "scope_options"/);
