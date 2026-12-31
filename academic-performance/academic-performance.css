@@ -2405,3 +2405,46 @@ html[data-theme="dark"] #historyQuery,
   body.ap-print-toppers #certPrintArea::after { display: block !important; }
   body.ap-print-toppers #certPrintArea .cert-portrait-svg { display: block !important; }
 }
+
+/* Subject merit certificate selection — responsive, read-first controls. */
+.ap-subject-merit-chooser {
+  display: grid;
+  grid-template-columns: minmax(180px, .9fr) minmax(250px, 1.2fr) auto;
+  align-items: end;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface-alt);
+}
+.ap-subject-merit-chooser > label {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 800;
+}
+.ap-subject-merit-chooser input,
+.ap-subject-merit-chooser select {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 11px;
+  background: var(--surface);
+  color: var(--ink);
+  padding: 10px 12px;
+  font-size: 12px;
+}
+.ap-subject-merit-chooser select[size] {
+  min-height: 170px;
+  padding: 7px;
+}
+.ap-subject-merit-chooser option {
+  padding: 7px 8px;
+  border-radius: 7px;
+}
+@media (max-width: 760px) {
+  .ap-subject-merit-chooser { grid-template-columns: minmax(0, 1fr); }
+  .ap-subject-merit-chooser .ap-primary { width: 100%; }
+}
