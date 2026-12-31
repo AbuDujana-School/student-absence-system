@@ -238,9 +238,6 @@ export function canIssueAcademicSubjectCertificateForPair(
  const allowedPairs=Array.isArray(certificateClassSubjects)?certificateClassSubjects:scope.classSubjects;
  return allowedPairs.includes(assignmentKey(className,subjectName));
 }
-function canReadAcademicAcademicPair(scope:AcademicScope,className:unknown,subjectName:unknown):boolean {
- return scope.classSubjects.includes(assignmentKey(className,subjectName));
-}
 export function academicStageLabelForClassName(value:unknown):string {
   const parts=String(value??"").split("/").map(part=>part.trim());
   const grade=parts.find(part=>/^(9|10|11|12)$/.test(part))||parts.find(part=>/^(7|8)$/.test(part))||parts[0]||"";
