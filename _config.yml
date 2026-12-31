@@ -1,0 +1,6 @@
+# Internal source artifacts stay in Git, but are excluded from public Pages output.
+exclude:
+  - admin-login-diagnostics.html
+  - backups/
+  - supabase/
+  - tests/
