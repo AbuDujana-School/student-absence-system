@@ -36,44 +36,49 @@ set search_path=pg_catalog
 as $$
 declare
   v_options jsonb;
-  v_current_pairs text[] := '{}'::text[];
-  v_selected_pairs text[] := '{}'::text[];
-  v_extra_pairs text[] := '{}'::text[];
   v_pairs text[] := '{}'::text[];
   v_classes text[] := '{}'::text[];
   v_subjects text[] := '{}'::text[];
 begin
-  v_options := public.academic_performance_get_current_timetable_pairs();
-  select coalesce(array_agg(distinct option_row.key order by option_row.key),'{}'::text[])
-    into v_current_pairs
-    from jsonb_to_recordset(coalesce(v_options->'options','[]'::jsonb))
-      as option_row(class_name text,subject_name text,key text)
-   where nullif(btrim(option_row.class_name),'') is not null
-     and nullif(btrim(option_row.subject_name),'') is not null
-     and nullif(btrim(option_row.key),'') is not null;
+  v_options:=public.academic_performance_get_current_timetable_pairs();
 
-  -- A first teacher's selected subjects expand only to real active timetable
-  -- pairs for those exact canonical subject names. No class/subject cross product.
-  select coalesce(array_agg(pair_key order by pair_key),'{}'::text[])
-    into v_selected_pairs
-    from (
-      select distinct option_row.key pair_key
-        from jsonb_to_recordset(coalesce(v_options->'options','[]'::jsonb))
-          as option_row(class_name text,subject_name text,key text)
-       where option_row.subject_name=any(coalesce(p_allowed_subject_names,'{}'::text[]))
-         and option_row.key=any(v_current_pairs)
-    ) selected;
-
-  -- Additional manual grants remain exact class-subject pairs and must still
-  -- exist in the live timetable before they can widen the read scope.
-  select coalesce(array_agg(distinct requested.pair_key order by requested.pair_key),'{}'::text[])
-    into v_extra_pairs
-    from unnest(coalesce(p_extra_class_subjects,'{}'::text[])) requested(pair_key)
-   where requested.pair_key=any(v_current_pairs);
-
-  select coalesce(array_agg(distinct pair_key order by pair_key),'{}'::text[])
+  -- Canonicalize timetable subject labels through the active subject catalogue.
+  -- This handles harmless aliases such as hamza/diacritic variants without
+  -- widening the grant beyond the real active class-subject pairs.
+  with options as materialized (
+    select option_row.class_name,option_row.subject_name,option_row.key
+      from jsonb_to_recordset(coalesce(v_options->'options','[]'::jsonb))
+        as option_row(class_name text,subject_name text,key text)
+  ), mapped as materialized (
+    select o.class_name,o.key,
+      coalesce(canonical.name,btrim(o.subject_name)) subject_name
+    from options o
+    left join lateral (
+      select subject.name
+        from academic_performance.academic_subjects subject
+       where subject.is_active=true
+         and subject.name=any(coalesce(p_allowed_subject_names,'{}'::text[]))
+         and (
+           academic_performance.normalize_student_name(subject.name)
+             =academic_performance.normalize_student_name(btrim(o.subject_name))
+           or exists (
+             select 1 from unnest(subject.aliases) alias_name(value)
+              where academic_performance.normalize_student_name(alias_name.value)
+                =academic_performance.normalize_student_name(btrim(o.subject_name))
+           )
+         )
+       order by subject.name limit 1
+    ) canonical on true
+  )
+  select coalesce(array_agg(distinct m.class_name||chr(31)||m.subject_name order by m.class_name||chr(31)||m.subject_name),'{}'::text[])
     into v_pairs
-    from unnest(v_selected_pairs||v_extra_pairs) pairs(pair_key);
+    from mapped m
+   where m.subject_name=any(coalesce(p_allowed_subject_names,'{}'::text[]))
+      or exists (
+        select 1 from unnest(coalesce(p_extra_class_subjects,'{}'::text[])) extra(pair_key)
+         where extra.pair_key=m.key
+            or extra.pair_key=m.class_name||chr(31)||m.subject_name
+      );
 
   select coalesce(array_agg(distinct split_part(pair_key,chr(31),1) order by split_part(pair_key,chr(31),1)),'{}'::text[]),
          coalesce(array_agg(distinct substr(pair_key,strpos(pair_key,chr(31))+1) order by substr(pair_key,strpos(pair_key,chr(31))+1)),'{}'::text[])
@@ -83,7 +88,7 @@ begin
 
   return jsonb_build_object(
     'active_timetable_id',v_options->'active_timetable_id',
-    'school_classes',to_jsonb(v_classes),
+    'school_classes',coalesce(v_options->'classes','[]'::jsonb),
     'classes',to_jsonb(v_classes),
     'subjects',to_jsonb(v_subjects),
     'class_subjects',to_jsonb(v_pairs)
@@ -94,9 +99,6 @@ $$;
 revoke all on function public.academic_performance_get_teacher_subject_read_scope(text[],text[]) from public,anon,authenticated;
 grant execute on function public.academic_performance_get_teacher_subject_read_scope(text[],text[]) to service_role;
 
--- Explicit first-teacher subjects are persisted in the existing teacher permissions JSON.
--- Legacy subject_wide grants without the new list retain their previous timetable-derived
--- behaviour; once the admin explicitly selects subjects, only that selection is used.
 create or replace function public.academic_performance_get_request_context(
   p_teacher_id bigint,
   p_teacher_name text,
