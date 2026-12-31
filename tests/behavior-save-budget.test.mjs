@@ -12,7 +12,8 @@ function fixture(opts={}){
  const calls={cloud:0,load:0,pulse:0,competition:0,filter:0};
  const nodes={saveBehaviorSessionBtn:{disabled:false},behaviorPeriodSelect:{value:'1'},behaviorSessionView:{classList:{contains:()=>false}},behaviorClassesView:{classList:{contains:()=>true}},undoBehaviorBtn:{disabled:true},unsavedBehaviorStatusIndicator:{}};
  const noteInput={value:opts.noteInput||''};
- const noteWrapper={classList:{toggle(){}},querySelector:()=>noteInput};
+ const noteClasses=new Set(['hidden']);
+ const noteWrapper={classList:{toggle(name,force){if(force)noteClasses.add(name);else noteClasses.delete(name);},contains(name){return noteClasses.has(name);}},querySelector:()=>noteInput};
  const behaviorRow={querySelectorAll:()=>[],querySelector:()=>noteWrapper};
  const ctx={SA_BEHAVIOR_TYPES:Object.fromEntries(['eating','talking','tools','chaos','sleeping','homework','other'].map(x=>[x,x])),selectedBehaviorClass:'9/1',activeUser:{name:'Synthetic Teacher'},token:'synthetic-a',db:{students:{'9/1':[student]},behaviors:opts.initial?{}:{[key]:copy(old)}},currentBehaviorRecord:{[student]:copy(normal)},behaviorDirty:false,behaviorUndoStack:[],dirtySets:{behaviors:new Set()},localOnlySession:false,navigator:{onLine:true},cloudDataLoadState:'ready',cloudSaveInProgress:false,cloudRefreshInProgress:false,cloudWritesBlockedByManifestFailure:false,document:{getElementById:id=>nodes[id],querySelector:()=>behaviorRow},CSS:{escape:s=>s},console,showToast(){},canAccessBehavior:()=>true,readAppAuthToken:()=>ctx.token,hasUnexpiredAppAuthSession:()=>true,hasPendingOfflineRecordChanges:()=>ctx.dirtySets.behaviors.size>0,getOmanLocalDate:()=> '2026-12-31',getTrustedDate:()=>new Date('2026-12-31T06:00:00Z'),syncValuesEqual:(a,b)=>JSON.stringify(a??null)===JSON.stringify(b??null),saveSystemDataToCloud:async()=>{calls.cloud++;return opts.save?opts.save(ctx):true;},window:{refreshSchoolDayPulse:()=>calls.pulse++},saRefreshCompetitionAfterRecordSave:()=>calls.competition++,filterStudentList:()=>calls.filter++,renderBehaviorClassesGrid(){}};
  vm.createContext(ctx);
@@ -20,7 +21,7 @@ function fixture(opts={}){
  vm.runInContext(extract('function setStudentBehaviorType','function filterStudentList'),ctx);
  ctx.loadSessionBehavior=()=>{calls.load++;vm.runInContext('behaviorRenderedSnapshot = behaviorSessionSnapshot("'+key+'")',ctx);};
  vm.runInContext('behaviorRenderedSnapshot = behaviorSessionSnapshot("'+key+'")',ctx);
- return {ctx,calls,nodes,noteInput,run:()=>ctx.saveBehaviorSession()};
+ return {ctx,calls,nodes,noteInput,noteWrapper,run:()=>ctx.saveBehaviorSession()};
 }
 test('20 redundant saves: zero cloud writes, no timestamp changes or hidden report refresh',async()=>{
  const f=fixture();for(let i=0;i<20;i++)await f.run();
@@ -94,6 +95,14 @@ test('normal status clears behavior notes, orphan notes, and restores them on un
  f.ctx.setStudentBehaviorType(student,'normal');
  assert.deepEqual(copy(f.ctx.currentBehaviorRecord[student]),{types:[],type:'normal',note:''});
  assert.equal(f.noteInput.value,'');
+ assert.equal(f.noteWrapper.classList.contains('hidden'),true);
+ f.ctx.undoLastBehaviorChange();
+ assert.deepEqual(copy(f.ctx.currentBehaviorRecord[student]),orphan);
+ assert.equal(f.noteInput.value,orphan.note);
+ assert.equal(f.noteWrapper.classList.contains('hidden'),false);
+ f.ctx.setStudentBehaviorType(student,'normal');
+ assert.deepEqual(copy(f.ctx.currentBehaviorRecord[student]),{types:[],type:'normal',note:''});
+ assert.equal(f.noteWrapper.classList.contains('hidden'),true);
  await f.run();
  assert.equal(f.calls.cloud,1);
  assert.deepEqual(copy(f.ctx.db.behaviors[key].records[student]),{types:[],type:'normal',note:''});
