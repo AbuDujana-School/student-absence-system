@@ -25,10 +25,10 @@ begin
   values(gen_random_uuid(),9100,'active',clock_timestamp())
   returning id into v_timetable;
 
-  insert into public.teachers(name,role,permissions) values
-    ('__academic_first_teacher_a','teacher',jsonb_build_object('category','قسم اللغة العربية','academicPerformance',true)),
-    ('__academic_first_teacher_b','teacher',jsonb_build_object('category','قسم اللغة العربية','academicPerformance',true)),
-    ('__academic_other_department','teacher',jsonb_build_object('category','قسم الرياضيات','academicPerformance',true));
+  insert into public.teachers(id,name,role,permissions) values
+    (991101,'__academic_first_teacher_a','teacher',jsonb_build_object('category','قسم اللغة العربية','academicPerformance',true)),
+    (991102,'__academic_first_teacher_b','teacher',jsonb_build_object('category','قسم اللغة العربية','academicPerformance',true)),
+    (991103,'__academic_other_department','teacher',jsonb_build_object('category','قسم الرياضيات','academicPerformance',true));
 
   select id into v_first_id from public.teachers where name='__academic_first_teacher_a';
   select id into v_second_id from public.teachers where name='__academic_first_teacher_b';
