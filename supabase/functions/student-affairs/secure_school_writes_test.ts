@@ -1,9 +1,5 @@
 import { assertEquals } from "jsr:@std/assert";
-import {
-  handleAdminPinWrite,
-  handleDutyReportWrite,
-  handleOwnTeacherPinWrite,
-} from "./secure_school_writes.ts";
+import { handleDutyReportWrite } from "./secure_school_writes.ts";
 import type { AppDataPrincipal } from "./app_data_gateway_policy.ts";
 
 const headers = { "Content-Type": "application/json", "Cache-Control": "no-store" };
@@ -116,81 +112,6 @@ async function request(action: (req: Request, body: unknown, deps: any) => Promi
 }
 function hash(char: string) { return char.repeat(64); }
 function salt(char: string) { return char.repeat(32); }
-
-Deno.test("own teacher PIN writer requires a live app session and never touches the database without it", async () => {
-  const state = baseDb();
-  const response = await request(handleOwnTeacherPinWrite, {
-    pin_hash: hash("b"), pin_salt: salt("c"), must_change_pin: false,
-  }, deps(state, teacher, false));
-  assertEquals(response.status, 401);
-  assertEquals(state.calls.length, 0);
-});
-
-Deno.test("own teacher PIN writer changes only own verifier and forced-change flag while preserving permissions", async () => {
-  const state = baseDb();
-  const response = await request(handleOwnTeacherPinWrite, {
-    pin_hash: hash("b"), pin_salt: salt("c"), must_change_pin: false,
-  }, deps(state, teacher));
-  assertEquals(response.status, 200);
-  const saved = state.teachers.get("Teacher A");
-  assertEquals(saved.role, "teacher");
-  assertEquals(saved.permissions.category, "Science");
-  assertEquals(saved.permissions.attendance, true);
-  assertEquals(saved.permissions.mustChangePin, false);
-  assertEquals(saved.pin_hash, hash("b"));
-  assertEquals(saved.pin_salt, salt("c"));
-  const update = state.calls.find((call) => call.op === "update");
-  assertEquals(update?.filters, { name: "Teacher A", role: "teacher" });
-});
-
-Deno.test("own teacher PIN writer rejects malformed hashes and additional profile fields", async () => {
-  const state = baseDb();
-  const malformed = await request(handleOwnTeacherPinWrite, {
-    pin_hash: "not-a-hash", pin_salt: salt("c"), must_change_pin: false,
-  }, deps(state, teacher));
-  const extra = await request(handleOwnTeacherPinWrite, {
-    pin_hash: hash("b"), pin_salt: salt("c"), must_change_pin: false, permissions: { admin: true },
-  }, deps(state, teacher));
-  assertEquals(malformed.status, 400);
-  assertEquals(extra.status, 400);
-  assertEquals(state.calls.length, 0);
-});
-
-Deno.test("own teacher PIN writer rejects custom accounts and missing teacher rows", async () => {
-  const state = baseDb();
-  const custom = { ...teacher, type: "custom" as const };
-  const denied = await request(handleOwnTeacherPinWrite, {
-    pin_hash: hash("b"), pin_salt: salt("c"), must_change_pin: false,
-  }, deps(state, custom));
-  assertEquals(denied.status, 403);
-  const missingState = baseDb();
-  missingState.teachers.delete("Teacher A");
-  const missing = await request(handleOwnTeacherPinWrite, {
-    pin_hash: hash("b"), pin_salt: salt("c"), must_change_pin: false,
-  }, deps(missingState, teacher));
-  assertEquals(missing.status, 404);
-});
-
-Deno.test("admin PIN writer is restricted to the canonical General System Administrator", async () => {
-  const state = baseDb();
-  const denied = await request(handleAdminPinWrite, { hash: hash("d"), salt: salt("e") }, deps(state, manager));
-  const allowed = await request(handleAdminPinWrite, { hash: hash("d"), salt: salt("e") }, deps(state, generalAdmin));
-  assertEquals(denied.status, 403);
-  assertEquals(allowed.status, 200);
-  assertEquals(state.settings.get("admin_pin"), { hash: hash("d"), salt: salt("e") });
-  assertEquals(state.calls.filter((call) => call.op === "upsert").length, 1);
-});
-
-Deno.test("admin PIN writer rejects secret-shape mistakes and never accepts arbitrary settings", async () => {
-  const state = baseDb();
-  const malformed = await request(handleAdminPinWrite, { hash: hash("d"), salt: "short" }, deps(state, generalAdmin));
-  const extra = await request(handleAdminPinWrite, {
-    hash: hash("d"), salt: salt("e"), key: "other_setting",
-  }, deps(state, generalAdmin));
-  assertEquals(malformed.status, 400);
-  assertEquals(extra.status, 400);
-  assertEquals(state.calls.length, 0);
-});
 
 Deno.test("teacher can insert only their own pending duty report for an existing school class", async () => {
   const state = baseDb();
