@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "include": [
+    "/admin-login-diagnostics",
+    "/admin-login-diagnostics.html",
+    "/backups",
+    "/backups/*",
+    "/supabase",
+    "/supabase/*",
+    "/tests",
+    "/tests/*"
+  ],
+  "exclude": []
+}

@@ -10,6 +10,8 @@ const [config, redirects, notFound] = await Promise.all([
 
 test("Jekyll excludes private diagnostics, backups, Supabase source, and test files from Pages output", () => {
   assert.ok(config.split(/\r?\n/).includes("  - _redirects"), "Cloudflare redirect manifest must be included in the Jekyll output");
+  assert.ok(config.split(/\r?\n/).includes("  - _routes.json"), "Cloudflare Functions route manifest must be included in the Jekyll output");
+  assert.ok(config.split(/\r?\n/).includes("  - functions/"), "Pages Function source must be excluded from static output");
   assert.match(config, /^exclude:\s*$/m);
   for (const entry of [
     "admin-login-diagnostics.html",
