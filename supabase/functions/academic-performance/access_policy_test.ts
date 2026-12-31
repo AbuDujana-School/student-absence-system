@@ -289,10 +289,23 @@ Deno.test("schoolwide academic read does not silently grant topper-list access",
  assertEquals(granted.canPrintGradeToppers,false);
 });
 
-Deno.test("viewing school toppers does not implicitly allow printing their certificates",()=>{
+Deno.test("subject-scoped teachers cannot access schoolwide toppers even with explicit output flags",()=>{
  const principal={type:"teacher" as const,name:"معلم",isGeneralAdmin:false};
- const scope=deriveAcademicScope(principal,{can_view:true},
-  [{matched_teacher_name:"معلم",subject:"اللغة العربية",class_sections:["1/9"]}],["1/9"]);
+ const scope=deriveAcademicScope(principal,{can_view:true},[
+  {matched_teacher_name:"معلم",subject:"اللغة العربية",class_sections:["1/9"]}
+ ],["1/9","2/9"]);
+ const viewOnly=deriveAcademicOutputCapabilities(principal,scope,{academicPerformanceGradeToppers:true});
+ assertEquals(viewOnly.canViewGradeToppers,false);
+ assertEquals(viewOnly.canPrintGradeToppers,false);
+ const both=deriveAcademicOutputCapabilities(principal,scope,{
+  academicPerformanceGradeToppers:true,academicPerformanceGradeToppersPrint:true
+ });
+ assertEquals(both.canViewGradeToppers,false);
+ assertEquals(both.canPrintGradeToppers,false);
+});
+Deno.test("schoolwide reader view and print topper permissions remain separate",()=>{
+ const principal={type:"custom" as const,name:"مسؤول",isGeneralAdmin:false};
+ const scope=deriveAcademicScope(principal,{can_view:true,is_schoolwide_reader:true},[],["1/9","2/9"]);
  const viewOnly=deriveAcademicOutputCapabilities(principal,scope,{academicPerformanceGradeToppers:true});
  assertEquals(viewOnly.canViewGradeToppers,true);
  assertEquals(viewOnly.canPrintGradeToppers,false);
@@ -300,6 +313,7 @@ Deno.test("viewing school toppers does not implicitly allow printing their certi
  assertEquals(printOnly.canViewGradeToppers,false);
  assertEquals(printOnly.canPrintGradeToppers,true);
 });
+
 Deno.test("first-teacher analytics scope does not expand subject certificate scope beyond personal timetable assignments",()=>{
  const teacher={type:"teacher" as const,name:"معلم أول",isGeneralAdmin:false};
  const scope:AcademicScope={
