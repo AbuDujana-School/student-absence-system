@@ -1,0 +1,116 @@
+-- Disposable database only. Synthetic department and timetable fixtures; all changes roll back.
+begin;
+do $$
+declare
+  v_timetable uuid;
+  v_subject uuid;
+  v_first_id bigint;
+  v_second_id bigint;
+  v_context jsonb;
+  v_scope jsonb;
+  v_pairs text[];
+  v_count integer;
+  v_merits jsonb;
+begin
+  insert into public.classes(name) values('1/9'),('2/9'),('1/10')
+  on conflict(name) do nothing;
+
+  insert into academic_performance.academic_subjects(name,normalized_name,created_by)
+  values('fixture-arabic-department','fixture-arabic-department','fixture')
+  returning id into v_subject;
+
+  update public.timetable_weekly_versions set status='superseded'
+   where status='active';
+  insert into public.timetable_weekly_versions(id,version,status,activated_at)
+  values(gen_random_uuid(),9100,'active',clock_timestamp())
+  returning id into v_timetable;
+
+  insert into public.teachers(name,role,permissions) values
+    ('__academic_first_teacher_a','teacher',jsonb_build_object('category','قسم اللغة العربية','academicPerformance',true)),
+    ('__academic_first_teacher_b','teacher',jsonb_build_object('category','قسم اللغة العربية','academicPerformance',true)),
+    ('__academic_other_department','teacher',jsonb_build_object('category','قسم الرياضيات','academicPerformance',true))
+  returning id into v_first_id;
+
+  select id into v_first_id from public.teachers where name='__academic_first_teacher_a';
+  select id into v_second_id from public.teachers where name='__academic_first_teacher_b';
+
+  insert into public.timetable_weekly_cells(
+    version_id,teacher_source_name,matched_teacher_name,match_status,weekday,period,
+    cell_status,class_sections,subject,source_data
+  ) values
+    (v_timetable,'__academic_first_teacher_a','__academic_first_teacher_a','matched','الأحد',1,'teaching','["1/9"]','fixture-arabic-department','{}'),
+    (v_timetable,'__academic_first_teacher_b','__academic_first_teacher_b','matched','الأحد',2,'teaching','["2/9"]','fixture-arabic-department','{}'),
+    (v_timetable,'__academic_first_teacher_b','__academic_first_teacher_b','matched','الأحد',3,'teaching','["1/10"]','fixture-arabic-department','{}'),
+    (v_timetable,'__academic_other_department','__academic_other_department','matched','الأحد',4,'teaching','["1/9"]','fixture-math-department','{}');
+
+  if not ('fixture-arabic-department'=any(public.academic_performance_get_department_subject_names('قسم اللغة العربية'))) then
+    raise exception 'department subject inference failed';
+  end if;
+  if 'fixture-math-department'=any(public.academic_performance_get_department_subject_names('قسم اللغة العربية')) then
+    raise exception 'department inference leaked a different specialty';
+  end if;
+
+  update public.teachers
+     set permissions=jsonb_set(
+       jsonb_set(permissions,'{academicPerformanceFirstTeacher}','true'::jsonb,true),
+       '{academicPerformanceScope}','"subject_wide"'::jsonb,true
+     )
+   where id=v_first_id;
+
+  v_context:=public.academic_performance_get_request_context(v_first_id,'__academic_first_teacher_a',false,false);
+  v_scope:=v_context->'scope';
+  select array_agg(value order by value) into v_pairs
+    from jsonb_array_elements_text(v_scope->'class_subjects') item(value);
+  if v_scope->>'classes' is null
+     or not ('1/9'=any(array(select jsonb_array_elements_text(v_scope->'classes'))))
+     or not ('2/9'=any(array(select jsonb_array_elements_text(v_scope->'classes'))))
+     or not ('1/10'=any(array(select jsonb_array_elements_text(v_scope->'classes'))))
+     or jsonb_array_length(v_scope->'class_subjects')<>3 then
+    raise exception 'first teacher did not receive all actual department class-subject pairs: %',v_scope;
+  end if;
+
+  -- Selecting another teacher in the same specialty automatically transfers
+  -- the designation, while retaining the previous teacher's ordinary entry.
+  update public.teachers
+     set permissions=jsonb_set(
+       jsonb_set(permissions,'{academicPerformanceFirstTeacher}','true'::jsonb,true),
+       '{academicPerformanceScope}','"subject_wide"'::jsonb,true
+     )
+   where id=v_second_id;
+
+  select count(*) into v_count
+    from public.teachers
+   where role='teacher'
+     and lower(btrim(permissions->>'category'))=lower('قسم اللغة العربية')
+     and coalesce(permissions->>'academicPerformanceFirstTeacher','false')='true';
+  if v_count<>1 then raise exception 'more than one first teacher remains in the same specialty'; end if;
+  if not coalesce((select (permissions->>'academicPerformanceFirstTeacher')::boolean
+                    from public.teachers where id=v_second_id),false) then
+    raise exception 'new first teacher was not retained';
+  end if;
+  if coalesce((select (permissions->>'academicPerformanceFirstTeacher')::boolean
+                from public.teachers where id=v_first_id),true) then
+    raise exception 'previous first teacher was not demoted';
+  end if;
+  if (select permissions->>'academicPerformanceScope' from public.teachers where id=v_first_id)<>'assigned' then
+    raise exception 'previous first teacher did not return to assigned scope';
+  end if;
+
+  -- A specialty with no active Grade 9-12 subject assignment cannot appoint a first teacher.
+  begin
+    insert into public.teachers(name,role,permissions)
+    values('__academic_non_teaching_first','teacher',
+      jsonb_build_object('category','فني','academicPerformanceFirstTeacher',true));
+    raise exception 'non-teaching category unexpectedly accepted as first teacher';
+  exception when others then
+    if sqlerrm not in ('ACADEMIC_FIRST_TEACHER_NO_TIMETABLE_SUBJECT') then raise; end if;
+  end;
+
+  -- Subject certificate service fails closed until an official class approval exists.
+  v_merits:=public.academic_assessment_get_subject_merits(gen_random_uuid(),'1/9',v_subject);
+  if v_merits->>'status'<>'not_approved' then
+    raise exception 'subject merit certificate was returned without a class approval: %',v_merits;
+  end if;
+end;
+$$;
+rollback;
