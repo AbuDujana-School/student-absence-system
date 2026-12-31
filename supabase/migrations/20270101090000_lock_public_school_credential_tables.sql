@@ -1,6 +1,6 @@
 -- Close direct public access to credential-bearing and administrative school tables.
--- All browser reads/writes now go through session-protected student-affairs Edge handlers.
--- This migration changes privileges/policies only; it does not update or delete school rows.
+-- Browser access is served only through the authenticated student-affairs Edge Function.
+-- This migration changes privileges/policies and adds server-only RPCs; it never bulk-updates or deletes school rows.
 
 BEGIN;
 
@@ -12,14 +12,10 @@ DROP POLICY IF EXISTS public_all_teachers ON public.teachers;
 DROP POLICY IF EXISTS public_all_settings ON public.school_settings;
 DROP POLICY IF EXISTS "Enable all for duty_reports" ON public.duty_reports;
 
-REVOKE ALL PRIVILEGES ON TABLE public.teachers
-  FROM PUBLIC, anon, authenticated;
-REVOKE ALL PRIVILEGES ON TABLE public.school_settings
-  FROM PUBLIC, anon, authenticated;
-REVOKE ALL PRIVILEGES ON TABLE public.duty_reports
-  FROM PUBLIC, anon, authenticated;
+REVOKE ALL PRIVILEGES ON TABLE public.teachers FROM PUBLIC, anon, authenticated;
+REVOKE ALL PRIVILEGES ON TABLE public.school_settings FROM PUBLIC, anon, authenticated;
+REVOKE ALL PRIVILEGES ON TABLE public.duty_reports FROM PUBLIC, anon, authenticated;
 
--- The service-role Edge Function remains the only direct table writer/reader.
 GRANT ALL PRIVILEGES ON TABLE public.teachers TO service_role;
 GRANT ALL PRIVILEGES ON TABLE public.school_settings TO service_role;
 GRANT ALL PRIVILEGES ON TABLE public.duty_reports TO service_role;
@@ -29,121 +25,127 @@ COMMENT ON TABLE public.teachers IS
 COMMENT ON TABLE public.school_settings IS
   'School settings, including PIN verifier metadata. Browser access is session-protected through student-affairs Edge Function; direct anon/authenticated table access is revoked.';
 COMMENT ON TABLE public.duty_reports IS
-  'Student-affairs duty reports. Browser access is session-protected through student-affairs Edge Function; direct anon/authenticated table access is revoked.';
+  'Student Affairs duty reports. Browser access is session-protected through student-affairs Edge Function; direct anon/authenticated table access is revoked.';
 
-
-create or replace function public.admin_rotate_general_admin_pin(
+-- Called only by the service-role Edge Function after verifying the existing
+-- General System Administrator PIN and current app session.
+CREATE OR REPLACE FUNCTION public.admin_rotate_general_admin_pin(
   p_hash text,
   p_salt text
 )
-returns jsonb
-language plpgsql
-security definer
-set search_path = ''
-as $
-declare
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog
+AS $function$
+DECLARE
   v_rows integer;
-begin
-  if p_hash is null or p_hash !~ '^[a-f0-9]{64,128}
+BEGIN
+  IF p_hash IS NULL OR p_hash !~ '^[a-f0-9]{64}$'
+     OR p_salt IS NULL OR p_salt !~ '^[a-f0-9]{32}$' THEN
+    RAISE EXCEPTION 'Invalid administrator PIN verifier'
+      USING ERRCODE = '22023';
+  END IF;
 
-    or p_salt is null or p_salt !~ '^[a-f0-9]{16,128}
- then
-    raise exception 'Invalid administrator PIN verifier' using errcode = '22023';
-  end if;
+  -- Lock and replace only the pre-existing canonical verifier row.
+  PERFORM 1
+    FROM public.school_settings
+   WHERE key = 'admin_pin'
+   FOR UPDATE;
 
-  -- Lock the existing canonical credential before updating it. Never insert a
-  -- replacement administrator row from this rotation-only operation.
-  perform 1
-    from public.school_settings
-   where key = 'admin_pin'
-   for update;
-  if not found then
-    raise exception 'General administrator PIN record not found' using errcode = 'P0002';
-  end if;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'General administrator PIN record not found'
+      USING ERRCODE = 'P0002';
+  END IF;
 
-  update public.school_settings
-     set value = jsonb_build_object('hash', p_hash, 'salt', p_salt)
-   where key = 'admin_pin';
-  get diagnostics v_rows = row_count;
-  if v_rows <> 1 then
-    raise exception 'Administrator PIN rotation was not confirmed' using errcode = 'P0002';
-  end if;
+  UPDATE public.school_settings
+     SET value = pg_catalog.jsonb_build_object('hash', p_hash, 'salt', p_salt)
+   WHERE key = 'admin_pin';
 
-  -- A PIN change invalidates every active app and Student Affairs session for
-  -- the General System Administrator. Other users and their sessions are untouched.
-  delete from public.app_sessions
-   where principal_type = 'admin'
-     and principal_name = 'مدير النظام العام';
-  delete from public.student_affairs_sessions
-   where principal_type = 'admin'
-     and principal_name = 'مدير النظام العام';
+  GET DIAGNOSTICS v_rows = ROW_COUNT;
+  IF v_rows <> 1 THEN
+    RAISE EXCEPTION 'Administrator PIN rotation was not confirmed'
+      USING ERRCODE = 'P0002';
+  END IF;
 
-  return jsonb_build_object('ok', true, 'sessions_revoked', true);
-end;
-$;
+  -- Revoke only General System Administrator sessions in both session stores.
+  DELETE FROM public.app_sessions
+   WHERE principal_type = 'admin'
+     AND principal_name = 'مدير النظام العام';
 
-revoke all on function public.admin_rotate_general_admin_pin(text, text)
-  from public, anon, authenticated;
-grant execute on function public.admin_rotate_general_admin_pin(text, text)
-  to service_role;
+  DELETE FROM public.student_affairs_sessions
+   WHERE principal_type = 'admin'
+     AND principal_name = 'مدير النظام العام';
 
-comment on function public.admin_rotate_general_admin_pin(text, text) is
-  'Updates the existing General System Administrator PIN verifier and revokes only that administrator sessions. Callable only by the service-role Edge Function after app-session and current-PIN verification.';
+  RETURN pg_catalog.jsonb_build_object('ok', true, 'sessions_revoked', true);
+END;
+$function$;
 
-create or replace function public.app_rotate_own_teacher_pin(
+REVOKE ALL ON FUNCTION public.admin_rotate_general_admin_pin(text, text)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_rotate_general_admin_pin(text, text)
+  TO service_role;
+
+COMMENT ON FUNCTION public.admin_rotate_general_admin_pin(text, text) IS
+  'Updates the existing General System Administrator PIN verifier and revokes only that administrator sessions. Service-role only; the Edge Function verifies the existing PIN and app session first.';
+
+-- The Edge Function verifies that the authenticated teacher is changing their
+-- own PIN (and verifies the current PIN for voluntary changes) before calling.
+CREATE OR REPLACE FUNCTION public.app_rotate_own_teacher_pin(
   p_principal_name text,
   p_hash text,
   p_salt text
 )
-returns jsonb
-language plpgsql
-security definer
-set search_path = ''
-as $
-declare
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog
+AS $function$
+DECLARE
   v_rows integer;
-begin
-  if p_principal_name is null or length(btrim(p_principal_name)) = 0
-    or length(p_principal_name) > 200
-    or p_hash is null or p_hash !~ '^[a-f0-9]{64,128}
+BEGIN
+  IF p_principal_name IS NULL
+     OR pg_catalog.length(pg_catalog.btrim(p_principal_name)) = 0
+     OR pg_catalog.length(p_principal_name) > 200
+     OR p_hash IS NULL OR p_hash !~ '^[a-f0-9]{64}$'
+     OR p_salt IS NULL OR p_salt !~ '^[a-f0-9]{32}$' THEN
+    RAISE EXCEPTION 'Invalid teacher PIN rotation input'
+      USING ERRCODE = '22023';
+  END IF;
 
-    or p_salt is null or p_salt !~ '^[a-f0-9]{16,128}
- then
-    raise exception 'Invalid teacher PIN rotation input' using errcode = '22023';
-  end if;
-
-  -- The Edge Function has already authenticated the current teacher session
-  -- and verified the account still has a forced PIN change pending.
-  update public.teachers
-     set pin_hash = p_hash,
+  UPDATE public.teachers
+     SET pin_hash = p_hash,
          pin_salt = p_salt,
          must_change_pin = false,
-         permissions = coalesce(permissions, '{}'::jsonb) - 'mustChangePin'
-   where name = p_principal_name
-     and role = 'teacher';
-  get diagnostics v_rows = row_count;
-  if v_rows <> 1 then
-    raise exception 'Teacher PIN change is not pending or account is unavailable' using errcode = 'P0002';
-  end if;
+         permissions = pg_catalog.coalesce(permissions, '{}'::jsonb) - 'mustChangePin'
+   WHERE name = p_principal_name
+     AND role = 'teacher';
 
-  delete from public.app_sessions
-   where principal_type = 'teacher'
-     and principal_name = p_principal_name;
-  delete from public.student_affairs_sessions
-   where principal_type = 'teacher'
-     and principal_name = p_principal_name;
+  GET DIAGNOSTICS v_rows = ROW_COUNT;
+  IF v_rows <> 1 THEN
+    RAISE EXCEPTION 'Teacher PIN change is not pending or account is unavailable'
+      USING ERRCODE = 'P0002';
+  END IF;
 
-  return jsonb_build_object('ok', true, 'sessions_revoked', true);
-end;
-$;
+  -- Revoke only the affected teacher's sessions. Other accounts are untouched.
+  DELETE FROM public.app_sessions
+   WHERE principal_type = 'teacher'
+     AND principal_name = p_principal_name;
 
-revoke all on function public.app_rotate_own_teacher_pin(text, text, text)
-  from public, anon, authenticated;
-grant execute on function public.app_rotate_own_teacher_pin(text, text, text)
-  to service_role;
+  DELETE FROM public.student_affairs_sessions
+   WHERE principal_type = 'teacher'
+     AND principal_name = p_principal_name;
 
-comment on function public.app_rotate_own_teacher_pin(text, text, text) is
-  'Updates one teacher PIN after the authenticated Edge Function verifies the teacher session and, for voluntary changes, the current PIN; revokes only that teacher sessions.';
+  RETURN pg_catalog.jsonb_build_object('ok', true, 'sessions_revoked', true);
+END;
+$function$;
 
+REVOKE ALL ON FUNCTION public.app_rotate_own_teacher_pin(text, text, text)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.app_rotate_own_teacher_pin(text, text, text)
+  TO service_role;
+
+COMMENT ON FUNCTION public.app_rotate_own_teacher_pin(text, text, text) IS
+  'Updates one teacher PIN after the authenticated Edge Function validates the teacher and any current PIN requirement; revokes only that teacher sessions. Service-role only.';
 
 COMMIT;
