@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const academicHtml = readFileSync(new URL("../academic-performance/academic-performance.html", import.meta.url), "utf8");
 const edge = readFileSync(new URL("../supabase/functions/student-affairs/index.ts", import.meta.url), "utf8");
 const academicEdge = readFileSync(new URL("../supabase/functions/academic-performance/index.ts", import.meta.url), "utf8");
 const academicScopePolicy = readFileSync(new URL("../supabase/functions/student-affairs/beneficiary_academic_scope_policy.ts", import.meta.url), "utf8");
@@ -239,8 +240,9 @@ test("beneficiary UI assigns the first teacher with one click from the existing 
  assert.match(academicScopeEditor,/<details/);
 });
 test("technical, support and administration specialties cannot be designated as first teacher",()=>{
- assert.match(html,/const reserved=\/(فني\|الدعم\|إدار\|ادار\|خدمات\|شؤون)\//);
- assert.match(edge,/\/(فني\|الدعم\|إدار\|ادار\|خدمات\|شؤون)\//);
+ // Match the literal regex delimiters and grouping characters in the deployed sources.
+ assert.match(html,/const reserved=\/\(فني\|الدعم\|إدار\|ادار\|خدمات\|شؤون\)\//);
+ assert.match(edge,/\/\(فني\|الدعم\|إدار\|ادار\|خدمات\|شؤون\)\//);
  assert.ok(academicPermissionMigration.includes(String.raw`regexp_replace(lower(v_category),'\s+','','g') ~ '(فني|الدعم|إدار|ادار|خدمات|شؤون)'`));
  assert.match(academicPermissionMigration,/ACADEMIC_FIRST_TEACHER_CATEGORY_NOT_ELIGIBLE/);
  assert.match(academicPermissionMigration,/ACADEMIC_FIRST_TEACHER_NO_TIMETABLE_SUBJECT/);
@@ -289,7 +291,10 @@ test("academic reports, topper reading, topper printing, subject certificates an
  assert.ok(meritFunction.includes("and nullif(btrim(coalesce(subject.value->>'grade_label','')),'') is not null"));
  assert.ok(meritFunction.includes("order by (subject.value->>'score')::numeric desc,"));
  assert.ok(meritFunction.includes("limit 1;"));
- assert.ok(meritFunction.indexOf("order by (subject.value->>'score')::numeric desc,") < meritFunction.indexOf("limit 1;"));
+ // The earlier LIMIT belongs to the subject-pair lookup, not the score query.
+ const topLabelQuery=functionBody(meritFunction,"select subject.value->>'grade_label' into v_top_label","if nullif(btrim(coalesce(v_top_label");
+ assert.match(topLabelQuery,/order by \(subject\.value->>'score'\)::numeric desc,\s*\(student\.value->>'student_id'\)::bigint\s+limit 1;/);
+ assert.ok(topLabelQuery.indexOf("order by (subject.value->>'score')::numeric desc,") < topLabelQuery.indexOf("limit 1;"));
  assert.match(meritFunction,/grading_scale_unavailable/);
  assert.equal(academicPermissionMigration.toLowerCase().split("commit;").length-1,1,"migration must contain one final COMMIT");
  assert.doesNotMatch(meritFunction, /\?\s*\n\s*select coalesce/);
@@ -333,7 +338,7 @@ test("academic report PDF, Word and Excel exports enforce the independent print 
 test("subject merit batch PDF revalidates the approval and the exact eligible student set",()=>{
  const ui=readFileSync(new URL("../academic-performance/academic-performance.js",import.meta.url),"utf8");
  const batch=ui.slice(ui.indexOf("async function exportSubjectMeritCertificatesPDF()"),ui.indexOf("function renderSubjectCertificate(",ui.indexOf("async function exportSubjectMeritCertificatesPDF()")));
- assert.match(html,/id="exportSubjectCertificatesPDF"/);
+ assert.match(academicHtml,/id="exportSubjectCertificatesPDF"/);
  assert.match(batch,/canIssueSubjectCertificates\(\)/);
  assert.equal((batch.match(/academicRequest\("subject_merit_students"/g)||[]).length,2);
  assert.match(batch,/String\(merits\.approval_id\|\|""\)!==context\.approvalId/);

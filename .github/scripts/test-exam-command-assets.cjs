@@ -54,6 +54,34 @@ const edge = fs.readFileSync('supabase/functions/exam-control/index.ts', 'utf8')
 const printGates = fs.readFileSync('exam-command-print-gates.js', 'utf8');
 const officialPrintCenter = fs.readFileSync('exam-command-print-center.js', 'utf8');
 const browserTests = fs.readFileSync('tests/exam_control_browser.spec.cjs', 'utf8');
+// Exercise the real deferred-focus callback without requiring Chromium.
+// The browser regression additionally delays the actual timer in the popup.
+{
+  const source = officialPrintCenter.slice(officialPrintCenter.indexOf('function dialog(title)')).match(/popup\.setTimeout\(function(?: focusSignatureDialog)?\(\)\{[\s\S]*?form\.querySelector\('input,select,button'\)[\s\S]*?\},0\);/);
+  assert.ok(source, 'Signature editor must retain initial focus scheduling');
+  const first = {};
+  const manual = {};
+  const outside = {};
+  function runFocus({ hidden = false, mounted = true, active = outside } = {}) {
+    let focused = active;
+    let deferred;
+    first.focus = () => { focused = first; };
+    const form = { contains: node => node === manual || node === first, querySelector: () => first };
+    const panel = { hidden, contains: node => mounted && node === form };
+    vm.runInNewContext(source[0], {
+      form, panel, doc: { activeElement: active },
+      popup: { setTimeout: callback => { deferred = callback; } }
+    });
+    assert.equal(typeof deferred, 'function');
+    deferred();
+    return focused;
+  }
+  assert.equal(runFocus({ active: manual }), manual, 'Deferred initial focus must not steal manual input focus');
+  assert.equal(runFocus({ mounted: false }), outside, 'A replaced dialog must not regain focus');
+  assert.equal(runFocus({ hidden: true }), outside, 'A closed dialog must not regain focus');
+  assert.equal(runFocus(), first, 'An untouched current dialog still receives initial focus');
+}
+
 const examControlIntegration = fs.readFileSync('exam-control-integration.js', 'utf8');
 const homeHtml = fs.readFileSync('index.html', 'utf8');
 const sw = fs.readFileSync('sw.js', 'utf8');
@@ -96,7 +124,7 @@ const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=2026
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261224-floor-monitor-reserve-checklist-1';
 const reserveManagerScriptHref = './exam-command-reserve-manager.js?v=20261231-exam-perf-1';
 const pdfEngineScriptHref = './assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261231-exam-perf-1';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261231-signature-focus-1';
 const signatureExceptionPlanScriptHref = './exam-command-signature-exception-plan.js?v=20261229-general-admin-exception-2';
 const pdfEngine = fs.readFileSync('assets/vendor/html2pdf.bundle.min.js', 'utf8');
 const pdfEngineLicense = fs.readFileSync('assets/vendor/html2pdf.LICENSE', 'utf8');
@@ -140,11 +168,11 @@ assert.ok(officialPrintCenter.includes('سيبدأ الآن فحص التعدي�
   officialPrintCenter.includes('تم حفظ نسخة التعديل في المسودة للمراجعة') &&
   !officialPrintCenter.includes('سيُحفظ هذا التعديل في التوزيع الرسمي'),
   'The daily signature preview must not promise an official save before validation and must clearly distinguish rejected drafts from confirmed approvals.');
-assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v434'") &&
+assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v435'") &&
   sw.includes(officialPrintCenterScriptHref) &&
   html.includes('src="' + officialPrintCenterScriptHref + '"'),
   'The new approval-diagnostics asset must be versioned consistently in HTML and the Service Worker.');
-assert.ok(officialPrintCenterScriptHref.endsWith('20261231-exam-perf-1') &&
+assert.ok(officialPrintCenterScriptHref.endsWith('20261231-signature-focus-1') &&
   officialPrintCenter.includes("root.addEventListener('touchend',dispatchPrintCenterTouch") &&
   officialPrintCenter.includes("root.addEventListener('pointerup'") &&
   officialPrintCenter.includes("if (officialAction) return;") &&
@@ -630,7 +658,7 @@ assert.ok(html.includes('src="' + interactiveEditorScriptHref + '"'),
 assert.ok(sw.includes("'" + interactiveEditorScriptHref + "'") &&
   sw.includes("'" + officialPrintCenterScriptHref + "'"),
   'The Service Worker must precache the exact versioned editor and print assets loaded by Exam Control');
-assert.match(sw, /const CACHE_NAME = 'abudujana-app-v434';/,
+assert.match(sw, /const CACHE_NAME = 'abudujana-app-v435';/,
   'The app-shell cache must advance when versioned Exam Control assets change');
 assert.ok(html.includes('لجنتين أو أكثر في اليوم نفسه') &&
   html.includes('التوزيع الجديد لا يسمح بهذا الاستثناء'),
@@ -1664,9 +1692,9 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v434['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v435['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v263['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v264['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -2085,7 +2113,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261231-exam-perf-1'"),
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v434['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v435['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 

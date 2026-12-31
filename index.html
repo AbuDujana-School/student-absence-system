@@ -5750,7 +5750,7 @@ html.dark #classesGrid.pe-cols-4 .pe-grade-col[data-grade="12"] .pe-class-name,h
             <label class="text-xs font-bold text-slate-700 dark:text-slate-200">من تاريخ<input id="reserveDistributionFrom" type="date" class="mt-1 w-full rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900"></label>
             <label class="text-xs font-bold text-slate-700 dark:text-slate-200">إلى تاريخ<input id="reserveDistributionTo" type="date" class="mt-1 w-full rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900"></label>
             <button type="button" onclick="resetSubstitutionDistributionReport()" class="self-end rounded-xl border border-slate-300 bg-white px-4 py-3 text-xs font-black text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"><i class="fa-solid fa-calendar-day ml-1"></i> اليوم</button>
-            <div class="flex items-end gap-2"><button type="button" onclick="loadSubstitutionDistributionReport()" class="flex-1 rounded-xl bg-cyan-800 px-4 py-3 text-xs font-black text-white shadow hover:bg-cyan-900"><i class="fa-solid fa-magnifying-glass ml-1"></i> عرض التقرير</button><button type="button" onclick="printSubstitutionDistributionReport()" class="flex-1 rounded-xl bg-slate-800 px-4 py-3 text-xs font-black text-white shadow hover:bg-slate-900"><i class="fa-solid fa-file-pdf ml-1"></i> طباعة PDF</button></div>
+            <div class="flex items-end gap-2"><button id="reserveDistributionLoadBtn" type="button" onclick="loadSubstitutionDistributionReport()" class="flex-1 rounded-xl bg-cyan-800 px-4 py-3 text-xs font-black text-white shadow hover:bg-cyan-900"><i class="fa-solid fa-magnifying-glass ml-1"></i> عرض التقرير</button><button type="button" onclick="printSubstitutionDistributionReport()" class="flex-1 rounded-xl bg-slate-800 px-4 py-3 text-xs font-black text-white shadow hover:bg-slate-900"><i class="fa-solid fa-file-pdf ml-1"></i> طباعة PDF</button></div>
           </div>
           <div id="reserveDistributionReportStatus" class="hidden rounded-xl border p-3 text-xs font-bold" role="status" aria-live="polite"></div>
           <div id="reserveDistributionReportSummary" class="grid grid-cols-1 gap-2 sm:grid-cols-3"></div>
@@ -11451,6 +11451,7 @@ function logoutUser() {
   _performLogout();
 }
 function _performLogout() {
+  cancelReserveDistributionReportSchedule();
   try { window.invalidateTeacherAttendanceCompliance?.(); } catch (error) { console.warn('Attendance report cleanup failed.', error); }
   revokeAppAuthSession();
   clearAppAuthSession();
@@ -12669,7 +12670,73 @@ function printLateFollowupReport(){
  const html='<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>كشف متابعة التأخر عن الحصص</title><link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet"><style>*{box-sizing:border-box}body{font-family:Tajawal,Arial,sans-serif;color:#1e293b;direction:rtl}.head{text-align:center;border-bottom:2px solid #006699;padding-bottom:12px;margin-bottom:16px}.school{font-size:23px;font-weight:800;color:#006699}.title{font-size:18px;font-weight:700;margin-top:5px}.sub{font-size:11px;color:#64748b;margin-top:5px}.meta{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;background:#f8fafc;border:1px solid #e2e8f0;padding:10px;margin-bottom:15px;font-size:11px}.meta b{display:block;color:#64748b;margin-bottom:4px}table{width:100%;border-collapse:collapse;font-size:11px}th{background:#f1f5f9;color:#004466}th,td{border:1px solid #94a3b8;padding:7px 6px;text-align:center}td.name{text-align:right;font-weight:700}tbody tr:nth-child(even){background:#f8fafc}.sign{display:flex;justify-content:space-between;gap:20px;margin-top:35px;font-size:11px}@page{size:A4 portrait;margin:13mm}@media print{*{-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{break-inside:avoid}}</style></head><body><header class="head"><div class="school">'+esc(typeof SCHOOL_NAME!=='undefined'?SCHOOL_NAME:'مدرسة أبو دجانة الأنصاري')+'</div><div class="title">كشف تفريغ ومتابعة حالات التأخر عن الحصص</div><div class="sub">نظام حصر الغياب والسلوك الذكي · تاريخ الاستخراج: '+esc(getOmanLocalDate())+'</div></header><section class="meta"><div><b>الصفوف المشمولة</b>'+esc(label)+'</div><div><b>الفترة الزمنية</b>من '+esc(from||'—')+' إلى '+esc(to||'—')+'</div><div><b>إجمالي السجلات</b>'+rows.length+'</div></section><table><thead><tr><th>م</th><th>اسم الطالب</th><th>الصف</th><th>الحصة</th><th>تاريخ التأخر</th><th>المعلم الراصد</th></tr></thead><tbody>'+rows.map((r,i)=>'<tr><td>'+(i+1)+'</td><td class="name">'+esc(r.student)+'</td><td dir="ltr">'+esc(formatClassName(r.className))+'</td><td>'+r.period+'</td><td dir="ltr">'+esc(r.date)+'</td><td>'+esc(r.teacher)+'</td></tr>').join('')+'</tbody></table><div class="sign"><span>مُعد الكشف: .......................................</span><span>اعتماد إدارة المدرسة: .......................................</span></div><script>window.addEventListener("load",()=>setTimeout(()=>window.print(),350));<\/script></body></html>';
  const w=window.open('','_blank');if(!w){showToast('يرجى السماح بالنوافذ المنبثقة للطباعة.','error');return;}w.document.open();w.document.write(html);w.document.close();
 }
-let reserveDistributionReportRows = [];
+// Each mounted report owns its pending request and displayed rows; a report
+// center copy must never inherit the ordinary admin panel's result.
+const reserveDistributionReportStates = new WeakMap();
+let reserveDistributionReportObserver = null;
+function reserveDistributionReportContext() {
+  const panel = adminReportHostElement('reserveDistributionReportPanel');
+  const from = adminReportHostElement('reserveDistributionFrom');
+  const to = adminReportHostElement('reserveDistributionTo');
+  if (!panel || !from || !to || !panel.contains(from) || !panel.contains(to)) return null;
+  const user = activeUser, token = appAuthSession?.token || readAppAuthToken();
+  return {panel, from:from.value, to:to.value, user, token,
+    permissions:user?.permissions, scoped:isAdminRecordsCenterScopedAccess(user)};
+}
+function sameReserveDistributionContext(a,b) {
+  return !!a && !!b && a.panel===b.panel && a.user===b.user && a.token===b.token &&
+    a.permissions===b.permissions && a.scoped===b.scoped && a.from===b.from && a.to===b.to;
+}
+function reserveDistributionReportIsVisible(panel) {
+  if (!panel?.isConnected || panel.classList.contains('hidden')) return false;
+  const center = document.getElementById('adminRecordsCenterModal');
+  if (center?.contains(panel)) return !center.classList.contains('hidden');
+  return !document.getElementById('adminModal')?.classList.contains('hidden') &&
+    !document.getElementById('sec-reports')?.classList.contains('hidden');
+}
+function getReserveDistributionReportRows() {
+  const context=reserveDistributionReportContext();
+  const state=context && reserveDistributionReportStates.get(context.panel);
+  return state && sameReserveDistributionContext(context,state.context) &&
+    canAccessReport('reportSubstitutionDistribution') ? state.rows : [];
+}
+function cancelReserveDistributionReportSchedule() {
+  reserveDistributionReportObserver?.disconnect();
+  reserveDistributionReportObserver=null;
+}
+function scheduleReserveDistributionReport() {
+  cancelReserveDistributionReportSchedule();
+  const panel=document.getElementById('reserveDistributionReportPanel');
+  if (!panel || !canAccessReport('reportSubstitutionDistribution') ||
+      adminReportHostElement('reserveDistributionReportPanel')!==panel) return;
+  initSubstitutionDistributionReport();
+  const context=reserveDistributionReportContext();
+  if (!context) return;
+  const state=reserveDistributionReportStates.get(panel);
+  if (!state?.promise || !sameReserveDistributionContext(state.context,context)) {
+    reserveDistributionReportStates.delete(panel);
+    const button=adminReportHostElement('reserveDistributionLoadBtn');
+    if(button && state?.buttonHtml){button.disabled=false;button.innerHTML=state.buttonHtml;}
+    const summary=adminReportHostElement('reserveDistributionReportSummary');
+    const results=adminReportHostElement('reserveDistributionReportResults');
+    if(summary)summary.innerHTML='';
+    if(results)results.textContent='سيتم تحميل التقرير عند عرض هذا القسم.';
+    setSubstitutionDistributionReportStatus('', 'info');
+  }
+  const current=()=>sameReserveDistributionContext(context,reserveDistributionReportContext()) &&
+    reserveDistributionReportIsVisible(panel) && canAccessReport('reportSubstitutionDistribution');
+  if (typeof IntersectionObserver!=='function') {
+    if(current())void loadSubstitutionDistributionReport(true);
+    return;
+  }
+  const observer=new IntersectionObserver(entries=>{
+    if(reserveDistributionReportObserver!==observer || !entries.some(entry=>entry.isIntersecting))return;
+    cancelReserveDistributionReportSchedule();
+    if(current())void loadSubstitutionDistributionReport(true);
+  },{rootMargin:'200px 0px'});
+  reserveDistributionReportObserver=observer;
+  observer.observe(panel);
+}
 function initSubstitutionDistributionReport() {
   const today = getOmanLocalDate();
   const from = adminReportHostElement('reserveDistributionFrom');
@@ -12695,6 +12762,7 @@ function setSubstitutionDistributionReportStatus(message, kind) {
     : 'border-cyan-200 bg-cyan-50 text-cyan-900 dark:border-cyan-900 dark:bg-cyan-950/30 dark:text-cyan-200');
 }
 function renderSubstitutionDistributionReport() {
+ const reserveDistributionReportRows=getReserveDistributionReportRows();
  const host=adminReportHostElement('reserveDistributionReportResults'),summary=adminReportHostElement('reserveDistributionReportSummary');if(!host||!summary)return;
  const specialtySelect=adminReportHostElement('reserveDistributionSpecialty'),previousSpecialty=specialtySelect?.value||'all';
  const departments=[...new Set(reserveDistributionReportRows.map(row=>String(row.absentTeacherDepartment||row.departmentName||row.department||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
@@ -12720,39 +12788,65 @@ async function loadSubstitutionDistributionReport(silent) {
     return;
   }
   initSubstitutionDistributionReport();
-  const from = adminReportHostElement('reserveDistributionFrom')?.value || '';
-  const to = adminReportHostElement('reserveDistributionTo')?.value || '';
+  const context=reserveDistributionReportContext();
+  if (!context) return;
+  const {panel,from,to,token,scoped}=context;
+  if (panel===document.getElementById('reserveDistributionReportPanel')) cancelReserveDistributionReportSchedule();
   if (!from || !to || from > to) {
     setSubstitutionDistributionReportStatus('حدد فترة زمنية صحيحة؛ يجب ألا يتجاوز تاريخ البداية تاريخ النهاية.', 'error');
     return;
   }
-  const button = adminReportHostElement('reserveDistributionLoadBtn');
-  if (button) { button.disabled = true; button.textContent = 'جارٍ تحميل التقرير...'; }
+  const pending=reserveDistributionReportStates.get(panel);
+  if (pending?.promise && sameReserveDistributionContext(pending.context,context)) return pending.promise;
+  const state={context,rows:[],promise:null};
+  reserveDistributionReportStates.set(panel,state);
+  const button=adminReportHostElement('reserveDistributionLoadBtn');
+  const originalButton=pending?.buttonHtml || button?.innerHTML;
+  state.buttonHtml=originalButton;
+  // Clear the previous report immediately; printing can only use the latest
+  // successful response for the same mounted panel, account and date range.
+  const summary=adminReportHostElement('reserveDistributionReportSummary');
+  const results=adminReportHostElement('reserveDistributionReportResults');
+  if(summary)summary.innerHTML='';
+  if(results)results.textContent='جارٍ تحميل التقرير...';
+  if (button) { button.disabled=true; button.textContent='جارٍ تحميل التقرير...'; }
   setSubstitutionDistributionReportStatus('جارٍ تحميل جميع توزيعات الاحتياط من قاعدة البيانات...', 'info');
-  try {
-    const token = appAuthSession?.token || readAppAuthToken();
-    const reportRequest = { action: 'timetable_substitution_report', dateFrom: from, dateTo: to };
-    if (isAdminRecordsCenterScopedAccess(activeUser)) reportRequest.admin_records_center = true;
-    const result = await appAuthRequest(reportRequest, token);
-    reserveDistributionReportRows = Array.isArray(result.archive) ? result.archive : [];
-    renderSubstitutionDistributionReport();
-    setSubstitutionDistributionReportStatus(reserveDistributionReportRows.length
-      ? 'تم تحميل ' + reserveDistributionReportRows.length + ' حصة احتياط لجميع التخصصات، مرتبة من الأحدث إلى الأقدم.'
-      : 'لا توجد توزيعات احتياط في الفترة المحددة.', 'info');
-  } catch (error) {
-    reserveDistributionReportRows = [];
-    renderSubstitutionDistributionReport();
-    setSubstitutionDistributionReportStatus(error?.message || 'تعذر تحميل تقرير توزيع الاحتياط.', 'error');
-    if (!silent) showToast(error?.message || 'تعذر تحميل تقرير توزيع الاحتياط.', 'error');
-  } finally {
-    if (button) { button.disabled = false; button.innerHTML = '<i class="fa-solid fa-magnifying-glass ml-1"></i> عرض التقرير'; }
-  }
+  const current=()=>reserveDistributionReportStates.get(panel)===state &&
+    sameReserveDistributionContext(context,reserveDistributionReportContext()) &&
+    reserveDistributionReportIsVisible(panel) && canAccessReport('reportSubstitutionDistribution');
+  state.promise=(async()=>{
+    try {
+      const reportRequest={action:'timetable_substitution_report',dateFrom:from,dateTo:to};
+      if(scoped)reportRequest.admin_records_center=true;
+      const result=await appAuthRequest(reportRequest,token);
+      if(!current())return;
+      state.rows=Array.isArray(result.archive)?result.archive:[];
+      renderSubstitutionDistributionReport();
+      setSubstitutionDistributionReportStatus(state.rows.length
+        ? 'تم تحميل '+state.rows.length+' حصة احتياط لجميع التخصصات، مرتبة من الأحدث إلى الأقدم.'
+        : 'لا توجد توزيعات احتياط في الفترة المحددة.','info');
+    }catch(error){
+      if(!current())return;
+      state.rows=[];
+      renderSubstitutionDistributionReport();
+      setSubstitutionDistributionReportStatus(error?.message||'تعذر تحميل تقرير توزيع الاحتياط.','error');
+      if(!silent)showToast(error?.message||'تعذر تحميل تقرير توزيع الاحتياط.','error');
+    }finally{
+      state.promise=null;
+      if(reserveDistributionReportStates.get(panel)===state && button){
+        button.disabled=false;
+        button.innerHTML=originalButton || '<i class="fa-solid fa-magnifying-glass ml-1"></i> عرض التقرير';
+      }
+    }
+  })();
+  return state.promise;
 }
 function printSubstitutionDistributionReport() {
   if (!canAccessReport('reportSubstitutionDistribution')) {
     showToast('لا تملك صلاحية طباعة تقرير توزيع الاحتياط.', 'error');
     return;
   }
+  const reserveDistributionReportRows=getReserveDistributionReportRows();
   if (!reserveDistributionReportRows.length) {
     showToast('اعرض التقرير أولاً، ولا توجد بيانات جاهزة للطباعة.', 'error');
     return;
@@ -13101,6 +13195,7 @@ function openControlPanelDirectly() {
   setupRolePermissions();
 }
 function closeAdminModal() {
+  cancelReserveDistributionReportSchedule();
   document.getElementById('adminModal')?.classList.add('hidden');
   if (isSinglePermissionMode()) document.getElementById('dashboardSelectionView')?.classList.remove('hidden');
 }
@@ -13967,6 +14062,7 @@ function switchAdminTab(tab) {
     if (previous) academicPreviousAdminTab = previous;
   }
   cancelStudentAffairsActivitySchedule();
+  cancelReserveDistributionReportSchedule();
   document.getElementById('sec-dashboard')?.classList.add('hidden');
   document.getElementById('sec-beneficiaries')?.classList.add('hidden');
   document.getElementById('saAssignmentsPanel')?.classList.add('hidden');
@@ -14008,7 +14104,7 @@ function switchAdminTab(tab) {
     if (canAccessReport('reportComprehensiveAbsence')) renderReportsSection();
     if (canAccessReport('reportClassLatenessFollowup')) renderLateFollowupReport();
     if (canAccessReport('reportStudentAffairs')) repInitStudentAffairsReports();
-    if (canAccessReport('reportSubstitutionDistribution')) { initSubstitutionDistributionReport(); loadSubstitutionDistributionReport(true); }
+    if (canAccessReport('reportSubstitutionDistribution')) scheduleReserveDistributionReport();
   }
   if (tab === 'timetable') { timetableSwitchDashboardTab('settings'); if (isGeneralAdminUser(activeUser)) timetableResumeWeeklyDraft(); }
   if (tab === 'academic-control') {

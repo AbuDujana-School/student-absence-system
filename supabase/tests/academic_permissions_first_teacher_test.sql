@@ -25,6 +25,21 @@ begin
   values(gen_random_uuid(),9100,'active',clock_timestamp())
   returning id into v_timetable;
 
+  -- Missing optional scope flags are not a first-teacher designation.
+  -- Exercise both INSERT and UPDATE before any active timetable rows exist.
+  insert into public.teachers(id,name,role,permissions) values
+    (991107,'__academic_ordinary_no_scope','teacher','{}'::jsonb),
+    (991108,'__academic_ordinary_false_scope','teacher',
+      jsonb_build_object('category','قسم اللغة العربية','academicPerformance',true,
+                         'academicPerformanceFirstTeacher',false,'academicPerformanceSchoolwide',false));
+  update public.teachers set permissions=jsonb_build_object('category','قسم اللغة العربية','academicPerformance',true)
+    where id=991107;
+  if exists(select 1 from public.teachers where id in (991107,991108)
+    and (permissions->>'academicPerformanceFirstTeacher'='true'
+      or permissions->>'academicPerformanceSchoolwide'='true')) then
+    raise exception 'ordinary teacher unexpectedly acquired expanded academic scope';
+  end if;
+
   insert into public.teachers(id,name,role,permissions) values
     (991101,'__academic_first_teacher_a','teacher',jsonb_build_object('category','قسم اللغة العربية','academicPerformance',true)),
     (991102,'__academic_first_teacher_b','teacher',jsonb_build_object('category','قسم اللغة العربية','academicPerformance',true)),

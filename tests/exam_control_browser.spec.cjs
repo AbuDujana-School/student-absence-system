@@ -27417,12 +27417,37 @@ test("daily signature preview editor swaps and adds print-only duties, exports t
   await editor.locator("select[size]").selectOption("id:duty-swap-teacher-10");
   await apply();
   await expect(name(0)).toHaveText("معلم تبديل 10");
+  // Force the dialog's initial-focus timer to arrive after the manual choice,
+  // as it can on a busy Chromium runner. No other popup timers are delayed.
+  await popup.evaluate(() => {
+    const nativeTimeout = window.setTimeout;
+    window.__signatureFocusTimers = [];
+    window.setTimeout = function (callback, delay, ...args) {
+      if (delay === 0 && typeof callback === "function" &&
+          callback.toString().includes("form.querySelector('input,select,button')")) {
+        window.__signatureFocusTimers.push(() => callback(...args));
+        return 0;
+      }
+      return nativeTimeout.call(this, callback, delay, ...args);
+    };
+    window.__releaseSignatureFocus = () => {
+      window.setTimeout = nativeTimeout;
+      const callbacks = window.__signatureFocusTimers.splice(0);
+      callbacks.forEach(callback => callback());
+      delete window.__signatureFocusTimers;
+      delete window.__releaseSignatureFocus;
+      return callbacks.length;
+    };
+  });
   await name(0).click();
   const manualList = editor.locator("select[size]");
   await manualList.selectOption("manual-option");
   await expect(manualList).toHaveValue("manual-option");
   const manualName = editor.getByLabel("آخر — الاسم اليدوي");
   await expect(manualName).toBeEnabled();
+  await expect(manualName).toBeFocused();
+  expect(await popup.evaluate(() => window.__releaseSignatureFocus())).toBe(1);
+  await expect(manualName).toBeFocused();
   await manualName.fill("مراقب خارجي تجريبي");
   await expect(manualName).toHaveValue("مراقب خارجي تجريبي");
   await apply();

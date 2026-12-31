@@ -470,8 +470,8 @@ assert.ok(sw.includes("./exam-command-assignment-movement-engine.js?v=20261222-c
 assert.ok(sw.includes("./exam-command-interactive-editor.js?v=20261231-exam-perf-1"));
 assert.match(html, /exam-command-cloud\.js\?v=20261231-exam-perf-1/);
 assert.ok(sw.includes("./exam-command-cloud.js?v=20261231-exam-perf-1"));
-assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v434'"));
-assert.ok(sw.includes("const RUNTIME_CACHE = 'abudujana-static-v263'"));
+assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v435'"));
+assert.ok(sw.includes("const RUNTIME_CACHE = 'abudujana-static-v264'"));
 assert.ok(index.includes('content="2026-12-31-exam-perf-1"'));
 assert.ok(index.includes('./sw.js?v=20261231-exam-perf-1'));
 
