@@ -8417,34 +8417,13 @@ async function appDataGatewayUpsert(table, rows, onConflictCols) {
   return result;
 }
 
-async function appOwnTeacherPinWrite(row) {
-  if (!row || row.role !== "teacher" || row.name !== activeUser?.name ||
-      !/^[a-f0-9]{64}$/i.test(String(row.pin_hash || "")) ||
-      !/^[a-f0-9]{32}$/i.test(String(row.pin_salt || ""))) {
-    throw new Error("تحديث رمز الدخول المحلي لا يطابق حساب المعلم الحالي.");
-  }
-  const token = appAuthSession?.token || readAppAuthToken();
-  if (!token) throw new Error("انتهت الجلسة الآمنة قبل تحديث رمز الدخول.");
-  const result = await appAuthRequest({
-    action: "app_own_teacher_pin_write",
-    pin_hash: row.pin_hash,
-    pin_salt: row.pin_salt,
-    must_change_pin: row.permissions?.mustChangePin === true,
-  }, token);
-  if (result?.ok !== true) throw new Error(result?.error || "لم يؤكد الخادم تحديث رمز المعلم.");
-  return result;
-}
-
 async function secureTeacherDirectoryUpsert(rows) {
   if (!Array.isArray(rows) || !rows.length) return { ok: true, saved_count: 0 };
   const token = appAuthSession?.token || readAppAuthToken();
   if (!token) throw new Error("انتهت الجلسة الآمنة قبل مزامنة حسابات المستفيدين.");
 
   if (!canReadTeacherDirectory(activeUser)) {
-    if (rows.length !== 1 || rows[0]?.name !== activeUser?.name) {
-      throw new Error("لا يمكن مزامنة حسابات مستفيدين أخرى من هذه الجلسة.");
-    }
-    return await appOwnTeacherPinWrite(rows[0]);
+    throw new Error("لا يمكن للمعلم تعديل دليل المستفيدين؛ يغيّر رمز دخوله عبر إجراء تغيير الرمز المخصص.");
   }
 
   const canManageBeneficiaries = hasFullAdministrativeAccess(activeUser) ||
@@ -8506,20 +8485,20 @@ async function secureTeacherDirectoryUpsert(rows) {
   return { ok: true, saved_count: operations.length };
 }
 
-async function secureAdminPinWrite(value) {
+async function secureAdminPinSync(value) {
   if (!isGeneralAdminUser(activeUser) || !value ||
       !/^[a-f0-9]{64}$/i.test(String(value.hash || "")) ||
       !/^[a-f0-9]{32}$/i.test(String(value.salt || ""))) {
-    throw new Error("تحديث رمز المدير يتطلب جلسة مدير النظام العام وبيانات تحقق صالحة.");
+    throw new Error("استعادة سجل رمز المدير تتطلب جلسة مدير النظام العام وبيانات تحقق صالحة.");
   }
   const token = appAuthSession?.token || readAppAuthToken();
-  if (!token) throw new Error("انتهت الجلسة الآمنة قبل تحديث رمز المدير.");
+  if (!token) throw new Error("انتهت الجلسة الآمنة قبل مزامنة سجل رمز المدير.");
   const result = await appAuthRequest({
-    action: "app_admin_pin_write",
+    action: "admin_pin_sync",
     hash: value.hash,
     salt: value.salt,
   }, token);
-  if (result?.ok !== true) throw new Error(result?.error || "لم يؤكد الخادم تحديث رمز المدير.");
+  if (result?.ok !== true) throw new Error(result?.error || "لم يؤكد الخادم مزامنة سجل رمز المدير.");
   return result;
 }
 
@@ -8560,7 +8539,7 @@ async function robustUpsert(table, rows, onConflictCols, chunkSize = 200) {
     if (rows.length !== 1 || rows[0]?.key !== "admin_pin") {
       throw new Error("لا يمكن خلط رمز المدير مع مفاتيح إعدادات أخرى في الدفعة نفسها.");
     }
-    await secureAdminPinWrite(rows[0].value);
+    await secureAdminPinSync(rows[0].value);
     return;
   }
   if (table === "school_settings" &&
@@ -10663,7 +10642,7 @@ async function saveSystemDataToCloud(options = {}) {
       if (!syncSnapshotDb.adminPin?.hash || !syncSnapshotDb.adminPin?.salt) {
         throw new Error('تعذر تأمين رمز المدير؛ بقيت التعديلات محلية ولم تُرسل بيانات دخول ناقصة.');
       }
-      await secureAdminPinWrite(syncSnapshotDb.adminPin);
+      await secureAdminPinSync(syncSnapshotDb.adminPin);
       clearSyncedDirtyFlag('admin_pin', syncSnapshotDb);
     }
     if (syncDirty.custom_categories) {
@@ -11485,35 +11464,76 @@ async function checkAndEnforceAdminPinChange() {
 async function submitForcedPinChange() {
   const newPin = document.getElementById('forceNewPin').value.trim(), confirmPin = document.getElementById('forceConfirmPin').value.trim();
   const errorEl = document.getElementById('forcePinError'); errorEl.classList.add('hidden');
-  if (!newPin || newPin.length < 4) { errorEl.textContent = 'الرمز 4 أرقام على الأقل.'; errorEl.classList.remove('hidden'); return; }
+  if (!newPin || newPin.length < 4 || newPin.length > 10) { errorEl.textContent = 'الرمز من 4 إلى 10 أرقام.'; errorEl.classList.remove('hidden'); return; }
   if (!/^\d+$/.test(newPin)) { errorEl.textContent = 'أرقام فقط.'; errorEl.classList.remove('hidden'); return; }
   if (newPin !== confirmPin) { errorEl.textContent = 'الرمز غير متطابق.'; errorEl.classList.remove('hidden'); return; }
-  const teacher = db.teachers.find(t => t.name === activeUser.name);
-  if (!teacher) { errorEl.textContent = 'لم يتم العثور على حسابك.'; errorEl.classList.remove('hidden'); return; }
+  const teacher = db.teachers.find(t => t.name === activeUser?.name);
+  if (!teacher || activeUser?.type !== 'teacher') { errorEl.textContent = 'لم يتم العثور على حساب المعلم الحالي.'; errorEl.classList.remove('hidden'); return; }
   if (await verifyPinAgainstRecord(newPin, { hash: teacher.pin_hash, salt: teacher.pin_salt })) { errorEl.textContent = 'اختر رمزاً مختلفاً.'; errorEl.classList.remove('hidden'); return; }
   if (await isPinTaken(newPin, activeUser.name)) { errorEl.textContent = 'هذا الرمز مستخدم.'; errorEl.classList.remove('hidden'); return; }
-  const rec = await createPinRecord(newPin);
-  teacher.pin_hash = rec.hash; teacher.pin_salt = rec.salt; teacher.mustChangePin = false;
-  dirtySets.teachers.add(teacher.name);
-  const success = await saveSystemDataToCloud();
-  discardBrowserOnlySession();
-  const modal = document.getElementById('forcePinChangeModal'); modal.style.display = 'none'; modal.classList.add('hidden');
-  showToast(success ? 'تم تغيير الرمز بنجاح! 🎉' : 'تم محلياً.', success ? 'success' : 'info');
+  const button = document.querySelector('#forcePinChangeModal button[onclick="submitForcedPinChange()"]');
+  const oldHtml = button?.innerHTML || '';
+  if (button) { button.disabled = true; button.innerHTML = '<i class="fa-solid fa-spinner fa-spin ml-1"></i> جارٍ حفظ الرمز بأمان...'; }
+  try {
+    const token = appAuthSession?.token || readAppAuthToken();
+    if (!token) throw new Error('انتهت جلسة الدخول الآمنة. أعد تسجيل الدخول.');
+    const result = await appAuthRequest({
+      action: 'teacher_rotate_own_pin',
+      new_pin: newPin
+    }, token);
+    if (result?.ok !== true || !result.pin?.hash || !result.pin?.salt) {
+      throw new Error(result?.error || 'لم يؤكد الخادم تغيير رمز المعلم.');
+    }
+    teacher.pin_hash = result.pin.hash;
+    teacher.pin_salt = result.pin.salt;
+    teacher.mustChangePin = false;
+    if (teacher.permissions && typeof teacher.permissions === 'object') delete teacher.permissions.mustChangePin;
+    dirtySets.teachers.delete(teacher.name);
+    saveToLocalStorageSafe();
+    await persistOfflineState();
+    document.getElementById('forcePinChangeModal').classList.add('hidden');
+    showToast('تم تغيير رمز الدخول وإبطال الجلسات السابقة. سجّل الدخول بالرمز الجديد.', 'success');
+    _performLogout();
+    setTimeout(() => window.location.reload(), 300);
+  } catch (error) {
+    errorEl.textContent = error?.message || 'تعذر تغيير الرمز. لم يتم اعتماد أي تغيير.';
+    errorEl.classList.remove('hidden');
+  } finally {
+    if (button) { button.disabled = false; button.innerHTML = oldHtml; }
+  }
 }
 async function submitForcedAdminPinChange() {
   const newPin = document.getElementById('forceAdminNewPin').value.trim(), confirmPin = document.getElementById('forceAdminConfirmPin').value.trim();
   const errorEl = document.getElementById('forceAdminPinError'); errorEl.classList.add('hidden');
-  if (!newPin || newPin.length < 4) { errorEl.textContent = 'الرمز 4 أرقام على الأقل.'; errorEl.classList.remove('hidden'); return; }
+  if (!newPin || newPin.length < 4 || newPin.length > 10) { errorEl.textContent = 'الرمز من 4 إلى 10 أرقام.'; errorEl.classList.remove('hidden'); return; }
   if (!/^\d+$/.test(newPin)) { errorEl.textContent = 'أرقام فقط.'; errorEl.classList.remove('hidden'); return; }
   if (newPin !== confirmPin) { errorEl.textContent = 'الرمز غير متطابق.'; errorEl.classList.remove('hidden'); return; }
   if (newPin === '1234') { errorEl.textContent = 'اختر رمزاً مختلفاً.'; errorEl.classList.remove('hidden'); return; }
   if (await isPinTaken(newPin)) { errorEl.textContent = 'هذا الرمز مستخدم.'; errorEl.classList.remove('hidden'); return; }
-  const rec = await createPinRecord(newPin);
-  db.adminPin = rec; dirtySets.admin_pin = true;
-  const success = await saveSystemDataToCloud();
-  discardBrowserOnlySession();
-  const modal = document.getElementById('forceAdminPinModal'); modal.style.display = 'none'; modal.classList.add('hidden');
-  showToast(success ? '✅ تم تأمين رمز المدير!' : 'تم محلياً.', success ? 'success' : 'info');
+  const button = document.querySelector('#forceAdminPinModal button[onclick="submitForcedAdminPinChange()"]');
+  const oldHtml = button?.innerHTML || '';
+  if (button) { button.disabled = true; button.innerHTML = '<i class="fa-solid fa-spinner fa-spin ml-1"></i> جارٍ تأمين رمز المدير...'; }
+  try {
+    const token = appAuthSession?.token || readAppAuthToken();
+    if (!token) throw new Error('انتهت جلسة الدخول الآمنة. أعد تسجيل الدخول.');
+    const result = await appAuthRequest({ action: 'admin_force_rotate_pin', new_pin: newPin }, token);
+    if (result?.ok !== true || !result.admin_pin?.hash || !result.admin_pin?.salt) {
+      throw new Error(result?.error || 'لم يؤكد الخادم تأمين رمز المدير.');
+    }
+    db.adminPin = { hash: result.admin_pin.hash, salt: result.admin_pin.salt };
+    dirtySets.admin_pin = false;
+    saveToLocalStorageSafe();
+    await persistOfflineState();
+    document.getElementById('forceAdminPinModal').classList.add('hidden');
+    showToast('تم تأمين رمز المدير وإبطال الجلسات السابقة. سجّل الدخول بالرمز الجديد.', 'success');
+    _performLogout();
+    setTimeout(() => window.location.reload(), 300);
+  } catch (error) {
+    errorEl.textContent = error?.message || 'تعذر تأمين رمز المدير. لم يتم اعتماد أي تغيير.';
+    errorEl.classList.remove('hidden');
+  } finally {
+    if (button) { button.disabled = false; button.innerHTML = oldHtml; }
+  }
 }
 
 async function isPinTaken(pin, excludeName = null) {
@@ -11595,20 +11615,65 @@ function _performLogout() {
 function openChangePinModal() { document.getElementById('currentPinCheck').value = ''; document.getElementById('newPinInput').value = ''; document.getElementById('changePinError').classList.add('hidden'); document.getElementById('changePinModal').classList.remove('hidden'); }
 function closeChangePinModal() { document.getElementById('changePinModal').classList.add('hidden'); }
 async function submitNewTeacherPin() {
-  const currentPin = document.getElementById('currentPinCheck').value.trim(), newPin = document.getElementById('newPinInput').value.trim();
-  const errorEl = document.getElementById('changePinError'); errorEl.classList.add('hidden');
+  const currentPin = document.getElementById('currentPinCheck').value.trim();
+  const newPin = document.getElementById('newPinInput').value.trim();
+  const errorEl = document.getElementById('changePinError');
+  errorEl.classList.add('hidden');
+  if (!activeUser || activeUser.type !== 'teacher') {
+    errorEl.textContent = 'تغيير الرمز متاح لصاحب حساب المعلم فقط.';
+    errorEl.classList.remove('hidden');
+    return;
+  }
   const teacher = db.teachers.find(t => t.name === activeUser.name);
   if (!teacher) { errorEl.textContent = 'لم يتم العثور على حسابك.'; errorEl.classList.remove('hidden'); return; }
-  if (!await verifyPinAgainstRecord(currentPin, { hash: teacher.pin_hash, salt: teacher.pin_salt })) { errorEl.textContent = 'الرمز الحالي غير صحيح!'; errorEl.classList.remove('hidden'); return; }
-  if (!newPin || newPin.length < 4) { errorEl.textContent = 'الرمز الجديد 4 أرقام على الأقل!'; errorEl.classList.remove('hidden'); return; }
+  if (!await verifyPinAgainstRecord(currentPin, { hash: teacher.pin_hash, salt: teacher.pin_salt })) {
+    errorEl.textContent = 'الرمز الحالي غير صحيح!';
+    errorEl.classList.remove('hidden');
+    return;
+  }
+  if (!/^[0-9]{4,10}$/.test(newPin)) {
+    errorEl.textContent = 'الرمز الجديد من 4 إلى 10 أرقام.';
+    errorEl.classList.remove('hidden');
+    return;
+  }
+  if (newPin === currentPin) {
+    errorEl.textContent = 'اختر رمزاً جديداً مختلفاً عن الرمز الحالي.';
+    errorEl.classList.remove('hidden');
+    return;
+  }
   if (await isPinTaken(newPin, activeUser.name)) { errorEl.textContent = 'هذا الرمز مستخدم.'; errorEl.classList.remove('hidden'); return; }
-  const rec = await createPinRecord(newPin);
-  teacher.pin_hash = rec.hash; teacher.pin_salt = rec.salt;
-  dirtySets.teachers.add(teacher.name);
-  const success = await saveSystemDataToCloud();
-  discardBrowserOnlySession();
-  closeChangePinModal();
-  showToast(success ? 'تم تغيير الرمز!' : 'تم محلياً.', success ? 'success' : 'info');
+  const button = document.querySelector('#changePinModal button[onclick="submitNewTeacherPin()"]');
+  const oldHtml = button?.innerHTML || '';
+  if (button) { button.disabled = true; button.innerHTML = '<i class="fa-solid fa-spinner fa-spin ml-1"></i> جارٍ تغيير الرمز بأمان...'; }
+  try {
+    const token = appAuthSession?.token || readAppAuthToken();
+    if (!token) throw new Error('انتهت جلسة الدخول الآمنة. أعد تسجيل الدخول.');
+    const result = await appAuthRequest({
+      action: 'teacher_change_own_pin',
+      current_pin: currentPin,
+      new_pin: newPin
+    }, token);
+    if (result?.ok !== true || !result.pin?.hash || !result.pin?.salt) {
+      throw new Error(result?.error || 'لم يؤكد الخادم تغيير رمز المعلم.');
+    }
+
+    teacher.pin_hash = result.pin.hash;
+    teacher.pin_salt = result.pin.salt;
+    teacher.mustChangePin = false;
+    if (teacher.permissions && typeof teacher.permissions === 'object') delete teacher.permissions.mustChangePin;
+    dirtySets.teachers.delete(teacher.name);
+    saveToLocalStorageSafe();
+    await persistOfflineState();
+    closeChangePinModal();
+    showToast('تم تغيير الرمز وإبطال الجلسات السابقة. سجّل الدخول بالرمز الجديد.', 'success');
+    _performLogout();
+    setTimeout(() => window.location.reload(), 300);
+  } catch (error) {
+    errorEl.textContent = error?.message || 'تعذر تغيير الرمز. لم يتم اعتماد التغيير.';
+    errorEl.classList.remove('hidden');
+  } finally {
+    if (button) { button.disabled = false; button.innerHTML = oldHtml; }
+  }
 }
 
 /* ============ Navigation ============ */
@@ -15517,18 +15582,36 @@ async function deleteCustomUser(idx) {
 }
 /* ============ Admin PIN & reset ============ */
 async function saveNewAdminPin() {
+  if (!isGeneralAdminUser(activeUser)) { showToast('تغيير رمز المدير متاح لمدير النظام العام فقط.', 'error'); return; }
   const np = document.getElementById('settingAdminPin').value.trim();
-  if (!np) { showToast('أدخل الرمز.', 'error'); return; }
-  if (np.length < 4) { showToast('4 أرقام على الأقل.', 'error'); return; }
+  if (!/^[0-9]{4,10}$/.test(np)) { showToast('أدخل رمزاً من 4 إلى 10 أرقام.', 'error'); return; }
   const cp = await showPrompt('أدخل الرمز الحالي للتأكيد:', { title: 'تأكيد', inputMode: 'numeric' });
   if (cp === null || !cp.trim()) return;
   if (!await verifyPinAgainstRecord(cp.trim(), db.adminPin)) { showToast('الرمز غير صحيح.', 'error'); return; }
-  if (await isPinTaken(np, 'admin')) { showToast('مستخدم.', 'error'); return; }
-  const rec = await createPinRecord(np);
-  db.adminPin = rec; dirtySets.admin_pin = true;
-  const s = await saveSystemDataToCloud();
-  document.getElementById('settingAdminPin').value = '';
-  showToast(s ? 'تم!' : 'حُفظ محلياً.', s ? 'success' : 'info');
+  if (await isPinTaken(np, 'admin')) { showToast('هذا الرمز مستخدم لحساب آخر.', 'error'); return; }
+  const button = document.querySelector('[onclick="saveNewAdminPin()"]');
+  const oldHtml = button?.innerHTML || '';
+  if (button) { button.disabled = true; button.innerHTML = '<i class="fa-solid fa-spinner fa-spin ml-1"></i> جارٍ تحديث الرمز بأمان...'; }
+  try {
+    const token = appAuthSession?.token || readAppAuthToken();
+    if (!token) throw new Error('انتهت الجلسة الآمنة. أعد تسجيل الدخول.');
+    const result = await appAuthRequest({ action: 'admin_rotate_pin', current_pin: cp.trim(), new_pin: np }, token);
+    if (result?.ok !== true || !result.admin_pin?.hash || !result.admin_pin?.salt) {
+      throw new Error(result?.error || 'لم يؤكد الخادم تغيير رمز المدير.');
+    }
+    db.adminPin = { hash: result.admin_pin.hash, salt: result.admin_pin.salt };
+    dirtySets.admin_pin = false;
+    saveToLocalStorageSafe();
+    await persistOfflineState();
+    document.getElementById('settingAdminPin').value = '';
+    showToast('تم تغيير رمز المدير وإبطال الجلسات السابقة. سجّل الدخول بالرمز الجديد.', 'success');
+    _performLogout();
+    setTimeout(() => window.location.reload(), 300);
+  } catch (error) {
+    showToast(error?.message || 'تعذر تغيير رمز المدير. لم يتم تأكيد العملية.', 'error');
+  } finally {
+    if (button) { button.disabled = false; button.innerHTML = oldHtml; }
+  }
 }
 async function executeFullReset() {
   const p1 = document.getElementById('resetPin1').value.trim();
