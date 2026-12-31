@@ -266,15 +266,18 @@ Deno.test("print and certificate grants are independent from academic viewing sc
   academicPerformanceSubjectCertificates:true
  },"4/10","الرياضيات"),false);
 });
-Deno.test("topper view and printing can be granted without schoolwide access or reports printing",()=>{
+Deno.test("schoolwide readers can view toppers with the dedicated grant but need separate print permission",()=>{
  const principal={type:"teacher" as const,name:"مدير",isGeneralAdmin:false};
  const scope=deriveAcademicScope(principal,{can_view:true,is_schoolwide_reader:true},
   [{subject:"اللغة العربية",class_sections:["4/10"]}],["4/10"]);
  const caps=deriveAcademicOutputCapabilities(principal,scope,{academicPerformanceGradeToppers:true});
  assertEquals(caps.canViewGradeToppers,true);
- assertEquals(caps.canPrintGradeToppers,true);
+ assertEquals(caps.canPrintGradeToppers,false);
  assertEquals(caps.canPrintReports,false);
  assertEquals(caps.canIssueSubjectCertificates,false);
+ const printGranted=deriveAcademicOutputCapabilities(principal,scope,{academicPerformanceGradeToppers:true,academicPerformanceGradeToppersPrint:true});
+ assertEquals(printGranted.canViewGradeToppers,true);
+ assertEquals(printGranted.canPrintGradeToppers,true);
 });
 
 
