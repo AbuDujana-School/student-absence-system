@@ -163,11 +163,8 @@ begin
     end if;
 
     v_category:=btrim(coalesce(v_teacher_permissions->>'category',''));
-    v_first_teacher:=coalesce(
-      (v_teacher_permissions->>'academicPerformanceFirstTeacher')::boolean,
-      (v_overrides->>'academicPerformanceFirstTeacher')::boolean,
-      false
-    );
+    v_first_teacher:=coalesce((v_teacher_permissions->>'academicPerformanceFirstTeacher')::boolean,false)
+      or coalesce((v_overrides->>'academicPerformanceFirstTeacher')::boolean,false);
     if v_first_teacher and v_teacher_role='teacher' then
       v_leader_subject_names:=public.academic_performance_get_department_subject_names(v_category);
     elsif jsonb_typeof(v_teacher_permissions->'academicPerformanceLeaderSubjects')='array' then
@@ -383,16 +380,10 @@ begin
   if v_category='' then
     raise exception 'ACADEMIC_FIRST_TEACHER_SPECIALTY_REQUIRED';
   end if;
-  v_first_teacher:=coalesce(
-    (new.permissions->>'academicPerformanceFirstTeacher')::boolean,
-    (new.permissions->'additionalAdminOverrides'->>'academicPerformanceFirstTeacher')::boolean,
-    false
-  );
-  v_schoolwide:=coalesce(
-    (new.permissions->>'academicPerformanceSchoolwide')::boolean,
-    (new.permissions->'additionalAdminOverrides'->>'academicPerformanceSchoolwide')::boolean,
-    false
-  );
+  v_first_teacher:=coalesce((new.permissions->>'academicPerformanceFirstTeacher')::boolean,false)
+    or coalesce((new.permissions->'additionalAdminOverrides'->>'academicPerformanceFirstTeacher')::boolean,false);
+  v_schoolwide:=coalesce((new.permissions->>'academicPerformanceSchoolwide')::boolean,false)
+    or coalesce((new.permissions->'additionalAdminOverrides'->>'academicPerformanceSchoolwide')::boolean,false);
   if v_first_teacher and v_schoolwide then
     raise exception 'ACADEMIC_FIRST_TEACHER_SCOPE_CONFLICT';
   end if;
