@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
-import { join, relative } from "node:path";
 
 const root = new URL("../.github/workflows/", import.meta.url);
 const paths = await readdir(root, { recursive: true });
