@@ -2,8 +2,8 @@
 (() => {
   const API_URL = "https://ylsocrvwqibptuwfzbke.supabase.co/functions/v1/academic-performance";
   const API_KEY = "sb_publishable_xHm5_31UUMAQwpegIxhOTg_iiGdFLW5";
-  let cachedOptions = null;
-  let optionsRequest = null;
+  const cachedOptions = new Map();
+  const optionsRequests = new Map();
 
   function appToken() {
     try {
@@ -16,10 +16,11 @@
     }
   }
 
-  async function loadOptions() {
-    if (cachedOptions) return cachedOptions;
-    if (optionsRequest) return optionsRequest;
-    optionsRequest = (async () => {
+  async function loadOptions(teacherName) {
+    const target = String(teacherName || "").trim();
+    if (cachedOptions.has(target)) return cachedOptions.get(target);
+    if (optionsRequests.has(target)) return optionsRequests.get(target);
+    const request = (async () => {
       const token = appToken();
       if (!token) throw new Error("يلزم تسجيل الدخول الآمن لتحميل خيارات الشعب والمواد.");
       const response = await fetch(API_URL, {
@@ -29,27 +30,35 @@
           apikey: API_KEY,
           Authorization: "Bearer " + token
         },
-        body: JSON.stringify({ action: "scope_options" }),
+        body: JSON.stringify({ action: "scope_options", teacher_name: target }),
         cache: "no-store",
         credentials: "omit"
       });
       let data = {};
       try { data = await response.json(); } catch (_) {}
       if (!response.ok) throw new Error(data.error || "تعذر تحميل خيارات نطاق التحصيل.");
-      const rows = Array.isArray(data?.options?.options) ? data.options.options : [];
-      cachedOptions = rows
+      const rawRows = Array.isArray(data?.options?.options) ? data.options.options : [];
+      const rows = rawRows
         .filter(row => row && typeof row.class_name === "string" && typeof row.subject_name === "string")
         .map(row => ({
           key: encodeURIComponent(row.class_name) + "~" + encodeURIComponent(row.subject_name),
           className: row.class_name,
           subjectName: row.subject_name
         }));
-      return cachedOptions;
+      const result = {
+        rows,
+        assignedSubjects: Array.isArray(data?.assigned_subjects)
+          ? [...new Set(data.assigned_subjects.map(value => String(value || "").trim()).filter(Boolean))]
+          : []
+      };
+      cachedOptions.set(target, result);
+      return result;
     })();
+    optionsRequests.set(target, request);
     try {
-      return await optionsRequest;
+      return await request;
     } catch (error) {
-      optionsRequest = null;
+      optionsRequests.delete(target);
       throw error;
     }
   }
@@ -100,6 +109,13 @@
         <input data-search type="search" autocomplete="off" placeholder="مثال: 1/9 أو اللغة العربية"
           class="mt-1.5 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-xs">
       </label>
+      <div data-leader-wrap class="rounded-lg border border-amber-200 dark:border-amber-900 p-2 space-y-1.5" hidden>
+        <label class="block text-[11px] font-bold text-slate-700 dark:text-slate-200">
+          المواد التي يشرف عليها المعلم الأول (تحديد صريح)
+          <select data-leader-subjects multiple size="4" class="mt-1.5 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-xs"></select>
+        </label>
+        <small class="text-[10px] leading-5 text-slate-500 dark:text-slate-400">تُتاح جميع الشعب الفعلية للمواد المختارة فقط، ولا تُستنتج مادة الإشراف تلقائيًا بعد حفظ هذا التحديد.</small>
+      </div>
       <div data-options class="max-h-56 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 p-2">
         <p class="text-[11px] text-slate-500 p-2">جارٍ تحميل الشعب والمواد من الجدول النشط…</p>
       </div>
@@ -124,8 +140,10 @@
     host.hidden = !entry?.checked || scope === "school_read";
     const hint = host.querySelector("[data-mode-hint]");
     if (!hint) return;
+    const leaderWrap = host.querySelector("[data-leader-wrap]");
+    if (leaderWrap) leaderWrap.hidden = !entry?.checked || scope !== "subject_wide";
     if (scope === "subject_wide") {
-      hint.textContent = "نطاق المعلم الأول: جميع شعب المواد التي يدرّسها المعلم فعلياً في الجدول النشط عبر الصفوف 9–12، مع إمكانية إضافة شعب ومواد أخرى أدناه.";
+      hint.textContent = "نطاق المعلم الأول: اختر أولاً المواد التي يشرف عليها صراحةً؛ سيُتاح له الاطلاع على جميع شعب تلك المواد فقط في الصفوف 9–12. الإضافات أدناه تظل أزواجاً محددة.";
     } else {
       hint.textContent = "النطاق الافتراضي: الشعب والمواد المسندة للمعلم في الجدول النشط. اختر هنا أي شعب/مواد إضافية يحتاج إلى الاطلاع عليها.";
     }
@@ -150,13 +168,30 @@
       const selected = new Set(Array.isArray(permissions?.academicPerformanceExtraScopes)
         ? permissions.academicPerformanceExtraScopes.filter(value => typeof value === "string").map(encodeStoredPair).filter(Boolean) : []);
       list.querySelectorAll("[data-academic-pair]").forEach(input => { input.checked = selected.has(input.value); });
+      const leaderSelect=host.querySelector("[data-leader-subjects]");
+      const storedLeader=Array.isArray(permissions?.academicPerformanceLeaderSubjects)?permissions.academicPerformanceLeaderSubjects:
+        Array.isArray(permissions?.additionalAdminOverrides?.academicPerformanceLeaderSubjects)?permissions.additionalAdminOverrides.academicPerformanceLeaderSubjects:[];
+      if(leaderSelect&&storedLeader.length)for(const option of leaderSelect.options)option.selected=storedLeader.includes(option.value);
       updateModeHint(host);
       updateCount(host);
       return;
     }
     try {
-      const rows = await loadOptions();
+      const optionData = await loadOptions(teacherName);
       if (host.dataset.targetName !== String(teacherName || "")) return;
+      const rows = optionData.rows;
+      const storedLeaderSubjects = Array.isArray(permissions?.academicPerformanceLeaderSubjects)
+        ? permissions.academicPerformanceLeaderSubjects
+        : Array.isArray(permissions?.additionalAdminOverrides?.academicPerformanceLeaderSubjects)
+          ? permissions.additionalAdminOverrides.academicPerformanceLeaderSubjects : optionData.assignedSubjects;
+      const leaderSubjects = new Set(storedLeaderSubjects.map(value => String(value || "").trim()).filter(Boolean));
+      const leaderSelect = host.querySelector("[data-leader-subjects]");
+      const allSubjects = [...new Set(rows.map(row => row.subjectName))].sort((a,b)=>a.localeCompare(b,"ar"));
+      if (leaderSelect) {
+        leaderSelect.replaceChildren(...allSubjects.map(name => {
+          const item=document.createElement("option");item.value=name;item.textContent=name;item.selected=leaderSubjects.has(name);return item;
+        }));
+      }
       const selected = new Set(Array.isArray(permissions?.academicPerformanceExtraScopes)
         ? permissions.academicPerformanceExtraScopes.filter(value => typeof value === "string").map(encodeStoredPair).filter(Boolean) : []);
       if (!rows.length) {
@@ -188,6 +223,14 @@
       list.firstElementChild.textContent = error?.message || "تعذر تحميل خيارات النطاق.";
       host.dataset.ready = "false";
     }
+  };
+
+
+  window.getAcademicBeneficiaryLeaderSubjects = function () {
+    const host=document.getElementById("academicPerformanceExtraScopeEditor");
+    if(!host||host.dataset.ready!=="true")return null;
+    const select=host.querySelector("[data-leader-subjects]");
+    return select?Array.from(select.selectedOptions).map(option=>option.value):[];
   };
 
   window.getAcademicBeneficiaryExtraScopes = function () {
