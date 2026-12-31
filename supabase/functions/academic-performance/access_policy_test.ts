@@ -300,6 +300,19 @@ Deno.test("viewing school toppers does not implicitly allow printing their certi
  assertEquals(printOnly.canViewGradeToppers,false);
  assertEquals(printOnly.canPrintGradeToppers,true);
 });
+Deno.test("first-teacher analytics scope does not expand subject certificate scope beyond personal timetable assignments",()=>{
+ const teacher={type:"teacher" as const,name:"معلم أول",isGeneralAdmin:false};
+ const scope:AcademicScope={
+  canView:true,canImport:false,canApprove:false,canManageAccess:false,isSchoolwideReader:false,isSubjectWideReader:true,
+  classes:["1/9","2/9","1/10"],subjects:["اللغة العربية"],
+  classSubjects:["1/9\\u001fاللغة العربية","2/9\\u001fاللغة العربية","1/10\\u001fاللغة العربية"]
+ };
+ const permission={academicPerformanceSubjectCertificates:true};
+ const personalPairs=["1/9\\u001fاللغة العربية"];
+ assertEquals(canIssueAcademicSubjectCertificateForPair(teacher,scope,permission,"1/9","اللغة العربية",personalPairs),true);
+ assertEquals(canIssueAcademicSubjectCertificateForPair(teacher,scope,permission,"2/9","اللغة العربية",personalPairs),false);
+ assertEquals(canIssueAcademicSubjectCertificateForPair(teacher,scope,permission,"1/10","اللغة العربية",personalPairs),false);
+});
 Deno.test("department first-teacher certificates require a teacher identity and in-scope marks",()=>{
  const teacher={type:"teacher" as const,name:"معلم",isGeneralAdmin:false};
  const scope=deriveAcademicScope(teacher,{can_view:true},
