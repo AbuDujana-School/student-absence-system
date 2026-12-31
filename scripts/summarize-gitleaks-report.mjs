@@ -17,6 +17,7 @@ const findings = report.map((finding) => ({
   commit: String(finding.Commit || "").slice(0, 12),
   start_line: Number.isInteger(finding.StartLine) ? finding.StartLine : null,
   end_line: Number.isInteger(finding.EndLine) ? finding.EndLine : null,
+  fingerprint: typeof finding.Fingerprint === "string" ? finding.Fingerprint : null,
 }));
 
 const byRule = Object.create(null);
