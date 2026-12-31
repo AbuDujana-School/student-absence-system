@@ -230,12 +230,13 @@ export function deriveAcademicOutputCapabilities(
 }
 export function canIssueAcademicSubjectCertificateForPair(
  principal:AcademicPrincipal,scope:AcademicScope,permissions:Record<string,unknown>,
- className:unknown,subjectName:unknown,
+ className:unknown,subjectName:unknown,certificateClassSubjects?:string[],
 ):boolean {
  const capabilities=deriveAcademicOutputCapabilities(principal,scope,permissions);
  if(!capabilities.canIssueSubjectCertificates)return false;
  if(principal.isGeneralAdmin===true)return true;
- return canReadAcademicAcademicPair(scope,className,subjectName);
+ const allowedPairs=Array.isArray(certificateClassSubjects)?certificateClassSubjects:scope.classSubjects;
+ return allowedPairs.includes(assignmentKey(className,subjectName));
 }
 function canReadAcademicAcademicPair(scope:AcademicScope,className:unknown,subjectName:unknown):boolean {
  return scope.classSubjects.includes(assignmentKey(className,subjectName));
