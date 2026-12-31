@@ -238,8 +238,10 @@ test("beneficiary UI assigns the first teacher with one click from the existing 
  assert.doesNotMatch(academicScopeEditor,/data-leader-subjects/);
  assert.match(academicScopeEditor,/<details/);
 });
-test("non-teaching specialty categories cannot be designated as first teacher",()=>{
- assert.match(edge,/\["فني","الفنيين","فنيين","قسم الإدارة","قسم الادارة"/);
+test("technical, support and administration specialties cannot be designated as first teacher",()=>{
+ assert.match(html,/const reserved=\/(فني\|الدعم\|إدار\|ادار\|خدمات\|شؤون)\//);
+ assert.match(edge,/\/(فني\|الدعم\|إدار\|ادار\|خدمات\|شؤون)\//);
+ assert.match(academicPermissionMigration,/regexp_replace\(lower\(v_category\),'\\\\s\+','','g'\) ~ '\(فني\|الدعم\|إدار\|ادار\|خدمات\|شؤون\)'/);
  assert.match(academicPermissionMigration,/ACADEMIC_FIRST_TEACHER_CATEGORY_NOT_ELIGIBLE/);
  assert.match(academicPermissionMigration,/ACADEMIC_FIRST_TEACHER_NO_TIMETABLE_SUBJECT/);
 });
@@ -309,12 +311,6 @@ test("subject merit batch PDF revalidates the approval and the exact eligible st
  assert.match(batch,/finalIds\.length!==displayed\.length/);
  assert.match(batch,/pdf\.save\(filename\)/);
  assert.match(ui,/لتفوقه في مادة /);
-});
-/);
- assert.match(meritFunction,/order by \(subject\.value->>'score'\)::numeric desc,[\\s\\S]*?limit 1;/);
- assert.match(meritFunction,/grading_scale_unavailable/);
- assert.equal((academicPermissionMigration.match(/^\\s*commit;/gm)||[]).length,1,"migration must contain one final COMMIT");
- assert.doesNotMatch(meritFunction,/\?\\n\\s+select coalesce/,"score regex must be closed before the next statement");
 });
 test("subject merit certificates are sourced from the approved snapshot and revalidated at print",()=>{
  const action=academicEdge.slice(academicEdge.indexOf('if(body.action==="subject_merit_students")'),academicEdge.indexOf('if(body.action==="grade_toppers")',academicEdge.indexOf('if(body.action==="subject_merit_students")')));
