@@ -255,6 +255,8 @@ test("academic reports, topper reading, topper printing, subject certificates an
  ])assert.ok(html.includes('id="'+id+'"'),"missing independent grant "+id);
  assert.match(save,/academicPerformanceGradeToppersPrint/);
  assert.match(save,/academicPerformanceSubjectCertificates/);
+ assert.match(opener,/topperPrintInput\.disabled=!isGeneralAdminUser\(activeUser\)\|\|!academicPerformanceInput\.checked\|\|!academicSchoolwideInput\.checked\|\|!topperViewInput\?\.checked/);
+ assert.match(html,/syncCustomToppersPrint=\(\)=>\{gradeToppersPrint\.disabled=!entry\.checked\|\|!gradeToppers\.checked/);
  assert.match(html,/data-admin-records/);
  assert.match(academicEdge,/can_print_reports:deriveAcademicOutputCapabilities/);
  assert.match(academicEdge,/can_print_grade_toppers:deriveAcademicOutputCapabilities/);
