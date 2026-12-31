@@ -101,6 +101,10 @@ begin
                     from public.teachers where id=991105),false) then
     raise exception 'technical teacher schoolwide read permission was not accepted';
   end if;
+  v_context:=public.academic_performance_get_request_context(991105,'__academic_technical_schoolwide',false,false);
+  if coalesce((v_context->'grant'->>'is_schoolwide_reader')::boolean,false) is not true then
+    raise exception 'schoolwide flag did not create the schoolwide read scope';
+  end if;
 
   -- Expanded academic scope must never be stored without the main module entry grant.
   begin
