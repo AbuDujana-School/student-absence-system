@@ -41,6 +41,7 @@ on:
       - "supabase/tests/academic_performance_read_scope_test.sql"
       - "supabase/tests/academic_performance_grade_toppers_test.sql"
       - "tests/academic-component-manual-entry.test.mjs"
+      - "tests/academic-component-read-demand.test.mjs"
       - "tests/academic-assessment-unification.test.mjs"
       - "supabase/candidates/academic_assessment_unification.sql"
       - "supabase/candidates/academic_assessment_approval.sql"
@@ -78,11 +79,12 @@ jobs:
           node --check academic-performance/component-manual-entry.mjs
           node --check academic-performance/component-manual-entry-core.mjs
           node --check tests/academic-component-manual-entry.test.mjs
+          node --check tests/academic-component-read-demand.test.mjs
           node --check tests/academic-performance-import.test.mjs
           node --check tests/academic-performance-browser.spec.cjs
           node --test tests/beneficiary-admin-actions.test.mjs
       - name: Run import core regression tests
-        run: node --test tests/academic-performance-import.test.mjs tests/academic-portal-pair-preview.test.mjs tests/academic-component-archive.test.mjs tests/academic-component-manual-entry.test.mjs tests/academic-assessment-unification.test.mjs tests/academic-mastery*.test.mjs tests/oman-portal*.test.mjs
+        run: node --test tests/academic-performance-import.test.mjs tests/academic-portal-pair-preview.test.mjs tests/academic-component-archive.test.mjs tests/academic-component-manual-entry.test.mjs tests/academic-component-read-demand.test.mjs tests/academic-assessment-unification.test.mjs tests/academic-mastery*.test.mjs tests/oman-portal*.test.mjs
       - name: Install isolated browser test dependencies
         run: |
           npm install --no-save --no-package-lock @playwright/test

@@ -71,9 +71,21 @@ function readAppSessionToken(){
   return /^[a-f0-9]{64}$/i.test(token)?token:"";
  }catch(error){return"";}
 }
-async function academicRequest(action,payload={}){
- const token=readAppSessionToken();
- if(!token)throw new Error("افتح منظومة التحصيل من تبويب تطبيق المدرسة بعد تسجيل الدخول.");
+// Only these three actions are strictly read-only on the server. Share
+// identical overlapping calls within the same token, never completed data.
+// All other actions (including uploads) conservatively break sharing so a
+// read started before a grade change cannot satisfy a subsequent read.
+const ACADEMIC_SHARED_COMPONENT_READS=new Set(["component_marks","component_mastery","component_list"]);
+const academicComponentReads=new Map();
+let academicReadToken="",academicReadBarriers=0;
+function beginAcademicReadBarrier(){
+ academicComponentReads.clear();academicReadBarriers++;
+ return()=>{academicReadBarriers--;academicComponentReads.clear();};
+}
+function syncAcademicReadToken(token){
+ if(academicReadToken!==token){academicComponentReads.clear();academicReadToken=token;}
+}
+async function sendAcademicRequest(body,token){
  const response=await fetch(ACADEMIC_API_URL,{
   method:"POST",
   headers:{
@@ -81,7 +93,7 @@ async function academicRequest(action,payload={}){
    apikey:ACADEMIC_API_KEY,
    Authorization:"Bearer "+token
   },
-  body:JSON.stringify({action,...payload}),
+  body,
   cache:"no-store",
   credentials:"omit"
  });
@@ -89,20 +101,50 @@ async function academicRequest(action,payload={}){
  if(!response.ok)throw new Error(data.error||"تعذر التحقق من صلاحيات منظومة التحصيل.");
  return data;
 }
+async function academicRequest(action,payload={}){
+ const token=readAppSessionToken();
+ syncAcademicReadToken(token);
+ if(!token)throw new Error("افتح منظومة التحصيل من تبويب تطبيق المدرسة بعد تسجيل الدخول.");
+ const request={action,...payload},body=JSON.stringify(request);
+ if(!ACADEMIC_SHARED_COMPONENT_READS.has(request.action)){
+  const end=beginAcademicReadBarrier();
+  try{return await sendAcademicRequest(body,token);}finally{end();}
+ }
+ if(academicReadBarriers>0){
+  const data=await sendAcademicRequest(body,token);
+  if(readAppSessionToken()!==token)throw new Error("تغيرت جلسة الدخول؛ أعد فتح منظومة التحصيل.");
+  return data;
+ }
+ let pending=academicComponentReads.get(body);
+ if(!pending){
+  pending=sendAcademicRequest(body,token);
+  academicComponentReads.set(body,pending);
+  const cleanup=()=>{if(academicComponentReads.get(body)===pending)academicComponentReads.delete(body);};
+  pending.then(cleanup,cleanup);
+ }
+ const data=await pending;
+ if(readAppSessionToken()!==token)throw new Error("تغيرت جلسة الدخول؛ أعد فتح منظومة التحصيل.");
+ // Independent consumers must not mutate the result held by another view.
+ return typeof structuredClone==="function"?structuredClone(data):JSON.parse(JSON.stringify(data));
+}
 async function academicUpload(payload,file){
  const token=readAppSessionToken();
+ syncAcademicReadToken(token);
  if(!token)throw new Error("افتح منظومة التحصيل من تطبيق المدرسة بعد تسجيل الدخول.");
- const form=new FormData();
- form.append("payload",JSON.stringify({action:"upload_source",...payload}));
- form.append("file",file,file.name);
- const response=await fetch(ACADEMIC_API_URL,{
-  method:"POST",
-  headers:{apikey:ACADEMIC_API_KEY,Authorization:"Bearer "+token},
-  body:form,cache:"no-store",credentials:"omit"
- });
- let data={};try{data=await response.json();}catch(error){}
- if(!response.ok)throw new Error(data.error||"تعذر حفظ الملف الأصلي في الأرشيف الخاص.");
- return data;
+ const end=beginAcademicReadBarrier();
+ try{
+  const form=new FormData();
+  form.append("payload",JSON.stringify({action:"upload_source",...payload}));
+  form.append("file",file,file.name);
+  const response=await fetch(ACADEMIC_API_URL,{
+   method:"POST",
+   headers:{apikey:ACADEMIC_API_KEY,Authorization:"Bearer "+token},
+   body:form,cache:"no-store",credentials:"omit"
+  });
+  let data={};try{data=await response.json();}catch(error){}
+  if(!response.ok)throw new Error(data.error||"تعذر حفظ الملف الأصلي في الأرشيف الخاص.");
+  return data;
+ }finally{end();}
 }
 function currentAcademicContext(){
  const periodId=liveBootstrap?$("academicTerm").value:"";
