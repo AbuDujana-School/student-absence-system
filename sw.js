@@ -3,7 +3,7 @@
 // 2026-12-15: remove the two legacy general reports; retain the five independent official print outputs.
 // 2026-12-29: persist daily signature approval failure stages in the isolated draft; clarify approval confirmation.
 // 2026-12-29: defer unseen dashboard activity monitor reads without caching results.
-const CACHE_NAME = 'abudujana-app-v433';
+const CACHE_NAME = 'abudujana-app-v432';
 const APP_SHELL = [
   './',
   './index.html',
@@ -15,6 +15,7 @@ const APP_SHELL = [
   './teacher-attendance-compliance-data.js?v=20261129-server-attendance-1',
   './teacher-attendance-compliance.js?v=20261230-demand-owner-1',
   './admin-comprehensive-absence-report-data.js?v=20261229-protected-range-1',
+  './student-detail-record.js?v=20261231-excused-1',
   './exam-control-integration.js?v=20261231-exam-perf-1',
   './exam-command.html',
   './icons/icon-192.png',

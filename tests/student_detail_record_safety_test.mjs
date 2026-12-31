@@ -8,7 +8,7 @@ const feature = readFileSync(new URL("../student-detail-record.js", import.meta.
 const edge = readFileSync(new URL("../supabase/functions/student-affairs/index.ts", import.meta.url), "utf8");
 
 test("student detail script is loaded after the final inline script, immediately before the real document end", () => {
-  const marker = '<script src="./student-detail-record.js?v=20261226-notice-history-batch-1" defer></script>';
+  const marker = '<script src="./student-detail-record.js?v=20261231-excused-1" defer></script>';
   const scriptPosition = indexHtml.indexOf(marker);
   const finalBodyPosition = indexHtml.toLowerCase().lastIndexOf("</body>");
   const previousScriptClosePosition = indexHtml.toLowerCase().lastIndexOf("</script>", scriptPosition - 1);
