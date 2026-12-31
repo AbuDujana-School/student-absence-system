@@ -822,3 +822,40 @@ test("activity monitor lists every enabled Student Affairs teacher and opens acc
   expect(traffic.unexpected).toEqual([]);
   expect(traffic.pageErrors).toEqual([]);
 });
+
+test("attendance excused remains a sixth single-row status with unchanged selection and undo", async ({ page }) => {
+  const traffic = await openIsolatedApp(page);
+  await page.evaluate(() => {
+    document.body.classList.remove("login-mode");
+    document.getElementById("loginView")?.classList.add("hidden");
+    document.getElementById("attendanceView").classList.remove("hidden");
+    selectedClass = "QA_ONLY_CLASS";
+    activeUser = { name: "QA_ONLY_TEACHER", type: "teacher", permissions: {} };
+    db.students = { QA_ONLY_CLASS: ["طالب تجريبي"] };
+    db.attendance = {};
+    document.getElementById("sessionPeriodSelect").value = "1";
+    loadSessionAttendance();
+  });
+  const marks = page.locator("#studentsListContainer .status-btn");
+  await expect(marks).toHaveCount(6);
+  for (const width of [320, 360, 390, 430]) {
+    await page.setViewportSize({ width, height: 800 });
+    const geometry = await marks.evaluateAll(buttons => buttons.map(button => {
+      const r = button.getBoundingClientRect();
+      return {top:r.top,left:r.left,right:r.right,client:button.clientWidth,scroll:button.scrollWidth};
+    }));
+    expect(new Set(geometry.map(v => Math.round(v.top))).size).toBe(1);
+    expect(geometry.every(v => v.left >= 0 && v.right <= width && v.client > 0 && v.scroll <= v.client + 1)).toBe(true);
+  }
+  const excused = page.locator('#studentsListContainer [data-status="excused"]');
+  await excused.click();
+  await expect(excused).toHaveClass(/bg-sky-600/);
+  await expect(page.locator("#statExcused")).toHaveText("1");
+  expect(await page.evaluate(() => currentAttendanceRecord["طالب تجريبي"])).toBe("excused");
+  await excused.click();
+  expect(await page.evaluate(() => attendanceUndoStack.length)).toBe(1);
+  await page.locator("#undoAttendanceBtn").click();
+  await expect(page.locator("#statExcused")).toHaveText("0");
+  await expect(page.locator('#studentsListContainer [data-status="present"]')).toHaveClass(/bg-emerald-600/);
+  expect(traffic.blockedWrites).toEqual([]);
+});

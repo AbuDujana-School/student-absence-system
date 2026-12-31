@@ -158,3 +158,12 @@ Deno.test("notice history filtering supports one or many selected students witho
   const legacy = filterNoticeHistoryRows(rows, "", undefined);
   if (legacy.length !== 3) throw new Error("legacy unfiltered history behavior changed");
 });
+
+Deno.test("excused attendance is separately filterable without widening explicit permissions", () => {
+  const records = { A: "excused", B: "absent", C: {status:"excused"}, D: "present" };
+  const granted = filterAttendanceRecordMap(records, ["excused","absent"], ["excused"]);
+  if (Object.keys(granted).sort().join(",") !== "A,C") throw new Error("excused report did not return exactly its own records");
+  const restricted = filterAttendanceRecordMap(records, ["absent"]);
+  if (Object.keys(restricted).join(",") !== "B") throw new Error("restricted report leaked excused records");
+  if (Object.keys(filterAttendanceRecordMap(records, ["absent"], ["excused"])).length) throw new Error("unauthorized excused filter was accepted");
+});

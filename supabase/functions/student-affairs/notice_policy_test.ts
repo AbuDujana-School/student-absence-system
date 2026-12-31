@@ -122,3 +122,11 @@ Deno.test("official notice payload rejects empty issuer, invalid threshold and m
   const period = validNoticeItem(); period.events[0].period = "";
   if (!validateNoticeIssueItem(period)?.includes("رقم الحصة")) throw new Error("empty event period accepted");
 });
+
+Deno.test("authorized leave does not produce formal warnings", () => {
+  const result = buildNoticeCandidates({
+    attendance: [session("9/1", "2026-11-02", 1, { "Synthetic": "excused" }), session("9/1", "2026-11-02", 2, { "Synthetic": "excused" })],
+    behaviors: [], history: [], roster: [], selected_types: ["absent", "late", "escape", "outside"], threshold: 1, period_end: "2026-11-02"
+  });
+  if (result.length) throw new Error("excused was counted as a disciplinary warning");
+});

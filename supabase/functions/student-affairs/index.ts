@@ -241,9 +241,9 @@ async function permissionsFor(p: { type: string; name: string; permissions?: Rec
       .map((item: any) => {
         const row: any = byName.get(String(item.name)) || {};
         const legacy = Array.isArray(row.allowed_classes) ? row.allowed_classes : [];
-        return { name: String(item.name), allowed_attendance_classes: Array.isArray(row.allowed_attendance_classes) ? row.allowed_attendance_classes : legacy, allowed_behavior_classes: Array.isArray(row.allowed_behavior_classes) ? row.allowed_behavior_classes : legacy, attendance_statuses: Array.isArray(row.attendance_statuses) ? row.attendance_statuses : ["absent", "late", "escape", "outside"], can_read_attendance: true, can_read_behavior: true, can_view_analytics: true, can_print_attendance: true, can_print_behavior: true, can_print_combined: true };
+        return { name: String(item.name), allowed_attendance_classes: Array.isArray(row.allowed_attendance_classes) ? row.allowed_attendance_classes : legacy, allowed_behavior_classes: Array.isArray(row.allowed_behavior_classes) ? row.allowed_behavior_classes : legacy, attendance_statuses: Array.isArray(row.attendance_statuses) ? row.attendance_statuses : ["absent", "late", "escape", "outside", "excused"], can_read_attendance: true, can_read_behavior: true, can_view_analytics: true, can_print_attendance: true, can_print_behavior: true, can_print_combined: true };
       }).sort((a: any, b: any) => a.name.localeCompare(b.name, "ar"));
-    return { role: "admin", own_allowed_attendance_classes: all, own_allowed_behavior_classes: all, team_allowed_attendance_classes: all, team_allowed_behavior_classes: all, allowed_classes: all, allowed_attendance_classes: all, allowed_behavior_classes: all, attendance_statuses: ["absent", "late", "escape", "outside"], can_read_attendance: true, can_read_behavior: true, can_view_analytics: true, can_view_competition: true, competition_participant: false, can_print_attendance: true, can_print_behavior: true, can_print_combined: true, team_members: [], teacher_directory: teacherDirectory };
+    return { role: "admin", own_allowed_attendance_classes: all, own_allowed_behavior_classes: all, team_allowed_attendance_classes: all, team_allowed_behavior_classes: all, allowed_classes: all, allowed_attendance_classes: all, allowed_behavior_classes: all, attendance_statuses: ["absent", "late", "escape", "outside", "excused"], can_read_attendance: true, can_read_behavior: true, can_view_analytics: true, can_view_competition: true, competition_participant: false, can_print_attendance: true, can_print_behavior: true, can_print_combined: true, team_members: [], teacher_directory: teacherDirectory };
   }
   const principalPermissions = p.permissions && typeof p.permissions === "object" ? p.permissions : null;
   const teacherLookup = recordsCenterTeacherLookup || (principalPermissions
@@ -277,7 +277,7 @@ async function permissionsFor(p: { type: string; name: string; permissions?: Rec
         name: String(item.name),
         allowed_attendance_classes: attendance,
         allowed_behavior_classes: behavior,
-        attendance_statuses: Array.isArray(row.attendance_statuses) ? row.attendance_statuses : ["absent", "late", "escape", "outside"],
+        attendance_statuses: Array.isArray(row.attendance_statuses) ? row.attendance_statuses : ["absent", "late", "escape", "outside", "excused"],
         can_read_attendance: row.can_read_attendance === true,
         can_read_behavior: row.can_read_behavior === true,
         can_view_analytics: row.can_view_analytics === true,
@@ -321,7 +321,7 @@ async function permissionsFor(p: { type: string; name: string; permissions?: Rec
     own_allowed_attendance_classes: ownAttendanceUnique, own_allowed_behavior_classes: ownBehaviorUnique,
     team_allowed_attendance_classes: teamAttendanceUnique, team_allowed_behavior_classes: teamBehaviorUnique,
     allowed_classes: unique([...ownAttendanceUnique, ...ownBehaviorUnique]), allowed_attendance_classes: ownAttendanceUnique, allowed_behavior_classes: ownBehaviorUnique,
-    attendance_statuses: Array.isArray(data?.attendance_statuses) ? data.attendance_statuses : (strictCompetition ? [] : ["absent", "late", "escape", "outside"]),
+    attendance_statuses: Array.isArray(data?.attendance_statuses) ? data.attendance_statuses : (strictCompetition ? [] : ["absent", "late", "escape", "outside", "excused"]),
     can_read_attendance: data?.can_read_attendance === true, can_read_behavior: data?.can_read_behavior === true,
     can_view_analytics: data?.can_view_analytics === true,
     can_view_competition: teacher?.permissions?.can_view_competition === true,
@@ -2338,7 +2338,7 @@ async function handle(req: Request) {
         name: p.name,
         allowed_attendance_classes: permissions.own_allowed_attendance_classes || [],
         allowed_behavior_classes: permissions.own_allowed_behavior_classes || [],
-        attendance_statuses: permissions.attendance_statuses || ["absent", "late", "escape", "outside"]
+        attendance_statuses: permissions.attendance_statuses || ["absent", "late", "escape", "outside", "excused"]
       }, ...(permissions.team_members || [])];
       attendanceClasses = [...(permissions.own_allowed_attendance_classes || []), ...(permissions.team_allowed_attendance_classes || [])];
       behaviorClasses = [...(permissions.own_allowed_behavior_classes || []), ...(permissions.team_allowed_behavior_classes || [])];
@@ -2355,11 +2355,11 @@ async function handle(req: Request) {
     } else if (scope !== "own") return reply(403, { error: "نطاق المتابعة غير مصرح به" });
     const unique = (items: string[]) => [...new Set(items.map(String).filter(Boolean))];
     attendanceClasses = unique(attendanceClasses); behaviorClasses = unique(behaviorClasses);
-    const ownStatusSet = new Set((permissions.attendance_statuses || ["absent", "late", "escape", "outside"]).map(String));
+    const ownStatusSet = new Set((permissions.attendance_statuses || ["absent", "late", "escape", "outside", "excused"]).map(String));
     const classStatusSets = new Map<string, Set<string>>();
     if (scope === "team" || scope === "teacher" || scope === "all") {
       for (const member of selectedMembers) {
-        const statuses = new Set<string>((member.attendance_statuses || ["absent", "late", "escape", "outside"]).map(String));
+        const statuses = new Set<string>((member.attendance_statuses || ["absent", "late", "escape", "outside", "excused"]).map(String));
         for (const className of member.allowed_attendance_classes || []) {
           const key = String(className);
           const combined = classStatusSets.get(key) || new Set<string>();
@@ -2388,21 +2388,22 @@ async function handle(req: Request) {
     // student's absence once per class/date while preserving per-record counts
     // for late, escape and outside statuses.
     const countedDailyAbsences = new Set<string>();
-    const getDay = (date: string) => { if (!days.has(date)) days.set(date, { date, absent: 0, late: 0, escape: 0, outside: 0, behavior: 0, ...Object.fromEntries(behaviorKeys.map((key) => [key, 0])), total: 0 }); return days.get(date); };
+    const getDay = (date: string) => { if (!days.has(date)) days.set(date, { date, absent: 0, late: 0, escape: 0, outside: 0, excused: 0, behavior: 0, ...Object.fromEntries(behaviorKeys.map((key) => [key, 0])), total: 0 }); return days.get(date); };
     for (const row of attendanceRows) {
       const date = String(row.date_str || ""), className = String(row.class_name || "");
       const day = getDay(date), records = row.records && typeof row.records === "object" && !Array.isArray(row.records) ? row.records : {};
       for (const [student, value] of Object.entries(records as Record<string, unknown>)) {
         const status = typeof value === "string" ? value : value && typeof value === "object" ? String((value as Record<string, unknown>).status || "") : "";
         const allowedStatuses = classStatusSets.get(className) || ownStatusSet;
-        if (!["absent", "late", "escape", "outside"].includes(status) || !allowedStatuses.has(status)) continue;
+        if (!["absent", "late", "escape", "outside", "excused"].includes(status) || !allowedStatuses.has(status)) continue;
         if (status === "absent") {
           const dailyKey = [className, student, date].join("\u001f");
           if (countedDailyAbsences.has(dailyKey)) continue;
           countedDailyAbsences.add(dailyKey);
         }
         day[status]++;
-        day.total++;
+        // Authorized leave is a reportable attendance status, not a discipline incident.
+        if (status !== "excused") day.total++;
       }
     }
     for (const row of behaviorRows) {
@@ -2513,8 +2514,8 @@ async function handle(req: Request) {
     const attendanceClasses: string[] = Array.isArray(body.allowed_attendance_classes) ? Array.from(new Set((body.allowed_attendance_classes as unknown[]).map(String))) : legacyClasses;
     const behaviorClasses: string[] = Array.isArray(body.allowed_behavior_classes) ? Array.from(new Set((body.allowed_behavior_classes as unknown[]).map(String))) : legacyClasses;
     const allowed = Array.from(new Set([...attendanceClasses, ...behaviorClasses]));
-    const statuses: string[] = Array.isArray(body.attendance_statuses) ? Array.from(new Set((body.attendance_statuses as unknown[]).map(String))) : ["absent", "late", "escape", "outside"];
-    const validStatuses = new Set(["absent", "late", "escape", "outside"]);
+    const statuses: string[] = Array.isArray(body.attendance_statuses) ? Array.from(new Set((body.attendance_statuses as unknown[]).map(String))) : ["absent", "late", "escape", "outside", "excused"];
+    const validStatuses = new Set(["absent", "late", "escape", "outside", "excused"]);
     if (statuses.some((x: string) => !validStatuses.has(x))) return reply(400, { error: "توجد حالة غياب غير معتمدة" });
     const { data: classRows } = await db.from("classes").select("name");
     const valid = new Set((classRows || []).map((x: any) => x.name));
@@ -2548,7 +2549,7 @@ async function handle(req: Request) {
       if (conflict) return reply(409, { error: "الصف " + conflict + " مسند بالفعل إلى فريق المعلم " + assigned.get(conflict) + "." });
     }
     const visitor = supervisionRole === "visitor";
-    const row = { principal_type: type, principal_name: name, allowed_classes: visitor ? [] : allowed, allowed_attendance_classes: visitor ? [] : attendanceClasses, allowed_behavior_classes: visitor ? [] : behaviorClasses, attendance_statuses: visitor ? ["absent", "late", "escape", "outside"] : statuses, can_read_attendance: visitor || asBool(body.can_read_attendance), can_read_behavior: visitor || asBool(body.can_read_behavior), can_view_analytics: visitor || asBool(body.can_view_analytics), can_print_attendance: visitor || asBool(body.can_print_attendance), can_print_behavior: visitor || asBool(body.can_print_behavior), can_print_combined: visitor || asBool(body.can_print_combined), updated_at: new Date().toISOString() };
+    const row = { principal_type: type, principal_name: name, allowed_classes: visitor ? [] : allowed, allowed_attendance_classes: visitor ? [] : attendanceClasses, allowed_behavior_classes: visitor ? [] : behaviorClasses, attendance_statuses: visitor ? ["absent", "late", "escape", "outside", "excused"] : statuses, can_read_attendance: visitor || asBool(body.can_read_attendance), can_read_behavior: visitor || asBool(body.can_read_behavior), can_view_analytics: visitor || asBool(body.can_view_analytics), can_print_attendance: visitor || asBool(body.can_print_attendance), can_print_behavior: visitor || asBool(body.can_print_behavior), can_print_combined: visitor || asBool(body.can_print_combined), updated_at: new Date().toISOString() };
     const { error } = await db.from("student_affairs_permissions").upsert(row, { onConflict: "principal_type,principal_name" });
     if (error) throw error;
     if (typeof body.studentAffairs === "boolean" || typeof body.can_view_competition === "boolean") {
@@ -2895,7 +2896,7 @@ async function handle(req: Request) {
       }
       const analytics: Record<string, unknown> = {};
       for (const className of classes) {
-        const statusCounts: Record<string, number> = { absent: 0, late: 0, escape: 0, outside: 0 };
+        const statusCounts: Record<string, number> = { absent: 0, late: 0, escape: 0, outside: 0, excused: 0 };
         const countedDailyAbsences = new Set<string>();
         for (const session of (batch.attendanceRowsByClass.get(className) || [])) {
           const date = String(session.date_str || ""), records = session.records && typeof session.records === "object" && !Array.isArray(session.records) ? session.records : {};

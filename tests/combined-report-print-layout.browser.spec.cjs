@@ -1,15 +1,15 @@
 const fs = require("node:fs");
 const { test, expect } = require("@playwright/test");
 
-const statusOrder = ["absent", "late", "outside", "escape"];
+const statusOrder = ["absent", "late", "outside", "escape", "excused"];
 const behaviorKeys = ["eating", "talking", "tools", "chaos", "sleeping", "homework", "other"];
 const labels = {
-  absent: "غياب", late: "تأخر", outside: "خروج", escape: "تسرب",
+  absent: "غياب", late: "تأخر", outside: "خروج", escape: "تسرب", excused: "مستأذن",
   eating: "الأكل", talking: "الحديث", tools: "الأدوات", chaos: "الفوضى",
   sleeping: "النوم", homework: "الواجب", other: "أخرى"
 };
-const statusColors = { absent: "#eaf4ff", late: "#fef3c7", outside: "#ede9fe", escape: "#ffe4e6" };
-const statusTextColors = { absent: "#334155", late: "#92400e", outside: "#5b21b6", escape: "#9f1239" };
+const statusColors = { absent: "#eaf4ff", late: "#fef3c7", outside: "#ede9fe", escape: "#ffe4e6", excused: "#e0f2fe" };
+const statusTextColors = { absent: "#334155", late: "#92400e", outside: "#5b21b6", escape: "#9f1239", excused: "#075985" };
 const behaviorColors = {
   eating: "#fef3c7", talking: "#ffedd5", tools: "#fef9c3", chaos: "#fee2e2",
   sleeping: "#e0e7ff", homework: "#dbeafe", other: "#ffe4e6"
@@ -52,7 +52,8 @@ function buildReportHtml() {
           { type: "absent", date: "2026-11-26", period: 3 },
           { type: "late", date: "25/11/2026", period: 1 },
           { type: "outside", date: "2026-11-24T00:00:00", period: 5 },
-          { type: "escape", date: "2026-11-23", period: 2 }
+          { type: "escape", date: "2026-11-23", period: 2 },
+          { type: "excused", date: "2026-11-22", period: 4 }
         ],
         behaviors: behaviorKeys.map((type, periodIndex) => ({
           type,
@@ -136,7 +137,7 @@ test("Chromium prints the 9/1 and 9/3 stress reports without horizontal cell ove
   expect(metrics.tableMetrics).toHaveLength(2);
   expect(metrics.rows).toBe(56);
   for (const table of metrics.tableMetrics) {
-    expect(table.columns).toBe(14);
+    expect(table.columns).toBe(15);
     expect(table.widthTotal).toBeCloseTo(100, 2);
     expect(table.finalColumn).toBe("matrix-col-notes");
     expect(table.left).toBeGreaterThanOrEqual(-1);

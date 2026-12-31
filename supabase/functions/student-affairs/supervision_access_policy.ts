@@ -36,7 +36,7 @@ export type SupervisionTeacher = {
   can_print_combined?: boolean;
 };
 
-const ALL_ATTENDANCE_STATUSES = ["absent", "late", "escape", "outside"];
+const ALL_ATTENDANCE_STATUSES = ["absent", "late", "escape", "outside", "excused"];
 
 function unique(values: unknown[]): string[] {
   return [...new Set(values.map((value) => String(value || "").trim()).filter(Boolean))];
