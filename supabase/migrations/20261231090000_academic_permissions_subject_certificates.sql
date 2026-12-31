@@ -384,6 +384,13 @@ begin
     or coalesce((new.permissions->'additionalAdminOverrides'->>'academicPerformanceFirstTeacher')::boolean,false);
   v_schoolwide:=coalesce((new.permissions->>'academicPerformanceSchoolwide')::boolean,false)
     or coalesce((new.permissions->'additionalAdminOverrides'->>'academicPerformanceSchoolwide')::boolean,false);
+  if (v_first_teacher or v_schoolwide)
+     and not (
+       coalesce((new.permissions->>'academicPerformance')::boolean,false)
+       or coalesce((new.permissions->'additionalAdminOverrides'->>'academicPerformance')::boolean,false)
+     ) then
+    raise exception 'ACADEMIC_FIRST_TEACHER_ENTRY_REQUIRED';
+  end if;
   if v_first_teacher and v_schoolwide then
     raise exception 'ACADEMIC_FIRST_TEACHER_SCOPE_CONFLICT';
   end if;
