@@ -108,7 +108,8 @@ export async function handleOwnTeacherPinWrite(
   if (!principal || principal.type !== "teacher" || principal.name !== session.principal.name) {
     return reply(403, { error: "تغيير رمز الدخول عبر هذا المسار متاح للمعلم المسجل فقط." }, deps.headers);
   }
-  if (!isRecord(body) || !HASH_RE.test(String(body.pin_hash || "")) ||
+  if (!isRecord(body) || Object.keys(body).some((key) => !["pin_hash", "pin_salt", "must_change_pin"].includes(key)) ||
+      !HASH_RE.test(String(body.pin_hash || "")) ||
       !SALT_RE.test(String(body.pin_salt || "")) ||
       typeof body.must_change_pin !== "boolean") {
     return reply(400, { error: "بيانات رمز الدخول غير صالحة." }, deps.headers);
@@ -153,7 +154,8 @@ export async function handleAdminPinWrite(
       principal.name !== "مدير النظام العام") {
     return reply(403, { error: "تحديث رمز مدير النظام العام متاح للحساب العام فقط." }, deps.headers);
   }
-  if (!isRecord(body) || !HASH_RE.test(String(body.hash || "")) ||
+  if (!isRecord(body) || Object.keys(body).some((key) => !["hash", "salt"].includes(key)) ||
+      !HASH_RE.test(String(body.hash || "")) ||
       !SALT_RE.test(String(body.salt || ""))) {
     return reply(400, { error: "بيانات رمز المدير غير صالحة." }, deps.headers);
   }
