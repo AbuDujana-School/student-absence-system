@@ -295,6 +295,12 @@ test("subject merit certificates are sourced from the approved snapshot and reva
  assert.match(ui,/String\(merits\.approval_id\|\|""\)!==ctx\.approvalId/);
  assert.match(ui,/لم يعد الطالب ضمن قائمة المستحقين وفق آخر اعتماد رسمي/);
  assert.match(ui,/لتفوقه في مادة/);
+ const canvas=functionBody(ui,"function drawCertificateToCanvas(","function formatIsoDateAr(");
+ assert.match(canvas,/Omani flag-coloured silk ribbons/);
+ assert.match(canvas,/Stylised Omani khanjar/);
+ assert.match(canvas,/#B63836/);
+ assert.match(canvas,/#FFFDF5/);
+ assert.match(canvas,/#0B785B/);
 });
 
 test("academic report PDF, Word and Excel exports enforce the independent print capability",()=>{
