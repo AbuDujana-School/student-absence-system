@@ -117,7 +117,7 @@ BEGIN
      SET pin_hash = p_hash,
          pin_salt = p_salt,
          must_change_pin = false,
-         permissions = pg_catalog.coalesce(permissions, '{}'::jsonb) - 'mustChangePin'
+         permissions = COALESCE(permissions, '{}'::jsonb) - 'mustChangePin'
    WHERE name = p_principal_name
      AND role = 'teacher';
 
