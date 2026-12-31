@@ -618,6 +618,7 @@ assert.equal(html.split(managementViewScriptHref).length - 1, 1,
   'Exam Control must load exactly one standalone management view module');
 assert.ok(html.includes('src="' + managementViewScriptHref + '"'),
   'Exam Control must load the versioned management view script');
+// nosemgrep: javascript.lang.security.audit.unknown-value-with-script-tag.unknown-value-with-script-tag -- test-only string-order assertion over checked-in HTML; it does not render or execute HTML.
 assert.ok(html.indexOf(resultsViewScriptHref) < html.indexOf(managementViewScriptHref) &&
   html.indexOf(managementViewScriptHref) < html.indexOf(dialogViewsScriptHref) &&
   html.indexOf(dialogViewsScriptHref) < html.lastIndexOf('<script>'),
@@ -630,6 +631,7 @@ assert.equal(html.split(cloudScriptHref).length - 1, 1,
   'Exam Control must load exactly one standalone cloud/session module');
 assert.ok(html.includes('src="' + cloudScriptHref + '"'),
   'Exam Control must load the versioned cloud/session module');
+// nosemgrep: javascript.lang.security.audit.unknown-value-with-script-tag.unknown-value-with-script-tag -- test-only string-order assertion over checked-in HTML; it does not render or execute HTML.
 assert.ok(html.indexOf(dialogViewsScriptHref) < html.indexOf(cloudScriptHref) &&
   html.indexOf(cloudScriptHref) < html.indexOf(printGatesScriptHref) &&
   html.indexOf(printGatesScriptHref) < html.lastIndexOf('<script>'),
@@ -993,6 +995,7 @@ assert.ok(distributionManager.includes("async function openWorkspaceFromLanding(
   distributionManager.includes("applyManagerView('home')") &&
   distributionManager.includes("workspace.begin(mode)"),
   'The three distribution cards must navigate to the existing isolated edit/new workspace APIs');
+// nosemgrep: javascript.lang.security.audit.unknown-value-with-script-tag.unknown-value-with-script-tag -- test-only string-order assertion over checked-in HTML; it does not render or execute HTML.
 assert.ok(html.indexOf(cloudScriptHref) < html.indexOf(distributionManagerScriptHref) &&
   html.indexOf(distributionManagerScriptHref) < html.indexOf(printGatesScriptHref) &&
   html.indexOf(printGatesScriptHref) < html.lastIndexOf('<script>'),
@@ -1307,6 +1310,7 @@ assert.ok(!managementView.includes('function openScheduleManager(') &&
   !managementView.includes('function runDistribution(') &&
   !managementView.includes('StorageManager.save('),
   'Management view must not absorb state mutation, saving or allocation orchestration');
+// nosemgrep: javascript.lang.security.audit.unknown-value-with-script-tag.unknown-value-with-script-tag -- test-only string-order assertion over checked-in HTML; it does not render or execute HTML.
 assert.ok(html.indexOf(dashboardScriptHref) < html.indexOf(resultsViewScriptHref) && html.indexOf(resultsViewScriptHref) < html.lastIndexOf('<script>'),
   'Results renderers must load after dashboard and before inline render orchestration');
 for (const helper of ['renderResults','renderDailySummary','renderFairnessChart','renderFilteredTables']) {
@@ -1318,6 +1322,7 @@ assert.ok(html.includes('function renderAll(') && managementView.includes('funct
   'Full-app orchestration must remain in HTML while teacher rendering belongs to management view');
 assert.ok(!resultsView.includes('StorageManager.save(') && !resultsView.includes('function runDistribution('),
   'Results view must not absorb persistence or allocation orchestration');
+// nosemgrep: javascript.lang.security.audit.unknown-value-with-script-tag.unknown-value-with-script-tag -- test-only string-order assertion over checked-in HTML; it does not render or execute HTML.
 assert.ok(html.indexOf(uiHelpersScriptHref) < html.indexOf(dashboardScriptHref) && html.indexOf(dashboardScriptHref) < html.lastIndexOf('<script>'),
   'Dashboard renderers must load after UI helpers and before inline state/event orchestration');
 for (const helper of ['renderDirtyState','renderHeaderStats','openCommandTimelineSlot','renderCommandTimeline','renderCommandPriorityQueue','renderDashboard','renderStage']) {
@@ -1334,6 +1339,7 @@ assert.ok(managementView.includes('function renderScheduleManager(') &&
   html.includes('function openScheduleManager(') && html.includes('function saveScheduleManager(') &&
   html.includes('function openCommitteeModal('),
   'Schedule renderers must be separate while schedule mutation and committee actions remain in the application');
+// nosemgrep: javascript.lang.security.audit.unknown-value-with-script-tag.unknown-value-with-script-tag -- test-only string-order assertion over checked-in HTML; it does not render or execute HTML.
 assert.ok(html.indexOf(uiHelpersScriptHref) < html.lastIndexOf('<script>'),
   'UI feedback helpers must be available before inline dashboard and event initialization');
 assert.ok(!html.includes('function showToast('), 'Toast rendering must not be duplicated in the inline HTML');
@@ -1531,6 +1537,7 @@ assert.ok(!uiHelpers.includes('state.') && !uiHelpers.includes('StorageManager')
   'UI feedback helpers must remain independent of application state, storage and authorization');
 assert.ok(html.includes('function openConfirmModal(') && html.includes('function markDistributionDirty(') && html.includes('function logAudit('),
   'State-aware UI actions must remain in the main application script');
+// nosemgrep: javascript.lang.security.audit.unknown-value-with-script-tag.unknown-value-with-script-tag -- test-only string-order assertion over checked-in HTML; it does not render or execute HTML.
 assert.ok(html.indexOf(allocationScriptHref) < html.lastIndexOf('<script>'),
   'AllocationEngine must be available before the inline runDistribution orchestration');
 
