@@ -19,7 +19,7 @@ test("all third-party GitHub Actions in workflow files are pinned to immutable 4
       const reference = match[1];
       if (reference.startsWith("./") || reference.startsWith("docker://")) continue;
       if (!/@[0-9a-f]{40}$/i.test(reference)) {
-        findings.push(relative(relativePath, relativePath) + ":" + (index + 1) + " " + reference.replace(/@.*/, "@[UNPINNED]"));
+        findings.push(relativePath + ":" + (index + 1) + " " + reference.replace(/@.*/, "@[UNPINNED]"));
       }
     }
   }
