@@ -151,8 +151,8 @@
 
   window.renderAcademicBeneficiaryScopeEditor = async function (permissions, teacherName) {
     const host = createEditor();
-    host.dataset.targetName = String(teacherName || "");
     if (!host) return;
+    host.dataset.targetName = String(teacherName || "");
     const isAdmin = typeof isGeneralAdminUser === "function" &&
       typeof activeUser !== "undefined" && isGeneralAdminUser(activeUser);
     if (!isAdmin) {
@@ -164,17 +164,20 @@
     host.hidden = !entry?.checked;
     const list = host.querySelector("[data-options]");
     const search = host.querySelector("[data-search]");
-    if (list.dataset.loaded === "true") {
+    if (list.dataset.loaded === "true" && host.dataset.loadedTarget === String(teacherName || "")) {
       const selected = new Set(Array.isArray(permissions?.academicPerformanceExtraScopes)
         ? permissions.academicPerformanceExtraScopes.filter(value => typeof value === "string").map(encodeStoredPair).filter(Boolean) : []);
       list.querySelectorAll("[data-academic-pair]").forEach(input => { input.checked = selected.has(input.value); });
       const leaderSelect=host.querySelector("[data-leader-subjects]");
       const storedLeader=Array.isArray(permissions?.academicPerformanceLeaderSubjects)?permissions.academicPerformanceLeaderSubjects:
         Array.isArray(permissions?.additionalAdminOverrides?.academicPerformanceLeaderSubjects)?permissions.additionalAdminOverrides.academicPerformanceLeaderSubjects:[];
-      if(leaderSelect&&storedLeader.length)for(const option of leaderSelect.options)option.selected=storedLeader.includes(option.value);
+      if(leaderSelect)for(const option of leaderSelect.options)option.selected=storedLeader.includes(option.value);
       updateModeHint(host);
       updateCount(host);
       return;
+    }
+    if (host.dataset.loadedTarget !== String(teacherName || "")) {
+      list.dataset.loaded="false";host.dataset.ready="false";
     }
     try {
       const optionData = await loadOptions(teacherName);
@@ -206,6 +209,7 @@
           <span class="min-w-0"><bdi dir="ltr" class="font-mono font-black">${escapeHtml(row.className)}</bdi><span class="mx-1 text-slate-400">—</span>${escapeHtml(row.subjectName)}</span>
         </label>`).join("");
       list.dataset.loaded = "true";
+      host.dataset.loadedTarget=String(teacherName||"");
       host.dataset.ready = "true";
       list.addEventListener("change", () => updateCount(host));
       search.addEventListener("input", () => {
