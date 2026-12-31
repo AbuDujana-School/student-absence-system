@@ -14917,6 +14917,7 @@ function openPermissionsModal(idx) {
     academicOutputPermissionKeys.forEach(key=>{const control=document.getElementById('perm_p_'+key);if(control)control.disabled=!isGeneralAdminUser(activeUser)||!academicPerformanceInput.checked;});
     const topperViewInput=document.getElementById('perm_p_academicPerformanceGradeToppers');
     const topperPrintInput=document.getElementById('perm_p_academicPerformanceGradeToppersPrint');
+    if(topperViewInput)topperViewInput.disabled=!isGeneralAdminUser(activeUser)||!academicPerformanceInput.checked||!academicSchoolwideInput.checked;
     if(topperPrintInput)topperPrintInput.disabled=!isGeneralAdminUser(activeUser)||!academicPerformanceInput.checked||!academicSchoolwideInput.checked||!topperViewInput?.checked;
     syncAcademicDepartmentPermission();
   };
