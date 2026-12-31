@@ -16,7 +16,7 @@ async function sha256(value:string){const d=await crypto.subtle.digest("SHA-256"
 type Principal={type:"admin"|"teacher"|"custom";name:string;teacherId?:number;isGeneralAdmin:boolean;adminScope?:"general"|"additional";permissions:Record<string,unknown>};
 type Scope={
  canView:boolean;canImport:boolean;canApprove:boolean;canManageAccess:boolean;isSchoolwideReader:boolean;isSubjectWideReader:boolean;
- classes:string[];subjects:string[];classSubjects:string[];timetableVersionId:string|null;
+ classes:string[];subjects:string[];classSubjects:string[];certificateClassSubjects:string[];timetableVersionId:string|null;
 };
 type Context={principal:Principal;grant:Record<string,unknown>|null;scope:Scope;archive:Record<string,unknown>};
 async function readPrincipal(req:Request):Promise<Principal|null>{
@@ -45,31 +45,32 @@ function stringArray(value:unknown):string[]{
 }
 function denyScope():Scope{
  return{canView:false,canImport:false,canApprove:false,canManageAccess:false,isSchoolwideReader:false,isSubjectWideReader:false,
-  classes:[],subjects:[],classSubjects:[],timetableVersionId:null};
+  classes:[],subjects:[],classSubjects:[],certificateClassSubjects:[],timetableVersionId:null};
 }
 function compactScope(principal:Principal,grant:Record<string,unknown>|null,data:Record<string,unknown>):Scope{
  const classes=stringArray(data.classes),subjects=stringArray(data.subjects),classSubjects=stringArray(data.class_subjects);
+ const certificateClassSubjects=principal.isGeneralAdmin?classSubjects:stringArray(data.certificate_class_subjects);
  const timetableVersionId=typeof data.active_timetable_id==="string"?data.active_timetable_id:null;
  if(principal.isGeneralAdmin){
   return{canView:true,canImport:true,canApprove:true,canManageAccess:true,isSchoolwideReader:true,isSubjectWideReader:false,
-   classes,subjects,classSubjects,timetableVersionId};
+   classes,subjects,classSubjects,certificateClassSubjects,timetableVersionId};
  }
  if(grant?.can_view!==true)return denyScope();
  const isSchoolwideReader=grant.is_schoolwide_reader===true;
  if(isSchoolwideReader){
   return{canView:true,canImport:false,canApprove:false,canManageAccess:false,isSchoolwideReader:true,isSubjectWideReader:false,
-   classes,subjects,classSubjects,timetableVersionId};
+   classes,subjects,classSubjects,certificateClassSubjects,timetableVersionId};
  }
  if(principal.type==="custom"){
   if(grant.is_supervisor!==true||grant.can_import===true||grant.can_approve===true)return denyScope();
   return{canView:true,canImport:false,canApprove:false,canManageAccess:false,isSchoolwideReader:false,isSubjectWideReader:false,
-   classes,subjects,classSubjects,timetableVersionId};
+   classes,subjects,classSubjects,certificateClassSubjects,timetableVersionId};
  }
  if(principal.type!=="teacher"&&principal.type!=="admin")return denyScope();
  // All non-general-admin teacher and delegated-admin sessions are strictly read-only.
  // Legacy can_import/can_approve grants are intentionally ignored.
  return{canView:true,canImport:false,canApprove:false,canManageAccess:false,isSchoolwideReader:false,isSubjectWideReader:grant.is_subject_wide_reader===true,
-  classes,subjects,classSubjects,timetableVersionId};
+  classes,subjects,classSubjects,certificateClassSubjects,timetableVersionId};
 }
 function componentErrorMessage(error:unknown):{message:string;code:string}{
  const code=error instanceof Error?error.message:"COMPONENT_VALIDATION_FAILED";
@@ -733,7 +734,7 @@ async function handle(req:Request):Promise<Response>{
     can_print_reports:deriveAcademicOutputCapabilities(principal,scope,principal.permissions).canPrintReports,
     can_issue_subject_certificates:deriveAcademicOutputCapabilities(principal,scope,principal.permissions).canIssueSubjectCertificates,
     can_view_component_mastery:scope.canView,can_view_component_marks:scope.canView,can_manage_component_measurements:principal.isGeneralAdmin,can_manage_component_archive:principal.isGeneralAdmin
-   },scope:{classes:scope.classes,subjects:scope.subjects,class_subjects:scope.classSubjects},archive:{
+   },scope:{classes:scope.classes,subjects:scope.subjects,class_subjects:scope.classSubjects,certificate_class_subjects:scope.certificateClassSubjects},archive:{
     academic_years:archive.academic_years||[],academic_periods:archive.academic_periods||[],
     academic_subjects:subjects,school_classes:scope.classes.map(name=>({name})),
     active_timetable:principal.type==="custom"?null:(archive.active_timetable||null)
@@ -986,7 +987,7 @@ async function handle(req:Request):Promise<Response>{
    const period=String(body.period_id||""),className=String(body.class_name||"").trim(),subjectName=String(body.subject_name||"").trim();
    const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
    if(!uuid.test(period)||!className||!subjectName||className.length>120||subjectName.length>160)return reply(400,{error:"حدد الفترة والشعبة والمادة بصورة صحيحة."});
-   if(!canIssueAcademicSubjectCertificateForPair(principal,scope,principal.permissions,className,subjectName)){
+   if(!canIssueAcademicSubjectCertificateForPair(principal,scope,principal.permissions,className,subjectName,scope.certificateClassSubjects)){
     return reply(403,{error:"لا تملك صلاحية إصدار شهادات هذه المادة أو أن الشعبة خارج نطاقك."});
    }
    const {data:subjectRows,error:subjectError}=await db.schema("academic_performance").from("academic_subjects")
