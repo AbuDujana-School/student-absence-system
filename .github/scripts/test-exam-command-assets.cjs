@@ -88,15 +88,15 @@ const dashboardScriptHref = './exam-command-dashboard.js?v=20261218-render-reuse
 const resultsViewScriptHref = './exam-command-results-view.js?v=20261216-committee-overrides-1';
 const managementViewScriptHref = './exam-command-management-view.js?v=20261219-teacher-release-groups-2';
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2';
-const cloudScriptHref = './exam-command-cloud.js?v=20261227-interactive-cache-fix-1';
+const cloudScriptHref = './exam-command-cloud.js?v=20261231-exam-perf-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
-const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261229-signature-duties-1';
+const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261231-exam-perf-1';
 const movementEngineScriptHref = './exam-command-assignment-movement-engine.js?v=20261222-cross-duty-rotation-1';
-const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261228-admin-duty-exceptions-1';
+const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261231-exam-perf-1';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261224-floor-monitor-reserve-checklist-1';
-const reserveManagerScriptHref = './exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1';
+const reserveManagerScriptHref = './exam-command-reserve-manager.js?v=20261231-exam-perf-1';
 const pdfEngineScriptHref = './assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261229-comprehensive-pdf-no-blank-1';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261231-exam-perf-1';
 const signatureExceptionPlanScriptHref = './exam-command-signature-exception-plan.js?v=20261229-general-admin-exception-2';
 const pdfEngine = fs.readFileSync('assets/vendor/html2pdf.bundle.min.js', 'utf8');
 const pdfEngineLicense = fs.readFileSync('assets/vendor/html2pdf.LICENSE', 'utf8');
@@ -140,11 +140,11 @@ assert.ok(officialPrintCenter.includes('سيبدأ الآن فحص التعدي�
   officialPrintCenter.includes('تم حفظ نسخة التعديل في المسودة للمراجعة') &&
   !officialPrintCenter.includes('سيُحفظ هذا التعديل في التوزيع الرسمي'),
   'The daily signature preview must not promise an official save before validation and must clearly distinguish rejected drafts from confirmed approvals.');
-assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v431'") &&
+assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v432'") &&
   sw.includes(officialPrintCenterScriptHref) &&
   html.includes('src="' + officialPrintCenterScriptHref + '"'),
   'The new approval-diagnostics asset must be versioned consistently in HTML and the Service Worker.');
-assert.ok(officialPrintCenterScriptHref.endsWith('20261229-comprehensive-pdf-no-blank-1') &&
+assert.ok(officialPrintCenterScriptHref.endsWith('20261231-exam-perf-1') &&
   officialPrintCenter.includes("root.addEventListener('touchend',dispatchPrintCenterTouch") &&
   officialPrintCenter.includes("root.addEventListener('pointerup'") &&
   officialPrintCenter.includes("if (officialAction) return;") &&
@@ -630,7 +630,7 @@ assert.ok(html.includes('src="' + interactiveEditorScriptHref + '"'),
 assert.ok(sw.includes("'" + interactiveEditorScriptHref + "'") &&
   sw.includes("'" + officialPrintCenterScriptHref + "'"),
   'The Service Worker must precache the exact versioned editor and print assets loaded by Exam Control');
-assert.match(sw, /const CACHE_NAME = 'abudujana-app-v431';/,
+assert.match(sw, /const CACHE_NAME = 'abudujana-app-v432';/,
   'The app-shell cache must advance when versioned Exam Control assets change');
 assert.ok(html.includes('لجنتين أو أكثر في اليوم نفسه') &&
   html.includes('التوزيع الجديد لا يسمح بهذا الاستثناء'),
@@ -895,7 +895,7 @@ assert.ok(officialPrintCenter.includes('signature-duty-grid') &&
 assert.ok(officialPrintCenter.includes('signatureFloorRowMetrics(item,true)') &&
   officialPrintCenter.includes('.signature-duty-grid .floor-duty-table .floor-name{width:68%!important;padding:.5mm 1mm!important;font-family:"Noto Sans Arabic",sans-serif!important;font-size:12.2pt!important;'),
   'Reserve and floor-monitor rows must share the compact measured typography and size');
-assert.ok(html.includes('exam-command-interactive-editor.js?v=20261228-admin-duty-exceptions-1'),
+assert.ok(html.includes('exam-command-interactive-editor.js?v=20261231-exam-perf-1'),
   'The refreshed interactive distribution editor must be included in the page assets.');
 assert.ok(officialPrintCenter.includes('Math.max(8.9, lines * oneSeatLineHeight + 1)') &&
   officialPrintCenter.includes('var(--sig-duty-row-height,8.9mm)!important') &&
@@ -1664,9 +1664,9 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v431['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v432['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v262['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v263['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -2079,13 +2079,13 @@ assert.ok(officialPrintCenter.includes('openPrintCenter') && officialPrintCenter
   'The print center must remain available through its authorized in-page entry');
 assert.doesNotMatch(homeHtml, /examControlHomePrintCenter/,
   'The home page must not contain a separate print-center shortcut');
-assert.ok(homeHtml.includes('exam-control-integration.js?v=20261226-hidden-alerts-idle-1'),
+assert.ok(homeHtml.includes('exam-control-integration.js?v=20261231-exam-perf-1'),
   'The home page must load the updated access-controlled exam integration');
-assert.ok(sw.includes("'./exam-control-integration.js?v=20261226-hidden-alerts-idle-1'"),
+assert.ok(sw.includes("'./exam-control-integration.js?v=20261231-exam-perf-1'"),
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v431['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v432['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 

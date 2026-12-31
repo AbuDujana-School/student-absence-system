@@ -559,7 +559,6 @@
     const violations=[...new Set([...(base.violations||[]).filter(message=>!vacancy.test(String(message))),...extra])];
     return {...base,violations,ok:violations.length===0,complete:violations.length===0&&!base.hasVacancies};
   }
-  function violationSet(rows) {return new Set(validateRows(rows,false).violations||[]);}
   function countViolations(violations) {
     const counts=new Map();
     (Array.isArray(violations)?violations:[]).forEach(message=>{
@@ -1907,14 +1906,6 @@ function renderKpis(rows,computed,validationDeferred=false) {
       syncUndoButtonAvailability();
     }
   }
-  function clearFloorDutyForDate(teacher,date) {
-    const id=String(teacher?.id||''),day=dateKey(date);
-    if(!id||!day)return 0;
-    const before=Array.isArray(state.floorMonitorAssignments)?state.floorMonitorAssignments:[];
-    const after=before.filter(item=>!(String(item.teacherId||'')===id&&dateKey(item.date)===day));
-    state.floorMonitorAssignments=after;
-    return before.length-after.length;
-  }
   function stageCommitteeSeat(data) {
     const which=currentMode();
     if(!['proposal','edit'].includes(which))return false;
@@ -2247,10 +2238,6 @@ function renderKpis(rows,computed,validationDeferred=false) {
     if(kind==='floor')return dateKey(item?.date)+'|'+String(item?.periodId||'')+'|'+
       String(item?.subjectKey||'')+'|'+String(item?.teacherId||'');
     return '';
-  }
-  function crossDutyFindRecord(kind,descriptor,rows) {
-    const list=kind==='reserve'?rows:(kind==='floor'?rows:[]);
-    return list.find(item=>crossDutyRecordKey(kind,item)===String(descriptor?.key||''))||null;
   }
   function withCrossDutyValidationState(rows,reserve,floor,labels,callback) {
     const previous={

@@ -8,8 +8,8 @@
   const API_KEY = 'sb_publishable_xHm5_31UUMAQwpegIxhOTg_iiGdFLW5';
   const HOME_CARD_ID = 'examControlDashboardCard';
   const ADMIN_CARD_ID = 'examControlAdminCard';
-  let accessCache = null;
   let accessPromise = null;
+  let accessPromiseToken = null;
   let permissionSyncPromise = null;
   let adminSettingsRequestId = 0;
   let homeAccessWasGranted = false;
@@ -199,18 +199,20 @@
     return data;
   }
 
-  async function getAccess(force = false) {
-    // Share one in-flight request even when several modal observers fire together.
-    if (accessPromise) return accessPromise;
-    if (accessCache && !force) return accessCache;
-    accessPromise = request('get_access').then((data) => {
-      accessCache = data;
-      return data;
-    }).catch((error) => {
-      accessCache = null;
-      throw error;
-    }).finally(() => { accessPromise = null; });
-    return accessPromise;
+  async function getAccess() {
+    // Deduplicate only concurrent reads for the same authenticated session.
+    // Never retain permission decisions across requests.
+    const token = appToken();
+    if (accessPromise && accessPromiseToken === token) return accessPromise;
+    const pending = request('get_access').finally(() => {
+      if (accessPromise === pending) {
+        accessPromise = null;
+        accessPromiseToken = null;
+      }
+    });
+    accessPromiseToken = token;
+    accessPromise = pending;
+    return pending;
   }
 
   function createExamCard({ id, title, description, admin = false }) {
@@ -370,8 +372,6 @@
       const result = await request('set_control_frozen', { is_frozen: nextFrozen });
       if (result.ok !== true) throw new Error('لم يؤكد الخادم تغيير حالة القسم.');
       showToast(nextFrozen ? 'تم تجميد قسم الاختبارات النهائية.' : 'تمت إعادة تفعيل قسم الاختبارات النهائية.', 'success');
-      await refreshAdminPanels();
-      accessCache = null;
       await refreshAccessUI();
       if (nextFrozen) {
         const dashboard = document.getElementById('dashboardSelectionView');
@@ -396,8 +396,11 @@
     // module was frozen. Ordinary users without access are not polled.
     if (!installWhenAllowed && !document.getElementById(HOME_CARD_ID) &&
         !homeAccessWasGranted && !homeAccessNeedsRecheck) return;
+    const token = appToken();
+    const stillCurrent = () => token === appToken() && !dashboard.classList.contains('hidden') && document.visibilityState !== 'hidden';
     try {
-      const access = await getAccess(true);
+      const access = await getAccess();
+      if (!stillCurrent()) return;
       if (access.can_view === true) {
         homeAccessWasGranted = true;
         homeAccessNeedsRecheck = false;
@@ -408,6 +411,7 @@
         document.getElementById(HOME_CARD_ID)?.remove();
       }
     } catch (error) {
+      if (!stillCurrent()) return;
       if (error.status === 423) {
         // Keep only the minimal access check alive during a global freeze so
         // an entitled tab can restore its entry after the administrator unfreezes.
@@ -442,8 +446,11 @@
       document.getElementById('adminContentSection')
     ].filter(Boolean);
     const observer = new MutationObserver(records => {
-      if (records.some(record => observed.includes(record.target))) void refreshAccessUI();
-      else void refreshAdminPanels();
+      const changed = new Set(records.map(record => record.target));
+      if (changed.has(document.getElementById('dashboardSelectionView'))) void refreshHomeCard(true);
+      if (changed.has(document.getElementById('teacherPermissionsModal'))) void syncLegacyTeacherExamPermissions();
+      if (changed.has(document.getElementById('sec-alerts')) ||
+          adminContainers.some(container => changed.has(container))) void refreshAdminPanels();
     });
     [...observed, ...adminContainers].forEach(target => observer.observe(target, {
       attributes: true,

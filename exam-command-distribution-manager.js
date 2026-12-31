@@ -1768,27 +1768,6 @@
       renderManager();
     }
   }
-  function updateReleasePolicy(patch, description) {
-    if (!requireExamManagePermission() || examCloudAccess?.isGeneralAdmin !== true) {
-      if (examCloudConflict) {
-        showToast('هناك تعارض في النسخة السحابية. نزّل النسخة المحلية وراجعها قبل فتح إعدادات التوزيع.', 'warning');
-        return false;
-      }
-      showToast('تعديل سياسة موارد الصف الثاني عشر متاح لمدير النظام العام فقط.', 'warning');
-      renderPolicySettings();
-      return;
-    }
-    const next = {
-      allowGrade12TeachersInCore: state.gradingReleasePolicy?.allowGrade12TeachersInCore === true,
-      ...patch
-    };
-    if (JSON.stringify(next) === JSON.stringify(state.gradingReleasePolicy || {})) return;
-    state.gradingReleasePolicy = next;
-    recomputeDerivedState();
-    markDistributionDirty(description);
-    renderManager();
-    setStatus('تم حفظ سياسة موارد الصف الثاني عشر.', 'warn');
-  }
 
   async function saveGradingReleaseDecision(key, status, selectedDate, options = {}) {
     if (!canEditGradingRelease()) {

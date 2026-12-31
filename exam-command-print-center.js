@@ -505,25 +505,6 @@
     var name = val(assignment[slot + 'Name']);
     return name ? resolvePerson({ name:name }, maps) : null;
   }
-  function normalizedStageIds(period, key, date) {
-    var source = Array.isArray(period.stageIds) ? period.stageIds : [];
-    var ids = source.map(function (raw) {
-      var s = val(raw);
-      if (/^(grade9|grade10|grade11|grade12)$/.test(s)) return s;
-      if (/تاسع/.test(s)) return 'grade9';
-      if (/عاشر/.test(s)) return 'grade10';
-      if (/حادي عشر/.test(s)) return 'grade11';
-      if (/ثاني عشر/.test(s)) return 'grade12';
-      return '';
-    }).filter(Boolean);
-    if (!ids.length) {
-      var periodId = val(period.periodId || period.id || String(key).split('|')[1]);
-      ids = Array.from(new Set(activeRecords().filter(function (x) {
-        return x.date === date && (!periodId || x.periodId === periodId);
-      }).map(function (x) { return x.stageId; })));
-    }
-    return ids;
-  }
   function preciseSubject(record) {
     var subject = val(record && record.subject);
     if (!record || record.stageId !== 'grade11' || typeof getStageClassSetting !== 'function') return subject;
@@ -2658,12 +2639,6 @@
     var start = timeMinutes(record && record.start), end = timeMinutes(record && record.end);
     return start !== null && end !== null && end > start ? end - start : null;
   }
-  function formatDuration(minutes) {
-    if (!Number.isFinite(minutes) || minutes < 0) return '';
-    var total = Math.round(minutes);
-    return String(Math.floor(total / 60)).padStart(2,'0') + ':' +
-      String(total % 60).padStart(2,'0');
-  }
   function periodNumber(record) {
     var raw = val(record && record.periodId);
     if (/^(?:1|p1|period[-_ ]?1|first)$/i.test(raw) || /الفترة\s*(الأولى|الاولى)/.test(raw)) return 1;
@@ -3849,21 +3824,6 @@
       '#'+ROOT_ID+' .oh-table td.oh-correction-day,#'+ROOT_ID+' .oh-table td.oh-duty-day.has-correction,#'+ROOT_ID+' .oh-table td.oh-mixed-duty-day.has-correction{background:#dcfce7!important;background-color:#dcfce7!important;background-image:linear-gradient(#dcfce7,#dcfce7)!important;box-shadow:inset 0 0 0 9999px #dcfce7!important;border:1px solid #16a34a!important;border-right:1.2mm solid #16a34a!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;}',
       '#'+ROOT_ID+' .oh-table td.oh-correction-day .oh-correction-label,#'+ROOT_ID+' .oh-table td.oh-correction-day .oh-correction-entry,#'+ROOT_ID+' .oh-table td.oh-duty-day.has-correction .oh-correction-entry,#'+ROOT_ID+' .oh-table td.oh-mixed-duty-day.has-correction .oh-correction-label,#'+ROOT_ID+' .oh-table td.oh-mixed-duty-day.has-correction .oh-correction-entry{display:block!important;background:#bbf7d0!important;background-color:#bbf7d0!important;color:#14532d!important;border:1px solid #16a34a!important;padding:.4mm .6mm!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;}',
     ].join('');
-  }
-  function renderRoot(html,kind) {
-    document.getElementById(ROOT_ID)?.remove();
-    var node = document.createElement('main');
-    node.id = ROOT_ID; node.className = 'official-print-root'; node.dir = 'rtl'; node.innerHTML = html;
-    document.body.appendChild(node); document.body.classList.add('exam-official-print-mode');
-    var style = document.getElementById(STYLE_ID);
-    if (!style) { style = document.createElement('style'); style.id = STYLE_ID; document.head.appendChild(style); }
-    var landscape = paperIsLandscape(kind);
-    var pageMargin = pageMarginFor(kind);
-    style.textContent = '@media print{@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:'+
-      pageMargin+';}}'+printCss();
-  }
-  function cloudIsSynced() {
-    return !examCloudPendingPayload && !examCloudSaving && !examCloudConflict && !examCloudLastError;
   }
   function checkMatrixGate(records) {
     var assignments = assignmentMap(), unresolved = [];
