@@ -2,6 +2,7 @@
 include:
   - .htaccess
   - _redirects
+  - _routes.json
 exclude:
   - vendor/ruby/
   - vendor/gems/
@@ -17,3 +18,4 @@ exclude:
   - backups/
   - supabase/
   - tests/
+  - functions/
