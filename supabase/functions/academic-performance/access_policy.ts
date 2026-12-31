@@ -221,7 +221,7 @@ export function deriveAcademicOutputCapabilities(
   const enabled=(key:string)=>effectivePermission(principal,permissions,key)===true;
   return {
     canPrintReports:general||enabled("academicPerformanceReportsPrint"),
-    canViewGradeToppers:general||scope.isSchoolwideReader||enabled("academicPerformanceGradeToppers"),
+    canViewGradeToppers:general||enabled("academicPerformanceGradeToppers"),
     canPrintGradeToppers:general||enabled("academicPerformanceGradeToppersPrint"),
     canIssueSubjectCertificates:general||
       (principal.type==="teacher"&&scope.canView&&enabled("academicPerformanceSubjectCertificates")),
