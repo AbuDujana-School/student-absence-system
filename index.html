@@ -14865,23 +14865,66 @@ function openPermissionsModal(idx) {
   document.getElementById('perm_p_adminRecords').checked = p.additionalAdmin === true && p.additionalAdminOverrides && typeof p.additionalAdminOverrides.adminRecords === 'boolean' ? p.additionalAdminOverrides.adminRecords : p.adminRecords === true;
   const academicPerformanceInput = document.getElementById('perm_p_academicPerformance');
   const academicPerformanceScopeInput = document.getElementById('perm_p_academicPerformanceScope');
+  const academicFirstTeacherInput = document.getElementById('perm_p_academicPerformanceFirstTeacher');
+  const academicSchoolwideInput = document.getElementById('perm_p_academicPerformanceSchoolwide');
+  const academicFirstTeacherInfo = document.getElementById('permAcademicFirstTeacherInfo');
+  const academicTeacherSpecialty = document.getElementById('permTeacherSpecialty');
+  const academicTeacherCategory = String(p.category || '').trim();
   academicPerformanceInput.checked = readEditableTeacherPermission(p, 'academicPerformance', false);
-  academicPerformanceScopeInput.value = p.academicPerformanceScope === 'school_read' ? 'school_read' : p.academicPerformanceScope === 'subject_wide' ? 'subject_wide' : 'assigned';
-  const academicOutputPermissionKeys = ['academicPerformanceReportsPrint','academicPerformanceGradeToppers','academicPerformanceSubjectCertificates'];
+  academicFirstTeacherInput.checked = readEditableTeacherPermission(p, 'academicPerformanceFirstTeacher', false);
+  academicSchoolwideInput.checked = readEditableTeacherPermission(p, 'academicPerformanceSchoolwide', p.academicPerformanceScope === 'school_read');
+  academicPerformanceScopeInput.value = academicSchoolwideInput.checked ? 'school_read' : academicFirstTeacherInput.checked ? 'subject_wide' : 'assigned';
+  const academicOutputPermissionKeys = [
+    'academicPerformanceReportsPrint','academicPerformanceGradeToppers',
+    'academicPerformanceGradeToppersPrint','academicPerformanceSubjectCertificates'
+  ];
   academicOutputPermissionKeys.forEach(key => {
     const control=document.getElementById('perm_p_'+key);
     if(control){control.checked=readEditableTeacherPermission(p,key,false);control.disabled=!isGeneralAdminUser(activeUser)||!academicPerformanceInput.checked;}
   });
   academicPerformanceInput.disabled = !isGeneralAdminUser(activeUser);
-  academicPerformanceScopeInput.disabled = !isGeneralAdminUser(activeUser) || !academicPerformanceInput.checked;
-  academicPerformanceInput.onchange = () => {
-    academicPerformanceScopeInput.disabled = !isGeneralAdminUser(activeUser) || !academicPerformanceInput.checked;
-    if (!academicPerformanceInput.checked) academicPerformanceScopeInput.value = 'assigned';
-    const editor = document.getElementById('academicPerformanceExtraScopeEditor');
-    if (editor) editor.hidden = !academicPerformanceInput.checked || academicPerformanceScopeInput.value === 'school_read';
-    academicOutputPermissionKeys.forEach(key=>{const control=document.getElementById('perm_p_'+key);if(control)control.disabled=!isGeneralAdminUser(activeUser)||!academicPerformanceInput.checked;});
+  academicPerformanceScopeInput.disabled = true;
+  if(academicTeacherSpecialty)academicTeacherSpecialty.textContent='التخصص: '+(academicTeacherCategory||'غير محدد');
+  const syncAcademicDepartmentPermission = () => {
+    const info=window.getAcademicBeneficiaryDepartmentInfo?.();
+    const category=String(info?.category||academicTeacherCategory||'').trim();
+    const subjects=Array.isArray(info?.subjects)?info.subjects:[];
+    const hasTeachingSubjects=subjects.length>0;
+    const reserved=/فني|إدار[يية]/.test(category);
+    const eligible=hasTeachingSubjects&&!reserved;
+    if(academicTeacherSpecialty)academicTeacherSpecialty.textContent='التخصص: '+(category||'غير محدد');
+    if(academicFirstTeacherInput)academicFirstTeacherInput.disabled=!isGeneralAdminUser(activeUser)||!academicPerformanceInput.checked||(!eligible&&!academicFirstTeacherInput.checked);
+    if(academicFirstTeacherInfo){
+      academicFirstTeacherInfo.textContent=eligible
+        ? 'تخصص '+category+' • '+subjects.length.toLocaleString('ar-OM')+' مواد في الجدول. عند تعيين معلم أول جديد ينتقل التكليف السابق تلقائياً.'
+        : academicFirstTeacherInput?.checked
+          ? 'لا توجد مواد نشطة لهذا التخصص حالياً. ألغِ تعيين المعلم الأول أو حدّث الجدول.'
+          : 'لا يظهر هذا الخيار إلا إذا كان للتخصص مواد تدريس نشطة في الجدول الحالي.';
+    }
   };
-  window.renderAcademicBeneficiaryScopeEditor?.(p, t.name);
+  const syncAcademicScopeSwitches = () => {
+    if(!academicPerformanceInput.checked){
+      academicFirstTeacherInput.checked=false;academicSchoolwideInput.checked=false;
+      academicPerformanceScopeInput.value='assigned';
+    }else if(academicSchoolwideInput.checked){
+      academicFirstTeacherInput.checked=false;academicPerformanceScopeInput.value='school_read';
+    }else if(academicFirstTeacherInput.checked){
+      academicSchoolwideInput.checked=false;academicPerformanceScopeInput.value='subject_wide';
+    }else academicPerformanceScopeInput.value='assigned';
+    const editor=document.getElementById('academicPerformanceExtraScopeEditor');
+    if(editor)editor.hidden=!academicPerformanceInput.checked||academicPerformanceScopeInput.value==='school_read';
+    academicSchoolwideInput.disabled=!isGeneralAdminUser(activeUser)||!academicPerformanceInput.checked;
+    academicOutputPermissionKeys.forEach(key=>{const control=document.getElementById('perm_p_'+key);if(control)control.disabled=!isGeneralAdminUser(activeUser)||!academicPerformanceInput.checked;});
+    syncAcademicDepartmentPermission();
+  };
+  academicPerformanceInput.onchange=syncAcademicScopeSwitches;
+  academicFirstTeacherInput.onchange=()=>{if(academicFirstTeacherInput.checked)academicSchoolwideInput.checked=false;syncAcademicScopeSwitches();};
+  academicSchoolwideInput.onchange=()=>{if(academicSchoolwideInput.checked)academicFirstTeacherInput.checked=false;syncAcademicScopeSwitches();};
+  const scopeEditorPromise=window.renderAcademicBeneficiaryScopeEditor?.(p,t.name);
+  if(scopeEditorPromise&&typeof scopeEditorPromise.then==='function'){
+    scopeEditorPromise.then(syncAcademicDepartmentPermission).catch(()=>syncAcademicDepartmentPermission());
+  }
+  syncAcademicScopeSwitches();
   const examPermissionOverrides = p.additionalAdmin === true && p.additionalAdminOverrides && typeof p.additionalAdminOverrides === 'object' ? p.additionalAdminOverrides : {};
   const examViewExplicit = (p.additionalAdmin === true && Object.prototype.hasOwnProperty.call(examPermissionOverrides, 'examFinalView')) || Object.prototype.hasOwnProperty.call(p, 'examFinalView');
   const examControlExplicit = (p.additionalAdmin === true && Object.prototype.hasOwnProperty.call(examPermissionOverrides, 'examFinalControl')) || Object.prototype.hasOwnProperty.call(p, 'examFinalControl');
@@ -14944,21 +14987,25 @@ async function saveTeacherPermissions() {
   }
   if (isGeneralAdminUser(activeUser)) {
     nextPermissions.academicPerformance = document.getElementById('perm_p_academicPerformance').checked;
-    nextPermissions.academicPerformanceScope = nextPermissions.academicPerformance
-      ? (document.getElementById('perm_p_academicPerformanceScope').value === 'school_read' ? 'school_read' : document.getElementById('perm_p_academicPerformanceScope').value === 'subject_wide' ? 'subject_wide' : 'assigned')
-      : 'assigned';
+    nextPermissions.academicPerformanceFirstTeacher = nextPermissions.academicPerformance &&
+      document.getElementById('perm_p_academicPerformanceFirstTeacher').checked;
+    nextPermissions.academicPerformanceSchoolwide = nextPermissions.academicPerformance &&
+      document.getElementById('perm_p_academicPerformanceSchoolwide').checked;
+    if(nextPermissions.academicPerformanceFirstTeacher&&nextPermissions.academicPerformanceSchoolwide){
+      showToast('اختر نطاق المعلم الأول أو الاطلاع المدرسي الشامل، وليس كليهما معاً.','error');return;
+    }
+    nextPermissions.academicPerformanceScope = !nextPermissions.academicPerformance ? 'assigned' :
+      nextPermissions.academicPerformanceSchoolwide ? 'school_read' :
+      nextPermissions.academicPerformanceFirstTeacher ? 'subject_wide' : 'assigned';
     const extraAcademicScopes = window.getAcademicBeneficiaryExtraScopes?.();
     if (Array.isArray(extraAcademicScopes)) nextPermissions.academicPerformanceExtraScopes = extraAcademicScopes;
-    const leaderSubjects = window.getAcademicBeneficiaryLeaderSubjects?.();
-    if (Array.isArray(leaderSubjects)) nextPermissions.academicPerformanceLeaderSubjects = leaderSubjects;
-    ['academicPerformanceReportsPrint','academicPerformanceGradeToppers','academicPerformanceSubjectCertificates'].forEach(key=>{
+    [
+      'academicPerformanceReportsPrint','academicPerformanceGradeToppers',
+      'academicPerformanceGradeToppersPrint','academicPerformanceSubjectCertificates'
+    ].forEach(key=>{
       const control=document.getElementById('perm_p_'+key);
       if(control)nextPermissions[key]=nextPermissions.academicPerformance&&control.checked;
     });
-    if(nextPermissions.academicPerformance&&nextPermissions.academicPerformanceScope==='subject_wide'&&
-       (!Array.isArray(nextPermissions.academicPerformanceLeaderSubjects)||!nextPermissions.academicPerformanceLeaderSubjects.length)){
-      showToast('حدد مادة واحدة على الأقل يشرف عليها المعلم الأول قبل حفظ الصلاحيات.','error');return;
-    }
   }
   nextPermissions.examFinalControl = examControlInput.checked;
   nextPermissions.examFinalView = document.getElementById('perm_p_examFinalView').checked || nextPermissions.examFinalControl;
@@ -14983,10 +15030,12 @@ async function saveTeacherPermissions() {
       examFinalControl: nextPermissions.examFinalControl,
       academicPerformance: nextPermissions.academicPerformance,
       academicPerformanceScope: nextPermissions.academicPerformanceScope,
+      academicPerformanceFirstTeacher: nextPermissions.academicPerformanceFirstTeacher === true,
+      academicPerformanceSchoolwide: nextPermissions.academicPerformanceSchoolwide === true,
       academicPerformanceExtraScopes: nextPermissions.academicPerformanceExtraScopes || [],
-      academicPerformanceLeaderSubjects: nextPermissions.academicPerformanceLeaderSubjects || [],
       academicPerformanceReportsPrint: nextPermissions.academicPerformanceReportsPrint === true,
       academicPerformanceGradeToppers: nextPermissions.academicPerformanceGradeToppers === true,
+      academicPerformanceGradeToppersPrint: nextPermissions.academicPerformanceGradeToppersPrint === true,
       academicPerformanceSubjectCertificates: nextPermissions.academicPerformanceSubjectCertificates === true
     };
     if (canManageReportPermissions()) {
