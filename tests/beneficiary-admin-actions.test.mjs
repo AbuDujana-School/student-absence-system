@@ -261,6 +261,7 @@ test("academic reports, topper reading, topper printing, subject certificates an
  assert.match(html,/data-admin-records/);
  assert.match(academicEdge,/can_print_reports:deriveAcademicOutputCapabilities/);
  assert.match(academicEdge,/can_print_grade_toppers:deriveAcademicOutputCapabilities/);
+ assert.match(academicEdge,/if\(studentId!==null&&!outputs\.canPrintGradeToppers\)/);
  assert.match(academicEdge,/can_issue_subject_certificates:deriveAcademicOutputCapabilities/);
  const academicNavigation=readFileSync(new URL("../academic-performance/academic-performance.js",import.meta.url),"utf8");
  assert.match(academicNavigation,/href===\"#academicSubjectCertificatePanel\"&&!canSubjectCertificates/);
