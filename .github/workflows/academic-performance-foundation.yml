@@ -44,6 +44,8 @@ on:
       - "tests/academic-assessment-unification.test.mjs"
       - "supabase/candidates/academic_assessment_unification.sql"
       - "supabase/candidates/academic_assessment_approval.sql"
+      - "supabase/migrations/20261231090000_academic_permissions_subject_certificates.sql"
+      - "supabase/tests/academic_permissions_first_teacher_test.sql"
       - "supabase/tests/academic_assessment_approval_candidate_test.sql"
       - "supabase/tests/academic_assessment_unification_candidate_test.sql"
       - "supabase/migrations/20261230130000_academic_component_manual_entry.sql"
@@ -244,3 +246,7 @@ jobs:
         run: |
           psql -v ON_ERROR_STOP=1 -f supabase/candidates/academic_assessment_approval.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/academic_assessment_approval_candidate_test.sql
+      - name: Test independent beneficiary grants and department first-teacher selection
+        run: |
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261231090000_academic_permissions_subject_certificates.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/academic_permissions_first_teacher_test.sql
