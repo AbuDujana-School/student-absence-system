@@ -183,18 +183,25 @@ async function clientKey(req: Request) {
   return await sha256(ip + "|" + (req.headers.get("user-agent") || "unknown"));
 }
 async function rateLimit(req: Request) {
-  const key = await clientKey(req), now = new Date();
-  const { data } = await db.from("student_affairs_login_attempts").select("blocked_until,window_started_at,failed_attempts").eq("client_key", key).maybeSingle();
-  if (data?.blocked_until && new Date(data.blocked_until).getTime() > now.getTime()) return { key, blocked: true };
-  if (data?.window_started_at && now.getTime() - new Date(data.window_started_at).getTime() > 15 * 60 * 1000) {
-    await db.from("student_affairs_login_attempts").upsert({ client_key: key, window_started_at: now.toISOString(), failed_attempts: 0, blocked_until: null });
-  }
-  return { key, blocked: false };
+  const key = await clientKey(req), now = Date.now();
+  const { data, error } = await db.from("student_affairs_login_attempts")
+    .select("blocked_until")
+    .eq("client_key", key)
+    .maybeSingle();
+  if (error) throw error;
+  return {
+    key,
+    blocked: !!data?.blocked_until && new Date(data.blocked_until).getTime() > now,
+  };
 }
 async function failedLogin(key: string) {
-  const { data } = await db.from("student_affairs_login_attempts").select("*").eq("client_key", key).maybeSingle();
-  const count = (data?.failed_attempts || 0) + 1;
-  await db.from("student_affairs_login_attempts").upsert({ client_key: key, window_started_at: data?.window_started_at || new Date().toISOString(), failed_attempts: count, blocked_until: count >= 6 ? new Date(Date.now() + 15 * 60 * 1000).toISOString() : null });
+  const { data, error } = await db.rpc("student_affairs_record_login_failure", {
+    p_client_key: key,
+  });
+  if (error) throw error;
+  if (!Array.isArray(data) || data.length !== 1) {
+    throw new Error("Atomic login failure counter did not return its updated state");
+  }
 }
 async function clearFailedLogin(key: string) { await db.from("student_affairs_login_attempts").delete().eq("client_key", key); }
 type Principal = { type: "admin" | "teacher" | "custom"; name: string; hash: string; salt: string; adminScope?: "general" | "additional" };
