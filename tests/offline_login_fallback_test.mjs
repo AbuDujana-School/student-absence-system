@@ -127,7 +127,7 @@ test("browser-only sessions are discarded on startup, including forged offline a
       setItem: (key, value) => values.set(key, String(value)),
       removeItem: key => values.delete(key),
       has: key => values.has(key),
-      get: key => values.get(key),
+      get: key => values.has(key) ? values.get(key) : null,
     };
   };
   for (const online of [false, true]) {
