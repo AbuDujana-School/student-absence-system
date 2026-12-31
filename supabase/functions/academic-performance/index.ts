@@ -648,16 +648,27 @@ async function handle(req:Request):Promise<Response>{
    if(error)throw error;
    let assignedSubjects:string[]=[];
    if(teacherName){
-    const {data:teacher,error:teacherError}=await db.from("teachers").select("id,name,role").eq("name",teacherName).maybeSingle();
-    if(teacherError)throw teacherError;
-    if(!teacher||teacher.role!=="teacher")return reply(404,{error:"المعلم المحدد غير موجود في دليل المدرسة."});
-    const {data:assigned,error:assignedError}=await db.rpc("academic_performance_get_teacher_read_scope",{
-     p_teacher_name:teacherName,p_scope_mode:"assigned",p_extra_class_subjects:[]
-    });
-    if(assignedError)throw assignedError;
-    assignedSubjects=stringArray(record(assigned)?assigned.subjects:[]);
-   }
-   return reply(200,{options:record(data)?data:{options:[]},assigned_subjects:assignedSubjects});
+    let teacherCategory="";
+    let departmentSubjects:string[]=[];
+    if(teacherName){
+     const {data:teacher,error:teacherError}=await db.from("teachers").select("id,name,role,permissions").eq("name",teacherName).maybeSingle();
+     if(teacherError)throw teacherError;
+     if(!teacher||teacher.role!=="teacher")return reply(404,{error:"المعلم المحدد غير موجود في دليل المدرسة."});
+     teacherCategory=String(teacher.permissions?.category||"").trim();
+     const {data:assigned,error:assignedError}=await db.rpc("academic_performance_get_teacher_read_scope",{
+      p_teacher_name:teacherName,p_scope_mode:"assigned",p_extra_class_subjects:[]
+     });
+     if(assignedError)throw assignedError;
+     assignedSubjects=stringArray(record(assigned)?assigned.subjects:[]);
+     if(teacherCategory){
+      const {data:department,error:departmentError}=await db.rpc("academic_performance_get_department_subject_names",{p_category:teacherCategory});
+      if(departmentError){
+       if(departmentError.code!=="PGRST202")throw departmentError;
+      }else departmentSubjects=stringArray(department);
+     }
+    }
+    return reply(200,{options:record(data)?data:{options:[]},assigned_subjects:assignedSubjects,
+     teacher_category:teacherCategory,department_subjects:departmentSubjects});
   }
   if(body.action==="subject_sync"){
    if(!principal.isGeneralAdmin)return reply(403,{error:"مزامنة المواد من الجدول متاحة لمدير النظام العام فقط."});
