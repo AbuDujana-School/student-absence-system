@@ -1364,6 +1364,7 @@ async function openSavedAcademicReport(reportId,version){
  }catch(error){$("academicReportStatus").textContent=error?.message||"تعذر فتح التقرير المحفوظ.";}
 }
 function printAcademicReport(){
+ if(!liveBootstrap?.capabilities?.can_print_reports){$("academicReportStatus").textContent="لا تملك صلاحية طباعة التقارير.";return;}
  if(!lastGeneratedReport&&!$("academicReportOutput").innerHTML)return;
  document.body.classList.add("ap-print-report");
  const cleanup=()=>document.body.classList.remove("ap-print-report");
@@ -1456,6 +1457,7 @@ function createAcademicDocx(snapshot){
  ]);
 }
 function downloadAcademicWord(){
+ if(!liveBootstrap?.capabilities?.can_print_reports){$("academicReportStatus").textContent="لا تملك صلاحية تصدير التقارير إلى Word.";return;}
  if(!lastGeneratedReport)return;
  const title=lastGeneratedReport?.title||"تقرير التحصيل الدراسي";
  const blob=createAcademicDocx(lastGeneratedReport),url=URL.createObjectURL(blob),link=document.createElement("a");
@@ -1475,6 +1477,7 @@ async function loadSheetJsForReport(){
  return sheetJsPromise;
 }
 async function downloadAcademicXlsx(){
+ if(!liveBootstrap?.capabilities?.can_print_reports){$("academicReportStatus").textContent="لا تملك صلاحية تصدير التقارير إلى Excel.";return;}
  if(!lastGeneratedReport)return;
  const button=$("excelAcademicReport");button.disabled=true;
  try{
