@@ -2389,9 +2389,12 @@ async function loadSubjectMeritCandidates(){
 async function exportSubjectMeritCertificatesPDF(){
  if(!canIssueSubjectCertificates()||!currentSubjectMeritContext)throw new Error("لا تملك صلاحية إصدار شهادات المادة.");
  const context={...currentSubjectMeritContext};
- const isSameContext=()=>currentSubjectMeritContext?.approvalId===context.approvalId&&
-  $("subjectCertificatePeriod").value===context.periodId&&
-  $("subjectCertificatePair").value===context.className+"\\u001f"+context.subjectName;
+ const isSameContext=()=>{
+  const pair=String($("subjectCertificatePair").value||"").split(String.fromCharCode(31));
+  return currentSubjectMeritContext?.approvalId===context.approvalId&&
+   $("subjectCertificatePeriod").value===context.periodId&&
+   pair[0]===context.className&&pair[1]===context.subjectName;
+ };
  const displayed=[...subjectMeritRows.keys()].sort((a,b)=>Number(a)-Number(b));
  if(!displayed.length){$("subjectCertificateStatus").textContent="لا توجد أسماء مستحقة لتنزيل شهاداتها.";return;}
  if(displayed.length>200){$("subjectCertificateStatus").textContent="عدد الشهادات يتجاوز الحد الآمن في دفعة واحدة (200). أعد تحديد النطاق أو اطبع الشهادات فرادى.";return;}
@@ -2446,6 +2449,7 @@ async function exportSubjectMeritCertificatesPDF(){
   const freshAgain=await academicRequest("subject_merit_students",{
    period_id:context.periodId,class_name:context.className,subject_name:context.subjectName
   });
+  if(!isSameContext())throw new Error("تغير نطاق المادة أثناء إنشاء الشهادات. أعد التحميل ثم أعد التصدير.");
   if(freshAgain?.merits?.status!=="ready"||
      String(freshAgain.merits.approval_id||"")!==context.approvalId)
    throw new Error("تغير الاعتماد أثناء إنشاء ملف الشهادات. أعد التحميل قبل تنزيل الملف.");
