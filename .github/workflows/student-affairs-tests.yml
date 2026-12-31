@@ -73,6 +73,7 @@ jobs:
             expires_at timestamptz NOT NULL,
             created_at timestamptz NOT NULL DEFAULT now()
           );
+          GRANT ALL PRIVILEGES ON TABLE public.student_affairs_sessions TO service_role;
           SQL
       - name: Apply app sessions migration to isolated PostgreSQL
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261111140000_general_app_sessions.sql
@@ -127,8 +128,10 @@ jobs:
           ALTER TABLE public.school_settings ENABLE ROW LEVEL SECURITY;
           ALTER TABLE public.duty_reports ENABLE ROW LEVEL SECURITY;
           DROP POLICY IF EXISTS public_all_settings ON public.school_settings;
-          INSERT INTO public.teachers(name, role, permissions, pin_hash, pin_salt)
-          VALUES ('qa-security-preservation', 'teacher', '{"attendance": true}'::jsonb, repeat('a', 64), repeat('b', 32));
+          INSERT INTO public.teachers(name, role, permissions, pin_hash, pin_salt, must_change_pin)
+          VALUES
+            ('qa-security-preservation', 'teacher', '{"attendance": true}'::jsonb, repeat('a', 64), repeat('b', 32), false),
+            ('Forced Teacher', 'teacher', '{"mustChangePin": true, "category":"Science"}'::jsonb, repeat('1', 64), repeat('2', 32), true);
           INSERT INTO public.school_settings(key, value)
           VALUES ('admin_pin', jsonb_build_object('hash', repeat('c', 64), 'salt', repeat('d', 32)))
           ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;
