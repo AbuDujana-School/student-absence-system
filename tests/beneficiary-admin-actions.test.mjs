@@ -260,6 +260,12 @@ test("academic reports, topper reading, topper printing, subject certificates an
  assert.match(academicPermissionMigration,/academic_assessment_get_subject_merits/);
  assert.match(academicPermissionMigration,/not_approved/);
  assert.match(academicPermissionMigration,/subject_not_ready/);
+ assert.match(academicPermissionMigration,/v_certificate_scope:=public\.academic_performance_get_teacher_read_scope/);
+ assert.match(academicPermissionMigration,/certificate_class_subjects/);
+ assert.match(academicEdge,/certificateClassSubjects:string\[\]/);
+ assert.match(academicEdge,/canIssueAcademicSubjectCertificateForPair\(principal,scope,principal\.permissions,className,subjectName,scope\.certificateClassSubjects\)/);
+ const subjectUi=readFileSync(new URL("../academic-performance/academic-performance.js",import.meta.url),"utf8");
+ assert.match(subjectUi,/data\?\.scope\?\.certificate_class_subjects\)\?data\.scope\.certificate_class_subjects/);
  const meritFunction=academicPermissionMigration.slice(academicPermissionMigration.indexOf("create or replace function public.academic_assessment_get_subject_merits"));
  assert.ok(meritFunction.includes("~ '^-?[0-9]+([.][0-9]+)?$'"),"subject score regex must be complete");
  assert.ok(meritFunction.includes("and nullif(btrim(coalesce(subject.value->>'grade_label','')),'') is not null"));
