@@ -218,11 +218,14 @@ export function deriveAcademicOutputCapabilities(
   permissions:Record<string,unknown> = {},
 ):AcademicOutputCapabilities {
   const general=principal.isGeneralAdmin===true;
+  const schoolwide=general||scope.isSchoolwideReader;
   const enabled=(key:string)=>effectivePermission(principal,permissions,key)===true;
   return {
     canPrintReports:general||enabled("academicPerformanceReportsPrint"),
-    canViewGradeToppers:general||enabled("academicPerformanceGradeToppers"),
-    canPrintGradeToppers:general||enabled("academicPerformanceGradeToppersPrint"),
+    // School toppers require a complete schoolwide view; subject/class scopes cannot
+    // calculate or expose grade-wide rankings from partial subject results.
+    canViewGradeToppers:schoolwide&&(general||enabled("academicPerformanceGradeToppers")),
+    canPrintGradeToppers:schoolwide&&(general||enabled("academicPerformanceGradeToppersPrint")),
     canIssueSubjectCertificates:general||
       ((principal.type==="teacher"||(principal.type==="admin"&&permissions.additionalAdmin===true))
        &&scope.canView&&enabled("academicPerformanceSubjectCertificates")),
