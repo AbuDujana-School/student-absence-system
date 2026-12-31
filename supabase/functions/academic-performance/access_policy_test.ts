@@ -1,8 +1,8 @@
 import { assertEquals } from "jsr:@std/assert@1";
 import {
-  canImportAcademicClassSubject,canReadAcademicClass,canReadAcademicClassSubject,
-  academicActionDenial,academicStageLabelForClassName,deriveAcademicScope,isCustomReadOnlyAction,isGeneralAdminOnlyAction,
-  validAcademicYearLabel,validateAccessGrant
+  canImportAcademicClassSubject,canReadAcademicClass,canReadAcademicClassSubject,canIssueAcademicSubjectCertificateForPair,
+  academicActionDenial,academicStageLabelForClassName,deriveAcademicOutputCapabilities,deriveAcademicScope,isCustomReadOnlyAction,isGeneralAdminOnlyAction,
+  validAcademicYearLabel,validateAccessGrant, type AcademicScope
 } from "./access_policy.ts";
 
 Deno.test("general administrator retains full school scope and management capability",()=>{
@@ -243,6 +243,152 @@ Deno.test("all non-general-admin write and raw-review API actions are explicitly
 Deno.test("access grant validation rejects teacher import and approval capabilities",()=>{
  assertEquals(validateAccessGrant({can_view:true,can_import:true}).error,"non_admin_write_privileges_forbidden");
  assertEquals(validateAccessGrant({can_view:true,can_import:false,can_approve:true}).error,"non_admin_write_privileges_forbidden");
+});
+
+
+Deno.test("print and certificate grants are independent from academic viewing scope",()=>{
+ const teacher={type:"teacher" as const,name:"معلم",isGeneralAdmin:false};
+ const teacherScope=deriveAcademicScope(teacher,{can_view:true},
+  [{matched_teacher_name:"معلم",subject:"الدراسات الاجتماعية",class_sections:["4/10"]}],["4/10"]);
+ const caps=deriveAcademicOutputCapabilities(teacher,teacherScope,{
+  academicPerformanceReportsPrint:true,
+  academicPerformanceGradeToppers:false,academicPerformanceGradeToppersPrint:false,
+  academicPerformanceSubjectCertificates:true
+ });
+ assertEquals(caps.canPrintReports,true);
+ assertEquals(caps.canViewGradeToppers,false);
+ assertEquals(caps.canPrintGradeToppers,false);
+ assertEquals(caps.canIssueSubjectCertificates,true);
+ assertEquals(canIssueAcademicSubjectCertificateForPair(teacher,teacherScope,{
+  academicPerformanceSubjectCertificates:true
+ },"4/10","الدراسات الاجتماعية"),true);
+ assertEquals(canIssueAcademicSubjectCertificateForPair(teacher,teacherScope,{
+  academicPerformanceSubjectCertificates:true
+ },"4/10","الرياضيات"),false);
+});
+Deno.test("schoolwide readers can view toppers with the dedicated grant but need separate print permission",()=>{
+ const principal={type:"teacher" as const,name:"مدير",isGeneralAdmin:false};
+ const scope=deriveAcademicScope(principal,{can_view:true,is_schoolwide_reader:true},
+  [{subject:"اللغة العربية",class_sections:["4/10"]}],["4/10"]);
+ const caps=deriveAcademicOutputCapabilities(principal,scope,{academicPerformanceGradeToppers:true});
+ assertEquals(caps.canViewGradeToppers,true);
+ assertEquals(caps.canPrintGradeToppers,false);
+ assertEquals(caps.canPrintReports,false);
+ assertEquals(caps.canIssueSubjectCertificates,false);
+ const printGranted=deriveAcademicOutputCapabilities(principal,scope,{academicPerformanceGradeToppers:true,academicPerformanceGradeToppersPrint:true});
+ assertEquals(printGranted.canViewGradeToppers,true);
+ assertEquals(printGranted.canPrintGradeToppers,true);
+});
+
+
+Deno.test("schoolwide academic read does not silently grant topper-list access",()=>{
+ const custom={type:"custom" as const,name:"مسؤول",isGeneralAdmin:false};
+ const scope=deriveAcademicScope(custom,{can_view:true,is_schoolwide_reader:true},[],["1/9"]);
+ const caps=deriveAcademicOutputCapabilities(custom,scope,{});
+ assertEquals(caps.canViewGradeToppers,false);
+ assertEquals(caps.canPrintGradeToppers,false);
+ const granted=deriveAcademicOutputCapabilities(custom,scope,{academicPerformanceGradeToppers:true});
+ assertEquals(granted.canViewGradeToppers,true);
+ assertEquals(granted.canPrintGradeToppers,false);
+});
+
+Deno.test("subject-scoped teachers cannot access schoolwide toppers even with explicit output flags",()=>{
+ const principal={type:"teacher" as const,name:"معلم",isGeneralAdmin:false};
+ const scope=deriveAcademicScope(principal,{can_view:true},[
+  {matched_teacher_name:"معلم",subject:"اللغة العربية",class_sections:["1/9"]}
+ ],["1/9","2/9"]);
+ const viewOnly=deriveAcademicOutputCapabilities(principal,scope,{academicPerformanceGradeToppers:true});
+ assertEquals(viewOnly.canViewGradeToppers,false);
+ assertEquals(viewOnly.canPrintGradeToppers,false);
+ const both=deriveAcademicOutputCapabilities(principal,scope,{
+  academicPerformanceGradeToppers:true,academicPerformanceGradeToppersPrint:true
+ });
+ assertEquals(both.canViewGradeToppers,false);
+ assertEquals(both.canPrintGradeToppers,false);
+});
+Deno.test("schoolwide reader view and print topper permissions remain separate",()=>{
+ const principal={type:"custom" as const,name:"مسؤول",isGeneralAdmin:false};
+ const scope=deriveAcademicScope(principal,{can_view:true,is_schoolwide_reader:true},[],["1/9","2/9"]);
+ const viewOnly=deriveAcademicOutputCapabilities(principal,scope,{academicPerformanceGradeToppers:true});
+ assertEquals(viewOnly.canViewGradeToppers,true);
+ assertEquals(viewOnly.canPrintGradeToppers,false);
+ const printOnly=deriveAcademicOutputCapabilities(principal,scope,{academicPerformanceGradeToppersPrint:true});
+ assertEquals(printOnly.canViewGradeToppers,false);
+ assertEquals(printOnly.canPrintGradeToppers,false);
+ const both=deriveAcademicOutputCapabilities(principal,scope,{
+  academicPerformanceGradeToppers:true,academicPerformanceGradeToppersPrint:true
+ });
+ assertEquals(both.canViewGradeToppers,true);
+ assertEquals(both.canPrintGradeToppers,true);
+});
+
+Deno.test("first-teacher analytics scope does not expand subject certificate scope beyond personal timetable assignments",()=>{
+ const teacher={type:"teacher" as const,name:"معلم أول",isGeneralAdmin:false};
+ const scope:AcademicScope={
+  canView:true,canImport:false,canApprove:false,canManageAccess:false,isSchoolwideReader:false,isSubjectWideReader:true,
+  classes:["1/9","2/9","1/10"],subjects:["اللغة العربية"],
+  classSubjects:["1/9\u001fاللغة العربية","2/9\u001fاللغة العربية","1/10\u001fاللغة العربية"]
+ };
+ const permission={academicPerformanceSubjectCertificates:true};
+ const personalPairs=["1/9\u001fاللغة العربية"];
+ assertEquals(canIssueAcademicSubjectCertificateForPair(teacher,scope,permission,"1/9","اللغة العربية",personalPairs),true);
+ assertEquals(canIssueAcademicSubjectCertificateForPair(teacher,scope,permission,"2/9","اللغة العربية",personalPairs),false);
+ assertEquals(canIssueAcademicSubjectCertificateForPair(teacher,scope,permission,"1/10","اللغة العربية",personalPairs),false);
+});
+Deno.test("department first-teacher certificates require a teacher identity and in-scope marks",()=>{
+ const teacher={type:"teacher" as const,name:"معلم",isGeneralAdmin:false};
+ const scope=deriveAcademicScope(teacher,{can_view:true},
+  [{matched_teacher_name:"معلم",subject:"اللغة العربية",class_sections:["1/9"]}],["1/9"]);
+ assertEquals(deriveAcademicOutputCapabilities(teacher,scope,{
+  academicPerformanceSubjectCertificates:true
+ }).canIssueSubjectCertificates,true);
+ const visitor={type:"custom" as const,name:"مشرف",isGeneralAdmin:false};
+ const visitorScope=deriveAcademicScope(visitor,{can_view:true,is_schoolwide_reader:true},[],["1/9"]);
+ assertEquals(deriveAcademicOutputCapabilities(visitor,visitorScope,{
+  academicPerformanceSubjectCertificates:true
+ }).canIssueSubjectCertificates,false);
+});
+
+Deno.test("custom read-only users cannot issue subject certificates even with a forged local flag",()=>{
+ const principal={type:"custom" as const,name:"مشرف",isGeneralAdmin:false};
+ const scope=deriveAcademicScope(principal,{can_view:true,is_schoolwide_reader:true},[],["4/10"]);
+ const caps=deriveAcademicOutputCapabilities(principal,scope,{academicPerformanceSubjectCertificates:true});
+ assertEquals(caps.canIssueSubjectCertificates,false);
+ assertEquals(canIssueAcademicSubjectCertificateForPair(principal,scope,{
+  academicPerformanceSubjectCertificates:true
+ },"4/10","الدراسات الاجتماعية"),false);
+});
+
+
+Deno.test("an additional administrator who remains a teacher may issue certificates only within assigned subject pairs",()=>{
+ const principal={type:"admin" as const,name:"معلم إداري",isGeneralAdmin:false};
+ const scope=deriveAcademicScope(principal,{can_view:true},
+  [{matched_teacher_name:"معلم إداري",subject:"الدراسات الاجتماعية",class_sections:["4/10"]}],["4/10","4/11"]);
+ const permissions={additionalAdmin:true,academicPerformanceSubjectCertificates:true};
+ assertEquals(deriveAcademicOutputCapabilities(principal,scope,permissions).canIssueSubjectCertificates,true);
+ assertEquals(canIssueAcademicSubjectCertificateForPair(principal,scope,permissions,"4/10","الدراسات الاجتماعية"),true);
+ assertEquals(canIssueAcademicSubjectCertificateForPair(principal,scope,permissions,"4/11","الدراسات الاجتماعية"),false);
+});
+
+Deno.test("delegated administration cannot issue subject certificates outside the teacher role",()=>{
+ const principal={type:"admin" as const,name:"إداري مفوض",isGeneralAdmin:false};
+ const scope=deriveAcademicScope(principal,{can_view:true,is_schoolwide_reader:true},
+  [{subject:"الدراسات الاجتماعية",class_sections:["4/10"]}],["4/10"]);
+ assertEquals(deriveAcademicOutputCapabilities(principal,scope,{
+  academicPerformanceSubjectCertificates:true
+ }).canIssueSubjectCertificates,false);
+});
+
+Deno.test("additional-admin output permissions honor only explicit per-account overrides",()=>{
+ const principal={type:"admin" as const,name:"إداري مفوض",isGeneralAdmin:false};
+ const scope=deriveAcademicScope(principal,{can_view:true,is_schoolwide_reader:true},
+  [{subject:"اللغة العربية",class_sections:["4/10"]}],["4/10"]);
+ const caps=deriveAcademicOutputCapabilities(principal,scope,{
+  academicPerformanceReportsPrint:false,academicPerformanceGradeToppers:false,
+  additionalAdminOverrides:{academicPerformanceReportsPrint:true,academicPerformanceGradeToppers:false}
+ });
+ assertEquals(caps.canPrintReports,true);
+ assertEquals(caps.canPrintGradeToppers,false);
 });
 
 Deno.test("section matching preserves the exact stored section key",()=>{

@@ -12,6 +12,7 @@ const academicScopeExpandedMigration = readFileSync(new URL("../supabase/migrati
 const integration = readFileSync(new URL("../exam-control-integration.js", import.meta.url), "utf8");
 const migration = readFileSync(new URL("../supabase/migrations/20261129180000_admin_beneficiary_management.sql", import.meta.url), "utf8");
 const academicScopeGuardMigration = readFileSync(new URL("../supabase/migrations/20261224030000_admin_beneficiary_scope_atomic_guard.sql", import.meta.url), "utf8");
+const academicPermissionMigration = readFileSync(new URL("../supabase/migrations/20261231090000_academic_permissions_subject_certificates.sql", import.meta.url), "utf8");
 
 function functionBody(source, marker, endMarker) {
   const start = source.indexOf(marker);
@@ -178,7 +179,7 @@ test("only the General System Admin may grant or change academic-performance sco
 
 test("General Admin can assign subject-wide and exact manual academic scopes from Beneficiary Permissions", () => {
   assert.match(html, /option value="subject_wide"/);
-  assert.match(html, /window\.renderAcademicBeneficiaryScopeEditor\?\.\(p, t\.name\)/);
+  assert.match(html, /window\.renderAcademicBeneficiaryScopeEditor\?\.\(p,t\.name\)/);
   assert.match(html, /getAcademicBeneficiaryExtraScopes/);
   assert.match(html, /academicPerformanceExtraScopes/);
   assert.match(academicScopeEditor, /action: "scope_options"/);
@@ -206,4 +207,137 @@ test("academic command center iframe is discarded when the app logs out", () => 
   assert.match(logout, /academicControlFrame[\s\S]*src = 'about:blank'/);
   assert.match(logout, /delete academicControlFrame\.dataset\.loaded/);
   assert.match(logout, /adminContentSection[\s\S]*classList\.add\('hidden'\)/);
+});
+
+test("beneficiary UI assigns the first teacher with one click from the existing specialty and transfers the designation",()=>{
+ const opener=functionBody(html,"function openPermissionsModal(idx)","function closePermissionsModal()");
+ const save=functionBody(html,"async function saveTeacherPermissions()","/* ============ Custom Users ============ */");
+ assert.match(html,/id="perm_p_academicPerformanceFirstTeacher"/);
+ assert.match(html,/id="perm_p_academicPerformanceSchoolwide"/);
+ assert.match(opener,/academicPerformanceFirstTeacher/);
+ assert.match(opener,/getAcademicBeneficiaryDepartmentInfo/);
+ assert.match(opener,/academicTeacherCategory/);
+ assert.match(opener,/academicSchoolwideInput.checked/);
+ assert.match(opener,/academicFirstTeacherInput\.disabled=!isGeneralAdminUser\(activeUser\)\|\|\(!eligible&&!academicFirstTeacherInput\.checked\)/);
+ assert.match(opener,/academicSchoolwideInput\.disabled=!isGeneralAdminUser\(activeUser\)/);
+ assert.doesNotMatch(opener,/academicFirstTeacherInput\.disabled=[^;]*!academicPerformanceInput\.checked/);
+ assert.doesNotMatch(opener,/academicSchoolwideInput\.disabled=[^;]*!academicPerformanceInput\.checked/);
+ assert.match(save,/academicPerformanceFirstTeacher/);
+ assert.match(save,/academicPerformanceSchoolwide/);
+ assert.match(save,/for \(const other of db\.teachers \|\| \[\]\)/);
+ assert.match(save,/previousOverrides\?\.academicPerformanceFirstTeacher !== true/);
+ assert.match(save,/other\.permissions = demoted/);
+ assert.ok(save.indexOf("await appAuthRequest") < save.indexOf("other.permissions = demoted"));
+ assert.match(edge,/requestedFirstTeacher/);
+ assert.match(edge,/requestedAcademicEntry/);
+ assert.match(edge,/academicPerformanceScope === "school_read"/);
+ assert.match(edge,/academic_performance_get_department_subject_names/);
+ assert.match(academicPermissionMigration,/teachers_academic_first_teacher_specialty_guard/);
+ assert.match(academicPermissionMigration,/teachers_one_academic_first_teacher_per_specialty_uidx/);
+ assert.match(academicPermissionMigration,/v_old_permissions.*academicPerformanceFirstTeacher/s);
+ assert.doesNotMatch(academicScopeEditor,/data-leader-subjects/);
+ assert.match(academicScopeEditor,/<details/);
+});
+test("technical, support and administration specialties cannot be designated as first teacher",()=>{
+ assert.match(html,/const reserved=\/(فني\|الدعم\|إدار\|ادار\|خدمات\|شؤون)\//);
+ assert.match(edge,/\/(فني\|الدعم\|إدار\|ادار\|خدمات\|شؤون)\//);
+ assert.ok(academicPermissionMigration.includes(String.raw`regexp_replace(lower(v_category),'\s+','','g') ~ '(فني|الدعم|إدار|ادار|خدمات|شؤون)'`));
+ assert.match(academicPermissionMigration,/ACADEMIC_FIRST_TEACHER_CATEGORY_NOT_ELIGIBLE/);
+ assert.match(academicPermissionMigration,/ACADEMIC_FIRST_TEACHER_NO_TIMETABLE_SUBJECT/);
+});
+test("academic reports, topper reading, topper printing, subject certificates and admin records are distinct grants",()=>{
+ const opener=functionBody(html,"function openPermissionsModal(idx)","function closePermissionsModal()");
+ const save=functionBody(html,"async function saveTeacherPermissions()","/* ============ Custom Users ============ */");
+ for(const id of [
+  "perm_p_academicPerformanceReportsPrint","perm_p_academicPerformanceGradeToppers",
+  "perm_p_academicPerformanceGradeToppersPrint","perm_p_academicPerformanceSubjectCertificates",
+  "perm_p_adminRecords"
+ ])assert.ok(html.includes('id="'+id+'"'),"missing independent grant "+id);
+ assert.match(save,/academicPerformanceGradeToppersPrint/);
+ assert.match(save,/academicPerformanceSubjectCertificates/);
+ assert.match(opener,/topperViewInput\.disabled=!isGeneralAdminUser\(activeUser\)\|\|!academicPerformanceInput\.checked\|\|!academicSchoolwideInput\.checked/);
+ assert.match(opener,/topperPrintInput\.disabled=!isGeneralAdminUser\(activeUser\)\|\|!academicPerformanceInput\.checked\|\|!academicSchoolwideInput\.checked\|\|!topperViewInput\?\.checked/);
+ assert.match(html,/syncCustomToppersPrint=\(\)=>\{gradeToppersPrint\.disabled=!entry\.checked\|\|!gradeToppers\.checked/);
+ assert.match(html,/data-admin-records/);
+ assert.match(academicEdge,/can_print_reports:deriveAcademicOutputCapabilities/);
+ assert.match(academicEdge,/can_print_grade_toppers:deriveAcademicOutputCapabilities/);
+ assert.match(academicEdge,/if\(studentId!==null&&!outputs\.canPrintGradeToppers\)/);
+ assert.match(academicEdge,/can_issue_subject_certificates:deriveAcademicOutputCapabilities/);
+ const academicNavigation=readFileSync(new URL("../academic-performance/academic-performance.js",import.meta.url),"utf8");
+ assert.match(academicNavigation,/href===\"#academicSubjectCertificatePanel\"&&!canSubjectCertificates/);
+ assert.match(academicPermissionMigration,/academic_assessment_get_subject_merits/);
+ const departmentSubjectsFunction=academicPermissionMigration.slice(
+  academicPermissionMigration.indexOf("create or replace function public.academic_performance_get_department_subject_names"),
+  academicPermissionMigration.indexOf("revoke all on function public.academic_performance_get_department_subject_names")
+ );
+ assert.match(departmentSubjectsFunction,/with active_timetable as materialized/);
+ assert.match(departmentSubjectsFunction,/matched_teacher_name/);
+ assert.match(departmentSubjectsFunction,/cell\.match_status='matched'/);
+ assert.doesNotMatch(departmentSubjectsFunction,/academic_performance_get_teacher_read_scope/);
+ assert.match(academicPermissionMigration,/not_approved/);
+ assert.match(academicPermissionMigration,/subject_not_ready/);
+ assert.match(academicPermissionMigration,/v_certificate_scope:=public\.academic_performance_get_teacher_read_scope/);
+ assert.match(academicPermissionMigration,/p_include_certificate_scope boolean default false/);
+ assert.match(academicEdge,/p_include_certificate_scope:action==="bootstrap"\|\|action==="subject_merit_students"/);
+ assert.match(academicPermissionMigration,/certificate_class_subjects/);
+ assert.match(academicEdge,/certificateClassSubjects:string\[\]/);
+ assert.match(academicEdge,/canIssueAcademicSubjectCertificateForPair\(principal,scope,principal\.permissions,className,subjectName,scope\.certificateClassSubjects\)/);
+ const subjectUi=readFileSync(new URL("../academic-performance/academic-performance.js",import.meta.url),"utf8");
+ assert.match(subjectUi,/data\?\.scope\?\.certificate_class_subjects\)\?data\.scope\.certificate_class_subjects/);
+ const meritFunction=academicPermissionMigration.slice(academicPermissionMigration.indexOf("create or replace function public.academic_assessment_get_subject_merits"));
+ assert.ok(meritFunction.includes("~ '^-?[0-9]+([.][0-9]+)?$'"),"subject score regex must be complete");
+ assert.ok(meritFunction.includes("and nullif(btrim(coalesce(subject.value->>'grade_label','')),'') is not null"));
+ assert.ok(meritFunction.includes("order by (subject.value->>'score')::numeric desc,"));
+ assert.ok(meritFunction.includes("limit 1;"));
+ assert.ok(meritFunction.indexOf("order by (subject.value->>'score')::numeric desc,") < meritFunction.indexOf("limit 1;"));
+ assert.match(meritFunction,/grading_scale_unavailable/);
+ assert.equal(academicPermissionMigration.toLowerCase().split("commit;").length-1,1,"migration must contain one final COMMIT");
+ assert.doesNotMatch(meritFunction, /\?\s*\n\s*select coalesce/);
+});
+test("subject merit certificates are sourced from the approved snapshot and revalidated at print",()=>{
+ const action=academicEdge.slice(academicEdge.indexOf('if(body.action==="subject_merit_students")'),academicEdge.indexOf('if(body.action==="grade_toppers")',academicEdge.indexOf('if(body.action==="subject_merit_students")')));
+ assert.match(action,/canIssueAcademicSubjectCertificateForPair/);
+ assert.match(action,/academic_assessment_get_subject_merits/);
+ assert.match(action,/normalizeSubjectKey/);
+ const ui=readFileSync(new URL("../academic-performance/academic-performance.js",import.meta.url),"utf8");
+ assert.match(ui,/String\(merits\.approval_id\|\|""\)!==ctx\.approvalId/);
+ assert.match(ui,/لم يعد الطالب ضمن قائمة المستحقين وفق آخر اعتماد رسمي/);
+ assert.match(ui,/لتفوقه في مادة/);
+ const canvas=functionBody(ui,"function drawCertificateToCanvas(","function formatIsoDateAr(");
+ assert.match(canvas,/Omani flag-coloured silk ribbons/);
+ assert.match(canvas,/Stylised Omani khanjar/);
+ assert.match(canvas,/#B63836/);
+ assert.match(canvas,/#FFFDF5/);
+ assert.match(canvas,/#0B785B/);
+ assert.match(canvas,/strokeRect\(sx\(24\),sy\(24\),sx\(746\),sy\(1074\)\)/);
+ assert.match(canvas,/fillRect\(sx\(78\),sy\(572\),sx\(638\),sy\(92\)\)/);
+ assert.match(canvas,/#102B40/);
+ assert.match(canvas,/#145746/);
+ assert.match(canvas,/rgba\(13,107,86,0\.36\)/);
+ const topperBatch=ui.slice(ui.indexOf("async function exportTopperCertificatesPDF"),ui.indexOf("async function exportSubjectMeritCertificatesPDF"));
+ const subjectBatch=ui.slice(ui.indexOf("async function exportSubjectMeritCertificatesPDF"),ui.indexOf("function renderSubjectCertificate"));
+ assert.match(topperBatch,/الشعبة \"\+certificateClassLabel\(detail\.class_name/);
+ assert.match(subjectBatch,/الشعبة \"\+certificateClassLabel\(context\.className/);
+});
+
+test("academic report PDF, Word and Excel exports enforce the independent print capability",()=>{
+ const ui=readFileSync(new URL("../academic-performance/academic-performance.js",import.meta.url),"utf8");
+ const print=ui.slice(ui.indexOf("function printAcademicReport()"),ui.indexOf("function academicXmlText(",ui.indexOf("function printAcademicReport()")));
+ const word=ui.slice(ui.indexOf("function downloadAcademicWord()"),ui.indexOf("let sheetJsPromise",ui.indexOf("function downloadAcademicWord()")));
+ const excel=ui.slice(ui.indexOf("async function downloadAcademicXlsx()"),ui.indexOf("function populatePlanScopeKeys",ui.indexOf("async function downloadAcademicXlsx()")));
+ assert.match(print,/can_print_reports/);
+ assert.match(word,/can_print_reports/);
+ assert.match(excel,/can_print_reports/);
+});
+
+test("subject merit batch PDF revalidates the approval and the exact eligible student set",()=>{
+ const ui=readFileSync(new URL("../academic-performance/academic-performance.js",import.meta.url),"utf8");
+ const batch=ui.slice(ui.indexOf("async function exportSubjectMeritCertificatesPDF()"),ui.indexOf("function renderSubjectCertificate(",ui.indexOf("async function exportSubjectMeritCertificatesPDF()")));
+ assert.match(html,/id="exportSubjectCertificatesPDF"/);
+ assert.match(batch,/canIssueSubjectCertificates\(\)/);
+ assert.equal((batch.match(/academicRequest\("subject_merit_students"/g)||[]).length,2);
+ assert.match(batch,/String\(merits\.approval_id\|\|""\)!==context\.approvalId/);
+ assert.match(batch,/finalIds\.length!==displayed\.length/);
+ assert.match(batch,/pdf\.save\(filename\)/);
+ assert.match(ui,/لتفوقه في مادة /);
 });

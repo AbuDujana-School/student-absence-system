@@ -197,6 +197,50 @@ export function academicActionDenial(
   if(principal.type==="custom"&&!isCustomReadOnlyAction(action))return "custom_read_only";
   return null;
 }
+
+export type AcademicOutputCapabilities = {
+  canPrintReports: boolean;
+  canViewGradeToppers: boolean;
+  canPrintGradeToppers: boolean;
+  canIssueSubjectCertificates: boolean;
+};
+function effectivePermission(principal:AcademicPrincipal,permissions:Record<string,unknown>,key:string):unknown {
+  const overrides=permissions.additionalAdminOverrides;
+  if(principal.type==="admin"&&overrides&&typeof overrides==="object"&&!Array.isArray(overrides)){
+    const value=(overrides as Record<string,unknown>)[key];
+    if(typeof value==="boolean"||Array.isArray(value))return value;
+  }
+  return permissions[key];
+}
+export function deriveAcademicOutputCapabilities(
+  principal:AcademicPrincipal,
+  scope:AcademicScope,
+  permissions:Record<string,unknown> = {},
+):AcademicOutputCapabilities {
+  const general=principal.isGeneralAdmin===true;
+  const schoolwide=general||scope.isSchoolwideReader;
+  const enabled=(key:string)=>effectivePermission(principal,permissions,key)===true;
+  return {
+    canPrintReports:general||enabled("academicPerformanceReportsPrint"),
+    // School toppers require a complete schoolwide view; subject/class scopes cannot
+    // calculate or expose grade-wide rankings from partial subject results.
+    canViewGradeToppers:schoolwide&&(general||enabled("academicPerformanceGradeToppers")),
+    canPrintGradeToppers:schoolwide&&(general||(enabled("academicPerformanceGradeToppers")&&enabled("academicPerformanceGradeToppersPrint"))),
+    canIssueSubjectCertificates:general||
+      ((principal.type==="teacher"||(principal.type==="admin"&&permissions.additionalAdmin===true))
+       &&scope.canView&&enabled("academicPerformanceSubjectCertificates")),
+  };
+}
+export function canIssueAcademicSubjectCertificateForPair(
+ principal:AcademicPrincipal,scope:AcademicScope,permissions:Record<string,unknown>,
+ className:unknown,subjectName:unknown,certificateClassSubjects?:string[],
+):boolean {
+ const capabilities=deriveAcademicOutputCapabilities(principal,scope,permissions);
+ if(!capabilities.canIssueSubjectCertificates)return false;
+ if(principal.isGeneralAdmin===true)return true;
+ const allowedPairs=Array.isArray(certificateClassSubjects)?certificateClassSubjects:scope.classSubjects;
+ return allowedPairs.includes(assignmentKey(className,subjectName));
+}
 export function academicStageLabelForClassName(value:unknown):string {
   const parts=String(value??"").split("/").map(part=>part.trim());
   const grade=parts.find(part=>/^(9|10|11|12)$/.test(part))||parts.find(part=>/^(7|8)$/.test(part))||parts[0]||"";

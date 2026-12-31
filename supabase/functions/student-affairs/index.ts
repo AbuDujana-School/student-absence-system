@@ -1552,6 +1552,47 @@ async function handle(req: Request) {
           return reply(400, { error: "بيانات الصلاحيات غير صالحة." });
         }
         permissions = body.permissions as Record<string, unknown>;
+        const requestedFirstTeacher = permissions.academicPerformanceFirstTeacher === true ||
+          (permissions.additionalAdminOverrides && typeof permissions.additionalAdminOverrides === "object" &&
+           !Array.isArray(permissions.additionalAdminOverrides) &&
+           (permissions.additionalAdminOverrides as Record<string, unknown>).academicPerformanceFirstTeacher === true);
+        const academicOverrides = permissions.additionalAdminOverrides && typeof permissions.additionalAdminOverrides === "object" &&
+          !Array.isArray(permissions.additionalAdminOverrides)
+          ? permissions.additionalAdminOverrides as Record<string, unknown> : {};
+        const requestedSchoolwide = permissions.academicPerformanceSchoolwide === true ||
+          academicOverrides.academicPerformanceSchoolwide === true ||
+          permissions.academicPerformanceScope === "school_read" ||
+          academicOverrides.academicPerformanceScope === "school_read";
+        const requestedAcademicEntry = permissions.academicPerformance === true ||
+          academicOverrides.academicPerformance === true;
+        if ((requestedFirstTeacher || requestedSchoolwide) && !requestedAcademicEntry) {
+          return reply(400, { error: "فعّل دخول منظومة التحصيل قبل منح نطاق المعلم الأول أو الاطلاع المدرسي الشامل." });
+        }
+        if (requestedFirstTeacher && requestedSchoolwide) {
+          return reply(400, { error: "اختر نطاق المعلم الأول أو الاطلاع المدرسي الشامل، وليس كليهما معاً." });
+        }
+        if (requestedFirstTeacher && role !== "teacher") {
+          return reply(400, { error: "تعيين المعلم الأول متاح لحسابات المعلمين فقط." });
+        }
+        if (requestedFirstTeacher && isGeneralAdminPrincipal(principal)) {
+          const { data: specialtyOwner, error: specialtyOwnerError } = await db.from("teachers")
+            .select("permissions").eq("name", name).eq("role", "teacher").maybeSingle();
+          if (specialtyOwnerError) throw specialtyOwnerError;
+          if (!specialtyOwner) return reply(404, { error: "المعلم غير موجود في دليل المستفيدين." });
+          const category = typeof specialtyOwner.permissions?.category === "string"
+            ? specialtyOwner.permissions.category.trim() : "";
+          if (!category) return reply(422, { error: "لا يمكن تعيين المعلم الأول قبل تحديد تخصصه في بيانات المعلم." });
+          if (/(فني|الدعم|إدار|ادار|خدمات|شؤون)/.test(category.replace(/\s+/g, ""))) {
+            return reply(422, { error: "هذا التخصص لا يعتمد نظام المعلم الأول." });
+          }
+          const { data: departmentSubjects, error: departmentSubjectsError } = await db.rpc(
+            "academic_performance_get_department_subject_names", { p_category: category }
+          );
+          if (departmentSubjectsError) throw departmentSubjectsError;
+          if (!Array.isArray(departmentSubjects) || departmentSubjects.length === 0) {
+            return reply(422, { error: "هذا التخصص لا يملك مواد تدريس نشطة في الجدول الحالي؛ لذلك لا يحتاج إلى تعيين معلم أول." });
+          }
+        }
         if (body.pin_hash !== undefined || body.pin_salt !== undefined) {
           if (typeof body.pin_hash !== "string" || !/^[a-f0-9]{64,128}$/i.test(body.pin_hash) ||
               typeof body.pin_salt !== "string" || !/^[a-f0-9]{16,128}$/i.test(body.pin_salt)) {
@@ -1600,6 +1641,15 @@ async function handle(req: Request) {
         p_allow_academic_scope_change: isGeneralAdminPrincipal(principal),
       });
       if (error) {
+        if (error.code === "23505" && String(error.message || "").includes("teachers_one_academic_first_teacher_per_specialty_uidx")) {
+          return reply(409, { error: "يوجد تعيين آخر للمعلم الأول في هذا التخصص. حدّث قائمة المستفيدين ثم أعد المحاولة." });
+        }
+        if (String(error.message || "").includes("ACADEMIC_FIRST_TEACHER_NO_TIMETABLE_SUBJECT")) {
+          return reply(422, { error: "لا توجد مواد نشطة لهذا التخصص في الجدول الحالي؛ لم يتم تعيين معلم أول." });
+        }
+        if (String(error.message || "").includes("ACADEMIC_FIRST_TEACHER_SPECIALTY_REQUIRED")) {
+          return reply(422, { error: "لا يمكن تعيين المعلم الأول دون تخصص محدد." });
+        }
         if (error.code === "P0002") return reply(404, { error: "المستفيد غير موجود أو تم تحديثه من جلسة أخرى." });
         if (error.code === "42501") {
           const academicGrantDenied = String(error.message || "").includes("Academic-performance access");

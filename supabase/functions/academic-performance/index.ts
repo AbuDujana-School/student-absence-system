@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { academicActionDenial, academicStageLabelForClassName, canImportAcademicClassSubject, canReadAcademicClass, canReadAcademicClassSubject, validAcademicYearLabel, validateAccessGrant } from "./access_policy.ts";
+import { academicActionDenial, academicStageLabelForClassName, canImportAcademicClassSubject, canReadAcademicClass, canReadAcademicClassSubject, canIssueAcademicSubjectCertificateForPair, deriveAcademicOutputCapabilities, validAcademicYearLabel, validateAccessGrant } from "./access_policy.ts";
 import { parseAcademicWorkbook, parsePortalWorkbook } from "./workbook_parser.ts";
 import { validateComponent } from "./component-archive.mjs";
 import { strictComponentScore } from "./score_validation.ts";
@@ -16,7 +16,7 @@ async function sha256(value:string){const d=await crypto.subtle.digest("SHA-256"
 type Principal={type:"admin"|"teacher"|"custom";name:string;teacherId?:number;isGeneralAdmin:boolean;adminScope?:"general"|"additional";permissions:Record<string,unknown>};
 type Scope={
  canView:boolean;canImport:boolean;canApprove:boolean;canManageAccess:boolean;isSchoolwideReader:boolean;isSubjectWideReader:boolean;
- classes:string[];subjects:string[];classSubjects:string[];timetableVersionId:string|null;
+ classes:string[];subjects:string[];classSubjects:string[];certificateClassSubjects:string[];timetableVersionId:string|null;
 };
 type Context={principal:Principal;grant:Record<string,unknown>|null;scope:Scope;archive:Record<string,unknown>};
 async function readPrincipal(req:Request):Promise<Principal|null>{
@@ -45,31 +45,32 @@ function stringArray(value:unknown):string[]{
 }
 function denyScope():Scope{
  return{canView:false,canImport:false,canApprove:false,canManageAccess:false,isSchoolwideReader:false,isSubjectWideReader:false,
-  classes:[],subjects:[],classSubjects:[],timetableVersionId:null};
+  classes:[],subjects:[],classSubjects:[],certificateClassSubjects:[],timetableVersionId:null};
 }
 function compactScope(principal:Principal,grant:Record<string,unknown>|null,data:Record<string,unknown>):Scope{
  const classes=stringArray(data.classes),subjects=stringArray(data.subjects),classSubjects=stringArray(data.class_subjects);
+ const certificateClassSubjects=principal.isGeneralAdmin?classSubjects:stringArray(data.certificate_class_subjects);
  const timetableVersionId=typeof data.active_timetable_id==="string"?data.active_timetable_id:null;
  if(principal.isGeneralAdmin){
   return{canView:true,canImport:true,canApprove:true,canManageAccess:true,isSchoolwideReader:true,isSubjectWideReader:false,
-   classes,subjects,classSubjects:[],timetableVersionId};
+   classes,subjects,classSubjects,certificateClassSubjects,timetableVersionId};
  }
  if(grant?.can_view!==true)return denyScope();
  const isSchoolwideReader=grant.is_schoolwide_reader===true;
  if(isSchoolwideReader){
   return{canView:true,canImport:false,canApprove:false,canManageAccess:false,isSchoolwideReader:true,isSubjectWideReader:false,
-   classes,subjects,classSubjects,timetableVersionId};
+   classes,subjects,classSubjects,certificateClassSubjects,timetableVersionId};
  }
  if(principal.type==="custom"){
   if(grant.is_supervisor!==true||grant.can_import===true||grant.can_approve===true)return denyScope();
   return{canView:true,canImport:false,canApprove:false,canManageAccess:false,isSchoolwideReader:false,isSubjectWideReader:false,
-   classes,subjects,classSubjects,timetableVersionId};
+   classes,subjects,classSubjects,certificateClassSubjects,timetableVersionId};
  }
  if(principal.type!=="teacher"&&principal.type!=="admin")return denyScope();
  // All non-general-admin teacher and delegated-admin sessions are strictly read-only.
  // Legacy can_import/can_approve grants are intentionally ignored.
  return{canView:true,canImport:false,canApprove:false,canManageAccess:false,isSchoolwideReader:false,isSubjectWideReader:grant.is_subject_wide_reader===true,
-  classes,subjects,classSubjects,timetableVersionId};
+  classes,subjects,classSubjects,certificateClassSubjects,timetableVersionId};
 }
 function componentErrorMessage(error:unknown):{message:string;code:string}{
  const code=error instanceof Error?error.message:"COMPONENT_VALIDATION_FAILED";
@@ -94,7 +95,7 @@ function safeErrorCode(error:unknown):string{
 }
 const SCOPE_ACTIONS=new Set([
  "assessment_configure","assessment_readiness","assessment_approve","assessment_seal_grade","component_save","component_list","component_withdraw","component_mastery","component_marks","component_student_grades","component_correct_score","component_plan_measure","component_plan_measurements",
- "bootstrap","scope_options","roster","student_timeline","period_analytics","period_comparison","grade_toppers","plan_list","plan_save","plan_approve","plan_action_update","plan_evidence_add","report_list","report_get","report_save","resolve_student_match","verify_teacher_assignments",
+ "bootstrap","scope_options","subject_merit_students","roster","student_timeline","period_analytics","period_comparison","grade_toppers","plan_list","plan_save","plan_approve","plan_action_update","plan_evidence_add","report_list","report_get","report_save","resolve_student_match","verify_teacher_assignments",
  "create_import_batch","record_batch_error","upload_source","create_sheet_import","stage_import_rows",
  "record_import_errors","correct_result","finalize_import","import_review","import_analytics",
  "approve_import","list_imports","grade_students","student_search","grade_scale","grade_scale_coverage","teacher_candidates","import_detail"
@@ -108,7 +109,8 @@ async function authenticate(req:Request,action:string):Promise<Context|null>{
   p_teacher_id:principal.teacherId??null,
   p_teacher_name:principal.name,
   p_is_general_admin:principal.isGeneralAdmin,
-  p_include_archive:action==="bootstrap"||action==="component_save"
+  p_include_archive:action==="bootstrap"||action==="component_save",
+  p_include_certificate_scope:action==="bootstrap"||action==="subject_merit_students"
  });
  if(error||!record(data)||!record(data.scope)){
   throw new Error("تعذر تحميل سياق الصلاحيات والأرشيف الأكاديمي.");
@@ -643,9 +645,34 @@ async function handle(req:Request):Promise<Response>{
   }
   if(body.action==="scope_options"){
    if(!principal.isGeneralAdmin)return reply(403,{error:"عرض خيارات نطاق التحصيل متاح لمدير النظام العام فقط."});
+   const teacherName=String(body.teacher_name||"").trim();
    const {data,error}=await db.rpc("academic_performance_get_current_timetable_pairs");
    if(error)throw error;
-   return reply(200,{options:record(data)?data:{options:[]}});
+   let assignedSubjects:string[]=[];
+   if(teacherName){
+    let teacherCategory="";
+    let departmentSubjects:string[]=[];
+    if(teacherName){
+     const {data:teacher,error:teacherError}=await db.from("teachers").select("id,name,role,permissions").eq("name",teacherName).maybeSingle();
+     if(teacherError)throw teacherError;
+     if(!teacher||teacher.role!=="teacher")return reply(404,{error:"المعلم المحدد غير موجود في دليل المدرسة."});
+     teacherCategory=String(teacher.permissions?.category||"").trim();
+     const {data:assigned,error:assignedError}=await db.rpc("academic_performance_get_teacher_read_scope",{
+      p_teacher_name:teacherName,p_scope_mode:"assigned",p_extra_class_subjects:[]
+     });
+     if(assignedError)throw assignedError;
+     assignedSubjects=stringArray(record(assigned)?assigned.subjects:[]);
+     if(teacherCategory){
+      const {data:department,error:departmentError}=await db.rpc("academic_performance_get_department_subject_names",{p_category:teacherCategory});
+      if(departmentError){
+       if(departmentError.code!=="PGRST202")throw departmentError;
+      }else departmentSubjects=stringArray(department);
+     }
+    }
+    return reply(200,{options:record(data)?data:{options:[]},assigned_subjects:assignedSubjects,
+     teacher_category:teacherCategory,department_subjects:departmentSubjects});
+   }
+   return reply(200,{options:record(data)?data:{options:[]},assigned_subjects:[],teacher_category:"",department_subjects:[]});
   }
   if(body.action==="subject_sync"){
    if(!principal.isGeneralAdmin)return reply(403,{error:"مزامنة المواد من الجدول متاحة لمدير النظام العام فقط."});
@@ -705,9 +732,12 @@ async function handle(req:Request):Promise<Response>{
     can_view_assessment_unification:assessmentCapability===true,can_view_assessment_approval:approvalCapability===true,can_view_assessment_history:historyCapability===true,
     can_view:scope.canView,can_import:scope.canImport,can_approve:scope.canApprove,
     can_manage_access:scope.canManageAccess,can_view_schoolwide:scope.isSchoolwideReader,can_view_subject_wide:scope.isSubjectWideReader,
-    can_view_grade_toppers:scope.canView&&(principal.isGeneralAdmin||scope.isSchoolwideReader),
+    can_view_grade_toppers:deriveAcademicOutputCapabilities(principal,scope,principal.permissions).canViewGradeToppers,
+    can_print_grade_toppers:deriveAcademicOutputCapabilities(principal,scope,principal.permissions).canPrintGradeToppers,
+    can_print_reports:deriveAcademicOutputCapabilities(principal,scope,principal.permissions).canPrintReports,
+    can_issue_subject_certificates:deriveAcademicOutputCapabilities(principal,scope,principal.permissions).canIssueSubjectCertificates,
     can_view_component_mastery:scope.canView,can_view_component_marks:scope.canView,can_manage_component_measurements:principal.isGeneralAdmin,can_manage_component_archive:principal.isGeneralAdmin
-   },scope:{classes:scope.classes,subjects:scope.subjects,class_subjects:scope.classSubjects},archive:{
+   },scope:{classes:scope.classes,subjects:scope.subjects,class_subjects:scope.classSubjects,certificate_class_subjects:scope.certificateClassSubjects},archive:{
     academic_years:archive.academic_years||[],academic_periods:archive.academic_periods||[],
     academic_subjects:subjects,school_classes:scope.classes.map(name=>({name})),
     active_timetable:principal.type==="custom"?null:(archive.active_timetable||null)
@@ -956,9 +986,35 @@ async function handle(req:Request):Promise<Response>{
    if(error)throw error;
    return reply(200,{analytics:data});
   }
+  if(body.action==="subject_merit_students"){
+   const period=String(body.period_id||""),className=String(body.class_name||"").trim(),subjectName=String(body.subject_name||"").trim();
+   const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+   if(!uuid.test(period)||!className||!subjectName||className.length>120||subjectName.length>160)return reply(400,{error:"حدد الفترة والشعبة والمادة بصورة صحيحة."});
+   if(!canIssueAcademicSubjectCertificateForPair(principal,scope,principal.permissions,className,subjectName,scope.certificateClassSubjects)){
+    return reply(403,{error:"لا تملك صلاحية إصدار شهادات هذه المادة أو أن الشعبة خارج نطاقك."});
+   }
+   const {data:subjectRows,error:subjectError}=await db.schema("academic_performance").from("academic_subjects")
+    .select("id,name,aliases").eq("is_active",true).limit(500);
+   if(subjectError)throw subjectError;
+   const subjectMatches=(subjectRows||[]).filter((item:any)=>
+    [item.name,...(Array.isArray(item.aliases)?item.aliases:[])].some((value:unknown)=>normalizeSubjectKey(value)===normalizeSubjectKey(subjectName)));
+   const uniqueSubjects=[...new Map(subjectMatches.map((item:any)=>[String(item.id),item])).values()];
+   if(uniqueSubjects.length!==1)return reply(404,{error:"تعذر تحديد مادة واحدة مؤكدة من دليل المواد لهذا النطاق."});
+   const subject=uniqueSubjects[0];
+   const {data,error}=await db.rpc("academic_assessment_get_subject_merits",{
+    p_period:period,p_class:className,p_subject:subject.id
+   });
+   if(error){
+    if(error.code==="PGRST202")return reply(503,{error:"خدمة شهادات التفوق في المادة لم تُفعّل على قاعدة البيانات بعد."});
+    throw error;
+   }
+   if(!record(data))return reply(503,{error:"تعذر التحقق من نتائج المادة المعتمدة."});
+   return reply(200,{merits:data});
+  }
   if(body.action==="grade_toppers"){
-   if(!scope.canView||(!principal.isGeneralAdmin&&!scope.isSchoolwideReader)){
-    return reply(403,{error:"لوحة أوائل الصفوف تتطلب تفويض الاطلاع المدرسي الشامل من مدير النظام العام."});
+   const outputs=deriveAcademicOutputCapabilities(principal,scope,principal.permissions);
+   if(!scope.canView||!outputs.canViewGradeToppers){
+    return reply(403,{error:"لا تملك صلاحية الاطلاع على أوائل المدرسة."});
    }
    const periodId=String(body.period_id||"");
    const grade=Number(body.grade);
@@ -969,12 +1025,17 @@ async function handle(req:Request):Promise<Response>{
    const studentId=body.student_id==null||body.student_id===""?null:Number(body.student_id);
    if(studentId!==null&&(!Number.isSafeInteger(studentId)||studentId<=0))
     return reply(400,{error:"معرّف الطالب غير صالح."});
+    if(studentId!==null&&!outputs.canPrintGradeToppers)
+     return reply(403,{error:"لا تملك صلاحية عرض تفاصيل شهادات أوائل المدرسة."});
    const offset=Number.isSafeInteger(Number(body.offset))?Math.max(0,Number(body.offset)):0;
    const limit=Number.isSafeInteger(Number(body.limit))?Math.min(200,Math.max(1,Number(body.limit))):100;
    const className=body.class_name==null||body.class_name===""?null:String(body.class_name);
    if(className&&!scope.classes.includes(className))return reply(403,{error:"الشعبة خارج نطاق الاطلاع."});
    const studentIds=body.student_ids??null;
    if(studentIds!==null&&(!Array.isArray(studentIds)||studentIds.length<1||studentIds.length>200||studentIds.some((v:unknown)=>typeof v!=="number"||!Number.isSafeInteger(v)||v<=0)||new Set(studentIds).size!==studentIds.length))return reply(400,{error:"قائمة الشهادات غير صالحة."});
+   if(studentIds!==null&&!outputs.canPrintGradeToppers){
+    return reply(403,{error:"لديك صلاحية عرض قائمة الأوائل فقط، ولا تملك صلاحية إصدار أو طباعة شهاداتهم."});
+   }
    let {data,error}=await db.rpc("academic_assessment_get_toppers",{p_period:periodId,p_grade:grade,p_class:className,p_student:studentId,p_offset:offset,p_limit:limit,p_students:studentIds});
    // Compatibility only when the new RPC is genuinely missing; never on a partial result or internal failure.
    if(error?.code==="PGRST202"&&!className&&!studentIds&&body.unified!==true){
