@@ -123,6 +123,7 @@ declare
   v_category text := '';
   v_first_teacher boolean := false;
   v_schoolwide boolean := false;
+  v_certificate_scope jsonb := '{}'::jsonb;
 begin
   if coalesce(p_is_general_admin,false) then
     v_scope:=public.academic_performance_get_timetable_scope(null,p_teacher_name,true,false,'{}'::text[]);
@@ -136,6 +137,14 @@ begin
       from public.teachers t
      where t.id=p_teacher_id and t.name=p_teacher_name;
     if not found then raise exception 'ACADEMIC_CONTEXT_INVALID_PRINCIPAL'; end if;
+
+    -- Keep personal teaching pairs separate from expanded first-teacher analytics scope.
+    -- Subject certificates must remain limited to the teacher's own live assignments.
+    if v_teacher_role='teacher' then
+      v_certificate_scope:=public.academic_performance_get_teacher_read_scope(
+        p_teacher_name,'assigned','{}'::text[]
+      );
+    end if;
 
     v_overrides:=case
       when jsonb_typeof(v_teacher_permissions->'additionalAdminOverrides')='object'
@@ -245,6 +254,12 @@ begin
       v_scope:=jsonb_build_object('active_timetable_id',null,'school_classes','[]'::jsonb,
         'classes','[]'::jsonb,'subjects','[]'::jsonb,'class_subjects','[]'::jsonb);
     end if;
+  end if;
+
+  if v_teacher_role='teacher' and v_scope is not null then
+    v_scope:=v_scope||jsonb_build_object(
+      'certificate_class_subjects',coalesce(v_certificate_scope->'class_subjects','[]'::jsonb)
+    );
   end if;
 
   if coalesce(p_include_archive,false) then v_archive:=public.academic_performance_bootstrap(); end if;
