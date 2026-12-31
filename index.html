@@ -8469,12 +8469,19 @@ async function secureTeacherDirectoryUpsert(rows) {
       throw new Error("دفعة حسابات المستفيدين تحتوي اسماً مكرراً أو بيانات غير صالحة.");
     }
     seen.add(name);
-    const hasHash = typeof row.pin_hash === "string" && /^[a-f0-9]{64}$/i.test(row.pin_hash);
-    const hasSalt = typeof row.pin_salt === "string" && /^[a-f0-9]{32}$/i.test(row.pin_salt);
-    if (hasHash !== hasSalt) throw new Error("بيانات رمز الدخول للحساب غير مكتملة؛ لم تُرفع الدفعة.");
+    const hashPresent = typeof row.pin_hash === "string" && row.pin_hash.length > 0;
+    const saltPresent = typeof row.pin_salt === "string" && row.pin_salt.length > 0;
+    const hasHash = hashPresent && /^[a-f0-9]{64}$/i.test(row.pin_hash);
+    const hasSalt = saltPresent && /^[a-f0-9]{32}$/i.test(row.pin_salt);
+    if (hashPresent !== saltPresent || (hashPresent && (!hasHash || !hasSalt))) {
+      throw new Error("بيانات رمز الدخول للحساب غير مكتملة أو غير صالحة؛ لم تُرفع الدفعة.");
+    }
     const current = serverByName.get(name);
     if (current && (current.role || "teacher") !== role) {
       throw new Error("تغير نوع حساب المستفيد على الخادم؛ حدّث قائمة الحسابات قبل المزامنة.");
+    }
+    if (!current && (!hasHash || !hasSalt)) {
+      throw new Error("لا يمكن إنشاء حساب مستفيد دون نسخة تحقق صالحة لرمز الدخول.");
     }
     let permissions = { ...row.permissions };
     if (current) permissions = saMergeServerManagedTeacherPermissions(permissions, current.permissions || {});
@@ -10653,9 +10660,10 @@ async function saveSystemDataToCloud(options = {}) {
     }
 
     if (syncDirty.admin_pin) {
-      if (syncSnapshotDb.adminPin?.hash && syncSnapshotDb.adminPin?.salt) {
-        await secureAdminPinWrite(syncSnapshotDb.adminPin);
+      if (!syncSnapshotDb.adminPin?.hash || !syncSnapshotDb.adminPin?.salt) {
+        throw new Error('تعذر تأمين رمز المدير؛ بقيت التعديلات محلية ولم تُرسل بيانات دخول ناقصة.');
       }
+      await secureAdminPinWrite(syncSnapshotDb.adminPin);
       clearSyncedDirtyFlag('admin_pin', syncSnapshotDb);
     }
     if (syncDirty.custom_categories) {
