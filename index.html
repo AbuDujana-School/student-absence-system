@@ -15075,6 +15075,37 @@ async function saveTeacherPermissions() {
       principal_role: 'teacher',
       permissions: nextPermissions
     }, token);
+    // The database transfers the single first-teacher assignment within a
+    // specialty atomically. Reflect that confirmed transfer in the local list
+    // so reopening the previous teacher cannot submit a stale first-teacher flag.
+    if (nextPermissions.academicPerformanceFirstTeacher === true) {
+      const normalizeDepartment = value => String(value || '').normalize('NFKC').replace(/\s+/g, ' ').trim().toLocaleLowerCase('ar');
+      const targetDepartment = normalizeDepartment(t.permissions?.category);
+      if (targetDepartment) {
+        for (const other of db.teachers || []) {
+          if (!other || other.name === t.name || other.role !== 'teacher' ||
+              normalizeDepartment(other.permissions?.category) !== targetDepartment) continue;
+          const previous = other.permissions && typeof other.permissions === 'object' ? other.permissions : {};
+          const previousOverrides = previous.additionalAdminOverrides && typeof previous.additionalAdminOverrides === 'object'
+            ? previous.additionalAdminOverrides : null;
+          if (previous.academicPerformanceFirstTeacher !== true &&
+              previousOverrides?.academicPerformanceFirstTeacher !== true) continue;
+          const demoted = {
+            ...previous,
+            academicPerformanceFirstTeacher: false,
+            academicPerformanceSchoolwide: false,
+            academicPerformanceScope: 'assigned'
+          };
+          if (previousOverrides) demoted.additionalAdminOverrides = {
+            ...previousOverrides,
+            academicPerformanceFirstTeacher: false,
+            academicPerformanceSchoolwide: false,
+            academicPerformanceScope: 'assigned'
+          };
+          other.permissions = demoted;
+        }
+      }
+    }
     t.permissions = nextPermissions;
     dirtySets.teachers.delete(t.name);
     saveToLocalStorageSafe();
