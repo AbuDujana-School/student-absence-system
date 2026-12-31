@@ -1556,10 +1556,16 @@ async function handle(req: Request) {
           (permissions.additionalAdminOverrides && typeof permissions.additionalAdminOverrides === "object" &&
            !Array.isArray(permissions.additionalAdminOverrides) &&
            (permissions.additionalAdminOverrides as Record<string, unknown>).academicPerformanceFirstTeacher === true);
+        const academicOverrides = permissions.additionalAdminOverrides && typeof permissions.additionalAdminOverrides === "object" &&
+          !Array.isArray(permissions.additionalAdminOverrides)
+          ? permissions.additionalAdminOverrides as Record<string, unknown> : {};
         const requestedSchoolwide = permissions.academicPerformanceSchoolwide === true ||
-          (permissions.additionalAdminOverrides && typeof permissions.additionalAdminOverrides === "object" &&
-           !Array.isArray(permissions.additionalAdminOverrides) &&
-           (permissions.additionalAdminOverrides as Record<string, unknown>).academicPerformanceSchoolwide === true);
+          academicOverrides.academicPerformanceSchoolwide === true;
+        const requestedAcademicEntry = permissions.academicPerformance === true ||
+          academicOverrides.academicPerformance === true;
+        if ((requestedFirstTeacher || requestedSchoolwide) && !requestedAcademicEntry) {
+          return reply(400, { error: "فعّل دخول منظومة التحصيل قبل منح نطاق المعلم الأول أو الاطلاع المدرسي الشامل." });
+        }
         if (requestedFirstTeacher && requestedSchoolwide) {
           return reply(400, { error: "اختر نطاق المعلم الأول أو الاطلاع المدرسي الشامل، وليس كليهما معاً." });
         }
