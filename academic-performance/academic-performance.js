@@ -344,7 +344,7 @@ function applyLiveBootstrap(data){
   const prior=subjectPeriod.value;
   subjectPeriod.replaceChildren(option("اختر الفترة الدراسية",""));
   for(const period of allPeriods){
-   const year=yearById.get(period.academic_year_id)||"عام غير محدد";
+   const year=years.find(item=>item.id===period.academic_year_id)?.label||"عام غير محدد";
    subjectPeriod.append(option(year+" — "+(period.term_code==="first"?"الفصل الأول":"الفصل الثاني")+" • "+termStatusLabel(period.status),period.id));
   }
   if(allPeriods.some(period=>period.id===prior))subjectPeriod.value=prior;
