@@ -108,3 +108,70 @@ test("offline account lookup remains independent of the last online principal", 
   assert.doesNotMatch(html, /(?:^|[;\n])\s*db\.(?:teachers|customUsers)\s*=\s*\[\]\s*;/m);
   assert.doesNotMatch(html, /(?:^|[;\n])\s*db\.adminPin\s*=\s*null\s*;/m);
 });
+
+
+test("browser-only sessions are discarded on startup, including forged offline admin sessions", async () => {
+  const restore = section("async function checkExistingSession() {", "\n\n\nfunction normalizeAppPinDigits");
+  assert.doesNotMatch(restore, /verifyStoredSession|token\.role\s*===\s*["']admin["']/);
+  assert.doesNotMatch(restore, /activeUser\s*=\s*user/);
+  assert.match(restore, /discardBrowserOnlySession\(\)/);
+  assert.match(restore, /appAuthRequest\(\{ action: "app_session" \}, appToken/);
+  assert.match(restore, /activeUser = result\.principal/);
+  assert.match(restore, /localStorage\.removeItem\(["']abuDujana_activeUser["']\)/);
+
+  const cleanup = section("function discardBrowserOnlySession() {", "function clearSession()");
+  const makeStorage = entries => {
+    const values = new Map(Object.entries(entries));
+    return {
+      getItem: key => values.has(key) ? values.get(key) : null,
+      setItem: (key, value) => values.set(key, String(value)),
+      removeItem: key => values.delete(key),
+      has: key => values.has(key),
+      get: key => values.has(key) ? values.get(key) : null,
+    };
+  };
+  for (const online of [false, true]) {
+    const schoolSnapshot = JSON.stringify({ classes: ["9/1"], students: { "9/1": ["طالب محفوظ"] } });
+    const local = makeStorage({
+      abuDujana_session: JSON.stringify({
+        userName: "محاولة انتحال",
+        role: "admin",
+        expiresAt: Date.now() + 60_000,
+        sig: "self-forged-signature",
+      }),
+      abuDujana_activeUser: JSON.stringify({ type: "admin", name: "مدير النظام العام" }),
+      abuDujana_db_v30: schoolSnapshot,
+    });
+    const session = makeStorage({ abuDujana_session_secret: "attacker-controlled-secret" });
+    const discard = new Function("localStorage", "sessionStorage", cleanup + "\nreturn discardBrowserOnlySession;")(local, session);
+    const syncMessages = [];
+    const makeRestore = new Function(
+      "appLoginGeneration", "appLoginInProgress", "readAppAuthToken", "navigator",
+      "localStorage", "sessionStorage", "updateSyncStatus", "discardBrowserOnlySession",
+      restore + "\nreturn checkExistingSession;"
+    );
+    const restoreSession = makeRestore(
+      4, false, () => null, { onLine: online }, local, session,
+      (...args) => syncMessages.push(args), discard,
+    );
+
+    await restoreSession();
+
+    assert.equal(local.get("abuDujana_session"), null, "the browser-only session token must be discarded");
+    assert.equal(session.get("abuDujana_session_secret"), null, "the browser-only signing secret must be discarded");
+    assert.equal(local.get("abuDujana_activeUser"), null, "a stale browser user label must not survive startup");
+    assert.equal(local.get("abuDujana_db_v30"), schoolSnapshot, "the saved school snapshot must remain byte-for-byte intact");
+    if (!online) {
+      assert.ok(syncMessages.some(args => String(args[1] || "").includes("أدخل الرقم السري")));
+    }
+  }
+});
+
+test("offline login still authenticates with the entered PIN and preserves local-only behavior", () => {
+  const login = section("async function handleUserLogin(e)", "async function findUserByPinWithRecord");
+  assert.match(login, /findUserByPinWithRecord\(pin\)/);
+  assert.match(login, /discardBrowserOnlySession\(\)/);
+  assert.match(login, /localOnlySession = true/);
+  assert.match(login, /await finalizeLoginState\(\)/);
+  assert.doesNotMatch(login, /createSignedSession|deriveSessionSecret/);
+});
