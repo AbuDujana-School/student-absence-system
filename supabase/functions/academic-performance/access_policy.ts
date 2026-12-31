@@ -224,7 +224,7 @@ export function deriveAcademicOutputCapabilities(
     canViewGradeToppers:general||scope.isSchoolwideReader||enabled("academicPerformanceGradeToppers"),
     canPrintGradeToppers:general||enabled("academicPerformanceGradeToppers"),
     canIssueSubjectCertificates:general||
-      ((principal.type==="teacher"||principal.type==="admin")&&scope.canView&&enabled("academicPerformanceSubjectCertificates")),
+      (principal.type==="teacher"&&scope.canView&&enabled("academicPerformanceSubjectCertificates")),
   };
 }
 export function canIssueAcademicSubjectCertificateForPair(
