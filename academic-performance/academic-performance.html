@@ -217,7 +217,11 @@
  <p id="gradeToppersStatus" class="ap-review-muted">اختر الصف ثم اعرض القائمة. لا يظهر ترتيب رسمي قبل اعتماد جميع المواد المطلوبة للفترة.</p><p id="gradeToppersSelectionStatus" class="ap-review-muted" aria-live="polite"></p>
  <div id="gradeToppersProgress" class="ap-topper-progress" hidden></div>
  <div id="gradeToppersResults" hidden><div id="gradeToppersMetrics" class="ap-review-metrics"></div><div id="gradeToppersTable" class="ap-analytics-table"></div><button id="loadMoreGradeToppers" class="ap-secondary ap-topper-more" type="button" hidden>عرض بقية الطلاب</button></div>
- <article id="topperCertificate" class="ap-topper-certificate" hidden>
+ 
+ <section id="printArchiveCard" class="ap-print-archive" hidden><div class="ap-print-archive-head"><h4>أرشيف الدفعات المطبوعة (PDF) — محلي على هذا المتصفح</h4><button id="clearArchiveBtn" class="ap-secondary" type="button">مسح السجل</button></div><div id="printArchiveList" class="ap-print-archive-list"></div></section>
+ <p id="certificateExportStatus" class="ap-review-muted" role="status" aria-live="polite"></p>
+</section>
+<article id="topperCertificate" class="ap-topper-certificate" hidden>
   <div id="certPrintArea" class="cert-portrait" data-certificate-design="science-heritage-v1">
    <svg class="absolute inset-0 w-full h-full pointer-events-none cert-portrait-svg" viewBox="0 0 794 1122" preserveAspectRatio="none" aria-hidden="true" focusable="false">
     <defs>
@@ -273,7 +277,7 @@
    </svg>
    <div class="cert-portrait-inner">
     <div class="cert-full-width"><p class="cp-basmalah">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</p><p class="cp-verse-hero">وَقُل رَّبِّ زِدْنِي عِلْمًا</p><div class="cp-official-block"><p class="cp-ministry">سلطنة عُمان</p><p id="certMinistryTxt" class="cp-ministry">وزارة التعليم</p><p id="certSchoolTxt" class="cp-school">مدرسة أبو دجانة الأنصاري للبنين (9–12)</p></div><h3 class="cp-cert-title">شهادة تقدير وتفوق</h3></div>
-    <div class="cert-full-width cp-recipient-block"><p class="cp-grant">يسر إدارة المدرسة أن تمنح هذه الشهادة للطالب</p><p id="cName" class="cp-student-name">—</p><p id="cGrade" class="cp-class-line">المقيد بالصف —</p><p class="cp-rank-line">وذلك لحصوله على <span id="cRank" class="cp-rank-badge">—</span></p><p class="cp-body">تقديراً لجهوده المتميزة واجتهاده الدؤوب في طلب العلم والتفوق الدراسي، متمنين له دوام التوفيق والنجاح في مسيرته العلمية لخدمة دينه ووطنه.</p><p id="cDate" class="cp-date-line" hidden></p><p id="certificatePeriodLabel" class="cp-date-line"></p></div>
+    <div class="cert-full-width cp-recipient-block"><p class="cp-grant">يسر إدارة المدرسة أن تمنح هذه الشهادة للطالب</p><p id="cName" class="cp-student-name">—</p><p id="cGrade" class="cp-class-line">المقيد بالصف —</p><p id="certAwardLine" class="cp-rank-line"><span id="certAwardIntro">وذلك لحصوله على</span> <span id="cRank" class="cp-rank-badge">—</span></p><p class="cp-body">تقديراً لجهوده المتميزة واجتهاده الدؤوب في طلب العلم والتفوق الدراسي، متمنين له دوام التوفيق والنجاح في مسيرته العلمية لخدمة دينه ووطنه.</p><p id="cDate" class="cp-date-line" hidden></p><p id="certificatePeriodLabel" class="cp-date-line"></p></div>
     <div class="cp-sig-wrap"><div class="cp-sig-left"><p class="cp-sig-label">مدير المدرسة :</p><p id="certPrincipalTxt" class="cp-sig-name"></p><div class="cp-sig-line"></div></div></div>
     <div class="cp-bottom-row"><div class="cp-medal-shell cp-khanjar-seal" role="img" aria-label="وسام المجيدين بالخنجر العُماني وألوان العلم">
      <svg viewBox="0 0 200 224" class="w-full h-auto" aria-hidden="true" focusable="false">
@@ -313,8 +317,21 @@
   <div class="ap-topper-cert-actions no-print"><button id="printTopperCertificate" class="ap-secondary" type="button">طباعة الشهادة</button><button id="exportCurrentCertificatePDF" class="ap-primary" type="button">تنزيل هذه الشهادة PDF</button><button id="closeTopperCertificate" class="ap-secondary" type="button">العودة إلى قائمة الأوائل</button></div>
   <div id="certificateCompatibilityDetails" hidden aria-hidden="true"><span id="certificateRank"></span><span id="certificateStudentName"></span><span id="certificateClassName"></span><span id="certificateTotalScore"></span><span id="certificateMaxScore"></span><span id="certificatePercentage"></span><p id="certificateFootnote"></p><table><tbody id="certificateSubjects"></tbody></table></div>
  </article>
- <section id="printArchiveCard" class="ap-print-archive" hidden><div class="ap-print-archive-head"><h4>أرشيف الدفعات المطبوعة (PDF) — محلي على هذا المتصفح</h4><button id="clearArchiveBtn" class="ap-secondary" type="button">مسح السجل</button></div><div id="printArchiveList" class="ap-print-archive-list"></div></section>
- <p id="certificateExportStatus" class="ap-review-muted" role="status" aria-live="polite"></p>
+
+<section id="academicSubjectCertificatePanel" class="ap-card panel" hidden>
+ <div class="ap-card-title"><span class="ap-icon ap-icon-gold">✧</span><div><h3>شهادات التفوق في المادة</h3><p>شهادات للطلاب الحاصلين على أعلى تقدير رسمي في مادة يدرسها المعلم؛ لا تظهر الأسماء إلا بعد اعتماد نتائج الشعبة.</p></div></div>
+ <div class="ap-report-toolbar">
+  <label>الفترة الدراسية<select id="subjectCertificatePeriod"><option value="">اختر الفترة الدراسية</option></select></label>
+  <label>الشعبة والمادة<select id="subjectCertificatePair"><option value="">اختر الشعبة والمادة</option></select></label>
+  <button id="loadSubjectMeritStudents" class="ap-primary" type="button">عرض الطلاب المستحقين</button>
+ </div>
+ <p id="subjectCertificateStatus" class="ap-review-muted" role="status" aria-live="polite">اختر الفترة والشعبة والمادة. يعتمد النظام على آخر اعتماد رسمي ساري فقط.</p>
+ <div id="subjectMeritChooser" hidden class="ap-subject-merit-chooser">
+  <label>بحث باسم الطالب<input id="subjectMeritSearch" type="search" maxlength="120" placeholder="اكتب جزءاً من اسم الطالب" autocomplete="off"></label>
+  <label>الطلاب الحاصلون على أعلى تقدير<select id="subjectMeritStudent" size="7"><option value="">اختر الطالب</option></select></label>
+  <button id="previewSubjectCertificate" class="ap-primary" type="button" disabled>معاينة شهادة الطالب</button>
+ </div>
+ <p class="ap-hint">الشهادة لا تعرض درجة رقمية؛ يظهر فيها اسم المادة والتقدير الرسمي الأعلى. لا تسمح هذه الخاصية بتعديل الدرجات أو اعتماد النتائج.</p>
 </section>
 <section id="academicReportsPanel" class="ap-card panel" hidden>
  <div class="ap-card-title"><span class="ap-icon ap-icon-gold">▤</span><div><h3>مركز التقارير والطباعة</h3><p>أربعة عشر تقريراً بأغراض ومحتويات مستقلة، تُبنى من النتائج المعتمدة فقط.</p></div></div>
