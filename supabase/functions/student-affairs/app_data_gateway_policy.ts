@@ -97,6 +97,7 @@ export function authorizeAppDataOperation(
     principal.permissions?.additionalAdmin !== true;
   const isFullAdmin = isGeneralAdmin || isDelegatedAdmin;
   const isAdditionalAdmin = principal.type === "admin" && principal.adminScope === "additional";
+  const permissions = principal.permissions || {};
 
   // Deletes are deliberately held back for the existing tombstone/transfer workflows.
   if (operation === "delete") return false;
@@ -135,7 +136,6 @@ export function authorizeAppDataOperation(
 
   if (isFullAdmin) return true;
 
-  const permissions = principal.permissions || {};
   const classes = normalizeClasses(scope?.allowedClasses);
   const attendanceClasses = normalizeClasses(scope?.allowedAttendanceClasses ?? scope?.allowedClasses);
   const behaviorClasses = normalizeClasses(scope?.allowedBehaviorClasses ?? scope?.allowedClasses);
