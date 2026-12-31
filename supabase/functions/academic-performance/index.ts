@@ -989,10 +989,14 @@ async function handle(req:Request):Promise<Response>{
    if(!canIssueAcademicSubjectCertificateForPair(principal,scope,principal.permissions,className,subjectName)){
     return reply(403,{error:"لا تملك صلاحية إصدار شهادات هذه المادة أو أن الشعبة خارج نطاقك."});
    }
-   const {data:subject,error:subjectError}=await db.schema("academic_performance").from("academic_subjects")
-    .select("id,name").eq("name",subjectName).eq("is_active",true).maybeSingle();
+   const {data:subjectRows,error:subjectError}=await db.schema("academic_performance").from("academic_subjects")
+    .select("id,name,aliases").eq("is_active",true).limit(500);
    if(subjectError)throw subjectError;
-   if(!subject)return reply(404,{error:"المادة غير موجودة أو غير مفعلة في الدليل الأكاديمي."});
+   const subjectMatches=(subjectRows||[]).filter((item:any)=>
+    [item.name,...(Array.isArray(item.aliases)?item.aliases:[])].some((value:unknown)=>normalizeSubjectKey(value)===normalizeSubjectKey(subjectName)));
+   const uniqueSubjects=[...new Map(subjectMatches.map((item:any)=>[String(item.id),item])).values()];
+   if(uniqueSubjects.length!==1)return reply(404,{error:"تعذر تحديد مادة واحدة مؤكدة من دليل المواد لهذا النطاق."});
+   const subject=uniqueSubjects[0];
    const {data,error}=await db.rpc("academic_assessment_get_subject_merits",{
     p_period:period,p_class:className,p_subject:subject.id
    });
