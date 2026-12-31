@@ -6236,8 +6236,6 @@ function genSalt() { const arr = new Uint8Array(16); crypto.getRandomValues(arr)
 async function createPinRecord(pin) { const salt = genSalt(); const hash = await hashPin(pin, salt); return { hash, salt }; }
 async function verifyPinAgainstRecord(pin, record) { if (!record || !record.hash || !record.salt) return false; try { if (await hashPin(pin, record.salt) === record.hash) return true; } catch(e) {} try { if (await legacySha256Pin(pin, record.salt) === record.hash) return true; } catch(e) {} return false; }
 async function isLegacyHash(pin, record) { if (!record?.hash || !record?.salt) return false; try { if (await hashPin(pin, record.salt) === record.hash) return false; } catch(e) { return false; } try { return await legacySha256Pin(pin, record.salt) === record.hash; } catch(e) { return false; } }
-async function hmacSha256Hex(key, message) { const enc = new TextEncoder(); const cryptoKey = await crypto.subtle.importKey('raw', enc.encode(key), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']); const sig = await crypto.subtle.sign('HMAC', cryptoKey, enc.encode(message)); return Array.from(new Uint8Array(sig)).map(b => b.toString(16).padStart(2,'0')).join(''); }
-async function deriveSessionSecret(pin, salt) { return await pbkdf2Hex(APP_PEPPER + ':session:' + pin, salt + ':session', 100000); }
 
 async function syncServerTime() {
   // Do not send a HEAD request to the Supabase project root: that endpoint
@@ -8099,25 +8097,11 @@ function createChart(canvasId, config) {
 function chartFont(size, weight = '700') { return { family: 'Tajawal', size, weight }; }
 
 /* ============ Session ============ */
-async function createSignedSession(userName, role, sessionSecret) {
-  const expiresAt = Date.now() + SESSION_TTL_MS;
-  const sig = await hmacSha256Hex(sessionSecret, `${userName}|${role}|${expiresAt}`);
-  const token = { userName, role, expiresAt, sig };
-  try { localStorage.setItem('abuDujana_session', JSON.stringify(token)); } catch(e) {}
-  try { sessionStorage.setItem('abuDujana_session_secret', sessionSecret); } catch(e) {}
-}
-async function verifyStoredSession() {
-  let tokenStr, sessionSecret;
-  try { tokenStr = localStorage.getItem('abuDujana_session'); sessionSecret = sessionStorage.getItem('abuDujana_session_secret'); } catch(e) { return null; }
-  if (!tokenStr || !sessionSecret) return null;
-  try {
-    const token = JSON.parse(tokenStr);
-    if (!token || !token.userName || !token.role || !token.expiresAt || !token.sig) return null;
-    if (token.expiresAt < Date.now()) return null;
-    const expectedSig = await hmacSha256Hex(sessionSecret, `${token.userName}|${token.role}|${token.expiresAt}`);
-    if (expectedSig !== token.sig) return null;
-    return token;
-  } catch(e) { return null; }
+// Browser storage is controlled by the visitor and cannot authenticate a principal.
+// Offline sign-in must re-verify the entered PIN against the preserved local snapshot.
+function discardBrowserOnlySession() {
+  try { localStorage.removeItem("abuDujana_session"); } catch(e) {}
+  try { sessionStorage.removeItem("abuDujana_session_secret"); } catch(e) {}
 }
 function clearSession() { try { localStorage.removeItem('abuDujana_session'); } catch(e) {} try { sessionStorage.removeItem('abuDujana_session_secret'); } catch(e) {} try { sessionStorage.removeItem('abuDujana_adminAuthUntil'); } catch(e) {} try { localStorage.removeItem('abuDujana_studentAffairsSession'); } catch(e) {} try { sessionStorage.removeItem('abuDujana_studentAffairsSession'); } catch(e) {} clearAppAuthSession(); }
 function isGeneralAdminUser(user = activeUser) {
@@ -10758,29 +10742,14 @@ async function checkExistingSession() {
     if (currentToken === appToken) clearAppAuthSession();
   }
   if (!restoreIsCurrent()) return;
-  try {
-    const token = await verifyStoredSession();
-    if (!restoreIsCurrent()) return;
-    if (!token) { try { localStorage.removeItem("abuDujana_activeUser"); } catch(e) {} try { localStorage.removeItem("abuDujana_session"); } catch(e) {} return; }
-    if (navigator.onLine) {
-      // A browser-only legacy session is not a server-validated app session.
-      // Keep the offline snapshot, but require a fresh secure login before cloud access.
-      try { localStorage.removeItem("abuDujana_session"); } catch (error) {}
-      try { sessionStorage.removeItem("abuDujana_session_secret"); } catch (error) {}
-      updateSyncStatus(false, "يلزم تسجيل الدخول الآمن للاتصال ببيانات المدرسة");
-      return;
-    }
-    let user = null;
-    if (token.role === "admin") user = { type: "admin", name: "مدير النظام العام", permissions: { studstats: true, behaviorstats: true, users: true, students: true, teachers: true, duty: true, alerts: true, reports: true, sync: true, security: true } };
-    else if (token.role === "custom") { const u = (db.customUsers || []).find(x => x.name === token.userName); if (u) user = { type: "custom", name: u.name, permissions: u.permissions || {} }; }
-    else if (token.role === "teacher") { const t = (db.teachers || []).find(x => x.name === token.userName); if (t) user = { type: "teacher", name: t.name, permissions: t.permissions || {} }; }
-    if (!restoreIsCurrent()) return;
-    if (!user) { clearSession(); return; }
-    activeUser = user;
-    try { saSession = saReadStoredSession(); } catch(e) { saSession = null; }
-    await finalizeLoginState();
-  } catch(error) {
-    if (restoreIsCurrent()) console.warn("Compatible session restore failed.");
+
+  // Never trust a browser-only token/secret pair: both values are writable by the
+  // page visitor, so its HMAC cannot prove who authenticated. Keep the school
+  // snapshot and cached PIN verifiers; offline users can re-enter their PIN.
+  discardBrowserOnlySession();
+  try { localStorage.removeItem("abuDujana_activeUser"); } catch(e) {}
+  if (!navigator.onLine) {
+    updateSyncStatus(false, "للدخول دون اتصال، أدخل الرقم السري للتحقق من بيانات هذا الجهاز.");
   }
 }
 
@@ -10966,8 +10935,7 @@ async function handleUserLogin(e) {
       activeUser = found.user;
       document.body.classList.remove("login-mode");
       loginAttempts = 0; loginLockedUntil = 0;
-      const sessionSecret = await deriveSessionSecret(pin, found.record.salt);
-      await createSignedSession(activeUser.name, activeUser.type, sessionSecret);
+      discardBrowserOnlySession();
       localOnlySession = true;
       saSession = null;
       try { localStorage.removeItem("abuDujana_studentAffairsSession"); sessionStorage.removeItem("abuDujana_studentAffairsSession"); } catch (error) {}
@@ -11415,7 +11383,7 @@ async function submitForcedPinChange() {
   teacher.pin_hash = rec.hash; teacher.pin_salt = rec.salt; teacher.mustChangePin = false;
   dirtySets.teachers.add(teacher.name);
   const success = await saveSystemDataToCloud();
-  try { const ss = await deriveSessionSecret(newPin, rec.salt); await createSignedSession(activeUser.name, activeUser.type, ss); } catch(e) {}
+  discardBrowserOnlySession();
   const modal = document.getElementById('forcePinChangeModal'); modal.style.display = 'none'; modal.classList.add('hidden');
   showToast(success ? 'تم تغيير الرمز بنجاح! 🎉' : 'تم محلياً.', success ? 'success' : 'info');
 }
@@ -11430,7 +11398,7 @@ async function submitForcedAdminPinChange() {
   const rec = await createPinRecord(newPin);
   db.adminPin = rec; dirtySets.admin_pin = true;
   const success = await saveSystemDataToCloud();
-  try { const ss = await deriveSessionSecret(newPin, rec.salt); await createSignedSession(activeUser.name, activeUser.type, ss); } catch(e) {}
+  discardBrowserOnlySession();
   const modal = document.getElementById('forceAdminPinModal'); modal.style.display = 'none'; modal.classList.add('hidden');
   showToast(success ? '✅ تم تأمين رمز المدير!' : 'تم محلياً.', success ? 'success' : 'info');
 }
@@ -11525,7 +11493,7 @@ async function submitNewTeacherPin() {
   teacher.pin_hash = rec.hash; teacher.pin_salt = rec.salt;
   dirtySets.teachers.add(teacher.name);
   const success = await saveSystemDataToCloud();
-  try { const ss = await deriveSessionSecret(newPin, rec.salt); await createSignedSession(activeUser.name, activeUser.type, ss); } catch(e) {}
+  discardBrowserOnlySession();
   closeChangePinModal();
   showToast(success ? 'تم تغيير الرمز!' : 'تم محلياً.', success ? 'success' : 'info');
 }
