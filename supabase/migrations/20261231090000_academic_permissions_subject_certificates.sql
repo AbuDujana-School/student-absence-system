@@ -138,14 +138,6 @@ begin
      where t.id=p_teacher_id and t.name=p_teacher_name;
     if not found then raise exception 'ACADEMIC_CONTEXT_INVALID_PRINCIPAL'; end if;
 
-    -- Keep personal teaching pairs separate from expanded first-teacher analytics scope.
-    -- Subject certificates must remain limited to the teacher's own live assignments.
-    if v_teacher_role='teacher' then
-      v_certificate_scope:=public.academic_performance_get_teacher_read_scope(
-        p_teacher_name,'assigned','{}'::text[]
-      );
-    end if;
-
     v_overrides:=case
       when jsonb_typeof(v_teacher_permissions->'additionalAdminOverrides')='object'
         then v_teacher_permissions->'additionalAdminOverrides'
@@ -193,6 +185,22 @@ begin
     elsif jsonb_typeof(v_overrides->'academicPerformanceLeaderSubjects')='array' then
       select coalesce(array_agg(value),'{}'::text[]) into v_leader_subject_names
       from (select value from jsonb_array_elements_text(v_overrides->'academicPerformanceLeaderSubjects') limit 80) subjects;
+    end if;
+
+    -- Ordinary teachers may issue subject certificates only for their own
+    -- current timetable pairs. A designated first teacher receives the
+    -- department-wide certificate pair scope only when the separate certificate
+    -- permission is also explicitly granted by the General System Admin.
+    if v_teacher_role='teacher' then
+      if v_first_teacher then
+        v_certificate_scope:=public.academic_performance_get_teacher_subject_read_scope(
+          v_leader_subject_names,v_extra_class_subjects
+        );
+      else
+        v_certificate_scope:=public.academic_performance_get_teacher_read_scope(
+          p_teacher_name,'assigned','{}'::text[]
+        );
+      end if;
     end if;
 
     if v_entry_allowed and v_teacher_role in ('teacher','custom') and v_scope_mode='school_read' and not v_first_teacher then
