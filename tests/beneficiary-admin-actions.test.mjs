@@ -261,7 +261,15 @@ test("academic reports, topper reading, topper printing, subject certificates an
  assert.match(academicPermissionMigration,/not_approved/);
  assert.match(academicPermissionMigration,/subject_not_ready/);
  const meritFunction=academicPermissionMigration.slice(academicPermissionMigration.indexOf("create or replace function public.academic_assessment_get_subject_merits"));
- assert.match(meritFunction,/score'\) ~ '\^\-\?\[0-9\]\+\(\[\.\]\[0-9\]\+\)\?\});
+ assert.ok(meritFunction.includes("~ '^-?[0-9]+([.][0-9]+)?$'"),"subject score regex must be complete");
+ assert.ok(meritFunction.includes("and nullif(btrim(coalesce(subject.value->>'grade_label','')),'') is not null"));
+ assert.ok(meritFunction.includes("order by (subject.value->>'score')::numeric desc,"));
+ assert.ok(meritFunction.includes("limit 1;"));
+ assert.ok(meritFunction.indexOf("order by (subject.value->>'score')::numeric desc,") < meritFunction.indexOf("limit 1;"));
+ assert.match(meritFunction,/grading_scale_unavailable/);
+ assert.equal((academicPermissionMigration.match(/^\\s*commit;/gm)||[]).length,1,"migration must contain one final COMMIT");
+ assert.doesNotMatch(meritFunction, /\?\s*\n\s*select coalesce/);
+});
 test("subject merit certificates are sourced from the approved snapshot and revalidated at print",()=>{
  const action=academicEdge.slice(academicEdge.indexOf('if(body.action==="subject_merit_students")'),academicEdge.indexOf('if(body.action==="grade_toppers")',academicEdge.indexOf('if(body.action==="subject_merit_students")')));
  assert.match(action,/canIssueAcademicSubjectCertificateForPair/);
