@@ -8417,28 +8417,149 @@ async function appDataGatewayUpsert(table, rows, onConflictCols) {
   return result;
 }
 
+async function appOwnTeacherPinWrite(row) {
+  if (!row || row.role !== "teacher" || row.name !== activeUser?.name ||
+      !/^[a-f0-9]{64}$/i.test(String(row.pin_hash || "")) ||
+      !/^[a-f0-9]{32}$/i.test(String(row.pin_salt || ""))) {
+    throw new Error("تحديث رمز الدخول المحلي لا يطابق حساب المعلم الحالي.");
+  }
+  const token = appAuthSession?.token || readAppAuthToken();
+  if (!token) throw new Error("انتهت الجلسة الآمنة قبل تحديث رمز الدخول.");
+  const result = await appAuthRequest({
+    action: "app_own_teacher_pin_write",
+    pin_hash: row.pin_hash,
+    pin_salt: row.pin_salt,
+    must_change_pin: row.permissions?.mustChangePin === true,
+  }, token);
+  if (result?.ok !== true) throw new Error(result?.error || "لم يؤكد الخادم تحديث رمز المعلم.");
+  return result;
+}
+
+async function secureTeacherDirectoryUpsert(rows) {
+  if (!Array.isArray(rows) || !rows.length) return { ok: true, saved_count: 0 };
+  const token = appAuthSession?.token || readAppAuthToken();
+  if (!token) throw new Error("انتهت الجلسة الآمنة قبل مزامنة حسابات المستفيدين.");
+
+  if (!canReadTeacherDirectory(activeUser)) {
+    if (rows.length !== 1 || rows[0]?.name !== activeUser?.name) {
+      throw new Error("لا يمكن مزامنة حسابات مستفيدين أخرى من هذه الجلسة.");
+    }
+    return await appOwnTeacherPinWrite(rows[0]);
+  }
+
+  const canManageBeneficiaries = hasFullAdministrativeAccess(activeUser) ||
+    (activeUser?.type === "admin" && activeUser.adminScope === "additional" &&
+      activeUser.permissions?.teachers === true);
+  if (!canManageBeneficiaries) {
+    throw new Error("قراءة دليل المعلمين لا تمنح صلاحية تعديل حسابات المستفيدين.");
+  }
+
+  const serverTeachers = await fetchAllPaginated("teachers", "name,role,permissions");
+  if (!Array.isArray(serverTeachers) || !serverTeachers.length) {
+    throw new Error("تعذر تحميل دليل المعلمين الكامل للتحقق من الحسابات قبل المزامنة.");
+  }
+  const serverByName = new Map(serverTeachers.map(row => [String(row.name || ""), row]));
+  const seen = new Set();
+  const operations = [];
+  for (const row of rows) {
+    const name = String(row?.name || "").trim();
+    const role = row?.role === "custom" ? "custom" : row?.role === "teacher" ? "teacher" : "";
+    if (!name || !role || seen.has(name) ||
+        !row.permissions || typeof row.permissions !== "object" || Array.isArray(row.permissions)) {
+      throw new Error("دفعة حسابات المستفيدين تحتوي اسماً مكرراً أو بيانات غير صالحة.");
+    }
+    seen.add(name);
+    const hasHash = typeof row.pin_hash === "string" && /^[a-f0-9]{64}$/i.test(row.pin_hash);
+    const hasSalt = typeof row.pin_salt === "string" && /^[a-f0-9]{32}$/i.test(row.pin_salt);
+    if (hasHash !== hasSalt) throw new Error("بيانات رمز الدخول للحساب غير مكتملة؛ لم تُرفع الدفعة.");
+    const current = serverByName.get(name);
+    if (current && (current.role || "teacher") !== role) {
+      throw new Error("تغير نوع حساب المستفيد على الخادم؛ حدّث قائمة الحسابات قبل المزامنة.");
+    }
+    let permissions = { ...row.permissions };
+    if (current) permissions = saMergeServerManagedTeacherPermissions(permissions, current.permissions || {});
+    operations.push({
+      action: current ? "admin_update_beneficiary" : "admin_create_beneficiary",
+      principal_name: name,
+      principal_role: role,
+      permissions,
+      ...(hasHash ? { pin_hash: row.pin_hash, pin_salt: row.pin_salt } : {}),
+    });
+  }
+
+  // Keep a small bounded concurrency: each operation is re-authorized against
+  // the current account in Edge and uses the guarded beneficiary RPC.
+  for (let i = 0; i < operations.length; i += 4) {
+    const chunk = operations.slice(i, i + 4);
+    const results = await Promise.all(chunk.map(operation => appAuthRequest(operation, token)));
+    if (results.some(result => result?.ok !== true)) {
+      throw new Error("لم يؤكد الخادم حفظ جميع حسابات المستفيدين؛ بقيت التعديلات المحلية للمزامنة.");
+    }
+  }
+  return { ok: true, saved_count: operations.length };
+}
+
+async function secureAdminPinWrite(value) {
+  if (!isGeneralAdminUser(activeUser) || !value ||
+      !/^[a-f0-9]{64}$/i.test(String(value.hash || "")) ||
+      !/^[a-f0-9]{32}$/i.test(String(value.salt || ""))) {
+    throw new Error("تحديث رمز المدير يتطلب جلسة مدير النظام العام وبيانات تحقق صالحة.");
+  }
+  const token = appAuthSession?.token || readAppAuthToken();
+  if (!token) throw new Error("انتهت الجلسة الآمنة قبل تحديث رمز المدير.");
+  const result = await appAuthRequest({
+    action: "app_admin_pin_write",
+    hash: value.hash,
+    salt: value.salt,
+  }, token);
+  if (result?.ok !== true) throw new Error(result?.error || "لم يؤكد الخادم تحديث رمز المدير.");
+  return result;
+}
+
+async function secureDutyReportWrite(rows) {
+  if (!Array.isArray(rows) || !rows.length) return { ok: true, saved_count: 0 };
+  const token = appAuthSession?.token || readAppAuthToken();
+  if (!token) throw new Error("انتهت الجلسة الآمنة قبل مزامنة تقارير المناوبة.");
+  const result = await appAuthRequest({ action: "app_duty_report_write", rows }, token);
+  if (result?.ok !== true || result.saved_count !== rows.length) {
+    throw new Error(result?.error || "لم يؤكد الخادم حفظ تقارير المناوبة.");
+  }
+  return result;
+}
+
 function shouldUseAppDataGatewayForTable(table) {
   if (!APP_DATA_GATEWAY_WRITE_TABLES.has(table)) return false;
-  // The deployed writer currently grants school-setting changes to the general
-  // administrator only. Preserve the existing delegated-admin UI paths until
-  // the production function has a separately reviewed permission update.
-  if (table === "school_settings") {
-    return activeUser?.type === "admin" &&
-      (activeUser.adminScope === "general" || activeUser.name === "مدير النظام العام");
-  }
+  // Settings that remain in the generic gateway are server-authorized per key
+  // and per current principal. No school-settings write falls back to anon REST.
   return true;
 }
 
 async function robustUpsert(table, rows, onConflictCols, chunkSize = 200) {
   if (!rows || rows.length === 0) return;
+  if (table === "teachers") {
+    if (onConflictCols !== "name") throw new Error("مفتاح حساب المستفيد غير مطابق.");
+    await secureTeacherDirectoryUpsert(rows);
+    return;
+  }
+  if (table === "duty_reports") {
+    if (onConflictCols !== "id") throw new Error("مفتاح تقرير المناوبة غير مطابق.");
+    for (let i = 0; i < rows.length; i += 100) {
+      await secureDutyReportWrite(rows.slice(i, i + 100));
+    }
+    return;
+  }
+  if (table === "school_settings" &&
+      rows.some(row => row?.key === "admin_pin")) {
+    if (rows.length !== 1 || rows[0]?.key !== "admin_pin") {
+      throw new Error("لا يمكن خلط رمز المدير مع مفاتيح إعدادات أخرى في الدفعة نفسها.");
+    }
+    await secureAdminPinWrite(rows[0].value);
+    return;
+  }
   if (table === "school_settings" &&
       rows.some(row => !APP_DATA_GATEWAY_WRITE_SETTING_KEYS.has(row?.key))) {
     throw new Error("مفتاح إعدادات المدرسة غير مفعّل عبر مزامنة البيانات العامة.");
   }
-  // The allowlisted roster/record tables and general-admin non-credential
-  // settings use the authenticated app-session gateway. Delegated settings
-  // keep their existing path until their server permissions are migrated.
-  // A failed gateway request is never retried through the public anon REST endpoint.
   const useGateway = shouldUseAppDataGatewayForTable(table);
   for (let i = 0; i < rows.length; i += chunkSize) {
     const chunk = rows.slice(i, i + chunkSize);
@@ -8446,12 +8567,8 @@ async function robustUpsert(table, rows, onConflictCols, chunkSize = 200) {
       await appDataGatewayUpsert(table, chunk, onConflictCols);
       continue;
     }
-    const { error } = await sb.from(table).upsert(chunk, { onConflict: onConflictCols });
-    if (error) {
-      const code = String(error?.code || error?.status || 'unknown');
-      console.error(`Cloud upsert failed for ${table}; local dirty state retained (code ${code}).`);
-      throw new Error(`تعذر حفظ البيانات في جدول "${table}" (رمز ${code}).`);
-    }
+    // Never use the public anon REST role for school tables.
+    throw new Error("لم يتم تفعيل كاتب آمن لهذا الجدول؛ احتُفظ بالتغييرات محلياً.");
   }
 }
 
