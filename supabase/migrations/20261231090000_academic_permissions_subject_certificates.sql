@@ -396,7 +396,7 @@ begin
   if v_first_teacher and v_schoolwide then
     raise exception 'ACADEMIC_FIRST_TEACHER_SCOPE_CONFLICT';
   end if;
-  if position('فني' in v_category)>0 or position('إدار' in v_category)>0 or position('الادار' in v_category)>0 then
+  if lower(btrim(v_category)) in ('فني','الفنيين','فنيين','قسم الإدارة','قسم الادارة','الإدارة','الادارة','إداري','اداري','قسم إداري','قسم اداري') then
     raise exception 'ACADEMIC_FIRST_TEACHER_CATEGORY_NOT_ELIGIBLE';
   end if;
 
