@@ -1,0 +1,34 @@
+name: Static publication security exclusions
+
+on:
+  pull_request:
+    paths:
+      - "_config.yml"
+      - "_redirects"
+      - "404.html"
+      - "tests/pages_public_asset_exclusion_test.mjs"
+      - ".github/workflows/pages-security-exclusions.yml"
+  push:
+    branches:
+      - main
+      - "security/**"
+    paths:
+      - "_config.yml"
+      - "_redirects"
+      - "404.html"
+      - "tests/pages_public_asset_exclusion_test.mjs"
+      - ".github/workflows/pages-security-exclusions.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  verify-publication-boundaries:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify internal-only paths are not published
+        run: node --test tests/pages_public_asset_exclusion_test.mjs
