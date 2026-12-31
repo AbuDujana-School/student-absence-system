@@ -58,7 +58,7 @@ test("record saves refresh only a visible authorized online competition panel",(
     assert.equal(f.calls.loads,0,JSON.stringify(options));
   }
   // Attendance success/failure and unchanged-save integration is exercised in attendance-save-budget.
-  assert.match(html,/loadSessionBehavior\(\); saRefreshCompetitionAfterRecordSave\(\);/);
+  assert.match(html.slice(html.indexOf("async function saveBehaviorSession()"),html.indexOf("function filterStudentList")),/if \(success\) \{[\s\S]*saRefreshCompetitionAfterRecordSave\(\);/);
 });
 test("hidden landing page does not load competition; indicators entry initializes once",async()=>{
   const f=competitionFixture({ancestorHidden:true,initialized:false});
