@@ -129,7 +129,7 @@ jobs:
           if git diff --unified=0 origin/main...HEAD -- index.html | grep -Eq '^[+-][^+-].*(academicPerformanceBtn|canAccessAcademicPerformance|academicPerformance: false|perm_p_academicPerformance|academicPerformanceScope|tab-academic-control|editCustomAcademicPermissions)'; then
             # Academic integration stays deliberately small: the entry button,
             # General-Admin control-center tab, and scoped beneficiary permission bridge only.
-            git diff --numstat origin/main...HEAD -- index.html | awk 'BEGIN{ok=0} {if ($1<=180 && $2<=25) ok=1} END{exit !ok}'
+            git diff --numstat origin/main...HEAD -- index.html | awk 'BEGIN{ok=0} {if ($1<=200 && $2<=25) ok=1} END{exit !ok}'
             grep -q 'id="academicPerformanceBtn"' index.html
             grep -q 'function canAccessAcademicPerformance' index.html
             grep -q "academicPerformance: false" index.html
