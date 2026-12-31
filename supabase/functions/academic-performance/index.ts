@@ -1012,6 +1012,9 @@ async function handle(req:Request):Promise<Response>{
    if(className&&!scope.classes.includes(className))return reply(403,{error:"الشعبة خارج نطاق الاطلاع."});
    const studentIds=body.student_ids??null;
    if(studentIds!==null&&(!Array.isArray(studentIds)||studentIds.length<1||studentIds.length>200||studentIds.some((v:unknown)=>typeof v!=="number"||!Number.isSafeInteger(v)||v<=0)||new Set(studentIds).size!==studentIds.length))return reply(400,{error:"قائمة الشهادات غير صالحة."});
+   if((studentId!==null||studentIds!==null)&&!outputs.canPrintGradeToppers){
+    return reply(403,{error:"لديك صلاحية عرض قائمة الأوائل فقط، ولا تملك صلاحية إصدار أو طباعة شهاداتهم."});
+   }
    let {data,error}=await db.rpc("academic_assessment_get_toppers",{p_period:periodId,p_grade:grade,p_class:className,p_student:studentId,p_offset:offset,p_limit:limit,p_students:studentIds});
    // Compatibility only when the new RPC is genuinely missing; never on a partial result or internal failure.
    if(error?.code==="PGRST202"&&!className&&!studentIds&&body.unified!==true){
