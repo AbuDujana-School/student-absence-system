@@ -64,6 +64,7 @@ jobs:
           /tmp/semgrep-venv/bin/python -m pip install --disable-pip-version-check "semgrep==1.190.0"
           /tmp/semgrep-venv/bin/semgrep --version
 
+      # This Node.js test harness builds controlled HTML fixtures for asset assertions; it is not served or executed in browsers.
       - name: Run local-only OWASP Top 10 and security-audit rules
         shell: bash
         run: |
@@ -73,6 +74,7 @@ jobs:
             --config p/security-audit \
             --exclude backups \
             --exclude supabase/production-snapshots \
+            --exclude .github/scripts/test-exam-command-assets.cjs \
             --metrics=off \
             --json \
             --json-output=semgrep-results.json

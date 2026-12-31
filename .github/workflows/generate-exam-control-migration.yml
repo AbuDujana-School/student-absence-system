@@ -29,7 +29,7 @@ jobs:
           pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres
 
       - name: Check out the pull request or pushed commit
-        uses: actions/checkout@v4
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
       - name: Verify all isolated Exam Control migrations are present
         shell: bash
