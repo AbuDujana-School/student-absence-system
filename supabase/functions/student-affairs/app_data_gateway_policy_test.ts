@@ -302,3 +302,32 @@ Deno.test("all administrator roles require a trusted teacher-directory scope for
     ), true);
   }
 });
+
+Deno.test("delegated duty managers can write duty-module settings and read the duty report ledger only through the app gateway", () => {
+  const delegatedDutyManager = {
+    type: "admin" as const,
+    adminScope: "additional" as const,
+    name: "Duty Manager",
+    permissions: { additionalAdminOverrides: { dutyManagement: true } },
+  };
+  const report = { id: "report-1", class_name: "9/1", reported_by: "Teacher A" };
+  assertEquals(authorizeAppDataOperation(
+    delegatedDutyManager, "school_settings", "write", { key: "duty_module", value: {} }
+  ), true);
+  assertEquals(authorizeAppDataOperation(
+    delegatedDutyManager, "school_settings", "write", { key: "custom_categories", value: [] }
+  ), false);
+  assertEquals(authorizeAppDataOperation(
+    delegatedDutyManager, "duty_reports", "read", report
+  ), true);
+  const delegatedWithoutDutyManagement = {
+    ...delegatedDutyManager,
+    permissions: { additionalAdminOverrides: { dutyManagement: false } },
+  };
+  assertEquals(authorizeAppDataOperation(
+    delegatedWithoutDutyManagement, "school_settings", "write", { key: "duty_module", value: {} }
+  ), false);
+  assertEquals(authorizeAppDataOperation(
+    delegatedWithoutDutyManagement, "duty_reports", "read", report
+  ), false);
+});
