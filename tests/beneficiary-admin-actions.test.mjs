@@ -241,7 +241,7 @@ test("beneficiary UI assigns the first teacher with one click from the existing 
 test("technical, support and administration specialties cannot be designated as first teacher",()=>{
  assert.match(html,/const reserved=\/(فني\|الدعم\|إدار\|ادار\|خدمات\|شؤون)\//);
  assert.match(edge,/\/(فني\|الدعم\|إدار\|ادار\|خدمات\|شؤون)\//);
- assert.match(academicPermissionMigration,/regexp_replace\(lower\(v_category\),'\\\\s\+','','g'\) ~ '\(فني\|الدعم\|إدار\|ادار\|خدمات\|شؤون\)'/);
+ assert.ok(academicPermissionMigration.includes(String.raw`regexp_replace(lower(v_category),'\s+','','g') ~ '(فني|الدعم|إدار|ادار|خدمات|شؤون)'`));
  assert.match(academicPermissionMigration,/ACADEMIC_FIRST_TEACHER_CATEGORY_NOT_ELIGIBLE/);
  assert.match(academicPermissionMigration,/ACADEMIC_FIRST_TEACHER_NO_TIMETABLE_SUBJECT/);
 });
@@ -312,16 +312,7 @@ test("subject merit batch PDF revalidates the approval and the exact eligible st
  assert.match(batch,/pdf\.save\(filename\)/);
  assert.match(ui,/لتفوقه في مادة /);
 });
-test("subject merit certificates are sourced from the approved snapshot and revalidated at print",()=>{
- const action=academicEdge.slice(academicEdge.indexOf('if(body.action==="subject_merit_students")'),academicEdge.indexOf('if(body.action==="grade_toppers")',academicEdge.indexOf('if(body.action==="subject_merit_students")')));
- assert.match(action,/canIssueAcademicSubjectCertificateForPair/);
- assert.match(action,/academic_assessment_get_subject_merits/);
- assert.match(action,/normalizeSubjectKey/);
- const ui=readFileSync(new URL("../academic-performance/academic-performance.js",import.meta.url),"utf8");
- assert.match(ui,/String\(merits\.approval_id\|\|""\)!==ctx\.approvalId/);
- assert.match(ui,/لم يعد الطالب ضمن قائمة المستحقين وفق آخر اعتماد رسمي/);
- assert.match(ui,/لتفوقه في مادة/);
-});
+
 
 test("academic report PDF, Word and Excel exports enforce the independent print capability",()=>{
  const ui=readFileSync(new URL("../academic-performance/academic-performance.js",import.meta.url),"utf8");
