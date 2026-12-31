@@ -7,6 +7,7 @@ import { projectCompetitionClassComparison } from "./competition_response_policy
 import { applyTeamLeaderNoticePrintAccess, buildVisitorAccess, projectSupervisionReportPermissions, resolveSupervisionTeacher } from "./supervision_access_policy.ts";
 import { fetchAnalyticsBatch } from "./analytics_batch_fetch.ts";
 import { fetchAttendanceReportRows } from "./attendance_report_fetch.ts";
+import { fetchBehaviorReportRows } from "./behavior_report_fetch.ts";
 import { recordAbsenceReportViewOnce } from "./absence_view_audit.ts";
 import { fetchSupervisionTrendRows } from "./supervision_trend_fetch.ts";
 import {
@@ -3006,13 +3007,25 @@ async function handle(req: Request) {
         return { ...row, records };
       }).filter(row => Object.keys(row.records).length > 0);
     };
-    const filterBehavior = (rows: any[]) => (rows || []).map(row => ({ ...row, records: filterBehaviorRecordMap(row.records) })).filter(row => Object.keys(row.records).length > 0);
+    const filterBehavior = (rows: any[]) => (rows || [])
+      .map(row => ({ ...row, records: filterBehaviorRecordMap(row.records) }))
+      .filter(row => Object.keys(row.records).length > 0)
+      .sort((a, b) => {
+        const periodOrder = (value: unknown) => {
+          const match = String(value ?? "").match(/\d+/);
+          return match ? Number(match[0]) : Number.MAX_SAFE_INTEGER;
+        };
+        return String(b.date_str || "").localeCompare(String(a.date_str || "")) ||
+          String(a.class_name || "").localeCompare(String(b.class_name || "")) ||
+          periodOrder(a.period) - periodOrder(b.period) ||
+          String(a.record_key || "").localeCompare(String(b.record_key || ""));
+      });
     const [attendance, behaviors] = await Promise.all([
       wantsAttendance && permissions.can_read_attendance && requestedAttendance.length
         ? fetchAttendanceReportRows(db, requestedAttendance, from, to)
         : Promise.resolve({ data: [], error: null } as any),
       wantsBehavior && permissions.can_read_behavior && requestedBehavior.length
-        ? db.from("behaviors").select("record_key,date_str,class_name,period,teacher_name,records").in("class_name", requestedBehavior).gte("date_str", from).lte("date_str", to).order("date_str", { ascending: false }).limit(5000)
+        ? fetchBehaviorReportRows(db, requestedBehavior, from, to)
         : Promise.resolve({ data: [], error: null } as any)
     ]);
     if (attendance.error || behaviors.error) return reply(500, { error: "تعذر تحميل التقارير" });
