@@ -2341,6 +2341,7 @@ function clearSubjectMerits(message=""){
  $("subjectMeritChooser").hidden=true;
  $("subjectMeritStudent").replaceChildren(option("اختر الطالب المستحق",""));
  $("previewSubjectCertificate").disabled=true;
+ $("exportSubjectCertificatesPDF").disabled=true;
  $("subjectCertificateStatus").textContent=message;
  if(currentCertificateMode==="subject")$("topperCertificate").hidden=true;
 }
@@ -2352,7 +2353,7 @@ async function loadSubjectMeritCandidates(){
  const requestId=++subjectMeritSequence,button=$("loadSubjectMeritStudents");
  const contextKey=[periodId,className,subjectName].join("|");
  button.disabled=true;$("subjectCertificateStatus").textContent="جارٍ التحقق من اعتماد النتائج واستخراج الطلاب الحاصلين على أعلى تقدير…";
- $("subjectMeritChooser").hidden=true;subjectMeritRows.clear();$("exportSubjectCertificatesPDF").disabled=true;
+ $("subjectMeritChooser").hidden=true;subjectMeritRows.clear();currentSubjectMeritContext=null;$("exportSubjectCertificatesPDF").disabled=true;
  try{
   const {merits}=await academicRequest("subject_merit_students",{period_id:periodId,class_name:className,subject_name:subjectName});
   if(requestId!==subjectMeritSequence||contextKey!==[$("subjectCertificatePeriod").value,...String($("subjectCertificatePair").value||"").split("\u001f")].join("|"))return;
@@ -2388,6 +2389,9 @@ async function loadSubjectMeritCandidates(){
 async function exportSubjectMeritCertificatesPDF(){
  if(!canIssueSubjectCertificates()||!currentSubjectMeritContext)throw new Error("لا تملك صلاحية إصدار شهادات المادة.");
  const context={...currentSubjectMeritContext};
+ const isSameContext=()=>currentSubjectMeritContext?.approvalId===context.approvalId&&
+  $("subjectCertificatePeriod").value===context.periodId&&
+  $("subjectCertificatePair").value===context.className+"\\u001f"+context.subjectName;
  const displayed=[...subjectMeritRows.keys()].sort((a,b)=>Number(a)-Number(b));
  if(!displayed.length){$("subjectCertificateStatus").textContent="لا توجد أسماء مستحقة لتنزيل شهاداتها.";return;}
  if(displayed.length>200){$("subjectCertificateStatus").textContent="عدد الشهادات يتجاوز الحد الآمن في دفعة واحدة (200). أعد تحديد النطاق أو اطبع الشهادات فرادى.";return;}
@@ -2418,6 +2422,7 @@ async function exportSubjectMeritCertificatesPDF(){
   const printDate=state.printDateISO?"تحريراً في "+formatIsoDateAr(state.printDateISO):"";
   const principal=state.certConfig.principal;
   for(let index=0;index<freshRows.length;index++){
+   if(!isSameContext())throw new Error("تغير نطاق المادة أثناء إنشاء الشهادات. أعد التحميل ثم أعد التصدير.");
    const row=freshRows[index];
    const grade=Number(gradeNumberForClassName(context.className));
    $("subjectCertificateStatus").textContent="إنشاء شهادة "+count(index+1)+" من "+count(freshRows.length)+" — "+row.student_name;
@@ -2448,6 +2453,7 @@ async function exportSubjectMeritCertificatesPDF(){
    .map(row=>String(row.student_id||"")).filter(Boolean).sort((a,b)=>Number(a)-Number(b));
   if(finalIds.length!==displayed.length||finalIds.some((id,index)=>id!==displayed[index]))
    throw new Error("تغيرت قائمة المستحقين أثناء إنشاء الملف. أعد تحميل النتائج.");
+  if(!isSameContext())throw new Error("تغير نطاق المادة أثناء إنشاء الشهادات. أعد التحميل ثم أعد التصدير.");
   const safeSubject=context.subjectName.replace(/[\\/:*?"<>|]/g,"-").replace(/\s+/g,"_").slice(0,60);
   const safeClass=context.className.replace(/[\\/:*?"<>|]/g,"-");
   const filename="شهادات_تفوق_"+safeSubject+"_"+safeClass+".pdf";
