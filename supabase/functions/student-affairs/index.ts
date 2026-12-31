@@ -1582,7 +1582,7 @@ async function handle(req: Request) {
           const category = typeof specialtyOwner.permissions?.category === "string"
             ? specialtyOwner.permissions.category.trim() : "";
           if (!category) return reply(422, { error: "لا يمكن تعيين المعلم الأول قبل تحديد تخصصه في بيانات المعلم." });
-          if (/(فني|الدعم|إدار|ادار|خدمات|شؤون)/.test(category.replace(/\\s+/g, ""))) {
+          if (/(فني|الدعم|إدار|ادار|خدمات|شؤون)/.test(category.replace(/\s+/g, ""))) {
             return reply(422, { error: "هذا التخصص لا يعتمد نظام المعلم الأول." });
           }
           const { data: departmentSubjects, error: departmentSubjectsError } = await db.rpc(
