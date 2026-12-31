@@ -60,7 +60,9 @@ export async function handleAppDataGatewayRead(
   const dutyOverrides = principal.permissions?.additionalAdminOverrides &&
     typeof principal.permissions.additionalAdminOverrides === "object"
     ? principal.permissions.additionalAdminOverrides as Record<string, unknown> : {};
-  const isDutyManager = isGeneralAdmin || principal.permissions?.admin === true ||
+  const isDutyManager = isGeneralAdmin ||
+    // Match the existing UI's canManageDuty contract for both delegated and full admin principals.
+    principal.permissions?.admin === true ||
     principal.permissions?.dutyManagement === true ||
     (isAdditionalAdmin && dutyOverrides.dutyManagement === true);
   if (body?.offset !== undefined && (!Number.isInteger(body.offset) || body.offset < 0 || body.offset > 100000)) {
