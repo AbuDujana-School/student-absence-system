@@ -2328,7 +2328,7 @@ async function exportTopperCertificatesPDF(onlyId=null){
    if(epoch!==topperContextEpoch||key!==topperContextKey())throw new Error("تغير النطاق أثناء التصدير؛ أعد المحاولة.");
    const row=targets[i],detail=verified.get(String(row.student_id))||await getVerifiedTopperDetail(Number(row.student_id));
    $("certificateExportStatus").textContent="شهادة "+count(i+1)+" من "+count(targets.length)+" — تحقق من المركز "+count(row.originalRank);
-   const student={name:String(detail.student_name),classLabel:"الصف "+gradeLabel(Number($("topperGrade").value))+" — "+String(detail.class_name)};
+   const student={name:String(detail.student_name),classLabel:"الصف "+gradeLabel(Number($("topperGrade").value))+" — الشعبة "+certificateClassLabel(detail.class_name,Number($("topperGrade").value))};
    let canvas;try{state.certConfig.principal=principal||" ";canvas=drawCertificateToCanvas(student,rankWord(row.originalRank)+($("topperClass")?.value?" على الشعبة":""),printDate);}finally{state.certConfig.principal=principal;}
    const image=canvas.toDataURL("image/jpeg",0.94);if(i)pdf.addPage("a4","portrait");pdf.addImage(image,"JPEG",0,0,210,297,undefined,"FAST");canvas.width=0;canvas.height=0;
   }
@@ -2454,7 +2454,7 @@ async function exportSubjectMeritCertificatesPDF(){
    $("subjectCertificateStatus").textContent="إنشاء شهادة "+count(index+1)+" من "+count(freshRows.length)+" — "+row.student_name;
    const student={
     name:String(row.student_name),
-    classLabel:"الصف "+gradeLabel(grade)+" — "+certificateClassLabel(context.className,grade)
+    classLabel:"الصف "+gradeLabel(grade)+" — الشعبة "+certificateClassLabel(context.className,grade)
    };
    let canvas;
    try{
