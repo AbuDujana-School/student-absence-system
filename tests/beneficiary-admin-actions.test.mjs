@@ -218,6 +218,10 @@ test("beneficiary UI assigns the first teacher with one click from the existing 
  assert.match(opener,/getAcademicBeneficiaryDepartmentInfo/);
  assert.match(opener,/academicTeacherCategory/);
  assert.match(opener,/academicSchoolwideInput.checked/);
+ assert.match(opener,/academicFirstTeacherInput\\.disabled=!isGeneralAdminUser\\(activeUser\\)\\|\\|\\(!eligible&&!academicFirstTeacherInput\\.checked\\)/);
+ assert.match(opener,/academicSchoolwideInput\\.disabled=!isGeneralAdminUser\\(activeUser\\)/);
+ assert.doesNotMatch(opener,/academicFirstTeacherInput\\.disabled=[^;]*!academicPerformanceInput\\.checked/);
+ assert.doesNotMatch(opener,/academicSchoolwideInput\\.disabled=[^;]*!academicPerformanceInput\\.checked/);
  assert.match(save,/academicPerformanceFirstTeacher/);
  assert.match(save,/academicPerformanceSchoolwide/);
  assert.match(save,/for \(const other of db\.teachers \|\| \[\]\)/);
