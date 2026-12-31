@@ -85,13 +85,15 @@ function canSubmitDutyReport(principal: AppDataPrincipal): boolean {
     (principal.permissions?.duty === true || principal.permissions?.dutyToday !== false);
 }
 function sameReportIdentity(a: DutyReportRow, b: DutyReportRow): boolean {
+  const nullable = (value: unknown) =>
+    value === null || value === undefined || value === "" ? null : String(value);
   return a.id === b.id &&
     a.date_str === b.date_str &&
     a.day_num === b.day_num &&
     a.period === b.period &&
     a.class_name === b.class_name &&
-    a.subject === b.subject &&
-    a.teacher_name === b.teacher_name &&
+    nullable(a.subject) === nullable(b.subject) &&
+    nullable(a.teacher_name) === nullable(b.teacher_name) &&
     a.reported_by === b.reported_by &&
     a.created_at === b.created_at;
 }
@@ -228,7 +230,7 @@ export async function handleDutyReportWrite(
         return reply(403, { error: "لا يمكنك تعديل حالة مراجعة تقرير المناوبة." }, deps.headers);
       }
     } else {
-      if (row.reported_by !== principal.name ||
+      if (!submitter || row.reported_by !== principal.name ||
           row.status !== "pending" || row.reviewed_by !== null || row.reviewed_at !== null) {
         return reply(403, { error: "إنشاء تقرير المناوبة مسموح للمبلّغ نفسه وبحالة انتظار فقط." }, deps.headers);
       }
