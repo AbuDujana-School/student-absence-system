@@ -94,8 +94,8 @@ begin
 
   -- A specialty with no active Grade 9-12 subject assignment cannot appoint a first teacher.
   begin
-    insert into public.teachers(name,role,permissions)
-    values('__academic_non_teaching_first','teacher',
+    insert into public.teachers(id,name,role,permissions)
+    values(991104,'__academic_non_teaching_first','teacher',
       jsonb_build_object('category','فني','academicPerformanceFirstTeacher',true));
     raise exception 'non-teaching category unexpectedly accepted as first teacher';
   exception when others then
