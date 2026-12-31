@@ -670,6 +670,8 @@ async function handle(req:Request):Promise<Response>{
     }
     return reply(200,{options:record(data)?data:{options:[]},assigned_subjects:assignedSubjects,
      teacher_category:teacherCategory,department_subjects:departmentSubjects});
+   }
+   return reply(200,{options:record(data)?data:{options:[]},assigned_subjects:[],teacher_category:"",department_subjects:[]});
   }
   if(body.action==="subject_sync"){
    if(!principal.isGeneralAdmin)return reply(403,{error:"مزامنة المواد من الجدول متاحة لمدير النظام العام فقط."});
