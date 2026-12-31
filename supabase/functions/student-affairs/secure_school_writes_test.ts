@@ -251,7 +251,6 @@ Deno.test("duty manager review attributes the current principal and uses optimis
   assertEquals(response.status, 200);
   assertEquals(state.reports.get("qa-duty-001").status, "absence");
   assertEquals(state.reports.get("qa-duty-001").reviewed_by, "Duty Manager");
-  assert(isIsoDate("2026-12-30"));
 });
 
 Deno.test("duty report deletes and malformed multi-row batches are not accepted", async () => {
