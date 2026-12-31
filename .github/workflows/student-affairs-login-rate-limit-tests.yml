@@ -1,0 +1,75 @@
+name: Student Affairs login rate-limit atomicity
+
+on:
+  pull_request:
+    paths:
+      - "supabase/functions/student-affairs/index.ts"
+      - "supabase/migrations/**"
+      - "supabase/functions/student-affairs/tests/sql/login_rate_limit_atomicity.sql"
+      - "tests/student_affairs_login_rate_limit.test.mjs"
+      - ".github/workflows/student-affairs-login-rate-limit-tests.yml"
+  push:
+    branches:
+      - main
+      - "security/**"
+    paths:
+      - "supabase/functions/student-affairs/index.ts"
+      - "supabase/migrations/**"
+      - "supabase/functions/student-affairs/tests/sql/login_rate_limit_atomicity.sql"
+      - "tests/student_affairs_login_rate_limit.test.mjs"
+      - ".github/workflows/student-affairs-login-rate-limit-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  atomic-login-rate-limit:
+    runs-on: ubuntu-24.04
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: login_rate_limit_test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start isolated PostgreSQL
+        run: |
+          sudo service postgresql start
+          sudo -u postgres env -u PGHOST -u PGPORT -u PGUSER -u PGPASSWORD -u PGDATABASE psql -v ON_ERROR_STOP=1 -c "ALTER USER postgres WITH PASSWORD 'postgres';"
+          sudo -u postgres env -u PGHOST -u PGPORT -u PGUSER -u PGPASSWORD -u PGDATABASE createdb login_rate_limit_test
+          pg_isready -h 127.0.0.1 -p 5432 -U postgres -d login_rate_limit_test
+      - name: Prepare isolated Supabase service roles and rate-limit table
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE anon NOLOGIN;
+          CREATE ROLE authenticated NOLOGIN;
+          CREATE ROLE service_role NOLOGIN BYPASSRLS;
+          CREATE TABLE public.student_affairs_login_attempts (
+            client_key text PRIMARY KEY,
+            window_started_at timestamptz NOT NULL DEFAULT now(),
+            failed_attempts integer NOT NULL DEFAULT 0,
+            blocked_until timestamptz
+          );
+          ALTER TABLE public.student_affairs_login_attempts ENABLE ROW LEVEL SECURITY;
+          REVOKE ALL ON public.student_affairs_login_attempts FROM anon, authenticated;
+          GRANT ALL ON public.student_affairs_login_attempts TO service_role;
+          GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+          SQL
+      - name: Apply atomic login-failure counter migration to isolated PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261231180800_student_affairs_atomic_login_rate_limit.sql
+      - name: Verify threshold, expiry reset, input validation, and grants
+        run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/login_rate_limit_atomicity.sql
+      - name: Verify concurrent requests never lose failure increments
+        shell: bash
+        run: |
+          set -euo pipefail
+          seq 1 48 | xargs -P 12 -I '{}' psql -v ON_ERROR_STOP=1 -Atqc "SELECT * FROM public.student_affairs_record_login_failure(repeat('b', 64));" >/dev/null
+          actual="$(psql -Atqc "SELECT failed_attempts FROM public.student_affairs_login_attempts WHERE client_key = repeat('b', 64);")"
+          blocked="$(psql -Atqc "SELECT blocked_until IS NOT NULL FROM public.student_affairs_login_attempts WHERE client_key = repeat('b', 64);")"
+          test "$actual" = "48"
+          test "$blocked" = "t"
+          echo "48 concurrent failed logins were counted exactly; the block was set."
+      - name: Verify the Edge Function calls the atomic counter
+        run: node --test tests/student_affairs_login_rate_limit.test.mjs
