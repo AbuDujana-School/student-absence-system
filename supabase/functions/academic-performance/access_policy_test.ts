@@ -285,6 +285,16 @@ Deno.test("custom read-only users cannot issue subject certificates even with a 
   academicPerformanceSubjectCertificates:true
  },"4/10","الدراسات الاجتماعية"),false);
 });
+
+Deno.test("delegated administration cannot issue subject certificates outside the teacher role",()=>{
+ const principal={type:"admin" as const,name:"إداري مفوض",isGeneralAdmin:false};
+ const scope=deriveAcademicScope(principal,{can_view:true,is_schoolwide_reader:true},
+  [{subject:"الدراسات الاجتماعية",class_sections:["4/10"]}],["4/10"]);
+ assertEquals(deriveAcademicOutputCapabilities(principal,scope,{
+  academicPerformanceSubjectCertificates:true
+ }).canIssueSubjectCertificates,false);
+});
+
 Deno.test("additional-admin output permissions honor only explicit per-account overrides",()=>{
  const principal={type:"admin" as const,name:"إداري مفوض",isGeneralAdmin:false};
  const scope=deriveAcademicScope(principal,{can_view:true,is_schoolwide_reader:true},
