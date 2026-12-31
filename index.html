@@ -14890,7 +14890,7 @@ function openPermissionsModal(idx) {
     const category=String(info?.category||academicTeacherCategory||'').trim();
     const subjects=Array.isArray(info?.subjects)?info.subjects:[];
     const hasTeachingSubjects=subjects.length>0;
-    const reserved=/فني|إدار[يية]/.test(category);
+    const reserved=/^(فني|الفنيين|فنيين|قسم الإدارة|قسم الادارة|الإدارة|الادارة|إداري|اداري|قسم إداري|قسم اداري)$/.test(category);
     const eligible=hasTeachingSubjects&&!reserved;
     if(academicTeacherSpecialty)academicTeacherSpecialty.textContent='التخصص: '+(category||'غير محدد');
     if(academicFirstTeacherInput)academicFirstTeacherInput.disabled=!isGeneralAdminUser(activeUser)||!academicPerformanceInput.checked||(!eligible&&!academicFirstTeacherInput.checked);
