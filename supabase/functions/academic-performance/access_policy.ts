@@ -225,7 +225,7 @@ export function deriveAcademicOutputCapabilities(
     // School toppers require a complete schoolwide view; subject/class scopes cannot
     // calculate or expose grade-wide rankings from partial subject results.
     canViewGradeToppers:schoolwide&&(general||enabled("academicPerformanceGradeToppers")),
-    canPrintGradeToppers:schoolwide&&(general||enabled("academicPerformanceGradeToppersPrint")),
+    canPrintGradeToppers:schoolwide&&(general||(enabled("academicPerformanceGradeToppers")&&enabled("academicPerformanceGradeToppersPrint"))),
     canIssueSubjectCertificates:general||
       ((principal.type==="teacher"||(principal.type==="admin"&&permissions.additionalAdmin===true))
        &&scope.canView&&enabled("academicPerformanceSubjectCertificates")),
