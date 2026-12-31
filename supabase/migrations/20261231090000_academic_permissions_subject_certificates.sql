@@ -10,18 +10,65 @@ stable
 security invoker
 set search_path=pg_catalog
 as $department_subject_names$
-  select coalesce(array_agg(distinct btrim(subject_row.value) order by btrim(subject_row.value)),'{}'::text[])
-    from public.teachers t
-    cross join lateral jsonb_array_elements_text(coalesce(
-      public.academic_performance_get_teacher_read_scope(t.name,'assigned','{}'::text[])->'subjects',
-      '[]'::jsonb
-    )) subject_row(value)
-   where t.role='teacher'
-     and nullif(btrim(coalesce(p_category,'')),'') is not null
-     and lower(regexp_replace(btrim(coalesce(t.permissions->>'category','')),'\s+',' ','g'))
-         = lower(regexp_replace(btrim(p_category),'\s+',' ','g'));
+  with active_timetable as materialized (
+    select v.id
+      from public.timetable_weekly_versions v
+     where v.status='active'
+     order by v.version desc,v.activated_at desc nulls last
+     limit 1
+  ),
+  school_classes as materialized (
+    select c.name
+      from public.classes c
+     where length(btrim(coalesce(c.name,'')))>0
+       and case
+         when split_part(c.name,'/',1) in ('9','10','11','12') then split_part(c.name,'/',1)
+         when split_part(c.name,'/',2) in ('9','10','11','12') then split_part(c.name,'/',2)
+         when c.name in ('9','10','11','12') then c.name
+         else null
+       end is not null
+  ),
+  department_cells as materialized (
+    select distinct btrim(cell.subject) as timetable_subject
+      from active_timetable active
+      join public.timetable_weekly_cells cell on cell.version_id=active.id
+      join public.teachers teacher
+        on teacher.role='teacher'
+       and teacher.name=btrim(coalesce(cell.matched_teacher_name,''))
+      cross join lateral jsonb_array_elements_text(
+        coalesce(cell.class_sections,'[]'::jsonb)
+      ) section(value)
+      join school_classes cls on cls.name=btrim(section.value)
+     where cell.cell_status='teaching'
+       and cell.match_status='matched'
+       and length(btrim(coalesce(cell.subject,'')))>0
+       and nullif(btrim(coalesce(p_category,'')),'') is not null
+       and lower(regexp_replace(btrim(coalesce(teacher.permissions->>'category','')),'\\s+',' ','g'))
+           =lower(regexp_replace(btrim(p_category),'\\s+',' ','g'))
+  ),
+  canonical_subjects as materialized (
+    select coalesce(canonical.name,btrim(d.timetable_subject)) as subject_name
+      from department_cells d
+      left join lateral (
+        select subject.name
+          from academic_performance.academic_subjects subject
+         where subject.is_active=true
+           and (
+             academic_performance.normalize_student_name(subject.name)
+               =academic_performance.normalize_student_name(btrim(d.timetable_subject))
+             or exists (
+               select 1 from unnest(subject.aliases) alias_name(value)
+                where academic_performance.normalize_student_name(alias_name.value)
+                  =academic_performance.normalize_student_name(btrim(d.timetable_subject))
+             )
+           )
+         order by subject.name
+         limit 1
+      ) canonical on true
+  )
+  select coalesce(array_agg(distinct subject_name order by subject_name),'{}'::text[])
+    from canonical_subjects;
 $department_subject_names$;
-
 revoke all on function public.academic_performance_get_department_subject_names(text) from public,anon,authenticated;
 grant execute on function public.academic_performance_get_department_subject_names(text) to service_role;
 
