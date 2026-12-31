@@ -433,7 +433,7 @@ begin
   if v_category='' then
     raise exception 'ACADEMIC_FIRST_TEACHER_SPECIALTY_REQUIRED';
   end if;
-  if regexp_replace(lower(v_category),'\\s+','','g') ~ '(فني|الدعم|إدار|ادار|خدمات|شؤون)' then
+  if regexp_replace(lower(v_category),'\s+','','g') ~ '(فني|الدعم|إدار|ادار|خدمات|شؤون)' then
     raise exception 'ACADEMIC_FIRST_TEACHER_CATEGORY_NOT_ELIGIBLE';
   end if;
 
