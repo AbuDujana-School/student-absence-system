@@ -270,3 +270,13 @@ test("subject merit certificates are sourced from the approved snapshot and reva
  assert.match(ui,/لم يعد الطالب ضمن قائمة المستحقين وفق آخر اعتماد رسمي/);
  assert.match(ui,/لتفوقه في مادة/);
 });
+
+test("academic report PDF, Word and Excel exports enforce the independent print capability",()=>{
+ const ui=readFileSync(new URL("../academic-performance/academic-performance.js",import.meta.url),"utf8");
+ const print=ui.slice(ui.indexOf("function printAcademicReport()"),ui.indexOf("function academicXmlText(",ui.indexOf("function printAcademicReport()")));
+ const word=ui.slice(ui.indexOf("function downloadAcademicWord()"),ui.indexOf("let sheetJsPromise",ui.indexOf("function downloadAcademicWord()")));
+ const excel=ui.slice(ui.indexOf("async function downloadAcademicXlsx()"),ui.indexOf("function populatePlanScopeKeys",ui.indexOf("async function downloadAcademicXlsx()")));
+ assert.match(print,/can_print_reports/);
+ assert.match(word,/can_print_reports/);
+ assert.match(excel,/can_print_reports/);
+});
