@@ -312,26 +312,3 @@ test("subject merit batch PDF revalidates the approval and the exact eligible st
  assert.match(batch,/pdf\.save\(filename\)/);
  assert.match(ui,/لتفوقه في مادة /);
 });
-
-
-test("academic report PDF, Word and Excel exports enforce the independent print capability",()=>{
- const ui=readFileSync(new URL("../academic-performance/academic-performance.js",import.meta.url),"utf8");
- const print=ui.slice(ui.indexOf("function printAcademicReport()"),ui.indexOf("function academicXmlText(",ui.indexOf("function printAcademicReport()")));
- const word=ui.slice(ui.indexOf("function downloadAcademicWord()"),ui.indexOf("let sheetJsPromise",ui.indexOf("function downloadAcademicWord()")));
- const excel=ui.slice(ui.indexOf("async function downloadAcademicXlsx()"),ui.indexOf("function populatePlanScopeKeys",ui.indexOf("async function downloadAcademicXlsx()")));
- assert.match(print,/can_print_reports/);
- assert.match(word,/can_print_reports/);
- assert.match(excel,/can_print_reports/);
-});
-
-test("subject merit batch PDF revalidates the approval and the exact eligible student set",()=>{
- const ui=readFileSync(new URL("../academic-performance/academic-performance.js",import.meta.url),"utf8");
- const batch=ui.slice(ui.indexOf("async function exportSubjectMeritCertificatesPDF()"),ui.indexOf("function renderSubjectCertificate(",ui.indexOf("async function exportSubjectMeritCertificatesPDF()")));
- assert.match(html,/id="exportSubjectCertificatesPDF"/);
- assert.match(batch,/canIssueSubjectCertificates\(\)/);
- assert.equal((batch.match(/academicRequest\("subject_merit_students"/g)||[]).length,2);
- assert.match(batch,/String\(merits\.approval_id\|\|""\)!==context\.approvalId/);
- assert.match(batch,/finalIds\.length!==displayed\.length/);
- assert.match(batch,/pdf\.save\(filename\)/);
- assert.match(ui,/لتفوقه في مادة /);
-});
