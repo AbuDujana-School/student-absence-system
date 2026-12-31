@@ -102,7 +102,8 @@ create or replace function public.academic_performance_get_request_context(
   p_teacher_id bigint,
   p_teacher_name text,
   p_is_general_admin boolean,
-  p_include_archive boolean default false
+  p_include_archive boolean default false,
+  p_include_certificate_scope boolean default false
 ) returns jsonb
 language plpgsql
 stable
@@ -191,16 +192,13 @@ begin
     -- current timetable pairs. A designated first teacher receives the
     -- department-wide certificate pair scope only when the separate certificate
     -- permission is also explicitly granted by the General System Admin.
-    if v_teacher_role='teacher' then
-      if v_first_teacher then
-        v_certificate_scope:=public.academic_performance_get_teacher_subject_read_scope(
-          v_leader_subject_names,v_extra_class_subjects
-        );
-      else
-        v_certificate_scope:=public.academic_performance_get_teacher_read_scope(
-          p_teacher_name,'assigned','{}'::text[]
-        );
-      end if;
+    -- Resolve personal teaching pairs only when the certificate panel or endpoint requests them.
+    -- First-teacher analytics remain department-wide, but certificate issuance remains tied
+    -- to the selected teacher's own current timetable assignments.
+    if p_include_certificate_scope and v_teacher_role='teacher' then
+      v_certificate_scope:=public.academic_performance_get_teacher_read_scope(
+        p_teacher_name,'assigned','{}'::text[]
+      );
     end if;
 
     if v_entry_allowed and v_teacher_role in ('teacher','custom') and v_scope_mode='school_read' and not v_first_teacher then
@@ -264,7 +262,7 @@ begin
     end if;
   end if;
 
-  if v_teacher_role='teacher' and v_scope is not null then
+  if p_include_certificate_scope and v_teacher_role='teacher' and v_scope is not null then
     v_scope:=v_scope||jsonb_build_object(
       'certificate_class_subjects',coalesce(v_certificate_scope->'class_subjects','[]'::jsonb)
     );
@@ -275,8 +273,11 @@ begin
 end;
 $$;
 
-revoke all on function public.academic_performance_get_request_context(bigint,text,boolean,boolean) from public,anon,authenticated;
-grant execute on function public.academic_performance_get_request_context(bigint,text,boolean,boolean) to service_role;
+-- Replace the previous four-argument overload so every caller resolves
+-- to one request-context function with an opt-in certificate-scope flag.
+drop function if exists public.academic_performance_get_request_context(bigint,text,boolean,boolean);
+revoke all on function public.academic_performance_get_request_context(bigint,text,boolean,boolean,boolean) from public,anon,authenticated;
+grant execute on function public.academic_performance_get_request_context(bigint,text,boolean,boolean,boolean) to service_role;
 
 
 
