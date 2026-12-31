@@ -1,7 +1,7 @@
 import { assertEquals } from "jsr:@std/assert@1";
 import {
   canImportAcademicClassSubject,canReadAcademicClass,canReadAcademicClassSubject,canIssueAcademicSubjectCertificateForPair,
-  academicActionDenial,academicStageLabelForClassName,deriveAcademicScope,isCustomReadOnlyAction,isGeneralAdminOnlyAction,
+  academicActionDenial,academicStageLabelForClassName,deriveAcademicOutputCapabilities,deriveAcademicScope,isCustomReadOnlyAction,isGeneralAdminOnlyAction,
   validAcademicYearLabel,validateAccessGrant, type AcademicScope
 } from "./access_policy.ts";
 
