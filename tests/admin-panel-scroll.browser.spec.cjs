@@ -203,3 +203,33 @@ test("retired legacy statistics and generic detail modals stay removed while liv
     "const ADMIN_TAB_PERMISSIONS = ['studstats','behaviorstats'"
   ]) expect(source).toContain(active);
 });
+
+test("reserve report only loads when approached and shares pending reads", async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  await page.setContent('<div id="adminModal"><div id="sec-reports"><div style="height:2400px"></div><section id="reserveDistributionReportPanel" style="height:400px"><input id="reserveDistributionFrom" type="date" value="2026-12-30"><input id="reserveDistributionTo" type="date" value="2026-12-30"><button id="reserveDistributionLoadBtn">عرض التقرير</button><div id="reserveDistributionReportSummary"></div><div id="reserveDistributionReportResults"></div></section></div></div>');
+  const report=source.slice(source.indexOf('const reserveDistributionReportStates'),source.indexOf('const COMPREHENSIVE_REPORT_GRADE_LABELS'));
+  await page.addScriptTag({content:`
+    const activeUser={permissions:{}},appAuthSession={token:'synthetic'};
+    const canAccessReport=()=>true,readAppAuthToken=()=>null,isAdminRecordsCenterScopedAccess=()=>false;
+    const adminReportHostElement=id=>document.getElementById(id),getOmanLocalDate=()=>'2026-12-30';
+    const escapeHtml=value=>String(value??''),showToast=()=>{};
+    window.printSchoolwideReserveDistributionReport=pages=>window.printPages=pages;
+    window.calls=0;
+    const appAuthRequest=()=>new Promise(resolve=>{window.calls++;window.resolveReport=resolve;});
+    ${report}
+  `});
+  await page.evaluate(()=>{for(let i=0;i<20;i++)scheduleReserveDistributionReport();});
+  await expect(page.locator('#reserveDistributionReportResults')).toContainText('سيتم تحميل التقرير');
+  expect(await page.evaluate(()=>window.calls)).toBe(0);
+  await page.locator('#reserveDistributionReportPanel').scrollIntoViewIfNeeded();
+  await expect.poll(()=>page.evaluate(()=>window.calls)).toBe(1);
+  await page.evaluate(()=>{for(let i=0;i<20;i++)void loadSubstitutionDistributionReport();});
+  expect(await page.evaluate(()=>window.calls)).toBe(1);
+  await page.evaluate(()=>window.resolveReport({archive:[{assignmentDate:'2026-12-30',absentTeacherName:'Synthetic teacher',absentTeacherDepartment:'Synthetic department',substituteTeacherName:'Synthetic substitute',period:2,className:'9/1',subject:'Synthetic subject'}]}));
+  await expect.poll(()=>page.evaluate(()=>getReserveDistributionReportRows().length)).toBe(1);
+  await expect(page.locator('#reserveDistributionReportResults')).toContainText('Synthetic teacher');
+  await page.evaluate(()=>printSubstitutionDistributionReport());
+  expect(await page.evaluate(()=>window.printPages[0].groups[0].rows[0].className)).toBe('9/1');
+  await page.evaluate(()=>{document.getElementById('reserveDistributionTo').value='2026-12-31';window.printPages=null;printSubstitutionDistributionReport();});
+  expect(await page.evaluate(()=>window.printPages)).toBe(null);
+});

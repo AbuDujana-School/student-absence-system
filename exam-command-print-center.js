@@ -5019,7 +5019,13 @@
           panel.hidden=true; render(message || 'تم تعديل نسخة الطباعة.');
         });
       }
-      popup.setTimeout(function(){var first=form.querySelector('input,select,button');if(first&&!panel.hidden)first.focus();},0);
+      // Initial focus runs after the caller has populated the form. Never let
+      // that delayed callback steal focus from an active edit (or an old dialog).
+      popup.setTimeout(function focusSignatureDialog(){
+        if (panel.hidden || !panel.contains(form) || form.contains(doc.activeElement)) return;
+        var first=form.querySelector('input,select,button');
+        if (first) first.focus();
+      },0);
       return {form:form,actions:actions,input:input,select:select,done:done,fail:function(message){error.textContent=message;error.hidden=false;return false;}};
     }
     function headers(sheet) {
