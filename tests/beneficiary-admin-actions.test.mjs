@@ -266,6 +266,14 @@ test("academic reports, topper reading, topper printing, subject certificates an
  const academicNavigation=readFileSync(new URL("../academic-performance/academic-performance.js",import.meta.url),"utf8");
  assert.match(academicNavigation,/href===\"#academicSubjectCertificatePanel\"&&!canSubjectCertificates/);
  assert.match(academicPermissionMigration,/academic_assessment_get_subject_merits/);
+ const departmentSubjectsFunction=academicPermissionMigration.slice(
+  academicPermissionMigration.indexOf("create or replace function public.academic_performance_get_department_subject_names"),
+  academicPermissionMigration.indexOf("revoke all on function public.academic_performance_get_department_subject_names")
+ );
+ assert.match(departmentSubjectsFunction,/with active_timetable as materialized/);
+ assert.match(departmentSubjectsFunction,/matched_teacher_name/);
+ assert.match(departmentSubjectsFunction,/cell\.match_status='matched'/);
+ assert.doesNotMatch(departmentSubjectsFunction,/academic_performance_get_teacher_read_scope/);
  assert.match(academicPermissionMigration,/not_approved/);
  assert.match(academicPermissionMigration,/subject_not_ready/);
  assert.match(academicPermissionMigration,/v_certificate_scope:=public\.academic_performance_get_teacher_read_scope/);
