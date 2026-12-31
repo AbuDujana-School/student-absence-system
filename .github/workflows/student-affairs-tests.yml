@@ -136,6 +136,17 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/activity_monitor_ledger.sql
       - name: Verify official notice period date handling
         run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/notice_period_validation.sql
+      - name: Recreate pre-fix public school table access in isolated PostgreSQL
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          DROP POLICY IF EXISTS public_all_teachers ON public.teachers;
+          DROP POLICY IF EXISTS public_all_settings ON public.school_settings;
+          DROP POLICY IF EXISTS "Enable all for duty_reports" ON public.duty_reports;
+          CREATE POLICY public_all_teachers ON public.teachers FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
+          CREATE POLICY public_all_settings ON public.school_settings FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
+          CREATE POLICY "Enable all for duty_reports" ON public.duty_reports FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
+          GRANT ALL PRIVILEGES ON public.teachers, public.school_settings, public.duty_reports TO PUBLIC, anon, authenticated;
+          SQL
       - name: Apply public school credential-table access lockdown in isolated PostgreSQL
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101090000_lock_public_school_credential_tables.sql
       - name: Verify direct browser-role access is revoked and sample rows are preserved
