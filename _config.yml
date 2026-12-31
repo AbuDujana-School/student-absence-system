@@ -1,5 +1,18 @@
 # Internal source artifacts stay in Git, but are excluded from public Pages output.
+include:
+  - .htaccess
+  - _redirects
 exclude:
+  - vendor/ruby/
+  - vendor/gems/
+  - vendor/cache/
+  - vendor/bundle/
+  - node_modules/
+  - Gemfile.lock
+  - Gemfile
+  - gemfiles/
+  - .jekyll-cache/
+  - .sass-cache/
   - admin-login-diagnostics.html
   - backups/
   - supabase/
