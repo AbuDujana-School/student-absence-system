@@ -225,6 +225,7 @@ test("beneficiary UI assigns the first teacher with one click from the existing 
  assert.match(save,/other\.permissions = demoted/);
  assert.ok(save.indexOf("await appAuthRequest") < save.indexOf("other.permissions = demoted"));
  assert.match(edge,/requestedFirstTeacher/);
+ assert.match(edge,/requestedAcademicEntry/);
  assert.match(edge,/academic_performance_get_department_subject_names/);
  assert.match(academicPermissionMigration,/teachers_academic_first_teacher_specialty_guard/);
  assert.match(academicPermissionMigration,/teachers_one_academic_first_teacher_per_specialty_uidx/);
