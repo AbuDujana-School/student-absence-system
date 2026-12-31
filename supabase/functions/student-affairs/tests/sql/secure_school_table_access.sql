@@ -1,5 +1,3 @@
-\\set ON_ERROR_STOP on
-
 DO $$
 DECLARE
   table_name text;
