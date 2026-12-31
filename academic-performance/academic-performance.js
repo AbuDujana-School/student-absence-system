@@ -353,7 +353,7 @@ function applyLiveBootstrap(data){
  if(subjectPair){
   const prior=subjectPair.value;
   subjectPair.replaceChildren(option("اختر الشعبة والمادة",""));
-  const pairs=Array.isArray(data?.scope?.class_subjects)?data.scope.class_subjects:[];
+  const pairs=Array.isArray(data?.scope?.certificate_class_subjects)?data.scope.certificate_class_subjects:(Array.isArray(data?.scope?.class_subjects)?data.scope.class_subjects:[]);
   for(const pair of pairs){
    const parts=String(pair).split("\u001f"),cls=parts[0]||"",subject=parts[1]||"";
    if(cls&&subject)subjectPair.append(option(cls+" — "+subject,pair));
