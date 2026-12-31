@@ -10614,21 +10614,9 @@ async function saveSystemDataToCloud(options = {}) {
         if (u) rows.push({ name: u.name, pin_hash: u.pin_hash, pin_salt: u.pin_salt, role: 'custom', permissions: u.permissions || {} });
       }
       if (rows.length) {
-        // Preserve the two permissions managed by Student Affairs using only
-        // the authenticated teacher-metadata gateway; never read teachers via REST.
-        const serverTeachers = await fetchAllPaginated('teachers', 'name,permissions');
-        const serverPermissionsByName = new Map((serverTeachers || []).map(row => [row.name, row.permissions || {}]));
-        if (!canReadTeacherDirectory(activeUser)) {
-          const editsOutsideOwnAccount = rows.some(row => row.name !== activeUser?.name);
-          const ownRowMissing = rows.some(row => row.name === activeUser?.name && !serverPermissionsByName.has(row.name));
-          if (editsOutsideOwnAccount || ownRowMissing) {
-            throw new Error('تعذر التحقق من صلاحيات المعلمين عبر الجلسة؛ بقيت التعديلات محلية ولم يُرفع أي تغيير للحسابات.');
-          }
-        }
-        for (const row of rows) {
-          const serverPermissions = serverPermissionsByName.get(row.name);
-          if (serverPermissions) row.permissions = saMergeServerManagedTeacherPermissions(row.permissions, serverPermissions);
-        }
+        // Teacher records are synchronized only through the authenticated
+        // beneficiary handlers or the own-account PIN handler. Never fall back
+        // to the public PostgREST role for credential or permission material.
         await robustUpsert('teachers', rows, 'name', 100);
       }
       clearSyncedDirtyKeys('teachers', teacherKeys, syncSnapshotDb);
@@ -10662,11 +10650,8 @@ async function saveSystemDataToCloud(options = {}) {
     }
 
     if (syncDirty.admin_pin) {
-      if (syncSnapshotDb.adminPin?.hash) {
-        const { error } = await sb.from('school_settings').upsert({
-          key: 'admin_pin', value: { hash: syncSnapshotDb.adminPin.hash, salt: syncSnapshotDb.adminPin.salt }
-        }, { onConflict: 'key' });
-        if (error) throw new Error('admin_pin: ' + error.message);
+      if (syncSnapshotDb.adminPin?.hash && syncSnapshotDb.adminPin?.salt) {
+        await secureAdminPinWrite(syncSnapshotDb.adminPin);
       }
       clearSyncedDirtyFlag('admin_pin', syncSnapshotDb);
     }
