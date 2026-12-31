@@ -2165,7 +2165,7 @@ function fitTextFont(ctx, text, baseSize, minSize, maxWidth, fontBuilder) {
   while (size > minSize && ctx.measureText(text).width > maxWidth) { size -= 2; ctx.font = fontBuilder(size); }
   return size;
 }
-function drawCertificateToCanvas(stu, rankLabel, dateText) {
+function drawCertificateToCanvas(stu, rankLabel, dateText, awardPrefix='وذلك لحصوله على') {
   const W=1654,H=2339,canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;
   const ctx=canvas.getContext('2d');ctx.textBaseline='middle';
   const bg=ctx.createLinearGradient(0,0,W,H);bg.addColorStop(0,'#FFFDF8');bg.addColorStop(.55,'#FAF3E6');bg.addColorStop(1,'#F1E4CF');ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
@@ -2192,10 +2192,12 @@ function drawCertificateToCanvas(stu, rankLabel, dateText) {
   ctx.fillStyle='#4D3014';fitTextFont(ctx,stu.name,76,42,W*.72,sz=>`800 ${sz}px "Tajawal", "IBM Plex Sans Arabic", sans-serif`);ctx.fillText(stu.name,W/2,sy(618));
   const cleanClass=stu.classLabel.startsWith('الصف')?`المقيد بال${stu.classLabel.slice(2)}`:`المقيد بالصف ${stu.classLabel}`;
   ctx.fillStyle='#6D4C29';ctx.font='700 39px "Tajawal", "IBM Plex Sans Arabic", sans-serif';ctx.fillText(cleanClass,W/2,sy(684));
-  const prefixTxt='وذلك لحصوله على';ctx.font='700 39px "Tajawal", "IBM Plex Sans Arabic", sans-serif';const preW=ctx.measureText(prefixTxt).width;
-  const pillFontSz=fitTextFont(ctx,rankLabel,40,26,W*.42,sz=>`800 ${sz}px "Tajawal", "IBM Plex Sans Arabic", sans-serif`),badgeTextW=ctx.measureText(rankLabel).width;
-  const pillW=badgeTextW+78,pillH=68,gap=22,totalRowW=preW+gap+pillW,rowRight=W/2+totalRowW/2,rowY=sy(742);
-  ctx.fillStyle='#6D4C29';ctx.font='700 39px "Tajawal", "IBM Plex Sans Arabic", sans-serif';ctx.textAlign='right';ctx.fillText(prefixTxt,rowRight,rowY);
+  const prefixTxt=String(awardPrefix||'وذلك لحصوله على');
+  const prefixFontSz=fitTextFont(ctx,prefixTxt,39,25,W*.58,sz=>`700 ${sz}px "Tajawal", "IBM Plex Sans Arabic", sans-serif`);
+  ctx.font=`700 ${prefixFontSz}px "Tajawal", "IBM Plex Sans Arabic", sans-serif`;const preW=ctx.measureText(prefixTxt).width;
+  const pillFontSz=fitTextFont(ctx,rankLabel,40,26,W*.34,sz=>`800 ${sz}px "Tajawal", "IBM Plex Sans Arabic", sans-serif`),badgeTextW=ctx.measureText(rankLabel).width;
+  const pillW=Math.min(badgeTextW+78,W*.36),pillH=68,gap=18,totalRowW=preW+gap+pillW,rowRight=W/2+totalRowW/2,rowY=sy(742);
+  ctx.fillStyle='#6D4C29';ctx.font=`700 ${prefixFontSz}px "Tajawal", "IBM Plex Sans Arabic", sans-serif`;ctx.textAlign='right';ctx.fillText(prefixTxt,rowRight,rowY);
   const pillX=rowRight-preW-gap-pillW,pillY=rowY-pillH/2,r=pillH/2,pillGrad=ctx.createLinearGradient(pillX,pillY,pillX+pillW,pillY+pillH);
   pillGrad.addColorStop(0,'#0D6B57');pillGrad.addColorStop(1,'#094D3E');ctx.fillStyle=pillGrad;ctx.strokeStyle='#C49A4A';ctx.lineWidth=3.2;ctx.beginPath();
   ctx.moveTo(pillX+r,pillY);ctx.lineTo(pillX+pillW-r,pillY);ctx.arc(pillX+pillW-r,pillY+r,r,-Math.PI/2,Math.PI/2);ctx.lineTo(pillX+r,pillY+pillH);ctx.arc(pillX+r,pillY+r,r,Math.PI/2,-Math.PI/2);ctx.closePath();ctx.fill();ctx.stroke();
@@ -2350,7 +2352,7 @@ async function loadSubjectMeritCandidates(){
  const requestId=++subjectMeritSequence,button=$("loadSubjectMeritStudents");
  const contextKey=[periodId,className,subjectName].join("|");
  button.disabled=true;$("subjectCertificateStatus").textContent="جارٍ التحقق من اعتماد النتائج واستخراج الطلاب الحاصلين على أعلى تقدير…";
- $("subjectMeritChooser").hidden=true;subjectMeritRows.clear();
+ $("subjectMeritChooser").hidden=true;subjectMeritRows.clear();$("exportSubjectCertificatesPDF").disabled=true;
  try{
   const {merits}=await academicRequest("subject_merit_students",{period_id:periodId,class_name:className,subject_name:subjectName});
   if(requestId!==subjectMeritSequence||contextKey!==[$("subjectCertificatePeriod").value,...String($("subjectCertificatePair").value||"").split("\u001f")].join("|"))return;
@@ -2372,6 +2374,7 @@ async function loadSubjectMeritCandidates(){
   }
   $("subjectMeritChooser").hidden=false;
   $("previewSubjectCertificate").disabled=true;
+  $("exportSubjectCertificatesPDF").disabled=rows.length===0;
   $("subjectCertificateStatus").textContent=rows.length
    ?"عدد الطلاب المؤهلين للحصول على أعلى تقدير في "+subjectName+": "+count(rows.length)+". اختر الطالب لمعاينة شهادته."
    :"اكتمل الاعتماد، لكن لا يوجد طالب حاصل على أعلى تقدير رسمي في هذه المادة ضمن الشعبة المحددة.";
@@ -2381,6 +2384,90 @@ async function loadSubjectMeritCandidates(){
   if(requestId===subjectMeritSequence)button.disabled=false;
  }
 }
+
+async function exportSubjectMeritCertificatesPDF(){
+ if(!canIssueSubjectCertificates()||!currentSubjectMeritContext)throw new Error("لا تملك صلاحية إصدار شهادات المادة.");
+ const context={...currentSubjectMeritContext};
+ const displayed=[...subjectMeritRows.keys()].sort((a,b)=>Number(a)-Number(b));
+ if(!displayed.length){$("subjectCertificateStatus").textContent="لا توجد أسماء مستحقة لتنزيل شهاداتها.";return;}
+ if(displayed.length>200){$("subjectCertificateStatus").textContent="عدد الشهادات يتجاوز الحد الآمن في دفعة واحدة (200). أعد تحديد النطاق أو اطبع الشهادات فرادى.";return;}
+ const button=$("exportSubjectCertificatesPDF"),label=button?.textContent;
+ if(button)button.disabled=true;
+ $("subjectCertificateStatus").textContent="جارٍ إعادة التحقق من اعتماد الشعبة والطلاب قبل إنشاء ملف الشهادات…";
+ try{
+  const {merits}=await academicRequest("subject_merit_students",{
+   period_id:context.periodId,class_name:context.className,subject_name:context.subjectName
+  });
+  if(merits?.status!=="ready"||String(merits.approval_id||"")!==context.approvalId)
+   throw new Error("تغير اعتماد نتائج المادة أو انتهت صلاحيته. أعد تحميل قائمة الطلاب قبل التصدير.");
+  const freshRows=(Array.isArray(merits.students)?merits.students:[])
+   .map(row=>({...row,student_id:String(row.student_id||"")}))
+   .filter(row=>row.student_id&&row.student_name)
+   .sort((a,b)=>Number(a.student_id)-Number(b.student_id));
+  const freshIds=freshRows.map(row=>row.student_id);
+  if(freshIds.length!==displayed.length||freshIds.some((id,index)=>id!==displayed[index]))
+   throw new Error("تغيرت قائمة الطلاب المستحقين عن القائمة المعروضة. أعد تحميل النتائج قبل التصدير.");
+  const jsPDF=await loadJsPdf();
+  if(document.fonts?.ready)await document.fonts.ready;
+  if(document.fonts?.load)await Promise.allSettled([
+   document.fonts.load('700 88px "Amiri"'),
+   document.fonts.load('800 76px "Tajawal"'),
+   document.fonts.load('600 36px "IBM Plex Sans Arabic"')
+  ]);
+  const pdf=new jsPDF({orientation:"portrait",unit:"mm",format:"a4",compress:true});
+  const printDate=state.printDateISO?"تحريراً في "+formatIsoDateAr(state.printDateISO):"";
+  const principal=state.certConfig.principal;
+  for(let index=0;index<freshRows.length;index++){
+   const row=freshRows[index];
+   const grade=Number(gradeNumberForClassName(context.className));
+   $("subjectCertificateStatus").textContent="إنشاء شهادة "+count(index+1)+" من "+count(freshRows.length)+" — "+row.student_name;
+   const student={
+    name:String(row.student_name),
+    classLabel:"الصف "+gradeLabel(grade)+" — "+certificateClassLabel(context.className,grade)
+   };
+   let canvas;
+   try{
+    state.certConfig.principal=principal||" ";
+    canvas=drawCertificateToCanvas(
+     student,String(row.grade_label||merits.top_grade_label),printDate,
+     "لتفوقه في مادة "+context.subjectName+" وحصوله على تقدير"
+    );
+   }finally{state.certConfig.principal=principal;}
+   const image=canvas.toDataURL("image/jpeg",0.94);
+   if(index)pdf.addPage("a4","portrait");
+   pdf.addImage(image,"JPEG",0,0,210,297,undefined,"FAST");
+   canvas.width=0;canvas.height=0;
+  }
+  const freshAgain=await academicRequest("subject_merit_students",{
+   period_id:context.periodId,class_name:context.className,subject_name:context.subjectName
+  });
+  if(freshAgain?.merits?.status!=="ready"||
+     String(freshAgain.merits.approval_id||"")!==context.approvalId)
+   throw new Error("تغير الاعتماد أثناء إنشاء ملف الشهادات. أعد التحميل قبل تنزيل الملف.");
+  const finalIds=(Array.isArray(freshAgain.merits.students)?freshAgain.merits.students:[])
+   .map(row=>String(row.student_id||"")).filter(Boolean).sort((a,b)=>Number(a)-Number(b));
+  if(finalIds.length!==displayed.length||finalIds.some((id,index)=>id!==displayed[index]))
+   throw new Error("تغيرت قائمة المستحقين أثناء إنشاء الملف. أعد تحميل النتائج.");
+  const safeSubject=context.subjectName.replace(/[\\/:*?"<>|]/g,"-").replace(/\s+/g,"_").slice(0,60);
+  const safeClass=context.className.replace(/[\\/:*?"<>|]/g,"-");
+  const filename="شهادات_تفوق_"+safeSubject+"_"+safeClass+".pdf";
+  const pages=pdf.internal.getNumberOfPages();
+  pdf.save(filename);
+  state.printArchive.unshift({
+   printed_at:new Date().toISOString(),count:freshRows.length,
+   scope:"شهادات مادة "+context.subjectName+" — الشعبة "+context.className,
+   file_name:filename
+  });
+  state.printArchive=state.printArchive.slice(0,40);saveState();renderPrintArchive();
+  $("subjectCertificateStatus").textContent="اكتمل ملف شهادات "+count(freshRows.length)+" طالباً ("+count(pages)+" صفحة). تم التحقق من الاعتماد قبل التنزيل.";
+ }catch(error){
+  $("subjectCertificateStatus").textContent=error?.message||"تعذر إنشاء ملف شهادات المادة.";
+ }finally{
+  if(button)button.textContent=label||"تنزيل شهادات جميع الطلاب PDF";
+  if(button)button.disabled=subjectMeritRows.size===0;
+ }
+}
+
 function renderSubjectCertificate(row){
  if(!row||!currentSubjectMeritContext)throw new Error("اختر طالباً مستحقاً من القائمة.");
  currentCertificateMode="subject";currentCertificateStudentId=String(row.student_id);
@@ -3427,6 +3514,7 @@ $("subjectCertificatePeriod")?.addEventListener("change",()=>clearSubjectMerits(
 $("subjectCertificatePair")?.addEventListener("change",()=>clearSubjectMerits("تغيرت الشعبة أو المادة؛ حمّل الطلاب المستحقين من جديد."));
 $("subjectMeritStudent")?.addEventListener("change",()=>{$("previewSubjectCertificate").disabled=!subjectMeritRows.has(String($("subjectMeritStudent").value||""));});
 $("previewSubjectCertificate")?.addEventListener("click",previewSubjectMeritCertificate);
+$("exportSubjectCertificatesPDF")?.addEventListener("click",()=>void exportSubjectMeritCertificatesPDF());
 $("subjectMeritSearch")?.addEventListener("input",()=>{const q=$("subjectMeritSearch").value.trim().toLocaleLowerCase("ar");for(const item of $("subjectMeritStudent").options){item.hidden=Boolean(q)&&!item.textContent.toLocaleLowerCase("ar").includes(q);}});
 
 $("closeTopperCertificate")?.addEventListener("click",closeTopperCertificate);
