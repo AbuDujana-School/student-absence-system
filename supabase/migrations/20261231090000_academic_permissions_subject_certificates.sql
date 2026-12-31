@@ -260,8 +260,9 @@ as $$
 declare
   v_category text;
   v_subjects text[];
-  v_existing jsonb;
-  v_existing_overrides jsonb;
+  v_old public.teachers%rowtype;
+  v_old_permissions jsonb;
+  v_old_overrides jsonb;
 begin
   if new.role<>'teacher' then
     if coalesce((new.permissions->>'academicPerformanceFirstTeacher')::boolean,false)
@@ -285,48 +286,37 @@ begin
 
   -- Serialize assignments by specialty. A later selection transfers the title
   -- and returns the previous teacher to their ordinary timetable scope.
-  perform pg_advisory_xact_lock(hashtextextended(lower(regexp_replace(v_category,'\s+',' ','g')),0));
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended(lower(regexp_replace(v_category,'\s+',' ','g')),0)
+  );
 
   v_subjects:=public.academic_performance_get_department_subject_names(v_category);
   if coalesce(cardinality(v_subjects),0)=0 then
     raise exception 'ACADEMIC_FIRST_TEACHER_NO_TIMETABLE_SUBJECT';
   end if;
 
-  update public.teachers t
-     set permissions=(
-       select case
-         when jsonb_typeof(v_existing_overrides)='object' then
-           jsonb_set(v_existing,'{additionalAdminOverrides}',v_existing_overrides,true)
-         else v_existing
-       end
-       from (
-         select
-           jsonb_set(
-             jsonb_set(coalesce(t.permissions,'{}'::jsonb),
-               '{academicPerformanceFirstTeacher}','false'::jsonb,true),
-             '{academicPerformanceScope}','"assigned"'::jsonb,true
-           ) as base_permissions,
-           case
-             when jsonb_typeof(t.permissions->'additionalAdminOverrides')='object' then
-               jsonb_set(
-                 jsonb_set(t.permissions->'additionalAdminOverrides',
-                   '{academicPerformanceFirstTeacher}','false'::jsonb,true),
-                 '{academicPerformanceScope}','"assigned"'::jsonb,true
-               )
-             else null
-           end as ignored
-       ) prior
-       cross join lateral (select prior.base_permissions as p) b
-       cross join lateral (select prior.ignored as o) c
-       cross join lateral (select b.p as v_existing,c.o as v_existing_overrides) values_row
-     )
-   where t.role='teacher' and t.id<>new.id
-     and lower(regexp_replace(btrim(coalesce(t.permissions->>'category','')),'\s+',' ','g'))
-       =lower(regexp_replace(v_category,'\s+',' ','g'))
-     and (
-       coalesce((t.permissions->>'academicPerformanceFirstTeacher')::boolean,false)
-       or coalesce((t.permissions->'additionalAdminOverrides'->>'academicPerformanceFirstTeacher')::boolean,false)
-     );
+  for v_old in
+    select t.* from public.teachers t
+     where t.role='teacher' and t.id<>new.id
+       and lower(regexp_replace(btrim(coalesce(t.permissions->>'category','')),'\s+',' ','g'))
+         =lower(regexp_replace(v_category,'\s+',' ','g'))
+       and (
+         coalesce((t.permissions->>'academicPerformanceFirstTeacher')::boolean,false)
+         or coalesce((t.permissions->'additionalAdminOverrides'->>'academicPerformanceFirstTeacher')::boolean,false)
+       )
+     for update
+  loop
+    v_old_permissions:=coalesce(v_old.permissions,'{}'::jsonb);
+    v_old_permissions:=jsonb_set(v_old_permissions,'{academicPerformanceFirstTeacher}','false'::jsonb,true);
+    v_old_permissions:=jsonb_set(v_old_permissions,'{academicPerformanceScope}','"assigned"'::jsonb,true);
+    if jsonb_typeof(v_old_permissions->'additionalAdminOverrides')='object' then
+      v_old_overrides:=v_old_permissions->'additionalAdminOverrides';
+      v_old_overrides:=jsonb_set(v_old_overrides,'{academicPerformanceFirstTeacher}','false'::jsonb,true);
+      v_old_overrides:=jsonb_set(v_old_overrides,'{academicPerformanceScope}','"assigned"'::jsonb,true);
+      v_old_permissions:=jsonb_set(v_old_permissions,'{additionalAdminOverrides}',v_old_overrides,true);
+    end if;
+    update public.teachers set permissions=v_old_permissions where id=v_old.id;
+  end loop;
 
   return new;
 end;
@@ -334,8 +324,10 @@ $$;
 
 drop trigger if exists teachers_academic_first_teacher_specialty_guard on public.teachers;
 create trigger teachers_academic_first_teacher_specialty_guard
-before insert or update of permissions,role on public.teachers
+before insert or update on public.teachers
 for each row execute function public.enforce_one_academic_first_teacher_per_specialty();
+
+revoke all on function public.enforce_one_academic_first_teacher_per_specialty() from public,anon,authenticated;
 
 create unique index if not exists teachers_one_academic_first_teacher_per_specialty_uidx
   on public.teachers (
