@@ -61,7 +61,7 @@ jobs:
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/timetable_test
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Run timetable import SQL integration test in isolated PostgreSQL
         run: |
           if ! command -v psql >/dev/null 2>&1; then
@@ -132,7 +132,7 @@ jobs:
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/functions/timetable-management/tests/sql/substitution_single_update_reason_atomic.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/functions/timetable-management/tests/sql/substitution_cumulative_effort_points.sql
       - name: Set up Deno
-        uses: denoland/setup-deno@v2
+        uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb # v2.0.3
         with:
           deno-version: v2.x
       - name: Type-check timetable management
