@@ -125,6 +125,8 @@ async function openIsolatedApp(page) {
 test("analytics screen renders only the selected synthetic class", async ({ page }) => {
   const traffic = await openIsolatedApp(page);
   const analyticsDebug = await page.evaluate(async () => {
+    activeUser = {type:"teacher",name:"Synthetic QA teacher"};
+    saSession = {token:"synthetic-qa-session"};
     saReportPermissions = {
       role: "admin", can_read_attendance: true, can_view_analytics: true,
       allowed_attendance_classes: ["QA_ONLY_CLASS"],
@@ -140,7 +142,7 @@ test("analytics screen renders only the selected synthetic class", async ({ page
     if (allStatuses) allStatuses.checked = true;
     document.getElementById("saFrom").value = "2026-11-18";
     document.getElementById("saTo").value = "2026-11-20";
-    await saLoadAnalytics();
+    await Promise.all(Array.from({length:20},()=>saLoadAnalytics()));
     return {
       domain: saDomain,
       permission: saReportPermissions?.can_view_analytics,
@@ -152,6 +154,7 @@ test("analytics screen renders only the selected synthetic class", async ({ page
   });
   const call = traffic.functionCalls.find((item) => item.report_mode === "analytics");
   expect(call, "Analytics request missing; browser state: " + JSON.stringify(analyticsDebug) + "; observed calls: " + JSON.stringify(traffic.functionCalls)).toBeTruthy();
+  expect(traffic.functionCalls.filter(item=>item.report_mode==="analytics")).toHaveLength(1);
   expect(call.attendance_classes).toEqual(["QA_ONLY_CLASS"]);
   expect(call.behavior_classes).toEqual([]);
   expect(call.from).toBe("2026-11-18");
