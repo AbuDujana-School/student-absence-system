@@ -15,6 +15,7 @@ test("Gitleaks summary emits file metadata only and never prints match or secret
       Commit: "0123456789abcdef",
       StartLine: 42,
       EndLine: 42,
+      Fingerprint: "0123456789abcdef0123456789abcdef",
       Match: "THIS-MUST-NEVER-APPEAR",
       Secret: "THIS-MUST-NEVER-APPEAR-EITHER",
       Author: "not-needed@example.invalid",
@@ -27,6 +28,7 @@ test("Gitleaks summary emits file metadata only and never prints match or secret
     assert.match(result.stdout, /generic-api-key/);
     assert.match(result.stdout, /backups\/old-config\.js/);
     assert.match(result.stdout, /"start_line": 42/);
+    assert.match(result.stdout, /0123456789abcdef0123456789abcdef/);
     assert.doesNotMatch(result.stdout, /THIS-MUST-NEVER-APPEAR/);
     assert.doesNotMatch(result.stdout, /not-needed@example\.invalid/);
     assert.doesNotMatch(result.stdout, /do not print this message/);
