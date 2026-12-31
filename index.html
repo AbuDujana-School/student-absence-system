@@ -10723,7 +10723,7 @@ async function checkExistingSession() {
         const currentToken = appAuthSession?.token || readAppAuthToken();
         if (currentToken === appToken) clearAppAuthSession();
       } else {
-        console.warn("Secure application session unavailable; checking the existing compatible session.");
+        console.warn("Secure application session unavailable; browser-only sessions are not restored.");
       }
     } finally {
       clearTimeout(timeout);
