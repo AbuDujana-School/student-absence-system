@@ -176,7 +176,7 @@ begin
       from (select value from jsonb_array_elements_text(v_overrides->'academicPerformanceLeaderSubjects') limit 80) subjects;
     end if;
 
-    if v_entry_allowed and v_teacher_role in ('teacher','custom') and v_scope_mode='school_read' then
+    if v_entry_allowed and v_teacher_role in ('teacher','custom') and v_scope_mode='school_read' and not v_first_teacher then
       v_grant:=jsonb_build_object(
         'teacher_id',p_teacher_id,'teacher_name_snapshot',p_teacher_name,'can_view',true,
         'can_import',false,'can_approve',false,'is_subject_leader',false,'is_supervisor',false,
@@ -383,7 +383,9 @@ begin
   v_first_teacher:=coalesce((new.permissions->>'academicPerformanceFirstTeacher')::boolean,false)
     or coalesce((new.permissions->'additionalAdminOverrides'->>'academicPerformanceFirstTeacher')::boolean,false);
   v_schoolwide:=coalesce((new.permissions->>'academicPerformanceSchoolwide')::boolean,false)
-    or coalesce((new.permissions->'additionalAdminOverrides'->>'academicPerformanceSchoolwide')::boolean,false);
+    or coalesce((new.permissions->'additionalAdminOverrides'->>'academicPerformanceSchoolwide')::boolean,false)
+    or new.permissions->>'academicPerformanceScope'='school_read'
+    or new.permissions->'additionalAdminOverrides'->>'academicPerformanceScope'='school_read';
   if (v_first_teacher or v_schoolwide)
      and not (
        coalesce((new.permissions->>'academicPerformance')::boolean,false)
