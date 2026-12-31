@@ -122,6 +122,7 @@ declare
   v_leader_subject_names text[] := '{}'::text[];
   v_category text := '';
   v_first_teacher boolean := false;
+  v_schoolwide boolean := false;
 begin
   if coalesce(p_is_general_admin,false) then
     v_scope:=public.academic_performance_get_timetable_scope(null,p_teacher_name,true,false,'{}'::text[]);
@@ -165,6 +166,15 @@ begin
     v_category:=btrim(coalesce(v_teacher_permissions->>'category',''));
     v_first_teacher:=coalesce((v_teacher_permissions->>'academicPerformanceFirstTeacher')::boolean,false)
       or coalesce((v_overrides->>'academicPerformanceFirstTeacher')::boolean,false);
+    v_schoolwide:=coalesce((v_teacher_permissions->>'academicPerformanceSchoolwide')::boolean,false)
+      or coalesce((v_overrides->>'academicPerformanceSchoolwide')::boolean,false)
+      or v_teacher_permissions->>'academicPerformanceScope'='school_read'
+      or v_overrides->>'academicPerformanceScope'='school_read';
+    if v_first_teacher then
+      v_scope_mode:='subject_wide';
+    elsif v_schoolwide then
+      v_scope_mode:='school_read';
+    end if;
     if v_first_teacher and v_teacher_role='teacher' then
       v_leader_subject_names:=public.academic_performance_get_department_subject_names(v_category);
     elsif jsonb_typeof(v_teacher_permissions->'academicPerformanceLeaderSubjects')='array' then
