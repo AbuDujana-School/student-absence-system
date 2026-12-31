@@ -15047,6 +15047,19 @@ async function saveTeacherPermissions() {
     if (canManageReportPermissions()) {
       REPORT_PERMISSION_KEYS.forEach(key => { overrides[key] = nextPermissions[key] === true; });
     }
+    if (!isGeneralAdminUser(activeUser)) {
+      const currentOverrides = t.permissions?.additionalAdminOverrides &&
+        typeof t.permissions.additionalAdminOverrides === 'object' ? t.permissions.additionalAdminOverrides : {};
+      [
+        'academicPerformance','academicPerformanceScope','academicPerformanceExtraScopes',
+        'academicPerformanceFirstTeacher','academicPerformanceSchoolwide',
+        'academicPerformanceReportsPrint','academicPerformanceGradeToppers',
+        'academicPerformanceGradeToppersPrint','academicPerformanceSubjectCertificates'
+      ].forEach(key => {
+        if (Object.prototype.hasOwnProperty.call(currentOverrides,key)) overrides[key]=currentOverrides[key];
+        else delete overrides[key];
+      });
+    }
     nextPermissions.additionalAdminOverrides = overrides;
   } else {
     nextPermissions.adminRecords = document.getElementById('perm_p_adminRecords').checked;
