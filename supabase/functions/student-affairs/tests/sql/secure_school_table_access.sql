@@ -18,11 +18,24 @@ BEGIN
       OR has_table_privilege('anon', table_oid, 'INSERT')
       OR has_table_privilege('anon', table_oid, 'UPDATE')
       OR has_table_privilege('anon', table_oid, 'DELETE')
+      OR has_table_privilege('anon', table_oid, 'TRUNCATE')
+      OR has_table_privilege('anon', table_oid, 'REFERENCES')
+      OR has_table_privilege('anon', table_oid, 'TRIGGER')
       OR has_table_privilege('authenticated', table_oid, 'SELECT')
       OR has_table_privilege('authenticated', table_oid, 'INSERT')
       OR has_table_privilege('authenticated', table_oid, 'UPDATE')
-      OR has_table_privilege('authenticated', table_oid, 'DELETE') THEN
-      RAISE EXCEPTION 'anon/authenticated still hold direct privileges on public.%', table_name;
+      OR has_table_privilege('authenticated', table_oid, 'DELETE')
+      OR has_table_privilege('authenticated', table_oid, 'TRUNCATE')
+      OR has_table_privilege('authenticated', table_oid, 'REFERENCES')
+      OR has_table_privilege('authenticated', table_oid, 'TRIGGER')
+      OR EXISTS (
+        SELECT 1
+        FROM pg_class c
+        CROSS JOIN LATERAL aclexplode(COALESCE(c.relacl, acldefault('r', c.relowner))) AS acl
+        WHERE c.oid = table_oid AND acl.grantee = 0
+          AND acl.privilege_type IN ('SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER')
+      ) THEN
+      RAISE EXCEPTION 'anon/authenticated/PUBLIC still hold direct privileges on public.%', table_name;
     END IF;
     IF has_table_privilege('service_role', table_oid, 'SELECT') IS DISTINCT FROM true
       OR has_table_privilege('service_role', table_oid, 'INSERT') IS DISTINCT FROM true
