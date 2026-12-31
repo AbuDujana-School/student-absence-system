@@ -19,6 +19,7 @@ import { offlineCredentialReadScope, type AppDataPrincipal, type AppDataScope } 
 import { handleAppDataGatewayRead } from "./app_data_gateway_handler.ts";
 import { handleAppDataGatewayDelta } from "./app_data_gateway_delta.ts";
 import { handleAppDataGatewayWrite } from "./app_data_gateway_write.ts";
+import { handleOwnTeacherPinWrite, handleAdminPinWrite, handleDutyReportWrite } from "./secure_school_writes.ts";
 import { resolveAppDataScope } from "./app_data_gateway_resolver.ts";
 import { canAccessReportPermission, hasAdminRecordsCenterAccess } from "../_shared/report_access_policy.ts";
 import { isAdminStudentAffairsAccessEnabled } from "./admin_student_affairs_access_policy.ts";
@@ -1279,6 +1280,33 @@ async function handle(req: Request) {
     catch (error) {
       console.error("App data gateway write failed:", error);
       return reply(500, { error: "تعذر حفظ البيانات المطلوبة حالياً." });
+    }
+  }
+  if (body?.action === "app_own_teacher_pin_write" ||
+      body?.action === "app_admin_pin_write" ||
+      body?.action === "app_duty_report_write") {
+    try {
+      const writeDependencies = {
+        db,
+        headers: cors,
+        readSession: async (authorization: string | null) => {
+          const session = await readAuthorizedAppSession(authorization);
+          return session ? { principal: session.principal } : null;
+        },
+        currentPrincipal: async (type: string, name: string) =>
+          await currentAppPrincipal(type, name) as AppDataPrincipal | null,
+      };
+      if (body.action === "app_own_teacher_pin_write") {
+        return await handleOwnTeacherPinWrite(req, body, writeDependencies);
+      }
+      if (body.action === "app_admin_pin_write") {
+        return await handleAdminPinWrite(req, body, writeDependencies);
+      }
+      return await handleDutyReportWrite(req, body, writeDependencies);
+    } catch (error) {
+      const action = String(body?.action || "unknown");
+      console.error("Secure school table write failed:", { action, message: error instanceof Error ? error.message : "unknown" });
+      return reply(500, { error: "تعذر حفظ سجل المدرسة بأمان حالياً؛ بقيت التغييرات المحلية محفوظة." });
     }
   }
   if (body?.action === "admin_save_student_roster") {
