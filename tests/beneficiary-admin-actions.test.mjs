@@ -262,6 +262,7 @@ test("academic reports, topper reading, topper printing, subject certificates an
  assert.match(academicEdge,/can_print_reports:deriveAcademicOutputCapabilities/);
  assert.match(academicEdge,/can_print_grade_toppers:deriveAcademicOutputCapabilities/);
  assert.match(academicEdge,/can_issue_subject_certificates:deriveAcademicOutputCapabilities/);
+ assert.match(academicUi,/href===\"#academicSubjectCertificatePanel\"&&!canSubjectCertificates/);
  assert.match(academicPermissionMigration,/academic_assessment_get_subject_merits/);
  assert.match(academicPermissionMigration,/not_approved/);
  assert.match(academicPermissionMigration,/subject_not_ready/);
