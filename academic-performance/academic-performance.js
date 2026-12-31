@@ -2026,7 +2026,7 @@ function setupTopperScope(data){
  if([...select.options].some(o=>o.value===previous))select.value=previous;
 }
 const topperRowsById=new Map(),selectedTopperIds=new Set();
-let topperSelectionMode="manual",currentCertificateStudentId=null,jsPdfPromise=null;
+let topperSelectionMode="manual",currentCertificateStudentId=null,currentCertificateMode="topper",currentSubjectMeritContext=null,subjectMeritRows=new Map(),subjectMeritSequence=0,jsPdfPromise=null;
 function clearGradeToppers(){
  topperContextEpoch++;
  currentGradeToppers=null;gradeToppersOffset=0;topperRowsById.clear();selectedTopperIds.clear();topperSelectionMode="manual";currentCertificateStudentId=null;
@@ -2225,6 +2225,9 @@ function certificateClassLabel(value,grade){
  return raw.replace(/[\/／]/g,"\\");
 }
 function renderCertificate(detail,row){
+ currentCertificateMode="topper";
+ const awardIntro=$("certAwardIntro");if(awardIntro)awardIntro.textContent="وذلك لحصوله على";
+ $("printTopperCertificate").hidden=!canPrintGradeToppers();$("exportCurrentCertificatePDF").hidden=!canPrintGradeToppers();
  const grade=Number($("topperGrade").value),rank=rankWord(row.originalRank)+($("topperClass")?.value?" على مستوى الشعبة":""),certificateClass=certificateClassLabel(detail.class_name,grade);
  $("cName").textContent=String(detail.student_name);
  const line=$("cGrade");line.replaceChildren(document.createTextNode("المقيد بالصف "+gradeLabel(grade)+" — الشعبة "));
@@ -2321,19 +2324,127 @@ function renderPrintArchive(){
   left.append(strong);row.append(left,right);list.append(row);
  }
 }
+
+function subjectMeritMessage(status){
+ if(status==="not_approved")return "لا توجد موافقة رسمية سارية لهذه الشعبة في الفترة المحددة. لا يمكن إصدار شهادة قبل الاعتماد.";
+ if(status==="subject_not_ready")return "المادة غير مكتملة أو بها تعارض أو لم يُحدد نمط تقييمها؛ لم تُعرض أسماء الطلاب.";
+ if(status==="grading_scale_unavailable")return "لم يُعتمد معيار تقدير رسمي صالح لهذه المادة والشعبة؛ لا يمكن تحديد الطلاب الأعلى تقديراً.";
+ return "تعذر التحقق من استحقاق الطلاب.";
+}
+function clearSubjectMerits(message=""){
+ subjectMeritSequence++;subjectMeritRows.clear();currentSubjectMeritContext=null;
+ $("subjectMeritChooser").hidden=true;
+ $("subjectMeritStudent").replaceChildren(option("اختر الطالب المستحق",""));
+ $("previewSubjectCertificate").disabled=true;
+ $("subjectCertificateStatus").textContent=message;
+ if(currentCertificateMode==="subject")$("topperCertificate").hidden=true;
+}
+async function loadSubjectMeritCandidates(){
+ if(!canIssueSubjectCertificates())return;
+ const periodId=$("subjectCertificatePeriod").value,pair=$("subjectCertificatePair").value;
+ const parts=String(pair||"").split("\u001f"),className=parts[0]||"",subjectName=parts[1]||"";
+ if(!periodId||!className||!subjectName){clearSubjectMerits("حدد الفترة الدراسية والشعبة والمادة أولاً.");return;}
+ const requestId=++subjectMeritSequence,button=$("loadSubjectMeritStudents");
+ const contextKey=[periodId,className,subjectName].join("|");
+ button.disabled=true;$("subjectCertificateStatus").textContent="جارٍ التحقق من اعتماد النتائج واستخراج الطلاب الحاصلين على أعلى تقدير…";
+ $("subjectMeritChooser").hidden=true;subjectMeritRows.clear();
+ try{
+  const {merits}=await academicRequest("subject_merit_students",{period_id:periodId,class_name:className,subject_name:subjectName});
+  if(requestId!==subjectMeritSequence||contextKey!==[$("subjectCertificatePeriod").value,...String($("subjectCertificatePair").value||"").split("\u001f")].join("|"))return;
+  if(merits?.status!=="ready"){
+   $("subjectCertificateStatus").textContent=subjectMeritMessage(merits?.status);
+   return;
+  }
+  const rows=Array.isArray(merits.students)?merits.students:[];
+  for(const row of rows){
+   const id=String(row.student_id||"");
+   if(id&&row.student_name)subjectMeritRows.set(id,{...row,class_name:className,subject_name:subjectName,grade_label:row.grade_label||merits.top_grade_label});
+  }
+  currentSubjectMeritContext={periodId,className,subjectName,approvalId:String(merits.approval_id||""),topGradeLabel:String(merits.top_grade_label||"")};
+  const select=$("subjectMeritStudent");
+  select.replaceChildren(option("اختر الطالب المستحق",""));
+  for(const row of subjectMeritRows.values()){
+   const label=String(row.student_name)+" — "+String(row.grade_label||merits.top_grade_label);
+   select.append(option(label,String(row.student_id)));
+  }
+  $("subjectMeritChooser").hidden=false;
+  $("previewSubjectCertificate").disabled=true;
+  $("subjectCertificateStatus").textContent=rows.length
+   ?"عدد الطلاب المؤهلين للحصول على أعلى تقدير في "+subjectName+": "+count(rows.length)+". اختر الطالب لمعاينة شهادته."
+   :"اكتمل الاعتماد، لكن لا يوجد طالب حاصل على أعلى تقدير رسمي في هذه المادة ضمن الشعبة المحددة.";
+ }catch(error){
+  if(requestId===subjectMeritSequence)$("subjectCertificateStatus").textContent=error?.message||"تعذر تحميل الطلاب المستحقين.";
+ }finally{
+  if(requestId===subjectMeritSequence)button.disabled=false;
+ }
+}
+function renderSubjectCertificate(row){
+ if(!row||!currentSubjectMeritContext)throw new Error("اختر طالباً مستحقاً من القائمة.");
+ currentCertificateMode="subject";currentCertificateStudentId=String(row.student_id);
+ $("cName").textContent=String(row.student_name);
+ const grade=Number(gradeNumberForClassName(row.class_name));
+ const line=$("cGrade");line.replaceChildren(document.createTextNode("المقيد بالصف "+gradeLabel(grade)+" — الشعبة "));
+ const classCode=document.createElement("bdi");classCode.dir="ltr";classCode.textContent=certificateClassLabel(row.class_name,grade);line.append(classCode);
+ $("certAwardIntro").textContent="لتفوقه في مادة "+row.subject_name+" وحصوله على تقدير";
+ $("cRank").textContent=String(row.grade_label||currentSubjectMeritContext.topGradeLabel);
+ $("cMedRank").textContent=String(row.grade_label||currentSubjectMeritContext.topGradeLabel);
+ $("certMinistryTxt").textContent=state.certConfig.ministry;
+ $("certSchoolTxt").textContent=state.certConfig.school;
+ $("certPrincipalTxt").textContent=state.certConfig.principal;
+ $("certificatePeriodLabel").textContent=$("subjectCertificatePeriod").selectedOptions?.[0]?.textContent||"الفترة المحددة";
+ const date=state.printDateISO?"تحريراً في "+formatIsoDateAr(state.printDateISO):"";
+ $("cDate").textContent=date;$("cDate").hidden=!date;
+ $("certificateRank").textContent=String(row.grade_label||currentSubjectMeritContext.topGradeLabel);
+ $("certificateStudentName").textContent=String(row.student_name);
+ $("certificateClassName").textContent="الصف "+gradeLabel(grade)+" — "+row.class_name;
+ $("certificateTotalScore").textContent="—";$("certificateMaxScore").textContent="100";$("certificatePercentage").textContent="—";
+ $("certificateFootnote").textContent="تم التحقق من التفوق وفق أعلى تقدير في نتائج المادة المعتمدة للشعبة.";
+ $("certificateSubjects").replaceChildren();
+ $("printTopperCertificate").hidden=false;
+ $("exportCurrentCertificatePDF").hidden=true;
+ $("topperCertificate").hidden=false;
+ $("topperCertificate").scrollIntoView({behavior:"smooth",block:"center"});
+}
+function previewSubjectMeritCertificate(){
+ if(!canIssueSubjectCertificates())return;
+ const row=subjectMeritRows.get(String($("subjectMeritStudent").value||""));
+ if(!row){$("previewSubjectCertificate").disabled=true;return;}
+ try{renderSubjectCertificate(row);}
+ catch(error){$("subjectCertificateStatus").textContent=error?.message||"تعذرت معاينة الشهادة.";}
+}
+
 async function printTopperCertificate(){
  if($("topperCertificate").hidden||currentCertificateStudentId==null)return;
  const id=currentCertificateStudentId;
  try{
-  const detail=await getVerifiedTopperDetail(Number(id));
+  if(currentCertificateMode==="subject"){
+   if(!canIssueSubjectCertificates()||!currentSubjectMeritContext)throw new Error("لا تملك صلاحية إصدار شهادات المادة.");
+   const ctx=currentSubjectMeritContext;
+   const {merits}=await academicRequest("subject_merit_students",{period_id:ctx.periodId,class_name:ctx.className,subject_name:ctx.subjectName});
+   if(merits?.status!=="ready"||String(merits.approval_id||"")!==ctx.approvalId)
+    throw new Error("تغير اعتماد نتائج المادة أو انتهت صلاحيته. أعد تحميل قائمة الطلاب قبل الطباعة.");
+   const row=(merits.students||[]).find(item=>String(item.student_id)===String(id));
+   if(!row)throw new Error("لم يعد الطالب ضمن قائمة المستحقين وفق آخر اعتماد رسمي.");
+   renderSubjectCertificate({...row,class_name:ctx.className,subject_name:ctx.subjectName,grade_label:row.grade_label||merits.top_grade_label});
+  }else{
+   if(!canPrintGradeToppers())throw new Error("لا تملك صلاحية طباعة شهادات أوائل المدرسة.");
+   const detail=await getVerifiedTopperDetail(Number(id));
+   if(currentCertificateStudentId!==id||$("topperCertificate").hidden)return;
+   renderCertificate(detail,topperRowsById.get(String(id)));
+  }
   if(currentCertificateStudentId!==id||$("topperCertificate").hidden)return;
-  renderCertificate(detail,topperRowsById.get(String(id)));
   document.body.classList.add("ap-print-toppers");window.print();
- }catch(error){$("gradeToppersStatus").textContent=error?.message||"تعذر التحقق من الشهادة قبل الطباعة.";$("topperCertificate").hidden=true;}
+ }catch(error){
+  const target=currentCertificateMode==="subject"?$("subjectCertificateStatus"):$("gradeToppersStatus");
+  target.textContent=error?.message||"تعذر التحقق من الشهادة قبل الطباعة.";
+  $("topperCertificate").hidden=true;
+ }
 }
 function closeTopperCertificate(){
  $("topperCertificate").hidden=true;
- $("gradeToppersResults").scrollIntoView({behavior:"smooth",block:"start"});
+ if(currentCertificateMode==="subject")$("academicSubjectCertificatePanel").scrollIntoView({behavior:"smooth",block:"start"});
+ else $("gradeToppersResults").scrollIntoView({behavior:"smooth",block:"start"});
+ currentCertificateMode="topper";
 }
 window.addEventListener("afterprint",()=>document.body.classList.remove("ap-print-toppers"));
 
@@ -3308,6 +3419,13 @@ $("loadMoreGradeToppers")?.addEventListener("click",()=>void loadGradeToppers(tr
 $("topperGrade")?.addEventListener("change",()=>{setupTopperScope(liveBootstrap);clearGradeToppers();});
 $("topperClass")?.addEventListener("change",clearGradeToppers);
 $("printTopperCertificate")?.addEventListener("click",printTopperCertificate);
+$("loadSubjectMeritStudents")?.addEventListener("click",()=>void loadSubjectMeritCandidates());
+$("subjectCertificatePeriod")?.addEventListener("change",()=>clearSubjectMerits("تغيرت الفترة؛ حمّل الطلاب المستحقين من جديد."));
+$("subjectCertificatePair")?.addEventListener("change",()=>clearSubjectMerits("تغيرت الشعبة أو المادة؛ حمّل الطلاب المستحقين من جديد."));
+$("subjectMeritStudent")?.addEventListener("change",()=>{$("previewSubjectCertificate").disabled=!subjectMeritRows.has(String($("subjectMeritStudent").value||""));});
+$("previewSubjectCertificate")?.addEventListener("click",previewSubjectMeritCertificate);
+$("subjectMeritSearch")?.addEventListener("input",()=>{const q=$("subjectMeritSearch").value.trim().toLocaleLowerCase("ar");for(const item of $("subjectMeritStudent").options){item.hidden=Boolean(q)&&!item.textContent.toLocaleLowerCase("ar").includes(q);}});
+
 $("closeTopperCertificate")?.addEventListener("click",closeTopperCertificate);
 $("loadPeriodComparison")?.addEventListener("click",()=>void loadPeriodComparison(true));
 $("planScopeType")?.addEventListener("change",populatePlanScopeKeys);
