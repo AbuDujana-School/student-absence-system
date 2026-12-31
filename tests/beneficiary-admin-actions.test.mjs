@@ -309,6 +309,15 @@ test("subject merit certificates are sourced from the approved snapshot and reva
  assert.match(canvas,/#B63836/);
  assert.match(canvas,/#FFFDF5/);
  assert.match(canvas,/#0B785B/);
+ assert.match(canvas,/strokeRect\(sx\(24\),sy\(24\),sx\(746\),sy\(1074\)\)/);
+ assert.match(canvas,/fillRect\(sx\(78\),sy\(572\),sx\(638\),sy\(92\)\)/);
+ assert.match(canvas,/#102B40/);
+ assert.match(canvas,/#145746/);
+ assert.match(canvas,/rgba\(13,107,86,0\.36\)/);
+ const topperBatch=ui.slice(ui.indexOf("async function exportTopperCertificatesPDF"),ui.indexOf("async function exportSubjectMeritCertificatesPDF"));
+ const subjectBatch=ui.slice(ui.indexOf("async function exportSubjectMeritCertificatesPDF"),ui.indexOf("function renderSubjectCertificate"));
+ assert.match(topperBatch,/الشعبة \"\+certificateClassLabel\(detail\.class_name/);
+ assert.match(subjectBatch,/الشعبة \"\+certificateClassLabel\(context\.className/);
 });
 
 test("academic report PDF, Word and Excel exports enforce the independent print capability",()=>{
