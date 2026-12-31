@@ -1,0 +1,100 @@
+/* Screen-only navigation. Leave the A4 rules and print windows untouched. */
+:root { --exam-four-ready: 1; }
+@media screen {
+  body.exam-four-enabled {
+    --ef-surface: #10253b;
+    --ef-ink: #f0f7ff;
+    --ef-border: #345168;
+    --ef-muted: #b3ccd8;
+    --ef-accent: #79e8c7;
+  }
+  body.exam-four-enabled.theme-light {
+    --ef-surface: #fff;
+    --ef-ink: #112b44;
+    --ef-border: #cedde3;
+    --ef-muted: #426176;
+    --ef-accent: #056650;
+  }
+  .exam-four-enabled header.exam-command-header .exam-four {
+    display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px;
+    width:calc(100% - 32px); max-width:1248px; padding:5px; margin:0 auto 8px;
+    background:var(--ef-surface); border:1px solid var(--ef-border); border-radius:17px;
+    box-shadow:0 4px 14px #0b192c0a;
+  }
+  body.exam-four-enabled header.exam-command-header .exam-four > button:is(.nav-tab,#btn-print-menu) {
+    align-items:center; justify-content:center; gap:10px; padding:9px 4px!important;
+    min-height:46px; border:0!important; border-radius:12px!important; cursor:pointer;
+    font:800 15px/1.45 system-ui,sans-serif!important; min-width:0!important;
+    color:var(--ef-muted)!important; background:transparent!important;
+    box-shadow:none!important; transform:none!important; white-space:nowrap;
+  }
+  .exam-four > button:not(.hidden) { display:flex!important }
+  .exam-four > button.hidden { display:none!important }
+  .exam-four svg { width:21px!important; height:21px!important; stroke:currentColor; fill:none;
+    stroke-width:1.8; stroke-linejoin:round; stroke-linecap:round; flex:none!important }
+  body.exam-four-enabled header.exam-command-header .exam-four > button:is(.nav-tab,#btn-print-menu):hover {
+    background:#0795741a!important; color:var(--ef-accent)!important;
+  }
+  body.exam-four-enabled header.exam-command-header .exam-four > button:is(.nav-tab,#btn-print-menu)[aria-current] {
+    color:white!important; background:linear-gradient(105deg,#064e3b,#087761)!important;
+    box-shadow:inset 0 -3px #e6bb58!important;
+  }
+  .exam-four [aria-current] svg { color:#ffe4a0 }
+  .exam-four-enabled :is(.exam-four,.ef-guide,.exam-day) :focus-visible {
+    outline:3px solid #d69017!important; outline-offset:2px;
+  }
+  .exam-day,.ef-guide {
+    background:var(--ef-surface); border:1px solid var(--ef-border); border-radius:18px;
+    box-shadow:0 6px 20px #0b192c09; padding:18px; color:var(--ef-ink);
+    font:650 14px/1.7 system-ui,sans-serif; text-align:right; margin-bottom:16px;
+  }
+  .ef-heading,.ef-actions,.ef-guide {display:flex; align-items:center; flex-wrap:wrap; gap:12px}
+  .ef-heading {justify-content:space-between}
+  .exam-day h2,.ef-guide h2 {font-size:18px; font-weight:850; margin:0}
+  .ef-version,.ef-guide p {color:var(--ef-muted);font-size:13px}
+  .ef-guide p {flex:1 1 260px}
+  .ef-actions {margin:12px 0; align-items:end; gap:8px}
+  .ef-actions label {display:grid; gap:4px; flex:1 1 185px; font-size:12px; min-width:0}
+  .exam-day :is(button,select), .ef-guide button {
+    padding:9px 15px!important; cursor:pointer; min-height:44px; font:700 14px/1.5 system-ui,sans-serif!important;
+    color:var(--ef-ink)!important; border:1px solid var(--ef-border)!important;
+    background:var(--ef-surface)!important; border-radius:11px!important; min-width:0; max-width:100%;
+  }
+  .exam-day #ef-daily,.ef-guide button {background:#075e4b!important;color:white!important}
+  .exam-day button:hover,.ef-guide button:hover {box-shadow:0 0 0 2px #19b78f80}
+  .exam-day button:disabled,.ef-guide button:disabled {opacity:.55;cursor:not-allowed}
+  .exam-day summary {cursor:pointer;color:var(--ef-accent);padding:10px 0 0;border-top:1px solid var(--ef-border)}
+  .ef-rooms {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:8px}
+  .ef-rooms button {text-align:right;overflow-wrap:anywhere}
+  @media(max-width:760px) {
+    body.exam-four-enabled header.exam-command-header {
+      position:static!important; backdrop-filter:none!important; -webkit-backdrop-filter:none!important;
+      transform:none!important; overflow:visible!important;
+    }
+    body.exam-four-enabled header.exam-command-header .exam-four {
+      position:fixed; z-index:32; bottom:0; left:0; right:0; width:100%; margin:0;
+      border-radius:16px 16px 0 0; padding-bottom:calc(6px + env(safe-area-inset-bottom));
+      box-shadow:0 -5px 22px #0618291a;
+    }
+    body.exam-four-enabled header.exam-command-header .exam-four > button:is(.nav-tab,#btn-print-menu) {
+      flex-direction:column; font-size:12px!important; min-height:56px; padding:6px 1px!important; gap:4px;
+    }
+    .exam-four-enabled > main {padding-bottom:calc(96px + env(safe-area-inset-bottom))!important}
+    /* The old header.no-print nav selector fixes every nav to the bottom on phones.
+       Only the primary destinations belong in that strip. */
+    body.exam-four-enabled header.no-print.exam-command-header nav.exam-command-tabs {
+      position:static!important; inset:auto!important; z-index:auto!important;
+      display:flex!important; flex-wrap:wrap!important; width:100%!important; max-width:100%;
+    }
+    body.exam-four-enabled header.no-print.exam-command-header nav.exam-four {
+      display:grid!important; position:fixed!important; inset-inline:0!important; bottom:0!important;
+      width:100%!important; z-index:45!important; background:var(--ef-surface)!important;
+      padding:5px 5px calc(6px + env(safe-area-inset-bottom))!important;
+    }
+    .exam-day,.ef-guide {padding:13px}
+    .ef-actions label {flex-basis:100%}
+    .ef-actions button {flex:1 1 auto; padding:9px!important}
+    .ef-actions #ef-daily {flex-basis:100%}
+    .ef-heading {gap:3px}
+  }
+}

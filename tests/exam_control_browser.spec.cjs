@@ -29134,3 +29134,66 @@ test("reserve report projection retains active periods and external names withou
   await download.saveAs(test.info().outputPath("comprehensive-reserve-multipage.pdf"));
   await popup.close();
 });
+
+test("four sections preserve the admin controls, date and official state across mobile and desktop", async ({page}) => {
+  page.setDefaultTimeout(7000);
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  const calls = await openExam(page, {role:"admin", url:APP_URL+"?mode=admin",
+    workspaceMode:false, payload:buildDutySwapFixture()});
+  await expectExamBootComplete(page);
+  const nav = page.locator(".exam-four");
+  await expect(nav.locator("button")).toHaveText(["اليوم","التجهيز","التوزيع","الطباعة"]);
+  const before = await page.evaluate(() => JSON.stringify([state.assignments,state.examSchedule,state.teachers,state.distributionVersion]));
+  for (const width of [390,1280]) {
+    await page.setViewportSize({width,height:850});
+    await expect(nav).toBeVisible();
+    expect(await nav.evaluate(n => [...n.children].every(b => {
+      const r=b.getBoundingClientRect();
+      return r.left >= 0 && r.right <= innerWidth+1 && r.height >= 44;
+    }))).toBe(true);
+    // The legacy mobile nav used to occupy the same bottom inset as the new one.
+    await expect.poll(() => nav.evaluate(n => [...n.children].every(button => {
+      const r = button.getBoundingClientRect();
+      return button.contains(document.elementFromPoint(r.left+r.width/2, r.top+r.height/2));
+    }))).toBe(true);
+    await nav.locator('[data-tab="schedule"]').click();
+    await expect(page.locator("#tab-schedule")).toBeVisible();
+    await nav.locator('[data-tab="results"]').click();
+    await expect(page.locator("#tab-results .ef-guide")).toBeVisible();
+    await nav.locator('[data-tab="home"]').click();
+    await expect(page.locator(".exam-day")).toBeVisible();
+  }
+  await page.locator("#ef-day").selectOption("2026/12/21");
+  await page.locator(".exam-day summary").click();
+  await expect(page.locator(".ef-rooms button")).toHaveCount(1);
+  for (const [key,prefix,close] of [["reserve","erm","btn-exam-reserve-close"],["floor","fm","btn-floor-monitor-close"]]) {
+    await page.locator("#ef-"+key).click();
+    await expect(page.locator("#"+prefix+"-date")).toHaveValue("2026/12/21");
+    await page.locator("#"+close).click();
+  }
+  await nav.locator("#btn-print-menu").click();
+  await expect(page.locator("#official-print-center-controls")).toBeVisible();
+  await page.locator("#btn-close-print-center").click();
+  await expect(nav.locator('[aria-current="page"]')).toHaveText("اليوم");
+  expect(await page.evaluate(() => JSON.stringify([state.assignments,state.examSchedule,state.teachers,state.distributionVersion]))).toBe(before);
+  expect(calls.filter(c => c.action?.startsWith("save_"))).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test("four sections do not expose general admin actions to a delegated manager", async ({page}) => {
+  await openExam(page,{role:"teacher",canManage:true,workspaceMode:false,
+    url:APP_URL+"?mode=admin",payload:buildDutySwapFixture()});
+  await expectExamBootComplete(page);
+  await expect(page.locator(".exam-four")).toBeVisible();
+  await expect(page.locator("#ef-reserve,#ef-floor,#ef-special,#tab-results .ef-guide button")).toHaveCount(0);
+  await expect(page.locator("#nav-exam-security")).toBeHidden();
+  await expect(page.locator("#nav-exam-grading-release")).toBeHidden();
+});
+
+test("four sections leave the read-only viewer untouched", async ({page}) => {
+  await openExam(page,{role:"teacher",workspaceMode:false,url:APP_URL+"?mode=viewer",payload:buildDutySwapFixture()});
+  await expectExamBootComplete(page);
+  await expect(page.locator("#exam-viewer-root")).toBeVisible();
+  await expect(page.locator(".exam-four,.exam-day")).toHaveCount(0);
+});
