@@ -42,6 +42,11 @@ test("additional administrators retain their existing dashboard by default but c
   assert.match(html, /dashboard: nextPermissions\.dashboard/);
 });
 
+test("additional administrators receive academic entry only from explicit per-account grant", () => {
+  const policy = section(additionalAdminPolicy, "const ADDITIONAL_ADMIN_PERMISSION_DEFAULTS", "/** Apply explicit");
+  assert.match(policy, /academicPerformance: false/);
+  assert.match(additionalAdminPolicy, /else if \(typeof overrides\[key\] === "boolean"\) result\[key\] = overrides\[key\] as boolean/);
+});
 test("Student Affairs role assignments keep their own attendance and behavior scopes inside the records center", () => {
   assert.match(studentAffairs, /preserveAssignedStudentAffairsScope = adminRecordsCenterAccess && p\.permissions\?\.studentAffairs === true/);
   assert.match(studentAffairs, /adminRecordsCenterAccess && !preserveAssignedStudentAffairsScope/);
