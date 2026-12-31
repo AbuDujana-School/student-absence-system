@@ -325,6 +325,7 @@ function applyLiveBootstrap(data){
     (href==="#studentHistoryPanel"&&!canView)||(href==="#periodAnalyticsPanel"&&!canView)||
     (href==="#periodComparisonPanel"&&!canView)||
     (href==="#academicToppersPanel"&&(!canView||!canViewToppers))||
+    (href==="#academicSubjectCertificatePanel"&&!canSubjectCertificates)||
     (href==="#academicSubjectsPanel"&&!canManage)||href==="#academicAccessPanel";
   }
  }
