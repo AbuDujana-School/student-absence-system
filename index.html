@@ -5154,20 +5154,35 @@ html.dark #classesGrid.pe-cols-4 .pe-grade-col[data-grade="12"] .pe-class-name,h
         <input type="checkbox" id="perm_p_academicPerformance" class="mt-1 w-5 h-5 accent-emerald-700">
         <span><b class="block text-xs font-black text-slate-900 dark:text-white">التحصيل الدراسي وتحليل الأداء المدرسي</b><small class="mt-1 block text-[11px] leading-5 text-slate-600 dark:text-slate-300">منح حق الدخول للاطلاع وفق النطاق المحدد أدناه. رفع ملفات Excel وتعديل النتائج واعتمادها وإدارة إعدادات المنظومة مخصصة لمدير النظام العام فقط.</small></span>
       </label>
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-white/80 dark:bg-slate-900/60 p-3">
-        <label for="perm_p_academicPerformanceScope" class="text-xs font-bold text-slate-800 dark:text-slate-100">نطاق الاطلاع</label>
-        <select id="perm_p_academicPerformanceScope" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-white p-2.5 text-xs font-bold">
+      <div class="rounded-xl border border-emerald-200 dark:border-emerald-800 bg-white/80 dark:bg-slate-900/60 p-3 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <b class="text-xs font-black text-slate-800 dark:text-slate-100">نطاق الدخول</b>
+          <span id="permTeacherSpecialty" class="text-[10px] font-bold text-emerald-800 dark:text-emerald-200">التخصص: —</span>
+        </div>
+        <label class="flex items-start gap-2 rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/20 p-3 text-xs font-bold text-slate-800 dark:text-slate-100">
+          <input type="checkbox" id="perm_p_academicPerformanceFirstTeacher" class="mt-0.5 accent-amber-600">
+          <span><b class="block">تعيين هذا المعلم معلماً أول لتخصصه</b><small id="permAcademicFirstTeacherInfo" class="mt-1 block text-[10px] leading-5 font-medium text-slate-600 dark:text-slate-300">يحدد النظام تخصص المعلم تلقائياً ويمنحه جميع شعب مواد التخصص في الصفوف 9–12. عند اختيار معلم أول آخر للتخصص نفسه ينتقل التكليف إليه تلقائياً.</small></span>
+        </label>
+        <label class="flex items-start gap-2 rounded-lg border border-sky-200 dark:border-sky-800 bg-sky-50/70 dark:bg-sky-950/20 p-3 text-xs font-bold text-slate-800 dark:text-slate-100">
+          <input type="checkbox" id="perm_p_academicPerformanceSchoolwide" class="mt-0.5 accent-sky-600">
+          <span><b class="block">الاطلاع على جميع الشعب والمواد</b><small class="mt-1 block text-[10px] leading-5 font-medium text-slate-600 dark:text-slate-300">للمسؤول أو الإداري الذي يحتاج عرض نتائج المدرسة كاملة. اطلاع فقط، ولا يمنح تعديل الدرجات أو اعتمادها.</small></span>
+        </label>
+        <select id="perm_p_academicPerformanceScope" hidden>
           <option value="assigned">صفوفي وموادي حسب الجدول المدرسي</option>
-          <option value="subject_wide">المعلم الأول — جميع شعب مواده في الصفوف 9–12 (اطلاع فقط)</option>
+          <option value="subject_wide">المعلم الأول — تخصصه</option>
           <option value="school_read">جميع الصفوف وجميع المواد — اطلاع فقط</option>
         </select>
-        <small class="sm:col-span-2 text-[10px] leading-5 text-slate-600 dark:text-slate-300">النطاق الشامل يمنح قراءة النتائج والرسوم والتقارير المدرسية فقط. لا يمنح رفعاً أو تعديلاً أو اعتماداً أو إدارة إعدادات التحصيل.</small>
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-white/80 dark:bg-slate-900/60 p-3">
-        <label class="flex items-start gap-2 text-xs font-bold text-slate-800 dark:text-slate-100"><input type="checkbox" id="perm_p_academicPerformanceReportsPrint" class="mt-0.5 accent-emerald-700"> طباعة وتصدير التقارير والإحصائيات</label>
-        <label class="flex items-start gap-2 text-xs font-bold text-slate-800 dark:text-slate-100"><input type="checkbox" id="perm_p_academicPerformanceGradeToppers" class="mt-0.5 accent-emerald-700"> عرض وطباعة أوائل المدرسة (التاسع–الثاني عشر)</label>
-        <label class="sm:col-span-2 flex items-start gap-2 text-xs font-bold text-slate-800 dark:text-slate-100"><input type="checkbox" id="perm_p_academicPerformanceSubjectCertificates" class="mt-0.5 accent-emerald-700"> إصدار شهادات التفوق في المادة للطلاب ضمن نطاق تدريس المعلم فقط</label>
+        <p class="text-[10px] leading-5 text-slate-500 dark:text-slate-400">اترك الخيارين دون تحديد ليظهر للمعلم نطاق شعبه ومواده في الجدول. يمكن أيضاً منح نطاق مخصص من زر «تخصيص متقدم» أدناه.</p>
       </div>
-      <p class="text-[10px] leading-5 text-slate-500 dark:text-slate-400">هذه الأذونات مستقلة عن الاطلاع: يمكن منح الطباعة أو شهادات أوائل المدرسة دون منح الاطلاع على درجات المدرسة كاملة. شهادة المادة لا تظهر إلا للمعلم المخوّل وبنتائج معتمدة.</p>
+      <div class="rounded-xl border border-emerald-200 dark:border-emerald-800 bg-white/80 dark:bg-slate-900/60 p-3 space-y-2">
+        <b class="block text-xs font-black text-slate-800 dark:text-slate-100">صلاحيات العرض والطباعة والشهادات</b>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <label class="flex items-start gap-2 text-xs font-bold text-slate-800 dark:text-slate-100"><input type="checkbox" id="perm_p_academicPerformanceReportsPrint" class="mt-0.5 accent-emerald-700"> طباعة وتصدير التقارير والإحصائيات</label>
+          <label class="flex items-start gap-2 text-xs font-bold text-slate-800 dark:text-slate-100"><input type="checkbox" id="perm_p_academicPerformanceGradeToppers" class="mt-0.5 accent-emerald-700"> الاطلاع على أوائل الصفوف</label>
+          <label class="flex items-start gap-2 text-xs font-bold text-slate-800 dark:text-slate-100"><input type="checkbox" id="perm_p_academicPerformanceGradeToppersPrint" class="mt-0.5 accent-emerald-700"> طباعة شهادات أوائل المدرسة</label>
+          <label class="sm:col-span-2 flex items-start gap-2 text-xs font-bold text-slate-800 dark:text-slate-100"><input type="checkbox" id="perm_p_academicPerformanceSubjectCertificates" class="mt-0.5 accent-emerald-700"> إصدار شهادات التفوق في المادة للطلاب ضمن نطاق تخصص المعلم</label>
+        </div>
+        <p class="text-[10px] leading-5 text-slate-500 dark:text-slate-400">كل صلاحية مستقلة: يمكن السماح بالاطلاع دون الطباعة، أو منح الطباعة مع نطاق قراءة محدد. شهادة المادة لا تصدر إلا من نتائج الشعبة المعتمدة.</p>
       </div>
     </section>
     <section class="rounded-2xl border-2 border-sky-300 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/20 p-4 shadow-sm space-y-3">
