@@ -1556,8 +1556,17 @@ async function handle(req: Request) {
           (permissions.additionalAdminOverrides && typeof permissions.additionalAdminOverrides === "object" &&
            !Array.isArray(permissions.additionalAdminOverrides) &&
            (permissions.additionalAdminOverrides as Record<string, unknown>).academicPerformanceFirstTeacher === true);
-        if (requestedFirstTeacher) {
-          if (role !== "teacher") return reply(400, { error: "تعيين المعلم الأول متاح لحسابات المعلمين فقط." });
+        const requestedSchoolwide = permissions.academicPerformanceSchoolwide === true ||
+          (permissions.additionalAdminOverrides && typeof permissions.additionalAdminOverrides === "object" &&
+           !Array.isArray(permissions.additionalAdminOverrides) &&
+           (permissions.additionalAdminOverrides as Record<string, unknown>).academicPerformanceSchoolwide === true);
+        if (requestedFirstTeacher && requestedSchoolwide) {
+          return reply(400, { error: "اختر نطاق المعلم الأول أو الاطلاع المدرسي الشامل، وليس كليهما معاً." });
+        }
+        if (requestedFirstTeacher && role !== "teacher") {
+          return reply(400, { error: "تعيين المعلم الأول متاح لحسابات المعلمين فقط." });
+        }
+        if (requestedFirstTeacher && isGeneralAdminPrincipal(principal)) {
           const { data: specialtyOwner, error: specialtyOwnerError } = await db.from("teachers")
             .select("permissions").eq("name", name).eq("role", "teacher").maybeSingle();
           if (specialtyOwnerError) throw specialtyOwnerError;
@@ -1565,6 +1574,9 @@ async function handle(req: Request) {
           const category = typeof specialtyOwner.permissions?.category === "string"
             ? specialtyOwner.permissions.category.trim() : "";
           if (!category) return reply(422, { error: "لا يمكن تعيين المعلم الأول قبل تحديد تخصصه في بيانات المعلم." });
+          if (category.includes("فني") || category.includes("إدار")) {
+            return reply(422, { error: "هذا التخصص لا يعتمد نظام المعلم الأول." });
+          }
           const { data: departmentSubjects, error: departmentSubjectsError } = await db.rpc(
             "academic_performance_get_department_subject_names", { p_category: category }
           );
