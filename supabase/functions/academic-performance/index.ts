@@ -1025,6 +1025,8 @@ async function handle(req:Request):Promise<Response>{
    const studentId=body.student_id==null||body.student_id===""?null:Number(body.student_id);
    if(studentId!==null&&(!Number.isSafeInteger(studentId)||studentId<=0))
     return reply(400,{error:"معرّف الطالب غير صالح."});
+    if(studentId!==null&&!outputs.canPrintGradeToppers)
+     return reply(403,{error:"لا تملك صلاحية عرض تفاصيل شهادات أوائل المدرسة."});
    const offset=Number.isSafeInteger(Number(body.offset))?Math.max(0,Number(body.offset)):0;
    const limit=Number.isSafeInteger(Number(body.limit))?Math.min(200,Math.max(1,Number(body.limit))):100;
    const className=body.class_name==null||body.class_name===""?null:String(body.class_name);
