@@ -8,8 +8,6 @@ type SecureWriteDependencies = {
   currentPrincipal(type: string, name: string): Promise<AppDataPrincipal | null>;
 };
 
-const HASH_RE = /^[a-f0-9]{64}$/i;
-const SALT_RE = /^[a-f0-9]{32}$/i;
 const REPORT_STATUSES = new Set(["pending", "absence", "late", "swap", "excused", "dismissed"]);
 const REPORT_COLUMNS = [
   "id", "date_str", "day_num", "period", "class_name", "subject",
@@ -96,77 +94,6 @@ function sameReportIdentity(a: DutyReportRow, b: DutyReportRow): boolean {
     nullable(a.teacher_name) === nullable(b.teacher_name) &&
     a.reported_by === b.reported_by &&
     a.created_at === b.created_at;
-}
-
-/** Own teacher PIN changes may update only the verifier and the one forced-change flag. */
-export async function handleOwnTeacherPinWrite(
-  req: Request,
-  body: unknown,
-  deps: SecureWriteDependencies,
-): Promise<Response> {
-  const session = await deps.readSession(req.headers.get("authorization"));
-  if (!session) return reply(401, { error: "انتهت الجلسة. أعد تسجيل الدخول." }, deps.headers);
-  const principal = await deps.currentPrincipal(session.principal.type, session.principal.name);
-  if (!principal || principal.type !== "teacher" || principal.name !== session.principal.name) {
-    return reply(403, { error: "تغيير رمز الدخول عبر هذا المسار متاح للمعلم المسجل فقط." }, deps.headers);
-  }
-  if (!isRecord(body) || Object.keys(body).some((key) => !["pin_hash", "pin_salt", "must_change_pin"].includes(key)) ||
-      !HASH_RE.test(String(body.pin_hash || "")) ||
-      !SALT_RE.test(String(body.pin_salt || "")) ||
-      typeof body.must_change_pin !== "boolean") {
-    return reply(400, { error: "بيانات رمز الدخول غير صالحة." }, deps.headers);
-  }
-
-  const { data: existing, error: readError } = await deps.db.from("teachers")
-    .select("role,permissions")
-    .eq("name", principal.name)
-    .maybeSingle();
-  if (readError) return reply(500, { error: "تعذر التحقق من سجل حسابك." }, deps.headers);
-  if (!existing || (existing.role || "teacher") !== "teacher") {
-    return reply(404, { error: "لم يتم العثور على سجل المعلم الحالي." }, deps.headers);
-  }
-  const permissions = isRecord(existing.permissions) ? { ...existing.permissions } : {};
-  permissions.mustChangePin = body.must_change_pin;
-  const { data: updated, error: updateError } = await deps.db.from("teachers")
-    .update({
-      pin_hash: String(body.pin_hash).toLowerCase(),
-      pin_salt: String(body.pin_salt).toLowerCase(),
-      permissions,
-      must_change_pin: body.must_change_pin,
-    })
-    .eq("name", principal.name)
-    .eq("role", "teacher")
-    .select("name")
-    .maybeSingle();
-  if (updateError) return reply(500, { error: "تعذر حفظ رمز الدخول. لم يتم تأكيد التحديث." }, deps.headers);
-  if (!updated) return reply(409, { error: "تغير سجل الحساب أثناء الحفظ؛ أعد تسجيل الدخول وحاول مجدداً." }, deps.headers);
-  return reply(200, { ok: true, name: principal.name }, deps.headers);
-}
-
-/** Only the canonical General System Administrator can replace the admin PIN verifier. */
-export async function handleAdminPinWrite(
-  req: Request,
-  body: unknown,
-  deps: SecureWriteDependencies,
-): Promise<Response> {
-  const session = await deps.readSession(req.headers.get("authorization"));
-  if (!session) return reply(401, { error: "انتهت الجلسة. أعد تسجيل الدخول." }, deps.headers);
-  const principal = await deps.currentPrincipal(session.principal.type, session.principal.name);
-  if (!principal || principal.type !== "admin" || principal.adminScope !== "general" ||
-      principal.name !== "مدير النظام العام") {
-    return reply(403, { error: "تحديث رمز مدير النظام العام متاح للحساب العام فقط." }, deps.headers);
-  }
-  if (!isRecord(body) || Object.keys(body).some((key) => !["hash", "salt"].includes(key)) ||
-      !HASH_RE.test(String(body.hash || "")) ||
-      !SALT_RE.test(String(body.salt || ""))) {
-    return reply(400, { error: "بيانات رمز المدير غير صالحة." }, deps.headers);
-  }
-  const { error } = await deps.db.from("school_settings").upsert({
-    key: "admin_pin",
-    value: { hash: String(body.hash).toLowerCase(), salt: String(body.salt).toLowerCase() },
-  }, { onConflict: "key" });
-  if (error) return reply(500, { error: "تعذر حفظ رمز مدير النظام. لم يتم تأكيد التحديث." }, deps.headers);
-  return reply(200, { ok: true }, deps.headers);
 }
 
 /**
