@@ -14918,8 +14918,14 @@ function openPermissionsModal(idx) {
     syncAcademicDepartmentPermission();
   };
   academicPerformanceInput.onchange=syncAcademicScopeSwitches;
-  academicFirstTeacherInput.onchange=()=>{if(academicFirstTeacherInput.checked)academicSchoolwideInput.checked=false;syncAcademicScopeSwitches();};
-  academicSchoolwideInput.onchange=()=>{if(academicSchoolwideInput.checked)academicFirstTeacherInput.checked=false;syncAcademicScopeSwitches();};
+  academicFirstTeacherInput.onchange=()=>{
+    if(academicFirstTeacherInput.checked){academicPerformanceInput.checked=true;academicSchoolwideInput.checked=false;}
+    syncAcademicScopeSwitches();
+  };
+  academicSchoolwideInput.onchange=()=>{
+    if(academicSchoolwideInput.checked){academicPerformanceInput.checked=true;academicFirstTeacherInput.checked=false;}
+    syncAcademicScopeSwitches();
+  };
   const scopeEditorPromise=window.renderAcademicBeneficiaryScopeEditor?.(p,t.name);
   if(scopeEditorPromise&&typeof scopeEditorPromise.then==='function'){
     scopeEditorPromise.then(syncAcademicDepartmentPermission).catch(()=>syncAcademicDepartmentPermission());
