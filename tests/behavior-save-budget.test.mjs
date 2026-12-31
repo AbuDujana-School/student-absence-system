@@ -98,3 +98,44 @@ test('normal status clears behavior notes, orphan notes, and restores them on un
  assert.equal(f.calls.cloud,1);
  assert.deepEqual(copy(f.ctx.db.behaviors[key].records[student]),{types:[],type:'normal',note:''});
 });
+
+function loadBehaviorSessionFixture(record){
+ const makeElement=()=>({className:'',dataset:{},children:[],appendChild(child){this.children.push(child);}});
+ const nodes={
+  behaviorPeriodSelect:{value:'1'},
+  behaviorSessionDateStatus:{},
+  behaviorStudentsListContainer:{innerHTML:'',children:[],appendChild(child){this.children.push(child);}},
+  behaviorStudentsCount:{},
+  undoBehaviorBtn:{disabled:false}
+ };
+ const ctx={
+  SA_BEHAVIOR_TYPES:Object.fromEntries(['eating','talking','tools','chaos','sleeping','homework','other'].map(x=>[x,x])),
+  selectedBehaviorClass:'9/1',
+  activeUser:{name:'Synthetic Teacher'},
+  db:{students:{'9/1':[student]},behaviors:{[key]:{teacher:'Synthetic Teacher',timestamp:'2026-12-31T05:00:00Z',records:{[student]:copy(record)}}}},
+  currentBehaviorRecord:{},behaviorDirty:false,behaviorUndoStack:[],
+  getOmanLocalDate:()=> '2026-12-31',
+  arabicSort:values=>values,
+  escapeHtml:value=>String(value??''),
+  document:{getElementById:id=>nodes[id],createElement:()=>makeElement()},
+  console
+ };
+ vm.createContext(ctx);
+ vm.runInContext(extract('function getBehaviorTypesFromRecord','function setStudentBehaviorType'),ctx);
+ ctx.loadSessionBehavior();
+ return {ctx,nodes};
+}
+test('legacy note-only observations remain visible for teacher review',()=>{
+ const legacy=loadBehaviorSessionFixture({types:[],type:'normal',note:'Legacy note to review'});
+ const legacyNote=legacy.nodes.behaviorStudentsListContainer.children[0].children[1];
+ assert.equal(legacyNote.className.includes('hidden'),false);
+ assert.match(legacyNote.innerHTML,/Legacy note to review/);
+
+ const normal=loadBehaviorSessionFixture({types:[],type:'normal',note:''});
+ const normalNote=normal.nodes.behaviorStudentsListContainer.children[0].children[1];
+ assert.equal(normalNote.className.includes('hidden'),true);
+
+ const other=loadBehaviorSessionFixture({types:['other'],type:'other',note:'Recorded description'});
+ const otherNote=other.nodes.behaviorStudentsListContainer.children[0].children[1];
+ assert.equal(otherNote.className.includes('hidden'),false);
+});
