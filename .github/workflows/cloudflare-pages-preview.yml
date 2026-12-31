@@ -32,7 +32,7 @@ jobs:
       PAGES_PROJECT_NAME: abu-dujana-school-preview
     steps:
       - name: Checkout development branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Block production backend references in the preview bundle
         shell: bash
