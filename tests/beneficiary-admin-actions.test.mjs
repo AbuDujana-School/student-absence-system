@@ -12,6 +12,7 @@ const academicScopeExpandedMigration = readFileSync(new URL("../supabase/migrati
 const integration = readFileSync(new URL("../exam-control-integration.js", import.meta.url), "utf8");
 const migration = readFileSync(new URL("../supabase/migrations/20261129180000_admin_beneficiary_management.sql", import.meta.url), "utf8");
 const academicScopeGuardMigration = readFileSync(new URL("../supabase/migrations/20261224030000_admin_beneficiary_scope_atomic_guard.sql", import.meta.url), "utf8");
+const academicPermissionMigration = readFileSync(new URL("../supabase/migrations/20261231090000_academic_permissions_subject_certificates.sql", import.meta.url), "utf8");
 
 function functionBody(source, marker, endMarker) {
   const start = source.indexOf(marker);
@@ -206,4 +207,57 @@ test("academic command center iframe is discarded when the app logs out", () => 
   assert.match(logout, /academicControlFrame[\s\S]*src = 'about:blank'/);
   assert.match(logout, /delete academicControlFrame\.dataset\.loaded/);
   assert.match(logout, /adminContentSection[\s\S]*classList\.add\('hidden'\)/);
+});
+
+test("beneficiary UI assigns the first teacher with one click from the existing specialty and transfers the designation",()=>{
+ const opener=functionBody(html,"function openPermissionsModal(idx)","function closePermissionsModal()");
+ const save=functionBody(html,"async function saveTeacherPermissions()","/* ============ Custom Users ============ */");
+ assert.match(html,/id="perm_p_academicPerformanceFirstTeacher"/);
+ assert.match(html,/id="perm_p_academicPerformanceSchoolwide"/);
+ assert.match(opener,/academicPerformanceFirstTeacher/);
+ assert.match(opener,/getAcademicBeneficiaryDepartmentInfo/);
+ assert.match(opener,/academicTeacherCategory/);
+ assert.match(opener,/academicSchoolwideInput.checked/);
+ assert.match(save,/academicPerformanceFirstTeacher/);
+ assert.match(save,/academicPerformanceSchoolwide/);
+ assert.match(edge,/requestedFirstTeacher/);
+ assert.match(edge,/academic_performance_get_department_subject_names/);
+ assert.match(academicPermissionMigration,/teachers_academic_first_teacher_specialty_guard/);
+ assert.match(academicPermissionMigration,/teachers_one_academic_first_teacher_per_specialty_uidx/);
+ assert.match(academicPermissionMigration,/v_old_permissions.*academicPerformanceFirstTeacher/s);
+ assert.doesNotMatch(academicScopeEditor,/data-leader-subjects/);
+ assert.match(academicScopeEditor,/<details/);
+});
+test("non-teaching specialty categories cannot be designated as first teacher",()=>{
+ assert.match(edge,/\["فني","الفنيين","فنيين","قسم الإدارة","قسم الادارة"/);
+ assert.match(academicPermissionMigration,/ACADEMIC_FIRST_TEACHER_CATEGORY_NOT_ELIGIBLE/);
+ assert.match(academicPermissionMigration,/ACADEMIC_FIRST_TEACHER_NO_TIMETABLE_SUBJECT/);
+});
+test("academic reports, topper reading, topper printing, subject certificates and admin records are distinct grants",()=>{
+ const opener=functionBody(html,"function openPermissionsModal(idx)","function closePermissionsModal()");
+ const save=functionBody(html,"async function saveTeacherPermissions()","/* ============ Custom Users ============ */");
+ for(const id of [
+  "perm_p_academicPerformanceReportsPrint","perm_p_academicPerformanceGradeToppers",
+  "perm_p_academicPerformanceGradeToppersPrint","perm_p_academicPerformanceSubjectCertificates",
+  "perm_p_adminRecords"
+ ])assert.ok(html.includes('id="'+id+'"'),"missing independent grant "+id);
+ assert.match(save,/academicPerformanceGradeToppersPrint/);
+ assert.match(save,/academicPerformanceSubjectCertificates/);
+ assert.match(html,/data-admin-records/);
+ assert.match(academicEdge,/can_print_reports:deriveAcademicOutputCapabilities/);
+ assert.match(academicEdge,/can_print_grade_toppers:deriveAcademicOutputCapabilities/);
+ assert.match(academicEdge,/can_issue_subject_certificates:deriveAcademicOutputCapabilities/);
+ assert.match(academicPermissionMigration,/academic_assessment_get_subject_merits/);
+ assert.match(academicPermissionMigration,/not_approved/);
+ assert.match(academicPermissionMigration,/subject_not_ready/);
+});
+test("subject merit certificates are sourced from the approved snapshot and revalidated at print",()=>{
+ const action=academicEdge.slice(academicEdge.indexOf('if(body.action==="subject_merit_students")'),academicEdge.indexOf('if(body.action==="grade_toppers")',academicEdge.indexOf('if(body.action==="subject_merit_students")')));
+ assert.match(action,/canIssueAcademicSubjectCertificateForPair/);
+ assert.match(action,/academic_assessment_get_subject_merits/);
+ assert.match(action,/normalizeSubjectKey/);
+ const ui=readFileSync(new URL("../academic-performance/academic-performance.js",import.meta.url),"utf8");
+ assert.match(ui,/String\(merits\.approval_id\|\|""\)!==ctx\.approvalId/);
+ assert.match(ui,/لم يعد الطالب ضمن قائمة المستحقين وفق آخر اعتماد رسمي/);
+ assert.match(ui,/لتفوقه في مادة/);
 });
