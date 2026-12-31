@@ -12387,13 +12387,15 @@ function setStudentBehaviorType(student,type,skipUndo=false){
   if (!Object.prototype.hasOwnProperty.call(currentBehaviorRecord, student) || !BEHAVIOR_MARKS.some(mark=>mark.key===type)) return;
   const current=normalizeBehaviorRecord(currentBehaviorRecord[student]),previous={types:[...current.types],note:current.note};
   const next=type==="normal"?[]:current.types.includes(type)?current.types.filter(x=>x!==type):[...current.types,type];
-  if(syncValuesEqual(previous.types,next))return;
+  const nextNote=type==="normal"?"":current.note;
+  if(syncValuesEqual(previous.types,next)&&previous.note===nextNote)return;
   if(!skipUndo){behaviorUndoStack.push({student,previous});if(behaviorUndoStack.length>50)behaviorUndoStack.shift();document.getElementById('undoBehaviorBtn').disabled=false;}
-  currentBehaviorRecord[student]={types:next,type:next[0]||"normal",note:current.note};
+  currentBehaviorRecord[student]={types:next,type:next[0]||"normal",note:nextNote};
   const row=document.querySelector(`#behaviorStudentsListContainer .student-row[data-student="${CSS.escape(student)}"]`);
   if(row){const selected=new Set(next);
     row.querySelectorAll('.status-btn').forEach(b=>{b.className=behaviorStatusButtonClass(b.dataset.behavior,selected);});
-    const wrap=row.querySelector('.behavior-note-wrapper');if(wrap)wrap.classList.toggle('hidden',!selected.has('other'));
+    const wrap=row.querySelector('.behavior-note-wrapper');
+    if(wrap){wrap.classList.toggle('hidden',!selected.has('other'));if(type==="normal"){const noteInput=wrap.querySelector('input');if(noteInput)noteInput.value="";}}
   }
   behaviorDirty=true;document.getElementById('unsavedBehaviorStatusIndicator').textContent="⚠️ تغييرات غير محفوظة";
 }
