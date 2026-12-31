@@ -9,7 +9,7 @@ language sql
 stable
 security invoker
 set search_path=pg_catalog
-as $
+as $department_subject_names$
   select coalesce(array_agg(distinct btrim(subject_row.value) order by btrim(subject_row.value)),'{}'::text[])
     from public.teachers t
     cross join lateral jsonb_array_elements_text(coalesce(
@@ -20,7 +20,7 @@ as $
      and nullif(btrim(coalesce(p_category,'')),'') is not null
      and lower(regexp_replace(btrim(coalesce(t.permissions->>'category','')),'\s+',' ','g'))
          = lower(regexp_replace(btrim(p_category),'\s+',' ','g'));
-$;
+$department_subject_names$;
 
 revoke all on function public.academic_performance_get_department_subject_names(text) from public,anon,authenticated;
 grant execute on function public.academic_performance_get_department_subject_names(text) to service_role;
