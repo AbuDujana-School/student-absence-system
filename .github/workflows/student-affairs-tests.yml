@@ -51,7 +51,7 @@ jobs:
       PGPASSWORD: postgres
       PGDATABASE: app_session_test
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Start isolated PostgreSQL 16 on the runner
         run: |
           sudo service postgresql start
@@ -795,8 +795,8 @@ jobs:
   report-policy-tests:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 22
       - name: Run Student Affairs trend and competition UI regression tests
@@ -989,7 +989,7 @@ jobs:
   app-sync-revision-manifest-integration:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Start isolated PostgreSQL 16 on the runner
         run: |
           sudo service postgresql start
@@ -1103,10 +1103,10 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Check out tested commit
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
       - name: Set up Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 22
 
@@ -1160,7 +1160,7 @@ jobs:
 
       - name: Upload browser evidence
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: student-affairs-isolated-browser-evidence
           path: |
@@ -1179,7 +1179,7 @@ jobs:
       PGPASSWORD: postgres
       PGDATABASE: beneficiary_management_test
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Start isolated PostgreSQL 16
         run: |
           sudo service postgresql start
@@ -1206,7 +1206,7 @@ jobs:
       - name: Verify atomic permission updates, PIN rotation, scoped deletion and data preservation
         run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/admin_beneficiary_management.sql -f supabase/functions/student-affairs/tests/sql/admin_beneficiary_creation.sql -f supabase/functions/student-affairs/tests/sql/admin_beneficiary_academic_scope_guard.sql
       - name: Set up Node.js for beneficiary action policy tests
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 22
       - name: Verify authenticated beneficiary creation route policy
@@ -1221,7 +1221,7 @@ jobs:
       PGPASSWORD: postgres
       PGDATABASE: public_school_write_lockdown_test
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Start isolated PostgreSQL 16
         run: |
           sudo service postgresql start
