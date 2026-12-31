@@ -14893,7 +14893,7 @@ function openPermissionsModal(idx) {
     const reserved=/^(فني|الفنيين|فنيين|قسم الإدارة|قسم الادارة|الإدارة|الادارة|إداري|اداري|قسم إداري|قسم اداري)$/.test(category);
     const eligible=hasTeachingSubjects&&!reserved;
     if(academicTeacherSpecialty)academicTeacherSpecialty.textContent='التخصص: '+(category||'غير محدد');
-    if(academicFirstTeacherInput)academicFirstTeacherInput.disabled=!isGeneralAdminUser(activeUser)||!academicPerformanceInput.checked||(!eligible&&!academicFirstTeacherInput.checked);
+    if(academicFirstTeacherInput)academicFirstTeacherInput.disabled=!isGeneralAdminUser(activeUser)||(!eligible&&!academicFirstTeacherInput.checked);
     if(academicFirstTeacherInfo){
       academicFirstTeacherInfo.textContent=eligible
         ? 'تخصص '+category+' • '+subjects.length.toLocaleString('ar-OM')+' مواد في الجدول. عند تعيين معلم أول جديد ينتقل التكليف السابق تلقائياً.'
@@ -14913,7 +14913,7 @@ function openPermissionsModal(idx) {
     }else academicPerformanceScopeInput.value='assigned';
     const editor=document.getElementById('academicPerformanceExtraScopeEditor');
     if(editor)editor.hidden=!academicPerformanceInput.checked||academicPerformanceScopeInput.value==='school_read';
-    academicSchoolwideInput.disabled=!isGeneralAdminUser(activeUser)||!academicPerformanceInput.checked;
+    academicSchoolwideInput.disabled=!isGeneralAdminUser(activeUser);
     academicOutputPermissionKeys.forEach(key=>{const control=document.getElementById('perm_p_'+key);if(control)control.disabled=!isGeneralAdminUser(activeUser)||!academicPerformanceInput.checked;});
     syncAcademicDepartmentPermission();
   };
