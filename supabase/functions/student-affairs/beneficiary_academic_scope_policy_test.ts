@@ -53,6 +53,31 @@ Deno.test("nested additional-admin overrides cannot mutate or create academic sc
   }), false);
 });
 
+
+Deno.test("non-General-Admin cannot grant first-teacher, schoolwide, print or certificate capabilities",()=>{
+ const current={academicPerformance:true,academicPerformanceScope:"assigned",academicPerformanceExtraScopes:[]};
+ const protectedChanges=[
+  {...current,academicPerformanceFirstTeacher:true,academicPerformanceScope:"subject_wide"},
+  {...current,academicPerformanceSchoolwide:true,academicPerformanceScope:"school_read"},
+  {...current,academicPerformanceReportsPrint:true},
+  {...current,academicPerformanceGradeToppers:true},
+  {...current,academicPerformanceGradeToppersPrint:true},
+  {...current,academicPerformanceSubjectCertificates:true},
+ ];
+ for(const next of protectedChanges)assertEquals(canMutateBeneficiaryAcademicScope(false,"update",current,next),false);
+});
+Deno.test("delegated administrator must preserve new nested academic capability flags",()=>{
+ const current={academicPerformance:false,academicPerformanceScope:"assigned",additionalAdminOverrides:{
+  academicPerformance:true,academicPerformanceScope:"school_read",academicPerformanceSchoolwide:true,
+  academicPerformanceReportsPrint:true,academicPerformanceGradeToppersPrint:true
+ }};
+ const next=structuredClone(current);next.additionalAdminOverrides.academicPerformanceGradeToppersPrint=false;
+ assertEquals(canMutateBeneficiaryAcademicScope(false,"update",current,next),false);
+ assertEquals(canMutateBeneficiaryAcademicScope(false,"update",current,{
+  ...current,attendance:true
+ }),true);
+});
+
 Deno.test("General System Admin alone may change beneficiary academic scope", () => {
   const current = { academicPerformance: false, academicPerformanceScope: "assigned", academicPerformanceExtraScopes: [] };
   const next = { academicPerformance: true, academicPerformanceScope: "subject_wide", academicPerformanceExtraScopes: ["1/10\u001fاللغة العربية"] };
