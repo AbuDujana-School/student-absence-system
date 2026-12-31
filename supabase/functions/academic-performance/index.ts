@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { academicActionDenial, academicStageLabelForClassName, canImportAcademicClassSubject, canReadAcademicClass, canReadAcademicClassSubject, validAcademicYearLabel, validateAccessGrant } from "./access_policy.ts";
+import { academicActionDenial, academicStageLabelForClassName, canImportAcademicClassSubject, canReadAcademicClass, canReadAcademicClassSubject, canIssueAcademicSubjectCertificateForPair, deriveAcademicOutputCapabilities, validAcademicYearLabel, validateAccessGrant } from "./access_policy.ts";
 import { parseAcademicWorkbook, parsePortalWorkbook } from "./workbook_parser.ts";
 import { validateComponent } from "./component-archive.mjs";
 import { strictComponentScore } from "./score_validation.ts";
@@ -52,7 +52,7 @@ function compactScope(principal:Principal,grant:Record<string,unknown>|null,data
  const timetableVersionId=typeof data.active_timetable_id==="string"?data.active_timetable_id:null;
  if(principal.isGeneralAdmin){
   return{canView:true,canImport:true,canApprove:true,canManageAccess:true,isSchoolwideReader:true,isSubjectWideReader:false,
-   classes,subjects,classSubjects:[],timetableVersionId};
+   classes,subjects,classSubjects,timetableVersionId};
  }
  if(grant?.can_view!==true)return denyScope();
  const isSchoolwideReader=grant.is_schoolwide_reader===true;
@@ -94,7 +94,7 @@ function safeErrorCode(error:unknown):string{
 }
 const SCOPE_ACTIONS=new Set([
  "assessment_configure","assessment_readiness","assessment_approve","assessment_seal_grade","component_save","component_list","component_withdraw","component_mastery","component_marks","component_student_grades","component_correct_score","component_plan_measure","component_plan_measurements",
- "bootstrap","scope_options","roster","student_timeline","period_analytics","period_comparison","grade_toppers","plan_list","plan_save","plan_approve","plan_action_update","plan_evidence_add","report_list","report_get","report_save","resolve_student_match","verify_teacher_assignments",
+ "bootstrap","scope_options","subject_merit_students","roster","student_timeline","period_analytics","period_comparison","grade_toppers","plan_list","plan_save","plan_approve","plan_action_update","plan_evidence_add","report_list","report_get","report_save","resolve_student_match","verify_teacher_assignments",
  "create_import_batch","record_batch_error","upload_source","create_sheet_import","stage_import_rows",
  "record_import_errors","correct_result","finalize_import","import_review","import_analytics",
  "approve_import","list_imports","grade_students","student_search","grade_scale","grade_scale_coverage","teacher_candidates","import_detail"
@@ -643,9 +643,21 @@ async function handle(req:Request):Promise<Response>{
   }
   if(body.action==="scope_options"){
    if(!principal.isGeneralAdmin)return reply(403,{error:"عرض خيارات نطاق التحصيل متاح لمدير النظام العام فقط."});
+   const teacherName=String(body.teacher_name||"").trim();
    const {data,error}=await db.rpc("academic_performance_get_current_timetable_pairs");
    if(error)throw error;
-   return reply(200,{options:record(data)?data:{options:[]}});
+   let assignedSubjects:string[]=[];
+   if(teacherName){
+    const {data:teacher,error:teacherError}=await db.from("teachers").select("id,name,role").eq("name",teacherName).maybeSingle();
+    if(teacherError)throw teacherError;
+    if(!teacher||teacher.role!=="teacher")return reply(404,{error:"المعلم المحدد غير موجود في دليل المدرسة."});
+    const {data:assigned,error:assignedError}=await db.rpc("academic_performance_get_teacher_read_scope",{
+     p_teacher_name:teacherName,p_scope_mode:"assigned",p_extra_class_subjects:[]
+    });
+    if(assignedError)throw assignedError;
+    assignedSubjects=stringArray(record(assigned)?assigned.subjects:[]);
+   }
+   return reply(200,{options:record(data)?data:{options:[]},assigned_subjects:assignedSubjects});
   }
   if(body.action==="subject_sync"){
    if(!principal.isGeneralAdmin)return reply(403,{error:"مزامنة المواد من الجدول متاحة لمدير النظام العام فقط."});
@@ -705,7 +717,10 @@ async function handle(req:Request):Promise<Response>{
     can_view_assessment_unification:assessmentCapability===true,can_view_assessment_approval:approvalCapability===true,can_view_assessment_history:historyCapability===true,
     can_view:scope.canView,can_import:scope.canImport,can_approve:scope.canApprove,
     can_manage_access:scope.canManageAccess,can_view_schoolwide:scope.isSchoolwideReader,can_view_subject_wide:scope.isSubjectWideReader,
-    can_view_grade_toppers:scope.canView&&(principal.isGeneralAdmin||scope.isSchoolwideReader),
+    can_view_grade_toppers:deriveAcademicOutputCapabilities(principal,scope,principal.permissions).canViewGradeToppers,
+    can_print_grade_toppers:deriveAcademicOutputCapabilities(principal,scope,principal.permissions).canPrintGradeToppers,
+    can_print_reports:deriveAcademicOutputCapabilities(principal,scope,principal.permissions).canPrintReports,
+    can_issue_subject_certificates:deriveAcademicOutputCapabilities(principal,scope,principal.permissions).canIssueSubjectCertificates,
     can_view_component_mastery:scope.canView,can_view_component_marks:scope.canView,can_manage_component_measurements:principal.isGeneralAdmin,can_manage_component_archive:principal.isGeneralAdmin
    },scope:{classes:scope.classes,subjects:scope.subjects,class_subjects:scope.classSubjects},archive:{
     academic_years:archive.academic_years||[],academic_periods:archive.academic_periods||[],
@@ -956,9 +971,31 @@ async function handle(req:Request):Promise<Response>{
    if(error)throw error;
    return reply(200,{analytics:data});
   }
+  if(body.action==="subject_merit_students"){
+   const period=String(body.period_id||""),className=String(body.class_name||"").trim(),subjectName=String(body.subject_name||"").trim();
+   const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+   if(!uuid.test(period)||!className||!subjectName||className.length>120||subjectName.length>160)return reply(400,{error:"حدد الفترة والشعبة والمادة بصورة صحيحة."});
+   if(!canIssueAcademicSubjectCertificateForPair(principal,scope,principal.permissions,className,subjectName)){
+    return reply(403,{error:"لا تملك صلاحية إصدار شهادات هذه المادة أو أن الشعبة خارج نطاقك."});
+   }
+   const {data:subject,error:subjectError}=await db.schema("academic_performance").from("academic_subjects")
+    .select("id,name").eq("name",subjectName).eq("is_active",true).maybeSingle();
+   if(subjectError)throw subjectError;
+   if(!subject)return reply(404,{error:"المادة غير موجودة أو غير مفعلة في الدليل الأكاديمي."});
+   const {data,error}=await db.rpc("academic_assessment_get_subject_merits",{
+    p_period:period,p_class:className,p_subject:subject.id
+   });
+   if(error){
+    if(error.code==="PGRST202")return reply(503,{error:"خدمة شهادات التفوق في المادة لم تُفعّل على قاعدة البيانات بعد."});
+    throw error;
+   }
+   if(!record(data))return reply(503,{error:"تعذر التحقق من نتائج المادة المعتمدة."});
+   return reply(200,{merits:data});
+  }
   if(body.action==="grade_toppers"){
-   if(!scope.canView||(!principal.isGeneralAdmin&&!scope.isSchoolwideReader)){
-    return reply(403,{error:"لوحة أوائل الصفوف تتطلب تفويض الاطلاع المدرسي الشامل من مدير النظام العام."});
+   const outputs=deriveAcademicOutputCapabilities(principal,scope,principal.permissions);
+   if(!scope.canView||!outputs.canViewGradeToppers){
+    return reply(403,{error:"لا تملك صلاحية الاطلاع على أوائل المدرسة."});
    }
    const periodId=String(body.period_id||"");
    const grade=Number(body.grade);
