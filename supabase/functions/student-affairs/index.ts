@@ -3012,7 +3012,7 @@ async function handle(req: Request) {
       .filter(row => Object.keys(row.records).length > 0)
       .sort((a, b) => {
         const periodOrder = (value: unknown) => {
-          const match = String(value ?? "").match(/\\d+/);
+          const match = String(value ?? "").match(/\d+/);
           return match ? Number(match[0]) : Number.MAX_SAFE_INTEGER;
         };
         return String(b.date_str || "").localeCompare(String(a.date_str || "")) ||
