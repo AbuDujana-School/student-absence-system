@@ -348,3 +348,136 @@ test('offline failure preserves the local revision; reconnect hydrates both devi
   assert.equal(b.hydrated.length, 1);
 });
 
+
+// Boot mode budget: execute the actual client helper against the actual mocked
+// state gateway. No school accounts, live credentials, or production requests.
+const bootReadStart = cloudSource.indexOf('async function readExamBootState(');
+const bootReadEnd = cloudSource.indexOf('async function bootExamCloud()', bootReadStart);
+assert.ok(bootReadStart >= 0 && bootReadEnd > bootReadStart);
+
+function bootDevice(gateway, { viewer = true, legacy = false, denied = null } = {}) {
+  const actions = [];
+  const bootRead = vm.runInNewContext(cloudSource.slice(bootReadStart, bootReadEnd) +
+    '\nreadExamBootState', {
+      EXAM_COMMITTEES_VIEWER_MODE: viewer,
+      examControlRequest: async action => {
+        actions.push(action);
+        if (action === 'get_access') {
+          if (denied) throw Object.assign(new Error('denied'), { status: denied });
+          return { ...gateway.access, principal: { type: 'teacher', name: 'fixture' } };
+        }
+        const result = await gateway.read({});
+        if (result.status !== 200) throw Object.assign(new Error('denied'), { status: result.status });
+        if (legacy) {
+          const { can_view, is_general_admin, principal, ...old } = result.body;
+          return old;
+        }
+        return result.body;
+      }
+    });
+  return { actions, boot: (admin = false, standalone = false) => bootRead(admin, standalone) };
+}
+
+test('modern viewer boot uses a single live state request per device, not two', async () => {
+  const g = stateGateway();
+  for (const permission of [
+    { can_view: true, can_manage: false, is_general_admin: false },
+    { can_view: true, can_manage: true, is_general_admin: true }
+  ]) {
+    g.setAccess(permission);
+    const a = bootDevice(g);
+    const b = bootDevice(g);
+    const first = await a.boot();
+    const second = await b.boot();
+    for (const result of [first, second]) {
+      assert.equal(result.access.can_manage, permission.can_manage);
+      assert.equal(result.access.is_general_admin, permission.is_general_admin);
+      assert.equal(result.cloud.revision, 4);
+      assert.equal(result.cloud.payload.teachers.length, 500);
+      assert.equal(result.access.principal.name, 'fixture');
+    }
+    assert.deepEqual(a.actions, ['get_state']);
+    assert.deepEqual(b.actions, ['get_state']);
+  }
+  assert.equal(g.accessChecks, 4);
+  assert.equal(g.reads, 4);
+  console.log('Synthetic modern viewer boot request budget: 8 -> 4 for four openings (50% fewer POST requests).');
+});
+
+test('legacy viewer still checks live access; denied fallback cannot return state', async () => {
+  const g = stateGateway();
+  const old = bootDevice(g, { legacy: true });
+  assert.equal((await old.boot()).access.can_view, true);
+  assert.deepEqual(old.actions, ['get_state', 'get_access']);
+  const denied = bootDevice(g, { legacy: true, denied: 403 });
+  await assert.rejects(denied.boot(), error => error.status === 403);
+  assert.deepEqual(denied.actions, ['get_state', 'get_access']);
+});
+
+test('frozen and revoked viewer boots fail before any fallback or hydration', async () => {
+  const g = stateGateway();
+  g.setState({ is_frozen: true });
+  const frozen = bootDevice(g);
+  await assert.rejects(frozen.boot(), error => error.status === 423);
+  assert.deepEqual(frozen.actions, ['get_state']);
+  g.setAccess({ can_view: false, can_manage: false, is_general_admin: false });
+  const revoked = bootDevice(g);
+  const previousReads = g.reads;
+  await assert.rejects(revoked.boot(), error => error.status === 403);
+  assert.deepEqual(revoked.actions, ['get_state']);
+  assert.equal(g.reads, previousReads);
+});
+
+test('manager and standalone boot retain authorization before state retrieval', async () => {
+  const g = stateGateway();
+  const manager = bootDevice(g, { viewer: false });
+  assert.equal((await manager.boot(true)).cloud.revision, 4);
+  assert.deepEqual(manager.actions, ['get_access', 'get_state']);
+  const standalone = bootDevice(g);
+  assert.equal((await standalone.boot(true, true)).access.is_general_admin, true);
+  assert.deepEqual(standalone.actions, ['get_access', 'get_state']);
+  g.setAccess({ can_view: true, can_manage: false, is_general_admin: false });
+  const forbiddenManager = bootDevice(g);
+  await assert.rejects(forbiddenManager.boot(true));
+  assert.deepEqual(forbiddenManager.actions, ['get_access']);
+  const forbiddenStandalone = bootDevice(g);
+  await assert.rejects(forbiddenStandalone.boot(true, true));
+  assert.deepEqual(forbiddenStandalone.actions, ['get_access']);
+});
+
+test('unrelated modal changes do not repeat home access or visible freeze settings', async () => {
+  const f = fixture();
+  await flush();
+  await f.mutate(f.nodes.get('dashboardSelectionView'), false);
+  f.calls.length = 0;
+  for (let i = 0; i < 10; i++) {
+    await f.mutate(f.nodes.get('teacherPermissionsModal'), false);
+    await f.mutate(f.nodes.get('teacherPermissionsModal'), true);
+  }
+  console.log('20 unrelated modal transitions: ' + f.calls.filter(a => a === 'get_access').length + ' home access, ' + settingsCount(f) + ' freeze setting requests');
+  assert.equal(f.calls.filter(a => a === 'get_access').length, 0);
+  assert.equal(settingsCount(f), 0);
+  await f.mutate(f.alerts, true);
+  await f.mutate(f.alerts, false);
+  assert.equal(settingsCount(f), 1);
+  assert.equal(f.calls.filter(a => a === 'get_access').length, 0);
+  await f.fireFocus();
+  assert.equal(f.calls.filter(a => a === 'get_access').length, 1);
+  assert.equal(settingsCount(f), 2);
+});
+test('home read is not shared with a new account and old denial does not remove its card', async () => {
+  const f = fixture({ modalHidden: true });
+  await flush();
+  let resolveOld;
+  f.setRespond(() => new Promise(resolve => { resolveOld = resolve; }));
+  await f.mutate(f.nodes.get('dashboardSelectionView'), false);
+  f.changeToken();
+  f.setRespond(async () => ({ok:true,json:async()=>({can_view:false})}));
+  await f.fireFocus();
+  assert.equal(f.calls.filter(a=>a==='get_access').length, 2);
+  const card = { removed: false, remove() { this.removed = true; } };
+  f.nodes.set('examControlDashboardCard', card);
+  resolveOld({ok:false,status:403,json:async()=>({error:'denied'})});
+  await flush();
+  assert.equal(card.removed, false);
+});

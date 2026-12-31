@@ -3,7 +3,7 @@
 // 2026-12-15: remove the two legacy general reports; retain the five independent official print outputs.
 // 2026-12-29: persist daily signature approval failure stages in the isolated draft; clarify approval confirmation.
 // 2026-12-29: defer unseen dashboard activity monitor reads without caching results.
-const CACHE_NAME = 'abudujana-app-v431';
+const CACHE_NAME = 'abudujana-app-v432';
 const APP_SHELL = [
   './',
   './index.html',
@@ -15,7 +15,7 @@ const APP_SHELL = [
   './teacher-attendance-compliance-data.js?v=20261129-server-attendance-1',
   './teacher-attendance-compliance.js?v=20261230-demand-owner-1',
   './admin-comprehensive-absence-report-data.js?v=20261229-protected-range-1',
-  './exam-control-integration.js?v=20261226-hidden-alerts-idle-1',
+  './exam-control-integration.js?v=20261231-exam-perf-1',
   './exam-command.html',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -28,6 +28,8 @@ const STARTUP_ASSETS = [
 ];
 // Standalone Exam Control assets must be available offline, including rules, views, cloud session management and synchronization.
 const EXAM_CONTROL_ASSETS = [
+  './exam-command-sections.css?v=20261231-four-2',
+  './exam-command-sections.js?v=20261231-four-1',
   './exam-command.css?v=20261228-admin-duty-exceptions-2',
   './exam-command-core.js?v=20261214-science-directory-1',
   './exam-command-date-utils.js?v=20261212-date-utils-2',
@@ -35,7 +37,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-viewer.js?v=20261216-committee-overrides-1',
   './exam-command-reports.js?v=20261218-grade12-paid-print-1',
   './assets/vendor/html2pdf.bundle.min.js?v=20261225-local-pdf-1',
-  './exam-command-print-center.js?v=20261229-comprehensive-pdf-no-blank-1',
+  './exam-command-print-center.js?v=20261231-exam-perf-1',
   './assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-500-normal.woff2?v=20261218-noto-local-1',
   './assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-600-normal.woff2?v=20261218-noto-local-1',
   './assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-700-normal.woff2?v=20261218-noto-local-1',
@@ -51,19 +53,19 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-results-view.js?v=20261216-committee-overrides-1',
   './exam-command-management-view.js?v=20261219-teacher-release-groups-2',
   './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2',
-  './exam-command-cloud.js?v=20261227-interactive-cache-fix-1',
+  './exam-command-cloud.js?v=20261231-exam-perf-1',
   './exam-command-print-gates.js?v=20261214-unconditional-print-2',
   './exam-command-signature-exception-plan.js?v=20261229-general-admin-exception-2',
-  './exam-command-distribution-manager.js?v=20261229-signature-duties-1',
+  './exam-command-distribution-manager.js?v=20261231-exam-perf-1',
   './exam-command-assignment-movement-engine.js?v=20261222-cross-duty-rotation-1',
-  './exam-command-interactive-editor.js?v=20261228-admin-duty-exceptions-1',
+  './exam-command-interactive-editor.js?v=20261231-exam-perf-1',
   './exam-interactive-center.js?v=20261227-center-1',
   './exam-interactive-center.css?v=20261227-center-1',
   './exam-command-floor-monitor-manager.js?v=20261224-floor-monitor-reserve-checklist-1',
-  './exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1',
+  './exam-command-reserve-manager.js?v=20261231-exam-perf-1',
   './exam-command-special-committee.js?v=20261229-general-admin-exception-1'
 ];
-const RUNTIME_CACHE = 'abudujana-static-v262';
+const RUNTIME_CACHE = 'abudujana-static-v263';
 
 // Keep versioned assets durable across Service Worker releases. Cache.addAll()
 // fetches every URL again even when it is already stored, so only add missing

@@ -69,7 +69,7 @@ body.login-mode>main{display:flex;flex-direction:column;align-items:stretch;just
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#04121f">
-<meta name="app-build" content="2026-12-30-attendance-audit-1">
+<meta name="app-build" content="2026-12-31-exam-perf-1">
 <title>مدرسة ابو دجانة</title>
 
 
@@ -15754,7 +15754,7 @@ if (!IS_UI_REVIEW_PREVIEW && "serviceWorker" in navigator) {
   try {
     const workerContainer = navigator.serviceWorker;
     if (workerContainer && typeof workerContainer.register === "function") {
-      Promise.resolve(workerContainer.register("./sw.js?v=20261230-attendance-audit-1", { updateViaCache: "none" }))
+      Promise.resolve(workerContainer.register("./sw.js?v=20261231-exam-perf-1", { updateViaCache: "none" }))
         .then(registration => {
           if (registration && typeof registration.update === "function") return registration.update();
           return undefined;
@@ -25117,7 +25117,7 @@ html.dark #substitutionView .subx-stats-disclaimer{background:rgba(213,173,89,.0
   outline-offset:3px!important;
 }
 </style>
-<script src="./exam-control-integration.js?v=20261226-hidden-alerts-idle-1" defer></script>
+<script src="./exam-control-integration.js?v=20261231-exam-perf-1" defer></script>
 <script src="./academic-performance/beneficiary-scope.js?v=20261224-explicit-scope-1" defer></script>
 <script src="./student-detail-record.js?v=20261226-notice-history-batch-1" defer></script>
 

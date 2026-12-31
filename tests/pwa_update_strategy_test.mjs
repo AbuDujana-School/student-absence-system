@@ -38,11 +38,11 @@ test('service worker updates rotate both application caches', () => {
   assert.doesNotMatch(sw, /cacheMissingAssets\\(cache,\\s*versionedCode\\)/,
     "Main-app scripts must not be precached into the unused app-shell cache");
   assert.ok(sw.includes("new Request(new URL(path, self.registration.scope), { cache: 'reload' })"));
-  assert.ok(sw.includes("./exam-control-integration.js?v=20261226-hidden-alerts-idle-1"));
-  assert.ok(sw.includes("./exam-command-cloud.js?v=20261227-interactive-cache-fix-1"));
-  assert.ok(examHtml.includes("./exam-command-cloud.js?v=20261227-interactive-cache-fix-1"));
-  assert.ok(examHtml.includes("./exam-command-print-center.js?v=20261229-comprehensive-pdf-no-blank-1"));
-  assert.ok(sw.includes("./exam-command-print-center.js?v=20261229-comprehensive-pdf-no-blank-1"));
+  assert.ok(sw.includes("./exam-control-integration.js?v=20261231-exam-perf-1"));
+  assert.ok(sw.includes("./exam-command-cloud.js?v=20261231-exam-perf-1"));
+  assert.ok(examHtml.includes("./exam-command-cloud.js?v=20261231-exam-perf-1"));
+  assert.ok(examHtml.includes("./exam-command-print-center.js?v=20261231-exam-perf-1"));
+  assert.ok(sw.includes("./exam-command-print-center.js?v=20261231-exam-perf-1"));
   assert.ok(examHtml.includes("./exam-command-rules.js?v=20261229-general-admin-exception-2"));
   assert.ok(sw.includes("./exam-command-rules.js?v=20261229-general-admin-exception-2"));
   assert.ok(examHtml.includes("./exam-command-signature-exception-plan.js?v=20261229-general-admin-exception-2"));
@@ -50,15 +50,15 @@ test('service worker updates rotate both application caches', () => {
   assert.ok(examHtml.includes("./exam-command-special-committee.js?v=20261229-general-admin-exception-1"));
   assert.ok(sw.includes("./exam-command-special-committee.js?v=20261229-general-admin-exception-1"));
   assert.equal(sw.includes("./exam-command-cloud.js?v=20261225-five-minute-access-poll-1"), false);
-  assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v431';"));
-  assert.ok(sw.includes("const RUNTIME_CACHE = 'abudujana-static-v262';"));
+  assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v432';"));
+  assert.ok(sw.includes("const RUNTIME_CACHE = 'abudujana-static-v263';"));
   assert.equal(sw.includes("./exam-control-integration.js?v=20261215-home-exam-card-only-1"), false);
   assert.equal(sw.includes("./exam-command-cloud.js?v=20261222-cross-duty-rotation-1"), false);
   assert.doesNotMatch(sw, /cache\.addAll\(EXAM_CONTROL_ASSETS\)/,
     "unchanged Exam Control assets must not be downloaded again during every worker installation");
   assert.doesNotMatch(sw, /const CACHE_NAME = 'abudujana-app-v107';/, 'A new release must not reuse the retired app-shell cache');
   assert.doesNotMatch(sw, /const RUNTIME_CACHE = 'abudujana-static-v100';/, 'A new release must not reuse the retired runtime cache');
-  assert.equal(appBuildVersion, '2026-12-30-attendance-audit-1');
+  assert.equal(appBuildVersion, '2026-12-31-exam-perf-1');
   assert.ok(html.includes('<link rel="preload" as="image" href="./assets/1796025364571.jpeg" fetchpriority="high">'));
   assert.ok(html.includes('<link rel="preload" as="image" href="./logo.png" fetchpriority="high">'));
   assert.ok(sw.includes('./teacher-attendance-compliance-data.js?v=20261129-server-attendance-1'));

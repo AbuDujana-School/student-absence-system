@@ -462,17 +462,17 @@ assert.ok(printWhatsAppSource.indexOf("withPrintDataSnapshot") <
   printWhatsAppSource.indexOf("modelsByDate.set(selectedDate,model)"),
   "A per-day WhatsApp model must be derived from the approved snapshot before it is cached");
 assert.match(browserTests, /cross-duty draft remains invisible to official signature print and WhatsApp until committee approval promotes both ledgers/);
-assert.match(html, /exam-command-assignment-movement-engine\.js\?v=20261222-cross-duty-rotation-1[\s\S]*exam-command-interactive-editor\.js\?v=20261228-admin-duty-exceptions-1/);
+assert.match(html, /exam-command-assignment-movement-engine\.js\?v=20261222-cross-duty-rotation-1[\s\S]*exam-command-interactive-editor\.js\?v=20261231-exam-perf-1/);
 assert.match(html, /atomicAssignmentMovement/);
 assert.match(html, /saveAssignmentMovementDraft/);
 assert.match(html, /get revision\(\) \{ return Number\(examCloudRevision\) \|\| 0; \}/);
 assert.ok(sw.includes("./exam-command-assignment-movement-engine.js?v=20261222-cross-duty-rotation-1"));
-assert.ok(sw.includes("./exam-command-interactive-editor.js?v=20261228-admin-duty-exceptions-1"));
-assert.match(html, /exam-command-cloud\.js\?v=20261227-interactive-cache-fix-1/);
-assert.ok(sw.includes("./exam-command-cloud.js?v=20261227-interactive-cache-fix-1"));
-assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v431'"));
-assert.ok(sw.includes("const RUNTIME_CACHE = 'abudujana-static-v262'"));
-assert.ok(index.includes('content="2026-12-30-attendance-audit-1"'));
-assert.ok(index.includes('./sw.js?v=20261230-attendance-audit-1'));
+assert.ok(sw.includes("./exam-command-interactive-editor.js?v=20261231-exam-perf-1"));
+assert.match(html, /exam-command-cloud\.js\?v=20261231-exam-perf-1/);
+assert.ok(sw.includes("./exam-command-cloud.js?v=20261231-exam-perf-1"));
+assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v432'"));
+assert.ok(sw.includes("const RUNTIME_CACHE = 'abudujana-static-v263'"));
+assert.ok(index.includes('content="2026-12-31-exam-perf-1"'));
+assert.ok(index.includes('./sw.js?v=20261231-exam-perf-1'));
 
 console.log("Exam assignment movement engine safety tests passed.");

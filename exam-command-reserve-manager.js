@@ -35,18 +35,6 @@
     render();
   }
 
-  function loadSelection(context) {
-    const saved = (context.assignments || []).filter(item =>
-      String(item.date || '').replace(/-/g,'/').slice(0,10) === activeDate &&
-      String(item.periodId || '') === activePeriodId && item.manualOnly !== true
-    );
-    selectedIds = new Set(saved.map(item => String(item.teacherId || '')).filter(Boolean));
-    const manual = (context.assignments || []).filter(item =>
-      String(item.date || '').replace(/-/g,'/').slice(0,10) === activeDate &&
-      String(item.periodId || '') === activePeriodId && item.manualOnly === true
-    );
-    manualText = manual.map(item => String(item.displayName || '')).filter(Boolean).join('\n');
-  }
 
   function selectedPeriod(day) {
     return (day?.periods || []).find(period => String(period.id) === activePeriodId) ||
