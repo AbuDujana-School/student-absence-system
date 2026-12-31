@@ -92,6 +92,26 @@ begin
     raise exception 'previous first teacher did not return to assigned scope';
   end if;
 
+  -- A technical teacher may still receive explicit school-wide read access,
+  -- but this is not a first-teacher designation and needs no timetable subject.
+  insert into public.teachers(id,name,role,permissions)
+  values(991105,'__academic_technical_schoolwide','teacher',
+    jsonb_build_object('category','فني','academicPerformance',true,'academicPerformanceSchoolwide',true));
+  if not coalesce((select (permissions->>'academicPerformanceSchoolwide')::boolean
+                    from public.teachers where id=991105),false) then
+    raise exception 'technical teacher schoolwide read permission was not accepted';
+  end if;
+
+  -- Expanded academic scope must never be stored without the main module entry grant.
+  begin
+    insert into public.teachers(id,name,role,permissions)
+    values(991106,'__academic_schoolwide_without_entry','teacher',
+      jsonb_build_object('category','قسم الإدارة','academicPerformanceSchoolwide',true));
+    raise exception 'schoolwide read without academic entry was unexpectedly accepted';
+  exception when others then
+    if sqlerrm not in ('ACADEMIC_FIRST_TEACHER_ENTRY_REQUIRED') then raise; end if;
+  end;
+
   -- A specialty with no active Grade 9-12 subject assignment cannot appoint a first teacher.
   begin
     insert into public.teachers(id,name,role,permissions)
