@@ -28,8 +28,7 @@ begin
   insert into public.teachers(name,role,permissions) values
     ('__academic_first_teacher_a','teacher',jsonb_build_object('category','قسم اللغة العربية','academicPerformance',true)),
     ('__academic_first_teacher_b','teacher',jsonb_build_object('category','قسم اللغة العربية','academicPerformance',true)),
-    ('__academic_other_department','teacher',jsonb_build_object('category','قسم الرياضيات','academicPerformance',true))
-  returning id into v_first_id;
+    ('__academic_other_department','teacher',jsonb_build_object('category','قسم الرياضيات','academicPerformance',true));
 
   select id into v_first_id from public.teachers where name='__academic_first_teacher_a';
   select id into v_second_id from public.teachers where name='__academic_first_teacher_b';
@@ -61,10 +60,7 @@ begin
   v_scope:=v_context->'scope';
   select array_agg(value order by value) into v_pairs
     from jsonb_array_elements_text(v_scope->'class_subjects') item(value);
-  if v_scope->>'classes' is null
-     or not ('1/9'=any(array(select jsonb_array_elements_text(v_scope->'classes'))))
-     or not ('2/9'=any(array(select jsonb_array_elements_text(v_scope->'classes'))))
-     or not ('1/10'=any(array(select jsonb_array_elements_text(v_scope->'classes'))))
+  if not (v_scope->'classes' @> jsonb_build_array('1/9','2/9','1/10'))
      or jsonb_array_length(v_scope->'class_subjects')<>3 then
     raise exception 'first teacher did not receive all actual department class-subject pairs: %',v_scope;
   end if;
