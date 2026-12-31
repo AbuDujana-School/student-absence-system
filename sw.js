@@ -15,7 +15,6 @@ const APP_SHELL = [
   './teacher-attendance-compliance-data.js?v=20261129-server-attendance-1',
   './teacher-attendance-compliance.js?v=20261230-demand-owner-1',
   './admin-comprehensive-absence-report-data.js?v=20261229-protected-range-1',
-  './student-detail-record.js?v=20261231-excused-1',
   './exam-control-integration.js?v=20261231-exam-perf-1',
   './exam-command.html',
   './icons/icon-192.png',
