@@ -314,7 +314,12 @@ Deno.test("schoolwide reader view and print topper permissions remain separate",
  assertEquals(viewOnly.canPrintGradeToppers,false);
  const printOnly=deriveAcademicOutputCapabilities(principal,scope,{academicPerformanceGradeToppersPrint:true});
  assertEquals(printOnly.canViewGradeToppers,false);
- assertEquals(printOnly.canPrintGradeToppers,true);
+ assertEquals(printOnly.canPrintGradeToppers,false);
+ const both=deriveAcademicOutputCapabilities(principal,scope,{
+  academicPerformanceGradeToppers:true,academicPerformanceGradeToppersPrint:true
+ });
+ assertEquals(both.canViewGradeToppers,true);
+ assertEquals(both.canPrintGradeToppers,true);
 });
 
 Deno.test("first-teacher analytics scope does not expand subject certificate scope beyond personal timetable assignments",()=>{
