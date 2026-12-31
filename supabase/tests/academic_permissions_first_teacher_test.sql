@@ -56,7 +56,7 @@ begin
      )
    where id=v_first_id;
 
-  v_context:=public.academic_performance_get_request_context(v_first_id,'__academic_first_teacher_a',false,false);
+  v_context:=public.academic_performance_get_request_context(v_first_id,'__academic_first_teacher_a',false,false,true);
   v_scope:=v_context->'scope';
   select array_agg(value order by value) into v_pairs
     from jsonb_array_elements_text(v_scope->'class_subjects') item(value);
