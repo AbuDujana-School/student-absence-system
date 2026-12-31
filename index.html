@@ -12377,7 +12377,8 @@ function loadSessionBehavior() {
     });
     top.appendChild(acts); row.appendChild(top);
     const nc = document.createElement('div');
-    nc.className = 'behavior-note-wrapper mt-2' + (selectedTypes.has('other') ? '' : ' hidden');
+    const hasExistingNote = !!String(sData.note || '').trim();
+    nc.className = 'behavior-note-wrapper mt-2' + (selectedTypes.has('other') || hasExistingNote ? '' : ' hidden');
     nc.innerHTML = `<input type="text" placeholder="وصف السلوك..." value="${escapeHtml(sData.note || '')}" data-student="${escapeHtml(student)}" oninput="updateBehaviorNoteFromInput(this)" class="w-full text-xs p-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl outline-none font-bold">`;
     row.appendChild(nc); container.appendChild(row);
   });
