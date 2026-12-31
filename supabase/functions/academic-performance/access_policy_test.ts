@@ -1,8 +1,8 @@
 import { assertEquals } from "jsr:@std/assert@1";
 import {
-  canImportAcademicClassSubject,canReadAcademicClass,canReadAcademicClassSubject,
+  canImportAcademicClassSubject,canReadAcademicClass,canReadAcademicClassSubject,canIssueAcademicSubjectCertificateForPair,
   academicActionDenial,academicStageLabelForClassName,deriveAcademicScope,isCustomReadOnlyAction,isGeneralAdminOnlyAction,
-  validAcademicYearLabel,validateAccessGrant
+  validAcademicYearLabel,validateAccessGrant, type AcademicScope
 } from "./access_policy.ts";
 
 Deno.test("general administrator retains full school scope and management capability",()=>{
