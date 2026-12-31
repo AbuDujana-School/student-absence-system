@@ -65,6 +65,13 @@ begin
     raise exception 'first teacher did not receive all actual department class-subject pairs: %',v_scope;
   end if;
 
+  -- First-teacher analytics expand department-wide, while subject certificates
+  -- remain limited to the principal teacher's exact active timetable assignments.
+  if jsonb_array_length(coalesce(v_scope->'certificate_class_subjects','[]'::jsonb))<>1
+     or not (v_scope->'certificate_class_subjects' @> jsonb_build_array('1/9'||chr(31)||'fixture-arabic-department')) then
+    raise exception 'first-teacher certificate scope was not limited to personal assignments: %',v_scope->'certificate_class_subjects';
+  end if;
+
   -- Selecting another teacher in the same specialty automatically transfers
   -- the designation, while retaining the previous teacher's ordinary entry.
   update public.teachers
