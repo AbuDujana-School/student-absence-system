@@ -260,6 +260,45 @@ test("academic reports, topper reading, topper printing, subject certificates an
  assert.match(academicPermissionMigration,/academic_assessment_get_subject_merits/);
  assert.match(academicPermissionMigration,/not_approved/);
  assert.match(academicPermissionMigration,/subject_not_ready/);
+ const meritFunction=academicPermissionMigration.slice(academicPermissionMigration.indexOf("create or replace function public.academic_assessment_get_subject_merits"));
+ assert.match(meritFunction,/score'\) ~ '\^\-\?\[0-9\]\+\(\[\.\]\[0-9\]\+\)\?\});
+test("subject merit certificates are sourced from the approved snapshot and revalidated at print",()=>{
+ const action=academicEdge.slice(academicEdge.indexOf('if(body.action==="subject_merit_students")'),academicEdge.indexOf('if(body.action==="grade_toppers")',academicEdge.indexOf('if(body.action==="subject_merit_students")')));
+ assert.match(action,/canIssueAcademicSubjectCertificateForPair/);
+ assert.match(action,/academic_assessment_get_subject_merits/);
+ assert.match(action,/normalizeSubjectKey/);
+ const ui=readFileSync(new URL("../academic-performance/academic-performance.js",import.meta.url),"utf8");
+ assert.match(ui,/String\(merits\.approval_id\|\|""\)!==ctx\.approvalId/);
+ assert.match(ui,/لم يعد الطالب ضمن قائمة المستحقين وفق آخر اعتماد رسمي/);
+ assert.match(ui,/لتفوقه في مادة/);
+});
+
+test("academic report PDF, Word and Excel exports enforce the independent print capability",()=>{
+ const ui=readFileSync(new URL("../academic-performance/academic-performance.js",import.meta.url),"utf8");
+ const print=ui.slice(ui.indexOf("function printAcademicReport()"),ui.indexOf("function academicXmlText(",ui.indexOf("function printAcademicReport()")));
+ const word=ui.slice(ui.indexOf("function downloadAcademicWord()"),ui.indexOf("let sheetJsPromise",ui.indexOf("function downloadAcademicWord()")));
+ const excel=ui.slice(ui.indexOf("async function downloadAcademicXlsx()"),ui.indexOf("function populatePlanScopeKeys",ui.indexOf("async function downloadAcademicXlsx()")));
+ assert.match(print,/can_print_reports/);
+ assert.match(word,/can_print_reports/);
+ assert.match(excel,/can_print_reports/);
+});
+
+test("subject merit batch PDF revalidates the approval and the exact eligible student set",()=>{
+ const ui=readFileSync(new URL("../academic-performance/academic-performance.js",import.meta.url),"utf8");
+ const batch=ui.slice(ui.indexOf("async function exportSubjectMeritCertificatesPDF()"),ui.indexOf("function renderSubjectCertificate(",ui.indexOf("async function exportSubjectMeritCertificatesPDF()")));
+ assert.match(html,/id="exportSubjectCertificatesPDF"/);
+ assert.match(batch,/canIssueSubjectCertificates\(\)/);
+ assert.equal((batch.match(/academicRequest\("subject_merit_students"/g)||[]).length,2);
+ assert.match(batch,/String\(merits\.approval_id\|\|""\)!==context\.approvalId/);
+ assert.match(batch,/finalIds\.length!==displayed\.length/);
+ assert.match(batch,/pdf\.save\(filename\)/);
+ assert.match(ui,/لتفوقه في مادة /);
+});
+/);
+ assert.match(meritFunction,/order by \(subject\.value->>'score'\)::numeric desc,[\\s\\S]*?limit 1;/);
+ assert.match(meritFunction,/grading_scale_unavailable/);
+ assert.equal((academicPermissionMigration.match(/^\\s*commit;/gm)||[]).length,1,"migration must contain one final COMMIT");
+ assert.doesNotMatch(meritFunction,/\?\\n\\s+select coalesce/,"score regex must be closed before the next statement");
 });
 test("subject merit certificates are sourced from the approved snapshot and revalidated at print",()=>{
  const action=academicEdge.slice(academicEdge.indexOf('if(body.action==="subject_merit_students")'),academicEdge.indexOf('if(body.action==="grade_toppers")',academicEdge.indexOf('if(body.action==="subject_merit_students")')));
