@@ -11,19 +11,22 @@ function section(startMarker: string, endMarker: string): string {
   return html.slice(start, end);
 }
 
-Deno.test("robust upsert uses only batched writes with verified conflict targets", () => {
-  const upsert = section("async function robustUpsert(", "async function fetchAllPaginated(");
-  assert(upsert.includes("sb.from(table).upsert(chunk, { onConflict: onConflictCols })"), "Writes must stay batched by the verified conflict target");
-  assert(!upsert.includes(".select(") && !upsert.includes(".update(") && !upsert.includes(".insert("), "A failed batch must not fan out into per-row requests");
-  assert(upsert.includes("if (error)"), "A failed bulk request must enter the fail-closed path");
+Deno.test("sensitive school-table writes use app-session Edge handlers and never public PostgREST", () => {
+  const upsert = section("async function robustUpsert(", "const APP_DATA_GATEWAY_READ_TABLES =");
+  assert(upsert.includes("secureTeacherDirectoryUpsert(rows)"), "Teacher directory writes must use the verified beneficiary handlers");
+  assert(upsert.includes("secureDutyReportWrite(rows.slice"), "Duty reports must use the session-protected report writer");
+  assert(upsert.includes("secureAdminPinWrite(rows[0].value)"), "Administrator PIN writes must use the dedicated server handler");
+  assert(upsert.includes("appDataGatewayUpsert(table, chunk, onConflictCols)"), "Non-credential school records must keep the authenticated gateway");
+  assert(!upsert.includes("sb.from("), "The generic school-table writer must never fall back to public REST");
 });
 
-Deno.test("robust upsert diagnostics never expose row payloads or raw database messages", () => {
-  const upsert = section("async function robustUpsert(", "async function fetchAllPaginated(");
-  assert(upsert.includes("const code = String(error?.code || error?.status || 'unknown')"), "Diagnostics must retain only a safe database error code");
-  assert(upsert.includes("local dirty state retained"), "Failure diagnostics must state that local edits remain available");
-  assert(!upsert.includes("error.message"), "Raw database error messages must not be logged or surfaced");
-  assert(!upsert.includes("rowErr") && !upsert.includes("failures.push"), "Failed row payloads and raw messages must not be retained");
+Deno.test("sensitive write handlers bind each update to the authenticated current principal", () => {
+  const helper = section("async function appOwnTeacherPinWrite(", "async function shouldUseAppDataGatewayForTable(");
+  assert(helper.includes('action: "app_own_teacher_pin_write"'), "A teacher may change only their own verifier through the secure route");
+  assert(helper.includes('action: "app_admin_pin_write"'), "Administrator PIN replacement must be bound to the General Admin session");
+  assert(helper.includes('action: "app_duty_report_write"'), "Duty report synchronization must be session-protected");
+  assert(helper.includes("row.name !== activeUser?.name"), "A non-directory teacher session must not upload another account");
+  assert(helper.includes("hasFullAdministrativeAccess(activeUser)"), "Teacher directory changes require an administrative beneficiary permission");
 });
 
 Deno.test("cloud writes are blocked until a complete cloud load succeeds", () => {
