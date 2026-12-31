@@ -2,6 +2,29 @@
 -- Additive functions only: no student, teacher, grade, or existing permission rows are modified.
 begin;
 
+create or replace function public.academic_performance_get_department_subject_names(
+  p_category text
+) returns text[]
+language sql
+stable
+security invoker
+set search_path=pg_catalog
+as $
+  select coalesce(array_agg(distinct btrim(subject_row.value) order by btrim(subject_row.value)),'{}'::text[])
+    from public.teachers t
+    cross join lateral jsonb_array_elements_text(coalesce(
+      public.academic_performance_get_teacher_read_scope(t.name,'assigned','{}'::text[])->'subjects',
+      '[]'::jsonb
+    )) subject_row(value)
+   where t.role='teacher'
+     and nullif(btrim(coalesce(p_category,'')),'') is not null
+     and lower(regexp_replace(btrim(coalesce(t.permissions->>'category','')),'\s+',' ','g'))
+         = lower(regexp_replace(btrim(p_category),'\s+',' ','g'));
+$;
+
+revoke all on function public.academic_performance_get_department_subject_names(text) from public,anon,authenticated;
+grant execute on function public.academic_performance_get_department_subject_names(text) to service_role;
+
 create or replace function public.academic_performance_get_teacher_subject_read_scope(
   p_allowed_subject_names text[],
   p_extra_class_subjects text[] default '{}'::text[]
@@ -96,6 +119,8 @@ declare
   v_scope_mode text := 'assigned';
   v_extra_class_subjects text[] := '{}'::text[];
   v_leader_subject_names text[] := '{}'::text[];
+  v_category text := '';
+  v_first_teacher boolean := false;
 begin
   if coalesce(p_is_general_admin,false) then
     v_scope:=public.academic_performance_get_timetable_scope(null,p_teacher_name,true,false,'{}'::text[]);
@@ -136,7 +161,16 @@ begin
       from (select value from jsonb_array_elements_text(v_overrides->'academicPerformanceExtraScopes') limit 500) extras;
     end if;
 
-    if jsonb_typeof(v_teacher_permissions->'academicPerformanceLeaderSubjects')='array' then
+    v_category:=btrim(coalesce(v_teacher_permissions->>'category',''));
+    v_first_teacher:=coalesce(
+      (v_teacher_permissions->>'academicPerformanceFirstTeacher')::boolean,
+      (v_overrides->>'academicPerformanceFirstTeacher')::boolean,
+      false
+    );
+    if v_first_teacher and v_teacher_role='teacher' then
+      v_leader_subject_names:=public.academic_performance_get_department_subject_names(v_category);
+    elsif jsonb_typeof(v_teacher_permissions->'academicPerformanceLeaderSubjects')='array' then
+      -- Backward compatibility for already-saved explicit subject lists.
       select coalesce(array_agg(value),'{}'::text[]) into v_leader_subject_names
       from (select value from jsonb_array_elements_text(v_teacher_permissions->'academicPerformanceLeaderSubjects') limit 80) subjects;
     elsif jsonb_typeof(v_overrides->'academicPerformanceLeaderSubjects')='array' then
@@ -178,16 +212,21 @@ begin
       end if;
 
     elsif v_entry_allowed and v_teacher_role='teacher' then
-      if v_scope_mode='subject_wide' and cardinality(v_leader_subject_names)>0 then
+      if v_first_teacher then
+        -- The system infers the specialty from the teacher directory and expands
+        -- every active Grade 9-12 subject taught by that department across its real classes.
+        v_scope:=public.academic_performance_get_teacher_subject_read_scope(v_leader_subject_names,v_extra_class_subjects);
+        v_scope_mode:='subject_wide';
+      elsif v_scope_mode='subject_wide' and cardinality(v_leader_subject_names)>0 then
         v_scope:=public.academic_performance_get_teacher_subject_read_scope(v_leader_subject_names,v_extra_class_subjects);
       else
-        -- Compatibility for existing first-teacher grants that predate explicit subject selection.
+        -- Existing ordinary/legacy teacher grants keep their current timetable scope.
         v_scope:=public.academic_performance_get_teacher_read_scope(p_teacher_name,v_scope_mode,v_extra_class_subjects);
       end if;
       v_grant:=jsonb_build_object(
         'teacher_id',p_teacher_id,'teacher_name_snapshot',p_teacher_name,'can_view',true,
-        'can_import',false,'can_approve',false,'is_subject_leader',v_scope_mode='subject_wide',
-        'is_supervisor',false,'is_schoolwide_reader',false,'is_subject_wide_reader',v_scope_mode='subject_wide',
+        'can_import',false,'can_approve',false,'is_subject_leader',v_first_teacher or v_scope_mode='subject_wide',
+        'is_supervisor',false,'is_schoolwide_reader',false,'is_subject_wide_reader',v_first_teacher or v_scope_mode='subject_wide',
         'academic_scope_mode',v_scope_mode,
         'allowed_subject_names',coalesce(v_scope->'subjects','[]'::jsonb),
         'allowed_class_names',coalesce(v_scope->'classes','[]'::jsonb),
@@ -207,6 +246,108 @@ $$;
 
 revoke all on function public.academic_performance_get_request_context(bigint,text,boolean,boolean) from public,anon,authenticated;
 grant execute on function public.academic_performance_get_request_context(bigint,text,boolean,boolean) to service_role;
+
+
+-- A first teacher is assigned to the teacher's existing department/category.
+-- The latest selection automatically replaces the previous first teacher in that
+-- department, while the unique index remains the final concurrency safeguard.
+create or replace function public.enforce_one_academic_first_teacher_per_specialty()
+returns trigger
+language plpgsql
+security definer
+set search_path=''
+as $$
+declare
+  v_category text;
+  v_subjects text[];
+  v_existing jsonb;
+  v_existing_overrides jsonb;
+begin
+  if new.role<>'teacher' then
+    if coalesce((new.permissions->>'academicPerformanceFirstTeacher')::boolean,false)
+       or coalesce((new.permissions->'additionalAdminOverrides'->>'academicPerformanceFirstTeacher')::boolean,false) then
+      raise exception 'ACADEMIC_FIRST_TEACHER_REQUIRES_TEACHER';
+    end if;
+    return new;
+  end if;
+
+  if not (
+    coalesce((new.permissions->>'academicPerformanceFirstTeacher')::boolean,false)
+    or coalesce((new.permissions->'additionalAdminOverrides'->>'academicPerformanceFirstTeacher')::boolean,false)
+  ) then
+    return new;
+  end if;
+
+  v_category:=btrim(coalesce(new.permissions->>'category',''));
+  if v_category='' then
+    raise exception 'ACADEMIC_FIRST_TEACHER_SPECIALTY_REQUIRED';
+  end if;
+
+  -- Serialize assignments by specialty. A later selection transfers the title
+  -- and returns the previous teacher to their ordinary timetable scope.
+  perform pg_advisory_xact_lock(hashtextextended(lower(regexp_replace(v_category,'\s+',' ','g')),0));
+
+  v_subjects:=public.academic_performance_get_department_subject_names(v_category);
+  if coalesce(cardinality(v_subjects),0)=0 then
+    raise exception 'ACADEMIC_FIRST_TEACHER_NO_TIMETABLE_SUBJECT';
+  end if;
+
+  update public.teachers t
+     set permissions=(
+       select case
+         when jsonb_typeof(v_existing_overrides)='object' then
+           jsonb_set(v_existing,'{additionalAdminOverrides}',v_existing_overrides,true)
+         else v_existing
+       end
+       from (
+         select
+           jsonb_set(
+             jsonb_set(coalesce(t.permissions,'{}'::jsonb),
+               '{academicPerformanceFirstTeacher}','false'::jsonb,true),
+             '{academicPerformanceScope}','"assigned"'::jsonb,true
+           ) as base_permissions,
+           case
+             when jsonb_typeof(t.permissions->'additionalAdminOverrides')='object' then
+               jsonb_set(
+                 jsonb_set(t.permissions->'additionalAdminOverrides',
+                   '{academicPerformanceFirstTeacher}','false'::jsonb,true),
+                 '{academicPerformanceScope}','"assigned"'::jsonb,true
+               )
+             else null
+           end as ignored
+       ) prior
+       cross join lateral (select prior.base_permissions as p) b
+       cross join lateral (select prior.ignored as o) c
+       cross join lateral (select b.p as v_existing,c.o as v_existing_overrides) values_row
+     )
+   where t.role='teacher' and t.id<>new.id
+     and lower(regexp_replace(btrim(coalesce(t.permissions->>'category','')),'\s+',' ','g'))
+       =lower(regexp_replace(v_category,'\s+',' ','g'))
+     and (
+       coalesce((t.permissions->>'academicPerformanceFirstTeacher')::boolean,false)
+       or coalesce((t.permissions->'additionalAdminOverrides'->>'academicPerformanceFirstTeacher')::boolean,false)
+     );
+
+  return new;
+end;
+$$;
+
+drop trigger if exists teachers_academic_first_teacher_specialty_guard on public.teachers;
+create trigger teachers_academic_first_teacher_specialty_guard
+before insert or update of permissions,role on public.teachers
+for each row execute function public.enforce_one_academic_first_teacher_per_specialty();
+
+create unique index if not exists teachers_one_academic_first_teacher_per_specialty_uidx
+  on public.teachers (
+    lower(regexp_replace(btrim(coalesce(permissions->>'category','')),'\s+',' ','g'))
+  )
+  where role='teacher'
+    and (
+      coalesce(permissions->>'academicPerformanceFirstTeacher','false')='true'
+      or coalesce(permissions->'additionalAdminOverrides'->>'academicPerformanceFirstTeacher','false')='true'
+    );
+
+revoke all on function public.enforce_one_academic_first_teacher_per_specialty() from public,anon,authenticated;
 
 -- A subject certificate is issued only from the latest class approval snapshot.
 -- Incomplete or changed snapshots fail closed, even if component files exist.
