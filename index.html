@@ -5162,6 +5162,12 @@ html.dark #classesGrid.pe-cols-4 .pe-grade-col[data-grade="12"] .pe-class-name,h
           <option value="school_read">جميع الصفوف وجميع المواد — اطلاع فقط</option>
         </select>
         <small class="sm:col-span-2 text-[10px] leading-5 text-slate-600 dark:text-slate-300">النطاق الشامل يمنح قراءة النتائج والرسوم والتقارير المدرسية فقط. لا يمنح رفعاً أو تعديلاً أو اعتماداً أو إدارة إعدادات التحصيل.</small>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-white/80 dark:bg-slate-900/60 p-3">
+        <label class="flex items-start gap-2 text-xs font-bold text-slate-800 dark:text-slate-100"><input type="checkbox" id="perm_p_academicPerformanceReportsPrint" class="mt-0.5 accent-emerald-700"> طباعة وتصدير التقارير والإحصائيات</label>
+        <label class="flex items-start gap-2 text-xs font-bold text-slate-800 dark:text-slate-100"><input type="checkbox" id="perm_p_academicPerformanceGradeToppers" class="mt-0.5 accent-emerald-700"> عرض وطباعة أوائل المدرسة (التاسع–الثاني عشر)</label>
+        <label class="sm:col-span-2 flex items-start gap-2 text-xs font-bold text-slate-800 dark:text-slate-100"><input type="checkbox" id="perm_p_academicPerformanceSubjectCertificates" class="mt-0.5 accent-emerald-700"> إصدار شهادات التفوق في المادة للطلاب ضمن نطاق تدريس المعلم فقط</label>
+      </div>
+      <p class="text-[10px] leading-5 text-slate-500 dark:text-slate-400">هذه الأذونات مستقلة عن الاطلاع: يمكن منح الطباعة أو شهادات أوائل المدرسة دون منح الاطلاع على درجات المدرسة كاملة. شهادة المادة لا تظهر إلا للمعلم المخوّل وبنتائج معتمدة.</p>
       </div>
     </section>
     <section class="rounded-2xl border-2 border-sky-300 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/20 p-4 shadow-sm space-y-3">
@@ -14846,6 +14852,11 @@ function openPermissionsModal(idx) {
   const academicPerformanceScopeInput = document.getElementById('perm_p_academicPerformanceScope');
   academicPerformanceInput.checked = readEditableTeacherPermission(p, 'academicPerformance', false);
   academicPerformanceScopeInput.value = p.academicPerformanceScope === 'school_read' ? 'school_read' : p.academicPerformanceScope === 'subject_wide' ? 'subject_wide' : 'assigned';
+  const academicOutputPermissionKeys = ['academicPerformanceReportsPrint','academicPerformanceGradeToppers','academicPerformanceSubjectCertificates'];
+  academicOutputPermissionKeys.forEach(key => {
+    const control=document.getElementById('perm_p_'+key);
+    if(control){control.checked=readEditableTeacherPermission(p,key,false);control.disabled=!isGeneralAdminUser(activeUser)||!academicPerformanceInput.checked;}
+  });
   academicPerformanceInput.disabled = !isGeneralAdminUser(activeUser);
   academicPerformanceScopeInput.disabled = !isGeneralAdminUser(activeUser) || !academicPerformanceInput.checked;
   academicPerformanceInput.onchange = () => {
@@ -14853,6 +14864,7 @@ function openPermissionsModal(idx) {
     if (!academicPerformanceInput.checked) academicPerformanceScopeInput.value = 'assigned';
     const editor = document.getElementById('academicPerformanceExtraScopeEditor');
     if (editor) editor.hidden = !academicPerformanceInput.checked || academicPerformanceScopeInput.value === 'school_read';
+    academicOutputPermissionKeys.forEach(key=>{const control=document.getElementById('perm_p_'+key);if(control)control.disabled=!isGeneralAdminUser(activeUser)||!academicPerformanceInput.checked;});
   };
   window.renderAcademicBeneficiaryScopeEditor?.(p, t.name);
   const examPermissionOverrides = p.additionalAdmin === true && p.additionalAdminOverrides && typeof p.additionalAdminOverrides === 'object' ? p.additionalAdminOverrides : {};
@@ -14922,6 +14934,16 @@ async function saveTeacherPermissions() {
       : 'assigned';
     const extraAcademicScopes = window.getAcademicBeneficiaryExtraScopes?.();
     if (Array.isArray(extraAcademicScopes)) nextPermissions.academicPerformanceExtraScopes = extraAcademicScopes;
+    const leaderSubjects = window.getAcademicBeneficiaryLeaderSubjects?.();
+    if (Array.isArray(leaderSubjects)) nextPermissions.academicPerformanceLeaderSubjects = leaderSubjects;
+    ['academicPerformanceReportsPrint','academicPerformanceGradeToppers','academicPerformanceSubjectCertificates'].forEach(key=>{
+      const control=document.getElementById('perm_p_'+key);
+      if(control)nextPermissions[key]=nextPermissions.academicPerformance&&control.checked;
+    });
+    if(nextPermissions.academicPerformance&&nextPermissions.academicPerformanceScope==='subject_wide'&&
+       (!Array.isArray(nextPermissions.academicPerformanceLeaderSubjects)||!nextPermissions.academicPerformanceLeaderSubjects.length)){
+      showToast('حدد مادة واحدة على الأقل يشرف عليها المعلم الأول قبل حفظ الصلاحيات.','error');return;
+    }
   }
   nextPermissions.examFinalControl = examControlInput.checked;
   nextPermissions.examFinalView = document.getElementById('perm_p_examFinalView').checked || nextPermissions.examFinalControl;
@@ -14946,7 +14968,11 @@ async function saveTeacherPermissions() {
       examFinalControl: nextPermissions.examFinalControl,
       academicPerformance: nextPermissions.academicPerformance,
       academicPerformanceScope: nextPermissions.academicPerformanceScope,
-      academicPerformanceExtraScopes: nextPermissions.academicPerformanceExtraScopes || []
+      academicPerformanceExtraScopes: nextPermissions.academicPerformanceExtraScopes || [],
+      academicPerformanceLeaderSubjects: nextPermissions.academicPerformanceLeaderSubjects || [],
+      academicPerformanceReportsPrint: nextPermissions.academicPerformanceReportsPrint === true,
+      academicPerformanceGradeToppers: nextPermissions.academicPerformanceGradeToppers === true,
+      academicPerformanceSubjectCertificates: nextPermissions.academicPerformanceSubjectCertificates === true
     };
     if (canManageReportPermissions()) {
       REPORT_PERMISSION_KEYS.forEach(key => { overrides[key] = nextPermissions[key] === true; });
