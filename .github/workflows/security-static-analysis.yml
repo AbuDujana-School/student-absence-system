@@ -1,0 +1,119 @@
+name: Static application security analysis
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - "security/**"
+  schedule:
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: static-security-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  codeql:
+    name: CodeQL JavaScript and TypeScript analysis
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    steps:
+      - name: Check out source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        with:
+          languages: javascript-typescript
+          queries: security-extended,security-and-quality
+          config-file: ./.github/codeql/codeql-config.yml
+
+      - name: Analyze JavaScript and TypeScript
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        with:
+          category: /language:javascript-typescript
+
+  semgrep:
+    name: Semgrep OWASP and security-audit rules
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Check out source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+
+      - name: Install pinned Semgrep CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv /tmp/semgrep-venv
+          /tmp/semgrep-venv/bin/python -m pip install --disable-pip-version-check "semgrep==1.190.0"
+          /tmp/semgrep-venv/bin/semgrep --version
+
+      - name: Run local-only OWASP Top 10 and security-audit rules
+        shell: bash
+        run: |
+          set -euo pipefail
+          /tmp/semgrep-venv/bin/semgrep scan \
+            --config p/owasp-top-ten \
+            --config p/security-audit \
+            --exclude backups \
+            --exclude supabase/production-snapshots \
+            --metrics=off \
+            --json \
+            --json-output=semgrep-results.json
+
+      - name: Print findings metadata only
+        run: node scripts/summarize-semgrep-report.mjs semgrep-results.json
+
+  trivy:
+    name: Trivy filesystem and configuration scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Check out source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - name: Scan dependencies and infrastructure configuration
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: "v0.77.0"
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,misconfig
+          skip-dirs: .git,backups,supabase/production-snapshots
+          severity: HIGH,CRITICAL
+          format: json
+          output: trivy-results.json
+          exit-code: "0"
+
+      - name: Print vulnerability and misconfiguration metadata only
+        run: node scripts/summarize-trivy-report.mjs trivy-results.json
+
+  verify-report-safety:
+    name: Verify security report summarizers redact code and messages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Check out source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Run report redaction tests
+        run: node --test tests/security_report_summarizers.test.mjs

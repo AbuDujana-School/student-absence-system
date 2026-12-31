@@ -1,0 +1,5 @@
+name: "Abu Dujana JavaScript and TypeScript security queries"
+paths-ignore:
+  - backups/**
+  - supabase/production-snapshots/**
+  - docs/**
