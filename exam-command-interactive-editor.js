@@ -2905,7 +2905,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
     const summary=root?.querySelector('#edm-ie-cross-duty-summary');
     if(summary)summary.innerHTML='<div style="margin-top:10px;padding:10px;border:1px solid #a7f3d0;background:#ecfdf5;border-radius:10px;color:#064e3b">'+
       '<strong>معاينة نقل التكليف</strong><p>'+seatSummary+'</p><p>'+ledgerSummary+'</p>'+
-      '<p>مصدر الحفظ الذري: المسودة + الاحتياط + مراقبو الدور · إصدار '+planned.revision+'</p></div>';
+      '<p>مصدر الحفظ الذري: المسودة + الاحتياط + مراقبو الدور · إصدار '+esc(planned.revision)+'</p></div>';
     const confirm=root?.querySelector('[data-cross-duty-confirm]');
     if(confirm){confirm.disabled=false;confirm.style.opacity='1';}
     return true;
@@ -2976,6 +2976,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
       '<button type="button" data-cross-duty-cancel style="padding:10px 16px;border:1px solid #cbd5e1;border-radius:9px;background:#f8fafc;color:#334155;font-weight:800">إلغاء</button></div>'+
       '<p style="font-size:11px;color:#64748b;margin:10px 0 0">لن يتغير التوزيع الرسمي أو موعد الاختبار. تحفظ الحركة مع سجلي الاحتياط ومراقبي الدور في معاملة واحدة.</p>'+
       '</section></div>';
+    // nosemgrep: typescript.react.security.audit.react-unsanitized-method.react-unsanitized-method -- Dynamic dialog text and attributes are escaped by esc(); covered by test-exam-command-assets.cjs.
     root?.insertAdjacentHTML('beforeend',dialog);
     if(!choices)compileCrossDutyMovement();
     return true;
@@ -3883,6 +3884,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
       '، وينتقل مراقبه السابق إلى الحفظ المؤقت. لا يتغير موعد الاختبار الرسمي.</p>'+
       '<div>'+items+'</div>'+
       '<div style="display:flex;justify-content:flex-start;gap:8px;margin-top:12px"><button type="button" data-editor-crossday-cancel style="border:1px solid #94a3b8;border-radius:9px;padding:8px 16px;background:#f8fafc;color:#0f172a">إلغاء</button></div></section></div>';
+    // nosemgrep: typescript.react.security.audit.react-unsanitized-method.react-unsanitized-method -- Dynamic cross-day text and attributes are escaped by esc(); covered by test-exam-command-assets.cjs.
     root?.insertAdjacentHTML('beforeend',markup);
     root?.querySelector('#edm-ie-cross-day-picker [data-editor-crossday-seat]')?.focus();
   }
