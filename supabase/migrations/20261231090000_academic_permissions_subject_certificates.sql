@@ -513,35 +513,7 @@ begin
     from jsonb_array_elements(coalesce(v_snapshot->'students','[]'::jsonb)) student(value)
     cross join lateral jsonb_array_elements(coalesce(student.value->'subjects','[]'::jsonb)) subject(value)
    where subject.value->>'subject_id'=p_subject::text
-     and coalesce(subject.value->>'score','') ~ '^-?[0-9]+([.][0-9]+)?
-
-  select coalesce(jsonb_agg(jsonb_build_object(
-    'student_id',(student.value->>'student_id')::bigint,
-    'student_name',student.value->>'student_name',
-    'class_name',student.value->>'class_name',
-    'grade_label',subject.value->>'grade_label'
-  ) order by student.value->>'student_name',(student.value->>'student_id')::bigint),'[]'::jsonb)
-    into v_students
-    from jsonb_array_elements(coalesce(v_snapshot->'students','[]'::jsonb)) student(value)
-    cross join lateral jsonb_array_elements(coalesce(student.value->'subjects','[]'::jsonb)) subject(value)
-   where subject.value->>'subject_id'=p_subject::text
-     and subject.value->>'grade_label'=v_top_label
-     and nullif(subject.value->>'score','') is not null;
-
-  return jsonb_build_object(
-    'status','ready','approval_id',v_approval,'class_name',p_class,
-    'subject_name',v_pair->>'subject_name','subject_id',p_subject,
-    'top_grade_label',v_top_label,'students',v_students,
-    'eligible_count',jsonb_array_length(v_students)
-  );
-end;
-$$;
-
-revoke all on function public.academic_assessment_get_subject_merits(uuid,text,uuid) from public,anon,authenticated;
-grant execute on function public.academic_assessment_get_subject_merits(uuid,text,uuid) to service_role;
-
-commit;
-
+     and coalesce(subject.value->>'score','') ~ '^-?[0-9]+([.][0-9]+)?$'
      and nullif(btrim(coalesce(subject.value->>'grade_label','')),'') is not null
    order by (subject.value->>'score')::numeric desc,
             (student.value->>'student_id')::bigint
