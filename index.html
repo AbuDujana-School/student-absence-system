@@ -14915,9 +14915,13 @@ function openPermissionsModal(idx) {
     if(editor)editor.hidden=!academicPerformanceInput.checked||academicPerformanceScopeInput.value==='school_read';
     academicSchoolwideInput.disabled=!isGeneralAdminUser(activeUser);
     academicOutputPermissionKeys.forEach(key=>{const control=document.getElementById('perm_p_'+key);if(control)control.disabled=!isGeneralAdminUser(activeUser)||!academicPerformanceInput.checked;});
+    const topperViewInput=document.getElementById('perm_p_academicPerformanceGradeToppers');
+    const topperPrintInput=document.getElementById('perm_p_academicPerformanceGradeToppersPrint');
+    if(topperPrintInput)topperPrintInput.disabled=!isGeneralAdminUser(activeUser)||!academicPerformanceInput.checked||!academicSchoolwideInput.checked||!topperViewInput?.checked;
     syncAcademicDepartmentPermission();
   };
   academicPerformanceInput.onchange=syncAcademicScopeSwitches;
+  document.getElementById('perm_p_academicPerformanceGradeToppers').onchange=syncAcademicScopeSwitches;
   academicFirstTeacherInput.onchange=()=>{
     if(academicFirstTeacherInput.checked){academicPerformanceInput.checked=true;academicSchoolwideInput.checked=false;}
     syncAcademicScopeSwitches();
@@ -15227,6 +15231,7 @@ async function editCustomAcademicPermissions(idx) {
   const entry = modal.querySelector('[data-entry]'), scope = modal.querySelector('[data-scope]'), save = modal.querySelector('[data-save]');
   const printReports=modal.querySelector('[data-print-reports]'),gradeToppers=modal.querySelector('[data-grade-toppers]');
   const gradeToppersPrint=modal.querySelector('[data-grade-toppers-print]'),adminRecords=modal.querySelector('[data-admin-records]');
+  const syncCustomToppersPrint=()=>{gradeToppersPrint.disabled=!entry.checked||!gradeToppers.checked;};
   entry.checked = permissions.academicPerformance === true;
   printReports.checked = permissions.academicPerformanceReportsPrint === true;
   gradeToppers.checked = permissions.academicPerformanceGradeToppers === true;
@@ -15239,9 +15244,12 @@ async function editCustomAcademicPermissions(idx) {
   entry.addEventListener('change', () => {
     scope.disabled = !entry.checked; scope.value = 'school_read';
     if(!entry.checked){printReports.checked=false;gradeToppers.checked=false;gradeToppersPrint.checked=false;}
-    printReports.disabled=!entry.checked;gradeToppers.disabled=!entry.checked;gradeToppersPrint.disabled=!entry.checked;gradeToppersPrint.disabled=!entry.checked;
+    printReports.disabled=!entry.checked;gradeToppers.disabled=!entry.checked;
+    syncCustomToppersPrint();
   });
+  gradeToppers.addEventListener('change',syncCustomToppersPrint);
   printReports.disabled=!entry.checked;gradeToppers.disabled=!entry.checked;
+  syncCustomToppersPrint();
   const close = () => modal.remove();
   modal.querySelector('[data-close]').addEventListener('click', close);
   modal.querySelector('[data-cancel]').addEventListener('click', close);
