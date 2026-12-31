@@ -57,7 +57,6 @@ begin
       select subject.name
         from academic_performance.academic_subjects subject
        where subject.is_active=true
-         and subject.name=any(coalesce(p_allowed_subject_names,'{}'::text[]))
          and (
            academic_performance.normalize_student_name(subject.name)
              =academic_performance.normalize_student_name(btrim(o.subject_name))
