@@ -267,7 +267,7 @@ test("academic reports, topper reading, topper printing, subject certificates an
  assert.ok(meritFunction.includes("limit 1;"));
  assert.ok(meritFunction.indexOf("order by (subject.value->>'score')::numeric desc,") < meritFunction.indexOf("limit 1;"));
  assert.match(meritFunction,/grading_scale_unavailable/);
- assert.equal((academicPermissionMigration.match(/^\\s*commit;/gm)||[]).length,1,"migration must contain one final COMMIT");
+ assert.equal(academicPermissionMigration.toLowerCase().split("commit;").length-1,1,"migration must contain one final COMMIT");
  assert.doesNotMatch(meritFunction, /\?\s*\n\s*select coalesce/);
 });
 test("subject merit certificates are sourced from the approved snapshot and revalidated at print",()=>{
