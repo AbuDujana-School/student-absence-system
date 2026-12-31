@@ -174,7 +174,7 @@ test("delegated duty managers route duty settings through the authenticated gate
   assert.equal(delegatedTeacher.directCalls.length, 0);
 });
 
-test("teacher PIN, duty reports and the admin PIN use dedicated session-protected Edge handlers", async () => {
+test("teacher accounts cannot upload directory credentials through generic sync; duty reports use the Edge writer", async () => {
   const teacherWriter = createWriter({
     activeUser: {
       type: "teacher",
@@ -182,14 +182,17 @@ test("teacher PIN, duty reports and the admin PIN use dedicated session-protecte
       permissions: { duty: true, mustChangePin: false }
     }
   });
-  await teacherWriter.robustUpsert("teachers", [{
-    name: "Teacher A", role: "teacher", pin_hash: "a".repeat(64),
-    pin_salt: "b".repeat(32), permissions: { mustChangePin: false }
-  }], "name");
+  await assert.rejects(
+    teacherWriter.robustUpsert("teachers", [{
+      name: "Teacher A", role: "teacher", pin_hash: "a".repeat(64),
+      pin_salt: "b".repeat(32), permissions: { mustChangePin: false }
+    }], "name"),
+    /لا يمكن للمعلم تعديل دليل المستفيدين/
+  );
   await teacherWriter.robustUpsert("duty_reports", [{ id: "d1", reported_by: "Teacher A" }], "id");
   assert.deepEqual(
     teacherWriter.gatewayCalls.map(call => call.body.action),
-    ["app_own_teacher_pin_write", "app_duty_report_write"]
+    ["app_duty_report_write"]
   );
   assert.equal(teacherWriter.directCalls.length, 0);
 
@@ -197,15 +200,46 @@ test("teacher PIN, duty reports and the admin PIN use dedicated session-protecte
   await adminWriter.robustUpsert("school_settings", [{
     key: "admin_pin", value: { hash: "c".repeat(64), salt: "d".repeat(32) }
   }], "key");
-  assert.deepEqual(adminWriter.gatewayCalls.map(call => call.body.action), ["app_admin_pin_write"]);
+  assert.deepEqual(adminWriter.gatewayCalls.map(call => call.body.action), ["admin_pin_sync"]);
   assert.equal(adminWriter.directCalls.length, 0);
+});
 
-  const pinStart = html.indexOf("if (syncDirty.admin_pin)");
-  const categoriesStart = html.indexOf("if (syncDirty.custom_categories)", pinStart);
-  assert.ok(pinStart >= 0 && categoriesStart > pinStart, "Dedicated admin PIN sync block must remain present");
-  const pinSync = html.slice(pinStart, categoriesStart);
-  assert.ok(pinSync.includes("secureAdminPinWrite("), "Admin PIN must use the dedicated authenticated Edge handler");
-  assert.ok(!pinSync.includes("sb.from("), "Admin PIN must not use public PostgREST");
+test("administrator and teacher PIN changes verify the existing verifier and revoke only target sessions", () => {
+  const edge = fs.readFileSync(new URL("../supabase/functions/student-affairs/index.ts", import.meta.url), "utf8");
+  const migration = fs.readFileSync(new URL("../supabase/migrations/20270101090000_lock_public_school_credential_tables.sql", import.meta.url), "utf8");
+  const adminStart = edge.indexOf('if (body?.action === "admin_rotate_pin")');
+  const adminEnd = edge.indexOf('if (body?.action === "admin_force_rotate_pin")', adminStart);
+  assert.ok(adminStart >= 0 && adminEnd > adminStart, "General administrator PIN route must exist");
+  const adminRoute = edge.slice(adminStart, adminEnd);
+  assert.match(adminRoute, /isGeneralAdminPrincipal/);
+  assert.match(adminRoute, /verifyNewPin\(currentPin[\s\S]*verifyExistingPin\(currentPin/);
+  assert.match(adminRoute, /admin_rotate_general_admin_pin/);
+  assert.match(adminRoute, /rateLimit\(req\)/);
+
+  const forcedAdminStart = adminEnd;
+  const teacherStart = edge.indexOf('if (body?.action === "teacher_change_own_pin")', forcedAdminStart);
+  assert.ok(teacherStart > forcedAdminStart, "Forced administrator PIN route must exist");
+  const forcedAdminRoute = edge.slice(forcedAdminStart, teacherStart);
+  assert.match(forcedAdminRoute, /verifyExistingPin\("1234"/);
+  assert.match(forcedAdminRoute, /admin_rotate_general_admin_pin/);
+
+  const teacherEnd = edge.indexOf('if (body?.action === "teacher_rotate_own_pin")', teacherStart);
+  assert.ok(teacherEnd > teacherStart, "Teacher PIN change route must exist");
+  const teacherRoute = edge.slice(teacherStart, teacherEnd);
+  assert.match(teacherRoute, /session\.principal\.type !== "teacher"/);
+  assert.match(teacherRoute, /verifyNewPin\(currentPin[\s\S]*verifyExistingPin\(currentPin/);
+  assert.match(teacherRoute, /app_rotate_own_teacher_pin/);
+
+  const forcedTeacherEnd = edge.indexOf('if (body?.action === "app_duty_report_write")', teacherEnd);
+  const forcedTeacherRoute = edge.slice(teacherEnd, forcedTeacherEnd);
+  assert.match(forcedTeacherRoute, /principal\.mustChangePin !== true/);
+  assert.match(forcedTeacherRoute, /app_rotate_own_teacher_pin/);
+
+  assert.match(migration, /REVOKE ALL ON FUNCTION public\.admin_rotate_general_admin_pin/);
+  assert.match(migration, /REVOKE ALL ON FUNCTION public\.app_rotate_own_teacher_pin/);
+  assert.match(migration, /DELETE FROM public\.app_sessions[\s\S]*principal_name = 'مدير النظام العام'/);
+  assert.match(migration, /DELETE FROM public\.app_sessions[\s\S]*principal_name = p_principal_name/);
+  assert.match(migration, /DELETE FROM public\.student_affairs_sessions[\s\S]*principal_name = p_principal_name/);
 });
 
 test("full administrators update the teacher directory only through guarded beneficiary actions", async () => {
