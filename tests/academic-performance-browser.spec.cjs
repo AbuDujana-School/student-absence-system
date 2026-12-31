@@ -113,7 +113,7 @@ test("generates, saves and reopens a scoped academic report without eager archiv
   const body=route.request().postDataJSON();let result={};
   if(body.action==="bootstrap")result={
    principal:{type:"admin",name:"مدير النظام العام",is_general_admin:true},
-   capabilities:{can_view:true,can_import:true,can_approve:true,can_manage_access:true},
+   capabilities:{can_view:true,can_import:true,can_approve:true,can_manage_access:true,can_print_reports:true},
    scope:{classes:["9/1","9/2"],subjects:["اللغة العربية","الرياضيات"],class_subjects:["9/1\u001fاللغة العربية","9/1\u001fالرياضيات","9/2\u001fاللغة العربية"]},
    archive:{academic_years:[{id:yearId,label:"2026/2027",status:"active"}],
     academic_periods:[{id:periodId,academic_year_id:yearId,term_code:"first",status:"active"}],
@@ -1159,15 +1159,17 @@ test("General Admin beneficiary scope selector uses exact active timetable pairs
  },"معلم أول للاختبار"));
  const editor=page.locator("#academicPerformanceExtraScopeEditor");
  await expect(editor).toBeVisible();
+ await editor.locator("summary").click();
+ await expect(editor.locator("details")).toHaveJSProperty("open",true);
  await expect(page.locator("[data-academic-pair]")).toHaveCount(3);
  await expect(page.locator('[data-academic-pair][value="10%2F2~%D8%A7%D9%84%D9%84%D8%BA%D8%A9%20%D8%A7%D9%84%D8%B9%D8%B1%D8%A8%D9%8A%D8%A9"]')).toBeChecked();
  await page.locator('[data-academic-pair][value="1%2F10~%D8%A7%D9%84%D8%B1%D9%8A%D8%A7%D8%B6%D9%8A%D8%A7%D8%AA"]').check();
  const selected=await page.evaluate(()=>window.getAcademicBeneficiaryExtraScopes());
  expect(selected).toEqual(["10/2\u001fاللغة العربية","1/10\u001fالرياضيات"]);
- expect(captured[0].body).toEqual({action:"scope_options"});
+ expect(captured[0].body).toEqual({action:"scope_options",teacher_name:"معلم أول للاختبار"});
  expect(captured[0].headers.authorization).toBe("Bearer "+"a".repeat(64));
  await page.locator("#perm_p_academicPerformanceScope").selectOption("subject_wide");
- await expect(editor.locator("[data-mode-hint]")).toContainText("عبر الصفوف 9–12");
+ await expect(editor.locator("[data-mode-hint]")).toContainText("جميع شعب المواد الفعلية لهذا التخصص في الصفوف 9–12");
  await page.locator("#perm_p_academicPerformanceScope").selectOption("school_read");
  await expect(editor).toBeHidden();
  await page.locator("#perm_p_academicPerformanceScope").selectOption("assigned");
@@ -1251,25 +1253,25 @@ test("certificate PDF exports one and multiple A4 pages and shapes a long five-p
   sessionStorage.setItem("abuDujana_appSession",value);
   const originalFillText=CanvasRenderingContext2D.prototype.fillText;
   CanvasRenderingContext2D.prototype.fillText=function(text,x,y,...args){
-   if(String(text)===name){
-    window.__certificateTextRuns=window.__certificateTextRuns||[];
-    window.__certificateTextRuns.push({width:this.measureText(String(text)).width,direction:this.direction,font:this.font,x,y,align:this.textAlign});
-   }
-   return originalFillText.call(this,text,x,y,...args);
-  };
-  const originalToDataURL=HTMLCanvasElement.prototype.toDataURL;
-  HTMLCanvasElement.prototype.toDataURL=function(...args){
-   if(this.width===1654&&this.height===2339){
-    const ctx=this.getContext("2d"),baseY=Math.round((618/1122)*this.height),startY=Math.max(0,baseY-85);
-    const pixels=ctx.getImageData(0,startY,this.width,170).data;
-    let minX=this.width,maxX=-1,ink=0;
-    for(let y=0;y<170;y++)for(let x=0;x<this.width;x++){
-     const i=(y*this.width+x)*4,r=pixels[i],g=pixels[i+1],b=pixels[i+2];
-     if(r<125&&g<95&&b<70){minX=Math.min(minX,x);maxX=Math.max(maxX,x);ink++;}
+   if(String(text)!==name||this.canvas.width!==1654||this.canvas.height!==2339)
+    return originalFillText.call(this,text,x,y,...args);
+   const {width,height}=this.canvas,metrics=this.measureText(String(text));
+   window.__certificateTextRuns=window.__certificateTextRuns||[];
+   window.__certificateTextRuns.push({width:metrics.width,direction:this.direction,font:this.font,x,y,align:this.textAlign});
+   // Compare the actual name draw against the existing canvas, excluding
+   // pre-painted decorative borders and watermark without masking any edge.
+   const before=this.getImageData(0,0,width,height).data;
+   const result=originalFillText.call(this,text,x,y,...args);
+   const after=this.getImageData(0,0,width,height).data;
+   let minX=width,maxX=-1,minY=height,maxY=-1,ink=0;
+   for(let py=0;py<height;py++)for(let px=0;px<width;px++){
+    const i=(py*width+px)*4;
+    if((after[i]!==before[i]||after[i+1]!==before[i+1]||after[i+2]!==before[i+2])&&after[i]<125&&after[i+1]<95&&after[i+2]<70){
+     minX=Math.min(minX,px);maxX=Math.max(maxX,px);minY=Math.min(minY,py);maxY=Math.max(maxY,py);ink++;
     }
-    window.__certificatePixelStats={width:this.width,height:this.height,direction:ctx.direction,minX,maxX,ink};
    }
-   return originalToDataURL.apply(this,args);
+   window.__certificatePixelStats={width,height,direction:this.direction,minX,maxX,minY,maxY,ink};
+   return result;
   };
  },{value:token,name:longName});
  await page.route("**/functions/v1/academic-performance",async route=>{
@@ -1339,6 +1341,9 @@ test("certificate PDF exports one and multiple A4 pages and shapes a long five-p
  expect(pixelStats.width).toBe(1654);expect(pixelStats.height).toBe(2339);
  expect(pixelStats.direction).toBe("rtl");expect(pixelStats.ink).toBeGreaterThan(150);
  expect(pixelStats.minX).toBeGreaterThan(80);expect(pixelStats.maxX).toBeLessThan(1574);
+ expect(pixelStats.minY).toBeGreaterThan(0);expect(pixelStats.maxY).toBeLessThan(2338);
+ expect(pixelStats.minY).toBeGreaterThan(Math.round(572/1122*2339));
+ expect(pixelStats.maxY).toBeLessThan(Math.round(664/1122*2339));
 
  await page.locator("#selClearBtn").click();
  await visibleRows.nth(0).locator(".ap-topper-select").check();
@@ -1626,7 +1631,7 @@ test("official import workspace previews a genuine BIFF8 pair without saving par
  await expect(page.locator("#stageFiles")).toBeDisabled();
 });
 
-test("saved component results load automatically and remain read only within the existing analytics workspace",async({page})=>{
+for(const canPrintReports of [true,false])test("saved component results load automatically and remain read only within the existing analytics workspace (print grant: "+canPrintReports+")",async({page})=>{
  const token="c".repeat(64),period="11111111-1111-4111-8111-111111111111";
  const calls=[];
  await page.addInitScript(value=>sessionStorage.setItem("abuDujana_appSession",value),token);
@@ -1635,7 +1640,7 @@ test("saved component results load automatically and remain read only within the
   const body=route.request().postDataJSON();calls.push(body);
   const data=body.action==="bootstrap"?{
    principal:{type:"teacher",name:"معلم تجريبي",is_general_admin:false},
-   capabilities:{can_view:true,can_view_component_mastery:true,can_view_component_marks:true,can_manage_component_archive:false,can_import:false},
+   capabilities:{can_view:true,can_view_component_mastery:true,can_view_component_marks:true,can_manage_component_archive:false,can_import:false,can_print_reports:canPrintReports},
    scope:{classes:["1/9"],subjects:["اللغة العربية"],class_subjects:["1/9\u001fاللغة العربية"]},
    archive:{academic_years:[{id:"year",label:"2026/2027",status:"active"}],
     academic_periods:[{id:period,academic_year_id:"year",term_code:"first",status:"awaiting_results"}],
@@ -1680,7 +1685,21 @@ test("saved component results load automatically and remain read only within the
  await expect(page.locator("#academicReportOutput")).toContainText("نسبة الإتقان في الاختبار النهائي");
  await expect(page.locator("#academicReportOutput")).toContainText("50%");
  await expect(page.locator("#saveAcademicReport")).toBeHidden();
- await expect(page.locator("#excelAcademicReport")).toBeVisible();
+ if(canPrintReports){
+  await expect(page.locator("#excelAcademicReport")).toBeVisible();
+  await expect(page.locator("#wordAcademicReport")).toBeVisible();
+  await expect(page.locator("#printAcademicReport")).toBeVisible();
+ }else{
+  for(const [id,message] of [
+   ["excelAcademicReport","لا تملك صلاحية تصدير التقارير إلى Excel."],
+   ["wordAcademicReport","لا تملك صلاحية تصدير التقارير إلى Word."],
+   ["printAcademicReport","لا تملك صلاحية طباعة التقارير."]
+  ]){
+   await expect(page.locator("#"+id)).toBeHidden();
+   await page.locator("#"+id).evaluate(button=>button.click());
+   await expect(page.locator("#academicReportStatus")).toHaveText(message);
+  }
+ }
  expect(calls.filter(c=>c.action==="component_mastery").at(-1)).toEqual({action:"component_mastery",period_id:period,subject_name:"اللغة العربية"});
  expect(calls.some(c=>c.action==="report_save")).toBe(false);
  await page.locator("#reportType").selectOption("component_marks");
