@@ -109,7 +109,8 @@ async function authenticate(req:Request,action:string):Promise<Context|null>{
   p_teacher_id:principal.teacherId??null,
   p_teacher_name:principal.name,
   p_is_general_admin:principal.isGeneralAdmin,
-  p_include_archive:action==="bootstrap"||action==="component_save"
+  p_include_archive:action==="bootstrap"||action==="component_save",
+  p_include_certificate_scope:action==="bootstrap"||action==="subject_merit_students"
  });
  if(error||!record(data)||!record(data.scope)){
   throw new Error("تعذر تحميل سياق الصلاحيات والأرشيف الأكاديمي.");
