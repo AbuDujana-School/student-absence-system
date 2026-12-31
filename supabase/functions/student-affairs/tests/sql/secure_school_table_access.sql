@@ -78,9 +78,9 @@ END
 $$;
 
 SELECT
-  v_table_name,
-  has_table_privilege('anon', format('public.%I', v_table_name), 'SELECT') AS anon_select,
-  has_table_privilege('authenticated', format('public.%I', v_table_name), 'SELECT') AS authenticated_select,
-  has_table_privilege('service_role', format('public.%I', v_table_name), 'SELECT') AS service_role_select
-FROM unnest(ARRAY['teachers','school_settings','duty_reports']) AS t(v_table_name)
-ORDER BY t.v_table_name;
+  t.table_name,
+  has_table_privilege('anon', format('public.%I', t.table_name), 'SELECT') AS anon_select,
+  has_table_privilege('authenticated', format('public.%I', t.table_name), 'SELECT') AS authenticated_select,
+  has_table_privilege('service_role', format('public.%I', t.table_name), 'SELECT') AS service_role_select
+FROM unnest(ARRAY['teachers','school_settings','duty_reports']) AS t(table_name)
+ORDER BY t.table_name;
