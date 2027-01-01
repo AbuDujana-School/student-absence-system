@@ -162,7 +162,7 @@ Deno.test("only administrators can change report permissions in the teacher edit
   }
 });
 
-Deno.test("school settings use the session gateway with per-key server authorization and dedicated admin PIN sync", () => {
+Deno.test("school settings use the session gateway with per-key server authorization and dedicated admin PIN sync", async () => {
   const allowlistStart = html.indexOf("const APP_DATA_GATEWAY_WRITE_TABLES");
   const allowlistEnd = html.indexOf("const APP_DATA_GATEWAY_WRITE_CONFLICTS", allowlistStart);
   assert(allowlistStart >= 0 && allowlistEnd > allowlistStart, "Could not locate the generic write allowlist");
