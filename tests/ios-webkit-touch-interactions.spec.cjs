@@ -150,7 +150,12 @@ for (const viewport of viewports) {
 
       await input.tap();
       await expect(input).toBeFocused();
-      await expect(page.locator("#loginView")).not.toHaveClass(/login-keyboard-open/);
+      const focusedLayout = await page.evaluate(() => ({
+        headerTop: document.querySelector(".login-center-group").getBoundingClientRect().top + window.scrollY,
+        contentPaddingTop: getComputedStyle(document.querySelector(".login-content")).paddingTop
+      }));
+      expect(Math.abs(focusedLayout.headerTop - initialHeaderTop)).toBeLessThan(2);
+      expect(focusedLayout.contentPaddingTop).toBe(initialContentPaddingTop);
 
       // Approximate the native keyboard by reducing the available viewport.
       await page.setViewportSize({ width: viewport.width, height: Math.max(170, viewport.height - 220) });
