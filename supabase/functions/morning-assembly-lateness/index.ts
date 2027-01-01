@@ -5,6 +5,15 @@ import { academicYearKey, canAccessMorningLateness, canUseMorningLateness, canVi
 import { buildAdditionalAdminPermissions, isAdditionalAdminTeacher } from "../_shared/admin_principal_policy.ts";
 import { hasAdminRecordsCenterAccess } from "../_shared/report_access_policy.ts";
 
+function safeErrorCode(error: unknown): string {
+  const candidate = error && typeof error === "object" && "code" in error
+    ? (error as { code?: unknown }).code
+    : null;
+  if (typeof candidate === "string" && /^[A-Z0-9_]{1,40}$/.test(candidate)) return candidate;
+  if (typeof candidate === "number" && Number.isSafeInteger(candidate) && candidate >= 0 && candidate <= 999999) return String(candidate);
+  const name = error instanceof Error ? error.name : "unknown_error";
+  return /^[A-Za-z0-9_]{1,40}$/.test(name) ? name : "unknown_error";
+}
 const URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const db = createClient(URL, SERVICE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -162,7 +171,7 @@ async function handle(req:Request) {
       .eq("late_date",ctx.date)
       .is("cancelled_at",null);
     if (error) {
-      console.error("morning assembly lateness today lookup failed",error);
+      console.error("morning assembly lateness today lookup failed", safeErrorCode(error));
       return reply(500,{error:"تعذر تحميل حالة تسجيل الطلاب لهذا اليوم."});
     }
     return reply(200,{date:ctx.date,rows:rows||[]});
@@ -187,7 +196,7 @@ async function handle(req:Request) {
     const {data:existing,error:lookupError}=await db.from("morning_assembly_lateness")
       .select("id").eq("student_id",student.id).eq("late_date",ctx.date).is("cancelled_at",null).maybeSingle();
     if (lookupError) {
-      console.error("morning assembly lateness toggle lookup failed",lookupError);
+      console.error("morning assembly lateness toggle lookup failed", safeErrorCode(lookupError));
       return reply(500,{error:"تعذر التحقق من حالة تأخر الطالب."});
     }
     if (existing) {
@@ -199,7 +208,7 @@ async function handle(req:Request) {
         })
         .eq("id",existing.id).is("cancelled_at",null).select("id").maybeSingle();
       if (cancelError) {
-        console.error("morning assembly lateness toggle cancellation failed",cancelError);
+        console.error("morning assembly lateness toggle cancellation failed", safeErrorCode(cancelError));
         return reply(500,{error:"تعذر توثيق إلغاء التأخر. لم يتم تغيير السجل."});
       }
       // A concurrent toggle may already have cancelled this same record.
@@ -208,7 +217,7 @@ async function handle(req:Request) {
         const {data:stillActive,error:verifyError}=await db.from("morning_assembly_lateness")
           .select("id").eq("id",existing.id).is("cancelled_at",null).maybeSingle();
         if (verifyError || stillActive) {
-          console.error("morning assembly lateness cancellation could not be confirmed",verifyError);
+          console.error("morning assembly lateness cancellation could not be confirmed", safeErrorCode(verifyError));
           return reply(500,{error:"تعذر تأكيد إلغاء التأخر. لم يتم تغيير السجل."});
         }
       }
@@ -231,7 +240,7 @@ async function handle(req:Request) {
         .select("recorded_at").eq("student_id",student.id).eq("late_date",ctx.date).maybeSingle();
       return reply(409,{duplicate:true,error:"هذا الطالب تم تسجيل تأخره مسبقاً اليوم.",message:"هذا الطالب تم تسجيل تأخره مسبقاً اليوم.",recorded_at:existing?.recorded_at||null});
     }
-    console.error("morning assembly lateness insert failed",error);
+    console.error("morning assembly lateness insert failed", safeErrorCode(error));
     return reply(500,{error:"تعذر حفظ التسجيل. لم يتم تغيير أي سجل آخر."});
   }
   return reply(201,{success:true,action:"recorded",record:data,student_name:student.student_name,class_name:student.class_name});
@@ -239,7 +248,7 @@ async function handle(req:Request) {
 Deno.serve(async (req:Request) => {
   try { return await handle(req); }
   catch (error) {
-    console.error("morning-assembly-lateness error",error);
+    console.error("morning-assembly-lateness error", safeErrorCode(error));
     return reply(500,{error:"حدث خطأ غير متوقع أثناء تنفيذ الطلب."});
   }
 });
