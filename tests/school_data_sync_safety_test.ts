@@ -371,11 +371,19 @@ Deno.test("teacher permission refresh never reads the teachers table through pub
 });
 
 Deno.test("teacher permission preservation before account writes uses only the authenticated directory gateway", () => {
-  const save = section("async function saveSystemDataToCloud(", "function updateSyncStatus(");
-  assert(save.includes("fetchAllPaginated('teachers', 'name,permissions')"), "Server-managed Student Affairs permissions must be read through the app-session gateway");
-  assert(save.includes("canReadTeacherDirectory(activeUser)"), "Writes outside the current account require an explicitly authorized teacher-directory read");
-  assert(save.includes("editsOutsideOwnAccount || ownRowMissing"), "An incomplete permission view must abort account writes before changing any server rows");
-  assert(!save.includes(".from('teachers')"), "No direct teacher REST permission lookup may remain in the upload path");
+  const teacherWriter = section("async function secureTeacherDirectoryUpsert(", "async function secureAdminPinSync(");
+  assert(teacherWriter.includes('fetchAllPaginated("teachers", "name,role,permissions")'),
+    "Current server-managed teacher permissions must be read from the app-session gateway");
+  assert(teacherWriter.includes("canReadTeacherDirectory(activeUser)"),
+    "Non-self teacher directory reads require an explicit directory permission");
+  assert(teacherWriter.includes("saMergeServerManagedTeacherPermissions"),
+    "Student Affairs-owned server permissions must be preserved during account updates");
+  assert(teacherWriter.includes("admin_update_beneficiary") && teacherWriter.includes("appAuthRequest(operation, token)"),
+    "Teacher-account writes must use current-session beneficiary Edge handlers");
+  assert(!teacherWriter.includes(".from('teachers')") && !teacherWriter.includes("sb.from("),
+    "No direct teacher REST read or write may remain in the account upload path");
+  assert(html.includes("teacher_directory: true"),
+    "Teacher directory reads must be explicitly requested and server-authorized");
 });
 
 
