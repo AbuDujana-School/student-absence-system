@@ -121,6 +121,48 @@ BEGIN
   END IF;
 END $qa_pg_net$;
 
+-- Existing public sequences must not be controlled by browser roles.
+DO $qa_public_sequences$
+DECLARE
+  v_sequence record;
+BEGIN
+  FOR v_sequence IN
+    SELECT c.oid, c.relname
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid=c.relnamespace
+    WHERE n.nspname='public' AND c.relkind='S'
+  LOOP
+    IF has_sequence_privilege('anon',v_sequence.oid,'USAGE')
+      OR has_sequence_privilege('anon',v_sequence.oid,'SELECT')
+      OR has_sequence_privilege('anon',v_sequence.oid,'UPDATE')
+      OR has_sequence_privilege('authenticated',v_sequence.oid,'USAGE')
+      OR has_sequence_privilege('authenticated',v_sequence.oid,'SELECT')
+      OR has_sequence_privilege('authenticated',v_sequence.oid,'UPDATE') THEN
+      RAISE EXCEPTION 'Browser role retains privileges on public sequence %',v_sequence.relname;
+    END IF;
+    IF NOT has_sequence_privilege('service_role',v_sequence.oid,'USAGE')
+      OR NOT has_sequence_privilege('service_role',v_sequence.oid,'SELECT')
+      OR NOT has_sequence_privilege('service_role',v_sequence.oid,'UPDATE') THEN
+      RAISE EXCEPTION 'service_role lost privileges on public sequence %',v_sequence.relname;
+    END IF;
+  END LOOP;
+END $qa_public_sequences$;
+
+-- The public class directory remains readable, but browser roles must not
+-- retain PostgreSQL 17 MAINTAIN privileges.
+DO $qa_classes_maintain$
+BEGIN
+  IF current_setting('server_version_num')::integer >= 170000
+     AND to_regclass('public.classes') IS NOT NULL THEN
+    IF has_table_privilege('anon','public.classes','MAINTAIN')
+      OR has_table_privilege('authenticated','public.classes','MAINTAIN')
+      OR NOT has_table_privilege('anon','public.classes','SELECT')
+      OR NOT has_table_privilege('authenticated','public.classes','SELECT') THEN
+      RAISE EXCEPTION 'public.classes browser privileges are not least-privilege';
+    END IF;
+  END IF;
+END $qa_classes_maintain$;
+
 -- Snapshot row counts before the only permitted credential updates.
 CREATE TEMP TABLE _qa_school_table_baseline AS
 SELECT
