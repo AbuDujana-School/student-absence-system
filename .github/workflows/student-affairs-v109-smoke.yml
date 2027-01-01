@@ -1,0 +1,89 @@
+name: Student Affairs v109 production session-denial smoke
+
+on:
+  push:
+    branches:
+      - test/student-affairs-v109-smoke-20270101
+
+permissions:
+  contents: read
+
+concurrency:
+  group: student-affairs-v109-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  reject-unauthorized-app-sessions:
+    name: Reject missing and synthetic app sessions before school-data access
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the tested source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - name: Extract the public production publishable key without logging its value
+        shell: bash
+        run: |
+          python - <<'PY'
+          import os, re
+          from pathlib import Path
+
+          html = Path("index.html").read_text(encoding="utf-8")
+          pattern = re.compile(
+              r'const SUPABASE_ANON_KEY = IS_CLOUDFLARE_BRANCH_PREVIEW\s*'
+              r'\?\s*"[^"]+"\s*:\s*"([^"]+)"'
+          )
+          match = pattern.search(html)
+          if not match:
+              raise SystemExit("Could not locate the production public-key expression.")
+          key = match.group(1)
+          if not key.startswith("sb_publishable_"):
+              raise SystemExit("The production key is not the expected publishable-key format.")
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
+              env.write("SUPABASE_PUBLISHABLE_KEY=" + key + "\n")
+          print("Production publishable-key header extracted; value withheld.")
+          PY
+
+      - name: Reject a read request without an app session
+        shell: bash
+        env:
+          SUPABASE_URL: https://ylsocrvwqibptuwfzbke.supabase.co
+        run: |
+          set -euo pipefail
+          echo "::add-mask::$SUPABASE_PUBLISHABLE_KEY"
+          endpoint="$SUPABASE_URL/functions/v1/student-affairs"
+          payload='{"action":"app_data_gateway_read","table":"students","limit":1}'
+          body="$(mktemp)"
+          status="$(curl --silent --show-error --output "$body" --write-out '%{http_code}' \
+            --request POST "$endpoint" \
+            --header "apikey: $SUPABASE_PUBLISHABLE_KEY" \
+            --header 'Content-Type: application/json' \
+            --data "$payload")"
+          if [[ "$status" != "401" ]] || ! grep -q 'انتهت الجلسة' "$body"; then
+            echo "Missing app session was not rejected as expected (HTTP $status)."
+            exit 1
+          fi
+          echo "Missing app session rejected with HTTP 401."
+
+      - name: Reject a request with a synthetic unknown app-session token
+        shell: bash
+        env:
+          SUPABASE_URL: https://ylsocrvwqibptuwfzbke.supabase.co
+        run: |
+          set -euo pipefail
+          endpoint="$SUPABASE_URL/functions/v1/student-affairs"
+          payload='{"action":"app_data_gateway_read","table":"students","limit":1}'
+          body="$(mktemp)"
+          status="$(curl --silent --show-error --output "$body" --write-out '%{http_code}' \
+            --request POST "$endpoint" \
+            --header "apikey: $SUPABASE_PUBLISHABLE_KEY" \
+            --header 'Authorization: Bearer 0000000000000000000000000000000000000000000000000000000000000000' \
+            --header 'Content-Type: application/json' \
+            --data "$payload")"
+          if [[ "$status" != "401" ]] || ! grep -q 'انتهت الجلسة' "$body"; then
+            echo "Unknown app session was not rejected as expected (HTTP $status)."
+            exit 1
+          fi
+          echo "Synthetic unknown app session rejected with HTTP 401."
