@@ -11,7 +11,7 @@ const statuses = [
   ["present", "حاضر"], ["absent", "غائب"], ["late", "متأخر"],
   ["escape", "متسرب"], ["outside", "خارج"], ["excused", "مستأذن"]
 ];
-const longName = "طالب افتراضي طويل الاسم لاختبار الشاشة";
+const longName = "الخليل بن ابراهيم بن خميس سيف القويطعي";
 
 function cardMarkup(student, selectedStatus) {
   const buttons = statuses.map(([key, label]) =>
@@ -26,7 +26,7 @@ function cardMarkup(student, selectedStatus) {
 function fixtureHtml(dark = false) {
   return `<!doctype html><html lang="ar" dir="rtl" class="${dark ? "dark" : ""}">
   <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <style>html,body{margin:0;min-height:100%;font-family:Arial,sans-serif}body{overflow-x:hidden}.fa-solid{display:inline-block}</style>${attendanceCss}</head>
+  <style>html,body{margin:0;min-height:100%;font-family:Arial,sans-serif}.fa-solid{display:inline-block}</style>${attendanceCss}</head>
   <body><main id="attendanceView" class="att-entry-screen">
     <select id="sessionPeriodSelect" hidden><option>1</option></select>
     <div class="att-content">
@@ -78,21 +78,24 @@ test("attendance cards and all six status controls remain one-line without horiz
         width: button.getBoundingClientRect().width,
         textFits: button.scrollWidth <= button.clientWidth + 1,
         whiteSpace: getComputedStyle(button).whiteSpace,
+        fontSize: parseFloat(getComputedStyle(button).fontSize),
         fontWeight: Number(getComputedStyle(button).fontWeight)
       })));
       return {
         viewport: document.documentElement.clientWidth,
         document: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth),
         screen: screen.getBoundingClientRect().width,
+        screenOverflowX: getComputedStyle(screen).overflowX,
         names,
         buttons,
         cards: rows.map(row => row.getBoundingClientRect().height)
       };
     });
     expect(result.document, `horizontal overflow at ${width}px`).toBeLessThanOrEqual(result.viewport + 1);
+    expect(result.screenOverflowX, "attendance screen must contain horizontal overflow").toBe("hidden");
     expect(result.names.every(name => name.whiteSpace === "nowrap" && name.fontWeight >= 800 && name.textFits), `long student names must fit one line at ${width}px: ${JSON.stringify(result.names)}`).toBeTruthy();
     expect(result.names.every(name => Math.abs(name.width - result.names[0].width) < 1), "name capsules must have one common width").toBeTruthy();
-    expect(result.buttons.every(row => row.length === 6 && row.every(button => Math.abs(button.top - row[0].top) < 1 && button.whiteSpace === "nowrap" && button.fontWeight >= 800 && button.textFits)), `six status buttons must fit one row at ${width}px`).toBeTruthy();
+    expect(result.buttons.every(row => row.length === 6 && row.every(button => Math.abs(button.top - row[0].top) < 1 && button.whiteSpace === "nowrap" && button.fontWeight >= 800 && button.fontSize >= (width <= 360 ? 10 : 10.5) && button.textFits)), `six status buttons must fit one row at ${width}px with the required font size`).toBeTruthy();
     expect(result.cards.every(height => Math.abs(height - result.cards[0]) < 1), "all student cards must have a common height").toBeTruthy();
   }
   await page.close();
