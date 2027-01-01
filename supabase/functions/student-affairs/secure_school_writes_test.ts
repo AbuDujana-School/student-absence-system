@@ -141,7 +141,9 @@ Deno.test("duty report writer rejects reporter spoofing, unknown classes, and no
 Deno.test("duty report retry is idempotent and cannot revert a manager review", async () => {
   const state = baseDb();
   state.reports.set("qa-duty-001", {
-    ...report, status: "absence", reviewed_by: "Duty Manager", reviewed_at: "2026-12-30T07:00:00.000Z",
+    ...report,
+    created_at: "2026-12-30T06:30:00+00:00",
+    status: "absence", reviewed_by: "Duty Manager", reviewed_at: "2026-12-30T07:00:00.000Z",
   });
   const response = await request(handleDutyReportWrite, { rows: [report] }, deps(state, teacher));
   assertEquals(response.status, 200);
