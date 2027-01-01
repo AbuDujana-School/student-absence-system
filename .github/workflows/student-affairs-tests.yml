@@ -73,6 +73,7 @@ jobs:
             expires_at timestamptz NOT NULL,
             created_at timestamptz NOT NULL DEFAULT now()
           );
+          GRANT ALL PRIVILEGES ON TABLE public.student_affairs_sessions TO service_role;
           SQL
       - name: Apply app sessions migration to isolated PostgreSQL
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261111140000_general_app_sessions.sql
@@ -452,6 +453,58 @@ jobs:
           RESET ROLE;
           SELECT 'isolated manual timetable owner reassignment checks passed' AS result;
           SQL
+      - name: Recreate pre-fix public school table access in isolated PostgreSQL
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          -- Works in both isolated PostgreSQL jobs: one already has a minimal
+          -- teachers table, the other starts with no school credential tables.
+          ALTER TABLE public.teachers
+            ADD COLUMN IF NOT EXISTS pin_hash text,
+            ADD COLUMN IF NOT EXISTS pin_salt text,
+            ADD COLUMN IF NOT EXISTS must_change_pin boolean NOT NULL DEFAULT false;
+          CREATE TABLE IF NOT EXISTS public.duty_reports (
+            id text PRIMARY KEY,
+            date_str text NOT NULL,
+            status text NOT NULL DEFAULT 'pending'
+          );
+          ALTER TABLE public.duty_reports
+            ADD COLUMN IF NOT EXISTS day_num text,
+            ADD COLUMN IF NOT EXISTS period integer,
+            ADD COLUMN IF NOT EXISTS class_name text,
+            ADD COLUMN IF NOT EXISTS subject text,
+            ADD COLUMN IF NOT EXISTS teacher_name text,
+            ADD COLUMN IF NOT EXISTS reported_by text,
+            ADD COLUMN IF NOT EXISTS reviewed_by text,
+            ADD COLUMN IF NOT EXISTS reviewed_at timestamptz,
+            ADD COLUMN IF NOT EXISTS created_at timestamptz DEFAULT now();
+          ALTER TABLE public.teachers ENABLE ROW LEVEL SECURITY;
+          ALTER TABLE public.school_settings ENABLE ROW LEVEL SECURITY;
+          ALTER TABLE public.duty_reports ENABLE ROW LEVEL SECURITY;
+          GRANT ALL PRIVILEGES ON public.teachers, public.school_settings, public.duty_reports TO service_role;
+          DROP POLICY IF EXISTS public_all_teachers ON public.teachers;
+          DROP POLICY IF EXISTS public_all_settings ON public.school_settings;
+          DROP POLICY IF EXISTS "Enable all for duty_reports" ON public.duty_reports;
+          INSERT INTO public.teachers(name, role, permissions, pin_hash, pin_salt, must_change_pin)
+          VALUES
+            ('qa-security-preservation', 'teacher', '{"attendance": true}'::jsonb, repeat('a', 64), repeat('b', 32), false),
+            ('Forced Teacher', 'teacher', '{"mustChangePin": true, "category":"Science"}'::jsonb, repeat('1', 64), repeat('2', 32), true);
+          INSERT INTO public.school_settings(key, value)
+          VALUES ('admin_pin', jsonb_build_object('hash', repeat('c', 64), 'salt', repeat('d', 32)))
+          ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;
+          INSERT INTO public.duty_reports(
+            id, date_str, day_num, period, class_name, reported_by, status
+          ) VALUES (
+            'qa-security-preservation', '2026-12-30', 'الأربعاء', 2, '9/1', 'QA Reporter', 'pending'
+          );
+          CREATE POLICY public_all_teachers ON public.teachers FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
+          CREATE POLICY public_all_settings ON public.school_settings FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
+          CREATE POLICY "Enable all for duty_reports" ON public.duty_reports FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
+          GRANT ALL PRIVILEGES ON public.teachers, public.school_settings, public.duty_reports TO PUBLIC, anon, authenticated;
+          SQL
+      - name: Apply public school credential-table access lockdown in isolated PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101090000_lock_public_school_credential_tables.sql
+      - name: Verify direct browser-role access is revoked and sample rows are preserved
+        run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/secure_school_table_access.sql
       - name: Verify complete weekly grid, RLS, activation and separate assignments
         run: |
           psql -v ON_ERROR_STOP=1 <<'SQL'
@@ -894,6 +947,8 @@ jobs:
         run: deno check supabase/functions/student-affairs/app_data_gateway_write.ts
       - name: Run authenticated app data write gateway tests
         run: deno test supabase/functions/student-affairs/app_data_gateway_write_test.ts
+      - name: Run secure credential, admin PIN, and duty report write handler tests
+        run: deno test supabase/functions/student-affairs/secure_school_writes_test.ts
       - name: Verify deployed preview gateway rejects missing and unknown app sessions
         if: github.ref == 'refs/heads/test/app-data-gateway-handler-20261119' || github.ref == 'refs/heads/fix/integrated-school-sync-hardening-final-20261120' || (github.event_name == 'pull_request' && (github.event.pull_request.head.ref == 'test/app-data-gateway-handler-20261119' || github.event.pull_request.head.ref == 'fix/integrated-school-sync-hardening-final-20261120'))
         env:
