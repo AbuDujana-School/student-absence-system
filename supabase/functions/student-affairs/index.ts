@@ -1448,6 +1448,66 @@ async function handle(req: Request) {
       return reply(500, { error: error instanceof Error ? error.message : "تعذر تحميل سجل مراقبة الأداء." });
     }
   }
+  if (body?.action === "app_update_own_pin") {
+    try {
+      const session = await readAuthorizedAppSession(req.headers.get("authorization"));
+      if (!session) return reply(401, { error: "انتهت الجلسة. أعد تسجيل الدخول." });
+      const principal = session.principal;
+      const ownTeacherBackedAccount = principal.type === "teacher" || principal.type === "custom" ||
+        (principal.type === "admin" && principal.adminScope === "additional");
+      if (!ownTeacherBackedAccount) {
+        return reply(403, { error: "هذا المسار مخصص لتحديث رمز حسابك الشخصي." });
+      }
+      const pinHash = typeof body.pin_hash === "string" ? body.pin_hash.toLowerCase() : "";
+      const pinSalt = typeof body.pin_salt === "string" ? body.pin_salt.toLowerCase() : "";
+      if (!/^[a-f0-9]{64,128}$/.test(pinHash) || !/^[a-f0-9]{16,128}$/.test(pinSalt)) {
+        return reply(400, { error: "بيانات رمز الدخول الجديد غير صالحة." });
+      }
+      const { data: result, error } = await db.rpc("app_update_own_pin", {
+        p_principal_type: principal.type,
+        p_principal_name: principal.name,
+        p_pin_hash: pinHash,
+        p_pin_salt: pinSalt,
+        p_current_session_hash: session.token_hash,
+      });
+      if (error) {
+        if (error.code === "P0002") return reply(404, { error: "تعذر العثور على حسابك الحالي؛ لم يتغير رمز الدخول." });
+        if (error.code === "22023") return reply(400, { error: "بيانات تحديث رمز الدخول غير صالحة." });
+        throw error;
+      }
+      if (result?.ok !== true) throw new Error("Own PIN update was not confirmed by the database.");
+      return reply(200, { ok: true, result });
+    } catch (error) {
+      console.error("Own PIN update failed:", error instanceof Error ? error.message : "unknown error");
+      return reply(500, { error: "تعذر حفظ رمز الدخول الجديد على الخادم. بقيت النسخة المحلية كما هي." });
+    }
+  }
+
+  if (body?.action === "admin_update_general_admin_pin") {
+    try {
+      const session = await readAuthorizedAppSession(req.headers.get("authorization"));
+      if (!session) return reply(401, { error: "انتهت الجلسة. أعد تسجيل الدخول." });
+      const principal = session.principal;
+      if (!isGeneralAdminPrincipal(principal)) {
+        return reply(403, { error: "تحديث رمز مدير النظام العام مخصص لمدير النظام العام." });
+      }
+      const pinHash = typeof body.pin_hash === "string" ? body.pin_hash.toLowerCase() : "";
+      const pinSalt = typeof body.pin_salt === "string" ? body.pin_salt.toLowerCase() : "";
+      if (!/^[a-f0-9]{64,128}$/.test(pinHash) || !/^[a-f0-9]{16,128}$/.test(pinSalt)) {
+        return reply(400, { error: "بيانات رمز المدير الجديد غير صالحة." });
+      }
+      const { error } = await db.from("school_settings").upsert({
+        key: "admin_pin",
+        value: { hash: pinHash, salt: pinSalt },
+      }, { onConflict: "key" });
+      if (error) throw error;
+      return reply(200, { ok: true });
+    } catch (error) {
+      console.error("General Admin PIN update failed:", error instanceof Error ? error.message : "unknown error");
+      return reply(500, { error: "تعذر حفظ رمز مدير النظام العام على الخادم." });
+    }
+  }
+
   if (body?.action === "admin_create_beneficiary") {
     try {
       const session = await readAuthorizedAppSession(req.headers.get("authorization"));
