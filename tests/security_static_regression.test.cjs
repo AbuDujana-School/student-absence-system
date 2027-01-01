@@ -189,3 +189,23 @@ test("browser-facing production Edge Functions allow only the official GitHub Pa
   assert.doesNotMatch(cronOnly, /["']Access-Control-Allow-Origin["']\s*:\s*["']\*["']/);
   assert.match(cronOnly, /x-cron-secret/);
 });
+
+
+test("main PWA shell does not initialize the unused Supabase Auth SDK", () => {
+  const html = fs.readFileSync(path.join(repoRoot, "index.html"), "utf8");
+  const serviceWorker = fs.readFileSync(path.join(repoRoot, "sw.js"), "utf8");
+
+  assert.doesNotMatch(html, /supabase-js@/i);
+  assert.doesNotMatch(html, /window\\.supabase\\.createClient/);
+  assert.doesNotMatch(html, /installSupabaseAuthDiagnostics/);
+  assert.doesNotMatch(html, /\\bsb\\s*\\?\\.auth/);
+
+  // Online requests remain on the dedicated app-session / fetch transport.
+  assert.match(html, /function appAuthRequest\\(/);
+  assert.match(html, /async function fetchAllPaginated\\(/);
+  assert.match(html, /action:\\s*["']app_data_gateway_read["']/);
+
+  // Only the app-shell cache is rotated; offline data stores are untouched.
+  assert.match(serviceWorker, /CACHE_NAME\\s*=\\s*["']abudujana-app-v437["']/);
+  assert.match(serviceWorker, /RUNTIME_CACHE_NAME\\s*=\\s*["']abudujana-runtime-v265["']/);
+});
