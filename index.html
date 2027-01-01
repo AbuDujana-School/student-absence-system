@@ -17274,7 +17274,7 @@ function renderDutyTodayRecords() {
   const isA = canManageDuty(activeUser);
   const rows = dutyData().records.filter(r => r.date === today && (isA || r.reportedBy === activeUser?.name));
   if (!rows.length) { el.innerHTML = '<p class="text-slate-400 text-xs">لا بلاغات.</p>'; return; }
-  el.innerHTML = rows.map(r => `<div class="border border-slate-200 dark:border-slate-700 rounded-xl p-3 bg-white dark:bg-slate-800"><strong>صف ${ltrHtml(r.className)}</strong> · ح${r.period}${r.teacherName ? ' · ' + escapeHtml(r.teacherName) : ''} · <span class="text-amber-700 dark:text-amber-400">${escapeHtml(dutyStatusLabel(r.status))}</span></div>`).join('');
+  el.innerHTML = rows.map(r => `<div class="border border-slate-200 dark:border-slate-700 rounded-xl p-3 bg-white dark:bg-slate-800"><strong>صف ${ltrHtml(r.className)}</strong> · ح${escapeHtml(String(r.period ?? '—'))}${r.teacherName ? ' · ' + escapeHtml(r.teacherName) : ''} · <span class="text-amber-700 dark:text-amber-400">${escapeHtml(dutyStatusLabel(r.status))}</span></div>`).join('');
 }
 function initDutyAdminPanel() {
   if (!canManageDuty(activeUser)) { showToast('لا تملك صلاحية إدارة المناوبة.', 'error'); return; }
@@ -17325,7 +17325,7 @@ function renderDutyAdminReview() {
     const controls = r.className === '__CLEAN__'
       ? `<span class="text-xs font-bold text-slate-400 bg-slate-100 dark:bg-slate-800 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700">🔒 مقفل</span>`
       : `<select data-id="${escapeHtml(String(r.id))}" onchange="updateDutyRecordStatus(this)" class="border rounded-lg p-2 text-xs bg-white dark:bg-slate-800"><option value="pending" ${r.status === 'pending' ? 'selected' : ''}>بانتظار</option><option value="absence" ${r.status === 'absence' ? 'selected' : ''}>غياب</option><option value="late" ${r.status === 'late' ? 'selected' : ''}>تأخر</option><option value="swap" ${r.status === 'swap' ? 'selected' : ''}>تبديل</option><option value="excused" ${r.status === 'excused' ? 'selected' : ''}>عذر</option><option value="dismissed" ${r.status === 'dismissed' ? 'selected' : ''}>غير مثبت</option></select>`;
-    return `<div class="border rounded-xl p-3 grid grid-cols-1 md:grid-cols-[1fr_auto_auto] gap-2 items-center bg-white dark:bg-slate-800"><div class="text-xs"><strong>${escapeHtml(r.date)} · ${escapeHtml(r.day)} · صف ${ltrHtml(displayName)} · ح${r.period}</strong><div class="text-slate-500 mt-1">المعلم: ${escapeHtml(r.teacherName || '—')} · المبلّغ: ${escapeHtml(r.reportedBy)}</div></div><span class="text-xs font-bold">${escapeHtml(dutyStatusLabel(r.status))}</span>${controls}</div>`;
+    return `<div class="border rounded-xl p-3 grid grid-cols-1 md:grid-cols-[1fr_auto_auto] gap-2 items-center bg-white dark:bg-slate-800"><div class="text-xs"><strong>${escapeHtml(r.date)} · ${escapeHtml(r.day)} · صف ${ltrHtml(displayName)} · ح${escapeHtml(String(r.period ?? '—'))}</strong><div class="text-slate-500 mt-1">المعلم: ${escapeHtml(r.teacherName || '—')} · المبلّغ: ${escapeHtml(r.reportedBy)}</div></div><span class="text-xs font-bold">${escapeHtml(dutyStatusLabel(r.status))}</span>${controls}</div>`;
   }).join('') : '<p class="text-slate-400 text-xs">لا بلاغات.</p>';
 }
 async function updateDutyRecordStatus(sel) {
