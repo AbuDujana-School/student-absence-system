@@ -31,6 +31,15 @@ import { parseTimetableDay, validateSchoolTeacherCount } from "./timetable_grid.
 import { getAbsentTeacherLessons, getAvailableSubstitutionCandidates, type TimetableEntry, type SubstitutionAssignment, type SubstitutionTeacher } from "./substitution_policy.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+function safeErrorCode(error: unknown): string {
+  const candidate = error && typeof error === "object" && "code" in error
+    ? (error as { code?: unknown }).code
+    : null;
+  if (typeof candidate === "string" && /^[A-Z0-9_]{1,40}$/.test(candidate)) return candidate;
+  if (typeof candidate === "number" && Number.isSafeInteger(candidate) && candidate >= 0 && candidate <= 999999) return String(candidate);
+  const name = error instanceof Error ? error.name : "unknown_error";
+  return /^[A-Za-z0-9_]{1,40}$/.test(name) ? name : "unknown_error";
+}
 const URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const db = createClient(URL, SERVICE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -380,7 +389,7 @@ async function adminStudentAffairsAccessEnabled(): Promise<boolean> {
   } catch (error) {
     // Fail closed for this optional module only; the general application login
     // and all unrelated school permissions remain unaffected.
-    console.error("Admin Student Affairs access setting unavailable; denying this module only.", error);
+    console.error("Admin Student Affairs access setting unavailable; denying this module only.", safeErrorCode(error));
     return false;
   }
 }
@@ -975,7 +984,7 @@ async function handle(req: Request) {
       });
       return reply(200, { ...issued, principal });
     } catch (error) {
-      console.error("General application login failed:", error);
+      console.error("General application login failed:", safeErrorCode(error));
       return reply(500, { error: "تعذر إتمام تسجيل الدخول حالياً" });
     }
   }
@@ -1038,7 +1047,7 @@ async function handle(req: Request) {
       await clearFailedLogin(rate.key);
       return reply(200, { ok: true, result });
     } catch (error) {
-      console.error("Admin morning-assembly-lateness reset failed:", error instanceof Error ? error.message : "unknown error");
+      console.error("Admin morning-assembly-lateness reset failed:", safeErrorCode(error));
       return reply(500, { error: "تعذر تصفير سجلات الطابور الصباحي حالياً. لم يتم تأكيد نجاح العملية." });
     }
   }
@@ -1106,7 +1115,7 @@ async function handle(req: Request) {
         result,
       });
     } catch (error) {
-      console.error("Admin exam-observer reset failed:", error instanceof Error ? error.message : "unknown error");
+      console.error("Admin exam-observer reset failed:", safeErrorCode(error));
       return reply(500, { error: "تعذر تصفير مراقبي الاختبارات حالياً. لم يتم تأكيد نجاح العملية." });
     }
   }
@@ -1174,7 +1183,7 @@ async function handle(req: Request) {
       await clearFailedLogin(rate.key);
       return reply(200, { ok: true, result });
     } catch (error) {
-      console.error("Admin reserve-record reset failed:", error instanceof Error ? error.message : "unknown error");
+      console.error("Admin reserve-record reset failed:", safeErrorCode(error));
       return reply(500, { error: "تعذر تصفير سجلات الاحتياط حالياً. لم يتم تأكيد نجاح العملية." });
     }
   }
@@ -1263,7 +1272,7 @@ async function handle(req: Request) {
         admin_pin: null,
       });
     } catch (error) {
-      console.error("Offline login credential snapshot failed:", error instanceof Error ? error.message : "unknown");
+      console.error("Offline login credential snapshot failed:", safeErrorCode(error));
       return reply(500, { error: "تعذر تجهيز نسخة الدخول دون اتصال حالياً." });
     }
   }
@@ -1271,21 +1280,21 @@ async function handle(req: Request) {
   if (body?.action === "app_data_gateway_read") {
     try { return await readAppDataGateway(req, body); }
     catch (error) {
-      console.error("App data gateway read failed:", error);
+      console.error("App data gateway read failed:", safeErrorCode(error));
       return reply(500, { error: "تعذر تحميل البيانات المطلوبة حالياً." });
     }
   }
   if (body?.action === "app_data_gateway_delta") {
     try { return await readAppDataGatewayDelta(req, body); }
     catch (error) {
-      console.error("App data delta gateway failed:", error instanceof Error ? error.message : "unknown");
+      console.error("App data delta gateway failed:", safeErrorCode(error));
       return reply(500, { error: "تعذر تحميل التغييرات التفاضلية بأمان حالياً." });
     }
   }
   if (body?.action === "app_data_gateway_write") {
     try { return await writeAppDataGateway(req, body); }
     catch (error) {
-      console.error("App data gateway write failed:", error);
+      console.error("App data gateway write failed:", safeErrorCode(error));
       return reply(500, { error: "تعذر حفظ البيانات المطلوبة حالياً." });
     }
   }
@@ -1316,7 +1325,7 @@ async function handle(req: Request) {
       if (saveError) throw saveError;
       return reply(200, { ok: true, restored: true });
     } catch (error) {
-      console.error("Administrator PIN record synchronization failed:", error instanceof Error ? error.message : "unknown");
+      console.error("Administrator PIN record synchronization failed:", safeErrorCode(error));
       return reply(500, { error: "تعذر مزامنة سجل رمز المدير بأمان." });
     }
   }
@@ -1366,7 +1375,7 @@ async function handle(req: Request) {
       if (rotateError || result?.ok !== true) throw new Error(rotateError?.message || "Administrator PIN rotation was not confirmed");
       return reply(200, { ok: true, admin_pin: { hash, salt }, sessions_revoked: true });
     } catch (error) {
-      console.error("Administrator PIN rotation failed:", error instanceof Error ? error.message : "unknown");
+      console.error("Administrator PIN rotation failed:", safeErrorCode(error));
       return reply(500, { error: "تعذر تغيير رمز المدير. لم يتم تأكيد العملية." });
     }
   }
@@ -1409,7 +1418,7 @@ async function handle(req: Request) {
       if (rotateError || result?.ok !== true) throw new Error(rotateError?.message || "Default PIN rotation was not confirmed");
       return reply(200, { ok: true, admin_pin: { hash, salt }, sessions_revoked: true });
     } catch (error) {
-      console.error("Default administrator PIN rotation failed:", error instanceof Error ? error.message : "unknown");
+      console.error("Default administrator PIN rotation failed:", safeErrorCode(error));
       return reply(500, { error: "تعذر تأمين رمز المدير الافتراضي. لم يتم تأكيد العملية." });
     }
   }
@@ -1459,7 +1468,7 @@ async function handle(req: Request) {
       if (rotateError || result?.ok !== true) throw new Error(rotateError?.message || "Teacher PIN update was not confirmed");
       return reply(200, { ok: true, pin: { hash: pinHash, salt: pinSalt }, sessions_revoked: true });
     } catch (error) {
-      console.error("Teacher self-service PIN change failed:", error instanceof Error ? error.message : "unknown");
+      console.error("Teacher self-service PIN change failed:", safeErrorCode(error));
       return reply(500, { error: "تعذر تغيير رمز المعلم. لم يتم تأكيد العملية." });
     }
   }
@@ -1489,7 +1498,7 @@ async function handle(req: Request) {
       if (rotateError || result?.ok !== true) throw new Error(rotateError?.message || "Teacher PIN rotation was not confirmed");
       return reply(200, { ok: true, pin: { hash: pinHash, salt: pinSalt }, sessions_revoked: true });
     } catch (error) {
-      console.error("Teacher forced PIN rotation failed:", error instanceof Error ? error.message : "unknown");
+      console.error("Teacher forced PIN rotation failed:", safeErrorCode(error));
       return reply(500, { error: "تعذر تغيير رمز المعلم. لم يتم تأكيد العملية." });
     }
   }
@@ -1508,7 +1517,7 @@ async function handle(req: Request) {
       };
       return await handleDutyReportWrite(req, body, writeDependencies);
     } catch (error) {
-      console.error("Secure duty report write failed:", error instanceof Error ? error.message : "unknown");
+      console.error("Secure duty report write failed:", safeErrorCode(error));
       return reply(500, { error: "تعذر حفظ سجل المناوبة بأمان؛ بقيت التغييرات المحلية محفوظة." });
     }
   }
@@ -1542,7 +1551,7 @@ if (body?.action === "admin_save_student_roster") {
       }
       return reply(200, { ok: true, roster: data });
     } catch (error) {
-      console.error("Direct student roster save failed:", error);
+      console.error("Direct student roster save failed:", safeErrorCode(error));
       return reply(500, { error: "حدث خطأ أثناء حفظ قائمة الطلاب. لم تُعتمد العملية." });
     }
   }
@@ -1587,7 +1596,7 @@ if (body?.action === "admin_save_student_roster") {
       }
       return reply(200, { ok: true, transfer: data });
     } catch (error) {
-      console.error("Atomic student transfer failed:", error);
+      console.error("Atomic student transfer failed:", safeErrorCode(error));
       return reply(500, { error: "حدث خطأ أثناء نقل الطالب. لم تُعتمد العملية." });
     }
   }
@@ -1624,7 +1633,7 @@ if (body?.action === "admin_save_student_roster") {
         permissions: await permissionsFor(principal)
       });
     } catch (error) {
-      console.error("Student Affairs app-session bridge failed:", error);
+      console.error("Student Affairs app-session bridge failed:", safeErrorCode(error));
       return reply(500, { error: "تعذر إنشاء جلسة شؤون الطلبة من جلسة التطبيق الحالية." });
     }
   }
@@ -1675,7 +1684,7 @@ if (body?.action === "admin_save_student_roster") {
       );
       return reply(200, { teachers, events: verifiedEvents, tracking_started_at: "2026-11-23T00:00:00.000Z" });
     } catch (error) {
-      console.error("Student Affairs activity report failed:", error);
+      console.error("Student Affairs activity report failed:", safeErrorCode(error));
       return reply(500, { error: error instanceof Error ? error.message : "تعذر تحميل سجل مراقبة الأداء." });
     }
   }
@@ -1757,7 +1766,7 @@ if (body?.action === "admin_save_student_roster") {
       if (result?.ok !== true) throw new Error("Beneficiary creation was not confirmed by the database.");
       return reply(200, { ok: true, result });
     } catch (error) {
-      console.error("Secure beneficiary creation failed:", error instanceof Error ? error.message : "unknown error");
+      console.error("Secure beneficiary creation failed:", safeErrorCode(error));
       return reply(500, { error: "تعذر إنشاء حساب المستفيد. لم يتم تأكيد الحفظ." });
     }
   }
@@ -1829,7 +1838,7 @@ if (body?.action === "admin_save_student_roster") {
       await clearFailedLogin(rate.key);
       return reply(200, { ok: true, pin: { hash, salt }, sessions_revoked: true });
     } catch (error) {
-      console.error("Administrator teacher PIN reset failed:", error instanceof Error ? error.message : "unknown error");
+      console.error("Administrator teacher PIN reset failed:", safeErrorCode(error));
       return reply(500, { error: "تعذر إعادة تعيين رمز المعلم. لم يتم تأكيد الحفظ." });
     }
   }
@@ -1971,7 +1980,7 @@ if (body?.action === "admin_save_student_roster") {
       if (result?.ok !== true) throw new Error("Beneficiary operation was not confirmed by the database.");
       return reply(200, { ok: true, result });
     } catch (error) {
-      console.error("Secure beneficiary management failed:", error instanceof Error ? error.message : "unknown error");
+      console.error("Secure beneficiary management failed:", safeErrorCode(error));
       return reply(500, { error: "تعذر تنفيذ العملية على حساب المستفيد. لم يتم تأكيد الحفظ." });
     }
   }
@@ -1987,7 +1996,7 @@ if (body?.action === "admin_save_student_roster") {
       }
       return reply(200, { principal, expires_at: session.expiresAt });
     } catch (error) {
-      console.error("General application session validation failed:", error);
+      console.error("General application session validation failed:", safeErrorCode(error));
       return reply(500, { error: "تعذر التحقق من الجلسة حالياً" });
     }
   }
@@ -2004,7 +2013,7 @@ if (body?.action === "admin_save_student_roster") {
       const revoked = await revokeAppSession(appSessionStore, req.headers.get("authorization"));
       return reply(revoked ? 200 : 400, { ok: revoked });
     } catch (error) {
-      console.error("General application logout failed:", error);
+      console.error("General application logout failed:", safeErrorCode(error));
       return reply(500, { error: "تعذر إنهاء الجلسة حالياً" });
     }
   }
@@ -2026,7 +2035,7 @@ if (body?.action === "admin_save_student_roster") {
       const { error } = await db.from("student_affairs_sessions").insert({ token_hash: await sha256(token), principal_type: principal.type, principal_name: principal.name, expires_at: expires });
       if (error) throw error;
       return reply(200, { token, expires_at: expires, principal: { type: principal.type, name: principal.name }, permissions: await permissionsFor(principal) });
-    } catch (e) { console.error("Student affairs login failed:", e); return reply(500, { error: "تعذر إتمام التحقق الآمن حالياً" }); }
+    } catch (e) { console.error("Student affairs login failed:", safeErrorCode(e)); return reply(500, { error: "تعذر إتمام التحقق الآمن حالياً" }); }
   }
   if (["timetable_check_access","timetable_list_access","timetable_set_access"].includes(String(body?.action || ""))) {
     try {
@@ -2089,7 +2098,7 @@ if (body?.action === "admin_save_student_roster") {
       if (error) throw error;
       return reply(200, { ok: true, principalType, principalName, canAccess });
     } catch (error) {
-      console.error("Timetable access permission request failed:", error);
+      console.error("Timetable access permission request failed:", safeErrorCode(error));
       return reply(500, { error: "تعذر تحديث صلاحية الجداول. تحقق من migration التطوير." });
     }
   }
@@ -2187,7 +2196,7 @@ if (body?.action === "admin_save_student_roster") {
       return reply(200, { ok: true, result: data, matchingTotals });
     } catch (error) {
       const message = error instanceof Error ? error.message : "";
-      console.error("Weekly timetable day operation failed:", error);
+      console.error("Weekly timetable day operation failed:", safeErrorCode(error));
       return reply(400, { error: message || "تعذر معالجة اليوم. راجع النص والخانات ثم أعد المحاولة." });
     }
   }
@@ -2241,7 +2250,7 @@ if (body?.action === "admin_save_student_roster") {
         complete: orderedCells.length === 35,
       });
     } catch (error) {
-      console.error("Admin teacher weekly timetable lookup failed:", error);
+      console.error("Admin teacher weekly timetable lookup failed:", safeErrorCode(error));
       return reply(500, { error: "تعذر استعراض جدول المعلم حالياً." });
     }
   }
@@ -2275,7 +2284,7 @@ if (body?.action === "admin_save_student_roster") {
         assignments: (assignments || []).sort(sortCells),
       });
     } catch (error) {
-      console.error("Teacher personal timetable read failed:", error);
+      console.error("Teacher personal timetable read failed:", safeErrorCode(error));
       return reply(500, { error: "تعذر تحميل الجدول الشخصي حالياً." });
     }
   }
@@ -2424,7 +2433,7 @@ if (body?.action === "admin_save_student_roster") {
         lessons:lessonOptions,includeOtherDepartments});
     } catch (error) {
       const message = error instanceof Error ? error.message : "";
-      console.error("Timetable substitution operation failed:",error);
+      console.error("Timetable substitution operation failed:", safeErrorCode(error));
       return reply(400,{error:message || "تعذر إتمام إجراء الاحتياط. تحقق من البيانات ثم أعد المحاولة."});
     }
   }
@@ -2474,7 +2483,7 @@ if (body?.action === "admin_save_student_roster") {
         result,
       });
     } catch (error) {
-      console.error("Timetable workbook preview failed:", error);
+      console.error("Timetable workbook preview failed:", safeErrorCode(error));
       return reply(500, { error: "تعذر تحليل ملف الجدول. تحقق من بنية الملف ثم أعد المحاولة." });
     }
   }
@@ -2523,7 +2532,7 @@ if (body?.action === "admin_save_student_roster") {
       if (error) throw error;
       return reply(200, { ok: true, saved: data });
     } catch (error) {
-      console.error("Timetable import persistence failed:", error);
+      console.error("Timetable import persistence failed:", safeErrorCode(error));
       return reply(500, { error: "تعذر حفظ نسخة الجدول. تأكد من تطبيق migration الخاصة بالتطوير أولاً." });
     }
   }
@@ -2599,7 +2608,7 @@ if (body?.action === "admin_save_student_roster") {
       if (message.includes("تعارض") || message.includes("مسودة") || message.includes("المعلم غير مطابق") || message.includes("غير موجود")) {
         return reply(409, { error: message });
       }
-      console.error("Timetable administration request failed:", error);
+      console.error("Timetable administration request failed:", safeErrorCode(error));
       return reply(500, { error: "تعذر تنفيذ عملية إدارة الجدول. تحقق من تطبيق migration التطوير." });
     }
   }
@@ -2613,7 +2622,7 @@ if (body?.action === "admin_save_student_roster") {
     } catch (e) {
       const status = Number((e as any)?.status) || 500;
       const message = status < 500 && e instanceof Error ? e.message : "تعذر اعتماد نتيجة سباق التميز آلياً.";
-      if (status >= 500) console.error("Competition finalization failed:", e);
+      if (status >= 500) console.error("Competition finalization failed:", safeErrorCode(e));
       return reply(status, { error: message });
     }
   }
@@ -2734,7 +2743,7 @@ if (body?.action === "admin_save_student_roster") {
         behaviorClasses.length ? fetchAll("behaviors", behaviorClasses) : Promise.resolve([])
       ]);
     } catch (error) {
-      console.error("Supervision trend query failed:", error);
+      console.error("Supervision trend query failed:", safeErrorCode(error));
       return reply(500, { error: "تعذر إعداد مؤشر الأداء" });
     }
     const days = new Map<string, any>();
@@ -3244,7 +3253,7 @@ if (body?.action === "admin_save_student_roster") {
         event_type: "formal_warning_issued", actor_type: p.type, actor_name: p.name,
         metadata: { warning_count: issuedRows.length, source: "official_notice_issue_commit" }
       });
-      if (activityError) console.error("Official warning activity audit insert failed:", activityError);
+      if (activityError) console.error("Official warning activity audit insert failed:", safeErrorCode(activityError));
       return reply(200, { issued: issuedRows, candidates, message: "تم اعتماد التنبيهات الرسمية وحفظ سجلها.", activity_logged: !activityError });
     }
     if (body.attendance_status_filters != null && !Array.isArray(body.attendance_status_filters)) return reply(400, { error: "قائمة حالات الغياب غير صالحة" });
@@ -3373,7 +3382,7 @@ if (body?.action === "admin_save_student_roster") {
           ? await recordAbsenceReportViewOnce(db, activityRows[0])
           : await db.from("student_affairs_activity_events").insert(activityRows);
         if (activityError && (absenceOnly || !isActivitySessionDeduplicationConflict(activityError))) {
-          console.error("Student Affairs report-view audit insert failed:", activityError);
+          console.error("Student Affairs report-view audit insert failed:", safeErrorCode(activityError));
           return reply(500, { error: "تعذر توثيق عملية الاطلاع؛ لم يتم اعتماد عرض التقرير. حاول مرة أخرى." });
         }
       }
@@ -3384,5 +3393,5 @@ if (body?.action === "admin_save_student_roster") {
 }
 Deno.serve(async (req: Request) => {
   try { return await handle(req); }
-  catch (e) { console.error("Student affairs request failed:", e); return reply(500, { error: "حدث خطأ داخلي. حاول لاحقاً." }); }
+  catch (e) { console.error("Student affairs request failed:", safeErrorCode(e)); return reply(500, { error: "حدث خطأ داخلي. حاول لاحقاً." }); }
 });
