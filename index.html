@@ -69,7 +69,7 @@ body.login-mode>main{display:flex;flex-direction:column;align-items:stretch;just
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#04121f">
-<meta name="app-build" content="2027-01-01-login-keyboard-stability-1">
+<meta name="app-build" content="2027-01-01-login-keyboard-stability-2">
 <title>مدرسة ابو دجانة</title>
 
 
@@ -11711,6 +11711,7 @@ function initSchoolLoginPad(){
    headerTop:group?group.getBoundingClientRect().top+(window.scrollY||0):0,
    paddingTop:contentStyle?.paddingTop||"0px",
    paddingBottom:contentStyle?.paddingBottom||"0px",
+   marginTop:groupStyle?.marginTop||"0px",
    transform:groupStyle?.transform||"none"
   };
  };
@@ -11724,12 +11725,20 @@ function initSchoolLoginPad(){
    content.style.removeProperty("padding-bottom");
   }
   const group=view.querySelector(".login-center-group");
-  if(group)group.style.removeProperty("transform");
+  if(group){
+   group.style.removeProperty("margin-top");
+   group.style.removeProperty("margin-bottom");
+   group.style.removeProperty("transform");
+  }
  };
  const stabilizeLoginHeader=()=>{
   const group=view.querySelector(".login-center-group");
   if(!group||!keyboardBaseline)return;
-  // Re-measure without the previous correction so offsets never accumulate.
+  // Freeze the flex auto-margin at its pre-focus pixel value. The viewport
+  // shrink must not recalculate the auto margin and push the identity down.
+  group.style.setProperty("margin-top",keyboardBaseline.marginTop,"important");
+  group.style.setProperty("margin-bottom","0px","important");
+  // Keep the compact-height transform that was active before the keyboard.
   group.style.setProperty("transform",keyboardBaseline.transform,"important");
   const currentTop=group.getBoundingClientRect().top+(window.scrollY||0);
   const offset=keyboardBaseline.headerTop-currentTop;
@@ -17378,7 +17387,7 @@ if (!IS_UI_REVIEW_PREVIEW && "serviceWorker" in navigator) {
   try {
     const workerContainer = navigator.serviceWorker;
     if (workerContainer && typeof workerContainer.register === "function") {
-      Promise.resolve(workerContainer.register("./sw.js?v=20270101-login-keyboard-stability-1", { updateViaCache: "none" }))
+      Promise.resolve(workerContainer.register("./sw.js?v=20270101-login-keyboard-stability-2", { updateViaCache: "none" }))
         .then(registration => {
           if (registration && typeof registration.update === "function") return registration.update();
           return undefined;
