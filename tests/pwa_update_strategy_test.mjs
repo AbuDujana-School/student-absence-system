@@ -19,7 +19,7 @@ test('installed PWA checks for a fresh service worker immediately on startup', (
   assert.doesNotMatch(html, /window\.addEventListener\("load",\s*\(\)\s*=>\s*\{\s*navigator\.serviceWorker\.register/);
 });
 
-test('service worker updates rotate both application caches', () => {
+test('service worker rotates the app shell while preserving the runtime asset cache', () => {
   const appBuildVersion = html.match(/<meta name="app-build" content="([^"]+)"/)?.[1];
   assert.match(sw, /const CACHE_NAME = 'abudujana-app-v\d+';/);
   assert.match(sw, /const RUNTIME_CACHE = 'abudujana-static-v\d+';/);
@@ -50,7 +50,7 @@ test('service worker updates rotate both application caches', () => {
   assert.ok(examHtml.includes("./exam-command-special-committee.js?v=20261229-general-admin-exception-1"));
   assert.ok(sw.includes("./exam-command-special-committee.js?v=20261229-general-admin-exception-1"));
   assert.equal(sw.includes("./exam-command-cloud.js?v=20261225-five-minute-access-poll-1"), false);
-  assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v436';"));
+  assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v437';"));
   assert.ok(sw.includes("const RUNTIME_CACHE = 'abudujana-static-v265';"));
   assert.equal(sw.includes("./exam-control-integration.js?v=20261215-home-exam-card-only-1"), false);
   assert.equal(sw.includes("./exam-command-cloud.js?v=20261222-cross-duty-rotation-1"), false);
@@ -363,7 +363,8 @@ test('native PIN input does not alter lazy chart loading or application script d
   assert.equal(html.includes('<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>'), false);
   assert.ok(html.includes('<script defer src="./timetable-pdf-import.js?v=20261225-static-cache-1"></script>'));
   assert.ok(html.includes('<script defer src="./reserve-workflow.js?v=20261207-native-date-picker-showpicker-2"></script>'));
-  assert.ok(html.includes('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>'));
+  assert.equal(html.includes('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>'), false, 'the unused Supabase Auth SDK must not load on PWA startup');
+  assert.equal(html.includes('window.supabase.createClient'), false);
 });
 
 test('PWA update releases use a new worker URL, fresh app-shell cache, and bounded activation sequence', () => {
