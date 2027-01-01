@@ -1,4 +1,6 @@
 /admin-login-diagnostics.html /404.html 404
 /backups/* /404.html 404
+/docs /404.html 404
+/docs/* /404.html 404
 /supabase/* /404.html 404
 /tests/* /404.html 404

@@ -8,7 +8,7 @@ const [config, redirects, notFound] = await Promise.all([
   readFile(new URL("../404.html", import.meta.url), "utf8"),
 ]);
 
-test("Jekyll excludes private diagnostics, backups, Supabase source, and test files from Pages output", () => {
+test("Jekyll excludes private diagnostics, audit docs, backups, Supabase source, and test files from Pages output", () => {
   assert.ok(config.split(/\r?\n/).includes("  - _redirects"), "Cloudflare redirect manifest must be included in the Jekyll output");
   assert.ok(config.split(/\r?\n/).includes("  - _routes.json"), "Cloudflare Functions route manifest must be included in the Jekyll output");
   assert.ok(config.split(/\r?\n/).includes("  - functions/"), "Pages Function source must be excluded from static output");
@@ -16,6 +16,7 @@ test("Jekyll excludes private diagnostics, backups, Supabase source, and test fi
   for (const entry of [
     "admin-login-diagnostics.html",
     "backups/",
+    "docs/",
     "supabase/",
     "tests/",
   ]) {
@@ -28,6 +29,8 @@ test("Cloudflare Pages returns HTTP 404 for the same internal-only paths", () =>
   for (const route of [
     "/admin-login-diagnostics.html",
     "/backups/*",
+    "/docs",
+    "/docs/*",
     "/supabase/*",
     "/tests/*",
   ]) {
