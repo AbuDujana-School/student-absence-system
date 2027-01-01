@@ -112,3 +112,26 @@ jobs:
             echo "Could not conclusively determine net schema exposure (HTTP $status)."
             exit 1
           fi
+
+      - name: Verify teacher push endpoint reaches its app-session guard
+        shell: bash
+        env:
+          SUPABASE_URL: https://ylsocrvwqibptuwfzbke.supabase.co
+        run: |
+          set -euo pipefail
+          endpoint="$SUPABASE_URL/functions/v1/teacher-push-subscriptions"
+          payload='{"action":"public_key"}'
+          body="$(mktemp)"
+          status="$(curl --silent --show-error --output "$body" --write-out '%{http_code}' \
+            --request POST "$endpoint" \
+            --header "apikey: $SUPABASE_PUBLISHABLE_KEY" \
+            --header "Authorization: Bearer $SUPABASE_PUBLISHABLE_KEY" \
+            --header 'x-app-session: Bearer 0000000000000000000000000000000000000000000000000000000000000000' \
+            --header 'Content-Type: application/json' \
+            --data "$payload")"
+          if [[ "$status" == "401" ]] && grep -q 'جلسة المعلم غير صالحة أو انتهت' "$body"; then
+            echo "Teacher Push endpoint reached the app-session guard; synthetic session was rejected."
+          else
+            echo "Teacher Push endpoint did not reach its expected app-session guard (HTTP $status)."
+            exit 1
+          fi
