@@ -126,7 +126,8 @@ test("duty report data is schoolwide for managers and own-submission-only for re
   assert.notEqual(dutyStart, -1);
   assert.notEqual(dutyEnd, -1);
   const policy = appDataPolicy.slice(dutyStart, dutyEnd);
-  assert.match(policy, /permissions\.dutyManagement === true/);
+  assert.match(appDataPolicy, /const canManageDuty = isFullAdmin \|\| permissions\.dutyManagement === true/);
+  assert.match(policy, /if \(canManageDuty\) return true/);
   assert.match(policy, /row\.reported_by[\s\S]*principal\.name/);
   assert.doesNotMatch(policy, /permissions\.duty === true &&[\s\S]*classes\.has/);
 });
