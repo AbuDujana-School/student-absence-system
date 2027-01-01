@@ -11,7 +11,7 @@ const statuses = [
   ["present", "حاضر"], ["absent", "غائب"], ["late", "متأخر"],
   ["escape", "متسرب"], ["outside", "خارج"], ["excused", "مستأذن"]
 ];
-const longName = "الخليل بن ابراهيم بن خميس سيف القويطعي";
+const longName = "الطالب التجريبي طويل الاسم بن عبدالله بن سالم";
 
 function cardMarkup(student, selectedStatus) {
   const buttons = statuses.map(([key, label]) =>
@@ -156,6 +156,16 @@ test("attendance cards keep the full name row and six readable one-line status c
     expect(result.cards.every(card => card.buttons.find(button => button.ariaPressed === "true")?.color === "rgb(255, 255, 255)"),
       "active status labels must stay white and legible").toBeTruthy();
   }
+
+  const previewDir = path.join(__dirname, "..", "test-results", "attendance-entry-gemini-reference");
+  fs.mkdirSync(previewDir, { recursive: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: path.join(previewDir, "attendance-entry-390-light.png"), fullPage: true, animations: "disabled" });
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.screenshot({ path: path.join(previewDir, "attendance-entry-320-light.png"), fullPage: true, animations: "disabled" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await page.screenshot({ path: path.join(previewDir, "attendance-entry-390-dark.png"), fullPage: true, animations: "disabled" });
   await page.close();
 });
 
