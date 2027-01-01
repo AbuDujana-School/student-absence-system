@@ -289,7 +289,7 @@ Deno.test("a missing cached manifest safely forces a full refresh", () => {
 
 Deno.test("Cloudflare branch previews select the isolated Supabase project only", () => {
   const start = html.indexOf("// Cloudflare branch previews must never point at the live school database.");
-  const end = html.indexOf("const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);", start);
+  const end = html.indexOf("function getSupabasePublicDataHeaders(", start);
   assert(start >= 0 && end > start, "Supabase preview routing configuration must exist");
   const source = html.slice(start, end);
   const select = new Function("location", `${source} return { url: SUPABASE_URL, key: SUPABASE_ANON_KEY };`);
