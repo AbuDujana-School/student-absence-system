@@ -80,6 +80,16 @@ test("administrator PIN reset is server-generated and applied locally only after
   assert.match(route, /p_permissions: targetPermissions/);
 });
 
+test("new beneficiary PINs use cryptographic randomness with unbiased 4-digit range sampling", () => {
+  const generator = functionBody(html, "async function generateUniquePin()", "function logoutUser()");
+  assert.match(generator, /crypto\.getRandomValues\(sample\)/);
+  assert.match(generator, /Math\.floor\(0x100000000 \/ range\) \* range/);
+  assert.match(generator, /if \(sample\[0\] >= limit\) continue/);
+  assert.match(generator, /1000 \+ \(sample\[0\] % range\)/);
+  assert.doesNotMatch(generator, /Math\.random/);
+  assert.match(generator, /isPinTaken\(pin\)/);
+});
+
 test("beneficiary deletion is server-first and never queues a local-only tombstone", () => {
   const body = functionBody(html, "async function deleteTeacher(idx)", "function openPermissionsModal(idx)");
   assert.ok(body.indexOf("await appAuthRequest") < body.indexOf("db.teachers.splice"));
