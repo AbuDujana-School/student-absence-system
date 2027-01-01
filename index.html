@@ -4018,6 +4018,220 @@ html.dark #classesGrid.pe-cols-4 .pe-grade-col[data-grade="12"] .pe-class-name,h
 #classesGrid .pe-grade-title,#behaviorClassesGrid .pe-grade-title{direction:rtl!important;unicode-bidi:plaintext!important;white-space:normal!important;text-align:center!important;line-height:1.2!important}
 
 </style>
+<style id="attendance-entry-redesign">
+  #attendanceView.att-entry-screen, #attendanceView.att-entry-screen * { box-sizing: border-box; }
+  #attendanceView.att-entry-screen {
+    width: 100%; max-width: 560px; margin: 0 auto; padding: 10px 12px 0;
+    overflow-x: visible; color: #172033; background: #F4F8F7; direction: rtl;
+  }
+  #attendanceView .att-topbar {
+    display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+    gap: 8px; width: 100%; margin: 0 auto 10px;
+  }
+  #attendanceView .att-topbar button { min-width: 0; min-height: 42px; border-radius: 13px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; white-space: nowrap; font-weight: 800; line-height: 1; }
+  #attendanceView .att-no-absence-btn {
+    justify-self: stretch; padding: 0 10px; color: #fff; background: #008B64;
+    border: 1px solid #008B64; font-size: 12px; font-weight: 800;
+  }
+  #attendanceView .att-no-absence-btn:hover { background: #007050; border-color: #007050; }
+  #attendanceView .att-no-absence-btn:disabled { opacity: .65; cursor: wait; }
+  #attendanceView .att-period-pill {
+    justify-self: center; padding: 0 13px; min-width: 116px; color: #fff;
+    background: #2F4356; border: 1px solid #2F4356; font-size: 12px; font-weight: 900;
+    box-shadow: 0 3px 10px -5px rgba(15,23,42,.5);
+  }
+  #attendanceView .att-back-btn {
+    justify-self: stretch; padding: 0 10px; color: #334155; background: #fff;
+    border: 1px solid #CBD5E1; font-size: 12px;
+  }
+  #attendanceView .att-class-context { min-width: 0; margin: 0; padding: 6px 12px 0; text-align: right; }
+  #attendanceView .att-class-context h2 { margin: 0; color: #334155; font-size: 12px; line-height: 1.5; font-weight: 900; }
+  #attendanceView .att-class-context p { margin: 2px 0 0; color: #64748B; font-size: 10px; line-height: 1.5; font-weight: 700; }
+  #attendanceView .att-content { width: 100%; min-width: 0; overflow-x: hidden; }
+  #attendanceView .att-panel {
+    width: 100%; min-width: 0; overflow: hidden; border: 1px solid #E2E8F0;
+    border-radius: 20px; background: #fff; box-shadow: 0 6px 24px -16px rgba(15,23,42,.25);
+  }
+  #attendanceView .att-panel-heading {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 12px 12px 9px; background: #fff; border-bottom: 1px solid #E2E8F0;
+  }
+  #attendanceView .att-panel-heading h3 { margin: 0; color: #172033; font-size: 16px; line-height: 1.3; font-weight: 900; }
+  #attendanceView .att-total-count {
+    flex: 0 0 auto; padding: 2px 10px; border-radius: 999px;
+    background: #EBF8F3; color: #008B64; border: 1px solid #A7E6CF;
+    font-size: 11px; font-weight: 900; white-space: nowrap;
+  }
+  #attendanceView .att-stats-grid {
+    display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px;
+    padding: 9px 10px 8px; background: #fff;
+  }
+  #attendanceView .att-stat-btn {
+    min-width: 0; min-height: 38px; display: flex; align-items: center; justify-content: space-between;
+    gap: 5px; padding: 6px 9px; border: 1px solid #D7E2E7; border-radius: 11px;
+    background: #F8FAFC; color: #334155; font-size: 11px; font-weight: 800; line-height: 1.1;
+    text-align: right; white-space: nowrap;
+  }
+  #attendanceView .att-stat-btn strong { min-width: 18px; color: inherit; font-size: 12px; font-weight: 900; text-align: left; font-variant-numeric: tabular-nums; }
+  #attendanceView .att-stat-btn[aria-pressed="true"] { outline: 2px solid #008B64; outline-offset: 1px; }
+  #attendanceView .att-filter-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin: 0 10px 8px; padding: 6px 9px; border: 1px solid #A7E6CF; border-radius: 10px;
+    background: #EBF8F3; color: #065F46; font-size: 10px; font-weight: 800;
+  }
+  #attendanceView .att-filter-bar.hidden { display: none !important; }
+  #attendanceView .att-filter-bar button { padding: 4px 8px; border-radius: 8px; color: #fff; background: #008B64; font-size: 10px; font-weight: 900; white-space: nowrap; }
+  #attendanceView .att-search-row { display: flex; align-items: center; gap: 7px; padding: 8px 10px; background: #fff; border-top: 1px solid #EEF2F4; }
+  #attendanceView .att-search-wrap { display: flex; align-items: center; flex: 1 1 auto; min-width: 0; min-height: 40px; padding: 0 10px; border: 1px solid #CBD5E1; border-radius: 12px; background: #F8FAFC; }
+  #attendanceView .att-search-wrap:focus-within { border-color: #008B64; box-shadow: 0 0 0 2px rgba(0,139,100,.12); }
+  #attendanceView #attendanceSearch { width: 100%; min-width: 0; padding: 9px 0; border: 0; outline: 0; background: transparent; color: #172033; font-family: inherit; font-size: 12px; font-weight: 700; }
+  #attendanceView #attendanceSearch::placeholder { color: #64748B; opacity: 1; }
+  #attendanceView #attendanceSearchClear { flex: 0 0 24px; width: 24px; height: 24px; border-radius: 50%; color: #475569; background: #E2E8F0; font-size: 18px; line-height: 1; font-weight: 800; }
+  #attendanceView #attendanceSearchClear[hidden] { display: none !important; }
+  #attendanceView .att-all-present-btn { flex: 0 0 auto; min-height: 40px; padding: 0 10px; border-radius: 12px; border: 1px solid #A7E6CF; color: #007050; background: #EBF8F3; font-size: 11px; font-weight: 900; white-space: nowrap; }
+  #attendanceView .att-students-list {
+    display: flex; flex-direction: column; gap: 8px; width: 100%; min-width: 0;
+    max-height: 58vh; overflow-y: auto; overflow-x: hidden; padding: 10px;
+    background: #F4F8F7; overscroll-behavior: contain;
+  }
+  #attendanceView #studentsListContainer .student-row.att-student-card {
+    position: relative; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start;
+    width: 100%; min-width: 0; min-height: 0; gap: 0; padding: 10px;
+    border: 1px solid var(--card-border, #B7E8D4); border-right: 4px solid var(--card-accent, #008B64);
+    border-radius: 16px; overflow: hidden; background: var(--card-bg, #F4FBF8);
+    box-shadow: 0 2px 8px -3px rgba(15,23,42,.06);
+  }
+  #attendanceView .att-name-capsule {
+    display: flex; align-items: center; gap: 4px; width: 100%; min-width: 0; height: 34px;
+    margin: 0 0 8px; padding: 8px 6px; border-radius: 12px;
+    background: linear-gradient(135deg,#2B3F52 0%,#374F66 100%);
+    box-shadow: 0 3px 10px -4px rgba(30,48,66,.45);
+  }
+  #attendanceView .att-name-capsule i { flex: 0 0 14px; width: 14px; height: 14px; color: #fff; font-size: 13px; text-align: center; }
+  #attendanceView .att-name-capsule h2 {
+    flex: 1 1 auto; min-width: 0; margin: 0; overflow: hidden; color: #fff;
+    font-size: clamp(11.5px,3.2vw,14px); font-weight: 800; line-height: 1.15;
+    white-space: nowrap; text-overflow: clip; letter-spacing: -.045em;
+  }
+  #attendanceView .att-status-row {
+    display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 4px;
+    width: 100%; min-width: 0; overflow: visible;
+  }
+  #attendanceView .att-status-btn {
+    display: block; width: 100%; min-width: 0; min-height: 35px; padding: 10px 2px;
+    border: 1.5px solid var(--status-soft-border, #6EE0B2); border-radius: 11px;
+    background: var(--status-soft-bg, #DCF5EA); color: var(--status-soft-text, #065F46);
+    font-size: clamp(10.5px,2.9vw,12.5px); font-weight: 800; line-height: 1.1;
+    text-align: center; white-space: nowrap; letter-spacing: -.01em;
+    transition: transform .14s ease,box-shadow .16s ease,background-color .16s ease;
+  }
+  #attendanceView .att-status-btn.is-active {
+    border-color: var(--status-active-bg, #008B64); background: var(--status-active-bg, #008B64);
+    color: #fff; box-shadow: 0 3px 8px -1px var(--status-active-shadow, rgba(0,139,100,.45));
+  }
+  #attendanceView .att-status-btn:active { transform: scale(.95); }
+  #attendanceView .att-status-btn:focus-visible, #attendanceView .att-topbar button:focus-visible,
+  #attendanceView .att-stat-btn:focus-visible, #attendanceView .att-search-row button:focus-visible,
+  #attendanceView .att-save-footer button:focus-visible { outline: 3px solid #C49A4A; outline-offset: 2px; }
+  #attendanceView .att-status-btn[data-status="present"] { --status-active-bg:#008B64; --status-active-shadow:rgba(0,139,100,.45); --status-soft-bg:#DCF5EA; --status-soft-border:#6EE0B2; --status-soft-text:#065F46; }
+  #attendanceView .att-status-btn[data-status="absent"] { --status-active-bg:#475569; --status-active-shadow:rgba(71,85,105,.45); --status-soft-bg:#E2E8F0; --status-soft-border:#94A3B8; --status-soft-text:#1E293B; }
+  #attendanceView .att-status-btn[data-status="late"] { --status-active-bg:#D97706; --status-active-shadow:rgba(217,119,6,.45); --status-soft-bg:#FFEDD5; --status-soft-border:#FB923C; --status-soft-text:#9A3412; }
+  #attendanceView .att-status-btn[data-status="escape"] { --status-active-bg:#DC2626; --status-active-shadow:rgba(220,38,38,.45); --status-soft-bg:#FEE2E2; --status-soft-border:#F87171; --status-soft-text:#991B1B; }
+  #attendanceView .att-status-btn[data-status="outside"] { --status-active-bg:#B88A33; --status-active-shadow:rgba(184,138,51,.45); --status-soft-bg:#FBF1D9; --status-soft-border:#D9B55F; --status-soft-text:#785318; }
+  #attendanceView .att-status-btn[data-status="excused"] { --status-active-bg:#0284C7; --status-active-shadow:rgba(2,132,199,.45); --status-soft-bg:#E0F2FE; --status-soft-border:#38BDF8; --status-soft-text:#075985; }
+  #attendanceView .att-student-card[data-current-status="present"] { --card-bg:#F4FBF8; --card-border:#B7E8D4; --card-accent:#008B64; }
+  #attendanceView .att-student-card[data-current-status="absent"] { --card-bg:#F8FAFC; --card-border:#CBD5E1; --card-accent:#475569; }
+  #attendanceView .att-student-card[data-current-status="late"] { --card-bg:#FFFBF5; --card-border:#FCD5A5; --card-accent:#D97706; }
+  #attendanceView .att-student-card[data-current-status="escape"] { --card-bg:#FEF8F8; --card-border:#FECACA; --card-accent:#DC2626; }
+  #attendanceView .att-student-card[data-current-status="outside"] { --card-bg:#FFFCF5; --card-border:#F2DCA8; --card-accent:#B88A33; }
+  #attendanceView .att-student-card[data-current-status="excused"] { --card-bg:#F6FBFF; --card-border:#BAE6FD; --card-accent:#0284C7; }
+  #attendanceView .att-save-footer {
+    position: sticky; bottom: 0; z-index: 40; display: flex; flex-direction: column; gap: 9px;
+    width: 100%; margin-top: 0; padding: 11px 12px max(1rem,env(safe-area-inset-bottom));
+    border: 1px solid #E2E8F0; border-bottom: 0; border-radius: 16px 16px 0 0;
+    background: #fff; box-shadow: 0 -8px 22px -20px rgba(15,23,42,.55);
+  }
+  #attendanceView .att-save-state { display: flex; align-items: center; gap: 7px; min-height: 18px; font-size: 11px; font-weight: 900; }
+  #attendanceView .att-save-state[data-save-state="saved"] { color: #008B64; }
+  #attendanceView .att-save-state[data-save-state="pending"] { color: #B45309; }
+  #attendanceView .att-save-state[data-save-state="error"] { color: #B45309; }
+  #attendanceView .att-save-actions { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 8px; width: 100%; }
+  #attendanceView .att-save-actions button { min-height: 44px; border-radius: 13px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; font-size: 12px; font-weight: 900; white-space: nowrap; }
+  #attendanceView .att-undo-btn { padding: 0 15px; border: 1px solid #CBD5E1; color: #334155; background: #F1F5F9; }
+  #attendanceView .att-undo-btn:disabled { opacity: .45; cursor: not-allowed; }
+  #attendanceView .att-save-btn { width: 100%; padding: 0 14px; border: 1px solid #008B64; color: #fff; background: #008B64; box-shadow: 0 3px 9px -5px rgba(0,139,100,.75); }
+  #attendanceView .att-save-btn:hover { background: #007050; }
+  #attendanceView .att-save-btn:disabled { opacity: .7; cursor: wait; }
+  #attendanceView .att-empty-state { width: 100%; padding: 28px 8px; color: #64748B; font-size: 12px; font-weight: 800; text-align: center; }
+  .dark #attendanceView.att-entry-screen { color: #F8FAFC; background: #0F172A; }
+  .dark #attendanceView .att-class-context h2 { color: #F1F5F9; }
+  .dark #attendanceView .att-period-pill { color: #F8FAFC; background: #334155; border-color: #64748B; }
+  .dark #attendanceView .att-back-btn { color: #F1F5F9; background: #334155; border-color: #475569; }
+  .dark #attendanceView .att-class-context p { color: #94A3B8; }
+  .dark #attendanceView .att-panel { border-color: #334155; background: #1E293B; }
+  .dark #attendanceView .att-panel-heading { background: #1E293B; border-color: #334155; }
+  .dark #attendanceView .att-panel-heading h3 { color: #F8FAFC; }
+  .dark #attendanceView .att-total-count { color: #A7F3D0; background: rgba(16,185,129,.15); border-color: rgba(52,211,153,.45); }
+  .dark #attendanceView .att-stats-grid, .dark #attendanceView .att-search-row { background: #1E293B; border-color: #334155; }
+  .dark #attendanceView .att-stat-btn { border-color: #475569; background: #263548; color: #E2E8F0; }
+  .dark #attendanceView .att-stat-btn[aria-pressed="true"] { outline-color: #34D399; }
+  .dark #attendanceView .att-filter-bar { color: #A7F3D0; border-color: #34D399; background: rgba(16,185,129,.14); }
+  .dark #attendanceView .att-filter-bar button { color: #fff; background: #059669; }
+  .dark #attendanceView .att-search-wrap { background: #0F172A; border-color: #475569; }
+  .dark #attendanceView #attendanceSearch { color: #F8FAFC; }
+  .dark #attendanceView #attendanceSearch::placeholder { color: #94A3B8; }
+  .dark #attendanceView #attendanceSearchClear { color: #F1F5F9; background: #334155; }
+  .dark #attendanceView .att-all-present-btn { color: #A7F3D0; border-color: #34D399; background: rgba(16,185,129,.16); }
+  .dark #attendanceView .att-students-list { background: #0F172A; }
+  .dark #attendanceView #studentsListContainer .student-row.att-student-card { --card-bg:rgba(30,41,59,.9); --card-border:#475569; --card-accent:#94A3B8; }
+  .dark #attendanceView .att-student-card[data-current-status="present"] { --card-bg:rgba(16,185,129,.08); --card-border:rgba(52,211,153,.35); --card-accent:#10B981; }
+  .dark #attendanceView .att-student-card[data-current-status="absent"] { --card-bg:rgba(30,41,59,.9); --card-border:#475569; --card-accent:#94A3B8; }
+  .dark #attendanceView .att-student-card[data-current-status="late"] { --card-bg:rgba(245,158,11,.09); --card-border:rgba(251,191,36,.35); --card-accent:#F59E0B; }
+  .dark #attendanceView .att-student-card[data-current-status="escape"] { --card-bg:rgba(239,68,68,.09); --card-border:rgba(248,113,113,.35); --card-accent:#EF4444; }
+  .dark #attendanceView .att-student-card[data-current-status="outside"] { --card-bg:rgba(184,138,51,.09); --card-border:rgba(214,179,106,.35); --card-accent:#D6B36A; }
+  .dark #attendanceView .att-student-card[data-current-status="excused"] { --card-bg:rgba(14,165,233,.09); --card-border:rgba(56,189,248,.35); --card-accent:#0EA5E9; }
+  .dark #attendanceView .att-name-capsule { background:linear-gradient(135deg,#334155 0%,#475569 100%); border:1px solid #64748B; box-shadow:0 3px 10px -4px rgba(0,0,0,.5); }
+  .dark #attendanceView .att-name-capsule h2, .dark #attendanceView .att-name-capsule i { color:#F8FAFC; }
+  .dark #attendanceView .att-status-btn[data-status="present"] { --status-active-bg:#059669; --status-active-shadow:rgba(5,150,105,.5); --status-soft-bg:rgba(16,185,129,.16); --status-soft-border:#34D399; --status-soft-text:#A7F3D0; }
+  .dark #attendanceView .att-status-btn[data-status="absent"] { --status-active-bg:#64748B; --status-active-shadow:rgba(100,116,139,.5); --status-soft-bg:rgba(148,163,184,.18); --status-soft-border:#94A3B8; --status-soft-text:#E2E8F0; }
+  .dark #attendanceView .att-status-btn[data-status="late"] { --status-active-bg:#D97706; --status-active-shadow:rgba(217,119,6,.5); --status-soft-bg:rgba(245,158,11,.18); --status-soft-border:#FBBF24; --status-soft-text:#FDE68A; }
+  .dark #attendanceView .att-status-btn[data-status="escape"] { --status-active-bg:#DC2626; --status-active-shadow:rgba(220,38,38,.5); --status-soft-bg:rgba(239,68,68,.18); --status-soft-border:#F87171; --status-soft-text:#FECACA; }
+  .dark #attendanceView .att-status-btn[data-status="outside"] { --status-active-bg:#B88A33; --status-active-shadow:rgba(184,138,51,.5); --status-soft-bg:rgba(184,138,51,.18); --status-soft-border:#D6B36A; --status-soft-text:#F5DEAA; }
+  .dark #attendanceView .att-status-btn[data-status="excused"] { --status-active-bg:#0284C7; --status-active-shadow:rgba(2,132,199,.5); --status-soft-bg:rgba(14,165,233,.18); --status-soft-border:#38BDF8; --status-soft-text:#BAE6FD; }
+  .dark #attendanceView .att-save-footer { border-color: #334155; background: #1E293B; box-shadow: 0 -8px 22px -20px rgba(0,0,0,.7); }
+  .dark #attendanceView .att-save-state[data-save-state="saved"] { color: #6EE7B7; }
+  .dark #attendanceView .att-save-state[data-save-state="pending"], .dark #attendanceView .att-save-state[data-save-state="error"] { color: #FCD34D; }
+  .dark #attendanceView .att-undo-btn { border-color: #475569; color: #F1F5F9; background: #334155; }
+  .dark #attendanceView .att-save-btn { border-color: #059669; background: #059669; color: #fff; }
+  @media (max-width: 360px) {
+    #attendanceView.att-entry-screen { padding-inline: 8px; }
+    #attendanceView .att-topbar { gap: 5px; }
+    #attendanceView .att-topbar button { min-height: 40px; font-size: 10px; gap: 5px; padding-inline: 7px; }
+    #attendanceView .att-period-pill { min-width: 105px; padding-inline: 8px; }
+    #attendanceView .att-panel-heading { padding-inline: 9px; }
+    #attendanceView .att-stats-grid { gap: 4px; padding-inline: 8px; }
+    #attendanceView .att-stat-btn { min-height: 35px; padding: 5px 6px; font-size: 10px; }
+    #attendanceView .att-students-list { gap: 7px; padding: 7px; }
+    #attendanceView #studentsListContainer .student-row.att-student-card { padding: 8px; }
+    #attendanceView .att-name-capsule { padding-inline: 5px; gap: 3px; }
+    #attendanceView .att-name-capsule h2 { letter-spacing: -.07em; }
+    #attendanceView .att-name-capsule h2 { font-size: clamp(11px,3.1vw,14px); }
+    #attendanceView .att-status-row { gap: 3px; }
+    #attendanceView .att-status-btn { min-height: 33px; padding: 9px 0; font-size: clamp(10px,2.8vw,12.5px); letter-spacing: -.04em; }
+    #attendanceView .att-save-footer { padding-inline: 8px; }
+  }
+  @media (min-width: 375px) and (max-width: 430px) {
+    #attendanceView #studentsListContainer .student-row.att-student-card { padding: 10px; }
+    #attendanceView .att-status-row { gap: 4px; }
+  }
+  @media (min-width: 768px) {
+    #attendanceView.att-entry-screen { max-width: 560px; }
+    #attendanceView .att-students-list { max-height: 64vh; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #attendanceView .att-status-btn { transition: none; }
+  }
+</style>
 </head>
 <body class="login-mode min-h-screen flex flex-col bg-slate-100 dark:bg-slate-900 text-slate-800 dark:text-slate-100 transition-colors duration-300 custom-scrollbar">
 
@@ -4933,56 +5147,61 @@ html.dark #classesGrid.pe-cols-4 .pe-grade-col[data-grade="12"] .pe-class-name,h
     </div>
   </div>
 
-  <div id="attendanceView" class="hidden space-y-6">
-    <div class="glass-card p-5 rounded-3xl shadow-lg border border-slate-200/60 dark:border-slate-700/60 flex flex-wrap justify-between items-center gap-4">
-      <div class="flex items-center gap-3">
-        <button onclick="backToClasses()" class="bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 text-emerald-800 dark:text-emerald-200 px-4 py-2.5 rounded-2xl text-xs font-extrabold flex items-center gap-2 border border-emerald-200 active:scale-95"><i class="fa-solid fa-arrow-right text-emerald-600"></i> العودة</button>
-        <div>
-          <h2 id="selectedClassTitle" class="text-lg font-extrabold text-emerald-900 dark:text-emerald-300"></h2>
-          <p id="classSessionDateStatus" class="text-xs text-slate-500 font-semibold mt-0.5"></p>
-        </div>
+  <div id="attendanceView" class="hidden space-y-3 att-entry-screen">
+    <select id="sessionPeriodSelect" class="hidden" aria-hidden="true"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option></select>
+    <div class="att-content">
+      <div class="att-topbar" dir="rtl">
+        <button type="button" id="markNoAbsenceBtn" class="att-no-absence-btn" onclick="markNoAbsenceForCurrentLesson()">
+          <i class="fa-solid fa-check" aria-hidden="true"></i><span>لا غائب</span>
+        </button>
+        <button type="button" id="activePeriodButton" class="att-period-pill" onclick="reselectAttendancePeriod()" aria-label="العودة إلى قائمة الحصص لاختيار حصة أخرى">
+          <i class="fa-regular fa-clock" aria-hidden="true"></i><span id="activePeriodText">الحصة الأولى</span>
+        </button>
+        <button type="button" class="att-back-btn" onclick="backToClasses()">
+          <i class="fa-solid fa-arrow-right" aria-hidden="true"></i><span>عودة</span>
+        </button>
       </div>
-      <div class="flex items-center gap-3">
-        <select id="sessionPeriodSelect" class="hidden"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option></select>
-        <div class="bg-emerald-100 dark:bg-emerald-950 text-emerald-900 dark:text-emerald-200 px-4 py-2 rounded-2xl text-xs font-extrabold border border-emerald-300 flex items-center gap-2">
-          <i class="fa-solid fa-clock text-emerald-600"></i> <span id="activePeriodText">الحصة الأولى</span>
+      <section class="att-panel" aria-label="إدخال غياب الطلاب">
+        <div class="att-panel-heading">
+          <h3>قائمة الطلاب</h3>
+          <span id="studentsCount" class="att-total-count">إجمالي: 0</span>
         </div>
-        <button onclick="reselectAttendancePeriod()" class="bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 px-3.5 py-2 rounded-2xl text-xs font-bold">تغيير</button>
-      </div>
+        <div class="att-class-context">
+          <h2 id="selectedClassTitle"></h2>
+          <p id="classSessionDateStatus"></p>
+        </div>
+        <div id="liveStatsBar" class="att-stats-grid" aria-label="تصفية الطلاب حسب الحالة">
+          <button type="button" class="att-stat-btn" data-filter-status="present" onclick="filterAttendanceByStatus('present')" aria-pressed="false"><span>حاضر</span><strong id="statPresent">0</strong></button>
+          <button type="button" class="att-stat-btn" data-filter-status="absent" onclick="filterAttendanceByStatus('absent')" aria-pressed="false"><span>غائب</span><strong id="statAbsent">0</strong></button>
+          <button type="button" class="att-stat-btn" data-filter-status="late" onclick="filterAttendanceByStatus('late')" aria-pressed="false"><span>متأخر</span><strong id="statLate">0</strong></button>
+          <button type="button" class="att-stat-btn" data-filter-status="escape" onclick="filterAttendanceByStatus('escape')" aria-pressed="false"><span>متسرب</span><strong id="statEscape">0</strong></button>
+          <button type="button" class="att-stat-btn" data-filter-status="outside" onclick="filterAttendanceByStatus('outside')" aria-pressed="false"><span>خارج</span><strong id="statOutside">0</strong></button>
+          <button type="button" class="att-stat-btn" data-filter-status="excused" onclick="filterAttendanceByStatus('excused')" aria-pressed="false"><span>مستأذن</span><strong id="statExcused">0</strong></button>
+        </div>
+        <div id="attendanceFilterBar" class="att-filter-bar hidden" aria-live="polite">
+          <span id="attendanceFilterLabel"></span>
+          <button type="button" onclick="clearAttendanceStatusFilter()">عرض الكل</button>
+        </div>
+        <div class="att-search-row">
+          <div class="att-search-wrap">
+            <input id="attendanceSearch" type="search" inputmode="search" autocomplete="off" placeholder="بحث عن طالب..." oninput="filterStudentList('studentsListContainer')" aria-label="بحث عن طالب">
+            <button id="attendanceSearchClear" type="button" onclick="clearAttendanceSearch()" aria-label="مسح البحث" hidden>×</button>
+          </div>
+          <button type="button" class="att-all-present-btn" onclick="markAllPresentDraft()">الكل حاضر</button>
+        </div>
+        <div id="studentsListContainer" class="att-students-list custom-scrollbar" aria-live="polite"></div>
+      </section>
     </div>
-    <div class="glass-card rounded-3xl shadow-xl border border-slate-200/60 dark:border-slate-700/60 overflow-hidden">
-      <div class="p-5 bg-slate-50/80 dark:bg-slate-900/60 border-b flex flex-wrap justify-between items-center gap-3">
-        <div class="flex items-center gap-3">
-          <span class="font-extrabold text-slate-800 dark:text-white text-sm">قائمة الطلاب</span>
-          <span id="studentsCount" class="text-xs font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 px-3 py-1 rounded-2xl border border-emerald-200"></span>
-        </div>
-        <div id="liveStatsBar" class="flex flex-wrap gap-2 text-xs font-bold">
-          <span class="bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 px-3 py-1.5 rounded-xl border border-emerald-200/60">حاضر: <span id="statPresent">0</span></span>
-          <span class="bg-slate-100 dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-3 py-1.5 rounded-xl border border-slate-300">غائب: <span id="statAbsent">0</span></span>
-          <span class="bg-orange-50 dark:bg-orange-950/50 text-orange-700 dark:text-orange-300 px-3 py-1.5 rounded-xl border border-orange-200/60">متأخر: <span id="statLate">0</span></span>
-          <span class="bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-300 px-3 py-1.5 rounded-xl border border-red-200/60">متسرب: <span id="statEscape">0</span></span>
-          <span class="bg-purple-50 dark:bg-purple-950/50 text-purple-700 dark:text-purple-300 px-3 py-1.5 rounded-xl border border-purple-200/60">خارج: <span id="statOutside">0</span></span>
-          <span class="bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 px-3 py-1.5 rounded-xl border border-sky-200/60">مستأذن: <span id="statExcused">0</span></span>
-        </div>
+    <div class="att-save-footer">
+      <div id="attendanceSaveState" class="att-save-state" data-save-state="pending" role="status" aria-live="polite">
+        <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i><span id="unsavedStatusIndicator">لم يتم الرصد بعد</span>
       </div>
-      <div class="p-3 border-b bg-white dark:bg-slate-900/40">
-        <input id="attendanceSearch" type="text" placeholder="🔍 بحث عن طالب..." oninput="filterStudentList('studentsListContainer')" class="w-full p-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl text-xs font-bold outline-none focus:ring-2 focus:ring-emerald-500">
-      </div>
-      <div id="studentsListContainer" class="divide-y divide-slate-100 dark:divide-slate-700 max-h-[58vh] overflow-y-auto p-3 custom-scrollbar"></div>
-      <div class="p-4 bg-slate-50/80 dark:bg-slate-900/60 border-t flex flex-wrap justify-between items-center gap-3">
-        <div class="text-xs text-emerald-700 dark:text-emerald-400 font-bold flex items-center gap-1.5">
-          <i class="fa-solid fa-circle-check text-sm"></i> <span id="unsavedStatusIndicator">جاهز للحفظ</span>
-        </div>
-        <div class="flex gap-2">
-          <button onclick="undoLastAttendanceChange()" id="undoAttendanceBtn" disabled class="bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 px-4 py-3.5 rounded-2xl text-xs font-extrabold disabled:opacity-50 disabled:cursor-not-allowed active:scale-95"><i class="fa-solid fa-rotate-left"></i> تراجع</button>
-          <button id="saveSessionBtn" onclick="saveAttendanceSession()" class="bg-emerald-700 hover:bg-emerald-800 text-white px-6 py-3.5 rounded-2xl text-xs font-extrabold shadow-md active:scale-95 flex items-center gap-2">
-            <i class="fa-solid fa-floppy-disk"></i> <span>حفظ الرصد</span>
-          </button>
-        </div>
+      <div class="att-save-actions">
+        <button type="button" onclick="undoLastAttendanceChange()" id="undoAttendanceBtn" disabled class="att-undo-btn"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i><span>تراجع</span></button>
+        <button type="button" id="saveSessionBtn" onclick="saveAttendanceSession()" class="att-save-btn"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i><span>حفظ الرصد</span></button>
       </div>
     </div>
   </div>
-
   <div id="behaviorClassesView" class="hidden space-y-6">
     <div class="glass-card p-4 rounded-3xl shadow-lg border border-slate-200/60 dark:border-slate-700/60 flex justify-between items-center">
       <button onclick="backToDashboardSelection()" class="bg-teal-50 dark:bg-teal-950/60 hover:bg-teal-100 text-teal-800 dark:text-teal-200 px-4 py-2.5 rounded-2xl text-xs font-extrabold flex items-center gap-2 border border-teal-200 active:scale-95"><i class="fa-solid fa-arrow-right"></i> العودة</button>
@@ -11880,18 +12099,19 @@ async function backToBehaviorClasses() { if (behaviorDirty) { const ok = await s
 
 /* ============ Attendance Session ============ */
 const ATTENDANCE_MARKS = Object.freeze([
-    { key: 'present', label: 'حاضر 🟩', cls: 'bg-emerald-600 text-white border-emerald-600 shadow-md shadow-emerald-500/25' },
-    { key: 'absent', label: 'غائب ⬛', cls: 'bg-black text-white border-black shadow-md' },
-    { key: 'late', label: 'متأخر 🟧', cls: 'bg-orange-500 text-white border-orange-500 shadow-md shadow-orange-500/25' },
-    { key: 'escape', label: 'متسرب 🟥', cls: 'bg-red-600 text-white border-red-600 shadow-md shadow-red-500/25' },
-    { key: 'outside', label: 'خارج 🟪', cls: 'bg-purple-600 text-white border-purple-600 shadow-md shadow-purple-500/25' },
-    { key: 'excused', label: 'مستأذن 🟦', cls: 'bg-sky-600 text-white border-sky-600 shadow-md shadow-sky-500/25' }
+    { key: 'present', label: 'حاضر' },
+    { key: 'absent', label: 'غائب' },
+    { key: 'late', label: 'متأخر' },
+    { key: 'escape', label: 'متسرب' },
+    { key: 'outside', label: 'خارج' },
+    { key: 'excused', label: 'مستأذن' }
 ]);
 function attendanceStatusButtonClass(markKey, selectedStatus) {
-  const active = markKey === selectedStatus ? ATTENDANCE_MARKS.find(mark => mark.key === markKey) : null;
-  return `status-btn px-2 py-1.5 sm:px-3 sm:py-1.5 rounded-xl text-[10px] sm:text-xs font-bold border whitespace-nowrap ${active ? active.cls : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-400'}`;
+  return `status-btn att-status-btn ${markKey === selectedStatus ? 'is-active' : 'is-inactive'}`;
 }
 let attendanceRenderedSnapshot = null;
+let attendanceStatusFilter = null;
+let attendanceNoAbsenceInProgress = false;
 function attendanceSessionSnapshot(key) {
   return JSON.stringify([key, db.attendance[key] ?? null, db.students[selectedClass] || []]);
 }
@@ -11916,63 +12136,171 @@ function loadSessionAttendance() {
   currentAttendanceRecord = sd.records ? { ...sd.records } : {};
   attendanceDirty = false; attendanceUndoStack = [];
   const tl = escapeHtml(sd.teacher || 'معلم');
-  document.getElementById('classSessionDateStatus').innerHTML = sd.timestamp ? `التاريخ: <span class="text-emerald-700 font-bold">${today}</span> | الحصة ${period} | بواسطة: <span class="font-bold">${tl}</span>` : `التاريخ: <span class="text-emerald-700 font-bold">${today}</span> | الحصة ${period} | <span class="text-amber-600">لم يتم الرصد</span>`;
+  document.getElementById('classSessionDateStatus').innerHTML = sd.timestamp
+    ? `التاريخ: <span class="text-emerald-700 dark:text-emerald-300 font-bold">${today}</span> | الحصة ${period} | بواسطة: <span class="font-bold">${tl}</span>`
+    : `التاريخ: <span class="text-emerald-700 dark:text-emerald-300 font-bold">${today}</span> | الحصة ${period} | <span class="text-amber-600 dark:text-amber-300">لم يتم الرصد</span>`;
   const list = arabicSort(db.students[selectedClass] || []);
-  const container = document.getElementById('studentsListContainer'); container.innerHTML = '';
+  const container = document.getElementById('studentsListContainer');
+  container.innerHTML = '';
   document.getElementById('studentsCount').textContent = `إجمالي: ${list.length}`;
-  updateLiveStats();
-  if (list.length === 0) { container.innerHTML = `<div class="text-center py-10 text-slate-400 text-xs font-bold">لا يوجد طلاب.</div>`; return; }
-  
-
-  
+  const indicator = document.getElementById('attendanceSaveState');
+  const statusText = document.getElementById('unsavedStatusIndicator');
+  if (indicator) indicator.dataset.saveState = sd.timestamp ? 'saved' : 'pending';
+  if (statusText) statusText.textContent = sd.timestamp ? 'جميع البيانات محفوظة' : 'لم يتم الرصد بعد';
+  if (list.length === 0) {
+    container.innerHTML = '<div class="att-empty-state">لا يوجد طلاب في هذا الصف.</div>';
+    updateLiveStats();
+    document.getElementById('undoAttendanceBtn').disabled = true;
+    updateAttendanceSearchClearButton();
+    return;
+  }
   list.forEach(student => {
-    const cs = currentAttendanceRecord[student] || 'present';
+    const status = currentAttendanceRecord[student] || 'present';
     const row = document.createElement('div');
-    row.className = 'student-row flex flex-wrap items-center justify-between p-3 hover:bg-slate-50 dark:hover:bg-slate-900/40 rounded-2xl gap-2 border-b border-slate-100 dark:border-slate-700/50';
+    row.className = 'student-row att-student-card';
     row.dataset.student = student;
-    
-    row.innerHTML = `<div class="flex items-center gap-2 flex-shrink-0 mb-1 sm:mb-0">
-      <span class="student-name student-name-badge bg-gradient-to-r from-blue-600 to-indigo-700 text-white">
-        <i class="fa-solid fa-user-graduate text-[11px] opacity-90"></i>
-        <span>${escapeHtml(student)}</span>
-      </span>
-    </div>`;
-    
-    const acts = document.createElement('div'); 
-    acts.className = 'attendance-status-actions flex items-center gap-1 flex-nowrap overflow-x-auto custom-scrollbar w-full sm:w-auto';
-    
-    ATTENDANCE_MARKS.forEach(st => {
-      const btn = document.createElement('button'); btn.type = 'button'; btn.dataset.status = st.key;
-      btn.className = attendanceStatusButtonClass(st.key, cs);
-      const [label, emoji] = st.label.split(' ');
-      btn.textContent = label;
-      const icon = document.createElement('span'); icon.className = 'attendance-status-emoji'; icon.textContent = ' ' + emoji; icon.setAttribute('aria-hidden','true'); btn.appendChild(icon);
-      btn.onclick = () => setStudentStatus(student, st.key);
-      acts.appendChild(btn);
+    row.dataset.currentStatus = status;
+    row.innerHTML = '<div class="att-name-capsule"><i class="fa-solid fa-graduation-cap" aria-hidden="true"></i><h2></h2></div><div class="att-status-row"></div>';
+    row.querySelector('.att-name-capsule h2').textContent = student;
+    const actions = row.querySelector('.att-status-row');
+    ATTENDANCE_MARKS.forEach(mark => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.status = mark.key;
+      button.className = attendanceStatusButtonClass(mark.key, status);
+      button.textContent = mark.label;
+      button.setAttribute('aria-label', `${mark.label} - ${student}`);
+      button.setAttribute('aria-pressed', String(mark.key === status));
+      button.addEventListener('click', () => setStudentStatus(student, mark.key));
+      actions.appendChild(button);
     });
-    row.appendChild(acts); container.appendChild(row);
+    container.appendChild(row);
   });
   document.getElementById('undoAttendanceBtn').disabled = true;
+  updateAttendanceSearchClearButton();
+  updateLiveStats();
+  applyAttendanceFilters();
 }
 function setStudentStatus(student, status, skipUndo = false) {
   const prev = currentAttendanceRecord[student] || 'present';
   if (prev === status) return;
-  if (!skipUndo) { attendanceUndoStack.push({ student, prevStatus: prev }); if (attendanceUndoStack.length > 50) attendanceUndoStack.shift(); document.getElementById('undoAttendanceBtn').disabled = false; }
+  if (!skipUndo) {
+    attendanceUndoStack.push({ student, prevStatus: prev });
+    if (attendanceUndoStack.length > 50) attendanceUndoStack.shift();
+    document.getElementById('undoAttendanceBtn').disabled = false;
+  }
   currentAttendanceRecord[student] = status;
   const row = document.querySelector(`#studentsListContainer .student-row[data-student="${CSS.escape(student)}"]`);
   if (row) {
-    row.querySelectorAll('.status-btn').forEach(b => { b.className = attendanceStatusButtonClass(b.dataset.status, status); });
+    row.dataset.currentStatus = status;
+    row.querySelectorAll('.att-status-btn').forEach(button => {
+      const active = button.dataset.status === status;
+      button.className = attendanceStatusButtonClass(button.dataset.status, status);
+      button.setAttribute('aria-pressed', String(active));
+    });
   }
-  attendanceDirty = true; updateLiveStats();
-  document.getElementById('unsavedStatusIndicator').textContent = "⚠️ تغييرات غير محفوظة";
+  attendanceDirty = true;
+  updateLiveStats();
+  const indicator = document.getElementById('attendanceSaveState');
+  if (indicator) indicator.dataset.saveState = 'pending';
+  document.getElementById('unsavedStatusIndicator').textContent = 'تغييرات غير محفوظة';
 }
 function undoLastAttendanceChange() { const l = attendanceUndoStack.pop(); if (!l) return; setStudentStatus(l.student, l.prevStatus, true); if (attendanceUndoStack.length === 0) document.getElementById('undoAttendanceBtn').disabled = true; }
 function updateLiveStats() {
-  let p = 0, a = 0, l = 0, e = 0, o = 0, x = 0;
-  (db.students[selectedClass] || []).forEach(st => { const v = currentAttendanceRecord[st] || 'present'; if (v === 'present') p++; else if (v === 'absent') a++; else if (v === 'late') l++; else if (v === 'escape') e++; else if (v === 'outside') o++; else if (v === 'excused') x++; });
-  ['statPresent','statAbsent','statLate','statEscape','statOutside','statExcused'].forEach((id, i) => { const el = document.getElementById(id); if (el) el.textContent = [p,a,l,e,o,x][i]; });
+  let present = 0, absent = 0, late = 0, escape = 0, outside = 0, excused = 0;
+  (db.students[selectedClass] || []).forEach(student => {
+    const status = currentAttendanceRecord[student] || 'present';
+    if (status === 'present') present++;
+    else if (status === 'absent') absent++;
+    else if (status === 'late') late++;
+    else if (status === 'escape') escape++;
+    else if (status === 'outside') outside++;
+    else if (status === 'excused') excused++;
+  });
+  ['statPresent','statAbsent','statLate','statEscape','statOutside','statExcused']
+    .forEach((id, index) => {
+      const element = document.getElementById(id);
+      if (element) element.textContent = [present,absent,late,escape,outside,excused][index];
+    });
+  document.querySelectorAll('#attendanceView [data-filter-status]').forEach(button => {
+    button.setAttribute('aria-pressed', String(button.dataset.filterStatus === attendanceStatusFilter));
+  });
+  renderAttendanceFilterState();
+  applyAttendanceFilters();
 }
-async function saveAttendanceSession() {
+function renderAttendanceFilterState() {
+  const bar = document.getElementById('attendanceFilterBar');
+  const label = document.getElementById('attendanceFilterLabel');
+  if (!bar || !label) return;
+  if (!attendanceStatusFilter) { bar.classList.add('hidden'); label.textContent = ''; return; }
+  const mark = ATTENDANCE_MARKS.find(item => item.key === attendanceStatusFilter);
+  label.textContent = mark ? `تصفية القائمة: ${mark.label}` : '';
+  bar.classList.remove('hidden');
+}
+function filterAttendanceByStatus(status) {
+  attendanceStatusFilter = ATTENDANCE_MARKS.some(mark => mark.key === status) ? status : null;
+  renderAttendanceFilterState();
+  document.querySelectorAll('#attendanceView [data-filter-status]').forEach(button => {
+    button.setAttribute('aria-pressed', String(button.dataset.filterStatus === attendanceStatusFilter));
+  });
+  applyAttendanceFilters();
+}
+function clearAttendanceStatusFilter() {
+  attendanceStatusFilter = null;
+  renderAttendanceFilterState();
+  document.querySelectorAll('#attendanceView [data-filter-status]').forEach(button => button.setAttribute('aria-pressed', 'false'));
+  applyAttendanceFilters();
+}
+function updateAttendanceSearchClearButton() {
+  const search = document.getElementById('attendanceSearch');
+  const clear = document.getElementById('attendanceSearchClear');
+  if (clear) clear.hidden = !String(search?.value || '').trim();
+}
+function clearAttendanceSearch() {
+  const search = document.getElementById('attendanceSearch');
+  if (search) search.value = '';
+  updateAttendanceSearchClearButton();
+  applyAttendanceFilters();
+}
+function applyAttendanceFilters() {
+  const container = document.getElementById('studentsListContainer');
+  if (!container) return;
+  const query = String(document.getElementById('attendanceSearch')?.value || '').trim().toLocaleLowerCase();
+  container.querySelectorAll('.student-row').forEach(row => {
+    const name = String(row.querySelector('.att-name-capsule h2')?.textContent || '').toLocaleLowerCase();
+    const statusMatches = !attendanceStatusFilter || row.dataset.currentStatus === attendanceStatusFilter;
+    row.hidden = !statusMatches || (!!query && !name.includes(query));
+  });
+  updateAttendanceSearchClearButton();
+}
+function markAllPresentDraft() {
+  if (!selectedClass || !Array.isArray(db.students[selectedClass])) return;
+  db.students[selectedClass].forEach(student => setStudentStatus(student, 'present'));
+  showToast('تم تحديد جميع الطلاب كحاضرين. اضغط «حفظ الرصد» لحفظ التغييرات.', 'info');
+}
+async function markNoAbsenceForCurrentLesson() {
+  const button = document.getElementById('markNoAbsenceBtn');
+  const roster = selectedClass ? (db.students[selectedClass] || []) : [];
+  if (!selectedClass || !activeUser || !roster.length || attendanceNoAbsenceInProgress || button?.disabled) {
+    if (selectedClass && !roster.length) showToast('لا يوجد طلاب.', 'error');
+    return false;
+  }
+  attendanceNoAbsenceInProgress = true;
+  if (button) { button.disabled = true; button.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i><span>جاري الحفظ...</span>'; }
+  try {
+    roster.forEach(student => setStudentStatus(student, 'present'));
+    const periodName = document.getElementById('activePeriodText')?.textContent?.trim() || 'الحصة الحالية';
+    const saved = await saveAttendanceSession({ successToast: `تم الحفظ مباشرة: لا غائب في ${periodName} ✓` });
+    return saved === true;
+  } finally {
+    attendanceNoAbsenceInProgress = false;
+    if (button) {
+      button.disabled = false;
+      button.innerHTML = '<i class="fa-solid fa-check" aria-hidden="true"></i><span>لا غائب</span>';
+    }
+  }
+}
+async function saveAttendanceSession(options = {}) {
   if (!selectedClass || !activeUser) return;
   if ((db.students[selectedClass] || []).length === 0) { showToast('لا يوجد طلاب.', 'error'); return; }
   const b = document.getElementById('saveSessionBtn'); if (b.disabled) return;
@@ -11994,9 +12322,11 @@ async function saveAttendanceSession() {
         !cloudWritesBlockedByManifestFailure && !cloudSaveInProgress) {
       attendanceDirty = false; attendanceUndoStack = [];
       document.getElementById('undoAttendanceBtn').disabled = true;
-      document.getElementById('unsavedStatusIndicator').textContent = "تم الحفظ سابقاً";
-      showToast("الحصة محفوظة بالفعل، لا توجد تغييرات.", 'info');
-      return;
+      const state = document.getElementById('attendanceSaveState');
+      if (state) state.dataset.saveState = 'saved';
+      document.getElementById('unsavedStatusIndicator').textContent = 'جميع البيانات محفوظة';
+      showToast(options.successToast || 'الحصة محفوظة بالفعل، لا توجد تغييرات.', options.successToast ? 'success' : 'info');
+      return true;
     }
     db.attendance[key] = { teacher: targetUser.name, className: targetClass, period: parseInt(period), records: submittedRecords, timestamp: getTrustedDate().toISOString() };
     dirtySets.attendance.add(key);
@@ -12008,8 +12338,11 @@ async function saveAttendanceSession() {
     if (success) {
       if (sameSession && syncValuesEqual(currentAttendanceRecord, submittedRecords)) {
         attendanceDirty = false; attendanceUndoStack = [];
-        document.getElementById('unsavedStatusIndicator').textContent = "تم الحفظ";
-        showToast("تم حفظ الحصة!", 'success'); loadSessionAttendance();
+        const state = document.getElementById('attendanceSaveState');
+        if (state) state.dataset.saveState = 'saved';
+        document.getElementById('unsavedStatusIndicator').textContent = 'جميع البيانات محفوظة';
+        showToast(options.successToast || 'تم حفظ الحصة!', 'success');
+        loadSessionAttendance();
       } else if (sameSession) {
         // A teacher can continue marking students while the previous save is in flight.
         // Do not replace that newer draft with the uploaded snapshot.
@@ -12017,9 +12350,20 @@ async function saveAttendanceSession() {
         document.getElementById('unsavedStatusIndicator').textContent = "توجد تغييرات أحدث غير محفوظة";
       }
       saRefreshCompetitionAfterRecordSave();
-    } else if (sameSession) document.getElementById('unsavedStatusIndicator').textContent = "فشل الحفظ السحابي، حُفظ محلياً";
-  } catch(e) { console.error(e); showToast('حدث خطأ.', 'error'); }
-  finally { b.disabled = false; b.innerHTML = `<i class="fa-solid fa-floppy-disk"></i> <span>حفظ الرصد</span>`; }
+    } else if (sameSession) {
+      document.getElementById('unsavedStatusIndicator').textContent = 'فشل الحفظ السحابي، حُفظ محلياً';
+      const state = document.getElementById('attendanceSaveState');
+      if (state) state.dataset.saveState = 'error';
+    }
+    return success === true;
+  } catch(e) {
+    console.error(e);
+    showToast('حدث خطأ أثناء حفظ الرصد.', 'error');
+    return false;
+  } finally {
+    b.disabled = false;
+    b.innerHTML = `<i class="fa-solid fa-floppy-disk" aria-hidden="true"></i><span>حفظ الرصد</span>`;
+  }
 }
 
 /* ============ Morning Assembly Lateness ============ */
@@ -12637,6 +12981,7 @@ async function saveBehaviorSession() {
 }
 
 function filterStudentList(containerId) {
+  if (containerId === 'studentsListContainer') { applyAttendanceFilters(); return; }
   const c = document.getElementById(containerId); if (!c) return;
   const sid = containerId === 'studentsListContainer' ? 'attendanceSearch' : 'behaviorSearch';
   const q = document.getElementById(sid)?.value.trim().toLowerCase() || '';
