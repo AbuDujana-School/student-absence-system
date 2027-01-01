@@ -31,7 +31,7 @@ BEGIN
   -- Compare-and-swap: update only if the verifier is still the exact pair
   -- verified by the Edge Function. The UPDATE obtains the row lock atomically.
   UPDATE public.school_settings
-     SET value = pg_catalog.jsonb_build_object('hash', p_hash, 'salt', p_salt)
+     SET value = value || pg_catalog.jsonb_build_object('hash', p_hash, 'salt', p_salt)
    WHERE key = 'admin_pin'
      AND value ->> 'hash' = p_expected_hash
      AND value ->> 'salt' = p_expected_salt;
