@@ -179,13 +179,15 @@ Deno.test("duty manager review attributes the current principal and uses optimis
 
 Deno.test("duty manager can review legacy rows with nullable metadata without rewriting their identity", async () => {
   const state = baseDb();
-  const legacy = report("qa-duty-legacy", {
+  const legacy = {
+    ...report,
+    id: "qa-duty-legacy",
     day_num: null,
     period: null,
     reported_by: null,
     status: null,
     created_at: null,
-  });
+  };
   state.reports.set("qa-duty-legacy", structuredClone(legacy));
   const response = await request(handleDutyReportWrite, {
     rows: [{ ...legacy, status: "absence", reviewed_by: "Spoofed Reviewer", reviewed_at: "2026-12-30T07:00:00.000Z" }],
