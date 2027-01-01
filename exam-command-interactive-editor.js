@@ -2967,7 +2967,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
     const sourceName=teacherName(rosterTeacher(source.teacherId));
     const dutyKindLabel=kind=>kind==='committee'?'اللجنة':kind==='reserve'?'الاحتياط':
       kind==='floor'?'مراقبة الدور':'تكليف';
-    let choices=null,displaced='';
+    let choices=null,displacedOptions=null,displaced='';
     if(target.kind==='committee'){
       const seat=movementSeat(target.uid,target.slot);
       if(!seat)return false;
@@ -2990,7 +2990,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
         move.textContent='MOVE — نقل';
         choices.append(swap,move);
 
-        const displacedOptions=document.createElement('div');
+        displacedOptions=document.createElement('div');
         displacedOptions.id='edm-ie-cross-duty-displaced';
         displacedOptions.style.cssText='display:none;padding:10px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc';
 
@@ -3010,7 +3010,6 @@ function renderKpis(rows,computed,validationDeferred=false) {
         temporaryHold.style.cssText='display:block;margin-top:8px;padding:9px;border:1px solid #d97706;border-radius:9px;background:#fff;color:#92400e;font-weight:900';
         temporaryHold.textContent='الحفظ المؤقت';
         displacedOptions.append(sourceDuty,temporaryHold);
-        choices.append(displacedOptions);
       }
     }
     pendingCrossDutyMovement={source:{...source},target:{...target},
@@ -3081,6 +3080,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
 
     panel.append(title,details);
     if(choices)panel.append(choices);
+    if(displacedOptions)panel.append(displacedOptions);
     panel.append(summary,actions,note);
     dialog.append(panel);
     root?.append(dialog);
