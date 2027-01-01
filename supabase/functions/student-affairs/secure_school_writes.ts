@@ -148,13 +148,17 @@ export async function handleDutyReportWrite(
         return reply(403, { error: "لا يمكنك مزامنة تقرير مناوبة يخص مستخدماً آخر." }, deps.headers);
       }
       if (!manager && (row.status !== "pending" || row.reviewed_by !== null || row.reviewed_at !== null)) {
-        // A pending upload retried after a manager has reviewed it is an
-        // idempotent replay, never a request to reset the reviewed status.
-        if (parsed.reported_by === principal.name) {
-          existingRows.push(parsed);
-          continue;
-        }
+        // A teacher may replay only the original pending, unreviewed payload.
+        // Any attempt to submit a review status or reviewer identity is denied,
+        // even when the report belongs to that same teacher.
         return reply(403, { error: "لا يمكنك تعديل حالة مراجعة تقرير المناوبة." }, deps.headers);
+      }
+      if (!manager && parsed.reported_by === principal.name &&
+          (parsed.status !== "pending" || parsed.reviewed_by !== null || parsed.reviewed_at !== null)) {
+        // The database has already advanced this report to a manager-reviewed
+        // state. Accept the original pending retry without changing that state.
+        existingRows.push(parsed);
+        continue;
       }
     } else {
       if (!submitter || row.reported_by !== principal.name ||
