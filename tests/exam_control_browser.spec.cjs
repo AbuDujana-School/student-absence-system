@@ -29255,3 +29255,73 @@ test("four sections leave the read-only viewer untouched", async ({page}) => {
   await expect(page.locator("#exam-viewer-root")).toBeVisible();
   await expect(page.locator(".exam-four,.exam-day")).toHaveCount(0);
 });
+
+test("cross-duty preview renders hostile teacher names as inert text without creating HTML elements", async ({page}) => {
+  const payload=buildCorrectionReleaseFixture(false);
+  const hostileSourceName='"><img id="abujana-xss-source" src=x onerror="window.__abujanaXssExecuted=true">';
+  const hostileDisplacedName='</strong><svg id="abujana-xss-displaced" onload="window.__abujanaXssExecuted=true"></svg>';
+  const sourceTeacher=payload.teachers.omani.find(item=>item.id==="correction-release-monitor-2");
+  const displacedTeacher=payload.teachers.omani.find(item=>item.id==="correction-release-monitor-1");
+  expect(sourceTeacher).toBeTruthy();
+  expect(displacedTeacher).toBeTruthy();
+  sourceTeacher.name=hostileSourceName;
+  displacedTeacher.name=hostileDisplacedName;
+  payload.floorMonitorAssignments=[{
+    date:"2026/12/20",periodId:"1",subjectKey:"الرياضيات",
+    teacherId:"correction-release-monitor-2"
+  }];
+
+  await page.addInitScript(()=>{
+    window.__abujanaXssExecuted=false;
+  });
+  const calls=await openExam(page,{
+    role:"admin",payload,workspaceMode:false,url:APP_URL+"?mode=admin"
+  });
+  await expectExamBootComplete(page);
+  await ensureDistributionManagerOpen(page);
+  await page.locator("#edm-home-edit").click();
+  await expect.poll(()=>page.evaluate(()=>window.ExamDistributionWorkspace?.activeMode||null),
+    {timeout:15000}).toBe("edit");
+
+  const editor=page.locator("#edm-interactive-editor");
+  await editor.locator('[data-editor-view="matrix"]').click();
+  await editor.locator("[data-editor-day]").selectOption("2026/12/20");
+  const sourceDuty=editor.locator(
+    '[data-editor-duty-source="true"][data-editor-duty-type="floor"]' +
+    '[data-editor-duty-teacher="correction-release-monitor-2"]'
+  );
+  const targetCommittee=editor.locator(
+    'button[data-editor-matrix-select="true"][data-editor-uid="correction-release-math-exam_c1"]' +
+    '[data-editor-slot="inv1"]'
+  );
+  await expect(sourceDuty).toBeVisible();
+  await expect(targetCommittee).toBeVisible();
+  await sourceDuty.click();
+  await targetCommittee.click();
+
+  const dialog=editor.locator("#edm-ie-cross-duty-dialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText(hostileSourceName);
+  await expect(dialog).toContainText(hostileDisplacedName);
+  await dialog.locator('[data-cross-duty-mode="SWAP"]').click();
+
+  const rendered=await dialog.evaluate(element=>({
+    text:element.textContent||"",
+    images:element.querySelectorAll("img").length,
+    svgs:element.querySelectorAll("svg").length,
+    scripts:element.querySelectorAll("script").length,
+    hostileSourceNode:element.querySelector("#abujana-xss-source")!==null,
+    hostileDisplacedNode:element.querySelector("#abujana-xss-displaced")!==null
+  }));
+  expect(rendered.text).toContain(hostileSourceName);
+  expect(rendered.text).toContain(hostileDisplacedName);
+  expect(rendered.images).toBe(0);
+  expect(rendered.svgs).toBe(0);
+  expect(rendered.scripts).toBe(0);
+  expect(rendered.hostileSourceNode).toBe(false);
+  expect(rendered.hostileDisplacedNode).toBe(false);
+  expect(await page.evaluate(()=>window.__abujanaXssExecuted)).toBe(false);
+  expect(calls.filter(call=>call.action==="save_assignment_movement")).toHaveLength(0);
+  expect(calls.filter(call=>call.action==="save_state")).toHaveLength(0);
+  await dialog.locator("[data-cross-duty-cancel]").click();
+});
