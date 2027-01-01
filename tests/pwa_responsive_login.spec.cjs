@@ -92,6 +92,10 @@ for (const viewport of viewports) {
         logoHalo: rect(".login-logo-halo"),
         logoInner: rect(".login-logo-inner"),
         logoImage: rect(".login-logo-inner img"),
+        logoImageLayout: (() => {
+          const image = document.querySelector(".login-logo-inner img");
+          return { width: image.offsetWidth, height: image.offsetHeight };
+        })(),
         form: rect(".login-form"),
         input: rect("#schoolLoginPinInput"),
         button: rect("#loginSubmitBtn"),
@@ -151,8 +155,8 @@ for (const viewport of viewports) {
     expect(metrics.contentPaddingRight).toBe(28);
     expect(metrics.logoHalo.width).toBeGreaterThanOrEqual(92);
     expect(metrics.logoHalo.width).toBeLessThanOrEqual(108);
-    expect(metrics.logoInner.width).toBeCloseTo(metrics.logoImage.width, 0);
-    expect(metrics.logoInner.height).toBeCloseTo(metrics.logoImage.height, 0);
+    expect(metrics.logoInner.width).toBeCloseTo(metrics.logoImageLayout.width, 0);
+    expect(metrics.logoInner.height).toBeCloseTo(metrics.logoImageLayout.height, 0);
     expect(metrics.logoInnerPadding).toBe("0px");
     expect(metrics.logoInnerOverflow).toBe("hidden");
     expect(metrics.logoInnerRadius).toBe("50%");
