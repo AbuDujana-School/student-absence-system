@@ -2992,15 +2992,15 @@ const crossDutyCompileSource = editorSecuritySection(
   'function selectCrossDutyMode(',
   'Cross-duty preview'
 );
-for (const safeAssignment of [
-  'message.textContent =',
-  'seatLine.textContent =',
-  'ledgerLine.textContent =',
-  'versionLine.textContent =',
-  'summary.replaceChildren('
+for (const pattern of [
+  /message\.textContent\s*=/,
+  /seatLine\.textContent\s*=/,
+  /ledgerLine\.textContent\s*=/,
+  /versionLine\.textContent\s*=/,
+  /summary\.replaceChildren\(/
 ]) {
-  assert.ok(crossDutyCompileSource.includes(safeAssignment),
-    'Cross-duty preview must render dynamic data through DOM text APIs: ' + safeAssignment);
+  assert.match(crossDutyCompileSource, pattern,
+    'Cross-duty preview must render dynamic data through DOM text APIs: ' + pattern);
 }
 assert.doesNotMatch(crossDutyCompileSource, /\.innerHTML\s*=/,
   'Cross-duty preview must not parse dynamically constructed HTML.');
@@ -3010,18 +3010,18 @@ const crossDutyDialogSource = editorSecuritySection(
   'function captureCrossDutyUndoEntry(',
   'Cross-duty dialog'
 );
-for (const safeAssignment of [
-  'sourceLabel.textContent =',
-  'targetLabel.textContent =',
-  'displacedLabel.textContent =',
-  'swap.dataset.crossDutyMode',
-  'move.dataset.crossDutyMode',
-  "sourceDuty.dataset.crossDutyDisplaced",
-  "temporaryHold.dataset.crossDutyDisplaced",
-  "root?.append(dialog)"
+for (const pattern of [
+  /sourceLabel\.textContent\s*=/,
+  /targetLabel\.textContent\s*=/,
+  /displacedLabel\.textContent\s*=/,
+  /swap\.dataset\.crossDutyMode\s*=/,
+  /move\.dataset\.crossDutyMode\s*=/,
+  /sourceDuty\.dataset\.crossDutyDisplaced\s*=/,
+  /temporaryHold\.dataset\.crossDutyDisplaced\s*=/,
+  /root\?\.append\(dialog\)/
 ]) {
-  assert.ok(crossDutyDialogSource.includes(safeAssignment),
-    'Cross-duty dialog must use safe DOM construction: ' + safeAssignment);
+  assert.match(crossDutyDialogSource, pattern,
+    'Cross-duty dialog must use safe DOM construction: ' + pattern);
 }
 assert.doesNotMatch(crossDutyDialogSource, /insertAdjacentHTML|\.innerHTML\s*=/,
   'Cross-duty dialog must not use an HTML parser sink.');
@@ -3031,21 +3031,22 @@ const crossDayDialogSource = editorSecuritySection(
   'function matrixCardDropIssue(',
   'Cross-day dialog'
 );
-for (const safeAssignment of [
-  "button.setAttribute('data-editor-crossday-seat','')",
-  "button.setAttribute('data-editor-crossday-uid'",
-  "button.setAttribute('data-editor-crossday-slot'",
-  'heading.textContent =',
-  'schedule.textContent =',
-  'status.textContent =',
-  'warning.textContent =',
-  'teacherLabel.textContent =',
-  'targetDateLabel.textContent =',
-  "root?.append(picker)"
+for (const pattern of [
+  /button\.setAttribute\('data-editor-crossday-seat'/,
+  /button\.setAttribute\('data-editor-crossday-uid'/,
+  /button\.setAttribute\('data-editor-crossday-slot'/,
+  /heading\.textContent\s*=/,
+  /schedule\.textContent\s*=/,
+  /status\.textContent\s*=/,
+  /warning\.textContent\s*=/,
+  /teacherLabel\.textContent\s*=/,
+  /targetDateLabel\.textContent\s*=/,
+  /root\?\.append\(picker\)/
 ]) {
-  assert.ok(crossDayDialogSource.includes(safeAssignment),
-    'Cross-day dialog must use safe DOM construction: ' + safeAssignment);
+  assert.match(crossDayDialogSource, pattern,
+    'Cross-day dialog must use safe DOM construction: ' + pattern);
 }
 assert.doesNotMatch(crossDayDialogSource, /insertAdjacentHTML|\.innerHTML\s*=/,
   'Cross-day dialog must not use an HTML parser sink.');
+
 
