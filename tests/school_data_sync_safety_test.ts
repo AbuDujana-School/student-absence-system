@@ -547,7 +547,7 @@ Deno.test("teacher substitution notice skips Friday and Saturday before making a
 });
 
 Deno.test("Edge Function requests use the API key belonging to the selected Supabase project", () => {
-  const config = section("const SUPABASE_URL =", "const sb = window.supabase.createClient");
+  const config = section("const SUPABASE_URL =", "function getSupabasePublicDataHeaders(");
   assert(html.includes("const SA_API_KEY=SUPABASE_ANON_KEY;"), "Edge Functions must reuse the environment-specific Supabase API key");
   assert(!html.includes('const SA_API_KEY="sb_publishable_'), "Production publishable keys must not be hardcoded for preview requests");
   assert(html.includes('"apikey":SA_API_KEY'), "Student Affairs requests must use the selected project key");
@@ -556,7 +556,7 @@ Deno.test("Edge Function requests use the API key belonging to the selected Supa
 });
 
 Deno.test("production Supabase client uses the active publishable key and keeps preview isolated", () => {
-  const config = section("const SUPABASE_URL =", "const sb = window.supabase.createClient");
+  const config = section("const SUPABASE_URL =", "function getSupabasePublicDataHeaders(");
   assert(config.includes("https://wawplttrpiinoukpjqqx.supabase.co"), "Cloudflare preview must keep its isolated Supabase project");
   assert(config.includes("  ? \"eyJhbGciOiJIUzI1NiIs"), "Preview must retain its project-scoped preview key");
   assert(config.includes("  : \"sb_publishable_"), "Production must use a publishable API key rather than the legacy JWT key");
