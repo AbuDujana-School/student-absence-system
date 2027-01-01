@@ -16,7 +16,17 @@ import { buildBatchSubstitutionPlan, countTeacherTeachingPeriods, getAbsentTeach
 import { canAccessTeacherTimetablePortal, canIncludeOtherDepartments, canUseTimetableAction, resolveTimetablePrincipal, type TimetableAuthStore, type TimetablePrincipal } from "./session_auth.ts";
 import { canCustomCoordinatorManageDepartment, canViewSchoolwideReserveArchive, canViewReserveStatsForDepartment } from "./reserve_authorization.ts";
 import { isSubstitutionDayOpen } from "./reserve_edit_window.ts";
+import { safeClassVacancyAssignmentError, safeTimetableDayErrorMessage, safeTimetableImportError } from "../_shared/timetable_error_safety.ts";
 
+function safeErrorCode(error: unknown): string {
+  const candidate = error && typeof error === "object" && "code" in error
+    ? (error as { code?: unknown }).code
+    : null;
+  if (typeof candidate === "string" && /^[A-Z0-9_]{1,40}$/.test(candidate)) return candidate;
+  if (typeof candidate === "number" && Number.isSafeInteger(candidate) && candidate >= 0 && candidate <= 999999) return String(candidate);
+  const name = error instanceof Error ? error.name : "unknown_error";
+  return /^[A-Za-z0-9_]{1,40}$/.test(name) ? name : "unknown_error";
+}
 const URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const db = createClient(URL, SERVICE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -477,7 +487,7 @@ async function handle(req: Request) {
         return reply(403, { error: "تم إيقاف صلاحية إدارة الاحتياط للمدير العام مؤقتاً لأغراض التشخيص." });
       }
     } catch (error) {
-      console.error("Admin reserve access gate check failed:", error instanceof Error ? error.message : "unknown");
+      console.error("Admin reserve access gate check failed:", safeErrorCode(error));
       return reply(503, { error: "تعذر التحقق من صلاحية الاحتياط المؤقتة. حاول لاحقاً." });
     }
   }
@@ -586,7 +596,7 @@ async function handle(req: Request) {
       const classes = buildDutyReportContext(classNames, resolvedCells, assignments || []);
       return reply(200, { ok: true, version: { id: version.id, number: version.version }, classes });
     } catch (error) {
-      console.error("Duty report timetable context failed:", error instanceof Error ? error.message : "unknown");
+      console.error("Duty report timetable context failed:", safeErrorCode(error));
       return reply(500, { error: "تعذر تحميل بيانات جدول الحصص والاحتياط لتقرير المناوبة." });
     }
   }
@@ -694,7 +704,7 @@ async function handle(req: Request) {
         duplicate_events_ignored: Math.max(0, payload.length - (inserted || []).length),
       });
     } catch (error) {
-      console.error("Duty teacher lateness recording failed:", error instanceof Error ? error.message : "unknown");
+      console.error("Duty teacher lateness recording failed:", safeErrorCode(error));
       return reply(500, { error: "تعذر تسجيل رصد المعلمين. لم يتم تعديل سجلات الغياب أو السلوك أو بلاغات المناوبة." });
     }
   }
@@ -765,7 +775,7 @@ async function handle(req: Request) {
         rows,
       });
     } catch (error) {
-      console.error("Duty teacher lateness report failed:", error instanceof Error ? error.message : "unknown");
+      console.error("Duty teacher lateness report failed:", safeErrorCode(error));
       return reply(500, { error: "تعذر تحميل تقرير رصد تأخر المعلمين حالياً." });
     }
   }
@@ -957,7 +967,7 @@ async function handle(req: Request) {
       if (error) throw error;
       return reply(200, { ok: true, saved: data });
     } catch (error) {
-      console.error("Timetable import operation failed:", error instanceof Error ? error.message : "unknown");
+      console.error("Timetable import operation failed:", safeErrorCode(error));
       return reply(action === "timetable_preview" ? 500 : 500, {
         error: action === "timetable_preview"
           ? "تعذر تحليل ملف الجدول. تحقق من بنية الملف ثم أعد المحاولة."
@@ -1019,12 +1029,10 @@ async function handle(req: Request) {
       if (error) throw error;
       return reply(200, { result: data });
     } catch (error) {
-      const message = error instanceof Error ? error.message : "";
-      if (message.includes("تعارض") || message.includes("مسودة") || message.includes("المعلم غير مطابق") || message.includes("غير موجود")) {
-        return reply(409, { error: message });
-      }
-      console.error("Timetable import administration failed:", error instanceof Error ? error.message : "unknown");
-      return reply(500, { error: "تعذر تنفيذ عملية إدارة الجدول. تحقق من تطبيق migration التطوير." });
+      const safeError = safeTimetableImportError(error);
+      if (safeError) return reply(safeError.status, { error: safeError.message });
+      console.error("Timetable import administration failed:", safeErrorCode(error));
+      return reply(500, { error: "تعذر تنفيذ عملية إدارة الجدول حالياً. لم يتم تأكيد التعديل." });
     }
   }
 
@@ -1057,7 +1065,7 @@ async function handle(req: Request) {
         isTeacher: principal.type === "teacher" || principal.type === "custom",
       });
     } catch (error) {
-      console.error("Timetable access status failed:", error instanceof Error ? error.message : "unknown");
+      console.error("Timetable access status failed:", safeErrorCode(error));
       return reply(500, { error: "تعذر التحقق من حالة خدمة الجدول الشخصي." });
     }
   }
@@ -1114,9 +1122,8 @@ async function handle(req: Request) {
         updatedAt: setting?.updated_at || null,
       });
     } catch (error) {
-      const detail = error instanceof Error ? error.message : "خطأ غير محدد";
-      console.error("Teacher timetable portal status failed:", detail);
-      return reply(500, { error: "تعذر تحميل حالة تفعيل الجداول للمعلمين: " + detail });
+      console.error("Teacher timetable portal status failed:", safeErrorCode(error));
+      return reply(500, { error: "تعذر تحميل حالة تفعيل الجداول للمعلمين حالياً." });
     }
   }
 
@@ -1143,9 +1150,8 @@ async function handle(req: Request) {
       if (error) throw error;
       return reply(200, { ok: true, enabled: data.enabled === true, mode, selectedTeacherNames: data.selected_teacher_names || [] });
     } catch (error) {
-      const detail = error instanceof Error ? error.message : "خطأ غير محدد";
-      console.error("Teacher timetable portal mode update failed:", detail);
-      return reply(500, { error: "تعذر حفظ وضع عرض الجداول: " + detail });
+      console.error("Teacher timetable portal mode update failed:", safeErrorCode(error));
+      return reply(500, { error: "تعذر حفظ وضع عرض الجداول حالياً. لم يتم تأكيد التعديل." });
     }
   }
 
@@ -1171,7 +1177,7 @@ async function handle(req: Request) {
       if (error) throw error;
       return reply(200, { ok: true, selectedTeacherNames: data.selected_teacher_names || [] });
     } catch (error) {
-      console.error("Teacher timetable custom visibility update failed:", error instanceof Error ? error.message : "unknown");
+      console.error("Teacher timetable custom visibility update failed:", safeErrorCode(error));
       return reply(500, { error: "تعذر حفظ قائمة المعلمين المحددين." });
     }
   }
@@ -1189,7 +1195,7 @@ async function handle(req: Request) {
       if (error) throw error;
       return reply(200, { ok: true, enabled: data.enabled === true, updatedBy: data.updated_by, updatedAt: data.updated_at });
     } catch (error) {
-      console.error("Teacher timetable portal toggle failed:", error instanceof Error ? error.message : "unknown");
+      console.error("Teacher timetable portal toggle failed:", safeErrorCode(error));
       return reply(500, { error: "تعذر تحديث حالة خدمة الجدول الشخصي." });
     }
   }
@@ -1216,7 +1222,7 @@ async function handle(req: Request) {
       });
       return reply(200, { users });
     } catch (error) {
-      console.error("Timetable access list failed:", error instanceof Error ? error.message : "unknown");
+      console.error("Timetable access list failed:", safeErrorCode(error));
       return reply(500, { error: "تعذر تحميل صلاحيات الجداول." });
     }
   }
@@ -1242,7 +1248,7 @@ async function handle(req: Request) {
       if (error) throw error;
       return reply(200, { ok: true, principalType, principalName, canAccess: body.canAccess });
     } catch (error) {
-      console.error("Timetable access permission update failed:", error instanceof Error ? error.message : "unknown");
+      console.error("Timetable access permission update failed:", safeErrorCode(error));
       return reply(500, { error: "تعذر تحديث صلاحية الجداول." });
     }
   }
@@ -1398,11 +1404,8 @@ async function handle(req: Request) {
       if (error) throw error;
       return reply(200, { ok: true, result: data, matchingTotals });
     } catch (error) {
-      const detail = error && typeof error === "object"
-        ? String((error as any).message || (error as any).details || (error as any).hint || (error as any).code || JSON.stringify(error))
-        : String(error || "سبب غير محدد");
-      console.error("Timetable day operation failed:", detail);
-      return reply(400, { error: detail || "تعذر معالجة اليوم." });
+      console.error("Timetable day operation failed:", safeErrorCode(error));
+      return reply(400, { error: safeTimetableDayErrorMessage(error) });
     }
   }
 
@@ -1438,10 +1441,10 @@ async function handle(req: Request) {
           : "حُفظ الإسناد في المسودة مع سجل التدقيق ضمن عملية واحدة.",
       });
     } catch (error) {
-      const message = error instanceof Error ? error.message : "تعذر إسناد الحصة.";
-      console.error("Class vacancy assignment failed:", message);
-      const status = /غير موجود|ليس لديه حصة فراغ|مسجل بالفعل|لا تقبل التعديل|يتجاوز عدد حصص/i.test(message) ? 409 : 400;
-      return reply(status, { error: message });
+      const safeError = safeClassVacancyAssignmentError(error);
+      if (safeError) return reply(safeError.status, { error: safeError.message });
+      console.error("Class vacancy assignment failed:", safeErrorCode(error));
+      return reply(500, { error: "تعذر إسناد الحصة. لم يتم تأكيد التعديل." });
     }
   }
 
@@ -1482,7 +1485,7 @@ async function handle(req: Request) {
       const coverage = buildClassCoverage(indexedCells, classNames, periodCount);
       return reply(200,{ok:true,version,periodCount,weekdays:DAYS,classes:coverage.classes,coverage,teachers:(teacherIndex||[]).map((teacher:any)=>String(teacher.name||"").trim()).filter(Boolean)});
     } catch (error) {
-      console.error("Class weekly timetable read failed:", error instanceof Error ? error.message : "unknown");
+      console.error("Class weekly timetable read failed:", safeErrorCode(error));
       return reply(500,{error:"تعذر إنشاء جداول الصفوف من النسخة المعتمدة."});
     }
   }
@@ -1592,7 +1595,7 @@ async function handle(req: Request) {
         })),
       });
     } catch (error) {
-      console.error("Teacher attendance compliance report data failed:", error instanceof Error ? error.message : "unknown");
+      console.error("Teacher attendance compliance report data failed:", safeErrorCode(error));
       return reply(500, { error: "تعذر تحميل بيانات الجدول والاحتياط لتقرير الالتزام." });
     }
   }
@@ -1618,7 +1621,7 @@ async function handle(req: Request) {
       if (!sorted.length) return reply(404, { error: "لم يُعثر على جدول مرتبط بهذا الاسم." });
       return reply(200, { ok: true, teacherName, version, cells: sorted, expectedCellCount: 5 * Number(version.period_count || 7), actualCellCount: sorted.length, complete: sorted.length === 5 * Number(version.period_count || 7) });
     } catch (error) {
-      console.error("Teacher weekly timetable read failed:", error instanceof Error ? error.message : "unknown");
+      console.error("Teacher weekly timetable read failed:", safeErrorCode(error));
       return reply(500, { error: "تعذر استعراض جدول المعلم." });
     }
   }
@@ -1643,7 +1646,7 @@ async function handle(req: Request) {
         assignments: assignments || [],
       });
     } catch (error) {
-      console.error("Teacher daily substitution notice failed:", error instanceof Error ? error.message : "unknown");
+      console.error("Teacher daily substitution notice failed:", safeErrorCode(error));
       return reply(500, { error: "تعذر التحقق من تكليفات الاحتياط لهذا اليوم." });
     }
   }
@@ -1676,7 +1679,7 @@ async function handle(req: Request) {
       const sort = (a:any,b:any)=>(order.get(a.weekday)??99)-(order.get(b.weekday)??99)||a.period-b.period;
       return reply(200,{ok:true,teacherName:principal.name,version,cells:ownCells.sort(sort),assignments:(assignments||[]).sort(sort)});
     } catch (error) {
-      console.error("Own timetable read failed:", error instanceof Error ? error.message : "unknown");
+      console.error("Own timetable read failed:", safeErrorCode(error));
       return reply(500,{error:"تعذر تحميل الجدول الشخصي."});
     }
   }
@@ -2254,8 +2257,8 @@ async function handle(req: Request) {
       }):undefined;
       return reply(200,{ok:true,active:true,version:activeVersion,weekday,absentTeacherName,lessons:lessonOptions,includeOtherDepartments,...(forEdit?{editTeacherDirectory}: {})});
     } catch(error) {
-      console.error("Substitution request failed:",error instanceof Error?error.message:"unknown");
-      return reply(400,{error:error instanceof Error?error.message:"تعذر إتمام إجراء الاحتياط."});
+      console.error("Substitution request failed:", safeErrorCode(error));
+      return reply(500,{error:"تعذر تحميل بيانات الاحتياط حالياً. حاول مرة أخرى."});
     }
   }
 
@@ -2264,7 +2267,7 @@ async function handle(req: Request) {
 Deno.serve(async (req: Request) => {
   try { return await handle(req); }
   catch (error) {
-    console.error("Timetable management request failed:", error instanceof Error ? error.message : "unknown");
+    console.error("Timetable management request failed:", safeErrorCode(error));
     return reply(500, { error: "حدث خطأ داخلي في خدمة الجداول." });
   }
 });

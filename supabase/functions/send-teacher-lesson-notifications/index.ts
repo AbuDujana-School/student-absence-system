@@ -17,6 +17,15 @@ import {
   type PeriodTiming,
 } from "../lesson-notifications/policy.ts";
 
+function safeErrorCode(error: unknown): string {
+  const candidate = error && typeof error === "object" && "code" in error
+    ? (error as { code?: unknown }).code
+    : null;
+  if (typeof candidate === "string" && /^[A-Z0-9_]{1,40}$/.test(candidate)) return candidate;
+  if (typeof candidate === "number" && Number.isSafeInteger(candidate) && candidate >= 0 && candidate <= 999999) return String(candidate);
+  const name = error instanceof Error ? error.name : "unknown_error";
+  return /^[A-Za-z0-9_]{1,40}$/.test(name) ? name : "unknown_error";
+}
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const db = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
@@ -160,6 +169,13 @@ function pushErrorStatus(error: unknown): number {
     return Number(value) || 0;
   }
   return 0;
+}
+
+function pushErrorSummary(statusCode: number): string {
+  if (Number.isSafeInteger(statusCode) && statusCode >= 100 && statusCode <= 599) {
+    return `Push delivery failed (HTTP ${statusCode})`;
+  }
+  return "Push delivery failed";
 }
 
 Deno.serve(async (request: Request) => {
@@ -482,7 +498,7 @@ Deno.serve(async (request: Request) => {
           .update({ status: "failed", last_error: "Missing event or subscription", locked_until: null, updated_at: new Date().toISOString() })
           .eq("event_id", delivery.event_id).eq("endpoint", delivery.endpoint)
           .eq("status", "sending").eq("attempts", nextAttempt);
-        if (missingUpdateError) console.error("Could not close missing delivery:", missingUpdateError.message);
+        if (missingUpdateError) console.error("Could not close missing delivery:", safeErrorCode(missingUpdateError));
         failed++;
         return;
       }
@@ -506,7 +522,7 @@ Deno.serve(async (request: Request) => {
           })
           .eq("event_id", delivery.event_id).eq("endpoint", delivery.endpoint)
           .eq("status", "sending").eq("attempts", nextAttempt);
-        if (ownershipUpdateError) console.error("Could not close reassigned endpoint delivery:", ownershipUpdateError.message);
+        if (ownershipUpdateError) console.error("Could not close reassigned endpoint delivery:", safeErrorCode(ownershipUpdateError));
         skipped++;
         return;
       }
@@ -573,14 +589,14 @@ Deno.serve(async (request: Request) => {
           // not confirm its ledger transition. The attempt guard prevents an
           // expired worker from overwriting a newer worker's state. Recovery
           // may retry and duplicate this push (at-least-once semantics).
-          console.error("Push accepted but delivery ledger update was not confirmed:", markSentError?.message || "attempt lease changed");
+          console.error("Push accepted but delivery ledger update was not confirmed:", safeErrorCode(markSentError));
           failed++;
           return;
         }
         sent++;
       } catch (error) {
         const statusCode = pushErrorStatus(error);
-        const message = error instanceof Error ? error.message.slice(0, 500) : "Push delivery failed";
+        const message = pushErrorSummary(statusCode);
         if (statusCode === 404 || statusCode === 410) {
           // Do not delete a newer registration that reclaimed the same endpoint
           // while this worker was sending with an older key pair.
@@ -588,7 +604,7 @@ Deno.serve(async (request: Request) => {
             .eq("endpoint", delivery.endpoint)
             .eq("teacher_name", subscription.teacher_name)
             .eq("p256dh", subscription.p256dh).eq("auth", subscription.auth);
-          if (pruneError) console.error("Could not prune expired push endpoint:", pruneError.message);
+          if (pruneError) console.error("Could not prune expired push endpoint:", safeErrorCode(pruneError));
         }
         const exhausted = nextAttempt >= 3 || statusCode === 404 || statusCode === 410;
         const { error: retryUpdateError } = await db.from("teacher_lesson_notification_deliveries")
@@ -601,7 +617,7 @@ Deno.serve(async (request: Request) => {
           })
           .eq("event_id", delivery.event_id).eq("endpoint", delivery.endpoint)
           .eq("status", "sending").eq("attempts", nextAttempt);
-        if (retryUpdateError) console.error("Could not record push failure:", retryUpdateError.message);
+        if (retryUpdateError) console.error("Could not record push failure:", safeErrorCode(retryUpdateError));
         failed++;
       }
       }));
@@ -621,7 +637,7 @@ Deno.serve(async (request: Request) => {
       deliveriesAttempted: (pending || []).length, sent, failed, skipped,
     });
   } catch (error) {
-    console.error("Teacher lesson push dispatch failed:", error instanceof Error ? error.message : "unknown");
+    console.error("Teacher lesson push dispatch failed:", safeErrorCode(error));
     return reply(500, { error: "تعذر تنفيذ دورة إرسال إشعارات الحصص." });
   }
 });

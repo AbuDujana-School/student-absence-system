@@ -51,6 +51,16 @@ function reply(status: number, body: Record<string, unknown>) {
   return new Response(JSON.stringify(body), { status, headers });
 }
 
+function safeErrorCode(error: unknown): string {
+  const candidate = error && typeof error === "object" && "code" in error
+    ? (error as { code?: unknown }).code
+    : null;
+  if (typeof candidate === "string" && /^[A-Z0-9_]{1,40}$/.test(candidate)) return candidate;
+  if (typeof candidate === "number" && Number.isSafeInteger(candidate) && candidate >= 0 && candidate <= 999999) return String(candidate);
+  const name = error instanceof Error ? error.name : "unknown_error";
+  return /^[A-Za-z0-9_]{1,40}$/.test(name) ? name : "unknown_error";
+}
+
 async function resolveTeacher(authorization: string | null): Promise<string | null> {
   const session = await readAppSession(appSessionStore, authorization);
   if (!session) return null;
@@ -236,7 +246,7 @@ Deno.serve(async (request: Request) => {
 
     return reply(400, { error: "Unsupported action." });
   } catch (error) {
-    console.error("Teacher push subscription request failed:", error instanceof Error ? error.message : "unknown");
+    console.error("Teacher push subscription request failed:", safeErrorCode(error));
     return reply(500, { error: "حدث خطأ داخلي في خدمة الإشعارات." });
   }
 });
