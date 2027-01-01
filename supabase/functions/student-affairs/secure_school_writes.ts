@@ -17,16 +17,16 @@ const REPORT_COLUMNS = [
 type DutyReportRow = {
   id: string;
   date_str: string;
-  day_num: string;
-  period: number;
-  class_name: string;
+  day_num: string | null;
+  period: number | null;
+  class_name: string | null;
   subject: string | null;
   teacher_name: string | null;
-  reported_by: string;
-  status: string;
+  reported_by: string | null;
+  status: string | null;
   reviewed_by: string | null;
   reviewed_at: string | null;
-  created_at: string;
+  created_at: string | null;
 };
 
 function reply(status: number, body: Record<string, unknown>, headers: HeadersInit): Response {
@@ -56,17 +56,18 @@ function parseDutyReport(value: unknown): DutyReportRow | null {
   if (typeof value.id !== "string" || !value.id.trim() || value.id.length > 120 ||
       /[\u0000-\u001f]/.test(value.id) ||
       !isIsoDate(value.date_str) ||
-      typeof value.day_num !== "string" || !value.day_num.trim() || value.day_num.length > 30 ||
-      !Number.isInteger(value.period) || Number(value.period) < 1 || Number(value.period) > 8 ||
-      typeof value.class_name !== "string" || !value.class_name.trim() ||
-      value.class_name.length > 120 || value.class_name === "__CLEAN__" ||
+      !nullableText(value.day_num, 30) ||
+      (value.day_num !== null && !value.day_num.trim()) ||
+      (value.period !== null && (!Number.isInteger(value.period) || Number(value.period) < 1 || Number(value.period) > 8)) ||
+      !nullableText(value.class_name, 120) ||
+      (value.class_name !== null && value.class_name === "__CLEAN__") ||
       !nullableText(value.subject, 160) || !nullableText(value.teacher_name, 200) ||
-      typeof value.reported_by !== "string" || !value.reported_by.trim() ||
-      value.reported_by.length > 200 ||
-      typeof value.status !== "string" || !REPORT_STATUSES.has(value.status) ||
+      !nullableText(value.reported_by, 200) ||
+      !nullableText(value.status, 32) ||
+      (value.status !== null && !REPORT_STATUSES.has(value.status)) ||
       !nullableText(value.reviewed_by, 200) ||
       (value.reviewed_at !== null && !isIsoTimestamp(value.reviewed_at)) ||
-      !isIsoTimestamp(value.created_at)) return null;
+      (value.created_at !== null && !isIsoTimestamp(value.created_at))) return null;
   return value as DutyReportRow;
 }
 function isDutyManager(principal: AppDataPrincipal): boolean {
@@ -91,9 +92,7 @@ function sameReportIdentity(a: DutyReportRow, b: DutyReportRow): boolean {
     a.period === b.period &&
     a.class_name === b.class_name &&
     nullable(a.subject) === nullable(b.subject) &&
-    nullable(a.teacher_name) === nullable(b.teacher_name) &&
-    a.reported_by === b.reported_by &&
-    Date.parse(a.created_at) === Date.parse(b.created_at);
+    nullable(a.teacher_name) === nullable(b.teacher_name);
 }
 
 /**
@@ -119,6 +118,9 @@ export async function handleDutyReportWrite(
     return reply(400, { error: "يحتوي طلب المناوبة على سجل غير صالح أو حقل غير مسموح." }, deps.headers);
   }
   const validRows = rows as DutyReportRow[];
+  if (validRows.some((row) => row.status === null)) {
+    return reply(400, { error: "حالة تقرير المناوبة المطلوبة غير صالحة." }, deps.headers);
+  }
   const seen = new Set<string>();
   for (const row of validRows) {
     if (seen.has(row.id)) return reply(400, { error: "تتكرر هوية سجل المناوبة داخل الدفعة." }, deps.headers);
@@ -162,7 +164,9 @@ export async function handleDutyReportWrite(
       }
     } else {
       if (!submitter || row.reported_by !== principal.name ||
-          row.status !== "pending" || row.reviewed_by !== null || row.reviewed_at !== null) {
+          row.status !== "pending" || !row.class_name?.trim() ||
+          !row.day_num?.trim() || row.period === null ||
+          row.reviewed_by !== null || row.reviewed_at !== null) {
         return reply(403, { error: "إنشاء تقرير المناوبة مسموح للمبلّغ نفسه وبحالة انتظار فقط." }, deps.headers);
       }
       const { data: schoolClass, error: classError } = await deps.db.from("classes")
@@ -180,7 +184,11 @@ export async function handleDutyReportWrite(
     const row = validRows[index];
     const existing = existingRows[index];
     if (!existing) {
-      const { error } = await deps.db.from("duty_reports").insert(row);
+      const insertRow = {
+        ...row,
+        created_at: row.created_at || new Date().toISOString(),
+      };
+      const { error } = await deps.db.from("duty_reports").insert(insertRow);
       if (error) {
         // A duplicate caused by a simultaneous retry is accepted only when the
         // persisted report identity exactly matches this submission.
@@ -208,14 +216,17 @@ export async function handleDutyReportWrite(
       saved++;
       continue;
     }
-    const { data: updated, error } = await deps.db.from("duty_reports")
+    let updateQuery = deps.db.from("duty_reports")
       .update({
         status: row.status,
         reviewed_by: principal.name,
         reviewed_at: new Date().toISOString(),
       })
-      .eq("id", row.id)
-      .eq("status", existing.status)
+      .eq("id", row.id);
+    updateQuery = existing.status === null
+      ? updateQuery.is("status", null)
+      : updateQuery.eq("status", existing.status);
+    const { data: updated, error } = await updateQuery
       .select("id")
       .maybeSingle();
     if (error) return reply(500, { error: "تعذر حفظ مراجعة تقرير المناوبة." }, deps.headers);
