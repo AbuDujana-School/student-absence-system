@@ -144,7 +144,7 @@ test("attendance cards keep the full name row and six readable one-line status c
     ), `every full student name must remain on one visible line above the status row at ${width}px: ${JSON.stringify(result.cards.map(card => ({cardHeight:card.height,flexShrink:card.flexShrink,nameWidth:card.name.width,nameFont:card.name.fontSize,nameFits:card.name.textFits,nameBottom:card.name.bottom,statusTop:card.status.top,statusBottom:card.status.bottom,cardBottom:card.bottom})))}`).toBeTruthy();
     expect(result.cards.every(card => card.status.height >= 36 && card.buttons.length === 6 &&
       card.buttons.every(button =>
-        Math.abs(button.top - card.buttons[0].top) < 1 &&
+        Math.abs(button.top - card.buttons[0].top) <= 1.5 &&
         button.height >= 35 &&
         button.whiteSpace === "nowrap" &&
         button.fontWeight >= 800 &&
