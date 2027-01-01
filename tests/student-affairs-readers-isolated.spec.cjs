@@ -863,7 +863,8 @@ test("attendance excused remains a sixth single-row status with unchanged select
       const r = button.getBoundingClientRect();
       return {top:r.top,left:r.left,right:r.right,client:button.clientWidth,scroll:button.scrollWidth};
     }));
-    expect(new Set(geometry.map(v => Math.round(v.top))).size).toBe(1);
+    const verticalSpread = Math.max(...geometry.map(v => v.top)) - Math.min(...geometry.map(v => v.top));
+    expect(verticalSpread, `the six status buttons must remain in one horizontal row at ${width}px; only the intentional 1px active-button lift is allowed: ${JSON.stringify(geometry)}`).toBeLessThanOrEqual(1.5);
     expect(geometry.every(v => v.left >= 0 && v.right <= width && v.client > 0 && v.scroll <= v.client + 1), JSON.stringify({ width, geometry })).toBe(true);
   }
   const excused = page.locator('#studentsListContainer [data-status="excused"]');
