@@ -197,15 +197,17 @@ test("Student Affairs server errors do not return raw database messages to the b
     "utf8",
   );
 
-  assert.doesNotMatch(
-    source,
-    /return reply\\(500,\\s*\\{\\s*error:\\s*error\\s+instanceof Error\\s*\\?\\s*error\\.message/,
+  assert.equal(
+    source.includes("error: error instanceof Error ? error.message"),
+    false,
+    "internal 500 responses must not return error.message",
   );
-  assert.doesNotMatch(
-    source,
-    /return reply\\(500,\\s*\\{\\s*error:\\s*loadErrors\\[0\\]\\.message/,
+  assert.equal(
+    source.includes("error: loadErrors[0].message"),
+    false,
+    "notice-history 500 responses must not return database error messages",
   );
-  assert.match(source, /تعذر تحميل سجل مراقبة الأداء\\. حاول مرة أخرى/);
-  assert.match(source, /تعذر قراءة السجلات\\. حاول مرة أخرى/);
-  assert.match(source, /تعذر قراءة بعض السجلات للفترة المحددة/);
+  assert.ok(source.includes('error: "تعذر تحميل سجل مراقبة الأداء. حاول مرة أخرى."'));
+  assert.ok(source.includes('error: "تعذر قراءة السجلات. حاول مرة أخرى."'));
+  assert.ok(source.includes('error: "تعذر قراءة بعض السجلات للفترة المحددة. حاول مرة أخرى."'));
 });
