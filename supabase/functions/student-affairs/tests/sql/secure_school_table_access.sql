@@ -265,3 +265,21 @@ BEGIN
     END IF;
   END IF;
 END $qa_future_public_objects$;
+
+-- The default-function EXECUTE revocation is intentionally scoped to public.
+-- Verify that an unrelated internal schema keeps its prior default behavior.
+CREATE SCHEMA qa_internal_default_acl;
+CREATE FUNCTION qa_internal_default_acl.qa_future_function()
+RETURNS integer
+LANGUAGE sql
+AS $function$ SELECT 1 $function$;
+
+DO $qa_internal_default_function_acl$
+BEGIN
+  IF NOT has_function_privilege('anon',
+      'qa_internal_default_acl.qa_future_function()','EXECUTE')
+    OR NOT has_function_privilege('authenticated',
+      'qa_internal_default_acl.qa_future_function()','EXECUTE') THEN
+    RAISE EXCEPTION 'Public-schema default ACL unexpectedly changed internal schema function defaults';
+  END IF;
+END $qa_internal_default_function_acl$;
