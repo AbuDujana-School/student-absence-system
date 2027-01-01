@@ -4232,6 +4232,365 @@ html.dark #classesGrid.pe-cols-4 .pe-grade-col[data-grade="12"] .pe-class-name,h
   @media (prefers-reduced-motion: reduce) {
     #attendanceView .att-status-btn { transition: none; }
   }
+
+  /* Attendance UI: visual match to Gemini reference, with an explicit two-row card contract. */
+  #attendanceView.att-entry-screen {
+    width: 100%;
+    max-width: 560px;
+    padding: 9px 8px 0;
+    color: #1E293B;
+    background: linear-gradient(160deg,#E8F3F1 0%,#F1F6F5 50%,#E5EFEF 100%);
+    overflow-x: hidden;
+  }
+  #attendanceView .att-content,
+  #attendanceView .att-panel,
+  #attendanceView .att-students-list,
+  #attendanceView #studentsListContainer {
+    min-width: 0;
+    max-width: 100%;
+  }
+  #attendanceView .att-panel {
+    border-color: #DCE7E5;
+    border-radius: 20px;
+    background: #FFFFFF;
+    box-shadow: 0 8px 24px -17px rgba(27,54,65,.30);
+  }
+  #attendanceView .att-panel-heading {
+    padding: 12px 13px 9px;
+    background: #FFFFFF;
+    border-bottom-color: #E8EFED;
+  }
+  #attendanceView .att-panel-heading h3 {
+    font-size: 17px;
+    font-weight: 900;
+    letter-spacing: -.02em;
+  }
+  #attendanceView .att-total-count {
+    font-size: 11.5px;
+    padding: 3px 10px;
+    white-space: nowrap;
+  }
+  #attendanceView .att-stats-grid {
+    grid-template-columns: repeat(3,minmax(0,1fr));
+    gap: 6px;
+    padding: 9px 10px 8px;
+  }
+  #attendanceView .att-stat-btn {
+    min-width: 0;
+    min-height: 39px;
+    padding: 6px 9px;
+    gap: 5px;
+    border-radius: 11px;
+    font-size: 12px;
+    font-weight: 900;
+    line-height: 1.15;
+    white-space: nowrap;
+  }
+  #attendanceView .att-stat-btn strong {
+    flex: 0 0 auto;
+    font-size: 12.5px;
+    font-weight: 900;
+  }
+  #attendanceView .att-search-row {
+    gap: 8px;
+    padding: 8px 10px;
+    background: #FFFFFF;
+    border-top-color: #E8EFED;
+  }
+  #attendanceView .att-search-wrap {
+    min-height: 42px;
+    border-radius: 12px;
+    background: #F8FAFC;
+  }
+  #attendanceView #attendanceSearch {
+    font-size: 13px;
+    font-weight: 800;
+  }
+  #attendanceView .att-all-present-btn {
+    min-height: 42px;
+    padding-inline: 11px;
+    font-size: 12px;
+    font-weight: 900;
+  }
+  #attendanceView .att-students-list {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 9px;
+    width: 100%;
+    max-height: 58vh;
+    padding: 10px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    background: #F1F6F5;
+    overscroll-behavior: contain;
+  }
+  #attendanceView #studentsListContainer .student-row.att-student-card {
+    display: flex;
+    flex: 0 0 auto !important;
+    flex-shrink: 0 !important;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    width: 100%;
+    min-width: 0;
+    min-height: 100px;
+    height: auto;
+    gap: 0;
+    padding: 8px;
+    overflow: hidden;
+    border: 1px solid var(--card-border,#B7E8D4);
+    border-right: 5px solid var(--card-accent,#008B64);
+    border-radius: 16px;
+    background: var(--card-bg,#F4FBF8);
+    box-shadow: 0 2px 9px -4px rgba(15,23,42,.10);
+    transition: background-color .22s ease,border-color .22s ease,box-shadow .22s ease,transform .18s ease;
+  }
+  #attendanceView .att-name-capsule {
+    display: flex;
+    flex: 0 0 40px;
+    align-items: center;
+    gap: 7px;
+    width: 100%;
+    min-width: 0;
+    height: 40px;
+    min-height: 40px;
+    margin: 0 0 8px;
+    padding: 7px 9px;
+    overflow: hidden;
+    border-radius: 12px;
+    background: linear-gradient(135deg,#2B3F52 0%,#374F66 100%);
+    box-shadow: 0 3px 10px -4px rgba(30,48,66,.40);
+  }
+  #attendanceView .att-name-capsule i {
+    flex: 0 0 16px;
+    width: 16px;
+    height: 16px;
+    color: #FFFFFF;
+    font-size: 14px;
+    line-height: 16px;
+    text-align: center;
+  }
+  #attendanceView .att-name-capsule h2 {
+    display: block;
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    margin: 0;
+    overflow: hidden;
+    color: #FFFFFF;
+    font-size: clamp(12px,3.5vw,15px);
+    font-weight: 900;
+    line-height: 1.1;
+    letter-spacing: -.035em;
+    text-align: right;
+    white-space: nowrap;
+    text-overflow: clip;
+  }
+  #attendanceView .att-status-row {
+    display: grid;
+    flex: 0 0 auto;
+    grid-template-columns: repeat(6,minmax(0,1fr));
+    align-items: stretch;
+    gap: 3px;
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+  }
+  #attendanceView .att-status-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-width: 0;
+    min-height: 37px;
+    height: 37px;
+    padding: 6px 0;
+    border: 1.5px solid var(--status-soft-border,#6EE0B2);
+    border-radius: 10px;
+    background: var(--status-soft-bg,#DCF5EA);
+    color: var(--status-soft-text,#065F46);
+    font-family: inherit;
+    font-size: clamp(10px,2.85vw,12.5px);
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: -.035em;
+    text-align: center;
+    white-space: nowrap;
+    word-break: keep-all;
+    overflow: hidden;
+    text-overflow: clip;
+    transition: transform .15s ease,box-shadow .20s ease,background-color .20s ease,border-color .20s ease;
+  }
+  #attendanceView .att-status-btn.is-active {
+    border-width: 2px;
+    border-color: var(--status-active-bg,#008B64);
+    background: var(--status-active-bg,#008B64);
+    color: #FFFFFF;
+    box-shadow: 0 3px 9px -2px var(--status-active-shadow,rgba(0,139,100,.45));
+    transform: translateY(-1px);
+  }
+  #attendanceView .att-status-btn:active {
+    transform: scale(.95);
+  }
+  #attendanceView .att-student-card[data-current-status="present"] {
+    --card-bg:#E8F7F0;
+    --card-border:#A6DEC7;
+    --card-accent:#008B64;
+    box-shadow: 0 2px 10px -4px rgba(0,139,100,.24);
+  }
+  #attendanceView .att-student-card[data-current-status="absent"] {
+    --card-bg:#EEF2F6;
+    --card-border:#B9C5D1;
+    --card-accent:#475569;
+    box-shadow: 0 2px 10px -4px rgba(71,85,105,.24);
+  }
+  #attendanceView .att-student-card[data-current-status="late"] {
+    --card-bg:#FFF2E0;
+    --card-border:#F6C98C;
+    --card-accent:#D97706;
+    box-shadow: 0 2px 10px -4px rgba(217,119,6,.25);
+  }
+  #attendanceView .att-student-card[data-current-status="escape"] {
+    --card-bg:#FDECEC;
+    --card-border:#F2B7B7;
+    --card-accent:#DC2626;
+    box-shadow: 0 2px 10px -4px rgba(220,38,38,.22);
+  }
+  #attendanceView .att-student-card[data-current-status="outside"] {
+    --card-bg:#FBF2DE;
+    --card-border:#E4CC91;
+    --card-accent:#B88A33;
+    box-shadow: 0 2px 10px -4px rgba(184,138,51,.23);
+  }
+  #attendanceView .att-student-card[data-current-status="excused"] {
+    --card-bg:#EAF6FC;
+    --card-border:#B5DDF2;
+    --card-accent:#0284C7;
+    box-shadow: 0 2px 10px -4px rgba(2,132,199,.22);
+  }
+  #attendanceView .att-student-card[data-current-status] {
+    background-color: var(--card-bg);
+    border-color: var(--card-border);
+    border-right-color: var(--card-accent);
+    transition: background-color .22s ease,border-color .22s ease,box-shadow .22s ease;
+  }
+  #attendanceView .att-student-card[data-current-status] .att-name-capsule {
+    border-right: 3px solid var(--card-accent);
+  }
+  #attendanceView .att-save-footer {
+    padding: 10px 12px max(1rem,env(safe-area-inset-bottom));
+    border-color: #DCE7E5;
+    background: rgba(255,255,255,.97);
+  }
+  #attendanceView .att-save-state {
+    font-size: 12px;
+    font-weight: 900;
+  }
+  #attendanceView .att-save-actions button {
+    min-height: 46px;
+    font-size: 13px;
+  }
+
+  /* Dark mode keeps the same status identity without sacrificing text contrast. */
+  .dark #attendanceView.att-entry-screen {
+    color: #F8FAFC;
+    background: linear-gradient(160deg,#122B34 0%,#0F202B 52%,#0D1B25 100%);
+  }
+  .dark #attendanceView .att-panel,
+  .dark #attendanceView .att-panel-heading,
+  .dark #attendanceView .att-search-row {
+    background: #1E293B;
+    border-color: #334155;
+  }
+  .dark #attendanceView .att-panel-heading h3 { color: #F8FAFC; }
+  .dark #attendanceView .att-students-list { background: #101F2A; }
+  .dark #attendanceView .att-name-capsule {
+    background: linear-gradient(135deg,#263B4E 0%,#344C60 100%);
+    border-color: #64748B;
+  }
+  .dark #attendanceView .att-name-capsule h2,
+  .dark #attendanceView .att-name-capsule i { color: #FFFFFF; }
+  .dark #attendanceView .att-student-card[data-current-status="present"] {
+    --card-bg:rgba(16,185,129,.16);
+    --card-border:rgba(52,211,153,.62);
+    --card-accent:#34D399;
+  }
+  .dark #attendanceView .att-student-card[data-current-status="absent"] {
+    --card-bg:rgba(100,116,139,.22);
+    --card-border:rgba(148,163,184,.68);
+    --card-accent:#94A3B8;
+  }
+  .dark #attendanceView .att-student-card[data-current-status="late"] {
+    --card-bg:rgba(245,158,11,.17);
+    --card-border:rgba(251,191,36,.68);
+    --card-accent:#FBBF24;
+  }
+  .dark #attendanceView .att-student-card[data-current-status="escape"] {
+    --card-bg:rgba(239,68,68,.17);
+    --card-border:rgba(248,113,113,.68);
+    --card-accent:#F87171;
+  }
+  .dark #attendanceView .att-student-card[data-current-status="outside"] {
+    --card-bg:rgba(184,138,51,.18);
+    --card-border:rgba(214,179,106,.68);
+    --card-accent:#D6B36A;
+  }
+  .dark #attendanceView .att-student-card[data-current-status="excused"] {
+    --card-bg:rgba(14,165,233,.17);
+    --card-border:rgba(56,189,248,.68);
+    --card-accent:#38BDF8;
+  }
+  .dark #attendanceView .att-student-card[data-current-status="present"],
+  .dark #attendanceView .att-student-card[data-current-status="absent"],
+  .dark #attendanceView .att-student-card[data-current-status="late"],
+  .dark #attendanceView .att-student-card[data-current-status="escape"],
+  .dark #attendanceView .att-student-card[data-current-status="outside"],
+  .dark #attendanceView .att-student-card[data-current-status="excused"] {
+    background-color: var(--card-bg);
+    border-color: var(--card-border);
+    border-right-color: var(--card-accent);
+  }
+  .dark #attendanceView .att-save-footer {
+    border-color: #334155;
+    background: rgba(30,41,59,.98);
+  }
+
+  @media (max-width: 360px) {
+    #attendanceView.att-entry-screen { padding-inline: 4px; }
+    #attendanceView .att-topbar { gap: 5px; }
+    #attendanceView .att-topbar button { min-height: 40px; padding-inline: 7px; font-size: 10px; }
+    #attendanceView .att-period-pill { min-width: 105px; padding-inline: 8px; }
+    #attendanceView .att-stats-grid { gap: 4px; padding-inline: 7px; }
+    #attendanceView .att-stat-btn { min-height: 36px; padding-inline: 6px; font-size: 10.5px; }
+    #attendanceView .att-students-list { gap: 7px; padding: 7px 5px; }
+    #attendanceView #studentsListContainer .student-row.att-student-card { min-height: 98px; padding: 7px; }
+    #attendanceView .att-name-capsule { height: 39px; min-height: 39px; flex-basis: 39px; padding-inline: 7px; }
+    #attendanceView .att-name-capsule h2 { font-size: 12px; letter-spacing: -.045em; }
+    #attendanceView .att-status-row { grid-template-columns: repeat(6,minmax(0,1fr)); gap: 2px; }
+    #attendanceView .att-status-btn { height: 36px; min-height: 36px; padding-inline: 0; font-size: 10.5px; letter-spacing: -.055em; border-radius: 9px; }
+    #attendanceView .att-save-footer { padding-inline: 8px; }
+  }
+  @media (min-width: 361px) and (max-width: 430px) {
+    #attendanceView .att-name-capsule h2 { font-size: 13px; }
+    #attendanceView .att-status-row { gap: 3px; }
+    #attendanceView .att-status-btn { font-size: 11px; }
+  }
+  @media (min-width: 431px) {
+    #attendanceView .att-name-capsule h2 { font-size: 15px; }
+    #attendanceView .att-status-btn { font-size: 12.5px; }
+  }
+  @media (min-width: 768px) {
+    #attendanceView.att-entry-screen { max-width: 560px; padding-inline: 12px; }
+    #attendanceView .att-students-list { max-height: 64vh; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #attendanceView .att-student-card,
+    #attendanceView .att-status-btn { transition: none !important; }
+  }
+
 </style>
 </head>
 <body class="login-mode min-h-screen flex flex-col bg-slate-100 dark:bg-slate-900 text-slate-800 dark:text-slate-100 transition-colors duration-300 custom-scrollbar">
@@ -16717,7 +17076,7 @@ if (!IS_UI_REVIEW_PREVIEW && "serviceWorker" in navigator) {
   try {
     const workerContainer = navigator.serviceWorker;
     if (workerContainer && typeof workerContainer.register === "function") {
-      Promise.resolve(workerContainer.register("./sw.js?v=20270101-offline-session-security-1", { updateViaCache: "none" }))
+      Promise.resolve(workerContainer.register("./sw.js?v=20270101-attendance-two-row-ui-1", { updateViaCache: "none" }))
         .then(registration => {
           if (registration && typeof registration.update === "function") return registration.update();
           return undefined;
