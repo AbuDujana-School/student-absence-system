@@ -266,9 +266,10 @@ BEGIN
   END IF;
 END $qa_future_public_objects$;
 
--- The default-function EXECUTE revocation is intentionally scoped to public.
--- Verify that an unrelated internal schema keeps its prior default behavior.
+-- The global default-function EXECUTE revocation also protects internal
+-- schemas. Future RPCs must explicitly grant their intended server-side roles.
 CREATE SCHEMA qa_internal_default_acl;
+GRANT USAGE ON SCHEMA qa_internal_default_acl TO service_role;
 CREATE FUNCTION qa_internal_default_acl.qa_future_function()
 RETURNS integer
 LANGUAGE sql
@@ -276,10 +277,29 @@ AS $function$ SELECT 1 $function$;
 
 DO $qa_internal_default_function_acl$
 BEGIN
-  IF NOT has_function_privilege('anon',
+  IF has_function_privilege('anon',
       'qa_internal_default_acl.qa_future_function()','EXECUTE')
-    OR NOT has_function_privilege('authenticated',
-      'qa_internal_default_acl.qa_future_function()','EXECUTE') THEN
-    RAISE EXCEPTION 'Public-schema default ACL unexpectedly changed internal schema function defaults';
+    OR has_function_privilege('authenticated',
+      'qa_internal_default_acl.qa_future_function()','EXECUTE')
+    OR EXISTS (
+      SELECT 1 FROM pg_proc p
+      CROSS JOIN LATERAL aclexplode(COALESCE(p.proacl,acldefault('f',p.proowner))) acl
+      WHERE p.oid='qa_internal_default_acl.qa_future_function()'::regprocedure
+        AND acl.grantee=0 AND acl.privilege_type='EXECUTE'
+    ) THEN
+    RAISE EXCEPTION 'New internal function inherited browser/PUBLIC EXECUTE';
   END IF;
 END $qa_internal_default_function_acl$;
+
+GRANT EXECUTE ON FUNCTION qa_internal_default_acl.qa_future_function() TO service_role;
+DO $qa_internal_explicit_rpc_grant$
+BEGIN
+  IF NOT has_function_privilege('service_role',
+      'qa_internal_default_acl.qa_future_function()','EXECUTE')
+    OR has_function_privilege('anon',
+      'qa_internal_default_acl.qa_future_function()','EXECUTE')
+    OR has_function_privilege('authenticated',
+      'qa_internal_default_acl.qa_future_function()','EXECUTE') THEN
+    RAISE EXCEPTION 'Explicit internal service-role RPC grant failed';
+  END IF;
+END $qa_internal_explicit_rpc_grant$;
