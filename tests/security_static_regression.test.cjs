@@ -120,7 +120,7 @@ test("frontend Student Affairs security actions are implemented by the current E
   }
 
   assert.ok(edge.includes("handleDutyReportWrite(req, body, writeDependencies)"));
-  assert.ok(edge.includes("async function writeAppDataGateway(req, body"));
+  assert.ok(edge.includes("async function writeAppDataGateway(req: Request, body: any)"));
   assert.ok(edge.includes("handleAppDataGatewayWrite(req, body, {"));
 });
 
