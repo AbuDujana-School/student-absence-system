@@ -7036,8 +7036,9 @@ function showToast(message, type = 'success') {
   const toast = document.createElement('div');
   const bg = { success: 'bg-emerald-900/90 border-emerald-500 text-emerald-100', error: 'bg-red-900/90 border-red-500 text-red-100', info: 'bg-slate-900/90 border-teal-500 text-slate-100' };
   const ic = { success: 'fa-circle-check text-emerald-400', error: 'fa-circle-xmark text-red-400', info: 'fa-circle-info text-teal-400' };
-  toast.className = `toast-enter flex items-center gap-3 p-4 rounded-2xl border backdrop-blur-md shadow-2xl text-xs font-bold pointer-events-auto ${bg[type] || bg.success}`;
-  toast.innerHTML = `<i class="fa-solid ${ic[type] || ic.success} text-base flex-shrink-0"></i><span class="flex-grow">${escapeHtml(message)}</span><button onclick="dismissToast(this.parentElement)" class="text-slate-400 hover:text-white flex-shrink-0"><i class="fa-solid fa-xmark"></i></button>`;
+  const toastType = Object.prototype.hasOwnProperty.call(bg, type) ? type : 'success';
+  toast.className = `toast-enter flex items-center gap-3 p-4 rounded-2xl border backdrop-blur-md shadow-2xl text-xs font-bold pointer-events-auto ${bg[toastType]}`;
+  toast.innerHTML = `<i class="fa-solid ${ic[toastType]} text-base flex-shrink-0"></i><span class="flex-grow">${escapeHtml(message)}</span><button onclick="dismissToast(this.parentElement)" class="text-slate-400 hover:text-white flex-shrink-0"><i class="fa-solid fa-xmark"></i></button>`;
   container.appendChild(toast);
   setTimeout(() => dismissToast(toast), 5000);
 }
