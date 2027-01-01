@@ -1,4 +1,4 @@
-DO $$
+DO $qa_school_access$
 DECLARE
   v_table text;
   v_oid oid;
@@ -69,7 +69,7 @@ BEGIN
     OR NOT has_function_privilege('service_role','public.app_rotate_own_teacher_pin(text,text,text)','EXECUTE') THEN
     RAISE EXCEPTION 'service_role cannot execute the PIN rotation functions';
   END IF;
-END $;
+END $qa_school_access$;
 
 -- pg_net must remain available to trusted server-side roles only.
 DO $qa_pg_net$
