@@ -253,7 +253,7 @@ test("full administrators update the teacher directory without stale PIN writes"
   });
   await writer.robustUpsert("teachers", [
     {
-      name: "Teacher A", role: "teacher", pin_hash: "c".repeat(64), pin_salt: "d".repeat(32),
+      name: "Teacher A", role: "teacher", pin_hash: "stale-local-hash", pin_salt: null,
       permissions: { attendance: false, category: "Science" }
     },
     {
