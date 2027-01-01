@@ -46,20 +46,20 @@ BEGIN
     OR NOT has_sequence_privilege('anon',v_sequence,'USAGE')
     OR NOT has_sequence_privilege('authenticated',v_sequence,'USAGE')
     OR NOT has_function_privilege('service_role',
-      'public.admin_rotate_general_admin_pin(text,text)'::regprocedure,'EXECUTE')
+      'public.admin_rotate_general_admin_pin(text,text,text,text)'::regprocedure,'EXECUTE')
     OR NOT has_function_privilege('service_role',
-      'public.app_rotate_own_teacher_pin(text,text,text)'::regprocedure,'EXECUTE') THEN
+      'public.app_rotate_own_teacher_pin(text,text,text,text,text,boolean)'::regprocedure,'EXECUTE') THEN
     RAISE EXCEPTION 'Prepare phase did not preserve legacy sequence access or grant service RPC access';
   END IF;
 
   IF has_function_privilege('anon',
-      'public.admin_rotate_general_admin_pin(text,text)'::regprocedure,'EXECUTE')
+      'public.admin_rotate_general_admin_pin(text,text,text,text)'::regprocedure,'EXECUTE')
     OR has_function_privilege('authenticated',
-      'public.admin_rotate_general_admin_pin(text,text)'::regprocedure,'EXECUTE')
+      'public.admin_rotate_general_admin_pin(text,text,text,text)'::regprocedure,'EXECUTE')
     OR has_function_privilege('anon',
-      'public.app_rotate_own_teacher_pin(text,text,text)'::regprocedure,'EXECUTE')
+      'public.app_rotate_own_teacher_pin(text,text,text,text,text,boolean)'::regprocedure,'EXECUTE')
     OR has_function_privilege('authenticated',
-      'public.app_rotate_own_teacher_pin(text,text,text)'::regprocedure,'EXECUTE') THEN
+      'public.app_rotate_own_teacher_pin(text,text,text,text,text,boolean)'::regprocedure,'EXECUTE') THEN
     RAISE EXCEPTION 'Browser role can execute a server-only PIN RPC during prepare phase';
   END IF;
 
