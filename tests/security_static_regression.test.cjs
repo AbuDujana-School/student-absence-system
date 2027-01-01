@@ -191,6 +191,7 @@ test("browser-facing production Edge Functions allow only the official GitHub Pa
 });
 
 
+
 test("Edge Function diagnostics never log raw database error objects or messages", () => {
   const functionNames = [
     "student-affairs",
@@ -205,10 +206,10 @@ test("Edge Function diagnostics never log raw database error objects or messages
       path.join(repoRoot, "supabase", "functions", functionName, "index.ts"),
       "utf8",
     );
-    assert.match(source, /function safeErrorCode\\(error: unknown\\)/);
+    assert.match(source, /function safeErrorCode\(error: unknown\)/);
     assert.doesNotMatch(
       source,
-      /console\\.(?:error|warn)\\([^;\\n]*,\\s*(?:error|e|activityError|detail|message|lookupError|cancelError|verifyError|missingUpdateError|ownershipUpdateError|markSentError|pruneError|retryUpdateError)(?:\\?\\.message|\\.message|\\s+instanceof Error|\\s*\\)|\\b)/,
+      /console\.(?:error|warn)\([^;\n]*,\s*(?:error|e|activityError|detail|message|lookupError|cancelError|verifyError|missingUpdateError|ownershipUpdateError|markSentError|pruneError|retryUpdateError)(?:\?\.message|\.message|\s+instanceof Error|\s*\)|\b)/,
       functionName + " must not log raw error contents",
     );
   }
