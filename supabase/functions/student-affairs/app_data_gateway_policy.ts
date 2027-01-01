@@ -102,14 +102,20 @@ export function authorizeAppDataOperation(
   if (operation === "delete") return false;
 
   if (table === "school_settings") {
-    // Generic synchronization exposes only the two non-credential settings
-    // required by the offline app. PINs and administrative configuration use
-    // dedicated server actions with their own authorization checks.
+    // PINs and administrative configuration are deliberately excluded from
+    // generic synchronization and use a dedicated, session-checked server action.
     if (isRecord(row) && row.key === "admin_pin") return false;
     if (operation === "read") return isRecord(row) &&
       (row.key === "duty_module" || row.key === "custom_categories");
-    if (operation === "write") return isGeneralAdmin && isRecord(row) &&
-      (row.key === "duty_module" || row.key === "custom_categories");
+    if (operation === "write") {
+      if (!isRecord(row)) return false;
+      if (row.key === "duty_module") {
+        return isGeneralAdmin || principal.permissions?.dutyManagement === true;
+      }
+      if (row.key === "custom_categories") {
+        return isGeneralAdmin || principal.permissions?.teachers === true;
+      }
+    }
     return false;
   }
 
@@ -158,12 +164,26 @@ export function authorizeAppDataOperation(
   }
 
   if (table === "duty_reports") {
-    if (operation !== "read" || !isRecord(row)) return false;
-    if (permissions.dutyManagement === true) return true;
-    // Daily/weekly duty grants permit a teacher to see only the records they submitted.
-    return principal.type === "teacher" &&
-      (permissions.duty === true || permissions.dutyToday !== false) &&
-      String(row.reported_by || "") === principal.name;
+    if (!isRecord(row)) return false;
+    if (operation === "read") {
+      if (permissions.dutyManagement === true || isFullAdmin) return true;
+      // Daily/weekly duty grants permit a teacher to see only the records they submitted.
+      return principal.type === "teacher" &&
+        (permissions.duty === true || permissions.dutyToday !== false) &&
+        String(row.reported_by || "") === principal.name;
+    }
+    if (operation === "write") {
+      if (permissions.dutyManagement === true || isFullAdmin) return true;
+      // A reporter may submit only their own pending report. Review/status fields
+      // are reserved for duty managers; existing reviewed reports cannot be rewritten.
+      return principal.type === "teacher" &&
+        (permissions.duty === true || permissions.dutyToday !== false) &&
+        String(row.reported_by || "") === principal.name &&
+        row.status === "pending" &&
+        (row.reviewed_by === undefined || row.reviewed_by === null) &&
+        (row.reviewed_at === undefined || row.reviewed_at === null);
+    }
+    return false;
   }
 
   return false;
