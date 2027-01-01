@@ -1762,6 +1762,78 @@ if (body?.action === "admin_save_student_roster") {
     }
   }
 
+  if (body?.action === "admin_rotate_beneficiary_pin") {
+    try {
+      const session = await readAuthorizedAppSession(req.headers.get("authorization"));
+      if (!session) return reply(401, { error: "انتهت الجلسة. أعد تسجيل الدخول." });
+      const principal = session.principal;
+      const canManageBeneficiaries = hasFullAdministrativeAccess(principal) ||
+        (principal.type === "admin" && principal.adminScope === "additional" && principal.permissions?.teachers === true);
+      if (!canManageBeneficiaries) {
+        return reply(403, { error: "لا تملك صلاحية إعادة تعيين رموز حسابات المعلمين." });
+      }
+
+      const name = typeof body.principal_name === "string" ? body.principal_name.trim() : "";
+      const newPin = body.new_pin;
+      if (!name || name.length > 200 || !validPin(newPin)) {
+        return reply(400, { error: "اسم المعلم أو رمز الدخول الجديد غير صالح." });
+      }
+      if (name === principal.name) {
+        return reply(400, { error: "لا يمكن إعادة تعيين رمز الحساب المستخدم حالياً من هذا المسار؛ استخدم إجراء تغيير الرمز الذاتي." });
+      }
+
+      const rate = await rateLimit(req);
+      if (rate.blocked) return reply(429, { error: "محاولات كثيرة. حاول بعد 15 دقيقة." });
+      if (await isAppPinAlreadyAssigned(newPin)) {
+        return reply(409, { error: "الرمز الجديد مستخدم لحساب آخر." });
+      }
+
+      const { data: target, error: targetError } = await db.from("teachers")
+        .select("name,role,permissions")
+        .eq("name", name)
+        .eq("role", "teacher")
+        .maybeSingle();
+      if (targetError) throw targetError;
+      if (!target) return reply(404, { error: "المعلم غير موجود في دليل المستفيدين." });
+
+      const targetPermissions = target.permissions && typeof target.permissions === "object"
+        ? { ...target.permissions } : {};
+      if (principal.type === "admin" && principal.adminScope === "additional" &&
+          (targetPermissions.admin === true || targetPermissions.additionalAdmin === true)) {
+        return reply(403, { error: "لا يمكن لمسؤول إضافي إعادة تعيين رمز حساب إداري مفوض آخر." });
+      }
+      targetPermissions.mustChangePin = true;
+
+      // Generate the verifier on the server with the same PBKDF2 settings
+      // used by the existing application credential verifier.
+      const legacyPeppers = await getLegacyPeppers();
+      const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
+      const hash = await pbkdf2(legacyPeppers.pbkdf2 + ":" + salt + ":" + newPin, salt, PIN_ITERATIONS);
+      const { data: result, error: updateError } = await db.rpc("admin_manage_beneficiary_academic_guarded", {
+        p_action: "update",
+        p_principal_name: name,
+        p_principal_role: "teacher",
+        p_permissions: targetPermissions,
+        p_pin_hash: hash,
+        p_pin_salt: salt,
+        p_allow_academic_scope_change: false,
+      });
+      if (updateError) {
+        if (updateError.code === "P0002") return reply(404, { error: "تغير سجل المعلم أثناء إعادة تعيين الرمز." });
+        if (updateError.code === "42501") return reply(403, { error: "تعذر تعديل هذا الحساب بهذه الصلاحيات." });
+        throw updateError;
+      }
+      if (result?.ok !== true || result?.pin_rotated !== true) {
+        throw new Error("Teacher administrator PIN rotation was not confirmed.");
+      }
+      await clearFailedLogin(rate.key);
+      return reply(200, { ok: true, pin: { hash, salt }, sessions_revoked: true });
+    } catch (error) {
+      console.error("Administrator teacher PIN reset failed:", error instanceof Error ? error.message : "unknown error");
+      return reply(500, { error: "تعذر إعادة تعيين رمز المعلم. لم يتم تأكيد الحفظ." });
+    }
+  }
+
   if (body?.action === "admin_update_beneficiary" || body?.action === "admin_delete_beneficiary") {
     try {
       const session = await readAuthorizedAppSession(req.headers.get("authorization"));
@@ -1779,6 +1851,9 @@ if (body?.action === "admin_save_student_roster") {
         return reply(400, { error: "بيانات المستفيد غير مكتملة أو غير صالحة." });
       }
       const isDelete = body.action === "admin_delete_beneficiary";
+      if (!isDelete && (body.pin_hash !== undefined || body.pin_salt !== undefined)) {
+        return reply(400, { error: "تحديث الصلاحيات لا يقبل بيانات PIN؛ استخدم إجراء إعادة تعيين الرمز المخصص." });
+      }
       if (isDelete && name === principal.name) {
         return reply(400, { error: "لا يمكن حذف الحساب المستخدم حالياً." });
       }
@@ -1832,14 +1907,7 @@ if (body?.action === "admin_save_student_roster") {
             return reply(422, { error: "هذا التخصص لا يملك مواد تدريس نشطة في الجدول الحالي؛ لذلك لا يحتاج إلى تعيين معلم أول." });
           }
         }
-        if (body.pin_hash !== undefined || body.pin_salt !== undefined) {
-          if (typeof body.pin_hash !== "string" || !/^[a-f0-9]{64,128}$/i.test(body.pin_hash) ||
-              typeof body.pin_salt !== "string" || !/^[a-f0-9]{16,128}$/i.test(body.pin_salt)) {
-            return reply(400, { error: "بيانات رمز الدخول الجديد غير صالحة." });
-          }
-          pinHash = body.pin_hash.toLowerCase();
-          pinSalt = body.pin_salt.toLowerCase();
-        }
+
         // Every non-General-Admin beneficiary manager, including delegated
         // teacher administrators, must preserve the target's academic entry/scope.
         // Read persisted permissions before updating; never trust the client to
