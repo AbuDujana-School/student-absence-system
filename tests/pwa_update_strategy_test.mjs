@@ -1,12 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const examHtml = readFileSync(new URL('../exam-command.html', import.meta.url), 'utf8');
 const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
 const manifest = JSON.parse(readFileSync(new URL('../manifest.webmanifest', import.meta.url), 'utf8'));
 const logo = readFileSync(new URL('../logo.png', import.meta.url));
+const loginLogo = readFileSync(new URL('../icons/icon-192.png', import.meta.url));
+const loginArtwork = readFileSync(new URL('../assets/Code_Generated_Image.webp', import.meta.url));
 
 test('installed PWA checks for a fresh service worker immediately on startup', () => {
   const appBuildVersion = html.match(/<meta name="app-build" content="([^"]+)"/)?.[1];
@@ -24,7 +26,14 @@ test('service worker rotates the app shell while preserving the runtime asset ca
   assert.match(sw, /const CACHE_NAME = 'abudujana-app-v\d+';/);
   assert.match(sw, /const RUNTIME_CACHE = 'abudujana-static-v\d+';/);
   assert.ok(sw.includes("const STARTUP_ASSETS = ["));
-  assert.ok(sw.includes("'./assets/1796025364571.jpeg'"));
+  assert.ok(sw.includes("'./assets/Code_Generated_Image.webp?v=20270101-login-original-background-2'"));
+  assert.ok(sw.includes("'./icons/icon-192.png'"));
+  assert.ok(sw.includes("async function removeObsoleteLoginArtwork(cache)"));
+  assert.ok(sw.includes("await removeObsoleteLoginArtwork(cache);"));
+  assert.ok(sw.includes("'./assets/1796025364571.jpeg'"), "the old JPEG is referenced only for stale-cache cleanup");
+  assert.ok(sw.includes("'./assets/login-bg-omani.webp'"), "the unused intermediate image is referenced only for stale-cache cleanup");
+  const appShell = sw.slice(sw.indexOf("const APP_SHELL = ["), sw.indexOf("const STARTUP_ASSETS = ["));
+  assert.equal(appShell.includes("'./icons/icon-192.png'"), false, "the login emblem is cached once in the startup cache");
   assert.ok(sw.includes("function isVersionedCodeAsset(path)"));
   assert.ok(sw.includes("async function cacheMissingAssets(cache, assetPaths)"));
   assert.ok(sw.includes("await cache.addAll(['./logo.png'])"));
@@ -50,7 +59,7 @@ test('service worker rotates the app shell while preserving the runtime asset ca
   assert.ok(examHtml.includes("./exam-command-special-committee.js?v=20261229-general-admin-exception-1"));
   assert.ok(sw.includes("./exam-command-special-committee.js?v=20261229-general-admin-exception-1"));
   assert.equal(sw.includes("./exam-command-cloud.js?v=20261225-five-minute-access-poll-1"), false);
-  assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v437';"));
+  assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v438';"));
   assert.ok(sw.includes("const RUNTIME_CACHE = 'abudujana-static-v265';"));
   assert.equal(sw.includes("./exam-control-integration.js?v=20261215-home-exam-card-only-1"), false);
   assert.equal(sw.includes("./exam-command-cloud.js?v=20261222-cross-duty-rotation-1"), false);
@@ -58,9 +67,9 @@ test('service worker rotates the app shell while preserving the runtime asset ca
     "unchanged Exam Control assets must not be downloaded again during every worker installation");
   assert.doesNotMatch(sw, /const CACHE_NAME = 'abudujana-app-v107';/, 'A new release must not reuse the retired app-shell cache');
   assert.doesNotMatch(sw, /const RUNTIME_CACHE = 'abudujana-static-v100';/, 'A new release must not reuse the retired runtime cache');
-  assert.equal(appBuildVersion, '2027-01-01-offline-session-security-1');
-  assert.ok(html.includes('<link rel="preload" as="image" href="./assets/1796025364571.jpeg" fetchpriority="high">'));
-  assert.ok(html.includes('<link rel="preload" as="image" href="./logo.png" fetchpriority="high">'));
+  assert.equal(appBuildVersion, '2027-01-01-login-original-background-2');
+  assert.ok(html.includes('<link rel="preload" as="image" href="./assets/Code_Generated_Image.webp?v=20270101-login-original-background-2" fetchpriority="high">'));
+  assert.ok(html.includes('<link rel="preload" as="image" href="./icons/icon-192.png" fetchpriority="high">'));
   assert.ok(sw.includes('./teacher-attendance-compliance-data.js?v=20261129-server-attendance-1'));
   assert.ok(sw.includes('./teacher-attendance-compliance.js?v=20261230-demand-owner-1'));
   assert.ok(sw.includes('./admin-comprehensive-absence-report-data.js?v=20261229-protected-range-1'));
@@ -210,101 +219,94 @@ test('supporting department teacher cards recover when the source renderer popul
 });
 
 
-test('app entry is a direct traditional PIN gate without splash or custom keypad', () => {
- const start=html.indexOf('<div id="loginView"'),end=html.indexOf('<section id="uiReviewLauncher"',start);
- assert.ok(start>=0&&end>start);const login=html.slice(start,end);
- assert.doesNotMatch(html,/id="schoolSplash"|dismissSchoolSplash|function closeSplash/);
- assert.match(login,/id="schoolLoginPinInput"[^>]*type="password"[^>]*inputmode="numeric"/);
- assert.match(login,/id="loginSubmitBtn"/);
- assert.equal(login.includes("schoolLoginPad"),false);
- assert.equal(login.includes("data-digit="),false);
- assert.match(html,/SCHOOL_LOGIN_PIN_MIN_LENGTH=4/);
- assert.match(html,/SCHOOL_LOGIN_PIN_MAX_LENGTH=20/);
- assert.match(html,/function initSchoolLoginPad\(\)/);
- assert.ok(html.includes('document.body.classList.add("login-mode")'));
- assert.equal(manifest.start_url,"./index.html");
- assert.match(sw,/'\.\/logo\.png'/);
- assert.deepEqual([...logo.subarray(0,8)],[137,80,78,71,13,10,26,10],"school logo must be a valid PNG file");
+test('the original Omani heritage artwork and approved school identity are used on login', () => {
+  const start = html.indexOf('<div id="loginView"');
+  const end = html.indexOf('<section id="uiReviewLauncher"', start);
+  assert.ok(start >= 0 && end > start);
+  const login = html.slice(start, end);
+
+  assert.ok(login.includes('Code_Generated_Image.webp?v=20270101-login-original-background-2'));
+  assert.ok(login.includes('class="login-bg-img"'));
+  assert.ok(login.includes('سلطنة عمان وزارة التعليم'));
+  assert.ok(login.includes('مدرسة أبو دجانة الأنصاري للبنين (9–12)'));
+  assert.ok(login.includes('src="./icons/icon-192.png"'));
+  assert.ok(login.includes('العلمُ بَناءٌ، والأخلاقُ أساسُه'));
+  assert.ok(login.includes('بالإخلاص نرتقي، وبالعلم نبني المستقبل'));
+  assert.equal(html.includes('1796025364571.jpeg'), false, 'index.html must not reference the retired JPEG');
+  assert.equal(existsSync(new URL('../assets/1796025364571.jpeg', import.meta.url)), false, 'the retired JPEG must be removed from the repository');
+
+  assert.equal(loginArtwork.toString('ascii', 0, 4), 'RIFF');
+  assert.equal(loginArtwork.toString('ascii', 8, 12), 'WEBP');
+  assert.equal(loginArtwork.byteLength, 96608, 'the uploaded original WebP must be preserved byte-for-byte');
+  assert.deepEqual([...loginLogo.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10], 'the login emblem must be a valid PNG from icons/');
 });
 
-test('traditional PIN gate uses one native numeric password field and preserves app authentication', () => {
-  const loginStart = html.indexOf('<div id="loginView"');
-  const loginEnd = html.indexOf('<section id="uiReviewLauncher"', loginStart);
-  const login = html.slice(loginStart, loginEnd);
-  assert.ok(login.includes('مدرسة أبو دجانة الأنصاري للبنين'));
-  assert.ok(login.includes('العلمُ بناءٌ، والأخلاقُ أساسُه'));
-  assert.ok(login.includes('for="schoolLoginPinInput"'));
-  assert.match(login, /type="password"/);
-  assert.match(login, /inputmode="numeric"/);
+test('PIN login retains the existing native password field and authentication request', () => {
+  const start = html.indexOf('<div id="loginView"');
+  const end = html.indexOf('<section id="uiReviewLauncher"', start);
+  const login = html.slice(start, end);
+  assert.match(login, /<form id="schoolLoginForm"[^>]*onsubmit="handleUserLogin\(event\)"/);
+  assert.match(login, /<input id="schoolLoginPinInput"[^>]*type="password"[^>]*inputmode="numeric"/);
   assert.match(login, /pattern="\[0-9\]\*"/);
-  assert.ok(login.includes('id="loginSubmitBtn"'));
-  assert.ok(!login.includes("schoolLoginPad"));
-  assert.ok(!login.includes("data-digit="));
-  assert.ok(html.includes("min-height:100dvh"));
-  assert.ok(html.includes("traditional-native-pin-login"));
-  const loginHandler = html.slice(html.indexOf("async function handleUserLogin(e)"), html.indexOf("async function findUserByPinWithRecord"));
-  assert.ok(loginHandler.includes('action: "app_login", pin'));
-  assert.equal(loginHandler.includes("schoolLoginPinCode.trim()"), true);
-  assert.equal(manifest.background_color, '#04121f');
-  assert.equal(manifest.theme_color, '#04121f');
+  assert.match(login, /<button type="submit" class="login-submit-btn" id="loginSubmitBtn">/);
+  assert.match(html, /SCHOOL_LOGIN_PIN_MIN_LENGTH=4/);
+  assert.match(html, /SCHOOL_LOGIN_PIN_MAX_LENGTH=20/);
+  assert.match(html, /function initSchoolLoginPad\(\)/);
+
+  const handlerStart = html.indexOf('async function handleUserLogin(e)');
+  const handlerEnd = html.indexOf('async function findUserByPinWithRecord', handlerStart);
+  assert.ok(handlerStart >= 0 && handlerEnd > handlerStart);
+  const handler = html.slice(handlerStart, handlerEnd);
+  assert.ok(handler.includes('action: "app_login", pin'));
+  assert.ok(handler.includes('schoolLoginPinCode.trim()'));
+  assert.ok(handler.includes('appLoginAuthRequest'));
+  assert.equal(manifest.start_url, './index.html');
+  assert.equal(manifest.orientation, 'any');
 });
 
-test('traditional PIN gate keeps its semantic form, responsive CSS, and existing PWA shell', () => {
- const head=html.slice(0,html.indexOf('</head>'));
- assert.equal((head.match(/<style/g)||[]).length,head.split('</style>').length-1,'all head style tags must close before </head>');
- const bodyStart=html.indexOf('<body');
- const loginStart=html.indexOf('<div id="loginView"');
- assert.ok(bodyStart>0&&loginStart>bodyStart);
- assert.ok(loginStart<html.indexOf('</main>',loginStart));
- const login=html.slice(loginStart,html.indexOf('<section id="uiReviewLauncher"',loginStart));
- assert.match(login, /<form id="schoolLoginForm"[^>]*onsubmit="handleUserLogin\(event\)"/);
- assert.match(login, /<input id="schoolLoginPinInput"[^>]*type="password"[^>]*inputmode="numeric"/);
- assert.match(login, /<button type="submit" class="sl-submit" id="loginSubmitBtn">تسجيل الدخول<\/button>/);
- assert.equal(login.includes("schoolLoginPad"),false);
- assert.equal(login.includes("data-digit="),false);
- assert.ok(html.includes("traditional-native-pin-login"));
- assert.ok(html.includes("min-height:100dvh"));
- assert.ok(!head.includes('<script src='));
- assert.equal(manifest.orientation,'any');
-});
+test('Omani login layout remains full-screen, RTL and scroll-safe at compact sizes', () => {
+  const head = html.slice(0, html.indexOf('</head>'));
+  assert.equal((head.match(/<style/g) || []).length, head.split('</style>').length - 1, 'all head style tags must close');
+  const loginStart = html.indexOf('<div id="loginView"');
+  assert.ok(loginStart > html.indexOf('<body'));
+  assert.ok(loginStart < html.indexOf('</main>', loginStart));
 
-test('traditional login remains scrollable and keeps input and submit controls usable on short viewports', () => {
-  const styleStart = html.indexOf('<style id="traditional-native-pin-login">');
+  const styleStart = html.indexOf('<style id="oman-heritage-login-v1">');
   const styleEnd = html.indexOf('</style>', styleStart);
   assert.ok(styleStart >= 0 && styleEnd > styleStart);
   const style = html.slice(styleStart, styleEnd);
+  assert.ok(style.includes('.login-bg-img{position:fixed!important'));
+  assert.ok(style.includes('object-fit:cover!important'));
+  assert.ok(style.includes('.login-content{position:relative!important'));
+  assert.ok(style.includes('.login-form{position:relative!important'));
   assert.ok(style.includes('overflow-y:auto!important'));
-  assert.ok(style.includes('min-height:100svh'));
-  assert.ok(style.includes('max-height:620px'));
-  assert.ok(style.includes('height:58px;min-height:58px'));
-  assert.ok(style.includes('min-height:56px'));
-  assert.ok(style.includes('inputmode') === false, 'keyboard hints belong to the native input, not CSS');
+  assert.ok(style.includes('max-height:680px'));
+  assert.ok(style.includes('max-width:360px'));
+  assert.ok(style.includes('height:50px!important'));
+  assert.ok(html.includes('href="./assets/Code_Generated_Image.webp?v=20270101-login-original-background-2"'));
+  assert.ok(html.includes('href="./icons/icon-192.png"'));
 });
 
-test('iOS login form moves above the software keyboard while the PIN field is focused', () => {
-  const initializerStart = html.indexOf('function initSchoolLoginPad()');
-  const initializerEnd = html.indexOf('async function handleUserLogin(e)', initializerStart);
-  assert.ok(initializerStart >= 0 && initializerEnd > initializerStart);
-  const initializer = html.slice(initializerStart, initializerEnd);
+test('PIN field keeps the existing keyboard listeners and the redesigned form stays in natural flow', () => {
+  const start = html.indexOf('function initSchoolLoginPad()');
+  const end = html.indexOf('async function handleUserLogin(e)', start);
+  assert.ok(start >= 0 && end > start);
+  const initializer = html.slice(start, end);
+  assert.ok(initializer.includes('input.addEventListener("input"'));
   assert.ok(initializer.includes('input.addEventListener("focus"'));
-  assert.ok(initializer.includes('view.classList.add("login-keyboard-open")'));
   assert.ok(initializer.includes('input.addEventListener("blur"'));
-  assert.ok(initializer.includes('},700);'));
 
-  const mobileStyleStart = html.indexOf('<style id="school-login-fullscreen-mobile">');
-  const mobileStyleEnd = html.indexOf('</style>', mobileStyleStart);
-  assert.ok(mobileStyleStart >= 0 && mobileStyleEnd > mobileStyleStart);
-  const mobileStyle = html.slice(mobileStyleStart, mobileStyleEnd);
-  assert.ok(mobileStyle.includes('#loginView.school-login.login-keyboard-open .sl-form'));
-  assert.ok(mobileStyle.includes('top:max(18px,calc(49.5% - 112px))!important;'));
-  assert.ok(mobileStyle.includes('top:12px!important;'));
+  const styleStart = html.indexOf('<style id="oman-heritage-login-v1">');
+  const styleEnd = html.indexOf('</style>', styleStart);
+  const style = html.slice(styleStart, styleEnd);
+  assert.ok(style.includes('.login-form{position:relative!important'));
+  assert.ok(!style.includes('.login-form{position:absolute'));
 });
 
-test('login screen has no animated canvas or decorative motion controller', () => {
-  const loginStart = html.indexOf('<div id="loginView"');
-  const loginEnd = html.indexOf('<section id="uiReviewLauncher"', loginStart);
-  const login = html.slice(loginStart, loginEnd);
-  assert.equal(login.includes('schoolLoginSky'), false);
+test('login screen has no canvas animation or decorative motion controller', () => {
+  const start = html.indexOf('<div id="loginView"');
+  const end = html.indexOf('<section id="uiReviewLauncher"', start);
+  const login = html.slice(start, end);
   assert.equal(login.includes('<canvas'), false);
   assert.equal(html.includes('function initSchoolLoginSky()'), false);
   assert.equal(html.includes('requestAnimationFrame(draw)'), false);
