@@ -151,7 +151,7 @@ test("attendance cards keep the full name row and six readable one-line status c
         button.fontSize >= 10.5 &&
         button.textFits
       )
-    ), `six status controls must remain readable in exactly one row at ${width}px: ${JSON.stringify(result.cards[0]?.buttons.map(button => ({text:button.text,width:button.clientWidth,scroll:button.scrollWidth,font:button.fontSize,letterSpacing:button.letterSpacing})))}`).toBeTruthy();
+    ), `six status controls must remain readable in exactly one row at ${width}px: ${JSON.stringify({statusHeight:result.cards[0]?.status.height,buttons:result.cards[0]?.buttons.map(button => ({text:button.text,top:button.top,height:button.height,width:button.clientWidth,scroll:button.scrollWidth,textFits:button.textFits,font:button.fontSize,weight:button.fontWeight,whiteSpace:button.whiteSpace,letterSpacing:button.letterSpacing}))})}`).toBeTruthy();
 
     const cardBackgrounds = new Set(result.cards.map(card => card.background));
     const statusAccents = new Set(result.cards.map(card => card.accent));
