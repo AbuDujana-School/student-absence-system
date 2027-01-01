@@ -404,6 +404,14 @@ test("dynamic school class and behavior labels are escaped before HTML rendering
   const dutyToday = source.slice(dutyTodayStart, dutyTodayEnd);
   assert.match(dutyToday, /ح\$\{escapeHtml\(String\(r\.period \?\? \x27—\x27\)\)\}/);
 
+  const subjectDutyStart = source.indexOf("function renderSubjectDutyDays()");
+  const subjectDutyEnd = source.indexOf("\nasync function addNewCustomCategory()", subjectDutyStart);
+  assert.ok(subjectDutyStart >= 0 && subjectDutyEnd > subjectDutyStart, "could not isolate category duty renderer");
+  const subjectDutyRenderer = source.slice(subjectDutyStart, subjectDutyEnd);
+  assert.doesNotMatch(subjectDutyRenderer, /onclick=/);
+  assert.match(subjectDutyRenderer, /data-delete-category/);
+  assert.match(subjectDutyRenderer, /button\.addEventListener\('click',[\s\S]*?deleteCustomCategory\(category\)/);
+
   const dutyReviewStart = source.indexOf("function renderDutyAdminReview()");
   const dutyReviewEnd = source.indexOf("async function updateDutyRecordStatus(", dutyReviewStart);
   assert.ok(dutyReviewStart >= 0 && dutyReviewEnd > dutyReviewStart, "could not isolate duty review renderer");
