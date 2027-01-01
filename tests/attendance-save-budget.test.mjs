@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 const source = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-const start = source.indexOf('async function saveAttendanceSession() {');
+const start = source.indexOf('async function saveAttendanceSession(options = {}) {');
 const end = source.indexOf('/* ============ Morning Assembly Lateness', start);
 assert.ok(start >= 0 && end > start);
 const implementation = source.slice(start, end);
@@ -16,12 +16,15 @@ function fixture({existing = null, records = {}, dirty = false, pending = false,
     attendanceView: {classList: {contains: () => false}},
     unsavedStatusIndicator: {textContent: ''},
     saCompetitionPanel: {closest: () => competitionVisible ? null : {}},
-    undoAttendanceBtn: {disabled:true}
+    undoAttendanceBtn: {disabled:true},
+    markNoAbsenceBtn: {disabled:false,innerHTML:''},
+    activePeriodText: {textContent:'الحصة الأولى'},
+    attendanceSaveState: {dataset:{saveState:'pending'}}
   };
   const ctx = {
     selectedClass: '9/1', activeUser: {name: 'Synthetic Teacher'}, db: {students: {'9/1': ['Synthetic Student']}, attendance: existing ? {[key]: existing} : {}},
     currentAttendanceRecord: {...records}, dirtySets: {attendance: new Set(pending ? [key] : [])},
-    attendanceDirty: dirty, attendanceUndoStack: [], localOnlySession: localOnly, navigator: {onLine: online},
+    attendanceDirty: dirty, attendanceUndoStack: [], attendanceNoAbsenceInProgress:false, localOnlySession: localOnly, navigator: {onLine: online},
     cloudDataLoadState: 'ready', cloudWritesBlockedByManifestFailure: false, cloudSaveInProgress: false,
     document: {visibilityState:"visible",getElementById: id => nodes[id],querySelector:()=>null}, CSS:{escape:s=>s}, updateLiveStats(){}, window: {refreshSchoolDayPulse: () => calls.pulse++},
     showToast() {}, console, getOmanLocalDate: () => '2026-12-29',
@@ -354,9 +357,9 @@ test('excused selection follows the existing mark and save contract', async () =
 });
 test('excused has an independent count, blue style and a single six-column mobile row', () => {
   assert.match(source,/id="statExcused"/);
-  assert.match(source,/key: 'excused', label: 'مستأذن 🟦', cls: 'bg-sky-600/);
-  assert.match(source,/attendance-status-actions\{display:grid;grid-template-columns:repeat\(6,minmax\(0,1fr\)\)/);
-  assert.match(source,/else if \(v === 'excused'\) x\+\+/);
+  assert.match(source,/key: 'excused', label: 'مستأذن'/);
+  assert.match(source,/\.att-status-row\s*\{\s*display:\s*grid;\s*grid-template-columns:\s*repeat\(6,minmax\(0,1fr\)\)/);
+  assert.match(source,/else if \(status === 'excused'\) excused\+\+/);
 });
 test('excused is excluded from administrative discipline alerts and notice types', () => {
   const alerts=source.slice(source.indexOf('function generateSmartAlerts()'),source.indexOf('/* ============ Duty Module'));
@@ -364,15 +367,96 @@ test('excused is excluded from administrative discipline alerts and notice types
   assert.match(source,/{title:"سجلات الحضور",items:\["absent","late","escape","outside"\]}/);
 });
 
-test('one shared mark style keeps every existing selected and inactive button color identical', () => {
+test('six attendance marks keep their data keys and rely on accessible light/dark CSS tokens', () => {
   const {ctx}=fixture();
-  for (const [key,color] of Object.entries({
-    present:'bg-emerald-600',absent:'bg-black',late:'bg-orange-500',
-    escape:'bg-red-600',outside:'bg-purple-600',excused:'bg-sky-600'
-  })) {
-    assert.ok(ctx.attendanceStatusButtonClass(key,key).includes(color));
-    const inactive=ctx.attendanceStatusButtonClass(key,'unselected');
-    assert.ok(inactive.includes('bg-white dark:bg-slate-800'));
-    assert.equal(inactive.includes(color),false);
+  for (const key of ['present','absent','late','escape','outside','excused']) {
+    assert.ok(ctx.attendanceStatusButtonClass(key,key).includes('is-active'));
+    assert.ok(ctx.attendanceStatusButtonClass(key,'unselected').includes('is-inactive'));
   }
+  const marks=source.slice(source.indexOf('const ATTENDANCE_MARKS = Object.freeze'),source.indexOf('function attendanceStatusButtonClass'));
+  for (const key of ['present','absent','late','escape','outside','excused']) assert.ok(marks.includes("key: '"+key+"'"));
+  const css=source.slice(source.indexOf('<style id="attendance-entry-redesign">'),source.indexOf('</style>',source.indexOf('<style id="attendance-entry-redesign">')));
+  assert.match(css,/data-status="outside"[^}]*--status-active-bg:#B88A33/);
+  assert.doesNotMatch(css,/purple/i);
+  assert.match(css,/\.dark #attendanceView \.att-status-btn\[data-status="present"\]/);
+  assert.match(css,/grid-template-columns: repeat\(6,minmax\(0,1fr\)\)/);
+});
+test('no-absence action marks the roster present and immediately runs the canonical cloud save', async () => {
+  const f=fixture({records:{'Synthetic Student':'absent'}});
+  f.ctx.db.students['9/1'].push('Synthetic Student Two');
+  f.ctx.currentAttendanceRecord['Synthetic Student Two']='late';
+  const messages=[];
+  f.ctx.showToast=(message,type)=>messages.push({message,type});
+  const helperStart=source.indexOf('async function markNoAbsenceForCurrentLesson()');
+  const helperEnd=source.indexOf('async function saveAttendanceSession(options',helperStart);
+  assert.ok(helperStart>=0 && helperEnd>helperStart);
+  vm.runInContext(source.slice(helperStart,helperEnd),f.ctx);
+  assert.equal(await f.ctx.markNoAbsenceForCurrentLesson(),true);
+  assert.equal(f.calls.cloud,1);
+  assert.deepEqual({...f.ctx.currentAttendanceRecord},{'Synthetic Student':'present','Synthetic Student Two':'present'});
+  assert.equal(f.ctx.db.attendance[key].records['Synthetic Student Two'],'present');
+  assert.equal(f.ctx.dirtySets.attendance.has(key),true);
+  assert.equal(f.nodes.markNoAbsenceBtn.disabled,false);
+  assert.ok(messages.some(x=>x.message==='تم الحفظ مباشرة: لا غائب في الحصة الأولى ✓' && x.type==='success'));
+});
+test('a new no-absence lesson is created even when all students already default to present', async () => {
+  const f=fixture();
+  const messages=[];
+  f.ctx.showToast=(message,type)=>messages.push({message,type});
+  const helperStart=source.indexOf('async function markNoAbsenceForCurrentLesson()');
+  const helperEnd=source.indexOf('async function saveAttendanceSession(options',helperStart);
+  assert.ok(helperStart>=0 && helperEnd>helperStart);
+  vm.runInContext(source.slice(helperStart,helperEnd),f.ctx);
+  assert.equal(await f.ctx.markNoAbsenceForCurrentLesson(),true);
+  assert.deepEqual({...f.ctx.db.attendance[key].records},{});
+  assert.equal(f.ctx.db.attendance[key].teacher,'Synthetic Teacher');
+  assert.equal(f.ctx.db.attendance[key].period,1);
+  assert.equal(f.calls.cloud,1);
+  assert.equal(f.ctx.dirtySets.attendance.has(key),true);
+  assert.ok(messages.some(x=>x.message==='تم الحفظ مباشرة: لا غائب في الحصة الأولى ✓' && x.type==='success'));
+});
+test('a saved empty-record lesson remains a no-absence row in the comprehensive report, print and CSV', () => {
+  const reportModule = readFileSync(new URL('../admin-comprehensive-absence-report-data.js', import.meta.url), 'utf8');
+  const reportWindow = {};
+  vm.runInNewContext(reportModule, { window: reportWindow });
+  const reportIndex = reportWindow.AdminAttendanceReportData.buildIndex([{
+    record_key: key,
+    date_str: '2026-12-29',
+    class_name: '9/1',
+    period: 1,
+    teacher_name: 'Synthetic Teacher',
+    records: {},
+    updated_at: '2026-12-29T10:00:00.000Z'
+  }], [], '2026-12-29', '2026-12-29');
+  assert.ok(reportIndex[key]);
+  assert.equal(Object.keys(reportIndex[key].records).length, 0);
+  const previewStart = source.indexOf('function renderReportsSection()');
+  const printStart = source.indexOf('function printHorizontalReport()');
+  const csvStart = source.indexOf('function exportAttendanceExcel()');
+  assert.ok(previewStart >= 0 && printStart > previewStart && csvStart > printStart);
+  assert.match(source.slice(previewStart, printStart), /if\(!hasAbsent\)body\.innerHTML=.*لا غائب/);
+  assert.match(source.slice(printStart, csvStart), /if\(!hasAbsent\)printHTML=.*لا غائب/);
+  assert.match(source.slice(csvStart), /escapeCsvField\('لا غائب'\)/);
+});
+test('a later absent mark updates the same saved lesson key through the existing save handler', async () => {
+  const existing={teacher:'Synthetic Teacher',className:'9/1',period:1,records:{'Synthetic Student':'present'},timestamp:'2026-12-29T09:00:00Z'};
+  const f=fixture({existing,records:{'Synthetic Student':'present'}});
+  f.ctx.setStudentStatus('Synthetic Student','absent');
+  assert.equal(await f.run(),true);
+  assert.deepEqual(Object.keys(f.ctx.db.attendance),[key]);
+  assert.equal(f.ctx.db.attendance[key].records['Synthetic Student'],'absent');
+  assert.equal(f.calls.cloud,1);
+  assert.equal(f.ctx.dirtySets.attendance.has(key),true);
+});
+test('attendance entry UI retains the internal period selector and keeps period selection screen code untouched', () => {
+  const view=source.slice(source.indexOf('<div id="attendanceView"'),source.indexOf('<div id="behaviorClassesView"'));
+  assert.match(view,/id="sessionPeriodSelect" class="hidden"/);
+  assert.match(view,/onclick="reselectAttendancePeriod\(\)"/);
+  assert.match(view,/onclick="backToClasses\(\)"/);
+  assert.match(view,/id="liveStatsBar" class="att-stats-grid"/);
+  assert.match(view,/id="attendanceFilterBar"/);
+  assert.match(view,/id="attendanceSearchClear"/);
+  assert.match(view,/id="markNoAbsenceBtn"/);
+  assert.doesNotMatch(view,/زر الألوان|مرصودة \(\d+ ملاحظة\)|student-name-badge|#04/);
+  assert.match(source,/function renderPeriodButtons\(\) \{[\s\S]*?for \(let i = 1; i <= 8; i\+\+\)/);
 });
