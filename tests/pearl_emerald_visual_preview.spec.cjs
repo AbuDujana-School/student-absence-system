@@ -1377,7 +1377,20 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
       activeUser: activeUser?.name || null,
       loginVisible: !document.getElementById("loginView").classList.contains("hidden"),
       confirmModal: document.getElementById("customConfirmModal")?.className || "missing",
-      sessionClass: document.getElementById("behaviorSessionView").className
+      sessionClass: document.getElementById("behaviorSessionView").className,
+      ancestors: (() => {
+        const rows = [];
+        let node = document.getElementById("behaviorSessionView");
+        while (node) {
+          const style = getComputedStyle(node);
+          rows.push({
+            tag: node.tagName, id: node.id, className: typeof node.className === "string" ? node.className : "",
+            display: style.display, visibility: style.visibility, hidden: node.classList?.contains("hidden") || false
+          });
+          node = node.parentElement;
+        }
+        return rows;
+      })()
     }))));
     await expect(page.locator("#behaviorSessionView")).toBeVisible();
     await expect(page.locator("#behaviorPeriodSelect")).toHaveValue("2");
