@@ -227,11 +227,16 @@ test('the original Omani heritage artwork and approved school identity are used 
 
   assert.ok(login.includes('Code_Generated_Image.webp?v=20270101-login-original-background-2'));
   assert.ok(login.includes('class="login-bg-img"'));
-  assert.ok(login.includes('سلطنة عمان وزارة التعليم'));
-  assert.ok(login.includes('مدرسة أبو دجانة الأنصاري للبنين (9–12)'));
+  assert.ok(login.includes('سلطنة عُمان'));
+  assert.ok(login.includes('وزارة التعليم'));
+  assert.ok(login.includes('مدرسة أبو دجانة الأنصاري للبنين'));
+  assert.ok(login.includes('الصفوف (9 - 12)'));
   assert.ok(login.includes('src="./icons/icon-192.png"'));
   assert.ok(login.includes('العلمُ بَناءٌ، والأخلاقُ أساسُه'));
   assert.ok(login.includes('بالإخلاص نرتقي، وبالعلم نبني المستقبل'));
+  assert.ok(login.includes('أدخل الرقم السري هنا'));
+  assert.equal(login.includes('class="login-pin-label"'), false);
+  assert.equal(login.includes('تم تسجيل الدخول بنجاح'), false);
   assert.equal(html.includes('1796025364571.jpeg'), false, 'index.html must not reference the retired JPEG');
   assert.equal(existsSync(new URL('../assets/1796025364571.jpeg', import.meta.url)), false, 'the retired JPEG must be removed from the repository');
 
@@ -278,11 +283,11 @@ test('Omani login layout remains full-screen, RTL and scroll-safe at compact siz
   assert.ok(style.includes('.login-bg-img{position:fixed!important'));
   assert.ok(style.includes('object-fit:cover!important'));
   assert.ok(style.includes('.login-content{position:relative!important'));
-  assert.ok(style.includes('.login-form{position:relative!important'));
+  assert.ok(style.includes('.login-form-box{position:relative!important'));
   assert.ok(style.includes('overflow-y:auto!important'));
-  assert.ok(style.includes('max-height:680px'));
-  assert.ok(style.includes('max-width:360px'));
-  assert.ok(style.includes('height:50px!important'));
+  assert.ok(style.includes('max-height:700px'));
+  assert.ok(style.includes('max-width:318px!important'));
+  assert.ok(style.includes('height:52px!important'));
   assert.ok(html.includes('href="./assets/Code_Generated_Image.webp?v=20270101-login-original-background-2"'));
   assert.ok(html.includes('href="./icons/icon-192.png"'));
 });
@@ -299,7 +304,7 @@ test('PIN field keeps the existing keyboard listeners and the redesigned form st
   const styleStart = html.indexOf('<style id="oman-heritage-login-v1">');
   const styleEnd = html.indexOf('</style>', styleStart);
   const style = html.slice(styleStart, styleEnd);
-  assert.ok(style.includes('.login-form{position:relative!important'));
+  assert.ok(style.includes('.login-form-box{position:relative!important'));
   assert.ok(!style.includes('.login-form{position:absolute'));
 });
 
