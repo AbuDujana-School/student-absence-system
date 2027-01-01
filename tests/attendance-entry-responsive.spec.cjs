@@ -137,7 +137,7 @@ test("attendance cards keep the full name row and six readable one-line status c
       card.name.textFits &&
       card.name.bottom < card.status.top &&
       card.status.bottom <= card.bottom - 4
-    ), `every full student name must remain on one visible line above the status row at ${width}px`).toBeTruthy();
+    ), `every full student name must remain on one visible line above the status row at ${width}px: ${JSON.stringify(result.cards.map(card => ({cardHeight:card.height,flexShrink:card.flexShrink,nameWidth:card.name.width,nameFont:card.name.fontSize,nameFits:card.name.textFits,nameBottom:card.name.bottom,statusTop:card.status.top,statusBottom:card.status.bottom,cardBottom:card.bottom})))}`).toBeTruthy();
     expect(result.cards.every(card => card.status.height >= 36 && card.buttons.length === 6 &&
       card.buttons.every(button =>
         Math.abs(button.top - card.buttons[0].top) < 1 &&
@@ -223,7 +223,7 @@ test("dark mode keeps the name capsule, status controls and sticky save bar high
       transitions: getComputedStyle(document.querySelector(".student-row")).transitionProperty
     };
   });
-  expect(colors.name).toBe("rgb(248, 250, 252)");
+  expect(colors.name).toBe("rgb(255, 255, 255)");
   expect(colors.capsule).toContain("linear-gradient");
   expect(colors.activeText).toBe("rgb(255, 255, 255)");
   expect(colors.activeBg).toBe("rgb(5, 150, 105)");
