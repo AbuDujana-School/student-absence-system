@@ -894,6 +894,10 @@ jobs:
         run: deno check supabase/functions/student-affairs/app_data_gateway_write.ts
       - name: Run authenticated app data write gateway tests
         run: deno test supabase/functions/student-affairs/app_data_gateway_write_test.ts
+      - name: Type-check authenticated duty report writer
+        run: deno check supabase/functions/student-affairs/secure_school_writes.ts
+      - name: Run authenticated duty report writer tests
+        run: deno test supabase/functions/student-affairs/secure_school_writes_test.ts
       - name: Verify deployed preview gateway rejects missing and unknown app sessions
         if: github.ref == 'refs/heads/test/app-data-gateway-handler-20261119' || github.ref == 'refs/heads/fix/integrated-school-sync-hardening-final-20261120' || (github.event_name == 'pull_request' && (github.event.pull_request.head.ref == 'test/app-data-gateway-handler-20261119' || github.event.pull_request.head.ref == 'fix/integrated-school-sync-hardening-final-20261120'))
         env:
@@ -1282,3 +1286,80 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261203110000_secure_public_school_data_writes.sql
       - name: Verify read access, denied browser writes, service-role access, and row preservation
         run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/public_school_data_write_lockdown.sql
+
+  public-school-credential-lockdown-integration:
+    runs-on: ubuntu-24.04
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: public_school_credential_lockdown_test
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Start isolated PostgreSQL 16
+        run: |
+          sudo service postgresql start
+          sudo -u postgres env -u PGHOST -u PGPORT -u PGUSER -u PGPASSWORD -u PGDATABASE psql -v ON_ERROR_STOP=1 -c "ALTER USER postgres WITH PASSWORD 'postgres';"
+          sudo -u postgres env -u PGHOST -u PGPORT -u PGUSER -u PGPASSWORD -u PGDATABASE createdb public_school_credential_lockdown_test
+          pg_isready -h 127.0.0.1 -p 5432 -U postgres -d public_school_credential_lockdown_test
+      - name: Prepare isolated credential and duty tables with intentionally broad browser grants
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE anon NOLOGIN;
+          CREATE ROLE authenticated NOLOGIN;
+          CREATE ROLE service_role NOLOGIN BYPASSRLS;
+          CREATE TABLE public.teachers (
+            name text PRIMARY KEY,
+            role text NOT NULL,
+            pin_hash text,
+            pin_salt text,
+            must_change_pin boolean NOT NULL DEFAULT false,
+            permissions jsonb NOT NULL DEFAULT '{}'::jsonb
+          );
+          CREATE TABLE public.school_settings (
+            key text PRIMARY KEY,
+            value jsonb NOT NULL
+          );
+          CREATE TABLE public.duty_reports (
+            id text PRIMARY KEY,
+            reported_by text NOT NULL,
+            status text NOT NULL
+          );
+          CREATE TABLE public.app_sessions (
+            token_hash text PRIMARY KEY,
+            principal_type text NOT NULL,
+            principal_name text NOT NULL,
+            expires_at timestamptz NOT NULL
+          );
+          CREATE TABLE public.student_affairs_sessions (
+            token_hash text PRIMARY KEY,
+            principal_type text NOT NULL,
+            principal_name text NOT NULL,
+            expires_at timestamptz NOT NULL
+          );
+          ALTER TABLE public.teachers ENABLE ROW LEVEL SECURITY;
+          ALTER TABLE public.school_settings ENABLE ROW LEVEL SECURITY;
+          ALTER TABLE public.duty_reports ENABLE ROW LEVEL SECURITY;
+          GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+          GRANT SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER
+            ON public.teachers, public.school_settings, public.duty_reports
+            TO anon, authenticated;
+          GRANT ALL PRIVILEGES
+            ON public.teachers, public.school_settings, public.duty_reports
+            TO service_role;
+          CREATE POLICY public_all_teachers ON public.teachers FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
+          CREATE POLICY public_all_settings ON public.school_settings FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
+          CREATE POLICY "Enable all for duty_reports" ON public.duty_reports FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
+          INSERT INTO public.teachers(name,role,pin_hash,pin_salt,must_change_pin,permissions) VALUES
+            ('qa-security-preservation','teacher',repeat('a',64),repeat('b',32),false,'{}'::jsonb),
+            ('Forced Teacher','teacher',repeat('c',64),repeat('d',32),true,'{"mustChangePin":true}'::jsonb);
+          INSERT INTO public.school_settings(key,value)
+            VALUES ('admin_pin',jsonb_build_object('hash',repeat('c',64),'salt',repeat('d',32)));
+          INSERT INTO public.duty_reports(id,reported_by,status)
+            VALUES ('qa-security-preservation','QA Reporter','pending');
+          SQL
+      - name: Apply browser credential-table lockdown migration to disposable PostgreSQL only
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101090000_lock_public_school_credential_tables.sql
+      - name: Verify browser revocation, service-role access, PIN rotation scope, session expiry and row preservation
+        run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/secure_school_table_access.sql
