@@ -168,7 +168,7 @@ assert.ok(officialPrintCenter.includes('سيبدأ الآن فحص التعدي�
   officialPrintCenter.includes('تم حفظ نسخة التعديل في المسودة للمراجعة') &&
   !officialPrintCenter.includes('سيُحفظ هذا التعديل في التوزيع الرسمي'),
   'The daily signature preview must not promise an official save before validation and must clearly distinguish rejected drafts from confirmed approvals.');
-assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v438'") &&
+assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v439'") &&
   sw.includes(officialPrintCenterScriptHref) &&
   html.includes('src="' + officialPrintCenterScriptHref + '"'),
   'The new approval-diagnostics asset must be versioned consistently in HTML and the Service Worker.');
