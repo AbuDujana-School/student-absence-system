@@ -11548,8 +11548,19 @@ async function isPinTaken(pin, excludeName = null) {
   return false;
 }
 async function generateUniquePin() {
-  for (let i = 0; i < 200; i++) { const pin = String(Math.floor(1000 + Math.random() * 9000)); if (!await isPinTaken(pin)) return pin; }
-  throw new Error('تعذر توليد رمز فريد');
+  // Generate uniformly over the existing 4-digit PIN range using Web Crypto.
+  // Rejection sampling avoids modulo bias; the server independently checks
+  // uniqueness before it persists the verifier.
+  const range = 9000;
+  const limit = Math.floor(0x100000000 / range) * range;
+  for (let i = 0; i < 200; i++) {
+    const sample = new Uint32Array(1);
+    crypto.getRandomValues(sample);
+    if (sample[0] >= limit) continue;
+    const pin = String(1000 + (sample[0] % range));
+    if (!await isPinTaken(pin)) return pin;
+  }
+  throw new Error('تعذر توليد رمز فريد بأمان؛ لم يتغير أي حساب.');
 }
 
 function logoutUser() {
