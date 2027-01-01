@@ -24,7 +24,7 @@ const APP_SHELL = [
 ];
 const STARTUP_ASSETS = [
   './pearl-emerald-royale.css?v=20261220-dashboard-palette-2',
-  './assets/1796025364571.jpeg',
+  './assets/login-bg-omani.webp?v=20270101-login-oman-heritage-1',
   './logo.png'
 ];
 // Standalone Exam Control assets must be available offline, including rules, views, cloud session management and synchronization.
