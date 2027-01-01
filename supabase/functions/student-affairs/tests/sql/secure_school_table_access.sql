@@ -49,24 +49,24 @@ BEGIN
     RAISE EXCEPTION 'Duty report fixture changed';
   END IF;
 
-  IF has_function_privilege('anon','public.admin_rotate_general_admin_pin(text,text)','EXECUTE')
-    OR has_function_privilege('authenticated','public.admin_rotate_general_admin_pin(text,text)','EXECUTE')
-    OR has_function_privilege('anon','public.app_rotate_own_teacher_pin(text,text,text)','EXECUTE')
-    OR has_function_privilege('authenticated','public.app_rotate_own_teacher_pin(text,text,text)','EXECUTE') THEN
+  IF has_function_privilege('anon','public.admin_rotate_general_admin_pin(text,text,text,text)','EXECUTE')
+    OR has_function_privilege('authenticated','public.admin_rotate_general_admin_pin(text,text,text,text)','EXECUTE')
+    OR has_function_privilege('anon','public.app_rotate_own_teacher_pin(text,text,text,text,text,boolean)','EXECUTE')
+    OR has_function_privilege('authenticated','public.app_rotate_own_teacher_pin(text,text,text,text,text,boolean)','EXECUTE') THEN
     RAISE EXCEPTION 'Browser roles can execute a PIN rotation function';
   END IF;
   IF EXISTS (
     SELECT 1 FROM pg_proc p
     CROSS JOIN LATERAL aclexplode(COALESCE(p.proacl,acldefault('f',p.proowner))) acl
     WHERE p.oid IN (
-      'public.admin_rotate_general_admin_pin(text,text)'::regprocedure,
-      'public.app_rotate_own_teacher_pin(text,text,text)'::regprocedure
+      'public.admin_rotate_general_admin_pin(text,text,text,text)'::regprocedure,
+      'public.app_rotate_own_teacher_pin(text,text,text,text,text,boolean)'::regprocedure
     ) AND acl.grantee=0 AND acl.privilege_type='EXECUTE'
   ) THEN
     RAISE EXCEPTION 'PUBLIC can execute a PIN rotation function';
   END IF;
-  IF NOT has_function_privilege('service_role','public.admin_rotate_general_admin_pin(text,text)','EXECUTE')
-    OR NOT has_function_privilege('service_role','public.app_rotate_own_teacher_pin(text,text,text)','EXECUTE') THEN
+  IF NOT has_function_privilege('service_role','public.admin_rotate_general_admin_pin(text,text,text,text)','EXECUTE')
+    OR NOT has_function_privilege('service_role','public.app_rotate_own_teacher_pin(text,text,text,text,text,boolean)','EXECUTE') THEN
     RAISE EXCEPTION 'service_role cannot execute the PIN rotation functions';
   END IF;
 END $qa_school_access$;
@@ -131,7 +131,7 @@ INSERT INTO public.student_affairs_sessions(token_hash,principal_type,principal_
   (repeat('6',64),'teacher','qa-security-preservation',now()+interval '1 hour');
 
 SET ROLE service_role;
-SELECT public.admin_rotate_general_admin_pin(repeat('e',64),repeat('f',32));
+SELECT public.admin_rotate_general_admin_pin(repeat('c',64),repeat('d',32),repeat('e',64),repeat('f',32));
 RESET ROLE;
 
 DO $$
@@ -158,7 +158,7 @@ BEGIN
 END $$;
 
 SET ROLE service_role;
-SELECT public.app_rotate_own_teacher_pin('Forced Teacher',repeat('a',64),repeat('b',32));
+SELECT public.app_rotate_own_teacher_pin('Forced Teacher',repeat('1',64),repeat('2',32),repeat('a',64),repeat('b',32),true);
 RESET ROLE;
 
 DO $$

@@ -1,0 +1,74 @@
+name: Student Affairs PIN rotation CAS tests
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/student-affairs-pin-cas.yml"
+      - "supabase/functions/student-affairs/index.ts"
+      - "supabase/migrations/20270101090000_prepare_secure_school_write_rpcs.sql"
+      - "tests/student_affairs_pin_rotation_cas.test.mjs"
+      - "tests/sql/student_affairs_pin_rotation_cas_setup.sql"
+      - "tests/sql/student_affairs_pin_rotation_cas_assertions.sql"
+  push:
+    branches:
+      - main
+      - security/student-affairs-pin-cas-20270101
+    paths:
+      - ".github/workflows/student-affairs-pin-cas.yml"
+      - "supabase/functions/student-affairs/index.ts"
+      - "supabase/migrations/20270101090000_prepare_secure_school_write_rpcs.sql"
+      - "tests/student_affairs_pin_rotation_cas.test.mjs"
+      - "tests/sql/student_affairs_pin_rotation_cas_setup.sql"
+      - "tests/sql/student_affairs_pin_rotation_cas_assertions.sql"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: student-affairs-pin-cas-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pin-rotation-cas:
+    name: Verify PIN rotation compare-and-swap guards
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: pin_cas_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d pin_cas_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: pin_cas_test
+    steps:
+      - name: Check out tested commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Set up Node.js 22
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+      - name: Verify administrator and teacher PIN compare-and-swap source contract
+        run: node --test tests/student_affairs_pin_rotation_cas.test.mjs
+      - name: Prepare disposable production-shaped PostgreSQL schema
+        run: psql -v ON_ERROR_STOP=1 -f tests/sql/student_affairs_pin_rotation_cas_setup.sql
+      - name: Apply the PIN RPC migration to isolated PostgreSQL 17
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101090000_prepare_secure_school_write_rpcs.sql
+      - name: Verify compare-and-swap conflicts, grants, and scoped session revocation
+        run: psql -v ON_ERROR_STOP=1 -f tests/sql/student_affairs_pin_rotation_cas_assertions.sql

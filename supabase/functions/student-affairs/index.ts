@@ -1320,9 +1320,12 @@ async function handle(req: Request) {
         }
         return reply(409, { error: "يوجد رمز مدير معتمد بالفعل. استخدم إجراء تغيير الرمز المخصص." });
       }
-      const { error: saveError } = await db.from("school_settings").upsert({
+      const { error: saveError } = await db.from("school_settings").insert({
         key: "admin_pin", value: { hash, salt },
-      }, { onConflict: "key" });
+      });
+      if (saveError?.code === "23505") {
+        return reply(409, { error: "تم إنشاء سجل رمز المدير في جلسة أخرى؛ أعد تحميل التطبيق." });
+      }
       if (saveError) throw saveError;
       return reply(200, { ok: true, restored: true });
     } catch (error) {
@@ -1371,8 +1374,12 @@ async function handle(req: Request) {
       const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
       const hash = await pbkdf2(legacyPeppers.pbkdf2 + ":" + salt + ":" + newPin, salt, PIN_ITERATIONS);
       const { data: result, error: rotateError } = await db.rpc("admin_rotate_general_admin_pin", {
+        p_expected_hash: record.hash, p_expected_salt: record.salt,
         p_hash: hash, p_salt: salt,
       });
+      if (rotateError?.code === "40001") {
+        return reply(409, { error: "تغير سجل رمز المدير أثناء العملية؛ أعد التحقق وحاول مجدداً." });
+      }
       if (rotateError || result?.ok !== true) throw new Error(rotateError?.message || "Administrator PIN rotation was not confirmed");
       return reply(200, { ok: true, admin_pin: { hash, salt }, sessions_revoked: true });
     } catch (error) {
@@ -1414,8 +1421,12 @@ async function handle(req: Request) {
       const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
       const hash = await pbkdf2(legacyPeppers.pbkdf2 + ":" + salt + ":" + newPin, salt, PIN_ITERATIONS);
       const { data: result, error: rotateError } = await db.rpc("admin_rotate_general_admin_pin", {
+        p_expected_hash: record.hash, p_expected_salt: record.salt,
         p_hash: hash, p_salt: salt,
       });
+      if (rotateError?.code === "40001") {
+        return reply(409, { error: "تغير سجل رمز المدير أثناء العملية؛ أعد التحقق وحاول مجدداً." });
+      }
       if (rotateError || result?.ok !== true) throw new Error(rotateError?.message || "Default PIN rotation was not confirmed");
       return reply(200, { ok: true, admin_pin: { hash, salt }, sessions_revoked: true });
     } catch (error) {
@@ -1464,8 +1475,16 @@ async function handle(req: Request) {
       const pinSalt = hex(crypto.getRandomValues(new Uint8Array(16)));
       const pinHash = await pbkdf2(legacyPeppers.pbkdf2 + ":" + pinSalt + ":" + newPin, pinSalt, PIN_ITERATIONS);
       const { data: result, error: rotateError } = await db.rpc("app_rotate_own_teacher_pin", {
-        p_principal_name: session.principal.name, p_hash: pinHash, p_salt: pinSalt,
+        p_principal_name: session.principal.name,
+        p_expected_hash: teacher.pin_hash,
+        p_expected_salt: teacher.pin_salt,
+        p_hash: pinHash,
+        p_salt: pinSalt,
+        p_require_must_change: false,
       });
+      if (rotateError?.code === "40001") {
+        return reply(409, { error: "تغير رمز المعلم أو حالته أثناء العملية؛ أعد التحقق وحاول مجدداً." });
+      }
       if (rotateError || result?.ok !== true) throw new Error(rotateError?.message || "Teacher PIN update was not confirmed");
       return reply(200, { ok: true, pin: { hash: pinHash, salt: pinSalt }, sessions_revoked: true });
     } catch (error) {
@@ -1484,6 +1503,18 @@ async function handle(req: Request) {
       if (!principal || principal.type !== "teacher" || principal.mustChangePin !== true) {
         return reply(403, { error: "لا يوجد تغيير إجباري معلّق على هذا الحساب." });
       }
+      const { data: currentTeacher, error: currentTeacherError } = await db.from("teachers")
+        .select("pin_hash,pin_salt,must_change_pin,permissions")
+        .eq("name", session.principal.name)
+        .eq("role", "teacher")
+        .maybeSingle();
+      if (currentTeacherError) throw currentTeacherError;
+      if (!currentTeacher?.pin_hash || !currentTeacher?.pin_salt) {
+        return reply(409, { error: "سجل اعتماد المعلم غير مكتمل؛ لم يتم تغيير الرمز." });
+      }
+      if (currentTeacher.must_change_pin !== true && currentTeacher.permissions?.mustChangePin !== true) {
+        return reply(409, { error: "لم يعد تغيير الرمز الإجباري مطلوباً لهذا الحساب." });
+      }
       const newPin = body.new_pin;
       if (!validPin(newPin)) return reply(400, { error: "يجب أن يتكون رمز الدخول الجديد من 4 إلى 10 أرقام." });
       if (await isAppPinAlreadyAssigned(newPin)) {
@@ -1494,8 +1525,16 @@ async function handle(req: Request) {
       const pinSalt = hex(crypto.getRandomValues(new Uint8Array(16)));
       const pinHash = await pbkdf2(legacyPeppers.pbkdf2 + ":" + pinSalt + ":" + newPin, pinSalt, PIN_ITERATIONS);
       const { data: result, error: rotateError } = await db.rpc("app_rotate_own_teacher_pin", {
-        p_principal_name: session.principal.name, p_hash: pinHash, p_salt: pinSalt,
+        p_principal_name: session.principal.name,
+        p_expected_hash: currentTeacher.pin_hash,
+        p_expected_salt: currentTeacher.pin_salt,
+        p_hash: pinHash,
+        p_salt: pinSalt,
+        p_require_must_change: true,
       });
+      if (rotateError?.code === "40001") {
+        return reply(409, { error: "تغيرت حالة رمز المعلم أثناء العملية؛ حدّث الصفحة وحاول مجدداً." });
+      }
       if (rotateError || result?.ok !== true) throw new Error(rotateError?.message || "Teacher PIN rotation was not confirmed");
       return reply(200, { ok: true, pin: { hash: pinHash, salt: pinSalt }, sessions_revoked: true });
     } catch (error) {
