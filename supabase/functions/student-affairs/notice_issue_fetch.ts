@@ -30,26 +30,61 @@ export async function fetchNoticeRowsForRangeIfSmall(
   const classes = [...new Set(classNames.map((value) => String(value)).filter(Boolean))];
   if (!classes.length) return [];
 
-  const batch = await db.from(table)
+  const firstPage = await db.from(table)
     .select(NOTICE_COLUMNS, { count: "exact" })
     .in("class_name", classes)
     .gte("date_str", from)
     .lte("date_str", to)
-    .order("date_str", { ascending: true })
-    .order("class_name", { ascending: true })
     .order("record_key", { ascending: true })
-    .limit(NOTICE_CLASS_ROW_LIMIT);
+    .limit(NOTICE_PAGE_SIZE);
 
-  if (batch.error) throw new Error("تعذر قراءة سجلات المخالفات التاريخية.");
-  const rows: any[] = Array.isArray(batch.data) ? batch.data : [];
-  const hasExactCount = typeof batch.count === "number" && Number.isFinite(batch.count);
-  const total = hasExactCount ? Number(batch.count) : rows.length;
-  if (!hasExactCount || total > NOTICE_CLASS_ROW_LIMIT || rows.length !== total) return null;
+  if (firstPage.error) throw new Error("تعذر قراءة سجلات المخالفات التاريخية.");
+  if (typeof firstPage.count !== "number" || !Number.isFinite(firstPage.count) || firstPage.count < 0) return null;
+  const total = Number(firstPage.count);
+  if (total > NOTICE_CLASS_ROW_LIMIT) return null;
 
+  const rows: any[] = [], seenKeys = new Set<string>();
+  let cursor: string | null = null;
+  const appendPage = (page: any[]): boolean => {
+    for (const row of page) {
+      const className = String(row.class_name || "");
+      if (!classes.includes(className)) throw new Error("وصل سجل من صف خارج النطاق المصرح به.");
+      const key = String(row.record_key || "");
+      if (!key || seenKeys.has(key)) return false;
+      seenKeys.add(key);
+      rows.push(row);
+    }
+    if (page.length) cursor = String(page[page.length - 1].record_key);
+    return true;
+  };
+
+  const firstRows: any[] = Array.isArray(firstPage.data) ? firstPage.data : [];
+  if (!appendPage(firstRows) || rows.length > total) return null;
+  while (rows.length < total) {
+    const previousCursor = cursor;
+    if (!previousCursor) return null;
+    const nextPage = await db.from(table)
+      .select(NOTICE_COLUMNS)
+      .in("class_name", classes)
+      .gte("date_str", from)
+      .lte("date_str", to)
+      .gt("record_key", previousCursor)
+      .order("record_key", { ascending: true })
+      .limit(NOTICE_PAGE_SIZE);
+    if (nextPage.error) throw new Error("تعذر قراءة صفحات سجلات المخالفات التاريخية.");
+    const nextRows: any[] = Array.isArray(nextPage.data) ? nextPage.data : [];
+    if (!nextRows.length || !appendPage(nextRows) || rows.length > total || cursor === previousCursor) return null;
+  }
+  if (rows.length !== total) return null;
+
+  rows.sort((a, b) =>
+    String(a.date_str || "").localeCompare(String(b.date_str || "")) ||
+    String(a.class_name || "").localeCompare(String(b.class_name || "")) ||
+    String(a.record_key || "").localeCompare(String(b.record_key || ""))
+  );
   const counts = new Map<string, { yearText: string; count: number }>();
   for (const row of rows) {
     const className = String(row.class_name || "");
-    if (!classes.includes(className)) throw new Error("وصل سجل من صف خارج النطاق المصرح به.");
     const yearText = String(row.date_str || "").slice(0, 4);
     const key = className + String.fromCharCode(31) + yearText;
     const current = counts.get(key) || { yearText, count: 0 };
