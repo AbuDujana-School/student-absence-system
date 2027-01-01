@@ -20,6 +20,15 @@ function fixture(options: {
       from(table: string) {
         calls.push(["from", table]);
         return {
+          async select(columns: string) {
+            calls.push(["select", table, columns]);
+            return {
+              async in(column: string, values: string[]) {
+                calls.push(["in", table, column, values]);
+                return { data: [], error: options.dbError ?? null };
+              },
+            };
+          },
           async upsert(rows: unknown, config: unknown) {
             calls.push(["upsert", rows, config]);
             return { error: options.dbError ?? null };
@@ -161,19 +170,24 @@ Deno.test("teacher cannot use the administrator-only settings writer", async () 
   assertEquals(calls.length, 0);
 });
 
-Deno.test("PIN hashes, salts, admin PIN settings, unknown columns, deletes and duty reports never use the generic writer", async () => {
+Deno.test("PIN hashes, salts, admin PIN settings and unknown columns never enter the generic writer; duty reports use the scoped route", async () => {
   const { deps, calls } = fixture({ principal: admin, session: { principal: { type: "admin", name: admin.name } } });
   const credential = await request({ table: "teachers", rows: [{ name: "Teacher B", pin_hash: "secret", pin_salt: "salt" }] }, deps);
   const adminPin = await request({ table: "school_settings", rows: [{ key: "admin_pin", value: { hash: "secret", salt: "salt" } }] }, deps);
   const unknown = await request({ table: "students", rows: [{ class_name: "5/1", student_name: "Student A", is_admin: true }] }, deps);
   const deleteLike = await request({ table: "attendance", operation: "delete", rows: [{ record_key: "r1", class_name: "5/1", teacher_name: "Teacher A" }] }, deps);
-  const duty = await request({ table: "duty_reports", rows: [{ id: "d1", reported_by: "Teacher A" }] }, deps);
+  const duty = await request({ table: "duty_reports", rows: [{
+    id: "d1", date_str: "2026-12-20", period: "1", class_name: "5/1",
+    reported_by: admin.name, status: "pending"
+  }] }, deps);
   assertEquals(credential.status, 403);
   assertEquals(adminPin.status, 400);
   assertEquals(unknown.status, 400);
   assertEquals(deleteLike.status, 400);
-  assertEquals(duty.status, 403);
-  assert(calls.every(([kind]) => kind === "from" || kind === "upsert"));
+  assertEquals(duty.status, 200);
+  const dutySave = calls.find(([kind, table]) => kind === "upsert" && table === "duty_reports");
+  assert(dutySave);
+  assertEquals(dutySave[2], { onConflict: "id", ignoreDuplicates: true });
 });
 
 Deno.test("database failure returns a safe error without claiming success", async () => {
