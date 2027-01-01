@@ -2,6 +2,7 @@
 export type NoticeSourceTable = "attendance" | "behaviors";
 
 const NOTICE_CLASS_ROW_LIMIT = 5000;
+const NOTICE_PAGE_SIZE = 1000;
 const NOTICE_COLUMNS = "record_key,date_str,class_name,period,records";
 
 function limitError(year: number): Error {
@@ -113,20 +114,59 @@ export async function fetchNoticeRowsForClasses(
     while (classCursor < classes.length) {
       const className = classes[classCursor++];
       try {
-        const result = await db.from(table)
-          .select(NOTICE_COLUMNS)
+        const firstPage = await db.from(table)
+          .select(NOTICE_COLUMNS, { count: "exact" })
           .eq("class_name", className)
           .gte("date_str", from)
           .lte("date_str", to)
-          .order("date_str", { ascending: true })
-          .limit(NOTICE_CLASS_ROW_LIMIT);
-        if (result.error) throw new Error("تعذر قراءة سجلات المخالفات التاريخية.");
-        const page: any[] = Array.isArray(result.data) ? result.data : [];
-        if (page.length >= NOTICE_CLASS_ROW_LIMIT) throw limitError(year);
-        for (const row of page) {
-          if (String(row.class_name || "") !== className) throw new Error("وصل سجل من صف خارج النطاق المصرح به.");
+          .order("record_key", { ascending: true })
+          .limit(NOTICE_PAGE_SIZE);
+        if (firstPage.error) throw new Error("تعذر قراءة سجلات المخالفات التاريخية.");
+        if (typeof firstPage.count !== "number" || !Number.isFinite(firstPage.count) || firstPage.count < 0) {
+          throw new Error("تعذر التحقق من العدد الكامل لسجلات المخالفات. لم نعتمد أي تنبيه.");
         }
-        rowsByClass.set(className, page);
+        const total = Number(firstPage.count);
+        if (total >= NOTICE_CLASS_ROW_LIMIT) throw limitError(year);
+        const collected: any[] = [], seenKeys = new Set<string>();
+        let cursor: string | null = null;
+        const appendPage = (rows: any[]) => {
+          for (const row of rows) {
+            if (String(row.class_name || "") !== className) throw new Error("وصل سجل من صف خارج النطاق المصرح به.");
+            const key = String(row.record_key || "");
+            if (!key || seenKeys.has(key)) throw new Error("تعذر التحقق من اكتمال صفحات سجلات المخالفات. لم نعتمد أي تنبيه.");
+            seenKeys.add(key);
+            collected.push(row);
+          }
+          if (rows.length) cursor = String(rows[rows.length - 1].record_key);
+        };
+        const initialRows: any[] = Array.isArray(firstPage.data) ? firstPage.data : [];
+        appendPage(initialRows);
+        if (collected.length > total) throw new Error("تجاوزت القراءة العدد الدقيق لسجلات المخالفات. لم نعتمد أي تنبيه.");
+        while (collected.length < total) {
+          const previousCursor = cursor;
+          if (!previousCursor) throw new Error("تعذر استكمال صفحات سجلات المخالفات. لم نعتمد أي تنبيه.");
+          const nextPage = await db.from(table)
+            .select(NOTICE_COLUMNS)
+            .eq("class_name", className)
+            .gte("date_str", from)
+            .lte("date_str", to)
+            .gt("record_key", previousCursor)
+            .order("record_key", { ascending: true })
+            .limit(NOTICE_PAGE_SIZE);
+          if (nextPage.error) throw new Error("تعذر قراءة صفحات سجلات المخالفات التاريخية.");
+          const nextRows: any[] = Array.isArray(nextPage.data) ? nextPage.data : [];
+          if (!nextRows.length) throw new Error("انتهت صفحات القراءة قبل العدد الدقيق لسجلات المخالفات. لم نعتمد أي تنبيه.");
+          appendPage(nextRows);
+          if (cursor === previousCursor || collected.length > total) {
+            throw new Error("تعذر التحقق من اكتمال صفحات سجلات المخالفات. لم نعتمد أي تنبيه.");
+          }
+        }
+        if (collected.length !== total) throw new Error("لا تتطابق صفحات القراءة مع العدد الدقيق لسجلات المخالفات.");
+        collected.sort((a, b) =>
+          String(a.date_str || "").localeCompare(String(b.date_str || "")) ||
+          String(a.record_key || "").localeCompare(String(b.record_key || ""))
+        );
+        rowsByClass.set(className, collected);
       } catch (error) {
         fallbackErrors.push(error instanceof Error ? error : new Error("تعذر قراءة السجلات."));
       }
