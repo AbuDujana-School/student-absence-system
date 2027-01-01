@@ -185,3 +185,35 @@ test("the final credential-table lockdown remains a distinct post-verification r
   assert.match(lockdownMigration, /REVOKE ALL PRIVILEGES ON TABLE public\.duty_reports FROM PUBLIC, anon, authenticated/i);
   assert.doesNotMatch(lockdownMigration, /DELETE\s+FROM\s+public\.(students|attendance|behaviors|duty_reports|classes)\b/i);
 });
+
+test("the final credential-table lockdown has no browser-side PostgREST fallback", () => {
+  const readSetStart = html.indexOf("const APP_DATA_GATEWAY_READ_TABLES = new Set(");
+  assert.ok(readSetStart >= 0, "Missing protected-table read gateway allowlist.");
+  const readSetEnd = html.indexOf(";", readSetStart);
+  const readSet = html.slice(readSetStart, readSetEnd);
+  for (const table of ["teachers", "school_settings", "duty_reports"]) {
+    assert.ok(readSet.includes('"' + table + '"'), "Missing protected read route for " + table);
+  }
+
+  const readStart = html.indexOf("async function fetchAllPaginated(");
+  const gatewayRead = html.indexOf('action: "app_data_gateway_read"', readStart);
+  const gatewayReturn = html.indexOf("return allRows;", readStart);
+  const publicRestRead = html.indexOf("/rest/v1/${encodeURIComponent(tableName)}", readStart);
+  assert.ok(readStart >= 0 && gatewayRead > readStart, "Protected tables must read through the authenticated Edge gateway.");
+  assert.ok(gatewayReturn > gatewayRead && publicRestRead > gatewayReturn,
+    "The protected-table gateway must return before the generic public REST read path.");
+
+  const writeStart = html.indexOf("async function robustUpsert(");
+  const writeEnd = html.indexOf("const APP_DATA_GATEWAY_READ_TABLES", writeStart);
+  assert.ok(writeStart >= 0 && writeEnd > writeStart, "Missing protected-table write router.");
+  const writeRouter = html.slice(writeStart, writeEnd);
+  assert.match(writeRouter, /table === "teachers"[\s\S]*secureTeacherDirectoryUpsert/);
+  assert.match(writeRouter, /table === "duty_reports"[\s\S]*secureDutyReportWrite/);
+  assert.match(writeRouter, /table === "school_settings"[\s\S]*admin_pin[\s\S]*secureAdminPinSync/);
+  assert.match(writeRouter, /shouldUseAppDataGatewayForTable\(table\)/);
+  assert.match(writeRouter, /appDataGatewayUpsert\(table, chunk, onConflictCols\)/);
+  assert.match(writeRouter, /Never use the public anon REST role for school tables[\s\S]*throw new Error/);
+
+  assert.match(html, /async function secureDutyReportWrite\(rows\)[\s\S]*action: "app_duty_report_write"/);
+  assert.match(html, /async function secureAdminPinSync\(value\)[\s\S]*action: "admin_pin_sync"/);
+});
