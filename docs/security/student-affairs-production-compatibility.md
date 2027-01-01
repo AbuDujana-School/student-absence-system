@@ -68,3 +68,16 @@ A read-only source inspection of the current `index.html` confirms the three tab
 A regression test now guards this routing order and the absence of a public REST fallback for these three tables.
 
 **Deployment blocker remains:** production version 108 is missing `app_duty_report_write` and `admin_pin_sync` (among the seven listed actions). Applying the final lockdown while that version remains deployed would revoke the old browser path before its replacement exists. Duty-report cloud writes and administrator PIN snapshot synchronization would fail, though the frontend's existing local-pending-change behavior should retain unsent changes. Therefore the final lockdown stays blocked until the selective Edge bundle is deployed and verified against controlled synthetic/test accounts.
+
+## Read-only production schema check
+
+A second metadata-only check of the production schema confirmed:
+
+- `duty_reports` has the exact columns selected and written by `secure_school_writes.ts`; its `id` is the primary key.
+- `classes.name`, `teachers.name`, and `school_settings.key` each have unique indexes.
+- `teachers` includes `role`, `permissions`, `pin_hash`, `pin_salt`, and `must_change_pin`.
+- `school_settings.value` is `jsonb`.
+- `app_sessions` and `student_affairs_sessions` contain the principal identity fields needed for scoped revocation.
+- The two PIN-rotation RPCs are not yet installed in production; the preparation migration is their only confirmed missing schema dependency for these new actions.
+
+This was an `information_schema` / index metadata inspection only. No table rows, PIN values, hashes, salts, session tokens, or duty-report contents were read.
