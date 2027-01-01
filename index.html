@@ -4663,6 +4663,22 @@ html.dark #classesGrid.pe-cols-4 .pe-grade-col[data-grade="12"] .pe-class-name,h
     }
   }
 
+
+  @media (max-width: 360px) {
+    #attendanceView .att-status-row {
+      width: calc(100% + 12px);
+      margin-inline: -6px;
+      gap: 0;
+    }
+    #attendanceView .att-status-btn {
+      min-width: 0;
+      padding-inline: 0;
+      border-width: 1px;
+      font-size: 10.5px;
+      letter-spacing: -.11em;
+    }
+  }
+
 </style>
 </head>
 <body class="login-mode min-h-screen flex flex-col bg-slate-100 dark:bg-slate-900 text-slate-800 dark:text-slate-100 transition-colors duration-300 custom-scrollbar">
