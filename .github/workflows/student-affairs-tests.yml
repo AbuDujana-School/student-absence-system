@@ -102,14 +102,11 @@ jobs:
       - name: Recreate pre-fix public school table access in isolated PostgreSQL
         run: |
           psql -v ON_ERROR_STOP=1 <<'SQL'
-          CREATE TABLE public.teachers (
-            name text PRIMARY KEY,
-            role text NOT NULL DEFAULT 'teacher',
-            permissions jsonb NOT NULL DEFAULT '{}'::jsonb,
-            pin_hash text,
-            pin_salt text,
-            must_change_pin boolean NOT NULL DEFAULT false
-          );
+          -- The timetable owner test created the base teachers table earlier in this same isolated DB.
+          ALTER TABLE public.teachers
+            ADD COLUMN IF NOT EXISTS pin_hash text,
+            ADD COLUMN IF NOT EXISTS pin_salt text,
+            ADD COLUMN IF NOT EXISTS must_change_pin boolean NOT NULL DEFAULT false;
           CREATE TABLE public.duty_reports (
             id text PRIMARY KEY,
             date_str text NOT NULL,
@@ -127,6 +124,7 @@ jobs:
           ALTER TABLE public.teachers ENABLE ROW LEVEL SECURITY;
           ALTER TABLE public.school_settings ENABLE ROW LEVEL SECURITY;
           ALTER TABLE public.duty_reports ENABLE ROW LEVEL SECURITY;
+          GRANT ALL PRIVILEGES ON public.teachers, public.school_settings, public.duty_reports TO service_role;
           DROP POLICY IF EXISTS public_all_settings ON public.school_settings;
           INSERT INTO public.teachers(name, role, permissions, pin_hash, pin_salt, must_change_pin)
           VALUES
