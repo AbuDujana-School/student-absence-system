@@ -35,6 +35,13 @@ for (const finding of findings) counts[finding.severity] = (counts[finding.sever
 console.log(JSON.stringify({
   scanner: "Trivy",
   total_findings: findings.length,
+  blocking_findings: findings.filter(finding => ["HIGH", "CRITICAL"].includes(finding.severity)).length,
   counts_by_severity: counts,
   findings,
 }, null, 2));
+
+const blockingFindings = findings.filter(finding => ["HIGH", "CRITICAL"].includes(finding.severity));
+if (blockingFindings.length > 0) {
+  console.error(`Trivy blocking findings: ${blockingFindings.length} (severity HIGH or CRITICAL).`);
+  process.exitCode = 1;
+}
