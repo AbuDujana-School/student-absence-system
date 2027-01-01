@@ -11692,11 +11692,30 @@ function initSchoolLoginPad(){
   document.getElementById("loginError")?.classList.add("hidden");
  });
  // Detect the software keyboard from viewport changes, not focus alone.
- // iOS may resize only the visual viewport; Android may resize the layout viewport.
+ // Capture the pre-focus layout so iOS can be stabilized even if its viewport
+ // begins resizing just before dispatching the input focus event.
  const visualViewport=window.visualViewport||null;
- let keyboardBaseline=null;
- let keyboardSyncFrame=0;
  const keyboardScreenQuery=window.matchMedia("(max-width: 900px), (max-height: 600px), (pointer: coarse)");
+ const captureKeyboardBaseline=()=>{
+  const layoutHeight=window.innerHeight||0;
+  const visualHeight=visualViewport?.height||layoutHeight;
+  const group=view.querySelector(".login-center-group");
+  const groupStyle=group?window.getComputedStyle(group):null;
+  const content=view.querySelector(".login-content");
+  const contentStyle=content?window.getComputedStyle(content):null;
+  return {
+   width:window.innerWidth||0,
+   layoutHeight,
+   visualHeight,
+   referenceHeight:Math.max(layoutHeight,visualHeight),
+   headerTop:group?group.getBoundingClientRect().top+(window.scrollY||0):0,
+   paddingTop:contentStyle?.paddingTop||"0px",
+   paddingBottom:contentStyle?.paddingBottom||"0px",
+   transform:groupStyle?.transform||"none"
+  };
+ };
+ let keyboardBaseline=keyboardScreenQuery.matches?captureKeyboardBaseline():null;
+ let keyboardSyncFrame=0;
  const clearKeyboardMode=()=>{
   view.classList.remove("login-keyboard-open");
   const content=view.querySelector(".login-content");
@@ -11726,7 +11745,7 @@ function initSchoolLoginPad(){
   }
   // A rotation or major width change is not a keyboard opening.
   if(Math.abs((window.innerWidth||0)-keyboardBaseline.width)>80){
-   keyboardBaseline=null;
+   keyboardBaseline=keyboardScreenQuery.matches?captureKeyboardBaseline():null;
    clearKeyboardMode();
    return;
   }
@@ -11746,42 +11765,56 @@ function initSchoolLoginPad(){
    if(!view.classList.contains("login-keyboard-open"))view.classList.add("login-keyboard-open");
    stabilizeLoginHeader();
   }else{
+   const wasOpen=view.classList.contains("login-keyboard-open");
    clearKeyboardMode();
+   // When the keyboard closes without blur, establish a fresh baseline for
+   // the next opening while preserving the active PIN field.
+   if(wasOpen)keyboardBaseline=captureKeyboardBaseline();
   }
  };
  const scheduleKeyboardSync=()=>{
   if(keyboardSyncFrame)return;
   keyboardSyncFrame=window.requestAnimationFrame(syncKeyboardMode);
  };
- window.addEventListener("resize",scheduleKeyboardSync,{passive:true});
- visualViewport?.addEventListener("resize",scheduleKeyboardSync,{passive:true});
- visualViewport?.addEventListener("scroll",scheduleKeyboardSync,{passive:true});
+ const refreshBaselineBeforeFocus=()=>{
+  if(keyboardScreenQuery.matches&&!view.classList.contains("login-keyboard-open")){
+   keyboardBaseline=captureKeyboardBaseline();
+  }
+ };
+ input.addEventListener("pointerdown",refreshBaselineBeforeFocus,{passive:true});
+ input.addEventListener("touchstart",refreshBaselineBeforeFocus,{passive:true});
+ window.addEventListener("resize",()=>{
+  if(document.activeElement===input){
+   scheduleKeyboardSync();
+  }else if(!keyboardBaseline||Math.abs((window.innerWidth||0)-keyboardBaseline.width)>80){
+   keyboardBaseline=keyboardScreenQuery.matches?captureKeyboardBaseline():null;
+  }
+ },{passive:true});
+ visualViewport?.addEventListener("resize",()=>{
+  if(document.activeElement===input)scheduleKeyboardSync();
+ },{passive:true});
+ visualViewport?.addEventListener("scroll",()=>{
+  if(document.activeElement===input)scheduleKeyboardSync();
+ },{passive:true});
+ // Re-capture after web fonts settle, but never overwrite an active keyboard baseline.
+ if(document.fonts?.ready){
+  document.fonts.ready.then(()=>{
+   if(document.activeElement!==input&&!view.classList.contains("login-keyboard-open")){
+    keyboardBaseline=keyboardScreenQuery.matches?captureKeyboardBaseline():null;
+   }
+  }).catch(()=>{});
+ }
  input.addEventListener("focus",()=>{
   if(!keyboardScreenQuery.matches)return;
-  const layoutHeight=window.innerHeight||0;
-  const visualHeight=visualViewport?.height||layoutHeight;
-  const group=view.querySelector(".login-center-group");
-  const groupStyle=group?window.getComputedStyle(group):null;
-  const content=view.querySelector(".login-content");
-  const contentStyle=content?window.getComputedStyle(content):null;
-  keyboardBaseline={
-   width:window.innerWidth||0,
-   layoutHeight,
-   visualHeight,
-   referenceHeight:Math.max(layoutHeight,visualHeight),
-   headerTop:group?group.getBoundingClientRect().top+(window.scrollY||0):0,
-   paddingTop:contentStyle?.paddingTop||"0px",
-   paddingBottom:contentStyle?.paddingBottom||"0px",
-   transform:groupStyle?.transform||"none"
-  };
+  if(!keyboardBaseline)keyboardBaseline=captureKeyboardBaseline();
   scheduleKeyboardSync();
  });
  input.addEventListener("blur",()=>{
   // Retain the raised form long enough for Safari to dispatch the submit tap.
   window.setTimeout(()=>{
    if(document.activeElement!==input){
-    keyboardBaseline=null;
     clearKeyboardMode();
+    keyboardBaseline=keyboardScreenQuery.matches?captureKeyboardBaseline():null;
    }else{
     scheduleKeyboardSync();
    }
