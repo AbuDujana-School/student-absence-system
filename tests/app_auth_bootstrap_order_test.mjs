@@ -448,8 +448,8 @@ test("legacy keypad bootstrap is removed and the native login form submits direc
   assert.equal(html.includes("__schoolLoginEarlyPin"), false);
   assert.equal(html.includes("__schoolLoginPinApi"), false);
   assert.equal(html.includes("schoolLoginPad"), false);
-  assert.ok(html.includes('<form id="schoolLoginForm" class="sl-form" onsubmit="handleUserLogin(event)"'));
-  assert.ok(html.includes('<button type="submit" class="sl-submit" id="loginSubmitBtn">تسجيل الدخول</button>'));
+  assert.ok(html.includes('<form id="schoolLoginForm" class="login-form" onsubmit="handleUserLogin(event)"'));
+  assert.ok(html.includes('<button type="submit" class="login-submit-btn" id="loginSubmitBtn"><span>تسجيل الدخول</span></button>'));
   const initializer = section("function initSchoolLoginPad()", "async function handleUserLogin(e)");
   assert.match(initializer, /schoolLoginPinInput/);
   assert.ok(initializer.includes('input.addEventListener("input"'));
