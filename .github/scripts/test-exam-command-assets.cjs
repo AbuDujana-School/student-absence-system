@@ -2974,6 +2974,13 @@ for (const escapedEntity of ['&amp;', '&lt;', '&gt;', '&quot;', '&#39;']) {
   assert.ok(editorEscHelper.includes(escapedEntity),
     'The HTML escaping helper must encode ' + escapedEntity);
 }
+const editorFallbackEscaper = vm.runInNewContext(editorEscHelper + "\\nesc", {
+  SecurityUtils: undefined
+});
+const hostileHtmlProbe = '<img src="x" onerror="window.__xssProbe=true">';
+assert.equal(editorFallbackEscaper(hostileHtmlProbe),
+  '&lt;img src=&quot;x&quot; onerror=&quot;window.__xssProbe=true&quot;&gt;',
+  'The fallback escaper must render hostile HTML as inert text.');
 function editorSecuritySection(startToken, endToken, label) {
   const start = interactiveEditor.indexOf(startToken);
   const end = interactiveEditor.indexOf(endToken, start + startToken.length);
