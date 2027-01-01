@@ -179,9 +179,11 @@ test("server gateway restricts generic settings and protects the teacher directo
 test("no frontend teacher or settings metadata reads bypass the authenticated gateway", () => {
   assert(!html.includes(".from('teachers').select("), "Teacher metadata must never be read directly through public REST");
   assert(!html.includes(".from('school_settings').select("), "Settings metadata must never be read directly through public REST");
-  const save = section(html, "async function saveSystemDataToCloud(", "function updateSyncStatus(");
-  assert.match(save, /fetchAllPaginated\('teachers', 'name,permissions'\)/);
-  assert.match(save, /canReadTeacherDirectory\(activeUser\)/);
+  const teacherWriter = section(html, "async function secureTeacherDirectoryUpsert(", "async function secureAdminPinSync(");
+  assert.match(teacherWriter, /fetchAllPaginated\("teachers", "name,role,permissions"\)/);
+  assert.match(teacherWriter, /canReadTeacherDirectory\(activeUser\)/);
+  assert.match(teacherWriter, /admin_update_beneficiary/);
+  assert.match(html, /teacher_directory: true/);
   const refresh = section(html, "async function refreshActiveUserPermissions()", "async function finalizeLoginState()");
   assert.match(refresh, /action: 'app_data_gateway_read'/);
   assert.doesNotMatch(refresh, /sb\.from\(['"]teachers['"]\)/);

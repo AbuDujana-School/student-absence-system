@@ -97,19 +97,26 @@ export function authorizeAppDataOperation(
     principal.permissions?.additionalAdmin !== true;
   const isFullAdmin = isGeneralAdmin || isDelegatedAdmin;
   const isAdditionalAdmin = principal.type === "admin" && principal.adminScope === "additional";
+  const permissions = principal.permissions || {};
 
   // Deletes are deliberately held back for the existing tombstone/transfer workflows.
   if (operation === "delete") return false;
 
+  const overrides = isRecord(permissions.additionalAdminOverrides)
+    ? permissions.additionalAdminOverrides : {};
+  const canManageDuty = isFullAdmin || permissions.dutyManagement === true ||
+    (principal.type === "admin" && principal.adminScope === "additional" && overrides.dutyManagement === true);
+
   if (table === "school_settings") {
-    // Generic synchronization exposes only the two non-credential settings
-    // required by the offline app. PINs and administrative configuration use
-    // dedicated server actions with their own authorization checks.
+    // Credential material is never exposed through generic sync. Duty-module
+    // settings may be managed only by principals who can manage duty reports.
     if (isRecord(row) && row.key === "admin_pin") return false;
     if (operation === "read") return isRecord(row) &&
       (row.key === "duty_module" || row.key === "custom_categories");
-    if (operation === "write") return isGeneralAdmin && isRecord(row) &&
-      (row.key === "duty_module" || row.key === "custom_categories");
+    if (operation === "write" && isRecord(row)) {
+      if (row.key === "duty_module") return canManageDuty;
+      if (row.key === "custom_categories") return isGeneralAdmin;
+    }
     return false;
   }
 
@@ -128,7 +135,6 @@ export function authorizeAppDataOperation(
 
   if (isFullAdmin) return true;
 
-  const permissions = principal.permissions || {};
   const classes = normalizeClasses(scope?.allowedClasses);
   const attendanceClasses = normalizeClasses(scope?.allowedAttendanceClasses ?? scope?.allowedClasses);
   const behaviorClasses = normalizeClasses(scope?.allowedBehaviorClasses ?? scope?.allowedClasses);
@@ -159,7 +165,7 @@ export function authorizeAppDataOperation(
 
   if (table === "duty_reports") {
     if (operation !== "read" || !isRecord(row)) return false;
-    if (permissions.dutyManagement === true) return true;
+    if (canManageDuty) return true;
     // Daily/weekly duty grants permit a teacher to see only the records they submitted.
     return principal.type === "teacher" &&
       (permissions.duty === true || permissions.dutyToday !== false) &&

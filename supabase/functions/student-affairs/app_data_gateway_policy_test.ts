@@ -53,6 +53,26 @@ Deno.test("teacher profile projection never returns PIN or secret fields", () =>
   });
 });
 
+Deno.test("teacher projection preserves the forced PIN-change flag but filters PIN verifier fields", () => {
+  assertEquals(projectAppDataRow("teachers", {
+    name: "Teacher A",
+    role: "teacher",
+    must_change_pin: true,
+    pin_hash: "secret-hash",
+    pin_salt: "secret-salt",
+    permissions: {
+      mustChangePin: true,
+      pin_hash: "nested-secret-hash",
+      pin_salt: "nested-secret-salt",
+    },
+  }), {
+    name: "Teacher A",
+    role: "teacher",
+    must_change_pin: true,
+    permissions: { mustChangePin: true },
+  });
+});
+
 Deno.test("generic settings gateway allows only non-credential duty and category settings for the general administrator", () => {
   const admin = { type: "admin" as const, adminScope: "general" as const, name: "مدير النظام العام" };
   assertEquals(projectAppDataRow("school_settings", { key: "admin_pin", value: { hash: "secret", salt: "secret" } }), null);
@@ -147,6 +167,21 @@ Deno.test("Additional Admin marker cannot be combined with a generic admin flag 
   };
   assertEquals(authorizeAppDataOperation(additional, "students", "write", { class_name: "5/1" }), false);
   assertEquals(authorizeAppDataOperation(additional, "teachers", "write", { name: "Teacher B" }), false);
+});
+
+Deno.test("generic admin marker alone never grants delegated duty-manager access", () => {
+  const additionalAdmin = {
+    type: "admin" as const,
+    adminScope: "additional" as const,
+    name: "Additional Admin",
+    permissions: { admin: true, additionalAdmin: true },
+  };
+  assertEquals(authorizeAppDataOperation(
+    additionalAdmin, "school_settings", "write", { key: "duty_module", value: {} }
+  ), false);
+  assertEquals(authorizeAppDataOperation(
+    additionalAdmin, "duty_reports", "read", { id: "report-1", reported_by: "Other" }
+  ), false);
 });
 
 Deno.test("admin marker alone never grants additional-admin data access", () => {
@@ -301,4 +336,33 @@ Deno.test("all administrator roles require a trusted teacher-directory scope for
       { allowedClasses: [], teacherDirectory: true },
     ), true);
   }
+});
+
+Deno.test("delegated duty managers can write duty-module settings and read the duty report ledger only through the app gateway", () => {
+  const delegatedDutyManager = {
+    type: "admin" as const,
+    adminScope: "additional" as const,
+    name: "Duty Manager",
+    permissions: { additionalAdminOverrides: { dutyManagement: true } },
+  };
+  const report = { id: "report-1", class_name: "9/1", reported_by: "Teacher A" };
+  assertEquals(authorizeAppDataOperation(
+    delegatedDutyManager, "school_settings", "write", { key: "duty_module", value: {} }
+  ), true);
+  assertEquals(authorizeAppDataOperation(
+    delegatedDutyManager, "school_settings", "write", { key: "custom_categories", value: [] }
+  ), false);
+  assertEquals(authorizeAppDataOperation(
+    delegatedDutyManager, "duty_reports", "read", report
+  ), true);
+  const delegatedWithoutDutyManagement = {
+    ...delegatedDutyManager,
+    permissions: { additionalAdminOverrides: { dutyManagement: false } },
+  };
+  assertEquals(authorizeAppDataOperation(
+    delegatedWithoutDutyManagement, "school_settings", "write", { key: "duty_module", value: {} }
+  ), false);
+  assertEquals(authorizeAppDataOperation(
+    delegatedWithoutDutyManagement, "duty_reports", "read", report
+  ), false);
 });
