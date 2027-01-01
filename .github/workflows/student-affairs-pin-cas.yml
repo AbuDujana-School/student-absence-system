@@ -1,0 +1,44 @@
+name: Student Affairs PIN rotation CAS tests
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/student-affairs-pin-cas.yml"
+      - "supabase/functions/student-affairs/index.ts"
+      - "supabase/migrations/20270101090000_prepare_secure_school_write_rpcs.sql"
+      - "tests/student_affairs_pin_rotation_cas.test.mjs"
+  push:
+    branches:
+      - main
+      - security/student-affairs-pin-cas-20270101
+    paths:
+      - ".github/workflows/student-affairs-pin-cas.yml"
+      - "supabase/functions/student-affairs/index.ts"
+      - "supabase/migrations/20270101090000_prepare_secure_school_write_rpcs.sql"
+      - "tests/student_affairs_pin_rotation_cas.test.mjs"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: student-affairs-pin-cas-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pin-rotation-cas:
+    name: Verify PIN rotation compare-and-swap guards
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Check out tested commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Set up Node.js 22
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+      - name: Verify administrator and teacher PIN compare-and-swap contract
+        run: node --test tests/student_affairs_pin_rotation_cas.test.mjs
