@@ -120,7 +120,8 @@ test("frontend Student Affairs security actions are implemented by the current E
   }
 
   assert.ok(edge.includes("handleDutyReportWrite(req, body, writeDependencies)"));
-  assert.ok(edge.includes("handleAppDataGatewayWrite(req, body, writeDependencies)"));
+  assert.ok(edge.includes("async function writeAppDataGateway(req, body"));
+  assert.ok(edge.includes("handleAppDataGatewayWrite(req, body, {"));
 });
 
 test("beneficiary permission updates reject PIN material and use the dedicated rate-limited reset path", () => {
