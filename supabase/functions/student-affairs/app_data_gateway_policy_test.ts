@@ -302,3 +302,51 @@ Deno.test("all administrator roles require a trusted teacher-directory scope for
     ), true);
   }
 });
+
+Deno.test("duty report writes are limited to the reporter or an authorized duty manager", () => {
+  const teacher = {
+    type: "teacher" as const,
+    name: "Teacher A",
+    permissions: { duty: true, dutyToday: true },
+  };
+  const ownPending = {
+    id: "report-1",
+    reported_by: "Teacher A",
+    status: "pending",
+    reviewed_by: null,
+    reviewed_at: null,
+  };
+  assertEquals(authorizeAppDataOperation(teacher, "duty_reports", "write", ownPending), true);
+  assertEquals(authorizeAppDataOperation(teacher, "duty_reports", "write", { ...ownPending, reported_by: "Teacher B" }), false);
+  assertEquals(authorizeAppDataOperation(teacher, "duty_reports", "write", { ...ownPending, status: "absence" }), false);
+  assertEquals(authorizeAppDataOperation(teacher, "duty_reports", "write", { ...ownPending, reviewed_by: "Manager" }), false);
+
+  const manager = {
+    type: "admin" as const,
+    adminScope: "additional" as const,
+    name: "Duty Manager",
+    permissions: { dutyManagement: true },
+  };
+  assertEquals(authorizeAppDataOperation(manager, "duty_reports", "write", { ...ownPending, status: "absence", reviewed_by: manager.name }), true);
+  assertEquals(authorizeAppDataOperation(manager, "duty_reports", "write", { ...ownPending, reported_by: "Someone Else", status: "absence", reviewed_by: manager.name }), true);
+});
+
+Deno.test("only explicit duty managers or administrators may save duty configuration", () => {
+  const dutyManager = {
+    type: "admin" as const,
+    adminScope: "additional" as const,
+    name: "Duty Manager",
+    permissions: { dutyManagement: true },
+  };
+  const directoryManager = {
+    type: "admin" as const,
+    adminScope: "additional" as const,
+    name: "Directory Manager",
+    permissions: { teachers: true },
+  };
+  assertEquals(authorizeAppDataOperation(dutyManager, "school_settings", "write", { key: "duty_module", value: {} }), true);
+  assertEquals(authorizeAppDataOperation(dutyManager, "school_settings", "write", { key: "custom_categories", value: [] }), false);
+  assertEquals(authorizeAppDataOperation(directoryManager, "school_settings", "write", { key: "custom_categories", value: [] }), true);
+  assertEquals(authorizeAppDataOperation(directoryManager, "school_settings", "write", { key: "duty_module", value: {} }), false);
+  assertEquals(authorizeAppDataOperation(directoryManager, "school_settings", "write", { key: "admin_pin", value: {} }), false);
+});
