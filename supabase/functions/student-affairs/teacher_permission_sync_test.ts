@@ -1,3 +1,5 @@
+import { authorizeAppDataOperation } from "./app_data_gateway_policy.ts";
+
 const html = await Deno.readTextFile(new URL("../../../index.html", import.meta.url));
 
 function assert(condition: boolean, message: string) {
@@ -186,11 +188,26 @@ Deno.test("school settings use the session gateway with per-key server authoriza
     "Generic school settings must use the active session-protected Edge action");
   assert(!gateway.includes("sb.from("), "Generic settings must never fall back to public PostgREST");
 
-  const policy = await Deno.readTextFile(new URL("./app_data_gateway_policy.ts", import.meta.url));
-  assert(policy.includes('if (row.key === "duty_module") return canManageDuty'),
-    "Duty-module writes must be authorized by the server-derived duty-management permission");
-  assert(policy.includes('if (row.key === "custom_categories") return isGeneralAdmin'),
-    "Custom categories must remain General Admin only");
+  const generalAdmin = {
+    type: "admin" as const, adminScope: "general" as const,
+    name: "مدير النظام العام", permissions: {},
+  };
+  const delegatedDutyManager = {
+    type: "admin" as const, adminScope: "additional" as const,
+    name: "Duty Manager", permissions: { additionalAdminOverrides: { dutyManagement: true } },
+  };
+  assert(authorizeAppDataOperation(generalAdmin, "school_settings", "write", {
+    key: "custom_categories", value: [],
+  }), "Custom categories must remain available to the General Admin");
+  assert(authorizeAppDataOperation(delegatedDutyManager, "school_settings", "write", {
+    key: "duty_module", value: {},
+  }), "The explicit delegated duty manager must retain duty-module settings access");
+  assert(!authorizeAppDataOperation(delegatedDutyManager, "school_settings", "write", {
+    key: "custom_categories", value: [],
+  }), "Duty managers must not inherit the General Admin custom-category permission");
+  assert(!authorizeAppDataOperation(generalAdmin, "school_settings", "write", {
+    key: "admin_pin", value: { hash: "not-a-real-hash", salt: "not-a-real-salt" },
+  }), "Administrator PIN must remain excluded from the generic settings gateway");
 
   const robustStart = html.indexOf("async function robustUpsert(");
   const robustEnd = html.indexOf("const APP_DATA_GATEWAY_READ_TABLES", robustStart);
