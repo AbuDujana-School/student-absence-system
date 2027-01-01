@@ -12,14 +12,51 @@ function fixture(options: {
   principal?: AppDataPrincipal | null;
   scope?: { allowedClasses: string[]; allowedAttendanceClasses?: string[]; allowedBehaviorClasses?: string[] };
   dbError?: unknown;
+  existingDutyRows?: Array<Record<string, unknown>>;
 } = {}) {
   const calls: Array<[string, ...unknown[]]> = [];
+  const existingDutyRows = (options.existingDutyRows || []).map(row => ({ ...row }));
   const deps = {
     headers,
     db: {
       from(table: string) {
         calls.push(["from", table]);
         return {
+          select(columns: string) {
+            calls.push(["select", columns]);
+            return {
+              async in(column: string, values: string[]) {
+                calls.push(["in", column, values]);
+                return {
+                  data: existingDutyRows.filter(row => values.includes(String(row[column] ?? ""))),
+                  error: null,
+                };
+              },
+            };
+          },
+          async insert(rows: Array<Record<string, unknown>>) {
+            calls.push(["insert", rows]);
+            if (options.dbError) return { error: options.dbError };
+            existingDutyRows.push(...rows.map(row => ({ ...row })));
+            return { error: null };
+          },
+          update(row: Record<string, unknown>) {
+            const filters: Array<[string, string, unknown]> = [];
+            const builder = {
+              eq(column: string, value: unknown) { filters.push(["eq", column, value]); return builder; },
+              is(column: string, value: unknown) { filters.push(["is", column, value]); return builder; },
+              async select(columns: string) {
+                calls.push(["update", row, filters, columns]);
+                if (options.dbError) return { data: null, error: options.dbError };
+                const matches = existingDutyRows.filter(item => filters.every(([op, key, value]) =>
+                  op === "eq" ? item[key] === value : item[key] === value
+                ));
+                for (const item of matches) Object.assign(item, row);
+                return { data: matches.map(item => ({ id: item.id })), error: null };
+              },
+            };
+            return builder;
+          },
           async upsert(rows: unknown, config: unknown) {
             calls.push(["upsert", rows, config]);
             return { error: options.dbError ?? null };
@@ -37,7 +74,7 @@ function fixture(options: {
       return options.scope ?? { allowedClasses: ["5/1", "6/1", "7/1"] };
     },
   };
-  return { deps, calls };
+  return { deps, calls, existingDutyRows };
 }
 
 async function request(body: Record<string, unknown>, deps: any) {
@@ -234,4 +271,138 @@ Deno.test("ambiguous roster batches keep legacy validation and non-roster writes
     assertEquals((await request({ table, rows }, deps)).status, 200);
     assertEquals(calls.at(-1)?.[2], { onConflict });
   }
+});
+
+const pendingDutyReport = (overrides: Record<string, unknown> = {}) => ({
+  id: "duty-report-1",
+  date_str: "2026-12-03",
+  day_num: "الأربعاء",
+  period: 1,
+  class_name: "5/1",
+  subject: null,
+  teacher_name: null,
+  reported_by: "Teacher A",
+  status: "pending",
+  reviewed_by: null,
+  reviewed_at: null,
+  created_at: "2026-12-03T07:30:00.000Z",
+  ...overrides,
+});
+
+Deno.test("teacher can submit only their own pending duty report through the session gateway", async () => {
+  const { deps, calls } = fixture();
+  const response = await request({ table: "duty_reports", rows: [pendingDutyReport()] }, deps);
+  assertEquals(response.status, 200);
+  assertEquals(await responseBody(response), { ok: true, table: "duty_reports", saved_count: 1 });
+  assert(calls.some(([kind]) => kind === "insert"));
+  assertEquals(calls.some(([kind]) => kind === "upsert"), false);
+});
+
+Deno.test("teacher cannot submit a report for another user or set reviewed status and fields", async () => {
+  for (const row of [
+    pendingDutyReport({ reported_by: "Teacher B" }),
+    pendingDutyReport({ status: "absence" }),
+    pendingDutyReport({ reviewed_by: "مدير النظام العام" }),
+    pendingDutyReport({ reviewed_at: "2026-12-03T08:00:00.000Z" }),
+  ]) {
+    const { deps, calls } = fixture();
+    const response = await request({ table: "duty_reports", rows: [row] }, deps);
+    assertEquals(response.status, 403);
+    assertEquals(calls.some(([kind]) => kind === "insert" || kind === "upsert" || kind === "update"), false);
+  }
+});
+
+Deno.test("teacher cannot modify another reporter's report or a report already reviewed", async () => {
+  for (const existing of [
+    pendingDutyReport({ reported_by: "Teacher B" }),
+    pendingDutyReport({ status: "absence", reviewed_by: "Duty Manager", reviewed_at: "2026-12-03T08:00:00.000Z" }),
+  ]) {
+    const { deps, calls } = fixture({ existingDutyRows: [existing] });
+    const response = await request({ table: "duty_reports", rows: [pendingDutyReport()] }, deps);
+    assertEquals(response.status, 403);
+    assertEquals(calls.some(([kind]) => kind === "insert" || kind === "upsert" || kind === "update"), false);
+  }
+});
+
+Deno.test("teacher retry can update only their own still-pending report using a conditional update", async () => {
+  const row = pendingDutyReport();
+  const { deps, calls } = fixture({ existingDutyRows: [row] });
+  const response = await request({ table: "duty_reports", rows: [row] }, deps);
+  assertEquals(response.status, 200);
+  assert(calls.some(([kind]) => kind === "update"));
+  assertEquals(calls.some(([kind]) => kind === "upsert"), false);
+});
+
+Deno.test("duty manager can review an existing report but cannot change its reporter or identity", async () => {
+  const manager: AppDataPrincipal = {
+    type: "custom",
+    name: "Duty Manager",
+    permissions: { dutyManagement: true },
+  };
+  const original = pendingDutyReport();
+  const reviewed = pendingDutyReport({
+    status: "absence",
+    reviewed_by: "Duty Manager",
+    reviewed_at: "2026-12-03T08:00:00.000Z",
+  });
+  const { deps, calls } = fixture({
+    principal: manager,
+    session: { principal: { type: "custom", name: manager.name } },
+    existingDutyRows: [original],
+  });
+  const response = await request({ table: "duty_reports", rows: [reviewed] }, deps);
+  assertEquals(response.status, 200);
+  assert(calls.some(([kind]) => kind === "upsert"));
+
+  const invalid = fixture({
+    principal: manager,
+    session: { principal: { type: "custom", name: manager.name } },
+    existingDutyRows: [original],
+  });
+  const changedAuthor = await request({
+    table: "duty_reports",
+    rows: [pendingDutyReport({ reported_by: "Another Teacher", status: "absence", reviewed_by: manager.name })],
+  }, invalid.deps);
+  assertEquals(changedAuthor.status, 400);
+  assertEquals(invalid.calls.some(([kind]) => kind === "upsert"), false);
+});
+
+Deno.test("duty manager cannot claim a review under another administrator's name", async () => {
+  const manager: AppDataPrincipal = {
+    type: "custom",
+    name: "Duty Manager",
+    permissions: { dutyManagement: true },
+  };
+  const original = pendingDutyReport();
+  const { deps, calls } = fixture({
+    principal: manager,
+    session: { principal: { type: "custom", name: manager.name } },
+    existingDutyRows: [original],
+  });
+  const response = await request({
+    table: "duty_reports",
+    rows: [pendingDutyReport({ status: "absence", reviewed_by: "Other Manager", reviewed_at: "2026-12-03T08:00:00.000Z" })],
+  }, deps);
+  assertEquals(response.status, 403);
+  assertEquals(calls.some(([kind]) => kind === "upsert"), false);
+});
+
+Deno.test("additional manager permissions gate the two non-credential settings independently", async () => {
+  const dutyManager: AppDataPrincipal = {
+    type: "admin", adminScope: "additional", name: "Duty Manager",
+    permissions: { dutyManagement: true },
+  };
+  const settingsManager: AppDataPrincipal = {
+    type: "admin", adminScope: "additional", name: "Settings Manager",
+    permissions: { teachers: true },
+  };
+  const duty = fixture({ principal: dutyManager, session: { principal: { type: "admin", name: dutyManager.name } } });
+  assertEquals((await request({ table: "school_settings", rows: [{ key: "duty_module", value: { graceMinutes: 5 } }] }, duty.deps)).status, 200);
+  const dutyCategories = fixture({ principal: dutyManager, session: { principal: { type: "admin", name: dutyManager.name } } });
+  assertEquals((await request({ table: "school_settings", rows: [{ key: "custom_categories", value: ["x"] }] }, dutyCategories.deps)).status, 403);
+
+  const categories = fixture({ principal: settingsManager, session: { principal: { type: "admin", name: settingsManager.name } } });
+  assertEquals((await request({ table: "school_settings", rows: [{ key: "custom_categories", value: ["x"] }] }, categories.deps)).status, 200);
+  const adminPin = fixture({ principal: settingsManager, session: { principal: { type: "admin", name: settingsManager.name } } });
+  assertEquals((await request({ table: "school_settings", rows: [{ key: "admin_pin", value: { hash: "never", salt: "never" } }] }, adminPin.deps)).status, 400);
 });
