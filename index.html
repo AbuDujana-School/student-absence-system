@@ -8053,7 +8053,7 @@ function toMinutes(t) { if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(t||''))) re
 /* ============ DB ============ */
 const IS_UI_REVIEW_PREVIEW = location.hostname.includes("abu-dujana-school-preview") || location.hostname === "fix-timetable-fallback-null.student-absence-system.pages.dev";
 let db = { version: 27, adminPin: null, customUsers: [], customCategories: [], teachers: [], classes: [], students: {}, attendance: {}, behaviors: {}, dutyModule: { subjectDays: { ...DEFAULT_SUBJECT_DAYS }, graceMinutes: 5, periods: Array.from({length:8}, () => ({start:"",end:""})), records: [] } };
-const dirtySets = { classes: new Set(), teachers: new Set(), students: new Set(), attendance: new Set(), behaviors: new Set(), duty_reports: new Set(), admin_pin: false, duty_module: false, custom_categories: false };
+const dirtySets = { classes: new Set(), teachers: new Set(), teacher_pin_changes: new Set(), students: new Set(), attendance: new Set(), behaviors: new Set(), duty_reports: new Set(), admin_pin: false, duty_module: false, custom_categories: false };
 let activeUser = null, selectedClass = null, currentAttendanceRecord = {};
 let selectedBehaviorClass = null, currentBehaviorRecord = {};
 let attendanceDirty = false, behaviorDirty = false;
@@ -8386,6 +8386,7 @@ const APP_DATA_GATEWAY_WRITE_TABLES = new Set([
   "attendance",
   "behaviors",
   "school_settings",
+  "duty_reports",
 ]);
 const APP_DATA_GATEWAY_WRITE_CONFLICTS = {
   classes: "name",
@@ -8393,13 +8394,14 @@ const APP_DATA_GATEWAY_WRITE_CONFLICTS = {
   attendance: "record_key",
   behaviors: "record_key",
   school_settings: "key",
+  duty_reports: "id",
 };
 const APP_DATA_GATEWAY_WRITE_SETTING_KEYS = new Set(["custom_categories", "duty_module"]);
 
 /**
- * Send only non-credential school records through the authenticated app-session gateway.
- * Teacher credentials, administrator PIN settings, and duty-report workflows remain on
- * their existing dedicated paths until their server-side replacements are complete.
+ * Send non-credential school records and scoped duty reports through the authenticated
+ * app-session gateway. Teacher credentials and the General Admin PIN use dedicated
+ * server-authenticated actions and never pass through this generic data writer.
  */
 async function appDataGatewayUpsert(table, rows, onConflictCols) {
   if (!APP_DATA_GATEWAY_WRITE_TABLES.has(table)) {
@@ -8426,15 +8428,9 @@ async function appDataGatewayUpsert(table, rows, onConflictCols) {
 }
 
 function shouldUseAppDataGatewayForTable(table) {
-  if (!APP_DATA_GATEWAY_WRITE_TABLES.has(table)) return false;
-  // The deployed writer currently grants school-setting changes to the general
-  // administrator only. Preserve the existing delegated-admin UI paths until
-  // the production function has a separately reviewed permission update.
-  if (table === "school_settings") {
-    return activeUser?.type === "admin" &&
-      (activeUser.adminScope === "general" || activeUser.name === "مدير النظام العام");
-  }
-  return true;
+  // Authorization is re-evaluated against the server-side app session and the
+  // current principal. The browser does not infer or bypass the server grant.
+  return APP_DATA_GATEWAY_WRITE_TABLES.has(table);
 }
 
 async function robustUpsert(table, rows, onConflictCols, chunkSize = 200) {
@@ -8663,12 +8659,13 @@ function openOfflineDatabase() {
   return offlineDbPromise;
 }
 function serializeDirtySets() {
-  return { classes:[...dirtySets.classes], teachers:[...dirtySets.teachers], students:[...dirtySets.students], attendance:[...dirtySets.attendance], behaviors:[...dirtySets.behaviors], duty_reports:[...dirtySets.duty_reports], admin_pin:!!dirtySets.admin_pin, duty_module:!!dirtySets.duty_module, custom_categories:!!dirtySets.custom_categories };
+  return { classes:[...dirtySets.classes], teachers:[...dirtySets.teachers], teacher_pin_changes:[...dirtySets.teacher_pin_changes], students:[...dirtySets.students], attendance:[...dirtySets.attendance], behaviors:[...dirtySets.behaviors], duty_reports:[...dirtySets.duty_reports], admin_pin:!!dirtySets.admin_pin, duty_module:!!dirtySets.duty_module, custom_categories:!!dirtySets.custom_categories };
 }
 function restoreDirtySetsObject(obj) {
   if (!obj || typeof obj !== 'object') return;
   Object.keys(dirtySets).forEach(k => { if (dirtySets[k] instanceof Set) dirtySets[k].clear(); else dirtySets[k] = false; });
   (obj.classes||[]).forEach(x=>dirtySets.classes.add(x)); (obj.teachers||[]).forEach(x=>dirtySets.teachers.add(x));
+  (obj.teacher_pin_changes||[]).forEach(x=>dirtySets.teacher_pin_changes.add(x));
   (obj.students||[]).forEach(x=>dirtySets.students.add(x)); (obj.attendance||[]).forEach(x=>dirtySets.attendance.add(x));
   (obj.behaviors||[]).forEach(x=>dirtySets.behaviors.add(x)); (obj.duty_reports||[]).forEach(x=>dirtySets.duty_reports.add(x));
   dirtySets.admin_pin=!!obj.admin_pin; dirtySets.duty_module=!!obj.duty_module; dirtySets.custom_categories=!!obj.custom_categories;
@@ -8908,7 +8905,7 @@ let offlineAutoSyncRetryTimer = null;
 let cloudSaveInProgress = false;
 let cloudRefreshInProgress = false;
 function hasPendingOfflineChanges() {
-  return !!(dirtySets.classes.size || dirtySets.teachers.size || dirtySets.students.size || dirtySets.attendance.size || dirtySets.behaviors.size || dirtySets.duty_reports.size || dirtySets.admin_pin || dirtySets.duty_module || dirtySets.custom_categories || getPendingDeletes().length);
+  return !!(dirtySets.classes.size || dirtySets.teachers.size || dirtySets.teacher_pin_changes.size || dirtySets.students.size || dirtySets.attendance.size || dirtySets.behaviors.size || dirtySets.duty_reports.size || dirtySets.admin_pin || dirtySets.duty_module || dirtySets.custom_categories || getPendingDeletes().length);
 }
 function offlineSyncApprovalFingerprint() {
   // Approval follows the exact local data snapshot, not dirty markers. Successfully
@@ -9017,7 +9014,7 @@ async function refreshCloudDataSilently() {
 
 let manualOfflineSyncInProgress = false;
 function hasPendingOfflineRecordChanges() {
-  return !!(dirtySets.classes.size || dirtySets.teachers.size || dirtySets.students.size ||
+  return !!(dirtySets.classes.size || dirtySets.teachers.size || dirtySets.teacher_pin_changes.size || dirtySets.students.size ||
     dirtySets.attendance.size || dirtySets.behaviors.size || dirtySets.duty_reports.size ||
     dirtySets.admin_pin || dirtySets.duty_module || dirtySets.custom_categories);
 }
@@ -9139,6 +9136,7 @@ function loadDirtySetsFromLocal() {
     const raw = localStorage.getItem('abuDujana_dirtySets'); if (!raw) return;
     const obj = JSON.parse(raw);
     (obj.classes||[]).forEach(x=>dirtySets.classes.add(x)); (obj.teachers||[]).forEach(x=>dirtySets.teachers.add(x));
+    (obj.teacher_pin_changes||[]).forEach(x=>dirtySets.teacher_pin_changes.add(x));
     (obj.students||[]).forEach(x=>dirtySets.students.add(x)); (obj.attendance||[]).forEach(x=>dirtySets.attendance.add(x));
     (obj.behaviors||[]).forEach(x=>dirtySets.behaviors.add(x)); (obj.duty_reports||[]).forEach(x=>dirtySets.duty_reports.add(x));
     dirtySets.admin_pin = dirtySets.admin_pin || !!obj.admin_pin;
@@ -10019,7 +10017,7 @@ async function loadSystemDataFromCloud() {
         return false;
       }
       console.info('[AUTH_TRACE] sync:pending-state:start');
-    const pendingSync = dirtySets.classes.size || dirtySets.teachers.size ||
+    const pendingSync = dirtySets.classes.size || dirtySets.teachers.size || dirtySets.teacher_pin_changes.size ||
         dirtySets.students.size || dirtySets.attendance.size || dirtySets.behaviors.size ||
         dirtySets.duty_reports.size || dirtySets.admin_pin || dirtySets.duty_module ||
         dirtySets.custom_categories;
@@ -10355,7 +10353,7 @@ async function loadSystemDataFromCloud() {
     noteCloudSnapshotPersistence(localSnapshotSaved, snapshotOwnerToken);
     if (!localSnapshotSaved) saveToLocalStorageSafe();
 
-    const pendingSync = dirtySets.classes.size || dirtySets.teachers.size ||
+    const pendingSync = dirtySets.classes.size || dirtySets.teachers.size || dirtySets.teacher_pin_changes.size ||
       dirtySets.students.size || dirtySets.attendance.size || dirtySets.behaviors.size ||
       dirtySets.duty_reports.size || dirtySets.admin_pin || dirtySets.duty_module ||
       dirtySets.custom_categories;
