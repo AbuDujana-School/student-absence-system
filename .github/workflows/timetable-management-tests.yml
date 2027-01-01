@@ -16,6 +16,8 @@ on:
     paths:
       - "supabase/functions/timetable-management/**"
       - "supabase/functions/student-affairs/**"
+      - "supabase/config.toml"
+      - "tests/timetable_management_function_config_test.mjs"
       - ".github/workflows/timetable-management-tests.yml"
       - "index.html"
       - "reserve-workflow.js"
@@ -29,6 +31,9 @@ on:
   pull_request:
     paths:
       - "supabase/functions/timetable-management/**"
+      - "supabase/config.toml"
+      - "tests/timetable_management_function_config_test.mjs"
+      - ".github/workflows/timetable-management-tests.yml"
       - "supabase/functions/student-affairs/**"
       - "index.html"
       - "reserve-workflow.js"
@@ -62,6 +67,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Guard timetable-management app-session JWT configuration
+        run: node --test tests/timetable_management_function_config_test.mjs
       - name: Run timetable import SQL integration test in isolated PostgreSQL
         run: |
           if ! command -v psql >/dev/null 2>&1; then

@@ -16,3 +16,5 @@ verify_jwt = false
 
 [functions.academic-performance]
 verify_jwt = false
+[functions.timetable-management]
+verify_jwt = false
