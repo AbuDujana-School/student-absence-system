@@ -25091,6 +25091,15 @@ test("teacher-day matrix drag and drop moves an occupied committee seat into tem
 
 test("cross-duty movement atomically swaps a floor monitor with an occupied committee seat and supports targeted undo", async ({ page }) => {
   const payload = buildCorrectionReleaseFixture(false);
+  const allTeachers = [...(payload.teachers?.omani || []), ...(payload.teachers?.expat || [])];
+  const unsafeSourceTeacherName = '<img data-xss-probe="cross-duty-source" src="x" onerror="window.__xssProbe=true">';
+  const unsafeDisplacedTeacherName = '<svg data-xss-probe="cross-duty-displaced" onload="window.__xssProbe=true"></svg>';
+  const sourceTeacher = allTeachers.find(item => item.id === "correction-release-monitor-2");
+  const displacedTeacher = allTeachers.find(item => item.id === "correction-release-monitor-1");
+  expect(sourceTeacher).toBeTruthy();
+  expect(displacedTeacher).toBeTruthy();
+  sourceTeacher.name = unsafeSourceTeacherName;
+  displacedTeacher.name = unsafeDisplacedTeacherName;
   const floorDuty = {
     date:"2026/12/20", periodId:"1", subjectKey:"الرياضيات",
     teacherId:"correction-release-monitor-2"
@@ -25124,6 +25133,13 @@ test("cross-duty movement atomically swaps a floor monitor with an occupied comm
 
   const dialog = editor.locator("#edm-ie-cross-duty-dialog");
   await expect(dialog).toBeVisible();
+  await expect(dialog.locator("[data-xss-probe]")).toHaveCount(0);
+  await expect(dialog).toContainText(unsafeSourceTeacherName);
+  await expect(dialog).toContainText(unsafeDisplacedTeacherName);
+  expect(await dialog.evaluate(element => ({
+    injectedElements:element.querySelectorAll("[data-xss-probe]").length,
+    probeExecuted:window.__xssProbe === true
+  }))).toEqual({injectedElements:0,probeExecuted:false});
   await dialog.locator('[data-cross-duty-mode="SWAP"]').click();
   await expect(dialog.locator("[data-cross-duty-confirm]")).toBeEnabled();
   await dialog.locator("[data-cross-duty-confirm]").click();
