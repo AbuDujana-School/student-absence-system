@@ -470,9 +470,9 @@ assert.ok(sw.includes("./exam-command-assignment-movement-engine.js?v=20261222-c
 assert.ok(sw.includes("./exam-command-interactive-editor.js?v=20261231-exam-perf-1"));
 assert.match(html, /exam-command-cloud\.js\?v=20261231-exam-perf-1/);
 assert.ok(sw.includes("./exam-command-cloud.js?v=20261231-exam-perf-1"));
-assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v436'"));
+assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v438'"));
 assert.ok(sw.includes("const RUNTIME_CACHE = 'abudujana-static-v265'"));
-assert.ok(index.includes('content="2027-01-01-offline-session-security-1"'));
-assert.ok(index.includes('./sw.js?v=20270101-offline-session-security-1'));
+assert.ok(index.includes('content="2027-01-01-login-original-background-2"'));
+assert.ok(index.includes('./sw.js?v=20270101-login-original-background-2'));
 
 console.log("Exam assignment movement engine safety tests passed.");
