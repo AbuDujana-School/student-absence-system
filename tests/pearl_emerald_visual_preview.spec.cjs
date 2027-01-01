@@ -1328,7 +1328,21 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
     await expect(modal.locator("#pePeriodSubtitle")).toContainText("رصد السلوك");
     await expect(modal.locator("#pePeriodClassPill .pe-class-label-ltr")).toHaveText("9/2");
     await expect(modal.locator(".pe-period-card.is-recorded")).toHaveCount(1);
+    const behaviorPeriodDebugBefore = await page.evaluate(() => ({
+      pendingMode, pendingTargetClass, behaviorDirty,
+      currentPeriodCards: document.querySelectorAll("#periodButtonsGrid .pe-period-card.is-current").length,
+      behaviorViewHidden: document.getElementById("behaviorSessionView").classList.contains("hidden")
+    }));
+    console.log("BEHAVIOR_PERIOD_DEBUG_BEFORE", JSON.stringify(behaviorPeriodDebugBefore));
     await modal.locator(".pe-period-card.is-current").click();
+    await page.waitForTimeout(150);
+    const behaviorPeriodDebugAfter = await page.evaluate(() => ({
+      pendingMode, pendingTargetClass, behaviorDirty,
+      modalHidden: document.getElementById("selectPeriodModal").classList.contains("hidden"),
+      behaviorViewHidden: document.getElementById("behaviorSessionView").classList.contains("hidden"),
+      confirmVisible: !document.getElementById("customConfirmModal")?.classList.contains("hidden")
+    }));
+    console.log("BEHAVIOR_PERIOD_DEBUG_AFTER", JSON.stringify(behaviorPeriodDebugAfter));
     await expect(page.locator("#behaviorSessionView")).toBeVisible();
     await expect(page.locator("#behaviorPeriodSelect")).toHaveValue("2");
     await expect(page.locator("#selectedBehaviorClassTitle .pe-class-label-ltr")).toHaveText("9/2");
