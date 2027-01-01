@@ -8,6 +8,12 @@ const sandbox={};
 runInNewContext(source,sandbox);
 const core=sandbox.AcademicImportCore;
 
+test("academic drilldown heading escapes its ampersand as valid HTML text",()=>{
+  const html=readFileSync(new URL("../academic-performance/academic-performance.html",import.meta.url),"utf8");
+  assert.match(html,/SUBJECT &amp; CLASS DRILLDOWN/);
+  assert.doesNotMatch(html,/SUBJECT & CLASS DRILLDOWN/);
+});
+
 test("Arabic normalization removes diacritics and tatweel but preserves hamza differences",()=>{
   assert.equal(core.normalizeStudentName("  مُحَمَّد   بنــ سالم "),"محمد بن سالم");
   assert.notEqual(core.normalizeStudentName("أحمد سالم"),core.normalizeStudentName("احمد سالم"));
@@ -46,6 +52,19 @@ test("detailed student result format is detected after title rows",()=>{
   assert.equal(result.records[1].resultStatus,"transferred");
   assert.equal(result.records[0].serial,"0001");
   assert.equal(result.records[0].nationality,"عماني");
+});
+
+test("header metadata tie-break selects the fuller row without guessing a score column",()=>{
+  const result=core.extractRecords([
+    ["تقرير النتائج"],
+    ["اسم الطالب","التقدير"],
+    ["اسم الطالب","التقدير","حالة القيد","الرقم التسلسلي","الجنسية"]
+  ],"Sheet1");
+  assert.equal(result.ok,false);
+  assert.match(result.error,/عمود الدرجة أو المجموع/);
+  assert.equal(result.header.rowIndex,2);
+  assert.equal(result.header.columns.serial,3);
+  assert.equal(result.header.columns.nationality,4);
 });
 
 test("maximum score column is captured without forcing it to exist",()=>{
