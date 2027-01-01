@@ -8441,6 +8441,33 @@ async function syncBeneficiaryDirectoryRows(rows, knownDirectory = null) {
     : await fetchAllPaginated("teachers", "name,role,permissions", 500);
   const currentByName = new Map((directory || []).map(row => [String(row.name || ""), row]));
   const names = new Set();
+  const canManageDirectory = canReadTeacherDirectory(activeUser);
+
+  if (!canManageDirectory) {
+    if (activeUser?.type !== "teacher" || rows.length !== 1) {
+      throw new Error("لا تملك صلاحية مزامنة حسابات مستفيدين أخرى.");
+    }
+    const row = rows[0];
+    const name = typeof row?.name === "string" ? row.name.trim() : "";
+    const current = currentByName.get(name);
+    const hasHash = typeof row?.pin_hash === "string" && row.pin_hash.trim() !== "";
+    const hasSalt = typeof row?.pin_salt === "string" && row.pin_salt.trim() !== "";
+    if (!name || name !== activeUser.name || row.role !== "teacher" ||
+        !current || String(current.role || "teacher") !== "teacher" ||
+        !hasHash || !hasSalt) {
+      throw new Error("تحديث PIN متاح للحساب الحالي فقط ويتطلب متحققاً محلياً مكتملاً.");
+    }
+    const result = await appAuthRequest({
+      action: "teacher_update_own_pin",
+      pin_hash: row.pin_hash,
+      pin_salt: row.pin_salt,
+      must_change_pin: row.permissions?.mustChangePin === true
+    }, token);
+    if (result?.ok !== true) {
+      throw new Error(result?.error || "لم يؤكد الخادم تحديث PIN الحساب الحالي.");
+    }
+    return { saved_count: 1 };
+  }
 
   for (const row of rows) {
     const name = typeof row?.name === "string" ? row.name.trim() : "";
