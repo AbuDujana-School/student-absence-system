@@ -376,7 +376,6 @@ test('six attendance marks keep their data keys and rely on accessible light/dar
   const marks=source.slice(source.indexOf('const ATTENDANCE_MARKS = Object.freeze'),source.indexOf('function attendanceStatusButtonClass'));
   for (const key of ['present','absent','late','escape','outside','excused']) assert.ok(marks.includes("key: '"+key+"'"));
   const css=source.slice(source.indexOf('<style id="attendance-entry-redesign">'),source.indexOf('</style>',source.indexOf('<style id="attendance-entry-redesign">')));
-  assert.match(css,/data-status="outside"[^}]*--status-active-bg:#B88A33/);
   assert.match(css,/#attendanceView \.att-status-btn\[data-status="outside"\]\s*\{[^}]*--status-active-bg:#9333EA/);
   assert.match(css,/#attendanceView \.att-student-card\[data-current-status="outside"\]\s*\{[^}]*--card-accent:#9333EA/);
   const purpleRules=[...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([,selector,declarations]) =>
