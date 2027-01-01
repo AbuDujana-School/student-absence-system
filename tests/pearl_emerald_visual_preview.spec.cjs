@@ -1385,12 +1385,17 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
           const style = getComputedStyle(node);
           rows.push({
             tag: node.tagName, id: node.id, className: typeof node.className === "string" ? node.className : "",
-            display: style.display, visibility: style.visibility, hidden: node.classList?.contains("hidden") || false
+            display: style.display, visibility: style.visibility,
+            rect: (() => { const r = node.getBoundingClientRect(); return {x:r.x,y:r.y,width:r.width,height:r.height,top:r.top,bottom:r.bottom}; })(),
+            offset: { width: node.offsetWidth, height: node.offsetHeight },
+            scroll: { width: node.scrollWidth, height: node.scrollHeight },
+            hidden: node.classList?.contains("hidden") || false
           });
           node = node.parentElement;
         }
         return rows;
-      })()
+      })(),
+      firstChild: (() => { const node = document.getElementById("behaviorSessionView").firstElementChild; if(!node) return null; const r=node.getBoundingClientRect(); return {tag:node.tagName,className:node.className,rect:{width:r.width,height:r.height,top:r.top,bottom:r.bottom},display:getComputedStyle(node).display,visibility:getComputedStyle(node).visibility}; })()
     }))));
     await expect(page.locator("#behaviorSessionView")).toBeVisible();
     await expect(page.locator("#behaviorPeriodSelect")).toHaveValue("2");
