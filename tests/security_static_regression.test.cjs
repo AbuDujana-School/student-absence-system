@@ -277,3 +277,32 @@ test("beneficiary permission updates reject PIN material and use the dedicated r
   assert.ok(rotateHandler.includes("admin_manage_beneficiary_academic_guarded"));
   assert.ok(rotateHandler.includes("sessions_revoked: true"));
 });
+
+
+test("dynamic school class and behavior labels are escaped before HTML rendering", () => {
+  const source = fs.readFileSync(path.join(repoRoot, "index.html"), "utf8");
+
+  const behaviorStart = source.indexOf("function loadSessionBehavior()");
+  const behaviorEnd = source.indexOf("\nconst BEHAVIOR_MARKS", behaviorStart);
+  assert.ok(behaviorStart >= 0 && behaviorEnd > behaviorStart, "could not isolate behavior session renderer");
+  const behaviorRenderer = source.slice(behaviorStart, behaviorEnd);
+  assert.match(behaviorRenderer, /const safeToday = escapeHtml\(today\)/);
+  assert.match(behaviorRenderer, /const safePeriod = escapeHtml\(period\)/);
+
+  const dutyStart = source.indexOf("function selectDutyPeriod(period)");
+  const dutyEnd = source.indexOf("function updateDutySelectionCount()", dutyStart);
+  assert.ok(dutyStart >= 0 && dutyEnd > dutyStart, "could not isolate duty class renderer");
+  const dutyRenderer = source.slice(dutyStart, dutyEnd);
+  assert.match(dutyRenderer, /escapeHtml\(periodNamesMap\[period\]/);
+  assert.equal((dutyRenderer.match(/const classLabel = escapeHtml\(formatClassName\(cn\)\)/g) || []).length, 2);
+  assert.equal((dutyRenderer.match(/\$\{classLabel\}/g) || []).length, 3);
+  assert.doesNotMatch(dutyRenderer, /\$\{formatClassName\(cn\)\}/);
+
+  const urgentStart = source.indexOf("function toggleUrgentCategory(type)");
+  const urgentEnd = source.indexOf("\nfunction printUrgentCategoryReport(type)", urgentStart);
+  assert.ok(urgentStart >= 0 && urgentEnd > urgentStart, "could not isolate urgent category renderer");
+  const urgentRenderer = source.slice(urgentStart, urgentEnd);
+  assert.match(urgentRenderer, /!\['absent', 'escape', 'outside', 'late'\]\.includes\(type\)/);
+  assert.match(urgentRenderer, /Object\.prototype\.hasOwnProperty\.call\(config, type\)/);
+  assert.match(urgentRenderer, /onclick="printUrgentCategoryReport\('\$\{type\}'\)"/);
+});
