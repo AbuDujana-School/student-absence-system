@@ -283,7 +283,7 @@ test("dynamic school class and behavior labels are escaped before HTML rendering
   const source = fs.readFileSync(path.join(repoRoot, "index.html"), "utf8");
 
   const behaviorStart = source.indexOf("function loadSessionBehavior()");
-  const behaviorEnd = source.indexOf("\nconst BEHAVIOR_MARKS", behaviorStart);
+  const behaviorEnd = source.indexOf("\nfunction setStudentBehaviorType(", behaviorStart);
   assert.ok(behaviorStart >= 0 && behaviorEnd > behaviorStart, "could not isolate behavior session renderer");
   const behaviorRenderer = source.slice(behaviorStart, behaviorEnd);
   assert.match(behaviorRenderer, /const safeToday = escapeHtml\(today\)/);
