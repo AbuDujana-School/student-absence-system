@@ -8,6 +8,15 @@ import {
   validReserveTeacherAssignments,
 } from "./payload-validation.ts";
 
+function safeErrorCode(error: unknown): string {
+  const candidate = error && typeof error === "object" && "code" in error
+    ? (error as { code?: unknown }).code
+    : null;
+  if (typeof candidate === "string" && /^[A-Z0-9_]{1,40}$/.test(candidate)) return candidate;
+  if (typeof candidate === "number" && Number.isSafeInteger(candidate) && candidate >= 0 && candidate <= 999999) return String(candidate);
+  const name = error instanceof Error ? error.name : "unknown_error";
+  return /^[A-Za-z0-9_]{1,40}$/.test(name) ? name : "unknown_error";
+}
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const db = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
@@ -1173,7 +1182,7 @@ async function handle(req: Request): Promise<Response> {
 
     return reply(400, { error: "Unknown exam-control action." });
   } catch (error) {
-    console.error("Exam-control request failed", error instanceof Error ? error.message : "unknown error");
+    console.error("Exam-control request failed", safeErrorCode(error));
     return reply(500, { error: "تعذر تنفيذ العملية في كنترول الاختبارات. لم يتم تأكيد الحفظ." });
   }
 }
@@ -1181,7 +1190,7 @@ async function handle(req: Request): Promise<Response> {
 Deno.serve(async (req: Request) => {
   try { return await handle(req); }
   catch (error) {
-    console.error("Exam-control handler failed", error instanceof Error ? error.message : "unknown error");
+    console.error("Exam-control handler failed", safeErrorCode(error));
     return reply(500, { error: "حدث خطأ داخلي في خدمة كنترول الاختبارات." });
   }
 });
