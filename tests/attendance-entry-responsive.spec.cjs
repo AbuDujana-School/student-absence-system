@@ -82,11 +82,14 @@ test("attendance cards keep the full name row and six readable one-line status c
             fontSize: parseFloat(style.fontSize),
             fontWeight: Number(style.fontWeight),
             background: style.backgroundColor,
-            color: style.color
+            color: style.color,
+            ariaPressed: button.getAttribute("aria-pressed")
           };
         });
         const style = getComputedStyle(row);
         return {
+          top: card.top,
+          bottom: card.bottom,
           height: card.height,
           flexShrink: style.flexShrink,
           minHeight: parseFloat(style.minHeight),
@@ -126,7 +129,7 @@ test("attendance cards keep the full name row and six readable one-line status c
       card.name.fontWeight >= 800 &&
       card.name.textFits &&
       card.name.bottom < card.status.top &&
-      card.status.bottom <= card.height + (card.name.bottom - card.name.height) + 70
+      card.status.bottom <= card.bottom - 4
     ), `every full student name must remain on one visible line above the status row at ${width}px`).toBeTruthy();
     expect(result.cards.every(card => card.status.height >= 36 && card.buttons.length === 6 &&
       card.buttons.every(button =>
