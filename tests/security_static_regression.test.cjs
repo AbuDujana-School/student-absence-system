@@ -207,7 +207,7 @@ test("main PWA shell does not initialize the unused Supabase Auth SDK", () => {
   assert.match(html, /action:\s*["']app_data_gateway_read["']/);
 
   // Only the app-shell cache is rotated; offline data stores are untouched.
-  assert.match(serviceWorker, /CACHE_NAME\s*=\s*["']abudujana-app-v438["']/);
+  assert.match(serviceWorker, /CACHE_NAME\s*=\s*["']abudujana-app-v439["']/);
   assert.match(serviceWorker, /RUNTIME_CACHE\s*=\s*["']abudujana-static-v265["']/);
 });
 
