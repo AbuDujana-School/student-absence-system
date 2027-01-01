@@ -50,17 +50,22 @@ test("multi-student search locks mutable selection controls while results are lo
 
 
 test("student detail loads the full history in one report request using safe keyset readers", () => {
-  assert.match(feature, /const from = '2000-01-01';\\s*const result = await saRequest\\(\\{[\\s\\S]*?action: 'reports', report_mode: 'view',[\\s\\S]*?from, to: today\\s*\\}\\);/);
-  assert.doesNotMatch(feature, /for \\(let year = 2000;/);
-  assert.doesNotMatch(feature, /a\\.length >= 5000 \\|\\| b\\.length >= 5000/);
+  const start = feature.indexOf("const today = getOmanLocalDate();");
+  const end = feature.indexOf("// The deployed Student Affairs Edge Function supports up to 1,000 names", start);
+  assert.ok(start >= 0 && end > start);
+  const historyRead = feature.slice(start, end);
+  assert.equal((historyRead.match(/action: 'reports', report_mode: 'view'/g) || []).length, 1);
+  assert.match(historyRead, /const from = '2000-01-01';\s*const result = await saRequest\(\{\s*action: 'reports', report_mode: 'view',[\s\S]*?from, to: today\s*\}\);/);
+  assert.doesNotMatch(historyRead, /for\s*\(let year = 2000;/);
+  assert.doesNotMatch(historyRead, /a\.length >= 5000 \|\| b\.length >= 5000/);
   for (const reader of [attendanceReader, behaviorReader]) {
     assert.match(reader, /const PAGE_SIZE = 1000;/);
     assert.match(reader, /const MAX_ROWS = 60000;/);
     assert.match(reader, /count: "exact"/);
-    assert.match(reader, /order\\("record_key", \\{ ascending: true \\}\\)/);
-    assert.match(reader, /\\.gt\\("record_key", cursor\\)/);
+    assert.match(reader, /order\("record_key",\s*\{\s*ascending:\s*true\s*\}\)/);
+    assert.match(reader, /\.gt\("record_key", cursor\)/);
   }
-});
+});;
 
 
 test("student selections are cleared when Student Affairs logs out or the principal session changes", () => {
