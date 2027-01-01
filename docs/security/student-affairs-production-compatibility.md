@@ -3,12 +3,13 @@
 **Evidence date:** 2027-01-01  
 **Production project:** ylsocrvwqibptuwfzbke  
 **Production Edge Function:** student-affairs  
-**Observed deployed version:** 108  
-**Source baseline:** repository main at 5b0457a5bcbb223fceec907d9cb9f9ac490bfe3e
+**Current deployed version:** 109  
+**Deployed source baseline:** repository main at e858debb75a15bd0a804fa491a57b2123d05e80e  
+**Deployment verification:** all 32 deployed files match their corresponding repository source files exactly; `verify_jwt=false` preserved.
 
-## Confirmed compatibility gap
+## Historical compatibility gap — resolved in the 2027-01-01 rollout
 
-A read-only comparison of the deployed student-affairs function with repository main found 46 action handlers in the deployed version and 53 in the current source. The following seven actions exist in the frontend/current source but were absent from deployed version 108:
+A read-only comparison at the start of the rollout found 46 action handlers in production version 108 while the repository source contained 53. The following seven actions were absent from v108 and have now been deployed in v109:
 
 - admin_pin_sync
 - admin_rotate_pin
@@ -18,7 +19,7 @@ A read-only comparison of the deployed student-affairs function with repository 
 - admin_rotate_beneficiary_pin
 - app_duty_report_write
 
-This is a code/version compatibility finding. No live request was submitted to test or mutate any school account or duty report. The expected runtime behavior of the older function for these requests is its unknown-action response; this has not been exercised against production.
+This was a code/version compatibility finding; no request was made to v108 to test or mutate any school account or duty report. The missing handlers are now present in v109. Their complete live business flows still require controlled functional verification.
 
 ## Purpose of the contract test
 
@@ -32,16 +33,20 @@ tests/student_affairs_edge_frontend_contract.test.mjs locks the source-level con
 
 The test runs only against checked-out repository files. It does not connect to Supabase or alter production data.
 
-## Required production rollout sequence — separate approvals required
+## Production rollout record and remaining gates
 
-The PR is a source and test guardrail only. It does **not** deploy Edge Functions or run SQL.
+Completed production steps:
 
-1. Confirm that the reviewed student-affairs source and its imported modules are compatible with the production schema and the currently deployed function baseline. Do not replace the function blindly with a full source version if it contains unrelated newer features or RPC dependencies.
-2. Apply 20270101090000_prepare_secure_school_write_rpcs.sql only after an approved rollout plan and isolated PostgreSQL validation. It introduces the two server-side PIN rotation RPCs while retaining existing browser grants.
-3. Deploy only the reviewed student-affairs function bundle with its exact required dependencies. Preserve verify_jwt=false as the currently observed deployed setting; do not alter other Edge functions or configuration drift as part of this rollout.
-4. Verify app login/session, administrator PIN rotation, forced default-PIN transition, teacher voluntary and forced PIN changes, beneficiary PIN reset, duty-report insert/replay/review, and offline queue retention using controlled test accounts/records. Never use real school accounts or live school records as test fixtures.
-5. Apply 20270101100000_lock_public_school_credential_tables.sql only after the new Edge paths and already-deployed frontend have passed the compatibility checks. Its grant/policy changes are a separate, final stage and require a separate explicit approval.
-6. Recheck Security Advisor, PostgREST exposure, RLS/grants, and the live feature workflows after each approved stage.
+1. Compared the deployed v108 source and production schema with the repository source and confirmed the required helper modules and all RPC dependencies.
+2. Applied `20270101090000_prepare_secure_school_write_rpcs.sql` to production. Supabase recorded it as migration version `20270101191855` (`prepare_secure_school_write_rpcs`).
+3. Verified both RPCs exist and are executable by `service_role` only; `anon` and `authenticated` cannot execute either RPC.
+4. Deployed `student-affairs` as v109 using the 30-file production baseline plus the reviewed current source modules and two required helper files. A subsequent comparison confirmed all 32 deployed files match repository `main` exactly. `verify_jwt=false` was preserved. No other Edge Function was deployed.
+
+Remaining gates:
+
+5. Verify app login/session, administrator PIN rotation, forced default-PIN transition, teacher voluntary and forced PIN changes, beneficiary PIN reset, duty-report insert/replay/review, and offline queue retention with controlled test accounts and synthetic records in a dedicated test environment. Do not use real school accounts or live school records as fixtures. No post-deployment request to v109 was visible in the reviewed 15-minute log window, so live business-flow verification is not claimed.
+6. Apply `20270101100000_lock_public_school_credential_tables.sql` only after the new Edge paths and already-deployed frontend pass those compatibility checks. This grant/policy change is a separate final stage and still requires its own explicit authorization.
+7. Recheck Security Advisor, PostgREST exposure, RLS/grants, and live feature workflows after the final stage.
 
 ## Preservation boundaries
 
@@ -54,7 +59,7 @@ The PR is a source and test guardrail only. It does **not** deploy Edge Function
 
 ## Current limitation
 
-Passing this contract test proves source-level wiring and guard assertions only. It does not prove that production version 108 has been repaired, that the SQL migrations have been applied, or that any live user journey works. Production remains unchanged until separately authorized deployment and migration steps are completed.
+The source contract and PostgreSQL 17 integration tests passed before merge. Production now has the preparation RPC migration and `student-affairs` v109. However, no authenticated end-to-end business-flow test has yet been performed against v109; do not treat deployment or source-level tests as proof that real user journeys have passed. The final table privilege lockdown remains unapplied.
 
 ## Frontend access boundary before the final lockdown
 
@@ -67,7 +72,7 @@ A read-only source inspection of the current `index.html` confirms the three tab
 
 A regression test now guards this routing order and the absence of a public REST fallback for these three tables.
 
-**Deployment blocker remains:** production version 108 is missing `app_duty_report_write` and `admin_pin_sync` (among the seven listed actions). Applying the final lockdown while that version remains deployed would revoke the old browser path before its replacement exists. Duty-report cloud writes and administrator PIN snapshot synchronization would fail, though the frontend's existing local-pending-change behavior should retain unsent changes. Therefore the final lockdown stays blocked until the selective Edge bundle is deployed and verified against controlled synthetic/test accounts.
+**Final-lockdown gate remains:** v109 now includes `app_duty_report_write`, `admin_pin_sync`, and the other five missing actions. The final migration is deliberately not applied yet: direct browser grants on `teachers`, `school_settings`, and `duty_reports` are still present. Before revoking them, verify the v109 routes with dedicated test identities and synthetic records, including offline retries and reviewed-duty-report replay. Do not use real school records for this test.
 
 ## Read-only production schema check
 
@@ -78,6 +83,6 @@ A second metadata-only check of the production schema confirmed:
 - `teachers` includes `role`, `permissions`, `pin_hash`, `pin_salt`, and `must_change_pin`.
 - `school_settings.value` is `jsonb`.
 - `app_sessions` and `student_affairs_sessions` contain the principal identity fields needed for scoped revocation.
-- The two PIN-rotation RPCs are not yet installed in production; the preparation migration is their only confirmed missing schema dependency for these new actions.
+- The two PIN-rotation RPCs are installed in production and restricted to `service_role`; the verification query confirmed no execute privilege for `anon` or `authenticated`.
 
 This was an `information_schema` / index metadata inspection only. No table rows, PIN values, hashes, salts, session tokens, or duty-report contents were read.
