@@ -48,6 +48,19 @@ test("detailed student result format is detected after title rows",()=>{
   assert.equal(result.records[0].nationality,"عماني");
 });
 
+test("header metadata tie-break selects the fuller row without guessing a score column",()=>{
+  const result=core.extractRecords([
+    ["تقرير النتائج"],
+    ["اسم الطالب","التقدير"],
+    ["اسم الطالب","التقدير","حالة القيد","الرقم التسلسلي","الجنسية"]
+  ],"Sheet1");
+  assert.equal(result.ok,false);
+  assert.match(result.error,/عمود الدرجة أو المجموع/);
+  assert.equal(result.header.rowIndex,2);
+  assert.equal(result.header.columns.serial,3);
+  assert.equal(result.header.columns.nationality,4);
+});
+
 test("maximum score column is captured without forcing it to exist",()=>{
   const rows=[
     ["اسم الطالب","الدرجة","النهاية العظمى"],
