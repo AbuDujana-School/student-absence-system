@@ -99,3 +99,24 @@ A second metadata-only check of the production schema confirmed:
 - The two PIN-rotation RPCs are installed in production and restricted to `service_role`; the verification query confirmed no execute privilege for `anon` or `authenticated`.
 
 This was an `information_schema` / index metadata inspection only. No table rows, PIN values, hashes, salts, session tokens, or duty-report contents were read.
+
+## Additional database HTTP-extension ACL finding (pg_net)
+
+Read-only production metadata inspection on 2027-01-01 found:
+
+- PostgreSQL is `17.11.0.011`; installed `pg_net` is `0.20.4`.
+- The extension catalog namespace is `public`, and `pg_net` is marked non-relocatable. Its HTTP objects live in schema `net`.
+- Schema `net` grants `USAGE` to `PUBLIC`, `anon`, and `authenticated`; the recorded grantor is `supabase_admin`.
+- `net.http_get`, `net.http_post`, and `net.http_delete` have `EXECUTE` granted to `PUBLIC`; the recorded grantor is `supabase_admin`.
+- The enabled `issue_pg_net_access` DDL event trigger points to `extensions.grant_pg_net_access()`. Its body contains a legacy grant path for much older pg_net versions; the installed 0.20.4 version is outside that version list.
+- A metadata-only scan found no application-defined database function (outside the extension helper) whose source directly calls `net.http_*`.
+
+**Exploitability boundary:** these privileges exist at the PostgreSQL role level. The project’s PostgREST exposed-schema setting could not be verified from the available project metadata. An unauthenticated OpenAPI probe stopped with HTTP 401 before PostgREST schema selection, so it did not establish whether `net` is exposed. No `net.http_*` call was attempted and no outbound request was made. Treat this as a significant ACL-hardening risk with REST reachability still unconfirmed, not as evidence of a successful exploit.
+
+**Do not issue a blind REVOKE now.** Supabase’s official guidance explains that older pg_net grants may have been made by `supabase_admin`, so a revoke executed as `postgres` may not take effect until the platform’s pg_net/Postgres upgrade transfers grant ownership. The current installed version is still 0.20.4. Supabase announced pg_net 1.0.0 to stop granting `PUBLIC` access and described the upgrade path and post-upgrade revoke behavior:
+
+- https://supabase.com/changelog/pg-net-1-0-0-stops-granting-public
+- https://supabase.com/changelog/pg-net-revoke-sticks
+
+After the project receives the platform upgrade, re-read ACL grantors and privileges. If `anon` or `authenticated` still have `USAGE` on `net`, revoke only those roles after checking Database Webhooks and any platform integration dependencies; keep required server/platform roles intact. No pg_net, schema, grant, extension, webhook, or database object was changed during this inspection.
+
