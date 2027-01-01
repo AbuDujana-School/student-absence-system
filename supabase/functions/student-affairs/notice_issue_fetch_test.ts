@@ -254,3 +254,34 @@ Deno.test("notice reader fails closed if a fallback page ends before the exact c
     "انتهت صفحات القراءة قبل العدد الدقيق",
   );
 });
+
+
+Deno.test("notice range reader keyset-paginates the complete small multi-year result", async () => {
+  const firstPage = Array.from({ length: 1000 }, (_, index) => ({
+    class_name: "9/1", date_str: "2026-11-20", record_key: "r-" + String(index + 1).padStart(4, "0"),
+  }));
+  const secondPage = Array.from({ length: 500 }, (_, index) => ({
+    class_name: "9/2", date_str: "2027-01-01", record_key: "r-" + String(index + 1001).padStart(4, "0"),
+  }));
+  const db = mockDb([
+    { data: firstPage, error: null, count: 1500 },
+    { data: secondPage, error: null },
+  ]);
+  const result = await fetchNoticeRowsForRangeIfSmall(db, "attendance", ["9/1", "9/2"], "2000-01-01", "2027-01-01");
+  assertEquals(result?.length, 1500);
+  assertEquals(db.calls.length, 2);
+  assertEquals(db.calls[0].limit, 1000);
+  assertEquals(db.calls[1].gt, { column: "record_key", value: "r-1000" });
+});
+
+Deno.test("notice range reader returns null when a keyset page cannot complete the exact count", async () => {
+  const firstPage = Array.from({ length: 1000 }, (_, index) => ({
+    class_name: "9/1", date_str: "2026-11-20", record_key: "r-" + String(index + 1).padStart(4, "0"),
+  }));
+  const db = mockDb([
+    { data: firstPage, error: null, count: 1500 },
+    { data: [], error: null },
+  ]);
+  const result = await fetchNoticeRowsForRangeIfSmall(db, "attendance", ["9/1"], "2000-01-01", "2027-01-01");
+  assertEquals(result, null);
+});
