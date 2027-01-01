@@ -894,6 +894,12 @@ jobs:
         run: deno check supabase/functions/student-affairs/app_data_gateway_write.ts
       - name: Run authenticated app data write gateway tests
         run: deno test supabase/functions/student-affairs/app_data_gateway_write_test.ts
+      - name: Type-check scoped duty-report writer
+        run: deno check supabase/functions/student-affairs/duty_reports_write.ts
+      - name: Test scoped duty-report write and review rules
+        run: deno test supabase/functions/student-affairs/duty_reports_write_test.ts
+      - name: Test secure school-data write routing and offline PIN intent
+        run: node --test tests/app-sync-gateway-write-routing.test.mjs
       - name: Verify deployed preview gateway rejects missing and unknown app sessions
         if: github.ref == 'refs/heads/test/app-data-gateway-handler-20261119' || github.ref == 'refs/heads/fix/integrated-school-sync-hardening-final-20261120' || (github.event_name == 'pull_request' && (github.event.pull_request.head.ref == 'test/app-data-gateway-handler-20261119' || github.event.pull_request.head.ref == 'fix/integrated-school-sync-hardening-final-20261120'))
         env:
@@ -1258,27 +1264,82 @@ jobs:
             records jsonb NOT NULL DEFAULT '{}'::jsonb,
             updated_at timestamptz NOT NULL DEFAULT now()
           );
+          CREATE TABLE public.teachers (
+            name text PRIMARY KEY, role text, permissions jsonb DEFAULT '{}'::jsonb,
+            pin_hash text, pin_salt text, must_change_pin boolean DEFAULT true
+          );
+          CREATE TABLE public.school_settings (key text PRIMARY KEY, value jsonb);
+          CREATE TABLE public.duty_reports (
+            id text PRIMARY KEY, date_str text NOT NULL, day_num text, period text NOT NULL,
+            class_name text NOT NULL, subject text, teacher_name text, reported_by text NOT NULL,
+            status text NOT NULL DEFAULT 'pending', reviewed_by text, reviewed_at timestamptz,
+            created_at timestamptz NOT NULL DEFAULT now()
+          );
+          CREATE TABLE public.app_sessions (
+            token_hash text PRIMARY KEY, principal_type text NOT NULL,
+            principal_name text NOT NULL, expires_at timestamptz NOT NULL,
+            created_at timestamptz NOT NULL DEFAULT now()
+          );
+          CREATE TABLE public.student_affairs_sessions (
+            id bigserial PRIMARY KEY, principal_type text NOT NULL,
+            principal_name text NOT NULL, app_session_hash text
+          );
           ALTER TABLE public.classes ENABLE ROW LEVEL SECURITY;
           ALTER TABLE public.students ENABLE ROW LEVEL SECURITY;
           ALTER TABLE public.attendance ENABLE ROW LEVEL SECURITY;
           ALTER TABLE public.behaviors ENABLE ROW LEVEL SECURITY;
+          ALTER TABLE public.teachers ENABLE ROW LEVEL SECURITY;
+          ALTER TABLE public.school_settings ENABLE ROW LEVEL SECURITY;
+          ALTER TABLE public.duty_reports ENABLE ROW LEVEL SECURITY;
           GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
           GRANT SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER
-            ON public.classes, public.students, public.attendance, public.behaviors
+            ON public.classes, public.students, public.attendance, public.behaviors,
+               public.teachers, public.school_settings, public.duty_reports
             TO anon, authenticated;
-          GRANT ALL ON public.classes, public.students, public.attendance, public.behaviors TO service_role;
+          GRANT ALL ON public.classes, public.students, public.attendance, public.behaviors,
+            public.teachers, public.school_settings, public.duty_reports,
+            public.app_sessions, public.student_affairs_sessions TO service_role;
           CREATE POLICY public_all_classes ON public.classes FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
           CREATE POLICY public_all_students ON public.students FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
           CREATE POLICY public_all_attendance ON public.attendance FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
           CREATE POLICY public_all_behaviors ON public.behaviors FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
+          CREATE POLICY public_all_teachers ON public.teachers FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
+          CREATE POLICY public_all_settings ON public.school_settings FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
+          CREATE POLICY "Enable all for duty_reports" ON public.duty_reports FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
           INSERT INTO public.classes VALUES ('10/1');
+          INSERT INTO public.teachers(name,role,permissions,pin_hash,pin_salt,must_change_pin)
+            VALUES
+              ('teacher-write-lockdown-sentinel','teacher','{"attendance":true,"mustChangePin":true}','sentinel-hash','sentinel-salt',true),
+              ('custom-write-lockdown-sentinel','custom','{"users":true}','custom-hash','custom-salt',true),
+              ('additional-admin-write-lockdown-sentinel','teacher','{"admin":true,"additionalAdmin":true}','admin-hash','admin-salt',false);
+          INSERT INTO public.school_settings(key,value) VALUES ('admin_pin','{"hash":"admin-sentinel-hash","salt":"admin-sentinel-salt"}');
+          INSERT INTO public.duty_reports(id,date_str,day_num,period,class_name,reported_by,status,created_at)
+            VALUES ('duty-write-lockdown-sentinel','2026-12-20','الأحد','1','9/1','teacher-write-lockdown-sentinel','pending','2026-12-20T06:30:00Z');
+          INSERT INTO public.app_sessions(token_hash,principal_type,principal_name,expires_at)
+            VALUES
+              (repeat('a',64),'teacher','teacher-write-lockdown-sentinel',now()+interval '1 hour'),
+              (repeat('b',64),'teacher','teacher-write-lockdown-sentinel',now()+interval '1 hour'),
+              (repeat('e',64),'custom','custom-write-lockdown-sentinel',now()+interval '1 hour'),
+              (repeat('1',64),'admin','additional-admin-write-lockdown-sentinel',now()+interval '1 hour');
+          INSERT INTO public.student_affairs_sessions(principal_type,principal_name,app_session_hash)
+            VALUES
+              ('teacher','teacher-write-lockdown-sentinel',repeat('a',64)),
+              ('teacher','teacher-write-lockdown-sentinel',repeat('b',64)),
+              ('teacher','teacher-write-lockdown-sentinel',NULL),
+              ('custom','custom-write-lockdown-sentinel',repeat('e',64)),
+              ('admin','additional-admin-write-lockdown-sentinel',repeat('1',64));
+
           INSERT INTO public.students VALUES ('10/1', 'write-lockdown-test-student');
           INSERT INTO public.attendance(record_key,date_str,class_name,period,teacher_name,records)
             VALUES ('write-lockdown-attendance','2026-12-03','10/1',1,'test-teacher','{"test":"present"}');
           INSERT INTO public.behaviors(record_key,date_str,class_name,period,teacher_name,records)
             VALUES ('write-lockdown-behavior','2026-12-03','10/1',1,'test-teacher','{"test":"positive"}');
           SQL
-      - name: Apply public school-data write lockdown migration
+      - name: Apply existing public school-data write lockdown migration
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261203110000_secure_public_school_data_writes.sql
-      - name: Verify read access, denied browser writes, service-role access, and row preservation
+      - name: Apply sensitive teacher/settings/duty access lockdown and self-PIN RPC
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101090000_secure_teacher_settings_and_duty_writes.sql
+      - name: Verify existing school-data lockdown
         run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/public_school_data_write_lockdown.sql
+      - name: Verify sensitive-table privileges, row preservation and own-PIN session revocation
+        run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/secure_teacher_settings_duty_writes.sql
