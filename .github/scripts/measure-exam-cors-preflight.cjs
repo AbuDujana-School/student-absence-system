@@ -13,6 +13,8 @@ const { corsHeaders, corsPreflightHeaders } = vm.runInNewContext(
   backend.slice(start, end) + '\n({ corsHeaders, corsPreflightHeaders })'
 );
 const counts = { baseline: { OPTIONS: 0, POST: 0 }, candidate: { OPTIONS: 0, POST: 0 } };
+let syntheticCorsHeaders;
+let syntheticPreflightHeaders;
 const api = http.createServer((req, res) => {
   const mode = req.url.slice(1);
   if (!Object.hasOwn(counts, mode) || !['OPTIONS', 'POST'].includes(req.method)) {
@@ -22,9 +24,9 @@ const api = http.createServer((req, res) => {
   const count = ++counts[mode][req.method];
   req.resume();
   if (req.method === 'OPTIONS') {
-    res.writeHead(204, mode === 'candidate' ? corsPreflightHeaders : corsHeaders).end();
+    res.writeHead(204, mode === 'candidate' ? syntheticPreflightHeaders : syntheticCorsHeaders).end();
   } else {
-    res.writeHead(200, corsHeaders).end(JSON.stringify({ count }));
+    res.writeHead(200, syntheticCorsHeaders).end(JSON.stringify({ count }));
   }
 });
 const site = http.createServer((req, res) => {
@@ -39,6 +41,12 @@ const listen = server => new Promise((resolve, reject) => {
   try {
     await listen(api);
     await listen(site);
+    // The measured page is a synthetic localhost origin. Override only the
+    // allowed origin in these in-memory test responses; production source is
+    // separately asserted to allow only the official school origin.
+    const syntheticOrigin = 'http://127.0.0.1:' + site.address().port;
+    syntheticCorsHeaders = { ...corsHeaders, 'Access-Control-Allow-Origin': syntheticOrigin };
+    syntheticPreflightHeaders = { ...corsPreflightHeaders, 'Access-Control-Allow-Origin': syntheticOrigin };
     browser = await chromium.launch();
     const page = await browser.newPage();
     await page.goto('http://127.0.0.1:' + site.address().port);
