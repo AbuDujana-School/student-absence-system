@@ -2974,7 +2974,7 @@ for (const escapedEntity of ['&amp;', '&lt;', '&gt;', '&quot;', '&#39;']) {
   assert.ok(editorEscHelper.includes(escapedEntity),
     'The HTML escaping helper must encode ' + escapedEntity);
 }
-const editorFallbackEscaper = vm.runInNewContext(editorEscHelper + "\\nesc", {
+const editorFallbackEscaper = vm.runInNewContext(editorEscHelper + "\nesc", {
   SecurityUtils: undefined
 });
 const hostileHtmlProbe = '<img src="x" onerror="window.__xssProbe=true">';
