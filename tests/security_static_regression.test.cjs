@@ -398,6 +398,15 @@ test("dynamic school class and behavior labels are escaped before HTML rendering
   assert.doesNotMatch(promptRenderer, /\$\{options\.inputType/);
   assert.doesNotMatch(promptRenderer, /\$\{options\.inputMode/);
 
+  const toastStart = source.indexOf("function showToast(message, type = 'success')");
+  const toastEnd = source.indexOf("function dismissToast(", toastStart);
+  assert.ok(toastStart >= 0 && toastEnd > toastStart, "could not isolate toast renderer");
+  const toastRenderer = source.slice(toastStart, toastEnd);
+  assert.match(toastRenderer, /const toastType = Object\.prototype\.hasOwnProperty\.call\(bg, type\) \? type : 'success'/);
+  assert.match(toastRenderer, /\$\{bg\[toastType\]\}/);
+  assert.match(toastRenderer, /\$\{ic\[toastType\]\}/);
+  assert.doesNotMatch(toastRenderer, /\$\{bg\[type\]|\$\{ic\[type\]/);
+
   const dutyTodayStart = source.indexOf("function renderDutyTodayRecords()");
   const dutyTodayEnd = source.indexOf("function initDutyAdminPanel()", dutyTodayStart);
   assert.ok(dutyTodayStart >= 0 && dutyTodayEnd > dutyTodayStart, "could not isolate duty today renderer");
