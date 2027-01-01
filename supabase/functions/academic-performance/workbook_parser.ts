@@ -165,10 +165,7 @@ function assertZipWorkbookContainer(bytes: Uint8Array, extension: string): void 
       throw new Error("WORKBOOK_ZIP_EXPANDED_SIZE_LIMIT");
     }
     if (compressedBytes === 0 && uncompressedBytes > 0) {
-      throw new Error("WORKBOOK_ZIP_EXPANSION_RATIO_LIMIT");
-    }
-    if (compressedBytes > 0 && uncompressedBytes / compressedBytes > 1000) {
-      throw new Error("WORKBOOK_ZIP_EXPANSION_RATIO_LIMIT");
+      throw new Error("WORKBOOK_ZIP_DIRECTORY_INVALID");
     }
 
     const fileName = decoder.decode(bytes.subarray(cursor + 46, cursor + 46 + fileNameLength));
