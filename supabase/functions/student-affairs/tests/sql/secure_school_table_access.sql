@@ -177,16 +177,24 @@ BEGIN
     OR has_table_privilege('anon',v_table,'INSERT')
     OR has_table_privilege('anon',v_table,'UPDATE')
     OR has_table_privilege('anon',v_table,'DELETE')
+    OR has_table_privilege('anon',v_table,'TRUNCATE')
+    OR has_table_privilege('anon',v_table,'REFERENCES')
+    OR has_table_privilege('anon',v_table,'TRIGGER')
     OR has_table_privilege('authenticated',v_table,'SELECT')
     OR has_table_privilege('authenticated',v_table,'INSERT')
     OR has_table_privilege('authenticated',v_table,'UPDATE')
-    OR has_table_privilege('authenticated',v_table,'DELETE') THEN
+    OR has_table_privilege('authenticated',v_table,'DELETE')
+    OR has_table_privilege('authenticated',v_table,'TRUNCATE')
+    OR has_table_privilege('authenticated',v_table,'REFERENCES')
+    OR has_table_privilege('authenticated',v_table,'TRIGGER') THEN
     RAISE EXCEPTION 'New public table inherited browser-role privileges';
   END IF;
   IF has_sequence_privilege('anon',v_sequence,'USAGE')
     OR has_sequence_privilege('anon',v_sequence,'SELECT')
     OR has_sequence_privilege('authenticated',v_sequence,'USAGE')
-    OR has_sequence_privilege('authenticated',v_sequence,'SELECT') THEN
+    OR has_sequence_privilege('authenticated',v_sequence,'SELECT')
+    OR has_sequence_privilege('anon',v_sequence,'UPDATE')
+    OR has_sequence_privilege('authenticated',v_sequence,'UPDATE') THEN
     RAISE EXCEPTION 'New public sequence inherited browser-role privileges';
   END IF;
   IF has_function_privilege('anon',v_function,'EXECUTE')
@@ -200,7 +208,11 @@ BEGIN
   END IF;
   IF NOT has_table_privilege('service_role',v_table,'SELECT')
     OR NOT has_table_privilege('service_role',v_table,'INSERT')
+    OR NOT has_table_privilege('service_role',v_table,'UPDATE')
+    OR NOT has_table_privilege('service_role',v_table,'DELETE')
     OR NOT has_sequence_privilege('service_role',v_sequence,'USAGE')
+    OR NOT has_sequence_privilege('service_role',v_sequence,'SELECT')
+    OR NOT has_sequence_privilege('service_role',v_sequence,'UPDATE')
     OR NOT has_function_privilege('service_role',v_function,'EXECUTE') THEN
     RAISE EXCEPTION 'service_role lost an expected default privilege on a future object';
   END IF;
