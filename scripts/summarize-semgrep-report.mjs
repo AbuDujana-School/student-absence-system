@@ -20,6 +20,13 @@ const findings = results.map((result) => {
 console.log(JSON.stringify({
   scanner: "Semgrep CE",
   total_findings: findings.length,
+  blocking_findings: findings.filter(finding => finding.severity === "ERROR").length,
   counts_by_severity: counts,
   findings,
 }, null, 2));
+
+const blockingFindings = findings.filter(finding => finding.severity === "ERROR");
+if (blockingFindings.length > 0) {
+  console.error(`Semgrep blocking findings: ${blockingFindings.length} (severity ERROR).`);
+  process.exitCode = 1;
+}
