@@ -1,0 +1,181 @@
+const { test, expect } = require("@playwright/test");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const source = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+const styleStart = source.indexOf('<style id="attendance-entry-redesign">');
+const styleEnd = source.indexOf("</style>", styleStart);
+if (styleStart < 0 || styleEnd <= styleStart) throw new Error("Attendance entry CSS block was not found.");
+const attendanceCss = source.slice(styleStart, styleEnd + "</style>".length);
+const statuses = [
+  ["present", "حاضر"], ["absent", "غائب"], ["late", "متأخر"],
+  ["escape", "متسرب"], ["outside", "خارج"], ["excused", "مستأذن"]
+];
+const longName = "الخليل بن ابراهيم بن خميس سيف القويطعي";
+
+function cardMarkup(student, selectedStatus) {
+  const buttons = statuses.map(([key, label]) =>
+    `<button type="button" class="status-btn att-status-btn ${key === selectedStatus ? "is-active" : "is-inactive"}" data-status="${key}" aria-pressed="${key === selectedStatus}">${label}</button>`
+  ).join("");
+  return `<div class="student-row att-student-card" data-current-status="${selectedStatus}">
+    <div class="att-name-capsule"><i class="fa-solid fa-graduation-cap" aria-hidden="true"></i><h2>${student}</h2></div>
+    <div class="att-status-row">${buttons}</div>
+  </div>`;
+}
+
+function fixtureHtml(dark = false) {
+  return `<!doctype html><html lang="ar" dir="rtl" class="${dark ? "dark" : ""}">
+  <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <style>html,body{margin:0;min-height:100%;font-family:Arial,sans-serif}.fa-solid{display:inline-block}</style>${attendanceCss}</head>
+  <body><main id="attendanceView" class="att-entry-screen">
+    <select id="sessionPeriodSelect" hidden><option>1</option></select>
+    <div class="att-content">
+      <div class="att-topbar" dir="rtl">
+        <button class="att-no-absence-btn">✓ لا غائب</button>
+        <button class="att-period-pill">الحصة الأولى</button>
+        <button class="att-back-btn">عودة</button>
+      </div>
+      <div class="att-class-context"><h2>رصد الصف 9/1</h2><p>التاريخ: 2027-01-01 | الحصة 1</p></div>
+      <section class="att-panel">
+        <div class="att-panel-heading"><h3>قائمة الطلاب</h3><span class="att-total-count">إجمالي: 6</span></div>
+        <div id="liveStatsBar" class="att-stats-grid">
+          ${statuses.map(([key,label]) => `<button class="att-stat-btn" data-filter-status="${key}" aria-pressed="false"><span>${label}</span><strong>1</strong></button>`).join("")}
+        </div>
+        <div class="att-search-row"><div class="att-search-wrap"><input id="attendanceSearch" placeholder="بحث عن طالب"><button id="attendanceSearchClear" hidden>×</button></div><button class="att-all-present-btn">الكل حاضر</button></div>
+        <div id="studentsListContainer" class="att-students-list">
+          ${statuses.map(([key]) => cardMarkup(longName, key)).join("")}
+        </div>
+      </section>
+    </div>
+    <div class="att-save-footer"><div id="attendanceSaveState" class="att-save-state" data-save-state="saved"><span>جميع البيانات محفوظة</span></div>
+      <div class="att-save-actions"><button class="att-undo-btn">تراجع</button><button class="att-save-btn">حفظ الرصد</button></div>
+    </div>
+  </main></body></html>`;
+}
+
+test("attendance cards and all six status controls remain one-line without horizontal overflow at every target viewport", async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await page.setContent(fixtureHtml(false));
+  for (const width of [320, 360, 375, 390, 414, 430, 768]) {
+    await page.setViewportSize({ width, height: 844 });
+    const result = await page.evaluate(() => {
+      const screen = document.getElementById("attendanceView");
+      const rows = [...document.querySelectorAll("#studentsListContainer .student-row")];
+      const names = rows.map(row => {
+        const capsule = row.querySelector(".att-name-capsule");
+        const name = capsule.querySelector("h2");
+        return {
+          width: capsule.getBoundingClientRect().width,
+          height: capsule.getBoundingClientRect().height,
+          lineHeight: parseFloat(getComputedStyle(name).lineHeight),
+          whiteSpace: getComputedStyle(name).whiteSpace,
+          fontWeight: Number(getComputedStyle(name).fontWeight),
+          textFits: name.scrollWidth <= name.clientWidth + 1
+        };
+      });
+      const buttons = rows.map(row => [...row.querySelectorAll(".att-status-btn")].map(button => ({
+        top: button.getBoundingClientRect().top,
+        width: button.getBoundingClientRect().width,
+        textFits: button.scrollWidth <= button.clientWidth + 1,
+        whiteSpace: getComputedStyle(button).whiteSpace,
+        fontSize: parseFloat(getComputedStyle(button).fontSize),
+        fontWeight: Number(getComputedStyle(button).fontWeight)
+      })));
+      return {
+        viewport: document.documentElement.clientWidth,
+        document: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth),
+        screen: screen.getBoundingClientRect().width,
+        screenOverflowX: getComputedStyle(screen).overflowX,
+        names,
+        buttons,
+        cards: rows.map(row => row.getBoundingClientRect().height)
+      };
+    });
+    expect(result.document, `horizontal overflow at ${width}px`).toBeLessThanOrEqual(result.viewport + 1);
+    expect(result.screenOverflowX, "attendance screen must contain horizontal overflow").toBe("hidden");
+    expect(result.names.every(name => name.whiteSpace === "nowrap" && name.fontWeight >= 800 && name.textFits), `long student names must fit one line at ${width}px: ${JSON.stringify(result.names)}`).toBeTruthy();
+    expect(result.names.every(name => Math.abs(name.width - result.names[0].width) < 1), "name capsules must have one common width").toBeTruthy();
+    expect(result.buttons.every(row => row.length === 6 && row.every(button => Math.abs(button.top - row[0].top) < 1 && button.whiteSpace === "nowrap" && button.fontWeight >= 800 && button.fontSize >= (width <= 360 ? 10 : 10.5) && button.textFits)), `six status buttons must fit one row at ${width}px with the required font size`).toBeTruthy();
+    expect(result.cards.every(height => Math.abs(height - result.cards[0]) < 1), "all student cards must have a common height").toBeTruthy();
+  }
+  await page.close();
+});
+
+test("sticky save footer remains attached to the viewport while the page scrolls", async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 500 } });
+  await page.setContent(fixtureHtml(false));
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  const geometry = await page.locator(".att-save-footer").evaluate(element => {
+    const rect = element.getBoundingClientRect();
+    return { top: rect.top, bottom: rect.bottom, height: rect.height, viewport: window.innerHeight, position: getComputedStyle(element).position };
+  });
+  expect(geometry.position).toBe("sticky");
+  expect(Math.abs(geometry.bottom - geometry.viewport)).toBeLessThanOrEqual(3);
+  expect(geometry.height).toBeGreaterThan(60);
+  await page.close();
+});
+
+test("dark mode keeps the name capsule, status controls and sticky save bar high-contrast", async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await page.setContent(fixtureHtml(true));
+  const colors = await page.evaluate(() => {
+    const name = document.querySelector(".att-name-capsule h2");
+    const active = document.querySelector('.att-status-btn[data-status="present"].is-active');
+    const inactive = document.querySelector('.att-status-btn[data-status="present"].is-inactive');
+    const footer = document.querySelector(".att-save-footer");
+    const undo = document.querySelector(".att-undo-btn");
+    return {
+      name: getComputedStyle(name).color,
+      capsule: getComputedStyle(name.parentElement).backgroundImage,
+      activeText: getComputedStyle(active).color,
+      activeBg: getComputedStyle(active).backgroundColor,
+      inactiveText: getComputedStyle(inactive).color,
+      footerPosition: getComputedStyle(footer).position,
+      footerBg: getComputedStyle(footer).backgroundColor,
+      footerBottomPadding: parseFloat(getComputedStyle(footer).paddingBottom),
+      undoBg: getComputedStyle(undo).backgroundColor,
+      periodBg: getComputedStyle(document.querySelector(".att-period-pill")).backgroundColor,
+      periodBorder: getComputedStyle(document.querySelector(".att-period-pill")).borderTopColor,
+      backBg: getComputedStyle(document.querySelector(".att-back-btn")).backgroundColor,
+      backText: getComputedStyle(document.querySelector(".att-back-btn")).color,
+      backBorder: getComputedStyle(document.querySelector(".att-back-btn")).borderTopColor,
+      title: getComputedStyle(document.querySelector(".att-panel-heading h3")).color
+    };
+  });
+  expect(colors.name).toBe("rgb(248, 250, 252)");
+  expect(colors.capsule).toContain("linear-gradient");
+  expect(colors.activeText).toBe("rgb(255, 255, 255)");
+  expect(colors.activeBg).toBe("rgb(5, 150, 105)");
+  expect(colors.inactiveText).toBe("rgb(167, 243, 208)");
+  expect(colors.footerPosition).toBe("sticky");
+  expect(colors.footerBg).toBe("rgb(30, 41, 59)");
+  expect(colors.footerBottomPadding).toBeGreaterThanOrEqual(16);
+  expect(colors.undoBg).toBe("rgb(51, 65, 85)");
+  expect(colors.periodBg).toBe("rgb(51, 65, 85)");
+  expect(colors.periodBorder).toBe("rgb(100, 116, 139)");
+  expect(colors.backBg).toBe("rgb(51, 65, 85)");
+  expect(colors.backText).toBe("rgb(241, 245, 249)");
+  expect(colors.backBorder).toBe("rgb(71, 85, 105)");
+  expect(colors.title).toBe("rgb(248, 250, 252)");
+  await page.close();
+});
+
+test("light mode keeps status text and the green immediate-save control visible", async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await page.setContent(fixtureHtml(false));
+  const defaultColors = await page.evaluate(() => ({
+    activeBg: getComputedStyle(document.querySelector('.att-status-btn[data-status="present"].is-active')).backgroundColor,
+    inactiveText: getComputedStyle(document.querySelector('.att-status-btn[data-status="present"].is-inactive')).color,
+    noAbsenceBg: getComputedStyle(document.querySelector(".att-no-absence-btn")).backgroundColor,
+    totalText: getComputedStyle(document.querySelector(".att-total-count")).color
+  }));
+  await page.locator(".att-no-absence-btn").hover();
+  const hoverColor = await page.locator(".att-no-absence-btn").evaluate(element => getComputedStyle(element).backgroundColor);
+  const colors = { ...defaultColors, noAbsenceHover: hoverColor };
+  expect(colors.activeBg).toBe("rgb(0, 139, 100)");
+  expect(colors.inactiveText).toBe("rgb(6, 95, 70)");
+  expect(colors.noAbsenceBg).toBe("rgb(0, 139, 100)");
+  expect(colors.noAbsenceHover).toBe("rgb(0, 112, 80)");
+  expect(colors.totalText).toBe("rgb(0, 139, 100)");
+  await page.close();
+});

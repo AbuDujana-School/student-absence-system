@@ -9,6 +9,7 @@ on:
       - "reserve-workflow.js"
       - "pearl-emerald-royale.css"
       - "tests/pearl_emerald_visual_preview.spec.cjs"
+      - "tests/attendance-entry-responsive.spec.cjs"
       - ".github/workflows/pearl-emerald-visual-preview.yml"
   workflow_dispatch:
 
@@ -48,6 +49,9 @@ jobs:
         env:
           PEARL_PREVIEW_URL: http://127.0.0.1:4173/index.html
         run: npx playwright test tests/pearl_emerald_visual_preview.spec.cjs --reporter=line
+      - name: Verify attendance entry responsive layout in isolation
+        if: always()
+        run: npx playwright test tests/attendance-entry-responsive.spec.cjs --reporter=line --workers=1
       - name: Finalize visual evidence manifest
         if: always()
         run: |

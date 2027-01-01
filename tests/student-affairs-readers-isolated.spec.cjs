@@ -864,17 +864,17 @@ test("attendance excused remains a sixth single-row status with unchanged select
       return {top:r.top,left:r.left,right:r.right,client:button.clientWidth,scroll:button.scrollWidth};
     }));
     expect(new Set(geometry.map(v => Math.round(v.top))).size).toBe(1);
-    expect(geometry.every(v => v.left >= 0 && v.right <= width && v.client > 0 && v.scroll <= v.client + 1)).toBe(true);
+    expect(geometry.every(v => v.left >= 0 && v.right <= width && v.client > 0 && v.scroll <= v.client + 1), JSON.stringify({ width, geometry })).toBe(true);
   }
   const excused = page.locator('#studentsListContainer [data-status="excused"]');
   await excused.click();
-  await expect(excused).toHaveClass(/bg-sky-600/);
+  await expect(excused).toHaveClass(/is-active/);
   await expect(page.locator("#statExcused")).toHaveText("1");
   expect(await page.evaluate(() => currentAttendanceRecord["طالب تجريبي"])).toBe("excused");
   await excused.click();
   expect(await page.evaluate(() => attendanceUndoStack.length)).toBe(1);
   await page.locator("#undoAttendanceBtn").click();
   await expect(page.locator("#statExcused")).toHaveText("0");
-  await expect(page.locator('#studentsListContainer [data-status="present"]')).toHaveClass(/bg-emerald-600/);
+  await expect(page.locator('#studentsListContainer [data-status="present"]')).toHaveClass(/is-active/);
   expect(traffic.blockedWrites).toEqual([]);
 });
