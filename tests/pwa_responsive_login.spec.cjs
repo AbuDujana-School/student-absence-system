@@ -49,9 +49,10 @@ const fixture = [
 const viewports = [
   { label: "compact phone 320x568", width: 320, height: 568 },
   { label: "phone 360x780", width: 360, height: 780 },
-  { label: "phone 393x852", width: 393, height: 852 },
-  { label: "large phone 412x915", width: 412, height: 915 },
-  { label: "large phone 432x960", width: 432, height: 960 },
+  { label: "phone 375x812", width: 375, height: 812 },
+  { label: "phone 390x844", width: 390, height: 844 },
+  { label: "large phone 414x896", width: 414, height: 896 },
+  { label: "large phone 430x932", width: 430, height: 932 },
   { label: "phone landscape 844x390", width: 844, height: 390 },
   { label: "tablet portrait 800x1280", width: 800, height: 1280 },
   { label: "desktop 1366x768", width: 1366, height: 768 }
@@ -81,17 +82,40 @@ for (const viewport of viewports) {
         root: rect("#loginView"),
         image: rect(".login-bg-img"),
         content: rect(".login-content"),
+        contentPaddingLeft: parseFloat(css(".login-content").paddingLeft),
+        contentPaddingRight: parseFloat(css(".login-content").paddingRight),
+        country: rect(".login-country"),
         ministry: rect(".login-ministry"),
         schoolName: rect(".login-school-name"),
+        gradeBadge: rect(".login-grade-badge"),
+        tagline: rect(".login-tagline"),
+        logoHalo: rect(".login-logo-halo"),
+        logoInner: rect(".login-logo-inner"),
+        logoImage: rect(".login-logo-inner img"),
         form: rect(".login-form"),
         input: rect("#schoolLoginPinInput"),
         button: rect("#loginSubmitBtn"),
+        formDisplay: css(".login-form").display,
+        formDirection: css(".login-form").flexDirection,
+        formGap: css(".login-form").gap,
+        formPadding: css(".login-form").padding,
+        formBorderRadius: css(".login-form").borderRadius,
+        formMaxWidth: css(".login-form").maxWidth,
+        logoInnerPadding: css(".login-logo-inner").padding,
+        logoInnerOverflow: css(".login-logo-inner").overflow,
+        logoInnerRadius: css(".login-logo-inner").borderRadius,
+        logoImageFit: css(".login-logo-inner img").objectFit,
+        logoImageRadius: css(".login-logo-inner img").borderRadius,
         imagePosition: css(".login-bg-img").position,
         imageObjectFit: css(".login-bg-img").objectFit,
         bodyOverflowY: css("body").overflowY,
         formPosition: css(".login-form").position,
         inputMode: document.querySelector("#schoolLoginPinInput").getAttribute("inputmode"),
-        inputType: document.querySelector("#schoolLoginPinInput").type
+        inputType: document.querySelector("#schoolLoginPinInput").type,
+        placeholder: document.querySelector("#schoolLoginPinInput").getAttribute("placeholder"),
+        pinLabelCount: document.querySelectorAll(".login-pin-label").length,
+        submitButtonCount: document.querySelectorAll("#schoolLoginForm button").length,
+        footer: rect(".login-footer")
       };
     });
 
@@ -112,18 +136,52 @@ for (const viewport of viewports) {
     expect(metrics.ministry.width).toBeGreaterThan(0);
     expect(metrics.schoolName.width).toBeGreaterThan(0);
     expect(metrics.formPosition).toBe("relative");
+    expect(metrics.formDisplay).toBe("flex");
+    expect(metrics.formDirection).toBe("column");
+    expect(metrics.formGap).toBe("12px");
+    expect(metrics.formPadding).toBe("14px");
+    expect(metrics.formBorderRadius).toBe("22px");
+    expect(metrics.formMaxWidth).toBe("318px");
     expect(metrics.form.width).toBeGreaterThan(200);
-    expect(metrics.form.right).toBeLessThanOrEqual(viewport.width + 1);
-    expect(metrics.input.height).toBeGreaterThanOrEqual(48);
-    expect(metrics.button.height).toBeGreaterThanOrEqual(48);
+    expect(metrics.form.width).toBeLessThanOrEqual(318);
+    expect(metrics.form.right).toBeLessThanOrEqual(viewport.width - 27);
+    expect(metrics.contentPaddingLeft).toBe(28);
+    expect(metrics.contentPaddingRight).toBe(28);
+    expect(metrics.logoHalo.width).toBeGreaterThanOrEqual(92);
+    expect(metrics.logoHalo.width).toBeLessThanOrEqual(108);
+    expect(metrics.logoInner.width).toBeCloseTo(metrics.logoImage.width, 0);
+    expect(metrics.logoInner.height).toBeCloseTo(metrics.logoImage.height, 0);
+    expect(metrics.logoInnerPadding).toBe("0px");
+    expect(metrics.logoInnerOverflow).toBe("hidden");
+    expect(metrics.logoInnerRadius).toBe("50%");
+    expect(metrics.logoImageFit).toBe("cover");
+    expect(metrics.logoImageRadius).toBe("50%");
+    expect(metrics.input.height).toBe(52);
+    expect(metrics.button.height).toBe(52);
     expect(metrics.input.width).toBeGreaterThan(200);
     expect(metrics.button.width).toBeGreaterThan(200);
+    expect(metrics.button.top - metrics.input.bottom).toBeCloseTo(12, 0);
     expect(metrics.inputMode).toBe("numeric");
     expect(metrics.inputType).toBe("password");
+    expect(metrics.placeholder).toBe("أدخل الرقم السري هنا");
+    expect(metrics.pinLabelCount).toBe(0);
+    expect(metrics.submitButtonCount).toBe(1);
     expect(metrics.bodyOverflowY).toBe("auto");
+    expect(metrics.schoolName.left).toBeGreaterThanOrEqual(metrics.content.left + 27);
+    expect(metrics.schoolName.right).toBeLessThanOrEqual(metrics.content.right - 27);
+    expect(metrics.schoolName.bottom).toBeLessThanOrEqual(metrics.gradeBadge.top);
+    expect(metrics.tagline.bottom).toBeLessThanOrEqual(metrics.form.top);
+    expect(metrics.footer.bottom).toBeLessThanOrEqual(metrics.content.bottom + 1);
 
-    await expect(page.locator(".login-ministry")).toHaveText("سلطنة عمان وزارة التعليم");
-    await expect(page.locator(".login-school-name")).toHaveText("مدرسة أبو دجانة الأنصاري للبنين (9–12)");
+    await expect(page.locator(".login-country")).toHaveText("سلطنة عُمان");
+    await expect(page.locator(".login-ministry")).toHaveText("وزارة التعليم");
+    await expect(page.locator(".login-school-name")).toHaveText("مدرسة أبو دجانة الأنصاري للبنين");
+    await expect(page.locator(".login-grade-badge")).toHaveText("الصفوف (9 - 12)");
+    await expect(page.locator(".login-tagline")).toHaveText("العلمُ بَناءٌ، والأخلاقُ أساسُه");
+    await expect(page.locator(".login-footer p")).toHaveText("بالإخلاص نرتقي، وبالعلم نبني المستقبل");
+    await expect(page.locator(".login-pin-label")).toHaveCount(0);
+    await expect(page.locator("#schoolLoginForm button")).toHaveCount(1);
+    expect(source).not.toContain("تم تسجيل الدخول بنجاح");
     await expect(page.locator("#schoolLoginForm")).toHaveAttribute("onsubmit", "handleUserLogin(event)");
     await expect(page.locator("#loginSubmitBtn")).toHaveText("تسجيل الدخول");
     await page.locator("#schoolLoginPinInput").focus();
