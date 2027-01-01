@@ -1349,7 +1349,7 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261203110000_secure_public_school_data_writes.sql
       - name: Verify read access, denied browser writes, service-role access, and row preservation
         run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/public_school_data_write_lockdown.sql
-school-credential-access-postgres17:
+  school-credential-access-postgres17:
     name: PostgreSQL 17 school credential and default-ACL integration
     runs-on: ubuntu-24.04
     env:
