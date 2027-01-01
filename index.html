@@ -6330,7 +6330,6 @@ function saSwitchMainSection(secNumber){
 
 
 <script defer src="https://cdn.tailwindcss.com"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script defer src="./timetable-pdf-import.js?v=20261225-static-cache-1"></script>
 <!-- Chart.js is loaded on demand when a chart view is opened. -->
 <script>window.tailwind = window.tailwind || {}; window.tailwind.config = { darkMode: 'class' };</script>
@@ -6349,8 +6348,6 @@ const SUPABASE_URL = IS_CLOUDFLARE_BRANCH_PREVIEW ? "https://wawplttrpiinoukpjqq
 const SUPABASE_ANON_KEY = IS_CLOUDFLARE_BRANCH_PREVIEW
   ? "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Indhd3BsdHRycGlpbm91a3BqcXF4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQyMDMzOTEsImV4cCI6MjEwOTc3OTM5MX0.wL11406QXMUjjMRcMQrmkZ-wbUBuQhajxpSOn1e6bhA"
   : "sb_publishable_xHm5_31UUMAQwpegIxhOTg_iiGdFLW5";
-const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-
 // Keep the modern Supabase publishable key in the apikey header only.
 // Legacy anon keys are JWTs and may also be forwarded as a Bearer token.
 function getSupabasePublicDataHeaders(extraHeaders = {}) {
@@ -6361,48 +6358,7 @@ function getSupabasePublicDataHeaders(extraHeaders = {}) {
   return headers;
 }
 
-// Observe Supabase Auth internals used by PostgREST without changing their
-// promise chain. The school app uses its own app_login/app_session flow; these
-// traces help identify whether the SDK's implicit getSession/lock path stalls.
-function installSupabaseAuthDiagnostics() {
-  const auth = sb?.auth;
-  if (!auth) return;
-  for (const method of ["getSession", "_acquireLock"]) {
-    const original = auth[method];
-    if (typeof original !== "function" || original.__appAuthTraceWrapped) continue;
-    const wrapped = function (...args) {
-      const startedAt = performance.now();
-      console.info(`[AUTH_TRACE] supabase-auth:${method}:start`);
-      let result;
-      try {
-        result = original.apply(this, args);
-      } catch (error) {
-        console.warn(`[AUTH_TRACE] supabase-auth:${method}:throw`, {
-          elapsedMs: Math.round(performance.now() - startedAt),
-          message: error?.message || String(error)
-        });
-        throw error;
-      }
-      if (result && typeof result.then === "function") {
-        result.then(
-          () => console.info(`[AUTH_TRACE] supabase-auth:${method}:settled`, {
-            elapsedMs: Math.round(performance.now() - startedAt)
-          }),
-          error => console.warn(`[AUTH_TRACE] supabase-auth:${method}:rejected`, {
-            elapsedMs: Math.round(performance.now() - startedAt),
-            message: error?.message || String(error)
-          })
-        );
-      }
-      return result;
-    };
-    wrapped.__appAuthTraceWrapped = true;
-    try { auth[method] = wrapped; } catch (error) {
-      console.warn(`[AUTH_TRACE] supabase-auth:${method}:instrumentation-unavailable`);
-    }
-  }
-}
-installSupabaseAuthDiagnostics();
+
 const APP_PEPPER = 'AbuDujana_School_v3_2024_#Sec!PBKDF2';
 const LEGACY_APP_PEPPER = 'AbuDujana_School_v2_2024_#Sec!';
 const SESSION_TTL_MS = 8*60*60*1000;

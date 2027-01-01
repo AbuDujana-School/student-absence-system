@@ -189,3 +189,91 @@ test("browser-facing production Edge Functions allow only the official GitHub Pa
   assert.doesNotMatch(cronOnly, /["']Access-Control-Allow-Origin["']\s*:\s*["']\*["']/);
   assert.match(cronOnly, /x-cron-secret/);
 });
+
+
+
+test("main PWA shell does not initialize the unused Supabase Auth SDK", () => {
+  const html = fs.readFileSync(path.join(repoRoot, "index.html"), "utf8");
+  const serviceWorker = fs.readFileSync(path.join(repoRoot, "sw.js"), "utf8");
+
+  assert.doesNotMatch(html, /supabase-js@/i);
+  assert.doesNotMatch(html, /window\.supabase\.createClient/);
+  assert.doesNotMatch(html, /installSupabaseAuthDiagnostics/);
+  assert.doesNotMatch(html, /\bsb\s*\?\.auth/);
+
+  // Online requests remain on the dedicated app-session / fetch transport.
+  assert.match(html, /function appAuthRequest\(/);
+  assert.match(html, /async function fetchAllPaginated\(/);
+  assert.match(html, /action:\s*["']app_data_gateway_read["']/);
+
+  // Only the app-shell cache is rotated; offline data stores are untouched.
+  assert.match(serviceWorker, /CACHE_NAME\s*=\s*["']abudujana-app-v437["']/);
+  assert.match(serviceWorker, /RUNTIME_CACHE\s*=\s*["']abudujana-static-v265["']/);
+});
+
+test("frontend Student Affairs security actions are implemented by the current Edge handler", () => {
+  const frontend = fs.readFileSync(path.join(repoRoot, "index.html"), "utf8");
+  const edge = fs.readFileSync(path.join(repoRoot, "supabase", "functions", "student-affairs", "index.ts"), "utf8");
+  const actions = [
+    "app_data_gateway_read",
+    "app_data_gateway_delta",
+    "app_data_gateway_write",
+    "admin_pin_sync",
+    "admin_rotate_pin",
+    "admin_force_rotate_pin",
+    "teacher_change_own_pin",
+    "teacher_rotate_own_pin",
+    "admin_rotate_beneficiary_pin",
+    "app_duty_report_write",
+    "admin_create_beneficiary",
+    "admin_update_beneficiary",
+    "admin_delete_beneficiary",
+  ];
+
+  for (const action of actions) {
+    const frontendCallsAction =
+      frontend.includes('action: "' + action + '"') ||
+      frontend.includes("action: '" + action + "'");
+    const edgeHandlesAction =
+      edge.includes('body?.action === "' + action + '"') ||
+      edge.includes("body?.action === '" + action + "'") ||
+      edge.includes('body.action === "' + action + '"') ||
+      edge.includes("body.action === '" + action + "'");
+
+    assert.ok(frontendCallsAction, "frontend must call the documented action: " + action);
+    assert.ok(edgeHandlesAction, "Student Affairs Edge handler must implement: " + action);
+  }
+
+  assert.ok(edge.includes("handleDutyReportWrite(req, body, writeDependencies)"));
+  assert.ok(edge.includes("async function writeAppDataGateway(req: Request, body: any)"));
+  assert.ok(edge.includes("handleAppDataGatewayWrite(req, body, {"));
+});
+
+test("beneficiary permission updates reject PIN material and use the dedicated rate-limited reset path", () => {
+  const edge = fs.readFileSync(
+    path.join(repoRoot, "supabase", "functions", "student-affairs", "index.ts"),
+    "utf8",
+  );
+
+  const updateStart = edge.indexOf('if (body?.action === "admin_update_beneficiary"');
+  const updateEnd = edge.indexOf('\n  if (body?.action ===', updateStart + 1);
+  assert.ok(updateStart >= 0 && updateEnd > updateStart, "could not isolate beneficiary update handler");
+  const updateHandler = edge.slice(updateStart, updateEnd);
+
+  assert.ok(updateHandler.includes(
+    "if (!isDelete && (body.pin_hash !== undefined || body.pin_salt !== undefined))",
+  ));
+  assert.ok(!updateHandler.includes("pinHash = body.pin_hash"));
+  assert.ok(!updateHandler.includes("pinSalt = body.pin_salt"));
+
+  const rotateStart = edge.indexOf('if (body?.action === "admin_rotate_beneficiary_pin")');
+  const rotateEnd = edge.indexOf('\n  if (body?.action ===', rotateStart + 1);
+  assert.ok(rotateStart >= 0 && rotateEnd > rotateStart, "could not isolate beneficiary PIN reset handler");
+  const rotateHandler = edge.slice(rotateStart, rotateEnd);
+
+  assert.ok(rotateHandler.includes("rateLimit(req)"));
+  assert.ok(rotateHandler.includes("isAppPinAlreadyAssigned(newPin)"));
+  assert.ok(rotateHandler.includes("pbkdf2("));
+  assert.ok(rotateHandler.includes("admin_manage_beneficiary_academic_guarded"));
+  assert.ok(rotateHandler.includes("sessions_revoked: true"));
+});

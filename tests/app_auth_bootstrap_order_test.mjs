@@ -370,7 +370,7 @@ test("first cloud manifest and table reads have explicit five-minute deadlines",
 
 
 test("publishable API keys are sent only as apikey while legacy JWT anon keys retain Bearer compatibility", () => {
-  const helper = section("function getSupabasePublicDataHeaders(", "function installSupabaseAuthDiagnostics()");
+  const helper = section("function getSupabasePublicDataHeaders(", "const APP_PEPPER =");
   const publishableHeaders = runInNewContext(
     `${helper}
 getSupabasePublicDataHeaders({ "Content-Type": "application/json" })`,
