@@ -882,7 +882,7 @@ jobs:
         run: node --test tests/app_auth_bootstrap_order_test.mjs tests/admin_login_secondary_modules_test.mjs tests/timetable_substitution_support_selection_test.mjs tests/offline_login_fallback_test.mjs tests/offline_credential_snapshot_route_test.mjs tests/pwa_update_strategy_test.mjs
       - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
         with:
-          deno-version: v2.x
+          deno-version: v2.9.10
       - name: Test student detail script loading and multi-student privacy guards
         run: node --test tests/student_detail_record_safety_test.mjs
       - name: Check inline application JavaScript syntax
