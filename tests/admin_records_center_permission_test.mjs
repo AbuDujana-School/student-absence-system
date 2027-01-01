@@ -443,7 +443,13 @@ test("administrative-records access unlocks the center only while its modal is o
   assert.ok(panelStart >= 0 && panelEnd > panelStart);
   assert.ok(panelAccess.includes("return canBypassDashboard(user) || hasDashboardPermission(user);"));
   assert.doesNotMatch(panelAccess, /adminRecords/);
-  assert.ok(html.includes("function isAdminAuthorized() { if (isGeneralAdminUser() || isAdditionalAdminUser()) return true;"));
+  const authStart = html.indexOf("function isAdminAuthorized()");
+  const authEnd = html.indexOf("\\n}", authStart);
+  assert.ok(authStart >= 0 && authEnd > authStart, "Could not isolate the administrative authorization helper");
+  const authFunction = html.slice(authStart, authEnd + 2);
+  assert.match(authFunction, /if \\(isGeneralAdminUser\\(\\) \\|\\| isAdditionalAdminUser\\(\\)\\) return true;/);
+  assert.match(authFunction, /temporaryAdminAuthUntil > Date\\.now\\(\\)/);
+  assert.doesNotMatch(authFunction, /sessionStorage\\s*\\.\\s*getItem\\s*\\(/);
   assert.ok(centerScript.includes("function close(){if(!modal)return;delete window.__arcReportRange;window.__arcReportHostPrefix='';delete window.__arcAttendanceReportIndex;delete window.__arcAttendanceReportOwner;restoreRepPanel();modal.classList.add('hidden');document.body.style.overflow='';document.getElementById('dashboardSelectionView')?.classList.remove('hidden');view='hub';if(typeof refreshReportPanelsVisibility==='function')refreshReportPanelsVisibility();}"));
 });
 
