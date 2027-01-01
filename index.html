@@ -4134,13 +4134,13 @@ html.dark #classesGrid.pe-cols-4 .pe-grade-col[data-grade="12"] .pe-class-name,h
   #attendanceView .att-stat-btn:focus-visible, #attendanceView .att-search-row button:focus-visible,
   #attendanceView .att-save-footer button:focus-visible { outline: 3px solid #C49A4A; outline-offset: 2px; }
   #attendanceView .att-status-btn[data-status="present"] { --status-active-bg:#008B64; --status-active-shadow:rgba(0,139,100,.45); --status-soft-bg:#DCF5EA; --status-soft-border:#6EE0B2; --status-soft-text:#065F46; }
-  #attendanceView .att-status-btn[data-status="absent"] { --status-active-bg:#475569; --status-active-shadow:rgba(71,85,105,.45); --status-soft-bg:#E2E8F0; --status-soft-border:#94A3B8; --status-soft-text:#1E293B; }
+  #attendanceView .att-status-btn[data-status="absent"] { --status-active-bg:#2F4356; --status-active-shadow:rgba(47,67,86,.48); --status-soft-bg:#E2E8F0; --status-soft-border:#94A3B8; --status-soft-text:#1E293B; }
   #attendanceView .att-status-btn[data-status="late"] { --status-active-bg:#D97706; --status-active-shadow:rgba(217,119,6,.45); --status-soft-bg:#FFEDD5; --status-soft-border:#FB923C; --status-soft-text:#9A3412; }
   #attendanceView .att-status-btn[data-status="escape"] { --status-active-bg:#DC2626; --status-active-shadow:rgba(220,38,38,.45); --status-soft-bg:#FEE2E2; --status-soft-border:#F87171; --status-soft-text:#991B1B; }
   #attendanceView .att-status-btn[data-status="outside"] { --status-active-bg:#B88A33; --status-active-shadow:rgba(184,138,51,.45); --status-soft-bg:#FBF1D9; --status-soft-border:#D9B55F; --status-soft-text:#785318; }
   #attendanceView .att-status-btn[data-status="excused"] { --status-active-bg:#0284C7; --status-active-shadow:rgba(2,132,199,.45); --status-soft-bg:#E0F2FE; --status-soft-border:#38BDF8; --status-soft-text:#075985; }
   #attendanceView .att-student-card[data-current-status="present"] { --card-bg:#F4FBF8; --card-border:#B7E8D4; --card-accent:#008B64; }
-  #attendanceView .att-student-card[data-current-status="absent"] { --card-bg:#F8FAFC; --card-border:#CBD5E1; --card-accent:#475569; }
+  #attendanceView .att-student-card[data-current-status="absent"] { --card-bg:#F8FAFC; --card-border:#CBD5E1; --card-accent:#2F4356; }
   #attendanceView .att-student-card[data-current-status="late"] { --card-bg:#FFFBF5; --card-border:#FCD5A5; --card-accent:#D97706; }
   #attendanceView .att-student-card[data-current-status="escape"] { --card-bg:#FEF8F8; --card-border:#FECACA; --card-accent:#DC2626; }
   #attendanceView .att-student-card[data-current-status="outside"] { --card-bg:#FFFCF5; --card-border:#F2DCA8; --card-accent:#B88A33; }
@@ -4654,12 +4654,10 @@ html.dark #classesGrid.pe-cols-4 .pe-grade-col[data-grade="12"] .pe-class-name,h
     #attendanceView.att-entry-screen { padding-inline: 4px; }
     #attendanceView .att-students-list { padding: 6px 3px; gap: 7px; }
     #attendanceView #studentsListContainer .student-row.att-student-card { padding: 6px; }
-    #attendanceView .att-name-capsule { gap: 3px; padding-inline: 4px; }
-    #attendanceView .att-name-capsule i {
-      flex-basis: 10px; width: 10px; height: 10px; font-size: 10px;
-    }
+    #attendanceView .att-name-capsule { gap: 0; padding-inline: 7px; }
+    #attendanceView .att-name-capsule i { display: none; }
     #attendanceView .att-name-capsule h2 {
-      font-size: 11.5px; letter-spacing: -.075em;
+      font-size: 10.5px; letter-spacing: -.07em; font-weight: 900;
     }
   }
 
