@@ -11863,7 +11863,6 @@ async function handleUserLogin(e) {
     // Student Affairs is deliberately lazy-loaded when its screen is opened.
     // Its reports, competition and supervision queries must never run during
     // the primary app login or compete with the first dashboard paint.
-    showToast("أهلاً بك: " + activeUser.name, "success");
     setSchoolLoginPin("");
   } catch(error) {
     if (error?.status === 401 || error?.status === 429) {
