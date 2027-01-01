@@ -5,14 +5,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 
-async function runSummarizer(scriptPath, report) {
+async function runSummarizer(scriptPath, report, expectedStatus = 0) {
   const dir = await mkdtemp(join(tmpdir(), "school-security-report-"));
   try {
     const reportPath = join(dir, "report.json");
     await writeFile(reportPath, JSON.stringify(report), "utf8");
     const script = new URL(scriptPath, import.meta.url);
     const result = spawnSync(process.execPath, [script.pathname, reportPath], { encoding: "utf8" });
-    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.status, expectedStatus, result.stderr);
     return result.stdout;
   } finally {
     await rm(dir, { recursive: true, force: true });
@@ -32,7 +32,7 @@ test("Semgrep summary prints finding metadata but no message or source context",
         metadata: { confidence: "HIGH" },
       },
     }],
-  });
+  }, 1);
   assert.match(output, /javascript\.express\.security\.audit\.xss/);
   assert.match(output, /"line": 84/);
   assert.match(output, /"severity": "ERROR"/);
@@ -63,7 +63,7 @@ test("Trivy summary prints vulnerability metadata but not descriptions or source
         CauseMetadata: { Code: { Lines: [{ Content: "SENSITIVE-CODE-MUST-NOT-PRINT" }] } },
       }],
     }],
-  });
+  }, 1);
   assert.match(output, /CVE-2026-12345/);
   assert.match(output, /AVD-DS-0001/);
   assert.match(output, /"severity": "HIGH"/);
