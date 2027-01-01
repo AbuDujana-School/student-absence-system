@@ -15623,8 +15623,8 @@ function renderSubjectDutyDays() {
   c.innerHTML = all.map(cat => { 
     const cd = sd[cat] || ''; 
     const isCustom = db.customCategories.includes(cat);
-    const delBtn = isCustom ? `<button onclick="deleteCustomCategory('${escapeHtml(cat)}')" class="text-red-500 hover:text-red-700 px-1" title="حذف الفئة"><i class="fa-solid fa-trash-can text-xs"></i></button>` : '';
-    return `<div class="border border-slate-200 rounded-xl p-3 bg-slate-50 dark:bg-slate-900/50">
+    const delBtn = isCustom ? '<button type="button" data-delete-category class="text-red-500 hover:text-red-700 px-1" title="حذف الفئة"><i class="fa-solid fa-trash-can text-xs"></i></button>' : '';
+    return `<div data-category-card="${escapeHtml(cat)}" class="border border-slate-200 rounded-xl p-3 bg-slate-50 dark:bg-slate-900/50">
       <div class="flex justify-between items-center mb-2">
         <div class="font-bold text-xs text-emerald-700 dark:text-emerald-300">${escapeHtml(cat)}</div>
         ${delBtn}
@@ -15632,6 +15632,10 @@ function renderSubjectDutyDays() {
       <select data-category="${escapeHtml(cat)}" class="subject-duty-select w-full p-2 border border-slate-200 rounded-xl text-xs bg-white dark:bg-slate-800 outline-none"><option value="">بدون مناوبة</option>${SCHOOL_DAYS.map(d => `<option value="${d}" ${cd === d ? 'selected' : ''}>${d}</option>`).join('')}</select></div>`; 
   }).join('');
   c.querySelectorAll('.subject-duty-select').forEach(el => el.addEventListener('change', () => setCategoryDutyDay(el.dataset.category, el.value)));
+  c.querySelectorAll('[data-delete-category]').forEach(button => {
+    const category = button.closest('[data-category-card]')?.getAttribute('data-category-card');
+    if (category) button.addEventListener('click', () => { void deleteCustomCategory(category); });
+  });
 }
 
 async function addNewCustomCategory() {
