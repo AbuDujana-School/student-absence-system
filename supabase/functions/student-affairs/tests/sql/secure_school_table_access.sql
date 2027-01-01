@@ -110,6 +110,14 @@ BEGIN
       OR NOT has_function_privilege('service_role',v_http_post,'EXECUTE') THEN
       RAISE EXCEPTION 'Trusted server roles lost pg_net privileges';
     END IF;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='supabase_functions_admin') THEN
+      IF NOT has_schema_privilege('supabase_functions_admin','net','USAGE')
+        OR NOT has_table_privilege('supabase_functions_admin',v_queue,'SELECT')
+        OR NOT has_sequence_privilege('supabase_functions_admin',v_sequence,'USAGE')
+        OR NOT has_function_privilege('supabase_functions_admin',v_http_post,'EXECUTE') THEN
+        RAISE EXCEPTION 'Supabase Functions admin lost its existing pg_net capabilities';
+      END IF;
+    END IF;
   END IF;
 END $qa_pg_net$;
 
