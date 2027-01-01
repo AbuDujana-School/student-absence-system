@@ -135,6 +135,13 @@ async function findAppPrincipal(pin: string, loadPepper: () => Promise<string>):
   });
 }
 
+async function isAppPinAlreadyAssigned(pin: string): Promise<boolean> {
+  // Reuse the server-side login resolver for administrator, teacher and custom
+  // accounts; never rely on the browser's cached credential snapshot.
+  const existing = await findAppPrincipal(pin, async () => await getPepper());
+  return existing !== null;
+}
+
 async function currentAppPrincipal(type: string, name: string): Promise<AppPrincipal | null> {
   if (type === "admin") {
     let effectivePermissions: Record<string, boolean>;
@@ -1346,6 +1353,9 @@ async function handle(req: Request) {
         return reply(401, { error: "رمز المدير الحالي غير صحيح." });
       }
       await clearFailedLogin(rate.key);
+      if (await isAppPinAlreadyAssigned(newPin)) {
+        return reply(409, { error: "الرمز الجديد مستخدم لحساب آخر." });
+      }
 
       const legacyPeppers = await getLegacyPeppers();
       const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
@@ -1386,6 +1396,9 @@ async function handle(req: Request) {
         ? await verifyNewPin("1234", secure.pin_salt, secure.pin_hash, await getPepper())
         : await verifyExistingPin("1234", record.salt, record.hash, await getLegacyPeppers());
       if (!isStillDefault) return reply(409, { error: "لم يعد رمز المدير الافتراضي فعالاً؛ استخدم تغيير الرمز المعتاد." });
+      if (await isAppPinAlreadyAssigned(newPin)) {
+        return reply(409, { error: "الرمز الجديد مستخدم لحساب آخر." });
+      }
 
       const legacyPeppers = await getLegacyPeppers();
       const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
@@ -1433,6 +1446,9 @@ async function handle(req: Request) {
         return reply(401, { error: "الرمز الحالي غير صحيح." });
       }
       await clearFailedLogin(rate.key);
+      if (await isAppPinAlreadyAssigned(newPin)) {
+        return reply(409, { error: "الرمز الجديد مستخدم لحساب آخر." });
+      }
 
       const legacyPeppers = await getLegacyPeppers();
       const pinSalt = hex(crypto.getRandomValues(new Uint8Array(16)));
@@ -1460,6 +1476,9 @@ async function handle(req: Request) {
       }
       const newPin = body.new_pin;
       if (!validPin(newPin)) return reply(400, { error: "يجب أن يتكون رمز الدخول الجديد من 4 إلى 10 أرقام." });
+      if (await isAppPinAlreadyAssigned(newPin)) {
+        return reply(409, { error: "الرمز الجديد مستخدم لحساب آخر." });
+      }
 
       const legacyPeppers = await getLegacyPeppers();
       const pinSalt = hex(crypto.getRandomValues(new Uint8Array(16)));
