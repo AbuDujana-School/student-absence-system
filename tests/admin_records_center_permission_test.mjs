@@ -443,7 +443,13 @@ test("administrative-records access unlocks the center only while its modal is o
   assert.ok(panelStart >= 0 && panelEnd > panelStart);
   assert.ok(panelAccess.includes("return canBypassDashboard(user) || hasDashboardPermission(user);"));
   assert.doesNotMatch(panelAccess, /adminRecords/);
-  assert.ok(html.includes("function isAdminAuthorized() { if (isGeneralAdminUser() || isAdditionalAdminUser()) return true;"));
+  const authStart = html.indexOf("function isAdminAuthorized()");
+  const authEnd = html.indexOf("\n}", authStart);
+  assert.ok(authStart >= 0 && authEnd > authStart, "Could not isolate the administrative authorization helper");
+  const authFunction = html.slice(authStart, authEnd + 2);
+  assert.match(authFunction, /if \(isGeneralAdminUser\(\) \|\| isAdditionalAdminUser\(\)\) return true;/);
+  assert.match(authFunction, /temporaryAdminAuthUntil > Date\.now\(\)/);
+  assert.doesNotMatch(authFunction, /sessionStorage\s*\.\s*getItem\s*\(/);
   assert.ok(centerScript.includes("function close(){if(!modal)return;delete window.__arcReportRange;window.__arcReportHostPrefix='';delete window.__arcAttendanceReportIndex;delete window.__arcAttendanceReportOwner;restoreRepPanel();modal.classList.add('hidden');document.body.style.overflow='';document.getElementById('dashboardSelectionView')?.classList.remove('hidden');view='hub';if(typeof refreshReportPanelsVisibility==='function')refreshReportPanelsVisibility();}"));
 });
 
@@ -661,7 +667,7 @@ test("PWA release identifier updates the worker URL and rotates only school app 
   const workerMarker = 'workerContainer.register("./sw.js?v=';
   const workerBuild = html.split(workerMarker)[1]?.split('"')[0];
 
-  assert.equal(appBuild, "2026-12-31-exam-perf-1");
+  assert.equal(appBuild, "2027-01-01-offline-session-security-1");
   const expectedWorkerBuild = appBuild?.replace(/^(\d{4})-(\d{2})-(\d{2})-/, "$1$2$3-");
   assert.equal(workerBuild, expectedWorkerBuild, "The worker URL must use the compact form of the app build identifier");
   assert.match(serviceWorker, /const CACHE_NAME = 'abudujana-app-v[0-9]+';/, 'PWA release must declare a numeric app-shell cache version');
