@@ -102,12 +102,18 @@ jobs:
       - name: Recreate pre-fix public school table access in isolated PostgreSQL
         run: |
           psql -v ON_ERROR_STOP=1 <<'SQL'
-          -- The timetable owner test created the base teachers table earlier in this same isolated DB.
+          -- Works in both isolated PostgreSQL jobs: one already has a minimal
+          -- teachers table, the other starts with no school credential tables.
+          CREATE TABLE IF NOT EXISTS public.teachers (
+            name text PRIMARY KEY,
+            role text NOT NULL DEFAULT 'teacher',
+            permissions jsonb NOT NULL DEFAULT '{}'::jsonb
+          );
           ALTER TABLE public.teachers
             ADD COLUMN IF NOT EXISTS pin_hash text,
             ADD COLUMN IF NOT EXISTS pin_salt text,
             ADD COLUMN IF NOT EXISTS must_change_pin boolean NOT NULL DEFAULT false;
-          CREATE TABLE public.duty_reports (
+          CREATE TABLE IF NOT EXISTS public.duty_reports (
             id text PRIMARY KEY,
             date_str text NOT NULL,
             day_num text,
@@ -125,7 +131,9 @@ jobs:
           ALTER TABLE public.school_settings ENABLE ROW LEVEL SECURITY;
           ALTER TABLE public.duty_reports ENABLE ROW LEVEL SECURITY;
           GRANT ALL PRIVILEGES ON public.teachers, public.school_settings, public.duty_reports TO service_role;
+          DROP POLICY IF EXISTS public_all_teachers ON public.teachers;
           DROP POLICY IF EXISTS public_all_settings ON public.school_settings;
+          DROP POLICY IF EXISTS "Enable all for duty_reports" ON public.duty_reports;
           INSERT INTO public.teachers(name, role, permissions, pin_hash, pin_salt, must_change_pin)
           VALUES
             ('qa-security-preservation', 'teacher', '{"attendance": true}'::jsonb, repeat('a', 64), repeat('b', 32), false),
