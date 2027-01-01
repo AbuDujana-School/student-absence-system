@@ -440,7 +440,7 @@ test('native login form uses standard browser submission without custom pointer 
   const loginEnd = html.indexOf('<section id="uiReviewLauncher"', loginStart);
   const login = html.slice(loginStart, loginEnd);
   assert.match(login, /<form id="schoolLoginForm"[^>]*onsubmit="handleUserLogin\(event\)"/);
-  assert.match(login, /<button type="submit" class="sl-submit" id="loginSubmitBtn">تسجيل الدخول<\/button>/);
+  assert.match(login, /<button type="submit" class="login-submit-btn" id="loginSubmitBtn"><span>تسجيل الدخول<\/span><\/button>/);
   assert.equal(html.includes('submitButton.addEventListener("pointerup"'), false);
   assert.equal(html.includes('schoolLoginPad'), false);
 });
