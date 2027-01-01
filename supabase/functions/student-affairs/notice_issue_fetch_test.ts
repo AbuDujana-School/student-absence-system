@@ -51,7 +51,7 @@ Deno.test("notice reader batches the authorized classes when the combined result
   assertEquals(db.calls[0].in, { column: "class_name", values: classes });
   assertEquals(db.calls[0].gte, { column: "date_str", value: "2026-01-01" });
   assertEquals(db.calls[0].lte, { column: "date_str", value: "2026-12-31" });
-  assertEquals(db.calls[0].limit, 1000);
+  assertEquals(db.calls[0].limit, 5000);
   assertEquals(db.calls[0].selectOptions, { count: "exact" });
   assertEquals(db.calls[0].orders.map((item: any) => item.column), ["date_str", "class_name", "record_key"]);
 });
@@ -166,7 +166,7 @@ Deno.test("notice range reader batches a complete multi-year range in one query"
   assertEquals(db.calls[0].in, { column: "class_name", values: classes });
   assertEquals(db.calls[0].gte, { column: "date_str", value: "2000-01-01" });
   assertEquals(db.calls[0].lte, { column: "date_str", value: "2027-01-01" });
-  assertEquals(db.calls[0].limit, 5000);
+  assertEquals(db.calls[0].limit, 1000);
 });
 
 Deno.test("notice range reader preserves the per-class per-year ceiling across multiple years", async () => {
