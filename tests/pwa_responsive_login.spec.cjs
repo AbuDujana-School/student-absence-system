@@ -165,8 +165,8 @@ for (const viewport of viewports) {
     expect(metrics.logoImageRadius).toBe("50%");
     expect(metrics.logoImageTransform).not.toBe("none");
     expect(metrics.contentPaddingBottom).toBeGreaterThanOrEqual(metrics.compactViewport ? 12 : 220);
-    expect(metrics.input.height).toBe(metrics.compactViewport ? 44 : 52);
-    expect(metrics.button.height).toBe(metrics.compactViewport ? 44 : 52);
+    expect(metrics.input.height).toBe(52);
+    expect(metrics.button.height).toBe(52);
     expect(metrics.input.width).toBeGreaterThan(200);
     expect(metrics.button.width).toBeGreaterThan(200);
     expect(metrics.button.top - metrics.input.bottom).toBeCloseTo(12, 0);
