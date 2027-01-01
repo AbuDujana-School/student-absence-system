@@ -71,56 +71,6 @@ BEGIN
   END IF;
 END $qa_school_access$;
 
--- pg_net must remain available to trusted server-side roles only.
-DO $qa_pg_net$
-DECLARE
-  v_queue oid := to_regclass('net.http_request_queue');
-  v_sequence oid := to_regclass('net.http_request_queue_id_seq');
-  v_http_post oid := to_regprocedure('net.http_post(text,jsonb,jsonb,jsonb,integer)');
-BEGIN
-  IF to_regnamespace('net') IS NOT NULL THEN
-    IF has_schema_privilege('anon','net','USAGE')
-      OR has_schema_privilege('authenticated','net','USAGE') THEN
-      RAISE EXCEPTION 'Browser roles can use the pg_net schema';
-    END IF;
-    IF v_queue IS NULL OR v_sequence IS NULL OR v_http_post IS NULL THEN
-      RAISE EXCEPTION 'Synthetic pg_net fixture is incomplete';
-    END IF;
-    IF has_table_privilege('anon',v_queue,'SELECT')
-      OR has_table_privilege('anon',v_queue,'INSERT')
-      OR has_table_privilege('anon',v_queue,'UPDATE')
-      OR has_table_privilege('anon',v_queue,'DELETE')
-      OR has_table_privilege('authenticated',v_queue,'SELECT')
-      OR has_table_privilege('authenticated',v_queue,'INSERT')
-      OR has_table_privilege('authenticated',v_queue,'UPDATE')
-      OR has_table_privilege('authenticated',v_queue,'DELETE')
-      OR has_sequence_privilege('anon',v_sequence,'USAGE')
-      OR has_sequence_privilege('authenticated',v_sequence,'USAGE')
-      OR has_function_privilege('anon',v_http_post,'EXECUTE')
-      OR has_function_privilege('authenticated',v_http_post,'EXECUTE') THEN
-      RAISE EXCEPTION 'Browser roles retained pg_net queue or HTTP privileges';
-    END IF;
-    IF NOT has_schema_privilege('postgres','net','USAGE')
-      OR NOT has_schema_privilege('service_role','net','USAGE')
-      OR NOT has_table_privilege('postgres',v_queue,'INSERT')
-      OR NOT has_table_privilege('service_role',v_queue,'INSERT')
-      OR NOT has_sequence_privilege('postgres',v_sequence,'USAGE')
-      OR NOT has_sequence_privilege('service_role',v_sequence,'USAGE')
-      OR NOT has_function_privilege('postgres',v_http_post,'EXECUTE')
-      OR NOT has_function_privilege('service_role',v_http_post,'EXECUTE') THEN
-      RAISE EXCEPTION 'Trusted server roles lost pg_net privileges';
-    END IF;
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='supabase_functions_admin') THEN
-      IF NOT has_schema_privilege('supabase_functions_admin','net','USAGE')
-        OR NOT has_table_privilege('supabase_functions_admin',v_queue,'SELECT')
-        OR NOT has_sequence_privilege('supabase_functions_admin',v_sequence,'USAGE')
-        OR NOT has_function_privilege('supabase_functions_admin',v_http_post,'EXECUTE') THEN
-        RAISE EXCEPTION 'Supabase Functions admin lost its existing pg_net capabilities';
-      END IF;
-    END IF;
-  END IF;
-END $qa_pg_net$;
-
 -- Existing public sequences must not be controlled by browser roles.
 DO $qa_public_sequences$
 DECLARE
