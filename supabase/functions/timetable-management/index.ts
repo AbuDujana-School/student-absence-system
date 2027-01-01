@@ -16,6 +16,7 @@ import { buildBatchSubstitutionPlan, countTeacherTeachingPeriods, getAbsentTeach
 import { canAccessTeacherTimetablePortal, canIncludeOtherDepartments, canUseTimetableAction, resolveTimetablePrincipal, type TimetableAuthStore, type TimetablePrincipal } from "./session_auth.ts";
 import { canCustomCoordinatorManageDepartment, canViewSchoolwideReserveArchive, canViewReserveStatsForDepartment } from "./reserve_authorization.ts";
 import { isSubstitutionDayOpen } from "./reserve_edit_window.ts";
+import { safeClassVacancyAssignmentError, safeTimetableDayErrorMessage, safeTimetableImportError } from "../_shared/timetable_error_safety.ts";
 
 function safeErrorCode(error: unknown): string {
   const candidate = error && typeof error === "object" && "code" in error
@@ -1028,12 +1029,10 @@ async function handle(req: Request) {
       if (error) throw error;
       return reply(200, { result: data });
     } catch (error) {
-      const message = error instanceof Error ? error.message : "";
-      if (message.includes("تعارض") || message.includes("مسودة") || message.includes("المعلم غير مطابق") || message.includes("غير موجود")) {
-        return reply(409, { error: message });
-      }
+      const safeError = safeTimetableImportError(error);
+      if (safeError) return reply(safeError.status, { error: safeError.message });
       console.error("Timetable import administration failed:", safeErrorCode(error));
-      return reply(500, { error: "تعذر تنفيذ عملية إدارة الجدول. تحقق من تطبيق migration التطوير." });
+      return reply(500, { error: "تعذر تنفيذ عملية إدارة الجدول حالياً. لم يتم تأكيد التعديل." });
     }
   }
 
@@ -1123,9 +1122,8 @@ async function handle(req: Request) {
         updatedAt: setting?.updated_at || null,
       });
     } catch (error) {
-      const detail = error instanceof Error ? error.message : "خطأ غير محدد";
-      console.error("Teacher timetable portal status failed:", safeErrorCode(detail));
-      return reply(500, { error: "تعذر تحميل حالة تفعيل الجداول للمعلمين: " + detail });
+      console.error("Teacher timetable portal status failed:", safeErrorCode(error));
+      return reply(500, { error: "تعذر تحميل حالة تفعيل الجداول للمعلمين حالياً." });
     }
   }
 
@@ -1152,9 +1150,8 @@ async function handle(req: Request) {
       if (error) throw error;
       return reply(200, { ok: true, enabled: data.enabled === true, mode, selectedTeacherNames: data.selected_teacher_names || [] });
     } catch (error) {
-      const detail = error instanceof Error ? error.message : "خطأ غير محدد";
-      console.error("Teacher timetable portal mode update failed:", safeErrorCode(detail));
-      return reply(500, { error: "تعذر حفظ وضع عرض الجداول: " + detail });
+      console.error("Teacher timetable portal mode update failed:", safeErrorCode(error));
+      return reply(500, { error: "تعذر حفظ وضع عرض الجداول حالياً. لم يتم تأكيد التعديل." });
     }
   }
 
@@ -1407,11 +1404,8 @@ async function handle(req: Request) {
       if (error) throw error;
       return reply(200, { ok: true, result: data, matchingTotals });
     } catch (error) {
-      const detail = error && typeof error === "object"
-        ? String((error as any).message || (error as any).details || (error as any).hint || (error as any).code || JSON.stringify(error))
-        : String(error || "سبب غير محدد");
-      console.error("Timetable day operation failed:", safeErrorCode(detail));
-      return reply(400, { error: detail || "تعذر معالجة اليوم." });
+      console.error("Timetable day operation failed:", safeErrorCode(error));
+      return reply(400, { error: safeTimetableDayErrorMessage(error) });
     }
   }
 
@@ -1447,10 +1441,10 @@ async function handle(req: Request) {
           : "حُفظ الإسناد في المسودة مع سجل التدقيق ضمن عملية واحدة.",
       });
     } catch (error) {
-      const message = error instanceof Error ? error.message : "تعذر إسناد الحصة.";
-      console.error("Class vacancy assignment failed:", safeErrorCode(message));
-      const status = /غير موجود|ليس لديه حصة فراغ|مسجل بالفعل|لا تقبل التعديل|يتجاوز عدد حصص/i.test(message) ? 409 : 400;
-      return reply(status, { error: message });
+      const safeError = safeClassVacancyAssignmentError(error);
+      if (safeError) return reply(safeError.status, { error: safeError.message });
+      console.error("Class vacancy assignment failed:", safeErrorCode(error));
+      return reply(500, { error: "تعذر إسناد الحصة. لم يتم تأكيد التعديل." });
     }
   }
 
@@ -2264,7 +2258,7 @@ async function handle(req: Request) {
       return reply(200,{ok:true,active:true,version:activeVersion,weekday,absentTeacherName,lessons:lessonOptions,includeOtherDepartments,...(forEdit?{editTeacherDirectory}: {})});
     } catch(error) {
       console.error("Substitution request failed:", safeErrorCode(error));
-      return reply(400,{error:error instanceof Error?error.message:"تعذر إتمام إجراء الاحتياط."});
+      return reply(500,{error:"تعذر تحميل بيانات الاحتياط حالياً. حاول مرة أخرى."});
     }
   }
 
