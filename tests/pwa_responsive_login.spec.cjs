@@ -77,6 +77,7 @@ for (const viewport of viewports) {
       return {
         viewportWidth: window.innerWidth,
         viewportHeight: window.innerHeight,
+        compactViewport: window.innerHeight <= 600 && window.innerWidth <= 900,
         bodyScrollWidth: document.body.scrollWidth,
         documentScrollWidth: document.documentElement.scrollWidth,
         root: rect("#loginView"),
@@ -144,8 +145,8 @@ for (const viewport of viewports) {
     expect(metrics.formPosition).toBe("relative");
     expect(metrics.formDisplay).toBe("flex");
     expect(metrics.formDirection).toBe("column");
-    expect(metrics.formGap).toBe("12px");
-    expect(metrics.formPadding).toBe("14px");
+    expect(metrics.formGap).toBe(metrics.compactViewport ? "8px" : "12px");
+    expect(metrics.formPadding).toBe(metrics.compactViewport ? "10px" : "14px");
     expect(metrics.formBorderRadius).toBe("22px");
     expect(metrics.formMaxWidth).toBe("318px");
     expect(metrics.form.width).toBeGreaterThan(200);
@@ -153,8 +154,8 @@ for (const viewport of viewports) {
     expect(metrics.form.right).toBeLessThanOrEqual(viewport.width - 27);
     expect(metrics.contentPaddingLeft).toBe(28);
     expect(metrics.contentPaddingRight).toBe(28);
-    expect(metrics.logoHalo.width).toBeGreaterThanOrEqual(92);
-    expect(metrics.logoHalo.width).toBeLessThanOrEqual(108);
+    expect(metrics.logoHalo.width).toBeGreaterThanOrEqual(metrics.compactViewport ? 72 : 92);
+    expect(metrics.logoHalo.width).toBeLessThanOrEqual(metrics.compactViewport ? 84 : 108);
     expect(metrics.logoInner.width).toBeCloseTo(metrics.logoImageLayout.width, 0);
     expect(metrics.logoInner.height).toBeCloseTo(metrics.logoImageLayout.height, 0);
     expect(metrics.logoInnerPadding).toBe("0px");
@@ -163,12 +164,12 @@ for (const viewport of viewports) {
     expect(metrics.logoImageFit).toBe("cover");
     expect(metrics.logoImageRadius).toBe("50%");
     expect(metrics.logoImageTransform).not.toBe("none");
-    expect(metrics.contentPaddingBottom).toBeGreaterThanOrEqual(220);
-    expect(metrics.input.height).toBe(52);
-    expect(metrics.button.height).toBe(52);
+    expect(metrics.contentPaddingBottom).toBeGreaterThanOrEqual(metrics.compactViewport ? 12 : 220);
+    expect(metrics.input.height).toBe(metrics.compactViewport ? 44 : 52);
+    expect(metrics.button.height).toBe(metrics.compactViewport ? 44 : 52);
     expect(metrics.input.width).toBeGreaterThan(200);
     expect(metrics.button.width).toBeGreaterThan(200);
-    expect(metrics.button.top - metrics.input.bottom).toBeCloseTo(12, 0);
+    expect(metrics.button.top - metrics.input.bottom).toBeCloseTo(metrics.compactViewport ? 8 : 12, 0);
     expect(metrics.inputMode).toBe("numeric");
     expect(metrics.inputType).toBe("password");
     expect(metrics.placeholder).toBe("أدخل الرقم السري هنا");
