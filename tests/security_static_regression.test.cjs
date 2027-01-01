@@ -377,36 +377,36 @@ test("dynamic school class and behavior labels are escaped before HTML rendering
   const urgentEnd = source.indexOf("\nfunction printUrgentCategoryReport(type)", urgentStart);
   assert.ok(urgentStart >= 0 && urgentEnd > urgentStart, "could not isolate urgent category renderer");
   const urgentRenderer = source.slice(urgentStart, urgentEnd);
-  assert.match(urgentRenderer, /!\['absent', 'escape', 'outside', 'late'\]\.includes\(type\)/);
+  assert.match(urgentRenderer, /!\[\x27absent\x27, \x27escape\x27, \x27outside\x27, \x27late\x27\]\.includes\(type\)/);
   assert.match(urgentRenderer, /Object\.prototype\.hasOwnProperty\.call\(config, type\)/);
 
   const classFilterStart = source.indexOf("function populateBehaviorReportClassSelect()");
-  const classFilterEnd = source.indexOf("\\nfunction resetBehaviorReportFilters()", classFilterStart);
+  const classFilterEnd = source.indexOf("\nfunction resetBehaviorReportFilters()", classFilterStart);
   assert.ok(classFilterStart >= 0 && classFilterEnd > classFilterStart, "could not isolate behavior report class filter");
   const classFilter = source.slice(classFilterStart, classFilterEnd);
-  assert.match(classFilter, /صف \\$\\{escapeHtml\\(formatClassName\\(x\\)\\)\\}/);
-  assert.doesNotMatch(classFilter, /صف \\$\\{formatClassName\\(x\\)\\}/);
+  assert.match(classFilter, /صف \$\{escapeHtml\(formatClassName\(x\)\)\}/);
+  assert.doesNotMatch(classFilter, /صف \$\{formatClassName\(x\)\}/);
 
   const promptStart = source.indexOf("function showPrompt(message, options = {})");
   const promptEnd = source.indexOf("// Branch previews must route every Edge Function", promptStart);
   assert.ok(promptStart >= 0 && promptEnd > promptStart, "could not isolate prompt renderer");
   const promptRenderer = source.slice(promptStart, promptEnd);
-  assert.match(promptRenderer, /const allowedInputTypes = new Set\\(/);
-  assert.match(promptRenderer, /const allowedInputModes = new Set\\(/);
-  assert.match(promptRenderer, /type=\\"\\$\\{inputType\\}\\"/);
-  assert.match(promptRenderer, /inputmode=\\"\\$\\{inputMode\\}\\"/);
-  assert.doesNotMatch(promptRenderer, /\\$\\{options\\.inputType/);
-  assert.doesNotMatch(promptRenderer, /\\$\\{options\\.inputMode/);
+  assert.match(promptRenderer, /const allowedInputTypes = new Set\(/);
+  assert.match(promptRenderer, /const allowedInputModes = new Set\(/);
+  assert.match(promptRenderer, /type="\$\{inputType\}"/);
+  assert.match(promptRenderer, /inputmode="\$\{inputMode\}"/);
+  assert.doesNotMatch(promptRenderer, /\$\{options\.inputType/);
+  assert.doesNotMatch(promptRenderer, /\$\{options\.inputMode/);
 
   const dutyTodayStart = source.indexOf("function renderDutyTodayRecords()");
   const dutyTodayEnd = source.indexOf("function initDutyAdminPanel()", dutyTodayStart);
   assert.ok(dutyTodayStart >= 0 && dutyTodayEnd > dutyTodayStart, "could not isolate duty today renderer");
   const dutyToday = source.slice(dutyTodayStart, dutyTodayEnd);
-  assert.match(dutyToday, /ح\\$\\{escapeHtml\\(String\\(r\\.period \\?\\? '—'\\)\\)\\}/);
+  assert.match(dutyToday, /ح\$\{escapeHtml\(String\(r\.period \?\? \x27—\x27\)\)\}/);
 
   const dutyReviewStart = source.indexOf("function renderDutyAdminReview()");
   const dutyReviewEnd = source.indexOf("async function updateDutyRecordStatus(", dutyReviewStart);
   assert.ok(dutyReviewStart >= 0 && dutyReviewEnd > dutyReviewStart, "could not isolate duty review renderer");
   const dutyReview = source.slice(dutyReviewStart, dutyReviewEnd);
-  assert.match(dutyReview, /ح\\$\\{escapeHtml\\(String\\(r\\.period \\?\\? '—'\\)\\)\\}/);
+  assert.match(dutyReview, /ح\$\{escapeHtml\(String\(r\.period \?\? \x27—\x27\)\)\}/);
 });
