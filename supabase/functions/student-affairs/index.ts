@@ -1320,6 +1320,44 @@ async function handle(req: Request) {
     }
   }
 
+  if (body?.action === "teacher_update_own_pin") {
+    try {
+      const session = await readAuthorizedAppSession(req.headers.get("authorization"));
+      if (!session) return reply(401, { error: "انتهت الجلسة. أعد تسجيل الدخول." });
+      if (session.principal.type !== "teacher") {
+        return reply(403, { error: "تغيير PIN الشخصي متاح لحساب المعلم نفسه فقط." });
+      }
+      const principal = await currentAppPrincipal(session.principal.type, session.principal.name);
+      if (!principal || principal.type !== "teacher" || principal.name !== session.principal.name) {
+        return reply(401, { error: "تعذر التحقق من حساب المعلم الحالي." });
+      }
+      const pinHash = typeof body.pin_hash === "string" ? body.pin_hash.toLowerCase() : "";
+      const pinSalt = typeof body.pin_salt === "string" ? body.pin_salt.toLowerCase() : "";
+      if (!/^[a-f0-9]{64,128}$/.test(pinHash) || !/^[a-f0-9]{16,128}$/.test(pinSalt) ||
+          typeof body.must_change_pin !== "boolean") {
+        return reply(400, { error: "بيانات PIN الشخصي غير صالحة." });
+      }
+      const permissions = {
+        ...(principal.permissions || {}),
+        mustChangePin: body.must_change_pin,
+      };
+      const { data, error } = await db.from("teachers").update({
+        pin_hash: pinHash,
+        pin_salt: pinSalt,
+        permissions,
+        must_change_pin: body.must_change_pin,
+      }).eq("name", principal.name).eq("role", "teacher").select("name");
+      if (error) throw error;
+      if (!Array.isArray(data) || data.length !== 1 || data[0]?.name !== principal.name) {
+        return reply(409, { error: "لم يؤكد الخادم تحديث PIN الحساب الحالي؛ أعد تحميل بيانات الدخول." });
+      }
+      return reply(200, { ok: true });
+    } catch (error) {
+      console.error("Secure self-service teacher PIN update failed:", error instanceof Error ? error.message : "unknown");
+      return reply(500, { error: "تعذر تحديث PIN المعلم الحالي عبر الجلسة الآمنة." });
+    }
+  }
+
   if (body?.action === "admin_update_admin_pin") {
     try {
       const session = await readAuthorizedAppSession(req.headers.get("authorization"));
