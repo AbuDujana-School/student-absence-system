@@ -16,7 +16,7 @@ const db = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
 
 const GENERAL_ADMIN_NAME = "مدير النظام العام";
 const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Origin": "https://abudujana-school.github.io",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Content-Type": "application/json; charset=utf-8",
