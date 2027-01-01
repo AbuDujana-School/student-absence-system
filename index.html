@@ -12135,10 +12135,23 @@ function loadSessionAttendance() {
   attendanceRenderedSnapshot = attendanceSessionSnapshot(key);
   currentAttendanceRecord = sd.records ? { ...sd.records } : {};
   attendanceDirty = false; attendanceUndoStack = [];
-  const tl = escapeHtml(sd.teacher || 'معلم');
-  document.getElementById('classSessionDateStatus').innerHTML = sd.timestamp
-    ? `التاريخ: <span class="text-emerald-700 dark:text-emerald-300 font-bold">${today}</span> | الحصة ${period} | بواسطة: <span class="font-bold">${tl}</span>`
-    : `التاريخ: <span class="text-emerald-700 dark:text-emerald-300 font-bold">${today}</span> | الحصة ${period} | <span class="text-amber-600 dark:text-amber-300">لم يتم الرصد</span>`;
+  const sessionStatus = document.getElementById('classSessionDateStatus');
+  sessionStatus.replaceChildren();
+  const dateLabel = document.createElement('span');
+  dateLabel.className = 'text-emerald-700 dark:text-emerald-300 font-bold';
+  dateLabel.textContent = today;
+  sessionStatus.append('التاريخ: ', dateLabel, ` | الحصة ${period} | `);
+  if (sd.timestamp) {
+    const teacherLabel = document.createElement('span');
+    teacherLabel.className = 'font-bold';
+    teacherLabel.textContent = sd.teacher || 'معلم';
+    sessionStatus.append('بواسطة: ', teacherLabel);
+  } else {
+    const pendingLabel = document.createElement('span');
+    pendingLabel.className = 'text-amber-600 dark:text-amber-300';
+    pendingLabel.textContent = 'لم يتم الرصد';
+    sessionStatus.append(pendingLabel);
+  }
   const list = arabicSort(db.students[selectedClass] || []);
   const container = document.getElementById('studentsListContainer');
   container.innerHTML = '';
