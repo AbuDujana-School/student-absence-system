@@ -206,7 +206,8 @@ test("teacher accounts cannot upload directory credentials through generic sync;
 
 test("administrator and teacher PIN changes verify the existing verifier and revoke only target sessions", () => {
   const edge = fs.readFileSync(new URL("../supabase/functions/student-affairs/index.ts", import.meta.url), "utf8");
-  const migration = fs.readFileSync(new URL("../supabase/migrations/20270101090000_lock_public_school_credential_tables.sql", import.meta.url), "utf8");
+  const prepareMigration = fs.readFileSync(new URL("../supabase/migrations/20270101090000_prepare_secure_school_write_rpcs.sql", import.meta.url), "utf8");
+  const lockdownMigration = fs.readFileSync(new URL("../supabase/migrations/20270101100000_lock_public_school_credential_tables.sql", import.meta.url), "utf8");
   const adminStart = edge.indexOf('if (body?.action === "admin_rotate_pin")');
   const adminEnd = edge.indexOf('if (body?.action === "admin_force_rotate_pin")', adminStart);
   assert.ok(adminStart >= 0 && adminEnd > adminStart, "General administrator PIN route must exist");
@@ -260,11 +261,15 @@ test("administrator and teacher PIN changes verify the existing verifier and rev
   assert.match(forcedTeacherRoute, /app_rotate_own_teacher_pin/);
   assert.match(forcedTeacherRoute, /isAppPinAlreadyAssigned\(newPin\)/);
 
-  assert.match(migration, /REVOKE ALL ON FUNCTION public\.admin_rotate_general_admin_pin/);
-  assert.match(migration, /REVOKE ALL ON FUNCTION public\.app_rotate_own_teacher_pin/);
-  assert.match(migration, /DELETE FROM public\.app_sessions[\s\S]*principal_name = 'مدير النظام العام'/);
-  assert.match(migration, /DELETE FROM public\.app_sessions[\s\S]*principal_name = p_principal_name/);
-  assert.match(migration, /DELETE FROM public\.student_affairs_sessions[\s\S]*principal_name = p_principal_name/);
+  assert.match(prepareMigration, /REVOKE ALL ON FUNCTION public\.admin_rotate_general_admin_pin/);
+  assert.match(prepareMigration, /REVOKE ALL ON FUNCTION public\.app_rotate_own_teacher_pin/);
+  assert.match(prepareMigration, /DELETE FROM public\.app_sessions[\s\S]*principal_name = 'مدير النظام العام'/);
+  assert.match(prepareMigration, /DELETE FROM public\.app_sessions[\s\S]*principal_name = p_principal_name/);
+  assert.match(prepareMigration, /DELETE FROM public\.student_affairs_sessions[\s\S]*principal_name = p_principal_name/);
+  assert.doesNotMatch(prepareMigration, /REVOKE ALL PRIVILEGES ON TABLE public\.teachers/);
+  assert.match(lockdownMigration, /REVOKE ALL PRIVILEGES ON TABLE public\.teachers/);
+  assert.match(lockdownMigration, /REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public/);
+  assert.match(lockdownMigration, /REVOKE MAINTAIN ON TABLE public\.classes/);
 });
 
 test("full administrators update the teacher directory without stale PIN writes", async () => {
