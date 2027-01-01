@@ -15003,20 +15003,18 @@ async function showTeacherPin(idx) {
   if (!ok) return;
   try {
     const pin = await generateUniquePin();
-    const rec = await createPinRecord(pin);
-    const nextPermissions = { ...(t.permissions || {}), mustChangePin: true };
     const token = appAuthSession?.token || readAppAuthToken();
     if (!token) throw new Error('يلزم تسجيل الدخول الآمن قبل تدوير رمز الدخول.');
-    await appAuthRequest({
-      action: 'admin_update_beneficiary',
+    const result = await appAuthRequest({
+      action: 'admin_rotate_beneficiary_pin',
       principal_name: t.name,
-      principal_role: 'teacher',
-      permissions: nextPermissions,
-      pin_hash: rec.hash,
-      pin_salt: rec.salt
+      new_pin: pin
     }, token);
-    t.pin_hash = rec.hash; t.pin_salt = rec.salt; t.mustChangePin = true;
-    t.permissions = nextPermissions;
+    if (result?.ok !== true || !result.pin?.hash || !result.pin?.salt || result.sessions_revoked !== true) {
+      throw new Error(result?.error || 'لم يؤكد الخادم إعادة تعيين رمز المعلم وإبطال جلساته.');
+    }
+    t.pin_hash = result.pin.hash; t.pin_salt = result.pin.salt; t.mustChangePin = true;
+    t.permissions = { ...(t.permissions || {}), mustChangePin: true };
     dirtySets.teachers.delete(t.name);
     saveToLocalStorageSafe();
     await persistOfflineState();
