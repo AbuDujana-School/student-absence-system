@@ -108,6 +108,8 @@ Read-only production metadata inspection on 2027-01-01 found:
 - The extension catalog namespace is `public`, and `pg_net` is marked non-relocatable. Its HTTP objects live in schema `net`.
 - Schema `net` grants `USAGE` to `PUBLIC`, `anon`, and `authenticated`; the recorded grantor is `supabase_admin`.
 - `net.http_get`, `net.http_post`, and `net.http_delete` have `EXECUTE` granted to `PUBLIC`; the recorded grantor is `supabase_admin`.
+- `net.http_request_queue` and `net._http_response` both have RLS disabled and zero policies. Their ACLs grant `PUBLIC` all table privileges (including SELECT, INSERT, UPDATE, DELETE, and TRUNCATE); `anon` and `authenticated` inherit those privileges. The table ACL grantor is `supabase_admin`.
+- `net.http_request_queue_id_seq` grants `SELECT` and `UPDATE` to `anon` and `authenticated`.
 - The enabled `issue_pg_net_access` DDL event trigger points to `extensions.grant_pg_net_access()`. Its body contains a legacy grant path for much older pg_net versions; the installed 0.20.4 version is outside that version list.
 - A metadata-only scan found no application-defined database function (outside the extension helper) whose source directly calls `net.http_*`.
 
