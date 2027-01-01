@@ -84,6 +84,7 @@ test("cross-day target picker uses textContent for names, labels, schedules and 
 });
 
 
+
 test("frontend Student Affairs security actions are implemented by the current Edge handler", () => {
   const frontend = fs.readFileSync(path.join(repoRoot, "index.html"), "utf8");
   const edge = fs.readFileSync(path.join(repoRoot, "supabase", "functions", "student-affairs", "index.ts"), "utf8");
@@ -104,16 +105,17 @@ test("frontend Student Affairs security actions are implemented by the current E
   ];
 
   for (const action of actions) {
-    assert.match(
-      frontend,
-      new RegExp("action\\\\s*:\\\\s*[\\"']" + action + "[\\"']"),
-      "frontend must call the documented action: " + action,
-    );
-    assert.match(
-      edge,
-      new RegExp("body\\\\??\\\\.action\\\\s*===\\\\s*[\\"']" + action + "[\\"']"),
-      "Student Affairs Edge handler must implement: " + action,
-    );
+    const frontendCallsAction =
+      frontend.includes('action: "' + action + '"') ||
+      frontend.includes("action: '" + action + "'");
+    const edgeHandlesAction =
+      edge.includes('body?.action === "' + action + '"') ||
+      edge.includes("body?.action === '" + action + "'") ||
+      edge.includes('body.action === "' + action + '"') ||
+      edge.includes("body.action === '" + action + "'");
+
+    assert.ok(frontendCallsAction, "frontend must call the documented action: " + action);
+    assert.ok(edgeHandlesAction, "Student Affairs Edge handler must implement: " + action);
   }
 
   assert.match(edge, /handleDutyReportWrite\\(req, body, writeDependencies\\)/);
