@@ -278,6 +278,25 @@ test("beneficiary permission updates reject PIN material and use the dedicated r
   assert.ok(rotateHandler.includes("sessions_revoked: true"));
 });
 
+test("Student Affairs server errors do not return raw database messages to the browser", () => {
+  const source = fs.readFileSync(
+    path.join(repoRoot, "supabase", "functions", "student-affairs", "index.ts"),
+    "utf8",
+  );
+
+  assert.doesNotMatch(
+    source,
+    /return reply\(500,\s*\{\s*error:\s*error instanceof Error\s*\?\s*error\.message/,
+  );
+  assert.doesNotMatch(
+    source,
+    /return reply\(500,\s*\{\s*error:\s*loadErrors\[0\]\.message/,
+  );
+  assert.match(source, /تعذر تحميل سجل مراقبة الأداء\. حاول مرة أخرى/);
+  assert.match(source, /تعذر قراءة السجلات\. حاول مرة أخرى/);
+  assert.match(source, /تعذر قراءة بعض السجلات للفترة المحددة/);
+});
+
 test("Edge Function diagnostics never log raw database error objects or messages", () => {
   const functionNames = [
     "student-affairs",
