@@ -8,7 +8,7 @@ const SUPABASE_URL=Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const GENERAL_ADMIN_NAME="مدير النظام العام";
 const db=createClient(SUPABASE_URL,SERVICE_ROLE_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
-const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Max-Age":"600","Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store, max-age=0",Pragma:"no-cache"};
+const cors={"Access-Control-Allow-Origin":"https://abudujana-school.github.io","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Max-Age":"600","Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store, max-age=0",Pragma:"no-cache"};
 function reply(status:number,body:Record<string,unknown>){return new Response(JSON.stringify(body),{status,headers:cors});}
 function record(value:unknown):value is Record<string,unknown>{return!!value&&typeof value==="object"&&!Array.isArray(value);}
 function tokenFrom(header:string|null):string|null{const m=/^Bearer ([a-f0-9]{64})$/i.exec((header||"").trim());return m?m[1].toLowerCase():null;}
