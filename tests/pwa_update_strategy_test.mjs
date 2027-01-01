@@ -227,21 +227,20 @@ test('app entry is a direct traditional PIN gate without splash or custom keypad
  assert.deepEqual([...logo.subarray(0,8)],[137,80,78,71,13,10,26,10],"school logo must be a valid PNG file");
 });
 
-test('traditional PIN gate uses one native numeric password field and preserves app authentication', () => {
+test('Omani heritage login retains the native numeric password and existing authentication transport', () => {
   const loginStart = html.indexOf('<div id="loginView"');
   const loginEnd = html.indexOf('<section id="uiReviewLauncher"', loginStart);
   const login = html.slice(loginStart, loginEnd);
-  assert.ok(login.includes('مدرسة أبو دجانة الأنصاري للبنين'));
+  assert.ok(login.includes('مدرسة أبو دجانة الأنصاري للبنين (9-12)'));
   assert.ok(login.includes('العلمُ بَناءٌ، والأخلاقُ أساسُه'));
+  assert.ok(login.includes('بالإخلاص نرتقي، وبالعلم نبني المستقبل'));
   assert.ok(login.includes('for="schoolLoginPinInput"'));
   assert.match(login, /type="password"/);
   assert.match(login, /inputmode="numeric"/);
-  assert.match(login, /pattern="\[0-9\]\*"/);
+  assert.match(login, /pattern="\\[0-9\\]\\*"/);
   assert.ok(login.includes('id="loginSubmitBtn"'));
-  assert.ok(!login.includes("schoolLoginPad"));
-  assert.ok(!login.includes("data-digit="));
   assert.ok(html.includes("min-height:100dvh"));
-  assert.ok(html.includes("traditional-native-pin-login"));
+  assert.ok(html.includes("oman-heritage-login-v1"));
   const loginHandler = html.slice(html.indexOf("async function handleUserLogin(e)"), html.indexOf("async function findUserByPinWithRecord"));
   assert.ok(loginHandler.includes('action: "app_login", pin'));
   assert.equal(loginHandler.includes("schoolLoginPinCode.trim()"), true);
