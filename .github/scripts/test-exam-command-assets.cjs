@@ -2959,56 +2959,53 @@ assert.ok(toastLayerMatch && reserveModalLayerMatch && Number(toastLayerMatch[1]
   'Reserve manager success and error toasts must render above the reserve modal overlay.');
 
 /*
- * Security regression for the two insertAdjacentHTML dialogs in the interactive
- * Exam Control editor. All variable text and attribute values must pass through esc().
+ * Security regression for the interactive Exam Control editor dialogs.
+ * Dynamic text and attributes are assigned through DOM APIs, never parsed as HTML.
  */
-const editorEscStart = interactiveEditor.indexOf('const esc = value =>');
-const editorEscEnd = interactiveEditor.indexOf('\n  const dateKey', editorEscStart);
-assert.ok(editorEscStart >= 0 && editorEscEnd > editorEscStart,
-  'Interactive editor must retain its local HTML escaping helper.');
-const editorEscHelper = interactiveEditor.slice(editorEscStart, editorEscEnd);
-assert.match(editorEscHelper, /SecurityUtils\.escapeHtml/);
-assert.ok(editorEscHelper.includes(String.raw`replace(/[&<>"']/g`),
-  'The fallback HTML escaper must encode special characters.');
-for (const escapedEntity of ['&amp;', '&lt;', '&gt;', '&quot;', '&#39;']) {
-  assert.ok(editorEscHelper.includes(escapedEntity),
-    'The HTML escaping helper must encode ' + escapedEntity);
-}
 function editorSecuritySection(startToken, endToken, label) {
   const start = interactiveEditor.indexOf(startToken);
   const end = interactiveEditor.indexOf(endToken, start + startToken.length);
   assert.ok(start >= 0 && end > start, label + ' source section must remain present');
   return interactiveEditor.slice(start, end);
 }
+
 const crossDutyDialogSource = editorSecuritySection(
   'function compileCrossDutyMovement()',
   'function captureCrossDutyUndoEntry(',
   'Cross-duty dialog'
 );
-for (const escapedField of [
-  'esc(displaced)', 'esc(sourceName||source.teacherId)', 'esc(target.kind===',
-  'esc(planned.reason||', 'esc(planned.revision)', 'esc(seat.uid)',
-  'esc(seat.slot)', 'esc(delta.key)'
-]) {
-  assert.ok(crossDutyDialogSource.includes(escapedField),
-    'Cross-duty dialog must escape dynamic field: ' + escapedField);
-}
-assert.ok(crossDutyDialogSource.includes("insertAdjacentHTML('beforeend',dialog)"),
-  'Cross-duty dialog must keep its explicitly reviewed HTML insertion sink');
+assert.ok(crossDutyDialogSource.includes('document.createElement') ||
+  crossDutyDialogSource.includes('ownerDocument.createElement') ||
+  crossDutyDialogSource.includes('summary.ownerDocument.createElement'),
+  'Cross-duty dialogs must create DOM nodes from the document.');
+assert.ok(crossDutyDialogSource.includes('textContent') &&
+  crossDutyDialogSource.includes('replaceChildren'),
+  'Cross-duty dynamic text and summaries must be inserted as text nodes.');
+assert.doesNotMatch(crossDutyDialogSource, /insertAdjacentHTML|\.innerHTML\s*=/,
+  'Cross-duty dialog rendering must not parse dynamic HTML.');
+
+const crossDutyPreviewSource = editorSecuritySection(
+  'function previewCrossDutyMovement(source,target)',
+  'function captureCrossDutyUndoEntry(',
+  'Cross-duty preview'
+);
+assert.ok(crossDutyPreviewSource.includes("setAttribute('data-cross-duty-mode'") &&
+  crossDutyPreviewSource.includes("setAttribute('data-cross-duty-displaced'") &&
+  crossDutyPreviewSource.includes("setAttribute('data-cross-duty-confirm'") &&
+  crossDutyPreviewSource.includes('textContent'),
+  'Cross-duty controls must use DOM attributes and textContent, not HTML interpolation.');
+assert.doesNotMatch(crossDutyPreviewSource, /insertAdjacentHTML|\.innerHTML\s*=/,
+  'Cross-duty preview must not interpolate teacher names or duty data into HTML.');
 
 const crossDayDialogSource = editorSecuritySection(
   'function showCrossDayTargetPicker(',
   'function matrixCardDropIssue(',
   'Cross-day dialog'
 );
-for (const escapedField of [
-  'esc(teacherName(teacher))', 'esc(targetDate)', 'esc(committee)', 'esc(stage)',
-  "esc(row.subject||'المادة غير محددة')", "esc(row.start||'وقت غير محدد')",
-  "esc(row.end||'')", 'esc(teacherName(occupant))', 'esc(choice.warning)',
-  'esc(choice.uid)', 'esc(choice.slot)'
-]) {
-  assert.ok(crossDayDialogSource.includes(escapedField),
-    'Cross-day dialog must escape dynamic field: ' + escapedField);
-}
-assert.ok(crossDayDialogSource.includes("insertAdjacentHTML('beforeend',markup)"),
-  'Cross-day dialog must keep its explicitly reviewed HTML insertion sink');
+assert.ok(crossDayDialogSource.includes('createElement') &&
+  crossDayDialogSource.includes('textContent') &&
+  crossDayDialogSource.includes("setAttribute('data-editor-crossday-uid'") &&
+  crossDayDialogSource.includes("setAttribute('data-editor-crossday-slot'"),
+  'Cross-day picker must build its controls and dynamic text with safe DOM APIs.');
+assert.doesNotMatch(crossDayDialogSource, /insertAdjacentHTML|\.innerHTML\s*=/,
+  'Cross-day picker must not parse teacher, committee, subject, or warning data as HTML.');
