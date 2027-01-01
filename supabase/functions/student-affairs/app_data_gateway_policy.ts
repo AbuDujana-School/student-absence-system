@@ -108,8 +108,15 @@ export function authorizeAppDataOperation(
     if (isRecord(row) && row.key === "admin_pin") return false;
     if (operation === "read") return isRecord(row) &&
       (row.key === "duty_module" || row.key === "custom_categories");
-    if (operation === "write") return isGeneralAdmin && isRecord(row) &&
-      (row.key === "duty_module" || row.key === "custom_categories");
+    if (operation === "write" && isRecord(row)) {
+      if (row.key === "duty_module") {
+        return isGeneralAdmin || principal.permissions?.dutyManagement === true;
+      }
+      if (row.key === "custom_categories") {
+        return isGeneralAdmin || principal.permissions?.teachers === true || principal.permissions?.users === true;
+      }
+    }
+    return false;
     return false;
   }
 
@@ -158,12 +165,22 @@ export function authorizeAppDataOperation(
   }
 
   if (table === "duty_reports") {
-    if (operation !== "read" || !isRecord(row)) return false;
-    if (permissions.dutyManagement === true) return true;
-    // Daily/weekly duty grants permit a teacher to see only the records they submitted.
-    return principal.type === "teacher" &&
-      (permissions.duty === true || permissions.dutyToday !== false) &&
-      String(row.reported_by || "") === principal.name;
+    if (!isRecord(row)) return false;
+    if (operation === "read") {
+      if (permissions.dutyManagement === true) return true;
+      // Daily/weekly duty grants permit a teacher to see only the records they submitted.
+      return principal.type === "teacher" &&
+        (permissions.duty === true || permissions.dutyToday !== false) &&
+        String(row.reported_by || "") === principal.name;
+    }
+    if (operation === "write") {
+      // The Edge writer additionally enforces insert-only teacher submissions,
+      // immutable reporter/creation fields, and server-owned review metadata.
+      return (principal.type === "teacher" && String(row.reported_by || "") === principal.name &&
+          String(row.status || "") === "pending" && row.reviewed_by == null && row.reviewed_at == null) ||
+        permissions.dutyManagement === true;
+    }
+    return false;
   }
 
   return false;
