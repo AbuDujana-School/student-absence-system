@@ -189,3 +189,27 @@ test("browser-facing production Edge Functions allow only the official GitHub Pa
   assert.doesNotMatch(cronOnly, /["']Access-Control-Allow-Origin["']\s*:\s*["']\*["']/);
   assert.match(cronOnly, /x-cron-secret/);
 });
+
+
+test("Edge Function diagnostics never log raw database error objects or messages", () => {
+  const functionNames = [
+    "student-affairs",
+    "timetable-management",
+    "morning-assembly-lateness",
+    "send-teacher-lesson-notifications",
+    "exam-control",
+  ];
+
+  for (const functionName of functionNames) {
+    const source = fs.readFileSync(
+      path.join(repoRoot, "supabase", "functions", functionName, "index.ts"),
+      "utf8",
+    );
+    assert.match(source, /function safeErrorCode\\(error: unknown\\)/);
+    assert.doesNotMatch(
+      source,
+      /console\\.(?:error|warn)\\([^;\\n]*,\\s*(?:error|e|activityError|detail|message|lookupError|cancelError|verifyError|missingUpdateError|ownershipUpdateError|markSentError|pruneError|retryUpdateError)(?:\\?\\.message|\\.message|\\s+instanceof Error|\\s*\\)|\\b)/,
+      functionName + " must not log raw error contents",
+    );
+  }
+});
