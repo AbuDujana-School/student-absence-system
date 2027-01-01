@@ -1,4 +1,7 @@
 const { test, expect } = require("@playwright/test");
+const { readFileSync } = require("node:fs");
+const path = require("node:path");
+const indexHtml = readFileSync(path.join(__dirname, "../index.html"), "utf8");
 
 const SUPABASE_HOST = "ylsocrvwqibptuwfzbke.supabase.co";
 const BASE_URL = process.env.APP_PREVIEW_URL || "http://127.0.0.1:4173/index.html";
@@ -237,6 +240,21 @@ test("notice class checklist supports multi-select and retains team target selec
   expect(traffic.blockedWrites).toEqual([]);
   expect(traffic.unexpected).toEqual([]);
   expect(traffic.pageErrors).toEqual([]);
+});
+
+test("inline single-student fallback loads all years once with a bounded, class-scoped report", () => {
+  const start = indexHtml.indexOf("async function saLoadStudentNoticeProfile(){");
+  const end = indexHtml.indexOf("\nfunction saPrintStudentProfile(){", start);
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(end).toBeGreaterThan(start);
+  const fallback = indexHtml.slice(start, end);
+  expect((fallback.match(/report_mode:"view"/g) || []).length).toBe(1);
+  expect(fallback).toContain('from="2000-01-01"');
+  expect(fallback).not.toMatch(/for\(let year=2000;/);
+  expect(fallback).toMatch(/attendance.length>60000\|\|behaviors.length>60000/);
+  expect(fallback).toContain("attendanceAllowed?[className]:[]");
+  expect(fallback).toContain("behaviorAllowed?[className]:[]");
+  expect(fallback).toContain('String(x.class_name||"")!==className');
 });
 
 test("notice preview scans synthetic rows without issuing official notices", async ({ page }) => {
