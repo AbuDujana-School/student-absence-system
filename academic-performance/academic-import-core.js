@@ -94,8 +94,8 @@ function detectHeader(rows,limit=30){
     }
     if(columns.studentName===undefined)continue;
     const score=(columns.score!==undefined?4:0)+(columns.gradeLabel!==undefined?2:0)+
-      (columns.status!==undefined?1:0)+(columns.serial!==undefined?.5:0)+
-      (columns.nationality!==undefined?.25:0);
+      (columns.status!==undefined?1:0)+(columns.serial !== undefined ? 0.5 : 0) +
+      (columns.nationality !== undefined ? 0.25 : 0);
     if(!best||score>best.score){
       best={rowIndex,columns,candidates,ambiguousFields,score,headers:row.map(value=>cleanText(value))};
     }
