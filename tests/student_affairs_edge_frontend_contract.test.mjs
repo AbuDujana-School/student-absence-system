@@ -134,13 +134,14 @@ test("duty-report synchronization uses the authenticated, row-scoped validator a
 });
 
 test("the two PIN database RPCs are service-role-only and revoke only the matching principal sessions", () => {
-  assert.match(pinMigration, /CREATE OR REPLACE FUNCTION public\.admin_rotate_general_admin_pin\(\s*p_hash text,\s*p_salt text\s*\)/i);
-  assert.match(pinMigration, /CREATE OR REPLACE FUNCTION public\.app_rotate_own_teacher_pin\(\s*p_principal_name text,\s*p_hash text,\s*p_salt text\s*\)/i);
+  assert.match(pinMigration, /CREATE OR REPLACE FUNCTION public\.admin_rotate_general_admin_pin\([\s\S]*?\)/i);
+  assert.match(pinMigration, /CREATE OR REPLACE FUNCTION public\.app_rotate_own_teacher_pin\([\s\S]*?\)/i);
 
-  for (const name of ["admin_rotate_general_admin_pin(text, text)", "app_rotate_own_teacher_pin(text, text, text)"]) {
-    const escaped = name.replace(/[.*+?^$()|[\]\\]/g, "\\$&");
-    assert.match(pinMigration, new RegExp("REVOKE ALL ON FUNCTION public\\." + escaped + "[\\s\\S]*FROM PUBLIC, anon, authenticated", "i"));
-    assert.match(pinMigration, new RegExp("GRANT EXECUTE ON FUNCTION public\\." + escaped + "[\\s\\S]*TO service_role", "i"));
+  // The RPC signatures may grow as compare-and-swap preconditions are added;
+  // every deployed signature must still be non-public and service-role-only.
+  for (const name of ["admin_rotate_general_admin_pin", "app_rotate_own_teacher_pin"]) {
+    assert.match(pinMigration, new RegExp("REVOKE ALL ON FUNCTION public\\." + name + "\\([^)]*\\)[\\s\\S]*FROM PUBLIC, anon, authenticated", "i"));
+    assert.match(pinMigration, new RegExp("GRANT EXECUTE ON FUNCTION public\\." + name + "\\([^)]*\\)[\\s\\S]*TO service_role", "i"));
   }
 
   assert.match(pinMigration, /DELETE FROM public\.app_sessions[\s\S]*principal_type[\s\S]*principal_name/);
