@@ -61,7 +61,7 @@ export async function fetchNoticeRowsForRangeIfSmall(
   const firstRows: any[] = Array.isArray(firstPage.data) ? firstPage.data : [];
   if (!appendPage(firstRows) || rows.length > total) return null;
   while (rows.length < total) {
-    const previousCursor = cursor;
+    const previousCursor: string | null = cursor;
     if (!previousCursor) return null;
     const nextPage = await db.from(table)
       .select(NOTICE_COLUMNS)
@@ -178,7 +178,7 @@ export async function fetchNoticeRowsForClasses(
         appendPage(initialRows);
         if (collected.length > total) throw new Error("تجاوزت القراءة العدد الدقيق لسجلات المخالفات. لم نعتمد أي تنبيه.");
         while (collected.length < total) {
-          const previousCursor = cursor;
+          const previousCursor: string | null = cursor;
           if (!previousCursor) throw new Error("تعذر استكمال صفحات سجلات المخالفات. لم نعتمد أي تنبيه.");
           const nextPage = await db.from(table)
             .select(NOTICE_COLUMNS)
