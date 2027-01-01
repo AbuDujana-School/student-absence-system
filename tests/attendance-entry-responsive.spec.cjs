@@ -199,7 +199,7 @@ test("selecting a status paints the full student card, right accent and active c
     window.attendanceUndoStack = [];
     window.attendanceDirty = false;
     window.updateLiveStats = () => {};
-    const setStudentStatus = new Function(helper + "\\n" + implementation + "\\nreturn setStudentStatus;")();
+    const setStudentStatus = new Function(helper + "\n" + implementation + "\nreturn setStudentStatus;")();
     const row = document.querySelector('#studentsListContainer .student-row[data-student="' + CSS.escape(studentName) + '"]');
     row.querySelectorAll(".att-status-btn").forEach(button => {
       button.addEventListener("click", () => setStudentStatus(studentName, button.dataset.status));
