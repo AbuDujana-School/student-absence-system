@@ -72,7 +72,7 @@ BEGIN
 END $;
 
 -- pg_net must remain available to trusted server-side roles only.
-DO $
+DO $qa_pg_net$
 DECLARE
   v_queue oid := to_regclass('net.http_request_queue');
   v_sequence oid := to_regclass('net.http_request_queue_id_seq');
@@ -111,7 +111,7 @@ BEGIN
       RAISE EXCEPTION 'Trusted server roles lost pg_net privileges';
     END IF;
   END IF;
-END $;
+END $qa_pg_net$;
 
 -- Snapshot row counts before the only permitted credential updates.
 CREATE TEMP TABLE _qa_school_table_baseline AS
