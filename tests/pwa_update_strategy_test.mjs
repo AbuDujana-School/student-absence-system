@@ -447,7 +447,7 @@ test('native login form uses standard browser submission without custom pointer 
 
 test('offline-session security release forces installed PWAs onto the reauthentication shell without clearing school data', () => {
   const build = html.match(/<meta name="app-build" content="([^"]+)"/)?.[1];
-  const registration = html.match(/workerContainer\\.register\\("([^"]+)"/)?.[1];
+  const registration = html.match(/workerContainer\.register\("([^"]+)"/)?.[1];
   assert.equal(build, "2027-01-01-offline-session-security-1");
   assert.equal(registration, "./sw.js?v=20270101-offline-session-security-1");
   assert.match(sw, /const CACHE_NAME = 'abudujana-app-v436';/);
