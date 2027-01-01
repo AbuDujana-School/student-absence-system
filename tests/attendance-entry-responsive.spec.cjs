@@ -17,7 +17,7 @@ function cardMarkup(student, selectedStatus) {
   const buttons = statuses.map(([key, label]) =>
     `<button type="button" class="status-btn att-status-btn ${key === selectedStatus ? "is-active" : "is-inactive"}" data-status="${key}" aria-pressed="${key === selectedStatus}">${label}</button>`
   ).join("");
-  return `<div class="student-row att-student-card" data-current-status="${selectedStatus}">
+  return `<div class="student-row att-student-card" data-student="${student}" data-current-status="${selectedStatus}">
     <div class="att-name-capsule"><i class="fa-solid fa-graduation-cap" aria-hidden="true"></i><h2>${student}</h2></div>
     <div class="att-status-row">${buttons}</div>
   </div>`;
@@ -47,8 +47,8 @@ function fixtureHtml(dark = false) {
         </div>
       </section>
     </div>
-    <div class="att-save-footer"><div id="attendanceSaveState" class="att-save-state" data-save-state="saved"><span>جميع البيانات محفوظة</span></div>
-      <div class="att-save-actions"><button class="att-undo-btn">تراجع</button><button class="att-save-btn">حفظ الرصد</button></div>
+    <div class="att-save-footer"><div id="attendanceSaveState" class="att-save-state" data-save-state="saved"><span>جميع البيانات محفوظة</span></div><span id="unsavedStatusIndicator" hidden></span>
+      <div class="att-save-actions"><button id="undoAttendanceBtn" class="att-undo-btn">تراجع</button><button class="att-save-btn">حفظ الرصد</button></div>
     </div>
   </main></body></html>`;
 }
@@ -176,6 +176,66 @@ test("attendance cards keep the full name row and six readable one-line status c
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => document.documentElement.classList.add("dark"));
   await page.screenshot({ path: path.join(previewDir, "attendance-entry-390-dark.png"), fullPage: true, animations: "disabled" });
+  await page.close();
+});
+
+test("selecting a status paints the full student card, right accent and active control", async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await page.setContent(fixtureHtml(false));
+  const helperStart = source.indexOf("function attendanceStatusButtonClass(");
+  const helperEnd = source.indexOf("let attendanceRenderedSnapshot", helperStart);
+  const statusStart = source.indexOf("function setStudentStatus(");
+  const statusEnd = source.indexOf("function undoLastAttendanceChange()", statusStart);
+  expect(helperStart).toBeGreaterThanOrEqual(0);
+  expect(helperEnd).toBeGreaterThan(helperStart);
+  expect(statusStart).toBeGreaterThanOrEqual(0);
+  expect(statusEnd).toBeGreaterThan(statusStart);
+  const helper = source.slice(helperStart, helperEnd);
+  const implementation = source.slice(statusStart, statusEnd);
+
+  await page.evaluate(({ helper, implementation, studentName }) => {
+    window.selectedClass = "9/1";
+    window.currentAttendanceRecord = { [studentName]: "present" };
+    window.attendanceUndoStack = [];
+    window.attendanceDirty = false;
+    window.updateLiveStats = () => {};
+    const setStudentStatus = new Function(helper + "\\n" + implementation + "\\nreturn setStudentStatus;")();
+    const row = document.querySelector('#studentsListContainer .student-row[data-student="' + CSS.escape(studentName) + '"]');
+    row.querySelectorAll(".att-status-btn").forEach(button => {
+      button.addEventListener("click", () => setStudentStatus(studentName, button.dataset.status));
+    });
+  }, { helper, implementation, studentName: longName });
+
+  const row = page.locator("#studentsListContainer .student-row").first();
+  const expected = {
+    present: ["rgb(232, 247, 240)", "rgb(0, 139, 100)"],
+    absent: ["rgb(238, 242, 246)", "rgb(71, 85, 105)"],
+    late: ["rgb(255, 242, 224)", "rgb(217, 119, 6)"],
+    escape: ["rgb(253, 236, 236)", "rgb(220, 38, 38)"],
+    outside: ["rgb(252, 249, 255)", "rgb(147, 51, 234)"],
+    excused: ["rgb(234, 246, 252)", "rgb(2, 132, 199)"]
+  };
+
+  for (const status of statuses.map(([key]) => key)) {
+    await row.locator('[data-status="' + status + '"]').click();
+    await expect(row).toHaveAttribute("data-current-status", status);
+    const appearance = await row.evaluate(card => {
+      const active = card.querySelector(".att-status-btn.is-active");
+      return {
+        background: getComputedStyle(card).backgroundColor,
+        accent: getComputedStyle(card).borderRightColor,
+        activeBackground: getComputedStyle(active).backgroundColor,
+        activeColor: getComputedStyle(active).color,
+        activePressed: active.getAttribute("aria-pressed")
+      };
+    });
+    expect(appearance.background, status + " whole-card tint").toBe(expected[status][0]);
+    expect(appearance.accent, status + " right-side accent").toBe(expected[status][1]);
+    expect(appearance.activeBackground, status + " selected button fill").toBe(expected[status][1]);
+    expect(appearance.activeColor, status + " selected button text contrast").toBe("rgb(255, 255, 255)");
+    expect(appearance.activePressed).toBe("true");
+  }
+
   await page.close();
 });
 
