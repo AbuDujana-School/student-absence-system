@@ -58,16 +58,16 @@ test("multi-class reports fall back per class only when the 5,000-row response c
 
 test("inline single-student fallback loads the complete history once and fails closed at the server reader cap", () => {
   const start = indexHtml.indexOf("async function saLoadStudentNoticeProfile(){");
-  const end = indexHtml.indexOf("\\nfunction saPrintStudentProfile(){", start);
+  const end = indexHtml.indexOf("\nfunction saPrintStudentProfile(){", start);
   assert.ok(start >= 0 && end > start, "inline fallback profile function must remain available");
   const fallback = indexHtml.slice(start, end);
   assert.equal((fallback.match(/report_mode:"view"/g) || []).length, 1);
   assert.match(fallback, /from="2000-01-01"/);
-  assert.doesNotMatch(fallback, /for\\(let year=2000;/);
-  assert.match(fallback, /attendance.length>60000\\|\\|behaviors.length>60000/);
-  assert.match(fallback, /attendanceAllowed\\?\\[className\\]:\\[\\]/);
-  assert.match(fallback, /behaviorAllowed\\?\\[className\\]:\\[\\]/);
-  assert.match(fallback, /String\\(x.class_name\\|\\|""\\)!==className/);
+  assert.doesNotMatch(fallback, /for\(let year=2000;/);
+  assert.match(fallback, /attendance.length>60000\|\|behaviors.length>60000/);
+  assert.match(fallback, /attendanceAllowed\?\[className\]:\[\]/);
+  assert.match(fallback, /behaviorAllowed\?\[className\]:\[\]/);
+  assert.match(fallback, /String\(x.class_name\|\|""\)!==className/);
 });
 
 test("student selections are cleared when Student Affairs logs out or the principal session changes", () => {
