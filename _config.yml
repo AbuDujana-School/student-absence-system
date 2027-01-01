@@ -16,6 +16,7 @@ exclude:
   - .sass-cache/
   - admin-login-diagnostics.html
   - backups/
+  - docs/
   - supabase/
   - tests/
   - functions/
