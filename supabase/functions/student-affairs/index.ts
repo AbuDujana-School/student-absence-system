@@ -172,7 +172,7 @@ function isGeneralAdminPrincipal(value: { type?: unknown; name?: unknown; adminS
 
 function hasFullAdministrativeAccess(value: { type?: unknown; name?: unknown; adminScope?: unknown; permissions?: Record<string, unknown> | null } | null | undefined): boolean {
   // Delegated full administrators keep their teacher identity and do not become Additional Admins.
-  return isGeneralAdminPrincipal(value) || (value?.type === "teacher" && value.permissions?.admin === true);
+  return isGeneralAdminPrincipal(value) || (value?.type === "teacher" && value.permissions?.admin === true && value.permissions?.additionalAdmin !== true);
 }
 
 async function readAuthorizedAppSession(authorization: unknown) {
